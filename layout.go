@@ -11,7 +11,7 @@ func Stale(w Widget) {
 }
 
 // NaturalW is the width of Natural.
-func NaturalW(widget Widget, rd *Renderer) int {
+func NaturalW(widget Widget, rd *Renderer) float32 {
 	n := BaseOf(widget)
 	w, _ := Natural(n, rd)
 
@@ -19,7 +19,7 @@ func NaturalW(widget Widget, rd *Renderer) int {
 }
 
 // Natural caches the measured size for the current layout epoch and view scale.
-func Natural(widget Widget, rd *Renderer) (w, h int) {
+func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	n := BaseOf(widget)
 	scale := rd.ViewScale
 	epoch := rd.epoch
@@ -35,7 +35,7 @@ func Natural(widget Widget, rd *Renderer) (w, h int) {
 		return n.NatW, n.NatH
 	}
 
-	w, h = 4*rd.Unit(), rd.Unit()
+	w, h = 4*rd.LayoutUnit(), rd.LayoutUnit()
 	if c, ok := n.Widget.(Measurer); ok {
 		ts := rd.TextScale
 
@@ -49,7 +49,7 @@ func Natural(widget Widget, rd *Renderer) (w, h int) {
 		rd.TextScale = ts
 
 		if n.FontScale > 1 { // taller text needs a taller widget
-			h = max(h, int(float32(h)*n.FontScale+0.5))
+			h *= n.FontScale
 		}
 	}
 
@@ -71,11 +71,12 @@ func Natural(widget Widget, rd *Renderer) (w, h int) {
 }
 
 // Arrange places the widget and delegates child placement to its layout.
-func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
+func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 	n := BaseOf(widget)
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
-	changed := n.X != x || n.Y != y || n.W != w || n.H != h
+	bounds := R(x, y, w, h)
+	changed := n.LayoutRect != bounds
 
 	if !all && !n.arrange && !changed && n.layoutScale == rd.ViewScale {
 		return // nothing it places from changed
@@ -92,7 +93,12 @@ func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
 		}
 	}
 
-	n.X, n.Y, n.W, n.H = x, y, w, h
+	n.LayoutRect = bounds
+
+	pixels := bounds.Snap()
+
+	n.X, n.Y, n.W, n.H = pixels.Min.X, pixels.Min.Y, pixels.Dx(), pixels.Dy()
+
 	if c, ok := n.Widget.(Arranger); ok {
 		c.Arrange(rd)
 	}

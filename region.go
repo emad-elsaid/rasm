@@ -2,6 +2,8 @@
 
 package rasm
 
+import "image"
+
 // Region stores the layout and visibility of a screen area's child.
 type Region struct {
 	Type             int
@@ -13,7 +15,7 @@ type Region struct {
 	Overlap          bool
 	OverlapOff       bool // the "overlap" property turned it off
 	Visible          bool
-	WinRct           Rect
+	WinRct           image.Rectangle
 	WinX, WinY       int
 	OffsetX, OffsetY int    // floating regions: moved by the user
 	Key              string // toggle hotkey ("n", "t", "ctrl+]"), "" none

@@ -50,8 +50,8 @@ func (*GraphEditor) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves the configured height in theme units.
-func (w *GraphEditor) Measure(rd *rasm.Renderer) (int, int) {
-	return 16 * rd.Unit(), int(w.HeightUnits * float32(rd.Unit()))
+func (w *GraphEditor) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }
 
 // SetKeys copies the keys, sorting by time in graph mode, and clears selection.
@@ -357,14 +357,14 @@ func (w *GraphEditor) grid(rd *rasm.Renderer) {
 		px, _ := w.Position(Point{Time: t})
 		rd.FillF(px, float32(y), 1, float32(height), line)
 
-		box := rasm.R(int(px)-2*u, int(y+height), 4*u, u)
+		box := rasm.Pixels(int(px)-2*u, int(y+height), 4*u, u)
 		rd.TextInPad(box, label, rd.Theme.Text, rasm.AlignCenter, false, 0)
 	})
 	ticks(w.lo.Value, w.hi.Value, int(height)/(2*u), func(v float64, label string) {
 		_, py := w.Position(Point{Value: v})
 		rd.FillF(float32(x), py, float32(width), 1, line)
 
-		box := rasm.R(w.X, int(py)-u/2, int(x)-w.X, u)
+		box := rasm.Pixels(w.X, int(py)-u/2, int(x)-w.X, u)
 		rd.TextInPad(box, label, rd.Theme.Text, rasm.AlignRight, false, u/4)
 	})
 }

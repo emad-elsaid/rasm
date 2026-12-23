@@ -85,16 +85,15 @@ func (n *Menubutton) Key(e *rasm.InputEvent) int {
 }
 
 // Measure adds horizontal padding to the icon and text width.
-func (n *Menubutton) Measure(rd *rasm.Renderer) (int, int) {
-	r := rasm.RendererOf(n)
-	width := rd.ContentWidth(n.Text, n.Icon, false) + 2*float32(r.Pad()) + 0.4*float32(r.Unit())
+func (n *Menubutton) Measure(rd *rasm.Renderer) (float32, float32) {
+	width := rd.ContentWidth(n.Text, n.Icon, false) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
-	return int(width), r.Unit()
+	return width, rd.LayoutUnit()
 }
 
 // Draw highlights the label while hovered or open.
 func (n *Menubutton) Draw(rd *rasm.Renderer) {
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	open := menu.OwnsPopup(&n.Base)
 	st := 0
 
@@ -119,15 +118,11 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 // SetMenuItems replaces the owned menu specification with a copy.
 func (w *Menubutton) SetMenuItems(items []menu.Item) {
-	rasm.MenuSpecFree(w.items)
-
 	w.items = menu.Spec(items)
 }
 
 // Destroy releases the copied menu items.
 func (w *Menubutton) Destroy() {
-	rasm.MenuSpecFree(w.items)
-
 	w.items = nil
 }
 

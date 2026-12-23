@@ -94,6 +94,17 @@ func TestZoomView_Gesture(t *testing.T) {
 }
 
 func TestZoomView_Arrange(t *testing.T) {
+	t.Run("fractional pan and zoom survive placement", func(t *testing.T) {
+		child := button.New("Zoom", button.Opt{})
+		v := New(child, Opt{Rulers: true})
+		v.SetView(0.25, -0.125, 1.125)
+
+		rd := rasm.NewRenderer()
+		width, height := rasm.Natural(child, rd)
+		rasm.Arrange(v, 0.125, 0.5, 200, 100, rd)
+		require.Equal(t, rasm.R(40.375, 20.375, width*1.125, height*1.125), child.LayoutRect)
+	})
+
 	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {
 		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">` +
 			`<path fill="#ff0000" d="M0 0H80V80H0Z"/><path fill="#0000ff" d="M80 0H160V80H80Z"/></svg>`
@@ -185,17 +196,17 @@ func TestZoomView_DrawTree(t *testing.T) {
 	rect := v.content()
 	pixel := func(x, y int) uint32 { return r.Pixels()[y*400+x] }
 
-	require.NotZero(t, pixel(rect.Xmin+1, rect.Ymin+1))
+	require.NotZero(t, pixel(rect.Min.X+1, rect.Min.Y+1))
 	require.Zero(t, pixel(29, 90))
 	require.Zero(t, pixel(230, 90))
 	require.Zero(t, pixel(120, 19))
 	require.Zero(t, pixel(120, 140))
-	require.Same(t, &v.Base, rasm.Hit(v, rect.Xmin-1, 90))
+	require.Same(t, &v.Base, rasm.Hit(v, rect.Min.X-1, 90))
 
-	require.Same(t, &v.Base, rasm.Hit(v, 120, rect.Ymin-1))
-	require.Same(t, &child.Base, rasm.Hit(v, rect.Xmin, rect.Ymin))
+	require.Same(t, &v.Base, rasm.Hit(v, 120, rect.Min.Y-1))
+	require.Same(t, &child.Base, rasm.Hit(v, rect.Min.X, rect.Min.Y))
 	require.Nil(t, rasm.Hit(v, 230, 90))
-	require.Equal(t, pixel(31, 21), pixel(rect.Xmin-1, rect.Ymin-1))
+	require.Equal(t, pixel(31, 21), pixel(rect.Min.X-1, rect.Min.Y-1))
 }
 
 func TestZoomView_Press(t *testing.T) {

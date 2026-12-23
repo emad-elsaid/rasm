@@ -20,13 +20,13 @@ import (
 	"unicode"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/gl"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
-	"github.com/emad-elsaid/rasm/host/hostutil"
+	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
@@ -913,7 +913,7 @@ func (w *Window) Resize(width, height int) {
 }
 
 // Present presents the window's current damage.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if r != nil && r != w.raster {
 		return nil
 	}
@@ -2337,7 +2337,7 @@ func (w *Window) endTransfer(key selectionProperty) {
 }
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = core.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = scalar.ClampI(cursor, 0, rasm.CursorProgress)
 
 	w.mu.Lock()
 

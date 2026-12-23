@@ -28,7 +28,7 @@ func (*Column) WidgetInfo() rasm.Metadata {
 }
 
 // Measure computes the natural size of the vertical stack.
-func (w *Column) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Column) Measure(rd *rasm.Renderer) (float32, float32) {
 	return Measure(rd, &w.Base, &w.StackLayout)
 }
 
@@ -232,9 +232,12 @@ func isHexDigit(c byte) bool {
 }
 
 // Measure sizes a padded vertical stack.
-func Measure(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) (int, int) {
-	gap, p := layout.Gap(false), layout.Padding
-	w, h, count := 0, 0, 0
+func Measure(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) (float32, float32) {
+	gap, p := layout.Gap(rd, false), float32(layout.Padding)
+
+	var w, h float32
+
+	count := 0
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -259,9 +262,11 @@ func Measure(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) (int, in
 
 // Arrange shares spare vertical space between filling children.
 func Arrange(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) {
-	gap, p := layout.Gap(false), layout.Padding
+	gap, p := layout.Gap(rd, false), float32(layout.Padding)
 	// spare height goes to the children marked `fill`
-	count, used, fills := 0, 0, 0
+	count, fills := 0, 0
+
+	var used float32
 
 	for _, c := range n.Kids {
 		if c.Visible() {
@@ -276,12 +281,15 @@ func Arrange(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) {
 		}
 	}
 
-	spare := 0
+	r := n.LayoutRect
+
+	var extra float32
+
 	if fills > 0 {
-		spare = max(0, n.H-2*p-used-gap*max(0, count-1))
+		extra = max(0, r.H()-2*p-used-gap*float32(count-1)) / float32(fills)
 	}
 
-	y := n.Y + p
+	y := r.Ymin + p
 	k := 0
 
 	for _, c := range n.Kids {
@@ -293,16 +301,13 @@ func Arrange(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) {
 
 		_, ch := rasm.Natural(c, rd)
 
-		if c.Fill != 0 && fills > 0 {
-			extra := spare / fills
-
+		if c.Fill != 0 && k == count-1 && extra > 0 {
+			ch = max(0, r.Ymax-p-y)
+		} else if c.Fill != 0 {
 			ch += extra
-
-			spare -= extra
-			fills--
 		}
 
-		rasm.Arrange(c, n.X+p, y, n.W-2*p, ch, rd)
+		rasm.Arrange(c, r.Xmin+p, y, r.W()-2*p, ch, rd)
 
 		y += ch + gap
 		k++

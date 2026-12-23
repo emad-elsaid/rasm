@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
@@ -82,7 +81,7 @@ func (widget *GraphNode) Destroy() {
 }
 
 // Measure reports zero size because the editor draws nodes in graph coordinates.
-func (*GraphNode) Measure(rd *rasm.Renderer) (int, int) {
+func (*GraphNode) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 0, 0
 }
 
@@ -106,18 +105,19 @@ func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	}
 
 	s := scaleOf(editor)
-	margin := core.IRound(nodeDYS * s)
+	margin := nodeDYS * s
 	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
 
 	if inlineOutput(n) {
 		top = nodeDY + nodeDYS/2
 	}
 
-	h := core.IRound(n.State.BodyHeight * s)
+	r := n.LayoutRect
+	h := n.State.BodyHeight * s
 	prev := rd.ViewScale
 
 	rd.ViewScale = s
-	rasm.Arrange(body, n.X+margin, n.Y+core.IRound(top*s), max(0, n.W-2*margin), h, rd)
+	rasm.Arrange(body, r.Xmin+margin, r.Ymin+top*s, max(0, r.W()-2*margin), h, rd)
 
 	rd.ViewScale = prev
 }
@@ -154,9 +154,9 @@ func scaleOf(editor view) float32 {
 
 func screenPoint(editor view, x, y, scale float32) (float32, float32) {
 	panX, panY := editor.Pan()
-	base := editor.BaseWidget()
+	r := editor.BaseWidget().LayoutRect
 
-	return float32(base.X) + float32(panX) + x*scale, float32(base.Y) + float32(panY) + y*scale
+	return r.Xmin + float32(panX) + x*scale, r.Ymin + float32(panY) + y*scale
 }
 
 const (

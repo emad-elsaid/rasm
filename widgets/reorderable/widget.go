@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -36,16 +36,19 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves one theme unit for the grips.
-func (w *Reorderable) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Reorderable) Measure(rd *rasm.Renderer) (float32, float32) {
 	width, height := w.Column.Measure(rd)
 
-	return width + rd.Unit(), height
+	return width + rd.LayoutUnit(), height
 }
 
 // Arrange lays out children to the right of the grip gutter.
 func (w *Reorderable) Arrange(rd *rasm.Renderer) {
-	gutter := min(rd.Unit(), max(0, w.W-2*w.Padding))
-	content := rasm.Base{Kids: w.Kids, X: w.X + gutter, Y: w.Y, W: w.W - gutter, H: w.H}
+	r := w.LayoutRect
+
+	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*float32(w.Padding)))
+
+	content := rasm.Base{Kids: w.Kids, LayoutRect: r}
 	column.Arrange(rd, &content, &w.StackLayout)
 }
 
@@ -159,16 +162,16 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
 		alpha, timing = 1, rasm.Transition{}
 	} else if w.source != nil && w.target != nil {
-		step := w.source.H + w.Gap(false)
+		step := w.source.LayoutRect.H() + w.Gap(rd, false)
 		switch {
 		case c.Y > w.source.Y && c.Y <= w.target.Y:
-			y -= step
+			y = scalar.IRound(c.LayoutRect.Ymin - step)
 		case c.Y < w.source.Y && c.Y >= w.target.Y:
-			y += step
+			y = scalar.IRound(c.LayoutRect.Ymin + step)
 		}
 	}
 
-	dy := w.Y + core.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
+	dy := w.Y + scalar.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
 	if dy != 0 {
 		c.ShiftTree(0, dy)
 		defer c.ShiftTree(0, -dy)

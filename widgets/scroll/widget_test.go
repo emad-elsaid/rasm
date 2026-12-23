@@ -15,13 +15,13 @@ type wrapProbe struct {
 	fullW, fitH, wrapH int
 }
 
-func (c *wrapProbe) Measure(_ *rasm.Renderer) (int, int) {
+func (c *wrapProbe) Measure(_ *rasm.Renderer) (float32, float32) {
 	h := c.fitH
-	if c.W < c.fullW {
+	if c.LayoutRect.W() < float32(c.fullW) {
 		h = c.wrapH
 	}
 
-	return max(c.W, c.fullW), h
+	return max(c.LayoutRect.W(), float32(c.fullW)), float32(h)
 }
 
 func (w *wrapProbe) WidgetInfo() rasm.Metadata {
@@ -48,8 +48,7 @@ func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base)
 }
 
 func settleScroll(rd *rasm.Renderer, sc *Scroll, w, h int) {
-	sc.X, sc.Y, sc.W, sc.H = 0, 0, w, h
-	sc.Arrange(rd)
+	rasm.Arrange(sc, 0, 0, float32(w), float32(h), rd)
 }
 
 func drawnPixels(r *gpu.Raster) int {
@@ -69,7 +68,7 @@ func TestScrollLaneW(t *testing.T) {
 		const w, h = 300, 200
 
 		rd := rasm.NewRenderer()
-		bar := BarWidth(rd)
+		bar := int(BarWidth(rd))
 
 		tests := []struct {
 			name           string
@@ -122,14 +121,14 @@ func TestScrollLaneW(t *testing.T) {
 		const w, h = 300, 200
 
 		rd := rasm.NewRenderer()
-		bar := BarWidth(rd)
+		bar := int(BarWidth(rd))
 		sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 		// previously squeezed under the lane: text wrapped and overflowed
-		rasm.Arrange(kid, 0, 0, w-bar, h+80, rd)
+		rasm.Arrange(kid, 0, 0, float32(w-bar), h+80, rd)
 
 		_, squeezedH := rasm.Natural(kid, rd)
-		require.Equal(t, h+80, squeezedH, "the squeezed child only overflows because of the lane")
+		require.InDelta(t, h+80, squeezedH, 0, "the squeezed child only overflows because of the lane")
 
 		// widening measures at the full width first, so the lane is dropped
 		settleScroll(rd, sc, w, h)
@@ -148,7 +147,7 @@ func TestScrollLaneW(t *testing.T) {
 		const w, h = 400, 200
 
 		rd := rasm.NewRenderer()
-		bar := BarWidth(rd)
+		bar := int(BarWidth(rd))
 		sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
 		settleScroll(rd, sc, w, h)
@@ -182,13 +181,48 @@ func TestScroll_Press(t *testing.T) {
 	require.Equal(t, 200, sc.Scroll)
 }
 
+func TestScroll_SetExtent(t *testing.T) {
+	rd := rasm.NewRenderer()
+	sc, kid := newWrapProbe(t, 100, 100, 80, 80)
+	sc.SetExtent(125)
+
+	width, _ := rasm.Natural(sc, rd)
+	require.InDelta(t, 100+BarWidth(rd), width, 0)
+
+	sc.Scroll = 25
+	settleScroll(rd, sc, 200, 100)
+	require.Negative(t, kid.Y)
+
+	sc.SetExtent(0)
+	settleScroll(rd, sc, 200, 100)
+	require.Zero(t, kid.Y)
+	require.Equal(t, sc.W, kid.W)
+}
+
 func TestScrollMax(t *testing.T) {
+	t.Run("Fractional origin changes the last visible pixel", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		sc, kid := newWrapProbe(t, 100, 100, 100, 100)
+		sc.SetExtent(100.2)
+		rasm.Arrange(sc, 0, 0.4, 200, 100, rd)
+		require.Equal(t, 1, scrollMax(rd, sc))
+		require.Positive(t, scrollLaneW(rd, sc))
+
+		sc.Scroll = 1
+		sc.Arrange(rd)
+		require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
+
+		rasm.Arrange(sc, 0, 0, 200, 100, rd)
+		require.Zero(t, scrollMax(rd, sc))
+		require.Zero(t, scrollLaneW(rd, sc))
+	})
+
 	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {
 		const row = 10
 
 		rd := rasm.NewRenderer()
-		bar := BarWidth(rd)
+		bar := int(BarWidth(rd))
 
 		tests := []struct {
 			name        string
@@ -237,9 +271,9 @@ func TestScrollMax(t *testing.T) {
 		sc.Rows = 5
 
 		_, h := rasm.Natural(sc, rd)
-		require.Equal(t, 5*rasm.Unit(), h)
+		require.InDelta(t, 5*rd.LayoutUnit(), h, 0)
 
-		sc.X, sc.Y, sc.W, sc.H = 0, 0, 100, 100
+		rasm.Arrange(sc, 0, 0, 100, 100, rd)
 
 		sc.Scroll = 50
 		sc.Arrange(rd)

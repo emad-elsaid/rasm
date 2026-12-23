@@ -5,7 +5,7 @@ package areaheader
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
@@ -39,11 +39,11 @@ func (*Areaheader) WidgetInfo() rasm.Metadata {
 
 // HeaderH returns the default renderer’s scaled 26-pixel header height.
 func HeaderH() int {
-	return scaledHeaderHeight(rasm.RendererOf(nil))
+	return scalar.IRound(scaledHeaderHeight(rasm.RendererOf(nil)))
 }
 
-func scaledHeaderHeight(rd *rasm.Renderer) int {
-	return core.IRound(26 * rd.Scale())
+func scaledHeaderHeight(rd *rasm.Renderer) float32 {
+	return 26 * rd.Scale()
 }
 
 func isHeaderSpacer(c *rasm.Base) bool {
@@ -51,9 +51,9 @@ func isHeaderSpacer(c *rasm.Base) bool {
 }
 
 // Measure counts visible controls and gaps at the scaled header height.
-func (n *Areaheader) Measure(rd *rasm.Renderer) (int, int) {
-	gap := core.IRound(0.2 * float32(rd.Unit()))
-	w := core.IRound(8*rd.Scale()) * 2
+func (n *Areaheader) Measure(rd *rasm.Renderer) (float32, float32) {
+	gap := 0.2 * rd.LayoutUnit()
+	w := 16 * rd.Scale()
 
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
@@ -68,8 +68,11 @@ func (n *Areaheader) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange shares spare width equally among visible spacers.
 func (n *Areaheader) Arrange(rd *rasm.Renderer) {
-	gap, ofs := core.IRound(0.2*float32(rd.Unit())), core.IRound(8*rd.Scale())
-	used, spacers := 0, 0
+	gap, ofs := 0.2*rd.LayoutUnit(), 8*rd.Scale()
+
+	var used float32
+
+	spacers := 0
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -87,22 +90,19 @@ func (n *Areaheader) Arrange(rd *rasm.Renderer) {
 		used += cw + gap
 	}
 
-	spare := max(0, n.W-2*ofs-used)
-	y := n.Y + (n.H-rd.Unit())/2
+	r, u := n.LayoutRect, rd.LayoutUnit()
+	sw := max(0, r.W()-2*ofs-used) / float32(max(1, spacers))
+	y := r.Ymin + (r.H()-u)/2
 
-	x := n.X + ofs
+	x := r.Xmin + ofs
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
 		}
 
 		if isHeaderSpacer(c) {
-			sw := 0
-			if spacers > 0 {
-				sw = spare / spacers
-			}
-
-			rasm.Arrange(c, x, y, sw, rd.Unit(), rd)
+			rasm.Arrange(c, x, y, sw, u, rd)
 
 			x += sw
 
@@ -110,7 +110,7 @@ func (n *Areaheader) Arrange(rd *rasm.Renderer) {
 		}
 
 		cw := rasm.NaturalW(c, rd)
-		rasm.Arrange(c, x, y, cw, rd.Unit(), rd)
+		rasm.Arrange(c, x, y, cw, u, rd)
 
 		x += cw + gap
 	}

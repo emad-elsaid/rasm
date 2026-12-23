@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Px reads a raster pixel or returns zero outside the raster.
@@ -35,8 +35,8 @@ func RGB(px uint32) (int, int, int) {
 func Near(px uint32, want [4]uint8, tol int) bool {
 	r, g, b := RGB(px)
 
-	return core.AbsInt(r-int(want[0])) <= tol && core.AbsInt(g-int(want[1])) <= tol &&
-		core.AbsInt(b-int(want[2])) <= tol
+	return scalar.AbsInt(r-int(want[0])) <= tol && scalar.AbsInt(g-int(want[1])) <= tol &&
+		scalar.AbsInt(b-int(want[2])) <= tol
 }
 
 // Ink counts non-background pixels in the clipped rectangle.

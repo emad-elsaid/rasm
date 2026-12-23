@@ -3,7 +3,6 @@
 package ramp
 
 import (
-	"math"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -329,8 +328,8 @@ func TestRamp_Measure(t *testing.T) {
 	require.Equal(t, rasm.RoleGroup, ramp.Meta.A11yRole)
 
 	w, h := rasm.Natural(ramp, rd)
-	require.Equal(t, 6*u, w)
-	require.Equal(t, int(math.Round(1.6*float64(u))), h)
+	require.InDelta(t, 6*u, w, 0)
+	require.InDelta(t, 1.6*float32(u), h, 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

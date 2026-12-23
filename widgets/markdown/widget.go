@@ -70,10 +70,10 @@ func (w *Markdown) SetSource(source string) {
 }
 
 // Measure uses the placed width, falling back to the window width on first layout.
-func (w *Markdown) Measure(rd *rasm.Renderer) (int, int) {
-	width := w.W
+func (w *Markdown) Measure(rd *rasm.Renderer) (float32, float32) {
+	width := w.LayoutRect.W()
 	if ctx := w.Ctx(); width <= 0 && ctx != nil {
-		width = ctx.WinW
+		width = float32(ctx.WinW)
 	}
 
 	return w.layout(rd, width, false)
@@ -81,7 +81,7 @@ func (w *Markdown) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange gives each table row the height of its tallest wrapped cell.
 func (w *Markdown) Arrange(rd *rasm.Renderer) {
-	w.layout(rd, w.W, true)
+	w.layout(rd, w.LayoutRect.W(), true)
 }
 
 // Draw shades table headers and separates rows.
@@ -91,9 +91,9 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 			continue
 		}
 
-		first := rasm.BaseOf(r.cells[0])
-		x, y := float32(first.X-rd.Pad()), float32(first.Y-rd.Pad())
-		width, height := float32(w.X+w.W)-x, float32(first.H+2*rd.Pad())
+		first := rasm.BaseOf(r.cells[0]).LayoutRect
+		x, y := first.Xmin-rd.LayoutPad(), first.Ymin-rd.LayoutPad()
+		width, height := w.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
 
 		if r.header {
 			rd.FillF(x, y, width, height, rasm.RGBAAlpha(rd.Theme.Text, 0.08))
@@ -103,23 +103,27 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 	}
 }
 
-func (w *Markdown) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
-	height, natural := 0, 0
+func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (float32, float32) {
+	bounds := w.LayoutRect
+
+	var height, natural float32
 
 	for i, r := range w.rows {
 		if i > 0 && (!r.table || r.header) {
-			height += rd.Pad()
+			height += rd.LayoutPad()
 		}
 
-		left := r.indent * rd.Unit()
-		pad := 0
+		left := float32(r.indent) * rd.LayoutUnit()
+
+		var pad float32
 
 		if r.table {
-			pad = rd.Pad()
+			pad = rd.LayoutPad()
 		}
 
-		col := max(1, (width-left)/len(r.cells)-2*pad)
-		cw, ch := 0, 0
+		col := max(1, (width-left)/float32(len(r.cells))-2*pad)
+
+		var cw, ch float32
 
 		for _, cell := range r.cells {
 			x, y := rasm.Natural(cell, rd)
@@ -130,11 +134,11 @@ func (w *Markdown) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
 			cw, ch = max(cw, x), max(ch, y)
 		}
 
-		natural = max(natural, left+(cw+2*pad)*len(r.cells))
+		natural = max(natural, left+(cw+2*pad)*float32(len(r.cells)))
 		if place {
-			x := w.X + left + pad
+			x := bounds.Xmin + left + pad
 			for _, cell := range r.cells {
-				rasm.Arrange(cell, x, w.Y+height+pad, col, ch, rd)
+				rasm.Arrange(cell, x, bounds.Ymin+height+pad, col, ch, rd)
 
 				x += col + 2*pad
 			}

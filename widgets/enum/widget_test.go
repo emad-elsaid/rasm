@@ -26,13 +26,14 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		w, h := e.Measure(rd)
 
-		expected := 0
+		var expected float32
+
 		for i := range e.Items {
 			expected += pickerEnumSegW(rd, e, i)
 		}
 
-		require.Equal(t, expected, w)
-		require.Equal(t, rasm.Unit(), h)
+		require.InDelta(t, expected, w, 0)
+		require.InDelta(t, rasm.Unit(), h, 0)
 
 		// horizontal segments split the width evenly
 		s0, s1, s2 := pickerEnumSegment(
@@ -48,22 +49,22 @@ func TestPickerEnumSegment(t *testing.T) {
 			e,
 			2,
 		)
-		require.Equal(t, 10, s0.Xmin)
-		require.Equal(t, s0.Xmax, s1.Xmin)
-		require.Equal(t, s1.Xmax, s2.Xmin)
-		require.Equal(t, 100, s2.Xmax)
+		require.Equal(t, 10, s0.Min.X)
+		require.Equal(t, s0.Max.X, s1.Min.X)
+		require.Equal(t, s1.Max.X, s2.Min.X)
+		require.Equal(t, 100, s2.Max.X)
 
 		// press the third segment
-		require.Equal(t, 1, e.Press(&rasm.InputEvent{X: s2.Xmin + 2, Y: 12}))
+		require.Equal(t, 1, e.Press(&rasm.InputEvent{X: s2.Min.X + 2, Y: 12}))
 		require.InDelta(t, 2, e.Value, 0)
 		// press outside: no change
 		e.Press(&rasm.InputEvent{X: 5, Y: 12})
 		require.InDelta(t, 2, e.Value, 0)
 
 		// hover marks the segment hot and redraws
-		require.Equal(t, 1, e.PointerMove(&rasm.InputEvent{X: s1.Xmin + 2, Y: 12}))
+		require.Equal(t, 1, e.PointerMove(&rasm.InputEvent{X: s1.Min.X + 2, Y: 12}))
 		require.Equal(t, 1, e.Hot)
-		require.Zero(t, e.PointerMove(&rasm.InputEvent{X: s1.Xmin + 2, Y: 12}))
+		require.Zero(t, e.PointerMove(&rasm.InputEvent{X: s1.Min.X + 2, Y: 12}))
 		require.Equal(t, 1, e.Leave())
 		require.Equal(t, -1, e.Hot)
 
@@ -75,8 +76,8 @@ func TestPickerEnumSegment(t *testing.T) {
 		ev.Items = []string{"A", "B"}
 
 		vw, vh := rasm.Natural(ev, rd)
-		require.GreaterOrEqual(t, vw, int(rd.TextWidth("Mode", false)))
-		require.Equal(t, 2*rasm.Unit()+rasm.Unit(), vh)
+		require.GreaterOrEqual(t, vw, float32(int(rd.TextWidth("Mode", false))))
+		require.InDelta(t, 2*rasm.Unit()+rasm.Unit(), vh, 0)
 	})
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
@@ -112,10 +113,10 @@ func TestPickerEnumSegment(t *testing.T) {
 			s := pickerEnumSegment(rd, enum, i)
 			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(rasm.RoleRadio), item.Role)
-			require.InDelta(t, float32(s.Xmin), item.X, 0)
-			require.InDelta(t, float32(s.Ymin), item.Y, 0)
-			require.InDelta(t, float32(s.W()), item.W, 0)
-			require.InDelta(t, float32(s.H()), item.H, 0)
+			require.InDelta(t, float32(s.Min.X), item.X, 0)
+			require.InDelta(t, float32(s.Min.Y), item.Y, 0)
+			require.InDelta(t, float32(s.Dx()), item.W, 0)
+			require.InDelta(t, float32(s.Dy()), item.H, 0)
 			require.NotZero(t, item.Flags&rasm.A11yCheckable)
 
 			if i == int(enum.Value) {
@@ -139,10 +140,10 @@ func TestEnum_Press(t *testing.T) {
 	en.Value = 2
 
 	w, h := rasm.Natural(en, rd)
-	require.Equal(t, 3*rasm.Unit(), h)
+	require.InDelta(t, 3*rasm.Unit(), h, 0)
 
 	// a vertical press picks by y
-	en.X, en.Y, en.W, en.H = 0, 0, w, h
+	rasm.Arrange(en, 0, 0, w, h, rd)
 	require.Equal(t, 1, en.Press(&rasm.InputEvent{Y: rasm.Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
 }

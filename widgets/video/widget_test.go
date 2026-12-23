@@ -18,7 +18,6 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
@@ -61,8 +60,8 @@ func TestVideo_Measure(t *testing.T) {
 	require.Equal(t, rasm.FitContain, widget.ImageFit)
 
 	width, height := widget.Measure(rd)
-	require.Equal(t, core.IRound(300*rd.Px()), width)
-	require.Equal(t, core.IRound(150*rd.Px()), height)
+	require.InDelta(t, 300*rd.Px(), width, 0)
+	require.InDelta(t, 150*rd.Px(), height, 0)
 
 	widget.SetVideo(nil, 0)
 	require.Nil(t, widget.Video())
@@ -77,8 +76,8 @@ func TestVideo_Poster(t *testing.T) {
 	widget.SetVideo(player, rasm.FitFill)
 
 	width, height := widget.Measure(rd)
-	require.Equal(t, 8, width)
-	require.Equal(t, 6, height)
+	require.InDelta(t, 8, width, 0)
+	require.InDelta(t, 6, height, 0)
 
 	raster := coretest.Frame(rd, 20, 16)
 
@@ -235,21 +234,17 @@ func TestNew(t *testing.T) {
 		states := make([]int, 0, 2)
 		ended := 0
 		n := New(bytes.NewReader([]byte("invalid")), Opt{
-			Loop:         true,
-			Muted:        true,
-			Volume:       new(0.5),
-			AudioEffects: true,
-			Poster:       "poster.png",
-			Fit:          "cover",
-			Autoplay:     new(false),
-			OnState:      func(s int) { states = append(states, s) },
-			OnEnded:      func() { ended++ },
+			Loop:     true,
+			Poster:   "poster.png",
+			Fit:      "cover",
+			Autoplay: new(false),
+			OnState:  func(s int) { states = append(states, s) },
+			OnEnded:  func() { ended++ },
 		})
 		require.Equal(t, "video", n.Type())
 		require.Equal(t, rasm.FitCover, n.ImageFit)
 		require.True(t, n.Loop())
 
-		require.True(t, n.AudioEffects())
 		require.Equal(t, "poster.png", n.Poster())
 		require.Equal(t, "cover", n.Fit())
 		require.False(t, n.Autoplay())
@@ -257,9 +252,6 @@ func TestNew(t *testing.T) {
 		player := n.Video()
 		require.NotNil(t, player)
 		require.Equal(t, Error, player.State())
-		require.True(t, player.Muted())
-		require.InDelta(t, 0.5, player.Volume(), 1e-9)
-		require.True(t, player.AudioEffects())
 		require.NotEmpty(t, states)
 		require.Equal(t, Error, states[0], "the failed load is reported")
 		require.Zero(t, ended)
@@ -291,7 +283,6 @@ func TestNew(t *testing.T) {
 
 		require.Equal(t, "fill", New(bytes.NewReader(nil), Opt{Fit: "fill"}).Fit())
 		require.True(t, New(bytes.NewReader(nil), Opt{}).Autoplay())
-		require.InDelta(t, 1, New(bytes.NewReader(nil), Opt{}).Video().Volume(), 1e-9)
 	})
 }
 
@@ -317,10 +308,6 @@ func TestOpen(t *testing.T) {
 		require.False(t, ok)
 		require.Zero(t, w)
 		require.Zero(t, h)
-		require.Zero(t, v.Volume())
-		require.False(t, v.Muted())
-		require.False(t, v.AudioEffects())
-		require.False(t, v.HasAudio())
 		require.Zero(t, v.Texture(nil, 10, 10))
 	})
 
@@ -334,18 +321,11 @@ func TestOpen(t *testing.T) {
 	})
 
 	t.Run("VideoMissingFile", func(t *testing.T) {
-		require.Contains(t, Backends(), "H.264")
-		require.True(t, Supported())
-
 		v := Open("movie.mp4")
 		require.NotNil(t, v)
 		require.Equal(t, Loading, v.State())
 		require.NoError(t, v.Err())
 
-		require.InDelta(t, 1.0, v.Volume(), 0)
-		require.False(t, v.Muted())
-		require.False(t, v.AudioEffects())
-		require.False(t, v.HasAudio())
 		require.Zero(t, v.Time())
 		require.Zero(t, v.Duration())
 
@@ -463,19 +443,8 @@ func checkErrorControls(t *testing.T, v *Player) {
 	v.SetRate(math.NaN())
 	require.InDelta(t, 16.0, v.rate, 0)
 
-	v.SetVolume(2)
-	require.InDelta(t, 1.0, v.Volume(), 0)
-	v.SetVolume(-1)
-	require.Zero(t, v.Volume())
-	v.SetVolume(math.Inf(1))
-	require.Zero(t, v.Volume())
-
 	v.SetLoop(true)
 	require.True(t, v.loop)
-	v.SetMuted(true)
-	require.True(t, v.Muted())
-	v.SetAudioEffects(true)
-	require.True(t, v.AudioEffects())
 	v.SetPoster("poster.png")
 
 	// Seek clamps to [0, duration] with duration unknown; time shows the seek.

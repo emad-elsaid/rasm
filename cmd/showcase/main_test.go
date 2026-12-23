@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -39,8 +40,8 @@ func TestDemo_BuildPages(t *testing.T) {
 		shown[strings.TrimPrefix(pkg, "*")] = true
 	}
 
-	d.app.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, clip [4]int) {
-		if max(n.X, clip[0]) >= min(n.X+n.W, clip[2]) || max(n.Y, clip[1]) >= min(n.Y+n.H, clip[3]) {
+	d.app.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, clip image.Rectangle) {
+		if !rasm.NodeRect(n).Overlaps(clip) {
 			return
 		}
 
@@ -169,7 +170,7 @@ func previewSplit(d *demo, root *rasm.Base) {
 
 		r := menu.RowRect(p, j)
 
-		x, y = r.Xmin+r.W()/2, r.Ymin+r.H()/2
+		x, y = r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2
 		ctx.Motion(x, y, 0)
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)

@@ -8,8 +8,8 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -122,7 +122,7 @@ func FakeUser(n *IDSelector) bool {
 // SetIDSelectorFakeUser presses or releases the fake-user toggle.
 func SetIDSelectorFakeUser(n *IDSelector, v bool) {
 	if n != nil && n.fake != nil {
-		n.fake.SetValueInitial(core.OnOff(v))
+		n.fake.SetValueInitial(scalar.Btof(v))
 	}
 }
 

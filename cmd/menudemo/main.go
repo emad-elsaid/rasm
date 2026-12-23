@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"strings"
 	"time"
@@ -126,7 +127,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	return file
 }
 
-func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, rasm.Rect, uint32) {
+func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, image.Rectangle, uint32) {
 	menu := menuw.New([]rasm.MenuItem{
 		{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
@@ -153,7 +154,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 	tip := rasm.TooltipRect(ctx)
 
 	// the tooltip's pixels before it is drawn (the first frame)
-	beforeTip := demoutil.Px(win.Raster(), tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
+	beforeTip := demoutil.Px(win.Raster(), tip.Min.X+tip.Dx()/2, tip.Min.Y+tip.Dy()/2)
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -161,7 +162,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 	return menu, tip, beforeTip
 }
 
-func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip uint32) {
+func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip image.Rectangle, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
@@ -179,9 +180,9 @@ func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip u
 	)
 
 	cur := menuw.RowRect(menu, 3)
-	curPx := demoutil.Px(r, cur.Xmin+6, cur.Ymin+cur.H()/2)
+	curPx := demoutil.Px(r, cur.Min.X+6, cur.Min.Y+cur.Dy()/2)
 	hov := menuw.RowRect(menu, 1)
-	hovPx := demoutil.Px(r, hov.Xmin+6, hov.Ymin+hov.H()/2)
+	hovPx := demoutil.Px(r, hov.Min.X+6, hov.Min.Y+hov.Dy()/2)
 
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
@@ -189,14 +190,14 @@ func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip u
 		menu.X, menu.Y, menu.W, menu.H, menuw.RowCount(menu), curPx, hovPx)
 
 	demoutil.Check("tooltip rect is inside the window",
-		tip.Xmin >= 0 && tip.Ymin >= 0 && tip.Xmax <= W && tip.Ymax <= H && tip.W() > 0)
+		tip.Min.X >= 0 && tip.Min.Y >= 0 && tip.Max.X <= W && tip.Max.Y <= H && tip.Dx() > 0)
 
-	afterTip := demoutil.Px(r, tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
+	afterTip := demoutil.Px(r, tip.Min.X+tip.Dx()/2, tip.Min.Y+tip.Dy()/2)
 	demoutil.Check("tooltip is drawn over the frame", afterTip != beforeTip)
 	demoutil.Check("tooltip text draws",
-		demoutil.Ink(r, tip.Xmin, tip.Ymin, tip.Xmax, tip.Ymax, demoutil.ARGB(theme.Tooltip.Inner)) > 10)
+		demoutil.Ink(r, tip.Min.X, tip.Min.Y, tip.Max.X, tip.Max.Y, demoutil.ARGB(theme.Tooltip.Inner)) > 10)
 	fmt.Printf("  tip=%d,%d,%d,%d before=%08x after=%08x\n",
-		tip.Xmin, tip.Ymin, tip.W(), tip.H(), beforeTip, afterTip)
+		tip.Min.X, tip.Min.Y, tip.Dx(), tip.Dy(), beforeTip, afterTip)
 }
 
 func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
@@ -234,8 +235,8 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	west := demoutil.Px(r, cx-ring, cy)
 
 	demoutil.Check("pie rows grow outward",
-		menuw.RowRect(pie, 1).Xmin > menuw.RowRect(pie, 0).Xmax &&
-			menuw.RowRect(pie, 3).Ymin < menuw.RowRect(pie, 2).Ymin)
+		menuw.RowRect(pie, 1).Min.X > menuw.RowRect(pie, 0).Max.X &&
+			menuw.RowRect(pie, 3).Min.Y < menuw.RowRect(pie, 2).Min.Y)
 	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
 	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)

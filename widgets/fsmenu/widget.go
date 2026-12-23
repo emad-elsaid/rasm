@@ -5,7 +5,7 @@ package fsmenu
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 )
@@ -30,17 +30,17 @@ func (w *Fsmenu) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
 }
 
-func fbPlacesPadPx(unit int) int {
-	return int(0.2 * float32(unit))
+func fbPlacesPadPx(unit float32) float32 {
+	return 0.2 * unit
 }
 
 // Measure reserves six UI units of width and at least one padded row.
-func (w *Fsmenu) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Fsmenu) Measure(rd *rasm.Renderer) (float32, float32) {
 	f, cat := w.Places()
 	rows := max(1, len(f.Places[cat]))
-	u := rd.Unit()
+	u := rd.LayoutUnit()
 
-	return 6 * u, rows*u + 2*fbPlacesPadPx(u)
+	return 6 * u, float32(rows)*u + 2*fbPlacesPadPx(u)
 }
 
 // Arrange replaces changed rows so a pending click cannot navigate to a different path.
@@ -56,8 +56,9 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 		return
 	}
 
-	u := rd.Unit()
+	u := rd.LayoutUnit()
 	pad := fbPlacesPadPx(u)
+	r := w.LayoutRect
 
 	for i, pl := range places {
 		b := rasm.As[*button.Button](w.Child(i))
@@ -74,7 +75,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 			w.AddAt(b, i)
 		}
 
-		rasm.Arrange(b, w.X+pad, w.Y+pad+i*u, w.W-2*pad, u, rd)
+		rasm.Arrange(b, r.Xmin+pad, r.Ymin+pad+float32(i)*u, r.W()-2*pad, u, rd)
 	}
 }
 
@@ -87,7 +88,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	for i, kid := range w.Kids {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
-		state := core.Btoi(b.Desc == f.Dir)*rasm.STSelect | core.Btoi(b.Hovered())*rasm.STHover
+		state := scalar.Btoi(b.Desc == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
 		col := rd.ListItem(i, row, state)
 		rd.TextIcon(row, b.Text, b.Icon, col, rasm.AlignLeft, true)
 	}

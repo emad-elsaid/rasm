@@ -4,10 +4,11 @@
 package list
 
 import (
+	"image"
 	"math"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -177,7 +178,7 @@ func (m model) Rename(row int, text string) bool {
 	return true
 }
 
-func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) {
+func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
 	w := m.List
 	icon := w.ItemIconAt(row)
 	rd.TextIcon(r, w.Items[row], icon, color, rasm.AlignLeft, w.Enabled())
@@ -252,6 +253,8 @@ func (model) RenameEnd() {}
 // State handles row geometry, input and drawing for a list or tree.
 type State struct {
 	model       Model
+	marks       marking
+	Striped     bool
 	NoScrollbar bool
 
 	rasm.HoverIndex
@@ -271,12 +274,18 @@ type Model interface {
 	Text(row int) string
 	Selected() int
 	SelectRow(row int)
+	PressRow(row int, e *rasm.InputEvent) bool
+	RowH() int
+	DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8)
+}
+
+type renaming interface {
 	RenameBegin(row int)
 	Rename(row int, text string) bool
 	RenameEnd()
-	PressRow(row int, e *rasm.InputEvent) bool
-	RowH() int
-	DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8)
+}
+
+type marking interface {
 	RowMarked(row int) bool
 	Mark(row int, on bool)
 	ResetMarks()
@@ -285,15 +294,16 @@ type Model interface {
 // Init attaches a row model with no active rename.
 func (w *State) Init(m Model) {
 	w.model, w.RenameRow = m, -1
+	w.marks, _ = m.(marking)
 }
 
 // Pad returns the inset in pixels for the given renderer scale.
 func Pad(nodes ...rasm.Widget) int {
 	if len(nodes) == 0 {
-		return core.IRound(0.15 * float32(rasm.NewRenderer().Unit()))
+		return scalar.IRound(0.15 * float32(rasm.NewRenderer().Unit()))
 	}
 
-	return core.IRound(0.15 * float32(rasm.RendererOf(nodes[0]).Unit()))
+	return scalar.IRound(0.15 * float32(rasm.RendererOf(nodes[0]).Unit()))
 }
 
 // View reports the first row, visible count and total on axis zero.
@@ -313,13 +323,18 @@ func (w *State) SetView(axis, first int) {
 }
 
 // Measure reserves eight units of width and room for the requested rows and header.
-func (w *State) Measure(rd *rasm.Renderer) (int, int) {
-	total := min(
-		int64(w.Rows)*int64(w.RowHeight())+int64(2*Pad(w.RowCount.OwnerBase())+w.HeaderHeight()),
-		math.MaxInt32,
-	)
+func (w *State) Measure(rd *rasm.Renderer) (float32, float32) {
+	row := float32(w.model.RowH())
+	if row <= 0 {
+		row = rd.LayoutUnit()
+	}
 
-	return 8 * rd.Unit(), int(total)
+	height := float32(w.Rows)*row + 0.3*rd.LayoutUnit()
+	if len(w.Headers) > 0 {
+		height += rd.LayoutUnit()
+	}
+
+	return 8 * rd.LayoutUnit(), min(height, math.MaxInt32)
 }
 
 // Columns computes column boundaries, giving the first column extra width.
@@ -428,11 +443,11 @@ func (w *State) StepBy(dir int) {
 	}
 
 	i := ops.Selected()
-	ops.SelectRow(core.ClampI(i-dir, 0, count-1))
+	ops.SelectRow(scalar.ClampI(i-dir, 0, count-1))
 
 	if w.SelectionMode() >= 2 { // extended / single: the keyboard moves the selection
-		ops.ResetMarks()
-		ops.Mark(ops.Selected(), true)
+		w.marks.ResetMarks()
+		w.marks.Mark(ops.Selected(), true)
 		rasm.Emit(w.RowCount.OwnerBase(), rasm.EvChange, nil, float64(ops.Selected()), 0)
 	}
 
@@ -456,7 +471,7 @@ func (w *State) Wheel(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	ns := core.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
+	ns := scalar.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.RowCount.OwnerBase().Invalidate()
@@ -514,7 +529,11 @@ func (w *State) Key(e *rasm.InputEvent) int {
 
 // FinishEdit releases the rename target before reporting a confirmed name change.
 func (w *State) FinishEdit(confirm bool) {
-	ops := w.model
+	ops, ok := w.model.(renaming)
+	if !ok {
+		return
+	}
+
 	renamed := false
 
 	if confirm && w.Edit != nil && w.Edit.Text != "" {
@@ -533,7 +552,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 	owner := w.RowCount.OwnerBase()
 	box := rd.Theme.Box
 
-	if owner.Meta.A11yRole == rasm.RoleTree || owner.Meta.A11yRole == rasm.RoleTable {
+	if w.Striped {
 		box.Inner = rd.Theme.FileBack
 	}
 
@@ -545,14 +564,14 @@ func (w *State) Draw(rd *rasm.Renderer) {
 
 	p, rh, sb, count := Pad(owner), w.RowHeight(), w.BarWidth(), w.model.Count()
 
-	w.Scroll = core.ClampI(w.Scroll, 0, w.maxScroll())
+	w.Scroll = scalar.ClampI(w.Scroll, 0, w.maxScroll())
 
 	sel := w.model.Selected()
 
 	rd.ClipPush(owner.X+1, owner.Y+1, owner.W-2, owner.H-2)
 	w.drawHeaders(rd, owner.X+p, owner.W-2*p-sb)
 
-	if owner.Meta.A11yRole == rasm.RoleTree || owner.Meta.A11yRole == rasm.RoleTable {
+	if w.Striped {
 		w.drawTreeStripes(rd, rh)
 	}
 
@@ -562,7 +581,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 			break
 		}
 
-		row := rasm.R(owner.X+p, y, owner.W-2*p-sb, rh)
+		row := rasm.Pixels(owner.X+p, y, owner.W-2*p-sb, rh)
 
 		tc := rd.ListItem(i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
@@ -630,7 +649,7 @@ func (w *State) SetHeaders(headers []string) {
 
 // SelectionMode reports the row selection policy; tables always use a single active row.
 func (w *State) SelectionMode() int {
-	if w.RowCount.OwnerBase().Meta.A11yRole == rasm.RoleTable {
+	if w.marks == nil {
 		return 0
 	}
 
@@ -755,7 +774,7 @@ func (w *State) BarWidth() int {
 	}
 
 	if w.model.Count() > w.VisibleRows() {
-		return core.IRound(0.3 * float32(rasm.RendererOf(w.RowCount.OwnerBase()).Unit()))
+		return scalar.IRound(0.3 * float32(rasm.RendererOf(w.RowCount.OwnerBase()).Unit()))
 	}
 
 	return 0
@@ -779,15 +798,14 @@ func (w *State) ScrollIntoView() {
 
 // BeginRename opens a row editor unless the view disables renaming.
 func (w *State) BeginRename(row int) {
-	if w.NoRename {
+	ops, ok := w.model.(renaming)
+	if !ok || w.NoRename {
 		return
 	}
 
-	ops := w.model
-
 	w.RenameRow = row
 	ops.RenameBegin(row)
-	rasm.BeginEdit(w.RowCount.OwnerBase(), ops.Text(row), true)
+	rasm.BeginEdit(w.RowCount.OwnerBase(), w.model.Text(row), true)
 }
 
 func (w *State) maxScroll() int {
@@ -803,9 +821,9 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 	}
 
 	if h, ok := w.model.(interface {
-		DrawHeader(*rasm.Renderer, rasm.Rect)
+		DrawHeader(*rasm.Renderer, image.Rectangle)
 	}); ok {
-		h.DrawHeader(rd, rasm.R(x0, owner.Y+Pad(owner), width, hh))
+		h.DrawHeader(rd, rasm.Pixels(x0, owner.Y+Pad(owner), width, hh))
 
 		return
 	}
@@ -821,7 +839,7 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 	tc[3] = 170
 
 	for k := range ncols {
-		r := rasm.R(xs[k], y, xs[k+1]-xs[k], hh)
+		r := rasm.Pixels(xs[k], y, xs[k+1]-xs[k], hh)
 		rd.TextIn(r, w.Headers[k], tc, rasm.AlignLeft, false)
 
 		if k != 0 {
@@ -851,7 +869,7 @@ func (w *State) rowState(row, sel int) int {
 
 func (w *State) selectedRow(row, sel int) bool {
 	if w.SelectionMode() != 0 {
-		return w.model.RowMarked(row)
+		return w.marks.RowMarked(row)
 	}
 
 	return row == sel
@@ -872,19 +890,19 @@ func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 	active := ops.Selected()
 	switch {
 	case selMode == 3: // single, shown with marks (can be cleared)
-		ops.ResetMarks()
-		ops.Mark(row, true)
+		w.marks.ResetMarks()
+		w.marks.Mark(row, true)
 	case selMode == 1 || rasm.EvCtrl(e):
-		ops.Mark(row, !ops.RowMarked(row))
+		w.marks.Mark(row, !w.marks.RowMarked(row))
 	case rasm.EvShift(e) && active >= 0:
-		ops.ResetMarks()
+		w.marks.ResetMarks()
 
 		for r := min(active, row); r <= max(active, row); r++ {
-			ops.Mark(r, true)
+			w.marks.Mark(r, true)
 		}
 	default:
-		ops.ResetMarks()
-		ops.Mark(row, true)
+		w.marks.ResetMarks()
+		w.marks.Mark(row, true)
 	}
 
 	if !rasm.EvShift(e) {
@@ -928,7 +946,7 @@ func (v *Viewport) LastStart(n *rasm.Base, rd *rasm.Renderer, count int) int {
 
 // ScrollRows moves by whole rows and lets the parent scroll at either end.
 func (v *Viewport) ScrollRows(n *rasm.Base, end, delta int) int {
-	next := core.ClampI(v.First-delta, 0, end)
+	next := scalar.ClampI(v.First-delta, 0, end)
 	if next == v.First {
 		return 0
 	}

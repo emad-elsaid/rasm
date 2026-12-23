@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"image"
 	"time"
 
 	"github.com/emad-elsaid/rasm/theme"
@@ -97,13 +98,13 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing Transition, mix fu
 
 	if t.from != t.to {
 		if ctx.painting == nil {
-			ctx.painting = make(map[*Base]Rect)
+			ctx.painting = make(map[*Base]image.Rectangle)
 		}
 
 		n := rd.painting
 		m := max(damageMargin(n, nodeInPopup(n)), n.Reach)
 
-		ctx.painting[n] = R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
+		ctx.painting[n] = Pixels(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
 	}
 
 	return value

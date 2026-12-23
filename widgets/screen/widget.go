@@ -4,16 +4,18 @@
 package screen
 
 import (
+	"encoding/json"
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
@@ -194,8 +196,8 @@ func (screen *Screen) Destroy() {
 }
 
 // Measure returns the pixel size of a 30 by 20 UI unit screen.
-func (screen *Screen) Measure(rd *rasm.Renderer) (int, int) {
-	return 30 * rd.Unit(), 20 * rd.Unit()
+func (screen *Screen) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
 }
 
 // Arrange fits the area layout to the current window rectangle.
@@ -210,15 +212,22 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 
 	for _, area := range screen.areas {
 		if !area.Visible() {
-			rasm.Arrange(area, screen.X, screen.Y, 0, 0, rd)
+			rasm.Arrange(area, screen.LayoutRect.Xmin, screen.LayoutRect.Ymin, 0, 0, rd)
 
 			continue
 		}
 
 		screen.setAreaRect(area, &rect)
 
-		r := pane.ToWindow(rasm.NodeRect(screen), &area.Bounds)
-		rasm.Arrange(area, r.Xmin, r.Ymin, r.W(), r.H(), rd)
+		space := rasm.NodeRect(screen)
+		r := pane.ToWindow(space, &area.Bounds)
+
+		if r == space {
+			layout := screen.LayoutRect
+			rasm.Arrange(area, layout.Xmin, layout.Ymin, layout.W(), layout.H(), rd)
+		} else {
+			rasm.Arrange(area, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+		}
 	}
 
 	if screen.Transparent() {
@@ -252,7 +261,7 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rasm.R(screen.X-3, screen.Y-3, screen.W+6, screen.H+6)
+	r := rasm.Pixels(screen.X-3, screen.Y-3, screen.W+6, screen.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -748,11 +757,11 @@ func (screen *Screen) AreaMenu(index int, items []rasm.MenuItem, touch bool) []r
 }
 
 // firstArea gives the first area the whole screen.
-func (screen *Screen) firstArea(rect *rasm.Rect) {
-	sv1 := screen.addVertex(rect.Xmin, rect.Ymin)
-	sv2 := screen.addVertex(rect.Xmin, rect.Ymax-1)
-	sv3 := screen.addVertex(rect.Xmax-1, rect.Ymax-1)
-	sv4 := screen.addVertex(rect.Xmax-1, rect.Ymin)
+func (screen *Screen) firstArea(rect *image.Rectangle) {
+	sv1 := screen.addVertex(rect.Min.X, rect.Min.Y)
+	sv2 := screen.addVertex(rect.Min.X, rect.Max.Y-1)
+	sv3 := screen.addVertex(rect.Max.X-1, rect.Max.Y-1)
+	sv4 := screen.addVertex(rect.Max.X-1, rect.Min.Y)
 
 	screen.addEdge(sv1, sv2)
 	screen.addEdge(sv2, sv3)
@@ -769,10 +778,12 @@ func (screen *Screen) ensureVerts(rd *rasm.Renderer) {
 	// Before the first layout the screen has no size yet: its natural one.
 	w, h := screen.W, screen.H
 	if w < 2 || h < 2 {
-		w, h = rasm.Natural(screen, rd)
+		nw, nh := rasm.Natural(screen, rd)
+
+		w, h = scalar.IRound(nw), scalar.IRound(nh)
 	}
 
-	rect := rasm.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
+	rect := image.Rectangle{Max: image.Pt(w, h)}
 	screen.firstArea(&rect)
 }
 
@@ -843,8 +854,8 @@ func SplitArea(area *pane.Area, axis int, factor float32) *pane.Area {
 	return newa
 }
 
-// AreaJoin merges gone into keep along their shared edge.
-func AreaJoin(keep, gone *pane.Area) bool {
+// JoinArea merges gone into keep along their shared edge.
+func JoinArea(keep, gone *pane.Area) bool {
 	rd := rasm.RendererOf(keep)
 	screen := editableScreen(keep, rd)
 
@@ -862,8 +873,8 @@ func AreaJoin(keep, gone *pane.Area) bool {
 	return true
 }
 
-// AreaDock moves area beside target at the given split factor or replaces it for DockCenter.
-func AreaDock(area, target *pane.Area, where int, factor float32) bool {
+// DockArea moves area beside target at the given split factor or replaces it for DockCenter.
+func DockArea(area, target *pane.Area, where int, factor float32) bool {
 	rd := rasm.RendererOf(area)
 	screen := editableScreen(area, rd)
 
@@ -884,8 +895,8 @@ func AreaDock(area, target *pane.Area, where int, factor float32) bool {
 	return true
 }
 
-// AreaSwap exchanges the positions of two areas.
-func AreaSwap(a, b *pane.Area) bool {
+// SwapArea exchanges the positions of two areas.
+func SwapArea(a, b *pane.Area) bool {
 	rd := rasm.RendererOf(a)
 	screen := editableScreen(a, rd)
 
@@ -899,8 +910,8 @@ func AreaSwap(a, b *pane.Area) bool {
 	return true
 }
 
-// AreaClose lets a neighbor take the area's place and returns false if none exists.
-func AreaClose(area *pane.Area) bool {
+// CloseArea lets a neighbor take the area's place and returns false if none exists.
+func CloseArea(area *pane.Area) bool {
 	rd := rasm.RendererOf(area)
 	screen := editableScreen(area, rd)
 
@@ -1051,7 +1062,7 @@ func AreaFull(a *pane.Area) string {
 
 // -- primitives in screen space ----------------------------------------
 
-func rctfPad(r *core.Rctf, x, y float32) {
+func rctfPad(r *rasm.Rect, x, y float32) {
 	r.Xmin -= x
 
 	r.Xmax += x
@@ -1061,17 +1072,17 @@ func rctfPad(r *core.Rctf, x, y float32) {
 	r.Ymax += y
 }
 
-func wx(space rasm.Rect, x float32) float32 {
-	return float32(space.Xmin) + x
+func wx(space image.Rectangle, x float32) float32 {
+	return float32(space.Min.X) + x
 }
 
-func wy(space rasm.Rect, y float32) float32 {
-	return float32(space.Ymax) - y
+func wy(space image.Rectangle, y float32) float32 {
+	return float32(space.Max.Y) - y
 }
 
 // roundbox accepts nil for either the fill or the outline.
 
-func screenFill(rd *rasm.Renderer, space rasm.Rect, xmin, xmax, ymin, ymax float32, c [4]float32) {
+func screenFill(rd *rasm.Renderer, space image.Rectangle, xmin, xmax, ymin, ymax float32, c [4]float32) {
 	if xmax > xmin && ymax > ymin {
 		rd.FillF(wx(space, xmin), wy(space, ymax), xmax-xmin, ymax-ymin, c)
 	}
@@ -1088,7 +1099,7 @@ func cornerOffsets(rad float32) [4][2]float32 {
 }
 
 // roundedCorners fills the space outside the rounded corners.
-func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [4]float32, corners int) {
+func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, color [4]float32, corners int) {
 	rad := pane.EditorRadius(rd)
 	vec := cornerOffsets(rad)
 
@@ -1197,7 +1208,7 @@ func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 }
 
 func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFactor float32) {
-	rect := core.Rctf{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
+	rect := rasm.Rect{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
 	found := false
 
 	for _, edge := range screen.edges {
@@ -1257,19 +1268,19 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
 	top := max(y+int(7*rd.Scale()), screen.Y)
-	back := rasm.R(left, top, int(width), int(height))
+	back := rasm.Pixels(left, top, int(width), int(height))
 	rd.WidgetTooltipBack(back)
 
-	line1 := rasm.R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
-	line2 := rasm.R(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
+	line1 := rasm.Pixels(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
+	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
 
 	rd.TextInPad(line1, hint, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
 	rd.TextInPad(line2, areaName, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
 }
 
-func screenDrawAreaClosed(rd *rasm.Renderer, space rasm.Rect, xmin, xmax, ymin, ymax float32) {
+func screenDrawAreaClosed(rd *rasm.Renderer, space image.Rectangle, xmin, xmax, ymin, ymax float32) {
 	// Darken the area.
-	rect := core.Rctf{Xmin: xmin, Xmax: xmax, Ymin: ymin, Ymax: ymax}
+	rect := rasm.Rect{Xmin: xmin, Xmax: xmax, Ymin: ymin, Ymax: ymax}
 	darken := [4]float32{0, 0, 0, 0.7}
 	pane.RoundBox(rd, space, &rect, &darken, nil, rd.Px(), pane.EditorRadius(rd), rasm.CnrAll)
 }
@@ -1290,7 +1301,7 @@ func (screen *Screen) drawJoinHighlight(rd *rasm.Renderer, sa1, sa2 *pane.Area, 
 	// Rect of the combined areas.
 	vertical := dirIsVertical(dir)
 
-	var combined core.Rctf
+	var combined rasm.Rect
 
 	if vertical {
 		combined.Xmin = max(r1.Xmin, r2.Xmin)
@@ -1307,7 +1318,7 @@ func (screen *Screen) drawJoinHighlight(rd *rasm.Renderer, sa1, sa2 *pane.Area, 
 	offset1, offset2 := screen.offsetsTo(sa1, sa2, dir)
 	if offset1 < 0 || offset2 > 0 {
 		// Show partial areas that will be closed.
-		rs := [2]*core.Rctf{&r1, &r2}
+		rs := [2]*rasm.Rect{&r1, &r2}
 		for i := range 2 {
 			r := rs[i]
 			screen.drawJoinTrim(rd, r, &combined, vertical)
@@ -1365,29 +1376,29 @@ func (screen *Screen) drawDockPreview(rd *rasm.Renderer, source, target *pane.Ar
 
 func dockPreviewRect(
 	rd *rasm.Renderer, target *pane.Area, dockTarget int, factor, halfLineWidth float32,
-) (core.Rctf, float32, int) {
+) (rasm.Rect, float32, int) {
 	dest := pane.FloatRect(&target.Bounds)
 	split := float32(0)
 	corners := 0
 
 	switch dockTarget {
 	case DockRight:
-		split = min(dest.Xmin+float32((target.Bounds.SizeX()+1))*(1-factor),
+		split = min(dest.Xmin+float32((target.Bounds.Dx()+1))*(1-factor),
 			dest.Xmax-pane.MinWidth*rd.Scale())
 		dest.Xmin = split + halfLineWidth
 		corners = rasm.CnrTL | rasm.CnrBL
 	case DockLeft:
-		split = max(dest.Xmax-float32((target.Bounds.SizeX()+1))*(1-factor),
+		split = max(dest.Xmax-float32((target.Bounds.Dx()+1))*(1-factor),
 			dest.Xmin+pane.MinWidth*rd.Scale())
 		dest.Xmax = split - halfLineWidth
 		corners = rasm.CnrTR | rasm.CnrBR
 	case DockTop:
-		split = min(dest.Ymin+float32((target.Bounds.SizeY()+1))*(1-factor),
+		split = min(dest.Ymin+float32((target.Bounds.Dy()+1))*(1-factor),
 			dest.Ymax-pane.HeaderHeight*rd.Scale())
 		dest.Ymin = split + halfLineWidth
 		corners = rasm.CnrBR | rasm.CnrBL
 	case DockBottom:
-		split = max(dest.Ymax-float32((target.Bounds.SizeY()+1))*(1-factor),
+		split = max(dest.Ymax-float32((target.Bounds.Dy()+1))*(1-factor),
 			dest.Ymin+pane.HeaderHeight*rd.Scale())
 		dest.Ymax = split - halfLineWidth
 		corners = rasm.CnrTR | rasm.CnrTL
@@ -1413,8 +1424,8 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *pane.Area, dirAx
 	x := (1-factor)*rect.Xmin + factor*rect.Xmax
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
 
-	x = core.ClampF(x, rect.Xmin, rect.Xmax)
-	y = core.ClampF(y, rect.Ymin, rect.Ymax)
+	x = scalar.ClampF(x, rect.Xmin, rect.Xmax)
+	y = scalar.ClampF(y, rect.Ymin, rect.Ymax)
 
 	halfLineWidth := float32(pane.BorderWidth) * rd.Scale()
 
@@ -1458,7 +1469,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *pane.Area, dirAx
 
 // drawAzoneArrow draws the arrow on a hidden region's tab.
 
-func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *core.Rctf, vertical bool) {
+func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *rasm.Rect, vertical bool) {
 	space := rasm.NodeRect(screen)
 
 	if vertical {
@@ -1482,7 +1493,7 @@ func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *core.Rctf, ve
 	}
 }
 
-func (screen *Screen) windowRect() rasm.Rect {
+func (screen *Screen) windowRect() image.Rectangle {
 	w, h := screen.W, screen.H
 	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
 		w, h = 0, 0
@@ -1492,7 +1503,7 @@ func (screen *Screen) windowRect() rasm.Rect {
 		}
 	}
 
-	return rasm.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
+	return image.Rectangle{Max: image.Pt(w, h)}
 }
 
 // changed lays out the screen, notifies the host of new areas and then sends the change event.
@@ -1755,7 +1766,7 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *pa
 		tolerance = int(areaJointolenceY(rasm.RendererOf(screen)))
 	}
 
-	if core.AbsInt(offset1) >= tolerance || core.AbsInt(offset2) >= tolerance {
+	if scalar.AbsInt(offset1) >= tolerance || scalar.AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
 	}
 
@@ -1864,7 +1875,7 @@ func (screen *Screen) trimArea(area **pane.Area, size int, dir int, reverse bool
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
 
-	if float32(core.AbsInt(size)) < tolerance {
+	if float32(scalar.AbsInt(size)) < tolerance {
 		return nil
 	}
 
@@ -1875,7 +1886,7 @@ func (screen *Screen) trimArea(area **pane.Area, size int, dir int, reverse bool
 		span = screen.tiles[a].v3.x - screen.tiles[a].v1.x
 	}
 
-	fac := float32(core.AbsInt(size)) / float32(span)
+	fac := float32(scalar.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
@@ -1909,7 +1920,7 @@ func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) 
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
 
-	if float32(core.AbsInt(size)) < tolerance {
+	if float32(scalar.AbsInt(size)) < tolerance {
 		return &c
 	}
 
@@ -1918,7 +1929,7 @@ func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) 
 		span = a.v3.x - a.v1.x
 	}
 
-	fac := float32(core.AbsInt(size)) / float32(span)
+	fac := float32(scalar.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
@@ -2238,17 +2249,17 @@ func screenGeomEdgeIsHorizontal(se *scrEdge) bool {
 	return se.v1.y == se.v2.y
 }
 
-func (screen *Screen) activeEdge(bounds *rasm.Rect, mx, my, safety int) *scrEdge {
+func (screen *Screen) activeEdge(bounds *image.Rectangle, mx, my, safety int) *scrEdge {
 	if safety < 2 {
 		safety = 2
 	}
 
 	for _, se := range screen.edges {
 		if screenGeomEdgeIsHorizontal(se) {
-			if edgeHit(se.v1.y, bounds.Ymin, bounds.Ymax, se.v1.x, se.v2.x, my, mx, safety) {
+			if edgeHit(se.v1.y, bounds.Min.Y, bounds.Max.Y, se.v1.x, se.v2.x, my, mx, safety) {
 				return se
 			}
-		} else if edgeHit(se.v1.x, bounds.Xmin, bounds.Xmax, se.v1.y, se.v2.y, mx, my, safety) {
+		} else if edgeHit(se.v1.x, bounds.Min.X, bounds.Max.X, se.v1.y, se.v2.y, mx, my, safety) {
 			return se
 		}
 	}
@@ -2269,9 +2280,9 @@ func (screen *Screen) findEdge(v1, v2 *scrVert) *scrEdge {
 }
 
 // verticesScalePass moves vertices into screenRect and reports whether another pass is needed.
-func (screen *Screen) verticesScalePass(screenRect *rasm.Rect) bool {
-	screenSizeX := screenRect.SizeX()
-	screenSizeY := screenRect.SizeY()
+func (screen *Screen) verticesScalePass(screenRect *image.Rectangle) bool {
+	screenSizeX := screenRect.Dx()
+	screenSizeY := screenRect.Dy()
 
 	lo := [2]float32{20000, 20000}
 	hi := [2]float32{0, 0}
@@ -2294,16 +2305,16 @@ func (screen *Screen) verticesScalePass(screenRect *rasm.Rect) bool {
 	facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 
 	for _, sv := range screen.verts {
-		sv.x = screenRect.Xmin + core.IRound((float32(sv.x)-lo[0])*facx)
-		sv.x = core.ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
-		sv.y = screenRect.Ymin + core.IRound((float32(sv.y)-lo[1])*facy)
-		sv.y = core.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
+		sv.x = screenRect.Min.X + scalar.IRound((float32(sv.x)-lo[0])*facx)
+		sv.x = scalar.ClampI(sv.x, screenRect.Min.X, screenRect.Max.X-1)
+		sv.y = screenRect.Min.Y + scalar.IRound((float32(sv.y)-lo[1])*facy)
+		sv.y = scalar.ClampI(sv.y, screenRect.Min.Y, screenRect.Max.Y-1)
 	}
 
 	return screen.enforceAreaHeights(screenRect)
 }
 
-func (screen *Screen) enforceAreaHeights(screenRect *rasm.Rect) bool {
+func (screen *Screen) enforceAreaHeights(screenRect *image.Rectangle) bool {
 	needsAnotherPass := false
 
 	borderWidth := int(math.Ceil(float64(pane.BorderWidth * rasm.RendererOf(screen).Scale())))
@@ -2315,9 +2326,9 @@ func (screen *Screen) enforceAreaHeights(screenRect *rasm.Rect) bool {
 		) + borderWidth + borderWidth - int(
 			rasm.RendererOf(screen).Px(),
 		)
-		if t.v3.y >= screenRect.Ymax-1 {
+		if t.v3.y >= screenRect.Max.Y-1 {
 			amin = pane.HeaderSize(rasm.RendererOf(screen)) + borderWidth
-		} else if t.v4.y <= screenRect.Ymin+1 {
+		} else if t.v4.y <= screenRect.Min.Y+1 {
 			amin = pane.HeaderSize(rasm.RendererOf(screen)) + borderWidth + 1
 		}
 
@@ -2345,7 +2356,7 @@ func (screen *Screen) enforceAreaHeights(screenRect *rasm.Rect) bool {
 	return needsAnotherPass
 }
 
-func (screen *Screen) scaleVertices(screenRect *rasm.Rect) {
+func (screen *Screen) scaleVertices(screenRect *image.Rectangle) {
 	maxPassesLeft := 10
 
 	for {
@@ -2358,7 +2369,7 @@ func (screen *Screen) scaleVertices(screenRect *rasm.Rect) {
 	}
 }
 
-func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirAxis int, fac float32) int {
+func (screen *Screen) splitPoint(area *areaGeometry, windowRect *image.Rectangle, dirAxis int, fac float32) int {
 	curAreaWidth := area.geometryWidth()
 	curAreaHeight := area.geometryHeight()
 	minWidth := int(pane.MinWidth * rasm.RendererOf(screen).Scale())
@@ -2372,31 +2383,31 @@ func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirA
 		return 0
 	}
 
-	fac = core.ClampF(fac, 0, 1)
+	fac = scalar.ClampF(fac, 0, 1)
 
 	if dirAxis == AxisH {
-		y := area.v1.y + core.IRound(fac*float32(curAreaHeight))
+		y := area.v1.y + scalar.IRound(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
 
-		if area.v1.y > windowRect.Ymin {
+		if area.v1.y > windowRect.Min.Y {
 			areaMin += int(rasm.RendererOf(screen).Px())
 		}
 
-		if area.v2.y < windowRect.Ymax-1 {
+		if area.v2.y < windowRect.Max.Y-1 {
 			areaMin += int(rasm.RendererOf(screen).Px())
 		}
 
 		return clampSplitPoint(y, area.v1.y, area.v2.y, areaMin)
 	}
 
-	x := area.v1.x + core.IRound(fac*float32(curAreaWidth))
+	x := area.v1.x + scalar.IRound(fac*float32(curAreaWidth))
 	areaMin := minWidth
 
-	if area.v1.x > windowRect.Xmin {
+	if area.v1.x > windowRect.Min.X {
 		areaMin += int(rasm.RendererOf(screen).Px())
 	}
 
-	if area.v4.x < windowRect.Xmax-1 {
+	if area.v4.x < windowRect.Max.X-1 {
 		areaMin += int(rasm.RendererOf(screen).Px())
 	}
 
@@ -2487,10 +2498,10 @@ func (screen *Screen) edgeCanExtend(rd *rasm.Renderer, edge *scrEdge) bool {
 
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
-					(float32(core.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(core.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
+					(float32(scalar.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(scalar.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
 			} else {
 				aligned = v.y == se.v1.y &&
-					(float32(core.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(core.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
+					(float32(scalar.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(scalar.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
 			}
 
 			if v.flag && aligned {
@@ -2517,8 +2528,8 @@ func (screen *Screen) selectExtendedEdge(rd *rasm.Renderer, edge *scrEdge) {
 	screen.vertsFlagClear()
 
 	for _, v := range screen.verts {
-		if (dirAxis == AxisH && float32(core.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance(rd)) ||
-			(dirAxis == AxisV && float32(core.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance(rd)) {
+		if (dirAxis == AxisH && float32(scalar.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance(rd)) ||
+			(dirAxis == AxisV && float32(scalar.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance(rd)) {
 			v.flag = true
 		}
 	}
@@ -2574,9 +2585,9 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 	}
 
 	for _, v := range screen.verts {
-		if dirAxis == AxisV && float32(core.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance(rd) {
+		if dirAxis == AxisV && float32(scalar.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance(rd) {
 			v.x = edge.v2.x
-		} else if dirAxis == AxisH && float32(core.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance(rd) {
+		} else if dirAxis == AxisH && float32(scalar.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance(rd) {
 			v.y = edge.v2.y
 		}
 	}
@@ -2588,8 +2599,8 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 					continue
 				}
 
-				if v1.newv == nil && float32(core.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
-					float32(core.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
+				if v1.newv == nil && float32(scalar.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
+					float32(scalar.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
 					v1.newv = v
 				}
 			}
@@ -2694,71 +2705,53 @@ func edgeHit(pos, low, high, a, b, across, along, safety int) bool {
 		return false
 	}
 
-	return core.AbsInt(across-pos) <= safety && along >= min(a, b) && along <= max(a, b)
+	return scalar.AbsInt(across-pos) <= safety && along >= min(a, b) && along <= max(a, b)
 }
 
-func (screen *Screen) setAreaRect(area *pane.Area, windowRect *rasm.Rect) {
+func (screen *Screen) setAreaRect(area *pane.Area, windowRect *image.Rectangle) {
 	t := screen.tiles[area]
 	// Padding around each area, except at window edges.
 	px := int(max(float32(pane.BorderWidth)*rasm.RendererOf(area).Scale(), rasm.RendererOf(area).Scale()))
 	// Padding at window edges. Cannot be less than border width.
 	pxEdge := int(min(rasm.RendererOf(area).Scale()*2, float32(pane.BorderWidth)*rasm.RendererOf(area).Scale()))
 
-	area.Bounds.Xmin = t.v1.x
-	area.Bounds.Xmax = t.v4.x
-	area.Bounds.Ymin = t.v1.y
-	area.Bounds.Ymax = t.v2.y
+	area.Bounds.Min.X = t.v1.x
+	area.Bounds.Max.X = t.v4.x
+	area.Bounds.Min.Y = t.v1.y
+	area.Bounds.Max.Y = t.v2.y
 
 	if screen.state != ScreenFull && len(screen.Kids) > 1 && screen.state == ScreenNormal {
 		padAreaRect(area, windowRect, px, pxEdge)
 	} else if area.FullMode() != 0 { // the temporary screen of one area
-		area.Bounds = rasm.Rect{
-			Xmin: windowRect.Xmin, Xmax: windowRect.Xmax - 1,
-			Ymin: windowRect.Ymin, Ymax: windowRect.Ymax - 1,
-		}
+		area.Bounds = image.Rectangle{Min: windowRect.Min, Max: image.Pt(windowRect.Max.X-1, windowRect.Max.Y-1)}
 	}
 }
 
-func padAreaRect(area *pane.Area, windowRect *rasm.Rect, px, pxEdge int) {
-	if area.Bounds.Xmin > windowRect.Xmin {
-		area.Bounds.Xmin += px
+func padAreaRect(area *pane.Area, windowRect *image.Rectangle, px, pxEdge int) {
+	if area.Bounds.Min.X > windowRect.Min.X {
+		area.Bounds.Min.X += px
 	} else {
-		area.Bounds.Xmin += pxEdge
+		area.Bounds.Min.X += pxEdge
 	}
 
-	if area.Bounds.Xmax < windowRect.Xmax-1 {
-		area.Bounds.Xmax -= px
+	if area.Bounds.Max.X < windowRect.Max.X-1 {
+		area.Bounds.Max.X -= px
 	} else {
-		area.Bounds.Xmax -= pxEdge
+		area.Bounds.Max.X -= pxEdge
 	}
 
-	if area.Bounds.Ymin > windowRect.Ymin {
-		area.Bounds.Ymin += px
+	if area.Bounds.Min.Y > windowRect.Min.Y {
+		area.Bounds.Min.Y += px
 	} else {
-		area.Bounds.Ymin += pxEdge
+		area.Bounds.Min.Y += pxEdge
 	}
 
-	if area.Bounds.Ymax < windowRect.Ymax-1 {
-		area.Bounds.Ymax -= px
+	if area.Bounds.Max.Y < windowRect.Max.Y-1 {
+		area.Bounds.Max.Y -= px
 	} else {
-		area.Bounds.Ymax -= pxEdge
+		area.Bounds.Max.Y -= pxEdge
 	}
 }
-
-// Region holds the geometry and visibility of a child.
-type Region = pane.Region
-
-// RegionOpts configures an editor region.
-type RegionOpts = pane.RegionOpts
-
-// Region names identify the parts of an editor area.
-const (
-	RegionHeader  = pane.RegionHeader
-	RegionToolbar = pane.RegionToolbar
-	RegionSidebar = pane.RegionSidebar
-	RegionFooter  = pane.RegionFooter
-	RegionWindow  = pane.RegionWindow
-)
 
 // Areas returns the areas in screen order.
 func Areas(s *Screen) []*pane.Area {
@@ -2811,42 +2804,12 @@ func AreasByEditor(s *Screen, editor string) []*pane.Area {
 	return out
 }
 
-// JoinArea makes gone join into keep along their shared edge.
-func JoinArea(first, second *pane.Area) bool {
-	return AreaJoin(first, second)
-}
-
-// DockArea moves area beside target (or into it with DockCenter).
-func DockArea(area, dest *pane.Area, where int, factor float32) bool {
-	return AreaDock(area, dest, where, factor)
-}
-
-// SwapArea trades the two areas' places.
-func SwapArea(first, second *pane.Area) bool {
-	return AreaSwap(first, second)
-}
-
-// CloseArea lets a neighbor take the area's place.
-func CloseArea(area *pane.Area) bool {
-	return AreaClose(area)
-}
-
-// ApplyRegion applies o to node and returns it. One region of each type per area; "window" is the area's main region.
-func ApplyRegion(child rasm.Widget, o RegionOpts) rasm.Widget {
-	return pane.ApplyRegion(child, o)
-}
-
 func areaScreen(a *pane.Area) *Screen {
 	if a == nil {
 		return nil
 	}
 
 	return rasm.As[*Screen](a.Parent)
-}
-
-// AreaRegionOf is the area's child of a region type ("window" for main).
-func AreaRegionOf(a *pane.Area, region string) rasm.Widget {
-	return a.RegionByName(region)
 }
 
 // MaximizeArea enters Ctrl+Space maximized mode.
@@ -2877,126 +2840,11 @@ const (
 	ScreenFull      = pane.ScreenFull
 )
 
-// RegionSetName assigns a region type unless the area already has one of that type.
-func RegionSetName(w rasm.Widget, v string) bool {
-	return pane.RegionSetName(w, v)
-}
-
-// Region types in layout order.
-const (
-	RgnHeader     = pane.RgnHeader
-	RgnToolHeader = pane.RgnToolHeader
-	RgnFooter     = pane.RgnFooter
-	RgnAssetShelf = pane.RgnAssetShelf
-	RgnChannels   = pane.RgnChannels
-	RgnNavBar     = pane.RgnNavBar
-	RgnTools      = pane.RgnTools
-	RgnUI         = pane.RgnUI
-	RgnExecute    = pane.RgnExecute
-	RgnHUD        = pane.RgnHUD
-	RgnWindow     = pane.RgnWindow
-	RgnNum        = pane.RgnNum
-)
-
-// Region alignments.
-const (
-	RgnAlignNone   = pane.RgnAlignNone
-	RgnAlignTop    = pane.RgnAlignTop
-	RgnAlignBottom = pane.RgnAlignBottom
-	RgnAlignLeft   = pane.RgnAlignLeft
-	RgnAlignRight  = pane.RgnAlignRight
-	RgnAlignFloat  = pane.RgnAlignFloat
-)
-
-// Region flags.
-const (
-	RgnFlagHidden       = pane.RgnFlagHidden
-	RgnFlagTooSmall     = pane.RgnFlagTooSmall
-	RgnFlagNoUserResize = pane.RgnFlagNoUserResize
-	RgnFlagSizeClampX   = pane.RgnFlagSizeClampX
-	RgnFlagSizeClampY   = pane.RgnFlagSizeClampY
-)
-
-// RegionName returns the node's region type, or an empty string for a non-region.
-func RegionName(w rasm.Widget) string {
-	return pane.RegionName(w)
-}
-
-// RegionSetSide aligns a region to a side supported by its type.
-func RegionSetSide(w rasm.Widget, side string) bool {
-	return pane.RegionSetSide(w, side)
-}
-
-// RegionSide returns the region's alignment name.
-func RegionSide(w rasm.Widget) string {
-	return pane.RegionSide(w)
-}
-
-// RegionSetHotkey binds a toggle shortcut or clears it with an empty string.
-func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
-	return pane.RegionSetHotkey(w, hotkey)
-}
-
-// RegionHotkey returns the region's toggle shortcut.
-func RegionHotkey(w rasm.Widget) string {
-	return pane.RegionHotkey(w)
-}
-
-// RegionSetSize sets the region's thickness in pixels, respecting fixed heights.
-func RegionSetSize(w rasm.Widget, px int) bool {
-	return pane.RegionSetSize(w, px)
-}
-
-// RegionSize returns the region's current thickness in pixels.
-func RegionSize(w rasm.Widget) int {
-	return pane.RegionSize(w)
-}
-
-// RegionSetMaxSize caps a region's size in pixels.
-func RegionSetMaxSize(w rasm.Widget, px int) bool {
-	return pane.RegionSetMaxSize(w, px)
-}
-
-// RegionMaxSize returns the region's resize limit in pixels.
-func RegionMaxSize(w rasm.Widget) int {
-	return pane.RegionMaxSize(w)
-}
-
-// RegionSetHidden hides or shows a region.
-func RegionSetHidden(w rasm.Widget, hidden bool) bool {
-	return pane.RegionSetHidden(w, hidden)
-}
-
-// RegionHidden reports whether a region is hidden.
-func RegionHidden(w rasm.Widget) bool {
-	return pane.RegionHidden(w)
-}
-
-// RegionSetOverlap enables overlap only for region types that support it.
-func RegionSetOverlap(w rasm.Widget, on bool) bool {
-	return pane.RegionSetOverlap(w, on)
-}
-
-// RegionOverlap reports whether the region is configured to overlap the window.
-func RegionOverlap(w rasm.Widget) bool {
-	return pane.RegionOverlap(w)
-}
-
-// RegionSetResizable allows or prevents user resizing.
-func RegionSetResizable(w rasm.Widget, on bool) bool {
-	return pane.RegionSetResizable(w, on)
-}
-
-// RegionResizable reports whether the user can resize the region.
-func RegionResizable(w rasm.Widget) bool {
-	return pane.RegionResizable(w)
-}
-
-func eventSpace(space rasm.Rect, e *rasm.InputEvent) (x, y int) {
+func eventSpace(space image.Rectangle, e *rasm.InputEvent) (x, y int) {
 	return pane.FromWindow(space, e.X, e.Y)
 }
 
-func (screen *Screen) bounds() rasm.Rect {
+func (screen *Screen) bounds() image.Rectangle {
 	return screen.windowRect()
 }
 
@@ -3045,7 +2893,7 @@ func (screen *Screen) areaMoveLimits(dirAxis int) (bigger, smaller int) {
 		t := screen.tiles[area]
 
 		if dirAxis == AxisH {
-			y1 := (area.Bounds.SizeY() + 1) - pane.HeaderSize(rasm.RendererOf(screen))
+			y1 := (area.Bounds.Dy() + 1) - pane.HeaderSize(rasm.RendererOf(screen))
 			// if top or down edge selected, test height
 			if t.v1.editflag && t.v4.editflag {
 				bigger = min(bigger, y1)
@@ -3056,7 +2904,7 @@ func (screen *Screen) areaMoveLimits(dirAxis int) (bigger, smaller int) {
 			continue
 		}
 
-		x1 := (area.Bounds.SizeX() + 1) - int(pane.MinWidth*rasm.RendererOf(screen).Scale()) - 1
+		x1 := (area.Bounds.Dx() + 1) - int(pane.MinWidth*rasm.RendererOf(screen).Scale()) - 1
 		// if left or right edge selected, test width
 		if t.v1.editflag && t.v2.editflag {
 			bigger = min(bigger, x1)
@@ -3166,7 +3014,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 		if delta != bigger && delta != -smaller {
 			mCursorFinal -= mCursor % pane.GridSize
 
-			mCursorFinal = core.ClampI(mCursorFinal, origval-smaller, origval+bigger)
+			mCursorFinal = scalar.ClampI(mCursorFinal, origval-smaller, origval+bigger)
 		}
 
 		// Slight snap to vertical minimum and maximum.
@@ -3174,7 +3022,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 
 		snaps := [2]int{mMin, origval + bigger}
 		for i := range 2 {
-			if core.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
+			if scalar.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
 				mCursorFinal = snaps[i]
 
 				break
@@ -3203,7 +3051,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 // areaMoveApply moves the selected screen edge.
 func (screen *Screen) areaMoveApply(delta int) {
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		delta = core.ClampI(delta, -screen.md.smaller, screen.md.bigger)
+		delta = scalar.ClampI(delta, -screen.md.smaller, screen.md.bigger)
 	}
 
 	finalLoc := screen.md.origval + delta
@@ -3319,31 +3167,31 @@ func areaCanJoinAt(jd *screenJoinData, ex, ey, minX, minY int) bool {
 
 	switch jd.dir {
 	case dirN, dirS:
-		if ex < sa1.Bounds.Xmin || ex > sa1.Bounds.Xmax {
+		if ex < sa1.Bounds.Min.X || ex > sa1.Bounds.Max.X {
 			return false
 		}
 
-		y := ey - sa2.Bounds.Ymin
+		y := ey - sa2.Bounds.Min.Y
 		if jd.dir == dirS {
-			y = (sa2.Bounds.SizeY() + 1) - y
+			y = (sa2.Bounds.Dy() + 1) - y
 		}
 
-		joinY := int(min(float32((sa2.Bounds.SizeY()+1))*0.25, 5*pane.HeaderHeight*scale))
+		joinY := int(min(float32((sa2.Bounds.Dy()+1))*0.25, 5*pane.HeaderHeight*scale))
 
-		return (sa2.Bounds.SizeY()+1) < minY || y < joinY
+		return (sa2.Bounds.Dy()+1) < minY || y < joinY
 	case dirW, dirE:
-		if ey < sa1.Bounds.Ymin || ey > sa1.Bounds.Ymax {
+		if ey < sa1.Bounds.Min.Y || ey > sa1.Bounds.Max.Y {
 			return false
 		}
 
-		x := ex - sa2.Bounds.Xmin
+		x := ex - sa2.Bounds.Min.X
 		if jd.dir == dirW {
-			x = (sa2.Bounds.SizeX() + 1) - x
+			x = (sa2.Bounds.Dx() + 1) - x
 		}
 
-		joinX := int(min(float32((sa2.Bounds.SizeX()+1))*0.25, 5*pane.MinWidth*scale))
+		joinX := int(min(float32((sa2.Bounds.Dx()+1))*0.25, 5*pane.MinWidth*scale))
 
-		return (sa2.Bounds.SizeX()+1) < minX || x < joinX
+		return (sa2.Bounds.Dx()+1) < minX || x < joinX
 	}
 
 	return false
@@ -3366,20 +3214,20 @@ func (screen *Screen) areaDockingTarget(e *rasm.InputEvent, ex, ey int) int {
 	screen.jd.dir = dirNone
 	screen.jd.factor = 0.5
 
-	x := ex - sa2.Bounds.Xmin
-	y := ey - sa2.Bounds.Ymin
-	facX := float32(x) / float32((sa2.Bounds.SizeX() + 1))
-	facY := float32(y) / float32((sa2.Bounds.SizeY() + 1))
-	minFacX := 1.5 * pane.MinWidth * scale / float32((sa2.Bounds.SizeX() + 1))
-	minFacY := 1.5 * pane.HeaderHeight * scale / float32((sa2.Bounds.SizeY() + 1))
+	x := ex - sa2.Bounds.Min.X
+	y := ey - sa2.Bounds.Min.Y
+	facX := float32(x) / float32((sa2.Bounds.Dx() + 1))
+	facY := float32(y) / float32((sa2.Bounds.Dy() + 1))
+	minFacX := 1.5 * pane.MinWidth * scale / float32((sa2.Bounds.Dx() + 1))
+	minFacY := 1.5 * pane.HeaderHeight * scale / float32((sa2.Bounds.Dy() + 1))
 
 	// if the area is narrow then there are only two docking targets.
-	if float32((sa2.Bounds.SizeX() + 1)) < float32(minX*3) {
-		return screen.dockAlongAxis(e, y, (sa2.Bounds.SizeY() + 1), facY, minFacY, DockBottom, DockTop)
+	if float32((sa2.Bounds.Dx() + 1)) < float32(minX*3) {
+		return screen.dockAlongAxis(e, y, (sa2.Bounds.Dy() + 1), facY, minFacY, DockBottom, DockTop)
 	}
 
-	if float32((sa2.Bounds.SizeY() + 1)) < float32(minY*3) {
-		return screen.dockAlongAxis(e, x, (sa2.Bounds.SizeX() + 1), facX, minFacX, DockLeft, DockRight)
+	if float32((sa2.Bounds.Dy() + 1)) < float32(minY*3) {
+		return screen.dockAlongAxis(e, x, (sa2.Bounds.Dx() + 1), facX, minFacX, DockLeft, DockRight)
 	}
 
 	// Are we in the center? But not in the same area!
@@ -3388,11 +3236,11 @@ func (screen *Screen) areaDockingTarget(e *rasm.InputEvent, ex, ey int) int {
 	}
 
 	// Area is large enough for four docking targets.
-	areaRatio := float32((sa2.Bounds.SizeX() + 1)) / float32((sa2.Bounds.SizeY() + 1))
+	areaRatio := float32((sa2.Bounds.Dx() + 1)) / float32((sa2.Bounds.Dy() + 1))
 	// Split the area diagonally from top-right to bottom-left.
 	upperLeft := float32(x)/float32(y+1) < areaRatio
 	// Split the area diagonally from top-left to bottom-right.
-	lowerLeft := float32(x)/float32((sa2.Bounds.SizeY()+1)-y+1) < areaRatio
+	lowerLeft := float32(x)/float32((sa2.Bounds.Dy()+1)-y+1) < areaRatio
 	if upperLeft && !lowerLeft {
 		screen.jd.factor = areaDockingSnap(max(1-facY, minFacY), e)
 
@@ -3425,7 +3273,7 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 			coord = vertex.x
 		}
 
-		if d := core.AbsInt(coord - pos); d < dist {
+		if d := scalar.AbsInt(coord - pos); d < dist {
 			loc, dist = coord, d
 		}
 	}
@@ -3433,7 +3281,7 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 	nearFac := float32(loc-origin) / float32(span)
 	fracFac := float32(math.Round(float64(fac)*12)) / 12
 
-	if core.FAbs(nearFac-fac) < core.FAbs(fracFac-fac) {
+	if scalar.FAbs(nearFac-fac) < scalar.FAbs(fracFac-fac) {
 		return nearFac
 	}
 
@@ -3443,10 +3291,10 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
 	sa1 := screen.jd.sa1
 	vertical := screen.jd.splitDir == AxisV
-	pos, origin, span := ey, sa1.Bounds.Ymin, (sa1.Bounds.SizeY()+1)+1
+	pos, origin, span := ey, sa1.Bounds.Min.Y, (sa1.Bounds.Dy()+1)+1
 
 	if vertical {
-		pos, origin, span = ex, sa1.Bounds.Xmin, (sa1.Bounds.SizeX()+1)+1
+		pos, origin, span = ex, sa1.Bounds.Min.X, (sa1.Bounds.Dx()+1)+1
 	}
 
 	fac := float32(pos-origin) / float32(span)
@@ -3464,7 +3312,7 @@ func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
 	minFac := minSize / float32(span)
 
 	if minFac < 0.5 {
-		return core.ClampF(fac, minFac, 1-minFac)
+		return scalar.ClampF(fac, minFac, 1-minFac)
 	}
 
 	return 0.5
@@ -3478,7 +3326,7 @@ func (screen *Screen) areaJoinUpdateData(e *rasm.InputEvent) {
 
 	rect := screen.bounds()
 
-	screen.jd.outside = !rect.IsectPt(x, y)
+	screen.jd.outside = x < rect.Min.X || x > rect.Max.X || y < rect.Min.Y || y > rect.Max.Y
 
 	var area *pane.Area
 
@@ -3494,14 +3342,14 @@ func (screen *Screen) areaJoinUpdateData(e *rasm.InputEvent) {
 
 		screen.jd.sa2 = area
 
-		if core.AbsInt(screen.jd.startX-x) <= dragThreshold && core.AbsInt(screen.jd.startY-y) <= dragThreshold {
+		if scalar.AbsInt(screen.jd.startX-x) <= dragThreshold && scalar.AbsInt(screen.jd.startY-y) <= dragThreshold {
 			// We haven't moved enough to start a split.
 			screen.jd.splitFac = 0
 
 			return
 		}
 
-		if core.AbsInt(x-screen.jd.startX) > core.AbsInt(y-screen.jd.startY) {
+		if scalar.AbsInt(x-screen.jd.startX) > scalar.AbsInt(y-screen.jd.startY) {
 			screen.jd.splitDir = AxisV
 		} else {
 			screen.jd.splitDir = AxisH
@@ -3762,12 +3610,12 @@ func (screen *Screen) snapFractions(axis, mCursor, mMin, mSpan int) (int, int) {
 	mCursorFinal := -1
 	snapDistBest := math.MaxInt32
 	rect := screen.bounds()
-	screenSize := rect.SizeY()
-	screenMin := rect.Ymin
+	screenSize := rect.Dy()
+	screenMin := rect.Min.Y
 
 	if axis == 0 {
-		screenSize = rect.SizeX()
-		screenMin = rect.Xmin
+		screenSize = rect.Dx()
+		screenMin = rect.Min.X
 	}
 
 	// Number of snap sections between the end-snap points.
@@ -3797,7 +3645,7 @@ func (screen *Screen) snapFractions(axis, mCursor, mMin, mSpan int) (int, int) {
 			continue
 		}
 
-		snapDistTest := core.AbsInt(mCursor - mCursorTest)
+		snapDistTest := scalar.AbsInt(mCursor - mCursorTest)
 		if snapDistBest >= snapDistTest {
 			snapDistBest = snapDistTest
 			mCursorFinal = mCursorTest
@@ -3838,7 +3686,7 @@ func (screen *Screen) snapAdjacent(axis, mCursor, mMin, mSpan, mCursorFinal, sna
 				continue
 			}
 
-			snapDistTest := core.AbsInt(mCursor - loc2)
+			snapDistTest := scalar.AbsInt(mCursor - loc2)
 			if snapDistBest >= snapDistTest {
 				snapDistBest = snapDistTest
 				mCursorFinal = loc2
@@ -3880,8 +3728,8 @@ func (screen *Screen) menuAreaJoin(area *pane.Area) {
 	screen.jd = screenJoinData{
 		sa1:        area,
 		sa2:        area,
-		startX:     rect.Xmin,
-		startY:     rect.Ymax,
+		startX:     rect.Min.X,
+		startY:     rect.Max.Y,
 		dockTarget: dockNone,
 	}
 	screen.modalBegin(opJoin)
@@ -4176,20 +4024,10 @@ func regionWrite(b *strings.Builder, nth int, rec *pane.RegionRecord) {
 }
 
 func writeJSONString(b *strings.Builder, s string) {
-	b.WriteByte('"')
-
-	for i := range len(s) {
-		c := s[i]
-		switch {
-		case c == '"' || c == '\\':
-			b.WriteByte('\\')
-			b.WriteByte(c)
-		case c < 0x20:
-			fmt.Fprintf(b, "\\u%04x", c)
-		default:
-			b.WriteByte(c)
-		}
+	quoted, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
 	}
 
-	b.WriteByte('"')
+	b.Write(quoted)
 }

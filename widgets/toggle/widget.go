@@ -4,9 +4,11 @@
 package toggle
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
@@ -87,9 +89,9 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 }
 
 // Measure uses the label for text sizing unless an image replaces it.
-func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
+func (b *Toggle) Measure(rd *rasm.Renderer) (float32, float32) {
 	if b.Switch {
-		return 2*rd.Unit() + int(rd.TextWidth(b.Label, false)), rd.Unit()
+		return 2*rd.LayoutUnit() + rd.TextWidth(b.Label, false), rd.LayoutUnit()
 	}
 
 	return button.Measure(rd, b.Label, b.Icon)
@@ -101,14 +103,14 @@ func (b *Toggle) SetIconOn(id icons.Icon) {
 	b.Invalidate()
 }
 
-func (b *Toggle) drawSwitch(rd *rasm.Renderer, r rasm.Rect, w rasm.WCol, on bool) {
-	u := min(float32(rd.Unit()), float32(r.H()), float32(r.W())/1.6)
+func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w rasm.WCol, on bool) {
+	u := min(float32(rd.Unit()), float32(r.Dy()), float32(r.Dx())/1.6)
 	rad := u * .36
-	x, y := float32(r.Xmin), float32(r.Ymin+r.Ymax)/2
-	f := rd.Tween("thumb", float32(core.Btoi(on)), rd.Theme.Motion.Switch)
+	x, y := float32(r.Min.X), float32(r.Min.Y+r.Max.Y)/2
+	f := rd.Tween("thumb", float32(scalar.Btoi(on)), rd.Theme.Motion.Switch)
 	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, rasm.RGBA(w.Inner))
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, rasm.RGBA(w.Text))
 
-	r.Xmin += core.IRound(1.6 * u)
+	r.Min.X += scalar.IRound(1.6 * u)
 	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)
 }

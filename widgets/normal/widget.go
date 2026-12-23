@@ -7,7 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
@@ -65,8 +65,8 @@ func (w *Normal) Drag(e *rasm.InputEvent) int {
 }
 
 // Measure requests a square with sides of HeightUnits renderer units.
-func (n *Normal) Measure(rd *rasm.Renderer) (int, int) {
-	s := int(n.HeightUnits * float32(rd.Unit()))
+func (n *Normal) Measure(rd *rasm.Renderer) (float32, float32) {
+	s := n.HeightUnits * rd.LayoutUnit()
 
 	return s, s
 }
@@ -114,7 +114,7 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 
 	rd.R.Sphere(cx, cy, r, light, shade)
 
-	hover := rd.Tween("rim", float32(core.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
+	hover := rd.Tween("rim", float32(scalar.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
 	if hover > 0 {
 		c := rasm.RGBAAlpha(rd.Theme.Text, 0.4*hover)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)

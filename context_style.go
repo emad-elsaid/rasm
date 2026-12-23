@@ -5,9 +5,9 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/internal/themeregistry"
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 type contextStyle struct {
@@ -18,16 +18,17 @@ type contextStyle struct {
 	fontFamily    *string
 	fontPoints    float32
 	textMode      *gpu.TextMode
-	text          *themeregistry.Definition
+	text          *theme.Definition
 	palette       *Theme
 	scale         float32
 }
 
-func unitForScale(scale float32) int {
-	dpi := int(72*scale + 1e-4)
-	px := max(1, dpi/64)
+func layoutUnit(scale float32) float32 {
+	return 18*scale + 2*pxForScale(scale)
+}
 
-	return core.IRound(18*(float32(dpi)/72)) + 2*px
+func unitForScale(scale float32) int {
+	return scalar.IRound(layoutUnit(scale))
 }
 
 func pxForScale(scale float32) float32 {

@@ -11,9 +11,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -209,8 +209,8 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 func checkGraph(editor *nodeeditor.NodeEditor) {
 	zoom := editor.Zoom()
 	panx, pany := editor.Pan()
-	demoutil.Check("view is panned and zoomed", core.AbsInt(int(zoom*1000)-1160) <= 2 &&
-		core.AbsInt(int(panx)-32) <= 1 && core.AbsInt(int(pany)-18) <= 1)
+	demoutil.Check("view is panned and zoomed", scalar.AbsInt(int(zoom*1000)-1160) <= 2 &&
+		scalar.AbsInt(int(panx)-32) <= 1 && scalar.AbsInt(int(pany)-18) <= 1)
 	demoutil.Check("three links are stored", len(nodeeditor.NodeLinks(editor)) == 3)
 
 	selected, active := 0, 0
@@ -271,7 +271,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	white := edgeHas(r, mx, my, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
-		return rr > 160 && gg > 160 && bb > 160 && core.AbsInt(rr-gg) <= 6 && core.AbsInt(rr-bb) <= 6
+		return rr > 160 && gg > 160 && bb > 160 && scalar.AbsInt(rr-gg) <= 6 && scalar.AbsInt(rr-bb) <= 6
 	})
 	demoutil.Check("active node has the active outline", white)
 }
@@ -291,7 +291,7 @@ func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, 
 			p := demoutil.Px(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
-			if rr > 175 && rr < 235 && core.AbsInt(rr-gg) <= 4 && core.AbsInt(rr-bb) <= 4 {
+			if rr > 175 && rr < 235 && scalar.AbsInt(rr-gg) <= 4 && scalar.AbsInt(rr-bb) <= 4 {
 				linkOK = true
 
 				break

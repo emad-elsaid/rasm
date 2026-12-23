@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
@@ -114,8 +115,8 @@ func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) 
 				layouts++
 			}
 		},
-		Draw:   func(*rasm.Base, [4]int) { draws++ },
-		Region: func(r rasm.Rect) { pixels += int64(r.W() * r.H()) },
+		Draw:   func(*rasm.Base, image.Rectangle) { draws++ },
+		Region: func(r image.Rectangle) { pixels += int64(r.Dx() * r.Dy()) },
 	}
 
 	var samples [1024]time.Duration

@@ -4,15 +4,16 @@
 package tree
 
 import (
+	"image"
 	"maps"
 	"math"
 	"slices"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -69,6 +70,8 @@ func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
 	widget.Init(model{widget})
+
+	widget.Striped = true
 	rasm.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
 
 	o.Apply(widget)
@@ -634,7 +637,7 @@ func treeIndent(n *Tree) int {
 		return ind
 	}
 
-	return core.IRound(0.7 * float32(rasm.RendererOf(n).Unit()))
+	return scalar.IRound(0.7 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func treeColX(n *Tree, k int) int {
@@ -938,12 +941,12 @@ func (w *Tree) RowText(row int) string {
 }
 
 // RowRect returns the bounds of a flattened row.
-func RowRect(n *Tree, row int) rasm.Rect {
+func RowRect(n *Tree, row int) image.Rectangle {
 	if n == nil {
-		return rasm.Rect{}
+		return image.Rectangle{}
 	}
 
-	return rasm.R(n.X+list.Pad(n), n.RowY(row), n.W-2*list.Pad(n)-n.BarWidth(), n.RowHeight())
+	return rasm.Pixels(n.X+list.Pad(n), n.RowY(row), n.W-2*list.Pad(n)-n.BarWidth(), n.RowHeight())
 }
 
 // SetRowIcon installs a custom row mark drawing callback.
@@ -1103,10 +1106,10 @@ func (m model) PressRow(row int, e *rasm.InputEvent) bool {
 		cx := treeColX(w, k)
 		if e.X >= cx && e.X < cx+rasm.RendererOf(w).Unit() {
 			value := !it.Toggle(k)
-			treeSetToggle(w, it, k, core.Btoi(value))
+			treeSetToggle(w, it, k, scalar.Btoi(value))
 
 			t.toggleCol = k + 1
-			t.toggleValue = core.Btoi(value)
+			t.toggleValue = scalar.Btoi(value)
 
 			return true
 		}
@@ -1115,7 +1118,7 @@ func (m model) PressRow(row int, e *rasm.InputEvent) bool {
 	return false
 }
 
-func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) {
+func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
 	w := m.Tree
 	t := &w.data
 	it := t.rows[row]
@@ -1124,13 +1127,13 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	if t.guides {
 		line := rasm.RGBAAlpha(rd.Theme.Text, 0.2) // Use the text color at 20 percent opacity.
 		for d := range depth {
-			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
+			rd.FillF(float32(r.Min.X+d*ind)+float32(ind)*0.5, float32(r.Min.Y), 1, float32(r.Dy()), line)
 		}
 	}
 
-	ax := r.Xmin + depth*ind
+	ax := r.Min.X + depth*ind
 	if len(it.kids) != 0 && t.rowIcon == nil {
-		rd.DisclosureArrow(it, it.Expanded, float32(ax)+float32(ind)*.5, float32(r.Ymin+r.Ymax)*.5, color, 1, 0)
+		rd.DisclosureArrow(it, it.Expanded, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, color, 1, 0)
 	} else if len(it.kids) != 0 {
 		icon := icons.RightArrow()
 		if it.Expanded {
@@ -1138,31 +1141,31 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 		}
 
 		treeRowMark(rd, w, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
-			float32(r.Ymin)+float32(r.H())*0.5, color, 1)
+			float32(r.Min.Y)+float32(r.Dy())*0.5, color, 1)
 	}
 
-	right := r.Xmax
+	right := r.Max.X
 	if t.ncolumns != 0 {
 		right = treeColX(w, 0)
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
-	xs := list.Columns(ncols, r.Xmin, right-r.Xmin)
+	xs := list.Columns(ncols, r.Min.X, right-r.Min.X)
 	lrX := ax + ind - rasm.RendererOf(w).Pad()/2
 
 	if t.flat {
-		lrX = r.Xmin
+		lrX = r.Min.X
 	}
 
-	lr := rasm.Rect{Xmin: lrX, Ymin: r.Ymin, Xmax: xs[1], Ymax: r.Ymax}
+	lr := image.Rectangle{Min: image.Pt(lrX, r.Min.Y), Max: image.Pt(xs[1], r.Max.Y)}
 	if t.rowIcon != nil {
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if !it.Icon.IsZero() {
 			treeRowMark(rd, w, it, RowIconItem, it.Icon, rasm.TextIconCX(lr, it.Label()),
-				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
+				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
-			tr.Xmin = rasm.TextLabelX(lr)
+			tr.Min.X = rasm.TextLabelX(lr)
 		}
 
 		rd.TextIn(tr, it.Label(), color, rasm.AlignLeft, false)
@@ -1172,7 +1175,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 
 	left := xs[1]
 	for i, end := range xs[2 : 2+min(ncols-1, len(it.Values))] {
-		rd.TextIn(rasm.R(left, r.Ymin, end-left, r.H()), it.Values[i], color, rasm.AlignLeft, false)
+		rd.TextIn(rasm.Pixels(left, r.Min.Y, end-left, r.Dy()), it.Values[i], color, rasm.AlignLeft, false)
 
 		left = end
 	}
@@ -1193,9 +1196,9 @@ func (w *Tree) renameSelected(any) {
 	}
 }
 
-func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r rasm.Rect) {
+func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r image.Rectangle) {
 	for k := range w.data.ncolumns {
-		on := core.Btoi(it.Toggle(k))
+		on := scalar.Btoi(it.Toggle(k))
 		icon := w.ItemIconAt(k*2 + on)
 		ic := rd.Theme.Text
 
@@ -1206,7 +1209,7 @@ func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r rasm.Rect) {
 		}
 
 		rd.Icon(icon, float32(treeColX(w, k))+float32(rd.Unit())*0.5,
-			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1, 0)
+			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1, 0)
 	}
 }
 

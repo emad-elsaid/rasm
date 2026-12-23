@@ -37,8 +37,8 @@ func TestMenubutton_Draw(t *testing.T) {
 	ctx.ClosePopups() // the draw checks the plain, unopened look
 
 	w, h := rasm.Natural(mb, rd)
-	require.Equal(t, rasm.Unit(), h)
-	require.Greater(t, w, 2*rasm.Pad())
+	require.InDelta(t, rasm.Unit(), h, 0)
+	require.Greater(t, w, 2*rd.LayoutPad())
 
 	// the plain draw shows the centered label
 	r := coretest.Frame(rd, 120, 40)

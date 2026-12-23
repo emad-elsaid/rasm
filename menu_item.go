@@ -37,15 +37,3 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 
 	return out
 }
-
-// MenuSpecFreeItem frees one item's submenu.
-func MenuSpecFreeItem(it *MenuItem) {
-	MenuSpecFree(it.Sub)
-}
-
-// MenuSpecFree frees every item's submenu.
-func MenuSpecFree(items []MenuItem) {
-	for i := range items {
-		MenuSpecFreeItem(&items[i])
-	}
-}

@@ -4,6 +4,7 @@
 package orientationcube
 
 import (
+	"image"
 	"math"
 	"math/cmplx"
 
@@ -60,8 +61,8 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests a square seven units across by default.
-func (w *OrientationCube) Measure(rd *rasm.Renderer) (int, int) {
-	s := int(w.HeightUnits * float32(rd.Unit()))
+func (w *OrientationCube) Measure(rd *rasm.Renderer) (float32, float32) {
+	s := w.HeightUnits * rd.LayoutUnit()
 
 	return s, s
 }
@@ -208,7 +209,7 @@ func (w *OrientationCube) Draw(rd *rasm.Renderer) {
 
 		x, y, r := int(real(c)), int(imag(c)), rd.Unit()
 		if math.Abs(imag(u*cmplx.Conj(v))) > float64(r)*.65*max(cmplx.Abs(u), cmplx.Abs(v)) {
-			rect := rasm.Rect{Xmin: x - r, Xmax: x + r, Ymin: y - r, Ymax: y + r}
+			rect := image.Rectangle{Min: image.Pt(x-r, y-r), Max: image.Pt(x+r, y+r)}
 			rd.TextIn(rect, labels[f], [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
 		}
 	})

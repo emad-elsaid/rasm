@@ -150,10 +150,10 @@ on both GPU and software hosts. Given a completed `*gpu.Pixmap` called `frame`:
 
 ```go
 view := viewport.New(viewport.Opt{
-    Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
+    Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
         if frame != nil {
-            rd.R.DrawImage(float32(r.Xmin), float32(r.Ymin),
-                float32(r.W()), float32(r.H()), frame, nil, 1, 0)
+            rd.R.DrawImage(float32(r.Min.X), float32(r.Min.Y),
+                float32(r.Dx()), float32(r.Dy()), frame, nil, 1, 0)
         }
     },
 })

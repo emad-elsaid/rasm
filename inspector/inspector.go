@@ -5,6 +5,7 @@ package inspector
 
 import (
 	"fmt"
+	"image"
 	"runtime/metrics"
 	"slices"
 	"strconv"
@@ -14,8 +15,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
@@ -64,7 +65,7 @@ type Inspector struct {
 	ctx                       *rasm.Context
 	trace                     rasm.Trace
 	stack                     []span
-	clips                     map[*rasm.Base][4]int
+	clips                     map[*rasm.Base]image.Rectangle
 	dirty                     bool
 	start                     time.Time
 	tabs                      *tabs.Tabs
@@ -86,7 +87,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 		panic("inspector: trace already installed")
 	}
 
-	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*rasm.Base][4]int)}
+	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*rasm.Base]image.Rectangle)}
 
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
@@ -243,13 +244,13 @@ func (i *Inspector) phase(p rasm.Phase, begin bool) {
 	}
 }
 
-func (i *Inspector) region(r rasm.Rect) {
+func (i *Inspector) region(r image.Rectangle) {
 	i.Last.Regions = append(i.Last.Regions, r)
 
-	i.Last.Pixels += r.W() * r.H()
+	i.Last.Pixels += r.Dx() * r.Dy()
 }
 
-func (i *Inspector) draw(n *rasm.Base, clip [4]int) {
+func (i *Inspector) draw(n *rasm.Base, clip image.Rectangle) {
 	i.Last.Draws++
 
 	i.clips[n] = clip
@@ -1015,7 +1016,7 @@ func (i *Inspector) updateProperties() {
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
 	setLabel(i.description, n.Desc)
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
-	setLabel(i.natural, fmt.Sprintf("Natural    %d × %d px     Children    %d", n.NatW, n.NatH, len(n.Kids)))
+	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", n.NatW, n.NatH, len(n.Kids)))
 	setLabel(i.state, i.widgetState(n))
 
 	value := caption(n)
@@ -1036,7 +1037,7 @@ func (i *Inspector) updateProperties() {
 
 func (i *Inspector) widgetState(n *rasm.Base) string {
 	states := []string{"Visible"}
-	if i.visibleBounds(n).IsEmpty() {
+	if i.visibleBounds(n).Empty() {
 		states[0] = "Hidden or clipped"
 	}
 
@@ -1060,7 +1061,7 @@ func (i *Inspector) widgetState(n *rasm.Base) string {
 }
 
 func (i *Inspector) updateFields(n *rasm.Base, s *rasm.StackLayout) {
-	i.enabled.SetValueSilent(core.OnOff(n.Enabled()))
+	i.enabled.SetValueSilent(scalar.Btof(n.Enabled()))
 	i.fill.SetValueSilent(float64(n.Fill))
 	i.weight.SetValueSilent(float64(n.Weight))
 	i.height.SetValueSilent(float64(n.HeightUnits))
@@ -1503,7 +1504,7 @@ func (i *Inspector) syncHighlight() {
 		}
 	}
 
-	i.picker.SetValueSilent(core.OnOff(i.trace.Pick != nil))
+	i.picker.SetValueSilent(scalar.Btof(i.trace.Pick != nil))
 
 	box := i.visibleBounds(n)
 	if n != i.highlight || box != i.lastBox {
@@ -1527,22 +1528,20 @@ func (i *Inspector) clearFlashes(now time.Time) {
 	i.repaint()
 }
 
-func (i *Inspector) visibleBounds(n *rasm.Base) rasm.Rect {
+func (i *Inspector) visibleBounds(n *rasm.Base) image.Rectangle {
 	if n == nil || !n.AnimationVisible() || n.Ctx() != i.ctx {
-		return rasm.Rect{}
+		return image.Rectangle{}
 	}
 
-	b := rasm.R(0, 0, i.ctx.WinW, i.ctx.WinH)
+	b := rasm.Pixels(0, 0, i.ctx.WinW, i.ctx.WinH)
 	for a := range n.Lineage() {
-		b, _ = b.Isect(rasm.NodeRect(a))
+		b = b.Intersect(rasm.NodeRect(a))
 		if g := a.Geom; g != nil && g.HasClip {
-			c := g.Clip
-
-			b, _ = b.Isect(rasm.R(c[0], c[1], c[2], c[3]))
+			b = b.Intersect(g.Clip)
 		}
 
 		if a == i.ctx.Root {
-			b.Ymin = max(b.Ymin, i.ctx.HeaderHeight())
+			b.Min.Y = max(b.Min.Y, i.ctx.HeaderHeight())
 		}
 
 		if i.ctx.PopupIndex(a) >= 0 {
@@ -1556,7 +1555,7 @@ func (i *Inspector) visibleBounds(n *rasm.Base) rasm.Rect {
 func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 	if i.outlines {
 		for _, n := range i.nodes {
-			if b := i.visibleBounds(n); !b.IsEmpty() && rd.ClipVisible(b) {
+			if b := i.visibleBounds(n); !b.Empty() && rd.ClipVisible(b) {
 				frame(rd, b, 1, [4]float32{0.78, 0.48, 1, 0.85})
 			}
 		}
@@ -1573,17 +1572,17 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 	n := i.highlight
 	b := i.visibleBounds(n)
 
-	if b.IsEmpty() {
+	if b.Empty() {
 		return
 	}
 
 	tint(rd, b, [4]float32{0.15, 0.55, 1, 0.32})
 
 	if s := stackOf(n); s != nil && s.Padding > 0 {
-		content := rasm.R(n.X+s.Padding, n.Y+s.Padding, n.W-2*s.Padding, n.H-2*s.Padding)
-		inside, _ := content.Isect(b)
+		content := rasm.Pixels(n.X+s.Padding, n.Y+s.Padding, n.W-2*s.Padding, n.H-2*s.Padding)
+		inside := content.Intersect(b)
 
-		if !inside.IsEmpty() {
+		if !inside.Empty() {
 			frame(rd, inside, 2, [4]float32{0.42, 1, 0.53, 1})
 		}
 	}
@@ -1592,18 +1591,18 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 	i.drawTag(rd, n, b)
 }
 
-func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b rasm.Rect) {
+func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) {
 	s := fmt.Sprintf("%s   %d × %d", name(n), n.W, n.H)
 	h := rd.Unit() + 6
 	w := int(rd.TextWidth(s, true)) + 20
-	x := max(0, min(b.Xmin, i.ctx.WinW-w))
-	y := b.Ymin - h - 3
+	x := max(0, min(b.Min.X, i.ctx.WinW-w))
+	y := b.Min.Y - h - 3
 
 	if y < 0 {
-		y = max(0, min(b.Ymax+3, i.ctx.WinH-h))
+		y = max(0, min(b.Max.Y+3, i.ctx.WinH-h))
 	}
 
-	tag := rasm.R(x, y, w, h)
+	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
 	rd.TextIn(tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
 }
@@ -1666,11 +1665,11 @@ func (i *Inspector) updateRendering() {
 			fmt.Sprintf(
 				"#%d      x %d    y %d       %d × %d       %d px",
 				j+1,
-				r.Xmin,
-				r.Ymin,
-				r.W(),
-				r.H(),
-				r.W()*r.H(),
+				r.Min.X,
+				r.Min.Y,
+				r.Dx(),
+				r.Dy(),
+				r.Dx()*r.Dy(),
 			),
 		)
 	}

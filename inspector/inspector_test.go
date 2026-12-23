@@ -378,7 +378,7 @@ func TestAttach(t *testing.T) {
 
 		i.damage = true
 
-		ctx.DirtyRect(rasm.R(10, 40, 60, 30))
+		ctx.DirtyRect(rasm.Pixels(10, 40, 60, 30))
 
 		_, drawErr := ctx.Render(r, 200, 100, false)
 		require.NoError(t, drawErr)

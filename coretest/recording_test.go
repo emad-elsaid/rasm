@@ -27,7 +27,7 @@ type recorder struct {
 	log *eventLog
 }
 
-func (*recorder) Measure(*rasm.Renderer) (int, int) {
+func (*recorder) Measure(*rasm.Renderer) (float32, float32) {
 	return 100, 80
 }
 

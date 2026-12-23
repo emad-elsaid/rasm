@@ -4,13 +4,14 @@ package rasm
 
 import (
 	"cmp"
+	"image"
 	"iter"
 	"math"
 	"slices"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Base holds shared widget state. Do not copy it after initialization.
@@ -26,10 +27,11 @@ type Base struct {
 	detached *anim.Player
 	visuals  *paintTracks
 
-	X, Y, W, H                  int
-	Shown                       Rect // where the last layout put it (empty: not shown)
-	Reach                       int  // how far past its rect it and its kids draw
-	NatW, NatH                  int
+	LayoutRect                  Rect            // exact bounds for child placement
+	X, Y, W, H                  int             // snapped edges for painting and input
+	Shown                       image.Rectangle // where the last layout put it (empty: not shown)
+	Reach                       int             // how far past its rect it and its kids draw
+	NatW, NatH                  float32
 	NatGen                      *LayoutEpoch
 	natScale                    float32
 	layoutScale                 float32
@@ -645,7 +647,7 @@ func (n *Base) SetWeight(w float32) {
 func (n *Base) SetFill(on bool) {
 	n.Stale()
 
-	n.Fill = core.Btoi(on)
+	n.Fill = scalar.Btoi(on)
 	Relayout(n)
 }
 
@@ -741,12 +743,13 @@ func (n *Base) Has(want Capability) bool {
 
 // ShiftTree translates a subtree for painting; undo the shift before returning from DrawTree.
 func (n *Base) ShiftTree(dx, dy int) {
+	n.LayoutRect.Translate(float32(dx), float32(dy))
+
 	n.X += dx
 	n.Y += dy
 
 	if g := n.Geom; g != nil && g.HasClip {
-		g.Clip[0] += dx
-		g.Clip[1] += dy
+		g.Clip = g.Clip.Add(image.Pt(dx, dy))
 	}
 
 	for _, c := range n.Kids {
@@ -889,8 +892,7 @@ func (n *Base) setInteractive(field *bool, on, layout bool) {
 func (n *Base) clipExcludes(x, y int) bool {
 	g := n.Geom
 
-	return g != nil && g.HasClip &&
-		(x < g.Clip[0] || y < g.Clip[1] || x >= g.Clip[0]+g.Clip[2] || y >= g.Clip[1]+g.Clip[3])
+	return g != nil && g.HasClip && !image.Pt(x, y).In(g.Clip)
 }
 
 // nodeKey uses value shortcuts only when the widget has no key handler.

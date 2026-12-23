@@ -55,7 +55,7 @@ case "${1:-}" in
   --386)
     (($# == 1)) || { echo "Usage: scripts/test --386" >&2; exit 2; }
     export GOARCH=386 LIBGL_ALWAYS_SOFTWARE=1
-    set -- ./core ./gpu ./gpu/imbuf ./internal/... ;;
+    set -- . ./gpu ./gpu/imbuf ./internal/... ./widgets/... ;;
   --headless) shift; mode=headless; unset DISPLAY WAYLAND_DISPLAY ;;
   --gpu|--live|--virtual)
     mode=${1#--}

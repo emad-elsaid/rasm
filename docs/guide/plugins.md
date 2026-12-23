@@ -196,7 +196,7 @@ testing, accessibility, and callbacks tied to the model.
 ## Render and surface seams
 
 `gpu.Sink` is the renderer contract. `gpu.SoftwareBackend` and
-`gpu/backends/recording.Recorder` provide sinks. Use `gpu.FuncSink` callbacks
+`gpu.CommandBuffer` provide sinks. Use `gpu.FuncSink` callbacks
 to implement optional operations.
 
 `rasm.Surface` defines the presentation contract. `rasm.NewHeadlessSurface`

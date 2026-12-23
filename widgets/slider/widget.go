@@ -14,6 +14,8 @@ type Slider struct{ number.Number }
 // New creates a slider with a fill proportional to its value.
 func New(label string, value float64, o Opt) *Slider {
 	w := &Slider{}
+
+	w.Slider = true
 	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
 	w.SetRange(0, 1)
 	number.Opt(o).Configure(&w.Number, label, value)

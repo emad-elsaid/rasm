@@ -7,15 +7,19 @@ import (
 	"bytes"
 	"cmp"
 	"errors"
+	"image"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 func menuSpecIsSep(s *rasm.MenuItem) bool {
@@ -36,6 +40,7 @@ type Menu struct {
 	history  *RecentSearches
 	palette  bool
 	fromRow  int // the parent menu's row that opened this submenu
+	unit     float32
 	offsets  []int
 	scroll   int
 	wheelRem float32
@@ -87,23 +92,7 @@ func menuItems(n *Menu) []rasm.MenuItem {
 }
 
 func menuPad(n *Menu) int {
-	return core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
-}
-
-func menuRowH(n *Menu) int {
-	return rasm.RendererOf(n).Unit()
-}
-
-func menuSepH(n *Menu) int {
-	return core.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
-}
-
-func menuTitleH(n *Menu) int {
-	if n.title != "" || n.query != "" {
-		return rasm.RendererOf(n).Unit()
-	}
-
-	return 0
+	return scalar.IRound(0.2 * n.unit)
 }
 
 func menuHasIcons(items []rasm.MenuItem) bool {
@@ -117,21 +106,22 @@ func menuHasIcons(items []rasm.MenuItem) bool {
 }
 
 // Measure sizes the popup for its header and visible rows.
-func (n *Menu) Measure(rd *rasm.Renderer) (int, int) {
+func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 	items := menuItems(n)
-	uu := float32(rasm.RendererOf(n).Unit())
+	uu := rd.LayoutUnit()
 	textW, scW := float32(0), float32(0)
 	sub := false
-	h := 0
+
+	var rows float32
 
 	for i := range items {
 		if menuSpecIsSep(&items[i]) {
-			h += menuSepH(n)
+			rows += 0.5
 
 			continue
 		}
 
-		h += rasm.RendererOf(n).Unit()
+		rows++
 
 		textW = max(textW, menuPathWidth(rd, items[i].Text))
 
@@ -142,9 +132,9 @@ func (n *Menu) Measure(rd *rasm.Renderer) (int, int) {
 		sub = sub || len(items[i].Sub) > 0
 	}
 
-	w := textW + 2*float32(rasm.RendererOf(n).Pad())
+	w := textW + 2*rd.LayoutPad()
 	if menuHasIcons(items) {
-		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
+		w += 16*rd.Scale() + 0.3*uu
 	}
 
 	if scW > 0 {
@@ -156,22 +146,16 @@ func (n *Menu) Measure(rd *rasm.Renderer) (int, int) {
 	}
 
 	if n.title != "" {
-		w = max(w, rd.TextWidth(n.title, false)+2*float32(rasm.RendererOf(n).Pad()))
+		w = max(w, rd.TextWidth(n.title, false)+2*rd.LayoutPad())
 	}
 
-	w = max(w, 9*uu)
-
-	if len(items) == 0 && n.query != "" {
-		h = rasm.RendererOf(n).Unit() // "No results found"
-	}
-
-	width := int(w) + 2*menuPad(n)
+	w = max(w, 9*uu) + 0.4*uu
 	if n.palette {
-		width = 24 * rd.Unit()
-		h = min(h, 12*rd.Unit())
+		w = 24 * uu
+		rows = min(rows, 12)
 	}
 
-	return width, max(h, rasm.RendererOf(n).Unit()) + menuTitleH(n) + 2*menuPad(n)
+	return w, max(rows, 1)*uu + n.titleHeight(uu) + 0.4*uu
 }
 
 func menuChildRow(n *Menu) int {
@@ -302,33 +286,24 @@ func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool)
 func menuFilter(n *Menu) {
 	n.offsets = n.offsets[:0]
 	n.scroll, n.wheelRem = 0, 0
-	rasm.MenuSpecFree(n.filtered)
 
 	n.filtered = nil
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
-		search := core.NewStringSearch[int](n.history.Cache(), core.HeuristicLastGroup)
+		search := newStringSearch[int](n.history.recent(), heuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
 		}
 
 		found := search.Query(n.query)
-		used := make([]bool, len(all))
 
 		n.filtered = make([]rasm.MenuItem, 0, len(found))
 		for _, id := range found[:min(len(found), len(all))] {
 			i := id - 1
 
 			n.filtered = append(n.filtered, all[i])
-			used[i] = true
-		}
-
-		for i := range all {
-			if !used[i] {
-				rasm.MenuSpecFreeItem(&all[i])
-			}
 		}
 	}
 
@@ -494,8 +469,8 @@ func (n *Menu) Key(e *rasm.InputEvent) int {
 }
 
 func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
-	s := core.IRound(0.6 * float32(rd.Unit()))
-	r := rasm.R(int(cx-float32(s)*0.5), int(cy-float32(s)*0.5), s, s)
+	s := scalar.IRound(0.6 * float32(rd.Unit()))
+	r := rasm.Pixels(int(cx-float32(s)*0.5), int(cy-float32(s)*0.5), s, s)
 	state := 0
 
 	if on {
@@ -519,7 +494,7 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 			return width + w
 		}
 
-		width += float32(core.IRound(w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()))
+		width += w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()
 
 		s = rest
 	}
@@ -540,9 +515,9 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 }
 
 // Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
-	s = menuFitPath(rd, s, r.W())
-	for r.W() > 0 {
+func menuTextPath(rd *rasm.Renderer, r image.Rectangle, s string, c [4]uint8) {
+	s = menuFitPath(rd, s, r.Dx())
+	for r.Dx() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
 		w := rd.TextInPad(r, part, c, rasm.AlignLeft, false, 0)
 
@@ -552,10 +527,10 @@ func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
 
 		gap := rd.TextWidth(" ", false)
 		tri := 0.3 * rd.FontSize()
-		x := float32(r.Xmin) + w
-		rd.Tria(x+gap+tri*0.4, float32(r.Ymin)+float32(r.H())*0.5, 'h', rasm.RGBA(c), tri*0.5)
+		x := float32(r.Min.X) + w
+		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', rasm.RGBA(c), tri*0.5)
 
-		r.Xmin += core.IRound(w + 2*gap + tri)
+		r.Min.X += scalar.IRound(w + 2*gap + tri)
 
 		s = rest
 	}
@@ -565,9 +540,9 @@ func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
 func (n *Menu) Draw(rd *rasm.Renderer) {
 	r := rd.RevealMenu(rasm.NodeRect(n), &n.place)
 	v := n.viewport()
-	p := v.Xmin - n.X
-	th := v.Ymin - n.Y - p
-	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+	p := v.Min.X - n.X
+	th := v.Min.Y - n.Y - p
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
 	defer rd.ClipPop()
 
@@ -583,23 +558,23 @@ func (n *Menu) Draw(rd *rasm.Renderer) {
 		rd.Icon(icons.Search(), float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
 
-		qr := rasm.R(n.X+p, n.Y+p, v.W(), th)
+		qr := rasm.Pixels(n.X+p, n.Y+p, v.Dx(), th)
 
-		qr.Xmin += rd.IconSize() + int(0.3*uu) - rd.Pad()
+		qr.Min.X += rd.IconSize() + int(0.3*uu) - rd.Pad()
 		rd.TextIn(qr, n.query, mi.Text, rasm.AlignLeft, false)
 	} else if th > 0 && n.title != "" {
-		tr := rasm.R(n.X+p, n.Y+p, n.W-2*p, th)
+		tr := rasm.Pixels(n.X+p, n.Y+p, n.W-2*p, th)
 		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignLeft, false)
 	}
 
 	items := menuItems(n)
 
-	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H())
+	rd.ClipPush(v.Min.X, v.Min.Y, v.Dx(), v.Dy())
 
 	defer rd.ClipPop()
 
 	if len(items) == 0 && n.query != "" {
-		nr := rasm.R(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
+		nr := rasm.Pixels(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
 		tc := mi.Text
 
 		tc[3] = 128
@@ -615,18 +590,18 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 	icons := menuHasIcons(items)
 
 	openChild := menuChildRow(n)
-	for i := n.rowIndex(v.Ymin); i < len(items); i++ {
+	for i := n.rowIndex(v.Min.Y); i < len(items); i++ {
 		row := n.RowRect(i)
-		if row.Ymin >= v.Ymax {
+		if row.Min.Y >= v.Max.Y {
 			break
 		}
 
 		it := &items[i]
 		if menuSpecIsSep(it) {
 			rd.FillF(
-				float32(row.Xmin+rasm.RendererOf(n).Pad()),
-				float32(row.Ymin+row.H()/2),
-				float32(row.W()-2*rasm.RendererOf(n).Pad()),
+				float32(row.Min.X+rasm.RendererOf(n).Pad()),
+				float32(row.Min.Y+row.Dy()/2),
+				float32(row.Dx()-2*rasm.RendererOf(n).Pad()),
 				1,
 				rasm.RGBAAlpha(mi.Text, 0.15),
 			)
@@ -664,16 +639,23 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 	}
 
 	if limit := n.scrollLimit(); limit > 0 {
-		h := max(2, int(float64(v.H())*float64(v.H())/float64(limit+v.H())))
-		y := v.Ymin + int(float64(n.scroll)*float64(v.H()-h)/float64(limit))
-		rd.FillF(float32(v.Xmax-2), float32(y), 2, float32(h), rasm.RGBAAlpha(mi.Text, 0.45))
+		h := max(2, int(float64(v.Dy())*float64(v.Dy())/float64(limit+v.Dy())))
+		y := v.Min.Y + int(float64(n.scroll)*float64(v.Dy()-h)/float64(limit))
+		rd.FillF(float32(v.Max.X-2), float32(y), 2, float32(h), rasm.RGBAAlpha(mi.Text, 0.45))
 	}
 }
 
-func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuItem, text [4]uint8, showIcons bool) {
+func menuDrawContent(
+	rd *rasm.Renderer,
+	n *Menu,
+	row image.Rectangle,
+	it *rasm.MenuItem,
+	text [4]uint8,
+	showIcons bool,
+) {
 	uu := float32(rasm.RendererOf(n).Unit())
-	ry, rh := row.Ymin, row.H()
-	tx := float32(row.Xmin + rasm.RendererOf(n).Pad())
+	ry, rh := row.Min.Y, row.Dy()
+	tx := float32(row.Min.X + rasm.RendererOf(n).Pad())
 
 	if showIcons {
 		cx := tx + float32(rasm.RendererOf(n).IconSize())*0.5 - 0.1*uu
@@ -682,16 +664,16 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 		tx += float32(rasm.RendererOf(n).IconSize()) + 0.2*uu
 	}
 
-	rd.ClipPush(row.Xmin, row.Ymin, row.W(), rh)
+	rd.ClipPush(row.Min.X, row.Min.Y, row.Dx(), rh)
 
 	lr := row
 
-	lr.Xmin = core.IRound(tx)
+	lr.Min.X = scalar.IRound(tx)
 
-	lr.Xmax -= rd.Pad()
+	lr.Max.X -= rd.Pad()
 
 	if len(it.Sub) > 0 {
-		lr.Xmax -= rd.Unit()
+		lr.Max.X -= rd.Unit()
 	}
 
 	if it.Shortcut != "" {
@@ -699,13 +681,13 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 
 		sc[3] = uint8(float32(sc[3]) * 0.75)
 
-		sw := min(core.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
+		sw := min(scalar.IRound(rd.TextWidth(it.Shortcut, false)), lr.Dx()/2)
 
 		if sw > 0 {
-			sr := rasm.R(lr.Xmax-sw, ry, sw, rh)
+			sr := rasm.Pixels(lr.Max.X-sw, ry, sw, rh)
 			rd.TextInPad(sr, it.Shortcut, sc, rasm.AlignRight, false, 0)
 
-			lr.Xmax = sr.Xmin - rd.Pad()
+			lr.Max.X = sr.Min.X - rd.Pad()
 		}
 	}
 
@@ -716,7 +698,7 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 		ac := text
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
-		rd.Icon(icons.RightArrow(), float32(row.Xmax)-0.5*uu,
+		rd.Icon(icons.RightArrow(), float32(row.Max.X)-0.5*uu,
 			float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
 	}
 }
@@ -732,12 +714,6 @@ func menuDrawIcon(rd *rasm.Renderer, it *rasm.MenuItem, cx, cy float32) {
 
 		rd.Icon(it.Icon, cx, cy, nil, alpha, 0)
 	}
-}
-
-// Destroy releases both the source items and filtered results.
-func (n *Menu) Destroy() {
-	rasm.MenuSpecFree(n.all)
-	rasm.MenuSpecFree(n.filtered)
 }
 
 // A11yItem reports a visible menu row to accessibility clients.
@@ -781,7 +757,7 @@ func (n *Menu) A11yItem(i int, r *rasm.A11yNode) bool {
 
 	rr := RowRect(n, i)
 
-	r.X, r.Y, r.W, r.H = float32(rr.Xmin), float32(rr.Ymin), float32(rr.W()), float32(rr.H())
+	r.X, r.Y, r.W, r.H = float32(rr.Min.X), float32(rr.Min.Y), float32(rr.Dx()), float32(rr.Dy())
 
 	return true
 }
@@ -824,7 +800,7 @@ func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt O
 type rowProvider interface {
 	rasm.Widget
 	RowCount() int
-	RowRect(int) rasm.Rect
+	RowRect(int) image.Rectangle
 	RowText(int) string
 }
 
@@ -834,11 +810,11 @@ func (n *Menu) RowCount() int {
 }
 
 // RowRect returns the screen bounds of a visible row.
-func (n *Menu) RowRect(i int) rasm.Rect {
+func (n *Menu) RowRect(i int) image.Rectangle {
 	ry, rh := menuRowGeom(n, i)
 	v := n.viewport()
 
-	return rasm.R(v.Xmin, ry, v.W(), rh)
+	return rasm.Pixels(v.Min.X, ry, v.Dx(), rh)
 }
 
 // RowText returns a visible label or an empty string for an invalid index.
@@ -861,12 +837,12 @@ func RowCount(w rasm.Widget) int {
 }
 
 // RowRect returns the screen bounds of a menu or pie item.
-func RowRect(w rasm.Widget, i int) rasm.Rect {
+func RowRect(w rasm.Widget, i int) image.Rectangle {
 	if p := rasm.As[rowProvider](w); p != nil {
 		return p.RowRect(i)
 	}
 
-	return rasm.Rect{}
+	return image.Rectangle{}
 }
 
 // RowText returns a menu or pie label or an empty string for an invalid index.
@@ -988,7 +964,7 @@ func (n *Choice) FromText(s string) bool {
 func (n *Choice) StepBy(dir int) {
 	labels := n.Items
 	if len(labels) > 0 {
-		n.SetValue(float64(core.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
+		n.SetValue(float64(scalar.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
 	}
 }
 
@@ -1164,7 +1140,7 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 
 	m.palette = true
 	m.place.CaptureKeys = true
-	m.place.AtX = max(0, (ctx.WinW-24*rasm.CtxRenderer(ctx).Unit())/2)
+	m.place.AtX = max(0, scalar.IRound(float32(ctx.WinW)/2-12*rasm.CtxRenderer(ctx).LayoutUnit()))
 	m.place.AtY = ctx.WinH / 8
 	ctx.OpenPopup(m, nil, nil)
 	menuStep(m, 1)
@@ -1216,7 +1192,7 @@ func menuSpecPick(items []Item, onPick func(text string)) []rasm.MenuItem {
 
 // RecentSearches ranks choices across menus that share it. Its zero value is ready to use.
 type RecentSearches struct {
-	cache            core.RecentCache
+	cache            recentCache
 	clock            int
 	disabled         bool
 	clearedSinceLoad bool
@@ -1251,18 +1227,6 @@ func (h *RecentSearches) Add(chosen string) {
 	}
 
 	h.record(chosen)
-}
-
-// Cache returns the shared cache or nil when tracking is disabled.
-func (h *RecentSearches) Cache() *core.RecentCache {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
-
-	if h.disabled {
-		return nil
-	}
-
-	return &h.cache
 }
 
 // Save writes oldest first and removes the file only after an explicit clear.
@@ -1358,6 +1322,18 @@ func (h *RecentSearches) LoadLimit(path string, budget int) error {
 	return nil
 }
 
+// recent returns the shared cache or nil when tracking is disabled.
+func (h *RecentSearches) recent() *recentCache {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	if h.disabled {
+		return nil
+	}
+
+	return &h.cache
+}
+
 func (h *RecentSearches) record(chosen string) {
 	if h.cache.LogicalTimeByStr == nil {
 		h.cache.LogicalTimeByStr = make(map[string]int)
@@ -1419,7 +1395,8 @@ func readRecentTail(path string, budget int) ([]byte, error) {
 const maxRecentBytes = 1 << 20
 
 // Arrange keeps the highlighted row in view when the window or menu changes size.
-func (n *Menu) Arrange(_ *rasm.Renderer) {
+func (n *Menu) Arrange(rd *rasm.Renderer) {
+	n.unit = rd.LayoutUnit()
 	n.offsets = n.offsets[:0]
 	n.scroll = min(n.scroll, n.scrollLimit())
 	n.reveal(n.Hot)
@@ -1428,13 +1405,13 @@ func (n *Menu) Arrange(_ *rasm.Renderer) {
 // Wheel scrolls the rows beneath a fixed header and closes displaced submenus.
 func (n *Menu) Wheel(e *rasm.InputEvent) int {
 	limit := n.scrollLimit()
-	step := e.Delta * menuRowH(n) * 2
+	step := scalar.IRound(float32(e.Delta) * n.unit * 2)
 
 	if e.WheelY != 0 {
 		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
 
-	next := core.ClampI(n.scroll-step, 0, limit)
+	next := scalar.ClampI(n.scroll-step, 0, limit)
 	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
 		n.wheelRem = 0
 	}
@@ -1453,45 +1430,64 @@ func (n *Menu) Wheel(e *rasm.InputEvent) int {
 	return 1
 }
 
+func (n *Menu) titleHeight(unit float32) float32 {
+	if n.title != "" || n.query != "" {
+		return unit
+	}
+
+	return 0
+}
+
 func (n *Menu) rowOffsets() []int {
-	if len(n.offsets) == 0 {
-		row, sep := menuRowH(n), menuSepH(n)
-		items := menuItems(n)
+	if len(n.offsets) != 0 {
+		return n.offsets
+	}
 
-		if cap(n.offsets) < len(items)+1 || len(items)+1 < cap(n.offsets)/4 {
-			n.offsets = make([]int, len(items)+1)
+	top := n.rowBounds().Ymin
+
+	var units float32
+
+	items := menuItems(n)
+
+	if cap(n.offsets) < len(items)+1 || len(items)+1 < cap(n.offsets)/4 {
+		n.offsets = make([]int, len(items)+1)
+	} else {
+		n.offsets = n.offsets[:len(items)+1]
+	}
+
+	for i := range items {
+		if menuSpecIsSep(&items[i]) {
+			units += 0.5
 		} else {
-			n.offsets = n.offsets[:len(items)+1]
+			units++
 		}
 
-		for i := range items {
-			h := row
-			if menuSpecIsSep(&items[i]) {
-				h = sep
-			}
-
-			n.offsets[i+1] = n.offsets[i] + h
-		}
+		n.offsets[i+1] = scalar.IRound(top+units*n.unit) - scalar.IRound(top)
 	}
 
 	return n.offsets
 }
 
-func (n *Menu) viewport() rasm.Rect {
-	p := min(menuPad(n), n.H/4, n.W/4)
-	title := menuTitleH(n)
+func (n *Menu) rowBounds() rasm.Rect {
+	r := n.LayoutRect
+	p := min(0.2*n.unit, r.H()/4, r.W()/4)
+	title := n.titleHeight(n.unit)
 
-	if n.H-2*p < title+menuRowH(n) {
+	if r.H()-2*p < title+n.unit {
 		title = 0
 	}
 
-	return rasm.R(n.X+p, n.Y+p+title, n.W-2*p, n.H-2*p-title)
+	return rasm.Rect{Xmin: r.Xmin + p, Ymin: r.Ymin + p + title, Xmax: r.Xmax - p, Ymax: r.Ymax - p}
+}
+
+func (n *Menu) viewport() image.Rectangle {
+	return n.rowBounds().Snap()
 }
 
 func (n *Menu) scrollLimit() int {
 	offsets := n.rowOffsets()
 
-	return max(0, offsets[len(offsets)-1]-n.viewport().H())
+	return max(0, offsets[len(offsets)-1]-n.viewport().Dy())
 }
 
 func (n *Menu) reveal(row int) {
@@ -1501,12 +1497,12 @@ func (n *Menu) reveal(row int) {
 
 	offsets := n.rowOffsets()
 
-	n.scroll = min(offsets[row], max(n.scroll, offsets[row+1]-n.viewport().H()))
+	n.scroll = min(offsets[row], max(n.scroll, offsets[row+1]-n.viewport().Dy()))
 }
 
 func (n *Menu) rowIndex(y int) int {
 	offsets := n.rowOffsets()
-	pos := y - n.viewport().Ymin + n.scroll
+	pos := y - n.viewport().Min.Y + n.scroll
 
 	return sort.Search(len(offsets)-1, func(i int) bool { return offsets[i+1] > pos })
 }
@@ -1514,15 +1510,15 @@ func (n *Menu) rowIndex(y int) int {
 func menuRowGeom(n *Menu, row int) (y, h int) {
 	offsets := n.rowOffsets()
 	if row < 0 || row >= len(offsets)-1 {
-		return n.viewport().Ymin + offsets[len(offsets)-1] - n.scroll, 0
+		return n.viewport().Min.Y + offsets[len(offsets)-1] - n.scroll, 0
 	}
 
-	return n.viewport().Ymin + offsets[row] - n.scroll, offsets[row+1] - offsets[row]
+	return n.viewport().Min.Y + offsets[row] - n.scroll, offsets[row+1] - offsets[row]
 }
 
 func menuRowAt(n *Menu, y int) int {
 	v := n.viewport()
-	if y < v.Ymin || y >= v.Ymax {
+	if y < v.Min.Y || y >= v.Max.Y {
 		return -1
 	}
 
@@ -1534,4 +1530,606 @@ func menuRowAt(n *Menu, y int) int {
 	}
 
 	return i
+}
+
+const menuArrowSep = "▸"
+
+// SearchItem represents a registered search candidate.
+type searchItem[T any] struct {
+	userData     T
+	words        []string
+	wordGroupIDs []int
+	mainGroupID  int
+	mainGroupLen int
+	totalLen     int
+	weight       float32
+	recentTime   int
+	isDeprecated bool
+}
+
+// mainWordsHeuristic selects which menu path groups receive search priority.
+type mainWordsHeuristic int
+
+// Search can prioritize the first, last or all menu path groups.
+const (
+	heuristicFirstGroup mainWordsHeuristic = iota
+	heuristicLastGroup
+	heuristicAll
+)
+
+func countCodePoints(str string) int {
+	// Stop at NUL and ignore a truncated final sequence.
+	n := 0
+
+	for i := 0; i < len(str); {
+		c := str[i]
+		if c == 0 {
+			break
+		}
+
+		step := 1
+
+		switch {
+		case c&0xE0 == 0xC0:
+			step = 2
+		case c&0xF0 == 0xE0:
+			step = 3
+		case c&0xF8 == 0xF0:
+			step = 4
+		case c&0xFC == 0xF8:
+			step = 5
+		case c&0xFE == 0xFC:
+			step = 6
+		}
+
+		if i+step > len(str) {
+			break
+		}
+
+		n++
+
+		i += step
+	}
+
+	return n
+}
+
+// Above limit a lower bound suffices to advance the fuzzy search window.
+func runeDistance(source, target []rune, limit int) int {
+	for len(source) > 0 && len(target) > 0 && source[0] == target[0] {
+		source, target = source[1:], target[1:]
+	}
+
+	for len(source) > 0 && len(target) > 0 && source[len(source)-1] == target[len(target)-1] {
+		source, target = source[:len(source)-1], target[:len(target)-1]
+	}
+
+	if len(source) == 0 || len(target) == 0 {
+		return len(source) + len(target)
+	}
+
+	if len(target) > len(source) {
+		source, target = target, source
+	}
+
+	if limit < len(source) {
+		if bound := unmatchedRunes(source, target); bound > limit {
+			return bound
+		}
+	}
+
+	return bandDistance(source, target, min(limit, len(source)))
+}
+
+// Each edit can remove at most one excess rune, including adjacent swaps.
+func unmatchedRunes(source, target []rune) int {
+	counts := make(map[rune]int)
+	for _, r := range target {
+		counts[r]++
+	}
+
+	unmatched := 0
+
+	for _, r := range source {
+		if counts[r] == 0 {
+			unmatched++
+
+			continue
+		}
+
+		counts[r]--
+	}
+
+	return unmatched
+}
+
+func bandDistance(source, target []rune, limit int) int {
+	rowLen := len(target) + 1
+	rows := make([]int, rowLen*3)
+	twoRowsBack := rows[:rowLen]
+	previous := rows[rowLen : rowLen*2]
+	current := rows[rowLen*2:]
+
+	for col := range previous {
+		previous[col] = col
+	}
+
+	for row, srcRune := range source {
+		start := max(0, row-limit)
+		end := min(len(target), row+limit+1)
+
+		current[start] = min(row+1, limit+1)
+
+		if end < len(target) {
+			current[end+1] = limit + 1
+		}
+
+		lowest := current[start]
+		for col := start; col < end; col++ {
+			dstRune := target[col]
+			substitute := previous[col]
+
+			if srcRune != dstRune {
+				substitute++
+			}
+
+			remove := previous[col+1] + 1
+			insert := current[col] + 1
+			cost := min(remove, insert, substitute)
+
+			if row > 0 && col > 0 && srcRune == target[col-1] && source[row-1] == dstRune {
+				cost = min(cost, twoRowsBack[col-1]+1)
+			}
+
+			current[col+1] = cost
+			lowest = min(lowest, cost)
+		}
+
+		if lowest > limit {
+			return limit + 1
+		}
+
+		twoRowsBack, previous, current = previous, current, twoRowsBack
+	}
+
+	return min(previous[len(target)], limit+1)
+}
+
+// getFuzzyMatchErrors returns the match error count or -1 if no match is close enough.
+func getFuzzyMatchErrors(query, full string) int {
+	// a perfect partial match returns immediately
+	if strings.Contains(full, query) {
+		return 0
+	}
+
+	querySize := countCodePoints(query)
+	fullSize := countCodePoints(full)
+
+	// an empty query (or string) and a single absent character do not match
+	if querySize == 0 || fullSize == 0 || querySize == 1 {
+		return -1
+	}
+
+	maxErrors := querySize/8 + 1
+
+	// a query much longer than the target cannot match
+	if querySize-fullSize > maxErrors {
+		return -1
+	}
+
+	queryRunes := []rune(query)
+	fullRunes := []rune(full)
+	queryFirst := queryRunes[0]
+	querySecond := rune(0)
+
+	if len(queryRunes) > 1 {
+		querySecond = queryRunes[1]
+	}
+
+	windowSize := min(querySize+maxErrors, fullSize)
+	extraChars := max(windowSize-querySize, 0)
+	maxAcceptable := maxErrors + extraChars
+
+	windowBegin, windowEnd := 0, windowSize
+
+	for {
+		distance := 0
+		// expect the first or second query character to be correct;
+		// this avoids the expensive distance computation most times
+		if c := fullRunes[windowBegin]; c == queryFirst || c == querySecond {
+			distance = runeDistance(queryRunes, fullRunes[windowBegin:windowEnd], maxAcceptable)
+			if distance <= maxAcceptable {
+				return distance
+			}
+		}
+
+		if windowEnd == fullSize {
+			return -1
+		}
+
+		// Moving one rune can close at most two edits of the gap to acceptance.
+		windowOffset := min(max((distance-maxAcceptable+1)/2, 1), fullSize-windowEnd)
+
+		windowBegin += windowOffset
+		windowEnd += windowOffset
+	}
+}
+
+// extractNormalizedWords lowercases words split on spaces, dashes, underscores, slashes and menu arrows, starting a group at each arrow.
+func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
+	isSeparator := func(u rune) bool {
+		return u == ' ' || u == '-' || u == '_' || u == '/'
+	}
+
+	groupID := 0
+
+	for group := range strings.SplitSeq(strings.ToLower(str), menuArrowSep) {
+		for word := range strings.FieldsFuncSeq(group, isSeparator) {
+			words = append(words, word)
+			wordGroupIDs = append(wordGroupIDs, groupID)
+		}
+
+		groupID++
+	}
+
+	return words, wordGroupIDs
+}
+
+// initialsMatch is the result of matching a query against word initials.
+type initialsMatch struct {
+	matchedWordIndices []int
+}
+
+func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
+	count := 0
+
+	for _, i := range m.matchedWordIndices {
+		if item.wordGroupIDs[i] == item.mainGroupID {
+			count++
+		}
+	}
+
+	return count
+}
+
+// matchWordInitials tries to match a query with the first characters of
+// words: "msfv" matches "Mark Sharp from Vertices", "seboulo" matches
+// "select boundary loop". Word order matters, words can be skipped.
+func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []int, start int) *initialsMatch {
+	var best, candidate initialsMatch
+
+	bestScore := -1
+
+	for start < len(item.words) {
+		candidate.matchedWordIndices = candidate.matchedWordIndices[:0]
+
+		ok := candidate.match(query, item.words, wordMatchMap, start)
+
+		if len(candidate.matchedWordIndices) == 0 {
+			break
+		}
+
+		start = candidate.matchedWordIndices[0] + 1
+
+		if !ok {
+			continue
+		}
+
+		score := candidate.countMainGroupMatches(item)
+		if score == len(candidate.matchedWordIndices) {
+			return &candidate
+		}
+
+		if score > bestScore {
+			bestScore = score
+			best, candidate = candidate, best
+		}
+	}
+
+	if bestScore < 0 {
+		return nil
+	}
+
+	return &best
+}
+
+func (m *initialsMatch) match(query string, words []string, wordMatchMap []int, wordIndex int) bool {
+	byteOffset := 0
+
+	for _, queryUnicode := range query {
+		for {
+			if wordIndex >= len(words) {
+				return false
+			}
+
+			// skip words the caller does not want us to use
+			if wordMatchMap[wordIndex] != unusedWord {
+				wordIndex++
+
+				continue
+			}
+
+			charUnicode, size := utf8.DecodeRuneInString(words[wordIndex][byteOffset:])
+			if size != 0 && queryUnicode == charUnicode {
+				byteOffset += size
+
+				m.matchedWordIndices = append(m.matchedWordIndices, wordIndex)
+
+				break
+			}
+
+			// no match in this word: go to the beginning of the next
+			wordIndex++
+
+			byteOffset = 0
+		}
+	}
+
+	return true
+}
+
+// getBestWordIndexThatStartsWith picks the word starting with the
+// query, shortest first when another remaining query word contains it,
+// otherwise the first in the main group.
+func getBestWordIndexThatStartsWith[T any](
+	query string,
+	item *searchItem[T],
+	wordMatchMap []int,
+	remainingQueryWords []string,
+) int {
+	// picking a longer word can starve a remaining query word that
+	// contains this one, so the shortest match wins then
+	useShortestMatch := slices.ContainsFunc(remainingQueryWords, func(other string) bool {
+		return strings.HasPrefix(other, query)
+	})
+
+	bestWordIndex := -1
+
+	for i, word := range item.words {
+		if wordMatchMap[i] != unusedWord || !strings.HasPrefix(word, query) {
+			continue
+		}
+
+		if useShortestMatch {
+			if bestWordIndex < 0 || len(word) < len(item.words[bestWordIndex]) {
+				bestWordIndex = i
+			}
+
+			continue
+		}
+
+		if item.wordGroupIDs[i] == item.mainGroupID {
+			return i
+		}
+
+		bestWordIndex = i
+	}
+
+	return bestWordIndex
+}
+
+func getWordIndexThatFuzzyMatches(query string, words []string, wordMatchMap []int) (wordIndex, errorCount int) {
+	for i, word := range words {
+		if wordMatchMap[i] != unusedWord {
+			continue
+		}
+
+		if errors := getFuzzyMatchErrors(query, word); errors >= 0 {
+			return i, errors
+		}
+	}
+
+	return -1, 0
+}
+
+const unusedWord = -1
+
+// scoreQueryAgainstWords checks how well the query words match an item;
+// ok is false when it does not match, otherwise the higher the better.
+func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (score float32, ok bool) {
+	// word match map: which query word, if any, each item word matched
+	wordMatchMap := make([]int, len(item.words))
+	for i := range wordMatchMap {
+		wordMatchMap[i] = unusedWord
+	}
+
+	// start high, so the final score cannot become negative
+	total := float32(1000)
+	if item.isDeprecated {
+		total = 500
+	}
+
+	for queryWordIndex, queryWord := range queryWords {
+		// any result word that begins with the query word
+		if wordIndex := getBestWordIndexThatStartsWith(queryWord, item, wordMatchMap,
+			queryWords[queryWordIndex+1:]); wordIndex >= 0 {
+			// a match in the main group gets higher priority
+			if item.wordGroupIDs[wordIndex] == item.mainGroupID {
+				total += 10
+			} else {
+				total += 9
+			}
+
+			wordMatchMap[wordIndex] = queryWordIndex
+
+			continue
+		}
+
+		// word initials
+		if match := matchWordInitials(queryWord, item, wordMatchMap, 0); match != nil {
+			allMainGroup := match.countMainGroupMatches(item) == len(match.matchedWordIndices)
+			if allMainGroup {
+				total += 4
+			} else {
+				total += 3
+			}
+
+			for _, i := range match.matchedWordIndices {
+				wordMatchMap[i] = queryWordIndex
+			}
+
+			continue
+		}
+
+		// fuzzy match against words
+		if wordIndex, errors := getWordIndexThatFuzzyMatches(queryWord, item.words, wordMatchMap); wordIndex >= 0 {
+			total += float32(3 - errors)
+
+			wordMatchMap[wordIndex] = queryWordIndex
+
+			continue
+		}
+
+		// the query word matched nothing
+		return 0, false
+	}
+
+	return total - wordOrderPenalty(wordMatchMap), true
+}
+
+func wordOrderPenalty(wordMatchMap []int) float32 {
+	var penalty float32
+
+	prev := unusedWord
+	for _, index := range wordMatchMap {
+		if index == unusedWord {
+			continue
+		}
+
+		if prev > index {
+			penalty++
+		}
+
+		prev = index
+	}
+
+	return penalty
+}
+
+// newStringSearch takes the optional recent cache and the group
+// heuristic for menu paths.
+func newStringSearch[T any](recentCache *recentCache, heuristic mainWordsHeuristic) *stringSearch[T] {
+	return &stringSearch[T]{recentCache: recentCache, mainWordsHeuristic: heuristic}
+}
+
+// recentCache tracks when each item was last selected.
+type recentCache struct {
+	Mu               sync.Mutex
+	LogicalTimeByStr map[string]int
+}
+
+// stringSearch filters and sorts search items by a query string; each
+// item carries user data of type T (stringSearch<T>).
+type stringSearch[T any] struct {
+	items              []*searchItem[T]
+	recentCache        *recentCache
+	mainWordsHeuristic mainWordsHeuristic
+}
+
+// Add registers a candidate; weight orders items with equal match score.
+func (s *stringSearch[T]) Add(str string, userData T, weight float32) {
+	words, wordGroupIDs := extractNormalizedWords(str)
+	recentTime := -1
+
+	if s.recentCache != nil {
+		s.recentCache.Mu.Lock()
+
+		if t, ok := s.recentCache.LogicalTimeByStr[str]; ok {
+			recentTime = t
+		}
+
+		s.recentCache.Mu.Unlock()
+	}
+
+	mainGroupID := 0
+
+	if len(wordGroupIDs) > 0 {
+		switch s.mainWordsHeuristic {
+		case heuristicFirstGroup:
+		case heuristicLastGroup:
+			mainGroupID = wordGroupIDs[len(wordGroupIDs)-1]
+		case heuristicAll:
+			clear(wordGroupIDs)
+		}
+	}
+
+	mainGroupLength := 0
+
+	for i := range words {
+		if wordGroupIDs[i] == mainGroupID {
+			mainGroupLength += len(words[i])
+		}
+	}
+
+	// not checking for the "D" to avoid case problems
+	isDeprecated := strings.Contains(str, "eprecated")
+
+	s.items = append(s.items, &searchItem[T]{
+		userData:     userData,
+		words:        words,
+		wordGroupIDs: wordGroupIDs,
+		mainGroupID:  mainGroupID,
+		mainGroupLen: mainGroupLength,
+		totalLen:     len(str),
+		weight:       weight,
+		recentTime:   recentTime,
+		isDeprecated: isDeprecated,
+	})
+}
+
+// Query filters and sorts all added items; the best matches come
+// first, ties keep insertion order unless refined by length, weight
+// and recent-ness.
+func (s *stringSearch[T]) Query(query string) []T {
+	queryWords, _ := extractNormalizedWords(query)
+
+	resultIndicesByScore := make(map[float32][]int)
+	matches := 0
+
+	for i, item := range s.items {
+		if score, ok := scoreQueryAgainstWords(queryWords, item); ok {
+			resultIndicesByScore[score] = append(resultIndicesByScore[score], i)
+			matches++
+		}
+	}
+
+	foundScores := slices.SortedFunc(maps.Keys(resultIndicesByScore), func(a, b float32) int {
+		return cmp.Compare(b, a)
+	})
+
+	results := make([]T, 0, matches)
+
+	for scoreIndex, score := range foundScores {
+		indices := resultIndicesByScore[score]
+
+		if scoreIndex == 0 {
+			if len(queryWords) > 0 || len(query) > 0 {
+				// shorter items are more likely the ones looked for;
+				// exact matches outrank their superstrings
+				slices.SortFunc(indices, func(a, b int) int {
+					ia, ib := s.items[a], s.items[b]
+
+					return cmp.Or(cmp.Compare(ia.mainGroupLen, ib.mainGroupLen),
+						cmp.Compare(ia.totalLen, ib.totalLen))
+				})
+				// then prefer larger weights, keeping equal-weight order
+				slices.SortStableFunc(indices, func(a, b int) int {
+					return cmp.Compare(s.items[b].weight, s.items[a].weight)
+				})
+			}
+
+			// a longer query means recents are less likely wanted
+			if len(query) <= 1 {
+				slices.SortStableFunc(indices, func(a, b int) int {
+					return cmp.Compare(s.items[b].recentTime, s.items[a].recentTime)
+				})
+			}
+		}
+
+		for _, index := range indices {
+			results = append(results, s.items[index].userData)
+		}
+	}
+
+	return results
 }

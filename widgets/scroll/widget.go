@@ -5,7 +5,7 @@ package scroll
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
@@ -17,7 +17,7 @@ type Scroll struct {
 	rasm.VerticalScroll
 	DragStart float64
 	WheelRem  float32
-	extent    int
+	extent    float32
 }
 
 // New is a fixed-height viewport over a taller child.
@@ -50,11 +50,11 @@ func (*Scroll) WidgetInfo() rasm.Metadata {
 }
 
 // BarWidth returns the width in pixels to reserve for a vertical scrollbar.
-func BarWidth(rd *rasm.Renderer) int {
-	return core.IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
+func BarWidth(rd *rasm.Renderer) float32 {
+	return 0.45*rd.LayoutUnit() + 2*rd.Px()
 }
 
-func scrollContentH(rd *rasm.Renderer, n *Scroll) int {
+func scrollContentH(rd *rasm.Renderer, n *Scroll) float32 {
 	if n.extent > 0 {
 		return n.extent
 	}
@@ -69,40 +69,43 @@ func scrollContentH(rd *rasm.Renderer, n *Scroll) int {
 }
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
-func (n *Scroll) SetExtent(height int) {
+func (n *Scroll) SetExtent(height float32) {
 	if n.extent != height {
 		n.extent = height
+		n.Relayout()
 		n.Invalidate()
 	}
 }
 
 func scrollMax(rd *rasm.Renderer, n *Scroll) int {
-	return max(0, scrollContentH(rd, n)-n.H)
+	return max(0, scalar.IRound(n.LayoutRect.Ymin+scrollContentH(rd, n))-(n.Y+n.H))
 }
 
 // scrollLaneW reserves a lane only while the content scrolls.
 func scrollLaneW(rd *rasm.Renderer, n *Scroll) int {
 	if scrollMax(rd, n) > 0 {
-		return BarWidth(rd)
+		return n.X + n.W - scalar.IRound(n.LayoutRect.Xmax-BarWidth(rd))
 	}
 
 	return 0
 }
 
 // Measure reserves a scrollbar lane when the child exceeds the viewport.
-func (n *Scroll) Measure(rd *rasm.Renderer) (int, int) {
-	cw, ch := 0, 0
+func (n *Scroll) Measure(rd *rasm.Renderer) (float32, float32) {
+	var cw float32
+
 	if len(n.Kids) > 0 {
-		cw, ch = rasm.Natural(n.Kids[0], rd)
+		cw = rasm.NaturalW(n.Kids[0], rd)
 	}
 
-	h := n.Rows * rd.Unit()
+	h := float32(n.Rows) * rd.LayoutUnit()
 	if n.HeightUnits > 0 {
-		h = int(n.HeightUnits * float32(rd.Unit()))
+		h = n.HeightUnits * rd.LayoutUnit()
 	}
 
-	lane := 0
-	if ch > h {
+	var lane float32
+
+	if scrollContentH(rd, n) > h {
 		lane = BarWidth(rd)
 	}
 
@@ -118,36 +121,39 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 	}
 
 	kid := n.Kids[0]
-	if kid.W != n.W {
+	r := n.LayoutRect
+
+	if kid.LayoutRect.W() != r.W() {
 		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
-		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W, max(n.H, scrollContentH(rd, n)), rd)
+		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W(), max(r.H(), scrollContentH(rd, n)), rd)
 
 		kid.NatGen = nil
 	}
 
 	ch := scrollContentH(rd, n)
-	lane := 0
 
-	if ch > n.H {
+	var lane float32
+
+	if scrollMax(rd, n) > 0 {
 		lane = BarWidth(rd)
 	}
 
 	if lane > 0 {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
-		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
+		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 
 		kid.NatGen = nil
 		ch = scrollContentH(rd, n)
 	}
 
-	n.Scroll = core.ClampI(n.Scroll, 0, max(0, ch-n.H))
-	rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
+	n.Scroll = scalar.ClampI(n.Scroll, 0, scrollMax(rd, n))
+	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 }
 
 // Hit routes pointer input to the scrollbar or the visible content.
 func (n *Scroll) Hit(x, y int) *rasm.Base {
 	rd := rasm.RendererOf(n)
-	if scrollLaneW(rd, n) > 0 && x >= n.X+n.W-BarWidth(rd) {
+	if lane := scrollLaneW(rd, n); lane > 0 && x >= n.X+n.W-lane {
 		return &n.Base
 	}
 
@@ -162,15 +168,15 @@ func (n *Scroll) Hit(x, y int) *rasm.Base {
 
 func scrollThumb(rd *rasm.Renderer, n *Scroll) (float32, float32) {
 	ch := max(1, scrollContentH(rd, n))
-	ms := max(0, ch-n.H)
-	th := max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
+	ms := scrollMax(rd, n)
+	th := max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/ch))
 	frac := float32(n.Scroll) / float32(max(1, ms))
 
 	return float32(n.Y) + (float32(n.H)-th)*frac, th
 }
 
 func scrollSet(rd *rasm.Renderer, n *Scroll, v int) {
-	v = core.ClampI(v, 0, scrollMax(rd, n))
+	v = scalar.ClampI(v, 0, scrollMax(rd, n))
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}
@@ -183,7 +189,7 @@ func (n *Scroll) Press(e *rasm.InputEvent) int {
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
 		frac := (float32(e.Y-n.Y) - size/2) / max(1, float32(n.H)-size)
-		scrollSet(rd, n, int(core.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
+		scrollSet(rd, n, int(scalar.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
 	}
 
 	n.DragStart = float64(n.Scroll)
@@ -223,12 +229,12 @@ func (n *Scroll) Wheel(e *rasm.InputEvent) int {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
 
-	return core.Btoi(n.Scroll != old || (px != 0 && !atEnd))
+	return scalar.Btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
 
 // DrawTree clips the child to the viewport and paints the scrollbar.
 func (n *Scroll) DrawTree(rd *rasm.Renderer) {
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -241,11 +247,10 @@ func (n *Scroll) DrawTree(rd *rasm.Renderer) {
 
 	rd.ClipPop()
 
-	if scrollLaneW(rd, n) > 0 {
+	if bw := scrollLaneW(rd, n); bw > 0 {
 		ty, th := scrollThumb(rd, n)
-		bw := BarWidth(rd)
-		track := rasm.R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
-		slider := rasm.R(track.Xmin, int(ty)+1, bw/2, int(th)-2)
+		track := rasm.Pixels(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
+		slider := rasm.Pixels(track.Min.X, int(ty)+1, bw/2, int(th)-2)
 		scrollbar.DrawTrack(rd, &n.Base, track, slider)
 	}
 }

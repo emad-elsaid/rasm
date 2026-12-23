@@ -4,12 +4,13 @@
 package canvas
 
 import (
+	"image"
 	"math"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 )
 
@@ -164,7 +165,7 @@ func citemAssign(c *cItem, item *Item) {
 
 	nf := 0
 	if item.Type == ItemEffect || item.Type == ItemPass {
-		nf = core.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
+		nf = scalar.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
 
 	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
@@ -192,8 +193,8 @@ func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 	if len(p) >= 4 {
 		b[0] = min(p[0], p[2])
 		b[1] = min(p[1], p[3])
-		b[2] = core.FAbs(p[2] - p[0])
-		b[3] = core.FAbs(p[3] - p[1])
+		b[2] = scalar.FAbs(p[2] - p[0])
+		b[3] = scalar.FAbs(p[3] - p[1])
 
 		return b, b[2] > 0 && b[3] > 0
 	}
@@ -202,12 +203,12 @@ func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 		return b, false
 	}
 
-	w, h := ci.img.W, ci.img.H
+	w, h := float32(ci.img.W), float32(ci.img.H)
 
-	b[0] = p[0] - float32(frame.AnchorOffset(it.Anchor, w, rasm.AnchorW, rasm.AnchorE))
-	b[1] = p[1] - float32(frame.AnchorOffset(it.Anchor, h, rasm.AnchorN, rasm.AnchorS))
-	b[2] = float32(w)
-	b[3] = float32(h)
+	b[0] = p[0] - frame.AnchorOffset(it.Anchor, w, rasm.AnchorW, rasm.AnchorE)
+	b[1] = p[1] - frame.AnchorOffset(it.Anchor, h, rasm.AnchorN, rasm.AnchorS)
+	b[2] = w
+	b[3] = h
 
 	return b, true
 }
@@ -325,8 +326,8 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
-	x0 := max(n.X, int(core.FloorF(ox+b[0])))
-	y0 := max(n.Y, int(core.FloorF(oy+b[1])))
+	x0 := max(n.X, int(scalar.FloorF(ox+b[0])))
+	y0 := max(n.Y, int(scalar.FloorF(oy+b[1])))
 	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
 	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
 
@@ -344,7 +345,7 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 		return
 	}
 
-	ctx.DirtyRect(rasm.R(x0, y0, x1-x0, y1-y0))
+	ctx.DirtyRect(rasm.Pixels(x0, y0, x1-x0, y1-y0))
 }
 
 func canvasStore(rd *rasm.Renderer, n *Canvas, item *Item, replace bool) {
@@ -434,7 +435,7 @@ func (n *Canvas) PutItem(index int, item *Item) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	index = core.ClampI(index, 0, len(d.items))
+	index = scalar.ClampI(index, 0, len(d.items))
 
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
@@ -461,7 +462,7 @@ func (n *Canvas) Truncate(count int) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	count = core.ClampI(count, 0, len(d.items))
+	count = scalar.ClampI(count, 0, len(d.items))
 	for i := count; i < len(d.items); i++ {
 		canvasDamage(rd, n, &d.items[i])
 	}
@@ -542,8 +543,8 @@ func (n *Canvas) Count() int {
 }
 
 // Measure requests a ten-by-five unit drawing area.
-func (w *Canvas) Measure(rd *rasm.Renderer) (int, int) {
-	return 10 * rd.Unit(), 5 * rd.Unit()
+func (w *Canvas) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
 }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
@@ -559,7 +560,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 }
 
 func citemImageAlpha(it *Item) float32 {
-	return 1 - core.ClampF(it.Fade, 0, 1)
+	return 1 - scalar.ClampF(it.Fade, 0, 1)
 }
 
 func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32, bool) {
@@ -576,8 +577,8 @@ func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32
 	b[1] += oy
 
 	c := rd.Clip
-	outsideX := b[0]+b[2] <= float32(c[0]) || b[0] >= float32(c[2])
-	outsideY := b[1]+b[3] <= float32(c[1]) || b[1] >= float32(c[3])
+	outsideX := b[0]+b[2] <= float32(c.Min.X) || b[0] >= float32(c.Max.X)
+	outsideY := b[1]+b[3] <= float32(c.Min.Y) || b[1] >= float32(c.Max.Y)
 
 	return b, !outsideX && !outsideY
 }
@@ -608,11 +609,11 @@ func canvasItemDraw(rd *rasm.Renderer, ci *cItem, ox, oy float32) {
 
 		shape := [4]float32{
 			ox + min(p[0], p[2]), oy + min(p[1], p[3]),
-			core.FAbs(p[2] - p[0]), core.FAbs(p[3] - p[1]),
+			scalar.FAbs(p[2] - p[0]), scalar.FAbs(p[3] - p[1]),
 		}
 		box := [4]float32{
 			ox + min(p[4], p[6]), oy + min(p[5], p[7]),
-			core.FAbs(p[6] - p[4]), core.FAbs(p[7] - p[5]),
+			scalar.FAbs(p[6] - p[4]), scalar.FAbs(p[7] - p[5]),
 		}
 		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
 	case ItemOval, ItemArc:
@@ -646,8 +647,8 @@ func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 
 	x := ox + min(p[0], p[2])
 	y := oy + min(p[1], p[3])
-	w := core.FAbs(p[2] - p[0])
-	h := core.FAbs(p[3] - p[1])
+	w := scalar.FAbs(p[2] - p[0])
+	h := scalar.FAbs(p[3] - p[1])
 
 	r := rd.R
 	fill := it.Fill[3] > 0
@@ -720,8 +721,8 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	outline := it.Outline[3] > 0
 	cx := ox + (p[0]+p[2])*0.5
 	cy := oy + (p[1]+p[3])*0.5
-	rx := core.FAbs(p[2]-p[0]) * 0.5
-	ry := core.FAbs(p[3]-p[1]) * 0.5
+	rx := scalar.FAbs(p[2]-p[0]) * 0.5
+	ry := scalar.FAbs(p[3]-p[1]) * 0.5
 
 	if it.Type == ItemOval {
 		if fill {
@@ -777,17 +778,17 @@ func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
 	x, y := textItemOrigin(it, p, ox, oy, size, tw)
 
 	rd.R.SetFont(it.Family, it.TextFlags|int(rd.TextMode()))
-	rd.R.DrawText(core.FloorF(x+0.5), core.FloorF(y+0.5), it.Text, size, it.canvasColor())
+	rd.R.DrawText(scalar.FloorF(x+0.5), scalar.FloorF(y+0.5), it.Text, size, it.canvasColor())
 }
 
-func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip [4]int) bool {
+func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.Rectangle) bool {
 	b, ok := citemBBoxEx(rd, ci, false)
 	if !ok {
 		return false
 	}
 
-	outsideX := ox+b[2] < float32(clip[0]) || ox+b[0] >= float32(clip[2])
-	outsideY := oy+b[3] < float32(clip[1]) || oy+b[1] >= float32(clip[3])
+	outsideX := ox+b[2] < float32(clip.Min.X) || ox+b[0] >= float32(clip.Max.X)
+	outsideY := oy+b[3] < float32(clip.Min.Y) || oy+b[1] >= float32(clip.Max.Y)
 
 	return outsideX || outsideY
 }
@@ -809,7 +810,7 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 	oy := float32(n.Y - n.Scroll)
 
 	clip := rd.Clip
-	region := max(0, clip[2]-clip[0]) * max(0, clip[3]-clip[1])
+	region := clip.Dx() * clip.Dy()
 	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
 
 	for i := range d.items {
@@ -825,7 +826,7 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		}
 
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
-			rd.ClipPush(int(core.FloorF(ox+it.Clip[0])), int(core.FloorF(oy+it.Clip[1])),
+			rd.ClipPush(int(scalar.FloorF(ox+it.Clip[0])), int(scalar.FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
 			canvasItemDraw(rd, ci, ox, oy)
 			rd.ClipPop()
@@ -839,10 +840,12 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 
 // Arrange places managed children at scrolled canvas coordinates.
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
+	r := n.LayoutRect
 	for _, c := range n.Kids {
 		if frame.Managed(c, rasm.GeomPlace) {
-			frame.Place(rd, c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
+			frame.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 		} else {
+			c.LayoutRect = rasm.Rect{}
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
 		}
 	}
@@ -913,8 +916,8 @@ func (w *Canvas) DrawTree(rd *rasm.Renderer) {
 func textItemOrigin(it *Item, p []float32, ox, oy, size, tw float32) (x, y float32) {
 	asc := size * 0.72
 
-	x = ox + p[0] - float32(frame.AnchorOffset(it.Anchor, int(tw), rasm.AnchorW, rasm.AnchorE))
-	y = oy + p[1] + asc - float32(frame.AnchorOffset(it.Anchor, int(asc), rasm.AnchorN, rasm.AnchorS))
+	x = ox + p[0] - frame.AnchorOffset(it.Anchor, tw, rasm.AnchorW, rasm.AnchorE)
+	y = oy + p[1] + asc - frame.AnchorOffset(it.Anchor, asc, rasm.AnchorN, rasm.AnchorS)
 
 	return x, y
 }

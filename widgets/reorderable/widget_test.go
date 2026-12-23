@@ -3,6 +3,7 @@
 package reorderable
 
 import (
+	"image"
 	"runtime"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ func TestReorderable_Move(t *testing.T) {
 
 		var painted int
 
-		s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ [4]int) {
+		s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
 			if n == &a.Base {
 				painted = n.Y
 			}
@@ -110,7 +111,7 @@ func TestReorderable_Release(t *testing.T) {
 
 			var painted bool
 
-			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ [4]int) {
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
 				if n == &first.Base {
 					painted = true
 				}

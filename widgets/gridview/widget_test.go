@@ -39,12 +39,12 @@ func TestGridview_Measure(t *testing.T) {
 	require.InDelta(t, float32(2), g.HeightUnits, 0)
 
 	_, h := rasm.Natural(g, rd)
-	require.Equal(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h)
+	require.InDelta(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h, 0)
 
 	g.SetTile(2)
 
 	_, h = rasm.Natural(g, rd)
-	require.Equal(t, 2*(40+rasm.Pad())+rasm.Pad(), h)
+	require.InDelta(t, 2*(40+rasm.Pad())+rasm.Pad(), h, 0)
 
 	ctx := rasm.NewContext(g)
 
@@ -53,14 +53,14 @@ func TestGridview_Measure(t *testing.T) {
 	require.Equal(t, 4, gridCols(g)) // (200-8)/(40+8)
 
 	r0, r1 := gridTile(g, 0), gridTile(g, 1)
-	require.Equal(t, r0.Ymin, r1.Ymin)
-	require.Greater(t, r1.Xmin, r0.Xmax-1)
-	require.Equal(t, 40, r0.W())
-	require.Equal(t, 40, r0.H())
+	require.Equal(t, r0.Min.Y, r1.Min.Y)
+	require.Greater(t, r1.Min.X, r0.Max.X-1)
+	require.Equal(t, 40, r0.Dx())
+	require.Equal(t, 40, r0.Dy())
 
 	r4 := gridTile(g, 4)
-	require.Equal(t, r0.Xmin, r4.Xmin)
-	require.Equal(t, r0.Ymin+40+rasm.Pad(), r4.Ymin)
+	require.Equal(t, r0.Min.X, r4.Min.X)
+	require.Equal(t, r0.Min.Y+40+rasm.Pad(), r4.Min.Y)
 }
 
 func TestGridview_Wheel(t *testing.T) {
@@ -77,10 +77,10 @@ func TestGridview_Wheel(t *testing.T) {
 		}
 		// clicking a tile selects it
 		t2 := gridTile(g, 2)
-		ctx.Motion(t2.Xmin+5, t2.Ymin+5, 0)
+		ctx.Motion(t2.Min.X+5, t2.Min.Y+5, 0)
 		require.Equal(t, 2, g.Hot)
-		ctx.Press(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
-		ctx.Release(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
+		ctx.Press(t2.Min.X+t2.Dx()/2, t2.Min.Y+t2.Dy()/2, 0)
+		ctx.Release(t2.Min.X+t2.Dx()/2, t2.Min.Y+t2.Dy()/2, 0)
 		require.InDelta(t, 2, g.Value, 0)
 
 		// the keyboard walks the grid by columns
@@ -90,7 +90,7 @@ func TestGridview_Wheel(t *testing.T) {
 		require.InDelta(t, 1+gridCols(g), g.Value, 0)
 		require.Equal(t, 1, ctx.Key("", "Up", 0))
 		require.InDelta(t, 1, g.Value, 0)
-		g.Dbl(&rasm.InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
+		g.Dbl(&rasm.InputEvent{X: t2.Min.X + 5, Y: t2.Min.Y + 5})
 		require.InDelta(t, 2, g.Value, 0)
 		require.Equal(t, []float64{2}, activates)
 
@@ -152,18 +152,18 @@ func TestGridview_Draw(t *testing.T) {
 	rasm.DrawTree(g, rd)
 
 	t0 := gridTile(g, 0)
-	sel := pixel(r, t0.Xmin+t0.W()/2, t0.Ymin+3)
+	sel := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+3)
 	require.Equal(t, uint32(0x4772B3), sel, "the selected tile fills with inner_sel")
 
 	t1 := gridTile(g, 1)
-	plain := pixel(r, t1.Xmin+t1.W()/2, t1.Ymin+3)
+	plain := pixel(r, t1.Min.X+t1.Dx()/2, t1.Min.Y+3)
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
 	SetColors(g, [][4]float32{{1, 0, 0, 1}})
 	rasm.DrawTree(g, rd)
 
-	preview := pixel(r, t0.Xmin+t0.W()/2, t0.Ymin+30)
+	preview := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+30)
 	require.Equal(t, uint32(0xFF0000), preview)
 }
 
@@ -211,8 +211,8 @@ func TestNew(t *testing.T) {
 		ctx.Configure(240, 200)
 
 		r := GridTileRect(gv, 0)
-		require.Equal(t, int(math.RoundToEven(3*float64(rasm.Unit()))), r.W())
-		require.Equal(t, r.W(), r.H())
+		require.Equal(t, int(math.RoundToEven(3*float64(rasm.Unit()))), r.Dx())
+		require.Equal(t, r.Dx(), r.Dy())
 	})
 }
 
@@ -225,8 +225,8 @@ func TestGridTileRect(t *testing.T) {
 	ctx.Layout()
 
 	r := GridTileRect(grid, 1)
-	require.Equal(t, 2*ctx.RD.Unit(), r.W())
-	grid.Press(&rasm.InputEvent{X: r.Xmax - 1, Y: r.Ymax - 1})
+	require.Equal(t, 2*ctx.RD.Unit(), r.Dx())
+	grid.Press(&rasm.InputEvent{X: r.Max.X - 1, Y: r.Max.Y - 1})
 	require.Equal(t, 1, int(grid.Value))
 }
 

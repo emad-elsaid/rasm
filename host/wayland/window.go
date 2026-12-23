@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -18,12 +19,12 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
-	"github.com/emad-elsaid/rasm/host/hostutil"
+	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
@@ -1935,7 +1936,7 @@ func (w *Window) Resize(width, height int) {
 }
 
 // Present presents the window's current damage.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if r == nil || r == w.raster {
 		return w.host.presentRaster(w, false)
 	}
@@ -3387,7 +3388,7 @@ func (h *hostState) applyCursor(win *Window) {
 
 	win.mu.Lock()
 
-	c := core.ClampI(win.cursor, 0, 12)
+	c := scalar.ClampI(win.cursor, 0, 12)
 	win.mu.Unlock()
 
 	if c == rasm.CursorNone {
@@ -3702,7 +3703,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 
 	s.ready = true
 	for i := range s.missed {
-		s.missed[i] = rasm.R(0, 0, s.w, s.h)
+		s.missed[i] = rasm.Pixels(0, 0, s.w, s.h)
 	}
 
 	for i := range win.bufs {
@@ -3795,10 +3796,10 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 
 	changed := s.changed
 	if err := surface.DamageBuffer(
-		coordinate(changed.Xmin),
-		coordinate(changed.Ymin),
-		coordinate(changed.W()),
-		coordinate(changed.H()),
+		coordinate(changed.Min.X),
+		coordinate(changed.Min.Y),
+		coordinate(changed.Dx()),
+		coordinate(changed.Dy()),
 	); err != nil {
 		h.setErr(err)
 

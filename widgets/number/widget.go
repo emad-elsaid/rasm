@@ -4,17 +4,20 @@
 package number
 
 import (
+	"image"
 	"math"
 	"strconv"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/expr"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
+	Slider bool
 	rasm.Base
 	rasm.Editing
 	rasm.LabelText
@@ -56,7 +59,7 @@ func New(label string, value float64, o Opt) *Number {
 
 // EvalNumber evaluates a numeric expression and rejects nonfinite results.
 func EvalNumber(text string) (float64, bool) {
-	return core.EvalNumber(text)
+	return expr.EvalNumber(text)
 }
 
 // LinkFields links Alt-drag peers and enables vector shortcuts on their parent column.
@@ -128,7 +131,7 @@ func (w *Number) FromText(s string) bool {
 		}
 	}
 
-	v, ok := core.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
+	v, ok := expr.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
 
 	v *= scale
 
@@ -148,7 +151,7 @@ func (w *Number) FromText(s string) bool {
 // StepBy steps the value in the given direction, using 0.01 or 1 for sliders.
 func (w *Number) StepBy(dir int) {
 	step := w.Step
-	if w.isSlider() {
+	if w.Slider {
 		if w.Integer {
 			step = 1
 		} else {
@@ -417,13 +420,13 @@ func (w *Number) Leave() int {
 }
 
 // Measure includes the label and formatted value in the preferred width.
-func (w *Number) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Number) Measure(rd *rasm.Renderer) (float32, float32) {
 	tw := rd.TextWidth(w.Display(), false)
 	if w.Label != "" {
 		tw += rd.TextWidth(w.Label, false) + rd.TextWidth(": ", false)
 	}
 
-	return max(int(tw)+2*rd.Unit(), 5*rd.Unit()), rd.Unit()
+	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
 // Draw paints the numeric field and its editing or display text.
@@ -434,7 +437,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	if w.isSlider() {
+	if w.Slider {
 		w.drawSlider(rd)
 
 		return
@@ -534,7 +537,7 @@ func (w *Number) Snap(v float64, mods int) float64 {
 	}
 
 	rng := w.Vmax - w.Vmin
-	if w.isSlider() && small {
+	if w.Slider && small {
 		if rng < 2.10 {
 			return math.Round(v*100.0) * 0.01
 		}
@@ -546,7 +549,7 @@ func (w *Number) Snap(v float64, mods int) float64 {
 		return math.Round(v)
 	}
 
-	if w.isSlider() {
+	if w.Slider {
 		return SnapFloat(v, rng, false)
 	}
 
@@ -556,10 +559,6 @@ func (w *Number) Snap(v float64, mods int) float64 {
 	}
 
 	return SnapFloat(v, rng, small)
-}
-
-func (w *Number) isSlider() bool {
-	return w.Meta.A11yRole == rasm.RoleSlider
 }
 
 func (w *Number) drawSlider(rd *rasm.Renderer) {
@@ -612,7 +611,7 @@ func (w *Number) sliderDragValue(mx float64, mods int) float64 {
 	}
 
 	mxFl := w.DragX0*(1.0-fac) + mx*fac
-	f := core.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
+	f := scalar.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
 	// Restore the press point without correcting for continuous mouse motion.
 	t := w.Vmin + f*(w.Vmax-w.Vmin)
 	if w.Integer {
@@ -635,7 +634,7 @@ func (w *Number) sliderFraction() float32 {
 func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 	if e.Mods&rasm.Shift != w.DragMods&rasm.Shift {
 		w.DragMods = e.Mods
-		if w.isSlider() {
+		if w.Slider {
 			w.DragF0 = w.sliderFraction()
 		} else {
 			w.DragStart = w.Value
@@ -644,7 +643,7 @@ func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 		w.DragX0 = float64(e.X)
 	}
 
-	if w.isSlider() {
+	if w.Slider {
 		return w.sliderDragValue(float64(e.X), e.Mods)
 	}
 
@@ -655,7 +654,7 @@ func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 func (w *Number) dragOrigin(e *rasm.InputEvent) {
 	th := max(3, int(0.15*float32(rasm.RendererOf(w).Unit()))) // the core's drag threshold
 
-	w.DragX0 = float64((e.X - e.Dx) + core.ClampI(e.Dx, -th, th))
+	w.DragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
 	w.DragF0 = w.sliderFraction()
 	w.DragStart = w.Value
 	w.DragMods = e.Mods
@@ -677,7 +676,7 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 			under.Invalidate()
 		}
 
-		if core.AbsInt(e.X-w.multiX0) <= threshold {
+		if scalar.AbsInt(e.X-w.multiX0) <= threshold {
 			return true
 		}
 
@@ -717,7 +716,7 @@ func (w *Number) arrowWidth() int {
 	return min(w.W/3, int(float32(w.H)*0.7))
 }
 
-func (w *Number) drawTexts(rd *rasm.Renderer, r rasm.Rect, color [4]uint8) {
+func (w *Number) drawTexts(rd *rasm.Renderer, r image.Rectangle, color [4]uint8) {
 	val := w.Display()
 	tr := r // narrowed by the widget (arrow zones), plus the text margin
 
@@ -725,7 +724,7 @@ func (w *Number) drawTexts(rd *rasm.Renderer, r rasm.Rect, color [4]uint8) {
 		vw := rd.TextWidth(val, false)
 		lr := tr
 
-		lr.Xmax = int(float64(tr.Xmax) - float64(vw) - float64(rd.Pad()))
+		lr.Max.X = int(float64(tr.Max.X) - float64(vw) - float64(rd.Pad()))
 		rd.TextIn(lr, w.Label, color, rasm.AlignLeft, false)
 		rd.TextIn(tr, val, color, rasm.AlignRight, false)
 	} else {
@@ -767,7 +766,7 @@ func (w *Number) adjustLinked(delta float64) {
 }
 
 func (w *Number) scrub(value float64) {
-	w.sliderMoved = w.isSlider()
+	w.sliderMoved = w.Slider
 	if w.onScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
 		w.rollback = w.onScrubStart()
 		if w.rollback == nil {

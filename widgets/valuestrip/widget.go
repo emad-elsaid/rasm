@@ -5,11 +5,15 @@ package valuestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // ValueStrip adjusts brightness vertically beside the color wheel.
-type ValueStrip struct{ huestrip.HueStrip }
+type ValueStrip struct {
+	rasm.Base
+	huestrip.Control
+}
 
 // New connects the value strip to a picker.
 func New(picker huestrip.Picker) *ValueStrip {
@@ -53,11 +57,11 @@ func (n *ValueStrip) Draw(rd *rasm.Renderer) {
 	}
 
 	hsv := p.HSV()
-	top := huestrip.HSVRGBA(hsv[0], hsv[1])
+	top := colorfield.HSVRGBA(hsv[0], hsv[1])
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, float32(n.X)+float32(n.W)*0.5,
+	n.DrawCursor(rd, n.Pressed(), float32(n.X)+float32(n.W)*0.5,
 		float32(n.Y)+(1-hsv[2])*float32(n.H))
 }

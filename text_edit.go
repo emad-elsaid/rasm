@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // TextEdit holds text, selection, composition and undo state for an active edit.
@@ -115,7 +115,7 @@ func (te *TextEdit) moveTo(to int, extend bool) {
 		te.Anchor = -1
 	}
 
-	te.Caret = core.ClampI(to, 0, te.Len)
+	te.Caret = scalar.ClampI(to, 0, te.Len)
 }
 
 func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {

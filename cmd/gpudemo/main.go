@@ -16,7 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/software"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
@@ -38,8 +37,8 @@ func renderCPU(r *gpu.Raster, root *column.Column) {
 	}
 }
 
-func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
-	ss := software.New(dst)
+func renderStream(root *column.Column, src, dst *gpu.Raster) *gpu.SoftwareBackend {
+	ss := gpu.NewSoftwareBackend(dst)
 	dst.SetFont("", 0)
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())

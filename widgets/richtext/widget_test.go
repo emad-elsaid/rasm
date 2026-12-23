@@ -39,7 +39,12 @@ func TestRichtext_HeightForWidth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := New(tc.runs, Opt{})
 			ctx, _ := render(t, w, tc.width)
-			require.Equal(t, tc.lines*int(ctx.RD.LineHeight()), w.HeightForWidth(ctx.RD, tc.width))
+			require.InDelta(
+				t,
+				float32(tc.lines)*ctx.RD.FontSize()*1.45,
+				w.HeightForWidth(ctx.RD, float32(tc.width)),
+				0.001,
+			)
 		})
 	}
 }
@@ -294,7 +299,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 	require.NoError(t, drawErr)
 	require.Empty(t, w.SelectedText())
 	require.Equal(t, "New", w.DisplayText())
-	require.Greater(t, w.HeightForWidth(ctx.RD, 100), int(ctx.RD.LineHeight()))
+	require.Greater(t, w.HeightForWidth(ctx.RD, 100), ctx.RD.LineHeight())
 }
 
 func TestRichtext_Draw(t *testing.T) {

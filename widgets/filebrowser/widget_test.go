@@ -11,10 +11,125 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/stretchr/testify/require"
 )
 
+func TestFilebrowser_Arrange(t *testing.T) {
+	fb := New(t.TempDir(), Opt{})
+	defer fb.Free()
+
+	rd := rasm.NewRenderer()
+
+	rd.ViewScale = 1.25
+	rasm.Arrange(fb, 0.25, 0.75, 800.5, 480.5, rd)
+
+	f := fb.state
+	require.InDelta(t, 245.25, f.List.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 52.2, f.List.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, f.RExec.Ymin, f.List.LayoutRect.Ymax, 0.0001)
+	require.InDelta(t, f.BPrev.LayoutRect.Xmax, f.BNext.LayoutRect.Xmin, 0.0001)
+	require.Equal(t, f.BPrev.X+f.BPrev.W, f.BNext.X)
+}
+
 func TestNew(t *testing.T) {
+	t.Run("Reordering cannot redirect a rename", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, name := range []string{"a", "b"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600))
+		}
+
+		fb := New(dir, Opt{})
+
+		s := coretest.New(fb, 800, 480)
+		defer s.Close()
+
+		s.Frame()
+
+		row := fb.List().RowRect(1)
+		s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+		s.Key("", "F2", 0)
+		require.NotNil(t, fb.List().Edit)
+		s.Key("x", "x", 0)
+		fb.SetInvert(true)
+		s.Key("", "Return", 0)
+
+		require.FileExists(t, filepath.Join(dir, "b"))
+		require.FileExists(t, filepath.Join(dir, "x"))
+		require.NoFileExists(t, filepath.Join(dir, "a"))
+	})
+
+	t.Run("Filtering out the rename target cancels editing", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "a"), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "b"), nil, 0o600))
+
+		fb := New(dir, Opt{})
+
+		s := coretest.New(fb, 800, 480)
+		defer s.Close()
+
+		s.Frame()
+
+		row := fb.List().RowRect(1)
+		s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+		s.Key("", "F2", 0)
+		require.NotNil(t, fb.List().Edit)
+		fb.SetSearch("b")
+		require.Nil(t, fb.List().Edit)
+		require.Nil(t, s.Focus())
+		require.Equal(t, -1, fb.List().RenameRow)
+	})
+
+	t.Run("Free detaches the dialog from retained directory state", func(t *testing.T) {
+		fb := New(t.TempDir(), Opt{})
+		state := fb.List().Browser()
+		fb.Free()
+		require.Nil(t, state.OnNavigate)
+		require.Nil(t, state.OnSelect)
+		require.Nil(t, state.OnCancel)
+		require.Nil(t, state.OnSubmit)
+		require.Nil(t, state.OnHidden)
+		require.Nil(t, state.FieldText)
+
+		for _, menu := range state.PlaceMenus {
+			require.Nil(t, menu)
+		}
+	})
+
+	t.Run("Only navigation replaces the path and only file selection replaces the name", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "a"), nil, 0o600))
+
+		fb := New(dir, Opt{Multiple: true})
+		s := coretest.New(fb, 1000, 720)
+
+		defer s.Close()
+
+		s.Frame()
+
+		f := fb.state
+
+		f.Path.Text, f.Fname.Text = "pending", "draft"
+
+		row := fb.List().RowRect(1)
+		s.Motion(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+		require.Equal(t, 1, s.Key("", "a", 0))
+		require.Equal(t, 1, fb.SelectedCount())
+		require.Equal(t, "draft", fb.File())
+		require.Equal(t, "pending", f.Path.Text)
+
+		s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+		require.Equal(t, "a", fb.File())
+		require.Equal(t, "pending", f.Path.Text)
+
+		f.Fname.Text = "draft"
+
+		fb.SetDir(t.TempDir())
+		require.Equal(t, fb.Dir(), f.Path.Text)
+		require.Equal(t, "draft", fb.File())
+	})
+
 	t.Run("Submission refreshes recent places", func(t *testing.T) {
 		dir := t.TempDir()
 		fb := New(dir, Opt{Mode: FBModeDirectory})
@@ -28,7 +143,7 @@ func TestNew(t *testing.T) {
 		fb.Execute()
 		s.Frame()
 
-		recent := fb.state.PlaceMenus[FBCatRecent].Menu
+		recent := fb.state.PlaceMenus[filelist.FBCatRecent].Menu
 		require.Len(t, recent.Kids, 1)
 
 		other := t.TempDir()
@@ -59,7 +174,7 @@ func TestNew(t *testing.T) {
 		fb.SetBookmarksFile(path)
 		s.Frame()
 
-		list := fb.state.PlaceMenus[FBCatBookmarks].Menu
+		list := fb.state.PlaceMenus[filelist.FBCatBookmarks].Menu
 		require.Len(t, list.Kids, 1)
 
 		b := list.Kids[0]
@@ -116,7 +231,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		row := fb.List().RowRect(1)
-		x, y := row.Xmin+100, row.Ymin+row.H()/2
+		x, y := row.Min.X+100, row.Min.Y+row.Dy()/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		ctx.Key("", "F2", 0)
@@ -181,12 +296,12 @@ func TestNew(t *testing.T) {
 		f := w.state
 		require.NotNil(t, f)
 		require.Same(t, w, f.Self)
-		require.Same(t, f, w.List().Browser())
+		require.Same(t, f.Browser, w.List().Browser())
 
 		for i, menu := range f.PlaceMenus {
 			model, category := menu.Places()
-			require.Same(t, f, model)
-			require.Equal(t, FBCategory(i), category)
+			require.Same(t, f.Browser, model)
+			require.Equal(t, filelist.FBCategory(i), category)
 		}
 	})
 }
@@ -294,8 +409,8 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	w.SetShowHidden(true)
 	require.True(t, f.ShowHidden())
 	require.True(t, w.ShowHidden())
-	w.SetSort(FBSortTime)
-	require.Equal(t, FBSortTime, f.Sort)
+	w.SetSort(filelist.FBSortTime)
+	require.Equal(t, filelist.FBSortTime, f.Sort)
 	w.SetInvert(true)
 	require.True(t, f.Invert)
 
@@ -336,7 +451,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 
 	t.Run("getters", func(t *testing.T) {
 		require.Equal(t, f.Dir, w.Dir())
-		require.Equal(t, FBSortTime, w.Sort())
+		require.Equal(t, filelist.FBSortTime, w.Sort())
 		require.True(t, w.Invert())
 	})
 

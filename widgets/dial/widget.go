@@ -9,7 +9,8 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/expr"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -88,7 +89,7 @@ func (w *Dial) ToText() (string, bool) {
 
 // FromText accepts a numeric expression with an optional unit.
 func (w *Dial) FromText(s string) bool {
-	v, ok := core.EvalNumber(strings.TrimSuffix(s, w.Suffix))
+	v, ok := expr.EvalNumber(strings.TrimSuffix(s, w.Suffix))
 	if ok {
 		w.SetValue(v)
 	}
@@ -118,7 +119,7 @@ func (w *Dial) Key(e *rasm.InputEvent) int {
 	case rasm.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.Vmax)
 	default:
-		return core.Btoi(rasm.ValueKey(w, e))
+		return scalar.Btoi(rasm.ValueKey(w, e))
 	}
 
 	return 1
@@ -192,8 +193,8 @@ func (w *Dial) Cancel() {
 }
 
 // Measure reserves a round face above the caption.
-func (*Dial) Measure(rd *rasm.Renderer) (int, int) {
-	return 5 * rd.Unit(), 6 * rd.Unit()
+func (*Dial) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
 // Draw paints a graduated arc, a radial needle and the numeric readout.
@@ -229,10 +230,10 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 
 	box := rasm.NodeRect(w)
 
-	box.Ymax -= min(w.H/3, rd.Unit())
+	box.Max.Y -= min(w.H/3, rd.Unit())
 	rd.TextIn(box, w.Display(), c.Text, rasm.AlignCenter, false)
 
-	box.Ymin, box.Ymax = box.Ymax, w.Y+w.H
+	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
 	rd.TextIn(box, w.Label, c.Text, rasm.AlignCenter, false)
 }
 

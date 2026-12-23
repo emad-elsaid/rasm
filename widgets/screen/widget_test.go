@@ -3,16 +3,17 @@
 package screen
 
 import (
+	"image"
 	"slices"
 	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -180,28 +181,7 @@ func findEvent(events []screenEvent, n rasm.Widget, kind int) *screenEvent {
 	return nil
 }
 
-func TestScreen_Arrange(t *testing.T) {
-	r := newScreenRig(t, 600)
-	a := r.scr.area(0)
-	require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(a))
-
-	hdr, main := headerOf(t, a)
-
-	r.layout()
-	require.Equal(t, "areaheader", hdr.Type())
-	require.Equal(t, rasm.NewRect(0, 0, 600, 26), rasm.NodeRect(hdr)) // header height at scale 1
-	require.Equal(t, rasm.NewRect(0, 26, 600, 400), rasm.NodeRect(main))
-	require.Equal(t, RgnHeader, pane.RegionOf(hdr).Type)
-	require.Equal(t, RgnAlignTop, pane.RegionOf(hdr).Alignment)
-
-	// the main region is the one without a region type
-	require.Nil(t, pane.RegionOf(main))
-	require.Nil(t, pane.RegionOf(main))
-	require.NotNil(t, a.Region(RgnWindow))
-	require.Nil(t, a.Region(RgnToolHeader))
-}
-
-func TestAreaJoin(t *testing.T) {
+func TestJoinArea(t *testing.T) {
 	t.Run("AreaJoinCloseSwapDock", func(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
@@ -210,33 +190,33 @@ func TestAreaJoin(t *testing.T) {
 		r.layout()
 
 		// swap: the areas trade places
-		require.True(t, AreaSwap(a, left))
+		require.True(t, SwapArea(a, left))
 		r.layout()
 		require.Less(t, r.scr.area(0).X, r.scr.area(1).X) // a took the left half
-		require.True(t, AreaSwap(a, left))
+		require.True(t, SwapArea(a, left))
 		r.layout()
 		require.Greater(t, r.scr.area(0).X, r.scr.area(1).X)
 
 		// close: a neighbor takes its place, so one area again
-		require.True(t, AreaClose(left))
+		require.True(t, CloseArea(left))
 		require.Len(t, r.scr.Kids, 1)
 		r.layout()
-		require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
+		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 
 		// dock into the center: one area in the other's place
 		left = SplitArea(r.scr.area(0), AxisV, 0.5)
 		require.NotNil(t, left)
 		r.layout()
-		require.True(t, AreaDock(left, r.scr.area(0), DockCenter, 0.5))
+		require.True(t, DockArea(left, r.scr.area(0), DockCenter, 0.5))
 		require.Len(t, r.scr.Kids, 1)
 		r.layout()
-		require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
+		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 
 		// dock on top: the target splits and the source takes the top part
 		left = SplitArea(r.scr.area(0), AxisV, 0.5)
 		require.NotNil(t, left)
 		r.layout()
-		require.True(t, AreaDock(left, r.scr.area(0), DockTop, 0.3))
+		require.True(t, DockArea(left, r.scr.area(0), DockTop, 0.3))
 		require.Len(t, r.scr.Kids, 2)
 		r.layout()
 		require.Equal(t, r.scr.area(0).X, r.scr.area(1).X) // stacked
@@ -275,7 +255,7 @@ func TestAreaJoin(t *testing.T) {
 		require.Equal(t, nverts, v)
 		require.Equal(t, nedges, e)
 
-		require.False(t, AreaJoin(bottom, mid))
+		require.False(t, JoinArea(bottom, mid))
 
 		after, v, e = screenShapes(r)
 		require.Equal(t, before, after)
@@ -337,89 +317,6 @@ func TestScreen_Area(t *testing.T) {
 	})
 }
 
-func TestRegionSetSide(t *testing.T) {
-	t.Run("RegionLayoutHeaderSidebar", func(t *testing.T) {
-		r := newScreenRig(t, 600)
-		a := r.scr.area(0)
-		hdr, main := headerOf(t, a)
-		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
-		require.True(t, a.Add(sb))
-		r.layout()
-
-		require.Equal(t, rasm.NewRect(0, 0, 600, 26), rasm.NodeRect(hdr))
-		// the sidebar overlaps the main region, so the main keeps its width
-		require.Equal(t, rasm.NewRect(320, 26, 600, 400), rasm.NodeRect(sb))
-		require.Equal(t, rasm.NewRect(0, 26, 600, 400), rasm.NodeRect(main))
-
-		// flip the header to the bottom
-		require.True(t, RegionSetSide(hdr, "bottom"))
-		r.layout()
-		require.Equal(t, rasm.NewRect(0, 374, 600, 400), rasm.NodeRect(hdr))
-		require.Equal(t, rasm.NewRect(320, 0, 600, 374), rasm.NodeRect(sb))
-		require.Equal(t, rasm.NewRect(0, 0, 600, 374), rasm.NodeRect(main))
-
-		// flip the sidebar to the left
-		require.True(t, RegionSetSide(sb, "left"))
-		r.layout()
-		require.Equal(t, rasm.NewRect(0, 0, 280, 374), rasm.NodeRect(sb))
-		require.Equal(t, rasm.NewRect(0, 0, 600, 374), rasm.NodeRect(main))
-
-		// hiding the sidebar gives the space back
-		require.True(t, RegionSetHidden(sb, true))
-		r.layout()
-		require.Equal(t, 0, sb.W)
-
-		// a non-overlapping side region takes its share of the width
-		ch := label.New("", label.Opt{}).BaseWidget()
-		require.True(t, RegionSetName(ch, "channels"))
-		require.True(t, a.Add(ch))
-		require.True(t, RegionSetSide(ch, "left"))
-		r.layout()
-		require.Equal(t, 200, ch.W)
-		require.Equal(t, rasm.NewRect(200, 0, 600, 374), rasm.NodeRect(main))
-	})
-
-	t.Run("LoneArea", func(t *testing.T) {
-		a := newArea("editor")
-		ctx := rasm.NewContext(a)
-
-		_ = ctx
-
-		hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
-		require.True(t, a.Add(hdr))
-
-		main := label.New("", label.Opt{}).BaseWidget()
-		require.True(t, a.Add(main))
-
-		rasm.Arrange(a, 10, 20, 300, 200, ctx.RD)
-		require.Equal(t, rasm.NewRect(10, 20, 310, 220), rasm.NodeRect(a))
-		require.Equal(t, rasm.NewRect(10, 20, 310, 46), rasm.NodeRect(hdr))
-		require.Equal(t, rasm.NewRect(10, 46, 310, 220), rasm.NodeRect(main))
-
-		// no screen: area-only operations refuse
-		require.Nil(t, SplitArea(a, AxisV, 0.5))
-		require.False(t, AreaClose(a))
-		require.Empty(t, AreaFull(a))
-		require.Nil(t, areaScreen(a))
-	})
-
-	t.Run("RegionSizeClampsToArea", func(t *testing.T) {
-		r := newScreenRig(t, 600)
-		a := r.scr.area(0)
-
-		_, _ = headerOf(t, a)
-
-		ch := label.New("", label.Opt{}).BaseWidget()
-		require.True(t, RegionSetName(ch, "channels"))
-		require.True(t, a.Add(ch))
-		require.True(t, RegionSetSize(ch, 5000)) // wider than the area
-		r.layout()
-
-		require.Equal(t, 600, ch.W)           // clamped to fit
-		require.Equal(t, 600, RegionSize(ch)) // the clamped size is stored
-	})
-}
-
 func TestScreen_SerializeLayout(t *testing.T) {
 	layout := savedScreenLayout(t)
 	require.Equal(t, layout, savedScreenLayout(t), "other screens must not affect serialized IDs")
@@ -446,12 +343,12 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	ctx.Layout()
 	require.Len(t, fresh.Kids, 2)
 	// the saved hidden state came back on the matching region
-	require.True(t, RegionHidden(fresh.area(0).Region(RgnHeader)))
+	require.True(t, pane.RegionHidden(fresh.area(0).Region(pane.RgnHeader)))
 
 	// the area the host has not filled keeps the saved record for its region
 	saved := slices.Collect(fresh.area(1).SavedRegions)
 	require.Len(t, saved, 1)
-	require.Equal(t, RgnUI, saved[0].Type)
+	require.Equal(t, pane.RgnUI, saved[0].Type)
 	require.Equal(t, 210, saved[0].Size)
 
 	// when the host creates that region, the record applies at the next layout
@@ -459,20 +356,27 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	require.True(t, fresh.area(1).Add(sb2))
 	ctx.Layout()
 	ctx.Layout()
-	require.Equal(t, 210, RegionSize(sb2))
-	require.True(t, RegionSetSize(sb2, 220))
+	require.Equal(t, 210, pane.RegionSize(sb2))
+	require.True(t, pane.RegionSetSize(sb2, 220))
 	require.Equal(t, 220, slices.Collect(fresh.area(1).SavedRegions)[0].Size)
 
 	// the saved layout round-trips
+	const editor = "A < B & \"C\"\nΔ"
+
+	fresh.area(0).SetEditor(editor)
+
 	again := fresh.Layout()
+	fresh.area(0).SetEditor("replacement")
 	require.True(t, fresh.SetLayout(again))
+	require.Equal(t, editor, fresh.area(0).Editor())
 	require.Len(t, fresh.Kids, 2)
 
-	// invalid layouts are refused and change nothing
-	require.False(t, fresh.SetLayout(""))
-	require.False(t, fresh.SetLayout(`{"rasm_screen": 1}`))
-	require.False(t, fresh.SetLayout(`{"rasm_screen": 2, "verts": [], "areas": []}`))
-	require.Len(t, fresh.Kids, 2)
+	t.Run("invalid layouts preserve areas", func(t *testing.T) {
+		require.False(t, fresh.SetLayout(""))
+		require.False(t, fresh.SetLayout(`{"rasm_screen": 1}`))
+		require.False(t, fresh.SetLayout(`{"rasm_screen": 2, "verts": [], "areas": []}`))
+		require.Len(t, fresh.Kids, 2)
+	})
 }
 
 func TestScreen_Changed(t *testing.T) {
@@ -510,7 +414,7 @@ func TestScreen_Changed(t *testing.T) {
 
 		// The close event carries the area's index.
 		r.take()
-		require.True(t, AreaClose(left))
+		require.True(t, CloseArea(left))
 
 		ev = r.take()
 		e = findEvent(ev, left, rasm.EvArea)
@@ -564,16 +468,13 @@ func TestScreen_Press(t *testing.T) {
 	r.layout()
 
 	tot := a.Bounds
-	corner := pane.ToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
-		Xmin: tot.Xmin, Xmax: tot.Xmin,
-		Ymin: tot.Ymin, Ymax: tot.Ymin,
-	})
+	corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Min, Max: tot.Min})
 	r.take()
 	// Shift-drag on a corner duplicates the area into a new window
-	r.ctx.Press(corner.Xmin, corner.Ymin, rasm.Shift)
+	r.ctx.Press(corner.Min.X, corner.Min.Y, rasm.Shift)
 	require.Equal(t, opWindow, r.scr.op)
-	r.ctx.Motion(corner.Xmin+40, corner.Ymin+5, rasm.Shift)
-	r.ctx.Release(corner.Xmin+40, corner.Ymin+5, rasm.Shift)
+	r.ctx.Motion(corner.Min.X+40, corner.Min.Y+5, rasm.Shift)
+	r.ctx.Release(corner.Min.X+40, corner.Min.Y+5, rasm.Shift)
 
 	e := findEvent(r.take(), a, rasm.EvArea)
 	require.NotNil(t, e)
@@ -611,7 +512,7 @@ func TestScreen_Detach(t *testing.T) {
 	r.scr.Remove(left)
 	require.Len(t, r.scr.Kids, 1)
 	r.layout()
-	require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
+	require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 	require.True(t, hasEvent(r.take(), r.scr, rasm.EvChange))
 
 	// the last area leaves the screen: it starts over with the next one
@@ -621,7 +522,7 @@ func TestScreen_Detach(t *testing.T) {
 	na := newArea("new")
 	require.True(t, r.scr.Add(na))
 	r.layout()
-	require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(na))
+	require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(na))
 	require.Same(t, r.scr, areaScreen(na))
 }
 
@@ -663,16 +564,13 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	// Resize-only mode drops action zones when the area moves or becomes stale and lays out again.
 	rasm.Relayout(r.scr.area(0))
 	r.layout()
-	require.Nil(t, a.ActionZoneAt(a.Bounds.Xmax, a.Bounds.Ymax))
+	require.Nil(t, a.ActionZoneAt(a.Bounds.Max.X, a.Bounds.Max.Y))
 
 	tot := a.Bounds
-	corner := pane.ToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
-		Xmin: tot.Xmax, Xmax: tot.Xmax,
-		Ymin: tot.Ymax, Ymax: tot.Ymax,
-	})
-	r.ctx.Press(corner.Xmin, corner.Ymin, 0)
+	corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Max, Max: tot.Max})
+	r.ctx.Press(corner.Min.X, corner.Min.Y, 0)
 	require.Equal(t, opNone, r.scr.op)
-	r.ctx.Release(corner.Xmin, corner.Ymin, 0)
+	r.ctx.Release(corner.Min.X, corner.Min.Y, 0)
 	// the edge still moves
 	require.Equal(t, rasm.CursorEW, r.scr.CursorAt(300, 200))
 	screen.SetResizeOnly(false)
@@ -704,41 +602,41 @@ func screenShapes(r *screenRig) ([]areaShape, int, int) {
 
 func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
 	t.Helper()
-	require.True(t, RegionSetHidden(hdr, true))
-	require.True(t, RegionHidden(hdr))
+	require.True(t, pane.RegionSetHidden(hdr, true))
+	require.True(t, pane.RegionHidden(hdr))
 	r.layout()
 	require.False(t, pane.RegionOf(hdr).Visible)
 	require.Equal(t, 0, hdr.H)
-	require.True(t, RegionSetHidden(hdr, false))
+	require.True(t, pane.RegionSetHidden(hdr, false))
 	r.layout()
 	require.Equal(t, 26, hdr.H)
 
 	// a header type never overlaps
-	require.False(t, RegionSetOverlap(hdr, true))
-	require.True(t, RegionSetOverlap(hdr, false))
+	require.False(t, pane.RegionSetOverlap(hdr, true))
+	require.True(t, pane.RegionSetOverlap(hdr, false))
 
-	require.True(t, RegionSetResizable(hdr, false))
-	require.False(t, RegionResizable(hdr))
-	require.True(t, RegionSetResizable(hdr, true))
-	require.True(t, RegionResizable(hdr))
+	require.True(t, pane.RegionSetResizable(hdr, false))
+	require.False(t, pane.RegionResizable(hdr))
+	require.True(t, pane.RegionSetResizable(hdr, true))
+	require.True(t, pane.RegionResizable(hdr))
 
-	require.True(t, RegionSetMaxSize(hdr, 120))
-	require.Equal(t, 120, RegionMaxSize(hdr))
-	require.False(t, RegionSetMaxSize(hdr, -1))
+	require.True(t, pane.RegionSetMaxSize(hdr, 120))
+	require.Equal(t, 120, pane.RegionMaxSize(hdr))
+	require.False(t, pane.RegionSetMaxSize(hdr, -1))
 
 	// side must be one the type allows
-	require.True(t, RegionSetSide(hdr, "bottom"))
-	require.Equal(t, "bottom", RegionSide(hdr))
-	require.False(t, RegionSetSide(hdr, "left"))
-	require.True(t, RegionSetSide(hdr, "top"))
+	require.True(t, pane.RegionSetSide(hdr, "bottom"))
+	require.Equal(t, "bottom", pane.RegionSide(hdr))
+	require.False(t, pane.RegionSetSide(hdr, "left"))
+	require.True(t, pane.RegionSetSide(hdr, "top"))
 
 	// hotkey: parsed and stored, "" clears
-	require.True(t, RegionSetHotkey(hdr, "n"))
-	require.Equal(t, "n", RegionHotkey(hdr))
-	require.True(t, RegionSetHotkey(hdr, "ctrl+]"))
-	require.Equal(t, "ctrl+]", RegionHotkey(hdr))
-	require.True(t, RegionSetHotkey(hdr, ""))
-	require.Empty(t, RegionHotkey(hdr))
+	require.True(t, pane.RegionSetHotkey(hdr, "n"))
+	require.Equal(t, "n", pane.RegionHotkey(hdr))
+	require.True(t, pane.RegionSetHotkey(hdr, "ctrl+]"))
+	require.Equal(t, "ctrl+]", pane.RegionHotkey(hdr))
+	require.True(t, pane.RegionSetHotkey(hdr, ""))
+	require.Empty(t, pane.RegionHotkey(hdr))
 }
 
 func savedScreenLayout(t *testing.T) string {
@@ -753,8 +651,8 @@ func savedScreenLayout(t *testing.T) string {
 	require.True(t, r.scr.area(1).Add(sb))
 	r.layout()
 
-	require.True(t, RegionSetSize(sb, 210))
-	require.True(t, RegionSetHidden(hdr, true))
+	require.True(t, pane.RegionSetSize(sb, 210))
+	require.True(t, pane.RegionSetHidden(hdr, true))
 	r.layout()
 
 	return r.scr.Layout()
@@ -770,7 +668,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.ChangeEvent:
 		return ev.N, rasm.EvChange, ev.Item, ev.A, ev.B
 	case rasm.ToggleEvent:
-		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), core.Btof(ev.On)
+		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), scalar.Btof(ev.On)
 	case rasm.MoveEvent:
 		return ev.N, rasm.EvMove, nil, float64(ev.From), float64(ev.To)
 	case rasm.RenameEvent:
@@ -792,7 +690,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.AreaEvent:
 		return ev.N, rasm.EvArea, nil, float64(ev.A), float64(ev.B)
 	case rasm.ResizeEvent:
-		return ev.N, rasm.EvResize, nil, float64(ev.Side), core.Btof(ev.Active)
+		return ev.N, rasm.EvResize, nil, float64(ev.Side), scalar.Btof(ev.Active)
 	case rasm.CallEvent:
 		return ev.N, rasm.EvCall, ev.Fn, 0, 0
 	case rasm.RawEvent:
@@ -843,8 +741,8 @@ func TestScreen_Hit(t *testing.T) {
 	r := newScreenRig(t, 600)
 	a := r.scr.area(0)
 
-	for _, x := range []int{a.Bounds.Xmin, a.Bounds.Xmax} {
-		for _, y := range []int{a.Bounds.Ymin, a.Bounds.Ymax} {
+	for _, x := range []int{a.Bounds.Min.X, a.Bounds.Max.X} {
+		for _, y := range []int{a.Bounds.Min.Y, a.Bounds.Max.Y} {
 			az := a.ActionZoneAt(x, y)
 			require.NotNil(t, az)
 			require.Equal(t, pane.ZoneCorner, az.Type)
@@ -853,111 +751,12 @@ func TestScreen_Hit(t *testing.T) {
 
 	// the bottom-left corner zone (screen space, y up)
 	tot := a.Bounds
-	require.NotNil(t, a.ActionZoneAt(tot.Xmin, tot.Ymin))
+	require.NotNil(t, a.ActionZoneAt(tot.Min.X, tot.Min.Y))
 
 	// the window point of that corner hits the screen (favoring action zones)
-	corner := pane.ToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
-		Xmin: tot.Xmin, Xmax: tot.Xmin,
-		Ymin: tot.Ymin, Ymax: tot.Ymin,
-	})
-	require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Xmin, corner.Ymin))
-	require.Equal(t, rasm.CursorCrosshair, r.scr.CursorAt(corner.Xmin, corner.Ymin))
-}
-
-func TestAreaRegionOf(t *testing.T) {
-	r := newScreenRig(t, 600)
-	a := r.scr.area(0)
-	hdr, _ := headerOf(t, a)
-
-	r.layout()
-
-	require.Equal(t, "header", RegionName(hdr))
-	require.Equal(t, 1, hdr.Geom.Rowspan)
-	require.Equal(t, 1, hdr.Geom.Columnspan)
-	require.Equal(t, "top", RegionSide(hdr))
-	require.Equal(t, 26, RegionSize(hdr))
-	require.False(t, RegionHidden(hdr))
-	require.False(t, RegionOverlap(hdr))
-
-	// a header is fixed height: "size" is accepted but not applied
-	require.True(t, RegionSetSize(hdr, 34))
-	require.Equal(t, 26, RegionSize(hdr))
-	r.layout()
-	require.Equal(t, 26, hdr.H)
-	require.False(t, RegionSetSize(hdr, -1))
-	require.False(t, RegionSetSize(hdr, 20000))
-
-	// a non-fixed side region takes its size
-	sb := sidebar.New(sidebar.Opt{}).BaseWidget()
-	require.True(t, a.Add(sb))
-	r.layout()
-	require.True(t, RegionSetSize(sb, 210))
-	require.Equal(t, 210, RegionSize(sb))
-	r.layout()
-	require.Equal(t, 210, sb.W)
-
-	checkHeaderProps(t, r, hdr)
-
-	// one region of each type: no second header in the same area
-	other := label.New("", label.Opt{}).BaseWidget()
-	other.SetGeometry(rasm.Geom{Rowspan: 3})
-	require.True(t, RegionSetName(other, "toolbar"))
-	require.Equal(t, 3, other.Geom.Rowspan)
-	other.SetGeometry(rasm.Geom{Rowspan: 3, Columnspan: 2})
-
-	require.Equal(t, "toolbar", RegionName(other))
-	require.True(t, a.Add(other))
-	require.False(t, RegionSetName(other, "header"))
-	require.False(t, RegionSetName(other, "not_a_region"))
-	require.True(t, RegionSetName(other, "toolbar"))
-}
-
-func TestRegionOverlap(t *testing.T) {
-	r := newScreenRig(t, 600)
-	a := r.scr.area(0)
-	_, main := headerOf(t, a)
-	tb := label.New("tools", label.Opt{}).BaseWidget()
-	require.True(t, RegionSetName(tb, "toolbar"))
-	require.True(t, a.Add(tb))
-	r.layout()
-
-	require.True(t, pane.RegionOf(tb).Overlap)
-	require.True(t, RegionOverlap(tb))
-	require.Equal(t, 56, tb.W)
-	// the toolbar floats over the main region: the main keeps its width
-	require.Equal(t, 600, main.W)
-	require.Equal(t, tb.X, main.X)
-
-	// overlap can be turned off; then it takes its share of the area
-	require.True(t, RegionSetOverlap(tb, false))
-	r.layout()
-	require.False(t, pane.RegionOf(tb).Overlap)
-	require.Equal(t, 56, main.X)
-}
-
-func TestRegionSetHotkey(t *testing.T) {
-	r := newScreenRig(t, 600)
-	a := r.scr.area(0)
-	hdr, _ := headerOf(t, a)
-
-	r.layout()
-	require.True(t, RegionSetHotkey(hdr, "n"))
-	r.take()
-
-	require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
-	r.layout()
-	require.Equal(t, 0, hdr.H)
-
-	ev := r.take()
-	e := findEvent(ev, hdr, rasm.EvResize)
-	require.NotNil(t, e)
-	require.InDelta(t, 26.0, e.a, 0) // a = the region size
-	require.InDelta(t, 1.0, e.b, 0)  // b = hidden
-	require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
-
-	require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
-	r.layout()
-	require.Equal(t, 26, hdr.H)
+	corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Min, Max: tot.Min})
+	require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Min.X, corner.Min.Y))
+	require.Equal(t, rasm.CursorCrosshair, r.scr.CursorAt(corner.Min.X, corner.Min.Y))
 }
 
 func TestAreaByEditor(t *testing.T) {
@@ -1149,7 +948,7 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, ScreenMaximized, r.scr.area(0).FullMode())
 		require.True(t, r.scr.area(0).Visible())
 		require.False(t, r.scr.area(1).Visible())
-		require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
+		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 		require.Equal(t, "maximized", AreaFull(r.scr.area(0)))
 
 		// again restores
@@ -1164,14 +963,14 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, ScreenFull, r.scr.state)
 
 		region := pane.RegionOf(hdr)
-		require.Equal(t, RgnFlagHidden, region.Flag&RgnFlagHidden)
-		require.Equal(t, 0, region.FlagFullscreen&RgnFlagHidden) // the state to come back to
+		require.Equal(t, pane.RgnFlagHidden, region.Flag&pane.RgnFlagHidden)
+		require.Equal(t, 0, region.FlagFullscreen&pane.RgnFlagHidden) // the state to come back to
 		require.False(t, r.scr.area(1).Visible())
 
 		require.Equal(t, 1, r.scr.area(0).Key(&rasm.InputEvent{Keysym: "space", Mods: rasm.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, 0, region.Flag&RgnFlagHidden)
+		require.Equal(t, 0, region.Flag&pane.RgnFlagHidden)
 
 		area := r.scr.area(0)
 		require.True(t, area.SetFullMode(ScreenFull))
@@ -1180,7 +979,7 @@ func TestAreaFull(t *testing.T) {
 		require.True(t, area.SetFullMode(ScreenNormal))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, 0, region.Flag&RgnFlagHidden)
+		require.Equal(t, 0, region.Flag&pane.RgnFlagHidden)
 	})
 
 	a := pane.New("Viewport", areaBody("v"), pane.Opt{})
@@ -1201,7 +1000,7 @@ func TestAreaFull(t *testing.T) {
 	FocusArea(nil)
 	RestoreArea(nil)
 	require.Nil(t, areaScreen(nil))
-	require.Nil(t, AreaRegionOf(nil, RegionHeader))
+	require.Nil(t, (*pane.Area)(nil).RegionByName(pane.RegionHeader))
 }
 
 func TestAreas(t *testing.T) {
@@ -1269,8 +1068,8 @@ func TestSplitArea(t *testing.T) {
 			require.Equal(t, 0, r.scr.tiles[leftA].v1.x)
 			require.Equal(t, 599, r.scr.tiles[rightA].v4.x)
 			// inner rects: 2 px border at the window edges and 2 at the divider
-			require.Equal(t, rasm.NewRect(2, 2, 299, 398), rasm.NodeRect(r.scr.area(1)))
-			require.Equal(t, rasm.NewRect(302, 2, 598, 398), rasm.NodeRect(r.scr.area(0)))
+			require.Equal(t, image.Rect(2, 2, 299, 398), rasm.NodeRect(r.scr.area(1)))
+			require.Equal(t, image.Rect(302, 2, 598, 398), rasm.NodeRect(r.scr.area(0)))
 
 			// splitting the right area horizontally puts the new area on top
 			top := SplitArea(r.scr.area(0), AxisH, 0.7)
@@ -1280,7 +1079,7 @@ func TestSplitArea(t *testing.T) {
 			require.Less(t, top.Y, r.scr.area(0).Y)
 
 			// join the top back into the area below it
-			require.True(t, AreaJoin(r.scr.area(0), top))
+			require.True(t, JoinArea(r.scr.area(0), top))
 			require.Len(t, r.scr.Kids, 2)
 		})
 
@@ -1298,12 +1097,9 @@ func TestSplitArea(t *testing.T) {
 			r.take()
 
 			tot := a.Bounds
-			corner := pane.ToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
-				Xmin: tot.Xmin, Xmax: tot.Xmin,
-				Ymin: tot.Ymin, Ymax: tot.Ymin,
-			})
-			require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Xmin, corner.Ymin))
-			r.ctx.Press(corner.Xmin, corner.Ymin, 0)
+			corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Min, Max: tot.Min})
+			require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Min.X, corner.Min.Y))
+			r.ctx.Press(corner.Min.X, corner.Min.Y, 0)
 			require.Equal(t, opJoin, r.scr.op)
 
 			// drag right into the area: past the threshold, the split follows
@@ -1425,5 +1221,220 @@ func FuzzParseThemeJSON(f *testing.F) {
 		_ = layoutValid(root.Get("verts"), root.Get("areas"))
 		_ = root.Get("rasm_screen")
 		_ = jsonLen(root)
+	})
+}
+
+func TestScreen_Arrange(t *testing.T) {
+	t.Run("FractionalOuterEdges", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		a := r.scr.area(0)
+		hdr, main := headerOf(t, a)
+
+		rasm.Arrange(r.scr, 10.25, 20.25, 600.5, 400.5, r.ctx.RD)
+
+		require.Equal(t, rasm.R(10.25, 20.25, 600.5, 400.5), a.LayoutRect)
+		require.Equal(t, image.Rect(0, 0, 600, 400), a.Bounds)
+		require.Equal(t, rasm.NewRect(10.25, 20.25, 610.75, 46), hdr.LayoutRect)
+		require.Equal(t, rasm.NewRect(10.25, 46, 610.75, 420.75), main.LayoutRect)
+	})
+
+	t.Run("Arrange", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		a := r.scr.area(0)
+		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(a))
+
+		hdr, main := headerOf(t, a)
+
+		r.layout()
+		require.Equal(t, "areaheader", hdr.Type())
+		require.Equal(t, image.Rect(0, 0, 600, 26), rasm.NodeRect(hdr)) // header height at scale 1
+		require.Equal(t, image.Rect(0, 26, 600, 400), rasm.NodeRect(main))
+		require.Equal(t, pane.RgnHeader, pane.RegionOf(hdr).Type)
+		require.Equal(t, pane.RgnAlignTop, pane.RegionOf(hdr).Alignment)
+
+		// the main region is the one without a region type
+		require.Nil(t, pane.RegionOf(main))
+		require.Nil(t, pane.RegionOf(main))
+		require.NotNil(t, a.Region(pane.RgnWindow))
+		require.Nil(t, a.Region(pane.RgnToolHeader))
+	})
+
+	t.Run("RegionLayout", func(t *testing.T) {
+		t.Run("RegionLayoutHeaderSidebar", func(t *testing.T) {
+			r := newScreenRig(t, 600)
+			a := r.scr.area(0)
+			hdr, main := headerOf(t, a)
+			sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+			require.True(t, a.Add(sb))
+			r.layout()
+
+			require.Equal(t, image.Rect(0, 0, 600, 26), rasm.NodeRect(hdr))
+			// the sidebar overlaps the main region, so the main keeps its width
+			require.Equal(t, image.Rect(320, 26, 600, 400), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 26, 600, 400), rasm.NodeRect(main))
+
+			// flip the header to the bottom
+			require.True(t, pane.RegionSetSide(hdr, "bottom"))
+			r.layout()
+			require.Equal(t, image.Rect(0, 374, 600, 400), rasm.NodeRect(hdr))
+			require.Equal(t, image.Rect(320, 0, 600, 374), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 0, 600, 374), rasm.NodeRect(main))
+
+			// flip the sidebar to the left
+			require.True(t, pane.RegionSetSide(sb, "left"))
+			r.layout()
+			require.Equal(t, image.Rect(0, 0, 280, 374), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 0, 600, 374), rasm.NodeRect(main))
+
+			// hiding the sidebar gives the space back
+			require.True(t, pane.RegionSetHidden(sb, true))
+			r.layout()
+			require.Equal(t, 0, sb.W)
+
+			// a non-overlapping side region takes its share of the width
+			ch := label.New("", label.Opt{}).BaseWidget()
+			require.True(t, pane.RegionSetName(ch, "channels"))
+			require.True(t, a.Add(ch))
+			require.True(t, pane.RegionSetSide(ch, "left"))
+			r.layout()
+			require.Equal(t, 200, ch.W)
+			require.Equal(t, image.Rect(200, 0, 600, 374), rasm.NodeRect(main))
+		})
+
+		t.Run("LoneArea", func(t *testing.T) {
+			a := newArea("editor")
+			ctx := rasm.NewContext(a)
+
+			_ = ctx
+
+			hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
+			require.True(t, a.Add(hdr))
+
+			main := label.New("", label.Opt{}).BaseWidget()
+			require.True(t, a.Add(main))
+
+			rasm.Arrange(a, 10, 20, 300, 200, ctx.RD)
+			require.Equal(t, image.Rect(10, 20, 310, 220), rasm.NodeRect(a))
+			require.Equal(t, image.Rect(10, 20, 310, 46), rasm.NodeRect(hdr))
+			require.Equal(t, image.Rect(10, 46, 310, 220), rasm.NodeRect(main))
+
+			// no screen: area-only operations refuse
+			require.Nil(t, SplitArea(a, AxisV, 0.5))
+			require.False(t, CloseArea(a))
+			require.Empty(t, AreaFull(a))
+			require.Nil(t, areaScreen(a))
+		})
+
+		t.Run("RegionSizeClampsToArea", func(t *testing.T) {
+			r := newScreenRig(t, 600)
+			a := r.scr.area(0)
+
+			_, _ = headerOf(t, a)
+
+			ch := label.New("", label.Opt{}).BaseWidget()
+			require.True(t, pane.RegionSetName(ch, "channels"))
+			require.True(t, a.Add(ch))
+			require.True(t, pane.RegionSetSize(ch, 5000)) // wider than the area
+			r.layout()
+
+			require.Equal(t, 600, ch.W)                // clamped to fit
+			require.Equal(t, 600, pane.RegionSize(ch)) // the clamped size is stored
+		})
+	})
+
+	t.Run("RegionLookup", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		a := r.scr.area(0)
+		hdr, _ := headerOf(t, a)
+
+		r.layout()
+
+		require.Equal(t, "header", pane.RegionName(hdr))
+		require.Equal(t, 1, hdr.Geom.Rowspan)
+		require.Equal(t, 1, hdr.Geom.Columnspan)
+		require.Equal(t, "top", pane.RegionSide(hdr))
+		require.Equal(t, 26, pane.RegionSize(hdr))
+		require.False(t, pane.RegionHidden(hdr))
+		require.False(t, pane.RegionOverlap(hdr))
+
+		// a header is fixed height: "size" is accepted but not applied
+		require.True(t, pane.RegionSetSize(hdr, 34))
+		require.Equal(t, 26, pane.RegionSize(hdr))
+		r.layout()
+		require.Equal(t, 26, hdr.H)
+		require.False(t, pane.RegionSetSize(hdr, -1))
+		require.False(t, pane.RegionSetSize(hdr, 20000))
+
+		// a non-fixed side region takes its size
+		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+		require.True(t, a.Add(sb))
+		r.layout()
+		require.True(t, pane.RegionSetSize(sb, 210))
+		require.Equal(t, 210, pane.RegionSize(sb))
+		r.layout()
+		require.Equal(t, 210, sb.W)
+
+		checkHeaderProps(t, r, hdr)
+
+		// one region of each type: no second header in the same area
+		other := label.New("", label.Opt{}).BaseWidget()
+		other.SetGeometry(rasm.Geom{Rowspan: 3})
+		require.True(t, pane.RegionSetName(other, "toolbar"))
+		require.Equal(t, 3, other.Geom.Rowspan)
+		other.SetGeometry(rasm.Geom{Rowspan: 3, Columnspan: 2})
+
+		require.Equal(t, "toolbar", pane.RegionName(other))
+		require.True(t, a.Add(other))
+		require.False(t, pane.RegionSetName(other, "header"))
+		require.False(t, pane.RegionSetName(other, "not_a_region"))
+		require.True(t, pane.RegionSetName(other, "toolbar"))
+	})
+
+	t.Run("RegionOverlap", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		a := r.scr.area(0)
+		_, main := headerOf(t, a)
+		tb := label.New("tools", label.Opt{}).BaseWidget()
+		require.True(t, pane.RegionSetName(tb, "toolbar"))
+		require.True(t, a.Add(tb))
+		r.layout()
+
+		require.True(t, pane.RegionOf(tb).Overlap)
+		require.True(t, pane.RegionOverlap(tb))
+		require.Equal(t, 56, tb.W)
+		// the toolbar floats over the main region: the main keeps its width
+		require.Equal(t, 600, main.W)
+		require.Equal(t, tb.X, main.X)
+
+		// overlap can be turned off; then it takes its share of the area
+		require.True(t, pane.RegionSetOverlap(tb, false))
+		r.layout()
+		require.False(t, pane.RegionOf(tb).Overlap)
+		require.Equal(t, 56, main.X)
+	})
+
+	t.Run("RegionHotkey", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		a := r.scr.area(0)
+		hdr, _ := headerOf(t, a)
+
+		r.layout()
+		require.True(t, pane.RegionSetHotkey(hdr, "n"))
+		r.take()
+
+		require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
+		r.layout()
+		require.Equal(t, 0, hdr.H)
+
+		ev := r.take()
+		e := findEvent(ev, hdr, rasm.EvResize)
+		require.NotNil(t, e)
+		require.InDelta(t, 26.0, e.a, 0) // a = the region size
+		require.InDelta(t, 1.0, e.b, 0)  // b = hidden
+		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
+
+		require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
+		r.layout()
+		require.Equal(t, 26, hdr.H)
 	})
 }

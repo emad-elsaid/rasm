@@ -3,10 +3,10 @@
 package rasm
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
@@ -16,24 +16,14 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 		return [4]float32{}, false
 	}
 
-	var v [4]uint32
-
-	v[3] = uint32(core.ClampF(alpha, 0, 1)*255 + 0.5)
-
-	for i := range len(s) / 2 {
-		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
-		if err != nil {
-			return [4]float32{}, false
-		}
-
-		v[i] = uint32(u)
+	v, ok := colorfield.DecodeHex(s)
+	if !ok {
+		return [4]float32{}, false
 	}
 
-	var out [4]float32
-
-	for k := range 4 {
-		out[k] = float32(v[k]) / 255
+	if len(s) == 6 {
+		v[3] = byte(scalar.ClampF(alpha, 0, 1)*255 + 0.5)
 	}
 
-	return out, true
+	return RGBA(v), true
 }

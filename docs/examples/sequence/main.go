@@ -36,7 +36,7 @@ func main() {
 func showSequence(data []byte) {
 	// #region sequence
 	paused := func(offset time.Duration) *video.Video {
-		view := video.New(bytes.NewReader(data), video.Opt{Autoplay: new(false), Muted: true})
+		view := video.New(bytes.NewReader(data), video.Opt{Autoplay: new(false)})
 		view.Video().Seek(offset)
 
 		return view

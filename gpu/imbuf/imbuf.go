@@ -4,6 +4,7 @@ package imbuf
 
 import (
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"time"
@@ -395,21 +396,39 @@ const ImBufMaxProbeBytes = 8 << 20
 // ErrFileTooLarge is a file past the loader's byte ceiling.
 const ErrFileTooLarge sentinel = "image file too large"
 
-// readFileBounded reads at most maxBytes, probing one byte past the limit
-// so an oversized file is reported instead of silently truncated.
-func readFileBounded(path string, maxBytes int) ([]byte, error) {
+// ReadFileLimit reads encoded media from fsys or disk, defaulting to ImBufMaxFileBytes.
+func ReadFileLimit(fsys fs.FS, path string, maxBytes int) ([]byte, error) {
 	if maxBytes <= 0 {
 		maxBytes = ImBufMaxFileBytes
 	}
 
-	f, err := os.Open(path)
+	var (
+		f   fs.File
+		err error
+	)
+
+	if fsys == nil {
+		f, err = os.Open(path)
+	} else {
+		f, err = fsys.Open(path)
+	}
+
 	if err != nil {
 		return nil, err
 	}
 
 	defer func() { _ = f.Close() }()
 
-	data, err := io.ReadAll(io.LimitReader(f, int64(maxBytes)+1))
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+
+	if st.Size() > int64(maxBytes) {
+		return nil, ErrFileTooLarge
+	}
+
+	data, err := io.ReadAll(io.LimitReader(f, min(int64(maxBytes), math.MaxInt64-1)+1))
 	if err != nil {
 		return nil, err
 	}

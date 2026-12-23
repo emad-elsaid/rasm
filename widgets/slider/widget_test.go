@@ -55,6 +55,8 @@ func TestNew(t *testing.T) {
 
 	t.Run("SliderSnap", func(t *testing.T) {
 		slider := New("", 0, Opt{})
+
+		slider.Meta.A11yRole = rasm.RoleGeneric
 		require.InDelta(t, 0.4, slider.Snap(0.374, rasm.Ctrl), 1e-12)
 		require.InDelta(t, 0.37, slider.Snap(0.374, rasm.Ctrl|rasm.Shift), 1e-12)
 

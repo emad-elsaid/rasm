@@ -29,7 +29,9 @@ func placedPopup(pl rasm.PopupPlacement) (*rasm.Base, int, int) {
 
 	w, h := rasm.Natural(p, rasm.NewRenderer())
 
-	return p, w, h
+	bounds := rasm.R(0, 0, w, h).Snap()
+
+	return p, bounds.Dx(), bounds.Dy()
 }
 
 func TestPopupPlace(t *testing.T) {

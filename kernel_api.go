@@ -4,6 +4,8 @@
 
 package rasm
 
+import "image"
+
 // CancelPress prevents a click on release when the host takes over the pointer.
 func CancelPress(ctx *Context, mods int) {
 	if ctx != nil {
@@ -69,13 +71,13 @@ func Changed(w Widget) {
 }
 
 // NodeRect returns the widget bounds or an empty rectangle for nil.
-func NodeRect(w Widget) Rect {
+func NodeRect(w Widget) image.Rectangle {
 	n := BaseOf(w)
 	if n == nil {
-		return Rect{}
+		return image.Rectangle{}
 	}
 
-	return R(n.X, n.Y, n.W, n.H)
+	return Pixels(n.X, n.Y, n.W, n.H)
 }
 
 // AlphaOr is a widget's alpha while enabled.

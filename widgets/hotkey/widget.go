@@ -156,8 +156,8 @@ func (w *Hotkey) Key(e *rasm.InputEvent) int {
 }
 
 // Measure reserves six widget units by one.
-func (w *Hotkey) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), rd.Unit()
+func (w *Hotkey) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw displays the shortcut or the capture prompt.

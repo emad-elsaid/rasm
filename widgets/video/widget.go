@@ -14,10 +14,9 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
-	"github.com/emad-elsaid/rasm/internal/imagecache"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/liqmix/govid"
 	"github.com/liqmix/govid/h264"
@@ -34,12 +33,9 @@ type Video struct {
 
 // videoMeta retains playback options even when no source is available.
 type videoMeta struct {
-	autoplay     bool
-	loop         bool
-	muted        bool
-	volume       float64
-	audioEffects bool
-	poster       string
+	autoplay bool
+	loop     bool
+	poster   string
 }
 
 // New displays a seekable H.264 MP4; keep src open until playback is no longer needed.
@@ -48,19 +44,13 @@ func New(src io.ReadSeeker, o Opt) *Video {
 	rasm.InitBase(widget, &widget.ImageData)
 	o.Apply(widget)
 
-	volume := 1.0
-	if o.Volume != nil {
-		volume = *o.Volume
-	}
-
 	autoplay := true
 	if o.Autoplay != nil {
 		autoplay = *o.Autoplay
 	}
 
 	meta := videoMeta{
-		autoplay: autoplay, loop: o.Loop, muted: o.Muted, volume: volume,
-		audioEffects: o.AudioEffects, poster: o.Poster,
+		autoplay: autoplay, loop: o.Loop, poster: o.Poster,
 	}
 	player := OpenReader(src)
 
@@ -95,9 +85,6 @@ func (meta *videoMeta) configure(player *Player, o Opt) {
 	}
 
 	player.SetLoop(meta.loop)
-	player.SetMuted(meta.muted)
-	player.SetVolume(meta.volume)
-	player.SetAudioEffects(meta.audioEffects)
 
 	if meta.poster != "" {
 		player.SetPoster(meta.poster)
@@ -165,18 +152,13 @@ func (v *Video) Autoplay() bool {
 	return v != nil && v.meta.autoplay
 }
 
-// AudioEffects reports whether audio effects were requested.
-func (v *Video) AudioEffects() bool {
-	return v != nil && v.meta.audioEffects
-}
-
 // Measure uses the source size or 300 by 150 pixels if unavailable.
-func (w *Video) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Video) Measure(rd *rasm.Renderer) (float32, float32) {
 	if w, h, ok := w.ImageSize(); ok {
-		return w, h
+		return float32(w), float32(h)
 	}
 
-	return core.IRound(300 * rd.Px()), core.IRound(150 * rd.Px())
+	return 300 * rd.Px(), 150 * rd.Px()
 }
 
 // Draw paints only the current frame or poster inside the widget bounds.
@@ -296,7 +278,7 @@ func (v *Player) SetRate(rate float64) {
 		return
 	}
 
-	v.rate = core.ClampD(rate, 1.0/16.0, 16.0)
+	v.rate = scalar.ClampD(rate, 1.0/16.0, 16.0)
 }
 
 // SetLoop controls whether playback repeats at the end.
@@ -360,56 +342,6 @@ func (v *Player) Size() (int, int, bool) {
 	}
 
 	return v.image.Size()
-}
-
-// SetMuted controls muting independently of the volume level.
-func (v *Player) SetMuted(muted bool) {
-	if v == nil {
-		return
-	}
-
-	v.muted = muted
-	v.changed()
-}
-
-// Muted reports whether the player is muted regardless of volume.
-func (v *Player) Muted() bool {
-	return v != nil && v.muted
-}
-
-// SetAudioEffects records whether playback should use audio effects.
-func (v *Player) SetAudioEffects(on bool) {
-	if v != nil {
-		v.effects = on
-	}
-}
-
-// AudioEffects reports whether audio effects were requested.
-func (v *Player) AudioEffects() bool {
-	return v != nil && v.effects
-}
-
-// SetVolume clamps the playback volume to [0, 1].
-func (v *Player) SetVolume(volume float64) {
-	if v == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
-		return
-	}
-
-	v.volume = float64(core.ClampF(float32(volume), 0, 1))
-}
-
-// Volume returns the gain from 0 to 1 before muting.
-func (v *Player) Volume() float64 {
-	if v == nil {
-		return 0
-	}
-
-	return v.volume
-}
-
-// HasAudio reports whether playback includes audio; this decoder is video-only.
-func (v *Player) HasAudio() bool {
-	return false
 }
 
 // SetListener registers a callback for playback state changes.
@@ -560,7 +492,7 @@ func (v *Player) frameFits(w, h int) bool {
 
 func (v *Player) movieSource() (io.ReadSeeker, error) {
 	if v.reader == nil {
-		data, err := imagecache.ReadFile(v.fsys, v.source)
+		data, err := imbuf.ReadFileLimit(v.fsys, v.source, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -734,14 +666,11 @@ type Player struct {
 	finished    bool
 	seeking     bool
 	loop        bool
-	muted       bool
-	effects     bool
 
 	pts      time.Duration
 	duration time.Duration
 	seekT    time.Duration
 	rate     float64
-	volume   float64
 
 	state    int
 	listener func(*Player, int, any)
@@ -777,19 +706,8 @@ func newPlayer(fsys fs.FS, path string, reader io.ReadSeeker) *Player {
 		fsys:   fsys,
 		reader: reader,
 		rate:   1,
-		volume: 1,
 		state:  Loading,
 	}
-}
-
-// Backends lists the available video decoders and formats.
-func Backends() string {
-	return "govid (MP4/H.264)"
-}
-
-// Supported reports whether a video decoder is available.
-func Supported() bool {
-	return Backends() != ""
 }
 
 func (v *Player) changed() {

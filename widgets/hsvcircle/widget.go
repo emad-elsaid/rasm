@@ -7,13 +7,16 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // HSVCircle maps angle to hue and radius to saturation.
-type HSVCircle struct{ huestrip.HueStrip }
+type HSVCircle struct {
+	rasm.Base
+	huestrip.Control
+}
 
 // New connects the wheel to a picker.
 func New(picker huestrip.Picker) *HSVCircle {
@@ -66,8 +69,8 @@ func (n *HSVCircle) Draw(rd *rasm.Renderer) {
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, rasm.RGBA(rd.Theme.Regular.Outline))
 
-	dx, dy := colorfield.Offset(hsv[0], core.ClampF(hsv[1], 0, 1)*r)
-	n.DrawCursor(rd, cx+dx, cy+dy)
+	dx, dy := colorfield.Offset(hsv[0], scalar.ClampF(hsv[1], 0, 1)*r)
+	n.DrawCursor(rd, n.Pressed(), cx+dx, cy+dy)
 }
 
 func circleGeom(n *HSVCircle) (cx, cy, r float32) {

@@ -169,7 +169,7 @@ func (e *editor) addPane(a *area.Area) {
 	footer := areaheader.New(areaheader.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
-	a.Add(areas.ApplyRegion(footer, areas.RegionOpts{Region: areas.RegionFooter, Overlap: new(false)}))
+	a.Add(area.ApplyRegion(footer, area.RegionOpts{Region: area.RegionFooter, Overlap: new(false)}))
 	e.blank(p)
 }
 

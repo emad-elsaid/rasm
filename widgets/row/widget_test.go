@@ -6,12 +6,27 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
 func TestRow_Arrange(t *testing.T) {
+	t.Run("NestedFractionalWidths", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		o := Opt{Spacing: new(0)}
+		a, b, c := New(o), New(o), New(o)
+		inner := New(o, a, b)
+		outer := New(o, inner, c)
+
+		rasm.Arrange(outer, 0.125, 0.25, 101.25, 20.5, rd)
+		require.Equal(t, rasm.R(0.125, 0.25, 25.3125, 20.5), a.LayoutRect)
+		require.InDelta(t, a.LayoutRect.Xmax, b.LayoutRect.Xmin, 0)
+		require.InDelta(t, b.LayoutRect.Xmax, c.LayoutRect.Xmin, 0)
+		require.Equal(t, 25, b.X)
+		require.Equal(t, b.X+b.W, c.X)
+	})
+
 	rd := rasm.NewRenderer()
 	row := New(Opt{})
 	a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
@@ -21,9 +36,7 @@ func TestRow_Arrange(t *testing.T) {
 
 	row.Add(b)
 
-	row.X, row.Y = 0, 0
-	row.W, row.H = 400, 20
-	row.Arrange(rd)
+	rasm.Arrange(row, 0, 0, 400, 20, rd)
 
 	// 3:1 over the width minus the gap, to integer rounding
 	avail := 400 - 8
@@ -46,6 +59,6 @@ func TestNew(t *testing.T) {
 	require.Equal(t, 2, a.X)
 	require.Equal(t, a.X+a.W+5, b.X)
 	require.Equal(t, b.X+b.W+5, c.X)
-	require.LessOrEqual(t, core.AbsInt(b.W-2*c.W), 1)
+	require.LessOrEqual(t, scalar.AbsInt(b.W-2*c.W), 1)
 	require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 }

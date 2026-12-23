@@ -5,8 +5,8 @@ package decorator
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
 
@@ -26,14 +26,14 @@ func New(value bool, o Opt) *Decorator {
 }
 
 // Measure reserves a one-unit square for the keyframe icon.
-func (b *Decorator) Measure(rd *rasm.Renderer) (int, int) {
-	return rd.Unit(), rd.Unit()
+func (b *Decorator) Measure(rd *rasm.Renderer) (float32, float32) {
+	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw shows a keyframe for nonzero values and a dim placeholder otherwise.
 func (b *Decorator) Draw(rd *rasm.Renderer) {
-	on := rd.Tween("keyframe", float32(core.Btoi(b.Value != 0)), rd.Theme.Motion.Selection)
-	hover := rd.Tween("hover", float32(core.Btoi(b.Hovered())), rd.Theme.Motion.Hover)
+	on := rd.Tween("keyframe", float32(scalar.Btoi(b.Value != 0)), rd.Theme.Motion.Selection)
+	hover := rd.Tween("hover", float32(scalar.Btoi(b.Hovered())), rd.Theme.Motion.Hover)
 	alpha := rd.Tween("enabled", rasm.AlphaOr(b, 1, .5), rd.Theme.Motion.Color)
 	x, y := float32(b.X)+float32(b.W)*.5, float32(b.Y)+float32(b.H)*.5
 	c := rd.Theme.Text

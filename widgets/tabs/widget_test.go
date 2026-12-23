@@ -75,7 +75,8 @@ func TestTabs_Arrange(t *testing.T) {
 		tabs.Add(p1)
 		tabs.Add(p2)
 
-		tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
+		rasm.Arrange(tabs, 0, 0, 200, 100, rd)
+
 		tabs.Current = 0
 		rasm.Natural(tabs, rd)
 		tabs.Arrange(rd)
@@ -156,12 +157,13 @@ func TestTabs_Measure(t *testing.T) {
 
 	w, h := rasm.Natural(tabs, rd)
 	pw, ph := rasm.Natural(page, rd)
-	require.Equal(t, tabH(tabs)+ph, h)
+	require.InDelta(t, 1.25*rd.LayoutUnit()+ph, h, 0)
 	require.GreaterOrEqual(t, w, pw)
 
-	tabsW := 0
+	var tabsW float32
+
 	for _, s := range tabs.Items {
-		tabsW += int(rd.TextWidth(s, false)) + 2*rd.Unit() + 2
+		tabsW += rd.TextWidth(s, false) + 2*rd.LayoutUnit() + 2
 	}
 
 	require.GreaterOrEqual(t, w, tabsW)
@@ -267,8 +269,7 @@ func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
 		t.Add(labelNode("page"))
 	}
 
-	t.X, t.Y, t.W, t.H = 10, 20, w, 120
-	t.Arrange(rd)
+	rasm.Arrange(t, 10, 20, float32(w), 120, rd)
 
 	return t
 }
@@ -485,7 +486,7 @@ func TestTabs_Draw(t *testing.T) {
 		sentinel := pixel(r, 0, 0)
 		n := overflowTabs(rd, 150)
 
-		n.X, n.Y = 100, 10
+		rasm.Arrange(n, 100, 10, float32(n.W), 120, rd)
 		n.Draw(rd)
 
 		th := tabH(n)
@@ -506,7 +507,9 @@ func TestTabs_Draw(t *testing.T) {
 			r := coretest.Frame(rd, 500, 100)
 			n := overflowTabs(rd, w)
 
-			n.X, n.Y, n.ScrollX = 100, 10, off
+			rasm.Arrange(n, 100, 10, float32(w), 120, rd)
+
+			n.ScrollX = off
 			n.Draw(rd)
 
 			return pixel(r, n.X+cw/2, y), pixel(r, n.X+n.W-cw/2, y)

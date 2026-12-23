@@ -13,6 +13,6 @@ func TestDecorator_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	d := New(false, Opt{})
 	w, h := rasm.Natural(d, rd)
-	require.Equal(t, rd.Unit(), w)
-	require.Equal(t, rd.Unit(), h)
+	require.InDelta(t, rd.Unit(), w, 0)
+	require.InDelta(t, rd.Unit(), h, 0)
 }

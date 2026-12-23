@@ -44,7 +44,7 @@ type Finalizer interface {
 
 // Measurer computes the natural width and height in pixels.
 type Measurer interface {
-	Measure(rd *Renderer) (int, int)
+	Measure(rd *Renderer) (float32, float32)
 }
 
 // Arranger positions children within the space assigned to their parent.

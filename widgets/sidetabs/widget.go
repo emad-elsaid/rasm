@@ -5,8 +5,8 @@ package sidetabs
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
@@ -102,15 +102,15 @@ func (*Sidetabs) WidgetInfo() rasm.Metadata {
 }
 
 func sideBarW(n *Sidetabs) int {
-	return core.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
+	return scalar.IRound(n.LayoutRect.Xmin+1.4*rasm.RendererOf(n).LayoutUnit()) - n.X
 }
 
 func sideTabH(n *Sidetabs) int {
-	return core.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
+	return scalar.IRound(1.4 * rasm.RendererOf(n).LayoutUnit())
 }
 
 func sideGap(n *Sidetabs) int {
-	return core.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
+	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
 func sideGroupStart(n *Sidetabs, i int) bool {
@@ -120,11 +120,15 @@ func sideGroupStart(n *Sidetabs, i int) bool {
 }
 
 func sideTabY(n *Sidetabs, i int) int {
-	y := n.Y + sideGap(n)
+	return scalar.IRound(n.LayoutRect.Ymin + sideOffset(n, i, rasm.RendererOf(n).LayoutUnit()))
+}
+
+func sideOffset(n *Sidetabs, i int, unit float32) float32 {
+	y := unit / 2
 	for k := 1; k <= i; k++ {
-		y += sideTabH(n)
+		y += 1.4 * unit
 		if sideGroupStart(n, k) {
-			y += sideGap(n)
+			y += unit / 2
 		}
 	}
 
@@ -132,11 +136,15 @@ func sideTabY(n *Sidetabs, i int) int {
 }
 
 func sideTotal(n *Sidetabs) int {
+	return scalar.IRound(sideHeight(n, rasm.RendererOf(n).LayoutUnit()))
+}
+
+func sideHeight(n *Sidetabs, unit float32) float32 {
 	if len(n.Pages()) == 0 {
 		return 0
 	}
 
-	return sideTabY(n, len(n.Pages())-1) - n.Y + sideTabH(n) + sideGap(n)
+	return sideOffset(n, len(n.Pages())-1, unit) + 1.9*unit
 }
 
 func sideOff(n *Sidetabs) int {
@@ -179,18 +187,22 @@ func sideChevron(n *Sidetabs, x, y int) int {
 }
 
 // Measure combines the sidebar width with the current page size.
-func (n *Sidetabs) Measure(rd *rasm.Renderer) (int, int) {
-	pw, ph := 0, 0
+func (n *Sidetabs) Measure(rd *rasm.Renderer) (float32, float32) {
+	var pw, ph float32
+
 	if page := n.CurrentPage(); page != nil {
 		pw, ph = rasm.Natural(page, rd)
 	}
 
-	return sideBarW(n) + pw, max(ph, sideTotal(n))
+	return 1.4*rd.LayoutUnit() + pw, max(ph, sideHeight(n, rd.LayoutUnit()))
 }
 
 // Arrange places the current page to the right of the icon strip.
 func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
-	bw := sideBarW(n)
+	r := n.LayoutRect
+	unit := rd.LayoutUnit()
+	bw := 1.4 * unit
+
 	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
 	}
@@ -200,22 +212,22 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	for i, c := range n.Pages() {
 		if i == n.Current {
 			c.SetLayoutVisible(true)
-			rasm.Arrange(c, n.X+bw, n.Y, n.W-bw, n.H, rd)
+			rasm.Arrange(c, r.Xmin+bw, r.Ymin, r.W()-bw, r.H(), rd)
 		} else {
 			c.SetLayoutVisible(false)
 		}
 	}
 
-	y := n.Y + sideGap(n) - sideOff(n)
+	y := r.Ymin + unit/2 - float32(sideOff(n))
 	for i, b := range n.buttons {
 		if sideGroupStart(n, i) {
-			y += sideGap(n)
+			y += unit / 2
 		}
 
 		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
-		rasm.Arrange(b, n.X, y, bw, sideTabH(n), rd)
+		rasm.Arrange(b, r.Xmin, y, bw, bw, rd)
 
-		y += b.H
+		y += bw
 	}
 
 	n.clipButtons(sideOff(n), sideTotal(n))
@@ -292,7 +304,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 
 	top := n.Y - off
-	drawSideBackgrounds(rd, n, top, tx, tw, th, rad)
+	drawSideBackgrounds(rd, n, top, tx, tw, rad)
 
 	if n.Current >= 0 && n.Current < len(n.Pages()) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
@@ -341,12 +353,20 @@ func (n *Sidetabs) clipButtons(off, total int) {
 	}
 }
 
-func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, rad float32) {
-	ty := top + sideGap(n)
+func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw int, rad float32) {
+	unit := rd.LayoutUnit()
+	y := n.LayoutRect.Ymin + unit/2 + float32(top-n.Y)
+
 	for i, b := range n.buttons {
 		if sideGroupStart(n, i) {
-			ty += sideGap(n)
+			y += unit / 2
 		}
+
+		ty := scalar.IRound(y)
+
+		y += 1.4 * unit
+
+		th := scalar.IRound(y) - ty
 
 		b.Y, b.H = ty, th
 
@@ -369,7 +389,7 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, rasm.RGBA(rd.Theme.Emboss))
 		}
 
-		hover := rd.Tween(i, float32(core.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
+		hover := rd.Tween(i, float32(scalar.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
 		if hover > 0 {
 			for k := range 3 {
 				c[k] = min(1, c[k]+15.0/255)
@@ -378,8 +398,6 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 			c[3] *= hover
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, rasm.CnrAll, c)
 		}
-
-		ty += th
 	}
 }
 

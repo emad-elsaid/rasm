@@ -15,6 +15,14 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Run("event edges follow fractional time and track divisions", func(t *testing.T) {
+		child := button.New("Event", button.Opt{})
+		w := timeline.New(timeline.Opt{Rows: 2})
+		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Track: 1, Child: child}})
+		rasm.Arrange(w, 0.25, 0.125, 202, 101, rasm.NewRenderer())
+		require.Equal(t, rasm.R(50.5, 62.625, 100.5, 36.5), child.LayoutRect)
+	})
+
 	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
 		var ticks []string
 

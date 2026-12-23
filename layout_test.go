@@ -19,7 +19,7 @@ func TestContext_DamageMoved(t *testing.T) {
 
 	reach := ctx.damageMoved(&root.Base, true, false)
 	require.GreaterOrEqual(t, reach, 0)
-	require.Equal(t, R(0, 0, 400, 300), root.Shown)
+	require.Equal(t, Pixels(0, 0, 400, 300), root.Shown)
 
 	// a move damages old and new; a fresh context is full-dirty, so the
 	// frame loop clears that flag first (as drawing does)
@@ -45,7 +45,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) Measure(rd *Renderer) (int, int) {
+func (w *layoutRendererProbe) Measure(rd *Renderer) (float32, float32) {
 	w.measured = rd
 
 	return 20, 10
@@ -53,6 +53,35 @@ func (w *layoutRendererProbe) Measure(rd *Renderer) (int, int) {
 
 func (w *layoutRendererProbe) Arrange(rd *Renderer) {
 	w.arranged = rd
+}
+
+func TestArrange(t *testing.T) {
+	probe := newLayoutRendererProbe()
+	rd := NewRenderer()
+
+	rd.ViewScale = 1.25
+	probe.SetGeometry(Geom{Reqw: 13 * rd.Scale(), Reqh: 7.75})
+
+	w, h := Natural(probe, rd)
+	require.InDelta(t, 16.25, w, 0)
+	require.InDelta(t, 7.75, h, 0)
+
+	right := 0
+
+	for i := range 10 {
+		Arrange(probe, float32(i)*w, 0, w, h, rd)
+		require.Equal(t, right, probe.X)
+		require.InDelta(t, w, probe.LayoutRect.W(), 0)
+
+		right = probe.X + probe.W
+	}
+
+	require.Equal(t, 163, right)
+
+	probe.arranged = nil
+	Arrange(probe, 146.375, 0, w, h, rd)
+	require.Same(t, rd, probe.arranged)
+	require.InDelta(t, 146.375, probe.LayoutRect.Xmin, 0)
 }
 
 func TestContext_Layout(t *testing.T) {

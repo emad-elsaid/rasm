@@ -30,7 +30,8 @@ func PopupPlaceOf(widget Widget) *PopupPlacement {
 }
 
 // PopupPlace measures and positions a popup on screen.
-func PopupPlace(widget Widget, winW, winH int) {
+func PopupPlace(widget Widget, width, height int) {
+	winW, winH := float32(width), float32(height)
 	p := BaseOf(widget)
 	rd := CtxRenderer(p.Ctx())
 
@@ -47,22 +48,22 @@ func PopupPlace(widget Widget, winW, winH int) {
 
 	w, h := Natural(p, rd)
 
-	var x, y int
+	var x, y float32
 
 	o := p.Parent
 
 	switch {
 	case pl.SideX != PlaceNone: // submenu beside its row
-		if pl.SideX+w <= winW {
-			x = pl.SideX
+		if float32(pl.SideX)+w <= winW {
+			x = float32(pl.SideX)
 		} else {
-			x = max(0, pl.SideXL-w)
+			x = max(0, float32(pl.SideXL)-w)
 		}
 
-		y = max(0, min(pl.SideY, winH-h))
+		y = max(0, min(float32(pl.SideY), winH-h))
 	case pl.AtX != PlaceNone: // at a point (context menus)
-		x = max(0, min(pl.AtX, winW-w))
-		y = pl.AtY
+		x = max(0, min(float32(pl.AtX), winW-w))
+		y = float32(pl.AtY)
 
 		if y+h > winH {
 			y = max(0, y-h)
@@ -70,13 +71,13 @@ func PopupPlace(widget Widget, winW, winH int) {
 
 	default: // below the owner; flipped above when there is no room
 		if o != nil {
-			w = max(w, o.W)
+			w = max(w, float32(o.W))
 		}
 
-		var ox, oy, oh int
+		var ox, oy, oh float32
 
 		if o != nil {
-			ox, oy, oh = o.X, o.Y, o.H
+			ox, oy, oh = float32(o.X), float32(o.Y), float32(o.H)
 		}
 
 		y = oy + oh

@@ -3,10 +3,7 @@
 // Package row shares horizontal space by child weight.
 package row
 
-import (
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
-)
+import "github.com/emad-elsaid/rasm"
 
 // Row arranges visible children horizontally by width and weight.
 type Row struct {
@@ -25,9 +22,12 @@ func (*Row) WidgetInfo() rasm.Metadata {
 }
 
 // Measure computes the natural size of the horizontal stack.
-func (n *Row) Measure(rd *rasm.Renderer) (int, int) {
-	gap, p := n.Gap(true), n.Padding
-	w, h, count := 0, 0, 0
+func (n *Row) Measure(rd *rasm.Renderer) (float32, float32) {
+	gap, p := n.Gap(rd, true), float32(n.Padding)
+
+	var w, h float32
+
+	count := 0
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -51,9 +51,10 @@ func (n *Row) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange shares space by weight after reserving fixed widths.
 func (n *Row) Arrange(rd *rasm.Renderer) {
-	gap, p := n.Gap(true), n.Padding
-	count, fixed := 0, 0
-	total := float32(0)
+	gap, p := n.Gap(rd, true), float32(n.Padding)
+	count := 0
+
+	var fixed, total float32
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -75,13 +76,10 @@ func (n *Row) Arrange(rd *rasm.Renderer) {
 		return
 	}
 
-	avail := float32(max(0, n.W-2*p-gap*(count-1)-fixed))
+	r := n.LayoutRect
+	avail := max(0, r.W()-2*p-gap*float32(count-1)-fixed)
 
-	if total <= 0 {
-		total = 1
-	}
-
-	x := float32(n.X + p)
+	x := r.Xmin + p
 	k := 0
 
 	for _, c := range n.Kids {
@@ -93,18 +91,18 @@ func (n *Row) Arrange(rd *rasm.Renderer) {
 
 		var cw float32
 
-		if c.Weight <= 0 {
-			nw, _ := rasm.Natural(c, rd)
-
-			cw = float32(nw)
-		} else {
+		switch {
+		case c.Weight <= 0:
+			cw, _ = rasm.Natural(c, rd)
+		case k == count-1 && avail > 0:
+			cw = max(0, r.Xmax-p-x)
+		default:
 			cw = avail * c.Weight / total
 		}
 
-		x0, x1 := core.IRound(x), core.IRound(x+cw)
-		rasm.Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p, rd)
+		rasm.Arrange(c, x, r.Ymin+p, cw, r.H()-2*p, rd)
 
-		x += cw + float32(gap)
+		x += cw + gap
 		k++
 	}
 }

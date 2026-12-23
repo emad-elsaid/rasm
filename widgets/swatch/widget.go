@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 )
 
@@ -77,10 +77,10 @@ func (*Swatch) WidgetInfo() rasm.Metadata {
 func (w *Swatch) ToText() (string, bool) {
 	return fmt.Sprintf(
 		"#%02x%02x%02x%02x",
-		core.IRound(w.Color[0]*255),
-		core.IRound(w.Color[1]*255),
-		core.IRound(w.Color[2]*255),
-		core.IRound(w.Color[3]*255),
+		scalar.IRound(w.Color[0]*255),
+		scalar.IRound(w.Color[1]*255),
+		scalar.IRound(w.Color[2]*255),
+		scalar.IRound(w.Color[3]*255),
 	), true
 }
 
@@ -135,13 +135,14 @@ func (w *Swatch) Press(e *rasm.InputEvent) int {
 }
 
 // Measure reserves three units for the well plus any padded label.
-func (w *Swatch) Measure(rd *rasm.Renderer) (int, int) {
-	lw := 0
+func (w *Swatch) Measure(rd *rasm.Renderer) (float32, float32) {
+	var lw float32
+
 	if w.Label != "" {
-		lw = int(rd.TextWidth(w.Label, false)) + 2*rd.Pad()
+		lw = rd.TextWidth(w.Label, false) + 2*rd.LayoutPad()
 	}
 
-	return lw + 3*rd.Unit(), rd.Unit()
+	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw shows opaque color on the left and transparency on the right.
@@ -149,10 +150,10 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	lw := 0
 	if w.Label != "" {
 		lw = int(rd.TextWidth(w.Label, false)) + 2*rd.Pad()
-		rd.TextIn(rasm.R(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, false)
+		rd.TextIn(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, false)
 	}
 
-	r := rasm.R(w.X+lw, w.Y, w.W-lw, w.H)
+	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
 	st := rasm.StateOf(w)
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
@@ -160,7 +161,7 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)
 
 	if w.Color[3] < 1 {
-		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
+		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
 		rd.WidgetSwatch(&col, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}

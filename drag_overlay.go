@@ -2,10 +2,12 @@
 
 package rasm
 
+import "image"
+
 // DragOverlay draws a dragged node above its siblings and tracks its last painted bounds.
 type DragOverlay struct {
 	Node   *Base
-	Bounds Rect
+	Bounds image.Rectangle
 	X, Y   int // Painted origin, excluding the damage margin.
 }
 

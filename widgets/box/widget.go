@@ -5,7 +5,7 @@ package box
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -19,7 +19,7 @@ type Box struct {
 func New(o Opt, children ...rasm.Widget) *Box {
 	box := &Box{}
 
-	box.Padding = core.IRound(0.3 * float32(rasm.Unit()))
+	box.Padding = scalar.IRound(0.3 * float32(rasm.Unit()))
 
 	return rasm.InitStack(box, o, children)
 }
@@ -30,7 +30,7 @@ func (*Box) WidgetInfo() rasm.Metadata {
 }
 
 // Measure computes the natural size of the enclosed column.
-func (w *Box) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Box) Measure(rd *rasm.Renderer) (float32, float32) {
 	return column.Measure(rd, &w.Base, &w.StackLayout)
 }
 

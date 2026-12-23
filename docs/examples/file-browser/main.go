@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 )
 
@@ -40,7 +41,7 @@ func run() error {
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
 	})
 	volumes := fsmenu.New()
-	volumes.BindPlaces(browser.List().Browser(), filebrowser.FBCatVolumes)
+	volumes.BindPlaces(browser.List().Browser(), filelist.FBCatVolumes)
 	// #endregion file-browser
 	example.Show("file-browser", 760, 460, volumes, browser)
 

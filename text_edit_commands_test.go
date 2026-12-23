@@ -100,11 +100,11 @@ func TestMaskText(t *testing.T) {
 func TestRenderer_TeDraw(t *testing.T) {
 	r := gpu.NewRaster(80, 24)
 	te := NewTextEdit("", false)
-	rect := R(0, 0, 80, 24)
+	rect := Pixels(0, 0, 80, 24)
 	testFrame(r).TeDraw(te, &rect, DefaultTheme().Text)
 
 	cur := RGBA(DefaultTheme().Cursor)
-	x := rect.Xmin + Pad()
-	px := pixel(r, x, rect.Ymin+rect.H()/2)
+	x := rect.Min.X + Pad()
+	px := pixel(r, x, rect.Min.Y+rect.Dy()/2)
 	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
 }

@@ -32,12 +32,12 @@ func TestSwatch_Measure(t *testing.T) {
 	require.True(t, sw.Alpha)
 
 	w, h := rasm.Natural(sw, rd)
-	require.Equal(t, 3*rasm.Unit(), w)
-	require.Equal(t, rasm.Unit(), h)
+	require.InDelta(t, 3*rasm.Unit(), w, 0)
+	require.InDelta(t, rasm.Unit(), h, 0)
 
 	sw.Label = "Color"
 	w, _ = sw.Measure(rd)
-	require.Equal(t, int(rd.TextWidth("Color", false))+2*rasm.Pad()+3*rasm.Unit(), w)
+	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
 
 	s, ok := sw.ToText()
 	require.True(t, ok)

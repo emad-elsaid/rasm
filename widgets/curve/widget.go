@@ -5,13 +5,14 @@ package curve
 
 import (
 	"cmp"
+	"image"
 	"math"
 	"slices"
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 )
 
@@ -164,11 +165,11 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 	}
 
 	if near < 0 {
-		fx := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-		fy := core.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+		fx := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := scalar.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		value := Evaluate(n, ch, fx)
 		_, cy := curveToPx(n, fx, value)
-		onCurve := core.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
+		onCurve := scalar.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
 
 		if onCurve || rasm.EvCtrl(e) {
 			if onCurve {
@@ -201,12 +202,12 @@ func (n *Curve) Drag(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	fx := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-	fy := core.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+	fx := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := scalar.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 
 	if rasm.EvCtrl(e) { // snap to the grid
-		fx = core.FloorF(fx*8+0.5) / 8
-		fy = core.FloorF(fy*8+0.5) / 8
+		fx = scalar.FloorF(fx*8+0.5) / 8
+		fy = scalar.FloorF(fy*8+0.5) / 8
 	}
 
 	d.pts[d.channel][d.drag][0] = fx
@@ -249,8 +250,8 @@ func (n *Curve) Key(e *rasm.InputEvent) int {
 }
 
 // Measure returns a six-unit width and the configured height in pixels.
-func (n *Curve) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), int(n.HeightUnits * float32(rd.Unit()))
+func (n *Curve) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
 }
 
 // Draw plots dimmed channels behind the active curve and its handles.
@@ -316,10 +317,10 @@ func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
 			g[3] = 64.0 / 255
 		}
 
-		rd.FillF(core.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+		rd.FillF(scalar.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			core.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			scalar.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 }
@@ -469,9 +470,9 @@ func Channel(curve *Curve) int {
 }
 
 // Outline draws a rectangle border in the supplied color.
-func Outline(rd *rasm.Renderer, r rasm.Rect, c [4]uint8) {
+func Outline(rd *rasm.Renderer, r image.Rectangle, c [4]uint8) {
 	wb := gpu.WidgetBase{
-		Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
+		Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
 		Corners:   rasm.CnrAll,
 		Outline:   rasm.RGBA(c),
 		Pixelsize: 1,

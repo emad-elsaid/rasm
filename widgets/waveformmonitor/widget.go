@@ -59,8 +59,8 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 }
 
 // Measure reserves sixteen by nine layout units.
-func (*WaveformMonitor) Measure(rd *rasm.Renderer) (int, int) {
-	return 16 * rd.Unit(), 9 * rd.Unit()
+func (*WaveformMonitor) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 
 // Draw overlays the traces on a full-range graticule from black to white.
@@ -79,7 +79,7 @@ func (w *WaveformMonitor) Draw(rd *rasm.Renderer) {
 
 	n := len(w.traces)
 	for i := range w.traces {
-		left, right := plot.Xmin+plot.W()*i/n, plot.Xmin+plot.W()*(i+1)/n
+		left, right := plot.Min.X+plot.Dx()*i/n, plot.Min.X+plot.Dx()*(i+1)/n
 		tint := [3]uint8{138, 255, 201}
 
 		if n == 3 {
@@ -94,14 +94,14 @@ func (w *WaveformMonitor) Draw(rd *rasm.Renderer) {
 				alpha = 95
 			}
 
-			rd.Fill(float32(x), float32(plot.Ymin), 1, float32(plot.H()), [4]uint8{181, 208, 224, alpha})
+			rd.Fill(float32(x), float32(plot.Min.Y), 1, float32(plot.Dy()), [4]uint8{181, 208, 224, alpha})
 		}
 
-		w.traces[i].Draw(rd, rasm.R(left, plot.Ymin, right-left, plot.H()), tint)
+		w.traces[i].Draw(rd, rasm.Pixels(left, plot.Min.Y, right-left, plot.Dy()), tint)
 	}
 }
 
-func (w *WaveformMonitor) graticule(rd *rasm.Renderer) rasm.Rect {
+func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 	u := rd.Unit()
 	margin, pad := 0, 0
 
@@ -109,19 +109,19 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) rasm.Rect {
 		margin, pad = 2*u, u/2
 	}
 
-	area := rasm.R(w.X+margin, w.Y+pad, w.W-margin, w.H-2*pad)
+	area := rasm.Pixels(w.X+margin, w.Y+pad, w.W-margin, w.H-2*pad)
 	for i := range 11 {
-		y := area.Ymin + (area.H()-1)*i/10
+		y := area.Min.Y + (area.Dy()-1)*i/10
 		col := [4]uint8{53, 69, 81, 255}
 
 		if i%5 == 0 {
 			col = [4]uint8{97, 119, 130, 255}
 		}
 
-		rd.Fill(float32(area.Xmin), float32(y), float32(area.W()), 1, col)
+		rd.Fill(float32(area.Min.X), float32(y), float32(area.Dx()), 1, col)
 
-		if margin > 0 && (i%2 == 0 || area.H() >= 10*u) {
-			label := rasm.R(w.X, y-u/2, margin, u)
+		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) {
+			label := rasm.Pixels(w.X, y-u/2, margin, u)
 			rd.TextIn(label, strconv.Itoa(100-10*i), [4]uint8{170, 192, 203, 255}, rasm.AlignCenter, false)
 		}
 	}
@@ -200,8 +200,8 @@ func (t *Trace) Add(x, y float64) {
 }
 
 // Draw composites the density in the supplied phosphor color.
-func (t *Trace) Draw(rd *rasm.Renderer, area rasm.Rect, tint [3]uint8) {
-	if t.peak == 0 || area.W() <= 0 || area.H() <= 0 {
+func (t *Trace) Draw(rd *rasm.Renderer, area image.Rectangle, tint [3]uint8) {
+	if t.peak == 0 || area.Empty() {
 		return
 	}
 
@@ -209,7 +209,7 @@ func (t *Trace) Draw(rd *rasm.Renderer, area rasm.Rect, tint [3]uint8) {
 		t.plot = t.raster(tint)
 	}
 
-	rd.R.DrawImage(float32(area.Xmin), float32(area.Ymin), float32(area.W()), float32(area.H()), t.plot, nil, 1, 0)
+	rd.R.DrawImage(float32(area.Min.X), float32(area.Min.Y), float32(area.Dx()), float32(area.Dy()), t.plot, nil, 1, 0)
 }
 
 func (t *Trace) raster(tint [3]uint8) *gpu.Pixmap {

@@ -4,13 +4,17 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/gpu"
+)
 
 // Surface is one drawable target.
 type Surface interface {
 	Size() (w, h int)
 	Resize(w, h int)
-	Present(regions []Rect, r *gpu.Raster) error
+	Present(regions []image.Rectangle, r *gpu.Raster) error
 	Close()
 }
 
@@ -37,7 +41,7 @@ func (s *HeadlessSurface) Resize(w, h int) {
 }
 
 // Present keeps the last presented raster.
-func (s *HeadlessSurface) Present(_ []Rect, r *gpu.Raster) error {
+func (s *HeadlessSurface) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	s.raster = r
 	s.frames++
 

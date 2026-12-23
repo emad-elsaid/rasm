@@ -128,8 +128,8 @@ func newTestCaption(text string) *captionFixture {
 	return w
 }
 
-func (w *captionFixture) Measure(rd *Renderer) (int, int) {
-	return int(rd.TextWidth(w.Text, false)) + 2*rd.Pad(), rd.Unit()
+func (w *captionFixture) Measure(rd *Renderer) (float32, float32) {
+	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 
 type scalarFixture struct {

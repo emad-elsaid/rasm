@@ -5,7 +5,7 @@ package histogram
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Histogram displays one to three channels of sampled bins.
@@ -66,8 +66,8 @@ func Set(n *Histogram, bins []float32, count, channels int) {
 }
 
 // Measure returns a six-unit width and the configured height in pixels.
-func (n *Histogram) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), int(n.HeightUnits * float32(rd.Unit()))
+func (n *Histogram) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
 }
 
 // Draw plots the channel bins over a quarter-interval grid.
@@ -80,10 +80,10 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}
-		rd.FillF(core.FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
+		rd.FillF(scalar.FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			core.FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
+			scalar.FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 
@@ -100,7 +100,7 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := range h.n {
-				v := core.ClampF(h.bins[i*h.channels+ch], 0, 1)
+				v := scalar.ClampF(h.bins[i*h.channels+ch], 0, 1)
 
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
@@ -129,7 +129,7 @@ func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 		return
 	}
 
-	channels = core.ClampI(channels, 1, 3)
+	channels = scalar.ClampI(channels, 1, 3)
 
 	f := make([]float32, len(bins))
 	for i, b := range bins {

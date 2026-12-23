@@ -4,11 +4,12 @@
 package gridview
 
 import (
+	"image"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
@@ -79,9 +80,9 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 }
 
 // GridTileRect returns the tile bounds used for drawing and hit testing.
-func GridTileRect(n *Gridview, i int) rasm.Rect {
+func GridTileRect(n *Gridview, i int) image.Rectangle {
 	if n == nil {
-		return rasm.Rect{}
+		return image.Rectangle{}
 	}
 
 	return gridTile(n, i)
@@ -158,12 +159,7 @@ func (w *Gridview) SetTile(tile float32) {
 }
 
 func tilePx(n *Gridview) int {
-	tile := 4.0
-	if v := float64(n.Tile); v > 0 {
-		tile = v
-	}
-
-	return core.IRound(float32(tile * float64(rasm.RendererOf(n).Unit())))
+	return scalar.IRound(n.tileSize(rasm.RendererOf(n)))
 }
 
 func gridCols(n *Gridview) int {
@@ -172,13 +168,13 @@ func gridCols(n *Gridview) int {
 	return max(1, (n.W-p)/(tilePx(n)+p))
 }
 
-func gridTile(n *Gridview, i int) rasm.Rect {
+func gridTile(n *Gridview, i int) image.Rectangle {
 	t, p, cols := tilePx(n), rasm.RendererOf(n).Pad(), gridCols(n)
 	gap := float32(n.W-cols*t) / float32(cols+1)
 	r, c := i/cols, i%cols
 
-	return rasm.R(
-		core.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)),
+	return rasm.Pixels(
+		scalar.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)),
 		n.Y+p+(r-n.Scroll)*(t+p),
 		t,
 		t,
@@ -188,7 +184,7 @@ func gridTile(n *Gridview, i int) rasm.Rect {
 func gridIndexAt(n *Gridview, x, y int) int {
 	for i := range len(n.Items) {
 		r := gridTile(n, i)
-		if x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax {
+		if x >= r.Min.X && x < r.Max.X && y >= r.Min.Y && y < r.Max.Y {
 			return i
 		}
 	}
@@ -228,12 +224,10 @@ func SetColors(n *Gridview, colors [][4]float32) {
 }
 
 // Measure reserves two columns and HeightUnits padded rows.
-func (w *Gridview) Measure(rd *rasm.Renderer) (int, int) {
-	t, p := tilePx(w), rasm.RendererOf(w).Pad()
-	width := t*2 + 3*p
-	h := int(float32(w.HeightUnits)*float32(t+p) + float32(p))
+func (w *Gridview) Measure(rd *rasm.Renderer) (float32, float32) {
+	t, p := w.tileSize(rd), rd.LayoutPad()
 
-	return width, h
+	return t*2 + 3*p, w.HeightUnits*(t+p) + p
 }
 
 // PointerMove invalidates the grid when the hovered tile changes.
@@ -280,12 +274,12 @@ func (w *Gridview) Wheel(e *rasm.InputEvent) int {
 			dir = 1
 		}
 
-		w.SetValue(float64(core.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
+		w.SetValue(float64(scalar.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
 
 		return 1
 	}
 
-	ns := core.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+	ns := scalar.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.Invalidate()
@@ -312,7 +306,7 @@ func (w *Gridview) Key(e *rasm.InputEvent) int {
 	}
 
 	if move != 0 && len(w.Items) != 0 {
-		w.SetValue(float64(core.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
+		w.SetValue(float64(scalar.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
 
 		r := int(w.Value) / gridCols(w)
 		vis := gridVisibleRows(w)
@@ -340,7 +334,7 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 
 	for i := range len(grid.Items) {
 		t := gridTile(grid, i)
-		if t.Ymax < grid.Y || t.Ymin > grid.Y+grid.H {
+		if t.Max.Y < grid.Y || t.Min.Y > grid.Y+grid.H {
 			continue
 		}
 
@@ -369,17 +363,17 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 		rd.WidgetListItemBut(&w, t, 0)
 
 		pad := 0.35 * uu
-		pw, ph := float32(t.W())-2*pad, float32(t.H())-2*pad-uu
+		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu
 
 		if i < len(grid.colors) && grid.colors[i][3] > 0 {
-			rd.RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, rasm.CnrAll, grid.colors[i])
+			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, grid.colors[i])
 		} else {
 			icon := grid.ItemIconAt(i)
-			rd.Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
-				float32(t.Ymin)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
+			rd.Icon(icon, float32(t.Min.X)+float32(t.Dx())*0.5,
+				float32(t.Min.Y)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
 		}
 
-		lr := rasm.R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
+		lr := rasm.Pixels(t.Min.X, t.Max.Y-int(1.15*uu), t.Dx(), int(uu))
 		col := rd.Theme.ListItem.Text
 
 		if sel {
@@ -406,7 +400,7 @@ func (w *Gridview) Leave() int {
 
 // StepBy moves toward earlier items for positive steps and clamps at the ends.
 func (w *Gridview) StepBy(dir int) {
-	w.SetValue(float64(core.ClampI(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
+	w.SetValue(float64(scalar.ClampI(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
 }
 
 // Activate emits an activation event with the current tile index.
@@ -417,4 +411,12 @@ func (w *Gridview) Activate() {
 // WidgetInfo exposes the selectable tiles as a list box.
 func (w *Gridview) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: rasm.RoleListBox}
+}
+
+func (w *Gridview) tileSize(rd *rasm.Renderer) float32 {
+	if w.Tile > 0 {
+		return w.Tile * rd.LayoutUnit()
+	}
+
+	return 4 * rd.LayoutUnit()
 }

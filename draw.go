@@ -3,8 +3,10 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/core"
+	"image"
+
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -42,7 +44,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 func colorBlendV4V4V4(c1, c2 [4]uint8, fac float32) [4]uint8 {
 	var r [4]uint8
 
-	faci := int(core.ClampF(fac*255+0.5, 0, 255))
+	faci := int(scalar.ClampF(fac*255+0.5, 0, 255))
 
 	facm := 255 - faci
 	for k := range 4 {
@@ -91,15 +93,15 @@ func RGBToHSL(r, g, b float32) (h, s, l float32) {
 
 // HSLToRGB converts HSL with hue in turns to normalized RGB.
 func HSLToRGB(h, s, l float32) (r, g, b float32) {
-	nr := core.FAbs(h*6-3) - 1
-	ng := 2 - core.FAbs(h*6-2)
-	nb := 2 - core.FAbs(h*6-4)
+	nr := scalar.FAbs(h*6-3) - 1
+	ng := 2 - scalar.FAbs(h*6-2)
+	nb := 2 - scalar.FAbs(h*6-4)
 
-	nr = core.ClampF(nr, 0, 1)
-	nb = core.ClampF(nb, 0, 1)
-	ng = core.ClampF(ng, 0, 1)
+	nr = scalar.ClampF(nr, 0, 1)
+	nb = scalar.ClampF(nb, 0, 1)
+	ng = scalar.ClampF(ng, 0, 1)
 
-	chroma := (1 - core.FAbs(2*l-1)) * s
+	chroma := (1 - scalar.FAbs(2*l-1)) * s
 
 	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
 }
@@ -113,9 +115,9 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 
 	r, g, b := HSLToRGB(h, s, l)
 
-	ch[0] = uint8(core.ClampF(r*255+0.5, 0, 255))
-	ch[1] = uint8(core.ClampF(g*255+0.5, 0, 255))
-	ch[2] = uint8(core.ClampF(b*255+0.5, 0, 255))
+	ch[0] = uint8(scalar.ClampF(r*255+0.5, 0, 255))
+	ch[1] = uint8(scalar.ClampF(g*255+0.5, 0, 255))
+	ch[2] = uint8(scalar.ClampF(b*255+0.5, 0, 255))
 }
 
 func colorByte(v int) uint8 {
@@ -256,7 +258,7 @@ type widgetBase struct {
 	tria2       widgetTrias
 }
 
-func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, rad float32) {
+func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect image.Rectangle, rad float32) {
 	px := rd.Px()
 	radi := rad - px
 	hnum := 2
@@ -270,7 +272,7 @@ func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, ra
 		vnum = 1
 	}
 
-	minsize := min(rect.W()*hnum, rect.H()*vnum)
+	minsize := min(rect.Dx()*hnum, rect.Dy()*vnum)
 	if 2*rad > float32(minsize) {
 		rad = 0.5 * float32(minsize)
 	}
@@ -279,36 +281,36 @@ func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, ra
 		radi = 0.5*float32(minsize) - px
 	}
 
-	w.p.Rect = [4]float32{float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H())}
+	w.p.Rect = [4]float32{float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy())}
 	w.p.Rad = rad
 	w.p.Radi = max(0, radi)
 	w.p.Corners = roundboxalign
 }
 
-func numberArrow(rect Rect, side byte) widgetTrias {
-	h := float32(rect.H())
-	cx := float32(rect.Xmin) + 0.4*h
+func numberArrow(rect image.Rectangle, side byte) widgetTrias {
+	h := float32(rect.Dy())
+	cx := float32(rect.Min.X) + 0.4*h
 	size := -0.3 * h
 
 	if side == 'r' {
-		cx = float32(rect.Xmax) - 0.4*h
+		cx = float32(rect.Max.X) - 0.4*h
 		size = -size
 	}
 
-	return widgetChevron(triaArrows, cx, float32(rect.Ymin)+0.5*h, size)
+	return widgetChevron(triaArrows, cx, float32(rect.Min.Y)+0.5*h, size)
 }
 
-func menuChevron(rect Rect) widgetTrias {
-	width, height := float32(rect.W()), float32(rect.H())
+func menuChevron(rect image.Rectangle) widgetTrias {
+	width, height := float32(rect.Dx()), float32(rect.Dy())
 	if width/height < 0.5 {
 		return widgetTrias{}
 	}
 
-	centx := float32(rect.Xmin) + 0.52*height
-	centy := float32(rect.Ymax) - 0.52*height
+	centx := float32(rect.Min.X) + 0.52*height
+	centy := float32(rect.Max.Y) - 0.52*height
 
 	if width > height*1.1 {
-		centx = float32(rect.Xmax) - 0.32*height // wider buttons: align tighter right
+		centx = float32(rect.Max.X) - 0.32*height // wider buttons: align tighter right
 	}
 
 	return widgetChevron(triaMenu, centx, centy, 0.4*height*0.8)
@@ -336,11 +338,11 @@ func widgetChevron(kind int, cx, cy, size float32) widgetTrias {
 	return t
 }
 
-func checkmarkTrias(rect Rect) widgetTrias {
+func checkmarkTrias(rect image.Rectangle) widgetTrias {
 	t := widgetTrias{typ: triaCheck, npoly: 2}
-	h := float32(rect.H())
-	centx := float32(rect.Xmin) + 0.5*h
-	centy := float32(rect.Ymax) - 0.5*h
+	h := float32(rect.Dy())
+	centx := float32(rect.Min.X) + 0.5*h
+	centy := float32(rect.Max.Y) - 0.5*h
 	size := 0.5 * h * 1.7
 
 	shiftX := [2]float32{0.08, 0.4}
@@ -372,10 +374,10 @@ func checkmarkTrias(rect Rect) widgetTrias {
 	return t
 }
 
-func dashTrias(rect Rect) widgetTrias {
-	h := float32(rect.H())
-	cx := float32(rect.Xmin) + 0.5*h
-	cy := float32(rect.Ymin) + 0.5*h
+func dashTrias(rect image.Rectangle) widgetTrias {
+	h := float32(rect.Dy())
+	cx := float32(rect.Min.X) + 0.5*h
+	cy := float32(rect.Min.Y) + 0.5*h
 	s := 0.5 * h
 	hw, hh := 0.5*s, 0.1*s
 

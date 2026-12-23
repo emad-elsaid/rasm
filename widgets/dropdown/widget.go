@@ -80,9 +80,9 @@ func (n *Dropdown) Press(e *rasm.InputEvent) int {
 }
 
 // Measure reserves space for the widest choice unless only icons are shown.
-func (n *Dropdown) Measure(rd *rasm.Renderer) (int, int) {
+func (n *Dropdown) Measure(rd *rasm.Renderer) (float32, float32) {
 	if n.IconOnly {
-		return int(1.6 * float32(rasm.RendererOf(n).Unit())), rasm.RendererOf(n).Unit()
+		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
 	widest := float32(0)
@@ -95,12 +95,12 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (int, int) {
 		lw = rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
 
-	return int(widest + lw + 2.5*float32(rasm.RendererOf(n).Unit())), rasm.RendererOf(n).Unit()
+	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw shows the current choice and highlights an open dropdown.
 func (n *Dropdown) Draw(rd *rasm.Renderer) {
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	st := rasm.StateOf(n)
 
 	if menu.OwnsPopup(&n.Base) {

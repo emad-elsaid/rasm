@@ -34,13 +34,13 @@ func TestTextarea_SetRows(t *testing.T) {
 
 	ta := textareaRig(t, 240, 200)
 	w, h := rasm.Natural(ta, rd)
-	require.Equal(t, 12*rd.Unit(), w)
-	require.Equal(t, 111, h, "eight default lines")
+	require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
+	require.InDelta(t, 112.4, h, 0.001, "eight default lines")
 
 	ta.SetRows(4)
 
 	_, h = rasm.Natural(ta, rd)
-	require.Equal(t, 59, h, "Blender 5.3.1 four-line textbox at 1×")
+	require.InDelta(t, 59.6, h, 0.001)
 	require.Equal(t, 4, ta.Rows)
 }
 
@@ -352,15 +352,15 @@ func TestTextarea_CaretRect(t *testing.T) {
 
 	last := w.CaretRect()
 	require.Positive(t, w.scroll)
-	require.Greater(t, last.Xmin, first.Xmin)
-	require.Less(t, last.Ymin, first.Ymin+2*first.H())
+	require.Greater(t, last.Min.X, first.Min.X)
+	require.Less(t, last.Min.Y, first.Min.Y+2*first.Dy())
 
 	w.ime.Text, w.ime.Cursor = "ab", 1
 
 	composing := w.CaretRect()
-	require.Greater(t, composing.Xmin, last.Xmin)
+	require.Greater(t, composing.Min.X, last.Min.X)
 	s.Frame()
-	require.Equal(t, composing, rasm.R(w.ime.CaretX, w.ime.CaretY, w.ime.CaretW, w.ime.CaretH))
+	require.Equal(t, composing, rasm.Pixels(w.ime.CaretX, w.ime.CaretY, w.ime.CaretW, w.ime.CaretH))
 }
 
 func TestTextarea_Draw(t *testing.T) {

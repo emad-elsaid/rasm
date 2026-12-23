@@ -11,7 +11,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/emad-elsaid/rasm/host/hostutil"
+	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/jezek/xgb/xproto"
 )
 

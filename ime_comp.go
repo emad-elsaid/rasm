@@ -2,6 +2,8 @@
 
 package rasm
 
+import "image"
+
 // ImeComp tracks an editable node's composition, caret and candidate window.
 type ImeComp struct {
 	Text       string // composite string (UTF-8), "" = none
@@ -17,10 +19,10 @@ type ImeComp struct {
 	CaretW     int
 	CaretH     int
 	CaretValid bool
-	anchor     Rect
+	anchor     image.Rectangle
 }
 
 // SetAnchor records the fixed selection endpoint in window pixels, or an empty rect for a caret.
-func (c *ImeComp) SetAnchor(r Rect) {
+func (c *ImeComp) SetAnchor(r image.Rectangle) {
 	c.anchor = r
 }

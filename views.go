@@ -5,7 +5,7 @@ package rasm
 import (
 	"math"
 
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // ViewUnits returns the offset, visible count and total in widget units on axis 0 (vertical) or 1 (horizontal).
@@ -16,15 +16,15 @@ func ViewUnits(w Widget, axis int) (first, visible, total int) {
 
 	total = max(1, total)
 
-	return first, core.ClampI(visible, 1, total), total
+	return first, scalar.ClampI(visible, 1, total), total
 }
 
 // ViewFractions returns the visible range as fractions clamped to [0, 1].
 func ViewFractions(w Widget, axis int) (first, last float32) {
 	f, vis, total := ViewUnits(w, axis)
 
-	first = core.ClampF(float32(f)/float32(total), 0, 1)
-	last = core.ClampF(float32(f+vis)/float32(total), 0, 1)
+	first = scalar.ClampF(float32(f)/float32(total), 0, 1)
+	last = scalar.ClampF(float32(f+vis)/float32(total), 0, 1)
 
 	return first, last
 }
@@ -50,7 +50,7 @@ func ViewScroll(w Widget, axis, units int) {
 func viewSetFirst(n *Base, axis, first int) {
 	cur, vis, total := ViewUnits(n, axis)
 
-	first = core.ClampI(first, 0, total-vis)
+	first = scalar.ClampI(first, 0, total-vis)
 
 	if c, ok := n.Widget.(ViewSetter); ok && first != cur {
 		c.SetView(axis, first)

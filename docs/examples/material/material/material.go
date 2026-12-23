@@ -47,8 +47,8 @@ func (*Material) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves a square nine UI units across.
-func (*Material) Measure(rd *rasm.Renderer) (int, int) {
-	return 9 * rd.Unit(), 9 * rd.Unit()
+func (*Material) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 9 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 
 // Draw centers the textured sphere on a rounded background.

@@ -19,7 +19,7 @@ type motionProbe struct {
 	color         [4]uint8
 }
 
-func (*motionProbe) Measure(*rasm.Renderer) (int, int) {
+func (*motionProbe) Measure(*rasm.Renderer) (float32, float32) {
 	return 100, 40
 }
 
@@ -29,7 +29,7 @@ func (p *motionProbe) Arrange(*rasm.Renderer) {
 
 func (p *motionProbe) Draw(rd *rasm.Renderer) {
 	p.color = rd.WidgetState(&rd.Theme.Regular, p.hover).Inner
-	if rd.ClipVisible(rasm.R(0, 0, 40, 20)) {
+	if rd.ClipVisible(rasm.Pixels(0, 0, 40, 20)) {
 		p.shown = rd.Tween("width", p.target, rd.Theme.Motion.Hover)
 		rd.Fill(0, 0, p.shown, 20, rd.Theme.Text)
 	}

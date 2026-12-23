@@ -24,8 +24,8 @@ func TestImage_Measure(t *testing.T) {
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 
 	w, h := n.Measure(rd)
-	require.Equal(t, 4, w)
-	require.Equal(t, 3, h)
+	require.InDelta(t, 4, w, 0)
+	require.InDelta(t, 3, h, 0)
 }
 
 func TestImage_Draw(t *testing.T) {

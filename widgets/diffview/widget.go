@@ -4,6 +4,7 @@
 package diffview
 
 import (
+	"image"
 	"strings"
 
 	"github.com/emad-elsaid/rasm/widgets/list"
@@ -110,8 +111,8 @@ func (w *DiffView) SetMode(mode Mode) {
 }
 
 // Measure requests the preferred row count and room for two columns.
-func (w *DiffView) Measure(rd *rasm.Renderer) (int, int) {
-	return 24 * rd.Unit(), w.view.Rows * rd.Unit()
+func (w *DiffView) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 24 * rd.LayoutUnit(), float32(w.view.Rows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls the patch by display rows.
@@ -144,10 +145,10 @@ func (w *DiffView) Draw(rd *rasm.Renderer) {
 	w.view.DrawRows(&w.Base, rd, len(w.rows), func(i, y int) {
 		r := w.rows[i]
 		if r.split {
-			drawCell(rd, rasm.R(w.X, y, w.W/2, rd.Unit()), r.left, false)
-			drawCell(rd, rasm.R(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
+			drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
+			drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
 		} else {
-			drawCell(rd, rasm.R(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
+			drawCell(rd, rasm.Pixels(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
 		}
 	})
 }
@@ -227,8 +228,8 @@ func (w *DiffView) addSplit(i, pair int) int {
 	return pair
 }
 
-func drawCell(rd *rasm.Renderer, r rasm.Rect, line string, header bool) {
-	if line == "" || r.W() <= 0 {
+func drawCell(rd *rasm.Renderer, r image.Rectangle, line string, header bool) {
+	if line == "" || r.Dx() <= 0 {
 		return
 	}
 
@@ -244,10 +245,10 @@ func drawCell(rd *rasm.Renderer, r rasm.Rect, line string, header bool) {
 	}
 
 	if tint[3] != 0 {
-		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), 0, rasm.CnrAll, tint)
+		rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), 0, rasm.CnrAll, tint)
 	}
 
-	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 	rd.TextInPad(r, line, rd.Theme.Text, rasm.AlignLeft, header, rd.Pad())
 	rd.ClipPop()
 }

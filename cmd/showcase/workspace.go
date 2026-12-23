@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
@@ -45,13 +46,13 @@ func previewPage() rasm.Widget {
 	amber.SetLabel("Amber")
 	blue.SetValueSilent(1)
 
-	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
+	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
 		tint := [4]uint8{46, 102, 171, 255}
 		if amber.Value != 0 {
 			tint = [4]uint8{188, 115, 32, 255}
 		}
 
-		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), tint)
+		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint)
 		rd.TextIn(r, "Software preview", [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
 	}})
 

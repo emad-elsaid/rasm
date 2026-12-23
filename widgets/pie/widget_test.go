@@ -50,10 +50,10 @@ func TestOpenPie(t *testing.T) {
 		pie,
 		3,
 	)
-	require.Less(t, rW.Xmin+rW.W()/2, int(pie.cx))
-	require.Greater(t, rE.Xmin+rE.W()/2, int(pie.cx))
-	require.Greater(t, rS.Ymin+rS.H()/2, int(pie.cy))
-	require.Less(t, rN.Ymin+rN.H()/2, int(pie.cy))
+	require.Less(t, rW.Min.X+rW.Dx()/2, int(pie.cx))
+	require.Greater(t, rE.Min.X+rE.Dx()/2, int(pie.cx))
+	require.Greater(t, rS.Min.Y+rS.Dy()/2, int(pie.cy))
+	require.Less(t, rN.Min.Y+rN.Dy()/2, int(pie.cy))
 
 	// moving east selects the East item by direction
 	ctx.Motion(int(pie.cx)+60, int(pie.cy), 0)

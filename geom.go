@@ -2,6 +2,8 @@
 
 package rasm
 
+import "image"
+
 // Geom stores a child's pack, grid or place layout settings.
 type Geom struct {
 	Region                     *Region
@@ -17,7 +19,7 @@ type Geom struct {
 	Width, Height              float32
 	Relwidth, Relheight        float32
 	HasWidth, HasHeight        bool
-	Reqw, Reqh                 int
+	Reqw, Reqh                 float32
 	HasClip                    bool
-	Clip                       [4]int
+	Clip                       image.Rectangle
 }

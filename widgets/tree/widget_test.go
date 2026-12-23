@@ -7,10 +7,10 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/stretchr/testify/require"
@@ -39,16 +39,16 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, 8, tr.Rows)
 	require.True(t, tr.data.guides)
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
-	require.Equal(t, core.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
+	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
 	_, h := rasm.Natural(tr, rd)
-	require.Equal(t, 8*tr.RowHeight()+2*list.Pad(), h)
+	require.InDelta(t, 8*tr.RowHeight()+2*list.Pad(), h, 0)
 
 	tr.SetRowHeight(24)
 	require.Equal(t, 24, tr.RowHeight())
 
 	_, h = rasm.Natural(tr, rd)
-	require.Equal(t, 8*24+2*list.Pad(), h)
+	require.InDelta(t, 8*24+2*list.Pad(), h, 0)
 
 	tr.SetIndent(22)
 	require.Equal(t, 22, treeIndent(tr))
@@ -62,7 +62,7 @@ func TestTreeIndent(t *testing.T) {
 	tr.SetRowHeight(0)
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
 	tr.SetIndent(mathNaN())
-	require.Equal(t, core.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
+	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 }
 
 func mathNaN() float64 {
@@ -286,9 +286,9 @@ func TestNode_Toggle(t *testing.T) {
 
 		// the row label starts past the indent; a values column follows
 		rect := RowRect(tr, 0)
-		require.Equal(t, tr.X+list.Pad(), rect.Xmin)
-		require.Equal(t, tr.RowY(0), rect.Ymin)
-		require.Equal(t, tr.RowHeight(), rect.H())
+		require.Equal(t, tr.X+list.Pad(), rect.Min.X)
+		require.Equal(t, tr.RowY(0), rect.Min.Y)
+		require.Equal(t, tr.RowHeight(), rect.Dy())
 		require.Equal(t, rasm.Unit(), tr.HeaderHeight())
 		require.Equal(t, tr.RowY(0), tr.Y+tr.Top())
 

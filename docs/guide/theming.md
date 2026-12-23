@@ -36,17 +36,17 @@ accent := th.PanelHeader
 ## Custom themes
 
 ```go
-registry := rasm.NewThemeRegistry()
+registry := theme.NewRegistry()
 if err := registry.LoadFile("themes.json"); err != nil {
 	log.Fatal(err)
 }
-if !registry.Apply(ctx, "Studio") {
+if !ctx.ApplyTheme(registry, "Studio") {
 	log.Fatal("unknown theme")
 }
 ```
 
-`Apply` copies the palette and selects its font and shadow settings.
-After reloading the file, call `Apply` again for each window you want to update.
+`ApplyTheme` copies the palette and selects its font and shadow settings.
+After reloading the file, call `ApplyTheme` again for each window you want to update.
 Use `ctx.ThemeColor` and `ctx.ThemeNum` to read custom keys.
 
 ## Colors

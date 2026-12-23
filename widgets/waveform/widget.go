@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Waveform displays one audio channel with an optional playhead.
@@ -43,8 +43,8 @@ func (*Waveform) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves sixteen by four layout units.
-func (*Waveform) Measure(rd *rasm.Renderer) (int, int) {
-	return 16 * rd.Unit(), 4 * rd.Unit()
+func (*Waveform) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 16 * rd.LayoutUnit(), 4 * rd.LayoutUnit()
 }
 
 // SetSamples copies the channel, clipping to [-1,1] and replacing NaN with silence.
@@ -55,7 +55,7 @@ func (w *Waveform) SetSamples(samples []float32) {
 			v = 0
 		}
 
-		w.samples[i] = core.ClampF(v, -1, 1)
+		w.samples[i] = scalar.ClampF(v, -1, 1)
 	}
 
 	w.width = 0
@@ -131,7 +131,7 @@ func (w *Waveform) Draw(rd *rasm.Renderer) {
 }
 
 func (w *Waveform) trace(rd *rasm.Renderer) {
-	first, last := max(0, rd.Clip[0]-w.X-1), min(w.W, rd.Clip[2]-w.X)
+	first, last := max(0, rd.Clip.Min.X-w.X-1), min(w.W, rd.Clip.Max.X-w.X)
 	if first >= last {
 		return
 	}

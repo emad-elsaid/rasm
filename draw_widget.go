@@ -2,7 +2,11 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/core"
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 // WidgetKind selects the standalone widget drawing routine.
 type WidgetKind int
@@ -83,15 +87,15 @@ func wsState(ws int) int {
 }
 
 // wdRect rounds both endpoints of a floating-point rectangle.
-func wdRect(f [4]float32) Rect {
-	x0 := core.IRound(f[0])
-	y0 := core.IRound(f[1])
+func wdRect(f [4]float32) image.Rectangle {
+	x0 := scalar.IRound(f[0])
+	y0 := scalar.IRound(f[1])
 
-	return Rect{x0, y0, core.IRound(f[0] + f[2]), core.IRound(f[1] + f[3])}
+	return image.Rectangle{Min: image.Pt(x0, y0), Max: image.Pt(scalar.IRound(f[0]+f[2]), scalar.IRound(f[1]+f[3]))}
 }
 
 // wdOwnTextRect returns the bounds used by wdTextAt.
-func wdOwnTextRect(w *WidgetSpec, fallback Rect) Rect {
+func wdOwnTextRect(w *WidgetSpec, fallback image.Rectangle) image.Rectangle {
 	if w.TextRect[2] > 0 {
 		return wdRect(w.TextRect)
 	}

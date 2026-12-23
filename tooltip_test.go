@@ -5,6 +5,7 @@
 package rasm
 
 import (
+	"image"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,18 +28,18 @@ func TestContext_OpenPopupTooltip(t *testing.T) {
 
 	ctx.FullDirty = false
 	ctx.tip.shown = true
-	ctx.tip.rect = R(100, 100, 50, 20)
+	ctx.tip.rect = Pixels(100, 100, 50, 20)
 
 	// Hiding the tooltip includes a 12-pixel shadow margin on each side.
 	ctx.Dirty = nil
 	ctx.HideTooltip()
-	require.Equal(t, []Rect{R(88, 88, 74, 44)}, ctx.Dirty)
+	require.Equal(t, []image.Rectangle{Pixels(88, 88, 74, 44)}, ctx.Dirty)
 
 	// Opening a popup invalidates only the tooltip rectangle.
 	ctx.tip.shown = true
 	ctx.Dirty = nil
 	ctx.openPopupTooltip()
-	require.Equal(t, []Rect{R(100, 100, 50, 20)}, ctx.Dirty)
+	require.Equal(t, []image.Rectangle{Pixels(100, 100, 50, 20)}, ctx.Dirty)
 }
 
 func TestTooltipRect(t *testing.T) {
@@ -69,14 +70,14 @@ func TestTooltipRect(t *testing.T) {
 		node.Desc = "Short tip"
 
 		r := TooltipRect(ctx)
-		require.Positive(t, r.W())
-		require.Positive(t, r.H())
+		require.Positive(t, r.Dx())
+		require.Positive(t, r.Dy())
 
 		mx, my := int(5*ctx.Scale()), int(7*ctx.Scale())
-		require.GreaterOrEqual(t, r.Xmin, mx)
-		require.GreaterOrEqual(t, r.Ymin, my)
-		require.LessOrEqual(t, r.Xmax, ctx.WinW-mx)
-		require.LessOrEqual(t, r.Ymax, ctx.WinH-my)
+		require.GreaterOrEqual(t, r.Min.X, mx)
+		require.GreaterOrEqual(t, r.Min.Y, my)
+		require.LessOrEqual(t, r.Max.X, ctx.WinW-mx)
+		require.LessOrEqual(t, r.Max.Y, ctx.WinH-my)
 
 		// a newline adds the 0.3 line spacer after the first paragraph
 		node.Desc = "one\ntwo"
@@ -94,13 +95,14 @@ func TestTooltipRect(t *testing.T) {
 		ctx.tip.x = ctx.WinW / 2
 
 		r := TooltipRect(ctx)
-		require.Equal(t, ctx.WinH-7, r.Ymax)
+		require.Equal(t, ctx.WinH-7, r.Max.Y)
 
-		ctx.tip.y = r.Ymax
+		ctx.tip.y = r.Max.Y
 		require.Equal(t, r, TooltipRect(ctx))
 
 		ctx.tip.y--
-		r.Translate(0, -int(3*CtxRenderer(ctx).LineHeight()))
+
+		r = r.Sub(image.Pt(0, int(3*CtxRenderer(ctx).LineHeight())))
 		require.Equal(t, r, TooltipRect(ctx))
 	})
 }

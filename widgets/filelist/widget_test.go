@@ -16,12 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/rename"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
-	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,6 +31,8 @@ func TestFilelist_Key(t *testing.T) {
 
 	w.RenameRow = 3
 	require.Equal(t, 3, w.RenameRow)
+
+	w.Browser().OnNavigate = func(bool) { t.Fatal("standalone list navigated") }
 
 	for _, k := range filelist.KeymapTable() {
 		require.Zero(t, w.Key(&rasm.InputEvent{Keysym: k.Keysym, Mods: k.Mods}), k.Keysym)
@@ -221,20 +219,21 @@ func TestBrowser_CreateFolder(t *testing.T) {
 		w.SetMultiple(true)
 		f.ClickSelect(1, 0)
 		f.ClickSelect(2, rasm.Ctrl)
-		f.Submit()
+		w.Execute()
 
-		require.Equal(t, filelist.FBStateChosen, f.State)
-		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.Result)
-		require.Equal(t, f.Result[0], w.Path())
+		require.Equal(t, filebrowser.FBStateChosen, w.State())
+		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, w.Result())
+
+		require.Equal(t, w.Result()[0], w.Path())
 	})
 
 	t.Run("execute missing file", func(t *testing.T) {
 		dir := t.TempDir()
-		_, f := newTestBrowser(t, dir)
+		w, f := newTestBrowser(t, dir)
 
-		f.Fname.Text = "nope.txt"
-		f.Submit()
-		require.Equal(t, filelist.FBStateBrowsing, f.State)
+		w.SetFile("nope.txt")
+		w.Execute()
+		require.Equal(t, filebrowser.FBStateBrowsing, w.State())
 		require.Contains(t, f.Err, "File not found")
 	})
 }
@@ -279,11 +278,11 @@ func TestBrowser_Keymap(t *testing.T) {
 		a := filepath.Join(dir, "a")
 		writeFile(t, a, 1, time.Now())
 
-		_, f := newTestBrowser(t, dir)
+		w, f := newTestBrowser(t, dir)
 		f.ClickSelect(visIndex(f, "a"), 0)
 		press(f, "Delete")
 
-		f.Fname.Text += "x"
+		w.SetFile("ax")
 		press(f, "Delete")
 		require.FileExists(t, a)
 		press(f, "Delete")
@@ -453,20 +452,6 @@ func TestRenameTo(t *testing.T) {
 	})
 }
 
-func TestBrowser_UpdateExec(t *testing.T) {
-	dir := t.TempDir()
-	other := t.TempDir()
-	existing := filepath.Join(other, "x.txt")
-	writeFile(t, existing, 1, time.Now())
-
-	n, f := newTestBrowser(t, dir)
-	n.SetMode(filebrowser.FBModeSave)
-
-	f.Fname.Text = existing
-	f.UpdateExec()
-	require.Equal(t, "Overwrite", f.BExec.Text)
-}
-
 func TestBrowser_Rename(t *testing.T) {
 	t.Run("FBRenameRefusesBadNames", func(t *testing.T) {
 		dir := t.TempDir()
@@ -513,9 +498,6 @@ func newBareBrowser(dir string) *filelist.Browser {
 	f := list.Browser()
 
 	f.Dir = dir
-	f.Fname = text.New("", "", text.Opt{})
-	f.BExec = button.New("", button.Opt{})
-	f.BExec.Text = "Open"
 
 	f.ReadDir()
 	f.FilterSort()
@@ -615,14 +597,13 @@ func TestBrowser_FilterSort(t *testing.T) {
 		require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 		t.Run("hidden", func(t *testing.T) {
-			f.BHidden = toggle.New("", false, toggle.Opt{})
-			f.BHidden.Value = 1
+			f.Hidden = true
 			f.FilterSort()
 			require.Equal(t, 6, f.VisibleCount())
 			require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
 				visibleNames(f))
 
-			f.BHidden = nil
+			f.Hidden = false
 			f.FilterSort()
 		})
 
@@ -661,11 +642,11 @@ func TestBrowser_FilterSort(t *testing.T) {
 		})
 
 		t.Run("directory mode", func(t *testing.T) {
-			f.Mode = filelist.FBModeDirectory
+			f.DirectoriesOnly = true
 			f.FilterSort()
 			require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
 
-			f.Mode = filelist.FBModeOpen
+			f.DirectoriesOnly = false
 			f.FilterSort()
 		})
 
@@ -789,15 +770,14 @@ func TestGlobMatch(t *testing.T) {
 
 		f := newBareBrowser(dir)
 
-		f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
 		f.FiltersSet([]string{"Scripts\t.py", "Text\t.txt .md"})
-		require.Equal(t, []string{"Scripts", "Text"}, f.FilterDD.Items)
+		require.Equal(t, []string{"Scripts", "Text"}, []string{f.Filters[0].Label, f.Filters[1].Label})
 
-		f.FilterDD.Value = 1
+		f.Filter = 1
 		f.FilterSort()
 		require.Equal(t, []string{"..", "a.txt"}, visibleNames(f))
 
-		f.FilterDD.Value = 0
+		f.Filter = 0
 		f.FilterSort()
 		require.Equal(t, []string{"..", "b.py"}, visibleNames(f))
 	})
@@ -820,7 +800,6 @@ func TestBrowser_ClickSelect(t *testing.T) {
 	require.False(t, f.VisEntry(2).Sel)
 	require.Equal(t, 1, f.Active)
 	require.Equal(t, 1, f.Anchor)
-	require.Equal(t, "a", f.Fname.Text)
 
 	f.ClickSelect(2, rasm.Ctrl)
 	require.True(t, f.VisEntry(1).Sel)
@@ -1187,4 +1166,38 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, orig, string(got))
 	})
+}
+
+func TestStrcasecmpNatural(t *testing.T) {
+	// digit runs compare numerically: file2 < file10
+	require.Negative(t, filelist.StrcasecmpNatural("file2", "file10"))
+	require.Positive(t, filelist.StrcasecmpNatural("file10", "file2"))
+	// Break case-insensitive ties by byte order, uppercase first.
+	require.Negative(t, filelist.StrcasecmpNatural("Cube.001", "cube.001"))
+	// more leading zeros sort after, as the tie breaker
+	require.Positive(t, filelist.StrcasecmpNatural("a01b", "a1b"))
+	require.Negative(t, filelist.StrcasecmpNatural("a1b", "a01b"))
+	// "foo.bar" comes before "foo 1.bar"
+	require.Negative(t, filelist.StrcasecmpNatural("foo.bar", "foo 1.bar"))
+	// case-only difference falls back to plain comparison
+	require.Negative(t, filelist.StrcasecmpNatural("ABC", "abc"))
+	// a shorter prefix sorts in front
+	require.Negative(t, filelist.StrcasecmpNatural("foo", "foo 1.bar"))
+	require.Positive(t, filelist.StrcasecmpNatural("foo\x00z", "foo\x00a"))
+}
+
+func TestStrFormatByteUnit(t *testing.T) {
+	require.Equal(t, "0 B", filelist.StrFormatByteUnit(0, true))
+	require.Equal(t, "999 B", filelist.StrFormatByteUnit(999, false))
+	// With zero decimals, 1.5 rounds to 2.
+	require.Equal(t, "2 KiB", filelist.StrFormatByteUnit(1536, false))
+	require.Equal(t, "2 KB", filelist.StrFormatByteUnit(1500, true))
+	// one decimal is kept even when the fraction is zero
+	require.Equal(t, "2.0 MiB", filelist.StrFormatByteUnit(2*1024*1024, false))
+	require.Equal(t, "2.5 MiB", filelist.StrFormatByteUnit(2621440, false))
+	// fractions are stripped to the shortest form
+	require.Equal(t, "1.5 GiB", filelist.StrFormatByteUnit(int64(1.5*1024*1024*1024), false))
+	require.Equal(t, "1.0 TiB", filelist.StrFormatByteUnit(1024*1024*1024*1024, false))
+	require.Equal(t, "-1.0 MiB", filelist.StrFormatByteUnit(-1024*1024, false))
+	require.Equal(t, "-1 KiB", filelist.StrFormatByteUnit(-1024, false))
 }

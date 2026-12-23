@@ -18,7 +18,7 @@ Each area accepts only one region of each type.
 | `MaxSize` | `*int` | Maximum region size. |
 | `OnResize` | `func(int, bool)` | Called with size and hidden state. |
 
-Use `screen.ApplyRegion(child, screen.RegionOpts{...})` for each region passed to `area.New`. Pointer options distinguish an unset value from false or zero.
+Use `area.ApplyRegion(child, area.RegionOpts{...})` for each region passed to `area.New`. Pointer options distinguish an unset value from false or zero.
 
 ## Examples
 

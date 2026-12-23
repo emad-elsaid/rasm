@@ -4,15 +4,16 @@ package rasm
 
 import (
 	"errors"
+	"image"
 	"math"
 	"slices"
 	"strings"
 
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
@@ -24,7 +25,7 @@ type Renderer struct {
 	epoch    *LayoutEpoch
 	icons    icons.Cache
 
-	Clip [4]int // current clip (x0, y0, x1, y1)
+	Clip image.Rectangle
 
 	TextScale    float32 // Node font scale.
 	ViewScale    float32 // local pixels per unit in a zoomable view; zero uses the context scale
@@ -35,7 +36,7 @@ type Renderer struct {
 	text        *gpu.TextResources
 	measureText func(string, int, float32, string) (float32, bool)
 
-	stack      [][4]int
+	stack      []image.Rectangle
 	clipPeak   int
 	frameStack []*Renderer
 	lastFrame  *gpu.Raster
@@ -115,7 +116,7 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 
 	rd.measureText = r.MeasureTextFunc()
 	rd.stack = rd.stack[:0]
-	rd.Clip = [4]int{0, 0, w, h}
+	rd.Clip = image.Rect(0, 0, w, h)
 	rd.clipApply()
 }
 
@@ -134,7 +135,7 @@ func (rd *Renderer) EndFrame() {
 // ClipReset clears the clip stack and restores the full drawing area.
 func (rd *Renderer) ClipReset(w, h int) {
 	rd.stack = rd.stack[:0]
-	rd.Clip = [4]int{0, 0, w, h}
+	rd.Clip = image.Rect(0, 0, w, h)
 	rd.clipApply()
 }
 
@@ -143,17 +144,7 @@ func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.stack = append(rd.stack, rd.Clip)
 	rd.clipPeak = max(rd.clipPeak, len(rd.stack))
 
-	c := &rd.Clip
-
-	c[0] = max(c[0], x)
-	c[1] = max(c[1], y)
-	c[2] = min(c[2], x+w)
-	c[3] = min(c[3], y+h)
-
-	if c[2] <= c[0] || c[3] <= c[1] {
-		c[0], c[1], c[2], c[3] = -10, -10, -9, -9
-	}
-
+	rd.Clip = rd.Clip.Intersect(Pixels(x, y, w, h))
 	rd.clipApply()
 }
 
@@ -168,10 +159,8 @@ func (rd *Renderer) ClipPop() {
 }
 
 // ClipVisible reports whether r overlaps the current clip.
-func (rd *Renderer) ClipVisible(r Rect) bool {
-	c := &rd.Clip
-
-	return r.Xmax > c[0] && r.Xmin < c[2] && r.Ymax > c[1] && r.Ymin < c[3]
+func (rd *Renderer) ClipVisible(r image.Rectangle) bool {
+	return rd.Clip.Overlaps(r)
 }
 
 // Fill paints a rectangle with an RGBA byte color.
@@ -201,7 +190,7 @@ func (rd *Renderer) FontSize() float32 {
 
 	points := rd.Ctx.FontSizePoints()
 
-	return core.FloorF(points*rd.Scale()*ts + 0.5)
+	return scalar.FloorF(points*rd.Scale()*ts + 0.5)
 }
 
 // FontFamily returns the context's selected family or the shared default.
@@ -225,12 +214,12 @@ func (rd *Renderer) TextShadow() bool {
 
 // LineHeight returns the line spacing in pixels.
 func (rd *Renderer) LineHeight() float32 {
-	return core.FloorF(rd.FontSize()*1.45 + 0.5)
+	return scalar.FloorF(rd.FontSize()*1.45 + 0.5)
 }
 
 // TextBaseline places the baseline 0.36 em below the vertical center of r.
-func (rd *Renderer) TextBaseline(r Rect) float32 {
-	return float32(r.Ymin) + float32(r.H())*0.5 + rd.FontSize()*0.36
+func (rd *Renderer) TextBaseline(r image.Rectangle) float32 {
+	return float32(r.Min.Y) + float32(r.Dy())*0.5 + rd.FontSize()*0.36
 }
 
 // TextResources returns the renderer's font registry and caches, private by default.
@@ -274,12 +263,12 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 }
 
 // TextIn draws aligned text with an ellipsis if needed and returns the drawn width.
-func (rd *Renderer) TextIn(r Rect, s string, color [4]uint8, align int, bold bool) float32 {
+func (rd *Renderer) TextIn(r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32 {
 	return rd.TextInPad(r, s, color, align, bold, rd.Pad())
 }
 
 // TextInPad draws aligned text with explicit padding; a negative pad uses the default.
-func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) float32 {
+func (rd *Renderer) TextInPad(r image.Rectangle, s string, color [4]uint8, align int, bold bool, pad int) float32 {
 	if s == "" {
 		return 0
 	}
@@ -292,7 +281,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		return rd.textLines(r, s, color, align, bold, pad)
 	}
 
-	avail := float32(r.W() - 2*pad)
+	avail := float32(r.Dx() - 2*pad)
 	drawn, ell := rd.fitWithEllipsis(s, avail, bold)
 	prefix := drawn
 
@@ -306,15 +295,15 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 
 	switch align {
 	case AlignLeft:
-		x = float32(r.Xmin + pad)
+		x = float32(r.Min.X + pad)
 	case AlignRight:
-		x = float32(r.Xmax-pad) - tw
+		x = float32(r.Max.X-pad) - tw
 	default:
-		x = float32(r.Xmin) + (float32(r.W())-tw)*0.5
+		x = float32(r.Min.X) + (float32(r.Dx())-tw)*0.5
 	}
 
 	base := rd.TextBaseline(r)
-	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 	rd.TextOut(x, base, drawn, color, bold)
 
 	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(prefix) {
@@ -333,8 +322,8 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 // TextOut draws the shadow and text at whole-pixel coordinates without fitting to a box.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
 	family, flags := rd.FontFamily(), rd.textFlags(bold)
-	px := core.FloorF(x + 0.5)
-	py := core.FloorF(baseline + 0.5)
+	px := scalar.FloorF(x + 0.5)
+	py := scalar.FloorF(baseline + 0.5)
 	c := RGBA(color)
 	// Both shadow styles use filtering.
 	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
@@ -356,9 +345,9 @@ func (rd *Renderer) ContentWidth(s string, icon icons.Icon, bold bool) float32 {
 	}
 
 	if !icon.IsZero() {
-		w += float32(rd.IconSize())
+		w += 16 * rd.Scale()
 		if s != "" {
-			w += 0.25 * float32(rd.Unit())
+			w += 0.25 * rd.LayoutUnit()
 		}
 	}
 
@@ -377,7 +366,7 @@ func (rd *Renderer) OutlineRect(n *Base) {
 }
 
 // WidgetBut draws a button background, omitting idle flat buttons.
-func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
+func (rd *Renderer) WidgetBut(w *WCol, rect image.Rectangle, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 
@@ -393,7 +382,7 @@ func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 }
 
 // WidgetNumbut draws a number field and trims rect for its text.
-func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
+func (rd *Renderer) WidgetNumbut(w *WCol, rect *image.Rectangle, state, corners int) {
 	rad := rd.WidgetRadius(w)
 	if state&STSelect != 0 {
 		swapShade(w)
@@ -412,16 +401,16 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 	rd.widgetbaseDraw(&wtb, w)
 
 	if state&STTextInput == 0 {
-		textPadding := int(numButPaddingFactor * float32(rect.H()))
+		textPadding := int(numButPaddingFactor * float32(rect.Dy()))
 
-		rect.Xmin += textPadding
+		rect.Min.X += textPadding
 
-		rect.Xmax -= textPadding
+		rect.Max.X -= textPadding
 	}
 }
 
 // WidgetNumslider draws a slider filled to factor and trims rect for its text.
-func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, factor float32) {
+func (rd *Renderer) WidgetNumslider(w *WCol, rect *image.Rectangle, state, corners int, factor float32) {
 	wtb := rd.newWidgetBase()
 	rad := rd.WidgetRadius(w)
 	roundBoxEdges(rd, &wtb, corners, *rect, rad)
@@ -450,16 +439,16 @@ func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, fac
 	rd.widgetbaseDraw(&wtb, w)
 
 	if state&STTextInput == 0 {
-		textPadding := int(numButPaddingFactor * float32(rect.H()))
+		textPadding := int(numButPaddingFactor * float32(rect.Dy()))
 
-		rect.Xmax -= textPadding
+		rect.Max.X -= textPadding
 
-		rect.Xmin += textPadding
+		rect.Min.X += textPadding
 	}
 }
 
 // WidgetTextbut draws a text field background with selection shading.
-func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
+func (rd *Renderer) WidgetTextbut(w *WCol, rect image.Rectangle, state, corners int) {
 	if state&STSelect != 0 {
 		swapShade(w)
 	}
@@ -472,7 +461,7 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 }
 
 // WidgetMenubut draws a menu button and trims rect to leave room for the arrows.
-func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
+func (rd *Renderer) WidgetMenubut(w *WCol, rect *image.Rectangle, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, *rect, rd.WidgetRadius(w))
 
@@ -485,16 +474,16 @@ func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
 	rd.widgetbaseDraw(&wtb, w)
 
 	// text space, arrows are about 0.6 height of button
-	rect.Xmax -= (6 * rect.H()) / 10
+	rect.Max.X -= (6 * rect.Dy()) / 10
 }
 
 // WidgetOptionbut draws a checkbox and moves the left edge of rect past it.
-func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
-	rd.WidgetCheck(w, rect, state, float32(core.Btoi(state&STSelect != 0)))
+func (rd *Renderer) WidgetOptionbut(w *WCol, rect *image.Rectangle, state int) {
+	rd.WidgetCheck(w, rect, state, float32(scalar.Btoi(state&STSelect != 0)))
 }
 
 // WidgetCheck draws an option box with a checkmark scaled from zero to one.
-func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
+func (rd *Renderer) WidgetCheck(w *WCol, rect *image.Rectangle, state int, check float32) {
 	rt, textX := rd.optionRect(*rect)
 	wtb := rd.newWidgetBase()
 
@@ -502,7 +491,7 @@ func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 		w.Inner = colorBlendV4V4V4(w.Inner, w.InnerSel, 0.75)
 	}
 
-	rad := w.Roundness * float32(rt.H())
+	rad := w.Roundness * float32(rt.Dy())
 	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
 
 	if state&STIndeterminate != 0 {
@@ -511,7 +500,7 @@ func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 		wtb.tria1 = checkmarkTrias(rt)
 		if check < 1 {
 			mark := &wtb.tria1
-			cx, cy := float32(rt.Xmin+rt.Xmax)/2, float32(rt.Ymin+rt.Ymax)/2
+			cx, cy := float32(rt.Min.X+rt.Max.X)/2, float32(rt.Min.Y+rt.Max.Y)/2
 
 			for i := range mark.npoly {
 				for j := range mark.nv[i] {
@@ -525,11 +514,11 @@ func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 
 	rd.widgetbaseDraw(&wtb, w)
 
-	rect.Xmin = textX
+	rect.Min.X = textX
 }
 
 // WidgetPulldownbut draws the hover highlight for a pulldown button.
-func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
+func (rd *Renderer) WidgetPulldownbut(w *WCol, rect image.Rectangle, state, corners int) {
 	if state&STHover != 0 {
 		w.Inner = w.InnerSel
 		copy(w.Text[:3], w.TextSel[:3])
@@ -541,19 +530,19 @@ func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 }
 
 // WidgetMenuItemBut draws a menu row and insets rect for its contents.
-func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
+func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *image.Rectangle) {
 	wtb := rd.newWidgetBase()
 	padding := int(0.125 * float32(rd.Unit()))
 
-	rect.Xmin += padding
+	rect.Min.X += padding
 
-	rect.Xmax -= padding
+	rect.Max.X -= padding
 	roundBoxEdges(rd, &wtb, CnrAll, *rect, rd.WidgetRadius(w))
 	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetListItemBut draws a list row with hover and selection shading.
-func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
+func (rd *Renderer) WidgetListItemBut(w *WCol, rect image.Rectangle, state int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, CnrAll, rect, rd.WidgetRadius(w))
 	listHover(w, state)
@@ -561,7 +550,7 @@ func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 }
 
 // ListItem paints a transitioning row and returns its current text color.
-func (rd *Renderer) ListItem(key any, rect Rect, state int) [4]uint8 {
+func (rd *Renderer) ListItem(key any, rect image.Rectangle, state int) [4]uint8 {
 	w := WidgetState(&rd.Theme.ListItem, state&STSelect)
 	listHover(&w, state)
 
@@ -580,7 +569,7 @@ func (rd *Renderer) ListItem(key any, rect Rect, state int) [4]uint8 {
 }
 
 // WidgetBox draws a box using the theme fill unless color supplies a nontransparent override.
-func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) {
+func (rd *Renderer) WidgetBox(w *WCol, rect image.Rectangle, corners int, color *[4]uint8) {
 	wtb := rd.newWidgetBase()
 	wc := *w
 
@@ -593,13 +582,13 @@ func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) 
 }
 
 // WidgetProgress draws a progress bar with factor clamped to [0, 1].
-func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float32) {
+func (rd *Renderer) WidgetProgress(w *WCol, rect image.Rectangle, corners int, factor float32) {
 	rad := rd.WidgetRadius(w)
-	width := core.ClampF(factor, 0, 1) * float32(rect.W())
+	width := scalar.ClampF(factor, 0, 1) * float32(rect.Dx())
 
 	barRect := rect
 
-	barRect.Xmax = rect.Xmin + int(max(width, rad))
+	barRect.Max.X = rect.Min.X + int(max(width, rad))
 
 	track := rd.newWidgetBase()
 	roundBoxEdges(rd, &track, corners, rect, rad)
@@ -614,7 +603,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 }
 
 // WidgetSwatch draws a color over a checkerboard when the color is translucent.
-func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [4]float32) {
+func (rd *Renderer) WidgetSwatch(w *WCol, rect image.Rectangle, state, corners int, colIn [4]float32) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 
@@ -630,13 +619,13 @@ func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [
 }
 
 // WidgetScroll draws a scrollbar track and thumb, inferring orientation from rect.
-func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
+func (rd *Renderer) WidgetScroll(w *WCol, rect, slider image.Rectangle, pressed bool) {
 	wtb := rd.newWidgetBase()
-	horizontal := rect.W() > rect.H()
-	rad := w.Roundness * float32(rect.H())
+	horizontal := rect.Dx() > rect.Dy()
+	rad := w.Roundness * float32(rect.Dy())
 
 	if !horizontal {
-		rad = w.Roundness * float32(rect.W())
+		rad = w.Roundness * float32(rect.Dx())
 	}
 
 	wtb.p.ShadeHorizontal = !horizontal
@@ -647,7 +636,7 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	roundBoxEdges(rd, &wtb, CnrAll, rect, rad)
 	rd.widgetbaseDraw(&wtb, w)
 
-	if slider.W() < 2 || slider.H() < 2 {
+	if slider.Dx() < 2 || slider.Dy() < 2 {
 		return
 	}
 
@@ -676,47 +665,47 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 }
 
 // WidgetTab draws a tab background with the specified rounded corners.
-func (rd *Renderer) WidgetTab(w *WCol, rect Rect, state, corners int) {
+func (rd *Renderer) WidgetTab(w *WCol, rect image.Rectangle, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetMenuBack draws the themed menu background and shadow.
-func (rd *Renderer) WidgetMenuBack(rect Rect, corners int) {
+func (rd *Renderer) WidgetMenuBack(rect image.Rectangle, corners int) {
 	w := rd.Theme.MenuBack
 	f := rd.popupProgress(rd.Theme.Motion.Color)
-	inset := min(rect.H()/4, core.IRound((1-f)*rd.Scale()*3))
+	inset := min(rect.Dy()/4, scalar.IRound((1-f)*rd.Scale()*3))
 
-	rect.Ymin += inset
+	rect.Min.Y += inset
 
-	rect.Ymax -= inset
+	rect.Max.Y -= inset
 
 	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
 	rd.drawMenuBackground(&w, rect, corners)
 }
 
 // RevealMenu draws a menu from its anchor edge and returns the visible content bounds.
-func (rd *Renderer) RevealMenu(rect Rect, pl *PopupPlacement) Rect {
+func (rd *Renderer) RevealMenu(rect image.Rectangle, pl *PopupPlacement) image.Rectangle {
 	f := rd.popupProgress(rd.Theme.Motion.Expansion)
 	if f < 1 {
 		owner := rd.painting.Parent
-		dx := core.IRound(float32(rect.W()) * .85 * (1 - f))
-		dy := core.IRound(float32(rect.H()) * .85 * (1 - f))
+		dx := scalar.IRound(float32(rect.Dx()) * .85 * (1 - f))
+		dy := scalar.IRound(float32(rect.Dy()) * .85 * (1 - f))
 
 		switch {
 		case pl.SideX != PlaceNone:
-			if rect.Xmin < pl.SideX {
-				rect.Xmin += dx
+			if rect.Min.X < pl.SideX {
+				rect.Min.X += dx
 			} else {
-				rect.Xmax -= dx
+				rect.Max.X -= dx
 			}
-		case pl.AtY != PlaceNone && rect.Ymin < pl.AtY:
-			rect.Ymin += dy
-		case pl.AtY == PlaceNone && owner != nil && rect.Ymax <= owner.Y:
-			rect.Ymin += dy
+		case pl.AtY != PlaceNone && rect.Min.Y < pl.AtY:
+			rect.Min.Y += dy
+		case pl.AtY == PlaceNone && owner != nil && rect.Max.Y <= owner.Y:
+			rect.Min.Y += dy
 		default:
-			rect.Ymax -= dy
+			rect.Max.Y -= dy
 		}
 	}
 
@@ -729,7 +718,7 @@ func (rd *Renderer) RevealMenu(rect Rect, pl *PopupPlacement) Rect {
 }
 
 // WidgetTooltipBack draws the themed tooltip background and shadow.
-func (rd *Renderer) WidgetTooltipBack(rect Rect) {
+func (rd *Renderer) WidgetTooltipBack(rect image.Rectangle) {
 	rd.drawMenuBackground(&rd.Theme.Tooltip, rect, CnrAll)
 }
 
@@ -751,17 +740,17 @@ func (rd *Renderer) HTMLPolyline(pts [][2]float32, c [4]float32, width float32) 
 }
 
 // ShadowRect draws a soft shadow using the theme's menu shadow settings.
-func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
+func (rd *Renderer) ShadowRect(rect image.Rectangle, rad float32) {
 	px := rd.Px()
-	rd.R.Shadow(float32(rect.Xmin)+px, float32(rect.Ymin)+px,
-		float32(rect.W())-2*px, float32(rect.H())-2*px, rad,
+	rd.R.Shadow(float32(rect.Min.X)+px, float32(rect.Min.Y)+px,
+		float32(rect.Dx())-2*px, float32(rect.Dy())-2*px, rad,
 		float32(rd.Theme.MenuShadowWidth)*rd.Scale(), rd.Theme.MenuShadowFac)
 }
 
 // Checker draws a scaled gray checkerboard with cells at least one pixel wide.
 func (rd *Renderer) Checker(x, y, w, h float32) {
 	dark, light := colorfield.Checker(false), colorfield.Checker(true)
-	cell := max(1, core.FloorF(colorfield.CheckerSize*rd.Scale()+0.5))
+	cell := max(1, scalar.FloorF(colorfield.CheckerSize*rd.Scale()+0.5))
 	rd.R.FillRect(x, y, w, h, dark)
 
 	right := min(x+w, float32(rd.R.Width()))
@@ -792,21 +781,21 @@ func (rd *Renderer) Checker(x, y, w, h float32) {
 }
 
 // DrawWidget returns the widget's text bounds and whether drawing proceeded.
-func (rd *Renderer) DrawWidget(spec *WidgetSpec) (Rect, bool) {
+func (rd *Renderer) DrawWidget(spec *WidgetSpec) (image.Rectangle, bool) {
 	if rd == nil || rd.R == nil || spec == nil {
-		return Rect{}, false
+		return image.Rectangle{}, false
 	}
 
 	if spec.Clip[2] > spec.Clip[0] {
-		x0 := int(core.FloorF(spec.Clip[0]))
-		y0 := int(core.FloorF(spec.Clip[1]))
+		x0 := int(scalar.FloorF(spec.Clip[0]))
+		y0 := int(scalar.FloorF(spec.Clip[1]))
 		rd.ClipPush(x0, y0, int(math.Ceil(float64(spec.Clip[2])))-x0, int(math.Ceil(float64(spec.Clip[3])))-y0)
 
 		defer rd.ClipPop()
 	}
 
-	if rd.Clip[2] <= rd.Clip[0] || rd.Clip[3] <= rd.Clip[1] {
-		return Rect{}, false
+	if rd.Clip.Empty() {
+		return image.Rectangle{}, false
 	}
 
 	return rd.wdDraw(spec), true
@@ -852,12 +841,12 @@ func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha
 		return
 	}
 
-	icon.DrawVector(rd.R, core.FloorF(cx-s*0.5+0.5), core.FloorF(cy-s*0.5+0.5), s, c)
+	icon.DrawVector(rd.R, scalar.FloorF(cx-s*0.5+0.5), scalar.FloorF(cy-s*0.5+0.5), s, c)
 }
 
 // DisclosureArrow rotates a right-facing indicator down as its item expands.
 func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4]uint8, alpha, size float32) {
-	f := rd.Tween(key, float32(core.Btoi(open)), rd.Theme.Motion.Expansion)
+	f := rd.Tween(key, float32(scalar.Btoi(open)), rd.Theme.Motion.Expansion)
 	if f == 0 || f == 1 {
 		name := icons.RightArrow()
 		if f == 1 {
@@ -939,7 +928,7 @@ func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 }
 
 // TextIcon draws a label with an optional icon, dimming the icon when disabled.
-func (rd *Renderer) TextIcon(r Rect, s string, icon icons.Icon, color [4]uint8, align int, enabled bool) {
+func (rd *Renderer) TextIcon(r image.Rectangle, s string, icon icons.Icon, color [4]uint8, align int, enabled bool) {
 	alpha := float32(1)
 	if !enabled {
 		alpha = 0.5
@@ -949,7 +938,7 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon icons.Icon, color [4]uint8, 
 }
 
 // ChoiceTextIcon dims idle toggle and enum icons without dimming their labels.
-func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon icons.Icon, color [4]uint8, align, state int) {
+func (rd *Renderer) ChoiceTextIcon(r image.Rectangle, s string, icon icons.Icon, color [4]uint8, align, state int) {
 	alpha := float32(1)
 	if state&STDisabled != 0 {
 		alpha = 0.5
@@ -1003,17 +992,17 @@ func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 
 	y := bottom - 6
 	w := min(rd.TextWidth(c.Text, bold), clipW-2)
-	rd.Fill(core.FloorF(x), y-1, w, 1, color)
+	rd.Fill(scalar.FloorF(x), y-1, w, 1, color)
 
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
 		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(core.FloorF(sx), y-2, min(sw, clipW-2), 2, color)
+		rd.Fill(scalar.FloorF(sx), y-2, min(sw, clipW-2), 2, color)
 	}
 }
 
 // DrawNodeImage draws the widget's image in r with the given opacity.
-func (rd *Renderer) DrawNodeImage(n *Base, r Rect, alpha float32) {
+func (rd *Renderer) DrawNodeImage(n *Base, r image.Rectangle, alpha float32) {
 	rd.nodeImageDraw(n, r, alpha)
 }
 
@@ -1023,7 +1012,7 @@ func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, al
 }
 
 // ScrollerDraw paints the track and thumb using the current theme and fade level.
-func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
+func (rd *Renderer) ScrollerDraw(track, thumb image.Rectangle, alpha int, pressed bool) {
 	alphaFac := (float32(alpha)/255.0)*(1.0-0.4) + 0.4
 	wc := rd.Theme.Scroll
 
@@ -1051,13 +1040,14 @@ func (rd *Renderer) Scale() float32 {
 	return 1
 }
 
-// Unit is the renderer-context equivalent of Unit.
-func (rd *Renderer) Unit() int {
-	scale := rd.Scale()
-	dpi := int(72*scale + 1e-4)
-	px := max(1, dpi/64)
+// LayoutUnit returns the widget height before pixel snapping.
+func (rd *Renderer) LayoutUnit() float32 {
+	return layoutUnit(rd.Scale())
+}
 
-	return core.IRound(18*(float32(dpi)/72)) + 2*px
+// Unit returns the pixel height for drawing a standard widget.
+func (rd *Renderer) Unit() int {
+	return unitForScale(rd.Scale())
 }
 
 // Px is the renderer-context equivalent of Px.
@@ -1067,14 +1057,19 @@ func (rd *Renderer) Px() float32 {
 	return float32(max(1, dpi/64))
 }
 
+// LayoutPad returns unrounded padding for measurement and placement.
+func (rd *Renderer) LayoutPad() float32 {
+	return 0.4 * rd.LayoutUnit()
+}
+
 // Pad is the renderer-context equivalent of Pad.
 func (rd *Renderer) Pad() int {
-	return int(core.FloorF(0.4*float32(rd.Unit()) + 0.5))
+	return int(scalar.FloorF(0.4*float32(rd.Unit()) + 0.5))
 }
 
 // IconSize is the renderer-context equivalent of IconSize.
 func (rd *Renderer) IconSize() int {
-	return core.IRound(16 * rd.Scale())
+	return scalar.IRound(16 * rd.Scale())
 }
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.
@@ -1083,13 +1078,13 @@ func (rd *Renderer) WidgetRadius(w *WCol) float32 {
 }
 
 // SpaceX returns horizontal widget spacing at this renderer's scale.
-func (rd *Renderer) SpaceX() int {
-	return core.IRound(8 * rd.Scale())
+func (rd *Renderer) SpaceX() float32 {
+	return 8 * rd.Scale()
 }
 
 // SpaceY returns vertical widget spacing at this renderer's scale.
-func (rd *Renderer) SpaceY() int {
-	return max(1, core.IRound(2*rd.Scale()))
+func (rd *Renderer) SpaceY() float32 {
+	return max(1, 2*rd.Scale())
 }
 
 // ThemeSnapshot returns the renderer context's immutable theme, or its theme
@@ -1107,12 +1102,17 @@ func (rd *Renderer) ThemeSnapshot() *Theme {
 }
 
 // Shader draws GLSL ES 3.00; the optional fallback fills top-down, straight-alpha RGBA bytes.
-func (rd *Renderer) Shader(rect Rect, source string, uniforms gpu.Uniforms, fallback ...func([]byte, int, int)) error {
-	if rd.R == nil || !rd.ClipVisible(rect) || rect.Xmax <= rect.Xmin || rect.Ymax <= rect.Ymin {
+func (rd *Renderer) Shader(
+	rect image.Rectangle,
+	source string,
+	uniforms gpu.Uniforms,
+	fallback ...func([]byte, int, int),
+) error {
+	if rd.R == nil || !rd.ClipVisible(rect) || rect.Empty() {
 		return nil
 	}
 
-	w, h := rect.W(), rect.H()
+	w, h := rect.Dx(), rect.Dy()
 	if w <= 0 || h <= 0 || w > (1<<26)/h {
 		return errors.New("rasm: shader target exceeds 64 megapixels")
 	}
@@ -1154,7 +1154,7 @@ func (rd *Renderer) Shader(rect Rect, source string, uniforms gpu.Uniforms, fall
 	s.image.W, s.image.H = w, h
 	s.image.PX = s.image.PX[:n]
 	imbuf.Premultiply(s.image.PX, rgba, n)
-	rd.R.DrawImage(float32(rect.Xmin), float32(rect.Ymin), float32(w), float32(h), &s.image, nil, 1, 0)
+	rd.R.DrawImage(float32(rect.Min.X), float32(rect.Min.Y), float32(w), float32(h), &s.image, nil, 1, 0)
 
 	return nil
 }
@@ -1165,13 +1165,20 @@ func (rd *Renderer) Device() gpu.Device {
 }
 
 // DrawTarget composites a retained GPU image in widget draw order with the current clip.
-func (rd *Renderer) DrawTarget(rect Rect, target gpu.Target) error {
+func (rd *Renderer) DrawTarget(rect image.Rectangle, target gpu.Target) error {
 	return rd.DrawTargetAlpha(rect, target, 1)
 }
 
 // DrawTargetAlpha draws a target with opacity in [0,1] without changing its pixels.
-func (rd *Renderer) DrawTargetAlpha(rect Rect, target gpu.Target, alpha float32) error {
-	return rd.R.DrawTarget(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), target, alpha)
+func (rd *Renderer) DrawTargetAlpha(rect image.Rectangle, target gpu.Target, alpha float32) error {
+	return rd.R.DrawTarget(
+		float32(rect.Min.X),
+		float32(rect.Min.Y),
+		float32(rect.Dx()),
+		float32(rect.Dy()),
+		target,
+		alpha,
+	)
 }
 
 // TeIndexAt returns the byte index nearest the given pixel position.
@@ -1211,9 +1218,9 @@ func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
 }
 
 // TeDraw draws the field's visible text, selection, IME composition and caret.
-func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
+func (rd *Renderer) TeDraw(te *TextEdit, rect *image.Rectangle, color [4]uint8) {
 	p := rd.Pad()
-	inner := max(1, float32(rect.W()-2*p))
+	inner := max(1, float32(rect.Dx()-2*p))
 	mask := te.maskString()
 	ime := &te.Ime
 	// an IME composition sits at the caret and the caret moves into it
@@ -1231,20 +1238,20 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		te.Scroll = caretPx
 	}
 
-	tx := float32(rect.Xmin+p) - te.Scroll
-	h := float32(rect.H())
-	rd.ClipPush(rect.Xmin+1, rect.Ymin, rect.W()-2, rect.H())
-	ime.SetAnchor(Rect{})
+	tx := float32(rect.Min.X+p) - te.Scroll
+	h := float32(rect.Dy())
+	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
+	ime.SetAnchor(image.Rectangle{})
 
 	if _, _, ok := te.selection(); ok {
 		ax := rd.maskedWidth(te.Text, te.Anchor, mask)
-		ime.SetAnchor(R(core.IRound(tx+ax), rect.Ymin, 1, rect.H()))
+		ime.SetAnchor(Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
 
 		m := 0.15 * h
-		rd.Fill(tx+min(ax, textPx), float32(rect.Ymin)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
+		rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
 	}
 
-	caret := core.ClampI(te.Caret, 0, len(te.Text))
+	caret := scalar.ClampI(te.Caret, 0, len(te.Text))
 
 	switch {
 	case len(ime.Text) > 0: // text before the caret, the composite, the text after it
@@ -1252,20 +1259,20 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
 		rd.TextOut(cx, rd.TextBaseline(*rect), ime.Text, color, false)
 		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
-		rd.ImeDrawUnderline(ime, cx, float32(rect.Ymax), float32(rect.W()), color, false)
+		rd.ImeDrawUnderline(ime, cx, float32(rect.Max.Y), float32(rect.Dx()), color, false)
 	case mask != "":
 		rd.TextOut(tx, rd.TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
 	default:
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:core.ClampI(te.Len, 0, len(te.Text))], color, false)
+		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
 
 	m := 0.2 * h
-	rd.Fill(core.FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, core.FloorF(0.1*float32(rd.Unit())+0.5)),
+	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	ImeSetCandidate(ime, int(core.FloorF(tx+caretPx))+5, rect.Ymax+1)
-	ImeSetCaret(ime, int(core.FloorF(tx+caretPx)), rect.Ymin,
-		int(core.FloorF(0.1*float32(rd.Unit())+0.5)), rect.H())
+	ImeSetCandidate(ime, int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
+	ImeSetCaret(ime, int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
+		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
 // Tween samples a visual at draw time, using a stable comparable key local to this widget.
@@ -1371,21 +1378,26 @@ func (rd *Renderer) currentFrame() *Renderer {
 
 // clipApply pushes the clip into the raster.
 func (rd *Renderer) clipApply() {
-	if rd.R != nil {
-		w := max(1, rd.Clip[2]-rd.Clip[0])
-		h := max(1, rd.Clip[3]-rd.Clip[1])
-		rd.R.SetClip(rd.Clip[0], rd.Clip[1], w, h)
+	if rd.R == nil {
+		return
 	}
+
+	c := rd.Clip
+	if c.Empty() {
+		c = image.Rect(-10, -10, -9, -9) // A zero-sized raster clip disables clipping.
+	}
+
+	rd.R.SetClip(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
 }
 
-func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold bool, pad int) float32 {
+func (rd *Renderer) textLines(r image.Rectangle, s string, color [4]uint8, align int, bold bool, pad int) float32 {
 	lines := 1 + strings.Count(s, "\n")
 	lh := rd.LineHeight()
-	y := float32(r.Ymin) + (float32(r.H())-float32(lines)*lh)*0.5
+	y := float32(r.Min.Y) + (float32(r.Dy())-float32(lines)*lh)*0.5
 	widest := float32(0)
 
 	for line := range strings.SplitSeq(s, "\n") {
-		lr := R(r.Xmin, int(y), r.W(), int(lh))
+		lr := Pixels(r.Min.X, int(y), r.Dx(), int(lh))
 		if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
 			widest = w
 		}
@@ -1488,7 +1500,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	// The theme's own options: a wider outline, corners kept square.
 	p.Corners &^= int(w.SquareCorners)
 	if w.BorderExtra != 0 {
-		width := core.ClampF(1+w.BorderExtra, 0, 16)
+		width := scalar.ClampF(1+w.BorderExtra, 0, 16)
 		if width > 0 {
 			p.Pixelsize = rd.Px() * width
 		} else {
@@ -1512,13 +1524,13 @@ func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *WCol) {
 	rd.widgetbaseDrawEx(wtb, w, nil, false)
 }
 
-func (rd *Renderer) numberZones(w WCol, rect Rect, state, corners int, rad float32) {
+func (rd *Renderer) numberZones(w WCol, rect image.Rectangle, state, corners int, rad float32) {
 	px := int(rd.Px())
-	width := min(rect.W()/3, int(float32(rect.H())*0.7))
+	width := min(rect.Dx()/3, int(float32(rect.Dy())*0.7))
 
 	copy(w.Item[:3], w.Text[:3])
 
-	draw := func(r Rect, mask int, radius float32, side byte, hover bool) {
+	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
 		zone := rd.newWidgetBase()
 
 		zone.drawOutline, zone.drawEmboss = false, false
@@ -1540,26 +1552,26 @@ func (rd *Renderer) numberZones(w WCol, rect Rect, state, corners int, rad float
 
 	left := rect
 
-	left.Xmax = rect.Xmin + width + px
+	left.Max.X = rect.Min.X + width + px
 	draw(left, corners&^(CnrTR|CnrBR), rad, 'l', state&STHoverLeft != 0)
 
 	right := rect
 
-	right.Xmin = rect.Xmax - width - px
+	right.Min.X = rect.Max.X - width - px
 	draw(right, corners&^(CnrTL|CnrBL), rad, 'r', state&STHoverRight != 0)
 
-	rect.Xmin += width - px
+	rect.Min.X += width - px
 
-	rect.Xmax -= width - px
+	rect.Max.X -= width - px
 	draw(rect, 0, 0, 0, state&(STHoverLeft|STHoverRight) == 0)
 }
 
-func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad float32) {
+func (rd *Renderer) sliderFill(w *WCol, rect image.Rectangle, corners int, factor, rad float32) {
 	factorDiscard := float32(1)
 
-	factor = core.ClampF(factor, 0, 1)
+	factor = scalar.ClampF(factor, 0, 1)
 
-	width := float32(rect.W())
+	width := float32(rect.Dx())
 	factorUI := factor * width
 	minWidth := 2 * rad
 
@@ -1569,11 +1581,11 @@ func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad floa
 	case factorUI > minWidth:
 		corners &^= CnrTR | CnrBR // left + middle
 
-		rect.Xmax = rect.Xmin + int(factorUI)
+		rect.Max.X = rect.Min.X + int(factorUI)
 	default:
 		corners &^= CnrTR | CnrBR // left part
 
-		rect.Xmax = rect.Xmin + int(minWidth)
+		rect.Max.X = rect.Min.X + int(minWidth)
 		factorDiscard = factorUI / minWidth
 	}
 
@@ -1583,24 +1595,24 @@ func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad floa
 	wtb.drawOutline, wtb.drawEmboss = false, false
 
 	// Keep only the left fraction of the rounded fill.
-	rd.ClipPush(rect.Xmin, rect.Ymin-1, int(math.Ceil(float64(float32(rect.W())*factorDiscard))), rect.H()+2)
+	rd.ClipPush(rect.Min.X, rect.Min.Y-1, int(math.Ceil(float64(float32(rect.Dx())*factorDiscard))), rect.Dy()+2)
 	rd.widgetbaseDraw(&wtb, w)
 	rd.ClipPop()
 }
 
-func (rd *Renderer) optionRect(rect Rect) (Rect, int) {
-	delta := int((float32(rect.H()) - 2*rd.Px()) / 6)
+func (rd *Renderer) optionRect(rect image.Rectangle) (image.Rectangle, int) {
+	delta := int((float32(rect.Dy()) - 2*rd.Px()) / 6)
 
-	rect.Xmax = rect.Xmin + rect.H() - 2*delta
+	rect.Max.X = rect.Min.X + rect.Dy() - 2*delta
 
-	rect.Ymin += delta
+	rect.Min.Y += delta
 
-	rect.Ymax -= delta
+	rect.Max.Y -= delta
 
-	return rect, rect.Xmax + int(float32(delta)*0.9)
+	return rect, rect.Max.X + int(float32(delta)*0.9)
 }
 
-func (rd *Renderer) drawMenuBackground(w *WCol, rect Rect, corners int) {
+func (rd *Renderer) drawMenuBackground(w *WCol, rect image.Rectangle, corners int) {
 	wtb := rd.newWidgetBase()
 	radius := rd.WidgetRadius(w)
 	rd.ShadowRect(rect, radius)
@@ -1628,7 +1640,7 @@ func (rd *Renderer) popupProgress(timing Transition) float32 {
 }
 
 // Narrow the margins when the text would otherwise exceed the available width.
-func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
+func (rd *Renderer) wdTextIn(r image.Rectangle, s string, color [4]uint8, align int) {
 	if s == "" {
 		return
 	}
@@ -1636,20 +1648,20 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	tw := rd.TextWidth(s, false)
 	pad := rd.Pad()
 
-	if tw+2*float32(pad) > float32(r.W()) {
-		pad = max(0, int(core.FloorF((float32(r.W())-tw)*0.5)))
+	if tw+2*float32(pad) > float32(r.Dx()) {
+		pad = max(0, int(scalar.FloorF((float32(r.Dx())-tw)*0.5)))
 	}
 
 	rd.TextInPad(r, s, color, align, false, pad)
 }
 
 // Place the label left and value right, centering either when it appears alone.
-func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
+func (rd *Renderer) wdNumberTexts(r image.Rectangle, label, val string, color [4]uint8) {
 	if label != "" && val != "" {
 		vw := rd.TextWidth(val, false)
 		lr := r
 
-		lr.Xmax = int(float32(r.Xmax) - vw - float32(rd.Pad()))
+		lr.Max.X = int(float32(r.Max.X) - vw - float32(rd.Pad()))
 		rd.TextIn(lr, label, color, AlignLeft, false)
 		rd.TextIn(r, val, color, AlignRight, false)
 
@@ -1664,7 +1676,7 @@ func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
 }
 
 // Center text vertically in TextRect or use the widget's placement when its width is nonpositive.
-func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]uint8, align int) {
+func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback image.Rectangle, s string, color [4]uint8, align int) {
 	if s == "" {
 		return
 	}
@@ -1694,7 +1706,7 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	rd.TextOut(x, rd.TextBaseline(tr), s, color, false)
 }
 
-func (rd *Renderer) wdDraw(w *WidgetSpec) Rect {
+func (rd *Renderer) wdDraw(w *WidgetSpec) image.Rectangle {
 	r := wdRect(w.Rect)
 	st := wsState(w.State)
 
@@ -1736,7 +1748,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec) Rect {
 	return r
 }
 
-func (rd *Renderer) wdButton(w *WidgetSpec, r Rect, st int) {
+func (rd *Renderer) wdButton(w *WidgetSpec, r image.Rectangle, st int) {
 	theme := &rd.Theme.Regular
 	if w.Kind == WidgetKindToggle {
 		theme = &rd.Theme.Toggle
@@ -1763,29 +1775,29 @@ func (rd *Renderer) wdButton(w *WidgetSpec, r Rect, st int) {
 		d = "hvlt"[dir]
 	}
 
-	size := 0.2*min(float32(r.W()), float32(r.H())) + 0.5
-	rd.Tria(float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5,
+	size := 0.2*min(float32(r.Dx()), float32(r.Dy())) + 0.5
+	rd.Tria(float32(r.Min.X)+float32(r.Dx())*0.5, float32(r.Min.Y)+float32(r.Dy())*0.5,
 		d, RGBA(tc), size)
 }
 
-func (rd *Renderer) wdOption(w *WidgetSpec, r Rect, st int) Rect {
+func (rd *Renderer) wdOption(w *WidgetSpec, r image.Rectangle, st int) image.Rectangle {
 	wc := WidgetState(&rd.Theme.Option, st)
 	if w.Kind == WidgetKindCheckbox {
 		rd.WidgetOptionbut(&wc, &r, st)
 	} else {
 		rt, textX := rd.optionRect(r)
 		wtb := rd.newWidgetBase()
-		roundBoxEdges(rd, &wtb, CnrAll, rt, 0.5*float32(rt.H()))
+		roundBoxEdges(rd, &wtb, CnrAll, rt, 0.5*float32(rt.Dy()))
 		rd.widgetbaseDraw(&wtb, &wc)
 
 		if st&STSelect != 0 {
 			rd.R.Circle(
-				float32(rt.Xmin)+float32(rt.W())*0.5,
-				float32(rt.Ymin)+float32(rt.H())*0.5,
-				float32(rt.H())*0.2, 0, RGBA(wc.Item))
+				float32(rt.Min.X)+float32(rt.Dx())*0.5,
+				float32(rt.Min.Y)+float32(rt.Dy())*0.5,
+				float32(rt.Dy())*0.2, 0, RGBA(wc.Item))
 		}
 
-		r.Xmin = textX
+		r.Min.X = textX
 	}
 
 	rd.TextInPad(r, w.Text, wc.Text, AlignLeft, false, 0)
@@ -1793,7 +1805,7 @@ func (rd *Renderer) wdOption(w *WidgetSpec, r Rect, st int) Rect {
 	return r
 }
 
-func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
+func (rd *Renderer) wdField(w *WidgetSpec, r image.Rectangle, st int) image.Rectangle {
 	if w.Kind == WidgetKindText {
 		if w.State&WsEditing != 0 {
 			st = STSelect | STTextInput
@@ -1828,7 +1840,7 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 	return r
 }
 
-func (rd *Renderer) wdMenu(w *WidgetSpec, r Rect, st int) Rect {
+func (rd *Renderer) wdMenu(w *WidgetSpec, r image.Rectangle, st int) image.Rectangle {
 	if w.Kind == WidgetKindMenu {
 		wc := WidgetState(&rd.Theme.Menu, st)
 		rd.WidgetMenubut(&wc, &r, st, w.Corners)
@@ -1850,7 +1862,7 @@ func (rd *Renderer) wdMenu(w *WidgetSpec, r Rect, st int) Rect {
 	return wdOwnTextRect(w, r)
 }
 
-func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
+func (rd *Renderer) wdMenuItem(w *WidgetSpec, r image.Rectangle) image.Rectangle {
 	mst := 0
 	if w.State&WsDisabled != 0 {
 		mst = STDisabled
@@ -1872,8 +1884,8 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 
 	check := int(w.Value)
 	if check == 1 || check == 2 {
-		s := core.IRound(0.6 * float32(rd.Unit()))
-		cr := R(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
+		s := scalar.IRound(0.6 * float32(rd.Unit()))
+		cr := Pixels(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
 		cst := 0
 
 		if check == 2 {
@@ -1890,15 +1902,15 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 		ac := wc.Text
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
-		rd.Icon(icons.RightArrow(), float32(r.Xmax)-0.5*float32(rd.Unit()),
-			float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
+		rd.Icon(icons.RightArrow(), float32(r.Max.X)-0.5*float32(rd.Unit()),
+			float32(r.Min.Y)+float32(r.Dy())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
 	}
 
 	return wdOwnTextRect(w, r)
 }
 
-func (rd *Renderer) wdMenuText(w *WidgetSpec, r Rect, tc [4]uint8) {
-	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+func (rd *Renderer) wdMenuText(w *WidgetSpec, r image.Rectangle, tc [4]uint8) {
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 	defer rd.ClipPop()
 
 	rd.wdTextAt(w, r, w.Text, tc, AlignLeft)
@@ -1912,7 +1924,7 @@ func (rd *Renderer) wdMenuText(w *WidgetSpec, r Rect, tc [4]uint8) {
 	sc[3] = uint8(float32(sc[3]) * 0.75)
 
 	sw := rd.TextWidth(w.Text2, false)
-	right := float32(r.Xmax - rd.Pad())
+	right := float32(r.Max.X - rd.Pad())
 
 	if w.TextRect[2] > 0 {
 		right = w.TextRect[0] + w.TextRect[2]
@@ -1921,7 +1933,7 @@ func (rd *Renderer) wdMenuText(w *WidgetSpec, r Rect, tc [4]uint8) {
 	rd.TextOut(right-sw, rd.TextBaseline(r), w.Text2, sc, false)
 }
 
-func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
+func (rd *Renderer) wdListItem(w *WidgetSpec, r image.Rectangle, st int) image.Rectangle {
 	disclosure := w.Kind == WidgetKindDisclosure
 	if !disclosure || st&(STHover|STSelect) != 0 {
 		wc := WidgetState(&rd.Theme.ListItem, st&STSelect)
@@ -1948,7 +1960,7 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 			name = icons.DisclosureTriDown()
 		}
 
-		rd.Icon(name, w.Aux[0], float32(r.Ymin)+float32(r.H())*0.5, &tc, 0.8, 0)
+		rd.Icon(name, w.Aux[0], float32(r.Min.Y)+float32(r.Dy())*0.5, &tc, 0.8, 0)
 	}
 
 	rd.wdTextAt(w, r, w.Text, tc, align)
@@ -1956,7 +1968,7 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 	return wdOwnTextRect(w, r)
 }
 
-func (rd *Renderer) wdSwatch(w *WidgetSpec, r Rect, st int) {
+func (rd *Renderer) wdSwatch(w *WidgetSpec, r image.Rectangle, st int) {
 	wc := WidgetState(&rd.Theme.Regular, st)
 	opaque := w.Color
 
@@ -1964,13 +1976,13 @@ func (rd *Renderer) wdSwatch(w *WidgetSpec, r Rect, st int) {
 	rd.WidgetSwatch(&wc, r, st, w.Corners, opaque)
 
 	if w.Color[3] < 1 {
-		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
+		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
 		rd.WidgetSwatch(&wc, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }
 
-func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
+func (rd *Renderer) wdTab(w *WidgetSpec, r image.Rectangle) image.Rectangle {
 	active := w.State&WsSelected != 0
 	tw := rd.Theme.Tab
 
@@ -1983,7 +1995,7 @@ func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
 		bg, tc = tw.InnerSel, tw.TextSel
 	}
 
-	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
+	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()),
 		rd.WidgetRadius(&rd.Theme.Tab), w.Corners, RGBA(bg))
 
 	tc = w.textColor(tc)
@@ -1999,8 +2011,8 @@ func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
 	return r
 }
 
-func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
-	hh := r.H()
+func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r image.Rectangle, st int) image.Rectangle {
+	hh := r.Dy()
 	uu := float32(rd.Unit())
 	rad := rd.Theme.PanelRoundness * 0.5 * uu
 	hc := rd.Theme.Regular
@@ -2011,16 +2023,16 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 		WidgetActiveColor(&hc)
 	}
 
-	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(hh), rad, w.Corners,
+	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(hh), rad, w.Corners,
 		RGBA(hc.Inner))
 
 	if w.State&WsFlat == 0 {
 		rd.wdPanelArrow(w, r)
 	}
 
-	tr := Rect{r.Xmin + int(1.1*uu) - rd.Pad(), r.Ymin, r.Xmax, r.Ymax + 2}
+	tr := image.Rectangle{Min: image.Pt(r.Min.X+int(1.1*uu)-rd.Pad(), r.Min.Y), Max: image.Pt(r.Max.X, r.Max.Y+2)}
 	if w.TextRect[2] > 0 {
-		tr.Xmax = core.IRound(w.TextRect[0] + w.TextRect[2])
+		tr.Max.X = scalar.IRound(w.TextRect[0] + w.TextRect[2])
 	}
 
 	style := rd.Shadow
@@ -2033,7 +2045,7 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 	c := RGBA(rd.Theme.PanelOutline)
 	if c[3] > 0 {
 		rd.R.WidgetBase(&gpu.WidgetBase{
-			Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(hh)},
+			Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(hh)},
 			Rad:       rad,
 			Radi:      rad - 1,
 			Corners:   w.Corners,
@@ -2045,8 +2057,8 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 	return tr
 }
 
-func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
-	hh := float32(r.H())
+func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r image.Rectangle) {
+	hh := float32(r.Dy())
 	isz := float32(rd.IconSize())
 	name := icons.RightArrow()
 	offset := float32(0.17)
@@ -2061,29 +2073,29 @@ func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 		alpha = 0.4
 	}
 
-	icy := float32(r.Ymin) + hh - hh*offset - isz*0.5
-	rd.Icon(name, float32(r.Xmin)+hh*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
+	icy := float32(r.Min.Y) + hh - hh*offset - isz*0.5
+	rd.Icon(name, float32(r.Min.X)+hh*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
 }
 
-func (rd *Renderer) wdSeparator(r Rect, st int) {
+func (rd *Renderer) wdSeparator(r image.Rectangle, st int) {
 	f := float32(1)
 	if st&STDisabled != 0 {
 		f = 0.5
 	}
 
 	c := RGBAAlpha(rd.Theme.Text, 0.15*f)
-	if r.H() > r.W() {
-		rd.FillF(float32(r.Xmin+r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
+	if r.Dy() > r.Dx() {
+		rd.FillF(float32(r.Min.X+r.Dx()/2), float32(r.Min.Y), 1, float32(r.Dy()), c)
 	} else {
-		rd.FillF(float32(r.Xmin), float32(r.Ymin+r.H()/2), float32(r.W()), 1, c)
+		rd.FillF(float32(r.Min.X), float32(r.Min.Y+r.Dy()/2), float32(r.Dx()), 1, c)
 	}
 }
 
-func (rd *Renderer) wdLabel(w *WidgetSpec, r Rect) Rect {
+func (rd *Renderer) wdLabel(w *WidgetSpec, r image.Rectangle) image.Rectangle {
 	tc := w.textColor(rd.Theme.Text)
 	if w.Color[3] >= 0 {
 		for k := range 4 {
-			tc[k] = uint8(core.ClampF(w.Color[k]*255+0.5, 0, 255))
+			tc[k] = uint8(scalar.ClampF(w.Color[k]*255+0.5, 0, 255))
 		}
 	}
 
@@ -2106,12 +2118,19 @@ func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s
 		return
 	}
 
-	x := core.FloorF(cx - float32(ib.W)*0.5 + 0.5)
-	y := core.FloorF(cy - float32(ib.H)*0.5 + 0.5)
+	x := scalar.FloorF(cx - float32(ib.W)*0.5 + 0.5)
+	y := scalar.FloorF(cy - float32(ib.H)*0.5 + 0.5)
 	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
 }
 
-func (rd *Renderer) textIconAlpha(r Rect, s string, icon icons.Icon, color [4]uint8, align int, alpha float32) {
+func (rd *Renderer) textIconAlpha(
+	r image.Rectangle,
+	s string,
+	icon icons.Icon,
+	color [4]uint8,
+	align int,
+	alpha float32,
+) {
 	if icon.IsZero() {
 		rd.TextIn(r, s, color, align, false)
 
@@ -2125,25 +2144,25 @@ func (rd *Renderer) textIconAlpha(r Rect, s string, icon icons.Icon, color [4]ui
 	}
 
 	if s == "" {
-		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
+		rd.Icon(icon, TextIconCX(r, s), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 
 		return
 	}
 
 	// Reserve space on the left before aligning the label.
-	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
+	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 
-	r.Xmin += rd.IconSize() + core.IRound(2*rd.Scale())
+	r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
 	rd.TextIn(r, s, color, align, false)
 }
 
-func (rd *Renderer) imageBounds(box [4]float32) Rect {
-	return Rect{
-		Xmin: max(rd.Clip[0], int(math.Floor(float64(box[0])))),
-		Ymin: max(rd.Clip[1], int(math.Floor(float64(box[1])))),
-		Xmax: min(rd.Clip[2], int(math.Ceil(float64(box[0]+box[2])))),
-		Ymax: min(rd.Clip[3], int(math.Ceil(float64(box[1]+box[3])))),
+func (rd *Renderer) imageBounds(box [4]float32) image.Rectangle {
+	bounds := image.Rectangle{
+		Min: image.Pt(int(math.Floor(float64(box[0]))), int(math.Floor(float64(box[1])))),
+		Max: image.Pt(int(math.Ceil(float64(box[0]+box[2]))), int(math.Ceil(float64(box[1]+box[3])))),
 	}
+
+	return bounds.Intersect(rd.Clip)
 }
 
 func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box [4]float32, alpha float32) {
@@ -2157,7 +2176,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	}
 	bounds := rd.imageBounds(box)
 
-	if bounds.W() <= 0 || bounds.H() <= 0 {
+	if bounds.Empty() {
 		return
 	}
 
@@ -2207,7 +2226,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 }
 
 // nodeImageDraw centers the image at its intrinsic size.
-func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
+func (rd *Renderer) nodeImageDraw(n *Base, r image.Rectangle, alpha float32) {
 	d := nodeImageData(n)
 	if d == nil {
 		return
@@ -2219,7 +2238,7 @@ func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
 	}
 
 	box := [4]float32{
-		float32(r.Xmin + (r.W()-w)/2), float32(r.Ymin + (r.H()-h)/2),
+		float32(r.Min.X + (r.Dx()-w)/2), float32(r.Min.Y + (r.Dy()-h)/2),
 		float32(w), float32(h),
 	}
 	ctx := rd.Ctx
@@ -2300,7 +2319,7 @@ func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 }
 
 // tooltipText measures wrapped text and draws it when r is provided.
-func (rd *Renderer) tooltipText(ctx *Context, r *Rect) (width, height float32) {
+func (rd *Renderer) tooltipText(ctx *Context, r *image.Rectangle) (width, height float32) {
 	s := ""
 	if ctx.tip.node != nil {
 		s = ctx.tip.node.Desc
@@ -2328,15 +2347,15 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect) (width, height float32) {
 			width = max(width, rd.TextWidth(p[:n], false))
 
 			if r != nil {
-				y := float32(r.Ymin) + 0.5*padY + height
-				lr := R(r.Xmin, int(y), r.W(), int(h))
+				y := float32(r.Min.Y) + 0.5*padY + height
+				lr := Pixels(r.Min.X, int(y), r.Dx(), int(h))
 				color := value
 
 				if para == 0 {
 					color = rd.Theme.Tooltip.Text
 				}
 
-				rd.TextOut(float32(r.Xmin)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
+				rd.TextOut(float32(r.Min.X)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
 			}
 
 			height += h

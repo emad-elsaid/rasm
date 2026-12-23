@@ -121,9 +121,9 @@ func (*Button) WidgetInfo() rasm.Metadata {
 }
 
 // Measure sizes to the image if present, otherwise to the button text.
-func (b *Button) Measure(rd *rasm.Renderer) (int, int) {
+func (b *Button) Measure(rd *rasm.Renderer) (float32, float32) {
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
-		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
+		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
 	return Measure(rd, b.Text, b.Icon)
@@ -140,11 +140,11 @@ func (b *Button) click() {
 }
 
 // Measure sizes a button or toggle to its label and icon.
-func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (int, int) {
-	w := rd.Unit()
+func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
+	w := rd.LayoutUnit()
 	if s != "" {
-		w = max(int(rd.ContentWidth(s, icon, false))+2*rd.Unit(), 3*rd.Unit())
+		w = max(rd.ContentWidth(s, icon, false)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
-	return w, rd.Unit()
+	return w, rd.LayoutUnit()
 }

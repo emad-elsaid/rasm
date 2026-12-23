@@ -69,8 +69,8 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 }
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
-func (w *Breadcrumb) Measure(rd *rasm.Renderer) (int, int) {
-	width, height := 0, 0
+func (w *Breadcrumb) Measure(rd *rasm.Renderer) (float32, float32) {
+	var width, height float32
 
 	for _, child := range w.Kids {
 		cw, ch := rasm.Natural(child, rd)
@@ -85,7 +85,9 @@ func (w *Breadcrumb) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange keeps the deepest complete trail that fits, always showing the current location.
 func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
+	r := w.LayoutRect
 	start := len(w.Kids) - 1
+
 	if start < 0 {
 		return
 	}
@@ -94,7 +96,7 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 
 	for start >= 2 {
 		pair := rasm.NaturalW(w.Kids[start-2], rd) + rasm.NaturalW(w.Kids[start-1], rd)
-		if width+pair > w.W {
+		if width+pair > r.W() {
 			break
 		}
 
@@ -103,13 +105,14 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 		start -= 2
 	}
 
-	x := w.X
+	x := r.Xmin
+
 	for i, child := range w.Kids {
 		child.SetLayoutHidden(i < start)
 
 		if i >= start {
-			size := min(w.W, rasm.NaturalW(child, rd))
-			rasm.Arrange(child, x, w.Y, size, w.H, rd)
+			size := min(r.W(), rasm.NaturalW(child, rd))
+			rasm.Arrange(child, x, r.Ymin, size, r.H(), rd)
 
 			x += size
 		}

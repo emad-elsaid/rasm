@@ -18,8 +18,8 @@ func TestScrollbar_SetVertical(t *testing.T) {
 	sb.SetVertical(false)
 
 	w, h := rasm.Natural(sb, rd)
-	require.Equal(t, height, w)
-	require.Equal(t, width, h)
+	require.InDelta(t, height, w, 0)
+	require.InDelta(t, width, h, 0)
 }
 
 func TestScrollbar_Drag(t *testing.T) {
@@ -62,9 +62,9 @@ func TestScrollbar_Wheel(t *testing.T) {
 
 	track, thumb, length := sb.rects()
 	require.Equal(t, 198, length) // the track is inset 1 px top and bottom
-	require.Positive(t, track.H())
-	require.Positive(t, thumb.H())
-	require.InDelta(t, 0.25*200, float64(thumb.Ymin), 0)
+	require.Positive(t, track.Dy())
+	require.Positive(t, thumb.Dy())
+	require.InDelta(t, 0.25*200, float64(thumb.Min.Y), 0)
 
 	// set/get first/last clamp to 0..1
 	sb.SetFirst(-1)

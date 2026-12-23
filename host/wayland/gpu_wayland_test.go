@@ -75,7 +75,7 @@ func TestWindow_PresentationSink(t *testing.T) {
 	ctx := rasm.NewContext(nil)
 	defer ctx.Free()
 
-	s := &dmabufSet{w: 16, h: 8, ready: true, repair: rasm.R(0, 0, 2, 2)}
+	s := &dmabufSet{w: 16, h: 8, ready: true, repair: rasm.Pixels(0, 0, 2, 2)}
 	win := &Window{ctx: ctx, dma: s}
 	r := gpu.NewRaster(s.w, s.h)
 	target := gpu.NewRaster(s.w, s.h)
@@ -83,7 +83,7 @@ func TestWindow_PresentationSink(t *testing.T) {
 
 	_, err := ctx.Render(r, s.w, s.h, true)
 	require.NoError(t, err)
-	require.Equal(t, rasm.R(0, 0, s.w, s.h), s.changed)
+	require.Equal(t, rasm.Pixels(0, 0, s.w, s.h), s.changed)
 
 	bg := target.Pixels()[0]
 
@@ -94,7 +94,7 @@ func TestWindow_PresentationSink(t *testing.T) {
 	require.Zero(t, n)
 	require.Equal(t, ^bg, target.Pixels()[0])
 
-	dirty := rasm.R(12, 4, 2, 2)
+	dirty := rasm.Pixels(12, 4, 2, 2)
 	ctx.DirtyRect(dirty)
 
 	n, err = ctx.Render(r, s.w, s.h, false)

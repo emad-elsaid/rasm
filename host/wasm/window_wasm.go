@@ -9,6 +9,7 @@ package wasm
 
 import (
 	"errors"
+	"image"
 	"math"
 	"strconv"
 	"sync"
@@ -16,10 +17,10 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 func injectedCanvas() js.Value {
@@ -820,7 +821,7 @@ func (w *Window) CancelTimer(id int) {
 }
 
 // Present uploads the full raster to new canvas image data and only damaged rectangles thereafter.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if w.gpuBack != nil {
 		if w.contextLost() {
 			return w.fallbackSoftware(errors.New("webgl: context lost"))
@@ -1315,7 +1316,7 @@ func (w *Window) scratchJS(n int) js.Value {
 
 // applyCursor is the pointer shape, as the CSS cursor.
 func (w *Window) applyCursor(cursor int) {
-	cursor = core.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = scalar.ClampI(cursor, 0, rasm.CursorProgress)
 	w.canvas.Get("style").Set("cursor", canvasCursor(cursor))
 }
 

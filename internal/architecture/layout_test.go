@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"go/types"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -326,7 +327,88 @@ func TestFunctionLayout(t *testing.T) {
 		require.NoError(t, err)
 
 		functionLayout(files, file, t.Errorf)
+		checkRectangles(t, files, file)
 	})
+}
+
+func imagePrefix(file *ast.File) string {
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || path != "image" || imp.Name == nil {
+			continue
+		}
+
+		if imp.Name.Name == "." {
+			return ""
+		}
+
+		return imp.Name.Name + "."
+	}
+
+	return "image."
+}
+
+func checkRectangles(t *testing.T, files *token.FileSet, file *ast.File) {
+	t.Helper()
+
+	prefix := imagePrefix(file)
+
+	for node := range ast.Preorder(file) {
+		spec, ok := node.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+
+		pos := files.Position(spec.Pos())
+		body, isStruct := ast.Unparen(spec.Type).(*ast.StructType)
+		layout := file.Name.Name == "rasm" && spec.Name.Name == "Rect"
+
+		if layout && (!isStruct || spec.TypeParams != nil || spec.Assign.IsValid()) {
+			t.Errorf("%s: rasm.Rect must be a concrete float32 struct", pos)
+		}
+
+		if spec.Name.Name == "PixelRect" || types.ExprString(ast.Unparen(spec.Type)) == prefix+"Rectangle" {
+			t.Errorf("%s: use image.Rectangle directly for pixel bounds", pos)
+		}
+
+		if !isStruct {
+			continue
+		}
+
+		edges := rectangleFields(body)
+
+		if layout {
+			want := map[string]string{"xmin": "float32", "ymin": "float32", "xmax": "float32", "ymax": "float32"}
+			if !maps.Equal(edges, want) {
+				t.Errorf("%s: rasm.Rect must have four float32 edges", pos)
+			}
+
+			continue
+		}
+
+		coordinates := edges["xmin"] != "" && edges["ymin"] != "" && edges["xmax"] != "" && edges["ymax"] != ""
+		points := edges["min"] == prefix+"Point" && edges["max"] == prefix+"Point"
+
+		if coordinates || points {
+			t.Errorf("%s: use rasm.Rect for layout or image.Rectangle for pixels", pos)
+		}
+	}
+}
+
+func rectangleFields(body *ast.StructType) map[string]string {
+	fields := map[string]string{}
+
+	for _, field := range body.Fields.List {
+		if len(field.Names) == 0 {
+			fields[""] = types.ExprString(field.Type)
+		}
+
+		for _, name := range field.Names {
+			fields[strings.ToLower(name.Name)] = types.ExprString(field.Type)
+		}
+	}
+
+	return fields
 }
 
 func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {

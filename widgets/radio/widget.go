@@ -5,7 +5,7 @@ package radio
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Radio selects an option without toggling it off on a second press.
@@ -24,8 +24,8 @@ func New() *Radio {
 }
 
 // Measure adds a unit for the indicator plus padding to the label width.
-func (b *Radio) Measure(rd *rasm.Renderer) (int, int) {
-	return rd.Unit() + int(rd.TextWidth(b.Label, false)) + rd.Pad(), rd.Unit()
+func (b *Radio) Measure(rd *rasm.Renderer) (float32, float32) {
+	return rd.LayoutUnit() + rd.TextWidth(b.Label, false) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
@@ -50,10 +50,10 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead
 
-	if dotSize := rd.Tween("dot", float32(core.OnOff(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
-		s := float32(r.H())
-		cx := float32(r.Xmin) + s*0.5 - (s-2*rd.Px())/6
-		cy := float32(r.Ymin) + s*0.5
+	if dotSize := rd.Tween("dot", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
+		s := float32(r.Dy())
+		cx := float32(r.Min.X) + s*0.5 - (s-2*rd.Px())/6
+		cy := float32(r.Min.Y) + s*0.5
 		dot := rasm.RGBA(w.Item)
 		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
@@ -63,7 +63,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 		tc[3] /= 2
 	}
 
-	box.Xmin -= rd.Pad() / 2
+	box.Min.X -= rd.Pad() / 2
 	rd.TextIn(box, b.Label, tc, rasm.AlignLeft, false)
 }
 

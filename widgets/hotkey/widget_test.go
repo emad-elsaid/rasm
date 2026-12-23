@@ -111,6 +111,6 @@ func TestHotkey_Measure(t *testing.T) {
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue, hk.Meta.Flags)
 
 	w, h := hk.Measure(rd)
-	require.Equal(t, 6*rd.Unit(), w)
-	require.Equal(t, rd.Unit(), h)
+	require.InDelta(t, 6*rd.Unit(), w, 0)
+	require.InDelta(t, rd.Unit(), h, 0)
 }

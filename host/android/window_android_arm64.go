@@ -172,7 +172,7 @@ func (w *Window) RenderNow() error {
 }
 
 // Present publishes a complete RGBA buffer for the Activity looper.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || w.view.Empty() || w.ready.Load() != 0 {
 		return nil
 	}

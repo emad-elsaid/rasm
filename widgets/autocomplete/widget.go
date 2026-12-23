@@ -142,7 +142,7 @@ func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem)
 	r := w.CaretRect()
 	p := w.popup.Placement()
 
-	p.AtX, p.AtY = r.Xmin, r.Ymax
+	p.AtX, p.AtY = r.Min.X, r.Max.Y
 
 	ctx.OpenPopup(w.popup, w, nil)
 }

@@ -50,7 +50,7 @@ func (*Fireball) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves a 320 by 240 pixel preview.
-func (*Fireball) Measure(*rasm.Renderer) (int, int) {
+func (*Fireball) Measure(*rasm.Renderer) (float32, float32) {
 	return 320, 240
 }
 

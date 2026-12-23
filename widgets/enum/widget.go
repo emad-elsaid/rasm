@@ -4,8 +4,10 @@
 package enum
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -58,19 +60,20 @@ func (*Enum) WidgetInfo() rasm.Metadata {
 }
 
 // Measure sums horizontal segment widths or stacks unit-height rows.
-func (n *Enum) Measure(rd *rasm.Renderer) (int, int) {
+func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
 	labels := n.Items
 	if n.Vertical {
-		widest := 0
+		var widest float32
+
 		if n.Label != "" {
-			widest = int(rd.TextWidth(n.Label, false))
+			widest = rd.TextWidth(n.Label, false)
 		}
 
 		for i := range labels {
 			widest = max(widest, pickerEnumSegW(rd, n, i))
 		}
 
-		return widest, pickerEnumLabelH(n) + len(labels)*rasm.RendererOf(n).Unit()
+		return widest, pickerEnumLabelH(rd, n) + float32(len(labels))*rd.LayoutUnit()
 	}
 
 	w := pickerEnumLabelW(rd, n)
@@ -78,7 +81,7 @@ func (n *Enum) Measure(rd *rasm.Renderer) (int, int) {
 		w += pickerEnumSegW(rd, n, i)
 	}
 
-	return w, rasm.RendererOf(n).Unit()
+	return w, rd.LayoutUnit()
 }
 
 // PointerMove updates the hovered segment and invalidates on change.
@@ -177,12 +180,12 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 }
 
 func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
-	var lr rasm.Rect
+	var lr image.Rectangle
 
 	if n.Vertical {
-		lr = rasm.R(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
+		lr = rasm.Pixels(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
 	} else {
-		lr = rasm.R(n.X, n.Y, pickerEnumLabelW(rd, n), n.H)
+		lr = rasm.Pixels(n.X, n.Y, scalar.IRound(pickerEnumLabelW(rd, n)), n.H)
 	}
 
 	c := rd.Theme.Text
@@ -210,7 +213,7 @@ func (n *Enum) A11yItem(i int, r *rasm.A11yNode) bool {
 		r.Flags |= rasm.A11yChecked
 	}
 
-	r.X, r.Y, r.W, r.H = float32(s.Xmin), float32(s.Ymin), float32(s.W()), float32(s.H())
+	r.X, r.Y, r.W, r.H = float32(s.Min.X), float32(s.Min.Y), float32(s.Dx()), float32(s.Dy())
 
 	return true
 }
@@ -226,46 +229,48 @@ func (n *Enum) A11yDo(item, action int) int {
 	return 1
 }
 
-func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) int {
+func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
 	if n.Label != "" && !n.Vertical {
-		return int(rd.TextWidth(n.Label, false)) + 2*rasm.RendererOf(n).Pad()
+		return rd.TextWidth(n.Label, false) + 2*rd.LayoutPad()
 	}
 
 	return 0
 }
 
-func pickerEnumLabelH(n *Enum) int {
+func pickerEnumLabelH(rd *rasm.Renderer, n *Enum) float32 {
 	if n.Label != "" && n.Vertical {
-		return rasm.RendererOf(n).Unit()
+		return rd.LayoutUnit()
 	}
 
 	return 0
 }
 
-func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) int {
+func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 	if n.IconOnly {
-		return rasm.RendererOf(n).Unit()
+		return rd.LayoutUnit()
 	}
 
-	return int(rd.ContentWidth(n.Items[i], n.ItemIcon(i), false)) + 2*rasm.RendererOf(n).Pad()
+	return rd.ContentWidth(n.Items[i], n.ItemIcon(i), false) + 2*rd.LayoutPad()
 }
 
-func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) rasm.Rect {
+func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {
 	if n.Vertical {
-		return rasm.R(n.X, n.Y+pickerEnumLabelH(n)+i*rasm.RendererOf(n).Unit(), n.W, rasm.RendererOf(n).Unit())
+		y := float32(n.Y) + pickerEnumLabelH(rd, n) + float32(i)*rd.LayoutUnit()
+
+		return rasm.R(float32(n.X), y, float32(n.W), rd.LayoutUnit()).Snap()
 	}
 
-	x0 := n.X + pickerEnumLabelW(rd, n)
-	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items)))
-	a := core.IRound(float32(x0) + float32(i)*sw)
-	b := core.IRound(float32(x0) + float32(i+1)*sw)
+	x0 := float32(n.X) + pickerEnumLabelW(rd, n)
+	sw := (float32(n.X+n.W) - x0) / float32(max(1, len(n.Items)))
+	a := scalar.IRound(x0 + float32(i)*sw)
+	b := scalar.IRound(x0 + float32(i+1)*sw)
 
-	return rasm.R(a, n.Y, b-a, n.H)
+	return rasm.Pixels(a, n.Y, b-a, n.H)
 }
 
 func pickerEnumSegAt(rd *rasm.Renderer, n *Enum, x, y int) int {
 	for i := range n.Items {
-		if pickerEnumSegment(rd, n, i).Inside(x, y) {
+		if image.Pt(x, y).In(pickerEnumSegment(rd, n, i)) {
 			return i
 		}
 	}

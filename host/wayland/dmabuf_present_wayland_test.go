@@ -276,7 +276,7 @@ func checkRotatingFrames(t testing.TB, mode string) {
 		j := i % len(colors)
 
 		colors[j] = 1 - colors[j]
-		win.ctx.Dirty = append(win.ctx.Dirty, rasm.R(40*j, 140, 20, 20))
+		win.ctx.Dirty = append(win.ctx.Dirty, rasm.Pixels(40*j, 140, 20, 20))
 
 		before := win.Frames()
 		_, err := win.host.renderWindow(win)

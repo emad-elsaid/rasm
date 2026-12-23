@@ -9,7 +9,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 )
 
@@ -154,11 +154,11 @@ func rampRemove(n *Ramp) {
 }
 
 func bandH(rd *rasm.Renderer) int {
-	return core.IRound(1.1 * float32(rd.Unit()))
+	return scalar.IRound(1.1 * float32(rd.Unit()))
 }
 
 func rampPosAt(n *Ramp, x int) float32 {
-	return core.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
+	return scalar.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
@@ -174,7 +174,7 @@ func (n *Ramp) Press(e *rasm.InputEvent) int {
 
 	best := d.active
 	for i := range d.pos {
-		if core.FAbs(d.pos[i]-pos) < core.FAbs(d.pos[best]-pos) {
+		if scalar.FAbs(d.pos[i]-pos) < scalar.FAbs(d.pos[best]-pos) {
 			best = i
 		}
 	}
@@ -196,7 +196,7 @@ func (n *Ramp) Drag(e *rasm.InputEvent) int {
 
 	pos := rampPosAt(n, e.X)
 	if rasm.EvCtrl(e) {
-		pos = core.FloorF(pos*10+0.5) / 10
+		pos = scalar.FloorF(pos*10+0.5) / 10
 	}
 
 	d.pos[d.drag] = pos
@@ -225,8 +225,8 @@ func (n *Ramp) Key(e *rasm.InputEvent) int {
 }
 
 // Measure returns a six-unit width and rounded 1.6-unit height.
-func (n *Ramp) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), core.IRound(1.6 * float32(rd.Unit()))
+func (n *Ramp) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 6 * rd.LayoutUnit(), 1.6 * rd.LayoutUnit()
 }
 
 // Draw paints the interpolated color band and stop handles.
@@ -251,7 +251,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 			float32(bh), c0, c1, c1, c0)
 	}
 
-	curve.Outline(rd, rasm.R(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
+	curve.Outline(rd, rasm.Pixels(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
 
 	ts := handleRadius * float32(rd.Unit())
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
@@ -271,7 +271,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 
 func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 	d := &n.data
-	sx := float32(n.X + core.IRound(d.pos[i]*float32(n.W-1)))
+	sx := float32(n.X + scalar.IRound(d.pos[i]*float32(n.W-1)))
 	active := i == d.active
 	dark := [4]float32{0, 0, 0, 0.6}
 	white := [4]float32{1, 1, 1, 1}
@@ -345,7 +345,7 @@ func (n *Ramp) SetActivePos(pos float64) {
 		return
 	}
 
-	d.pos[d.active] = core.ClampF(float32(pos), 0, 1)
+	d.pos[d.active] = scalar.ClampF(float32(pos), 0, 1)
 
 	n.Invalidate()
 }
@@ -399,7 +399,7 @@ func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d.col = slices.Clone(rgba[:count])
 
 	for i := range d.pos {
-		d.pos[i] = core.ClampF(pos[i], 0, 1)
+		d.pos[i] = scalar.ClampF(pos[i], 0, 1)
 	}
 
 	d.active = 0

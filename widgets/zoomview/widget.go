@@ -5,12 +5,13 @@ package zoomview
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Point is a position in unzoomed content pixels.
@@ -24,7 +25,7 @@ type ZoomView struct {
 	opt                Opt
 	zoom               float64
 	offset             Point
-	left, top          int
+	viewport           rasm.Rect
 	mode               tool
 	start, end, before Point
 	path               Selection
@@ -63,15 +64,16 @@ func (*ZoomView) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves a viewport independent of the content extent.
-func (*ZoomView) Measure(rd *rasm.Renderer) (int, int) {
-	return 16 * rd.Unit(), 10 * rd.Unit()
+func (*ZoomView) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
 // Arrange scales both child bounds and renderer-local widget metrics.
 func (v *ZoomView) Arrange(rd *rasm.Renderer) {
-	v.left, v.top = 0, 0
+	v.viewport = v.LayoutRect
 	if v.opt.Rulers {
-		v.left, v.top = min(v.W, 2*rd.Unit()), min(v.H, rd.Unit())
+		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
+		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
 	}
 
 	if len(v.Kids) == 0 {
@@ -80,13 +82,12 @@ func (v *ZoomView) Arrange(rd *rasm.Renderer) {
 
 	child := v.Kids[0]
 	w, h := rasm.Natural(child, rd)
-	x, y := v.Window(Point{})
-	right, bottom := v.Window(Point{float64(w), float64(h)})
+	x, y := v.viewport.Xmin+float32(v.offset.X), v.viewport.Ymin+float32(v.offset.Y)
 
 	prev := rd.ViewScale
 
 	rd.ViewScale = rd.Scale() * float32(v.zoom)
-	rasm.Arrange(child, x, y, max(1, right-x), max(1, bottom-y), rd)
+	rasm.Arrange(child, x, y, max(1, w*float32(v.zoom)), max(1, h*float32(v.zoom)), rd)
 
 	rd.ViewScale = prev
 }
@@ -97,7 +98,7 @@ func (v *ZoomView) Hit(x, y int) *rasm.Base {
 		return nil
 	}
 
-	if v.content().Inside(x, y) && len(v.Kids) > 0 {
+	if image.Pt(x, y).In(v.content()) && len(v.Kids) > 0 {
 		if hit := rasm.Hit(v.Kids[0], x, y); hit != nil {
 			return hit
 		}
@@ -113,12 +114,18 @@ func (v *ZoomView) Zoom() float64 {
 
 // World maps window pixels to unzoomed content coordinates.
 func (v *ZoomView) World(x, y int) Point {
-	return Point{(float64(x-v.X-v.left) - v.offset.X) / v.zoom, (float64(y-v.Y-v.top) - v.offset.Y) / v.zoom}
+	return Point{
+		(float64(x) - float64(v.viewport.Xmin) - v.offset.X) / v.zoom,
+		(float64(y) - float64(v.viewport.Ymin) - v.offset.Y) / v.zoom,
+	}
 }
 
 // Window rounds a content position to the nearest window pixel.
 func (v *ZoomView) Window(p Point) (int, int) {
-	return v.X + v.left + int(math.Round(v.offset.X+p.X*v.zoom)), v.Y + v.top + int(math.Round(v.offset.Y+p.Y*v.zoom))
+	x := float64(v.viewport.Xmin) + v.offset.X + p.X*v.zoom
+	y := float64(v.viewport.Ymin) + v.offset.Y + p.Y*v.zoom
+
+	return int(math.Round(x)), int(math.Round(y))
 }
 
 // SetView sets the origin offset in screen pixels and clamps magnification to 10–1600%.
@@ -180,9 +187,9 @@ func (v *ZoomView) DrawTree(rd *rasm.Renderer) {
 		v.ruler(rd, r, false)
 	}
 
-	if rd.ClipVisible(r) && r.W() > 0 && r.H() > 0 {
-		rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
-		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rd.Theme.NodeBack)
+	if rd.ClipVisible(r) && r.Dx() > 0 && r.Dy() > 0 {
+		rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd.Theme.NodeBack)
 
 		prev := rd.ViewScale
 
@@ -223,13 +230,13 @@ func (v *ZoomView) Press(e *rasm.InputEvent) int {
 	switch {
 	case e.Button == 2 && e.Mods&(rasm.Shift|rasm.Ctrl|rasm.Alt) == 0:
 		v.mode = pan
-	case e.X < r.Xmin && e.Y < r.Ymin:
+	case e.X < r.Min.X && e.Y < r.Min.Y:
 		v.Clear()
 
 		return 1
-	case e.X < r.Xmin:
+	case e.X < r.Min.X:
 		v.mode = vertical
-	case e.Y < r.Ymin:
+	case e.Y < r.Min.Y:
 		v.mode = horizontal
 	case rasm.EvAlt(e):
 		v.mode = measure
@@ -264,7 +271,7 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 
 	r := v.content()
 
-	v.end = v.World(core.ClampI(e.X, r.Xmin, r.Xmax-1), core.ClampI(e.Y, r.Ymin, r.Ymax-1))
+	v.end = v.World(scalar.ClampI(e.X, r.Min.X, r.Max.X-1), scalar.ClampI(e.Y, r.Min.Y, r.Max.Y-1))
 
 	switch v.mode {
 	case idle, pan, vertical, horizontal:
@@ -314,7 +321,7 @@ func (v *ZoomView) Release(e *rasm.InputEvent) int {
 			f(v.Selection())
 		}
 	case vertical, horizontal:
-		if v.content().Inside(e.X, e.Y) {
+		if image.Pt(e.X, e.Y).In(v.content()) {
 			if mode == vertical {
 				v.opt.GuidesX = append(v.opt.GuidesX, b.X)
 			} else {
@@ -349,14 +356,14 @@ func (v *ZoomView) zoomAt(e *rasm.InputEvent, factor float64) int {
 	return 1
 }
 
-func (v *ZoomView) content() rasm.Rect {
-	return rasm.R(v.X+v.left, v.Y+v.top, v.W-v.left, v.H-v.top)
+func (v *ZoomView) content() image.Rectangle {
+	return v.viewport.Snap()
 }
 
-func (v *ZoomView) ruler(rd *rasm.Renderer, r rasm.Rect, across bool) {
-	offset, length := v.offset.Y, r.H()
+func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
+	offset, length := v.offset.Y, r.Dy()
 	if across {
-		offset, length = v.offset.X, r.W()
+		offset, length = v.offset.X, r.Dx()
 	}
 
 	step := math.Exp2(math.Ceil(math.Log2(float64(3*rd.Unit()) / v.zoom)))
@@ -369,18 +376,18 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r rasm.Rect, across bool) {
 		label := strconv.FormatFloat(value, 'f', 0, 64)
 
 		if across {
-			x := r.Xmin + pos
-			rd.Fill(float32(x), float32(r.Ymin-6), 1, 6, rd.Theme.Text)
-			rd.TextIn(rasm.R(x+2, v.Y, 3*rd.Unit(), v.top), label, rd.Theme.Text, rasm.AlignLeft, false)
+			x := r.Min.X + pos
+			rd.Fill(float32(x), float32(r.Min.Y-6), 1, 6, rd.Theme.Text)
+			rd.TextIn(rasm.Pixels(x+2, v.Y, 3*rd.Unit(), r.Min.Y-v.Y), label, rd.Theme.Text, rasm.AlignLeft, false)
 		} else {
-			y := r.Ymin + pos
-			rd.Fill(float32(r.Xmin-6), float32(y), 6, 1, rd.Theme.Text)
-			rd.TextIn(rasm.R(v.X, y, v.left, rd.Unit()), label, rd.Theme.Text, rasm.AlignLeft, false)
+			y := r.Min.Y + pos
+			rd.Fill(float32(r.Min.X-6), float32(y), 6, 1, rd.Theme.Text)
+			rd.TextIn(rasm.Pixels(v.X, y, r.Min.X-v.X, rd.Unit()), label, rd.Theme.Text, rasm.AlignLeft, false)
 		}
 	}
 }
 
-func (v *ZoomView) overlay(rd *rasm.Renderer, r rasm.Rect) {
+func (v *ZoomView) overlay(rd *rasm.Renderer, r image.Rectangle) {
 	for _, x := range v.opt.GuidesX {
 		v.guide(rd, r, Point{X: x}, true)
 	}
@@ -417,17 +424,17 @@ func (v *ZoomView) overlay(rd *rasm.Renderer, r rasm.Rect) {
 	}
 }
 
-func (v *ZoomView) guide(rd *rasm.Renderer, r rasm.Rect, p Point, verticalLine bool) {
+func (v *ZoomView) guide(rd *rasm.Renderer, r image.Rectangle, p Point, verticalLine bool) {
 	x, y := v.Window(p)
 	color := rasm.RGBAAlpha(rd.Theme.NodeActive, 0.8)
 
 	if verticalLine {
-		rd.FillF(float32(x), float32(r.Ymin), 1, float32(r.H()), color)
+		rd.FillF(float32(x), float32(r.Min.Y), 1, float32(r.Dy()), color)
 
 		return
 	}
 
-	rd.FillF(float32(r.Xmin), float32(y), float32(r.W()), 1, color)
+	rd.FillF(float32(r.Min.X), float32(y), float32(r.Dx()), 1, color)
 }
 
 func (v *ZoomView) segment(rd *rasm.Renderer, a, b Point) {
@@ -436,7 +443,7 @@ func (v *ZoomView) segment(rd *rasm.Renderer, a, b Point) {
 	rd.R.Line(float32(x), float32(y), float32(u), float32(w), 2, rasm.RGBA(rd.Theme.NodeSelected))
 }
 
-func (v *ZoomView) distance(rd *rasm.Renderer, r rasm.Rect, a, b Point) {
+func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	v.segment(rd, a, b)
 
 	x, y := v.Window(a)
@@ -449,14 +456,14 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r rasm.Rect, a, b Point) {
 	width, height := int(rd.TextWidth(label, false))+12, rd.Unit()
 	left, top := (x+u-width)/2, (y+w)/2-height-5
 
-	if left+width < r.Xmin || left >= r.Xmax || top+height < r.Ymin || top >= r.Ymax {
+	if left+width < r.Min.X || left >= r.Max.X || top+height < r.Min.Y || top >= r.Max.Y {
 		return
 	}
 
-	left = max(r.Xmin, min(left, r.Xmax-width))
-	top = max(r.Ymin, min(top, r.Ymax-height))
+	left = max(r.Min.X, min(left, r.Max.X-width))
+	top = max(r.Min.Y, min(top, r.Max.Y-height))
 	rd.Fill(float32(left), float32(top), float32(width), float32(height), rd.Theme.NodeBody)
-	rd.TextIn(rasm.R(left, top, width, height), label, rd.Theme.Text, rasm.AlignCenter, false)
+	rd.TextIn(rasm.Pixels(left, top, width, height), label, rd.Theme.Text, rasm.AlignCenter, false)
 }
 
 type tool int

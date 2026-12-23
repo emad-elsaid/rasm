@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -17,7 +17,7 @@ import (
 )
 
 func popoverPad() int {
-	return 2 * core.IRound(0.2*float32(rasm.Unit()))
+	return 2 * scalar.IRound(0.2*float32(rasm.Unit()))
 }
 
 func TestPopover_Press(t *testing.T) {
@@ -48,10 +48,10 @@ func TestPopover_Press(t *testing.T) {
 		m := rasm.As[*menu.Menu](s.Ctx.Popup(1))
 		r := m.RowRect(4)
 		require.Equal(t, "Copy", m.RowText(4))
-		s.Ctx.ContextMenu(r.Xmin+5, r.Ymin+5, 0)
+		s.Ctx.ContextMenu(r.Min.X+5, r.Min.Y+5, 0)
 		require.Same(t, edit, field.Edit)
 
-		s.Click(r.Xmin+5, r.Ymin+5, 0)
+		s.Click(r.Min.X+5, r.Min.Y+5, 0)
 		s.Frame()
 		require.Equal(t, "draft", s.Clipboard())
 		require.Equal(t, 1, s.Ctx.PopupCount())
@@ -71,8 +71,8 @@ func TestPopover_Press(t *testing.T) {
 		ctx.Layout()
 
 		w, h := rasm.Natural(p, rd)
-		require.Equal(t, rasm.Unit(), h)
-		require.GreaterOrEqual(t, w, 2*rasm.Unit())
+		require.InDelta(t, rasm.Unit(), h, 0)
+		require.GreaterOrEqual(t, w, float32(2*rasm.Unit()))
 
 		require.Equal(t, 1, p.Press(&rasm.InputEvent{}))
 		require.Equal(t, 1, ctx.PopupCount())
@@ -86,10 +86,10 @@ func TestPopover_Press(t *testing.T) {
 
 		// the panel measures around the body with its padding
 		pw, _ := rasm.Natural(pop, rd)
-		require.GreaterOrEqual(t, pw, 10*rasm.Unit()+2*popoverPad())
+		require.GreaterOrEqual(t, pw, float32(10*rasm.Unit()+2*popoverPad()))
 
 		// the panel's hit test finds the body, else itself
-		rasm.Arrange(pop, 0, 0, pw, rasm.Unit()+2*popoverPad(), rd)
+		rasm.Arrange(pop, 0, 0, pw, rd.LayoutUnit()+2*float32(popoverPad()), rd)
 
 		tester, ok := pop.Widget.(rasm.HitTester)
 		require.True(t, ok)

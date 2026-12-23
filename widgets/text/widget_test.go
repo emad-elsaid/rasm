@@ -34,8 +34,8 @@ func TestText_Measure(t *testing.T) {
 
 	n := New("", "", Opt{})
 	w, h := n.Measure(rd)
-	require.Equal(t, 7*rd.Unit(), w)
-	require.Equal(t, rd.Unit(), h)
+	require.InDelta(t, 7*rd.Unit(), w, 0)
+	require.InDelta(t, rd.Unit(), h, 0)
 }
 
 func TestNew(t *testing.T) {
@@ -302,7 +302,7 @@ func TestText_Draw(t *testing.T) {
 
 	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
 		color := [4]uint8{230, 230, 230, 255}
-		rect := rasm.R(10, 10, 100, 20)
+		rect := rasm.Pixels(10, 10, 100, 20)
 		r := coretest.Frame(rd, 120, 40)
 		te := rasm.NewTextEdit("abc", false)
 		rasm.TeKey(te, nil, "", "a", rasm.Ctrl)
@@ -327,7 +327,7 @@ func TestText_Draw(t *testing.T) {
 	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
 		coretest.Frame(rd, 120, 40)
 
-		rect := rasm.R(10, 10, 60, 20)
+		rect := rasm.Pixels(10, 10, 60, 20)
 		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
 		rd.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))

@@ -18,7 +18,7 @@ type testRow struct {
 	measures      *int
 }
 
-func (r *testRow) Measure(rd *rasm.Renderer) (int, int) {
+func (r *testRow) Measure(rd *rasm.Renderer) (float32, float32) {
 	*r.measures++
 
 	h := r.height
@@ -31,7 +31,7 @@ func (r *testRow) Measure(rd *rasm.Renderer) (int, int) {
 		h *= 2
 	}
 
-	return r.W, h
+	return r.LayoutRect.W(), float32(h)
 }
 
 func rows(height func(int) int, measures *int) func(int) rasm.Widget {
@@ -45,6 +45,27 @@ func rows(height func(int) int, measures *int) func(int) rasm.Widget {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("fractional rows share edges and keep the bottom anchored", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.ViewScale = 1.125
+
+		v := New(10, func(int) rasm.Widget {
+			return label.New("row", label.Opt{})
+		}, Opt{FollowEnd: true})
+		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
+		require.Len(t, v.Kids, 4)
+
+		for i, row := range v.Kids {
+			require.InDelta(t, 80.5-float32(4-i)*rd.LayoutUnit(), row.LayoutRect.Ymin, 0.001)
+
+			if i > 0 {
+				prev := v.Kids[i-1]
+				require.Equal(t, prev.Y+prev.H, row.Y)
+			}
+		}
+	})
+
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
 		v := New(10, func(int) rasm.Widget {
 			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, label.New("Details", label.Opt{}))

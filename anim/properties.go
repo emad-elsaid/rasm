@@ -6,6 +6,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/emad-elsaid/rasm/internal/colorfield"
 )
 
 // Units.
@@ -392,63 +394,16 @@ func namedRGB(name string) (uint32, bool) {
 	return 0, false
 }
 
-func hexval(c byte) int {
-	if c >= '0' && c <= '9' {
-		return int(c - '0')
+func parseHex(s string) ([4]float32, bool) {
+	c, ok := colorfield.DecodeHex(s)
+
+	var rgba [4]float32
+
+	for i, b := range c {
+		rgba[i] = float32(b) / 255
 	}
 
-	if c >= 'A' && c <= 'Z' {
-		c += 'a' - 'A'
-	}
-
-	if c >= 'a' && c <= 'f' {
-		return int(c-'a') + 10
-	}
-
-	return -1
-}
-
-func parseHex(s string) (rgba [4]float32, ok bool) {
-	n := len(s)
-	if n != 3 && n != 4 && n != 6 && n != 8 {
-		return rgba, false
-	}
-
-	var d [8]int
-
-	for i := range n {
-		d[i] = hexval(s[i])
-		if d[i] < 0 {
-			return rgba, false
-		}
-	}
-
-	short := n <= 4
-
-	for c := range 4 {
-		idx := 2 * c
-		if short {
-			idx = c
-		}
-
-		if idx >= n {
-			rgba[c] = 1.0
-
-			continue
-		}
-
-		var v int
-
-		if short {
-			v = d[c] * 17
-		} else {
-			v = d[2*c]*16 + d[2*c+1]
-		}
-
-		rgba[c] = float32(v) / 255.0
-	}
-
-	return rgba, true
+	return rgba, ok
 }
 
 func hueRGB(p, q, t float32) float32 {

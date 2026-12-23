@@ -5,6 +5,7 @@
 package rasm
 
 import (
+	"image"
 	"strings"
 	"testing"
 
@@ -43,9 +44,14 @@ func TestRenderer_BeginFrame(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
 	rd.BeginFrame(r, 40, 20)
 	require.Same(t, r, rd.R)
-	require.Equal(t, [4]int{0, 0, 40, 20}, rd.Clip)
+	require.Equal(t, image.Rect(0, 0, 40, 20), rd.Clip)
 	rd.ClipPush(5, 5, 10, 10)
-	require.Equal(t, [4]int{5, 5, 15, 15}, rd.Clip)
+	require.Equal(t, image.Rect(5, 5, 15, 15), rd.Clip)
+
+	rd.ClipPush(20, 0, 5, 5)
+	require.True(t, rd.Clip.Empty())
+	rd.ClipPop()
+	require.Equal(t, image.Rect(5, 5, 15, 15), rd.Clip)
 	rd.EndFrame()
 
 	require.Nil(t, rd.R)
@@ -80,7 +86,7 @@ func TestRendererOf(t *testing.T) {
 	rd.ClipPush(4, 4, 8, 8)
 	scaled.ClipPush(1, 1, 5, 5)
 	rd.ClipPop()
-	require.Equal(t, [4]int{0, 0, 32, 24}, rd.Clip)
+	require.Equal(t, image.Rect(0, 0, 32, 24), rd.Clip)
 }
 
 func TestRenderer_PushFrame(t *testing.T) {
@@ -101,7 +107,7 @@ func TestRenderer_PushFrame(t *testing.T) {
 				frame.ClipPop()
 			}
 
-			require.Equal(t, [4]int{0, 0, 10, 10}, frame.Clip)
+			require.Equal(t, image.Rect(0, 0, 10, 10), frame.Clip)
 			frame.EndFrame()
 			owner.popFrame(frame)
 		}
@@ -125,7 +131,7 @@ func TestRenderer_PushFrame(t *testing.T) {
 
 	require.Same(t, outer, owner.currentFrame())
 	outer.ClipPop()
-	require.Equal(t, [4]int{0, 0, 80, 80}, outer.Clip)
+	require.Equal(t, image.Rect(0, 0, 80, 80), outer.Clip)
 	outer.EndFrame()
 	owner.popFrame(outer)
 	require.Nil(t, owner.currentFrame())
@@ -173,7 +179,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		rd := testFrame(gpu.NewRaster(8192, 60))
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		got := rd.TextIn(R(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
+		got := rd.TextIn(Pixels(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -183,7 +189,7 @@ func TestRenderer_TextIn(t *testing.T) {
 
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
-		rect := R(0, 0, 80, 24)
+		rect := Pixels(0, 0, 80, 24)
 		drawn := rd.TextIn(rect, full, DefaultTheme().Text, AlignLeft, false)
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
@@ -193,7 +199,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
 		rd := testFrame(r)
 
-		w := rd.TextIn(R(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
+		w := rd.TextIn(Pixels(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

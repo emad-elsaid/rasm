@@ -221,8 +221,8 @@ func TestCurve_Measure(t *testing.T) {
 	require.Equal(t, rasm.RoleGroup, curve.Meta.A11yRole)
 
 	w, h := rasm.Natural(curve, rd)
-	require.Equal(t, 6*u, w)
-	require.Equal(t, 8*u, h)
+	require.InDelta(t, 6*u, w, 0)
+	require.InDelta(t, 8*u, h, 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

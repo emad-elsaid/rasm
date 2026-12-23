@@ -51,16 +51,16 @@ func TestNodeRect(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
 	root.Add(n)
 
-	require.Equal(t, R(10, 20, 30, 40), NodeRect(n))
+	require.Equal(t, Pixels(10, 20, 30, 40), NodeRect(n))
 	require.True(t, n.Contains(10, 20))
 	require.True(t, n.Contains(39, 59))
 	require.False(t, n.Contains(40, 59))
 	require.False(t, n.Contains(39, 60))
 
 	ctx.FullDirty = false
-	ctx.DirtyRect(R(1, 2, 3, 4))
+	ctx.DirtyRect(Pixels(1, 2, 3, 4))
 	require.Len(t, ctx.Dirty, 1)
-	require.Equal(t, R(1, 2, 3, 4), ctx.Dirty[0])
+	require.Equal(t, Pixels(1, 2, 3, 4), ctx.Dirty[0])
 }
 
 func rig() (*Context, *Base) {

@@ -2,6 +2,8 @@
 
 package rasm
 
+import "image"
+
 // SelectionEditor extends a selection using the editor's own text layout.
 type SelectionEditor interface {
 	Dragger
@@ -12,10 +14,10 @@ type SelectionEditor interface {
 
 type selectionOverlay struct {
 	owner              *Base
-	handles            [2]Rect
-	menu               [4]Rect
+	handles            [2]image.Rectangle
+	menu               [4]image.Rectangle
 	action             int
-	pressed            Rect
+	pressed            image.Rectangle
 	held               bool
 	dx, dy             int
 	reverse, collapsed bool

@@ -3,11 +3,12 @@
 package colorpicker_test
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
@@ -55,14 +56,14 @@ func swatchRGB(n *swatch.Swatch) [3]float32 {
 }
 
 // enumSegmentOf reads a segment rect through the class's a11y item hook.
-func enumSegmentOf(t *testing.T, n *enum.Enum, i int) rasm.Rect {
+func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 	t.Helper()
 
 	var a rasm.A11yNode
 
 	require.True(t, n.A11yItem(i, &a))
 
-	return rasm.R(int(a.X), int(a.Y), int(a.W), int(a.H))
+	return rasm.Pixels(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
 func TestNew(t *testing.T) {
@@ -140,14 +141,20 @@ func TestColorPicker_SetRGB(t *testing.T) {
 
 func TestColorPicker_Arrange(t *testing.T) {
 	rd := rasm.NewRenderer()
+
+	rd.ViewScale = 1.25
+
 	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	require.True(t, sw.Alpha)
 
 	w, h := rasm.Natural(p, rd)
-	rasm.Arrange(p, 0, 0, w, h, rd)
+	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
 	require.True(t, p.AlphaSlider.Visible())
 	require.Positive(t, p.AlphaSlider.W)
+	require.InDelta(t, p.Sliders[2].LayoutRect.Ymax, p.AlphaSlider.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, 0.25+rd.LayoutPad(), p.AlphaSlider.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, rd.LayoutUnit(), p.AlphaSlider.LayoutRect.H(), 0.0001)
 
 	alphaH := h
 
@@ -159,7 +166,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	w2, h2 := rasm.Natural(plain, rd)
 	rasm.Arrange(plain, 0, 0, w2, h2, rd)
 	require.False(t, plain.AlphaSlider.Visible())
-	require.Equal(t, rasm.Unit(), alphaH-h2)
+	require.InDelta(t, rd.LayoutUnit(), alphaH-h2, 0.0001)
 
 	// Square mode replaces the wheel and value strip.
 	square := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
@@ -320,8 +327,8 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// click the RGB tab (the first segment)
 		rgbSeg := enumSegmentOf(t, p.Tabs, 0)
-		ctx.Press(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
-		ctx.Release(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
+		ctx.Press(rgbSeg.Min.X+2, rgbSeg.Min.Y+2, 0)
+		ctx.Release(rgbSeg.Min.X+2, rgbSeg.Min.Y+2, 0)
 		require.InDelta(t, 0, p.Tabs.Value, 0)
 		require.Equal(t, []string{"R", "G", "B"},
 			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
@@ -341,8 +348,8 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// the HSV tab brings back the HSV labels and values
 		hsvSeg := enumSegmentOf(t, p.Tabs, 1)
-		ctx.Press(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
-		ctx.Release(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
+		ctx.Press(hsvSeg.Min.X+2, hsvSeg.Min.Y+2, 0)
+		ctx.Release(hsvSeg.Min.X+2, hsvSeg.Min.Y+2, 0)
 		require.InDelta(t, 1, p.Tabs.Value, 0)
 		require.Equal(t, []string{"H", "S", "V"},
 			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
@@ -351,8 +358,8 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// HSL tab: the labels switch too, and the values round trip
 		hslSeg := enumSegmentOf(t, p.Tabs, 2)
-		ctx.Press(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
-		ctx.Release(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
+		ctx.Press(hslSeg.Min.X+2, hslSeg.Min.Y+2, 0)
+		ctx.Release(hslSeg.Min.X+2, hslSeg.Min.Y+2, 0)
 		require.InDelta(t, 2, p.Tabs.Value, 0)
 		require.Equal(t, []string{"H", "S", "L"},
 			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
@@ -472,7 +479,7 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	g := int(p >> 8 & 0xff)
 	b := int(p & 0xff)
 
-	return core.AbsInt(r-int(c[0])) <= d && core.AbsInt(g-int(c[1])) <= d && core.AbsInt(b-int(c[2])) <= d
+	return scalar.AbsInt(r-int(c[0])) <= d && scalar.AbsInt(g-int(c[1])) <= d && scalar.AbsInt(b-int(c[2])) <= d
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

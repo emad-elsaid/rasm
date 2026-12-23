@@ -28,7 +28,7 @@ func newFrameProbe() *frameProbe {
 	return n
 }
 
-func (*frameProbe) Measure(*rasm.Renderer) (int, int) {
+func (*frameProbe) Measure(*rasm.Renderer) (float32, float32) {
 	return 40, 24
 }
 

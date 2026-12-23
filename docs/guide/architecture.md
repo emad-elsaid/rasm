@@ -5,7 +5,7 @@ Dependencies point from app wiring to widgets and the kernel:
 ```text
 app       → host, a11y, widget packages, rasm
 widgets/* → rasm, other widget packages
-rasm      → anim, theme, icons, internal helpers, core, gpu
+rasm      → anim, theme, icons, internal helpers, gpu
 ```
 
 ## Frame order and state ownership
@@ -56,16 +56,16 @@ opts := app.Opts{Images: images}
 a := app.New()
 window := a.NewWindowWith("Editor", [2]int{800, 600}, opts)
 defer a.Close()
-themes := rasm.NewThemeRegistry()
+themes := theme.NewRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
 if err := themes.LoadJSON(data); err != nil {
     return err
 }
-themes.Apply(window.Ctx, "Studio")
+window.Ctx.ApplyTheme(themes, "Studio")
 ```
 
-`Apply` pins a snapshot, including font selection, size, and shadow overrides.
-Replacing a named definition takes effect on the next `Apply`. Child windows
+`ApplyTheme` pins a snapshot, including font selection, size, and shadow overrides.
+Replacing a named definition takes effect on the next `ApplyTheme`. Child windows
 inherit the parent’s theme and any explicit image cache unless configured
 separately. The GPU package shares font bytes and glyph caches.
 

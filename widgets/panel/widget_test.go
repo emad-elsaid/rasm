@@ -15,9 +15,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -35,7 +35,7 @@ func TestPanel_Measure(t *testing.T) {
 	body := p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
-	require.Equal(t, core.IRound(0.4*float32(rd.Unit())), body.Padding)
+	require.Equal(t, scalar.IRound(0.4*float32(rd.Unit())), body.Padding)
 
 	p.Text = "Header"
 
@@ -48,8 +48,15 @@ func TestPanel_Measure(t *testing.T) {
 	rasm.Arrange(p, 0, 0, w, h, rd)
 
 	require.Equal(t, 5, second.Y-first.Y-first.H)
-	require.Equal(t, h, second.Y+second.H+body.Padding)
+	require.InDelta(t, h, second.LayoutRect.Ymax+float32(body.Padding), 0.0001)
 	require.True(t, rasm.Is[*Panel](p))
+
+	rd.ViewScale = 1.25
+	w, h = rasm.Natural(p, rd)
+	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
+	require.InDelta(t, 31.375, body.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, p.LayoutRect.Ymax, body.LayoutRect.Ymax, 0.0001)
+	require.Equal(t, body.Y, p.Y+panelHeaderH(p))
 }
 
 func TestPanel_Toggle(t *testing.T) {
@@ -77,7 +84,7 @@ func TestPanel_Toggle(t *testing.T) {
 	require.False(t, p.Collapsed)
 
 	_, h := rasm.Natural(p, rd)
-	require.Greater(t, h, panelHeaderH(p))
+	require.Greater(t, h, 1.25*rd.LayoutUnit())
 }
 
 func TestPanel_Draw(t *testing.T) {
@@ -913,7 +920,7 @@ func TestPanelDragState(t *testing.T) {
 
 				const m = 6
 
-				require.Equal(t, rasm.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay.Bounds,
+				require.Equal(t, rasm.Pixels(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay.Bounds,
 					"the lift rect covers the horizontal overhang")
 			})
 		}

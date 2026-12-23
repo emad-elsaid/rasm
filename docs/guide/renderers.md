@@ -64,9 +64,10 @@ supplies `render` using the active backend's native bindings.
 ```go
 view := viewport.New(viewport.Opt{
     Render: render,
-    Fallback: func(rd *rasm.Renderer, r rasm.Rect, err error) {
+    Fallback: func(rd *rasm.Renderer, r image.Rectangle, err error) {
         rd.Fill(
-            float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
+            float32(r.Min.X), float32(r.Min.Y),
+            float32(r.Dx()), float32(r.Dy()),
             [4]uint8{40, 40, 40, 255},
         )
     },
@@ -218,7 +219,7 @@ void main() {
     color = vec4(red, 0.0, 0.0, 1.0);
 }`
 
-func drawTint(rd *rasm.Renderer, rect rasm.Rect, red float64) error {
+func drawTint(rd *rasm.Renderer, rect image.Rectangle, red float64) error {
     return rd.Shader(rect, tint, gpu.Uniforms{"red": red},
         func(dst []byte, w, h int) {
             for i := range w * h {
@@ -312,7 +313,7 @@ GPU backends expose `Sink()` and release resources on `Close()`. Frame boundarie
 
 ## Typed command capture and replay
 
-`gpu.CommandBuffer` implements `gpu.Sink` and records owned
+`gpu.CommandBuffer` implements `gpu.Sink` and records
 `gpu.DrawingCommand` values in stream order. `Commands` returns a detached
 snapshot, `Reset` clears the capture, and `Replay` sends commands to a
 `gpu.CommandExecutor`, such as `gpu.SoftwareBackend` or a `gpu.FuncSink`:
@@ -330,8 +331,13 @@ dst := gpu.NewRaster(320, 200)
 err := capture.Replay(gpu.NewSoftwareBackend(dst))
 ```
 
-The buffer captures the typed primitive stream but excludes widget trees and
-input. Replay results can differ across devices.
+Inspect each command's `Kind` to identify the operation, such as
+`gpu.CommandSetAlpha` or `gpu.CommandMesh`. The buffer copies coordinates,
+colors, source rectangles, pixmap pixels, mesh vertices, and indices.
+
+The buffer borrows font registries and mesh textures. Finish replay before
+changing fonts or calling `Update` or `Free` on a texture. Replay results
+can differ across devices.
 
 ### Environment
 
@@ -406,31 +412,6 @@ RASM_HOST_DEBUG=1 go run ./cmd/demo -mode ui
 
 `RASM_GPU=software` is the deterministic opt-out for tests and pixel
 comparisons: the host keeps the software raster and never attempts an attach.
-
-## Recording
-
-`gpu/backends/recording` records the stream into a deterministic command
-trace. Use it to debug and verify the backend interface without rendering pixels.
-
-```go
-rec := recording.New()
-r.AttachSink(rec.Sink())
-if _, err := ctx.Render(r, 480, 360, true); err != nil {
-    panic(err)
-}
-
-ops := rec.Ops() // []recording.Op, deep-copied
-rec.Reset()
-```
-
-Each `Op` has a `Kind` and only the fields that kind documents. The kinds
-are `BeginFrame`, `Scissor`, `ClearRect`, `Triangles`, `Lines`, `Points`,
-`Font`, `Image`, `Text`, `Mesh`, and `EndFrame`.
-
-The recorder copies coordinates, colors, source rectangles, and pixmap pixels
-during each callback so later changes don't affect the trace. `Mesh` records
-the vertices, indices, texture pointer, flags, and offset. The trace borrows
-the texture. Finish replay before calling `Update` or `Free` on it.
 
 ## Browser rendering {#webgl}
 
@@ -674,7 +655,7 @@ swapchain and the software fallback.
 | Renderer | Automatic priority | When to use | Force | Build |
 |---|---|---|---|---|
 | software | fallback on every host | tests, reference pixels, deterministic output | `RASM_GPU=software` to opt out of hardware acceleration | any |
-| recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
+| `gpu.CommandBuffer` | never selected by a host | inspect and replay the stream | attach manually | any |
 | WebGL | browser first, before software | browser canvas | `RASM_GPU=webgl` in browsers only | `js/wasm` |
 | native GL | X11 after Vulkan, before software | OpenGL ES 2 through `libEGL` on X11 | `RASM_GPU=gl` on X11 only | `linux` |
 | Direct3D 11 | Win32 first, before the Graphics Device Interface | DirectX Graphics Infrastructure swap chain or offscreen BGRA8 texture | `RASM_GPU=d3d11` | `windows` |

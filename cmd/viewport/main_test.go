@@ -5,6 +5,7 @@
 package main
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -102,7 +103,7 @@ func TestNewDemo(t *testing.T) {
 
 					return v.render(c)
 				},
-				Fallback: func(_ *rasm.Renderer, _ rasm.Rect, err error) {
+				Fallback: func(_ *rasm.Renderer, _ image.Rectangle, err error) {
 					require.ErrorIs(t, err, gpu.ErrTarget)
 
 					failures++

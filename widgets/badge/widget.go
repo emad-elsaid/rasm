@@ -39,10 +39,10 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves space for the text and both rounded ends.
-func (n *Badge) Measure(rd *rasm.Renderer) (int, int) {
-	h := max(rd.Unit(), int(rd.LineHeight()+0.5))
-	pad := rd.Pad()
-	w := int(rd.TextWidth(n.Text, false)+0.5) + 2*pad
+func (n *Badge) Measure(rd *rasm.Renderer) (float32, float32) {
+	h := max(rd.LayoutUnit(), rd.LineHeight())
+	pad := rd.LayoutPad()
+	w := rd.TextWidth(n.Text, false) + 2*pad
 
 	return max(w, h), h
 }
@@ -53,7 +53,7 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -68,7 +68,7 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	}
 
 	rad := float32(n.H) * 0.5
-	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, rasm.CnrAll, bg)
+	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
 
 	tc := rd.Theme.Text
 	if n.HasColorText {

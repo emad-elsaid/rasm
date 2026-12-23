@@ -5,7 +5,6 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -21,7 +20,7 @@ type preview struct {
 
 func (p *preview) PointerMove(e *rasm.InputEvent) int {
 	fraction := float32(e.X-p.panes.X) / float32(p.panes.W)
-	p.panes.SetSplit(core.ClampF(fraction, 0.15, 0.85))
+	p.panes.SetSplit(min(max(fraction, 0.15), 0.85))
 
 	return 1
 }

@@ -10,7 +10,8 @@ func DrawTree(widget Widget, rd *Renderer) {
 	}
 
 	if n.Geom != nil && n.Geom.HasClip {
-		rd.ClipPush(n.Geom.Clip[0], n.Geom.Clip[1], n.Geom.Clip[2], n.Geom.Clip[3])
+		c := n.Geom.Clip
+		rd.ClipPush(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
 		drawTreeIn(n, rd)
 		rd.ClipPop()
 
@@ -63,7 +64,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 	c, tree := n.Widget.(TreeDrawer)
 	if !tree && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
-		rect := R(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
+		rect := Pixels(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
 
 		if !rd.ClipVisible(rect) {
 			return
@@ -77,8 +78,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 	defer func() {
 		rd.painting = parent
 		if n.visuals != nil {
-			clip := rd.Clip
-			full := clip[0] <= n.X && clip[1] <= n.Y && clip[2] >= n.X+n.W && clip[3] >= n.Y+n.H
+			full := NodeRect(n).In(rd.Clip)
 			n.visuals.finish(full || rd.Ctx != nil && rd.Ctx.FullDirty)
 		}
 	}()

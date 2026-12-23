@@ -23,7 +23,7 @@ reference pixels for tests. For GPU rendering, `gpu/backends` provides `gl`,
 | `widgets/*` | Widget constructors and callbacks. Import the packages you use. |
 | `rasm` | The widget tree, context, layout, input, window loop, and themes. |
 | `gpu` | Custom drawing, text, images, meshes, and rendering backends. |
-| `core` | The blenlib subset: rects, colors, strings, expression evaluation. |
+| `theme` | Palettes, presets, and named theme definitions. |
 
 See the [component directory](/reference/components) for all constructors, or
 jump to [List View](/components/list-view),

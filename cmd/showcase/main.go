@@ -1829,10 +1829,9 @@ func (d *demo) videoSection() rasm.Widget {
 	video := videow.New(bytes.NewReader(d.assets.video), videow.Opt{
 		Autoplay: new(false),
 		Loop:     true,
-		Muted:    true,
 		Fit:      "cover",
 	})
-	video.SetGeometry(rasm.Geom{Reqh: 7 * rasm.Unit()})
+	video.SetGeometry(rasm.Geom{Reqh: 7 * float32(rasm.Unit())})
 
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,

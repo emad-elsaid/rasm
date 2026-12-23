@@ -4,11 +4,13 @@
 package timeline
 
 import (
+	"image"
 	"math"
 	"slices"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Event marks a point or a positive-duration interval on a zero-based track.
@@ -32,7 +34,7 @@ type Timeline struct {
 	edit                    *edit
 	ranging                 bool
 	rangeAnchor, rangeEnd   float64
-	header                  int
+	header                  float32
 	lastX, lastY            int
 }
 
@@ -137,7 +139,7 @@ func (w *Timeline) Select(index int) {
 }
 
 // Measure reserves space for the ruler and the tallest visible set of tracks.
-func (w *Timeline) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Timeline) Measure(rd *rasm.Renderer) (float32, float32) {
 	units, peak := w.opt.Rows, w.opt.Rows
 	for i := range w.opt.Tracks {
 		units += w.weight(i) - w.weight(i-w.opt.Rows)
@@ -145,7 +147,7 @@ func (w *Timeline) Measure(rd *rasm.Renderer) (int, int) {
 		peak = max(peak, units)
 	}
 
-	return 20 * rd.Unit(), (1 + peak) * rd.Unit()
+	return 20 * rd.LayoutUnit(), float32(1+peak) * rd.LayoutUnit()
 }
 
 // Arrange positions child widgets within the visible portion of their events.
@@ -153,7 +155,7 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 	w.header = 0
 	for _, track := range w.opt.Tracks {
 		if track.Label != "" {
-			w.header = min(w.W/3, max(w.header, int(rd.TextWidth(track.Label, false))+rd.Unit()))
+			w.header = min(w.LayoutRect.W()/3, max(w.header, rd.TextWidth(track.Label, false)+rd.LayoutUnit()))
 		}
 	}
 
@@ -164,7 +166,7 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 
 		r := w.bounds(rd, e)
 		if w.opt.Editable && r.H() > 0 {
-			r.Ymin += min(rd.Unit()/3, r.H()/2)
+			r.Ymin += min(rd.LayoutUnit()/3, r.H()/2)
 		}
 
 		rasm.BaseOf(e.Child).SetLayoutHidden(r.W() <= 0 || r.H() <= 0)
@@ -179,7 +181,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.FileBack)
 	w.drawHeaders(rd)
-	rd.ClipPush(w.X+w.header, w.Y, w.W-w.header, w.H)
+	rd.ClipPush(w.X+w.headerWidth(), w.Y, w.W-w.headerWidth(), w.H)
 
 	defer rd.ClipPop()
 
@@ -195,13 +197,13 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 	}
 
 	for i, e := range w.events {
-		r := w.bounds(rd, e)
-		if r.W() <= 0 || r.H() <= 0 {
+		r := w.bounds(rd, e).Snap()
+		if r.Empty() {
 			continue
 		}
 
 		if slices.Contains(w.selection, i) {
-			rd.Fill(float32(r.Xmin-1), float32(r.Ymin-1), float32(r.W()+2), float32(r.H()+2), rd.Theme.Text)
+			rd.Fill(float32(r.Min.X-1), float32(r.Min.Y-1), float32(r.Dx()+2), float32(r.Dy()+2), rd.Theme.Text)
 		}
 
 		if e.Child != nil && !w.opt.Editable {
@@ -213,10 +215,10 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 			color = rd.Theme.Selection
 		}
 
-		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), color)
+		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), color)
 
-		if e.Child == nil && e.Label != "" && r.W() > rd.Unit() {
-			rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+		if e.Child == nil && e.Label != "" && r.Dx() > rd.Unit() {
+			rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 			rd.TextIn(r, e.Label, rd.Theme.ListItem.TextSel, rasm.AlignLeft, false)
 			rd.ClipPop()
 		}
@@ -237,7 +239,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 
 // Hit keeps clipped children out of the fixed header.
 func (w *Timeline) Hit(x, y int) *rasm.Base {
-	if x >= w.X+w.header {
+	if x >= w.X+w.headerWidth() {
 		for _, child := range slices.Backward(w.Kids) {
 			if hit := rasm.Hit(child, x, y); hit != nil {
 				return hit
@@ -255,7 +257,7 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 	w.ranging = false
 	w.edit = nil
 
-	if e.X < w.X+w.header {
+	if e.X < w.X+w.headerWidth() {
 		return 0
 	}
 
@@ -267,8 +269,8 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 	}
 
 	for i, event := range slices.Backward(w.events) {
-		r := w.bounds(rasm.RendererOf(w), event)
-		if (event.Child == nil || w.opt.Editable) && r.Inside(e.X, e.Y) {
+		r := w.bounds(rasm.RendererOf(w), event).Snap()
+		if (event.Child == nil || w.opt.Editable) && image.Pt(e.X, e.Y).In(r) {
 			w.pick(i, r, e)
 
 			return 1
@@ -399,15 +401,26 @@ func (w *Timeline) refresh() {
 	w.Invalidate()
 }
 
+func (w *Timeline) headerWidth() int {
+	return scalar.IRound(w.LayoutRect.Xmin+w.header) - w.X
+}
+
 func (w *Timeline) timeAt(x int) float64 {
-	return w.start + (w.end-w.start)*(float64(x-w.X-w.header)/float64(max(1, w.W-w.header-1)))
+	r := w.LayoutRect
+
+	return w.start + (w.end-w.start)*float64(float32(x)-r.Xmin-w.header)/float64(max(1, r.W()-w.header-1))
 }
 
 func (w *Timeline) x(at float64) int {
-	f := (at - w.start) / (w.end - w.start)
-	offset := math.Round(f * float64(max(0, w.W-w.header-1)))
+	return scalar.IRound(w.layoutX(at))
+}
 
-	return w.X + w.header + int(max(-1e7, min(1e7, offset)))
+func (w *Timeline) layoutX(at float64) float32 {
+	r := w.LayoutRect
+	f := (at - w.start) / (w.end - w.start)
+	offset := f * float64(max(0, r.W()-w.header-1))
+
+	return r.Xmin + w.header + float32(max(-1e7, min(1e7, offset)))
 }
 
 func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
@@ -422,10 +435,10 @@ func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
 		return rasm.Rect{}
 	}
 
-	u := rd.Unit()
+	u := rd.LayoutUnit()
 	y, bottom := w.rowBounds(rd, row)
-	x := w.x(e.Start)
-	width := max(3, w.x(end)-x)
+	x := w.layoutX(e.Start)
+	width := max(3, w.layoutX(end)-x)
 
 	if e.Duration <= 0 {
 		width = max(3, u/3)
@@ -437,7 +450,7 @@ func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
 	}
 
 	if e.Child == nil && width <= max(3, u/3) {
-		x = max(w.X+w.header, min(x, w.X+w.W-width))
+		x = max(w.LayoutRect.Xmin+w.header, min(x, w.LayoutRect.Xmax-width))
 	}
 
 	return rasm.R(x, y+2, width, max(0, bottom-y-4))
@@ -445,7 +458,7 @@ func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
 
 func (w *Timeline) ruler(rd *rasm.Renderer) {
 	u := rd.Unit()
-	width := w.W - w.header
+	width := w.W - w.headerWidth()
 	count := max(1, width/max(1, 5*u))
 	ticks := count
 	step := w.opt.Step
@@ -464,21 +477,21 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 	}
 
 	for i := range ticks {
-		x := w.X + w.header + i*width/count
-		at := w.timeAt(x)
+		at := w.start + (w.end-w.start)*float64(i)/float64(count)
 
 		if stride > 0 {
 			at = w.round((first + float64(i)) * stride)
-			x = w.x(at)
 		}
 
+		x := w.x(at)
 		s := strconv.FormatFloat(at, 'g', 5, 64)
+
 		if w.opt.Format != nil {
 			s = w.opt.Format(at)
 		}
 
 		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), rasm.RGBAAlpha(rd.Theme.Text, 0.16))
-		rd.TextIn(rasm.R(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, false)
+		rd.TextIn(rasm.Pixels(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, false)
 	}
 }
 
@@ -502,7 +515,7 @@ func (w *Timeline) round(at float64) float64 {
 	return at
 }
 
-func (w *Timeline) pick(i int, r rasm.Rect, e *rasm.InputEvent) {
+func (w *Timeline) pick(i int, r image.Rectangle, e *rasm.InputEvent) {
 	pos := slices.Index(w.selection, i)
 
 	toggle := w.opt.Editable && rasm.EvCtrl(e)
@@ -535,15 +548,15 @@ func (w *Timeline) pick(i int, r rasm.Rect, e *rasm.InputEvent) {
 	}
 }
 
-func (w *Timeline) beginEdit(i int, r rasm.Rect, x int) {
+func (w *Timeline) beginEdit(i int, r image.Rectangle, x int) {
 	d := &edit{before: w.Events(), indices: w.Selection(), anchor: w.timeAt(x)}
-	grip := min(rasm.RendererOf(w).Unit()/4, r.W()/3)
+	grip := min(rasm.RendererOf(w).Unit()/4, r.Dx()/3)
 
 	if w.events[i].Duration > 0 {
 		switch {
-		case x-r.Xmin < grip:
+		case x-r.Min.X < grip:
 			d.edge = -1
-		case r.Xmax-x <= grip:
+		case r.Max.X-x <= grip:
 			d.edge = 1
 		}
 	}
@@ -643,9 +656,9 @@ func (w *Timeline) weight(track int) int {
 	return max(1, w.opt.Tracks[track].Height)
 }
 
-func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (int, int) {
-	top := w.Y + rd.Unit()
-	height := max(0, w.Y+w.H-top)
+func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (float32, float32) {
+	top := w.LayoutRect.Ymin + rd.LayoutUnit()
+	height := max(0, w.LayoutRect.Ymax-top)
 
 	before, total := row, w.opt.Rows
 	for i := 0; i < w.opt.Rows && w.first+i < len(w.opt.Tracks); i++ {
@@ -658,13 +671,15 @@ func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (int, int) {
 		}
 	}
 
-	return top + before*height/total, top + (before+w.weight(w.first+row))*height/total
+	after := before + w.weight(w.first+row)
+
+	return top + float32(before)*height/float32(total), top + float32(after)*height/float32(total)
 }
 
 func (w *Timeline) trackAt(y int) int {
 	for row := range w.opt.Rows {
 		_, bottom := w.rowBounds(rasm.RendererOf(w), row)
-		if y < bottom {
+		if y < scalar.IRound(bottom) {
 			return w.first + row
 		}
 	}
@@ -673,11 +688,11 @@ func (w *Timeline) trackAt(y int) int {
 }
 
 func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
-	if w.header == 0 {
+	if w.headerWidth() == 0 {
 		return
 	}
 
-	rd.ClipPush(w.X, w.Y, w.header, w.H)
+	rd.ClipPush(w.X, w.Y, w.headerWidth(), w.H)
 
 	defer rd.ClipPop()
 
@@ -688,6 +703,12 @@ func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
 		}
 
 		y, bottom := w.rowBounds(rd, row)
-		rd.TextIn(rasm.R(w.X, y, w.header, bottom-y), w.opt.Tracks[i].Label, rd.Theme.Text, rasm.AlignLeft, false)
+		rd.TextIn(
+			rasm.R(w.LayoutRect.Xmin, y, w.header, bottom-y).Snap(),
+			w.opt.Tracks[i].Label,
+			rd.Theme.Text,
+			rasm.AlignLeft,
+			false,
+		)
 	}
 }

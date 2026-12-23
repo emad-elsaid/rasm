@@ -3,6 +3,7 @@
 package inspector
 
 import (
+	"image"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -12,7 +13,7 @@ import (
 
 type overlay struct {
 	highlight, picked               *rasm.Base
-	lastBox                         rasm.Rect
+	lastBox                         image.Rectangle
 	outlines, damage, hideSelection bool
 	flashUntil                      time.Time
 	clearing                        bool
@@ -20,10 +21,10 @@ type overlay struct {
 	paintInfo                       *label.Label
 }
 
-func frame(rd *rasm.Renderer, b rasm.Rect, width float32, color [4]float32) {
-	rd.R.FrameRect(float32(b.Xmin), float32(b.Ymin), float32(b.W()), float32(b.H()), width, color)
+func frame(rd *rasm.Renderer, b image.Rectangle, width float32, color [4]float32) {
+	rd.R.FrameRect(float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), float32(b.Dy()), width, color)
 }
 
-func tint(rd *rasm.Renderer, b rasm.Rect, color [4]float32) {
-	rd.FillF(float32(b.Xmin), float32(b.Ymin), float32(b.W()), float32(b.H()), color)
+func tint(rd *rasm.Renderer, b image.Rectangle, color [4]float32) {
+	rd.FillF(float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), float32(b.Dy()), color)
 }

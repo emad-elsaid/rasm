@@ -30,8 +30,8 @@ func panes(left, right rasm.Widget) *row.Row {
 	return row.New(row.Opt{Spacing: new(0)}, left, d, right)
 }
 
-func (d *divider) Measure(rd *rasm.Renderer) (int, int) {
-	return max(10, rd.Unit()/2), rd.Unit()
+func (d *divider) Measure(rd *rasm.Renderer) (float32, float32) {
+	return max(10, rd.LayoutUnit()/2), rd.LayoutUnit()
 }
 
 func (d *divider) Draw(rd *rasm.Renderer) {
@@ -43,8 +43,8 @@ func (d *divider) Draw(rd *rasm.Renderer) {
 		tint(rd, rasm.NodeRect(d), rasm.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
 	}
 
-	tint(rd, rasm.R(x, d.Y, 1, d.H), color)
-	tint(rd, rasm.R(x-1, y-rd.Unit(), 3, rd.Unit()*2), color)
+	tint(rd, rasm.Pixels(x, d.Y, 1, d.H), color)
+	tint(rd, rasm.Pixels(x-1, y-rd.Unit(), 3, rd.Unit()*2), color)
 }
 
 func (d *divider) Press(*rasm.InputEvent) int {

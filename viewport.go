@@ -2,25 +2,30 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/core"
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 // rootViewport keeps a fixed header above vertically scrolling content.
 type rootViewport struct {
 	header   *Base
-	headerH  int
-	contentH int
+	headerH  float32
+	contentH float32
 	scrollY  int
 	wheelRem float32
 	alpha    int
 }
 
 func (v *rootViewport) limit(h int) int {
-	return max(0, v.contentH-(h-v.headerH))
+	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
 func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	oldContent, oldScroll, oldHeader := v.contentH, v.scrollY, v.headerH
-	hh, ch := 0, 0
+
+	var hh, ch float32
 
 	if v.header != nil {
 		_, hh = Natural(v.header, rd)
@@ -33,18 +38,19 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	}
 
 	v.contentH = ch
-	v.scrollY = core.ClampI(v.scrollY, 0, v.limit(h))
+	v.scrollY = scalar.ClampI(v.scrollY, 0, v.limit(h))
 
-	return oldContent != ch || oldScroll != v.scrollY || oldHeader != hh
+	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
 func (v *rootViewport) arrange(root *Base, w, h int, rd *Renderer) {
 	if root != nil {
-		Arrange(root, 0, v.headerH-v.scrollY, w, max(v.contentH, h-v.headerH), rd)
+		height := max(v.contentH, float32(h)-v.headerH)
+		Arrange(root, 0, v.headerH-float32(v.scrollY), float32(w), height, rd)
 	}
 
 	if v.header != nil {
-		Arrange(v.header, 0, 0, w, v.headerH, rd)
+		Arrange(v.header, 0, 0, float32(w), v.headerH, rd)
 	}
 }
 
@@ -53,7 +59,7 @@ func (v *rootViewport) hit(root *Base, x, y int) *Base {
 		return Hit(v.header, x, y)
 	}
 
-	if root == nil || y < v.headerH {
+	if root == nil || y < scalar.IRound(v.headerH) {
 		return nil
 	}
 
@@ -61,7 +67,7 @@ func (v *rootViewport) hit(root *Base, x, y int) *Base {
 }
 
 func (v *rootViewport) deepest(root *Base, x, y int) *Base {
-	if root == nil || y < v.headerH {
+	if root == nil || y < scalar.IRound(v.headerH) {
 		return nil
 	}
 
@@ -81,7 +87,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 
 	old := v.scrollY
 
-	v.scrollY = core.ClampI(old-step, 0, limit)
+	v.scrollY = scalar.ClampI(old-step, 0, limit)
 
 	atEnd := ScrollAtEnd(v.scrollY, limit, px)
 
@@ -95,7 +101,8 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 }
 
 func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
-	rd.ClipPush(0, v.headerH, w, h-v.headerH)
+	top := scalar.IRound(v.headerH)
+	rd.ClipPush(0, top, w, h-top)
 
 	if root != nil {
 		DrawTree(root, rd)
@@ -113,15 +120,16 @@ func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
 	}
 }
 
-func (v *rootViewport) scrollRects(ctx *Context, w, h int) (track, thumb Rect) {
-	area := R(0, v.headerH, w, h-v.headerH)
+func (v *rootViewport) scrollRects(ctx *Context, w, h int) (track, thumb image.Rectangle) {
+	top := scalar.IRound(v.headerH)
+	area := Pixels(0, top, w, h-top)
 
-	return ctx.ScrollerRects(area, v.scrollY, v.contentH, v.alpha)
+	return ctx.ScrollerRects(area, v.scrollY, scalar.IRound(v.headerH+v.contentH)-top, v.alpha)
 }
 
-func (v *rootViewport) track(ctx *Context, w, h int) Rect {
+func (v *rootViewport) track(ctx *Context, w, h int) image.Rectangle {
 	if v.limit(h) == 0 {
-		return Rect{}
+		return image.Rectangle{}
 	}
 
 	track, _ := v.scrollRects(ctx, w, h)
@@ -138,14 +146,14 @@ func (v *rootViewport) updateAlpha(ctx *Context, x, y int) bool {
 	track, _ := v.scrollRects(ctx, w, h)
 	dx := 0
 
-	if x < track.Xmin {
-		dx = track.Xmin - x
-	} else if x > track.Xmax {
-		dx = x - track.Xmax
+	if x < track.Min.X {
+		dx = track.Min.X - x
+	} else if x > track.Max.X {
+		dx = x - track.Max.X
 	}
 
-	alpha := 1 - core.ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
-	if y < v.headerH {
+	alpha := 1 - scalar.ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
+	if y < scalar.IRound(v.headerH) {
 		alpha = 0
 	}
 

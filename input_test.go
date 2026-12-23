@@ -841,10 +841,10 @@ func TestContext_HideTooltip(t *testing.T) {
 	require.NotEmpty(t, ctx.Dirty)
 
 	rr := ctx.tip.rect
-	require.Positive(t, rr.W())
-	require.Positive(t, rr.H())
+	require.Positive(t, rr.Dx())
+	require.Positive(t, rr.Dy())
 
-	px, py := rr.Xmin+rr.W()/2, rr.Ymin+rr.H()/2
+	px, py := rr.Min.X+rr.Dx()/2, rr.Min.Y+rr.Dy()/2
 	before := pixel(r, px, py)
 
 	ctx.FullDirty = true

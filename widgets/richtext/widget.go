@@ -4,14 +4,14 @@
 package richtext
 
 import (
-	"math"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/textnav"
 )
 
 // Run styles a contiguous piece of text; newlines are explicit paragraph breaks.
@@ -30,7 +30,7 @@ type Richtext struct {
 	onLink             func(string)
 	pressed            int
 	anchor, start, end int
-	measured           int
+	measured           float32
 	page               layout
 }
 
@@ -107,10 +107,10 @@ func (w *Richtext) Arrange(*rasm.Renderer) {
 }
 
 // Measure uses the last placed width or the window width before first placement.
-func (w *Richtext) Measure(rd *rasm.Renderer) (int, int) {
-	w.measured = w.W
+func (w *Richtext) Measure(rd *rasm.Renderer) (float32, float32) {
+	w.measured = w.LayoutRect.W()
 	if ctx := w.Ctx(); w.measured <= 0 && ctx != nil {
-		w.measured = ctx.WinW
+		w.measured = float32(ctx.WinW)
 	}
 
 	p := w.wrap(rd, w.measured)
@@ -120,20 +120,20 @@ func (w *Richtext) Measure(rd *rasm.Renderer) (int, int) {
 
 // Frame updates the parent's natural height when placement changes the wrap width.
 func (w *Richtext) Frame() {
-	if w.measured != w.W {
-		w.measured = w.W
+	if w.measured != w.LayoutRect.W() {
+		w.measured = w.LayoutRect.W()
 		w.Relayout()
 	}
 }
 
 // HeightForWidth measures the document in pixels, without wrapping for nonpositive widths.
-func (w *Richtext) HeightForWidth(rd *rasm.Renderer, width int) int {
+func (w *Richtext) HeightForWidth(rd *rasm.Renderer, width float32) float32 {
 	return w.wrap(rd, width).height
 }
 
 // Draw paints visible lines with aligned baselines and selection under the glyphs.
 func (w *Richtext) Draw(rd *rasm.Renderer) {
-	p := w.wrap(rd, w.W)
+	p := w.wrap(rd, w.LayoutRect.W())
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
@@ -143,9 +143,9 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 		start, end = -1, -1
 	}
 
-	for _, row := range p.lines[p.lineAt(rd.Clip[1]-w.Y):] {
-		y := w.Y + row.top
-		if y >= rd.Clip[3] {
+	for _, row := range p.lines[p.lineAt(rd.Clip.Min.Y-w.Y):] {
+		y := w.LayoutRect.Ymin + row.top
+		if y >= float32(rd.Clip.Max.Y) {
 			break
 		}
 
@@ -156,9 +156,9 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 		if row.end >= start && row.end < end && w.text[row.end] == '\n' {
 			rd.R.FillRect(
 				float32(w.X)+row.width,
-				float32(y),
+				y,
 				p.size*.4,
-				float32(row.height),
+				row.height,
 				rasm.RGBA(rd.Theme.Selection),
 			)
 		}
@@ -274,8 +274,8 @@ func (w *Richtext) Key(e *rasm.InputEvent) int {
 
 func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end int) {
 	run := w.runs[f.run]
-	x, y := float32(w.X)+f.x, float32(w.Y+row.top)
-	h := float32(row.height)
+	x, y := float32(w.X)+f.x, w.LayoutRect.Ymin+row.top
+	h := row.height
 	base := y + h*.5 + row.size*.36
 	color := rasm.RGBA(rd.Theme.Text)
 
@@ -308,8 +308,8 @@ func (w *Richtext) hit(e *rasm.InputEvent) (int, int) {
 	rd := rasm.RendererOf(w)
 	p := &w.page
 
-	if p.limit != w.W || len(p.lines) == 0 {
-		p = w.wrap(rd, w.W)
+	if p.limit != w.LayoutRect.W() || len(p.lines) == 0 {
+		p = w.wrap(rd, w.LayoutRect.W())
 	}
 
 	if e.Ly < 0 {
@@ -334,7 +334,7 @@ func (w *Richtext) hit(e *rasm.InputEvent) (int, int) {
 
 		pos := f.fit(rd, w.text, x)
 		if pos < f.end {
-			next, _ := core.StrCursorStepNextUTF8(w.text[:f.end], pos)
+			next, _ := textnav.StrCursorStepNextUTF8(w.text[:f.end], pos)
 			if 2*x >= f.measure(rd, w.text, pos)+f.measure(rd, w.text, next) {
 				pos = next
 			}
@@ -354,12 +354,12 @@ func (p *layout) lineAt(y int) int {
 	return sort.Search(len(p.lines), func(i int) bool {
 		row := p.lines[i]
 
-		return row.top+row.height > y
+		return row.top+row.height > float32(y)
 	})
 }
 
 type layout struct {
-	limit, width, height int
+	limit, width, height float32
 	family               string
 	size                 float32
 	mode                 gpu.TextMode
@@ -368,9 +368,10 @@ type layout struct {
 }
 
 type line struct {
-	start, end, top, height int
-	width, size             float32
-	parts                   []fragment
+	start, end  int
+	top, height float32
+	width, size float32
+	parts       []fragment
 }
 
 type fragment struct {
@@ -381,7 +382,7 @@ type fragment struct {
 	size, x, width float32
 }
 
-func (w *Richtext) wrap(rd *rasm.Renderer, limit int) *layout {
+func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 	p := &w.page
 	size, family := rd.FontSize(), rd.FontFamily()
 	mode, gen := rd.TextMode(), rd.TextResources().TextGeneration()
@@ -468,11 +469,11 @@ func (p *layout) style(r Run) fragment {
 
 func (p *layout) finish(row *line, next int) {
 	row.top = p.height
-	row.height = max(1, core.IRound(row.size*1.45))
+	row.height = max(1, row.size*1.45)
 
 	p.height += row.height
 
-	p.width = max(p.width, int(math.Ceil(float64(row.width))))
+	p.width = max(p.width, row.width)
 	p.lines = append(p.lines, *row)
 	*row = line{start: next, end: next, size: p.size}
 }
@@ -484,7 +485,7 @@ func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragmen
 		width += f.width
 	}
 
-	limit := float32(p.limit)
+	limit := p.limit
 	if limit > 0 && row.width > 0 && row.width+width > limit {
 		p.finish(row, word[0].start)
 	}
@@ -501,7 +502,7 @@ func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragmen
 				}
 
 				if part.end == part.start {
-					part.end, _ = core.StrCursorStepNextUTF8(text[:f.end], f.start)
+					part.end, _ = textnav.StrCursorStepNextUTF8(text[:f.end], f.start)
 				}
 
 				part.width = part.measure(rd, text, part.end)
@@ -543,7 +544,7 @@ func (f fragment) fit(rd *rasm.Renderer, text string, available float32) int {
 	var stops []int
 
 	for pos := f.start; pos < f.end; {
-		pos, _ = core.StrCursorStepNextUTF8(text[:f.end], pos)
+		pos, _ = textnav.StrCursorStepNextUTF8(text[:f.end], pos)
 		stops = append(stops, pos)
 
 		n := len(stops)
@@ -606,8 +607,8 @@ func nearest(blocks []*Richtext, x, y int) int {
 	best, distance := 0, 0
 
 	for i, b := range blocks {
-		dx := x - core.ClampI(x, b.X, b.X+b.W)
-		dy := y - core.ClampI(y, b.Y, b.Y+b.H)
+		dx := x - scalar.ClampI(x, b.X, b.X+b.W)
+		dy := y - scalar.ClampI(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
 
 		if i == 0 || d < distance {

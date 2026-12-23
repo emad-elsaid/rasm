@@ -2,41 +2,55 @@
 
 package rasm
 
-// Rect uses screen coordinates with y increasing downward and exclusive maximum edges.
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
+
+// Rect holds continuous layout bounds with exclusive maximum edges.
 type Rect struct {
-	Xmin, Ymin, Xmax, Ymax int
+	Xmin, Ymin, Xmax, Ymax float32
 }
 
-// R returns the rectangle from (x, y) up to but excluding (x+w, y+h).
-func R(x, y, w, h int) Rect {
+// R returns the layout bounds at (x, y) with the given dimensions.
+func R(x, y, w, h float32) Rect {
 	return Rect{x, y, x + w, y + h}
 }
 
-// NewRect orders the endpoints independently on each axis.
-func NewRect(xmin, ymin, xmax, ymax int) Rect {
-	r := Rect{Xmin: xmin, Ymin: ymin, Xmax: xmax, Ymax: ymax}
+// Pixels returns pixel bounds at (x, y) with the given dimensions.
+func Pixels(x, y, w, h int) image.Rectangle {
+	return image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+w, y+h)}
+}
+
+// NewRect orders the layout endpoints independently on each axis.
+func NewRect(xmin, ymin, xmax, ymax float32) Rect {
+	r := Rect{xmin, ymin, xmax, ymax}
 	r.Sanitize()
 
 	return r
 }
 
-// NewRct constructs a rectangle from the x range followed by the y range.
-func NewRct(xmin, xmax, ymin, ymax int) Rect {
-	return NewRect(xmin, ymin, xmax, ymax)
+// Snap rounds shared edges once, preserving adjacency.
+func (r Rect) Snap() image.Rectangle {
+	return image.Rectangle{
+		Min: image.Pt(scalar.IRound(r.Xmin), scalar.IRound(r.Ymin)),
+		Max: image.Pt(scalar.IRound(r.Xmax), scalar.IRound(r.Ymax)),
+	}
 }
 
 // W returns the width in pixels.
-func (r Rect) W() int {
+func (r Rect) W() float32 {
 	return r.Xmax - r.Xmin
 }
 
 // H returns the height in pixels.
-func (r Rect) H() int {
+func (r Rect) H() float32 {
 	return r.Ymax - r.Ymin
 }
 
 // Inside reports whether the point lies within the rectangle, excluding the maximum edges.
-func (r Rect) Inside(x, y int) bool {
+func (r Rect) Inside(x, y float32) bool {
 	return x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax
 }
 
@@ -75,7 +89,7 @@ func (r Rect) Isect(other Rect) (Rect, bool) {
 }
 
 // IsectPt includes points on all four edges.
-func (r Rect) IsectPt(x, y int) bool {
+func (r Rect) IsectPt(x, y float32) bool {
 	return x >= r.Xmin && x <= r.Xmax && y >= r.Ymin && y <= r.Ymax
 }
 
@@ -88,62 +102,37 @@ func (r *Rect) Union(other Rect) {
 }
 
 // SizeX returns the horizontal extent, equivalent to W.
-func (r Rect) SizeX() int {
+func (r Rect) SizeX() float32 {
 	return r.W()
 }
 
 // SizeY returns the vertical extent, equivalent to H.
-func (r Rect) SizeY() int {
+func (r Rect) SizeY() float32 {
 	return r.H()
 }
 
 // Translate shifts both corners by the given offsets.
-func (r *Rect) Translate(x, y int) {
+func (r *Rect) Translate(x, y float32) {
 	r.Xmin += x
 	r.Ymin += y
 	r.Xmax += x
 	r.Ymax += y
 }
 
-// CentX returns the horizontal midpoint truncated toward zero.
-func (r Rect) CentX() int {
+// CentX returns the horizontal midpoint.
+func (r Rect) CentX() float32 {
 	return (r.Xmin + r.Xmax) / 2
 }
 
-// CentY returns the vertical midpoint truncated toward zero.
-func (r Rect) CentY() int {
+// CentY returns the vertical midpoint.
+func (r Rect) CentY() float32 {
 	return (r.Ymin + r.Ymax) / 2
 }
 
-// Resize sets width x and height y around the current integer center.
-func (r *Rect) Resize(x, y int) {
+// Resize sets width x and height y around the current center.
+func (r *Rect) Resize(x, y float32) {
 	r.Xmin = r.CentX() - x/2
 	r.Ymin = r.CentY() - y/2
 	r.Xmax = r.Xmin + x
 	r.Ymax = r.Ymin + y
-}
-
-// rectOverlap excludes rectangles that only touch at their edges.
-func rectOverlap(a, b Rect) bool {
-	return a.Xmin < b.Xmax && b.Xmin < a.Xmax && a.Ymin < b.Ymax && b.Ymin < a.Ymax
-}
-
-func rectUnion(a, b Rect) Rect {
-	if b.Xmin < a.Xmin {
-		a.Xmin = b.Xmin
-	}
-
-	if b.Ymin < a.Ymin {
-		a.Ymin = b.Ymin
-	}
-
-	if b.Xmax > a.Xmax {
-		a.Xmax = b.Xmax
-	}
-
-	if b.Ymax > a.Ymax {
-		a.Ymax = b.Ymax
-	}
-
-	return a
 }

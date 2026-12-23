@@ -130,7 +130,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		toggle("LCD (RGB)", gpu.TextLCD, false))
 }
 
-func (*textComparison) Measure(*rasm.Renderer) (int, int) {
+func (*textComparison) Measure(*rasm.Renderer) (float32, float32) {
 	return 940, 90
 }
 

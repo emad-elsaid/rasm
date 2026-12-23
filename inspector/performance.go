@@ -93,8 +93,8 @@ type timeline struct {
 	p *performance
 }
 
-func (t *timeline) Measure(rd *rasm.Renderer) (int, int) {
-	return 20 * rd.Unit(), 6 * rd.Unit()
+func (t *timeline) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 20 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
 func (t *timeline) Press(e *rasm.InputEvent) int {

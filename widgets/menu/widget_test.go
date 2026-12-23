@@ -13,10 +13,10 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/search"
@@ -28,6 +28,9 @@ import (
 
 func TestMenu_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
+
+	rd.ViewScale = 1.25
+
 	menu := New([]rasm.MenuItem{
 		{Text: "Alpha", Icon: icons.Checkmark(), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
@@ -35,19 +38,22 @@ func TestMenu_Measure(t *testing.T) {
 		{Text: "Gamma", Enabled: 0},
 	}, Opt{Title: "Title", Current: "Beta"})
 	w, h := rasm.Natural(menu, rd)
-	u, pad := rasm.Unit(), menuPad(menu)
-	require.Equal(t, u+3*u+core.IRound(0.5*float32(u))+2*pad, h)
+	u, pad := rd.LayoutUnit(), 0.2*rd.LayoutUnit()
+	require.InDelta(t, 4.5*u+2*pad, h, 0.0001)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
 	rasm.Arrange(menu, 10, 20, w, h, rd)
 
 	r0 := RowRect(menu, 0)
-	require.Equal(t, rasm.R(10+pad, 20+pad+u, w-2*pad, u), r0)
+	require.Equal(t, rasm.R(10+pad, 20+pad+u, w-2*pad, u).Snap(), r0)
 
 	r1 := RowRect(menu, 1)
-	require.Equal(t, core.IRound(0.5*float32(u)), r1.H())
-	require.Equal(t, r0.Ymin+u, r1.Ymin)
+	require.Equal(t, scalar.IRound(20+pad+2.5*u), r1.Max.Y)
+	require.Equal(t, r0.Max.Y, r1.Min.Y)
+	require.Equal(t, r1.Max.Y, RowRect(menu, 2).Min.Y)
+	require.Equal(t, scalar.IRound(20+h-pad), RowRect(menu, 3).Max.Y)
+	require.Equal(t, 2, menuRowAt(menu, r1.Max.Y))
 
 	// icons widen the rows' text start; the check row still measures to the title.
 	require.Equal(t, 4, RowCount(menu))
@@ -147,7 +153,7 @@ func TestOpenMenu(t *testing.T) {
 
 		row := RowRect(menu, 2)
 
-		x, y := row.Xmin+5, row.Ymin+row.H()/2
+		x, y := row.Min.X+5, row.Min.Y+row.Dy()/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		require.Equal(t, []string{"Beta"}, picked)
@@ -204,7 +210,7 @@ func TestOpenMenu(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		row := RowRect(menu, 1)
-		x, y := row.Xmin+4, row.Ymin+row.H()/2
+		x, y := row.Min.X+4, row.Min.Y+row.Dy()/2
 		before := coretest.Pixel(r, x, y)
 
 		menu.Hot = 1
@@ -382,9 +388,9 @@ func TestMenu_Wheel(t *testing.T) {
 	ctx.Key("", "End", 0)
 
 	require.Equal(t, 39, m.Hot)
-	require.LessOrEqual(t, m.RowRect(39).Ymax, ctx.WinH)
+	require.LessOrEqual(t, m.RowRect(39).Max.Y, ctx.WinH)
 	ctx.Key("", "Home", 0)
-	require.Equal(t, m.Y+menuPad(m)+menuTitleH(m), m.RowRect(0).Ymin)
+	require.Equal(t, m.Y+menuPad(m)+rasm.RendererOf(m).Unit(), m.RowRect(0).Min.Y)
 
 	x, y := m.X+m.W/2, m.Y+m.H/2
 	require.Equal(t, 1, ctx.Wheel(x, y, -100, 0))
@@ -394,9 +400,9 @@ func TestMenu_Wheel(t *testing.T) {
 	require.Equal(t, -1, menuRowAt(m, m.Y+menuPad(m)+1))
 
 	last := m.RowRect(39)
-	require.LessOrEqual(t, last.Ymax, ctx.WinH)
+	require.LessOrEqual(t, last.Max.Y, ctx.WinH)
 
-	y = last.Ymin + last.H()/2
+	y = last.Min.Y + last.Dy()/2
 	ctx.Press(x, y, 0)
 	ctx.Release(x, y, 0)
 	require.True(t, picked)
@@ -442,8 +448,8 @@ func TestMenu_Placement(t *testing.T) {
 
 	w, h := rasm.Natural(menu, ctx.RD)
 
-	require.Equal(t, 400-w, menu.X)
-	require.Equal(t, max(0, 295-h), menu.Y)
+	require.Equal(t, scalar.IRound(400-w), menu.X)
+	require.Equal(t, scalar.IRound(max(0, 295-h)), menu.Y)
 	require.GreaterOrEqual(t, menu.X, 0)
 	require.LessOrEqual(t, menu.X+menu.W, 400)
 	require.GreaterOrEqual(t, menu.Y, 0)
@@ -471,7 +477,7 @@ func TestMenu_Placement(t *testing.T) {
 	ctx.OpenPopup(sub, root, nil)
 
 	sw, _ := rasm.Natural(sub, ctx.RD)
-	require.Equal(t, max(0, 300-sw), sub.X)
+	require.Equal(t, scalar.IRound(max(0, 300-sw)), sub.X)
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
@@ -526,7 +532,7 @@ func TestMenuItems(t *testing.T) {
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	w, h := rasm.Natural(menu, rd)
-	rasm.Arrange(menu, menu.X, menu.Y, w, h, rd)
+	rasm.Arrange(menu, menu.LayoutRect.Xmin, menu.LayoutRect.Ymin, w, h, rd)
 
 	nodes, _ := a11y.Tree(ctx, "")
 	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(rasm.RoleMenu)), 1)
@@ -538,7 +544,7 @@ func TestMenuItems(t *testing.T) {
 	require.NotZero(t, alpha.Flags&rasm.A11yFocusable)
 
 	r := RowRect(menu, 0)
-	require.Equal(t, [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
+	require.Equal(t, [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
 		[4]float32{alpha.X, alpha.Y, alpha.W, alpha.H})
 
 	beta := coretest.A11yByName(t, nodes, "Beta")
@@ -673,8 +679,8 @@ func TestBind(t *testing.T) {
 
 		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
 		s.Press(x, y, 0)
-		s.Motion(x+core.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
-		s.Release(x+core.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
+		s.Motion(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
+		s.Release(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
 		require.NotNil(t, field.Edit)
 
 		edit := field.Edit
@@ -805,7 +811,7 @@ func clickAction(t *testing.T, s *coretest.Session, action string) {
 	for i := range m.RowCount() {
 		if m.RowText(i) == action {
 			r := m.RowRect(i)
-			s.Click(r.Xmin+r.W()/2, r.Ymin+r.H()/2, 0)
+			s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
 			s.Frame()
 			require.Zero(t, s.Ctx.PopupCount(), action)
 
@@ -918,8 +924,8 @@ func TestShow(t *testing.T) {
 	require.NoError(t, err)
 
 	row := RowRect(menu, 0)
-	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
-	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)
+	ctx.Press(row.Min.X+4, row.Min.Y+row.Dy()/2, 0)
+	ctx.Release(row.Min.X+4, row.Min.Y+row.Dy()/2, 0)
 	require.Equal(t, "New", picked)
 	require.Equal(t, 0, ctx.PopupCount())
 }
@@ -929,7 +935,7 @@ func TestRecentSearches_Add(t *testing.T) {
 
 	h.Add("Add Cube")
 
-	s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+	s := newStringSearch[int](h.recent(), heuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 	// a short query prefers recently used items
@@ -938,7 +944,7 @@ func TestRecentSearches_Add(t *testing.T) {
 	// Build the search after recording choices so results include their timestamps.
 	h.Add("Add Cylinder")
 
-	s = core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+	s = newStringSearch[int](h.recent(), heuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 
@@ -966,14 +972,14 @@ func TestRecentSearches_Save(t *testing.T) {
 
 		h.Clear()
 		require.NoError(t, h.Load(path))
-		require.Equal(t, 0, h.Cache().LogicalTimeByStr["first"])
-		require.Equal(t, 1, h.Cache().LogicalTimeByStr["second"])
+		require.Equal(t, 0, h.recent().LogicalTimeByStr["first"])
+		require.Equal(t, 1, h.recent().LogicalTimeByStr["second"])
 
 		// The trailing newline adds no entry, so the next add gets time 2.
-		_, ok := h.Cache().LogicalTimeByStr[""]
+		_, ok := h.recent().LogicalTimeByStr[""]
 		require.False(t, ok)
 		h.Add("third")
-		require.Equal(t, 2, h.Cache().LogicalTimeByStr["third"])
+		require.Equal(t, 2, h.recent().LogicalTimeByStr["third"])
 
 		// save -> load -> save is byte-identical
 		require.NoError(t, h.Save(path))
@@ -1008,13 +1014,13 @@ func TestRecentSearches_Clear(t *testing.T) {
 	t.Run("RecentSearchesClearInPlace", func(t *testing.T) {
 		var h RecentSearches
 
-		c := h.Cache()
+		c := h.recent()
 
 		h.Add("x")
 		require.Contains(t, c.LogicalTimeByStr, "x")
 		h.Clear()
 		require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
-		require.Same(t, c, h.Cache())
+		require.Same(t, c, h.recent())
 	})
 
 	t.Run("QueryRecentOrdering", func(t *testing.T) {
@@ -1023,7 +1029,7 @@ func TestRecentSearches_Clear(t *testing.T) {
 		h.Add("cube c")
 		h.Add("cube b")
 
-		s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+		s := newStringSearch[int](h.recent(), heuristicFirstGroup)
 		for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
 			s.Add(str, i, 0)
 		}
@@ -1045,7 +1051,7 @@ func TestRecentSearches_Clear(t *testing.T) {
 		require.NoFileExists(t, path)
 		require.NoError(t, h.Save(path)) // already gone
 		require.NoError(t, h.Load(path))
-		require.Empty(t, h.Cache().LogicalTimeByStr)
+		require.Empty(t, h.recent().LogicalTimeByStr)
 	})
 }
 
@@ -1058,11 +1064,11 @@ func TestRecentSearches_Load(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.WriteFile(path, []byte(numberedLines(10050)), 0o600))
 		require.NoError(t, h.Load(path))
-		require.Len(t, h.Cache().LogicalTimeByStr, 10050)
+		require.Len(t, h.recent().LogicalTimeByStr, 10050)
 		require.NoError(t, os.WriteFile(path, []byte("first\nlast\n"), 0o600))
 		require.NoError(t, h.LoadLimit(path, 5))
-		require.Len(t, h.Cache().LogicalTimeByStr, 1)
-		require.Contains(t, h.Cache().LogicalTimeByStr, "last")
+		require.Len(t, h.recent().LogicalTimeByStr, 1)
+		require.Contains(t, h.recent().LogicalTimeByStr, "last")
 	})
 
 	t.Run("RecentSearchesLoadOversized", func(t *testing.T) {
@@ -1075,7 +1081,7 @@ func TestRecentSearches_Load(t *testing.T) {
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 			require.NoError(t, h.Load(path))
 
-			return h.Cache().LogicalTimeByStr
+			return h.recent().LogicalTimeByStr
 		}
 		t.Run("partial first line is dropped", func(t *testing.T) {
 			got := load(t, strings.Repeat("x", maxRecentBytes)+"\nkeep1\nkeep2\n")
@@ -1112,4 +1118,137 @@ func numberedLines(n int) string {
 	}
 
 	return b.String()
+}
+
+func TestExtractNormalizedWords(t *testing.T) {
+	words, groups := extractNormalizedWords("Add Cube")
+	require.Equal(t, []string{"add", "cube"}, words)
+	require.Equal(t, []int{0, 0}, groups)
+
+	// the menu arrow is a separator and starts a new group
+	words, groups = extractNormalizedWords("Mesh ▸ Add Cube")
+	require.Equal(t, []string{"mesh", "add", "cube"}, words)
+	require.Equal(t, []int{0, 1, 1}, groups)
+
+	words, groups = extractNormalizedWords("a-b_c/d")
+	require.Equal(t, []string{"a", "b", "c", "d"}, words)
+	require.Equal(t, []int{0, 0, 0, 0}, groups)
+
+	words, groups = extractNormalizedWords("ÄPFEL Straße")
+	require.Equal(t, []string{"äpfel", "straße"}, words)
+	require.Equal(t, []int{0, 0}, groups)
+}
+
+func TestRuneDistance(t *testing.T) {
+	require.Equal(t, 0, runeDistance([]rune("something"), []rune("something"), 20))
+	require.Equal(t, 1, runeDistance([]rune("ca"), []rune("ac"), 20)) // transposition
+	require.Equal(t, 1, runeDistance([]rune("hello"), []rune("hell"), 20))
+	require.Equal(t, 1, runeDistance([]rune("ab"), []rune("b"), 20)) // one deletion
+	require.Equal(t, 3, runeDistance([]rune(""), []rune("abc"), 20))
+	require.Equal(t, 1, runeDistance([]rune("é"), []rune("e"), 20))
+}
+
+func TestGetFuzzyMatchErrors(t *testing.T) {
+	t.Run("AdjacentWindowAtThreshold", func(t *testing.T) {
+		require.Equal(t, 4, getFuzzyMatchErrors("abcdefgh", "aabXdeYfZWhQ"))
+	})
+
+	t.Run("LongDivergentSuffix", func(t *testing.T) {
+		prefix := strings.Repeat("a", 256)
+		require.Equal(
+			t,
+			-1,
+			getFuzzyMatchErrors(prefix+strings.Repeat("c", 100000), prefix+strings.Repeat("b", 100000)),
+		)
+	})
+
+	require.Equal(t, 0, getFuzzyMatchErrors("cube", "add cube")) // substring
+	require.Equal(t, 1, getFuzzyMatchErrors("cude", "cube"))     // one substitution
+	require.Equal(t, -1, getFuzzyMatchErrors("xyz", "add cube"))
+	require.Equal(t, -1, getFuzzyMatchErrors("x", "add cube")) // single char, absent
+}
+
+func newMenuSearch() *stringSearch[int] {
+	s := newStringSearch[int](nil, heuristicFirstGroup)
+	s.Add("Add Cube", 0, 0)
+	s.Add("Add Cylinder", 1, 0)
+	s.Add("Add Camera", 2, 0)
+	s.Add("Apply Scale", 3, 0)
+	s.Add("Delete", 4, 0)
+
+	return s
+}
+
+func TestStringSearch_Query(t *testing.T) {
+	t.Run("LongInitials", func(t *testing.T) {
+		s := newStringSearch[int](nil, heuristicFirstGroup)
+		s.Add(strings.Repeat("a ", 32768), 1, 0)
+		require.Equal(t, []int{1}, s.Query(strings.Repeat("a", 16384)))
+	})
+
+	t.Run("LongQuerySuffix", func(t *testing.T) {
+		s := newStringSearch[int](nil, heuristicFirstGroup)
+		prefix := strings.Repeat("a", 256)
+		s.Add(prefix, 1, 0)
+		s.Add(prefix+" unique", 2, 0)
+		require.Equal(t, []int{2}, s.Query(prefix+" unique"))
+	})
+
+	t.Run("SearchAdCuFindsAddCubeFirst", func(t *testing.T) {
+		results := newMenuSearch().Query("ad cu")
+		// Apply Scale matches too: "ad"~"apply" and "cu"~"scale", both at
+		// distance 2 (the sliding window finds scale's inner c)
+		require.Equal(t, []int{0, 1, 2, 3}, results)
+		require.ElementsMatch(t, []int{1, 2}, results[1:3])
+	})
+
+	t.Run("SearchInitials", func(t *testing.T) {
+		s := newStringSearch[string](nil, heuristicFirstGroup)
+		s.Add("Mark Sharp from Vertices", "msfv-target", 0)
+		s.Add("rotate edge ccw", "rocc-target", 0)
+		s.Add("select boundary", "bose-target", 0)
+
+		require.Equal(t, []string{"msfv-target"}, s.Query("msfv"))
+		require.Equal(t, []string{"rocc-target"}, s.Query("rocc"))
+		// word order matters: "bose" does not match "select boundary"
+		require.Empty(t, s.Query("bose"))
+	})
+
+	t.Run("SearchWeightsAndDeprecated", func(t *testing.T) {
+		s := newStringSearch[string](nil, heuristicFirstGroup)
+		s.Add("old thing (deprecated)", "dep", 0)
+		s.Add("new thing", "new", 0)
+
+		results := s.Query("thing")
+		require.Len(t, results, 2)
+		require.Equal(t, "new", results[0]) // deprecated sorts to the bottom
+
+		w := newStringSearch[string](nil, heuristicFirstGroup)
+		w.Add("cub", "a", 0)
+		w.Add("cud", "b", 5) // larger weight breaks the length tie
+		require.Equal(t, []string{"b", "a"}, w.Query("cu"))
+	})
+
+	t.Run("QueryTieBreakOrdering", func(t *testing.T) {
+		s := newStringSearch[int](nil, heuristicFirstGroup)
+		for i, str := range []string{"cube a", "cube", "cubes long", "cube x", "cube y"} {
+			s.Add(str, i, 0)
+		}
+
+		require.Equal(t, []int{1, 0, 3, 4, 2}, s.Query("cube"))
+
+		w := newStringSearch[int](nil, heuristicFirstGroup)
+		w.Add("cube a", 0, 0)
+		w.Add("cube b", 1, 2)
+		w.Add("cube c", 2, 1)
+		w.Add("cube d", 3, 2)
+		require.Equal(t, []int{1, 3, 2, 0}, w.Query("cube"))
+	})
+}
+
+func TestCountCodePoints(t *testing.T) {
+	require.Equal(t, 2, countCodePoints("ab"))
+	require.Equal(t, 1, countCodePoints("a\x00b"), "stops at an embedded NUL")
+	require.Equal(t, 1, countCodePoints("a\xc3"), "drops a sequence crossing the end")
+	require.Equal(t, 2, countCodePoints("a\xc3\xa9"))
 }

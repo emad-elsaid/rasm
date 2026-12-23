@@ -5,7 +5,6 @@ package popoverpanel
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 )
 
 // PopoverPanel draws a popup around content borrowed from its owner.
@@ -43,27 +42,26 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 	return &n.place
 }
 
-func padding(n *PopoverPanel) int {
-	return 2 * core.IRound(0.2*float32(rasm.RendererOf(n).Unit()))
-}
-
 // Measure reserves at least ten units of inner width for the borrowed body.
-func (n *PopoverPanel) Measure(rd *rasm.Renderer) (int, int) {
-	bw, bh := 0, 0
+func (n *PopoverPanel) Measure(rd *rasm.Renderer) (float32, float32) {
+	var bw, bh float32
+
 	if len(n.Kids) > 0 {
 		bw, bh = rasm.Natural(n.Kids[0], rd)
 	}
 
-	p := padding(n)
+	p := rd.LayoutPad()
 
-	return max(bw, 10*rasm.RendererOf(n).Unit()) + 2*p, bh + 2*p
+	return max(bw, 10*rd.LayoutUnit()) + 2*p, bh + 2*p
 }
 
 // Arrange fits the borrowed body inside the popup padding.
 func (n *PopoverPanel) Arrange(rd *rasm.Renderer) {
-	p := padding(n)
+	p := rd.LayoutPad()
+
 	if len(n.Kids) > 0 {
-		rasm.Arrange(n.Kids[0], n.X+p, n.Y+p, n.W-2*p, n.H-2*p, rd)
+		r := n.LayoutRect
+		rasm.Arrange(n.Kids[0], r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
 	}
 }
 
@@ -80,7 +78,7 @@ func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
 
 // Draw paints a rounded menu background behind the body.
 func (n *PopoverPanel) Draw(rd *rasm.Renderer) {
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	rd.WidgetMenuBack(r, rasm.CnrAll)
 }
 

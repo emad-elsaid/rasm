@@ -3,6 +3,8 @@
 package viewport
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 )
@@ -12,7 +14,7 @@ type Opt struct {
 	rasm.Opt
 	Render   gpu.RenderFunc
 	Close    func(gpu.Device) // Detach scene resources and retire them via Device.Retire.
-	Fallback func(*rasm.Renderer, rasm.Rect, error)
+	Fallback func(*rasm.Renderer, image.Rectangle, error)
 
 	OnFrame   func()
 	OnPress   func(*rasm.InputEvent) int

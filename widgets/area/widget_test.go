@@ -3,11 +3,12 @@
 package area
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -39,7 +40,7 @@ func TestArea_Editor(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: new(false),
 		MaxSize:   new(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, core.Btoi(hidden)} },
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, scalar.Btoi(hidden)} },
 	}))
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
@@ -97,7 +98,7 @@ func TestArea_ActionZoneAt(t *testing.T) {
 			az := a.azoneAdd(azoneRegion)
 			require.NotNil(t, az)
 
-			az.Rect = rasm.NewRct(i, i, 0, 1)
+			az.Rect = image.Rect(i, 0, i, 1)
 		}
 
 		require.NotNil(t, a.ActionZoneAt(24, 0))

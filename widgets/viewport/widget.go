@@ -4,6 +4,8 @@
 package viewport
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 )
@@ -41,8 +43,8 @@ func (v *Viewport) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests an eight-by-six unit drawing area.
-func (*Viewport) Measure(rd *rasm.Renderer) (int, int) {
-	return 8 * rd.Unit(), 6 * rd.Unit()
+func (*Viewport) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
 // Redraw marks scene pixels stale and requests a UI repaint.
@@ -89,7 +91,7 @@ func (v *Viewport) Key(e *rasm.InputEvent) int {
 
 // Draw composites the retained target or draws the fallback inside the widget clip.
 func (v *Viewport) Draw(rd *rasm.Renderer) {
-	rect := rasm.R(v.X, v.Y, v.W, v.H)
+	rect := rasm.Pixels(v.X, v.Y, v.W, v.H)
 	if v.W <= 0 || v.H <= 0 || !rd.ClipVisible(rect) {
 		return
 	}
@@ -120,7 +122,7 @@ func (v *Viewport) Destroy() {
 	target.Close()
 }
 
-func (v *Viewport) composite(rd *rasm.Renderer, rect rasm.Rect) error {
+func (v *Viewport) composite(rd *rasm.Renderer, rect image.Rectangle) error {
 	d := rd.Device()
 	if v.target != nil && v.target.Device() != d {
 		v.Destroy()

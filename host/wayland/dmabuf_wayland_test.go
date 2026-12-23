@@ -558,11 +558,11 @@ func TestDmabufNegotiate(t *testing.T) {
 
 func TestDmabufSet_RecordDamage(t *testing.T) {
 	s := &dmabufSet{}
-	s.recordDamage(0, rasm.R(0, 0, 100, 100))
-	s.recordDamage(1, rasm.R(2, 3, 5, 4))
-	s.recordDamage(2, rasm.R(20, 10, 2, 3))
-	require.Equal(t, rasm.R(2, 3, 20, 10), s.missed[0])
-	require.Equal(t, rasm.R(20, 10, 2, 3), s.missed[1])
+	s.recordDamage(0, rasm.Pixels(0, 0, 100, 100))
+	s.recordDamage(1, rasm.Pixels(2, 3, 5, 4))
+	s.recordDamage(2, rasm.Pixels(20, 10, 2, 3))
+	require.Equal(t, rasm.Pixels(2, 3, 20, 10), s.missed[0])
+	require.Equal(t, rasm.Pixels(20, 10, 2, 3), s.missed[1])
 	require.Empty(t, s.missed[2])
 }
 

@@ -58,9 +58,6 @@ its format. For example, use `import _ "image/png"` for a `.png` poster.
 | `src` | `io.ReadSeeker` | Borrowed source. `nil` leaves the surface empty. |
 | `Autoplay` | `*bool` | Defaults to `true` for `nil`. Set to `false` to pause after loading. |
 | `Loop` | `bool` | Configure looping. |
-| `Muted` | `bool` | Configure muted audio. |
-| `Volume` | `*float64` | Volume. Use `nil` for the default of 1. |
-| `AudioEffects` | `bool` | Configure audio effects. |
 | `Poster` | `string` | Optional fallback image on disk. |
 | `Fit` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
 | `OnState` | `func(int)` | Called when player state changes. |

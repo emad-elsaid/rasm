@@ -5,13 +5,14 @@ package nodeeditor
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
@@ -420,8 +421,8 @@ func (widget *NodeEditor) Detached(*rasm.Base) {
 }
 
 // Measure defaults to 20 by 14 UI units and caps custom height at 1000 units.
-func (n *NodeEditor) Measure(rd *rasm.Renderer) (int, int) {
-	u := rd.Unit()
+func (n *NodeEditor) Measure(rd *rasm.Renderer) (float32, float32) {
+	u := rd.LayoutUnit()
 	h := n.HeightUnits
 
 	if h > 0 {
@@ -429,7 +430,7 @@ func (n *NodeEditor) Measure(rd *rasm.Renderer) (int, int) {
 			h = 1000
 		}
 
-		return 20 * u, int(h * float32(u))
+		return 20 * u, h * u
 	}
 
 	return 20 * u, 14 * u
@@ -440,7 +441,7 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 	d := &n.data
 	measureBodies(n, rd)
 
-	if d.panx < -1e29 && n.W > 0 {
+	if d.panx < -1e29 && n.LayoutRect.W() > 0 {
 		zoom := d.zoom
 
 		viewAll(n)
@@ -452,11 +453,12 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 
 	for _, kid := range n.nodes {
 		x, y, w, h := graphnode.ScreenRect(n, kid)
-		if kid.H != core.IRound(h) {
+		oldH := kid.LayoutRect.H()
+		rasm.Arrange(kid, x, y, w, h, rd)
+
+		if kid.LayoutRect.H() != oldH {
 			rasm.Invalidate(n)
 		}
-
-		rasm.Arrange(kid, core.IRound(x), core.IRound(y), core.IRound(w), core.IRound(h), rd)
 	}
 }
 
@@ -503,7 +505,7 @@ func (e *NodeEditor) SetZoom(z float64) {
 		return
 	}
 
-	e.data.zoom = core.ClampF(float32(z), 0.09, 2.31)
+	e.data.zoom = scalar.ClampF(float32(z), 0.09, 2.31)
 	rasm.Relayout(e)
 	rasm.Invalidate(e)
 }
@@ -611,20 +613,20 @@ func scaleOf(editor *NodeEditor) float32 {
 
 // sx is a graph x to screen x.
 func sx(editor *NodeEditor, gx float32) float32 {
-	return float32(editor.X) + editor.data.panx + gx*scaleOf(editor)
+	return editor.LayoutRect.Xmin + editor.data.panx + gx*scaleOf(editor)
 }
 
 // sy is a graph y to screen y.
 func sy(editor *NodeEditor, gy float32) float32 {
-	return float32(editor.Y) + editor.data.pany + gy*scaleOf(editor)
+	return editor.LayoutRect.Ymin + editor.data.pany + gy*scaleOf(editor)
 }
 
 func gxOf(editor *NodeEditor, x float32) float32 {
-	return (x - float32(editor.X) - editor.data.panx) / scaleOf(editor)
+	return (x - editor.LayoutRect.Xmin - editor.data.panx) / scaleOf(editor)
 }
 
 func gyOf(editor *NodeEditor, y float32) float32 {
-	return (y - float32(editor.Y) - editor.data.pany) / scaleOf(editor)
+	return (y - editor.LayoutRect.Ymin - editor.data.pany) / scaleOf(editor)
 }
 
 func socketColor(typ string) [4]float32 {
@@ -753,7 +755,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
-		drawn := core.Ceil(core.ClampF(precise, minPointSize, maxPointSize))
+		drawn := scalar.Ceil(scalar.ClampF(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
 
@@ -763,11 +765,11 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 			break
 		}
 
-		alphaClamped := core.ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
+		alphaClamped := scalar.ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
 		fade := float32(1)
 
 		if levelOffset == gridSubdivisions {
-			fade = 1 - (viewLevel - core.FloorF(viewLevel))
+			fade = 1 - (viewLevel - scalar.FloorF(viewLevel))
 		}
 
 		dc := [4]float32{c[0], c[1], c[2], alphaClamped * fade}
@@ -780,9 +782,11 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 		ox := float32(math.Mod(float64(d.panx), float64(step)))
 
 		oy := float32(math.Mod(float64(d.pany), float64(step)))
-		for y := float32(editor.Y) + oy - step; y < float32(editor.Y+editor.H)+step; y += step {
-			for x := float32(editor.X) + ox - step; x < float32(editor.X+editor.W)+step; x += step {
-				if x >= float32(editor.X) && y >= float32(editor.Y) {
+		bounds := editor.LayoutRect
+
+		for y := bounds.Ymin + oy - step; y < bounds.Ymax+step; y += step {
+			for x := bounds.Xmin + ox - step; x < bounds.Xmax+step; x += step {
+				if x >= bounds.Xmin && y >= bounds.Ymin {
 					rd.R.Circle(x+offset, y-offset, drawn*0.5, 0, dc)
 				}
 			}
@@ -793,8 +797,8 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	const n = nodeLinkResol * 2
 
-	distX := core.FAbs(x0 - x3)
-	distY := core.FAbs(y0 - y3)
+	distX := scalar.FAbs(x0 - x3)
+	distY := scalar.FAbs(y0 - y3)
 	slope := float32(0)
 
 	if distX != 0 {
@@ -860,14 +864,14 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 }
 
 // drawInputField is a node's number field: a number button with the name left.
-func drawInputField(rd *rasm.Renderer, r rasm.Rect, name, value string) {
+func drawInputField(rd *rasm.Renderer, r image.Rectangle, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
 	rd.WidgetNumbut(&w, &r, 0, rasm.CnrAll)
 
 	lr, vr := r, r
 	vw := rd.TextWidth(value, false)
 
-	lr.Xmax = int(float32(r.Xmax) - vw - float32(rd.Pad()))
+	lr.Max.X = int(float32(r.Max.X) - vw - float32(rd.Pad()))
 	rd.TextIn(lr, name, w.Text, rasm.AlignLeft, false)
 	rd.TextIn(vr, value, w.Text, rasm.AlignRight, false)
 }
@@ -912,7 +916,7 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	rd.DisclosureArrow(node, !node.Collapsed, arrowX, arrowY, tc, 1, size)
 
 	if s > 0.3 {
-		tr := rasm.R(core.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
+		tr := rasm.Pixels(scalar.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
 		rd.TextInPad(tr, node.Label, tc, rasm.AlignLeft, false, 0)
 	}
 
@@ -996,8 +1000,8 @@ func drawDragOverlay(rd *rasm.Renderer, editor *NodeEditor) {
 	if d.mode == modeBox {
 		x0 := float32(min(d.pressX, d.curX))
 		y0 := float32(min(d.pressY, d.curY))
-		bw := float32(core.AbsInt(d.curX - d.pressX))
-		bh := float32(core.AbsInt(d.curY - d.pressY))
+		bw := float32(scalar.AbsInt(d.curX - d.pressX))
+		bh := float32(scalar.AbsInt(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
 		edge := [4]float32{1, 1, 1, 0.6}
 
@@ -1084,7 +1088,7 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 		so, _ := nd.Socket(true, kk)
 		cy := sy(editor, nd.SocketY(true, kk))
 
-		if so.Value == "" || core.FAbs(float32(y)-cy) > float32(nodeDY)*s*0.5 {
+		if so.Value == "" || scalar.FAbs(float32(y)-cy) > float32(nodeDY)*s*0.5 {
 			continue
 		}
 
@@ -1104,7 +1108,7 @@ func selectNode(node *graphnode.GraphNode, on bool) {
 	}
 
 	node.State.Selected = on
-	rasm.Emit(node, rasm.EvChange, nil, NodeEventSelect, core.Btof(on))
+	rasm.Emit(node, rasm.EvChange, nil, NodeEventSelect, scalar.Btof(on))
 }
 
 func setActive(editor *NodeEditor, node *graphnode.GraphNode) {
@@ -1149,8 +1153,8 @@ func viewAll(editor *NodeEditor) {
 	d := &editor.data
 	if len(editor.Kids) == 0 {
 		d.zoom = 1
-		d.panx = float32(editor.W) * 0.5
-		d.pany = float32(editor.H) * 0.5
+		d.panx = editor.LayoutRect.W() * 0.5
+		d.pany = editor.LayoutRect.H() * 0.5
 
 		return
 	}
@@ -1168,15 +1172,15 @@ func viewAll(editor *NodeEditor) {
 	}
 
 	rd := rasm.RendererOf(editor)
-	margin := 2 * float32(rd.Unit())
+	margin := 2 * rd.LayoutUnit()
 	bw := (x1 - x0) * rd.Scale()
 	bh := (y1 - y0) * rd.Scale()
-	z := min((float32(editor.W)-2*margin)/max(1, bw),
-		(float32(editor.H)-2*margin)/max(1, bh))
+	z := min((editor.LayoutRect.W()-2*margin)/max(1, bw),
+		(editor.LayoutRect.H()-2*margin)/max(1, bh))
 
-	d.zoom = core.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
-	d.panx = float32(editor.W)*0.5 - (x0+x1)*0.5*scaleOf(editor)
-	d.pany = float32(editor.H)*0.5 - (y0+y1)*0.5*scaleOf(editor)
+	d.zoom = scalar.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
+	d.panx = editor.LayoutRect.W()*0.5 - (x0+x1)*0.5*scaleOf(editor)
+	d.pany = editor.LayoutRect.H()*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
 
 func zoomAt(editor *NodeEditor, factor float32, x, y int) {
@@ -1184,9 +1188,9 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
 
-	d.zoom = core.ClampF(d.zoom*factor, 0.09, 2.31)
-	d.panx = float32(x-editor.X) - gx*scaleOf(editor)
-	d.pany = float32(y-editor.Y) - gy*scaleOf(editor)
+	d.zoom = scalar.ClampF(d.zoom*factor, 0.09, 2.31)
+	d.panx = float32(x) - editor.LayoutRect.Xmin - gx*scaleOf(editor)
+	d.pany = float32(y) - editor.LayoutRect.Ymin - gy*scaleOf(editor)
 	rasm.Relayout(editor)
 	rasm.Invalidate(editor)
 }
@@ -1341,7 +1345,7 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 		if body.Visible() && !kid.Collapsed {
 			_, h := rasm.Natural(body, rd)
 
-			g.BodyHeight = float32(h) / s
+			g.BodyHeight = h / s
 		}
 	}
 
@@ -1395,7 +1399,7 @@ func cAtof(s string) float64 {
 func toggleCollapse(n *graphnode.GraphNode) {
 	collapsed := !n.Collapsed
 	n.SetCollapsed(collapsed)
-	rasm.Emit(n, rasm.EvChange, nil, NodeEventCollapse, core.Btof(collapsed))
+	rasm.Emit(n, rasm.EvChange, nil, NodeEventCollapse, scalar.Btof(collapsed))
 }
 
 func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh, s float32) {
@@ -1467,7 +1471,7 @@ func drawNodeSockets(
 
 			if !node.Collapsed && s > 0.3 {
 				m := float32(nodeDYS) * s // content margin
-				row := rasm.R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
+				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := input && so.Value != "" && !linked[[2]int{index, k}]
 				drawSocketLabel(rd, input, field, so, row)
 			}
@@ -1482,7 +1486,7 @@ func drawNodeSockets(
 	}
 }
 
-func drawSocketLabel(rd *rasm.Renderer, input, field bool, so Sock, row rasm.Rect) {
+func drawSocketLabel(rd *rasm.Renderer, input, field bool, so Sock, row image.Rectangle) {
 	if field {
 		drawInputField(rd, row, so.Name, so.Value)
 	} else {
@@ -1522,7 +1526,7 @@ func pressNode(editor *NodeEditor, i int, e *rasm.InputEvent) int {
 	g := &node.State
 	cx, cy, size := nodeChevron(node, sx(editor, g.X), sy(editor, g.Y), scaleOf(editor))
 
-	if core.FAbs(float32(e.X)-cx) < size/2 && core.FAbs(float32(e.Y)-cy) < size/2 {
+	if scalar.FAbs(float32(e.X)-cx) < size/2 && scalar.FAbs(float32(e.Y)-cy) < size/2 {
 		toggleCollapse(node)
 
 		d.mode = modeNone

@@ -4,12 +4,13 @@
 package area
 
 import (
+	"image"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 )
@@ -42,7 +43,7 @@ type ActionZone struct {
 	Type   int
 	Edge   int // region edge for resize zones
 	Region *rasm.Base
-	Rect   rasm.Rect
+	Rect   image.Rectangle
 	Alpha  float32
 }
 
@@ -80,7 +81,7 @@ type Area struct {
 
 	editor string
 
-	Bounds rasm.Rect
+	Bounds image.Rectangle // Screen coordinates include the maximum edges.
 
 	zones []ActionZone
 	full  int
@@ -126,9 +127,9 @@ func (area *Area) Destroy() {
 }
 
 // Measure combines the main view with visible nonoverlapping regions.
-func (area *Area) Measure(rd *rasm.Renderer) (int, int) {
+func (area *Area) Measure(rd *rasm.Renderer) (float32, float32) {
 	// the main region's natural size plus the regions around it
-	w, h, sideW, sideH := 0, 0, 0, 0
+	var w, h, sideW, sideH float32
 
 	for _, c := range area.Kids {
 		r := RegionOf(c)
@@ -148,18 +149,18 @@ func (area *Area) Measure(rd *rasm.Renderer) (int, int) {
 		switch {
 		case r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight:
 			if r.SizeX > 1 {
-				sideW += int(float32(r.SizeX) * rd.Scale())
+				sideW += float32(r.SizeX) * rd.Scale()
 			} else {
-				sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale())
+				sideW += float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale()
 			}
 		case regionTypeInfo(r.Type).FixedHeight:
-			sideH += HeaderSize(rd)
+			sideH += headerHeight(rd)
 		default:
 			sideH += ch
 		}
 	}
 
-	return max(w+sideW, 4*rd.Unit()), max(h+sideH, 2*HeaderSize(rd))
+	return max(w+sideW, 4*rd.LayoutUnit()), max(h+sideH, 2*headerHeight(rd))
 }
 
 // Arrange restores pending regions and updates their rectangles and action zones.
@@ -172,7 +173,7 @@ func (area *Area) Arrange(rd *rasm.Renderer) {
 
 	if area.W <= 0 || area.H <= 0 {
 		for _, c := range area.Kids {
-			rasm.Arrange(c, area.X, area.Y, 0, 0, rd)
+			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
 		}
 
 		area.zones = area.zones[:0]
@@ -189,7 +190,7 @@ func (area *Area) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rasm.R(area.X-3, area.Y-3, area.W+6, area.H+6)
+	r := rasm.Pixels(area.X-3, area.Y-3, area.W+6, area.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -510,7 +511,7 @@ func (a *Area) RegionByName(region string) rasm.Widget {
 
 // HeaderCorner identifies the left header corner that opens the area menu.
 func (area *Area) HeaderCorner(x, y int) bool {
-	if float32(x) > float32(area.Bounds.Xmin)+uiHeaderOffset(rasm.RendererOf(area)) {
+	if float32(x) > float32(area.Bounds.Min.X)+uiHeaderOffset(rasm.RendererOf(area)) {
 		return false
 	}
 
@@ -521,8 +522,8 @@ func (area *Area) HeaderCorner(x, y int) bool {
 
 	height := HeaderSize(rasm.RendererOf(area))
 
-	return (rgnOf(header).Alignment == RgnAlignTop && y > area.Bounds.Ymax-height) ||
-		(rgnOf(header).Alignment == RgnAlignBottom && y < area.Bounds.Ymin+height)
+	return (rgnOf(header).Alignment == RgnAlignTop && y > area.Bounds.Max.Y-height) ||
+		(rgnOf(header).Alignment == RgnAlignBottom && y < area.Bounds.Min.Y+height)
 }
 
 // ContextItems returns the header or navigation menu for the targeted region.
@@ -632,7 +633,7 @@ func (area *Area) Press(e *rasm.InputEvent) int {
 		area.rmd.origval = region.SizeY
 	}
 
-	area.rmd.maxSize = core.ClampI(area.rmd.maxSize, 0, 1000)
+	area.rmd.maxSize = scalar.ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	rasm.Invalidate(area)
 
@@ -660,7 +661,7 @@ func (area *Area) Drag(e *rasm.InputEvent) int {
 
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = core.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
+	*size = scalar.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
 
 	snapSizeThreshold := rasm.RendererOf(area).Unit() * 2
 
@@ -671,7 +672,7 @@ func (area *Area) Drag(e *rasm.InputEvent) int {
 		}
 
 		test := info.SnapSize(region, *size, axis)
-		if core.AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
+		if scalar.AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
 			*size = test
 		}
 	}
@@ -900,12 +901,16 @@ func (area *Area) Region(typ int) *rasm.Base {
 func (area *Area) ActionZoneAt(x, y int) *ActionZone {
 	for i := range area.zones {
 		az := &area.zones[i]
-		if az.Rect.IsectPt(x, y) {
+		if regionContains(az.Rect, x, y) {
 			if az.Type == azoneFullscreen {
 				// Only the corner icon accepts clicks.
-				click := rasm.NewRct(az.Rect.Xmax-rasm.RendererOf(area).Unit(), az.Rect.Xmax,
-					az.Rect.Ymax-rasm.RendererOf(area).Unit(), az.Rect.Ymax)
-				if !click.IsectPt(x, y) {
+				click := image.Rect(
+					az.Rect.Max.X-rasm.RendererOf(area).Unit(),
+					az.Rect.Max.Y-rasm.RendererOf(area).Unit(),
+					az.Rect.Max.X,
+					az.Rect.Max.Y,
+				)
+				if !regionContains(click, x, y) {
 					continue
 				}
 			}
@@ -1007,28 +1012,28 @@ func setResize(n *rasm.Base, cb func(size int, hidden bool)) {
 // -- primitives in screen space ----------------------------------------
 
 // FloatRect includes the final pixel of each axis.
-func FloatRect(src *rasm.Rect) core.Rctf {
-	return core.Rctf{
-		Xmin: float32(src.Xmin),
-		Xmax: float32(src.Xmax) + 1,
-		Ymin: float32(src.Ymin),
-		Ymax: float32(src.Ymax) + 1,
+func FloatRect(src *image.Rectangle) rasm.Rect {
+	return rasm.Rect{
+		Xmin: float32(src.Min.X),
+		Xmax: float32(src.Max.X) + 1,
+		Ymin: float32(src.Min.Y),
+		Ymax: float32(src.Max.Y) + 1,
 	}
 }
 
-func wx(space rasm.Rect, x float32) float32 {
-	return float32(space.Xmin) + x
+func wx(space image.Rectangle, x float32) float32 {
+	return float32(space.Min.X) + x
 }
 
-func wy(space rasm.Rect, y float32) float32 {
-	return float32(space.Ymax) - y
+func wy(space image.Rectangle, y float32) float32 {
+	return float32(space.Max.Y) - y
 }
 
 // RoundBox accepts nil for either the fill or the outline.
-func RoundBox(rd *rasm.Renderer, space rasm.Rect, r *core.Rctf, inner, outline *[4]float32,
+func RoundBox(rd *rasm.Renderer, space image.Rectangle, r *rasm.Rect, inner, outline *[4]float32,
 	outlineWidth, rad float32, corners int,
 ) {
-	w, h := r.Xmax-r.Xmin, r.Ymax-r.Ymin
+	w, h := r.W(), r.H()
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -1053,7 +1058,7 @@ func RoundBox(rd *rasm.Renderer, space rasm.Rect, r *core.Rctf, inner, outline *
 	rd.R.WidgetBase(&wb)
 }
 
-func screenDrawRegionScaleHighlight(rd *rasm.Renderer, space rasm.Rect, region *Region) {
+func screenDrawRegionScaleHighlight(rd *rasm.Renderer, space image.Rectangle, region *Region) {
 	rect := FloatRect(&region.WinRct)
 	px := float32(rd.Px())
 
@@ -1095,7 +1100,7 @@ func screenDrawRegionScaleHighlight(rd *rasm.Renderer, space rasm.Rect, region *
 	RoundBox(rd, space, &rect, &inner, &outline, 1*px, 2.5*rd.Scale(), rasm.CnrAll)
 }
 
-func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) {
+func drawAzoneArrow(rd *rasm.Renderer, space image.Rectangle, r *image.Rectangle, edge int) {
 	size := 0.2 * float32(rd.Unit())
 	l, s := float32(1), float32(0.25)
 	hl := l / 2
@@ -1107,7 +1112,7 @@ func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) 
 		{s - l, hl + s},
 		{-l, hl},
 	}
-	center := [2]float32{float32(r.Xmin+r.Xmax) / 2, float32(r.Ymin+r.Ymax) / 2}
+	center := [2]float32{float32(r.Min.X+r.Max.X) / 2, float32(r.Min.Y+r.Max.Y) / 2}
 
 	var axis, sign int
 
@@ -1145,7 +1150,7 @@ func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) 
 	rd.R.Polygon(out, color)
 }
 
-func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
+func (area *Area) drawActionZones(rd *rasm.Renderer, space image.Rectangle) {
 	for i := range area.zones {
 		az := &area.zones[i]
 		if az.Type == azoneRegion {
@@ -1169,10 +1174,10 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
 			color := [4]float32{0.05, 0.05, 0.05, 0.4}
 			// Hit size is a bit larger than visible background.
 			px := rd.Px()
-			rect := core.Rctf{
-				Xmin: float32(az.Rect.Xmin) + px,
-				Xmax: float32(az.Rect.Xmax) - px + 1,
-				Ymin: float32(az.Rect.Ymin) + px, Ymax: float32(az.Rect.Ymax) - px + 1,
+			rect := rasm.Rect{
+				Xmin: float32(az.Rect.Min.X) + px,
+				Xmax: float32(az.Rect.Max.X) - px + 1,
+				Ymin: float32(az.Rect.Min.Y) + px, Ymax: float32(az.Rect.Max.Y) - px + 1,
 			}
 			RoundBox(rd, space, &rect, &color, nil, 0, 4, corners)
 			drawAzoneArrow(rd, space, &az.Rect, az.Edge)
@@ -1180,8 +1185,8 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
 			// the corner icon that leaves focus mode
 			u := float32(rd.Unit())
 			rd.Icon(icons.FullscreenExit(),
-				wx(space, float32(az.Rect.Xmax)-u*0.5),
-				wy(space, float32(az.Rect.Ymax)-u*0.5), nil, 0.75, 0)
+				wx(space, float32(az.Rect.Max.X)-u*0.5),
+				wy(space, float32(az.Rect.Max.Y)-u*0.5), nil, 0.75, 0)
 		}
 	}
 }
@@ -1214,7 +1219,7 @@ func (area *Area) drawRegionBackgrounds(rd *rasm.Renderer) {
 	}
 }
 
-func eventSpace(space rasm.Rect, e *rasm.InputEvent) (x, y int) {
+func eventSpace(space image.Rectangle, e *rasm.InputEvent) (x, y int) {
 	return FromWindow(space, e.X, e.Y)
 }
 
@@ -1635,7 +1640,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 	if float32(size) <= snapUnits[2] {
 		for i := range 3 {
 			testSize := int(snapUnits[i])
-			testDiff := core.AbsInt(testSize - size)
+			testDiff := scalar.AbsInt(testSize - size)
 
 			if testDiff < bestDiff {
 				bestSize = testSize
@@ -1662,7 +1667,7 @@ const (
 )
 
 func regionTypeInfo(typ int) regionTypeDef {
-	switch core.ClampI(typ, 0, RgnNum-1) {
+	switch scalar.ClampI(typ, 0, RgnNum-1) {
 	case RgnHeader:
 		return regionTypeDef{
 			Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
@@ -1788,17 +1793,15 @@ func RegionOf(n *rasm.Base) *Region {
 }
 
 // FromWindow maps a pointer into bottom-up screen coordinates.
-func FromWindow(space rasm.Rect, wx, wy int) (x, y int) {
-	return wx - space.Xmin, space.H() - 1 - (wy - space.Ymin)
+func FromWindow(space image.Rectangle, wx, wy int) (x, y int) {
+	return wx - space.Min.X, space.Dy() - 1 - (wy - space.Min.Y)
 }
 
 // ToWindow converts a y-up screen rectangle to window coordinates.
-func ToWindow(space rasm.Rect, r *rasm.Rect) rasm.Rect {
-	return rasm.Rect{
-		Xmin: space.Xmin + r.Xmin,
-		Ymin: space.Ymin + (space.H() - 1 - r.Ymax),
-		Xmax: space.Xmin + r.Xmax + 1,
-		Ymax: space.Ymin + (space.H() - 1 - r.Ymin) + 1,
+func ToWindow(space image.Rectangle, r *image.Rectangle) image.Rectangle {
+	return image.Rectangle{
+		Min: image.Pt(space.Min.X+r.Min.X, space.Max.Y-1-r.Max.Y),
+		Max: image.Pt(space.Min.X+r.Max.X+1, space.Max.Y-r.Min.Y),
 	}
 }
 
@@ -1807,25 +1810,25 @@ func regionIsHidden(region *Region) bool {
 }
 
 // Overlapping regions float above the remaining space instead of consuming it.
-func rctConsumeX(remainder *rasm.Rect, region *Region, fromRight bool) {
+func rctConsumeX(remainder *image.Rectangle, region *Region, fromRight bool) {
 	if region.Overlap {
 		return
 	}
 
 	if fromRight {
-		remainder.Xmax = region.WinRct.Xmin - 1
+		remainder.Max.X = region.WinRct.Min.X - 1
 	} else {
-		remainder.Xmin = region.WinRct.Xmax + 1
+		remainder.Min.X = region.WinRct.Max.X + 1
 	}
 }
 
 // dir specifies the dimension to check, not the split edge.
-func rctFits(rect *rasm.Rect, dirAxis int, size int) int {
+func rctFits(rect *image.Rectangle, dirAxis int, size int) int {
 	if dirAxis == AxisH {
-		return rect.SizeX() + 1 - size
+		return rect.Dx() + 1 - size
 	}
 
-	return rect.SizeY() + 1 - size
+	return rect.Dy() + 1 - size
 }
 
 func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, align int) {
@@ -1836,7 +1839,7 @@ func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, ali
 		}
 
 		if ri.Alignment != align {
-			if _, ok := ri.WinRct.Isect(region.WinRct); ok {
+			if _, ok := regionIntersection(ri.WinRct, region.WinRct); ok {
 				region.Flag |= RgnFlagTooSmall
 
 				return
@@ -1847,7 +1850,8 @@ func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, ali
 
 func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, info regionTypeDef) (int, int) {
 	alignment := region.Alignment
-	naturalW, naturalH := 0, 0
+
+	var naturalW, naturalH float32
 
 	if alignment == RgnAlignFloat {
 		naturalW, naturalH = rasm.Natural(node, rd) // the HUD sizes itself to its panel
@@ -1857,7 +1861,7 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 
 	switch {
 	case alignment == RgnAlignFloat:
-		prefSizeX = naturalW
+		prefSizeX = scalar.IRound(naturalW)
 	case region.SizeX > 1:
 		prefSizeX = int(rd.Scale() * (float32(region.SizeX) + 0.5))
 	default:
@@ -1870,7 +1874,7 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 	case info.FixedHeight:
 		prefSizeY = HeaderSize(rd)
 	case alignment == RgnAlignFloat:
-		prefSizeY = naturalH
+		prefSizeY = scalar.IRound(naturalH)
 	case region.SizeY > 1:
 		prefSizeY = int(rd.Scale() * (float32(region.SizeY) + 0.5))
 	default:
@@ -1880,39 +1884,53 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 	return prefSizeX, prefSizeY
 }
 
-func regionFloatRect(rd *rasm.Renderer, region *Region, overlapRemainder *rasm.Rect, prefSizeX, prefSizeY int) {
+// Region coordinates include the last pixel on both axes.
+func regionContains(r image.Rectangle, x, y int) bool {
+	return x >= r.Min.X && x <= r.Max.X && y >= r.Min.Y && y <= r.Max.Y
+}
+
+func regionIntersection(a, b image.Rectangle) (image.Rectangle, bool) {
+	lo := image.Pt(max(a.Min.X, b.Min.X), max(a.Min.Y, b.Min.Y))
+	hi := image.Pt(min(a.Max.X, b.Max.X), min(a.Max.Y, b.Max.Y))
+
+	if hi.X < lo.X || hi.Y < lo.Y {
+		return image.Rectangle{}, false
+	}
+
+	return image.Rectangle{Min: lo, Max: hi}, true
+}
+
+func regionFloatRect(rd *rasm.Renderer, region *Region, overlapRemainder *image.Rectangle, prefSizeX, prefSizeY int) {
 	// Aligns to the lower left of the area (only the HUD floats).
-	margin := *overlapRemainder
-	margin.Resize(max(0, overlapRemainder.SizeX()-rd.Unit()/2),
-		max(0, overlapRemainder.SizeY()-rd.Unit()/2))
+	size := image.Pt(max(0, overlapRemainder.Dx()-rd.Unit()/2), max(0, overlapRemainder.Dy()-rd.Unit()/2))
+	center := overlapRemainder.Min.Add(overlapRemainder.Max).Div(2)
+	origin := center.Sub(size.Div(2))
+	margin := image.Rectangle{Min: origin, Max: origin.Add(size)}
 
-	region.WinRct.Xmin = margin.Xmin + region.OffsetX
-	region.WinRct.Ymin = margin.Ymin + region.OffsetY
-	region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
-	region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-	region.WinRct, _ = region.WinRct.Isect(margin)
+	region.WinRct.Min.X = margin.Min.X + region.OffsetX
+	region.WinRct.Min.Y = margin.Min.Y + region.OffsetY
+	region.WinRct.Max.X = region.WinRct.Min.X + prefSizeX - 1
+	region.WinRct.Max.Y = region.WinRct.Min.Y + prefSizeY - 1
+	region.WinRct, _ = regionIntersection(region.WinRct, margin)
 
-	if region.WinRct.SizeX() != prefSizeX-1 {
+	if region.WinRct.Dx() != prefSizeX-1 {
 		region.Flag |= RgnFlagSizeClampX
 	}
 
-	if region.WinRct.SizeY() != prefSizeY-1 {
+	if region.WinRct.Dy() != prefSizeY-1 {
 		region.Flag |= RgnFlagSizeClampY
 	}
 
-	test := rasm.Rect{
-		Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + rd.Unit(),
-		Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + rd.Unit(),
-	}
+	test := rasm.Pixels(region.WinRct.Min.X, region.WinRct.Min.Y, rd.Unit(), rd.Unit())
 
-	test, _ = test.Isect(margin)
+	test, _ = regionIntersection(test, margin)
 
-	if test.SizeX() < rd.Unit() || test.SizeY() < rd.Unit() {
+	if test.Dx() < rd.Unit() || test.Dy() < rd.Unit() {
 		region.Flag |= RgnFlagTooSmall
 	}
 }
 
-func regionVerticalRect(rd *rasm.Renderer, region *Region, winrct *rasm.Rect, prefSizeY int) {
+func regionVerticalRect(rd *rasm.Renderer, region *Region, winrct *image.Rectangle, prefSizeY int) {
 	if prefSizeY == 0 || rctFits(winrct, AxisV, prefSizeY) < int(rd.Px())*-2 {
 		region.Flag |= RgnFlagTooSmall
 
@@ -1926,20 +1944,26 @@ func regionVerticalRect(rd *rasm.Renderer, region *Region, winrct *rasm.Rect, pr
 
 	region.WinRct = *winrct
 	if region.Alignment == RgnAlignTop {
-		region.WinRct.Ymin = region.WinRct.Ymax - prefSizeY + 1
-		winrct.Ymax = region.WinRct.Ymin - 1
+		region.WinRct.Min.Y = region.WinRct.Max.Y - prefSizeY + 1
+		winrct.Max.Y = region.WinRct.Min.Y - 1
 	} else {
-		region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-		winrct.Ymin = region.WinRct.Ymax + 1
+		region.WinRct.Max.Y = region.WinRct.Min.Y + prefSizeY - 1
+		winrct.Min.Y = region.WinRct.Max.Y + 1
 	}
 
-	winrct.Sanitize()
+	*winrct = winrct.Canon()
 }
 
-func regionHorizontalRect(rd *rasm.Renderer, region *Region, info regionTypeDef, winrct *rasm.Rect, prefSizeX int) {
+func regionHorizontalRect(
+	rd *rasm.Renderer,
+	region *Region,
+	info regionTypeDef,
+	winrct *image.Rectangle,
+	prefSizeX int,
+) {
 	alignment := region.Alignment
 
-	width := winrct.SizeX() + 1
+	width := winrct.Dx() + 1
 	switch {
 	case prefSizeX == 0:
 		region.Flag |= RgnFlagTooSmall
@@ -1953,7 +1977,8 @@ func regionHorizontalRect(rd *rasm.Renderer, region *Region, info regionTypeDef,
 		case width > minimum:
 			region.WinRct = *winrct // adjust width to fit
 			rctConsumeX(winrct, region, alignment == RgnAlignRight)
-			winrct.Sanitize()
+
+			*winrct = winrct.Canon()
 		case info.CategoryTabs:
 			// Too narrow for content so show only the category tabs.
 			catMin := int(float32(uiPanelCategoryMinWidth) * rd.Scale())
@@ -1961,13 +1986,14 @@ func regionHorizontalRect(rd *rasm.Renderer, region *Region, info regionTypeDef,
 			region.WinRct = *winrct
 
 			if alignment == RgnAlignRight {
-				region.WinRct.Xmin = region.WinRct.Xmax - catMin + 1
+				region.WinRct.Min.X = region.WinRct.Max.X - catMin + 1
 			} else {
-				region.WinRct.Xmax = region.WinRct.Xmin + catMin - 1
+				region.WinRct.Max.X = region.WinRct.Min.X + catMin - 1
 			}
 
 			rctConsumeX(winrct, region, alignment == RgnAlignRight)
-			winrct.Sanitize()
+
+			*winrct = winrct.Canon()
 		default:
 			region.Flag |= RgnFlagTooSmall
 		}
@@ -1979,20 +2005,20 @@ func regionHorizontalRect(rd *rasm.Renderer, region *Region, info regionTypeDef,
 
 		region.WinRct = *winrct
 		if alignment == RgnAlignRight {
-			region.WinRct.Xmin = region.WinRct.Xmax - prefSizeX + 1
-			winrct.Xmax = region.WinRct.Xmin - 1
+			region.WinRct.Min.X = region.WinRct.Max.X - prefSizeX + 1
+			winrct.Max.X = region.WinRct.Min.X - 1
 		} else {
-			region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
-			winrct.Xmin = region.WinRct.Xmax + 1
+			region.WinRct.Max.X = region.WinRct.Min.X + prefSizeX - 1
+			winrct.Min.X = region.WinRct.Max.X + 1
 		}
 
-		winrct.Sanitize()
+		*winrct = winrct.Canon()
 	}
 }
 
 func regionStoreSize(rd *rasm.Renderer, region *Region, isHidden bool) {
-	region.WinX = region.WinRct.SizeX() + 1
-	region.WinY = region.WinRct.SizeY() + 1
+	region.WinX = region.WinRct.Dx() + 1
+	region.WinY = region.WinRct.Dy() + 1
 
 	if region.WinY <= BorderWidth && !isHidden {
 		region.Flag |= RgnFlagTooSmall // don't draw when just a couple pixels tall
@@ -2008,14 +2034,14 @@ func regionStoreSize(rd *rasm.Renderer, region *Region, isHidden bool) {
 	}
 }
 
-func takeMainRect(remainder *rasm.Rect) rasm.Rect {
+func takeMainRect(remainder *image.Rectangle) image.Rectangle {
 	main := *remainder
 	if rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0 {
-		main.Xmax = main.Xmin
-		main.Ymax = main.Ymin
+		main.Max.X = main.Min.X
+		main.Max.Y = main.Min.Y
 	}
 
-	*remainder = rasm.Rect{}
+	*remainder = image.Rectangle{}
 
 	return main
 }
@@ -2036,29 +2062,32 @@ func rgnOf(n *rasm.Base) *Region {
 	return n.Geom.Region
 }
 
-func regionActionEdge(region *Region, winrct *rasm.Rect, alignment int) {
+func regionActionEdge(region *Region, winrct *image.Rectangle, alignment int) {
 	region.WinRct = *winrct
 
 	switch alignment {
 	case RgnAlignTop:
-		region.WinRct.Ymin = region.WinRct.Ymax
+		region.WinRct.Min.Y = region.WinRct.Max.Y
 	case RgnAlignBottom:
-		region.WinRct.Ymax = region.WinRct.Ymin
+		region.WinRct.Max.Y = region.WinRct.Min.Y
 	case RgnAlignRight:
-		region.WinRct.Xmin = region.WinRct.Xmax
+		region.WinRct.Min.X = region.WinRct.Max.X
 	case RgnAlignLeft:
-		region.WinRct.Xmax = region.WinRct.Xmin
+		region.WinRct.Max.X = region.WinRct.Min.X
 	default:
-		region.WinRct.Xmax = region.WinRct.Xmin
+		region.WinRct.Max.X = region.WinRct.Min.X
 	}
 
-	region.WinRct.Sanitize()
+	region.WinRct = region.WinRct.Canon()
 }
 
-// HeaderSize returns the scaled height of a header.
+// HeaderSize returns the height of a header in whole pixels.
 func HeaderSize(rd *rasm.Renderer) int {
-	// Leave room for the widget and its padding.
-	return rd.Unit() + int(rd.Scale()*headerPaddingY)
+	return scalar.IRound(headerHeight(rd))
+}
+
+func headerHeight(rd *rasm.Renderer) float32 {
+	return rd.LayoutUnit() + rd.Scale()*headerPaddingY
 }
 
 // hiddenInFocus reports whether focus mode hides the region.
@@ -2068,7 +2097,7 @@ func hiddenInFocus(typ int) bool {
 }
 
 // space returns the bounds of the screen or standalone area.
-func (area *Area) space() rasm.Rect {
+func (area *Area) space() image.Rectangle {
 	if screen := area.screen(); screen != nil {
 		return rasm.NodeRect(screen)
 	}
@@ -2117,7 +2146,7 @@ func (area *Area) regionOverlapFix(regions []*rasm.Base, index int) {
 		}
 
 		align1 = ri.Alignment
-		if _, ok := ri.WinRct.Isect(region.WinRct); ok {
+		if _, ok := regionIntersection(ri.WinRct, region.WinRct); ok {
 			if align1 != align {
 				region.Flag |= RgnFlagTooSmall // left overlapping right or vice-versa
 
@@ -2133,21 +2162,21 @@ func (area *Area) regionOverlapFix(regions []*rasm.Base, index int) {
 
 		switch align1 {
 		case RgnAlignLeft:
-			if region.WinRct.Xmax+ri.WinX > area.Bounds.W()-rasm.RendererOf(area).Unit() {
+			if region.WinRct.Max.X+ri.WinX > area.Bounds.Dx()-rasm.RendererOf(area).Unit() {
 				region.Flag |= RgnFlagTooSmall
 
 				return
 			}
 
-			region.WinRct.Translate(ri.WinX, 0)
+			region.WinRct = region.WinRct.Add(image.Pt(ri.WinX, 0))
 		case RgnAlignRight:
-			if region.WinRct.Xmin-ri.WinX < rasm.RendererOf(area).Unit() {
+			if region.WinRct.Min.X-ri.WinX < rasm.RendererOf(area).Unit() {
 				region.Flag |= RgnFlagTooSmall
 
 				return
 			}
 
-			region.WinRct.Translate(-ri.WinX, 0)
+			region.WinRct = region.WinRct.Sub(image.Pt(ri.WinX, 0))
 		}
 	}
 
@@ -2156,8 +2185,8 @@ func (area *Area) regionOverlapFix(regions []*rasm.Base, index int) {
 
 // regionRectCalc allocates space for one region, leaving the remainder for the main view.
 func (area *Area) regionRectCalc(rd *rasm.Renderer, regions []*rasm.Base, index int, remainder,
-	overlapRemainder *rasm.Rect,
-) (rasm.Rect, bool) {
+	overlapRemainder *image.Rectangle,
+) (image.Rectangle, bool) {
 	node := regions[index]
 	region := RegionOf(node)
 
@@ -2170,7 +2199,7 @@ func (area *Area) regionRectCalc(rd *rasm.Renderer, regions []*rasm.Base, index 
 	isHidden := regionIsHidden(region)
 
 	region.Overlap = info.Overlap && !region.OverlapOff
-	region.WinRct = rasm.Rect{}
+	region.WinRct = image.Rectangle{}
 
 	region.Flag &^= RgnFlagTooSmall | RgnFlagSizeClampX | RgnFlagSizeClampY
 
@@ -2212,7 +2241,7 @@ func (area *Area) regionRectCalc(rd *rasm.Renderer, regions []*rasm.Base, index 
 
 	region.Visible = region.Flag&(RgnFlagHidden|RgnFlagTooSmall) == 0
 
-	return rasm.Rect{}, false
+	return image.Rectangle{}, false
 }
 
 func (area *Area) azoneAdd(typ int) *ActionZone {
@@ -2237,16 +2266,16 @@ func (area *Area) initActionZones(screen host) {
 	spotRight := 8 * rasm.RendererOf(area).Scale()
 	spotH := 0.6 * float32(rasm.RendererOf(area).Unit())
 	coords := [4][4]float32{
-		{float32(t.Xmin - px), float32(t.Ymin - px), float32(t.Xmin) + spotLeft, float32(t.Ymin + hs)},
-		{float32(t.Xmax) - spotRight, float32(t.Ymin - px), float32(t.Xmax + px), float32(t.Ymin) + spotH},
-		{float32(t.Xmin - px), float32(t.Ymax - hs), float32(t.Xmin) + spotLeft, float32(t.Ymax + px)},
-		{float32(t.Xmax) - spotRight, float32(t.Ymax) - spotH, float32(t.Xmax + px), float32(t.Ymax + px)},
+		{float32(t.Min.X - px), float32(t.Min.Y - px), float32(t.Min.X) + spotLeft, float32(t.Min.Y + hs)},
+		{float32(t.Max.X) - spotRight, float32(t.Min.Y - px), float32(t.Max.X + px), float32(t.Min.Y) + spotH},
+		{float32(t.Min.X - px), float32(t.Max.Y - hs), float32(t.Min.X) + spotLeft, float32(t.Max.Y + px)},
+		{float32(t.Max.X) - spotRight, float32(t.Max.Y) - spotH, float32(t.Max.X + px), float32(t.Max.Y + px)},
 	}
 
 	for i := range 4 {
 		az := area.azoneAdd(ZoneCorner)
 
-		az.Rect = rasm.NewRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]), int(coords[i][3]))
+		az.Rect = image.Rect(int(coords[i][0]), int(coords[i][1]), int(coords[i][2]), int(coords[i][3]))
 	}
 }
 
@@ -2254,8 +2283,7 @@ func (area *Area) fullscreenAzoneInit(region *Region) {
 	az := area.azoneAdd(azoneFullscreen)
 	fade := int(6.5 * float32(rasm.RendererOf(area).Unit()))
 
-	az.Rect = rasm.NewRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
-		region.WinRct.Ymax-fade, region.WinRct.Ymax)
+	az.Rect = image.Rect(region.WinRct.Max.X-fade, region.WinRct.Max.Y-fade, region.WinRct.Max.X, region.WinRct.Max.Y)
 }
 
 func (area *Area) regionAzoneEdge(az *ActionZone, region *Region) {
@@ -2276,13 +2304,13 @@ func (area *Area) regionAzoneEdge(az *ActionZone, region *Region) {
 
 	switch az.Edge {
 	case aeTopToBottomRight:
-		az.Rect = rasm.NewRct(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
+		az.Rect = image.Rect(w.Min.X, w.Max.Y-padIn, w.Max.X, w.Max.Y+padOut)
 	case aeBottomToTopLeft:
-		az.Rect = rasm.NewRct(w.Xmin, w.Xmax, w.Ymin-padIn, w.Ymin+padOut)
+		az.Rect = image.Rect(w.Min.X, w.Min.Y-padIn, w.Max.X, w.Min.Y+padOut)
 	case aeLeftToTopRight:
-		az.Rect = rasm.NewRct(w.Xmin-padOut, w.Xmin+padIn, w.Ymin, w.Ymax)
+		az.Rect = image.Rect(w.Min.X-padOut, w.Min.Y, w.Min.X+padIn, w.Max.Y)
 	case aeRightToTopLeft:
-		az.Rect = rasm.NewRct(w.Xmax-padIn, w.Xmax+padOut, w.Ymin, w.Ymax)
+		az.Rect = image.Rect(w.Max.X-padIn, w.Min.Y, w.Max.X+padOut, w.Max.Y)
 	}
 }
 
@@ -2297,32 +2325,42 @@ func (area *Area) regionAzoneTabPlus(az *ActionZone, region *Region) {
 	switch az.Edge {
 	case aeTopToBottomRight:
 		add := 0
-		if w.Ymax == area.Bounds.Ymin {
+		if w.Max.Y == area.Bounds.Min.Y {
 			add = 1
 		}
 
-		az.Rect = rasm.NewRct(
-			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
-			int(float32(w.Xmax)-edgeOffset*tabSizeX),
-			w.Ymax-px, int(float32(w.Ymax-add)+tabSizeY))
+		az.Rect = image.Rect(
+			int(float32(w.Max.X)-(edgeOffset+1)*tabSizeX),
+			w.Max.Y-px,
+			int(float32(w.Max.X)-edgeOffset*tabSizeX),
+			int(float32(w.Max.Y-add)+tabSizeY),
+		)
 	case aeBottomToTopLeft:
-		az.Rect = rasm.NewRct(
-			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
-			int(float32(w.Xmax)-edgeOffset*tabSizeX),
-			int(float32(w.Ymin)-tabSizeY), w.Ymin+px)
+		az.Rect = image.Rect(
+			int(float32(w.Max.X)-(edgeOffset+1)*tabSizeX),
+			int(float32(w.Min.Y)-tabSizeY),
+			int(float32(w.Max.X)-edgeOffset*tabSizeX),
+			w.Min.Y+px,
+		)
 	case aeLeftToTopRight:
-		az.Rect = rasm.NewRct(int(float32(w.Xmin)-tabSizeY), w.Xmin+px,
-			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
-			int(float32(w.Ymax)-edgeOffset*tabSizeX))
+		az.Rect = image.Rect(
+			int(float32(w.Min.X)-tabSizeY),
+			int(float32(w.Max.Y)-(edgeOffset+1)*tabSizeX),
+			w.Min.X+px,
+			int(float32(w.Max.Y)-edgeOffset*tabSizeX),
+		)
 	case aeRightToTopLeft:
-		az.Rect = rasm.NewRct(w.Xmax-px, int(float32(w.Xmax)+tabSizeY),
-			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
-			int(float32(w.Ymax)-edgeOffset*tabSizeX))
+		az.Rect = image.Rect(
+			w.Max.X-px,
+			int(float32(w.Max.Y)-(edgeOffset+1)*tabSizeX),
+			int(float32(w.Max.X)+tabSizeY),
+			int(float32(w.Max.Y)-edgeOffset*tabSizeX),
+		)
 	}
 }
 
 func (area *Area) regionAzoneEdgePoll(region *Region, isFullscreen bool) bool {
-	if area.Bounds.H() < int(float32(HeaderSize(rasm.RendererOf(area)))*1.5) {
+	if area.Bounds.Dy() < int(float32(HeaderSize(rasm.RendererOf(area)))*1.5) {
 		return false
 	}
 
@@ -2376,9 +2414,33 @@ func (area *Area) addRegionZones(screen host, node *rasm.Base, region *Region) {
 	}
 }
 
+func (area *Area) regionLayout(space, bounds image.Rectangle) rasm.Rect {
+	r := ToWindow(space, &bounds)
+	layout := area.LayoutRect
+
+	// Only internal region edges are pinned to the pixel grid.
+	if bounds.Min.X != area.Bounds.Min.X {
+		layout.Xmin = float32(r.Min.X)
+	}
+
+	if bounds.Max.X != area.Bounds.Max.X {
+		layout.Xmax = float32(r.Max.X)
+	}
+
+	if bounds.Max.Y != area.Bounds.Max.Y {
+		layout.Ymin = float32(r.Min.Y)
+	}
+
+	if bounds.Min.Y != area.Bounds.Min.Y {
+		layout.Ymax = float32(r.Max.Y)
+	}
+
+	return layout
+}
+
 func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 	if screen == nil {
-		area.Bounds = rasm.Rect{Xmax: area.W - 1, Ymax: area.H - 1}
+		area.Bounds = image.Rectangle{Max: image.Pt(area.W-1, area.H-1)}
 	}
 
 	regions := area.orderedRegions(RgnNum)
@@ -2402,13 +2464,13 @@ func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 		region := RegionOf(c)
 
 		if !placed {
-			rasm.Arrange(c, area.X, area.Y, 0, 0, rd)
+			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
 
 			continue
 		}
 
 		if region != nil {
-			r := ToWindow(space, &region.WinRct)
+			r := area.regionLayout(space, region.WinRct)
 			if region.Visible {
 				rasm.Arrange(c, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 			} else {
@@ -2417,7 +2479,7 @@ func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 
 			area.addRegionZones(screen, c, region)
 		} else {
-			r := ToWindow(space, &main)
+			r := area.regionLayout(space, main)
 			rasm.Arrange(c, r.Xmin, r.Ymin, max(0, r.W()), max(0, r.H()), rd)
 		}
 	}
@@ -2431,10 +2493,10 @@ func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 
 func (area *Area) maxRegionSize(scaleNode *rasm.Base, edge int) int {
 	scaleRegion := rgnOf(scaleNode)
-	dist := area.Bounds.SizeY()
+	dist := area.Bounds.Dy()
 
 	if edge == aeRightToTopLeft || edge == aeLeftToTopRight {
-		dist = area.Bounds.SizeX()
+		dist = area.Bounds.Dx()
 	}
 
 	// Subtract the width of regions on the opposite side.

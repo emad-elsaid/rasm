@@ -5,7 +5,7 @@ package panelbody
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // PanelBody stacks rows and full-width subpanels.
@@ -19,7 +19,7 @@ func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
 	rasm.InitBase(body, &body.StackLayout)
 
-	body.Padding = core.IRound(0.4 * float32(rasm.Unit()))
+	body.Padding = scalar.IRound(0.4 * float32(rasm.Unit()))
 
 	for _, child := range children {
 		body.Add(child)
@@ -29,7 +29,7 @@ func New(children ...rasm.Widget) *PanelBody {
 }
 
 // Measure includes margins around content blocks but not adjoining subpanels.
-func (b *PanelBody) Measure(rd *rasm.Renderer) (int, int) {
+func (b *PanelBody) Measure(rd *rasm.Renderer) (float32, float32) {
 	return b.layout(rd, false)
 }
 
@@ -38,13 +38,16 @@ func (b *PanelBody) Arrange(rd *rasm.Renderer) {
 	b.layout(rd, true)
 }
 
-func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
-	p, gap := n.Padding, n.Gap(false)
+func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (float32, float32) {
+	r := n.LayoutRect
+	p, gap := float32(n.Padding), n.Gap(rd, false)
+
 	if n.Spacing < 0 && !n.Align {
-		gap = core.IRound(5 * rd.Scale())
+		gap = 5 * rd.Scale()
 	}
 
-	y, w := 0, 0
+	var y, w float32
+
 	inContent := false
 
 	for _, c := range n.Kids {
@@ -61,7 +64,7 @@ func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 			}
 
 			if place {
-				rasm.Arrange(c, n.X, n.Y+y, n.W, ch, rd)
+				rasm.Arrange(c, r.Xmin, r.Ymin+y, r.W(), ch, rd)
 			}
 
 			w = max(w, cw)
@@ -80,7 +83,7 @@ func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 		inContent = true
 
 		if place {
-			rasm.Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
+			rasm.Arrange(c, r.Xmin+p, r.Ymin+y, r.W()-2*p, ch, rd)
 		}
 
 		w = max(w, cw+2*p)

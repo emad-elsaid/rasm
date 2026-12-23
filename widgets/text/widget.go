@@ -156,8 +156,8 @@ func (w *Text) CursorAt(x, y int) int {
 }
 
 // Measure reserves seven widget units by one.
-func (w *Text) Measure(rd *rasm.Renderer) (int, int) {
-	return 7 * rd.Unit(), rd.Unit()
+func (w *Text) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // nodeMaskString returns an empty string when masking is disabled.
@@ -187,13 +187,13 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 		ic := colors.Text
 
 		ic[3] = uint8(float32(ic[3]) * 0.7)
-		rd.Icon(w.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
-			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1.0, 0)
+		rd.Icon(w.Icon, float32(r.Min.X)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
+			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1.0, 0)
 	}
 
 	tr := r
 
-	tr.Xmin += inset
+	tr.Min.X += inset
 
 	if editing {
 		rd.TeDraw(w.Edit, &tr, colors.Text)

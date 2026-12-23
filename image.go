@@ -5,6 +5,7 @@ package rasm
 import (
 	"crypto/sha256"
 	"fmt"
+	"image"
 	"io/fs"
 	"math"
 	"slices"
@@ -50,7 +51,7 @@ func animDelay(delay time.Duration) time.Duration {
 	return delay
 }
 
-func imageNoteTimed(ctx *Context, v *TimedImage, rect Rect) {
+func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 	if ctx == nil || v == nil {
 		return
 	}
@@ -75,7 +76,7 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect Rect) {
 }
 
 // A redraw replaces the waiters it fully covers.
-func imagePassBegin(ctx *Context, rect Rect) {
+func imagePassBegin(ctx *Context, rect image.Rectangle) {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -131,8 +132,8 @@ func imageNextDue(ctx *Context) time.Duration {
 }
 
 // imageNoteWaiter records that the context drew this source.
-func imageNoteWaiter(ctx *Context, source string, rect Rect) {
-	if ctx == nil || source == "" || rect.Xmax <= rect.Xmin || rect.Ymax <= rect.Ymin {
+func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle) {
+	if ctx == nil || source == "" || rect.Empty() {
 		return
 	}
 
@@ -150,7 +151,7 @@ func imageNoteWaiter(ctx *Context, source string, rect Rect) {
 
 type imageDamage struct {
 	ctx  *Context
-	rect Rect
+	rect image.Rectangle
 }
 
 // queueImageViews runs unlocked because host wakeups can reenter the cache.
@@ -185,7 +186,7 @@ func newImageFile(fsys fs.FS, path string) imageFile {
 			defer mu.Unlock()
 
 			if epoch != current || key == "" {
-				b, err := imagecache.ReadFile(fsys, path)
+				b, err := imbuf.ReadFileLimit(fsys, path, 0)
 				if err != nil || len(b) == 0 {
 					return "", nil
 				}
@@ -268,7 +269,7 @@ func samePixels(a, b []uint32) bool {
 
 func (r *imageRef) drawFrame(
 	ctx *Context,
-	bounds Rect,
+	bounds image.Rectangle,
 	target imbuf.ImageFit,
 	animate bool,
 ) (ib *imbuf.ImBuf, source string, cropped bool) {

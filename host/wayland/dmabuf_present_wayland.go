@@ -11,6 +11,7 @@
 package wayland
 
 import (
+	"image"
 	"slices"
 	"time"
 
@@ -124,9 +125,9 @@ func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
 
 // dmabufSet is one window's exported images and their wl_buffers.
 type dmabufSet struct {
-	missed   [dmabufBuffers]rasm.Rect
-	repair   rasm.Rect
-	changed  rasm.Rect
+	missed   [dmabufBuffers]image.Rectangle
+	repair   image.Rectangle
+	changed  image.Rectangle
 	w, h     int
 	cands    []uint64
 	mod      uint64
@@ -153,7 +154,7 @@ func (s *dmabufSet) acquire() int {
 
 // BeginFrame runs after animation and layout invalidations, before damage compaction.
 func (s *dmabufSet) prepareDamage(ctx *rasm.Context) {
-	full := rasm.R(0, 0, s.w, s.h)
+	full := rasm.Pixels(0, 0, s.w, s.h)
 	if ctx.FullDirty || len(ctx.Dirty) == 0 {
 		s.changed = full
 
@@ -163,24 +164,21 @@ func (s *dmabufSet) prepareDamage(ctx *rasm.Context) {
 	changed := ctx.Dirty[0]
 
 	for _, d := range ctx.Dirty[1:] {
-		changed.Union(d)
+		changed = changed.Union(d)
 	}
 
-	s.changed, _ = changed.Isect(full)
-	if !s.repair.IsEmpty() {
+	s.changed = changed.Intersect(full)
+	if !s.repair.Empty() {
 		ctx.Dirty = append(ctx.Dirty, s.repair)
 	}
 }
 
-func (s *dmabufSet) recordDamage(current int, changed rasm.Rect) {
+func (s *dmabufSet) recordDamage(current int, changed image.Rectangle) {
 	for i := range s.missed {
-		switch {
-		case i == current:
-			s.missed[i] = rasm.Rect{}
-		case s.missed[i].IsEmpty():
-			s.missed[i] = changed
-		case !changed.IsEmpty():
-			s.missed[i].Union(changed)
+		if i == current {
+			s.missed[i] = image.Rectangle{}
+		} else {
+			s.missed[i] = s.missed[i].Union(changed)
 		}
 	}
 }

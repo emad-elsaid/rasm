@@ -134,8 +134,8 @@ func TestHistogram_Measure(t *testing.T) {
 	require.Equal(t, rasm.RoleImage, hist.Meta.A11yRole)
 
 	w, h := rasm.Natural(hist, rd)
-	require.Equal(t, 6*u, w)
-	require.Equal(t, 5*u, h)
+	require.InDelta(t, 6*u, w, 0)
+	require.InDelta(t, 5*u, h, 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

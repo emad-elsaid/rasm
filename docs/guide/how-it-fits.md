@@ -32,7 +32,8 @@ from `widgets/button`. Those helpers create nodes and a context for you.
 | Arrange children | `column.New`, `row.New`, `panel.New`, and related containers |
 | Control input, layout, context, or host behavior directly | `rasm` |
 | Draw pixels or implement a renderer | `gpu` |
-| Use rectangles, color math, or expression parsing | `core` |
+| Work with rectangles and colors | `rasm` |
+| Evaluate numeric input | `number.EvalNumber` in `widgets/number` |
 
 Browse the [component directory](/reference/components), or jump to
 [Row](/components/row), [List View](/components/list-view), or

@@ -3,6 +3,7 @@
 package viewport
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -11,7 +12,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(Opt{Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
+		return New(Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
 			rd.TextIn(r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}})
 	})

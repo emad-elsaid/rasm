@@ -8,7 +8,6 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -38,7 +37,7 @@ func main() {
 	bar := scrollbar.New(scrollbar.Opt{Fixed: true})
 	first := 0
 	show := func(start int) {
-		first = core.ClampI(start, 0, total-visible)
+		first = min(max(start, 0), total-visible)
 		bar.SetFirst(float64(first) / total)
 		bar.SetLast(float64(first+visible) / total)
 
@@ -74,7 +73,7 @@ func alternate() {
 			amount = node.Value + amount*0.05
 		}
 
-		first := core.ClampD(amount, 0, 0.55)
+		first := min(max(amount, 0), 0.55)
 		node.SetFirst(first)
 		node.SetLast(first + 0.45)
 	}})

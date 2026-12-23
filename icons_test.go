@@ -2,6 +2,7 @@
 package rasm
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -109,8 +110,8 @@ func TestRenderer_Icon(t *testing.T) {
 
 func TestRenderer_TextIcon(t *testing.T) {
 	r := gpu.NewRaster(120, 20)
-	rect := Rect{0, 0, 120, 20}
-	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
+	rect := image.Rect(0, 0, 120, 20)
+	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Min.X)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
 	testFrame(r).TextIcon(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, AlignCenter, true)
 
@@ -161,7 +162,7 @@ func TestRenderer_TextUnderline(t *testing.T) {
 	r := gpu.NewRaster(80, 24)
 	rd := testFrame(r)
 
-	rd.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	rd.TextIn(image.Rect(0, 0, 80, 24), "File", col, AlignLeft, false)
 
 	plain := painted(r)
 
@@ -170,6 +171,6 @@ func TestRenderer_TextUnderline(t *testing.T) {
 	ru := gpu.NewRaster(80, 24)
 	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	rd.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	rd.TextIn(image.Rect(0, 0, 80, 24), "File", col, AlignLeft, false)
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }

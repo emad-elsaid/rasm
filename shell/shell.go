@@ -4,8 +4,8 @@ package shell
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/internal/desktop"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Desktop integration features.
@@ -105,7 +105,7 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 		value = 0
 	}
 
-	value = core.ClampF(value, 0, 1)
+	value = scalar.ClampF(value, 0, 1)
 
 	return win.SetProgress(state, value)
 }

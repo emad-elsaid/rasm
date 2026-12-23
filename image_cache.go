@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"image"
 	"slices"
 	"sync"
 	"time"
@@ -300,7 +301,7 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	)
 
 	if data == nil {
-		data, _ = imagecache.ReadFile(nil, s.path)
+		data, _ = imbuf.ReadFileLimit(nil, s.path, 0)
 	}
 
 	if data != nil {
@@ -341,9 +342,9 @@ func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
 	return s.animFrame
 }
 
-func (c *ImageCache) dropViews(ctx *Context, rect Rect, all bool) {
+func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
 	covered := func(view imageDamage) bool {
-		return view.ctx == ctx && (all || rectUnion(view.rect, rect) == rect)
+		return view.ctx == ctx && (all || view.rect.In(rect))
 	}
 
 	for _, s := range c.sources {

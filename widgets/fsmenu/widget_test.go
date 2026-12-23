@@ -62,12 +62,12 @@ func TestFbPlacesHot(t *testing.T) {
 	s.Frame()
 
 	u := s.Ctx.RD.Unit()
-	pad := fbPlacesPadPx(u)
+	pad := n.Kids[0].Y - n.Y
 	s.Motion(n.X+u, n.Y+pad+u/2, 0)
 	s.Advance(time.Second)
 	s.Frame()
 	require.True(t, s.Ctx.TooltipVisible())
-	require.Less(t, rasm.TooltipRect(s.Ctx).Ymin, n.Y+pad+2*u)
+	require.Less(t, rasm.TooltipRect(s.Ctx).Min.Y, n.Y+pad+2*u)
 	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
 
 	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)

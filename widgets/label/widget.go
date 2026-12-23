@@ -55,12 +55,12 @@ func (*Label) WidgetInfo() rasm.Metadata {
 }
 
 // Measure sizes the label to its image or widest line of text.
-func (w *Label) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Label) Measure(rd *rasm.Renderer) (float32, float32) {
 	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
-		return iw, ih
+		return float32(iw), float32(ih)
 	}
 
-	widest, lines := 0, 1
+	widest, lines := float32(0), 1
 	for line := w.Text; ; lines++ {
 		end := -1
 
@@ -77,7 +77,7 @@ func (w *Label) Measure(rd *rasm.Renderer) (int, int) {
 			part = line[:end]
 		}
 
-		if width := int(rd.ContentWidth(part, w.Icon, w.Bold)); width > widest {
+		if width := rd.ContentWidth(part, w.Icon, w.Bold); width > widest {
 			widest = width
 		}
 
@@ -88,12 +88,12 @@ func (w *Label) Measure(rd *rasm.Renderer) (int, int) {
 		line = line[end+1:]
 	}
 
-	height := rd.Unit()
+	height := rd.LayoutUnit()
 	if lines > 1 {
-		height = max(rd.Unit(), int(float32(lines)*rd.LineHeight())+rd.Pad())
+		height = max(rd.LayoutUnit(), float32(lines)*rd.LineHeight()+rd.LayoutPad())
 	}
 
-	return widest + 2*rd.Pad(), height
+	return widest + 2*rd.LayoutPad(), height
 }
 
 // Draw paints the content at reduced opacity when disabled.

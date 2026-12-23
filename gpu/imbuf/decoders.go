@@ -195,7 +195,7 @@ func (set *Decoders) LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
 // LoadFileLimit is LoadFile with an explicit byte ceiling: maxBytes <= 0
 // means ImBufMaxFileBytes.
 func (set *Decoders) LoadFileLimit(path string, maxW, maxH, maxBytes int) (*ImBuf, error) {
-	data, err := readFileBounded(path, maxBytes)
+	data, err := ReadFileLimit(nil, path, maxBytes)
 	if err != nil {
 		return nil, fmt.Errorf("load %q: %w", path, err)
 	}

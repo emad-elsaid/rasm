@@ -31,7 +31,7 @@ func TestBuildScene(t *testing.T) {
 	require.GreaterOrEqual(t, win.Frames(), 1)
 
 	hh := int(26*ctx.Scale() + 0.5)
-	require.Equal(t, rasm.R(0, 0, 760, hh), rasm.R(s.header.X, s.header.Y, s.header.W, s.header.H))
+	require.Equal(t, rasm.Pixels(0, 0, 760, hh), rasm.Pixels(s.header.X, s.header.Y, s.header.W, s.header.H))
 	require.Greater(t, s.sidebar.W, 0)
 	require.Greater(t, s.frame.W, 0)
 	require.Greater(t, s.canvas.H, 0)

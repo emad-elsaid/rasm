@@ -4,13 +4,14 @@ package sidebar
 
 import (
 	"fmt"
+	"image"
 	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func TestSidebarCategories(t *testing.T) {
 
 	cats := sidebarCategories(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
-	require.Equal(t, rasm.RendererOf(s).Unit(), sidebarTabsW(rasm.RendererOf(s), s))
+	require.InDelta(t, rasm.RendererOf(s).LayoutUnit(), sidebarTabsW(rasm.RendererOf(s), s), 0)
 	require.True(t, s.TabsVisible())
 
 	s.Current = 99
@@ -83,7 +84,7 @@ func TestSidebarTabsW(t *testing.T) {
 	require.False(t, (*Sidebar)(nil).TabsVisible())
 }
 
-func mustTabRects(n *Sidebar) []rasm.Rect {
+func mustTabRects(n *Sidebar) []image.Rectangle {
 	r, _ := sidebarTabRects(rasm.NewRenderer(), n)
 
 	return r
@@ -108,27 +109,27 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(core.FloorF(4*rd.Scale() + 0.5))
-	padText := int(core.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
+	pad := int(scalar.FloorF(4*rd.Scale() + 0.5))
+	padText := int(scalar.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
 
 	xmax := s.X + s.W
 	for i, r := range rects {
-		require.Equal(t, xmax-sidebarTabsW(rasm.RendererOf(s), s), r.Xmin)
-		require.Equal(t, xmax-3, r.Xmax)
+		require.Equal(t, xmax-scalar.IRound(sidebarTabsW(rasm.RendererOf(s), s)), r.Min.X)
+		require.Equal(t, xmax-3, r.Max.X)
 
-		tw := int(core.FloorF(rd.TextWidth(cats[i], false) + 0.5))
-		require.Equal(t, tw+2*padText, r.H())
+		tw := int(scalar.FloorF(rd.TextWidth(cats[i], false) + 0.5))
+		require.Equal(t, tw+2*padText, r.Dy())
 
 		if i == 0 {
-			require.Equal(t, s.Y+pad, r.Ymin)
+			require.Equal(t, s.Y+pad, r.Min.Y)
 		} else {
-			require.Equal(t, rects[i-1].Ymax+pad, r.Ymin)
+			require.Equal(t, rects[i-1].Max.Y+pad, r.Min.Y)
 		}
 	}
 
 	// the hit test is the same rects
 	r := rects[1]
-	require.Equal(t, 1, sidebarTabAt(rd, s, r.Xmin+1, r.Ymin+1))
+	require.Equal(t, 1, sidebarTabAt(rd, s, r.Min.X+1, r.Min.Y+1))
 	require.Equal(t, -1, sidebarTabAt(rd, s, s.X+10, s.Y+10))
 }
 
@@ -161,7 +162,7 @@ func TestSidebar_Wheel(t *testing.T) {
 
 	rects, _ := sidebarTabRects(ctx.RD, s)
 
-	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
+	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Min.X + 1, Y: rects[1].Min.Y + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
 

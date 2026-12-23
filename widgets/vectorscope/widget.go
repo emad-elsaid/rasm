@@ -42,8 +42,8 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 }
 
 // Measure reserves a square of twelve layout units.
-func (*Vectorscope) Measure(rd *rasm.Renderer) (int, int) {
-	return 12 * rd.Unit(), 12 * rd.Unit()
+func (*Vectorscope) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }
 
 // Draw centers the trace over rings, axes and 75 percent color bar targets.
@@ -76,7 +76,7 @@ func (w *Vectorscope) Draw(rd *rasm.Renderer) {
 	}
 
 	w.targets(rd, x, y, r)
-	w.trace.Draw(rd, rasm.R(left, top, d, d), [3]uint8{133, 255, 211})
+	w.trace.Draw(rd, rasm.Pixels(left, top, d, d), [3]uint8{133, 255, 211})
 }
 
 func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
@@ -91,7 +91,7 @@ func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, rasm.RGBA(col))
 
 		if r >= float32(4*u) {
-			rect := rasm.R(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
+			rect := rasm.Pixels(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
 			rd.TextIn(rect, name, col, rasm.AlignCenter, false)
 		}
 	}

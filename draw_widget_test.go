@@ -2,6 +2,7 @@
 package rasm
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -178,22 +179,22 @@ func TestRenderer_DrawWidget(t *testing.T) {
 		tests := []struct {
 			name string
 			spec *WidgetSpec
-			want Rect
+			want image.Rectangle
 		}{
-			{"number", &WidgetSpec{Kind: WidgetKindNumber, Rect: rect}, Rect{37, 20, 103, 60}},
-			{"slider", &WidgetSpec{Kind: WidgetKindSlider, Rect: rect}, Rect{37, 20, 103, 60}},
-			{"menu", &WidgetSpec{Kind: WidgetKindMenu, Rect: rect}, Rect{20, 20, 96, 60}},
-			{"checkbox", &WidgetSpec{Kind: WidgetKindCheckbox, Rect: rect}, Rect{53, 20, 120, 60}},
-			{"radio", &WidgetSpec{Kind: WidgetKindRadio, Rect: rect}, Rect{53, 20, 120, 60}},
-			{"label", &WidgetSpec{Kind: WidgetKindLabel, Rect: rect}, Rect{20, 20, 120, 60}},
+			{"number", &WidgetSpec{Kind: WidgetKindNumber, Rect: rect}, image.Rect(37, 20, 103, 60)},
+			{"slider", &WidgetSpec{Kind: WidgetKindSlider, Rect: rect}, image.Rect(37, 20, 103, 60)},
+			{"menu", &WidgetSpec{Kind: WidgetKindMenu, Rect: rect}, image.Rect(20, 20, 96, 60)},
+			{"checkbox", &WidgetSpec{Kind: WidgetKindCheckbox, Rect: rect}, image.Rect(53, 20, 120, 60)},
+			{"radio", &WidgetSpec{Kind: WidgetKindRadio, Rect: rect}, image.Rect(53, 20, 120, 60)},
+			{"label", &WidgetSpec{Kind: WidgetKindLabel, Rect: rect}, image.Rect(20, 20, 120, 60)},
 			{"tab", &WidgetSpec{
 				Kind: WidgetKindTab, Rect: rect,
 				TextRect: [4]float32{30, 22, 50, 30},
-			}, Rect{30, 22, 80, 52}},
+			}, image.Rect(30, 22, 80, 52)},
 			{"label at text rect", &WidgetSpec{
 				Kind: WidgetKindLabel, Rect: rect,
 				TextRect: [4]float32{30, 22, 50, 30},
-			}, Rect{30, 22, 80, 52}},
+			}, image.Rect(30, 22, 80, 52)},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -225,7 +226,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 		got, ok := rd.DrawWidget(&WidgetSpec{Kind: WidgetKindLabel})
 		require.True(t, ok)
-		require.Equal(t, Rect{}, got)
+		require.Equal(t, image.Rectangle{}, got)
 
 		spec.Clip = [4]float32{0, 0, 0, 0} // x1 <= x0: no extra clip
 

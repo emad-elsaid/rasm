@@ -19,7 +19,7 @@ func TestRenderer_Shader(t *testing.T) {
 
 		defer rd.EndFrame()
 
-		rect := R(1, 1, 4, 3)
+		rect := Pixels(1, 1, 4, 3)
 		require.ErrorIs(t, rd.Shader(rect, "", nil), gpu.ErrShaderUnavailable)
 		rd.ClipPush(2, 1, 2, 2)
 
@@ -55,7 +55,7 @@ func TestRenderer_Shader(t *testing.T) {
 		rd.BeginFrame(r, 2, 1)
 
 		for x := range 2 {
-			require.NoError(t, rd.Shader(R(x, 0, 1, 1), "", nil, func(dst []byte, _, _ int) {
+			require.NoError(t, rd.Shader(Pixels(x, 0, 1, 1), "", nil, func(dst []byte, _, _ int) {
 				dst[x], dst[3] = 255, 255
 			}))
 		}

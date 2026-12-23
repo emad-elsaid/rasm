@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"os"
 	"time"
@@ -234,7 +235,7 @@ func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
 	theme := grid.Ctx().ThemeSnapshot()
 	// 4. the selected grid tile's top band fills with the selection color
 	tile := gridTile(grid, 3)
-	gx, gy := tile.Xmin+tile.W()/2, tile.Ymin+3
+	gx, gy := tile.Min.X+tile.Dx()/2, tile.Min.Y+3
 	gridPx := demoutil.Px(r, gx, gy)
 	gridPass := demoutil.Near(gridPx, theme.ListItem.InnerSel, 1)
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
@@ -243,7 +244,7 @@ func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
 
 	// 5. the first grid tile keeps its preview color
 	red := gridTile(grid, 0)
-	redPx := demoutil.Px(r, red.Xmin+red.W()/2, red.Ymin+30)
+	redPx := demoutil.Px(r, red.Min.X+red.Dx()/2, red.Min.Y+30)
 	redPass := demoutil.Near(redPx, [4]uint8{217, 64, 51}, 2)
 	fmt.Printf("check %-18s got=#%06x want=#d94033 pass=%v\n",
 		"grid preview", redPx&0xFFFFFF, redPass)
@@ -285,12 +286,12 @@ func gridCols(n *gridview.Gridview) int {
 }
 
 // gridTile is the grid view's tile rect for an item.
-func gridTile(n *gridview.Gridview, i int) rasm.Rect {
+func gridTile(n *gridview.Gridview, i int) image.Rectangle {
 	tile, p, cols := 4*rasm.Unit(), rasm.Pad(), gridCols(n)
 	gap := float32(n.W-cols*tile) / float32(cols+1)
 	row, col := i/cols, i%cols
 
-	return rasm.R(
+	return rasm.Pixels(
 		int(float32(n.X)+gap+float32(col)*(float32(tile)+gap)+0.5),
 		n.Y+p+(row-n.Scroll)*(tile+p), tile, tile)
 }

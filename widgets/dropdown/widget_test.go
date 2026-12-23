@@ -28,15 +28,15 @@ func TestDropdown_Draw(t *testing.T) {
 	widest := rd.ContentWidth("Beta", dd.ItemIconAt(1), false)
 	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
-	require.Equal(t, rasm.Unit(), h)
+	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
 	iconOnly := New("", nil, "", Opt{})
 	iconOnly.SetIconOnly(true)
 
 	iconOnly.Items = []string{"A"}
 	w, h = rasm.Natural(iconOnly, rd)
-	require.Equal(t, int(1.6*float32(rasm.Unit())), w)
-	require.Equal(t, rasm.Unit(), h)
+	require.InDelta(t, 1.6*rd.LayoutUnit(), w, 0)
+	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
 	r := coretest.Frame(rd, 160, 40)
 
@@ -118,7 +118,7 @@ func TestDropdown_Press(t *testing.T) {
 
 		m := rasm.As[*menu.Menu](s.Ctx.Popup(0))
 		last := m.RowRect(4)
-		x, y := last.Xmin+last.W()/2, last.Ymin+last.H()/2
+		x, y := last.Min.X+last.Dx()/2, last.Min.Y+last.Dy()/2
 
 		require.Equal(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
 		s.Advance(80 * time.Millisecond)
@@ -127,8 +127,8 @@ func TestDropdown_Press(t *testing.T) {
 		row := m.RowRect(2)
 		require.NotEqual(
 			t,
-			coretest.Pixel(start, x, row.Ymin+row.H()/2),
-			coretest.Pixel(mid, x, row.Ymin+row.H()/2),
+			coretest.Pixel(start, x, row.Min.Y+row.Dy()/2),
+			coretest.Pixel(mid, x, row.Min.Y+row.Dy()/2),
 		)
 
 		require.Equal(t, last, m.RowRect(4))

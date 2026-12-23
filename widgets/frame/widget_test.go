@@ -7,12 +7,11 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
-func geomNode(t *testing.T, manager, side, reqw, reqh int) *label.Label {
+func geomNode(t *testing.T, manager, side int, reqw, reqh float32) *label.Label {
 	t.Helper()
 
 	n := label.New("", label.Opt{})
@@ -37,13 +36,12 @@ func TestFrame_Arrange(t *testing.T) {
 		f.SetGridWeight(0, 64, 1, 15)
 
 		w, h := f.Measure(rd)
-		require.Equal(t, 35, w)
-		require.Equal(t, 25, h)
+		require.InDelta(t, 35, w, 0)
+		require.InDelta(t, 25, h, 0)
 
-		f.W, f.H = 100, 60
-		f.Arrange(rd)
+		rasm.Arrange(f, 0, 0, 100, 60, rd)
 
-		require.Equal(t, rasm.R(15, 10, 85, 50), rasm.R(b.X, b.Y, b.W, b.H))
+		require.Equal(t, rasm.R(15, 10, 85, 50), b.LayoutRect)
 
 		a.Geom.Columnspan = math.MaxInt
 		a.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
@@ -55,7 +53,7 @@ func TestFrame_Arrange(t *testing.T) {
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
-		a := geomNode(t, rasm.GeomPack, 0, 40, 10)
+		a := geomNode(t, rasm.GeomPack, 0, 40.5, 10.25)
 		b := geomNode(t, rasm.GeomPack, 0, 100, 30)
 
 		a.Geom.Anchor = rasm.AnchorW
@@ -64,13 +62,12 @@ func TestFrame_Arrange(t *testing.T) {
 		f := New(a, b)
 
 		w, h := rasm.Natural(f, rd)
-		require.Equal(t, 100, w)
-		require.Equal(t, 40, h)
+		require.InDelta(t, 100, w, 0)
+		require.InDelta(t, 40.25, h, 0)
 
-		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-		f.Arrange(rd)
-		require.Equal(t, rasm.R(0, 0, 40, 10), rasm.R(a.X, a.Y, a.W, a.H))
-		require.Equal(t, rasm.R(0, 10, 100, 30), rasm.R(b.X, b.Y, b.W, b.H))
+		rasm.Arrange(f, 0, 0, 200, 100, rd)
+		require.Equal(t, rasm.R(0, 0, 40.5, 10.25), a.LayoutRect)
+		require.Equal(t, rasm.R(0, 10.25, 100, 30), b.LayoutRect)
 	})
 
 	t.Run("FramePlace", func(t *testing.T) {
@@ -81,11 +78,10 @@ func TestFrame_Arrange(t *testing.T) {
 		c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 		f.Add(c)
 
-		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-		f.Arrange(rd)
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
 
 		cw, ch := rasm.Natural(c, rd)
-		require.Equal(t, rasm.R(100, 50, cw, ch), rasm.R(c.X, c.Y, c.W, c.H))
+		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.LayoutRect)
 	})
 }
 
@@ -102,17 +98,16 @@ func TestFrameHeaderH(t *testing.T) {
 	f.Add(c)
 
 	_, h := rasm.Natural(f, rd)
-	l, top, r, b := frameInsets(f)
-	require.Equal(t, 5, l)
-	require.Equal(t, 5+frameHeaderH(f), top)
-	require.Equal(t, 5, r)
-	require.Equal(t, 5, b)
-	require.Equal(t, 10+top+b, h)
-	require.Equal(t, core.IRound(1.25*float32(rasm.Unit())), frameHeaderH(f))
+	l, top, r, b := frameInsets(rd, f)
+	require.InDelta(t, 5, l, 0)
+	require.InDelta(t, 5+frameHeaderH(rd, f), top, 0)
+	require.InDelta(t, 5, r, 0)
+	require.InDelta(t, 5, b, 0)
+	require.InDelta(t, 10+top+b, h, 0)
+	require.InDelta(t, 1.25*rd.LayoutUnit(), frameHeaderH(rd, f), 0)
 
-	f.X, f.Y, f.W, f.H = 0, 0, 120, h
-	f.Arrange(rd)
-	require.Equal(t, rasm.R(l, top, 20, 10), rasm.R(c.X, c.Y, c.W, c.H))
+	rasm.Arrange(f, 0, 0, 120, h, rd)
+	require.Equal(t, rasm.R(l, top, 20, 10), c.LayoutRect)
 }
 
 func TestFrame_SetGridWeight(t *testing.T) {
@@ -133,22 +128,15 @@ func TestFrame_SetGridWeight(t *testing.T) {
 	f.SetGridWeight(1, 0, 1, 0)
 	f.SetGridWeight(1, 1, 1, 0)
 
-	require.Equal(t, 20, func() int {
-		w, _ := rasm.Natural(f, rd)
+	require.InDelta(t, 20, rasm.NaturalW(f, rd), 0)
 
-		return w
-	}())
-
-	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
-	f.Arrange(rd)
-	require.Equal(t, rasm.R(0, 0, 100, 10), rasm.R(a.X, a.Y, a.W, a.H))
-	require.Equal(t, rasm.R(100, 0, 100, 10), rasm.R(b.X, b.Y, b.W, b.H))
+	rasm.Arrange(f, 0, 0, 200, 20, rd)
+	require.Equal(t, rasm.R(0, 0, 100, 10), a.LayoutRect)
+	require.Equal(t, rasm.R(100, 0, 100, 10), b.LayoutRect)
 }
 
 func TestFrame_Hit(t *testing.T) {
 	f := New()
-
-	f.W, f.H = 100, 100
 
 	back := geomNode(t, rasm.GeomPlace, 0, 30, 30)
 
@@ -158,7 +146,7 @@ func TestFrame_Hit(t *testing.T) {
 		f.Add(child)
 	}
 
-	f.Arrange(rasm.NewRenderer())
+	rasm.Arrange(f, 0, 0, 100, 100, rasm.NewRenderer())
 	require.Same(t, front.BaseWidget(), f.Hit(5, 5))
 	front.SetGeometry(rasm.Geom{})
 	require.Same(t, back.BaseWidget(), f.Hit(5, 5))
@@ -171,7 +159,7 @@ func TestDistribute(t *testing.T) {
 
 	w[0], w[1], w[5] = 1, 1, 6 // column 5 doesn't exist
 
-	sizes := []int{0, 0}
-	distribute(sizes, w[:], 10)
-	require.Equal(t, []int{5, 5}, sizes)
+	sizes := []float32{0, 0}
+	distribute(sizes, w[:], 10.5)
+	require.Equal(t, []float32{5.25, 5.25}, sizes)
 }

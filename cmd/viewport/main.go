@@ -6,6 +6,7 @@
 package main
 
 import (
+	"image"
 	"log"
 	"math"
 	"time"
@@ -133,7 +134,7 @@ func (v *demo) wheel(e *rasm.InputEvent) int {
 	return 1
 }
 
-func (v *demo) fail(_ *rasm.Renderer, _ rasm.Rect, err error) {
+func (v *demo) fail(_ *rasm.Renderer, _ image.Rectangle, err error) {
 	v.err = err
 	if v.stop != nil {
 		v.stop()

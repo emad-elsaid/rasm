@@ -9,7 +9,8 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/expr"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
@@ -134,8 +135,8 @@ func (w *RangeSlider) ToText() (string, bool) {
 // FromText accepts two comma-separated numeric expressions.
 func (w *RangeSlider) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
-	lo, lok := core.EvalNumber(a)
-	hi, hok := core.EvalNumber(b)
+	lo, lok := expr.EvalNumber(a)
+	hi, hok := expr.EvalNumber(b)
 
 	if !ok || !lok || !hok {
 		return false
@@ -172,7 +173,7 @@ func (w *RangeSlider) Key(e *rasm.InputEvent) int {
 	case rasm.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.max)
 	default:
-		return core.Btoi(rasm.ValueKey(w, e))
+		return scalar.Btoi(rasm.ValueKey(w, e))
 	}
 
 	return 1
@@ -238,8 +239,8 @@ func (w *RangeSlider) Cancel() {
 }
 
 // Measure reserves a caption row above the track.
-func (*RangeSlider) Measure(rd *rasm.Renderer) (int, int) {
-	return 10 * rd.Unit(), 2 * rd.Unit()
+func (*RangeSlider) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
 // Draw paints the selected interval and rings the active thumb.
@@ -247,13 +248,13 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 
-	r.Ymax -= w.H / 2
+	r.Max.Y -= w.H / 2
 
 	value := w.Display()
 	rd.TextIn(r, value, c.Text, rasm.AlignRight, false)
 
-	r.Xmax -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
-	if r.W() > 0 {
+	r.Max.X -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
+	if r.Dx() > 0 {
 		rd.TextIn(r, w.Label, c.Text, rasm.AlignLeft, false)
 	}
 

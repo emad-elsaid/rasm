@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
@@ -170,7 +170,7 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 	}
 
 	if rasm.EvCtrl(e) && rasm.EvShift(e) && rasm.KeysymIs(e.Keysym, "f") {
-		return core.Btoi(w.toggleFold())
+		return scalar.Btoi(w.toggleFold())
 	}
 
 	w.Unfold()
@@ -211,9 +211,9 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	}
 
 	h := rd.Unit()
-	line := rasm.R(w.X, w.Y+w.H-h, w.W, h)
+	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
-	rd.Fill(float32(w.X), float32(line.Ymin), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
+	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
 	rd.TextOut(float32(w.X+4), rd.TextBaseline(line), msg, [4]uint8{255, 255, 255, 255}, false)
 	rd.ClipPop()
 }

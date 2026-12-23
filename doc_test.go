@@ -11,6 +11,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	stdimage "image"
 	"io"
 	"os"
 	"os/exec"
@@ -166,7 +167,7 @@ func TestDrawTree(t *testing.T) {
 		"filelist":          "9809518e0da58956aa61dac9c6bfae69149c7939786df4037d97f64042692819",
 		"frame":             "879225609273b74c4cfe2d94f47899eec3fe391c53c4eca814de37d109046a7e",
 		"fsmenu":            "c31cd282c0253dd4bfd70f48f2befe7c7c5cdc474076ce95a47de38954ede547",
-		"graphnode":         "87bd8313cb213963157fe603b21b29e33d773d3e36cdfb1aac92277925fd68a6",
+		"graphnode":         "33715674d79ac85bed07077eab593cc16f25953e87d59008780244586201c045",
 		"grid":              "461d6685e1250cec137219800bf71b6b897ad00c3eded96f982c7642e4098f07",
 		"gridview":          "bcad7f22b1ebf05c3d4c7a2fddaec01fff777f515477ce86417a567e3601f618",
 		"histogram":         "dc84702a9944259d38b820f32878dba5f25ea1a50babe4b97f01b95edf775e70",
@@ -179,12 +180,12 @@ func TestDrawTree(t *testing.T) {
 		"label":             "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
 		"list":              "1ff73555cb675e66502a9b337d6fb29ff7d366ca3bcec1390294c3cb5defcc99",
 		"logview":           "4b6a87dc57e44f70aeab5c2cba80e2a5e22551a135390a80d3c365342b6c5421",
-		"markdown":          "3fbdc2a421f4851dd0c12442cddb374af9faf4b082079a04528b0307be422508",
+		"markdown":          "900dd64ed957b0260349b2d437abac906f29b84d0dec271a9f86586afd689096",
 		"menu":              "8f32ade9e8fbc860c4a9f4f16b4e1bcee59d7a212d9a51f94087e67ca950bab0",
 		"menubar":           "b00da1105643a8f86159f34ea6218cc242712a53d1fb4326add1e8d5dad85d69",
 		"menubutton":        "19a91936eab4f3db69e839b28e814d68e2a9edca2507fc7e8551d8f9e2b9c0e9",
 		"meter":             "ced2ab0d4d5611945c6d0771284641e264f277ffcb12685bff75ccd892804a26",
-		"nodeeditor":        "87bd8313cb213963157fe603b21b29e33d773d3e36cdfb1aac92277925fd68a6",
+		"nodeeditor":        "33715674d79ac85bed07077eab593cc16f25953e87d59008780244586201c045",
 		"normal":            "6ba9331a4ac530f45354a800fcfb67596e366640c184e00340beb68947290f29",
 		"number":            "227037288637406801772f5316b9f6a42b4c3f949e649a592cca85bcdc344f1f",
 		"panel":             "eef2d896b7762cfed68745c84ea86c5413b894a9d2729f44c48d4892c7f392d9",
@@ -213,7 +214,7 @@ func TestDrawTree(t *testing.T) {
 		"tabs":              "5473c9382573eeff97c4fa8f0b130e02f39ed2222dd31f44dd6cfaf5f5009e3f",
 		"text":              "6269eeab8705f083d33265839ee7e9cda2341d1cc938a62d09ea50155a87fd65",
 		"textarea":          "1d46e6455255a7b880d8116918f7b893bba62ea0413457bf797cd0b8551978b8",
-		"timeline":          "19722f05599cf6dd493743c2314e49cf6ce44524dc4a6c6f84e01cf44230b406",
+		"timeline":          "1914d07dbf55209501e18f36daaea27423d5267be6aa9afd44a5f9575b3101f4",
 		"toggle":            "94d41d172fe52182ed40a1490f32277ffe657cbd8e5c64a070382ccdcb31c990",
 		"tree":              "7cb9cfa6f8a6f320146ea70fc24cda8d4fd7949b5c201189b58498db889bd475",
 		"valuestrip":        "516e1c0e2f0b2a02848eb8130a979ffb1efe213484262722992a341f146a68d4",
@@ -793,7 +794,7 @@ func sampleViews() []rasm.Widget {
 		vectorfield.New("XYZ", []float64{1, 2, 3}, vectorfield.Opt{}),
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
-		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
+		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
 			rd.TextIn(r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}}),
 		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),

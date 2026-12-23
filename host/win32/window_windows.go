@@ -6,6 +6,7 @@ package win32
 import (
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"runtime"
 	"strings"
@@ -17,12 +18,12 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
-	"github.com/emad-elsaid/rasm/host/hostutil"
+	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"golang.org/x/sys/windows"
 )
 
@@ -261,7 +262,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	w.progressState, w.progressValue = state, core.ClampF(value, 0, 1)
+	w.progressState, w.progressValue = state, scalar.ClampF(value, 0, 1)
 
 	return !w.taskbarReady || w.applyProgress()
 }
@@ -591,7 +592,7 @@ func (w *Window) VSync() bool {
 }
 
 // Present displays the retained GPU frame or copies a software raster via GDI.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if !w.active() || r == nil || w.minimized {
 		return nil
 	}

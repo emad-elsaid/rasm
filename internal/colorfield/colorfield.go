@@ -45,3 +45,36 @@ func RGB(h, s, v float32) (float32, float32, float32) {
 
 	return channel(r), channel(g), channel(b)
 }
+
+// RGBToHSV converts RGB to HSV with hue in turns.
+func RGBToHSV(r, g, b float32) (h, s, v float32) {
+	k := float32(0)
+
+	if g < b {
+		g, b = b, g
+		k = -1
+	}
+
+	minGB := b
+
+	if r < g {
+		r, g = g, r
+		k = -2.0/6.0 - k
+		minGB = min(g, b)
+	}
+
+	chroma := r - minGB
+
+	h = float32(math.Abs(float64(k + (g-b)/(6*chroma+1e-20))))
+	s = chroma / (r + 1e-20)
+	v = r
+
+	return h, s, v
+}
+
+// HSVRGBA wraps the hue and returns an opaque color at full brightness.
+func HSVRGBA(h, s float32) [4]float32 {
+	r, g, b := RGB(h-float32(math.Floor(float64(h))), s, 1)
+
+	return [4]float32{r, g, b, 1}
+}

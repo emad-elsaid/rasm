@@ -37,7 +37,7 @@ tree.SetHeaders([]string{"Name", "Kind"})
 ```
 
 Each plugin provides functions or methods for its own properties. For example,
-use `screen.RegionSetSize`, `browser.SetDir`, `ramp.SetActive`, or
+use `area.RegionSetSize`, `browser.SetDir`, `ramp.SetActive`, or
 `meter.SetBounds` to update a widget. Read values with typed getters such as
 `browser.Result()`, `node.Pos()`, and `n.TextValue()`.
 
@@ -164,8 +164,8 @@ func newTile() *tile {
 	return w
 }
 
-func (*tile) Measure(*rasm.Renderer) (int, int) {
-	return 80, 40
+func (*tile) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 4 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
 func (w *tile) Draw(rd *rasm.Renderer) {
@@ -176,6 +176,12 @@ func (w *tile) Draw(rd *rasm.Renderer) {
 		[4]float32{0.2, 0.3, 0.4, 1})
 }
 ```
+
+For child placement, use `w.LayoutRect` and pass fractional coordinates to
+`rasm.Arrange`. Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
+Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`
+for drawing and input. Adjacent children share the same rounded edge.
+Call `rect.Snap()` when you need an `image.Rectangle` for custom drawing.
 
 Store state on the widget and invalidate it when the state changes. `Draw` may
 run once per damaged region, so it should paint without advancing the animation.
@@ -299,7 +305,7 @@ defer rd.EndFrame()
 th := rd.ThemeSnapshot()
 w := rasm.WidgetState(&th.Regular, 0)
 
-rect := rasm.Rect{Xmin: 20, Ymin: 20, Xmax: 140, Ymax: 48}
+rect := rasm.Pixels(20, 20, 120, 28)
 rd.WidgetBut(&w, rect, 0, rasm.CnrAll)
 rd.TextIn(rect, "Button", th.Text, rasm.AlignCenter, false)
 ```

@@ -588,7 +588,7 @@ type HostWindow interface {
 type Surface interface {
 	Size() (w, h int)
 	Resize(w, h int)
-	Present(regions []Rect, r *gpu.Raster) error
+	Present(regions []image.Rectangle, r *gpu.Raster) error
 	Close()
 }
 ```

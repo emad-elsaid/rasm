@@ -5,6 +5,7 @@ package rasm
 import (
 	"cmp"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -14,10 +15,9 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/scrollphysics"
-	"github.com/emad-elsaid/rasm/internal/themeregistry"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -161,7 +161,7 @@ func (s *contextPopup) forget(ctx *Context, subtree *Base) {
 }
 
 type contextAnimation struct {
-	painting               map[*Base]Rect
+	painting               map[*Base]image.Rectangle
 	paintTime, clockOffset time.Duration
 	Anim                   []*Base
 	AnimStart              []time.Duration
@@ -204,19 +204,19 @@ func (s *contextAnimation) clear() {
 
 type contextDamage struct {
 	ArrangeEpoch *LayoutEpoch
-	Dirty        []Rect
+	Dirty        []image.Rectangle
 	imageMu      sync.Mutex
-	pending      []Rect
+	pending      []image.Rectangle
 	closed       bool
 }
 
-func (s *contextDamage) add(ctx *Context, r Rect) {
+func (s *contextDamage) add(ctx *Context, r image.Rectangle) {
 	if ctx.FullDirty {
 		return
 	}
 
-	if i := len(s.Dirty) - 1; i >= 0 && rectOverlap(s.Dirty[i], r) {
-		s.Dirty[i] = rectUnion(s.Dirty[i], r)
+	if i := len(s.Dirty) - 1; i >= 0 && s.Dirty[i].Overlaps(r) {
+		s.Dirty[i] = s.Dirty[i].Union(r)
 
 		return
 	}
@@ -230,19 +230,19 @@ func (s *contextDamage) compact() {
 		return
 	}
 
-	slices.SortFunc(s.Dirty, func(a, b Rect) int {
-		if a.Ymin != b.Ymin {
-			return cmp.Compare(a.Ymin, b.Ymin)
+	slices.SortFunc(s.Dirty, func(a, b image.Rectangle) int {
+		if a.Min.Y != b.Min.Y {
+			return cmp.Compare(a.Min.Y, b.Min.Y)
 		}
 
-		return cmp.Compare(a.Xmin, b.Xmin)
+		return cmp.Compare(a.Min.X, b.Min.X)
 	})
 
 	out := s.Dirty[:1]
 	for _, r := range s.Dirty[1:] {
 		last := &out[len(out)-1]
-		if rectOverlap(*last, r) || (last.Ymin == r.Ymin && last.Ymax == r.Ymax && last.Xmax == r.Xmin) {
-			*last = rectUnion(*last, r)
+		if last.Overlaps(r) || (last.Min.Y == r.Min.Y && last.Max.Y == r.Max.Y && last.Max.X == r.Min.X) {
+			*last = last.Union(r)
 
 			continue
 		}
@@ -413,7 +413,7 @@ func (ctx *Context) Header() *Base {
 
 // HeaderHeight returns the header height in pixels from the last layout.
 func (ctx *Context) HeaderHeight() int {
-	return ctx.viewport.headerH
+	return scalar.IRound(ctx.viewport.headerH)
 }
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
@@ -518,8 +518,8 @@ func (ctx *Context) Request() {
 }
 
 // DirtyRect schedules a redraw, merging overlapping regions.
-func (ctx *Context) DirtyRect(r Rect) {
-	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
+func (ctx *Context) DirtyRect(r image.Rectangle) {
+	if r.Empty() {
 		return
 	}
 
@@ -703,7 +703,7 @@ func (ctx *Context) InheritResources(parent *Context) {
 	}
 
 	if ctx.Theme == nil && parent.Theme != nil {
-		ctx.applyTheme(*parent.Theme, parent.themeText(), parent.ThemeIsLight())
+		ctx.installTheme(*parent.Theme, parent.themeText(), parent.ThemeIsLight())
 	}
 }
 
@@ -719,12 +719,12 @@ func (ctx *Context) Px() float32 {
 
 // Pad returns 40% of a widget unit rounded to whole pixels.
 func (ctx *Context) Pad() int {
-	return int(core.FloorF(0.4*float32(ctx.Unit()) + 0.5))
+	return int(scalar.FloorF(0.4*float32(ctx.Unit()) + 0.5))
 }
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return core.IRound(16 * ctx.Scale())
+	return scalar.IRound(16 * ctx.Scale())
 }
 
 // ThemeSnapshot returns the frame palette or the context's selected theme.
@@ -1301,31 +1301,31 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
 }
 
 // ScrollerRects returns the scrollbar track and thumb bounds.
-func (ctx *Context) ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
-	top, viewH := area.Ymin, area.H()
+func (ctx *Context) ScrollerRects(area image.Rectangle, scroll, contentH, alpha int) (track, thumb image.Rectangle) {
+	top, viewH := area.Min.Y, area.Dy()
 	minW := 5*ctx.Scale() + 2*ctx.Px()
 	maxW := 0.45*float32(ctx.Unit()) + 2*ctx.Px()
 	sw := int((maxW-minW)*(float32(alpha)/255.0) + minW)
-	xmax := area.Xmax - int(0.1*float32(ctx.Unit()))
+	xmax := area.Max.X - int(0.1*float32(ctx.Unit()))
 
-	track = R(xmax-sw, top, sw, viewH)
+	track = Pixels(xmax-sw, top, sw, viewH)
 
 	if contentH <= 0 {
-		return track, Rect{}
+		return track, image.Rectangle{}
 	}
 
-	scroll = core.ClampI(scroll, 0, contentH)
+	scroll = scalar.ClampI(scroll, 0, contentH)
 
 	thumbMin := 30 * ctx.Scale()
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 
 	if t1-t0 < thumbMin {
-		t1 = core.ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
-		t0 = core.ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
+		t1 = scalar.ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
+		t0 = scalar.ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
 	}
 
-	return track, R(track.Xmin, int(t0), sw, int(t1-t0))
+	return track, Pixels(track.Min.X, int(t0), sw, int(t1-t0))
 }
 
 // RegionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
@@ -1336,7 +1336,7 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 
 	full := int(0.45*float32(ctx.Unit())+2*ctx.Px()) + ctx.Unit()
 	top := ctx.HeaderHeight()
-	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
+	ctx.DirtyRect(Pixels(ctx.WinW-full, top, full, ctx.WinH-top))
 
 	return 1
 }
@@ -1372,14 +1372,31 @@ func (ctx *Context) SetTheme(name string) bool {
 
 	switch themeFromName(name) {
 	case 0:
-		ctx.applyTheme(theme.DarkTheme(), nil, false)
+		ctx.installTheme(theme.DarkTheme(), nil, false)
 	case 1:
-		ctx.applyTheme(theme.LightTheme(), nil, true)
+		ctx.installTheme(theme.LightTheme(), nil, true)
 	default:
 		return false
 	}
 
 	return true
+}
+
+// ApplyTheme selects a registered snapshot or a built-in preset by name.
+func (ctx *Context) ApplyTheme(registry *theme.Registry, name string) bool {
+	if ctx == nil {
+		return false
+	}
+
+	if registry != nil {
+		if d := registry.Lookup(name); d != nil {
+			ctx.installTheme(d.Palette, d, d.Light)
+
+			return true
+		}
+	}
+
+	return ctx.SetTheme(name)
 }
 
 // ThemeName returns the selected registry name or preset.
@@ -1419,7 +1436,7 @@ func (ctx *Context) SetScale(scale float32) {
 		return
 	}
 
-	ctx.style.scale = core.ClampF(scale, 0.5, 4)
+	ctx.style.scale = scalar.ClampF(scale, 0.5, 4)
 	ctx.MeasureReset()
 }
 
@@ -1491,7 +1508,7 @@ func (ctx *Context) TextMode() gpu.TextMode {
 
 // SetFontSize overrides the theme's font size, clamped to [6, 48] points.
 func (ctx *Context) SetFontSize(points float32) {
-	ctx.style.fontPoints = core.ClampF(points, 6, 48)
+	ctx.style.fontPoints = scalar.ClampF(points, 6, 48)
 	ctx.MeasureReset()
 }
 
@@ -1510,20 +1527,20 @@ func (ctx *Context) FontSizePoints() float32 {
 
 // ThemeColor returns an active theme color as RGBA components in [0, 1].
 func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
-	c, ok := themeregistry.Color(ctx.ThemeSnapshot(), ctx.themeText(), key)
+	c, ok := theme.Color(ctx.ThemeSnapshot(), ctx.themeText(), key)
 
 	return RGBA(c), ok
 }
 
 // ThemeNum looks up a numeric setting, including custom keys, in the active theme.
 func (ctx *Context) ThemeNum(key string) (float64, bool) {
-	return themeregistry.Num(ctx.ThemeSnapshot(), ctx.themeText(), key)
+	return theme.Num(ctx.ThemeSnapshot(), ctx.themeText(), key)
 }
 
 // ThemeSetColor sets an active theme color and reports whether the key was accepted.
 func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 	t := *ctx.ThemeSnapshot()
-	if !themeregistry.SetColor(&t, key, rgbaBytes(c)) {
+	if !theme.SetColor(&t, key, rgbaBytes(c)) {
 		return false
 	}
 
@@ -1535,7 +1552,7 @@ func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 // ThemeSetNum sets a numeric theme value and reports whether the key was accepted.
 func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 	t := *ctx.ThemeSnapshot()
-	if !themeregistry.SetNum(&t, key, v) {
+	if !theme.SetNum(&t, key, v) {
 		return false
 	}
 
@@ -1774,8 +1791,8 @@ func (ctx *Context) mountTree(n *Base) {
 	}
 }
 
-func (ctx *Context) queueImageDamage(r Rect) {
-	if r.W() <= 0 || r.H() <= 0 {
+func (ctx *Context) queueImageDamage(r image.Rectangle) {
+	if r.Empty() {
 		return
 	}
 
@@ -1821,12 +1838,12 @@ func (ctx *Context) forget(subtree *Base) {
 }
 
 // damageGrown adds the rectangle and its margin to the frame's damage.
-func (ctx *Context) damageGrown(r Rect, m int) {
-	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
+func (ctx *Context) damageGrown(r image.Rectangle, m int) {
+	if r.Empty() {
 		return
 	}
 
-	ctx.DirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
+	ctx.DirtyRect(r.Inset(-m))
 }
 
 // dropLift forgets the drag when its floating node leaves with subtree.
@@ -1840,11 +1857,11 @@ func (ctx *Context) dropLift(subtree *Base) {
 
 // damageForget invalidates the subtree's previous bounds and clears Shown from parent to children.
 func (ctx *Context) damageForget(n *Base, inPopup bool) {
-	if n.Shown.Xmax > n.Shown.Xmin && n.Shown.Ymax > n.Shown.Ymin {
+	if !n.Shown.Empty() {
 		ctx.damageGrown(n.Shown, damageMargin(n, inPopup))
 	}
 
-	n.Shown = Rect{}
+	n.Shown = image.Rectangle{}
 	for _, k := range n.Kids {
 		ctx.damageForget(k, inPopup || n.Meta.Flags&ClsPopup != 0)
 	}
@@ -1892,7 +1909,7 @@ func (ctx *Context) animStep() {
 		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.AnimStart[i])
 
 		if duration := n.Meta.AnimTime; duration > 0 {
-			fac = core.ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
+			fac = scalar.ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
 
 		if fac >= 1 || !ctx.AnimationsEnabled() {
@@ -1924,7 +1941,7 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 	}
 }
 
-func (ctx *Context) themeText() *themeregistry.Definition {
+func (ctx *Context) themeText() *theme.Definition {
 	if ctx == nil || ctx.Theme != ctx.style.palette {
 		return nil
 	}
@@ -1942,11 +1959,11 @@ func (ctx *Context) dragToggleApply(under *Base) int {
 	}
 
 	if toggle, ok := under.Widget.(interface{ ApplyDragToggle(bool) bool }); ok {
-		return core.Btoi(toggle.ApplyDragToggle(ctx.DtValue != 0))
+		return scalar.Btoi(toggle.ApplyDragToggle(ctx.DtValue != 0))
 	}
 
 	value, ok := under.Widget.(scalarValue)
-	if !ok || core.Btoi(value.ScalarValue() != 0) == ctx.DtValue {
+	if !ok || scalar.Btoi(value.ScalarValue() != 0) == ctx.DtValue {
 		return 0
 	}
 
@@ -2207,7 +2224,7 @@ func (ctx *Context) releaseImages() {
 
 	if c := ctx.images; c != nil {
 		c.mu.Lock()
-		c.dropViews(ctx, Rect{}, true)
+		c.dropViews(ctx, image.Rectangle{}, true)
 		c.mu.Unlock()
 
 		ctx.images = nil
@@ -2238,7 +2255,7 @@ func (ctx *Context) hitAll(x, y int) *Base {
 	}
 
 	lift := ctx.Overlay
-	if lift.Node == nil || y < ctx.viewport.headerH && !lift.Node.IsWithin(ctx.Header()) {
+	if lift.Node == nil || y < ctx.HeaderHeight() && !lift.Node.IsWithin(ctx.Header()) {
 		return ctx.viewport.hit(ctx.Root, x, y)
 	}
 
@@ -2525,7 +2542,7 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 
 	if !ctx.Dragging {
 		threshold := max(3, int(0.15*float32(ctx.Unit())))
-		if core.AbsInt(x-ctx.PressX) <= threshold && core.AbsInt(y-ctx.PressY) <= threshold {
+		if scalar.AbsInt(x-ctx.PressX) <= threshold && scalar.AbsInt(y-ctx.PressY) <= threshold {
 			return
 		}
 
@@ -2703,7 +2720,7 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	}
 
 	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickInterval &&
-		core.AbsInt(x-ctx.LastClickX) <= dblPx && core.AbsInt(y-ctx.LastClickY) <= dblPx {
+		scalar.AbsInt(x-ctx.LastClickX) <= dblPx && scalar.AbsInt(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 
 		nodeEvent(target, EvDouble, mods, &e)
@@ -2960,11 +2977,11 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 
 	z := KeysymIs(keysym, "z")
 	if z && mods&Shift == 0 {
-		return core.Btoi(ctx.UndoOnce())
+		return scalar.Btoi(ctx.UndoOnce())
 	}
 
 	if z || KeysymIs(keysym, "y") {
-		return core.Btoi(ctx.RedoOnce())
+		return scalar.Btoi(ctx.RedoOnce())
 	}
 
 	return 0
@@ -3187,7 +3204,7 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 		ctx.Request()
 	}
 
-	return core.Btoi(consumed)
+	return scalar.Btoi(consumed)
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
@@ -3201,7 +3218,7 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 
 	inPopup = inPopup || popup
 
-	now := Rect{}
+	now := image.Rectangle{}
 
 	if shown {
 		now = NodeRect(n)
@@ -3318,14 +3335,14 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	ctx.ImageCache().FrameBegin()
 	r.BeginFrame(w, h)
 
-	var bounds Rect
+	var bounds image.Rectangle
 
 	full := ctx.FullDirty
 
 	var regions int
 
 	if full {
-		ctx.drawRegion(frame, R(0, 0, w, h))
+		ctx.drawRegion(frame, Pixels(0, 0, w, h))
 
 		regions = 1
 	} else {
@@ -3333,18 +3350,19 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 
 		regions = len(ctx.Dirty)
 
-		bounds = ctx.Dirty[0]
+		window := image.Rect(0, 0, w, h)
 		for _, d := range ctx.Dirty {
-			d.Xmin = max(d.Xmin, 0)
-			d.Ymin = max(d.Ymin, 0)
-			d.Xmax = min(d.Xmax, w)
-			d.Ymax = min(d.Ymax, h)
+			d = d.Intersect(window)
 
-			if d.Xmax > d.Xmin && d.Ymax > d.Ymin {
+			if !d.Empty() {
 				ctx.drawRegion(frame, d)
 			}
 
-			bounds = rectUnion(bounds, d)
+			bounds = bounds.Union(d)
+		}
+
+		if bounds.Empty() {
+			bounds = ctx.Dirty[0]
 		}
 	}
 
@@ -3370,7 +3388,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	return regions, nil
 }
 
-func (ctx *Context) finishFrame(r *gpu.Raster, bounds Rect, full bool) error {
+func (ctx *Context) finishFrame(r *gpu.Raster, bounds image.Rectangle, full bool) error {
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseSubmit)()
 	}
@@ -3379,7 +3397,7 @@ func (ctx *Context) finishFrame(r *gpu.Raster, bounds Rect, full bool) error {
 		return r.EndFrame()
 	}
 
-	return r.EndFrameRegion(bounds.Xmin, bounds.Ymin, bounds.W(), bounds.H())
+	return r.EndFrameRegion(bounds.Min.X, bounds.Min.Y, bounds.Dx(), bounds.Dy())
 }
 
 func (ctx *Context) runFrameCallbacks() {
@@ -3392,7 +3410,7 @@ func (ctx *Context) runFrameCallbacks() {
 }
 
 // drawRegion paints the clipped root below the header, scrollbar and popups.
-func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
+func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 	if tr := ctx.Trace; tr != nil {
 		defer tr.enter(PhasePaint)()
 
@@ -3406,12 +3424,12 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 	w, h := frame.width, frame.height
 	rd := frame.renderer
 	rd.ClipReset(w, h)
-	rd.ClipPush(rect.Xmin, rect.Ymin, rect.W(), rect.H())
+	rd.ClipPush(rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
 
 	if rd.R.Alpha() { // a transparent window: no region background
-		rd.R.Clear(rect.Xmin, rect.Ymin, rect.W(), rect.H())
+		rd.R.Clear(rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
 	} else if ctx.Root == nil || !ctx.Opaque {
-		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), rd.Theme.RegionBg)
+		rd.Fill(float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy()), rd.Theme.RegionBg)
 	}
 
 	ctx.viewport.draw(ctx.Root, w, h, rd)
@@ -3440,7 +3458,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	r, w, h := frame.raster, frame.width, frame.height
 	partial := append([]uint32(nil), r.Pixels()...)
 	r.BeginFrame(w, h)
-	ctx.drawRegion(frame, R(0, 0, w, h))
+	ctx.drawRegion(frame, Pixels(0, 0, w, h))
 
 	_ = r.EndFrame() // software-only damage check
 
@@ -3459,7 +3477,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	}
 }
 
-func (ctx *Context) applyTheme(t Theme, d *themeregistry.Definition, light bool) {
+func (ctx *Context) installTheme(t Theme, d *theme.Definition, light bool) {
 	ctx.Theme = &t
 	ctx.style.palette = &t
 	ctx.style.text = d
@@ -3487,7 +3505,7 @@ func (ctx *Context) openPopupTooltip() {
 // tooltipDamage dirties the shown tooltip's rect with its shadow margin.
 func (ctx *Context) tooltipDamage() {
 	r := ctx.tip.rect
-	ctx.damageGrown(R(r.Xmin-12, r.Ymin-12, r.W()+24, r.H()+24), 0)
+	ctx.damageGrown(r.Inset(-12), 0)
 }
 
 func (ctx *Context) touchLeave() {
@@ -3521,7 +3539,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 			ctx.Focus = n
 		}
 
-		e := ctx.makeEvent(n, core.IRound(c.x), core.IRound(c.y), mods|FromTouch)
+		e := ctx.makeEvent(n, scalar.IRound(c.x), scalar.IRound(c.y), mods|FromTouch)
 
 		handler, ok := n.Widget.(TouchHandler)
 		if !ok {
@@ -3554,7 +3572,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
-	x, y := core.IRound(c.x), core.IRound(c.y)
+	x, y := scalar.IRound(c.x), scalar.IRound(c.y)
 
 	c.role = contactLead
 	t.Lead = i
@@ -3623,10 +3641,10 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	// where the centre is
 	t.LastX, t.LastY = cx, cy
 	if was != TouchScroll {
-		t.AnchorX, t.AnchorY = core.IRound(cx), core.IRound(cy)
+		t.AnchorX, t.AnchorY = scalar.IRound(cx), scalar.IRound(cy)
 	}
 
-	t.PinchTarget = ctx.gestureTarget(core.IRound(cx), core.IRound(cy))
+	t.PinchTarget = ctx.gestureTarget(scalar.IRound(cx), scalar.IRound(cy))
 
 	return r | 1
 }
@@ -3664,20 +3682,20 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 		r |= ctx.touchScroll(fx, fy, ScrollDrag, mods)
 	}
 
-	x, y := core.IRound(cx), core.IRound(cy)
+	x, y := scalar.IRound(cx), scalar.IRound(cy)
 	target := t.PinchTarget
 
 	if target == nil {
 		target = ctx.gestureTarget(x, y)
 	}
 
-	if core.FAbs(magnify) > touchMinMagnify {
+	if scalar.FAbs(magnify) > touchMinMagnify {
 		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
 		})
 	}
 
-	if core.FAbs(degrees) > touchMinDegrees {
+	if scalar.FAbs(degrees) > touchMinDegrees {
 		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureRotate, degrees, mods|FromTouch)
 		})
@@ -3733,7 +3751,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 
 		t.LongPressAt = 0
 
-		return ctx.Motion(core.IRound(c.x), core.IRound(c.y), m|Button1)
+		return ctx.Motion(scalar.IRound(c.x), scalar.IRound(c.y), m|Button1)
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
@@ -3750,12 +3768,12 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 		t.LongPressAt = 0
 		t.LastX = t.DownX
 
-		if core.FAbs(dx) > slop {
+		if scalar.FAbs(dx) > slop {
 			t.LastX += copysignf(slop, dx)
 		}
 
 		t.LastY = t.DownY
-		if core.FAbs(dy) > slop {
+		if scalar.FAbs(dy) > slop {
 			t.LastY += copysignf(slop, dy)
 		}
 	case TouchScroll:
@@ -3779,7 +3797,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
-	x, y := core.IRound(c.x), core.IRound(c.y)
+	x, y := scalar.IRound(c.x), scalar.IRound(c.y)
 	up := phase == TouchUp
 	r := 0
 
@@ -3881,7 +3899,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	}
 
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
-		hit := ctx.hitAll(core.IRound(x), core.IRound(y))
+		hit := ctx.hitAll(scalar.IRound(x), scalar.IRound(y))
 		if hit != nil && hit.Enabled() {
 			if _, ok := hit.Widget.(TouchHandler); ok {
 				c.role = contactRaw
@@ -4004,7 +4022,7 @@ func (ctx *Context) touchTick() {
 
 	t.LongPressAt = 0
 
-	x, y := core.IRound(t.DownX), core.IRound(t.DownY)
+	x, y := scalar.IRound(t.DownX), scalar.IRound(t.DownY)
 
 	if t.State == TouchPress {
 		ctx.text.hold(ctx, x, y)
@@ -4100,7 +4118,7 @@ func (ctx *Context) viewsCheck() {
 
 // classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
-	return max(3, int(core.Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
+	return max(3, int(scalar.Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
 }
 
 // damageMargin includes the scaled shadow and six extra pixels for popups.

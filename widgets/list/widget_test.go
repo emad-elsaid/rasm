@@ -3,6 +3,7 @@
 package list
 
 import (
+	"image"
 	"math"
 	"testing"
 
@@ -39,18 +40,18 @@ func TestNew(t *testing.T) {
 		require.NotNil(t, l)
 
 		w, h := rasm.Natural(l, rd)
-		require.Equal(t, 8*rasm.Unit(), w)
-		require.Equal(t, 5*l.RowHeight()+2*Pad(), h)
+		require.InDelta(t, 8*rasm.Unit(), w, 0)
+		require.InDelta(t, 5*l.RowHeight()+2*Pad(), h, 0)
 
 		l.SetRows(3)
 
 		_, h = rasm.Natural(l, rd)
-		require.Equal(t, 3*l.RowHeight()+2*Pad(), h)
+		require.InDelta(t, 3*l.RowHeight()+2*Pad(), h, 0)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
 		_, h = rasm.Natural(l, rd)
-		require.Equal(t, 3*l.RowHeight()+2*Pad()+rasm.Unit(), h)
+		require.InDelta(t, 3*l.RowHeight()+2*Pad()+rasm.Unit(), h, 0)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
 
@@ -87,9 +88,9 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
 
 		// a click selects the row under the pointer
-		row := rasm.R(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
-		ctx.Press(row.Xmin+30, row.Ymin+row.H()/2, 0)
-		ctx.Release(row.Xmin+30, row.Ymin+row.H()/2, 0)
+		row := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+		ctx.Press(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
+		ctx.Release(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		require.InDelta(t, 3, l.Value, 0)
 
 		// wheel scrolls without moving the selection; rasm.Ctrl+wheel steps it
@@ -224,10 +225,10 @@ func TestList_ClearMarks(t *testing.T) {
 
 	ctx.Motion(100, 20, 0)
 
-	row1 := rasm.R(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
-	row3 := rasm.R(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
-	click := func(r rasm.Rect) {
-		l.Press(&rasm.InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
+	row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
+	row3 := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+	click := func(r image.Rectangle) {
+		l.Press(&rasm.InputEvent{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
 	}
 	click(row1)
 	require.True(t, l.Marked(1))
@@ -389,24 +390,24 @@ func TestModel_DrawRow(t *testing.T) {
 		ctx.Layout()
 		rasm.DrawTree(l, rd)
 
-		row := rasm.R(l.X+Pad(), l.RowY(0), l.W-2*Pad(), l.RowHeight())
-		sel := pixel(r, row.Xmax-12, row.Ymin+row.H()/2)
+		row := rasm.Pixels(l.X+Pad(), l.RowY(0), l.W-2*Pad(), l.RowHeight())
+		sel := pixel(r, row.Max.X-12, row.Min.Y+row.Dy()/2)
 		require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
-		row1 := rasm.R(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
-		plain := pixel(r, row1.Xmax-12, row1.Ymin+row1.H()/2)
+		row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
+		plain := pixel(r, row1.Max.X-12, row1.Min.Y+row1.Dy()/2)
 
 		ctx.Hover = &l.Base
 		l.Hot = 1
 		rasm.DrawTree(l, rd)
 
-		hot := pixel(r, row1.Xmax-12, row1.Ymin+row1.H()/2)
+		hot := pixel(r, row1.Max.X-12, row1.Min.Y+row1.Dy()/2)
 		require.NotEqual(t, plain, hot, "the hovered row tints")
 
 		// a disabled list halves the text alpha only: the selected fill stays
 		l.SetEnabled(false)
 		rasm.DrawTree(l, rd)
-		require.Equal(t, uint32(0x4772B3), pixel(r, row.Xmax-12, row.Ymin+row.H()/2))
+		require.Equal(t, uint32(0x4772B3), pixel(r, row.Max.X-12, row.Min.Y+row.Dy()/2))
 	})
 
 	t.Run("ListDrawTextInk", func(t *testing.T) {

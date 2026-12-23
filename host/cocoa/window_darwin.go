@@ -6,6 +6,7 @@ package cocoa
 
 import (
 	"errors"
+	"image"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -13,11 +14,11 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Window owns an NSWindow and its layer-hosting content view on the main thread.
@@ -196,7 +197,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	percent := strconv.Itoa(int(core.ClampF(value, 0, 1)*100+0.5)) + "%"
+	percent := strconv.Itoa(int(scalar.ClampF(value, 0, 1)*100+0.5)) + "%"
 
 	var badge objc.ID
 
@@ -462,7 +463,7 @@ func (w *Window) Pump() int {
 }
 
 // Present records a Metal submission or displays a software raster through Core Graphics.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || r.Width() == 0 || r.Height() == 0 {
 		return nil
 	}

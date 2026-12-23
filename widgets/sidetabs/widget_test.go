@@ -23,8 +23,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	n := New(make([]SideTab, 12), Opt{})
 
-	n.X, n.Y, n.W, n.H = 5, 10, 200, h
-	n.Arrange(rd)
+	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
 
 	return n
 }
@@ -104,8 +103,8 @@ func TestSidetabs_Hit(t *testing.T) {
 			require.Equal(t, page.Title, s.Ctx.Hover.Desc)
 
 			tip := rasm.TooltipRect(s.Ctx)
-			require.GreaterOrEqual(t, tip.Ymin, y+sideTabH(n))
-			require.Less(t, tip.Ymin, y+2*sideTabH(n))
+			require.GreaterOrEqual(t, tip.Min.Y, y+sideTabH(n))
+			require.Less(t, tip.Min.Y, y+2*sideTabH(n))
 
 			before := n.Current
 			s.Press(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)

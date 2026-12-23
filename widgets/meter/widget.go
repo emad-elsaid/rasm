@@ -5,7 +5,7 @@ package meter
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Meter displays a bounded value and tracks low, high and optimum marks.
@@ -71,7 +71,7 @@ func (w *Meter) Low() float64 {
 		return w.Vmin
 	}
 
-	return core.ClampD(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	return scalar.ClampD(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 }
 
 // SetHigh sets the boundary of the high region.
@@ -89,7 +89,7 @@ func (w *Meter) High() float64 {
 		return hi
 	}
 
-	return core.ClampD(w.high, w.Low(), hi)
+	return scalar.ClampD(w.high, w.Low(), hi)
 }
 
 // SetOptimum sets the preferred value used to rank regions.
@@ -107,13 +107,13 @@ func (w *Meter) Optimum() float64 {
 		return (w.Vmin + hi) * 0.5
 	}
 
-	return core.ClampD(w.optimum, w.Vmin, hi)
+	return scalar.ClampD(w.optimum, w.Vmin, hi)
 }
 
 // meterRegion classifies the value as optimal (0), suboptimal (1) or least favorable (2).
 func meterRegion(w *Meter) int {
 	low, high, opt := w.Low(), w.High(), w.Optimum()
-	v := core.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	v := scalar.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 
 	if opt < low { // the low region is optimal
 		if v <= low {
@@ -160,7 +160,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 	f := float32(0)
 
 	if span > 0 {
-		f = float32(core.ClampD((w.Value-w.Vmin)/span, 0, 1))
+		f = float32(scalar.ClampD((w.Value-w.Vmin)/span, 0, 1))
 	}
 
 	rd.WidgetProgress(&col, r, w.Corners, f)
@@ -175,8 +175,8 @@ func fmaxFloat(a, b float64) float64 {
 }
 
 // Measure returns a six-unit width and one-unit height.
-func (*Meter) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), rd.Unit() // the progress bar's natural size
+func (*Meter) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 6 * rd.LayoutUnit(), rd.LayoutUnit() // the progress bar's natural size
 }
 
 // WidgetInfo exposes a read-only gauge to accessibility clients.

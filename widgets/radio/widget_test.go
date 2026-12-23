@@ -16,8 +16,8 @@ func TestRadio_Press(t *testing.T) {
 	r.Label = "Pick"
 
 	w, h := rasm.Natural(r, rd)
-	require.Equal(t, rd.Unit()+int(rd.TextWidth(r.Label, false))+rd.Pad(), w)
-	require.Equal(t, rd.Unit(), h)
+	require.InDelta(t, rd.LayoutUnit()+rd.TextWidth(r.Label, false)+rd.LayoutPad(), w, 0)
+	require.InDelta(t, rd.Unit(), h, 0)
 	require.Zero(t, r.Value)
 
 	require.Equal(t, 1, r.Press(&rasm.InputEvent{}))

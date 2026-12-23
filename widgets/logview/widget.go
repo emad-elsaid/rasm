@@ -4,11 +4,12 @@
 package logview
 
 import (
+	"image"
 	"strconv"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -108,8 +109,8 @@ func (w *LogView) Line(i int) (string, bool) {
 }
 
 // Measure requests the configured row count.
-func (w *LogView) Measure(rd *rasm.Renderer) (int, int) {
-	return 20 * rd.Unit(), w.view.Rows * rd.Unit()
+func (w *LogView) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 20 * rd.LayoutUnit(), float32(w.view.Rows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls by matching records and resumes following at the end.
@@ -130,7 +131,7 @@ func (w *LogView) Wheel(e *rasm.InputEvent) int {
 func (w *LogView) Draw(rd *rasm.Renderer) {
 	w.position(rd)
 	w.view.DrawRows(&w.Base, rd, w.Len(), func(i, y int) {
-		w.lines[w.matches[i]].draw(rd, rasm.R(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+		w.lines[w.matches[i]].draw(rd, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
 	})
 }
 
@@ -236,10 +237,10 @@ func (s *span) apply(params string) {
 	}
 }
 
-func (l line) draw(rd *rasm.Renderer, r rasm.Rect) {
+func (l line) draw(rd *rasm.Renderer, r image.Rectangle) {
 	style := span{}
 
-	for i := 0; i <= len(l.spans) && r.W() > 0; i++ {
+	for i := 0; i <= len(l.spans) && r.Dx() > 0; i++ {
 		end := len(l.text)
 		if i < len(l.spans) {
 			end = l.spans[i].start
@@ -254,7 +255,7 @@ func (l line) draw(rd *rasm.Renderer, r rasm.Rect) {
 		rd.TextInPad(r, text, color, rasm.AlignLeft, style.bold, 0)
 
 		if i < len(l.spans) {
-			r.Xmin += core.IRound(rd.TextWidth(text, style.bold))
+			r.Min.X += scalar.IRound(rd.TextWidth(text, style.bold))
 
 			style = l.spans[i]
 		}

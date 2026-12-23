@@ -19,16 +19,15 @@ type StackLayout struct {
 }
 
 // Gap returns the gap in pixels, using theme spacing unless overridden.
-func (s *StackLayout) Gap(row bool) int {
+func (s *StackLayout) Gap(rd *Renderer, row bool) float32 {
 	if s.Align {
 		return 0
 	}
 
 	if s.Spacing >= 0 {
-		return s.Spacing
+		return float32(s.Spacing)
 	}
 
-	rd := RendererOf(s.owner)
 	if row || s.owner.Has(CapSplit) {
 		return rd.SpaceX()
 	}

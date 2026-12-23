@@ -53,7 +53,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			r := gpu.NewRaster(width, height)
 			rd.BeginFrame(r, width, height)
 			rd.ClipReset(width, height)
-			rasm.Arrange(w, 0, 0, width, height, rd)
+			rasm.Arrange(w, 0, 0, float32(width), float32(height), rd)
 			w.Draw(rd)
 
 			grid := slices.Clone(r.Pixels())

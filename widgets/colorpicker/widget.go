@@ -5,8 +5,9 @@ package colorpicker
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
@@ -48,7 +49,7 @@ func New(swatch Source) *ColorPicker {
 	rasm.InitBase(p)
 	p.place.Reset()
 
-	p.hsv[0], p.hsv[1], p.hsv[2] = huestrip.RGBToHSV(color[0], color[1], color[2])
+	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
 		p.Square = hsvsquare.New(p)
 		p.HueStrip = huestrip.New(p)
@@ -81,15 +82,15 @@ func (p *ColorPicker) Placement() *rasm.PopupPlacement {
 	return &p.place
 }
 
-func pickerAreaH(rd *rasm.Renderer) int {
-	return core.IRound(7.5 * float32(rd.Unit()))
+func pickerAreaH(rd *rasm.Renderer) float32 {
+	return 7.5 * rd.LayoutUnit()
 }
 
 // Measure includes extra height for the optional alpha row and horizontal hue strip.
-func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
-	uu := rd.Unit()
-	pad := 2 * core.IRound(0.2*float32(uu))
-	rows := 5
+func (p *ColorPicker) Measure(rd *rasm.Renderer) (float32, float32) {
+	uu := rd.LayoutUnit()
+	pad := rd.LayoutPad()
+	rows := float32(5)
 
 	if p.swatch.AlphaEnabled() {
 		rows++
@@ -97,7 +98,7 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
 
 	h := pickerAreaH(rd) + (rows+1)*uu
 	if p.Square != nil {
-		h += int(1.2 * float32(uu))
+		h += 1.2 * uu
 	}
 
 	return 10*uu + 2*pad, h + 2*pad
@@ -105,32 +106,33 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange places the color area and strip above the numeric and hex controls.
 func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
-	uu := rd.Unit()
-	pad := 2 * core.IRound(0.2*float32(uu))
-	iw := p.W - 2*pad
-	y := p.Y + pad
+	uu := rd.LayoutUnit()
+	pad := rd.LayoutPad()
+	x := p.LayoutRect.Xmin + pad
+	iw := p.LayoutRect.W() - 2*pad
+	y := p.LayoutRect.Ymin + pad
 	ah := pickerAreaH(rd)
 
 	if p.Square != nil {
-		rasm.Arrange(p.Square, p.X+pad, y, iw, ah, rd)
+		rasm.Arrange(p.Square, x, y, iw, ah, rd)
 
-		y += ah + int(0.3*float32(uu))
-		rasm.Arrange(p.HueStrip, p.X+pad, y, iw, int(0.8*float32(uu)), rd)
+		y += ah + 0.3*uu
+		rasm.Arrange(p.HueStrip, x, y, iw, 0.8*uu, rd)
 
-		y += int(0.8 * float32(uu))
+		y += 0.8 * uu
 	} else {
-		sw := core.IRound(0.9 * float32(uu))
-		gap := core.IRound(0.5 * float32(uu))
-		rasm.Arrange(p.Circle, p.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
-		rasm.Arrange(p.ValueStrip, p.X+pad+iw-sw, y, sw, ah, rd)
+		sw := 0.9 * uu
+		gap := 0.5 * uu
+		rasm.Arrange(p.Circle, x+(iw-sw-gap-ah)/2, y, ah, ah, rd)
+		rasm.Arrange(p.ValueStrip, x+iw-sw, y, sw, ah, rd)
 
 		y += ah
 	}
 
-	y += int(0.4 * float32(uu))
-	rasm.Arrange(p.Tabs, p.X+pad, y, iw, uu, rd)
+	y += 0.4 * uu
+	rasm.Arrange(p.Tabs, x, y, iw, uu, rd)
 
-	y += uu + int(0.2*float32(uu))
+	y += uu + 0.2*uu
 
 	col := [4]*slider.Slider{p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider}
 	ncol := 3
@@ -151,14 +153,14 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 			col[i].Corners |= rasm.CnrBL | rasm.CnrBR
 		}
 
-		rasm.Arrange(col[i], p.X+pad, y, iw, uu, rd)
+		rasm.Arrange(col[i], x, y, iw, uu, rd)
 
 		y += uu
 	}
 
-	y += int(0.2 * float32(uu))
-	rasm.Arrange(p.Hex, p.X+pad, y, iw-uu-int(0.2*float32(uu)), uu, rd)
-	rasm.Arrange(p.Dropper, p.X+pad+iw-uu, y, uu, uu, rd)
+	y += 0.2 * uu
+	rasm.Arrange(p.Hex, x, y, iw-uu-0.2*uu, uu, rd)
+	rasm.Arrange(p.Dropper, x+iw-uu, y, uu, uu, rd)
 }
 
 // Draw paints the rounded menu backdrop behind the picker controls.
@@ -179,20 +181,20 @@ func (p *ColorPicker) HSV() [3]float32 {
 // SetHSV updates the swatch and clamps saturation and value to the unit interval.
 func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.hsv[0] = h
-	p.hsv[1] = core.ClampF(s, 0, 1)
-	p.hsv[2] = core.ClampF(v, 0, 1)
+	p.hsv[1] = scalar.ClampF(s, 0, 1)
+	p.hsv[2] = scalar.ClampF(v, 0, 1)
 	p.apply()
 }
 
 func (p *ColorPicker) rgba() [4]float32 {
-	r, g, b := huestrip.HSVToRGB(p.hsv[0], p.hsv[1], p.hsv[2])
+	r, g, b := colorfield.RGB(p.hsv[0], p.hsv[1], p.hsv[2])
 
 	return [4]float32{r, g, b, p.alpha}
 }
 
 func (p *ColorPicker) sync() {
 	rgba := p.rgba()
-	mode := core.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+	mode := scalar.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 
 	var vals [3]float32
 
@@ -226,7 +228,7 @@ func (p *ColorPicker) sync() {
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
 
-	n := core.IRound(v * 255)
+	n := scalar.IRound(v * 255)
 
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }
@@ -237,7 +239,7 @@ func (p *ColorPicker) apply() {
 }
 
 func (p *ColorPicker) setRGB(rgb [3]float32) {
-	h, s, v := huestrip.RGBToHSV(rgb[0], rgb[1], rgb[2])
+	h, s, v := colorfield.RGBToHSV(rgb[0], rgb[1], rgb[2])
 	if s == 0 {
 		h = p.hsv[0] // Preserve hue through shades of gray.
 	}

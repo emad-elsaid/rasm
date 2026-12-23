@@ -29,6 +29,16 @@ func TestNew(t *testing.T) {
 	}
 	data := []entry{{"z", 10}, {"b", 2}, {"a", 2}}
 
+	t.Run("SelectionIndependentOfRole", func(t *testing.T) {
+		table := New(cols, data, Opt{})
+
+		table.Meta.A11yRole = rasm.RoleGeneric
+		table.SetSelMode(2)
+		require.Zero(t, table.SelectionMode())
+		table.BeginRename(0)
+		require.Nil(t, table.Edit)
+	})
+
 	var changes []int
 
 	w := New(cols, data, Opt{OnChange: func(index int) { changes = append(changes, index) }})

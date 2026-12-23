@@ -8,25 +8,22 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/rename"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/dropdown"
-	"github.com/emad-elsaid/rasm/widgets/search"
-	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Filelist displays the filtered entries of its owning browser.
@@ -110,7 +107,7 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
 
-	l.tileH = core.IRound(core.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
+	l.tileH = scalar.IRound(scalar.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
@@ -155,19 +152,19 @@ func fbMaxScroll(n *Filelist, l *fbLayout) int {
 	return max(0, fbContentH(n, l)-fbViewH(n, l))
 }
 
-func fbViewRect(n *Filelist, l *fbLayout) rasm.Rect {
-	return rasm.R(n.X, n.Y+l.headerH, n.W, fbViewH(n, l))
+func fbViewRect(n *Filelist, l *fbLayout) image.Rectangle {
+	return rasm.Pixels(n.X, n.Y+l.headerH, n.W, fbViewH(n, l))
 }
 
 // fbTileRect returns the tile bounds in screen coordinates, with y increasing downward.
-func fbTileRect(n *Filelist, l *fbLayout, i int) rasm.Rect {
+func fbTileRect(n *Filelist, l *fbLayout, i int) image.Rectangle {
 	y := n.Y + l.headerH + l.padTop + l.borderY + i*l.itemH - n.Scroll
 
-	return rasm.R(n.X+l.borderX, y, l.tileW, l.tileH)
+	return rasm.Pixels(n.X+l.borderX, y, l.tileW, l.tileH)
 }
 
 // RowRect returns the tile bounds for visible entry i in window coordinates.
-func (n *Filelist) RowRect(i int) rasm.Rect {
+func (n *Filelist) RowRect(i int) image.Rectangle {
 	l := fbListLayout(rasm.RendererOf(n), n)
 
 	return fbTileRect(n, &l, i)
@@ -192,7 +189,7 @@ func fbHasScroller(n *Filelist, l *fbLayout) bool {
 	return fbContentH(n, l) > fbViewH(n, l)
 }
 
-func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb rasm.Rect) {
+func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 	wide := n.browser.scrollerHot || n.DragMode == 1
 	area := fbViewRect(n, l)
 	alpha := 0
@@ -207,13 +204,13 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb rasm.Rect) {
 // -- drawing -----------------------------------------------------------
 
 // fbDrawName clips long names in the middle.
-func fbDrawName(rd *rasm.Renderer, rect rasm.Rect, s string, col [4]uint8) {
+func fbDrawName(rd *rasm.Renderer, rect image.Rectangle, s string, col [4]uint8) {
 	const ell = "…"
 
 	length := len(s)
 
 	buf := s
-	for keep := length - 1; keep >= 0 && rd.TextWidth(buf, false) > float32(rect.W()); keep-- {
+	for keep := length - 1; keep >= 0 && rd.TextWidth(buf, false) > float32(rect.Dx()); keep-- {
 		l := keep / 2
 		rs := length - (keep - keep/2)
 
@@ -231,7 +228,7 @@ func fbDrawName(rd *rasm.Renderer, rect rasm.Rect, s string, col [4]uint8) {
 	rd.TextInPad(rect, buf, col, rasm.AlignLeft, false, 0)
 }
 
-func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, i int, selected, highlighted bool) [4]uint8 {
+func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) [4]uint8 {
 	w := rd.Theme.ListItem
 	state := 0
 
@@ -253,7 +250,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, i int, selected, highl
 	rad := w.Roundness * float32(rd.Unit())
 
 	if outlineF[3] > 0 {
-		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, rasm.CnrAll, outlineF)
+		rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, outlineF)
 	}
 
 	if bgF[3] > 0 {
@@ -262,7 +259,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, i int, selected, highl
 			in = 1
 		}
 
-		rd.RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
+		rd.RoundBox(float32(r.Min.X+in), float32(r.Min.Y+in), float32(r.Dx()-2*in), float32(r.Dy()-2*in),
 			max(0, rad-float32(in)), rasm.CnrAll, bgF)
 	}
 
@@ -275,7 +272,7 @@ func fbDrawBackground(rd *rasm.Renderer, n *Filelist, l *fbLayout, first, rows i
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.FileBack)
 
 	for i := first | 1; i < first+rows; i += 2 {
-		rd.Fill(float32(n.X), float32(fbTileRect(n, l, i).Ymin-l.borderY), float32(n.W),
+		rd.Fill(float32(n.X), float32(fbTileRect(n, l, i).Min.Y-l.borderY), float32(n.W),
 			float32(l.itemH), alt)
 	}
 }
@@ -301,14 +298,14 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		alpha = 0.5 // Hidden files use half opacity.
 	}
 
-	rd.Icon(e.Icon, float32(t.Xmin+padx)+float32(l.prvW)*0.5,
-		float32(t.Ymin)+float32(t.H())*0.5, nil, alpha, 0)
+	rd.Icon(e.Icon, float32(t.Min.X+padx)+float32(l.prvW)*0.5,
+		float32(t.Min.Y)+float32(t.Dy())*0.5, nil, alpha, 0)
 
 	tr := t
 
-	tr.Xmin += l.prvW + 2*padx + 1
+	tr.Min.X += l.prvW + 2*padx + 1
 
-	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
+	tr.Max.X = t.Min.X + l.colW[fbColName] - l.borderX
 
 	if editing {
 		const state = rasm.STSelect | rasm.STTextInput
@@ -334,7 +331,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	}
 
 	for c := fbColDate; c < fbColNum; c++ {
-		cr := rasm.R(fbColumnX(n, l, c)+l.colPad, t.Ymin, l.colW[c]-2*l.colPad, t.H())
+		cr := rasm.Pixels(fbColumnX(n, l, c)+l.colPad, t.Min.Y, l.colW[c]-2*l.colPad, t.Dy())
 		if shown[c] {
 			rd.TextInPad(cr, details[c], rd.Theme.FileText, columnInfo(c).align, false, 0)
 		}
@@ -371,7 +368,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		msg = "No results match the search filter"
 	}
 
-	rd.TextOut(float32(t.Xmin+rd.Unit()), float32(t.Ymin)+0.7*float32(rd.Unit()), msg, c, false)
+	rd.TextOut(float32(t.Min.X+rd.Unit()), float32(t.Min.Y)+0.7*float32(rd.Unit()), msg, c, false)
 }
 
 // fbDrawColumnHeader draws the fixed header last.
@@ -395,7 +392,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
 
-		hr := rasm.R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
+		hr := rasm.Pixels(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
 		rd.TextInPad(hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, false, 0)
 
 		if c != fbColName {
@@ -413,12 +410,12 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 func (w *Filelist) Draw(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
-	w.Scroll = core.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
+	w.Scroll = scalar.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
 	v := fbViewRect(w, &l)
-	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H()) // the header draws its own back
+	rd.ClipPush(v.Min.X, v.Min.Y, v.Dx(), v.Dy()) // the header draws its own back
 	fbDrawBackground(rd, w, &l, first, rows)
 
 	for i := first; i < len(w.browser.vis) && i < first+rows; i++ {
@@ -437,7 +434,7 @@ func (w *Filelist) Draw(rd *rasm.Renderer) {
 			alpha = 255
 		}
 
-		alpha = core.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
+		alpha = scalar.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
 		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
 	}
 }
@@ -454,7 +451,7 @@ func (n *Filelist) Reveal(i int) {
 		n.Scroll = y + l.itemH - vh
 	}
 
-	n.Scroll = core.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = scalar.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	rasm.Invalidate(n)
 }
 
@@ -505,7 +502,7 @@ func (w *Filelist) Press(e *rasm.InputEvent) int {
 	f.SelectNone() // empty space deselects
 
 	f.Active = -1
-	f.UpdateExec()
+
 	rasm.Invalidate(w)
 
 	return 1
@@ -543,7 +540,7 @@ func (w *Filelist) Drag(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	w.Scroll = core.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
+	w.Scroll = scalar.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
 	rasm.Invalidate(w)
 
@@ -568,10 +565,12 @@ func fbScrollerEdge(n *Filelist) int {
 func fbDirtyRow(n *Filelist, l *fbLayout, i int) {
 	ctx := n.Ctx()
 	v := fbViewRect(n, l)
-	y := fbTileRect(n, l, i).Ymin - l.borderY
+	y := fbTileRect(n, l, i).Min.Y - l.borderY
 
 	if ctx != nil && i >= 0 {
-		ctx.DirtyRect(rasm.Rect{Xmin: n.X, Ymin: max(y, v.Ymin), Xmax: n.X + n.W, Ymax: min(y+l.itemH, v.Ymax)})
+		ctx.DirtyRect(
+			image.Rectangle{Min: image.Pt(n.X, max(y, v.Min.Y)), Max: image.Pt(n.X+n.W, min(y+l.itemH, v.Max.Y))},
+		)
 	}
 }
 
@@ -580,7 +579,7 @@ func fbDirtyScroller(n *Filelist, l *fbLayout) {
 	v := fbViewRect(n, l)
 
 	if ctx != nil {
-		ctx.DirtyRect(rasm.Rect{Xmin: fbScrollerEdge(n), Ymin: v.Ymin, Xmax: v.Xmax, Ymax: v.Ymax})
+		ctx.DirtyRect(image.Rectangle{Min: image.Pt(fbScrollerEdge(n), v.Min.Y), Max: v.Max})
 	}
 }
 
@@ -630,7 +629,7 @@ func (w *Filelist) Wheel(e *rasm.InputEvent) int {
 	}
 
 	l := fbListLayout(rasm.RendererOf(w), w)
-	ns := core.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
+	ns := scalar.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
 
 	if ns == w.Scroll {
 		return 0
@@ -649,12 +648,7 @@ func (w *Filelist) Key(e *rasm.InputEvent) int {
 		return rasm.EditKey(w, e)
 	}
 
-	f := w.browser
-	if f.Self == nil {
-		return 0
-	}
-
-	return f.Keymap(e)
+	return 0
 }
 
 // FinishEdit applies a confirmed nonempty rename and clears the edit row.
@@ -681,8 +675,8 @@ func (w *Filelist) CursorAt(x, y int) int {
 }
 
 // Measure returns the pixel size of a 16 by 8 UI unit listing.
-func (w *Filelist) Measure(rd *rasm.Renderer) (int, int) {
-	return 16 * rd.Unit(), 8 * rd.Unit()
+func (w *Filelist) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
 }
 
 // View returns the first row, visible row count and total row count for axis zero.
@@ -700,7 +694,7 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 func (w *Filelist) SetView(axis, first int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	if axis == 0 {
-		w.Scroll = core.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
+		w.Scroll = scalar.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
 		rasm.Invalidate(w)
 	}
 }
@@ -723,10 +717,10 @@ func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
 	track, thumb := fbScrollerRects(w, l)
 	vh := max(1, fbViewH(w, l))
 
-	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
-		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(w, l))
+	if e.Y < thumb.Min.Y || e.Y >= thumb.Max.Y {
+		t := float32(e.Y-track.Min.Y) / float32(vh) * float32(fbContentH(w, l))
 
-		w.Scroll = core.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
+		w.Scroll = scalar.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
 	}
 
 	w.DragMode = 1
@@ -735,30 +729,6 @@ func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
 
 	return 1
 }
-
-// FBMode selects which paths the browser accepts.
-type FBMode int
-
-const (
-	// FBModeOpen selects existing files.
-	FBModeOpen FBMode = iota
-	// FBModeSave accepts a new filename or confirms an overwrite.
-	FBModeSave
-	// FBModeDirectory selects a folder.
-	FBModeDirectory
-)
-
-// FBState tracks whether the user is browsing, has chosen paths or has cancelled.
-type FBState int
-
-const (
-	// FBStateCancelled marks cancellation without accepting paths.
-	FBStateCancelled FBState = -1
-	// FBStateBrowsing keeps the dialog open for input.
-	FBStateBrowsing FBState = 0
-	// FBStateChosen makes the result paths available to the caller.
-	FBStateChosen FBState = 1
-)
 
 // FBKind distinguishes files, directories and the parent entry.
 type FBKind int
@@ -833,16 +803,25 @@ type FBFilter struct {
 
 // Browser holds the directory and selection state shared by a browser and its file list.
 type Browser struct {
+	List                      *Filelist
+	DirectoriesOnly           bool
+	Hidden                    bool
+	Filter                    int
+	OnNavigate                func(valid bool)
+	OnSelect                  func(name string)
+	OnSubmit                  func()
+	OnCancel                  func()
+	OnHidden                  func(bool)
+	FieldText                 func() string
 	HistoryLimit, RecentLimit int
-	Self                      rasm.Widget
-	Mode                      FBMode
-	Multiple                  bool
-	State                     FBState
-	Dir                       string
-	ExecLabel                 string
-	Err                       string
-	Confirm                   string // Path armed for delete
-	armedName                 string // filename field text when armed
+
+	Multiple bool
+
+	Dir string
+
+	Err       string
+	Confirm   string // Path armed for delete
+	armedName string // filename field text when armed
 
 	// Directory listing
 	all []FBEntry
@@ -866,22 +845,6 @@ type Browser struct {
 	PlaceMenus    [FBCatNum]*PlaceMenu
 	BookmarksPath string
 	bookmarksBad  bool
-
-	Result []string
-
-	// parts; BHidden's value is the show-hidden setting
-	BPrev, BNext, BParent, BRefresh, BNewDir *button.Button
-	BCancel, BExec                           *button.Button
-	Path, Fname                              *text.Text
-	SearchF                                  *search.Search
-	BHidden                                  *toggle.Toggle
-	Side                                     *column.Column
-
-	List     *Filelist
-	FilterDD *dropdown.Dropdown
-
-	// region rects, screen space
-	RSide, RHeader, RExec rasm.Rect
 }
 
 // -- keymap ------------------------------------------------------------
@@ -889,7 +852,9 @@ type Browser struct {
 type fbAction func(f *Browser, mods int)
 
 func fbActCancel(f *Browser, mods int) {
-	f.Finish(FBStateCancelled)
+	if f.OnCancel != nil {
+		f.OnCancel()
+	}
 }
 
 func fbActParent(f *Browser, mods int) {
@@ -930,9 +895,9 @@ func fbActBookmark(f *Browser, mods int) {
 }
 
 func fbActHidden(f *Browser, mods int) {
-	if f.BHidden != nil {
-		f.BHidden.Value = core.Btof(!f.ShowHidden())
-		rasm.Invalidate(f.BHidden)
+	f.Hidden = !f.Hidden
+	if f.OnHidden != nil {
+		f.OnHidden(f.Hidden)
 	}
 
 	f.FilterSort()
@@ -980,10 +945,9 @@ func (f *Browser) SelectAll(on bool) {
 		v := f.VisEntry(i)
 
 		v.Sel = on && v.Kind != FBKindParent &&
-			(f.Mode == FBModeDirectory || v.Kind == FBKindFile)
+			(f.DirectoriesOnly || v.Kind == FBKindFile)
 	}
 
-	f.UpdateExec()
 	rasm.Invalidate(f.List)
 }
 
@@ -1051,33 +1015,6 @@ func (f *Browser) Keymap(e *rasm.InputEvent) int {
 	return 0
 }
 
-// -- properties --------------------------------------------------------
-
-// ApplyFile sets the filename and changes directories if the path includes a folder.
-func (f *Browser) ApplyFile(v string) {
-	i := len(v)
-	for i > 0 && !fbOSIsSep(v[i-1]) {
-		i--
-	}
-
-	name := v[i:]
-	if i > 0 {
-		dir := v[:i-1]
-		if dir == "" {
-			dir = string(fbOSSep())
-		}
-
-		f.Navigate(dir, false)
-	}
-
-	if f.Fname != nil {
-		f.Fname.Text = name
-		rasm.Invalidate(f.Fname)
-	}
-
-	f.UpdateExec()
-}
-
 // -- navigation and history --------------------------------------------
 
 func fbHistoryPush(stack []string, dir string, limit int) []string {
@@ -1119,9 +1056,8 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 	dir = PathSlashEnsure(dir)
 
 	if !PathIsDir(dir) { // keep the current folder
-		if f.Path != nil {
-			f.Path.Text = f.Dir
-			rasm.Invalidate(f.Path)
+		if f.OnNavigate != nil {
+			f.OnNavigate(false)
 		}
 
 		return
@@ -1143,8 +1079,15 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 		f.List.ResetView()
 	}
 
-	f.fbUpdateParts()
-	rasm.Emit(f.Self, rasm.EvChange, nil, 0, 0)
+	for _, head := range f.PlaceMenus {
+		for menu := head; menu != nil; menu = menu.next {
+			menu.Menu.Invalidate()
+		}
+	}
+
+	if f.OnNavigate != nil {
+		f.OnNavigate(true)
+	}
 }
 
 // GoParent visits the parent directory when one exists.
@@ -1296,96 +1239,13 @@ func (f *Browser) ConfirmText() string {
 	return fmt.Sprintf("Press Delete again to permanently delete \"%s\" (Esc cancels)", PathBasename(f.Confirm))
 }
 
-// -- execute and cancel ------------------------------------------------
-
-// UpdateExec labels the action "Overwrite" when saving over an existing file.
-func (f *Browser) UpdateExec() {
-	labels := [...]string{"Open", "Save", "Accept"}
-	typed := ""
-
-	if f.Fname != nil {
-		typed = f.Fname.Text
-	}
-
-	p := PathResolve(f.Dir, typed)
-	overwrite := f.Mode == FBModeSave && typed != "" && PathExists(p) && !PathIsDir(p)
-	label := labels[f.Mode]
-
-	if overwrite {
-		label = "Overwrite"
-	} else if f.ExecLabel != "" {
-		label = f.ExecLabel
-	}
-
-	if f.BExec != nil && f.BExec.Text != label {
-		f.BExec.Text = label
-		rasm.Relayout(f.BExec)
-	}
-
-	rasm.Invalidate(f.BExec)
-}
-
-// Finish records the dialog state, saves successful choices in recent places and emits a submit event.
-func (f *Browser) Finish(state FBState) {
-	f.State = state
-	if state == FBStateChosen {
-		f.AddRecent(f.Dir)
-		f.SaveBookmarks()
-	}
-
-	rasm.Emit(f.Self, rasm.EvSubmit, nil, float64(state), 0)
-}
-
-// Submit resolves the current choice or enters a typed directory.
-func (f *Browser) Submit() {
-	f.Result = nil
-	if f.Mode == FBModeDirectory {
-		f.fbSubmitDirectory()
-
-		return
-	}
-
-	typed := ""
-	if f.Fname != nil {
-		typed = f.Fname.Text
-	}
-
-	p := PathResolve(f.Dir, typed)
-	if typed != "" && PathIsDir(p) { // a typed folder: go there
-		f.Fname.Text = ""
-		f.Navigate(p, true)
-
-		return
-	}
-
-	if f.fbSubmitSelection() {
-		return
-	}
-
-	if typed == "" { // no name: a selected folder opens
-		a := f.VisEntry(f.Active)
-		if a != nil && a.Sel && a.Kind != FBKindFile {
-			f.OpenEntry(f.Active)
-		}
-
-		return
-	}
-
-	if f.Mode == FBModeOpen && !PathExists(p) {
-		f.Err = "File not found: " + typed
-		rasm.Invalidate(f.List)
-
-		return
-	}
-
-	f.fbChoose([]string{p})
-}
-
 // OpenEntry enters a folder or submits a file on double click.
 func (f *Browser) OpenEntry(i int) {
 	e := f.VisEntry(i)
 	if e == nil || e.Kind == FBKindFile {
-		f.Submit()
+		if f.OnSubmit != nil {
+			f.OnSubmit()
+		}
 
 		return
 	}
@@ -1405,10 +1265,10 @@ func (f *Browser) OpenEntry(i int) {
 // fbActivate is Return: a selected folder opens, else execute.
 func fbActivate(f *Browser) {
 	a := f.VisEntry(f.Active)
-	if a != nil && a.Sel && a.Kind != FBKindFile && f.Mode != FBModeDirectory {
+	if a != nil && a.Sel && a.Kind != FBKindFile && !f.DirectoriesOnly {
 		f.OpenEntry(f.Active)
-	} else {
-		f.Submit()
+	} else if f.OnSubmit != nil {
+		f.OnSubmit()
 	}
 }
 
@@ -1419,6 +1279,10 @@ func (f *Browser) VisibleCount() int {
 
 // EntriesFree clears the directory entries and visible rows.
 func (f *Browser) EntriesFree() {
+	if f.List != nil && f.List.RenameRow >= 0 {
+		f.List.cancelRename()
+	}
+
 	f.all = nil
 	f.vis = nil
 }
@@ -1454,16 +1318,12 @@ func (f *Browser) VisEntry(i int) *FBEntry {
 
 // ShowHidden reports whether the browser includes hidden entries.
 func (f *Browser) ShowHidden() bool {
-	return f.BHidden != nil && f.BHidden.Value != 0
+	return f.Hidden
 }
 
 // FilterIndex returns the selected filter index or zero without a selector.
 func (f *Browser) FilterIndex() int {
-	if f.FilterDD != nil {
-		return int(f.FilterDD.Value)
-	}
-
-	return 0
+	return f.Filter
 }
 
 // CountSelected returns the selection count and last selected row, excluding ".." and optionally folders.
@@ -1512,17 +1372,10 @@ func (f *Browser) FiltersSet(v []string) {
 	f.FiltersFree()
 
 	f.Filters = make([]FBFilter, len(v))
+	f.Filter = 0
 
-	labels := make([]string, len(v))
 	for i, s := range v {
 		f.Filters[i] = ParseFilter(s)
-		labels[i] = f.Filters[i].Label
-	}
-
-	if f.FilterDD != nil {
-		f.FilterDD.SetItems(labels)
-
-		f.FilterDD.Value = 0
 	}
 }
 
@@ -1556,8 +1409,11 @@ func (f *Browser) ClickSelect(i, mods int) {
 	}
 
 	f.Active = i
-	f.fbSyncFilename()
 	rasm.Invalidate(f.List)
+
+	if e.Sel && e.Kind == FBKindFile && !f.DirectoriesOnly && f.OnSelect != nil {
+		f.OnSelect(e.Name)
+	}
 }
 
 // Walk moves the active row and extends the selection with Shift.
@@ -1566,7 +1422,7 @@ func (f *Browser) Walk(to, mods int) {
 		return
 	}
 
-	to = core.ClampI(to, 0, len(f.vis)-1)
+	to = scalar.ClampI(to, 0, len(f.vis)-1)
 
 	extend := f.Multiple && mods&rasm.Shift != 0
 
@@ -1601,7 +1457,7 @@ func (f *Browser) PlaceAdd(cat FBCategory, path, label string, icon icons.Icon, 
 	}
 
 	at := len(f.Places[cat])
-	for sorted && at > 0 && core.StrcasecmpNatural(f.Places[cat][at-1].Path, p) > 0 {
+	for sorted && at > 0 && StrcasecmpNatural(f.Places[cat][at-1].Path, p) > 0 {
 		at--
 	}
 
@@ -1784,25 +1640,6 @@ func (f *Browser) fbHistoryStep(from, to *[]string) {
 	f.Navigate(d, false)
 }
 
-func (f *Browser) fbUpdateParts() {
-	if f.Path != nil {
-		f.Path.Text = f.Dir
-		rasm.Invalidate(f.Path)
-	}
-
-	f.BPrev.SetEnabled(len(f.Back) > 0)
-	f.BNext.SetEnabled(len(f.Fwd) > 0)
-	f.BParent.SetEnabled(!fbOSPathIsRoot(f.Dir))
-
-	for _, head := range f.PlaceMenus {
-		for menu := head; menu != nil; menu = menu.next {
-			menu.Menu.Invalidate()
-		}
-	}
-
-	f.UpdateExec()
-}
-
 func (f *Browser) fbSelectByName(name string) {
 	for k := range len(f.vis) {
 		if f.VisEntry(k).Name == name {
@@ -1815,11 +1652,11 @@ func (f *Browser) fbSelectByName(name string) {
 }
 
 func (f *Browser) fbFieldText() string {
-	if f.Fname == nil {
-		return ""
+	if f.FieldText != nil {
+		return f.FieldText()
 	}
 
-	return f.Fname.Text
+	return ""
 }
 
 // fbConfirmCancel drops an armed delete.
@@ -1828,42 +1665,6 @@ func (f *Browser) fbConfirmCancel() {
 		f.Confirm = ""
 		rasm.Invalidate(f.List)
 	}
-}
-
-func (f *Browser) fbChoose(paths []string) {
-	f.Result = append([]string(nil), paths...)
-	f.Finish(FBStateChosen)
-}
-
-// fbSubmitDirectory chooses the sole selected folder or defaults to the current directory.
-func (f *Browser) fbSubmitDirectory() {
-	p := f.Dir
-	if count, last := f.CountSelected(false); count == 1 {
-		p = PathJoin(f.Dir, f.VisEntry(last).Name)
-	}
-
-	f.fbChoose([]string{PathStripSlash(p)})
-}
-
-// fbSubmitSelection is several selected files ("multiple").
-func (f *Browser) fbSubmitSelection() bool {
-	n, _ := f.CountSelected(true)
-	if f.Mode != FBModeOpen || !f.Multiple || n < 2 {
-		return false
-	}
-
-	v := make([]string, 0, n)
-
-	for i := range len(f.vis) {
-		e := f.VisEntry(i)
-		if e.Sel && e.Kind == FBKindFile {
-			v = append(v, PathJoin(f.Dir, e.Name))
-		}
-	}
-
-	f.fbChoose(v)
-
-	return true
 }
 
 // FileIcon chooses an icon from the filename extension.
@@ -1967,7 +1768,7 @@ func (f *Browser) fbCmpEntries(ia, ib int) int {
 	case f.Sort == FBSortSize && a.Size != b.Size:
 		r = cmp.Compare(b.Size, a.Size)
 	default:
-		r = core.StrcasecmpNatural(a.Name, b.Name)
+		r = StrcasecmpNatural(a.Name, b.Name)
 	}
 
 	if f.Invert {
@@ -2118,7 +1919,7 @@ func (f *Browser) fbMatchesFilter(e *FBEntry) bool {
 func (f *Browser) fbEntryVisible(e *FBEntry, pat string) bool {
 	return e.Kind == FBKindParent ||
 		((!e.Hidden || f.ShowHidden()) &&
-			(f.Mode != FBModeDirectory || e.Kind == FBKindDir) &&
+			(!f.DirectoriesOnly || e.Kind == FBKindDir) &&
 			(pat == "" || GlobMatch(pat, e.Name)) && f.fbMatchesFilter(e))
 }
 
@@ -2149,6 +1950,12 @@ func (f *Browser) fbRowOf(name string) int {
 
 // fbFilterSortKeep tracks the active row and anchor by name, clearing missing entries.
 func (f *Browser) fbFilterSortKeep(active, anchor string) {
+	var editing string
+
+	if f.List != nil {
+		editing = f.fbRowName(f.List.RenameRow)
+	}
+
 	pat := ""
 	if f.Search != "" {
 		pat = SearchPattern(f.Search)
@@ -2170,7 +1977,24 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 
 	f.Active = f.fbRowOf(active)
 	f.Anchor = f.fbRowOf(anchor)
+
+	if editing != "" {
+		f.List.RenameRow = f.fbRowOf(editing)
+		if f.List.RenameRow < 0 {
+			f.List.cancelRename()
+		}
+	}
+
 	rasm.Invalidate(f.List)
+}
+
+func (w *Filelist) cancelRename() {
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	}
+
+	w.RenameRow = -1
+	w.Edit = nil
 }
 
 // ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.
@@ -2205,19 +2029,6 @@ func ParseFilter(s string) FBFilter {
 	}
 
 	return flt
-}
-
-// fbSyncFilename updates the name field from the last selected file.
-func (f *Browser) fbSyncFilename() {
-	e := f.VisEntry(f.Active)
-	selectedFile := e != nil && e.Sel && e.Kind == FBKindFile
-
-	if f.Fname != nil && selectedFile && f.Mode != FBModeDirectory {
-		f.Fname.Text = e.Name
-		rasm.Invalidate(f.Fname)
-	}
-
-	f.UpdateExec()
 }
 
 func (f *Browser) fbRenameBegin(i int) {
@@ -2277,7 +2088,7 @@ func (f *Browser) entryDetails(e *FBEntry) {
 	}
 
 	if e.Kind == FBKindFile {
-		e.SizeStr = core.StrFormatByteUnit(e.Size, true)
+		e.SizeStr = StrFormatByteUnit(e.Size, true)
 	}
 
 	e.HasDetails = true
@@ -2853,4 +2664,93 @@ func (m *PlaceMenu) refresh() {
 
 	m.Menu.Relayout()
 	m.Menu.Invalidate()
+}
+
+func isASCIIDigit(c byte) bool {
+	return c >= '0' && c <= '9'
+}
+
+func digitRun(s string) (digits string, width int) {
+	for width < len(s) && isASCIIDigit(s[width]) {
+		width++
+	}
+
+	return strings.TrimLeft(s[:width], "0"), width
+}
+
+// StrcasecmpNatural compares digit runs numerically and sorts periods before spaces.
+func StrcasecmpNatural(s1, s2 string) int {
+	lower1, lower2 := strings.ToLower(s1), strings.ToLower(s2)
+	tiebreaker := 0
+
+	for lower1 != "" && lower2 != "" {
+		c1, c2 := lower1[0], lower2[0]
+		if isASCIIDigit(c1) && isASCIIDigit(c2) {
+			a, width1 := digitRun(lower1)
+			b, width2 := digitRun(lower2)
+
+			if c := cmp.Compare(len(a), len(b)); c != 0 {
+				return c
+			}
+
+			if c := strings.Compare(a, b); c != 0 {
+				return c
+			}
+
+			// Equal numbers differ in width only by leading zeros.
+			tiebreaker = cmp.Or(tiebreaker, cmp.Compare(width1, width2))
+			lower1, lower2 = lower1[width1:], lower2[width2:]
+
+			continue
+		}
+
+		switch {
+		case c1 == c2:
+			lower1, lower2 = lower1[1:], lower2[1:]
+		case c1 == '.': // "foo.bar" comes before "foo 1.bar"
+			return -1
+		case c2 == '.':
+			return 1
+		default:
+			return cmp.Compare(c1, c2)
+		}
+	}
+
+	if tiebreaker != 0 {
+		return tiebreaker
+	}
+
+	// still unequal only by case
+	return strings.Compare(s1, s2)
+}
+
+// StrFormatByteUnit formats bytes in binary or decimal units, keeping at least one decimal place from MiB or MB upward.
+func StrFormatByteUnit(bytes int64, base10 bool) string {
+	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
+	base := 1024.0
+
+	if base10 {
+		units = []string{"B", "KB", "MB", "GB", "TB", "PB"}
+		base = 1000
+	}
+
+	converted := float64(bytes)
+
+	order := 0
+	for math.Abs(converted) >= base && order+1 < len(units) {
+		converted /= base
+		order++
+	}
+
+	decimals := max(order-1, 0)
+	s := strconv.FormatFloat(converted, 'f', decimals, 64)
+
+	if dot := strings.IndexByte(s, '.'); dot >= 0 {
+		s = strings.TrimRight(s, "0")
+		if len(s) == dot+1 {
+			s += "0"
+		}
+	}
+
+	return s + " " + units[order]
 }

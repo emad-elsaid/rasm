@@ -130,8 +130,8 @@ func TestNormal_Measure(t *testing.T) {
 	require.Equal(t, rasm.RoleGroup, normal.Meta.A11yRole)
 
 	w, h := rasm.Natural(normal, rd)
-	require.Equal(t, 4*u, w)
-	require.Equal(t, 4*u, h)
+	require.InDelta(t, 4*u, w, 0)
+	require.InDelta(t, 4*u, h, 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

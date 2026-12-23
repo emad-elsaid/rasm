@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"os"
 	"time"
@@ -94,14 +95,14 @@ func buildScene() *scene {
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
 	s.footer = label.New("Status: ready", label.Opt{})
-	screen.RegionSetName(s.footer, "footer")
-	screen.RegionSetSide(s.footer, "bottom")
+	area.RegionSetName(s.footer, "footer")
+	area.RegionSetSide(s.footer, "bottom")
 
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
 
-	screen.RegionSetHidden(s.footer, true)
+	area.RegionSetHidden(s.footer, true)
 
 	s.mainL = label.New("3D Viewport", label.Opt{})
 	if !s.left.Add(s.mainL) {
@@ -137,10 +138,10 @@ func (s *scene) addSidebar() {
 	}
 }
 
-func rectOf(w rasm.Widget) rasm.Rect {
+func rectOf(w rasm.Widget) image.Rectangle {
 	n := w.BaseWidget()
 
-	return rasm.R(n.X, n.Y, n.W, n.H)
+	return rasm.Pixels(n.X, n.Y, n.W, n.H)
 }
 
 const W, H = 900, 560
@@ -179,7 +180,7 @@ func run(timeout time.Duration, dump string) int {
 		log.Print(err)
 	}
 
-	divider := rectOf(s.right).Xmin - 2
+	divider := rectOf(s.right).Min.X - 2
 	pixelsOK := s.checkPixels(win, divider)
 	dragOK := s.checkDrag(win, ctx, divider)
 	zoomOK := s.checkMaximize(win, ctx, divider)
@@ -239,7 +240,7 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 
 	if s.sidebar.Kids[0].W > 0 {
 		p := rectOf(s.sidebar.Kids[0])
-		check("panel header", p.Xmin+p.W()/2, p.Ymin+4, theme.PanelHeader, 3)
+		check("panel header", p.Min.X+p.Dx()/2, p.Min.Y+4, theme.PanelHeader, 3)
 	}
 
 	return ok
@@ -258,7 +259,7 @@ func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) b
 	}
 
 	left1 := rectOf(s.left)
-	moved := left1.W() > left0.W()
+	moved := left1.Dx() > left0.Dx()
 	fmt.Printf("edge drag: left %v -> %v moved=%v\n", left0, left1, moved)
 
 	want := win.Renderer().ThemeSnapshot().EditorBorder
@@ -292,7 +293,7 @@ func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider in
 		log.Print(err)
 	}
 
-	maximized := !s.left.Visible() && rectOf(s.right) == rasm.R(0, 0, W, H)
+	maximized := !s.left.Visible() && rectOf(s.right) == rasm.Pixels(0, 0, W, H)
 	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
 		s.left.Visible(), maximized)
 

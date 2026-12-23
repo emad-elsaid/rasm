@@ -28,7 +28,7 @@ func (req *Request) Decode(
 	case decode != nil:
 		req.ib, req.target = decode(req.entry.source, req.target)
 	default:
-		if encoded, err := ReadFile(nil, req.entry.source); err == nil {
+		if encoded, err := imbuf.ReadFileLimit(nil, req.entry.source, 0); err == nil {
 			req.ib, req.target = decodeBytes(set, encoded, req.target)
 		}
 	}

@@ -104,11 +104,8 @@ func TestCanvasFind(t *testing.T) {
 
 	c := New(Opt{})
 
-	require.Equal(t, 10*rasm.Unit(), func() int {
-		w, _ := rasm.Natural(c, rd)
-
-		return w
-	}())
+	w, _ := rasm.Natural(c, rd)
+	require.InDelta(t, 10*rd.LayoutUnit(), w, 0.0001)
 
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	c.SetItem(&Item{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})

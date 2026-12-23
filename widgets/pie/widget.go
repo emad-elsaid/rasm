@@ -4,6 +4,7 @@
 package pie
 
 import (
+	"image"
 	"math"
 	"time"
 	"unicode"
@@ -114,7 +115,7 @@ func (p *Pie) RowCount() int {
 }
 
 // RowRect returns the screen bounds of a pie item.
-func (p *Pie) RowRect(i int) rasm.Rect {
+func (p *Pie) RowRect(i int) image.Rectangle {
 	return pieItemRect(rasm.CtxRenderer(p.Ctx()), p, i)
 }
 
@@ -162,18 +163,18 @@ func pieThreshold(n *Pie) float32 {
 }
 
 // Align button edges to the pie radius.
-func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
+func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	if i < 0 || i >= len(n.items) {
-		return rasm.Rect{}
+		return image.Rectangle{}
 	}
 
 	it := &n.items[i]
 	metrics := rasm.RendererOf(n)
-	uu := float32(metrics.Unit())
-	w := rd.TextWidth(it.Text, false) + 2*float32(metrics.Pad())
+	uu := metrics.LayoutUnit()
+	w := rd.TextWidth(it.Text, false) + 2*metrics.LayoutPad()
 
 	if !it.Icon.IsZero() {
-		w += float32(metrics.IconSize()) + 0.3*uu
+		w += 16*metrics.Scale() + 0.3*uu
 	}
 
 	w = max(w, 3*uu) + 1.5*uu
@@ -202,7 +203,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 	x := n.cx + (vec[0]*radius+(fx+0.5)*w)*fac - 0.5*w
 	yUp := (vec[1]*radius+(fy+0.5)*h)*fac - 0.5*h
 
-	return rasm.R(int(x), int(n.cy-yUp-h), int(w), int(h))
+	return rasm.R(x, n.cy-yUp-h, w, h).Snap()
 }
 
 // Pick the nearest direction within 45 degrees.
@@ -287,24 +288,24 @@ func pieDirHot(n *Pie, x, y int) int {
 }
 
 // Arrange clamps the menu center to leave room for radial items.
-func (n *Pie) Arrange(_ *rasm.Renderer) {
-	rd := rasm.RendererOf(n)
+func (n *Pie) Arrange(rd *rasm.Renderer) {
+	b := n.LayoutRect
 	r := pieRadius(rd)
-	uu := float32(rd.Unit())
+	uu := rd.LayoutUnit()
 	mx, my := r+6*uu, r+2.5*uu
-	ax := float32(n.W) * 0.5
+	ax := b.Xmin + b.W()*0.5
 
 	if n.atX > rasm.PlaceNone {
 		ax = float32(n.atX)
 	}
 
-	ay := float32(n.H) * 0.5
+	ay := b.Ymin + b.H()*0.5
 	if n.atY > rasm.PlaceNone {
 		ay = float32(n.atY)
 	}
 
-	n.cx = max(mx, min(float32(n.W)-mx, ax))
-	n.cy = max(my, min(float32(n.H)-my, ay))
+	n.cx = max(b.Xmin+mx, min(b.Xmax-mx, ax))
+	n.cy = max(b.Ymin+my, min(b.Ymax-my, ay))
 }
 
 // Hit routes the entire popup area to the pie menu.
@@ -331,7 +332,6 @@ func piePick(n *Pie, i int) {
 
 		ctx.ClosePopups()
 		OpenPie(ctx, sub, title, rasm.PlaceNone, rasm.PlaceNone)
-		rasm.MenuSpecFree(sub)
 
 		return
 	}
@@ -557,7 +557,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := rd.TextWidth(n.title, false) + 2*float32(rasm.RendererOf(n).Pad())
-		tr := rasm.R(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
+		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, rasm.CnrAll)
 		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, false)
 	}
@@ -567,18 +567,9 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 	for i := range n.items {
 		r := pieItemRect(rd, n, i)
 		it := &n.items[i]
-		st := 0
+		w := rd.Theme.PieMenu
 
 		if i == n.Hot {
-			st |= rasm.STHover
-		}
-
-		if it.Enabled == 0 {
-			st |= rasm.STDisabled
-		}
-
-		w := rd.Theme.PieMenu
-		if st&rasm.STHover != 0 {
 			copy(w.Text[:3], w.TextSel[:3])
 			copy(w.Inner[:], w.Item[:])
 		}
@@ -594,26 +585,32 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}
 
-		wr := r
-		rd.WidgetBut(&w, wr, 0, rasm.CnrAll)
+		rd.WidgetBut(&w, r, 0, rasm.CnrAll)
 
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)
 
 		if !it.Icon.IsZero() && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
-			x0 := float32(r.Xmin) + 0.3*uu
+			x0 := float32(r.Min.X) + 0.3*uu
 			alpha := float32(1)
 
 			if it.Enabled == 0 {
 				alpha = 0.5
 			}
 
-			rd.Icon(it.Icon, x0+4*rasm.RendererOf(n).Scale()+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+			rd.Icon(
+				it.Icon,
+				x0+4*rasm.RendererOf(n).Scale()+is*0.5,
+				float32(r.Min.Y)+float32(r.Dy())*0.5,
+				nil,
+				alpha,
+				0,
+			)
 
 			tr := r
 
-			tr.Xmin = int(x0 + is + 2*rasm.RendererOf(n).Scale())
+			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
 			rd.TextIn(tr, it.Text, w.Text, rasm.AlignCenter, false)
 		} else {
 			rd.TextIcon(r, it.Text, it.Icon, w.Text, rasm.AlignCenter, it.Enabled != 0)
@@ -621,9 +618,4 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 
 		rd.TextUnderline(-1)
 	}
-}
-
-// Destroy releases the radial menu items.
-func (n *Pie) Destroy() {
-	rasm.MenuSpecFree(n.items)
 }

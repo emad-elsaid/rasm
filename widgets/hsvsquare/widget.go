@@ -5,11 +5,15 @@ package hsvsquare
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // HSVSquare maps horizontal position to saturation and height to value.
-type HSVSquare struct{ huestrip.HueStrip }
+type HSVSquare struct {
+	rasm.Base
+	huestrip.Control
+}
 
 // New connects the square to a picker.
 func New(picker huestrip.Picker) *HSVSquare {
@@ -53,12 +57,12 @@ func (n *HSVSquare) Draw(rd *rasm.Renderer) {
 	}
 
 	hsv := p.HSV()
-	hue := huestrip.HSVRGBA(hsv[0], 1)
+	hue := colorfield.HSVRGBA(hsv[0], 1)
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		white, hue, black, black)
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, float32(n.X)+hsv[1]*float32(n.W),
+	n.DrawCursor(rd, n.Pressed(), float32(n.X)+hsv[1]*float32(n.W),
 		float32(n.Y)+(1-hsv[2])*float32(n.H))
 }

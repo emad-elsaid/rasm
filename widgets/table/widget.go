@@ -4,11 +4,12 @@
 package table
 
 import (
+	"image"
 	"slices"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -35,7 +36,7 @@ func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	rasm.InitBase(w, &w.HoverIndex, &w.RowCount, &w.VerticalScroll, &w.IconItems)
 	o.Apply(w)
 
-	w.NoRename = true
+	w.Striped = true
 
 	if o.Rows <= 0 {
 		o.Rows = 8
@@ -265,7 +266,7 @@ func (w *Table[T]) refresh() {
 
 	w.Select(selected)
 
-	w.Scroll = core.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
+	w.Scroll = scalar.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
 }
 
@@ -274,7 +275,7 @@ func (w *Table[T]) headerAt(x int) (int, int) {
 	w.layout()
 
 	for j := 1; j < len(w.columns); j++ {
-		if core.AbsInt(x-w.edges[j]) <= max(3, pad) {
+		if scalar.AbsInt(x-w.edges[j]) <= max(3, pad) {
 			return -1, j
 		}
 	}
@@ -343,15 +344,15 @@ func (m model[T]) Text(row int) string {
 	return text.String()
 }
 
-func (m model[T]) DrawHeader(rd *rasm.Renderer, r rasm.Rect) {
+func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 	w := m.table
 	line := rasm.RGBAAlpha(rd.Theme.Text, 0.18)
-	rd.FillF(float32(r.Xmin), float32(r.Ymax-1), float32(r.W()), 1, line)
+	rd.FillF(float32(r.Min.X), float32(r.Max.Y-1), float32(r.Dx()), 1, line)
 
 	for j, c := range w.columns {
-		cell := rasm.R(w.edges[j], r.Ymin, w.edges[j+1]-w.edges[j], r.H())
+		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		if j > 0 {
-			rd.FillF(float32(cell.Xmin), float32(cell.Ymin+2), 1, float32(cell.H()-4), line)
+			rd.FillF(float32(cell.Min.X), float32(cell.Min.Y+2), 1, float32(cell.Dy()-4), line)
 		}
 
 		title := c.Title
@@ -368,12 +369,12 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r rasm.Rect) {
 	}
 }
 
-func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) {
+func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
 	w := m.table
 
 	record := w.Row(row)
 	for j, c := range w.columns {
-		cell := rasm.R(w.edges[j], r.Ymin, w.edges[j+1]-w.edges[j], r.H())
+		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		rd.TextInPad(cell, c.Text(record), color, c.Align, false, rd.Pad())
 	}
 }
@@ -385,19 +386,3 @@ func (model[T]) RowH() int {
 func (model[T]) PressRow(int, *rasm.InputEvent) bool {
 	return false
 }
-
-func (model[T]) RenameBegin(int) {}
-
-func (model[T]) RenameEnd() {}
-
-func (model[T]) Rename(int, string) bool {
-	return false
-}
-
-func (model[T]) RowMarked(int) bool {
-	return false
-}
-
-func (model[T]) Mark(int, bool) {}
-
-func (model[T]) ResetMarks() {}

@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -51,8 +52,8 @@ func TestTrace_Enter(t *testing.T) {
 
 	areas := 0
 
-	ctx.Trace.Region = func(r rasm.Rect) { areas += r.W() * r.H() }
-	ctx.DirtyRect(rasm.R(12, 12, 8, 8))
+	ctx.Trace.Region = func(r image.Rectangle) { areas += r.Dx() * r.Dy() }
+	ctx.DirtyRect(rasm.Pixels(12, 12, 8, 8))
 
 	regions, renderErr = ctx.Render(r, 180, 60, false)
 

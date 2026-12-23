@@ -3,10 +3,7 @@
 // Package grid arranges children in equal-width columns.
 package grid
 
-import (
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
-)
+import "github.com/emad-elsaid/rasm"
 
 // Grid lays out children in equal-width columns.
 type Grid struct {
@@ -40,19 +37,22 @@ func (v *Grid) SetColumns(c int) {
 	rasm.Relayout(n)
 }
 
-func gridGaps(rd *rasm.Renderer, s *Grid) (int, int) {
+func gridGaps(rd *rasm.Renderer, s *Grid) (float32, float32) {
 	if s.Spacing >= 0 {
-		return s.Spacing, s.Spacing
+		return float32(s.Spacing), float32(s.Spacing)
 	}
 
 	return rd.SpaceX(), rd.SpaceY()
 }
 
 // Measure uses the widest child for each column and the tallest in each row.
-func (n *Grid) Measure(rd *rasm.Renderer) (int, int) {
+func (n *Grid) Measure(rd *rasm.Renderer) (float32, float32) {
 	cols := max(1, n.Columns)
 	gap, rowGap := gridGaps(rd, n)
-	cw, h, rowh, k, rows := 0, 0, 0, 0, 0
+
+	var cw, h, rowh float32
+
+	k, rows := 0, 0
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -78,16 +78,19 @@ func (n *Grid) Measure(rd *rasm.Renderer) (int, int) {
 		rows++
 	}
 
-	return cw*cols + gap*(cols-1), h + rowGap*max(0, rows-1)
+	return cw*float32(cols) + gap*float32(cols-1), h + rowGap*float32(max(0, rows-1))
 }
 
 // Arrange fills equal-width columns in row-major order.
 func (n *Grid) Arrange(rd *rasm.Renderer) {
 	cols := max(1, n.Columns)
 	gap, rowGap := gridGaps(rd, n)
-	cw := float32(n.W-gap*(cols-1)) / float32(cols)
-	y := n.Y
-	k, rowh := 0, 0
+	r := n.LayoutRect
+	step := (r.W() + gap) / float32(cols)
+	y := r.Ymin
+	k := 0
+
+	var rowh float32
 
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -96,9 +99,14 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 		_, h := rasm.Natural(c, rd)
 		col := k % cols
-		x0 := core.IRound(float32(n.X) + float32(col)*(cw+float32(gap)))
-		x1 := core.IRound(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
-		rasm.Arrange(c, x0, y, x1-x0, h, rd)
+		x := r.Xmin + float32(col)*step
+		right := r.Xmin + float32(col+1)*step - gap
+
+		if col == cols-1 {
+			right = r.Xmax
+		}
+
+		rasm.Arrange(c, x, y, right-x, h, rd)
 
 		rowh = max(rowh, h)
 		if col == cols-1 {

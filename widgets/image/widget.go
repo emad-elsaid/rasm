@@ -57,12 +57,12 @@ func (n *Image) SetHeldFrame(frame *int) {
 }
 
 // Measure uses the source size or one widget unit if unavailable.
-func (w *Image) Measure(rd *rasm.Renderer) (int, int) {
+func (w *Image) Measure(rd *rasm.Renderer) (float32, float32) {
 	if w, h, ok := w.ImageSize(); ok {
-		return w, h
+		return float32(w), float32(h)
 	}
 
-	return rd.Unit(), rd.Unit()
+	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw fits the current image frame to the widget bounds.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"math"
 	"os"
@@ -25,16 +26,16 @@ import (
 
 type inkCheck struct {
 	name string
-	rect rasm.Rect
+	rect image.Rectangle
 	ink  [4]uint8
 	need int
 }
 
-func inkCount(r *gpu.Raster, rect rasm.Rect, ink [4]uint8) int {
+func inkCount(r *gpu.Raster, rect image.Rectangle, ink [4]uint8) int {
 	count := 0
 
-	for y := rect.Ymin; y < rect.Ymax; y++ {
-		for x := rect.Xmin; x < rect.Xmax; x++ {
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
 			if demoutil.Near(demoutil.Px(r, x, y), ink, 70) {
 				count++
 			}
@@ -224,7 +225,7 @@ func selectSample(ctx *rasm.Context, list *filelist.Filelist) {
 			mods = rasm.Ctrl
 		}
 
-		x, y := list.X+100, r.Ymin+r.H()/2
+		x, y := list.X+100, r.Min.Y+r.Dy()/2
 		ctx.Press(x, y, mods)
 		ctx.Release(x, y, mods)
 	}
@@ -284,7 +285,7 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 
 	sel := list.RowRect(2)
 	plain := list.RowRect(3)
-	selX, bgY := sel.Xmax-20, sel.Ymin+3
+	selX, bgY := sel.Max.X-20, sel.Min.Y+3
 	headerWant := rasm.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := rasm.ColorOver(theme.FileRowAlternate, theme.FileBack)
 
@@ -304,7 +305,7 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	if sample {
 		checks = append(checks,
 			check{"selected row", selX, bgY, theme.ListItem.InnerSel, 1},
-			check{"alternate row", selX, plain.Ymin + 3, altWant, 1},
+			check{"alternate row", selX, plain.Min.Y + 3, altWant, 1},
 		)
 	} else {
 		fmt.Println("custom folder: skipping the fixed sample row and ink checks")
@@ -347,8 +348,8 @@ func checkInk(
 
 	th := list.Ctx().ThemeSnapshot()
 	inkChecks := []inkCheck{
-		{"path ink", rasm.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
-		{"side ink", rasm.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
+		{"path ink", rasm.Pixels(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
+		{"side ink", rasm.Pixels(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
 	}
 
 	if sample {
@@ -361,12 +362,12 @@ func checkInk(
 		nameW := tileW - dateW - sizeW
 		dateX := list.X + nameW
 		sizeX := list.X + nameW + dateW
-		y, h := list.RowRect(2).Ymin+2, tileH-4
+		y, h := list.RowRect(2).Min.Y+2, tileH-4
 
 		inkChecks = append(inkChecks,
-			inkCheck{"date ink", rasm.R(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
-			inkCheck{"size ink", rasm.R(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
-			inkCheck{"selected name ink", rasm.R(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
+			inkCheck{"date ink", rasm.Pixels(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
+			inkCheck{"size ink", rasm.Pixels(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
+			inkCheck{"selected name ink", rasm.Pixels(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
 		)
 	}
 

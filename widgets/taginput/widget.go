@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -114,10 +115,10 @@ func (w *TagInput) RemoveTag(tag string) bool {
 }
 
 // Measure computes the wrapped height at the last placed width.
-func (w *TagInput) Measure(rd *rasm.Renderer) (int, int) {
-	width := w.W
+func (w *TagInput) Measure(rd *rasm.Renderer) (float32, float32) {
+	width := w.LayoutRect.W()
 	if ctx := w.Ctx(); width <= 0 && ctx != nil {
-		width = ctx.WinW
+		width = float32(ctx.WinW)
 	}
 
 	return w.layout(rd, width, false)
@@ -125,25 +126,27 @@ func (w *TagInput) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange lets the editor fill the remaining space on its line.
 func (w *TagInput) Arrange(rd *rasm.Renderer) {
-	w.layout(rd, w.W, true)
+	w.layout(rd, w.LayoutRect.W(), true)
 }
 
 // Frame remeasures the parent when a width change alters the line count.
 func (w *TagInput) Frame() {
-	if w.field.Y+w.field.H-w.Y != w.NatH {
+	if scalar.FAbs(w.field.LayoutRect.Ymax-w.LayoutRect.Ymin-w.NatH) > 0.5 {
 		w.Relayout()
 	}
 }
 
-func (w *TagInput) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
-	x, y, natural := 0, 0, 0
+func (w *TagInput) layout(rd *rasm.Renderer, width float32, place bool) (float32, float32) {
+	bounds := w.LayoutRect
+
+	var x, y, natural float32
 
 	for i, child := range w.Kids {
 		size := rasm.NaturalW(child, rd)
 		if x > 0 && width > 0 && x+size > width {
 			x = 0
 
-			y += rd.Unit() + rd.SpaceY()
+			y += rd.LayoutUnit() + max(1, 2*rd.Scale())
 		}
 
 		natural = max(natural, x+size)
@@ -153,13 +156,13 @@ func (w *TagInput) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
 				size = width - x
 			}
 
-			rasm.Arrange(child, w.X+x, w.Y+y, size, rd.Unit(), rd)
+			rasm.Arrange(child, bounds.Xmin+x, bounds.Ymin+y, size, rd.LayoutUnit(), rd)
 		}
 
-		x += size + rd.SpaceX()
+		x += size + 8*rd.Scale()
 	}
 
-	return natural, y + rd.Unit()
+	return natural, y + rd.LayoutUnit()
 }
 
 func (w *TagInput) key(_ rasm.Widget, _, key string, mods int) {

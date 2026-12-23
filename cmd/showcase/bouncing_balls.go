@@ -44,7 +44,7 @@ func newBounceState() *bounceState {
 	return s
 }
 
-func (*bounceState) Measure(*rasm.Renderer) (int, int) {
+func (*bounceState) Measure(*rasm.Renderer) (float32, float32) {
 	return 600, 150
 }
 

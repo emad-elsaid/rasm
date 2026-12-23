@@ -8,7 +8,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
@@ -33,7 +32,7 @@ func main() {
 			label.Opt{},
 		)),
 		area.Opt{},
-		screen.ApplyRegion(sidebar, screen.RegionOpts{
+		area.ApplyRegion(sidebar, area.RegionOpts{
 			Region:    "sidebar",
 			Side:      "right",
 			Size:      new(180),
@@ -59,7 +58,7 @@ func alternate() {
 			label.Opt{},
 		)),
 		area.Opt{},
-		screen.ApplyRegion(sidebar, screen.RegionOpts{
+		area.ApplyRegion(sidebar, area.RegionOpts{
 			Region:    "sidebar",
 			Side:      "left",
 			Size:      new(240),

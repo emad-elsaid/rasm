@@ -40,8 +40,8 @@ func (*Separator) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves thickness perpendicular to the divider.
-func (w *Separator) Measure(rd *rasm.Renderer) (int, int) {
-	size := max(1, int(w.Factor*float64(rd.Unit())))
+func (w *Separator) Measure(rd *rasm.Renderer) (float32, float32) {
+	size := max(1, float32(w.Factor)*rd.LayoutUnit())
 	if w.Vertical {
 		return size, 0
 	}
@@ -60,9 +60,9 @@ func (w *Separator) Draw(rd *rasm.Renderer) {
 	color := rasm.RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
 
 	if w.Vertical {
-		rd.FillF(float32(rect.Xmin)+float32(rect.W()/2), float32(rect.Ymin), 1, float32(rect.H()), color)
+		rd.FillF(float32(rect.Min.X)+float32(rect.Dx()/2), float32(rect.Min.Y), 1, float32(rect.Dy()), color)
 	} else {
-		rd.FillF(float32(rect.Xmin), float32(rect.Ymin)+float32(rect.H()/2), float32(rect.W()), 1, color)
+		rd.FillF(float32(rect.Min.X), float32(rect.Min.Y)+float32(rect.Dy()/2), float32(rect.Dx()), 1, color)
 	}
 }
 

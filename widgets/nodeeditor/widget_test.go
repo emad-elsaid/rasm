@@ -66,6 +66,22 @@ func nodeLayout(t *testing.T, ctx *rasm.Context, editor *NodeEditor, panx, pany,
 	ctx.Layout()
 }
 
+func TestNodeEditor_Arrange(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	defer ctx.Free()
+
+	node := nodeAdd(t, editor, "Math", 20, 20, nil)
+	body := checkbox.New("", false, checkbox.Opt{})
+	node.Add(body)
+	editor.SetPan(0.125, 0.25)
+	editor.SetZoom(1.25)
+	rasm.Arrange(editor, 0.25, 0.125, 700, 500, ctx.RD)
+
+	want := rasm.R(37.875, 59.75, 150, 24.5)
+	require.Equal(t, want, body.LayoutRect)
+	require.Equal(t, want.Snap(), rasm.NodeRect(body))
+}
+
 func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (int, int) {
 	x, y, w, _ := graphnode.ScreenRect(editor, n)
 
@@ -335,7 +351,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		require.Equal(t, 1, ctx.PopupCount())
 
 		mr := menu.RowRect(ctx.Popup(0), 1)
-		x, y := (mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2
+		x, y := (mr.Min.X+mr.Max.X)/2, (mr.Min.Y+mr.Max.Y)/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		require.InDelta(t, 1.0, choice.Value, 0)
@@ -560,13 +576,13 @@ func TestNodeEditor_Press(t *testing.T) {
 		ctx.Motion(190, 90, 0)
 		ctx.Release(190, 90, 0)
 		render()
-		require.Equal(t, old.Xmin+70, body.X)
-		require.Equal(t, old.Ymin+30, body.Y)
+		require.Equal(t, old.Min.X+70, body.X)
+		require.Equal(t, old.Min.Y+30, body.Y)
 
 		editor.SetZoom(1.5)
 		render()
-		require.Greater(t, body.W, old.W())
-		require.Greater(t, body.H, old.H())
+		require.Greater(t, body.W, old.Dx())
+		require.Greater(t, body.H, old.Dy())
 		clickWidget(t, ctx, check)
 		require.InDelta(t, 1.0, check.Value, 0)
 		n.SetCollapsed(true)

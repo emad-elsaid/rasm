@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/host/hostutil"
+	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 )
 
 // offscreen is the pointer-left position (the x11 host's leave motion).

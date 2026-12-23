@@ -6,8 +6,6 @@ import (
 	"cmp"
 	"math"
 	"strconv"
-
-	"github.com/emad-elsaid/rasm/core"
 )
 
 // NumericRange adds stepping, rounding and formatting to a bounded value.
@@ -32,7 +30,7 @@ func (r *NumericRange) FormatNumber(v float64) string {
 
 	prec := r.Precision
 	if prec <= 6 {
-		prec = core.CalcFloatPrecision(prec, v)
+		prec = calcFloatPrecision(prec, v)
 	}
 
 	return strconv.FormatFloat(v, 'f', prec, 64)

@@ -2,17 +2,19 @@
 
 package rasm
 
+import "image"
+
 type tooltip struct {
 	node   *Base
 	x, y   int
 	serial int
 	shown  bool
-	rect   Rect
+	rect   image.Rectangle
 }
 
 func (t *tooltip) forget(ctx *Context, subtree *Base) {
 	if t.node != nil && t.node.IsWithin(subtree) {
-		if t.shown && t.rect.W() > 0 && t.rect.H() > 0 {
+		if t.shown && t.rect.Dx() > 0 && t.rect.Dy() > 0 {
 			ctx.tooltipDamage()
 		}
 
@@ -57,9 +59,9 @@ const (
 )
 
 // TooltipRect positions the tooltip below the widget, avoiding the pointer near the bottom.
-func TooltipRect(ctx *Context) Rect {
+func TooltipRect(ctx *Context) image.Rectangle {
 	if ctx.tip.node == nil {
-		return Rect{}
+		return image.Rectangle{}
 	}
 
 	rd := CtxRenderer(ctx)
@@ -73,18 +75,18 @@ func TooltipRect(ctx *Context) Rect {
 	gap := 6 * scale
 	offset := 0.2 * h
 	x := int(float32(ctx.tip.x) - offset - padX)
-	y := int(float32(NodeRect(ctx.tip.node).Ymax) + gap + offset)
+	y := int(float32(NodeRect(ctx.tip.node).Max.Y) + gap + offset)
 
 	marginX, marginY := int(5*scale), int(7*scale)
 
 	x = max(marginX, min(x, ctx.WinW-marginX-width))
 	y = max(marginY, min(y, ctx.WinH-marginY-height))
 
-	r := R(x, y, width, height)
-	nearBottom := r.Ymax > ctx.WinH*3/4
+	r := Pixels(x, y, width, height)
+	nearBottom := r.Max.Y > ctx.WinH*3/4
 
-	if nearBottom && r.Inside(ctx.tip.x, ctx.tip.y) {
-		r.Translate(0, -int(3*h))
+	if nearBottom && image.Pt(ctx.tip.x, ctx.tip.y).In(r) {
+		r = r.Sub(image.Pt(0, int(3*h)))
 	}
 
 	return r

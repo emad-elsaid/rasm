@@ -3,9 +3,10 @@
 package rasm
 
 import (
+	"image"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // textInteraction coordinates the focused editor, its overlays and platform services.
@@ -130,7 +131,7 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 
 	item := func(a editAction, enabled bool) MenuItem {
 		return MenuItem{
-			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: core.Btoi(enabled),
+			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: scalar.Btoi(enabled),
 			Fn: func(any) { t.run(ctx, n, a) },
 		}
 	}
@@ -241,7 +242,7 @@ func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
 	t.ime = next
 
 	// Restart is a one-shot signal, not part of the cached state.
-	next.state.Restart = core.Btoi(restart)
+	next.state.Restart = scalar.Btoi(restart)
 
 	return next.state, changed
 }
@@ -288,24 +289,24 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 
 	c := imeComp(s.owner)
 
-	s.handles = [2]Rect{}
-	s.menu = [4]Rect{}
+	s.handles = [2]image.Rectangle{}
+	s.menu = [4]image.Rectangle{}
 
 	if !c.CaretValid {
 		return
 	}
 
-	caret := R(c.CaretX, c.CaretY, 1, c.CaretH)
-	selected := c.anchor.H() > 0
-	caretFirst := caret.Ymin < c.anchor.Ymin || caret.Ymin == c.anchor.Ymin && caret.Xmin < c.anchor.Xmin
+	caret := Pixels(c.CaretX, c.CaretY, 1, c.CaretH)
+	selected := c.anchor.Dy() > 0
+	caretFirst := caret.Min.Y < c.anchor.Min.Y || caret.Min.Y == c.anchor.Min.Y && caret.Min.X < c.anchor.Min.X
 
-	r := max(4, core.IRound(9*ctx.Scale()))
-	for i, p := range [2]Rect{caret, c.anchor} {
-		if p.H() == 0 || ctx.hitAll(p.Xmin, p.Ymin+p.H()/2) != s.owner {
+	r := max(4, scalar.IRound(9*ctx.Scale()))
+	for i, p := range [2]image.Rectangle{caret, c.anchor} {
+		if p.Dy() == 0 || ctx.hitAll(p.Min.X, p.Min.Y+p.Dy()/2) != s.owner {
 			continue
 		}
 
-		x, y := p.Xmin, p.Ymax
+		x, y := p.Min.X, p.Max.Y
 
 		if selected {
 			if (i == 0) == caretFirst {
@@ -315,46 +316,46 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 			}
 		}
 
-		x = core.ClampI(x, r, ctx.WinW-r)
+		x = scalar.ClampI(x, r, ctx.WinW-r)
 		y = min(y, ctx.WinH-2*r)
-		s.handles[i] = R(x-r, y, 2*r, 2*r)
+		s.handles[i] = Pixels(x-r, y, 2*r, 2*r)
 
 		color := rd.Theme.Cursor
-		rd.Fill(float32(p.Xmin), float32(p.Ymin), float32(max(1, r/5)), float32(p.H()), color)
+		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, r/5)), float32(p.Dy()), color)
 		rd.RoundBox(float32(x-r), float32(y), float32(2*r), float32(2*r), float32(r), CnrAll, RGBA(color))
 	}
 
 	menu := ctx.touch.State == TouchIdle || s.action != 0
-	if (selected || s.held) && s.handles[0].W() > 0 && menu {
+	if (selected || s.held) && s.handles[0].Dx() > 0 && menu {
 		t.drawMenu(ctx, rd, caret, c.anchor)
 	}
 }
 
-func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor Rect) {
+func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor image.Rectangle) {
 	labels := touchActions()
 	first := 0
 
-	if anchor.H() == 0 {
+	if anchor.Dy() == 0 {
 		first = 2
 		anchor = caret
 	}
 
-	h := core.IRound(40 * ctx.Scale())
+	h := scalar.IRound(40 * ctx.Scale())
 
 	width := 0
 	for _, label := range labels[first:] {
-		width += core.IRound(rd.TextWidth(string(label), false)) + h/2
+		width += scalar.IRound(rd.TextWidth(string(label), false)) + h/2
 	}
 
 	if width > ctx.WinW {
 		return
 	}
 
-	x := core.ClampI((caret.Xmin+anchor.Xmin-width)/2, 0, ctx.WinW-width)
-	y := min(caret.Ymin, anchor.Ymin) - h - h/4
+	x := scalar.ClampI((caret.Min.X+anchor.Min.X-width)/2, 0, ctx.WinW-width)
+	y := min(caret.Min.Y, anchor.Min.Y) - h - h/4
 
 	if y < 0 {
-		y = max(caret.Ymax, anchor.Ymax) + h*3/4
+		y = max(caret.Max.Y, anchor.Max.Y) + h*3/4
 	}
 
 	if y+h > ctx.WinH {
@@ -365,12 +366,12 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor Rec
 	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, RGBA(colors.Inner))
 
 	for i, label := range labels[first:] {
-		r := R(x, y, core.IRound(rd.TextWidth(string(label), false))+h/2, h)
+		r := Pixels(x, y, scalar.IRound(rd.TextWidth(string(label), false))+h/2, h)
 
 		t.selection.menu[first+i] = r
 		rd.TextInPad(r, string(label), colors.Text, AlignCenter, false, 0)
 
-		x = r.Xmax
+		x = r.Max.X
 	}
 }
 
@@ -382,11 +383,11 @@ func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
 	}
 
 	s := &t.selection
-	x, y := core.IRound(c.x), core.IRound(c.y)
+	x, y := scalar.IRound(c.x), scalar.IRound(c.y)
 
 	s.action = 0
 	for j, r := range s.menu {
-		if r.Inside(x, y) {
+		if image.Pt(x, y).In(r) {
 			s.action = j + 1
 			s.pressed = r
 		}
@@ -404,25 +405,25 @@ func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
 func (t *textInteraction) hitHandle(ctx *Context, x, y int) bool {
 	s := &t.selection
 	c := imeComp(s.owner)
-	best := core.IRound(22 * ctx.Scale())
+	best := scalar.IRound(22 * ctx.Scale())
 
 	best *= best
 
 	hit := false
 
 	for i, r := range s.handles {
-		if r.W() == 0 || y < r.Ymin-r.H()/4 {
+		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
 			continue
 		}
 
-		dx, dy := r.Xmin+r.W()/2-x, r.Ymin+r.H()/2-y
+		dx, dy := r.Min.X+r.Dx()/2-x, r.Min.Y+r.Dy()/2-y
 		if d := dx*dx + dy*dy; d <= best {
 			hit, best = true, d
-			s.reverse, s.collapsed = i == 1, c.anchor.H() == 0
+			s.reverse, s.collapsed = i == 1, c.anchor.Dy() == 0
 			s.dx, s.dy = c.CaretX-x, c.CaretY+c.CaretH/2-y
 
 			if s.reverse {
-				s.dx, s.dy = c.anchor.Xmin-x, c.anchor.Ymin+c.anchor.H()/2-y
+				s.dx, s.dy = c.anchor.Min.X-x, c.anchor.Min.Y+c.anchor.Dy()/2-y
 			}
 		}
 	}
@@ -450,7 +451,7 @@ func (t *textInteraction) move(ctx *Context, c *touchContact) int {
 			s.reverse = false
 		}
 
-		e := ctx.makeEvent(n, core.IRound(c.x)+s.dx, core.IRound(c.y)+s.dy, FromTouch|Button1)
+		e := ctx.makeEvent(n, scalar.IRound(c.x)+s.dx, scalar.IRound(c.y)+s.dy, FromTouch|Button1)
 		editor.Drag(&e)
 
 		if s.collapsed {
@@ -471,7 +472,7 @@ func (t *textInteraction) end(ctx *Context, c *touchContact, up bool) {
 
 	Invalidate(s.owner)
 
-	if !up || s.action == 0 || !s.pressed.Inside(core.IRound(c.x), core.IRound(c.y)) {
+	if !up || s.action == 0 || !image.Pt(scalar.IRound(c.x), scalar.IRound(c.y)).In(s.pressed) {
 		return
 	}
 

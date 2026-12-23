@@ -159,7 +159,7 @@ func TestContext_Render(t *testing.T) {
 
 		aWidth, aHeight := rasm.Natural(a.Root, a.RD)
 		bWidth, bHeight := rasm.Natural(b.Root, b.RD)
-		require.NotEqual(t, [2]int{aWidth, aHeight}, [2]int{bWidth, bHeight})
+		require.NotEqual(t, [2]float32{aWidth, aHeight}, [2]float32{bWidth, bHeight})
 		require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels())
 
 		b.SetScale(2)

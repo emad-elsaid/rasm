@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -129,18 +128,18 @@ func TestMenubar_Arrange(t *testing.T) {
 	ctx.Layout()
 
 	w, h := rasm.Natural(bar, rd)
-	p := core.IRound(0.2 * float32(rasm.Unit()))
+	p := 0.2 * rd.LayoutUnit()
 	fw, _ := rasm.Natural(file, rd)
 	ew, _ := rasm.Natural(edit, rd)
 	rw, _ := rasm.Natural(right, rd)
-	require.Equal(t, fw+ew+rw+2*p, w)
-	require.Equal(t, rasm.Unit()+2*p, h)
+	require.InDelta(t, fw+ew+rw+2*p, w, 0.0001)
+	require.InDelta(t, rd.LayoutUnit()+2*p, h, 0.0001)
 
-	rasm.Arrange(bar, 0, 0, 300, rasm.Unit()+2*p, rd)
-	require.Equal(t, p, file.X)
-	require.Equal(t, p+fw, edit.X)
-	require.Equal(t, 300-p-rw, right.X)
-	require.Equal(t, p, file.Y)
+	rasm.Arrange(bar, 0.25, 0.75, 300, h, rd)
+	require.InDelta(t, 0.25+p, file.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 0.25+p+fw, edit.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 300.25-p-rw, right.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 0.75+p, file.LayoutRect.Ymin, 0.0001)
 
 	r := coretest.Frame(rd, 300, 30)
 	bar.Draw(rd)

@@ -5,7 +5,7 @@ package popover
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
@@ -25,7 +25,7 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 
 	body := column.New(column.Opt{})
 
-	body.Spacing = core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+	body.Spacing = scalar.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	n.Add(body)
 	opt.Apply(n)
 	n.SetText(text)
@@ -63,10 +63,10 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves at least two units of width for the button.
-func (n *Popover) Measure(rd *rasm.Renderer) (int, int) {
-	unit := rasm.RendererOf(n).Unit()
+func (n *Popover) Measure(rd *rasm.Renderer) (float32, float32) {
+	unit := rd.LayoutUnit()
 
-	return max(int(rd.ContentWidth(n.Text, n.Icon, false))+2*unit, 2*unit), unit
+	return max(rd.ContentWidth(n.Text, n.Icon, false)+2*unit, 2*unit), unit
 }
 
 // Press toggles the popup containing the first child.
@@ -92,7 +92,7 @@ func (n *Popover) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints only the button, highlighting it while the popup is open.
 func (n *Popover) DrawTree(rd *rasm.Renderer) {
-	r := rasm.R(n.X, n.Y, n.W, n.H)
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return
 	}

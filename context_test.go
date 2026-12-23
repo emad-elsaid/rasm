@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestNewContext(t *testing.T) {
 	ctx.PointerX, ctx.PointerY = 12, 34
 	ctx.Popups = append(ctx.Popups, &Base{})
 	ctx.Anim = append(ctx.Anim, &Base{})
-	ctx.Dirty = append(ctx.Dirty, Rect{Xmin: 1, Ymin: 2, Xmax: 3, Ymax: 4})
+	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.InUndo = true
 
 	if ctx.PointerX != 12 || ctx.PointerY != 34 {
@@ -125,16 +126,16 @@ func TestContextAnimation_Forget(t *testing.T) {
 
 func TestContextDamage_Add(t *testing.T) {
 	ctx := &Context{Host: NoHost{}}
-	ctx.DirtyRect(Rect{Xmin: 1, Ymin: 2, Xmax: 5, Ymax: 6})
-	ctx.DirtyRect(Rect{Xmin: 4, Ymin: 4, Xmax: 8, Ymax: 9})
+	ctx.DirtyRect(image.Rect(1, 2, 5, 6))
+	ctx.DirtyRect(image.Rect(4, 4, 8, 9))
 
-	want := Rect{Xmin: 1, Ymin: 2, Xmax: 8, Ymax: 9}
+	want := image.Rect(1, 2, 8, 9)
 	if len(ctx.Dirty) != 1 || ctx.Dirty[0] != want {
 		t.Fatalf("overlapping damage should merge: got %#v, want %#v", ctx.Dirty, want)
 	}
 
 	ctx.FullDirty = true
-	ctx.DirtyRect(Rect{Xmin: 10, Ymin: 10, Xmax: 11, Ymax: 11})
+	ctx.DirtyRect(image.Rect(10, 10, 11, 11))
 
 	if len(ctx.Dirty) != 1 {
 		t.Fatal("full damage should suppress additional damage rectangles")
@@ -364,11 +365,11 @@ func TestContext_Free(t *testing.T) {
 
 		src := cache.source("nowhere.png")
 		require.NotNil(t, src)
-		imageNoteWaiter(ctx, "nowhere.png", R(0, 0, 4, 4))
+		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4))
 		require.NotEmpty(t, src.waiters)
 
 		player := &TimedImage{}
-		imageNoteTimed(ctx, player, R(0, 0, 4, 4))
+		imageNoteTimed(ctx, player, Pixels(0, 0, 4, 4))
 		ctx.Free()
 
 		require.Empty(t, src.waiters)
@@ -406,7 +407,7 @@ func TestContext_QueueImageDamage(t *testing.T) {
 		defer close(done)
 
 		for j := range 1000 {
-			ctx.queueImageDamage(R(j, 0, 1, 1))
+			ctx.queueImageDamage(Pixels(j, 0, 1, 1))
 		}
 	}()
 
@@ -421,12 +422,12 @@ func TestContext_QueueImageDamage(t *testing.T) {
 
 	all := ctx.Dirty[0]
 	for _, r := range ctx.Dirty {
-		all = rectUnion(all, r)
+		all = all.Union(r)
 	}
 
-	require.Equal(t, R(0, 0, 1000, 1), all)
+	require.Equal(t, Pixels(0, 0, 1000, 1), all)
 	ctx.Free()
-	ctx.queueImageDamage(R(0, 0, 1, 1))
+	ctx.queueImageDamage(Pixels(0, 0, 1, 1))
 	require.Empty(t, ctx.pending)
 }
 
@@ -435,24 +436,24 @@ func TestContext_DirtyRect(t *testing.T) {
 
 	ctx.FullDirty = false
 	ctx.Dirty = nil
-	ctx.DirtyRect(R(0, 0, 10, 10))
-	ctx.DirtyRect(R(8, 8, 20, 10)) // overlaps the first: merged
+	ctx.DirtyRect(Pixels(0, 0, 10, 10))
+	ctx.DirtyRect(Pixels(8, 8, 20, 10)) // overlaps the first: merged
 	require.Len(t, ctx.Dirty, 1)
-	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
+	require.Equal(t, Pixels(0, 0, 28, 18), ctx.Dirty[0])
 
 	ctx.Dirty = nil
 	for i := range 64 {
-		ctx.DirtyRect(R(i*20, 0, 5, 5))
-		ctx.queueImageDamage(R(i*20, 20, 5, 5))
+		ctx.DirtyRect(Pixels(i*20, 0, 5, 5))
+		ctx.queueImageDamage(Pixels(i*20, 20, 5, 5))
 	}
 
 	ctx.flushImageDamage()
 	require.Len(t, ctx.Dirty, 128)
 
-	ctx.Dirty = append(ctx.Dirty, ctx.Dirty[0], R(5, 0, 3, 5))
+	ctx.Dirty = append(ctx.Dirty, ctx.Dirty[0], Pixels(5, 0, 3, 5))
 	ctx.compact()
 	require.Len(t, ctx.Dirty, 128)
-	require.Equal(t, R(0, 0, 8, 5), ctx.Dirty[0])
+	require.Equal(t, Pixels(0, 0, 8, 5), ctx.Dirty[0])
 }
 
 func TestDamageMargin(t *testing.T) {
@@ -528,18 +529,18 @@ func TestContext_ScrollerRects(t *testing.T) {
 	ctx := NewContext(nil)
 	defer ctx.Free()
 
-	area := R(0, 0, 200, 100)
+	area := Pixels(0, 0, 200, 100)
 	track, thumb := ctx.ScrollerRects(area, 0, 400, 255)
-	require.Equal(t, R(187, 0, 11, 100), track)
-	require.Equal(t, R(187, 0, 11, 30), thumb)
+	require.Equal(t, Pixels(187, 0, 11, 100), track)
+	require.Equal(t, Pixels(187, 0, 11, 30), thumb)
 
 	// at the end the thumb is pinned inside the track
 	_, thumb = ctx.ScrollerRects(area, 300, 400, 255)
-	require.Equal(t, R(187, 70, 11, 30), thumb)
+	require.Equal(t, Pixels(187, 70, 11, 30), thumb)
 
 	// a faint scrollbar is narrower
 	track, _ = ctx.ScrollerRects(area, 0, 400, 0)
-	require.Equal(t, 7, track.W())
+	require.Equal(t, 7, track.Dx())
 }
 
 func TestContext_RegionScrollUpdateAlpha(t *testing.T) {

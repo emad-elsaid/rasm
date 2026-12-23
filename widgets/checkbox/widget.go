@@ -5,7 +5,7 @@ package checkbox
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Checkbox shows a boolean value beside an optional label.
@@ -29,13 +29,13 @@ func New(label string, value bool, o Opt) *Checkbox {
 }
 
 // Measure reserves 0.7 units for an unlabeled box.
-func (b *Checkbox) Measure(rd *rasm.Renderer) (int, int) {
-	w := core.IRound(0.7 * float32(rd.Unit())) // the box alone
+func (b *Checkbox) Measure(rd *rasm.Renderer) (float32, float32) {
+	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label != "" {
-		w = rd.Unit() + int(rd.TextWidth(b.Label, false)) + rd.Pad()
+		w = rd.LayoutUnit() + rd.TextWidth(b.Label, false) + rd.LayoutPad()
 	}
 
-	return w, rd.Unit()
+	return w, rd.LayoutUnit()
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
@@ -48,7 +48,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Option, st)
-	check := rd.Tween("check", float32(core.OnOff(b.Value != 0)), rd.Theme.Motion.Selection)
+	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	rd.WidgetCheck(&w, &r, st, check)
 	// The checkbox already reserved space for the label.
 	rd.TextInPad(r, b.Label, w.Text, rasm.AlignLeft, false, 0)
@@ -74,10 +74,10 @@ type Boolean struct {
 func (n *Boolean) Configure(value bool, o Opt) {
 	owner := n.OwnerBase()
 	o.Apply(owner)
-	n.SetValueInitial(core.OnOff(value))
+	n.SetValueInitial(scalar.Btof(value))
 
 	if o.Default != nil {
-		n.SetDefault(core.OnOff(*o.Default))
+		n.SetDefault(scalar.Btof(*o.Default))
 	}
 
 	if o.OnChange != nil {
@@ -154,7 +154,7 @@ func (b *Boolean) Press(e *rasm.InputEvent) int {
 	b.Activate()
 
 	if ctx := owner.Ctx(); ctx != nil {
-		ctx.StartDragToggle(rasm.DragGroupToggle, core.Btoi(b.Value != 0))
+		ctx.StartDragToggle(rasm.DragGroupToggle, scalar.Btoi(b.Value != 0))
 	}
 
 	return 1
@@ -174,5 +174,5 @@ func (b *Boolean) Release(e *rasm.InputEvent) int {
 
 // Activate flips the current boolean value.
 func (b *Boolean) Activate() {
-	b.SetValue(core.Btof(b.Value == 0))
+	b.SetValue(scalar.Btof(b.Value == 0))
 }

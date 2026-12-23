@@ -56,21 +56,21 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	require.NotZero(t, icon.Icon)
 
 	w, h := rasm.Natural(icon, rd)
-	require.Equal(t, rd.Unit(), w)
-	require.Equal(t, w, h)
+	require.InDelta(t, rd.Unit(), w, 0)
+	require.InDelta(t, w, h, 0)
 }
 
 func TestButton_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	b := New("Hi", Opt{})
 	w, h := rasm.Natural(b, rd)
-	require.Equal(t, rd.Unit(), h)
-	require.GreaterOrEqual(t, w, 3*rd.Unit())
+	require.InDelta(t, rd.Unit(), h, 0)
+	require.GreaterOrEqual(t, w, float32(3*rd.Unit()))
 
 	empty := New("", Opt{})
 
 	w, _ = rasm.Natural(empty, rd)
-	require.Equal(t, rd.Unit(), w)
+	require.InDelta(t, rd.Unit(), w, 0)
 }
 
 func TestButton_Draw(t *testing.T) {

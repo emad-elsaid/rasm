@@ -4,8 +4,9 @@
 package lamp
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 )
 
 // #region lamp-state
@@ -42,8 +43,8 @@ func (*Lamp) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves six by seven UI units.
-func (*Lamp) Measure(rd *rasm.Renderer) (int, int) {
-	unit := rd.Unit()
+func (*Lamp) Measure(rd *rasm.Renderer) (float32, float32) {
+	unit := rd.LayoutUnit()
 
 	return 6 * unit, 7 * unit
 }
@@ -118,15 +119,15 @@ func (l *Lamp) Draw(rd *rasm.Renderer) {
 // #endregion lamp-draw
 
 func lampColor(degrees, low, high float32) [4]float32 {
-	h := degrees / 60
-	channel := func(v float32) float32 {
-		return low + (high-low)*core.ClampF(v, 0, 1)
+	h := float64(degrees / 60)
+	channel := func(v float64) float32 {
+		return low + (high-low)*float32(min(max(v, 0), 1))
 	}
 
 	return [4]float32{
-		channel(core.FAbs(h-3) - 1),
-		channel(2 - core.FAbs(h-2)),
-		channel(2 - core.FAbs(h-4)),
+		channel(math.Abs(h-3) - 1),
+		channel(2 - math.Abs(h-2)),
+		channel(2 - math.Abs(h-4)),
 		1,
 	}
 }

@@ -5,11 +5,13 @@ package xypad
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/internal/expr"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // XYPad maps increasing X rightward and increasing Y upward.
@@ -123,8 +125,8 @@ func (w *XYPad) ToText() (string, bool) {
 // FromText accepts an X,Y pair of numeric expressions.
 func (w *XYPad) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
-	x, xok := core.EvalNumber(a)
-	y, yok := core.EvalNumber(b)
+	x, xok := expr.EvalNumber(a)
+	y, yok := expr.EvalNumber(b)
 
 	if !ok || !xok || !yok {
 		return false
@@ -158,7 +160,7 @@ func (w *XYPad) Key(e *rasm.InputEvent) int {
 		w.yActive = rasm.KeysymIs(e.Keysym, "Down")
 		w.StepBy(-1)
 	default:
-		return core.Btoi(rasm.ValueKey(w, e))
+		return scalar.Btoi(rasm.ValueKey(w, e))
 	}
 
 	w.Invalidate()
@@ -185,8 +187,8 @@ func (w *XYPad) Drag(e *rasm.InputEvent) int {
 	}
 
 	r := w.plot(rasm.RendererOf(w))
-	x := float64(e.X-r.Xmin) / float64(max(1, r.W()))
-	y := float64(r.Ymax-e.Y) / float64(max(1, r.H()))
+	x := float64(e.X-r.Min.X) / float64(max(1, r.Dx()))
+	y := float64(r.Max.Y-e.Y) / float64(max(1, r.Dy()))
 	w.SetValues(w.horizontal.at(x), w.vertical.at(y))
 
 	return 1
@@ -212,16 +214,16 @@ func (w *XYPad) Cancel() {
 }
 
 // Measure reserves a square plot and a readout row.
-func (*XYPad) Measure(rd *rasm.Renderer) (int, int) {
-	return 9 * rd.Unit(), 10 * rd.Unit()
+func (*XYPad) Measure(rd *rasm.Renderer) (float32, float32) {
+	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
 // Draw paints a quarter grid, guides and the current point.
 func (w *XYPad) Draw(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := w.plot(rd)
-	x0, y0 := float32(r.Xmin), float32(r.Ymin)
-	x1, y1 := float32(r.Xmax), float32(r.Ymax)
+	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
+	x1, y1 := float32(r.Max.X), float32(r.Max.Y)
 	width, height := x1-x0, y1-y0
 	rd.RoundBox(x0, y0, width, height, rd.Px()*3, rasm.CnrAll, rasm.RGBA(c.Inner))
 
@@ -240,26 +242,26 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 
 	caption := rasm.NodeRect(w)
 
-	caption.Ymin = caption.Ymax - min(w.H/3, rd.Unit())
+	caption.Min.Y = caption.Max.Y - min(w.H/3, rd.Unit())
 
 	value := w.Display()
 	rd.TextIn(caption, value, c.Text, rasm.AlignRight, false)
 
-	caption.Xmax -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
-	if caption.W() > 0 {
+	caption.Max.X -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
+	if caption.Dx() > 0 {
 		rd.TextIn(caption, w.Label, c.Text, rasm.AlignLeft, false)
 	}
 }
 
-func (w *XYPad) plot(rd *rasm.Renderer) rasm.Rect {
+func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
 	r := rasm.NodeRect(w)
 
-	r.Ymax -= min(w.H/3, rd.Unit())
+	r.Max.Y -= min(w.H/3, rd.Unit())
 
-	pad := min(r.W()/4, r.H()/4, rd.Unit()/3)
+	pad := min(r.Dx()/4, r.Dy()/4, rd.Unit()/3)
 
-	r.Xmin, r.Xmax = r.Xmin+pad, r.Xmax-pad
-	r.Ymin, r.Ymax = r.Ymin+pad, r.Ymax-pad
+	r.Min.X, r.Max.X = r.Min.X+pad, r.Max.X-pad
+	r.Min.Y, r.Max.Y = r.Min.Y+pad, r.Max.Y-pad
 
 	return r
 }

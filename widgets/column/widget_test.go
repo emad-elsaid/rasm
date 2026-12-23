@@ -20,6 +20,21 @@ import (
 )
 
 func TestColumn_Arrange(t *testing.T) {
+	t.Run("FractionalFill", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		a, b := New(Opt{}), New(Opt{})
+		a.SetFill(true)
+		b.SetFill(true)
+
+		col := New(Opt{Spacing: new(0)}, a, b)
+
+		rasm.Arrange(col, 1.5, 0.25, 100.5, 51.5, rd)
+		require.Equal(t, rasm.R(1.5, 0.25, 100.5, 25.75), a.LayoutRect)
+		require.InDelta(t, a.LayoutRect.Ymax, b.LayoutRect.Ymin, 0)
+		require.InDelta(t, col.LayoutRect.Ymax, b.LayoutRect.Ymax, 0)
+		require.Equal(t, a.Y+a.H, b.Y)
+	})
+
 	t.Run("ColumnLayout", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		col := New(Opt{})
@@ -36,9 +51,7 @@ func TestColumn_Arrange(t *testing.T) {
 		require.GreaterOrEqual(t, h, ha+hb+2)
 
 		// arrangement places children top to bottom at full width
-		col.X, col.Y = 0, 0
-		col.W, col.H = 200, h
-		col.Arrange(rd)
+		rasm.Arrange(col, 0, 0, 200, h, rd)
 		require.Equal(t, 0, a.X)
 		require.Equal(t, b.Y, a.Y+a.H+2)
 		require.Equal(t, 200, a.W)
@@ -66,13 +79,11 @@ func TestColumn_Arrange(t *testing.T) {
 		_, nh := rasm.Natural(plain, rd)
 		_, fh := rasm.Natural(filler, rd) // an empty column is one unit tall
 
-		col.X, col.Y = 0, 0
-		col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
-		col.Arrange(rd)
+		rasm.Arrange(col, 0, 0, 100, fh+nh+100, rd)
 
-		spare := 100 - 2                          // minus the one inter-child gap
+		spare := float32(100 - 2)                 // minus the one inter-child gap
 		require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
-		require.Equal(t, nh, plain.H)
+		require.InDelta(t, nh, plain.LayoutRect.H(), 0)
 	})
 
 	t.Run("RenderSmoke", func(t *testing.T) {
@@ -93,7 +104,7 @@ func TestColumn_Arrange(t *testing.T) {
 		w, h := rasm.Natural(root, rd)
 		rasm.Arrange(root, 0, 0, w, h, rd)
 
-		root.Shown = rasm.R(0, 0, w, h)
+		root.Shown = root.LayoutRect.Snap()
 		rasm.DrawTree(root, rd)
 
 		lit := 0

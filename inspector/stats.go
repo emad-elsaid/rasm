@@ -3,14 +3,13 @@
 package inspector
 
 import (
+	"image"
 	"time"
-
-	"github.com/emad-elsaid/rasm"
 )
 
 // Stats describes one render pass; elapsed time ends at raster submission.
 type Stats struct {
 	Elapsed, Layout, Paint, Submit time.Duration
 	Layouts, Draws, Pixels         int
-	Regions                        []rasm.Rect
+	Regions                        []image.Rectangle
 }

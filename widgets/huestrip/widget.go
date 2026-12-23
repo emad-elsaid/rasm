@@ -5,13 +5,18 @@ package huestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // HueStrip selects hue along the horizontal axis of the square picker.
 type HueStrip struct {
 	rasm.Base
+	Control
+}
+
+// Control shares picker state, wheel input and cursor painting across HSV controls.
+type Control struct {
 	Picker Picker
 }
 
@@ -43,7 +48,7 @@ func (n *HueStrip) Drag(e *rasm.InputEvent) int {
 	}
 
 	hsv := p.HSV()
-	h := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+	h := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 	p.SetHSV(h, hsv[1], hsv[2])
 
 	return 1
@@ -60,15 +65,15 @@ func (n *HueStrip) Draw(rd *rasm.Renderer) {
 	seg := float32(n.W) / 6
 
 	for i := range 6 {
-		a := HSVRGBA(float32(i)/6, 1)
-		b := HSVRGBA(float32(i+1)/6, 1)
-		x0 := core.IRound(float32(n.X) + float32(i)*seg)
-		x1 := core.IRound(float32(n.X) + float32(i+1)*seg)
+		a := colorfield.HSVRGBA(float32(i)/6, 1)
+		b := colorfield.HSVRGBA(float32(i+1)/6, 1)
+		x0 := scalar.IRound(float32(n.X) + float32(i)*seg)
+		x1 := scalar.IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
 
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, float32(n.X)+hsv[0]*float32(n.W),
+	n.DrawCursor(rd, n.Pressed(), float32(n.X)+hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5)
 }
 
@@ -79,7 +84,7 @@ type Picker interface {
 }
 
 // Wheel adjusts HSV value by 0.05 per notch.
-func (part *HueStrip) Wheel(e *rasm.InputEvent) int {
+func (part *Control) Wheel(e *rasm.InputEvent) int {
 	p := part.Picker
 	if p == nil {
 		return 0
@@ -92,13 +97,13 @@ func (part *HueStrip) Wheel(e *rasm.InputEvent) int {
 }
 
 // DrawCursor marks the selection with a disc of the current color.
-func (part *HueStrip) DrawCursor(rd *rasm.Renderer, x, y float32) {
+func (part *Control) DrawCursor(rd *rasm.Renderer, pressed bool, x, y float32) {
 	// The disc shows the current color and its outline follows the value.
 	hsv := part.Picker.HSV()
-	r, g, b := HSVToRGB(hsv[0], hsv[1], hsv[2])
+	r, g, b := colorfield.RGB(hsv[0], hsv[1], hsv[2])
 	radius := ((12.0 * rd.Scale()) + rd.Px()) * 0.5
 
-	if part.Pressed() {
+	if pressed {
 		radius = ((20.0 * rd.Scale()) + rd.Px()) * 0.5
 	}
 
@@ -115,42 +120,4 @@ func (part *HueStrip) DrawCursor(rd *rasm.Renderer, x, y float32) {
 // Info requests the crosshair used by interactive picker controls.
 func Info(name string) rasm.Metadata {
 	return rasm.Metadata{Name: name, Flags: rasm.ClsInteractive, Cursor: rasm.CursorCrosshair}
-}
-
-// HSVToRGB converts HSV to RGB with hue in turns and no automatic wrapping.
-func HSVToRGB(h, s, v float32) (r, g, b float32) {
-	return colorfield.RGB(h, s, v)
-}
-
-// RGBToHSV converts RGB to HSV with hue in turns.
-func RGBToHSV(r, g, b float32) (h, s, v float32) {
-	k := float32(0)
-
-	if g < b {
-		g, b = b, g
-		k = -1
-	}
-
-	minGB := b
-
-	if r < g {
-		r, g = g, r
-		k = -2.0/6.0 - k
-		minGB = min(g, b)
-	}
-
-	chroma := r - minGB
-
-	h = core.FAbs(k + (g-b)/(6*chroma+1e-20))
-	s = chroma / (r + 1e-20)
-	v = r
-
-	return h, s, v
-}
-
-// HSVRGBA wraps the hue and returns an opaque color at full brightness.
-func HSVRGBA(h, s float32) [4]float32 {
-	r, g, b := HSVToRGB(h-core.FloorF(h), s, 1)
-
-	return [4]float32{r, g, b, 1}
 }
