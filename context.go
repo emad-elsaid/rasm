@@ -86,7 +86,7 @@ type contextInput struct {
 	lastClickX, lastClickY   int
 	KeyHeld                  string
 	keyTaken                 bool
-	keys                     []keyBinding
+	keys                     []*keyBinding
 	WinW, WinH               int
 	ScrollPhase              int
 
@@ -790,11 +790,18 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 	}
 }
 
-// Bind registers a shortcut such as "ctrl+s" to dispatch a call event to ref.
-func (ctx *Context) Bind(combo string, ref any) {
+// Bind dispatches a call event for a shortcut and returns a function that removes this binding.
+func (ctx *Context) Bind(combo string, ref any) func() {
 	mods, keysym := input.ParseCombo(combo)
+	key := &keyBinding{Mods: mods, Keysym: keysym, Ref: ref}
 
-	ctx.keys = append(ctx.keys, keyBinding{Mods: mods, Keysym: keysym, Ref: ref})
+	ctx.keys = append(ctx.keys, key)
+
+	return func() {
+		if i := slices.Index(ctx.keys, key); i >= 0 {
+			ctx.keys = slices.Delete(ctx.keys, i, i+1)
+		}
+	}
 }
 
 // InspectAt picks the deepest visible node, including noninteractive labels and containers.
@@ -2832,9 +2839,9 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 		}
 	}
 
-	for i := range ctx.keys {
-		if keyModsMatch(mods, &ctx.keys[i]) && input.KeysymIs(e.Keysym, ctx.keys[i].Keysym) {
-			ctx.Emit(nil, EvCall, ctx.keys[i].Ref, 0, 0)
+	for _, key := range ctx.keys {
+		if keyModsMatch(mods, key) && input.KeysymIs(e.Keysym, key.Keysym) {
+			ctx.Emit(nil, EvCall, key.Ref, 0, 0)
 
 			return 1
 		}

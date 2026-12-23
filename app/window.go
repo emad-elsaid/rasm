@@ -116,13 +116,13 @@ func (a *Window) Add(children ...rasm.Widget) rasm.Widget {
 	return a.Root
 }
 
-// Bind registers a window hotkey, for example Bind("ctrl+s", save).
-func (a *Window) Bind(combo string, fn func()) {
+// Bind registers a window hotkey and returns a function that removes it.
+func (a *Window) Bind(combo string, fn func()) func() {
 	if a == nil || a.Ctx == nil || fn == nil {
-		return
+		return func() {}
 	}
 
-	a.Ctx.Bind(combo, fn)
+	return a.Ctx.Bind(combo, fn)
 }
 
 // Cursor is the pointer shape the toolkit asks for (an input.Cursor* id).

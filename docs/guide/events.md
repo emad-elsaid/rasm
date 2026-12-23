@@ -145,6 +145,11 @@ every event before dispatch.
 
 ## Binding
 
+`unbind := window.Bind("ctrl+s", save)` registers a window shortcut. Call
+`unbind()` when the shortcut is no longer needed. If several bindings match,
+the first one still registered wins. `ctx.Bind` returns the same kind of
+cleanup function for shortcuts that dispatch a `rasm.CallEvent`.
+
 `menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and
 window coordinates. Widgets with explicit actions can send a `menu.Request`
