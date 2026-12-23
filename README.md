@@ -10,8 +10,6 @@ The same widget tree can run in a desktop window, in a browser or in a headless 
 
 ![Rasm showcase with connected nodes, a color ramp, a curve editor, a normal ball and a histogram](docs/public/showcase.png)
 
-Run `go run ./cmd/showcase -tab 6` from a clone to try these editors.
-
 **License for application developers:** Rasm derives from Blender through [BUI](https://github.com/ppmpreetham/BUI)
 and inherits the GNU GPL. Rasm uses [GPL-3.0-or-later](LICENSE).
 If you distribute an application linked with Rasm, you must distribute the combined work under the GPL
@@ -47,8 +45,29 @@ func main() {
 }
 ```
 
-Constructors return concrete widget pointers. Containers accept any `rasm.Widget`.
+The window shows a greeting and a button. Press **Click me** to print `clicked` in your terminal.
 On macOS, open windows from `main`.
+
+## Examples
+
+Run these commands from the repository root. Follow the example names to read the Go source.
+
+| Example | Run | Try it |
+| --- | --- | --- |
+| [Widget showcase](cmd/showcase) | `go run ./cmd/showcase -tab 6` | Open the editors pictured above. Drag a color stop or add a point to the curve. |
+| [To-do list](docs/examples/todo/main.go) | `go run ./docs/examples/todo` | Add a task and mark it complete to see the completion count change. |
+| [Streaming chat](docs/examples/chat) | `go run ./docs/examples/chat` | Send `/long`, then press **Stop** mid-response. The replies are simulated locally. |
+| [Text editor](docs/examples/editor/main.go) | `go run ./docs/examples/editor README.md go.mod` | Open two files side by side and drag the divider to resize the panes. |
+
+## Documentation
+
+Start with [Build a to-do app](docs/guide/first-app.md). It takes you from an empty Go module
+to a working task list, then shows how to test a button click without opening a window.
+
+- **Arrange controls:** [Layout](docs/guide/layout.md#sizing-rules) explains how to keep a button at its natural width while a text field fills the rest of a row.
+- **Connect controls:** [Events](docs/guide/events.md#silent-and-notifying-setters) shows how to update a value with or without firing `OnChange`.
+- **Build a custom widget:** [Lamp](docs/guide/custom-components.md#lamp-a-minimal-custom-widget) shows how to draw a control and handle clicks. [Fireball](docs/guide/custom-components.md#fireball) shows how to display pixels from your own renderer.
+- **Debug a layout:** Press **Ctrl+Shift+I** in the desktop showcase to [inspect the widget tree](docs/guide/architecture.md#inspect-a-frame).
 
 ## Platforms and rendering
 
@@ -59,37 +78,10 @@ On macOS, open windows from `main`.
 | macOS | AppKit | Metal, software |
 | Windows 10 (1703+) | Win32 | Direct3D 11, software |
 | Browser | WebAssembly and canvas | WebGL, software |
-| Android ARM64 (experimental) | NativeActivity | Software |
+| Android ARM64 | NativeActivity | Software |
 | Headless tests | No display | Software |
 
 See [hosts and renderer selection](docs/guide/hosts.md) and [headless testing](docs/guide/testing.md).
-
-## Examples
-
-For animation, import [`anim`](anim) directly. Nodes implement
-`anim.PlaybackTarget`, so you can pass them to `anim.Tween` without an adapter.
-See [Animations](docs/guide/theming.md#animations) for a working example.
-
-Run `go run ./docs/examples/chat` for a [streaming chat demo](docs/guide/chat.md)
-with a simulated provider, Markdown responses and a searchable command palette.
-
-## Documentation
-
-The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
-events, data views, node editor, screens, theming and testing.
-
-New to the library? Follow the [step-by-step to-do app tutorial](docs/guide/first-app.md).
-It builds a complete app and explains the tree, callbacks, state and rendering.
-Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
-Run `go run ./cmd/showcase` and press Ctrl+Shift+I to [inspect the running window](docs/guide/architecture.md#inspect-a-frame).
-Open **Creative** (`go run ./cmd/showcase -tab 14`) for linked animation editors, transform tools, multi-object properties and image scopes.
-Open **Workspace** (`go run ./cmd/showcase -tab 15`) for code review, task logs, virtual history and a viewport fallback.
-
-Run the [text editor](docs/examples/editor) with `go run ./docs/examples/editor`
-or pass two file paths to open them side by side. Use **Ctrl+N**, **Ctrl+O**, **Ctrl+S**
-and **Ctrl+Shift+S** for New, Open, Save and Save As. Split or join areas
-with the icons on the right of each header. Click the filename to switch
-documents, including drafts from joined areas.
 
 ## Status
 

@@ -4,7 +4,7 @@ Package a Go app as `hello.apk` and run it on an ARM64 device.
 Rasm uses Android's `NativeActivity` and renders one window in software.
 You don't need Gradle, the Android Native Development Kit, or cgo.
 
-Android support is experimental. Use Go 1.27.5 because the startup code
+Use Go 1.27.5 because the startup code
 depends on the Go runtime and linker layout. For an overview of the
 startup sequence, see [How the Android demo works](https://github.com/emad-elsaid/rasm/tree/main/cmd/androiddemo#how-it-works).
 

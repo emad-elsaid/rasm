@@ -11,7 +11,7 @@ factory selects the host. `rasm` itself imports no platform package.
 | Win32 | `host/win32` | Windows 10 1703 or later | Direct3D 11 via the DirectX Graphics Infrastructure (DXGI) or software via `StretchDIBits` in the Graphics Device Interface (GDI) |
 | Wayland | `host/wayland` | Linux, not js | Software via `wl_shm` buffers or Vulkan via zero-copy dmabuf with a readback fallback |
 | Browser | `host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
-| Experimental Android | `host/android` | `android && arm64` | `NativeActivity` and software buffers with red, green, blue, and alpha channels in that order |
+| Android | `host/android` | `android && arm64` | `NativeActivity` and software buffers with red, green, blue, and alpha channels in that order |
 | Headless | `rasm.NewHeadlessSurface` | any | keeps the last raster |
 
 ## Choosing a host
@@ -75,7 +75,7 @@ or a goroutine. If opening fails, `Run` returns the error.
 - `a.RunFor(d)` returns after a positive timeout and leaves open windows intact.
 
 The browser creates a separate canvas for each additional window. The
-experimental Android host supports one window per activity.
+Android host supports one window per activity.
 See [Build for Android](/guide/android) to package and run your app.
 
 ### Choosing a window factory

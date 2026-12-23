@@ -65,7 +65,7 @@ another frame, and the same process and one Go startup across Home, resume,
 Back, destruction and recreation. It expects Android to retain the background
 process. Tested on a physical Samsung SM-S942B running Android 17 with Go 1.27.5.
 
-The bootstrap is experimental. It depends on private runtime symbols
+The bootstrap depends on private runtime symbols
 (`-checklinkname=0`), linker layout and assembly ABI. It bypasses normal shared
 library signal initialization. Signal handling, thread-local storage, runtime
 shutdown and compatibility with other Go releases need separate validation.

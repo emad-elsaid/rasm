@@ -34,7 +34,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Text interaction: `Context.IME` synchronizes the focused editor with the host. `Context.Clipboard` handles clipboard access. The private `textInteraction` owns selection controls and edit menus. `TextEdit` handles single-line pointer input and painting, and `ImeComp` draws composition marks.
 - Attachments: `rasm.ImageClipboard` is an optional host capability. `Context.DropFiles` routes local paths from the hit widget to ancestor `FileDropHandler` implementations.
 - Streaming: the [chat example](docs/guide/chat.md) owns message data and passes immutable text through a bounded channel. Only the UI loop updates the virtual list and its visible documents.
-- Android: `host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](cmd/androiddemo/README.md) uses `host/android/export` to package the experimental bootstrap.
+- Android: `host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](cmd/androiddemo/README.md) uses `host/android/export` to package the bootstrap.
 - [External renderers](docs/guide/external-renderers.md): `widgets/viewport` manages the target, clipping and device lifetime. Renderers borrow native commands and own intermediate resources. Rasm owns submission and composition.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)
 
