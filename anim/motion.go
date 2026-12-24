@@ -49,7 +49,7 @@ type Motion struct {
 	timeline, call, paused, reversed, yoyo bool
 	rendered, started, killed              bool
 	olinked, open, rendering               bool
-	suspended                              bool
+	suspended, reclaim                     bool
 	refs                                   int
 	stamp                                  uint32
 	edits                                  uint32
@@ -64,9 +64,7 @@ type Motion struct {
 	parent                                 *Motion
 	obj                                    any
 	key                                    any
-	origin                                 float64
-	sample                                 func(float64) float64
-	write                                  func(*Motion, time.Duration, bool)
+	track                                  sampler
 	ph                                     *physics
 	essential                              bool
 	on                                     MotionFn
@@ -83,6 +81,21 @@ type Motion struct {
 
 type visibility interface {
 	AnimationVisible() bool
+}
+
+type sampler interface {
+	sample(float64) float64
+	write(*Motion, time.Duration, bool)
+}
+
+func releaseDrivers(m *Motion) {
+	dropDriver(m)
+
+	m.reclaim = m.key != nil
+
+	for c := m.first; c != nil; c = c.next {
+		releaseDrivers(c)
+	}
 }
 
 func dropDriver(m *Motion) {
@@ -289,15 +302,15 @@ func motionEmit(m *Motion, ev int) {
 }
 
 func renderTween(m *Motion, it time.Duration, force bool) {
-	if m.write == nil || m.killed {
+	if m.track == nil || m.killed {
 		return
 	}
 
-	if it > 0 && !m.essential && m.player.ReducedMotion() {
+	if m.started && !m.essential && m.player.ReducedMotion() {
 		it = m.dur
 	}
 
-	m.write(m, it, force)
+	m.track.write(m, it, force)
 }
 
 // renderChild is one child of a timeline at the timeline's time it.
@@ -357,7 +370,11 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 
 // renderMotion renders m at total time elapsed (clamped); force renders even when elapsed is unchanged.
 func renderMotion(m *Motion, elapsed time.Duration, force bool) {
-	if elapsed < 0 && !m.rendered && !force {
+	if m.reclaim && (elapsed >= 0 || force) {
+		m.claim(false)
+	}
+
+	if m.killed || (elapsed < 0 && !m.rendered && !force) {
 		return
 	}
 
@@ -369,11 +386,7 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 		return
 	}
 
-	var prev time.Duration
-
-	if m.rendered {
-		prev = m.t
-	}
+	prev := m.t
 
 	it, iter := m.iterationTime(elapsed)
 	prevIter := iter
@@ -773,7 +786,7 @@ func ensurePlaced(m *Motion) {
 	}
 
 	if m.key != nil {
-		m.claim(m.key, OverwriteAuto)
+		m.claim(false)
 
 		if m.killed || m.parent != nil {
 			return
@@ -827,7 +840,7 @@ func (tl *Motion) Add(child *Motion, pos string) time.Duration {
 	return at
 }
 
-// Label names a timeline position and returns its time or -1 for a different player or invalid position.
+// Label names a timeline position and returns its time or -1 for an invalid position.
 func (tl *Motion) Label(name, pos string) time.Duration {
 	if tl == nil || name == "" || !tl.timeline {
 		return 0
@@ -1086,7 +1099,11 @@ func (m *Motion) TimeScale() float64 {
 
 // Velocity returns the current rate of change in units per second.
 func (m *Motion) Velocity() float32 {
-	if !m.Active() || m.suspended || m.write == nil || m.dur <= 0 {
+	if !m.Active() || m.suspended || m.track == nil || m.dur <= 0 {
+		return 0
+	}
+
+	if !m.essential && m.player.ReducedMotion() {
 		return 0
 	}
 
@@ -1112,44 +1129,39 @@ func (m *Motion) Velocity() float32 {
 	h := time.Second / 240
 	a, b := max(0, it-h), min(m.dur, addTime(it, h))
 
-	return float32((m.valueAt(b) - m.valueAt(a)) / (b - a).Seconds() * speed)
+	start := m.track.sample(float64(a) / float64(m.dur))
+	end := m.track.sample(float64(b) / float64(m.dur))
+
+	return float32((end - start) / (b - a).Seconds() * speed)
 }
 
-func (m *Motion) claim(key any, overwrite int) float32 {
-	if key == nil || overwrite == OverwriteNone {
+func (m *Motion) claim(inherit bool) float32 {
+	if m.killed || m.key == nil {
 		return 0
 	}
 
-	old := m.player.drivers[key]
+	old := m.player.drivers[m.key]
 
-	m.key = key
-	m.player.drivers[key] = m
+	m.reclaim = false
+	m.player.drivers[m.key] = m
 
 	if old == nil || old == m {
 		return 0
 	}
 
-	velocity := old.Velocity()
 	old.Retain()
+
+	var velocity float32
+
+	if inherit {
+		velocity = old.Velocity()
+	}
+
 	motionEmit(old, EvMotionInterrupt)
 	old.Cancel()
 	old.Release()
 
 	return velocity
-}
-
-func (m *Motion) valueAt(it time.Duration) float64 {
-	if m.ph != nil {
-		pos, _ := m.ph.eval(it)
-
-		return m.origin + float64(pos)
-	}
-
-	if m.dur == 0 {
-		return m.sample(1)
-	}
-
-	return m.sample(float64(it) / float64(m.dur))
 }
 
 // iterationTime is the iteration and the time in it for a total time.

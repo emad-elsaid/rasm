@@ -4,6 +4,7 @@ package anim
 
 import (
 	"math"
+	"math/bits"
 	"slices"
 	"sort"
 	"time"
@@ -24,19 +25,38 @@ func CatmullRom(a, b, c, d, t float64) float64 {
 	return b + t*0.5*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
 }
 
-// Animation describes a numeric animation. Each builder method returns a
-// new definition, so a preset can drive several independent setters.
+type timedKey[T Number] struct {
+	previous *timedKey[T]
+	time     float64
+	value    T
+	count    int
+}
+
+type path[T Number] struct {
+	keys     []T
+	times    []float64
+	curve    Curve
+	segments []Curve
+	spline   Spline
+}
+
+type numericTrack[T Number] struct {
+	path[T]
+	set     func(T)
+	last    T
+	written bool
+	lo, hi  T
+}
+
+// Animation is a reusable preset whose builder methods return independent definitions.
 type Animation[T Number] struct {
+	path[T]
 	get       func() T
 	set       func(T)
 	key       any
 	from      T
 	hasFrom   bool
-	keys      []T
-	times     []float64
-	curve     Curve
-	segments  []Curve
-	spline    Spline
+	timed     *timedKey[T]
 	vars      MotionVars
 	essential bool
 }
@@ -51,7 +71,7 @@ func Setter[T Number](set func(T)) Animation[T] {
 	return New[T]().Setter(set)
 }
 
-// Bind reads the starting value from get at Play unless From overrides it.
+// Bind reads get at Play for a single destination without an explicit From.
 func Bind[T Number](get func() T, set func(T)) Animation[T] {
 	return New[T]().Bind(get, set)
 }
@@ -97,15 +117,19 @@ func (a Animation[T]) To(v T) Animation[T] {
 // Keyframes sets equally spaced values including both endpoints.
 func (a Animation[T]) Keyframes(values ...T) Animation[T] {
 	a.keys = slices.Clone(values)
-	a.times = nil
+	a.timed = nil
 
 	return a
 }
 
 // At appends a keyframe. Times must increase from zero through one.
 func (a Animation[T]) At(t float64, v T) Animation[T] {
-	a.times = append(slices.Clip(a.times), t)
-	a.keys = append(slices.Clip(a.keys), v)
+	count := 1
+	if a.timed != nil {
+		count += a.timed.count
+	}
+
+	a.timed = &timedKey[T]{previous: a.timed, time: t, value: v, count: count}
 
 	return a
 }
@@ -175,7 +199,7 @@ func (a Animation[T]) Essential() Animation[T] {
 	return a
 }
 
-// Options replaces timing, physics, and callbacks with the supplied settings.
+// Options replaces timing, easing, physics, callbacks, and overwrite mode.
 func (a Animation[T]) Options(v MotionVars) Animation[T] {
 	a.vars = v
 	a.curve = nil
@@ -183,8 +207,7 @@ func (a Animation[T]) Options(v MotionVars) Animation[T] {
 	return a
 }
 
-// Play starts a fresh motion or returns nil for an incomplete or invalid definition.
-// Release the returned handle when finished with it. Playback retains its own reference.
+// Play starts a motion to release after use, or runs Cleanup and returns nil on invalid input.
 func (a Animation[T]) Play(clock Clock) *Motion {
 	if !a.prepare() {
 		if a.vars.Cleanup != nil {
@@ -199,8 +222,14 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 
 	m.obj = s.owner
 	m.essential = a.essential
-	m.write = a.writer()
-	m.sample = a.sample
+
+	lo, hi := numberBounds[T]()
+
+	m.track = &numericTrack[T]{path: a.path, set: a.set, lo: lo, hi: hi}
+
+	if a.vars.Overwrite != OverwriteNone {
+		m.key = a.key
+	}
 
 	if m.obj != nil {
 		objLink(m)
@@ -210,7 +239,10 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 		target.RetainAnimation()
 	}
 
-	velocity := m.claim(a.key, a.vars.Overwrite)
+	inherit := a.vars.Kind == MotionSpringKind && a.vars.Spring.Velocity == 0 ||
+		a.vars.Kind == MotionInertiaKind && a.vars.Inertia.Velocity == 0
+	velocity := m.claim(inherit)
+
 	if a.vars.Kind != MotionTweenKind {
 		a.physics(m, velocity)
 	}
@@ -227,6 +259,19 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 }
 
 func (a *Animation[T]) prepare() bool {
+	if a.timed != nil {
+		if len(a.keys) != 0 {
+			return false
+		}
+
+		a.keys = make([]T, a.timed.count)
+		a.times = make([]float64, a.timed.count)
+
+		for k := a.timed; k != nil; k = k.previous {
+			a.keys[k.count-1], a.times[k.count-1] = k.value, k.time
+		}
+	}
+
 	if a.set == nil || len(a.keys) == 0 {
 		return false
 	}
@@ -299,9 +344,8 @@ func (a *Animation[T]) physics(m *Motion, velocity float32) {
 
 	from, to := float64(a.keys[0]), float64(a.keys[1])
 	if v.Kind == MotionSpringKind {
-		// Keep small displacements at large offsets visible to the spring solver.
-		m.origin = from
-		from, to = 0, to-from
+		// Solve displacement separately from the typed starting value.
+		from, to = 0, distance(a.keys[0], a.keys[1])
 	}
 
 	ph := newPhysics(v.Kind, &v.Spring, &v.Inertia, float32(from), float32(to))
@@ -309,7 +353,7 @@ func (a *Animation[T]) physics(m *Motion, velocity float32) {
 	m.ph, m.dur = &ph, ph.duration
 }
 
-func (a *Animation[T]) interval(t float64) (int, float64) {
+func (a *path[T]) interval(t float64) (int, float64) {
 	if len(a.segments) == 0 && a.curve != Linear {
 		t = float64(a.curve.Eval(float32(t)))
 	}
@@ -322,13 +366,13 @@ func (a *Animation[T]) interval(t float64) (int, float64) {
 	return i, u
 }
 
-func (a *Animation[T]) sample(t float64) float64 {
+func (a *path[T]) sample(t float64) float64 {
 	i, u := a.interval(t)
 
 	return a.interpolate(i, u)
 }
 
-func (a *Animation[T]) interpolate(i int, u float64) float64 {
+func (a *path[T]) interpolate(i int, u float64) float64 {
 	x, y := float64(a.keys[i]), float64(a.keys[i+1])
 	if a.spline != nil {
 		before := float64(a.keys[max(i-1, 0)])
@@ -340,7 +384,7 @@ func (a *Animation[T]) interpolate(i int, u float64) float64 {
 	return (1-u)*x + u*y
 }
 
-func (a *Animation[T]) segment(t float64) (int, float64) {
+func (a *path[T]) segment(t float64) (int, float64) {
 	n := len(a.keys) - 1
 	if a.times == nil {
 		x := t * float64(n)
@@ -356,89 +400,172 @@ func (a *Animation[T]) segment(t float64) (int, float64) {
 	return i, (t - a.times[i]) / (a.times[i+1] - a.times[i])
 }
 
-func (a *Animation[T]) tweenValue(t float64, convert func(float64) T) T {
+func (a *numericTrack[T]) tweenValue(t float64) T {
 	i, u := a.interval(t)
 	x, y := a.keys[i], a.keys[i+1]
 
-	if T(1)/T(2) != 0 || a.spline != nil || u < 0 || u > 1 {
-		return convert(a.interpolate(i, u))
+	if u == 0 {
+		return x
+	}
+
+	if u == 1 {
+		return y
+	}
+
+	if a.spline != nil {
+		return a.convert(a.interpolate(i, u))
+	}
+
+	if T(1)/T(2) != 0 {
+		return T((1-u)*float64(x) + u*float64(y))
+	}
+
+	if u < 0 || u > 1 {
+		return a.shift(x, distance(x, y)*u)
 	}
 
 	if math.Abs(float64(x)) < 1<<52 && math.Abs(float64(y)) < 1<<52 {
-		return convert(float64(x) + (float64(y)-float64(x))*u)
+		return a.convert(float64(x) + (float64(y)-float64(x))*u)
 	}
 
-	if x > y {
-		x, y, u = y, x, 1-u
-	}
+	return integerLerp(x, y, u)
+}
 
-	// Round from the endpoint nearest zero to preserve large integer offsets.
+func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
+	var value T
+
 	switch {
-	case x >= 0:
-		return x + min(y-x, convert(float64(y-x)*u))
-	case y < 0:
-		return y - min(y-x, convert(float64(y-x)*(1-u)))
+	case it == m.dur && (m.ph == nil || m.ph.kind == MotionSpringKind):
+		value = a.keys[len(a.keys)-1]
+	case m.ph == nil:
+		value = a.tweenValue(float64(it) / float64(m.dur))
+	case it == 0:
+		value = a.keys[0]
 	default:
-		return convert(a.interpolate(i, u))
+		pos, _ := m.ph.eval(it)
+		if m.ph.kind == MotionSpringKind {
+			value = a.shift(a.keys[0], float64(pos))
+		} else {
+			value = a.convert(float64(pos))
+		}
 	}
+
+	if m.killed || !force && a.written && a.last == value {
+		return
+	}
+
+	a.last, a.written = value, true
+	a.set(value)
 }
 
-func (a *Animation[T]) writer() func(*Motion, time.Duration, bool) {
-	convert := numberConverter[T]()
-
-	var last T
-
-	written := false
-
-	return func(m *Motion, it time.Duration, force bool) {
-		var value T
-
-		switch {
-		case it == m.dur && (m.ph == nil || m.ph.kind == MotionSpringKind):
-			value = a.keys[len(a.keys)-1]
-		case it == 0 && m.dur > 0:
-			value = a.keys[0]
-		case m.ph == nil:
-			value = a.tweenValue(float64(it)/float64(m.dur), convert)
-		default:
-			value = convert(m.valueAt(it))
-		}
-
-		if !force && written && last == value {
-			return
-		}
-
-		last, written = value, true
-		a.set(value)
-	}
-}
-
-// Integer interpolation rounds halves away from zero and saturates on overshoot.
-func numberConverter[T Number]() func(float64) T {
+func (a *numericTrack[T]) convert(v float64) T {
 	if T(1)/T(2) != 0 {
-		return func(v float64) T { return T(v) }
-	}
-
-	var lo, hi T
-
-	for next := T(1); next > hi; next = next*2 + 1 {
-		hi = next
-	}
-
-	if hi+1 < 0 {
-		lo = hi + 1
-	}
-
-	return func(v float64) T {
-		v = math.Round(v)
-		if v >= float64(hi) {
-			return hi
-		}
-
-		if v <= float64(lo) {
-			return lo
-		}
-
 		return T(v)
 	}
+
+	v = math.Round(v)
+	if v >= float64(a.hi) {
+		return a.hi
+	}
+
+	if v <= float64(a.lo) {
+		return a.lo
+	}
+
+	return T(v)
+}
+
+func (a *numericTrack[T]) shift(x T, delta float64) T {
+	if T(1)/T(2) != 0 || math.Abs(float64(x)) < 1<<52 {
+		return a.convert(float64(x) + delta)
+	}
+
+	whole, frac := math.Modf(delta)
+	if math.Abs(frac) == 0.5 && (delta < 0) != (x < 0) {
+		delta = whole
+	}
+
+	if delta >= 0 {
+		if delta >= 1<<64 {
+			return a.hi
+		}
+
+		return T(uint64(x) + min(uint64(a.hi)-uint64(x), uint64(math.Round(delta))))
+	}
+
+	if delta <= -(1 << 64) {
+		return a.lo
+	}
+
+	return T(uint64(x) - min(uint64(x)-uint64(a.lo), uint64(math.Round(-delta))))
+}
+
+func numberBounds[T Number]() (T, T) {
+	var lo, hi T
+
+	if T(1)/T(2) == 0 {
+		for next := T(1); next > hi; next = next*2 + 1 {
+			hi = next
+		}
+
+		if hi+1 < 0 {
+			lo = hi + 1
+		}
+	}
+
+	return lo, hi
+}
+
+// integerLerp rounds the exact product of a 64-bit span and a binary fraction.
+func integerLerp[T Number](x, y T, u float64) T {
+	span := uint64(max(x, y)) - uint64(min(x, y))
+	f, exp := math.Frexp(u)
+	hi, lo := bits.Mul64(span, uint64(f*(1<<53)))
+	shift := 53 - exp
+
+	if shift > 117 {
+		return x
+	}
+
+	sticky := false
+
+	if shift > 64 {
+		shift -= 64
+
+		sticky = lo != 0
+		hi, lo = 0, hi
+	}
+
+	whole := hi<<(64-shift) | lo>>shift
+	frac := lo << (64 - shift)
+
+	const half = uint64(1) << 63
+
+	if x > y {
+		v := T(uint64(x) - whole)
+		if frac > half || frac == half && (sticky || v <= 0) {
+			v--
+		}
+
+		return v
+	}
+
+	v := T(uint64(x) + whole)
+	if frac > half || frac == half && (sticky || v >= 0) {
+		v++
+	}
+
+	return v
+}
+
+func distance[T Number](x, y T) float64 {
+	if T(1)/T(2) != 0 {
+		return float64(y) - float64(x)
+	}
+
+	if y < x {
+		return -float64(uint64(x) - uint64(y))
+	}
+
+	return float64(uint64(y) - uint64(x))
 }

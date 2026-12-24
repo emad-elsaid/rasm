@@ -4,6 +4,7 @@ package anim
 
 import (
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -63,6 +64,64 @@ func TestValue(t *testing.T) {
 }
 
 func TestAnimation_Key(t *testing.T) {
+	t.Run("ReplaceWhileSampling", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		curve := EaseFunc(func(u float32) float32 {
+			if u > 0 {
+				Value(&x).To(42).Duration(0).Play(p).Release()
+			}
+
+			return u
+		})
+		Value(&x).To(10).Ease(curve).Play(p).Release()
+		p.Tick(0)
+		p.Tick(time.Millisecond)
+		require.InDelta(t, 42, x, 0)
+	})
+
+	for _, tc := range []struct {
+		name   string
+		spring bool
+	}{
+		{"tween", false}, {"spring", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPlayer()
+			x := 0.0
+			cleanups, samples := 0, 0
+			v := DefaultMotionVars()
+
+			v.Cleanup = func() { cleanups++ }
+
+			armed := false
+			curve := EaseFunc(func(u float32) float32 {
+				if armed {
+					samples++
+
+					p.CancelOwner(&x)
+				}
+
+				return u
+			})
+			Value(&x).To(10).Options(v).Ease(curve).Play(p.For(&x)).Release()
+			p.Tick(0)
+			p.Tick(time.Millisecond)
+
+			armed = true
+
+			next := Value(&x).To(20)
+
+			if tc.spring {
+				next = next.Spring(500, 25)
+			}
+
+			next.Play(p).Release()
+			require.Equal(t, 1, cleanups)
+			require.Equal(t, tc.spring, samples > 0)
+		})
+	}
+
 	t.Run("InterruptCancelsRestart", func(t *testing.T) {
 		p := testPlayer()
 		x := 0
@@ -98,6 +157,21 @@ func TestAnimation_Key(t *testing.T) {
 }
 
 func TestAnimation_At(t *testing.T) {
+	t.Run("IndependentBranches", func(t *testing.T) {
+		p := testPlayer()
+		base := New[int]().At(0, 0).At(0.5, 2)
+		a, b := base.At(1, 4), base.At(1, 8)
+
+		var x, y int
+
+		a.Setter(func(v int) { x = v }).Play(p).Release()
+		b.Setter(func(v int) { y = v }).Play(p).Release()
+		p.Tick(0)
+		p.Tick(time.Second)
+		require.Equal(t, 4, x)
+		require.Equal(t, 8, y)
+	})
+
 	for _, tc := range []struct {
 		name   string
 		middle float64
@@ -117,6 +191,20 @@ func TestAnimation_At(t *testing.T) {
 }
 
 func TestAnimation_Spline(t *testing.T) {
+	t.Run("ExactIntegerKeys", func(t *testing.T) {
+		const start int64 = 1<<60 + 1
+
+		var x int64
+
+		m := Value(&x).Keyframes(start, start+2, start+4).Ease(Linear).Spline(CatmullRom).Play(testPlayer())
+		defer m.Release()
+
+		m.Seek(0)
+		require.Equal(t, start, x)
+		m.SetProgress(0.5)
+		require.Equal(t, start+2, x)
+	})
+
 	p := testPlayer()
 	x := 0.0
 	Value(&x).Keyframes(0, 10, 0).Ease(Linear).Spline(CatmullRom).Duration(time.Second).Play(p).Release()
@@ -126,6 +214,24 @@ func TestAnimation_Spline(t *testing.T) {
 }
 
 func TestAnimation_Spring(t *testing.T) {
+	t.Run("LargeInteger", func(t *testing.T) {
+		p := testPlayer()
+
+		const start int64 = 1<<60 + 1
+
+		x := start
+		m := Value(&x).To(start+100).Spring(500, 25).Play(p)
+
+		defer m.Release()
+
+		require.Positive(t, m.Duration())
+		m.Seek(50 * time.Millisecond)
+		require.Greater(t, x, start)
+		require.Less(t, x, start+100)
+		m.Complete()
+		require.Equal(t, start+100, x)
+	})
+
 	p := testPlayer()
 	x := 1e12
 	m := Value(&x).To(x+1).Spring(500, 25).Play(p)
@@ -140,6 +246,16 @@ func TestAnimation_Spring(t *testing.T) {
 }
 
 func TestAnimation_To(t *testing.T) {
+	t.Run("FullSignedRange", func(t *testing.T) {
+		x := int64(math.MinInt64)
+		m := Value(&x).To(math.MaxInt64).Ease(Linear).Play(testPlayer())
+
+		defer m.Release()
+
+		m.SetProgress(0.5)
+		require.Equal(t, int64(-1), x)
+	})
+
 	t.Run("DescendingHalf", func(t *testing.T) {
 		p := testPlayer()
 		x := 5
@@ -170,7 +286,20 @@ func TestAnimation_To(t *testing.T) {
 	require.Equal(t, end, x)
 }
 
-func TestAnimation_Writer(t *testing.T) {
+func TestNumericTrack_Write(t *testing.T) {
+	t.Run("StepsStart", func(t *testing.T) {
+		e, ok := ParseEase("steps(4, start)")
+		require.True(t, ok)
+
+		x := 0.0
+		m := Value(&x).To(10).Ease(e).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(0)
+		require.InDelta(t, 2.5, x, 0)
+	})
+
 	p := testPlayer()
 	x := 0
 	m := Value(&x).Keyframes(0, 10, 0).Duration(time.Second).Play(p)
@@ -189,6 +318,17 @@ func TestAnimation_Writer(t *testing.T) {
 
 	m.Seek(0)
 	require.Zero(t, x)
+}
+
+func TestNumericTrack_Shift(t *testing.T) {
+	track := numericTrack[int64]{lo: math.MinInt64, hi: math.MaxInt64}
+
+	for _, origin := range []int64{1 << 60, -1 << 60} {
+		t.Run(strconv.FormatInt(origin, 10), func(t *testing.T) {
+			delta := math.Copysign(0.5, -float64(origin))
+			require.Equal(t, origin, track.shift(origin, delta))
+		})
+	}
 }
 
 func TestMotion_Cancel(t *testing.T) {

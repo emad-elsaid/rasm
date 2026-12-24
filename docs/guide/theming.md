@@ -146,10 +146,10 @@ reduced motion for tweens in that context. A shared `rasm.TimedImage` has one
 playback position. Use separate players for independent video playback.
 To sample a tween at a specific time, drive its clock explicitly.
 
-Node animations use a context-local clock, defaulting to Rasm time. Override it
-with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`.
-Pass `nil` to restore Rasm time. Switching clocks rebases running node animations, preserving
-their progress. Widget animations run on `ctx.Playback`.
+Built-in transitions use `ctx.Now()` by default.
+`ctx.SetAnimationClock(func() time.Duration { return elapsed })` overrides only
+the transition clock. Pass `nil` to restore the default. Switching clocks
+preserves transition progress. Numeric animations use `ctx.Playback` separately.
 
 ### Animate a value
 
@@ -167,7 +167,9 @@ anim.Setter(card.SetHeight).
 ```
 
 A new animation with the same key replaces the previous one on that player.
-`anim.Bind(get, set)` reads the starting value at playback.
+`Options` replaces the overwrite mode. Apply `Key` after `Options` to enable replacement.
+`anim.Bind(get, set)` reads the starting value at playback for a single destination
+without `From`. Explicit keyframes supply their own starting value.
 `anim.Value(&x)` reads and writes a variable directly and uses its address as the key.
 For widget fields, prefer a setter that updates layout or drawing.
 
@@ -183,18 +185,42 @@ pulse.Setter(second.SetFactor).Play(second.AnimationPlayer()).Release()
 Use `At` for unevenly spaced keyframes, `Spline(anim.CatmullRom)` for a smooth path,
 or `Spring(500, 25)` for a spring between two values. Integer setters receive rounded values.
 Keep the handle to call `Pause`, `Resume`, `Reverse`, `Restart`, or `Cancel`.
-Call `Release` when you finish using the handle. Playback keeps its own reference.
+Call `Release` when you finish using the handle, even after `Cancel`.
+Playback keeps its own reference. The last release runs `Cleanup`.
+For an invalid definition, `Play` runs `Cleanup` immediately and returns `nil`.
 
 ### Choose a clock
+
+`node.AnimationPlayer()` returns an `anim.Scope` that follows the widget.
+Call `scope.Player()` to get its current player. Passing `ctx.Playback`
+directly to `Play` bypasses widget visibility and cancellation on removal.
 
 A detached widget has its own clock. Mounting transfers its animations to
 the context. Moving directly between parents in the same context preserves
 playback. Removing a widget or moving it to another context stops its animations.
-Use `ctx.Playback.Timeline(vars)` to group motions on one player.
 
 For manual timing, set `ctx.Playback.SetHostClock(true)` and call
 `ctx.Playback.Tick(elapsed)` on the UI goroutine. For standalone animations,
 pass `anim.NewPlayer()` to `Play` and call `Tick` on the same goroutine.
+Pass absolute timestamps to `Tick`, not the interval between frames.
+
+### Group animations
+
+Create a timeline on the widget's player. `Add` returns the start time or
+`-1` for an invalid position or a child on another player.
+If `Add` rejects the child, it keeps playing independently unless you cancel it.
+
+```go
+scope := card.AnimationPlayer()
+vars := anim.DefaultMotionVars()
+timeline := scope.Player().Timeline(&vars)
+child := anim.Setter(card.SetHeight).From(1).To(3).Play(scope)
+if timeline.Add(child, "0") < 0 {
+    child.Cancel()
+}
+child.Release()
+timeline.Release()
+```
 
 ### Evaluating motion
 

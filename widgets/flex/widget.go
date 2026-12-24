@@ -148,12 +148,16 @@ func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	}
 
 	set := func(grow float32) {
-		item := f.Item(c)
+		if c.Parent != &f.Base {
+			return
+		}
+
+		item := f.rules(c)
 
 		item.Grow = grow
-		f.SetItem(c, item)
+		f.storeItem(c, item)
 	}
-	get := func() float32 { return f.Item(c).Grow }
+	get := func() float32 { return f.rules(c).Grow }
 	preset.Bind(get, set).Key(growthKey{&f.Base, c}).Play(c.AnimationPlayer()).Release()
 }
 
@@ -182,12 +186,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 		return
 	}
 
-	if f.items == nil {
-		f.items = make(map[*rasm.Base]Item)
-	}
-
-	f.items[c] = cloneItem(item)
-	f.owner.Relayout()
+	f.storeItem(c, cloneItem(item))
 }
 
 // Item returns a copy of the child's layout rules.
@@ -244,6 +243,15 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 
 	f.placeLines(rd, a, cross)
+}
+
+func (f *Layout) storeItem(c *rasm.Base, item Item) {
+	if f.items == nil {
+		f.items = make(map[*rasm.Base]Item)
+	}
+
+	f.items[c] = item
+	f.owner.Relayout()
 }
 
 func (f *Flex) flexAxis() (bool, bool) {

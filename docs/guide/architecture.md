@@ -208,7 +208,8 @@ text offsets, line wrapping, and scrolling. It needs no platform APIs.
 ### Motion targets
 
 `anim` interpolates numeric values and calls a setter on the player's goroutine.
-`node.AnimationPlayer()` groups animations under the widget for visibility and cancellation.
+`node.AnimationPlayer()` returns a scope that follows the widget across contexts.
+The widget owns visibility, cancellation, and optional resource hooks.
 An optional comparable key identifies animations that replace each other on a player.
 
 Hidden widgets and children of collapsed containers stop driving frames.
@@ -216,11 +217,10 @@ Their tweens resume from the same playhead when shown. A shared timeline
 keeps its children synchronized while any target remains visible. Each
 window requests frames only for its own widgets and unbound playback.
 
-The timeline and caller each hold a running motion. An app that
-needs playback controls can keep
-the handle and release it later. The last release calls `ReleaseAnimation`
-on targets implementing `anim.TargetLifecycle`, then runs the motion's
-`Cleanup` callback. See [Animations](/guide/theming#animations).
+The timeline and caller each hold a running motion. If the scope owner implements
+`anim.TargetLifecycle`, playback calls `RetainAnimation` on that owner.
+The last release calls `ReleaseAnimation`, releases child motions, and runs
+the motion's `Cleanup` callback. See [Animations](/guide/theming#animations).
 
 ### Calling the API
 

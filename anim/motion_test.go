@@ -26,11 +26,15 @@ func playTest(p *Player, o testSetter, to float32, v MotionVars) *Motion {
 
 type managedTarget struct {
 	testTarget
-	events []string
+	events   []string
+	onRetain func()
 }
 
 func (o *managedTarget) RetainAnimation() {
 	o.events = append(o.events, "retain")
+	if o.onRetain != nil {
+		o.onRetain()
+	}
 }
 
 func (o *managedTarget) ReleaseAnimation() {
@@ -38,6 +42,21 @@ func (o *managedTarget) ReleaseAnimation() {
 }
 
 func TestAnimation_Play(t *testing.T) {
+	t.Run("CanceledBeforeClaim", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+		first := Value(&x).To(2).Play(p)
+
+		defer first.Release()
+
+		owner := &managedTarget{}
+
+		owner.onRetain = func() { p.CancelOwner(owner) }
+		Value(&x).To(1).Play(p.For(owner)).Release()
+		require.True(t, first.Active())
+		require.Equal(t, []string{"retain", "release"}, owner.events)
+	})
+
 	t.Run("LargeTrack", func(t *testing.T) {
 		player := testPlayer()
 
@@ -354,7 +373,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
-func TestAnimation_Segment(t *testing.T) {
+func TestPath_Segment(t *testing.T) {
 	player := testPlayer()
 
 	o := &testTarget{}
@@ -385,6 +404,53 @@ func TestAnimation_Segment(t *testing.T) {
 }
 
 func TestPlayer_Timeline(t *testing.T) {
+	t.Run("DirectSeekReclaimsKey", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(&x).To(10).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+		p.Tick(0)
+		p.Tick(time.Second / 2)
+
+		replacement := Value(&x).To(20).Play(p)
+
+		defer replacement.Release()
+
+		child.Seek(0)
+		require.False(t, replacement.Active())
+	})
+
+	t.Run("RetainedChildReclaimsKey", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(&x).To(10).Ease(Linear).Play(p)
+		tl.Add(child, "0")
+		child.Release()
+		p.Tick(0)
+		p.Tick(time.Second / 2)
+
+		replacement := Value(&x).To(20).Play(p)
+
+		defer replacement.Release()
+
+		require.Equal(t, time.Second/2, tl.Duration())
+		tl.Restart()
+		require.False(t, replacement.Active())
+		p.Tick(750 * time.Millisecond)
+		require.InDelta(t, 5, x, 0.001)
+	})
+
 	t.Run("LongPositions", func(t *testing.T) {
 		player := testPlayer()
 

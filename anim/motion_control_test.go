@@ -33,6 +33,22 @@ func TestPlayer_CancelOwner(t *testing.T) {
 }
 
 func TestPlayer_ReducedMotion(t *testing.T) {
+	t.Run("RepeatBoundary", func(t *testing.T) {
+		p := testPlayer()
+		p.SetReducedMotion(true)
+
+		x := 0.0
+		m := Value(&x).To(10).Duration(time.Second).Ease(Linear).Repeat(-1).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		p.Tick(time.Second / 2)
+		require.Zero(t, m.Velocity())
+		p.Tick(time.Second)
+		require.InDelta(t, 10, x, 0)
+	})
+
 	t.Run("adopted layout follows the destination", func(t *testing.T) {
 		src, dst := testPlayer(), testPlayer()
 		dst.SetReducedMotion(true)

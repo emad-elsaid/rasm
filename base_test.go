@@ -418,7 +418,37 @@ func TestBaseOf(t *testing.T) {
 	})
 }
 
+type animationFixture struct {
+	Base
+	refs int
+}
+
+func (w *animationFixture) RetainAnimation() {
+	w.refs++
+}
+
+func (w *animationFixture) ReleaseAnimation() {
+	w.refs--
+}
+
 func TestBase_AnimationPlayer(t *testing.T) {
+	t.Run("ConcreteLifecycle", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		m := anim.Setter(w.SetHeight).To(3).Play(w.AnimationPlayer())
+		require.Equal(t, 1, w.refs)
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+		require.Equal(t, 1, w.refs)
+		m.Release()
+		require.Zero(t, w.refs)
+	})
+
 	t.Run("SavedScopeFollowsOwner", func(t *testing.T) {
 		child := newTestStack()
 		detached := child.AnimationPlayer()

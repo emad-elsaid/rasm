@@ -464,17 +464,17 @@ func (n *Base) AnimationVisible() bool {
 	return true
 }
 
-// AnimationPlayer returns the owning context's player or a private clock until mounted.
+// AnimationPlayer returns a widget scope that follows the current context or a detached clock.
 func (n *Base) AnimationPlayer() anim.Scope {
 	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
-		return ctx.Playback.For(n)
+		return ctx.Playback.For(n.animationOwner())
 	}
 
 	if n.detached == nil {
 		n.detached = anim.NewPlayer()
 	}
 
-	return n.detached.For(n)
+	return n.detached.For(n.animationOwner())
 }
 
 // UpdateStyle sets a style flag and invalidates drawing or layout on change.
@@ -754,6 +754,14 @@ func (n *Base) embeddedBase() *Base {
 func (n *Base) owner() Widget {
 	if n == nil {
 		return nil
+	}
+
+	return n.Widget
+}
+
+func (n *Base) animationOwner() Widget {
+	if n.Widget == nil {
+		return n
 	}
 
 	return n.Widget

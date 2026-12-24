@@ -42,8 +42,7 @@ func NewPlayer() *Player {
 	}
 }
 
-// For groups animations under a comparable owner. An owner that implements
-// AnimationVisible() bool can suspend playback while hidden.
+// For groups animations under a comparable owner with optional visibility and lifecycle hooks.
 func (p *Player) For(owner any) Scope {
 	return Scope{player: p, owner: owner}
 }
@@ -96,7 +95,7 @@ func (p *Player) Tick(now time.Duration) bool {
 
 		// Release completed motions from the root timeline.
 		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
-			dropDriver(c)
+			releaseDrivers(c)
 			detach(c) // the last one takes its place: look at index i again
 		}
 
