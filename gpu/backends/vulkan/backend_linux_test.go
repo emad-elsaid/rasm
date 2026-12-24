@@ -11,6 +11,7 @@ package vulkan
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"os/exec"
 	"slices"
 	"strings"
@@ -27,6 +28,37 @@ const (
 	parityW = 64
 	parityH = 64
 )
+
+func TestBackend_SetAndroidWindow(t *testing.T) {
+	b := headlessBackend(t, Config{Validation: true})
+	defer b.Close()
+
+	b.direct = &directSwap{window: 1, index: -1}
+	b.swapW, b.swapH = 32, 32
+	b.api.acquireNextImage = func(uint64, uint64, uint64, uint64, uint64, *uint32) int32 {
+		return vkErrorOutOfDate
+	}
+	b.api.destroySurface = func(uint64, uint64, unsafe.Pointer) {}
+
+	r := gpu.NewRaster(16, 16)
+	r.AttachSink(b.Sink())
+
+	draw := func() error {
+		r.BeginFrame(16, 16)
+		r.FillRect(0, 0, 16, 16, [4]float32{0, 1, 0, 1})
+
+		return r.EndFrame()
+	}
+
+	require.ErrorIs(t, draw(), ErrPresent)
+	require.Nil(t, b.readback.ptr)
+	require.NoError(t, b.SetAndroidWindow(0, image.Point{}, image.Point{}))
+	require.NoError(t, draw())
+
+	pixels := make([]uint32, 16*16)
+	require.NoError(t, b.ReadFrame(pixels))
+	require.Equal(t, uint32(0xff00ff00), pixels[8*16+8])
+}
 
 // parityScene is the shared input: flat and gradient triangles, a point, a
 // line and two nearest-scaled pixmaps.

@@ -137,6 +137,15 @@ func TestPlanRenderers(t *testing.T) {
 				[]string{GL, Software},
 			},
 			{
+				Android,
+				renderers(
+					RendererOption{Name: Vulkan, Available: true},
+					RendererOption{Name: GL, Available: true},
+					RendererOption{Name: Software, Available: true},
+				),
+				[]string{Vulkan, Software},
+			},
+			{
 				Wayland,
 				renderers(
 					RendererOption{Name: Vulkan, Available: true},

@@ -2,14 +2,16 @@
 
 // Package vulkan is a Vulkan presenter of the gpu.Sink stream.
 //
-// The loader uses purego and frames render into an offscreen RGBA8
+// Linux uses purego and Android ARM64 uses native calls to libvulkan.so.
+// SetAndroidWindow renders directly into acquired swapchain images. Without
+// an Android window, frames render into an offscreen 8-bit color
 // image that is read back through vkCmdCopyImageToBuffer2. With Config.Display
 // (an Xlib Display*) the instance also enables VK_KHR_surface and
 // VK_KHR_xlib_surface, the device enables VK_KHR_swapchain and Present copies
 // the offscreen frame into the acquired swapchain image before
 // vkQueuePresentKHR. The offscreen target follows the swapchain format (RGBA8
 // when offered, else BGRA8) so that copy is a byte copy. Without a display the
-// backend stays headless and inside tests.
+// backend stays headless. Android posts the readback through its Activity looper.
 //
 // Geometry comes from the shared internal frame Builder, the same one the native GL
 // backend consumes: interleaved pixels and premultiplied RGBA. Draws are
@@ -21,7 +23,7 @@
 // snapped textured quad. Config.NoText disables the text path.
 //
 // Config.Validation enables VK_LAYER_KHRONOS_validation when the loader has
-// it and prints warnings/errors through VK_EXT_debug_utils; without the layer
+// it and on desktop prints warnings/errors through VK_EXT_debug_utils; without the layer
 // the option is ignored (Info.Validation stays false).
 //
 // Wayland presentation is not wired: vkCreateWaylandSurfaceKHR needs the

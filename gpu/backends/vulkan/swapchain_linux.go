@@ -2,13 +2,46 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The optional X11 surface: swapchain, acquire, copy and present.
+// Window presentation via X11 copies or direct Android color attachments.
 
 package vulkan
 
 import (
 	"fmt"
 )
+
+type directSwap struct {
+	window uintptr
+	origin offset2D
+	index  int
+	images []swapAttachment
+}
+
+type swapAttachment struct {
+	view, fb uint64
+}
+
+func androidSurface(a *api, inst uint64, window uintptr) (uint64, error) {
+	queries := a.surfaceSupport != nil && a.surfaceCapabilities != nil && a.surfaceFormats != nil
+	if !queries || a.createAndroidSurface == nil || a.destroySurface == nil {
+		return 0, ErrNoSurface
+	}
+
+	ci := androidSurfaceCreateInfoKHR{SType: stAndroidSurfaceCreateInfoKHR, Window: window}
+
+	var surface uint64
+
+	if res := a.createAndroidSurface(inst, &ci, nil, &surface); res != vkSuccess || surface == 0 {
+		return 0, fmt.Errorf("%w: vkCreateAndroidSurfaceKHR %d", ErrNoSurface, res)
+	}
+
+	return surface, nil
+}
+
+func canPresent(a *api) bool {
+	return a.createSwapchain != nil && a.destroySwapchain != nil && a.getSwapchainImages != nil &&
+		a.acquireNextImage != nil && a.queuePresent != nil
+}
 
 // pickSurfaceFormat chooses the first supported layout: BGRA8 is preferred
 // because surface implementations must support it and the present copy then

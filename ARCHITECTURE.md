@@ -23,7 +23,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - EGL: overlapping clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
 - Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
 - Native dispatch: Cocoa views retain window callbacks until close. Win32 subclasses pin each window until native destruction. New owners can join a live loop through native windows. Each Windows tray owns its class and DLL references.
-- Android: the UI thread owns an `android.Activity` across NativeActivity recreation. The bootstrap initializes a pthread key once, passes the bridge to Go on its initial stack and installs it in each NativeActivity instance.
+- Android: the UI thread owns an `android.Activity` across NativeActivity recreation. The bootstrap initializes a pthread key once and installs the bridge in each NativeActivity instance. The initial Go stack carries the bridge and a mailbox for synchronous Vulkan calls on a dedicated native thread.
 - X11 connections: each window handles unknown extension errors on its own connection so a disconnected monitor completes pending RandR requests without changing XGB's process-wide decoder tables.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
@@ -84,7 +84,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename and widgets/label |
 | `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
-| `host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | rasm, gpu and host/selection |
+| `host/android` | One ARM64 NativeActivity, ordered input and soft keyboard. The Go UI loop borrows the native window for direct Vulkan presentation and repaints each acquired image in full. Android's looper owns native views, waits for borrowed frames on surface loss and posts RGBA buffers for readback or software. | rasm, gpu, gpu/backends/vulkan and host/selection |
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
 | `host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, rasm, text, internal/desktop and host helpers; never app |
 | `host/internal/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | rasm only |

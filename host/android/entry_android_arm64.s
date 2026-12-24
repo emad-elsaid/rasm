@@ -173,15 +173,12 @@ failed:
 	JMP done
 	CALL probeSlot(SB)
 
-DATA marker<>(SB)/8, $"android"
-GLOBL marker<>(SB),RODATA,$8
-
 TEXT ·bootActivity(SB),NOSPLIT,$0-8
 	MOVD ZR, R0
 	MOVD runtime·argv(SB), R1
 	CBZ R1, missing
 	MOVD 8(R1), R2
-	MOVD $marker<>(SB), R3
+	MOVD $rasmAndroidMarker(SB), R3
 	CMP R2, R3
 	BNE missing
 	MOVD (R1), R0
@@ -192,11 +189,14 @@ missing:
 TEXT boot<>(SB),NOSPLIT|NOFRAME,$0
 	SUB $80, RSP
 	MOVD R0, R25
+	// Keep the process driver mailbox beyond the terminating auxv pair.
+	CALL rasmStartDriver(SB)
+	MOVD R0, 72(RSP)
 	MOVD $6, R0
 	CALL android_getauxval(SB)
 	MOVD $2, R1
 	STP (R1, R25), (RSP)
-	MOVD $marker<>(SB), R1
+	MOVD $rasmAndroidMarker(SB), R1
 	STP (R1, ZR), 16(RSP)
 	MOVD ZR, 32(RSP)
 	MOVD $6, R1
@@ -271,10 +271,12 @@ TEXT destroy<>(SB),NOSPLIT|NOFRAME,$0
 
 TEXT destroyImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
-	STP.W (R29, R30), -16(RSP)
+	STP.W (R0, R30), -16(RSP)
+	CALL revoke<>(SB)
+	MOVD (RSP), R0
 	MOVD $2, R2
 	CALL editor<>(SB)
-	LDP.P 16(RSP), (R29, R30)
+	LDP.P 16(RSP), (R0, R30)
 	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD ZR, (R1)
 	ADD $(Activity_looper+looperState_Queue), R25, R1
@@ -340,6 +342,8 @@ TEXT surfaceImpl<>(SB),NOSPLIT|NOFRAME,$0
 	MOVD $1, R3
 	CALL android_ANativeWindow_setBuffersGeometry(SB)
 	LDP.P 16(RSP), (R1, R30)
+	ADD $Activity_surface, R25, R2
+	STLR R1, (R2)
 	MOVD $3, R0
 	JMP dimensions<>(SB)
 
@@ -378,6 +382,9 @@ TEXT lost<>(SB),NOSPLIT|NOFRAME,$0
 
 TEXT lostImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
+	STP.W (R29, R30), -16(RSP)
+	CALL revoke<>(SB)
+	LDP.P 16(RSP), (R29, R30)
 	ADD $(Activity_looper+looperState_Window), R25, R1
 	MOVD ZR, (R1)
 	ADD $Activity_extent, R25, R1
@@ -385,7 +392,47 @@ TEXT lostImpl<>(SB),NOSPLIT|NOFRAME,$0
 	MOVD $5, R0
 	JMP send<>(SB)
 
-// Only the Activity looper accesses the window, including during teardown.
+// Revoke the window before returning from onNativeWindowDestroyed. If the
+// renderer owns it, wait for that final submission with FUTEX_WAIT_PRIVATE.
+TEXT revoke<>(SB),NOSPLIT|NOFRAME,$0
+	ADD $Activity_surface, R25, R9
+retry:
+	LDAXR (R9), R10
+	CMP $1, R10
+	BEQ borrowed
+	STLXR ZR, (R9), R11
+	CBNZW R11, retry
+	JMP done
+borrowed:
+	MOVD $2, R10
+	STLXR R10, (R9), R11
+	CBNZW R11, retry
+wait:
+	LDAR (R9), R10
+	CBZ R10, done
+	MOVD R9, R0
+	MOVD $128, R1
+	MOVD $2, R2
+	MOVD ZR, R3
+	MOVD $98, R8
+	SVC
+	JMP wait
+done:
+	// Never lock a replacement window for a pending readback frame.
+	ADD $Activity_ready, R25, R9
+	STLR ZR, (R9)
+	RET
+
+TEXT ·wakeSurface(SB),NOSPLIT,$0-8
+	MOVD a+0(FP), R0
+	ADD $Activity_surface, R0
+	MOVD $129, R1
+	MOVD $1, R2
+	MOVD $98, R8
+	SVC
+	RET
+
+// Only the Activity looper locks and posts CPU buffers.
 TEXT present<>(SB),NOSPLIT|NOFRAME,$0
 	CALLBACK(R2, presentImpl)
 

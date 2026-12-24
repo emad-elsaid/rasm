@@ -111,7 +111,8 @@ depth buffers, textures, and pipelines. Write the final pass into Rasm's target.
 Set all required graphics state on entry. Rasm restores the state it needs
 for composition. Don't assume bindings survive between callbacks.
 
-Vulkan requests API 1.3. Use `InstanceProcAddr` for instance and physical-device
+Rasm requests Vulkan 1.4 when the loader supports it and 1.3 otherwise.
+Use `InstanceProcAddr` for instance and physical-device
 commands and `ProcAddr` for device commands. `EnabledExtensions()` returns
 separate instance and device lists. Rasm enables no optional core features
 or feature chains. A physical device can support features that Rasm doesn't
@@ -357,7 +358,7 @@ are `vk` for Vulkan, `cpu` or `raster` for software, `gles` or `egl` for GL,
 and `webgl2` for WebGL.
 
 Only `auto` tries multiple candidates. X11 tries Vulkan, GL, and software in
-that order. Wayland tries Vulkan before software, and the browser tries WebGL
+that order. Wayland and Android try Vulkan before software. The browser tries WebGL
 before software. Headless rendering always uses software. If you force a
 renderer, Rasm tries only that renderer and reports an error if it's unavailable.
 
@@ -546,8 +547,14 @@ Parity: `TestBackend_Sink/HeadlessParity` checks the headless path, and
 
 ## Vulkan
 
-`gpu/backends/vulkan` is the Phase H3 presenter. `purego` loads
-`libvulkan.so.1`. The backend renders frames into an offscreen RGBA8 image
+On Linux, `gpu/backends/vulkan` uses `purego` to load `libvulkan.so.1`.
+On Android, the ARM64 loader opens `libvulkan.so`. The host tries
+`VK_KHR_android_surface` first. It draws a full frame directly into each
+swapchain image, without copying pixels to the CPU. If the surface can't
+support direct presentation, the host uses Vulkan readback until Android
+creates another surface.
+
+For readback, the backend renders frames into an offscreen image
 and reads them back with
 `vkCmdCopyImageToBuffer2`.
 

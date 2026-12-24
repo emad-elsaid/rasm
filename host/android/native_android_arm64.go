@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package android hosts one software-rendered widget tree in a NativeActivity.
+// Package android hosts one widget tree in a NativeActivity.
 package android
 
 import (

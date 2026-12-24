@@ -87,6 +87,14 @@ expect 1 'Go started'
 expect 1 'tap 1'
 expect 0 'tap 2'
 [[ $(adb shell pidof "$pkg") == "$pid" ]]
+if [[ ${2:-} == --vulkan || ${2:-} == --zero-copy ]]; then
+    expect 1 'renderer vulkan'
+    expect 0 'renderer software'
+fi
+if [[ ${2:-} == --zero-copy ]]; then
+    expect 0 'presentation readback'
+    events | awk '/^surface$/ { direct=0 } /^presentation zero-copy$/ { direct=1 } /^posted$/ && !direct { exit 1 }'
+fi
 events
 adb shell am force-stop "$pkg"
 

@@ -78,7 +78,7 @@ to a working task list, then shows how to test a button click without opening a 
 | macOS | AppKit | Metal, software |
 | Windows 10 (1703+) | Win32 | Direct3D 11, software |
 | Browser | WebAssembly and canvas | WebGL, software |
-| Android ARM64 | NativeActivity | Software |
+| Android ARM64 | NativeActivity | Vulkan with zero-copy presentation or readback, software |
 | Headless tests | No display | Software |
 
 See [hosts and renderer selection](docs/guide/hosts.md) and [headless testing](docs/guide/testing.md).

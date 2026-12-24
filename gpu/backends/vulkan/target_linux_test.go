@@ -5,7 +5,6 @@ package vulkan
 import (
 	"testing"
 
-	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -25,7 +24,7 @@ func TestDevice_NewTarget(t *testing.T) {
 
 	var fill func(uint64, uint64, uint32, *[4]float32, uint32, *imageSubresourceRange)
 
-	purego.RegisterFunc(&fill, clearTarget)
+	registerTestFunc(&fill, clearTarget)
 
 	target, err := device.NewTarget(8, 8)
 	require.NoError(t, err)

@@ -22,6 +22,10 @@ bash cmd/androiddemo/smoke "$out/probe.apk"
 adb shell am start -n org.rasm.probe/android.app.NativeActivity
 ```
 
+Add `--vulkan` after the APK path to require Vulkan throughout the test,
+including activity recreation. The check fails if Rasm switches to software.
+Use `--zero-copy` instead to require direct Vulkan presentation on every surface.
+
 Add `--clipboard` after the APK path to test the floating Copy, Cut and Paste
 buttons across a process restart. This replaces the device clipboard with sample text.
 
@@ -36,7 +40,8 @@ Reuse the output directory to keep the same signing key.
 The Go internal linker emits an ARM64 PIE with an assembly entry point.
 The [host export tool](../../host/android/export) changes a reserved dynamic symbol to export `ANativeActivity_onCreate`
 and clears `DF_1_PIE`. Android supplies `libc.so` and `libandroid.so` at run
-time. No C compiler, NDK, external linker, `import "C"` or cgo bindings are used.
+time. The Vulkan loader uses `libdl.so` to open `libvulkan.so` on a dedicated
+native thread. No C compiler, NDK, external linker, `import "C"` or cgo bindings are used.
 
 Assembly registers callbacks on the Activity thread and starts the Go runtime
 once on a pthread. The initial stack supplies the system page size. Library
@@ -47,8 +52,11 @@ trace callback. `Activity.NewWindow` claims one window. Its UI loop waits on
 a pipe for lifecycle events, touch contacts, keyboard events and redraws,
 with a timeout for the next timer. `Context.Touch` handles gestures. The
 host uses the device density and content rectangle for layout and input.
-An eventfd wakes the Activity looper to copy the RGBA frame to the current
-surface. Only that looper accesses Android views and native buffers.
+The demo tries direct Vulkan presentation, Vulkan readback, then software.
+Check the `renderer` and `presentation` entries with
+`adb shell run-as org.rasm.probe cat files/events`. Direct rendering uses
+the native window's swapchain images. For readback and software, an eventfd
+wakes the Activity looper to copy the RGBA frame to the current surface.
 
 The host uses `ctx.IME.State` to attach a transparent Android `EditText`
 while a text field is active. The system keyboard gets an input connection

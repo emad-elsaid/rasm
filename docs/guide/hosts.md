@@ -11,7 +11,7 @@ factory selects the host. `rasm` itself imports no platform package.
 | Win32 | `host/win32` | Windows 10 1703 or later | Direct3D 11 via the DirectX Graphics Infrastructure (DXGI) or software via `StretchDIBits` in the Graphics Device Interface (GDI) |
 | Wayland | `host/wayland` | Linux, not js | Software via `wl_shm` buffers or Vulkan via zero-copy dmabuf with a readback fallback |
 | Browser | `host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
-| Android | `host/android` | `android && arm64` | `NativeActivity` and software buffers with red, green, blue, and alpha channels in that order |
+| Android | `host/android` | `android && arm64` | `NativeActivity` with Vulkan or software rendering |
 | Headless | `rasm.NewHeadlessSurface` | any | keeps the last raster |
 
 ## Choosing a host
@@ -158,6 +158,7 @@ Rasm selects a host first, then tries renderers in this order:
 | Cocoa | Metal, software |
 | Win32 | Direct3D 11, software |
 | Wayland | Vulkan with zero-copy dmabuf or `wl_shm` readback, software |
+| Android | Vulkan with zero-copy presentation or readback, software |
 | Browser | WebGL, software `ImageData` |
 | Headless | software |
 

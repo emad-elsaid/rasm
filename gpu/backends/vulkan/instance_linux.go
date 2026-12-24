@@ -9,6 +9,7 @@ package vulkan
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"syscall"
 	"unsafe"
 
@@ -35,12 +36,18 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	useValidation := validation && hasLayer(a, "VK_LAYER_KHRONOS_validation")
 	useDebug := useValidation && has["VK_EXT_debug_utils"]
 
-	app := instanceApplicationInfo()
+	app := instanceApplicationInfo(a)
 	ci := instanceCreateInfo{SType: stInstanceCreateInfo, PApplicationInfo: &app}
 
 	var inst uint64
 
 	extNames := enabledExtensions(wantSurface, hasHeadless, useDebug)
+	android := runtime.GOOS == "android" && has["VK_KHR_surface"] && has["VK_KHR_android_surface"]
+
+	if android {
+		extNames = append(enabledExtensions(false, false, useDebug), "VK_KHR_surface", "VK_KHR_android_surface")
+		hasHeadless = false
+	}
 
 	if useValidation {
 		cs, _ := syscall.BytePtrFromString("VK_LAYER_KHRONOS_validation")
@@ -50,7 +57,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	}
 
 	res := a.createWithExtensions(&ci, &inst, extNames)
-	if res != 0 && hasHeadless && !wantSurface {
+	if res != 0 && (hasHeadless || android) && !wantSurface {
 		// The loader lists the extension but the driver may refuse it.
 		extNames = enabledExtensions(false, false, useDebug)
 		res = a.createWithExtensions(&ci, &inst, extNames)
@@ -74,9 +81,16 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	return r, nil
 }
 
-func instanceApplicationInfo() applicationInfo {
+func instanceApplicationInfo(a *api) applicationInfo {
 	appName, _ := syscall.BytePtrFromString("Rasm")
 	engineName, _ := syscall.BytePtrFromString("Rasm vulkan")
+	version := vk13
+
+	var supported uint32
+
+	if a.enumVersion != nil && a.enumVersion(&supported) == 0 && supported >= vk14 {
+		version = vk14
+	}
 
 	return applicationInfo{
 		SType:              stApplicationInfo,
@@ -84,7 +98,7 @@ func instanceApplicationInfo() applicationInfo {
 		ApplicationVersion: 1,
 		PEngineName:        engineName,
 		EngineVersion:      1,
-		APIVersion:         vkVersion(1, 3),
+		APIVersion:         version,
 	}
 }
 
@@ -167,10 +181,10 @@ func createXlibSurface(a *api, inst uint64, dpy, window uintptr) (uint64, error)
 	return surface, nil
 }
 
-// vkVersion packs a Vulkan version.
-func vkVersion(major, minor uint32) uint32 {
-	return major<<22 | minor<<12
-}
+const (
+	vk13 uint32 = 1<<22 | 3<<12
+	vk14 uint32 = 1<<22 | 4<<12
+)
 
 // pickDevice returns the first physical device with a graphics queue and,
 // when a surface is attached, a queue family that can present to it.

@@ -50,6 +50,7 @@ const (
 	stImageCopy2                       = 1000337007
 	stImageBlit2                       = 1000337008
 	stXlibSurfaceCreateInfoKHR         = 1000004000
+	stAndroidSurfaceCreateInfoKHR      = 1000008000
 	stSwapchainCreateInfoKHR           = 1000001000
 	stPresentInfoKHR                   = 1000001001
 	stSemaphoreCreateInfo              = 9
@@ -804,6 +805,13 @@ type xlibSurfaceCreateInfoKHR struct {
 	PNext  unsafe.Pointer
 	Flags  uint32
 	Dpy    uintptr
+	Window uintptr
+}
+
+type androidSurfaceCreateInfoKHR struct {
+	SType  uint32
+	PNext  unsafe.Pointer
+	Flags  uint32
 	Window uintptr
 }
 
