@@ -404,6 +404,76 @@ func TestPath_Segment(t *testing.T) {
 }
 
 func TestPlayer_Timeline(t *testing.T) {
+	t.Run("ReverseCrossesDelayedStart", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(&x).To(10).Play(p)
+		tl.Add(child, "1")
+		child.Release()
+		p.Tick(0)
+		p.Tick(2 * time.Second)
+		require.Equal(t, 10, x)
+		tl.Reverse()
+		p.Tick(3 * time.Second)
+		require.Zero(t, x)
+	})
+
+	t.Run("DelayedReplayWaitsForStart", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+		child := Value(&x).To(10).Play(p)
+
+		defer child.Release()
+
+		p.Tick(0)
+		p.Tick(time.Second)
+
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		tl.Add(child, "1")
+
+		replacement := Value(&x).From(100).To(200).Duration(2 * time.Second).Ease(Linear).Play(p)
+
+		defer replacement.Release()
+
+		replacement.SetProgress(0.25)
+		p.Tick(time.Second + time.Millisecond)
+		require.Equal(t, 125, x)
+		require.True(t, replacement.Active())
+		p.Tick(2 * time.Second)
+		require.False(t, replacement.Active())
+		require.Zero(t, x)
+	})
+
+	t.Run("ReverseRewritesCachedValue", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(&x).To(1).Ease(Linear).Play(p)
+		tl.Add(child, "0")
+		child.Release()
+		p.Tick(0)
+		p.Tick(time.Second / 2)
+
+		replacement := Value(&x).From(100).To(200).Play(p)
+		defer replacement.Release()
+
+		replacement.SetProgress(0.5)
+		tl.Reverse()
+		p.Tick(510 * time.Millisecond)
+		require.False(t, replacement.Active())
+		require.Equal(t, 1, x)
+	})
+
 	t.Run("DirectSeekReclaimsKey", func(t *testing.T) {
 		p := testPlayer()
 		x := 0.0
@@ -871,6 +941,63 @@ func TestMotion_Pause(t *testing.T) {
 }
 
 func TestMotion_Restart(t *testing.T) {
+	t.Run("RestartAtReverseCompletion", func(t *testing.T) {
+		p := testPlayer()
+		v := linearVars(time.Second)
+
+		v.Events = EvMotionReverseComplete
+		v.On = func(*Motion, int) { t.Error("stale reverse completion") }
+
+		var m *Motion
+
+		set := func(x int) {
+			if x == 0 && m.Reversed() {
+				m.Restart()
+			}
+		}
+
+		m = Setter(set).From(0).To(10).Options(v).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		p.Tick(time.Second)
+		m.Reverse()
+		p.Tick(2 * time.Second)
+		require.False(t, m.Reversed())
+	})
+
+	t.Run("SetterRestartsAtEndpoint", func(t *testing.T) {
+		p := testPlayer()
+		v := linearVars(time.Second)
+		completions := 0
+
+		v.Events = EvMotionComplete
+		v.On = func(*Motion, int) { completions++ }
+
+		var m *Motion
+
+		restart := true
+		set := func(x int) {
+			if restart && x == 10 {
+				restart = false
+
+				m.Restart()
+			}
+		}
+
+		m = Setter(set).From(0).To(10).Options(v).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		p.Tick(time.Second)
+		require.Zero(t, m.TotalTime())
+		require.Zero(t, completions)
+		p.Tick(2 * time.Second)
+		require.Equal(t, 1, completions)
+	})
+
 	player := testPlayer()
 
 	o := &testTarget{}
@@ -920,6 +1047,23 @@ func TestMotion_TimeScale(t *testing.T) {
 }
 
 func TestMotion_Velocity(t *testing.T) {
+	t.Run("LargeInteger", func(t *testing.T) {
+		p := testPlayer()
+		x := int64(1<<60 + 1)
+		m := Value(&x).To(x + 100).Duration(time.Second).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		m.SetProgress(0.5)
+		require.InDelta(t, 100, m.Velocity(), 0.001)
+
+		spring := Value(&x).To(x+100).Spring(500, 25).Play(p)
+
+		defer spring.Release()
+
+		require.InDelta(t, 100, spring.Velocity(), 0.001)
+	})
+
 	t.Run("PausedTimeline", func(t *testing.T) {
 		p := testPlayer()
 		tl := p.Timeline(nil)

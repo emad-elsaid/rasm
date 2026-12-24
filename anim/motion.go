@@ -53,6 +53,7 @@ type Motion struct {
 	refs                                   int
 	stamp                                  uint32
 	edits                                  uint32
+	seeks                                  uint32
 	run                                    int
 	repeat, events                         int
 	iteration                              int64
@@ -84,7 +85,7 @@ type visibility interface {
 }
 
 type sampler interface {
-	sample(float64) float64
+	displacement(float64, float64) float64
 	write(*Motion, time.Duration, bool)
 }
 
@@ -328,6 +329,10 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		}
 	} else if force || c.visible(nil) || tl.atEnd(tl.t) {
 		local := localAt(c, it)
+		if c.reclaim && local < 0 && !force && localAt(c, prevIt) >= 0 {
+			local = 0
+		}
+
 		renderMotion(c, local, force && (local >= 0 || c.started))
 	}
 
@@ -370,11 +375,18 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 
 // renderMotion renders m at total time elapsed (clamped); force renders even when elapsed is unchanged.
 func renderMotion(m *Motion, elapsed time.Duration, force bool) {
-	if m.reclaim && (elapsed >= 0 || force) {
-		m.claim(false)
+	if elapsed < 0 && (m.reclaim || !m.rendered && !force) {
+		return
 	}
 
-	if m.killed || (elapsed < 0 && !m.rendered && !force) {
+	if m.reclaim {
+		m.reclaim = false
+		m.claim(false)
+
+		force = true
+	}
+
+	if m.killed {
 		return
 	}
 
@@ -386,8 +398,12 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 		return
 	}
 
-	prev := m.t
+	renderObserved(m, elapsed, total, force)
+}
 
+func renderObserved(m *Motion, elapsed, total time.Duration, force bool) {
+	seeks := m.seeks
+	prev := m.t
 	it, iter := m.iterationTime(elapsed)
 	prevIter := iter
 	prevIt := time.Duration(-1)
@@ -405,6 +421,10 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	if !m.started && (elapsed > 0 || elapsed >= total) {
 		m.started = true
 		motionEmit(m, EvMotionStart)
+
+		if m.seeks != seeks {
+			return
+		}
 	}
 
 	if m.timeline {
@@ -413,11 +433,19 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 		renderTween(m, it, force)
 	}
 
+	if m.seeks != seeks {
+		return
+	}
+
 	m.rendered = true
 	motionEmit(m, EvMotionUpdate)
 
-	if iter != prevIter {
+	if m.seeks == seeks && iter != prevIter {
 		motionEmit(m, EvMotionRepeat)
+	}
+
+	if m.seeks != seeks {
+		return
 	}
 
 	if elapsed >= total && (prev < total || first) && !m.endless() {
@@ -934,6 +962,7 @@ func (m *Motion) Seek(at time.Duration) bool {
 
 	m.anchorParent = parentTime(m)
 	m.anchorLocal = min(max(at, 0), m.TotalDuration())
+	m.seeks++
 	renderMotion(m, m.anchorLocal, true)
 
 	return true
@@ -1129,10 +1158,9 @@ func (m *Motion) Velocity() float32 {
 	h := time.Second / 240
 	a, b := max(0, it-h), min(m.dur, addTime(it, h))
 
-	start := m.track.sample(float64(a) / float64(m.dur))
-	end := m.track.sample(float64(b) / float64(m.dur))
+	delta := m.track.displacement(float64(a)/float64(m.dur), float64(b)/float64(m.dur))
 
-	return float32((end - start) / (b - a).Seconds() * speed)
+	return float32(delta / (b - a).Seconds() * speed)
 }
 
 func (m *Motion) claim(inherit bool) float32 {
@@ -1142,7 +1170,6 @@ func (m *Motion) claim(inherit bool) float32 {
 
 	old := m.player.drivers[m.key]
 
-	m.reclaim = false
 	m.player.drivers[m.key] = m
 
 	if old == nil || old == m {

@@ -201,6 +201,8 @@ func TestAnimation_Spline(t *testing.T) {
 
 		m.Seek(0)
 		require.Equal(t, start, x)
+		m.SetProgress(0.25)
+		require.Equal(t, start+1, x)
 		m.SetProgress(0.5)
 		require.Equal(t, start+2, x)
 	})
@@ -211,6 +213,48 @@ func TestAnimation_Spline(t *testing.T) {
 	p.Tick(0)
 	p.Tick(250 * time.Millisecond)
 	require.InDelta(t, 5.625, x, 1e-10)
+}
+
+func TestAnimation_Physics(t *testing.T) {
+	t.Run("InertiaAtLargeOffset", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(100)
+
+		x := 1e12
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(100 * time.Millisecond)
+		require.InDelta(t, 80*(1-math.Exp(-100.0/325)), x-1e12, 0.001)
+	})
+
+	t.Run("AbsoluteInertiaBounds", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(100)
+		v.Inertia.Min, v.Inertia.Max = 90, 110
+
+		x := 100.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Complete()
+		require.InDelta(t, 110, x, 0.5)
+
+		x = 1e12
+
+		far := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer far.Release()
+
+		far.Complete()
+		require.InDelta(t, 110, x, 0.5)
+	})
 }
 
 func TestAnimation_Spring(t *testing.T) {

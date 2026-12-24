@@ -17,7 +17,7 @@ type Number interface {
 		~float32 | ~float64
 }
 
-// Spline interpolates between the middle two samples at fraction t.
+// Spline interpolates the middle samples at t; large integer samples use a segment-relative origin.
 type Spline func(before, from, to, after, t float64) float64
 
 // CatmullRom passes through each keyframe with a continuous tangent.
@@ -342,13 +342,8 @@ func (a *Animation[T]) physics(m *Motion, velocity float32) {
 		v.Inertia.Velocity = velocity
 	}
 
-	from, to := float64(a.keys[0]), float64(a.keys[1])
-	if v.Kind == MotionSpringKind {
-		// Solve displacement separately from the typed starting value.
-		from, to = 0, distance(a.keys[0], a.keys[1])
-	}
-
-	ph := newPhysics(v.Kind, &v.Spring, &v.Inertia, float32(from), float32(to))
+	span := distance(a.keys[0], a.keys[1])
+	ph := newPhysics(v.Kind, &v.Spring, &v.Inertia, float64(a.keys[0]), float32(span))
 
 	m.ph, m.dur = &ph, ph.duration
 }
@@ -366,22 +361,31 @@ func (a *path[T]) interval(t float64) (int, float64) {
 	return i, u
 }
 
-func (a *path[T]) sample(t float64) float64 {
-	i, u := a.interval(t)
+func (a *path[T]) displacement(start, end float64) float64 {
+	i, u := a.interval(start)
+	x, dx := a.offset(i, u)
+	j, v := a.interval(end)
+	y, dy := a.offset(j, v)
 
-	return a.interpolate(i, u)
+	return distance(x, y) + dy - dx
 }
 
-func (a *path[T]) interpolate(i int, u float64) float64 {
-	x, y := float64(a.keys[i]), float64(a.keys[i+1])
-	if a.spline != nil {
-		before := float64(a.keys[max(i-1, 0)])
-		after := float64(a.keys[min(i+2, len(a.keys)-1)])
-
-		return a.spline(before, x, y, after, u)
+func (a *path[T]) offset(i int, u float64) (T, float64) {
+	origin := a.keys[i]
+	if a.spline == nil {
+		return origin, u * distance(origin, a.keys[i+1])
 	}
 
-	return (1-u)*x + u*y
+	if T(1)/T(2) != 0 || math.Abs(float64(origin)) < 1<<52 {
+		origin = 0
+	}
+
+	before := distance(origin, a.keys[max(i-1, 0)])
+	x := distance(origin, a.keys[i])
+	y := distance(origin, a.keys[i+1])
+	after := distance(origin, a.keys[min(i+2, len(a.keys)-1)])
+
+	return origin, a.spline(before, x, y, after, u)
 }
 
 func (a *path[T]) segment(t float64) (int, float64) {
@@ -413,7 +417,7 @@ func (a *numericTrack[T]) tweenValue(t float64) T {
 	}
 
 	if a.spline != nil {
-		return a.convert(a.interpolate(i, u))
+		return a.shift(a.offset(i, u))
 	}
 
 	if T(1)/T(2) != 0 {
@@ -443,10 +447,11 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 		value = a.keys[0]
 	default:
 		pos, _ := m.ph.eval(it)
-		if m.ph.kind == MotionSpringKind {
-			value = a.shift(a.keys[0], float64(pos))
-		} else {
+
+		if m.ph.bouncing(it) {
 			value = a.convert(float64(pos))
+		} else {
+			value = a.shift(a.keys[0], float64(pos))
 		}
 	}
 
