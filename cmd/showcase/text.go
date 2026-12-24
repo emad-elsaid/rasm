@@ -23,7 +23,7 @@ type textComparison struct {
 	rasm.Base
 	title, detail string
 	off, on       text.Mode
-	face          *gpu.PixelFont
+	face          *text.PixelFont
 	px            int
 	samples       [2]*gpu.Pixmap
 	times         [2]time.Duration
@@ -36,12 +36,12 @@ func textPage() rasm.Widget {
 		return label.New(err.Error(), label.Opt{})
 	}
 
-	inter, err := gpu.NewPixelFont(data)
+	inter, err := text.NewPixelFont(data)
 	if err != nil {
 		return label.New(err.Error(), label.Opt{})
 	}
 
-	hinted, err := gpu.NewPixelFont(goregular.TTF)
+	hinted, err := text.NewPixelFont(goregular.TTF)
 	if err != nil {
 		return label.New(err.Error(), label.Opt{})
 	}
@@ -145,7 +145,7 @@ func measureParagraphs(c *textComparison, width int) error {
 			return err
 		}
 
-		c.samples[side] = sample
+		c.samples[side] = &gpu.Pixmap{W: sample.W, H: sample.H, PX: sample.PX}
 	}
 
 	for i := range timings[0] {
