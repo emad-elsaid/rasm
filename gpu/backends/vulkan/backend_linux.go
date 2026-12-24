@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"runtime"
@@ -20,7 +21,6 @@ import (
 	"time"
 	"weak"
 
-	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
@@ -63,9 +63,11 @@ type Backend struct {
 	cmd     uint64
 	fence   uint64
 
-	surface   uint64
-	swap      uint64
-	immediate bool
+	surface    uint64
+	swap       uint64
+	immediate  bool
+	direct     *directSwap
+	directPass uint64
 
 	swapColor  uint32
 	targetFmt  uint32
@@ -154,7 +156,13 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize, atlasBytes: cfg.AtlasBytes,
 		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes,
 	}
-	b.onClose(func() { _ = purego.Dlclose(lib) })
+	b.onClose(func() { closeLoader(lib) })
+
+	// RGBA8 is a required color attachment format. Android drivers need
+	// not support the desktop BGRA8 readback and DMA-BUF format.
+	if runtime.GOOS == "android" {
+		b.targetFmt = vkFormatRGBA8UNorm
+	}
 
 	ok := false
 
@@ -458,9 +466,8 @@ func (b *Backend) SetVSync(on bool) bool {
 	return true
 }
 
-// Present copies the last offscreen frame into a swapchain image and queues
-// it. A failed acquire/present drops the swapchain; the next frame rebuilds
-// it, and the host falls back to software on a hard error.
+// Present queues the rendered Android image or copies the offscreen X11 frame
+// into the swapchain before queuing it.
 func (b *Backend) Present() error {
 	if b.closed || b.surface == 0 || b.api.queuePresent == nil {
 		return ErrNoWindowSurface
@@ -476,6 +483,10 @@ func (b *Backend) Present() error {
 
 	if b.dmaTarget() != nil {
 		return ErrDmabufFrame
+	}
+
+	if b.direct != nil {
+		return b.presentDirect()
 	}
 
 	if err := b.ensureSwapchain(b.fw, b.fh); err != nil {
@@ -509,6 +520,110 @@ func (b *Backend) Present() error {
 	}
 
 	return nil
+}
+
+// SetAndroidWindow binds a borrowed ANativeWindow for full-frame drawing at
+// origin within the physical screen. Passing zero resumes offscreen readback.
+func (b *Backend) SetAndroidWindow(window uintptr, screen, origin image.Point) error {
+	if b.direct != nil && b.direct.window != window {
+		b.detachAndroid()
+	}
+
+	if window == 0 {
+		return nil
+	}
+
+	if b.closed || !slices.Contains(b.deviceExts, "VK_KHR_swapchain") || !canPresent(b.api) {
+		return ErrNoPresent
+	}
+
+	if b.direct == nil {
+		if err := b.attachAndroid(window); err != nil {
+			b.detachAndroid()
+
+			return err
+		}
+	}
+
+	if err := b.ensureSwapchain(screen.X, screen.Y); err != nil {
+		b.detachAndroid()
+
+		return err
+	}
+
+	if b.swap == 0 || screen != image.Pt(b.swapW, b.swapH) {
+		b.detachAndroid()
+
+		return ErrNoPresent
+	}
+
+	b.direct.origin = offset2D{frame.Int32(origin.X), frame.Int32(origin.Y)}
+
+	return nil
+}
+
+func (b *Backend) attachAndroid(window uintptr) error {
+	surface, err := androidSurface(b.api, b.inst, window)
+	if err != nil {
+		return err
+	}
+
+	b.direct = &directSwap{window: window, index: -1}
+	b.surface = surface
+
+	var supported uint32
+
+	if b.api.surfaceSupport(b.phys, b.qfam, surface, &supported) != vkSuccess || supported == 0 {
+		return ErrNoPresent
+	}
+
+	f, err := b.chooseFormat()
+	if err != nil || f.Format != b.targetFmt {
+		return ErrNoFormat
+	}
+
+	if b.directPass == 0 {
+		b.directPass, err = b.createRenderPass(vkImageLayoutPresentSrc, false)
+		if err != nil {
+			return err
+		}
+	}
+
+	b.destroyTarget()
+
+	b.swapColor = f.ColorSpace
+	b.info.Surface = true
+
+	return nil
+}
+
+func (b *Backend) presentDirect() error {
+	idx := b.direct.index
+	if idx < 0 {
+		return ErrNoFrame
+	}
+
+	b.direct.index = -1
+
+	if res := b.presentImage(idx); res != vkSuccess && res != vkSuboptimal {
+		return fmt.Errorf("%w: vkQueuePresentKHR %d", ErrPresent, res)
+	}
+
+	return nil
+}
+
+func (b *Backend) detachAndroid() {
+	if b.direct == nil {
+		return
+	}
+
+	b.destroySwapchain()
+	b.api.destroySurface(b.inst, b.surface, nil)
+
+	b.surface = 0
+	b.direct = nil
+	b.info.Surface = false
+	b.retained = false
 }
 
 // onClose registers a destroyer; dispose runs them in reverse order.
@@ -566,7 +681,7 @@ func (b *Backend) openDevice() error {
 
 	b.phys, b.qfam, b.pfam = phys, qfam, pfam
 
-	if props.APIVersion < vkVersion(1, 3) {
+	if props.APIVersion < vk13 {
 		return fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
 			props.APIVersion>>22, props.APIVersion>>12&0x3FF)
 	}
@@ -645,6 +760,7 @@ func (b *Backend) dispose() {
 	}
 
 	b.targets.Close()
+	b.detachAndroid()
 
 	for _, v := range slices.Backward(b.cleanup) {
 		v()
@@ -669,7 +785,7 @@ func (b *Backend) deviceExtensions() []string {
 	}
 
 	a := b.api
-	if a.enumDeviceExt == nil || b.targetFmt != vkFormatBGRA8UNorm {
+	if a.enumDeviceExt == nil {
 		return names
 	}
 
@@ -687,6 +803,14 @@ func (b *Backend) deviceExtensions() []string {
 	has := map[string]bool{}
 	for _, e := range exts[:count] {
 		has[bytesToString(e.Name[:])] = true
+	}
+
+	if b.targetFmt != vkFormatBGRA8UNorm {
+		if has["VK_KHR_swapchain"] && slices.Contains(b.instanceExts, "VK_KHR_android_surface") {
+			return []string{"VK_KHR_swapchain"}
+		}
+
+		return names
 	}
 
 	required := []string{drmFormatModifier, "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf"}
@@ -1013,6 +1137,12 @@ func (b *Backend) beginFrame(w, h int) {
 		b.compactTextures()
 	}
 
+	if b.direct != nil {
+		b.fw, b.fh = w, h
+
+		return
+	}
+
 	if d := b.dmaTarget(); d != nil {
 		if d.w != w || d.h != h {
 			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", ErrDmabufSize, w, h, d.w, d.h)
@@ -1054,6 +1184,14 @@ func (b *Backend) endFrame() error {
 		return b.Err()
 	}
 
+	// Acquire before consuming dirty uploads. A failed acquire must leave
+	// the atlas and texture layouts intact for the readback retry.
+	if b.direct != nil {
+		if err := b.acquireDirect(); err != nil {
+			return err
+		}
+	}
+
 	if !b.beginCommands() {
 		return b.Err()
 	}
@@ -1078,6 +1216,26 @@ func (b *Backend) endFrame() error {
 	return b.Err()
 }
 
+func (b *Backend) acquireDirect() error {
+	d := b.direct
+	if d.index >= 0 || d.origin.X < 0 || d.origin.Y < 0 {
+		return ErrNoPresent
+	}
+
+	if b.fw > b.swapW-int(d.origin.X) || b.fh > b.swapH-int(d.origin.Y) {
+		return ErrNoPresent
+	}
+
+	idx, err := b.acquireImage()
+	if err != nil {
+		return err
+	}
+
+	d.index = idx
+
+	return nil
+}
+
 func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	pass, fbuf, dma := b.renderPass, b.fb, b.dmaTarget()
 	load, retained := b.loadPass, &b.retained
@@ -1089,7 +1247,10 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 
 	damage := [4]int{0, 0, b.fw, b.fh}
 
-	if *retained {
+	if b.direct != nil {
+		pass, fbuf = b.directPass, b.direct.images[b.direct.index].fb
+		damage = [4]int{0, 0, b.swapW, b.swapH}
+	} else if *retained {
 		pass = load
 		damage = drawBounds(draws, damage)
 	}
@@ -1112,6 +1273,10 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 
 	vp := viewport{Width: float32(b.fw), Height: float32(b.fh), MaxDepth: 1}
+	if b.direct != nil {
+		vp.X, vp.Y = float32(b.direct.origin.X), float32(b.direct.origin.Y)
+	}
+
 	b.api.cmdSetViewport(b.cmd, 0, 1, &vp)
 
 	if hasVertices && len(draws) > 0 {
@@ -1125,14 +1290,13 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	b.recordDraws(draws)
 	b.api.cmdEndRenderPass(b.cmd)
 
-	if dma == nil {
+	if dma == nil && b.direct == nil {
 		b.recordReadback(damage)
 	}
 }
 
 func (b *Backend) recordDraws(draws []frame.Draw) {
-	full := rect2D{Extent: extent2D{frame.Uint32(b.fw), frame.Uint32(b.fh)}}
-	b.api.cmdSetScissor(b.cmd, 0, 1, &full)
+	b.setScissor([4]int{})
 
 	// Draws are grouped by (texture, scissor): a bind or scissor only when
 	// the state actually changes, and contiguous ranges merge into one draw.
@@ -1267,7 +1431,13 @@ func (b *Backend) waitFence(fence *uint64) {
 }
 
 func (b *Backend) submitFrame() {
-	b.submitCommands()
+	if b.direct == nil {
+		b.submitCommands()
+	} else if res := b.api.endCommandBuffer(b.cmd); res != vkSuccess {
+		b.err = fmt.Errorf("vulkan: end command buffer: %d", res)
+	} else {
+		b.err = b.submitPresent(b.direct.index)
+	}
 
 	if b.err != nil {
 		b.api.deviceWaitIdle(b.dev)
@@ -1309,8 +1479,7 @@ func (b *Backend) recordReadback(d [4]int) {
 	b.api.cmdCopyImageToBuffer2(b.cmd, &copyInfo)
 }
 
-// setScissor applies a draw's clip; w/h <= 0 is the whole target.
-func (b *Backend) setScissor(s [4]int) {
+func (b *Backend) drawRect(s [4]int) rect2D {
 	r := rect2D{Extent: extent2D{frame.Uint32(b.fw), frame.Uint32(b.fh)}}
 	if s[2] > 0 && s[3] > 0 {
 		r = rect2D{
@@ -1319,6 +1488,17 @@ func (b *Backend) setScissor(s [4]int) {
 		}
 	}
 
+	if b.direct != nil {
+		r.Offset.X += b.direct.origin.X
+		r.Offset.Y += b.direct.origin.Y
+	}
+
+	return r
+}
+
+// setScissor applies a draw's clip; w/h <= 0 is the whole target.
+func (b *Backend) setScissor(s [4]int) {
+	r := b.drawRect(s)
 	b.api.cmdSetScissor(b.cmd, 0, 1, &r)
 }
 
@@ -1331,10 +1511,7 @@ func (b *Backend) recordClear(d frame.Draw) {
 		}},
 	}
 	rect := clearRect{
-		Rect: rect2D{
-			Offset: offset2D{X: frame.Int32(d.Scissor[0]), Y: frame.Int32(d.Scissor[1])},
-			Extent: extent2D{frame.Uint32(d.Scissor[2]), frame.Uint32(d.Scissor[3])},
-		},
+		Rect:       b.drawRect(d.Scissor),
 		LayerCount: 1,
 	}
 	b.api.cmdClearAttachments(b.cmd, 1, &att, 1, &rect)
@@ -1629,7 +1806,10 @@ func (b *Backend) startDebugMessenger() error {
 		return nil
 	}
 
-	b.debugCb = purego.NewCallback(debugCallback)
+	b.debugCb = debugCallbackAddress(debugCallback)
+	if b.debugCb == 0 {
+		return nil
+	}
 
 	ci := debugUtilsMessengerCreateInfoEXT{
 		SType:           stDebugUtilsMessengerCreateInfoEXT,
@@ -2118,6 +2298,16 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 		return surfaceFormat{}, fmt.Errorf("%w: surface formats %d", ErrNoPresent, res)
 	}
 
+	if b.direct != nil {
+		for _, f := range formats[:count] {
+			if f.Format == b.targetFmt && f.ColorSpace == vkColorSpaceSRGBNonlinear {
+				return f, nil
+			}
+		}
+
+		return surfaceFormat{}, ErrNoFormat
+	}
+
 	return pickSurfaceFormat(formats[:count])
 }
 
@@ -2151,6 +2341,15 @@ func (b *Backend) createSwapchain(w, h int) error {
 	}
 
 	ci := b.swapchainInfo(caps, f, extent)
+	if b.direct != nil {
+		if caps.SupportedUsageFlags&vkImageUsageColorAttachment == 0 || caps.SupportedTransforms&1 == 0 {
+			return ErrNoPresent
+		}
+
+		ci.ImageUsage = vkImageUsageColorAttachment
+		ci.PreTransform = 1 // Android handles display rotation for an identity transform.
+	}
+
 	if b.immediate {
 		ci.PresentMode = vkPresentModeImmediate
 	}
@@ -2158,6 +2357,12 @@ func (b *Backend) createSwapchain(w, h int) error {
 	if res := a.createSwapchain(b.dev, &ci, nil, &b.swap); res != 0 || b.swap == 0 {
 		return fmt.Errorf("%w: vkCreateSwapchainKHR %d", ErrNoPresent, res)
 	}
+
+	return b.openSwapchainImages(w, h, extent)
+}
+
+func (b *Backend) openSwapchainImages(w, h int, extent extent2D) error {
+	a := b.api
 
 	var n uint32
 
@@ -2178,6 +2383,34 @@ func (b *Backend) createSwapchain(w, h int) error {
 	b.swapLayout = make([]uint32, n)
 	b.swapW, b.swapH = int(extent.Width), int(extent.Height)
 	b.swapReqW, b.swapReqH = w, h
+
+	if b.direct != nil {
+		return b.createAttachments()
+	}
+
+	return nil
+}
+
+func (b *Backend) createAttachments() error {
+	b.direct.images = make([]swapAttachment, len(b.swapImages))
+
+	for i, img := range b.swapImages {
+		t := &b.direct.images[i]
+		view := colorViewInfo(img, b.targetFmt)
+
+		if res := b.api.createImageView(b.dev, &view, nil, &t.view); res != vkSuccess {
+			return fmt.Errorf("%w: swapchain view %d", ErrNoPresent, res)
+		}
+
+		fb := framebufferCreateInfo{
+			SType: stFramebufferCreateInfo, RenderPass: b.directPass,
+			AttachmentCount: 1, PAttachments: &t.view,
+			Width: frame.Uint32(b.swapW), Height: frame.Uint32(b.swapH), Layers: 1,
+		}
+		if res := b.api.createFramebuffer(b.dev, &fb, nil, &t.fb); res != vkSuccess {
+			return fmt.Errorf("%w: swapchain framebuffer %d", ErrNoPresent, res)
+		}
+	}
 
 	return nil
 }
@@ -2212,6 +2445,21 @@ func (b *Backend) destroySwapchain() {
 		a.deviceWaitIdle(b.dev)
 	}
 
+	if b.direct != nil {
+		for _, t := range b.direct.images {
+			if t.fb != 0 {
+				a.destroyFramebuffer(b.dev, t.fb, nil)
+			}
+
+			if t.view != 0 {
+				a.destroyImageView(b.dev, t.view, nil)
+			}
+		}
+
+		b.direct.images = nil
+		b.direct.index = -1
+	}
+
 	if b.swap != 0 && a.destroySwapchain != nil {
 		a.destroySwapchain(b.dev, b.swap, nil)
 	}
@@ -2241,7 +2489,7 @@ func (b *Backend) acquireImage() (int, error) {
 
 		res := b.api.acquireNextImage(b.dev, b.swap, uint64(fenceTimeout), b.acquireSem, 0, &idx)
 
-		if res == vkErrorOutOfDate {
+		if res == vkErrorOutOfDate && b.direct == nil {
 			// no image was acquired, so the semaphore stays unsignaled
 			if err := b.createSwapchain(b.fw, b.fh); err != nil {
 				return 0, err
@@ -2378,6 +2626,12 @@ func (b *Backend) submitPresent(idx int) error {
 	wait := b.acquireSem
 	stage := uint32(vkPipelineStageTransfer)
 	cmd := b.pcmd
+
+	if b.direct != nil {
+		stage = vkPipelineStageAllCommands
+		cmd = b.cmd
+	}
+
 	sig := b.renderSems[idx]
 	submit := submitInfo{
 		SType:                stSubmitInfo,

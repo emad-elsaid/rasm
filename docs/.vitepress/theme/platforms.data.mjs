@@ -9,7 +9,7 @@ export default {
       ['macOS', 'AppKit · Metal', 'macos', 'apple'],
       ['Linux', 'Wayland · X11', 'choosing-a-host', 'linux'],
       ['Web', 'WebAssembly · WebGL', 'wasm', 'webassembly'],
-      ['Android', 'ARM64 · Software', 'choosing-a-host', 'android'],
+      ['Android', 'ARM64 · Vulkan', 'choosing-a-host', 'android'],
     ].map(([name, detail, anchor, icon]) => ({ name, detail, anchor, svg: icons.icons[icon].body }))
   },
 }

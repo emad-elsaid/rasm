@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Voluntary loader: libvulkan.so.1 through purego, no cgo. Instance and
+// Load Vulkan on demand without cgo. Instance and
 // device entry points are resolved with vkGetInstanceProcAddr, as the
 // loader contract requires.
 
@@ -14,9 +14,10 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
+
+//go:generate go run ../../../scripts/vkbindings.go
 
 // api is the Vulkan function table the presenter calls.
 type api struct {
@@ -26,6 +27,7 @@ type api struct {
 	createInstance func(*instanceCreateInfo, unsafe.Pointer, *uint64) int32
 	enumInstExt    func(*byte, *uint32, *extensionProperties) int32
 	enumInstLayers func(*uint32, *layerProperties) int32
+	enumVersion    func(*uint32) int32
 	getInstProc    func(uint64, *byte) uintptr
 
 	enumeratePhysicalDevices func(uint64, *uint32, *uint64) int32
@@ -38,6 +40,7 @@ type api struct {
 	destroySurface           func(uint64, uint64, unsafe.Pointer)
 	createHeadlessSurface    func(uint64, *headlessSurfaceCreateInfoEXT, unsafe.Pointer, *uint64) int32
 	createXlibSurface        func(uint64, *xlibSurfaceCreateInfoKHR, unsafe.Pointer, *uint64) int32
+	createAndroidSurface     func(uint64, *androidSurfaceCreateInfoKHR, unsafe.Pointer, *uint64) int32
 	surfaceSupport           func(uint64, uint32, uint64, *uint32) int32
 	surfaceCapabilities      func(uint64, uint64, *surfaceCapabilities) int32
 	surfaceFormats           func(uint64, uint64, *uint32, *surfaceFormat) int32
@@ -136,7 +139,7 @@ type api struct {
 
 // loadVulkan opens the loader and binds the entry points it exports.
 func loadVulkan() (*api, uintptr, error) {
-	lib, err := purego.Dlopen("libvulkan.so.1", purego.RTLD_NOW)
+	lib, err := openLoader()
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %w", ErrNoVulkan, err)
 	}
@@ -144,7 +147,7 @@ func loadVulkan() (*api, uintptr, error) {
 	a := &api{}
 
 	bind := func(name string, dst any, required bool) error {
-		p, err := purego.Dlsym(lib, name)
+		p, err := loaderSymbol(lib, name)
 		if err != nil || p == 0 {
 			if required {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, name)
@@ -153,7 +156,7 @@ func loadVulkan() (*api, uintptr, error) {
 			return nil
 		}
 
-		purego.RegisterFunc(dst, p)
+		registerFunc(dst, p)
 
 		return nil
 	}
@@ -167,11 +170,13 @@ func loadVulkan() (*api, uintptr, error) {
 		{"vkGetInstanceProcAddr", &a.getInstProc},
 	} {
 		if err := bind(f.name, f.dst, true); err != nil {
-			_ = purego.Dlclose(lib)
+			closeLoader(lib)
 
 			return nil, 0, err
 		}
 	}
+
+	_ = bind("vkEnumerateInstanceVersion", &a.enumVersion, false)
 
 	return a, lib, nil
 }
@@ -202,6 +207,7 @@ func (a *api) bindInstance(inst uint64) error {
 		{"vkCreateHeadlessSurfaceEXT", &a.createHeadlessSurface, false},
 		{"vkDestroySurfaceKHR", &a.destroySurface, false},
 		{"vkCreateXlibSurfaceKHR", &a.createXlibSurface, false},
+		{"vkCreateAndroidSurfaceKHR", &a.createAndroidSurface, false},
 		{"vkGetPhysicalDeviceSurfaceSupportKHR", &a.surfaceSupport, false},
 		{"vkGetPhysicalDeviceSurfaceCapabilitiesKHR", &a.surfaceCapabilities, false},
 		{"vkGetPhysicalDeviceSurfaceFormatsKHR", &a.surfaceFormats, false},
@@ -222,7 +228,7 @@ func (a *api) bindInstance(inst uint64) error {
 			continue
 		}
 
-		purego.RegisterFunc(f.dst, p)
+		registerFunc(f.dst, p)
 	}
 
 	return nil
@@ -246,7 +252,7 @@ func (a *api) bindDevice(dev uint64) error {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
 			}
 
-			purego.RegisterFunc(f.dst, p)
+			registerFunc(f.dst, p)
 		}
 	}
 
@@ -262,7 +268,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkGetImageSubresourceLayout", &a.getImageSubresourceLayout},
 	} {
 		if p := resolve(f.name); p != 0 {
-			purego.RegisterFunc(f.dst, p)
+			registerFunc(f.dst, p)
 		}
 	}
 

@@ -1,7 +1,11 @@
 # Android app builds
 
 Package a Go app as `hello.apk` and run it on an ARM64 device.
-Rasm uses Android's `NativeActivity` and renders one window in software.
+Rasm uses Android's `NativeActivity` and renders one window.
+Rasm requests Vulkan 1.4 when available and supports Vulkan 1.3.
+It draws directly into Android's swapchain images when possible.
+Otherwise, it reads the pixels back for the activity thread to display.
+If Vulkan is unavailable, automatic selection falls back to software.
 You don't need Gradle, the Android Native Development Kit, or cgo.
 
 Use Go 1.27.5 because the startup code

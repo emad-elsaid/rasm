@@ -13,7 +13,7 @@ func (e sentinel) Error() string {
 const (
 	// ErrUnsupported is returned by the non-Linux stub.
 	ErrUnsupported sentinel = "vulkan: backend requires linux"
-	// ErrNoVulkan means libvulkan.so.1 could not be loaded or bound.
+	// ErrNoVulkan means the Vulkan loader could not be loaded or bound.
 	ErrNoVulkan sentinel = "vulkan: cannot load libvulkan"
 	// ErrNoInstance means vkCreateInstance refused the requested version or
 	// extensions, typically because no ICD is installed.

@@ -9,16 +9,16 @@ import (
 )
 
 func platformWindow(o Options, _ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-	info, err := o.Selected()
+	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, err
 	}
 
-	if info.Host.Name != selection.Android {
+	if info.Name != selection.Android {
 		return nil, rasm.ErrNoHost
 	}
 
-	return android.Current().NewWindow(ctx, nil)
+	return android.Current().NewWindow(ctx, o.Renderer, nil)
 }
 
 func hostCandidates() []selection.HostOption {
@@ -28,6 +28,10 @@ func hostCandidates() []selection.HostOption {
 	}
 }
 
-func platformRenderers(string) []selection.RendererOption {
+func platformRenderers(host string) []selection.RendererOption {
+	if host == selection.Android {
+		return android.Renderers()
+	}
+
 	return []selection.RendererOption{{Name: selection.Software, Available: true}}
 }

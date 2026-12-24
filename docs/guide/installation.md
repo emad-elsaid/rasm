@@ -7,7 +7,7 @@ Check the requirements for your target platform, then add Rasm to your Go projec
 - Use Go 1.27.5 or newer, as specified in `go.mod`.
 - For native windows, use Win32 on [Windows](/guide/hosts#windows) or AppKit on [macOS](/guide/hosts#macos).
   On Linux, use Wayland, X11, or XWayland.
-- [Android ARM64](/guide/android) uses NativeActivity and software rendering.
+- [Android ARM64](/guide/android) uses NativeActivity. Rasm tries Vulkan 1.3 or later and falls back to software rendering.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - You don't need a C compiler, CMake, or cgo.
 - Headless rendering works on any OS and uses only `gpu` and `rasm`.

@@ -12,7 +12,7 @@ type Info struct {
 	VendorID        uint32
 	QueueFamily     uint32
 	HeadlessSurface bool
-	// Surface is true when a VK_KHR_xlib_surface is attached and Present
+	// Surface is true when an Xlib or Android surface is attached and Present
 	// can reach a window.
 	Surface bool
 	// Validation is true when VK_LAYER_KHRONOS_validation was enabled.

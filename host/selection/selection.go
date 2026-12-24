@@ -209,7 +209,7 @@ func SupportedRenderers(host string) map[string]bool {
 	switch host {
 	case X11:
 		return map[string]bool{Vulkan: true, GL: true, Software: true}
-	case Wayland:
+	case Wayland, Android:
 		return map[string]bool{Vulkan: true, Software: true}
 	case Browser:
 		return map[string]bool{WebGL: true, Software: true}

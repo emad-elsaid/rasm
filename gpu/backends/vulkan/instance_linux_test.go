@@ -12,6 +12,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInstanceApplicationInfo(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		version, want uint32
+		result        int32
+	}{
+		{"1.3", vk13, vk13, 0},
+		{"1.4 with patch", vk14 | 17, vk14, 0},
+		{"future loader", 1<<22 | 5<<12, vk14, 0},
+		{"query failure", vk14, vk13, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &api{enumVersion: func(p *uint32) int32 {
+				*p = tc.version
+
+				return tc.result
+			}}
+			require.Equal(t, tc.want, instanceApplicationInfo(a).APIVersion)
+		})
+	}
+}
+
 func TestBackend_PresentQueue(t *testing.T) {
 	b := &Backend{queue: 7}
 	require.Equal(t, uint64(7), b.presentQueue(), "one family: the graphics queue presents")

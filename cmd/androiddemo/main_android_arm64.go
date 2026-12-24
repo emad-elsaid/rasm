@@ -75,7 +75,7 @@ func run(activity *android.Activity, log func(string, ...any)) {
 	defer application.Close()
 
 	application.WindowFactory = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-		return activity.NewWindow(ctx, func(name string) { log("%s", name) })
+		return activity.NewWindow(ctx, "", func(name string) { log("%s", name) })
 	}
 
 	a := application.NewWindowWith(
