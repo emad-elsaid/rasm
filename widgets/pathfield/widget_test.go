@@ -25,16 +25,13 @@ func TestBrowse(t *testing.T) {
 	})
 	require.Equal(t, "pathfield", field.Type())
 	require.Len(t, field.Kids, 2)
-	require.True(t, field.Align)
 
 	text := rasm.As[*text.Text](field.Child(0))
 	button := rasm.As[*button.Button](field.Child(1))
 
 	require.Equal(t, "text", text.Type())
 	require.Equal(t, "Path", text.Label)
-	require.InDelta(t, 8, text.Weight, 1e-6)
 	require.Equal(t, "button", button.Type())
-	require.Zero(t, button.Weight)
 	require.Equal(t, icons.FileFolder(), button.Icon)
 	require.True(t, Directory(field))
 	require.Equal(t, "/tmp/start", Value(field))
@@ -67,6 +64,39 @@ func TestBrowse(t *testing.T) {
 	plain := New("", "/tmp/keep", Opt{Directory: true})
 	Browse(plain)
 	require.Equal(t, "/tmp/keep", Value(plain))
+}
+
+func TestPathField_Arrange(t *testing.T) {
+	field := New("Path", "/tmp", Opt{})
+	editor, browse := field.Kids[0], field.Kids[1]
+	rd := rasm.NewRenderer()
+
+	field.Corners = rasm.CnrTL | rasm.CnrTR
+	rasm.Arrange(field, 0, 0, 400, 20, rd)
+
+	require.InDelta(t, rasm.NaturalW(browse, rd), browse.LayoutRect.W(), 0.001)
+	require.Equal(t, editor.W, browse.X)
+	require.Equal(t, 400, browse.X+browse.W)
+	require.Equal(t, rasm.CnrTL, editor.Corners)
+	require.Equal(t, rasm.CnrTR, browse.Corners)
+
+	browse.SetVisible(false)
+	rasm.Arrange(field, 0, 0, 400, 20, rd)
+
+	require.Equal(t, 400, editor.W)
+	require.Equal(t, field.Corners, editor.Corners)
+}
+
+func TestPathField_Detached(t *testing.T) {
+	field := New("Path", "/tmp", Opt{})
+	editor, browse := field.Kids[0], field.Kids[1]
+	rd := rasm.NewRenderer()
+	width := rasm.NaturalW(field, rd)
+
+	field.Remove(editor)
+
+	require.Less(t, rasm.NaturalW(field, rd), width)
+	require.InDelta(t, rasm.NaturalW(browse, rd), rasm.NaturalW(field, rd), 0)
 }
 
 func TestValue(t *testing.T) {

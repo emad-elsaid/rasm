@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -58,8 +59,8 @@ func TestTabs_Arrange(t *testing.T) {
 		defer s.Close()
 
 		rasm.Opt{
-			Initial:    map[int]any{rasm.PropWeight: 1},
-			Animate:    map[int]any{rasm.PropWeight: 2},
+			Initial:    map[int]any{anim.PropHeight: 1},
+			Animate:    map[int]any{anim.PropHeight: 2},
 			Transition: map[string]any{"duration": time.Second, "ease": "linear", "repeat": -1},
 		}.Apply(child)
 		s.Frame()
@@ -71,7 +72,9 @@ func TestTabs_Arrange(t *testing.T) {
 		require.True(t, s.Ctx.Animating())
 		s.Ctx.Playback.Tick(0)
 		s.Ctx.Playback.Tick(100 * time.Millisecond)
-		require.InDelta(t, 1.1, child.Weight, 1e-5)
+
+		height, _, _ := child.AnimationValue(anim.PropHeight)
+		require.InDelta(t, 1.1, height[0], 1e-5)
 
 		s.Click(5, 5, 0)
 		s.Frame()
@@ -80,10 +83,13 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Frame()
 		require.True(t, s.Ctx.Animating())
 		s.Ctx.Playback.Tick(400 * time.Millisecond)
-		require.InDelta(t, 1.1, child.Weight, 1e-5)
+
+		height, _, _ = child.AnimationValue(anim.PropHeight)
+		require.InDelta(t, 1.1, height[0], 1e-5)
 		s.Ctx.Playback.Tick(500 * time.Millisecond)
 
-		require.InDelta(t, 1.2, child.Weight, 1e-5)
+		height, _, _ = child.AnimationValue(anim.PropHeight)
+		require.InDelta(t, 1.2, height[0], 1e-5)
 	})
 
 	t.Run("TabsSelectAndPages", func(t *testing.T) {

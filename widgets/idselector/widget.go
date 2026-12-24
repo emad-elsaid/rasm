@@ -12,14 +12,15 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
-	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
-	row.Row
+	rasm.Base
+	layout   flex.Layout
 	browse   *dropdown.Dropdown
 	name     *text.Text
 	fake     *toggle.Toggle
@@ -40,20 +41,20 @@ func New(items []string, value string, o Opt) *IDSelector {
 	}
 
 	browse := dropdown.New("", items, value, dropdown.Opt{
-		Fixed: true, Desc: "Browse data-blocks", Icons: marks,
+		Desc: "Browse data-blocks", Icons: marks,
 		IconOnly: true,
 	})
-	name := text.New("", value, text.Opt{Weight: 6, Desc: "Data-block name"})
+	name := text.New("", value, text.Opt{Desc: "Data-block name"})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
-		Fixed: true, Desc: "Save this data-block even if it has no users",
+		Desc:   "Save this data-block even if it has no users",
 		Icon:   icons.FakeUserOff(),
 		IconOn: icons.FakeUserOn(),
 	})
 	dup := button.New("", button.Opt{
-		Icon: icons.Duplicate(), Fixed: true, Desc: "Duplicate the data-block",
+		Icon: icons.Duplicate(), Desc: "Duplicate the data-block",
 	})
 	unlink := button.New("", button.Opt{
-		Icon: icons.X(), Fixed: true, Desc: "Unlink the data-block",
+		Icon: icons.X(), Desc: "Unlink the data-block",
 	})
 
 	root := &IDSelector{
@@ -61,8 +62,8 @@ func New(items []string, value string, o Opt) *IDSelector {
 		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
 
-	o.Align = true
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{browse, name, fake, dup, unlink})
+	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	root.layout.Init(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
 
 	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
 		if o.OnChange != nil {
@@ -81,9 +82,24 @@ func New(items []string, value string, o Opt) *IDSelector {
 	return root
 }
 
+// Measure returns the preferred size of the controls.
+func (w *IDSelector) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *IDSelector) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *IDSelector) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
+}
+
 // WidgetInfo identifies the idselector composite.
 func (*IDSelector) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "idselector", Caps: rasm.CapRow}
+	return rasm.Metadata{Name: "idselector"}
 }
 
 // Items returns the available names.

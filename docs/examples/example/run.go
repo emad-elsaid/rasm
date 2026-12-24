@@ -8,8 +8,10 @@ import (
 	"os"
 
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/column"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Run runs the example window's application and exits on failure.
@@ -26,10 +28,14 @@ func runAndClose(a *app.App) error {
 	return a.Run()
 }
 
-// Show wraps children in a padded app, then runs it.
+// ShowFilled gives a single example the remaining window height.
+func ShowFilled(name string, w, h int, child rasm.Widget) {
+	root := column.New(column.Opt{Padding: 16, Items: []flex.Item{{Grow: 1}}}, child)
+	Run(app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{}, root))
+}
+
+// Show stacks children in a padded column.
 func Show(name string, w, h int, children ...rasm.Widget) {
-	Run(app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{
-		Padding: new(16),
-		Spacing: new(10),
-	}, children...))
+	root := column.New(column.Opt{Padding: 16, Spacing: new(10)}, children...)
+	Run(app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{}, root))
 }

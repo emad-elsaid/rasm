@@ -89,7 +89,6 @@ func TestLogView_Wheel(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := New(Opt{Rows: 2})
-			w.SetFill(true)
 
 			u := rasm.RendererOf(w).Unit()
 			s := coretest.New(w, 200, 2*u)

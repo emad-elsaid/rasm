@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 )
@@ -103,64 +104,19 @@ func (n *Sidebar) TabsVisible() bool {
 	return n != nil && sidebarTabsW(rasm.RendererOf(n), n) > 0
 }
 
-// Measure sizes the active panels with margins and room for category tabs.
+// Measure includes active panels and the category strip.
 func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
-	cats := sidebarCategories(n)
-	active := sidebarActive(n, cats)
-	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
-	w, h := float32(0), my
-
-	for _, c := range n.Kids {
-		if n.caption != nil && c == &n.caption.Base {
-			continue
-		}
-
-		if inSidebarActive(c, active) {
-			cw, ch := rasm.Natural(c, rd)
-
-			w = max(w, cw)
-
-			h += ch + my
-		}
-	}
-
-	return w + 2*mx + sidebarTabsW(rd, n), h
+	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
 }
 
-// Arrange stacks active panels and hides those in other categories.
+// Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
 		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	}
 
 	n.caption.Fit(rd)
-
-	cats := sidebarCategories(n)
-	active := sidebarActive(n, cats)
-	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
-	r := n.LayoutRect
-	x0 := r.Xmin + mx
-	w := r.W() - 2*mx - sidebarTabsW(rd, n)
-
-	y := r.Ymin + my
-
-	for _, c := range n.Kids {
-		if n.caption != nil && c == &n.caption.Base {
-			continue
-		}
-
-		shown := inSidebarActive(c, active)
-		c.SetLayoutVisible(shown)
-
-		if !shown {
-			continue
-		}
-
-		_, ch := rasm.Natural(c, rd)
-		rasm.Arrange(c, x0, y, w, ch, rd)
-
-		y += ch + my
-	}
+	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 
 // sidebarTabRects returns tab rectangles from top to bottom.
@@ -330,4 +286,37 @@ func regionOverlaps(n *rasm.Base) bool {
 	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(*rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)
+}
+
+func (n *Sidebar) panels(place bool) []*rasm.Base {
+	active := sidebarActive(n, sidebarCategories(n))
+
+	var children []*rasm.Base
+
+	for _, c := range n.Kids {
+		if n.caption != nil && c == &n.caption.Base {
+			continue
+		}
+
+		shown := inSidebarActive(c, active)
+		if place {
+			c.SetLayoutVisible(shown)
+		}
+
+		if shown {
+			children = append(children, c)
+		}
+	}
+
+	return children
+}
+
+func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Opt {
+	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
+
+	return flex.Opt{
+		Direction: flex.Column,
+		GapUnits:  0.1,
+		Padding:   flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},
+	}
 }

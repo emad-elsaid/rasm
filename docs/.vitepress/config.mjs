@@ -59,6 +59,7 @@ const componentSidebar = [
     text: 'Layout',
     items: [
       { text: 'Column', link: '/components/column' },
+      { text: 'Flex', link: '/components/flex' },
       { text: 'Row', link: '/components/row' },
       { text: 'Box', link: '/components/box' },
       { text: 'Grid', link: '/components/grid' },

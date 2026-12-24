@@ -22,17 +22,28 @@ func areaBody(name string) *rasm.Base {
 }
 
 func TestArea_Editor(t *testing.T) {
+	t.Run("sidebar as main body", func(t *testing.T) {
+		body := sidebar.New(sidebar.Opt{})
+		a := New("Properties", body, Opt{})
+		rasm.Arrange(a, 0, 0, 400, 300, rasm.NewRenderer())
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Nil(t, a.Region(RgnUI))
+		require.Empty(t, RegionName(body))
+		require.Equal(t, a.LayoutRect, body.LayoutRect)
+	})
+
 	header := label.New("header", label.Opt{})
 	body := areaBody("body")
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
 	resized := [2]int{}
 	a := New("3D Viewport", body, Opt{
-		Fill:   true,
 		Header: []rasm.Widget{header},
-	}, ApplyRegion(label.New("footer", label.Opt{}), RegionOpts{
+	})
+	require.True(t, a.AddRegion(label.New("footer", label.Opt{}), RegionOpts{
 		Region: RegionFooter,
 		Hidden: true,
-	}), ApplyRegion(sideContent, RegionOpts{
+	}))
+	require.True(t, a.AddRegion(sideContent, RegionOpts{
 		Region:    RegionSidebar,
 		Side:      "right",
 		Size:      new(220),
@@ -44,14 +55,14 @@ func TestArea_Editor(t *testing.T) {
 	}))
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
-	require.Equal(t, 1, a.Fill)
+
 	require.Len(t, a.Kids, 4)
 
 	hdr := rasm.As[*areaheader.Areaheader](a.RegionByName(RegionHeader))
 	require.NotNil(t, hdr)
 	require.Equal(t, "areaheader", hdr.Type())
 	require.Same(t, header.BaseWidget(), hdr.Kids[0])
-	require.Zero(t, header.Weight, "header children keep their natural width")
+
 	require.Same(t, body.Widget, a.RegionByName(RegionWindow))
 	require.Same(t, sideContent, a.RegionByName(RegionSidebar))
 
@@ -85,10 +96,48 @@ func TestArea_Editor(t *testing.T) {
 func TestArea_MaxRegionSize(t *testing.T) {
 	a := New("editor", nil, Opt{})
 	ch := label.New("", label.Opt{}).BaseWidget()
-	require.True(t, RegionSetName(ch, "channels"))
-	require.True(t, a.Add(ch))
+	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
+}
+
+func TestArea_Detached(t *testing.T) {
+	t.Run("remove during resize", func(t *testing.T) {
+		a := New("Editor", areaBody("body"), Opt{})
+		side := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
+		require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Size: new(220), Resizable: new(true)}))
+
+		s := coretest.New(a, 800, 600)
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Press(side.X, 300, 0)
+		require.True(t, a.rmd.active)
+		a.Remove(side)
+		s.Frame()
+		s.Ctx.Motion(500, 300, 0)
+		s.Ctx.Release(500, 300, 0)
+		require.False(t, a.rmd.active)
+	})
+
+	child := areaBody("view")
+	src, dst := New("one", nil, Opt{}), New("two", nil, Opt{})
+	require.True(t, src.AddRegion(child, RegionOpts{Region: RegionFooter, Hidden: true}))
+	src.MoveChildrenTo(dst)
+	require.True(t, RegionHidden(child))
+	require.Nil(t, src.Region(RgnFooter))
+	src.Add(child)
+	require.Nil(t, RegionOf(child))
+	require.Nil(t, dst.Region(RgnFooter))
+}
+
+func TestArea_AddRegion(t *testing.T) {
+	a := New("editor", areaBody("main"), Opt{})
+	footer := areaBody("footer")
+	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
+	require.False(t, a.AddRegion(footer, RegionOpts{Region: RegionWindow}))
+	require.False(t, RegionSetName(footer, RegionWindow))
+	require.Same(t, footer, a.Region(RgnFooter))
 }
 
 func TestArea_ActionZoneAt(t *testing.T) {

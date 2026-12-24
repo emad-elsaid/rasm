@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -51,8 +52,8 @@ type elements struct {
 	count, info, geometry, natural, state, clip, value, description *label.Label
 	path                                                            []string
 	trail                                                           *breadcrumb.Breadcrumb
-	enabled, fill                                                   *checkbox.Checkbox
-	weight, padding, spacing, height                                *number.Number
+	enabled, shrink                                                 *checkbox.Checkbox
+	grow, padding, spacing, height                                  *number.Number
 	undo, redo                                                      []propertyEdit
 	pending                                                         propertyEdit
 	empty, detailsPane                                              *column.Column
@@ -61,7 +62,7 @@ type elements struct {
 }
 
 func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{Icon: icon, Desc: desc, Flat: true, Fixed: true, OnClick: click})
+	return button.New("", button.Opt{Icon: icon, Desc: desc, Flat: true, OnClick: click})
 }
 
 func shortcut(title, key string) rasm.Widget {
@@ -128,10 +129,27 @@ func nodeIcon(n *rasm.Base) icons.Icon {
 	}
 }
 
-func stackOf(n *rasm.Base) *rasm.StackLayout {
+type itemLayout interface {
+	Item(rasm.Widget) flex.Item
+	SetItem(rasm.Widget, flex.Item)
+}
+
+func parentLayout(n *rasm.Base) itemLayout {
+	if n == nil || n.Parent == nil {
+		return nil
+	}
+
+	p, _ := n.Parent.Widget.(itemLayout)
+
+	return p
+}
+
+type guttersOwner interface{ ContainerGutters() *flex.Gutters }
+
+func guttersOf(n *rasm.Base) *flex.Gutters {
 	if n != nil {
-		if s, ok := n.Widget.(interface{ StackState() *rasm.StackLayout }); ok {
-			return s.StackState()
+		if s, ok := n.Widget.(guttersOwner); ok {
+			return s.ContainerGutters()
 		}
 	}
 

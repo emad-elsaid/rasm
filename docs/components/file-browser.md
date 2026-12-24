@@ -16,7 +16,6 @@ Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app
 | `OnSubmit` | `func([]string)` | Receives the selected paths or an empty list if the user cancels. |
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
 | `Transition` | `map[string]any` | Timing and easing settings. |

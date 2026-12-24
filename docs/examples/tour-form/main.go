@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -16,7 +17,7 @@ import (
 
 func main() {
 	// #region tour-form
-	form := column.New(column.Opt{}, row.New(row.Opt{}, label.New("Name", label.Opt{Fixed: true}),
+	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, label.New("Name", label.Opt{}),
 		text.New("", "Cube", text.Opt{}),
 	),
 		row.New(row.Opt{}, number.New("Count", 42, number.Opt{Integer: true}),

@@ -37,7 +37,7 @@ func easingBars() rasm.Widget {
 	bars := make([]rasm.Widget, 0, len(eases))
 	for _, name := range eases {
 		bars = append(bars, column.New(column.Opt{Spacing: new(4)},
-			label.New(name, label.Opt{Fixed: true, Muted: true}),
+			label.New(name, label.Opt{Muted: true}),
 			progress.New(0, progress.Opt{
 				Opt: tweenValue(0, 1, map[string]any{
 					"duration": 1800 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": name,

@@ -18,20 +18,19 @@ import (
 
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
 	a := app.New()
-	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{
-		Padding: new(18),
-		Spacing: new(12),
-	},
+	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
 		label.New("Hello, Rasm", label.Opt{Bold: true}),
 		button.New("Click me", button.Opt{
 			OnClick: func() { fmt.Println("clicked") },
 		}),
 	)
+	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{}, root)
 	defer a.Close()
 	if err := a.Run(); err != nil {
 		log.Print(err)
@@ -46,10 +45,9 @@ Clicking the button prints `clicked`.
 
 `a.NewWindowWith` is a shortcut for the common case:
 
-1. Creates a `column` root with Blender's default padding and spacing.
-2. Creates a `rasm.Context` for that root.
-3. Calls `menu.Bind` to route menu actions and hotkeys to their callbacks.
-4. Returns an `*app.Window` that can open a native window or render headlessly.
+1. Creates a `rasm.Context` with the widget you supplied as its root.
+2. Calls `menu.Bind` to route menu actions and hotkeys to their callbacks.
+3. Returns an `*app.Window` that can open a native window or render headlessly.
 
 ## Headless version
 

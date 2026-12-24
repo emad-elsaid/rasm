@@ -112,15 +112,20 @@ func (*pressFixture) Press(*input.Event) int {
 
 type stackFixture struct {
 	Base
-	StackLayout
 }
 
 func newTestStack(children ...Widget) *stackFixture {
 	w := &stackFixture{}
 
-	w.Meta = Metadata{Name: "column", Caps: CapColumn}
+	w.Meta = Metadata{Name: "column"}
 
-	return InitStack(w, StackOpt{}, children)
+	InitBase(w)
+
+	for _, c := range children {
+		w.Add(c)
+	}
+
+	return w
 }
 
 type rowFixture struct{ Base }
@@ -174,9 +179,8 @@ func TestInitBase(t *testing.T) {
 		require.True(t, n.Visible())
 
 		require.True(t, n.arrange)
-		require.InDelta(t, 1.0, n.Weight, 0)
+
 		require.Equal(t, CnrAll, n.Corners)
-		require.Equal(t, -1, n.Spacing)
 
 		w := newPropFixture()
 		require.InDelta(t, 0.1, w.Step, 0)

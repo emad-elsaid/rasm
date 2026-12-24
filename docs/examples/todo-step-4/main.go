@@ -6,6 +6,8 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/flex"
+
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -27,12 +29,11 @@ func main() {
 		},
 	})
 	a := app.New()
-	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{},
+	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
 		label.New("My tasks", label.Opt{}),
 		row.New(
-			row.Opt{}, entry,
+			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, entry,
 			button.New("Add", button.Opt{
-				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draft)
 					if title == "" {
@@ -50,6 +51,7 @@ func main() {
 		label.New("Your tasks", label.Opt{}),
 		scroll.New(tasks, scroll.Opt{Height: 200}),
 	)
+	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{}, root)
 	// #endregion todo-step-4
 	example.Run(window)
 }

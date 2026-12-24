@@ -54,7 +54,8 @@ images := rasm.NewImageCache()
 defer images.Exit()
 opts := app.Opts{Images: images}
 a := app.New()
-window := a.NewWindowWith("Editor", [2]int{800, 600}, opts)
+root := column.New(column.Opt{})
+window := a.NewWindowWith("Editor", [2]int{800, 600}, opts, root)
 defer a.Close()
 themes := theme.NewRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
@@ -87,7 +88,7 @@ show := func() {
     }
 }
 window.Bind("f12", show)
-window.Add(button.New("Inspect", button.Opt{OnClick: show}))
+root.Add(button.New("Inspect", button.Opt{OnClick: show}))
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -104,7 +105,7 @@ scrolls independently, and its Layout, State, and Live properties sections colla
 
 | Tool | What to try |
 | --- | --- |
-| Elements | Hover a tree row to highlight its widget or select it to inspect geometry, clip, and state. **Ctrl+F** focuses search and **Ctrl+Shift+C** toggles the picker in Developer Tools. Edit enabled state, fill, weight, height, padding, and gap. **Undo edit** or **Ctrl+Z** reverses an edit on its original widget. **Ctrl+Y** or **Ctrl+Shift+Z** reapplies it. A drag counts as one edit. Edits persist after closing the tools. |
+| Elements | Hover a tree row to highlight its widget or select it to inspect geometry, clip, and state. **Ctrl+F** focuses search and **Ctrl+Shift+C** toggles the picker in Developer Tools. Edit enabled state, shrink, growth, height, padding, and gap. **Undo edit** or **Ctrl+Z** reverses an edit on its original widget. **Ctrl+Y** or **Ctrl+Shift+Z** reapplies it. A drag counts as one edit. Edits persist after closing the tools. |
 | Console | Run `help`, `inspect`, `children`, `parent`, `find button`, `focus`, `frame`, `pick`, `repaint`, `undo`, or `clear`. Call `tools.Log(message)` from UI callbacks to add app output while open. |
 | Events | Filter the last 500 delivered events by name or target, pause capture, copy the log or select a row to reveal its widget. |
 | Performance | Click a [table](/components/table) header to sort the last 180 painted frames. Click again to reverse the order or drag a header divider to resize columns. Filter by a minimum duration in milliseconds or count, or show only frames over the 60 Hz budget. Click a timeline bar to reveal its matching row. The timeline and summary cover the full recording. **Copy CSV** exports filtered rows in table order with durations in nanoseconds. Times include diagnostic work and exclude display presentation. |
@@ -289,7 +290,7 @@ its `Widget` field points back to the concrete instance for behavior dispatch.
 `Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
 without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
+`CapCanvas` and `CapCurrent`. Other behavior
 uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
 or widget flags such as `ClsCollapsible` and `ClsUnclamped`.
 

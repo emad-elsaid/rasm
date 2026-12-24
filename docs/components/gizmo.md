@@ -18,7 +18,7 @@ Nonpositive input scales default to one.
 | `Opt` | `rasm.Opt` | Shared sizing, visibility, and event options. |
 
 Place the control after the scene in a `frame.Frame`, giving both
-`rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1}`.
+`parent.SetChildLayout(g, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})`.
 Only handles capture input. Use `SetTransform` for silent synchronization,
 `SetAxes` for camera changes, and `SetMode(mode, step)` to switch tools.
 The gizmo changes the selected angle. Your app composes the rotations.

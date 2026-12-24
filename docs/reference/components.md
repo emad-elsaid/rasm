@@ -50,6 +50,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Column](/components/column) | `column.New(opt, children...)` | Vertical stack |
+| [Flex](/components/flex) | `flex.New(opt, children...)` | Flexible rows and columns with wrapping |
 | [Row](/components/row) | `row.New(opt, children...)` | Horizontal stack |
 | [Box](/components/box) | `box.New(opt, children...)` | Padded box background |
 | [Grid](/components/grid) | `grid.New(opt, children...)` | Fixed-column grid |
@@ -145,9 +146,9 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 |---|---|---|
 | [Screen](/components/screen) | `screen.New(options, areas...)` | Split-area layout |
 | [Screen Modal](/components/screen-modal) | `screenmodal.New(host)` | Interactive split or join preview |
-| [Area](/components/area) | `area.New(editor, body, options, regions...)` | One editor area |
+| [Area](/components/area) | `area.New(editor, body, options)` | One editor area |
 | [Area Header](/components/area-header) | `areaheader.New(opt, children...)` | Editor toolbar |
-| [Region](/components/region) | `area.ApplyRegion(node, options)` | Named area region |
+| [Region](/components/region) | `view.AddRegion(node, options)` | Named area region |
 | [Two Area Screen](/components/two-area-screen) | `screen.New(options, first, second)` | Common two-pane screen |
 
 ## Media
@@ -162,8 +163,8 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 | API | Purpose |
 |---|---|
 | `a := app.New()` | App and shared resources |
-| `a.NewWindow(title, children...)` | Window with default settings |
-| `a.NewWindowWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
+| `a.NewWindow(title, root)` | Window with default settings |
+| `a.NewWindowWith(title, size, opts, root)` | Create a window and context for your root widget |
 | `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
 | `(*app.Window).Open`, `(*app.Window).Close` | Window lifecycle |
 | `(*app.Window).Render`, `(*app.Window).RenderRaster` | Draw with or without a window |

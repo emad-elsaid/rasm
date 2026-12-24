@@ -3,13 +3,10 @@
 package app
 
 import (
-	"math"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -19,7 +16,6 @@ type Window struct {
 	Title string
 	Size  [2]int // logical pixels
 	Opts  Opts
-	Root  *column.Column
 	Ctx   *rasm.Context
 	Host  rasm.HostWindow
 
@@ -36,7 +32,7 @@ func (a *Window) App() *App {
 	return a.owner
 }
 
-func buildWindow(owner *App, title string, size [2]int, o Opts, children ...rasm.Widget) *Window {
+func buildWindow(owner *App, title string, size [2]int, o Opts, root rasm.Widget) *Window {
 	if size[0] <= 0 {
 		size[0] = 420
 	}
@@ -45,24 +41,14 @@ func buildWindow(owner *App, title string, size [2]int, o Opts, children ...rasm
 		size[1] = 640
 	}
 
-	u := rasm.Unit()
-	pad := int(math.RoundToEven(0.4 * float64(u)))
-	gap := int(math.RoundToEven(0.3 * float64(u)))
+	ctx := rasm.NewContextWithResources(root, &owner.gpu, &owner.caches)
+	if ctx.Root == nil {
+		ctx.Free()
 
-	if o.Padding != nil {
-		pad = *o.Padding
+		return nil
 	}
 
-	if o.Spacing != nil {
-		gap = *o.Spacing
-	}
-
-	win := &Window{owner: owner, Title: title, Size: size, Opts: o}
-
-	win.Root = column.New(column.Opt{
-		Padding: pad, Spacing: &gap,
-	}, children...)
-	win.Ctx = rasm.NewContextWithResources(win.Root, &owner.gpu, &owner.caches)
+	win := &Window{owner: owner, Title: title, Size: size, Opts: o, Ctx: ctx}
 	win.installA11y(win.Ctx)
 	win.Ctx.SetImageCache(o.Images)
 
@@ -81,39 +67,6 @@ func buildWindow(owner *App, title string, size [2]int, o Opts, children ...rasm
 	}
 
 	return win
-}
-
-// Add returns the single accepted child or the root if zero or multiple children were accepted.
-func (a *Window) Add(children ...rasm.Widget) rasm.Widget {
-	if a == nil || a.Root == nil {
-		return nil
-	}
-
-	var first rasm.Widget
-
-	added := 0
-
-	for _, c := range children {
-		if !a.Root.Add(c) {
-			continue
-		}
-
-		if first == nil {
-			first = c
-		}
-
-		added++
-	}
-
-	if added == 0 {
-		return a.Root // Add with no children returns the root
-	}
-
-	if added == 1 {
-		return first
-	}
-
-	return a.Root
 }
 
 // Bind registers a window hotkey and returns a function that removes it.

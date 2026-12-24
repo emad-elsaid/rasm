@@ -115,12 +115,11 @@ func StateOf(w Widget) int {
 		st |= STActiveDefault
 	}
 
-	// aligned column: only the bottom button draws the emboss
-	if col := As[stackWidget](
-		n.Parent,
-	); col != nil && n.Parent.Has(CapColumn) && col.StackState().Align &&
-		n.Corners&(CnrBL|CnrBR) == 0 {
-		st |= STAlignDown
+	if parent := As[interface {
+		Widget
+		ChildState(*Base) int
+	}](n.Parent); parent != nil {
+		st |= parent.ChildState(n)
 	}
 
 	return st

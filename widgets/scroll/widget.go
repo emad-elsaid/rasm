@@ -15,6 +15,8 @@ type Scroll struct {
 	rasm.Base
 	Viewport
 	height int
+	probed rasm.Rect
+	lane   float32
 }
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
@@ -99,20 +101,15 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 	kid := n.Kids[0]
 	r := n.LayoutRect
 
-	if kid.LayoutRect.W() != r.W() {
-		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
-		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W(), max(r.H(), n.contentHeight(rd)), rd)
-
-		kid.ResetMeasurement()
+	// A second full-width probe at the same bounds would make wrapping
+	// children alternate between two widths on every reflow pass.
+	if !n.Ctx().Reflowing() || n.probed != r || n.lane == 0 {
+		n.probed = r
+		n.lane = n.measureLane(rd, kid, r)
 	}
 
 	ch := n.contentHeight(rd)
-
-	var lane float32
-
-	if n.maxScroll(rd) > 0 {
-		lane = BarWidth(rd)
-	}
+	lane := n.lane
 
 	if lane > 0 {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
@@ -270,4 +267,18 @@ func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}
+}
+
+// Decide overflow at full width. A narrower line may be shorter when tall items wrap together.
+func (n *Scroll) measureLane(rd *rasm.Renderer, kid *rasm.Base, r rasm.Rect) float32 {
+	if kid.LayoutRect.W() != r.W() {
+		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W(), max(r.H(), n.contentHeight(rd)), rd)
+		kid.ResetMeasurement()
+	}
+
+	if n.maxScroll(rd) > 0 {
+		return BarWidth(rd)
+	}
+
+	return 0
 }

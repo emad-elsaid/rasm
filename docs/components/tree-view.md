@@ -15,7 +15,6 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 | `OnRename` | `func(item *tree.Node, name string)` | Rename callback. |
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
 | `Transition` | `map[string]any` | Timing and easing settings. |

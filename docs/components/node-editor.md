@@ -15,7 +15,6 @@ Scroll to zoom.
 | `OnDelete` | `func([]*graphnode.GraphNode)` | Handles deletion. With `nil`, the editor removes the nodes. |
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
 | `Transition` | `map[string]any` | Timing and easing settings. |

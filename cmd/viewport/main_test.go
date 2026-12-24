@@ -65,7 +65,7 @@ func TestNewDemo(t *testing.T) {
 			require.Greater(t, resized[240*640+320]>>16&255, uint32(60))
 
 			click := func(n int) {
-				b := a.Root.Child(0).BaseWidget().Child(n).BaseWidget()
+				b := a.Ctx.Root.Child(0).BaseWidget().Child(n).BaseWidget()
 				x, y := b.X+b.W/2, b.Y+b.H/2
 				a.Ctx.Press(x, y, 0)
 				a.Ctx.Release(x, y, 0)

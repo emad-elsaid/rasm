@@ -1,7 +1,7 @@
 # Region
 
 A region is an area child such as a header, toolbar, sidebar, footer,
-or the main `window` body. `AreaRegionOf` retrieves one by name.
+or the main `window` body. `view.RegionByName` retrieves one by name.
 Each area accepts only one region of each type.
 
 ## Attributes
@@ -18,7 +18,7 @@ Each area accepts only one region of each type.
 | `MaxSize` | `*int` | Maximum region size. |
 | `OnResize` | `func(int, bool)` | Called with size and hidden state. |
 
-Use `area.ApplyRegion(child, area.RegionOpts{...})` for each region passed to `area.New`. Pointer options distinguish an unset value from false or zero.
+Use `view.AddRegion(child, area.RegionOpts{...})` after creating the area with `area.New`. `area.RegionOf(node)` returns a snapshot of an auxiliary region or `nil` for the main view. Pointer options distinguish an unset value from false or zero.
 
 ## Examples
 

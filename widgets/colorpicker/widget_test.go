@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/stretchr/testify/require"
@@ -32,9 +33,9 @@ func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 
 	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
 
-	sw.Weight = 0
 	sw.Color = [4]float32{1, 0, 0, 1}
 	row.Add(sw)
+	row.SetItem(sw, flex.Item{})
 	root.Add(row)
 	ctx.Layout()
 

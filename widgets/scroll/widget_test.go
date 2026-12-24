@@ -8,8 +8,40 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
+
+func TestScroll_Arrange(t *testing.T) {
+	t.Run("narrower lines need less height", func(t *testing.T) {
+		content := flex.New(flex.Opt{Wrap: flex.Wrap, Gap: new(0)})
+		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
+			c := label.New("line", label.Opt{})
+			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
+			content.Add(c)
+		}
+
+		ctx := rasm.NewContext(New(content, Opt{Height: 60}))
+		defer ctx.Free()
+
+		ctx.Configure(100, 60)
+		require.False(t, ctx.LayoutDirty)
+		require.Less(t, content.W, 100)
+	})
+
+	content := flex.New(flex.Opt{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: new(float32(60))}})
+	for range 5 {
+		content.Add(label.New("Line", label.Opt{}))
+	}
+
+	ctx := rasm.NewContext(New(content, Opt{Height: 40}))
+	defer ctx.Free()
+
+	ctx.Configure(100, 40)
+	require.Less(t, content.W, 100)
+	require.False(t, ctx.LayoutDirty)
+}
 
 func TestScroll_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()

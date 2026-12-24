@@ -206,7 +206,7 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("", label.Opt{}).BaseWidget(), label.New("", label.Opt{}).BaseWidget()
 		col := column.New(column.Opt{
-			Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
+			Desc: "tip", Disabled: true, Hidden: true,
 			Align:   true,
 			Spacing: new(6),
 			Padding: 4,
@@ -216,20 +216,14 @@ func TestOpt_Apply(t *testing.T) {
 		require.Same(t, a, col.Kids[0])
 		require.Equal(t, "tip", col.Desc)
 
-		require.InDelta(t, float32(2), col.Weight, 0)
-		require.NotZero(t, col.Fill)
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())
 		require.Equal(t, 6, col.Spacing)
 		require.Equal(t, 4, col.Padding)
 
-		fixed := rasm.Opt{Fixed: true}
-		row := row.New(row.Opt{Opt: fixed})
-		require.Zero(t, row.Weight)
-
 		split := split.New(a, b, split.Opt{})
-		require.InDelta(t, float32(0.4), a.Weight, 0)
-		require.InDelta(t, 0.6, b.Weight, 1e-6)
+		require.InDelta(t, float32(0.4), split.Item(a).Grow, 0)
+		require.InDelta(t, 0.6, split.Item(b).Grow, 1e-6)
 		require.Equal(t, "split", split.Type())
 
 		grid := grid.New(grid.Opt{Columns: new(3)})
@@ -445,14 +439,14 @@ func TestMotionOf(t *testing.T) {
 	t.Run("Metadata", func(t *testing.T) {
 		n := button.New("", button.Opt{}).BaseWidget()
 		rasm.Opt{
-			Initial:    map[int]any{rasm.PropWeight: 0.0},
-			Animate:    map[int]any{rasm.PropWeight: 1.0},
+			Initial:    map[int]any{anim.PropHeight: 0.0},
+			Animate:    map[int]any{anim.PropHeight: 1.0},
 			Transition: map[string]any{"duration": time.Second},
 		}.Apply(n)
 
 		m := rasm.MotionOf(n)
 		require.NotNil(t, m)
-		require.InDelta(t, 1.0, m.Animate[rasm.PropWeight], 0)
+		require.InDelta(t, 1.0, m.Animate[anim.PropHeight], 0)
 		require.Nil(t, rasm.MotionOf(label.New("", label.Opt{}).BaseWidget()))
 	})
 
@@ -480,7 +474,7 @@ func TestMotionOf(t *testing.T) {
 	t.Run("MotionHeldInitial", func(t *testing.T) {
 		n := slider.New("V", 0.8, slider.Opt{
 			Initial: map[int]any{anim.PropValue: 0.0},
-			Animate: map[int]any{rasm.PropWeight: 0.0},
+			Animate: map[int]any{anim.PropHeight: 0.0},
 		})
 		require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
 		n.AnimationPlayer().Tick(0)
@@ -504,7 +498,7 @@ func TestMotionOf(t *testing.T) {
 		// a component with callbacks keeps its motion metadata
 		clicks := 0
 		btn := button.New("Go", button.Opt{
-			Initial: map[int]any{rasm.PropWeight: 0},
+			Initial: map[int]any{anim.PropHeight: 0},
 			OnClick: func() { clicks++ },
 		})
 		require.NotNil(t, rasm.MotionOf(btn))

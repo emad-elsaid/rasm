@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPanelBody_Arrange(t *testing.T) {
+func TestNew(t *testing.T) {
 	row := label.New("Value", label.Opt{})
 	body := New(row)
 	rd := rasm.NewRenderer()

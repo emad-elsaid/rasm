@@ -6,11 +6,8 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 )
 
-// Widget targets use high IDs to stay clear of anim's sequentially interned properties.
-const (
-	PropFactor = 1<<30 + iota
-	PropWeight
-)
+// PropFactor identifies the factor track outside the interned property range.
+const PropFactor = 1 << 30
 
 // mountMotion starts the node's Initial/Animate tween on the toolkit clock.
 func mountMotion(n *Base, m *Motion) {

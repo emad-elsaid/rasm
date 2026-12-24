@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -24,7 +25,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/slider"
-	"github.com/emad-elsaid/rasm/widgets/split"
+
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
@@ -137,7 +138,6 @@ func TestBase_Add(t *testing.T) {
 		require.Nil(t, first.Parent)
 		require.Same(t, first, first.Widget)
 
-		require.InDelta(t, float32(1), first.Weight, 0)
 		require.True(t, first.Visible() && first.Enabled())
 		require.Equal(t, 1, first.Press(nil))
 		require.Equal(t, 1, first.clicks)
@@ -145,14 +145,13 @@ func TestBase_Add(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
-		first.Weight = 2
-
 		require.False(t, root.Add(&counterButton{}))
 		require.True(t, root.Add(first))
+		root.SetItem(first, flex.Item{Grow: 2})
 		require.True(t, root.Add(second))
 		require.Same(t, &first.Base, root.Kids[0])
 		require.Same(t, first, root.Child(0))
-		require.InDelta(t, float32(2), first.Weight, 0)
+		require.InDelta(t, float32(2), root.Item(first).Grow, 0)
 		ctx.Configure(200, 100)
 		ctx.Layout()
 
@@ -362,8 +361,6 @@ func TestBase_Has(t *testing.T) {
 		},
 		{"popover", func() *rasm.Base { return popover.New("", popover.Opt{}).BaseWidget() }, rasm.CapPopupOwner},
 		{"canvas", func() *rasm.Base { return canvas.New(rasm.Opt{}).BaseWidget() }, rasm.CapCanvas},
-		{"split", func() *rasm.Base { return split.New(nil, nil, split.Opt{}).BaseWidget() }, rasm.CapRow},
-		{"column", func() *rasm.Base { return column.New(column.Opt{}).BaseWidget() }, rasm.CapColumn},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

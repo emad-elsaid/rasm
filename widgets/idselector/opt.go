@@ -9,7 +9,7 @@ import (
 
 // Opt configures the data-block icon, fake-user state and selection callbacks.
 type Opt struct {
-	rasm.StackOpt
+	rasm.Opt
 	Icon     icons.Icon // data-block icon; empty keeps no icon
 	FakeUser bool
 	OnChange func(name string)

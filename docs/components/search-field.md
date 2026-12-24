@@ -12,7 +12,6 @@ Use `search.New` to let users enter a search query on one line.
 | `Icon` | `icons.Icon` | Leading icon. |
 | `OnChange` | `func(string)` | Called as the user types. |
 | `Desc` | `string` | Shared tooltip description. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

@@ -18,7 +18,7 @@ import (
 func main() {
 	editor := newEditor()
 	a := app.New()
-	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
+	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{}, editor)
 	window.Ctx.SetTheme("dark")
 
 	window.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
@@ -106,8 +106,8 @@ func previewNode() *graphnode.GraphNode {
 func newEditor() *nodeeditor.NodeEditor {
 	noise, ramp, preview := noiseNode(), rampNode(), previewNode()
 	editor := nodeeditor.New(nodeeditor.Opt{
-		Fill: true, Events: true,
-		Links: []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
+		Events: true,
+		Links:  []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
 	}, noise, ramp, preview)
 	compact := false
 

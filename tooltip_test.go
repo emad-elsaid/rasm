@@ -49,7 +49,7 @@ func TestTooltipRect(t *testing.T) {
 
 		node.Desc = "A tooltip long enough that it wraps over several lines when the window is narrow," +
 			" because the wrap width follows the window with a sensible maximum."
-		node.Weight = 0
+
 		root.Add(node)
 		ctx.Layout()
 

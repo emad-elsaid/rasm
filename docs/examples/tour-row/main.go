@@ -7,14 +7,14 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 func main() {
 	// #region tour-row
-	row := row.New(row.Opt{}, button.New("Save", button.Opt{
-		Fixed:   true,
+	row := row.New(row.Opt{Items: []flex.Item{{}}}, button.New("Save", button.Opt{
 		OnClick: func() {},
 	}),
 		checkbox.New("Visible", true, checkbox.Opt{}),

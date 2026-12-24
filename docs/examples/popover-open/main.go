@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -21,10 +22,7 @@ func main() {
 		label.New("Popover body", label.Opt{}),
 	)
 	a := app.New()
-	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{
-		Padding: new(16),
-		Spacing: new(10),
-	}, pop)
+	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{}, column.New(column.Opt{Padding: 16}, pop))
 	window.RenderRaster(520, 260, true)
 
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2

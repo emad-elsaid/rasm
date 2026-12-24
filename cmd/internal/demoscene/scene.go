@@ -14,11 +14,11 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -96,12 +96,10 @@ func Build(root *column.Column) Scene {
 	sb := scrollbar.New(scrollbar.Opt{})
 
 	sb.HeightUnits = 6
-	sb.Weight = 0 // natural width in the row
+
 	sb.Value, sb.Factor = 0.25, 0.5
 
-	line := row.New(row.Opt{})
-	line.Add(sb)
-	root.Add(line)
+	root.Add(flex.New(flex.Opt{}, sb))
 
 	scene.Collapsed, scene.Scrollbar = p2, sb
 
@@ -109,28 +107,11 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	leafRow := row.New(row.Opt{})
 	btn := button.New("Button", button.Opt{})
-
-	btn.Weight = 0
-
 	cb := checkbox.New("Check", true, checkbox.Opt{})
-
-	cb.Weight = 0
-
 	tg := toggle.New("Toggle", true, toggle.Opt{})
-
-	tg.Weight = 0
-
 	dec := decorator.New(true, decorator.Opt{})
-
-	dec.Weight = 0
-
-	leafRow.Add(btn)
-	leafRow.Add(cb)
-	leafRow.Add(tg)
-	leafRow.Add(dec)
-	body.Add(leafRow)
+	body.Add(flex.New(flex.Opt{}, btn, cb, tg, dec))
 
 	pr := progress.New(0.6, progress.Opt{})
 
@@ -142,46 +123,33 @@ func (scene *Scene) addButtons(body *panelbody.PanelBody) {
 }
 
 func (scene *Scene) addValues(body *panelbody.PanelBody) {
-	valueRow := row.New(row.Opt{})
 	num := number.New("", 0, number.Opt{})
 	num.SetMin(0)
 	num.SetMax(100)
 
 	num.Value = 42
-	num.Weight = 0
 
 	sl := slider.New("", 0, slider.Opt{})
 	sl.SetMin(0)
 	sl.SetMax(1)
 
 	sl.Value = 0.4
-	sl.Weight = 0
 
 	tx := text.New("", "", text.Opt{})
 
 	tx.Text = "Type here"
-	tx.Weight = 0
 
 	dd := dropdown.New("", nil, "", dropdown.Opt{})
 
 	dd.Items = []string{"Choice"}
-	dd.Weight = 0
 
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 
 	sw.Label = "Color"
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
-	sw.Weight = 0
 
-	valueRow.Add(num)
-	valueRow.Add(sl)
-	valueRow.Add(tx)
-	valueRow.Add(dd)
-	body.Add(valueRow)
-
-	swRow := row.New(row.Opt{})
-	swRow.Add(sw)
-	body.Add(swRow)
+	body.Add(flex.New(flex.Opt{}, num, sl, tx, dd))
+	body.Add(flex.New(flex.Opt{}, sw))
 
 	scene.Number, scene.Slider, scene.Text = num, sl, tx
 	scene.Dropdown, scene.Swatch = dd, sw

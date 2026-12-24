@@ -30,9 +30,9 @@ func main() {
 		lampInspector(lamp),
 		split.Opt{Factor: new(.64)},
 	)
-	root.SetFill(true)
+
 	// #endregion custom-widget
-	example.Show("custom-widget", 720, 420, root)
+	example.ShowFilled("custom-widget", 720, 420, root)
 }
 
 // #region lamp-controls
@@ -73,7 +73,6 @@ func lampInspector(lamp *lamp.Lamp) *column.Column {
 func alternate() {
 	// #region custom-widget-alternate
 	root := row.New(row.Opt{})
-	root.SetFill(true)
 
 	first := lamp.New()
 	second := lamp.New()
@@ -82,5 +81,5 @@ func alternate() {
 	root.Add(first)
 	root.Add(second)
 	// #endregion custom-widget-alternate
-	example.Show("custom-widget alternate", 420, 280, root)
+	example.ShowFilled("custom-widget alternate", 420, 280, root)
 }

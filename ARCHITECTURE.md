@@ -11,12 +11,13 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns the popup stack, including teardown.
 - `colors` converts and blends colors. `Renderer.Control` binds a working palette to draw a themed control on the current frame.
 
-- Applications: create one `app.App` per process. It owns the event loop, window factory, caches and GPU resources. Each `app.Window` owns a context and widget tree. `App.Close` releases windows before caches and the GPU.
+- Applications: create one `app.App` per process. It owns the event loop, window factory, caches and GPU resources. Each `app.Window` mounts one caller-supplied root widget directly in its context. `App.Close` releases windows before caches and the GPU.
 - Caches: `rasm.Cache[T](ctx)` returns one zero-initialized `*T` per application on its UI goroutine. Standalone contexts have private storage. A nil context gets a temporary value. The defining package owns keys, bounds and invalidation. Closing a window drops its image subscriptions; `SetImageCache` borrows an explicit override.
 - Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `Context.ApplyTheme` takes a snapshot. Reloading a definition never wakes a window.
 - Geometry: `Measure` and `Natural` return `float32` sizes. `Arrange` stores exact `Rect` bounds in `Base.LayoutRect` for child placement. It snaps both edges to derive `X`, `Y`, `W` and `H` for drawing and hit testing. `image.Rectangle` describes those discrete bounds, clipping and damage.
-- Width-dependent layout: when a widget calls `Base.Reflow` during placement, `Context.Layout` measures and places the tree once more. Mounting children during layout does not request this extra pass.
+- Child layout: Flex owns linear and wrapping layout. Containers embed `flex.Flex`. Composite controls keep `flex.Layout` private and delegate `Measure`, `Arrange` and `Detached`. Use `flex.Measure` and `flex.Arrange` for groups of existing children. Frame and Canvas own pack, grid and place rules through `frame.Layout`. Area owns region settings. Removing a child clears its parent’s rules.
+- Width-dependent layout: `Base.Reflow` requests another measurement after placement. `Context.Layout` runs up to four passes and retains pending work for the next layout. `Context.Reflowing` identifies retries so a viewport can reuse its scrollbar decision at unchanged bounds.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
 - Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values. `Now` reads the runtime monotonic clock so hosts and media share a timeline.
@@ -79,7 +80,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm, internal/scalar and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
-| `widgets/column` | Vertical stack layout. | rasm |
+| `widgets/flex` | Owns child sizing, animated growth, wrapping, alignment and placement. Row, Column, Box and Split configure this layout. | rasm, anim |
+| `widgets/column` | Vertical Flex defaults. | rasm, widgets/flex |
 | `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, input, internal/scalar, internal/expr and widgets/label |
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename and widgets/label |
 | `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |

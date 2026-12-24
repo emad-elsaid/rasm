@@ -38,7 +38,7 @@ func main() {
 		right,
 	)
 	// #endregion screen
-	example.Show("Screen", 780, 360, workspace)
+	example.ShowFilled("Screen", 780, 360, workspace)
 }
 
 func alternate() {
@@ -62,5 +62,5 @@ func alternate() {
 		right,
 	)
 	// #endregion screen-alternate
-	example.Show("Screen alternate", 780, 360, workspace)
+	example.ShowFilled("Screen alternate", 780, 360, workspace)
 }

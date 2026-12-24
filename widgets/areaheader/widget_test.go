@@ -31,8 +31,6 @@ func TestScaledHeaderHeight(t *testing.T) {
 
 	sp := separator.New(separator.Opt{}).BaseWidget()
 
-	sp.Weight = 1
-
 	h.Add(b1)
 	h.Add(sp)
 	h.Add(b2)
@@ -70,7 +68,7 @@ func TestIsHeaderSpacer(t *testing.T) {
 		button.New("b", button.Opt{}),
 	)
 	require.Equal(t, "areaheader", hdr.Type())
-	require.Zero(t, hdr.Kids[0].Weight)
-	require.InDelta(t, 1, sp.Weight, 1e-6)
-	require.Zero(t, hdr.Kids[2].Weight)
+	require.False(t, isHeaderSpacer(hdr.Kids[0]))
+	require.True(t, isHeaderSpacer(hdr.Kids[1]))
+	require.False(t, isHeaderSpacer(hdr.Kids[2]))
 }

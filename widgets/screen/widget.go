@@ -151,10 +151,6 @@ func New(o Opt, areas ...*area.Area) *Screen {
 
 	o.Apply(s)
 
-	if !o.Fixed { // Fill the available space by default.
-		s.SetFill(true)
-	}
-
 	if o.ResizeOnly {
 		s.SetResizeOnly(true)
 	}
@@ -956,7 +952,7 @@ type tile struct {
 }
 
 func newArea(editor string) *area.Area {
-	return area.New(editor, nil, area.Opt{Fixed: true})
+	return area.New(editor, nil, area.Opt{})
 }
 
 // addAreas installs templates in visual order, splitting each successive area.
@@ -1020,7 +1016,6 @@ func CreateArea(s *Screen, editor string, axis int, factor float32) *area.Area {
 
 	if len(s.Kids) == 0 {
 		a := newArea(editor)
-		a.SetFill(true)
 		s.Add(a)
 
 		return a
@@ -1043,8 +1038,6 @@ func moveArea(tpl, dst *area.Area) {
 	dst.SetEditor(tpl.Editor())
 
 	dst.Desc = tpl.Desc
-	dst.Weight = tpl.Weight
-	dst.Fill = tpl.Fill
 
 	dst.SetVisible(tpl.Visible())
 	dst.SetEnabled(tpl.Enabled())
@@ -1054,9 +1047,7 @@ func moveArea(tpl, dst *area.Area) {
 	dst.Retained, tpl.Retained = tpl.Retained, false
 	dst.MoveHandlers(tpl)
 
-	for _, c := range append([]*rasm.Base(nil), tpl.Kids...) {
-		dst.Add(c)
-	}
+	tpl.MoveChildrenTo(dst)
 }
 
 // AreaFull is "", "maximized" or "focus".

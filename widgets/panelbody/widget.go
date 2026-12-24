@@ -5,26 +5,36 @@ package panelbody
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
 	rasm.Base
-	rasm.StackLayout
+	layout flex.Layout
 }
 
 // New surrounds ordinary rows with margins and leaves nested panels flush.
 func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
-	rasm.InitBase(body, &body.StackLayout)
-
-	body.SetPaddingUnits(0.4)
-
-	for _, child := range children {
-		body.Add(child)
-	}
+	body.layout.Init(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
 
 	return body
+}
+
+// Measure returns the preferred size of the controls.
+func (w *PanelBody) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *PanelBody) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *PanelBody) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the panel content layout.
@@ -32,68 +42,22 @@ func (*PanelBody) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "panelbody"}
 }
 
-// Measure includes margins around content blocks but not adjoining subpanels.
-func (b *PanelBody) Measure(rd *rasm.Renderer) (float32, float32) {
-	return b.layout(rd, false)
-}
-
-// Arrange insets content rows and gives subpanels the full width.
-func (b *PanelBody) Arrange(rd *rasm.Renderer) {
-	b.layout(rd, true)
-}
-
-func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (float32, float32) {
-	r := n.LayoutRect
-	p, gap := n.Inset(rd), n.Gap(rd, 5*rd.Scale())
-
-	var y, w float32
-
-	inContent := false
-
-	for _, c := range n.Kids {
-		if !c.Visible() {
-			continue
-		}
-
-		cw, ch := rasm.Natural(c, rd)
-		if c.Meta.DragGroup == rasm.DragGroupPanel {
-			if inContent {
-				y += p // the content's bottom margin
-
-				inContent = false
-			}
-
-			if place {
-				rasm.Arrange(c, r.Xmin, r.Ymin+y, r.W(), ch, rd)
-			}
-
-			w = max(w, cw)
-
-			y += ch
-
-			continue
-		}
-
-		if inContent {
-			y += gap // the gap between rows
-		} else {
-			y += p // the top margin
-		}
-
-		inContent = true
-
-		if place {
-			rasm.Arrange(c, r.Xmin+p, r.Ymin+y, r.W()-2*p, ch, rd)
-		}
-
-		w = max(w, cw+2*p)
-
-		y += ch
+func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item) flex.Item {
+	if c.Meta.DragGroup == rasm.DragGroupPanel {
+		return item
 	}
 
-	if inContent {
-		y += p
+	p := 0.4 * rd.LayoutUnit()
+
+	item.Margin = flex.Insets{Left: p, Right: p, Top: 5 * rd.Scale()}
+
+	if prev == nil || prev.Meta.DragGroup == rasm.DragGroupPanel {
+		item.Margin.Top = p
 	}
 
-	return w, y
+	if next == nil || next.Meta.DragGroup == rasm.DragGroupPanel {
+		item.Margin.Bottom = p
+	}
+
+	return item
 }

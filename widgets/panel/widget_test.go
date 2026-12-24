@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -29,6 +30,15 @@ import (
 )
 
 func TestPanel_Measure(t *testing.T) {
+	t.Run("header gaps", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		a, b := labelNode("A"), labelNode("B")
+		p := New("", Opt{Header: []rasm.Widget{a, b}})
+		width, height := rasm.Natural(p, rd)
+		rasm.Arrange(p, 0, 0, width, height, rd)
+		require.InDelta(t, b.LayoutRect.Xmax+2*rd.LayoutUnit(), width, 0.001)
+	})
+
 	rd := rasm.NewRenderer()
 	p := New("", Opt{})
 	require.NotNil(t, p)
@@ -191,6 +201,52 @@ func TestPanel_Draw(t *testing.T) {
 }
 
 func TestPanel_Drag(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		direction flex.Direction
+		order     int
+		move      [2]int
+	}{
+		{"reversed", flex.ColumnReverse, 0, [2]int{0, 1}},
+		{"ordered", flex.Column, 2, [2]int{1, 0}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var moves [][2]int
+
+			a := New("A", Opt{OnMove: func(from, to int) {
+				moves = append(moves, [2]int{from, to})
+			}})
+			b := New("B", Opt{})
+			root := flex.New(flex.Opt{Direction: tc.direction, Items: []flex.Item{{Order: tc.order}}}, a, b)
+			s := coretest.New(root, 300, 400)
+
+			defer s.Close()
+
+			s.Frame()
+			require.Greater(t, a.Y, b.Y)
+
+			x := a.X + a.W - panelGripW(a)/2
+			s.Ctx.Press(x, a.Y+panelHeaderH(a)/2, 0)
+			s.Ctx.Motion(x, b.Y+1, 0)
+			s.Frame()
+			require.Less(t, a.Y, b.Y)
+
+			s.Ctx.Cancel(0)
+			s.Frame()
+			require.Empty(t, moves)
+			require.Greater(t, a.Y, b.Y)
+			require.Equal(t, tc.order, root.Item(a).Order)
+
+			s.Ctx.Press(x, a.Y+panelHeaderH(a)/2, 0)
+			s.Ctx.Motion(x, b.Y+2, 0)
+			s.Ctx.Motion(x, b.Y+1, 0)
+			s.Ctx.Release(x, b.Y+1, 0)
+			s.Frame()
+			require.Less(t, a.Y, b.Y)
+			require.Equal(t, [][2]int{tc.move}, moves)
+		})
+	}
+
 	t.Run("drag behind the fixed header", func(t *testing.T) {
 		p := New("Transform", Opt{}, number.New("Location", 0, number.Opt{}))
 		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
@@ -491,9 +547,11 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	require.Positive(t, a.H)
 	require.Positive(t, b.H)
 
+	horizontal, _ := flex.Axis(root)
+
 	return &dragRig{
 		ctx: ctx, root: root, a: a, b: b,
-		horizontal: rasm.IsHorizontalStack(root),
+		horizontal: horizontal,
 		gripX:      grip(a).X,
 		gripAY:     grip(a).Y,
 	}
@@ -777,7 +835,7 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
-		parentFrame := frame.New().BaseWidget()
+		parentFrame := frame.New()
 		top := column.New(column.Opt{}).BaseWidget()
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
@@ -789,7 +847,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame.Add(cover)
 
 		for _, c := range []*rasm.Base{top, cover} {
-			c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1})
+			parentFrame.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
 		ctx := rasm.NewContext(parentFrame)

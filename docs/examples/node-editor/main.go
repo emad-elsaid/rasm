@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
@@ -48,10 +49,7 @@ func main() {
 		},
 	}, value, math, out)
 	a := app.New()
-	window := a.NewWindowWith("Node editor", [2]int{760, 340}, app.Opts{
-		Padding: new(12),
-		Spacing: new(8),
-	}, editor)
+	window := a.NewWindowWith("Node editor", [2]int{760, 340}, app.Opts{}, column.New(column.Opt{Padding: 12}, editor))
 	// #endregion node-editor
 	example.Run(window)
 }
@@ -79,7 +77,7 @@ func alternate() {
 	a := app.New()
 	window := a.NewWindowWith(
 		"Compact node editor", [2]int{680, 300},
-		app.Opts{Padding: new(16), Spacing: new(10)}, editor,
+		app.Opts{}, column.New(column.Opt{Padding: 16}, editor),
 	)
 	// #endregion node-editor-alternate
 	example.Run(window)

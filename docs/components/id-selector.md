@@ -15,7 +15,7 @@ buttons. An empty value indicates no selection.
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
-| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `Opt` | `rasm.Opt` | Shared widget options. |
 
 ## Examples
 

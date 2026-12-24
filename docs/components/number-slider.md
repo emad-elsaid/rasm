@@ -17,9 +17,6 @@ The default range runs from 0 to 1.
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
-| `Fixed` | `bool` | Shared option: use natural row width. |
-| `Fill` | `bool` | Shared option: grow into spare column height. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

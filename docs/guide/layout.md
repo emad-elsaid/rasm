@@ -1,7 +1,7 @@
 # Layout
 
-Layout is a tree of containers. Rasm decides each child's width and height
-from its natural size and its weight, then arranges the children in order.
+Each container measures its children and assigns their positions and sizes.
+The parent owns the layout settings for each child.
 
 ::: example layout
 :::
@@ -9,31 +9,52 @@ from its natural size and its weight, then arranges the children in order.
 ## Containers
 
 - [Column](/components/column) stacks children vertically.
+- [Flex](/components/flex) wraps children and distributes space along either axis.
 - [Row](/components/row) places children horizontally.
 - [Box](/components/box) adds a themed background and padding.
 - [Grid](/components/grid) flows children in order through equal-width columns.
 - [Split](/components/split) places two panes side by side in a proportion set by `Factor`.
 
-## Sizing rules
+## Flex layout
 
-Components that embed `rasm.Opt` accept these shared fields directly:
-
-| Field | Meaning |
-|---|---|
-| `Weight` | Share of the spare space in a row or column. `0` keeps the toolkit default of 1. |
-| `Fixed` | Use the natural size with an effective weight of zero. |
-| `Fill` | Grow into the spare height of a column. |
-| `Disabled` | Ignore input until you enable the widget. |
-| `Hidden` | Start hidden. |
-
-A typical form row gives the label its natural width and lets the field grow:
+Use `flex.New` for a row or column that can wrap, align, grow, or shrink
+its children. For example, let a field use the space after a label:
 
 ```go
-row.New(row.Opt{},
-	label.New("File", label.Opt{Fixed: true}),
-	text.New("", "scene.blend", text.Opt{}),
-)
+name := label.New("File", label.Opt{})
+field := text.New("", "scene.blend", text.Opt{})
+form := flex.New(flex.Opt{Gap: new(8), AlignItems: flex.Center}, name, field)
+form.SetItem(field, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 ```
+
+- `Basis` sets the starting size in pixels. Use `nil` for the natural size
+  or `new(float32)` to divide space from zero.
+- `Grow` divides spare space. `Shrink` distributes a shortage in proportion
+  to each child's starting size and shrink factor. Both default to zero.
+- `Direction` defaults to `flex.Row`. Use `flex.Column` for vertical flow.
+- `Justify` distributes space along the main axis. `AlignItems` positions
+  children across it. `AlignSelf` overrides that setting for one child.
+- `Wrap: flex.Wrap` starts another line when an item no longer fits.
+  `AlignContent` positions the lines. `Order` changes placement while
+  preserving the tree order.
+- `Padding` adds space inside the container. `Margin` adds space around
+  one child. Both use `flex.Insets` in pixels.
+
+## Row and column shortcuts
+
+A row uses `flex.Portion(1)` for each child by default. A column keeps
+each child's natural height. Set `Items` in child order or call `SetItem`
+after adding a child. For example, keep the first child's natural width
+and divide the remaining width in a 2:1 ratio:
+
+```go
+row.New(row.Opt{
+    Items: []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
+}, title, editor, preview)
+```
+
+`flex.Portion(n)` sets `Grow` to `n` and `Basis` to zero. To animate
+growth, use `flex.PropGrow` on the child after adding it to the container.
 
 ## Panels and navigation
 
@@ -48,7 +69,8 @@ Release the grip to drop the panel into the new slot.
 
 ## Alignment
 
-`StackOpt.Align` joins children into one block instead of spreading them in the available space:
+`Align` on rows and columns, or `Join` on flex containers, removes the gap
+and rounds only the outer corners:
 
 ::: example layout-align
 :::

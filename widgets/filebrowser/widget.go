@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -250,89 +251,84 @@ func fbArrangeShown(rd *rasm.Renderer, widget rasm.Widget, on bool, x, y, w, h f
 	}
 }
 
-func fbNaturalAtLeast(rd *rasm.Renderer, c rasm.Widget, minimum float32) float32 {
-	w := rasm.NaturalW(c, rd)
+func barContent(rd *rasm.Renderer, r rasm.Rect) rasm.Rect {
+	margin := fbMargin * rd.LayoutUnit()
 
-	return max(w, minimum)
-}
-
-// fbArrangeAligned rounds only the outer ends of the row and returns its end x.
-func fbArrangeAligned(rd *rasm.Renderer, row []rasm.Widget, x, y, size float32) float32 {
-	for i, widget := range row {
-		child := widget.BaseWidget()
-
-		switch {
-		case len(row) == 1:
-			child.Corners = rasm.CnrAll
-		case i == 0:
-			child.Corners = rasm.CnrTL | rasm.CnrBL
-		case i == len(row)-1:
-			child.Corners = rasm.CnrTR | rasm.CnrBR
-		default:
-			child.Corners = 0
-		}
-
-		rasm.Arrange(widget, x+float32(i)*size, y, size, size, rd)
-	}
-
-	return x + float32(len(row))*size
+	return rasm.R(r.Xmin+margin, r.Ymin+margin, r.W()-2*margin, r.H()-2*margin)
 }
 
 func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
-	sp := fbSpace * u
-	margin := fbMargin * u
-	bh := fbBarScale * u
 
-	by := y + margin
+	f.RHeader = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
+
+	r := barContent(rd, f.RHeader)
+	size := fbBarScale * u
+	square := flex.Item{Basis: &size}
+	flex.Arrange(
+		rd,
+		r,
+		flex.Opt{Join: true, DefaultItem: square},
+		&f.BPrev.Base,
+		&f.BNext.Base,
+		&f.BParent.Base,
+		&f.BRefresh.Base,
+	)
+
+	r.Xmin = f.BRefresh.LayoutRect.Xmax + fbSpace*u
+
 	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, w/5))
-	left := x + margin
-	right := x + w - margin - bh
+	flex.Arrange(
+		rd,
+		r,
+		flex.Opt{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: &searchW}, square}},
+		&f.SearchF.Base,
+		&f.BHidden.Base,
+	)
 
-	f.RHeader = rasm.R(x, y, w, bh+2*margin)
-	left = fbArrangeAligned(rd, []rasm.Widget{f.BPrev, f.BNext, f.BParent, f.BRefresh}, left, by, bh) + sp
-	left = fbArrangeAligned(rd, []rasm.Widget{f.BNewDir}, left, by, bh) + sp
+	r.Xmax = f.SearchF.LayoutRect.Xmin - fbSpace*u
 
-	fbArrangeAligned(rd, []rasm.Widget{f.BHidden}, right, by, bh)
+	path := flex.Portion(1)
 
-	right -= sp + searchW
-	rasm.Arrange(f.SearchF, right, by, searchW, bh, rd)
-
-	rasm.Arrange(f.Path, left, by, max(2*u, right-sp-left), bh, rd)
+	path.MinWidth = 2 * u
+	flex.Arrange(rd, r, flex.Opt{GapUnits: fbSpace, Items: []flex.Item{square, path}}, &f.BNewDir.Base, &f.Path.Base)
 }
 
 // fbArrangeExec places Cancel before the execution button.
 func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
-	sp := fbSpace * u
-	margin := fbMargin * u
-	bh := fbBarScale * u
 
-	by := y + margin
-	execW := fbNaturalAtLeast(rd, f.BExec, fbButtonMinW*u)
-	cancelW := fbNaturalAtLeast(rd, f.BCancel, fbButtonMinW*u)
+	f.RExec = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
 
-	right := x + w - margin - execW
+	r := barContent(rd, f.RExec)
+	button := flex.Item{MinWidth: fbButtonMinW * u}
 
-	f.RExec = rasm.R(x, y, w, bh+2*margin)
-	rasm.Arrange(f.BExec, right, by, execW, bh, rd)
+	var fields []*rasm.Base
 
-	right -= sp + cancelW
-	rasm.Arrange(f.BCancel, right, by, cancelW, bh, rd)
+	o := flex.Opt{GapUnits: fbSpace, Justify: flex.End}
 
-	var dw float32
+	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
+	f.FilterDD.SetLayoutVisible(len(f.Filters) > 0)
 
-	if len(f.Filters) > 0 {
-		minW := fbFilterMinW * u
+	if f.Fname.Visible() {
+		name := flex.Portion(1)
 
-		dw = min(fbNaturalAtLeast(rd, f.FilterDD, minW), max(minW, w/3))
+		name.MinWidth = 2 * u
 
-		right -= sp + dw
+		fields = append(fields, &f.Fname.Base)
+		o.Items = append(o.Items, name)
 	}
 
-	fbArrangeShown(rd, f.FilterDD, len(f.Filters) > 0, right, by, dw, bh)
-	fbArrangeShown(rd, f.Fname, f.Mode != FBModeDirectory, x+margin, by,
-		max(2*u, right-sp-x-margin), bh)
+	if f.FilterDD.Visible() {
+		minW := fbFilterMinW * u
+
+		fields = append(fields, &f.FilterDD.Base)
+		o.Items = append(o.Items, flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)})
+	}
+
+	fields = append(fields, &f.BCancel.Base, &f.BExec.Base)
+	o.Items = append(o.Items, button, button)
+	flex.Arrange(rd, r, o, fields...)
 }
 
 // Arrange lays out the sidebar, listing and controls to fit the available width.

@@ -10,8 +10,8 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -45,7 +45,8 @@ type fieldRow struct {
 
 // PropertyInspector binds editable rows to a caller-owned slice of fields.
 type PropertyInspector struct {
-	column.Column
+	rasm.Base
+	layout       flex.Layout
 	rows         []fieldRow
 	drag, target int
 	onChange     func(int)
@@ -54,7 +55,7 @@ type PropertyInspector struct {
 // New binds fields in order; empty value slices produce disabled editors.
 func New(fields []Field, o Opt) *PropertyInspector {
 	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	rasm.InitBase(w, &w.StackLayout)
+	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
 	o.Apply(w)
 
 	for i := range fields {
@@ -92,19 +93,34 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			},
 		})
 		r.key = decorator.New(f.Keyed, decorator.Opt{
-			Fixed: true, Desc: "Toggle keyframe",
+			Desc: "Toggle keyframe",
 			OnChange: func(on bool) {
 				f.Keyed = on
 
 				w.changed(i)
 			},
 		})
-		w.Add(row.New(row.Opt{}, r.name, r.editor, r.key))
+		w.Add(row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}}}, r.name, r.editor, r.key))
 	}
 
 	w.Refresh()
 
 	return w
+}
+
+// Measure returns the preferred size of the controls.
+func (w *PropertyInspector) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *PropertyInspector) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *PropertyInspector) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo lets passive property labels start link drags.

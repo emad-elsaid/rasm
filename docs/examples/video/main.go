@@ -25,9 +25,9 @@ func main() {
 	}
 
 	// #region video
-	view := video.New(bytes.NewReader(videoclip.Bytes()), video.Opt{Fill: true, Loop: true})
+	view := video.New(bytes.NewReader(videoclip.Bytes()), video.Opt{Loop: true})
 	// #endregion video
-	example.Show("Video playback", 640, 400, view)
+	example.ShowFilled("Video playback", 640, 400, view)
 }
 
 // #region download
@@ -71,20 +71,20 @@ func alternate() {
 	data := download(url)
 
 	if len(data) == 0 {
-		example.Show("Remote video", 640, 400, label.New("Could not download the MDN clip.", label.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, label.New("Could not download the MDN clip.", label.Opt{}))
 
 		return
 	}
 
-	view := video.New(bytes.NewReader(data), video.Opt{Fill: true, Loop: true})
+	view := video.New(bytes.NewReader(data), video.Opt{Loop: true})
 	if view.Video().Err() != nil {
-		example.Show("Remote video", 640, 400, label.New("Could not decode the MDN clip.", label.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, label.New("Could not decode the MDN clip.", label.Opt{}))
 
 		return
 	}
 
 	view.SetGeometry(rasm.Geom{Reqh: 1})
-	example.Show("Remote video", 640, 400, view)
+	example.ShowFilled("Remote video", 640, 400, view)
 
 	// #endregion video-alternate
 }

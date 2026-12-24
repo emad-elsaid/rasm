@@ -15,9 +15,9 @@ import (
 )
 
 func TestDemo_CreativePage(t *testing.T) {
-	d := &demo{app: app.New().NewWindowWith("Creative", [2]int{1180, 840}, app.Opts{})}
+	d := &demo{}
+	d.setupTabs(14, [2]int{1180, 840}, app.Opts{})
 	t.Cleanup(d.app.Close)
-	d.setupTabs(14)
 
 	creative := rasm.As[*tabs.Tabs](d.tabs.Kids[d.tabs.Current])
 	require.NotNil(t, creative)

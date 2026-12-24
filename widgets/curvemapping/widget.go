@@ -9,9 +9,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
@@ -23,7 +23,8 @@ type CurvePoint struct {
 
 // CurveMapping edits one channel at a time in a shared curve graph.
 type CurveMapping struct {
-	column.Column
+	rasm.Base
+	layout   flex.Layout
 	graph    *curve.Curve
 	selector *enum.Enum
 	channels []string
@@ -68,19 +69,18 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	var first rasm.Widget
 
 	if len(channels) > 1 {
-		root.selector = enum.New("", channels, channels[0], enum.Opt{
-			Weight: 4,
-		})
+		root.selector = enum.New("", channels, channels[0], enum.Opt{})
 		first = root.selector
 	} else {
-		first = separator.New(separator.Opt{Factor: new(1.0), Weight: 4})
+		first = separator.New(separator.Opt{Factor: new(1.0)})
 	}
 
 	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack(), Fixed: true, Desc: "Reset the curve",
+		Icon: icons.LoopBack(), Desc: "Reset the curve",
 	})
-	tools := row.New(row.Opt{}, first, reset)
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{tools, graph})
+	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, first, reset)
+	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
+	root.layout.Init(root, options, []rasm.Widget{tools, graph})
 
 	if enum := root.selector; enum != nil {
 		rasm.On(enum, rasm.Handlers{Change: func(rasm.Widget) {
@@ -94,9 +94,24 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	return root
 }
 
+// Measure returns the preferred size of the controls.
+func (w *CurveMapping) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *CurveMapping) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *CurveMapping) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
+}
+
 // WidgetInfo identifies the curvemapping composite.
 func (*CurveMapping) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "curvemapping", Caps: rasm.CapColumn}
+	return rasm.Metadata{Name: "curvemapping"}
 }
 
 // CurveChannels returns the channel names in tab order.

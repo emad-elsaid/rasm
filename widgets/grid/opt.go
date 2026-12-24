@@ -8,6 +8,9 @@ import (
 
 // Opt configures the grid layout.
 type Opt struct {
-	rasm.StackOpt
+	rasm.Opt
+	Align   bool
+	Spacing *int
+	Padding int
 	Columns *int // nil keeps Rasm's two columns
 }

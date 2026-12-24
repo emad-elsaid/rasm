@@ -7,11 +7,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/grid"
+
 	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/split"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -68,25 +66,4 @@ func TestContext_Configure(t *testing.T) {
 	require.True(t, root.W >= 240 || ctx.LayoutDirty)
 
 	_ = r
-}
-
-func TestIsHorizontalStack(t *testing.T) {
-	cases := []struct {
-		name   string
-		widget rasm.Widget
-		want   bool
-	}{
-		{"row", row.New(row.Opt{}), true},
-		{"split", split.New(nil, nil, split.Opt{}), true},
-		{"column", column.New(column.Opt{}), false},
-		{"grid", grid.New(grid.Opt{}), false},
-		{"frame", frame.New(), false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, rasm.IsHorizontalStack(tc.widget))
-		})
-	}
-
-	require.False(t, rasm.IsHorizontalStack(nil))
 }

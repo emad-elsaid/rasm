@@ -32,6 +32,11 @@ func TestFilebrowser_Arrange(t *testing.T) {
 	require.InDelta(t, f.RExec.Ymin, f.List.LayoutRect.Ymax, 0.0001)
 	require.InDelta(t, f.BPrev.LayoutRect.Xmax, f.BNext.LayoutRect.Xmin, 0.0001)
 	require.Equal(t, f.BPrev.X+f.BPrev.W, f.BNext.X)
+
+	u := rd.LayoutUnit()
+	rasm.Arrange(fb, 0, 0, 20*u, 18*u, rd)
+	require.InDelta(t, (20-fbMargin)*u, f.BHidden.LayoutRect.Xmax, 0.001)
+	require.InDelta(t, f.BHidden.LayoutRect.Xmin-fbSpace*u, f.SearchF.LayoutRect.Xmax, 0.001)
 }
 
 func TestNew(t *testing.T) {

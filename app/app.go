@@ -30,18 +30,22 @@ func New() *App {
 	return new(App)
 }
 
-// NewWindow builds a window. During Run it opens after the current callback returns.
-func (a *App) NewWindow(title string, children ...rasm.Widget) *Window {
-	return a.NewWindowWith(title, [2]int{}, Opts{}, children...)
+// NewWindow mounts a single detached root widget. During Run it opens after the current callback returns.
+func (a *App) NewWindow(title string, root rasm.Widget) *Window {
+	return a.NewWindowWith(title, [2]int{}, Opts{}, root)
 }
 
-// NewWindowWith builds a configured window or returns nil after Close.
-func (a *App) NewWindowWith(title string, size [2]int, opts Opts, children ...rasm.Widget) *Window {
+// NewWindowWith mounts root in a configured window. It returns nil after Close
+// or if root is missing, uninitialized or already attached.
+func (a *App) NewWindowWith(title string, size [2]int, opts Opts, root rasm.Widget) *Window {
 	if a.closed {
 		return nil
 	}
 
-	w := buildWindow(a, title, size, opts, children...)
+	w := buildWindow(a, title, size, opts, root)
+	if w == nil {
+		return nil
+	}
 
 	a.windows = append(a.windows, w)
 	a.refresh()

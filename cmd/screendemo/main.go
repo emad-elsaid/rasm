@@ -43,15 +43,9 @@ func header(name string) *areaheader.Areaheader {
 	h := areaheader.New(rasm.Opt{})
 	b := button.New(name, button.Opt{})
 
-	b.Weight = 0
-
 	sep := separator.New(separator.Opt{})
 
-	sep.Weight = 1 // a header spacer shares the spare width
-
 	o := button.New("Options", button.Opt{})
-
-	o.Weight = 0
 
 	h.Add(b)
 	h.Add(sep)
@@ -96,14 +90,9 @@ func buildScene() *scene {
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
 	s.footer = label.New("Status: ready", label.Opt{})
-	area.RegionSetName(s.footer, "footer")
-	area.RegionSetSide(s.footer, "bottom")
-
-	if !s.left.Add(s.footer) {
+	if !s.left.AddRegion(s.footer, area.RegionOpts{Region: area.RegionFooter, Side: "bottom", Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
-
-	area.RegionSetHidden(s.footer, true)
 
 	s.mainL = label.New("3D Viewport", label.Opt{})
 	if !s.left.Add(s.mainL) {

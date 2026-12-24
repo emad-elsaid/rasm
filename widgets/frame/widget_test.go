@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func geomNode(t *testing.T, manager, side int, reqw, reqh float32) *label.Label {
+func geomNode(t *testing.T, reqw, reqh float32) *label.Label {
 	t.Helper()
 
 	n := label.New("", label.Opt{})
-	n.SetGeometry(rasm.Geom{Manager: manager, Side: max(0, side), Reqw: reqw, Reqh: reqh})
+	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
 
 	return n
 }
@@ -23,14 +23,20 @@ func geomNode(t *testing.T, manager, side int, reqw, reqh float32) *label.Label 
 func TestFrame_Arrange(t *testing.T) {
 	t.Run("SparseGrid", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		a := geomNode(t, rasm.GeomGrid, 0, 10, 10)
-		b := geomNode(t, rasm.GeomGrid, 0, 10, 10)
-
-		a.Geom.Column, a.Geom.Row = 63, 63
-		b.Geom.Column, b.Geom.Row = math.MaxInt, 64
-		b.Geom.Sticky = rasm.AnchorW | rasm.AnchorE | rasm.AnchorN | rasm.AnchorS
+		a := geomNode(t, 10, 10)
+		b := geomNode(t, 10, 10)
 
 		f := New(a, b)
+		f.SetChildLayout(a, Item{Manager: GeomGrid, Column: 63, Row: 63})
+		f.SetChildLayout(
+			b,
+			Item{
+				Manager: GeomGrid,
+				Column:  math.MaxInt,
+				Row:     64,
+				Sticky:  rasm.AnchorW | rasm.AnchorE | rasm.AnchorN | rasm.AnchorS,
+			},
+		)
 		f.SetGridWeight(1, 64, 0, 5)
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
@@ -43,8 +49,11 @@ func TestFrame_Arrange(t *testing.T) {
 
 		require.Equal(t, rasm.R(15, 10, 85, 50), b.LayoutRect)
 
-		a.Geom.Columnspan = math.MaxInt
-		a.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
+		item := f.ChildLayout(a)
+
+		item.Columnspan = math.MaxInt
+		item.Sticky = rasm.AnchorW | rasm.AnchorE
+		f.SetChildLayout(a, item)
 
 		f.Arrange(rd)
 		require.Equal(t, 100, a.W)
@@ -53,13 +62,13 @@ func TestFrame_Arrange(t *testing.T) {
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
-		a := geomNode(t, rasm.GeomPack, 0, 40.5, 10.25)
-		b := geomNode(t, rasm.GeomPack, 0, 100, 30)
-
-		a.Geom.Anchor = rasm.AnchorW
-		b.Geom.Anchor = rasm.AnchorW
+		a := geomNode(t, 40.5, 10.25)
+		b := geomNode(t, 100, 30)
 
 		f := New(a, b)
+		for _, child := range f.Kids {
+			f.SetChildLayout(child, Item{Manager: GeomPack, Anchor: rasm.AnchorW})
+		}
 
 		w, h := rasm.Natural(f, rd)
 		require.InDelta(t, 100, w, 0)
@@ -75,8 +84,8 @@ func TestFrame_Arrange(t *testing.T) {
 
 		f := New()
 		c := label.New("", label.Opt{})
-		c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 		f.Add(c)
+		f.SetChildLayout(c, Item{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 
 		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
 
@@ -94,8 +103,9 @@ func TestFrameHeaderH(t *testing.T) {
 	f.Padding = 5
 
 	c := label.New("", label.Opt{})
-	c.SetGeometry(rasm.Geom{Manager: rasm.GeomGrid, Reqw: 20, Reqh: 10})
+	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 	f.Add(c)
+	f.SetChildLayout(c, Item{Manager: GeomGrid})
 
 	_, h := rasm.Natural(f, rd)
 	l, top, r, b := frameInsets(rd, f)
@@ -114,17 +124,17 @@ func TestFrame_SetGridWeight(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	f := New()
-	a := geomNode(t, rasm.GeomGrid, -1, 10, 10)
+	a := geomNode(t, 10, 10)
 
-	b := geomNode(t, rasm.GeomGrid, -1, 10, 10)
-
-	a.Geom.Column = 0
-	b.Geom.Column = 1
-	a.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
-	b.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
+	b := geomNode(t, 10, 10)
 
 	f.Add(a)
 	f.Add(b)
+
+	for i, c := range f.Kids {
+		f.SetChildLayout(c, Item{Manager: GeomGrid, Column: i, Sticky: rasm.AnchorW | rasm.AnchorE})
+	}
+
 	f.SetGridWeight(1, 0, 1, 0)
 	f.SetGridWeight(1, 1, 1, 0)
 
@@ -138,20 +148,32 @@ func TestFrame_SetGridWeight(t *testing.T) {
 func TestFrame_Hit(t *testing.T) {
 	f := New()
 
-	back := geomNode(t, rasm.GeomPlace, 0, 30, 30)
+	back := geomNode(t, 30, 30)
 
-	front := geomNode(t, rasm.GeomPlace, 0, 30, 30)
+	front := geomNode(t, 30, 30)
 	for _, child := range []*label.Label{back, front} {
 		child.SetEvents(true)
 		f.Add(child)
+		f.SetChildLayout(child, Item{Manager: GeomPlace})
 	}
 
 	rasm.Arrange(f, 0, 0, 100, 100, rasm.NewRenderer())
 	require.Same(t, front.BaseWidget(), f.Hit(5, 5))
-	front.SetGeometry(rasm.Geom{})
+	f.SetChildLayout(front, Item{})
 	require.Same(t, back.BaseWidget(), f.Hit(5, 5))
 	back.SetVisible(false)
 	require.Nil(t, f.Hit(5, 5))
+}
+
+func TestLayout_Detached(t *testing.T) {
+	child := geomNode(t, 20, 10)
+	first := New(child)
+	first.SetChildLayout(child, Item{Manager: GeomGrid, Column: 4})
+
+	second := New(child)
+	require.Equal(t, Item{}, first.ChildLayout(child))
+	require.Equal(t, Item{}, second.ChildLayout(child))
+	require.InDelta(t, 20, rasm.NaturalW(child, rasm.NewRenderer()), 0)
 }
 
 func TestDistribute(t *testing.T) {

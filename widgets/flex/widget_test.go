@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package flex
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/stretchr/testify/require"
+)
+
+func child() *label.Label {
+	c := label.New("A", label.Opt{})
+	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
+
+	return c
+}
+
+func TestLayout_Arrange(t *testing.T) {
+	zero := new(float32)
+	tests := []struct {
+		name                string
+		opt                 Opt
+		left, right         Item
+		wantLeft, wantRight rasm.Rect
+	}{
+		{
+			"auto and zero basis",
+			Opt{},
+			Item{Grow: 1},
+			Item{Basis: zero, Grow: 1},
+			rasm.R(0, 0, 60, 40),
+			rasm.R(60, 0, 40, 40),
+		},
+		{
+			"redistribute capped growth",
+			Opt{},
+			Item{Grow: 1, MaxWidth: 30},
+			Item{Grow: 1},
+			rasm.R(0, 0, 30, 40),
+			rasm.R(30, 0, 70, 40),
+		},
+		{
+			"minimum is a constraint not a basis",
+			Opt{},
+			Item{Grow: 1, Basis: zero, MinWidth: 30},
+			Item{Grow: 1, Basis: zero},
+			rasm.R(0, 0, 50, 40),
+			rasm.R(50, 0, 50, 40),
+		},
+		{
+			"scaled shrink",
+			Opt{},
+			Item{Basis: new(float32(90)), Shrink: 1},
+			Item{Basis: new(float32(60)), Shrink: 1},
+			rasm.R(0, 0, 60, 40),
+			rasm.R(60, 0, 40, 40),
+		},
+		{
+			"minimum freezes shrink",
+			Opt{},
+			Item{Basis: new(float32(90)), Shrink: 1, MinWidth: 70},
+			Item{Basis: new(float32(60)), Shrink: 1},
+			rasm.R(0, 0, 70, 40),
+			rasm.R(70, 0, 30, 40),
+		},
+		{
+			"reverse and align",
+			Opt{Direction: RowReverse, AlignItems: Center},
+			Item{},
+			Item{AlignSelf: End},
+			rasm.R(80, 15, 20, 10),
+			rasm.R(60, 30, 20, 10),
+		},
+		{
+			"reverse overflow",
+			Opt{Direction: RowReverse},
+			Item{Basis: new(float32(60))},
+			Item{Basis: new(float32(60))},
+			rasm.R(40, 0, 60, 40), rasm.R(-20, 0, 60, 40),
+		},
+		{
+			"invalid growth",
+			Opt{},
+			Item{Grow: float32(math.NaN())},
+			Item{Grow: 1},
+			rasm.R(0, 0, 20, 40),
+			rasm.R(20, 0, 80, 40),
+		},
+		{
+			"column reverse",
+			Opt{Direction: ColumnReverse, Justify: SpaceBetween},
+			Item{},
+			Item{},
+			rasm.R(0, 30, 100, 10),
+			rasm.R(0, 0, 100, 10),
+		},
+		{
+			"visual order",
+			Opt{Justify: SpaceEvenly},
+			Item{Order: 1},
+			Item{},
+			rasm.R(60, 0, 20, 40),
+			rasm.R(20, 0, 20, 40),
+		},
+		{
+			"insets",
+			Opt{Padding: Insets{Left: 5, Top: 3, Bottom: 2}},
+			Item{Margin: Insets{Left: 1, Right: 4, Top: 5}},
+			Item{MaxHeight: 14},
+			rasm.R(6, 8, 20, 30),
+			rasm.R(30, 3, 20, 14),
+		},
+		{
+			"reverse wrap",
+			Opt{Wrap: WrapReverse, AlignContent: SpaceAround},
+			Item{Basis: new(float32(85))},
+			Item{},
+			rasm.R(0, 25, 85, 10),
+			rasm.R(0, 5, 20, 10),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := child(), child()
+
+			tc.opt.Gap = new(0)
+
+			f := New(tc.opt, a, b)
+			f.SetItem(a, tc.left)
+			f.SetItem(b, tc.right)
+			rasm.Arrange(f, 0, 0, 100, 40, rasm.NewRenderer())
+			require.Equal(t, tc.wantLeft, a.LayoutRect)
+			require.Equal(t, tc.wantRight, b.LayoutRect)
+			require.Same(t, a, f.Child(0))
+		})
+	}
+}
+
+func TestLayout_Measure(t *testing.T) {
+	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
+		left := New(Opt{Direction: Column, Wrap: Wrap, Gap: new(0)}, child(), child())
+		right := New(Opt{Wrap: Wrap, Gap: new(0)}, child(), child(), child())
+		row := New(Opt{Gap: new(0), Items: []Item{{MaxHeight: 10}, Portion(1)}}, left, right)
+		footer := child()
+		root := New(Opt{Direction: Column, Gap: new(0)}, row, footer)
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(80, 100)
+		require.Equal(t, 40, right.W)
+		require.Equal(t, 20, footer.Y)
+		require.False(t, ctx.LayoutDirty)
+	})
+
+	t.Run("wrapped proportional items use the assigned width", func(t *testing.T) {
+		a, b := child(), child()
+		f := New(Opt{Wrap: Wrap, Gap: new(0), DefaultItem: Portion(1)}, a, b)
+		rd := rasm.NewRenderer()
+		rasm.Arrange(f, 0, 0, 30, 10, rd)
+
+		w, h := rasm.Natural(f, rd)
+		require.InDelta(t, 40, w, 0)
+		require.InDelta(t, 10, h, 0)
+		require.Equal(t, 15, b.W)
+	})
+
+	a, b, c := child(), child(), child()
+	f := New(Opt{Wrap: Wrap, Gap: new(2)}, a, b, c)
+	root := New(Opt{Direction: Column, Gap: new(0)}, f, child())
+	ctx := rasm.NewContext(root)
+
+	defer ctx.Free()
+
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		hidden        bool
+	}{
+		{"two lines", 50, 22, false}, {"exclude hidden child and gap", 50, 10, true}, {"narrow", 30, 34, false}, {"wide", 100, 10, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b.SetVisible(!tc.hidden)
+			ctx.Configure(tc.width, 100)
+			ctx.Layout()
+			require.Equal(t, tc.height, f.H)
+			require.Equal(t, tc.height, root.Kids[1].Y)
+		})
+	}
+}
+
+func TestLayout_Detached(t *testing.T) {
+	c := child()
+	src, dst := New(Opt{}, c), New(Opt{})
+	ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+	defer ctx.Free()
+
+	src.SetItem(c, Portion(2))
+	rasm.Opt{
+		Animate:    map[int]any{PropGrow: 4},
+		Transition: map[string]any{"duration": time.Second, "ease": "linear"},
+	}.Apply(
+		c,
+	)
+	ctx.Playback.Tick(0)
+	ctx.Playback.Tick(250 * time.Millisecond)
+	require.InDelta(t, 2.5, src.Item(c).Grow, 0.001)
+	dst.Add(c)
+	dst.SetItem(c, Item{Grow: 1})
+	ctx.Playback.Tick(500 * time.Millisecond)
+	require.InDelta(t, 1, dst.Item(c).Grow, 0)
+}
+
+func TestLayout_SetItem(t *testing.T) {
+	c := child()
+	f := New(Opt{}, c)
+	basis := float32(12)
+	f.SetItem(c, Item{Basis: &basis})
+
+	basis = 50
+	*f.Item(c).Basis = 30
+
+	rd := rasm.NewRenderer()
+	rasm.Arrange(f, 0, 0, 100, 20, rd)
+	require.Equal(t, 12, c.W)
+	f.SetItem(c, Item{Grow: 1})
+	rasm.Arrange(f, 0, 0, 100, 20, rd)
+	require.Equal(t, 100, c.W)
+
+	other := New(Opt{}, c)
+	require.Equal(t, Item{}, f.Item(c))
+	require.Equal(t, Item{}, other.Item(c))
+}

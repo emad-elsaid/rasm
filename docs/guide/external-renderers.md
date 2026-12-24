@@ -43,7 +43,6 @@ scene, connect the app's update and cleanup functions too:
 ```go
 var view *viewport.Viewport
 view = viewport.New(viewport.Opt{
-    Opt:    rasm.Opt{Fill: true},
     Render: scene.Render,
     Close:  scene.Close,
     OnFrame: func() {

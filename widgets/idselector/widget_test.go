@@ -28,7 +28,6 @@ func TestValue(t *testing.T) {
 		OnChange: func(name string) { changed = name },
 		OnNew:    func(name string) { created = name },
 		OnUnlink: func() { unlinked++ },
-		Padding:  2,
 	})
 	checkSelectorControls(t, sel)
 
@@ -82,21 +81,17 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
 	require.Equal(t, "idselector", sel.Type())
 	require.Len(t, sel.Kids, 5)
-	require.Equal(t, 2, sel.Padding)
-	require.True(t, sel.Align)
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	fake := rasm.As[*toggle.Toggle](sel.Child(2))
-	name, dup, unlink := sel.Kids[1], sel.Kids[3], sel.Kids[4]
+	name := sel.Kids[1]
 
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
-	require.Zero(t, browse.Weight)
 
 	require.Equal(t, []string{"Metal", "Glass"}, Items(sel))
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
 	require.Equal(t, "text", name.Type())
-	require.InDelta(t, 6, name.Weight, 1e-6)
 	require.Equal(t, "Metal", Value(sel))
 
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
@@ -107,8 +102,25 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, FakeUser(sel))
-	require.Zero(t, dup.Weight)
-	require.Zero(t, unlink.Weight)
+}
+
+func TestIDSelector_Arrange(t *testing.T) {
+	sel := New([]string{"Metal"}, "Metal", Opt{})
+	rd := rasm.NewRenderer()
+	rasm.Arrange(sel, 0, 0, 300, 20, rd)
+
+	name := sel.Kids[1]
+	width := name.W
+
+	rasm.Arrange(sel, 0, 0, 400, 20, rd)
+	require.Equal(t, width+100, name.W)
+	require.Zero(t, name.Corners)
+	require.Equal(t, 400, sel.Kids[4].X+sel.Kids[4].W)
+
+	for i, child := range sel.Kids[1:] {
+		prev := sel.Kids[i]
+		require.Equal(t, prev.X+prev.W, child.X)
+	}
 }
 
 func TestItems(t *testing.T) {

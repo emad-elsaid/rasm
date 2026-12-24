@@ -19,7 +19,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
@@ -98,16 +100,17 @@ func newEditor() *editor {
 	}}, first)
 	e.message = label.New("", label.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error()})
 	e.discard = button.New("Discard all and quit", button.Opt{
-		Fixed: true, OnClick: func() { e.app.Close() },
+		OnClick: func() { e.app.Close() },
 	})
-	e.notice = row.New(row.Opt{Hidden: true, Padding: 4},
+	e.notice = row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}, Hidden: true, Padding: 4},
 		e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }))
+
+	root := column.New(column.Opt{Spacing: new(0), Items: []flex.Item{{Grow: 1}}}, e.screen, e.notice)
+
 	e.app = app.New().NewWindowWith(
 		"Text Editor",
 		[2]int{1120, 720},
-		app.Opts{Padding: new(0), Spacing: new(0)},
-		e.screen,
-		e.notice,
+		app.Opts{}, root,
 	)
 	e.app.Ctx.SetTheme("dark")
 	e.app.Ctx.SetFont("monospace")
@@ -138,7 +141,7 @@ func (e *editor) warn(msg string, quit bool) {
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{
 		Icon: icon, Flat: true,
-		Fixed: true, Desc: desc, OnClick: click,
+		Desc: desc, OnClick: click,
 	})
 }
 
@@ -170,7 +173,7 @@ func (e *editor) addPane(a *area.Area) {
 	footer := areaheader.New(rasm.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
-	a.Add(area.ApplyRegion(footer, area.RegionOpts{Region: area.RegionFooter, Overlap: new(false)}))
+	a.AddRegion(footer, area.RegionOpts{Region: area.RegionFooter, Overlap: new(false)})
 	e.blank(p)
 }
 
@@ -239,7 +242,7 @@ func (e *editor) add(p *pane, d *document) {
 
 	d.input = textarea.New(
 		d.saved,
-		textarea.Opt{Fill: true, Events: true, OnChange: func(value string) {
+		textarea.Opt{Events: true, OnChange: func(value string) {
 			d.history.Push(value, textarea.Caret(d.input))
 			e.notice.SetVisible(false)
 			d.refresh()

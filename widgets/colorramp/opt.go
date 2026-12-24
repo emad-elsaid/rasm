@@ -2,13 +2,11 @@
 
 package colorramp
 
-import (
-	"github.com/emad-elsaid/rasm"
-)
+import "github.com/emad-elsaid/rasm"
 
 // Opt selects the initial interpolation and receives sorted stops on change.
 type Opt struct {
-	rasm.StackOpt
+	rasm.Opt
 	Interpolation string // "Linear" (default), "Ease", "B-Spline", "Constant"
 	OnChange      func(stops []ColorStop)
 }

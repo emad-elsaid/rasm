@@ -242,6 +242,7 @@ type contextFrame struct {
 	timerDue          time.Duration
 	arrangeAll        bool
 	reflow            bool
+	retryingLayout    bool
 	configurePending  bool
 	hasViewListeners  bool
 	hasFrameListeners bool
@@ -1141,16 +1142,22 @@ func (ctx *Context) Layout() {
 		defer ctx.Trace.enter(PhaseLayout)()
 	}
 
-	ctx.reflow = false
+	// A wrapped child can change a sibling's available width on a later pass.
+	// Bound work per frame and carry any outstanding measurement into the next.
+	thumbMoved := false
 
-	thumbMoved := ctx.layoutViewport(w, h, rd)
-
-	// Width-dependent children can request a second measurement after placement.
-	if ctx.reflow {
+	for pass := range 4 {
+		ctx.retryingLayout = pass > 0
+		ctx.reflow = false
 		thumbMoved = ctx.layoutViewport(w, h, rd) || thumbMoved
+
+		if !ctx.reflow {
+			break
+		}
 	}
 
-	ctx.LayoutDirty = false
+	ctx.retryingLayout = false
+	ctx.LayoutDirty = ctx.reflow
 
 	if thumbMoved {
 		ctx.damageGrown(track, 0)
@@ -1166,6 +1173,11 @@ func (ctx *Context) Layout() {
 	for _, p := range ctx.Popups.items {
 		ctx.damageMoved(p, true, false)
 	}
+}
+
+// Reflowing reports whether placement is retrying a measurement in this layout.
+func (ctx *Context) Reflowing() bool {
+	return ctx != nil && ctx.retryingLayout
 }
 
 // Configure updates the layout if the window size changed and reports whether it did.

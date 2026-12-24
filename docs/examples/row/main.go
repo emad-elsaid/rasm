@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 )
@@ -29,10 +30,10 @@ func main() {
 func alternate() {
 	// #region row-alternate
 	root := row.New(
-		row.Opt{Spacing: new(16), Padding: 8},
+		row.Opt{Items: []flex.Item{{}}, Spacing: new(16), Padding: 8},
 		label.New(
 			"Name",
-			label.Opt{Fixed: true},
+			label.Opt{},
 		),
 		label.New("Value fills the remaining width", label.Opt{}),
 	)

@@ -3,18 +3,23 @@
 // Package grid arranges children in equal-width columns.
 package grid
 
-import "github.com/emad-elsaid/rasm"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
+)
 
 // Grid lays out children in equal-width columns.
 type Grid struct {
 	rasm.Base
-	rasm.StackLayout
+	flex.Gutters
 	Columns int
 }
 
 // New creates a grid with options.
 func New(o Opt, children ...rasm.Widget) *Grid {
-	n := rasm.InitStack(&Grid{Columns: 2}, o.StackOpt, children)
+	n := &Grid{Columns: 2}
+	n.Init(n, o.Opt, o.Align, o.Spacing, o.Padding, children)
+
 	if o.Columns != nil {
 		n.SetColumns(*o.Columns)
 	}

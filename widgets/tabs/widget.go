@@ -174,13 +174,18 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 
 	n.SyncReveal()
 
-	for i, c := range n.Pages() {
-		if i == n.Current {
-			c.SetLayoutVisible(true)
-			rasm.Arrange(c, r.Xmin, r.Ymin+th, r.W(), max(0, r.H()-th), rd)
-		} else {
-			c.SetLayoutVisible(false)
-		}
+	n.ArrangePage(rd, rasm.R(r.Xmin, r.Ymin+th, r.W(), max(0, r.H()-th)))
+}
+
+// ArrangePage shows only the selected page in the space beside the strip.
+func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
+	pages := n.Pages()
+	for i, c := range pages {
+		c.SetLayoutVisible(i == n.Current)
+	}
+
+	if n.Current >= 0 && n.Current < len(pages) {
+		rasm.Arrange(pages[n.Current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
 }
 

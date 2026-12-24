@@ -17,7 +17,6 @@ To share a color across `hsvcircle`, `hsvsquare`, `huestrip`, and `valuestrip`, 
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(rasm.Color)` | Called when the color changes. |
 | `Desc` | `string` | Shared tooltip description. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

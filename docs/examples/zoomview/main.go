@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -35,7 +36,7 @@ func main() {
 	scene := image.New("summit.svg", image.Opt{FS: assets})
 	status := label.New("Alt: measure   Shift: box   Ctrl: lasso", label.Opt{})
 	view := zoomview.New(scene, zoomview.Opt{
-		Fill: true, Zoom: 4, Rulers: true,
+		Zoom: 4, Rulers: true,
 		GuidesX: []float64{72}, GuidesY: []float64{45},
 		OnMeasure: func(_, _ zoomview.Point, d float64) {
 			status.SetText(fmt.Sprintf("Distance: %.2f px", d))
@@ -45,7 +46,7 @@ func main() {
 		},
 	})
 	reset := button.New("Reset view", button.Opt{OnClick: func() { view.SetView(0, 0, 4) }})
-	root := column.New(column.Opt{}, row.New(row.Opt{}, status, reset), view)
+	root := column.New(column.Opt{Items: []flex.Item{{}, {Grow: 1}}}, row.New(row.Opt{}, status, reset), view)
 	// #endregion zoomview
 	show(620, 410, root)
 }
@@ -77,7 +78,7 @@ func show(w, h int, root rasm.Widget) {
 	images := rasm.NewImageCache(svg.Decoder())
 	defer images.Exit()
 
-	example.Run(app.New().NewWindowWith("zoomview", [2]int{w, h}, app.Opts{
-		Padding: new(16), Spacing: new(10), Images: images,
-	}, root))
+	content := column.New(column.Opt{Padding: 16, Items: []flex.Item{{Grow: 1}}}, root)
+	window := app.New().NewWindowWith("zoomview", [2]int{w, h}, app.Opts{Images: images}, content)
+	example.Run(window)
 }

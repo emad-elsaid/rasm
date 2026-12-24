@@ -33,7 +33,7 @@ func main() {
 		},
 	)
 	// #endregion area
-	example.Show("Area", 620, 300, area)
+	example.ShowFilled("Area", 620, 300, area)
 }
 
 func alternate() {
@@ -54,5 +54,5 @@ func alternate() {
 		},
 	)
 	// #endregion area-alternate
-	example.Show("Area alternate", 620, 300, area)
+	example.ShowFilled("Area alternate", 620, 300, area)
 }

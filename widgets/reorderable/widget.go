@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Reorderable preserves child identity and commits a move only on drop.
@@ -26,7 +27,13 @@ type gripAlpha *rasm.Base
 
 // New adds a left grip beside each visible child.
 func New(o Opt, children ...rasm.Widget) *Reorderable {
-	return rasm.InitStack(&Reorderable{onMove: o.OnMove}, o.StackOpt, children)
+	w := &Reorderable{onMove: o.OnMove}
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
+	w.Init(w, layout, children)
+
+	w.Padding = o.Padding
+
+	return w
 }
 
 // WidgetInfo enables pointer capture for grip drags.
@@ -50,8 +57,7 @@ func (w *Reorderable) Arrange(rd *rasm.Renderer) {
 
 	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
 
-	content := rasm.Base{Kids: w.Kids, LayoutRect: r}
-	column.Arrange(rd, &content, &w.StackLayout)
+	w.ArrangeIn(rd, r)
 }
 
 // DrawTree tracks the dragged child directly and slides its neighbors into place.
@@ -86,15 +92,7 @@ func (w *Reorderable) Move(from, to int) {
 		return
 	}
 
-	c := w.Kids[from]
-	if from < to {
-		copy(w.Kids[from:to], w.Kids[from+1:to+1])
-	} else {
-		copy(w.Kids[to+1:from+1], w.Kids[to:from])
-	}
-
-	w.Kids[to] = c
-	w.Relayout()
+	w.Base.Move(w.Kids[from], to)
 	w.Invalidate()
 
 	if w.onMove != nil {
@@ -152,6 +150,7 @@ func (w *Reorderable) Cancel() {
 
 // Detach releases the row's paint tracks and cancels a preview that depends on it.
 func (w *Reorderable) Detach(child *rasm.Base) {
+	w.Flex.Detach(child)
 	w.ForgetTween(child)
 	w.ForgetTween(gripAlpha(child))
 

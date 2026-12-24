@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
@@ -20,15 +21,14 @@ func main() {
 	tasks := column.New(column.Opt{})
 
 	a := app.New()
-	window := a.NewWindowWith("To-do", [2]int{420, 220}, app.Opts{},
+	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
 		label.New("My tasks", label.Opt{}),
 		row.New(
-			row.Opt{},
+			row.Opt{Items: []flex.Item{flex.Portion(1), {}}},
 			text.New("Task", "", text.Opt{
 				Placeholder: "Write a task",
 			}),
 			button.New("Add", button.Opt{
-				Fixed: true,
 				OnClick: func() {
 					tasks.Add(box.New(box.Opt{}, label.New("New task", label.Opt{})))
 				},
@@ -37,6 +37,7 @@ func main() {
 		label.New("Your tasks", label.Opt{}),
 		scroll.New(tasks, scroll.Opt{Height: 100}),
 	)
+	window := a.NewWindowWith("To-do", [2]int{420, 220}, app.Opts{}, root)
 	// #endregion todo-step-3
 	example.Run(window)
 }

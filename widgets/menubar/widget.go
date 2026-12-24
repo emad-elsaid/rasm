@@ -4,36 +4,33 @@
 package menubar
 
 import (
-	"slices"
-
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
 
 // Menubar groups pulldowns on the left and other controls on the right.
 type Menubar struct {
 	rasm.Base
+	layout flex.Layout
 }
 
 // New places pulldowns on the left and the Right group on the right.
 func New(opt Opt, items ...rasm.Widget) *Menubar {
 	n := &Menubar{}
-	rasm.InitBase(n)
-	opt.Apply(n)
-
-	for _, m := range items {
-		n.Add(m)
-	}
+	n.layout.Init(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
+	n.layout.SetPaddingUnits(0.2)
 
 	for _, w := range opt.Right {
-		c := rasm.BaseOf(w)
-		if c != nil {
-			c.SetWeight(float32(0))
-			n.Add(c)
-		}
+		n.Add(w)
 	}
 
 	return n
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *Menubar) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo exposes the container as a menu bar.
@@ -41,52 +38,42 @@ func (*Menubar) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "menubar", A11yRole: rasm.RoleMenuBar}
 }
 
-// Measure sums natural child widths and adds edge padding.
-func (n *Menubar) Measure(rd *rasm.Renderer) (float32, float32) {
-	p := 0.2 * rd.LayoutUnit()
-
-	var w float32
-
-	for _, c := range n.Kids {
-		cw, _ := rasm.Natural(c, rd)
-
-		w += cw
+func firstTrailing(c *rasm.Base) bool {
+	for _, sibling := range c.Parent.Kids {
+		if sibling.Visible() && !rasm.Is[*menubutton.Menubutton](sibling) {
+			return sibling == c
+		}
 	}
 
-	return w + 2*p, rd.LayoutUnit() + 2*p
+	return false
 }
 
-// Arrange places menu buttons at the left and other children at the right.
+func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
+	if !rasm.Is[*menubutton.Menubutton](c) {
+		item.Order = 1
+		if firstTrailing(c) {
+			item.AutoStart = true
+		} else {
+			item.Margin.Left += 0.2 * rd.LayoutUnit()
+		}
+	}
+
+	return item
+}
+
+// Measure reserves one control band plus the bar's padding.
+func (n *Menubar) Measure(rd *rasm.Renderer) (float32, float32) {
+	width, _ := n.layout.Measure(rd)
+
+	return width, rd.LayoutUnit() + 2*n.layout.Inset(rd)
+}
+
+// Arrange limits the menu to one control band.
 func (n *Menubar) Arrange(rd *rasm.Renderer) {
-	// menu buttons on the left, other components (weight 0) on the right
-	p := 0.2 * rd.LayoutUnit()
-
 	r := n.LayoutRect
-	xl, xr := r.Xmin+p, r.Xmax-p
 
-	for _, c := range n.Kids {
-		if !rasm.Is[*menubutton.Menubutton](c) {
-			continue
-		}
-
-		cw, _ := rasm.Natural(c, rd)
-		rasm.Arrange(c, xl, r.Ymin+p, cw, rd.LayoutUnit(), rd)
-
-		xl += cw
-	}
-
-	for _, c := range slices.Backward(n.Kids) {
-		if rasm.Is[*menubutton.Menubutton](c) {
-			continue
-		}
-
-		cw, _ := rasm.Natural(c, rd)
-
-		xr -= cw
-		rasm.Arrange(c, xr, r.Ymin+p, cw, rd.LayoutUnit(), rd)
-
-		xr -= p
-	}
+	r.Ymax = r.Ymin + rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	n.layout.ArrangeIn(rd, r)
 }
 
 // Draw fills the bar with the header background.

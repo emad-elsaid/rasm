@@ -13,18 +13,17 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
-func TestColumn_Arrange(t *testing.T) {
+func TestNew(t *testing.T) {
 	t.Run("FractionalFill", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := New(Opt{}), New(Opt{})
-		a.SetFill(true)
-		b.SetFill(true)
 
-		col := New(Opt{Spacing: new(0)}, a, b)
+		col := New(Opt{Spacing: new(0), Items: []flex.Item{{Grow: 1}, {Grow: 1}}}, a, b)
 
 		rasm.Arrange(col, 1.5, 0.25, 100.5, 51.5, rd)
 		require.Equal(t, rasm.R(1.5, 0.25, 100.5, 25.75), a.LayoutRect)
@@ -67,11 +66,11 @@ func TestColumn_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 		col := New(Opt{})
 		filler := New(Opt{})
-		filler.SetFill(true)
 
 		plain := label.New("plain", label.Opt{})
 
 		col.Add(filler)
+		col.SetItem(filler, flex.Item{Grow: 1})
 		col.Add(plain)
 
 		_, nh := rasm.Natural(plain, rd)
@@ -137,13 +136,10 @@ func TestColumn_Arrange(t *testing.T) {
 		ctx.Layout() // re-arranges at the new epoch even when rects match
 		require.Equal(t, placed, lbl.X)
 	})
-}
-
-func TestNew(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
 		col := New(Opt{
-			Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
+			Desc: "tip", Disabled: true, Hidden: true,
 			Align:   true,
 			Spacing: new(6),
 			Padding: 4,
@@ -154,8 +150,7 @@ func TestNew(t *testing.T) {
 		require.Same(t, b, col.Child(1))
 
 		require.Equal(t, "tip", col.Desc)
-		require.InDelta(t, 2, col.Weight, 1e-6)
-		require.Equal(t, 1, col.Fill)
+
 		require.True(t, col.Align)
 		require.Zero(t, col.Enabled())
 		require.Zero(t, col.Visible())
@@ -163,7 +158,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 4, col.Padding)
 
 		def := New(Opt{})
-		require.InDelta(t, 1, def.Weight, 1e-6)
+
 		require.Equal(t, -1, def.Spacing)
 		require.Equal(t, 0, def.Padding)
 		require.False(t, def.Align)
@@ -182,9 +177,9 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, grid.New(grid.Opt{Columns: new(0)}).Columns)
 
 		left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
-		split.New(left, right, split.Opt{Factor: new(0.0)})
-		require.Zero(t, left.Weight)
-		require.InDelta(t, 1, right.Weight, 1e-6)
+		panes := split.New(left, right, split.Opt{Factor: new(0.0)})
+		require.Zero(t, panes.Item(left).Grow)
+		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)
 
 		sep := separator.New(separator.Opt{Factor: new(0.0)})
 		require.Zero(t, sep.Factor)

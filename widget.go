@@ -20,8 +20,6 @@ const (
 	CapPopupOwner                            // opens a popup on click
 	CapBorrowedBody                          // closing its popup returns the body
 	CapCanvas                                // custom-drawn content
-	CapColumn                                // aligned column container
-	CapRow                                   // horizontal stack container
 	CapCurrent                               // "value" is the active index (Current)
 	CapPreciseWheel                          // receives fractional wheel notches on both axes
 	CapPointerGrab                           // receives every pointer motion and additional buttons while grabbed

@@ -11,13 +11,15 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
-	column.Column
+	rasm.Base
+	layout   flex.Layout
 	fields   []*number.Number
 	onChange func([]float64)
 }
@@ -30,7 +32,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	}
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	rasm.InitBase(w, &w.StackLayout)
+	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
 		w.Add(label.New(title, label.Opt{}))
@@ -72,9 +74,24 @@ func New(title string, value []float64, o Opt) *VectorField {
 	return w
 }
 
+// Measure returns the preferred size of the controls.
+func (w *VectorField) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *VectorField) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *VectorField) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
+}
+
 // WidgetInfo identifies the vectorfield composite.
 func (*VectorField) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "vectorfield", Caps: rasm.CapColumn}
+	return rasm.Metadata{Name: "vectorfield"}
 }
 
 // Values returns a snapshot in axis order.

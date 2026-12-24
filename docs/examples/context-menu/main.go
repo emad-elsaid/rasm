@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -44,8 +45,8 @@ func main() {
 	window = app.New().NewWindowWith(
 		"Context menu",
 		[2]int{520, 220},
-		app.Opts{Padding: new(16)},
-		target,
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, target),
 	)
 	// #endregion context-menu
 	example.Run(window)
@@ -81,8 +82,8 @@ func alternate() {
 	window = app.New().NewWindowWith(
 		"Canvas context menu",
 		[2]int{520, 220},
-		app.Opts{Padding: new(16)},
-		target,
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, target),
 	)
 	// #endregion context-menu-alternate
 	example.Run(window)

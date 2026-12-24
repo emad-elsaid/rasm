@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
 	"github.com/emad-elsaid/rasm/widgets/hsvsquare"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
@@ -107,61 +108,33 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange places the color area and strip above the numeric and hex controls.
 func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
-	uu := rd.LayoutUnit()
-	pad := rd.LayoutPad()
-	x := p.LayoutRect.Xmin + pad
-	iw := p.LayoutRect.W() - 2*pad
-	y := p.LayoutRect.Ymin + pad
-	ah := pickerAreaH(rd)
+	u, pad := rd.LayoutUnit(), rd.LayoutPad()
+	r := p.LayoutRect
+	content := rasm.R(r.Xmin+pad, r.Ymin+pad, r.W()-2*pad, r.H()-2*pad)
+	p.arrangeSelector(rd, content)
 
-	if p.Square != nil {
-		rasm.Arrange(p.Square, x, y, iw, ah, rd)
-
-		y += ah + 0.3*uu
-		rasm.Arrange(p.HueStrip, x, y, iw, 0.8*uu, rd)
-
-		y += 0.8 * uu
-	} else {
-		sw := 0.9 * uu
-		gap := 0.5 * uu
-		rasm.Arrange(p.Circle, x+(iw-sw-gap-ah)/2, y, ah, ah, rd)
-		rasm.Arrange(p.ValueStrip, x+iw-sw, y, sw, ah, rd)
-
-		y += ah
-	}
-
-	y += 0.4 * uu
-	rasm.Arrange(p.Tabs, x, y, iw, uu, rd)
-
-	y += uu + 0.2*uu
-
-	col := [4]*slider.Slider{p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider}
-	ncol := 3
-
-	if p.swatch.AlphaEnabled() {
-		ncol = 4
-	}
-
+	sliders := []*rasm.Base{&p.Sliders[0].Base, &p.Sliders[1].Base, &p.Sliders[2].Base}
 	p.AlphaSlider.SetLayoutVisible(p.swatch.AlphaEnabled())
 
-	for i := range ncol {
-		col[i].Corners = 0
-		if i == 0 {
-			col[i].Corners |= rasm.CnrTL | rasm.CnrTR
-		}
-
-		if i == ncol-1 {
-			col[i].Corners |= rasm.CnrBL | rasm.CnrBR
-		}
-
-		rasm.Arrange(col[i], x, y, iw, uu, rd)
-
-		y += uu
+	if p.swatch.AlphaEnabled() {
+		sliders = append(sliders, &p.AlphaSlider.Base)
 	}
 
-	y += 0.2 * uu
-	rasm.Arrange(p.Hex, x, y, iw-uu-0.2*uu, uu, rd)
-	rasm.Arrange(p.Dropper, x+iw-uu, y, uu, uu, rd)
+	content.Ymin = p.Tabs.LayoutRect.Ymax + 0.2*u
+	flex.Arrange(
+		rd,
+		content,
+		flex.Opt{Direction: flex.Column, Join: true, DefaultItem: flex.Item{Basis: &u}},
+		sliders...)
+
+	footer := rasm.R(content.Xmin, sliders[len(sliders)-1].LayoutRect.Ymax+0.2*u, content.W(), u)
+	flex.Arrange(
+		rd,
+		footer,
+		flex.Opt{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: &u}}},
+		&p.Hex.Base,
+		&p.Dropper.Base,
+	)
 }
 
 // Draw paints the rounded menu backdrop behind the picker controls.
@@ -325,4 +298,40 @@ type Source interface {
 	SetValueColor(rasm.Color)
 	AlphaEnabled() bool
 	SquarePicker() bool
+}
+
+func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
+	u, h := rd.LayoutUnit(), pickerAreaH(rd)
+	tabs := flex.Item{Basis: &u, Margin: flex.Insets{Top: 0.4 * u}}
+
+	if p.Square != nil {
+		hue := flex.Item{Basis: new(0.8 * u), Margin: flex.Insets{Top: 0.3 * u}}
+		flex.Arrange(
+			rd,
+			r,
+			flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{{Basis: &h}, hue, tabs}},
+			&p.Square.Base,
+			&p.HueStrip.Base,
+			&p.Tabs.Base,
+		)
+
+		return
+	}
+
+	sw := 0.9 * u
+	wheel := flex.Item{
+		Basis:     &h,
+		MinWidth:  h,
+		MaxWidth:  h,
+		AlignSelf: flex.Center,
+		Margin:    flex.Insets{Right: sw + 0.5*u},
+	}
+	flex.Arrange(
+		rd,
+		r,
+		flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{wheel, tabs}},
+		&p.Circle.Base,
+		&p.Tabs.Base,
+	)
+	rasm.Arrange(p.ValueStrip, r.Xmax-sw, r.Ymin, sw, h, rd)
 }
