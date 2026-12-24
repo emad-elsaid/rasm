@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -103,14 +104,14 @@ func newEditor() *editor {
 	})
 	e.notice = row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}, Hidden: true, Padding: 4},
 		e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }))
+
+	root := column.New(column.Opt{Spacing: new(0), Items: []flex.Item{{Grow: 1}}}, e.screen, e.notice)
+
 	e.app = app.New().NewWindowWith(
 		"Text Editor",
 		[2]int{1120, 720},
-		app.Opts{Padding: new(0), Spacing: new(0)},
-		e.screen,
-		e.notice,
+		app.Opts{}, root,
 	)
-	e.app.Root.SetItem(e.screen, flex.Item{Grow: 1})
 	e.app.Ctx.SetTheme("dark")
 	e.app.Ctx.SetFont("monospace")
 	e.addPane(first)

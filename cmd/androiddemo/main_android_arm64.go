@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/android"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -81,8 +82,8 @@ func run(activity *android.Activity, log func(string, ...any)) {
 	a := application.NewWindowWith(
 		"Rasm",
 		[2]int{},
-		app.Opts{Padding: &pad, Spacing: &gap},
-		title, value, add, reset, level, field,
+		app.Opts{},
+		column.New(column.Opt{Padding: pad, Spacing: &gap}, title, value, add, reset, level, field),
 	)
 
 	var logged bool

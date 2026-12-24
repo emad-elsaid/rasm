@@ -16,7 +16,7 @@ The smallest component: text. `Bold` is one of the label's options.
 
 ## 2. Add a button
 
-A button is another node. The app's root column places it under the label.
+A button is another node. The column you pass to the window places it under the label.
 
 ::: example tour-button
 :::

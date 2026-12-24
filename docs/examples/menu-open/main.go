@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
@@ -28,10 +29,7 @@ func main() {
 	}, file)
 
 	a := app.New()
-	window := a.NewWindowWith("Menu", [2]int{620, 260}, app.Opts{
-		Padding: new(16),
-		Spacing: new(10),
-	}, bar)
+	window := a.NewWindowWith("Menu", [2]int{620, 260}, app.Opts{}, column.New(column.Opt{Padding: 16}, bar))
 	menu.Show(window.Ctx, nil, items, menu.Opts{
 		Title: "File",
 		At:    &[2]int{16, 42},

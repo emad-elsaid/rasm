@@ -163,8 +163,8 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 | API | Purpose |
 |---|---|
 | `a := app.New()` | App and shared resources |
-| `a.NewWindow(title, children...)` | Window with default settings |
-| `a.NewWindowWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
+| `a.NewWindow(title, root)` | Window with default settings |
+| `a.NewWindowWith(title, size, opts, root)` | Create a window and context for your root widget |
 | `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
 | `(*app.Window).Open`, `(*app.Window).Close` | Window lifecycle |
 | `(*app.Window).Render`, `(*app.Window).RenderRaster` | Draw with or without a window |

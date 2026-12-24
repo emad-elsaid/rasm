@@ -85,7 +85,7 @@ title := text.New("Title", "", text.Opt{
 })
 a := app.New()
 defer a.Close()
-a.NewWindow("Edit", amount, title)
+a.NewWindow("Edit", column.New(column.Opt{}, amount, title))
 
 amount.SetValue(12)
 amount.SetValueSilent(10)

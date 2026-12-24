@@ -78,9 +78,7 @@ func show(w, h int, root rasm.Widget) {
 	images := rasm.NewImageCache(svg.Decoder())
 	defer images.Exit()
 
-	window := app.New().NewWindowWith("zoomview", [2]int{w, h}, app.Opts{
-		Padding: new(16), Spacing: new(10), Images: images,
-	}, root)
-	window.Root.SetItem(root, flex.Item{Grow: 1})
+	content := column.New(column.Opt{Padding: 16, Items: []flex.Item{{Grow: 1}}}, root)
+	window := app.New().NewWindowWith("zoomview", [2]int{w, h}, app.Opts{Images: images}, content)
 	example.Run(window)
 }

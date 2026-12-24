@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,7 +16,7 @@ func TestWindow_Bind(t *testing.T) {
 	a := app.New()
 	defer a.Close()
 
-	w := a.NewWindow("shortcuts")
+	w := a.NewWindow("shortcuts", column.New(column.Opt{}))
 
 	var (
 		calls  []string
@@ -45,8 +46,8 @@ func TestWindow_App(t *testing.T) {
 	a := app.New()
 	defer a.Close()
 
-	first := a.NewWindow("first")
-	second := a.NewWindow("second")
+	first := a.NewWindow("first", column.New(column.Opt{}))
+	second := a.NewWindow("second", column.New(column.Opt{}))
 	require.Same(t, a, first.App())
 
 	child := rasm.NewContext(nil)
@@ -68,7 +69,7 @@ func TestWindow_App(t *testing.T) {
 	other := app.New()
 	defer other.Close()
 
-	require.Zero(t, *rasm.Cache[widgetCache](other.NewWindow("other").Ctx))
+	require.Zero(t, *rasm.Cache[widgetCache](other.NewWindow("other", column.New(column.Opt{})).Ctx))
 
 	override := rasm.NewImageCache()
 	first.Ctx.SetImageCache(override)
@@ -83,5 +84,5 @@ func TestWindow_App(t *testing.T) {
 	require.NotNil(t, second.Ctx)
 	a.Close()
 	require.Nil(t, second.Ctx)
-	require.Nil(t, a.NewWindow("late"))
+	require.Nil(t, a.NewWindow("late", column.New(column.Opt{})))
 }

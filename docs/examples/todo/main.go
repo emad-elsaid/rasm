@@ -189,10 +189,7 @@ func buildWindow(a *app.App) *app.Window {
 
 	padding, spacing := 12, 8
 
-	return a.NewWindowWith("Daybook", [2]int{520, 600}, app.Opts{
-		Padding: &padding,
-		Spacing: &spacing,
-	},
+	root := column.New(column.Opt{Padding: padding, Spacing: &spacing},
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(3)}},
 			column.New(column.Opt{},
 				label.New("Daybook", label.Opt{Bold: true}),
@@ -204,6 +201,8 @@ func buildWindow(a *app.App) *app.Window {
 		label.New("My tasks", label.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)
+
+	return a.NewWindowWith("Daybook", [2]int{520, 600}, app.Opts{}, root)
 }
 
 // #endregion todo

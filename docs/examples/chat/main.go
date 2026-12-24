@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/autocomplete"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
@@ -79,11 +80,12 @@ func newChat() *chat {
 		c.action,
 	)
 
-	c.app = app.New().NewWindowWith("Chat", [2]int{780, 680}, app.Opts{}, header, c.history, c.prompt, footer)
+	layout := column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}
+	root := column.New(layout, header, c.history, c.prompt, footer)
 
-	c.app.Root.SetItem(c.history, flex.Item{Grow: 1})
-	c.app.Root.SetEvents(true)
-	rasm.On(c.app.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
+	c.app = app.New().NewWindowWith("Chat", [2]int{780, 680}, app.Opts{}, root)
+	root.SetEvents(true)
+	rasm.On(root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
 		if input.Matches("ctrl+shift+p", mods, key) {
 			c.app.Ctx.KeyTaken()
 			c.commands()

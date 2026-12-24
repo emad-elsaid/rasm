@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,8 +16,6 @@ func TestTextPage(t *testing.T) {
 	app := app.New().NewWindowWith("Text", [2]int{1180, 760}, app.Opts{}, page)
 
 	defer app.Close()
-
-	app.Root.SetItem(page, flex.Item{Grow: 1})
 
 	frame := app.RenderRaster(1180, 760, true)
 

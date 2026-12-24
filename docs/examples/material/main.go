@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/material/material"
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -19,13 +18,12 @@ import (
 func main() {
 	editor := newEditor()
 	a := app.New()
-	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
+	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{}, editor)
 	window.Ctx.SetTheme("dark")
 
 	window.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
 	window.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
 	window.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
-	window.Root.SetItem(editor, flex.Item{Grow: 1})
 	example.Run(window)
 }
 

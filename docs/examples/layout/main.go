@@ -27,12 +27,10 @@ func main() {
 		),
 	)
 	a := app.New()
-	window := a.NewWindowWith("Layout", [2]int{480, 250}, app.Opts{
-		Padding: new(16),
-		Spacing: new(10),
-	},
+	root := column.New(column.Opt{Padding: 16},
 		panel.New("Settings", panel.Opt{}, form),
 	)
+	window := a.NewWindowWith("Layout", [2]int{480, 250}, app.Opts{}, root)
 	// #endregion layout
 	example.Run(window)
 }

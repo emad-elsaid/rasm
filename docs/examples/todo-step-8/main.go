@@ -102,7 +102,7 @@ func buildWindow(a *app.App) *app.Window {
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return a.NewWindowWith("To-do", [2]int{600, 480}, app.Opts{},
+	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, titleInput,
@@ -127,6 +127,8 @@ func buildWindow(a *app.App) *app.Window {
 		label.New("Your tasks", label.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)
+
+	return a.NewWindowWith("To-do", [2]int{600, 480}, app.Opts{}, root)
 }
 
 // #endregion todo-step-8

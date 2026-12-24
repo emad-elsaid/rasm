@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/pie"
@@ -24,8 +25,8 @@ func main() {
 	window := a.NewWindowWith(
 		"Pie menu",
 		[2]int{520, 320},
-		app.Opts{Padding: new(16)},
-		label.New("Radial mode menu", label.Opt{}),
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, label.New("Radial mode menu", label.Opt{})),
 	)
 	pie.Show(
 		window.Ctx,
@@ -49,8 +50,8 @@ func alternate() {
 	window := a.NewWindowWith(
 		"Selection pie",
 		[2]int{520, 320},
-		app.Opts{Padding: new(16)},
-		label.New("Choose a selection mode", label.Opt{}),
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, label.New("Choose a selection mode", label.Opt{})),
 	)
 	pie.Show(
 		window.Ctx,

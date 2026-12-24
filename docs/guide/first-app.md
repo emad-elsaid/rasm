@@ -32,7 +32,7 @@ go mod tidy
 go run .
 ```
 
-`app.New()` creates the app. `a.NewWindowWith` builds a window with a single heading.
+`app.New()` creates the app. `a.NewWindowWith` uses your column as the root widget. The column sets the padding and spacing.
 The `example.Run(window)` helper runs the app and closes it when the event loop ends.
 
 For steps 2 through 5, replace the code inside `main` before `example.Run(window)`.
@@ -50,7 +50,7 @@ and the field fills the rest of the row. The next step connects the button to th
 
 ## 3. Add a task on click
 
-Import `box`, `column`, and `scroll`. Give the Add button a click callback
+Import `box` and `scroll`. Give the Add button a click callback
 that appends a task to a column. Each click adds the same task until you
 connect the text field in the next step:
 

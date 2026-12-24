@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -22,8 +23,8 @@ func main() {
 	window := a.NewWindowWith(
 		"MenuShow",
 		[2]int{520, 260},
-		app.Opts{Padding: new(16)},
-		label.New("Menu is open", label.Opt{}),
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, label.New("Menu is open", label.Opt{})),
 	)
 	menu.Show(
 		window.Ctx,
@@ -52,8 +53,8 @@ func alternate() {
 	window := a.NewWindowWith(
 		"Anchored menu",
 		[2]int{520, 260},
-		app.Opts{Padding: new(16)},
-		owner,
+		app.Opts{},
+		column.New(column.Opt{Padding: 16}, owner),
 	)
 	menu.Show(
 		window.Ctx,

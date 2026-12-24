@@ -89,7 +89,8 @@ the host for the group.
 opts := host.Options{Host: "x11", Renderer: "software"}
 a := app.New()
 a.WindowFactory = opts.WindowFactory()
-window := a.NewWindowWith("Demo", [2]int{640, 480}, app.Opts{})
+root := column.New(column.Opt{})
+window := a.NewWindowWith("Demo", [2]int{640, 480}, app.Opts{}, root)
 ```
 
 An empty `Host` uses `RASM_HOST`. An empty `Renderer` uses `RASM_GPU`.

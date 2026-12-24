@@ -6,8 +6,6 @@ package main
 import (
 	_ "embed"
 
-	"github.com/emad-elsaid/rasm/widgets/flex"
-
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/docs/examples/fireball/fireball"
@@ -22,12 +20,8 @@ func main() {
 	})
 
 	window := app.New().NewWindowWith(
-		"fireball", [2]int{720, 420}, app.Opts{
-			Padding: new(0),
-			Spacing: new(0),
-		}, root,
+		"fireball", [2]int{720, 420}, app.Opts{}, root,
 	)
-	window.Root.SetItem(root, flex.Item{Grow: 1})
 	example.Run(window)
 }
 

@@ -54,7 +54,8 @@ images := rasm.NewImageCache()
 defer images.Exit()
 opts := app.Opts{Images: images}
 a := app.New()
-window := a.NewWindowWith("Editor", [2]int{800, 600}, opts)
+root := column.New(column.Opt{})
+window := a.NewWindowWith("Editor", [2]int{800, 600}, opts, root)
 defer a.Close()
 themes := theme.NewRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
@@ -87,7 +88,7 @@ show := func() {
     }
 }
 window.Bind("f12", show)
-window.Add(button.New("Inspect", button.Opt{OnClick: show}))
+root.Add(button.New("Inspect", button.Opt{OnClick: show}))
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the

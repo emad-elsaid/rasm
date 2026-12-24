@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -81,8 +82,8 @@ func newDemo() (*app.Window, *demo) {
 
 	bar := row.New(row.Opt{Items: []flex.Item{flex.Portion(5)}}, hint, v.play, reset)
 
-	a := app.New().NewWindowWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, bar, v.view)
-	a.Root.SetItem(v.view, flex.Item{Grow: 1})
+	root := column.New(column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}, bar, v.view)
+	a := app.New().NewWindowWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, root)
 	a.Ctx.OnFree(v.view.Destroy)
 
 	return a, v

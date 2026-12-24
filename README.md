@@ -29,15 +29,17 @@ import (
 
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
 	a := app.New()
-	a.NewWindow("Hello",
+	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
 		label.New("Hello, Rasm", label.Opt{}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
+	a.NewWindow("Hello", root)
 	defer a.Close()
 	if err := a.Run(); err != nil {
 		log.Print(err)

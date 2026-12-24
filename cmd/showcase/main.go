@@ -390,14 +390,12 @@ func run() error {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
 
-	d.app = app.New().NewWindowWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{
+	d.setupTabs(*startTab, [2]int{1180, 840}, app.Opts{
 		Images: rasm.NewImageCache(gif.Decoder()),
 	})
 
 	defer d.app.Opts.Images.Exit()
 	defer d.app.App().Close()
-
-	d.setupTabs(*startTab)
 
 	if *bench {
 		return d.benchmark(*startTab, *timeout)
@@ -446,7 +444,11 @@ func (d *demo) runWindow(timeout time.Duration) error {
 	return d.app.App().RunFor(timeout)
 }
 
-func (d *demo) setupTabs(startTab int) {
+func (d *demo) setupTabs(startTab int, size [2]int, opts app.Opts) {
+	root := column.New(column.Opt{Padding: 8, Spacing: new(6)})
+
+	d.app = app.New().NewWindowWith("Rasm · Kitchen Sink", size, opts, root)
+
 	if runtime.GOOS != "js" && runtime.GOOS != "android" {
 		d.tools = inspector.New(d.app.Ctx)
 		d.app.Bind("ctrl+shift+i", d.showInspector)
@@ -455,10 +457,10 @@ func (d *demo) setupTabs(startTab int) {
 	pages, tabs := d.buildPages()
 
 	d.tabs = tabs
-	d.app.Root.Add(d.buildHeader())
-	d.app.Root.Add(tabs)
-	d.app.Root.SetItem(tabs, flex.Item{Grow: 1})
-	d.app.Root.Add(d.buildFooter())
+	root.Add(d.buildHeader())
+	root.Add(tabs)
+	root.SetItem(tabs, flex.Item{Grow: 1})
+	root.Add(d.buildFooter())
 
 	if startTab > 0 && startTab < len(d.pages) {
 		tabs.Select(startTab)
