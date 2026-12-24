@@ -23,6 +23,7 @@ type Player struct {
 	drivers      map[any]*Motion
 	wake         func()
 	run          []*Motion
+	next         int
 	clock        func() time.Duration
 	objs         map[any]*Motion
 	live         map[*Motion]struct{} // includes completed handles that can restart
@@ -82,11 +83,11 @@ func (p *Player) Tick(now time.Duration) bool {
 	r.itTime = p.rootTime
 
 	p.inTick = true
-	for i := 0; i < len(p.run); {
-		c := p.run[i]
-		if c.suspendHidden(p.rootTime) {
-			i++
+	for p.next < len(p.run) {
+		c := p.run[p.next]
+		p.next++
 
+		if c.suspendHidden(p.rootTime) {
 			continue
 		}
 
@@ -96,17 +97,15 @@ func (p *Player) Tick(now time.Duration) bool {
 		// Release completed motions from the root timeline.
 		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
 			releaseDrivers(c)
-			detach(c) // the last one takes its place: look at index i again
-		}
-
-		if i < len(p.run) && p.run[i] == c {
-			i++
+			detach(c)
 		}
 
 		c.Release()
 	}
 
+	p.next = 0
 	p.inTick = false
+
 	if len(p.run) == 0 && p.root == r { // all done
 		p.root = nil
 
@@ -224,6 +223,7 @@ func (p *Player) Adopt(src *Player) {
 	}
 
 	src.run = nil
+	src.next = 0
 	clear(src.live)
 	clear(src.objs)
 	clear(src.drivers)
@@ -312,6 +312,24 @@ func (p *Player) ReducedMotion() bool {
 
 func (p *Player) scope() Scope {
 	return p.For(nil)
+}
+
+func (p *Player) removeRoot(i int) {
+	// Keep visited roots before the cursor even when callbacks remove earlier entries.
+	if i < p.next {
+		p.next--
+
+		p.run[i] = p.run[p.next]
+		p.run[i].run = i
+		i = p.next
+	}
+
+	last := len(p.run) - 1
+
+	p.run[i] = p.run[last]
+	p.run[i].run = i
+	p.run[last] = nil
+	p.run = p.run[:last]
 }
 
 func (p *Player) newMotion(v *MotionVars) *Motion {

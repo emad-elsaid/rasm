@@ -216,6 +216,71 @@ func TestAnimation_Spline(t *testing.T) {
 }
 
 func TestAnimation_Physics(t *testing.T) {
+	t.Run("ImmediateBounceVelocity", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(100)
+		v.Inertia.TimeConstant = time.Millisecond
+		v.Inertia.Min, v.Inertia.Max = -10, 0
+
+		x := 0.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		require.InDelta(t, 100, m.Velocity(), 0.001)
+	})
+
+	t.Run("LargeFiniteInertia", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(2e38)
+		v.Inertia.TimeConstant = 2 * time.Second
+
+		x := 0.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		require.InDelta(t, 2e38, m.Velocity(), 1e32)
+		m.Seek(time.Millisecond)
+		require.InDelta(t, 2e35, x, 1e32)
+	})
+
+	t.Run("InitialVelocity", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(100)
+
+		x := 0.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		require.InDelta(t, 100, m.Velocity(), 0.001)
+		m.Seek(time.Millisecond)
+		require.InDelta(t, 0.1, x, 0.001)
+	})
+
+	t.Run("StationaryOutsideBounds", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(0)
+		v.Inertia.Min, v.Inertia.Max = 90, 110
+
+		x := 200.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Complete()
+		require.InDelta(t, 110, x, 0)
+	})
+
 	t.Run("InertiaAtLargeOffset", func(t *testing.T) {
 		v := DefaultMotionVars()
 
@@ -228,7 +293,7 @@ func TestAnimation_Physics(t *testing.T) {
 		defer m.Release()
 
 		m.Seek(100 * time.Millisecond)
-		require.InDelta(t, 80*(1-math.Exp(-100.0/325)), x-1e12, 0.001)
+		require.InDelta(t, 32.5*(1-math.Exp(-100.0/325)), x-1e12, 0.001)
 	})
 
 	t.Run("AbsoluteInertiaBounds", func(t *testing.T) {
@@ -331,6 +396,41 @@ func TestAnimation_To(t *testing.T) {
 }
 
 func TestNumericTrack_Write(t *testing.T) {
+	t.Run("RestartDuringEasing", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+
+		var m *Motion
+
+		curve := EaseFunc(func(u float32) float32 {
+			if u > 0 {
+				m.Restart()
+			}
+
+			return u
+		})
+
+		m = Value(&x).To(10).Duration(time.Second).Ease(curve).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		p.Tick(250 * time.Millisecond)
+		require.Zero(t, m.TotalTime())
+		require.Zero(t, x)
+	})
+
+	t.Run("ConstantFloat", func(t *testing.T) {
+		p := testPlayer()
+		writes := 0
+		set := func(float64) { writes++ }
+		Setter(set).From(1e12).To(1e12).Ease(Linear).Duration(time.Second).Play(p).Release()
+		p.Tick(0)
+		p.Tick(70 * time.Millisecond)
+		p.Tick(time.Second)
+		require.Equal(t, 1, writes)
+	})
+
 	t.Run("StepsStart", func(t *testing.T) {
 		e, ok := ParseEase("steps(4, start)")
 		require.True(t, ok)
@@ -376,6 +476,36 @@ func TestNumericTrack_Shift(t *testing.T) {
 }
 
 func TestMotion_Cancel(t *testing.T) {
+	t.Run("CleanupCancelsNextSibling", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		var a, b, c int
+
+		second := Value(&b).To(2).Play(p)
+
+		defer second.Release()
+
+		v := DefaultMotionVars()
+
+		v.Cleanup = second.Cancel
+
+		first := Value(&a).To(1).Options(v).Play(p)
+		last := Value(&c).To(3).Play(p)
+
+		defer last.Release()
+
+		tl.Add(first, "0")
+		tl.Add(second, "0")
+		tl.Add(last, "0")
+		first.Release()
+		tl.Cancel()
+		last.Complete()
+		require.Zero(t, c)
+	})
+
 	p := testPlayer()
 
 	var (

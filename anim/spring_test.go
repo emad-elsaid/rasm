@@ -107,7 +107,7 @@ func TestSpring_Settle(t *testing.T) {
 func TestDefaultInertia(t *testing.T) {
 	in := DefaultInertia(3)
 	require.InDelta(t, float32(3), in.Velocity, 0)
-	require.InDelta(t, float32(0.8), in.Power, 0)
+	require.InDelta(t, float32(1), in.Power, 0)
 	require.Equal(t, 325*time.Millisecond, in.TimeConstant)
 	require.Greater(t, in.Min, in.Max, "default bounds are none")
 	require.InDelta(t, float32(500), in.BounceStiffness, 0)

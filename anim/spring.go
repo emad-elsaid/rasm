@@ -396,7 +396,7 @@ func (s *Spring) rest(from, to float32) (delta, speed float64) {
 func DefaultInertia(velocity float32) Inertia {
 	return Inertia{
 		Velocity:        velocity,
-		Power:           0.8,
+		Power:           1,
 		TimeConstant:    325 * time.Millisecond,
 		Min:             1.0,
 		Max:             -1.0,
@@ -413,14 +413,14 @@ type physics struct {
 	spring   Spring
 	inertia  Inertia
 	bspring  Spring  // inertia: the spring at the bound
-	to       float32 // displacement from the typed origin
+	to       float64 // displacement from the typed origin
 	bound    float32
 	switchT  time.Duration // inertia: when it reaches the bound (< 0: never)
 	duration time.Duration // until it settles
 }
 
 func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) physics {
-	ph := physics{kind: kind, to: span, switchT: -1}
+	ph := physics{kind: kind, to: float64(span), switchT: -1}
 	if kind == MotionSpringKind {
 		ph.spring = *s
 		ph.duration = s.Settle(0, span)
@@ -428,14 +428,15 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 		return ph
 	}
 
-	// inertia: decays toward origin + power * velocity; at a bound, a spring to it
 	ph.inertia = *in
-	ph.to = in.Power * in.Velocity
 
-	target := origin + float64(ph.to)
+	tc := max(time.Millisecond, in.TimeConstant)
+
+	ph.to = float64(in.Power) * float64(in.Velocity) * tc.Seconds()
+
+	target := origin + ph.to
 
 	bounded := in.Min <= in.Max
-	tc := max(time.Millisecond, in.TimeConstant)
 	// when the decay crosses a bound: target + delta(t) = bound
 	if bounded && (target < float64(in.Min) || target > float64(in.Max)) {
 		bound := in.Min
@@ -443,7 +444,7 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 			bound = in.Max
 		}
 
-		frac := (target - float64(bound)) / float64(ph.to)
+		frac := (target - float64(bound)) / ph.to
 		if frac > 0.0 && frac <= 1.0 {
 			ph.switchT = scaleTime(tc, -math.Log(frac))
 		} else {
@@ -452,7 +453,7 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 
 		ph.bound = bound
 
-		_, vel := ph.eval(ph.switchT - time.Microsecond)
+		_, vel := ph.decay(ph.switchT)
 
 		ph.bspring = Spring{
 			Stiffness: in.BounceStiffness,
@@ -468,11 +469,11 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 	}
 
 	// Decay settles within RestDelta.
-	a := float32(math.Abs(float64(ph.to)))
-	rd := max(1e-4, in.RestDelta)
+	a := math.Abs(ph.to)
+	rd := max(1e-4, float64(in.RestDelta))
 
 	if a > rd {
-		ph.duration = scaleTime(tc, math.Log(float64(a/rd)))
+		ph.duration = scaleTime(tc, math.Log(a/rd))
 	}
 
 	return ph
@@ -482,17 +483,25 @@ func (ph *physics) bouncing(t time.Duration) bool {
 	return ph.switchT >= 0 && t >= ph.switchT
 }
 
-func (ph *physics) eval(t time.Duration) (pos, vel float32) {
+func (ph *physics) eval(t time.Duration) (float64, float32) {
 	if ph.kind == MotionSpringKind {
-		return ph.spring.Eval(0, ph.to, t)
+		pos, vel := ph.spring.Eval(0, float32(ph.to), t)
+
+		return float64(pos), vel
 	}
 
 	if ph.bouncing(t) {
-		return ph.bspring.Eval(ph.bound, ph.bound, t-ph.switchT)
+		pos, vel := ph.bspring.Eval(ph.bound, ph.bound, t-ph.switchT)
+
+		return float64(pos), vel
 	}
 
-	tc := max(1e-3, ph.inertia.TimeConstant.Seconds())
-	e := math.Exp(-t.Seconds() / tc)
+	return ph.decay(t)
+}
 
-	return float32(float64(ph.to) * (1 - e)), float32(float64(ph.to) / tc * e)
+func (ph *physics) decay(t time.Duration) (float64, float32) {
+	tc := max(1e-3, ph.inertia.TimeConstant.Seconds())
+	u := -t.Seconds() / tc
+
+	return -ph.to * math.Expm1(u), float32(ph.to / tc * math.Exp(u))
 }

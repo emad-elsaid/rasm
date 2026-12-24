@@ -420,6 +420,10 @@ func (a *numericTrack[T]) tweenValue(t float64) T {
 		return a.shift(a.offset(i, u))
 	}
 
+	if x == y {
+		return x
+	}
+
 	if T(1)/T(2) != 0 {
 		return T((1-u)*float64(x) + u*float64(y))
 	}
@@ -439,19 +443,27 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	var value T
 
 	switch {
+	case it < 0:
+		value = a.keys[0]
 	case it == m.dur && (m.ph == nil || m.ph.kind == MotionSpringKind):
 		value = a.keys[len(a.keys)-1]
 	case m.ph == nil:
+		seeks := m.seeks
+
 		value = a.tweenValue(float64(it) / float64(m.dur))
-	case it == 0:
+
+		if m.seeks != seeks {
+			return
+		}
+	case it == 0 && m.dur > 0:
 		value = a.keys[0]
 	default:
 		pos, _ := m.ph.eval(it)
 
 		if m.ph.bouncing(it) {
-			value = a.convert(float64(pos))
+			value = a.convert(pos)
 		} else {
-			value = a.shift(a.keys[0], float64(pos))
+			value = a.shift(a.keys[0], pos)
 		}
 	}
 

@@ -228,6 +228,11 @@ Use `ease.Eval(t)` to sample an easing curve at normalized time `t`.
 For a spring, `pos, vel := spring.Eval(from, to, elapsed)` returns the
 position and velocity at the given elapsed time.
 
+`motion.Velocity()` includes playback speed and direction from parent timelines.
+It returns zero during a repeat delay. `anim.DefaultInertia(100)` starts at
+100 units per second. `Power` multiplies that speed and defaults to 1.
+`TimeConstant` controls how quickly the velocity decays.
+
 ## Text effects
 
 Dark enables text shadows by default. Light suppresses them with
