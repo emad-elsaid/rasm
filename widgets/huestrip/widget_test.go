@@ -21,7 +21,7 @@ func TestHueStrip_Drag(t *testing.T) {
 
 	// hue strip: x is the hue, clamped just below 1 at the right edge
 	hue := sp.HueStrip
-	hue.Drag(&input.Event{X: hue.X + hue.W/2, Y: hue.Y + 2})
+	hue.Press(&input.Event{X: hue.X + hue.W/2, Y: hue.Y + 2})
 	require.InDelta(t, 0.5, sp.HSV()[0], 0.01)
 	hue.Drag(&input.Event{X: hue.X + hue.W + 20, Y: hue.Y + 2})
 	require.InDelta(t, 0.9999, sp.HSV()[0], 1e-6)

@@ -5,25 +5,18 @@ package valuestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/hsvcontrol"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
 
 // ValueStrip adjusts brightness vertically beside the color wheel.
 type ValueStrip struct {
-	rasm.Base
 	hsvcontrol.Control
 }
 
-// Picker reads and updates the shared hue, saturation and value.
-type Picker interface {
-	HSV() [3]float32
-	SetHSV(h, s, v float32)
-}
-
 // New connects the value strip to a picker.
-func New(picker Picker) *ValueStrip {
+func New(picker hsvcontrol.Picker) *ValueStrip {
 	w := &ValueStrip{}
 
 	w.Picker = picker
@@ -35,11 +28,6 @@ func New(picker Picker) *ValueStrip {
 // WidgetInfo requests a crosshair over the brightness gradient.
 func (*ValueStrip) WidgetInfo() rasm.Metadata {
 	return hsvcontrol.Info("value_strip")
-}
-
-// Press selects full brightness at the top and black at the bottom.
-func (w *ValueStrip) Press(e *input.Event) int {
-	return w.Drag(e)
 }
 
 // Drag changes brightness without changing hue or saturation.
@@ -69,6 +57,6 @@ func (n *ValueStrip) Draw(rd *rasm.Renderer) {
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, n.Pressed(), float32(n.X)+float32(n.W)*0.5,
+	n.DrawCursor(rd, hsv, float32(n.X)+float32(n.W)*0.5,
 		float32(n.Y)+(1-hsv[2])*float32(n.H))
 }

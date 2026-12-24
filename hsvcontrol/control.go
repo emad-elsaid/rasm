@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package hsvcontrol shares wheel input and cursor painting across HSV controls.
+// Package hsvcontrol shares color selection and cursor painting across HSV widgets.
 package hsvcontrol
 
 import (
@@ -9,15 +9,27 @@ import (
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 )
 
-// Control shares picker state, wheel input and cursor painting across HSV controls.
+// Control binds an HSV widget to a picker. Embed it in a widget that implements rasm.Dragger.
 type Control struct {
+	rasm.Base
 	Picker Picker
 }
 
 // Picker links interactive controls to the same HSV color.
+// SetHSV must clamp saturation and value to [0, 1] for out-of-bounds drags and wheel input.
 type Picker interface {
 	HSV() [3]float32
 	SetHSV(h, s, v float32)
+}
+
+// Press selects the initial color with the same mapping as subsequent drags.
+func (part *Control) Press(e *input.Event) int {
+	dragger, ok := part.Widget.(rasm.Dragger)
+	if !ok {
+		return 0
+	}
+
+	return dragger.Drag(e)
 }
 
 // Wheel adjusts HSV value by 0.05 per notch.
@@ -34,13 +46,12 @@ func (part *Control) Wheel(e *input.Event) int {
 }
 
 // DrawCursor marks the selection with a disc of the current color.
-func (part *Control) DrawCursor(rd *rasm.Renderer, pressed bool, x, y float32) {
+func (part *Control) DrawCursor(rd *rasm.Renderer, hsv [3]float32, x, y float32) {
 	// The disc shows the current color and its outline follows the value.
-	hsv := part.Picker.HSV()
 	r, g, b := colorfield.RGB(hsv[0], hsv[1], hsv[2])
 	radius := ((12.0 * rd.Scale()) + rd.Px()) * 0.5
 
-	if pressed {
+	if part.Pressed() {
 		radius = ((20.0 * rd.Scale()) + rd.Px()) * 0.5
 	}
 

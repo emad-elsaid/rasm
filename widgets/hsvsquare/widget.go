@@ -5,25 +5,18 @@ package hsvsquare
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/hsvcontrol"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
 
 // HSVSquare maps horizontal position to saturation and height to value.
 type HSVSquare struct {
-	rasm.Base
 	hsvcontrol.Control
 }
 
-// Picker reads and updates the shared hue, saturation and value.
-type Picker interface {
-	HSV() [3]float32
-	SetHSV(h, s, v float32)
-}
-
 // New connects the square to a picker.
-func New(picker Picker) *HSVSquare {
+func New(picker hsvcontrol.Picker) *HSVSquare {
 	w := &HSVSquare{}
 
 	w.Picker = picker
@@ -35,11 +28,6 @@ func New(picker Picker) *HSVSquare {
 // WidgetInfo requests a crosshair for saturation and value selection.
 func (*HSVSquare) WidgetInfo() rasm.Metadata {
 	return hsvcontrol.Info("hsv_square")
-}
-
-// Press sets saturation and value from the pointer within the square.
-func (w *HSVSquare) Press(e *input.Event) int {
-	return w.Drag(e)
 }
 
 // Drag updates saturation to the right and value upward.
@@ -70,6 +58,6 @@ func (n *HSVSquare) Draw(rd *rasm.Renderer) {
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		white, hue, black, black)
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, n.Pressed(), float32(n.X)+hsv[1]*float32(n.W),
+	n.DrawCursor(rd, hsv, float32(n.X)+hsv[1]*float32(n.W),
 		float32(n.Y)+(1-hsv[2])*float32(n.H))
 }

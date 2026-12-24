@@ -4,6 +4,8 @@ A color swatch that opens Blender’s full color picker popup.
 
 `colorpicker.New(swatch)` builds a popup for an existing swatch. To open it on click, construct the swatch with `swatch.New(label, value, opt)` as shown below.
 
+To share a color across `hsvcircle`, `hsvsquare`, `huestrip`, and `valuestrip`, pass the same `hsvcontrol.Picker` to each constructor. Use a `*colorpicker.ColorPicker` or implement `HSV() [3]float32` and `SetHSV(h, s, v float32)` on your own type.
+
 ## Attributes
 
 | Attribute | Type | Description |

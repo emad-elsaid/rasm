@@ -5,26 +5,19 @@ package huestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/hsvcontrol"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // HueStrip selects hue along the horizontal axis of the square picker.
 type HueStrip struct {
-	rasm.Base
 	hsvcontrol.Control
 }
 
-// Picker reads and updates the shared hue, saturation and value.
-type Picker interface {
-	HSV() [3]float32
-	SetHSV(h, s, v float32)
-}
-
 // New connects the hue strip to a picker.
-func New(picker Picker) *HueStrip {
+func New(picker hsvcontrol.Picker) *HueStrip {
 	w := &HueStrip{}
 
 	w.Picker = picker
@@ -36,11 +29,6 @@ func New(picker Picker) *HueStrip {
 // WidgetInfo requests a crosshair over the hue gradient.
 func (*HueStrip) WidgetInfo() rasm.Metadata {
 	return hsvcontrol.Info("hue_strip")
-}
-
-// Press selects a hue from left to right.
-func (w *HueStrip) Press(e *input.Event) int {
-	return w.Drag(e)
 }
 
 // Drag limits the hue to 0.9999 at the right edge.
@@ -76,6 +64,6 @@ func (n *HueStrip) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.OutlineRect(&n.Base)
-	n.DrawCursor(rd, n.Pressed(), float32(n.X)+hsv[0]*float32(n.W),
+	n.DrawCursor(rd, hsv, float32(n.X)+hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5)
 }
