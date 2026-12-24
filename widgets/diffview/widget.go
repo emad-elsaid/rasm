@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -26,6 +27,7 @@ type row struct {
 
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
+	caption *label.Label
 	rasm.Base
 	mode  Mode
 	view  list.Viewport
@@ -40,6 +42,8 @@ func New(patch string, o Opt) *DiffView {
 
 	w.view.Init(o.Rows)
 	rasm.InitBase(w)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	w.SetPatch(patch)
@@ -139,16 +143,21 @@ func (w *DiffView) Press(e *input.Event) int {
 	return 1
 }
 
-// Draw clips each side independently and paints only visible rows.
-func (w *DiffView) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *DiffView) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree clips each side independently and paints only visible rows.
+func (w *DiffView) DrawTree(rd *rasm.Renderer) {
 	w.view.First = min(w.view.First, w.view.LastStart(&w.Base, rd, len(w.rows)))
 	w.view.DrawRows(&w.Base, rd, len(w.rows), func(i, y int) {
 		r := w.rows[i]
 		if r.split {
-			drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
-			drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
+			w.drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
+			w.drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
 		} else {
-			drawCell(rd, rasm.Pixels(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
+			w.drawCell(rd, rasm.Pixels(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
 		}
 	})
 }
@@ -228,7 +237,7 @@ func (w *DiffView) addSplit(i, pair int) int {
 	return pair
 }
 
-func drawCell(rd *rasm.Renderer, r image.Rectangle, line string, header bool) {
+func (w *DiffView) drawCell(rd *rasm.Renderer, r image.Rectangle, line string, header bool) {
 	if line == "" || r.Dx() <= 0 {
 		return
 	}
@@ -249,6 +258,8 @@ func drawCell(rd *rasm.Renderer, r image.Rectangle, line string, header bool) {
 	}
 
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
-	rd.TextInPad(r, line, rd.Theme.Text, rasm.AlignLeft, header, rd.Pad())
+
+	w.caption.Bold = header
+	w.caption.Paint(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	rd.ClipPop()
 }

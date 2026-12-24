@@ -2,7 +2,12 @@
 
 package textnav
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/go-text/typesetting/segmenter"
+)
 
 // CursorJumpDirection selects forward or backward movement through text.
 type CursorJumpDirection int
@@ -84,61 +89,145 @@ func cursorDelimAt(str string, pos int) delimType {
 	return cursorDelimType(r)
 }
 
-// StrCursorStepNextUTF8 advances from the clamped byte offset past one character and trailing zero-width marks, returning false at the end.
+func graphemeWindow(s string, pos, radius int) (int, int) {
+	a, b := max(0, pos-radius), pos+min(radius, len(s)-pos)
+	for limit := max(0, a-utf8.UTFMax+1); a > limit && !utf8.RuneStart(s[a]); {
+		a--
+	}
+
+	for limit := b + min(utf8.UTFMax-1, len(s)-b); b < limit && !utf8.RuneStart(s[b]); {
+		b++
+	}
+
+	// Regional indicator pairing depends on parity from the start of the run.
+	start := a
+	for start > 0 {
+		r, n := utf8.DecodeLastRuneInString(s[:start])
+		if r < 0x1f1e6 || r > 0x1f1ff {
+			break
+		}
+
+		start -= n
+	}
+
+	a -= (a - start) % 8
+
+	return a, b
+}
+
+func repairWindow(s string) []byte {
+	window := []byte(s)
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && n == 1 {
+			window[i] = 0
+		}
+
+		i += n
+	}
+
+	return window
+}
+
+func graphemeEdge(s string, pos int, forward bool) (int, bool) {
+	var seg segmenter.Segmenter
+
+	for radius := 16; ; radius *= 2 {
+		a, b := graphemeWindow(s, pos, radius)
+		window := s[a:b]
+
+		if seg.InitWithString(window) != nil && seg.InitWithBytes(repairWindow(window)) != nil {
+			return pos, false
+		}
+
+		seen := 0
+
+		for it := seg.GraphemeIterator(); it.Next(); {
+			g := it.Grapheme()
+			start := a + g.OffsetInBytes
+			end := start + g.LengthInBytes
+
+			if end < pos || forward && end == pos {
+				seen++
+
+				continue
+			}
+
+			// Expand past a truncated cluster and its first context-sensitive break.
+			shortPrefix := a > 0 && seen < 2
+			shortSuffix := forward && end == b && b < len(s)
+
+			if shortPrefix || shortSuffix {
+				break
+			}
+
+			if forward {
+				return end, true
+			}
+
+			return start, true
+		}
+	}
+}
+
+// StrCursorStepNextUTF8 advances by one extended grapheme cluster.
 func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 	pos = cursorClampPos(str, pos)
 	if pos >= len(str) {
 		return pos, false
 	}
 
-	next := pos
-	for {
-		_, size := utf8.DecodeRuneInString(str[next:])
+	if str[pos] == '\r' && pos+1 < len(str) && str[pos+1] == '\n' {
+		return pos + 2, true
+	}
 
-		next += size
-
-		if next >= len(str) {
-			break
-		}
-
-		nextRune, _ := utf8.DecodeRuneInString(str[next:])
-		if nextRune == 0 || wcwidthOrError(nextRune) != 0 {
-			break
+	if str[pos] >= utf8.RuneSelf || pos+1 < len(str) && str[pos+1] >= utf8.RuneSelf {
+		if next, ok := graphemeEdge(str, pos, true); ok {
+			return next, true
 		}
 	}
 
-	return min(next, len(str)), true
+	_, size := utf8.DecodeRuneInString(str[pos:])
+
+	return pos + size, true
 }
 
-// StrCursorStepPrevUTF8 steps back from the clamped byte offset, skipping zero-width characters including NUL, and returns false at the start.
+// StrCursorStepPrevUTF8 steps back by one extended grapheme cluster.
 func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 	pos = cursorClampPos(str, pos)
 	if pos <= 0 {
 		return pos, false
 	}
 
-	prev := pos
-	for {
-		_, size := utf8.DecodeLastRuneInString(str[:prev])
+	if pos >= 2 && str[pos-2:pos] == "\r\n" {
+		return pos - 2, true
+	}
 
-		prev -= size
-
-		if prev == 0 {
-			break
-		}
-
-		r, _ := utf8.DecodeRuneInString(str[prev:]) // the char we landed on
-		if wcwidthOrError(r) != 0 {
-			break
+	if str[pos-1] >= utf8.RuneSelf || pos >= 2 && str[pos-2] >= utf8.RuneSelf {
+		if prev, ok := graphemeEdge(str, pos, false); ok {
+			return prev, true
 		}
 	}
 
-	return prev, true
+	_, size := utf8.DecodeLastRuneInString(str[:pos])
+
+	return pos - size, true
 }
 
 // StrCursorStepUTF8 moves by character, delimiter run or to a string boundary from a clamped byte offset.
 func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump CursorJump, useInitStep bool) int {
 	pos = cursorClampPos(str, pos)
+
+	if jump == CursorJumpDelim {
+		a, b, ok := unicodeSpan(str, pos, direction)
+		if ok {
+			if direction == CursorDirPrev {
+				return a
+			}
+
+			return b
+		}
+	}
 
 	switch direction {
 	case CursorDirNext:
@@ -196,8 +285,11 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 	}
 
 	delim := delimNone
+
 	if pos > 0 {
-		delim = cursorDelimAt(str, pos-1)
+		r, _ := utf8.DecodeLastRuneInString(str[:pos])
+
+		delim = cursorDelimType(r)
 	}
 
 	for pos > 0 {
@@ -222,14 +314,63 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 	return pos
 }
 
+func unicodeSpan(s string, pos int, dir CursorJumpDirection) (int, int, bool) {
+	start := strings.LastIndexByte(s[:pos], '\n') + 1
+	line, _, _ := strings.Cut(s[start:], "\n")
+
+	if utf8.RuneCountInString(line) == len(line) {
+		return 0, 0, false
+	}
+
+	var seg segmenter.Segmenter
+
+	if seg.InitWithString(line) != nil {
+		return 0, 0, false
+	}
+
+	at := pos - start
+	if dir == CursorDirPrev {
+		at--
+	}
+
+	for it := seg.WordIterator(); it.Next(); {
+		word := it.Word()
+		a, b := word.OffsetInBytes, word.OffsetInBytes+word.LengthInBytes
+
+		if at >= a && at < b {
+			return start + a, start + b, true
+		}
+
+		if a > at {
+			break
+		}
+	}
+
+	for it := seg.GraphemeIterator(); it.Next(); {
+		g := it.Grapheme()
+		a, b := g.OffsetInBytes, g.OffsetInBytes+g.LengthInBytes
+
+		if at >= a && at < b && g.Text[0] >= utf8.RuneSelf {
+			return start + a, start + b, true
+		}
+	}
+
+	return 0, 0, false
+}
+
 // StrCursorStepBoundsUTF8 returns word bounds around a clamped byte offset, favoring words over whitespace.
 func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
 	pos = cursorClampPos(str, pos)
+	if a, b, ok := unicodeSpan(str, pos, CursorDirNext); ok {
+		return a, b
+	}
 
 	prev, next := delimNone, delimNone
 
 	if pos > 0 {
-		prev = cursorDelimAt(str, pos-1)
+		r, _ := utf8.DecodeLastRuneInString(str[:pos])
+
+		prev = cursorDelimType(r)
 	}
 
 	if pos < len(str) {

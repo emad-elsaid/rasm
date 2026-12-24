@@ -9,11 +9,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
+	labels []*captions.Label
 	rasm.Base
 	menu.Choice
 	rasm.HoverIndex
@@ -67,7 +69,7 @@ func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
 		var widest float32
 
 		if n.Label != "" {
-			widest = rd.TextWidth(n.Label, false)
+			widest = captions.TextWidth(rd, n.Label)
 		}
 
 		for i := range labels {
@@ -119,9 +121,16 @@ func (n *Enum) Leave() int {
 	return 1
 }
 
+// Arrange assigns a caption to the title and each segment.
+func (n *Enum) Arrange(rd *rasm.Renderer) {
+	n.labels = captions.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+}
+
 // Draw highlights the selected segment and any other hovered segment.
 func (n *Enum) Draw(rd *rasm.Renderer) {
 	labels := n.Items
+	n.labels[0].Clear()
+
 	if n.Label != "" {
 		pickerEnumDrawLabel(rd, n)
 	}
@@ -176,7 +185,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 			align = rasm.AlignLeft
 		}
 
-		rd.ChoiceTextIcon(s, label, n.ItemIcon(i), w.Text, align, st)
+		n.labels[i+1].Choice(s, label, n.ItemIcon(i), w.Text, align, st)
 	}
 }
 
@@ -194,7 +203,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 		c[3] /= 2
 	}
 
-	rd.TextIn(lr, n.Label, c, rasm.AlignLeft, false)
+	n.labels[0].Plain(lr, n.Label, c, rasm.AlignLeft, rd.Pad())
 }
 
 // A11yItem exposes a segment as a radio button with its screen bounds.
@@ -232,7 +241,7 @@ func (n *Enum) A11yDo(item, action int) int {
 
 func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
 	if n.Label != "" && !n.Vertical {
-		return rd.TextWidth(n.Label, false) + 2*rd.LayoutPad()
+		return captions.TextWidth(rd, n.Label) + 2*rd.LayoutPad()
 	}
 
 	return 0
@@ -251,7 +260,7 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 		return rd.LayoutUnit()
 	}
 
-	return rd.ContentWidth(n.Items[i], n.ItemIcon(i), false) + 2*rd.LayoutPad()
+	return captions.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
 }
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {

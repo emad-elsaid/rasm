@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 )
@@ -16,6 +17,7 @@ type Popover struct {
 	rasm.Base
 	rasm.Caption
 	rasm.LeadingIcon
+	caption *label.Label
 }
 
 // New opens a panel containing the supplied children.
@@ -27,6 +29,8 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 
 	body.SetSpacingUnits(0.2)
 	n.Add(body)
+
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	opt.Apply(n)
 	n.SetText(text)
 
@@ -66,7 +70,12 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 func (n *Popover) Measure(rd *rasm.Renderer) (float32, float32) {
 	unit := rd.LayoutUnit()
 
-	return max(rd.ContentWidth(n.Text, n.Icon, false)+2*unit, 2*unit), unit
+	return max(label.Width(rd, n.Text, n.Icon)+2*unit, 2*unit), unit
+}
+
+// Arrange fits the caption to the trigger.
+func (n *Popover) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
 }
 
 // Press toggles the popup containing the first child.
@@ -104,5 +113,6 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	rd.Control(&w).MenuButton(&r, st, n.Corners)
-	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignLeft, n.Enabled())
+	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignLeft)
+	rasm.DrawTree(n.caption, rd)
 }

@@ -6,11 +6,13 @@ package progress
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
 	rasm.Base
+	caption *captions.Label
 	rasm.Caption
 	rasm.FactorValue
 }
@@ -19,6 +21,8 @@ type Progress struct {
 func New(value float64, o Opt) *Progress {
 	n := &Progress{}
 	rasm.InitBase(n, &n.Caption, &n.FactorValue)
+
+	n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 	n.SetFactor(value)
 
@@ -44,6 +48,11 @@ func (*Progress) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
+// Arrange fits the caption to the control.
+func (w *Progress) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
 // Draw fills the bar according to Factor and centers any text over it.
 func (w *Progress) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
@@ -56,9 +65,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	rd.Control(&col).Progress(r, w.Corners, float32(w.Factor))
 
-	if w.Text != "" {
-		rd.TextIn(r, w.Text, col.Text, rasm.AlignCenter, false)
-	}
+	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo exposes the bar as a progress indicator.

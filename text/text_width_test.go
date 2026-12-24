@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"strconv"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestWidthCache_Measure(t *testing.T) {
-	fonts := NewTextResources()
+	fonts := NewResources()
 
 	t.Run("SharedSuffix", func(t *testing.T) {
 		s := fonts.openSlot("", 0, 14)
@@ -21,8 +21,8 @@ func TestWidthCache_Measure(t *testing.T) {
 		cache := widthCache{budget: 8192}
 
 		for range 3 {
-			require.InDelta(t, measureRun(s, narrow.text), cache.measure(narrow), 0)
-			require.InDelta(t, measureRun(s, wide.text), cache.measure(wide), 0)
+			require.InDelta(t, measureRun(s, narrow.text), cache.measure(s, narrow.text), 0)
+			require.InDelta(t, measureRun(s, wide.text), cache.measure(s, wide.text), 0)
 		}
 
 		table := cache.table.Load()
@@ -37,13 +37,13 @@ func TestWidthCache_Measure(t *testing.T) {
 		for i := range 2000 {
 			s := fonts.openSlot("", i%2, float32(12+i%3))
 			key := runKey{s, strings.Repeat("W", i%32) + strconv.Itoa(i%11)}
-			require.InDelta(t, measureRun(s, key.text), cache.measure(key), 0)
+			require.InDelta(t, measureRun(s, key.text), cache.measure(s, key.text), 0)
 			require.LessOrEqual(t, cache.table.Load().used, cache.budget)
 		}
 	})
 
 	t.Run("ConcurrentBudgetChanges", func(t *testing.T) {
-		tr := NewTextResources()
+		tr := NewResources()
 
 		var wg sync.WaitGroup
 

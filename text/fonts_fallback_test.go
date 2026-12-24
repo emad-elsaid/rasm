@@ -3,7 +3,7 @@
 // Tests for script fallback: the range table, the group filename lists,
 // the per-glyph face choice and its per-face synthetic style.
 
-package gpu
+package text
 
 import (
 	"path/filepath"
@@ -112,7 +112,7 @@ func TestRunHanGroup(t *testing.T) {
 	}
 }
 
-func TestTextResources_GroupFind(t *testing.T) {
+func TestResources_GroupFind(t *testing.T) {
 	t.Run("GroupFindOrder", func(t *testing.T) {
 		dir := t.TempDir()
 		data := mustFontBytes(t)
@@ -192,8 +192,8 @@ func TestTextResources_GroupFind(t *testing.T) {
 	})
 }
 
-func TestTextResources_SystemFallback(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_SystemFallback(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("SystemFallbackByScript", func(t *testing.T) {
 		dir := t.TempDir()
@@ -264,7 +264,7 @@ func TestTextResources_SystemFallback(t *testing.T) {
 }
 
 func TestNewRunScript(t *testing.T) {
-	fonts := NewTextResources()
+	fonts := NewResources()
 
 	s := fonts.fontGet("", 0, 16)
 	require.NotNil(t, s)
@@ -275,7 +275,7 @@ func TestNewRunScript(t *testing.T) {
 	}
 }
 
-func TestTextResources_FindFontFile(t *testing.T) {
+func TestResources_FindFontFile(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
 

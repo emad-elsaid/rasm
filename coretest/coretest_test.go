@@ -187,7 +187,7 @@ func TestBind(t *testing.T) {
 
 		require.Equal(t, "tabs", tabs.Type())
 		require.Equal(t, []string{"One", "Two"}, tabs.Items)
-		require.Len(t, tabs.Kids, 2)
+		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabs.Pages())
 		require.Equal(t, 0, tabs.Current)
 		require.Equal(t, 0, tabs.Current)
 

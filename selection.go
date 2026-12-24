@@ -13,6 +13,7 @@ type SelectionEditor interface {
 }
 
 type selectionOverlay struct {
+	content            *overlayLines
 	owner              *Base
 	handles            [2]image.Rectangle
 	menu               [4]image.Rectangle

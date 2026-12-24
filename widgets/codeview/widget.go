@@ -6,21 +6,21 @@ package codeview
 import (
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
+	caption *label.Label
 	rasm.Base
 	rasm.VerticalScroll
 	rasm.HorizontalScroll
@@ -29,6 +29,7 @@ type Codeview struct {
 	maxLines         int
 	lines            [][]chroma.Token
 	widths           [][]float32
+	shaped           map[int]string
 	size             float32
 	mode             gpu.TextMode
 	generation       *gpu.TextGeneration
@@ -46,6 +47,8 @@ func New(source string, o Opt) *Codeview {
 	}
 
 	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.SetSource(source)
 
 	return w
@@ -81,10 +84,26 @@ func (w *Codeview) SetSource(source string) {
 	}
 
 	w.lines = chroma.SplitTokensIntoLines(tokens)
-	for _, line := range w.lines {
+	w.shaped = nil
+
+	for i, line := range w.lines {
 		last := &line[len(line)-1]
 
 		last.Value = strings.TrimSuffix(last.Value, "\n")
+
+		if len(line) > 1 && needsContext(line) {
+			if w.shaped == nil {
+				w.shaped = make(map[int]string)
+			}
+
+			var b strings.Builder
+
+			for _, tok := range line {
+				b.WriteString(tok.Value)
+			}
+
+			w.shaped[i] = b.String()
+		}
 	}
 
 	w.Relayout()
@@ -102,6 +121,7 @@ func (w *Codeview) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange anchors the copy button and clamps offsets after resizing.
 func (w *Codeview) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
 	w.measureLines(rd)
 
 	r := w.LayoutRect
@@ -137,11 +157,24 @@ func (w *Codeview) Wheel(e *input.Event) int {
 	return 1
 }
 
-// Draw clips the visible source rows independently of the toolbar and gutter.
-func (w *Codeview) Draw(rd *rasm.Renderer) {
+// DrawTree clips the visible source rows independently of the toolbar and gutter.
+func (w *Codeview) DrawTree(rd *rasm.Renderer) {
+	defer rasm.DrawTree(w.Kids[0], rd)
+
 	w.measureLines(rd)
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
-	rd.TextIn(rasm.Pixels(w.X, w.Y, w.W-w.Kids[0].W, rd.Unit()), w.language, rd.Theme.Text, rasm.AlignLeft, true)
+
+	w.caption.Bold = true
+	w.caption.Paint(
+		rd,
+		rasm.Pixels(w.X, w.Y, w.W-w.Kids[0].W, rd.Unit()),
+		w.language,
+		rd.Theme.Text,
+		rasm.AlignLeft,
+		rd.Pad(),
+	)
+
+	w.caption.Bold = false
 
 	y := w.Y + rd.Unit()
 	if w.H <= rd.Unit() || w.W <= 0 {
@@ -156,16 +189,15 @@ func (w *Codeview) Draw(rd *rasm.Renderer) {
 	lh := int(rd.LineHeight())
 	first := max(0, (rd.Clip.Min.Y-y+w.Scroll)/lh)
 	end := min(len(w.lines), (rd.Clip.Max.Y-y+w.Scroll+lh-1)/lh)
-	rd.R.SetFont("monospace", int(rd.TextMode()))
 
 	if w.numbers {
-		color := colors.RGBA(rgb(style.Get(chroma.Comment).Colour))
+		color := rgb(style.Get(chroma.Comment).Colour)
 
 		for i := first; i < end; i++ {
 			base := rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh))
 			s := strconv.Itoa(i + 1)
 			x := w.LayoutRect.Xmin + w.gutter - rd.LayoutPad() - monoWidth(rd, s)
-			rd.R.DrawText(x, base, s, rd.FontSize(), color)
+			w.caption.PaintAt(rd, x, base, s, color, true)
 		}
 	}
 
@@ -185,6 +217,29 @@ func (w *Codeview) Draw(rd *rasm.Renderer) {
 
 func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base float32) {
 	x := w.LayoutRect.Xmin + w.gutter - float32(w.ScrollX)
+	if text, ok := w.shaped[i]; ok {
+		layout := rd.TextResources().Layout("monospace", int(rd.TextMode()), rd.FontSize(), text)
+		start := 0
+
+		for _, tok := range w.lines[i] {
+			end := start + len(tok.Value)
+			for l, r := range layout.Selection(start, end) {
+				left, right := scalar.IRound(x+l), scalar.IRound(x+r)
+				if right <= rd.Clip.Min.X || left >= rd.Clip.Max.X {
+					continue
+				}
+
+				rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
+				w.caption.PaintAt(rd, x, base, text, rgb(style.Get(tok.Type).Colour), true)
+				rd.ClipPop()
+			}
+
+			start = end
+		}
+
+		return
+	}
+
 	for j, tok := range w.lines[i] {
 		if x >= float32(rd.Clip.Max.X) {
 			break
@@ -193,7 +248,7 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 		next := x + w.widths[i][j]
 		if next > float32(rd.Clip.Min.X) {
 			color := rgb(style.Get(tok.Type).Colour)
-			rd.R.DrawText(x, base, tok.Value, rd.FontSize(), colors.RGBA(color))
+			w.caption.PaintAt(rd, x, base, tok.Value, color, true)
 		}
 
 		x = next
@@ -224,6 +279,12 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 
 	w.widths = make([][]float32, len(w.lines))
 	for i, line := range w.lines {
+		if text, ok := w.shaped[i]; ok {
+			w.width = max(w.width, monoWidth(rd, text))
+
+			continue
+		}
+
 		var width float32
 
 		w.widths[i] = make([]float32, len(line))
@@ -264,12 +325,18 @@ func highlight(language, text string) (tokens []chroma.Token) {
 	return tokens
 }
 
-func monoWidth(rd *rasm.Renderer, s string) float32 {
-	if width, ok := rd.TextResources().MeasureText("monospace", int(rd.TextMode()), rd.FontSize(), s); ok {
-		return width
+func needsContext(line []chroma.Token) bool {
+	for _, tok := range line {
+		if strings.IndexFunc(tok.Value, func(r rune) bool { return r >= 128 }) >= 0 {
+			return true
+		}
 	}
 
-	return float32(utf8.RuneCountInString(s)) * rd.FontSize() * 0.6
+	return false
+}
+
+func monoWidth(rd *rasm.Renderer, s string) float32 {
+	return label.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
 }
 
 func rgb(c chroma.Colour) [4]uint8 {

@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 )
 
@@ -28,6 +29,7 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
+	caption *captions.Label
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
@@ -73,6 +75,7 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 		w.Add(h)
 	}
 
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	for _, c := range children {
 		w.Body.Add(c)
 	}
@@ -239,9 +242,9 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 	body := &n.Body.Base
 	bw, bh := rasm.Natural(body, rd)
 
-	hw := rd.TextWidth(n.Text, false) + 3*rd.LayoutUnit()
+	hw := captions.TextWidth(rd, n.Text) + 3*rd.LayoutUnit()
 	for _, c := range n.Kids {
-		if c != body {
+		if c != body && c != &n.caption.Base {
 			w, _ := rasm.Natural(c, rd)
 
 			hw += w
@@ -265,7 +268,7 @@ func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
 	count := 0
 
 	for _, c := range n.Kids {
-		if c != &n.Body.Base {
+		if c != &n.Body.Base && c != &n.caption.Base {
 			cw, _ := rasm.Natural(c, rd)
 
 			w += cw
@@ -293,6 +296,8 @@ func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
 
 // Arrange positions the header controls and body within the panel.
 func (n *Panel) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
 	hh := 1.25 * u
@@ -303,7 +308,7 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 	}
 
 	for _, c := range n.Kids {
-		if c == &n.Body.Base {
+		if c == &n.Body.Base || c == &n.caption.Base {
 			continue
 		}
 
@@ -334,7 +339,7 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 func (n *Panel) Hit(x, y int) *rasm.Base {
 	if y < n.Y+panelHeaderH(n) {
 		for _, v := range slices.Backward(n.Kids) {
-			if v == &n.Body.Base {
+			if v == &n.Body.Base || v == &n.caption.Base {
 				continue
 			}
 
@@ -702,7 +707,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	rd.TextIn(tr, n.Text, rd.Theme.Text, rasm.AlignLeft, false)
+	n.caption.Paint(rd, tr, n.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 
@@ -759,7 +764,7 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 
 	n.Draw(rd)
 	rd.ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
-	rasm.DrawKids(n, rd)
+	rasm.DrawFilteredKids(&n.Base, rd, func(c *rasm.Base) bool { return c != &n.caption.Base })
 	rd.ClipPop()
 }
 

@@ -44,8 +44,8 @@ func TestMenubutton_Draw(t *testing.T) {
 	// the plain draw shows the centered label
 	r := coretest.Frame(rd, 120, 40)
 
-	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, rasm.Unit()
-	mb.Draw(rd)
+	rasm.Arrange(mb, 10, 5, 80, rd.LayoutUnit(), rd)
+	rasm.DrawTree(mb, rd)
 
 	ink := 0
 
@@ -65,7 +65,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	// hover paints the pulldown's selected inner color
 	ctx.Hover = &mb.Base
 	r = coretest.Frame(rd, 120, 40)
-	mb.Draw(rd)
+	rasm.DrawTree(mb, rd)
 
 	hover := coretest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")

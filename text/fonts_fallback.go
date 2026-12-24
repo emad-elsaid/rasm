@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 // Fallback groups select fonts by script, with fallbackAny covering the rest.
 const (
@@ -150,7 +150,7 @@ func newRunScript(text []rune, flags int) *runScript {
 }
 
 // Reuse a fallback within one layout even when its file exceeds the cache budget.
-func (rs *runScript) coveringFace(tr *TextResources, path string, style int, cp rune, px int) *fontFace {
+func (rs *runScript) coveringFace(tr *Resources, path string, style int, cp rune, px int) *fontFace {
 	var f *fontFace
 
 	if rs != nil {

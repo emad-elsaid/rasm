@@ -11,10 +11,12 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
+	labels []*label.Label
 	rasm.Base
 	rasm.HoverIndex
 	rasm.ChoiceItems
@@ -183,7 +185,8 @@ func gridTile(n *Gridview, i int) image.Rectangle {
 }
 
 func gridIndexAt(n *Gridview, x, y int) int {
-	for i := range len(n.Items) {
+	first, end := n.visibleTiles()
+	for i := first; i < end; i++ {
 		r := gridTile(n, i)
 		if x >= r.Min.X && x < r.Max.X && y >= r.Min.Y && y < r.Max.Y {
 			return i
@@ -324,8 +327,17 @@ func (w *Gridview) Key(e *input.Event) int {
 	return 0
 }
 
-// Draw paints visible tile previews and labels.
-func (grid *Gridview) Draw(rd *rasm.Renderer) {
+// Arrange reserves captions for visible tiles including the partial row.
+func (grid *Gridview) Arrange(rd *rasm.Renderer) {
+	grid.Scroll = scalar.ClampI(grid.Scroll, 0, max(0, gridContentRows(grid)-gridVisibleRows(grid)))
+
+	count := (gridVisibleRows(grid) + 1) * gridCols(grid)
+
+	grid.labels = label.Recycle(rd, &grid.Base, grid.labels, min(len(grid.Items), count))
+}
+
+// DrawTree paints visible tile previews and labels.
+func (grid *Gridview) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(grid)
 	box := rd.Theme.Box
 	rd.Control(&box).Box(r, grid.Corners, nil)
@@ -333,7 +345,8 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 
 	uu := float32(rd.Unit())
 
-	for i := range len(grid.Items) {
+	first, end := grid.visibleTiles()
+	for i := first; i < min(end, first+len(grid.labels)); i++ {
 		t := gridTile(grid, i)
 		if t.Max.Y < grid.Y || t.Min.Y > grid.Y+grid.H {
 			continue
@@ -341,11 +354,7 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 
 		sel := i == int(grid.Value)
 		hot := i == grid.Hot && grid.Hovered()
-		st := 0
-
-		if sel {
-			st = rasm.STSelect
-		}
+		st := scalar.Btoi(sel) * rasm.STSelect
 
 		w := rasm.WidgetState(&rd.Theme.ListItem, st)
 		if !sel {
@@ -381,7 +390,9 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 			col = rd.Theme.ListItem.TextSel
 		}
 
-		rd.TextIn(lr, grid.Items[i], col, rasm.AlignCenter, false)
+		caption := grid.labels[i-first]
+		caption.Plain(lr, grid.Items[i], col, rasm.AlignCenter, rd.Pad())
+		rasm.DrawTree(caption, rd)
 	}
 
 	rd.ClipPop()
@@ -412,6 +423,52 @@ func (w *Gridview) Activate() {
 // WidgetInfo exposes the selectable tiles as a list box.
 func (w *Gridview) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: rasm.RoleListBox}
+}
+
+// A11yItem describes one visible tile relative to the first visible row.
+func (w *Gridview) A11yItem(i int, node *rasm.A11yNode) bool {
+	first, end := w.visibleTiles()
+	if i < 0 || i >= end-first {
+		return false
+	}
+
+	index := first + i
+	r := gridTile(w, index).Intersect(rasm.NodeRect(w))
+
+	node.Role = rasm.RoleListBoxOption
+	node.Name = w.Items[index]
+	node.Flags = rasm.A11ySelectable | rasm.A11yClickable
+
+	if index == int(w.Value) {
+		node.Flags |= rasm.A11ySelected
+	}
+
+	node.X, node.Y = float32(r.Min.X), float32(r.Min.Y)
+	node.W, node.H = float32(r.Dx()), float32(r.Dy())
+
+	return !r.Empty()
+}
+
+// A11yDo selects a visible tile.
+func (w *Gridview) A11yDo(i, action int) int {
+	first, end := w.visibleTiles()
+	if action != rasm.A11yClick || i < 0 || i >= end-first {
+		return 0
+	}
+
+	w.SetValue(float64(first + i))
+
+	return 1
+}
+
+func (w *Gridview) visibleTiles() (int, int) {
+	cols := gridCols(w)
+	first := max(0, w.Scroll*cols)
+	pad := rasm.RendererOf(w).Pad()
+	step := max(1, tilePx(w)+pad)
+	rows := max(0, (w.H-pad+step-1)/step)
+
+	return first, min(len(w.Items), first+cols*rows)
 }
 
 func (w *Gridview) tileSize(rd *rasm.Renderer) float32 {

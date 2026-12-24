@@ -4,11 +4,14 @@
 package tabs
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Tabs switches pages from a scrollable horizontal strip.
@@ -47,6 +50,7 @@ func New(pages []Tab, o Opt) *Tabs {
 		}
 	}
 
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	w.Configure(o.Current, o.OnChange)
 
 	return w
@@ -66,7 +70,7 @@ func tabChevronW(n *Tabs) int {
 }
 
 func tabWidth(rd *rasm.Renderer, label string) int {
-	return int(rd.TextWidth(label, false)) + 2*rd.Unit()
+	return int(captions.TextWidth(rd, label)) + 2*rd.Unit()
 }
 
 func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
@@ -138,7 +142,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 func (n *Tabs) Measure(rd *rasm.Renderer) (float32, float32) {
 	var pw, ph, tabsW float32
 
-	for _, c := range n.Kids { // the largest page: switching keeps the size
+	for _, c := range n.Pages() { // the largest page: switching keeps the size
 		w, h := rasm.Natural(c, rd)
 
 		pw = max(pw, w)
@@ -146,7 +150,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	for _, s := range n.Items {
-		tabsW += rd.TextWidth(s, false) + 2*rd.LayoutUnit() + 2
+		tabsW += captions.TextWidth(rd, s) + 2*rd.LayoutUnit() + 2
 	}
 
 	return max(min(tabsW, 12*rd.LayoutUnit()), pw), 1.25*rd.LayoutUnit() + ph
@@ -154,6 +158,12 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
+	if len(n.Kids) > 0 && n.Kids[len(n.Kids)-1] != &n.caption.Base {
+		n.Move(n.caption, -1)
+	}
+
+	n.caption.Fit(rd)
+
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()
 
@@ -163,7 +173,7 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 
 	n.SyncReveal()
 
-	for i, c := range n.Kids {
+	for i, c := range n.Pages() {
 		if i == n.Current {
 			c.SetLayoutVisible(true)
 			rasm.Arrange(c, r.Xmin, r.Ymin+th, r.W(), max(0, r.H()-th), rd)
@@ -315,7 +325,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		}
 
 		style = rd.ItemState(-1-i, style, scalar.Btoi(i == n.Current)*rasm.STSelect)
-		rd.TextIn(rasm.Pixels(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, false)
+		n.caption.Paint(rd, rasm.Pixels(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, rd.Pad())
 
 		pos += w + 2
 	}
@@ -337,7 +347,7 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 	th := tabH(n)
 	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
 
-	for _, c := range n.Kids {
+	for _, c := range n.Pages() {
 		rasm.DrawTree(c, rd)
 	}
 
@@ -378,7 +388,8 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
-	reveal func(int)
+	caption *captions.Label
+	reveal  func(int)
 
 	rasm.Selection
 	rasm.HoverIndex
@@ -411,6 +422,17 @@ func (n *Strip) SealPages() {
 // Pages excludes trailing strip controls from selection.
 func (n *Strip) Pages() []*rasm.Base {
 	owner := n.Selection.OwnerBase()
+	if n.caption != nil {
+		kids := owner.Kids
+		if len(kids) > 0 && kids[len(kids)-1] == &n.caption.Base {
+			return kids[:len(kids)-1]
+		}
+
+		if i := slices.Index(kids, &n.caption.Base); i >= 0 {
+			return slices.Concat(kids[:i], kids[i+1:])
+		}
+	}
+
 	if n.pageLimit > 0 && n.pageLimit < len(owner.Kids) {
 		return owner.Kids[:n.pageLimit]
 	}
@@ -634,11 +656,12 @@ func (tabs *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (tabs *Strip) Page() rasm.Widget {
-	if tabs.Current >= len(tabs.Pages()) {
+	pages := tabs.Pages()
+	if tabs.Current < 0 || tabs.Current >= len(pages) {
 		return nil
 	}
 
-	return tabs.Selection.OwnerBase().Child(tabs.Current)
+	return pages[tabs.Current].Widget
 }
 
 // Select shows a different valid page and notifies its change handler.

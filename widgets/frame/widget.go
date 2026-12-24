@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 type track struct {
@@ -25,6 +26,7 @@ type gridAxis struct {
 
 // Frame lays out children using pack, grid, or place
 type Frame struct {
+	caption     *captions.Label
 	NoPropagate bool
 	rasm.Base
 	rasm.Background
@@ -459,7 +461,7 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 
 	width, height := max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, n) != 0 {
-		width = max(width, rd.TextWidth(n.Text, false)+2*rd.LayoutUnit())
+		width = max(width, captions.TextWidth(rd, n.Text)+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -467,6 +469,10 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange applies each child's geometry manager inside the frame insets.
 func (n *Frame) Arrange(rd *rasm.Renderer) {
+	if frameHeaderH(rd, n) != 0 && n.caption == nil {
+		n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
+	}
+
 	l, t, r, b := frameInsets(rd, n)
 	bounds := n.LayoutRect
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
@@ -476,9 +482,12 @@ func (n *Frame) Arrange(rd *rasm.Renderer) {
 	doGrid(rd, n, x0, y0, w, h)
 
 	for _, c := range n.Kids {
-		if Managed(c, rasm.GeomPlace) {
+		switch {
+		case n.caption != nil && c == &n.caption.Base:
+			n.caption.Fit(rd)
+		case Managed(c, rasm.GeomPlace):
 			Place(rd, c, x0, y0, w, h)
-		} else if c.Geom == nil || c.Geom.Manager == rasm.GeomNone {
+		case c.Geom == nil || c.Geom.Manager == rasm.GeomNone:
 			c.LayoutRect = rasm.Rect{}
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged children stay hidden
 		}
@@ -496,7 +505,7 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 			colors.RGBA(rd.Theme.PanelHeader))
 
 		tr := rasm.Pixels(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
-		rd.TextIn(tr, n.Text, rd.Theme.Text, rasm.AlignLeft, false)
+		n.caption.Paint(rd, tr, n.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	} else if n.HasBG {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
 	}

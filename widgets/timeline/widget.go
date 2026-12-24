@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Event marks a point or a positive-duration interval on a zero-based track.
@@ -26,6 +27,7 @@ type Event struct {
 
 // Timeline displays events in caller-defined units such as frames or seconds.
 type Timeline struct {
+	caption *captions.Label
 	rasm.Base
 	opt                     Opt
 	events                  []Event
@@ -47,6 +49,8 @@ func New(o Opt) *Timeline {
 
 	w := &Timeline{opt: o, end: 1, selected: -1, tracks: max(o.Rows, len(o.Tracks))}
 	rasm.InitBase(w)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	return w
@@ -83,7 +87,7 @@ func (w *Timeline) SetEvents(events []Event) {
 	}
 
 	for _, c := range slices.Backward(w.Kids) {
-		if !children[c] {
+		if c != &w.caption.Base && !children[c] {
 			w.Remove(c)
 		}
 	}
@@ -154,10 +158,12 @@ func (w *Timeline) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange positions child widgets within the visible portion of their events.
 func (w *Timeline) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+
 	w.header = 0
 	for _, track := range w.opt.Tracks {
 		if track.Label != "" {
-			w.header = min(w.LayoutRect.W()/3, max(w.header, rd.TextWidth(track.Label, false)+rd.LayoutUnit()))
+			w.header = min(w.LayoutRect.W()/3, max(w.header, captions.TextWidth(rd, track.Label)+rd.LayoutUnit()))
 		}
 	}
 
@@ -221,7 +227,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 
 		if e.Child == nil && e.Label != "" && r.Dx() > rd.Unit() {
 			rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
-			rd.TextIn(r, e.Label, rd.Theme.ListItem.TextSel, rasm.AlignLeft, false)
+			w.caption.Paint(rd, r, e.Label, rd.Theme.ListItem.TextSel, rasm.AlignLeft, rd.Pad())
 			rd.ClipPop()
 		}
 	}
@@ -231,7 +237,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 	}
 
 	for _, c := range w.Kids {
-		if c.Visible() {
+		if c != &w.caption.Base && c.Visible() {
 			rd.ClipPush(c.X, c.Y, c.W, c.H)
 			rasm.DrawTree(c, rd)
 			rd.ClipPop()
@@ -243,6 +249,10 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 func (w *Timeline) Hit(x, y int) *rasm.Base {
 	if x >= w.X+w.headerWidth() {
 		for _, child := range slices.Backward(w.Kids) {
+			if child == &w.caption.Base {
+				continue
+			}
+
 			if hit := rasm.Hit(child, x, y); hit != nil {
 				return hit
 			}
@@ -396,7 +406,7 @@ func (w *Timeline) Cancel() {
 }
 
 func (w *Timeline) refresh() {
-	if len(w.Kids) > 0 {
+	if len(w.Kids) > 1 {
 		w.Relayout()
 	}
 
@@ -493,7 +503,7 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 		}
 
 		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), colors.RGBAAlpha(rd.Theme.Text, 0.16))
-		rd.TextIn(rasm.Pixels(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, false)
+		w.caption.Paint(rd, rasm.Pixels(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 }
 
@@ -705,12 +715,12 @@ func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
 		}
 
 		y, bottom := w.rowBounds(rd, row)
-		rd.TextIn(
+		w.caption.Paint(rd,
 			rasm.R(w.LayoutRect.Xmin, y, w.header, bottom-y).Snap(),
 			w.opt.Tracks[i].Label,
 			rd.Theme.Text,
 			rasm.AlignLeft,
-			false,
+			rd.Pad(),
 		)
 	}
 }

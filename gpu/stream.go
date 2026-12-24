@@ -4,6 +4,7 @@ package gpu
 
 import (
 	"math"
+	"slices"
 )
 
 // vec2 is a screen-space position.
@@ -11,10 +12,40 @@ type vec2 = [2]float32
 
 // Clipped views share scissor state and idle triangle storage.
 type sinkState struct {
+	arcs  [2][]vec2
 	rect  [4]int
 	valid bool
 	spare streamBatch
 	peak  int
+}
+
+func (s *sinkState) corners(segs int) []vec2 {
+	n := 4 * (segs + 1)
+
+	if s != nil {
+		for _, points := range s.arcs {
+			if len(points) == n {
+				return points
+			}
+		}
+	}
+
+	points := make([]vec2, n)
+	step := float32(math.Pi/2) / float32(segs)
+
+	for c, start := range [...]float32{float32(math.Pi), 1.5 * float32(math.Pi), 0, 0.5 * float32(math.Pi)} {
+		for i := range segs + 1 {
+			sin, cos := math.Sincos(float64(start + step*float32(i)))
+
+			points[c*(segs+1)+i] = vec2{float32(cos), float32(sin)}
+		}
+	}
+
+	if s != nil && segs <= 128 {
+		s.arcs[1], s.arcs[0] = s.arcs[0], points
+	}
+
+	return points
 }
 
 func sinkFunc(s Sink) *FuncSink {
@@ -27,6 +58,11 @@ func sinkFunc(s Sink) *FuncSink {
 type streamBatch struct {
 	co  [][2]float32
 	col [][4]float32
+}
+
+func (b *streamBatch) reserve(vertices int) {
+	b.co = slices.Grow(b.co, vertices)
+	b.col = slices.Grow(b.col, vertices)
 }
 
 func (b *streamBatch) tri(a, c, d vec2, ca, cc, cd [4]float32) {
@@ -71,6 +107,8 @@ func (b *streamBatch) fan(path []vec2, center vec2, cc [4]float32, cols [][4]flo
 		return
 	}
 
+	b.reserve(3 * n)
+
 	for i := range n {
 		c1, c2 := cc, cc
 		if cols != nil {
@@ -88,6 +126,8 @@ func (b *streamBatch) ribbon(outer, inner []vec2, col [4]float32) {
 		return
 	}
 
+	b.reserve(6 * n)
+
 	for i := range n {
 		j := (i + 1) % n
 		b.tri(outer[i], inner[i], inner[j], col, col, col)
@@ -102,6 +142,8 @@ func (b *streamBatch) fringe(path []vec2, cy, dy float32, col [4]float32) {
 	if n < 2 {
 		return
 	}
+
+	b.reserve(6 * n)
 
 	for i := range n {
 		j := (i + 1) % n

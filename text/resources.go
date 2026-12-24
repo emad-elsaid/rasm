@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+// Package text measures and rasterizes text with renderer-independent font caches.
+package text
 
 import (
 	"fmt"
@@ -18,12 +19,14 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
+	"github.com/go-text/typesetting/bidi"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 )
 
 //go:generate go run ../scripts/asset.go -- inter.go interData=assets/inter-variable.ttf interLicense=assets/Inter-LICENSE.txt
+//go:generate go run ../scripts/asset.go -- arabic.go arabicData=assets/NotoSansArabic-Regular.ttf arabicLicense=assets/NotoSansArabic-LICENSE.txt
 
 // DefaultFont returns a private copy of the embedded variable Inter font.
 func DefaultFont() ([]byte, error) {
@@ -39,10 +42,18 @@ const (
 	// Select Japanese or Korean forms for Han characters.
 	FontHanJA = 1 << 4
 	FontHanKO = 1 << 5
+	FontLTR   = 1 << 6
+	FontRTL   = 1 << 7
 )
 
 // ErrBadFont is returned when AddFont cannot parse the bytes.
 const ErrBadFont sentinel = "bad font"
+
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
 
 // registeredFont is one font added with AddFont (or the default).
 type registeredFont struct {
@@ -60,17 +71,19 @@ type fontSource struct {
 	index  int // face in a collection
 }
 
-// TextResources owns a font registry, installed font index and bounded caches safe for concurrent use.
-type TextResources struct {
+// Resources owns a font registry, installed font index and bounded caches safe for concurrent use.
+type Resources struct {
 	mu          sync.RWMutex
 	registered  []*registeredFont
 	inter       *registeredFont
-	generation  atomic.Pointer[TextGeneration]
+	arabic      *registeredFont
+	shapeMu     sync.Mutex
+	generation  atomic.Pointer[Generation]
 	slots       *textCache[slotKey, *fontSlot]
 	faces       *textCache[faceKey, *fontFace]
 	parsedFonts *textCache[fontKey, *parsedFont]
 	fontData    *textCache[string, []byte]
-	runs        *textCache[runKey, *TextRun]
+	runs        *textCache[layoutKey, *Run]
 	widths      widthCache
 	foundFiles  *textCache[string, string]
 	groupStyles *textCache[string, int]
@@ -83,10 +96,10 @@ type TextResources struct {
 	dirs        []string
 }
 
-// NewTextResources creates an independent font registry and text caches.
-func NewTextResources() *TextResources {
-	tr := &TextResources{}
-	tr.generation.Store(new(TextGeneration))
+// NewResources creates an independent font registry and text caches.
+func NewResources() *Resources {
+	tr := &Resources{}
+	tr.generation.Store(new(Generation))
 
 	tr.slots = newTextCache[slotKey, *fontSlot](tr, 1<<20)
 	tr.faces = newTextCache[faceKey, *fontFace](tr, 2<<20)
@@ -96,13 +109,13 @@ func NewTextResources() *TextResources {
 	tr.groupStyles = newTextCache[string, int](tr, 1<<20)
 
 	tr.widths.budget = tr.slots.budget
-	tr.runs = newTextCache[runKey, *TextRun](tr, defaultRunBudget-tr.widths.budget)
+	tr.runs = newTextCache[layoutKey, *Run](tr, defaultRunBudget-tr.widths.budget)
 
 	return tr
 }
 
 // AddFont registers a copy of a TrueType or OpenType font under a family name and style flags.
-func (tr *TextResources) AddFont(family string, flags int, data []byte) error {
+func (tr *Resources) AddFont(family string, flags int, data []byte) error {
 	r := newRegistered(family, flags, slices.Clone(data))
 	if r == nil {
 		return fmt.Errorf("%w: %q", ErrBadFont, family)
@@ -118,7 +131,7 @@ func (tr *TextResources) AddFont(family string, flags int, data []byte) error {
 }
 
 // SetTextCacheBudgets adjusts installed font and shaped run byte budgets; negative keeps the current value.
-func (tr *TextResources) SetTextCacheBudgets(fontBytes, runBytes int64) {
+func (tr *Resources) SetTextCacheBudgets(fontBytes, runBytes int64) {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 
@@ -137,7 +150,7 @@ func (tr *TextResources) SetTextCacheBudgets(fontBytes, runBytes int64) {
 }
 
 // TextFontDir returns the directory at search index i, starting with RASM_FONT_DIR when set.
-func (tr *TextResources) TextFontDir(i int) (dir string, ok bool) {
+func (tr *Resources) TextFontDir(i int) (dir string, ok bool) {
 	dirs := tr.fontDirs()
 	if i < 0 || i >= len(dirs) {
 		return "", false
@@ -147,7 +160,7 @@ func (tr *TextResources) TextFontDir(i int) (dir string, ok bool) {
 }
 
 // FontIndexReady reports whether the installed families are indexed.
-func (tr *TextResources) FontIndexReady() bool {
+func (tr *Resources) FontIndexReady() bool {
 	tr.indexMu.Lock()
 	defer tr.indexMu.Unlock()
 
@@ -155,23 +168,23 @@ func (tr *TextResources) FontIndexReady() bool {
 }
 
 // RescanFonts clears cached fonts and resolved faces so the next lookup scans the directories again.
-func (tr *TextResources) RescanFonts() {
+func (tr *Resources) RescanFonts() {
 	tr.resetFontIndex()
 	tr.flushFontCaches()
 }
 
 // TextGeneration changes when a font is registered or the installed index is reset.
-func (tr *TextResources) TextGeneration() *TextGeneration {
+func (tr *Resources) TextGeneration() *Generation {
 	return tr.generation.Load()
 }
 
 // PrepareText lays out text for concurrent drawing and returns its width even when whitespace produces a nil run.
-func (tr *TextResources) PrepareText(
+func (tr *Resources) PrepareText(
 	family string,
 	flags int,
 	size float32,
 	text string,
-) (run *TextRun, width float32) {
+) (run *Run, width float32) {
 	if text == "" {
 		return nil, 0
 	}
@@ -182,17 +195,7 @@ func (tr *TextResources) PrepareText(
 	}
 
 	e := runGet(s, text)
-	e.mu.Lock()
-
-	if !e.built {
-		e.built = true
-		if e.advance > 0 {
-			e.build()
-			e.charge(int64(len(e.mask) + len(e.lcd)))
-		}
-	}
-
-	e.mu.Unlock()
+	e.prepare()
 
 	if e.mask == nil {
 		return nil, e.advance
@@ -202,7 +205,7 @@ func (tr *TextResources) PrepareText(
 }
 
 // MeasureText returns the advance width of a string.
-func (tr *TextResources) MeasureText(family string, flags int, size float32, text string) (width float32, ok bool) {
+func (tr *Resources) MeasureText(family string, flags int, size float32, text string) (width float32, ok bool) {
 	if text == "" {
 		return 0, true
 	}
@@ -212,11 +215,52 @@ func (tr *TextResources) MeasureText(family string, flags int, size float32, tex
 		return 0, false
 	}
 
-	return tr.widths.measure(runKey{s, text}), true
+	return tr.widths.measure(s, text), true
+}
+
+// Layout resolves a single line without allocating its coverage mask.
+func (tr *Resources) Layout(family string, flags int, size float32, content string) *Run {
+	s := tr.fontGet(family, flags, size)
+	if s == nil {
+		return nil
+	}
+
+	return runGet(s, content)
+}
+
+// LayoutFragment shapes a directional style range with the surrounding line as joining context.
+func (tr *Resources) LayoutFragment(family string, flags int, size float32, line string, start, end int) *Run {
+	if start < 0 || start >= end || end > len(line) {
+		return nil
+	}
+
+	slot := tr.fontGet(family, flags, size)
+	if slot == nil {
+		return nil
+	}
+
+	left, right := start, end
+	for range 5 {
+		_, before := utf8.DecodeLastRuneInString(line[:left])
+		_, after := utf8.DecodeRuneInString(line[right:])
+
+		left -= before
+
+		right += after
+	}
+
+	offset := utf8.RuneCountInString(line[left:start])
+	run := bidi.Run{Start: offset, End: offset + utf8.RuneCountInString(line[start:end])}
+
+	if flags&FontRTL != 0 {
+		run.Level = 1
+	}
+
+	return contextualRun(slot, line[start:end], runRunes(line[left:right]), []bidi.Run{run}, offset)
 }
 
 // TextVMetrics returns the resolved face's vertical metrics in em units, preferring OS/2 Windows metrics.
-func (tr *TextResources) TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
+func (tr *Resources) TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
 	s := tr.fontGet(family, flags, 64)
 	if s == nil || s.primary == nil {
 		return 0, 0, 0, false
@@ -237,7 +281,7 @@ func (tr *TextResources) TextVMetrics(family string, flags int) (ascent, descent
 		flt26(m.Height-m.Ascent-m.Descent) / px, true
 }
 
-func (tr *TextResources) interFont() *registeredFont {
+func (tr *Resources) interFont() *registeredFont {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 
@@ -264,6 +308,8 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 
 // fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
 type fontFace struct {
+	vertical  [utf8.RuneSelf][2]fixed.Int26_6
+	shape     *shapeFont
 	ascii     *asciiMetrics
 	hinter    *PixelFont
 	hintReady bool
@@ -290,7 +336,7 @@ func (f *fontFace) emboldenStep() fixed.Int26_6 {
 
 // fontSlot is a (family list, size, style) resolved to a face.
 type fontSlot struct {
-	owner     *TextResources
+	owner     *Resources
 	identity  *uint64
 	family    string
 	flags     int
@@ -313,7 +359,7 @@ func (s *fontSlot) backingBytes() int64 {
 }
 
 // resolveFonts prefers registered faces, skips unresolved names and uses later faces as per-glyph fallbacks.
-func (tr *TextResources) resolveFonts(family string, flags int) []*fontSource {
+func (tr *Resources) resolveFonts(family string, flags int) []*fontSource {
 	style := flags & (FontBold | FontItalic)
 	if strings.Trim(family, " \t\"'") == "" { // The empty family selects the default face.
 		if r := tr.registeredNamed("", style); r != nil {
@@ -365,7 +411,7 @@ func (tr *TextResources) resolveFonts(family string, flags int) []*fontSource {
 	return out
 }
 
-func (tr *TextResources) envFont() *fontSource {
+func (tr *Resources) envFont() *fontSource {
 	if env := os.Getenv("RASM_FONT"); env != "" {
 		src := &fontSource{path: env}
 		if tr.sourceFont(src) != nil {
@@ -376,7 +422,7 @@ func (tr *TextResources) envFont() *fontSource {
 	return nil
 }
 
-func (tr *TextResources) resolveFamily(name string, style int) *fontSource {
+func (tr *Resources) resolveFamily(name string, style int) *fontSource {
 	// Registered faces take priority even for keywords.
 	if r := tr.registeredNamed(name, style); r != nil {
 		return &fontSource{family: r.family, flags: r.flags, reg: r}
@@ -406,7 +452,7 @@ func (tr *TextResources) resolveFamily(name string, style int) *fontSource {
 	return nil
 }
 
-func (tr *TextResources) installedFamily(name string, style int) *fontSource {
+func (tr *Resources) installedFamily(name string, style int) *fontSource {
 	if isFontFilePath(name) {
 		src := &fontSource{path: strings.Clone(name)}
 		if tr.sourceFont(src) != nil {
@@ -423,7 +469,7 @@ func (tr *TextResources) installedFamily(name string, style int) *fontSource {
 
 // needsSystemIndex reports whether any entry of the list may come from an
 // installed font (neither generic nor registered).
-func (tr *TextResources) needsSystemIndex(family string) bool {
+func (tr *Resources) needsSystemIndex(family string) bool {
 	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
 		if name == "" || isGenericFamily(name) {
@@ -449,7 +495,7 @@ func (tr *TextResources) needsSystemIndex(family string) bool {
 }
 
 // registeredSnapshot copies the registered list for a lock-free scan.
-func (tr *TextResources) registeredSnapshot() []*registeredFont {
+func (tr *Resources) registeredSnapshot() []*registeredFont {
 	tr.mu.RLock()
 	defer tr.mu.RUnlock()
 
@@ -457,7 +503,7 @@ func (tr *TextResources) registeredSnapshot() []*registeredFont {
 }
 
 // registeredNamed prefers a matching style but accepts another style of the same family.
-func (tr *TextResources) registeredNamed(name string, style int) *registeredFont {
+func (tr *Resources) registeredNamed(name string, style int) *registeredFont {
 	regs := tr.registeredSnapshot()
 	for pass := range 2 {
 		for _, r := range regs {
@@ -519,7 +565,7 @@ func isFam0Family(name string) bool {
 	return familyListed("|segoe ui|helvetica|arial|dejavu sans|liberation sans|noto sans|", name)
 }
 
-func (tr *TextResources) openSlot(family string, flags int, size float32) *fontSlot {
+func (tr *Resources) openSlot(family string, flags int, size float32) *fontSlot {
 	if !(size >= -math.MaxFloat32 && size < 1<<25) {
 		return nil
 	}
@@ -538,7 +584,7 @@ func (tr *TextResources) openSlot(family string, flags int, size float32) *fontS
 	return tr.loadSlot(key)
 }
 
-func (tr *TextResources) loadSlot(key slotKey) *fontSlot {
+func (tr *Resources) loadSlot(key slotKey) *fontSlot {
 	if s, ok := tr.slots.lookup(key); ok {
 		return s
 	}
@@ -593,7 +639,7 @@ func (s *fontSlot) addFallbacks(list []*fontSource, chosen *fontSource, style in
 	}
 }
 
-func (tr *TextResources) slotCount() int {
+func (tr *Resources) slotCount() int {
 	tr.mu.RLock()
 	defer tr.mu.RUnlock()
 
@@ -601,7 +647,7 @@ func (tr *TextResources) slotCount() int {
 }
 
 // sourceFace caches faces by file, face index, style and pixel size.
-func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
+func (tr *Resources) sourceFace(src *fontSource, px, style int) *fontFace {
 	key := faceKey{fontKey: fontKey{src.reg, src.path, src.index}, px: px, style: style, have: src.flags}
 	if have, ok := tr.faces.get(key); ok {
 		return have
@@ -620,6 +666,7 @@ func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
 	}
 
 	f := &fontFace{
+		shape: &parsed.shape,
 		ascii: &parsed.ascii,
 		face:  face,
 		sfnt:  parsed.font,
@@ -640,7 +687,7 @@ func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
 		}
 	}
 
-	return tr.faces.putCurrent(key, f, 1024+int64(len(key.path)), generation)
+	return tr.faces.putCurrent(key, f, 1024+int64(unsafe.Sizeof(f.vertical))+int64(len(key.path)), generation)
 }
 
 type faceKey struct {
@@ -657,6 +704,7 @@ type fontKey struct {
 }
 
 type parsedFont struct {
+	shape shapeFont
 	ascii asciiMetrics
 	font  *opentype.Font
 	data  []byte
@@ -666,11 +714,11 @@ type parsedFont struct {
 
 // sourceFont parses the font file or registered bytes once (face index in
 // a collection).
-func (tr *TextResources) sourceFont(src *fontSource) *parsedFont {
+func (tr *Resources) sourceFont(src *fontSource) *parsedFont {
 	return tr.parseFont(fontKey{src.reg, src.path, src.index})
 }
 
-func (tr *TextResources) parseFont(key fontKey) *parsedFont {
+func (tr *Resources) parseFont(key fontKey) *parsedFont {
 	if have, ok := tr.parsedFonts.get(key); ok {
 		return have
 	}
@@ -697,13 +745,15 @@ func (tr *TextResources) parseFont(key fontKey) *parsedFont {
 		return nil
 	}
 
-	parsed := &parsedFont{font: f, data: data, kern: hasKernTable(data, key.index), path: key.path}
+	parsed := &parsedFont{font: f, data: data, path: key.path}
+
+	parsed.kern, parsed.shape.color = fontTables(data, key.index)
 	parsed.ascii.load(f)
 
 	return tr.parsedFonts.put(key, parsed, int64(len(data))+int64(unsafe.Sizeof(parsed.ascii)))
 }
 
-func (tr *TextResources) pruneFontCaches() {
+func (tr *Resources) pruneFontCaches() {
 	tr.widths.reset()
 	tr.parsedFonts.prune()
 	tr.faces.prune()
@@ -713,7 +763,7 @@ func (tr *TextResources) pruneFontCaches() {
 
 // fontPathData reads an installed font file once (installed files are read
 // whole: opentype's faces hold the bytes).
-func (tr *TextResources) fontPathData(path string) []byte {
+func (tr *Resources) fontPathData(path string) []byte {
 	if d, ok := tr.fontData.get(path); ok {
 		return d
 	}
@@ -753,7 +803,7 @@ func (tr *TextResources) fontPathData(path string) []byte {
 }
 
 // Check backing identity under tr.mu so an old load cannot pin a replaced file.
-func (tr *TextResources) fontResident(path string, data []byte) bool {
+func (tr *Resources) fontResident(path string, data []byte) bool {
 	if path == "" {
 		return true
 	}
@@ -763,11 +813,11 @@ func (tr *TextResources) fontResident(path string, data []byte) bool {
 	return len(data) != 0 && len(cached) != 0 && &cached[0] == &data[0]
 }
 
-func (f *parsedFont) fontsResident(tr *TextResources) bool {
+func (f *parsedFont) fontsResident(tr *Resources) bool {
 	return tr.fontResident(f.path, f.data)
 }
 
-func (f *fontFace) fontsResident(tr *TextResources) bool {
+func (f *fontFace) fontsResident(tr *Resources) bool {
 	return tr.fontResident(f.path, f.data)
 }
 
@@ -801,7 +851,7 @@ func (f *fontFace) scaled(v fixed.Int26_6) fixed.Int26_6 {
 	return fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, n/units)))
 }
 
-func (s *fontSlot) fontsResident(tr *TextResources) bool {
+func (s *fontSlot) fontsResident(tr *Resources) bool {
 	if !s.primary.fontsResident(tr) {
 		return false
 	}
@@ -833,6 +883,16 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 
 	style := s.flags & (FontBold | FontItalic)
 	if emoji {
+		if s.primary.shape.color && hasGlyph(s.primary, r) {
+			return s.primary
+		}
+
+		for _, f := range s.fallbacks {
+			if f.shape.color && hasGlyph(f, r) {
+				return f
+			}
+		}
+
 		if f := s.owner.groupFind(fallbackEmoji, style, r, s.px, rs); f != nil {
 			return f
 		}
@@ -851,6 +911,19 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	}
 
 	return s.primary
+}
+
+func (tr *Resources) arabicFont() *registeredFont {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+
+	if tr.arabic == nil {
+		runtime.KeepAlive(arabicLicense)
+
+		tr.arabic = &registeredFont{src: []byte(arabicData), family: "Noto Sans Arabic"}
+	}
+
+	return tr.arabic
 }
 
 func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
@@ -893,13 +966,13 @@ func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
 }
 
 // flushFontCaches clears resolved slots, prepared runs and face lookup caches.
-func (tr *TextResources) flushFontCaches() {
+func (tr *Resources) flushFontCaches() {
 	tr.mu.Lock()
 
 	tr.slots.reset()
 	tr.widths.reset()
 	tr.runs.reset()
-	tr.generation.Store(new(TextGeneration))
+	tr.generation.Store(new(Generation))
 	tr.faces.reset()
 	tr.parsedFonts.reset()
 	tr.fontData.reset()
@@ -918,11 +991,11 @@ func ceil26(v fixed.Int26_6) int {
 	return (n + 63) / 64
 }
 
-func (tr *TextResources) fontGet(family string, flags int, size float32) *fontSlot {
+func (tr *Resources) fontGet(family string, flags int, size float32) *fontSlot {
 	return tr.openSlot(family, flags, size)
 }
 
-func (tr *TextResources) primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
+func (tr *Resources) primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 	// Use the first face that loads.
 	var (
 		primary *fontFace
@@ -947,7 +1020,7 @@ func (tr *TextResources) primaryFace(list []*fontSource, px, style int) (*fontFa
 }
 
 // findFontFile returns the first readable path in search order or an empty string.
-func (tr *TextResources) findFontFile(name string) string {
+func (tr *Resources) findFontFile(name string) string {
 	path, ok := tr.foundFiles.get(name)
 	if ok {
 		return path
@@ -993,7 +1066,7 @@ func (tr *TextResources) findFontFile(name string) string {
 }
 
 // genericSource resolves generic monospace and serif families by filename.
-func (tr *TextResources) genericSource(name string, style int) *fontSource {
+func (tr *Resources) genericSource(name string, style int) *fontSource {
 	for _, g := range genericFiles() {
 		if !familyListed(g.names, name) {
 			continue
@@ -1017,7 +1090,7 @@ func (tr *TextResources) genericSource(name string, style int) *fontSource {
 }
 
 // firstFile returns the first installed filename in list order.
-func (tr *TextResources) firstFile(list string) string {
+func (tr *Resources) firstFile(list string) string {
 	for name := range strings.SplitSeq(list, "|") {
 		if name == "" {
 			continue
@@ -1032,7 +1105,7 @@ func (tr *TextResources) firstFile(list string) string {
 }
 
 // familyFileProbe tries filenames derived from the family name.
-func (tr *TextResources) familyFileProbe(name string) *fontSource {
+func (tr *Resources) familyFileProbe(name string) *fontSource {
 	squashed := strings.ReplaceAll(name, " ", "")
 	for _, f := range []string{name + ".ttf", squashed + ".ttf", name + ".otf", squashed + "-Regular.ttf"} {
 		if path := tr.findFontFile(f); path != "" {
@@ -1044,7 +1117,7 @@ func (tr *TextResources) familyFileProbe(name string) *fontSource {
 }
 
 // groupSource uses OS/2 weight for bold and always synthesizes italic.
-func (tr *TextResources) groupSource(path string) *fontSource {
+func (tr *Resources) groupSource(path string) *fontSource {
 	flags, ok := tr.groupStyles.get(path)
 	if !ok {
 		generation := tr.generation.Load()
@@ -1057,7 +1130,7 @@ func (tr *TextResources) groupSource(path string) *fontSource {
 }
 
 // groupFace loads candidate k at the requested size and synthesizes missing styles.
-func (tr *TextResources) groupFace(g, bold, style, k, px int) *fontFace {
+func (tr *Resources) groupFace(g, bold, style, k, px int) *fontFace {
 	if k < 0 || g < 0 || g >= fallbackGroups {
 		return nil
 	}
@@ -1076,7 +1149,7 @@ func (tr *TextResources) groupFace(g, bold, style, k, px int) *fontFace {
 }
 
 // groupFind selects the first face covering cp, trying bold before regular for bold text.
-func (tr *TextResources) groupFind(g, style int, cp rune, px int, rs *runScript) *fontFace {
+func (tr *Resources) groupFind(g, style int, cp rune, px int, rs *runScript) *fontFace {
 	bold := 0
 	if style&FontBold != 0 {
 		bold = 1
@@ -1099,7 +1172,7 @@ func (tr *TextResources) groupFind(g, style int, cp rune, px int, rs *runScript)
 }
 
 // systemFallback searches the character's script before trying all scripts, preferring real bold when requested.
-func (tr *TextResources) systemFallback(cp rune, style int, rs *runScript, px int) *fontFace {
+func (tr *Resources) systemFallback(cp rune, style int, rs *runScript, px int) *fontFace {
 	group := fallbackGroup(cp)
 	if group == fallbackHan && rs != nil {
 		han := runHanGroup(rs)
@@ -1119,7 +1192,7 @@ func (tr *TextResources) systemFallback(cp rune, style int, rs *runScript, px in
 }
 
 // fontDirs searches RASM_FONT_DIR before platform font directories.
-func (tr *TextResources) fontDirs() []string {
+func (tr *Resources) fontDirs() []string {
 	if tr.dirs != nil {
 		return tr.dirs
 	}
@@ -1180,7 +1253,7 @@ func (tr *TextResources) fontDirs() []string {
 }
 
 // warmFontIndex starts a background scan once per index generation.
-func (tr *TextResources) warmFontIndex() {
+func (tr *Resources) warmFontIndex() {
 	tr.indexMu.Lock()
 
 	if tr.index != nil || tr.indexWait != nil {
@@ -1202,7 +1275,7 @@ func (tr *TextResources) warmFontIndex() {
 }
 
 // indexReady starts the scan if needed and waits for the index.
-func (tr *TextResources) indexReady() *fontIndex {
+func (tr *Resources) indexReady() *fontIndex {
 	for {
 		tr.indexMu.Lock()
 
@@ -1230,7 +1303,7 @@ func (tr *TextResources) indexReady() *fontIndex {
 	}
 }
 
-func (tr *TextResources) fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
+func (tr *Resources) fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
 	idx := buildFontIndex(dirs)
 
 	tr.indexMu.Lock()
@@ -1247,7 +1320,7 @@ func (tr *TextResources) fontIndexBuildAndPublish(gen uint, wait chan struct{}, 
 	close(wait)
 }
 
-func (tr *TextResources) resetFontIndex() {
+func (tr *Resources) resetFontIndex() {
 	tr.indexMu.Lock()
 
 	tr.indexGen++
@@ -1258,7 +1331,7 @@ func (tr *TextResources) resetFontIndex() {
 }
 
 // fontNamed finds the closest installed style, weighting bold twice as heavily as italic.
-func (tr *TextResources) fontNamed(family string, style int) (path string, index, have int, ok bool) {
+func (tr *Resources) fontNamed(family string, style int) (path string, index, have int, ok bool) {
 	idx := tr.indexReady()
 	best, bestCost := -1, 99
 
@@ -1293,7 +1366,7 @@ func (tr *TextResources) fontNamed(family string, style int) (path string, index
 	return idx.paths[e.file], e.index, e.style, true
 }
 
-func (tr *TextResources) takeRaster() *glyphRaster {
+func (tr *Resources) takeRaster() *glyphRaster {
 	if z, ok := tr.rasters.Get().(*glyphRaster); ok {
 		return z
 	}

@@ -7,11 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Button fires a click on release inside its bounds or on Enter.
 type Button struct {
 	rasm.Base
+	caption captions.Label
 	rasm.ImageData
 	rasm.LabelText
 	rasm.Caption
@@ -26,6 +28,8 @@ type Button struct {
 func New(text string, o Opt) *Button {
 	n := &Button{passEnter: o.PassEnter}
 	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
+
+	n.caption.InitCaption(&n.Base)
 	o.Apply(n)
 
 	if text != "" || o.Icon.IsZero() {
@@ -93,6 +97,17 @@ func (b *Button) Key(e *input.Event) int {
 	return 0
 }
 
+// Arrange fits the caption to the control.
+func (b *Button) Arrange(rd *rasm.Renderer) {
+	b.caption.Fit(rd)
+}
+
+// DrawRow paints the caption on a list row supplied by the parent.
+func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
+	b.caption.Present(rasm.NodeRect(b), b.Text, b.Icon, ink, rasm.AlignLeft)
+	rasm.DrawTree(&b.caption, rd)
+}
+
 // Draw paints the button with an image in preference to text.
 func (b *Button) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
@@ -108,12 +123,13 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 	}
 
 	if rasm.NodeHasImage(b) { // Use the image even before its size is known.
+		b.caption.Clear()
 		rd.DrawNodeImage(&b.Base, r, rasm.AlphaOr(b, 1, 0.5))
 
 		return
 	}
 
-	rd.TextIcon(r, b.Text, b.Icon, w.Text, rasm.AlignCenter, b.Enabled())
+	b.caption.Present(r, b.Text, b.Icon, w.Text, rasm.AlignCenter)
 }
 
 // WidgetInfo identifies a clickable button without a value.
@@ -144,7 +160,7 @@ func (b *Button) click() {
 func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
 	w := rd.LayoutUnit()
 	if s != "" {
-		w = max(rd.ContentWidth(s, icon, false)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+		w = max(captions.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()

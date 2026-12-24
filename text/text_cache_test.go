@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestChargeText(t *testing.T) {
-	fonts := NewTextResources()
+	fonts := NewResources()
 
 	cache := newTextCache[string, *int](fonts, 1024)
 	old := cache.put("label", new(int), 1)

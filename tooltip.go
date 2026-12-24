@@ -5,11 +5,12 @@ package rasm
 import "image"
 
 type tooltip struct {
-	node   *Base
-	x, y   int
-	serial int
-	shown  bool
-	rect   image.Rectangle
+	content *overlayLines
+	node    *Base
+	x, y    int
+	serial  int
+	shown   bool
+	rect    image.Rectangle
 }
 
 func (t *tooltip) forget(ctx *Context, subtree *Base) {
@@ -90,4 +91,12 @@ func TooltipRect(ctx *Context) image.Rectangle {
 	}
 
 	return r
+}
+
+func (t *tooltip) description() string {
+	if t.node == nil {
+		return ""
+	}
+
+	return t.node.Desc
 }

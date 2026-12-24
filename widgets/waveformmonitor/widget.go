@@ -9,10 +9,12 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scope"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
+	caption *captions.Label
 	rasm.Base
 	traces []scope.Trace
 }
@@ -26,6 +28,8 @@ func New(frame image.Image, o Opt) *WaveformMonitor {
 
 	w := &WaveformMonitor{traces: make([]scope.Trace, channels)}
 	rasm.InitBase(w)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetImage(frame)
 
@@ -62,8 +66,13 @@ func (*WaveformMonitor) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 
-// Draw overlays the traces on a full-range graticule from black to white.
-func (w *WaveformMonitor) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *WaveformMonitor) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree overlays the traces on a full-range graticule from black to white.
+func (w *WaveformMonitor) DrawTree(rd *rasm.Renderer) {
 	if w.W <= 0 || w.H <= 0 {
 		return
 	}
@@ -121,7 +130,7 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 
 		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) {
 			label := rasm.Pixels(w.X, y-u/2, margin, u)
-			rd.TextIn(label, strconv.Itoa(100-10*i), [4]uint8{170, 192, 203, 255}, rasm.AlignCenter, false)
+			w.caption.Paint(rd, label, strconv.Itoa(100-10*i), [4]uint8{170, 192, 203, 255}, rasm.AlignCenter, rd.Pad())
 		}
 	}
 

@@ -12,11 +12,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
 	rasm.Base
+	caption, valueCaption *captions.Label
 	rasm.LabelText
 	min, max, step              float64
 	low, high                   float64
@@ -30,6 +32,9 @@ type RangeSlider struct {
 func New(label string, low, high float64, o Opt) *RangeSlider {
 	w := &RangeSlider{}
 	rasm.InitBase(w, &w.LabelText)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.valueCaption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetLabel(label)
 
@@ -258,19 +263,27 @@ func (*RangeSlider) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *RangeSlider) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints the selected interval and rings the active thumb.
 func (w *RangeSlider) Draw(rd *rasm.Renderer) {
+	w.caption.Clear()
+
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 
 	r.Max.Y -= w.H / 2
 
 	value := w.Display()
-	rd.TextIn(r, value, c.Text, rasm.AlignRight, false)
+	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	r.Max.X -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
+	r.Max.X -= int(captions.TextWidth(rd, value)) + 2*rd.Pad()
 	if r.Dx() > 0 {
-		rd.TextIn(r, w.Label, c.Text, rasm.AlignLeft, false)
+		w.caption.Plain(r, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	pad, span := w.track()

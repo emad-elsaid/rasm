@@ -6,12 +6,14 @@ package dropdown
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
+	caption captions.Label
 	menu.Choice
 	HTML    bool
 	history menu.RecentSearches
@@ -21,6 +23,8 @@ type Dropdown struct {
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
+
+	n.caption.InitCaption(&n.Base)
 	n.Configure(label, items, value, opt.ChoiceOpts)
 
 	if opt.IconOnly {
@@ -88,15 +92,20 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (float32, float32) {
 
 	widest := float32(0)
 	for i, label := range n.Items {
-		widest = max(widest, rd.ContentWidth(label, n.ItemIcon(i), false))
+		widest = max(widest, captions.Width(rd, label, n.ItemIcon(i)))
 	}
 
 	lw := float32(0)
 	if n.Label != "" {
-		lw = rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
+		lw = captions.TextWidth(rd, n.Label) + captions.TextWidth(rd, ": ")
 	}
 
 	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
+}
+
+// Arrange fits the caption to the control.
+func (n *Dropdown) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
 }
 
 // Draw shows the current choice and highlights an open dropdown.
@@ -113,6 +122,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 
 	i := int(n.Value)
 	if n.IconOnly {
+		n.caption.Clear()
 		rd.Icon(
 			n.ItemIcon(i),
 			float32(n.X)+0.6*float32(rasm.RendererOf(n).Unit()),
@@ -130,7 +140,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 		s = n.Label + ": " + s
 	}
 
-	rd.TextIcon(r, s, n.ItemIcon(i), w.Text, rasm.AlignLeft, n.Enabled())
+	n.caption.Present(r, s, n.ItemIcon(i), w.Text, rasm.AlignLeft)
 }
 
 // Key handles the shared value shortcuts.

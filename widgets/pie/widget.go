@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -31,6 +32,7 @@ const (
 
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
+	caption *captions.Label
 	rasm.AnimationProgress
 	rasm.Base
 	rasm.HoverIndex
@@ -67,6 +69,8 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 
 	w := &Pie{}
 	rasm.InitBase(w, &w.HoverIndex)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)
@@ -173,7 +177,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	it := &n.items[i]
 	metrics := rasm.RendererOf(n)
 	uu := metrics.LayoutUnit()
-	w := rd.TextWidth(it.Text, false) + 2*metrics.LayoutPad()
+	w := captions.TextWidth(rd, it.Text) + 2*metrics.LayoutPad()
 
 	if !it.Icon.IsZero() {
 		w += 16*metrics.Scale() + 0.3*uu
@@ -291,6 +295,8 @@ func pieDirHot(n *Pie, x, y int) int {
 
 // Arrange clamps the menu center to leave room for radial items.
 func (n *Pie) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+
 	b := n.LayoutRect
 	r := pieRadius(rd)
 	uu := rd.LayoutUnit()
@@ -516,8 +522,8 @@ func pieAccelRange(text string, accel rune) (int, int) {
 	return -1, -1
 }
 
-// Draw paints the direction ring, title and animated radial buttons.
-func (n *Pie) Draw(rd *rasm.Renderer) {
+// DrawTree paints the direction ring, title and animated radial buttons.
+func (n *Pie) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rasm.RendererOf(n).Unit())
 	pieDrawCenter(rd, n, uu)
 	pieDrawItems(rd, n, uu)
@@ -558,10 +564,10 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := rd.TextWidth(n.title, false) + 2*float32(rasm.RendererOf(n).Pad())
+		tw := captions.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, rasm.CnrAll)
-		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, false)
+		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
 	}
 }
 
@@ -613,9 +619,12 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			tr := r
 
 			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
-			rd.TextIn(tr, it.Text, w.Text, rasm.AlignCenter, false)
+			n.caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		} else {
-			rd.TextIcon(r, it.Text, it.Icon, w.Text, rasm.AlignCenter, it.Enabled != 0)
+			n.caption.Present(r, it.Text, it.Icon, w.Text, rasm.AlignCenter)
+
+			n.caption.DimIcon = it.Enabled == 0
+			rasm.DrawTree(n.caption, rd)
 		}
 
 		rd.TextUnderline(-1)

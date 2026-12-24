@@ -12,14 +12,16 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
 	rasm.Base
 	rasm.Caption
-	state rasm.Disclosure
-	Body  *column.Column
+	state   rasm.Disclosure
+	Body    *column.Column
+	caption *label.Label
 }
 
 // New stacks children below title, initially expanded unless configured otherwise.
@@ -28,6 +30,8 @@ func New(title string, o Opt, children ...rasm.Widget) *Disclosure {
 	rasm.InitBase(w, &w.Caption, &w.state)
 	o.Apply(w)
 	w.Add(w.Body)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.SetText(title)
 	w.SetCollapsed(o.Collapsed)
 
@@ -56,7 +60,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := rd.LayoutUnit() + 2*rd.LayoutPad() + rd.TextWidth(w.Text, false)
+	width := rd.LayoutUnit() + 2*rd.LayoutPad() + label.TextWidth(rd, w.Text)
 	if w.IsCollapsed() {
 		return width, rd.LayoutUnit()
 	}
@@ -68,6 +72,8 @@ func (w *Disclosure) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange places the body below the heading.
 func (w *Disclosure) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+
 	if !w.IsCollapsed() {
 		r, u := w.LayoutRect, rd.LayoutUnit()
 		rasm.Arrange(w.Body, r.Xmin, r.Ymin+u, r.W(), max(0, r.H()-u), rd)
@@ -127,8 +133,8 @@ func (w *Disclosure) A11yDo(_, action int) int {
 	return 1
 }
 
-// Draw paints the heading with a directional triangle.
-func (w *Disclosure) Draw(rd *rasm.Renderer) {
+// DrawTree paints the heading with a directional triangle.
+func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	col := rd.Theme.Text
 
 	if !w.Enabled() {
@@ -153,6 +159,7 @@ func (w *Disclosure) Draw(rd *rasm.Renderer) {
 	}
 
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	rd.TextOut(x+u, rd.TextBaseline(r), w.Text, col, false)
+	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Text, col, false)
 	rd.ClipPop()
+	rasm.DrawTree(w.Body, rd)
 }

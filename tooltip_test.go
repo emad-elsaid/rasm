@@ -59,6 +59,9 @@ func TestTooltipRect(t *testing.T) {
 		rd := CtxRenderer(ctx)
 		w, h := rd.tooltipText(ctx, nil)
 		require.Greater(t, h, rd.LineHeight())
+		require.Greater(t, len(ctx.tip.content.root.Kids), 1)
+
+		first := ctx.tip.content.root.Kids[0]
 
 		wrap := max(
 			rd.LineHeight(),
@@ -70,6 +73,8 @@ func TestTooltipRect(t *testing.T) {
 		node.Desc = "Short tip"
 
 		r := TooltipRect(ctx)
+		require.Len(t, ctx.tip.content.root.Kids, 1)
+		require.Same(t, first, ctx.tip.content.root.Kids[0])
 		require.Positive(t, r.Dx())
 		require.Positive(t, r.Dy())
 

@@ -75,7 +75,8 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 
 ## Widget packages
 
-- Prefer existing widgets for parts with their own interaction, hover, focus or tooltip. Draw decoration directly. For specialized gestures or virtualized content, reuse shared behavior when child widgets would add complexity.
+- Compose controls from existing child widgets. Extend the owning widget before duplicating its behavior, measurement or rendering. Use text widgets for all text presentation, including captions. Recycle children in virtualized views.
+- Optimize shared infrastructure when composition costs are measurable. Require measurements and explicit user approval for exceptions.
 - Use one widget model everywhere, including demos and app code: embed `rasm.Base` directly or through a shared implementation, call `rasm.InitBase` and implement behavior on the widget itself.
 - Never add a parallel content interface, event protocol or widget adapter. Use ordinary widget capabilities for application code too.
 - `rasm.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.

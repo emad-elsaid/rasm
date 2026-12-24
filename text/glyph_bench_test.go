@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"runtime"
@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func BenchmarkTextResources_MeasureText(b *testing.B) {
-	fonts := NewTextResources()
+func BenchmarkResources_MeasureText(b *testing.B) {
+	fonts := NewResources()
 
 	const size = 14
 
@@ -69,8 +69,8 @@ func liveTextHeap() float64 {
 	return float64(stats.HeapAlloc)
 }
 
-func BenchmarkTextResources_PrepareText(b *testing.B) {
-	fonts := NewTextResources()
+func BenchmarkResources_PrepareText(b *testing.B) {
+	fonts := NewResources()
 
 	for _, glyphs := range []bool{false, true} {
 		b.Run("Glyphs="+strconv.FormatBool(glyphs), func(b *testing.B) {

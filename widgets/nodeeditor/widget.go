@@ -16,6 +16,7 @@ import (
 	uiinput "github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
@@ -468,7 +469,7 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 func (n *NodeEditor) Hit(x, y int) *rasm.Base {
 	if i := nodeAt(n, x, y); i >= 0 {
 		kid := n.node(i)
-		if body := rasm.BaseOf(kid.Child(0)); body != nil && !kid.Collapsed {
+		if body := kid.Body(); body != nil && !kid.Collapsed {
 			if target := rasm.Hit(body, x, y); target != nil {
 				return target
 			}
@@ -866,16 +867,16 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 }
 
 // drawInputField is a node's number field: a number button with the name left.
-func drawInputField(rd *rasm.Renderer, r image.Rectangle, name, value string) {
+func drawInputField(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
 	rd.Control(&w).Number(&r, 0, rasm.CnrAll)
 
 	lr, vr := r, r
-	vw := rd.TextWidth(value, false)
+	vw := caption.Width(rd, value)
 
 	lr.Max.X = int(float32(r.Max.X) - vw - float32(rd.Pad()))
-	rd.TextIn(lr, name, w.Text, rasm.AlignLeft, false)
-	rd.TextIn(vr, value, w.Text, rasm.AlignRight, false)
+	caption.Paint(rd, lr, name, w.Text, rasm.AlignLeft, rd.Pad())
+	caption.Paint(rd, vr, value, w.Text, rasm.AlignRight, rd.Pad())
 }
 
 func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size float32) {
@@ -912,6 +913,7 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	prev := rd.TextScale
 
 	rd.TextScale = editor.data.zoom
+	node.Caption.FontScale = rd.TextScale
 	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
@@ -919,13 +921,13 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 
 	if s > 0.3 {
 		tr := rasm.Pixels(scalar.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
-		rd.TextInPad(tr, node.Label, tc, rasm.AlignLeft, false, 0)
+		node.Caption.Paint(rd, tr, node.Label, tc, rasm.AlignLeft, 0)
 	}
 
 	drawNodeSockets(rd, editor, node, index, linked, x, w, hh, s)
 
 	rd.TextScale = prev
-	if body := rasm.BaseOf(node.Child(0)); body != nil && body.Visible() {
+	if body := node.Body(); body != nil && body.Visible() {
 		scale := rd.ViewScale
 
 		rd.ViewScale = s
@@ -1336,7 +1338,7 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 
 		g.BodyHeight = 0
 
-		body := rasm.BaseOf(kid.Child(0))
+		body := kid.Body()
 
 		if body == nil {
 			continue
@@ -1475,7 +1477,7 @@ func drawNodeSockets(
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := input && so.Value != "" && !linked[[2]int{index, k}]
-				drawSocketLabel(rd, input, field, so, row)
+				drawSocketLabel(rd, node.Caption, input, field, so, row)
 			}
 
 			sx0 := x + w
@@ -1488,9 +1490,15 @@ func drawNodeSockets(
 	}
 }
 
-func drawSocketLabel(rd *rasm.Renderer, input, field bool, so graphnode.Sock, row image.Rectangle) {
+func drawSocketLabel(
+	rd *rasm.Renderer,
+	caption *label.Label,
+	input, field bool,
+	so graphnode.Sock,
+	row image.Rectangle,
+) {
 	if field {
-		drawInputField(rd, row, so.Name, so.Value)
+		drawInputField(rd, caption, row, so.Name, so.Value)
 	} else {
 		lc := rd.Theme.Text
 		align := rasm.AlignRight
@@ -1499,7 +1507,7 @@ func drawSocketLabel(rd *rasm.Renderer, input, field bool, so graphnode.Sock, ro
 			align = rasm.AlignLeft
 		}
 
-		rd.TextInPad(row, so.Name, lc, align, false, 0)
+		caption.Paint(rd, row, so.Name, lc, align, 0)
 	}
 }
 

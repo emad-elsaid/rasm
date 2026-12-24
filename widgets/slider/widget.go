@@ -9,12 +9,14 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
+	caption, valueCaption *captions.Label
 	number.Field
 }
 
@@ -23,6 +25,9 @@ func New(label string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
 	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.valueCaption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	w.SetRange(0, 1)
 
 	if o.Step == nil && !o.Integer {
@@ -85,9 +90,17 @@ func (w *Slider) Drag(e *input.Event) int {
 	return 1
 }
 
+// Arrange fits the captions to the control.
+func (w *Slider) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints the current value as a filled track or an inline editor.
 func (w *Slider) Draw(rd *rasm.Renderer) {
 	if w.Edit != nil {
+		w.caption.Clear()
+		w.valueCaption.Clear()
 		w.DrawEditing(rd)
 
 		return
@@ -104,7 +117,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	rd.Control(&colors).Slider(&r, st, w.Corners, factor)
-	rd.TextPair(r, w.Label, w.Display(), colors.Text)
+	captions.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.

@@ -27,6 +27,22 @@ func render(t *testing.T, w *Richtext, width int) (*rasm.Context, *gpu.Raster) {
 }
 
 func TestRichtext_HeightForWidth(t *testing.T) {
+	t.Run("RTL tab", func(t *testing.T) {
+		w := New([]Run{{Text: "اب\tجد"}}, Opt{})
+		ctx, _ := render(t, w, 300)
+
+		for _, f := range w.page.lines[0].parts {
+			if w.text[f.start:f.end] == "\t" {
+				want, _ := ctx.RD.MeasureText(f.family, f.flags, f.size, "    ")
+				require.InDelta(t, want, f.width, 0)
+
+				return
+			}
+		}
+
+		t.Fatal("missing tab")
+	})
+
 	for _, tc := range []struct {
 		name         string
 		runs         []Run
@@ -51,6 +67,69 @@ func TestRichtext_HeightForWidth(t *testing.T) {
 }
 
 func TestRichtext_Drag(t *testing.T) {
+	t.Run("Directional split inside style", func(t *testing.T) {
+		w := New([]Run{{Text: "aبب"}, {Text: "ت", Bold: true, Link: "bold"}}, Opt{})
+		ctx, _ := render(t, w, 240)
+		x := int(ctx.RD.TextWidth("a", false) + ctx.RD.TextWidth("ت", true)/2)
+		ctx.Press(x, 3, 0)
+		require.Equal(t, 1, w.pressed)
+	})
+
+	t.Run("Styled RTL words", func(t *testing.T) {
+		w := New([]Run{{Text: "سلام "}, {Text: "عليكم", Bold: true}}, Opt{})
+		ctx, _ := render(t, w, 240)
+		ctx.Press(0, 3, 0)
+		ctx.Motion(239, 3, 0)
+		ctx.Release(239, 3, 0)
+		require.Equal(t, "سلام عليكم", w.SelectedText())
+		require.Equal(t, len("سلام عليكم"), w.anchor)
+	})
+
+	t.Run("Wrapped paragraph direction", func(t *testing.T) {
+		const (
+			prefix = "سلامسلام "
+			tail   = "abc ب"
+		)
+
+		w := New([]Run{{Text: prefix + tail + "\n" + tail}}, Opt{})
+		ctx, _ := render(t, w, 56)
+		require.Len(t, w.page.lines, 3)
+
+		y := int(w.page.lines[1].top) + 2
+		ctx.Press(0, y, 0)
+		ctx.Motion(54, y, 0)
+		ctx.Release(54, y, 0)
+		require.Equal(t, tail, w.SelectedText())
+		require.Equal(t, len(prefix+tail), w.anchor)
+	})
+
+	t.Run("Arabic across links", func(t *testing.T) {
+		w := New([]Run{{Text: "سلام "}, {Text: "عليكم", Link: "example"}}, Opt{})
+		ctx, _ := render(t, w, 240)
+		x := int(ctx.RD.TextLayout("سلام عليكم", false).Caret(len("سلام ")) + 0.5)
+		ctx.Press(0, 3, 0)
+		ctx.Motion(x, 3, 0)
+		ctx.Release(x, 3, 0)
+		require.Equal(t, "عليكم", w.SelectedText())
+
+		ctx.Press(x, 3, 0)
+		ctx.Motion(-8, 3, 0)
+		ctx.Release(-8, 3, 0)
+		require.Equal(t, "عليكم", w.SelectedText())
+	})
+
+	t.Run("Arabic", func(t *testing.T) {
+		const text = "سلام عليكم"
+
+		w := New([]Run{{Text: text}}, Opt{})
+		ctx, _ := render(t, w, 240)
+		x := int(ctx.RD.TextLayout(text, false).Caret(len("سلام ")) + 0.5)
+		ctx.Press(0, 3, 0)
+		ctx.Motion(x, 3, 0)
+		ctx.Release(x, 3, 0)
+		require.Equal(t, "عليكم", w.SelectedText())
+	})
+
 	for name, space := range map[string]string{"OverflowSpace": " ", "OverflowTab": "\t"} {
 		t.Run(name, func(t *testing.T) {
 			w := New([]Run{{Text: "WW" + space}}, Opt{})
@@ -284,6 +363,15 @@ func TestRichtext_Release(t *testing.T) {
 }
 
 func TestRichtext_SetRuns(t *testing.T) {
+	t.Run("Style follows whole grapheme", func(t *testing.T) {
+		for _, cluster := range []string{"a\u0301", "👨‍👩‍👧‍👦", "🇯🇵"} {
+			w := New([]Run{{Text: cluster[:1]}, {Text: cluster[1:] + "b", Bold: true}}, Opt{})
+			require.Equal(t, cluster, w.runs[0].Text)
+			require.Equal(t, "b", w.runs[1].Text)
+			require.Equal(t, cluster+"b", w.DisplayText())
+		}
+	})
+
 	w := New([]Run{{Text: "one two three four"}}, Opt{})
 	ctx, r := render(t, w, 40)
 	ctx.Press(2, 5, 0)

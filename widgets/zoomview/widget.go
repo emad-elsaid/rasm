@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Point is a position in unzoomed content pixels.
@@ -23,6 +24,7 @@ type Point struct {
 
 // ZoomView clips a child and keeps annotations in its local coordinate system.
 type ZoomView struct {
+	caption *captions.Label
 	rasm.Base
 	opt                Opt
 	zoom               float64
@@ -52,6 +54,8 @@ func New(child rasm.Widget, o Opt) *ZoomView {
 		v.Add(child)
 	}
 
+	v.caption = captions.New("", captions.Opt{CaptionOf: &v.Base})
+
 	return v
 }
 
@@ -72,17 +76,19 @@ func (*ZoomView) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange scales both child bounds and renderer-local widget metrics.
 func (v *ZoomView) Arrange(rd *rasm.Renderer) {
+	v.caption.Fit(rd)
+
 	v.viewport = v.LayoutRect
 	if v.opt.Rulers {
 		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
 		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
 	}
 
-	if len(v.Kids) == 0 {
+	child := v.contentChild()
+	if child == nil {
 		return
 	}
 
-	child := v.Kids[0]
 	w, h := rasm.Natural(child, rd)
 	x, y := v.viewport.Xmin+float32(v.offset.X), v.viewport.Ymin+float32(v.offset.Y)
 
@@ -100,8 +106,8 @@ func (v *ZoomView) Hit(x, y int) *rasm.Base {
 		return nil
 	}
 
-	if image.Pt(x, y).In(v.content()) && len(v.Kids) > 0 {
-		if hit := rasm.Hit(v.Kids[0], x, y); hit != nil {
+	if child := v.contentChild(); child != nil && image.Pt(x, y).In(v.content()) {
+		if hit := rasm.Hit(child, x, y); hit != nil {
 			return hit
 		}
 	}
@@ -196,7 +202,9 @@ func (v *ZoomView) DrawTree(rd *rasm.Renderer) {
 		prev := rd.ViewScale
 
 		rd.ViewScale = rd.Scale() * float32(v.zoom)
-		rasm.DrawKids(v, rd)
+		if child := v.contentChild(); child != nil {
+			rasm.DrawTree(child, rd)
+		}
 
 		rd.ViewScale = prev
 		v.overlay(rd, r)
@@ -358,6 +366,16 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 	return 1
 }
 
+func (v *ZoomView) contentChild() *rasm.Base {
+	for _, child := range v.Kids {
+		if child != &v.caption.Base {
+			return child
+		}
+	}
+
+	return nil
+}
+
 func (v *ZoomView) content() image.Rectangle {
 	return v.viewport.Snap()
 }
@@ -380,11 +398,25 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 		if across {
 			x := r.Min.X + pos
 			rd.Fill(float32(x), float32(r.Min.Y-6), 1, 6, rd.Theme.Text)
-			rd.TextIn(rasm.Pixels(x+2, v.Y, 3*rd.Unit(), r.Min.Y-v.Y), label, rd.Theme.Text, rasm.AlignLeft, false)
+			v.caption.Paint(
+				rd,
+				rasm.Pixels(x+2, v.Y, 3*rd.Unit(), r.Min.Y-v.Y),
+				label,
+				rd.Theme.Text,
+				rasm.AlignLeft,
+				rd.Pad(),
+			)
 		} else {
 			y := r.Min.Y + pos
 			rd.Fill(float32(r.Min.X-6), float32(y), 6, 1, rd.Theme.Text)
-			rd.TextIn(rasm.Pixels(v.X, y, r.Min.X-v.X, rd.Unit()), label, rd.Theme.Text, rasm.AlignLeft, false)
+			v.caption.Paint(
+				rd,
+				rasm.Pixels(v.X, y, r.Min.X-v.X, rd.Unit()),
+				label,
+				rd.Theme.Text,
+				rasm.AlignLeft,
+				rd.Pad(),
+			)
 		}
 	}
 }
@@ -455,7 +487,7 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	rd.Fill(float32(u-3), float32(w-3), 6, 6, rd.Theme.NodeSelected)
 
 	label := fmt.Sprintf("%.2f px", math.Hypot(b.X-a.X, b.Y-a.Y))
-	width, height := int(rd.TextWidth(label, false))+12, rd.Unit()
+	width, height := int(captions.TextWidth(rd, label))+12, rd.Unit()
 	left, top := (x+u-width)/2, (y+w)/2-height-5
 
 	if left+width < r.Min.X || left >= r.Max.X || top+height < r.Min.Y || top >= r.Max.Y {
@@ -465,7 +497,7 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	left = max(r.Min.X, min(left, r.Max.X-width))
 	top = max(r.Min.Y, min(top, r.Max.Y-height))
 	rd.Fill(float32(left), float32(top), float32(width), float32(height), rd.Theme.NodeBody)
-	rd.TextIn(rasm.Pixels(left, top, width, height), label, rd.Theme.Text, rasm.AlignCenter, false)
+	v.caption.Paint(rd, rasm.Pixels(left, top, width, height), label, rd.Theme.Text, rasm.AlignCenter, rd.Pad())
 }
 
 type tool int

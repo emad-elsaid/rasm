@@ -95,6 +95,22 @@ func TestZoomView_Gesture(t *testing.T) {
 }
 
 func TestZoomView_Arrange(t *testing.T) {
+	t.Run("late content receives clicks", func(t *testing.T) {
+		v := New(nil, Opt{})
+		s := coretest.New(v, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		clicks := 0
+
+		v.Add(button.New("Open", button.Opt{OnClick: func() { clicks++ }}))
+		s.Frame()
+		s.Click(8, 8, 0)
+		require.Equal(t, 1, clicks)
+	})
+
 	t.Run("fractional pan and zoom survive placement", func(t *testing.T) {
 		child := button.New("Zoom", button.Opt{})
 		v := New(child, Opt{Rulers: true})

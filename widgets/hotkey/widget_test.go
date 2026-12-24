@@ -94,13 +94,13 @@ func TestHotkey_Draw(t *testing.T) {
 		r := coretest.Frame(rd, 120, 40)
 		h := New("", "", Opt{})
 
-		h.X, h.Y, h.W, h.H = 0, 0, 100, 20
-		h.Draw(rd)
+		rasm.Arrange(h, 0, 0, 100, 20, rd)
+		rasm.DrawTree(h, rd)
 
 		r2 := coretest.Frame(rd, 120, 40)
 
 		h.Text = "Ctrl S"
-		h.Draw(rd)
+		rasm.DrawTree(h, rd)
 		require.NotEqual(t, r.Pixels(), r2.Pixels(), "the bound state draws differently")
 	})
 }

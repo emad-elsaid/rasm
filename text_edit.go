@@ -122,6 +122,21 @@ func (te *TextEdit) IndexAt(rd *Renderer, px float32) int {
 	px += te.Scroll
 
 	mask := te.maskString()
+	content := te.Text
+
+	if mask != "" {
+		content = textedit.Mask(te.Text, te.Len, mask)
+	}
+
+	if line := rd.TextLayout(content, false); line != nil {
+		index := line.HitTest(px)
+		if mask != "" {
+			return textedit.MaskOffset(te.Text, index/len(mask))
+		}
+
+		return index
+	}
+
 	prev := float32(0)
 
 	i := 0
@@ -151,14 +166,25 @@ func (te *TextEdit) Draw(rd *Renderer, rect *image.Rectangle, color [4]uint8) {
 	inner := max(1, float32(rect.Dx()-2*p))
 	mask := te.maskString()
 	ime := &te.Ime
-	// an IME composition sits at the caret and the caret moves into it
-	compW := float32(0)
-	if len(ime.Text) > 0 {
-		compW = rd.TextWidth(ime.Text, false)
+	textPx := te.maskedWidth(rd, te.Caret, mask)
+	caretPx := textPx
+	content := te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))]
+	caret := scalar.ClampI(te.Caret, 0, len(content))
+
+	if mask != "" {
+		caret = len(textedit.Mask(content, caret, mask))
+		content = textedit.Mask(content, len(content), mask)
 	}
 
-	textPx := te.maskedWidth(rd, te.Caret, mask)
-	caretPx := textPx + ime.CaretOffset(rd, false)
+	if ime.Text != "" {
+		var cursor int
+
+		content, cursor = ime.Compose(content, caret)
+
+		if line := rd.TextLayout(content, false); line != nil {
+			caretPx = line.Caret(cursor)
+		}
+	}
 
 	if caretPx-te.Scroll > inner {
 		te.Scroll = caretPx - inner
@@ -171,27 +197,12 @@ func (te *TextEdit) Draw(rd *Renderer, rect *image.Rectangle, color [4]uint8) {
 	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
 	ime.SetAnchor(image.Rectangle{})
 
-	if _, _, ok := te.selection(); ok {
-		ax := te.maskedWidth(rd, te.Anchor, mask)
-		ime.SetAnchor(Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
+	te.drawSelection(rd, rect, tx, textPx, mask)
 
-		m := 0.15 * h
-		rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
-	}
+	rd.TextOut(tx, rd.TextBaseline(*rect), content, color, false)
 
-	caret := scalar.ClampI(te.Caret, 0, len(te.Text))
-
-	switch {
-	case len(ime.Text) > 0: // text before the caret, the composite, the text after it
-		cx := tx + textPx
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
-		rd.TextOut(cx, rd.TextBaseline(*rect), ime.Text, color, false)
-		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
-		ime.DrawUnderline(rd, cx, float32(rect.Max.Y), float32(rect.Dx()), color, false)
-	case mask != "":
-		rd.TextOut(tx, rd.TextBaseline(*rect), textedit.Mask(te.Text, te.Len, mask), color, false)
-	default:
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))], color, false)
+	if ime.Text != "" {
+		ime.Underline(rd, content, caret, tx, float32(rect.Max.Y), color)
 	}
 
 	m := 0.2 * h
@@ -203,8 +214,37 @@ func (te *TextEdit) Draw(rd *Renderer, rect *image.Rectangle, color [4]uint8) {
 		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
+func (te *TextEdit) drawSelection(rd *Renderer, rect *image.Rectangle, tx, textPx float32, mask string) {
+	a, b, ok := te.selection()
+	if !ok {
+		return
+	}
+
+	ax := te.maskedWidth(rd, te.Anchor, mask)
+	te.Ime.SetAnchor(Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
+
+	h := float32(rect.Dy())
+	m := 0.15 * h
+
+	if mask == "" {
+		if line := rd.TextLayout(te.Text, false); line != nil {
+			for x, y := range line.Selection(a, b) {
+				rd.Fill(tx+x, float32(rect.Min.Y)+m, y-x, h-2*m, rd.Theme.Selection)
+			}
+
+			return
+		}
+	}
+
+	rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
+}
+
 func (te *TextEdit) maskedWidth(rd *Renderer, n int, mask string) float32 {
 	if mask == "" {
+		if line := rd.TextLayout(te.Text, false); line != nil {
+			return line.Caret(n)
+		}
+
 		return rd.TextWidth(te.Text[:n], false)
 	}
 

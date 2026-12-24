@@ -43,28 +43,27 @@ func (c *ImeComp) SetCandidate(x, y int) {
 	c.CandValid = true
 }
 
-// CaretOffset returns the width in pixels of the composed text before the IME caret.
-func (c *ImeComp) CaretOffset(rd *Renderer, bold bool) float32 {
-	if len(c.Text) == 0 || c.Cursor < 0 {
-		return 0
-	}
+// Compose inserts preedit text into a line and returns the logical caret offset.
+func (c *ImeComp) Compose(line string, at int) (string, int) {
+	at = scalar.ClampI(at, 0, len(line))
 
-	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
+	return line[:at] + c.Text + line[at:], at + scalar.ClampI(c.Cursor, 0, len(c.Text))
 }
 
-// DrawUnderline underlines composed text with a thicker line under the clause being converted.
-func (c *ImeComp) DrawUnderline(rd *Renderer, x, bottom, clipW float32, color [4]uint8, bold bool) {
-	if len(c.Text) == 0 {
+// Underline marks the visual intervals of a preedit range in its full line.
+func (c *ImeComp) Underline(rd *Renderer, line string, at int, x, bottom float32, color [4]uint8) {
+	layout := rd.TextLayout(line, false)
+	if layout == nil {
 		return
 	}
 
-	y := bottom - 6
-	w := min(rd.TextWidth(c.Text, bold), clipW-2)
-	rd.Fill(scalar.FloorF(x), y-1, w, 1, color)
+	for left, right := range layout.Selection(at, at+len(c.Text)) {
+		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
+	}
 
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
-		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
-		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(scalar.FloorF(sx), y-2, min(sw, clipW-2), 2, color)
+		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
+			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
+		}
 	}
 }

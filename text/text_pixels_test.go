@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"slices"
@@ -10,6 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/font/gofont/goregular"
 )
+
+func TestTextPalette(t *testing.T) {
+	palette := textPalette(0xe02743, 0x20c77b, TextLinearCoverage)
+	require.Equal(t, uint32(0xff20c77b), palette[0])
+	require.Equal(t, uint32(0xff509f6d), palette[64])
+	require.Equal(t, uint32(0xffe02743), palette[255])
+}
 
 func TestPixelFont_Paragraph(t *testing.T) {
 	data, err := DefaultFont()
@@ -40,7 +47,7 @@ func TestPixelFont_Paragraph(t *testing.T) {
 
 	for _, size := range []int{12, 14, 16, 18} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {
-			render := func(face *PixelFont, mode TextMode) []uint32 {
+			render := func(face *PixelFont, mode Mode) []uint32 {
 				pm, err := face.Paragraph("Little hills\nMoonlight", size, 140, 0xffffff, 0, mode)
 				require.NoError(t, err)
 

@@ -9,10 +9,12 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scope"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
+	caption *captions.Label
 	rasm.Base
 	trace scope.Trace
 	skin  bool
@@ -22,6 +24,8 @@ type Vectorscope struct {
 func New(frame image.Image, o Opt) *Vectorscope {
 	w := &Vectorscope{skin: o.SkinToneLine}
 	rasm.InitBase(w)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetImage(frame)
 
@@ -47,8 +51,13 @@ func (*Vectorscope) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }
 
-// Draw centers the trace over rings, axes and 75 percent color bar targets.
-func (w *Vectorscope) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *Vectorscope) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree centers the trace over rings, axes and 75 percent color bar targets.
+func (w *Vectorscope) DrawTree(rd *rasm.Renderer) {
 	d := min(w.W, w.H)
 	if d <= 0 {
 		return
@@ -80,7 +89,7 @@ func (w *Vectorscope) Draw(rd *rasm.Renderer) {
 	w.trace.Draw(rd, rasm.Pixels(left, top, d, d), [3]uint8{133, 255, 211})
 }
 
-func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
+func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 	u := rd.Unit()
 
 	for i, name := range []string{"R", "Yl", "G", "Cy", "B", "Mg"} {
@@ -93,7 +102,7 @@ func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 
 		if r >= float32(4*u) {
 			rect := rasm.Pixels(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
-			rd.TextIn(rect, name, col, rasm.AlignCenter, false)
+			w.caption.Paint(rd, rect, name, col, rasm.AlignCenter, rd.Pad())
 		}
 	}
 }

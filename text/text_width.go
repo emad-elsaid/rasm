@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"encoding/binary"
@@ -41,7 +41,8 @@ func widthHash(h uint64, text string) uint64 {
 	return (h ^ h>>32) * widthMix
 }
 
-func (c *widthCache) measure(key runKey) float32 {
+func (c *widthCache) measure(s *fontSlot, text string) float32 {
+	key := runKey{s, text}
 	if t := c.table.Load(); t != nil {
 		if hit := t.slots[t.primary(key)].Load(); hit.matches(key) {
 			return hit.width
@@ -52,16 +53,18 @@ func (c *widthCache) measure(key runKey) float32 {
 		}
 	}
 
-	return c.miss(key)
+	return c.miss(s, text)
 }
 
-func (c *widthCache) miss(key runKey) float32 {
+func (c *widthCache) miss(s *fontSlot, text string) float32 {
+	key := runKey{s, text}
+
 	var width float32
 
-	if run, found := key.slot.owner.runs.get(key); found {
+	if run, found := key.slot.owner.runs.get(layoutKey{runKey: key}); found {
 		width = run.advance
 	} else {
-		width = measureRun(key.slot, key.text)
+		width = measureRun(s, text)
 	}
 
 	c.store(key, width)

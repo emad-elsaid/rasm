@@ -1,6 +1,6 @@
 # Create or change a widget
 
-Before writing hit tests, input handlers or custom drawing, look for an existing widget that owns the behavior. Use a button for a clickable icon with a tooltip. Draw decorative icons directly.
+Compose controls from reusable child widgets. Extend the owner before duplicating behavior, measurement or drawing. Use `label` for captions, `text` and `textarea` for editing, `richtext` for styled content, `button` for clickable icons and `virtuallist` for recycling. Optimize shared infrastructure; exceptions require measurements and explicit user approval.
 
 1. Follow `widgets/button` for a leaf, `column` for children, `textarea` for text, `virtuallist` for recycling, `panel` for motion or `canvas` for custom paint.
 2. Use one concrete widget per `widgets/<lowercase type>` package. Put the type and sole public constructor `New` returning its concrete pointer in `widget.go`.

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -68,6 +69,8 @@ func (w *Richtext) SetRuns(runs []Run) {
 
 	w.runs = slices.Clone(runs)
 	w.text = text.String()
+	w.alignStyles()
+
 	w.page = layout{}
 	w.anchor, w.start, w.end, w.pressed = -1, -1, -1, -1
 	w.Relayout()
@@ -293,26 +296,35 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 	}
 
 	if start < end && start < f.end && end > f.start {
-		a := f.measure(rd, w.text, max(start, f.start))
-		b := f.measure(rd, w.text, min(end, f.end))
-		rd.R.FillRect(x+a, y, b-a, h, colors.RGBA(rd.Theme.Selection))
+		if w.text[f.start:f.end] == "\t" {
+			rd.R.FillRect(x, y, f.width, h, colors.RGBA(rd.Theme.Selection))
+		} else {
+			for a, b := range f.layout(rd, w.text).Selection(start-f.start, end-f.start) {
+				rd.R.FillRect(x+a, y, b-a, h, colors.RGBA(rd.Theme.Selection))
+			}
+		}
 	}
 
-	if run.Link != "" {
+	if len(row.links) > 0 {
+		for _, link := range row.links {
+			rd.R.FillRect(x+link.left, base+rd.Px(), link.right-link.left, rd.Px(), color)
+		}
+	} else if run.Link != "" && !w.page.shared {
 		rd.R.FillRect(x, base+rd.Px(), f.width, rd.Px(), color)
 	}
 
 	rd.R.SetFont(f.family, f.flags)
-	rd.R.DrawText(x, base, f.display(w.text, f.end), f.size, color)
+
+	if f.prepared != nil {
+		rd.R.DrawTextRun(x, base, f.prepared, color)
+	} else {
+		rd.R.DrawText(x, base, f.display(w.text, f.end), f.size, color)
+	}
 }
 
 func (w *Richtext) hit(e *input.Event) (int, int) {
 	rd := rasm.RendererOf(w)
-	p := &w.page
-
-	if p.limit != w.LayoutRect.W() || len(p.lines) == 0 {
-		p = w.wrap(rd, w.LayoutRect.W())
-	}
+	p := w.wrap(rd, w.LayoutRect.W())
 
 	if e.Ly < 0 {
 		return 0, -1
@@ -324,29 +336,39 @@ func (w *Richtext) hit(e *input.Event) (int, int) {
 	}
 
 	row := p.lines[i]
-	if e.Lx < 0 {
-		return row.start, -1
-	}
-
 	for _, f := range row.parts {
 		x := float32(e.Lx) - f.x
 		if x >= f.width {
 			continue
 		}
 
-		pos := f.fit(rd, w.text, x)
-		if pos < f.end {
-			next, _ := textnav.StrCursorStepNextUTF8(w.text[:f.end], pos)
-			if 2*x >= f.measure(rd, w.text, pos)+f.measure(rd, w.text, next) {
-				pos = next
+		pos := f.start + f.layout(rd, w.text).HitTest(x)
+		if w.text[f.start:f.end] == "\t" {
+			pos = f.start + scalar.Btoi(2*x >= f.width)
+		}
+
+		if x < 0 {
+			return pos, -1
+		}
+
+		for _, link := range row.links {
+			if x >= link.left && x < link.right {
+				return pos, link.run
 			}
 		}
 
-		if w.runs[f.run].Link != "" {
+		if !p.shared && w.runs[f.run].Link != "" {
 			return pos, f.run
 		}
 
 		return pos, -1
+	}
+
+	if len(row.parts) > 0 {
+		f := row.parts[len(row.parts)-1]
+		if w.text[f.start:f.end] != "\t" {
+			return f.start + f.layout(rd, w.text).HitTest(float32(e.Lx)-f.x), -1
+		}
 	}
 
 	return row.end, -1
@@ -361,6 +383,7 @@ func (p *layout) lineAt(y int) int {
 }
 
 type layout struct {
+	shared               bool
 	limit, width, height float32
 	family               string
 	size                 float32
@@ -370,13 +393,20 @@ type layout struct {
 }
 
 type line struct {
+	links       []linkRange
 	start, end  int
 	top, height float32
 	width, size float32
 	parts       []fragment
 }
 
+type linkRange struct {
+	left, right float32
+	run         int
+}
+
 type fragment struct {
+	prepared       *gpu.TextRun
 	start, end     int
 	run            int
 	family         string
@@ -395,6 +425,13 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 	}
 
 	*p = layout{limit: limit, size: size, family: family, mode: mode, generation: gen}
+	if w.uniformText(p) {
+		p.shared = true
+		p.paragraphs(rd, w.runs[0], w.text)
+		w.placeLinks(rd, p)
+
+		return p
+	}
 
 	row := line{size: size}
 	run, end := 0, 0
@@ -432,13 +469,223 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 	}
 
 	p.finish(&row, len(w.text))
+	p.orderFragments(rd, w.text)
 
 	return p
 }
 
+func (p *layout) orderFragments(rd *rasm.Renderer, text string) {
+	if strings.IndexFunc(text, func(r rune) bool { return r >= 128 }) < 0 {
+		return
+	}
+
+	var (
+		paragraph *gpu.TextRun
+		start     int
+	)
+
+	p.width = 0
+
+	for i := range p.lines {
+		row := &p.lines[i]
+		if row.start == 0 || text[row.start-1] == '\n' {
+			start = row.start
+
+			content, _, _ := strings.Cut(text[start:], "\n")
+
+			paragraph = nil
+
+			if strings.IndexFunc(content, func(r rune) bool { return r >= 128 }) >= 0 {
+				paragraph = rd.TextResources().Layout(p.family, int(p.mode), p.size, content)
+			}
+		}
+
+		if paragraph != nil {
+			row.order(rd, text, paragraph, start)
+		}
+
+		p.width = max(p.width, row.width)
+	}
+}
+
+func (row *line) order(rd *rasm.Renderer, text string, paragraph *gpu.TextRun, start int) {
+	parts := row.parts
+
+	row.parts = nil
+	row.width = 0
+
+	for a, b := range paragraph.VisualRanges(row.start-start, row.end-start) {
+		left, right := start+min(a, b), start+max(a, b)
+		first := sort.Search(len(parts), func(j int) bool { return parts[j].end > left })
+		base := len(row.parts)
+
+		for j := first; j < len(parts) && parts[j].start < right; j++ {
+			f := parts[j]
+
+			f.start, f.end = max(f.start, left), min(f.end, right)
+
+			f.flags &^= gpu.FontRTL | gpu.FontLTR
+
+			if a > b {
+				f.flags |= gpu.FontRTL
+			}
+
+			f.prepared = nil
+
+			content := text[f.start:f.end]
+
+			if content != "\t" && (a > b || utf8.RuneCountInString(content) != len(content)) {
+				f.prepared = rd.TextResources().
+					LayoutFragment(f.family, f.flags, f.size, text[row.start:row.end], f.start-row.start, f.end-row.start)
+			}
+
+			f.width = f.measure(rd, text, f.end)
+			row.parts = append(row.parts, f)
+		}
+
+		if a > b {
+			slices.Reverse(row.parts[base:])
+		}
+	}
+
+	for j := range row.parts {
+		row.parts[j].x = row.width
+
+		row.width += row.parts[j].width
+	}
+}
+
+func (w *Richtext) uniformText(p *layout) bool {
+	if len(w.runs) == 0 || strings.Contains(w.text, "\t") ||
+		strings.IndexFunc(w.text, func(r rune) bool { return r >= 128 }) < 0 {
+		return false
+	}
+
+	style := p.style(w.runs[0])
+	for _, run := range w.runs[1:] {
+		if p.style(run) != style {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (w *Richtext) placeLinks(rd *rasm.Renderer, p *layout) {
+	start, i := 0, 0
+	for index, run := range w.runs {
+		end := start + len(run.Text)
+		if run.Link != "" {
+			for i < len(p.lines) && p.lines[i].end <= start {
+				i++
+			}
+
+			for j := i; j < len(p.lines) && p.lines[j].start < end; j++ {
+				row := &p.lines[j]
+				if len(row.parts) == 0 {
+					continue
+				}
+
+				layout := row.parts[0].layout(rd, w.text)
+				for l, r := range layout.Selection(start-row.start, end-row.start) {
+					row.links = append(row.links, linkRange{l, r, index})
+				}
+			}
+		}
+
+		start = end
+	}
+}
+
+func (p *layout) paragraphs(rd *rasm.Renderer, r Run, content string) {
+	row := line{size: p.size}
+
+	for text := range strings.SplitSeq(content, "\n") {
+		f := p.style(r)
+
+		f.start, f.end = row.start, row.start+len(text)
+
+		if p.limit > 0 {
+			f = p.wrapFragment(rd, &row, f, content)
+		}
+
+		p.appendLine(rd, &row, f, content, f.end+1)
+	}
+}
+
+func (p *layout) wrapFragment(rd *rasm.Renderer, row *line, f fragment, text string) fragment {
+	start, end := f.start, f.end
+	paragraph := f.layout(rd, text)
+
+	for offset := range paragraph.Wrap(p.limit) {
+		f.flags |= paragraph.Direction()
+
+		f.end = start + offset
+		f.prepared = contextualLine(paragraph, f.start-start, offset)
+		p.appendLine(rd, row, f, text, f.end)
+
+		f.start = f.end
+	}
+
+	f.end = end
+	if f.start > start {
+		f.prepared = contextualLine(paragraph, f.start-start, end-start)
+	}
+
+	return f
+}
+
+func contextualLine(paragraph *gpu.TextRun, start, end int) *gpu.TextRun {
+	if run := paragraph.Line(start, end); run.Contextual() {
+		return run
+	}
+
+	return nil
+}
+
+func (p *layout) appendLine(rd *rasm.Renderer, row *line, f fragment, text string, next int) {
+	if f.start < f.end {
+		f.width = f.measure(rd, text, f.end)
+		row.parts = []fragment{f}
+		row.size = max(row.size, f.size)
+		row.width = f.width
+		row.end = f.end
+	}
+
+	p.finish(row, next)
+}
+
+func (f fragment) layout(rd *rasm.Renderer, text string) *gpu.TextRun {
+	if f.prepared != nil {
+		return f.prepared
+	}
+
+	return rd.TextResources().Layout(f.family, f.flags, f.size, f.display(text, f.end))
+}
+
+func (w *Richtext) alignStyles() {
+	start, end := 0, 0
+	for i, r := range w.runs {
+		end += len(r.Text)
+
+		stop := max(start, end)
+
+		if stop > start && stop < len(w.text) {
+			prev, _ := textnav.StrCursorStepPrevUTF8(w.text, stop)
+
+			stop, _ = textnav.StrCursorStepNextUTF8(w.text, prev)
+		}
+
+		w.runs[i].Text = w.text[start:stop]
+		start = stop
+	}
+}
+
 func wordEnd(text string, start int) int {
 	if text[start] == ' ' || text[start] == '\t' {
-		return start + 1
+		next, _ := textnav.StrCursorStepNextUTF8(text, start)
+
+		return next
 	}
 
 	if n := strings.IndexAny(text[start:], " \t\n"); n >= 0 {
@@ -493,6 +740,12 @@ func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragmen
 	}
 
 	for _, f := range word {
+		if limit > 0 && row.width == 0 && f.width > limit &&
+			strings.IndexFunc(text[f.start:f.end], func(r rune) bool { return r >= 128 }) >= 0 {
+			f = p.wrapFragment(rd, row, f, text)
+			f.width = f.measure(rd, text, f.end)
+		}
+
 		for f.start < f.end {
 			part := f
 			if limit > 0 && row.width+f.width > limit {
@@ -536,6 +789,10 @@ func (f fragment) display(text string, end int) string {
 }
 
 func (f fragment) measure(rd *rasm.Renderer, text string, end int) float32 {
+	if f.prepared != nil && end == f.end {
+		return f.prepared.Width()
+	}
+
 	width, _ := rd.MeasureText(f.family, f.flags, f.size, f.display(text, end))
 
 	return width

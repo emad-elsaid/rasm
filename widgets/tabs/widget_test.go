@@ -25,6 +25,27 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestTabs_Arrange(t *testing.T) {
+	t.Run("add page after first frame", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		second := labelNode("second")
+		n.Add(second)
+		n.SetItems([]string{"A", "B"})
+		s.Frame()
+
+		x, w := tabGeom(rasm.RendererOf(n), n, 1)
+
+		s.Click(x+w/2, 10, 0)
+		s.Frame()
+		require.Same(t, second, n.CurrentPage())
+		require.Positive(t, second.W)
+	})
+
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := labelNode("animated")

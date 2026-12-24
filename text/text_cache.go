@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"container/list"
@@ -9,7 +9,7 @@ import (
 
 // Installed font bytes are charged once in the owner while dependents are cached.
 type textCache[K comparable, V any] struct {
-	owner        *TextResources
+	owner        *Resources
 	items        map[K]*list.Element
 	order        list.List
 	front        atomic.Pointer[textEntry[K, V]]
@@ -23,7 +23,7 @@ type textEntry[K comparable, V any] struct {
 	recent atomic.Bool
 }
 
-func newTextCache[K comparable, V any](owner *TextResources, budget int64) *textCache[K, V] {
+func newTextCache[K comparable, V any](owner *Resources, budget int64) *textCache[K, V] {
 	return &textCache[K, V]{owner: owner, items: make(map[K]*list.Element), budget: budget}
 }
 
@@ -45,12 +45,21 @@ func (c *textCache[K, V]) get(key K) (V, bool) {
 	return c.lookup(key)
 }
 
+func (c *textCache[K, V]) entry(el *list.Element) *textEntry[K, V] {
+	entry, ok := el.Value.(*textEntry[K, V])
+	if !ok {
+		panic("invalid text cache entry")
+	}
+
+	return entry
+}
+
 func (c *textCache[K, V]) lookup(key K) (V, bool) {
 	c.owner.mu.RLock()
 	defer c.owner.mu.RUnlock()
 
 	if el := c.items[key]; el != nil {
-		entry := el.Value.(*textEntry[K, V])
+		entry := c.entry(el)
 		entry.mark()
 		c.front.Store(entry)
 
@@ -70,7 +79,7 @@ func (e *textEntry[K, V]) mark() {
 
 func (c *textCache[K, V]) peekLocked(key K) V {
 	if el := c.items[key]; el != nil {
-		return el.Value.(*textEntry[K, V]).value
+		return c.entry(el).value
 	}
 
 	var zero V
@@ -88,7 +97,7 @@ func chargeText[K, V comparable](c *textCache[K, V], key K, value V, bytes int64
 		return
 	}
 
-	entry := el.Value.(*textEntry[K, V])
+	entry := c.entry(el)
 	if entry.value != value {
 		return
 	}
@@ -114,7 +123,7 @@ func (c *textCache[K, V]) put(key K, value V, cost int64) V {
 }
 
 // A rescan may finish while a cache miss is resolving outside the lock.
-func (c *textCache[K, V]) putCurrent(key K, value V, cost int64, generation *TextGeneration) V {
+func (c *textCache[K, V]) putCurrent(key K, value V, cost int64, generation *Generation) V {
 	c.owner.mu.Lock()
 	defer c.owner.mu.Unlock()
 
@@ -129,7 +138,7 @@ func (c *textCache[K, V]) putCurrent(key K, value V, cost int64, generation *Tex
 
 func (c *textCache[K, V]) putLocked(key K, value V, cost int64) (result V, evicted bool) {
 	if el := c.items[key]; el != nil {
-		entry := el.Value.(*textEntry[K, V])
+		entry := c.entry(el)
 		entry.mark()
 
 		return entry.value, false
@@ -151,8 +160,8 @@ func (c *textCache[K, V]) putLocked(key K, value V, cost int64) (result V, evict
 	return value, evicted
 }
 
-func cacheableText(tr *TextResources, value any) bool {
-	if v, ok := value.(interface{ fontsResident(*TextResources) bool }); ok {
+func cacheableText(tr *Resources, value any) bool {
+	if v, ok := value.(interface{ fontsResident(*Resources) bool }); ok {
 		return v.fontsResident(tr)
 	}
 
@@ -160,7 +169,9 @@ func cacheableText(tr *TextResources, value any) bool {
 }
 
 func (c *textCache[K, V]) remove(el *list.Element) {
-	entry := c.order.Remove(el).(*textEntry[K, V])
+	entry := c.entry(el)
+	c.order.Remove(el)
+
 	if c.front.Load() == entry {
 		c.front.Store(nil)
 	}
@@ -171,7 +182,7 @@ func (c *textCache[K, V]) remove(el *list.Element) {
 
 func (c *textCache[K, V]) prune() {
 	for _, el := range c.items {
-		entry := el.Value.(*textEntry[K, V])
+		entry := c.entry(el)
 		if !cacheableText(c.owner, entry.value) {
 			c.remove(el)
 		}
@@ -183,7 +194,7 @@ func (c *textCache[K, V]) trim() {
 	scans := len(c.items)
 	for c.used > c.budget {
 		el := c.order.Back()
-		if scans > 0 && el.Value.(*textEntry[K, V]).recent.Swap(false) {
+		if scans > 0 && c.entry(el).recent.Swap(false) {
 			c.order.MoveToFront(el)
 
 			scans--

@@ -4,25 +4,44 @@
 package label
 
 import (
+	"image"
+	"unicode/utf8"
+
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
+
+type rotKey struct {
+	text, family string
+	flags        int
+	size         float32
+	rgb          uint32
+}
+
+type rotEntry struct {
+	gen    *gpu.TextGeneration
+	img    *gpu.Pixmap
+	ox     int
+	ascent int
+}
 
 // Label displays text, an icon, or an image.
 type Label struct {
+	rotCache map[rotKey]*rotEntry
 	rasm.Base
+	rasm.TextLine
 	rasm.ImageData
-	rasm.Caption
-	rasm.LeadingIcon
 	rasm.TextTint
-	Align int
-	Bold  bool
-	Muted bool
+	Muted   bool
+	caption bool
 }
 
 // New creates static text, optionally with an icon.
 func New(text string, o Opt) *Label {
 	n := &Label{Muted: o.Muted}
-	rasm.InitBase(n, &n.ImageData, &n.Caption, &n.LeadingIcon, &n.TextTint)
+	n.InitCaption(o.CaptionOf)
 	o.Apply(n)
 	n.SetText(text)
 
@@ -33,8 +52,8 @@ func New(text string, o Opt) *Label {
 	switch o.Align {
 	case rasm.AlignCenter:
 		n.SetTextAlign(rasm.AlignCenter)
-	case rasm.AlignRight:
-		n.SetTextAlign(rasm.AlignRight)
+	case rasm.AlignRight, rasm.AlignStart, rasm.AlignEnd:
+		n.SetTextAlign(o.Align)
 	}
 
 	if o.Color != nil {
@@ -47,6 +66,75 @@ func New(text string, o Opt) *Label {
 	}
 
 	return n
+}
+
+// InitCaption initializes a zero-value label, optionally attaching it as a decorative child.
+func (w *Label) InitCaption(owner *rasm.Base) {
+	rasm.InitBase(w, &w.ImageData, &w.Caption, &w.LeadingIcon, &w.TextTint)
+
+	if owner == nil {
+		return
+	}
+
+	w.caption = true
+	w.Meta.A11yRole = rasm.RoleGeneric
+	owner.Add(w)
+}
+
+// Recycle fits a bounded set of caption children to the current viewport.
+func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Label, count int) []*Label {
+	for len(labels) < count {
+		labels = append(labels, New("", Opt{CaptionOf: owner}))
+	}
+
+	for len(labels) > count {
+		i := len(labels) - 1
+		labels[i].Free()
+
+		labels[i] = nil
+		labels = labels[:i]
+	}
+
+	for _, caption := range labels {
+		caption.Fit(rd)
+	}
+
+	return labels
+}
+
+// FontWidth measures a caption using an explicit face and size.
+func FontWidth(rd *rasm.Renderer, family string, flags int, size float32, s string) float32 {
+	if width, ok := rd.TextResources().MeasureText(family, flags|int(rd.TextMode()), size, s); ok {
+		return width
+	}
+
+	return float32(utf8.RuneCountInString(s)) * size * 0.55
+}
+
+// TextWidth measures an unstyled caption.
+func TextWidth(rd *rasm.Renderer, s string) float32 {
+	return rd.TextWidth(s, false)
+}
+
+// Width measures a single caption without control padding.
+func Width(rd *rasm.Renderer, s string, icon icons.Icon) float32 {
+	return rd.ContentWidth(s, icon, false)
+}
+
+// Pair aligns a caption and value on opposite sides, centering a lone string.
+func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Label, title, s string, ink [4]uint8) {
+	if title == "" || s == "" {
+		name.Clear()
+		value.Plain(r, title+s, ink, rasm.AlignCenter, rd.Pad())
+
+		return
+	}
+
+	left := r
+
+	left.Max.X = int(float32(r.Max.X) - TextWidth(rd, s) - float32(rd.Pad()))
+	name.Plain(left, title, ink, rasm.AlignLeft, rd.Pad())
+	value.Plain(r, s, ink, rasm.AlignRight, rd.Pad())
 }
 
 // WidgetInfo returns the label widget's class metadata.
@@ -98,6 +186,12 @@ func (w *Label) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Draw paints the content at reduced opacity when disabled.
 func (w *Label) Draw(rd *rasm.Renderer) {
+	if w.caption {
+		w.TextLine.Draw(rd)
+
+		return
+	}
+
 	n := w.BaseWidget()
 	color := rd.ThemeSnapshot().Text
 
@@ -121,13 +215,13 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 	}
 
 	if !w.Icon.IsZero() {
-		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
+		w.DrawIcon(rd, rect, color, n.Enabled())
 	} else {
 		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
 	}
 }
 
-// SetTextAlign selects AlignLeft, AlignCenter or AlignRight.
+// SetTextAlign selects physical, centered or paragraph-relative alignment.
 func (v *Label) SetTextAlign(a int) {
 	n := &v.Base
 	n.Stale()
@@ -141,4 +235,61 @@ func (v *Label) SetTextAlign(a int) {
 func (v *Label) SetBold(on bool) {
 	n := &v.Base
 	n.UpdateStyle(&v.Bold, on, true)
+}
+
+// PaintRotated draws text a quarter turn clockwise.
+func (n *Label) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
+	key := rotKey{
+		text:   s,
+		family: rd.FontFamily(),
+		size:   rd.FontSize(),
+		flags:  int(rd.TextMode() &^ gpu.TextLCD),
+		rgb:    uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2]),
+	}
+	gen := rd.TextResources().TextGeneration()
+
+	e := n.rotCache[key]
+	if e == nil || e.gen != gen {
+		run, _ := rd.TextResources().PrepareText(key.family, key.flags, key.size, key.text)
+		mask, mw, mh, ox, ascent, ok := run.Mask()
+
+		if !ok {
+			return
+		}
+
+		img := &gpu.Pixmap{
+			W: mh, H: mw, Format: gpu.PixmapARGB,
+			PX: make([]uint32, mh*mw),
+		}
+		rgb := key.rgb
+		pixels := run.ColorPixels(rgb)
+
+		for my := range mh {
+			for mx := range mw {
+				if pixels != nil {
+					img.PX[mx*mh+(mh-1-my)] = pixels[my*mw+mx]
+
+					continue
+				}
+
+				m := uint32(mask[my*mw+mx])
+
+				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
+					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
+			}
+		}
+
+		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
+
+		if n.rotCache == nil || len(n.rotCache) >= 64 {
+			n.rotCache = make(map[rotKey]*rotEntry)
+		}
+
+		n.rotCache[key] = e
+	}
+
+	w, h := float32(e.img.W), float32(e.img.H)
+	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - w
+	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
+	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }

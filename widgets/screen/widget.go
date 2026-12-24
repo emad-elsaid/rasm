@@ -19,6 +19,8 @@ import (
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
 )
@@ -130,9 +132,10 @@ type Screen struct {
 	active      *pane.Area
 	fadeAxis    int
 
-	op int
-	md screenMoveData
-	jd screenJoinData
+	op      int
+	md      screenMoveData
+	jd      screenJoinData
+	dragTip *column.Column
 
 	menuX, menuY     int
 	menuSA1, menuSA2 *pane.Area
@@ -142,6 +145,12 @@ type Screen struct {
 func New(o Opt, areas ...*pane.Area) *Screen {
 	s := &Screen{}
 	rasm.InitBase(s)
+
+	s.dragTip = column.New(column.Opt{})
+	for range 2 {
+		label.New("", label.Opt{CaptionOf: &s.dragTip.Base})
+	}
+
 	o.Apply(s)
 
 	if !o.Fixed { // Fill the available space by default.
@@ -189,6 +198,7 @@ func New(o Opt, areas ...*pane.Area) *Screen {
 
 // Destroy releases the screen’s vertices and edges.
 func (screen *Screen) Destroy() {
+	screen.dragTip.Free()
 	screen.freeGeometry()
 
 	screen.tiles = nil
@@ -201,6 +211,12 @@ func (screen *Screen) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange fits the area layout to the current window rectangle.
 func (screen *Screen) Arrange(rd *rasm.Renderer) {
+	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
+
+	for _, child := range screen.dragTip.Kids {
+		rasm.As[*label.Label](child).Fit(rd)
+	}
+
 	if len(screen.Kids) == 0 || screen.W < 2 || screen.H < 2 {
 		return
 	}
@@ -1262,7 +1278,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	margin := 4 * rd.Scale()
 	lineGap := 5 * rd.Scale()
 	lheight := rd.LineHeight()
-	width := margin + max(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
+	width := margin + max(label.TextWidth(rd, hint), label.TextWidth(rd, areaName)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
@@ -1273,8 +1289,10 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	line1 := rasm.Pixels(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
 
-	rd.TextInPad(line1, hint, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
-	rd.TextInPad(line2, areaName, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
+	for i, r := range [...]image.Rectangle{line1, line2} {
+		caption := rasm.As[*label.Label](screen.dragTip.Kids[i])
+		caption.Paint(rd, r, [...]string{hint, areaName}[i], rd.Theme.Tooltip.Text, rasm.AlignLeft, 0)
+	}
 }
 
 func screenDrawAreaClosed(rd *rasm.Renderer, space image.Rectangle, xmin, xmax, ymin, ymax float32) {

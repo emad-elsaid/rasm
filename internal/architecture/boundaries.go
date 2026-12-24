@@ -19,7 +19,7 @@ func allows(allowed []string, imp string) bool {
 
 func boundaries(p string) []string {
 	switch p {
-	case "input", "textedit", "internal/scalar", "internal/expr", "internal/textnav",
+	case "input", "text", "textedit", "internal/scalar", "internal/expr", "internal/textnav",
 		"gpu/internal/egl",
 		"gpu/internal/software",
 		"internal/architecture",
@@ -39,7 +39,7 @@ func boundaries(p string) []string {
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
-		return []string{"gpu/internal/software", "gpu/internal/egl", "internal/colorfield"}
+		return []string{"text", "gpu/internal/software", "gpu/internal/egl", "internal/colorfield"}
 	case "gpu/backends/gl":
 		return []string{"gpu", "gpu/internal/egl", "gpu/backends/internal/frame", "gpu/backends/internal/dl"}
 	case "internal/imagecache":
@@ -85,9 +85,9 @@ func widgetBoundaries(p string) []string {
 	case "widgets/column":
 		return []string{""}
 	case "widgets/number":
-		return []string{"", "input", "internal/scalar", "internal/expr"}
+		return []string{"", "input", "internal/scalar", "internal/expr", "widgets/label"}
 	case "widgets/filelist":
-		return []string{"", "input", "colors", "icons", "internal/scalar", "internal/rename"}
+		return []string{"", "input", "colors", "icons", "internal/scalar", "internal/rename", "widgets/label"}
 	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
 	}
@@ -154,8 +154,8 @@ func prefixBoundaries(p string) []string {
 
 func lightweight(root, dep string) bool {
 	switch dep {
-	case "image/png", "image/jpeg", "image/gif", "github.com/srwiley/oksvg",
-		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/tiff", "golang.org/x/image/webp":
+	case "image/gif", "github.com/srwiley/oksvg",
+		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/webp":
 		return false
 	}
 
@@ -185,13 +185,27 @@ func lightweight(root, dep string) bool {
 	first, _, _ := strings.Cut(dep, "/")
 
 	return !strings.Contains(first, ".") || allows([]string{
-		module, module + "/",
-		"github.com/ebitengine/purego", "github.com/ebitengine/purego/",
-		"github.com/golang/freetype/", "github.com/srwiley/rasterx",
-		"golang.org/x/image/font", "golang.org/x/image/font/", "golang.org/x/image/math/fixed",
-		"golang.org/x/image/vector", "golang.org/x/image/internal/safemath", "golang.org/x/sys/",
-		"golang.org/x/text/transform", "golang.org/x/text/encoding", "golang.org/x/text/encoding/charmap",
-		"golang.org/x/text/encoding/internal", "golang.org/x/text/encoding/internal/identifier",
+		module,
+		module + "/",
+		"github.com/ebitengine/purego",
+		"github.com/ebitengine/purego/",
+		"github.com/golang/freetype/",
+		"github.com/srwiley/rasterx",
+		"github.com/go-text/typesetting/",
+		"golang.org/x/image/tiff",
+		"golang.org/x/image/tiff/lzw",
+		"golang.org/x/image/ccitt",
+		"golang.org/x/image/font",
+		"golang.org/x/image/font/",
+		"golang.org/x/image/math/fixed",
+		"golang.org/x/image/vector",
+		"golang.org/x/image/internal/safemath",
+		"golang.org/x/sys/",
+		"golang.org/x/text/transform",
+		"golang.org/x/text/encoding",
+		"golang.org/x/text/encoding/charmap",
+		"golang.org/x/text/encoding/internal",
+		"golang.org/x/text/encoding/internal/identifier",
 	}, dep)
 }
 

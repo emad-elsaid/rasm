@@ -175,6 +175,51 @@ func TestRenderer_RoundBox(t *testing.T) {
 }
 
 func TestRenderer_TextIn(t *testing.T) {
+	t.Run("Backend grapheme fitting", func(t *testing.T) {
+		rd := testFrame(gpu.NewRaster(80, 40))
+
+		rd.measureText = func(_ string, _ int, _ float32, s string) (float32, bool) { return float32(len(s)), true }
+
+		for _, cluster := range []string{"a\u0301", "👨‍👩‍👧‍👦"} {
+			s := cluster + "abcdef"
+			drawn, ell := rd.fitWithEllipsis(s, 5, false)
+			require.True(t, ell)
+			require.Equal(t, "…", drawn)
+			require.Equal(t, len(cluster), rd.tipWrapLen(s, 2))
+		}
+	})
+
+	t.Run("Logical alignment", func(t *testing.T) {
+		r := gpu.NewRaster(200, 40)
+		rd := testFrame(r)
+
+		for _, tc := range []struct {
+			s     string
+			align int
+			right bool
+		}{
+			{"abc", AlignStart, false},
+			{"abc", AlignEnd, true},
+			{"سلام", AlignStart, true},
+			{"سلام", AlignEnd, false},
+		} {
+			r.Clear(0, 0, 200, 40)
+			rd.TextIn(Pixels(0, 0, 200, 40), tc.s, DefaultTheme().Text, tc.align, false)
+
+			count := 0
+
+			for i, p := range r.Pixels() {
+				if p != 0 {
+					require.Equal(t, tc.right, i%200 >= 100)
+
+					count++
+				}
+			}
+
+			require.Positive(t, count)
+		}
+	})
+
 	t.Run("WideMultiline", func(t *testing.T) {
 		rd := testFrame(gpu.NewRaster(8192, 60))
 

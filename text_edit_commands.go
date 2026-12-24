@@ -5,6 +5,7 @@ package rasm
 import (
 	"time"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/textnav"
 	"github.com/emad-elsaid/rasm/textedit"
@@ -53,17 +54,7 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 	switch {
 	case input.KeysymIs(ks, "Left"), input.KeysymIs(ks, "Right"):
-		right := input.KeysymIs(ks, "Right")
-		a, b, selected := te.selection()
-
-		switch {
-		case !selected || shift:
-			te.moveTo(teStep(te, te.Caret, right, ctrl), shift)
-		case right:
-			te.moveTo(b, false)
-		default:
-			te.moveTo(a, false)
-		}
+		moveHorizontal(te, ctx, input.KeysymIs(ks, "Right"), ctrl, shift)
 	case input.KeysymIs(ks, "Home"), input.KeysymIs(ks, "Up"):
 		te.moveTo(0, shift)
 	case input.KeysymIs(ks, "End"), input.KeysymIs(ks, "Down"):
@@ -85,6 +76,35 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	}
 
 	return textedit.Changed
+}
+
+func moveHorizontal(te *TextEdit, ctx *Context, right, word, extend bool) {
+	a, b, selected := te.selection()
+
+	var line *gpu.TextRun
+
+	if ctx != nil && ctx.RD != nil && !word && te.Mask == 0 {
+		line = ctx.RD.TextLayout(te.Text, false)
+	}
+
+	if line != nil && (!selected || extend) {
+		te.moveTo(line.Move(te.Caret, right), extend)
+
+		return
+	}
+
+	if line != nil && line.Caret(a) > line.Caret(b) {
+		a, b = b, a
+	}
+
+	switch {
+	case !selected || extend:
+		te.moveTo(teStep(te, te.Caret, right, word), extend)
+	case right:
+		te.moveTo(b, false)
+	default:
+		te.moveTo(a, false)
+	}
 }
 
 const caretBlink = 530 * time.Millisecond

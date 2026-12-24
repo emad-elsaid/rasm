@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package gpu
+package text
 
 import (
 	"image"
@@ -12,6 +12,8 @@ import (
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 )
+
+const maxScratchBytes = 1 << 20
 
 type glyphRaster struct {
 	buf          sfnt.Buffer
@@ -55,6 +57,33 @@ func (z *glyphRaster) gray(w, h int) *image.Gray {
 	return &z.scratch
 }
 
+func (z *glyphRaster) verticalBounds(g runGlyph) (fixed.Int26_6, fixed.Int26_6) {
+	var cached *[2]fixed.Int26_6
+
+	if g.shape == nil && g.r >= 0 && g.r < rune(len(g.face.vertical)) {
+		cached = &g.face.vertical[g.r]
+		if cached[0] != cached[1] {
+			return cached[0], cached[1]
+		}
+	}
+
+	segments, err := z.segments(g)
+	if err != nil {
+		return 0, 0
+	}
+
+	bounds := segments.Bounds()
+	if g.shape != nil {
+		bounds = bounds.Add(g.shape.offset)
+	}
+
+	if cached != nil {
+		cached[0], cached[1] = bounds.Min.Y, bounds.Max.Y
+	}
+
+	return bounds.Min.Y, bounds.Max.Y
+}
+
 func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 	f := g.face
 	// The CFF interpreter in sfnt.Buffer may retain a reference to the font.
@@ -62,9 +91,17 @@ func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 		z.resetBuffer = true
 	}
 
-	id, err := f.sfnt.GlyphIndex(&z.buf, g.r)
-	if err != nil {
-		return nil, err
+	var id sfnt.GlyphIndex
+
+	if g.shape != nil {
+		id = g.shape.id
+	} else {
+		var err error
+
+		id, err = f.sfnt.GlyphIndex(&z.buf, g.r)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	ppem := f.ppem
@@ -93,7 +130,7 @@ func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 	return segments, nil
 }
 
-func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode TextMode, scale int) bool {
+func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode Mode, scale int) bool {
 	h := g.hintedFont(mode)
 
 	var (
@@ -186,7 +223,7 @@ func (z *glyphRaster) rasterize(path *vector.Rasterizer, size image.Point) {
 	path.Draw(&z.mask, z.mask.Rect, image.Opaque, image.Point{})
 }
 
-func lcdCoverage(dst *image.Gray, mode TextMode) ([]byte, []byte) {
+func lcdCoverage(dst *image.Gray, mode Mode) ([]byte, []byte) {
 	w := dst.Stride / 3
 	mask := make([]byte, len(dst.Pix)/3)
 	lcd := make([]byte, len(mask)*4)
@@ -208,21 +245,4 @@ func lcdCoverage(dst *image.Gray, mode TextMode) ([]byte, []byte) {
 	}
 
 	return mask, lcd
-}
-
-func blendLCD(dst, rgb, alpha uint32, mask []byte) uint32 {
-	if mask[0]|mask[1]|mask[2] == 0 {
-		return dst
-	}
-
-	out := dst & 0xff000000
-
-	for i := range 3 {
-		a := uint32(mask[i])
-		f := alpha * (a + (a >> 7)) >> 8
-
-		out |= blend(dst, rgb, f, false) & (0xff0000 >> (8 * i))
-	}
-
-	return out
 }

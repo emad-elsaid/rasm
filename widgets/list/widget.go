@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -183,7 +184,9 @@ func (m model) Rename(row int, text string) bool {
 func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
 	w := m.List
 	icon := w.ItemIconAt(row)
-	rd.TextIcon(r, w.Items[row], icon, color, rasm.AlignLeft, w.Enabled())
+	caption := w.RowLabel(row)
+	caption.Present(r, w.Items[row], icon, color, rasm.AlignLeft)
+	rasm.DrawTree(caption, rd)
 }
 
 func (m model) RowMarked(row int) bool {
@@ -254,6 +257,7 @@ func (model) RenameEnd() {}
 
 // State handles row geometry, input and drawing for a list or tree.
 type State struct {
+	labels      []*label.Label
 	model       Model
 	marks       marking
 	Striped     bool
@@ -549,8 +553,8 @@ func (w *State) FinishEdit(confirm bool) {
 	}
 }
 
-// Draw clamps the scroll offset and paints the visible rows.
-func (w *State) Draw(rd *rasm.Renderer) {
+// DrawTree clamps the scroll offset and paints the visible rows.
+func (w *State) DrawTree(rd *rasm.Renderer) {
 	owner := w.RowCount.OwnerBase()
 	box := rd.Theme.Box
 
@@ -612,6 +616,23 @@ func (w *State) Draw(rd *rasm.Renderer) {
 			c,
 		)
 	}
+}
+
+// Arrange recycles one caption per visible row plus the header.
+func (w *State) Arrange(rd *rasm.Renderer) {
+	owner := w.RowCount.OwnerBase()
+	count := 2 + max(0, owner.H)/w.RowHeight()
+
+	w.labels = label.Recycle(rd, owner, w.labels, count)
+}
+
+// RowLabel returns the visible row's child, with -1 reserved for the header.
+func (w *State) RowLabel(row int) *label.Label {
+	if row < 0 {
+		return w.labels[0]
+	}
+
+	return w.labels[1+row-w.Scroll]
 }
 
 // CursorAt requests a text cursor during inline renaming.
@@ -842,7 +863,9 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 
 	for k := range ncols {
 		r := rasm.Pixels(xs[k], y, xs[k+1]-xs[k], hh)
-		rd.TextIn(r, w.Headers[k], tc, rasm.AlignLeft, false)
+		caption := w.RowLabel(-1)
+		caption.Plain(r, w.Headers[k], tc, rasm.AlignLeft, rd.Pad())
+		rasm.DrawTree(caption, rd)
 
 		if k != 0 {
 			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)

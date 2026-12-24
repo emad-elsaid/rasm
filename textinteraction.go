@@ -239,10 +239,23 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 
 	h := scalar.IRound(40 * ctx.Scale())
 
-	width := 0
-	for _, label := range labels[first:] {
-		width += scalar.IRound(rd.TextWidth(string(label), false)) + h/2
+	if t.selection.content == nil {
+		t.selection.content = new(overlayLines)
 	}
+
+	content := t.selection.content
+
+	var widths [4]int
+
+	width := 0
+
+	for i, label := range labels[first:] {
+		widths[i] = scalar.IRound(content.line(i).Width(rd, string(label))) + h/2
+
+		width += widths[i]
+	}
+
+	content.trim(len(labels) - first)
 
 	if width > ctx.WinW {
 		return
@@ -263,10 +276,13 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, uicolor.RGBA(colors.Inner))
 
 	for i, label := range labels[first:] {
-		r := Pixels(x, y, scalar.IRound(rd.TextWidth(string(label), false))+h/2, h)
+		r := Pixels(x, y, widths[i], h)
 
 		t.selection.menu[first+i] = r
-		rd.TextInPad(r, string(label), colors.Text, AlignCenter, false, 0)
+
+		line := content.line(i)
+		Arrange(line.Caption.owner, float32(x), float32(y), float32(widths[i]), float32(h), rd)
+		line.Paint(rd, r, string(label), colors.Text, AlignCenter, 0)
 
 		x = r.Max.X
 	}

@@ -313,6 +313,10 @@ func TestFunctionLayout(t *testing.T) {
 			require.NoError(t, err)
 			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
 
+			if strings.HasPrefix(filepath.ToSlash(path), "widgets/") && !strings.HasSuffix(path, "_test.go") {
+				checkTextOwnership(t, files, file)
+			}
+
 			for _, imp := range file.Imports {
 				pkg, err := strconv.Unquote(imp.Path.Value)
 				require.NoError(t, err)
@@ -409,6 +413,42 @@ func rectangleFields(body *ast.StructType) map[string]string {
 	}
 
 	return fields
+}
+
+func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
+	t.Helper()
+
+	switch file.Name.Name {
+	case "label", "text", "textarea", "richtext":
+		return
+	}
+
+	for node := range ast.Preorder(file) {
+		sel, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+
+		switch sel.Sel.Name {
+		case "TextWidth":
+			if name := types.ExprString(sel.X); name == "captions" || name == "label" {
+				continue
+			}
+		case "ContentWidth",
+			"MeasureText",
+			"DrawText",
+			"DrawTextRun",
+			"TextIn",
+			"TextInPad",
+			"TextOut",
+			"TextIcon",
+			"ChoiceTextIcon":
+		default:
+			continue
+		}
+
+		t.Errorf("%s: compose a text widget instead of calling %s", files.Position(sel.Pos()), sel.Sel.Name)
+	}
 }
 
 func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {

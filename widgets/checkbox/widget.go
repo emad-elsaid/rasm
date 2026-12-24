@@ -7,11 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
 	rasm.Base
+	caption captions.Label
 	Boolean
 	rasm.LabelText
 }
@@ -20,6 +22,8 @@ type Checkbox struct {
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText)
+
+	n.caption.InitCaption(&n.Base)
 	n.Configure(value, o)
 
 	if label != "" {
@@ -33,10 +37,15 @@ func New(label string, value bool, o Opt) *Checkbox {
 func (b *Checkbox) Measure(rd *rasm.Renderer) (float32, float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label != "" {
-		w = rd.LayoutUnit() + rd.TextWidth(b.Label, false) + rd.LayoutPad()
+		w = rd.LayoutUnit() + captions.TextWidth(rd, b.Label) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
+}
+
+// Arrange fits the caption to the control.
+func (b *Checkbox) Arrange(rd *rasm.Renderer) {
+	b.caption.Fit(rd)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
@@ -52,7 +61,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	rd.Control(&w).Check(&r, st, check)
 	// The checkbox already reserved space for the label.
-	rd.TextInPad(r, b.Label, w.Text, rasm.AlignLeft, false, 0)
+	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, 0)
 }
 
 // WidgetInfo places the checkbox in the shared toggle drag group.

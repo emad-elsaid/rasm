@@ -2,7 +2,7 @@
 
 // Tests for the text engine.
 
-package gpu
+package text
 
 import (
 	"os"
@@ -15,7 +15,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-func mustPrepare(t *testing.T, fonts *TextResources, text string, size float32) *TextRun {
+func mustPrepare(t *testing.T, fonts *Resources, text string, size float32) *Run {
 	t.Helper()
 
 	run, _ := fonts.PrepareText("", 0, size, text)
@@ -33,8 +33,32 @@ func mustFontBytes(t *testing.T) []byte {
 	return data
 }
 
-func TestNewTextResources(t *testing.T) {
-	first, second := NewTextResources(), NewTextResources()
+func TestResources_LayoutFragment(t *testing.T) {
+	fonts := fontsIn(t.TempDir())
+	line := fonts.Layout("", FontRTL, 24, "ببب")
+
+	for i := range 3 {
+		part := fonts.LayoutFragment("", FontRTL, 24, "ببب", 2*i, 2*i+2)
+		at := 0
+
+		for _, g := range line.layout {
+			if g.shape.cluster != i {
+				continue
+			}
+
+			require.Less(t, at, len(part.layout))
+			require.Equal(t, g.shape.id, part.layout[at].shape.id)
+			require.Zero(t, part.layout[at].shape.cluster)
+
+			at++
+		}
+
+		require.Len(t, part.layout, at)
+	}
+}
+
+func TestNewResources(t *testing.T) {
+	first, second := NewResources(), NewResources()
 	run, width := first.PrepareText("Inter", 0, 16, "Width")
 	require.NotNil(t, run)
 
@@ -62,8 +86,8 @@ func TestNewTextResources(t *testing.T) {
 	require.NotEmpty(t, cached.Glyphs())
 }
 
-func TestTextResources_AddFont(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_AddFont(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("FaceListSynthIsPerFace", func(t *testing.T) {
 		// a bold request: the regular primary is synthesized, the registered bold
@@ -163,8 +187,8 @@ func TestTextResources_AddFont(t *testing.T) {
 	})
 }
 
-func TestTextResources_FontGet(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_FontGet(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("SyntheticBoldSmears", func(t *testing.T) {
 		// the default face has no bold: the slot synthesizes it
@@ -180,7 +204,7 @@ func TestTextResources_FontGet(t *testing.T) {
 		require.NotNil(t, bold)
 
 		// smeared bold covers at least as many pixels as the plain face
-		sum := func(run *TextRun) int {
+		sum := func(run *Run) int {
 			n := 0
 			for _, c := range run.mask {
 				n += int(c)
@@ -204,7 +228,7 @@ func TestTextResources_FontGet(t *testing.T) {
 		require.NotNil(t, plain)
 		require.NotNil(t, ital)
 
-		upper := func(run *TextRun) float64 {
+		upper := func(run *Run) float64 {
 			sum, wsum := 0.0, 0.0
 
 			for y := range run.oy {
@@ -234,8 +258,8 @@ func absInt(v int) int {
 	return v
 }
 
-func TestTextResources_ResolveFonts(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_ResolveFonts(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("ResolveFontsSystemFamily", func(t *testing.T) {
 		dir := t.TempDir()
@@ -300,8 +324,8 @@ func TestTextResources_ResolveFonts(t *testing.T) {
 	})
 }
 
-func TestTextResources_OpenSlot(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_OpenSlot(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("NinthFallbackBeyondLongPrefix", func(t *testing.T) {
 		names := make([]string, 10)
@@ -386,8 +410,8 @@ func TestTextResources_OpenSlot(t *testing.T) {
 	})
 }
 
-func TestTextResources_SourceFace(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_SourceFace(t *testing.T) {
+	fonts := NewResources()
 
 	t.Run("UncachedBacking", func(t *testing.T) {
 		dir := t.TempDir()
@@ -480,7 +504,7 @@ func TestTextResources_SourceFace(t *testing.T) {
 	})
 }
 
-func TestTextResources_InterFont(t *testing.T) {
+func TestResources_InterFont(t *testing.T) {
 	tr := fontsIn(t.TempDir())
 
 	for _, family := range []string{"", " ", ",", " , , ", "Nope, , Inter"} {
@@ -491,10 +515,10 @@ func TestTextResources_InterFont(t *testing.T) {
 }
 
 func TestDefaultFont(t *testing.T) {
-	fonts := NewTextResources()
+	fonts := NewResources()
 
 	t.Run("RenderersShareFontStorage", func(t *testing.T) {
-		other := NewTextResources()
+		other := NewResources()
 		require.Same(t, &fonts.interFont().src[0], &other.interFont().src[0])
 	})
 

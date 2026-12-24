@@ -2,12 +2,65 @@
 package textnav
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
 func TestStrCursorStepNextUTF8(t *testing.T) {
+	t.Run("Indicator parity", func(t *testing.T) {
+		s := "x" + strings.Repeat("🇯🇵", 10000)
+		for _, pos := range []int{len(s) - 8, len(s) - 4, len(s) - 1} {
+			next, _ := StrCursorStepNextUTF8(s, pos)
+			require.Equal(t, len(s), next)
+		}
+	})
+
+	t.Run("Malformed neighbors", func(t *testing.T) {
+		const s = "\xffe\u0301\xff"
+
+		next, _ := StrCursorStepNextUTF8(s, 1)
+		prev, _ := StrCursorStepPrevUTF8(s, 4)
+
+		require.Equal(t, 4, next)
+		require.Equal(t, 1, prev)
+	})
+
+	t.Run("Long clusters", func(t *testing.T) {
+		for _, cluster := range []string{
+			"ب" + strings.Repeat("\u0651", 64),
+			strings.Repeat("👩🏽‍", 18) + "💻",
+			strings.Repeat("क्", 30) + "क",
+			"🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f",
+		} {
+			prefix := strings.Repeat("🇯🇵", 11)
+			s := prefix + cluster + strings.Repeat("漢", 30)
+			start, end := len(prefix), len(prefix)+len(cluster)
+
+			for _, pos := range []int{start + 1, (start + end) / 2, end - 1} {
+				next, _ := StrCursorStepNextUTF8(s, pos)
+				prev, _ := StrCursorStepPrevUTF8(s, pos)
+
+				require.Equal(t, end, next)
+				require.Equal(t, start, prev)
+			}
+		}
+	})
+
+	t.Run("cluster boundaries", func(t *testing.T) {
+		prev, _ := StrCursorStepPrevUTF8("a\x00", 2)
+		require.Equal(t, 1, prev)
+
+		for _, s := range []string{"\r\n", "\u0600a", "🇪🇬", "👩🏽‍💻"} {
+			next, _ := StrCursorStepNextUTF8(s, 0)
+			require.Equal(t, len(s), next, s)
+
+			prev, _ := StrCursorStepPrevUTF8(s, len(s))
+			require.Zero(t, prev, s)
+		}
+	})
+
 	t.Run("CursorStepNextPrev", func(t *testing.T) {
 		s := "héllo" // é is two bytes
 		pos, ok := StrCursorStepNextUTF8(s, 0)
@@ -98,6 +151,21 @@ func TestStrCursorStepUTF8(t *testing.T) {
 }
 
 func TestStrCursorStepBoundsUTF8(t *testing.T) {
+	t.Run("Unicode words", func(t *testing.T) {
+		for _, tc := range []struct{ before, word, after string }{
+			{"سلام،", "عليكم", "!"},
+			{"a", "👩🏽‍💻", "b"},
+			{"", "l’été", " suivant"},
+			{"中", "文", "字"},
+		} {
+			s := tc.before + tc.word + tc.after
+			start, end := StrCursorStepBoundsUTF8(s, len(tc.before)+1)
+			require.Equal(t, tc.word, s[start:end])
+			require.Equal(t, end, StrCursorStepUTF8(s, start, CursorDirNext, CursorJumpDelim, true))
+			require.Equal(t, start, StrCursorStepUTF8(s, end, CursorDirPrev, CursorJumpDelim, true))
+		}
+	})
+
 	t.Run("CursorStepBounds", func(t *testing.T) {
 		start, end := StrCursorStepBoundsUTF8("foo bar baz", 4) // inside "bar"
 		require.Equal(t, 4, start)

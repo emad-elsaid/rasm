@@ -2,7 +2,7 @@
 
 // Font discovery reads family and style tables without loading outlines.
 
-package gpu
+package text
 
 import (
 	"bytes"

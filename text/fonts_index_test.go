@@ -2,7 +2,7 @@
 
 // Tests for the installed-font index and the family lookup.
 
-package gpu
+package text
 
 import (
 	"encoding/binary"
@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func fontsIn(dirs ...string) *TextResources {
-	tr := NewTextResources()
+func fontsIn(dirs ...string) *Resources {
+	tr := NewResources()
 
 	tr.dirs = dirs
 
@@ -124,8 +124,8 @@ func renamedFont(t *testing.T, to string) []byte {
 	return data
 }
 
-func TestTextResources_TextFontDir(t *testing.T) {
-	fonts := NewTextResources()
+func TestResources_TextFontDir(t *testing.T) {
+	fonts := NewResources()
 
 	t.Setenv("RASM_FONT_DIR", "/tmp/rasm-fonts")
 	t.Setenv("HOME", "/home/someone")
@@ -198,7 +198,7 @@ func TestNameUTF8(t *testing.T) {
 	require.Equal(t, "😀", nameUTF8([]byte{0xd8, 0x3d, 0xde, 0}, true))
 }
 
-func TestTextResources_FontIndexReady(t *testing.T) {
+func TestResources_FontIndexReady(t *testing.T) {
 	dir := t.TempDir()
 	data := mustFontBytes(t)
 	writeFont(t, dir, "inter.ttf", data)
@@ -234,7 +234,7 @@ func TestTextResources_FontIndexReady(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestTextResources_FontNamed(t *testing.T) {
+func TestResources_FontNamed(t *testing.T) {
 	t.Run("DeepCollectionWithLongName", func(t *testing.T) {
 		root := t.TempDir()
 		deep := filepath.Join(root, "one", "two", "three", "four", "five")
@@ -311,13 +311,13 @@ func TestTextResources_FontNamed(t *testing.T) {
 	require.Equal(t, FontBold, have)
 }
 
-func fontNamedPathIs(tr *TextResources, family, want string) bool {
+func fontNamedPathIs(tr *Resources, family, want string) bool {
 	path, _, _, ok := tr.fontNamed(family, 0)
 
 	return ok && path == want
 }
 
-func TestTextResources_RescanFonts(t *testing.T) {
+func TestResources_RescanFonts(t *testing.T) {
 	dir := t.TempDir()
 	tr := fontsIn(dir)
 

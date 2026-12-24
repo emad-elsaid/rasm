@@ -236,12 +236,13 @@ func (s *contextDamage) compact() {
 }
 
 type contextFrame struct {
-	callbackDepth    int
-	timerDue         time.Duration
-	arrangeAll       bool
-	reflow           bool
-	configurePending bool
-	hasViewListeners bool
+	callbackDepth     int
+	timerDue          time.Duration
+	arrangeAll        bool
+	reflow            bool
+	configurePending  bool
+	hasViewListeners  bool
+	hasFrameListeners bool
 }
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
@@ -1527,6 +1528,10 @@ func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
 }
 
 func (ctx *Context) mountTree(n *Base) {
+	if n.frame != nil {
+		ctx.hasFrameListeners = true
+	}
+
 	if n.ViewEventsEnabled() {
 		ctx.hasViewListeners = true
 	}
@@ -1816,6 +1821,10 @@ func (ctx *Context) frameTimer() {
 }
 
 func (ctx *Context) frameNodes() []*Base {
+	if !ctx.hasFrameListeners {
+		return nil
+	}
+
 	var (
 		nodes []*Base
 		walk  func(*Base)
@@ -1840,6 +1849,8 @@ func (ctx *Context) frameNodes() []*Base {
 	for _, popup := range ctx.Popups.items {
 		walk(popup)
 	}
+
+	ctx.hasFrameListeners = len(nodes) > 0
 
 	return nodes
 }
@@ -3822,6 +3833,10 @@ func (ctx *Context) viewsCheck() {
 
 // classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
+	if n.Meta.Overhang == 0 {
+		return 3
+	}
+
 	return max(3, int(scalar.Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
 }
 

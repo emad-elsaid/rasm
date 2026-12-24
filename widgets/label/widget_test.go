@@ -3,7 +3,11 @@
 package label
 
 import (
+	"fmt"
+	"sync"
 	"testing"
+
+	"github.com/emad-elsaid/rasm/coretest"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -48,4 +52,52 @@ func TestLabel_Draw(t *testing.T) {
 	}
 
 	require.Positive(t, ink, "an icon-only label draws the icon")
+}
+
+func TestLabel_PaintRotated(t *testing.T) {
+	rd := rasm.NewRenderer()
+	r := coretest.Frame(rd, 120, 200)
+	// a bare draw of the rotated text helper: some white ink lands
+	New("", Opt{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+
+	var lit int
+
+	for _, px := range r.Pixels() {
+		if px != 0 {
+			lit++
+		}
+	}
+
+	require.Positive(t, lit)
+
+	var (
+		wg   sync.WaitGroup
+		bars [8]*Label
+	)
+
+	for g := range bars {
+		bars[g] = New("", Opt{})
+
+		wg.Go(func() {
+			r := gpu.NewRaster(120, 200)
+			rd := rasm.NewRenderer()
+			rd.BeginFrame(r, r.Width(), r.Height())
+			rd.ClipReset(120, 200)
+
+			for i := range 150 {
+				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
+			}
+		})
+	}
+
+	wg.Wait()
+
+	for g, bar := range bars {
+		require.NotEmpty(t, bar.rotCache)
+		require.LessOrEqual(t, len(bar.rotCache), 64)
+
+		for key := range bar.rotCache {
+			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
+		}
+	}
 }

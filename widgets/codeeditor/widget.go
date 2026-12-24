@@ -14,12 +14,14 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 // CodeEditor shares textarea editing, selection, undo and IME behavior.
 type CodeEditor struct {
 	textarea.Textarea
+	hint        *label.Label
 	highlight   func(string) []textarea.TextSpan
 	diagnose    func(string) []Diagnostic
 	complete    func(string, int) []string
@@ -35,6 +37,8 @@ func New(source string, o Opt) *CodeEditor {
 	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
 	rasm.InitBase(w)
 	w.Init(source, textarea.Opt{Opt: o.Opt, Rows: o.Rows, OnChange: o.OnChange})
+
+	w.hint = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.OnChange = w.refresh
 	w.refresh()
@@ -198,9 +202,16 @@ func (w *CodeEditor) Press(e *input.Event) int {
 	return w.Textarea.Press(e)
 }
 
+// Arrange fits the diagnostic to the editor viewport.
+func (w *CodeEditor) Arrange(rd *rasm.Renderer) {
+	w.Textarea.Arrange(rd)
+	w.hint.Fit(rd)
+}
+
 // Draw overlays the selected completion or the diagnostic under the caret.
 func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	w.Textarea.Draw(rd)
+	w.hint.Clear()
 
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
 		return
@@ -215,7 +226,7 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
-	rd.TextOut(float32(w.X+4), rd.TextBaseline(line), msg, [4]uint8{255, 255, 255, 255}, false)
+	w.hint.Plain(line, msg, [4]uint8{255, 255, 255, 255}, rasm.AlignLeft, 4)
 	rd.ClipPop()
 }
 

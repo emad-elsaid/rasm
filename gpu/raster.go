@@ -1095,54 +1095,89 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 		return true
 	}
 
+	flags := r.textFlags(r.fontFlags)
+	fonts := r.TextResources()
+
 	if r.sink != nil {
-		r.streamText(x, y, text, size, rgba)
+		run := fonts.Layout(r.fontFamily, flags, size, text)
+		if run == nil || run.ColorPixels(packedRGB(rgba[0], rgba[1], rgba[2])) == nil {
+			r.streamText(x, y, text, size, rgba)
+		} else {
+			r.DrawTextRun(x, y, run, rgba)
+		}
 
 		return true
 	}
 
-	flags := r.textFlags(r.fontFlags)
+	run, advance := fonts.PrepareText(r.fontFamily, flags, size, text)
 
-	fonts := r.TextResources()
-	if fonts.fontGet(r.fontFamily, flags, size) == nil {
-		return false
+	if run == nil && advance == 0 {
+		_, ok := fonts.MeasureText(r.fontFamily, flags, size, text)
+
+		return ok
 	}
 
-	run, _ := fonts.PrepareText(r.fontFamily, flags, size, text)
-	if run != nil {
-		r.DrawTextRun(x, y, run, rgba)
-	}
+	r.DrawTextRun(x, y, run, rgba)
 
 	return true
 }
 
 // DrawTextRun draws a prepared run at (x, y) using the run's font registry.
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
-	if run == nil || run.font == nil {
+	run = run.Drawable()
+
+	owner, family, flags, size, content := run.Source()
+
+	if owner == nil {
 		return
 	}
 
-	f := run.font
-	flags := r.textFlags(f.flags)
+	original := flags
+
+	flags = r.textFlags(original)
+
+	ink := packedRGB(rgba[0], rgba[1], rgba[2])
+	pixels := run.ColorPixels(ink)
+
+	if pixels == nil && r.sink != nil && run.Contextual() {
+		pixels = run.TintedMask(ink)
+	}
+
+	if pixels != nil {
+		_, w, h, ox, oy, _ := run.Mask()
+		img := &Pixmap{W: w, H: h, PX: pixels}
+		r.DrawImage(
+			floorf(x+0.5)-float32(ox),
+			floorf(y+0.5)-float32(oy),
+			float32(w),
+			float32(h),
+			img,
+			nil,
+			rgba[3],
+			ImageNearest,
+		)
+
+		return
+	}
 
 	if r.sink != nil {
-		if s, ok := r.sink.(textResourceSink); ok && f.owner != r.text {
-			s.SetTextResources(f.owner)
+		if s, ok := r.sink.(textResourceSink); ok && owner != r.text {
+			s.SetTextResources(owner)
 			defer s.SetTextResources(r.TextResources())
 		}
 
-		if f.family != r.fontFamily || flags != r.textFlags(r.fontFlags) {
-			r.sink.Font(f.family, flags)
+		if family != r.fontFamily || flags != r.textFlags(r.fontFlags) {
+			r.sink.Font(family, flags)
 			defer r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
 		}
 
-		r.streamText(x, y, run.text, float32(f.px), rgba)
+		r.streamText(x, y, content, size, rgba)
 
 		return
 	}
 
-	if flags != f.flags {
-		run, _ = f.owner.PrepareText(f.family, flags, float32(f.px), run.text)
+	if flags != original && !run.Contextual() {
+		run, _ = owner.PrepareText(family, flags, size, content)
 	}
 
 	r.drawTextRunKeep(x, y, run, rgba, r.alpha != 0)
@@ -2417,8 +2452,8 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	}
 
 	top, bot := widgetInnerColors(innerTop, innerBottom)
-	segs := arcSegs(rad)
-	outer := roundedPath(x, y, w, h, rad, corners, segs)
+	arcs := r.stream.corners(arcSegs(rad))
+	outer := roundedPath(x, y, w, h, rad, corners, arcs)
 	center := vec2{x + hw, y + hh}
 
 	if hasEmboss {
@@ -2433,7 +2468,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 
 	if outline != nil && outline[3] > 0 && ow > 0 {
 		if w-2*ow > 0 && h-2*ow > 0 {
-			inner := roundedPath(x+ow, y+ow, w-2*ow, h-2*ow, rad-ow, corners, segs)
+			inner := roundedPath(x+ow, y+ow, w-2*ow, h-2*ow, rad-ow, corners, arcs)
 			b := r.takeBatch()
 			b.ribbon(outer, inner, *outline)
 			r.emitBatch(&b)
@@ -2494,9 +2529,9 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
-	segs := arcSegs(max(rad, radi))
-	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
-	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
+	arcs := r.stream.corners(arcSegs(max(rad, radi)))
+	outer := roundedPath(x, y, w, h, rad, p.Corners, arcs)
+	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, arcs)
 
 	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
 		hasInner = false
@@ -2573,9 +2608,12 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
 	cc := p.Inner1
 	ctr := vec2{x + w*0.5, y + h*0.5}
-	cols := make([][4]float32, len(inner))
+
+	var cols [][4]float32
 
 	if p.Inner1 != p.Inner2 {
+		cols = make([][4]float32, len(inner))
+
 		shade := func(q vec2) [4]float32 {
 			var t float32
 
@@ -2591,10 +2629,6 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 		cc = shade(ctr)
 		for i, q := range inner {
 			cols[i] = shade(q)
-		}
-	} else {
-		for i := range cols {
-			cols[i] = p.Inner1
 		}
 	}
 
@@ -2722,7 +2756,7 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 		return
 	}
 
-	path := roundedPath(x, y, w, h, rad, CornerAll, arcSegs(rad))
+	path := roundedPath(x, y, w, h, rad, CornerAll, r.stream.corners(arcSegs(rad)))
 	b := r.takeBatch()
 	b.fan(path, vec2{x + w*0.5, y + h*0.5}, rgba, nil)
 	r.emitBatch(&b)
@@ -3157,30 +3191,34 @@ func (r *Raster) textFlags(flags int) int {
 
 func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, keep bool) {
 	p := paintFrom(keepAlpha(keep), rgba)
-	if run == nil || run.mask == nil || p.a <= 0 || p.a > 256 {
+	mask, mw, mh, ox, oy, ok := run.Mask()
+
+	if !ok || p.a <= 0 || p.a > 256 {
 		return
 	}
 
+	lcd := run.LCDMask()
 	alpha := uint32(p.a)
-	dx := int(floorf(x+0.5)) - run.ox
-	dy := int(floorf(y+0.5)) - run.oy
-	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+run.mw, r.cx0, r.cx1)
+	dx := int(floorf(x+0.5)) - ox
+	dy := int(floorf(y+0.5)) - oy
+	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+mw, r.cx0, r.cx1)
 
-	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+run.mh, r.cy0, r.cy1)
+	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+mh, r.cy0, r.cy1)
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
 
-		midx := (py-dy)*run.mw - dx
+		midx := (py-dy)*mw - dx
+
 		for px := x0; px < x1; px++ {
-			if run.lcd != nil {
+			if lcd != nil {
 				i := 4 * (midx + px)
 
-				row[px] = blendLCD(row[px], p.rgb, alpha, run.lcd[i:i+4])
+				row[px] = blendLCD(row[px], p.rgb, alpha, lcd[i:i+4])
 
 				continue
 			}
 
-			cov := uint32(run.mask[midx+px])
+			cov := uint32(mask[midx+px])
 			if cov == 0 {
 				continue
 			}

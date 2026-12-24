@@ -13,11 +13,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	captions "github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
+	caption, valueCaption *captions.Label
 	Field
 	rasm.HoverIndex
 	Selected bool
@@ -64,6 +66,9 @@ type dragField struct {
 func New(label string, value float64, o Opt) *Number {
 	w := &Number{}
 	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+
+	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.valueCaption = captions.New("", captions.Opt{CaptionOf: &w.Base})
 
 	w.Vmin = -1e30
 	w.Vmax = 1e30
@@ -498,17 +503,25 @@ func (w *Number) Leave() int {
 
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (float32, float32) {
-	tw := rd.TextWidth(w.Display(), false)
+	tw := captions.TextWidth(rd, w.Display())
 	if w.Label != "" {
-		tw += rd.TextWidth(w.Label, false) + rd.TextWidth(": ", false)
+		tw += captions.TextWidth(rd, w.Label) + captions.TextWidth(rd, ": ")
 	}
 
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *Number) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints the numeric field and its editing or display text.
 func (w *Number) Draw(rd *rasm.Renderer) {
 	if w.Edit != nil {
+		w.caption.Clear()
+		w.valueCaption.Clear()
 		w.DrawEditing(rd)
 
 		return
@@ -528,7 +541,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	colors := rd.WidgetState(&rd.Theme.Num, st)
 	rd.Control(&colors).Number(&r, st, w.Corners)
-	rd.TextPair(r, w.Label, w.Display(), colors.Text)
+	captions.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // SetMin sets the lower bound when the field exists.

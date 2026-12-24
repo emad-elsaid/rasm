@@ -29,6 +29,29 @@ func TestTextEdit_Selection(t *testing.T) {
 }
 
 func TestTextEdit_Key(t *testing.T) {
+	t.Run("VisualArabic", func(t *testing.T) {
+		ctx := NewContext(nil)
+		te := NewTextEdit("سلام", false)
+		te.Key(ctx, "", "Right", 0)
+		require.Equal(t, len("سلا"), te.Caret)
+		te.Key(ctx, "", "Left", input.Shift)
+		te.Key(ctx, "", "c", input.Ctrl)
+		require.Equal(t, "م", ctx.Clipboard.Get())
+	})
+
+	t.Run("DeleteGrapheme", func(t *testing.T) {
+		for _, s := range []string{"👍🏽", "🇪🇬", "👩🏽‍💻", "1️⃣", "سَ"} {
+			te := NewTextEdit("a"+s, false)
+			te.Key(nil, "", "BackSpace", 0)
+			require.Equal(t, "a", te.Text)
+
+			te = NewTextEdit(s+"b", false)
+			te.Key(nil, "", "Home", 0)
+			te.Key(nil, "", "Delete", 0)
+			require.Equal(t, "b", te.Text)
+		}
+	})
+
 	t.Run("TextEditKeys", func(t *testing.T) {
 		te := NewTextEdit("abc", false)
 		// Left moves, Shift+Left extends
@@ -96,6 +119,18 @@ func TestTextEdit_Key(t *testing.T) {
 }
 
 func TestTextEdit_Draw(t *testing.T) {
+	t.Run("Arabic composition", func(t *testing.T) {
+		rd := testFrame(gpu.NewRaster(240, 32))
+		te := NewTextEdit("سلام", false)
+
+		te.Ime.Text = "ي"
+		te.Ime.Cursor = len(te.Ime.Text)
+
+		rect := Pixels(0, 0, 240, 32)
+		te.Draw(rd, &rect, DefaultTheme().Text)
+		require.Equal(t, rd.Pad(), te.Ime.CaretX)
+	})
+
 	r := gpu.NewRaster(80, 24)
 	te := NewTextEdit("", false)
 	rect := Pixels(0, 0, 80, 24)
