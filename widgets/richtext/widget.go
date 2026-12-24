@@ -563,7 +563,7 @@ func (w *Richtext) uniformText(p *layout) bool {
 
 	style := p.style(w.runs[0])
 	for _, run := range w.runs[1:] {
-		if p.style(run) != style {
+		if run.Code != w.runs[0].Code || p.style(run) != style {
 			return false
 		}
 	}

@@ -450,12 +450,9 @@ blending. It draws lines as 1px quads and points as fans with 12 to 64 sides.
 It clips clears with a scissor, caches textures by `Pixmap.Key` and draws
 textured meshes through `Sink.Mesh`.
 
-For nonzero text modes, including the default `gpu.TextSnap`, WebGL uploads
-text masks from `TextResources.PrepareText`. With zero text-mode flags, WebGL uses
-`fillText` on an offscreen Canvas2D canvas and uploads the result as a texture.
-The browser's glyph shapes and advances can differ from the software raster.
-The text callback is unavailable if WebGL can't create this path or you set
-`NoText`. Native backends instead use the per-glyph atlas `frame.GlyphAtlas`
+WebGL uploads text masks from `TextResources.PrepareText` in every text mode,
+including mode zero. Set `NoText` to turn off the text callback.
+Native backends can use the per-glyph atlas `frame.GlyphAtlas`
 in `gpu/backends/internal/frame`.
 
 WebGL caches images by `Pixmap.Key`, dimensions, format, and filtering mode.

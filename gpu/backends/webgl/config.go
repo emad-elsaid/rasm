@@ -38,8 +38,7 @@ type Config struct {
 	// a full-frame stream needs; set it only for partial-update streams.
 	PreserveDrawingBuffer bool
 
-	// NoText disables the Canvas2D text fallback, so the text path is
-	// false and the Text callback stays nil.
+	// NoText disables the text callback.
 	NoText bool
 
 	// MaxTextures bounds each image, mesh and text cache; zero uses 256.

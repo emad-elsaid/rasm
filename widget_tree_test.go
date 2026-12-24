@@ -15,6 +15,37 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type scaleTree struct {
+	rasm.Base
+	before, after float32
+}
+
+func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
+	w.before = rd.TextScale
+	rasm.DrawKids(w, rd)
+
+	w.after = rd.TextScale
+}
+
+func TestDrawTreeIn(t *testing.T) {
+	parent, child := &scaleTree{}, &scaleTree{}
+	rasm.InitBase(parent)
+	rasm.InitBase(child)
+	parent.Add(child)
+
+	parent.FontScale = 2
+
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(gpu.NewRaster(80, 48), 80, 48)
+
+	rd.TextScale = 3
+	rasm.DrawTree(parent, rd)
+	require.InDelta(t, 2, parent.before, 0)
+	require.InDelta(t, 1, child.before, 0)
+	require.InDelta(t, 2, parent.after, 0)
+	require.InDelta(t, 3, rd.TextScale, 0)
+}
+
 func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	t.Helper()
 

@@ -363,6 +363,36 @@ func TestTextarea_Ime(t *testing.T) {
 }
 
 func TestDeleteSurrounding(t *testing.T) {
+	t.Run("caret inside a grapheme", func(t *testing.T) {
+		ctx, n, _ := imeRig(t, "ae\u0301b")
+		ctx.FocusNode(n)
+		SetCaret(n, 2)
+		require.False(t, ctx.IME.DeleteSurrounding(1, 0))
+		require.Equal(t, "ae\u0301b", Text(n))
+		require.True(t, ctx.IME.DeleteSurrounding(1, 2))
+		require.Equal(t, "ab", Text(n))
+	})
+
+	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
+		t.Run(cluster, func(t *testing.T) {
+			value := "a" + cluster + "b"
+			ctx, n, _ := imeRig(t, value)
+			ctx.FocusNode(n)
+			SetCaret(n, 1+len(cluster))
+			require.False(t, ctx.IME.DeleteSurrounding(len(cluster)-1, 0))
+			require.Equal(t, value, Text(n))
+			require.True(t, ctx.IME.DeleteSurrounding(len(cluster), 0))
+			require.Equal(t, "ab", Text(n))
+
+			require.True(t, ctx.History.Undo())
+			require.Equal(t, value, Text(n))
+
+			SetCaret(n, 1)
+			require.True(t, ctx.IME.DeleteSurrounding(0, len(cluster)))
+			require.Equal(t, "ab", Text(n))
+		})
+	}
+
 	t.Run("unfocused selection", func(t *testing.T) {
 		_, n, _ := imeRig(t, "abc")
 		SetCaret(n, 2)
@@ -381,6 +411,8 @@ func TestDeleteSurrounding(t *testing.T) {
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", Text(n))
 		require.Equal(t, 2, Caret(n))
+		require.True(t, ctx.History.Undo())
+		require.Equal(t, "abcdef", Text(n))
 	})
 
 	t.Run("ImeTextareaDeleteSurroundingIgnoresSelection", func(t *testing.T) {

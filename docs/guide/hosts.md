@@ -510,8 +510,7 @@ visibility, focus, screen size, and scale.
 The browser host tries WebGL first, then software `ImageData`. `RASM_GPU=webgl`
 forces WebGL and `RASM_GPU=software` keeps the deterministic Canvas2D path.
 Both paths use the same canvas sizing, device pixel ratio, cursor, and clipboard behavior.
-WebGL text uses the Canvas2D fallback, so glyph shapes can differ from the
-software raster. Use `RASM_GPU=software` for pixel comparisons. See
+WebGL and the software raster use the same Go fonts and text layout. See
 [WebGL](/guide/renderers#webgl).
 
 ### Documentation player

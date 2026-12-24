@@ -7,6 +7,7 @@ package text
 
 import (
 	"encoding/binary"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -19,6 +20,36 @@ import (
 
 func TestRun_Mask(t *testing.T) {
 	fonts := fontsIn(t.TempDir())
+
+	t.Run("bitmap bearings and overhang", func(t *testing.T) {
+		data, err := os.ReadFile("testdata/Bitmap.ttf")
+		require.NoError(t, err)
+		require.NoError(t, fonts.AddFont("Bitmap", 0, data))
+
+		line := fonts.Layout("Bitmap", 0, 109, "👨‍👩‍👧‍👦")
+		require.Len(t, line.layout, 1)
+
+		line.layout[0].shape.offset = fixed.P(-48, -42)
+
+		_, w, h, ox, oy, ok := line.Mask()
+		require.True(t, ok)
+		require.GreaterOrEqual(t, ox, 48)
+		require.GreaterOrEqual(t, oy, 101+42)
+		require.GreaterOrEqual(t, w-ox, 136-48)
+		require.GreaterOrEqual(t, h, 128)
+
+		var ink image.Rectangle
+
+		for i, pixel := range line.ColorPixels(0) {
+			if pixel>>24 != 0 {
+				x, y := i%w-ox, i/w-oy
+
+				ink = ink.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+
+		require.Equal(t, image.Rect(7, 4, 128, 124).Sub(image.Pt(48, 143)), ink)
+	})
 
 	t.Run("Script fixtures", func(t *testing.T) {
 		for _, tc := range []struct{ name, file, s string }{

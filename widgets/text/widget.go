@@ -428,9 +428,14 @@ func (v *Editing) DeleteSurrounding(before, after int) bool {
 
 	e := v.Edit
 
-	return text.DeleteSurrounding(e.Text, e.Caret, &e.Anchor, before, after, func(key string) bool {
-		return v.Edit == e && ctx.Focus == v.owner && ctx.Key("", key, 0) != 0
-	})
+	start, end := text.SurroundingRange(e.Text, e.Caret, before, after)
+	if start == end {
+		return false
+	}
+
+	e.Anchor, e.Caret = start, end
+
+	return ctx.Key("", "Delete", 0) != 0
 }
 
 // HandleKey supplies the focused field's clipboard and layout to its editor.

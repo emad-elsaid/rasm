@@ -35,6 +35,9 @@ type Run struct {
 	mask       []byte
 	lcd        []byte
 	color      []uint32
+	pixels     []uint32
+	pixelID    *byte
+	tint       bool
 	dynamic    bool
 	contextual bool
 	ink        uint32
@@ -94,7 +97,7 @@ func (key layoutKey) cost(e *Run) int64 {
 	}
 
 	if key.context != nil {
-		cost += int64(unsafe.Sizeof(Run{})) + int64(len(e.mask)+len(e.lcd)+4*len(e.color))
+		cost += int64(unsafe.Sizeof(Run{})) + e.maskBytes()
 	}
 
 	return int64(unsafe.Sizeof(Run{})) + e.font.backingBytes() + int64(len(e.text)) + cost
@@ -396,36 +399,56 @@ func (e *Run) ColorPixels(ink uint32) []uint32 {
 
 	e.prepare()
 
-	if e.dynamic {
-		e.mu.Lock()
-		defer e.mu.Unlock()
-
-		if e.ink != ink {
-			next := Run{font: e.font, layout: e.layout, advance: e.advance, ink: ink}
-			next.build()
-
-			e.ink, e.color = ink, next.color
-		}
-	}
-
-	if e.color == nil {
+	if !e.dynamic && e.color == nil {
 		return nil
 	}
 
-	pixels := e.color
-	for i, v := range e.mask {
-		if v == 0 {
-			continue
-		}
-
-		if &pixels[0] == &e.color[0] {
-			pixels = slices.Clone(pixels)
-		}
-
-		pixels[i] = over(premultiply(ink, uint32(v)), pixels[i])
-	}
+	pixels, _ := e.ImagePixels(ink)
 
 	return pixels
+}
+
+// ImagePixels returns immutable ARGB pixels and their identity for color or contextual draws.
+func (e *Run) ImagePixels(ink uint32) ([]uint32, *byte) {
+	if e == nil || !e.contextual && (len(e.layout) == 0 || e.layout[0].shape == nil) {
+		return nil, nil
+	}
+
+	e.prepare()
+
+	if e.mask == nil || !e.contextual && !e.dynamic && e.color == nil {
+		return nil, nil
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.pixelID != nil && (e.ink == ink || !e.dynamic && !e.tint) {
+		return e.pixels, e.pixelID
+	}
+
+	if e.dynamic && e.ink != ink {
+		next := Run{font: e.font, layout: e.layout, advance: e.advance, ink: ink}
+		next.build()
+
+		e.color = next.color
+	}
+
+	pixels := e.color
+	if e.tint {
+		pixels = make([]uint32, len(e.mask))
+		copy(pixels, e.color)
+
+		for i, v := range e.mask {
+			if v != 0 {
+				pixels[i] = over(premultiply(ink, uint32(v)), pixels[i])
+			}
+		}
+	}
+
+	e.ink, e.pixels, e.pixelID = ink, pixels, new(byte)
+
+	return pixels, e.pixelID
 }
 
 // Drawable keeps contextual masks in the resource budget rather than the document.
@@ -445,21 +468,6 @@ func (e *Run) Drawable() *Run {
 	run.prepare()
 
 	return cache.put(key, run, key.cost(run))
-}
-
-// TintedMask expands coverage for sinks that cannot replay contextual shaping.
-func (e *Run) TintedMask(ink uint32) []uint32 {
-	mask, _, _, _, _, ok := e.Mask()
-	if !ok {
-		return nil
-	}
-
-	pixels := make([]uint32, len(mask))
-	for i, v := range mask {
-		pixels[i] = premultiply(ink, uint32(v))
-	}
-
-	return pixels
 }
 
 // LCDMask returns read-only RGBA coverage for RGB stripes, or nil for grayscale runs.
@@ -519,9 +527,18 @@ func (e *Run) prepare() {
 	e.built.Do(func() {
 		if e.advance > 0 {
 			e.build()
-			e.charge(int64(len(e.mask) + len(e.lcd) + 4*len(e.color)))
+			e.charge(e.maskBytes())
 		}
 	})
+}
+
+func (e *Run) maskBytes() int64 {
+	n := len(e.mask) + len(e.lcd) + 4*len(e.color)
+	if e.tint {
+		n += 4 * len(e.mask)
+	}
+
+	return int64(n)
 }
 
 type cell struct {
@@ -828,15 +845,27 @@ func (e *Run) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
 
 	below := s.height - s.ascent
 
+	pad = 2 + s.px/4
+
+	right := int(e.advance) + pad
+
 	for _, g := range e.layout {
+		if g.shape != nil && g.face.shape.bitmap {
+			box := bitmapBounds(g, g.dot(0, 0))
+
+			pad = max(pad, -box.Min.X)
+			right = max(right, box.Max.X)
+			above = max(above, -box.Min.Y)
+			below = max(below, box.Max.Y)
+		}
+
 		top, bottom := raster.verticalBounds(g)
 
 		above = max(above, ceil26(-top))
 		below = max(below, ceil26(bottom))
 	}
 
-	pad = 2 + s.px/4 // bearings / italic overhang
-	mw = int(e.advance) + pad*2
+	mw = right + pad
 	mh = above + below + 1
 
 	return pad, above, mw, mh
@@ -856,6 +885,15 @@ func (e *Run) build() {
 
 	defer raster.release(&e.font.owner.rasters)
 
+	var colors *colorLayer
+
+	if len(e.layout) > 0 && e.layout[0].shape != nil {
+		colors = &colorLayer{ink: e.ink}
+
+		s.owner.shapeMu.Lock()
+		defer s.owner.shapeMu.Unlock()
+	}
+
 	pad, above, mw, mh := e.metrics(raster)
 	if s.flags&FontShadow != 0 {
 		pad, above = pad+1, above+1
@@ -874,15 +912,6 @@ func (e *Run) build() {
 	}
 
 	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
-
-	var colors *colorLayer
-
-	if len(e.layout) > 0 && e.layout[0].shape != nil {
-		colors = &colorLayer{ink: e.ink}
-
-		s.owner.shapeMu.Lock()
-		defer s.owner.shapeMu.Unlock()
-	}
 
 	for _, g := range e.layout {
 		dot := g.dot(pad, above)
@@ -947,13 +976,18 @@ func (e *Run) finishMask(dst *image.Gray, pad, above, mw, mh int, mode Mode) {
 	}
 
 	for _, c := range mask {
-		if c != 0 || e.color != nil {
+		if c != 0 {
+			e.tint = e.contextual || e.color != nil
 			e.mask = mask
-			e.mw, e.mh = mw, mh
-			e.ox, e.oy = pad, above
 
-			return
+			break
 		}
+	}
+
+	if e.color != nil || e.mask != nil {
+		e.mask = mask
+		e.mw, e.mh = mw, mh
+		e.ox, e.oy = pad, above
 	}
 }
 

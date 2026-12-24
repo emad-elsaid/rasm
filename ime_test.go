@@ -6,6 +6,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -197,19 +198,31 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		ctx.Root.Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
+		require.Equal(t, "a", field.Text)
 		require.Same(t, &next.Base, ctx.Focus)
 		require.Equal(t, "safe", next.Edit.Text)
 	})
 
-	t.Run("grapheme window", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, text.New("", "ae\u0301b", text.Opt{}))
-		ctx.FocusNode(n)
+	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
+		t.Run(cluster, func(t *testing.T) {
+			value := "a" + cluster + "b"
+			ctx, n, _ := imeRig(t, text.New("", value, text.Opt{}))
+			ctx.FocusNode(n)
 
-		n.Edit.Caret = len("ae\u0301")
+			n.Edit.Caret = 1 + len(cluster)
+			require.False(t, ctx.IME.DeleteSurrounding(len(cluster)-1, 0))
+			require.Equal(t, value, n.Edit.Text)
+			require.True(t, ctx.IME.DeleteSurrounding(len(cluster), 0))
+			require.Equal(t, "ab", n.Edit.Text)
+			ctx.Key("", "z", input.Ctrl)
+			require.Equal(t, value, n.Edit.Text)
 
-		require.True(t, ctx.IME.DeleteSurrounding(len("e\u0301"), 0))
-		require.Equal(t, "ab", n.Edit.Text)
-	})
+			n.Edit.Caret = 1
+
+			require.True(t, ctx.IME.DeleteSurrounding(0, len(cluster)))
+			require.Equal(t, "ab", n.Edit.Text)
+		})
+	}
 
 	t.Run("ImeDeleteSurroundingTextField", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, text.New("", "abcdef", text.Opt{}))
@@ -222,6 +235,8 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", n.Edit.Text, "two bytes before, one after")
 		require.Equal(t, 2, n.Edit.Caret)
+		ctx.Key("", "z", input.Ctrl)
+		require.Equal(t, "abcdef", n.Edit.Text)
 
 		// the window is clamped to rune starts: no half rune is deleted
 		ctx, n, _ = imeRig(t, text.New("", "aあい", text.Opt{}))

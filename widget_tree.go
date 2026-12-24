@@ -72,11 +72,19 @@ func drawTreeIn(n *Base, rd *Renderer) {
 	}
 
 	parent := rd.painting
+	scale := rd.TextScale
 
 	rd.painting = n
+	rd.TextScale = 1
+
+	if n.FontScale > 0 {
+		rd.TextScale = n.FontScale
+	}
 
 	defer func() {
+		rd.TextScale = scale
 		rd.painting = parent
+
 		if n.visuals != nil {
 			full := NodeRect(n).In(rd.Clip)
 			n.visuals.finish(full || rd.Ctx != nil && rd.Ctx.FullDirty)
@@ -93,17 +101,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 	if c, ok := n.Widget.(Drawer); ok {
 		rd.traceDraw(n)
 
-		scale := rd.TextScale
-
-		rd.TextScale = 1
-
-		if n.FontScale > 0 {
-			rd.TextScale = n.FontScale
-		}
-
 		c.Draw(rd)
-
-		rd.TextScale = scale
 	}
 
 	DrawKids(n, rd)

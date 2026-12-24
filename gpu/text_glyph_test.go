@@ -11,6 +11,29 @@ import (
 )
 
 func TestRaster_DrawTextRun(t *testing.T) {
+	t.Run("immutable contextual images", func(t *testing.T) {
+		fonts := NewTextResources()
+		run := fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4)
+		r := NewRaster(64, 48)
+
+		var images []Pixmap
+
+		r.AttachSink(&FuncSink{ImageFunc: func(_, _, _, _ float32, img *Pixmap, _ *[4]float32, _ float32, _ int) {
+			images = append(images, *img)
+		}})
+
+		for _, red := range []float32{1, 1, 0} {
+			r.DrawTextRun(10, 32, run, [4]float32{red, 0, 1, 1})
+		}
+
+		require.Len(t, images, 3)
+		require.NotZero(t, images[0].Key)
+		require.Same(t, images[0].Key.buffer, images[1].Key.buffer)
+		require.Same(t, &images[0].PX[0], &images[1].PX[0])
+		require.NotSame(t, images[0].Key.buffer, images[2].Key.buffer)
+		require.NotEqual(t, images[0].PX, images[2].PX)
+	})
+
 	t.Run("Joined Arabic fragment", func(t *testing.T) {
 		fonts := NewTextResources()
 		joined := fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4)

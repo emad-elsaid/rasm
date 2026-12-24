@@ -411,44 +411,21 @@ func Step(s string, pos int, next, word bool) int {
 	return StrCursorStepUTF8(s, pos, dir, jump, true)
 }
 
-// DeleteSurrounding applies the IME byte window through the editor's normal key path.
-func DeleteSurrounding(s string, caret int, anchor *int, before, after int, key func(string) bool) bool {
+// SurroundingRange returns the whole graphemes within an IME byte window.
+func SurroundingRange(s string, caret, before, after int) (start, end int) {
 	caret = cursorClampPos(s, caret)
+	start = caret - min(caret, max(0, before))
+	end = caret + min(len(s)-caret, max(0, after))
 
-	a := caret - min(caret, max(before, 0))
-	b := caret + min(len(s)-caret, max(after, 0))
-
-	*anchor = -1
-
-	changed := false
-
-	for pos := caret; pos > a; {
-		pos = Step(s, pos, false, false)
-		if pos < a {
-			break
-		}
-
-		if !key("BackSpace") {
-			return changed
-		}
-
-		changed = true
+	if start > 0 {
+		start, _ = graphemeEdge(s, start-1, true)
 	}
 
-	for pos := caret; pos < b; {
-		pos = Step(s, pos, true, false)
-		if pos > b {
-			break
-		}
-
-		if !key("Delete") {
-			return changed
-		}
-
-		changed = true
+	if end < len(s) {
+		end, _ = graphemeEdge(s, end+1, false)
 	}
 
-	return changed
+	return start, max(start, end)
 }
 
 // Selection orders an anchor and caret, reporting whether they span any text.

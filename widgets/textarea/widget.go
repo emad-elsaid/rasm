@@ -362,9 +362,14 @@ func (w *Textarea) DeleteSurrounding(before, after int) bool {
 
 	t := taSync(rasm.RendererOf(w), w)
 
-	return text.DeleteSurrounding(t.text, t.caret, &t.anchor, before, after, func(key string) bool {
-		return ctx.Focus == &w.Base && ctx.Key("", key, 0) != 0
-	})
+	start, end := text.SurroundingRange(t.text, t.caret, before, after)
+	if start == end {
+		return false
+	}
+
+	t.anchor, t.caret = start, end
+
+	return ctx.Key("", "Delete", 0) != 0
 }
 
 // Caret returns the caret's byte offset.

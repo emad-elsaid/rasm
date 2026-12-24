@@ -392,6 +392,23 @@ func TestRichtext_SetRuns(t *testing.T) {
 }
 
 func TestRichtext_Draw(t *testing.T) {
+	t.Run("inline code in monospace", func(t *testing.T) {
+		w := New([]Run{{Text: "plain "}, {Text: "é"}}, Opt{})
+		ctx, r := render(t, w, 120)
+		ctx.SetFont("monospace")
+
+		_, err := ctx.Render(r, 120, 160, true)
+		require.NoError(t, err)
+
+		before := slices.Clone(r.Pixels())
+
+		w.SetRuns([]Run{{Text: "plain "}, {Text: "é", Code: true}})
+
+		_, err = ctx.Render(r, 120, 160, true)
+		require.NoError(t, err)
+		require.False(t, slices.Equal(before, r.Pixels()))
+	})
+
 	for _, tc := range []struct {
 		name  string
 		style Run

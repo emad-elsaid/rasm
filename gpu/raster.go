@@ -1136,35 +1136,33 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
 	run = run.Drawable()
 
-	owner, family, flags, size, content := run.Source()
+	owner, family, original, size, content := run.Source()
 
 	if owner == nil {
 		return
 	}
 
-	original := flags
-
-	flags = r.textFlags(original)
-
+	flags := r.textFlags(original)
 	ink := packedRGB(rgba[0], rgba[1], rgba[2])
-	pixels := run.ColorPixels(ink)
 
-	if pixels == nil && r.sink != nil && run.Contextual() {
-		pixels = run.TintedMask(ink)
+	var (
+		pixels []uint32
+		id     *byte
+	)
+
+	if r.sink == nil {
+		pixels = run.ColorPixels(ink)
+	} else {
+		pixels, id = run.ImagePixels(ink)
 	}
 
 	if pixels != nil {
 		_, w, h, ox, oy, _ := run.Mask()
-		img := &Pixmap{W: w, H: h, PX: pixels}
+		img := &Pixmap{W: w, H: h, PX: pixels, Key: PixmapKey{buffer: id}}
 		r.DrawImage(
 			floorf(x+0.5)-float32(ox),
 			floorf(y+0.5)-float32(oy),
-			float32(w),
-			float32(h),
-			img,
-			nil,
-			rgba[3],
-			ImageNearest,
+			float32(w), float32(h), img, nil, rgba[3], ImageNearest,
 		)
 
 		return

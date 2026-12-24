@@ -27,6 +27,23 @@ func premultiply(rgb, a uint32) uint32 {
 	return out
 }
 
+func bitmapBounds(g runGlyph, dot fixed.Point26_6) image.Rectangle {
+	f := g.face.shape.face
+	ext, ok := f.GlyphExtents(font.GID(g.shape.id))
+
+	if !ok || ext.Width <= 0 || ext.Height >= 0 {
+		return image.Rectangle{}
+	}
+
+	scale := flt26(g.face.ppem) / float32(f.Upem())
+	x := dot.X.Round() + int(math.Round(float64(ext.XBearing*scale)))
+	y := dot.Y.Round() - int(math.Round(float64(ext.YBearing*scale)))
+	w := max(1, int(math.Round(float64(ext.Width*scale))))
+	h := max(1, int(math.Round(float64(-ext.Height*scale))))
+
+	return image.Rect(x, y, x+w, y+h)
+}
+
 func (l *colorLayer) draw(z *glyphRaster, g runGlyph, dot fixed.Point26_6, w, h int) bool {
 	f := g.face.shape.face
 	id := font.GID(g.shape.id)
@@ -60,14 +77,12 @@ func (l *colorLayer) draw(z *glyphRaster, g runGlyph, dot fixed.Point26_6, w, h 
 		l.pixels = make([]uint32, w*h)
 	}
 
-	height := g.face.ppem.Round()
-	width := max(1, g.adv.Round())
-	left, top := dot.X.Round(), dot.Y.Round()-height*4/5
-	area := image.Rect(left, top, left+width, top+height).Intersect(image.Rect(0, 0, w, h))
+	box := bitmapBounds(g, dot)
+	area := box.Intersect(image.Rect(0, 0, w, h))
 
 	for y := area.Min.Y; y < area.Max.Y; y++ {
 		for x := area.Min.X; x < area.Max.X; x++ {
-			sx, sy := (x-left)*bm.Width/width, (y-top)*bm.Height/height
+			sx, sy := (x-box.Min.X)*bm.Width/box.Dx(), (y-box.Min.Y)*bm.Height/box.Dy()
 			r, g, b, a := img.At(sx, sy).RGBA()
 
 			at := y*w + x
