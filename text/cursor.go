@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package textnav
+package text
 
 import (
 	"strings"
@@ -394,4 +394,68 @@ func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
 	}
 
 	return start, end
+}
+
+// Step advances by one grapheme or word.
+func Step(s string, pos int, next, word bool) int {
+	dir := CursorDirPrev
+	if next {
+		dir = CursorDirNext
+	}
+
+	jump := CursorJumpNone
+	if word {
+		jump = CursorJumpDelim
+	}
+
+	return StrCursorStepUTF8(s, pos, dir, jump, true)
+}
+
+// DeleteSurrounding applies the IME byte window through the editor's normal key path.
+func DeleteSurrounding(s string, caret int, anchor *int, before, after int, key func(string) bool) bool {
+	caret = cursorClampPos(s, caret)
+
+	a := caret - min(caret, max(before, 0))
+	b := caret + min(len(s)-caret, max(after, 0))
+
+	*anchor = -1
+
+	changed := false
+
+	for pos := caret; pos > a; {
+		pos = Step(s, pos, false, false)
+		if pos < a {
+			break
+		}
+
+		if !key("BackSpace") {
+			return changed
+		}
+
+		changed = true
+	}
+
+	for pos := caret; pos < b; {
+		pos = Step(s, pos, true, false)
+		if pos > b {
+			break
+		}
+
+		if !key("Delete") {
+			return changed
+		}
+
+		changed = true
+	}
+
+	return changed
+}
+
+// Selection orders an anchor and caret, reporting whether they span any text.
+func Selection(anchor, caret int) (start, end int, ok bool) {
+	if anchor < 0 || anchor == caret {
+		return 0, 0, false
+	}
+
+	return min(anchor, caret), max(anchor, caret), true
 }

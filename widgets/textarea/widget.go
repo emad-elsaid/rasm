@@ -9,12 +9,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/widgets/label"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/textnav"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // TextSpan styles a byte range of text.
@@ -53,7 +55,7 @@ type textareaData struct {
 	maxH                       float32    // CSS max-height of a growing field (0: none)
 	measureW                   int        // a width to measure the natural height at (0: the node's own)
 	spans                      []TextSpan
-	ime                        rasm.ImeComp // the IME composition at the caret
+	ime                        text.Composition // the IME composition at the caret
 }
 
 // Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
@@ -150,7 +152,7 @@ func (w *Textarea) SetValueString(s string) {
 }
 
 // Ime returns the live composition at the caret.
-func (w *Textarea) Ime() *rasm.ImeComp {
+func (w *Textarea) Ime() *text.Composition {
 	return &w.ime
 }
 
@@ -351,46 +353,18 @@ func DeleteSurrounding(n *Textarea, before, after int) bool {
 	return n.DeleteSurrounding(before, after)
 }
 
-// DeleteSurrounding deletes whole runes around the caret through the key path.
+// DeleteSurrounding deletes whole graphemes around the caret through the key path.
 func (w *Textarea) DeleteSurrounding(before, after int) bool {
-	t := taSync(rasm.RendererOf(w), w)
 	ctx := w.Ctx()
-
-	if ctx == nil {
+	if ctx == nil || ctx.Focus != &w.Base {
 		return false
 	}
 
-	a, b := taRuneWindow(t.text, t.caret, before, after)
-	nb := utf8.RuneCountInString(t.text[a:t.caret])
-	na := utf8.RuneCountInString(t.text[t.caret:b])
+	t := taSync(rasm.RendererOf(w), w)
 
-	t.anchor = -1 // surrounding deletion ignores the selection
-
-	for range nb {
-		ctx.Key("", "BackSpace", 0)
-	}
-
-	for range na {
-		ctx.Key("", "Delete", 0)
-	}
-
-	return nb+na > 0
-}
-
-// taRuneWindow clamps a caret's before/after byte window to rune starts.
-func taRuneWindow(s string, caret, before, after int) (a, b int) {
-	caret = scalar.ClampI(caret, 0, len(s))
-
-	a, b = max(0, caret-before), min(len(s), caret+after)
-	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
-		a++
-	}
-
-	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
-		b--
-	}
-
-	return a, b
+	return text.DeleteSurrounding(t.text, t.caret, &t.anchor, before, after, func(key string) bool {
+		return ctx.Focus == &w.Base && ctx.Key("", key, 0) != 0
+	})
 }
 
 // Caret returns the caret's byte offset.
@@ -558,7 +532,7 @@ func (w *Textarea) Dbl(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 	offset, line := taOffsetAt(rd, w, e.X, e.Y)
-	a, b := textnav.StrCursorStepBoundsUTF8(t.text, offset)
+	a, b := text.StrCursorStepBoundsUTF8(t.text, offset)
 
 	taMove(t, a, -1, false)
 	taMove(t, b, line, true)
@@ -755,16 +729,8 @@ func (w *Textarea) Measure(rd *rasm.Renderer) (float32, float32) {
 
 func (w *Textarea) selection() (start, end int, ok bool) {
 	t := taSync(rasm.RendererOf(w), w)
-	if t.anchor < 0 || t.anchor == t.caret {
-		return 0, 0, false
-	}
 
-	start, end = t.anchor, t.caret
-	if start > end {
-		start, end = end, start
-	}
-
-	return start, end, true
+	return text.Selection(t.anchor, t.caret)
 }
 
 // SetSelection selects text between two byte offsets.
@@ -1017,7 +983,7 @@ func taPaintLine(rd *rasm.Renderer, x, base float32, text string, ink *[4]float3
 
 		taTextF(rd, x, base, text, c, layout)
 	case ink == nil:
-		rd.TextOut(x, base, text, def, false)
+		rasm.DrawTextAt(rd, x, base, text, def, false)
 	default:
 		taTextF(rd, x, base, text, *ink, nil)
 	}
@@ -1048,7 +1014,7 @@ func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *
 	}
 
 	taDrawLineSpans(rd, nil, content, spans, a, x, *line, def)
-	c.Underline(rd, content, at-a, x, float32(line.Max.Y), def)
+	label.Underline(c, rd, content, at-a, x, float32(line.Max.Y), def)
 }
 
 func taDrawState(n *Textarea, focused bool) int {
@@ -1088,17 +1054,7 @@ func (w *Textarea) selectionGeometry(rd *rasm.Renderer, selected bool) {
 }
 
 func taStep(t *textareaData, pos int, next, word bool) int {
-	dir := textnav.CursorDirPrev
-	if next {
-		dir = textnav.CursorDirNext
-	}
-
-	jump := textnav.CursorJumpNone
-	if word {
-		jump = textnav.CursorJumpDelim
-	}
-
-	return textnav.StrCursorStepUTF8(t.text, pos, dir, jump, true)
+	return text.Step(t.text, pos, next, word)
 }
 
 func taHorizontal(rd *rasm.Renderer, n *Textarea, right, ctrl, shift bool) {

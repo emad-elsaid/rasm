@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 type track struct {
@@ -26,7 +26,7 @@ type gridAxis struct {
 
 // Frame lays out children using pack, grid, or place
 type Frame struct {
-	caption     *captions.Label
+	caption     *label.Label
 	NoPropagate bool
 	rasm.Base
 	rasm.Background
@@ -461,7 +461,7 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 
 	width, height := max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, n) != 0 {
-		width = max(width, captions.TextWidth(rd, n.Text)+2*rd.LayoutUnit())
+		width = max(width, label.TextWidth(rd, n.Text)+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -470,7 +470,7 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 // Arrange applies each child's geometry manager inside the frame insets.
 func (n *Frame) Arrange(rd *rasm.Renderer) {
 	if frameHeaderH(rd, n) != 0 && n.caption == nil {
-		n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
+		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	}
 
 	l, t, r, b := frameInsets(rd, n)

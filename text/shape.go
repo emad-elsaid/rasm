@@ -40,7 +40,6 @@ type paragraph struct {
 	slot   *fontSlot
 	script *runScript
 	faces  map[*font.Face]*fontFace
-	arabic *fontFace
 }
 
 func needsShape(rs []rune, flags int) bool {
@@ -86,31 +85,6 @@ func shapingFace(f *fontFace) *font.Face {
 	return f.shape.face
 }
 
-func pickFace(p *paragraph, r rune) *fontFace {
-	s := p.slot
-	arabicMark := r >= 0x064b && r <= 0x065f || r == 0x0670
-
-	if (unicode.Is(unicode.Arabic, r) || arabicMark) && !hasGlyph(s.primary, r) {
-		for _, f := range s.fallbacks {
-			if hasGlyph(f, r) {
-				return f
-			}
-		}
-
-		if p.arabic == nil {
-			src := &fontSource{reg: s.owner.arabicFont()}
-
-			p.arabic = s.owner.sourceFace(src, s.px, s.flags&(FontBold|FontItalic))
-		}
-
-		if p.arabic != nil && hasGlyph(p.arabic, r) {
-			return p.arabic
-		}
-	}
-
-	return s.pick(r, p.script, false)
-}
-
 func (p *paragraph) ResolveFace(_ rune) *font.Face {
 	return shapingFace(p.slot.primary)
 }
@@ -119,13 +93,7 @@ func (p *paragraph) clusterFace(rs []rune) *font.Face {
 	r := rs[0]
 	emoji := r >= 0x1f1e6 && r <= 0x1faff || slices.Contains(rs, rune(0xfe0f)) || slices.Contains(rs, rune(0x20e3))
 
-	var f *fontFace
-
-	if emoji && !slices.Contains(rs, rune(0xfe0e)) {
-		f = p.slot.pick(r, p.script, true)
-	} else {
-		f = pickFace(p, r)
-	}
+	f := p.slot.pick(r, p.script, emoji && !slices.Contains(rs, rune(0xfe0e)))
 
 	if len(rs) > 1 && !coversCluster(f, rs) {
 		f = p.fallbackCluster(f, rs)
@@ -153,7 +121,7 @@ func (p *paragraph) fallbackCluster(f *fontFace, rs []rune) *fontFace {
 			continue
 		}
 
-		if candidate := pickFace(p, r); candidate != f && coversCluster(candidate, rs) {
+		if candidate := p.slot.pick(r, p.script, false); candidate != f && coversCluster(candidate, rs) {
 			return candidate
 		}
 	}

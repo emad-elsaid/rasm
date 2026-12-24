@@ -32,7 +32,7 @@ type performance struct {
 	slowOnly           bool
 	metric             *dropdown.Dropdown
 	minimum            *number.Number
-	chart              *timeline
+	chart              *frameChart
 	rows               *table.Table[*frameSample]
 	summary            *label.Label
 }
@@ -89,16 +89,16 @@ func (s *frameSample) cell(col int) string {
 	return strconv.FormatInt(v, 10)
 }
 
-type timeline struct {
+type frameChart struct {
 	rasm.Base
 	p *performance
 }
 
-func (t *timeline) Measure(rd *rasm.Renderer) (float32, float32) {
+func (t *frameChart) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 20 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
-func (t *timeline) Press(e *input.Event) int {
+func (t *frameChart) Press(e *input.Event) int {
 	p := t.p
 	j := e.Lx * max(40, len(p.samples)) / max(1, t.W)
 
@@ -112,7 +112,7 @@ func (t *timeline) Press(e *input.Event) int {
 	return 1
 }
 
-func (t *timeline) Draw(rd *rasm.Renderer) {
+func (t *frameChart) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(t.X, t.Y, t.W, t.H)
 	defer rd.ClipPop()
 

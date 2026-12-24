@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
 // DragPhase identifies a stage of a drag over a window.
@@ -33,7 +33,7 @@ const (
 // dragState is the drag currently over one of our windows.
 type dragState struct {
 	win   *Window
-	offer *wl.DataOffer
+	offer *client.DataOffer
 	mime  string
 	x, y  float64
 }

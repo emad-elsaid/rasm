@@ -41,7 +41,7 @@ func insertText(view objc.ID, _ objc.SEL, s objc.ID, replacement textRange) {
 			selectReplacement(w.editor(), replacement)
 		}
 
-		w.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: text(plainString(s))})
+		w.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: goString(plainString(s))})
 		w.ctx.IME.Event(rasm.ImeCompositionEnd, nil)
 
 		w.marked, w.selected = textRange{}, textRange{}
@@ -55,7 +55,7 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 	}
 
 	s := plainString(value)
-	composite := text(s)
+	composite := goString(s)
 
 	if composite == "" {
 		w.ctx.IME.Event(rasm.ImeCompositionEnd, nil)

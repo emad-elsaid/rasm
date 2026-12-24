@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,14 +27,14 @@ func TestHostState_NextWait(t *testing.T) {
 
 			h.windows = []*Window{win}
 
-			b := &wl.Buffer{}
+			b := &client.Buffer{}
 
 			if dma {
 				win.gpu = true
-				win.dma = &dmabufSet{ready: true, w: 16, h: 16, busy: []bool{true}, bufs: []*wl.Buffer{b}}
+				win.dma = &dmabufSet{ready: true, w: 16, h: 16, busy: []bool{true}, bufs: []*client.Buffer{b}}
 			} else {
 				for i := range win.bufs {
-					win.bufs[i] = Buf{buffer: &wl.Buffer{}, busy: true, w: 16, h: 16}
+					win.bufs[i] = Buf{buffer: &client.Buffer{}, busy: true, w: 16, h: 16}
 				}
 
 				win.bufs[0].buffer = b

@@ -10,7 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
-	tl "github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 )
 
 type request struct {
@@ -80,7 +80,7 @@ type network struct {
 	filter         string
 	errorsOnly     bool
 	rows           *list.List
-	chart          *tl.Timeline
+	chart          *timeline.Timeline
 	origin         time.Time
 	info, detail   *label.Label
 }
@@ -123,9 +123,9 @@ func (n *network) updateChart() {
 
 	end := time.Microsecond.Seconds()
 
-	events := make([]tl.Event, len(n.shown))
+	events := make([]timeline.Event, len(n.shown))
 	for j, r := range n.shown {
-		e := tl.Event{
+		e := timeline.Event{
 			Start:    r.started.Sub(origin).Seconds(),
 			Duration: r.elapsed.Seconds(),
 			Track:    j,

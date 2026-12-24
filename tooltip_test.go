@@ -57,7 +57,7 @@ func TestTooltipRect(t *testing.T) {
 		ctx.tip.x, ctx.tip.y = node.X+5, node.Y+5
 
 		rd := CtxRenderer(ctx)
-		w, h := rd.tooltipText(ctx, nil)
+		w, h := tooltipText(rd, ctx, nil)
 		require.Greater(t, h, rd.LineHeight())
 		require.Greater(t, len(ctx.tip.content.root.Kids), 1)
 
@@ -86,7 +86,7 @@ func TestTooltipRect(t *testing.T) {
 
 		// a newline adds the 0.3 line spacer after the first paragraph
 		node.Desc = "one\ntwo"
-		_, h = rd.tooltipText(ctx, nil)
+		_, h = tooltipText(rd, ctx, nil)
 		require.InDelta(t, 2*rd.LineHeight()+rd.LineHeight()*tipSpacer, h, 0.01)
 	})
 

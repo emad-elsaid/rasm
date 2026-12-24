@@ -5,9 +5,10 @@ package rasm
 import (
 	"image"
 
-	uicolor "github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // textInteraction coordinates the focused editor, its overlays and platform services.
@@ -63,12 +64,12 @@ func (t *textInteraction) key(ctx *Context, text, key string, mods int) (int, bo
 	return 0, false
 }
 
-func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
+func (t *textInteraction) run(ctx *Context, n *Base, a text.Action) {
 	if n != ctx.Focus || !textMenuTarget(n) {
 		return
 	}
 
-	if a == editPaste {
+	if a == text.Paste {
 		if text := ctx.Clipboard.Get(); text != "" && n == ctx.Focus {
 			ctx.Key(text, "Paste", 0)
 		}
@@ -77,11 +78,19 @@ func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 	}
 
 	mods := input.Ctrl
-	if a == editDelete {
+	if a == text.Delete {
 		mods = 0
 	}
 
-	ctx.Key("", a.key(), mods)
+	ctx.Key("", a.Key(), mods)
+}
+
+func textMenuTarget(n *Base) bool {
+	if n == nil || !n.Enabled() || !n.Has(CapTextInput|CapMultilineInput) {
+		return false
+	}
+
+	return !n.Has(CapNoIme) || activeEdit(n) != nil
 }
 
 func (t *textInteraction) ownsMenu(n *Base) bool {
@@ -121,26 +130,27 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 	undo, redo := ctx.History.Depth()
 	selected := false
 
-	if te := activeEdit(n); te != nil {
-		_, _, selected = te.selection()
-		undo, redo = te.Undo.Depth()
-	} else if editor, ok := n.Widget.(interface{ HasSelection() bool }); ok {
+	if editor, ok := n.Widget.(interface{ EditDepth() (int, int) }); ok {
+		undo, redo = editor.EditDepth()
+	}
+
+	if editor, ok := n.Widget.(interface{ HasSelection() bool }); ok {
 		selected = editor.HasSelection()
 	}
 
-	item := func(a editAction, enabled bool) MenuItem {
+	item := func(a text.Action, enabled bool) MenuItem {
 		return MenuItem{
-			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: scalar.Btoi(enabled),
+			Text: string(a), Shortcut: a.Shortcut(), Checked: -1, Enabled: scalar.Btoi(enabled),
 			Fn: func(any) { t.run(ctx, n, a) },
 		}
 	}
 
 	return []MenuItem{
-		item(editUndo, undo > 0), item(editRedo, redo > 0),
+		item(text.Undo, undo > 0), item(text.Redo, redo > 0),
 		{Text: "-"},
-		item(editCut, selected), item(editCopy, selected), item(editPaste, true), item(editDelete, selected),
+		item(text.Cut, selected), item(text.Copy, selected), item(text.Paste, true), item(text.Delete, selected),
 		{Text: "-"},
-		item(editSelectAll, true),
+		item(text.SelectAll, true),
 	}
 }
 
@@ -186,50 +196,46 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 
 	c := imeComp(s.owner)
 
-	s.handles = [2]image.Rectangle{}
 	s.menu = [4]image.Rectangle{}
+
+	r := max(4, scalar.IRound(9*ctx.Scale()))
+	caret := s.Place(c, r, ctx.WinW, ctx.WinH)
 
 	if !c.CaretValid {
 		return
 	}
 
-	caret := Pixels(c.CaretX, c.CaretY, 1, c.CaretH)
-	selected := c.anchor.Dy() > 0
-	caretFirst := caret.Min.Y < c.anchor.Min.Y || caret.Min.Y == c.anchor.Min.Y && caret.Min.X < c.anchor.Min.X
+	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
+		if p.Dy() == 0 || ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != s.owner {
+			s.Bounds[i] = image.Rectangle{}
 
-	r := max(4, scalar.IRound(9*ctx.Scale()))
-	for i, p := range [2]image.Rectangle{caret, c.anchor} {
-		if p.Dy() == 0 || ctx.hitAll(p.Min.X, p.Min.Y+p.Dy()/2) != s.owner {
 			continue
 		}
 
-		x, y := p.Min.X, p.Max.Y
-
-		if selected {
-			if (i == 0) == caretFirst {
-				x -= r
-			} else {
-				x += r
-			}
-		}
-
-		x = scalar.ClampI(x, r, ctx.WinW-r)
-		y = min(y, ctx.WinH-2*r)
-		s.handles[i] = Pixels(x-r, y, 2*r, 2*r)
-
+		box := s.Bounds[i]
 		color := rd.Theme.Cursor
 		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, r/5)), float32(p.Dy()), color)
-		rd.RoundBox(float32(x-r), float32(y), float32(2*r), float32(2*r), float32(r), CnrAll, uicolor.RGBA(color))
+		rd.RoundBox(
+			float32(box.Min.X),
+			float32(box.Min.Y),
+			float32(box.Dx()),
+			float32(box.Dy()),
+			float32(r),
+			CnrAll,
+			colors.RGBA(color),
+		)
 	}
 
+	selected := c.Anchor.Dy() > 0
 	menu := ctx.touch.State == TouchIdle || s.action != 0
-	if (selected || s.held) && s.handles[0].Dx() > 0 && menu {
-		t.drawMenu(ctx, rd, caret, c.anchor)
+
+	if (selected || s.held) && s.Bounds[0].Dx() > 0 && menu {
+		t.drawMenu(ctx, rd, caret, c.Anchor)
 	}
 }
 
 func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor image.Rectangle) {
-	labels := touchActions()
+	labels := text.TouchActions()
 	first := 0
 
 	if anchor.Dy() == 0 {
@@ -272,8 +278,8 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 		return
 	}
 
-	colors := rd.Theme.MenuBack
-	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, uicolor.RGBA(colors.Inner))
+	palette := rd.Theme.MenuBack
+	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, colors.RGBA(palette.Inner))
 
 	for i, label := range labels[first:] {
 		r := Pixels(x, y, widths[i], h)
@@ -282,7 +288,7 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 
 		line := content.line(i)
 		Arrange(line.Caption.owner, float32(x), float32(y), float32(widths[i]), float32(h), rd)
-		line.Paint(rd, r, string(label), colors.Text, AlignCenter, 0)
+		line.Paint(rd, r, string(label), palette.Text, AlignCenter, 0)
 
 		x = r.Max.X
 	}
@@ -306,42 +312,13 @@ func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
 		}
 	}
 
-	if s.action == 0 && !t.hitHandle(ctx, x, y) {
+	if s.action == 0 && !s.Hit(imeComp(s.owner), x, y, scalar.IRound(22*ctx.Scale())) {
 		t.hide(ctx)
 
 		return false
 	}
 
 	return true
-}
-
-func (t *textInteraction) hitHandle(ctx *Context, x, y int) bool {
-	s := &t.selection
-	c := imeComp(s.owner)
-	best := scalar.IRound(22 * ctx.Scale())
-
-	best *= best
-
-	hit := false
-
-	for i, r := range s.handles {
-		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
-			continue
-		}
-
-		dx, dy := r.Min.X+r.Dx()/2-x, r.Min.Y+r.Dy()/2-y
-		if d := dx*dx + dy*dy; d <= best {
-			hit, best = true, d
-			s.reverse, s.collapsed = i == 1, c.anchor.Dy() == 0
-			s.dx, s.dy = c.CaretX-x, c.CaretY+c.CaretH/2-y
-
-			if s.reverse {
-				s.dx, s.dy = c.anchor.Min.X-x, c.anchor.Min.Y+c.anchor.Dy()/2-y
-			}
-		}
-	}
-
-	return hit
 }
 
 func (t *textInteraction) move(ctx *Context, c *touchContact) int {
@@ -358,16 +335,21 @@ func (t *textInteraction) move(ctx *Context, c *touchContact) int {
 			return 0
 		}
 
-		if s.reverse {
+		if s.Reverse {
 			editor.ReverseSelection()
 
-			s.reverse = false
+			s.Reverse = false
 		}
 
-		e := ctx.makeEvent(n, scalar.IRound(c.x)+s.dx, scalar.IRound(c.y)+s.dy, input.FromTouch|input.Button1)
+		e := ctx.makeEvent(
+			n,
+			scalar.IRound(c.x)+s.Offset.X,
+			scalar.IRound(c.y)+s.Offset.Y,
+			input.FromTouch|input.Button1,
+		)
 		editor.Drag(&e)
 
-		if s.collapsed {
+		if s.Collapsed {
 			editor.CollapseSelection()
 		}
 
@@ -389,11 +371,11 @@ func (t *textInteraction) end(ctx *Context, c *touchContact, up bool) {
 		return
 	}
 
-	action := touchActions()[s.action-1]
+	action := text.TouchActions()[s.action-1]
 	n := s.owner
 	t.run(ctx, n, action)
 
-	if action == editSelectAll && ctx.Focus == n {
+	if action == text.SelectAll && ctx.Focus == n {
 		t.show(ctx)
 	}
 }

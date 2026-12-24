@@ -121,8 +121,8 @@ linters:
         source: 'color\.NRGBAModel\.Convert\(c\)\.\(color\.NRGBA\)'
         linters: [forcetypeassert]
       # Wayland signed fields use the same 32 bits on the wire.
-      - path: '^host/wayland/(protocol|(layershell|seat|textinput)_wayland)\.go$'
-        source: 'int32\(wl\.Uint32\(data\[|u32\(uint32\(v\)\)|writeIDs\((ls, 2, uint32\(z\)|t, 6, uint32\(x\))'
+      - path: '^host/wayland/(protocol|(layershell|textinput)_wayland)\.go$'
+        source: 'u32\(uint32\(v\)\)|writeIDs\((ls, 2, uint32\(z\)|t, 6, uint32\(x\))'
         text: '^G115: integer overflow conversion (int32 -> uint32|uint32 -> int32)'
         linters: [gosec]
       - path: '^cmd/docsexamples/main\.go$'

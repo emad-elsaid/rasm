@@ -12,13 +12,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
 	rasm.Base
-	caption, valueCaption *captions.Label
+	caption, valueCaption *label.Label
 	rasm.LabelText
 	min, max, step              float64
 	low, high                   float64
@@ -29,14 +29,14 @@ type RangeSlider struct {
 }
 
 // New clamps and orders the initial endpoints without notifying listeners.
-func New(label string, low, high float64, o Opt) *RangeSlider {
+func New(title string, low, high float64, o Opt) *RangeSlider {
 	w := &RangeSlider{}
 	rasm.InitBase(w, &w.LabelText)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
-	w.valueCaption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
-	w.SetLabel(label)
+	w.SetLabel(title)
 
 	if span := o.Max - o.Min; span > 0 && !math.IsInf(span, 0) {
 		w.min, w.max = o.Min, o.Max
@@ -281,7 +281,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	value := w.Display()
 	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	r.Max.X -= int(captions.TextWidth(rd, value)) + 2*rd.Pad()
+	r.Max.X -= int(label.TextWidth(rd, value)) + 2*rd.Pad()
 	if r.Dx() > 0 {
 		w.caption.Plain(r, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
 	}

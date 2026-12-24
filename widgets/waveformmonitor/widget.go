@@ -9,12 +9,12 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scope"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.Base
 	traces []scope.Trace
 }
@@ -29,7 +29,7 @@ func New(frame image.Image, o Opt) *WaveformMonitor {
 	w := &WaveformMonitor{traces: make([]scope.Trace, channels)}
 	rasm.InitBase(w)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetImage(frame)
 

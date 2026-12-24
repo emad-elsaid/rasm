@@ -9,13 +9,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
-	labels []*captions.Label
+	labels []*label.Label
 	rasm.Base
 	menu.Choice
 	rasm.HoverIndex
@@ -69,7 +69,7 @@ func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
 		var widest float32
 
 		if n.Label != "" {
-			widest = captions.TextWidth(rd, n.Label)
+			widest = label.TextWidth(rd, n.Label)
 		}
 
 		for i := range labels {
@@ -123,7 +123,7 @@ func (n *Enum) Leave() int {
 
 // Arrange assigns a caption to the title and each segment.
 func (n *Enum) Arrange(rd *rasm.Renderer) {
-	n.labels = captions.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+	n.labels = label.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.
@@ -241,7 +241,7 @@ func (n *Enum) A11yDo(item, action int) int {
 
 func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
 	if n.Label != "" && !n.Vertical {
-		return captions.TextWidth(rd, n.Label) + 2*rd.LayoutPad()
+		return label.TextWidth(rd, n.Label) + 2*rd.LayoutPad()
 	}
 
 	return 0
@@ -260,7 +260,7 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 		return rd.LayoutUnit()
 	}
 
-	return captions.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
+	return label.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
 }
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {

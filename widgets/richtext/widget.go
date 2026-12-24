@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/textnav"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // Run styles a contiguous piece of text; newlines are explicit paragraph breaks.
@@ -671,9 +671,9 @@ func (w *Richtext) alignStyles() {
 		stop := max(start, end)
 
 		if stop > start && stop < len(w.text) {
-			prev, _ := textnav.StrCursorStepPrevUTF8(w.text, stop)
+			prev, _ := text.StrCursorStepPrevUTF8(w.text, stop)
 
-			stop, _ = textnav.StrCursorStepNextUTF8(w.text, prev)
+			stop, _ = text.StrCursorStepNextUTF8(w.text, prev)
 		}
 
 		w.runs[i].Text = w.text[start:stop]
@@ -681,18 +681,18 @@ func (w *Richtext) alignStyles() {
 	}
 }
 
-func wordEnd(text string, start int) int {
-	if text[start] == ' ' || text[start] == '\t' {
-		next, _ := textnav.StrCursorStepNextUTF8(text, start)
+func wordEnd(content string, start int) int {
+	if content[start] == ' ' || content[start] == '\t' {
+		next, _ := text.StrCursorStepNextUTF8(content, start)
 
 		return next
 	}
 
-	if n := strings.IndexAny(text[start:], " \t\n"); n >= 0 {
+	if n := strings.IndexAny(content[start:], " \t\n"); n >= 0 {
 		return start + n
 	}
 
-	return len(text)
+	return len(content)
 }
 
 func (p *layout) style(r Run) fragment {
@@ -727,7 +727,7 @@ func (p *layout) finish(row *line, next int) {
 	*row = line{start: next, end: next, size: p.size}
 }
 
-func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragment) {
+func (p *layout) place(rd *rasm.Renderer, row *line, content string, word []fragment) {
 	var width float32
 
 	for _, f := range word {
@@ -741,15 +741,15 @@ func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragmen
 
 	for _, f := range word {
 		if limit > 0 && row.width == 0 && f.width > limit &&
-			strings.IndexFunc(text[f.start:f.end], func(r rune) bool { return r >= 128 }) >= 0 {
-			f = p.wrapFragment(rd, row, f, text)
-			f.width = f.measure(rd, text, f.end)
+			strings.IndexFunc(content[f.start:f.end], func(r rune) bool { return r >= 128 }) >= 0 {
+			f = p.wrapFragment(rd, row, f, content)
+			f.width = f.measure(rd, content, f.end)
 		}
 
 		for f.start < f.end {
 			part := f
 			if limit > 0 && row.width+f.width > limit {
-				part.end = f.fit(rd, text, limit-row.width)
+				part.end = f.fit(rd, content, limit-row.width)
 				if part.end == part.start && row.width > 0 {
 					p.finish(row, part.start)
 
@@ -757,10 +757,10 @@ func (p *layout) place(rd *rasm.Renderer, row *line, text string, word []fragmen
 				}
 
 				if part.end == part.start {
-					part.end, _ = textnav.StrCursorStepNextUTF8(text[:f.end], f.start)
+					part.end, _ = text.StrCursorStepNextUTF8(content[:f.end], f.start)
 				}
 
-				part.width = part.measure(rd, text, part.end)
+				part.width = part.measure(rd, content, part.end)
 			}
 
 			part.x = row.width
@@ -799,22 +799,22 @@ func (f fragment) measure(rd *rasm.Renderer, text string, end int) float32 {
 }
 
 // fit searches successively larger prefixes to bound work on long unbroken words.
-func (f fragment) fit(rd *rasm.Renderer, text string, available float32) int {
+func (f fragment) fit(rd *rasm.Renderer, content string, available float32) int {
 	var stops []int
 
 	for pos := f.start; pos < f.end; {
-		pos, _ = textnav.StrCursorStepNextUTF8(text[:f.end], pos)
+		pos, _ = text.StrCursorStepNextUTF8(content[:f.end], pos)
 		stops = append(stops, pos)
 
 		n := len(stops)
 
-		if n&(n-1) == 0 && f.measure(rd, text, pos) > available {
+		if n&(n-1) == 0 && f.measure(rd, content, pos) > available {
 			break
 		}
 	}
 
 	i := sort.Search(len(stops), func(i int) bool {
-		return f.measure(rd, text, stops[i]) > available
+		return f.measure(rd, content, stops[i]) > available
 	})
 	if i == 0 {
 		return f.start

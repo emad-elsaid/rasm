@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +19,6 @@ func TestNewRenderer(t *testing.T) {
 	rd := NewRenderer()
 	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
-	require.Equal(t, -1, rd.Underline)
 	require.Nil(t, rd.R)
 }
 
@@ -161,7 +162,7 @@ func testFrame(r *gpu.Raster) *Renderer {
 }
 
 // ImeCompOf exposes the widget's composition state to external tests.
-func ImeCompOf(n *Base) *ImeComp {
+func ImeCompOf(n *Base) *text.Composition {
 	return imeComp(n)
 }
 
@@ -174,7 +175,7 @@ func TestRenderer_RoundBox(t *testing.T) {
 	require.NotZero(t, pixel(r, 10, 24)&0x00FFFFFF)
 }
 
-func TestRenderer_TextIn(t *testing.T) {
+func TestDrawText(t *testing.T) {
 	t.Run("Backend grapheme fitting", func(t *testing.T) {
 		rd := testFrame(gpu.NewRaster(80, 40))
 
@@ -182,10 +183,10 @@ func TestRenderer_TextIn(t *testing.T) {
 
 		for _, cluster := range []string{"a\u0301", "👨‍👩‍👧‍👦"} {
 			s := cluster + "abcdef"
-			drawn, ell := rd.fitWithEllipsis(s, 5, false)
+			drawn, ell := fitWithEllipsis(rd, s, 5, false)
 			require.True(t, ell)
 			require.Equal(t, "…", drawn)
-			require.Equal(t, len(cluster), rd.tipWrapLen(s, 2))
+			require.Equal(t, len(cluster), tipWrapLen(rd, s, 2))
 		}
 	})
 
@@ -204,7 +205,7 @@ func TestRenderer_TextIn(t *testing.T) {
 			{"سلام", AlignEnd, false},
 		} {
 			r.Clear(0, 0, 200, 40)
-			rd.TextIn(Pixels(0, 0, 200, 40), tc.s, DefaultTheme().Text, tc.align, false)
+			DrawText(rd, Pixels(0, 0, 200, 40), tc.s, DefaultTheme().Text, tc.align, false)
 
 			count := 0
 
@@ -224,7 +225,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		rd := testFrame(gpu.NewRaster(8192, 60))
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		got := rd.TextIn(Pixels(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
+		got := DrawText(rd, Pixels(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -235,7 +236,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := Pixels(0, 0, 80, 24)
-		drawn := rd.TextIn(rect, full, DefaultTheme().Text, AlignLeft, false)
+		drawn := DrawText(rd, rect, full, DefaultTheme().Text, AlignLeft, false)
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -244,7 +245,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
 		rd := testFrame(r)
 
-		w := rd.TextIn(Pixels(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
+		w := DrawText(rd, Pixels(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

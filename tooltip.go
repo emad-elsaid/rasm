@@ -2,7 +2,12 @@
 
 package rasm
 
-import "image"
+import (
+	"image"
+	"strings"
+
+	"github.com/emad-elsaid/rasm/text"
+)
 
 type tooltip struct {
 	content *overlayLines
@@ -66,7 +71,7 @@ func TooltipRect(ctx *Context) image.Rectangle {
 	}
 
 	rd := CtxRenderer(ctx)
-	textW, textH := rd.tooltipText(ctx, nil)
+	textW, textH := tooltipText(rd, ctx, nil)
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	width := int(textW + padX + 0.5)
@@ -99,4 +104,117 @@ func (t *tooltip) description() string {
 	}
 
 	return t.node.Desc
+}
+
+// tipWrapLen prefers line breaks and keeps whole graphemes together.
+func tipWrapLen(rd *Renderer, s string, maxw float32) int {
+	if rd.TextWidth(s, false) <= maxw {
+		return len(s)
+	}
+
+	if rd.measureText == nil {
+		for end := range rd.TextLayout(s, false).Wrap(maxw) {
+			return end
+		}
+
+		return len(s)
+	}
+
+	end, brk := fitMeasured(rd, s, maxw, false)
+	if brk > 0 {
+		return brk
+	}
+
+	if end == 0 {
+		end, _ = text.StrCursorStepNextUTF8(s, 0)
+	}
+
+	return end
+}
+
+func tooltipValueColor(rd *Renderer) [4]uint8 {
+	var value [4]uint8
+
+	for i := range 3 {
+		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
+			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
+	}
+
+	value[3] = 255
+
+	return value
+}
+
+// tooltipText measures wrapped text and draws it when r is provided.
+func tooltipText(rd *Renderer, ctx *Context, r *image.Rectangle) (width, height float32) {
+	if ctx.tip.content == nil {
+		ctx.tip.content = new(overlayLines)
+	}
+
+	content := ctx.tip.content
+	index := 0
+	s := ctx.tip.description()
+	direction := rd.TextDirection
+
+	defer func() { rd.TextDirection = direction }()
+
+	h := rd.LineHeight()
+	padX, padY := h*tipPaddingX, h*tipPaddingY
+	wrap := max(h, min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-padX))
+
+	color := rd.Theme.Tooltip.Text
+
+	para := 0
+	for p := range strings.SplitSeq(s, "\n") {
+		if para == 1 {
+			height += h * tipSpacer
+
+			color = tooltipValueColor(rd)
+		}
+
+		para++
+
+		rd.TextDirection = direction
+
+		if run := rd.TextLayout(p, false); run != nil {
+			rd.TextDirection = run.Direction()
+		}
+
+		for {
+			n := tipWrapLen(rd, p, wrap)
+
+			line := content.line(index)
+			index++
+
+			width = max(width, line.Width(rd, p[:n]))
+
+			if r != nil {
+				y := float32(r.Min.Y) + 0.5*padY + height
+				lr := Pixels(r.Min.X, int(y), r.Dx(), int(h))
+
+				line.tooltip(rd, lr, p[:n], color, padX)
+			}
+
+			height += h
+
+			p = strings.TrimLeft(p[n:], " ")
+			if len(p) == 0 {
+				break
+			}
+		}
+	}
+
+	content.trim(index)
+
+	return width, height
+}
+
+func drawTooltip(rd *Renderer, ctx *Context) {
+	if !ctx.tip.shown || ctx.tip.node == nil || ctx.tip.node.Desc == "" {
+		return
+	}
+
+	r := ctx.tip.rect
+	rd.WidgetTooltipBack(r)
+	tooltipText(rd, ctx, &r)
 }

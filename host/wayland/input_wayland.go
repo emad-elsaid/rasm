@@ -5,7 +5,7 @@
 package wayland
 
 import (
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
 const (
@@ -25,36 +25,36 @@ const (
 
 // dataDevice is wl_data_device with server-created offers handled by id.
 type dataDevice struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h *hostState
 }
 
 func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {
 	case 0: // data_offer(new_id)
-		id := wl.Uint32(data[0:])
-		offer := &wl.DataOffer{}
+		id := client.Uint32(data[0:])
+		offer := &client.DataOffer{}
 		offer.SetContext(d.Context())
 		offer.SetID(id)
 
 		d.h.offers[id] = offer
-		offer.SetOfferHandler(func(e wl.DataOfferOfferEvent) {
+		offer.SetOfferHandler(func(e client.DataOfferOfferEvent) {
 			d.h.post(func() { d.h.acceptMime(offer, e.MimeType) })
 		})
 		d.h.post(func() { d.h.attachOffer(offer) })
 
 	case 1: // enter(serial, surface, x, y, id)
-		serial := wl.Uint32(data[0:])
-		s := d.h.surfaceByID(wl.Uint32(data[4:]))
-		x, y := wl.Fixed(data[8:]), wl.Fixed(data[12:])
-		offer := d.h.offers[wl.Uint32(data[16:])]
+		serial := client.Uint32(data[0:])
+		s := d.h.surfaceByID(client.Uint32(data[4:]))
+		x, y := client.Fixed(data[8:]), client.Fixed(data[12:])
+		offer := d.h.offers[client.Uint32(data[16:])]
 		d.h.post(func() { d.h.dragEnter(d.h.findWindow(s), offer, serial, x, y) })
 
 	case 2: // leave
 		d.h.post(func() { d.h.dragLeave() })
 
 	case 3: // motion(time, x, y)
-		x, y := wl.Fixed(data[4:]), wl.Fixed(data[8:])
+		x, y := client.Fixed(data[4:]), client.Fixed(data[8:])
 
 		d.h.post(func() { d.h.dragMotion(x, y) })
 
@@ -62,9 +62,9 @@ func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 		d.h.post(func() { d.h.dragDrop() })
 
 	case 5: // selection(offer)
-		id := wl.Uint32(data[0:])
+		id := client.Uint32(data[0:])
 
-		var offer *wl.DataOffer
+		var offer *client.DataOffer
 
 		if id != 0 {
 			offer = d.h.offers[id]
@@ -75,7 +75,7 @@ func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 }
 
 // StartDrag is wl_data_device.start_drag.
-func (d *dataDevice) StartDrag(source *wl.DataSource, origin, icon *wl.Surface, serial uint32) error {
+func (d *dataDevice) StartDrag(source *client.DataSource, origin, icon *client.Surface, serial uint32) error {
 	var src, ori, ic uint32
 
 	if source != nil {
@@ -94,7 +94,7 @@ func (d *dataDevice) StartDrag(source *wl.DataSource, origin, icon *wl.Surface, 
 }
 
 // SetSelection is wl_data_device.set_selection.
-func (d *dataDevice) SetSelection(source *wl.DataSource, serial uint32) error {
+func (d *dataDevice) SetSelection(source *client.DataSource, serial uint32) error {
 	id := uint32(0)
 	if source != nil {
 		id = source.ID()

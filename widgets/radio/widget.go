@@ -8,13 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	rasm.LabelText
 	rasm.Scalar
 }
@@ -24,14 +24,14 @@ func New() *Radio {
 	w := &Radio{}
 	rasm.InitBase(w, &w.LabelText, &w.Scalar)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	return w
 }
 
 // Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *rasm.Renderer) (float32, float32) {
-	return rd.LayoutUnit() + captions.TextWidth(rd, b.Label) + rd.LayoutPad(), rd.LayoutUnit()
+	return rd.LayoutUnit() + label.TextWidth(rd, b.Label) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Arrange fits the caption to the control.

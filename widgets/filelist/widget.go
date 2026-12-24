@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -34,7 +36,7 @@ type Filelist struct {
 	caption *label.Label
 	rasm.Base
 	rasm.HoverIndex
-	rasm.Editing
+	text.Editing
 
 	rasm.VerticalScroll
 	browser   *Browser
@@ -68,7 +70,7 @@ func (w *Filelist) ResetView() {
 // BeginRename opens the inline editor for row i and scrolls it into view.
 func (w *Filelist) BeginRename(i int, name string) {
 	w.RenameRow = i
-	rasm.BeginEdit(w, name, true)
+	w.BeginEdit(w, name, true)
 	w.Reveal(i)
 }
 
@@ -303,7 +305,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
 		rd.Control(&field).Text(tr, state, rasm.CnrAll)
-		n.Edit.Draw(rd, &tr, field.Text)
+		text.DrawEdit(n.Edit, rd, &tr, field.Text)
 	} else {
 		fbDrawName(rd, n, tr, e.Name, col)
 	}
@@ -648,7 +650,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 // Key routes keystrokes to the rename field while editing.
 func (w *Filelist) Key(e *input.Event) int {
 	if w.Edit != nil {
-		return rasm.EditKey(w, e)
+		return w.EditKey(e)
 	}
 
 	return 0
@@ -2015,7 +2017,7 @@ func (w *Filelist) cancelRename() {
 	}
 
 	w.RenameRow = -1
-	w.Edit = nil
+	w.ClearEdit()
 }
 
 // ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.

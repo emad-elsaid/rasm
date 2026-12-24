@@ -23,7 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -38,14 +38,14 @@ func picker(timeout time.Duration, dump string) {
 
 	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
 
-	row := roww.New(roww.Opt{})
+	line := row.New(row.Opt{})
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
-	row.Add(sw)
-	row.Add(label.New("swatch with alpha 0.65", label.Opt{}))
-	root.Add(row)
+	line.Add(sw)
+	line.Add(label.New("swatch with alpha 0.65", label.Opt{}))
+	root.Add(line)
 
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")

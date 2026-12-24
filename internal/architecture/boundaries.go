@@ -19,7 +19,7 @@ func allows(allowed []string, imp string) bool {
 
 func boundaries(p string) []string {
 	switch p {
-	case "input", "text", "textedit", "internal/scalar", "internal/expr", "internal/textnav",
+	case "input", "internal/scalar", "internal/expr",
 		"gpu/internal/egl",
 		"gpu/internal/software",
 		"internal/architecture",
@@ -30,6 +30,8 @@ func boundaries(p string) []string {
 		"internal/videoclip",
 		"internal/desktop":
 		return []string{}
+	case "text":
+		return []string{"input"}
 	case "colors":
 		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/scope":
@@ -54,7 +56,7 @@ func boundaries(p string) []string {
 		return []string{"internal/colorfield"}
 	case "":
 		return []string{
-			"input", "colors", "textedit",
+			"input", "colors", "text",
 			"internal/scalar",
 			"gpu", "gpu/imbuf",
 			"anim",
@@ -63,7 +65,6 @@ func boundaries(p string) []string {
 			"internal/colorfield",
 			"internal/imagecache",
 			"internal/scrollphysics",
-			"internal/textnav",
 		}
 	case "app":
 		return []string{"", "input", "gpu", "host", "a11y", "widgets/"}
@@ -71,10 +72,8 @@ func boundaries(p string) []string {
 		return []string{"", "input", "colors", "internal/scalar", "a11y", "icons", "widgets/"}
 	case "shell":
 		return []string{"", "internal/scalar", "internal/desktop"}
-	case "host/x11", "host/wayland", "host/win32", "host/cocoa":
-		return []string{"", "input", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case "a11y":
-		return []string{"", "input", "textedit"}
+		return []string{"", "input", "text"}
 	}
 
 	return prefixBoundaries(p)
@@ -85,9 +84,18 @@ func widgetBoundaries(p string) []string {
 	case "widgets/column":
 		return []string{""}
 	case "widgets/number":
-		return []string{"", "input", "internal/scalar", "internal/expr", "widgets/label"}
+		return []string{"", "input", "internal/scalar", "internal/expr", "widgets/label", "widgets/text"}
 	case "widgets/filelist":
-		return []string{"", "input", "colors", "icons", "internal/scalar", "internal/rename", "widgets/label"}
+		return []string{
+			"",
+			"input",
+			"colors",
+			"icons",
+			"internal/scalar",
+			"internal/rename",
+			"widgets/label",
+			"widgets/text",
+		}
 	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
 	}
@@ -98,12 +106,10 @@ func widgetBoundaries(p string) []string {
 	}
 
 	switch p {
-	case "widgets/text":
-		return append(allowed, "textedit")
+	case "widgets/text", "widgets/label", "widgets/richtext", "widgets/textarea":
+		return append(allowed, "text")
 	case "widgets/dial", "widgets/rangeslider", "widgets/xypad":
 		return append(allowed, "internal/expr")
-	case "widgets/richtext", "widgets/textarea":
-		return append(allowed, "internal/textnav")
 	case "widgets/waveformmonitor", "widgets/vectorscope":
 		return append(allowed, "internal/scope")
 	case "widgets/hsvsquare", "widgets/hsvcircle", "widgets/huestrip", "widgets/valuestrip":
@@ -117,6 +123,10 @@ func widgetBoundaries(p string) []string {
 
 func prefixBoundaries(p string) []string {
 	switch {
+	case p == "host/cocoa":
+		return []string{"", "input", "text", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
+	case p == "host/x11" || p == "host/wayland" || p == "host/win32":
+		return []string{"", "input", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case strings.HasPrefix(p, "gpu/imbuf/"):
 		return []string{"gpu/imbuf", "gpu/imbuf/internal/"}
 	case strings.HasPrefix(p, "gpu/backends/"):
@@ -127,7 +137,7 @@ func prefixBoundaries(p string) []string {
 		return widgetBoundaries(p)
 	case strings.HasPrefix(p, "cmd/") || strings.HasPrefix(p, "docs/examples/"):
 		return []string{
-			"input", "colors", "textedit",
+			"input", "colors", "text",
 			"internal/scalar",
 			"gpu",
 			"gpu/",

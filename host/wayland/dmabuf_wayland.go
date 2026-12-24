@@ -14,7 +14,7 @@ import (
 	"math"
 	"sync"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
 const (
@@ -39,7 +39,7 @@ type dmabufPlane struct {
 
 // dmabufGlobal is zwp_linux_dmabuf_v1; v3 modifier events arrive here.
 type dmabufGlobal struct {
-	wl.BaseProxy
+	client.BaseProxy
 	version  uint32
 	mu       sync.Mutex
 	formats  []dmabufFormat
@@ -49,9 +49,9 @@ type dmabufGlobal struct {
 // dmabufParams is zwp_linux_buffer_params_v1.
 type dmabufParams struct {
 	probe *dmabufSet
-	wl.BaseProxy
+	client.BaseProxy
 	h    *hostState
-	done func(*wl.Buffer, bool) // async create result; nil for create_immed
+	done func(*client.Buffer, bool) // async create result; nil for create_immed
 }
 
 func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
@@ -61,7 +61,7 @@ func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
 			return
 		}
 
-		f := wl.Uint32(data[0:])
+		f := client.Uint32(data[0:])
 
 		d.mu.Lock()
 
@@ -78,11 +78,11 @@ func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
 			return
 		}
 
-		mod := uint64(wl.Uint32(data[4:]))<<32 | uint64(wl.Uint32(data[8:]))
+		mod := uint64(client.Uint32(data[4:]))<<32 | uint64(client.Uint32(data[8:]))
 
 		d.mu.Lock()
 
-		d.formats = addDmabufFormat(d.formats, wl.Uint32(data[0:]), mod)
+		d.formats = addDmabufFormat(d.formats, client.Uint32(data[0:]), mod)
 		d.mu.Unlock()
 	}
 }
@@ -100,7 +100,7 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 
 	p.done = nil
 
-	var buf *wl.Buffer
+	var buf *client.Buffer
 
 	switch opcode {
 	case 0: // created(new_id): a server-allocated wl_buffer routed by id
@@ -108,12 +108,12 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 			return
 		}
 
-		buf = &wl.Buffer{}
+		buf = &client.Buffer{}
 		buf.SetContext(p.Context())
-		buf.SetID(wl.Uint32(data))
+		buf.SetID(client.Uint32(data))
 
 		if p.h.srvBufs == nil {
-			p.h.srvBufs = map[uint32]*wl.Buffer{}
+			p.h.srvBufs = map[uint32]*client.Buffer{}
 		}
 
 		p.h.srvBufs[buf.ID()] = buf

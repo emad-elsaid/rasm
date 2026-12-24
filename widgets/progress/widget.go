@@ -6,13 +6,13 @@ package progress
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	rasm.Caption
 	rasm.FactorValue
 }
@@ -22,7 +22,7 @@ func New(value float64, o Opt) *Progress {
 	n := &Progress{}
 	rasm.InitBase(n, &n.Caption, &n.FactorValue)
 
-	n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 	n.SetFactor(value)
 

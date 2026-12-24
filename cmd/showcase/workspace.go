@@ -53,7 +53,7 @@ func previewPage() rasm.Widget {
 		}
 
 		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint)
-		rd.TextIn(r, "Software preview", [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
+		rasm.DrawText(rd, r, "Software preview", [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
 	}})
 
 	for option, peer := range map[*radio.Radio]*radio.Radio{blue: amber, amber: blue} {

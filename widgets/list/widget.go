@@ -7,6 +7,8 @@ import (
 	"image"
 	"math"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
@@ -264,7 +266,7 @@ type State struct {
 	NoScrollbar bool
 
 	rasm.HoverIndex
-	rasm.Editing
+	text.Editing
 	rasm.RowCount
 	rasm.VerticalScroll
 	rasm.IconItems
@@ -492,7 +494,7 @@ func (w *State) Wheel(e *input.Event) int {
 func (w *State) Key(e *input.Event) int {
 	owner := w.RowCount.OwnerBase()
 	if w.Edit != nil {
-		return rasm.EditKey(owner, e)
+		return w.EditKey(e)
 	}
 
 	ops := w.model
@@ -591,7 +593,7 @@ func (w *State) DrawTree(rd *rasm.Renderer) {
 
 		tc := rd.ListItem(i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
-			w.Edit.Draw(rd, &row, rd.Theme.ListItem.Text)
+			text.DrawEdit(w.Edit, rd, &row, rd.Theme.ListItem.Text)
 		} else {
 			w.model.DrawRow(rd, i, row, tc)
 		}
@@ -828,7 +830,7 @@ func (w *State) BeginRename(row int) {
 
 	w.RenameRow = row
 	ops.RenameBegin(row)
-	rasm.BeginEdit(w.RowCount.OwnerBase(), w.model.Text(row), true)
+	w.BeginEdit(w.RowCount.OwnerBase(), w.model.Text(row), true)
 }
 
 func (w *State) maxScroll() int {

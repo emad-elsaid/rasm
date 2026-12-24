@@ -7,13 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Button fires a click on release inside its bounds or on Enter.
 type Button struct {
 	rasm.Base
-	caption captions.Label
+	caption label.Label
 	rasm.ImageData
 	rasm.LabelText
 	rasm.Caption
@@ -160,7 +160,7 @@ func (b *Button) click() {
 func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
 	w := rd.LayoutUnit()
 	if s != "" {
-		w = max(captions.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+		w = max(label.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()

@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/icons"
-	uiinput "github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -24,7 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	areas "github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
@@ -40,7 +40,7 @@ func (e *editor) run() error {
 
 	for i, path := range os.Args[1:] {
 		if i == 1 && e.active.doc.path != "" {
-			areas.SplitArea(e.active.area, areas.AxisV, .51)
+			screen.SplitArea(e.active.area, screen.AxisV, .51)
 		}
 
 		e.open(e.active, path)
@@ -69,7 +69,7 @@ func (e *editor) run() error {
 
 type editor struct {
 	app       *app.Window
-	screen    *areas.Screen
+	screen    *screen.Screen
 	notice    *row.Row
 	message   *label.Label
 	discard   *button.Button
@@ -91,8 +91,8 @@ func newEditor() *editor {
 	e := &editor{panes: make(map[*area.Area]*pane)}
 	first := area.New("Text Editor", nil, area.Opt{})
 
-	e.screen = areas.New(areas.Opt{OnArea: func(a *area.Area, _, kind int) {
-		if kind == areas.AreaNew {
+	e.screen = screen.New(screen.Opt{OnArea: func(a *area.Area, _, kind int) {
+		if kind == screen.AreaNew {
 			e.addPane(a)
 		}
 	}}, first)
@@ -147,7 +147,7 @@ func (e *editor) addPane(a *area.Area) {
 
 	e.panes[a] = p
 	rasm.On(a, rasm.Handlers{Area: func(_ rasm.Widget, _, kind int) {
-		if kind == areas.AreaClosed {
+		if kind == screen.AreaClosed {
 			e.detach(p)
 			delete(e.panes, a)
 
@@ -178,10 +178,10 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 	a := p.area
 	open := func() { e.pick(p, filebrowser.FBModeOpen) }
 	save := func() { e.save(p) }
-	vertical := func() { areas.SplitArea(a, areas.AxisV, .5) }
-	horizontal := func() { areas.SplitArea(a, areas.AxisH, .5) }
+	vertical := func() { screen.SplitArea(a, screen.AxisV, .5) }
+	horizontal := func() { screen.SplitArea(a, screen.AxisH, .5) }
 	join := func() {
-		if !areas.CloseArea(a) {
+		if !screen.CloseArea(a) {
 			e.warn("Split the editor before joining areas.", false)
 		}
 	}
@@ -250,7 +250,7 @@ func (e *editor) add(p *pane, d *document) {
 		Press: func(rasm.Widget, int, int, int, int) { e.active = d.pane },
 		Key: func(_ rasm.Widget, _, key string, mods int) {
 			for combo, fn := range e.shortcuts {
-				if uiinput.Matches(combo, mods, key) {
+				if input.Matches(combo, mods, key) {
 					e.app.Ctx.KeyTaken()
 					fn()
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package textedit provides text history, masking and edit results.
-package textedit
+package text
 
 // textUndoState is one snapshot of a text field: the text and the
 // cursor position within it.

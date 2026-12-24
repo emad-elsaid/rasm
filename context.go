@@ -1799,14 +1799,7 @@ func (ctx *Context) mediaDeadline() time.Duration {
 		return 0
 	}
 
-	due := imageNextDue(ctx)
-	if edit := activeEdit(ctx.Focus); edit != nil && edit.blinkT0 > 0 {
-		if t := edit.NextToggle(); due == 0 || t < due {
-			due = t // the caret's next blink
-		}
-	}
-
-	return due
+	return imageNextDue(ctx)
 }
 
 // frameTimer requests a redraw for widgets whose frame timer expired.
@@ -1817,12 +1810,6 @@ func (ctx *Context) frameTimer() {
 	redraw := !ctx.virtualTime() && tickImages(ctx)
 
 	if ctx.wakeFrames() {
-		redraw = true
-	}
-
-	if ctx.Focus != nil && activeEdit(ctx.Focus) != nil { // the caret blinks
-		ctx.Focus.Invalidate()
-
 		redraw = true
 	}
 
@@ -3212,7 +3199,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		DrawTree(p, rd)
 	}
 
-	rd.drawTooltip(ctx)
+	drawTooltip(rd, ctx)
 
 	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
 		tr.Overlay(rd)

@@ -3,7 +3,7 @@
 package rasm
 
 import (
-	"unicode/utf8"
+	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -37,9 +37,7 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 		imeCompSet(c, nil)
 
 		// the composition replaces the selection
-		if activeEdit(f) != nil {
-			activeEdit(f).DeleteSelection()
-		} else if c, ok := f.Widget.(SelectionDeleter); ok {
+		if c, ok := f.Widget.(SelectionDeleter); ok {
 			c.DeleteSelection()
 		}
 	case ImeComposition:
@@ -105,29 +103,9 @@ func (m *IME) DeleteSurrounding(before, after int) bool {
 		return false
 	}
 
-	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
-	te := activeEdit(f)
-	if te == nil {
-		c, ok := f.Widget.(SurroundingDeleter)
+	c, ok := f.Widget.(SurroundingDeleter)
 
-		return ok && c.DeleteSurrounding(before, after)
-	}
-
-	a, b := imeRuneRange(te.Text, te.Caret, before, after)
-	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
-	na := utf8.RuneCountInString(te.Text[te.Caret:b])
-
-	te.Anchor = -1 // surrounding deletion ignores the selection
-
-	for range nb {
-		ctx.Key("", "BackSpace", 0)
-	}
-
-	for range na {
-		ctx.Key("", "Delete", 0)
-	}
-
-	return nb+na > 0
+	return ok && c.DeleteSurrounding(before, after)
 }
 
 // State returns the platform state and whether it changed since the last call.
@@ -145,7 +123,7 @@ func (m *IME) State() (ImeState, bool) {
 }
 
 // imeCompSet stores the composition text, cursor and target clause.
-func imeCompSet(c *ImeComp, e *ImeEvent) {
+func imeCompSet(c *text.Composition, e *ImeEvent) {
 	s := ""
 	if e != nil {
 		s = e.Composite
@@ -165,43 +143,16 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 }
 
 // imeComp returns the active composition state or nil for nodes that reject IME input.
-func imeComp(n *Base) *ImeComp {
+func imeComp(n *Base) *text.Composition {
 	if n == nil || !n.Enabled() {
 		return nil
 	}
 
-	if activeEdit(n) != nil {
-		// number fields, passwords and hotkey fields take no IME
-		if activeEdit(n).Mask != 0 || n.Has(CapNoIme) {
-			return nil
-		}
-
-		return &activeEdit(n).Ime
-	}
-
-	if n.Has(CapMultilineInput) {
-		if c, ok := n.Widget.(IMEProvider); ok {
-			return c.Ime()
-		}
+	if c, ok := n.Widget.(IMEProvider); ok && !n.Has(CapNoIme) {
+		return c.Ime()
 	}
 
 	return nil
-}
-
-// imeRuneRange clamps a caret's before/after byte window to rune starts.
-func imeRuneRange(s string, caret, before, after int) (a, b int) {
-	caret = min(max(caret, 0), len(s))
-
-	a, b = max(0, caret-before), min(len(s), caret+after)
-	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
-		a++
-	}
-
-	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
-		b--
-	}
-
-	return a, b
 }
 
 func focusedImeState(ctx *Context) imeCtxState {

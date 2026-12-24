@@ -6,14 +6,14 @@ package dropdown
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
-	caption captions.Label
+	caption label.Label
 	menu.Choice
 	HTML    bool
 	history menu.RecentSearches
@@ -91,13 +91,13 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	widest := float32(0)
-	for i, label := range n.Items {
-		widest = max(widest, captions.Width(rd, label, n.ItemIcon(i)))
+	for i, title := range n.Items {
+		widest = max(widest, label.Width(rd, title, n.ItemIcon(i)))
 	}
 
 	lw := float32(0)
 	if n.Label != "" {
-		lw = captions.TextWidth(rd, n.Label) + captions.TextWidth(rd, ": ")
+		lw = label.TextWidth(rd, n.Label) + label.TextWidth(rd, ": ")
 	}
 
 	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()

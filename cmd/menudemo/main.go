@@ -17,11 +17,11 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	menuw "github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/panel"
-	piew "github.com/emad-elsaid/rasm/widgets/pie"
+	"github.com/emad-elsaid/rasm/widgets/pie"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
@@ -94,7 +94,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	file.SetMenuItems([]menuw.Item{
+	file.SetMenuItems([]menu.Item{
 		{Text: "New", Shortcut: "Ctrl+N"},
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
@@ -103,7 +103,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 	edit.Text = "Edit"
 	edit.Weight = 0
-	edit.SetMenuItems([]menuw.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
+	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)
@@ -127,8 +127,8 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	return file
 }
 
-func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, image.Rectangle, uint32) {
-	menu := menuw.New([]rasm.MenuItem{
+func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Menu, image.Rectangle, uint32) {
+	menuWidget := menu.New([]rasm.MenuItem{
 		{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
@@ -140,12 +140,12 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 			{Text: "OBJ", Checked: -1, Enabled: 1},
 		}},
 		{Text: "Quit", Shortcut: "Ctrl+Q", Checked: -1, Enabled: 1},
-	}, menuw.Opt{Title: "File", Current: "Auto Save"})
+	}, menu.Opt{Title: "File", Current: "Auto Save"})
 
-	menu.Placement().AtX, menu.Placement().AtY = 300, 90
-	ctx.Popups.Open(menu, file, nil)
+	menuWidget.Placement().AtX, menuWidget.Placement().AtY = 300, 90
+	ctx.Popups.Open(menuWidget, file, nil)
 
-	menu.Hot = 1 // Open... hovered; Auto Save stays the current item
+	menuWidget.Hot = 1 // Open... hovered; Auto Save stays the current item
 
 	ctx.Hover = file
 	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
@@ -159,35 +159,42 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 		log.Print(err)
 	}
 
-	return menu, tip, beforeTip
+	return menuWidget, tip, beforeTip
 }
 
-func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip image.Rectangle, beforeTip uint32) {
+func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
-	gotBg := demoutil.Px(r, menu.X+menu.W/2, menu.Y+menu.H-4)
+	gotBg := demoutil.Px(r, menuWidget.X+menuWidget.W/2, menuWidget.Y+menuWidget.H-4)
 	demoutil.Check("menu is inside the window",
-		menu.X >= 0 && menu.Y >= 0 && menu.X+menu.W <= W && menu.Y+menu.H <= H)
+		menuWidget.X >= 0 && menuWidget.Y >= 0 && menuWidget.X+menuWidget.W <= W && menuWidget.Y+menuWidget.H <= H)
 	demoutil.Check("menu back is the menu color", demoutil.CloseRGB(gotBg, menuBg, 4))
 	demoutil.Check("menu back differs from the region", gotBg != regionBg)
 	demoutil.Check(
 		"menu rows and text draw",
-		demoutil.Ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200,
+		demoutil.Ink(
+			r,
+			menuWidget.X+2,
+			menuWidget.Y+2,
+			menuWidget.X+menuWidget.W-2,
+			menuWidget.Y+menuWidget.H-2,
+			menuBg,
+		) > 200,
 	)
 
-	cur := menuw.RowRect(menu, 3)
+	cur := menu.RowRect(menuWidget, 3)
 	curPx := demoutil.Px(r, cur.Min.X+6, cur.Min.Y+cur.Dy()/2)
-	hov := menuw.RowRect(menu, 1)
+	hov := menu.RowRect(menuWidget, 1)
 	hovPx := demoutil.Px(r, hov.Min.X+6, hov.Min.Y+hov.Dy()/2)
 
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
 	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
-		menu.X, menu.Y, menu.W, menu.H, menuw.RowCount(menu), curPx, hovPx)
+		menuWidget.X, menuWidget.Y, menuWidget.W, menuWidget.H, menu.RowCount(menuWidget), curPx, hovPx)
 
 	demoutil.Check("tooltip rect is inside the window",
 		tip.Min.X >= 0 && tip.Min.Y >= 0 && tip.Max.X <= W && tip.Max.Y <= H && tip.Dx() > 0)
@@ -210,7 +217,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	ctx.Hover = nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
 
-	pie := piew.New(ctx, []rasm.MenuItem{
+	pieWidget := pie.New(ctx, []rasm.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -219,9 +226,9 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 		{Text: "Scale", Checked: -1, Enabled: 1},
 		{Text: "Snap", Checked: -1, Enabled: 1},
 		{Text: "Select", Checked: -1, Enabled: 1},
-	}, piew.Opt{Title: "Mesh"})
-	ctx.Popups.Open(pie, ctx.Root, nil)
-	ctx.AnimBegin(pie)
+	}, pie.Opt{Title: "Mesh"})
+	ctx.Popups.Open(pieWidget, ctx.Root, nil)
+	ctx.AnimBegin(pieWidget)
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 
 	if err := win.RenderNow(); err != nil {
@@ -235,11 +242,11 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	west := demoutil.Px(r, cx-ring, cy)
 
 	demoutil.Check("pie rows grow outward",
-		menuw.RowRect(pie, 1).Min.X > menuw.RowRect(pie, 0).Max.X &&
-			menuw.RowRect(pie, 3).Min.Y < menuw.RowRect(pie, 2).Min.Y)
-	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
+		menu.RowRect(pieWidget, 1).Min.X > menu.RowRect(pieWidget, 0).Max.X &&
+			menu.RowRect(pieWidget, 3).Min.Y < menu.RowRect(pieWidget, 2).Min.Y)
+	demoutil.Check("pie pointer direction selects East", pieWidget.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
 	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
-		cx, cy, east, west, pie.Hot, menuw.RowCount(pie))
+		cx, cy, east, west, pieWidget.Hot, menu.RowCount(pieWidget))
 }

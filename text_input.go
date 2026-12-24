@@ -38,22 +38,9 @@ func (v *TextInput) TextValue() string {
 }
 
 func (v *TextInput) followEdit() {
-	editor := nodeEditing(v.owner)
-	if editor == nil {
-		return
+	if edit := activeEdit(v.owner); edit != nil {
+		edit.Reset(v.Text)
 	}
-
-	old := editor.Edit
-	if old == nil || old.Text == v.Text {
-		return
-	}
-
-	fresh := NewTextEdit(v.Text, false)
-
-	fresh.Mask = old.Mask
-	fresh.Caret = min(old.Caret, fresh.Len)
-	fresh.Anchor = -1
-	editor.Edit = fresh
 }
 
 // TextInput stores an editable single-line text value.

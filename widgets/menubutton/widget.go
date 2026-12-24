@@ -6,14 +6,14 @@ package menubutton
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	rasm.Caption
 	rasm.LeadingIcon
 
@@ -26,7 +26,7 @@ func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	button := &Menubutton{}
 	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
 
-	button.caption = captions.New("", captions.Opt{CaptionOf: &button.Base})
+	button.caption = label.New("", label.Opt{CaptionOf: &button.Base})
 	opt.Apply(button)
 	button.SetText(text)
 
@@ -91,7 +91,7 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Measure adds horizontal padding to the icon and text width.
 func (n *Menubutton) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := captions.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width := label.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }

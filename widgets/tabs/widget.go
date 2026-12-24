@@ -11,7 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Tabs switches pages from a scrollable horizontal strip.
@@ -50,7 +50,7 @@ func New(pages []Tab, o Opt) *Tabs {
 		}
 	}
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.Configure(o.Current, o.OnChange)
 
 	return w
@@ -69,8 +69,8 @@ func tabChevronW(n *Tabs) int {
 	return tabH(n)
 }
 
-func tabWidth(rd *rasm.Renderer, label string) int {
-	return int(captions.TextWidth(rd, label)) + 2*rd.Unit()
+func tabWidth(rd *rasm.Renderer, title string) int {
+	return int(label.TextWidth(rd, title)) + 2*rd.Unit()
 }
 
 func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
@@ -150,7 +150,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	for _, s := range n.Items {
-		tabsW += captions.TextWidth(rd, s) + 2*rd.LayoutUnit() + 2
+		tabsW += label.TextWidth(rd, s) + 2*rd.LayoutUnit() + 2
 	}
 
 	return max(min(tabsW, 12*rd.LayoutUnit()), pw), 1.25*rd.LayoutUnit() + ph
@@ -388,7 +388,7 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
-	caption *captions.Label
+	caption *label.Label
 	reveal  func(int)
 
 	rasm.Selection

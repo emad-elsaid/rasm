@@ -4,9 +4,13 @@
 package text
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/textedit"
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Text edits a single line with optional masking and live updates.
@@ -20,7 +24,7 @@ type Line struct {
 	rasm.LeadingIcon
 	rasm.FieldStyle
 	Field
-	rasm.Editing
+	Editing
 }
 
 // New creates a single-line text field.
@@ -47,7 +51,7 @@ func New(label, value string, o Opt) *Text {
 // Activate opens the editor with the whole value selected.
 func (w *Line) Activate() {
 	owner := w.TextInput.OwnerBase()
-	rasm.BeginEdit(owner, w.Text, true)
+	w.BeginEdit(owner, w.Text, true)
 }
 
 // FinishEdit applies the edit buffer only on confirmation.
@@ -61,7 +65,7 @@ func (w *Line) FinishEdit(confirm bool) {
 func (w *Line) Press(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
-		rasm.BeginEdit(owner, w.Text, false)
+		w.BeginEdit(owner, w.Text, false)
 	}
 
 	rd := rasm.RendererOf(owner)
@@ -111,23 +115,23 @@ func (w *Line) Key(e *input.Event) int {
 	te := w.Edit
 	before := te.Text
 	ctx := owner.Ctx()
-	res := te.Key(ctx, e.Text, e.Keysym, e.Mods)
+	res := w.HandleKey(ctx, e)
 
-	if w.Live && res == textedit.Changed && before != te.Text {
+	if w.Live && res == text.Changed && before != te.Text {
 		w.FromText(te.Text)
 	}
 
-	if res == textedit.Next || res == textedit.Prev {
+	if res == text.Next || res == text.Prev {
 		if ctx != nil {
 			ctx.Focus = nil
 
 			w.FinishEdit(true)
 
-			w.Edit = nil
+			w.ClearEdit()
 
 			dir := -1
 
-			if res == textedit.Next {
+			if res == text.Next {
 				dir = 1
 			}
 
@@ -139,21 +143,21 @@ func (w *Line) Key(e *input.Event) int {
 		return 1
 	}
 
-	if res == textedit.Confirm && owner.EventsEnabled() {
+	if res == text.Confirm && owner.EventsEnabled() {
 		rasm.Emit(owner, rasm.EvSubmit, nil, 0, 0)
 	}
 
-	if res == textedit.Confirm || res == textedit.Cancel {
+	if res == text.Confirm || res == text.Cancel {
 		// end the edit and release focus
 		if ctx != nil {
 			ctx.Focus = nil
 
-			if res == textedit.Confirm {
+			if res == text.Confirm {
 				w.FinishEdit(true)
 			}
 
 			// cancel: live fields already applied the text
-			w.Edit = nil
+			w.ClearEdit()
 		}
 	}
 
@@ -209,7 +213,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	tr.Min.X += inset
 
 	if editing {
-		w.Edit.Draw(rd, &tr, colors.Text)
+		DrawEdit(w.Edit, rd, &tr, colors.Text)
 
 		return
 	}
@@ -223,14 +227,14 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	}
 
 	if w.Mask != 0 && w.Text != "" {
-		shown = textedit.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
+		shown = text.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
 
 	if w.Label != "" {
 		shown = w.Label + ": " + shown
 	}
 
-	rd.TextIn(tr, shown, tc, rasm.AlignLeft, false)
+	rasm.DrawText(rd, tr, shown, tc, rasm.AlignLeft, false)
 }
 
 // WidgetInfo identifies a single-line input with drag selection.
@@ -300,4 +304,240 @@ func (n *Field) Configure(label, value string, o rasm.Opt, onChange func(string)
 	if onChange != nil {
 		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(n.Text) }})
 	}
+}
+
+// DrawEdit draws the field's visible text, selection, IME composition and caret.
+func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [4]uint8) {
+	p := rd.Pad()
+	inner := max(1, float32(rect.Dx()-2*p))
+	mask := te.MaskString()
+	ime := &te.Ime
+	textPx := te.MaskedWidth(rd, te.Caret, mask)
+	caretPx := textPx
+	content := te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))]
+	caret := scalar.ClampI(te.Caret, 0, len(content))
+
+	if mask != "" {
+		caret = len(text.Mask(content, caret, mask))
+		content = text.Mask(content, len(content), mask)
+	}
+
+	if ime.Text != "" {
+		var cursor int
+
+		content, cursor = ime.Compose(content, caret)
+
+		if line := rd.TextLayout(content, false); line != nil {
+			caretPx = line.Caret(cursor)
+		}
+	}
+
+	if caretPx-te.Scroll > inner {
+		te.Scroll = caretPx - inner
+	} else if caretPx-te.Scroll < 0 {
+		te.Scroll = caretPx
+	}
+
+	tx := float32(rect.Min.X+p) - te.Scroll
+	h := float32(rect.Dy())
+	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
+	ime.SetAnchor(image.Rectangle{})
+
+	drawSelection(te, rd, rect, tx, textPx, mask)
+
+	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, color, false)
+
+	if ime.Text != "" {
+		label.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), color)
+	}
+
+	m := 0.2 * h
+	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
+		h-2*m, rd.Theme.Cursor)
+	rd.ClipPop()
+	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
+	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
+		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
+}
+
+func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx, textPx float32, mask string) {
+	a, b, ok := te.Selection()
+	if !ok {
+		return
+	}
+
+	ax := te.MaskedWidth(rd, te.Anchor, mask)
+	te.Ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
+
+	h := float32(rect.Dy())
+	m := 0.15 * h
+
+	if mask == "" {
+		if line := rd.TextLayout(te.Text, false); line != nil {
+			for x, y := range line.Selection(a, b) {
+				rd.Fill(tx+x, float32(rect.Min.Y)+m, y-x, h-2*m, rd.Theme.Selection)
+			}
+
+			return
+		}
+	}
+
+	rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
+}
+
+// ActiveEdit returns the active single-line editor, if any.
+func (v *Editing) ActiveEdit() *text.Editor {
+	return v.Edit
+}
+
+// SelectingText reports whether a single-line edit is active.
+func (v *Editing) SelectingText() bool {
+	return v.Edit != nil
+}
+
+// ReverseSelection makes the fixed endpoint the moving caret.
+func (v *Editing) ReverseSelection() {
+	if te := v.Edit; te != nil && te.Anchor >= 0 {
+		te.Anchor, te.Caret = te.Caret, te.Anchor
+	}
+}
+
+// CollapseSelection drops the anchor without moving the caret.
+func (v *Editing) CollapseSelection() {
+	if v.Edit != nil {
+		v.Edit.Anchor = -1
+	}
+}
+
+// Editing holds the live single-line editor for a field or a row rename.
+type Editing struct {
+	Edit  *text.Editor
+	owner *rasm.Base
+}
+
+// DeleteSurrounding sends deletions through the field's normal key handler.
+func (v *Editing) DeleteSurrounding(before, after int) bool {
+	if v.Edit == nil || v.owner == nil {
+		return false
+	}
+
+	ctx := v.owner.Ctx()
+	if ctx == nil || ctx.Focus != v.owner {
+		return false
+	}
+
+	e := v.Edit
+
+	return text.DeleteSurrounding(e.Text, e.Caret, &e.Anchor, before, after, func(key string) bool {
+		return v.Edit == e && ctx.Focus == v.owner && ctx.Key("", key, 0) != 0
+	})
+}
+
+// HandleKey supplies the focused field's clipboard and layout to its editor.
+func (v *Editing) HandleKey(ctx *rasm.Context, e *input.Event) int {
+	if ctx == nil {
+		return v.Edit.Key(nil, nil, e.Text, e.Keysym, e.Mods)
+	}
+
+	var metrics text.Metrics
+
+	if ctx.RD != nil {
+		metrics = ctx.RD
+	}
+
+	return v.Edit.Key(&ctx.Clipboard, metrics, e.Text, e.Keysym, e.Mods)
+}
+
+// ClearEdit drops a finished or detached session.
+func (v *Editing) ClearEdit() {
+	v.Edit = nil
+	v.owner = nil
+}
+
+// Ime exposes composition only for active, unmasked edits.
+func (v *Editing) Ime() *text.Composition {
+	if v.Edit == nil || v.Edit.Mask != 0 {
+		return nil
+	}
+
+	return &v.Edit.Ime
+}
+
+// DeleteSelection removes the selection when composition starts.
+func (v *Editing) DeleteSelection() bool {
+	return v.Edit != nil && v.Edit.DeleteSelection()
+}
+
+// HasSelection reports whether a range is selected.
+func (v *Editing) HasSelection() bool {
+	if v.Edit == nil {
+		return false
+	}
+
+	_, _, ok := v.Edit.Selection()
+
+	return ok
+}
+
+// EditDepth returns the undo and redo counts for the active session.
+func (v *Editing) EditDepth() (int, int) {
+	if v.Edit == nil {
+		return 0, 0
+	}
+
+	return v.Edit.Undo.Depth()
+}
+
+// BeginEdit commits any other focused field before starting a new edit.
+func (v *Editing) BeginEdit(w rasm.Widget, value string, selectAll bool) {
+	n := rasm.BaseOf(w)
+
+	ctx := n.Ctx()
+	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
+		ctx.EndEdit(true)
+	}
+
+	edit := text.NewEditor(value, selectAll)
+	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+		_, edit.Mask = style.InputStyle()
+	}
+
+	v.owner = n
+	v.Edit = edit
+
+	if ctx != nil {
+		ctx.Focus = n
+		ctx.Cursor = -1 // re-evaluate (text cursor)
+	}
+
+	n.Invalidate()
+}
+
+// EditKey handles a key in the active edit and returns zero if no edit is active.
+func (v *Editing) EditKey(e *input.Event) int {
+	n := v.owner
+
+	if v.Edit == nil {
+		return 0
+	}
+
+	ctx := n.Ctx()
+	res := v.HandleKey(ctx, e)
+
+	if (res == text.Confirm || res == text.Cancel) && ctx != nil {
+		ctx.EndEdit(res == text.Confirm)
+	} else if (res == text.Next || res == text.Prev) && ctx != nil {
+		ctx.EndEdit(true)
+
+		dir := 1
+		if res == text.Prev {
+			dir = -1
+		}
+
+		rasm.EditNext(n, dir)
+	}
+
+	n.Invalidate()
+
+	return 1
 }

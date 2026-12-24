@@ -8,26 +8,26 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	text.Field
 	capturing   bool
 	placeholder string
 }
 
 // New creates a shortcut field that begins capture on click.
-func New(label, value string, o Opt) *Hotkey {
+func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
 	rasm.InitBase(w, &w.LabelText, &w.TextInput)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
-	w.Configure(label, value, o.Opt, o.OnChange)
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.Configure(title, value, o.Opt, o.OnChange)
 
 	return w
 }

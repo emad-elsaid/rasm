@@ -6,13 +6,13 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Badge displays a short status label.
 type Badge struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	rasm.Background
 	rasm.Caption
 	rasm.TextTint
@@ -23,7 +23,7 @@ func New(text string, o Opt) *Badge {
 	w := &Badge{}
 	rasm.InitBase(w, &w.Background, &w.Caption, &w.TextTint)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetText(text)
 
@@ -47,7 +47,7 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (float32, float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := captions.TextWidth(rd, n.Text) + 2*pad
+	w := label.TextWidth(rd, n.Text) + 2*pad
 
 	return max(w, h), h
 }

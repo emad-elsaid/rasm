@@ -8,7 +8,7 @@ package wayland
 
 import (
 	"github.com/emad-elsaid/rasm/input"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
 // cursorShape is wp_cursor_shape_device_v1.shape.
@@ -70,14 +70,14 @@ func cursorShapeFor(c int) uint32 {
 
 // cursorShapeManager is wp_cursor_shape_manager_v1; it has no events.
 type cursorShapeManager struct {
-	wl.BaseProxy
+	client.BaseProxy
 }
 
 func (m *cursorShapeManager) Dispatch(uint32, int, []byte) {}
 
 // cursorShapeDevice is wp_cursor_shape_device_v1; it has no events.
 type cursorShapeDevice struct {
-	wl.BaseProxy
+	client.BaseProxy
 }
 
 func (d *cursorShapeDevice) Dispatch(uint32, int, []byte) {}

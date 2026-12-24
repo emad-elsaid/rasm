@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -32,7 +32,7 @@ const (
 
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.AnimationProgress
 	rasm.Base
 	rasm.HoverIndex
@@ -70,7 +70,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	w := &Pie{}
 	rasm.InitBase(w, &w.HoverIndex)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)
@@ -177,7 +177,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	it := &n.items[i]
 	metrics := rasm.RendererOf(n)
 	uu := metrics.LayoutUnit()
-	w := captions.TextWidth(rd, it.Text) + 2*metrics.LayoutPad()
+	w := label.TextWidth(rd, it.Text) + 2*metrics.LayoutPad()
 
 	if !it.Icon.IsZero() {
 		w += 16*metrics.Scale() + 0.3*uu
@@ -564,7 +564,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := captions.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
+		tw := label.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, rasm.CnrAll)
 		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
@@ -595,8 +595,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 
 		rd.Control(&w).Button(r, 0, rasm.CnrAll)
 
-		start, end := pieAccelRange(it.Text, n.accel[i])
-		rd.TextUnderlineRange(start, end)
+		n.caption.Underline, n.caption.UnderlineEnd = pieAccelRange(it.Text, n.accel[i])
 
 		if !it.Icon.IsZero() && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
@@ -627,6 +626,6 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			rasm.DrawTree(n.caption, rd)
 		}
 
-		rd.TextUnderline(-1)
+		n.caption.Underline, n.caption.UnderlineEnd = 0, 0
 	}
 }

@@ -13,7 +13,7 @@ import (
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New(Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
-			rd.TextIn(r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
+			rasm.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}})
 	})
 }

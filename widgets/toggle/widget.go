@@ -6,7 +6,7 @@ package toggle
 import (
 	"image"
 
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -19,7 +19,7 @@ import (
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	checkbox.Boolean
 	rasm.LabelText
 	rasm.LeadingIcon
@@ -29,15 +29,15 @@ type Toggle struct {
 }
 
 // New creates a button that stays pressed.
-func New(label string, value bool, o Opt) *Toggle {
+func New(title string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
 
-	n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	n.Configure(value, checkbox.Opt(o))
 
-	if label != "" {
-		n.SetLabel(label)
+	if title != "" {
+		n.SetLabel(title)
 	}
 
 	if !o.Icon.IsZero() {
@@ -102,7 +102,7 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (float32, float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + captions.TextWidth(rd, b.Label), rd.LayoutUnit()
+		return 2*rd.LayoutUnit() + label.TextWidth(rd, b.Label), rd.LayoutUnit()
 	}
 
 	return button.Measure(rd, b.Label, b.Icon)

@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -21,7 +21,7 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	rasm.Base
-	caption, valueCaption *captions.Label
+	caption, valueCaption *label.Label
 	rasm.LabelText
 	rasm.NumericRange
 	start, angle   float64
@@ -29,14 +29,14 @@ type Dial struct {
 }
 
 // New clamps the initial value and uses it as the reset target.
-func New(label string, value float64, o Opt) *Dial {
+func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
 	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
-	w.valueCaption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
-	w.SetLabel(label)
+	w.SetLabel(title)
 
 	if span := o.Max - o.Min; !(span > 0 && span <= math.MaxFloat64) {
 		o.Min, o.Max = 0, 1

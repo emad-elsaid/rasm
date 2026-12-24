@@ -12,7 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/enum"
-	labelw "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -32,17 +32,17 @@ type textComparison struct {
 func textPage() rasm.Widget {
 	data, err := gpu.DefaultFont()
 	if err != nil {
-		return labelw.New(err.Error(), labelw.Opt{})
+		return label.New(err.Error(), label.Opt{})
 	}
 
 	inter, err := gpu.NewPixelFont(data)
 	if err != nil {
-		return labelw.New(err.Error(), labelw.Opt{})
+		return label.New(err.Error(), label.Opt{})
 	}
 
 	hinted, err := gpu.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return labelw.New(err.Error(), labelw.Opt{})
+		return label.New(err.Error(), label.Opt{})
 	}
 
 	rows := textComparisons()
@@ -105,10 +105,10 @@ func textComparisons() []*textComparison {
 }
 
 func textSwitches(sample *rasm.Base) rasm.Widget {
-	toggle := func(label string, flag gpu.TextMode, inverted bool) rasm.Widget {
+	toggle := func(title string, flag gpu.TextMode, inverted bool) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
-		return checkbox.New(label, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
+		return checkbox.New(title, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
 			ctx := sample.Ctx()
 			mode := ctx.TextMode() &^ flag
 
@@ -122,7 +122,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		}})
 	}
 
-	return drow(labelw.New("Live UI", labelw.Opt{Fixed: true, Bold: true}),
+	return drow(label.New("Live UI", label.Opt{Fixed: true, Bold: true}),
 		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 		toggle("Gamma", gpu.TextLinearCoverage, true),
 		toggle("Pixel alignment", gpu.TextSnap, false),

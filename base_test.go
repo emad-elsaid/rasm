@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +47,7 @@ type propFixture struct {
 	Background
 	Disclosure
 	HoverIndex
-	Editing
+	Edit *text.Editor
 	Base
 	LabelText
 	LeadingIcon
@@ -60,6 +61,14 @@ type propFixture struct {
 	FactorValue
 	ColorField
 	Selection
+}
+
+func (w *propFixture) ActiveEdit() *text.Editor {
+	return w.Edit
+}
+
+func (w *propFixture) ClearEdit() {
+	w.Edit = nil
 }
 
 func newPropFixture() *propFixture {
@@ -195,7 +204,7 @@ func TestInitBase(t *testing.T) {
 		w.SetPrecision(99)
 		require.Equal(t, 99, w.Precision)
 
-		BeginEdit(w, "secret", false)
+		w.Edit = text.NewEditor("secret", false)
 		w.SetMask("•")
 		require.Equal(t, '•', w.Mask)
 		require.Equal(t, w.Mask, w.Edit.Mask)

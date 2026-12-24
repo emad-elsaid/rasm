@@ -363,6 +363,17 @@ func TestTextarea_Ime(t *testing.T) {
 }
 
 func TestDeleteSurrounding(t *testing.T) {
+	t.Run("unfocused selection", func(t *testing.T) {
+		_, n, _ := imeRig(t, "abc")
+		SetCaret(n, 2)
+
+		n.anchor = 0
+
+		require.False(t, DeleteSurrounding(n, 1, 0))
+		require.Equal(t, 0, n.anchor)
+		require.Equal(t, "abc", Text(n))
+	})
+
 	t.Run("ImeTextareaDeleteSurrounding", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)

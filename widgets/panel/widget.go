@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 )
 
@@ -29,7 +29,7 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
@@ -75,7 +75,7 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 		w.Add(h)
 	}
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	for _, c := range children {
 		w.Body.Add(c)
 	}
@@ -242,7 +242,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 	body := &n.Body.Base
 	bw, bh := rasm.Natural(body, rd)
 
-	hw := captions.TextWidth(rd, n.Text) + 3*rd.LayoutUnit()
+	hw := label.TextWidth(rd, n.Text) + 3*rd.LayoutUnit()
 	for _, c := range n.Kids {
 		if c != body && c != &n.caption.Base {
 			w, _ := rasm.Natural(c, rd)

@@ -7,6 +7,8 @@ import (
 	"image"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -119,7 +121,24 @@ func TextWidth(rd *rasm.Renderer, s string) float32 {
 
 // Width measures a single caption without control padding.
 func Width(rd *rasm.Renderer, s string, icon icons.Icon) float32 {
-	return rd.ContentWidth(s, icon, false)
+	return contentWidth(rd, s, icon, false)
+}
+
+// contentWidth measures the label, icon and any gap between them in pixels.
+func contentWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float32 {
+	w := float32(0)
+	if s != "" {
+		w = rd.TextWidth(s, bold)
+	}
+
+	if !icon.IsZero() {
+		w += 16 * rd.Scale()
+		if s != "" {
+			w += 0.25 * rd.LayoutUnit()
+		}
+	}
+
+	return w
 }
 
 // Pair aligns a caption and value on opposite sides, centering a lone string.
@@ -166,7 +185,7 @@ func (w *Label) Measure(rd *rasm.Renderer) (float32, float32) {
 			part = line[:end]
 		}
 
-		if width := rd.ContentWidth(part, w.Icon, w.Bold); width > widest {
+		if width := contentWidth(rd, part, w.Icon, w.Bold); width > widest {
 			widest = width
 		}
 
@@ -218,7 +237,7 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 	if !w.Icon.IsZero() {
 		w.DrawIcon(rd, rect, color, n.Enabled())
 	} else {
-		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
+		w.DrawPadded(rd, rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
 	}
 }
 
@@ -306,4 +325,22 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 	}
 
 	(*c)[key] = entry
+}
+
+// Underline marks the visual intervals of a preedit range in its full line.
+func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, color [4]uint8) {
+	layout := rd.TextLayout(line, false)
+	if layout == nil {
+		return
+	}
+
+	for left, right := range layout.Selection(at, at+len(c.Text)) {
+		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
+	}
+
+	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
+		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
+			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
+		}
+	}
 }

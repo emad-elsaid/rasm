@@ -14,8 +14,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
-	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
+	primary_selection "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
@@ -61,7 +61,7 @@ func TestPrimaryOffer_Dispatch(t *testing.T) {
 
 	const mime = "text/plain"
 
-	wl.PutUint32(buf[0:], uint32(len(mime)+1))
+	client.PutUint32(buf[0:], uint32(len(mime)+1))
 	copy(buf[4:], mime+"\x00")
 	o.Dispatch(0, -1, buf)
 	require.Equal(t, mime, h.primaryMime)
@@ -94,7 +94,7 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 	n.Edit.Anchor = -1
 	n.Edit.Caret = n.Edit.Len
 
-	h := &hostState{primarySource: &primary.PrimarySelectionSource{}, primaryText: "日本"}
+	h := &hostState{primarySource: &primary_selection.PrimarySelectionSource{}, primaryText: "日本"}
 
 	win.SetClipboardBudget(5)
 	h.primaryPaste(win, 5, 5)
@@ -146,12 +146,14 @@ func TestHostState_PrimarySendHandler(t *testing.T) {
 		fd := stalledPipe(t)
 		returnsPromptly(
 			t,
-			func() { h.primarySendHandler(primary.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"}) },
+			func() {
+				h.primarySendHandler(primary_selection.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"})
+			},
 		)
 	})
 	t.Run("drag", func(t *testing.T) {
 		h := &hostState{dragText: big}
 		fd := stalledPipe(t)
-		returnsPromptly(t, func() { h.dragSendHandler(wl.DataSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
+		returnsPromptly(t, func() { h.dragSendHandler(client.DataSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
 	})
 }

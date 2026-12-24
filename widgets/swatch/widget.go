@@ -11,13 +11,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	rasm.Base
-	caption *captions.Label
+	caption *label.Label
 	rasm.LabelText
 	rasm.ColorField
 
@@ -26,17 +26,17 @@ type Swatch struct {
 }
 
 // New creates an RGBA color field; a click opens the color picker.
-func New(label string, value rasm.Color, o Opt) *Swatch {
+func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
 	rasm.InitBase(n, &n.LabelText, &n.ColorField)
 
-	n.caption = captions.New("", captions.Opt{CaptionOf: &n.Base})
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 
 	n.Color = rasm.Color{1, 1, 1, 1}
 	o.Apply(n)
 
-	if label != "" {
-		n.SetLabel(label)
+	if title != "" {
+		n.SetLabel(title)
 	}
 
 	if o.Picker == "square" {
@@ -145,7 +145,7 @@ func (w *Swatch) Measure(rd *rasm.Renderer) (float32, float32) {
 	var lw float32
 
 	if w.Label != "" {
-		lw = captions.TextWidth(rd, w.Label) + 2*rd.LayoutPad()
+		lw = label.TextWidth(rd, w.Label) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
@@ -162,7 +162,7 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 
 	lw := 0
 	if w.Label != "" {
-		lw = int(captions.TextWidth(rd, w.Label)) + 2*rd.Pad()
+		lw = int(label.TextWidth(rd, w.Label)) + 2*rd.Pad()
 		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 

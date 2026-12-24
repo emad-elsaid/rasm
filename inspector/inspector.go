@@ -36,7 +36,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
-	tl "github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
@@ -1344,7 +1344,7 @@ func (i *Inspector) networkPage() rasm.Widget {
 	n.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.requestDetail})
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
-	n.chart = tl.New(tl.Opt{
+	n.chart = timeline.New(timeline.Opt{
 		Rows:    5,
 		OnRange: n.summary,
 		Format: func(seconds float64) string {
@@ -1609,7 +1609,7 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 
 	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
-	rd.TextIn(tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
+	rasm.DrawText(rd, tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {
@@ -1686,7 +1686,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p := &i.performance
 
 	p.changed = true
-	p.chart = &timeline{p: p}
+	p.chart = &frameChart{p: p}
 	rasm.InitBase(p.chart)
 
 	p.chart.Meta.Name = "frame timeline"

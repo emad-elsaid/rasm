@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Event marks a point or a positive-duration interval on a zero-based track.
@@ -27,7 +27,7 @@ type Event struct {
 
 // Timeline displays events in caller-defined units such as frames or seconds.
 type Timeline struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.Base
 	opt                     Opt
 	events                  []Event
@@ -50,7 +50,7 @@ func New(o Opt) *Timeline {
 	w := &Timeline{opt: o, end: 1, selected: -1, tracks: max(o.Rows, len(o.Tracks))}
 	rasm.InitBase(w)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	return w
@@ -163,7 +163,7 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 	w.header = 0
 	for _, track := range w.opt.Tracks {
 		if track.Label != "" {
-			w.header = min(w.LayoutRect.W()/3, max(w.header, captions.TextWidth(rd, track.Label)+rd.LayoutUnit()))
+			w.header = min(w.LayoutRect.W()/3, max(w.header, label.TextWidth(rd, track.Label)+rd.LayoutUnit()))
 		}
 	}
 

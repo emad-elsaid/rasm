@@ -41,7 +41,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 
 	flags := get[uint64](e, "modifierFlags")
 	mods := modifiers(flags)
-	name := keyName(get[uint16](e, "keyCode"), text(send(e, "charactersIgnoringModifiers")))
+	name := keyName(get[uint16](e, "keyCode"), goString(send(e, "charactersIgnoringModifiers")))
 
 	if sel == objc.RegisterName("keyUp:") {
 		w.ctx.KeyRelease(name, mods)
@@ -69,7 +69,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 		return
 	}
 
-	s := text(send(e, "characters"))
+	s := goString(send(e, "characters"))
 	r, _ := utf8.DecodeRuneInString(s)
 
 	if mods&input.Ctrl != 0 || unicode.IsControl(r) || (r >= 0xf700 && r <= 0xf8ff) {
@@ -82,7 +82,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 func readPasteboard(p objc.ID) (string, bool) {
 	s := send(p, "stringForType:", str("public.utf8-plain-text"))
 
-	return text(s), s != 0
+	return goString(s), s != 0
 }
 
 func writePasteboard(p objc.ID, s string) {

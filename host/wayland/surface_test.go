@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,29 +86,29 @@ func TestHostState_PointerButton(t *testing.T) {
 	win, rec := newInputWindow(t)
 
 	h := win.host
-	h.pointerEnter(wl.PointerEnterEvent{Serial: 7, Surface: win.surface, SurfaceX: 8, SurfaceY: 6})
+	h.pointerEnter(client.PointerEnterEvent{Serial: 7, Surface: win.surface, SurfaceX: 8, SurfaceY: 6})
 	require.Same(t, win, h.pointerWin)
 	require.Equal(t, float64(8), h.px)
 	require.Equal(t, float64(6), h.py)
 	require.Greater(t, rec.move, 0)
 
-	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 20, SurfaceY: 22})
+	h.pointerMotion(client.PointerMotionEvent{SurfaceX: 20, SurfaceY: 22})
 	require.Equal(t, 20, int(h.px))
 	require.Equal(t, 22, int(h.py))
 
-	h.pointerButton(wl.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
+	h.pointerButton(client.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(client.PointerButtonStatePressed)})
 	require.Equal(t, input.Button1, h.buttons)
 	require.Greater(t, rec.press, 0)
 	h.pointerButton(
-		wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)},
+		client.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(client.PointerButtonStateReleased)},
 	)
 	require.Zero(t, h.buttons)
 	require.Greater(t, rec.release, 0)
 
-	h.pointerAxis(0, -10, wl.PointerAxisSourceWheel)
+	h.pointerAxis(0, -10, client.PointerAxisSourceWheel)
 	require.Greater(t, rec.wheel, 0)
 
-	h.pointerLeave(wl.PointerLeaveEvent{Surface: win.surface})
+	h.pointerLeave(client.PointerLeaveEvent{Surface: win.surface})
 	require.Nil(t, h.pointerWin)
 }
 
@@ -119,24 +119,24 @@ func TestHostState_TouchDown(t *testing.T) {
 	win, _ := newInputWindow(t)
 	h := win.host
 
-	h.touchDown(wl.TouchDownEvent{Serial: 1, Time: 100, Surface: win.surface, Id: 0, X: 10, Y: 12})
+	h.touchDown(client.TouchDownEvent{Serial: 1, Time: 100, Surface: win.surface, Id: 0, X: 10, Y: 12})
 	require.NotNil(t, h.contactFind(0))
-	h.touchMotion(wl.TouchMotionEvent{Time: 110, Id: 0, X: 20, Y: 24})
+	h.touchMotion(client.TouchMotionEvent{Time: 110, Id: 0, X: 20, Y: 24})
 
 	c := h.contactFind(0)
 	require.NotNil(t, c)
 	require.Equal(t, float64(20), c.x)
-	h.touchUp(wl.TouchUpEvent{Serial: 2, Time: 120, Id: 0})
+	h.touchUp(client.TouchUpEvent{Serial: 2, Time: 120, Id: 0})
 	require.Nil(t, h.contactFind(0))
 
 	// a cancelled contact frees its slot
-	h.touchDown(wl.TouchDownEvent{Serial: 3, Time: 130, Surface: win.surface, Id: 1, X: 5, Y: 5})
+	h.touchDown(client.TouchDownEvent{Serial: 3, Time: 130, Surface: win.surface, Id: 1, X: 5, Y: 5})
 	require.NotNil(t, h.contactFind(1))
 	h.contactsCancel(win)
 	require.Nil(t, h.contactFind(1))
 
 	for id := range int32(24) {
-		h.touchDown(wl.TouchDownEvent{Surface: win.surface, Id: id, X: 5, Y: 5})
+		h.touchDown(client.TouchDownEvent{Surface: win.surface, Id: id, X: 5, Y: 5})
 	}
 
 	require.NotNil(t, h.contactFind(23))

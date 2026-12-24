@@ -12,7 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 type part int
@@ -25,7 +25,7 @@ const (
 
 // GraphEditor edits one curve with an independent time/value viewport.
 type GraphEditor struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.Base
 	opt            Opt
 	keys           []Keyframe
@@ -43,7 +43,7 @@ func New(opt Opt) *GraphEditor {
 	w := &GraphEditor{opt: opt, selected: -1, hi: Point{Time: 1, Value: 1}}
 	rasm.InitBase(w)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.HeightUnits = 10
 

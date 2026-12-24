@@ -5,8 +5,8 @@ package column
 import (
 	"testing"
 
-	gridw "github.com/emad-elsaid/rasm/widgets/grid"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/split"
@@ -168,18 +168,18 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, def.Padding)
 		require.False(t, def.Align)
 
-		row := roww.New(roww.Opt{}, a)
-		require.Equal(t, "row", row.Type())
+		line := row.New(row.Opt{}, a)
+		require.Equal(t, "row", line.Type())
 
-		grid := gridw.New(gridw.Opt{Columns: new(3)})
-		require.Equal(t, "grid", grid.Type())
-		require.Equal(t, 3, grid.Columns)
-		require.Equal(t, 2, gridw.New(gridw.Opt{}).Columns)
+		gridWidget := grid.New(grid.Opt{Columns: new(3)})
+		require.Equal(t, "grid", gridWidget.Type())
+		require.Equal(t, 3, gridWidget.Columns)
+		require.Equal(t, 2, grid.New(grid.Opt{}).Columns)
 	})
 
 	t.Run("ZeroValueConfigs", func(t *testing.T) {
 		require.Equal(t, 0, New(Opt{Spacing: new(0)}).Spacing)
-		require.Equal(t, 0, gridw.New(gridw.Opt{Columns: new(0)}).Columns)
+		require.Equal(t, 0, grid.New(grid.Opt{Columns: new(0)}).Columns)
 
 		left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
 		split.New(left, right, split.Opt{Factor: new(0.0)})

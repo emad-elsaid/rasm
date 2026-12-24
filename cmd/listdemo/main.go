@@ -19,10 +19,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	listw "github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
-	treew "github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
 const W, H = 760, 560
@@ -97,17 +97,17 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func printViews(win rasm.HostWindow, tree *treew.Tree, list *listw.List, grid *gridview.Gridview) {
+func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.List, grid *gridview.Gridview) {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
-		tree.X, tree.Y, tree.W, tree.H, list.X, list.Y, list.W, list.H,
+		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		treew.RowCount(tree), tree.Hot, len(list.Items), int(list.Value),
-		list.Hot, gridCols(grid), int(grid.Value))
+		tree.RowCount(treeWidget), treeWidget.Hot, len(listWidget.Items), int(listWidget.Value),
+		listWidget.Hot, gridCols(grid), int(grid.Value))
 }
 
-func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) {
+func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 	root := column.New(column.Opt{})
 
 	root.Padding = 12
@@ -116,32 +116,32 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 	menu.Bind(ctx)
 	root.Add(label.New("Data views: tree, list, grid view", label.Opt{}))
 
-	views := roww.New(roww.Opt{})
-	tree := treew.New(nil, treew.Opt{})
+	views := row.New(row.Opt{})
+	treeWidget := tree.New(nil, tree.Opt{})
 
-	tree.Weight = 1
+	treeWidget.Weight = 1
 
-	list := listw.New(nil, 0, listw.Opt{})
+	listWidget := list.New(nil, 0, list.Opt{})
 
-	list.Weight = 1
+	listWidget.Weight = 1
 
-	views.Add(tree)
-	views.Add(list)
+	views.Add(treeWidget)
+	views.Add(listWidget)
 	root.Add(views)
 	root.Add(label.New("Grid view: preview tiles (one selected, one colored)", label.Opt{}))
-	populateTree(tree)
+	populateTree(treeWidget)
 
-	list.Items = []string{
+	listWidget.Items = []string{
 		"Panel", "Menu", "Text Field", "Slider", "Checkbox",
 		"Dropdown", "Swatch", "Curve",
 	}
-	list.SetHeaders([]string{"Widget", "Kind"})
-	list.SetIcons([]icons.Icon{
+	listWidget.SetHeaders([]string{"Widget", "Kind"})
+	listWidget.SetIcons([]icons.Icon{
 		icons.MeshCube(), icons.Collapsemenu(), icons.Text(),
 		icons.Driver(), icons.Checkmark(), icons.DownArrowHlt(), icons.Color(), icons.CurveData(),
 	})
 
-	list.Value = 2
+	listWidget.Value = 2
 
 	grid := gridview.New(nil, 0, gridview.Opt{})
 
@@ -163,16 +163,16 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 	gridview.SetColors(grid, colors)
 	root.Add(grid)
 
-	return ctx, tree, list, grid
+	return ctx, treeWidget, listWidget, grid
 }
 
-func populateTree(tree *treew.Tree) {
-	scene := treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData()})
-	camera := treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData()})
-	cube := treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube()})
-	mesh := treew.Item("Mesh", treew.NodeOpts{Icon: icons.MeshData()})
-	material := treew.Item("Material", treew.NodeOpts{Icon: icons.Material()})
-	light := treew.Item("Light", treew.NodeOpts{Icon: icons.Light()})
+func populateTree(treeWidget *tree.Tree) {
+	scene := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData()})
+	camera := tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()})
+	cube := tree.Item("Cube", tree.NodeOpts{Icon: icons.MeshCube()})
+	mesh := tree.Item("Mesh", tree.NodeOpts{Icon: icons.MeshData()})
+	material := tree.Item("Material", tree.NodeOpts{Icon: icons.Material()})
+	light := tree.Item("Light", tree.NodeOpts{Icon: icons.Light()})
 
 	scene.Add(camera)
 	scene.Add(cube)
@@ -187,17 +187,17 @@ func populateTree(tree *treew.Tree) {
 	light.SetValues([]string{"Object"})
 
 	cube.SetToggle(0, true)
-	treew.SetRoots(tree, []*treew.Node{scene})
-	treew.Select(tree, cube)
-	tree.SetHeaders([]string{"Name", "Kind"})
-	tree.SetIcons([]icons.Icon{icons.HideOff(), icons.HideOn()})
+	tree.SetRoots(treeWidget, []*tree.Node{scene})
+	tree.Select(treeWidget, cube)
+	treeWidget.SetHeaders([]string{"Name", "Kind"})
+	treeWidget.SetIcons([]icons.Icon{icons.HideOff(), icons.HideOn()})
 }
 
-func checkList(r *gpu.Raster, list *listw.List, top int) bool {
-	theme := list.Ctx().ThemeSnapshot()
+func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
+	theme := listWidget.Ctx().ThemeSnapshot()
 	// 1. the selected list row (index 2) fills with the selection color
-	selY := list.Y + top + 2*20 + 10
-	selX := list.X + list.W - 40
+	selY := listWidget.Y + top + 2*20 + 10
+	selX := listWidget.X + listWidget.W - 40
 	selPx := demoutil.Px(r, selX, selY)
 	selPass := demoutil.Near(selPx, theme.ListItem.InnerSel, 1)
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
@@ -205,8 +205,8 @@ func checkList(r *gpu.Raster, list *listw.List, top int) bool {
 		theme.ListItem.InnerSel[0], theme.ListItem.InnerSel[1], theme.ListItem.InnerSel[2], selPass)
 
 	// 2. the hovered list row (4) differs from the plain row below it
-	hotPx := demoutil.Px(r, selX, list.Y+top+4*20+10)
-	coldPx := demoutil.Px(r, selX, list.Y+top+5*20+10)
+	hotPx := demoutil.Px(r, selX, listWidget.Y+top+4*20+10)
+	coldPx := demoutil.Px(r, selX, listWidget.Y+top+5*20+10)
 	hotPass := hotPx != coldPx
 	fmt.Printf("check %-18s hot=#%06x cold=#%06x pass=%v\n",
 		"list hover", hotPx&0xFFFFFF, coldPx&0xFFFFFF, hotPass)
@@ -214,16 +214,16 @@ func checkList(r *gpu.Raster, list *listw.List, top int) bool {
 	return selPass && hotPass
 }
 
-func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
-	ind := tree.Indent()
-	triX := tree.X + 3 + ind + ind/2
-	triY := tree.Y + top + 2*20 + 10
+func checkChevron(r *gpu.Raster, treeWidget *tree.Tree, top int) (bool, int, int) {
+	ind := treeWidget.Indent()
+	triX := treeWidget.X + 3 + ind + ind/2
+	triY := treeWidget.Y + top + 2*20 + 10
 	leafX := triX
-	leafY := tree.Y + top + 1*20 + 10
+	leafY := treeWidget.Y + top + 1*20 + 10
 
 	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
-	ink := tree.Ctx().ThemeSnapshot().ListItem.TextSel
+	ink := treeWidget.Ctx().ThemeSnapshot().ListItem.TextSel
 	triPass := demoutil.Near(triPx, ink, 50) && !demoutil.Near(leafPx, ink, 50)
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
 		"tree chevron", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
@@ -252,12 +252,12 @@ func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
 	return gridPass && redPass
 }
 
-func checkTreeText(r *gpu.Raster, tree *treew.Tree, triY, ind int) bool {
+func checkTreeText(r *gpu.Raster, treeWidget *tree.Tree, triY, ind int) bool {
 	// 6. the selected tree row draws white label ink
 	bright := 0
 
 	for y := triY - 6; y < triY+6; y++ {
-		for x := tree.X + 3 + 2*ind; x < tree.X+tree.W-20; x++ {
+		for x := treeWidget.X + 3 + 2*ind; x < treeWidget.X+treeWidget.W-20; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr > 200 && pg > 200 && pb > 200 {
 				bright++

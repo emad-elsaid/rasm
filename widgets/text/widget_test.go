@@ -7,6 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
@@ -166,7 +170,7 @@ func TestLine_Key(t *testing.T) {
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 		ctx.Layout()
-		rasm.BeginEdit(a, "a", false)
+		a.BeginEdit(a, "a", false)
 		rasm.EditNext(a, 1)
 		require.Same(t, b.BaseWidget(), ctx.Focus)
 		// Tab from the last field wraps to the first
@@ -176,6 +180,27 @@ func TestLine_Key(t *testing.T) {
 		rasm.EditNext(a, -1)
 		require.Same(t, b.BaseWidget(), ctx.Focus)
 	})
+}
+
+func TestEditing_BeginEdit(t *testing.T) {
+	a, b := New("", "one", Opt{}), New("", "two", Opt{})
+	ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
+	a.Activate()
+	a.Key(&input.Event{Text: "changed"})
+	b.Activate()
+	require.Same(t, &b.Base, ctx.Focus)
+	require.Equal(t, "changed", a.Text)
+	require.Nil(t, a.Edit)
+}
+
+func TestEditing_HandleKey(t *testing.T) {
+	w := New("", "aé", Opt{})
+	ctx := rasm.NewContext(w)
+	w.BeginEdit(w, w.Text, false)
+
+	ctx.RD = nil
+	w.HandleKey(ctx, &input.Event{Keysym: "Left"})
+	require.Equal(t, 1, w.Edit.Caret)
 }
 
 func TestLine_Drag(t *testing.T) {
@@ -263,7 +288,7 @@ func TestLine_Drag(t *testing.T) {
 
 	_, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
-	n.Edit = rasm.NewTextEdit("one two", false)
+	n.Edit = text.NewEditor("one two", false)
 
 	// a double-click selects the word under the pointer
 	require.Equal(t, 1, n.Dbl(&input.Event{Lx: rd.Pad() + 2}))
@@ -305,23 +330,23 @@ func TestLine_Draw(t *testing.T) {
 		color := [4]uint8{230, 230, 230, 255}
 		rect := rasm.Pixels(10, 10, 100, 20)
 		r := coretest.Frame(rd, 120, 40)
-		te := rasm.NewTextEdit("abc", false)
-		te.Key(nil, "", "a", input.Ctrl)
-		te.Draw(rd, &rect, color)
+		te := text.NewEditor("abc", false)
+		te.Key(nil, nil, "", "a", input.Ctrl)
+		DrawEdit(te, rd, &rect, color)
 
 		p := coretest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
 		r = coretest.Frame(rd, 120, 40)
-		te = rasm.NewTextEdit("abc", false)
+		te = text.NewEditor("abc", false)
 		te.Mask = '*'
-		te.Draw(rd, &rect, color)
+		DrawEdit(te, rd, &rect, color)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
 		r = coretest.Frame(rd, 120, 40)
-		te = rasm.NewTextEdit("abc", false)
-		te.Draw(rd, &rect, color)
+		te = text.NewEditor("abc", false)
+		DrawEdit(te, rd, &rect, color)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
@@ -329,8 +354,8 @@ func TestLine_Draw(t *testing.T) {
 		coretest.Frame(rd, 120, 40)
 
 		rect := rasm.Pixels(10, 10, 60, 20)
-		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
-		te.Draw(rd, &rect, [4]uint8{230, 230, 230, 255})
+		te := text.NewEditor(strings.Repeat("x", 100), false)
+		DrawEdit(te, rd, &rect, [4]uint8{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
 
@@ -356,7 +381,7 @@ func TestLine_Draw(t *testing.T) {
 
 		m := New("", "", Opt{})
 
-		m.Edit = rasm.NewTextEdit("secret", false)
+		m.Edit = text.NewEditor("secret", false)
 		m.Mask = '*'
 		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 
@@ -374,4 +399,32 @@ func TestLine_Draw(t *testing.T) {
 
 		require.Positive(t, stars, "the mask draws")
 	})
+}
+
+func TestDrawEdit(t *testing.T) {
+	t.Run("Arabic composition", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 240, 32)
+
+		te := text.NewEditor("سلام", false)
+
+		te.Ime.Text = "ي"
+		te.Ime.Cursor = len(te.Ime.Text)
+
+		rect := rasm.Pixels(0, 0, 240, 32)
+		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
+		require.Equal(t, rd.Pad(), te.Ime.CaretX)
+	})
+
+	r := gpu.NewRaster(80, 24)
+	te := text.NewEditor("", false)
+	rect := rasm.Pixels(0, 0, 80, 24)
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, 80, 24)
+	DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
+
+	cur := colors.RGBA(rasm.DefaultTheme().Cursor)
+	x := rect.Min.X + rasm.Pad()
+	px := r.Pixels()[x+rect.Dy()/2*r.Width()]
+	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
 }

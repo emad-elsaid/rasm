@@ -6,11 +6,9 @@
 
 package wayland
 
-import (
-	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
-)
+import xdg_shell "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 
-func applyToplevel(tl *xdg.Toplevel, key string, a, b, rscale float64) {
+func applyToplevel(tl *xdg_shell.Toplevel, key string, a, b, rscale float64) {
 	switch key {
 	case "minsize":
 		_ = tl.SetMinSize(int32(a/rscale), int32(b/rscale))

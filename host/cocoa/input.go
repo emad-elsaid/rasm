@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 type textRange struct{ Location, Length int }
@@ -28,24 +28,20 @@ func units(s string) int {
 	return n
 }
 
-func editSelection(edit *rasm.TextEdit) textRange {
+func editSelection(edit *text.Editor) textRange {
 	if edit == nil {
 		return textRange{}
 	}
 
-	a, b := edit.Anchor, edit.Caret
-	if a < 0 {
-		a = b
-	}
-
-	if a > b {
-		a, b = b, a
+	a, b, selected := edit.Selection()
+	if !selected {
+		a, b = edit.Caret, edit.Caret
 	}
 
 	return textRange{units(edit.Text[:a]), units(edit.Text[a:b])}
 }
 
-func selectReplacement(edit *rasm.TextEdit, r textRange) {
+func selectReplacement(edit *text.Editor, r textRange) {
 	if edit == nil || r.Location < 0 || r.Location == math.MaxInt || r.Length < 0 {
 		return
 	}

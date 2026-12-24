@@ -7,13 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
 	rasm.Base
-	caption captions.Label
+	caption label.Label
 	Boolean
 	rasm.LabelText
 }
@@ -37,7 +37,7 @@ func New(label string, value bool, o Opt) *Checkbox {
 func (b *Checkbox) Measure(rd *rasm.Renderer) (float32, float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label != "" {
-		w = rd.LayoutUnit() + captions.TextWidth(rd, b.Label) + rd.LayoutPad()
+		w = rd.LayoutUnit() + label.TextWidth(rd, b.Label) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()

@@ -18,12 +18,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
@@ -32,7 +32,7 @@ import (
 type Scene struct {
 	Root             *column.Column
 	Panel, Collapsed *panel.Panel
-	Tabs             *tabsw.Tabs
+	Tabs             *tabs.Tabs
 	Scroll           *scroll.Scroll
 	Button           *button.Button
 	Check            *checkbox.Checkbox
@@ -56,18 +56,18 @@ func Build(root *column.Column) Scene {
 	body := p1.Body
 	body.Add(label.New("A label in the first panel", label.Opt{}))
 
-	tabs := tabsw.New(nil, tabsw.Opt{})
+	tabsWidget := tabs.New(nil, tabs.Opt{})
 
-	tabs.Items = []string{"Tab A", "Tab B"}
+	tabsWidget.Items = []string{"Tab A", "Tab B"}
 
 	pageA := column.New(column.Opt{})
 	pageA.Add(label.New("page A content", label.Opt{}))
 
 	pageB := column.New(column.Opt{})
 	pageB.Add(label.New("page B content", label.Opt{}))
-	tabs.Add(pageA)
-	tabs.Add(pageB)
-	body.Add(tabs)
+	tabsWidget.Add(pageA)
+	tabsWidget.Add(pageB)
+	body.Add(tabsWidget)
 
 	sc := scroll.New(nil, scroll.Opt{})
 
@@ -81,7 +81,7 @@ func Build(root *column.Column) Scene {
 	sc.Add(tall)
 	body.Add(sc)
 
-	scene := Scene{Root: root, Panel: p1, Tabs: tabs, Scroll: sc}
+	scene := Scene{Root: root, Panel: p1, Tabs: tabsWidget, Scroll: sc}
 	scene.addButtons(body)
 	scene.addValues(body)
 	root.Add(p1)
@@ -99,9 +99,9 @@ func Build(root *column.Column) Scene {
 	sb.Weight = 0 // natural width in the row
 	sb.Value, sb.Factor = 0.25, 0.5
 
-	row := roww.New(roww.Opt{})
-	row.Add(sb)
-	root.Add(row)
+	line := row.New(row.Opt{})
+	line.Add(sb)
+	root.Add(line)
 
 	scene.Collapsed, scene.Scrollbar = p2, sb
 
@@ -109,7 +109,7 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	leafRow := roww.New(roww.Opt{})
+	leafRow := row.New(row.Opt{})
 	btn := button.New("Button", button.Opt{})
 
 	btn.Weight = 0
@@ -142,7 +142,7 @@ func (scene *Scene) addButtons(body *panelbody.PanelBody) {
 }
 
 func (scene *Scene) addValues(body *panelbody.PanelBody) {
-	valueRow := roww.New(roww.Opt{})
+	valueRow := row.New(row.Opt{})
 	num := number.New("", 0, number.Opt{})
 	num.SetMin(0)
 	num.SetMax(100)
@@ -179,7 +179,7 @@ func (scene *Scene) addValues(body *panelbody.PanelBody) {
 	valueRow.Add(dd)
 	body.Add(valueRow)
 
-	swRow := roww.New(roww.Opt{})
+	swRow := row.New(row.Opt{})
 	swRow.Add(sw)
 	body.Add(swRow)
 

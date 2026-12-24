@@ -38,12 +38,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
@@ -242,7 +242,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
 		pad, gap := 7, 3
-		header := roww.New(roww.Opt{}, label.New("header", label.Opt{}))
+		header := row.New(row.Opt{}, label.New("header", label.Opt{}))
 		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Padding: &pad, Spacing: &gap, Header: header})
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
@@ -492,7 +492,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"colorpicker": func() rasm.Widget { return swatch.New("c", rasm.Color{}, swatch.Opt{}) },
 			"popover":     func() rasm.Widget { return popover.New("p", popover.Opt{}, body()) },
 			"panel":       func() rasm.Widget { return panel.New("p", panel.Opt{}, body()) },
-			"tabs":        func() rasm.Widget { return tabsw.New([]tabsw.Tab{{Title: "a", Page: body()}}, tabsw.Opt{}) },
+			"tabs":        func() rasm.Widget { return tabs.New([]tabs.Tab{{Title: "a", Page: body()}}, tabs.Opt{}) },
 			"sidetabs": func() rasm.Widget {
 				return sidetabs.New([]sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}, sidetabs.Opt{})
 			},

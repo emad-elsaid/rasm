@@ -132,9 +132,28 @@ func genericFiles() [2]genericFamily {
 
 // runScript infers Japanese from kana, Korean from Hangul and Chinese otherwise on the first missing Han glyph.
 type runScript struct {
-	faces map[string]*fontFace
-	text  []rune
-	han   int // fallbackKana / _Hangul / _Han; -1 until looked for
+	bundled []*fontFace
+	faces   map[string]*fontFace
+	text    []rune
+	han     int // fallbackKana / _Hangul / _Han; -1 until looked for
+}
+
+func (rs *runScript) bundledFace(s *fontSlot, r rune, style int) *fontFace {
+	if rs.bundled == nil {
+		for _, reg := range s.owner.bundledFonts() {
+			f := s.owner.sourceFace(&fontSource{reg: reg}, s.px, style)
+
+			rs.bundled = append(rs.bundled, f)
+		}
+	}
+
+	for _, f := range rs.bundled {
+		if f != nil && hasGlyph(f, r) {
+			return f
+		}
+	}
+
+	return nil
 }
 
 // newRunScript gives explicit language flags priority over script detection.

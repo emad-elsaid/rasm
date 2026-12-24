@@ -26,7 +26,7 @@ import (
 )
 
 //go:generate go run ../scripts/asset.go -- inter.go interData=assets/inter-variable.ttf interLicense=assets/Inter-LICENSE.txt
-//go:generate go run ../scripts/asset.go -- arabic.go arabicData=assets/NotoSansArabic-Regular.ttf arabicLicense=assets/NotoSansArabic-LICENSE.txt
+//go:generate go run ../scripts/asset.go -- bundled.go notoSansArabic=assets/NotoSansArabic-Regular.ttf notoSansArabicLicense=assets/NotoSansArabic-LICENSE.txt
 
 // DefaultFont returns a private copy of the embedded variable Inter font.
 func DefaultFont() ([]byte, error) {
@@ -76,7 +76,7 @@ type Resources struct {
 	mu          sync.RWMutex
 	registered  []*registeredFont
 	inter       *registeredFont
-	arabic      *registeredFont
+	bundled     []*registeredFont
 	shapeMu     sync.Mutex
 	generation  atomic.Pointer[Generation]
 	slots       *textCache[slotKey, *fontSlot]
@@ -905,6 +905,10 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	}
 
 	if rs != nil {
+		if f := rs.bundledFace(s, r, style); f != nil {
+			return f
+		}
+
 		if f := s.owner.systemFallback(r, style, rs, s.px); f != nil {
 			return f
 		}
@@ -913,17 +917,19 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	return s.primary
 }
 
-func (tr *Resources) arabicFont() *registeredFont {
+func (tr *Resources) bundledFonts() []*registeredFont {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 
-	if tr.arabic == nil {
-		runtime.KeepAlive(arabicLicense)
+	if tr.bundled == nil {
+		runtime.KeepAlive(notoSansArabicLicense)
 
-		tr.arabic = &registeredFont{src: []byte(arabicData), family: "Noto Sans Arabic"}
+		tr.bundled = []*registeredFont{
+			{src: []byte(notoSansArabic), family: "Noto Sans Arabic"},
+		}
 	}
 
-	return tr.arabic
+	return tr.bundled
 }
 
 func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {

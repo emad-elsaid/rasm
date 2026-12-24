@@ -22,8 +22,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/internal/livelock"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
-	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
+	xdg_shell "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
@@ -266,12 +266,12 @@ func TestWindow_ConfigureSize(t *testing.T) {
 func TestHostState_ToplevelConfigure(t *testing.T) {
 	win := &Window{host: &hostState{syncMode: true}, bscale: 1, rscale: 1, lw: 1, lh: 1, w: 1, h: 1}
 	states := make([]byte, 8)
-	binary.LittleEndian.PutUint32(states[0:], uint32(xdg.ToplevelStateMaximized))
-	win.host.toplevelConfigure(win, xdg.ToplevelConfigureEvent{Width: 40, Height: 30, States: states})
+	binary.LittleEndian.PutUint32(states[0:], uint32(xdg_shell.ToplevelStateMaximized))
+	win.host.toplevelConfigure(win, xdg_shell.ToplevelConfigureEvent{Width: 40, Height: 30, States: states})
 	require.True(t, win.maximized)
 	require.Equal(t, 40, win.lw)
 	require.Equal(t, 30, win.lh)
-	win.host.toplevelConfigure(win, xdg.ToplevelConfigureEvent{Width: 40, Height: 30})
+	win.host.toplevelConfigure(win, xdg_shell.ToplevelConfigureEvent{Width: 40, Height: 30})
 	require.False(t, win.maximized)
 }
 
@@ -415,9 +415,9 @@ func waitFrames(t *testing.T, win *Window, n int) {
 }
 
 func TestSafeDispatch(t *testing.T) {
-	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
+	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
 
-	proxies := map[string]wl.Dispatcher{
+	proxies := map[string]client.Dispatcher{
 		"pointer":    &pointerProxy{h: h},
 		"keyboard":   &keyboardProxy{h: h},
 		"touch":      &touchProxy{h: h},
@@ -474,7 +474,7 @@ func TestHostState_Disconnect(t *testing.T) {
 
 	defer func() { _ = listener.Close() }()
 
-	display, err := wl.Connect(path)
+	display, err := client.Connect(path)
 	require.NoError(t, err)
 
 	peer, err := listener.Accept()
@@ -519,14 +519,14 @@ func TestHostState_BindOutput(t *testing.T) {
 
 	defer func() { _ = listener.Close() }()
 
-	display, err := wl.Connect(path)
+	display, err := client.Connect(path)
 	require.NoError(t, err)
 
 	defer func() { _ = display.Context().Close() }()
 
 	h := &hostState{display: display, syncMode: true}
 	for i := range uint32(12) {
-		h.bindOutput(i+1, i+1, func(wl.Proxy, string, uint32) {})
+		h.bindOutput(i+1, i+1, func(client.Proxy, string, uint32) {})
 	}
 
 	require.Len(t, h.outputs, 12)
@@ -563,7 +563,7 @@ func TestHostState_WaitConfigure(t *testing.T) {
 		}
 	}()
 
-	display, err := wl.Connect(filepath.Join(dir, "wl-silent"))
+	display, err := client.Connect(filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
 
 	h := &hostState{display: display, pendingFD: -1}

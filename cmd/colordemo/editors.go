@@ -17,12 +17,12 @@ import (
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	curvew "github.com/emad-elsaid/rasm/widgets/curve"
+	"github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	normalw "github.com/emad-elsaid/rasm/widgets/normal"
-	rampw "github.com/emad-elsaid/rasm/widgets/ramp"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/normal"
+	"github.com/emad-elsaid/rasm/widgets/ramp"
+	"github.com/emad-elsaid/rasm/widgets/row"
 )
 
 func lum(p uint32) int {
@@ -75,31 +75,31 @@ func editors(timeout time.Duration, dump string) {
 
 func addEditors(
 	root *column.Column,
-) (*rampw.Ramp, *curvew.Curve, *normalw.Normal, *histogram.Histogram) {
+) (*ramp.Ramp, *curve.Curve, *normal.Normal, *histogram.Histogram) {
 	root.Add(label.New("Color editors: ramp, curve, normal ball, histogram", label.Opt{}))
 
-	row := roww.New(roww.Opt{})
-	ramp := rampw.New()
+	line := row.New(row.Opt{})
+	rampWidget := ramp.New()
 
-	ramp.Weight = 2
-	rampw.Set(ramp, []float32{0, 0.4, 1}, [][4]float32{
+	rampWidget.Weight = 2
+	ramp.Set(rampWidget, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
-	rampw.SetInterpolation(ramp, 1) // ease
+	ramp.SetInterpolation(rampWidget, 1) // ease
 
-	curve := curvew.New()
+	curveWidget := curve.New()
 
-	curve.Weight = 2
-	curvew.Set(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
+	curveWidget.Weight = 2
+	curve.Set(curveWidget, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
-	row.Add(ramp)
-	row.Add(curve)
-	root.Add(row)
+	line.Add(rampWidget)
+	line.Add(curveWidget)
+	root.Add(line)
 
-	row2 := roww.New(roww.Opt{})
-	normal := normalw.New("", [3]float64{}, normalw.Opt{})
+	row2 := row.New(row.Opt{})
+	normalWidget := normal.New("", [3]float64{}, normal.Opt{})
 
-	normal.Weight = 1
+	normalWidget.Weight = 1
 
 	hist := histogram.New(nil, histogram.Opt{})
 
@@ -117,18 +117,18 @@ func addEditors(
 	}
 
 	histogram.Set(hist, bins, nb, 3)
-	row2.Add(normal)
+	row2.Add(normalWidget)
 	row2.Add(hist)
 	root.Add(row2)
 
-	return ramp, curve, normal, hist
+	return rampWidget, curveWidget, normalWidget, hist
 }
 
 func checkEditors(
 	win rasm.HostWindow,
-	ramp *rampw.Ramp,
-	curve *curvew.Curve,
-	normal *normalw.Normal,
+	stops *ramp.Ramp,
+	graph *curve.Curve,
+	ball *normal.Normal,
 	hist *histogram.Histogram,
 	dump string,
 ) {
@@ -141,32 +141,32 @@ func checkEditors(
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	demoutil.Check("ramp, curve, normal and histogram all measured",
-		ramp.W > 0 && ramp.H > 0 && curve.W > 0 && curve.H > 0 &&
-			normal.W > 0 && normal.H > 0 && hist.W > 0 && hist.H > 0)
+		stops.W > 0 && stops.H > 0 && graph.W > 0 && graph.H > 0 &&
+			ball.W > 0 && ball.H > 0 && hist.W > 0 && hist.H > 0)
 	demoutil.Check("editors are inside the window",
-		ramp.X >= 0 && ramp.Y >= 0 && ramp.X+ramp.W <= W && ramp.Y+ramp.H <= H &&
-			curve.X >= 0 && curve.Y >= 0 && curve.X+curve.W <= W && curve.Y+curve.H <= H &&
-			normal.X >= 0 && normal.Y >= 0 && normal.X+normal.W <= W && normal.Y+normal.H <= H &&
+		stops.X >= 0 && stops.Y >= 0 && stops.X+stops.W <= W && stops.Y+stops.H <= H &&
+			graph.X >= 0 && graph.Y >= 0 && graph.X+graph.W <= W && graph.Y+graph.H <= H &&
+			ball.X >= 0 && ball.Y >= 0 && ball.X+ball.W <= W && ball.Y+ball.H <= H &&
 			hist.X >= 0 && hist.Y >= 0 && hist.X+hist.W <= W && hist.Y+hist.H <= H)
 
 	// ramp: dark at the left stop, light at the right, ink below
-	rl := lum(demoutil.Px(r, ramp.X+2, ramp.Y+2))
-	rr := lum(demoutil.Px(r, ramp.X+ramp.W-3, ramp.Y+2))
+	rl := lum(demoutil.Px(r, stops.X+2, stops.Y+2))
+	rr := lum(demoutil.Px(r, stops.X+stops.W-3, stops.Y+2))
 	demoutil.Check("ramp band runs dark to light", rr > rl+300)
 	demoutil.Check("ramp draws its stop markers",
-		demoutil.Ink(r, ramp.X, ramp.Y+ramp.H/2, ramp.X+ramp.W, ramp.Y+ramp.H, regionBg) > 100)
+		demoutil.Ink(r, stops.X, stops.Y+stops.H/2, stops.X+stops.W, stops.Y+stops.H, regionBg) > 100)
 
-	// curve: backdrop above the curve, filled below it
-	cu := demoutil.Px(r, curve.X+4, curve.Y+4)
-	cl := demoutil.Px(r, curve.X+curve.W-6, curve.Y+curve.H-6)
+	// curve: backdrop above the graph, filled below it
+	cu := demoutil.Px(r, graph.X+4, graph.Y+4)
+	cl := demoutil.Px(r, graph.X+graph.W-6, graph.Y+graph.H-6)
 	demoutil.Check("curve draws backdrop and fill", cu != cl)
 	demoutil.Check("curve draws grid, curve and points",
-		demoutil.Ink(r, curve.X, curve.Y, curve.X+curve.W, curve.Y+curve.H, cu) > 500)
+		demoutil.Ink(r, graph.X, graph.Y, graph.X+graph.W, graph.Y+graph.H, cu) > 500)
 
 	// normal ball: light center, dark rim
-	ncx, ncy := normal.X+normal.W/2, normal.Y+normal.H/2
+	ncx, ncy := ball.X+ball.W/2, ball.Y+ball.H/2
 	ncl := lum(demoutil.Px(r, ncx, ncy))
-	nrl := lum(demoutil.Px(r, ncx, normal.Y+2))
+	nrl := lum(demoutil.Px(r, ncx, ball.Y+2))
 	demoutil.Check("normal ball is lit in the center and dark at the rim", ncl > nrl+200)
 
 	// histogram: the middle channel peaks near the top
@@ -176,45 +176,45 @@ func checkEditors(
 	demoutil.Check("histogram draws all three channels",
 		demoutil.Ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
 
-	checkEditorValues(ramp, curve)
+	checkEditorValues(stops, graph)
 
 	if dump != "" {
 		demoutil.DumpPNG(win, dump)
 	}
 
-	exerciseEditors(ramp, curve, normal, ncy)
+	exerciseEditors(stops, graph, ball, ncy)
 	fmt.Printf("  ramp=%d,%d,%d,%d curve=%d,%d,%d,%d normal=%d,%d,%d,%d hist=%d,%d,%d,%d\n",
-		ramp.X, ramp.Y, ramp.W, ramp.H, curve.X, curve.Y, curve.W, curve.H,
-		normal.X, normal.Y, normal.W, normal.H, hist.X, hist.Y, hist.W, hist.H)
+		stops.X, stops.Y, stops.W, stops.H, graph.X, graph.Y, graph.W, graph.H,
+		ball.X, ball.Y, ball.W, ball.H, hist.X, hist.Y, hist.W, hist.H)
 	fmt.Printf("  ramp lum left=%d right=%d normal center=%d rim=%d hist peak=%d bg=%d\n",
 		rl, rr, ncl, nrl, lum(hp), lum(hbg))
 }
 
-func checkEditorValues(ramp *rampw.Ramp, curve *curvew.Curve) {
-	c := rampw.Evaluate(ramp, 0.5)
+func checkEditorValues(rampWidget *ramp.Ramp, curveWidget *curve.Curve) {
+	c := ramp.Evaluate(rampWidget, 0.5)
 	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
-	demoutil.Check("ramp stop count round-trips", rampw.Count(ramp) == 3)
+	demoutil.Check("ramp stop count round-trips", ramp.Count(rampWidget) == 3)
 	demoutil.Check("curve evaluates its S-curve",
-		curvew.Evaluate(curve, 0, 0.5) > 0.4 && curvew.Evaluate(curve, 0, 0.5) < 0.6)
-	demoutil.Check("curve point count round-trips", curvew.Count(curve, 0) == 4)
+		curve.Evaluate(curveWidget, 0, 0.5) > 0.4 && curve.Evaluate(curveWidget, 0, 0.5) < 0.6)
+	demoutil.Check("curve point count round-trips", curve.Count(curveWidget, 0) == 4)
 }
 
-func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
+func exerciseEditors(rampWidget *ramp.Ramp, curveWidget *curve.Curve, normalWidget *normal.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
-	before := rampw.Count(ramp)
-	ramp.Press(&input.Event{X: ramp.X + ramp.W/2, Mods: input.Ctrl})
-	demoutil.Check("Ctrl+click adds a ramp stop", rampw.Count(ramp) == before+1)
-	ramp.Release(&input.Event{})
+	before := ramp.Count(rampWidget)
+	rampWidget.Press(&input.Event{X: rampWidget.X + rampWidget.W/2, Mods: input.Ctrl})
+	demoutil.Check("Ctrl+click adds a ramp stop", ramp.Count(rampWidget) == before+1)
+	rampWidget.Release(&input.Event{})
 
-	beforePts := curvew.Count(curve, 0)
-	curve.Press(&input.Event{
-		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: input.Ctrl,
+	beforePts := curve.Count(curveWidget, 0)
+	curveWidget.Press(&input.Event{
+		X: curveWidget.X + curveWidget.W/2, Y: curveWidget.Y + curveWidget.H/2, Mods: input.Ctrl,
 	})
-	demoutil.Check("Ctrl+click adds a curve point", curvew.Count(curve, 0) == beforePts+1)
-	curve.Release(&input.Event{})
+	demoutil.Check("Ctrl+click adds a curve point", curve.Count(curveWidget, 0) == beforePts+1)
+	curveWidget.Release(&input.Event{})
 
-	normal.Press(&input.Event{X: normal.X + normal.W, Y: ncy})
+	normalWidget.Press(&input.Event{X: normalWidget.X + normalWidget.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
-		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
-			math.Abs(float64(normal.Color[2])) < 1e-4)
+		math.Abs(float64(normalWidget.Color[0])-1) < 1e-4 &&
+			math.Abs(float64(normalWidget.Color[2])) < 1e-4)
 }

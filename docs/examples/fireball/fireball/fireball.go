@@ -73,7 +73,7 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 		"uHue":        (f.hue - 30) / 360,
 	}, f.shade)
 	if err != nil {
-		rd.TextIn(rect, err.Error(), [4]uint8{255, 160, 120, 255}, 0, false)
+		rasm.DrawText(rd, rect, err.Error(), [4]uint8{255, 160, 120, 255}, 0, false)
 
 		return
 	}

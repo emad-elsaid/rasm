@@ -10,7 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	captions "github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // View locates the viewer in radians, from +Z toward +X and upward toward +Y.
@@ -28,7 +28,7 @@ func (v View) Axes() [3]complex128 {
 
 // OrientationCube selects an axis view on click or orbits on drag.
 type OrientationCube struct {
-	caption *captions.Label
+	caption *label.Label
 	rasm.Base
 	view, initial View
 	snap          float64
@@ -42,7 +42,7 @@ func New(v View, o Opt) *OrientationCube {
 	w := &OrientationCube{snap: o.Snap}
 	rasm.InitBase(w)
 
-	w.caption = captions.New("", captions.Opt{CaptionOf: &w.Base})
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.HeightUnits = 7
 	o.Apply(w)

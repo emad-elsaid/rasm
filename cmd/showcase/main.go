@@ -35,12 +35,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
-	buttonw "github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/codeeditor"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
-	columnw "github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
 	"github.com/emad-elsaid/rasm/widgets/dial"
 	"github.com/emad-elsaid/rasm/widgets/diffview"
@@ -51,14 +51,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/gizmo"
 	"github.com/emad-elsaid/rasm/widgets/grapheditor"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
-	gridw "github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	listw "github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
@@ -70,32 +70,32 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/pie"
-	popoverw "github.com/emad-elsaid/rasm/widgets/popover"
-	progressw "github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/propertyinspector"
 	"github.com/emad-elsaid/rasm/widgets/rangeslider"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/screen"
-	scrollw "github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/separator"
-	sidebarw "github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
-	splitw "github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
-	treew "github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
-	videow "github.com/emad-elsaid/rasm/widgets/video"
+	"github.com/emad-elsaid/rasm/widgets/video"
 	"github.com/emad-elsaid/rasm/widgets/waveform"
 	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
 	"github.com/emad-elsaid/rasm/widgets/xypad"
@@ -105,7 +105,7 @@ import (
 type demo struct {
 	app        *app.Window
 	tools      *inspector.Window
-	tabs       *tabsw.Tabs
+	tabs       *tabs.Tabs
 	status     *label.Label
 	themeName  *label.Label
 	render     *label.Label
@@ -288,8 +288,8 @@ func (d *demo) showInspector() {
 	}
 }
 
-func (d *demo) inspectorButton(text string) *buttonw.Button {
-	return buttonw.New(text, buttonw.Opt{
+func (d *demo) inspectorButton(text string) *button.Button {
+	return button.New(text, button.Opt{
 		Fixed: true, Disabled: d.tools == nil,
 		Desc: "Inspect this window (Ctrl+Shift+I)", OnClick: d.showInspector,
 	})
@@ -361,7 +361,7 @@ func (d *demo) buildFooter() rasm.Widget {
 
 	d.render = label.New("", label.Opt{Fixed: true, Muted: true})
 
-	return roww.New(roww.Opt{Spacing: new(10)}, d.status, d.render, keys)
+	return row.New(row.Opt{Spacing: new(10)}, d.status, d.render, keys)
 }
 
 func main() {
@@ -525,12 +525,12 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 }
 
 func (d *demo) creativePage() rasm.Widget {
-	return tabsw.New([]tabsw.Tab{
+	return tabs.New([]tabs.Tab{
 		{Title: "Animation", Page: d.animationPage()},
 		{Title: "Transforms", Page: d.transformsPage()},
 		{Title: "Properties", Page: d.propertiesPage()},
 		{Title: "Images & scopes", Page: d.scopesPage()},
-	}, tabsw.Opt{Fill: true})
+	}, tabs.Opt{Fill: true})
 }
 
 func (d *demo) animationPage() rasm.Widget {
@@ -643,11 +643,11 @@ func (d *demo) transformsPage() rasm.Widget {
 	cube := orientationcube.New(view, orientationcube.Opt{OnChange: syncView})
 
 	mode := func(name string, tool gizmo.Mode, step float64) rasm.Widget {
-		return buttonw.New(name, buttonw.Opt{OnClick: func() { g.SetMode(tool, step) }})
+		return button.New(name, button.Opt{OnClick: func() { g.SetMode(tool, step) }})
 	}
 	tools := drow(mode("Move", gizmo.Translate, 1), mode("Rotate", gizmo.Rotate, math.Pi/12),
 		mode("Scale", gizmo.Scale, 0.1), mode("Bounds", gizmo.Bounds, 1),
-		buttonw.New("Reset", buttonw.Opt{OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
+		button.New("Reset", button.Opt{OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
 
 	axis := xypad.Axis{Min: -1, Max: 1}
 
@@ -695,7 +695,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 		OnChange:    func(tags []string) { d.flashf("Tags · %s", strings.Join(tags, ", ")) },
 	})
 	notice := toast.New("Tags updated", toast.Opt{Hidden: true})
-	save := buttonw.New("Show notification", buttonw.Opt{OnClick: func() { notice.Show("Project preview ready") }})
+	save := button.New("Show notification", button.Opt{OnClick: func() { notice.Show("Project preview ready") }})
 
 	return page(
 		"Edit two objects together, link their dimensions and reorder modifiers.",
@@ -746,8 +746,8 @@ func (d *demo) scopesPage() rasm.Widget {
 
 	open("Gradient")
 
-	tools := drow(trail, buttonw.New("Gradient", buttonw.Opt{OnClick: func() { open("Gradient") }}),
-		buttonw.New("Checker", buttonw.Opt{OnClick: func() { open("Checker") }}))
+	tools := drow(trail, button.New("Gradient", button.Opt{OnClick: func() { open("Gradient") }}),
+		button.New("Checker", button.Opt{OnClick: func() { open("Checker") }}))
 
 	return page(
 		"Switch the source to update both scopes. Wheel to zoom and drag to pan.",
@@ -757,14 +757,14 @@ func (d *demo) scopesPage() rasm.Widget {
 	)
 }
 
-func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
+func (d *demo) buildPages() ([]string, *tabs.Tabs) {
 	d.pages = []string{
 		"Overview", "Buttons", "Inputs", "Choices", "Feedback", "Data",
 		"Editors", "Motion", "Layout", "Menus", "Screen", "Media", "Custom",
 		"Text", "Creative", "Workspace",
 	}
 
-	tabs := tabsw.New([]tabsw.Tab{
+	tabsWidget := tabs.New([]tabs.Tab{
 		{Title: d.pages[0], Page: d.overviewPage()},
 		{Title: d.pages[1], Page: d.buttonsPage()},
 		{Title: d.pages[2], Page: d.inputsPage()},
@@ -781,14 +781,14 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 		{Title: d.pages[13], Page: textPage()},
 		{Title: d.pages[14], Page: d.creativePage()},
 		{Title: d.pages[15], Page: d.workspacePage()},
-	}, tabsw.Opt{
+	}, tabs.Opt{
 		Fill: true,
 		OnChange: func(i int) {
 			d.flashf("tab %d · %s", i+1, d.pages[i])
 		},
 	})
 
-	return d.pages, tabs
+	return d.pages, tabsWidget
 }
 
 func (d *demo) overviewHeader() rasm.Widget {
@@ -802,8 +802,8 @@ func (d *demo) overviewHeader() rasm.Widget {
 				"you would use in an addon or tool: no demo-only widgets.",
 			label.Opt{Muted: true},
 		),
-		roww.New(
-			roww.Opt{Spacing: new(8), Align: true},
+		row.New(
+			row.Opt{Spacing: new(8), Align: true},
 			label.New("rasm "+rasm.Version, label.Opt{Fixed: true, Bold: true}),
 			d.themeName,
 		),
@@ -818,7 +818,7 @@ func (d *demo) overviewPage() rasm.Widget {
 	for i := 1; i < len(d.pages); i++ {
 		index := i
 
-		nav = append(nav, buttonw.New(d.pages[i], buttonw.Opt{
+		nav = append(nav, button.New(d.pages[i], button.Opt{
 			Desc:    "Open the " + d.pages[i] + " tab",
 			OnClick: func() { d.goTab(index) },
 		}))
@@ -827,7 +827,7 @@ func (d *demo) overviewPage() rasm.Widget {
 	quick := section(
 		"Jump in",
 		"Each tab is a family: variants side by side, every callback wired to the footer status.",
-		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(4)}, nav...),
+		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, nav...),
 	)
 
 	live := section(
@@ -838,12 +838,12 @@ func (d *demo) overviewPage() rasm.Widget {
 			slider.New("Amount", 0.65, slider.Opt{Weight: 2, OnChange: func(v float64) {
 				d.flashf("slider → %.2f", v)
 			}}),
-			buttonw.New(
+			button.New(
 				"Say hello",
-				buttonw.Opt{OnClick: func() { d.flashf("hello from the overview") }},
+				button.Opt{OnClick: func() { d.flashf("hello from the overview") }},
 			),
 		),
-		progressw.New(0.65, progressw.Opt{Text: "65% · plain progress"}),
+		progress.New(0.65, progress.Opt{Text: "65% · plain progress"}),
 	)
 
 	chips := featureChips()
@@ -860,17 +860,17 @@ func (d *demo) overviewPage() rasm.Widget {
 func (d *demo) buttonsPage() rasm.Widget {
 	variants := section("Variants", "Same constructor, different options: flat, icon, both, disabled and fixed width.",
 		fixedRow(
-			buttonw.New("Default", buttonw.Opt{}),
-			buttonw.New("Flat", buttonw.Opt{Flat: true}),
-			buttonw.New("Save", buttonw.Opt{Icon: icons.FileTick()}),
-			buttonw.New("Play", buttonw.Opt{Icon: icons.Play(), Flat: true}),
-			buttonw.New("Disabled", buttonw.Opt{Disabled: true}),
-			buttonw.New("Fixed", buttonw.Opt{Fixed: true}),
+			button.New("Default", button.Opt{}),
+			button.New("Flat", button.Opt{Flat: true}),
+			button.New("Save", button.Opt{Icon: icons.FileTick()}),
+			button.New("Play", button.Opt{Icon: icons.Play(), Flat: true}),
+			button.New("Disabled", button.Opt{Disabled: true}),
+			button.New("Fixed", button.Opt{Fixed: true}),
 		),
 		drow(
-			buttonw.New("", buttonw.Opt{Icon: icons.TriaRight(), Flat: true, Desc: "Flat icon button"}),
-			buttonw.New("", buttonw.Opt{Icon: icons.TriaLeft(), Desc: "Embossed icon button"}),
-			buttonw.New("", buttonw.Opt{Icon: icons.Question(), Flat: true, Desc: "Another icon only"}),
+			button.New("", button.Opt{Icon: icons.TriaRight(), Flat: true, Desc: "Flat icon button"}),
+			button.New("", button.Opt{Icon: icons.TriaLeft(), Desc: "Embossed icon button"}),
+			button.New("", button.Opt{Icon: icons.Question(), Flat: true, Desc: "Another icon only"}),
 		),
 	)
 
@@ -878,18 +878,18 @@ func (d *demo) buttonsPage() rasm.Widget {
 
 	tips := section("Tooltips", "Hover and wait; Desc becomes Rasm's tooltip.",
 		fixedRow(
-			buttonw.New("Hover me", buttonw.Opt{Desc: "A tooltip from button.Opt.Desc"}),
-			buttonw.New("And me", buttonw.Opt{Icon: icons.Info(), Desc: "Icons and text can be combined"}),
+			button.New("Hover me", button.Opt{Desc: "A tooltip from button.Opt.Desc"}),
+			button.New("And me", button.Opt{Icon: icons.Info(), Desc: "Icons and text can be combined"}),
 			checkbox.New("Toggle me", false, checkbox.Opt{Desc: "Booleans take tooltips too"}),
 		),
 	)
 
 	weights := section("Weights in a row", "Weight shares the spare width; Fixed asks for the natural size.",
 		drow(
-			buttonw.New("weight 1", buttonw.Opt{Weight: 1}),
-			buttonw.New("weight 2", buttonw.Opt{Weight: 2}),
-			buttonw.New("weight 3", buttonw.Opt{Weight: 3}),
-			buttonw.New("fixed", buttonw.Opt{Fixed: true}),
+			button.New("weight 1", button.Opt{Weight: 1}),
+			button.New("weight 2", button.Opt{Weight: 2}),
+			button.New("weight 3", button.Opt{Weight: 3}),
+			button.New("fixed", button.Opt{Fixed: true}),
 		),
 	)
 
@@ -909,21 +909,21 @@ func (d *demo) clickCounter() rasm.Widget {
 	}
 	clicks := section("Click feedback", "OnClick runs on release over the button. This row keeps a count.",
 		drow(
-			buttonw.New("+1", buttonw.Opt{Fixed: true, OnClick: func() {
+			button.New("+1", button.Opt{Fixed: true, OnClick: func() {
 				cur := 0
 
 				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+1))
 				add(1)()
 			}}),
-			buttonw.New("+10", buttonw.Opt{Fixed: true, OnClick: func() {
+			button.New("+10", button.Opt{Fixed: true, OnClick: func() {
 				cur := 0
 
 				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+10))
 				add(10)()
 			}}),
-			buttonw.New("Reset", buttonw.Opt{Fixed: true, Flat: true, OnClick: func() {
+			button.New("Reset", button.Opt{Fixed: true, Flat: true, OnClick: func() {
 				counter.SetText("0 clicks")
 				d.flashf("counter reset")
 			}}),
@@ -1097,13 +1097,13 @@ func (d *demo) choicesPage() rasm.Widget {
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
-	progress := section(
+	progressWidget := section(
 		"Progress",
 		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
-		progressw.New(0.28, progressw.Opt{Text: "28%"}),
-		progressw.New(0.62, progressw.Opt{Text: "62%"}),
-		progressw.New(0.94, progressw.Opt{Text: "94% · almost there"}),
-		progressw.New(0, progressw.Opt{
+		progress.New(0.28, progress.Opt{Text: "28%"}),
+		progress.New(0.62, progress.Opt{Text: "62%"}),
+		progress.New(0.94, progress.Opt{Text: "94% · almost there"}),
+		progress.New(0, progress.Opt{
 			Opt: tweenValue(0, 1, map[string]any{
 				"duration": 2200 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": "easeInOut",
 			}),
@@ -1132,7 +1132,7 @@ func (d *demo) feedbackPage() rasm.Widget {
 		label.New("a line separator above", label.Opt{Muted: true}),
 	)
 
-	return page("Bars, gauges and the small feedback primitives.", progress, meters, bars)
+	return page("Bars, gauges and the small feedback primitives.", progressWidget, meters, bars)
 }
 
 func (d *demo) dataPage() rasm.Widget {
@@ -1140,7 +1140,7 @@ func (d *demo) dataPage() rasm.Widget {
 
 	treePanel := d.treeSection()
 
-	grid := gridview.New([]gridview.GridItem{
+	gridWidget := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: icons.Material()},
 		{Label: "Red", Color: new(rasm.Color3(0.9, 0.2, 0.2))},
 		{Label: "Green", Color: new(rasm.Color3(0.2, 0.9, 0.3))},
@@ -1158,12 +1158,12 @@ func (d *demo) dataPage() rasm.Widget {
 		},
 	})
 	gridPanel := section("Grid", "Preview tiles; a non-nil Color wins over Icon. Double-click activates.",
-		grid,
+		gridWidget,
 	)
 
 	browserPanel := d.browserSection()
 
-	views := gridw.New(gridw.Opt{
+	views := grid.New(grid.Opt{
 		Spacing: new(10),
 		Columns: new(2),
 	}, listPanel, treePanel, gridPanel, browserPanel)
@@ -1172,9 +1172,9 @@ func (d *demo) dataPage() rasm.Widget {
 }
 
 func (d *demo) listSection() rasm.Widget {
-	var list *listw.List
+	var listWidget *list.List
 
-	list = listw.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, listw.Opt{
+	listWidget = list.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, list.Opt{
 		Rows: 6,
 		Icons: []icons.Icon{
 			icons.MeshCube(),
@@ -1188,10 +1188,10 @@ func (d *demo) listSection() rasm.Widget {
 			d.flashf("list selected %d", i)
 		},
 		OnRename: func(i int, name string) {
-			items := listw.ViewItems(list)
+			items := list.ViewItems(listWidget)
 			if i >= 0 && i < len(items) {
 				items[i] = name
-				listw.SetListViewItems(list, items)
+				list.SetListViewItems(listWidget, items)
 			}
 
 			d.flashf("list renamed %d → %q", i, name)
@@ -1199,18 +1199,18 @@ func (d *demo) listSection() rasm.Widget {
 	})
 
 	listPanel := section("List", "Wheel scrolls, arrows select, double-click or F2 renames.",
-		list,
+		listWidget,
 		fixedRow(
-			buttonw.New("Add", buttonw.Opt{OnClick: func() {
-				items := append(listw.ViewItems(list), fmt.Sprintf("Item %d", len(listw.ViewItems(list))+1))
-				listw.SetListViewItems(list, items)
+			button.New("Add", button.Opt{OnClick: func() {
+				items := append(list.ViewItems(listWidget), fmt.Sprintf("Item %d", len(list.ViewItems(listWidget))+1))
+				list.SetListViewItems(listWidget, items)
 				d.flashf("list now has %d items", len(items))
 			}}),
-			buttonw.New("Remove", buttonw.Opt{Flat: true, OnClick: func() {
-				items := listw.ViewItems(list)
+			button.New("Remove", button.Opt{Flat: true, OnClick: func() {
+				items := list.ViewItems(listWidget)
 				if len(items) > 1 {
 					items = items[:len(items)-1]
-					listw.SetListViewItems(list, items)
+					list.SetListViewItems(listWidget, items)
 					d.flashf("list now has %d items", len(items))
 				}
 			}}),
@@ -1221,26 +1221,26 @@ func (d *demo) listSection() rasm.Widget {
 }
 
 func (d *demo) treeSection() rasm.Widget {
-	tree := treew.New([]*treew.Node{
-		treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData(), Data: "scene"},
-			treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube()}),
-			treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData()}),
-			treew.Item("Collection", treew.NodeOpts{Icon: icons.OutlinerCollection()},
-				treew.Item("Light", treew.NodeOpts{Icon: icons.Light()}),
+	treeWidget := tree.New([]*tree.Node{
+		tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData(), Data: "scene"},
+			tree.Item("Cube", tree.NodeOpts{Icon: icons.MeshCube()}),
+			tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
+			tree.Item("Collection", tree.NodeOpts{Icon: icons.OutlinerCollection()},
+				tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
 			),
 		),
-	}, treew.Opt{
+	}, tree.Opt{
 		Rows:    6,
 		Columns: []string{"hide", "render"},
-		OnChange: func(it *treew.Node) {
+		OnChange: func(it *tree.Node) {
 			d.flashf("tree selected %q", it.Label())
 		},
-		OnToggle: func(it *treew.Node, column string, value bool) {
+		OnToggle: func(it *tree.Node, column string, value bool) {
 			d.flashf("tree %q %s=%v", it.Label(), column, value)
 		},
 	})
 	treePanel := section("Tree", "The outliner: expand, select, rename and toggle columns.",
-		tree,
+		treeWidget,
 	)
 
 	return treePanel
@@ -1311,10 +1311,10 @@ func (d *demo) editorsPage() rasm.Widget {
 		}),
 	)
 
-	grid := gridw.New(gridw.Opt{Spacing: new(10), Columns: new(2)},
+	gridWidget := grid.New(grid.Opt{Spacing: new(10), Columns: new(2)},
 		rampPanel, curvePanel, ballPanel, histPanel)
 
-	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
+	return page("Blender's data editors and composite templates, all interactive.", graph, gridWidget, templates)
 }
 
 func (d *demo) nodeGraph() rasm.Widget {
@@ -1337,9 +1337,9 @@ func (d *demo) nodeGraph() rasm.Widget {
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-20, 10},
 		Kind:     "converter",
-		Body: columnw.New(
-			columnw.Opt{}, dropdown.New("Mode", []string{"Add", "Multiply", "Subtract"}, "Add", dropdown.Opt{}),
-			buttonw.New("Evaluate", buttonw.Opt{OnClick: func() { d.flashf("Evaluate clicked") }}),
+		Body: column.New(
+			column.Opt{}, dropdown.New("Mode", []string{"Add", "Multiply", "Subtract"}, "Add", dropdown.Opt{}),
+			button.New("Evaluate", button.Opt{OnClick: func() { d.flashf("Evaluate clicked") }}),
 		),
 		OnChange: func(n *graphnode.GraphNode, what string, v any) {
 			d.flashf("node %q %s → %v", n.Label, what, v)
@@ -1448,7 +1448,7 @@ func (d *demo) motionPage() rasm.Widget {
 }
 
 func (d *demo) motionControls() rasm.Widget {
-	pulse := progressw.New(0, progressw.Opt{Text: "press replay"})
+	pulse := progress.New(0, progress.Opt{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
 
@@ -1467,15 +1467,15 @@ func (d *demo) motionControls() rasm.Widget {
 	}
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
 		fixedRow(
-			buttonw.New("Replay", buttonw.Opt{Icon: icons.Play(), OnClick: func() {
+			button.New("Replay", button.Opt{Icon: icons.Play(), OnClick: func() {
 				replay("easeOut", false)
 				d.flashf("one-shot tween · easeOut")
 			}}),
-			buttonw.New("Spring", buttonw.Opt{OnClick: func() {
+			button.New("Spring", button.Opt{OnClick: func() {
 				replay("easeOut", true)
 				d.flashf("one-shot spring")
 			}}),
-			buttonw.New("Fast", buttonw.Opt{Flat: true, OnClick: func() {
+			button.New("Fast", button.Opt{Flat: true, OnClick: func() {
 				replay("linear", false)
 				d.flashf("one-shot linear")
 			}}),
@@ -1513,7 +1513,7 @@ func (d *demo) layoutPage() rasm.Widget {
 	right.SetWeight(3)
 
 	weights := section("Weights", "Weight shares the spare width in a row or height in a column.",
-		roww.New(roww.Opt{Spacing: new(6)}, left, mid, right),
+		row.New(row.Opt{Spacing: new(6)}, left, mid, right),
 	)
 
 	splitLeft := box.New(
@@ -1524,22 +1524,22 @@ func (d *demo) layoutPage() rasm.Widget {
 		box.Opt{Padding: 8},
 		label.New("right pane · 70%", label.Opt{Muted: true}),
 	)
-	split := splitw.New(splitLeft, splitRight, splitw.Opt{Factor: new(0.3), Spacing: new(0)})
-	split.SetHeight(4)
+	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Spacing: new(0)})
+	splitWidget.SetHeight(4)
 
 	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
-		split,
+		splitWidget,
 	)
 
-	rows := columnw.New(columnw.Opt{Spacing: new(2)})
+	rows := column.New(column.Opt{Spacing: new(2)})
 	for i := range 24 {
 		rows.Add(label.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
 			label.Opt{Muted: true}))
 	}
 
-	scroll := scrollw.New(rows, scrollw.Opt{Height: 120})
+	scrollWidget := scroll.New(rows, scroll.Opt{Height: 120})
 	scrollPanel := section("Scroll view", "A fixed viewport over taller content; wheel over it.",
-		scroll,
+		scrollWidget,
 	)
 
 	tabsPanel := d.nestedTabs()
@@ -1561,17 +1561,17 @@ func (d *demo) layoutPage() rasm.Widget {
 }
 
 func (d *demo) nestedTabs() rasm.Widget {
-	pageA := columnw.New(columnw.Opt{}, label.New("Geometry page", label.Opt{Bold: true}),
-		buttonw.New("A button in a nested tab", buttonw.Opt{Fixed: true}))
-	pageB := columnw.New(columnw.Opt{}, label.New("Material page", label.Opt{Bold: true}),
+	pageA := column.New(column.Opt{}, label.New("Geometry page", label.Opt{Bold: true}),
+		button.New("A button in a nested tab", button.Opt{Fixed: true}))
+	pageB := column.New(column.Opt{}, label.New("Material page", label.Opt{Bold: true}),
 		swatch.New("Base color", rasm.Color3(0.9, 0.4, 0.2), swatch.Opt{Fixed: true}))
-	pageC := columnw.New(columnw.Opt{}, label.New("Physics page", label.Opt{Bold: true}),
+	pageC := column.New(column.Opt{}, label.New("Physics page", label.Opt{Bold: true}),
 		checkbox.New("Enabled", true, checkbox.Opt{Fixed: true}))
-	nested := tabsw.New([]tabsw.Tab{
+	nested := tabs.New([]tabs.Tab{
 		{Title: "Geometry", Page: pageA},
 		{Title: "Material", Page: pageB},
 		{Title: "Physics", Page: pageC},
-	}, tabsw.Opt{})
+	}, tabs.Opt{})
 	nested.SetHeight(6)
 
 	tabsPanel := section("Nested tabs", "Tabs work anywhere, including inside a page of the outer tabs.",
@@ -1584,14 +1584,14 @@ func (d *demo) nestedTabs() rasm.Widget {
 func (d *demo) menusPage() rasm.Widget {
 	menusView := d.menuBar()
 
-	popover := popoverw.New("Settings", popoverw.Opt{Icon: icons.Preferences()},
+	popoverWidget := popover.New("Settings", popover.Opt{Icon: icons.Preferences()},
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		dropdown.New("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{}),
 		label.New("A popover body is a normal component tree.", label.Opt{Muted: true}),
 	)
 	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
-		fixedRow(popover, buttonw.New("Another popover", buttonw.Opt{Flat: true, OnClick: func() {
+		fixedRow(popoverWidget, button.New("Another popover", button.Opt{Flat: true, OnClick: func() {
 			d.flashf("popovers are owned by the context")
 		}})),
 	)
@@ -1605,14 +1605,14 @@ func (d *demo) menusPage() rasm.Widget {
 		{Text: "Texture", OnClick: func() { d.flashf("pie → Texture") }},
 	}
 	pie := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
-		fixedRow(buttonw.New("Open pie menu", buttonw.Opt{Icon: icons.EditmodeHlt(), OnClick: func() {
+		fixedRow(button.New("Open pie menu", button.Opt{Icon: icons.EditmodeHlt(), OnClick: func() {
 			pie.Show(d.app.Ctx, pieItems, "Mode", 700, 400)
 			d.flashf("pie menu opened")
 		}})),
 	)
 
 	codeMenu := section("Menus from code", "MenuShow also works with no owner, at an explicit point.",
-		fixedRow(buttonw.New("Open at 760, 480", buttonw.Opt{OnClick: func() {
+		fixedRow(button.New("Open at 760, 480", button.Opt{OnClick: func() {
 			menu.Show(d.app.Ctx, nil, []menu.Item{
 				{Text: "Alpha", OnClick: func() { d.flashf("code menu → Alpha") }},
 				{Text: "Beta", Checked: new(true), OnClick: func() { d.flashf("code menu → Beta") }},
@@ -1709,19 +1709,19 @@ func (d *demo) screenPage() rasm.Widget {
 
 	tools := section("Area operations", "Areas split, dock and maximize from code; the layout text round-trips.",
 		fixedRow(
-			buttonw.New("Split viewport", buttonw.Opt{OnClick: func() {
+			button.New("Split viewport", button.Opt{OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "3D Viewport"); a != nil {
 					screen.SplitArea(a, screen.AxisV, 0.5)
 					d.flashf("split the 3D viewport")
 				}
 			}}),
-			buttonw.New("Maximize", buttonw.Opt{OnClick: func() {
+			button.New("Maximize", button.Opt{OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "Properties"); a != nil {
 					screen.MaximizeArea(a)
 					d.flashf("maximized Properties")
 				}
 			}}),
-			buttonw.New("Restore", buttonw.Opt{Flat: true, OnClick: func() {
+			button.New("Restore", button.Opt{Flat: true, OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "Properties"); a != nil {
 					screen.RestoreArea(a)
 					d.flashf("restored Properties")
@@ -1742,12 +1742,12 @@ func (d *demo) screenPage() rasm.Widget {
 }
 
 func (d *demo) splitScreen() *screen.Screen {
-	viewport := columnw.New(columnw.Opt{Spacing: new(6)},
+	viewport := column.New(column.Opt{Spacing: new(6)},
 		label.New("3D viewport content", label.Opt{Bold: true}),
 		label.New("(custom area body)", label.Opt{Muted: true}),
-		progressw.New(0.4, progressw.Opt{Text: "a widget in an area"}),
+		progress.New(0.4, progress.Opt{Text: "a widget in an area"}),
 	)
-	sidebar := sidebarw.New(sidebarw.Opt{}, []rasm.Widget{
+	sidebarWidget := sidebar.New(sidebar.Opt{}, []rasm.Widget{
 		panel.New("Transform", panel.Opt{Category: "Item"},
 			vectorfield.New("Location", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
 			vectorfield.New("Rotation", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
@@ -1760,13 +1760,13 @@ func (d *demo) splitScreen() *screen.Screen {
 	left := area.New("3D Viewport", viewport, area.Opt{
 		Header: []rasm.Widget{
 			label.New("View", label.Opt{}),
-			buttonw.New(
+			button.New(
 				"Options",
-				buttonw.Opt{Flat: true, OnClick: func() { d.flashf("area header → Options") }},
+				button.Opt{Flat: true, OnClick: func() { d.flashf("area header → Options") }},
 			),
 		},
 	})
-	right := area.New("Properties", sidebar, area.Opt{
+	right := area.New("Properties", sidebarWidget, area.Opt{
 		Header: []rasm.Widget{
 			label.New("Properties", label.Opt{}),
 		},
@@ -1800,14 +1800,14 @@ func (d *demo) mediaPage() rasm.Widget {
 		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 
-		cells = append(cells, columnw.New(columnw.Opt{Spacing: new(4)},
+		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
 			label.New(fit, label.Opt{Fixed: true, Muted: true}),
 			img,
 		))
 	}
 
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		gridw.New(gridw.Opt{Spacing: new(8), Columns: new(2)}, cells...),
+		grid.New(grid.Opt{Spacing: new(8), Columns: new(2)}, cells...),
 	)
 
 	still := image.New(d.assets.checker, image.Opt{FS: d.assets.fs, Fit: "contain"})
@@ -1826,26 +1826,26 @@ func (d *demo) mediaPage() rasm.Widget {
 }
 
 func (d *demo) videoSection() rasm.Widget {
-	video := videow.New(bytes.NewReader(d.assets.video), videow.Opt{
+	videoWidget := video.New(bytes.NewReader(d.assets.video), video.Opt{
 		Autoplay: new(false),
 		Loop:     true,
 		Fit:      "cover",
 	})
-	video.SetGeometry(rasm.Geom{Reqh: 7 * float32(rasm.Unit())})
+	videoWidget.SetGeometry(rasm.Geom{Reqh: 7 * float32(rasm.Unit())})
 
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
-		video,
+		videoWidget,
 		fixedRow(
-			buttonw.New("Play", buttonw.Opt{Icon: icons.Play(), OnClick: func() {
-				video.Video().Play()
-				d.flashf("video state → %d", video.Video().State())
+			button.New("Play", button.Opt{Icon: icons.Play(), OnClick: func() {
+				videoWidget.Video().Play()
+				d.flashf("video state → %d", videoWidget.Video().State())
 			}}),
-			buttonw.New("Pause", buttonw.Opt{Icon: icons.Pause(), Flat: true, OnClick: func() {
-				video.Video().Pause()
-				d.flashf("video state → %d", video.Video().State())
+			button.New("Pause", button.Opt{Icon: icons.Pause(), Flat: true, OnClick: func() {
+				videoWidget.Video().Pause()
+				d.flashf("video state → %d", videoWidget.Video().State())
 			}}),
-			buttonw.New("Seek 2 s", buttonw.Opt{Flat: true, OnClick: func() {
-				video.Video().Seek(2 * time.Second)
+			button.New("Seek 2 s", button.Opt{Flat: true, OnClick: func() {
+				videoWidget.Video().Seek(2 * time.Second)
 				d.flashf("video seek 2 s")
 			}}),
 		),
@@ -1883,7 +1883,7 @@ func (d *demo) customPage() rasm.Widget {
 	}
 
 	iconPanel := section("Icons", "Built-in icons in labels and buttons.",
-		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(4)}, chips...),
+		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
 	green := rasm.Color3(0.18, 0.55, 0.32)
