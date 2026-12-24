@@ -315,10 +315,14 @@ func TestIndependentType(t *testing.T) {
 		{"generic", "type X Y[int]", false},
 		{"multiple arguments", "type X pkg.Y[int, string]", false},
 		{"generic alias", "type X[T any] = []T", false},
-		{"local group", "func f() { type (X = struct{}) }", false},
+		{"local group", "func f() {\n type (X = struct{})\n}", false},
+		{"local group definition", "func f() {\n type (X struct{})\n}", true},
 		{"shadowed primitive", "type int struct{}\ntype X int", false},
 		{"enum", "type X byte", true},
 		{"foreign base", "type X struct { pkg.Base }", false},
+		{"kernel base", "type X struct { Base }", true},
+		{"shadowed base", "func f() {\n type Base struct { a, b int }\n type X struct { Base }\n}", false},
+		{"base before shadow", "func f() {\n type X struct { Base }\n type Base struct { a, b int }\n}", true},
 		{"widget", `import ui "github.com/emad-elsaid/rasm"; type X struct { ui.Base }`, true},
 		{"named base", `import "github.com/emad-elsaid/rasm"; type X struct { b rasm.Base }`, false},
 		{"value method", "type X struct { n int }\nfunc (X) Value() {}", true},
@@ -334,7 +338,8 @@ func TestIndependentType(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := token.NewFileSet()
-			file, err := parser.ParseFile(files, "", "package p\n"+tc.source, 0)
+			path := "fixture.go"
+			file, err := parser.ParseFile(files, path, "package rasm\n"+tc.source, layoutParseMode(path))
 			require.NoError(t, err)
 
 			var reports int
@@ -343,6 +348,15 @@ func TestIndependentType(t *testing.T) {
 			require.Equal(t, tc.want, reports == 0)
 		})
 	}
+}
+
+func layoutParseMode(path string) parser.Mode {
+	// Only the kernel can embed an unqualified Base.
+	if filepath.Dir(path) == "." {
+		return parser.ParseComments
+	}
+
+	return parser.ParseComments | parser.SkipObjectResolution
 }
 
 func TestFunctionLayout(t *testing.T) {
@@ -373,7 +387,7 @@ func TestFunctionLayout(t *testing.T) {
 
 	walkGoFiles(t, func(path string) {
 		files := token.NewFileSet()
-		file, err := parser.ParseFile(files, path, nil, parser.ParseComments|parser.SkipObjectResolution)
+		file, err := parser.ParseFile(files, path, nil, layoutParseMode(path))
 		require.NoError(t, err)
 
 		functionLayout(files, file, t.Errorf)

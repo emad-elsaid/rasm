@@ -168,7 +168,12 @@ func embedsBase(file *ast.File, path string, field *ast.Field) bool {
 	}
 
 	if id, ok := field.Type.(*ast.Ident); ok {
-		return id.Name == "Base" && file.Name.Name == "rasm" && filepath.Dir(path) == "."
+		if id.Name != "Base" || file.Name.Name != "rasm" || filepath.Dir(path) != "." {
+			return false
+		}
+
+		// The package declaration may be in another file. A local Base resolves to a different object.
+		return id.Obj == nil || id.Obj == file.Scope.Lookup("Base")
 	}
 
 	sel, ok := field.Type.(*ast.SelectorExpr)
