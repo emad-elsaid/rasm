@@ -140,7 +140,7 @@ func (s *bounceState) step(w, h float32) {
 }
 
 func canvasSection() rasm.Widget {
-	canvasWidget := canvas.New(canvas.Opt{})
+	canvasWidget := canvas.New(rasm.Opt{})
 	canvasWidget.SetHeight(10)
 
 	blue := [4]float32{0.28, 0.45, 0.70, 1}

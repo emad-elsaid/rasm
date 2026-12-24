@@ -1257,7 +1257,7 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 
 	*retained = true
 
-	initial := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
+	initial := clearValue{}
 	rp := renderPassBeginInfo{
 		SType:       stRenderPassBeginInfo,
 		RenderPass:  pass,
@@ -1506,9 +1506,7 @@ func (b *Backend) setScissor(s [4]int) {
 func (b *Backend) recordClear(d frame.Draw) {
 	att := clearAttachment{
 		AspectMask: vkImageAspectColor,
-		ClearValue: clearValue{Color: clearColorValue{
-			Float32: [4]float32{d.Color[0], d.Color[1], d.Color[2], d.Color[3]},
-		}},
+		ClearValue: clearValue(d.Color),
 	}
 	rect := clearRect{
 		Rect:       b.drawRect(d.Scissor),

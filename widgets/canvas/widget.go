@@ -91,7 +91,7 @@ type Canvas struct {
 }
 
 // New creates a canvas for display-list items.
-func New(o Opt) *Canvas {
+func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
 	rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll)
 

@@ -106,7 +106,7 @@ func New(editor string, body rasm.Widget, o Opt, regions ...rasm.Widget) *Area {
 	}
 
 	if o.Header != nil {
-		n.Add(areaheader.New(areaheader.Opt{}, o.Header...))
+		n.Add(areaheader.New(rasm.Opt{}, o.Header...))
 	}
 
 	if body != nil {

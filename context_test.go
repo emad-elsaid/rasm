@@ -296,7 +296,7 @@ func TestContext_Emit(t *testing.T) {
 
 	t.Run("ToggleCarriesColumnAndItem", func(t *testing.T) {
 		ctx, n := eventRig()
-		item := struct{ id int }{7}
+		item := 7
 
 		var got ToggleEvent
 

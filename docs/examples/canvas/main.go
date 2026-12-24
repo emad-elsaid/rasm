@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region canvas
-	drawing := canvas.New(canvas.Opt{})
+	drawing := canvas.New(rasm.Opt{})
 	drawing.SetHeight(8)
 	drawing.AddItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect,
@@ -38,7 +38,7 @@ func main() {
 
 func alternate() {
 	// #region canvas-alternate
-	drawing := canvas.New(canvas.Opt{})
+	drawing := canvas.New(rasm.Opt{})
 	drawing.SetHeight(8)
 	drawing.AddItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect,

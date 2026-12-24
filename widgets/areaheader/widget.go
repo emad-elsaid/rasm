@@ -15,7 +15,7 @@ type Areaheader struct {
 }
 
 // New keeps non-spacer children at their natural width.
-func New(o Opt, children ...rasm.Widget) *Areaheader {
+func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
 	n := &Areaheader{}
 	rasm.InitBase(n)
 	o.Apply(n)

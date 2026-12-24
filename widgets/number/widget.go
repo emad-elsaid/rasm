@@ -34,7 +34,7 @@ type Field struct {
 	text.Editing
 	rasm.LabelText
 	rasm.NumericRange
-	group        *fieldGroup
+	group        *[]*Field
 	linked       []linkedField
 	units        map[string]float64
 	Mixed        bool // Open a blank editor and notify on explicit entry of the displayed value.
@@ -46,10 +46,6 @@ type Field struct {
 	dragX0              float64
 	dragStart, dragOrig float64
 	dragMods            int
-}
-
-type fieldGroup struct {
-	members []*Field
 }
 
 type linkedField struct {
@@ -86,7 +82,7 @@ func EvalNumber(text string) (float64, bool) {
 
 // LinkFields moves fields into one Alt-drag group. A singleton unlinks a field.
 func LinkFields(fields []*Field) {
-	group := &fieldGroup{}
+	group := new([]*Field)
 	for _, field := range fields {
 		if field == nil || field.group == group {
 			continue
@@ -95,7 +91,7 @@ func LinkFields(fields []*Field) {
 		field.unlink()
 
 		field.group = group
-		group.members = append(group.members, field)
+		*group = append(*group, field)
 	}
 }
 
@@ -236,7 +232,7 @@ func (w *Field) Press(e *input.Event) int {
 
 	w.linked = nil
 	if w.group != nil {
-		for _, peer := range w.group.members {
+		for _, peer := range *w.group {
 			if peer != w && w.canEdit(peer) {
 				w.linked = append(w.linked, linkedField{node: peer, start: peer.Value})
 			}
@@ -783,10 +779,10 @@ func (w *Field) unlink() {
 		return
 	}
 
-	members := w.group.members
+	members := *w.group
 	i := slices.Index(members, w)
 
-	w.group.members = slices.Delete(members, i, i+1)
+	*w.group = slices.Delete(members, i, i+1)
 	w.group = nil
 	w.linked = nil
 }

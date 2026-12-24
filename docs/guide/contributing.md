@@ -119,6 +119,7 @@ The `unused` linter treats exported fields as public API. Run
 `scripts/test --quick` to check widget ownership and API boundaries.
 
 - Use the original type or define a new type directly. The architecture check rejects `type X = Y` and `type X Y`. You can define types such as `type Mode int` from built-in primitives.
+- Use the field type directly instead of a single-field struct unless the struct defines methods or directly embeds `rasm.Base`.
 - Use type switches or generic assertions instead of reflection, including in tests.
 - Document packages and exported APIs with one useful sentence about behavior, units, or edge cases.
 - Put constructors before methods and exported methods before private methods for each type.

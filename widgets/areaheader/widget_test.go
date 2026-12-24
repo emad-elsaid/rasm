@@ -20,7 +20,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	regionSetup()
 
 	testRD := rasm.NewRenderer()
-	h := New(Opt{})
+	h := New(rasm.Opt{})
 	b1 := button.New("", button.Opt{})
 
 	b1.Text = "View"
@@ -64,7 +64,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 func TestIsHeaderSpacer(t *testing.T) {
 	sp := separator.New(separator.Opt{})
 	hdr := New(
-		Opt{},
+		rasm.Opt{},
 		label.New("a", label.Opt{}),
 		sp,
 		button.New("b", button.Opt{}),

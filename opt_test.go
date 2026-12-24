@@ -81,7 +81,7 @@ func TestOpt_Apply(t *testing.T) {
 			"meter":     meter.New(0.4, meter.Opt{}),
 			"separator": separator.New(separator.Opt{}),
 			"scrollbar": scrollbar.New(scrollbar.Opt{}),
-			"canvas":    canvas.New(canvas.Opt{}),
+			"canvas":    canvas.New(rasm.Opt{}),
 		} {
 			t.Run(name, func(t *testing.T) {
 				n := rasm.BaseOf(w)
@@ -585,7 +585,7 @@ func TestDispatch(t *testing.T) {
 				},
 			})
 
-			ref := &struct{ name string }{"row"}
+			ref := new("row")
 			send(rasm.ToggleEvent{N: n, Column: -1, On: true, Item: ref})
 			require.True(t, g.pin)
 			require.Nil(t, g.treeRef)

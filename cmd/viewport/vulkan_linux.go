@@ -355,8 +355,8 @@ func (s *vkScene) draw(ctx gpu.Context, cam camera) error {
 
 	var clears [2]clearValue
 
-	clears[0].Color.Float32 = [4]float32{.095, .115, .15, 1}
-	clears[1].Color.Float32[0] = 1
+	clears[0] = clearValue{.095, .115, .15, 1}
+	clears[1][0] = 1
 
 	begin := renderPassBeginInfo{
 		SType:           43,

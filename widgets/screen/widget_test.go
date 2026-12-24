@@ -158,7 +158,7 @@ func (r *screenRig) render(w, h int) {
 func headerOf(t *testing.T, region *area.Area) (*rasm.Base, *rasm.Base) {
 	t.Helper()
 
-	hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
+	hdr := areaheader.New(rasm.Opt{}).BaseWidget()
 	require.True(t, region.Add(hdr))
 
 	main := label.New("main", label.Opt{}).BaseWidget()
@@ -330,7 +330,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	fa := newArea("other")
 	require.True(t, fresh.Add(fa))
 
-	fh := areaheader.New(areaheader.Opt{}).BaseWidget()
+	fh := areaheader.New(rasm.Opt{}).BaseWidget()
 	require.True(t, fa.Add(fh))
 
 	ctx := rasm.NewContext(fresh)
@@ -1336,7 +1336,7 @@ func TestScreen_Arrange(t *testing.T) {
 
 			_ = ctx
 
-			hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
+			hdr := areaheader.New(rasm.Opt{}).BaseWidget()
 			require.True(t, a.Add(hdr))
 
 			main := label.New("", label.Opt{}).BaseWidget()

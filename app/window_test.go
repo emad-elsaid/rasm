@@ -40,7 +40,7 @@ func TestWindow_Bind(t *testing.T) {
 }
 
 func TestWindow_App(t *testing.T) {
-	type widgetCache struct{ hits int }
+	type widgetCache int
 
 	a := app.New()
 	defer a.Close()
@@ -57,7 +57,7 @@ func TestWindow_App(t *testing.T) {
 	child.InheritResources(first.Ctx)
 
 	shared := rasm.Cache[widgetCache](first.Ctx)
-	shared.hits++
+	*shared++
 
 	for _, ctx := range []*rasm.Context{child, second.Ctx} {
 		require.Same(t, shared, rasm.Cache[widgetCache](ctx))
@@ -68,7 +68,7 @@ func TestWindow_App(t *testing.T) {
 	other := app.New()
 	defer other.Close()
 
-	require.Zero(t, rasm.Cache[widgetCache](other.NewWindow("other").Ctx).hits)
+	require.Zero(t, *rasm.Cache[widgetCache](other.NewWindow("other").Ctx))
 
 	override := rasm.NewImageCache()
 	first.Ctx.SetImageCache(override)
@@ -79,7 +79,7 @@ func TestWindow_App(t *testing.T) {
 	require.Same(t, first.Ctx.GPU(), second.Ctx.GPU())
 
 	first.Close()
-	require.Equal(t, 1, rasm.Cache[widgetCache](second.Ctx).hits)
+	require.Equal(t, 1, int(*rasm.Cache[widgetCache](second.Ctx)))
 	require.NotNil(t, second.Ctx)
 	a.Close()
 	require.Nil(t, second.Ctx)

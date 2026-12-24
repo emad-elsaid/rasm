@@ -241,9 +241,7 @@ type deviceQueueCreateInfo struct {
 	PQueuePriorities *float32
 }
 
-type physicalDeviceFeatures struct {
-	Raw [55]uint32
-}
+type physicalDeviceFeatures [55]uint32
 
 type deviceCreateInfo struct {
 	SType                   uint32
@@ -586,13 +584,7 @@ type framebufferCreateInfo struct {
 	Layers          uint32
 }
 
-type clearColorValue struct {
-	Float32 [4]float32
-}
-
-type clearValue struct {
-	Color clearColorValue
-}
+type clearValue [4]float32
 
 type clearAttachment struct {
 	AspectMask      uint32
