@@ -5,7 +5,9 @@ package architecture
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -92,11 +94,132 @@ func checkDeclarations(files *token.FileSet, file *ast.File, report func(string,
 	}
 }
 
+func basicType(name string) bool {
+	obj, ok := types.Universe.Lookup(name).(*types.TypeName)
+	if !ok {
+		return false
+	}
+
+	_, basic := obj.Type().Underlying().(*types.Basic)
+
+	return basic
+}
+
+func independentType(spec *ast.TypeSpec) bool {
+	if spec.Assign.IsValid() {
+		return false
+	}
+
+	switch expr := ast.Unparen(spec.Type).(type) {
+	case *ast.Ident:
+		return basicType(expr.Name)
+	case *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr:
+		return false
+	}
+
+	return true
+}
+
+// Methods must live in the file that declares their struct (TestMethodFiles).
+func methodStructs(file *ast.File) map[*ast.StructType]bool {
+	receivers := make(map[string]bool)
+
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil || fn.Name.Name == "_" {
+			continue
+		}
+
+		for node := range ast.Preorder(fn.Recv.List[0].Type) {
+			if id, ok := node.(*ast.Ident); ok {
+				receivers[id.Name] = true
+
+				break
+			}
+		}
+	}
+
+	result := make(map[*ast.StructType]bool)
+
+	for _, decl := range file.Decls {
+		group, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+
+		for _, spec := range group.Specs {
+			named, ok := spec.(*ast.TypeSpec)
+			if !ok || !receivers[named.Name.Name] {
+				continue
+			}
+
+			if st, ok := ast.Unparen(named.Type).(*ast.StructType); ok {
+				result[st] = true
+			}
+		}
+	}
+
+	return result
+}
+
+func embedsBase(file *ast.File, path string, field *ast.Field) bool {
+	if len(field.Names) != 0 {
+		return false
+	}
+
+	if id, ok := field.Type.(*ast.Ident); ok {
+		if id.Name != "Base" || file.Name.Name != "rasm" || filepath.Dir(path) != "." {
+			return false
+		}
+
+		// The package declaration may be in another file. A local Base resolves to a different object.
+		return id.Obj == nil || id.Obj == file.Scope.Lookup("Base")
+	}
+
+	sel, ok := field.Type.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Base" {
+		return false
+	}
+
+	for _, imp := range file.Imports {
+		pkg, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || pkg != module {
+			continue
+		}
+
+		name := "rasm"
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+
+		return types.ExprString(sel.X) == name
+	}
+
+	return false
+}
+
 func functionLayout(files *token.FileSet, file *ast.File, report func(string, ...any)) {
 	checkDeclarations(files, file, report)
 
+	withMethods := methodStructs(file)
+
 	for node := range ast.Preorder(file) {
 		switch block := node.(type) {
+		case *ast.TypeSpec:
+			if basicType(block.Name.Name) {
+				report("%s: do not shadow the built-in type %s", files.Position(block.Pos()), block.Name)
+			} else if !independentType(block) {
+				report("%s: define %s directly or use the original type", files.Position(block.Pos()), block.Name)
+			}
+		case *ast.StructType:
+			if block.Fields.NumFields() != 1 || withMethods[block] {
+				continue
+			}
+
+			pos := files.PositionFor(block.Pos(), false)
+			if !embedsBase(file, pos.Filename, block.Fields.List[0]) {
+				report("%s: use the field type directly instead of a single-field struct", pos)
+			}
 		case *ast.BlockStmt:
 			checkStatements(files, block.List, report)
 		case *ast.CaseClause:

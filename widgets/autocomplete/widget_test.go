@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -23,12 +22,9 @@ func TestAutocomplete_Key(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var submitted, changed string
 
-			editor := textarea.Opt{
+			w := New("", Opt{
 				OnSubmit: func(s string) { submitted = s },
 				OnChange: func(s string) { changed = s },
-			}
-			w := New("", Opt{
-				Opt: editor,
 				Suggest: func(trigger rune, query string) []string {
 					if trigger == '@' && query == "é" {
 						return []string{"Éric", "Élodie"}

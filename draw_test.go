@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
 
@@ -54,7 +55,7 @@ func TestRenderer_Checker(t *testing.T) {
 
 func TestWidgetState(t *testing.T) {
 	t.Run("WidgetStateHoverColors", func(t *testing.T) {
-		theme := WCol{
+		theme := theme.WCol{
 			Inner:      [4]uint8{100, 100, 100, 255},
 			Text:       [4]uint8{255, 255, 255, 255},
 			Outline:    [4]uint8{0, 0, 0, 255},
@@ -72,7 +73,7 @@ func TestWidgetState(t *testing.T) {
 	})
 
 	t.Run("WidgetStateSelectAndDisabled", func(t *testing.T) {
-		theme := WCol{
+		theme := theme.WCol{
 			Inner: [4]uint8{1, 2, 3, 255}, InnerSel: [4]uint8{4, 5, 6, 7},
 			Outline: [4]uint8{10, 11, 12, 255}, OutlineSel: [4]uint8{13, 14, 15, 16},
 			Text: [4]uint8{20, 21, 22, 255}, TextSel: [4]uint8{23, 24, 25, 26},
@@ -95,7 +96,7 @@ func TestWidgetState(t *testing.T) {
 }
 
 func TestWidgetStateMenuItem(t *testing.T) {
-	theme := WCol{
+	theme := theme.WCol{
 		Inner: [4]uint8{100, 100, 100, 255}, Text: [4]uint8{255, 255, 255, 255},
 		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
 		TextSel: [4]uint8{1, 2, 3, 4},
@@ -115,7 +116,7 @@ func TestWidgetStateMenuItem(t *testing.T) {
 }
 
 func TestWidgetRadius(t *testing.T) {
-	w := WCol{Roundness: 0.5}
+	w := theme.WCol{Roundness: 0.5}
 	require.InDelta(t, 0.5*float64(Unit()), float64(WidgetRadius(&w)), 1e-6)
 }
 
@@ -127,7 +128,7 @@ func TestShadeColors4(t *testing.T) {
 
 func TestControlPaint_Button(t *testing.T) {
 	r := gpu.NewRaster(60, 40)
-	w := WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
+	w := theme.WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
 	testFrame(r).Control(&w).Button(image.Rect(10, 10, 50, 30), 0, CnrAll)
 	// the inner shape fills the middle
 	require.Equal(t, uint32(0x000A141E), pixel(r, 30, 20))
@@ -137,7 +138,7 @@ func TestControlPaint_Button(t *testing.T) {
 
 func TestControlPaint_Progress(t *testing.T) {
 	r := gpu.NewRaster(60, 20)
-	w := WCol{
+	w := theme.WCol{
 		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
 		Outline: [4]uint8{1, 2, 3, 255},
 	}

@@ -20,7 +20,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	regionSetup()
 
 	testRD := rasm.NewRenderer()
-	h := New(Opt{})
+	h := New(rasm.Opt{})
 	b1 := button.New("", button.Opt{})
 
 	b1.Text = "View"

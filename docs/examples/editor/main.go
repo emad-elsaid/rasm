@@ -167,7 +167,7 @@ func (e *editor) addPane(a *area.Area) {
 	p.status = label.New("", label.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
 	p.info = label.New("", label.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
 
-	footer := areaheader.New(areaheader.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
+	footer := areaheader.New(rasm.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
 	a.Add(area.ApplyRegion(footer, area.RegionOpts{Region: area.RegionFooter, Overlap: new(false)}))
@@ -199,7 +199,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 
 	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
 
-	return areaheader.New(areaheader.Opt{}, file,
+	return areaheader.New(rasm.Opt{}, file,
 		tool(icons.FileNew(), "New  Ctrl N", func() { e.blank(p) }),
 		tool(icons.FileFolder(), "Open  Ctrl O", open),
 		tool(icons.FileTick(), "Save  Ctrl S", save),

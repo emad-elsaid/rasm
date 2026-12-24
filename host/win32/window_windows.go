@@ -639,7 +639,7 @@ func (w *Window) applyProgress() bool {
 	clsid, _ := windows.GUIDFromString("{56FDF344-FD6D-11D0-958A-006097C9A090}")
 	iid, _ := windows.GUIDFromString("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}")
 
-	var taskbar *struct{ table *[11]uintptr }
+	var taskbar **[11]uintptr
 
 	hr, _, _ := w.class.createCOM.Call(uintptr(unsafe.Pointer(&clsid)), 0, 1, uintptr(unsafe.Pointer(&iid)),
 		uintptr(unsafe.Pointer(&taskbar)))
@@ -648,24 +648,25 @@ func (w *Window) applyProgress() bool {
 		return false
 	}
 
+	table := *taskbar
 	this := uintptr(unsafe.Pointer(taskbar))
-	defer func() { _, _, _ = syscall.SyscallN(taskbar.table[2], this) }()
+	defer func() { _, _, _ = syscall.SyscallN(table[2], this) }()
 
-	hr, _, _ = syscall.SyscallN(taskbar.table[3], this)
+	hr, _, _ = syscall.SyscallN(table[3], this)
 	if hr&0x80000000 != 0 {
 		return false
 	}
 
-	hr, _, _ = syscall.SyscallN(taskbar.table[10], this, w.hwnd, flags[state])
+	hr, _, _ = syscall.SyscallN(table[10], this, w.hwnd, flags[state])
 	if hr&0x80000000 != 0 || flags[state] < 2 {
 		return hr&0x80000000 == 0
 	}
 
 	completed := uintptr(w.progressValue * 10000)
 	if unsafe.Sizeof(this) == 4 {
-		hr, _, _ = syscall.SyscallN(taskbar.table[9], this, w.hwnd, completed, 0, 10000, 0)
+		hr, _, _ = syscall.SyscallN(table[9], this, w.hwnd, completed, 0, 10000, 0)
 	} else {
-		hr, _, _ = syscall.SyscallN(taskbar.table[9], this, w.hwnd, completed, 10000)
+		hr, _, _ = syscall.SyscallN(table[9], this, w.hwnd, completed, 10000)
 	}
 
 	return hr&0x80000000 == 0

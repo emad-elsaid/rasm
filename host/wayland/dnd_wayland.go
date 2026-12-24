@@ -16,12 +16,6 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-// DragPhase identifies a stage of a drag over a window.
-type DragPhase = rasm.DragPhase
-
-// DragEvent carries a host-neutral drag update.
-type DragEvent = rasm.DragEvent
-
 // Drag phases follow the Wayland data device events.
 const (
 	DragEnter  = rasm.DragEnter

@@ -16,7 +16,7 @@ import (
 
 func main() {
 	// #region eyedropper
-	palette := canvas.New(canvas.Opt{})
+	palette := canvas.New(rasm.Opt{})
 	palette.SetGeometry(rasm.Geom{Reqh: 92})
 
 	colors := [][4]float32{

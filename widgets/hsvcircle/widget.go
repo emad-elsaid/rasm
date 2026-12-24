@@ -8,23 +8,19 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/hsvcontrol"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // HSVCircle maps angle to hue and radius to saturation.
 type HSVCircle struct {
-	rasm.Base
 	hsvcontrol.Control
 }
 
-// Picker reads and updates the shared hue, saturation and value.
-type Picker = hsvcontrol.Picker
-
 // New connects the wheel to a picker.
-func New(picker Picker) *HSVCircle {
+func New(picker hsvcontrol.Picker) *HSVCircle {
 	w := &HSVCircle{}
 
 	w.Picker = picker
@@ -36,11 +32,6 @@ func New(picker Picker) *HSVCircle {
 // WidgetInfo requests a crosshair for interactive wheel selection.
 func (*HSVCircle) WidgetInfo() rasm.Metadata {
 	return hsvcontrol.Info("hsv_circle")
-}
-
-// Press sets hue from angle and saturation from distance to the center.
-func (w *HSVCircle) Press(e *input.Event) int {
-	return w.Drag(e)
 }
 
 // Drag tracks the pointer around the wheel with red at the bottom.
@@ -75,7 +66,7 @@ func (n *HSVCircle) Draw(rd *rasm.Renderer) {
 	rd.R.Ellipse(cx, cy, r, r, 1, colors.RGBA(rd.Theme.Regular.Outline))
 
 	dx, dy := colorfield.Offset(hsv[0], scalar.ClampF(hsv[1], 0, 1)*r)
-	n.DrawCursor(rd, n.Pressed(), cx+dx, cy+dy)
+	n.DrawCursor(rd, hsv, cx+dx, cy+dy)
 }
 
 func circleGeom(n *HSVCircle) (cx, cy, r float32) {

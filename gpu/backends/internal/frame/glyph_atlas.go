@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 const (
@@ -25,7 +26,7 @@ type GlyphAtlas struct {
 	MaxPages int
 	Pages    []*AtlasPage
 	entries  map[GlyphKey]AtlasEntry
-	gen      *gpu.TextGeneration
+	gen      *text.Generation
 }
 
 // NewGlyphAtlas budgets 8 MiB of pages, or one larger explicitly requested texture.
@@ -175,7 +176,7 @@ func (a *GlyphAtlas) Reset() {
 }
 
 // Stale reports whether the font generation changed since the last call.
-func (a *GlyphAtlas) Stale(text *gpu.TextResources) bool {
+func (a *GlyphAtlas) Stale(text *text.Resources) bool {
 	gen := text.TextGeneration()
 	if gen == a.gen {
 		return false

@@ -40,7 +40,7 @@ type scene struct {
 }
 
 func header(name string) *areaheader.Areaheader {
-	h := areaheader.New(areaheader.Opt{})
+	h := areaheader.New(rasm.Opt{})
 	b := button.New(name, button.Opt{})
 
 	b.Weight = 0

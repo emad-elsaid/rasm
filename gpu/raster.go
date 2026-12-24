@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/gpu/internal/software"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // Corner masks select which corners of a box to round.
@@ -41,7 +42,7 @@ type Raster struct {
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
 
-	text       *TextResources
+	text       *text.Resources
 	fontFamily string
 	fontFlags  int
 
@@ -1073,7 +1074,7 @@ func (r *Raster) DrawTarget(x, y, w, h float32, t Target, alpha float32) error {
 }
 
 // TextResources returns the raster's fonts and caches, private by default.
-func (r *Raster) TextResources() *TextResources {
+func (r *Raster) TextResources() *text.Resources {
 	if r.text == nil {
 		r.text = NewTextResources()
 	}
@@ -1082,7 +1083,7 @@ func (r *Raster) TextResources() *TextResources {
 }
 
 // SetTextResources binds fonts to this raster and its sink; nil selects a new private owner.
-func (r *Raster) SetTextResources(text *TextResources) {
+func (r *Raster) SetTextResources(text *text.Resources) {
 	r.text = text
 	if s, ok := r.sink.(textResourceSink); ok {
 		s.SetTextResources(r.TextResources())
@@ -1133,7 +1134,7 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 }
 
 // DrawTextRun draws a prepared run at (x, y) using the run's font registry.
-func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
+func (r *Raster) DrawTextRun(x, y float32, run *text.Run, rgba [4]float32) {
 	run = run.Drawable()
 
 	owner, family, original, size, content := run.Source()
@@ -3205,7 +3206,7 @@ func (r *Raster) textFlags(flags int) int {
 	return flags
 }
 
-func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, keep bool) {
+func (r *Raster) drawTextRunKeep(x, y float32, run *text.Run, rgba [4]float32, keep bool) {
 	p := paintFrom(keepAlpha(keep), rgba)
 	mask, mw, mh, ox, oy, ok := run.Mask()
 

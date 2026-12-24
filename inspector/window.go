@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -18,12 +19,12 @@ type Window struct {
 	view          *Inspector
 	timer         rasm.Timer
 	closing       bool
-	traffic       *traffic
+	traffic       *atomic.Pointer[inbox]
 }
 
 // New binds to the target context without opening a window or enabling tracing.
 func New(target *rasm.Context) *Window {
-	w := &Window{target: target, traffic: &traffic{}}
+	w := &Window{target: target, traffic: new(atomic.Pointer[inbox])}
 	if target != nil {
 		target.OnFree(func() {
 			w.Close()
@@ -78,7 +79,7 @@ func (w *Window) Show() error {
 
 	w.parent, w.child, w.panel = parent, child, panel
 	w.view = view
-	w.traffic.current.Store(view.network.inbox)
+	w.traffic.Store(view.network.inbox)
 	child.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool {
 		w.closing = true
 
@@ -108,7 +109,7 @@ func (w *Window) Close() {
 		w.timer.Stop()
 	}
 
-	w.traffic.current.Store(nil)
+	w.traffic.Store(nil)
 	w.view.Close()
 	w.child.Free()
 	rasm.Unbind(w.panel)

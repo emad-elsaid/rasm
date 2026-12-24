@@ -11,7 +11,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(Opt{})
+		w := New(rasm.Opt{})
 		w.AddItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{10, 10, 80, 80}, Fill: [4]float32{1, 0, 0, 1}})
 
 		return w

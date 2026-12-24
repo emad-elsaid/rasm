@@ -4,6 +4,8 @@ package gpu
 
 import (
 	"slices"
+
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // DrawingCommand is an owned, inspectable renderer operation.
@@ -18,7 +20,7 @@ type DrawingCommand struct {
 	Size       float32
 	Family     string
 	FontFlags  int
-	Fonts      *TextResources
+	Fonts      *text.Resources
 	X, Y, W, H float32
 	Alpha      float32
 	AlphaOn    bool

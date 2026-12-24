@@ -53,7 +53,7 @@ func buildScene() *scene {
 
 	s.root = column.New(column.Opt{})
 
-	s.header = areaheader.New(areaheader.Opt{})
+	s.header = areaheader.New(rasm.Opt{})
 
 	view := button.New("View", button.Opt{})
 
@@ -137,7 +137,7 @@ func (s *scene) addFrame(body *row.Row) {
 	radioRow.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
 
-	s.canvas = canvas.New(canvas.Opt{})
+	s.canvas = canvas.New(rasm.Opt{})
 	s.canvas.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Expand: 1, Fill: 3})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)

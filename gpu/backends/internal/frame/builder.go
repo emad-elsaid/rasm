@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 const (
@@ -49,18 +50,18 @@ type Builder struct {
 	scissor  [4]int
 	clipped  bool
 	family   string
-	text     *gpu.TextResources
+	text     *text.Resources
 	flags    int
 	sink     *gpu.FuncSink
 }
 
 // SetTextResources binds the raster's fonts to this batch.
-func (b *Builder) SetTextResources(text *gpu.TextResources) {
+func (b *Builder) SetTextResources(text *text.Resources) {
 	b.text = text
 }
 
 // TextResources returns the bound resources or private fonts for standalone batches.
-func (b *Builder) TextResources() *gpu.TextResources {
+func (b *Builder) TextResources() *text.Resources {
 	if b.text == nil {
 		b.text = gpu.NewTextResources()
 	}

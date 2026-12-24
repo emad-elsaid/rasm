@@ -9,23 +9,20 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 )
 
-// Transition describes one paint change; a zero duration follows the target directly.
-type Transition = theme.Transition
-
 type paintTracks struct {
 	values map[any]*paintTrack[float32]
-	styles map[any]*paintTrack[WCol]
+	styles map[any]*paintTrack[theme.WCol]
 }
 
 type paintTrack[T comparable] struct {
 	from, to T
 	start    time.Duration
-	timing   Transition
+	timing   theme.Transition
 	state    int
 	used     bool
 }
 
-func transitionFraction(t Transition, elapsed time.Duration) float32 {
+func transitionFraction(t theme.Transition, elapsed time.Duration) float32 {
 	if elapsed >= t.Duration || t.Duration <= 0 {
 		return 1
 	}
@@ -71,7 +68,7 @@ func paintChannel[T comparable](tracks *map[any]*paintTrack[T], key any, target 
 	return t
 }
 
-func (t *paintTrack[T]) sample(rd *Renderer, target T, timing Transition, mix func(T, T, float32) T) T {
+func (t *paintTrack[T]) sample(rd *Renderer, target T, timing theme.Transition, mix func(T, T, float32) T) T {
 	ctx := rd.Ctx
 	now := ctx.paintTime
 	value := t.to
@@ -114,7 +111,7 @@ func lerpPaint(a, b, f float32) float32 {
 	return a + (b-a)*f
 }
 
-func lerpPalette(a, b WCol, f float32) WCol {
+func lerpPalette(a, b theme.WCol, f float32) theme.WCol {
 	mix := func(x, y [4]uint8) [4]uint8 {
 		for i := range x {
 			x[i] = uint8(lerpPaint(float32(x[i]), float32(y[i]), f) + 0.5)

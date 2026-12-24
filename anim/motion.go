@@ -102,10 +102,6 @@ type driver struct {
 	track int
 }
 
-type objEntry struct {
-	head *Motion
-}
-
 func driverSet(obj Target, prop int, m *Motion, track int) {
 	m.player.drivers[driverKey{obj: obj, prop: prop}] = &driver{m: m, track: track}
 }
@@ -121,16 +117,16 @@ func driverDrop(m *Motion, track int) {
 }
 
 func objLink(m *Motion) {
-	e := m.player.objEntryFor(m.obj)
+	head := m.player.objs[m.obj]
 
 	m.oprev = nil
-	m.onext = e.head
+	m.onext = head
 
-	if e.head != nil {
-		e.head.oprev = m
+	if head != nil {
+		head.oprev = m
 	}
 
-	e.head = m
+	m.player.objs[m.obj] = m
 	m.olinked = true
 }
 
@@ -139,13 +135,13 @@ func objUnlink(m *Motion) {
 		return
 	}
 
-	if m.oprev != nil {
+	switch {
+	case m.oprev != nil:
 		m.oprev.onext = m.onext
-	} else if e := m.player.objs[m.obj]; e != nil {
-		e.head = m.onext
-		if m.onext == nil {
-			delete(m.player.objs, m.obj)
-		}
+	case m.onext == nil:
+		delete(m.player.objs, m.obj)
+	default:
+		m.player.objs[m.obj] = m.onext
 	}
 
 	if m.onext != nil {

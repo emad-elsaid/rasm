@@ -387,8 +387,8 @@ type layout struct {
 	limit, width, height float32
 	family               string
 	size                 float32
-	mode                 gpu.TextMode
-	generation           *gpu.TextGeneration
+	mode                 text.Mode
+	generation           *text.Generation
 	lines                []line
 }
 
@@ -406,7 +406,7 @@ type linkRange struct {
 }
 
 type fragment struct {
-	prepared       *gpu.TextRun
+	prepared       *text.Run
 	start, end     int
 	run            int
 	family         string
@@ -474,13 +474,13 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 	return p
 }
 
-func (p *layout) orderFragments(rd *rasm.Renderer, text string) {
-	if strings.IndexFunc(text, func(r rune) bool { return r >= 128 }) < 0 {
+func (p *layout) orderFragments(rd *rasm.Renderer, source string) {
+	if strings.IndexFunc(source, func(r rune) bool { return r >= 128 }) < 0 {
 		return
 	}
 
 	var (
-		paragraph *gpu.TextRun
+		paragraph *text.Run
 		start     int
 	)
 
@@ -488,10 +488,10 @@ func (p *layout) orderFragments(rd *rasm.Renderer, text string) {
 
 	for i := range p.lines {
 		row := &p.lines[i]
-		if row.start == 0 || text[row.start-1] == '\n' {
+		if row.start == 0 || source[row.start-1] == '\n' {
 			start = row.start
 
-			content, _, _ := strings.Cut(text[start:], "\n")
+			content, _, _ := strings.Cut(source[start:], "\n")
 
 			paragraph = nil
 
@@ -501,14 +501,14 @@ func (p *layout) orderFragments(rd *rasm.Renderer, text string) {
 		}
 
 		if paragraph != nil {
-			row.order(rd, text, paragraph, start)
+			row.order(rd, source, paragraph, start)
 		}
 
 		p.width = max(p.width, row.width)
 	}
 }
 
-func (row *line) order(rd *rasm.Renderer, text string, paragraph *gpu.TextRun, start int) {
+func (row *line) order(rd *rasm.Renderer, text string, paragraph *text.Run, start int) {
 	parts := row.parts
 
 	row.parts = nil
@@ -635,7 +635,7 @@ func (p *layout) wrapFragment(rd *rasm.Renderer, row *line, f fragment, text str
 	return f
 }
 
-func contextualLine(paragraph *gpu.TextRun, start, end int) *gpu.TextRun {
+func contextualLine(paragraph *text.Run, start, end int) *text.Run {
 	if run := paragraph.Line(start, end); run.Contextual() {
 		return run
 	}
@@ -655,7 +655,7 @@ func (p *layout) appendLine(rd *rasm.Renderer, row *line, f fragment, text strin
 	p.finish(row, next)
 }
 
-func (f fragment) layout(rd *rasm.Renderer, text string) *gpu.TextRun {
+func (f fragment) layout(rd *rasm.Renderer, text string) *text.Run {
 	if f.prepared != nil {
 		return f.prepared
 	}

@@ -258,13 +258,7 @@ type framebufferCreateInfo struct {
 	Width, Height, Layers uint32
 }
 
-type clearColorValue struct {
-	Float32 [4]float32
-}
-
-type clearValue struct {
-	Color clearColorValue
-}
+type clearValue [4]float32
 
 type renderPassBeginInfo struct {
 	SType                   uint32

@@ -4,6 +4,8 @@ package gpu
 
 import (
 	"fmt"
+
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // FuncSink adapts callbacks to Sink, using no-ops for unsupported operations.
@@ -16,7 +18,7 @@ type FuncSink struct {
 	TrianglesFunc        func(coords [][2]float32, colors [][4]float32)
 	LinesFunc            func(coords [][2]float32, colors [][4]float32)
 	PointsFunc           func(coords [][2]float32, colors [][4]float32, size float32)
-	SetTextResourcesFunc func(*TextResources)
+	SetTextResourcesFunc func(*text.Resources)
 	FontFunc             func(family string, flags int)
 	MeasureTextFunc      func(family string, flags int, size float32, text string) (float32, bool)
 	ImageFunc            func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
@@ -30,7 +32,7 @@ type FuncSink struct {
 }
 
 // SetTextResources binds the font registry used for measurement and drawing.
-func (s *FuncSink) SetTextResources(text *TextResources) {
+func (s *FuncSink) SetTextResources(text *text.Resources) {
 	if s != nil && s.SetTextResourcesFunc != nil {
 		s.SetTextResourcesFunc(text)
 	}

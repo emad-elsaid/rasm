@@ -12,7 +12,7 @@ type polyEdge struct{ a, c vec2 }
 // evenOddTris decomposes a polygon (even-odd) into trapezoid triangles at
 // every vertex and self-intersection row, so concave and crossing outlines
 // fill as the CPU does.
-func evenOddTris(pts []vec2, emit func(a, b, c vec2)) {
+func evenOddTris(pts [][2]float32, emit func(a, b, c vec2)) {
 	n := len(pts)
 	if n < 3 {
 		return
@@ -92,7 +92,7 @@ func segCrossY(e, f polyEdge) (float32, bool) {
 	return y1 + t*(y2-y1), true
 }
 
-func polygonBands(pts []vec2) ([]polyEdge, []float32) {
+func polygonBands(pts [][2]float32) ([]polyEdge, []float32) {
 	n := len(pts)
 
 	edges := make([]polyEdge, n)

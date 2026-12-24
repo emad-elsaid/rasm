@@ -14,13 +14,15 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
 type Renderer struct {
 	R        *gpu.Raster
-	Ctx      *Context // the context drawing, for image waiters
-	Theme    *Theme   // this context's theme
+	Ctx      *Context     // the context drawing, for image waiters
+	Theme    *theme.Theme // this context's theme
 	painting *Base
 	epoch    *LayoutEpoch
 	icons    icons.Cache
@@ -32,7 +34,7 @@ type Renderer struct {
 	ViewScale     float32 // local pixels per unit in a zoomable view; zero uses the context scale
 	Shadow        int     // 0 for none, 1 for widgets, 3 for titles.
 
-	text        *gpu.TextResources
+	text        *text.Resources
 	measureText func(string, int, float32, string) (float32, bool)
 
 	stack      []image.Rectangle
@@ -57,7 +59,7 @@ func NewRenderer() *Renderer {
 	return rendererWithTheme(DefaultTheme())
 }
 
-func rendererWithTheme(t *Theme) *Renderer {
+func rendererWithTheme(t *theme.Theme) *Renderer {
 	return &Renderer{TextScale: 1, Shadow: 1, Theme: t}
 }
 
@@ -202,7 +204,7 @@ func (rd *Renderer) FontFamily() string {
 }
 
 // TextMode returns the text rendering flags used for measurement and drawing.
-func (rd *Renderer) TextMode() gpu.TextMode {
+func (rd *Renderer) TextMode() text.Mode {
 	return rd.Ctx.TextMode()
 }
 
@@ -226,7 +228,7 @@ func (rd *Renderer) TextBaseline(r image.Rectangle) float32 {
 }
 
 // TextResources returns the renderer's override or the application font registry.
-func (rd *Renderer) TextResources() *gpu.TextResources {
+func (rd *Renderer) TextResources() *text.Resources {
 	if rd.text == nil && rd.Ctx != nil {
 		c := rd.Ctx.cacheOwner()
 		if c.fonts == nil {
@@ -244,7 +246,7 @@ func (rd *Renderer) TextResources() *gpu.TextResources {
 }
 
 // SetTextResources overrides the font registry; nil restores the default.
-func (rd *Renderer) SetTextResources(text *gpu.TextResources) {
+func (rd *Renderer) SetTextResources(text *text.Resources) {
 	rd.text = text
 	if rd.R != nil {
 		rd.R.SetTextResources(rd.TextResources())
@@ -265,7 +267,7 @@ func (rd *Renderer) MeasureText(family string, flags int, size float32, s string
 }
 
 // TextLayout resolves a line using the same font and size as TextOut.
-func (rd *Renderer) TextLayout(s string, bold bool) *gpu.TextRun {
+func (rd *Renderer) TextLayout(s string, bold bool) *text.Run {
 	return rd.TextResources().Layout(rd.FontFamily(), rd.textFlags(bold), rd.FontSize(), s)
 }
 
@@ -590,7 +592,7 @@ func (rd *Renderer) IconSize() int {
 }
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.
-func (rd *Renderer) WidgetRadius(w *WCol) float32 {
+func (rd *Renderer) WidgetRadius(w *theme.WCol) float32 {
 	return w.Roundness * float32(rd.Unit())
 }
 
@@ -606,7 +608,7 @@ func (rd *Renderer) SpaceY() float32 {
 
 // ThemeSnapshot returns the renderer context's immutable theme, or its theme
 // snapshot when the renderer is not attached to a context.
-func (rd *Renderer) ThemeSnapshot() *Theme {
+func (rd *Renderer) ThemeSnapshot() *theme.Theme {
 	if rd != nil && rd.Ctx != nil {
 		return rd.Ctx.ThemeSnapshot()
 	}
@@ -699,7 +701,7 @@ func (rd *Renderer) DrawTargetAlpha(rect image.Rectangle, target gpu.Target, alp
 }
 
 // Tween samples a visual at draw time, using a stable comparable key local to this widget.
-func (rd *Renderer) Tween(key any, target float32, timing Transition) float32 {
+func (rd *Renderer) Tween(key any, target float32, timing theme.Transition) float32 {
 	v := rd.tracks()
 	if v == nil {
 		return target
@@ -717,7 +719,7 @@ func (rd *Renderer) Tween(key any, target float32, timing Transition) float32 {
 }
 
 // WidgetState animates the widget's primary colors during drawing; use the package-level [WidgetState] for immediate colors.
-func (rd *Renderer) WidgetState(palette *WCol, state int) WCol {
+func (rd *Renderer) WidgetState(palette *theme.WCol, state int) theme.WCol {
 	w := WidgetState(palette, state)
 	if state&STNoEmboss != 0 {
 		w.Text = rd.Theme.Text
@@ -732,7 +734,7 @@ func (rd *Renderer) WidgetState(palette *WCol, state int) WCol {
 }
 
 // ItemState animates each row or part independently using a stable, comparable key and its target colors.
-func (rd *Renderer) ItemState(key any, target WCol, state int) WCol {
+func (rd *Renderer) ItemState(key any, target theme.WCol, state int) theme.WCol {
 	v := rd.tracks()
 	if v == nil {
 		return target
@@ -781,7 +783,7 @@ func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
 }
 
 // Control binds a working palette that painting may adjust for subsequent text.
-func (rd *Renderer) Control(w *WCol) ControlPaint {
+func (rd *Renderer) Control(w *theme.WCol) ControlPaint {
 	return ControlPaint{rd, w}
 }
 
@@ -850,7 +852,7 @@ func (rd *Renderer) drawTrias(t *widgetTrias, color [4]float32) {
 	}
 }
 
-func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4]float32, alphaChecker bool) {
+func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *theme.WCol, colorOverride *[4]float32, alphaChecker bool) {
 	p := &wtb.p
 
 	p.Inner1 = [4]float32{}
@@ -905,11 +907,11 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	}
 }
 
-func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *WCol) {
+func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *theme.WCol) {
 	rd.widgetbaseDrawEx(wtb, w, nil, false)
 }
 
-func (rd *Renderer) numberZones(w WCol, rect image.Rectangle, state, corners int, rad float32) {
+func (rd *Renderer) numberZones(w theme.WCol, rect image.Rectangle, state, corners int, rad float32) {
 	px := int(rd.Px())
 	width := min(rect.Dx()/3, int(float32(rect.Dy())*0.7))
 
@@ -951,7 +953,7 @@ func (rd *Renderer) numberZones(w WCol, rect image.Rectangle, state, corners int
 	draw(rect, 0, 0, 0, state&(STHoverLeft|STHoverRight) == 0)
 }
 
-func (rd *Renderer) sliderFill(w *WCol, rect image.Rectangle, corners int, factor, rad float32) {
+func (rd *Renderer) sliderFill(w *theme.WCol, rect image.Rectangle, corners int, factor, rad float32) {
 	factorDiscard := float32(1)
 
 	factor = scalar.ClampF(factor, 0, 1)
@@ -997,7 +999,7 @@ func (rd *Renderer) optionRect(rect image.Rectangle) (image.Rectangle, int) {
 	return rect, rect.Max.X + int(float32(delta)*0.9)
 }
 
-func (rd *Renderer) drawMenuBackground(w *WCol, rect image.Rectangle, corners int) {
+func (rd *Renderer) drawMenuBackground(w *theme.WCol, rect image.Rectangle, corners int) {
 	wtb := rd.newWidgetBase()
 	radius := rd.WidgetRadius(w)
 	rd.ShadowRect(rect, radius)
@@ -1007,7 +1009,7 @@ func (rd *Renderer) drawMenuBackground(w *WCol, rect image.Rectangle, corners in
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-func (rd *Renderer) popupProgress(timing Transition) float32 {
+func (rd *Renderer) popupProgress(timing theme.Transition) float32 {
 	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.Popups.Index(rd.painting) < 0 {
 		return 1
 	}

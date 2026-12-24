@@ -13,7 +13,7 @@ import (
 )
 
 func TestValueStrip_Drag(t *testing.T) {
-	sw := swatch.New("", rasm.Color{1, 0, 0, 1}, swatch.Opt{})
+	sw := swatch.New("", rasm.Color{0.5, 0, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	testRD := rasm.NewRenderer()
 	w, h := rasm.Natural(p, testRD)
@@ -21,7 +21,7 @@ func TestValueStrip_Drag(t *testing.T) {
 
 	// the value strip: top is v=1, bottom v=0
 	strip := p.ValueStrip
-	strip.Drag(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + 1})
+	strip.Press(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + 1})
 	require.InDelta(t, 1, p.HSV()[2], 0.02)
 	strip.Drag(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + strip.H - 1})
 	require.InDelta(t, 0, p.HSV()[2], 0.02)

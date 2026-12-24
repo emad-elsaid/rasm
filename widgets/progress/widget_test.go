@@ -75,6 +75,6 @@ func TestNew(t *testing.T) {
 	hbar := scrollbar.New(scrollbar.Opt{Horizontal: true})
 	require.False(t, hbar.Vertical)
 
-	cv := canvas.New(canvas.Opt{})
+	cv := canvas.New(rasm.Opt{})
 	require.Equal(t, "canvas", cv.Type())
 }

@@ -2,6 +2,8 @@
 
 package gpu
 
+import "github.com/emad-elsaid/rasm/text"
+
 // CommandKind identifies one operation in a recorded drawing stream.
 type CommandKind uint8
 
@@ -29,7 +31,7 @@ type CommandExecutor interface {
 // CommandBuffer records Sink calls in order, copying all transient input.
 type CommandBuffer struct {
 	commands []DrawingCommand
-	fonts    *TextResources
+	fonts    *text.Resources
 }
 
 // NewCommandBuffer creates an empty drawing stream.
@@ -100,7 +102,7 @@ func (b *CommandBuffer) Points(coords [][2]float32, colors [][4]float32, size fl
 }
 
 // SetTextResources selects the fonts borrowed through replay.
-func (b *CommandBuffer) SetTextResources(fonts *TextResources) {
+func (b *CommandBuffer) SetTextResources(fonts *text.Resources) {
 	b.fonts = fonts
 }
 
@@ -149,7 +151,7 @@ func (b *CommandBuffer) SetAlpha(on bool) {
 	b.record(DrawingCommand{Kind: CommandSetAlpha, AlphaOn: on})
 }
 
-func (b *CommandBuffer) textResources() *TextResources {
+func (b *CommandBuffer) textResources() *text.Resources {
 	if b.fonts == nil {
 		b.fonts = NewTextResources()
 	}

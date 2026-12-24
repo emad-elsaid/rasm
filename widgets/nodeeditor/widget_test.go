@@ -1288,9 +1288,7 @@ func TestSocketType(t *testing.T) {
 	t.Run("VisualTypeIsIndependentOfLinkType", func(t *testing.T) {
 		type gain float64
 
-		type alias = float64
-
-		require.Equal(t, "float", Output[alias]("Alias").Type)
+		require.Equal(t, "float", Output[float64]("Value").Type)
 		require.Equal(t, "float", Output[float32]("Factor").Type)
 		require.Equal(t, "int", Output[int64]("Count").Type)
 		require.Equal(t, "bool", Output[bool]("Enabled").Type)

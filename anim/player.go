@@ -24,7 +24,7 @@ type Player struct {
 	wake         func()
 	run          []*Motion
 	clock        func() time.Duration
-	objs         map[Target]*objEntry
+	objs         map[Target]*Motion
 	live         map[*Motion]struct{} // includes completed handles that can restart
 	pass         uint32
 	inTick       bool
@@ -37,7 +37,7 @@ func NewPlayer() *Player {
 		lagThreshold: 500 * time.Millisecond,
 		lagAdjusted:  33 * time.Millisecond,
 		drivers:      make(map[driverKey]*driver),
-		objs:         make(map[Target]*objEntry),
+		objs:         make(map[Target]*Motion),
 		live:         make(map[*Motion]struct{}),
 	}
 }
@@ -193,13 +193,13 @@ func (p *Player) Adopt(src *Player) {
 
 	for obj, incoming := range src.objs {
 		if existing := p.objs[obj]; existing != nil {
-			tail := incoming.head
+			tail := incoming
 			for tail.onext != nil {
 				tail = tail.onext
 			}
 
-			tail.onext = existing.head
-			existing.head.oprev = tail
+			tail.onext = existing
+			existing.oprev = tail
 		}
 
 		p.objs[obj] = incoming
@@ -350,18 +350,6 @@ func (p *Player) driverFind(obj Target, prop int) *driver {
 	return p.drivers[driverKey{obj: obj, prop: prop}]
 }
 
-func (p *Player) objEntryFor(obj Target) *objEntry {
-	if e := p.objs[obj]; e != nil {
-		return e
-	}
-
-	e := &objEntry{}
-
-	p.objs[obj] = e
-
-	return e
-}
-
 func (p *Player) newMotion(v *MotionVars) *Motion {
 	m := &Motion{player: p, refs: 1, ts: 1.0}
 
@@ -402,16 +390,16 @@ func (p *Player) animRoot() *Motion {
 }
 
 func (p *Player) stopTracks(obj Target, prop int) {
-	e := p.objs[obj]
+	head := p.objs[obj]
 
-	if e == nil {
+	if head == nil {
 		return
 	}
 
 	// Cleanup callbacks may unlink other motions on this target.
 	var pending []*Motion
 
-	for c := e.head; c != nil; c = c.onext {
+	for c := head; c != nil; c = c.onext {
 		c.Retain()
 
 		pending = append(pending, c)

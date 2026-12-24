@@ -26,7 +26,7 @@ type Enum struct {
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
-	n.Configure(label, items, value, opt.ChoiceOpts)
+	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
 	if opt.Vertical {
 		n.SetVertical(true)

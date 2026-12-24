@@ -6,6 +6,7 @@ package toggle
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 
 	"github.com/emad-elsaid/rasm"
@@ -114,7 +115,7 @@ func (b *Toggle) SetIconOn(id icons.Icon) {
 	b.Invalidate()
 }
 
-func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w rasm.WCol, on bool) {
+func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, on bool) {
 	u := min(float32(rd.Unit()), float32(r.Dy()), float32(r.Dx())/1.6)
 	rad := u * .36
 	x, y := float32(r.Min.X), float32(r.Min.Y+r.Max.Y)/2

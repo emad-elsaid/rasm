@@ -163,7 +163,7 @@ func TestOpenMenu(t *testing.T) {
 
 	t.Run("MenuRefEmitsCall", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
-		ref := struct{ name string }{"target"}
+		ref := "target"
 
 		var (
 			gotRef  any

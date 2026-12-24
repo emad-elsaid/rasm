@@ -12,14 +12,13 @@ Type `/` to see the available commands, then `h` to narrow the list to `help` an
 
 `Suggest` runs synchronously. Return names without the `@` or `/` prefix.
 `OnPick(trigger, name)` runs after insertion and change notification.
-Use the embedded `textarea.Opt` to configure the multiline field.
+Set `Rows` and `OnSubmit` on `autocomplete.Opt` to configure the multiline field.
 
 See [Streaming chat](/guide/chat) for a prompt that handles both triggers.
 
 ```go
-editor := textarea.Opt{Rows: 3, OnSubmit: send}
 prompt := autocomplete.New("", autocomplete.Opt{
-    Opt: editor,
+    Rows: 3, OnSubmit: send,
     Suggest: func(trigger rune, query string) []string {
         if trigger == '@' {
             return matchingUsers(query)
@@ -42,7 +41,7 @@ Ctrl+Return instead. Submission leaves clearing the field to the callback.
 
 ## Optional attachments
 
-`textarea.Opt.OnDropFiles` receives paths over the editor. `OnPasteImage`
+`autocomplete.Opt.OnDropFiles` receives paths over the editor. `OnPasteImage`
 receives encoded `rasm.ClipboardImage` bytes on Ctrl+V. Image-capable hosts
 try native text next. If neither read succeeds, the selection stays intact.
 Text-only hosts retain the local clipboard fallback. Hosts can implement `rasm.ImageClipboard` and

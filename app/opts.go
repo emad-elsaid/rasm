@@ -4,13 +4,14 @@ package app
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Opts configures a window; nil pointers preserve the defaults.
 type Opts struct {
 	DisableVSync bool               // request unpaced rendering for new windows where supported
 	Images       *rasm.ImageCache   // caller-owned cache shared with child windows
-	Theme        *rasm.Theme        // nil uses the context default
+	Theme        *theme.Theme       // nil uses the context default
 	Padding      *int               // root padding in px; nil uses 0.4 units
 	Spacing      *int               // root spacing in px; nil uses 0.3 units
 	Header       rasm.Widget        // a header column above the root

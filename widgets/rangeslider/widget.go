@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -292,7 +293,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	timing := rd.Theme.Motion.Color
 
 	if w.tracking {
-		timing = rasm.Transition{}
+		timing = theme.Transition{}
 		w.tracking = w.dragging
 	}
 

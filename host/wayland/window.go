@@ -111,7 +111,7 @@ type Window struct {
 	raster *gpu.Raster
 	cb     rasm.WindowCallbacks
 
-	onDrag func(DragEvent)
+	onDrag func(rasm.DragEvent)
 
 	mu       sync.Mutex
 	renderMu sync.Mutex
@@ -1866,7 +1866,7 @@ func (w *Window) DragStart(text string, uris []string) bool {
 }
 
 // SetDragHandler installs the destination callback; nil clears it.
-func (w *Window) SetDragHandler(fn func(DragEvent)) {
+func (w *Window) SetDragHandler(fn func(rasm.DragEvent)) {
 	w.mu.Lock()
 
 	w.onDrag = fn
@@ -2486,7 +2486,7 @@ func (w *Window) readOfferPipe(fd int) ([]byte, bool) {
 }
 
 // dragEmit runs the destination callback on the loop.
-func (w *Window) dragEmit(e DragEvent) {
+func (w *Window) dragEmit(e rasm.DragEvent) {
 	w.mu.Lock()
 
 	fn := w.onDrag
@@ -4119,7 +4119,7 @@ func (h *hostState) dragEnter(win *Window, offer *client.DataOffer, serial uint3
 		h.pendingOffer = nil // a drag offer is not a clipboard selection
 	}
 
-	win.dragEmit(DragEvent{Phase: DragEnter, X: x, Y: y, Mime: mime})
+	win.dragEmit(rasm.DragEvent{Phase: DragEnter, X: x, Y: y, Mime: mime})
 }
 
 func (h *hostState) dragMotion(x, y float64) {
@@ -4129,7 +4129,7 @@ func (h *hostState) dragMotion(x, y float64) {
 	}
 
 	d.x, d.y = x, y
-	d.win.dragEmit(DragEvent{Phase: DragMotion, X: x, Y: y, Mime: d.mime})
+	d.win.dragEmit(rasm.DragEvent{Phase: DragMotion, X: x, Y: y, Mime: d.mime})
 }
 
 // dragDrop reads the payload and finishes the transfer.
@@ -4152,7 +4152,7 @@ func (h *hostState) dragDrop() {
 		text, ok = d.win.readOfferText(d.offer, 1, d.mime) // data_offer.receive
 	}
 
-	e := DragEvent{Phase: DragDrop, X: d.x, Y: d.y, Mime: d.mime, Text: text}
+	e := rasm.DragEvent{Phase: DragDrop, X: d.x, Y: d.y, Mime: d.mime, Text: text}
 	if d.mime == "text/uri-list" {
 		e.URIs = parseURIList(text)
 	}
@@ -4174,7 +4174,7 @@ func (h *hostState) dragLeave() {
 
 	h.drag = nil
 	h.finishDragOffer(d.offer)
-	d.win.dragEmit(DragEvent{Phase: DragLeave, X: d.x, Y: d.y, Mime: d.mime})
+	d.win.dragEmit(rasm.DragEvent{Phase: DragLeave, X: d.x, Y: d.y, Mime: d.mime})
 }
 
 // finishDragOffer destroys a drag offer and forgets its mime types.

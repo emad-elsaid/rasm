@@ -2,6 +2,8 @@
 
 package gpu
 
+import "github.com/emad-elsaid/rasm/text"
+
 // SoftwareBackend consumes the stream into a Raster, so the stream output can
 // be compared pixel by pixel with the CPU raster. Triangles are rasterized
 // with exact per-pixel area coverage and composited once per sink call
@@ -102,7 +104,7 @@ func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
 	return s.sink.ExecuteCommand(c)
 }
 
-func (s *SoftwareBackend) setTextResources(text *TextResources) {
+func (s *SoftwareBackend) setTextResources(text *text.Resources) {
 	if s.Target != nil {
 		s.Target.SetTextResources(text)
 	}

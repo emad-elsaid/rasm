@@ -478,8 +478,21 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 	t.Helper()
 
 	params := sig.Params()
+	opt := scope.Lookup("Opt")
+
 	for v := range params.Variables() {
-		if named, ok := v.Type().(*types.Named); ok && named.Obj().Pkg() != nil {
+		param := v.Type()
+		if ptr, ok := param.(*types.Pointer); ok {
+			param = ptr.Elem()
+		}
+
+		if named, ok := param.(*types.Named); ok && named.Obj().Pkg() != nil {
+			if named.Obj().Name() == "Opt" && named.Obj().Pkg().Path() == module {
+				require.Nil(t, opt, "use either local Opt or rasm.Opt")
+
+				opt = named.Obj()
+			}
+
 			require.NotContains(
 				t,
 				named.Obj().Pkg().Path(),
@@ -501,7 +514,12 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 		require.True(t, types.Implements(child, widget), "expected variadic children, got %s", child)
 	}
 
-	opt := scope.Lookup("Opt")
+	checkWidgetOptions(t, opt, params, end)
+}
+
+func checkWidgetOptions(t *testing.T, opt types.Object, params *types.Tuple, end int) {
+	t.Helper()
+
 	if opt == nil {
 		return
 	}
@@ -509,6 +527,17 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 	fields, ok := opt.Type().Underlying().(*types.Struct)
 	require.True(t, ok, "Opt must be a struct")
 	require.Positive(t, fields.NumFields(), "omit empty Opt")
+
+	for field := range fields.Fields() {
+		if !field.Embedded() {
+			continue
+		}
+
+		part, ok := field.Type().(*types.Named)
+		require.True(t, ok && part.Obj().Pkg() != nil && part.Obj().Pkg().Path() == module,
+			"declare option fields directly instead of embedding %s", field.Type())
+	}
+
 	require.Positive(t, end, "missing Opt parameter")
 	require.True(t, types.Identical(params.At(end-1).Type(), opt.Type()), "pass Opt by value before children")
 
@@ -741,7 +770,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 
 	return []rasm.Widget{
 		region(),
-		areaheader.New(areaheader.Opt{}, content()),
+		areaheader.New(rasm.Opt{}, content()),
 		autocomplete.New("Cube", autocomplete.Opt{}),
 		badge.New("Ready", badge.Opt{}),
 		box.New(box.Opt{}, content()),
@@ -908,7 +937,7 @@ func sampleVideo() rasm.Widget {
 }
 
 func sampleCanvas() rasm.Widget {
-	w := canvas.New(canvas.Opt{})
+	w := canvas.New(rasm.Opt{})
 	w.AddItem(
 		&canvas.Item{
 			ID:     1,

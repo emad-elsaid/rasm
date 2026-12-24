@@ -89,7 +89,7 @@ func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8
 }
 
 // WidgetActiveColor adjusts fill, outline and text colors in place for an active widget.
-func WidgetActiveColor(w *WCol) {
+func WidgetActiveColor(w *theme.WCol) {
 	dark := srgbToGrayscaleByte(*(*[3]uint8)(w.Text[:3])) > srgbToGrayscaleByte(*(*[3]uint8)(w.Inner[:3]))
 	lf := float32(1.1)
 
@@ -110,7 +110,7 @@ func WidgetActiveColor(w *WCol) {
 	colorMulHSL((*[3]uint8)(w.Text[:3]), 1, 1.15, tf)
 }
 
-func widgetColorDisabled(w *WCol) {
+func widgetColorDisabled(w *theme.WCol) {
 	const f = 0.5
 
 	w.Outline[3] = uint8(float32(w.Outline[3]) * f)
@@ -123,8 +123,8 @@ func widgetColorDisabled(w *WCol) {
 }
 
 // WidgetState returns state colors immediately without animation; use [Renderer.WidgetState] when drawing a widget.
-func WidgetState(theme *WCol, state int) WCol {
-	w := *theme
+func WidgetState(palette *theme.WCol, state int) theme.WCol {
+	w := *palette
 	if state&STDisabled != 0 {
 		widgetColorDisabled(&w)
 	}
@@ -152,8 +152,8 @@ func WidgetState(theme *WCol, state int) WCol {
 }
 
 // WidgetStateMenuItem returns menu row colors adjusted for hover, selection and disabled state.
-func WidgetStateMenuItem(theme *WCol, state int) WCol {
-	w := *theme
+func WidgetStateMenuItem(palette *theme.WCol, state int) theme.WCol {
+	w := *palette
 
 	switch {
 	case state&STDisabled != 0:
@@ -180,7 +180,7 @@ func WidgetStateMenuItem(theme *WCol, state int) WCol {
 }
 
 // WidgetRadius converts theme roundness to a corner radius in pixels.
-func WidgetRadius(w *WCol) float32 {
+func WidgetRadius(w *theme.WCol) float32 {
 	return w.Roundness * float32(Unit())
 }
 
@@ -346,11 +346,11 @@ func dashTrias(rect image.Rectangle) widgetTrias {
 
 const numButPaddingFactor = 0.425
 
-func swapShade(w *WCol) {
+func swapShade(w *theme.WCol) {
 	w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
 }
 
-func listHover(w *WCol, state int) {
+func listHover(w *theme.WCol, state int) {
 	if state&STHover != 0 {
 		colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
 

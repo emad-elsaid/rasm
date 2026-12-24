@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/scrollphysics"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -55,8 +56,8 @@ type Context struct {
 	Clipboard Clipboard
 	IME       IME
 
-	RD           *Renderer // frame state for this context
-	Theme        *Theme    // nil uses the startup preset
+	RD           *Renderer    // frame state for this context
+	Theme        *theme.Theme // nil uses the startup preset
 	measureEpoch *LayoutEpoch
 	style        contextStyle
 
@@ -694,7 +695,7 @@ func (ctx *Context) IconSize() int {
 }
 
 // ThemeSnapshot returns the frame palette or the context's selected theme.
-func (ctx *Context) ThemeSnapshot() *Theme {
+func (ctx *Context) ThemeSnapshot() *theme.Theme {
 	if ctx == nil {
 		return DefaultTheme()
 	}
@@ -1382,13 +1383,13 @@ func (ctx *Context) FontFamily() string {
 }
 
 // SetTextMode selects text rendering flags; zero enables fractional grayscale.
-func (ctx *Context) SetTextMode(mode gpu.TextMode) {
+func (ctx *Context) SetTextMode(mode text.Mode) {
 	ctx.style.textMode = &mode
 	ctx.MeasureReset()
 }
 
 // TextMode returns the selected text rendering flags.
-func (ctx *Context) TextMode() gpu.TextMode {
+func (ctx *Context) TextMode() text.Mode {
 	if ctx != nil && ctx.style.textMode != nil {
 		return *ctx.style.textMode
 	}
@@ -3237,7 +3238,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	}
 }
 
-func (ctx *Context) installTheme(t Theme, d *theme.Definition, light bool) {
+func (ctx *Context) installTheme(t theme.Theme, d *theme.Definition, light bool) {
 	ctx.Theme = &t
 	ctx.style.palette = &t
 	ctx.style.text = d
@@ -3246,7 +3247,7 @@ func (ctx *Context) installTheme(t Theme, d *theme.Definition, light bool) {
 	ctx.MeasureReset()
 }
 
-func (ctx *Context) replacePalette(t Theme) {
+func (ctx *Context) replacePalette(t theme.Theme) {
 	ctx.style.text = ctx.themeText()
 	ctx.Theme = &t
 	ctx.style.palette = &t

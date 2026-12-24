@@ -14,7 +14,6 @@ import (
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
-	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
 
 // Image fit modes.
@@ -25,9 +24,6 @@ const (
 	FitNone
 	FitScaleDown
 )
-
-// ImageCacheStats summarizes memory use, pending requests and decode activity.
-type ImageCacheStats imagecache.Stats
 
 type imageSource struct {
 	path  string

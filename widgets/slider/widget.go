@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
@@ -112,7 +113,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	timing := rd.Theme.Motion.Color
 
 	if w.TakeScrub() {
-		timing = rasm.Transition{}
+		timing = theme.Transition{}
 	}
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)

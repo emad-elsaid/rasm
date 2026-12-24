@@ -14,7 +14,7 @@ import (
 )
 
 func TestHSVCircle_Drag(t *testing.T) {
-	sw := swatch.New("", rasm.Color{1, 0, 0, 1}, swatch.Opt{})
+	sw := swatch.New("", rasm.Color{0, 1, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	testRD := rasm.NewRenderer()
 	w, h := rasm.Natural(p, testRD)
@@ -23,7 +23,7 @@ func TestHSVCircle_Drag(t *testing.T) {
 	// circle: the hue is the angle, red at the bottom, saturation the radius
 	area := p.Circle
 	cx, cy, r := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
-	area.Drag(&input.Event{X: int(cx), Y: int(cy + r)})
+	area.Press(&input.Event{X: int(cx), Y: int(cy + r)})
 	require.InDelta(t, 0, p.HSV()[0], 0.02)
 	require.InDelta(t, 1, p.HSV()[1], 0.02)
 

@@ -27,13 +27,9 @@ type inbox struct {
 	dropped atomic.Uint64
 }
 
-type traffic struct {
-	current atomic.Pointer[inbox]
-}
-
 type transport struct {
 	base    http.RoundTripper
-	traffic *traffic
+	traffic *atomic.Pointer[inbox]
 }
 
 func (t *transport) CloseIdleConnections() {
@@ -43,7 +39,7 @@ func (t *transport) CloseIdleConnections() {
 }
 
 func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	in := t.traffic.current.Load()
+	in := t.traffic.Load()
 	if in == nil {
 		return t.base.RoundTrip(r)
 	}

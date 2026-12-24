@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
@@ -222,7 +223,7 @@ func TestContext_TextMode(t *testing.T) {
 	original := ctx.TextMode()
 	require.Equal(t, gpu.TextSnap, original)
 
-	render := func(mode gpu.TextMode) []uint32 {
+	render := func(mode text.Mode) []uint32 {
 		ctx.SetTextMode(mode)
 
 		r := gpu.NewRaster(200, 40)
