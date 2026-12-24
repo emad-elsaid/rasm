@@ -13,7 +13,6 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -433,81 +432,6 @@ func TestClick(t *testing.T) {
 	rasm.Click(n)
 	require.Zero(t, clicks)
 	rasm.Click(nil)
-}
-
-func TestMotionOf(t *testing.T) {
-	t.Run("Metadata", func(t *testing.T) {
-		n := button.New("", button.Opt{}).BaseWidget()
-		rasm.Opt{
-			Initial:    map[int]any{anim.PropHeight: 0.0},
-			Animate:    map[int]any{anim.PropHeight: 1.0},
-			Transition: map[string]any{"duration": time.Second},
-		}.Apply(n)
-
-		m := rasm.MotionOf(n)
-		require.NotNil(t, m)
-		require.InDelta(t, 1.0, m.Animate[anim.PropHeight], 0)
-		require.Nil(t, rasm.MotionOf(label.New("", label.Opt{}).BaseWidget()))
-	})
-
-	t.Run("MotionPropsMount", func(t *testing.T) {
-		n := slider.New("V", 0.8, slider.Opt{
-			Initial:    map[int]any{anim.PropValue: 0.0},
-			Animate:    map[int]any{anim.PropValue: 1.0},
-			Transition: map[string]any{"duration": time.Second},
-		})
-		require.NotNil(t, rasm.MotionOf(n), "the metadata is kept")
-		n.AnimationPlayer().Tick(0)
-		n.AnimationPlayer().Tick(250 * time.Millisecond)
-
-		mid := n.Value
-		require.Greater(t, mid, 0.1)
-		require.Less(t, mid, 0.9)
-
-		for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
-			n.AnimationPlayer().Tick(tick)
-		}
-
-		require.InDelta(t, 1.0, n.Value, 1e-3)
-	})
-
-	t.Run("MotionHeldInitial", func(t *testing.T) {
-		n := slider.New("V", 0.8, slider.Opt{
-			Initial: map[int]any{anim.PropValue: 0.0},
-			Animate: map[int]any{anim.PropHeight: 0.0},
-		})
-		require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
-		n.AnimationPlayer().Tick(0)
-		n.AnimationPlayer().Tick(10 * time.Millisecond)
-		require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
-	})
-
-	t.Run("MotionMetadata", func(t *testing.T) {
-		initial := map[int]any{anim.PropValue: 0.0}
-		animate := map[int]any{anim.PropValue: 0.8}
-		transition := map[string]any{"duration": 300 * time.Millisecond}
-		n := slider.New("Volume", 0.4, slider.Opt{
-			Initial: initial, Animate: animate, Transition: transition,
-		})
-		m := rasm.MotionOf(n)
-		require.NotNil(t, m)
-		require.InDelta(t, 0.0, m.Initial[anim.PropValue], 0)
-		require.InDelta(t, 0.8, m.Animate[anim.PropValue], 0)
-		require.Equal(t, 300*time.Millisecond, m.Transition["duration"])
-
-		// a component with callbacks keeps its motion metadata
-		clicks := 0
-		btn := button.New("Go", button.Opt{
-			Initial: map[int]any{anim.PropHeight: 0},
-			OnClick: func() { clicks++ },
-		})
-		require.NotNil(t, rasm.MotionOf(btn))
-		rasm.Click(btn)
-		require.Equal(t, 1, clicks)
-		require.NotNil(t, rasm.MotionOf(btn))
-
-		require.Nil(t, rasm.MotionOf(label.New("plain", label.Opt{})))
-	})
 }
 
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {

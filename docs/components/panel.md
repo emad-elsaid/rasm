@@ -7,7 +7,7 @@
 | Attribute | Type | Description |
 |---|---|---|
 | `panel.New` | `string, panel.Opt, ...rasm.Widget` | Panel with options. |
-| `panel.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `panel.Opt.Opt` | `Opt` | Shared component options. |
 | `panel.Opt.Icon` | `icons.Icon` | Icon for the panel header. |
 | `panel.Opt.Collapsed` | `bool` | Starts the panel collapsed. |
 | `panel.Opt.Category` | `string` | Sidebar tab where the panel appears. |

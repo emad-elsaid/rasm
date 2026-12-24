@@ -29,13 +29,39 @@ const (
 	EaseKindRough
 )
 
-// How the base curve is used.
+// Curve maps a time fraction to an interpolation fraction.
+type Curve interface {
+	Eval(float32) float32
+}
+
+// EaseFunc adapts a custom easing function to Curve.
+type EaseFunc func(float32) float32
+
+// Eval samples the function at t.
+func (f EaseFunc) Eval(t float32) float32 {
+	return f(t)
+}
+
+// EaseMode selects a direction for an easing curve.
+type EaseMode uint8
+
+// As standalone curves the directional modes use a quadratic easing.
 const (
-	EaseIn = iota
+	EaseIn EaseMode = iota
 	EaseOut
 	EaseInOut
 	EaseAsIs
+	Linear
 )
+
+// Eval applies a directional curve to t.
+func (mode EaseMode) Eval(t float32) float32 {
+	if mode == Linear || mode == EaseAsIs {
+		return t
+	}
+
+	return Ease{Kind: EaseKindPower, Mode: mode, P: [4]float32{2}}.Eval(t)
+}
 
 // Step positions.
 const (
@@ -48,7 +74,7 @@ const (
 // Ease maps progress to an interpolated fraction. Copies retain their curve data.
 type Ease struct {
 	Kind    uint8
-	Mode    uint8
+	Mode    EaseMode
 	builtin uint8
 	P       [4]float32
 	points  *[][2]float32
@@ -331,7 +357,7 @@ func baseIn(e *Ease, t float32) float32 {
 }
 
 // Eval applies the easing curve to progress t, allowing values outside [0, 1].
-func (e *Ease) Eval(t float32) float32 {
+func (e Ease) Eval(t float32) float32 {
 	switch e.Kind {
 	case EaseKindLinear:
 		return t
@@ -377,15 +403,15 @@ func (e *Ease) Eval(t float32) float32 {
 
 	switch e.Mode {
 	case EaseOut:
-		return 1.0 - baseIn(e, 1.0-t)
+		return 1.0 - baseIn(&e, 1.0-t)
 	case EaseInOut:
 		if t < 0.5 {
-			return 0.5 * baseIn(e, 2.0*t)
+			return 0.5 * baseIn(&e, 2.0*t)
 		}
 
-		return 1.0 - 0.5*baseIn(e, 2.0-2.0*t)
+		return 1.0 - 0.5*baseIn(&e, 2.0-2.0*t)
 	default:
-		return baseIn(e, t)
+		return baseIn(&e, t)
 	}
 }
 
@@ -398,7 +424,7 @@ func anticipate(t float32) float32 {
 	return 0.5 * (2 - float32(math.Pow(2, float64(-10*(u-1)))))
 }
 
-func (e *Ease) expoScale(t float32) float32 {
+func (e Ease) expoScale(t float32) float32 {
 	a, b := e.P[0], e.P[1]
 	if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
 		return t

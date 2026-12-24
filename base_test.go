@@ -3,7 +3,9 @@ package rasm
 
 import (
 	"testing"
+	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
@@ -413,5 +415,177 @@ func TestBaseOf(t *testing.T) {
 	t.Run("BaseOfWidget", func(t *testing.T) {
 		widget := &baseOfTestWidget{}
 		require.Same(t, &widget.Base, BaseOf(widget))
+	})
+}
+
+func TestBase_AnimationPlayer(t *testing.T) {
+	t.Run("SavedScopeFollowsOwner", func(t *testing.T) {
+		child := newTestStack()
+		detached := child.AnimationPlayer()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		move := anim.Setter(child.SetHeight).To(3)
+		move.Play(detached).Release()
+		require.True(t, a.Playback.Active())
+
+		mounted := child.AnimationPlayer()
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		require.True(t, b.Root.Add(child))
+		require.Same(t, b.Playback, mounted.Player())
+		move.Play(mounted).Release()
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+		child.Free()
+		require.False(t, b.Playback.Active())
+	})
+
+	play := func(w Widget, v *anim.MotionVars) *anim.Motion {
+		n := BaseOf(w)
+		a := anim.Setter(n.SetHeight).From(1).To(3)
+
+		if v != nil {
+			a = a.Options(*v)
+		}
+
+		return a.Play(n.AnimationPlayer())
+	}
+
+	t.Run("FreeCancelsCleanupPlayback", func(t *testing.T) {
+		child := newTestStack()
+		ctx := NewContext(newTestStack(child))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			play(child, nil).Release()
+		}
+		play(child, &v).Release()
+		child.Free()
+		require.False(t, child.AnimationPlayer().Player().Active())
+	})
+
+	t.Run("CleanupKillsNextMotion", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		play(child, nil).Release()
+
+		middle := play(child, nil)
+
+		defer middle.Release()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = middle.Cancel
+		play(child, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+	})
+
+	t.Run("CleanupStartsMotionDuringMove", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			play(child, nil).Release()
+		}
+		play(child, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+	})
+
+	t.Run("CompletedHandleAfterFree", func(t *testing.T) {
+		w := newTestStack()
+		ctx := NewContext(w)
+		ctx.Playback.SetClock(nil)
+
+		m := play(w, nil)
+
+		defer m.Release()
+
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(500 * time.Millisecond)
+		require.False(t, ctx.Playback.Active())
+		ctx.Free()
+
+		other := NewContext(w)
+
+		defer other.Free()
+
+		w.SetHeight(7)
+
+		m.Restart()
+		require.InDelta(t, float32(7), w.HeightUnits, 0)
+	})
+
+	t.Run("MountCompletedTimeline", func(t *testing.T) {
+		w := newTestStack()
+		player := w.AnimationPlayer().Player()
+		tl := player.Timeline(nil)
+
+		defer tl.Release()
+
+		m := play(w, nil)
+		tl.Add(m, "0")
+		m.Release()
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
+		require.False(t, player.Active())
+
+		ctx := NewContext(w)
+
+		defer ctx.Free()
+
+		tl.Restart()
+		require.True(t, ctx.Playback.Active())
+		require.False(t, player.Active())
+	})
+
+	t.Run("ContextFreeStopsOwnedMotions", func(t *testing.T) {
+		for _, header := range []bool{false, true} {
+			child := newTestStack()
+			root := newTestStack(child)
+			ctx := NewContext(root)
+
+			if header {
+				child = newTestStack()
+				ctx.SetHeader(newTestStack(child))
+			}
+
+			play(child, nil).Release()
+			require.True(t, ctx.Playback.Active())
+			ctx.Free()
+			require.False(t, ctx.Playback.Active())
+		}
+	})
+
+	t.Run("FreeStopsConcreteWidgetMotion", func(t *testing.T) {
+		w := newTestScalar()
+		anim.Setter(w.SetFactor).To(1).Play(w.AnimationPlayer()).Release()
+		require.True(t, w.AnimationPlayer().Player().Active())
+		w.Free()
+		require.False(t, w.AnimationPlayer().Player().Active())
 	})
 }

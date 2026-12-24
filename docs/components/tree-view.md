@@ -16,8 +16,6 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
-| `Transition` | `map[string]any` | Timing and easing settings. |
 
 `tree.New(roots, tree.Opt{...})` constructs the widget.
 Unknown names use checkmark/X icons. When a row expands or collapses,

@@ -17,8 +17,6 @@ Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
-| `Transition` | `map[string]any` | Timing and easing settings. |
 
 Construct with `filebrowser.New(dir, filebrowser.Opt{...})`.
 For a modal dialog that opens its own window and pumps it, use

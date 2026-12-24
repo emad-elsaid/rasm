@@ -149,60 +149,58 @@ To sample a tween at a specific time, drive its clock explicitly.
 Node animations use a context-local clock, defaulting to Rasm time. Override it
 with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`.
 Pass `nil` to restore Rasm time. Switching clocks rebases running node animations, preserving
-their progress. Widget tweens run on `ctx.Playback`. Use `time.Duration`
-for `duration`, `delay`, `repeat_delay`, `visual_duration` and `time_constant`
-in transition maps.
+their progress. Widget animations run on `ctx.Playback`.
 
-`anim.Tween` selects the widget's player automatically. A detached widget
-has its own clock at `node.AnimationPlayer()`. Mounting transfers its running
-motions to the context. Moving directly between parents in the same context
-preserves playback. Removing a widget or moving it to another context stops
-its old tweens. Create grouped animations with `ctx.Playback.Timeline(vars)`
-after mounting the widgets. `Add` returns -1 for a child on another player.
+### Animate a value
 
-For manual timing, set `ctx.Playback.SetHostClock(true)` and call
-`ctx.Playback.Tick(elapsed)` on the UI goroutine. For standalone targets,
-create `player := anim.NewPlayer()` and use `player.Tween`, `player.Timeline`
-and `player.Tick` on one goroutine. Rendering a window advances only its own player.
-
-Use `var props anim.Properties` to assign custom property IDs with `props.Prop(name)`.
-Use the same registry for targets that exchange IDs. `props.PropName(id)` returns
-the registered name. Resetting playback preserves these names.
-
-For lower-level control, import `github.com/emad-elsaid/rasm/anim`.
-Nodes implement `anim.PlaybackTarget`, so a tween takes the node directly. This
-example animates a slider from zero to one. Add `node` to your app's tree:
+Import `github.com/emad-elsaid/rasm/anim`. Pass a numeric setter to
+`anim.Setter`. The setter updates the widget and requests layout or repaint.
+For example, start this animation in a button's click handler:
 
 ```go
-node := slider.New("Level", 0, slider.Opt{})
-vars := anim.DefaultMotionVars()
-vars.Duration = 400 * time.Millisecond
-vars.Ease, _ = anim.ParseEase("easeOut")
-vars.Events = anim.EvMotionComplete
-vars.On = func(*anim.Motion, int) { node.SetText("Ready") }
-motion := anim.Tween(node, []anim.Track{{
-	Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 1},
-}}, &vars)
-motion.Release()
+anim.Setter(card.SetHeight).
+    Key(&card.HeightUnits).
+    From(card.HeightUnits).To(10).
+    Duration(300 * time.Millisecond).
+    Ease(anim.EaseInOut).
+    Play(card.AnimationPlayer()).Release()
 ```
 
-`Release` gives up the caller's handle. The timeline keeps the tween alive
-until it finishes. To control playback, keep the handle and call `Pause`,
-`Resume`, or `Kill` before releasing it. `Events` selects which events reach
-`On`. The callback captures `node` directly. Use `Cleanup` for releasing
-resources, not for reporting successful playback. It also runs when the
-engine rejects a tween or when the engine is off.
+A new animation with the same key replaces the previous one on that player.
+`anim.Bind(get, set)` reads the starting value at playback.
+`anim.Value(&x)` reads and writes a variable directly and uses its address as the key.
+For widget fields, prefer a setter that updates layout or drawing.
+
+Use `anim.New` to share a preset across widgets. Each call to `Play` starts
+an independent animation:
+
+```go
+pulse := anim.New[float64]().Keyframes(0, 1, 0).Duration(time.Second)
+pulse.Setter(first.SetFactor).Play(first.AnimationPlayer()).Release()
+pulse.Setter(second.SetFactor).Play(second.AnimationPlayer()).Release()
+```
+
+Use `At` for unevenly spaced keyframes, `Spline(anim.CatmullRom)` for a smooth path,
+or `Spring(500, 25)` for a spring between two values. Integer setters receive rounded values.
+Keep the handle to call `Pause`, `Resume`, `Reverse`, `Restart`, or `Cancel`.
+Call `Release` when you finish using the handle. Playback keeps its own reference.
+
+### Choose a clock
+
+A detached widget has its own clock. Mounting transfers its animations to
+the context. Moving directly between parents in the same context preserves
+playback. Removing a widget or moving it to another context stops its animations.
+Use `ctx.Playback.Timeline(vars)` to group motions on one player.
+
+For manual timing, set `ctx.Playback.SetHostClock(true)` and call
+`ctx.Playback.Tick(elapsed)` on the UI goroutine. For standalone animations,
+pass `anim.NewPlayer()` to `Play` and call `Tick` on the same goroutine.
 
 ### Evaluating motion
 
 Use `ease.Eval(t)` to sample an easing curve at normalized time `t`.
 For a spring, `pos, vel := spring.Eval(from, to, elapsed)` returns the
 position and velocity at the given elapsed time.
-
-`anim.ParseValue(text)` returns `value, unit, relative, ok`. Check `ok`
-first. `anim.UnitColor` means `value` contains all four color components,
-including alpha. Otherwise, the scalar is `value[0]`. The relative sign is `1` for `+=`,
-`-1` for `-=`, and `0` for an absolute value.
 
 ## Text effects
 

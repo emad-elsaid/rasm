@@ -53,7 +53,7 @@ func boundaries(p string) []string {
 	case "coretest":
 		return []string{"", "input", "gpu"}
 	case "anim":
-		return []string{"internal/colorfield"}
+		return []string{}
 	case "":
 		return []string{
 			"input", "colors", "text",

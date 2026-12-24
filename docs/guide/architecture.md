@@ -207,18 +207,17 @@ text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
 ### Motion targets
 
-`rasm` turns `Initial`, `Animate` and `Transition` into tracks for
-`anim`. A `*rasm.Base` satisfies `anim.Target` through `AnimationValue`
-and `SetAnimationValue`. Custom targets should use a comparable type, usually
-a pointer, because the engine indexes active tracks by target and property.
+`anim` interpolates numeric values and calls a setter on the player's goroutine.
+`node.AnimationPlayer()` groups animations under the widget for visibility and cancellation.
+An optional comparable key identifies animations that replace each other on a player.
 
 Hidden widgets and children of collapsed containers stop driving frames.
 Their tweens resume from the same playhead when shown. A shared timeline
 keeps its children synchronized while any target remains visible. Each
 window requests frames only for its own widgets and unbound playback.
 
-The timeline and caller each hold a running motion. `rasm` releases its
-handle immediately. An app that needs playback controls can keep
+The timeline and caller each hold a running motion. An app that
+needs playback controls can keep
 the handle and release it later. The last release calls `ReleaseAnimation`
 on targets implementing `anim.TargetLifecycle`, then runs the motion's
 `Cleanup` callback. See [Animations](/guide/theming#animations).

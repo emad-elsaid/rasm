@@ -4,7 +4,6 @@ package anim
 
 import (
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +23,6 @@ const (
 const (
 	OverwriteNone = iota
 	OverwriteAuto
-	OverwriteAll
 )
 
 // Motion events.
@@ -40,19 +38,6 @@ const (
 // MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
 
-type track struct {
-	prop, n, nkeys, unit int
-	killed               bool
-	hasLast              bool
-	last                 [4]float32
-	values               []float32
-	eases                []Ease
-	times                []float32
-	current              []uint8
-	rel                  []int8
-	ph                   *physics
-}
-
 type label struct {
 	name string
 	time time.Duration
@@ -62,14 +47,14 @@ type label struct {
 type Motion struct {
 	player                                 *Player
 	timeline, call, paused, reversed, yoyo bool
-	rendered, started, killed, resolved    bool
+	rendered, started, killed              bool
 	olinked, open, rendering               bool
 	suspended                              bool
 	refs                                   int
 	stamp                                  uint32
 	edits                                  uint32
 	run                                    int
-	repeat, kind, events                   int
+	repeat, events                         int
 	iteration                              int64
 	anchorParent, anchorLocal              time.Duration
 	lastTick                               time.Duration
@@ -77,42 +62,32 @@ type Motion struct {
 	dur, rdelay                            time.Duration
 	t, itTime                              time.Duration
 	parent                                 *Motion
-	tracks                                 []track
-	obj                                    Target
+	obj                                    any
+	key                                    any
+	origin                                 float64
+	sample                                 func(float64) float64
+	write                                  func(*Motion, time.Duration, bool)
+	ph                                     *physics
+	essential                              bool
 	on                                     MotionFn
-	ease                                   Ease
-	oprev, onext                           *Motion
-	overwrite                              int
-	prev, next                             *Motion
-	cleanup                                func()
-	spring                                 Spring
-	inertia                                Inertia
-	first, last, recent                    *Motion
-	labels                                 []label
-	fn                                     MotionFn
+
+	oprev, onext *Motion
+
+	prev, next *Motion
+	cleanup    func()
+
+	first, last, recent *Motion
+	labels              []label
+	fn                  MotionFn
 }
 
-type driverKey struct {
-	obj  Target
-	prop int
+type visibility interface {
+	AnimationVisible() bool
 }
 
-type driver struct {
-	m     *Motion
-	track int
-}
-
-func driverSet(obj Target, prop int, m *Motion, track int) {
-	m.player.drivers[driverKey{obj: obj, prop: prop}] = &driver{m: m, track: track}
-}
-
-func driverDrop(m *Motion, track int) {
-	t := &m.tracks[track]
-	k := driverKey{obj: m.obj, prop: t.prop}
-	d := m.player.drivers[k]
-
-	if d != nil && d.m == m && d.track == track {
-		delete(m.player.drivers, k)
+func dropDriver(m *Motion) {
+	if m.key != nil && m.player.drivers[m.key] == m {
+		delete(m.player.drivers, m.key)
 	}
 }
 
@@ -202,34 +177,10 @@ func ClampRepeat(repeat float64) int {
 	return int(repeat)
 }
 
-// MotionDefaults returns a duration and easing based on key count and customization.
-func MotionDefaults(nkeys int, custom bool) (duration time.Duration, ease Ease) {
-	duration = 300 * time.Millisecond
-	if nkeys > 1 {
-		duration = 800 * time.Millisecond
-	}
-
-	if !custom && nkeys <= 1 {
-		return duration, EaseBezier(0.25, 0.1, 0.35, 1.0)
-	}
-
-	ease, _ = ParseEase("easeInOut")
-
-	return duration, ease
-}
-
-func freeTracks(m *Motion) {
-	for i := range m.tracks {
-		if !m.tracks[i].killed {
-			driverDrop(m, i)
-		}
-	}
-}
-
 func motionFree(m *Motion) {
 	delete(m.player.live, m)
 	objUnlink(m)
-	freeTracks(m)
+	dropDriver(m)
 
 	if target, ok := m.obj.(TargetLifecycle); ok {
 		target.ReleaseAnimation()
@@ -331,195 +282,22 @@ func reanchor(m *Motion) {
 	m.anchorParent = pt
 }
 
-// Tracks: values at a time.
-
-func isLayoutProp(prop int) bool {
-	return prop != PropOpacity && prop != PropColor && prop != PropBackgroundColor && prop != PropValue
-}
-
-func trackShape(in *Track) (ink, n, nk, at int, to bool) {
-	ink = max(in.NKeys, 1)
-	n = in.N
-
-	if n < 1 {
-		n = 1
-	} else if n > 4 {
-		n = 4
-	}
-
-	to = !in.From && in.NKeys <= 1
-	nk = ink
-
-	if in.From {
-		nk = ink + 1
-	} else if to {
-		nk = 2
-	}
-
-	if to {
-		at = 1
-	}
-
-	return ink, n, nk, at, to
-}
-
-// resolve is the track's start values: current keys read the target, relative keys add to it.
-func resolve(m *Motion) {
-	if m.resolved {
-		return
-	}
-
-	m.resolved = true
-
-	var longest time.Duration
-
-	for ti := range m.tracks {
-		t := &m.tracks[ti]
-		if t.killed {
-			continue
-		}
-
-		handed := m.claimTrack(t, ti)
-		t.resolveValues(m.obj)
-
-		if m.kind != MotionTweenKind {
-			*t.ph = m.trackPhysics(t, handed)
-			longest = max(longest, t.ph.duration)
-		}
-	}
-
-	if m.kind != MotionTweenKind {
-		m.dur = longest // a physics tween lasts until its slowest value settles
-		if m.parent != nil && m.parent.timeline {
-			timelineMeasure(m.parent)
-		}
-	}
-}
-
-func (t *track) resolveValues(obj Target) {
-	cur, curUnit := t.initialValue(obj)
-
-	for k := range t.nkeys {
-		v := t.values[k*t.n:]
-		if t.current != nil && t.current[k] != 0 {
-			copy(v[:t.n], cur[:t.n])
-
-			if t.unit == UnitNone {
-				t.unit = curUnit
-			}
-		}
-
-		if t.rel != nil && t.rel[k] != 0 {
-			base := cur[:]
-			if k > 0 {
-				base = t.values[:t.n]
-			}
-
-			for c := range t.n {
-				v[c] = base[c] + float32(t.rel[k])*v[c]
-			}
-		}
-	}
-}
-
-func (t *track) eval(m *Motion, it time.Duration, p float64) (out [4]float32) {
-	if isLayoutProp(t.prop) && m.player.ReducedMotion() {
-		p = 1.0
-		it = m.dur
-	}
-
-	if m.kind != MotionTweenKind {
-		pos, _ := t.ph.eval(it)
-		if m.kind == MotionInertiaKind || t.n == 1 {
-			return [4]float32{pos}
-		}
-
-		a := t.values
-
-		b := t.values[(t.nkeys-1)*t.n:]
-		for c := range t.n {
-			out[c] = a[c] + (b[c]-a[c])*pos
-		}
-
-		return out
-	}
-
-	if t.nkeys == 1 {
-		copy(out[:t.n], t.values[:t.n])
-
-		return out
-	}
-
-	if t.nkeys == 2 && t.times == nil && t.eases == nil { // from -> to: one ease, one lerp
-		u := m.ease.Eval(float32(p))
-		a := t.values
-
-		b := t.values[t.n:]
-		for c := range t.n {
-			out[c] = a[c] + (b[c]-a[c])*u
-		}
-
-		return out
-	}
-
-	seg, u := t.segment(m, float32(p))
-	a := t.values[seg*t.n:]
-
-	b := t.values[(seg+1)*t.n:]
-	for c := range t.n {
-		out[c] = a[c] + (b[c]-a[c])*u
-	}
-
-	return out
-}
-
-func (t *track) segment(m *Motion, pf float32) (int, float32) {
-	// the segment holding p (keyframe times are ascending)
-	x := pf
-	if t.eases == nil {
-		x = m.ease.Eval(pf)
-	}
-
-	seg, u := t.segmentPosition(x)
-	if t.eases != nil {
-		u = t.eases[seg].Eval(clampF(u, 0.0, 1.0))
-	}
-
-	return seg, u
-}
-
-// Rendering.
-
 func motionEmit(m *Motion, ev int) {
-	if m.on != nil && m.events&ev != 0 {
+	if !m.killed && m.on != nil && m.events&ev != 0 {
 		m.on(m, ev)
 	}
 }
 
-func renderTween(m *Motion, it time.Duration) {
-	p := 1.0
-	if m.dur > 0 {
-		p = float64(it) / float64(m.dur)
+func renderTween(m *Motion, it time.Duration, force bool) {
+	if m.write == nil || m.killed {
+		return
 	}
 
-	for i := range m.tracks {
-		t := &m.tracks[i]
-		if t.killed {
-			continue
-		}
-
-		v := t.eval(m, it, p)
-		if t.hasLast && v == t.last {
-			continue // unchanged: no write, no redraw
-		}
-
-		t.last = v
-		t.hasLast = true
-
-		if m.obj != nil {
-			m.obj.SetAnimationValue(t.prop, v[:t.n], t.unit)
-		}
+	if it > 0 && !m.essential && m.player.ReducedMotion() {
+		it = m.dur
 	}
+
+	m.write(m, it, force)
 }
 
 // renderChild is one child of a timeline at the timeline's time it.
@@ -579,6 +357,10 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 
 // renderMotion renders m at total time elapsed (clamped); force renders even when elapsed is unchanged.
 func renderMotion(m *Motion, elapsed time.Duration, force bool) {
+	if elapsed < 0 && !m.rendered && !force {
+		return
+	}
+
 	total := m.TotalDuration()
 
 	elapsed = min(max(elapsed, 0), total)
@@ -591,10 +373,6 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 
 	if m.rendered {
 		prev = m.t
-	}
-
-	if !m.resolved && (elapsed > 0 || force) && !m.timeline {
-		resolve(m)
 	}
 
 	it, iter := m.iterationTime(elapsed)
@@ -618,8 +396,8 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 
 	if m.timeline {
 		renderTimeline(m, it, prevIt, force)
-	} else if m.resolved {
-		renderTween(m, it)
+	} else {
+		renderTween(m, it, force)
 	}
 
 	m.rendered = true
@@ -990,17 +768,27 @@ func splitLabel(pos string) (string, string) {
 }
 
 func ensurePlaced(m *Motion) {
-	if m.parent == nil && !m.killed {
-		dir := 1.0
-		if m.reversed {
-			dir = -1.0
-		}
-
-		place(m.player.animRoot(), m, addTime(m.player.rootTime, scaleTime(m.t, -dir/m.ts)))
-
-		m.anchorLocal = m.t
-		m.anchorParent = m.player.rootTime
+	if m.parent != nil || m.killed {
+		return
 	}
+
+	if m.key != nil {
+		m.claim(m.key, OverwriteAuto)
+
+		if m.killed || m.parent != nil {
+			return
+		}
+	}
+
+	dir := 1.0
+	if m.reversed {
+		dir = -1.0
+	}
+
+	place(m.player.animRoot(), m, addTime(m.player.rootTime, scaleTime(m.t, -dir/m.ts)))
+
+	m.anchorLocal = m.t
+	m.anchorParent = m.player.rootTime
 }
 
 // Add places child on the timeline and returns its start time or -1 for a different player or invalid position.
@@ -1211,8 +999,8 @@ func (m *Motion) Complete() {
 	}
 }
 
-// Kill stops the motion and its children in place and detaches them from their timelines.
-func (m *Motion) Kill() {
+// Cancel stops the motion and its children in place and detaches them from their timelines.
+func (m *Motion) Cancel() {
 	if m == nil || m.killed {
 		return
 	}
@@ -1220,18 +1008,12 @@ func (m *Motion) Kill() {
 	m.killed = true
 	objUnlink(m)
 
-	for i := range m.tracks {
-		if !m.tracks[i].killed {
-			driverDrop(m, i)
-
-			m.tracks[i].killed = true
-		}
-	}
+	dropDriver(m)
 
 	// next first: killing a child detaches it
 	for c := m.first; c != nil; {
 		next := c.next
-		c.Kill()
+		c.Cancel()
 
 		c = next
 	}
@@ -1302,94 +1084,72 @@ func (m *Motion) TimeScale() float64 {
 	return m.ts
 }
 
-// Velocity returns the property's current rate of change in units per second.
-func (m *Motion) Velocity(prop int) float32 {
-	if m == nil || m.timeline {
-		return 0.0
+// Velocity returns the current rate of change in units per second.
+func (m *Motion) Velocity() float32 {
+	if !m.Active() || m.suspended || m.write == nil || m.dur <= 0 {
+		return 0
 	}
 
-	for i := range m.tracks {
-		t := &m.tracks[i]
-		if t.prop != prop || t.killed || !m.resolved {
-			continue
+	for parent := m.parent; parent != m.player.root && parent != nil; parent = parent.parent {
+		if !parent.Active() || parent.suspended {
+			return 0
 		}
-
-		it, _ := m.iterationTime(m.t)
-		if m.kind != MotionTweenKind && t.n == 1 {
-			_, vel := t.ph.eval(it)
-
-			return vel
-		}
-
-		// a keyframed value: its slope at this time
-		h := time.Second / 240
-		a := max(0, it-h)
-		b := min(m.dur, addTime(it, h))
-
-		if b <= a || m.dur <= 0 {
-			return 0.0
-		}
-
-		va := t.eval(m, a, float64(a)/float64(m.dur))
-		vb := t.eval(m, b, float64(b)/float64(m.dur))
-
-		return float32((float64(vb[0]) - float64(va[0])) / (b - a).Seconds() * m.ts)
 	}
 
-	return 0.0
+	it, iter := m.iterationTime(m.t)
+	speed := m.ts
+
+	if m.reversed != (m.yoyo && iter%2 != 0) {
+		speed = -speed
+	}
+
+	if m.ph != nil {
+		_, velocity := m.ph.eval(it)
+
+		return velocity * float32(speed)
+	}
+
+	h := time.Second / 240
+	a, b := max(0, it-h), min(m.dur, addTime(it, h))
+
+	return float32((m.valueAt(b) - m.valueAt(a)) / (b - a).Seconds() * speed)
 }
 
-func (m *Motion) claimTrack(t *track, ti int) float32 {
-	// overwrite: another motion driving this property stops driving it
-	var d *driver
-
-	if m.overwrite != OverwriteNone {
-		d = m.player.driverFind(m.obj, t.prop)
+func (m *Motion) claim(key any, overwrite int) float32 {
+	if key == nil || overwrite == OverwriteNone {
+		return 0
 	}
 
-	var handed float32
+	old := m.player.drivers[key]
 
-	if d != nil && d.m != nil && d.m != m {
-		handed = d.m.Velocity(t.prop)
-		d.m.tracks[d.track].killed = true
+	m.key = key
+	m.player.drivers[key] = m
 
-		if d.m.on != nil && d.m.events&EvMotionInterrupt != 0 {
-			d.m.on(d.m, EvMotionInterrupt)
-		}
+	if old == nil || old == m {
+		return 0
 	}
 
-	if m.overwrite != OverwriteNone {
-		driverSet(m.obj, t.prop, m, ti)
-	}
+	velocity := old.Velocity()
+	old.Retain()
+	motionEmit(old, EvMotionInterrupt)
+	old.Cancel()
+	old.Release()
 
-	return handed
+	return velocity
 }
 
-func (m *Motion) trackPhysics(t *track, handed float32) physics {
-	s := m.spring
-	in := m.inertia
+func (m *Motion) valueAt(it time.Duration) float64 {
+	if m.ph != nil {
+		pos, _ := m.ph.eval(it)
 
-	if s.Velocity == 0.0 {
-		s.Velocity = handed
+		return m.origin + float64(pos)
 	}
 
-	if in.Velocity == 0.0 {
-		in.Velocity = handed
+	if m.dur == 0 {
+		return m.sample(1)
 	}
 
-	from := float32(0.0)
-	to := float32(1.0)
-
-	if t.n == 1 {
-		from = t.values[0]
-		to = t.values[(t.nkeys-1)*t.n]
-	}
-
-	if t.n != 1 {
-		s.Velocity = 0.0
-	}
-
-	return newPhysics(m.kind, &s, &in, from, to)
+	return m.sample(float64(it) / float64(m.dur))
 }
 
 // iterationTime is the iteration and the time in it for a total time.
@@ -1433,7 +1193,7 @@ func (m *Motion) iterationTime(elapsed time.Duration) (time.Duration, int64) {
 }
 
 func (m *Motion) renderUnobserved(elapsed time.Duration) bool {
-	running := m.rendered && m.resolved && m.started
+	running := m.rendered && m.started
 	if !running || m.timeline || m.on != nil {
 		return false
 	}
@@ -1443,7 +1203,7 @@ func (m *Motion) renderUnobserved(elapsed time.Duration) bool {
 	m.t = elapsed
 	m.itTime = it
 	m.iteration = iter
-	renderTween(m, it)
+	renderTween(m, it, false)
 
 	return true
 }
@@ -1525,46 +1285,6 @@ func DefaultMotionVars() MotionVars {
 	return v
 }
 
-// trackValid is a track the engine can read: values for every key, finite.
-func trackValid(in *Track) bool {
-	if in.NKeys < 1 || in.N < 1 || in.N > 4 {
-		return false
-	}
-
-	if in.NKeys > len(in.Values)/in.N {
-		return false
-	}
-
-	if in.From && in.NKeys == math.MaxInt/in.N {
-		return false
-	}
-
-	if in.Current != nil && len(in.Current) < in.NKeys {
-		return false
-	}
-
-	if in.Rel != nil && len(in.Rel) < in.NKeys {
-		return false
-	}
-
-	_, _, nk, _, _ := trackShape(in)
-	if in.Times != nil && in.NKeys == nk && len(in.Times) < nk {
-		return false
-	}
-
-	if in.Eases != nil && in.NKeys == nk && nk > 1 && len(in.Eases) < nk-1 {
-		return false
-	}
-
-	for i := range in.NKeys * in.N {
-		if !isFinite32(in.Values[i]) {
-			return false
-		}
-	}
-
-	return true
-}
-
 // physicsSane is a spring or inertia from outside: NaN and infinity are the defaults.
 func physicsSane(v *MotionVars) {
 	ds := DefaultSpring()
@@ -1590,65 +1310,9 @@ func physicsSane(v *MotionVars) {
 	in.RestDelta = finiteOr32(in.RestDelta, di.RestDelta)
 }
 
-func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
-	m.ease = v.Ease
-	m.kind = v.Kind
-	m.spring = v.Spring
-	m.inertia = v.Inertia
-	m.overwrite = v.Overwrite
-
-	if len(tracks) > 0 {
-		m.tracks = make([]track, len(tracks))
-	}
-
-	for i := range tracks {
-		in := &tracks[i]
-		ink, n, nk, at, to := trackShape(in)
-		t := &m.tracks[i]
-
-		t.prop = in.Prop
-		t.n = n
-		t.nkeys = nk
-		t.unit = in.Unit
-
-		t.values = make([]float32, nk*n)
-		copy(t.values[at*n:(at+ink)*n], in.Values[:ink*n])
-
-		t.current = make([]uint8, nk)
-		if in.Current != nil {
-			copy(t.current[at:at+ink], in.Current[:ink])
-		}
-
-		if to {
-			t.current[0] = 1
-		}
-
-		if in.From {
-			t.current[nk-1] = 1 // End at the current value.
-		}
-
-		if in.Rel != nil {
-			t.rel = make([]int8, nk)
-			copy(t.rel[at:at+ink], in.Rel[:ink])
-		}
-
-		if in.Times != nil && in.NKeys == nk {
-			t.times = slices.Clone(in.Times[:nk])
-		}
-
-		if in.Eases != nil && in.NKeys == nk && nk > 1 {
-			t.eases = slices.Clone(in.Eases[:nk-1])
-		}
-
-		if v.Kind != MotionTweenKind {
-			t.ph = &physics{}
-		}
-	}
-}
-
-func (m *Motion) visible(accept func(Target) bool) bool {
+func (m *Motion) visible(accept func(any) bool) bool {
 	if m.first == nil {
-		if target, ok := m.obj.(interface{ AnimationVisible() bool }); ok && !target.AnimationVisible() {
+		if target, ok := m.obj.(visibility); ok && !target.AnimationVisible() {
 			return false
 		}
 
@@ -1723,64 +1387,6 @@ func StaggerOffsets(s *Stagger, count int) []time.Duration {
 	}
 
 	return offsets
-}
-
-func (t *track) initialValue(obj Target) ([4]float32, int) {
-	cur := [4]float32{0, 0, 0, 1}
-
-	curUnit := t.unit
-	for k := range t.nkeys {
-		if (t.current == nil || t.current[k] == 0) && (t.rel == nil || t.rel[k] == 0) {
-			continue
-		}
-
-		if obj != nil {
-			if value, unit, ok := obj.AnimationValue(t.prop); ok {
-				cur, curUnit = value, unit
-			} else if unit == UnitColor {
-				curUnit = unit
-			}
-		}
-
-		break
-	}
-
-	return cur, curUnit
-}
-
-func (t *track) segmentPosition(x float32) (int, float32) {
-	seg := 0
-	if t.times != nil {
-		for seg < t.nkeys-2 && x >= t.times[seg+1] {
-			seg++
-		}
-	}
-
-	var u float32
-
-	if t.times != nil {
-		t0, t1 := t.times[seg], t.times[seg+1]
-		if t1 > t0 {
-			u = (x - t0) / (t1 - t0)
-		} else {
-			u = 1.0
-		}
-	} else {
-		// evenly spaced: the segment and where in it, without a division
-		fk := float64(x) * float64(t.nkeys-1)
-		switch {
-		case !(fk >= 0.0):
-			seg = 0
-		case fk >= float64(t.nkeys-2):
-			seg = t.nkeys - 2
-		default:
-			seg = int(fk)
-		}
-
-		u = float32(fk - float64(seg))
-	}
-
-	return seg, u
 }
 
 func scanExponent(s string, p int) int {

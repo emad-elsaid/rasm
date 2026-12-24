@@ -1112,18 +1112,24 @@ func (d *demo) choicesPage() rasm.Widget {
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
+	ambient := progress.New(0, progress.Opt{Text: "ambient progress · yoyo"})
+	curve, _ := anim.ParseEase("easeInOut")
+	anim.Setter(ambient.SetFactor).
+		To(1).
+		Duration(2200 * time.Millisecond).
+		Ease(curve).
+		Repeat(-1).
+		Yoyo().
+		Play(ambient.AnimationPlayer()).
+		Release()
+
 	progressWidget := section(
 		"Progress",
 		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
 		progress.New(0.28, progress.Opt{Text: "28%"}),
 		progress.New(0.62, progress.Opt{Text: "62%"}),
 		progress.New(0.94, progress.Opt{Text: "94% · almost there"}),
-		progress.New(0, progress.Opt{
-			Opt: tweenValue(0, 1, map[string]any{
-				"duration": 2200 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": "easeInOut",
-			}),
-			Text: "ambient progress · yoyo",
-		}),
+		ambient,
 	)
 
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
@@ -1432,14 +1438,7 @@ func (d *demo) motionPage() rasm.Widget {
 		{"#8338ec", "#fb5607"},
 	}
 	for i, p := range pairs {
-		colors = append(colors, swatch.New("", rasm.Color3(0.2, 0.2, 0.2), swatch.Opt{
-			Opt: tweenColor(p[0], p[1], map[string]any{
-				"duration": time.Duration(1200+250*i) * time.Millisecond,
-				"repeat":   -1,
-				"yoyo":     true,
-				"ease":     "easeInOut",
-			}),
-		}))
+		colors = append(colors, tweenColor(p[0], p[1], time.Duration(1200+250*i)*time.Millisecond, 0))
 	}
 
 	colorPanel := section("Animated color", "Animating the color property repaints the swatch each tick.",
@@ -1448,15 +1447,10 @@ func (d *demo) motionPage() rasm.Widget {
 
 	wave := make([]rasm.Widget, 0, 12)
 	for i := range 12 {
-		wave = append(wave, swatch.New("", rasm.Color3(0.2, 0.2, 0.25), swatch.Opt{
-			Opt: tweenColor("#313244", "#f5c2e7", map[string]any{
-				"duration": 600 * time.Millisecond,
-				"repeat":   -1,
-				"yoyo":     true,
-				"delay":    time.Duration(i) * 70 * time.Millisecond,
-				"ease":     "easeInOut",
-			}),
-		}))
+		wave = append(
+			wave,
+			tweenColor("#313244", "#f5c2e7", 600*time.Millisecond, time.Duration(i)*70*time.Millisecond),
+		)
 	}
 
 	wavePanel := section("Stagger by delay", "Twelve identical tweens, each delayed 70 ms more than the last.",
@@ -1471,34 +1465,21 @@ func (d *demo) motionPage() rasm.Widget {
 
 func (d *demo) motionControls() rasm.Widget {
 	pulse := progress.New(0, progress.Opt{Text: "press replay"})
-	replay := func(ease string, spring bool) {
-		vars := anim.DefaultMotionVars()
-
-		vars.Duration = 900 * time.Millisecond
-		vars.Ease, _ = anim.ParseEase(ease)
-
-		if spring {
-			vars.Kind = anim.MotionSpringKind
-			vars.Spring = anim.DefaultSpring()
-			vars.Duration = 800 * time.Millisecond
-		}
-
-		anim.Tween(pulse, []anim.Track{{
-			Prop: rasm.PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1},
-		}}, &vars).Release()
-	}
+	replay := anim.Setter(pulse.SetFactor).Key(pulse).From(0).To(1).Duration(900 * time.Millisecond)
+	curve, _ := anim.ParseEase("easeOut")
+	spring := anim.DefaultSpring()
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
 		fixedRow(
 			button.New("Replay", button.Opt{Icon: icons.Play(), OnClick: func() {
-				replay("easeOut", false)
+				replay.Ease(curve).Play(pulse.AnimationPlayer()).Release()
 				d.flashf("one-shot tween · easeOut")
 			}}),
 			button.New("Spring", button.Opt{OnClick: func() {
-				replay("easeOut", true)
+				replay.Spring(spring.Stiffness, spring.Damping).Play(pulse.AnimationPlayer()).Release()
 				d.flashf("one-shot spring")
 			}}),
 			button.New("Fast", button.Opt{Flat: true, OnClick: func() {
-				replay("linear", false)
+				replay.Ease(anim.Linear).Play(pulse.AnimationPlayer()).Release()
 				d.flashf("one-shot linear")
 			}}),
 		),
@@ -1514,7 +1495,7 @@ func (d *demo) motionControls() rasm.Widget {
 					scale = 2
 				}
 
-				pulse.AnimationPlayer().SetTimeScale(scale)
+				pulse.AnimationPlayer().Player().SetTimeScale(scale)
 				d.flashf("animation time scale → %s", v)
 			},
 		}),

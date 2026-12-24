@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
@@ -324,58 +323,6 @@ func TestContext_Motion(t *testing.T) {
 		require.Equal(t, tooltipDelay, scheduled)
 		fire()
 		require.True(t, ctx.TooltipVisible())
-	})
-
-	t.Run("MotionColorTrack", func(t *testing.T) {
-		m := &Motion{
-			Initial: map[int]any{anim.PropColor: "#000000"},
-			Animate: map[int]any{anim.PropColor: "#ffffff"},
-		}
-		tr, _, ok := motionTrack(anim.PropColor, m.Initial[anim.PropColor], m.Animate[anim.PropColor])
-		require.True(t, ok)
-		require.Equal(t, 4, tr.N)
-		require.Equal(t, anim.UnitColor, tr.Unit)
-		require.Equal(t, 2, tr.NKeys)
-	})
-
-	t.Run("MotionKeyframeDefaults", func(t *testing.T) {
-		vars := anim.DefaultMotionVars()
-		anim.ApplyTransition(&vars, nil, nil, 3)
-		require.Equal(t, 800*time.Millisecond, vars.Duration, "Motion's keyframe duration")
-		anim.ApplyTransition(&vars, nil, map[string]any{"duration": 200 * time.Millisecond}, 3)
-		require.Equal(t, 200*time.Millisecond, vars.Duration)
-	})
-
-	t.Run("MotionScalarTracks", func(t *testing.T) {
-		tests := []struct {
-			name     string
-			start    float64
-			from, to any
-			want     float64
-		}{
-			{"absolute", 5, nil, 10.0, 7.5},
-			{"relative add", 5, nil, "+=10", 10},
-			{"relative sub", 5, nil, "-=10", 0},
-			{"px", 0, "0px", "10px", 5},
-			{"percent", 0, "0%", "50%", 25},
-			{"em", 0, "0em", "2em", 1},
-			{"unitless start with unit", 0, 0.0, "8px", 4},
-			{"mixed units rejected", 3, "0px", "50%", 3},
-			{"mixed keyframes rejected", 3, nil, []any{"0px", "1em", "2px"}, 3},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				m := &Motion{
-					Animate:    map[int]any{anim.PropValue: tt.to},
-					Transition: map[string]any{"duration": time.Second, "ease": "linear"},
-				}
-				if tt.from != nil {
-					m.Initial = map[int]any{anim.PropValue: tt.from}
-				}
-
-				require.InDelta(t, tt.want, tickedValue(t, tt.start, m, 500*time.Millisecond), 1e-4)
-			})
-		}
 	})
 }
 

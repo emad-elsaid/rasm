@@ -20,11 +20,11 @@ type Player struct {
 	lagThreshold time.Duration
 	lagAdjusted  time.Duration
 	hostClock    bool
-	drivers      map[driverKey]*driver
+	drivers      map[any]*Motion
 	wake         func()
 	run          []*Motion
 	clock        func() time.Duration
-	objs         map[Target]*Motion
+	objs         map[any]*Motion
 	live         map[*Motion]struct{} // includes completed handles that can restart
 	pass         uint32
 	inTick       bool
@@ -36,10 +36,16 @@ func NewPlayer() *Player {
 		timeScale:    1,
 		lagThreshold: 500 * time.Millisecond,
 		lagAdjusted:  33 * time.Millisecond,
-		drivers:      make(map[driverKey]*driver),
-		objs:         make(map[Target]*Motion),
+		drivers:      make(map[any]*Motion),
+		objs:         make(map[any]*Motion),
 		live:         make(map[*Motion]struct{}),
 	}
+}
+
+// For groups animations under a comparable owner. An owner that implements
+// AnimationVisible() bool can suspend playback while hidden.
+func (p *Player) For(owner any) Scope {
+	return Scope{player: p, owner: owner}
 }
 
 // Timeline schedules child motions and callbacks on this player.
@@ -90,6 +96,7 @@ func (p *Player) Tick(now time.Duration) bool {
 
 		// Release completed motions from the root timeline.
 		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
+			dropDriver(c)
 			detach(c) // the last one takes its place: look at index i again
 		}
 
@@ -118,7 +125,7 @@ func (p *Player) Active() bool {
 }
 
 // ActiveFor reports whether a visible target matches accept; nil accepts all targets.
-func (p *Player) ActiveFor(accept func(Target) bool) bool {
+func (p *Player) ActiveFor(accept func(any) bool) bool {
 	for _, m := range p.run {
 		if !m.visible(nil) {
 			// Layout may hide the last target after Tick, just before the host sleeps.
@@ -208,11 +215,10 @@ func (p *Player) Adopt(src *Player) {
 	var interrupted []*Motion
 
 	for key, next := range src.drivers {
-		if old := p.driverFind(key.obj, key.prop); old != nil {
-			old.m.tracks[old.track].killed = true
-			old.m.Retain()
+		if old := p.drivers[key]; old != nil {
+			old.Retain()
 
-			interrupted = append(interrupted, old.m)
+			interrupted = append(interrupted, old)
 		}
 
 		p.drivers[key] = next
@@ -229,6 +235,7 @@ func (p *Player) Adopt(src *Player) {
 	for _, m := range interrupted {
 		if !m.killed {
 			motionEmit(m, EvMotionInterrupt)
+			m.Cancel()
 		}
 
 		m.Release()
@@ -241,7 +248,7 @@ func (p *Player) Reset() {
 		for len(p.run) > 0 { // every one leaves, killed or not
 			m := p.run[len(p.run)-1]
 			m.Retain()
-			m.Kill()
+			m.Cancel()
 
 			if m.parent == p.root {
 				detach(m)
@@ -272,14 +279,26 @@ func (p *Player) Reset() {
 	p.inTick = false
 }
 
-// Tween animates properties of a comparable target on this player.
-func (p *Player) Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
-	return p.startTween(targetOwner(obj), tracks, vars)
+// CancelKey stops the animation currently driving key, if any.
+func (p *Player) CancelKey(key any) {
+	p.drivers[key].Cancel()
 }
 
-// KillTarget stops this player's tracks even after a target moves to another player.
-func (p *Player) KillTarget(obj Target, prop int) {
-	p.stopTracks(targetOwner(obj), prop)
+// CancelOwner stops all animations in the comparable owner's scope.
+func (p *Player) CancelOwner(owner any) {
+	// Cleanup can start new motions or unlink the next one.
+	var pending []*Motion
+
+	for c := p.objs[owner]; c != nil; c = c.onext {
+		c.Retain()
+
+		pending = append(pending, c)
+	}
+
+	for _, c := range pending {
+		c.Cancel()
+		c.Release()
+	}
 }
 
 // SetReducedMotion requests reduced motion for this player's targets.
@@ -292,62 +311,8 @@ func (p *Player) ReducedMotion() bool {
 	return p.reduced.Load()
 }
 
-func (p *Player) startTween(obj Target, tracks []Track, vars *MotionVars) *Motion {
-	sane := DefaultMotionVars()
-
-	if vars != nil {
-		sane = *vars
-	}
-
-	v := &sane
-	physicsSane(&sane)
-
-	for i := range tracks {
-		if !trackValid(&tracks[i]) {
-			if v.Cleanup != nil {
-				v.Cleanup()
-			}
-
-			return nil
-		}
-	}
-
-	m := p.newMotion(v)
-
-	m.obj = obj
-
-	if obj != nil {
-		objLink(m)
-	}
-
-	if target, ok := obj.(TargetLifecycle); ok {
-		target.RetainAnimation()
-	}
-
-	m.initTracks(v, tracks)
-
-	if v.Kind == MotionTweenKind {
-		m.dur = saneTime(v.Duration)
-	} else {
-		m.dur = 0
-	}
-
-	if v.Kind != MotionTweenKind {
-		resolve(m) // physics: the duration comes from the distance
-	}
-
-	delay := v.Delay
-	startNow(m, delay) // A negative delay starts playback partway through.
-
-	if v.Immediate || (m.dur == 0 && delay <= 0) {
-		renderMotion(m, localAt(m, m.player.rootTime), true)
-	}
-
-	return m
-}
-
-func (p *Player) driverFind(obj Target, prop int) *driver {
-	return p.drivers[driverKey{obj: obj, prop: prop}]
+func (p *Player) scope() Scope {
+	return p.For(nil)
 }
 
 func (p *Player) newMotion(v *MotionVars) *Motion {
@@ -387,28 +352,6 @@ func (p *Player) animRoot() *Motion {
 	}
 
 	return p.root
-}
-
-func (p *Player) stopTracks(obj Target, prop int) {
-	head := p.objs[obj]
-
-	if head == nil {
-		return
-	}
-
-	// Cleanup callbacks may unlink other motions on this target.
-	var pending []*Motion
-
-	for c := head; c != nil; c = c.onext {
-		c.Retain()
-
-		pending = append(pending, c)
-	}
-
-	for _, c := range pending {
-		killTween(c, obj, prop)
-		c.Release()
-	}
 }
 
 func (p *Player) advanceClock(now time.Duration) {

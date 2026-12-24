@@ -14,8 +14,6 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 | `Desc` | `string` | Shared option: tooltip description. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
-| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
-| `Transition` | `map[string]any` | Timing and easing settings. |
 
 ## Examples
 

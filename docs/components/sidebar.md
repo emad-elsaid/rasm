@@ -9,7 +9,7 @@ Groups panels into category tabs in an editor sidebar.
 | `panels` | `...rasm.Widget` | Each panel's `Category` sets its tab. |
 | `sidebar.Opt.Current` | `int` | Initial category index. Defaults to `0`. |
 | `sidebar.Opt.OnChange` | `func(int)` | Called with the new category index. |
-| `sidebar.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `sidebar.Opt.Opt` | `Opt` | Shared component options. |
 
 ## Examples
 

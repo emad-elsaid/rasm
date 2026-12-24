@@ -11,7 +11,7 @@ Drag the lit sphere to aim it.
 | `value` | `[3]float64` | Initial direction. The widget normalizes this vector. |
 | `Size` | `*float64` | Widget size in units. The default is 4 for `nil`. |
 | `OnChange` | `func([3]float64)` | Called with the normalized direction. |
-| `Opt` | `rasm.Opt` | Shared description, sizing, visibility, events, and motion options. |
+| `Opt` | `rasm.Opt` | Shared description, visibility, and event options. |
 
 ## Examples
 

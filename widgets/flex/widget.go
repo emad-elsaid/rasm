@@ -138,22 +138,28 @@ func (f *Flex) ChildState(c *rasm.Base) int {
 	return 0
 }
 
-// PropGrow animates an attached child's growth factor.
-const PropGrow = 1<<30 + 1
+type growthKey [2]*rasm.Base
 
-// ChildValue reads a child animation track.
-func (f *Flex) ChildValue(c *rasm.Base, prop int) (float32, bool) {
-	return f.rules(c).Grow, prop == PropGrow && c.Parent == &f.Base
-}
+// AnimateGrow binds a numeric preset to a direct child's growth until detach.
+func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
+	c := rasm.BaseOf(w)
+	if c == nil || c.Parent != &f.Base {
+		return
+	}
 
-// SetChildValue updates growth without changing other item settings.
-func (f *Flex) SetChildValue(c *rasm.Base, prop int, value float32) {
-	if prop == PropGrow {
-		item := f.rules(c)
+	set := func(grow float32) {
+		item := f.Item(c)
 
-		item.Grow = value
+		item.Grow = grow
 		f.SetItem(c, item)
 	}
+	get := func() float32 { return f.Item(c).Grow }
+	preset.Bind(get, set).Key(growthKey{&f.Base, c}).Play(c.AnimationPlayer()).Release()
+}
+
+// Detach cancels growth before the child changes clocks.
+func (f *Flex) Detach(child *rasm.Base) {
+	child.AnimationPlayer().Player().CancelKey(growthKey{&f.Base, child})
 }
 
 // Destroy releases references when the tree is freed without detach callbacks.
@@ -192,11 +198,6 @@ func (f *Layout) Item(w rasm.Widget) Item {
 	}
 
 	return cloneItem(f.rules(c))
-}
-
-// Detach stops parent-owned animation before the child changes clocks.
-func (f *Flex) Detach(child *rasm.Base) {
-	anim.KillTarget(child, PropGrow)
 }
 
 // Detached releases layout state when a child leaves the container.

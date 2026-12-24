@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
@@ -202,19 +203,20 @@ func TestLayout_Detached(t *testing.T) {
 	defer ctx.Free()
 
 	src.SetItem(c, Portion(2))
-	rasm.Opt{
-		Animate:    map[int]any{PropGrow: 4},
-		Transition: map[string]any{"duration": time.Second, "ease": "linear"},
-	}.Apply(
-		c,
-	)
+	src.AnimateGrow(c, anim.New[float32]().Options(anim.MotionVars{Duration: time.Second}).To(4))
 	ctx.Playback.Tick(0)
 	ctx.Playback.Tick(250 * time.Millisecond)
 	require.InDelta(t, 2.5, src.Item(c).Grow, 0.001)
+
 	dst.Add(c)
 	dst.SetItem(c, Item{Grow: 1})
 	ctx.Playback.Tick(500 * time.Millisecond)
 	require.InDelta(t, 1, dst.Item(c).Grow, 0)
+
+	src.Add(c)
+	src.SetItem(c, Portion(1))
+	ctx.Playback.Tick(750 * time.Millisecond)
+	require.InDelta(t, 1, src.Item(c).Grow, 0)
 }
 
 func TestLayout_SetItem(t *testing.T) {

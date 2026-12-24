@@ -8,27 +8,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPlayer_KillTarget(t *testing.T) {
+func TestPlayer_CancelOwner(t *testing.T) {
 	player := testPlayer()
 
 	ox := &testTarget{}
 	oy := &testTarget{}
 	v1 := linearVars(time.Second)
-	m1 := player.Tween(ox, []Track{scalarTrack(PropX, 10)}, &v1)
+	m1 := playTest(player, ox, 10, v1)
 	v2 := linearVars(time.Second)
-	m2 := player.Tween(oy, []Track{scalarTrack(PropX, 10)}, &v2)
+	m2 := playTest(player, oy, 10, v2)
 
 	require.NotNil(t, m1)
 	require.NotNil(t, m2)
 
-	player.KillTarget(ox, PropX)
+	player.CancelOwner(ox)
 	player.Tick(0)
 	player.Tick(500 * time.Millisecond)
 	require.InDelta(t, 0, ox.V[0], 1e-6)
 	require.InDelta(t, 5, oy.V[0], 1e-6)
 	require.True(t, player.Active())
 
-	player.KillTarget(oy, -1)
+	player.CancelOwner(oy)
 	require.False(t, player.Active())
 }
 
@@ -39,7 +39,7 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 
 		o := &testTarget{}
 		v := linearVars(time.Second)
-		src.Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
+		playTest(src, o, 10, v).Release()
 		dst.Adopt(src)
 		dst.Tick(0)
 		dst.Tick(time.Millisecond)
@@ -54,11 +54,11 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 	ol := &testTarget{}
 	of := &testTarget{}
 	v := linearVars(time.Second)
-	layout := player.Tween(ol, []Track{scalarTrack(PropX, 10)}, &v)
+	layout := playTest(player, ol, 10, v)
 	require.NotNil(t, layout)
 
 	v2 := linearVars(time.Second)
-	fade := player.Tween(of, []Track{scalarTrack(PropOpacity, 1)}, &v2)
+	fade := Setter(of.set).To(1).Essential().Options(v2).Play(player)
 	require.NotNil(t, fade)
 
 	player.Tick(0)
@@ -76,7 +76,7 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 		player.SetTimeScale(0.1)
 
 		v := linearVars(time.Second)
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := playTest(player, &testTarget{}, 10, v)
 
 		for i := range 11 {
 			player.Tick(time.Duration(i) * time.Nanosecond)
@@ -90,7 +90,7 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	require.NotNil(t, player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
+	require.NotNil(t, playTest(player, o, 10, v))
 	player.Tick(0)
 	player.Tick(time.Second)
 	require.InDelta(t, 5, o.V[0], 1e-6)
@@ -100,7 +100,7 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 
 	o = &testTarget{}
 	v = linearVars(time.Second)
-	require.NotNil(t, player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
+	require.NotNil(t, playTest(player, o, 10, v))
 	player.Tick(0)
 	player.Tick(time.Second)
 	require.InDelta(t, 0.5, o.V[0], 1e-6, "a stall counts as the adjusted step")
@@ -124,7 +124,7 @@ func TestPlayer_HostClock(t *testing.T) {
 
 	v.Paused = true
 
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 
 	require.NotNil(t, m)
 	require.Zero(t, calls, "a host clock means the engine does not read Rasm's")
@@ -146,7 +146,7 @@ func TestPlayer_HostClock(t *testing.T) {
 	o = &testTarget{}
 	v = linearVars(time.Second)
 	v.Paused = true
-	m = player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m = playTest(player, o, 10, v)
 
 	require.Equal(t, 1, calls, "a motion started while frames stopped catches up")
 	require.Zero(t, woke, "a paused motion does not wake the host")
@@ -156,10 +156,9 @@ func TestPlayer_HostClock(t *testing.T) {
 }
 
 func TestPlayer_Adopt(t *testing.T) {
-	t.Run("interrupt can kill a multi-track motion", func(t *testing.T) {
+	t.Run("interrupt can cancel a motion", func(t *testing.T) {
 		src, dst := testPlayer(), testPlayer()
 		target := &testTarget{}
-		tracks := []Track{scalarTrack(PropX, 10), scalarTrack(PropY, 20)}
 		v := DefaultMotionVars()
 
 		var events []string
@@ -168,11 +167,11 @@ func TestPlayer_Adopt(t *testing.T) {
 		v.On = func(m *Motion, _ int) {
 			events = append(events, "interrupt")
 
-			m.Kill()
+			m.Cancel()
 		}
 		v.Cleanup = func() { events = append(events, "cleanup") }
-		dst.Tween(target, tracks, &v).Release()
-		src.Tween(target, tracks, nil).Release()
+		playTest(dst, target, 10, v).Release()
+		playTest(src, target, 10, DefaultMotionVars()).Release()
 
 		for _, p := range []*Player{dst, src} {
 			p.Tick(0)
@@ -191,13 +190,13 @@ func TestPlayer_Adopt(t *testing.T) {
 		v.Overwrite = overwrite
 
 		for _, p := range []*Player{dst, src} {
-			p.Tween(target, []Track{scalarTrack(PropX, 10)}, &v).Release()
+			playTest(p, target, 10, v).Release()
 			p.Tick(0)
 			p.Tick(time.Millisecond)
 		}
 
 		dst.Adopt(src)
-		dst.KillTarget(target, -1)
+		dst.CancelOwner(target)
 		require.False(t, dst.Active())
 		require.False(t, src.Active())
 	}
@@ -208,7 +207,7 @@ func TestPlayer_Reset(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 	require.True(t, player.Active())
 
@@ -239,8 +238,8 @@ func TestPlayer_Tick(t *testing.T) {
 
 		defer tl.Release()
 
-		for _, target := range []Target{hidden, visible} {
-			m := player.Tween(target, []Track{scalarTrack(PropX, 10)}, &v)
+		for _, target := range []testSetter{hidden, visible} {
+			m := playTest(player, target, 10, v)
 			tl.Add(m, "0")
 			m.Release()
 		}
@@ -275,7 +274,7 @@ func TestPlayer_Tick(t *testing.T) {
 
 		tl.Call(func(*Motion, int) {
 			v := linearVars(time.Second)
-			player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
+			playTest(player, o, 10, v).Release()
 		}, nil, "0.1")
 		player.Tick(0)
 		player.Tick(200 * time.Millisecond)
@@ -300,7 +299,7 @@ func TestPlayer_Tick(t *testing.T) {
 
 			player.Tick(500 * time.Millisecond)
 		}
-		require.NotNil(t, player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
+		require.NotNil(t, playTest(player, o, 10, v))
 		runWithTimeout(t, func() {
 			player.Tick(0)
 			player.Tick(500 * time.Millisecond)
@@ -315,7 +314,7 @@ func TestPlayer_Tick(t *testing.T) {
 
 		o := &reentrantTarget{player: player}
 		v := linearVars(time.Second)
-		require.NotNil(t, player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
+		require.NotNil(t, playTest(player, o, 10, v))
 		runWithTimeout(t, func() {
 			player.Tick(0)
 			player.Tick(500 * time.Millisecond)

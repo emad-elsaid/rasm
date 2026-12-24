@@ -1719,7 +1719,7 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 		return
 	}
 
-	ctx.Playback.KillTarget(n, -1)
+	ctx.Playback.CancelOwner(n)
 
 	for _, child := range n.Kids {
 		ctx.stopTreeMotions(child)

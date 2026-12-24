@@ -22,7 +22,7 @@ type Base struct {
 	Kids   []*Base
 
 	ctxRoot  *Context // set on a context's root
-	handler  *handler
+	handler  *Handlers
 	frame    *frameState
 	detached *anim.Player
 	visuals  *paintTracks
@@ -465,35 +465,16 @@ func (n *Base) AnimationVisible() bool {
 }
 
 // AnimationPlayer returns the owning context's player or a private clock until mounted.
-func (n *Base) AnimationPlayer() *anim.Player {
+func (n *Base) AnimationPlayer() anim.Scope {
 	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
-		return ctx.Playback
+		return ctx.Playback.For(n)
 	}
 
 	if n.detached == nil {
 		n.detached = anim.NewPlayer()
 	}
 
-	return n.detached
-}
-
-// AnimationTarget returns the shared widget motion target.
-func (n *Base) AnimationTarget() anim.Target {
-	if owner, ok := n.owner().(anim.Target); ok {
-		return owner
-	}
-
-	return n
-}
-
-// AnimationValue returns RGBA or a scalar in the first component, its unit and read status.
-func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
-	return animationValue(n, prop)
-}
-
-// SetAnimationValue treats four components as RGBA and any other nonempty input as a scalar.
-func (n *Base) SetAnimationValue(prop int, value []float32, unit int) {
-	setAnimationValue(n, prop, value, unit)
+	return n.detached.For(n)
 }
 
 // UpdateStyle sets a style flag and invalidates drawing or layout on change.
@@ -580,17 +561,8 @@ func (n *Base) MoveHandlers(from Widget) {
 		return
 	}
 
-	if MotionOf(n) != nil {
-		anim.KillTarget(n, -1)
-	}
-
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
-
-	if m := MotionOf(n); m != nil {
-		anim.KillTarget(src, -1)
-		mountMotion(n, m)
-	}
 }
 
 // SetDescription supplies the text shown in the widget's tooltip.

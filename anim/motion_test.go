@@ -14,12 +14,14 @@ type testTarget struct {
 	V [4]float32
 }
 
-func (o *testTarget) AnimationValue(int) ([4]float32, int, bool) {
-	return o.V, UnitNone, true
+func (o *testTarget) set(v float32) {
+	o.V[0] = v
 }
 
-func (o *testTarget) SetAnimationValue(_ int, value []float32, _ int) {
-	copy(o.V[:], value)
+type testSetter interface{ set(float32) }
+
+func playTest(p *Player, o testSetter, to float32, v MotionVars) *Motion {
+	return Setter(o.set).To(to).Key(o).Options(v).Play(p.For(o))
 }
 
 type managedTarget struct {
@@ -35,7 +37,7 @@ func (o *managedTarget) ReleaseAnimation() {
 	o.events = append(o.events, "release")
 }
 
-func TestPlayer_Tween(t *testing.T) {
+func TestAnimation_Play(t *testing.T) {
 	t.Run("LargeTrack", func(t *testing.T) {
 		player := testPlayer()
 
@@ -46,17 +48,13 @@ func TestPlayer_Tween(t *testing.T) {
 
 		keys[len(keys)-1] = 9
 
-		tr := Track{Prop: PropX, N: 1, NKeys: len(keys), Values: keys}
-		m := player.Tween(o, []Track{tr}, nil)
+		m := Setter(o.set).Keyframes(keys...).Play(player)
 		require.NotNil(t, m)
 
 		defer m.Release()
 
 		m.Complete()
 		require.InDelta(t, float32(9), o.V[0], 0)
-
-		tr.NKeys, tr.N, tr.From = math.MaxInt/2+1, 2, true
-		require.Nil(t, player.Tween(o, []Track{tr}, nil))
 	})
 
 	t.Run("MinimumDelay", func(t *testing.T) {
@@ -69,7 +67,7 @@ func TestPlayer_Tween(t *testing.T) {
 		v.Delay = math.MinInt64
 		v.Immediate = true
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		m := playTest(player, &testTarget{}, 1, v)
 
 		defer m.Release()
 
@@ -84,7 +82,7 @@ func TestPlayer_Tween(t *testing.T) {
 		v := linearVars(time.Second)
 
 		v.Cleanup = func() { o.events = append(o.events, "cleanup") }
-		player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
+		playTest(player, o, 10, v).Release()
 
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -92,7 +90,7 @@ func TestPlayer_Tween(t *testing.T) {
 		require.InDelta(t, float32(5), o.V[0], 0)
 
 		player.Tick(time.Second)
-		player.KillTarget(o, -1)
+		player.CancelOwner(o)
 		require.InDelta(t, float32(10), o.V[0], 0)
 		require.Equal(t, []string{"retain", "release", "cleanup"}, o.events)
 	})
@@ -106,12 +104,12 @@ func TestPlayer_Tween(t *testing.T) {
 
 		v.Cleanup = func() { freed = true }
 
-		m := player.Tween(o, []Track{{Prop: PropX, N: 5, NKeys: 1, Values: []float32{1, 2, 3, 4, 5}}}, &v)
+		m := Setter(o.set).Options(v).Play(player)
 		require.Nil(t, m)
 		require.True(t, freed)
 
 		v = linearVars(time.Second)
-		m = player.Tween(o, []Track{{Prop: PropX, N: 1, NKeys: 1, Values: []float32{float32(math.NaN())}}}, &v)
+		m = Setter(o.set).To(float32(math.NaN())).Options(v).Play(player)
 		require.Nil(t, m)
 	})
 
@@ -121,8 +119,7 @@ func TestPlayer_Tween(t *testing.T) {
 
 		o := &testTarget{V: [4]float32{5}}
 		v := linearVars(time.Second)
-		tr := Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{10}}
-		m := player.Tween(o, []Track{tr}, &v)
+		m := Value(&o.V[0]).To(10).Options(v).Play(player)
 		require.NotNil(t, m)
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -133,8 +130,7 @@ func TestPlayer_Tween(t *testing.T) {
 
 		o = &testTarget{V: [4]float32{5}}
 		v = linearVars(time.Second)
-		tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{5}, Rel: []int8{1}}
-		m = player.Tween(o, []Track{tr}, &v)
+		m = Value(&o.V[0]).To(o.V[0] + 5).Options(v).Play(player)
 		require.NotNil(t, m)
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -145,8 +141,7 @@ func TestPlayer_Tween(t *testing.T) {
 
 		o = &testTarget{V: [4]float32{10}}
 		v = linearVars(time.Second)
-		tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{0}, From: true}
-		m = player.Tween(o, []Track{tr}, &v)
+		m = Setter(o.set).From(0).To(o.V[0]).Options(v).Play(player)
 		require.NotNil(t, m)
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -158,11 +153,7 @@ func TestPlayer_Tween(t *testing.T) {
 
 		o := &testTarget{}
 		v := linearVars(time.Second)
-		tr := Track{
-			Prop: PropColor, N: 4, NKeys: 2,
-			Values: []float32{1, 0, 0, 1, 0, 0, 1, 1},
-		}
-		m := player.Tween(o, []Track{tr}, &v)
+		m := Setter(func(u float32) { o.V = [4]float32{1 - u, 0, u, 1} }).To(1).Options(v).Play(player)
 		require.NotNil(t, m)
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -188,14 +179,14 @@ func TestPlayer_Tween(t *testing.T) {
 			}
 		}
 
-		m1 := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v1)
+		m1 := playTest(player, o, 10, v1)
 		require.NotNil(t, m1)
 
 		v2 := linearVars(time.Second)
 
 		v2.Overwrite = OverwriteAuto
 
-		m2 := player.Tween(o, []Track{scalarTrack(PropX, 20)}, &v2)
+		m2 := playTest(player, o, 20, v2)
 		require.NotNil(t, m2)
 
 		player.Tick(0)
@@ -220,10 +211,6 @@ func linearVars(duration time.Duration) MotionVars {
 	v.Ease, _ = ParseEase("linear")
 
 	return v
-}
-
-func scalarTrack(prop int, to float32) Track {
-	return Track{Prop: prop, N: 1, NKeys: 2, Values: []float32{0, to}}
 }
 
 func TestClampRepeat(t *testing.T) {
@@ -256,7 +243,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 
 		v.Repeat, v.Yoyo = -1, true
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := playTest(player, &testTarget{}, 10, v)
 
 		defer m.Release()
 
@@ -277,7 +264,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 
 		v.Repeat = math.MaxInt - 2
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		m := playTest(player, &testTarget{}, 1, v)
 
 		defer m.Release()
 
@@ -294,7 +281,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 		v.Events = EvMotionComplete
 		v.On = func(*Motion, int) { t.Error("endless motion completed") }
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := playTest(player, &testTarget{}, 10, v)
 
 		player.Tick(0)
 
@@ -309,7 +296,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 
 		v.Repeat = MaxMotionRepeat
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := playTest(player, &testTarget{}, 10, v)
 		require.Equal(t, time.Duration(math.MaxInt64), m.TotalDuration())
 		m.SetTotalProgress(1)
 		require.Equal(t, m.TotalDuration(), m.TotalTime())
@@ -324,7 +311,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 	v.Repeat = 1
 	v.RepeatDelay = 250 * time.Millisecond
 
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 	require.Equal(t, 1250*time.Millisecond, m.TotalDuration())
 
@@ -354,7 +341,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 	v = linearVars(500 * time.Millisecond)
 	v.Repeat = 1
 	v.Yoyo = true
-	m = player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m = playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
 	player.Tick(0)
@@ -367,13 +354,12 @@ func TestMotion_TotalDuration(t *testing.T) {
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
-func TestTrack_Segment(t *testing.T) {
+func TestAnimation_Segment(t *testing.T) {
 	player := testPlayer()
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	tr := Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Times: []float32{0, 0.25, 1}}
-	m := player.Tween(o, []Track{tr}, &v)
+	m := Setter(o.set).At(0, 0).At(0.25, 10).At(1, 0).Options(v).Play(player)
 	require.NotNil(t, m)
 	player.Tick(0)
 	player.Tick(500 * time.Millisecond)
@@ -387,8 +373,7 @@ func TestTrack_Segment(t *testing.T) {
 
 	lin, _ := ParseEase("linear")
 
-	tr = Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Eases: []Ease{lin, lin}}
-	m = player.Tween(o, []Track{tr}, &v)
+	m = Setter(o.set).Keyframes(0, 10, 0).Segments(lin, lin).Options(v).Play(player)
 	require.NotNil(t, m)
 
 	player.Tick(0)
@@ -429,7 +414,7 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		v.Events = EvMotionComplete
 		v.On = func(*Motion, int) { completed = true }
-		tl.Add(player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v), "")
+		tl.Add(playTest(player, &testTarget{}, 1, v), "")
 		tl.Seek(tl.Duration())
 
 		require.True(t, completed)
@@ -444,7 +429,7 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		v.TimeScale = 2
 
-		child := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		child := playTest(player, &testTarget{}, 1, v)
 		tl.Add(child, "")
 		tl.Seek(tl.Duration())
 		require.Equal(t, v.Duration, child.TotalTime())
@@ -465,7 +450,7 @@ func TestPlayer_Timeline(t *testing.T) {
 
 			v.Paused = true
 
-			return player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+			return playTest(player, &testTarget{}, 1, v)
 		}
 		c1 := mk(time.Second)
 		require.Equal(t, time.Duration(0), tl.Add(c1, ""))
@@ -509,12 +494,12 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		v.Paused = true
 
-		c := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c := playTest(player, &testTarget{}, 1, v)
 		require.Equal(t, time.Second, tl.Add(c, "mid"))
 
 		v = linearVars(500 * time.Millisecond)
 		v.Paused = true
-		c = player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c = playTest(player, &testTarget{}, 1, v)
 		require.Equal(t, 1500*time.Millisecond, tl.Add(c, "mid+=0.5"))
 
 		// a fresh label is made at the end when the whole position is valid
@@ -522,7 +507,7 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		v = linearVars(500 * time.Millisecond)
 		v.Paused = true
-		c = player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c = playTest(player, &testTarget{}, 1, v)
 		require.Equal(t, before, tl.Add(c, "later"))
 		require.Equal(t, before, tl.LabelTime("later"))
 
@@ -533,7 +518,7 @@ func TestPlayer_Timeline(t *testing.T) {
 		tl = player.Timeline(&tv)
 		v = linearVars(time.Second)
 		v.Paused = true
-		c = player.Tween(&testTarget{V: [4]float32{0}}, []Track{scalarTrack(PropX, 10)}, &v)
+		c = playTest(player, &testTarget{V: [4]float32{0}}, 10, v)
 		require.Equal(t, time.Duration(0), tl.Add(c, "0"))
 
 		fired := 0
@@ -637,8 +622,7 @@ func TestMotion_Duration(t *testing.T) {
 	v.Spring = DefaultSpring()
 	v.Overwrite = OverwriteNone
 
-	tr := Track{Prop: PropX, N: 1, NKeys: 2, Values: []float32{0, 10}}
-	m := player.Tween(o, []Track{tr}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 	require.Equal(t, v.Spring.Settle(0, 10), m.Duration())
 
@@ -674,8 +658,8 @@ type reentrantTarget struct {
 	player *Player
 }
 
-func (o *reentrantTarget) SetAnimationValue(prop int, value []float32, unit int) {
-	o.testTarget.SetAnimationValue(prop, value, unit)
+func (o *reentrantTarget) set(v float32) {
+	o.testTarget.set(v)
 	o.player.Tick(500 * time.Millisecond)
 }
 
@@ -684,7 +668,7 @@ func TestMotion_Progress(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
 	require.True(t, player.Tick(0), "the first tick only sets the clock")
@@ -707,7 +691,7 @@ func TestMotion_Reverse(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
 	player.Tick(0)
@@ -731,7 +715,7 @@ func TestMotion_Seek(t *testing.T) {
 		v.Repeat = -1
 		v.RepeatDelay = time.Nanosecond
 
-		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := playTest(player, &testTarget{}, 10, v)
 
 		defer m.Release()
 
@@ -740,7 +724,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		v.Duration -= time.Nanosecond
 
-		exact := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		exact := playTest(player, &testTarget{}, 10, v)
 
 		defer exact.Release()
 
@@ -755,7 +739,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		o := &hiddenTarget{hidden: true}
 		v := linearVars(time.Second)
-		child := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+		child := playTest(player, o, 10, v)
 
 		defer child.Release()
 
@@ -784,7 +768,7 @@ func TestMotion_Seek(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 	player.Tick(0)
 
@@ -804,7 +788,7 @@ func TestMotion_Pause(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 
 	player.Tick(0)
 	player.Tick(250 * time.Millisecond)
@@ -825,7 +809,7 @@ func TestMotion_Restart(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 
 	player.Tick(0)
 	player.Tick(500 * time.Millisecond)
@@ -842,7 +826,7 @@ func TestMotion_TimeScale(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 
 	player.Tick(0)
 	player.Tick(500 * time.Millisecond)
@@ -858,7 +842,7 @@ func TestMotion_TimeScale(t *testing.T) {
 
 	o = &testTarget{}
 	v = linearVars(time.Second)
-	m = player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m = playTest(player, o, 10, v)
 	require.True(t, m.SetTimeScale(2))
 	require.InDelta(t, 2.0, m.TimeScale(), 0)
 
@@ -870,16 +854,52 @@ func TestMotion_TimeScale(t *testing.T) {
 }
 
 func TestMotion_Velocity(t *testing.T) {
-	player := testPlayer()
+	t.Run("PausedTimeline", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
 
-	o := &testTarget{}
-	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+		defer tl.Release()
 
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
-	require.InDelta(t, 10, m.Velocity(PropX), 0.1)
-	require.Zero(t, m.Velocity(PropY))
+		m := playTest(p, &testTarget{}, 10, linearVars(time.Second))
+		defer m.Release()
+
+		tl.Add(m, "0")
+		p.Tick(0)
+		p.Tick(time.Second / 2)
+		tl.Pause()
+		require.Zero(t, m.Velocity())
+	})
+
+	for _, tc := range []struct {
+		name   string
+		delay  time.Duration
+		paused bool
+		want   float32
+	}{
+		{"running", 0, false, 10},
+		{"paused", 0, true, 0},
+		{"delayed", time.Second, false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			player := testPlayer()
+			v := linearVars(time.Second)
+
+			v.Delay = tc.delay
+
+			m := playTest(player, &testTarget{}, 10, v)
+
+			defer m.Release()
+
+			player.Tick(0)
+			player.Tick(500 * time.Millisecond)
+
+			if tc.paused {
+				m.Pause()
+			}
+
+			require.InDelta(t, tc.want, m.Velocity(), 0.1)
+		})
+	}
 }
 
 func TestMotion_Complete(t *testing.T) {
@@ -887,7 +907,7 @@ func TestMotion_Complete(t *testing.T) {
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
-	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := playTest(player, o, 10, v)
 	m.Complete()
 	require.InDelta(t, 10, o.V[0], 1e-6)
 	require.True(t, m.Paused())
@@ -895,7 +915,7 @@ func TestMotion_Complete(t *testing.T) {
 
 	require.True(t, m.Seek(500*time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
-	m.Kill()
+	m.Cancel()
 	require.True(t, m.Seek(750*time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6, "a killed motion stays killed")
 	require.False(t, player.Active())

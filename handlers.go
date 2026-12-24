@@ -6,11 +6,6 @@ import (
 	"maps"
 )
 
-type handler struct {
-	Handlers
-	motionMeta *Motion
-}
-
 // Handlers receives events on the concrete widget that owns each callback.
 type Handlers struct {
 	Click      func()                            // EvClick
@@ -43,13 +38,13 @@ type Handlers struct {
 
 // On merges non-nil callbacks without displacing the widget's raw event handler.
 func On(w Widget, h Handlers) {
-	attach(BaseOf(w), &handler{Handlers: h})
+	attach(BaseOf(w), &h)
 }
 
 // Callbacks returns the current callbacks, or zero when none are installed.
 func Callbacks(w Widget) Handlers {
 	if h := handlerOf(BaseOf(w)); h != nil {
-		return h.Handlers
+		return *h
 	}
 
 	return Handlers{}
@@ -58,7 +53,7 @@ func Callbacks(w Widget) Handlers {
 // attach stores the component's handler and binds the node's typed
 // events to it. A later On() merges into the same handler. A raw-rasm On
 // already on the node is chained after the component's dispatcher.
-func attach(n *Base, h *handler) {
+func attach(n *Base, h *Handlers) {
 	if n == nil {
 		return
 	}
@@ -82,7 +77,7 @@ func attach(n *Base, h *handler) {
 }
 
 // mergeHandler copies the fields src set over dst.
-func mergeHandler(dst, src *handler) {
+func mergeHandler(dst, src *Handlers) {
 	if src.Click != nil {
 		dst.Click = src.Click
 	}
@@ -126,7 +121,7 @@ func mergeHandler(dst, src *handler) {
 	mergeViewHandlers(dst, src)
 }
 
-func mergeViewHandlers(dst, src *handler) {
+func mergeViewHandlers(dst, src *Handlers) {
 	if src.Browse != nil {
 		dst.Browse = src.Browse
 	}
@@ -154,7 +149,7 @@ func mergeViewHandlers(dst, src *handler) {
 	mergeInputHandlers(dst, src)
 }
 
-func mergeInputHandlers(dst, src *handler) {
+func mergeInputHandlers(dst, src *Handlers) {
 	if src.Gesture != nil {
 		dst.Gesture = src.Gesture
 	}
@@ -194,38 +189,9 @@ func mergeInputHandlers(dst, src *handler) {
 	if src.KeyRelease != nil {
 		dst.KeyRelease = src.KeyRelease
 	}
-
-	if src.motionMeta != nil {
-		dst.motionMeta = src.motionMeta
-	}
 }
 
-// MotionOf is the motion metadata Opt stored on n, or nil when it has
-// none. Rasm engine already runs the tween mountMotion started.
-func MotionOf(w Widget) *Motion {
-	n := BaseOf(w)
-	if h := handlerOf(n); h != nil {
-		return h.motionMeta
-	}
-
-	return nil
-}
-
-func setMotion(n *Base, m *Motion) {
-	if n == nil {
-		return
-	}
-
-	if h := handlerOf(n); h != nil {
-		h.motionMeta = m
-
-		return
-	}
-
-	attach(n, &handler{motionMeta: m})
-}
-
-func handlerOf(n *Base) *handler {
+func handlerOf(n *Base) *Handlers {
 	if n == nil {
 		return nil
 	}
@@ -290,7 +256,7 @@ func dispatchContext(e Event) {
 }
 
 // dispatch runs the node's typed event through its component callbacks.
-func dispatch(h *handler, e Event) {
+func dispatch(h *Handlers, e Event) {
 	if h == nil {
 		return
 	}
@@ -343,7 +309,7 @@ func dispatch(h *handler, e Event) {
 	}
 }
 
-func (h *handler) dispatchView(e Event) {
+func (h *Handlers) dispatchView(e Event) {
 	switch ev := e.(type) {
 	case BrowseEvent:
 		if h.Browse != nil {
@@ -374,7 +340,7 @@ func (h *handler) dispatchView(e Event) {
 	}
 }
 
-func (h *handler) dispatchInput(e Event) {
+func (h *Handlers) dispatchInput(e Event) {
 	switch ev := e.(type) {
 	case GestureEvent:
 		if h.Gesture != nil {
@@ -405,7 +371,7 @@ func (h *handler) dispatchInput(e Event) {
 	}
 }
 
-func (h *handler) dispatchPointer(ev PointerEvent) {
+func (h *Handlers) dispatchPointer(ev PointerEvent) {
 	switch ev.Kind {
 	case EvPress:
 		if h.Press != nil {

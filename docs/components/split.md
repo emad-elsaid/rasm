@@ -10,7 +10,7 @@ At `0` the right pane takes the full width. At `1` the left pane does.
 |---|---|---|
 | `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
-| `split.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `split.Opt.Opt` | `Opt` | Shared component options. |
 | `split.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `split.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme gap. |
 | `split.Opt.Padding` | `int` | Inner padding in pixels. |

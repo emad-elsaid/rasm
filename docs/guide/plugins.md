@@ -167,9 +167,8 @@ pixel without editing `rasm`.
 
 ## Shared options and motion
 
-`rasm.Opt.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
-and `Transition` on the node. A plugin that embeds `rasm.Opt` should call it
-instead of duplicating the field mapping.
+Call `rasm.Opt.Apply(n)` to apply shared fields. To animate a numeric value,
+pass its setter to `anim.Setter` and play the animation on `n.AnimationPlayer()`.
 
 Inside `Draw` or `DrawTree`, use the renderer's state helper for automatic
 interaction colors. Use `Tween` for geometry that follows the model:
