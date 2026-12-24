@@ -4,19 +4,6 @@ package gpu
 
 import "github.com/emad-elsaid/rasm/text"
 
-type (
-	// TextMode controls glyph coverage and positioning.
-	TextMode = text.Mode
-	// TextResources owns fonts and caches shared by rendering targets.
-	TextResources = text.Resources
-	// TextGeneration identifies a font registry revision.
-	TextGeneration = text.Generation
-	// TextRun is a prepared line of text.
-	TextRun = text.Run
-	// TextGlyph holds one atlas glyph.
-	TextGlyph = text.Glyph
-)
-
 // Text flags select rasterization, font style and language.
 const (
 	TextMonochrome     = text.TextMonochrome
@@ -38,7 +25,7 @@ const (
 )
 
 // NewTextResources creates an independent font registry and caches.
-func NewTextResources() *TextResources {
+func NewTextResources() *text.Resources {
 	return text.NewResources()
 }
 

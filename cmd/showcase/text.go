@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/enum"
@@ -21,7 +22,7 @@ const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read.
 type textComparison struct {
 	rasm.Base
 	title, detail string
-	off, on       gpu.TextMode
+	off, on       text.Mode
 	face          *gpu.PixelFont
 	px            int
 	samples       [2]*gpu.Pixmap
@@ -105,7 +106,7 @@ func textComparisons() []*textComparison {
 }
 
 func textSwitches(sample *rasm.Base) rasm.Widget {
-	toggle := func(title string, flag gpu.TextMode, inverted bool) rasm.Widget {
+	toggle := func(title string, flag text.Mode, inverted bool) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
 		return checkbox.New(title, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
@@ -137,7 +138,7 @@ func (*textComparison) Measure(*rasm.Renderer) (float32, float32) {
 func measureParagraphs(c *textComparison, width int) error {
 	var timings [2][11]time.Duration
 
-	modes := [2]gpu.TextMode{c.off, c.on}
+	modes := [2]text.Mode{c.off, c.on}
 	for side, mode := range modes {
 		sample, err := c.face.Paragraph(specimen, c.px, width, 0xeeeeee, 0x202020, mode)
 		if err != nil {

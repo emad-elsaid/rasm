@@ -5,21 +5,22 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
 type contextStyle struct {
-	fallback      *Theme
+	fallback      *theme.Theme
 	fallbackLight bool
 	light         bool
 	shadow        *bool
 	fontFamily    *string
 	fontPoints    float32
-	textMode      *gpu.TextMode
+	textMode      *text.Mode
 	text          *theme.Definition
-	palette       *Theme
+	palette       *theme.Theme
 	scale         float32
 }
 

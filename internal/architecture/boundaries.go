@@ -67,7 +67,7 @@ func boundaries(p string) []string {
 			"internal/scrollphysics",
 		}
 	case "app":
-		return []string{"", "input", "gpu", "host", "a11y", "widgets/"}
+		return []string{"", "input", "gpu", "host", "a11y", "theme", "widgets/"}
 	case "inspector":
 		return []string{"", "input", "colors", "internal/scalar", "a11y", "icons", "widgets/"}
 	case "shell":
@@ -106,7 +106,7 @@ func widgetBoundaries(p string) []string {
 	}
 
 	switch p {
-	case "widgets/text", "widgets/label", "widgets/richtext", "widgets/textarea":
+	case "widgets/codeview", "widgets/text", "widgets/label", "widgets/richtext", "widgets/textarea":
 		return append(allowed, "text")
 	case "widgets/dial", "widgets/rangeslider", "widgets/xypad":
 		return append(allowed, "internal/expr")
@@ -129,6 +129,8 @@ func prefixBoundaries(p string) []string {
 		return []string{"", "input", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case strings.HasPrefix(p, "gpu/imbuf/"):
 		return []string{"gpu/imbuf", "gpu/imbuf/internal/"}
+	case p == "gpu/backends/internal/frame":
+		return []string{"gpu", "text"}
 	case strings.HasPrefix(p, "gpu/backends/"):
 		return []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}
 	case p == "host" || strings.HasPrefix(p, "host/"):

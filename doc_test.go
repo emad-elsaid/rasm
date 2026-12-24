@@ -509,6 +509,17 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 	fields, ok := opt.Type().Underlying().(*types.Struct)
 	require.True(t, ok, "Opt must be a struct")
 	require.Positive(t, fields.NumFields(), "omit empty Opt")
+
+	for field := range fields.Fields() {
+		if !field.Embedded() {
+			continue
+		}
+
+		part, ok := field.Type().(*types.Named)
+		require.True(t, ok && part.Obj().Pkg() != nil && part.Obj().Pkg().Path() == module,
+			"declare option fields directly instead of embedding %s", field.Type())
+	}
+
 	require.Positive(t, end, "missing Opt parameter")
 	require.True(t, types.Identical(params.At(end-1).Type(), opt.Type()), "pass Opt by value before children")
 

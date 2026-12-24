@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // VertexShaderES transforms pixel coordinates for WebGL and GLES2.
@@ -97,7 +98,7 @@ func MaskRGBA(mask []byte) []byte {
 }
 
 // TextRGBA returns a run's channel coverage for a nearest-filtered text texture.
-func TextRGBA(run *gpu.TextRun) []byte {
+func TextRGBA(run *text.Run) []byte {
 	if lcd := run.LCDMask(); lcd != nil {
 		return lcd
 	}

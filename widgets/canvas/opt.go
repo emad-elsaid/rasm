@@ -2,9 +2,9 @@
 
 package canvas
 
-import (
-	"github.com/emad-elsaid/rasm"
-)
+import "github.com/emad-elsaid/rasm"
 
 // Opt configures shared canvas properties.
-type Opt = rasm.Opt
+type Opt struct {
+	rasm.Opt
+}

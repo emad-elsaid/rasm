@@ -23,7 +23,7 @@ type rotKey struct {
 }
 
 type rotEntry struct {
-	gen    *gpu.TextGeneration
+	gen    *text.Generation
 	img    *gpu.Pixmap
 	ox     int
 	ascent int

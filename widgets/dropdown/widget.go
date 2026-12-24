@@ -25,7 +25,7 @@ func New(label string, items []string, value string, opt Opt) *Dropdown {
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
 
 	n.caption.InitCaption(&n.Base)
-	n.Configure(label, items, value, opt.ChoiceOpts)
+	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
 	if opt.IconOnly {
 		n.SetIconOnly(true)

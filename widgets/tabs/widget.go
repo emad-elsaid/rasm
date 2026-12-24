@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
@@ -551,7 +552,7 @@ func (n *Strip) DisplayOffset(off int) int {
 
 // PaintOffset samples chevron motion, snapping wheel, layout and direct changes.
 func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
-	var timing rasm.Transition
+	var timing theme.Transition
 
 	if n.paging != 0 && n.goal == off {
 		timing = rd.Theme.Motion.Selection

@@ -118,6 +118,7 @@ Run `golangci-lint run ./...` to check for write-only private fields.
 The `unused` linter treats exported fields as public API. Run
 `scripts/test --quick` to check widget ownership and API boundaries.
 
+- Use the original type or define a new type directly. The architecture check rejects `type X = Y` and `type X Y`. You can define types such as `type Mode int` from built-in primitives.
 - Use type switches or generic assertions instead of reflection, including in tests.
 - Document packages and exported APIs with one useful sentence about behavior, units, or edge cases.
 - Put constructors before methods and exported methods before private methods for each type.

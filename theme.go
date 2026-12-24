@@ -10,15 +10,8 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 )
 
-type (
-	// WCol defines colors and shading for one widget family.
-	WCol = theme.WCol
-	// Theme groups widget styles and editor colors.
-	Theme = theme.Theme
-)
-
 // DefaultTheme returns a private copy of the dark preset.
-func DefaultTheme() *Theme {
+func DefaultTheme() *theme.Theme {
 	t := theme.DarkTheme()
 
 	return &t

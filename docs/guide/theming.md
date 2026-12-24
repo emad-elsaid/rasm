@@ -62,7 +62,7 @@ same := rasm.ColorOf(color.White)   // anything color.Color
 faded := c.WithAlpha(0.5)
 ```
 
-`rasm.Theme` contains widget color groups such as `Regular`, `Option`, `Num`,
+`theme.Theme` contains widget color groups such as `Regular`, `Option`, `Num`,
 `Menu`, `Progress`, and `Tab`. It also defines colors for regions, panels,
 text, and the node editor. Treat the theme as read-only while drawing.
 

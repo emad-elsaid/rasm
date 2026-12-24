@@ -3160,7 +3160,7 @@ func (b *Backend) resetAtlas() {
 	b.atlas.Reset()
 }
 
-// makeText rasterizes one string with gpu.TextResources.PrepareText and uploads its mask.
+// makeText rasterizes one string with text.Resources.PrepareText and uploads its mask.
 func (b *Backend) makeText(k frame.TextKey) *textEntry {
 	run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
 	_, w, h, ox, oy, ok := run.Mask()

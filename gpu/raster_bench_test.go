@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/emad-elsaid/rasm/text"
 )
 
 func BenchmarkRaster_DrawTextRun(b *testing.B) {
@@ -15,7 +17,7 @@ func BenchmarkRaster_DrawTextRun(b *testing.B) {
 	require.NoError(b, err)
 	require.NoError(b, fonts.AddFont("Bitmap", 0, data))
 
-	for name, run := range map[string]*TextRun{
+	for name, run := range map[string]*text.Run{
 		"joined": fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4),
 		"emoji":  fonts.Layout("Bitmap", 0, 40, "👨‍👩‍👧‍👦"),
 	} {

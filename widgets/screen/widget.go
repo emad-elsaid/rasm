@@ -66,8 +66,6 @@ const (
 	AreaWindow            // dragged out of the window: open it in one
 )
 
-type areaDockTarget = int
-
 // The screen's operator in progress.
 const (
 	opNone = iota
@@ -99,7 +97,7 @@ type screenJoinData struct {
 	modifier           int
 	dir                int
 	splitDir           int
-	dockTarget         areaDockTarget
+	dockTarget         int
 	factor, splitFac   float32
 	currentX, currentY int
 	startX, startY     int

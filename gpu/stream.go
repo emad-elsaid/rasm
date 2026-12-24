@@ -8,7 +8,7 @@ import (
 )
 
 // vec2 is a screen-space position.
-type vec2 = [2]float32
+type vec2 [2]float32
 
 // Clipped views share scissor state and idle triangle storage.
 type sinkState struct {

@@ -304,6 +304,37 @@ func walkGoFiles(t *testing.T, visit func(string)) {
 	require.NoError(t, err)
 }
 
+func TestIndependentType(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		want         bool
+	}{
+		{"alias", "type X = int", false},
+		{"local", "type X Y", false},
+		{"qualified", "type X (pkg.Y)", false},
+		{"generic", "type X Y[int]", false},
+		{"multiple arguments", "type X pkg.Y[int, string]", false},
+		{"generic alias", "type X[T any] = []T", false},
+		{"local group", "func f() { type (X = struct{}) }", false},
+		{"shadowed primitive", "type int struct{}\ntype X int", false},
+		{"enum", "type X byte", true},
+		{"struct", "type X struct { pkg.Base }", true},
+		{"array", "type X [2]float32", true},
+		{"function", "type X func(pkg.Y)", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := token.NewFileSet()
+			file, err := parser.ParseFile(files, "", "package p\n"+tc.source, 0)
+			require.NoError(t, err)
+
+			var reports int
+
+			functionLayout(files, file, func(string, ...any) { reports++ })
+			require.Equal(t, tc.want, reports == 0)
+		})
+	}
+}
+
 func TestFunctionLayout(t *testing.T) {
 	t.Chdir("../..")
 

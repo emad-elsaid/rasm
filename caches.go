@@ -2,12 +2,14 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"github.com/emad-elsaid/rasm/text"
+)
 
 // Caches owns reusable resources for windows on one UI goroutine.
 type Caches struct {
 	entries map[any]any
-	fonts   *gpu.TextResources
+	fonts   *text.Resources
 }
 
 // Cache returns the shared zero-initialized T for this UI owner, or a temporary T for a detached widget.

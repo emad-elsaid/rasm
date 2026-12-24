@@ -11,7 +11,8 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -31,8 +32,8 @@ type Codeview struct {
 	widths           [][]float32
 	shaped           map[int]string
 	size             float32
-	mode             gpu.TextMode
-	generation       *gpu.TextGeneration
+	mode             text.Mode
+	generation       *text.Generation
 	width, gutter    float32
 }
 

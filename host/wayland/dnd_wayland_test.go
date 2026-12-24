@@ -47,7 +47,7 @@ func motionBytes(x, y float32) []byte {
 }
 
 // dndFixture is a loop-synchronous host with one window and one drag offer.
-func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
+func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]rasm.DragEvent) {
 	t.Helper()
 
 	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
@@ -65,9 +65,9 @@ func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 
 	h.dataDevice = d
 
-	var events []DragEvent
+	var events []rasm.DragEvent
 
-	win.SetDragHandler(func(e DragEvent) { events = append(events, e) })
+	win.SetDragHandler(func(e rasm.DragEvent) { events = append(events, e) })
 
 	return h, d, &events
 }

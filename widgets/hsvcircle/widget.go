@@ -21,7 +21,10 @@ type HSVCircle struct {
 }
 
 // Picker reads and updates the shared hue, saturation and value.
-type Picker = hsvcontrol.Picker
+type Picker interface {
+	HSV() [3]float32
+	SetHSV(h, s, v float32)
+}
 
 // New connects the wheel to a picker.
 func New(picker Picker) *HSVCircle {

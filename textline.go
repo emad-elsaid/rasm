@@ -15,7 +15,7 @@ import (
 )
 
 type runPaint struct {
-	run *gpu.TextRun
+	run *text.Run
 	ink [4]float32
 }
 
@@ -64,7 +64,7 @@ func (w *TextLine) PaintAt(rd *Renderer, x, baseline float32, s string, ink [4]u
 }
 
 // PaintRun paints a positioned run with the caller's font and fractional ink.
-func (w *TextLine) PaintRun(rd *Renderer, x, y float32, run *gpu.TextRun, ink [4]float32) {
+func (w *TextLine) PaintRun(rd *Renderer, x, y float32, run *text.Run, ink [4]float32) {
 	if run == nil {
 		return
 	}

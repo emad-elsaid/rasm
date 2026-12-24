@@ -2,11 +2,13 @@
 
 package frame
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"github.com/emad-elsaid/rasm/text"
+)
 
 // TextKey identifies a rasterized run within one generation of font resources.
 type TextKey struct {
-	Generation *gpu.TextGeneration
+	Generation *text.Generation
 	Family     string
 	Flags      int
 	Size       float32

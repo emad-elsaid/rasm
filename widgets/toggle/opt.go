@@ -3,8 +3,17 @@
 package toggle
 
 import (
-	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Opt configures a toggle.
-type Opt checkbox.Opt
+type Opt struct {
+	rasm.Opt
+	Icon     icons.Icon // Toggle
+	IconOn   icons.Icon // Toggle's icon while on
+	Flat     bool       // Toggle without emboss
+	Switch   bool       // Toggle with a sliding thumb
+	Default  *bool      // reset value; nil uses value
+	OnChange func(value bool)
+}

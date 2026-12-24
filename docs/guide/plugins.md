@@ -190,7 +190,7 @@ The first paint samples the target directly. Invalidate after changing state. Ea
 subsequent target change starts from the current interpolated value.
 Call `ForgetTween(key)` when removing a part permanently so a clipped
 widget releases the key without waiting for a full repaint.
-Pass `rasm.Transition{}` while following a pointer directly. Keep hit
+Pass `theme.Transition{}` while following a pointer directly. Keep hit
 testing, accessibility, and callbacks tied to the model.
 
 ## Render and surface seams

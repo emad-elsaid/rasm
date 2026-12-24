@@ -5,6 +5,7 @@ package architecture
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -92,11 +93,43 @@ func checkDeclarations(files *token.FileSet, file *ast.File, report func(string,
 	}
 }
 
+func basicType(name string) bool {
+	obj, ok := types.Universe.Lookup(name).(*types.TypeName)
+	if !ok {
+		return false
+	}
+
+	_, basic := obj.Type().Underlying().(*types.Basic)
+
+	return basic
+}
+
+func independentType(spec *ast.TypeSpec) bool {
+	if spec.Assign.IsValid() {
+		return false
+	}
+
+	switch expr := ast.Unparen(spec.Type).(type) {
+	case *ast.Ident:
+		return basicType(expr.Name)
+	case *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr:
+		return false
+	}
+
+	return true
+}
+
 func functionLayout(files *token.FileSet, file *ast.File, report func(string, ...any)) {
 	checkDeclarations(files, file, report)
 
 	for node := range ast.Preorder(file) {
 		switch block := node.(type) {
+		case *ast.TypeSpec:
+			if basicType(block.Name.Name) {
+				report("%s: do not shadow the built-in type %s", files.Position(block.Pos()), block.Name)
+			} else if !independentType(block) {
+				report("%s: define %s directly or use the original type", files.Position(block.Pos()), block.Name)
+			}
 		case *ast.BlockStmt:
 			checkStatements(files, block.List, report)
 		case *ast.CaseClause:

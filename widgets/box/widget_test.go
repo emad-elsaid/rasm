@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,9 +35,9 @@ func TestBox_Draw(t *testing.T) {
 
 	t.Run("BoxDrawUsesWidgetBox", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		theme := *rasm.DefaultTheme()
+		palette := *rasm.DefaultTheme()
 
-		theme.Box = rasm.WCol{
+		palette.Box = theme.WCol{
 			Inner:       [4]uint8{10, 20, 30, 255},
 			Outline:     [4]uint8{200, 0, 0, 255},
 			Roundness:   0.5,
@@ -53,16 +54,16 @@ func TestBox_Draw(t *testing.T) {
 		r := gpu.NewRaster(40, 30)
 		rd.BeginFrame(r, 40, 30)
 
-		rd.Theme = &theme
+		rd.Theme = &palette
 		n.Draw(rd)
 		require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
 
 		// BorderExtra <= -1 suppresses the outline entirely
-		theme.Box.BorderExtra = -1
+		palette.Box.BorderExtra = -1
 		r = gpu.NewRaster(40, 30)
 		rd.BeginFrame(r, 40, 30)
 
-		rd.Theme = &theme
+		rd.Theme = &palette
 		n.Draw(rd)
 		require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
 	})

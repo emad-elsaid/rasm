@@ -64,7 +64,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 func TestIsHeaderSpacer(t *testing.T) {
 	sp := separator.New(separator.Opt{})
 	hdr := New(
-		rasm.Opt{},
+		Opt{},
 		label.New("a", label.Opt{}),
 		sp,
 		button.New("b", button.Opt{}),

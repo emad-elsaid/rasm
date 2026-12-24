@@ -36,7 +36,7 @@ type textareaData struct {
 	wantX                      float32
 	scroll                     int // first visible line
 	lines                      []int
-	contextual                 map[int]*gpu.TextRun
+	contextual                 map[int]*text.Run
 	directions                 []uint8 // Base direction for each wrapped line.
 	nlines                     int
 	newlines                   int
@@ -46,10 +46,10 @@ type textareaData struct {
 	nowrap                     bool // browser wrapping disabled
 	wrappedPx                  int
 	wrappedH                   int
-	wrappedMode                gpu.TextMode
+	wrappedMode                text.Mode
 	wrappedSize                float32
 	wrappedFamily              string
-	wrappedGen                 *gpu.TextGeneration
+	wrappedGen                 *text.Generation
 	barDrag                    bool
 	pad                        [4]float32 // CSS padding (top, right, bottom, left) of a growing field
 	maxH                       float32    // CSS max-height of a growing field (0: none)
@@ -833,7 +833,7 @@ func taDeleteSelection(rd *rasm.Renderer, n *Textarea) bool {
 	return true
 }
 
-func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32, run *gpu.TextRun) {
+func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32, run *text.Run) {
 	if s == "" || c[3] <= 0 {
 		return
 	}
@@ -876,7 +876,7 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32, run
 
 func taDrawLineSpans(
 	rd *rasm.Renderer,
-	layout *gpu.TextRun,
+	layout *text.Run,
 	text string,
 	spans []TextSpan,
 	offset int,
@@ -956,7 +956,7 @@ func taBackgrounds(
 	offset int,
 	x float32,
 	line image.Rectangle,
-	layout *gpu.TextRun,
+	layout *text.Run,
 ) {
 	y, h := float32(line.Min.Y), float32(line.Dy())
 
@@ -978,7 +978,7 @@ func taBackgrounds(
 	}
 }
 
-func taPaintLine(rd *rasm.Renderer, x, base float32, text string, ink *[4]float32, def [4]uint8, layout *gpu.TextRun) {
+func taPaintLine(rd *rasm.Renderer, x, base float32, text string, ink *[4]float32, def [4]uint8, layout *text.Run) {
 	switch {
 	case layout.Contextual():
 		c := colors.RGBA(def)
@@ -1370,7 +1370,7 @@ func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
 	return count
 }
 
-func taContext(t *textareaData, paragraph *gpu.TextRun, lines []int, first, end int) {
+func taContext(t *textareaData, paragraph *text.Run, lines []int, first, end int) {
 	start := lines[first]
 	for i := first; i < len(lines); i++ {
 		stop := end
@@ -1380,7 +1380,7 @@ func taContext(t *textareaData, paragraph *gpu.TextRun, lines []int, first, end 
 
 		if run := paragraph.Line(lines[i]-start, stop-start); run.Contextual() {
 			if t.contextual == nil {
-				t.contextual = make(map[int]*gpu.TextRun)
+				t.contextual = make(map[int]*text.Run)
 			}
 
 			t.contextual[i] = run
@@ -1547,7 +1547,7 @@ func taReflowWords(rd *rasm.Renderer, n *Textarea) bool {
 }
 
 func taSpliceContext(t, part *textareaData, first, last int) {
-	next := make(map[int]*gpu.TextRun)
+	next := make(map[int]*text.Run)
 
 	for i, run := range t.contextual {
 		if i < first {
@@ -1656,7 +1656,7 @@ func visibleLines(n *Textarea) int {
 	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineH(n))
 }
 
-func taLayout(rd *rasm.Renderer, t *textareaData, line int, content string) *gpu.TextRun {
+func taLayout(rd *rasm.Renderer, t *textareaData, line int, content string) *text.Run {
 	if run := t.contextual[line]; run != nil && content == t.text[t.lines[line]:taLineEnd(t, line)] {
 		return run
 	}

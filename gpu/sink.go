@@ -4,6 +4,8 @@
 
 package gpu
 
+import "github.com/emad-elsaid/rasm/text"
+
 // Sink receives the toolkit's immediate-mode primitives.
 type Sink interface {
 	BeginFrame(viewportW, viewportH int)
@@ -25,7 +27,7 @@ type alphaSink interface {
 }
 
 type textResourceSink interface {
-	SetTextResources(*TextResources)
+	SetTextResources(*text.Resources)
 }
 
 var _ Sink = (*FuncSink)(nil)

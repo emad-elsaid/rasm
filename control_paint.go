@@ -6,12 +6,13 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 // ControlPaint draws themed controls with a working palette.
 type ControlPaint struct {
 	renderer *Renderer
-	palette  *WCol
+	palette  *theme.WCol
 }
 
 // Button draws a button background, omitting idle flat buttons.

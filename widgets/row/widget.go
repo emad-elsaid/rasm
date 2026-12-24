@@ -13,7 +13,7 @@ type Row struct {
 
 // New lays out children with options.
 func New(o Opt, children ...rasm.Widget) *Row {
-	return rasm.InitStack(&Row{}, o, children)
+	return rasm.InitStack(&Row{}, rasm.StackOpt(o), children)
 }
 
 // WidgetInfo returns the row widget's class metadata.

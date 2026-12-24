@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -163,7 +164,7 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 	y, alpha, timing := c.Y, float32(0.55), rd.Theme.Motion.Reorder
 	if c == w.source {
 		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
-		alpha, timing = 1, rasm.Transition{}
+		alpha, timing = 1, theme.Transition{}
 	} else if w.source != nil && w.target != nil {
 		step := w.source.LayoutRect.H() + w.Gap(rd, rd.SpaceY())
 		switch {

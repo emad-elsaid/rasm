@@ -13,7 +13,7 @@ type Column struct {
 
 // New stacks children with options.
 func New(o Opt, children ...rasm.Widget) *Column {
-	return rasm.InitStack(&Column{}, o, children)
+	return rasm.InitStack(&Column{}, rasm.StackOpt(o), children)
 }
 
 // WidgetInfo returns the column widget's class metadata.

@@ -16,7 +16,7 @@ type Box struct {
 
 // New creates a box with options.
 func New(o Opt, children ...rasm.Widget) *Box {
-	box := rasm.InitStack(&Box{}, o, children)
+	box := rasm.InitStack(&Box{}, rasm.StackOpt(o), children)
 	if o.Padding == 0 {
 		box.SetPaddingUnits(0.3)
 	}
