@@ -5,6 +5,7 @@ package rasm
 import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // Capability assigns a kernel role without naming a concrete widget.
@@ -149,7 +150,7 @@ type Editor interface {
 
 // IMEProvider exposes the widget's active input method composition.
 type IMEProvider interface {
-	Ime() *ImeComp
+	Ime() *text.Composition
 }
 
 // SelectionDeleter removes selected text and reports success.

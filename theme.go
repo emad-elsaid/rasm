@@ -69,4 +69,6 @@ const (
 	AlignLeft   = 0
 	AlignCenter = 1
 	AlignRight  = 2
+	AlignStart  = 3
+	AlignEnd    = 4
 )

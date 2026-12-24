@@ -28,7 +28,8 @@ type Context struct {
 	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
-	privateImages *ImageCache
+	shared        *Caches
+	local         Caches
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
 	OnRenderError func(error) // recovered renderer failures on the UI thread
 	Opaque        bool        // the root paints every pixel of its frame
@@ -236,12 +237,13 @@ func (s *contextDamage) compact() {
 }
 
 type contextFrame struct {
-	callbackDepth    int
-	timerDue         time.Duration
-	arrangeAll       bool
-	reflow           bool
-	configurePending bool
-	hasViewListeners bool
+	callbackDepth     int
+	timerDue          time.Duration
+	arrangeAll        bool
+	reflow            bool
+	configurePending  bool
+	hasViewListeners  bool
+	hasFrameListeners bool
 }
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
@@ -251,12 +253,18 @@ func NewContext(w Widget) *Context {
 
 // NewContextWithGPU shares native displays with the runtime's other contexts.
 func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
+	return NewContextWithResources(w, rt, nil)
+}
+
+// NewContextWithResources borrows application resources; nil caches select isolated storage.
+func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context {
 	root := constructedBase(w)
 	if root != nil && (root.Parent != nil || root.ctxRoot != nil) {
 		root = nil
 	}
 
 	ctx := &Context{
+		shared:       caches,
 		gpu:          rt,
 		Playback:     anim.NewPlayer(),
 		Root:         root,
@@ -373,6 +381,9 @@ func (ctx *Context) Free() {
 	ctx.viewport.header = nil
 	ctx.Popups.items = nil
 	ctx.clear()
+	ctx.local.Close()
+
+	ctx.shared = nil
 }
 
 // HitAt returns the widget under a window point, checking popups first.
@@ -632,7 +643,7 @@ func (ctx *Context) DropFiles(x, y int, paths []string) bool {
 	return false
 }
 
-// InheritResources shares the parent's GPU, image cache and theme unless overridden.
+// InheritResources shares the parent's application caches, GPU, image override and theme.
 func (ctx *Context) InheritResources(parent *Context) {
 	if parent == nil || parent == ctx {
 		return
@@ -644,6 +655,13 @@ func (ctx *Context) InheritResources(parent *Context) {
 		}
 
 		ctx.gpu = parent.gpu
+	}
+
+	if ctx.shared == nil && parent.shared != nil {
+		ctx.local.Close()
+
+		ctx.shared = parent.shared
+		ctx.MeasureReset()
 	}
 
 	if ctx.images == nil {
@@ -756,26 +774,22 @@ func (ctx *Context) EventsEnabled() bool {
 	return ctx.handlers.Load() != nil
 }
 
-// ImageCache returns the context's cache, or a temporary cache for a detached widget.
+// ImageCache returns the image override or the default cache for this application or standalone context.
 func (ctx *Context) ImageCache() *ImageCache {
-	if ctx == nil {
-		return NewImageCache()
-	}
-
-	if ctx.images != nil {
+	if ctx != nil && ctx.images != nil {
 		return ctx.images
 	}
 
-	if ctx.privateImages == nil {
-		ctx.privateImages = NewImageCache()
-	}
-
-	return ctx.privateImages
+	return Cache[ImageCache](ctx)
 }
 
-// SetImageCache shares a caller-owned NewImageCache result or restores private caching for nil.
+// SetImageCache borrows a caller-owned cache or restores the default for nil.
 func (ctx *Context) SetImageCache(cache *ImageCache) {
-	if ctx.images == cache || (cache != nil && ctx.privateImages == cache) {
+	if cache == cached[ImageCache](ctx.cacheOwner()) {
+		cache = nil
+	}
+
+	if ctx.images == cache {
 		return
 	}
 
@@ -1527,6 +1541,10 @@ func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
 }
 
 func (ctx *Context) mountTree(n *Base) {
+	if n.frame != nil {
+		ctx.hasFrameListeners = true
+	}
+
 	if n.ViewEventsEnabled() {
 		ctx.hasViewListeners = true
 	}
@@ -1781,14 +1799,7 @@ func (ctx *Context) mediaDeadline() time.Duration {
 		return 0
 	}
 
-	due := imageNextDue(ctx)
-	if edit := activeEdit(ctx.Focus); edit != nil && edit.blinkT0 > 0 {
-		if t := edit.NextToggle(); due == 0 || t < due {
-			due = t // the caret's next blink
-		}
-	}
-
-	return due
+	return imageNextDue(ctx)
 }
 
 // frameTimer requests a redraw for widgets whose frame timer expired.
@@ -1802,12 +1813,6 @@ func (ctx *Context) frameTimer() {
 		redraw = true
 	}
 
-	if ctx.Focus != nil && activeEdit(ctx.Focus) != nil { // the caret blinks
-		ctx.Focus.Invalidate()
-
-		redraw = true
-	}
-
 	ctx.armTimer()
 
 	if redraw {
@@ -1816,6 +1821,10 @@ func (ctx *Context) frameTimer() {
 }
 
 func (ctx *Context) frameNodes() []*Base {
+	if !ctx.hasFrameListeners {
+		return nil
+	}
+
 	var (
 		nodes []*Base
 		walk  func(*Base)
@@ -1840,6 +1849,8 @@ func (ctx *Context) frameNodes() []*Base {
 	for _, popup := range ctx.Popups.items {
 		walk(popup)
 	}
+
+	ctx.hasFrameListeners = len(nodes) > 0
 
 	return nodes
 }
@@ -1967,16 +1978,27 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 	return r
 }
 
-func (ctx *Context) releaseImages() {
-	if ctx.privateImages != nil {
-		ctx.privateImages.Exit()
+func (ctx *Context) cacheOwner() *Caches {
+	if ctx.shared != nil {
+		return ctx.shared
+	}
 
-		ctx.privateImages = nil
+	return &ctx.local
+}
+
+func (ctx *Context) releaseImages() {
+	if ctx.images == nil && ctx.shared == nil {
+		ctx.local.releaseImages()
 
 		return
 	}
 
-	if c := ctx.images; c != nil {
+	c := ctx.images
+	if c == nil {
+		c = cached[ImageCache](ctx.shared)
+	}
+
+	if c != nil {
 		c.mu.Lock()
 		c.dropViews(ctx, image.Rectangle{}, true)
 		c.mu.Unlock()
@@ -3177,7 +3199,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		DrawTree(p, rd)
 	}
 
-	rd.drawTooltip(ctx)
+	drawTooltip(rd, ctx)
 
 	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
 		tr.Overlay(rd)
@@ -3822,6 +3844,10 @@ func (ctx *Context) viewsCheck() {
 
 // classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
+	if n.Meta.Overhang == 0 {
+		return 3
+	}
+
 	return max(3, int(scalar.Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
 }
 

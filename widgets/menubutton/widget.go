@@ -6,12 +6,14 @@ package menubutton
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
 	rasm.Base
+	caption *label.Label
 	rasm.Caption
 	rasm.LeadingIcon
 
@@ -23,6 +25,8 @@ type Menubutton struct {
 func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	button := &Menubutton{}
 	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
+
+	button.caption = label.New("", label.Opt{CaptionOf: &button.Base})
 	opt.Apply(button)
 	button.SetText(text)
 
@@ -87,9 +91,14 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Measure adds horizontal padding to the icon and text width.
 func (n *Menubutton) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := rd.ContentWidth(n.Text, n.Icon, false) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width := label.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
+}
+
+// Arrange fits the caption to the control.
+func (n *Menubutton) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
 }
 
 // Draw highlights the label while hovered or open.
@@ -114,7 +123,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		rd.Control(&w).Button(r, st, rasm.CnrAll)
 	}
 
-	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignCenter, n.Enabled())
+	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignCenter)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

@@ -7,11 +7,12 @@ The [original port record](docs/history/port.md) is historical; no external chec
 ## Start here
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
-- Text fields use `TextEdit` for live edits and `textedit` for local history, masking and key results. `Context.History` groups committed edits across widgets.
+- Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns the popup stack, including teardown.
 - `colors` converts and blends colors. `Renderer.Control` binds a working palette to draw a themed control on the current frame.
 
-- Applications: create one `app.App` per process. It owns the event loop, window factory and GPU resources. Each `app.Window` owns a context and widget tree. `App.Close` releases windows before the GPU.
+- Applications: create one `app.App` per process. It owns the event loop, window factory, caches and GPU resources. Each `app.Window` owns a context and widget tree. `App.Close` releases windows before caches and the GPU.
+- Caches: `rasm.Cache[T](ctx)` returns one zero-initialized `*T` per application on its UI goroutine. Standalone contexts have private storage. A nil context gets a temporary value. The defining package owns keys, bounds and invalidation. Closing a window drops its image subscriptions; `SetImageCache` borrows an explicit override.
 - Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `Context.ApplyTheme` takes a snapshot. Reloading a definition never wakes a window.
 - Geometry: `Measure` and `Natural` return `float32` sizes. `Arrange` stores exact `Rect` bounds in `Base.LayoutRect` for child placement. It snaps both edges to derive `X`, `Y`, `W` and `H` for drawing and hit testing. `image.Rectangle` describes those discrete bounds, clipping and damage.
@@ -28,10 +29,15 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.
 - Mesh textures: callers own `*gpu.Texture` pixels and lend them to drawing and command replay. Backends own uploaded copies and use weak keys to avoid retaining CPU pixels.
-- Text resources: each renderer owns a `gpu.TextResources` registry and bounded caches across frames. `SetTextResources` shares them explicitly. Rasters pass the owner to built-in sinks, whose atlas keys distinguish font revisions across renderers.
+- Text resources: renderers share the application's `text.Resources` registry (`gpu.TextResources` is an alias) unless overridden by `SetTextResources`. `MeasureText` caches widths without retaining a drawable run. `Layout` returns a shared run with lazy editing geometry and raster masks. `PrepareText` also prepares the mask.
+- Text layout: UTF-8 byte indices identify storage positions. Grapheme boundaries constrain edits. Shaping maps logical clusters to positioned glyph IDs in visual order. Sinks use the rune atlas for simple runs and whole-run masks or premultiplied images for contextual or color glyphs.
+- Wrapped text: `Run.Line` retains paragraph embedding levels across soft breaks. `Renderer.TextDirection` scopes drawing and IME geometry to the base direction. Textarea tracks soft-break affinity and reindexes affected paragraphs, rebuilding when wrap metrics or scrollbar allocation change.
+- Styled text: the first character of a grapheme determines its style. `LayoutFragment` shapes directional ranges with neighboring text for joining. Documents retain contextual positions; `Run.Drawable` charges their rasterized copies to the resource cache.
+- Captions: controls supply content and appearance to decorative `label` children. Arrange them before painting. Custom tree drawers paint the child inside their clip and exclude it from further traversal. Scrolling collections recycle visible captions. The owner exposes accessible names and actions.
+- Labels, tooltip lines and touch-menu actions share the `TextLine` component. Each overlay owns a detached tree of reusable text children.
 - Frame failures: `Sink.EndFrame` propagates submission errors through `Context.Render`. Manual `RenderNow` and `Present` return errors directly. Hosts report automatic fallback through `Context.OnRenderError` and return terminal loop errors from `Run` and `RunFor`.
 - Partial frames: Vulkan derives update bounds from draw scissors. Wayland tracks damage per DMA-BUF image and adds missed regions at frame start, after recording new damage.
-- Text interaction: `Context.IME` synchronizes the focused editor with the host. `Context.Clipboard` handles clipboard access. The private `textInteraction` owns selection controls and edit menus. `TextEdit` handles single-line pointer input and painting, and `ImeComp` draws composition marks.
+- Text interaction: `Context.IME` synchronizes the focused editor with the host. `Context.Clipboard` handles clipboard access. The private `textInteraction` owns selection controls and edit menus. `widgets/text` handles single-line pointer input and painting. `text.Composition` records the caret and selection geometry. `TextLine` fits captions and draws icons and shortcut underlines.
 - Attachments: `rasm.ImageClipboard` is an optional host capability. `Context.DropFiles` routes local paths from the hit widget to ancestor `FileDropHandler` implementations.
 - Streaming: the [chat example](docs/guide/chat.md) owns message data and passes immutable text through a bounded channel. Only the UI loop updates the virtual list and its visible documents.
 - Android: `host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](cmd/androiddemo/README.md) uses `host/android/export` to package the bootstrap.
@@ -48,13 +54,13 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | --- | --- | --- |
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
 | `internal/scalar` | Rounding, clamping and boolean conversions. | no module package |
-| `internal/textnav` | UTF-8 cursor navigation and character widths. | no module package |
 | `internal/scope` | Rec. 709 sampling and density plots for waveform monitors and vectorscopes. | rasm, gpu |
 | `internal/hsvcontrol` | Shared HSV wheel input and cursor drawing. | rasm, internal/colorfield |
 | `internal/expr` | Expression parsing and evaluation for numeric inputs. | no module package |
 | `internal/scrollphysics` | Touch velocity estimation and single-axis spline flings. | no module package |
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
-| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, gpu/internal/egl, internal/colorfield |
+| `text` | Font registration, discovery, shaping, layout, glyph rasterization, bounded caches, editing and Unicode navigation. | input |
+| `gpu` | Raster drawing, text compositing and the Sink primitive stream. Attaching a sink releases the CPU frame. | text, gpu/internal/software, gpu/internal/egl, internal/colorfield |
 | `gpu/internal/egl` | EGL can return the same process-wide display handle to shaders and GL backends. Only its last user may terminate it. | none |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu only |
@@ -66,7 +72,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
-| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, internal/textnav and internal/imagecache; never widgets, hosts or app |
+| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
 | `anim` | Track parsing, transition settings, easing, springs and motion clocks driving animated values. | internal/colorfield |
 | `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | internal/colorfield, internal/scalar and internal/orderedjson |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
@@ -74,20 +80,20 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
 | `widgets/column` | Vertical stack layout. | rasm |
-| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, internal/scalar and internal/expr |
-| `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, icons, internal/scalar and internal/rename |
+| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, input, internal/scalar, internal/expr and widgets/label |
+| `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename and widgets/label |
 | `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
 | `host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | rasm, gpu and host/selection |
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
-| `host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, rasm, internal/desktop and host helpers; never app |
+| `host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, rasm, text, internal/desktop and host helpers; never app |
 | `host/internal/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | rasm only |
 | `host/selection` | Host and renderer names, per-window requests, environment defaults, availability and selection plans. | no module package |
 | `host/wasm` | Browser window host over syscall/js and a canvas. | gpu, gpu/backends/webgl, rasm and host/internal/hostutil |
 | `host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
-| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widgets; numeric inputs use internal/expr, text editors use internal/textnav, HSV controls use internal/hsvcontrol, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
+| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widgets; numeric inputs use internal/expr, text editors use text, HSV controls use internal/hsvcontrol, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
 | `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, internal/scalar and widgets/list |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm |
 | `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, internal/scalar, gpu, gpu/imbuf and widgets/image |

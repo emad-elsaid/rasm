@@ -62,7 +62,7 @@ func buildWindow(owner *App, title string, size [2]int, o Opts, children ...rasm
 	win.Root = column.New(column.Opt{
 		Padding: pad, Spacing: &gap,
 	}, children...)
-	win.Ctx = rasm.NewContextWithGPU(win.Root, &owner.gpu)
+	win.Ctx = rasm.NewContextWithResources(win.Root, &owner.gpu, &owner.caches)
 	win.installA11y(win.Ctx)
 	win.Ctx.SetImageCache(o.Images)
 
@@ -368,6 +368,20 @@ func (a *Window) finalizeClose() {
 	a.closed = true
 	if a.owner != nil {
 		a.owner.remove(a)
+
+		if !a.owner.finalizing {
+			owner := a.owner
+			closed := owner.closed
+
+			owner.finalizing = true
+
+			defer func() {
+				owner.finalizing = false
+				if !closed && owner.closed {
+					owner.Close()
+				}
+			}()
+		}
 	}
 
 	ctx := a.Ctx

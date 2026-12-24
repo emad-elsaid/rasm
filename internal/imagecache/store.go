@@ -137,7 +137,7 @@ func (c *Store) Poll(record func(string, imbuf.ImageInfo)) int {
 }
 
 // FrameBegin ages entries and evicts unused images over the budget.
-func (c *Store) FrameBegin() {
+func (c *Store) FrameBegin(visible func(string, *imbuf.ImBuf) bool) {
 	c.gen++
 
 	e := c.lruTail
@@ -150,7 +150,7 @@ func (c *Store) FrameBegin() {
 			break // LRU order: everything before it is newer
 		}
 
-		if e.req == nil {
+		if e.req == nil && !visible(e.source, e.ib) {
 			c.free(e)
 
 			c.stats.Evicted++

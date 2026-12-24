@@ -16,7 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 	"github.com/unxed/xkb-go"
 )
@@ -96,7 +96,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	return win, rec
 }
 
-func testDisplay(t *testing.T) *wl.Display {
+func testDisplay(t *testing.T) *client.Display {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "wl")
@@ -105,7 +105,7 @@ func testDisplay(t *testing.T) *wl.Display {
 
 	t.Cleanup(func() { _ = listener.Close() })
 
-	display, err := wl.Connect(path)
+	display, err := client.Connect(path)
 	require.NoError(t, err)
 
 	t.Cleanup(func() { _ = display.Context().Close() })
@@ -119,7 +119,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	h.pointer = h.newPointer()
 	for _, name := range []string{"zwp_pointer_constraints_v1", "zwp_relative_pointer_manager_v1", "wp_cursor_shape_manager_v1"} {
-		h.bindInputGlobal(0, name, 1, func(wl.Proxy, string, uint32) {})
+		h.bindInputGlobal(0, name, 1, func(client.Proxy, string, uint32) {})
 	}
 
 	widget := &inputRecorderWidget{rec: &inputRecorder{}}
@@ -133,22 +133,22 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	ctx.WinW, ctx.WinH, n.W, n.H = 100, 60, 100, 60
 
-	win := &Window{host: h, ctx: ctx, surface: wl.NewSurface(display.Context()), rscale: 2}
+	win := &Window{host: h, ctx: ctx, surface: client.NewSurface(display.Context()), rscale: 2}
 
 	h.pointerWin = win
 	ctx.SetHost(win)
 
 	t.Run("Hover and wheel before capture", func(t *testing.T) {
-		h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 20, SurfaceY: 10})
+		h.pointerMotion(client.PointerMotionEvent{SurfaceX: 20, SurfaceY: 10})
 		require.Positive(t, widget.rec.move)
-		h.pointerAxis(0, -10, wl.PointerAxisSourceWheel)
+		h.pointerAxis(0, -10, client.PointerAxisSourceWheel)
 		require.Positive(t, widget.rec.wheel)
 	})
 
-	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
+	h.pointerButton(client.PointerButtonEvent{Button: evdevBtnLeft, State: uint32(client.PointerButtonStatePressed)})
 	require.Positive(t, widget.rec.press)
 
-	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 26, SurfaceY: 10})
+	h.pointerMotion(client.PointerMotionEvent{SurfaceX: 26, SurfaceY: 10})
 	require.NotNil(t, win.pointerLock)
 
 	lockID := win.pointerLock.ID()
@@ -156,7 +156,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	require.True(t, win.locked)
 
-	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 1, SurfaceY: 1})
+	h.pointerMotion(client.PointerMotionEvent{SurfaceX: 1, SurfaceY: 1})
 
 	for range 2 {
 		win.relativeMotion(50.25, -5)
@@ -165,7 +165,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 	require.InDelta(t, 253.0, h.px, 0)
 	require.Zero(t, ctx.OffX)
 	require.Equal(t, 40, ctx.PointerX)
-	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft})
+	h.pointerButton(client.PointerButtonEvent{Button: evdevBtnLeft})
 	require.Positive(t, widget.rec.release)
 	require.Nil(t, display.Context().GetProxy(lockID))
 	require.False(t, win.locked)
@@ -190,13 +190,15 @@ func TestHostState_KeyboardKey(t *testing.T) {
 
 			require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
 
-			h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
+			h.keyboardEnter(client.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
 			require.Same(t, win, h.keyboardWin)
 
 			h.keyboardModifiers(
-				wl.KeyboardModifiersEvent{},
+				client.KeyboardModifiersEvent{},
 			) // Start in the first layout regardless of desktop state.
-			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
+			h.keyboardKey(
+				client.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(client.KeyboardKeyStatePressed)},
+			) // KEY_A
 			require.Equal(t, 1, rec.key)
 			require.Equal(t, "a", rec.text)
 			require.Equal(t, "a", rec.keysym)
@@ -205,17 +207,17 @@ func TestHostState_KeyboardKey(t *testing.T) {
 				require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
 			}
 
-			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+			h.keyboardKey(client.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(client.KeyboardKeyStateReleased)})
 			require.Zero(t, h.repeatKey, "the release stops repeat")
 
-			h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
+			h.keyboardModifiers(client.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
 			require.NotZero(t, h.modsNow()&input.Shift)
-			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
+			h.keyboardKey(client.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(client.KeyboardKeyStatePressed)})
 			require.Equal(t, "A", rec.text)
-			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
-			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+			h.keyboardKey(client.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(client.KeyboardKeyStateReleased)})
+			h.keyboardKey(client.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(client.KeyboardKeyStateReleased)})
 
-			h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
+			h.keyboardLeave(client.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
 			require.Nil(t, h.keyboardWin)
 			require.Zero(t, h.repeatKey)
 		})
@@ -254,15 +256,15 @@ func TestHostState_ContactsCancel(t *testing.T) {
 // TestHostState_AttachOffer drops the previous pending offer from the
 // maps when a new one supersedes it, so nothing reads a stale mime list.
 func TestHostState_AttachOffer(t *testing.T) {
-	h := &hostState{offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
-	old := &wl.DataOffer{}
+	h := &hostState{offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
+	old := &client.DataOffer{}
 	old.SetID(8)
 
 	h.offers[8] = old
 	h.offerMimes[8] = []string{"text/plain"}
 	h.pendingOffer = old
 
-	cur := &wl.DataOffer{}
+	cur := &client.DataOffer{}
 	cur.SetID(9)
 
 	h.offers[9] = cur
@@ -276,7 +278,7 @@ func TestHostState_AttachOffer(t *testing.T) {
 
 func TestHostState_AcceptMime(t *testing.T) {
 	h := &hostState{}
-	offer := &wl.DataOffer{}
+	offer := &client.DataOffer{}
 
 	h.pendingOffer = offer
 	h.acceptMime(offer, "image/png")
@@ -286,7 +288,7 @@ func TestHostState_AcceptMime(t *testing.T) {
 	h.selectOffer(offer)
 	require.Equal(t, "UTF8_STRING", h.offerMime)
 
-	drag := &wl.DataOffer{}
+	drag := &client.DataOffer{}
 	drag.SetID(1)
 	h.attachOffer(drag)
 	h.acceptMime(drag, "text/uri-list")

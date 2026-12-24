@@ -13,11 +13,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
 	rasm.Base
+	caption, valueCaption *label.Label
 	rasm.LabelText
 	horizontal, vertical Axis
 	x, y                 float64
@@ -27,11 +29,14 @@ type XYPad struct {
 }
 
 // New initializes both coordinates within the supplied axis bounds.
-func New(label string, x, y float64, o Opt) *XYPad {
+func New(title string, x, y float64, o Opt) *XYPad {
 	w := &XYPad{horizontal: o.X.normalized(), vertical: o.Y.normalized()}
 	rasm.InitBase(w, &w.LabelText)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
-	w.SetLabel(label)
+	w.SetLabel(title)
 
 	w.x, w.y = w.horizontal.Min, w.vertical.Min
 	w.SetValues(x, y)
@@ -232,8 +237,16 @@ func (*XYPad) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *XYPad) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints a quarter grid, guides and the current point.
 func (w *XYPad) Draw(rd *rasm.Renderer) {
+	w.caption.Clear()
+
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := w.plot(rd)
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
@@ -259,11 +272,11 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	caption.Min.Y = caption.Max.Y - min(w.H/3, rd.Unit())
 
 	value := w.Display()
-	rd.TextIn(caption, value, c.Text, rasm.AlignRight, false)
+	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	caption.Max.X -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
+	caption.Max.X -= int(label.TextWidth(rd, value)) + 2*rd.Pad()
 	if caption.Dx() > 0 {
-		rd.TextIn(caption, w.Label, c.Text, rasm.AlignLeft, false)
+		w.caption.Plain(caption, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
 	}
 }
 

@@ -120,26 +120,23 @@ linters:
       - path: '^color_value\.go$'
         source: 'color\.NRGBAModel\.Convert\(c\)\.\(color\.NRGBA\)'
         linters: [forcetypeassert]
-      - path: '^gpu/text_cache\.go$'
-        source: '(el\.Value|c\.order\.Remove\(el\))\.\(\*textEntry\[K, V\]\)'
-        linters: [forcetypeassert]
       # Wayland signed fields use the same 32 bits on the wire.
-      - path: '^host/wayland/(protocol|(layershell|seat|textinput)_wayland)\.go$'
-        source: 'int32\(wl\.Uint32\(data\[|u32\(uint32\(v\)\)|writeIDs\((ls, 2, uint32\(z\)|t, 6, uint32\(x\))'
+      - path: '^host/wayland/(protocol|(layershell|textinput)_wayland)\.go$'
+        source: 'u32\(uint32\(v\)\)|writeIDs\((ls, 2, uint32\(z\)|t, 6, uint32\(x\))'
         text: '^G115: integer overflow conversion (int32 -> uint32|uint32 -> int32)'
         linters: [gosec]
       - path: '^cmd/docsexamples/main\.go$'
         source: 'os\.MkdirAll\(outDir, 0o755\)|os\.WriteFile\(filepath\.Join\(dir, "wasm_exec\.js"\), b, 0o644\)'
         text: '^G(301|306):'
         linters: [gosec]
-      # User-approved G103 exception: borrow immutable Inter data without a copy per renderer.
-      - path: '^gpu/text_resources\.go$'
-        source: '^\s*data := unsafe\.Slice\(unsafe\.StringData\(interData\), len\(interData\)\)$'
-        text: '^G103:'
-        linters: [gosec]
       # Native ABI pointers and mapped buffers require unsafe operations.
       - path: '^(cmd/viewport/(vulkan_linux|scene_(windows|darwin))|shell/desktop_windows)\.go$'
         source: 'unsafe\.'
+        text: '^G103:'
+        linters: [gosec]
+      # User-approved G103 exception: borrow immutable Inter data without a copy per renderer.
+      - path: '^text/resources\.go$'
+        source: '^\s*data := unsafe\.Slice\(unsafe\.StringData\(interData\), len\(interData\)\)$'
         text: '^G103:'
         linters: [gosec]
       - path: '^gpu/backends/(internal/frame/common|vulkan/(dmabuf|frame|instance|pipeline|texture)_linux|metal/frame_darwin)\.go$'

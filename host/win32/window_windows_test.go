@@ -12,7 +12,7 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	field "github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
 )
@@ -20,7 +20,7 @@ import (
 func TestWindow_RunFor(t *testing.T) {
 	t.Setenv("RASM_GPU", "software")
 
-	input := field.New("", "", field.Opt{})
+	input := text.New("", "", text.Opt{})
 	ctx := rasm.NewContext(input)
 
 	defer ctx.Free()
@@ -94,7 +94,7 @@ func checkInitialFrame(t *testing.T, w *Window, ctx *rasm.Context) {
 }
 
 func TestWindow_Input(t *testing.T) {
-	input := field.New("", "", field.Opt{})
+	input := text.New("", "", text.Opt{})
 	ctx := rasm.NewContext(input)
 
 	defer ctx.Free()
@@ -139,7 +139,7 @@ func TestWindow_Input(t *testing.T) {
 }
 
 func TestWindow_Key(t *testing.T) {
-	ctx := rasm.NewContext(field.New("", "", field.Opt{}))
+	ctx := rasm.NewContext(text.New("", "", text.Opt{}))
 	defer ctx.Free()
 
 	w, err := NewWindow("Shortcut repeat", ctx, 240, 120)
@@ -181,7 +181,7 @@ func TestWindow_Key(t *testing.T) {
 func TestWindow_Present(t *testing.T) {
 	t.Setenv("RASM_GPU", "software")
 
-	ctx := rasm.NewContext(field.New("", "", field.Opt{}))
+	ctx := rasm.NewContext(text.New("", "", text.Opt{}))
 
 	defer ctx.Free()
 
@@ -207,10 +207,10 @@ func TestWindow_Present(t *testing.T) {
 }
 
 func TestWindow_Free(t *testing.T) {
-	first := rasm.NewContext(field.New("", "", field.Opt{}))
+	first := rasm.NewContext(text.New("", "", text.Opt{}))
 	defer first.Free()
 
-	second := rasm.NewContext(field.New("", "", field.Opt{}))
+	second := rasm.NewContext(text.New("", "", text.Opt{}))
 
 	defer second.Free()
 

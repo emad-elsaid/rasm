@@ -23,7 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
@@ -182,29 +182,29 @@ func TestBind(t *testing.T) {
 		pageB.Add(label.New("B", label.Opt{}))
 
 		changed := -1
-		tabs := tabsw.New([]tabsw.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
-			tabsw.Opt{Current: 0, OnChange: func(i int) { changed = i }})
+		tabsWidget := tabs.New([]tabs.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+			tabs.Opt{Current: 0, OnChange: func(i int) { changed = i }})
 
-		require.Equal(t, "tabs", tabs.Type())
-		require.Equal(t, []string{"One", "Two"}, tabs.Items)
-		require.Len(t, tabs.Kids, 2)
-		require.Equal(t, 0, tabs.Current)
-		require.Equal(t, 0, tabs.Current)
+		require.Equal(t, "tabs", tabsWidget.Type())
+		require.Equal(t, []string{"One", "Two"}, tabsWidget.Items)
+		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
+		require.Equal(t, 0, tabsWidget.Current)
+		require.Equal(t, 0, tabsWidget.Current)
 
-		root := column.New(column.Opt{}, tabs)
+		root := column.New(column.Opt{}, tabsWidget)
 		ctx := coretest.Bind(root)
 		ctx.SetAnimations(false)
 		ctx.Configure(400, 300)
 
-		x := tabs.X + int(rasm.NewRenderer().TextWidth("One", false)) + 2*rasm.Unit() + 2 + 3
-		ctx.Press(x, tabs.Y+3, 0)
-		ctx.Release(x, tabs.Y+3, 0)
+		x := tabsWidget.X + int(rasm.NewRenderer().TextWidth("One", false)) + 2*rasm.Unit() + 2 + 3
+		ctx.Press(x, tabsWidget.Y+3, 0)
+		ctx.Release(x, tabsWidget.Y+3, 0)
 		require.Equal(t, 1, changed)
-		require.Equal(t, 1, tabs.Current)
-		require.Equal(t, 1, tabs.Current)
+		require.Equal(t, 1, tabsWidget.Current)
+		require.Equal(t, 1, tabsWidget.Current)
 
-		tabs.SetCurrent(0)
-		require.Equal(t, 0, tabs.Current)
+		tabsWidget.SetCurrent(0)
+		require.Equal(t, 0, tabsWidget.Current)
 
 		t.Run("PanelToggle", func(t *testing.T) {
 			opened := true

@@ -30,6 +30,26 @@ func textareaRig(t *testing.T, w, h int) *Textarea {
 	return ta
 }
 
+func TestTaReflowWords(t *testing.T) {
+	w := textareaRig(t, 160, 120)
+	defer w.Ctx().Free()
+
+	w.SetHTML(true)
+	w.SetTextValue(strings.Repeat("A long paragraph of short and longer words ", 300))
+
+	rd := rasm.RendererOf(w)
+	taReindex(rd, w)
+
+	for _, at := range []int{0, 50, 5040, 9080} {
+		taInsertRaw(&w.textareaData, at, "a")
+		require.True(t, taReflowWords(rd, w))
+
+		lines := append([]int(nil), w.lines...)
+		taReindex(rd, w)
+		require.Equal(t, lines, w.lines)
+	}
+}
+
 func TestTextarea_SetRows(t *testing.T) {
 	rd := rasm.NewRenderer()
 
@@ -46,6 +66,84 @@ func TestTextarea_SetRows(t *testing.T) {
 }
 
 func TestTextarea_TextValue(t *testing.T) {
+	t.Run("Wrapped override survives paragraph edits", func(t *testing.T) {
+		n := textareaRig(t, 80, 66)
+		defer n.Ctx().Free()
+
+		n.SetHTML(true)
+		SetText(n, "first\nA\u202e"+strings.Repeat("abc def ", 10)+"\u202c\n"+strings.Repeat("last\n", 20))
+
+		rd := rasm.RendererOf(n)
+		taSync(rd, n)
+		require.NotEmpty(t, n.contextual)
+
+		var index int
+
+		for i := range n.contextual {
+			index = max(index, i)
+		}
+
+		line := n.contextual[index]
+		Insert(n, 0, "new\n")
+		require.Same(t, line, n.contextual[index+1])
+		Delete(n, 0, 4)
+		require.Same(t, line, n.contextual[index])
+
+		data, err := gpu.DefaultFont()
+		require.NoError(t, err)
+		require.NoError(t, rd.TextResources().AddFont("extra", 0, data))
+		taSync(rd, n)
+		require.NotNil(t, n.contextual[index])
+		require.NotSame(t, line, n.contextual[index])
+	})
+
+	t.Run("Reflow after edits", func(t *testing.T) {
+		n := textareaRig(t, 70, 66)
+		n.SetHTML(true)
+
+		const paragraph = "سلامسلام abc ب\n"
+
+		SetText(n, strings.Repeat(paragraph, 12))
+
+		ctx := n.Ctx()
+		ctx.FocusNode(n)
+
+		for _, edit := range []struct {
+			first, last int
+			text        string
+		}{
+			{0, 0, "new\n"},
+			{3, 4, ""},
+			{3, 3 + len(paragraph), "abc\n\n"},
+			{6, 6, "سلام"},
+			{0, 0, strings.Repeat("alpha ", 10)},
+			{2, -1, "z\n"},
+			{0, 1, paragraph},
+			{0, 0, strings.Repeat(paragraph, 5)},
+		} {
+			end := edit.last
+			if end < 0 {
+				end = len(n.text)
+			}
+
+			SetSelection(n, edit.first, end)
+
+			if edit.text == "" {
+				ctx.Key("", "Delete", 0)
+			} else {
+				ctx.Key(edit.text, "Paste", 0)
+			}
+
+			fresh := textareaRig(t, 70, 66)
+			fresh.SetHTML(true)
+			SetText(fresh, n.TextValue())
+			require.Equal(t, fresh.lines, n.lines)
+			require.Equal(t, fresh.directions, n.directions)
+			require.Equal(t, fresh.nlines, n.nlines)
+			fresh.Ctx().Free()
+		}
+	})
+
 	t.Run("ContinuousEditing", func(t *testing.T) {
 		ta := textareaRig(t, 240, 120)
 		ctx := ta.Ctx()
@@ -155,7 +253,7 @@ func TestTextarea_SetGrow(t *testing.T) {
 	ctx.Layout()
 
 	require.Greater(t, ta.nlines, 1)
-	require.True(t, ta.soft[1], "a wrapped line continues the one before")
+	require.False(t, taLineHardEnd(&ta.textareaData, 0), "a wrapped line continues the one before")
 
 	for i := 1; i < len(ta.lines); i++ {
 		require.Greater(t, ta.lines[i], ta.lines[i-1])
@@ -265,6 +363,47 @@ func TestTextarea_Ime(t *testing.T) {
 }
 
 func TestDeleteSurrounding(t *testing.T) {
+	t.Run("caret inside a grapheme", func(t *testing.T) {
+		ctx, n, _ := imeRig(t, "ae\u0301b")
+		ctx.FocusNode(n)
+		SetCaret(n, 2)
+		require.False(t, ctx.IME.DeleteSurrounding(1, 0))
+		require.Equal(t, "ae\u0301b", Text(n))
+		require.True(t, ctx.IME.DeleteSurrounding(1, 2))
+		require.Equal(t, "ab", Text(n))
+	})
+
+	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
+		t.Run(cluster, func(t *testing.T) {
+			value := "a" + cluster + "b"
+			ctx, n, _ := imeRig(t, value)
+			ctx.FocusNode(n)
+			SetCaret(n, 1+len(cluster))
+			require.False(t, ctx.IME.DeleteSurrounding(len(cluster)-1, 0))
+			require.Equal(t, value, Text(n))
+			require.True(t, ctx.IME.DeleteSurrounding(len(cluster), 0))
+			require.Equal(t, "ab", Text(n))
+
+			require.True(t, ctx.History.Undo())
+			require.Equal(t, value, Text(n))
+
+			SetCaret(n, 1)
+			require.True(t, ctx.IME.DeleteSurrounding(0, len(cluster)))
+			require.Equal(t, "ab", Text(n))
+		})
+	}
+
+	t.Run("unfocused selection", func(t *testing.T) {
+		_, n, _ := imeRig(t, "abc")
+		SetCaret(n, 2)
+
+		n.anchor = 0
+
+		require.False(t, DeleteSurrounding(n, 1, 0))
+		require.Equal(t, 0, n.anchor)
+		require.Equal(t, "abc", Text(n))
+	})
+
 	t.Run("ImeTextareaDeleteSurrounding", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)
@@ -272,6 +411,8 @@ func TestDeleteSurrounding(t *testing.T) {
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", Text(n))
 		require.Equal(t, 2, Caret(n))
+		require.True(t, ctx.History.Undo())
+		require.Equal(t, "abcdef", Text(n))
 	})
 
 	t.Run("ImeTextareaDeleteSurroundingIgnoresSelection", func(t *testing.T) {
@@ -326,6 +467,36 @@ func TestSetCaret(t *testing.T) {
 }
 
 func TestSetSpans(t *testing.T) {
+	t.Run("Arabic background follows composition", func(t *testing.T) {
+		ta := textareaRig(t, 200, 100)
+		SetText(ta, "سلام")
+		SetSpans(ta, []TextSpan{{Start: 0, End: len("س"), Bg: [4]float32{1, 0, 0, 1}, HasBg: true}})
+
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		SetCaret(ta, len("سلام"))
+
+		rd := rasm.RendererOf(ta)
+
+		for _, extra := range []string{"", "ا"} {
+			if extra != "" {
+				ctx.IME.Event(rasm.ImeCompositionStart, nil)
+				ctx.IME.Event(
+					rasm.ImeComposition,
+					&rasm.ImeEvent{Composite: extra, CursorPos: len(extra), SelStart: -1, SelEnd: -1},
+				)
+			}
+
+			coretest.Frame(rd, 200, 100)
+			ctx.Layout()
+			rasm.DrawTree(ta, rd)
+
+			x := ta.X + taIns(ta, 3) + int(rd.TextLayout("سلام"+extra, false).Width()) - 2
+			y := ta.Y + taIns(ta, 0) + 1
+			require.Equal(t, uint32(0xff0000), coretest.Pixel(rd.R, x, y)&0xffffff, extra)
+		}
+	})
+
 	rd := rasm.NewRenderer()
 
 	coretest.Frame(rd, 200, 100)
@@ -518,6 +689,30 @@ func TestTextarea_Wheel(t *testing.T) {
 }
 
 func TestTextarea_Press(t *testing.T) {
+	t.Run("Wrapped paragraph direction", func(t *testing.T) {
+		const (
+			prefix = "سلامسلام "
+			tail   = "abc ب"
+		)
+
+		n := textareaRig(t, 68, 160)
+
+		n.HTML = true
+		SetText(n, prefix+tail+"\n"+tail)
+
+		ctx := n.Ctx()
+		ctx.Layout()
+		require.Equal(t, []int{0, len(prefix), len(prefix+tail) + 1}, n.lines)
+
+		x := taIns(n, 3)
+		y := taIns(n, 0) + taLineH(n)*3/2
+		ctx.Press(x, y, 0)
+		ctx.Release(x, y, 0)
+		require.Equal(t, len(prefix+tail), Caret(n))
+		ctx.Press(x, y+taLineH(n), 0)
+		require.Equal(t, len(prefix+tail)+1, Caret(n))
+	})
+
 	t.Run("extend across lines and cut from the touch menu", func(t *testing.T) {
 		w := New("first\nsecond", Opt{Rows: 4})
 		s := coretest.New(column.New(column.Opt{Padding: 60}, w), 400, 260)
@@ -576,6 +771,107 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	t.Run("Arrow crosses opposite direction newline", func(t *testing.T) {
+		n := textareaRig(t, 120, 160)
+		SetText(n, "abc\nسلام")
+
+		ctx := n.Ctx()
+		ctx.FocusNode(n)
+		SetCaret(n, 3)
+		ctx.Key("", "Right", 0)
+		ctx.Key("", "Right", 0)
+		require.Equal(t, len("abc\nسلا"), Caret(n))
+	})
+
+	t.Run("Arrow crosses opposite direction wrap", func(t *testing.T) {
+		const prefix = "سلامسلام "
+
+		n := textareaRig(t, 68, 160)
+		n.SetHTML(true)
+		SetText(n, prefix+"abc")
+
+		ctx := n.Ctx()
+		ctx.FocusNode(n)
+		SetCaret(n, 0)
+		ctx.Key("", "End", 0)
+		require.Equal(t, len(prefix), Caret(n))
+
+		for _, want := range []int{3, 2, 1, 0} {
+			ctx.Key("", "Left", 0)
+			require.Equal(t, len(prefix)+want, Caret(n))
+		}
+	})
+
+	t.Run("Preserve soft boundary", func(t *testing.T) {
+		n := textareaRig(t, 68, 160)
+		n.SetHTML(true)
+		SetText(n, "alpha beta gamma delta\nnext")
+
+		ctx := n.Ctx()
+		ctx.FocusNode(n)
+		SetCaret(n, 0)
+		ctx.Key("", "End", 0)
+
+		before := n.CaretRect()
+
+		ctx.Configure(68, 180)
+		require.Equal(t, before, n.CaretRect())
+		Insert(n, len(n.text), "!")
+		require.Equal(t, before, n.CaretRect())
+	})
+
+	t.Run("Soft wrap affinity", func(t *testing.T) {
+		n := textareaRig(t, 68, 160)
+
+		n.HTML = true
+		SetText(n, "alpha beta gamma delta")
+
+		ctx := n.Ctx()
+		ctx.FocusNode(n)
+		SetCaret(n, 0)
+
+		first := n.CaretRect()
+		end := n.lines[1]
+
+		ctx.Key("", "End", 0)
+		require.Equal(t, end, Caret(n))
+
+		last := n.CaretRect()
+		require.Equal(t, first.Min.Y, last.Min.Y)
+		require.Greater(t, last.Min.X, first.Min.X)
+		ctx.Key("", "Right", 0)
+		require.Equal(t, end, Caret(n))
+		require.Equal(t, first.Min.Y+taLineH(n), n.CaretRect().Min.Y)
+		ctx.Key("", "Left", 0)
+		require.Equal(t, last, n.CaretRect())
+
+		ctx.Press(last.Min.X, last.Min.Y+2, 0)
+		ctx.Release(last.Min.X, last.Min.Y+2, 0)
+		require.Equal(t, last, n.CaretRect())
+		ctx.Key("", "Home", input.Shift)
+
+		a, b, selected := Selection(n)
+		require.True(t, selected)
+		require.Zero(t, a)
+		require.Equal(t, end, b)
+	})
+
+	t.Run("Arabic arrows", func(t *testing.T) {
+		n := New("سلام", Opt{})
+		s := coretest.New(n, 320, 180)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(n)
+		SetCaret(n, len("سلام"))
+		s.Key("", "Right", 0)
+		require.Equal(t, len("سلا"), Caret(n))
+		SetSelection(n, 0, len("سلام"))
+		s.Key("", "Right", 0)
+		require.Zero(t, Caret(n))
+	})
+
 	t.Run("submit modifiers", func(t *testing.T) {
 		var submitted []string
 

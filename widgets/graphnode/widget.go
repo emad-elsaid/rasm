@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
@@ -20,8 +21,9 @@ type GraphNode struct {
 	rasm.ColorField
 	rasm.Disclosure
 
-	Items []string
-	State State
+	Items   []string
+	State   State
+	Caption *label.Label
 }
 
 // New places the body between outputs and inputs, with fields on unlinked inputs.
@@ -53,6 +55,8 @@ func New(title string, o Opt) *GraphNode {
 	if o.Body != nil {
 		n.Add(o.Body)
 	}
+
+	n.Caption = label.New("", label.Opt{CaptionOf: &n.Base})
 
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -92,14 +96,27 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 }
 
 // Accept allows a single widget tree for the node's controls.
-func (widget *GraphNode) Accept(*rasm.Base) bool {
-	return len(widget.Kids) == 0
+func (widget *GraphNode) Accept(child *rasm.Base) bool {
+	return widget.Caption == nil || widget.Body() == nil
+}
+
+// Body returns the optional controls between the sockets.
+func (n *GraphNode) Body() *rasm.Base {
+	for _, child := range n.Kids {
+		if n.Caption == nil || child != &n.Caption.Base {
+			return child
+		}
+	}
+
+	return nil
 }
 
 // Arrange places the body after the output sockets and before the inputs.
 func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.Parent)
-	body := rasm.BaseOf(n.Child(0))
+	n.Caption.Fit(rd)
+
+	body := n.Body()
 
 	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
 		return

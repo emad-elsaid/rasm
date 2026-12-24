@@ -6,9 +6,6 @@ package rasm
 
 import (
 	"image"
-
-	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/textedit"
 )
 
 // Is reports whether the widget at n implements T.
@@ -127,71 +124,6 @@ func StateOf(w Widget) int {
 	}
 
 	return st
-}
-
-// BeginEdit commits any other focused field before starting a new edit.
-func BeginEdit(w Widget, text string, selectAll bool) {
-	n := BaseOf(w)
-	field := nodeEditing(n)
-
-	if field == nil {
-		return
-	}
-
-	ctx := n.Ctx()
-	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		ctx.IME.Commit() // another field takes over: the composition stays in this one
-
-		f := ctx.Focus
-
-		ctx.Focus = nil
-
-		if editor, ok := f.Widget.(Editor); ok {
-			editor.FinishEdit(true)
-		}
-	}
-
-	edit := NewTextEdit(text, selectAll)
-	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
-		_, edit.Mask = style.InputStyle()
-	}
-
-	field.Edit = edit
-
-	if ctx != nil {
-		ctx.Focus = n
-		ctx.Cursor = -1 // re-evaluate (text cursor)
-	}
-
-	n.Invalidate()
-}
-
-// EditKey handles a key in the active edit and returns zero if no edit is active.
-func EditKey(w Widget, e *input.Event) int {
-	n := BaseOf(w)
-	if activeEdit(n) == nil {
-		return 0
-	}
-
-	ctx := n.Ctx()
-	res := activeEdit(n).Key(ctx, e.Text, e.Keysym, e.Mods)
-
-	if (res == textedit.Confirm || res == textedit.Cancel) && ctx != nil {
-		ctx.EndEdit(res == textedit.Confirm)
-	} else if (res == textedit.Next || res == textedit.Prev) && ctx != nil {
-		ctx.EndEdit(true)
-
-		dir := 1
-		if res == textedit.Prev {
-			dir = -1
-		}
-
-		EditNext(n, dir)
-	}
-
-	n.Invalidate()
-
-	return 1
 }
 
 // isEditable reports whether Tab navigation visits the field.

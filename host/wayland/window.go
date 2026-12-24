@@ -5,7 +5,7 @@
 package wayland
 
 import (
-	stdcontext "context"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -26,17 +26,17 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
-	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
-	fractionalscale "github.com/rajveermalviya/go-wayland/wayland/staging/fraction-sclae-v1"
-	constraints "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-constraints-v1"
-	gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
-	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
-	relative "github.com/rajveermalviya/go-wayland/wayland/unstable/relative-pointer-v1"
-	textinput "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
-	decoration "github.com/rajveermalviya/go-wayland/wayland/unstable/xdg-decoration-v1"
+	xdg_shell "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
+	fractional_scale "github.com/rajveermalviya/go-wayland/wayland/staging/fraction-sclae-v1"
+	pointer_constraints "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-constraints-v1"
+	pointer_gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
+	primary_selection "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	relative_pointer "github.com/rajveermalviya/go-wayland/wayland/unstable/relative-pointer-v1"
+	text_input "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
+	xdg_decoration "github.com/rajveermalviya/go-wayland/wayland/unstable/xdg-decoration-v1"
 	"github.com/unxed/xkb-go"
 	"golang.org/x/sys/unix"
 )
@@ -51,21 +51,21 @@ type Window struct {
 	prev  rasm.Host
 	title string
 
-	surface     *wl.Surface
-	pointerLock *constraints.LockedPointer
+	surface     *client.Surface
+	pointerLock *pointer_constraints.LockedPointer
 	locked      bool
-	xdgSurface  *xdg.Surface
-	toplevel    *xdg.Toplevel
-	decoration  *decoration.ToplevelDecoration
+	xdgSurface  *xdg_shell.Surface
+	toplevel    *xdg_shell.Toplevel
+	decoration  *xdg_decoration.ToplevelDecoration
 	layerSurf   *layerSurface
 	layer       int // -1: toplevel, 0 background .. 3 overlay
 	layerOn     bool
 	keyboard    int
 	anchor      int
 	exclusive   int
-	frac        *fractionalscale.FractionalScale
+	frac        *fractional_scale.FractionalScale
 	viewport    *viewporter.Viewport
-	frameCB     *wl.Callback
+	frameCB     *client.Callback
 	bufs        [2]Buf
 
 	open       bool
@@ -126,66 +126,66 @@ type queuedEvent struct {
 // hostState shares the display and event loop across Wayland windows.
 type hostState struct {
 	runtime           *Runtime
-	display           *wl.Display
-	registry          *wl.Registry
-	compositor        *wl.Compositor
+	display           *client.Display
+	registry          *client.Registry
+	compositor        *client.Compositor
 	compositorVersion uint32
-	shm               *wl.Shm
-	wmBase            *xdg.WmBase
+	shm               *client.Shm
+	wmBase            *xdg_shell.WmBase
 	layerShell        *layerShell
 	dmabuf            *dmabufGlobal
-	decorationManager *decoration.DecorationManager
+	decorationManager *xdg_decoration.DecorationManager
 	viewporter        *viewporter.Viewporter
-	fractionalManager *fractionalscale.FractionalScaleManager
+	fractionalManager *fractional_scale.FractionalScaleManager
 
-	seat        *wl.Seat
+	seat        *client.Seat
 	pointer     *pointerProxy
-	constraints *constraints.PointerConstraints
-	relative    *relative.RelativePointerManager
+	constraints *pointer_constraints.PointerConstraints
+	relative    *relative_pointer.RelativePointerManager
 	keyboard    *keyboardProxy
 	touch       *touchProxy
 	contacts    []Contact
 
-	gestures   *gestures.PointerGestures
-	pinch      *gestures.PointerGesturePinch
+	gestures   *pointer_gestures.PointerGestures
+	pinch      *pointer_gestures.PointerGesturePinch
 	pinchScale float64
 
-	dataManager  *wl.DataDeviceManager
+	dataManager  *client.DataDeviceManager
 	dataActions  bool
 	dataDevice   *dataDevice
-	offer        *wl.DataOffer
-	pendingOffer *wl.DataOffer
+	offer        *client.DataOffer
+	pendingOffer *client.DataOffer
 	offerMime    string
-	source       *wl.DataSource
+	source       *client.DataSource
 
-	srvBufs    map[uint32]*wl.Buffer // server-created dmabuf buffers by id
-	offers     map[uint32]*wl.DataOffer
+	srvBufs    map[uint32]*client.Buffer // server-created dmabuf buffers by id
+	offers     map[uint32]*client.DataOffer
 	offerMimes map[uint32][]string
 	pendingFD  int // a keymap fd that rode in on an earlier message of its flush
 
-	dragSource *wl.DataSource
+	dragSource *client.DataSource
 	dragWin    *Window
 	drag       *dragState
 	dragMu     sync.Mutex
 	dragText   string
 	dragURIs   []string
 
-	textInputManager *textinput.TextInputManager
+	textInputManager *text_input.TextInputManager
 	textInput        *textInputDriver
 
-	primaryManager *primary.PrimarySelectionDeviceManager
+	primaryManager *primary_selection.PrimarySelectionDeviceManager
 	primaryDevice  *primaryDevice
 	primaryOffers  map[uint32]*primaryOffer
 	primaryOffer   *primaryOffer
 	primaryPending *primaryOffer
 	primaryMime    string
-	primarySource  *primary.PrimarySelectionSource
+	primarySource  *primary_selection.PrimarySelectionSource
 	primaryText    string
 
 	outputs []*Output
 
 	cursorTheme        *cursor.Theme
-	cursorSurface      *wl.Surface
+	cursorSurface      *client.Surface
 	cursorScale        int
 	cursorShapeManager *cursorShapeManager
 	cursorShapeDev     *cursorShapeDevice
@@ -275,7 +275,7 @@ func Supported() bool {
 // Back off only when no submission or compositor event can advance a pending frame.
 const stalledFrameRetry = 16 * time.Millisecond
 
-func (h *hostState) findWindow(s *wl.Surface) *Window {
+func (h *hostState) findWindow(s *client.Surface) *Window {
 	if s == nil {
 		return nil
 	}
@@ -331,7 +331,7 @@ func (h *hostState) signal() {
 	}
 }
 
-func (h *hostState) frameDone(win *Window, cb *wl.Callback) {
+func (h *hostState) frameDone(win *Window, cb *client.Callback) {
 	if win.frameCB != cb {
 		return // closed or destroyed before the callback ran
 	}
@@ -675,10 +675,10 @@ func (h *hostState) surfaceCreate(win *Window) bool {
 
 	win.surface = surface
 	win.mu.Unlock()
-	surface.SetEnterHandler(func(e wl.SurfaceEnterEvent) {
+	surface.SetEnterHandler(func(e client.SurfaceEnterEvent) {
 		h.post(func() { h.surfaceEnter(win, e.Output) })
 	})
-	surface.SetLeaveHandler(func(wl.SurfaceLeaveEvent) {})
+	surface.SetLeaveHandler(func(client.SurfaceLeaveEvent) {})
 
 	if h.viewporter != nil {
 		if vp, err := h.viewporter.GetViewport(surface); err == nil {
@@ -695,7 +695,7 @@ func (h *hostState) surfaceCreate(win *Window) bool {
 
 			win.frac = fs
 			win.mu.Unlock()
-			fs.SetPreferredScaleHandler(func(e fractionalscale.FractionalScalePreferredScaleEvent) {
+			fs.SetPreferredScaleHandler(func(e fractional_scale.FractionalScalePreferredScaleEvent) {
 				h.post(func() {
 					win.applyFractional(float32(e.Scale) / 120)
 				})
@@ -706,7 +706,7 @@ func (h *hostState) surfaceCreate(win *Window) bool {
 	return true
 }
 
-func (h *hostState) surfaceEnter(win *Window, o *wl.Output) {
+func (h *hostState) surfaceEnter(win *Window, o *client.Output) {
 	win.mu.Lock()
 
 	fracUsed, open := win.fracUsed, win.open
@@ -781,7 +781,7 @@ func (h *hostState) roleCreate(win *Window) {
 
 	win.xdgSurface = xs
 	win.mu.Unlock()
-	xs.SetConfigureHandler(func(e xdg.SurfaceConfigureEvent) {
+	xs.SetConfigureHandler(func(e xdg_shell.SurfaceConfigureEvent) {
 		h.post(func() {
 			win.configureSurface(xs, e.Serial)
 		})
@@ -789,7 +789,7 @@ func (h *hostState) roleCreate(win *Window) {
 	h.createToplevel(win, xs, appID, title)
 }
 
-func (h *hostState) createToplevel(win *Window, xs *xdg.Surface, appID, title string) {
+func (h *hostState) createToplevel(win *Window, xs *xdg_shell.Surface, appID, title string) {
 	tl, err := xs.GetToplevel()
 	if err != nil {
 		return
@@ -799,10 +799,10 @@ func (h *hostState) createToplevel(win *Window, xs *xdg.Surface, appID, title st
 
 	win.toplevel = tl
 	win.mu.Unlock()
-	tl.SetConfigureHandler(func(e xdg.ToplevelConfigureEvent) {
+	tl.SetConfigureHandler(func(e xdg_shell.ToplevelConfigureEvent) {
 		h.post(func() { h.toplevelConfigure(win, e) })
 	})
-	tl.SetCloseHandler(func(xdg.ToplevelCloseEvent) {
+	tl.SetCloseHandler(func(xdg_shell.ToplevelCloseEvent) {
 		h.post(func() { h.closeRequested(win) })
 	})
 
@@ -820,15 +820,15 @@ func (h *hostState) createToplevel(win *Window, xs *xdg.Surface, appID, title st
 	}
 }
 
-func (h *hostState) toplevelConfigure(win *Window, e xdg.ToplevelConfigureEvent) {
+func (h *hostState) toplevelConfigure(win *Window, e xdg_shell.ToplevelConfigureEvent) {
 	win.mu.Lock()
 
 	win.maximized = false
 	win.mu.Unlock()
 
 	for i := 0; i+4 <= len(e.States); i += 4 {
-		state := xdg.ToplevelState(binary.LittleEndian.Uint32(e.States[i:]))
-		if state == xdg.ToplevelStateMaximized {
+		state := xdg_shell.ToplevelState(binary.LittleEndian.Uint32(e.States[i:]))
+		if state == xdg_shell.ToplevelStateMaximized {
 			win.mu.Lock()
 
 			win.maximized = true
@@ -1160,7 +1160,7 @@ func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 	p := ctx.GetProxy(sender)
 
 	if p != nil {
-		if d, ok := p.(wl.Dispatcher); ok {
+		if d, ok := p.(client.Dispatcher); ok {
 			if fd >= 0 && !ownsFD(p) {
 				h.setPendingFD(fd)
 			}
@@ -1191,9 +1191,9 @@ func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 }
 
 // ownsFD is true for proxies whose handler consumes the fd of its own message.
-func ownsFD(p wl.Proxy) bool {
+func ownsFD(p client.Proxy) bool {
 	switch p.(type) {
-	case *wl.DataSource, *primary.PrimarySelectionSource:
+	case *client.DataSource, *primary_selection.PrimarySelectionSource:
 		return true
 	}
 
@@ -1210,7 +1210,7 @@ func (h *hostState) setPendingFD(fd int) {
 }
 
 // safeDispatch drops a malformed message instead of panicking on a short payload.
-func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
+func safeDispatch(d client.Dispatcher, opcode uint32, fd int, data []byte) {
 	defer func() {
 		if r := recover(); r != nil {
 			debugLogf("dropped malformed message %d: %v", opcode, r)
@@ -1764,14 +1764,14 @@ func (w *Window) ClipSet(text string) {
 		return
 	}
 
-	src.SetSendHandler(func(e wl.DataSourceSendEvent) {
+	src.SetSendHandler(func(e client.DataSourceSendEvent) {
 		h.clipMu.Lock()
 
 		data := h.clipText
 		h.clipMu.Unlock()
 		sendAsync(e.Fd, data)
 	})
-	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
+	src.SetCancelledHandler(func(client.DataSourceCancelledEvent) {
 		h.post(func() {
 			if h.source == src {
 				h.source = nil
@@ -1885,7 +1885,7 @@ func (w *Window) LockPointer(x, y int) func() bool {
 	}
 
 	// Use a one-shot compositor lock.
-	ptr := &wl.Pointer{}
+	ptr := &client.Pointer{}
 	ptr.SetContext(h.display.Context())
 	ptr.SetID(h.pointer.ID())
 
@@ -1894,7 +1894,12 @@ func (w *Window) LockPointer(x, y int) func() bool {
 		return nil
 	}
 
-	lock, err := h.constraints.LockPointer(w.surface, ptr, nil, uint32(constraints.PointerConstraintsLifetimeOneshot))
+	lock, err := h.constraints.LockPointer(
+		w.surface,
+		ptr,
+		nil,
+		uint32(pointer_constraints.PointerConstraintsLifetimeOneshot),
+	)
 	if err != nil {
 		_ = rel.Destroy()
 
@@ -2315,7 +2320,7 @@ func (w *Window) configureSize(cw, ch int32) {
 	}
 }
 
-func (win *Window) configureSurface(xs *xdg.Surface, serial uint32) {
+func (win *Window) configureSurface(xs *xdg_shell.Surface, serial uint32) {
 	win.mu.Lock()
 
 	current := win.open && win.xdgSurface == xs
@@ -2346,9 +2351,9 @@ func (w *Window) setFrame() {
 		return
 	}
 
-	mode := decoration.ToplevelDecorationModeServerSide
+	mode := xdg_decoration.ToplevelDecorationModeServerSide
 	if frameless {
-		mode = decoration.ToplevelDecorationModeClientSide
+		mode = xdg_decoration.ToplevelDecorationModeClientSide
 	}
 
 	_ = dec.SetMode(uint32(mode))
@@ -2400,13 +2405,13 @@ func (w *Window) localOfferText(text string) (string, bool) {
 }
 
 // readOfferText receives one mime type from an offer into a pipe.
-func (w *Window) readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
+func (w *Window) readOfferText(offer client.Proxy, opcode uint32, mime string) (string, bool) {
 	data, ok := w.readOffer(offer, opcode, mime)
 
 	return hostutil.ClipSanitize(string(data)), ok
 }
 
-func (w *Window) readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, bool) {
+func (w *Window) readOffer(offer client.Proxy, opcode uint32, mime string) ([]byte, bool) {
 	if offer == nil || mime == "" {
 		return nil, false
 	}
@@ -2847,7 +2852,7 @@ func (h *hostState) releaseIfIdle() {
 func (h *hostState) openDisplay() bool {
 	h.syncMode = true
 
-	display, err := wl.Connect("")
+	display, err := client.Connect("")
 	if err != nil {
 		h.setErr(fmt.Errorf("wayland: connect: %w", err))
 
@@ -2858,7 +2863,7 @@ func (h *hostState) openDisplay() bool {
 	h.pendingFD = -1
 	h.queue = make(chan queuedEvent, 256)
 
-	display.SetErrorHandler(func(e wl.DisplayErrorEvent) {
+	display.SetErrorHandler(func(e client.DisplayErrorEvent) {
 		debugLogf("display error on object %d: %s", e.ObjectId, e.Message)
 		h.setErr(fmt.Errorf("wayland: protocol error on object %d: %s", e.ObjectId, e.Message))
 	})
@@ -2871,11 +2876,11 @@ func (h *hostState) openDisplay() bool {
 	}
 
 	h.registry = registry
-	registry.SetGlobalHandler(func(e wl.RegistryGlobalEvent) {
+	registry.SetGlobalHandler(func(e client.RegistryGlobalEvent) {
 		debugLogf("global %s v%d", e.Interface, e.Version)
 		h.registryGlobal(e.Name, e.Interface, e.Version)
 	})
-	registry.SetGlobalRemoveHandler(func(e wl.RegistryGlobalRemoveEvent) {
+	registry.SetGlobalRemoveHandler(func(e client.RegistryGlobalRemoveEvent) {
 		h.removeOutput(e.Name)
 	})
 
@@ -2913,7 +2918,7 @@ func (h *hostState) initInput() {
 		h.display.Context().Register(h.dataDevice)
 
 		_ = writeIDs(h.dataManager, 1, h.dataDevice.ID(), h.seat.ID()) // get_data_device
-		h.offers = map[uint32]*wl.DataOffer{}
+		h.offers = map[uint32]*client.DataOffer{}
 		h.offerMimes = map[uint32][]string{}
 	}
 
@@ -2938,7 +2943,7 @@ func (h *hostState) roundtrip() error {
 
 	done := false
 
-	cb.SetDoneHandler(func(wl.CallbackDoneEvent) { done = true })
+	cb.SetDoneHandler(func(client.CallbackDoneEvent) { done = true })
 
 	defer func() { _ = cb.Destroy() }()
 
@@ -2954,12 +2959,12 @@ func (h *hostState) roundtrip() error {
 }
 
 // bindGlobal encodes wl_registry.bind with the interface length excluding padding.
-func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl.Proxy) error {
+func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj client.Proxy) error {
 	return writeArgs(h.registry, name, iface, version, obj.ID())
 }
 
 func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
-	bind := func(obj wl.Proxy, iface string, v uint32) {
+	bind := func(obj client.Proxy, iface string, v uint32) {
 		if err := h.bindGlobal(name, iface, v, obj); err != nil {
 			debugLogf("bind %s v%d: %v", iface, v, err)
 		}
@@ -2968,21 +2973,21 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 	case "wl_compositor":
 		h.compositorVersion = min(version, 6)
 
-		obj := wl.NewCompositor(h.display.Context())
+		obj := client.NewCompositor(h.display.Context())
 		bind(obj, iface, h.compositorVersion)
 
 		h.compositor = obj
 	case "wl_shm":
-		obj := wl.NewShm(h.display.Context())
+		obj := client.NewShm(h.display.Context())
 		bind(obj, iface, 1)
 
 		h.shm = obj
 	case "xdg_wm_base":
-		obj := xdg.NewWmBase(h.display.Context())
+		obj := xdg_shell.NewWmBase(h.display.Context())
 		bind(obj, iface, 1)
 
 		h.wmBase = obj
-		obj.SetPingHandler(func(e xdg.WmBasePingEvent) { _ = obj.Pong(e.Serial) })
+		obj.SetPingHandler(func(e xdg_shell.WmBasePingEvent) { _ = obj.Pong(e.Serial) })
 	case "zwlr_layer_shell_v1":
 		obj := &layerShell{h: h}
 		h.display.Context().Register(obj)
@@ -2992,7 +2997,7 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 	case "zwp_linux_dmabuf_v1":
 		h.setupDmabuf(bind, version)
 	case "zxdg_decoration_manager_v1":
-		obj := decoration.NewDecorationManager(h.display.Context())
+		obj := xdg_decoration.NewDecorationManager(h.display.Context())
 		bind(obj, iface, 1)
 
 		h.decorationManager = obj
@@ -3002,7 +3007,7 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 
 		h.viewporter = obj
 	case "wp_fractional_scale_manager_v1":
-		obj := fractionalscale.NewFractionalScaleManager(h.display.Context())
+		obj := fractional_scale.NewFractionalScaleManager(h.display.Context())
 		bind(obj, iface, 1)
 
 		h.fractionalManager = obj
@@ -3011,7 +3016,12 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 	}
 }
 
-func (h *hostState) bindInputGlobal(name uint32, iface string, version uint32, bind func(wl.Proxy, string, uint32)) {
+func (h *hostState) bindInputGlobal(
+	name uint32,
+	iface string,
+	version uint32,
+	bind func(client.Proxy, string, uint32),
+) {
 	switch iface {
 	case "wl_output":
 		h.bindOutput(name, version, bind)
@@ -3022,62 +3032,62 @@ func (h *hostState) bindInputGlobal(name uint32, iface string, version uint32, b
 
 		h.cursorShapeManager = obj
 	case "zwp_pointer_gestures_v1":
-		obj := gestures.NewPointerGestures(h.display.Context())
+		obj := pointer_gestures.NewPointerGestures(h.display.Context())
 		bind(obj, iface, min(version, 1))
 
 		h.gestures = obj
 		h.pinchAttach()
 	case "zwp_pointer_constraints_v1":
-		h.constraints = constraints.NewPointerConstraints(h.display.Context())
+		h.constraints = pointer_constraints.NewPointerConstraints(h.display.Context())
 		bind(h.constraints, iface, min(version, 1))
 	case "zwp_relative_pointer_manager_v1":
-		h.relative = relative.NewRelativePointerManager(h.display.Context())
+		h.relative = relative_pointer.NewRelativePointerManager(h.display.Context())
 		bind(h.relative, iface, min(version, 1))
 	case "wl_seat":
 		if h.seat != nil {
 			return
 		}
 
-		obj := wl.NewSeat(h.display.Context())
+		obj := client.NewSeat(h.display.Context())
 		bind(obj, iface, min(version, 5))
 
 		h.seat = obj
 		h.setupSeat(version)
 	case "wl_data_device_manager":
-		obj := wl.NewDataDeviceManager(h.display.Context())
+		obj := client.NewDataDeviceManager(h.display.Context())
 		bind(obj, iface, min(version, 3)) // set_actions needs v3
 
 		h.dataManager = obj
 		h.dataActions = version >= 3
 	case "zwp_text_input_manager_v3":
-		obj := textinput.NewTextInputManager(h.display.Context())
+		obj := text_input.NewTextInputManager(h.display.Context())
 		bind(obj, iface, min(version, 1))
 
 		h.textInputManager = obj
 	case "zwp_primary_selection_device_manager_v1":
-		obj := primary.NewPrimarySelectionDeviceManager(h.display.Context())
+		obj := primary_selection.NewPrimarySelectionDeviceManager(h.display.Context())
 		bind(obj, iface, min(version, 1))
 
 		h.primaryManager = obj
 	}
 }
 
-func (h *hostState) bindOutput(name, version uint32, bind func(wl.Proxy, string, uint32)) {
-	obj := wl.NewOutput(h.display.Context())
+func (h *hostState) bindOutput(name, version uint32, bind func(client.Proxy, string, uint32)) {
+	obj := client.NewOutput(h.display.Context())
 	out := &Output{name: name, version: min(version, 3), output: obj, scale: 1}
 	bind(obj, "wl_output", out.version)
 
 	h.outputs = append(h.outputs, out)
 
-	obj.SetGeometryHandler(func(wl.OutputGeometryEvent) {})
-	obj.SetModeHandler(func(e wl.OutputModeEvent) {
+	obj.SetGeometryHandler(func(client.OutputGeometryEvent) {})
+	obj.SetModeHandler(func(e client.OutputModeEvent) {
 		h.post(func() {
-			if e.Flags&uint32(wl.OutputModeCurrent) != 0 {
+			if e.Flags&uint32(client.OutputModeCurrent) != 0 {
 				out.w, out.h = int(e.Width), int(e.Height)
 			}
 		})
 	})
-	obj.SetScaleHandler(func(e wl.OutputScaleEvent) {
+	obj.SetScaleHandler(func(e client.OutputScaleEvent) {
 		h.post(func() { out.scale = int(e.Factor) })
 	})
 }
@@ -3100,7 +3110,7 @@ func (h *hostState) removeOutput(name uint32) {
 	}
 }
 
-func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
+func (h *hostState) bufferRelease(win *Window, b *client.Buffer) {
 	h.post(func() {
 		win.mu.Lock()
 
@@ -3161,9 +3171,9 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 	}
 
 	// ARGB8888 is premultiplied: the raster's frame when it keeps alpha
-	format := uint32(wl.ShmFormatXrgb8888)
+	format := uint32(client.ShmFormatXrgb8888)
 	if win.raster.Alpha() {
-		format = uint32(wl.ShmFormatArgb8888)
+		format = uint32(client.ShmFormatArgb8888)
 	}
 
 	// CreateBuffer(offset, width, height, stride, format)
@@ -3179,7 +3189,7 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 		return Buf{}, err
 	}
 
-	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
+	buf.SetReleaseHandler(func(client.BufferReleaseEvent) { h.bufferRelease(win, buf) })
 
 	return Buf{buffer: buf, data: data, w: w, h: hgt}, nil
 }
@@ -3286,7 +3296,7 @@ func (h *hostState) requestFrameCallback(win *Window) (bool, error) {
 	}
 
 	win.frameCB = cb
-	cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
+	cb.SetDoneHandler(func(client.CallbackDoneEvent) {
 		h.post(func() { h.frameDone(win, cb) })
 	})
 
@@ -3294,7 +3304,7 @@ func (h *hostState) requestFrameCallback(win *Window) (bool, error) {
 }
 
 // commit requests pacing when enabled, sets the scale and commits the buffer.
-func (h *hostState) commit(win *Window, buffer *wl.Buffer) error {
+func (h *hostState) commit(win *Window, buffer *client.Buffer) error {
 	if _, err := h.requestFrameCallback(win); err != nil {
 		return err
 	}
@@ -3353,7 +3363,7 @@ func (h *hostState) presentRaster(win *Window, all bool) error {
 	return h.present(win, b, all)
 }
 
-func (h *hostState) selectOffer(offer *wl.DataOffer) {
+func (h *hostState) selectOffer(offer *client.DataOffer) {
 	if h.offer != nil && h.offer != offer {
 		h.forgetOffer(h.offer)
 	}
@@ -3631,12 +3641,12 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	}
 
 	s.mod, s.failed = mod, false
-	s.bufs = make([]*wl.Buffer, len(imgs))
+	s.bufs = make([]*client.Buffer, len(imgs))
 	s.busy = make([]bool, len(imgs))
 
 	s.pending, s.creating = len(imgs), true
 	for i, img := range imgs {
-		done := func(b *wl.Buffer, ok bool) { h.dmaCreated(win, src, s, i, b, ok) }
+		done := func(b *client.Buffer, ok bool) { h.dmaCreated(win, src, s, i, b, ok) }
 		if win.rejectModifier != nil && win.rejectModifier(mod) {
 			done(nil, false)
 
@@ -3662,7 +3672,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	return true
 }
 
-func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i int, b *wl.Buffer, ok bool) {
+func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i int, b *client.Buffer, ok bool) {
 	if win.dma != s { // freed while the request was in flight
 		h.dmabufBufDestroy(b)
 
@@ -3671,7 +3681,7 @@ func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i in
 
 	if ok {
 		s.bufs[i] = b
-		b.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, b) })
+		b.SetReleaseHandler(func(client.BufferReleaseEvent) { h.bufferRelease(win, b) })
 	} else {
 		s.failed = true
 	}
@@ -3824,7 +3834,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 }
 
 // setupDmabuf binds zwp_linux_dmabuf_v1 (v2+) and asks v4 for default feedback.
-func (h *hostState) setupDmabuf(bind func(wl.Proxy, string, uint32), version uint32) {
+func (h *hostState) setupDmabuf(bind func(client.Proxy, string, uint32), version uint32) {
 	if version < 2 {
 		return
 	}
@@ -3878,7 +3888,12 @@ func (h *hostState) dmabufMainDevice() (uint64, bool) {
 }
 
 // dmabufCreate wraps dmabuf planes into a wl_buffer; the fds stay the caller's and the caller sets the release handler.
-func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, planes []dmabufPlane) (*wl.Buffer, error) {
+func (h *hostState) dmabufCreate(
+	w, hgt int,
+	fourcc uint32,
+	modifier uint64,
+	planes []dmabufPlane,
+) (*client.Buffer, error) {
 	d := h.dmabuf
 	switch {
 	case d == nil:
@@ -3908,7 +3923,7 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 		}
 	}
 
-	buf := wl.NewBuffer(ctx)
+	buf := client.NewBuffer(ctx)
 	if err := ctx.WriteMsg(encodeDmabufCreateImmed(p.ID(), buf.ID(), w, hgt, fourcc, 0), nil); err != nil {
 		ctx.Unregister(buf)
 
@@ -3924,7 +3939,7 @@ func (h *hostState) dmabufCreateAsync(
 	fourcc uint32,
 	modifier uint64,
 	planes []dmabufPlane,
-	done func(*wl.Buffer, bool),
+	done func(*client.Buffer, bool),
 ) error {
 	w, hgt := probe.w, probe.h
 
@@ -3939,7 +3954,7 @@ func (h *hostState) dmabufCreateAsync(
 	}
 
 	if h.srvBufs == nil {
-		h.srvBufs = map[uint32]*wl.Buffer{}
+		h.srvBufs = map[uint32]*client.Buffer{}
 	}
 
 	ctx := d.Context()
@@ -3972,7 +3987,7 @@ func (h *hostState) dmabufCreateAsync(
 }
 
 // dmabufBufDestroy destroys a server-created buffer and forgets its id.
-func (h *hostState) dmabufBufDestroy(b *wl.Buffer) {
+func (h *hostState) dmabufBufDestroy(b *client.Buffer) {
 	if b == nil {
 		return
 	}
@@ -4002,7 +4017,7 @@ func (h *hostState) dragPayload(mime string) string {
 }
 
 // setDragSource records the source and its window under dragMu.
-func (h *hostState) setDragSource(src *wl.DataSource, win *Window) {
+func (h *hostState) setDragSource(src *client.DataSource, win *Window) {
 	h.dragMu.Lock()
 
 	h.dragSource, h.dragWin = src, win
@@ -4010,7 +4025,7 @@ func (h *hostState) setDragSource(src *wl.DataSource, win *Window) {
 }
 
 // dragOrigin returns the source and its window under dragMu.
-func (h *hostState) dragOrigin() (*wl.DataSource, *Window) {
+func (h *hostState) dragOrigin() (*client.DataSource, *Window) {
 	h.dragMu.Lock()
 	defer h.dragMu.Unlock()
 
@@ -4018,7 +4033,7 @@ func (h *hostState) dragOrigin() (*wl.DataSource, *Window) {
 }
 
 // clearDragSource forgets src if it is still the current drag source.
-func (h *hostState) clearDragSource(src *wl.DataSource) {
+func (h *hostState) clearDragSource(src *client.DataSource) {
 	h.dragMu.Lock()
 
 	if h.dragSource == src {
@@ -4028,7 +4043,7 @@ func (h *hostState) clearDragSource(src *wl.DataSource) {
 	h.dragMu.Unlock()
 }
 
-func (h *hostState) offerDrag(src *wl.DataSource, text string, uris []string) {
+func (h *hostState) offerDrag(src *client.DataSource, text string, uris []string) {
 	h.dragMu.Lock()
 
 	h.dragText = text
@@ -4039,17 +4054,17 @@ func (h *hostState) offerDrag(src *wl.DataSource, text string, uris []string) {
 
 	// data_source.set_actions: required for drag-and-drop, copy only
 	if h.dataActions {
-		_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
+		_ = src.SetActions(uint32(client.DataDeviceManagerDndActionCopy))
 	}
 
-	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
+	src.SetCancelledHandler(func(client.DataSourceCancelledEvent) {
 		h.post(func() {
 			h.clearDragSource(src)
 
 			_ = src.Destroy()
 		})
 	})
-	src.SetDndFinishedHandler(func(wl.DataSourceDndFinishedEvent) {
+	src.SetDndFinishedHandler(func(client.DataSourceDndFinishedEvent) {
 		h.post(func() {
 			h.clearDragSource(src)
 
@@ -4069,12 +4084,12 @@ func (h *hostState) offerDrag(src *wl.DataSource, text string, uris []string) {
 }
 
 // dragSendHandler answers a data_source.send without blocking dispatch.
-func (h *hostState) dragSendHandler(e wl.DataSourceSendEvent) {
+func (h *hostState) dragSendHandler(e client.DataSourceSendEvent) {
 	sendAsync(e.Fd, h.dragPayload(e.MimeType))
 }
 
 // dragEnter sets win as the drag target.
-func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x, y float64) {
+func (h *hostState) dragEnter(win *Window, offer *client.DataOffer, serial uint32, x, y float64) {
 	if win == nil || offer == nil {
 		return
 	}
@@ -4093,7 +4108,7 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 		_ = writeArgs(offer, serial, mime) // accept
 
 		if h.dataActions {
-			action := uint32(wl.DataDeviceManagerDndActionCopy)
+			action := uint32(client.DataDeviceManagerDndActionCopy)
 
 			_ = offer.SetActions(action, action)
 		}
@@ -4163,19 +4178,23 @@ func (h *hostState) dragLeave() {
 }
 
 // finishDragOffer destroys a drag offer and forgets its mime types.
-func (h *hostState) finishDragOffer(offer *wl.DataOffer) {
+func (h *hostState) finishDragOffer(offer *client.DataOffer) {
 	h.forgetOffer(offer)
 }
 
-func (h *hostState) bindPointerLock(w *Window, lock *constraints.LockedPointer, rel *relative.RelativePointer) {
-	lock.SetLockedHandler(func(constraints.LockedPointerLockedEvent) {
+func (h *hostState) bindPointerLock(
+	w *Window,
+	lock *pointer_constraints.LockedPointer,
+	rel *relative_pointer.RelativePointer,
+) {
+	lock.SetLockedHandler(func(pointer_constraints.LockedPointerLockedEvent) {
 		h.post(func() {
 			if w.pointerLock == lock {
 				w.locked = true
 			}
 		})
 	})
-	lock.SetUnlockedHandler(func(constraints.LockedPointerUnlockedEvent) {
+	lock.SetUnlockedHandler(func(pointer_constraints.LockedPointerUnlockedEvent) {
 		h.post(func() {
 			if w.pointerLock == lock {
 				h.buttons = 0
@@ -4184,7 +4203,7 @@ func (h *hostState) bindPointerLock(w *Window, lock *constraints.LockedPointer, 
 			}
 		})
 	})
-	rel.SetRelativeMotionHandler(func(e relative.RelativePointerRelativeMotionEvent) {
+	rel.SetRelativeMotionHandler(func(e relative_pointer.RelativePointerRelativeMotionEvent) {
 		h.post(func() {
 			if w.pointerLock == lock && w.locked {
 				w.relativeMotion(e.Dx, e.Dy)
@@ -4193,7 +4212,7 @@ func (h *hostState) bindPointerLock(w *Window, lock *constraints.LockedPointer, 
 	})
 }
 
-func (h *hostState) pointerEnter(e wl.PointerEnterEvent) {
+func (h *hostState) pointerEnter(e client.PointerEnterEvent) {
 	win := h.findWindow(e.Surface)
 
 	h.pointerWin = win
@@ -4207,7 +4226,7 @@ func (h *hostState) pointerEnter(e wl.PointerEnterEvent) {
 	}
 }
 
-func (h *hostState) pointerLeave(e wl.PointerLeaveEvent) {
+func (h *hostState) pointerLeave(e client.PointerLeaveEvent) {
 	win := h.findWindow(e.Surface)
 	if win != nil && win.pointerLock != nil {
 		h.buttons = 0
@@ -4224,7 +4243,7 @@ func (h *hostState) pointerLeave(e wl.PointerLeaveEvent) {
 	}
 }
 
-func (h *hostState) pointerMotion(e wl.PointerMotionEvent) {
+func (h *hostState) pointerMotion(e client.PointerMotionEvent) {
 	win := h.pointerWin
 	if win == nil || win.locked {
 		return
@@ -4235,7 +4254,7 @@ func (h *hostState) pointerMotion(e wl.PointerMotionEvent) {
 	win.ctx.Motion(int(h.px), int(h.py), h.modsNow())
 }
 
-func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
+func (h *hostState) pointerButton(e client.PointerButtonEvent) {
 	win := h.pointerWin
 	h.setSerial(e.Serial)
 
@@ -4243,7 +4262,7 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 		return
 	}
 
-	down := e.State == uint32(wl.PointerButtonStatePressed)
+	down := e.State == uint32(client.PointerButtonStatePressed)
 	x, y := int(h.px), int(h.py)
 
 	switch e.Button {
@@ -4270,7 +4289,7 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 	}
 }
 
-func (h *hostState) pointerAxis(dx, dy float64, source wl.PointerAxisSource) {
+func (h *hostState) pointerAxis(dx, dy float64, source client.PointerAxisSource) {
 	win := h.pointerWin
 	if win == nil {
 		return
@@ -4278,7 +4297,7 @@ func (h *hostState) pointerAxis(dx, dy float64, source wl.PointerAxisSource) {
 
 	x, y, mods := int(h.px), int(h.py), h.modsNow()&^input.Button1
 	// The compositor applies natural scrolling; Rasm uses positive Y for scrolling up.
-	if source == wl.PointerAxisSourceFinger || source == wl.PointerAxisSourceContinuous {
+	if source == client.PointerAxisSourceFinger || source == client.PointerAxisSourceContinuous {
 		scale := win.surfacePx(1)
 		win.ctx.ScrollPx(x, y, float32(dx*scale), float32(-dy*scale), mods)
 
@@ -4290,7 +4309,7 @@ func (h *hostState) pointerAxis(dx, dy float64, source wl.PointerAxisSource) {
 
 func (h *hostState) pinchAttach() {
 	if h.gestures != nil && h.pointer != nil && h.pinch == nil {
-		ptr := &wl.Pointer{}
+		ptr := &client.Pointer{}
 		ptr.SetContext(h.display.Context())
 		ptr.SetID(h.pointer.ID())
 
@@ -4300,19 +4319,19 @@ func (h *hostState) pinchAttach() {
 		}
 
 		h.pinch = pinch
-		pinch.SetBeginHandler(func(e gestures.PointerGesturePinchBeginEvent) {
+		pinch.SetBeginHandler(func(e pointer_gestures.PointerGesturePinchBeginEvent) {
 			h.post(func() { h.pinchScale = 1.0 })
 		})
-		pinch.SetUpdateHandler(func(e gestures.PointerGesturePinchUpdateEvent) {
+		pinch.SetUpdateHandler(func(e pointer_gestures.PointerGesturePinchUpdateEvent) {
 			h.post(func() { h.pinchUpdate(e) })
 		})
-		pinch.SetEndHandler(func(gestures.PointerGesturePinchEndEvent) {
+		pinch.SetEndHandler(func(pointer_gestures.PointerGesturePinchEndEvent) {
 			h.post(func() { h.pinchScale = 0.0 })
 		})
 	}
 }
 
-func (h *hostState) pinchUpdate(e gestures.PointerGesturePinchUpdateEvent) {
+func (h *hostState) pinchUpdate(e pointer_gestures.PointerGesturePinchUpdateEvent) {
 	win := h.pointerWin
 	if win == nil || h.pinchScale <= 0.0 {
 		return
@@ -4358,7 +4377,7 @@ func (h *hostState) contactsCancel(only *Window) {
 	}
 }
 
-func (h *hostState) touchDown(e wl.TouchDownEvent) {
+func (h *hostState) touchDown(e client.TouchDownEvent) {
 	h.setSerial(e.Serial)
 
 	win := h.findWindow(e.Surface)
@@ -4398,7 +4417,7 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 	)
 }
 
-func (h *hostState) touchUp(e wl.TouchUpEvent) {
+func (h *hostState) touchUp(e client.TouchUpEvent) {
 	h.setSerial(e.Serial)
 
 	if c := h.contactFind(e.Id); c != nil {
@@ -4406,7 +4425,7 @@ func (h *hostState) touchUp(e wl.TouchUpEvent) {
 	}
 }
 
-func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
+func (h *hostState) touchMotion(e client.TouchMotionEvent) {
 	if c := h.contactFind(e.Id); c != nil {
 		c.x = c.win.surfacePx(e.X)
 		c.y = c.win.surfacePx(e.Y)
@@ -4430,7 +4449,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 
 	defer func() { _ = unix.Close(fd) }()
 
-	if format != uint32(wl.KeyboardKeymapFormatXkbV1) || size <= 0 {
+	if format != uint32(client.KeyboardKeymapFormatXkbV1) || size <= 0 {
 		debugLogf("keymap format %d size %d", format, size)
 
 		return
@@ -4446,7 +4465,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 	defer func() { _ = unix.Munmap(data) }()
 
 	if h.xkbContext == nil {
-		h.xkbContext = xkb.NewContext(stdcontext.Background(), xkb.ContextNoFlags)
+		h.xkbContext = xkb.NewContext(context.Background(), xkb.ContextNoFlags)
 	}
 
 	n := size
@@ -4465,7 +4484,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 	h.xkbState = keymap.NewState()
 }
 
-func (h *hostState) keyboardEnter(e wl.KeyboardEnterEvent) {
+func (h *hostState) keyboardEnter(e client.KeyboardEnterEvent) {
 	h.keyboardWin = h.findWindow(e.Surface)
 	h.setSerial(e.Serial)
 
@@ -4475,7 +4494,7 @@ func (h *hostState) keyboardEnter(e wl.KeyboardEnterEvent) {
 	}
 }
 
-func (h *hostState) keyboardLeave(e wl.KeyboardLeaveEvent) {
+func (h *hostState) keyboardLeave(e client.KeyboardLeaveEvent) {
 	win := h.findWindow(e.Surface)
 	if win != nil {
 		h.focus(win, false)
@@ -4489,7 +4508,7 @@ func (h *hostState) keyboardLeave(e wl.KeyboardLeaveEvent) {
 	h.repeatKey = 0
 }
 
-func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
+func (h *hostState) keyboardKey(e client.KeyboardKeyEvent) {
 	h.setSerial(e.Serial)
 
 	win := h.keyboardWin
@@ -4506,7 +4525,7 @@ func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
 		return
 	}
 
-	press := e.State == uint32(wl.KeyboardKeyStatePressed)
+	press := e.State == uint32(client.KeyboardKeyStatePressed)
 	h.sendKey(win, e.Key, press)
 
 	if press && h.keymap != nil && h.keymap.KeyRepeats(xkb.Keycode(e.Key+8)) && h.repeatRate > 0 {
@@ -4517,14 +4536,14 @@ func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
 	}
 }
 
-func (h *hostState) keyboardModifiers(e wl.KeyboardModifiersEvent) {
+func (h *hostState) keyboardModifiers(e client.KeyboardModifiersEvent) {
 	if h.xkbState != nil && e.Group <= 255 {
 		h.xkbState.UpdateMask(xkb.ModMask(e.ModsDepressed), xkb.ModMask(e.ModsLatched),
 			xkb.ModMask(e.ModsLocked), 0, 0, xkb.Group(e.Group))
 	}
 }
 
-func (h *hostState) keyboardRepeatInfo(e wl.KeyboardRepeatInfoEvent) {
+func (h *hostState) keyboardRepeatInfo(e client.KeyboardRepeatInfoEvent) {
 	h.repeatRate = int(e.Rate)
 	h.repeatDelay = time.Duration(e.Delay) * time.Millisecond
 }
@@ -4595,24 +4614,24 @@ func (h *hostState) focus(win *Window, active bool) {
 }
 
 func (h *hostState) setupSeat(version uint32) {
-	h.seat.SetCapabilitiesHandler(func(e wl.SeatCapabilitiesEvent) {
+	h.seat.SetCapabilitiesHandler(func(e client.SeatCapabilitiesEvent) {
 		caps := e.Capabilities
-		if caps&uint32(wl.SeatCapabilityPointer) != 0 && h.pointer == nil {
+		if caps&uint32(client.SeatCapabilityPointer) != 0 && h.pointer == nil {
 			h.pointer = h.newPointer()
 			h.pointer.framed = version >= 5
 			_ = writeIDs(h.seat, 0, h.pointer.ID()) // get_pointer
 			h.pinchAttach()
 		}
 
-		if caps&uint32(wl.SeatCapabilityKeyboard) != 0 && h.keyboard == nil {
+		if caps&uint32(client.SeatCapabilityKeyboard) != 0 && h.keyboard == nil {
 			h.keyboard = h.newKeyboard()
 			_ = writeIDs(h.seat, 1, h.keyboard.ID()) // get_keyboard
 		}
 
-		if caps&uint32(wl.SeatCapabilityTouch) != 0 && h.touch == nil {
+		if caps&uint32(client.SeatCapabilityTouch) != 0 && h.touch == nil {
 			h.touch = h.newTouch()
 			_ = writeIDs(h.seat, 2, h.touch.ID()) // get_touch
-		} else if caps&uint32(wl.SeatCapabilityTouch) == 0 && h.touch != nil {
+		} else if caps&uint32(client.SeatCapabilityTouch) == 0 && h.touch != nil {
 			h.contactsCancel(nil)
 
 			_ = h.touch.Release()
@@ -4637,7 +4656,7 @@ func (h *hostState) lastSerial() uint32 {
 	return h.serial
 }
 
-func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
+func (h *hostState) acceptMime(offer *client.DataOffer, mime string) {
 	if offer == nil {
 		return
 	}
@@ -4652,7 +4671,7 @@ func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
 	}
 }
 
-func (h *hostState) attachOffer(offer *wl.DataOffer) {
+func (h *hostState) attachOffer(offer *client.DataOffer) {
 	if h.pendingOffer != nil && h.pendingOffer != h.offer {
 		h.forgetOffer(h.pendingOffer)
 	}
@@ -4661,7 +4680,7 @@ func (h *hostState) attachOffer(offer *wl.DataOffer) {
 }
 
 // forgetOffer drops an offer and its mime types from the maps, then destroys it.
-func (h *hostState) forgetOffer(offer *wl.DataOffer) {
+func (h *hostState) forgetOffer(offer *client.DataOffer) {
 	if offer == nil {
 		return
 	}
@@ -4798,7 +4817,7 @@ func (h *hostState) primarySet(text string) {
 	}
 
 	src.SetSendHandler(h.primarySendHandler)
-	src.SetCancelledHandler(func(primary.PrimarySelectionSourceCancelledEvent) {
+	src.SetCancelledHandler(func(primary_selection.PrimarySelectionSourceCancelledEvent) {
 		h.post(func() {
 			if h.primarySource == src {
 				h.primarySource = nil
@@ -4821,7 +4840,7 @@ func (h *hostState) primarySet(text string) {
 }
 
 // primarySendHandler answers a primary-selection send without blocking dispatch.
-func (h *hostState) primarySendHandler(e primary.PrimarySelectionSourceSendEvent) {
+func (h *hostState) primarySendHandler(e primary_selection.PrimarySelectionSourceSendEvent) {
 	h.clipMu.Lock()
 
 	data := h.primaryText
@@ -4854,7 +4873,7 @@ func (h *hostState) primaryPaste(win *Window, x, y int) {
 }
 
 // surfaceByID finds the window with the given wl_surface ID.
-func (h *hostState) surfaceByID(id uint32) *wl.Surface {
+func (h *hostState) surfaceByID(id uint32) *client.Surface {
 	if id == 0 {
 		return nil
 	}

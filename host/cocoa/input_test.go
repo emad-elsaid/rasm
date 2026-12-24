@@ -5,8 +5,8 @@ package cocoa
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +46,7 @@ func TestByteOffset(t *testing.T) {
 }
 
 func TestSelectReplacement(t *testing.T) {
-	edit := &rasm.TextEdit{Text: "a🌍b"}
+	edit := &text.Editor{Text: "a🌍b"}
 	selectReplacement(edit, textRange{1, 2})
 	require.Equal(t, 1, edit.Anchor)
 	require.Equal(t, 5, edit.Caret)

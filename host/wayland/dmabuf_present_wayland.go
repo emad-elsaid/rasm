@@ -17,7 +17,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
 // dmabufEnv set to 0 forces the readback path.
@@ -132,7 +132,7 @@ type dmabufSet struct {
 	cands    []uint64
 	mod      uint64
 	match    string
-	bufs     []*wl.Buffer
+	bufs     []*client.Buffer
 	busy     []bool
 	last     int
 	pending  int

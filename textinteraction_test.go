@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +49,7 @@ func TestClipboard_Set(t *testing.T) {
 
 	ctx.Clipboard.Set("")
 
-	te := NewTextEdit("abc", true)
-	te.Key(ctx, "", "v", input.Ctrl)
+	te := text.NewEditor("abc", true)
+	te.Key(&ctx.Clipboard, ctx.RD, "", "v", input.Ctrl)
 	require.Empty(t, te.Text)
 }

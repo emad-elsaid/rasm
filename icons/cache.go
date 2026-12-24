@@ -32,7 +32,7 @@ type cacheKey struct {
 
 const svgCacheMax = 1024
 
-// Cache reuses rasterized artwork within one renderer.
+// Cache reuses rasterized artwork across renderers on one UI goroutine.
 type Cache struct {
 	entries map[cacheKey]*gpu.Pixmap
 }

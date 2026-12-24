@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // View locates the viewer in radians, from +Z toward +X and upward toward +Y.
@@ -27,6 +28,7 @@ func (v View) Axes() [3]complex128 {
 
 // OrientationCube selects an axis view on click or orbits on drag.
 type OrientationCube struct {
+	caption *label.Label
 	rasm.Base
 	view, initial View
 	snap          float64
@@ -39,6 +41,8 @@ type OrientationCube struct {
 func New(v View, o Opt) *OrientationCube {
 	w := &OrientationCube{snap: o.Snap}
 	rasm.InitBase(w)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.HeightUnits = 7
 	o.Apply(w)
@@ -181,8 +185,13 @@ func (w *OrientationCube) Cancel() {
 	}
 }
 
-// Draw fills only front-facing faces and labels them by signed model axis.
-func (w *OrientationCube) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *OrientationCube) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree fills only front-facing faces and labels them by signed model axis.
+func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
 
@@ -211,7 +220,7 @@ func (w *OrientationCube) Draw(rd *rasm.Renderer) {
 		x, y, r := int(real(c)), int(imag(c)), rd.Unit()
 		if math.Abs(imag(u*cmplx.Conj(v))) > float64(r)*.65*max(cmplx.Abs(u), cmplx.Abs(v)) {
 			rect := image.Rectangle{Min: image.Pt(x-r, y-r), Max: image.Pt(x+r, y+r)}
-			rd.TextIn(rect, labels[f], [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
+			w.caption.Paint(rd, rect, labels[f], [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, rd.Pad())
 		}
 	})
 }

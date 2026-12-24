@@ -7,6 +7,8 @@ package rasm_test
 import (
 	"testing"
 
+	engine "github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -399,13 +401,13 @@ func TestContext_FocusNode(t *testing.T) {
 	require.Same(t, ta, ctx.Focus) // a text area takes the focus
 	ctx.EndEdit(true)
 
-	txt.Edit = rasm.NewTextEdit(txt.Text, false)
+	txt.Edit = engine.NewEditor(txt.Text, false)
 	require.NotNil(t, rasm.ImeCompOf(txt.BaseWidget()))
 
-	num.Edit = rasm.NewTextEdit("1", false)
+	num.Edit = engine.NewEditor("1", false)
 	require.Nil(t, rasm.ImeCompOf(num.BaseWidget()))
 
-	sl.Edit = rasm.NewTextEdit("0", false)
+	sl.Edit = engine.NewEditor("0", false)
 	require.Nil(t, rasm.ImeCompOf(sl.BaseWidget()))
 
 	hot := hotkey.New("", "", hotkey.Opt{})
@@ -413,7 +415,7 @@ func TestContext_FocusNode(t *testing.T) {
 	require.NotNil(t, rasm.ImeCompOf(ta)) // the textarea's own composition
 }
 
-func TestBeginEdit(t *testing.T) {
+func TestEditNext(t *testing.T) {
 	ctx, root := rig()
 	a := text.New("", "", text.Opt{})
 
@@ -425,7 +427,7 @@ func TestBeginEdit(t *testing.T) {
 	b.Text = "two"
 	root.Add(b)
 
-	rasm.BeginEdit(a, a.Text, true)
+	a.BeginEdit(a, a.Text, true)
 	require.Same(t, a, ctx.Focus.Widget)
 	require.NotNil(t, a.Edit)
 
@@ -433,7 +435,7 @@ func TestBeginEdit(t *testing.T) {
 	require.Same(t, b, ctx.Focus.Widget)
 	require.NotNil(t, b.Edit)
 
-	require.Equal(t, 1, rasm.EditKey(b, &input.Event{Keysym: "Return"}))
+	require.Equal(t, 1, b.EditKey(&input.Event{Keysym: "Return"}))
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, b.Edit)
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -20,6 +21,7 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	rasm.Base
+	caption, valueCaption *label.Label
 	rasm.LabelText
 	rasm.NumericRange
 	start, angle   float64
@@ -27,11 +29,14 @@ type Dial struct {
 }
 
 // New clamps the initial value and uses it as the reset target.
-func New(label string, value float64, o Opt) *Dial {
+func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
 	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
-	w.SetLabel(label)
+	w.SetLabel(title)
 
 	if span := o.Max - o.Min; !(span > 0 && span <= math.MaxFloat64) {
 		o.Min, o.Max = 0, 1
@@ -199,6 +204,12 @@ func (*Dial) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *Dial) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints a graduated arc, a radial needle and the numeric readout.
 func (w *Dial) Draw(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
@@ -233,10 +244,10 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	box := rasm.NodeRect(w)
 
 	box.Max.Y -= min(w.H/3, rd.Unit())
-	rd.TextIn(box, w.Display(), c.Text, rasm.AlignCenter, false)
+	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	rd.TextIn(box, w.Label, c.Text, rasm.AlignCenter, false)
+	w.caption.Plain(box, w.Label, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
 func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {

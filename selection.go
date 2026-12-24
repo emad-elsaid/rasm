@@ -2,7 +2,11 @@
 
 package rasm
 
-import "image"
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/text"
+)
 
 // SelectionEditor extends a selection using the editor's own text layout.
 type SelectionEditor interface {
@@ -13,18 +17,13 @@ type SelectionEditor interface {
 }
 
 type selectionOverlay struct {
-	owner              *Base
-	handles            [2]image.Rectangle
-	menu               [4]image.Rectangle
-	action             int
-	pressed            image.Rectangle
-	held               bool
-	dx, dy             int
-	reverse, collapsed bool
-}
-
-func touchActions() [4]editAction {
-	return [...]editAction{editCut, editCopy, editPaste, editSelectAll}
+	content *overlayLines
+	owner   *Base
+	text.Handles
+	menu    [4]image.Rectangle
+	action  int
+	pressed image.Rectangle
+	held    bool
 }
 
 func touchEditor(ctx *Context) DoublePresser {

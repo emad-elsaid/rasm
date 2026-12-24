@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gpu
+
+import (
+	"os"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func BenchmarkRaster_DrawTextRun(b *testing.B) {
+	fonts := NewTextResources()
+	data, err := os.ReadFile("../text/testdata/Bitmap.ttf")
+	require.NoError(b, err)
+	require.NoError(b, fonts.AddFont("Bitmap", 0, data))
+
+	for name, run := range map[string]*TextRun{
+		"joined": fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4),
+		"emoji":  fonts.Layout("Bitmap", 0, 40, "👨‍👩‍👧‍👦"),
+	} {
+		b.Run(name, func(b *testing.B) {
+			r := NewRaster(128, 64)
+
+			var previous PixmapKey
+
+			uploads := 0
+
+			r.AttachSink(&FuncSink{ImageFunc: func(_, _, _, _ float32, img *Pixmap, _ *[4]float32, _ float32, _ int) {
+				if img.Key == (PixmapKey{}) || img.Key != previous {
+					uploads++
+
+					previous = img.Key
+				}
+			}})
+
+			paint := func() { r.DrawTextRun(4, 42, run, [4]float32{1, 1, 1, 1}) }
+			paint()
+			require.Equal(b, 1, uploads)
+
+			for b.Loop() {
+				paint()
+			}
+
+			b.ReportMetric(float64(uploads-1)/float64(b.N), "uploads/op")
+		})
+	}
+}

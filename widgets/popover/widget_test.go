@@ -66,7 +66,8 @@ func TestPopover_Press(t *testing.T) {
 		p := New("", Opt{})
 
 		p.Text = "Options"
-		require.Len(t, p.Kids, 1, "init adds the body column")
+		require.Len(t, p.Kids, 2)
+		require.Same(t, p.caption.BaseWidget(), p.Kids[1])
 
 		body := p.Kids[0]
 		root.Add(p)

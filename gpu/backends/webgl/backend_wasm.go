@@ -17,10 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
-const (
-	textPad = 1
-)
-
 // GL constants, from the WebGL1/2 IDL.
 const (
 	glArrayBuffer       = 0x8892
@@ -77,21 +73,19 @@ type Backend struct {
 	images *frame.Cache[frame.ImageKey, *imageEntry]
 	meshes *frame.Cache[frame.MeshKey, *meshEntry]
 
-	textCanvas js.Value
-	textCtx    js.Value
-	texts      *frame.Cache[frame.TextKey, *textEntry]
+	texts *frame.Cache[frame.TextKey, *textEntry]
 
 	batch frame.Builder
 
-	fbW, fbH    int
-	curScissor  [4]int
-	scissorOn   bool
-	canvasW     int
-	canvasH     int
-	maxTextures int
-	sink        *gpu.FuncSink
-	drawErr     error
-	closed      bool
+	fbW, fbH   int
+	curScissor [4]int
+	scissorOn  bool
+	canvasW    int
+	canvasH    int
+
+	sink    *gpu.FuncSink
+	drawErr error
+	closed  bool
 }
 
 type imageEntry struct {
@@ -208,19 +202,18 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 	}
 
 	b := &Backend{
-		canvas:      el,
-		gl:          gl,
-		webgl2:      webgl2,
-		images:      frame.NewCache[frame.ImageKey, *imageEntry](cfg.MaxTextures),
-		meshes:      frame.NewCache[frame.MeshKey, *meshEntry](cfg.MaxTextures),
-		maxTextures: cfg.MaxTextures,
+		canvas: el,
+		gl:     gl,
+		webgl2: webgl2,
+		images: frame.NewCache[frame.ImageKey, *imageEntry](cfg.MaxTextures),
+		meshes: frame.NewCache[frame.MeshKey, *meshEntry](cfg.MaxTextures),
 	}
 	if err := b.initProgram(); err != nil {
 		return nil, err
 	}
 
 	if !cfg.NoText {
-		b.initText()
+		b.texts = frame.NewCache[frame.TextKey, *textEntry](cfg.MaxTextures)
 	}
 
 	b.initSink()
@@ -304,15 +297,6 @@ func compileShader(gl js.Value, kind int, src string) (js.Value, error) {
 	}
 
 	return sh, nil
-}
-
-// metric reads a TextMetrics field, 0 when the browser omits it.
-func metric(m js.Value, name string) float64 {
-	if v := m.Get(name); v.Type() == js.TypeNumber {
-		return v.Float()
-	}
-
-	return 0
 }
 
 // Close releases the GL objects. Callbacks become no-ops; the canvas stays.
@@ -407,36 +391,6 @@ func (b *Backend) bindProgram() {
 	gl.Call("blendEquation", 0x8006) // FUNC_ADD
 }
 
-// initText creates the offscreen scratch canvas of the text fallback; a
-// missing document/OffscreenCanvas leaves the text path off, not broken.
-func (b *Backend) initText() {
-	if b.maxTexDim < 1 {
-		return // no usable texture limit: leave text off
-	}
-
-	var canvas js.Value
-
-	if doc := js.Global().Get("document"); doc.Truthy() {
-		canvas = doc.Call("createElement", "canvas")
-	} else if ctor := js.Global().Get("OffscreenCanvas"); ctor.Truthy() {
-		canvas = ctor.New(1, 1)
-	}
-
-	if !canvas.Truthy() {
-		return
-	}
-
-	ctx := canvas.Call("getContext", "2d")
-	if !ctx.Truthy() {
-		return
-	}
-
-	b.textCanvas, b.textCtx = canvas, ctx
-	b.texts = frame.NewCache[frame.TextKey, *textEntry](b.maxTextures)
-}
-
-// initSink wires the Sink callbacks. Image and Text are the presenter's
-// own; the builder owns the rest, including Font.
 func (b *Backend) initSink() {
 	s := b.batch.Sink()
 
@@ -445,8 +399,7 @@ func (b *Backend) initSink() {
 	s.ImageFunc = b.drawImage
 	s.MeshFunc = b.drawMesh
 
-	if b.textCtx.Truthy() {
-		s.MeasureTextFunc = b.measureText
+	if b.texts != nil {
 		s.TextFunc = b.drawText
 	}
 
@@ -769,7 +722,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		return
 	}
 
-	if !(rgba[3] > 0) || !(size > 0) || !b.textCtx.Truthy() {
+	if !(rgba[3] > 0) || !(size > 0) {
 		return
 	}
 
@@ -783,98 +736,26 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		}
 	}
 
-	if k.Flags&int(gpu.TextModeMask) != 0 {
-		x = float32(math.Floor(float64(x) + 0.5))
-		y = float32(math.Floor(float64(y) + 0.5))
-	}
-
+	x = float32(math.Floor(float64(x) + 0.5))
+	y = float32(math.Floor(float64(y) + 0.5))
 	b.batch.TextQuad([4]float32{x - e.left, y - e.baseline, e.w, e.h}, rgba, e.slot)
 }
 
-func (b *Backend) measureText(family string, flags int, size float32, text string) (float32, bool) {
-	if flags&int(gpu.TextModeMask) != 0 {
-		return b.batch.TextResources().MeasureText(family, flags, size, text)
-	}
-
-	if !b.textCtx.Truthy() {
-		return 0, false
-	}
-
-	b.textCtx.Set("font", cssFont(family, flags, size))
-
-	width := b.textCtx.Call("measureText", text).Get("width")
-	if width.Type() != js.TypeNumber {
-		return 0, false
-	}
-
-	return float32(width.Float()), true
-}
-
-// makeText rasterizes one string into a texture. measureText needs a font
-// set on the canvas, and setting width/height resets the 2D state, so the
-// font is set again after the resize.
 func (b *Backend) makeText(k frame.TextKey) *textEntry {
-	if k.Flags&int(gpu.TextModeMask) != 0 {
-		run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
-		_, w, h, ox, oy, ok := run.Mask()
+	run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
+	_, w, h, ox, oy, ok := run.Mask()
 
-		if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
-			return nil
-		}
-
-		tex := b.newTexture(true)
-		b.uploadBytes(tex, frame.TextRGBA(run), w, h)
-
-		return b.cacheText(k, tex, w, h, float32(ox), float32(oy))
-	}
-
-	c, ctx := b.textCanvas, b.textCtx
-	font := cssFont(k.Family, k.Flags, k.Size)
-
-	c.Set("width", 1)
-	c.Set("height", 1)
-	ctx.Set("font", font)
-
-	m := ctx.Call("measureText", k.Text)
-	width := float32(m.Get("width").Float())
-	up, down := fontBox(metric(m, "fontBoundingBoxAscent"),
-		metric(m, "fontBoundingBoxDescent"), k.Size)
-	cw := int(math.Ceil(float64(width))) + 2*textPad
-	ch := int(math.Ceil(float64(up+down))) + 2*textPad
-
-	if !frame.TextureFits(cw, ch, b.maxTexDim) {
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return nil
 	}
 
-	c.Set("width", cw)
-	c.Set("height", ch)
-	ctx.Set("font", font)
-	ctx.Set("textBaseline", "alphabetic")
-	ctx.Set("textAlign", "left")
-	ctx.Set("fillStyle", "#ffffff")
+	tex := b.newTexture(true)
+	b.uploadBytes(tex, frame.TextRGBA(run), w, h)
 
-	if k.Flags&gpu.FontShadow != 0 {
-		// Match the 1:2:1 kernel's variance using the browser font.
-		ctx.Set("filter", "blur(0.707px)")
-	}
-
-	ctx.Call("clearRect", 0, 0, cw, ch)
-	ctx.Call("fillText", k.Text, textPad, float64(textPad)+float64(up))
-
-	tex := b.newTexture(false)
-	b.gl.Call("pixelStorei", glUnpackFlipY, false)
-	b.gl.Call("pixelStorei", glUnpackPremultiply, true)
-	b.gl.Call("texImage2D", glTexture2D, 0, glRGBA, glRGBA, glUnsignedByte, c)
-	b.gl.Call("pixelStorei", glUnpackPremultiply, false)
-
-	return b.cacheText(k, tex, cw, ch, textPad, float32(textPad)+up)
-}
-
-func (b *Backend) cacheText(k frame.TextKey, tex js.Value, cw, ch int, left, baseline float32) *textEntry {
 	e := &textEntry{
 		tex: tex, slot: b.addTexture(tex),
-		w: float32(cw), h: float32(ch),
-		baseline: baseline, left: left,
+		w: float32(w), h: float32(h),
+		baseline: float32(oy), left: float32(ox),
 	}
 	if old, ok := b.texts.Put(k, e); ok {
 		b.release(old.tex, old.slot)

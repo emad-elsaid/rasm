@@ -11,7 +11,7 @@ package wayland
 import (
 	"math"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
 
@@ -33,7 +33,7 @@ const (
 
 // layerShell is zwlr_layer_shell_v1; it has no events.
 type layerShell struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h *hostState
 }
 
@@ -41,7 +41,7 @@ func (s *layerShell) Dispatch(uint32, int, []byte) {}
 
 // layerSurface is zwlr_layer_surface_v1. configure/closed arrive by id.
 type layerSurface struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h   *hostState
 	win *Window
 }
@@ -55,7 +55,7 @@ func encodeLayerSurface(shellID, surfaceID, layerSurfaceID, layer uint32, namesp
 // getLayerSurface is zwlr_layer_shell_v1.get_layer_surface.
 func (s *layerShell) getLayerSurface(
 	win *Window,
-	surface *wl.Surface,
+	surface *client.Surface,
 	layer uint32,
 	namespace string,
 ) (*layerSurface, error) {
@@ -81,9 +81,9 @@ func (s *layerShell) getLayerSurface(
 func (ls *layerSurface) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {
 	case 0: // configure(serial, width, height)
-		serial := wl.Uint32(data[0:])
-		width := wl.Uint32(data[4:])
-		height := wl.Uint32(data[8:])
+		serial := client.Uint32(data[0:])
+		width := client.Uint32(data[4:])
+		height := client.Uint32(data[8:])
 
 		ls.h.post(func() { ls.h.layerConfigure(ls, serial, width, height) })
 

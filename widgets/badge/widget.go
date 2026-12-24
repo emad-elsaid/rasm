@@ -6,11 +6,13 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Badge displays a short status label.
 type Badge struct {
 	rasm.Base
+	caption *label.Label
 	rasm.Background
 	rasm.Caption
 	rasm.TextTint
@@ -20,6 +22,8 @@ type Badge struct {
 func New(text string, o Opt) *Badge {
 	w := &Badge{}
 	rasm.InitBase(w, &w.Background, &w.Caption, &w.TextTint)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetText(text)
 
@@ -43,9 +47,14 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (float32, float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := rd.TextWidth(n.Text, false) + 2*pad
+	w := label.TextWidth(rd, n.Text) + 2*pad
 
 	return max(w, h), h
+}
+
+// Arrange fits the captions to the control.
+func (n *Badge) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.
@@ -80,5 +89,5 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		tc[3] /= 2
 	}
 
-	rd.TextIn(r, n.Text, tc, rasm.AlignCenter, false)
+	n.caption.Plain(r, n.Text, tc, rasm.AlignCenter, rd.Pad())
 }

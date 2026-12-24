@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	uicolor "github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
@@ -160,7 +160,7 @@ func TestContext_SetTextShadow(t *testing.T) {
 	r0 := draw()
 
 	rd.FillF(0, 0, 80, 24, white)
-	rd.TextOut(10, 18, "o", col, false)
+	DrawTextAt(rd, 10, 18, "o", col, false)
 
 	ctx.SetTextShadow(true)
 
@@ -169,7 +169,7 @@ func TestContext_SetTextShadow(t *testing.T) {
 	r1 := draw()
 
 	rd.FillF(0, 0, 80, 24, white)
-	rd.TextOut(10, 18, "o", col, false)
+	DrawTextAt(rd, 10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
 
 	// the drop shadow sits 1 px down: some pixels are darker than without it
@@ -188,7 +188,7 @@ func TestContext_SetTextShadow(t *testing.T) {
 	r3 := draw()
 
 	rd.FillF(0, 0, 80, 24, white)
-	rd.TextOut(10, 18, "o", col, false)
+	DrawTextAt(rd, 10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
 	require.Equal(t, r1.Pixels(), r3.Pixels(), "Blender filters styles 1 and 3 identically")
 }
@@ -228,7 +228,7 @@ func TestContext_TextMode(t *testing.T) {
 		r := gpu.NewRaster(200, 40)
 		rd := ctx.RD
 		rd.BeginFrame(r, 200, 40)
-		rd.TextOut(4, 25, "library", [4]uint8{255, 255, 255, 255}, false)
+		DrawTextAt(rd, 4, 25, "library", [4]uint8{255, 255, 255, 255}, false)
 		rd.EndFrame()
 
 		return r.Pixels()
@@ -260,7 +260,7 @@ func TestContext_ThemeColor(t *testing.T) {
 
 		require.True(t, ctx.SetTheme("dark"))
 
-		colors := []struct {
+		palette := []struct {
 			key  string
 			want [4]uint8
 		}{
@@ -289,11 +289,11 @@ func TestContext_ThemeColor(t *testing.T) {
 			{"area_header.background", [4]uint8{48, 48, 48, 255}},
 			{"editor.outline.active", [4]uint8{255, 255, 255, 42}},
 		}
-		for _, tc := range colors {
+		for _, tc := range palette {
 			t.Run(tc.key, func(t *testing.T) {
 				got, ok := ctx.ThemeColor(tc.key)
 				require.True(t, ok)
-				require.Equal(t, uicolor.RGBA(tc.want), got)
+				require.Equal(t, colors.RGBA(tc.want), got)
 			})
 		}
 
@@ -336,7 +336,7 @@ func TestContext_ThemeColor(t *testing.T) {
 		for _, tc := range shorts {
 			got, ok := ctx.ThemeColor(tc.key)
 			require.True(t, ok, tc.key)
-			require.Equal(t, uicolor.RGBA(tc.want), got, tc.key)
+			require.Equal(t, colors.RGBA(tc.want), got, tc.key)
 		}
 
 		_, ok := ctx.ThemeColor("nope")
@@ -362,16 +362,16 @@ func TestContext_ThemeColor(t *testing.T) {
 
 		reg := theme.NewRegistry()
 
-		for _, colors := range []string{
+		for _, palette := range []string{
 			`"foreground":"#010203","button.text":"#040506"`,
 			`"button.text":"#040506","foreground":"#010203"`,
 		} {
-			require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
+			require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+palette+`}}]}`)))
 			require.True(t, ctx.ApplyTheme(reg, "AliasOrder"))
 
 			got, ok := ctx.ThemeColor("button.text")
 			require.True(t, ok)
-			require.Equal(t, uicolor.RGBA([4]uint8{4, 5, 6, 255}), got)
+			require.Equal(t, colors.RGBA([4]uint8{4, 5, 6, 255}), got)
 		}
 	})
 
@@ -401,7 +401,7 @@ func TestContext_ThemeColor(t *testing.T) {
 		color, ok := ctx.ThemeColor("text")
 
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{7, 8, 9, 255}), color)
+		require.Equal(t, colors.RGBA([4]uint8{7, 8, 9, 255}), color)
 	})
 }
 
@@ -457,7 +457,7 @@ func TestContext_ThemeNum(t *testing.T) {
 	for _, tc := range cases {
 		got, ok := ctx.ThemeColor(tc.key)
 		require.True(t, ok, tc.key)
-		require.Equal(t, uicolor.RGBA(tc.want), got, tc.key)
+		require.Equal(t, colors.RGBA(tc.want), got, tc.key)
 	}
 
 	num, ok := ctx.ThemeNum("button.border.width")
@@ -487,11 +487,11 @@ func TestContext_ThemeNum(t *testing.T) {
 	t.Run("CustomThemeKeys", func(t *testing.T) {
 		c, ok := ctx.ThemeColor("muted.foreground")
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		require.Equal(t, colors.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
 
 		c, ok = ctx.ThemeColor("Muted.Foreground")
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		require.Equal(t, colors.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
 
 		num, ok := ctx.ThemeNum("bubble.radius")
 		require.True(t, ok)
@@ -713,7 +713,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		c, ok := ctx.ThemeColor("text")
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{1, 2, 3, 255}), c)
+		require.Equal(t, colors.RGBA([4]uint8{1, 2, 3, 255}), c)
 	})
 	t.Run("At", func(t *testing.T) {
 		ctx := NewContext(nil)
@@ -753,7 +753,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		c, ok := ctx.ThemeColor("region.background")
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{250, 250, 250, 255}), c)
+		require.Equal(t, colors.RGBA([4]uint8{250, 250, 250, 255}), c)
 
 		// the same name replaces the older theme
 		require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"REGA","colors":{"text":"#040506"}}]}`)))
@@ -765,7 +765,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		c, ok = ctx.ThemeColor("text")
 		require.True(t, ok)
-		require.Equal(t, uicolor.RGBA([4]uint8{230, 230, 230, 255}), c)
+		require.Equal(t, colors.RGBA([4]uint8{230, 230, 230, 255}), c)
 	})
 	t.Run("LoadJSON", func(t *testing.T) {
 		ctx := NewContext(nil)

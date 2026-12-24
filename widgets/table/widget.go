@@ -138,10 +138,10 @@ func (w *Table[T]) SetHeaders(titles []string) {
 	w.State.SetHeaders(headers)
 }
 
-// Draw aligns the header and visible cells to the same column boundaries.
-func (w *Table[T]) Draw(rd *rasm.Renderer) {
+// DrawTree aligns the header and visible cells to the same column boundaries.
+func (w *Table[T]) DrawTree(rd *rasm.Renderer) {
 	w.layout()
-	w.State.Draw(rd)
+	w.State.DrawTree(rd)
 }
 
 // Select silently selects a source index, clearing selection for hidden or missing rows.
@@ -367,7 +367,11 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 			}
 		}
 
-		rd.TextInPad(cell, title, rd.Theme.Text, c.Align, j == w.sortBy, rd.Pad())
+		caption := w.RowLabel(-1)
+
+		caption.Bold = j == w.sortBy
+		caption.Plain(cell, title, rd.Theme.Text, c.Align, rd.Pad())
+		rasm.DrawTree(caption, rd)
 	}
 }
 
@@ -377,7 +381,9 @@ func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [
 	record := w.Row(row)
 	for j, c := range w.columns {
 		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
-		rd.TextInPad(cell, c.Text(record), color, c.Align, false, rd.Pad())
+		caption := w.RowLabel(row)
+		caption.Plain(cell, c.Text(record), color, c.Align, rd.Pad())
+		rasm.DrawTree(caption, rd)
 	}
 }
 

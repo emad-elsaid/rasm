@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Canvas item types.
@@ -80,6 +81,7 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
+	caption *label.Label
 	rasm.Base
 	rasm.Background
 
@@ -92,6 +94,8 @@ type Canvas struct {
 func New(o Opt) *Canvas {
 	n := &Canvas{}
 	rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll)
+
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 
 	return n
@@ -282,11 +286,7 @@ func canvasTextSize(rd *rasm.Renderer, it *Item) float32 {
 }
 
 func canvasTextWidth(rd *rasm.Renderer, it *Item, size float32) float32 {
-	if w, ok := rd.TextResources().MeasureText(it.Family, it.TextFlags|int(rd.TextMode()), size, it.Text); ok {
-		return w
-	}
-
-	return float32(len(it.Text)) * size * 0.55
+	return label.FontWidth(rd, it.Family, it.TextFlags, size, it.Text)
 }
 
 func canvasAllDamaged(n *Canvas) bool {
@@ -584,7 +584,7 @@ func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32
 }
 
 // canvasItemDraw draws one item into the raster.
-func canvasItemDraw(rd *rasm.Renderer, ci *cItem, ox, oy float32) {
+func canvasItemDraw(rd *rasm.Renderer, caption *label.Label, ci *cItem, ox, oy float32) {
 	r := rd.R
 	it := &ci.it
 
@@ -623,7 +623,7 @@ func canvasItemDraw(rd *rasm.Renderer, ci *cItem, ox, oy float32) {
 	case ItemPolygon:
 		canvasPolygon(rd, it, ox, oy, lw)
 	case ItemText:
-		canvasText(rd, it, ox, oy)
+		canvasText(rd, caption, it, ox, oy)
 	case ItemEffect, ItemImage:
 		if b, ok := citemImageResolve(rd, ci, ox, oy); ok {
 			r.DrawImage(b[0], b[1], b[2], b[3], ci.img, nil, citemImageAlpha(it), 0)
@@ -762,7 +762,7 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	}
 }
 
-func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
+func canvasText(rd *rasm.Renderer, caption *label.Label, it *Item, ox, oy float32) {
 	p := it.Coords
 	if it.Text == "" || len(p) < 2 {
 		return
@@ -777,8 +777,8 @@ func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
 
 	x, y := textItemOrigin(it, p, ox, oy, size, tw)
 
-	rd.R.SetFont(it.Family, it.TextFlags|int(rd.TextMode()))
-	rd.R.DrawText(scalar.FloorF(x+0.5), scalar.FloorF(y+0.5), it.Text, size, it.canvasColor())
+	run := rd.TextResources().Layout(it.Family, it.TextFlags|int(rd.TextMode()), size, it.Text)
+	caption.PaintRun(rd, scalar.FloorF(x+0.5), scalar.FloorF(y+0.5), run, it.canvasColor())
 }
 
 func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.Rectangle) bool {
@@ -828,10 +828,10 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
 			rd.ClipPush(int(scalar.FloorF(ox+it.Clip[0])), int(scalar.FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
-			canvasItemDraw(rd, ci, ox, oy)
+			canvasItemDraw(rd, n.caption, ci, ox, oy)
 			rd.ClipPop()
 		} else {
-			canvasItemDraw(rd, ci, ox, oy)
+			canvasItemDraw(rd, n.caption, ci, ox, oy)
 		}
 	}
 
@@ -842,6 +842,12 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
 	for _, c := range n.Kids {
+		if c == &n.caption.Base {
+			n.caption.Fit(rd)
+
+			continue
+		}
+
 		if frame.Managed(c, rasm.GeomPlace) {
 			frame.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 		} else {

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -305,6 +306,9 @@ func walkGoFiles(t *testing.T, visit func(string)) {
 
 func TestFunctionLayout(t *testing.T) {
 	t.Chdir("../..")
+
+	names := make(map[string]string)
+
 	t.Run("NoNewCustomAdapters", func(t *testing.T) {
 		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
 		walkGoFiles(t, func(path string) {
@@ -312,6 +316,11 @@ func TestFunctionLayout(t *testing.T) {
 			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
 			require.NoError(t, err)
 			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
+			checkImportNames(t, files, file, names)
+
+			if strings.HasPrefix(filepath.ToSlash(path), "widgets/") && !strings.HasSuffix(path, "_test.go") {
+				checkTextOwnership(t, files, file)
+			}
 
 			for _, imp := range file.Imports {
 				pkg, err := strconv.Unquote(imp.Path.Value)
@@ -329,6 +338,79 @@ func TestFunctionLayout(t *testing.T) {
 		functionLayout(files, file, t.Errorf)
 		checkRectangles(t, files, file)
 	})
+}
+
+func packageNames(t *testing.T, names map[string]string, imports []*ast.ImportSpec) {
+	t.Helper()
+
+	var paths []string
+
+	for _, imp := range imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		require.NoError(t, err)
+
+		if names[path] == "" {
+			paths = append(paths, path)
+		}
+	}
+
+	if len(paths) == 0 {
+		return
+	}
+
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-e", "-f", "{{.ImportPath}}\t{{.Name}}", "--")
+
+	cmd.Args = append(cmd.Args, paths...)
+
+	out, err := cmd.Output()
+	require.NoError(t, err)
+
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if path, name, ok := strings.Cut(line, "\t"); ok {
+			names[path] = name
+		}
+	}
+}
+
+func checkImportNames(t *testing.T, files *token.FileSet, file *ast.File, names map[string]string) {
+	t.Helper()
+
+	if !slices.ContainsFunc(file.Imports, func(imp *ast.ImportSpec) bool {
+		return imp.Name != nil && imp.Name.Name != "_"
+	}) {
+		return
+	}
+
+	packageNames(t, names, file.Imports)
+
+	used := make(map[string]bool)
+
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		require.NoError(t, err)
+
+		if imp.Name == nil || imp.Name.Name == names[path] {
+			used[names[path]] = true
+		}
+	}
+
+	for _, imp := range file.Imports {
+		if imp.Name == nil || imp.Name.Name == "_" {
+			continue
+		}
+
+		path, err := strconv.Unquote(imp.Path.Value)
+		require.NoError(t, err)
+
+		name := names[path]
+		if name == "" || imp.Name.Name == "." || imp.Name.Name != name && !used[name] {
+			t.Errorf(
+				"%s: keep the declared name of %s; rename shadowing locals instead",
+				files.Position(imp.Pos()),
+				path,
+			)
+		}
+	}
 }
 
 func imagePrefix(file *ast.File) string {
@@ -409,6 +491,34 @@ func rectangleFields(body *ast.StructType) map[string]string {
 	}
 
 	return fields
+}
+
+func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
+	t.Helper()
+
+	switch file.Name.Name {
+	case "label", "text", "textarea", "richtext":
+		return
+	}
+
+	for node := range ast.Preorder(file) {
+		sel, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+
+		switch sel.Sel.Name {
+		case "TextWidth":
+			if types.ExprString(sel.X) == "label" {
+				continue
+			}
+		case "MeasureText", "DrawText", "DrawTextAt", "DrawPadded", "DrawTextRun":
+		default:
+			continue
+		}
+
+		t.Errorf("%s: compose a text widget instead of calling %s", files.Position(sel.Pos()), sel.Sel.Name)
+	}
 }
 
 func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {

@@ -8,27 +8,27 @@
 package wayland
 
 import (
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
-	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
+	primary_selection "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
 )
 
 // primaryDevice is the seat's primary selection device; offers are
 // server-created, so their ids are registered by hand.
 type primaryDevice struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h *hostState
 }
 
 // primaryOffer is one server-created wp_primary_selection_offer.
 type primaryOffer struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h    *hostState
 	dead bool
 }
 
 func (o *primaryOffer) Dispatch(opcode uint32, fd int, data []byte) {
 	if opcode == 0 { // offer(mime_type)
-		mime := wl.String(data[4:]) // the string is padded, the client trims
+		mime := client.String(data[4:]) // the string is padded, the client trims
 
 		o.h.post(func() { o.h.primaryAcceptMime(o, mime) })
 	}
@@ -50,7 +50,7 @@ func (o *primaryOffer) discard() {
 }
 
 // SetSelection is wp_primary_selection_device.set_selection (opcode 0).
-func (d *primaryDevice) SetSelection(source *primary.PrimarySelectionSource, serial uint32) error {
+func (d *primaryDevice) SetSelection(source *primary_selection.PrimarySelectionSource, serial uint32) error {
 	id := uint32(0)
 	if source != nil {
 		id = source.ID()
@@ -62,7 +62,7 @@ func (d *primaryDevice) SetSelection(source *primary.PrimarySelectionSource, ser
 func (d *primaryDevice) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {
 	case 0: // data_offer(new_id)
-		id := wl.Uint32(data[0:])
+		id := client.Uint32(data[0:])
 		o := &primaryOffer{h: d.h}
 		o.SetContext(d.Context())
 		o.SetID(id)
@@ -75,7 +75,7 @@ func (d *primaryDevice) Dispatch(opcode uint32, fd int, data []byte) {
 		d.h.post(func() { d.h.primaryAttachOffer(o) })
 
 	case 1: // selection(offer)
-		id := wl.Uint32(data[0:])
+		id := client.Uint32(data[0:])
 
 		var o *primaryOffer
 

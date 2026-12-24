@@ -65,6 +65,17 @@ func TestGridview_Measure(t *testing.T) {
 }
 
 func TestGridview_Wheel(t *testing.T) {
+	t.Run("shrink after scrolling", func(t *testing.T) {
+		ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		defer ctx.Free()
+
+		ctx.Wheel(100, 100, -1, 0)
+		require.Positive(t, g.Scroll)
+		SetGridViewItems(g, []GridItem{{Label: "last"}})
+		ctx.Layout()
+		require.Zero(t, g.Scroll)
+	})
+
 	t.Run("GridSelectionHitKeysWheel", func(t *testing.T) {
 		ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
 		require.Equal(t, 0, int(g.Value))
@@ -138,7 +149,7 @@ func TestGridview_Wheel(t *testing.T) {
 	})
 }
 
-func TestGridview_Draw(t *testing.T) {
+func TestGridview_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 220, 200)
 

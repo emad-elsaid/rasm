@@ -9,12 +9,21 @@ package wayland
 import (
 	"math"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
 
 func coordinate(n int) int32 {
 	return int32(min(max(n, math.MinInt32), math.MaxInt32))
+}
+
+func signedWord(data []byte) int32 {
+	v := client.Uint32(data)
+	if v > math.MaxInt32 {
+		return math.MinInt32 + int32(v&math.MaxInt32)
+	}
+
+	return int32(v)
 }
 
 // encode is the wire form of a request; args are uint32, int32 or string.
@@ -23,7 +32,7 @@ func encode(id, opcode uint32, args ...any) []byte {
 
 	u32 := func(v uint32) {
 		buf = append(buf, 0, 0, 0, 0)
-		wl.PutUint32(buf[len(buf)-4:], v)
+		client.PutUint32(buf[len(buf)-4:], v)
 	}
 	for _, a := range args {
 		switch v := a.(type) {
@@ -49,8 +58,8 @@ func encode(id, opcode uint32, args ...any) []byte {
 		return nil
 	}
 
-	wl.PutUint32(buf[0:], id)
-	wl.PutUint32(buf[4:], uint32(size)<<16|(opcode&0xffff))
+	client.PutUint32(buf[0:], id)
+	client.PutUint32(buf[4:], uint32(size)<<16|(opcode&0xffff))
 
 	return buf
 }
@@ -61,7 +70,7 @@ func encodeString(id, opcode uint32, s string) []byte {
 }
 
 // writeString sends the encoded request (and an optional fd, < 0 for none).
-func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
+func writeString(obj client.Proxy, opcode uint32, s string, fd int) error {
 	var oob []byte
 
 	if fd >= 0 {
@@ -77,7 +86,7 @@ func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
 }
 
 // writeArgs sends opcode zero with unpadded string lengths as required by Wayland.
-func writeArgs(obj wl.Proxy, args ...any) error {
+func writeArgs(obj client.Proxy, args ...any) error {
 	buf := encode(obj.ID(), 0, args...)
 	if buf == nil {
 		return unix.EMSGSIZE
@@ -87,7 +96,7 @@ func writeArgs(obj wl.Proxy, args ...any) error {
 }
 
 // writeIDs sends a request whose arguments are object ids or numbers.
-func writeIDs(obj wl.Proxy, opcode uint32, ids ...uint32) error {
+func writeIDs(obj client.Proxy, opcode uint32, ids ...uint32) error {
 	args := make([]any, len(ids))
 	for i, v := range ids {
 		args[i] = v

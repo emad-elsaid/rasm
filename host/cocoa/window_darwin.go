@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // Window owns an NSWindow and its layer-hosting content view on the main thread.
@@ -622,12 +623,12 @@ func (w *Window) stopDisplayLink() {
 	w.link = displayLink{}
 }
 
-func (w *Window) editor() *rasm.TextEdit {
+func (w *Window) editor() *text.Editor {
 	if !w.ctx.IME.TextFocus() {
 		return nil
 	}
 
-	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *rasm.TextEdit }); ok {
+	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *text.Editor }); ok {
 		return e.ActiveEdit()
 	}
 

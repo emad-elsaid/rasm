@@ -187,10 +187,8 @@ cached textures. A zero key forces a new upload.
 Lines use 1px quads because the sink carries no width. Points use fans with
 12 to 64 sides. The CPU converts NV12 images. `Sink.Mesh` supplies textured meshes.
 
-With the default `gpu.TextSnap` mode, WebGL uploads text masks from Go.
-With zero text-mode flags, Canvas2D rasterizes whole strings. Its glyphs can
-differ from the software raster's output. If Canvas2D initialization fails,
-the text callback is unavailable. Software remains the pixel reference.
+WebGL uploads text masks from Go in every text mode. The same font metrics
+control painting, line breaks, and caret placement.
 
 ## Native GL presenter: decision 100 {#decision-100}
 

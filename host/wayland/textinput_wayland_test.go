@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
@@ -273,7 +273,7 @@ func TestContextImeApplier_Update(t *testing.T) {
 
 func u32(v uint32) []byte {
 	b := make([]byte, 4)
-	wl.PutUint32(b, v)
+	client.PutUint32(b, v)
 
 	return b
 }
@@ -288,8 +288,8 @@ func tiCommit(text string) []byte {
 
 func tiDelete(before, after uint32) []byte {
 	buf := make([]byte, 8)
-	wl.PutUint32(buf[0:], before)
-	wl.PutUint32(buf[4:], after)
+	client.PutUint32(buf[0:], before)
+	client.PutUint32(buf[4:], after)
 
 	return buf
 }
@@ -299,7 +299,7 @@ func tiDelete(before, after uint32) []byte {
 // type-asserted it and panicked).
 func TestTextInputProxy_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
-	win := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
+	win := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &client.Surface{}}
 	win.surface.SetID(5)
 
 	h.windows = []*Window{win}

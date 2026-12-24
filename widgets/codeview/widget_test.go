@@ -34,7 +34,7 @@ func TestCodeview_SetSource(t *testing.T) {
 	require.Equal(t, source, s.Clipboard())
 }
 
-func TestCodeview_Draw(t *testing.T) {
+func TestCodeview_DrawTree(t *testing.T) {
 	const source = "package main\nvar msg = \"hello\""
 
 	plain := New(source, Opt{Language: "unknown"})

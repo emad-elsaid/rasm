@@ -20,18 +20,18 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
-	dropdownw "github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
-	progressw "github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	scrollw "github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
-	sliderw "github.com/emad-elsaid/rasm/widgets/slider"
-	swatchw "github.com/emad-elsaid/rasm/widgets/swatch"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
@@ -102,24 +102,24 @@ func buildUI() demoscene.Scene {
 	dec := decorator.New(true, decorator.Opt{Opt: fixed})
 	leafRow := row.New(row.Opt{}, btn, cb, tg, dec)
 
-	progress := progressw.New(0.6, progressw.Opt{Text: "60%"})
+	progressWidget := progress.New(0.6, progress.Opt{Text: "60%"})
 
 	num := number.New("", 42, number.Opt{Opt: fixed, Min: new(0.0), Max: new(100.0)})
-	slider := sliderw.New("", 0.4, sliderw.Opt{Opt: fixed})
+	sliderWidget := slider.New("", 0.4, slider.Opt{Opt: fixed})
 	text := text.New("", "Type here", text.Opt{Opt: fixed})
-	dropdown := dropdownw.New("", []string{"Choice"}, "Choice", dropdownw.Opt{
+	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{
 		Opt: fixed,
 	})
-	valueRow := row.New(row.Opt{}, num, slider, text, dropdown)
+	valueRow := row.New(row.Opt{}, num, sliderWidget, text, dropdownWidget)
 
-	swatch := swatchw.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatchw.Opt{Opt: fixed})
-	swatchRow := row.New(row.Opt{}, swatch)
+	swatchWidget := swatch.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{Opt: fixed})
+	swatchRow := row.New(row.Opt{}, swatchWidget)
 
 	firstPanel := panel.New("First Panel", panel.Opt{}, label.New("A label in the first panel", label.Opt{}),
 		tabs,
 		scroll,
 		leafRow,
-		progress,
+		progressWidget,
 		valueRow,
 		swatchRow,
 	)
@@ -141,34 +141,34 @@ func buildUI() demoscene.Scene {
 		Check:     cb,
 		Toggle:    tg,
 		Decorator: dec,
-		Progress:  progress,
+		Progress:  progressWidget,
 		Number:    num,
-		Slider:    slider,
+		Slider:    sliderWidget,
 		Text:      text,
-		Dropdown:  dropdown,
-		Swatch:    swatch,
+		Dropdown:  dropdownWidget,
+		Swatch:    swatchWidget,
 		Collapsed: collapsed,
 		Scrollbar: sb,
 	}
 }
 
-func buildTabs() *tabsw.Tabs {
+func buildTabs() *tabs.Tabs {
 	pageA := column.New(column.Opt{}, label.New("page A content", label.Opt{}))
 	pageB := column.New(column.Opt{}, label.New("page B content", label.Opt{}))
 
-	return tabsw.New([]tabsw.Tab{
+	return tabs.New([]tabs.Tab{
 		{Title: "Tab A", Page: pageA},
 		{Title: "Tab B", Page: pageB},
-	}, tabsw.Opt{})
+	}, tabs.Opt{})
 }
 
-func buildScroll() *scrollw.Scroll {
+func buildScroll() *scroll.Scroll {
 	rows := column.New(column.Opt{})
 	for i := range 6 {
 		rows.Add(label.New(fmt.Sprintf("scroll row %d", i+1), label.Opt{}))
 	}
 
-	return scrollw.New(rows, scrollw.Opt{Rows: new(3.0)})
+	return scroll.New(rows, scroll.Opt{Rows: new(3.0)})
 }
 
 func printLayout(scene demoscene.Scene) {

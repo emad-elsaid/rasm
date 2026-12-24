@@ -10,7 +10,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,8 +34,8 @@ func TestEncodeString(t *testing.T) {
 func TestEncode(t *testing.T) {
 	buf := encode(3, 5, uint32(7), int32(-1), "abc")
 	require.Len(t, buf, 8+4+4+4+4)
-	require.Equal(t, len(buf)<<16|5, int(wl.Uint32(buf[4:])))
-	require.Equal(t, uint32(0xffffffff), wl.Uint32(buf[12:]))
-	require.Equal(t, uint32(4), wl.Uint32(buf[16:]))
+	require.Equal(t, len(buf)<<16|5, int(client.Uint32(buf[4:])))
+	require.Equal(t, uint32(0xffffffff), client.Uint32(buf[12:]))
+	require.Equal(t, uint32(4), client.Uint32(buf[16:]))
 	require.Equal(t, "abc", string(buf[20:23]))
 }

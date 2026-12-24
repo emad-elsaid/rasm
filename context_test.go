@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/text"
+
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -77,7 +79,7 @@ func TestContextInput_Forget(t *testing.T) {
 	node := field.BaseWidget()
 
 	node.Parent = parent
-	field.Edit = &TextEdit{}
+	field.Edit = &text.Editor{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
 
@@ -361,7 +363,7 @@ func TestContext_Free(t *testing.T) {
 
 		src := cache.source("nowhere.png")
 		require.NotNil(t, src)
-		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4))
+		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 		require.NotEmpty(t, src.waiters)
 
 		player := &TimedImage{}
@@ -467,7 +469,7 @@ func TestContext_EndEdit(t *testing.T) {
 	root.Add(n)
 
 	ctx.Focus = &n.Base
-	n.Edit = &TextEdit{}
+	n.Edit = &text.Editor{}
 
 	ctx.EndEdit(false)
 	require.Nil(t, ctx.Focus)

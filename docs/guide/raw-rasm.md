@@ -307,7 +307,7 @@ w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
 rd.Control(&w).Button(rect, 0, rasm.CnrAll)
-rd.TextIn(rect, "Button", th.Text, rasm.AlignCenter, false)
+rasm.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
 ```
 
 A renderer draws only between `BeginFrame` and `EndFrame`. Outside a frame,

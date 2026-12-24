@@ -1124,23 +1124,12 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	depth, ind := t.depth[row], treeIndent(w)
 
 	if t.guides {
-		line := colors.RGBAAlpha(rd.Theme.Text, 0.2) // Use the text color at 20 percent opacity.
-		for d := range depth {
-			rd.FillF(float32(r.Min.X+d*ind)+float32(ind)*0.5, float32(r.Min.Y), 1, float32(r.Dy()), line)
-		}
+		drawGuides(rd, r, depth, ind)
 	}
 
 	ax := r.Min.X + depth*ind
-	if len(it.kids) != 0 && t.rowIcon == nil {
-		rd.DisclosureArrow(it, it.Expanded, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, color, 1, 0)
-	} else if len(it.kids) != 0 {
-		icon := icons.RightArrow()
-		if it.Expanded {
-			icon = icons.DownArrowHlt()
-		}
-
-		treeRowMark(rd, w, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
-			float32(r.Min.Y)+float32(r.Dy())*0.5, color, 1)
+	if len(it.kids) != 0 {
+		w.drawDisclosure(rd, it, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, color)
 	}
 
 	right := r.Max.X
@@ -1157,6 +1146,8 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	lr := image.Rectangle{Min: image.Pt(lrX, r.Min.Y), Max: image.Pt(xs[1], r.Max.Y)}
+	caption := w.RowLabel(row)
+
 	if t.rowIcon != nil {
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
@@ -1167,19 +1158,43 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 			tr.Min.X = rasm.TextLabelX(lr)
 		}
 
-		rd.TextIn(tr, it.Label(), color, rasm.AlignLeft, false)
+		caption.Plain(tr, it.Label(), color, rasm.AlignLeft, rd.Pad())
 	} else {
-		rd.TextIcon(lr, it.Label(), it.Icon, color, rasm.AlignLeft, w.Enabled())
+		caption.Present(lr, it.Label(), it.Icon, color, rasm.AlignLeft)
 	}
+
+	rasm.DrawTree(caption, rd)
 
 	left := xs[1]
 	for i, end := range xs[2 : 2+min(ncols-1, len(it.Values))] {
-		rd.TextIn(rasm.Pixels(left, r.Min.Y, end-left, r.Dy()), it.Values[i], color, rasm.AlignLeft, false)
+		caption.Paint(rd, rasm.Pixels(left, r.Min.Y, end-left, r.Dy()), it.Values[i], color, rasm.AlignLeft, rd.Pad())
 
 		left = end
 	}
 
 	w.drawRowToggles(rd, it, r)
+}
+
+func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, color [4]uint8) {
+	if w.data.rowIcon == nil {
+		rd.DisclosureArrow(it, it.Expanded, x, y, color, 1, 0)
+
+		return
+	}
+
+	icon := icons.RightArrow()
+	if it.Expanded {
+		icon = icons.DownArrowHlt()
+	}
+
+	treeRowMark(rd, w, it, RowIconDisclosure, icon, x, y, color, 1)
+}
+
+func drawGuides(rd *rasm.Renderer, r image.Rectangle, depth, ind int) {
+	line := colors.RGBAAlpha(rd.Theme.Text, 0.2)
+	for d := range depth {
+		rd.FillF(float32(r.Min.X+d*ind)+float32(ind)*0.5, float32(r.Min.Y), 1, float32(r.Dy()), line)
+	}
 }
 
 func (w *Tree) openSelected(open bool) {

@@ -23,7 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
@@ -519,14 +519,14 @@ func liveScene() *rasm.Base {
 	body := panel.Body
 
 	for range 3 {
-		row := roww.New(roww.Opt{}).BaseWidget()
+		line := row.New(row.Opt{}).BaseWidget()
 		m := progress.New(0, progress.Opt{})
 
 		m.Factor = 0.7
 		m.Text = "70%"
 		m.Weight = 0
-		row.Add(m)
-		body.Add(row)
+		line.Add(m)
+		body.Add(line)
 	}
 
 	root.Add(panel)

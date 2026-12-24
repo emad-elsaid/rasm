@@ -6,6 +6,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -114,7 +115,7 @@ func TestIME_Event(t *testing.T) {
 
 	t.Run("ImeRejectsNumberAndMasked", func(t *testing.T) {
 		ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
-		rasm.BeginEdit(num, "1", true)
+		num.BeginEdit(num, "1", true)
 		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 
 		st, changed := ctx.IME.State()
@@ -189,6 +190,40 @@ func TestIME_Commit(t *testing.T) {
 }
 
 func TestIME_DeleteSurrounding(t *testing.T) {
+	t.Run("focus changes during live deletion", func(t *testing.T) {
+		next := text.New("", "safe", text.Opt{})
+		ctx, field, _ := imeRig(t, text.New("", "abc", text.Opt{
+			Live: true, OnChange: func(string) { next.Activate() },
+		}))
+		ctx.Root.Add(next)
+		ctx.FocusNode(field)
+		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
+		require.Equal(t, "a", field.Text)
+		require.Same(t, &next.Base, ctx.Focus)
+		require.Equal(t, "safe", next.Edit.Text)
+	})
+
+	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
+		t.Run(cluster, func(t *testing.T) {
+			value := "a" + cluster + "b"
+			ctx, n, _ := imeRig(t, text.New("", value, text.Opt{}))
+			ctx.FocusNode(n)
+
+			n.Edit.Caret = 1 + len(cluster)
+			require.False(t, ctx.IME.DeleteSurrounding(len(cluster)-1, 0))
+			require.Equal(t, value, n.Edit.Text)
+			require.True(t, ctx.IME.DeleteSurrounding(len(cluster), 0))
+			require.Equal(t, "ab", n.Edit.Text)
+			ctx.Key("", "z", input.Ctrl)
+			require.Equal(t, value, n.Edit.Text)
+
+			n.Edit.Caret = 1
+
+			require.True(t, ctx.IME.DeleteSurrounding(0, len(cluster)))
+			require.Equal(t, "ab", n.Edit.Text)
+		})
+	}
+
 	t.Run("ImeDeleteSurroundingTextField", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, text.New("", "abcdef", text.Opt{}))
 		ctx.FocusNode(n)
@@ -200,6 +235,8 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", n.Edit.Text, "two bytes before, one after")
 		require.Equal(t, 2, n.Edit.Caret)
+		ctx.Key("", "z", input.Ctrl)
+		require.Equal(t, "abcdef", n.Edit.Text)
 
 		// the window is clamped to rune starts: no half rune is deleted
 		ctx, n, _ = imeRig(t, text.New("", "aあい", text.Opt{}))
@@ -230,6 +267,6 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 
 func TestIME_TextFocus(t *testing.T) {
 	ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
-	rasm.BeginEdit(num, "1", true)
+	num.BeginEdit(num, "1", true)
 	require.False(t, ctx.IME.TextFocus())
 }

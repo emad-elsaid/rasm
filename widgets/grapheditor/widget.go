@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 type part int
@@ -24,6 +25,7 @@ const (
 
 // GraphEditor edits one curve with an independent time/value viewport.
 type GraphEditor struct {
+	caption *label.Label
 	rasm.Base
 	opt            Opt
 	keys           []Keyframe
@@ -40,6 +42,8 @@ type GraphEditor struct {
 func New(opt Opt) *GraphEditor {
 	w := &GraphEditor{opt: opt, selected: -1, hi: Point{Time: 1, Value: 1}}
 	rasm.InitBase(w)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.HeightUnits = 10
 
@@ -226,8 +230,13 @@ func (w *GraphEditor) Wheel(e *input.Event) int {
 	return 1
 }
 
-// Draw paints labeled axes, cubic segments, tangent arms and keyframes.
-func (w *GraphEditor) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *GraphEditor) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree paints labeled axes, cubic segments, tangent arms and keyframes.
+func (w *GraphEditor) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
 
@@ -360,14 +369,14 @@ func (w *GraphEditor) grid(rd *rasm.Renderer) {
 		rd.FillF(px, float32(y), 1, float32(height), line)
 
 		box := rasm.Pixels(int(px)-2*u, int(y+height), 4*u, u)
-		rd.TextInPad(box, label, rd.Theme.Text, rasm.AlignCenter, false, 0)
+		w.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignCenter, 0)
 	})
 	ticks(w.lo.Value, w.hi.Value, int(height)/(2*u), func(v float64, label string) {
 		_, py := w.Position(Point{Value: v})
 		rd.FillF(float32(x), py, float32(width), 1, line)
 
 		box := rasm.Pixels(w.X, int(py)-u/2, int(x)-w.X, u)
-		rd.TextInPad(box, label, rd.Theme.Text, rasm.AlignRight, false, u/4)
+		w.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignRight, u/4)
 	})
 }
 

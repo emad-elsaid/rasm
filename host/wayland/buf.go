@@ -10,13 +10,13 @@ import (
 	"fmt"
 	"unsafe"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
 
 // Buf holds a wl_shm buffer and its memory mapping.
 type Buf struct {
-	buffer *wl.Buffer
+	buffer *client.Buffer
 	data   []byte
 	w, h   int
 	busy   bool

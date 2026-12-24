@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	uiinput "github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -231,7 +231,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		ctx.ContextMenu(check.X+5, check.Y+5, 0)
 
 		require.Nil(t, ctx.Grab)
-		ctx.ContextMenu(check.X+5, check.Y+5, uiinput.Ctrl)
+		ctx.ContextMenu(check.X+5, check.Y+5, input.Ctrl)
 		require.Same(t, &editor.Base, ctx.Grab)
 	})
 
@@ -405,10 +405,10 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 	so, _ := n.Socket(true, 0)
 	require.Equal(t, "0.600", so.Value)
 
-	// uiinput.Ctrl quantizes the float to 0.1.
+	// Ctrl quantizes the float to 0.1.
 	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+17, ay, uiinput.Ctrl)
-	ctx.Release(ax+17, ay, uiinput.Ctrl)
+	ctx.Motion(ax+17, ay, input.Ctrl)
+	ctx.Release(ax+17, ay, input.Ctrl)
 
 	so, _ = n.Socket(true, 0)
 	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
@@ -523,23 +523,23 @@ func TestNodeEditor_Press(t *testing.T) {
 		require.Same(t, n2, editor.node(1))
 		require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor)) // remapped
 
-		// uiinput.Shift adds to the selection; the new node becomes active.
+		// Shift adds to the selection; the new node becomes active.
 		c2x, c2y := nodeCenter(editor, n2)
-		ctx.Press(c2x, c2y, uiinput.Shift)
-		ctx.Release(c2x, c2y, uiinput.Shift)
+		ctx.Press(c2x, c2y, input.Shift)
+		ctx.Release(c2x, c2y, input.Shift)
 		require.True(t, n1.IsSelected())
 		require.True(t, n2.IsSelected())
 		require.True(t, n2.Active())
 		require.False(t, n1.Active())
 
-		// A selects all, uiinput.Alt+A deselects all.
+		// A selects all, Alt+A deselects all.
 		ctx.Key("", "a", 0)
 
 		for _, kid := range editor.nodes {
 			require.True(t, kid.IsSelected())
 		}
 
-		ctx.Key("", "a", uiinput.Alt)
+		ctx.Key("", "a", input.Alt)
 
 		for _, kid := range editor.nodes {
 			require.False(t, kid.IsSelected())
@@ -662,23 +662,23 @@ func TestCutLinks(t *testing.T) {
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
 	// Ctrl+right drag cuts through the link.
-	ctx.ContextMenu(midX, midY-30, uiinput.Ctrl)
+	ctx.ContextMenu(midX, midY-30, input.Ctrl)
 
 	for i := range 260 {
-		ctx.Motion(midX+i%2, midY-25, uiinput.Ctrl)
+		ctx.Motion(midX+i%2, midY-25, input.Ctrl)
 	}
 
-	ctx.Motion(midX, midY-10, uiinput.Ctrl)
-	ctx.Motion(midX, midY+20, uiinput.Ctrl)
-	ctx.Button(midX, midY+20, 3, true, uiinput.Ctrl)
+	ctx.Motion(midX, midY-10, input.Ctrl)
+	ctx.Motion(midX, midY+20, input.Ctrl)
+	ctx.Button(midX, midY+20, 3, true, input.Ctrl)
 	require.Empty(t, linksGet(editor))
 
 	// a stroke that misses leaves the link.
 	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
-	ctx.ContextMenu(midX, midY-70, uiinput.Ctrl)
-	ctx.Motion(midX, midY-60, uiinput.Ctrl)
-	ctx.Motion(midX, midY-50, uiinput.Ctrl)
-	ctx.Button(midX, midY-50, 3, true, uiinput.Ctrl)
+	ctx.ContextMenu(midX, midY-70, input.Ctrl)
+	ctx.Motion(midX, midY-60, input.Ctrl)
+	ctx.Motion(midX, midY-50, input.Ctrl)
+	ctx.Button(midX, midY-50, 3, true, input.Ctrl)
 	require.Len(t, linksGet(editor), 1)
 }
 
@@ -718,9 +718,9 @@ func TestZoomAt(t *testing.T) {
 
 	// a pinch magnifies, a rotate is ignored.
 	editor.SetZoom(1)
-	require.Equal(t, 1, editorGesture(editor, &uiinput.Event{X: 200, Y: 150}, gestureMagnify, 0.25))
+	require.Equal(t, 1, editorGesture(editor, &input.Event{X: 200, Y: 150}, gestureMagnify, 0.25))
 	require.InDelta(t, 1.25, editor.Zoom(), 1e-4)
-	require.Equal(t, 0, editorGesture(editor, &uiinput.Event{X: 200, Y: 150}, 2, -15))
+	require.Equal(t, 0, editorGesture(editor, &input.Event{X: 200, Y: 150}, 2, -15))
 }
 
 func TestSocketAt(t *testing.T) {
@@ -1103,7 +1103,7 @@ func TestNodeEditor_Pan(t *testing.T) {
 
 	x, y := check.X+10, check.Y+10
 	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
-	ctx.Motion(x+40, y+25, uiinput.Button2)
+	ctx.Motion(x+40, y+25, input.Button2)
 	ctx.Button(x+40, y+25, 2, true, 0)
 
 	_, drawErr = ctx.Render(r, 700, 500, false)

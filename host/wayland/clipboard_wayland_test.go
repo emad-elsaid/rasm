@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
 
 func TestWindow_ClipGet(t *testing.T) {
-	h := &hostState{source: &wl.DataSource{}, clipText: "日本"}
+	h := &hostState{source: &client.DataSource{}, clipText: "日本"}
 	a, b := &Window{host: h}, &Window{host: h}
 	a.SetClipboardBudget(5)
 	b.SetClipboardBudget(6)
@@ -41,7 +41,7 @@ func TestWindow_ClipImage(t *testing.T) {
 
 	defer func() { _ = listener.Close() }()
 
-	display, err := wl.Connect(path)
+	display, err := client.Connect(path)
 	require.NoError(t, err)
 
 	defer func() { _ = display.Context().Close() }()
@@ -53,7 +53,7 @@ func TestWindow_ClipImage(t *testing.T) {
 
 	require.NoError(t, conn.SetDeadline(time.Now().Add(time.Second)))
 
-	offer := wl.NewDataOffer(display.Context())
+	offer := client.NewDataOffer(display.Context())
 	host := &hostState{offer: offer}
 	win := &Window{host: host}
 	host.acceptMime(offer, "text/plain")

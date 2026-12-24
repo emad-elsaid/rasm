@@ -390,14 +390,6 @@ func ExampleContext() {
 	// Output: hello
 }
 
-func ExampleTextEdit_SelectWord() {
-	edit := rasm.NewTextEdit("one two", false)
-	edit.SelectWord(5)
-	fmt.Println(edit.Text[edit.Anchor:edit.Caret])
-
-	// Output: two
-}
-
 func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
 	t.Helper()
 
@@ -869,7 +861,7 @@ func sampleViews() []rasm.Widget {
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
 		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
-			rd.TextIn(r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
+			rasm.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}}),
 		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
 		waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{}),

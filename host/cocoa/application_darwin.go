@@ -60,7 +60,7 @@ func str(s string) objc.ID {
 	return send(class("NSString"), "stringWithUTF8String:", s)
 }
 
-func text(id objc.ID) string {
+func goString(id objc.ID) string {
 	if id == 0 {
 		return ""
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
-	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
@@ -49,11 +49,11 @@ func fixedRow(children ...rasm.Widget) rasm.Widget {
 		}
 	}
 
-	return roww.New(roww.Opt{Spacing: new(8)}, children...)
+	return row.New(row.Opt{Spacing: new(8)}, children...)
 }
 
 func drow(children ...rasm.Widget) rasm.Widget {
-	return roww.New(roww.Opt{Spacing: new(8)}, children...)
+	return row.New(row.Opt{Spacing: new(8)}, children...)
 }
 
 func featureChips() rasm.Widget {

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 )
 
@@ -19,7 +20,7 @@ import (
 type Sidebar struct {
 	rasm.Base
 	rasm.Selection
-	rotCache map[rotKey]*rotEntry
+	caption *label.Label
 }
 
 // New groups panels by category and selects the initial tab.
@@ -50,20 +51,6 @@ func (*Sidebar) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive, Caps: rasm.CapCurrent}
 }
 
-type rotKey struct {
-	text, family string
-	flags        int
-	size         float32
-	rgb          uint32
-}
-
-type rotEntry struct {
-	gen    *gpu.TextGeneration
-	img    *gpu.Pixmap
-	ox     int
-	ascent int
-}
-
 // -- sidebar region ---------------------------------------------------
 
 // sidebarCategories collects child categories in order.
@@ -73,6 +60,10 @@ func sidebarCategories(n *Sidebar) []string {
 	seen := make(map[string]bool)
 
 	for _, c := range n.Kids {
+		if n.caption != nil && c == &n.caption.Base {
+			continue
+		}
+
 		cat := sidebarCategory(c)
 		if !seen[cat] {
 			seen[cat] = true
@@ -120,6 +111,10 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
 	w, h := float32(0), my
 
 	for _, c := range n.Kids {
+		if n.caption != nil && c == &n.caption.Base {
+			continue
+		}
+
 		if inSidebarActive(c, active) {
 			cw, ch := rasm.Natural(c, rd)
 
@@ -134,6 +129,12 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange stacks active panels and hides those in other categories.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
+	if n.caption == nil {
+		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	}
+
+	n.caption.Fit(rd)
+
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
 	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
@@ -144,6 +145,10 @@ func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	y := r.Ymin + my
 
 	for _, c := range n.Kids {
+		if n.caption != nil && c == &n.caption.Base {
+			continue
+		}
+
 		shown := inSidebarActive(c, active)
 		c.SetLayoutVisible(shown)
 
@@ -174,7 +179,7 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]image.Rectangle, []string
 
 	rects := make([]image.Rectangle, len(cats))
 	for i, cat := range cats {
-		tw := int(scalar.FloorF(rd.TextWidth(cat, false) + 0.5))
+		tw := int(scalar.FloorF(label.TextWidth(rd, cat) + 0.5))
 
 		rects[i] = image.Rectangle{
 			Min: image.Pt(xmax-scalar.IRound(sidebarTabsW(rd, n)), y),
@@ -205,6 +210,10 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 	}
 
 	for _, v := range slices.Backward(n.Kids) {
+		if n.caption != nil && v == &n.caption.Base {
+			continue
+		}
+
 		if f := rasm.Hit(v, x, y); f != nil {
 			return f
 		}
@@ -300,8 +309,8 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		black := [4]uint8{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
-		n.textRotated(rd, bx-1, by, cats[i], black)
-		n.textRotated(rd, bx, by, cats[i], style.Text)
+		n.caption.PaintRotated(rd, bx-1, by, cats[i], black)
+		n.caption.PaintRotated(rd, bx, by, cats[i], style.Text)
 	}
 }
 
@@ -321,54 +330,4 @@ func regionOverlaps(n *rasm.Base) bool {
 	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(*rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)
-}
-
-// textRotated draws text a quarter turn clockwise.
-func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
-	key := rotKey{
-		text:   s,
-		family: rd.FontFamily(),
-		size:   rd.FontSize(),
-		flags:  int(rd.TextMode() &^ gpu.TextLCD),
-		rgb:    uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2]),
-	}
-	gen := rd.TextResources().TextGeneration()
-
-	e := n.rotCache[key]
-	if e == nil || e.gen != gen {
-		run, _ := rd.TextResources().PrepareText(key.family, key.flags, key.size, key.text)
-		mask, mw, mh, ox, ascent, ok := run.Mask()
-
-		if !ok {
-			return
-		}
-
-		img := &gpu.Pixmap{
-			W: mh, H: mw, Format: gpu.PixmapARGB,
-			PX: make([]uint32, mh*mw),
-		}
-		rgb := key.rgb
-
-		for my := range mh {
-			for mx := range mw {
-				m := uint32(mask[my*mw+mx])
-
-				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
-					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
-			}
-		}
-
-		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
-
-		if n.rotCache == nil || len(n.rotCache) >= 64 {
-			n.rotCache = make(map[rotKey]*rotEntry)
-		}
-
-		n.rotCache[key] = e
-	}
-
-	w, h := float32(e.img.W), float32(e.img.H)
-	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - w
-	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
-	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }

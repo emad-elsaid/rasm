@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/text"
+
 // Component is a reusable widget part initialized by its owning constructor.
 type Component interface{ attachTo(*Base) }
 
@@ -28,24 +30,16 @@ func htmlMode(n *Base) bool {
 	return ok && c.HTMLMode()
 }
 
-func activeEdit(n *Base) *TextEdit {
-	if c, ok := n.owner().(interface{ ActiveEdit() *TextEdit }); ok {
+func activeEdit(n *Base) *text.Editor {
+	if c, ok := n.owner().(interface{ ActiveEdit() *text.Editor }); ok {
 		return c.ActiveEdit()
 	}
 
 	return nil
 }
 
-func nodeEditing(n *Base) *Editing {
-	if c, ok := n.owner().(interface{ editingState() *Editing }); ok {
-		return c.editingState()
-	}
-
-	return nil
-}
-
 func clearEdit(n *Base) {
-	if editor := nodeEditing(n); editor != nil {
-		editor.Edit = nil
+	if editor, ok := n.owner().(interface{ ClearEdit() }); ok {
+		editor.ClearEdit()
 	}
 }

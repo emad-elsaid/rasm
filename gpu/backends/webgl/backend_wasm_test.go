@@ -9,8 +9,49 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/goregular"
 )
+
+func TestBackend_DrawText(t *testing.T) {
+	var pixels []byte
+
+	noop := js.FuncOf(func(js.Value, []js.Value) any { return nil })
+
+	defer noop.Release()
+
+	upload := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		pixels = make([]byte, args[3].Int()*args[4].Int()*4)
+		js.CopyBytesToGo(pixels, args[8])
+
+		return nil
+	})
+
+	defer upload.Release()
+
+	b := &Backend{maxTexDim: 512, texts: frame.NewCache[frame.TextKey, *textEntry](4)}
+
+	b.gl = js.ValueOf(map[string]any{
+		"createTexture": noop, "bindTexture": noop, "texParameteri": noop, "pixelStorei": noop, "texImage2D": upload,
+	})
+	b.initSink()
+
+	r := gpu.NewRaster(180, 60)
+	r.AttachSink(b.Sink())
+	require.NoError(t, r.TextResources().AddFont("Custom", 0, goregular.TTF))
+	r.SetFont("Custom", 0)
+	b.batch.Begin(180, 60)
+
+	line := r.TextResources().Layout("Custom", 0, 22, "Width")
+	width, ok := r.MeasureText("Custom", 0, 22, "Width")
+	require.True(t, ok)
+	require.InDelta(t, line.Width(), width, 0)
+
+	r.DrawText(5, 32, "Width", 22, [4]float32{1, 1, 1, 1})
+	require.NotEmpty(t, pixels)
+	require.Equal(t, frame.TextRGBA(line), pixels)
+}
 
 func TestProbeWebGL(t *testing.T) {
 	released := 0

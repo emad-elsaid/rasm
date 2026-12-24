@@ -11,11 +11,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
+	caption *label.Label
 	rasm.Base
 	lines   []line
 	matches []int
@@ -31,6 +33,8 @@ func New(o Opt) *LogView {
 
 	w.view.Init(o.Rows)
 	rasm.InitBase(w)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	return w
@@ -128,11 +132,16 @@ func (w *LogView) Wheel(e *input.Event) int {
 	return moved
 }
 
-// Draw paints only records intersecting the viewport.
-func (w *LogView) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *LogView) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree paints only records intersecting the viewport.
+func (w *LogView) DrawTree(rd *rasm.Renderer) {
 	w.position(rd)
 	w.view.DrawRows(&w.Base, rd, w.Len(), func(i, y int) {
-		w.lines[w.matches[i]].draw(rd, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+		w.lines[w.matches[i]].draw(rd, w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
 	})
 }
 
@@ -238,7 +247,7 @@ func (s *span) apply(params string) {
 	}
 }
 
-func (l line) draw(rd *rasm.Renderer, r image.Rectangle) {
+func (l line) draw(rd *rasm.Renderer, caption *label.Label, r image.Rectangle) {
 	style := span{}
 
 	for i := 0; i <= len(l.spans) && r.Dx() > 0; i++ {
@@ -253,10 +262,12 @@ func (l line) draw(rd *rasm.Renderer, r image.Rectangle) {
 		}
 
 		text := l.text[style.start:end]
-		rd.TextInPad(r, text, color, rasm.AlignLeft, style.bold, 0)
+
+		caption.Bold = style.bold
+		caption.Paint(rd, r, text, color, rasm.AlignLeft, 0)
 
 		if i < len(l.spans) {
-			r.Min.X += scalar.IRound(rd.TextWidth(text, style.bold))
+			r.Min.X += scalar.IRound(caption.Width(rd, text))
 
 			style = l.spans[i]
 		}

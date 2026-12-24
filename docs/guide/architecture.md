@@ -184,7 +184,7 @@ undo during input and notifies listeners when the value changes.
 
 Each context owns a `textInteraction` that coordinates editor focus, menus,
 selection controls, and input method editor state. Clipboard operations use the current host
-with a shared in-process fallback. Widgets and hosts use the `Context` API.
+with a fallback in each context. Widgets and hosts use the `Context` API.
 
 Hosts send contacts to `Context.Touch`. Tap an editor to place the caret or
 press and hold to select a word. The text subsystem draws handles over the widget tree
@@ -198,9 +198,9 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `rasm.Editing` and `TextEdit.Draw`. Custom layouts
+Single-line fields use `widgets/text.Editing` and `widgets/text.DrawEdit`. Custom layouts
 implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
-endpoints with `rasm.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
+endpoints with `text.Composition.SetCaret` and `text.Composition.SetAnchor` in window pixels.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
 text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
@@ -269,7 +269,7 @@ names a leaf widget type.
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
   `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
   `FormatNumber`, `Snap`.
-- **Editing**: `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`, `RecordUndoPair`.
+- **Editing**: `Editing.BeginEdit`, `Editing.EditKey`, `EditNext`, `RecordUndo`, `RecordUndoPair`.
   `Context.UndoLimit` counts entries. Undo keeps the newest gesture intact
   even when it exceeds the limit and removes older gestures as a whole.
 - **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.

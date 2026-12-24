@@ -22,7 +22,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 		rd.BeginFrame(r, 257, 63)
 		rd.ClipReset(257, 63)
 		rasm.Arrange(w, 0, 0, 257, 63, rd)
-		w.Draw(rd)
+		rasm.DrawTree(w, rd)
 
 		for _, x := range []int{0, 128, 256} {
 			require.Greater(t, r.Pixels()[x]>>8&255, r.Pixels()[62*257+x]>>8&255)
@@ -54,7 +54,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			rd.BeginFrame(r, width, height)
 			rd.ClipReset(width, height)
 			rasm.Arrange(w, 0, 0, float32(width), float32(height), rd)
-			w.Draw(rd)
+			rasm.DrawTree(w, rd)
 
 			grid := slices.Clone(r.Pixels())
 
@@ -62,7 +62,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			frame.SetNRGBA(4, 3, color.NRGBA{255, 0, 0, 255})
 			frame.SetNRGBA(5, 4, color.NRGBA{0, 255, 0, 255})
 			w.SetImage(frame)
-			w.Draw(rd)
+			rasm.DrawTree(w, rd)
 
 			for _, p := range tc.points {
 				i := (p[1]+u/2)*width + 2*u + p[0]
@@ -70,7 +70,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			}
 
 			w.SetImage(nil)
-			w.Draw(rd)
+			rasm.DrawTree(w, rd)
 			require.True(t, slices.Equal(grid, r.Pixels()))
 		})
 	}

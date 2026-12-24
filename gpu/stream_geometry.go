@@ -26,7 +26,7 @@ func arcSegs(rad float32) int {
 
 // roundedPath samples a rounded box outline in order: four arcs joined by
 // the straight edges, y down. Square corners keep their exact point.
-func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
+func roundedPath(x, y, w, h, rad float32, corners int, arcs []vec2) []vec2 {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
@@ -57,28 +57,13 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 		{x + w - rr[2], y + h - rr[2]},
 		{x + rr[3], y + h - rr[3]},
 	}
-	starts := [4]float32{float32(math.Pi), 1.5 * float32(math.Pi), 0, 0.5 * float32(math.Pi)}
-	p := make([]vec2, 0, 4*(segs+1))
-	step := (float32(math.Pi) * 0.5) / float32(segs)
+	p := make([]vec2, len(arcs))
+	n := len(arcs) / 4
 
 	for c := range 4 {
 		cx, cy, rr2 := centers[c][0], centers[c][1], rr[c]
-		if rr2 <= 0 {
-			for i := 0; i <= segs; i++ {
-				p = append(p, vec2{cx, cy})
-			}
-
-			continue
-		}
-
-		a := starts[c]
-		for i := 0; i <= segs; i++ {
-			ang := a + step*float32(i)
-
-			p = append(p, vec2{
-				cx + rr2*float32(math.Cos(float64(ang))),
-				cy + rr2*float32(math.Sin(float64(ang))),
-			})
+		for i := c * n; i < (c+1)*n; i++ {
+			p[i] = vec2{cx + rr2*arcs[i][0], cy + rr2*arcs[i][1]}
 		}
 	}
 

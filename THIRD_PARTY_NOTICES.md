@@ -1,5 +1,24 @@
 # Third-party notices
 
+## Text shaping and Arabic
+
+[Noto Sans Arabic](text/assets/NotoSansArabic-Regular.ttf) version 2.013,
+Copyright 2022 The Noto Project Authors, is bundled under the
+[SIL Open Font License 1.1](text/assets/NotoSansArabic-LICENSE.txt).
+Rasm uses go-text/typesetting at commit `8e486eb17925` under its
+[BSD-3-Clause option](text/assets/go-text-LICENSE.txt) and its pure-Go
+HarfBuzz port under the [MIT License](text/assets/harfbuzz-LICENSE.txt).
+
+The renamed font subsets in `text/testdata` are test-only fixtures under
+the [SIL Open Font License 1.1](text/assets/NotoSansArabic-LICENSE.txt):
+
+- Noto Sans Devanagari 2.007 and Noto Sans Thai 2.002, Copyright 2022
+  The Noto Project Authors.
+- Noto Sans Hebrew 3.001, Copyright 2024 The Noto Project Authors.
+- Noto Sans CJK 2.004, Copyright 2014–2021 Adobe.
+- Noto Color Emoji 2.057 (bitmap) and 2.048 (COLR), Copyright 2022 Google Inc.
+- Coral Pixels 1.000, Copyright 2024 The Coral Pixels Project Authors.
+
 ## BUI and Blender
 
 Rasm contributors translated and modified portions of the UI, event handling,
@@ -27,8 +46,8 @@ logo from its icon catalog. Rasm is independent of Blender and BUI.
 ## Inter
 
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
-The [font](gpu/assets/inter-variable.ttf) and its embedded copy in `gpu/inter.go`
-use the [SIL Open Font License 1.1](gpu/assets/Inter-LICENSE.txt).
+The [font](text/assets/inter-variable.ttf) and its embedded copy in `text/inter.go`
+use the [SIL Open Font License 1.1](text/assets/Inter-LICENSE.txt).
 Include that copyright notice and license when redistributing the font.
 
 ## Rasterx

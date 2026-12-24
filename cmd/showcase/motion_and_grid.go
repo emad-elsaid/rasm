@@ -9,10 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/widgets/box"
-	columnw "github.com/emad-elsaid/rasm/widgets/column"
-	gridw "github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	progressw "github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/progress"
 )
 
 func tweenValue(from, to float64, transition map[string]any) rasm.Opt {
@@ -36,9 +36,9 @@ func easingBars() rasm.Widget {
 
 	bars := make([]rasm.Widget, 0, len(eases))
 	for _, name := range eases {
-		bars = append(bars, columnw.New(columnw.Opt{Spacing: new(4)},
+		bars = append(bars, column.New(column.Opt{Spacing: new(4)},
 			label.New(name, label.Opt{Fixed: true, Muted: true}),
-			progressw.New(0, progressw.Opt{
+			progress.New(0, progress.Opt{
 				Opt: tweenValue(0, 1, map[string]any{
 					"duration": 1800 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": name,
 				}),
@@ -47,7 +47,7 @@ func easingBars() rasm.Widget {
 	}
 
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
-		gridw.New(gridw.Opt{Spacing: new(8), Columns: new(2)}, bars...),
+		grid.New(grid.Opt{Spacing: new(8), Columns: new(2)}, bars...),
 	)
 
 	return easePanel
@@ -61,6 +61,6 @@ func layoutGrid() rasm.Widget {
 	}
 
 	return section("Grid", "Columns fixes the count; tiles take equal width.",
-		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(3)}, cells...),
+		grid.New(grid.Opt{Spacing: new(6), Columns: new(3)}, cells...),
 	)
 }

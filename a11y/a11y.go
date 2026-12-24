@@ -10,7 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/textedit"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 func peek(ctx *rasm.Context) *a11yCtx {
@@ -306,11 +306,11 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 	r.Flags |= a11yStates(ctx, n, role)
 }
 
-func setTextState(r *rasm.A11yNode, n *rasm.Base, label, text string) {
+func setTextState(r *rasm.A11yNode, n *rasm.Base, label, content string) {
 	r.Flags |= rasm.A11yEditable
 
 	r.Name = label
-	r.Value = a11yText(n, text)
+	r.Value = a11yText(n, content)
 
 	if field, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
 		placeholder, mask := field.InputStyle()
@@ -318,7 +318,7 @@ func setTextState(r *rasm.A11yNode, n *rasm.Base, label, text string) {
 		r.Name = cmp.Or(label, placeholder)
 
 		if mask != 0 {
-			r.Value = textedit.Mask(r.Value, len(r.Value), string(mask))
+			r.Value = text.Mask(r.Value, len(r.Value), string(mask))
 		}
 	}
 }
@@ -357,8 +357,8 @@ func setNumericState(r *rasm.A11yNode, n *rasm.Base, role int) {
 	}
 }
 
-func a11yText(n *rasm.Base, text string) string {
-	if editor, ok := n.Widget.(interface{ ActiveEdit() *rasm.TextEdit }); ok {
+func a11yText(n *rasm.Base, content string) string {
+	if editor, ok := n.Widget.(interface{ ActiveEdit() *text.Editor }); ok {
 		if edit := editor.ActiveEdit(); edit != nil {
 			return edit.Text
 		}
@@ -372,7 +372,7 @@ func a11yText(n *rasm.Base, text string) string {
 		return ""
 	}
 
-	return text
+	return content
 }
 
 func a11yValue(n *rasm.Base, role int) string {

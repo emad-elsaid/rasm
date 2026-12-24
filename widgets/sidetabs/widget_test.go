@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,24 +36,24 @@ func TestNew(t *testing.T) {
 		for _, side := range []bool{false, true} {
 			page := label.New("second", label.Opt{})
 
-			var tabs interface {
+			var tabsWidget interface {
 				rasm.Widget
 				Select(int)
 				Page() rasm.Widget
 			}
 
 			if side {
-				tabs = New([]SideTab{{Page: missing}, {Page: page}}, Opt{})
+				tabsWidget = New([]SideTab{{Page: missing}, {Page: page}}, Opt{})
 			} else {
-				tabs = tabsw.New([]tabsw.Tab{{Page: missing}, {Page: page}}, tabsw.Opt{})
+				tabsWidget = tabs.New([]tabs.Tab{{Page: missing}, {Page: page}}, tabs.Opt{})
 			}
 
 			var source rasm.Widget
 
-			rasm.On(tabs, rasm.Handlers{Change: func(w rasm.Widget) { source = w }})
-			tabs.Select(1)
-			require.Same(t, tabs, source)
-			require.Same(t, page, tabs.Page())
+			rasm.On(tabsWidget, rasm.Handlers{Change: func(w rasm.Widget) { source = w }})
+			tabsWidget.Select(1)
+			require.Same(t, tabsWidget, source)
+			require.Same(t, page, tabsWidget.Page())
 		}
 	})
 

@@ -11,8 +11,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
-	textinput "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
+	text_input "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
 )
 
 // imeApplier is the toolkit side of a done event, in protocol order.
@@ -148,7 +148,7 @@ func (p *imeProtocol) cancel(a imeApplier) {
 	p.clearPending()
 }
 
-// imeRequests is the text-input-v3 request half *textinput.TextInput sends.
+// imeRequests is the text-input-v3 request half *text_input.TextInput sends.
 type imeRequests interface {
 	Enable() error
 	Disable() error
@@ -173,7 +173,7 @@ type textInputDriver struct {
 // client type-asserts the enter/leave surface, which panics for a surface
 // already destroyed when a stale focus event arrives.
 type textInputProxy struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h *hostState
 }
 
@@ -185,7 +185,7 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 
 	switch opcode {
 	case 0: // enter(surface)
-		s := t.h.surfaceByID(wl.Uint32(data[0:]))
+		s := t.h.surfaceByID(client.Uint32(data[0:]))
 		win := t.h.findWindow(s)
 
 		if win == nil {
@@ -195,7 +195,7 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 		t.h.post(func() { d.enter(win) })
 
 	case 1: // leave(surface)
-		s := t.h.surfaceByID(wl.Uint32(data[0:]))
+		s := t.h.surfaceByID(client.Uint32(data[0:]))
 		if s == nil {
 			return // a stale leave for a surface already gone
 		}
@@ -203,21 +203,21 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 		t.h.post(func() { d.leave(t.h.findWindow(s)) })
 
 	case 2: // preedit_string(text, cursor_begin, cursor_end)
-		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
-		text := wl.String(data[4 : 4+textLen])
-		begin := int32(wl.Uint32(data[4+textLen:]))
-		end := int32(wl.Uint32(data[8+textLen:]))
+		textLen := client.PaddedLen(int(client.Uint32(data[0:])))
+		text := client.String(data[4 : 4+textLen])
+		begin := signedWord(data[4+textLen:])
+		end := signedWord(data[8+textLen:])
 
 		t.h.post(func() { d.proto.preeditString(text, begin, end) })
 
 	case 3: // commit_string(text)
-		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
-		text := wl.String(data[4 : 4+textLen])
+		textLen := client.PaddedLen(int(client.Uint32(data[0:])))
+		text := client.String(data[4 : 4+textLen])
 
 		t.h.post(func() { d.proto.commitString(text) })
 
 	case 4: // delete_surrounding_text(before_length, after_length)
-		before, after := wl.Uint32(data[0:]), wl.Uint32(data[4:])
+		before, after := client.Uint32(data[0:]), client.Uint32(data[4:])
 
 		t.h.post(func() { d.proto.deleteSurrounding(before, after) })
 
@@ -370,12 +370,12 @@ func (d *textInputDriver) sync(win *Window) {
 
 // contentType marks a multiline field, so the IME does not commit Return.
 func (d *textInputDriver) contentType(win *Window) {
-	hint := textinput.TextInputContentHintNone
+	hint := text_input.TextInputContentHintNone
 	if f := win.ctx.Focus; f != nil && f.Meta.Has(rasm.CapMultilineInput) {
-		hint |= textinput.TextInputContentHintMultiline
+		hint |= text_input.TextInputContentHintMultiline
 	}
 
-	_ = d.ti.SetContentType(uint32(hint), uint32(textinput.TextInputContentPurposeNormal))
+	_ = d.ti.SetContentType(uint32(hint), uint32(text_input.TextInputContentPurposeNormal))
 }
 
 // commit applies the buffered enable/disable and state requests.
@@ -403,4 +403,4 @@ func (d *textInputDriver) cursorRect(win *Window, st rasm.ImeState) [4]int32 {
 	return [4]int32{x, y, w, h}
 }
 
-var _ wl.Dispatcher = (*textInputProxy)(nil)
+var _ client.Dispatcher = (*textInputProxy)(nil)

@@ -43,18 +43,12 @@
 //	Triangles   one interleaved vertex buffer, premultiplied vertex colors
 //	Lines       each 1px segment expanded to a quad (the sink carries no width)
 //	Points      12..64-gon fans, radius max(size/2, 0.5), like Raster.Points
-//	Font        the CSS family list and flags used by the text fallback
+//	Font        the family and flags used by the shared text engine
 //	Image       *gpu.Pixmap uploaded as an RGBA texture, textured quad
 //	Text        cached run texture, with per-channel blending for LCD masks
 //	EndFrame    one buffer upload, then the batched draw ranges
 //
-// TextFunc is installed only when the text fallback can be created
-// (document/OffscreenCanvas plus a 2D context, and not Config.NoText). If
-// it is unavailable, text calls are no-ops.
-//
-// # Text limitation
-//
-// Nonzero text modes use Go masks; unflagged text uses browser metrics and Canvas2D.
+// All text modes use Go masks unless Config.NoText disables the text callback.
 //
 // # Image limitation
 //
@@ -69,7 +63,6 @@
 //
 // Each mesh draw retains its texture generation through EndFrame.
 // Volatile pixmaps (Key == 0) must stay unchanged until EndFrame.
-// Canvas2D text is drawn without underlining.
 //
 // # What is not implemented
 //

@@ -5,12 +5,9 @@ package sidebar
 import (
 	"fmt"
 	"image"
-	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -174,58 +171,4 @@ func TestSidebar_Wheel(t *testing.T) {
 	require.Equal(t, []float64{1, 0}, events)
 	require.Equal(t, 1, s.Wheel(&input.Event{Delta: -1, Mods: input.Ctrl}))
 	require.Equal(t, 1, s.Current)
-}
-
-func TestSidebar_Draw(t *testing.T) {
-	regionSetup()
-
-	rd := rasm.NewRenderer()
-	r := coretest.Frame(rd, 120, 200)
-	// a bare draw of the rotated text helper: some white ink lands
-	New(Opt{}).textRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
-
-	var lit int
-
-	for _, px := range r.Pixels() {
-		if px != 0 {
-			lit++
-		}
-	}
-
-	require.Positive(t, lit)
-}
-
-func TestSidebar_TextRotated(t *testing.T) {
-	regionSetup()
-
-	var (
-		wg   sync.WaitGroup
-		bars [8]*Sidebar
-	)
-
-	for g := range bars {
-		bars[g] = New(Opt{})
-
-		wg.Go(func() {
-			r := gpu.NewRaster(120, 200)
-			rd := rasm.NewRenderer()
-			rd.BeginFrame(r, r.Width(), r.Height())
-			rd.ClipReset(120, 200)
-
-			for i := range 150 {
-				bars[g].textRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
-			}
-		})
-	}
-
-	wg.Wait()
-
-	for g, bar := range bars {
-		require.NotEmpty(t, bar.rotCache)
-		require.LessOrEqual(t, len(bar.rotCache), 64)
-
-		for key := range bar.rotCache {
-			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
-		}
-	}
 }

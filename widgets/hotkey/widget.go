@@ -8,22 +8,26 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
+	caption *label.Label
 	text.Field
 	capturing   bool
 	placeholder string
 }
 
 // New creates a shortcut field that begins capture on click.
-func New(label, value string, o Opt) *Hotkey {
+func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
 	rasm.InitBase(w, &w.LabelText, &w.TextInput)
-	w.Configure(label, value, o.Opt, o.OnChange)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.Configure(title, value, o.Opt, o.OnChange)
 
 	return w
 }
@@ -162,6 +166,11 @@ func (w *Hotkey) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *Hotkey) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
 // Draw displays the shortcut or the capture prompt.
 func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
@@ -190,7 +199,7 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 		v = w.Label + ": " + v
 	}
 
-	rd.TextIn(r, v, colors.Text, rasm.AlignCenter, false)
+	w.caption.Plain(r, v, colors.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo identifies a key capture field with IME disabled.

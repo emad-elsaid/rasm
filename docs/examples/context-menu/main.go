@@ -5,7 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm"
-	application "github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -19,7 +19,7 @@ func main() {
 	}
 
 	// #region context-menu
-	var window *application.Window
+	var window *app.Window
 
 	target := label.New("Right-click here", label.Opt{})
 	rasm.On(target, rasm.Handlers{
@@ -41,10 +41,10 @@ func main() {
 		},
 	})
 
-	window = application.New().NewWindowWith(
+	window = app.New().NewWindowWith(
 		"Context menu",
 		[2]int{520, 220},
-		application.Opts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu
@@ -53,7 +53,7 @@ func main() {
 
 func alternate() {
 	// #region context-menu-alternate
-	var window *application.Window
+	var window *app.Window
 
 	target := label.New("Right-click canvas", label.Opt{})
 	rasm.On(target, rasm.Handlers{
@@ -78,10 +78,10 @@ func alternate() {
 		},
 	})
 
-	window = application.New().NewWindowWith(
+	window = app.New().NewWindowWith(
 		"Canvas context menu",
 		[2]int{520, 220},
-		application.Opts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu-alternate

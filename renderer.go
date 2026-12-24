@@ -7,7 +7,6 @@ import (
 	"image"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -28,11 +27,10 @@ type Renderer struct {
 
 	Clip image.Rectangle
 
-	TextScale    float32 // Node font scale.
-	ViewScale    float32 // local pixels per unit in a zoomable view; zero uses the context scale
-	Shadow       int     // 0 for none, 1 for widgets, 3 for titles.
-	Underline    int     // byte start to underline, -1 none
-	UnderlineEnd int     // byte end to underline
+	TextScale     float32 // Node font scale.
+	TextDirection int     // FontLTR or FontRTL for a wrapped paragraph, zero for automatic.
+	ViewScale     float32 // local pixels per unit in a zoomable view; zero uses the context scale
+	Shadow        int     // 0 for none, 1 for widgets, 3 for titles.
 
 	text        *gpu.TextResources
 	measureText func(string, int, float32, string) (float32, bool)
@@ -60,7 +58,7 @@ func NewRenderer() *Renderer {
 }
 
 func rendererWithTheme(t *Theme) *Renderer {
-	return &Renderer{TextScale: 1, Shadow: 1, Underline: -1, UnderlineEnd: -1, Theme: t}
+	return &Renderer{TextScale: 1, Shadow: 1, Theme: t}
 }
 
 // RendererOf is the renderer a node draws and measures with: its context's,
@@ -111,6 +109,10 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
 
 	if r != nil {
+		if rd.Ctx != nil && r.SinkAttached() {
+			r.SetGeometryCache(Cache[gpu.GeometryCache](rd.Ctx))
+		}
+
 		r.SetTextResources(rd.TextResources())
 		r.SetFont(rd.FontFamily(), rd.textFlags(false))
 	}
@@ -223,8 +225,17 @@ func (rd *Renderer) TextBaseline(r image.Rectangle) float32 {
 	return float32(r.Min.Y) + float32(r.Dy())*0.5 + rd.FontSize()*0.36
 }
 
-// TextResources returns the renderer's font registry and caches, private by default.
+// TextResources returns the renderer's override or the application font registry.
 func (rd *Renderer) TextResources() *gpu.TextResources {
+	if rd.text == nil && rd.Ctx != nil {
+		c := rd.Ctx.cacheOwner()
+		if c.fonts == nil {
+			c.fonts = gpu.NewTextResources()
+		}
+
+		return c.fonts
+	}
+
 	if rd.text == nil {
 		rd.text = gpu.NewTextResources()
 	}
@@ -232,7 +243,7 @@ func (rd *Renderer) TextResources() *gpu.TextResources {
 	return rd.text
 }
 
-// SetTextResources shares fonts and caches across renderers; nil selects a new private owner.
+// SetTextResources overrides the font registry; nil restores the default.
 func (rd *Renderer) SetTextResources(text *gpu.TextResources) {
 	rd.text = text
 	if rd.R != nil {
@@ -253,123 +264,16 @@ func (rd *Renderer) MeasureText(family string, flags int, size float32, s string
 	return rd.TextResources().MeasureText(family, flags, size, s)
 }
 
+// TextLayout resolves a line using the same font and size as TextOut.
+func (rd *Renderer) TextLayout(s string, bold bool) *gpu.TextRun {
+	return rd.TextResources().Layout(rd.FontFamily(), rd.textFlags(bold), rd.FontSize(), s)
+}
+
 // TextWidth returns the width in pixels, using an estimate if measurement fails.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	w, ok := rd.MeasureText(rd.FontFamily(), rd.textFlags(bold), rd.FontSize(), s)
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
-	}
-
-	return w
-}
-
-// TextPair aligns a label left and its value right, centering a lone string.
-func (rd *Renderer) TextPair(r image.Rectangle, label, val string, color [4]uint8) {
-	if label != "" && val != "" {
-		vw := rd.TextWidth(val, false)
-		lr := r
-
-		lr.Max.X = int(float32(r.Max.X) - vw - float32(rd.Pad()))
-		rd.TextIn(lr, label, color, AlignLeft, false)
-		rd.TextIn(r, val, color, AlignRight, false)
-
-		return
-	}
-
-	if val == "" {
-		val = label
-	}
-
-	rd.TextIn(r, val, color, AlignCenter, false)
-}
-
-// TextIn draws aligned text with an ellipsis if needed and returns the drawn width.
-func (rd *Renderer) TextIn(r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32 {
-	return rd.TextInPad(r, s, color, align, bold, rd.Pad())
-}
-
-// TextInPad draws aligned text with explicit padding; a negative pad uses the default.
-func (rd *Renderer) TextInPad(r image.Rectangle, s string, color [4]uint8, align int, bold bool, pad int) float32 {
-	if s == "" {
-		return 0
-	}
-
-	if pad < 0 {
-		pad = rd.Pad()
-	}
-
-	if strings.Contains(s, "\n") {
-		return rd.textLines(r, s, color, align, bold, pad)
-	}
-
-	avail := float32(r.Dx() - 2*pad)
-	drawn, ell := rd.fitWithEllipsis(s, avail, bold)
-	prefix := drawn
-
-	if ell {
-		prefix = drawn[:len(drawn)-len("…")]
-	}
-
-	tw := rd.TextWidth(drawn, bold)
-
-	var x float32
-
-	switch align {
-	case AlignLeft:
-		x = float32(r.Min.X + pad)
-	case AlignRight:
-		x = float32(r.Max.X-pad) - tw
-	default:
-		x = float32(r.Min.X) + (float32(r.Dx())-tw)*0.5
-	}
-
-	base := rd.TextBaseline(r)
-	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
-	rd.TextOut(x, base, drawn, color, bold)
-
-	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(prefix) {
-		// Center the underscore under its character.
-		gx := rd.TextWidth(prefix[:rd.Underline], bold)
-		gw := rd.TextWidth(prefix[:rd.UnderlineEnd], bold) - gx
-		uw := rd.TextWidth("_", bold)
-		rd.TextOut(x+gx+(gw-uw)*0.5, base+rd.Px(), "_", color, bold)
-	}
-
-	rd.ClipPop()
-
-	return tw
-}
-
-// TextOut draws the shadow and text at whole-pixel coordinates without fitting to a box.
-func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
-	family, flags := rd.FontFamily(), rd.textFlags(bold)
-	px := scalar.FloorF(x + 0.5)
-	py := scalar.FloorF(baseline + 0.5)
-	c := colors.RGBA(color)
-	// Both shadow styles use filtering.
-	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
-		rd.R.SetFont(family, flags|gpu.FontShadow)
-
-		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
-		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
-	}
-
-	rd.R.SetFont(family, flags)
-	rd.R.DrawText(px, py, s, rd.FontSize(), c)
-}
-
-// ContentWidth measures the label, icon and any gap between them in pixels.
-func (rd *Renderer) ContentWidth(s string, icon icons.Icon, bold bool) float32 {
-	w := float32(0)
-	if s != "" {
-		w = rd.TextWidth(s, bold)
-	}
-
-	if !icon.IsZero() {
-		w += 16 * rd.Scale()
-		if s != "" {
-			w += 0.25 * rd.LayoutUnit()
-		}
 	}
 
 	return w
@@ -612,45 +516,6 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	}
 
 	rd.R.Polygon(p[:], c)
-}
-
-// TextIcon draws a label with an optional icon, dimming the icon when disabled.
-func (rd *Renderer) TextIcon(r image.Rectangle, s string, icon icons.Icon, color [4]uint8, align int, enabled bool) {
-	alpha := float32(1)
-	if !enabled {
-		alpha = 0.5
-	}
-
-	rd.textIconAlpha(r, s, icon, color, align, alpha)
-}
-
-// ChoiceTextIcon dims idle toggle and enum icons without dimming their labels.
-func (rd *Renderer) ChoiceTextIcon(r image.Rectangle, s string, icon icons.Icon, color [4]uint8, align, state int) {
-	alpha := float32(1)
-	if state&STDisabled != 0 {
-		alpha = 0.5
-	}
-
-	if state&(STSelect|STHover) == 0 {
-		alpha *= 0.75
-		if icon.Tint() != nil {
-			alpha *= 0.8
-		}
-	}
-
-	rd.textIconAlpha(r, s, icon, color, align, alpha)
-}
-
-// TextUnderline selects the menu shortcut byte to underline.
-func (rd *Renderer) TextUnderline(index int) {
-	rd.Underline = index
-	rd.UnderlineEnd = index + 1
-}
-
-// TextUnderlineRange selects the byte range [start, end) to underline.
-func (rd *Renderer) TextUnderlineRange(start, end int) {
-	rd.Underline = start
-	rd.UnderlineEnd = end
 }
 
 // DrawNodeImage draws the widget's image in r with the given opacity.
@@ -966,62 +831,6 @@ func (rd *Renderer) clipApply() {
 	rd.R.SetClip(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
 }
 
-func (rd *Renderer) textLines(r image.Rectangle, s string, color [4]uint8, align int, bold bool, pad int) float32 {
-	lines := 1 + strings.Count(s, "\n")
-	lh := rd.LineHeight()
-	y := float32(r.Min.Y) + (float32(r.Dy())-float32(lines)*lh)*0.5
-	widest := float32(0)
-
-	for line := range strings.SplitSeq(s, "\n") {
-		lr := Pixels(r.Min.X, int(y), r.Dx(), int(lh))
-		if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
-			widest = w
-		}
-
-		y += lh
-	}
-
-	return widest
-}
-
-// fitWithEllipsis reports truncation and returns just an ellipsis if no prefix fits.
-func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string, bool) {
-	if rd.TextWidth(s, bold) <= avail {
-		return s, false
-	}
-
-	const ellipsis = "…"
-
-	avail -= rd.TextWidth(ellipsis, bold)
-
-	lo, hi := 0, len(s)
-	for lo+1 < hi {
-		mid := lo + (hi-lo)/2
-		for mid < hi && s[mid]&0xc0 == 0x80 {
-			mid++
-		}
-
-		if mid == hi {
-			mid--
-			for mid > lo && s[mid]&0xc0 == 0x80 {
-				mid--
-			}
-
-			if mid == lo {
-				break
-			}
-		}
-
-		if rd.TextWidth(s[:mid], bold) <= avail {
-			lo = mid
-		} else {
-			hi = mid
-		}
-	}
-
-	return s[:lo] + ellipsis, true
-}
-
 func (rd *Renderer) newWidgetBase() widgetBase {
 	return widgetBase{
 		p:           gpu.WidgetBase{Pixelsize: rd.Px()},
@@ -1219,8 +1028,8 @@ func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s
 	size := max(int(s+0.5), 1)
 	cache := &rd.icons
 
-	if rd.Ctx != nil && rd.Ctx.RD != nil {
-		cache = &rd.Ctx.RD.icons
+	if rd.Ctx != nil {
+		cache = Cache[icons.Cache](rd.Ctx)
 	}
 
 	ib := cache.Bitmap(icon, size, c, border)
@@ -1232,39 +1041,6 @@ func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s
 	x := scalar.FloorF(cx - float32(ib.W)*0.5 + 0.5)
 	y := scalar.FloorF(cy - float32(ib.H)*0.5 + 0.5)
 	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
-}
-
-func (rd *Renderer) textIconAlpha(
-	r image.Rectangle,
-	s string,
-	icon icons.Icon,
-	color [4]uint8,
-	align int,
-	alpha float32,
-) {
-	if icon.IsZero() {
-		rd.TextIn(r, s, color, align, false)
-
-		return
-	}
-
-	var tint *[4]uint8
-
-	if icon.Tint() == nil {
-		tint = &[4]uint8{color[0], color[1], color[2], 255}
-	}
-
-	if s == "" {
-		rd.Icon(icon, TextIconCX(r, s), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
-
-		return
-	}
-
-	// Reserve space on the left before aligning the label.
-	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
-
-	r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
-	rd.TextIn(r, s, color, align, false)
 }
 
 func (rd *Renderer) imageBounds(box [4]float32) image.Rectangle {
@@ -1321,7 +1097,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst))
+	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst), ib.Key)
 
 	fi := 0
 	if ib.Frames > 1 && frame > 0 {
@@ -1370,127 +1146,12 @@ func (rd *Renderer) closeShaders() {
 }
 
 func (rd *Renderer) textFlags(bold bool) int {
+	flags := int(rd.TextMode()) | rd.TextDirection&(gpu.FontLTR|gpu.FontRTL)
 	if bold {
-		return gpu.FontBold | int(rd.TextMode())
+		return gpu.FontBold | flags
 	}
 
-	return int(rd.TextMode())
-}
-
-// tipWrapLen breaks at the last space that fits or at a UTF-8 boundary within a word.
-func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
-	if rd.TextWidth(s, false) <= maxw {
-		return len(s)
-	}
-
-	brk := -1
-
-	for i := 1; i < len(s); i++ {
-		if s[i] == ' ' {
-			if rd.TextWidth(s[:i], false) > maxw {
-				break
-			}
-
-			brk = i
-		}
-	}
-
-	if brk > 0 {
-		return brk
-	}
-
-	i := 1
-	for i < len(s) && s[i]&0xC0 == 0x80 {
-		i++
-	}
-
-	for j := i; j < len(s); {
-		k := j + 1
-		for k < len(s) && s[k]&0xC0 == 0x80 {
-			k++
-		}
-
-		if rd.TextWidth(s[:k], false) > maxw {
-			break
-		}
-
-		i = k
-		j = k
-	}
-
-	return i
-}
-
-// tooltipText measures wrapped text and draws it when r is provided.
-func (rd *Renderer) tooltipText(ctx *Context, r *image.Rectangle) (width, height float32) {
-	s := ""
-	if ctx.tip.node != nil {
-		s = ctx.tip.node.Desc
-	}
-
-	h := rd.LineHeight()
-	padX, padY := h*tipPaddingX, h*tipPaddingY
-	wrap := max(h, min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-padX))
-
-	var value [4]uint8
-
-	for i := range 3 {
-		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
-			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
-	}
-
-	value[3] = 255
-
-	for para := 0; ; para++ {
-		p, rest, hasNL := strings.Cut(s, "\n")
-
-		for {
-			n := rd.tipWrapLen(p, wrap)
-
-			width = max(width, rd.TextWidth(p[:n], false))
-
-			if r != nil {
-				y := float32(r.Min.Y) + 0.5*padY + height
-				lr := Pixels(r.Min.X, int(y), r.Dx(), int(h))
-				color := value
-
-				if para == 0 {
-					color = rd.Theme.Tooltip.Text
-				}
-
-				rd.TextOut(float32(r.Min.X)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
-			}
-
-			height += h
-
-			p = strings.TrimLeft(p[n:], " ")
-			if len(p) == 0 {
-				break
-			}
-		}
-
-		if !hasNL {
-			break
-		}
-
-		if para == 0 {
-			height += h * tipSpacer
-		}
-
-		s = rest
-	}
-
-	return width, height
-}
-
-func (rd *Renderer) drawTooltip(ctx *Context) {
-	if !ctx.tip.shown || ctx.tip.node == nil || ctx.tip.node.Desc == "" {
-		return
-	}
-
-	r := ctx.tip.rect
-	rd.WidgetTooltipBack(r)
-	rd.tooltipText(ctx, &r)
+	return flags
 }
 
 func (rd *Renderer) tracks() *paintTracks {

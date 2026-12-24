@@ -20,10 +20,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	panelw "github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/separator"
-	sidebarw "github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
 )
 
 type scene struct {
@@ -35,7 +35,7 @@ type scene struct {
 	mainL   *label.Label
 	mainR   *label.Label
 	footer  *label.Label
-	sidebar *sidebarw.Sidebar
+	sidebar *sidebar.Sidebar
 	editor  *area.Area
 }
 
@@ -60,8 +60,8 @@ func header(name string) *areaheader.Areaheader {
 	return h
 }
 
-func panel(name, category string) *panelw.Panel {
-	p := panelw.New("", panelw.Opt{})
+func newPanel(name, category string) *panel.Panel {
+	p := panel.New("", panel.Opt{})
 
 	p.Text = name
 	p.Category = category
@@ -117,17 +117,17 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
-	s.sidebar = sidebarw.New(sidebarw.Opt{})
+	s.sidebar = sidebar.New(sidebar.Opt{})
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}
 
-	item := panel("Transform", "Item")
+	item := newPanel("Transform", "Item")
 	item.Body.Add(label.New("Location", label.Opt{}))
 	item.Body.Add(label.New("Rotation", label.Opt{}))
 	item.Body.Add(label.New("Scale", label.Opt{}))
 
-	tool := panel("Snap", "Tool")
+	tool := newPanel("Snap", "Tool")
 	tool.Body.Add(label.New("Increment", label.Opt{}))
 	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
 	s.sidebar.Add(item)

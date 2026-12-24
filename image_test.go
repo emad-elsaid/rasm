@@ -156,7 +156,7 @@ func TestContext_ImageCache(t *testing.T) {
 			_, ok := ctx.ImageCache().Info(path)
 			require.True(t, ok)
 			require.NotNil(t, ctx.ImageCache().animFrame(path, nil))
-			imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4))
+			imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
 			ctx.ImageCache().source(path).animDue = Now() - time.Second
 		}
@@ -211,7 +211,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	require.NotNil(t, c.animFrame(path, nil))
 
 	rect := Pixels(0, 0, 4, 4)
-	imageNoteWaiter(ctx, path, rect)
+	imageNoteWaiter(ctx, path, rect, gpu.PixmapKey{})
 
 	v := &TimedImage{}
 	imageNoteTimed(ctx, v, rect)
@@ -250,7 +250,7 @@ func TestImageCache_Clear(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 4, info.Width)
 	require.NotNil(t, c.animFrame(path, nil))
-	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4))
+	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
 	require.False(t, ctx.NeedsRender())
 
@@ -311,9 +311,9 @@ func TestImagePassBegin(t *testing.T) {
 	require.NotNil(t, c.animFrame(path, nil))
 
 	left, right := Pixels(0, 0, 4, 4), Pixels(8, 0, 4, 4)
-	imageNoteWaiter(a, path, left)
-	imageNoteWaiter(a, path, right)
-	imageNoteWaiter(b, path, right)
+	imageNoteWaiter(a, path, left, gpu.PixmapKey{})
+	imageNoteWaiter(a, path, right, gpu.PixmapKey{})
+	imageNoteWaiter(b, path, right, gpu.PixmapKey{})
 
 	for range 2 {
 		_, drawErr := b.Render(gpu.NewRaster(12, 4), 12, 4, true)
@@ -517,7 +517,7 @@ func TestImageCache_Poll(t *testing.T) {
 					case 3:
 						cache.Poll()
 					case 4:
-						imageNoteWaiter(ctx, k, image.Rect(0, 0, 1, 0))
+						imageNoteWaiter(ctx, k, image.Rect(0, 0, 1, 0), gpu.PixmapKey{})
 					default:
 						cache.Get(k, imgFit())
 					}
@@ -673,7 +673,7 @@ func TestImageCache_Exit(t *testing.T) {
 			}
 
 			ctx := &Context{images: cache}
-			imageNoteWaiter(ctx, "a", image.Rect(0, 0, 1, 0))
+			imageNoteWaiter(ctx, "a", image.Rect(0, 0, 1, 0), gpu.PixmapKey{})
 
 			done := make(chan struct{})
 
@@ -806,8 +806,8 @@ func TestImageCache_Tick(t *testing.T) {
 
 		pixel := first.Rect[0]
 
-		imageNoteWaiter(a, path, bounds)
-		imageNoteWaiter(b, path, bounds)
+		imageNoteWaiter(a, path, bounds, gpu.PixmapKey{})
+		imageNoteWaiter(b, path, bounds, gpu.PixmapKey{})
 
 		cache.source(path).animDue = Now() - time.Second
 		require.True(t, cache.Tick())
@@ -888,7 +888,7 @@ func TestImageCache_Tick(t *testing.T) {
 		}}
 		src.animDue = Now() - time.Second
 
-		imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4))
+		imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
 		go cache.Tick()
 
@@ -924,7 +924,7 @@ func TestImageCache_Source(t *testing.T) {
 	require.False(t, cache.Tick(), "nobody draws it: paused")
 
 	ctx.FullDirty = false
-	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4))
+	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 	require.Positive(t, imageNextDue(ctx))
 	require.True(t, cache.Tick(), "shown: the next frame advanced")
 	require.NotEqual(t, first, src.animFrame.Rect[0], "the frame pixels changed")

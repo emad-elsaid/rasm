@@ -6,6 +6,8 @@ package toggle
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/widgets/label"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -17,6 +19,7 @@ import (
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
 	rasm.Base
+	caption *label.Label
 	checkbox.Boolean
 	rasm.LabelText
 	rasm.LeadingIcon
@@ -26,13 +29,15 @@ type Toggle struct {
 }
 
 // New creates a button that stays pressed.
-func New(label string, value bool, o Opt) *Toggle {
+func New(title string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
+
+	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	n.Configure(value, checkbox.Opt(o))
 
-	if label != "" {
-		n.SetLabel(label)
+	if title != "" {
+		n.SetLabel(title)
 	}
 
 	if !o.Icon.IsZero() {
@@ -48,6 +53,11 @@ func New(label string, value bool, o Opt) *Toggle {
 	}
 
 	return n
+}
+
+// Arrange fits the caption to the control.
+func (b *Toggle) Arrange(rd *rasm.Renderer) {
+	b.caption.Fit(rd)
 }
 
 // Draw uses the alternate icon when on and dims only the icon when idle.
@@ -76,7 +86,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		icon = b.IconOn
 	}
 
-	rd.ChoiceTextIcon(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
+	b.caption.Choice(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
 }
 
 // WidgetInfo exposes a value button in the toggle drag group.
@@ -92,7 +102,7 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (float32, float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + rd.TextWidth(b.Label, false), rd.LayoutUnit()
+		return 2*rd.LayoutUnit() + label.TextWidth(rd, b.Label), rd.LayoutUnit()
 	}
 
 	return button.Measure(rd, b.Label, b.Icon)
@@ -113,5 +123,5 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w rasm.WCol, o
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
-	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)
+	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, rd.Pad())
 }

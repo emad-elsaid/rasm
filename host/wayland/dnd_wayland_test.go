@@ -18,28 +18,28 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
 func putFixed(buf []byte, v float32) {
-	wl.PutFixed(buf, float64(v))
+	client.PutFixed(buf, float64(v))
 }
 
 func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
 	buf := make([]byte, 20)
-	wl.PutUint32(buf[0:], serial)
-	wl.PutUint32(buf[4:], surfaceID)
+	client.PutUint32(buf[0:], serial)
+	client.PutUint32(buf[4:], surfaceID)
 	putFixed(buf[8:], x)
 	putFixed(buf[12:], y)
-	wl.PutUint32(buf[16:], offerID)
+	client.PutUint32(buf[16:], offerID)
 
 	return buf
 }
 
 func motionBytes(x, y float32) []byte {
 	buf := make([]byte, 12)
-	wl.PutUint32(buf[0:], 123)
+	client.PutUint32(buf[0:], 123)
 	putFixed(buf[4:], x)
 	putFixed(buf[8:], y)
 
@@ -50,13 +50,13 @@ func motionBytes(x, y float32) []byte {
 func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 	t.Helper()
 
-	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
-	win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
+	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
+	win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &client.Surface{}}
 	win.surface.SetID(5)
 
 	h.windows = []*Window{win}
 
-	offer := &wl.DataOffer{}
+	offer := &client.DataOffer{}
 	offer.SetID(9)
 
 	h.offers[9] = offer
@@ -78,7 +78,7 @@ func TestHostState_DragEnter(t *testing.T) {
 
 		h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
 		// a drag from this process: the payload is local, no pipe round-trip
-		h.dragSource = &wl.DataSource{}
+		h.dragSource = &client.DataSource{}
 		h.dragText = "tip"
 		h.dragURIs = []string{"file:///tmp/a.txt", "file:///tmp/b%20c.txt"}
 
@@ -138,7 +138,7 @@ func TestHostState_DragEnter(t *testing.T) {
 		d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
 		require.NotNil(t, h.drag)
 
-		other := &wl.DataOffer{}
+		other := &client.DataOffer{}
 		other.SetID(10)
 
 		h.offers[10] = other
@@ -175,7 +175,7 @@ func TestHostState_DragDrop(t *testing.T) {
 		h.windows[0].SetClipboardBudget(3)
 
 		h.offerMimes[9] = []string{"text/uri-list"}
-		h.dragSource = &wl.DataSource{}
+		h.dragSource = &client.DataSource{}
 		h.dragURIs = []string{"file:///tmp/a"}
 
 		dev.Dispatch(1, -1, enterBytes(42, 5, 1, 1, 9))
@@ -204,7 +204,7 @@ func TestHostState_DragDrop(t *testing.T) {
 		win.ctx, win.rscale = s.Ctx, 2
 		h.offerMimes[9] = []string{"text/uri-list"}
 
-		h.dragSource = &wl.DataSource{}
+		h.dragSource = &client.DataSource{}
 		h.dragURIs = []string{
 			"file:///tmp/a%20b", "file://localhost/tmp/c", "file:relative",
 			"file://remote/share", "https://example.org/file", "file:///tmp/%00",
@@ -246,9 +246,9 @@ func TestWindow_DragStart(t *testing.T) {
 		require.False(t, w.DragStart("", nil), "nothing to offer")
 		require.False(t, w.DragStart("x", nil), "no data device manager")
 
-		h.dataManager = &wl.DataDeviceManager{}
+		h.dataManager = &client.DataDeviceManager{}
 		h.dataDevice = &dataDevice{h: h}
-		w.surface = &wl.Surface{}
+		w.surface = &client.Surface{}
 		require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
 	})
 
@@ -320,7 +320,7 @@ func TestHostState_DragPayload(t *testing.T) {
 	// Race test: asserts nothing, run with -race.
 	t.Run("DragStateConcurrency", func(t *testing.T) {
 		h := &hostState{dragText: "x"}
-		src := &wl.DataSource{}
+		src := &client.DataSource{}
 		win := &Window{}
 
 		var wg sync.WaitGroup

@@ -20,7 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
@@ -193,7 +193,7 @@ func TestHostState_DmabufFormats(t *testing.T) {
 
 func TestDmabufGlobal_Dispatch(t *testing.T) {
 	rng := rand.NewChaCha8([32]byte{1})
-	objs := []wl.Dispatcher{
+	objs := []client.Dispatcher{
 		&dmabufGlobal{version: 3},
 		&dmabufGlobal{version: 4},
 		newDmabufFeedback(nil),
@@ -260,7 +260,7 @@ func TestHostState_DmabufCreate(t *testing.T) {
 		const w, hgt = 64, 64
 
 		var (
-			bufs     [2]*wl.Buffer
+			bufs     [2]*client.Buffer
 			released [2]bool
 		)
 
@@ -272,7 +272,7 @@ func TestHostState_DmabufCreate(t *testing.T) {
 			require.NoError(t, err)
 
 			bufs[i] = b
-			b.SetReleaseHandler(func(wl.BufferReleaseEvent) { released[i] = true })
+			b.SetReleaseHandler(func(client.BufferReleaseEvent) { released[i] = true })
 		}
 
 		pump := func(what string, cond func() bool) {
@@ -292,7 +292,7 @@ func TestHostState_DmabufCreate(t *testing.T) {
 			framed := false
 			cb, err := win.surface.Frame()
 			require.NoError(t, err)
-			cb.SetDoneHandler(func(wl.CallbackDoneEvent) { framed = true })
+			cb.SetDoneHandler(func(client.CallbackDoneEvent) { framed = true })
 			require.NoError(t, win.surface.Attach(b, 0, 0))
 			require.NoError(t, win.surface.DamageBuffer(0, 0, w, hgt))
 			require.NoError(t, win.surface.Commit())
@@ -368,11 +368,11 @@ func TestDmabufParams_Dispatch(t *testing.T) {
 	h := &hostState{}
 
 	var (
-		got        *wl.Buffer
+		got        *client.Buffer
 		ok, called bool
 	)
 
-	p := &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+	p := &dmabufParams{h: h, done: func(b *client.Buffer, k bool) { got, ok, called = b, k, true }}
 
 	p.Dispatch(0, -1, dmaU32(0xff000001))
 	require.True(t, called)
@@ -384,14 +384,14 @@ func TestDmabufParams_Dispatch(t *testing.T) {
 	require.Empty(t, h.srvBufs)
 
 	called = false
-	p = &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+	p = &dmabufParams{h: h, done: func(b *client.Buffer, k bool) { got, ok, called = b, k, true }}
 	p.Dispatch(1, -1, nil)
 	require.True(t, called)
 	require.False(t, ok)
 	require.Nil(t, got)
 	require.NoError(t, h.err(), "an async failed is not a display error")
 
-	p = &dmabufParams{h: h, done: func(*wl.Buffer, bool) { t.Fatal("short created must not complete") }}
+	p = &dmabufParams{h: h, done: func(*client.Buffer, bool) { t.Fatal("short created must not complete") }}
 	p.Dispatch(0, -1, []byte{1})
 
 	imm := &dmabufParams{h: h}
@@ -567,8 +567,8 @@ func TestDmabufSet_RecordDamage(t *testing.T) {
 }
 
 func TestDmabufSet_Acquire(t *testing.T) {
-	a, b, c := &wl.Buffer{}, &wl.Buffer{}, &wl.Buffer{}
-	s := &dmabufSet{bufs: []*wl.Buffer{a, b, c}, busy: make([]bool, 3), last: -1}
+	a, b, c := &client.Buffer{}, &client.Buffer{}, &client.Buffer{}
+	s := &dmabufSet{bufs: []*client.Buffer{a, b, c}, busy: make([]bool, 3), last: -1}
 	win := &Window{dma: s}
 	h := &hostState{syncMode: true}
 
@@ -622,7 +622,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 
 		h := &hostState{dmabuf: &dmabufGlobal{}, queue: make(chan queuedEvent, 2)}
 		src := &dmaFake{}
-		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*wl.Buffer, 1)}
+		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*client.Buffer, 1)}
 		win := &Window{host: h, vkBack: src, dma: probe}
 
 		order := make([]int, 0, 3)
@@ -639,7 +639,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 		require.False(t, win.GPUZeroCopy())
 
 		win.frames = 1
-		h.dmaCreated(win, src, probe, 0, &wl.Buffer{}, true)
+		h.dmaCreated(win, src, probe, 0, &client.Buffer{}, true)
 		require.True(t, win.GPUZeroCopy())
 		require.True(t, win.renderPending)
 

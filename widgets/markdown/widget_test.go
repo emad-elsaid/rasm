@@ -9,10 +9,36 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
 
 func TestMarkdown_SetSource(t *testing.T) {
+	t.Run("Streamed multilingual document", func(t *testing.T) {
+		w := New("", Opt{})
+		s := coretest.New(w, 240, 360)
+
+		defer s.Close()
+
+		source := ""
+		for _, piece := range []string{
+			"ب**ب", "**ب cafe", "\u0301\n\n|لغة|value|\n|---|---|\n|العربية|123|",
+			"\n\n```go\nvar s = \"س", "لام\"\n```",
+		} {
+			source += piece
+			w.SetSource(source)
+
+			ref := coretest.New(New(source, Opt{}), 240, 360)
+			t.Cleanup(ref.Close)
+			require.Equal(t, ref.Frame().Pixels(), s.Frame().Pixels())
+		}
+
+		require.Len(t, w.Kids, 6)
+		require.Equal(t, "ببب cafe\u0301", rasm.As[*richtext.Richtext](w.Kids[0]).DisplayText())
+		rasm.As[*codeview.Codeview](w.Kids[5]).Copy()
+		require.Equal(t, "var s = \"سلام\"\n", s.Clipboard())
+	})
+
 	t.Run("HTML closure", func(t *testing.T) {
 		w := New("", Opt{})
 		s := coretest.New(w, 340, 180)
@@ -59,6 +85,33 @@ func TestMarkdown_SetSource(t *testing.T) {
 }
 
 func TestMarkdown_Arrange(t *testing.T) {
+	t.Run("Virtual reflow", func(t *testing.T) {
+		built := 0
+		list := virtuallist.New(10000, func(int) rasm.Widget {
+			built++
+
+			return New("ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم", Opt{})
+		}, virtuallist.Opt{Height: 180})
+		session := coretest.New(list, 520, 180)
+
+		defer session.Close()
+
+		session.Frame()
+
+		list.ScrollToItem(9000)
+		session.Frame()
+		require.Positive(t, list.ScrollPos())
+
+		row := list.Kids[0]
+		wide := row.H
+
+		session.Resize(140, 180)
+		session.Frame()
+		require.Same(t, row, list.Kids[0])
+		require.Greater(t, row.H, wide)
+		require.Less(t, built, 50)
+	})
+
 	w := New("|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|", Opt{})
 	s := coretest.New(w, 540, 420)
 

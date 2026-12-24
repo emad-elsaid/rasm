@@ -22,6 +22,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func menuSpecIsSep(s *rasm.MenuItem) bool {
@@ -30,6 +31,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 
 // Menu presents searchable rows with optional nested submenus.
 type Menu struct {
+	caption *label.Label
 	rasm.Base
 	rasm.HoverIndex
 
@@ -56,6 +58,8 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 	}
 
 	rasm.InitBase(w, &w.HoverIndex)
+
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
@@ -128,7 +132,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 		textW = max(textW, menuPathWidth(rd, items[i].Text))
 
 		if items[i].Shortcut != "" {
-			scW = max(scW, rd.TextWidth(items[i].Shortcut, false))
+			scW = max(scW, label.TextWidth(rd, items[i].Shortcut))
 		}
 
 		sub = sub || len(items[i].Sub) > 0
@@ -148,7 +152,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	if n.title != "" {
-		w = max(w, rd.TextWidth(n.title, false)+2*rd.LayoutPad())
+		w = max(w, label.TextWidth(rd, n.title)+2*rd.LayoutPad())
 	}
 
 	w = max(w, 9*uu) + 0.4*uu
@@ -490,13 +494,13 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 
 	for {
 		part, rest, more := strings.Cut(s, pathSeparator)
-		w := rd.TextWidth(part, false)
+		w := label.TextWidth(rd, part)
 
 		if !more {
 			return width + w
 		}
 
-		width += w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()
+		width += w + 2*label.TextWidth(rd, " ") + 0.3*rd.FontSize()
 
 		s = rest
 	}
@@ -517,17 +521,18 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 }
 
 // Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *rasm.Renderer, r image.Rectangle, s string, c [4]uint8) {
+func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s string, c [4]uint8) {
 	s = menuFitPath(rd, s, r.Dx())
 	for r.Dx() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
-		w := rd.TextInPad(r, part, c, rasm.AlignLeft, false, 0)
+		caption.Paint(rd, r, part, c, rasm.AlignLeft, 0)
 
 		if !more {
 			return
 		}
 
-		gap := rd.TextWidth(" ", false)
+		w := label.TextWidth(rd, part)
+		gap := label.TextWidth(rd, " ")
 		tri := 0.3 * rd.FontSize()
 		x := float32(r.Min.X) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', colors.RGBA(c), tri*0.5)
@@ -538,8 +543,8 @@ func menuTextPath(rd *rasm.Renderer, r image.Rectangle, s string, c [4]uint8) {
 	}
 }
 
-// Draw paints the title or query, item rows and submenu indicators.
-func (n *Menu) Draw(rd *rasm.Renderer) {
+// DrawTree paints the title or query, item rows and submenu indicators.
+func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	r := rd.RevealMenu(rasm.NodeRect(n), &n.place)
 	v := n.viewport()
 	p := v.Min.X - n.X
@@ -563,10 +568,10 @@ func (n *Menu) Draw(rd *rasm.Renderer) {
 		qr := rasm.Pixels(n.X+p, n.Y+p, v.Dx(), th)
 
 		qr.Min.X += rd.IconSize() + int(0.3*uu) - rd.Pad()
-		rd.TextIn(qr, n.query, mi.Text, rasm.AlignLeft, false)
+		n.caption.Paint(rd, qr, n.query, mi.Text, rasm.AlignLeft, rd.Pad())
 	} else if th > 0 && n.title != "" {
 		tr := rasm.Pixels(n.X+p, n.Y+p, n.W-2*p, th)
-		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignLeft, false)
+		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	items := menuItems(n)
@@ -580,7 +585,7 @@ func (n *Menu) Draw(rd *rasm.Renderer) {
 		tc := mi.Text
 
 		tc[3] = 128
-		rd.TextIn(nr, "No results found", tc, rasm.AlignLeft, false)
+		n.caption.Paint(rd, nr, "No results found", tc, rasm.AlignLeft, rd.Pad())
 	}
 
 	menuDrawRows(rd, n, items, n.current)
@@ -683,17 +688,17 @@ func menuDrawContent(
 
 		sc[3] = uint8(float32(sc[3]) * 0.75)
 
-		sw := min(scalar.IRound(rd.TextWidth(it.Shortcut, false)), lr.Dx()/2)
+		sw := min(scalar.IRound(label.TextWidth(rd, it.Shortcut)), lr.Dx()/2)
 
 		if sw > 0 {
 			sr := rasm.Pixels(lr.Max.X-sw, ry, sw, rh)
-			rd.TextInPad(sr, it.Shortcut, sc, rasm.AlignRight, false, 0)
+			n.caption.Paint(rd, sr, it.Shortcut, sc, rasm.AlignRight, 0)
 
 			lr.Max.X = sr.Min.X - rd.Pad()
 		}
 	}
 
-	menuTextPath(rd, lr, it.Text, text)
+	menuTextPath(rd, n.caption, lr, it.Text, text)
 	rd.ClipPop()
 
 	if len(it.Sub) > 0 {
@@ -1399,6 +1404,8 @@ const maxRecentBytes = 1 << 20
 
 // Arrange keeps the highlighted row in view when the window or menu changes size.
 func (n *Menu) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+
 	n.unit = rd.LayoutUnit()
 	n.offsets = n.offsets[:0]
 	n.scroll = min(n.scroll, n.scrollLimit())

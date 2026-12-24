@@ -10,7 +10,7 @@ import (
 	"encoding/binary"
 	"sync"
 
-	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
 
@@ -29,7 +29,7 @@ type dmabufTableEntry struct {
 }
 
 type dmabufFeedback struct {
-	wl.BaseProxy
+	client.BaseProxy
 	h        *hostState
 	mu       sync.Mutex
 	table    []dmabufTableEntry
@@ -51,7 +51,7 @@ func eventArray(data []byte) []byte {
 		return nil
 	}
 
-	n := int(wl.Uint32(data))
+	n := int(client.Uint32(data))
 	if n > len(data)-4 {
 		return nil
 	}
@@ -120,7 +120,7 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 		f.pMain, f.pTranche, f.pending = 0, nil, dmabufTranche{}
 	case 1: // format_table(fd, size)
 		if fd >= 0 && len(data) >= 4 {
-			f.table = readDmabufTable(fd, wl.Uint32(data))
+			f.table = readDmabufTable(fd, client.Uint32(data))
 		}
 
 	case 2: // main_device(array)
@@ -142,7 +142,7 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 
 	case 6: // tranche_flags(flags)
 		if len(data) >= 4 {
-			f.pending.Flags = wl.Uint32(data)
+			f.pending.Flags = client.Uint32(data)
 		}
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/canvas"
 )
 
 type ball struct {
@@ -140,31 +140,31 @@ func (s *bounceState) step(w, h float32) {
 }
 
 func canvasSection() rasm.Widget {
-	canvas := canvasw.New(canvasw.Opt{})
-	canvas.SetHeight(10)
+	canvasWidget := canvas.New(canvas.Opt{})
+	canvasWidget.SetHeight(10)
 
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
 
-	canvas.AddItem(&canvasw.Item{
-		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
+	canvasWidget.AddItem(&canvas.Item{
+		ID: 1, Type: canvas.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
 		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	canvas.AddItem(&canvasw.Item{
-		ID: 2, Type: canvasw.ItemText, Coords: []float32{34, 30},
+	canvasWidget.AddItem(&canvas.Item{
+		ID: 2, Type: canvas.ItemText, Coords: []float32{34, 30},
 		Text: "display-list canvas", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
-	canvas.AddItem(&canvasw.Item{
-		ID: 3, Type: canvasw.ItemOval, Coords: []float32{34, 52, 100, 80},
+	canvasWidget.AddItem(&canvas.Item{
+		ID: 3, Type: canvas.ItemOval, Coords: []float32{34, 52, 100, 80},
 		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	canvas.AddItem(&canvasw.Item{
-		ID: 4, Type: canvasw.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
+	canvasWidget.AddItem(&canvas.Item{
+		ID: 4, Type: canvas.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
 		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
 
 	drawPanel := section("Canvas", "The display list is a retained list of shapes, text and images drawn in one go.",
-		canvas,
+		canvasWidget,
 	)
 
 	return drawPanel

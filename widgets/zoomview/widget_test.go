@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	svgcodec "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/image"
@@ -95,6 +95,22 @@ func TestZoomView_Gesture(t *testing.T) {
 }
 
 func TestZoomView_Arrange(t *testing.T) {
+	t.Run("late content receives clicks", func(t *testing.T) {
+		v := New(nil, Opt{})
+		s := coretest.New(v, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		clicks := 0
+
+		v.Add(button.New("Open", button.Opt{OnClick: func() { clicks++ }}))
+		s.Frame()
+		s.Click(8, 8, 0)
+		require.Equal(t, 1, clicks)
+	})
+
 	t.Run("fractional pan and zoom survive placement", func(t *testing.T) {
 		child := button.New("Zoom", button.Opt{})
 		v := New(child, Opt{Rulers: true})
@@ -107,16 +123,16 @@ func TestZoomView_Arrange(t *testing.T) {
 	})
 
 	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {
-		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">` +
+		const source = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">` +
 			`<path fill="#ff0000" d="M0 0H80V80H0Z"/><path fill="#0000ff" d="M80 0H160V80H80Z"/></svg>`
 
-		files := fstest.MapFS{"scene.svg": {Data: []byte(svg)}}
+		files := fstest.MapFS{"scene.svg": {Data: []byte(source)}}
 		scene := image.New("scene.svg", image.Opt{FS: files})
 		v := New(scene, Opt{Zoom: 14})
 		ctx := coretest.Bind(v)
 		t.Cleanup(ctx.Free)
 
-		cache := rasm.NewImageCache(svgcodec.Decoder())
+		cache := rasm.NewImageCache(svg.Decoder())
 		ctx.SetImageCache(cache)
 
 		r := gpu.NewRaster(400, 300)

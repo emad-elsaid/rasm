@@ -9,15 +9,19 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
+	caption, valueCaption *label.Label
 	Field
 	rasm.HoverIndex
 	Selected bool
@@ -27,7 +31,7 @@ type Number struct {
 
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
-	rasm.Editing
+	text.Editing
 	rasm.LabelText
 	rasm.NumericRange
 	group        *fieldGroup
@@ -61,13 +65,16 @@ type dragField struct {
 }
 
 // New creates a scrubbable field with integer or floating-point steps.
-func New(label string, value float64, o Opt) *Number {
+func New(title string, value float64, o Opt) *Number {
 	w := &Number{}
 	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
 
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+
 	w.Vmin = -1e30
 	w.Vmax = 1e30
-	o.Configure(&w.Field, label, value)
+	o.Configure(&w.Field, title, value)
 
 	return w
 }
@@ -184,7 +191,7 @@ func (w *Field) Activate() {
 		text = w.FormatNumber(w.Value)
 	}
 
-	rasm.BeginEdit(w.NumericRange.OwnerBase(), text, true)
+	w.BeginEdit(w.NumericRange.OwnerBase(), text, true)
 }
 
 // FinishEdit applies the active text only when confirmed.
@@ -453,7 +460,7 @@ func (w *Number) Release(e *input.Event) int {
 func (w *Field) Key(e *input.Event) int {
 	owner := w.NumericRange.OwnerBase()
 	if w.Edit != nil {
-		return rasm.EditKey(owner, e)
+		return w.EditKey(e)
 	}
 
 	if rasm.ValueKey(owner, e) {
@@ -498,17 +505,25 @@ func (w *Number) Leave() int {
 
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (float32, float32) {
-	tw := rd.TextWidth(w.Display(), false)
+	tw := label.TextWidth(rd, w.Display())
 	if w.Label != "" {
-		tw += rd.TextWidth(w.Label, false) + rd.TextWidth(": ", false)
+		tw += label.TextWidth(rd, w.Label) + label.TextWidth(rd, ": ")
 	}
 
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
+// Arrange fits the captions to the control.
+func (w *Number) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.valueCaption.Fit(rd)
+}
+
 // Draw paints the numeric field and its editing or display text.
 func (w *Number) Draw(rd *rasm.Renderer) {
 	if w.Edit != nil {
+		w.caption.Clear()
+		w.valueCaption.Clear()
 		w.DrawEditing(rd)
 
 		return
@@ -528,7 +543,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	colors := rd.WidgetState(&rd.Theme.Num, st)
 	rd.Control(&colors).Number(&r, st, w.Corners)
-	rd.TextPair(r, w.Label, w.Display(), colors.Text)
+	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -722,7 +737,7 @@ func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
 	rd.Control(&colors).Text(r, rasm.STSelect, owner.Corners)
-	w.Edit.Draw(rd, &r, colors.Text)
+	text.DrawEdit(w.Edit, rd, &r, colors.Text)
 }
 
 func (w *Number) endMulti(restore bool) {

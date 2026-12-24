@@ -20,19 +20,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
+	caption *label.Label
 	rasm.Base
 	rasm.HoverIndex
-	rasm.Editing
+	text.Editing
 
 	rasm.VerticalScroll
 	browser   *Browser
@@ -46,6 +50,7 @@ func New() *Filelist {
 	w := &Filelist{RenameRow: -1}
 	rasm.InitBase(w, &w.HoverIndex, &w.VerticalScroll)
 
+	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 
 	return w
@@ -65,7 +70,7 @@ func (w *Filelist) ResetView() {
 // BeginRename opens the inline editor for row i and scrolls it into view.
 func (w *Filelist) BeginRename(i int, name string) {
 	w.RenameRow = i
-	rasm.BeginEdit(w, name, true)
+	w.BeginEdit(w, name, true)
 	w.Reveal(i)
 }
 
@@ -116,8 +121,8 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 
 	l.prvW = int(float32(u) * 0.8)
 	l.colPad = int(0.5 * float32(u))
-	l.colW[fbColDate] = int(rd.TextWidth("30 Sep 2099 03:59", false) + 2*float32(l.colPad) + 0.5*float32(u))
-	l.colW[fbColSize] = int(rd.TextWidth("098.7 MiB", false) + 2*float32(l.colPad))
+	l.colW[fbColDate] = int(label.TextWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
+	l.colW[fbColSize] = int(label.TextWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
 
 	return l
@@ -206,28 +211,14 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 // -- drawing -----------------------------------------------------------
 
 // fbDrawName clips long names in the middle.
-func fbDrawName(rd *rasm.Renderer, rect image.Rectangle, s string, col [4]uint8) {
-	const ell = "…"
-
-	length := len(s)
-
-	buf := s
-	for keep := length - 1; keep >= 0 && rd.TextWidth(buf, false) > float32(rect.Dx()); keep-- {
-		l := keep / 2
-		rs := length - (keep - keep/2)
-
-		for l > 0 && (s[l]&0xC0) == 0x80 {
-			l--
+func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col [4]uint8) {
+	if label.TextWidth(rd, s) > float32(rect.Dx()) {
+		if line := rd.TextLayout(s, false); line != nil {
+			s = line.MiddleEllipsis(float32(rect.Dx()) - label.TextWidth(rd, "…"))
 		}
-
-		for rs < length && (s[rs]&0xC0) == 0x80 {
-			rs++
-		}
-
-		buf = s[:l] + ell + s[rs:]
 	}
 
-	rd.TextInPad(rect, buf, col, rasm.AlignLeft, false, 0)
+	n.caption.Paint(rd, rect, s, col, rasm.AlignLeft, 0)
 }
 
 func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) [4]uint8 {
@@ -314,9 +305,9 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
 		rd.Control(&field).Text(tr, state, rasm.CnrAll)
-		n.Edit.Draw(rd, &tr, field.Text)
+		text.DrawEdit(n.Edit, rd, &tr, field.Text)
 	} else {
-		fbDrawName(rd, tr, e.Name, col)
+		fbDrawName(rd, n, tr, e.Name, col)
 	}
 
 	var (
@@ -335,7 +326,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	for c := fbColDate; c < fbColNum; c++ {
 		cr := rasm.Pixels(fbColumnX(n, l, c)+l.colPad, t.Min.Y, l.colW[c]-2*l.colPad, t.Dy())
 		if shown[c] {
-			rd.TextInPad(cr, details[c], rd.Theme.FileText, columnInfo(c).align, false, 0)
+			n.caption.Paint(rd, cr, details[c], rd.Theme.FileText, columnInfo(c).align, 0)
 		}
 	}
 }
@@ -346,7 +337,14 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	if msg := f.ConfirmText(); msg != "" {
 		h := l.tileH
 		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), colors.Shade(rd.Theme.FileBack, 11))
-		rd.TextOut(float32(n.X+rd.Unit()), float32(n.Y+n.H-h)+0.7*float32(rd.Unit()), msg, rd.Theme.FileText, false)
+		n.caption.PaintAt(
+			rd,
+			float32(n.X+rd.Unit()),
+			float32(n.Y+n.H-h)+0.7*float32(rd.Unit()),
+			msg,
+			rd.Theme.FileText,
+			false,
+		)
 
 		return
 	}
@@ -370,7 +368,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		msg = "No results match the search filter"
 	}
 
-	rd.TextOut(float32(t.Min.X+rd.Unit()), float32(t.Min.Y)+0.7*float32(rd.Unit()), msg, c, false)
+	n.caption.PaintAt(rd, float32(t.Min.X+rd.Unit()), float32(t.Min.Y)+0.7*float32(rd.Unit()), msg, c, false)
 }
 
 // fbDrawColumnHeader draws the fixed header last.
@@ -395,7 +393,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		}
 
 		hr := rasm.Pixels(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
-		rd.TextInPad(hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, false, 0)
+		n.caption.Paint(rd, hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, 0)
 
 		if c != fbColName {
 			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
@@ -408,8 +406,13 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-// Draw clamps scrolling and paints visible entries beneath a fixed header.
-func (w *Filelist) Draw(rd *rasm.Renderer) {
+// Arrange fits the caption to the viewport.
+func (w *Filelist) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// DrawTree clamps scrolling and paints visible entries beneath a fixed header.
+func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
 	w.Scroll = scalar.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
@@ -647,7 +650,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 // Key routes keystrokes to the rename field while editing.
 func (w *Filelist) Key(e *input.Event) int {
 	if w.Edit != nil {
-		return rasm.EditKey(w, e)
+		return w.EditKey(e)
 	}
 
 	return 0
@@ -2014,7 +2017,7 @@ func (w *Filelist) cancelRename() {
 	}
 
 	w.RenameRow = -1
-	w.Edit = nil
+	w.ClearEdit()
 }
 
 // ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.

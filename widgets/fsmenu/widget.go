@@ -127,7 +127,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 		row := rasm.NodeRect(b)
 		state := scalar.Btoi(b.Desc == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
 		col := rd.ListItem(i, row, state)
-		rd.TextIcon(row, b.Text, b.Icon, col, rasm.AlignLeft, true)
+		b.DrawRow(rd, col)
 	}
 }
 
