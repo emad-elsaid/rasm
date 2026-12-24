@@ -17,9 +17,6 @@ defaults to step 1 and precision 0.
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Share of row space. Zero keeps the default. |
-| `Fixed` | `bool` | Shared option: use natural row width. |
-| `Fill` | `bool` | Shared option: grow into spare column height. |
 | `Disabled` | `bool` | Block interaction with the field at startup. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

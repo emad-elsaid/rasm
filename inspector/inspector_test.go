@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,8 @@ import (
 func TestAttach(t *testing.T) {
 	clicks := 0
 	b := button.New("Pick", button.Opt{OnClick: func() { clicks++ }})
-	ctx := coretest.Bind(column.New(column.Opt{}, b))
+	root := column.New(column.Opt{}, b)
+	ctx := coretest.Bind(root)
 	ctx.SetAnimationClock(func() time.Duration { return 0 })
 
 	defer ctx.Free()
@@ -49,8 +51,10 @@ func TestAttach(t *testing.T) {
 	x, y, before := b.X+b.W/2, b.Y+b.H/2, slices.Clone(r.Pixels())
 
 	t.Run("undo follows edited target", func(t *testing.T) {
-		b.SetWeight(2)
-		ctx.Root.SetWeight(5)
+		root.SetItem(b, flex.Item{Grow: 2})
+		defer root.SetItem(b, flex.Item{})
+
+		root.SetHeight(5)
 
 		selectRow := func(j int) {
 			x, y := i.tree.X+80, i.tree.RowY(j)+5
@@ -63,24 +67,24 @@ func TestAttach(t *testing.T) {
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
 
-		w := i.weight
+		w := i.grow
 
 		x, y := w.X+w.W-4, w.Y+w.H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 
-		edited := b.Weight
+		edited := root.Item(b).Grow
 		require.Greater(t, edited, float32(2))
 		selectRow(0)
 		require.Same(t, ctx.Root, i.Selected)
 		panel.Key("", "z", input.Ctrl)
 
-		require.InDelta(t, float32(5), ctx.Root.Weight, 0)
-		require.InDelta(t, float32(2), b.Weight, 0)
+		require.InDelta(t, float32(5), ctx.Root.HeightUnits, 0)
+		require.InDelta(t, float32(2), root.Item(b).Grow, 0)
 		panel.Key("", "y", input.Ctrl)
-		require.InDelta(t, edited, b.Weight, 0)
+		require.InDelta(t, edited, root.Item(b).Grow, 0)
 		i.undoEdit()
-		require.InDelta(t, float32(2), b.Weight, 0)
+		require.InDelta(t, float32(2), root.Item(b).Grow, 0)
 		i.selectNode(nil)
 	})
 	t.Run("popup is a visual root", func(t *testing.T) {
@@ -116,7 +120,7 @@ func TestAttach(t *testing.T) {
 		require.Same(t, ctx.Root, i.Selected)
 		require.NotContains(t, i.pathText(), " › ")
 		require.True(t, i.padding.FromText("12 px"))
-		require.Equal(t, 12, stackOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
 		i.undoEdit()
 	})
 	t.Run("drag between event rows does not reveal release target", func(t *testing.T) {
@@ -162,8 +166,8 @@ func TestAttach(t *testing.T) {
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
 
-		before := b.Weight
-		w := i.weight
+		before := root.Item(b).Grow
+		w := i.grow
 		x, y := w.X+w.W/2, w.Y+w.H/2
 		panel.Press(x, y, 0)
 
@@ -172,19 +176,19 @@ func TestAttach(t *testing.T) {
 		}
 
 		panel.Release(x+64, y, 0)
-		require.NotEqual(t, before, b.Weight)
+		require.NotEqual(t, before, root.Item(b).Grow)
 		i.undoEdit()
-		require.InDelta(t, before, b.Weight, 0)
+		require.InDelta(t, before, root.Item(b).Grow, 0)
 		i.Refresh()
 		panel.Press(x+10, y, 0)
 		panel.Motion(x+40, y, 0)
 		panel.Key("", "Escape", 0)
 		panel.Release(x+40, y, 0)
 
-		require.InDelta(t, before, b.Weight, 0)
+		require.InDelta(t, before, root.Item(b).Grow, 0)
 		require.Empty(t, i.undo)
 		panel.Key("", "y", input.Ctrl)
-		require.NotEqual(t, before, b.Weight)
+		require.NotEqual(t, before, root.Item(b).Grow)
 		i.undoEdit()
 	})
 	t.Run("multi drag replays both properties", func(t *testing.T) {
@@ -194,11 +198,11 @@ func TestAttach(t *testing.T) {
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
 
-		w := i.weight
+		w := i.height
 		x, y := w.X+w.W/2, w.Y+w.H/2
-		y2 := i.padding.Y + i.padding.H/2
+		y2 := i.spacing.Y + i.spacing.H/2
 
-		weight, pad := ctx.Root.Weight, stackOf(ctx.Root).Padding
+		height, spacing := ctx.Root.HeightUnits, guttersOf(ctx.Root).Spacing
 
 		panel.Press(x, y, 0)
 		panel.Motion(x, y+8, 0)
@@ -206,12 +210,12 @@ func TestAttach(t *testing.T) {
 		panel.Motion(x+12, y2, 0)
 		panel.Motion(x+44, y2, 0)
 		panel.Release(x+44, y2, 0)
-		require.NotEqual(t, weight, ctx.Root.Weight)
-		require.NotEqual(t, pad, stackOf(ctx.Root).Padding)
+		require.NotEqual(t, height, ctx.Root.HeightUnits)
+		require.NotEqual(t, spacing, guttersOf(ctx.Root).Spacing)
 
 		i.undoEdit()
-		require.InDelta(t, weight, ctx.Root.Weight, 0)
-		require.Equal(t, pad, stackOf(ctx.Root).Padding)
+		require.InDelta(t, height, ctx.Root.HeightUnits, 0)
+		require.Equal(t, spacing, guttersOf(ctx.Root).Spacing)
 	})
 
 	_, drawErr = panel.Render(dst, 1040, 720, true)
@@ -307,9 +311,9 @@ func TestAttach(t *testing.T) {
 		i.tabs.Select(0)
 		i.selectNode(ctx.Root)
 		i.padding.SetValue(12)
-		require.Equal(t, 12, stackOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
 		i.undoEdit()
-		require.Zero(t, stackOf(ctx.Root).Padding)
+		require.Zero(t, guttersOf(ctx.Root).Padding)
 		i.filter("missing")
 		require.Zero(t, tree.RowCount(i.tree))
 

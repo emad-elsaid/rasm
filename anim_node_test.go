@@ -70,13 +70,11 @@ func TestAnimNodeHas(t *testing.T) {
 	t.Run("AnimNodeLayoutTargets", func(t *testing.T) {
 		n := newTestScalar()
 		n.SetAnimationValue(PropFactor, []float32{0.25}, anim.UnitNone)
-		n.SetAnimationValue(PropWeight, []float32{2}, anim.UnitNone)
 		n.SetAnimationValue(anim.PropHeight, []float32{3}, anim.UnitNone)
 		require.InDelta(t, 0.25, n.Factor, 0)
-		require.InDelta(t, float32(2), n.Weight, 0)
 		require.InDelta(t, float32(3), n.HeightUnits, 0)
 
-		for prop, want := range map[int]float32{PropFactor: 0.25, PropWeight: 2, anim.PropHeight: 3} {
+		for prop, want := range map[int]float32{PropFactor: 0.25, anim.PropHeight: 3} {
 			require.True(t, AnimNodeHas(n, prop, 1))
 
 			value, unit, ok := n.AnimationValue(prop)
@@ -109,16 +107,16 @@ func TestMountMotion(t *testing.T) {
 	mountMotion(n.BaseWidget(), m)
 	require.False(t, n.AnimationPlayer().Active())
 
-	m.Animate[PropWeight] = 3
+	m.Animate[anim.PropHeight] = 3
 	mountMotion(n.BaseWidget(), m)
 	require.True(t, n.AnimationPlayer().Active())
 	n.AnimationPlayer().Tick(0)
 	n.AnimationPlayer().Tick(350 * time.Millisecond)
-	require.InDelta(t, float32(3), n.Weight, 0, "unsupported keyframes must not extend the default duration")
+	require.InDelta(t, float32(3), n.HeightUnits, 0, "unsupported keyframes must not extend the default duration")
 }
 
 func TestBase_AnimationTarget(t *testing.T) {
-	tracks := []anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{1, 3}}}
+	tracks := []anim.Track{{Prop: anim.PropHeight, N: 1, NKeys: 2, Values: []float32{1, 3}}}
 
 	t.Run("FreeCancelsCleanupPlayback", func(t *testing.T) {
 		child := newTestStack()
@@ -199,10 +197,10 @@ func TestBase_AnimationTarget(t *testing.T) {
 
 		defer other.Free()
 
-		w.Weight = 7
+		w.SetAnimationValue(anim.PropHeight, []float32{7}, anim.UnitNone)
 
 		m.Restart()
-		require.InDelta(t, float32(7), w.Weight, 0)
+		require.InDelta(t, float32(7), w.HeightUnits, 0)
 	})
 
 	t.Run("MountCompletedTimeline", func(t *testing.T) {
@@ -239,7 +237,7 @@ func TestBase_AnimationTarget(t *testing.T) {
 				ctx.SetHeader(newTestStack(child))
 			}
 
-			Opt{Animate: map[int]any{PropWeight: 3}}.Apply(child)
+			Opt{Animate: map[int]any{anim.PropHeight: 3}}.Apply(child)
 			require.True(t, ctx.Playback.Active())
 			ctx.Free()
 			require.False(t, ctx.Playback.Active())
@@ -259,17 +257,17 @@ func TestBase_AnimationTarget(t *testing.T) {
 func TestBase_MoveHandlers(t *testing.T) {
 	t.Run("MoveHandlersTransfersMotion", func(t *testing.T) {
 		src, dst := newTestStack(), newTestStack()
-		Opt{Animate: map[int]any{PropWeight: 3}}.Apply(src)
+		Opt{Animate: map[int]any{anim.PropHeight: 3}}.Apply(src)
 		dst.MoveHandlers(src)
 		src.Free()
 		dst.AnimationPlayer().Tick(0)
 		dst.AnimationPlayer().Tick(350 * time.Millisecond)
-		require.InDelta(t, float32(3), dst.Weight, 0)
+		require.InDelta(t, float32(3), dst.HeightUnits, 0)
 	})
 
 	t.Run("MoveHandlersClearsPreviousMotion", func(t *testing.T) {
 		dst := newTestStack()
-		Opt{Animate: map[int]any{PropWeight: 3}}.Apply(dst)
+		Opt{Animate: map[int]any{anim.PropHeight: 3}}.Apply(dst)
 		require.True(t, dst.AnimationPlayer().Active())
 		dst.MoveHandlers(newTestStack())
 		require.False(t, dst.AnimationPlayer().Active())
@@ -292,7 +290,7 @@ func TestContext_Animating(t *testing.T) {
 		v.Events = anim.EvMotionUpdate
 		v.On = func(*anim.Motion, int) { calls++ }
 
-		m := anim.Tween(a.Root, []anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}}, &v)
+		m := anim.Tween(a.Root, []anim.Track{{Prop: anim.PropHeight, N: 1, NKeys: 2, Values: []float32{0, 1}}}, &v)
 
 		defer m.Release()
 
@@ -315,7 +313,7 @@ func TestContext_Animating(t *testing.T) {
 			for range 8 {
 				m := anim.Tween(
 					ctx.Root,
-					[]anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}},
+					[]anim.Track{{Prop: anim.PropHeight, N: 1, NKeys: 2, Values: []float32{0, 1}}},
 					nil,
 				)
 				_, drawErr := ctx.Render(r, 100, 100, true)

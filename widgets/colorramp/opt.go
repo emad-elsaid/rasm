@@ -8,7 +8,10 @@ import (
 
 // Opt selects the initial interpolation and receives sorted stops on change.
 type Opt struct {
-	rasm.StackOpt
+	rasm.Opt
+	Align         bool
+	Spacing       *int
+	Padding       int
 	Interpolation string // "Linear" (default), "Ease", "B-Spline", "Constant"
 	OnChange      func(stops []ColorStop)
 }

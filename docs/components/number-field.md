@@ -19,9 +19,6 @@ a number or expression.
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `OnScrubStart` | `func() func()` | Called before the first value change of a scrub. Return a rollback function for external state or `nil`. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
-| `Fixed` | `bool` | Shared option: use natural row width. |
-| `Fill` | `bool` | Shared option: grow into spare column height. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

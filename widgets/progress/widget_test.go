@@ -54,7 +54,6 @@ func TestNew(t *testing.T) {
 
 	sp := separator.New(separator.Opt{Factor: new(1.0), Opt: rasm.Opt{}})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
-	require.InDelta(t, 1, sp.Weight, 1e-6)
 
 	tall := column.New(column.Opt{}, label.New("row", label.Opt{}))
 	sc := scroll.New(tall, scroll.Opt{Rows: new(4.0)})
@@ -66,11 +65,10 @@ func TestNew(t *testing.T) {
 	_, height := rasm.Natural(sc2, rasm.NewRenderer())
 	require.InDelta(t, 90, height, 0)
 
-	sbar := scrollbar.New(scrollbar.Opt{Fixed: true, First: 0.25, Last: 0.5})
+	sbar := scrollbar.New(scrollbar.Opt{First: 0.25, Last: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())
 	require.InDelta(t, 0.25, sbar.Value, 1e-9)
 	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
-	require.Zero(t, sbar.Weight)
 
 	hbar := scrollbar.New(scrollbar.Opt{Horizontal: true})
 	require.False(t, hbar.Vertical)

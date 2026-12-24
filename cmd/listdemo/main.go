@@ -119,11 +119,7 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 	views := row.New(row.Opt{})
 	treeWidget := tree.New(nil, tree.Opt{})
 
-	treeWidget.Weight = 1
-
 	listWidget := list.New(nil, 0, list.Opt{})
-
-	listWidget.Weight = 1
 
 	views.Add(treeWidget)
 	views.Add(listWidget)

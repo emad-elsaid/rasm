@@ -31,10 +31,9 @@ func main() {
 		}},
 	)
 	screen := screen.New(screen.Opt{
-		Fill:   true,
 		Axis:   screen.AxisV,
 		Factor: 0.6,
 	}, viewport, outliner)
 	// #endregion tour-screen
-	example.Show("tour-screen", 800, 400, screen)
+	example.ShowFilled("tour-screen", 800, 400, screen)
 }

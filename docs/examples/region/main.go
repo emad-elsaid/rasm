@@ -25,22 +25,22 @@ func main() {
 		separator.New(separator.Opt{Line: true}),
 		label.New("Options", label.Opt{}),
 	)
-	area := area.New(
+	view := area.New(
 		"Viewport",
 		column.New(column.Opt{}, label.New(
 			"Main window region",
 			label.Opt{},
 		)),
 		area.Opt{},
-		area.ApplyRegion(sidebar, area.RegionOpts{
-			Region:    "sidebar",
-			Side:      "right",
-			Size:      new(180),
-			Resizable: new(true),
-		}),
 	)
+	view.AddRegion(sidebar, area.RegionOpts{
+		Region:    "sidebar",
+		Side:      "right",
+		Size:      new(180),
+		Resizable: new(true),
+	})
 	// #endregion region
-	example.Show("Region", 680, 360, area)
+	example.ShowFilled("Region", 680, 360, view)
 }
 
 func alternate() {
@@ -51,20 +51,20 @@ func alternate() {
 		separator.New(separator.Opt{Line: true}),
 		label.New("Options", label.Opt{}),
 	)
-	area := area.New(
+	view := area.New(
 		"Viewport",
 		column.New(column.Opt{}, label.New(
 			"Main window region",
 			label.Opt{},
 		)),
 		area.Opt{},
-		area.ApplyRegion(sidebar, area.RegionOpts{
-			Region:    "sidebar",
-			Side:      "left",
-			Size:      new(240),
-			Resizable: new(true),
-		}),
 	)
+	view.AddRegion(sidebar, area.RegionOpts{
+		Region:    "sidebar",
+		Side:      "left",
+		Size:      new(240),
+		Resizable: new(true),
+	})
 	// #endregion region-alternate
-	example.Show("Region alternate", 680, 360, area)
+	example.ShowFilled("Region alternate", 680, 360, view)
 }

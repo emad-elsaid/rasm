@@ -24,11 +24,85 @@ type gridAxis struct {
 	total   float32
 }
 
+// Geometry managers.
+const (
+	GeomNone = iota
+	GeomPack
+	GeomGrid
+	GeomPlace
+)
+
+// Item configures a direct child's pack, grid or place manager.
+type Item struct {
+	Manager                    int
+	Side, Fill, Expand, Anchor int
+	Padx, Pady                 [2]int
+	Ipadx, Ipady               int
+	Row, Column                int
+	Rowspan, Columnspan        int
+	Sticky                     int
+	X, Y                       float32
+	Relx, Rely                 float32
+	Width, Height              float32
+	Relwidth, Relheight        float32
+	HasWidth, HasHeight        bool
+}
+
+// Layout owns child geometry shared by Frame and Canvas.
+type Layout struct {
+	owner *rasm.Base
+	items map[*rasm.Base]Item
+}
+
+// InitLayout binds geometry to its owning container.
+func (l *Layout) InitLayout(owner *rasm.Base) {
+	l.owner = owner
+}
+
+// SetChildLayout assigns a manager to an attached child. GeomNone unmanages it.
+func (l *Layout) SetChildLayout(child rasm.Widget, item Item) {
+	c := rasm.BaseOf(child)
+	if c == nil || c.Parent != l.owner {
+		return
+	}
+
+	if item.Manager == GeomNone {
+		delete(l.items, c)
+	} else {
+		if l.items == nil {
+			l.items = make(map[*rasm.Base]Item)
+		}
+
+		item.Rowspan = max(1, item.Rowspan)
+		item.Columnspan = max(1, item.Columnspan)
+		l.items[c] = item
+	}
+
+	l.owner.Relayout()
+}
+
+// ChildLayout reports the rules for a direct child.
+func (l *Layout) ChildLayout(child rasm.Widget) Item {
+	return l.items[rasm.BaseOf(child)]
+}
+
+// Detached forgets a removed child's geometry.
+func (l *Layout) Detached(c *rasm.Base) {
+	delete(l.items, c)
+	l.owner.Stale()
+}
+
+// Destroy releases all child references.
+func (l *Layout) Destroy() {
+	l.items = nil
+}
+
 // Frame lays out children using pack, grid, or place
 type Frame struct {
 	caption     *label.Label
 	NoPropagate bool
 	rasm.Base
+	Layout
 	rasm.Background
 	rasm.Caption
 	Padding int
@@ -39,7 +113,7 @@ type Frame struct {
 // New creates a frame node.
 func New(children ...rasm.Widget) *Frame {
 	w := &Frame{}
-	rasm.InitBase(w, &w.Background, &w.Caption)
+	w.InitLayout(rasm.InitBase(w, &w.Background, &w.Caption))
 
 	for _, child := range children {
 		w.Add(child)
@@ -56,6 +130,7 @@ func (*Frame) WidgetInfo() rasm.Metadata {
 // Destroy clears grid weights and minimum sizes.
 func (w *Frame) Destroy() {
 	w.columns, w.rows = nil, nil
+	w.Layout.Destroy()
 }
 
 // SetGridWeight sets the extra space weight and minimum size of one grid track.
@@ -101,12 +176,12 @@ func packRequest(rd *rasm.Renderer, n *Frame) (float32, float32) {
 	var width, height, maxw, maxh float32
 
 	for _, c := range n.Kids {
-		if !Managed(c, rasm.GeomPack) {
+		if !n.Managed(c, GeomPack) {
 			continue
 		}
 
-		cw, ch := ChildSize(rd, c)
-		g := c.Geom
+		cw, ch := n.ChildSize(rd, c)
+		g := n.items[c]
 
 		if g.Side <= 1 { // top / bottom
 			maxw = max(maxw, cw+padSum(g.Padx)+width)
@@ -126,21 +201,21 @@ func xExpansion(rd *rasm.Renderer, n *Frame, from int, cavityW float32) float32 
 	num, minExp := float32(0), cavityW
 
 	for _, c := range n.Kids[from:] {
-		if !Managed(c, rasm.GeomPack) {
+		if !n.Managed(c, GeomPack) {
 			continue
 		}
 
-		cw, _ := ChildSize(rd, c)
-		childW := cw + padSum(c.Geom.Padx)
+		cw, _ := n.ChildSize(rd, c)
+		childW := cw + padSum(n.items[c].Padx)
 
-		if c.Geom.Side <= 1 {
+		if n.items[c].Side <= 1 {
 			if num != 0 {
 				minExp = min(minExp, (cavityW-childW)/num)
 			}
 		} else {
 			cavityW -= childW
 
-			if c.Geom.Expand != 0 {
+			if n.items[c].Expand != 0 {
 				num++
 			}
 		}
@@ -157,21 +232,21 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from int, cavityH float32) float32 
 	num, minExp := float32(0), cavityH
 
 	for _, c := range n.Kids[from:] {
-		if !Managed(c, rasm.GeomPack) {
+		if !n.Managed(c, GeomPack) {
 			continue
 		}
 
-		_, ch := ChildSize(rd, c)
-		childH := ch + padSum(c.Geom.Pady)
+		_, ch := n.ChildSize(rd, c)
+		childH := ch + padSum(n.items[c].Pady)
 
-		if c.Geom.Side >= 2 {
+		if n.items[c].Side >= 2 {
 			if num != 0 {
 				minExp = min(minExp, (cavityH-childH)/num)
 			}
 		} else {
 			cavityH -= childH
 
-			if c.Geom.Expand != 0 {
+			if n.items[c].Expand != 0 {
 				num++
 			}
 		}
@@ -198,12 +273,12 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 	cx, cy, cw, ch := x0, y0, w, h
 
 	for i, c := range n.Kids {
-		if !Managed(c, rasm.GeomPack) {
+		if !n.Managed(c, GeomPack) {
 			continue
 		}
 
-		g := c.Geom
-		rw, rh := ChildSize(rd, c)
+		g := n.items[c]
+		rw, rh := n.ChildSize(rd, c)
 
 		var fx, fy, fw, fh float32
 
@@ -342,8 +417,8 @@ func (a *gridAxis) positions(origin, available float32) []float32 {
 
 func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 	for _, c := range n.Kids {
-		if Managed(c, rasm.GeomGrid) {
-			g := c.Geom
+		if n.Managed(c, GeomGrid) {
+			g := n.items[c]
 			cols.collect(g.Column, g.Columnspan)
 			rows.collect(g.Row, g.Rowspan)
 		}
@@ -355,14 +430,14 @@ func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 	// single-span children first, then spanning ones grow the last cell
 	for pass := range 2 {
 		for _, c := range n.Kids {
-			if !Managed(c, rasm.GeomGrid) {
+			if !n.Managed(c, GeomGrid) {
 				continue
 			}
 
-			g := c.Geom
+			g := n.items[c]
 			c0, c1 := cols.span(g.Column, g.Columnspan)
 			r0, r1 := rows.span(g.Row, g.Rowspan)
-			cw, ch := ChildSize(rd, c)
+			cw, ch := n.ChildSize(rd, c)
 			growGridSpan(cols.sizes[c0:c1], cw+padSum(g.Padx), pass)
 			growGridSpan(rows.sizes[r0:r1], ch+padSum(g.Pady), pass)
 		}
@@ -420,17 +495,17 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 	rowy := rows.positions(y0, h)
 
 	for _, c := range n.Kids {
-		if !Managed(c, rasm.GeomGrid) {
+		if !n.Managed(c, GeomGrid) {
 			continue
 		}
 
-		g := c.Geom
+		g := n.items[c]
 		c0, c1 := cols.span(g.Column, g.Columnspan)
 		r0, r1 := rows.span(g.Row, g.Rowspan)
 		cx, cy := colx[c0]+float32(g.Padx[0]), rowy[r0]+float32(g.Pady[0])
 		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
 		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
-		rw, rh := ChildSize(rd, c)
+		rw, rh := n.ChildSize(rd, c)
 		st := g.Sticky
 		ww := min(rw, cw)
 
@@ -485,9 +560,9 @@ func (n *Frame) Arrange(rd *rasm.Renderer) {
 		switch {
 		case n.caption != nil && c == &n.caption.Base:
 			n.caption.Fit(rd)
-		case Managed(c, rasm.GeomPlace):
-			Place(rd, c, x0, y0, w, h)
-		case c.Geom == nil || c.Geom.Manager == rasm.GeomNone:
+		case n.Managed(c, GeomPlace):
+			n.Place(rd, c, x0, y0, w, h)
+		case n.items[c].Manager == GeomNone:
 			c.LayoutRect = rasm.Rect{}
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged children stay hidden
 		}
@@ -514,7 +589,7 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 // Hit checks managed children in reverse paint order before the frame.
 func (w *Frame) Hit(x, y int) *rasm.Base {
 	n := w.BaseWidget()
-	if child := Hit(n, x, y); child != nil {
+	if child := w.HitManaged(x, y); child != nil {
 		return child
 	}
 
@@ -527,7 +602,7 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *rasm.Renderer) {
-	DrawTree(rd, &w.Base)
+	w.DrawManaged(rd)
 }
 
 // SetPadding sets the inset between the frame and its children in pixels.
@@ -544,11 +619,11 @@ func (n *Frame) SetNoPropagate(on bool) {
 }
 
 // ChildSize measures a child including internal padding.
-func ChildSize(rd *rasm.Renderer, c *rasm.Base) (float32, float32) {
+func (n *Layout) ChildSize(rd *rasm.Renderer, c *rasm.Base) (float32, float32) {
 	w, h := rasm.Natural(c, rd)
-	if c.Geom != nil {
-		w += 2 * float32(c.Geom.Ipadx)
-		h += 2 * float32(c.Geom.Ipady)
+	if g, ok := n.items[c]; ok {
+		w += 2 * float32(g.Ipadx)
+		h += 2 * float32(g.Ipady)
 	}
 
 	return w, h
@@ -569,14 +644,14 @@ func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
 }
 
 // Managed reports whether a visible child uses the manager.
-func Managed(c *rasm.Base, manager int) bool {
-	return c.Visible() && c.Geom != nil && c.Geom.Manager == manager
+func (n *Layout) Managed(c *rasm.Base, manager int) bool {
+	return c.Visible() && n.items[c].Manager == manager
 }
 
 // Place positions a child using absolute and relative coordinates.
-func Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
-	g := c.Geom
-	rw, rh := ChildSize(rd, c)
+func (n *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
+	g := n.items[c]
+	rw, rh := n.ChildSize(rd, c)
 	x := g.Relx*pw + g.X
 	y := g.Rely*ph + g.Y
 	ww := g.Relwidth*pw + g.Width
@@ -601,12 +676,9 @@ func Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
 	rasm.Arrange(c, x0+x, y0+y, ww, hh, rd)
 }
 
-func geomShown(c *rasm.Base) bool {
-	return c.Visible() && c.Geom != nil && c.Geom.Manager != rasm.GeomNone
-}
-
-// DrawTree paints a container and clips its managed children.
-func DrawTree(rd *rasm.Renderer, n *rasm.Base) {
+// DrawManaged paints a container and clips its managed children.
+func (l *Layout) DrawManaged(rd *rasm.Renderer) {
+	n := l.owner
 	if !n.Visible() {
 		return
 	}
@@ -621,14 +693,15 @@ func DrawTree(rd *rasm.Renderer, n *rasm.Base) {
 	}
 
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
-	rasm.DrawFilteredKids(n, rd, geomShown)
+	rasm.DrawFilteredKids(n, rd, l.geomShown)
 	rd.ClipPop()
 }
 
-// Hit checks managed children in reverse paint order.
-func Hit(n *rasm.Base, x, y int) *rasm.Base {
+// HitManaged checks managed children in reverse paint order.
+func (l *Layout) HitManaged(x, y int) *rasm.Base {
+	n := l.owner
 	for _, c := range slices.Backward(n.Kids) {
-		if geomShown(c) {
+		if l.geomShown(c) {
 			if f := rasm.Hit(c, x, y); f != nil {
 				return f
 			}
@@ -636,4 +709,8 @@ func Hit(n *rasm.Base, x, y int) *rasm.Base {
 	}
 
 	return nil
+}
+
+func (n *Layout) geomShown(c *rasm.Base) bool {
+	return c.Visible() && n.items[c].Manager != GeomNone
 }

@@ -8,6 +8,9 @@ import (
 
 // Opt configures the split ratio and layout.
 type Opt struct {
-	rasm.StackOpt
-	Factor *float64 // nil uses 0.4
+	rasm.Opt
+	Align   bool
+	Spacing *int
+	Padding int
+	Factor  *float64 // nil uses 0.4
 }

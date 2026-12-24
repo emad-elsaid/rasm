@@ -6,6 +6,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 
 	"github.com/stretchr/testify/require"
@@ -23,7 +24,9 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 func placedPopup(pl rasm.PopupPlacement) (*rasm.Base, int, int) {
 	owner := column.New(column.Opt{}).BaseWidget()
 	popup := &placedPopupWidget{pl: pl}
-	p := rasm.InitBase(popup, &popup.StackLayout)
+	popup.Init(popup, flex.Opt{Direction: flex.Column}, nil)
+
+	p := popup.BaseWidget()
 	p.Add(label.New("some popup text", label.Opt{}))
 	owner.Add(p)
 

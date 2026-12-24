@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -94,30 +95,26 @@ func TestBadge_Draw(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("BadgeSharedOptions", func(t *testing.T) {
-		fixed := badge.New("fixed", badge.Opt{Fixed: true})
-		weighted := badge.New("weighted", badge.Opt{Weight: 2})
-		filled := badge.New("filled", badge.Opt{Fill: true})
 		disabled := badge.New("disabled", badge.Opt{Disabled: true})
 		hidden := badge.New("hidden", badge.Opt{Hidden: true})
 		events := badge.New("events", badge.Opt{Events: true, ViewEvents: true})
 
-		require.Zero(t, fixed.Weight)
-		require.InDelta(t, float32(2), weighted.Weight, 0)
-		require.Equal(t, 1, filled.Fill)
 		require.False(t, disabled.Enabled())
 		require.False(t, hidden.Visible())
 		require.NotZero(t, events.EventsEnabled())
 		require.NotZero(t, events.ViewEventsEnabled())
 	})
 
-	t.Run("BadgeWeightAnimation", func(t *testing.T) {
+	t.Run("BadgeHeightAnimation", func(t *testing.T) {
 		animated := badge.New("animated", badge.Opt{
-			Initial:    map[int]any{rasm.PropWeight: 0.0},
-			Animate:    map[int]any{rasm.PropWeight: 2.0},
+			Initial:    map[int]any{anim.PropHeight: 0.0},
+			Animate:    map[int]any{anim.PropHeight: 2.0},
 			Transition: map[string]any{"duration": time.Second, "ease": "linear"},
 		})
 		animated.AnimationPlayer().Tick(0)
 		animated.AnimationPlayer().Tick(250 * time.Millisecond)
-		require.InDelta(t, 0.5, animated.Weight, 1e-4)
+
+		height, _, _ := animated.AnimationValue(anim.PropHeight)
+		require.InDelta(t, 0.5, height[0], 1e-4)
 	})
 }

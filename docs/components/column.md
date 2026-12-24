@@ -9,6 +9,7 @@ accepts `column.Opt`.
 |---|---|---|
 | `column.New` | `column.Opt, ...rasm.Widget` | Column with options. |
 | `column.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `column.Opt.Items` | `[]flex.Item` | Layout rules in child order. |
 | `column.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `column.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
 | `column.Opt.Padding` | `int` | Inner padding in pixels. |

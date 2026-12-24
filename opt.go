@@ -4,12 +4,9 @@ package rasm
 
 // Opt is the property set every component shares.
 type Opt struct {
-	Desc     string  // tooltip (Rasm's description)
-	Weight   float64 // row share; 0 keeps the toolkit default of 1
-	Fixed    bool    // natural width in a row (weight 0)
-	Fill     bool    // grow into the spare height of a column
-	Disabled bool    // start disabled
-	Hidden   bool    // start hidden
+	Desc     string // tooltip (Rasm's description)
+	Disabled bool   // start disabled
+	Hidden   bool   // start hidden
 
 	// Events forwards raw press/release/motion/key/wheel/gesture events.
 	Events bool
@@ -27,16 +24,6 @@ func (o Opt) Apply(w Widget) {
 	n := BaseOf(w)
 	if o.Desc != "" {
 		n.SetDescription(o.Desc)
-	}
-
-	if o.Fixed {
-		n.SetWeight(float32(0))
-	} else if o.Weight != 0 {
-		n.SetWeight(float32(o.Weight))
-	}
-
-	if o.Fill {
-		n.SetFill(true)
 	}
 
 	if o.Disabled {

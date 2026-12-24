@@ -6,6 +6,8 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/flex"
+
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -30,9 +32,8 @@ func main() {
 	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
-			row.Opt{}, entry,
+			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, entry,
 			button.New("Add", button.Opt{
-				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draft)
 					if title == "" {

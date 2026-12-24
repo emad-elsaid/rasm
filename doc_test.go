@@ -49,6 +49,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 	"github.com/emad-elsaid/rasm/widgets/gizmo"
@@ -167,6 +168,7 @@ func TestDrawTree(t *testing.T) {
 		"eyedropper":        "20cac1a510254d59da42efdb0f7da52e1ada97f088c73419bfd81de0b9bd174f",
 		"filebrowser":       "5bed202d327c11ebc392afc75c349ab83a7c6c7a39c6d12ad731bbcd6c7a650c",
 		"filelist":          "9809518e0da58956aa61dac9c6bfae69149c7939786df4037d97f64042692819",
+		"flex":              "4e46fc8071a47f69f58a8054a2db07ed3b81430262a5861a598de92eff9848da",
 		"frame":             "879225609273b74c4cfe2d94f47899eec3fe391c53c4eca814de37d109046a7e",
 		"fsmenu":            "c31cd282c0253dd4bfd70f48f2befe7c7c5cdc474076ce95a47de38954ede547",
 		"graphnode":         "33715674d79ac85bed07077eab593cc16f25953e87d59008780244586201c045",
@@ -245,6 +247,66 @@ func TestDrawTree(t *testing.T) {
 	require.Empty(t, golden)
 }
 
+func checkLayoutOwnership(tb testing.TB, kernel *types.Scope) {
+	tb.Helper()
+
+	for _, typ := range []string{"Base", "Opt", "Motion", "Geom"} {
+		target := types.NewPointer(kernel.Lookup(typ).Type())
+		for _, name := range []string{"Weight", "weight", "Fixed", "Fill", "SetWeight", "SetFill", "SetShare", "Grow", "Shrink", "Basis"} {
+			obj, _, _ := types.LookupFieldOrMethod(target, false, kernel.Lookup(typ).Pkg(), name)
+			require.Nil(tb, obj, "%s exposes layout property %s", typ, name)
+		}
+	}
+
+	geom, ok := kernel.Lookup("Geom").Type().Underlying().(*types.Struct)
+	require.True(tb, ok)
+
+	for field := range geom.Fields() {
+		require.Contains(
+			tb,
+			[]string{"Reqw", "Reqh", "Clip", "HasClip"},
+			field.Name(),
+			"child layout belongs to the parent",
+		)
+	}
+
+	for _, name := range []string{"CapRow", "CapColumn", "IsHorizontalStack", "StackLayout", "StackOpt", "InitStack", "PropWeight", "PropGrow", "animatedShare", "joinedGroup", "Region", "GeomPack", "GeomGrid", "GeomPlace", "GeomNone"} {
+		require.Nil(tb, kernel.Lookup(name), "%s belongs to a layout widget", name)
+	}
+}
+
+// Repeated placement belongs to Flex unless the widget owns a specialized
+// coordinate system, grid, viewport or page selection.
+func checkPlacementLoops(t *testing.T, file *ast.File) {
+	t.Helper()
+
+	switch file.Name.Name {
+	case "flex", "area", "frame", "grid", "markdown", "nodeeditor", "screen", "virtuallist", "timeline":
+		return
+	}
+
+	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
+		sel, ok := node.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Arrange" {
+			return true
+		}
+
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != "rasm" {
+			return true
+		}
+
+		for _, parent := range parents {
+			switch parent.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				t.Fatal("use Flex to place a sequence of children")
+			}
+		}
+
+		return true
+	})
+}
+
 func TestBase_BaseWidget(t *testing.T) {
 	const root = "widgets"
 
@@ -270,6 +332,8 @@ func TestBase_BaseWidget(t *testing.T) {
 		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
 	}
 	kernel := load(t, ".").Scope()
+
+	checkLayoutOwnership(t, kernel)
 
 	base := types.NewPointer(kernel.Lookup("Base").Type())
 	for _, name := range []string{"Radius", "HasRadius", "SetRadius", "CtxRoot", "Shown", "NatW", "NatH", "NatGen"} {
@@ -579,6 +643,7 @@ func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) 
 		return f
 	}
 	w := read("widget.go")
+	checkPlacementLoops(t, w)
 	require.True(t, definesType(w, name), "define %s in widget.go", name)
 
 	if options {
@@ -640,12 +705,6 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 	for node := range ast.Preorder(file) {
 		call, ok := node.(*ast.CallExpr)
 		if !ok || len(call.Args) < 2 {
-			continue
-		}
-
-		if types.ExprString(call.Fun) == "rasm.InitStack" {
-			attached["StackLayout"] = true
-
 			continue
 		}
 
@@ -794,6 +853,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		eyedropper.New(nil),
 		sampleBrowser(tb.TempDir()),
 		filelist.New(),
+		flex.New(flex.Opt{}, content(), content()),
 		frame.New(content()),
 		fsmenu.New(),
 		gizmo.New(gizmo.Transform{}, gizmo.Opt{Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),

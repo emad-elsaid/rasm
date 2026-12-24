@@ -325,7 +325,7 @@ func TestBind(t *testing.T) {
 		var gotVec []float64
 
 		vf := vectorfield.New("Location", vec, vectorfield.Opt{
-			Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true,
+			Desc: "axis", Disabled: true, Hidden: true,
 			Axes:     "XY",
 			Default:  new(9.0),
 			OnChange: func(v []float64) { gotVec = v },
@@ -344,9 +344,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "X", x.Label)
 		require.Equal(t, "Y", rasm.As[*number.Number](block.Child(1)).Label)
 		require.Equal(t, "2", z.Label)
-		require.InDelta(t, 2, x.Weight, 1e-6)
 
-		require.Equal(t, 1, x.Fill)
 		require.Equal(t, "axis", x.Desc)
 		require.Zero(t, x.Enabled())
 		require.Zero(t, x.Visible())
@@ -354,7 +352,7 @@ func TestBind(t *testing.T) {
 		require.InDelta(t, 9, z.Defval, 1e-9)
 
 		require.Len(t, vf.Values(), 3)
-		require.InDelta(t, 1, vf.Weight, 1e-6)
+
 		require.Empty(t, vf.Desc)
 
 		root := column.New(column.Opt{}, vf)

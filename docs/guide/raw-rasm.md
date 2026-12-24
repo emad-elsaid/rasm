@@ -4,7 +4,7 @@ Use a context directly for headless rendering or custom window integration.
 
 ## Build a tree
 
-Import `widgets/button`, `widgets/column`, and `widgets/label`.
+Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/label`.
 
 ```go
 root := column.New(column.Opt{})
@@ -15,7 +15,6 @@ label.Text = "hello"
 
 button := button.New("", button.Opt{})
 button.Text = "Save"
-button.Weight = 0
 
 root.Add(label)
 root.Add(button)
@@ -31,7 +30,7 @@ Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
 
 ```go
 label.SetText("hello")
-button.SetWeight(0)
+root.SetItem(button, flex.Item{Grow: 1})
 panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})
 ```

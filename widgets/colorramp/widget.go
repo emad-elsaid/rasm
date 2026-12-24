@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/ramp"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -62,23 +63,30 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
 	swatch := swatch.New("", rasm.Color{0, 0, 0, 1}, swatch.Opt{})
-	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{
-		Weight: 3,
-	})
+	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
 	add := button.New("", button.Opt{
-		Icon: icons.Add(), Fixed: true, Desc: "Add a stop after the active one",
+		Icon: icons.Add(), Desc: "Add a stop after the active one",
 	})
 	remove := button.New("", button.Opt{
-		Icon: icons.Remove(), Fixed: true, Desc: "Delete the active stop",
+		Icon: icons.Remove(), Desc: "Delete the active stop",
 	})
-	gap := separator.New(separator.Opt{Factor: new(1.0), Weight: 3})
-	tools := row.New(row.Opt{}, add, remove, gap, interpNode)
+	gap := separator.New(separator.Opt{Factor: new(1.0)})
+	tools := row.New(
+		row.Opt{Items: []flex.Item{{}, {}, flex.Portion(3), flex.Portion(3)}},
+		add,
+		remove,
+		gap,
+		interpNode,
+	)
 
 	root := &ColorRamp{
 		band: band, position: posField, swatch: swatch,
 		interpolation: interpNode, onChange: o.OnChange,
 	}
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, swatch)})
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
+	root.Init(root, layout, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, swatch)})
+
+	root.Padding = o.Padding
 
 	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
@@ -105,7 +113,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 
 // WidgetInfo identifies the colorramp composite.
 func (*ColorRamp) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "colorramp", Caps: rasm.CapColumn}
+	return rasm.Metadata{Name: "colorramp"}
 }
 
 // setRampStops writes stops through Rasm's ramp API.

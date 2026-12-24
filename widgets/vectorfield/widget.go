@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
@@ -30,7 +31,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	}
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	rasm.InitBase(w, &w.StackLayout)
+	w.Init(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
 		w.Add(label.New(title, label.Opt{}))
@@ -74,7 +75,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 
 // WidgetInfo identifies the vectorfield composite.
 func (*VectorField) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "vectorfield", Caps: rasm.CapColumn}
+	return rasm.Metadata{Name: "vectorfield"}
 }
 
 // Values returns a snapshot in axis order.

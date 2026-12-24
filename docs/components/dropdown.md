@@ -14,7 +14,6 @@ A menu button for choosing one item from a list.
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
 | `Desc` | `string` | Shared tooltip description. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

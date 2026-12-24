@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -23,15 +24,22 @@ type PathField struct {
 // New uses OnBrowse when provided and otherwise opens a file browser.
 func New(label, value string, o Opt) *PathField {
 	field := text.New(label, value, text.Opt{
-		Weight: 8, OnChange: o.OnChange,
+		OnChange: o.OnChange,
 	})
 	button := button.New("", button.Opt{
-		Icon: icons.FileFolder(), Fixed: true, Desc: "Open the file browser",
+		Icon: icons.FileFolder(), Desc: "Open the file browser",
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 
 	o.Align = true
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{field, button})
+
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing}
+
+	layout.Items = []flex.Item{flex.Portion(8), {}}
+	root.Init(root, layout, []rasm.Widget{field, button})
+
+	root.Padding = o.Padding
+
 	rasm.On(button, rasm.Handlers{Click: func() { Browse(root) }})
 
 	return root
@@ -39,7 +47,7 @@ func New(label, value string, o Opt) *PathField {
 
 // WidgetInfo identifies the pathfield composite.
 func (*PathField) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "pathfield", Caps: rasm.CapRow}
+	return rasm.Metadata{Name: "pathfield"}
 }
 
 // Value returns the text in the path field.

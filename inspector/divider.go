@@ -6,6 +6,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 )
 
@@ -26,10 +27,11 @@ func panes(left, right rasm.Widget) *row.Row {
 	d.Meta.Cursor = input.CursorEW
 	d.Meta.DragCursor = input.CursorEW
 	d.SetDescription("Drag to resize · Double-click to reset")
-	d.SetWeight(0)
+
+	group := row.New(row.Opt{Spacing: new(0), Items: []flex.Item{flex.Portion(1), {}}}, left, d, right)
 	d.resize(defaultShare)
 
-	return row.New(row.Opt{Spacing: new(0)}, left, d, right)
+	return group
 }
 
 func (d *divider) Measure(rd *rasm.Renderer) (float32, float32) {
@@ -50,7 +52,7 @@ func (d *divider) Draw(rd *rasm.Renderer) {
 }
 
 func (d *divider) Press(*input.Event) int {
-	d.start = d.left.Weight
+	d.start = rasm.As[*row.Row](d.Parent).Item(d.left).Grow
 
 	return 1
 }
@@ -76,6 +78,7 @@ func (d *divider) Cancel() {
 }
 
 func (d *divider) resize(share float32) {
-	d.left.SetWeight(share)
-	d.right.SetWeight(1 - share)
+	group := rasm.As[*row.Row](d.Parent)
+	group.SetItem(d.left, flex.Portion(share))
+	group.SetItem(d.right, flex.Portion(1-share))
 }

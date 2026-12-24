@@ -12,7 +12,10 @@ or `Delete` to remove a selected point.
 | `Channels` | `[]string` | Up to four channel tabs. Pass `nil` for `["C"]`. |
 | `Height` | `*float64` | Widget height. Use `nil` for the default of 8 units. |
 | `OnChange` | `func(string, []curvemapping.CurvePoint)` | Reports the active channel and points. |
-| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `Opt` | `rasm.Opt` | Shared widget options. |
+| `Align` | `bool` | Join adjacent controls. |
+| `Spacing` | `*int` | Gap in pixels. |
+| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

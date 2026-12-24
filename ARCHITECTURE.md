@@ -16,6 +16,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `Context.ApplyTheme` takes a snapshot. Reloading a definition never wakes a window.
 - Geometry: `Measure` and `Natural` return `float32` sizes. `Arrange` stores exact `Rect` bounds in `Base.LayoutRect` for child placement. It snaps both edges to derive `X`, `Y`, `W` and `H` for drawing and hit testing. `image.Rectangle` describes those discrete bounds, clipping and damage.
+- Child layout: Flex owns linear and wrapping layout. Embed `flex.Flex` for a container or use `flex.Measure` and `flex.Arrange` for groups of existing children. Frame and Canvas own pack, grid and place rules through `frame.Layout`. Area owns region settings. Removing a child clears its parent’s rules.
 - Width-dependent layout: when a widget calls `Base.Reflow` during placement, `Context.Layout` measures and places the tree once more. Mounting children during layout does not request this extra pass.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
@@ -79,7 +80,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm, internal/scalar and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
-| `widgets/column` | Vertical stack layout. | rasm |
+| `widgets/flex` | Owns child sizing, animated growth, wrapping, alignment and placement. Row, Column, Box and Split configure this layout. | rasm, anim |
+| `widgets/column` | Vertical Flex defaults. | rasm, widgets/flex |
 | `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, input, internal/scalar, internal/expr and widgets/label |
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename and widgets/label |
 | `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |

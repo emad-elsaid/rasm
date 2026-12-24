@@ -12,7 +12,10 @@ a folder button. By default, the field opens the host's native chooser.
 | `Directory` | `bool` | Choose folders instead of files. |
 | `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
 | `OnChange` | `func(string)` | Runs when the user edits the path. |
-| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `Opt` | `rasm.Opt` | Shared widget options. |
+| `Align` | `bool` | Join adjacent controls. |
+| `Spacing` | `*int` | Gap in pixels. |
+| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

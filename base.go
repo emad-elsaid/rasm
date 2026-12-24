@@ -12,7 +12,6 @@ import (
 
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Base holds shared widget state. Do not copy it after initialization.
@@ -37,8 +36,6 @@ type Base struct {
 	natScale                    float32
 	layoutScale                 float32
 	layoutHidden                bool
-	Weight                      float32
-	Fill                        int
 	Corners                     int
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
@@ -50,7 +47,7 @@ type Base struct {
 	FontScale      float32
 	viewSeen       *[4]float32
 
-	Geom *Geom // geometry manager info
+	Geom *Geom // requested size and clip
 
 	Accessibility Accessibility
 
@@ -145,7 +142,6 @@ func InitBase(w Widget, parts ...Component) *Base {
 
 	n.visible, n.enabled, n.arrange = true, true, true
 
-	n.Weight = cmp.Or(n.Weight, 1)
 	n.Corners = cmp.Or(n.Corners, CnrAll)
 
 	for _, part := range parts {
@@ -536,19 +532,10 @@ func (n *Base) Pressed() bool {
 	return ctx != nil && ctx.Grab == n && ctx.Hover == n
 }
 
-// SetGeometry replaces frame layout settings, preserving any screen region on the child.
+// SetGeometry updates the requested size and clip.
 func (n *Base) SetGeometry(g Geom) {
-	g.Rowspan = max(1, g.Rowspan)
-	g.Columnspan = max(1, g.Columnspan)
-
-	if n.Geom != nil {
-		if g.Region == nil {
-			g.Region = n.Geom.Region
-		}
-
-		if *n.Geom == g {
-			return
-		}
+	if n.Geom != nil && *n.Geom == g {
+		return
 	}
 
 	n.Geom = &g
@@ -611,22 +598,6 @@ func (n *Base) SetDescription(s string) {
 	n.Stale()
 
 	n.Desc = s
-}
-
-// SetWeight sets the relative share of available layout space.
-func (n *Base) SetWeight(w float32) {
-	n.Stale()
-
-	n.Weight = w
-	n.Relayout()
-}
-
-// SetFill controls whether the widget fills its allotted space.
-func (n *Base) SetFill(on bool) {
-	n.Stale()
-
-	n.Fill = scalar.Btoi(on)
-	n.Relayout()
 }
 
 // SetHeight sets the requested height in widget units.

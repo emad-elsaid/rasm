@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
@@ -40,20 +41,20 @@ func New(items []string, value string, o Opt) *IDSelector {
 	}
 
 	browse := dropdown.New("", items, value, dropdown.Opt{
-		Fixed: true, Desc: "Browse data-blocks", Icons: marks,
+		Desc: "Browse data-blocks", Icons: marks,
 		IconOnly: true,
 	})
-	name := text.New("", value, text.Opt{Weight: 6, Desc: "Data-block name"})
+	name := text.New("", value, text.Opt{Desc: "Data-block name"})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
-		Fixed: true, Desc: "Save this data-block even if it has no users",
+		Desc:   "Save this data-block even if it has no users",
 		Icon:   icons.FakeUserOff(),
 		IconOn: icons.FakeUserOn(),
 	})
 	dup := button.New("", button.Opt{
-		Icon: icons.Duplicate(), Fixed: true, Desc: "Duplicate the data-block",
+		Icon: icons.Duplicate(), Desc: "Duplicate the data-block",
 	})
 	unlink := button.New("", button.Opt{
-		Icon: icons.X(), Fixed: true, Desc: "Unlink the data-block",
+		Icon: icons.X(), Desc: "Unlink the data-block",
 	})
 
 	root := &IDSelector{
@@ -62,7 +63,13 @@ func New(items []string, value string, o Opt) *IDSelector {
 	}
 
 	o.Align = true
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{browse, name, fake, dup, unlink})
+
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing}
+
+	layout.Items = []flex.Item{{}, flex.Portion(6)}
+	root.Init(root, layout, []rasm.Widget{browse, name, fake, dup, unlink})
+
+	root.Padding = o.Padding
 
 	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
 		if o.OnChange != nil {
@@ -83,7 +90,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 
 // WidgetInfo identifies the idselector composite.
 func (*IDSelector) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "idselector", Caps: rasm.CapRow}
+	return rasm.Metadata{Name: "idselector"}
 }
 
 // Items returns the available names.

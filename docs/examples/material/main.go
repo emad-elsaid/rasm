@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/material/material"
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -24,6 +25,7 @@ func main() {
 	window.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
 	window.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
 	window.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
+	window.Root.SetItem(editor, flex.Item{Grow: 1})
 	example.Run(window)
 }
 
@@ -106,8 +108,8 @@ func previewNode() *graphnode.GraphNode {
 func newEditor() *nodeeditor.NodeEditor {
 	noise, ramp, preview := noiseNode(), rampNode(), previewNode()
 	editor := nodeeditor.New(nodeeditor.Opt{
-		Fill: true, Events: true,
-		Links: []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
+		Events: true,
+		Links:  []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
 	}, noise, ramp, preview)
 	compact := false
 

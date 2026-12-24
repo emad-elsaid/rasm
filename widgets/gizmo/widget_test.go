@@ -6,7 +6,6 @@ import (
 	"math"
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -42,11 +41,12 @@ func TestGizmo_Drag(t *testing.T) {
 		g := New(Transform{}, Opt{Snap: 10, OnChange: func(v Transform) {
 			changes = append(changes, v.Translation)
 		}})
-		fill := rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1}
-		g.SetGeometry(fill)
-		scene.SetGeometry(fill)
+		fill := frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1}
+		root := frame.New(scene, g)
+		root.SetChildLayout(g, fill)
+		root.SetChildLayout(scene, fill)
 
-		s := coretest.New(frame.New(scene, g), 200, 200)
+		s := coretest.New(root, 200, 200)
 
 		defer s.Close()
 

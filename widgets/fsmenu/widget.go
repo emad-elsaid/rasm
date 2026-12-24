@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Fsmenu displays one category of file browser places.
@@ -93,10 +94,6 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 		return
 	}
 
-	u := rd.LayoutUnit()
-	pad := fbPlacesPadPx(u)
-	r := w.LayoutRect
-
 	for i, pl := range places {
 		b := rasm.As[*button.Button](w.Child(i))
 		if b == nil || b.Desc != pl.Path || b.Text != pl.Label || b.Icon != pl.Icon {
@@ -111,9 +108,20 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 
 			w.AddAt(b, i)
 		}
-
-		rasm.Arrange(b, r.Xmin+pad, r.Ymin+pad+float32(i)*u, r.W()-2*pad, u, rd)
 	}
+
+	u := rd.LayoutUnit()
+	pad := fbPlacesPadPx(u)
+	flex.Arrange(
+		rd,
+		w.LayoutRect,
+		flex.Opt{
+			Direction:   flex.Column,
+			Gap:         new(0),
+			Padding:     flex.Insets{Top: pad, Left: pad, Right: pad, Bottom: pad},
+			DefaultItem: flex.Item{Basis: &u},
+		},
+		w.Kids...)
 }
 
 // DrawTree uses the browser's list colors and left alignment for place buttons.

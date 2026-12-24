@@ -50,10 +50,9 @@ explicit `Padding` and `Spacing`.
 
 ## A child stays small {#a-child-does-not-grow}
 
-- `Weight` 0 means the default share of 1, not zero width.
-- Use `Fixed: true` for natural width.
-- Use `Fill: true` to grow into a column's spare height.
-- A parent with `Align: true` packs children instead of spreading them.
+- Rows give each child one share by default. Use `flex.Item{}` for natural width.
+- Columns keep natural heights by default. Call `parent.SetItem(child, flex.Item{Grow: 1})` to use spare height.
+- In a flex container, set `Grow` on the child with `parent.SetItem`.
 
 ## Text is missing or the wrong size
 

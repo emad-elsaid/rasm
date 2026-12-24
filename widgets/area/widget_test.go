@@ -27,12 +27,13 @@ func TestArea_Editor(t *testing.T) {
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
 	resized := [2]int{}
 	a := New("3D Viewport", body, Opt{
-		Fill:   true,
 		Header: []rasm.Widget{header},
-	}, ApplyRegion(label.New("footer", label.Opt{}), RegionOpts{
+	})
+	require.True(t, a.AddRegion(label.New("footer", label.Opt{}), RegionOpts{
 		Region: RegionFooter,
 		Hidden: true,
-	}), ApplyRegion(sideContent, RegionOpts{
+	}))
+	require.True(t, a.AddRegion(sideContent, RegionOpts{
 		Region:    RegionSidebar,
 		Side:      "right",
 		Size:      new(220),
@@ -44,14 +45,14 @@ func TestArea_Editor(t *testing.T) {
 	}))
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
-	require.Equal(t, 1, a.Fill)
+
 	require.Len(t, a.Kids, 4)
 
 	hdr := rasm.As[*areaheader.Areaheader](a.RegionByName(RegionHeader))
 	require.NotNil(t, hdr)
 	require.Equal(t, "areaheader", hdr.Type())
 	require.Same(t, header.BaseWidget(), hdr.Kids[0])
-	require.Zero(t, header.Weight, "header children keep their natural width")
+
 	require.Same(t, body.Widget, a.RegionByName(RegionWindow))
 	require.Same(t, sideContent, a.RegionByName(RegionSidebar))
 
@@ -85,10 +86,30 @@ func TestArea_Editor(t *testing.T) {
 func TestArea_MaxRegionSize(t *testing.T) {
 	a := New("editor", nil, Opt{})
 	ch := label.New("", label.Opt{}).BaseWidget()
-	require.True(t, RegionSetName(ch, "channels"))
-	require.True(t, a.Add(ch))
+	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
+}
+
+func TestArea_Detached(t *testing.T) {
+	child := areaBody("view")
+	src, dst := New("one", nil, Opt{}), New("two", nil, Opt{})
+	require.True(t, src.AddRegion(child, RegionOpts{Region: RegionFooter, Hidden: true}))
+	src.MoveChildrenTo(dst)
+	require.True(t, RegionHidden(child))
+	require.Nil(t, src.Region(RgnFooter))
+	src.Add(child)
+	require.Nil(t, RegionOf(child))
+	require.Nil(t, dst.Region(RgnFooter))
+}
+
+func TestArea_AddRegion(t *testing.T) {
+	a := New("editor", areaBody("main"), Opt{})
+	footer := areaBody("footer")
+	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
+	require.False(t, a.AddRegion(footer, RegionOpts{Region: RegionWindow}))
+	require.False(t, RegionSetName(footer, RegionWindow))
+	require.Same(t, footer, a.Region(RgnFooter))
 }
 
 func TestArea_ActionZoneAt(t *testing.T) {

@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -41,9 +42,9 @@ func picker(timeout time.Duration, dump string) {
 	line := row.New(row.Opt{})
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 
-	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	line.Add(sw)
+	line.SetItem(sw, flex.Item{})
 	line.Add(label.New("swatch with alpha 0.65", label.Opt{}))
 	root.Add(line)
 

@@ -85,7 +85,7 @@ func TestSidetabs_Hit(t *testing.T) {
 		{Title: "Activity", Icon: icons.Console()},
 		{Title: "Viewport", Icon: icons.ShadingRendered(), Group: true},
 	}
-	n := New(pages, Opt{Fill: true})
+	n := New(pages, Opt{})
 	s := coretest.New(n, 640, 480)
 
 	defer s.Close()
@@ -144,7 +144,7 @@ func TestSidetabs_Wheel(t *testing.T) {
 
 func TestSidetabs_Press(t *testing.T) {
 	t.Run("Release over chevron", func(t *testing.T) {
-		n := New(make([]SideTab, 12), Opt{Fill: true})
+		n := New(make([]SideTab, 12), Opt{})
 		s := coretest.New(n, 200, 140)
 
 		defer s.Close()

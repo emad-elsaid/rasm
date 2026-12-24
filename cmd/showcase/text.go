@@ -13,7 +13,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -70,16 +72,16 @@ func textPage() rasm.Widget {
 			nodes[i].BaseWidget().Invalidate()
 		}
 	}
-	controls := drow(
+	controls := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Spacing: new(8)},
 		enum.New("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", enum.Opt{
-			Weight: 1, OnChange: func(s string) {
+			OnChange: func(s string) {
 				var px int
 
 				_, _ = fmt.Sscanf(s, "%d", &px)
 				refresh(px)
 			},
 		}),
-		button.New("Measure again", button.Opt{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
+		button.New("Measure again", button.Opt{OnClick: func() { refresh(rows[0].px) }}),
 	)
 
 	return page(
@@ -109,7 +111,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 	toggle := func(title string, flag text.Mode, inverted bool) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
-		return checkbox.New(title, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
+		return checkbox.New(title, checked, checkbox.Opt{OnChange: func(on bool) {
 			ctx := sample.Ctx()
 			mode := ctx.TextMode() &^ flag
 
@@ -123,7 +125,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		}})
 	}
 
-	return drow(label.New("Live UI", label.Opt{Fixed: true, Bold: true}),
+	return row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, label.New("Live UI", label.Opt{Bold: true}),
 		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 		toggle("Gamma", gpu.TextLinearCoverage, true),
 		toggle("Pixel alignment", gpu.TextSnap, false),

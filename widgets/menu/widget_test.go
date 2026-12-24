@@ -459,7 +459,6 @@ func TestMenu_Placement(t *testing.T) {
 	// below the owner
 	owner := label.New("Menu", label.Opt{}).BaseWidget()
 
-	owner.Weight = 0
 	root.Add(owner)
 	ctx.Layout()
 	OpenMenu(ctx, owner, items, Opt{}, 0, 0)

@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -57,15 +58,9 @@ func buildScene() *scene {
 
 	view := button.New("View", button.Opt{})
 
-	view.Weight = 0
-
 	sep := separator.New(separator.Opt{})
 
-	sep.Weight = 1 // a header spacer shares the spare width
-
 	opts := button.New("Options", button.Opt{})
-
-	opts.Weight = 0
 
 	s.header.Add(view)
 	s.header.Add(sep)
@@ -74,8 +69,8 @@ func buildScene() *scene {
 
 	body := row.New(row.Opt{})
 
-	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
+	s.root.SetItem(body, flex.Item{Grow: 1})
 
 	s.addSidebar(body)
 	s.addFrame(body)
@@ -87,7 +82,7 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar = sidebar.New(sidebar.Opt{})
-	s.sidebar.Weight = 0
+
 	s.sidebar.SetGeometry(rasm.Geom{Reqw: 210})
 
 	s.sidebar.Current = 0
@@ -108,13 +103,14 @@ func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar.Add(tool)
 	s.sidebar.Add(pinned)
 	body.Add(s.sidebar)
+	body.SetItem(s.sidebar, flex.Item{})
 }
 
 func (s *scene) addFrame(body *row.Row) {
 	s.frame = frame.New()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
-	s.frame.Weight = 1
+
 	body.Add(s.frame)
 
 	radioRow := row.New(row.Opt{})
@@ -123,25 +119,25 @@ func (s *scene) addFrame(body *row.Row) {
 		r := radio.New()
 
 		r.Label = name
-		r.Weight = 0
 
 		if i == 0 {
 			r.Value = 1
 		}
 
 		radioRow.Add(r)
+		radioRow.SetItem(r, flex.Item{})
 
 		s.radios = append(s.radios, r)
 	}
 
-	radioRow.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
+	s.frame.SetChildLayout(radioRow, frame.Item{Manager: frame.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 
 	s.canvas = canvas.New(rasm.Opt{})
-	s.canvas.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Expand: 1, Fill: 3})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)
+	s.frame.SetChildLayout(s.canvas, frame.Item{Manager: frame.GeomPack, Expand: 1, Fill: 3})
 }
 
 func (s *scene) addShapes() {

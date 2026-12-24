@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
@@ -98,7 +99,7 @@ func TestScreen_Layout(t *testing.T) {
 }
 
 func testScreen() *Screen {
-	return New(Opt{Fixed: true})
+	return New(Opt{})
 }
 
 type screenEvent struct {
@@ -800,16 +801,12 @@ func TestAreaByEditor(t *testing.T) {
 		}
 	})
 
-	t.Run("AreaAndScreenFillByDefault", func(t *testing.T) {
+	t.Run("Parent allocates spare height to screen", func(t *testing.T) {
 		a := area.New("Viewport", areaBody("view"), area.Opt{})
-		require.InDelta(t, 1, float64(a.Fill), 1e-6)
-
 		s := New(Opt{Axis: AxisV}, a, area.New("Properties", areaBody("props"), area.Opt{}))
-		require.InDelta(t, 1, float64(s.Fill), 1e-6)
-
-		// Fixed keeps the natural size, as an explicit opt-out
-		f := area.New("Viewport", areaBody("view"), area.Opt{Fixed: true})
-		require.Zero(t, float64(f.Fill))
+		parent := column.New(column.Opt{Items: []flex.Item{{Grow: 1}}}, s)
+		rasm.Arrange(parent, 0, 0, 800, 600, rasm.NewRenderer())
+		require.Equal(t, 600, s.H)
 	})
 }
 
@@ -1322,8 +1319,7 @@ func TestScreen_Arrange(t *testing.T) {
 
 			// a non-overlapping side region takes its share of the width
 			ch := label.New("", label.Opt{}).BaseWidget()
-			require.True(t, area.RegionSetName(ch, "channels"))
-			require.True(t, a.Add(ch))
+			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
 			require.True(t, area.RegionSetSide(ch, "left"))
 			r.layout()
 			require.Equal(t, 200, ch.W)
@@ -1361,8 +1357,7 @@ func TestScreen_Arrange(t *testing.T) {
 			_, _ = headerOf(t, a)
 
 			ch := label.New("", label.Opt{}).BaseWidget()
-			require.True(t, area.RegionSetName(ch, "channels"))
-			require.True(t, a.Add(ch))
+			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
 			require.True(t, area.RegionSetSize(ch, 5000)) // wider than the area
 			r.layout()
 
@@ -1379,8 +1374,7 @@ func TestScreen_Arrange(t *testing.T) {
 		r.layout()
 
 		require.Equal(t, "header", area.RegionName(hdr))
-		require.Equal(t, 1, hdr.Geom.Rowspan)
-		require.Equal(t, 1, hdr.Geom.Columnspan)
+		require.Nil(t, hdr.Geom)
 		require.Equal(t, "top", area.RegionSide(hdr))
 		require.Equal(t, 26, area.RegionSize(hdr))
 		require.False(t, area.RegionHidden(hdr))
@@ -1407,13 +1401,10 @@ func TestScreen_Arrange(t *testing.T) {
 
 		// one region of each type: no second header in the same area
 		other := label.New("", label.Opt{}).BaseWidget()
-		other.SetGeometry(rasm.Geom{Rowspan: 3})
-		require.True(t, area.RegionSetName(other, "toolbar"))
-		require.Equal(t, 3, other.Geom.Rowspan)
-		other.SetGeometry(rasm.Geom{Rowspan: 3, Columnspan: 2})
-
+		require.False(t, area.RegionSetName(other, "toolbar"))
+		require.True(t, a.AddRegion(other, area.RegionOpts{Region: "toolbar"}))
+		other.SetGeometry(rasm.Geom{Reqw: 3})
 		require.Equal(t, "toolbar", area.RegionName(other))
-		require.True(t, a.Add(other))
 		require.False(t, area.RegionSetName(other, "header"))
 		require.False(t, area.RegionSetName(other, "not_a_region"))
 		require.True(t, area.RegionSetName(other, "toolbar"))
@@ -1424,8 +1415,7 @@ func TestScreen_Arrange(t *testing.T) {
 		a := r.scr.area(0)
 		_, main := headerOf(t, a)
 		tb := label.New("tools", label.Opt{}).BaseWidget()
-		require.True(t, area.RegionSetName(tb, "toolbar"))
-		require.True(t, a.Add(tb))
+		require.True(t, a.AddRegion(tb, area.RegionOpts{Region: "toolbar"}))
 		r.layout()
 
 		require.True(t, area.RegionOf(tb).Overlap)

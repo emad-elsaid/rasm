@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -26,7 +27,6 @@ func page(intro string, content ...rasm.Widget) rasm.Widget {
 	}
 
 	return scroll.New(col, scroll.Opt{
-		Fill: true,
 		Rows: new(30.0),
 	})
 }
@@ -43,13 +43,14 @@ func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 }
 
 func fixedRow(children ...rasm.Widget) rasm.Widget {
+	group := row.New(row.Opt{Spacing: new(8)}, children...)
 	for _, c := range children {
 		if c != nil && c.BaseWidget().Type() != "separator" {
-			c.BaseWidget().SetWeight(0)
+			group.SetItem(c, flex.Item{})
 		}
 	}
 
-	return row.New(row.Opt{Spacing: new(8)}, children...)
+	return group
 }
 
 func drow(children ...rasm.Widget) rasm.Widget {
@@ -68,7 +69,6 @@ func featureChips() rasm.Widget {
 	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
 		cells = append(cells, label.New(t, label.Opt{
-			Fixed: true,
 			Icon:  icons.Checkmark(),
 			Muted: true,
 		}))

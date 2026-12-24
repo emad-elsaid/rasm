@@ -11,13 +11,15 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 )
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
-	Groups  []string
-	buttons []*button.Button
+	Groups      []string
+	buttons     []*rasm.Base
+	buttonItems []flex.Item
 	rasm.VerticalScroll
 	rasm.Base
 	tabs.Strip
@@ -69,6 +71,8 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	w.SealPages()
 
+	w.buttonItems = make([]flex.Item, len(pages))
+
 	for i, p := range pages {
 		b := button.New("", button.Opt{
 			Icon: p.Icon, Desc: p.Title, Flat: true,
@@ -76,7 +80,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		})
 		w.Add(b)
 
-		w.buttons = append(w.buttons, b)
+		w.buttons = append(w.buttons, &b.Base)
 	}
 
 	w.Configure(o.Current, o.OnChange)
@@ -122,31 +126,17 @@ func sideGroupStart(n *Sidetabs, i int) bool {
 }
 
 func sideTabY(n *Sidetabs, i int) int {
-	return scalar.IRound(n.LayoutRect.Ymin + sideOffset(n, i, rasm.RendererOf(n).LayoutUnit()))
-}
-
-func sideOffset(n *Sidetabs, i int, unit float32) float32 {
-	y := unit / 2
-	for k := 1; k <= i; k++ {
-		y += 1.4 * unit
-		if sideGroupStart(n, k) {
-			y += unit / 2
-		}
-	}
-
-	return y
+	return n.buttons[i].LayoutRect.Snap().Min.Y
 }
 
 func sideTotal(n *Sidetabs) int {
-	return scalar.IRound(sideHeight(n, rasm.RendererOf(n).LayoutUnit()))
-}
-
-func sideHeight(n *Sidetabs, unit float32) float32 {
-	if len(n.Pages()) == 0 {
+	if len(n.buttons) == 0 {
 		return 0
 	}
 
-	return sideOffset(n, len(n.Pages())-1, unit) + 1.9*unit
+	end := n.buttons[len(n.buttons)-1].LayoutRect.Ymax
+
+	return scalar.IRound(end - n.LayoutRect.Ymin + rasm.RendererOf(n).LayoutUnit()/2)
 }
 
 func sideOff(n *Sidetabs) int {
@@ -196,7 +186,13 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (float32, float32) {
 		pw, ph = rasm.Natural(page, rd)
 	}
 
-	return 1.4*rd.LayoutUnit() + pw, max(ph, sideHeight(n, rd.LayoutUnit()))
+	if len(n.buttons) > 0 {
+		_, height := flex.Measure(rd, n.stripLayout(rd), n.buttons...)
+
+		ph = max(ph, height)
+	}
+
+	return 1.4*rd.LayoutUnit() + pw, ph
 }
 
 // Arrange places the current page to the right of the icon strip.
@@ -205,32 +201,21 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	unit := rd.LayoutUnit()
 	bw := 1.4 * unit
 
+	for i, child := range n.buttons {
+		b := rasm.As[*button.Button](child)
+
+		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
+	}
+
+	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)
+
 	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
 	}
 
 	n.SyncReveal()
 
-	for i, c := range n.Pages() {
-		if i == n.Current {
-			c.SetLayoutVisible(true)
-			rasm.Arrange(c, r.Xmin+bw, r.Ymin, r.W()-bw, r.H(), rd)
-		} else {
-			c.SetLayoutVisible(false)
-		}
-	}
-
-	y := r.Ymin + unit/2 - float32(sideOff(n))
-	for i, b := range n.buttons {
-		if sideGroupStart(n, i) {
-			y += unit / 2
-		}
-
-		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
-		rasm.Arrange(b, r.Xmin, y, bw, bw, rd)
-
-		y += bw
-	}
+	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
 
 	n.clipButtons(sideOff(n), sideTotal(n))
 }
@@ -348,27 +333,18 @@ func (n *Sidetabs) clipButtons(off, total int) {
 	}
 
 	for _, b := range n.buttons {
-		end := min(b.Y+b.H, bottom)
+		bounds := b.LayoutRect.Snap()
+		end := min(bounds.Max.Y-off, bottom)
 
-		b.Y = max(b.Y, top)
+		b.Y = max(bounds.Min.Y-off, top)
 		b.H = max(0, end-b.Y)
 	}
 }
 
 func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw int, rad float32) {
-	unit := rd.LayoutUnit()
-	y := n.LayoutRect.Ymin + unit/2 + float32(top-n.Y)
-
 	for i, b := range n.buttons {
-		if sideGroupStart(n, i) {
-			y += unit / 2
-		}
-
-		ty := scalar.IRound(y)
-
-		y += 1.4 * unit
-
-		th := scalar.IRound(y) - ty
+		bounds := b.LayoutRect.Snap()
+		ty, th := bounds.Min.Y+top-n.Y, bounds.Dy()
 
 		b.Y, b.H = ty, th
 
@@ -411,5 +387,23 @@ func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 
 	if off < mx {
 		tabs.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabs.Next)
+	}
+}
+
+func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
+	size, gap := 1.4*rd.LayoutUnit(), rd.LayoutUnit()/2
+
+	for i := range n.buttonItems {
+		n.buttonItems[i] = flex.Item{Basis: &size}
+		if sideGroupStart(n, i) {
+			n.buttonItems[i].Margin.Top = gap
+		}
+	}
+
+	return flex.Opt{
+		Direction: flex.Column,
+		Gap:       new(0),
+		Padding:   flex.Insets{Top: gap, Bottom: gap},
+		Items:     n.buttonItems,
 	}
 }

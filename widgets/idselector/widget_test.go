@@ -91,12 +91,12 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
-	require.Zero(t, browse.Weight)
+	require.Zero(t, sel.Item(browse).Grow)
 
 	require.Equal(t, []string{"Metal", "Glass"}, Items(sel))
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
 	require.Equal(t, "text", name.Type())
-	require.InDelta(t, 6, name.Weight, 1e-6)
+	require.InDelta(t, 6, sel.Item(name).Grow, 1e-6)
 	require.Equal(t, "Metal", Value(sel))
 
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
@@ -107,8 +107,8 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, FakeUser(sel))
-	require.Zero(t, dup.Weight)
-	require.Zero(t, unlink.Weight)
+	require.Zero(t, sel.Item(dup).Grow)
+	require.Zero(t, sel.Item(unlink).Grow)
 }
 
 func TestItems(t *testing.T) {

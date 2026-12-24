@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -54,7 +55,7 @@ type PropertyInspector struct {
 // New binds fields in order; empty value slices produce disabled editors.
 func New(fields []Field, o Opt) *PropertyInspector {
 	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	rasm.InitBase(w, &w.StackLayout)
+	w.Init(w, flex.Opt{Direction: flex.Column}, nil)
 	o.Apply(w)
 
 	for i := range fields {
@@ -92,14 +93,14 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			},
 		})
 		r.key = decorator.New(f.Keyed, decorator.Opt{
-			Fixed: true, Desc: "Toggle keyframe",
+			Desc: "Toggle keyframe",
 			OnChange: func(on bool) {
 				f.Keyed = on
 
 				w.changed(i)
 			},
 		})
-		w.Add(row.New(row.Opt{}, r.name, r.editor, r.key))
+		w.Add(row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}}}, r.name, r.editor, r.key))
 	}
 
 	w.Refresh()

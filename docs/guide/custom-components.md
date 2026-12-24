@@ -53,7 +53,7 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
    the right. Both panes use the same instance. `Factor: new(.64)` gives
    the preview 64% of the available width and the controls 36%. To change
    that proportion, edit `Factor` and rerun the example.
-3. `root.SetFill(true)` lets the split take the spare height in the app's column.
+3. `window.Root.SetItem(root, flex.Item{Grow: 1})` lets the split take the spare height in the app's column.
 4. `(*app.App).NewWindowWith` takes the title, starting size, options, and child. `new(0)`
    explicitly overrides the default padding and spacing.
 5. `example.Run` opens the app, reports startup errors, and closes it on exit.
@@ -224,7 +224,7 @@ Unlike the Fireball, the Lamp has no animation timer to trigger another draw.
 ::: example custom-widget alternate
 :::
 
-`row.New` places the bulbs side by side. `SetFill(true)` gives the row
+`row.New` places the bulbs side by side. `example.ShowFilled` gives the row
 the available height. Calling `lamp.New()` twice gives each child a separate
 `On` field. Set only `first.On` before `Add`, then click either bulb to
 check that its neighbor stays unchanged.

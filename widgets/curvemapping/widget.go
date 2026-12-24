@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
@@ -68,19 +69,20 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	var first rasm.Widget
 
 	if len(channels) > 1 {
-		root.selector = enum.New("", channels, channels[0], enum.Opt{
-			Weight: 4,
-		})
+		root.selector = enum.New("", channels, channels[0], enum.Opt{})
 		first = root.selector
 	} else {
-		first = separator.New(separator.Opt{Factor: new(1.0), Weight: 4})
+		first = separator.New(separator.Opt{Factor: new(1.0)})
 	}
 
 	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack(), Fixed: true, Desc: "Reset the curve",
+		Icon: icons.LoopBack(), Desc: "Reset the curve",
 	})
-	tools := row.New(row.Opt{}, first, reset)
-	rasm.InitStack(root, o.StackOpt, []rasm.Widget{tools, graph})
+	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(4), {}}}, first, reset)
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
+	root.Init(root, layout, []rasm.Widget{tools, graph})
+
+	root.Padding = o.Padding
 
 	if enum := root.selector; enum != nil {
 		rasm.On(enum, rasm.Handlers{Change: func(rasm.Widget) {
@@ -96,7 +98,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 
 // WidgetInfo identifies the curvemapping composite.
 func (*CurveMapping) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "curvemapping", Caps: rasm.CapColumn}
+	return rasm.Metadata{Name: "curvemapping"}
 }
 
 // CurveChannels returns the channel names in tab order.

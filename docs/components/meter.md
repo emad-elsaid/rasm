@@ -12,9 +12,6 @@ A gauge that colors a value according to low, high, and optimum thresholds.
 | `Low`, `High` | `*float64` | Thresholds defining the gauge zones. |
 | `Optimum` | `*float64` | Value marking the preferred zone. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
-| `Fixed` | `bool` | Shared option: use natural row width. |
-| `Fill` | `bool` | Shared option: grow into spare column height. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

@@ -21,12 +21,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -91,29 +91,25 @@ func uiDemo(timeout time.Duration, dump string) error {
 }
 
 func buildUI() demoscene.Scene {
-	fixed := rasm.Opt{Fixed: true}
-
 	tabs := buildTabs()
 	scroll := buildScroll()
 
-	btn := button.New("Button", button.Opt{Opt: fixed})
-	cb := checkbox.New("Check", true, checkbox.Opt{Opt: fixed})
-	tg := toggle.New("Toggle", true, toggle.Opt{Opt: fixed})
-	dec := decorator.New(true, decorator.Opt{Opt: fixed})
-	leafRow := row.New(row.Opt{}, btn, cb, tg, dec)
+	btn := button.New("Button", button.Opt{})
+	cb := checkbox.New("Check", true, checkbox.Opt{})
+	tg := toggle.New("Toggle", true, toggle.Opt{})
+	dec := decorator.New(true, decorator.Opt{})
+	leafRow := flex.New(flex.Opt{}, btn, cb, tg, dec)
 
 	progressWidget := progress.New(0.6, progress.Opt{Text: "60%"})
 
-	num := number.New("", 42, number.Opt{Opt: fixed, Min: new(0.0), Max: new(100.0)})
-	sliderWidget := slider.New("", 0.4, slider.Opt{Opt: fixed})
-	text := text.New("", "Type here", text.Opt{Opt: fixed})
-	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{
-		Opt: fixed,
-	})
-	valueRow := row.New(row.Opt{}, num, sliderWidget, text, dropdownWidget)
+	num := number.New("", 42, number.Opt{Min: new(0.0), Max: new(100.0)})
+	sliderWidget := slider.New("", 0.4, slider.Opt{})
+	text := text.New("", "Type here", text.Opt{})
+	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{})
+	valueRow := flex.New(flex.Opt{}, num, sliderWidget, text, dropdownWidget)
 
-	swatchWidget := swatch.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{Opt: fixed})
-	swatchRow := row.New(row.Opt{}, swatchWidget)
+	swatchWidget := swatch.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{})
+	swatchRow := flex.New(flex.Opt{}, swatchWidget)
 
 	firstPanel := panel.New("First Panel", panel.Opt{}, label.New("A label in the first panel", label.Opt{}),
 		tabs,
@@ -127,8 +123,8 @@ func buildUI() demoscene.Scene {
 	collapsed := panel.New("Collapsed", panel.Opt{Collapsed: true},
 		label.New("hidden body", label.Opt{}))
 
-	sb := scrollbar.New(scrollbar.Opt{Opt: fixed, First: 0.25, Last: 0.5})
-	sbRow := row.New(row.Opt{}, sb)
+	sb := scrollbar.New(scrollbar.Opt{First: 0.25, Last: 0.5})
+	sbRow := flex.New(flex.Opt{}, sb)
 
 	root := column.New(column.Opt{}, firstPanel, collapsed, sbRow)
 

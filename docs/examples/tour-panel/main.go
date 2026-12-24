@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
@@ -16,7 +17,7 @@ import (
 
 func main() {
 	// #region tour-panel
-	form := column.New(column.Opt{}, row.New(row.Opt{}, label.New("Name", label.Opt{Fixed: true}),
+	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, label.New("Name", label.Opt{}),
 		text.New("", "Cube", text.Opt{}),
 	),
 		row.New(row.Opt{}, button.New("OK", button.Opt{OnClick: func() {}}),

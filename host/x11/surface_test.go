@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -519,13 +520,14 @@ func liveScene() *rasm.Base {
 	body := panel.Body
 
 	for range 3 {
-		line := row.New(row.Opt{}).BaseWidget()
+		line := row.New(row.Opt{})
 		m := progress.New(0, progress.Opt{})
 
 		m.Factor = 0.7
 		m.Text = "70%"
-		m.Weight = 0
+
 		line.Add(m)
+		line.SetItem(m, flex.Item{})
 		body.Add(line)
 	}
 

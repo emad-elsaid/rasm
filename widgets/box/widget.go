@@ -5,18 +5,21 @@ package box
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Box groups a column of children on a themed background.
 type Box struct {
-	rasm.Base
-	rasm.StackLayout
+	flex.Flex
 }
 
 // New creates a box with options.
 func New(o Opt, children ...rasm.Widget) *Box {
-	box := rasm.InitStack(&Box{}, rasm.StackOpt(o), children)
+	box := &Box{}
+	box.Init(box, flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}, children)
+
+	box.Padding = o.Padding
+
 	if o.Padding == 0 {
 		box.SetPaddingUnits(0.3)
 	}
@@ -27,16 +30,6 @@ func New(o Opt, children ...rasm.Widget) *Box {
 // WidgetInfo returns the box widget's class metadata.
 func (*Box) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "box"}
-}
-
-// Measure computes the natural size of the enclosed column.
-func (w *Box) Measure(rd *rasm.Renderer) (float32, float32) {
-	return column.Measure(rd, &w.Base, &w.StackLayout)
-}
-
-// Arrange stacks children within the box padding.
-func (w *Box) Arrange(rd *rasm.Renderer) {
-	column.Arrange(rd, &w.Base, &w.StackLayout)
 }
 
 // Draw paints the themed background with the configured corners.

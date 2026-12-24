@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 )
@@ -41,13 +42,13 @@ func New(message string, o Opt) *Toast {
 	}
 
 	w.closeButton = button.New("", button.Opt{
-		Fixed: true, Desc: "Dismiss notification", Disabled: o.Disabled,
+		Desc: "Dismiss notification", Disabled: o.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 
-	content := row.New(row.Opt{}, w.message, w.closeButton)
+	content := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, w.message, w.closeButton)
 
-	rasm.InitStack(w, rasm.StackOpt{Opt: o.Opt}, []rasm.Widget{content})
+	w.Init(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
 	w.SetPaddingUnits(0.25)
 
 	return w

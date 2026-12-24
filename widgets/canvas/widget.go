@@ -83,6 +83,7 @@ type canvasData struct {
 type Canvas struct {
 	caption *label.Label
 	rasm.Base
+	frame.Layout
 	rasm.Background
 
 	rasm.VerticalScroll
@@ -93,7 +94,7 @@ type Canvas struct {
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll)
+	n.InitLayout(rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll))
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
@@ -108,6 +109,8 @@ func (*Canvas) WidgetInfo() rasm.Metadata {
 
 // Destroy discards the display list and picking state.
 func (w *Canvas) Destroy() {
+	w.Layout.Destroy()
+
 	w.data = canvasData{}
 }
 
@@ -848,8 +851,8 @@ func (n *Canvas) Arrange(rd *rasm.Renderer) {
 			continue
 		}
 
-		if frame.Managed(c, rasm.GeomPlace) {
-			frame.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
+		if n.Managed(c, frame.GeomPlace) {
+			n.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 		} else {
 			c.LayoutRect = rasm.Rect{}
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
@@ -859,7 +862,7 @@ func (n *Canvas) Arrange(rd *rasm.Renderer) {
 
 // Hit checks managed children first and optionally restricts picking to items.
 func (n *Canvas) Hit(x, y int) *rasm.Base {
-	f := frame.Hit(&n.Base, x, y)
+	f := n.HitManaged(x, y)
 	if f != nil || !n.EventsEnabled() {
 		return f
 	}
@@ -915,7 +918,7 @@ func (w *Canvas) SetHitItems(on bool) {
 
 // DrawTree paints the canvas and clips managed children to its bounds.
 func (w *Canvas) DrawTree(rd *rasm.Renderer) {
-	frame.DrawTree(rd, &w.Base)
+	w.DrawManaged(rd)
 }
 
 // textItemOrigin computes the text baseline from its anchor.

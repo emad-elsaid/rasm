@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -97,11 +98,11 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 	padding, spacing := 8, 6
 
 	return box.New(box.Opt{
-		Fixed: true, Padding: padding, Spacing: &spacing,
+		Padding: padding, Spacing: &spacing,
 	}, row.New(
-		row.Opt{},
+		row.Opt{Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}}},
 		checkbox.New(" ", item.done, checkbox.Opt{
-			Fixed: true, Desc: "Mark task complete",
+			Desc: "Mark task complete",
 			OnChange: func(value bool) {
 				item.done = value
 				if value {
@@ -119,17 +120,17 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		),
 		button.New("", button.Opt{
 			Icon: icons.TriaUp(), Flat: true,
-			Fixed: true, Desc: "Move task up",
+			Desc:    "Move task up",
 			OnClick: func() { list.moveTask(item, -1) },
 		}),
 		button.New("", button.Opt{
 			Icon: icons.TriaDown(), Flat: true,
-			Fixed: true, Desc: "Move task down",
+			Desc:    "Move task down",
 			OnClick: func() { list.moveTask(item, 1) },
 		}),
 		button.New("", button.Opt{
 			Icon: icons.X(), Flat: true,
-			Fixed: true, Desc: "Delete task",
+			Desc:    "Delete task",
 			OnClick: func() { list.removeTask(item) },
 		}),
 	))
@@ -154,12 +155,11 @@ func (list *taskList) addPanel() *panel.Panel {
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return panel.New("Add a task", panel.Opt{Fixed: true},
+	return panel.New("Add a task", panel.Opt{},
 		titleInput,
 		label.New("Description (optional)", label.Opt{Color: &muted}),
 		descriptionInput,
 		button.New("Add task", button.Opt{
-			Fixed: true,
 			OnClick: func() {
 				title := strings.TrimSpace(draftTitle)
 				if title == "" {
@@ -193,15 +193,15 @@ func buildWindow(a *app.App) *app.Window {
 		Padding: &padding,
 		Spacing: &spacing,
 	},
-		row.New(row.Opt{Fixed: true},
-			column.New(column.Opt{Weight: 3},
+		row.New(row.Opt{Items: []flex.Item{flex.Portion(3)}},
+			column.New(column.Opt{},
 				label.New("Daybook", label.Opt{Bold: true}),
 				label.New("A calmer place for your next steps.", label.Opt{Color: &muted}),
 			),
 			list.status,
 		),
 		panel,
-		label.New("My tasks", label.Opt{Fixed: true}),
+		label.New("My tasks", label.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)
 }

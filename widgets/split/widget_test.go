@@ -6,39 +6,61 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNew(t *testing.T) {
 	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
-	sp := New(left, right, Opt{Factor: new(0.3)})
-	require.Equal(t, "split", sp.Type())
-	require.InDelta(t, 0.3, sp.Factor(), 1e-6)
-	require.InDelta(t, 0.3, left.Weight, 1e-6)
-	require.InDelta(t, 0.7, right.Weight, 1e-6)
-	sp.SetSplit(0.8)
-	require.InDelta(t, 0.8, left.Weight, 1e-6)
-	require.InDelta(t, 0.2, right.Weight, 1e-6)
+	w := New(left, right, Opt{Factor: new(0.3)})
+	require.Equal(t, "split", w.Type())
+	require.InDelta(t, 0.3, w.Factor(), 1e-6)
+	require.InDelta(t, 0.3, w.Item(left).Grow, 1e-6)
+	require.InDelta(t, 0.7, w.Item(right).Grow, 1e-6)
+	w.SetSplit(0.8)
+	require.InDelta(t, 0.8, w.Item(left).Grow, 1e-6)
+	require.InDelta(t, 0.2, w.Item(right).Grow, 1e-6)
 
 	left2, right2 := label.New("l", label.Opt{}), label.New("r", label.Opt{})
-	New(left2, right2, Opt{})
-	require.InDelta(t, 0.4, left2.Weight, 1e-6)
+	sp2 := New(left2, right2, Opt{})
+	require.InDelta(t, 0.4, sp2.Item(left2).Grow, 1e-6)
 }
 
 func TestSplit_Factor(t *testing.T) {
 	left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
 	w := New(left, right, Opt{})
-	left.SetWeight(3)
-	right.SetWeight(1)
+	w.SetItem(left, flex.Portion(3))
+	w.SetItem(right, flex.Portion(1))
 	require.InDelta(t, 0.75, w.Factor(), 0)
 
-	left.SetWeight(0)
-	right.SetWeight(0)
+	w.SetItem(left, flex.Item{})
+	w.SetItem(right, flex.Item{})
 	require.Zero(t, w.Factor())
 }
 
 func TestSplit_SetSplit(t *testing.T) {
+	t.Run("collapsed pane does not set height or join corners", func(t *testing.T) {
+		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		a.SetGeometry(rasm.Geom{Reqh: 75})
+		b.SetGeometry(rasm.Geom{Reqh: 20})
+
+		w := New(a, b, Opt{Align: true})
+		w.SetSplit(0)
+
+		rd := rasm.NewRenderer()
+		_, h := rasm.Natural(w, rd)
+		require.InDelta(t, 20, h, 0)
+		rasm.Arrange(w, 0, 0, 100, 20, rd)
+		require.Equal(t, rasm.CnrAll, b.Corners)
+		w.SetAlign(false)
+		w.SetSpacing(12)
+		w.SetSplit(1)
+		w.SetSplit(0.5)
+
+		rasm.Arrange(w, 0, 0, 100, 20, rd)
+		require.Equal(t, 44, a.W)
+	})
 	t.Run("Endpoints collapse the opposite pane", func(t *testing.T) {
 		left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
 		w := New(left, right, Opt{})
@@ -62,9 +84,9 @@ func TestSplit_SetSplit(t *testing.T) {
 
 	left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
 	w := New(left, right, Opt{Factor: new(0.25)})
-	require.InDelta(t, float32(0.25), left.Weight, 0)
-	require.InDelta(t, float32(0.75), right.Weight, 0)
+	require.InDelta(t, float32(0.25), w.Item(left).Grow, 0)
+	require.InDelta(t, float32(0.75), w.Item(right).Grow, 0)
 	w.SetSplit(0.5)
-	require.InDelta(t, left.Weight, right.Weight, 0)
+	require.InDelta(t, w.Item(left).Grow, w.Item(right).Grow, 0)
 	require.InDelta(t, float32(0.5), w.Factor(), 0)
 }

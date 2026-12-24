@@ -92,7 +92,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	file := menubutton.New("", nil, menubutton.Opt{})
 
 	file.Text = "File"
-	file.Weight = 0
+
 	file.Desc = "Open the File menu\nCtrl+O"
 	file.SetMenuItems([]menu.Item{
 		{Text: "New", Shortcut: "Ctrl+N"},
@@ -102,7 +102,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	edit := menubutton.New("", nil, menubutton.Opt{})
 
 	edit.Text = "Edit"
-	edit.Weight = 0
+
 	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
 	bar.Add(edit)

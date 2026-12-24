@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
@@ -34,7 +35,7 @@ func main() {
 		items.Add(lines[i])
 	}
 
-	bar := scrollbar.New(scrollbar.Opt{Fixed: true})
+	bar := scrollbar.New(scrollbar.Opt{})
 	first := 0
 	show := func(start int) {
 		first = min(max(start, 0), total-visible)
@@ -56,7 +57,7 @@ func main() {
 		show(first + int(amount))
 	}})
 
-	node := row.New(row.Opt{}, items, bar)
+	node := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, items, bar)
 	// #endregion scrollbar
 	example.Show("scrollbar", 440, 200, node)
 }

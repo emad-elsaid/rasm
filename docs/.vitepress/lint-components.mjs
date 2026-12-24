@@ -8,6 +8,7 @@ const read = path => readFileSync(path, 'utf8')
 const catalog = read('reference/components.md')
 const sidebar = config.themeConfig.sidebar
 const missing = new Set(widgets)
+const pageOwners = new Map()
 const errors = []
 
 function checkExamples(path, pkg) {
@@ -32,6 +33,9 @@ function checkExamples(path, pkg) {
 
 for (const [, link, pkg] of catalog.matchAll(/^\| \[[^\]]+\]\((\/components\/[\w-]+)\) \| `(\w+)\./gm)) {
   const path = `${link.slice(1)}.md`
+  const owner = pageOwners.get(path)
+  if (owner && owner !== pkg) errors.push(`${path}: ${pkg} and ${owner} need separate component pages`)
+  pageOwners.set(path, pkg)
   missing.delete(pkg)
   for (const section of ['/reference/', '/components/']) {
     if (!sidebar[section].some(group => group.items.some(item => item.link === link))) {

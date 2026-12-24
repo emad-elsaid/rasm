@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -493,7 +494,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 
 	return &dragRig{
 		ctx: ctx, root: root, a: a, b: b,
-		horizontal: rasm.IsHorizontalStack(root),
+		horizontal: flex.Horizontal(root),
 		gripX:      grip(a).X,
 		gripAY:     grip(a).Y,
 	}
@@ -777,7 +778,7 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
-		parentFrame := frame.New().BaseWidget()
+		parentFrame := frame.New()
 		top := column.New(column.Opt{}).BaseWidget()
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
@@ -789,7 +790,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame.Add(cover)
 
 		for _, c := range []*rasm.Base{top, cover} {
-			c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1})
+			parentFrame.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
 		ctx := rasm.NewContext(parentFrame)

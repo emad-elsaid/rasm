@@ -12,7 +12,6 @@ A field that captures a key binding after activation.
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `OnChange` | `func(string)` | Called when the binding changes. |
 | `Desc` | `string` | Shared tooltip description. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

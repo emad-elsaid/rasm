@@ -104,11 +104,18 @@ func TestNew(t *testing.T) {
 			menubutton.New("Edit", nil, menubutton.Opt{}))
 		require.Equal(t, "menubar", bar.Type())
 		require.Len(t, bar.Kids, 3)
-		require.Zero(t, right.Weight)
 	})
 }
 
 func TestMenubar_Arrange(t *testing.T) {
+	t.Run("interleaved controls stay together", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		a, b := button.New("A", button.Opt{}), button.New("B", button.Opt{})
+		bar := New(Opt{}, a, menubutton.New("File", nil, menubutton.Opt{}), b)
+		rasm.Arrange(bar, 0, 0, 400, 40, rd)
+		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)
+	})
+
 	rd := rasm.NewRenderer()
 	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	bar := New(Opt{})

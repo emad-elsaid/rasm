@@ -10,15 +10,15 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
-	rasm.Base
+	flex.Flex
 	field    *text.Text
 	tags     []string
 	onChange func([]string)
@@ -31,8 +31,7 @@ func New(tags []string, o Opt) *TagInput {
 	}
 
 	w := &TagInput{}
-	rasm.InitBase(w)
-	o.Apply(w)
+	w.Init(w, flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}, nil)
 
 	w.field = text.New("", "", text.Opt{
 		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
@@ -40,10 +39,12 @@ func New(tags []string, o Opt) *TagInput {
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 
 	add := button.New("", button.Opt{
-		Fixed: true, Desc: "Add tag", Disabled: o.Disabled,
+		Desc: "Add tag", Disabled: o.Disabled,
 		Icon: icons.Add(), OnClick: w.submit,
 	})
-	w.Add(row.New(row.Opt{Align: true}, w.field, add))
+	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
+	w.Add(editor)
+	w.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
 	for _, tag := range tags {
 		w.AddTag(tag)
@@ -113,58 +114,6 @@ func (w *TagInput) RemoveTag(tag string) bool {
 	w.changed()
 
 	return true
-}
-
-// Measure computes the wrapped height at the last placed width.
-func (w *TagInput) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := w.LayoutRect.W()
-	if ctx := w.Ctx(); width <= 0 && ctx != nil {
-		width = float32(ctx.WinW)
-	}
-
-	return w.layout(rd, width, false)
-}
-
-// Arrange lets the editor fill the remaining space on its line.
-func (w *TagInput) Arrange(rd *rasm.Renderer) {
-	w.layout(rd, w.LayoutRect.W(), true)
-}
-
-// Frame remeasures the parent when a width change alters the line count.
-func (w *TagInput) Frame() {
-	_, measured := w.CachedSize()
-	if scalar.FAbs(w.field.LayoutRect.Ymax-w.LayoutRect.Ymin-measured) > 0.5 {
-		w.Relayout()
-	}
-}
-
-func (w *TagInput) layout(rd *rasm.Renderer, width float32, place bool) (float32, float32) {
-	bounds := w.LayoutRect
-
-	var x, y, natural float32
-
-	for i, child := range w.Kids {
-		size := rasm.NaturalW(child, rd)
-		if x > 0 && width > 0 && x+size > width {
-			x = 0
-
-			y += rd.LayoutUnit() + max(1, 2*rd.Scale())
-		}
-
-		natural = max(natural, x+size)
-		if place {
-			size = min(width, size)
-			if i == len(w.tags) {
-				size = width - x
-			}
-
-			rasm.Arrange(child, bounds.Xmin+x, bounds.Ymin+y, size, rd.LayoutUnit(), rd)
-		}
-
-		x += size + 8*rd.Scale()
-	}
-
-	return natural, y + rd.LayoutUnit()
 }
 
 func (w *TagInput) key(_ rasm.Widget, _, key string, mods int) {

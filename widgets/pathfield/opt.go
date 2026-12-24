@@ -8,7 +8,10 @@ import (
 
 // Opt selects the picker mode and path callbacks.
 type Opt struct {
-	rasm.StackOpt
+	rasm.Opt
+	Align     bool
+	Spacing   *int
+	Padding   int
 	Directory bool
 	OnBrowse  func() string // "" means the user picked nothing
 	OnChange  func(path string)

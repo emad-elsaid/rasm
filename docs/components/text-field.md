@@ -14,7 +14,6 @@ Use `text.New` to display a label and edit one line of text.
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the text changes. |
 | `Desc` | `string` | Shared tooltip description. |
-| `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

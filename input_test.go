@@ -787,7 +787,7 @@ func TestContext_HideTooltip(t *testing.T) {
 		node := newTestCaption("Hover").BaseWidget()
 
 		node.Desc = "Outside the owner's bounds"
-		node.Weight = 0
+
 		root.Add(node)
 
 		r := gpu.NewRaster(400, 300)
@@ -816,7 +816,7 @@ func TestContext_HideTooltip(t *testing.T) {
 	node := newTestCaption("Hover").BaseWidget()
 
 	node.Desc = "Tip"
-	node.Weight = 0
+
 	root.Add(node)
 
 	r := gpu.NewRaster(400, 300)

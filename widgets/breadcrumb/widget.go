@@ -7,20 +7,20 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
 type Breadcrumb struct {
-	rasm.Base
+	flex.Flex
 	onNavigate func(int)
 }
 
 // New takes path labels in root-to-current order.
 func New(path []string, o Opt) *Breadcrumb {
 	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	rasm.InitBase(w)
-	o.Apply(w)
+	w.Init(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
 	w.SetPath(path)
 
 	return w
@@ -28,7 +28,7 @@ func New(path []string, o Opt) *Breadcrumb {
 
 // WidgetInfo identifies the path as a horizontal layout.
 func (*Breadcrumb) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "breadcrumb", Caps: rasm.CapRow}
+	return rasm.Metadata{Name: "breadcrumb"}
 }
 
 // SetPath replaces the displayed path without invoking OnNavigate.
@@ -70,17 +70,7 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
 func (w *Breadcrumb) Measure(rd *rasm.Renderer) (float32, float32) {
-	var width, height float32
-
-	for _, child := range w.Kids {
-		cw, ch := rasm.Natural(child, rd)
-
-		width += cw
-
-		height = max(height, ch)
-	}
-
-	return width, height
+	return flex.Measure(rd, flex.Opt{Gap: new(0)}, w.Kids...)
 }
 
 // Arrange keeps the deepest complete trail that fits, always showing the current location.
@@ -105,16 +95,9 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 		start -= 2
 	}
 
-	x := r.Xmin
-
 	for i, child := range w.Kids {
 		child.SetLayoutHidden(i < start)
-
-		if i >= start {
-			size := min(r.W(), rasm.NaturalW(child, rd))
-			rasm.Arrange(child, x, r.Ymin, size, r.H(), rd)
-
-			x += size
-		}
 	}
+
+	w.Flex.Arrange(rd)
 }

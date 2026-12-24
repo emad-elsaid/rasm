@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Run runs the example window's application and exits on failure.
@@ -24,6 +25,13 @@ func runAndClose(a *app.App) error {
 	defer a.Close()
 
 	return a.Run()
+}
+
+// ShowFilled gives a single example the remaining window height.
+func ShowFilled(name string, w, h int, child rasm.Widget) {
+	window := app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{Padding: new(16), Spacing: new(10)}, child)
+	window.Root.SetItem(child, flex.Item{Grow: 1})
+	Run(window)
 }
 
 // Show wraps children in a padded app, then runs it.

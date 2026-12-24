@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 )
@@ -242,14 +243,8 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 	body := &n.Body.Base
 	bw, bh := rasm.Natural(body, rd)
 
-	hw := label.TextWidth(rd, n.Text) + 3*rd.LayoutUnit()
-	for _, c := range n.Kids {
-		if c != body && c != &n.caption.Base {
-			w, _ := rasm.Natural(c, rd)
-
-			hw += w
-		}
-	}
+	controls, _ := flex.Measure(rd, flex.Opt{Gap: new(0)}, n.headerChildren()...)
+	hw := label.TextWidth(rd, n.Text) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -264,24 +259,9 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
-	w := float32(0)
-	count := 0
+	width, _ := flex.Measure(rd, flex.Opt{GapUnits: 0.4}, n.headerChildren()...)
 
-	for _, c := range n.Kids {
-		if c != &n.Body.Base && c != &n.caption.Base {
-			cw, _ := rasm.Natural(c, rd)
-
-			w += cw
-
-			if count > 0 {
-				w += 0.4 * rd.LayoutUnit() // buttonspacex between items
-			}
-
-			count++
-		}
-	}
-
-	return w
+	return width
 }
 
 func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
@@ -307,16 +287,8 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 		hx += 0.7 * u
 	}
 
-	for _, c := range n.Kids {
-		if c == &n.Body.Base || c == &n.caption.Base {
-			continue
-		}
-
-		w, _ := rasm.Natural(c, rd)
-		rasm.Arrange(c, hx, r.Ymin+(hh-u)/2, w, u, rd)
-
-		hx += w + 0.4*u
-	}
+	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
+	flex.Arrange(rd, header, flex.Opt{GapUnits: 0.4}, n.headerChildren()...)
 
 	body := &n.Body.Base
 	animating := false
@@ -504,7 +476,7 @@ func (n *Panel) Drag(e *input.Event) int {
 	}
 
 	// Restrict dragging and reordering to the parent's stacking axis.
-	horizontal := rasm.IsHorizontalStack(p)
+	horizontal := flex.Horizontal(p)
 	panelMoveDrag(n, e, horizontal)
 
 	self, lastPanel, before := -1, -1, -1
@@ -793,4 +765,16 @@ func (p *Panel) SetCategory(name string) {
 // SidebarCategory identifies the sidebar tab containing this panel.
 func (p *Panel) SidebarCategory() string {
 	return p.Category
+}
+
+func (n *Panel) headerChildren() []*rasm.Base {
+	var controls []*rasm.Base
+
+	for _, c := range n.Kids {
+		if c != &n.Body.Base && c != &n.caption.Base {
+			controls = append(controls, c)
+		}
+	}
+
+	return controls
 }

@@ -7,7 +7,7 @@ Creates a retained display-list canvas. Add or update drawing items with
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Opt` | `rasm.Opt` | Shared component options, including `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, and `Hidden`. |
+| `Opt` | `rasm.Opt` | Shared component options, including `Desc`, `Disabled`, and `Hidden`. |
 | `canvas.Item.ID` | `int` | Item identifier used to update or remove the item. |
 | `canvas.Item.Type` | `int` | Item kind, such as `canvas.ItemRect`, `canvas.ItemText`, or `canvas.ItemRoundrect`. |
 | `canvas.Item.Coords` | `[]float32` | Item coordinates in canvas units. |

@@ -24,6 +24,12 @@ type animatedValue interface {
 	SetValueInitial(float64)
 }
 
+type childAnimator interface {
+	Widget
+	ChildValue(*Base, int) (float32, bool)
+	SetChildValue(*Base, int, float32)
+}
+
 type animatedFactor interface {
 	FactorAmount() float64
 	SetFactor(float64)
@@ -68,9 +74,13 @@ func animationValue(n *Base, prop int) ([4]float32, int, bool) {
 		}
 
 		v = float32(r.FactorAmount())
-	case PropWeight:
-		v = n.Weight
 	default:
+		if p := As[childAnimator](n.Parent); p != nil {
+			value, ok := p.ChildValue(n, prop)
+
+			return [4]float32{value}, anim.UnitNone, ok
+		}
+
 		return [4]float32{}, anim.UnitNone, false
 	}
 
@@ -110,18 +120,21 @@ func setAnimationValue(n *Base, prop int, value []float32, _ int) {
 		if r, ok := n.Widget.(animatedFactor); ok {
 			r.SetFactor(float64(value[0]))
 		}
-	case PropWeight:
-		n.SetWeight(value[0])
+	default:
+		if p := As[childAnimator](n.Parent); p != nil {
+			p.SetChildValue(n, prop, value[0])
+		}
 	}
 }
 
 // AnimNodeHas reports whether the widget accepts the given animation track without writing to it.
 func AnimNodeHas(widget Widget, prop, n int) bool {
-	if BaseOf(widget) == nil || n <= 0 {
+	base := BaseOf(widget)
+	if base == nil || n <= 0 {
 		return false
 	}
 
-	w := BaseOf(widget).Widget
+	w := base.Widget
 	if n == 4 {
 		_, bg := w.(animatedFill)
 		_, color := w.(animatedColor)
@@ -139,7 +152,15 @@ func AnimNodeHas(widget Widget, prop, n int) bool {
 		_, ok := w.(animatedFactor)
 
 		return ok
+	case anim.PropHeight:
+		return n == 1
 	default:
-		return prop == anim.PropHeight || prop == PropWeight
+		if p := As[childAnimator](base.Parent); p != nil && n == 1 {
+			_, ok := p.ChildValue(base, prop)
+
+			return ok
+		}
+
+		return false
 	}
 }

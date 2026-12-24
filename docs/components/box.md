@@ -8,6 +8,7 @@ Creates a column with the theme box background.
 |---|---|---|
 | `box.New` | `box.Opt, ...rasm.Widget` | Box with options. |
 | `box.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `box.Opt.Items` | `[]flex.Item` | Layout rules in child order. |
 | `box.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `box.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
 | `box.Opt.Padding` | `int` | Inner padding in pixels. |

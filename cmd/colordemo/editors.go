@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curve"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/normal"
@@ -81,7 +82,6 @@ func addEditors(
 	line := row.New(row.Opt{})
 	rampWidget := ramp.New()
 
-	rampWidget.Weight = 2
 	ramp.Set(rampWidget, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
@@ -89,7 +89,6 @@ func addEditors(
 
 	curveWidget := curve.New()
 
-	curveWidget.Weight = 2
 	curve.Set(curveWidget, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
 	line.Add(rampWidget)
@@ -99,11 +98,7 @@ func addEditors(
 	row2 := row.New(row.Opt{})
 	normalWidget := normal.New("", [3]float64{}, normal.Opt{})
 
-	normalWidget.Weight = 1
-
 	hist := histogram.New(nil, histogram.Opt{})
-
-	hist.Weight = 2
 
 	const nb = 48
 
@@ -119,6 +114,7 @@ func addEditors(
 	histogram.Set(hist, bins, nb, 3)
 	row2.Add(normalWidget)
 	row2.Add(hist)
+	row2.SetItem(hist, flex.Portion(2))
 	root.Add(row2)
 
 	return rampWidget, curveWidget, normalWidget, hist

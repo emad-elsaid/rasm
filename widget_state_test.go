@@ -165,16 +165,12 @@ func TestScalar_SetValueInitial(t *testing.T) {
 	})
 }
 
-func TestBase_SetFill(t *testing.T) {
+func TestBase_SetDescription(t *testing.T) {
 	n := newTestStack()
-	n.SetWeight(2)
-	n.SetFill(true)
+
 	n.SetDescription("tooltip")
-	require.InDelta(t, float32(2), n.Weight, 0)
-	require.Equal(t, 1, n.Fill)
+
 	require.Equal(t, "tooltip", n.Desc)
-	n.SetFill(false)
-	require.Zero(t, n.Fill)
 
 	n.SetCursor(0)
 	require.Equal(t, 1, n.CursorOverride)

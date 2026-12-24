@@ -2,14 +2,6 @@
 
 package rasm
 
-// Geometry managers.
-const (
-	GeomNone = iota
-	GeomPack
-	GeomGrid
-	GeomPlace
-)
-
 // Anchors.
 const (
 	AnchorN = 1
