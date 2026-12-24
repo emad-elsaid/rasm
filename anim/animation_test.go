@@ -216,6 +216,23 @@ func TestAnimation_Spline(t *testing.T) {
 }
 
 func TestAnimation_Physics(t *testing.T) {
+	t.Run("EarlyBoundCrossing", func(t *testing.T) {
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia = DefaultInertia(1e8)
+		v.Inertia.TimeConstant = 1e9 * time.Second
+		v.Inertia.Min, v.Inertia.Max = 0, 5
+
+		x := 0.0
+		m := Value(&x).To(0).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(time.Nanosecond)
+		require.InDelta(t, 0.1, x, 1e-8)
+	})
+
 	t.Run("ImmediateBounceVelocity", func(t *testing.T) {
 		v := DefaultMotionVars()
 

@@ -347,7 +347,7 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 			return
 		}
 
-		if c.replay && (!tl.started || prevIt < 0 || localAt(c, prevIt) < 0) {
+		if c.replay && (!c.started || prevIt < 0 || localAt(c, prevIt) < 0) {
 			return
 		}
 	}
@@ -369,6 +369,10 @@ func rewind(m *Motion) {
 		renderTimeline(m, -1, prevIt, true)
 	} else if m.track != nil {
 		m.track.write(m, -1, true)
+	}
+
+	if m.seeks == seeks {
+		motionEmit(m, EvMotionUpdate)
 	}
 
 	if m.seeks == seeks && m.started {

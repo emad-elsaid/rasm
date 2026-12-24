@@ -405,6 +405,55 @@ func TestPath_Segment(t *testing.T) {
 }
 
 func TestPlayer_Timeline(t *testing.T) {
+	t.Run("RewindUpdatesObserver", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		x, observed := 0, 0
+		v := DefaultMotionVars()
+
+		v.Events = EvMotionUpdate
+		v.On = func(*Motion, int) { observed = x }
+
+		child := Value(&x).To(10).Options(v).Play(p)
+		tl.Add(child, "1")
+		child.Release()
+		tl.Seek(1250 * time.Millisecond)
+		require.Positive(t, observed)
+		tl.Seek(0)
+		require.Zero(t, observed)
+	})
+
+	t.Run("PlacementAfterPriorSeek", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+		child := Value(&x).To(10).Play(p)
+
+		defer child.Release()
+
+		p.Tick(0)
+		p.Tick(time.Second)
+
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		tl.Call(func(*Motion, int) {}, nil, "3")
+		tl.Seek(2 * time.Second)
+
+		replacement := Value(&x).From(100).To(200).Ease(Linear).Play(p)
+
+		defer replacement.Release()
+
+		replacement.SetProgress(0.25)
+		tl.Add(child, "1")
+		tl.Seek(0)
+		require.True(t, replacement.Active())
+		require.Equal(t, 125, x)
+	})
+
 	t.Run("RewindYoyoCompletion", func(t *testing.T) {
 		p := testPlayer()
 		tl := p.Timeline(nil)

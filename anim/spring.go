@@ -434,19 +434,16 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 
 	ph.to = float64(in.Power) * float64(in.Velocity) * tc.Seconds()
 
-	target := origin + ph.to
-
-	bounded := in.Min <= in.Max
-	// when the decay crosses a bound: target + delta(t) = bound
-	if bounded && (target < float64(in.Min) || target > float64(in.Max)) {
+	lo, hi := float64(in.Min)-origin, float64(in.Max)-origin
+	if in.Min <= in.Max && (ph.to < lo || ph.to > hi) {
 		bound := in.Min
-		if target > float64(in.Max) {
+		if ph.to > hi {
 			bound = in.Max
 		}
 
-		frac := (target - float64(bound)) / ph.to
-		if frac > 0.0 && frac <= 1.0 {
-			ph.switchT = scaleTime(tc, -math.Log(frac))
+		frac := (float64(bound) - origin) / ph.to
+		if frac >= 0 && frac < 1 {
+			ph.switchT = scaleTime(tc, -math.Log1p(-frac))
 		} else {
 			ph.switchT = 0
 		}
