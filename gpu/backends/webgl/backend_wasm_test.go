@@ -16,16 +16,22 @@ import (
 
 func TestBackend_DrawText(t *testing.T) {
 	var pixels []byte
+
 	noop := js.FuncOf(func(js.Value, []js.Value) any { return nil })
+
 	defer noop.Release()
+
 	upload := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		pixels = make([]byte, args[3].Int()*args[4].Int()*4)
 		js.CopyBytesToGo(pixels, args[8])
+
 		return nil
 	})
+
 	defer upload.Release()
 
 	b := &Backend{maxTexDim: 512, texts: frame.NewCache[frame.TextKey, *textEntry](4)}
+
 	b.gl = js.ValueOf(map[string]any{
 		"createTexture": noop, "bindTexture": noop, "texParameteri": noop, "pixelStorei": noop, "texImage2D": upload,
 	})
