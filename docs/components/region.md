@@ -18,7 +18,7 @@ Each area accepts only one region of each type.
 | `MaxSize` | `*int` | Maximum region size. |
 | `OnResize` | `func(int, bool)` | Called with size and hidden state. |
 
-Use `view.AddRegion(child, area.RegionOpts{...})` after creating the area with `area.New`. Pointer options distinguish an unset value from false or zero.
+Use `view.AddRegion(child, area.RegionOpts{...})` after creating the area with `area.New`. `area.RegionOf(node)` returns a snapshot of an auxiliary region or `nil` for the main view. Pointer options distinguish an unset value from false or zero.
 
 ## Examples
 

@@ -967,7 +967,8 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, 0, region.Flag&area.RgnFlagHidden)
+		require.Equal(t, area.RgnFlagHidden, region.Flag&area.RgnFlagHidden)
+		require.Equal(t, 0, area.RegionOf(hdr).Flag&area.RgnFlagHidden)
 
 		first := r.scr.area(0)
 		require.True(t, first.SetFullMode(ScreenFull))
@@ -976,7 +977,7 @@ func TestAreaFull(t *testing.T) {
 		require.True(t, first.SetFullMode(ScreenNormal))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, 0, region.Flag&area.RgnFlagHidden)
+		require.Equal(t, 0, area.RegionOf(hdr).Flag&area.RgnFlagHidden)
 	})
 
 	a := area.New("Viewport", areaBody("v"), area.Opt{})

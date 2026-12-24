@@ -113,19 +113,20 @@ func Portion(grow float32) Item {
 	return Item{Grow: grow, Basis: new(float32)}
 }
 
-// Horizontal reports whether a widget uses a horizontal Flex axis.
-func Horizontal(w rasm.Widget) bool {
-	owner := rasm.As[interface {
-		rasm.Widget
-		FlexLayout() *Flex
-	}](w)
-
-	return owner != nil && !owner.FlexLayout().vertical()
+type axisOwner interface {
+	rasm.Widget
+	flexAxis() (bool, bool)
 }
 
-// FlexLayout returns the layout embedded by the container.
-func (f *Flex) FlexLayout() *Flex {
-	return f
+// Axis reports whether the main axis runs horizontally and whether it is reversed.
+func Axis(w rasm.Widget) (horizontal, reverse bool) {
+	owner := rasm.As[axisOwner](w)
+
+	if owner == nil {
+		return false, false
+	}
+
+	return owner.flexAxis()
 }
 
 // ChildState suppresses the inner emboss of vertically joined controls.
@@ -244,6 +245,10 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	f.placeLines(rd, a, cross)
 }
 
+func (f *Flex) flexAxis() (bool, bool) {
+	return !f.vertical(), f.reversed()
+}
+
 func (f *flow) rules(c *rasm.Base) Item {
 	if item, ok := f.items[c]; ok {
 		return item
@@ -265,6 +270,10 @@ func (f *flow) reset() {
 
 	f.boxes = f.boxes[:0]
 	f.lines = f.lines[:0]
+}
+
+func (f *flow) reversed() bool {
+	return f.direction == RowReverse || f.direction == ColumnReverse
 }
 
 func (f *flow) vertical() bool {
@@ -321,7 +330,7 @@ func (f *flow) axes(rd *rasm.Renderer, r rasm.Rect) axes {
 		size:   max(0, w-main.total()),
 		height: max(0, h-cross.total()),
 		gap:    f.Gap(rd, gap), lineGap: f.Gap(rd, lineGap),
-		reverse: f.direction == RowReverse || f.direction == ColumnReverse,
+		reverse: f.reversed(),
 	}
 }
 

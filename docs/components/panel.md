@@ -15,7 +15,12 @@
 | `panel.Opt.Header` | `[]rasm.Widget` | Header widgets placed before the title. |
 | `panel.Opt.OnToggle` | `func(bool)` | Called when the panel opens or closes. |
 | `panel.Opt.OnPin` | `func(bool)` | Called when pin state changes. |
-| `panel.Opt.OnMove` | `func(int, int)` | Called with old and new indices. |
+| `panel.Opt.OnMove` | `func(int, int)` | Called on drop with the old and new indices in layout order, before axis reversal. |
+
+Drag the grip across another panel's midpoint to reorder the panels. If
+the parent assigns different `flex.Item.Order` values, the dragged panel
+joins the other panel's order group. Press Escape to restore the original
+order and position.
 
 ## Examples
 

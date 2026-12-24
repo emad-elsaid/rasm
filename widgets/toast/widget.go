@@ -17,7 +17,8 @@ import (
 
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
-	box.Box
+	rasm.Base
+	layout      flex.Layout
 	message     *label.Label
 	closeButton *button.Button
 	duration    time.Duration
@@ -48,8 +49,8 @@ func New(message string, o Opt) *Toast {
 
 	content := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, w.message, w.closeButton)
 
-	w.Init(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
-	w.SetPaddingUnits(0.25)
+	w.layout.Init(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
+	w.layout.SetPaddingUnits(0.25)
 
 	return w
 }
@@ -58,6 +59,26 @@ func New(message string, o Opt) *Toast {
 func (w *Toast) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 	w.closeButton.SetEnabled(on)
+}
+
+// Draw paints the notification background.
+func (w *Toast) Draw(rd *rasm.Renderer) {
+	box.DrawBackground(rd, &w.Base)
+}
+
+// Measure returns the preferred size of the controls.
+func (w *Toast) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *Toast) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *Toast) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the notification container.

@@ -6,9 +6,9 @@ a new line when the next child doesn't fit.
 
 ## Wrap a group of controls
 
-Each button starts at 120 pixels wide. The buttons on each line share
-the space left after the gaps. Resize the window to change how many
-buttons fit on a line.
+Each light has a label, a power slider, and a checkbox. Drag a slider or
+turn shadows on and off. Each group starts at 160 pixels wide. Groups on
+the same line share the remaining width. Resize the window to see them wrap.
 
 ::: example flex
 :::

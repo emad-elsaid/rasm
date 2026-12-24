@@ -22,6 +22,16 @@ func areaBody(name string) *rasm.Base {
 }
 
 func TestArea_Editor(t *testing.T) {
+	t.Run("sidebar as main body", func(t *testing.T) {
+		body := sidebar.New(sidebar.Opt{})
+		a := New("Properties", body, Opt{})
+		rasm.Arrange(a, 0, 0, 400, 300, rasm.NewRenderer())
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Nil(t, a.Region(RgnUI))
+		require.Empty(t, RegionName(body))
+		require.Equal(t, a.LayoutRect, body.LayoutRect)
+	})
+
 	header := label.New("header", label.Opt{})
 	body := areaBody("body")
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
@@ -92,6 +102,24 @@ func TestArea_MaxRegionSize(t *testing.T) {
 }
 
 func TestArea_Detached(t *testing.T) {
+	t.Run("remove during resize", func(t *testing.T) {
+		a := New("Editor", areaBody("body"), Opt{})
+		side := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
+		require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Size: new(220), Resizable: new(true)}))
+
+		s := coretest.New(a, 800, 600)
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Press(side.X, 300, 0)
+		require.True(t, a.rmd.active)
+		a.Remove(side)
+		s.Frame()
+		s.Ctx.Motion(500, 300, 0)
+		s.Ctx.Release(500, 300, 0)
+		require.False(t, a.rmd.active)
+	})
+
 	child := areaBody("view")
 	src, dst := New("one", nil, Opt{}), New("two", nil, Opt{})
 	require.True(t, src.AddRegion(child, RegionOpts{Region: RegionFooter, Hidden: true}))

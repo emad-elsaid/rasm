@@ -18,7 +18,8 @@ import (
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
-	flex.Flex
+	rasm.Base
+	layout   flex.Layout
 	field    *text.Text
 	tags     []string
 	onChange func([]string)
@@ -31,7 +32,8 @@ func New(tags []string, o Opt) *TagInput {
 	}
 
 	w := &TagInput{}
-	w.Init(w, flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}, nil)
+	layout := flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout.Init(w, layout, nil)
 
 	w.field = text.New("", "", text.Opt{
 		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
@@ -44,7 +46,7 @@ func New(tags []string, o Opt) *TagInput {
 	})
 	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
 	w.Add(editor)
-	w.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
+	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
 	for _, tag := range tags {
 		w.AddTag(tag)
@@ -53,6 +55,21 @@ func New(tags []string, o Opt) *TagInput {
 	w.onChange = o.OnChange
 
 	return w
+}
+
+// Measure returns the preferred size of the controls.
+func (w *TagInput) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *TagInput) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *TagInput) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the chip editor container.

@@ -142,6 +142,22 @@ func TestLayout_Arrange(t *testing.T) {
 }
 
 func TestLayout_Measure(t *testing.T) {
+	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
+		left := New(Opt{Direction: Column, Wrap: Wrap, Gap: new(0)}, child(), child())
+		right := New(Opt{Wrap: Wrap, Gap: new(0)}, child(), child(), child())
+		row := New(Opt{Gap: new(0), Items: []Item{{MaxHeight: 10}, Portion(1)}}, left, right)
+		footer := child()
+		root := New(Opt{Direction: Column, Gap: new(0)}, row, footer)
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(80, 100)
+		require.Equal(t, 40, right.W)
+		require.Equal(t, 20, footer.Y)
+		require.False(t, ctx.LayoutDirty)
+	})
+
 	t.Run("wrapped proportional items use the assigned width", func(t *testing.T) {
 		a, b := child(), child()
 		f := New(Opt{Wrap: Wrap, Gap: new(0), DefaultItem: Portion(1)}, a, b)

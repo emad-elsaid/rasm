@@ -3,6 +3,11 @@
 Creates a retained display-list canvas. Add or update drawing items with
 `canvas.AddItem`.
 
+To place a child widget, call `view.Add(child)` and then
+`view.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, X: 8, Y: 12})`.
+The coordinates follow the canvas as it scrolls. Pass `frame.Item{}` to remove
+the placement. Canvas rejects pack and grid rules.
+
 ## Attributes
 
 | Attribute | Type | Description |

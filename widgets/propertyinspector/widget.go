@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -46,7 +45,8 @@ type fieldRow struct {
 
 // PropertyInspector binds editable rows to a caller-owned slice of fields.
 type PropertyInspector struct {
-	column.Column
+	rasm.Base
+	layout       flex.Layout
 	rows         []fieldRow
 	drag, target int
 	onChange     func(int)
@@ -55,7 +55,7 @@ type PropertyInspector struct {
 // New binds fields in order; empty value slices produce disabled editors.
 func New(fields []Field, o Opt) *PropertyInspector {
 	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	w.Init(w, flex.Opt{Direction: flex.Column}, nil)
+	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
 	o.Apply(w)
 
 	for i := range fields {
@@ -106,6 +106,21 @@ func New(fields []Field, o Opt) *PropertyInspector {
 	w.Refresh()
 
 	return w
+}
+
+// Measure returns the preferred size of the controls.
+func (w *PropertyInspector) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *PropertyInspector) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *PropertyInspector) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo lets passive property labels start link drags.

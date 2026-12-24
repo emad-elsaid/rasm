@@ -12,15 +12,21 @@ import (
 
 // Areaheader lays out a toolbar with flexible spacers in an area header.
 type Areaheader struct {
-	flex.Flex
+	rasm.Base
+	layout flex.Layout
 }
 
 // New keeps non-spacer children at their natural width.
 func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
 	n := &Areaheader{}
-	n.Init(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
+	n.layout.Init(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
 
 	return n
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *Areaheader) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo exposes the header as a toolbar.
@@ -53,7 +59,7 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 
 // Measure adds the scaled toolbar border.
 func (n *Areaheader) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, _ := n.Flex.Measure(rd)
+	width, _ := n.layout.Measure(rd)
 
 	return width + 16*rd.Scale(), scaledHeaderHeight(rd)
 }
@@ -61,7 +67,7 @@ func (n *Areaheader) Measure(rd *rasm.Renderer) (float32, float32) {
 // Arrange centers a single control band inside the header.
 func (n *Areaheader) Arrange(rd *rasm.Renderer) {
 	r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
-	n.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
+	n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
 }
 
 // Draw fills the header band with the theme background.

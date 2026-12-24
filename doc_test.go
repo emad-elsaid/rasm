@@ -329,7 +329,12 @@ func TestBase_BaseWidget(t *testing.T) {
 		"dropdown": {"SetInteger", "SetSuffix", "SetMax"},
 		"panel":    {"SetValue", "SetDefault", "SetRows"},
 		"meter":    {"SetPrecision", "SetSuffix", "SetInteger"},
-		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
+		"frame": {
+			"SetSpacing", "SetAlign", "SetIcon",
+			"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize",
+		},
+		"canvas": {"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize"},
+		"flex":   {"FlexLayout"},
 	}
 	kernel := load(t, ".").Scope()
 
@@ -459,14 +464,18 @@ func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types
 	t.Helper()
 
 	switch name {
-	case "colorramp", "curvemapping", "idselector", "pathfield":
+	case "colorramp", "curvemapping", "idselector", "pathfield", "areaheader", "menubar",
+		"breadcrumb", "panelbody", "taginput", "propertyinspector", "vectorfield", "toast":
 	default:
 		return
 	}
 
-	require.NotNil(t, opt)
+	targets := []types.Type{ptr}
+	if opt != nil {
+		targets = append(targets, opt.Type())
+	}
 
-	for _, target := range []types.Type{ptr, opt.Type()} {
+	for _, target := range targets {
 		for _, name := range []string{
 			"Align", "Spacing", "Padding", "SetAlign", "SetSpacing", "SetPadding",
 			"Items", "SetItem", "Item", "FlexLayout", "ContainerGutters",

@@ -60,10 +60,14 @@ func (l *Layout) InitLayout(owner *rasm.Base) {
 }
 
 // SetChildLayout assigns a manager to an attached child. GeomNone unmanages it.
-func (l *Layout) SetChildLayout(child rasm.Widget, item Item) {
+func (l *Layout) SetChildLayout(child rasm.Widget, item Item) bool {
 	c := rasm.BaseOf(child)
-	if c == nil || c.Parent != l.owner {
-		return
+	if c == nil || l.owner == nil || c.Parent != l.owner {
+		return false
+	}
+
+	if item.Manager < GeomNone || item.Manager > GeomPlace {
+		return false
 	}
 
 	if item.Manager == GeomNone {
@@ -79,6 +83,8 @@ func (l *Layout) SetChildLayout(child rasm.Widget, item Item) {
 	}
 
 	l.owner.Relayout()
+
+	return true
 }
 
 // ChildLayout reports the rules for a direct child.
@@ -102,7 +108,7 @@ type Frame struct {
 	caption     *label.Label
 	NoPropagate bool
 	rasm.Base
-	Layout
+	layout Layout
 	rasm.Background
 	rasm.Caption
 	Padding int
@@ -113,7 +119,7 @@ type Frame struct {
 // New creates a frame node.
 func New(children ...rasm.Widget) *Frame {
 	w := &Frame{}
-	w.InitLayout(rasm.InitBase(w, &w.Background, &w.Caption))
+	w.layout.InitLayout(rasm.InitBase(w, &w.Background, &w.Caption))
 
 	for _, child := range children {
 		w.Add(child)
@@ -127,10 +133,25 @@ func (*Frame) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "frame"}
 }
 
+// Detached clears geometry for a removed child.
+func (w *Frame) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
+}
+
+// ChildLayout reports the rules for a direct child.
+func (w *Frame) ChildLayout(child rasm.Widget) Item {
+	return w.layout.ChildLayout(child)
+}
+
+// SetChildLayout assigns pack, grid or place rules to a direct child.
+func (w *Frame) SetChildLayout(child rasm.Widget, item Item) bool {
+	return w.layout.SetChildLayout(child, item)
+}
+
 // Destroy clears grid weights and minimum sizes.
 func (w *Frame) Destroy() {
 	w.columns, w.rows = nil, nil
-	w.Layout.Destroy()
+	w.layout.Destroy()
 }
 
 // SetGridWeight sets the extra space weight and minimum size of one grid track.
@@ -176,12 +197,12 @@ func packRequest(rd *rasm.Renderer, n *Frame) (float32, float32) {
 	var width, height, maxw, maxh float32
 
 	for _, c := range n.Kids {
-		if !n.Managed(c, GeomPack) {
+		if !n.layout.Managed(c, GeomPack) {
 			continue
 		}
 
-		cw, ch := n.ChildSize(rd, c)
-		g := n.items[c]
+		cw, ch := n.layout.childSize(rd, c)
+		g := n.layout.items[c]
 
 		if g.Side <= 1 { // top / bottom
 			maxw = max(maxw, cw+padSum(g.Padx)+width)
@@ -201,21 +222,21 @@ func xExpansion(rd *rasm.Renderer, n *Frame, from int, cavityW float32) float32 
 	num, minExp := float32(0), cavityW
 
 	for _, c := range n.Kids[from:] {
-		if !n.Managed(c, GeomPack) {
+		if !n.layout.Managed(c, GeomPack) {
 			continue
 		}
 
-		cw, _ := n.ChildSize(rd, c)
-		childW := cw + padSum(n.items[c].Padx)
+		cw, _ := n.layout.childSize(rd, c)
+		childW := cw + padSum(n.layout.items[c].Padx)
 
-		if n.items[c].Side <= 1 {
+		if n.layout.items[c].Side <= 1 {
 			if num != 0 {
 				minExp = min(minExp, (cavityW-childW)/num)
 			}
 		} else {
 			cavityW -= childW
 
-			if n.items[c].Expand != 0 {
+			if n.layout.items[c].Expand != 0 {
 				num++
 			}
 		}
@@ -232,21 +253,21 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from int, cavityH float32) float32 
 	num, minExp := float32(0), cavityH
 
 	for _, c := range n.Kids[from:] {
-		if !n.Managed(c, GeomPack) {
+		if !n.layout.Managed(c, GeomPack) {
 			continue
 		}
 
-		_, ch := n.ChildSize(rd, c)
-		childH := ch + padSum(n.items[c].Pady)
+		_, ch := n.layout.childSize(rd, c)
+		childH := ch + padSum(n.layout.items[c].Pady)
 
-		if n.items[c].Side >= 2 {
+		if n.layout.items[c].Side >= 2 {
 			if num != 0 {
 				minExp = min(minExp, (cavityH-childH)/num)
 			}
 		} else {
 			cavityH -= childH
 
-			if n.items[c].Expand != 0 {
+			if n.layout.items[c].Expand != 0 {
 				num++
 			}
 		}
@@ -273,12 +294,12 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 	cx, cy, cw, ch := x0, y0, w, h
 
 	for i, c := range n.Kids {
-		if !n.Managed(c, GeomPack) {
+		if !n.layout.Managed(c, GeomPack) {
 			continue
 		}
 
-		g := n.items[c]
-		rw, rh := n.ChildSize(rd, c)
+		g := n.layout.items[c]
+		rw, rh := n.layout.childSize(rd, c)
 
 		var fx, fy, fw, fh float32
 
@@ -417,8 +438,8 @@ func (a *gridAxis) positions(origin, available float32) []float32 {
 
 func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 	for _, c := range n.Kids {
-		if n.Managed(c, GeomGrid) {
-			g := n.items[c]
+		if n.layout.Managed(c, GeomGrid) {
+			g := n.layout.items[c]
 			cols.collect(g.Column, g.Columnspan)
 			rows.collect(g.Row, g.Rowspan)
 		}
@@ -430,14 +451,14 @@ func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 	// single-span children first, then spanning ones grow the last cell
 	for pass := range 2 {
 		for _, c := range n.Kids {
-			if !n.Managed(c, GeomGrid) {
+			if !n.layout.Managed(c, GeomGrid) {
 				continue
 			}
 
-			g := n.items[c]
+			g := n.layout.items[c]
 			c0, c1 := cols.span(g.Column, g.Columnspan)
 			r0, r1 := rows.span(g.Row, g.Rowspan)
-			cw, ch := n.ChildSize(rd, c)
+			cw, ch := n.layout.childSize(rd, c)
 			growGridSpan(cols.sizes[c0:c1], cw+padSum(g.Padx), pass)
 			growGridSpan(rows.sizes[r0:r1], ch+padSum(g.Pady), pass)
 		}
@@ -495,17 +516,17 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 	rowy := rows.positions(y0, h)
 
 	for _, c := range n.Kids {
-		if !n.Managed(c, GeomGrid) {
+		if !n.layout.Managed(c, GeomGrid) {
 			continue
 		}
 
-		g := n.items[c]
+		g := n.layout.items[c]
 		c0, c1 := cols.span(g.Column, g.Columnspan)
 		r0, r1 := rows.span(g.Row, g.Rowspan)
 		cx, cy := colx[c0]+float32(g.Padx[0]), rowy[r0]+float32(g.Pady[0])
 		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
 		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
-		rw, rh := n.ChildSize(rd, c)
+		rw, rh := n.layout.childSize(rd, c)
 		st := g.Sticky
 		ww := min(rw, cw)
 
@@ -560,9 +581,9 @@ func (n *Frame) Arrange(rd *rasm.Renderer) {
 		switch {
 		case n.caption != nil && c == &n.caption.Base:
 			n.caption.Fit(rd)
-		case n.Managed(c, GeomPlace):
-			n.Place(rd, c, x0, y0, w, h)
-		case n.items[c].Manager == GeomNone:
+		case n.layout.Managed(c, GeomPlace):
+			n.layout.Place(rd, c, x0, y0, w, h)
+		case n.layout.items[c].Manager == GeomNone:
 			c.LayoutRect = rasm.Rect{}
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged children stay hidden
 		}
@@ -589,7 +610,7 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 // Hit checks managed children in reverse paint order before the frame.
 func (w *Frame) Hit(x, y int) *rasm.Base {
 	n := w.BaseWidget()
-	if child := w.HitManaged(x, y); child != nil {
+	if child := w.layout.HitManaged(x, y); child != nil {
 		return child
 	}
 
@@ -602,7 +623,7 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *rasm.Renderer) {
-	w.DrawManaged(rd)
+	w.layout.DrawManaged(rd)
 }
 
 // SetPadding sets the inset between the frame and its children in pixels.
@@ -616,17 +637,6 @@ func (n *Frame) SetPadding(px int) {
 // SetNoPropagate prevents child sizes from determining the frame's natural size.
 func (n *Frame) SetNoPropagate(on bool) {
 	n.UpdateStyle(&n.NoPropagate, on, true)
-}
-
-// ChildSize measures a child including internal padding.
-func (n *Layout) ChildSize(rd *rasm.Renderer, c *rasm.Base) (float32, float32) {
-	w, h := rasm.Natural(c, rd)
-	if g, ok := n.items[c]; ok {
-		w += 2 * float32(g.Ipadx)
-		h += 2 * float32(g.Ipady)
-	}
-
-	return w, h
 }
 
 // AnchorOffset offsets an anchored child within spare space.
@@ -651,7 +661,7 @@ func (n *Layout) Managed(c *rasm.Base, manager int) bool {
 // Place positions a child using absolute and relative coordinates.
 func (n *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
 	g := n.items[c]
-	rw, rh := n.ChildSize(rd, c)
+	rw, rh := n.childSize(rd, c)
 	x := g.Relx*pw + g.X
 	y := g.Rely*ph + g.Y
 	ww := g.Relwidth*pw + g.Width
@@ -709,6 +719,17 @@ func (l *Layout) HitManaged(x, y int) *rasm.Base {
 	}
 
 	return nil
+}
+
+// childSize measures a child including internal padding.
+func (n *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (float32, float32) {
+	w, h := rasm.Natural(c, rd)
+	if g, ok := n.items[c]; ok {
+		w += 2 * float32(g.Ipadx)
+		h += 2 * float32(g.Ipady)
+	}
+
+	return w, h
 }
 
 func (n *Layout) geomShown(c *rasm.Base) bool {

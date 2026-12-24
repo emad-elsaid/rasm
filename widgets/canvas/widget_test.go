@@ -7,8 +7,25 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCanvas_SetChildLayout(t *testing.T) {
+	c := New(rasm.Opt{})
+	child := label.New("Note", label.Opt{})
+	c.Add(child)
+
+	item := frame.Item{Manager: frame.GeomPlace, X: 5, Y: 7, Width: 60, Height: 20}
+	require.True(t, c.SetChildLayout(child, item))
+	require.False(t, c.SetChildLayout(child, frame.Item{Manager: frame.GeomGrid}))
+	rasm.Arrange(c, 0, 0, 100, 100, rasm.NewRenderer())
+	require.Equal(t, rasm.R(5, 7, 60, 20), child.LayoutRect)
+
+	c.Remove(child)
+	require.Equal(t, frame.Item{}, c.ChildLayout(child))
+}
 
 func TestCitemBBoxEx(t *testing.T) {
 	rd := rasm.NewRenderer()

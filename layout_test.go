@@ -32,6 +32,7 @@ func TestContext_DamageMoved(t *testing.T) {
 type layoutRendererProbe struct {
 	Base
 	measured, arranged *Renderer
+	reflows            int
 }
 
 func newLayoutRendererProbe() *layoutRendererProbe {
@@ -53,6 +54,10 @@ func (w *layoutRendererProbe) Measure(rd *Renderer) (float32, float32) {
 
 func (w *layoutRendererProbe) Arrange(rd *Renderer) {
 	w.arranged = rd
+	if w.reflows > 0 {
+		w.reflows--
+		w.Reflow()
+	}
 }
 
 func TestArrange(t *testing.T) {
@@ -85,6 +90,23 @@ func TestArrange(t *testing.T) {
 }
 
 func TestContext_Layout(t *testing.T) {
+	t.Run("unfinished reflow resumes on the next layout", func(t *testing.T) {
+		probe := newLayoutRendererProbe()
+		ctx := NewContext(probe)
+
+		defer ctx.Free()
+
+		probe.reflows = 5
+
+		ctx.Configure(100, 50)
+		require.True(t, ctx.LayoutDirty)
+		require.False(t, ctx.Reflowing())
+
+		ctx.Layout()
+		require.Zero(t, probe.reflows)
+		require.False(t, ctx.LayoutDirty)
+	})
+
 	for _, render := range []bool{false, true} {
 		t.Run(map[bool]string{false: "standalone", true: "render"}[render], func(t *testing.T) {
 			probe := newLayoutRendererProbe()

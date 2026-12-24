@@ -34,7 +34,11 @@ func (*Box) WidgetInfo() rasm.Metadata {
 
 // Draw paints the themed background with the configured corners.
 func (w *Box) Draw(rd *rasm.Renderer) {
-	n := w.BaseWidget()
+	DrawBackground(rd, &w.Base)
+}
+
+// DrawBackground paints the themed box behind a composite control.
+func DrawBackground(rd *rasm.Renderer, n *rasm.Base) {
 	box := rd.ThemeSnapshot().Box
 	rd.Control(&box).Box(rasm.NodeRect(n), n.Corners, nil)
 }

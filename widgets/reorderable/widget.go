@@ -92,15 +92,7 @@ func (w *Reorderable) Move(from, to int) {
 		return
 	}
 
-	c := w.Kids[from]
-	if from < to {
-		copy(w.Kids[from:to], w.Kids[from+1:to+1])
-	} else {
-		copy(w.Kids[to+1:from+1], w.Kids[to:from])
-	}
-
-	w.Kids[to] = c
-	w.Relayout()
+	w.Base.Move(w.Kids[from], to)
 	w.Invalidate()
 
 	if w.onMove != nil {

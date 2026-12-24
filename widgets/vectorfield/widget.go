@@ -18,7 +18,8 @@ import (
 
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
-	column.Column
+	rasm.Base
+	layout   flex.Layout
 	fields   []*number.Number
 	onChange func([]float64)
 }
@@ -31,7 +32,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	}
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	w.Init(w, flex.Opt{Direction: flex.Column}, nil)
+	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
 		w.Add(label.New(title, label.Opt{}))
@@ -71,6 +72,21 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w.Add(block)
 
 	return w
+}
+
+// Measure returns the preferred size of the controls.
+func (w *VectorField) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *VectorField) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *VectorField) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the vectorfield composite.

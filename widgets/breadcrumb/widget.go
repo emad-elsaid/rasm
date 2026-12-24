@@ -13,17 +13,23 @@ import (
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
 type Breadcrumb struct {
-	flex.Flex
+	rasm.Base
+	layout     flex.Layout
 	onNavigate func(int)
 }
 
 // New takes path labels in root-to-current order.
 func New(path []string, o Opt) *Breadcrumb {
 	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	w.Init(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
+	w.layout.Init(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
 	w.SetPath(path)
 
 	return w
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *Breadcrumb) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the path as a horizontal layout.
@@ -99,5 +105,5 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 		child.SetLayoutHidden(i < start)
 	}
 
-	w.Flex.Arrange(rd)
+	w.layout.Arrange(rd)
 }

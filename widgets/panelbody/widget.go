@@ -10,15 +10,31 @@ import (
 
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
-	flex.Flex
+	rasm.Base
+	layout flex.Layout
 }
 
 // New surrounds ordinary rows with margins and leaves nested panels flush.
 func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
-	body.Init(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
+	body.layout.Init(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
 
 	return body
+}
+
+// Measure returns the preferred size of the controls.
+func (w *PanelBody) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *PanelBody) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *PanelBody) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the panel content layout.

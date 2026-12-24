@@ -11,20 +11,26 @@ import (
 
 // Menubar groups pulldowns on the left and other controls on the right.
 type Menubar struct {
-	flex.Flex
+	rasm.Base
+	layout flex.Layout
 }
 
 // New places pulldowns on the left and the Right group on the right.
 func New(opt Opt, items ...rasm.Widget) *Menubar {
 	n := &Menubar{}
-	n.Init(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
-	n.SetPaddingUnits(0.2)
+	n.layout.Init(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
+	n.layout.SetPaddingUnits(0.2)
 
 	for _, w := range opt.Right {
 		n.Add(w)
 	}
 
 	return n
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *Menubar) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo exposes the container as a menu bar.
@@ -57,17 +63,17 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 
 // Measure reserves one control band plus the bar's padding.
 func (n *Menubar) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, _ := n.Flex.Measure(rd)
+	width, _ := n.layout.Measure(rd)
 
-	return width, rd.LayoutUnit() + 2*n.Inset(rd)
+	return width, rd.LayoutUnit() + 2*n.layout.Inset(rd)
 }
 
 // Arrange limits the menu to one control band.
 func (n *Menubar) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
 
-	r.Ymax = r.Ymin + rd.LayoutUnit() + 2*n.Inset(rd)
-	n.ArrangeIn(rd, r)
+	r.Ymax = r.Ymin + rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	n.layout.ArrangeIn(rd, r)
 }
 
 // Draw fills the bar with the header background.
