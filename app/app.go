@@ -14,12 +14,14 @@ import (
 
 // App owns the shared host loop and GPU resources for all its windows.
 type App struct {
+	caches        rasm.Caches
 	gpu           gpu.Runtime
 	WindowFactory func(string, *rasm.Context, int, int) (rasm.HostWindow, error) // optional, set before opening windows
 	windows       []*Window
 	active        rasm.HostWindow
 	running       bool
 	closed        bool
+	finalizing    bool
 	restart       bool
 }
 
@@ -114,6 +116,10 @@ func (a *App) Close() {
 	}
 
 	a.closed = true
+	if a.finalizing {
+		return
+	}
+
 	for len(a.windows) > 0 {
 		w := a.windows[len(a.windows)-1]
 		w.Close()
@@ -123,6 +129,7 @@ func (a *App) Close() {
 		}
 	}
 
+	a.caches.Close()
 	a.gpu.Close()
 }
 

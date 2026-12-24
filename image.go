@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
@@ -69,7 +70,7 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 		v.noteCache(c)
 	}
 
-	view := imageDamage{ctx, rect}
+	view := imageDamage{ctx: ctx, rect: rect}
 	if !slices.Contains(views, view) {
 		c.timed[v] = append(views, view)
 	}
@@ -132,7 +133,7 @@ func imageNextDue(ctx *Context) time.Duration {
 }
 
 // imageNoteWaiter records that the context drew this source.
-func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle) {
+func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
 	if ctx == nil || source == "" || rect.Empty() {
 		return
 	}
@@ -142,7 +143,7 @@ func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle) {
 	defer c.mu.Unlock()
 
 	s := c.sourceLocked(source)
-	view := imageDamage{ctx, rect}
+	view := imageDamage{ctx, rect, key}
 
 	if !slices.Contains(s.waiters, view) {
 		s.waiters = append(s.waiters, view)
@@ -152,6 +153,7 @@ func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle) {
 type imageDamage struct {
 	ctx  *Context
 	rect image.Rectangle
+	key  gpu.PixmapKey
 }
 
 // queueImageViews runs unlocked because host wakeups can reenter the cache.

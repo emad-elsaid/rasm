@@ -31,11 +31,12 @@ type Raster struct {
 
 	cx0, cy0, cx1, cy1 int // clip, exclusive max, always inside the buffer
 
-	damage  [][4]int
-	polyCov []float32
-	polyXs  []float32
-	disc    *discCache
-	scaled  *scaledImage
+	damage   [][4]int
+	polyCov  []float32
+	polyXs   []float32
+	disc     *discCache
+	geometry *GeometryCache
+	scaled   *scaledImage
 
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
@@ -332,6 +333,10 @@ func (r *Raster) SetClip(x, y, w, h int) {
 // View shares pixels under a narrower clip; serialize drawing and run frames only on the parent.
 func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 	r.software()
+
+	if r.sink != nil {
+		r.geometryCache()
+	}
 
 	dst := *r
 
@@ -991,6 +996,11 @@ func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex *Texture, flags int,
 	}
 
 	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
+}
+
+// SetGeometryCache shares sampled geometry with other rasters on the same UI goroutine.
+func (r *Raster) SetGeometryCache(cache *GeometryCache) {
+	r.geometry = cache
 }
 
 // AttachSink directs drawing to s and releases the previous software frame for a non-nil sink.
@@ -2388,6 +2398,14 @@ func (r *Raster) setSinkScissor(c [4]int) bool {
 	return r.stream == state
 }
 
+func (r *Raster) geometryCache() *GeometryCache {
+	if r.geometry == nil {
+		r.geometry = new(GeometryCache)
+	}
+
+	return r.geometry
+}
+
 func (r *Raster) takeBatch() streamBatch {
 	if r.stream == nil {
 		return streamBatch{}
@@ -2452,7 +2470,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	}
 
 	top, bot := widgetInnerColors(innerTop, innerBottom)
-	arcs := r.stream.corners(arcSegs(rad))
+	arcs := r.geometryCache().corners(arcSegs(rad))
 	outer := roundedPath(x, y, w, h, rad, corners, arcs)
 	center := vec2{x + hw, y + hh}
 
@@ -2529,7 +2547,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
-	arcs := r.stream.corners(arcSegs(max(rad, radi)))
+	arcs := r.geometryCache().corners(arcSegs(max(rad, radi)))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, arcs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, arcs)
 
@@ -2756,7 +2774,7 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 		return
 	}
 
-	path := roundedPath(x, y, w, h, rad, CornerAll, r.stream.corners(arcSegs(rad)))
+	path := roundedPath(x, y, w, h, rad, CornerAll, r.geometryCache().corners(arcSegs(rad)))
 	b := r.takeBatch()
 	b.fan(path, vec2{x + w*0.5, y + h*0.5}, rgba, nil)
 	r.emitBatch(&b)

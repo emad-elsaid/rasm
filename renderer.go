@@ -113,6 +113,10 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
 
 	if r != nil {
+		if rd.Ctx != nil && r.SinkAttached() {
+			r.SetGeometryCache(Cache[gpu.GeometryCache](rd.Ctx))
+		}
+
 		r.SetTextResources(rd.TextResources())
 		r.SetFont(rd.FontFamily(), rd.textFlags(false))
 	}
@@ -225,8 +229,17 @@ func (rd *Renderer) TextBaseline(r image.Rectangle) float32 {
 	return float32(r.Min.Y) + float32(r.Dy())*0.5 + rd.FontSize()*0.36
 }
 
-// TextResources returns the renderer's font registry and caches, private by default.
+// TextResources returns the renderer's override or the application font registry.
 func (rd *Renderer) TextResources() *gpu.TextResources {
+	if rd.text == nil && rd.Ctx != nil {
+		c := rd.Ctx.cacheOwner()
+		if c.fonts == nil {
+			c.fonts = gpu.NewTextResources()
+		}
+
+		return c.fonts
+	}
+
 	if rd.text == nil {
 		rd.text = gpu.NewTextResources()
 	}
@@ -234,7 +247,7 @@ func (rd *Renderer) TextResources() *gpu.TextResources {
 	return rd.text
 }
 
-// SetTextResources shares fonts and caches across renderers; nil selects a new private owner.
+// SetTextResources overrides the font registry; nil restores the default.
 func (rd *Renderer) SetTextResources(text *gpu.TextResources) {
 	rd.text = text
 	if rd.R != nil {
@@ -1198,8 +1211,8 @@ func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s
 	size := max(int(s+0.5), 1)
 	cache := &rd.icons
 
-	if rd.Ctx != nil && rd.Ctx.RD != nil {
-		cache = &rd.Ctx.RD.icons
+	if rd.Ctx != nil {
+		cache = Cache[icons.Cache](rd.Ctx)
 	}
 
 	ib := cache.Bitmap(icon, size, c, border)
@@ -1301,7 +1314,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst))
+	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst), ib.Key)
 
 	fi := 0
 	if ib.Frames > 1 && frame > 0 {

@@ -55,6 +55,34 @@ func TestLabel_Draw(t *testing.T) {
 }
 
 func TestLabel_PaintRotated(t *testing.T) {
+	t.Run("CrossWindow", func(t *testing.T) {
+		var owner rasm.Caches
+
+		defer owner.Close()
+
+		var first *rotEntry
+
+		for range 2 {
+			n := New("", Opt{})
+			ctx := rasm.NewContextWithResources(n, nil, &owner)
+			coretest.Frame(ctx.RD, 120, 200)
+			n.PaintRotated(ctx.RD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+
+			entries := *rasm.Cache[rotationCache](ctx)
+			require.Len(t, entries, 1)
+
+			for _, entry := range entries {
+				if first == nil {
+					first = entry
+				}
+
+				require.Same(t, first, entry)
+			}
+
+			ctx.Free()
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
@@ -78,9 +106,12 @@ func TestLabel_PaintRotated(t *testing.T) {
 	for g := range bars {
 		bars[g] = New("", Opt{})
 
+		ctx := rasm.NewContext(bars[g])
+		t.Cleanup(ctx.Free)
+
 		wg.Go(func() {
 			r := gpu.NewRaster(120, 200)
-			rd := rasm.NewRenderer()
+			rd := ctx.RD
 			rd.BeginFrame(r, r.Width(), r.Height())
 			rd.ClipReset(120, 200)
 
@@ -93,10 +124,11 @@ func TestLabel_PaintRotated(t *testing.T) {
 	wg.Wait()
 
 	for g, bar := range bars {
-		require.NotEmpty(t, bar.rotCache)
-		require.LessOrEqual(t, len(bar.rotCache), 64)
+		cache := *rasm.Cache[rotationCache](bar.Ctx())
+		require.NotEmpty(t, cache)
+		require.LessOrEqual(t, len(cache), 64)
 
-		for key := range bar.rotCache {
+		for key := range cache {
 			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
 		}
 	}

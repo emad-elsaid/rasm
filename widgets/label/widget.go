@@ -27,9 +27,10 @@ type rotEntry struct {
 	ascent int
 }
 
+type rotationCache map[rotKey]*rotEntry
+
 // Label displays text, an icon, or an image.
 type Label struct {
-	rotCache map[rotKey]*rotEntry
 	rasm.Base
 	rasm.TextLine
 	rasm.ImageData
@@ -248,7 +249,14 @@ func (n *Label) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color 
 	}
 	gen := rd.TextResources().TextGeneration()
 
-	e := n.rotCache[key]
+	ctx := rd.Ctx
+	if ctx == nil {
+		ctx = n.Ctx()
+	}
+
+	cache := rasm.Cache[rotationCache](ctx)
+	e := (*cache)[key]
+
 	if e == nil || e.gen != gen {
 		run, _ := rd.TextResources().PrepareText(key.family, key.flags, key.size, key.text)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
@@ -281,15 +289,21 @@ func (n *Label) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color 
 
 		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
 
-		if n.rotCache == nil || len(n.rotCache) >= 64 {
-			n.rotCache = make(map[rotKey]*rotEntry)
+		if ctx != nil {
+			cache.store(key, e)
 		}
-
-		n.rotCache[key] = e
 	}
 
 	w, h := float32(e.img.W), float32(e.img.H)
 	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - w
 	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
 	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
+}
+
+func (c *rotationCache) store(key rotKey, entry *rotEntry) {
+	if *c == nil || len(*c) >= 64 {
+		*c = make(rotationCache)
+	}
+
+	(*c)[key] = entry
 }

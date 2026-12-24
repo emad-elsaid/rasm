@@ -73,8 +73,18 @@ func (c *ImageCache) Poll() int {
 // FrameBegin advances the generation and evicts unused images over budget.
 func (c *ImageCache) FrameBegin() {
 	c.mu.Lock()
-	c.store.FrameBegin()
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+
+	c.store.FrameBegin(func(source string, ib *imbuf.ImBuf) bool {
+		s := c.sources[source]
+		if s == nil || ib == nil {
+			return false
+		}
+
+		return slices.ContainsFunc(s.waiters, func(view imageDamage) bool {
+			return view.key == ib.Key
+		})
+	})
 }
 
 // Whole computes the whole-image target, deferring sizing until the header is available.

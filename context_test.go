@@ -361,7 +361,7 @@ func TestContext_Free(t *testing.T) {
 
 		src := cache.source("nowhere.png")
 		require.NotNil(t, src)
-		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4))
+		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 		require.NotEmpty(t, src.waiters)
 
 		player := &TimedImage{}

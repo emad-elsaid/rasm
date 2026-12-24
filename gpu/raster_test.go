@@ -417,6 +417,7 @@ func TestRaster_View(t *testing.T) {
 		r.AttachSink(&FuncSink{})
 
 		v := r.View(0, 0, 40, 30)
+		require.Same(t, r.geometryCache(), v.geometryCache())
 
 		v.Pixels()[0] = 1
 		require.Equal(t, uint32(1), r.Pixels()[0])

@@ -759,6 +759,20 @@ func TestApp_RunFor(t *testing.T) {
 }
 
 func TestWindow_Close(t *testing.T) {
+	t.Run("AppCloseDuringCleanup", func(t *testing.T) {
+		owner := app.New()
+		sibling := owner.NewWindow("sibling")
+		w := owner.NewWindow("closing")
+		ctx := w.Ctx
+		cache := rasm.Cache[int](ctx)
+
+		ctx.OnFree(owner.Close)
+		ctx.OnFree(func() { require.Same(t, cache, rasm.Cache[int](ctx)) })
+		w.Close()
+		require.Nil(t, sibling.Ctx)
+		require.Nil(t, owner.NewWindow("late"))
+	})
+
 	t.Run("ExternalLoop", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeWindow(w)
