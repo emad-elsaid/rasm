@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
@@ -24,7 +23,8 @@ type CurvePoint struct {
 
 // CurveMapping edits one channel at a time in a shared curve graph.
 type CurveMapping struct {
-	column.Column
+	rasm.Base
+	layout   flex.Layout
 	graph    *curve.Curve
 	selector *enum.Enum
 	channels []string
@@ -78,11 +78,9 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	reset := button.New("", button.Opt{
 		Icon: icons.LoopBack(), Desc: "Reset the curve",
 	})
-	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(4), {}}}, first, reset)
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
-	root.Init(root, layout, []rasm.Widget{tools, graph})
-
-	root.Padding = o.Padding
+	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, first, reset)
+	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
+	root.layout.Init(root, options, []rasm.Widget{tools, graph})
 
 	if enum := root.selector; enum != nil {
 		rasm.On(enum, rasm.Handlers{Change: func(rasm.Widget) {
@@ -94,6 +92,21 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	rasm.On(graph, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 
 	return root
+}
+
+// Measure returns the preferred size of the controls.
+func (w *CurveMapping) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *CurveMapping) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *CurveMapping) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the curvemapping composite.

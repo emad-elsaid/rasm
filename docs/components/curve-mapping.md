@@ -13,9 +13,6 @@ or `Delete` to remove a selected point.
 | `Height` | `*float64` | Widget height. Use `nil` for the default of 8 units. |
 | `OnChange` | `func(string, []curvemapping.CurvePoint)` | Reports the active channel and points. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
-| `Align` | `bool` | Join adjacent controls. |
-| `Spacing` | `*int` | Gap in pixels. |
-| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

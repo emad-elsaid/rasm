@@ -13,14 +13,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
-	row.Row
+	rasm.Base
+	layout   flex.Layout
 	browse   *dropdown.Dropdown
 	name     *text.Text
 	fake     *toggle.Toggle
@@ -62,14 +62,8 @@ func New(items []string, value string, o Opt) *IDSelector {
 		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
 
-	o.Align = true
-
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing}
-
-	layout.Items = []flex.Item{{}, flex.Portion(6)}
-	root.Init(root, layout, []rasm.Widget{browse, name, fake, dup, unlink})
-
-	root.Padding = o.Padding
+	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	root.layout.Init(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
 
 	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
 		if o.OnChange != nil {
@@ -86,6 +80,21 @@ func New(items []string, value string, o Opt) *IDSelector {
 	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(root) }})
 
 	return root
+}
+
+// Measure returns the preferred size of the controls.
+func (w *IDSelector) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *IDSelector) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *IDSelector) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the idselector composite.

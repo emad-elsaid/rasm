@@ -9,13 +9,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // PathField pairs an editable path with a file or directory picker.
 type PathField struct {
-	row.Row
+	rasm.Base
+	layout    flex.Layout
 	field     *text.Text
 	directory bool
 	onBrowse  func() string
@@ -31,18 +31,27 @@ func New(label, value string, o Opt) *PathField {
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 
-	o.Align = true
-
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing}
-
-	layout.Items = []flex.Item{flex.Portion(8), {}}
-	root.Init(root, layout, []rasm.Widget{field, button})
-
-	root.Padding = o.Padding
+	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
+	root.layout.Init(root, options, []rasm.Widget{field, button})
 
 	rasm.On(button, rasm.Handlers{Click: func() { Browse(root) }})
 
 	return root
+}
+
+// Measure returns the preferred size of the controls.
+func (w *PathField) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *PathField) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *PathField) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the pathfield composite.

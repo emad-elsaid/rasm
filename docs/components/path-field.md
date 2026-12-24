@@ -13,9 +13,6 @@ a folder button. By default, the field opens the host's native chooser.
 | `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
 | `OnChange` | `func(string)` | Runs when the user edits the path. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
-| `Align` | `bool` | Join adjacent controls. |
-| `Spacing` | `*int` | Gap in pixels. |
-| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

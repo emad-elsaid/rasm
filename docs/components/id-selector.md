@@ -16,9 +16,6 @@ buttons. An empty value indicates no selection.
 | `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
-| `Align` | `bool` | Join adjacent controls. |
-| `Spacing` | `*int` | Gap in pixels. |
-| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

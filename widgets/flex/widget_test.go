@@ -19,7 +19,7 @@ func child() *label.Label {
 	return c
 }
 
-func TestFlex_Arrange(t *testing.T) {
+func TestLayout_Arrange(t *testing.T) {
 	zero := new(float32)
 	tests := []struct {
 		name                string
@@ -141,7 +141,7 @@ func TestFlex_Arrange(t *testing.T) {
 	}
 }
 
-func TestFlex_Measure(t *testing.T) {
+func TestLayout_Measure(t *testing.T) {
 	t.Run("wrapped proportional items use the assigned width", func(t *testing.T) {
 		a, b := child(), child()
 		f := New(Opt{Wrap: Wrap, Gap: new(0), DefaultItem: Portion(1)}, a, b)
@@ -178,7 +178,7 @@ func TestFlex_Measure(t *testing.T) {
 	}
 }
 
-func TestFlex_Detached(t *testing.T) {
+func TestLayout_Detached(t *testing.T) {
 	c := child()
 	src, dst := New(Opt{}, c), New(Opt{})
 	ctx := rasm.NewContext(New(Opt{}, src, dst))
@@ -201,7 +201,7 @@ func TestFlex_Detached(t *testing.T) {
 	require.InDelta(t, 1, dst.Item(c).Grow, 0)
 }
 
-func TestFlex_SetItem(t *testing.T) {
+func TestLayout_SetItem(t *testing.T) {
 	c := child()
 	f := New(Opt{}, c)
 	basis := float32(12)

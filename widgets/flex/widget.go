@@ -15,6 +15,12 @@ import (
 // Flex owns layout rules for its direct children, independent of tree order.
 type Flex struct {
 	rasm.Base
+	Layout
+}
+
+// Layout runs Flex on the direct children of a widget. Keep it in a private
+// field when the widget owns the controls and their sizing rules.
+type Layout struct {
 	flow
 	placed   bool
 	lastMain float32
@@ -44,8 +50,8 @@ func New(o Opt, children ...rasm.Widget) *Flex {
 	return f
 }
 
-// Init initializes a widget that embeds Flex.
-func (f *Flex) Init(owner rasm.Widget, o Opt, children []rasm.Widget) {
+// Init binds the layout to its owner and adds the supplied children.
+func (f *Layout) Init(owner rasm.Widget, o Opt, children []rasm.Widget) {
 	f.configure(o)
 
 	f.defaults = cloneItem(o.DefaultItem)
@@ -163,9 +169,9 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 }
 
 // SetItem replaces a direct child's layout rules and snapshots its basis.
-func (f *Flex) SetItem(w rasm.Widget, item Item) {
+func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
-	if c == nil || c.Parent != &f.Base {
+	if c == nil || f.owner == nil || c.Parent != f.owner {
 		return
 	}
 
@@ -174,13 +180,13 @@ func (f *Flex) SetItem(w rasm.Widget, item Item) {
 	}
 
 	f.items[c] = cloneItem(item)
-	f.Relayout()
+	f.owner.Relayout()
 }
 
 // Item returns a copy of the child's layout rules.
-func (f *Flex) Item(w rasm.Widget) Item {
+func (f *Layout) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
-	if c == nil || c.Parent != &f.Base {
+	if c == nil || f.owner == nil || c.Parent != f.owner {
 		return Item{}
 	}
 
@@ -193,15 +199,15 @@ func (f *Flex) Detach(child *rasm.Base) {
 }
 
 // Detached releases layout state when a child leaves the container.
-func (f *Flex) Detached(child *rasm.Base) {
+func (f *Layout) Detached(child *rasm.Base) {
 	delete(f.items, child)
-	f.Stale()
+	f.owner.Stale()
 }
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
-func (f *Flex) Measure(rd *rasm.Renderer) (float32, float32) {
-	a := f.axes(rd, f.LayoutRect)
-	f.collect(rd, f.Kids, nil, false)
+func (f *Layout) Measure(rd *rasm.Renderer) (float32, float32) {
+	a := f.axes(rd, f.owner.LayoutRect)
+	f.collect(rd, f.owner.Kids, nil, false)
 
 	defer f.reset()
 
@@ -215,16 +221,16 @@ func (f *flow) measure(a axes, constrained bool) (float32, float32) {
 }
 
 // Arrange places children within the assigned rectangle.
-func (f *Flex) Arrange(rd *rasm.Renderer) {
-	f.ArrangeIn(rd, f.LayoutRect)
+func (f *Layout) Arrange(rd *rasm.Renderer) {
+	f.ArrangeIn(rd, f.owner.LayoutRect)
 }
 
 // ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
-func (f *Flex) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	a := f.axes(rd, r)
 
-	f.mask = f.Corners
-	f.collect(rd, f.Kids, nil, false)
+	f.mask = f.owner.Corners
+	f.collect(rd, f.owner.Kids, nil, false)
 
 	defer f.reset()
 
@@ -232,7 +238,7 @@ func (f *Flex) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	if f.wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
 		f.placed = true
 		f.lastMain = a.size
-		f.Reflow()
+		f.owner.Reflow()
 	}
 
 	f.placeLines(rd, a, cross)

@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -32,7 +31,8 @@ type ColorStop struct {
 
 // ColorRamp edits a gradient through its band and active-stop controls.
 type ColorRamp struct {
-	column.Column
+	rasm.Base
+	layout        flex.Layout
 	band          *ramp.Ramp
 	position      *number.Number
 	swatch        *swatch.Swatch
@@ -72,7 +72,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	})
 	gap := separator.New(separator.Opt{Factor: new(1.0)})
 	tools := row.New(
-		row.Opt{Items: []flex.Item{{}, {}, flex.Portion(3), flex.Portion(3)}},
+		row.Opt{Items: []flex.Item{{}, {}}},
 		add,
 		remove,
 		gap,
@@ -83,10 +83,8 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 		band: band, position: posField, swatch: swatch,
 		interpolation: interpNode, onChange: o.OnChange,
 	}
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
-	root.Init(root, layout, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, swatch)})
-
-	root.Padding = o.Padding
+	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
+	root.layout.Init(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, swatch)})
 
 	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
@@ -109,6 +107,21 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	colorRampSync(root)
 
 	return root
+}
+
+// Measure returns the preferred size of the controls.
+func (w *ColorRamp) Measure(rd *rasm.Renderer) (float32, float32) {
+	return w.layout.Measure(rd)
+}
+
+// Arrange places the controls in the assigned bounds.
+func (w *ColorRamp) Arrange(rd *rasm.Renderer) {
+	w.layout.Arrange(rd)
+}
+
+// Detached clears the removed control's layout rules and cached size.
+func (w *ColorRamp) Detached(child *rasm.Base) {
+	w.layout.Detached(child)
 }
 
 // WidgetInfo identifies the colorramp composite.

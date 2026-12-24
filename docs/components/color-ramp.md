@@ -11,9 +11,6 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 | `Interpolation` | `string` | Choose `"Linear"`, `"Ease"`, `"B-Spline"`, or `"Constant"`. The default is `"Linear"`. |
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
-| `Align` | `bool` | Join adjacent controls. |
-| `Spacing` | `*int` | Gap in pixels. |
-| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

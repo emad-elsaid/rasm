@@ -431,6 +431,7 @@ func TestBase_BaseWidget(t *testing.T) {
 			require.True(t, ok && typ.Obj().Pkg() == pkg, "return the package's own widget")
 			require.Equal(t, name, strings.ToLower(typ.Obj().Name()))
 			checkWidgetOwnership(t, kernel, ptr)
+			checkPrivateLayout(t, name, ptr, scope.Lookup("Opt"))
 
 			for _, method := range absent[name] {
 				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
@@ -452,6 +453,28 @@ func ExampleContext() {
 	fmt.Println(ctx.Clipboard.Get())
 
 	// Output: hello
+}
+
+func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types.Object) {
+	t.Helper()
+
+	switch name {
+	case "colorramp", "curvemapping", "idselector", "pathfield":
+	default:
+		return
+	}
+
+	require.NotNil(t, opt)
+
+	for _, target := range []types.Type{ptr, opt.Type()} {
+		for _, name := range []string{
+			"Align", "Spacing", "Padding", "SetAlign", "SetSpacing", "SetPadding",
+			"Items", "SetItem", "Item", "FlexLayout", "ContainerGutters",
+		} {
+			obj, _, _ := types.LookupFieldOrMethod(target, false, nil, name)
+			require.Nil(t, obj, "%s exposes internal layout through %s", target, name)
+		}
+	}
 }
 
 func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
