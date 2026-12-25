@@ -4,9 +4,14 @@
 package checkbox
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -17,13 +22,13 @@ type Checkbox struct {
 	tooltip.Support
 	caption label.Label
 	Boolean
-	rasm.LabelText
+	label.ControlLabel
 }
 
 // New creates an option box.
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
-	rasm.InitBase(n, &n.Scalar, &n.LabelText)
+	rasm.InitBase(n, &n.Scalar, &n.ControlLabel)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetTooltip(o.Tooltip)
@@ -62,7 +67,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Option, st)
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
-	rd.Control(&w).Check(&r, st, check)
+	DrawOption(rd, &w, &r, st, check)
 	// The checkbox already reserved space for the label.
 	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, 0)
 }
@@ -70,17 +75,19 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 // WidgetInfo places the checkbox in the shared toggle drag group.
 func (*Checkbox) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:      "checkbox",
-		A11yRole:  rasm.RoleCheckbox,
-		Flags:     rasm.ClsInteractive | rasm.ClsValue,
-		DragGroup: rasm.DragGroupToggle,
+		Name:     "checkbox",
+		A11yRole: rasm.RoleCheckbox,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }
 
 // Boolean shares value and input behavior between boolean controls.
 type Boolean struct {
-	rasm.Scalar
-	HTML bool
+	widgets.Scalar
+	HTML         bool
+	sweeping     bool
+	lastX, lastY int
+	dragValue    float64
 }
 
 // Configure sets the initial value, reset target and change callback.
@@ -158,7 +165,10 @@ func (b *Boolean) SetHTML(on bool) {
 // Press starts drag toggling unless HTML mode defers the change to release.
 func (b *Boolean) Press(e *input.Event) int {
 	owner := b.OwnerBase()
-	if b.HTML {
+
+	b.sweeping = !b.HTML
+
+	if !b.sweeping {
 		owner.Invalidate()
 
 		return 1
@@ -166,9 +176,8 @@ func (b *Boolean) Press(e *input.Event) int {
 
 	b.Activate()
 
-	if ctx := owner.Ctx(); ctx != nil {
-		ctx.StartDragToggle(rasm.DragGroupToggle, scalar.Btoi(b.Value != 0))
-	}
+	b.lastX, b.lastY = e.X, e.Y
+	b.dragValue = scalar.Btof(b.Value != 0)
 
 	return 1
 }
@@ -188,4 +197,120 @@ func (b *Boolean) Release(e *input.Event) int {
 // Activate flips the current boolean value.
 func (b *Boolean) Activate() {
 	b.SetValue(scalar.Btof(b.Value == 0))
+}
+
+// Indeterminate draws a dash instead of the checkmark.
+const Indeterminate = 1 << 8
+
+// DrawOption paints an option indicator and advances the caption bounds.
+func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state int, check float32) {
+	rt, textX := optionRect(rd, *rect)
+
+	if state&Indeterminate != 0 {
+		w.Inner = colors.Blend(w.Inner, w.InnerSel, 0.75)
+	}
+
+	box := rd.Shape(rt, rasm.CnrAll, w.Roundness*float32(rt.Dy()), w)
+	rd.R.WidgetBase(&box)
+
+	if state&Indeterminate != 0 {
+		drawDash(rd, rt, colors.RGBA(w.Item))
+	} else if check > 0 {
+		drawCheck(rd, rt, colors.RGBA(w.Item), check)
+	}
+
+	rect.Min.X = textX
+}
+
+func optionRect(rd *rasm.Renderer, rect image.Rectangle) (image.Rectangle, int) {
+	delta := int((float32(rect.Dy()) - 2*rd.Px()) / 6)
+
+	rect.Max.X = rect.Min.X + rect.Dy() - 2*delta
+
+	rect.Min.Y += delta
+
+	rect.Max.Y -= delta
+
+	return rect, rect.Max.X + int(float32(delta)*0.9)
+}
+
+func drawCheck(rd *rasm.Renderer, rect image.Rectangle, ink [4]float32, check float32) {
+	h := float32(rect.Dy())
+	centx := float32(rect.Min.X) + 0.5*h
+	centy := float32(rect.Max.Y) - 0.5*h
+	size := 0.5 * h * 1.7
+
+	shiftX := [2]float32{0.08, 0.4}
+	for k := range 2 {
+		uvcX, uvcY := -shiftX[k], float32(-0.65)
+		cut := uvcX - uvcY
+		uv := [4][2]float32{{0, 0}, {cut, 0}, {cut + 0.14, 0.14}, {0, 0.14}}
+
+		var pts [4][2]float32
+
+		for a := range 4 {
+			du := uv[a][0] - uvcX
+			dv := uv[a][1] - uvcY
+			px := -0.6 + 0.70588*(du+dv)
+			py := 0.70588 * (dv - du)
+
+			if k == 1 {
+				py = -py // mirrored
+			}
+
+			rx := px*0.0872 + py*0.996 - 0.1
+			ry := px*-0.996 + py*0.0872 + 0.2
+
+			pts[a][0] = centx + rx*size
+			pts[a][1] = centy - ry*size // y-up to y-down
+		}
+
+		if check < 1 {
+			cx, cy := float32(rect.Min.X+rect.Max.X)/2, float32(rect.Min.Y+rect.Max.Y)/2
+			for i, p := range pts {
+				pts[i] = [2]float32{cx + (p[0]-cx)*check, cy + (p[1]-cy)*check}
+			}
+		}
+
+		rd.R.Polygon(pts[:], ink)
+	}
+}
+
+func drawDash(rd *rasm.Renderer, rect image.Rectangle, ink [4]float32) {
+	h := float32(rect.Dy())
+	cx := float32(rect.Min.X) + 0.5*h
+	cy := float32(rect.Min.Y) + 0.5*h
+	s := 0.5 * h
+	hw, hh := 0.5*s, 0.1*s
+
+	rd.R.Polygon([][2]float32{
+		{cx - hw, cy - hh}, {cx + hw, cy - hh}, {cx + hw, cy + hh}, {cx - hw, cy + hh},
+	}, ink)
+}
+
+// TrackPress applies the initial choice to every boolean crossed by this stroke.
+func (b *Boolean) TrackPress(x, y int) bool {
+	if !b.sweeping {
+		return false
+	}
+
+	x0, y0 := b.lastX, b.lastY
+
+	b.lastX, b.lastY = x, y
+
+	return widgets.Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
+		target, ok := n.Widget.(interface{ setBoolean(float64) bool })
+
+		return ok && target.setBoolean(b.dragValue)
+	})
+}
+
+func (b *Boolean) setBoolean(value float64) bool {
+	if (b.Value != 0) == (value != 0) {
+		return false
+	}
+
+	b.SetValue(value)
+
+	return true
 }

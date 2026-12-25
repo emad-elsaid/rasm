@@ -598,7 +598,7 @@ func TestContext_AnimBegin(t *testing.T) {
 
 func TestContext_Animating(t *testing.T) {
 	t.Run("OtherFrameCannotDriveCallbacks", func(t *testing.T) {
-		a := NewContext(newTestScalar())
+		a := NewContext(newPropFixture())
 		defer a.Free()
 
 		b := NewContext(newTestStack())
@@ -627,7 +627,7 @@ func TestContext_Animating(t *testing.T) {
 
 	t.Run("IndependentPlayback", func(t *testing.T) {
 		run := func() {
-			ctx := NewContext(newTestScalar())
+			ctx := NewContext(newPropFixture())
 			defer ctx.Free()
 
 			r := gpu.NewRaster(100, 100)
@@ -657,7 +657,7 @@ func TestContext_Animating(t *testing.T) {
 
 		panel.Meta.Flags |= ClsCollapsible
 
-		child := newTestScalar()
+		child := newPropFixture()
 		panel.Add(child)
 
 		ctx := NewContext(panel)
@@ -668,21 +668,25 @@ func TestContext_Animating(t *testing.T) {
 
 		defer other.Free()
 
-		m := anim.Setter(child.SetFactor).To(1).Play(child.AnimationPlayer())
+		m := anim.Setter(child.SetValue).To(1).Play(child.AnimationPlayer())
 		defer m.Release()
 
 		require.True(t, ctx.Animating())
 		require.False(t, other.Animating())
-		panel.SetCollapsed(true)
+
+		panel.Collapsed = true
+
 		require.False(t, ctx.Animating())
 		m.Pause()
-		panel.SetCollapsed(false)
+
+		panel.Collapsed = false
+
 		require.False(t, ctx.Animating())
 		m.Resume()
 		require.True(t, ctx.Animating())
 	})
 
-	n := newTestScalar()
+	n := newPropFixture()
 	ctx := NewContext(n)
 
 	defer ctx.Free()
@@ -690,7 +694,7 @@ func TestContext_Animating(t *testing.T) {
 	ctx.Playback.SetLagSmoothing(0, 0)
 	ctx.Playback.SetClock(nil)
 
-	anim.Setter(n.SetValueInitial).To(10).Duration(time.Second).Ease(anim.Linear).Play(n.AnimationPlayer()).Release()
+	anim.Setter(n.SetValue).To(10).Duration(time.Second).Ease(anim.Linear).Play(n.AnimationPlayer()).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
 
 	ctx.Playback.Tick(0)

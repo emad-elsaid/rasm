@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
@@ -21,7 +22,7 @@ type Scroll struct {
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
 type Viewport struct {
-	rasm.VerticalScroll
+	widgets.VerticalScroll
 	dragStart int
 	wheelRem  float32
 	extent    float32

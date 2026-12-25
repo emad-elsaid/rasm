@@ -64,10 +64,12 @@ func boundaries(p string) []string {
 			"internal/imagecache",
 			"internal/scrollphysics",
 		}
+	case "widgets":
+		return []string{"", "icons", "internal/scalar"}
 	case "app":
 		return []string{"", "input", "gpu", "host", "a11y", "theme", "widgets/"}
 	case "inspector":
-		return []string{"", "input", "colors", "internal/scalar", "a11y", "icons", "widgets/"}
+		return []string{"", "input", "colors", "internal/scalar", "a11y", "icons", "widgets", "widgets/"}
 	case "shell":
 		return []string{"", "internal/scalar", "internal/desktop"}
 	case "a11y":
@@ -85,6 +87,7 @@ func widgetBoundaries(p string) []string {
 		return []string{"", "anim"}
 	case "widgets/number":
 		return []string{
+			"widgets",
 			"",
 			"input",
 			"internal/scalar",
@@ -95,6 +98,7 @@ func widgetBoundaries(p string) []string {
 		}
 	case "widgets/filelist":
 		return []string{
+			"widgets",
 			"",
 			"input",
 			"colors",
@@ -109,6 +113,7 @@ func widgetBoundaries(p string) []string {
 	}
 
 	allowed := []string{
+		"widgets",
 		"input", "colors",
 		"", "internal/scalar", "gpu", "gpu/imbuf", "anim", "theme", "icons", "widgets/", "internal/colorfield",
 	}

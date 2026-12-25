@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
@@ -651,7 +652,7 @@ func (i *Inspector) properties() rasm.Widget {
 		}
 	})
 
-	for _, s := range []*rasm.Scalar{&i.enabled.Scalar, &i.shrink.Scalar, &i.grow.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
+	for _, s := range []*widgets.Scalar{&i.enabled.Scalar, &i.shrink.Scalar, &i.grow.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
 		s.NoUndo = true
 	}
 

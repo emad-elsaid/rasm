@@ -20,7 +20,7 @@ import (
 type XYPad struct {
 	rasm.Base
 	caption, valueCaption *label.Label
-	rasm.LabelText
+	label.ControlLabel
 	horizontal, vertical Axis
 	x, y                 float64
 	initialX, initialY   float64
@@ -31,7 +31,7 @@ type XYPad struct {
 // New initializes both coordinates within the supplied axis bounds.
 func New(title string, x, y float64, o Opt) *XYPad {
 	w := &XYPad{horizontal: o.X.normalized(), vertical: o.Y.normalized()}
-	rasm.InitBase(w, &w.LabelText)
+	rasm.InitBase(w, &w.ControlLabel)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

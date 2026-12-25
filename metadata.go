@@ -16,7 +16,6 @@ type Metadata struct {
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)
 	AnimTime   time.Duration
-	DragGroup  int // drag-toggle group (0 = none)
 }
 
 // Has reports whether any requested capability is set.

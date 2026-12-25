@@ -593,7 +593,7 @@ func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
 	t.Helper()
 
 	switch file.Name.Name {
-	case "label", "text", "textarea", "richtext":
+	case "label", "textline", "text", "textarea", "richtext":
 		return
 	}
 

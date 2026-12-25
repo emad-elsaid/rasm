@@ -25,9 +25,9 @@ type Toggle struct {
 	tooltip.Support
 	caption *label.Label
 	checkbox.Boolean
-	rasm.LabelText
-	rasm.LeadingIcon
-	rasm.Relief
+	label.ControlLabel
+	label.LeadingIcon
+	button.Relief
 	IconOn icons.Icon
 	Switch bool
 }
@@ -35,7 +35,7 @@ type Toggle struct {
 // New creates a button that stays pressed.
 func New(title string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch}
-	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
+	rasm.InitBase(n, &n.Scalar, &n.ControlLabel, &n.LeadingIcon, &n.Relief)
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	n.SetTooltip(o.Tooltip)
@@ -83,7 +83,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	}
 
 	if b.Emboss {
-		rd.Control(&w).Button(r, st, b.Corners)
+		button.DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	icon := b.Icon
@@ -97,10 +97,9 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 // WidgetInfo exposes a value button in the toggle drag group.
 func (*Toggle) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:      "toggle",
-		A11yRole:  rasm.RoleButton,
-		Flags:     rasm.ClsInteractive | rasm.ClsValue,
-		DragGroup: rasm.DragGroupToggle,
+		Name:     "toggle",
+		A11yRole: rasm.RoleButton,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }
 

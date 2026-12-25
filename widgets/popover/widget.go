@@ -10,13 +10,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 )
 
 // Popover opens its first child in a floating panel.
 type Popover struct {
 	rasm.Base
-	rasm.Caption
-	rasm.LeadingIcon
+	textline.Caption
+	label.LeadingIcon
 	caption *label.Label
 }
 
@@ -112,7 +113,7 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	rd.Control(&w).MenuButton(&r, st, n.Corners)
+	menu.DrawButton(rd, &w, &r, st, n.Corners)
 	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignLeft)
 	rasm.DrawTree(n.caption, rd)
 }

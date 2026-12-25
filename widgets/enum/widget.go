@@ -11,6 +11,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -21,14 +23,14 @@ type Enum struct {
 	rasm.Base
 	tooltip.Support
 	menu.Choice
-	rasm.HoverIndex
+	widgets.HoverIndex
 	Vertical bool
 }
 
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{}
-	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
+	rasm.InitBase(n, &n.ControlLabel, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
@@ -177,7 +179,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 		}
 
 		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
-		rd.Control(&w).Button(s, st, corners)
+		button.DrawBackground(rd, &w, s, st, corners)
 
 		label := labels[i]
 		if n.IconOnly {

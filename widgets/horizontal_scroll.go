@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
+
+import (
+	"github.com/emad-elsaid/rasm"
+)
 
 // HorizontalScroll stores a horizontal offset in pixels.
 type HorizontalScroll struct {
-	component
+	rasm.Binding
 	ScrollX int
 }
 
 // SetScrollX sets the horizontal scroll offset in pixels.
 func (v *HorizontalScroll) SetScrollX(px int) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.ScrollX = px

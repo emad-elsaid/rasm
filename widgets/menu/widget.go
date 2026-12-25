@@ -23,6 +23,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 )
@@ -35,7 +37,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *label.Label
 	rasm.Base
-	rasm.HoverIndex
+	widgets.HoverIndex
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -257,7 +259,7 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(rasm.PopupPicker); ok {
+		if picker, ok := owner.Widget.(PopupPicker); ok {
 			picker.PopupPick(data)
 		}
 	}
@@ -495,7 +497,7 @@ func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
 	}
 
 	w := rasm.WidgetState(&rd.Theme.Option, state)
-	rd.Control(&w).Option(&r, state)
+	checkbox.DrawOption(rd, &w, &r, state, float32(scalar.Btoi(on)))
 }
 
 const pathSeparator = " ▸ "
@@ -629,7 +631,7 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 	style.NoEmboss = 1
 	style.Inner[3] = uint8(float32(style.Inner[3]) * (.75 + .25*f))
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
-	rd.Control(&style).Box(r, rasm.CnrAll, nil)
+	rd.Box(r, rasm.CnrAll, &style)
 }
 
 func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current string) {
@@ -670,17 +672,19 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 			st |= rasm.STActiveDefault // the current enum value
 		}
 
-		w := rasm.WidgetStateMenuItem(mi, st)
+		w := itemColors(mi, st)
 		if st&(rasm.STHover|rasm.STActiveDefault) == 0 {
 			w.Inner[3], w.Outline[3] = 0, 0
 		}
 
 		w = rd.ItemState(i, w, st)
 
-		wr := row
-
 		if w.Inner[3] != 0 || w.Outline[3] != 0 {
-			rd.Control(&w).MenuItem(&wr)
+			pad := rd.Unit() / 8
+			wr := row
+
+			wr.Min.X, wr.Max.X = row.Min.X+pad, row.Max.X-pad
+			rd.Box(wr, rasm.CnrAll, &w)
 		}
 
 		menuDrawContent(rd, n, row, it, w.Text, icons)
@@ -962,7 +966,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 }
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
-	if provider, ok := n.Widget.(rasm.ContextMenuProvider); ok {
+	if provider, ok := n.Widget.(ContextMenuProvider); ok {
 		return provider.ContextItems()
 	}
 
@@ -971,7 +975,7 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	if n.Meta.Flags&rasm.ClsValue != 0 {
-		return rasm.ValueContextItems(n)
+		return ValueContextItems(n)
 	}
 
 	return nil
@@ -979,11 +983,11 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 // Choice holds the shared selection state of dropdowns and segmented selectors.
 type Choice struct {
-	rasm.LabelText
+	label.ControlLabel
 	IconOnly bool
-	rasm.ChoiceItems
-	rasm.ItemIndex
-	rasm.IconItems
+	widgets.ChoiceItems
+	widgets.ItemIndex
+	widgets.IconItems
 }
 
 // ToText returns the current item label.
@@ -2218,4 +2222,95 @@ func (s *stringSearch[T]) Query(query string) []T {
 	}
 
 	return results
+}
+
+// DrawButton paints a dropdown button and reserves space for the arrow.
+func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, corners int) {
+	if state&rasm.STNoEmboss == 0 {
+		p := rd.Shape(*rect, corners, rd.WidgetRadius(w), w)
+		if state&rasm.STAlignDown != 0 {
+			p.Emboss = [4]float32{}
+		}
+
+		rd.R.WidgetBase(&p)
+	}
+
+	drawChevron(rd, *rect, w.Item)
+
+	rect.Max.X -= (6 * rect.Dy()) / 10
+}
+
+func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink [4]uint8) {
+	width, height := float32(rect.Dx()), float32(rect.Dy())
+	if width/height < 0.5 {
+		return
+	}
+
+	centx := float32(rect.Min.X) + 0.52*height
+	centy := float32(rect.Max.Y) - 0.52*height
+
+	if width > height*1.1 {
+		centx = float32(rect.Max.X) - 0.32*height // wider buttons: align tighter right
+	}
+
+	rd.Chevron(centx, centy, 0.4*height*0.8, true, ink)
+}
+
+// itemColors returns menu row colors adjusted for hover, selection and disabled state.
+func itemColors(palette *theme.WCol, state int) theme.WCol {
+	w := *palette
+
+	switch {
+	case state&rasm.STDisabled != 0:
+		w.Text[3] = 128
+		if state&rasm.STHover != 0 {
+			colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.5)
+
+			w.Inner[3] = 64
+		}
+	case state&(rasm.STActiveDefault|rasm.STSelect) != 0:
+		w.Inner = w.InnerSel
+		w.Outline = w.OutlineSel
+		w.Text = w.TextSel
+	case state&rasm.STHover != 0:
+		colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
+		colors.BlendRGB((*[3]uint8)(w.Outline[:3]), (*[3]uint8)(w.OutlineSel[:3]), 0.5)
+
+		w.Text[0], w.Text[1], w.Text[2] = w.TextSel[0], w.TextSel[1], w.TextSel[2]
+		w.Inner[3] = 255
+		w.Text[3] = 255
+	}
+
+	return w
+}
+
+// PopupPicker receives the data of a selected menu item.
+type PopupPicker interface {
+	PopupPick(data any)
+}
+
+// ContextMenuProvider supplies menu items for a secondary click.
+type ContextMenuProvider interface {
+	ContextItems() []rasm.MenuItem
+}
+
+// ValueContextItems builds the context menu for a value widget.
+func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
+	n := rasm.BaseOf(widget)
+
+	return []rasm.MenuItem{
+		{
+			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.CopyValue(n) },
+		},
+		{
+			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.PasteValue(n) },
+		},
+		{Text: "-"},
+		{
+			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
+			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
+		},
+	}
 }

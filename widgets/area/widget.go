@@ -385,7 +385,11 @@ func (*Area) WidgetInfo() rasm.Metadata {
 }
 
 // ForwardEvent returns the enclosing screen or nil for a standalone area.
-func (area *Area) ForwardEvent() *rasm.Base {
+func (area *Area) ForwardEvent(kind rasm.EventKind) *rasm.Base {
+	if kind != rasm.BuiltinKind(rasm.EvArea) {
+		return nil
+	}
+
 	return rasm.BaseOf(area.screen())
 }
 

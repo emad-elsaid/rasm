@@ -10,13 +10,12 @@ import (
 
 type scrollTestWidget struct {
 	Base
-	VerticalScroll
-	HorizontalScroll
+	Scroll, ScrollX int
 }
 
 func newScrollTestWidget() *scrollTestWidget {
 	w := &scrollTestWidget{}
-	InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)
+	InitBase(w)
 
 	return w
 }

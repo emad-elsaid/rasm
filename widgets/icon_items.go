@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
 
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 )
 
 // IconItems stores per-item icons for widgets that present icon-bearing items.
 type IconItems struct {
-	component
+	rasm.Binding
 	ItemIcons []icons.Icon
 }
 
@@ -25,7 +26,7 @@ func (i *IconItems) ItemIconAt(index int) icons.Icon {
 
 // SetIcons copies icons in item order.
 func (v *IconItems) SetIcons(value []icons.Icon) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.ItemIcons = slices.Clone(value)
@@ -36,4 +37,14 @@ func (v *IconItems) SetIcons(value []icons.Icon) {
 
 	n.Relayout()
 	n.Invalidate()
+}
+
+// IconObserver refreshes widget state after an icon list changes.
+type IconObserver interface {
+	IconsChanged()
+}
+
+// ItemIconProvider supplies optional row icons.
+type ItemIconProvider interface {
+	ItemIconAt(index int) icons.Icon
 }

@@ -293,7 +293,7 @@ configurations, and the parity rules.
 
 ## Widget primitives
 
-Use the frame renderer for geometry and `widgets/label` for aligned captions:
+Use `widgets/button` for button backgrounds and `widgets/label` for aligned captions:
 
 ```go
 r := gpu.NewRaster(200, 60)
@@ -305,7 +305,7 @@ th := rd.ThemeSnapshot()
 w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
-rd.Control(&w).Button(rect, 0, rasm.CnrAll)
+button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
 label.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
 ```
 

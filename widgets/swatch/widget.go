@@ -5,6 +5,7 @@ package swatch
 
 import (
 	"fmt"
+	"image"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
@@ -21,8 +24,8 @@ type Swatch struct {
 	rasm.Base
 	tooltip.Support
 	caption *label.Label
-	rasm.LabelText
-	rasm.ColorField
+	label.ControlLabel
+	widgets.ColorField
 
 	Alpha, Square     bool
 	ColorPickerOpener func(*rasm.Base) *rasm.Base
@@ -31,7 +34,7 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+	rasm.InitBase(n, &n.ControlLabel, &n.ColorField)
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 
@@ -175,11 +178,11 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
-	rd.Control(&col).Swatch(r, st, w.Corners, opaque)
+	drawColor(rd, &col, r, st, w.Corners, opaque)
 
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
-		rd.Control(&col).Swatch(r, st, w.Corners, w.Color)
+		drawColor(rd, &col, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }
@@ -218,4 +221,21 @@ func (w *Swatch) ownsPopup() bool {
 	}
 
 	return false
+}
+
+func drawColor(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int, col [4]float32) {
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+
+	p.AlphaChecker = col[3] < 1
+
+	if state&rasm.STDisabled != 0 {
+		col[3] *= 0.5
+	}
+
+	if state&rasm.STAlignDown != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	p.Inner1, p.Inner2 = col, col
+	rd.R.WidgetBase(&p)
 }

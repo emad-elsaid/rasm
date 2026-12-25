@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
+	field "github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // TextSpan styles a byte range of text.
@@ -449,7 +450,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := taDrawState(w, focused)
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.Control(&colors).Text(r, st, w.Corners)
+	field.DrawBackground(rd, &colors, r, st, w.Corners)
 
 	top := w.Y + taIns(w, 0)
 	lh := taLineH(w)

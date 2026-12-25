@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -18,11 +19,11 @@ import (
 type Gridview struct {
 	labels []*label.Label
 	rasm.Base
-	rasm.HoverIndex
-	rasm.ChoiceItems
-	rasm.VerticalScroll
-	rasm.ItemIndex
-	rasm.IconItems
+	widgets.HoverIndex
+	widgets.ChoiceItems
+	widgets.VerticalScroll
+	widgets.ItemIndex
+	widgets.IconItems
 	Tile   float32
 	colors [][4]float32
 }
@@ -340,7 +341,7 @@ func (grid *Gridview) Arrange(rd *rasm.Renderer) {
 func (grid *Gridview) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(grid)
 	box := rd.Theme.Box
-	rd.Control(&box).Box(r, grid.Corners, nil)
+	rd.Box(r, grid.Corners, &box)
 	rd.ClipPush(grid.X+1, grid.Y+1, grid.W-2, grid.H-2)
 
 	uu := float32(rd.Unit())
@@ -370,7 +371,7 @@ func (grid *Gridview) DrawTree(rd *rasm.Renderer) {
 		}
 
 		w = rd.ItemState(i, w, st)
-		rd.Control(&w).ListItem(t, 0)
+		rd.Box(t, rasm.CnrAll, &w)
 
 		pad := 0.35 * uu
 		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -42,10 +43,10 @@ type rotationCache map[rotKey]*rotEntry
 type Label struct {
 	rasm.Base
 	tooltip.Support
-	rasm.Caption
-	rasm.LeadingIcon
+	textline.Caption
+	LeadingIcon
 	rasm.ImageData
-	rasm.TextTint
+	TextTint
 	Align                   int
 	Bold, Muted, DimIcon    bool
 	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
@@ -536,7 +537,7 @@ func (w *Label) drawCaption(rd *rasm.Renderer) {
 		rd.R.SetFont("monospace", int(rd.TextMode()))
 		rd.R.DrawText(w.x, w.baseline, w.Text, rd.FontSize(), colors.RGBA(w.ink))
 	case w.positioned:
-		w.DrawAt(rd, w.x, w.baseline, w.ink, w.Bold)
+		rasm.DrawTextAt(rd, w.x, w.baseline, w.Text, w.ink, w.Bold)
 	case w.box.Empty() || w.Parent == nil:
 		return
 	case w.pad >= 0:
@@ -666,4 +667,62 @@ func (w *Label) underlineText(rd *rasm.Renderer, x, base float32, s string, colo
 
 	l, r := rd.TextWidth(s[:w.Underline], bold), rd.TextWidth(s[:w.UnderlineEnd], bold)
 	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, bold)
+}
+
+// LeadingIcon draws an icon alongside text.
+type LeadingIcon struct {
+	rasm.Binding
+	Icon icons.Icon
+}
+
+// SetIcon selects the normal icon for the widget.
+func (v *LeadingIcon) SetIcon(id icons.Icon) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Icon = id
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// LabelValue returns the label beside the control.
+func (v *ControlLabel) LabelValue() string {
+	return v.Label
+}
+
+// SetLabel changes the widget label and requests layout.
+func (v *ControlLabel) SetLabel(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Label = s
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// ControlLabel supplies a label beside a control's value.
+type ControlLabel struct {
+	rasm.Binding
+	Label string
+}
+
+// TextTint overrides the theme's foreground color.
+type TextTint struct {
+	rasm.Binding
+	ColorText    [4]uint8
+	HasColorText bool
+}
+
+// SetTextColorF overrides the text color with RGBA components.
+func (v *TextTint) SetTextColorF(c rasm.Color) {
+	n := v.OwnerBase()
+
+	rgba := c.NRGBA()
+
+	v.ColorText = [4]uint8{rgba.R, rgba.G, rgba.B, rgba.A}
+	v.HasColorText = true
+
+	n.Invalidate()
 }

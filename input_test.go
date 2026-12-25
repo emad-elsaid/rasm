@@ -348,7 +348,7 @@ func TestContext_Key(t *testing.T) {
 	t.Run("UndoKeys", func(t *testing.T) {
 		ctx, root, _ := inputRig(t)
 		n := &valueTestWidget{}
-		InitBase(n, &n.Scalar)
+		InitBase(n)
 		root.Add(n)
 		inputBegin(ctx)
 		n.SetValue(5)

@@ -5,6 +5,7 @@ package text
 
 import (
 	"image"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 )
@@ -25,8 +27,8 @@ type Text struct {
 
 // Line implements single-line editing and painting for text and search fields.
 type Line struct {
-	rasm.LeadingIcon
-	rasm.FieldStyle
+	label.LeadingIcon
+	FieldStyle
 	Field
 	Editing
 }
@@ -34,7 +36,7 @@ type Line struct {
 // New creates a single-line text field.
 func New(label, value string, o Opt) *Text {
 	w := &Text{}
-	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
+	rasm.InitBase(w, &w.ControlLabel, &w.LeadingIcon, &w.Input, &w.FieldStyle)
 	w.SetTooltip(o.Tooltip)
 	w.Configure(label, value, o.Opt, o.OnChange)
 
@@ -55,7 +57,7 @@ func New(label, value string, o Opt) *Text {
 
 // Activate opens the editor with the whole value selected.
 func (w *Line) Activate() {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	w.BeginEdit(owner, w.Text, true)
 }
 
@@ -68,7 +70,7 @@ func (w *Line) FinishEdit(confirm bool) {
 
 // Press starts editing if needed and places or extends the selection.
 func (w *Line) Press(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	if w.Edit == nil {
 		w.BeginEdit(owner, w.Text, false)
 	}
@@ -82,7 +84,7 @@ func (w *Line) Press(e *input.Event) int {
 
 // Dbl selects a word while editing or starts an edit otherwise.
 func (w *Line) Dbl(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	if w.Edit == nil {
 		return w.Press(e)
 	}
@@ -96,7 +98,7 @@ func (w *Line) Dbl(e *input.Event) int {
 
 // Drag extends the selection during an active edit.
 func (w *Line) Drag(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
 		w.Edit.PlaceCaret(rd, w.textX(rd, e), true)
@@ -108,7 +110,7 @@ func (w *Line) Drag(e *input.Event) int {
 
 // Key handles editing shortcuts and text input.
 func (w *Line) Key(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	if w.Edit == nil {
 		if rasm.ValueKey(owner, e) {
 			return 1
@@ -192,7 +194,7 @@ func nodeMaskString(m rune) string {
 
 // Draw paints the field and its optionally masked text.
 func (w *Line) Draw(rd *rasm.Renderer) {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	r := rasm.NodeRect(owner)
 	inset := w.inset(rd)
 	editing := w.Edit != nil
@@ -203,7 +205,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.Control(&colors).Text(r, st, owner.Corners)
+	DrawBackground(rd, &colors, r, st, owner.Corners)
 
 	if !w.Icon.IsZero() {
 		ic := colors.Text
@@ -248,7 +250,7 @@ func (w *Line) TouchOverlay() rasm.Widget {
 		return nil
 	}
 
-	return selectionhandles.New(rasm.As[selectionhandles.Editor](w.TextInput.OwnerBase()))
+	return selectionhandles.New(rasm.As[selectionhandles.Editor](w.Input.OwnerBase()))
 }
 
 // WidgetInfo identifies a single-line input with drag selection.
@@ -276,8 +278,8 @@ func (w *Line) textX(rd *rasm.Renderer, e *input.Event) float32 {
 
 // Field stores the label and editable value of a single-line field.
 type Field struct {
-	rasm.LabelText
-	rasm.TextInput
+	label.ControlLabel
+	Input
 }
 
 // ToText returns the stored value without masking.
@@ -287,7 +289,7 @@ func (w *Field) ToText() (string, bool) {
 
 // FromText records undo and notifies listeners when the value changes.
 func (w *Field) FromText(s string) bool {
-	owner := w.TextInput.OwnerBase()
+	owner := w.Input.OwnerBase()
 	if w.Text != s {
 		rasm.RecordUndo(owner, rasm.UndoText)
 
@@ -306,7 +308,7 @@ func (w *Field) Reset() {
 
 // Configure applies common options after the outer widget has been initialized.
 func (n *Field) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	owner := n.TextInput.OwnerBase()
+	owner := n.Input.OwnerBase()
 	o.Apply(owner.Widget)
 
 	if label != "" {
@@ -559,4 +561,120 @@ func (v *Editing) EditKey(e *input.Event) int {
 	n.Invalidate()
 
 	return 1
+}
+
+// InputStyle returns the placeholder and password mask.
+func (v *FieldStyle) InputStyle() (placeholder string, mask rune) {
+	return v.Placeholder, v.Mask
+}
+
+// SetPlaceholder sets the hint displayed when a field is empty.
+func (v *FieldStyle) SetPlaceholder(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Placeholder = s
+
+	n.Invalidate()
+}
+
+// SetMask displays the first rune of s in place of each character; an empty string restores plain text.
+func (v *FieldStyle) SetMask(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Mask = 0
+	if s != "" {
+		v.Mask, _ = utf8.DecodeRuneInString(s)
+	}
+
+	if edit := fieldEdit(n); edit != nil {
+		edit.Mask = v.Mask
+	}
+
+	n.Invalidate()
+}
+
+// SetLive controls whether text edits emit changes before confirmation.
+func (v *FieldStyle) SetLive(on bool) {
+	n := v.OwnerBase()
+	n.UpdateStyle(&v.Live, on, false)
+}
+
+// FieldStyle holds the presentation and password mask of a text input.
+type FieldStyle struct {
+	Live bool
+	rasm.Binding
+	Placeholder string
+	Mask        rune
+}
+
+// DisplayText returns the current contents of a single-line field.
+func (v *Input) DisplayText() string {
+	return v.Text
+}
+
+// SetValueString sets the string value and notifies listeners on change.
+func (v *Input) SetValueString(s string) {
+	n := v.OwnerBase()
+	if v.Text == s {
+		return
+	}
+
+	rasm.RecordUndo(n, rasm.UndoText)
+
+	v.Text = s
+	v.followEdit()
+	n.Stale()
+	rasm.Changed(n)
+}
+
+// SetTextValue replaces the text value without sending a change notification.
+func (v *Input) SetTextValue(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Text = s
+	v.followEdit()
+	n.Invalidate()
+}
+
+// TextValue returns the string value or an empty string if unavailable.
+func (v *Input) TextValue() string {
+	return v.Text
+}
+
+func (v *Input) followEdit() {
+	if edit := fieldEdit(v.OwnerBase()); edit != nil {
+		edit.Reset(v.Text)
+	}
+}
+
+// Input stores an editable single-line text value.
+type Input struct {
+	rasm.ChangeHook
+	Text string
+	rasm.Binding
+}
+
+func fieldEdit(n *rasm.Base) *text.Editor {
+	if c, ok := n.Widget.(interface{ ActiveEdit() *text.Editor }); ok {
+		return c.ActiveEdit()
+	}
+
+	return nil
+}
+
+// DrawBackground paints the shared editor surface.
+func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int) {
+	if state&rasm.STSelect != 0 {
+		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
+	}
+
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+	if state&rasm.STAlignDown != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	rd.R.WidgetBase(&p)
 }

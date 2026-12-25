@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -22,8 +23,8 @@ const halfSweep = 3 * math.Pi / 4
 type Dial struct {
 	rasm.Base
 	caption, valueCaption *label.Label
-	rasm.LabelText
-	rasm.NumericRange
+	label.ControlLabel
+	number.NumericRange
 	start, angle   float64
 	dragging, snap bool
 }
@@ -31,7 +32,7 @@ type Dial struct {
 // New clamps the initial value and uses it as the reset target.
 func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
-	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
+	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

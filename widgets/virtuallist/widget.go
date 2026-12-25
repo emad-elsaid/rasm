@@ -9,13 +9,14 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
 // VirtualList owns its mounted widgets and caches measured heights by model index.
 type VirtualList struct {
 	rasm.Base
-	rasm.RowCount
+	widgets.RowCount
 	scroll.Viewport
 	build                   func(int) rasm.Widget
 	count, height, estimate int

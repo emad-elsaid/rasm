@@ -10,7 +10,7 @@ import (
 
 // ImageData gives a widget an image source, fit mode and animation frame.
 type ImageData struct {
-	component
+	Binding
 	ref        *imageRef
 	ImageFit   int
 	ImageFrame int

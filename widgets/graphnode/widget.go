@@ -11,15 +11,16 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
 	rasm.Base
-	rasm.LabelText
-	rasm.ColorField
-	rasm.Disclosure
+	label.ControlLabel
+	widgets.ColorField
+	widgets.Disclosure
 
 	Items   []string
 	State   State
@@ -29,7 +30,7 @@ type GraphNode struct {
 // New places the body between outputs and inputs, with fields on unlinked inputs.
 func New(title string, o Opt) *GraphNode {
 	n := &GraphNode{}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField, &n.Disclosure)
+	rasm.InitBase(n, &n.ControlLabel, &n.ColorField, &n.Disclosure)
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 

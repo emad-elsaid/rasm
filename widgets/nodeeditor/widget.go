@@ -869,7 +869,8 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 // drawInputField is a node's number field: a number button with the name left.
 func drawInputField(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
-	rd.Control(&w).Number(&r, 0, rasm.CnrAll)
+	rd.Box(r, rasm.CnrAll, &w)
+	number.Inset(&r)
 
 	lr, vr := r, r
 	vw := caption.Width(rd, value)

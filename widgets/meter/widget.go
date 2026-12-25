@@ -6,6 +6,8 @@ package meter
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -13,7 +15,7 @@ import (
 type Meter struct {
 	rasm.Base
 	tooltip.Support
-	rasm.ValueRange
+	widgets.ValueRange
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
 }
@@ -166,7 +168,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 		f = float32(scalar.ClampD((w.Value-w.Vmin)/span, 0, 1))
 	}
 
-	rd.Control(&col).Progress(r, w.Corners, f)
+	progress.DrawBar(rd, &col, r, w.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {

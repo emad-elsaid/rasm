@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -129,13 +130,13 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	f, _ := w.Places()
 	box := rd.Theme.Box
-	rd.Control(&box).Box(rasm.NodeRect(w), rasm.CnrAll, nil)
+	rd.Box(rasm.NodeRect(w), rasm.CnrAll, &box)
 
 	for i, kid := range w.Kids {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
 		state := scalar.Btoi(b.TooltipText() == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
-		col := rd.ListItem(i, row, state)
+		col := list.DrawItem(rd, i, row, state)
 		b.DrawRow(rd, col)
 	}
 }

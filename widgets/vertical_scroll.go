@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
+
+import (
+	"github.com/emad-elsaid/rasm"
+)
 
 // VerticalScroll stores the vertical position in the widget's own units.
 type VerticalScroll struct {
-	component
+	rasm.Binding
 	Scroll int
 }
 
 // SetScroll sets the vertical scroll offset in pixels.
 func (v *VerticalScroll) SetScroll(px int) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Scroll = px

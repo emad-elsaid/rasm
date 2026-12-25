@@ -122,3 +122,26 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 
 	return RGBA(v), true
 }
+
+// BlendRGB mixes the first three channels in place.
+func BlendRGB(cp, cpstate *[3]uint8, fac float32) {
+	if fac != 0 {
+		for k := range 3 {
+			cp[k] = uint8((1-fac)*float32(cp[k]) + fac*float32(cpstate[k]))
+		}
+	}
+}
+
+// Blend interpolates colors using the fixed-point theme weights.
+func Blend(c1, c2 [4]uint8, fac float32) [4]uint8 {
+	var r [4]uint8
+
+	faci := int(scalar.ClampF(fac*255+0.5, 0, 255))
+
+	facm := 255 - faci
+	for k := range 4 {
+		r[k] = uint8(min(255, max(0, (faci*int(c1[k])+facm*int(c2[k]))/256)))
+	}
+
+	return r
+}

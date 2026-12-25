@@ -2,7 +2,6 @@
 package rasm
 
 import (
-	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -95,26 +94,6 @@ func TestWidgetState(t *testing.T) {
 	})
 }
 
-func TestWidgetStateMenuItem(t *testing.T) {
-	theme := theme.WCol{
-		Inner: [4]uint8{100, 100, 100, 255}, Text: [4]uint8{255, 255, 255, 255},
-		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
-		TextSel: [4]uint8{1, 2, 3, 4},
-	}
-	w := WidgetStateMenuItem(&theme, STHover)
-	// inner * 0.8 + text * 0.2 = 131
-	require.Equal(t, uint8(131), w.Inner[0])
-	require.Equal(t, uint8(255), w.Inner[3])
-	// Equal parts Outline and OutlineSel yield 100.
-	require.Equal(t, uint8(100), w.Outline[0])
-	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
-	require.Equal(t, uint8(255), w.Text[3])
-
-	w = WidgetStateMenuItem(&theme, STDisabled|STHover)
-	require.Equal(t, uint8(128), w.Text[3])
-	require.Equal(t, uint8(64), w.Inner[3])
-}
-
 func TestWidgetRadius(t *testing.T) {
 	w := theme.WCol{Roundness: 0.5}
 	require.InDelta(t, 0.5*float64(Unit()), float64(WidgetRadius(&w)), 1e-6)
@@ -124,27 +103,4 @@ func TestShadeColors4(t *testing.T) {
 	top, down := shadeColors4([4]uint8{250, 10, 128, 200}, 20, -20)
 	require.Equal(t, [4]uint8{255, 30, 148, 200}, top)
 	require.Equal(t, [4]uint8{230, 0, 108, 200}, down)
-}
-
-func TestControlPaint_Button(t *testing.T) {
-	r := gpu.NewRaster(60, 40)
-	w := theme.WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
-	testFrame(r).Control(&w).Button(image.Rect(10, 10, 50, 30), 0, CnrAll)
-	// the inner shape fills the middle
-	require.Equal(t, uint32(0x000A141E), pixel(r, 30, 20))
-	// and nothing paints outside the rect
-	require.Zero(t, pixel(r, 5, 5))
-}
-
-func TestControlPaint_Progress(t *testing.T) {
-	r := gpu.NewRaster(60, 20)
-	w := theme.WCol{
-		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
-		Outline: [4]uint8{1, 2, 3, 255},
-	}
-	testFrame(r).Control(&w).Progress(image.Rect(0, 0, 60, 20), CnrAll, 0.5)
-	// the bar covers the left half in the item color
-	require.Equal(t, uint32(0x00C86432), pixel(r, 10, 10))
-	// the rest stays the inner color
-	require.Equal(t, uint32(0x000A141E), pixel(r, 50, 10))
 }

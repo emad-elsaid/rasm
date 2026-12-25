@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -27,7 +28,7 @@ type Hotkey struct {
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
-	rasm.InitBase(w, &w.LabelText, &w.TextInput)
+	rasm.InitBase(w, &w.ControlLabel, &w.Input)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.SetTooltip(o.Tooltip)
@@ -186,7 +187,7 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Regular, st)
-	rd.Control(&colors).Button(r, st, w.Corners)
+	button.DrawBackground(rd, &colors, r, st, w.Corners)
 
 	v := "None"
 

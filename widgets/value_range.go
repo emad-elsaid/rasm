@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
 
 // ValueRange constrains a scalar to optional lower and upper limits.
 type ValueRange struct {
@@ -11,7 +11,7 @@ type ValueRange struct {
 
 // SetMin sets the lower bound for numeric input.
 func (v *ValueRange) SetMin(value float64) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Vmin = value
@@ -20,14 +20,15 @@ func (v *ValueRange) SetMin(value float64) {
 
 // SetMax sets the upper bound for numeric input.
 func (v *ValueRange) SetMax(value float64) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Vmax = value
 	v.HasMax = true
 }
 
-func (r *ValueRange) clamp(v float64) float64 {
+// Clamp applies the value constraints of this control.
+func (r *ValueRange) Clamp(v float64) float64 {
 	if r.HasMin && v < r.Vmin {
 		v = r.Vmin
 	}

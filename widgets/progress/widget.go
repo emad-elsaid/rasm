@@ -4,9 +4,14 @@
 package progress
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -15,8 +20,8 @@ type Progress struct {
 	rasm.Base
 	tooltip.Support
 	caption *label.Label
-	rasm.Caption
-	rasm.FactorValue
+	textline.Caption
+	widgets.FactorValue
 }
 
 // New creates a bar whose drawing clamps value to 0..1.
@@ -66,7 +71,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	}
 
 	col := rd.WidgetState(&rd.Theme.Progress, st)
-	rd.Control(&col).Progress(r, w.Corners, float32(w.Factor))
+	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
 	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
 }
@@ -74,4 +79,17 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 // WidgetInfo exposes the bar as a progress indicator.
 func (*Progress) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "progress", A11yRole: rasm.RoleProgress}
+}
+
+// DrawBar fills a fraction of a rounded track.
+func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int, factor float32) {
+	width := scalar.ClampF(factor, 0, 1) * float32(rect.Dx())
+	bar := rect
+
+	bar.Max.X = rect.Min.X + int(max(width, rd.WidgetRadius(w)))
+	rd.Box(rect, corners, w)
+
+	fill := *w
+	copy(fill.Inner[:3], fill.Item[:3])
+	rd.Box(bar, corners, &fill)
 }

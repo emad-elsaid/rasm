@@ -5,11 +5,11 @@ package rasm
 import (
 	"strings"
 
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 )
 
-func valueCopy(n *Base) {
+// CopyValue writes a formatted value to the owning clipboard.
+func CopyValue(n *Base) {
 	if provider, ok := n.Widget.(TextProvider); ok {
 		s, ok := provider.ToText()
 		if !ok {
@@ -22,7 +22,8 @@ func valueCopy(n *Base) {
 	}
 }
 
-func valuePaste(n *Base) {
+// PasteValue parses the trimmed clipboard contents into a widget.
+func PasteValue(n *Base) {
 	ctx := n.Ctx()
 	parser, ok := n.Widget.(TextParser)
 
@@ -32,33 +33,6 @@ func valuePaste(n *Base) {
 
 	s := strings.Trim(ctx.Clipboard.Get(), " \t\n\v\f\r") // Trim ASCII whitespace only.
 	parser.FromText(s)
-}
-
-func valueReset(n *Base) {
-	if resetter, ok := n.Widget.(Resetter); ok {
-		resetter.Reset()
-	}
-}
-
-// ValueContextItems builds the context menu for a value widget.
-func ValueContextItems(widget Widget) []MenuItem {
-	n := BaseOf(widget)
-
-	return []MenuItem{
-		{
-			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
-			Fn: func(any) { valueCopy(n) },
-		},
-		{
-			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
-			Fn: func(any) { valuePaste(n) },
-		},
-		{Text: "-"},
-		{
-			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
-			Checked: -1, Enabled: 1, Fn: func(any) { valueReset(n) },
-		},
-	}
 }
 
 // ValueKey handles shared value shortcuts and reports whether it consumed the key.
@@ -71,21 +45,19 @@ func ValueKey(widget Widget, e *input.Event) bool {
 	}
 
 	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "c") {
-		valueCopy(n)
+		CopyValue(n)
 
 		return true
 	}
 
 	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "v") {
-		valuePaste(n)
+		PasteValue(n)
 
 		return true
 	}
 
 	if input.KeysymIs(e.Keysym, "BackSpace") {
-		if resetter, ok := c.(Resetter); ok {
-			resetter.Reset()
-		}
+		ResetValue(n)
 
 		return true
 	}
@@ -136,4 +108,16 @@ func ValueWheel(widget Widget, e *input.Event) int {
 	}
 
 	return 0
+}
+
+// ResetValue invokes the widget's reset action if it has one.
+func ResetValue(w Widget) {
+	n := BaseOf(w)
+	if n == nil {
+		return
+	}
+
+	if resetter, ok := n.Widget.(Resetter); ok {
+		resetter.Reset()
+	}
 }

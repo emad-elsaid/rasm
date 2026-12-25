@@ -9,7 +9,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 )
 
 type track struct {
@@ -109,8 +111,8 @@ type Frame struct {
 	NoPropagate bool
 	rasm.Base
 	layout Layout
-	rasm.Background
-	rasm.Caption
+	widgets.Background
+	textline.Caption
 	Padding int
 
 	columns, rows map[uint]track

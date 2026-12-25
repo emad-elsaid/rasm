@@ -6,6 +6,7 @@ package separator
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/widgets"
 )
 
 // Separator reserves space with an optional dividing line.
@@ -13,7 +14,7 @@ type Separator struct {
 	Vertical, Line bool
 	rasm.Base
 
-	rasm.FactorValue
+	widgets.FactorValue
 }
 
 // New creates vertical space, optionally with a line.

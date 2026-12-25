@@ -43,3 +43,17 @@ func TestTextLine_Draw(t *testing.T) {
 		}
 	}
 }
+
+func TestCaption_SetText(t *testing.T) {
+	w := New("hello")
+	ctx := rasm.NewContext(w)
+
+	defer ctx.Free()
+
+	ctx.LayoutDirty = false
+
+	w.SetText("hello")
+	require.Equal(t, "hello", w.Text)
+	require.Empty(t, ctx.Dirty)
+	require.True(t, ctx.LayoutDirty)
+}

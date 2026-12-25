@@ -10,19 +10,21 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct {
 	rasm.Base
-	rasm.LabelText
-	rasm.ColorField
+	label.ControlLabel
+	widgets.ColorField
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.
 func New(label string, value [3]float64, o Opt) *Normal {
 	n := &Normal{}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+	rasm.InitBase(n, &n.ControlLabel, &n.ColorField)
 
 	n.HeightUnits = 4
 	o.Apply(n)
@@ -35,6 +37,7 @@ func New(label string, value [3]float64, o Opt) *Normal {
 		n.SetHeight(float32(*o.Size))
 	}
 
+	n.Unclamped = true
 	n.store(value)
 
 	if o.OnChange != nil {
@@ -51,7 +54,7 @@ func (*Normal) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "normal",
 		A11yRole: rasm.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorCrosshair,
 	}
 }

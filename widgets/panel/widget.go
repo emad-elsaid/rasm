@@ -13,9 +13,11 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 )
 
 // dragPoint records the grip, initial panel position or current drag position.
@@ -35,15 +37,16 @@ type Panel struct {
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
-	rasm.Caption
-	rasm.LeadingIcon
-	rasm.Disclosure
+	textline.Caption
+	label.LeadingIcon
+	widgets.Disclosure
 	Pinned bool
 
-	Body     *panelbody.PanelBody
-	Category string
-	drag     dragState
-	dragOrig int
+	Body               *panelbody.PanelBody
+	Category           string
+	drag               dragState
+	dragOrig           int
+	dragOpen, sweeping bool
 }
 
 // New creates a panel with options.
@@ -110,10 +113,10 @@ func (p *Panel) SetPinned(on bool) {
 // WidgetInfo identifies a panel with interactive header controls.
 func (*Panel) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:       "panel",
-		A11yRole:   rasm.RoleGroup,
-		Flags:      rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
-		DragGroup:  rasm.DragGroupPanel,
+		Name:     "panel",
+		A11yRole: rasm.RoleGroup,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
+
 		DragCursor: input.CursorMove,
 	}
 }
@@ -436,7 +439,10 @@ func panelTogglePin(n *Panel) {
 
 // Press handles header actions and starts grip dragging.
 func (n *Panel) Press(e *input.Event) int {
+	n.sweeping = false
+
 	ctx := n.Ctx()
+
 	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&input.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
 		panelTogglePin(n)
@@ -480,11 +486,29 @@ func (n *Panel) Press(e *input.Event) int {
 
 	panelSetOpen(n, n.Collapsed)
 
-	if ctx != nil {
-		ctx.StartDragToggle(rasm.DragGroupPanel, scalar.Btoi(!n.Collapsed))
-	}
+	n.sweeping = true
+	n.dragOpen = !n.Collapsed
 
 	return 1
+}
+
+// PanelBody returns the nested content container.
+func (n *Panel) PanelBody() *panelbody.PanelBody {
+	return n.Body
+}
+
+// TrackPress sweeps headers vertically from the original press.
+func (n *Panel) TrackPress(_, y int) bool {
+	ctx := n.Ctx()
+	if !n.sweeping || ctx == nil {
+		return false
+	}
+
+	return widgets.Sweep(&n.Base, ctx.PressX, ctx.PressY, ctx.PressX, y, func(target *rasm.Base) bool {
+		other := rasm.As[*Panel](target)
+
+		return other != nil && other.ApplyDragToggle(n.dragOpen)
+	})
 }
 
 // Drag updates the panel position during reordering.
@@ -524,6 +548,8 @@ func panelMoveDrag(n *Panel, e *input.Event, horizontal bool) {
 
 // Release drops the panel before reporting its new index.
 func (n *Panel) Release(e *input.Event) int {
+	n.sweeping = false
+
 	moved := n.DragMode == 1
 	to := panelIndex(n)
 	panelEndDrag(n) // first: the move's handler may free the panel
@@ -540,6 +566,7 @@ func (n *Panel) Release(e *input.Event) int {
 
 // Cancel restores the original sibling order after a canceled drag.
 func (n *Panel) Cancel() {
+	n.sweeping = false
 	if n.DragMode != 1 {
 		return
 	}

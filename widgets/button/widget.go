@@ -4,10 +4,14 @@
 package button
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -17,10 +21,10 @@ type Button struct {
 	tooltip.Support
 	caption label.Label
 	rasm.ImageData
-	rasm.LabelText
-	rasm.Caption
-	rasm.LeadingIcon
-	rasm.Relief
+	label.ControlLabel
+	textline.Caption
+	label.LeadingIcon
+	Relief
 	OnClick       func()
 	activeDefault bool
 	passEnter     bool
@@ -29,7 +33,7 @@ type Button struct {
 // New runs OnClick when released over the button.
 func New(text string, o Opt) *Button {
 	n := &Button{passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
+	rasm.InitBase(n, &n.ImageData, &n.ControlLabel, &n.Caption, &n.LeadingIcon, &n.Relief)
 
 	n.caption.InitCaption(&n.Base)
 	o.Apply(n)
@@ -127,7 +131,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Emboss {
-		rd.Control(&w).Button(r, st, b.Corners)
+		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	if rasm.NodeHasImage(b) { // Use the image even before its size is known.
@@ -172,4 +176,47 @@ func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
 	}
 
 	return w, rd.LayoutUnit()
+}
+
+// Embossed reports whether the button draws a raised background.
+func (v *Relief) Embossed() bool {
+	return v.Emboss
+}
+
+// Relief controls the raised background on buttons and toggles.
+type Relief struct {
+	rasm.Binding
+	Emboss bool
+}
+
+// SetEmboss toggles the raised or recessed control background.
+func (v *Relief) SetEmboss(on bool) {
+	n := v.OwnerBase()
+	n.UpdateStyle(&v.Emboss, on, false)
+}
+
+// AttachTo initializes the component when its owner is constructed.
+func (v *Relief) AttachTo(n *rasm.Base) {
+	v.Binding.AttachTo(n)
+
+	v.Emboss = true
+}
+
+// DrawBackground paints the button surface and omits idle flat buttons.
+func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int) {
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+
+	if state&rasm.STNoEmboss != 0 {
+		if state&(rasm.STHover|rasm.STSelect) == 0 {
+			return
+		}
+
+		p.Outline = [4]float32{}
+	}
+
+	if state&(rasm.STAlignDown|rasm.STNoEmboss) != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	rd.R.WidgetBase(&p)
 }

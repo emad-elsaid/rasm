@@ -4,6 +4,7 @@
 package slider
 
 import (
+	"image"
 	"math"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -28,7 +29,7 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
+	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
@@ -121,7 +122,8 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	}
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
-	rd.Control(&colors).Slider(&r, st, w.Corners, factor)
+	drawSlider(rd, &colors, r, st, w.Corners, factor)
+	number.Inset(&r)
 	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
@@ -152,4 +154,64 @@ func (w *Slider) fraction(value float64) float32 {
 	}
 
 	return float32((value - w.Vmin) / span)
+}
+
+func drawSlider(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int, factor float32) {
+	rad := rd.WidgetRadius(w)
+	track := rd.Shape(rect, corners, rad, w)
+	outline := track.Outline
+
+	track.Outline = [4]float32{}
+
+	if state&rasm.STAlignDown != 0 {
+		track.Emboss = [4]float32{}
+	}
+
+	rd.R.WidgetBase(&track)
+
+	fill := *w
+	copy(fill.Inner[:3], w.Item[:3])
+
+	if state&rasm.STSelect == 0 {
+		fill.Shadetop, fill.Shadedown = fill.Shadedown, fill.Shadetop
+	}
+
+	drawFill(rd, &fill, rect, corners, factor, rad)
+
+	track.Outline = outline
+	track.Inner1, track.Inner2, track.Emboss = [4]float32{}, [4]float32{}, [4]float32{}
+	rd.R.WidgetBase(&track)
+}
+
+func drawFill(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int, factor, rad float32) {
+	factorDiscard := float32(1)
+
+	factor = scalar.ClampF(factor, 0, 1)
+
+	width := float32(rect.Dx())
+	factorUI := factor * width
+	minWidth := 2 * rad
+
+	switch {
+	case factorUI > width-rad:
+		factorDiscard = factor // left + middle + right
+	case factorUI > minWidth:
+		corners &^= rasm.CnrTR | rasm.CnrBR // left + middle
+
+		rect.Max.X = rect.Min.X + int(factorUI)
+	default:
+		corners &^= rasm.CnrTR | rasm.CnrBR // left part
+
+		rect.Max.X = rect.Min.X + int(minWidth)
+		factorDiscard = factorUI / minWidth
+	}
+
+	// Keep only the left fraction of the rounded fill.
+	rd.ClipPush(rect.Min.X, rect.Min.Y-1, int(math.Ceil(float64(float32(rect.Dx())*factorDiscard))), rect.Dy()+2)
+
+	p := rd.Shape(rect, corners, rad, w)
+
+	p.Outline, p.Emboss = [4]float32{}, [4]float32{}
+	rd.R.WidgetBase(&p)
+	rd.ClipPop()
 }

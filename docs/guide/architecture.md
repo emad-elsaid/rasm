@@ -167,10 +167,11 @@ children can move between containers. Use these operations rather than writing
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods. Embed
-shared capabilities such as `rasm.NumericRange` and `rasm.VerticalScroll`
+shared components such as `number.NumericRange` and `widgets.VerticalScroll`
 only in widgets that support them. In a custom constructor, pass each embedded component
 by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
-This connects setters to the owning widget for layout and redraw.
+`textline.Caption` stores the text and `label.LeadingIcon` stores the icon.
+`InitBase` binds each part to the owning widget for layout and redraw.
 
 ```go
 area := textarea.New("Draft", textarea.Opt{Rows: 8})
@@ -252,7 +253,7 @@ import (
 
 The rule is one-way:
 
-- The `rasm` kernel package imports no `widgets/*` package.
+- The `rasm` kernel imports neither `widgets` nor its subpackages.
 - `rasm.Context` runs the tree without knowing concrete widgets. It provides
   window creation and event dispatch. Widgets construct dialogs and menus.
 - Composite widgets import the packages they build.
@@ -288,9 +289,9 @@ its `Widget` field points back to the concrete instance for behavior dispatch.
 `Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
 without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas` and `CapCurrent`. Other behavior
+`CapCanvas`, `CapPreciseWheel`, and `CapPointerGrab`. Other behavior
 uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
-or widget flags such as `ClsCollapsible` and `ClsUnclamped`.
+or widget flags such as `ClsCollapsible`.
 
 For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
 popup. Methods define how each instance responds.
@@ -299,7 +300,8 @@ popup. Methods define how each instance responds.
 
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
 `rasm.InitBase(w, components...)` initializes the embedded base and binds
-the supplied components to their owner. APIs such as `Add`,
+the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
+APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
 them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`

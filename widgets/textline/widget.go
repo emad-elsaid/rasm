@@ -12,7 +12,7 @@ import (
 // TextLine is an unpadded line with an optional inset and ink.
 type TextLine struct {
 	rasm.Base
-	rasm.Caption
+	Caption
 	Bold           bool
 	Inset          float32
 	Ink            *[4]uint8
@@ -40,7 +40,7 @@ func (*TextLine) WidgetInfo() rasm.Metadata {
 // Measure returns the unpadded dimensions of the line.
 func (w *TextLine) Measure(rd *rasm.Renderer) (float32, float32) {
 	if !w.Wrap {
-		return w.Inset + w.Width(rd, w.Bold), rd.LineHeight()
+		return w.Inset + rd.TextWidth(w.Text, w.Bold), rd.LineHeight()
 	}
 
 	w.measured = w.LayoutRect.W()
@@ -70,7 +70,7 @@ func (w *TextLine) Draw(rd *rasm.Renderer) {
 	direction := rd.TextDirection
 
 	rd.TextDirection = w.Direction
-	w.DrawAt(rd, float32(w.X)+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), ink, w.Bold)
+	rasm.DrawTextAt(rd, float32(w.X)+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), w.Text, ink, w.Bold)
 
 	rd.TextDirection = direction
 }
@@ -99,9 +99,7 @@ func (w *TextLine) layout(rd *rasm.Renderer, paint bool) (float32, float32) {
 		}
 
 		if !paint {
-			line := rasm.Caption{Text: p}
-
-			width = max(width, w.Inset+line.Width(rd, w.Bold))
+			width = max(width, w.Inset+rd.TextWidth(p, w.Bold))
 		}
 
 		for {
@@ -156,7 +154,28 @@ func (w *TextLine) drawLine(rd *rasm.Renderer, s string, offset float32, ink [4]
 	r := rasm.R(w.LayoutRect.Xmin, w.LayoutRect.Ymin+offset, w.LayoutRect.W(), rd.LineHeight()).Snap()
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
-	line := rasm.Caption{Text: s}
-	line.DrawAt(rd, w.LayoutRect.Xmin+w.Inset, rd.TextBaseline(r), ink, w.Bold)
+	rasm.DrawTextAt(rd, w.LayoutRect.Xmin+w.Inset, rd.TextBaseline(r), s, ink, w.Bold)
 	rd.ClipPop()
+}
+
+// DisplayText returns the visible caption.
+func (v *Caption) DisplayText() string {
+	return v.Text
+}
+
+// SetText replaces the displayed text and requests layout.
+func (v *Caption) SetText(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Text = s
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// Caption stores displayed text on non-editable widgets.
+type Caption struct {
+	rasm.Binding
+	Text string
 }

@@ -369,7 +369,7 @@ func TestBase_BaseWidget(t *testing.T) {
 		require.Nil(t, obj, "Base exposes %s on every widget", name)
 	}
 
-	for _, name := range []string{"TextLine", "WidgetSpec", "WidgetKind", "CapSplit", "Invalidate", "Relayout", "Stale", "IsHovered", "IsPressed", "CancelPress", "TeKey", "TeSelectWord", "ImeSetCaret", "EvCtrl", "EvAlt", "EvShift"} {
+	for _, name := range []string{"TextLine", "Caption", "LabelText", "TextInput", "FieldStyle", "NumericRange", "ChoiceItems", "IconItems", "HoverIndex", "RowCount", "TextTint", "Relief", "LeadingIcon", "WidgetSpec", "WidgetKind", "CapSplit", "Invalidate", "Relayout", "Stale", "IsHovered", "IsPressed", "CancelPress", "TeKey", "TeSelectWord", "ImeSetCaret", "EvCtrl", "EvAlt", "EvShift"} {
 		require.Nil(t, kernel.Lookup(name), "unexpected kernel API %s", name)
 	}
 
@@ -799,14 +799,35 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 		}
 
 		part, ok := field.Type().(*types.Named)
-		if !ok || part.Obj().Pkg() == nil || part.Obj().Pkg().Path() != module {
+		if !ok || part.Obj().Pkg() == nil {
 			continue
 		}
 
-		if method, _, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "attachTo"); method != nil {
-			require.True(t, attached[field.Name()], "pass &%s to InitBase", field.Name())
+		method, path, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "AttachTo")
+		if method != nil {
+			require.True(t, componentBound(field, path, attached), "pass &%s to InitBase", field.Name())
 		}
 	}
+}
+
+func componentBound(field *types.Var, path []int, attached map[string]bool) bool {
+	if attached[field.Name()] {
+		return true
+	}
+
+	for _, index := range path[:len(path)-1] {
+		fields, ok := field.Type().Underlying().(*types.Struct)
+		if !ok {
+			return false
+		}
+
+		field = fields.Field(index)
+		if attached[field.Name()] {
+			return true
+		}
+	}
+
+	return false
 }
 
 func renderSample(t *testing.T, ctx *rasm.Context, width, height int) *gpu.Raster {

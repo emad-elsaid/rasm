@@ -279,7 +279,7 @@ func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
 
 	style.NoEmboss = 1
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
-	rd.Control(&style).Box(r, rasm.CnrAll, nil)
+	rd.Box(r, rasm.CnrAll, &style)
 }
 
 // DrawTree clips content to the surface without clipping the shadow.

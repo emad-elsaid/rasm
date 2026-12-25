@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 )
 
 // ChoiceItems stores ordered item labels.
 type ChoiceItems struct {
-	component
+	rasm.Binding
 	Items []string
 }
 
 // SetItems replaces the ordered list of item labels.
 func (v *ChoiceItems) SetItems(value []string) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Items = append([]string(nil), value...)
@@ -43,7 +44,7 @@ func (n *ChoiceItems) ItemText(i int) string {
 // ItemIcon asks the widget for an item's icon or returns the zero icon without a provider.
 func (n *ChoiceItems) ItemIcon(i int) icons.Icon {
 	if n != nil {
-		if w, ok := n.owner.Widget.(ItemIconProvider); ok {
+		if w, ok := n.OwnerBase().Widget.(ItemIconProvider); ok {
 			return w.ItemIconAt(i)
 		}
 	}

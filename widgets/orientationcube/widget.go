@@ -60,7 +60,7 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "orientationcube",
 		A11yRole: rasm.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorHand,
 	}
 }

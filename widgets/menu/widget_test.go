@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -1353,4 +1354,35 @@ func TestCountCodePoints(t *testing.T) {
 	require.Equal(t, 1, countCodePoints("a\x00b"), "stops at an embedded NUL")
 	require.Equal(t, 1, countCodePoints("a\xc3"), "drops a sequence crossing the end")
 	require.Equal(t, 2, countCodePoints("a\xc3\xa9"))
+}
+
+func TestItemColors(t *testing.T) {
+	theme := theme.WCol{
+		Inner: [4]uint8{100, 100, 100, 255}, Text: [4]uint8{255, 255, 255, 255},
+		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
+		TextSel: [4]uint8{1, 2, 3, 4},
+	}
+	w := itemColors(&theme, rasm.STHover)
+	// inner * 0.8 + text * 0.2 = 131
+	require.Equal(t, uint8(131), w.Inner[0])
+	require.Equal(t, uint8(255), w.Inner[3])
+	// Equal parts Outline and OutlineSel yield 100.
+	require.Equal(t, uint8(100), w.Outline[0])
+	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
+	require.Equal(t, uint8(255), w.Text[3])
+
+	w = itemColors(&theme, rasm.STDisabled|rasm.STHover)
+	require.Equal(t, uint8(128), w.Text[3])
+	require.Equal(t, uint8(64), w.Inner[3])
+}
+
+func TestValueContextItems(t *testing.T) {
+	n := slider.New("Value", 0.5, slider.Opt{Default: new(0.25)})
+	items := ValueContextItems(n)
+	require.Len(t, items, 4)
+	require.Equal(t, "Copy Value", items[0].Text)
+	require.Equal(t, "-", items[2].Text)
+	require.NotNil(t, items[3].Fn)
+	items[3].Fn(nil) // reset to default
+	require.InDelta(t, 0.25, n.Value, 0)
 }

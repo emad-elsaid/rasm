@@ -14,6 +14,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -35,7 +37,7 @@ type Pie struct {
 	caption *label.Label
 	rasm.AnimationProgress
 	rasm.Base
-	rasm.HoverIndex
+	widgets.HoverIndex
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem
@@ -593,7 +595,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}
 
-		rd.Control(&w).Button(r, 0, rasm.CnrAll)
+		button.DrawBackground(rd, &w, r, 0, rasm.CnrAll)
 
 		n.caption.Underline, n.caption.UnderlineEnd = pieAccelRange(it.Text, n.accel[i])
 

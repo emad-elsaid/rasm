@@ -15,12 +15,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 )
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
-	rasm.Selection
+	tabs.Selection
 	caption *label.Label
 }
 
@@ -49,7 +50,7 @@ func New(o Opt, children ...rasm.Widget) *Sidebar {
 
 // WidgetInfo exposes a pane with a current category index.
 func (*Sidebar) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive, Caps: rasm.CapCurrent}
+	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive}
 }
 
 // -- sidebar region ---------------------------------------------------

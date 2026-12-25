@@ -451,3 +451,37 @@ func TestDrawEdit(t *testing.T) {
 	px := r.Pixels()[x+rect.Dy()/2*r.Width()]
 	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
 }
+
+func TestInput_TextValue(t *testing.T) {
+	w := New("", "", Opt{})
+
+	var changes []string
+
+	w.OnChange = func() { changes = append(changes, w.TextValue()) }
+	w.SetPlaceholder("hint")
+	w.SetTextValue("first")
+	require.Equal(t, "hint", w.Placeholder)
+	require.Equal(t, "first", w.TextValue())
+	w.SetValueString("second")
+	w.SetValueString("second")
+
+	require.Equal(t, []string{"second"}, changes)
+}
+
+func TestFieldStyle_SetMask(t *testing.T) {
+	for _, tc := range []struct {
+		name, v string
+		want    rune
+	}{
+		{"set", "x", 'x'},
+		{"first multibyte rune", "éx", 'é'},
+		{"empty clears", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := New("", "", Opt{})
+			n.SetMask("*")
+			n.SetMask(tc.v)
+			require.Equal(t, tc.want, n.Mask)
+		})
+	}
+}

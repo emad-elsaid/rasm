@@ -8,6 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -15,14 +17,14 @@ import (
 type Radio struct {
 	rasm.Base
 	caption *label.Label
-	rasm.LabelText
-	rasm.Scalar
+	label.ControlLabel
+	widgets.Scalar
 }
 
 // New creates a Radio node.
 func New() *Radio {
 	w := &Radio{}
-	rasm.InitBase(w, &w.LabelText, &w.Scalar)
+	rasm.InitBase(w, &w.ControlLabel, &w.Scalar)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 
@@ -59,7 +61,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	w.Roundness = 0.5 // round option box
 
 	box := r
-	rd.Control(&w).Option(&box, st&^rasm.STSelect) // no checkmark: a dot instead
+	checkbox.DrawOption(rd, &w, &box, st&^rasm.STSelect, 0) // no checkmark: a dot instead
 
 	if dotSize := rd.Tween("dot", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.Dy())

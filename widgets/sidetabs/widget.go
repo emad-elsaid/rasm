@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
@@ -21,10 +22,10 @@ type Sidetabs struct {
 	Groups      []string
 	buttons     []*rasm.Base
 	buttonItems []flex.Item
-	rasm.VerticalScroll
+	widgets.VerticalScroll
 	rasm.Base
 	tabs.Strip
-	rasm.IconItems
+	widgets.IconItems
 }
 
 // SideTab defines one page; an empty Group starts a new tab group.
@@ -104,7 +105,6 @@ func (*Sidetabs) WidgetInfo() rasm.Metadata {
 		Name:     "sidetabs",
 		A11yRole: rasm.RoleTabList,
 		Flags:    rasm.ClsInteractive,
-		Caps:     rasm.CapCurrent,
 	}
 }
 

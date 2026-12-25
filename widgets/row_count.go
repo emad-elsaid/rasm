@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
 
 import (
 	"cmp"
+
+	"github.com/emad-elsaid/rasm"
 )
 
 // RowCount sizes a viewport in rows.
 type RowCount struct {
-	component
+	rasm.Binding
 	Rows int
 }
 
 // SetRows sets the requested row count.
 func (v *RowCount) SetRows(r int) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Rows = r
@@ -22,7 +24,9 @@ func (v *RowCount) SetRows(r int) {
 	n.Relayout()
 }
 
-func (v *RowCount) attachTo(n *Base) {
-	v.owner = n
+// AttachTo initializes the component when its owner is constructed.
+func (v *RowCount) AttachTo(n *rasm.Base) {
+	v.Binding.AttachTo(n)
+
 	v.Rows = cmp.Or(v.Rows, 5)
 }

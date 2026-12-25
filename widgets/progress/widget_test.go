@@ -3,12 +3,14 @@
 package progress
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -75,4 +77,19 @@ func TestNew(t *testing.T) {
 
 	cv := canvas.New(rasm.Opt{})
 	require.Equal(t, "canvas", cv.Type())
+}
+
+func TestDrawBar(t *testing.T) {
+	r := gpu.NewRaster(60, 20)
+	w := theme.WCol{
+		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
+		Outline: [4]uint8{1, 2, 3, 255},
+	}
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+	DrawBar(rd, &w, image.Rect(0, 0, 60, 20), rasm.CnrAll, 0.5)
+	// the bar covers the left half in the item color
+	require.Equal(t, uint32(0x00C86432), coretest.Pixel(r, 10, 10))
+	// the rest stays the inner color
+	require.Equal(t, uint32(0x000A141E), coretest.Pixel(r, 50, 10))
 }

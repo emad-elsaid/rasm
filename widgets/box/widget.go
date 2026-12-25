@@ -40,5 +40,5 @@ func (w *Box) Draw(rd *rasm.Renderer) {
 // DrawBackground paints the themed box behind a composite control.
 func DrawBackground(rd *rasm.Renderer, n *rasm.Base) {
 	box := rd.ThemeSnapshot().Box
-	rd.Control(&box).Box(rasm.NodeRect(n), n.Corners, nil)
+	rd.Box(rasm.NodeRect(n), n.Corners, &box)
 }

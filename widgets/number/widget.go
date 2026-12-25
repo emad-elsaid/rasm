@@ -4,7 +4,10 @@
 package number
 
 import (
+	"cmp"
+	"image"
 	"math"
+	"math/bits"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -26,7 +30,7 @@ type Number struct {
 	tooltip.Support
 	caption, valueCaption *label.Label
 	Field
-	rasm.HoverIndex
+	widgets.HoverIndex
 	Selected bool
 	multi    []dragField
 	multiX0  int
@@ -35,8 +39,8 @@ type Number struct {
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
 	text.Editing
-	rasm.LabelText
-	rasm.NumericRange
+	label.ControlLabel
+	NumericRange
 	group        *[]*Field
 	linked       []linkedField
 	units        map[string]float64
@@ -66,7 +70,7 @@ type dragField struct {
 // New creates a scrubbable field with integer or floating-point steps.
 func New(title string, value float64, o Opt) *Number {
 	w := &Number{}
-	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+	rasm.InitBase(w, &w.ControlLabel, &w.HoverIndex, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
@@ -532,18 +536,9 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
 
-	if st&rasm.STHover != 0 {
-		switch w.Hot {
-		case 1:
-			st |= rasm.STHoverLeft
-		case 2:
-			st |= rasm.STHoverRight
-		}
-	}
-
-	colors := rd.WidgetState(&rd.Theme.Num, st)
-	rd.Control(&colors).Number(&r, st, w.Corners)
-	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
+	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
+	Inset(&r)
+	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -736,7 +731,7 @@ func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	owner := w.NumericRange.OwnerBase()
 	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	rd.Control(&colors).Text(r, rasm.STSelect, owner.Corners)
+	text.DrawBackground(rd, &colors, r, rasm.STSelect, owner.Corners)
 	text.DrawEdit(w.Edit, rd, &r, colors.Text)
 }
 
@@ -906,4 +901,204 @@ func SnapFloat(v, span float64, fine bool) float64 {
 	}
 
 	return math.Round(v*0.1/f) * 10 * f
+}
+
+// NumericRange adds stepping, rounding and formatting to a bounded value.
+type NumericRange struct {
+	widgets.ValueRange
+	Integer   bool
+	Step      float64
+	Precision int
+	Suffix    string
+}
+
+// Bounds reports limits, increment and which limits are active.
+func (v *NumericRange) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
+	return v.Vmin, v.Vmax, v.Step, v.HasMin, v.HasMax
+}
+
+// FormatNumber formats a value using the field's integer and precision settings.
+func (r *NumericRange) FormatNumber(v float64) string {
+	if r.Integer {
+		return strconv.Itoa(int(math.Floor(v + 0.5)))
+	}
+
+	prec := r.Precision
+	if prec <= 6 {
+		prec = calcFloatPrecision(prec, v)
+	}
+
+	return strconv.FormatFloat(v, 'f', prec, 64)
+}
+
+// SetSuffix sets the text appended to the displayed value.
+func (v *NumericRange) SetSuffix(s string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Suffix = s
+
+	n.Invalidate()
+}
+
+// SetStep sets the increment used for numeric adjustments.
+func (v *NumericRange) SetStep(value float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Step = value
+}
+
+// SetPrecision sets the number of decimal places displayed.
+func (v *NumericRange) SetPrecision(p int) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Precision = p
+
+	n.Invalidate()
+}
+
+// SetInteger switches numeric input to whole values.
+func (v *NumericRange) SetInteger(on bool) {
+	n := v.OwnerBase()
+	n.UpdateStyle(&v.Integer, on, false)
+}
+
+// AttachTo initializes the component when its owner is constructed.
+func (r *NumericRange) AttachTo(n *rasm.Base) {
+	r.Binding.AttachTo(n)
+
+	r.Precision = cmp.Or(r.Precision, 3)
+	r.Step = cmp.Or(r.Step, 0.1)
+	r.Vmax = cmp.Or(r.Vmax, 1)
+}
+
+// Clamp applies the value constraints of this control.
+func (r *NumericRange) Clamp(v float64) float64 {
+	v = r.ValueRange.Clamp(v)
+	if r.Integer {
+		v = math.Floor(v + 0.5)
+	}
+
+	return v
+}
+
+const uiPrecisionFloatMax = 6
+
+const maxPow = 10000000.0 // One guard digit beyond the display precision.
+
+// calcFloatPrecision returns the decimal places to display, increasing precision for small values.
+func calcFloatPrecision(prec int, value float64) int {
+	prec = min(max(prec, 0), uiPrecisionFloatMax)
+
+	// Only small values need extra decimal places.
+	value = math.Abs(value)
+	if value < math.Pow10(-prec) && value > 1.0/maxPow {
+		valueI := int(math.Round(value * maxPow))
+		if valueI != 0 {
+			const precSpan = 3 // show: 0.01001, 5 would allow 0.0100001
+
+			precMin := -1
+
+			var decFlag uint
+
+			i := uiPrecisionFloatMax
+			for i != 0 && valueI != 0 {
+				if valueI%10 != 0 {
+					decFlag |= 1 << i
+
+					precMin = i
+				}
+
+				valueI /= 10
+				i--
+			}
+
+			// a small value whose second-to-last digit is nonzero uses it
+			decFlag = (decFlag >> (precMin + 1)) & ((1 << precSpan) - 1)
+			prec = max(precMin+bits.Len(decFlag), prec)
+		}
+	}
+
+	return min(max(prec, 0), uiPrecisionFloatMax)
+}
+
+// Inset reserves space for the arrows on either side of a numeric caption.
+func Inset(r *image.Rectangle) {
+	pad := int(0.425 * float32(r.Dy()))
+
+	r.Min.X += pad
+
+	r.Max.X -= pad
+}
+
+func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8) {
+	h := float32(rect.Dy())
+	cx := float32(rect.Min.X) + 0.4*h
+	size := -0.3 * h
+
+	if side == 'r' {
+		cx = float32(rect.Max.X) - 0.4*h
+		size = -size
+	}
+
+	rd.Chevron(cx, float32(rect.Min.Y)+0.5*h, size, false, ink)
+}
+
+func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) [4]uint8 {
+	w := rd.WidgetState(&rd.Theme.Num, state)
+	if state&rasm.STSelect != 0 {
+		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
+	}
+
+	rad := rd.WidgetRadius(&w)
+	shape := rd.Shape(rect, corners, rad, &w)
+
+	if state&rasm.STAlignDown != 0 {
+		shape.Emboss = [4]float32{}
+	}
+
+	if state&rasm.STHover == 0 {
+		rd.R.WidgetBase(&shape)
+
+		return w.Text
+	}
+
+	copy(w.Item[:3], w.Text[:3])
+
+	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
+		color := w
+		if hover {
+			rasm.WidgetActiveColor(&color)
+		}
+
+		zone := rd.Shape(r, mask, radius, &color)
+
+		zone.Outline, zone.Emboss = [4]float32{}, [4]float32{}
+		rd.R.WidgetBase(&zone)
+
+		if side != 0 {
+			drawArrow(rd, r, side, color.Item)
+		}
+	}
+
+	px := int(rd.Px())
+	width := min(rect.Dx()/3, int(float32(rect.Dy())*0.7))
+	left, right := rect, rect
+
+	left.Max.X = rect.Min.X + width + px
+	right.Min.X = rect.Max.X - width - px
+
+	draw(left, corners&^(rasm.CnrTR|rasm.CnrBR), rad, 'l', hot == 1)
+	draw(right, corners&^(rasm.CnrTL|rasm.CnrBL), rad, 'r', hot == 2)
+
+	rect.Min.X, rect.Max.X = rect.Min.X+width-px, rect.Max.X-width+px
+
+	draw(rect, 0, 0, 0, hot != 1 && hot != 2)
+
+	shape.Inner1, shape.Inner2 = [4]float32{}, [4]float32{}
+	rd.R.WidgetBase(&shape)
+
+	return w.Text
 }

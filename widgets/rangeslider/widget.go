@@ -20,7 +20,7 @@ import (
 type RangeSlider struct {
 	rasm.Base
 	caption, valueCaption *label.Label
-	rasm.LabelText
+	label.ControlLabel
 	min, max, step              float64
 	low, high                   float64
 	initialLow, initialHigh     float64
@@ -32,7 +32,7 @@ type RangeSlider struct {
 // New clamps and orders the initial endpoints without notifying listeners.
 func New(title string, low, high float64, o Opt) *RangeSlider {
 	w := &RangeSlider{}
-	rasm.InitBase(w, &w.LabelText)
+	rasm.InitBase(w, &w.ControlLabel)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

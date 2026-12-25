@@ -6,8 +6,10 @@ package menubutton
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -16,8 +18,8 @@ type Menubutton struct {
 	rasm.Base
 	tooltip.Support
 	caption *label.Label
-	rasm.Caption
-	rasm.LeadingIcon
+	textline.Caption
+	label.LeadingIcon
 
 	items   []rasm.MenuItem
 	history menu.RecentSearches
@@ -123,7 +125,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 	w = rd.ItemState(nil, w, st)
 	if w.Inner[3] != 0 || w.Outline[3] != 0 {
-		rd.Control(&w).Button(r, st, rasm.CnrAll)
+		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
 	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignCenter)

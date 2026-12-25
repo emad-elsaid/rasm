@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
@@ -23,8 +24,8 @@ import (
 type Codeview struct {
 	caption *label.Label
 	rasm.Base
-	rasm.VerticalScroll
-	rasm.HorizontalScroll
+	widgets.VerticalScroll
+	widgets.HorizontalScroll
 	source, language string
 	numbers          bool
 	maxLines         int

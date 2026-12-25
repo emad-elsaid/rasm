@@ -13,6 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -20,8 +22,8 @@ import (
 type List struct {
 	rasm.Base
 	State
-	rasm.ChoiceItems
-	rasm.ItemIndex
+	widgets.ChoiceItems
+	widgets.ItemIndex
 	Marks       []byte
 	sparseMarks map[int]bool
 }
@@ -265,11 +267,11 @@ type State struct {
 	Striped     bool
 	NoScrollbar bool
 
-	rasm.HoverIndex
+	widgets.HoverIndex
 	text.Editing
-	rasm.RowCount
-	rasm.VerticalScroll
-	rasm.IconItems
+	widgets.RowCount
+	widgets.VerticalScroll
+	widgets.IconItems
 	Headers   []string
 	NoRename  bool
 	SelMode   int
@@ -568,7 +570,7 @@ func (w *State) DrawTree(rd *rasm.Renderer) {
 		box.Inner[3] /= 2
 	}
 
-	rd.Control(&box).Box(rasm.NodeRect(owner), owner.Corners, nil)
+	rd.Box(rasm.NodeRect(owner), owner.Corners, &box)
 
 	p, rh, sb, count := Pad(owner), w.RowHeight(), w.BarWidth(), w.model.Count()
 
@@ -591,7 +593,7 @@ func (w *State) DrawTree(rd *rasm.Renderer) {
 
 		row := rasm.Pixels(owner.X+p, y, owner.W-2*p-sb, rh)
 
-		tc := rd.ListItem(i, row, w.rowState(i, sel))
+		tc := DrawItem(rd, i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
 			text.DrawEdit(w.Edit, rd, &row, rd.Theme.ListItem.Text)
 		} else {
@@ -995,5 +997,36 @@ func (v *Viewport) DrawRows(n *rasm.Base, rd *rasm.Renderer, count int, draw fun
 		draw(i, y)
 
 		y += rd.Unit()
+	}
+}
+
+// DrawItem paints a transitioning row and returns its current text color.
+func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]uint8 {
+	w := rasm.WidgetState(&rd.Theme.ListItem, state&rasm.STSelect)
+	listHover(&w, state)
+
+	if state&rasm.STSelect != 0 {
+		w.Text = w.TextSel
+	}
+
+	if state&rasm.STDisabled != 0 {
+		w.Text[3] /= 2
+	}
+
+	w = rd.ItemState(key, w, state)
+	rd.Box(rect, rasm.CnrAll, &w)
+
+	return w.Text
+}
+
+func listHover(w *theme.WCol, state int) {
+	if state&rasm.STHover != 0 {
+		colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
+
+		if state&rasm.STSelect != 0 {
+			w.Inner[3] = 255
+		} else {
+			w.Inner[3] = 20
+		}
 	}
 }

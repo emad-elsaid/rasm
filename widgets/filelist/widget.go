@@ -28,6 +28,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -35,10 +36,10 @@ import (
 type Filelist struct {
 	caption *label.Label
 	rasm.Base
-	rasm.HoverIndex
+	widgets.HoverIndex
 	text.Editing
 
-	rasm.VerticalScroll
+	widgets.VerticalScroll
 	browser   *Browser
 	DragMode  int
 	dragOrig  int
@@ -304,7 +305,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		const state = rasm.STSelect | rasm.STTextInput
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
-		rd.Control(&field).Text(tr, state, rasm.CnrAll)
+		text.DrawBackground(rd, &field, tr, state, rasm.CnrAll)
 		text.DrawEdit(n.Edit, rd, &tr, field.Text)
 	} else {
 		fbDrawName(rd, n, tr, e.Name, col)

@@ -11,15 +11,17 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 )
 
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
 	rasm.Base
-	rasm.Caption
-	state   rasm.Disclosure
+	textline.Caption
+	state   widgets.Disclosure
 	Body    *column.Column
 	caption *label.Label
 }

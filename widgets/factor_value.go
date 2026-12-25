@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package widgets
+
+import (
+	"github.com/emad-elsaid/rasm"
+)
 
 // FactorAmount returns the size factor.
 func (v *FactorValue) FactorAmount() float64 {
@@ -9,7 +13,7 @@ func (v *FactorValue) FactorAmount() float64 {
 
 // SetFactor updates the widget's numeric factor.
 func (v *FactorValue) SetFactor(f float64) {
-	n := v.owner
+	n := v.OwnerBase()
 	n.Stale()
 
 	v.Factor = f
@@ -20,6 +24,6 @@ func (v *FactorValue) SetFactor(f float64) {
 
 // FactorValue supplies the factor property for separators, scrollbars and progress bars.
 type FactorValue struct {
-	component
+	rasm.Binding
 	Factor float64
 }
