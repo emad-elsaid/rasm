@@ -95,6 +95,7 @@ linters:
         - name: indent-error-flow
         - name: superfluous-else
         - name: unnecessary-stmt
+        - name: var-declaration
         - name: argument-limit
           arguments: [12]
         - name: function-result-limit

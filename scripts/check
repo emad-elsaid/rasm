@@ -34,7 +34,7 @@ quick() {
   local required=("${checks[@]/#//widgets/}" /rasm/TestHistory_Undo/{Removal_during_redo,Evict_complete_interactions})
   export RASM_REQUIRED_TESTS="${required[*]}"
   exec scripts/test --headless . ./internal/architecture "${packages[@]}" "$@" \
-    -run "^(Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|Base_BaseWidget|History_Undo)|$tests)$"
+    -run "^(Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|RedundantTypeArgs|Base_BaseWidget|History_Undo)|$tests)$"
 }
 
 case "$1" in
