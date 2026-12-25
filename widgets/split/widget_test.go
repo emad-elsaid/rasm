@@ -10,10 +10,29 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSplit_Drag(t *testing.T) {
+	t.Run("Touch scroll outside divider", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Events: true})
+		w.SetGeometry(rasm.Geom{Reqh: 800})
+
+		parent := scroll.New(w, scroll.Opt{Height: 200})
+		s := coretest.New(parent, 1010, 200)
+
+		defer s.Close()
+
+		require.Same(t, &w.Base, rasm.Hit(parent, 100, 150))
+		s.Touch(1, input.TouchDown, 100, 150, 0)
+		s.Touch(1, input.TouchMove, 100, 100, 0)
+		s.Touch(1, input.TouchMove, 100, 50, 0)
+		s.Touch(1, input.TouchUp, 100, 50, 0)
+		require.Positive(t, parent.Scroll)
+	})
+
 	t.Run("Touch", func(t *testing.T) {
 		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
 		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})

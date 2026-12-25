@@ -3331,7 +3331,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 }
 
 // touchPresses reports whether the contact should act as a pointer immediately.
-func (ctx *Context) touchPresses(n *Base, x int) bool {
+func (ctx *Context) touchPresses(n *Base, x, y int) bool {
 	if ctx.Modal != nil {
 		return true // a tool runs (the eyedropper): the finger is its pointer
 	}
@@ -3340,13 +3340,15 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 		return false
 	}
 
-	if n.Has(CapPointerGrab | CapCanvas) {
-		// a page or an embedded UI scrolls, unless it asked; the strip at
-		// its right edge is its scrollbar
-		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-n.Ctx().Unit()
+	if n.Meta.Flags&ClsDrags != 0 {
+		tester, ok := n.Widget.(TouchDragTester)
+		if !ok || tester.TouchDragAt(x, y) {
+			return true
+		}
 	}
 
-	return n.Meta.Flags&ClsDrags != 0
+	// Embedded surfaces reserve the right edge for the scrollbar.
+	return n.Has(CapPointerGrab|CapCanvas) && x >= n.X+n.W-n.Ctx().Unit()
 }
 
 func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
@@ -3370,7 +3372,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 		return 1
 	}
 
-	if ctx.touchPresses(ctx.hitAll(x, y), x) {
+	if ctx.touchPresses(ctx.hitAll(x, y), x, y) {
 		t.State = TouchPress
 
 		ctx.Motion(x, y, mods|input.FromTouch)

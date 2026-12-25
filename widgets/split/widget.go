@@ -98,12 +98,18 @@ func (w *Split) Hit(x, y int) *rasm.Base {
 		}
 	}
 
-	left, width := w.gap()
-	if w.EventsEnabled() || x >= left && x < left+width {
+	if w.EventsEnabled() || w.TouchDragAt(x, y) {
 		return &w.Base
 	}
 
 	return nil
+}
+
+// TouchDragAt leaves swipes outside the divider available for scrolling.
+func (w *Split) TouchDragAt(x, _ int) bool {
+	left, width := w.gap()
+
+	return x >= left && x < left+width
 }
 
 // Draw marks the draggable gap between visible panes.
@@ -133,9 +139,7 @@ func (w *Split) Draw(rd *rasm.Renderer) {
 
 // Press remembers the pane ratio for dragging and cancellation.
 func (w *Split) Press(e *input.Event) int {
-	left, width := w.gap()
-
-	w.dragging = e.X >= left && e.X < left+width
+	w.dragging = w.TouchDragAt(e.X, e.Y)
 
 	if !w.dragging {
 		return 0
