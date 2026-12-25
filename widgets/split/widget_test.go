@@ -156,6 +156,72 @@ func TestSplit_Factor(t *testing.T) {
 }
 
 func TestSplit_SetSplit(t *testing.T) {
+	t.Run("Sole pane expands and later rules win", func(t *testing.T) {
+		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(a, b, Opt{Resizable: true, Factor: new(0.0), Spacing: new(10)})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		w.Remove(b)
+		s.Frame()
+		require.Equal(t, 400, a.W)
+		w.Add(b)
+		w.SetItem(a, flex.Portion(3))
+		w.SetItem(b, flex.Portion(1))
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+	})
+	t.Run("Explicit weights replace pending ratio", func(t *testing.T) {
+		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(a, b, Opt{Resizable: true})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		w.Remove(b)
+		w.SetSplit(0.3)
+		w.Add(b)
+		w.SetItem(a, flex.Portion(3))
+		w.SetItem(b, flex.Portion(1))
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+	})
+
+	for _, side := range []string{"left", "right"} {
+		t.Run("Replace "+side, func(t *testing.T) {
+			a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+			w := New(a, b, Opt{Resizable: true, Spacing: new(10)})
+			s := coretest.New(w, 400, 100)
+
+			defer s.Close()
+
+			if side == "left" {
+				w.Remove(a)
+			} else {
+				w.Remove(b)
+			}
+
+			w.SetSplit(0.3)
+			s.Frame()
+			require.Zero(t, w.Divider().W)
+			require.InDelta(t, 0.3, w.Factor(), 1e-6)
+
+			if side == "left" {
+				w.AddAt(a, 0)
+			} else {
+				w.Add(b)
+			}
+
+			s.Frame()
+			require.Equal(t, 10, w.Divider().W)
+			require.Equal(t, 117, a.W)
+			require.InDelta(t, 0.3, w.Item(a).Grow, 1e-6)
+			require.InDelta(t, 0.7, w.Item(b).Grow, 1e-6)
+			require.InDelta(t, 0.3, w.Factor(), 1e-6)
+		})
+	}
+
 	t.Run("collapsed pane does not set height or join corners", func(t *testing.T) {
 		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
 		a.SetGeometry(rasm.Geom{Reqh: 75})

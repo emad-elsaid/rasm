@@ -11,4 +11,6 @@ Call `node.SetTooltip(tooltip.Text("Save again"))` to replace the hint or `node.
 Use `tooltip.New(content)` to preview a hint in a layout.
 
 Give each hint a detached widget. The control borrows it while the hint is visible and returns it on dismissal. The caller owns its resources.
-Tooltips pass pointer input through to the underlying controls. Use a [popover](/components/popover) for interactive content.
+The content uses the window's image cache. You can update a visible hint with normal widget methods such as `label.SetText`.
+
+Tooltips and standalone previews pass pointer input through to the underlying controls. Use a [popover](/components/popover) for interactive content.

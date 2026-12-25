@@ -47,8 +47,8 @@ type Context struct {
 	A11yState     any // reader state owned by the accessibility package
 	cleanup       []func()
 	contextInput
-	Popups                 PopupStack
-	hoverOwner, hoverLayer *Base
+	Popups     PopupStack
+	hoverLayer HoverLayer
 	contextAnimation
 	contextDamage
 	contextFrame
@@ -833,7 +833,7 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
 func (ctx *Context) HoverLayer() *Base {
-	return ctx.hoverLayer
+	return BaseOf(ctx.hoverLayer)
 }
 
 // DismissHover cancels the current hover overlay and reports a visible change.
@@ -852,8 +852,19 @@ func (ctx *Context) StartHover(immediate bool) {
 		return
 	}
 
-	if layer := BaseOf(provider.HoverOverlay(owner, immediate)); layer != nil {
-		ctx.hoverOwner, ctx.hoverLayer = owner, layer
+	layer := provider.HoverOverlay(owner, immediate)
+	n := BaseOf(layer)
+
+	if n == nil || n.Parent != nil || n.ctxRoot != nil {
+		return
+	}
+
+	ctx.hoverLayer = layer
+	n.Parent = owner
+	ctx.mountTree(n)
+
+	if n.Visible() {
+		layer.PlaceHover(CtxRenderer(ctx))
 	}
 }
 
@@ -1623,11 +1634,14 @@ func (ctx *Context) flushImageDamage() {
 	ctx.pending = ctx.pending[:0]
 }
 
-func (ctx *Context) forgetInput(subtree *Base) {
-	if ctx.hoverOwner.IsWithin(subtree) {
+func (ctx *Context) forgetHover(subtree *Base) {
+	if layer := ctx.HoverLayer(); layer != nil && layer.Parent.IsWithin(subtree) {
 		ctx.DismissHover()
 	}
+}
 
+func (ctx *Context) forgetInput(subtree *Base) {
+	ctx.forgetHover(subtree)
 	ctx.contextInput.forget(subtree)
 	ctx.Popups.forget(subtree)
 }
@@ -1879,6 +1893,7 @@ func (ctx *Context) frameNodes() []*Base {
 	}
 	walk(ctx.Root)
 	walk(ctx.Header())
+	walk(ctx.HoverLayer())
 
 	for _, popup := range ctx.Popups.items {
 		walk(popup)
@@ -2103,12 +2118,16 @@ func (ctx *Context) makeEvent(target *Base, x, y, mods int) input.Event {
 }
 
 func (ctx *Context) dropHover(popup bool) int {
-	layer := ctx.hoverLayer
+	layer := ctx.HoverLayer()
 	if layer == nil {
 		return 0
 	}
 
-	ctx.hoverOwner, ctx.hoverLayer = nil, nil
+	ctx.hoverLayer = nil
+	ctx.forget(layer)
+
+	layer.Parent = nil
+	ctx.stopTreeMotions(layer)
 
 	defer layer.Free()
 
@@ -3107,6 +3126,10 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 
 	for _, p := range ctx.Popups.items {
 		PopupPlace(p, w, h)
+	}
+
+	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() {
+		ctx.hoverLayer.PlaceHover(rd)
 	}
 
 	ctx.arrangeAll = false

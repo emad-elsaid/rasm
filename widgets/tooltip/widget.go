@@ -46,7 +46,7 @@ type Support struct {
 
 // TooltipText returns the readable text of the configured hint.
 func (s *Support) TooltipText() string {
-	if !s.HasHoverOverlay() {
+	if !available(s.content) {
 		return ""
 	}
 
@@ -63,7 +63,7 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 	next := rasm.BaseOf(content)
 	w := s.active
 
-	if next != s.content && next != nil && (next.Parent != nil || next.Ctx() != nil) {
+	if next != nil && !available(next) {
 		return
 	}
 
@@ -74,7 +74,7 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 	}
 
 	if next == nil {
-		w.owner.Ctx().DismissHover()
+		w.Ctx().DismissHover()
 
 		return
 	}
@@ -84,41 +84,51 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 	}
 }
 
-// HasHoverOverlay reports whether this widget has a hint to show.
+// HasHoverOverlay reports whether the hint is detached or already on this control.
 func (s *Support) HasHoverOverlay() bool {
-	if s.content == nil || s.content.Ctx() != nil {
-		return false
-	}
-
-	return s.content.Parent == nil || s.active != nil && s.content.Parent == &s.active.Base
+	return s.content != nil &&
+		(s.content.Parent == nil && s.content.Ctx() == nil || s.active != nil && s.content.Parent == &s.active.Base)
 }
 
 // HoverOverlay starts the delay unless the host requests immediate display.
-func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.Widget {
+func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.HoverLayer {
 	ctx := owner.Ctx()
-	if !s.HasHoverOverlay() || ctx == nil || !immediate && !ctx.Host.CanSchedule() {
+	if ctx == nil || !s.HasHoverOverlay() || !immediate && !ctx.Host.CanSchedule() {
 		return nil
 	}
 
 	w := New(nil)
 
-	w.owner, w.source = owner, s
-	s.active = w
-	w.SetLayoutVisible(false)
+	w.source = s
 
 	if immediate {
-		w.show()
-
-		if !w.Visible() {
-			w.Free()
-
+		if ctx.HoverTarget() != owner || !w.borrow() {
 			return nil
 		}
 	} else {
+		w.SetLayoutVisible(false)
+
 		w.timer = ctx.Host.After(500*time.Millisecond, w.show)
 	}
 
+	s.active = w
+
 	return w
+}
+
+// A shared hint remains readable while another control borrows it.
+func available(n *rasm.Base) bool {
+	if n == nil {
+		return false
+	}
+
+	if n.Parent == nil {
+		return n.Ctx() == nil
+	}
+
+	layer := rasm.As[*Tooltip](n.Parent)
+
+	return layer != nil && layer.borrowed == n
 }
 
 func description(n *rasm.Base) string {
@@ -197,7 +207,6 @@ func Visible(ctx *rasm.Context) bool {
 type Tooltip struct {
 	rasm.Base
 	source   *Support
-	owner    *rasm.Base
 	timer    rasm.Timer
 	borrowed *rasm.Base
 	retained bool
@@ -231,7 +240,7 @@ func (w *Tooltip) Destroy() {
 
 	w.release()
 
-	w.owner, w.source, w.timer = nil, nil, nil
+	w.source, w.timer = nil, nil
 }
 
 // Measure reserves the child's natural size and the hint padding.
@@ -244,10 +253,6 @@ func (w *Tooltip) Measure(rd *rasm.Renderer) (float32, float32) {
 	width, height := rasm.Natural(w.Kids[0], rd)
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
-
-	if w.owner != nil {
-		ctx = w.owner.Ctx()
-	}
 
 	if ctx != nil && ctx.WinW > 0 {
 		limit = min(limit, float32(ctx.WinW))
@@ -281,6 +286,45 @@ func (w *Tooltip) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPop()
 }
 
+// Hit makes standalone previews passive even when the content is a control.
+func (*Tooltip) Hit(_, _ int) *rasm.Base {
+	return nil
+}
+
+// PlaceHover updates the floating surface after its owner and content change.
+func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
+	ctx := w.Ctx()
+	if ctx == nil || w.borrowed == nil {
+		return
+	}
+
+	old := rasm.NodeRect(w)
+
+	if w.borrowed.W > 0 && !ctx.Reflowing() {
+		w.place(rd, maxWidth(rd), float32(w.borrowed.H)+rd.LineHeight()*1.28)
+		resetMeasurements(w.borrowed)
+	}
+
+	width, height := w.Measure(rd)
+	w.place(rd, width, height)
+
+	if w.borrowed.W > 0 {
+		resetMeasurements(w.borrowed)
+
+		if _, wrapped := w.Measure(rd); int(wrapped+0.5) != w.H {
+			w.place(rd, width, wrapped)
+		}
+	}
+
+	if now := rasm.NodeRect(w); now != old {
+		if !old.Empty() {
+			ctx.DirtyRect(old.Inset(-w.Reach))
+		}
+
+		ctx.DirtyRect(now.Inset(-w.Reach))
+	}
+}
+
 func (w *Tooltip) release() {
 	if w.borrowed != nil {
 		w.Remove(w.borrowed)
@@ -309,16 +353,12 @@ func (w *Tooltip) borrow() bool {
 }
 
 func (w *Tooltip) show() {
-	if w.owner == nil {
+	ctx := w.Ctx()
+	if ctx == nil {
 		return
 	}
 
-	ctx := w.owner.Ctx()
-	if ctx == nil || ctx.Grab != nil {
-		return
-	}
-
-	if ctx.HoverTarget() != w.owner || !w.borrow() {
+	if ctx.Grab != nil || ctx.HoverTarget() != w.Parent || !w.borrow() {
 		ctx.DismissHover()
 
 		return
@@ -330,32 +370,10 @@ func (w *Tooltip) show() {
 		w.timer = nil
 	}
 
-	if w.Visible() {
-		ctx.DirtyRect(rasm.NodeRect(w).Inset(-w.Reach))
-	}
-
-	rd := rasm.CtxRenderer(ctx)
-
 	w.SetLayoutVisible(true)
-	w.Stale()
-
-	// Reused content can still be wrapped to an earlier window size.
-	if w.borrowed.W > 0 {
-		w.place(ctx, maxWidth(rd), float32(w.borrowed.H)+rd.LineHeight()*1.28)
-		resetMeasurements(w.borrowed)
-	}
-
-	width, height := w.Measure(rd)
-	w.place(ctx, width, height)
-
-	// Detached children receive no frame callbacks to request remeasurement.
-	resetMeasurements(w.borrowed)
-
-	if _, wrapped := w.Measure(rd); int(wrapped+0.5) != w.H {
-		w.place(ctx, width, wrapped)
-	}
-
-	ctx.DirtyRect(rasm.NodeRect(w).Inset(-w.Reach))
+	w.Relayout()
+	w.PlaceHover(rasm.CtxRenderer(ctx))
+	w.Invalidate()
 }
 
 func maxWidth(rd *rasm.Renderer) float32 {
@@ -370,9 +388,9 @@ func resetMeasurements(n *rasm.Base) {
 	}
 }
 
-func (w *Tooltip) place(ctx *rasm.Context, width, height float32) {
-	r := bounds(ctx, w.owner, int(width+0.5), int(height+0.5))
-	rasm.Arrange(w, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rasm.CtxRenderer(ctx))
+func (w *Tooltip) place(rd *rasm.Renderer, width, height float32) {
+	r := bounds(w.Ctx(), w.Parent, int(width+0.5), int(height+0.5))
+	rasm.Arrange(w, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 }
 
 func bounds(ctx *rasm.Context, owner *rasm.Base, width, height int) image.Rectangle {

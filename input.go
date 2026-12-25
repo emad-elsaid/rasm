@@ -27,6 +27,10 @@ func deepest(n *Base, x, y int) *Base {
 		return nil
 	}
 
+	if _, passive := n.Widget.(HoverLayer); passive {
+		return n
+	}
+
 	for _, v := range slices.Backward(n.Kids) {
 		if f := deepest(v, x, y); f != nil {
 			return f

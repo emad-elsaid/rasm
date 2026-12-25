@@ -12,7 +12,8 @@ import (
 // Split allocates a row between two weighted panes.
 type Split struct {
 	flex.Flex
-	grip *divider.Divider
+	grip    *divider.Divider
+	pending *float32
 }
 
 // New gives the left pane the fraction of width specified by Factor.
@@ -23,7 +24,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 	}
 
 	w := &Split{}
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, DefaultItem: flex.Portion(1), Resolve: paneItem}
+	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, DefaultItem: flex.Portion(1), Resolve: w.paneItem}
 	children := []rasm.Widget{left, right}
 
 	if o.Resizable {
@@ -42,20 +43,10 @@ func New(left, right rasm.Widget, o Opt) *Split {
 
 	w.Init(w, layout, children)
 
-	if w.grip != nil {
-		w.SetItem(w.grip, flex.Item{})
-	}
-
 	w.Padding = o.Padding
 	w.SetSplit(initial)
 
 	return w
-}
-
-func paneItem(_ *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
-	item.Collapsed = item.Grow <= 0
-
-	return item
 }
 
 // WidgetInfo identifies the layout container.
@@ -77,32 +68,62 @@ func (w *Split) Divider() *divider.Divider {
 	return w.grip
 }
 
+// Detach preserves the ratio while a pane is being replaced.
+func (w *Split) Detach(child *rasm.Base) {
+	if w.grip != nil && child == &w.grip.Base {
+		w.grip = nil
+	} else if w.pending == nil {
+		w.pending = new(w.Factor())
+	}
+
+	w.Flex.Detach(child)
+}
+
+// SetItem applies an explicit layout rule after restoring the requested ratio.
+func (w *Split) SetItem(child rasm.Widget, item flex.Item) {
+	w.restore()
+	w.Flex.SetItem(child, item)
+}
+
+// Measure restores both pane weights before measuring a replacement.
+func (w *Split) Measure(rd *rasm.Renderer) (float32, float32) {
+	w.restore()
+
+	return w.Flex.Measure(rd)
+}
+
 // Arrange places the handle in the gap left by the two pane weights.
 func (w *Split) Arrange(rd *rasm.Renderer) {
+	w.restore()
 	w.Flex.Arrange(rd)
 
-	if w.grip == nil || len(w.Kids) != 3 {
+	if w.grip == nil {
 		return
 	}
 
-	left, right := w.Kids[0], w.Kids[2]
-	x := left.X + left.W
-	width := right.X - x
+	left, right := w.panes()
+	if right == nil || !left.Visible() || !right.Visible() {
+		rasm.Arrange(w.grip, 0, 0, 0, 0, rd)
 
-	if !left.Visible() || !right.Visible() {
-		width = 0
+		return
 	}
 
-	rasm.Arrange(w.grip, float32(x), float32(w.Y), float32(max(0, width)), float32(w.H), rd)
+	x := left.X + left.W
+	rasm.Arrange(w.grip, float32(x), float32(w.Y), float32(max(0, right.X-x)), float32(w.H), rd)
 }
 
 // Factor returns the first pane's share of the combined weights.
 func (w *Split) Factor() float32 {
-	if len(w.Kids) < 2 {
+	if w.pending != nil {
+		return *w.pending
+	}
+
+	a, b := w.panes()
+	if b == nil {
 		return 0
 	}
 
-	left, right := w.Item(w.Kids[0]).Grow, w.Item(w.Kids[len(w.Kids)-1]).Grow
+	left, right := w.Item(a).Grow, w.Item(b).Grow
 	if left+right <= 0 {
 		return 0
 	}
@@ -110,24 +131,72 @@ func (w *Split) Factor() float32 {
 	return left / (left + right)
 }
 
-// SetSplit sets the fraction allocated to the first child.
+// SetSplit sets the fraction allocated to the first pane.
 func (w *Split) SetSplit(f float32) {
 	f = min(1, max(0, f))
-	if len(w.Kids) > 0 {
-		w.SetItem(w.Kids[0], flex.Portion(f))
-	}
 
-	if len(w.Kids) > 1 {
-		w.SetItem(w.Kids[len(w.Kids)-1], flex.Portion(1-f))
-	}
-}
+	left, right := w.panes()
 
-func (w *Split) resize(start float32, dx int, units float32) {
-	if !w.Enabled() || len(w.Kids) != 3 {
+	if right == nil {
+		w.pending = new(f)
+
 		return
 	}
 
-	width := float32(max(1, w.Kids[0].W+w.Kids[2].W))
+	w.pending = nil
+	w.Flex.SetItem(left, flex.Portion(f))
+	w.Flex.SetItem(right, flex.Portion(1-f))
+}
+
+func (w *Split) restore() {
+	if w.pending == nil {
+		return
+	}
+
+	if _, right := w.panes(); right != nil {
+		w.SetSplit(*w.pending)
+	}
+}
+
+func (w *Split) paneItem(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
+	if w.grip != nil && child == &w.grip.Base {
+		return flex.Item{Collapsed: true}
+	}
+
+	if w.pending != nil {
+		item.Grow = 1
+	}
+
+	item.Collapsed = item.Grow <= 0
+
+	return item
+}
+
+func (w *Split) panes() (*rasm.Base, *rasm.Base) {
+	var left *rasm.Base
+
+	for _, child := range w.Kids {
+		if w.grip != nil && child == &w.grip.Base {
+			continue
+		}
+
+		if left != nil {
+			return left, child
+		}
+
+		left = child
+	}
+
+	return left, nil
+}
+
+func (w *Split) resize(start float32, dx int, units float32) {
+	left, right := w.panes()
+	if !w.Enabled() || right == nil {
+		return
+	}
+
+	width := float32(max(1, left.W+right.W))
 	minimum := min(0.5, max(1, units*float32(rasm.RendererOf(w).Unit()))/width)
 	low, high := min(start, minimum), max(start, 1-minimum)
 	w.SetSplit(max(low, min(high, start+float32(dx)/width)))

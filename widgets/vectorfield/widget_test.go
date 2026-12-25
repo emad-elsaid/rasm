@@ -5,6 +5,7 @@ package vectorfield
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
@@ -35,6 +36,36 @@ func TestNew(t *testing.T) {
 	s.Frame()
 	require.Equal(t, 4, x.Y-title.Y-title.H)
 	require.Equal(t, x.Y+x.H, y.Y)
+}
+
+func TestVectorField_SetTooltip(t *testing.T) {
+	w := New("", []float64{1, 2, 3}, Opt{Tooltip: tooltip.Text("Original")})
+	s := coretest.New(w, 400, 300)
+
+	defer s.Close()
+
+	s.Motion(2, 2, 0)
+	s.Advance(time.Second)
+	require.True(t, tooltip.Visible(s.Ctx))
+
+	for _, field := range w.fields {
+		require.Equal(t, "Original", field.AccessibleDescription())
+	}
+
+	w.SetTooltip(tooltip.Text("Updated"))
+
+	for _, field := range w.fields {
+		require.Equal(t, "Updated", field.TooltipText())
+	}
+
+	s.Ctx.DismissHover()
+
+	for _, field := range w.fields {
+		s.Motion(field.X+2, field.Y+2, 0)
+		s.Advance(time.Second)
+		require.True(t, tooltip.Visible(s.Ctx))
+		require.Equal(t, "Updated", tooltip.Of(field))
+	}
 }
 
 func TestVectorField_Values(t *testing.T) {

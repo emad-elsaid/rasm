@@ -7,14 +7,19 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -22,7 +27,96 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTooltip_Hit(t *testing.T) {
+	t.Run("Wheel skips preview fields", func(t *testing.T) {
+		body := number.New("Value", 1, number.Opt{})
+		s := coretest.New(tooltip.New(body), 240, 120)
+
+		defer s.Close()
+
+		s.Wheel(body.X+4, body.Y+4, 1, input.Ctrl)
+		require.InDelta(t, 1, body.Value, 0)
+	})
+	t.Run("Tab skips preview fields", func(t *testing.T) {
+		first := text.New("First", "", text.Opt{})
+		last := text.New("Last", "", text.Opt{})
+		preview := tooltip.New(text.New("Preview", "", text.Opt{}))
+		s := coretest.New(column.New(column.Opt{}, first, preview, last), 300, 200)
+
+		defer s.Close()
+
+		s.Click(5, 5, 0)
+		require.Same(t, &first.Base, s.Focus())
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+	})
+
+	clicks := 0
+	body := button.New("Preview", button.Opt{OnClick: func() { clicks++ }})
+	s := coretest.New(tooltip.New(body), 240, 120)
+
+	defer s.Close()
+
+	s.Click(body.X+4, body.Y+4, 0)
+	s.Motion(body.X+4, body.Y+4, 0)
+	s.Key("", "Return", 0)
+	require.Zero(t, clicks)
+	require.Nil(t, s.Ctx.HitAt(body.X+4, body.Y+4))
+}
+
 func TestSupport_HoverOverlay(t *testing.T) {
+	t.Run("Window image codecs", func(t *testing.T) {
+		const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="50" viewBox="0 0 80 50"><rect width="80" height="50" fill="#ff0000"/></svg>`
+
+		body := widgetimage.New("icon.svg", widgetimage.Opt{FS: fstest.MapFS{"icon.svg": {Data: []byte(icon)}}})
+		s := coretest.New(button.New("Help", button.Opt{Tooltip: body}), 400, 300)
+
+		defer s.Close()
+
+		cache := rasm.NewImageCache(svg.Decoder())
+
+		defer cache.Exit()
+
+		s.Ctx.SetImageCache(cache)
+		s.Motion(10, 10, 0)
+		s.Advance(time.Second)
+
+		frame := s.Frame()
+		require.Equal(t, uint32(0xff0000), coretest.Pixel(frame, body.X+body.W/2, body.Y+body.H/2)&0xffffff)
+		require.Same(t, s.Ctx, body.Ctx())
+		s.Ctx.DismissHover()
+		require.Nil(t, body.Ctx())
+	})
+	t.Run("Visible content relayout", func(t *testing.T) {
+		body := label.New("Hi", label.Opt{})
+		b := button.New("Save", button.Opt{Tooltip: body})
+		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+
+		defer s.Close()
+
+		s.Motion(10, 10, 0)
+		tooltip.Show(s.Ctx)
+
+		frame := s.Frame()
+		before := tooltip.Rect(s.Ctx)
+
+		body.SetText("A much longer label")
+		require.True(t, s.Ctx.NeedsRender())
+
+		_, err := s.Ctx.Render(frame, 400, 300, false)
+		require.NoError(t, err)
+		require.Greater(t, tooltip.Rect(s.Ctx).Dx(), before.Dx())
+		require.True(t, slices.Equal(frame.Pixels(), s.Frame().Pixels()))
+		body.SetText("Hi")
+
+		_, err = s.Ctx.Render(frame, 400, 300, false)
+		require.NoError(t, err)
+		require.Equal(t, before, tooltip.Rect(s.Ctx))
+		require.True(t, slices.Equal(frame.Pixels(), s.Frame().Pixels()))
+		s.Resize(50, 70)
+		require.True(t, tooltip.Rect(s.Ctx).In(image.Rect(0, 0, 50, 70)))
+	})
+
 	t.Run("Content mounted after assignment stays in its tree", func(t *testing.T) {
 		content := label.New("Other", label.Opt{})
 		owner := button.New("Save", button.Opt{Tooltip: content})
