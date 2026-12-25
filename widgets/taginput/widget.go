@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -41,7 +43,7 @@ func New(tags []string, o Opt) *TagInput {
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 
 	add := button.New("", button.Opt{
-		Tooltip: "Add tag", Disabled: o.Disabled,
+		Tooltip: tooltip.Text("Add tag"), Disabled: o.Disabled,
 		Icon: icons.Add(), OnClick: w.submit,
 	})
 	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
@@ -103,7 +105,7 @@ func (w *TagInput) AddTag(tag string) bool {
 	}
 
 	chip := button.New(tag, button.Opt{
-		Tooltip: "Remove " + tag, Disabled: !w.Enabled(),
+		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
 		Icon: icons.X(), OnClick: func() {
 			if w.Enabled() {
 				w.RemoveTag(tag)

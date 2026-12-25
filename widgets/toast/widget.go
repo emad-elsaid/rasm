@@ -6,6 +6,8 @@ package toast
 import (
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -43,7 +45,7 @@ func New(message string, o Opt) *Toast {
 	}
 
 	w.closeButton = button.New("", button.Opt{
-		Tooltip: "Dismiss notification", Disabled: o.Disabled,
+		Tooltip: tooltip.Text("Dismiss notification"), Disabled: o.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 

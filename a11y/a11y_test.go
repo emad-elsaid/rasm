@@ -9,6 +9,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	engine "github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm"
@@ -136,16 +138,16 @@ func TestTree(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
 
-		save := button.New("Save", button.Opt{Tooltip: "Write changes"})
+		save := button.New("Save", button.Opt{Tooltip: tooltip.Text("Write changes")})
 		root.Add(save)
-		root.Add(button.New("", button.Opt{Tooltip: "Close"}))
+		root.Add(button.New("", button.Opt{Tooltip: tooltip.Text("Close")}))
 		ctx.Layout()
 
 		nodes, _ := Tree(ctx, "Window")
 		require.Equal(t, "Write changes", a11yByName(t, nodes, "Save").Description)
 		require.Empty(t, a11yByName(t, nodes, "Close").Description)
 
-		save.SetTooltip("")
+		save.SetTooltip(nil)
 
 		nodes, _ = Tree(ctx, "Window")
 		require.Empty(t, a11yByName(t, nodes, "Save").Description)

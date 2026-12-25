@@ -13,7 +13,7 @@ import (
 // Opt configures scene rendering, device cleanup and optional interaction callbacks.
 type Opt struct {
 	rasm.Opt
-	Tooltip  string
+	Tooltip  rasm.Widget
 	Render   gpu.RenderFunc
 	Close    func(gpu.Device) // Detach scene resources and retire them via Device.Retire.
 	Fallback func(*rasm.Renderer, image.Rectangle, error)

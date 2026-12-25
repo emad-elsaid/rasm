@@ -12,6 +12,8 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
@@ -117,7 +119,7 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("LabelAndTextMapping", func(t *testing.T) {
 		col := rasm.Color{1, 0.5, 0.25, 1}
 		n := label.New("Hi", label.Opt{
-			Tooltip: "d",
+			Tooltip: tooltip.Text("d"),
 			Icon:    icons.Checkmark(),
 			Align:   rasm.AlignCenter,
 			Color:   &col,

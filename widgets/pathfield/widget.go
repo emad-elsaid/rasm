@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // PathField pairs an editable path with a file or directory picker.
@@ -27,7 +28,7 @@ func New(label, value string, o Opt) *PathField {
 		OnChange: o.OnChange,
 	})
 	button := button.New("", button.Opt{
-		Icon: icons.FileFolder(), Tooltip: "Open the file browser",
+		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 

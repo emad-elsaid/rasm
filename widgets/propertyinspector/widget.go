@@ -6,6 +6,8 @@ package propertyinspector
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -93,7 +95,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			},
 		})
 		r.key = decorator.New(f.Keyed, decorator.Opt{
-			Tooltip: "Toggle keyframe",
+			Tooltip: tooltip.Text("Toggle keyframe"),
 			OnChange: func(on bool) {
 				f.Keyed = on
 

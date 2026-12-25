@@ -14,7 +14,7 @@ An inline row of joined buttons for choosing one enum item.
 | `Vertical` | `bool` | Stacks the choices vertically. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

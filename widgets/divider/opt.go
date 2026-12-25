@@ -7,7 +7,7 @@ import "github.com/emad-elsaid/rasm"
 // Opt configures a draggable vertical divider.
 type Opt struct {
 	rasm.Opt
-	Tooltip string
+	Tooltip rasm.Widget
 	OnPress func()
 	OnDrag  func(dx int) // Horizontal travel in pixels from the press; zero on cancellation.
 	OnReset func()

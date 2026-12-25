@@ -9,7 +9,7 @@ import (
 // Opt configures Scrollbar.
 type Opt struct {
 	rasm.Opt
-	Tooltip     string
+	Tooltip     rasm.Widget
 	Horizontal  bool
 	First, Last float64 // first and last visible fractions; 0 keeps the default
 }

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
@@ -22,7 +24,7 @@ func TestNew(t *testing.T) {
 
 	title := w.Kids[0]
 	x, y := w.fields[0], w.fields[1]
-	w.SetTooltip("Position")
+	w.SetTooltip(tooltip.Text("Position"))
 	require.Equal(t, "Position", x.TooltipText())
 	require.Equal(t, "Position", y.TooltipText())
 	require.Equal(t, 2, x.Y-title.Y-title.H)

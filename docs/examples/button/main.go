@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 func main() {
@@ -19,7 +20,7 @@ func main() {
 	// #region button
 	node := button.New("Run", button.Opt{
 		Icon:    icons.Play(),
-		Tooltip: "Run the current task",
+		Tooltip: tooltip.Text("Run the current task"),
 	})
 	// #endregion button
 	example.Show("button", 440, 100, node)

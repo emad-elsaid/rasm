@@ -13,7 +13,7 @@ A menu button for choosing one item from a list.
 | `Icons` | `[]icons.Icon` | Optional icons in the same order as `items`. Use `icons.Icon{}` to omit an item's icon. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

@@ -6,6 +6,8 @@ package curvemapping
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -76,7 +78,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	}
 
 	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack(), Tooltip: "Reset the curve",
+		Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve"),
 	})
 	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, first, reset)
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}

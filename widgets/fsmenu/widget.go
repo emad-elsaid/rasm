@@ -103,7 +103,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 			}
 
 			b = button.New(pl.Label, button.Opt{
-				Icon: pl.Icon, Tooltip: pl.Path, PassEnter: true,
+				Icon: pl.Icon, Tooltip: tooltip.Text(pl.Path), PassEnter: true,
 				OnClick: func() { w.navigate(i, pl.Path) },
 			})
 

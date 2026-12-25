@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
@@ -47,7 +49,7 @@ func (d *document) refresh() {
 		name = string(r[:13]) + "…" + string(r[len(r)-10:])
 	}
 
-	d.pane.title.SetTooltip(d.path)
+	d.pane.title.SetTooltip(tooltip.Text(d.path))
 
 	if d.dirty() {
 		name = "* " + name

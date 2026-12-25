@@ -327,7 +327,7 @@ func TestBind(t *testing.T) {
 		var gotVec []float64
 
 		vf := vectorfield.New("Location", vec, vectorfield.Opt{
-			Tooltip: "axis", Disabled: true, Hidden: true,
+			Tooltip: tooltip.Text("axis"), Disabled: true, Hidden: true,
 			Axes:     "XY",
 			Default:  new(9.0),
 			OnChange: func(v []float64) { gotVec = v },

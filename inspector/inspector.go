@@ -98,7 +98,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
 		Icon:     icons.Eyedropper(),
-		Tooltip:  "Select a widget in the application (Ctrl+Shift+C)",
+		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
@@ -581,7 +581,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 	panes := split.New(left, i.properties(), split.Opt{
 		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
 	})
-	panes.Divider().SetTooltip("Drag to resize · Double-click to reset")
+	panes.Divider().SetTooltip(tooltip.Text("Drag to resize · Double-click to reset"))
 
 	return panes
 }
@@ -1765,7 +1765,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p.chart = viewport.New(viewport.Opt{OnPress: p.pressChart, Fallback: p.drawChart})
 
 	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
-	p.chart.SetTooltip("Click a bar to locate its frame in the table")
+	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
 	p.summary = label.New("", label.Opt{Bold: true})
 	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, OnChange: func(index int) {

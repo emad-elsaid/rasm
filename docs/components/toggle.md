@@ -13,7 +13,7 @@ A button that stays pressed while its value is on.
 | `Flat` | `bool` | Remove the emboss. |
 | `Default` | `*bool` | Reset value. Use `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the node. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 

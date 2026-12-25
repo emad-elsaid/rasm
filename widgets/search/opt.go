@@ -10,7 +10,7 @@ import (
 // Opt configures a live search field.
 type Opt struct {
 	rasm.Opt
-	Tooltip     string
+	Tooltip     rasm.Widget
 	Placeholder string
 	Icon        icons.Icon
 	OnChange    func(string)

@@ -11,7 +11,7 @@ A field that captures a key binding after activation.
 | `opt` | `hotkey.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `OnChange` | `func(string)` | Called when the binding changes. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

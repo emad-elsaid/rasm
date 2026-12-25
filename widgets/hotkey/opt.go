@@ -9,7 +9,7 @@ import (
 // Opt configures a shortcut capture field.
 type Opt struct {
 	rasm.Opt
-	Tooltip     string
+	Tooltip     rasm.Widget
 	Placeholder string
 	OnChange    func(string)
 }

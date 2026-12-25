@@ -10,7 +10,7 @@ An option box that stores an on/off value.
 | `value` | `bool` | Initial checked state. |
 | `Default` | `*bool` | Reset value. Pass `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 

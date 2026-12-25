@@ -10,6 +10,6 @@ import (
 // Opt configures the Menubutton.
 type Opt struct {
 	rasm.Opt
-	Tooltip string
+	Tooltip rasm.Widget
 	Icon    icons.Icon
 }

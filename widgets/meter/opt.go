@@ -9,7 +9,7 @@ import (
 // Opt configures Meter.
 type Opt struct {
 	rasm.Opt
-	Tooltip            string
+	Tooltip            rasm.Widget
 	Min, Max           *float64
 	Low, High, Optimum *float64
 }

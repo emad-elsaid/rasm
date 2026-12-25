@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
@@ -62,7 +64,7 @@ type elements struct {
 }
 
 func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{Icon: icon, Tooltip: desc, Flat: true, OnClick: click})
+	return button.New("", button.Opt{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click})
 }
 
 func shortcut(title, key string) rasm.Widget {

@@ -74,10 +74,10 @@ func New(title string, value []float64, o Opt) *VectorField {
 	return w
 }
 
-// SetTooltip updates the hover text on every axis.
-func (w *VectorField) SetTooltip(text string) {
+// SetTooltip updates the hint on every axis.
+func (w *VectorField) SetTooltip(content rasm.Widget) {
 	for _, field := range w.fields {
-		field.SetTooltip(text)
+		field.SetTooltip(content)
 	}
 }
 

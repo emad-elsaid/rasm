@@ -20,7 +20,7 @@ import (
 
 func TestNew(t *testing.T) {
 	t.Run("Hover text without pointer capture", func(t *testing.T) {
-		n := New("FPS", Opt{Tooltip: "Frames per second"})
+		n := New("FPS", Opt{Tooltip: tooltip.Text("Frames per second")})
 		s := coretest.New(n, 240, 100)
 
 		defer s.Close()
@@ -29,7 +29,7 @@ func TestNew(t *testing.T) {
 		s.Advance(time.Second)
 		require.True(t, tooltip.Visible(s.Ctx))
 		require.Nil(t, s.Ctx.HitAt(20, 10))
-		n.SetTooltip("")
+		n.SetTooltip(nil)
 		require.False(t, tooltip.Visible(s.Ctx))
 	})
 }

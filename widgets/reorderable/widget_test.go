@@ -21,7 +21,7 @@ import (
 )
 
 func TestNew(t *testing.T) {
-	row := label.New("A", label.Opt{Tooltip: "Row A"})
+	row := label.New("A", label.Opt{Tooltip: tooltip.Text("Row A")})
 	w := New(Opt{}, row)
 	s := coretest.New(w, 240, 100)
 
@@ -31,7 +31,7 @@ func TestNew(t *testing.T) {
 	s.Advance(time.Second)
 	require.Same(t, &w.Base, s.Ctx.Hover)
 	require.True(t, tooltip.Visible(s.Ctx))
-	row.SetTooltip("")
+	row.SetTooltip(nil)
 	require.False(t, tooltip.Visible(s.Ctx))
 }
 

@@ -10,7 +10,7 @@ interval as fractions of the content.
 | `Horizontal` | `bool` | Use horizontal instead of vertical orientation. |
 | `First` | `float64` | Start fraction of the visible interval. |
 | `Last` | `float64` | End fraction of the visible interval. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

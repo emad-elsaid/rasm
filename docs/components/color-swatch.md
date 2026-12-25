@@ -12,7 +12,7 @@ Click the swatch to open a color picker and adjust the color and opacity.
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(rasm.Color)` | Called when the color changes. |
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

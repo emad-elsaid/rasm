@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
@@ -282,7 +283,10 @@ func (p *ColorPicker) addFields() {
 
 	p.Hex.OnChange = p.hexChanged
 
-	p.Dropper = button.New("", button.Opt{Icon: icons.Eyedropper(), Tooltip: "Sample a color from the window"})
+	p.Dropper = button.New(
+		"",
+		button.Opt{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")},
+	)
 	p.Add(p.Dropper)
 
 	p.Dropper.OnClick = p.sample

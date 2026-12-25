@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
@@ -27,7 +29,7 @@ func TestBadge_Draw(t *testing.T) {
 		accent := rasm.Color{0.18, 0.55, 0.32, 1}
 		textColor := rasm.Color{0.9, 0.9, 0.85, 1}
 		b := badge.New("ready", badge.Opt{
-			Tooltip:   "last build",
+			Tooltip:   tooltip.Text("last build"),
 			Color:     &accent,
 			TextColor: &textColor,
 		})

@@ -1,9 +1,14 @@
 # Tooltip
 
-Give a control a `Tooltip` to show a hint after half a second. Hover over the [Run button](/components/button) to try it.
-Call `SetTooltip("")` to remove the hint.
+Set `Tooltip` to a widget to show it after half a second. Use `tooltip.Text("Save")` for a simple hint. A newline separates the heading from muted details.
 
-Use `tooltip.New` to preview a hint in a layout. Start a new line to show a shortcut or other detail in a lighter shade.
+Hover over **Save** to see a column with an icon, a bold label, and a shortcut.
 
 ::: example tooltip
 :::
+
+Call `node.SetTooltip(tooltip.Text("Save again"))` to replace the hint or `node.SetTooltip(nil)` to remove it.
+Use `tooltip.New(content)` to preview a hint in a layout.
+
+Give each hint a detached widget. The control borrows it while the hint is visible and returns it on dismissal. The caller owns its resources.
+Tooltips pass pointer input through to the underlying controls. Use a [popover](/components/popover) for interactive content.

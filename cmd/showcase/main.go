@@ -159,7 +159,7 @@ func (d *demo) refreshRender() {
 
 	d.shownText, d.shownTitle = text, detail
 	d.render.SetText(text)
-	d.render.SetTooltip(detail)
+	d.render.SetTooltip(tooltip.Text(detail))
 }
 
 // watchRender samples presented frames and tracks renderer fallback.
@@ -293,7 +293,7 @@ func (d *demo) showInspector() {
 func (d *demo) inspectorButton(text string) *button.Button {
 	return button.New(text, button.Opt{
 		Disabled: d.tools == nil,
-		Tooltip:  "Inspect this window (Ctrl+Shift+I)", OnClick: d.showInspector,
+		Tooltip:  tooltip.Text("Inspect this window (Ctrl+Shift+I)"), OnClick: d.showInspector,
 	})
 }
 
@@ -311,7 +311,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	}
 
 	theme := enum.New("", []string{"Dark", "Light"}, initial, enum.Opt{
-		Tooltip: "Switch this context's theme",
+		Tooltip: tooltip.Text("Switch this context's theme"),
 		OnChange: func(v string) {
 			name := strings.ToLower(strings.TrimSpace(v))
 			if d.app.Ctx.SetTheme(name) {
@@ -324,7 +324,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
 
 	motion := checkbox.New("Transitions", d.app.Ctx.AnimationsEnabled(), checkbox.Opt{
-		Tooltip: "Enable new layout transitions; running loops and color animations continue",
+		Tooltip: tooltip.Text("Enable new layout transitions; running loops and color animations continue"),
 		OnChange: func(on bool) {
 			d.app.Ctx.SetAnimations(on)
 			d.flashf("transitions → %v", on)
@@ -332,12 +332,12 @@ func (d *demo) buildHeader() rasm.Widget {
 	})
 
 	d.vsync = checkbox.New("VSync", true, checkbox.Opt{
-		Tooltip:  "Pace animation frames with the display where supported",
+		Tooltip:  tooltip.Text("Pace animation frames with the display where supported"),
 		OnChange: d.setVSync,
 	})
 	d.fps = label.New("— FPS", label.Opt{
 		Align: rasm.AlignRight, Bold: true,
-		Tooltip: "Frames presented per second · idle when no continuous redraw is needed",
+		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
 	return row.New(row.Opt{Items: []flex.Item{{}, {}, flex.Portion(6), {}}, Spacing: new(8)},
@@ -405,7 +405,7 @@ func run() error {
 	if *dumpTabs != "" || *dump != "" {
 		// the dump rasterizes on the CPU, whatever the host would pick
 		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
-		d.render.SetTooltip("headless raster dump")
+		d.render.SetTooltip(tooltip.Text("headless raster dump"))
 	}
 
 	if *dumpTabs != "" {
@@ -821,7 +821,7 @@ func (d *demo) overviewPage() rasm.Widget {
 		index := i
 
 		nav = append(nav, button.New(d.pages[i], button.Opt{
-			Tooltip: "Open the " + d.pages[i] + " tab",
+			Tooltip: tooltip.Text("Open the " + d.pages[i] + " tab"),
 			OnClick: func() { d.goTab(index) },
 		}))
 	}
@@ -870,9 +870,9 @@ func (d *demo) buttonsPage() rasm.Widget {
 			button.New("Fixed", button.Opt{}),
 		),
 		drow(
-			button.New("", button.Opt{Icon: icons.TriaRight(), Flat: true, Tooltip: "Flat icon button"}),
-			button.New("", button.Opt{Icon: icons.TriaLeft(), Tooltip: "Embossed icon button"}),
-			button.New("", button.Opt{Icon: icons.Question(), Flat: true, Tooltip: "Another icon only"}),
+			button.New("", button.Opt{Icon: icons.TriaRight(), Flat: true, Tooltip: tooltip.Text("Flat icon button")}),
+			button.New("", button.Opt{Icon: icons.TriaLeft(), Tooltip: tooltip.Text("Embossed icon button")}),
+			button.New("", button.Opt{Icon: icons.Question(), Flat: true, Tooltip: tooltip.Text("Another icon only")}),
 		),
 	)
 
@@ -880,10 +880,13 @@ func (d *demo) buttonsPage() rasm.Widget {
 
 	tips := section("Tooltips", "Hover over a control to see its tooltip.",
 		fixedRow(
-			button.New("Hover me", button.Opt{Tooltip: "A tooltip from button.Opt.Tooltip"}),
-			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: "Icons and text can be combined"}),
-			checkbox.New("Toggle me", false, checkbox.Opt{Tooltip: "Booleans take tooltips too"}),
-			tooltip.New("Save changes\nCtrl+S"),
+			button.New("Hover me", button.Opt{Tooltip: tooltip.Text("A tooltip from button.Opt.Tooltip")}),
+			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: column.New(column.Opt{},
+				label.New("Save document", label.Opt{Bold: true, Icon: icons.Info()}),
+				label.New("Ctrl+S", label.Opt{Muted: true}),
+			)}),
+			checkbox.New("Toggle me", false, checkbox.Opt{Tooltip: tooltip.Text("Booleans take tooltips too")}),
+			tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
 		),
 	)
 
@@ -1069,7 +1072,7 @@ func (d *demo) choicesPage() rasm.Widget {
 			}),
 			dropdown.New("Icon only", items, "Light", dropdown.Opt{
 				IconOnly: true,
-				Icons:    marks, Tooltip: "Icon-only dropdown",
+				Icons:    marks, Tooltip: tooltip.Text("Icon-only dropdown"),
 			}),
 		),
 		drow(

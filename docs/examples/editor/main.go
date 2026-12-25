@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/icons"
@@ -141,7 +143,7 @@ func (e *editor) warn(msg string, quit bool) {
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{
 		Icon: icon, Flat: true,
-		Tooltip: desc, OnClick: click,
+		Tooltip: tooltip.Text(desc), OnClick: click,
 	})
 }
 
