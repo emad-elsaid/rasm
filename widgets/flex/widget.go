@@ -16,6 +16,7 @@ import (
 type Flex struct {
 	rasm.Base
 	Layout
+	growing map[*rasm.Base]bool
 }
 
 // Layout runs Flex on the direct children of a widget. Keep it in a private
@@ -138,26 +139,54 @@ func (f *Flex) ChildState(c *rasm.Base) int {
 	return 0
 }
 
-// PropGrow animates an attached child's growth factor.
-const PropGrow = 1<<30 + 1
+type growthKey [2]*rasm.Base
 
-// ChildValue reads a child animation track.
-func (f *Flex) ChildValue(c *rasm.Base, prop int) (float32, bool) {
-	return f.rules(c).Grow, prop == PropGrow && c.Parent == &f.Base
-}
+// AnimateGrow binds a numeric preset to a direct child's growth until detach.
+func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
+	c := rasm.BaseOf(w)
+	if c == nil || c.Parent != &f.Base || c.Detaching() {
+		return
+	}
 
-// SetChildValue updates growth without changing other item settings.
-func (f *Flex) SetChildValue(c *rasm.Base, prop int, value float32) {
-	if prop == PropGrow {
+	if f.growing == nil {
+		f.growing = make(map[*rasm.Base]bool)
+	}
+
+	f.growing[c] = true
+
+	set := func(grow float32) {
+		if c.Parent != &f.Base {
+			return
+		}
+
 		item := f.rules(c)
 
-		item.Grow = value
-		f.SetItem(c, item)
+		item.Grow = grow
+		f.storeItem(c, item)
 	}
+	get := func() float32 { return f.rules(c).Grow }
+	preset.Bind(get, set).Key(growthKey{&f.Base, c}).Play(c.AnimationPlayer()).Release()
+}
+
+// Detach cancels growth before the child changes clocks.
+func (f *Flex) Detach(child *rasm.Base) {
+	if !f.growing[child] {
+		return
+	}
+
+	delete(f.growing, child)
+	child.AnimationPlayer().CancelKey(growthKey{&f.Base, child})
 }
 
 // Destroy releases references when the tree is freed without detach callbacks.
 func (f *Flex) Destroy() {
+	for c := range f.growing {
+		if c.Retained {
+			f.Detach(c)
+		}
+	}
+
+	f.growing = nil
 	f.resolveItem = nil
 	f.items = nil
 	f.boxes = nil
@@ -176,12 +205,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 		return
 	}
 
-	if f.items == nil {
-		f.items = make(map[*rasm.Base]Item)
-	}
-
-	f.items[c] = cloneItem(item)
-	f.owner.Relayout()
+	f.storeItem(c, cloneItem(item))
 }
 
 // Item returns a copy of the child's layout rules.
@@ -192,11 +216,6 @@ func (f *Layout) Item(w rasm.Widget) Item {
 	}
 
 	return cloneItem(f.rules(c))
-}
-
-// Detach stops parent-owned animation before the child changes clocks.
-func (f *Flex) Detach(child *rasm.Base) {
-	anim.KillTarget(child, PropGrow)
 }
 
 // Detached releases layout state when a child leaves the container.
@@ -243,6 +262,15 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 
 	f.placeLines(rd, a, cross)
+}
+
+func (f *Layout) storeItem(c *rasm.Base, item Item) {
+	if f.items == nil {
+		f.items = make(map[*rasm.Base]Item)
+	}
+
+	f.items[c] = item
+	f.owner.Relayout()
 }
 
 func (f *Flex) flexAxis() (bool, bool) {

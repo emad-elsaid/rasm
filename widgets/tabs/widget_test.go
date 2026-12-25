@@ -58,11 +58,14 @@ func TestTabs_Arrange(t *testing.T) {
 
 		defer s.Close()
 
-		rasm.Opt{
-			Initial:    map[int]any{anim.PropHeight: 1},
-			Animate:    map[int]any{anim.PropHeight: 2},
-			Transition: map[string]any{"duration": time.Second, "ease": "linear", "repeat": -1},
-		}.Apply(child)
+		anim.Setter(child.SetHeight).
+			From(1).
+			To(2).
+			Duration(time.Second).
+			Ease(anim.Linear).
+			Repeat(-1).
+			Play(child.AnimationPlayer()).
+			Release()
 		s.Frame()
 		require.False(t, s.Ctx.Animating())
 
@@ -73,8 +76,7 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Ctx.Playback.Tick(0)
 		s.Ctx.Playback.Tick(100 * time.Millisecond)
 
-		height, _, _ := child.AnimationValue(anim.PropHeight)
-		require.InDelta(t, 1.1, height[0], 1e-5)
+		require.InDelta(t, 1.1, child.HeightUnits, 1e-5)
 
 		s.Click(5, 5, 0)
 		s.Frame()
@@ -84,12 +86,10 @@ func TestTabs_Arrange(t *testing.T) {
 		require.True(t, s.Ctx.Animating())
 		s.Ctx.Playback.Tick(400 * time.Millisecond)
 
-		height, _, _ = child.AnimationValue(anim.PropHeight)
-		require.InDelta(t, 1.1, height[0], 1e-5)
+		require.InDelta(t, 1.1, child.HeightUnits, 1e-5)
 		s.Ctx.Playback.Tick(500 * time.Millisecond)
 
-		height, _, _ = child.AnimationValue(anim.PropHeight)
-		require.InDelta(t, 1.2, height[0], 1e-5)
+		require.InDelta(t, 1.2, child.HeightUnits, 1e-5)
 	})
 
 	t.Run("TabsSelectAndPages", func(t *testing.T) {

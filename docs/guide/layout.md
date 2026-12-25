@@ -54,7 +54,8 @@ row.New(row.Opt{
 ```
 
 `flex.Portion(n)` sets `Grow` to `n` and `Basis` to zero. To animate
-growth, use `flex.PropGrow` on the child after adding it to the container.
+growth, call `parent.AnimateGrow(child, anim.New[float32]().To(4))`.
+The animation starts at the current growth factor and stops when the child leaves the container.
 
 ## Panels and navigation
 

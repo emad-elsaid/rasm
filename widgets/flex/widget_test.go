@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
@@ -195,6 +196,139 @@ func TestLayout_Measure(t *testing.T) {
 }
 
 func TestLayout_Detached(t *testing.T) {
+	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
+		c, dst, popup := child(), child(), child()
+		src := New(Opt{}, c)
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		ctx.Popups.Open(popup, c, nil)
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			src.AnimateGrow(c, anim.New[float32]().From(2).To(4).Duration(time.Second).Ease(anim.Linear))
+		}
+		anim.Setter(popup.SetHeight).To(3).Options(v).Play(popup.AnimationPlayer()).Release()
+		ctx.Playback.Tick(0)
+		require.True(t, dst.Add(c))
+		require.Zero(t, ctx.Popups.Len())
+
+		require.True(t, src.Add(c))
+		src.SetItem(c, Portion(1))
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Second / 2)
+		require.InDelta(t, 1, src.Item(c).Grow, 0)
+		src.AnimateGrow(c, anim.New[float32]().To(5).Duration(0))
+		require.InDelta(t, 5, src.Item(c).Grow, 0)
+	})
+
+	t.Run("CompletedGrowthCannotRestartAfterReparent", func(t *testing.T) {
+		c := child()
+		src, dst := New(Opt{}, c), New(Opt{})
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		var saved *anim.Motion
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionComplete
+
+		v.On = func(m *anim.Motion, _ int) {
+			m.Retain()
+
+			saved = m
+		}
+		src.AnimateGrow(c, anim.New[float32]().Options(v).From(2).To(4).Ease(anim.Linear))
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Second / 2)
+		require.NotNil(t, saved)
+
+		defer saved.Release()
+
+		dst.Add(c)
+		src.Add(c)
+		src.SetItem(c, Portion(1))
+		saved.Restart()
+		saved.SetProgress(0.5)
+		require.InDelta(t, 1, src.Item(c).Grow, 0)
+	})
+
+	t.Run("RetainedChildOutlivesDetachedFlex", func(t *testing.T) {
+		c := child()
+
+		c.Retained = true
+
+		defer c.Free()
+
+		f := New(Opt{}, c)
+		f.AnimateGrow(c, anim.New[float32]().To(4).Repeat(-1))
+
+		player := c.AnimationPlayer().Player()
+		require.True(t, player.Active())
+		f.Free()
+		require.False(t, player.Active())
+	})
+
+	t.Run("CleanupCanStartDestinationGrowth", func(t *testing.T) {
+		c := child()
+		src, dst := New(Opt{}, c), New(Opt{})
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			require.True(t, dst.Add(c))
+			dst.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second).Ease(anim.Linear))
+		}
+		src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
+		ctx.Playback.Tick(0)
+		src.Remove(c)
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Second / 4)
+		require.InDelta(t, 4, dst.Item(c).Grow, 0)
+	})
+
+	for _, action := range []string{"Direct", "RoundTrip"} {
+		t.Run("CleanupCannotRestartGrowth/"+action, func(t *testing.T) {
+			c := child()
+			src, dst := New(Opt{}, c), New(Opt{})
+			ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+			defer ctx.Free()
+
+			v := anim.DefaultMotionVars()
+			cleaned := false
+
+			v.Cleanup = func() {
+				cleaned = true
+
+				if action == "RoundTrip" {
+					require.True(t, dst.Add(c))
+					require.True(t, src.Add(c))
+				}
+
+				src.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second))
+			}
+
+			src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
+			ctx.Playback.Tick(0)
+			dst.Add(c)
+			require.True(t, cleaned)
+			require.False(t, ctx.Playback.Active())
+
+			src.Add(c)
+			src.SetItem(c, Portion(1))
+			ctx.Playback.Tick(time.Second / 4)
+			require.InDelta(t, 1, src.Item(c).Grow, 0)
+		})
+	}
+
 	c := child()
 	src, dst := New(Opt{}, c), New(Opt{})
 	ctx := rasm.NewContext(New(Opt{}, src, dst))
@@ -202,19 +336,20 @@ func TestLayout_Detached(t *testing.T) {
 	defer ctx.Free()
 
 	src.SetItem(c, Portion(2))
-	rasm.Opt{
-		Animate:    map[int]any{PropGrow: 4},
-		Transition: map[string]any{"duration": time.Second, "ease": "linear"},
-	}.Apply(
-		c,
-	)
+	src.AnimateGrow(c, anim.New[float32]().Options(anim.MotionVars{Duration: time.Second}).To(4))
 	ctx.Playback.Tick(0)
 	ctx.Playback.Tick(250 * time.Millisecond)
 	require.InDelta(t, 2.5, src.Item(c).Grow, 0.001)
+
 	dst.Add(c)
 	dst.SetItem(c, Item{Grow: 1})
 	ctx.Playback.Tick(500 * time.Millisecond)
 	require.InDelta(t, 1, dst.Item(c).Grow, 0)
+
+	src.Add(c)
+	src.SetItem(c, Portion(1))
+	ctx.Playback.Tick(750 * time.Millisecond)
+	require.InDelta(t, 1, src.Item(c).Grow, 0)
 }
 
 func TestLayout_SetItem(t *testing.T) {

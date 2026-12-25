@@ -8,7 +8,7 @@ Adds vertical separation, optionally drawing a horizontal line.
 | --- | --- | --- |
 | `separator.Opt.Line` | `bool` | Draw a line when true. |
 | `separator.Opt.Factor` | `*float64` | Size in units. Use `nil` for the default of `0.5`. |
-| `separator.Opt.Opt` | `rasm.Opt` | Shared component and motion options. |
+| `separator.Opt.Opt` | `rasm.Opt` | Shared component options. |
 
 ## Examples
 

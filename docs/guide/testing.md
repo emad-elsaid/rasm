@@ -329,7 +329,8 @@ new state. Each session owns a private image cache.
 
 Virtual time drives input events such as `Touch`, scheduled widget callbacks,
 and local transitions. Session frames don't advance real-time media or the
-process-wide motion timeline.
+context's numeric animations. Call `s.Ctx.Playback.Tick(s.Now())` before
+each frame to drive those animations with the session clock.
 
 ## Frame performance
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -612,4 +613,119 @@ func TestContext_AnimBegin(t *testing.T) {
 	ctx.animStart[0] = Now() - 500*time.Millisecond
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
+}
+
+func TestContext_Animating(t *testing.T) {
+	t.Run("OtherFrameCannotDriveCallbacks", func(t *testing.T) {
+		a := NewContext(newTestScalar())
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		r := gpu.NewRaster(100, 100)
+		calls := 0
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionUpdate
+		v.On = func(*anim.Motion, int) { calls++ }
+
+		m := anim.Setter(a.Root.SetHeight).To(1).Options(v).Play(a.Root.AnimationPlayer())
+
+		defer m.Release()
+
+		_, drawErr := b.Render(r, 100, 100, true)
+		require.NoError(t, drawErr)
+		require.Zero(t, calls)
+
+		_, drawErr = a.Render(r, 100, 100, true)
+		require.NoError(t, drawErr)
+		require.Positive(t, calls)
+	})
+
+	t.Run("IndependentPlayback", func(t *testing.T) {
+		run := func() {
+			ctx := NewContext(newTestScalar())
+			defer ctx.Free()
+
+			r := gpu.NewRaster(100, 100)
+
+			for range 8 {
+				m := anim.Setter(ctx.Root.SetHeight).To(1).Play(ctx.Root.AnimationPlayer())
+				_, drawErr := ctx.Render(r, 100, 100, true)
+				require.NoError(t, drawErr)
+				m.Cancel()
+				m.Release()
+			}
+		}
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			run()
+		}()
+
+		run()
+		<-done
+	})
+
+	t.Run("OnlyVisibleOwnerNeedsFrames", func(t *testing.T) {
+		panel := newPropFixture()
+
+		panel.Meta.Flags |= ClsCollapsible
+
+		child := newTestScalar()
+		panel.Add(child)
+
+		ctx := NewContext(panel)
+
+		defer ctx.Free()
+
+		other := NewContext(newTestStack())
+
+		defer other.Free()
+
+		m := anim.Setter(child.SetFactor).To(1).Play(child.AnimationPlayer())
+		defer m.Release()
+
+		require.True(t, ctx.Animating())
+		require.False(t, other.Animating())
+		panel.SetCollapsed(true)
+		require.False(t, ctx.Animating())
+		m.Pause()
+		panel.SetCollapsed(false)
+		require.False(t, ctx.Animating())
+		m.Resume()
+		require.True(t, ctx.Animating())
+	})
+
+	n := newTestScalar()
+	ctx := NewContext(n)
+
+	defer ctx.Free()
+
+	ctx.Playback.SetLagSmoothing(0, 0)
+	ctx.Playback.SetClock(nil)
+
+	anim.Setter(n.SetValueInitial).To(10).Duration(time.Second).Ease(anim.Linear).Play(n.AnimationPlayer()).Release()
+	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
+
+	ctx.Playback.Tick(0)
+	ctx.Playback.Tick(time.Second)
+	ctx.Playback.Tick(1010 * time.Millisecond)
+	require.InDelta(t, 10.0, n.Value, 0)
+	require.False(t, ctx.Animating())
+}
+
+func TestContext_SetAnimations(t *testing.T) {
+	a, b := NewContext(nil), NewContext(nil)
+	defer a.Free()
+	defer b.Free()
+
+	a.SetAnimations(false)
+	require.True(t, a.Playback.ReducedMotion())
+	require.False(t, a.AnimationsEnabled())
+	require.True(t, b.AnimationsEnabled())
 }

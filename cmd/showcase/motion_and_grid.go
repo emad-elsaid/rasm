@@ -8,27 +8,41 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
-func tweenValue(from, to float64, transition map[string]any) rasm.Opt {
-	return rasm.Opt{
-		Initial:    map[int]any{rasm.PropFactor: from},
-		Animate:    map[int]any{rasm.PropFactor: to},
-		Transition: transition,
-	}
-}
+func tweenColor(from, to string, duration, delay time.Duration) *swatch.Swatch {
+	a, _ := colors.ParseHex(from, 1)
+	b, _ := colors.ParseHex(to, 1)
+	w := swatch.New("", rasm.Color(a), swatch.Opt{})
+	set := func(t float32) {
+		var c [4]float32
 
-func tweenColor(from, to string, transition map[string]any) rasm.Opt {
-	return rasm.Opt{
-		Initial:    map[int]any{anim.PropColor: from},
-		Animate:    map[int]any{anim.PropColor: to},
-		Transition: transition,
+		for i := range c {
+			c[i] = a[i] + (b[i]-a[i])*t
+		}
+
+		w.SetColor(c)
 	}
+	ease, _ := anim.ParseEase("easeInOut")
+	anim.Setter(set).
+		To(1).
+		Duration(duration).
+		Delay(delay).
+		Ease(ease).
+		Repeat(-1).
+		Yoyo().
+		Essential().
+		Play(w.AnimationPlayer()).
+		Release()
+
+	return w
 }
 
 func easingBars() rasm.Widget {
@@ -36,13 +50,20 @@ func easingBars() rasm.Widget {
 
 	bars := make([]rasm.Widget, 0, len(eases))
 	for _, name := range eases {
+		bar := progress.New(0, progress.Opt{})
+		ease, _ := anim.ParseEase(name)
+		anim.Setter(bar.SetFactor).
+			To(1).
+			Duration(1800 * time.Millisecond).
+			Ease(ease).
+			Repeat(-1).
+			Yoyo().
+			Play(bar.AnimationPlayer()).
+			Release()
+
 		bars = append(bars, column.New(column.Opt{Spacing: new(4)},
 			label.New(name, label.Opt{Muted: true}),
-			progress.New(0, progress.Opt{
-				Opt: tweenValue(0, 1, map[string]any{
-					"duration": 1800 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": name,
-				}),
-			}),
+			bar,
 		))
 	}
 

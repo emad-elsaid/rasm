@@ -9,7 +9,7 @@ import (
 // Inertia configures velocity decay and optional spring bounds.
 type Inertia struct {
 	Velocity        float32       // units per second
-	Power           float32       // 0.8
+	Power           float32       // initial velocity multiplier, default 1
 	TimeConstant    time.Duration // defaults to 325 ms
 	Min, Max        float32       // bounds (min > max: none)
 	BounceStiffness float32       // the spring at a bound: 500

@@ -20,7 +20,7 @@ type MotionVars struct {
 	Kind        int // MotionTweenKind / MotionSpringKind / MotionInertiaKind
 	Spring      Spring
 	Inertia     Inertia
-	Overwrite   int // OverwriteNone/Auto/All
+	Overwrite   int // OverwriteNone or OverwriteAuto
 	Immediate   bool
 	On          MotionFn
 	Events      int

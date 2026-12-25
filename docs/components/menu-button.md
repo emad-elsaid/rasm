@@ -8,7 +8,7 @@ Creates a labeled pulldown menu.
 | --- | --- | --- |
 | `menubutton.New(text, items, opt)` | `string, []menu.Item, menubutton.Opt` | Creates a pulldown. |
 | `Icon` | `icons.Icon` | Optional icon. |
-| `Opt` | `rasm.Opt` | Supports `Desc`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
+| `Opt` | `rasm.Opt` | Supports `Desc`, `Disabled`, `Hidden`, `Events`, and `ViewEvents`. |
 | `menu.Item.Text` | `string` | Item label. `"-"` creates a separator. |
 | `menu.Item.Icon` | `icons.Icon` | Item icon. |
 | `menu.Item.Shortcut` | `string` | Shortcut label. |

@@ -9,7 +9,7 @@ Shows one page at a time beneath a horizontal tab strip.
 | `pages` | `[]tabs.Tab` | Pages with `Title` and `Page`. A `nil` page shows no content. |
 | `tabs.Opt.Current` | `int` | Initially selected page index. Defaults to `0`. |
 | `tabs.Opt.OnChange` | `func(int)` | Called with the new selected index. |
-| `tabs.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `tabs.Opt.Opt` | `Opt` | Shared component options. |
 
 ## Examples
 

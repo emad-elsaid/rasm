@@ -21,11 +21,12 @@ type Base struct {
 	Parent *Base
 	Kids   []*Base
 
-	ctxRoot  *Context // set on a context's root
-	handler  *handler
-	frame    *frameState
-	detached *anim.Player
-	visuals  *paintTracks
+	ctxRoot   *Context // set on a context's root
+	handler   *Handlers
+	frame     *frameState
+	detached  *anim.Player
+	detaching *Base
+	visuals   *paintTracks
 
 	LayoutRect                  Rect            // exact bounds for child placement
 	X, Y, W, H                  int             // snapped edges for painting and input
@@ -35,16 +36,16 @@ type Base struct {
 	natGen                      *LayoutEpoch
 	natScale                    float32
 	layoutScale                 float32
-	layoutHidden                bool
 	Corners                     int
+	layoutHidden                bool
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
 	events, arrange, configured bool
 
 	Desc           string
-	HeightUnits    float32
 	CursorOverride int
 	FontScale      float32
+	HeightUnits    float32
 	viewSeen       *[4]float32
 
 	Geom *Geom // requested size and clip
@@ -343,12 +344,23 @@ func (n *Base) Child(i int) Widget {
 	return nil
 }
 
+// Detaching reports whether the current parent is removing the widget.
+func (n *Base) Detaching() bool {
+	return n.Parent != nil && n.detaching == n.Parent
+}
+
 // Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
 func nodeDetach(child *Base, next *Context) {
 	p := child.Parent
 	if p == nil {
 		return
 	}
+
+	previous := child.detaching
+
+	child.detaching = p
+
+	defer func() { child.detaching = previous }()
 
 	if c, ok := p.Widget.(ChildDetacher); ok {
 		c.Detach(child)
@@ -464,36 +476,30 @@ func (n *Base) AnimationVisible() bool {
 	return true
 }
 
-// AnimationPlayer returns the owning context's player or a private clock until mounted.
-func (n *Base) AnimationPlayer() *anim.Player {
+// AnimationPlayer returns a widget scope that follows the current context or a detached clock.
+func (n *Base) AnimationPlayer() anim.Scope {
+	return anim.Follow(n)
+}
+
+// AnimationClock returns the current context or detached playback clock.
+func (n *Base) AnimationClock() *anim.Player {
 	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
 		return ctx.Playback
 	}
 
 	if n.detached == nil {
-		n.detached = anim.NewPlayer()
+		n.detached = anim.NewPlayerWithOwners(animationOwner)
 	}
 
 	return n.detached
 }
 
-// AnimationTarget returns the shared widget motion target.
-func (n *Base) AnimationTarget() anim.Target {
-	if owner, ok := n.owner().(anim.Target); ok {
-		return owner
+func animationOwner(owner any) any {
+	if n, ok := owner.(*Base); ok && n != nil && n.Widget != nil {
+		return n.Widget
 	}
 
-	return n
-}
-
-// AnimationValue returns RGBA or a scalar in the first component, its unit and read status.
-func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
-	return animationValue(n, prop)
-}
-
-// SetAnimationValue treats four components as RGBA and any other nonempty input as a scalar.
-func (n *Base) SetAnimationValue(prop int, value []float32, unit int) {
-	setAnimationValue(n, prop, value, unit)
+	return owner
 }
 
 // UpdateStyle sets a style flag and invalidates drawing or layout on change.
@@ -580,17 +586,8 @@ func (n *Base) MoveHandlers(from Widget) {
 		return
 	}
 
-	if MotionOf(n) != nil {
-		anim.KillTarget(n, -1)
-	}
-
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
-
-	if m := MotionOf(n); m != nil {
-		anim.KillTarget(src, -1)
-		mountMotion(n, m)
-	}
 }
 
 // SetDescription supplies the text shown in the widget's tooltip.

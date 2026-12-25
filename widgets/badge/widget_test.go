@@ -106,15 +106,17 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("BadgeHeightAnimation", func(t *testing.T) {
-		animated := badge.New("animated", badge.Opt{
-			Initial:    map[int]any{anim.PropHeight: 0.0},
-			Animate:    map[int]any{anim.PropHeight: 2.0},
-			Transition: map[string]any{"duration": time.Second, "ease": "linear"},
-		})
-		animated.AnimationPlayer().Tick(0)
-		animated.AnimationPlayer().Tick(250 * time.Millisecond)
+		animated := badge.New("animated", badge.Opt{})
+		anim.Setter(animated.SetHeight).
+			From(0).
+			To(2).
+			Duration(time.Second).
+			Ease(anim.Linear).
+			Play(animated.AnimationPlayer()).
+			Release()
+		animated.AnimationPlayer().Player().Tick(0)
+		animated.AnimationPlayer().Player().Tick(250 * time.Millisecond)
 
-		height, _, _ := animated.AnimationValue(anim.PropHeight)
-		require.InDelta(t, 0.5, height[0], 1e-4)
+		require.InDelta(t, 0.5, animated.HeightUnits, 1e-4)
 	})
 }

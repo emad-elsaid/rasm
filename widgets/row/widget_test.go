@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -52,7 +53,7 @@ func TestNew(t *testing.T) {
 
 		item.Shrink = 1
 		group.SetItem(b, item)
-		a.SetAnimationValue(flex.PropGrow, []float32{3}, 0)
+		group.AnimateGrow(a, anim.New[float32]().To(3).Duration(0))
 		rasm.Arrange(group, 0, 0, 100, 20, rasm.NewRenderer())
 		require.Equal(t, 75, a.W)
 		require.Equal(t, 25, b.W)

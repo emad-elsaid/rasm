@@ -268,7 +268,7 @@ func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context
 	ctx := &Context{
 		shared:       caches,
 		gpu:          rt,
-		Playback:     anim.NewPlayer(),
+		Playback:     anim.NewPlayerWithOwners(animationOwner),
 		Root:         root,
 		Cursor:       input.CursorDefault,
 		LayoutDirty:  true,
@@ -1554,6 +1554,12 @@ func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
 }
 
 func (ctx *Context) mountTree(n *Base) {
+	if pending := ctx.mountNodes(n, nil); len(pending) > 0 {
+		ctx.Playback.Adopt(pending...)
+	}
+}
+
+func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 	if n.frame != nil {
 		ctx.hasFrameListeners = true
 	}
@@ -1566,14 +1572,15 @@ func (ctx *Context) mountTree(n *Base) {
 	n.visuals = nil
 
 	if n.detached != nil && ctx.Playback != nil {
-		ctx.Playback.Adopt(n.detached)
-
+		pending = append(pending, n.detached)
 		n.detached = nil
 	}
 
 	for _, child := range n.Kids {
-		ctx.mountTree(child)
+		pending = ctx.mountNodes(child, pending)
 	}
+
+	return pending
 }
 
 func (ctx *Context) queueImageDamage(r image.Rectangle) {
@@ -1719,7 +1726,7 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 		return
 	}
 
-	ctx.Playback.KillTarget(n, -1)
+	ctx.Playback.CancelOwner(n)
 
 	for _, child := range n.Kids {
 		ctx.stopTreeMotions(child)

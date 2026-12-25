@@ -12,14 +12,9 @@ type Opt struct {
 	Events bool
 	// ViewEvents reports scroll position changes (Tk's yscrollcommand).
 	ViewEvents bool
-
-	// Motion settings take effect at construction and remain available through MotionOf.
-	Initial    map[int]any
-	Animate    map[int]any
-	Transition map[string]any // Use time.Duration for delays and durations.
 }
 
-// Apply mounts the shared options and motion props on n.
+// Apply applies the shared options on n.
 func (o Opt) Apply(w Widget) {
 	n := BaseOf(w)
 	if o.Desc != "" {
@@ -40,11 +35,5 @@ func (o Opt) Apply(w Widget) {
 
 	if o.ViewEvents {
 		n.SetViewEvents(true)
-	}
-
-	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
-		m := &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition}
-		setMotion(n, m)
-		mountMotion(n, m)
 	}
 }

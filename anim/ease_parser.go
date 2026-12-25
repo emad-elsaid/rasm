@@ -216,7 +216,7 @@ func readArgs(s string) (v [8]float32, n int, word string) {
 }
 
 // modeOf parses direction suffixes such as .in, .out, .inout and .easein.
-func modeOf(suffix string) (uint8, bool) {
+func modeOf(suffix string) (EaseMode, bool) {
 	switch suffix {
 	case "in", "easein":
 		return EaseIn, true

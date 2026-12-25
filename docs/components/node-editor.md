@@ -16,8 +16,6 @@ Scroll to zoom.
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
-| `Transition` | `map[string]any` | Timing and easing settings. |
 
 Construct with `nodeeditor.New(nodeeditor.Opt{...}, nodes...)`.
 `NodeLink` uses `From`/`To` node pointers and `Out`/`In` socket indexes.

@@ -250,7 +250,9 @@ func TestDrawTree(t *testing.T) {
 func checkLayoutOwnership(tb testing.TB, kernel *types.Scope) {
 	tb.Helper()
 
-	for _, typ := range []string{"Base", "Opt", "Motion", "Geom"} {
+	require.Nil(tb, kernel.Lookup("Motion"))
+
+	for _, typ := range []string{"Base", "Opt", "Geom"} {
 		target := types.NewPointer(kernel.Lookup(typ).Type())
 		for _, name := range []string{"Weight", "weight", "Fixed", "Fill", "SetWeight", "SetFill", "SetShare", "Grow", "Shrink", "Basis"} {
 			obj, _, _ := types.LookupFieldOrMethod(target, false, kernel.Lookup(typ).Pkg(), name)

@@ -42,6 +42,8 @@ func TestEase_Eval(t *testing.T) {
 		for _, name := range []string{
 			"linear", "power1.out", "power2.inOut", "sine.in", "expo.out", "circ.out",
 			"back.in", "back.out", "elastic.in", "elastic.out", "bounce.out", "bounce.in",
+			"slow(0.7,0.7)", "anticipate", "expoScale(3,10)",
+			"custombounce(0.7)", "backinout", "rough", "ease-in-out", "step-end",
 		} {
 			t.Run(name, func(t *testing.T) {
 				e, ok := ParseEase(name)
@@ -49,6 +51,17 @@ func TestEase_Eval(t *testing.T) {
 				require.InDelta(t, float32(0), e.Eval(0), 0)
 				require.InDelta(t, float32(1), e.Eval(1), 0)
 			})
+		}
+	})
+
+	t.Run("ReturningCurves", func(t *testing.T) {
+		for _, name := range []string{
+			"slow(0.7,0.7,1)", "wiggle(4)", "wiggle(4,easeinout)", "wiggle(4,anticipate)",
+			"wiggle(4,uniform)", "wiggle(4,random)",
+		} {
+			e, ok := ParseEase(name)
+			require.True(t, ok, name)
+			require.Zero(t, e.Eval(1), name)
 		}
 	})
 

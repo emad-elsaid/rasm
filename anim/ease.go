@@ -29,13 +29,72 @@ const (
 	EaseKindRough
 )
 
-// How the base curve is used.
+// Curve maps a time fraction to an interpolation fraction.
+type Curve interface {
+	Eval(float32) float32
+}
+
+// EaseFunc adapts a custom easing function to Curve.
+type EaseFunc func(float32) float32
+
+// Eval samples the function at t.
+func (f EaseFunc) Eval(t float32) float32 {
+	return f(t)
+}
+
+// EaseMode selects a direction for an easing curve.
+type EaseMode uint8
+
+// As standalone curves the directional modes use a quadratic easing.
 const (
-	EaseIn = iota
+	EaseIn EaseMode = iota
 	EaseOut
 	EaseInOut
 	EaseAsIs
+	Linear
 )
+
+// Eval applies a directional curve to t.
+func (mode EaseMode) Eval(t float32) float32 {
+	if mode == Linear || mode == EaseAsIs {
+		return t
+	}
+
+	return Ease{Kind: EaseKindPower, Mode: mode, P: [4]float32{2}}.Eval(t)
+}
+
+func linearCurve(c Curve) bool {
+	switch e := c.(type) {
+	case EaseMode:
+		return e == Linear || e == EaseAsIs
+	case *EaseMode:
+		return *e == Linear || *e == EaseAsIs
+	case Ease:
+		return e.Kind == EaseKindLinear
+	case *Ease:
+		return e.Kind == EaseKindLinear
+	}
+
+	return false
+}
+
+func curveProgress(c Curve, t float64) float64 {
+	if c == EaseOut {
+		return float64(easeOut(float32(t)))
+	}
+
+	if linearCurve(c) {
+		return t
+	}
+
+	return float64(c.Eval(float32(t)))
+}
+
+func easeOut(t float32) float32 {
+	u := 1 - t
+
+	return 1 - u*u
+}
 
 // Step positions.
 const (
@@ -48,7 +107,7 @@ const (
 // Ease maps progress to an interpolated fraction. Copies retain their curve data.
 type Ease struct {
 	Kind    uint8
-	Mode    uint8
+	Mode    EaseMode
 	builtin uint8
 	P       [4]float32
 	points  *[][2]float32
@@ -247,13 +306,17 @@ func slowEase(p [4]float32, t float32) float32 {
 		return r - u*u*u*u*r
 	}
 
+	if t == 1 && p1 > 0 {
+		if yoyo {
+			return 0
+		}
+
+		return 1
+	}
+
 	if t > p3 {
 		u := (t - p3) / p1
 		if yoyo {
-			if t >= 1.0 {
-				return 0.0
-			}
-
 			return 1.0 - u*u
 		}
 
@@ -331,7 +394,7 @@ func baseIn(e *Ease, t float32) float32 {
 }
 
 // Eval applies the easing curve to progress t, allowing values outside [0, 1].
-func (e *Ease) Eval(t float32) float32 {
+func (e Ease) Eval(t float32) float32 {
 	switch e.Kind {
 	case EaseKindLinear:
 		return t
@@ -377,19 +440,35 @@ func (e *Ease) Eval(t float32) float32 {
 
 	switch e.Mode {
 	case EaseOut:
-		return 1.0 - baseIn(e, 1.0-t)
+		return 1.0 - baseIn(&e, 1.0-t)
 	case EaseInOut:
 		if t < 0.5 {
-			return 0.5 * baseIn(e, 2.0*t)
+			return 0.5 * baseIn(&e, 2.0*t)
 		}
 
-		return 1.0 - 0.5*baseIn(e, 2.0-2.0*t)
+		return 1.0 - 0.5*baseIn(&e, 2.0-2.0*t)
 	default:
-		return baseIn(e, t)
+		return baseIn(&e, t)
 	}
 }
 
+func (e Ease) animationCurve() Curve {
+	if e.Kind == EaseKindLinear {
+		return Linear
+	}
+
+	if e.Kind == EaseKindPower && e.P[0] == 2 && e.Mode == EaseOut {
+		return EaseOut
+	}
+
+	return e
+}
+
 func anticipate(t float32) float32 {
+	if t == 1 {
+		return 1
+	}
+
 	u := t * 2
 	if u < 1 {
 		return 0.5 * motionBackIn(u)
@@ -398,7 +477,7 @@ func anticipate(t float32) float32 {
 	return 0.5 * (2 - float32(math.Pow(2, float64(-10*(u-1)))))
 }
 
-func (e *Ease) expoScale(t float32) float32 {
+func (e Ease) expoScale(t float32) float32 {
 	a, b := e.P[0], e.P[1]
 	if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
 		return t
@@ -407,6 +486,10 @@ func (e *Ease) expoScale(t float32) float32 {
 	inner := t
 	if e.inner != nil {
 		inner = e.inner.Eval(t)
+	}
+
+	if inner == 0 || inner == 1 {
+		return inner
 	}
 
 	return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
@@ -537,6 +620,10 @@ func hash01(i uint32) float32 {
 
 // wiggleFn uses at least one cycle and substitutes decaying noise in mode 4.
 func wiggleFn(p []float32, t float32) float32 {
+	if t == 1 {
+		return 0
+	}
+
 	n := max(1.0, p[0])
 	typ := int(p[1])
 	amp := 1.0 - t
@@ -568,6 +655,10 @@ func wiggleFn(p []float32, t float32) float32 {
 
 // customBounceFn models a drop followed by bounces that shrink with strength.
 func customBounceFn(p []float32, t float32) float32 {
+	if t == 1 {
+		return 1
+	}
+
 	k := clampF(p[0], 0.0, 0.999)
 
 	total, h := float32(1.0), float32(1.0)

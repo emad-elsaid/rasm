@@ -9,7 +9,7 @@ columns. `grid.New` accepts explicit grid and stack options.
 |---|---|---|
 | `grid.New` | `grid.Opt, ...rasm.Widget` | Configurable grid. |
 | `grid.Opt.Columns` | `*int` | Column count. Use `nil` for two columns. |
-| `grid.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `grid.Opt.Opt` | `Opt` | Shared component options. |
 | `grid.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `grid.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
 | `grid.Opt.Padding` | `int` | Inner padding in pixels. |

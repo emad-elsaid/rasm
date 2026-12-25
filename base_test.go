@@ -3,7 +3,9 @@ package rasm
 
 import (
 	"testing"
+	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
@@ -413,5 +415,367 @@ func TestBaseOf(t *testing.T) {
 	t.Run("BaseOfWidget", func(t *testing.T) {
 		widget := &baseOfTestWidget{}
 		require.Same(t, &widget.Base, BaseOf(widget))
+	})
+}
+
+type animationFixture struct {
+	Base
+	refs int
+}
+
+func (w *animationFixture) RetainAnimation() {
+	w.refs++
+}
+
+func (w *animationFixture) ReleaseAnimation() {
+	w.refs--
+}
+
+type clockFixture struct {
+	animationFixture
+	clock *anim.Player
+}
+
+func (w *clockFixture) AnimationClock() *anim.Player {
+	return w.clock
+}
+
+func (w *clockFixture) AnimationOwner() any {
+	return w.clock
+}
+
+func TestBase_AnimationPlayer(t *testing.T) {
+	t.Run("ExplicitPlayerKeepsConcreteOwner", func(t *testing.T) {
+		w := &clockFixture{clock: anim.NewPlayer()}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(w)).Release()
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+
+		var absent *anim.Player
+
+		require.Nil(t, absent.For(w).Player())
+	})
+
+	t.Run("EmbeddedBaseUsesConcreteOwner", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(BaseOf(w))).Release()
+		require.Equal(t, 1, w.refs)
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("CancelByEmbeddedBase", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		base := BaseOf(w)
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(base)).Release()
+		ctx.Playback.CancelOwner(base)
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("RemoveSiblingDuringAdoption", func(t *testing.T) {
+		first, second := newTestStack(), newTestStack()
+		parent := newTestStack(first, second)
+		ctx := NewContext(newTestStack())
+
+		defer ctx.Free()
+		defer second.Free()
+
+		var x int
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionInterrupt
+		v.On = func(*anim.Motion, int) { parent.Remove(second) }
+		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+		anim.Value(&x).To(2).Play(first.AnimationPlayer()).Release()
+		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
+		ctx.Root.Add(parent)
+		require.Nil(t, second.Parent)
+		require.False(t, second.AnimationPlayer().Player().Active())
+	})
+
+	t.Run("WidgetMethodCannotRedirectPlayback", func(t *testing.T) {
+		w := &clockFixture{clock: anim.NewPlayer()}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(w.AnimationPlayer()).Release()
+		require.True(t, ctx.Playback.Active())
+		require.Same(t, ctx.Playback, ctx.Playback.For(w).Player())
+		w.Free()
+		require.False(t, w.clock.Active())
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("DetachedDuringAdoption", func(t *testing.T) {
+		leaf := newTestStack()
+		child := newTestStack(leaf)
+		sibling := newTestStack()
+		parent := newTestStack(child, sibling)
+		ctx := NewContext(newTestStack())
+
+		defer ctx.Free()
+		defer child.Free()
+
+		var x int
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionInterrupt
+		v.On = func(*anim.Motion, int) {
+			parent.Remove(child)
+			anim.Setter(child.SetHeight).To(3).Play(child.AnimationPlayer()).Release()
+			anim.Setter(leaf.SetHeight).To(3).Play(leaf.AnimationPlayer()).Release()
+		}
+		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+		anim.Value(&x).To(2).Play(child.AnimationPlayer()).Release()
+		anim.Setter(sibling.SetHeight).To(3).Play(sibling.AnimationPlayer()).Release()
+		ctx.Root.Add(parent)
+		require.Nil(t, child.Parent)
+		require.True(t, child.AnimationPlayer().Player().Active())
+		require.True(t, leaf.AnimationPlayer().Player().Active())
+
+		require.True(t, ctx.Playback.Active())
+
+		parent.Remove(sibling)
+		sibling.Free()
+		require.False(t, ctx.Playback.Active())
+	})
+
+	t.Run("GetterReparentsBeforePlay", func(t *testing.T) {
+		w := newTestStack()
+		a := NewContext(newTestStack(w))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		get := func() int {
+			b.Root.Add(w)
+
+			return 0
+		}
+		anim.Bind(get, func(int) {}).To(1).Play(w.AnimationPlayer()).Release()
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+	})
+
+	t.Run("ConcreteLifecycle", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		m := anim.Setter(w.SetHeight).To(3).Play(w.AnimationPlayer())
+		require.Equal(t, 1, w.refs)
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+		require.Equal(t, 1, w.refs)
+		m.Release()
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("SavedScopeFollowsOwner", func(t *testing.T) {
+		child := newTestStack()
+		detached := child.AnimationPlayer()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		move := anim.Setter(child.SetHeight).To(3)
+		move.Play(detached).Release()
+		require.True(t, a.Playback.Active())
+
+		mounted := child.AnimationPlayer()
+		saved := a.Playback.For(BaseOf(child))
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		require.True(t, b.Root.Add(child))
+		require.Same(t, b.Playback, mounted.Player())
+		require.Same(t, a.Playback, saved.Player())
+
+		move.Key(child).Play(saved).Release()
+		require.True(t, a.Playback.Active())
+		saved.CancelKey(child)
+		require.False(t, a.Playback.Active())
+
+		move.Play(mounted).Release()
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+		child.Free()
+		require.False(t, b.Playback.Active())
+	})
+
+	play := func(w Widget, v *anim.MotionVars) *anim.Motion {
+		n := BaseOf(w)
+		a := anim.Setter(n.SetHeight).From(1).To(3)
+
+		if v != nil {
+			a = a.Options(*v)
+		}
+
+		return a.Play(n.AnimationPlayer())
+	}
+
+	t.Run("FreeCancelsCleanupPlayback", func(t *testing.T) {
+		child := newTestStack()
+		ctx := NewContext(newTestStack(child))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			play(child, nil).Release()
+		}
+		play(child, &v).Release()
+		child.Free()
+		require.False(t, child.AnimationPlayer().Player().Active())
+	})
+
+	t.Run("CleanupKillsNextMotion", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		play(child, nil).Release()
+
+		middle := play(child, nil)
+
+		defer middle.Release()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = middle.Cancel
+		play(child, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+	})
+
+	t.Run("CleanupStartsMotionDuringMove", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			play(child, nil).Release()
+		}
+		play(child, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+	})
+
+	t.Run("CompletedHandleAfterFree", func(t *testing.T) {
+		w := newTestStack()
+		ctx := NewContext(w)
+		ctx.Playback.SetClock(nil)
+
+		m := play(w, nil)
+
+		defer m.Release()
+
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(500 * time.Millisecond)
+		require.False(t, ctx.Playback.Active())
+		ctx.Free()
+
+		other := NewContext(w)
+
+		defer other.Free()
+
+		w.SetHeight(7)
+
+		m.Restart()
+		require.InDelta(t, float32(7), w.HeightUnits, 0)
+	})
+
+	t.Run("MountCompletedTimeline", func(t *testing.T) {
+		w := newTestStack()
+		player := w.AnimationPlayer().Player()
+		tl := player.Timeline(nil)
+
+		defer tl.Release()
+
+		m := play(w, nil)
+		tl.Add(m, "0")
+		m.Release()
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
+		require.False(t, player.Active())
+
+		ctx := NewContext(w)
+
+		defer ctx.Free()
+
+		tl.Restart()
+		require.True(t, ctx.Playback.Active())
+		require.False(t, player.Active())
+	})
+
+	t.Run("ContextFreeStopsOwnedMotions", func(t *testing.T) {
+		for _, header := range []bool{false, true} {
+			child := newTestStack()
+			root := newTestStack(child)
+			ctx := NewContext(root)
+
+			if header {
+				child = newTestStack()
+				ctx.SetHeader(newTestStack(child))
+			}
+
+			play(child, nil).Release()
+			require.True(t, ctx.Playback.Active())
+			ctx.Free()
+			require.False(t, ctx.Playback.Active())
+		}
+	})
+
+	t.Run("FreeStopsConcreteWidgetMotion", func(t *testing.T) {
+		w := newTestScalar()
+		anim.Setter(w.SetFactor).To(1).Play(w.AnimationPlayer()).Release()
+		require.True(t, w.AnimationPlayer().Player().Active())
+		w.Free()
+		require.False(t, w.AnimationPlayer().Player().Active())
 	})
 }
