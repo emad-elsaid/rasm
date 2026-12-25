@@ -273,7 +273,7 @@ func TestLayout_Detached(t *testing.T) {
 		require.False(t, player.Active())
 	})
 
-	t.Run("CleanupCannotRestartGrowth", func(t *testing.T) {
+	t.Run("CleanupCanStartDestinationGrowth", func(t *testing.T) {
 		c := child()
 		src, dst := New(Opt{}, c), New(Opt{})
 		ctx := rasm.NewContext(New(Opt{}, src, dst))
@@ -281,22 +281,53 @@ func TestLayout_Detached(t *testing.T) {
 		defer ctx.Free()
 
 		v := anim.DefaultMotionVars()
-		cleaned := false
 
 		v.Cleanup = func() {
-			cleaned = true
-
-			src.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second))
+			require.True(t, dst.Add(c))
+			dst.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second).Ease(anim.Linear))
 		}
 		src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
 		ctx.Playback.Tick(0)
-		dst.Add(c)
-		require.True(t, cleaned)
-		src.Add(c)
-		src.SetItem(c, Portion(1))
+		src.Remove(c)
+		ctx.Playback.Tick(0)
 		ctx.Playback.Tick(time.Second / 4)
-		require.InDelta(t, 1, src.Item(c).Grow, 0)
+		require.InDelta(t, 4, dst.Item(c).Grow, 0)
 	})
+
+	for _, action := range []string{"Direct", "RoundTrip"} {
+		t.Run("CleanupCannotRestartGrowth/"+action, func(t *testing.T) {
+			c := child()
+			src, dst := New(Opt{}, c), New(Opt{})
+			ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+			defer ctx.Free()
+
+			v := anim.DefaultMotionVars()
+			cleaned := false
+
+			v.Cleanup = func() {
+				cleaned = true
+
+				if action == "RoundTrip" {
+					require.True(t, dst.Add(c))
+					require.True(t, src.Add(c))
+				}
+
+				src.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second))
+			}
+
+			src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
+			ctx.Playback.Tick(0)
+			dst.Add(c)
+			require.True(t, cleaned)
+			require.False(t, ctx.Playback.Active())
+
+			src.Add(c)
+			src.SetItem(c, Portion(1))
+			ctx.Playback.Tick(time.Second / 4)
+			require.InDelta(t, 1, src.Item(c).Grow, 0)
+		})
+	}
 
 	c := child()
 	src, dst := New(Opt{}, c), New(Opt{})

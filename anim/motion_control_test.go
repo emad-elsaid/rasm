@@ -172,6 +172,24 @@ func TestPlayer_HostClock(t *testing.T) {
 }
 
 func TestPlayer_Adopt(t *testing.T) {
+	t.Run("ResolveIncomingOwner", func(t *testing.T) {
+		src := testPlayer()
+		owner := new(managedTarget)
+		dst := NewPlayerWithOwners(func(value any) any {
+			if value == "alias" {
+				return owner
+			}
+
+			return value
+		})
+
+		Setter(owner.set).To(1).Repeat(-1).Play(src.For("alias")).Release()
+		dst.Adopt(src)
+		dst.CancelOwner("alias")
+		require.False(t, dst.Active())
+		require.Equal(t, []string{"retain", "release"}, owner.events)
+	})
+
 	t.Run("interrupt can cancel a motion", func(t *testing.T) {
 		src, dst := testPlayer(), testPlayer()
 		target := &testTarget{}

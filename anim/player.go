@@ -37,7 +37,7 @@ func NewPlayer() *Player {
 	return NewPlayerWithOwners(nil)
 }
 
-// NewPlayerWithOwners canonicalizes owner aliases for grouping and cancellation.
+// NewPlayerWithOwners uses a stable, idempotent mapping between comparable owner identities.
 func NewPlayerWithOwners(resolve func(any) any) *Player {
 	return &Player{
 		owner:        resolve,
@@ -100,6 +100,10 @@ func (p *Player) Tick(now time.Duration) bool {
 		p.next++
 
 		if c.suspendHidden(p.rootTime) {
+			continue
+		}
+
+		if c.reversed && !c.rendered && p.rootTime < c.anchorParent {
 			continue
 		}
 
@@ -192,12 +196,20 @@ func (p *Player) SetWake(wake func()) {
 
 // Adopt transfers all detached clocks before dispatching interrupts, preserving elapsed time.
 func (p *Player) Adopt(players ...*Player) {
-	var interrupted []*Motion
+	var (
+		interrupted []*Motion
+		changes     []func()
+	)
 
 	for _, src := range players {
 		if src != nil && src != p {
+			changes = adoptOwners(p, src, changes)
 			interrupted = adoptPlayer(p, src, interrupted)
 		}
+	}
+
+	for _, change := range changes {
+		change()
 	}
 
 	for _, m := range interrupted {
@@ -208,6 +220,44 @@ func (p *Player) Adopt(players ...*Player) {
 
 		m.Release()
 	}
+}
+
+func adoptOwners(p, src *Player, changes []func()) []func() {
+	for obj, incoming := range src.objs {
+		owner := p.For(obj).owner
+		if owner != obj {
+			for m := incoming; m != nil; m = m.onext {
+				m.obj = owner
+				m.Retain()
+
+				changes = append(changes, func() {
+					if target, ok := owner.(TargetLifecycle); ok {
+						target.RetainAnimation()
+					}
+
+					if target, ok := obj.(TargetLifecycle); ok {
+						target.ReleaseAnimation()
+					}
+
+					m.Release()
+				})
+			}
+		}
+
+		if existing := p.objs[owner]; existing != nil {
+			tail := incoming
+			for tail.onext != nil {
+				tail = tail.onext
+			}
+
+			tail.onext = existing
+			existing.oprev = tail
+		}
+
+		p.objs[owner] = incoming
+	}
+
+	return changes
 }
 
 func adoptPlayer(p, src *Player, interrupted []*Motion) []*Motion {
@@ -221,20 +271,6 @@ func adoptPlayer(p, src *Player, interrupted []*Motion) []*Motion {
 		m.player = p
 		m.stamp = 0
 		p.live[m] = struct{}{}
-	}
-
-	for obj, incoming := range src.objs {
-		if existing := p.objs[obj]; existing != nil {
-			tail := incoming
-			for tail.onext != nil {
-				tail = tail.onext
-			}
-
-			tail.onext = existing
-			existing.oprev = tail
-		}
-
-		p.objs[obj] = incoming
 	}
 
 	for key, next := range src.drivers {

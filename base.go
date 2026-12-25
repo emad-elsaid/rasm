@@ -21,11 +21,12 @@ type Base struct {
 	Parent *Base
 	Kids   []*Base
 
-	ctxRoot  *Context // set on a context's root
-	handler  *Handlers
-	frame    *frameState
-	detached *anim.Player
-	visuals  *paintTracks
+	ctxRoot   *Context // set on a context's root
+	handler   *Handlers
+	frame     *frameState
+	detached  *anim.Player
+	detaching *Base
+	visuals   *paintTracks
 
 	LayoutRect                  Rect            // exact bounds for child placement
 	X, Y, W, H                  int             // snapped edges for painting and input
@@ -35,16 +36,16 @@ type Base struct {
 	natGen                      *LayoutEpoch
 	natScale                    float32
 	layoutScale                 float32
-	layoutHidden                bool
 	Corners                     int
+	layoutHidden                bool
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
 	events, arrange, configured bool
 
 	Desc           string
-	HeightUnits    float32
 	CursorOverride int
 	FontScale      float32
+	HeightUnits    float32
 	viewSeen       *[4]float32
 
 	Geom *Geom // requested size and clip
@@ -343,12 +344,23 @@ func (n *Base) Child(i int) Widget {
 	return nil
 }
 
+// Detaching reports whether the current parent is removing the widget.
+func (n *Base) Detaching() bool {
+	return n.Parent != nil && n.detaching == n.Parent
+}
+
 // Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
 func nodeDetach(child *Base, next *Context) {
 	p := child.Parent
 	if p == nil {
 		return
 	}
+
+	previous := child.detaching
+
+	child.detaching = p
+
+	defer func() { child.detaching = previous }()
 
 	if c, ok := p.Widget.(ChildDetacher); ok {
 		c.Detach(child)
