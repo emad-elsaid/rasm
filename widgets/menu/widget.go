@@ -429,6 +429,15 @@ func menuSearchKey(n *Menu, e *input.Event) int {
 
 // Key handles row navigation, selection and search.
 func (n *Menu) Key(e *input.Event) int {
+	root := menuRoot(n)
+	if root.place.CaptureKeys && !root.palette && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+		if ctx := root.Ctx(); ctx != nil {
+			ctx.Popups.CloseAfter(ctx.Popups.At(ctx.Popups.Index(root) - 1))
+		}
+
+		return 0
+	}
+
 	items := menuItems(n)
 
 	if input.KeysymIs(e.Keysym, "Down") || input.KeysymIs(e.Keysym, "Up") {
@@ -473,7 +482,7 @@ func (n *Menu) Key(e *input.Event) int {
 	}
 
 	// Typing always searches from the top menu.
-	return menuSearchKey(menuRoot(n), e)
+	return menuSearchKey(root, e)
 }
 
 func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
@@ -826,14 +835,7 @@ func (n *Menu) A11yDo(item, action int) int {
 
 // OpenMenu highlights the current item and places the menu at a supplied nonzero point.
 func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
-	menu := New(items, opt)
-	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
-		pl := menu.Placement()
-
-		pl.AtX, pl.AtY = atX, atY
-	}
-
-	ctx.Popups.Open(menu, owner, nil)
+	New(items, opt).openAt(ctx, owner, atX, atY)
 }
 
 type rowProvider interface {
@@ -950,7 +952,10 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 			title = c.LabelValue()
 		}
 
-		OpenMenu(ctx, n, items, Opt{Title: title, History: history}, e.X, e.Y)
+		popup := New(items, Opt{Title: title, History: history})
+
+		popup.place.CaptureKeys = ctx.Focus == n
+		popup.openAt(ctx, n, e.X, e.Y)
 
 		return
 	}
@@ -961,8 +966,8 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 		return provider.ContextItems()
 	}
 
-	if n.Ctx().PrepareTextMenu(n, x, y) {
-		return selectionmenu.Items(n)
+	if items := selectionmenu.Items(n, x, y); len(items) > 0 {
+		return items
 	}
 
 	if n.Meta.Flags&rasm.ClsValue != 0 {
@@ -1508,6 +1513,16 @@ func (n *Menu) rowOffsets() []int {
 	}
 
 	return n.offsets
+}
+
+func (n *Menu) openAt(ctx *rasm.Context, owner rasm.Widget, atX, atY int) {
+	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
+		pl := n.Placement()
+
+		pl.AtX, pl.AtY = atX, atY
+	}
+
+	ctx.Popups.Open(n, owner, nil)
 }
 
 func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {

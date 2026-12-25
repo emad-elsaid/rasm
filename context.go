@@ -96,7 +96,6 @@ type contextInput struct {
 	dtInitX, dtInitY           int
 	dtLastX, dtLastY           int
 	touch                      touch
-	editMenu                   *Base
 }
 
 func (s *contextInput) forget(subtree *Base) {
@@ -131,10 +130,6 @@ func (s *contextInput) forget(subtree *Base) {
 	}
 
 	s.touch.forget(subtree)
-
-	if s.editMenu == subtree {
-		s.editMenu = nil
-	}
 }
 
 func (s *contextInput) releasePointer() bool {
@@ -382,7 +377,6 @@ func (ctx *Context) Free() {
 	}
 
 	ctx.Root = nil
-	ctx.editMenu = nil
 	ctx.IME.last = imeCtxState{}
 	ctx.Clipboard.text = ""
 	ctx.viewport.header = nil
@@ -756,30 +750,6 @@ func (ctx *Context) StartDragToggle(group, value int) {
 	ctx.DtActive = 1
 	ctx.dtInitX, ctx.dtLastX = ctx.PointerX, ctx.PointerX
 	ctx.dtInitY, ctx.dtLastY = ctx.PointerY, ctx.PointerY
-}
-
-// PrepareTextMenu focuses the editor at the pointer and commits any composition.
-func (ctx *Context) PrepareTextMenu(n *Base, x, y int) bool {
-	if !textMenuTarget(n) || n.Ctx() != ctx {
-		return false
-	}
-
-	if ctx.Focus != n {
-		if p, ok := n.Widget.(Presser); ok {
-			e := ctx.makeEvent(n, x, y, input.Button3)
-
-			e.Button = 3
-			p.Press(&e)
-		}
-	}
-
-	if ctx.Focus != n {
-		return false
-	}
-
-	ctx.IME.Commit()
-
-	return ctx.Focus == n
 }
 
 // ShowTouchOverlay mounts controls supplied by the focused widget without taking its focus.
@@ -2610,7 +2580,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	}
 
 	target := ctx.pressTarget(x, y, button)
-	if ctx.Focus != nil && target != ctx.Focus && (target == nil || target != ctx.editMenu) {
+	if ctx.Focus != nil && target != ctx.Focus && !ctx.Popups.captures(target) {
 		ctx.EndEdit(true)
 	}
 
@@ -2873,11 +2843,11 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.hitAll(x, y)
-	if under != nil && under == ctx.editMenu {
+	if ctx.Popups.captures(under) {
 		return 1
 	}
 
-	if ctx.Focus != nil && (under != ctx.Focus || !textMenuTarget(under)) {
+	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
 		under = ctx.hitAll(x, y)
@@ -2897,7 +2867,6 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 
 	if target != nil {
 		ctx.Deliver(target, PointerEvent{N: target, Kind: EvContextClick, Mods: mods, Button: 3, X: x, Y: y})
-		ctx.trackEditMenu(target)
 	}
 
 	return 1
@@ -2921,53 +2890,26 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 	return 0
 }
 
-func (ctx *Context) trackEditMenu(target *Base) {
-	if target != ctx.Focus || !textMenuTarget(target) {
-		return
-	}
-
-	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil && top.Parent == target {
-		ctx.editMenu = top
-	}
-}
-
-func (ctx *Context) editKey(text, keysym string, mods int) (int, bool) {
-	if ctx.editMenu != nil {
-		if mods&input.Ctrl == 0 && !input.KeysymIs(keysym, "Delete") {
-			return ctx.popupKey(&input.Event{Text: text, Keysym: keysym, Mods: mods}), true
-		}
-
-		ctx.Popups.CloseAfter(ctx.Popups.At(ctx.Popups.Index(ctx.editMenu) - 1))
-	}
-
-	if ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape")) {
-		return 1, true
-	}
-
-	return 0, false
-}
-
 func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.hideTouchOverlay()
 	ctx.DismissHover()
 
-	if result, handled := ctx.editKey(text, keysym, mods); handled {
-		return result
-	}
-
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
 	e.Text, e.Keysym = text, keysym
+
+	if result, captured := ctx.Popups.captureKey(&e); captured {
+		return result
+	}
+
+	if ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape")) {
+		return 1
+	}
+
 	ctx.KeyHeld = keysym
 	ctx.History.interaction++
 
 	ctx.keyTaken = false
-
-	if ctx.Modal == nil && len(ctx.Popups.items) > 0 {
-		if pl := PopupPlaceOf(ctx.Popups.items[len(ctx.Popups.items)-1]); pl != nil && pl.CaptureKeys {
-			return ctx.popupKey(&e)
-		}
-	}
 
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
 	start := ctx.Hover
@@ -3004,7 +2946,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 
 	if len(ctx.Popups.items) > 0 {
-		return ctx.popupKey(&e)
+		return ctx.Popups.key(&e)
 	}
 
 	return ctx.bubbleKey(start, &e, mods)
@@ -3023,27 +2965,6 @@ func (ctx *Context) dispatchKeyBinding(start *Base, e *input.Event, mods int) {
 			return
 		}
 	}
-}
-
-func (ctx *Context) popupKey(e *input.Event) int {
-	top := ctx.Popups.items[len(ctx.Popups.items)-1]
-	if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(e) != 0 {
-		return 1
-	}
-
-	if input.KeysymIs(e.Keysym, "Escape") {
-		var after *Base
-
-		if len(ctx.Popups.items) > 1 {
-			after = ctx.Popups.items[len(ctx.Popups.items)-2]
-		}
-
-		ctx.Popups.CloseAfter(after)
-
-		return 1
-	}
-
-	return 0
 }
 
 func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
@@ -4130,14 +4051,6 @@ func ScrollTake(rem *float32, px float32) int {
 // ScrollAtEnd reports whether scrolling by px would push past an endpoint already reached.
 func ScrollAtEnd(pos, limit int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
-}
-
-func textMenuTarget(n *Base) bool {
-	if n == nil || !n.Enabled() || !n.Has(CapTextInput|CapMultilineInput) {
-		return false
-	}
-
-	return !n.Has(CapNoIme) || activeEdit(n) != nil
 }
 
 func (ctx *Context) hideTouchOverlay() {

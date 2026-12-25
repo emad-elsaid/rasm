@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/input"
+
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
 	items []*Base
@@ -155,4 +157,41 @@ func (s *PopupStack) forget(subtree *Base) {
 			break
 		}
 	}
+}
+
+func (s *PopupStack) captures(target *Base) bool {
+	for _, popup := range s.items {
+		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys && target.IsWithin(popup) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// A popup can dismiss itself and decline the key to let the focused widget handle it.
+func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
+	top := s.At(s.Len() - 1)
+	if top == nil || s.ctx.Modal != nil || !s.captures(top) {
+		return 0, false
+	}
+
+	result := s.key(e)
+
+	return result, result != 0 || s.Index(top) >= 0
+}
+
+func (s *PopupStack) key(e *input.Event) int {
+	top := s.items[len(s.items)-1]
+	if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(e) != 0 {
+		return 1
+	}
+
+	if input.KeysymIs(e.Keysym, "Escape") && s.At(s.Len()-1) == top {
+		s.CloseAfter(s.At(s.Len() - 2))
+
+		return 1
+	}
+
+	return 0
 }

@@ -106,10 +106,36 @@ func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.
 	return item
 }
 
-// Items builds the desktop commands after the context has focused the target.
-func Items(n *rasm.Base) []rasm.MenuItem {
+// Items focuses the editor at the context click and builds its desktop commands.
+func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	ctx := n.Ctx()
-	if ctx == nil || n != ctx.Focus {
+	if ctx == nil || !eligible(n) {
+		return nil
+	}
+
+	if ctx.Focus != n {
+		if p, ok := n.Widget.(rasm.Presser); ok {
+			p.Press(
+				&input.Event{
+					X:      x,
+					Y:      y,
+					Lx:     x - n.X,
+					Ly:     y - n.Y,
+					Inside: n.Contains(x, y),
+					Button: 3,
+					Mods:   input.Button3,
+				},
+			)
+		}
+	}
+
+	if ctx.Focus != n {
+		return nil
+	}
+
+	ctx.IME.Commit()
+
+	if ctx.Focus != n {
 		return nil
 	}
 
@@ -142,8 +168,22 @@ func Items(n *rasm.Base) []rasm.MenuItem {
 	}
 }
 
+func eligible(n *rasm.Base) bool {
+	if !n.Enabled() || !n.Has(rasm.CapTextInput|rasm.CapMultilineInput) {
+		return false
+	}
+
+	if !n.Has(rasm.CapNoIme) {
+		return true
+	}
+
+	editor, ok := n.Widget.(interface{ ActiveEdit() *text.Editor })
+
+	return ok && editor.ActiveEdit() != nil
+}
+
 func run(ctx *rasm.Context, n *rasm.Base, a text.Action) {
-	if n != ctx.Focus || !n.Enabled() {
+	if n != ctx.Focus || !eligible(n) {
 		return
 	}
 

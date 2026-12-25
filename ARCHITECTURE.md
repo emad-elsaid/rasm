@@ -8,7 +8,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
-- `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns the popup stack, including teardown.
+- `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns popup lifetime and input capture. A capturing popup keeps the underlying focus and can dismiss itself without consuming a key.
 - `colors` converts and blends colors. `Renderer.Control` binds a working palette to draw a themed control on the current frame.
 - `widgets/menu` owns popup fades and anchor-based reveals. `widgets/tooltip` paints the background for hover and drag hints. Both compose `ShadowRect` and `ControlPaint.Box`.
 
