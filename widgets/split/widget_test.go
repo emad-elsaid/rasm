@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -13,6 +14,19 @@ import (
 )
 
 func TestSplit_Drag(t *testing.T) {
+	t.Run("Touch", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Touch(1, input.TouchDown, 505, 40, 0)
+		s.Touch(1, input.TouchMove, 605, 40, 0)
+		s.Touch(1, input.TouchUp, 605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+	})
+
 	left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
 	w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
 	rd := rasm.NewRenderer()

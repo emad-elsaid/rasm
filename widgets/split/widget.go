@@ -55,7 +55,7 @@ func (w *Split) WidgetInfo() rasm.Metadata {
 	if w.resizable {
 		return rasm.Metadata{
 			Name:       "split",
-			Flags:      rasm.ClsInteractive,
+			Flags:      rasm.ClsInteractive | rasm.ClsDrags,
 			Cursor:     input.CursorEW,
 			DragCursor: input.CursorEW,
 		}
