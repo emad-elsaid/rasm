@@ -484,6 +484,10 @@ func (a *numericTrack[T]) tweenValue(it, dur time.Duration) T {
 	i, u := a.interval(t)
 	x, y := a.keys[i], a.keys[i+1]
 
+	if T(1)/T(2) == 0 && a.spline == nil && a.linearSegment(i) {
+		return a.linearInteger(i, it, dur, u)
+	}
+
 	if u == 0 {
 		return x
 	}
@@ -508,44 +512,113 @@ func (a *numericTrack[T]) tweenValue(it, dur time.Duration) T {
 		return a.shift(x, distance(x, y)*u)
 	}
 
-	if j, raw := a.segment(t); j == i && raw == u {
-		return a.linearInteger(i, it, dur, u)
+	return integerLerp(x, y, u)
+}
+
+func (a *numericTrack[T]) linearSegment(i int) bool {
+	if len(a.segments) > 0 {
+		return linearCurve(a.segments[i])
 	}
 
-	return integerLerp(x, y, u)
+	return linearCurve(a.curve)
 }
 
 // Preserve the clock's exact fraction instead of rounding progress before multiplication.
 func (a *numericTrack[T]) linearInteger(i int, it, dur time.Duration, u float64) T {
-	x, y := a.keys[i], a.keys[i+1]
-	if a.times == nil {
-		it = it*time.Duration(len(a.keys)-1) - dur*time.Duration(i)
-	} else {
-		it, dur = segmentClock(it, dur, a.times[i], a.times[i+1])
+	if dur <= 0 || it < 0 || it >= dur {
+		return integerLerp(a.keys[i], a.keys[i+1], u)
 	}
 
-	if dur <= 0 || it < 0 || it >= dur {
+	if len(a.keys) == 2 {
+		return clockLerp(a.keys[0], a.keys[1], uint64(it), uint64(dur))
+	}
+
+	if a.times == nil {
+		hi, lo := bits.Mul64(uint64(it), uint64(len(a.keys))-1)
+		index, rem := bits.Div64(hi, lo, uint64(dur))
+
+		return clockLerp(a.keys[index], a.keys[index+1], rem, uint64(dur))
+	}
+
+	local, span := segmentClock(it, dur, a.times[i], a.times[i+1])
+	if local < 0 && i > 0 {
+		local, span = segmentClock(it, dur, a.times[i-1], a.times[i])
+		if span > 0 {
+			i--
+		}
+	}
+
+	x, y := a.keys[i], a.keys[i+1]
+
+	if span <= 0 || local < 0 || local > span {
 		return integerLerp(x, y, u)
 	}
 
-	hi, lo := bits.Mul64(uint64(max(x, y))-uint64(min(x, y)), uint64(it))
-	whole, rem := bits.Div64(hi, lo, uint64(dur))
+	return clockLerp(x, y, uint64(local), uint64(span))
+}
 
-	return roundedInteger(x, y, whole, 2*rem, uint64(dur))
+func clockLerp[T Number](x, y T, it, dur uint64) T {
+	hi, lo := bits.Mul64(uint64(max(x, y))-uint64(min(x, y)), it)
+	whole, rem := bits.Div64(hi, lo, dur)
+
+	return roundedInteger(x, y, whole, 2*rem, dur)
+}
+
+// Recover simple fractions such as 1/3 without treating nearby key times as equal.
+func keyFraction(t float64) (int64, int64) {
+	a, b, c, d := int64(0), int64(1), int64(1), int64(0)
+
+	for x := t; x < 1<<26; x = 1 / (x - math.Floor(x)) {
+		n := int64(math.Floor(x))
+
+		a, b, c, d = c, d, a+n*c, b+n*d
+
+		if d > 1<<26 {
+			break
+		}
+
+		if float64(c)/float64(d) == t {
+			return c, d
+		}
+	}
+
+	return 0, 0
+}
+
+func gcd(a, b int64) int64 {
+	for b != 0 {
+		a, b = b, a%b
+	}
+
+	return a
 }
 
 // Increase clock precision only when a key falls between ticks.
 func segmentClock(it, dur time.Duration, from, to float64) (time.Duration, time.Duration) {
-	for dur > 0 && dur < 1<<53 {
-		start, end := scaleTime(dur, from), scaleTime(dur, to)
-		if float64(start)/float64(dur) == from && float64(end)/float64(dur) == to {
-			return it - start, end - start
+	for tick, length := it, dur; length > 0 && length < 1<<53; tick, length = tick*10, length*10 {
+		start, end := scaleTime(length, from), scaleTime(length, to)
+		if float64(start)/float64(length) == from && float64(end)/float64(length) == to {
+			return tick - start, end - start
 		}
-
-		it, dur = it*10, dur*10
 	}
 
-	return 0, 0
+	a, b := keyFraction(from)
+	c, d := keyFraction(to)
+
+	if b == 0 || d == 0 {
+		return 0, 0
+	}
+
+	den := b / gcd(b, d) * d
+	scale := den / gcd(den, int64(dur))
+
+	if int64(dur) > math.MaxInt64/scale {
+		return 0, 0
+	}
+
+	start, end := int64(dur)*scale/b*a, int64(dur)*scale/d*c
+
+	return time.Duration(int64(it)*scale - start), time.Duration(end - start)
 }
 
 func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {

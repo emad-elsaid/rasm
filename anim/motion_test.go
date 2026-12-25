@@ -1376,6 +1376,7 @@ func TestRenderObserved(t *testing.T) {
 	}{
 		{240 * time.Millisecond, "0", 0, []int{0, 50, 100, 0}},
 		{250 * time.Millisecond, ".02", 0, []int{0, 50, 100}},
+		{251 * time.Millisecond, ".02", 0, nil},
 		{260 * time.Millisecond, ".02", 0, []int{0, 50, 100, 0}},
 		{360 * time.Millisecond, ".02", 10, []int{0, 50, 100, 0, 50, 100}},
 		{480 * time.Millisecond, ".02", 10, []int{0, 50, 100, 0, 50, 100}},
@@ -1398,6 +1399,10 @@ func TestRenderObserved(t *testing.T) {
 			var calls []int
 
 			for i, pos := range []string{"0", ".05", ".1"} {
+				if tc.calls == nil {
+					break
+				}
+
 				inner.Call(func(*Motion, int) {
 					if i == 0 {
 						require.Zero(t, x)
@@ -1407,7 +1412,12 @@ func TestRenderObserved(t *testing.T) {
 				}, nil, pos)
 			}
 
-			tween := Value(&x).To(10).Duration(100 * time.Millisecond).Play(p)
+			opts := linearVars(100 * time.Millisecond)
+
+			opts.Events = EvMotionReverseComplete
+			opts.On = func(*Motion, int) { reversed++ }
+
+			tween := Value(&x).To(10).Options(opts).Play(p)
 			inner.Add(tween, "0")
 			tween.Release()
 			outer.Add(inner, tc.start)

@@ -63,28 +63,28 @@ func (mode EaseMode) Eval(t float32) float32 {
 	return Ease{Kind: EaseKindPower, Mode: mode, P: [4]float32{2}}.Eval(t)
 }
 
-func curveProgress(c Curve, t float64) float64 {
+func linearCurve(c Curve) bool {
 	switch e := c.(type) {
 	case EaseMode:
-		if e == Linear || e == EaseAsIs {
-			return t
-		}
-
-		if e == EaseOut {
-			return float64(easeOut(float32(t)))
-		}
+		return e == Linear || e == EaseAsIs
 	case *EaseMode:
-		if *e == Linear || *e == EaseAsIs {
-			return t
-		}
+		return *e == Linear || *e == EaseAsIs
 	case Ease:
-		if e.Kind == EaseKindLinear {
-			return t
-		}
+		return e.Kind == EaseKindLinear
 	case *Ease:
-		if e.Kind == EaseKindLinear {
-			return t
-		}
+		return e.Kind == EaseKindLinear
+	}
+
+	return false
+}
+
+func curveProgress(c Curve, t float64) float64 {
+	if c == EaseOut {
+		return float64(easeOut(float32(t)))
+	}
+
+	if linearCurve(c) {
+		return t
 	}
 
 	return float64(c.Eval(float32(t)))

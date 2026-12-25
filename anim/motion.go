@@ -421,6 +421,12 @@ func rewind(m *Motion, force bool) bool {
 	m.rendered = false
 
 	if m.timeline {
+		if prev == 0 {
+			for child := m.first; child != nil; child = child.next {
+				resetPlayback(child)
+			}
+		}
+
 		renderTimeline(m, -1, prevIt, force)
 	} else if m.track != nil {
 		m.track.write(m, -1, true)
@@ -523,7 +529,7 @@ func resetCalls(tl *Motion, pos time.Duration) {
 			continue
 		}
 
-		if !c.timeline || !hasCalls(c) {
+		if !c.timeline {
 			continue
 		}
 

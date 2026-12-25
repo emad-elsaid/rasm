@@ -634,44 +634,65 @@ func TestAnimation_Spring(t *testing.T) {
 }
 
 func TestAnimation_To(t *testing.T) {
-	t.Run("SymmetricFractionalBoundaries", func(t *testing.T) {
-		x := 0
-		for _, dur := range []time.Duration{time.Second + 2*time.Nanosecond, 10*time.Second + 2*time.Nanosecond} {
-			m := Value(
-				&x,
-			).At(0, 0).
-				At(1.0/256, 0).
-				At(255.0/256, 1).
-				At(1, 1).
-				Ease(Linear).
-				Duration(dur).
-				Play(testPlayer())
+	t.Run("RationalKeys", func(t *testing.T) {
+		for _, tc := range []struct {
+			from, to  float64
+			end, want int64
+			dur, at   time.Duration
+		}{
+			{4.0 / 256, 159.0 / 256, 1125899906842628, 900719925474102, time.Second + 2, time.Second/2 + 1},
+			{0, 1.0 / 3, 80, 62, time.Second, 256250 * time.Microsecond},
+			{3.0 / 256, 155.0 / 256, 76, 63, time.Second + 2, time.Second/2 + 1},
+			{0, 1.0 / 3, 50, 5, time.Second, 30 * time.Millisecond},
+			{3.0 / 256, 183.0 / 256, 18, 13, time.Second + 2, time.Second/2 + 1},
+			{1.0 / 256, 255.0 / 256, 1, 1, time.Second + 2, time.Second/2 + 1},
+			{1.0 / 256, 255.0 / 256, 1, 1, 10*time.Second + 2, 5*time.Second + 1},
+			{0, .14, 1, 1, 100 * time.Millisecond, 7 * time.Millisecond},
+			{.125, .875, 3, 1, 12, 3},
+			{.125, .875, 3, 1, time.Second + 4, time.Second/4 + 1},
+			{0, .100000002, 9, 8, time.Second, 83333335},
+			{0, .100000004, 13, 8, 100 * time.Millisecond, 5769231},
+			{.123456789, .5, 100, 100, 1 << 60, (1 << 59) - 1},
+		} {
+			var x int64
 
-			defer m.Release()
+			a := Value(&x).At(0, 0)
 
-			m.Seek(dur / 2)
-			require.Equal(t, 1, x)
+			if tc.from > 0 {
+				a = a.At(tc.from, 0)
+			}
+
+			m := a.At(tc.to, tc.end).At(1, tc.end).Duration(tc.dur).Ease(Linear).Play(testPlayer())
+			m.Seek(tc.at)
+			m.Release()
+			require.Equal(t, tc.want, x, "%+v", tc)
 		}
 	})
 
-	t.Run("DecimalBoundary", func(t *testing.T) {
-		x := 0
-		m := Value(&x).At(0, 0).At(.14, 1).At(1, 1).Ease(Linear).Duration(100 * time.Millisecond).Play(testPlayer())
+	t.Run("LongDuration", func(t *testing.T) {
+		const dur = time.Duration(1 << 60)
+
+		var x int64
+
+		m := Value(&x).To(int64(dur)).Duration(dur).Ease(Linear).Play(testPlayer())
 
 		defer m.Release()
 
-		m.Seek(7 * time.Millisecond)
-		require.Equal(t, 1, x)
-	})
+		m.Seek(dur - 1)
+		require.Equal(t, int64(dur-1), x)
 
-	t.Run("FractionalBoundaries", func(t *testing.T) {
-		for _, dur := range []time.Duration{12 * time.Nanosecond, time.Second + 4*time.Nanosecond} {
-			x := 0
-			m := Value(&x).At(0, 0).At(.125, 0).At(.875, 3).At(1, 3).Ease(Linear).Duration(dur).Play(testPlayer())
-			m.Seek(dur / 4)
-			m.Release()
-			require.Equal(t, 1, x)
-		}
+		x = 0
+
+		keys := Value(&x).At(0, 0).At(.5, int64(dur/2)).At(1, int64(dur))
+		n := keys.Duration(dur).Ease(Linear).Play(testPlayer())
+
+		defer n.Release()
+
+		n.Seek(dur - 1)
+		require.Equal(t, int64(dur-1), x)
+
+		n.Seek(dur/2 - 1)
+		require.Equal(t, int64(dur/2-1), x)
 	})
 
 	t.Run("LargeSpanBelowHalf", func(t *testing.T) {
