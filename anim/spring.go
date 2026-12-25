@@ -463,7 +463,7 @@ func newPhysics(v *MotionVars, origin, span, velocity float64) physics {
 	tc := max(time.Millisecond, in.TimeConstant)
 
 	ph.decaySeconds = tc.Seconds()
-	ph.to = float64(in.Power) * velocity * ph.decaySeconds
+	ph.to = float64(in.Power) * ph.decaySeconds * velocity
 
 	lo, hi := float64(in.Min)-origin, float64(in.Max)-origin
 	if in.Min <= in.Max && (ph.to < lo || ph.to > hi) {
@@ -539,5 +539,5 @@ func (ph *physics) rate(t time.Duration, speed float64) float64 {
 }
 
 func (ph *physics) decayVelocity(t time.Duration) float64 {
-	return ph.to / ph.decaySeconds * math.Exp(-t.Seconds()/ph.decaySeconds)
+	return ph.to * math.Exp(-t.Seconds()/ph.decaySeconds) / ph.decaySeconds
 }

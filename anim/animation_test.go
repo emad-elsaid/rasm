@@ -12,6 +12,17 @@ import (
 )
 
 func TestAnimation_Setter(t *testing.T) {
+	t.Run("NilClock", func(t *testing.T) {
+		cleanups := 0
+		v := DefaultMotionVars()
+
+		v.Cleanup = func() { cleanups++ }
+
+		preset := Setter(func(int) {}).To(1).Options(v)
+		require.Nil(t, preset.Play(nil))
+		require.Equal(t, 1, cleanups)
+	})
+
 	p := testPlayer()
 	keys := []float64{0, 10, 0}
 	preset := New[float64]().Keyframes(keys...).Duration(time.Second).Ease(Linear)
@@ -207,6 +218,19 @@ func TestAnimation_At(t *testing.T) {
 }
 
 func TestAnimation_Spline(t *testing.T) {
+	t.Run("CrossingFloatPrecisionBoundary", func(t *testing.T) {
+		const start int64 = 1<<52 - 1
+
+		var x int64
+
+		m := Value(&x).Keyframes(start, start+3).Ease(Linear).Spline(CatmullRom).Play(testPlayer())
+
+		defer m.Release()
+
+		m.SetProgress(0.5)
+		require.Equal(t, start+2, x)
+	})
+
 	t.Run("LargeFloat", func(t *testing.T) {
 		x := 0.0
 		m := Value(&x).Keyframes(0, 1e308, 0).Ease(Linear).Spline(CatmullRom).Play(testPlayer())
@@ -310,6 +334,37 @@ func TestAnimation_Physics(t *testing.T) {
 		require.InDelta(t, 1e299, x, 1e290)
 		p.CancelKey(&x)
 		require.False(t, m.Active())
+	})
+
+	t.Run("ShortDecayWithLargeVelocity", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		m := Value(&x).To(1e308).Duration(time.Second).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia.Power = 2
+		v.Inertia.TimeConstant = time.Millisecond
+
+		next := Value(&x).To(0).Options(v).Play(p)
+		require.NotNil(t, next)
+
+		defer next.Release()
+
+		require.False(t, m.Active())
+		next.Seek(time.Millisecond)
+		require.InEpsilon(t, 2e305*(1-1/math.E), x, 1e-12)
+
+		retarget := Value(&x).To(0).Options(v).Play(p)
+		require.NotNil(t, retarget)
+
+		defer retarget.Release()
+
+		retarget.SetProgress(1)
+		require.InEpsilon(t, 2e305*(1+1/math.E), x, 1e-12)
 	})
 
 	t.Run("LargeTweenToInertia", func(t *testing.T) {
@@ -579,6 +634,83 @@ func TestAnimation_Spring(t *testing.T) {
 }
 
 func TestAnimation_To(t *testing.T) {
+	t.Run("SymmetricFractionalBoundaries", func(t *testing.T) {
+		x := 0
+		for _, dur := range []time.Duration{time.Second + 2*time.Nanosecond, 10*time.Second + 2*time.Nanosecond} {
+			m := Value(
+				&x,
+			).At(0, 0).
+				At(1.0/256, 0).
+				At(255.0/256, 1).
+				At(1, 1).
+				Ease(Linear).
+				Duration(dur).
+				Play(testPlayer())
+
+			defer m.Release()
+
+			m.Seek(dur / 2)
+			require.Equal(t, 1, x)
+		}
+	})
+
+	t.Run("DecimalBoundary", func(t *testing.T) {
+		x := 0
+		m := Value(&x).At(0, 0).At(.14, 1).At(1, 1).Ease(Linear).Duration(100 * time.Millisecond).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(7 * time.Millisecond)
+		require.Equal(t, 1, x)
+	})
+
+	t.Run("FractionalBoundaries", func(t *testing.T) {
+		for _, dur := range []time.Duration{12 * time.Nanosecond, time.Second + 4*time.Nanosecond} {
+			x := 0
+			m := Value(&x).At(0, 0).At(.125, 0).At(.875, 3).At(1, 3).Ease(Linear).Duration(dur).Play(testPlayer())
+			m.Seek(dur / 4)
+			m.Release()
+			require.Equal(t, 1, x)
+		}
+	})
+
+	t.Run("LargeSpanBelowHalf", func(t *testing.T) {
+		x := int64(1 << 60)
+		m := Value(&x).To(x + 2251799813685251).Duration(time.Second).Ease(Linear).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(400 * time.Millisecond)
+		require.Equal(t, int64(1153822224532321076), x)
+	})
+	t.Run("UnevenHalf", func(t *testing.T) {
+		x := 0
+		m := Value(&x).At(0, 0).At(.1, 100).At(.4, 106).At(1, 110).Duration(time.Second).Ease(Linear).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(275 * time.Millisecond)
+		require.Equal(t, 104, x)
+	})
+
+	t.Run("TranslatedKeyframes", func(t *testing.T) {
+		for _, start := range []int64{0, 1<<60 + 1} {
+			x := start
+			m := Value(&x).Keyframes(start, start+10, start+20).Duration(time.Second).Ease(Linear).Play(testPlayer())
+			m.Seek(575 * time.Millisecond)
+			m.Release()
+			require.Equal(t, start+12, x)
+
+			a := Value(&x).Duration(time.Second).Ease(Linear)
+			for _, preset := range []Animation[int64]{a.Keyframes(start, start+25, start+50), a.At(0, start).At(.5, start+25).At(1, start+50)} {
+				m = preset.Play(testPlayer())
+				m.Seek(830 * time.Millisecond)
+				m.Release()
+				require.Equal(t, start+42, x)
+			}
+		}
+	})
+
 	for _, tc := range []struct {
 		name           string
 		from, to, want float64
@@ -673,21 +805,29 @@ func TestNumericTrack_Write(t *testing.T) {
 		linear, ok := ParseEase("linear")
 		require.True(t, ok)
 
-		x := 0
-		a := Value(&x).From(0).To(5).Duration(time.Second)
+		var x int64
+
+		a := Value(&x).Duration(time.Second)
 		mode := Linear
 		v := DefaultMotionVars()
 
 		v.Duration, v.Ease = time.Second, linear
 
-		for _, preset := range []Animation[int]{
+		for _, preset := range []Animation[int64]{
 			a.Ease(Linear), a.Ease(EaseAsIs), a.Ease(linear), a.Segments(Linear), a.Segments(linear),
 			a.Options(v), a.Ease(&linear), a.Segments(&mode),
 		} {
-			m := preset.Play(testPlayer())
-			m.Seek(700 * time.Millisecond)
-			m.Release()
-			require.Equal(t, 4, x)
+			for _, start := range []int64{10, 0, 1<<60 + 1} {
+				m := preset.From(start).To(start + 5).Play(testPlayer())
+				m.Seek(700 * time.Millisecond)
+				m.Release()
+				require.Equal(t, start+4, x)
+
+				m = preset.From(start).To(start + 50).Play(testPlayer())
+				m.Seek(290 * time.Millisecond)
+				m.Release()
+				require.Equal(t, start+15, x)
+			}
 		}
 	})
 

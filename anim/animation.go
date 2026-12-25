@@ -17,7 +17,7 @@ type Number interface {
 		~float32 | ~float64
 }
 
-// Spline interpolates the middle samples at t; large integer samples use a segment-relative origin.
+// Spline interpolates the middle samples at t; integer samples use a segment-relative origin.
 type Spline func(before, from, to, after, t float64) float64
 
 // CatmullRom matches tangents in segment coordinates; unequal durations can change velocity at a key.
@@ -259,7 +259,7 @@ func (a Animation[T]) Options(v MotionVars) Animation[T] {
 func (a Animation[T]) Play(clock Clock) *Motion {
 	var s Scope
 
-	if a.prepare() {
+	if clock != nil && a.prepare() {
 		s = clock.scope()
 	}
 
@@ -443,7 +443,7 @@ func (a *path[T]) offset(i int, u float64) (T, float64) {
 		return origin, delta
 	}
 
-	if T(1)/T(2) != 0 || math.Abs(float64(origin)) < 1<<52 {
+	if T(1)/T(2) != 0 {
 		origin = 0
 	}
 
@@ -475,7 +475,12 @@ func (a *path[T]) segment(t float64) (int, float64) {
 	return i, (t - a.times[i]) / (a.times[i+1] - a.times[i])
 }
 
-func (a *numericTrack[T]) tweenValue(t float64) T {
+func (a *numericTrack[T]) tweenValue(it, dur time.Duration) T {
+	t := 1.0
+	if dur > 0 {
+		t = float64(it) / float64(dur)
+	}
+
 	i, u := a.interval(t)
 	x, y := a.keys[i], a.keys[i+1]
 
@@ -503,11 +508,44 @@ func (a *numericTrack[T]) tweenValue(t float64) T {
 		return a.shift(x, distance(x, y)*u)
 	}
 
-	if math.Abs(float64(x)) < 1<<52 && math.Abs(float64(y)) < 1<<52 {
-		return a.convert(float64(x) + (float64(y)-float64(x))*u)
+	if j, raw := a.segment(t); j == i && raw == u {
+		return a.linearInteger(i, it, dur, u)
 	}
 
 	return integerLerp(x, y, u)
+}
+
+// Preserve the clock's exact fraction instead of rounding progress before multiplication.
+func (a *numericTrack[T]) linearInteger(i int, it, dur time.Duration, u float64) T {
+	x, y := a.keys[i], a.keys[i+1]
+	if a.times == nil {
+		it = it*time.Duration(len(a.keys)-1) - dur*time.Duration(i)
+	} else {
+		it, dur = segmentClock(it, dur, a.times[i], a.times[i+1])
+	}
+
+	if dur <= 0 || it < 0 || it >= dur {
+		return integerLerp(x, y, u)
+	}
+
+	hi, lo := bits.Mul64(uint64(max(x, y))-uint64(min(x, y)), uint64(it))
+	whole, rem := bits.Div64(hi, lo, uint64(dur))
+
+	return roundedInteger(x, y, whole, 2*rem, uint64(dur))
+}
+
+// Increase clock precision only when a key falls between ticks.
+func segmentClock(it, dur time.Duration, from, to float64) (time.Duration, time.Duration) {
+	for dur > 0 && dur < 1<<53 {
+		start, end := scaleTime(dur, from), scaleTime(dur, to)
+		if float64(start)/float64(dur) == from && float64(end)/float64(dur) == to {
+			return it - start, end - start
+		}
+
+		it, dur = it*10, dur*10
+	}
+
+	return 0, 0
 }
 
 func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
@@ -521,12 +559,7 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	case m.ph == nil:
 		seeks := m.seeks
 
-		t := 1.0
-		if m.dur > 0 {
-			t = float64(it) / float64(m.dur)
-		}
-
-		value = a.tweenValue(t)
+		value = a.tweenValue(it, m.dur)
 
 		if m.seeks != seeks {
 			return
@@ -569,12 +602,12 @@ func (a *numericTrack[T]) convert(v float64) T {
 }
 
 func (a *numericTrack[T]) shift(x T, delta float64) T {
-	if T(1)/T(2) != 0 || math.Abs(float64(x)) < 1<<52 {
+	if T(1)/T(2) != 0 {
 		return a.convert(float64(x) + delta)
 	}
 
 	whole, frac := math.Modf(delta)
-	if math.Abs(frac) == 0.5 && (delta < 0) != (x < 0) {
+	if frac == 0.5 && float64(x) < -whole || frac == -0.5 && float64(x) > -whole {
 		delta = whole
 	}
 
@@ -651,9 +684,17 @@ func integerLerp[T Number](x, y T, u float64) T {
 
 	const half = uint64(1) << 63
 
+	if sticky {
+		frac |= 1
+	}
+
+	return roundedInteger(x, y, whole, frac, half)
+}
+
+func roundedInteger[T Number](x, y T, whole, frac, half uint64) T {
 	if x > y {
 		v := T(uint64(x) - whole)
-		if frac > half || frac == half && (sticky || v <= 0) {
+		if frac > half || frac == half && v <= 0 {
 			v--
 		}
 
@@ -661,7 +702,7 @@ func integerLerp[T Number](x, y T, u float64) T {
 	}
 
 	v := T(uint64(x) + whole)
-	if frac > half || frac == half && (sticky || v >= 0) {
+	if frac > half || frac == half && v >= 0 {
 		v++
 	}
 

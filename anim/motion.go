@@ -396,27 +396,32 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		return
 	}
 
-	if c.replay && c.started && !force && prevIt >= 0 {
-		if c.atEnd(local) && c.atEnd(localAt(c, prevIt)) {
-			return
-		}
+	replaying := c.replay && c.started && !force && prevIt >= 0
+	if replaying && c.atEnd(local) && c.atEnd(localAt(c, prevIt)) {
+		return
+	}
+
+	if c.needsRewind(prevIt, local) && !rewind(c, force) {
+		return
 	}
 
 	renderMotion(c, local, force)
 }
 
 // Rewind displayed children while keeping the playhead before the zero-time boundary.
-func rewind(m *Motion) {
+func rewind(m *Motion, force bool) bool {
 	prev, prevIt := m.t, m.itTime
 	m.seeks++
 
-	seeks := m.seeks
+	parent, seeks := m.parent, m.seeks
+	rendering, paused, reversed := m.rendering, m.paused, m.reversed
 
+	m.rendering = true
 	m.t, m.itTime, m.iteration = 0, 0, 0
 	m.rendered = false
 
 	if m.timeline {
-		renderTimeline(m, -1, prevIt, true)
+		renderTimeline(m, -1, prevIt, force)
 	} else if m.track != nil {
 		m.track.write(m, -1, true)
 	}
@@ -431,6 +436,13 @@ func rewind(m *Motion) {
 			motionEmit(m, EvMotionReverseComplete)
 		}
 	}
+
+	m.rendering = rendering
+	if !paused && m.paused {
+		m.rendered = true
+	}
+
+	return m.parent == parent && m.seeks == seeks && !m.killed && m.paused == paused && m.reversed == reversed
 }
 
 func renderCall(c *Motion, it time.Duration) {
@@ -520,7 +532,7 @@ func resetCalls(tl *Motion, pos time.Duration) {
 		c.t = min(max(local, 0), c.TotalDuration())
 		c.itTime, c.iteration = c.iterationTime(c.t)
 
-		if local >= 0 {
+		if local > 0 || local == 0 && pos >= 0 {
 			c.rendered = false
 		}
 
@@ -539,10 +551,6 @@ func resetCalls(tl *Motion, pos time.Duration) {
 }
 
 func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Duration) (time.Duration, bool) {
-	if prevIt < 0 && tl.backward() {
-		prevIt, prevIter = reverseEntry(tl)
-	}
-
 	elapsed, it, iter := tl.t, tl.itTime, tl.iteration
 	step, edge := int64(1), tl.dur
 
@@ -581,8 +589,8 @@ func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Durati
 
 		prevIt = end
 		if !tl.yoyo {
-			prevIt = tl.dur - end
-			resetCalls(tl, addTime(prevIt, -time.Duration(step)))
+			prevIt = addTime(tl.dur-end, -time.Duration(step))
+			resetCalls(tl, prevIt)
 		}
 	}
 
@@ -610,7 +618,7 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	}
 
 	if elapsed < 0 && m.parent != m.player.root {
-		rewind(m)
+		rewind(m, force)
 
 		return
 	}
@@ -691,12 +699,16 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 		m.started = true
 		motionEmit(m, EvMotionStart)
 
-		if m.seeks != seeks {
+		if m.seeks != seeks || m.killed {
 			return
 		}
 	}
 
-	if m.timeline && (first || iter != prevIter) {
+	if first && !m.rendered && m.backward() {
+		prevIt, prevIter = reverseEntry(m)
+	}
+
+	if m.timeline && iter != prevIter {
 		var ok bool
 
 		prevIt, ok = renderRepeatCalls(m, prevIter, prevIt, requested)
@@ -704,10 +716,6 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 		if !ok {
 			return
 		}
-	}
-
-	if m.seeks != seeks || m.killed {
-		return
 	}
 
 	if m.timeline {
@@ -1443,6 +1451,10 @@ func (m *Motion) activeAt(t time.Duration) bool {
 	}
 
 	return end > 0 && m.backward() == (t > 0)
+}
+
+func (m *Motion) needsRewind(prevIt, local time.Duration) bool {
+	return m.timeline && m.rendered && m.started && m.t == 0 && local >= 0 && prevIt < startInParent(m)
 }
 
 func (m *Motion) backward() bool {
