@@ -157,6 +157,22 @@ func TestAnimation_Key(t *testing.T) {
 }
 
 func TestAnimation_At(t *testing.T) {
+	t.Run("ReplaceInvalidPreset", func(t *testing.T) {
+		x := 0.0
+		p := testPlayer()
+		bad := Value(&x).At(0, math.NaN()).At(1, 5).Segments(nil)
+		require.Nil(t, bad.Keyframes(0, 5).Play(p))
+		require.Nil(t, bad.Segments(Linear).Play(p))
+
+		m := bad.Keyframes(0, 5).Segments(Linear).Play(p)
+		require.NotNil(t, m)
+
+		defer m.Release()
+
+		m.SetProgress(0.5)
+		require.InDelta(t, 2.5, x, 0)
+	})
+
 	t.Run("IndependentBranches", func(t *testing.T) {
 		p := testPlayer()
 		base := New[int]().At(0, 0).At(0.5, 2)
@@ -626,6 +642,55 @@ func TestAnimation_To(t *testing.T) {
 }
 
 func TestNumericTrack_Write(t *testing.T) {
+	for _, name := range []string{"wiggle(4)", "slow(0.7,0.7,1)"} {
+		t.Run(name, func(t *testing.T) {
+			e, ok := ParseEase(name)
+			require.True(t, ok)
+
+			x := 0.0
+			m := Value(&x).To(100).Duration(time.Second).Ease(e).Play(testPlayer())
+
+			defer m.Release()
+
+			m.Seek(999 * time.Millisecond)
+			m.Seek(time.Second)
+			require.Zero(t, x)
+		})
+	}
+
+	t.Run("FinalSegment", func(t *testing.T) {
+		x := 0
+		last := EaseFunc(func(float32) float32 { return 0.25 })
+		m := Value(&x).Keyframes(0, 20, 100).Segments(Linear, last).Duration(time.Second).Play(testPlayer())
+
+		defer m.Release()
+
+		m.Seek(time.Second)
+		require.Equal(t, 40, x)
+	})
+
+	t.Run("LinearRounding", func(t *testing.T) {
+		linear, ok := ParseEase("linear")
+		require.True(t, ok)
+
+		x := 0
+		a := Value(&x).From(0).To(5).Duration(time.Second)
+		mode := Linear
+		v := DefaultMotionVars()
+
+		v.Duration, v.Ease = time.Second, linear
+
+		for _, preset := range []Animation[int]{
+			a.Ease(Linear), a.Ease(EaseAsIs), a.Ease(linear), a.Segments(Linear), a.Segments(linear),
+			a.Options(v), a.Ease(&linear), a.Segments(&mode),
+		} {
+			m := preset.Play(testPlayer())
+			m.Seek(700 * time.Millisecond)
+			m.Release()
+			require.Equal(t, 4, x)
+		}
+	})
+
 	t.Run("RestartDuringEasing", func(t *testing.T) {
 		p := testPlayer()
 		x := 0.0

@@ -431,7 +431,139 @@ func (w *animationFixture) ReleaseAnimation() {
 	w.refs--
 }
 
+type clockFixture struct {
+	animationFixture
+	clock *anim.Player
+}
+
+func (w *clockFixture) AnimationClock() *anim.Player {
+	return w.clock
+}
+
+func (w *clockFixture) AnimationOwner() any {
+	return w.clock
+}
+
 func TestBase_AnimationPlayer(t *testing.T) {
+	t.Run("ExplicitPlayerKeepsConcreteOwner", func(t *testing.T) {
+		w := &clockFixture{clock: anim.NewPlayer()}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(w)).Release()
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+
+		var absent *anim.Player
+
+		require.Nil(t, absent.For(w).Player())
+	})
+
+	t.Run("EmbeddedBaseUsesConcreteOwner", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(BaseOf(w))).Release()
+		require.Equal(t, 1, w.refs)
+		w.Free()
+		require.False(t, ctx.Playback.Active())
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("CancelByEmbeddedBase", func(t *testing.T) {
+		w := &animationFixture{}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		base := BaseOf(w)
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(ctx.Playback.For(base)).Release()
+		ctx.Playback.CancelOwner(base)
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("RemoveSiblingDuringAdoption", func(t *testing.T) {
+		first, second := newTestStack(), newTestStack()
+		parent := newTestStack(first, second)
+		ctx := NewContext(newTestStack())
+
+		defer ctx.Free()
+		defer second.Free()
+
+		var x int
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionInterrupt
+		v.On = func(*anim.Motion, int) { parent.Remove(second) }
+		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+		anim.Value(&x).To(2).Play(first.AnimationPlayer()).Release()
+		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
+		ctx.Root.Add(parent)
+		require.Nil(t, second.Parent)
+		require.False(t, second.AnimationPlayer().Player().Active())
+	})
+
+	t.Run("WidgetMethodCannotRedirectPlayback", func(t *testing.T) {
+		w := &clockFixture{clock: anim.NewPlayer()}
+		InitBase(w)
+
+		ctx := NewContext(newTestStack(w))
+
+		defer ctx.Free()
+
+		anim.Setter(w.SetHeight).To(3).Repeat(-1).Play(w.AnimationPlayer()).Release()
+		require.True(t, ctx.Playback.Active())
+		require.Same(t, ctx.Playback, ctx.Playback.For(w).Player())
+		w.Free()
+		require.False(t, w.clock.Active())
+		require.Zero(t, w.refs)
+	})
+
+	t.Run("DetachedDuringAdoption", func(t *testing.T) {
+		leaf := newTestStack()
+		child := newTestStack(leaf)
+		sibling := newTestStack()
+		parent := newTestStack(child, sibling)
+		ctx := NewContext(newTestStack())
+
+		defer ctx.Free()
+		defer child.Free()
+
+		var x int
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionInterrupt
+		v.On = func(*anim.Motion, int) {
+			parent.Remove(child)
+			anim.Setter(child.SetHeight).To(3).Play(child.AnimationPlayer()).Release()
+			anim.Setter(leaf.SetHeight).To(3).Play(leaf.AnimationPlayer()).Release()
+		}
+		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+		anim.Value(&x).To(2).Play(child.AnimationPlayer()).Release()
+		anim.Setter(sibling.SetHeight).To(3).Play(sibling.AnimationPlayer()).Release()
+		ctx.Root.Add(parent)
+		require.Nil(t, child.Parent)
+		require.True(t, child.AnimationPlayer().Player().Active())
+		require.True(t, leaf.AnimationPlayer().Player().Active())
+
+		require.True(t, ctx.Playback.Active())
+
+		parent.Remove(sibling)
+		sibling.Free()
+		require.False(t, ctx.Playback.Active())
+	})
+
 	t.Run("GetterReparentsBeforePlay", func(t *testing.T) {
 		w := newTestStack()
 		a := NewContext(newTestStack(w))
@@ -481,12 +613,20 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		require.True(t, a.Playback.Active())
 
 		mounted := child.AnimationPlayer()
+		saved := a.Playback.For(BaseOf(child))
 		b := NewContext(newTestStack())
 
 		defer b.Free()
 
 		require.True(t, b.Root.Add(child))
 		require.Same(t, b.Playback, mounted.Player())
+		require.Same(t, a.Playback, saved.Player())
+
+		move.Key(child).Play(saved).Release()
+		require.True(t, a.Playback.Active())
+		saved.CancelKey(child)
+		require.False(t, a.Playback.Active())
+
 		move.Play(mounted).Release()
 		require.False(t, a.Playback.Active())
 		require.True(t, b.Playback.Active())

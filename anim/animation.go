@@ -20,7 +20,7 @@ type Number interface {
 // Spline interpolates the middle samples at t; large integer samples use a segment-relative origin.
 type Spline func(before, from, to, after, t float64) float64
 
-// CatmullRom passes through each keyframe with a continuous tangent.
+// CatmullRom matches tangents in segment coordinates; unequal durations can change velocity at a key.
 func CatmullRom(a, b, c, d, t float64) float64 {
 	scale := 1.0
 	if max(math.Abs(a), math.Abs(b), math.Abs(c), math.Abs(d)) > math.MaxFloat64/32 {
@@ -57,14 +57,16 @@ type numericTrack[T Number] struct {
 // Animation is a reusable preset whose builder methods return independent definitions.
 type Animation[T Number] struct {
 	path[T]
-	get       func() T
-	set       func(T)
-	key       any
-	from      T
-	hasFrom   bool
-	timed     *timedKey[T]
-	vars      MotionVars
-	essential bool
+	get             func() T
+	set             func(T)
+	key             any
+	from, to        T
+	hasFrom, hasTo  bool
+	invalidKeys     bool
+	invalidSegments bool
+	timed           *timedKey[T]
+	vars            MotionVars
+	essential       bool
 }
 
 // New starts an unbound preset. Bind it with Setter before playing.
@@ -117,14 +119,32 @@ func (a Animation[T]) From(v T) Animation[T] {
 
 // To sets the destination, replacing any keyframes.
 func (a Animation[T]) To(v T) Animation[T] {
-	return a.Keyframes(v)
+	a.keys, a.times, a.timed = nil, nil, nil
+	a.to, a.hasTo = v, true
+	a.invalidKeys = !isFinite64(float64(v))
+
+	return a
 }
 
 // Keyframes sets equally spaced values including both endpoints.
 func (a Animation[T]) Keyframes(values ...T) Animation[T] {
+	if len(values) == 1 {
+		return a.To(values[0])
+	}
+
+	a.hasTo = false
 	a.keys = slices.Clone(values)
 	a.times = nil
 	a.timed = nil
+	a.invalidKeys = false
+
+	for _, v := range a.keys {
+		if !isFinite64(float64(v)) {
+			a.invalidKeys = true
+
+			break
+		}
+	}
 
 	return a
 }
@@ -136,7 +156,7 @@ func (a Animation[T]) At(t float64, v T) Animation[T] {
 		count += a.timed.count
 	}
 
-	if t != 1 || len(a.keys) != 0 {
+	if t != 1 || a.hasTo || len(a.keys) != 0 {
 		a.timed = &timedKey[T]{previous: a.timed, time: t, value: v, count: count}
 
 		return a
@@ -145,12 +165,18 @@ func (a Animation[T]) At(t float64, v T) Animation[T] {
 	a.keys = make([]T, count)
 	a.times = make([]float64, count)
 	a.keys[count-1], a.times[count-1] = v, t
+	a.invalidKeys = !isFinite64(float64(v))
 
 	for k := a.timed; k != nil; k = k.previous {
+		if !isFinite64(float64(k.value)) || !(k.time < a.times[k.count]) {
+			a.invalidKeys = true
+		}
+
 		a.keys[k.count-1], a.times[k.count-1] = k.value, k.time
 	}
 
 	a.timed = nil
+	a.invalidKeys = a.invalidKeys || a.times[0] != 0
 
 	return a
 }
@@ -193,6 +219,7 @@ func (a Animation[T]) Ease(curve Curve) Animation[T] {
 // Segments assigns one easing curve per keyframe interval.
 func (a Animation[T]) Segments(curves ...Curve) Animation[T] {
 	a.segments = slices.Clone(curves)
+	a.invalidSegments = slices.Contains(a.segments, nil)
 
 	return a
 }
@@ -299,16 +326,24 @@ func (a *Animation[T]) prepare() bool {
 		return false
 	}
 
-	if a.timed != nil || a.set == nil || len(a.keys) == 0 {
+	if a.timed != nil || a.set == nil || !a.hasTo && len(a.keys) == 0 {
 		return false
 	}
 
-	if len(a.keys) == 1 {
+	if a.invalidKeys || a.invalidSegments {
+		return false
+	}
+
+	if a.hasTo {
 		if !a.hasFrom && a.get != nil {
 			a.from = a.get()
 		}
 
-		a.keys = []T{a.from, a.keys[0]}
+		if !isFinite64(float64(a.from)) {
+			return false
+		}
+
+		a.keys = []T{a.from, a.to}
 	}
 
 	if a.vars.Kind != MotionTweenKind && len(a.keys) != 2 {
@@ -320,45 +355,10 @@ func (a *Animation[T]) prepare() bool {
 	}
 
 	if a.curve == nil {
-		a.curve = a.vars.Ease
+		a.curve = a.vars.Ease.animationCurve()
 	}
 
-	for _, v := range a.keys {
-		if !isFinite64(float64(v)) {
-			return false
-		}
-	}
-
-	for _, c := range a.segments {
-		if c == nil {
-			return false
-		}
-	}
-
-	if len(a.segments) != 0 && len(a.segments) != len(a.keys)-1 {
-		return false
-	}
-
-	return a.validTimes()
-}
-
-func (a *Animation[T]) validTimes() bool {
-	if a.times == nil {
-		return true
-	}
-
-	n := len(a.times)
-	if n != len(a.keys) || a.times[0] != 0 || a.times[n-1] != 1 {
-		return false
-	}
-
-	for i := 1; i < n; i++ {
-		if !(a.times[i] > a.times[i-1]) {
-			return false
-		}
-	}
-
-	return true
+	return len(a.segments) == 0 || len(a.segments) == len(a.keys)-1
 }
 
 func (a *Animation[T]) physics(m *Motion) bool {
@@ -397,19 +397,23 @@ func (a *Animation[T]) physics(m *Motion) bool {
 }
 
 func (a *path[T]) interval(t float64) (int, float64) {
-	if len(a.segments) == 0 && a.curve != Linear {
-		t = float64(a.curve.Eval(float32(t)))
+	if len(a.segments) == 0 {
+		return a.segment(curveProgress(a.curve, t))
 	}
 
 	i, u := a.segment(t)
-	if len(a.segments) > 0 {
-		u = float64(a.segments[i].Eval(float32(u)))
-	}
 
-	return i, u
+	return i, curveProgress(a.segments[i], u)
 }
 
 func (a *path[T]) displacement(start, end float64) float64 {
+	if len(a.keys) == 2 && a.spline == nil && len(a.segments) == 0 && a.curve == EaseOut {
+		span := distance(a.keys[0], a.keys[1])
+		if isFinite64(span) {
+			return (float64(easeOut(float32(end))) - float64(easeOut(float32(start)))) * span
+		}
+	}
+
 	i, u := a.interval(start)
 	j, v := a.interval(end)
 
@@ -512,12 +516,17 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	switch {
 	case it < 0:
 		value = a.keys[0]
-	case it == m.dur && (m.ph == nil || m.ph.kind == MotionSpringKind):
+	case it == m.dur && m.ph != nil && m.ph.kind == MotionSpringKind:
 		value = a.keys[len(a.keys)-1]
 	case m.ph == nil:
 		seeks := m.seeks
 
-		value = a.tweenValue(float64(it) / float64(m.dur))
+		t := 1.0
+		if m.dur > 0 {
+			t = float64(it) / float64(m.dur)
+		}
+
+		value = a.tweenValue(t)
 
 		if m.seeks != seeks {
 			return

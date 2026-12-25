@@ -13,7 +13,7 @@ type Scope struct {
 	owner  any
 }
 
-// ClockOwner supplies the current playback clock for a movable owner.
+// ClockOwner supplies the current player for a movable owner.
 type ClockOwner interface {
 	AnimationClock() *Player
 }
@@ -24,7 +24,7 @@ type TargetLifecycle interface {
 	ReleaseAnimation()
 }
 
-// Follow resolves the owner's AnimationClock each time the scope is used.
+// Follow resolves the owner's current player each time the scope is used.
 func Follow(owner ClockOwner) Scope {
 	return Scope{owner: owner}
 }
@@ -43,8 +43,10 @@ func (s Scope) CancelKey(key any) {
 }
 
 func (s Scope) scope() Scope {
-	if owner, ok := s.owner.(ClockOwner); ok {
-		s.player = owner.AnimationClock()
+	if s.player == nil {
+		if owner, ok := s.owner.(ClockOwner); ok {
+			return owner.AnimationClock().For(owner)
+		}
 	}
 
 	return s

@@ -196,6 +196,34 @@ func TestLayout_Measure(t *testing.T) {
 }
 
 func TestLayout_Detached(t *testing.T) {
+	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
+		c, dst, popup := child(), child(), child()
+		src := New(Opt{}, c)
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		ctx.Popups.Open(popup, c, nil)
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() {
+			src.AnimateGrow(c, anim.New[float32]().From(2).To(4).Duration(time.Second).Ease(anim.Linear))
+		}
+		anim.Setter(popup.SetHeight).To(3).Options(v).Play(popup.AnimationPlayer()).Release()
+		ctx.Playback.Tick(0)
+		require.True(t, dst.Add(c))
+		require.Zero(t, ctx.Popups.Len())
+
+		require.True(t, src.Add(c))
+		src.SetItem(c, Portion(1))
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Second / 2)
+		require.InDelta(t, 1, src.Item(c).Grow, 0)
+		src.AnimateGrow(c, anim.New[float32]().To(5).Duration(0))
+		require.InDelta(t, 5, src.Item(c).Grow, 0)
+	})
+
 	t.Run("CompletedGrowthCannotRestartAfterReparent", func(t *testing.T) {
 		c := child()
 		src, dst := New(Opt{}, c), New(Opt{})

@@ -26,6 +26,7 @@ type Player struct {
 	next         int
 	clock        func() time.Duration
 	objs         map[any]*Motion
+	owner        func(any) any
 	live         map[*Motion]struct{} // includes completed handles that can restart
 	pass         uint32
 	inTick       bool
@@ -33,7 +34,13 @@ type Player struct {
 
 // NewPlayer creates an independent animation clock with default lag smoothing.
 func NewPlayer() *Player {
+	return NewPlayerWithOwners(nil)
+}
+
+// NewPlayerWithOwners canonicalizes owner aliases for grouping and cancellation.
+func NewPlayerWithOwners(resolve func(any) any) *Player {
 	return &Player{
+		owner:        resolve,
 		timeScale:    1,
 		lagThreshold: 500 * time.Millisecond,
 		lagAdjusted:  33 * time.Millisecond,
@@ -43,8 +50,16 @@ func NewPlayer() *Player {
 	}
 }
 
-// For groups animations under a comparable owner with optional visibility and lifecycle hooks.
+// For groups playback by comparable owner on this player, even if the owner moves.
 func (p *Player) For(owner any) Scope {
+	if p == nil {
+		return Scope{}
+	}
+
+	if p.owner != nil {
+		owner = p.owner(owner)
+	}
+
 	return Scope{player: p, owner: owner}
 }
 
@@ -78,9 +93,6 @@ func (p *Player) Tick(now time.Duration) bool {
 	if r == nil {
 		return false // nothing was ever started: nothing to keep
 	}
-
-	r.t = p.rootTime
-	r.itTime = p.rootTime
 
 	p.inTick = true
 	for p.next < len(p.run) {
@@ -178,12 +190,27 @@ func (p *Player) SetWake(wake func()) {
 	p.wake = wake
 }
 
-// Adopt moves a detached player's timelines to this clock, preserving elapsed time.
-func (p *Player) Adopt(src *Player) {
-	if src == nil || p == src {
-		return
+// Adopt transfers all detached clocks before dispatching interrupts, preserving elapsed time.
+func (p *Player) Adopt(players ...*Player) {
+	var interrupted []*Motion
+
+	for _, src := range players {
+		if src != nil && src != p {
+			interrupted = adoptPlayer(p, src, interrupted)
+		}
 	}
 
+	for _, m := range interrupted {
+		if !m.killed {
+			motionEmit(m, EvMotionInterrupt)
+			m.Cancel()
+		}
+
+		m.Release()
+	}
+}
+
+func adoptPlayer(p, src *Player, interrupted []*Motion) []*Motion {
 	for _, m := range src.run {
 		m.anchorParent = addTime(p.rootTime, m.anchorParent-src.rootTime)
 		m.lastTick = p.rootTime
@@ -210,8 +237,6 @@ func (p *Player) Adopt(src *Player) {
 		p.objs[obj] = incoming
 	}
 
-	var interrupted []*Motion
-
 	for key, next := range src.drivers {
 		if old := p.drivers[key]; old != nil {
 			old.Retain()
@@ -231,14 +256,7 @@ func (p *Player) Adopt(src *Player) {
 
 	src.root = nil
 
-	for _, m := range interrupted {
-		if !m.killed {
-			motionEmit(m, EvMotionInterrupt)
-			m.Cancel()
-		}
-
-		m.Release()
-	}
+	return interrupted
 }
 
 // Reset stops playback and invalidates retained handles, including completed timelines.
@@ -285,7 +303,7 @@ func (p *Player) CancelKey(key any) {
 
 // CancelOwner stops all animations in the comparable owner's scope.
 func (p *Player) CancelOwner(owner any) {
-	p.cancelOwned(owner, nil)
+	p.cancelOwned(p.For(owner).owner, nil)
 }
 
 // SetReducedMotion requests reduced motion for this player's targets.
@@ -319,7 +337,7 @@ func (p *Player) cancelOwned(owner, key any) {
 }
 
 func (p *Player) scope() Scope {
-	return p.For(nil)
+	return Scope{player: p}
 }
 
 func (p *Player) removeRoot(i int) {
@@ -334,8 +352,11 @@ func (p *Player) removeRoot(i int) {
 
 	last := len(p.run) - 1
 
-	p.run[i] = p.run[last]
-	p.run[i].run = i
+	if i != last {
+		p.run[i] = p.run[last]
+		p.run[i].run = i
+	}
+
 	p.run[last] = nil
 	p.run = p.run[:last]
 }
@@ -367,12 +388,7 @@ func (p *Player) newMotion(v *MotionVars) *Motion {
 
 func (p *Player) animRoot() *Motion {
 	if p.root == nil {
-		p.root = &Motion{player: p, refs: 1, ts: 1}
-		p.root.timeline = true
-		p.root.repeat = -1
-		p.root.t = p.rootTime
-		p.root.itTime = p.rootTime
-		p.root.dur = never
+		p.root = &Motion{player: p, refs: 1}
 	}
 
 	return p.root

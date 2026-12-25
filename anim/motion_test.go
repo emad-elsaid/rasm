@@ -166,24 +166,13 @@ func TestAnimation_Play(t *testing.T) {
 		require.Nil(t, m)
 	})
 
-	t.Run("TrackCurrentRelativeAndFrom", func(t *testing.T) {
+	t.Run("CurrentAndExplicitStart", func(t *testing.T) {
 		// Start at the current value.
 		player := testPlayer()
 
 		o := &testTarget{V: [4]float32{5}}
 		v := linearVars(time.Second)
 		m := Value(&o.V[0]).To(10).Options(v).Play(player)
-		require.NotNil(t, m)
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
-		require.InDelta(t, 7.5, o.V[0], 1e-6)
-
-		// relative +=5
-		player = testPlayer()
-
-		o = &testTarget{V: [4]float32{5}}
-		v = linearVars(time.Second)
-		m = Value(&o.V[0]).To(o.V[0] + 5).Options(v).Play(player)
 		require.NotNil(t, m)
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
@@ -199,22 +188,6 @@ func TestAnimation_Play(t *testing.T) {
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
 		require.InDelta(t, 5, o.V[0], 1e-6)
-	})
-
-	t.Run("TrackColor", func(t *testing.T) {
-		player := testPlayer()
-
-		o := &testTarget{}
-		v := linearVars(time.Second)
-		m := Setter(func(u float32) { o.V = [4]float32{1 - u, 0, u, 1} }).To(1).Options(v).Play(player)
-		require.NotNil(t, m)
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
-
-		require.InDelta(t, 0.5, o.V[0], 1e-6)
-		require.InDelta(t, 0, o.V[1], 1e-6)
-		require.InDelta(t, 0.5, o.V[2], 1e-6)
-		require.InDelta(t, 1, o.V[3], 1e-6)
 	})
 
 	t.Run("MotionOverwrite", func(t *testing.T) {
@@ -473,6 +446,67 @@ func TestMotionFree(t *testing.T) {
 		require.Equal(t, []int{0, 2}, cleaned)
 		second.Release()
 		require.Equal(t, []int{0, 2, 1}, cleaned)
+	})
+}
+
+func TestMotion_Add(t *testing.T) {
+	for _, action := range []string{"Extend", "RestartChild"} {
+		t.Run(action+"AfterCompletion", func(t *testing.T) {
+			p := testPlayer()
+			tl := p.Timeline(nil)
+
+			defer tl.Release()
+
+			x := 0
+			a := Value(&x).Duration(100 * time.Millisecond).Ease(Linear)
+			child := a.To(10).Play(p)
+
+			defer child.Release()
+
+			tl.Add(child, "0")
+			p.Tick(0)
+			p.Tick(100 * time.Millisecond)
+
+			replacement := a.From(100).To(200).Play(p)
+
+			defer replacement.Release()
+
+			replacement.SetProgress(.25)
+
+			if action == "Extend" {
+				tl.Call(func(*Motion, int) {}, nil, ".2")
+				p.Tick(110 * time.Millisecond)
+				require.Equal(t, 135, x)
+				require.True(t, replacement.Active())
+			} else {
+				child.Restart()
+				require.True(t, p.Tick(150*time.Millisecond))
+				require.Equal(t, 5, x)
+				require.False(t, replacement.Active())
+			}
+		})
+	}
+
+	t.Run("PastIntervalOnRunningTimeline", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		x := 0
+		child := Value(&x).To(10).Play(p)
+
+		defer child.Release()
+
+		tl.Call(func(*Motion, int) {}, nil, "2")
+		p.Tick(0)
+		p.Tick(time.Second)
+
+		x = 42
+
+		tl.Add(child, "0")
+		p.Tick(1100 * time.Millisecond)
+		require.Equal(t, 10, x)
 	})
 }
 
@@ -1442,6 +1476,148 @@ func TestStaggerOffsets(t *testing.T) {
 }
 
 func TestMotion_Duration(t *testing.T) {
+	t.Run("ShortenForwardEndless", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = -1
+
+		tl := p.Timeline(&v)
+		defer tl.Release()
+
+		calls := 0
+
+		tl.Call(func(*Motion, int) { calls++ }, nil, ".001")
+
+		child := Value(new(int)).To(1).Duration(time.Second).Play(p)
+		defer child.Release()
+
+		tl.Add(child, "0")
+		p.Tick(0)
+		p.Tick(500 * time.Millisecond)
+		require.Equal(t, 1, calls)
+		child.Cancel()
+		p.Tick(501 * time.Millisecond)
+		require.Equal(t, 2, calls)
+	})
+
+	for _, cancel := range []bool{false, true} {
+		t.Run("ReverseOpen/Cancel="+strconv.FormatBool(cancel), func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Reversed = true
+
+			tl := p.Timeline(&v)
+			defer tl.Release()
+
+			x := 0.0
+			child := Value(&x).From(0).To(1).Duration(100 * time.Millisecond).Ease(Linear).Repeat(-1).Play(p)
+
+			defer child.Release()
+
+			tl.Add(child, "0")
+			p.Tick(0)
+			p.Tick(50 * time.Millisecond)
+			require.InDelta(t, 0.5, x, 1e-6)
+
+			if cancel {
+				child.Cancel()
+				require.Zero(t, tl.Duration())
+				require.Zero(t, tl.TotalDuration())
+				require.False(t, p.Tick(51*time.Millisecond))
+
+				return
+			}
+
+			p.Tick(125 * time.Millisecond)
+			require.Equal(t, 75*time.Millisecond, tl.Time())
+			require.InDelta(t, 0.75, x, 1e-6)
+			p.Tick(250 * time.Millisecond)
+			require.InDelta(t, 0.5, x, 1e-6)
+		})
+	}
+
+	t.Run("ShortenReversedEndless", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat, v.Reversed = -1, true
+
+		tl := p.Timeline(&v)
+		defer tl.Release()
+
+		calls := 0
+
+		tl.Call(func(*Motion, int) { calls++ }, nil, ".01")
+		tl.Call(func(*Motion, int) {}, nil, ".1")
+
+		child := Value(new(int)).To(1).Duration(time.Second).Play(p)
+		defer child.Release()
+
+		tl.Add(child, "0")
+		p.Tick(0)
+		p.Tick(50 * time.Millisecond)
+		child.Cancel()
+		p.Tick(51 * time.Millisecond)
+		require.Equal(t, 1, calls)
+	})
+
+	for _, action := range []string{"Play", "Reverse", "SetProgress"} {
+		t.Run("ReversedEndless/"+action, func(t *testing.T) {
+			p := testPlayer()
+			v := linearVars(time.Second)
+
+			v.Repeat, v.Reversed = -1, true
+
+			x := 0.0
+			m := Value(&x).From(0).To(1).Options(v).Play(p)
+
+			defer m.Release()
+
+			p.Tick(0)
+
+			if action == "SetProgress" {
+				m.SetProgress(1)
+				require.InDelta(t, 1, x, 1e-6)
+
+				return
+			}
+
+			p.Tick(250 * time.Millisecond)
+
+			if action == "Reverse" {
+				m.Reverse()
+			} else {
+				m.Play()
+			}
+
+			p.Tick(3 * time.Second)
+			require.InDelta(t, 0.5, x, 1e-6)
+			p.Tick(3250 * time.Millisecond)
+			require.InDelta(t, 0.75, x, 1e-6)
+		})
+	}
+
+	t.Run("ReversedEndlessRoot", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat, v.Reversed = -1, true
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		tl.Call(func(*Motion, int) {}, nil, "1")
+		require.True(t, p.Tick(0))
+		require.Equal(t, time.Second, tl.Time())
+		runWithTimeout(t, func() { tl.SetProgress(0.5) })
+		require.Equal(t, 500*time.Millisecond, tl.Time())
+		require.True(t, p.Tick(750*time.Millisecond))
+		require.Equal(t, 750*time.Millisecond, tl.Time())
+	})
+
 	t.Run("ScaleEndlessDuringPlayback", func(t *testing.T) {
 		p := testPlayer()
 		tl := p.Timeline(nil)
@@ -1473,6 +1649,10 @@ func TestMotion_Duration(t *testing.T) {
 		child.Reverse()
 		require.Equal(t, time.Second, tl.Duration())
 		require.Equal(t, time.Second, tl.Label("next", ""))
+		require.Equal(t, time.Second, tl.TotalDuration())
+		p.Tick(0)
+		require.False(t, p.Tick(time.Second/2))
+		require.False(t, child.Active())
 	})
 
 	t.Run("ReversedEndlessChild", func(t *testing.T) {
@@ -1493,11 +1673,11 @@ func TestMotion_Duration(t *testing.T) {
 		tl.Add(child, "0")
 		require.Equal(t, time.Second, tl.Duration())
 		p.Tick(0)
-
-		before := x
-
+		require.InDelta(t, 1.0, x, 1e-6)
+		p.Tick(250 * time.Millisecond)
+		require.InDelta(t, 0.75, x, 1e-6)
 		p.Tick(1250 * time.Millisecond)
-		require.NotEqual(t, before, x)
+		require.InDelta(t, 0.75, x, 1e-6)
 		require.True(t, tl.Active())
 	})
 
@@ -1595,6 +1775,24 @@ func (o *reentrantTarget) set(v float32) {
 }
 
 func TestMotion_Progress(t *testing.T) {
+	t.Run("ReversedEndlessTotalProgress", func(t *testing.T) {
+		p := testPlayer()
+		v := linearVars(time.Second)
+
+		v.Repeat, v.Reversed = -1, true
+
+		x := 0.0
+		m := Value(&x).From(0).To(1).Options(v).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		m.SetTotalProgress(0.5)
+		require.InDelta(t, 0.5, x, 1e-6)
+		require.True(t, p.Tick(750*time.Millisecond))
+		require.InDelta(t, 0.75, x, 1e-6)
+	})
+
 	player := testPlayer()
 
 	o := &testTarget{}
@@ -1618,6 +1816,76 @@ func TestMotion_Progress(t *testing.T) {
 }
 
 func TestMotion_Reverse(t *testing.T) {
+	t.Run("SampleAtWrap", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+		defer tl.Release()
+
+		x := 0
+		child := Value(&x).To(100).Duration(100 * time.Millisecond).Ease(Linear).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+
+		var (
+			at     time.Duration
+			sample int
+		)
+
+		tl.Call(func(*Motion, int) { sample, at = x, tl.Time() }, nil, ".1")
+		p.Tick(0)
+		p.Tick(60 * time.Millisecond)
+		p.Tick(110 * time.Millisecond)
+		require.Equal(t, 100, sample)
+		require.Equal(t, 100*time.Millisecond, at)
+		require.Equal(t, 10, x)
+	})
+
+	for _, action := range []string{"Pause", "Reverse"} {
+		t.Run(action+"AtWrap", func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			tl := p.Timeline(&v)
+			defer tl.Release()
+
+			var calls []int
+
+			tl.Call(func(*Motion, int) { calls = append(calls, 0) }, nil, "0")
+			tl.Call(func(*Motion, int) {
+				calls = append(calls, 100)
+
+				if action == "Pause" {
+					tl.Pause()
+				} else {
+					tl.Reverse()
+				}
+			}, nil, ".1")
+			p.Tick(0)
+			p.Tick(60 * time.Millisecond)
+			p.Tick(130 * time.Millisecond)
+			require.Equal(t, []int{0, 100}, calls)
+			require.Equal(t, 100*time.Millisecond, tl.TotalTime())
+			p.Tick(160 * time.Millisecond)
+			require.Equal(t, []int{0, 100}, calls)
+
+			if action == "Pause" {
+				tl.Resume()
+				p.Tick(170 * time.Millisecond)
+				require.Equal(t, []int{0, 100, 0}, calls)
+			} else {
+				require.Equal(t, 70*time.Millisecond, tl.TotalTime())
+			}
+		})
+	}
+
 	player := testPlayer()
 
 	o := &testTarget{}
@@ -1636,6 +1904,56 @@ func TestMotion_Reverse(t *testing.T) {
 }
 
 func TestMotion_Seek(t *testing.T) {
+	t.Run("NestedBackwardWrap", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		outer, inner := p.Timeline(&v), p.Timeline(nil)
+
+		defer outer.Release()
+		defer inner.Release()
+
+		var calls []int
+
+		for i, pos := range []string{"0", ".05", ".1"} {
+			inner.Call(func(*Motion, int) { calls = append(calls, i*50) }, nil, pos)
+		}
+
+		outer.Add(inner, "0")
+		outer.Seek(160 * time.Millisecond)
+
+		calls = nil
+
+		outer.Seek(25 * time.Millisecond)
+		require.Equal(t, []int{50, 0, 100, 50}, calls)
+	})
+
+	t.Run("ReenterAtWrap", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 2
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		var calls []int
+
+		tl.Call(func(*Motion, int) { calls = append(calls, 0) }, nil, "0")
+		tl.Call(func(*Motion, int) {
+			calls = append(calls, 100)
+
+			tl.Seek(25 * time.Millisecond)
+		}, nil, ".1")
+		tl.Seek(60 * time.Millisecond)
+		tl.Seek(260 * time.Millisecond)
+		require.Equal(t, []int{0, 100}, calls)
+		require.Equal(t, 25*time.Millisecond, tl.TotalTime())
+	})
+
 	t.Run("EndlessCycleOverflow", func(t *testing.T) {
 		player := testPlayer()
 
@@ -1650,7 +1968,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		defer m.Release()
 
-		require.True(t, m.Seek(MaxMotionTime))
+		m.Seek(MaxMotionTime)
 		require.InDelta(t, 1.0, m.Progress(), 0)
 
 		v.Duration -= time.Nanosecond
@@ -1659,7 +1977,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		defer exact.Release()
 
-		require.True(t, exact.Seek(MaxMotionTime))
+		exact.Seek(MaxMotionTime)
 		require.Zero(t, exact.Progress())
 	})
 
@@ -1686,7 +2004,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		tl.Add(inner, "0")
 		tl.Pause()
-		require.True(t, tl.Seek(250*time.Millisecond))
+		tl.Seek(250 * time.Millisecond)
 
 		o.hidden = false
 
@@ -1703,11 +2021,11 @@ func TestMotion_Seek(t *testing.T) {
 	require.NotNil(t, m)
 	player.Tick(0)
 
-	require.True(t, m.Seek(250*time.Millisecond))
+	m.Seek(250 * time.Millisecond)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	require.True(t, m.Seek(-5*time.Second))
+	m.Seek(-5 * time.Second)
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	require.True(t, m.Seek(5*time.Second))
+	m.Seek(5 * time.Second)
 	require.InDelta(t, 10, o.V[0], 1e-6)
 	require.False(t, m.SetProgress(math.NaN()))
 	require.InDelta(t, 10, o.V[0], 1e-6)
@@ -1862,6 +2180,37 @@ func TestMotion_TimeScale(t *testing.T) {
 }
 
 func TestMotion_Velocity(t *testing.T) {
+	t.Run("ReversedEndlessDelay", func(t *testing.T) {
+		p := testPlayer()
+		v := linearVars(time.Second)
+
+		v.Reversed, v.Repeat, v.RepeatDelay = true, -1, time.Second
+
+		x := 0.0
+		m := Value(&x).To(100).Options(v).Play(p)
+
+		defer m.Release()
+
+		p.Tick(0)
+		p.Tick(1500 * time.Millisecond)
+		require.Zero(t, m.Velocity())
+	})
+
+	t.Run("ReversedLongEndless", func(t *testing.T) {
+		p := testPlayer()
+		v := linearVars(never / 4 * 3)
+
+		v.Reversed, v.Repeat = true, -1
+
+		x := 0.0
+		m := Value(&x).Keyframes(0, 1e10, 1e10).Options(v).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		m.SetProgress(0.25)
+		require.InDelta(t, -2e10/v.Duration.Seconds(), m.Velocity(), 0.05)
+	})
+
 	t.Run("ReversedWideTween", func(t *testing.T) {
 		x := 1e308
 		v := linearVars(time.Second)
@@ -2008,6 +2357,128 @@ func TestMotion_Velocity(t *testing.T) {
 }
 
 func TestMotion_Complete(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  func(*Motion)
+	}{
+		{"Seek", func(tl *Motion) { tl.Seek(0) }},
+		{"Complete", (*Motion).Complete},
+		{"Restart", (*Motion).Restart},
+		{"Extend", func(tl *Motion) {
+			tl.Call(func(*Motion, int) {}, nil, "2")
+			tl.player.Tick(time.Millisecond)
+		}},
+	} {
+		t.Run("ReversedEndless/"+tc.name, func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Repeat, v.Reversed = -1, true
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			calls := 0
+
+			tl.Call(func(*Motion, int) {
+				calls++
+				if calls > 4 {
+					tl.Cancel()
+				}
+			}, nil, "1")
+			p.Tick(0)
+			require.Equal(t, 1, calls)
+
+			tc.run(tl)
+			require.Equal(t, 1, calls)
+		})
+	}
+
+	t.Run("SeekAcrossWrap", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		var calls []int
+
+		tl.Call(func(*Motion, int) { calls = append(calls, 0) }, nil, "0")
+		tl.Call(func(*Motion, int) { calls = append(calls, 100) }, nil, ".1")
+		tl.Seek(60 * time.Millisecond)
+		tl.Seek(110 * time.Millisecond)
+		require.Equal(t, []int{0, 100, 0}, calls)
+	})
+
+	t.Run("HugeSeekWithoutCalls", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = -1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		child := Value(new(int)).To(1).Duration(time.Nanosecond).Play(p)
+		tl.Add(child, "0")
+		child.Release()
+		runWithTimeout(t, func() { tl.Seek(never) })
+	})
+
+	for _, tc := range []struct {
+		name   string
+		repeat int
+		yoyo   bool
+		ticks  []int
+		want   []int
+	}{
+		{"Wrap", 1, false, []int{0, 60, 90, 110, 160, 200}, []int{0, 50, 100, 0, 50, 100}},
+		{"Exact", 1, false, []int{0, 100, 200}, []int{0, 50, 100, 0, 50, 100}},
+		{"Yoyo", 1, true, []int{0, 60, 90, 110, 160, 200}, []int{0, 50, 100, 50, 0}},
+		{"Skipped", 2, false, []int{0, 60, 260}, []int{0, 50, 100, 0, 50, 100, 0, 50}},
+		{"SkippedYoyo", 2, true, []int{0, 60, 260}, []int{0, 50, 100, 50, 0, 50}},
+		{"Nested", 1, false, []int{0, 60, 110, 160, 200}, []int{0, 50, 100, 0, 50, 100}},
+		{"NestedYoyo", 2, true, []int{0, 60, 260}, []int{0, 50, 100, 50, 0, 50}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Repeat, v.Yoyo = tc.repeat, tc.yoyo
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			if tc.name == "Nested" || tc.name == "NestedYoyo" {
+				inner := p.Timeline(nil)
+
+				defer inner.Release()
+
+				tl.Add(inner, "0")
+
+				tl = inner
+			}
+
+			var calls []int
+
+			for i, pos := range []string{"0", ".05", ".1"} {
+				tl.Call(func(*Motion, int) { calls = append(calls, i*50) }, nil, pos)
+			}
+
+			for _, tick := range tc.ticks {
+				p.Tick(time.Duration(tick) * time.Millisecond)
+			}
+
+			require.Equal(t, tc.want, calls)
+		})
+	}
+
 	t.Run("LastChildCancelsAtEnd", func(t *testing.T) {
 		p := testPlayer()
 		completed := 0
@@ -2116,10 +2587,10 @@ func TestMotion_Complete(t *testing.T) {
 	require.True(t, m.Paused())
 	require.False(t, player.Active())
 
-	require.True(t, m.Seek(500*time.Millisecond))
+	m.Seek(500 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 	m.Cancel()
-	require.True(t, m.Seek(750*time.Millisecond))
+	m.Seek(750 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6, "a killed motion stays killed")
 	require.False(t, player.Active())
 }

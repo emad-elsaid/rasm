@@ -40,8 +40,39 @@ func BenchmarkAnimation_Play(b *testing.B) {
 	})
 
 	benchmarkPlayback(b)
-	b.Run("ReplaceTimeline", benchmarkReplacement)
 	b.Run("Startup", benchmarkStartup)
+	b.Run("NestedReverse", func(b *testing.B) {
+		p := NewPlayer()
+		outer, inner := p.Timeline(nil), p.Timeline(nil)
+
+		defer outer.Release()
+		defer inner.Release()
+
+		v := DefaultMotionVars()
+
+		v.Reversed, v.Repeat = true, -1
+
+		child := Setter(func(float32) {}).To(1).Options(v).Play(p)
+		inner.Add(child, "0")
+		child.Release()
+		outer.Add(inner, "0")
+		p.Tick(0)
+
+		var now time.Duration
+
+		for b.Loop() {
+			now += time.Millisecond
+			p.Tick(now)
+		}
+	})
+
+	for _, kind := range []string{"Tween", "Inertia", "InitialInertia", "ExplicitInertia", "Spring", "Reinsert"} {
+		for _, n := range []int{500, 1000, 2000} {
+			b.Run("ReplaceTimeline/"+kind+"/"+strconv.Itoa(n), func(b *testing.B) {
+				benchmarkReplacement(b, kind, n)
+			})
+		}
+	}
 }
 
 func benchmarkPlayback(b *testing.B) {
@@ -109,44 +140,79 @@ func benchmarkStartup(b *testing.B) {
 	set := func(v float32) { x = v }
 
 	p.Tick(0)
-	b.ReportAllocs()
 
-	for b.Loop() {
-		m := preset.Setter(set).Key(&x).Play(p.For(&x))
+	play := func(a Animation[float32]) {
+		m := a.Play(p.For(&x))
 
 		now += time.Millisecond
 		p.Tick(now)
 		m.Cancel()
 		m.Release()
 	}
+
+	b.Run("Preset", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			play(preset.Setter(set).Key(&x))
+		}
+	})
+	b.Run("Fresh", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			play(Value(&x).To(100).Duration(time.Second).Repeat(-1))
+		}
+	})
 }
 
-func benchmarkReplacement(b *testing.B) {
-	preset := New[float32]().Keyframes(0, 100).Duration(time.Second).Repeat(-1)
+func benchmarkReplacement(b *testing.B, kind string, n int) {
+	b.Helper()
 
-	var values [1000]float32
+	values := make([]float32, n)
+	v := DefaultMotionVars()
+
+	v.Duration, v.Repeat = time.Second, -1
+
+	switch kind {
+	case "Inertia", "InitialInertia", "ExplicitInertia":
+		v.Kind = MotionInertiaKind
+		if kind == "ExplicitInertia" {
+			v.Inertia.Velocity = 100
+		}
+	case "Spring":
+		v.Kind = MotionSpringKind
+	}
 
 	for b.Loop() {
 		b.StopTimer()
 
 		p := NewPlayer()
 		tl := p.Timeline(nil)
-		start := func(i int) *Motion {
-			return preset.Setter(func(x float32) { values[i] = x }).Key(&values[i]).Play(p.For(&values[i]))
-		}
+
+		clear(values)
 
 		for i := range values {
-			m := start(i)
+			m := Value(&values[i]).To(100).Duration(time.Second).Repeat(-1).Play(p)
 			tl.Add(m, "0")
 			m.Release()
 		}
 
 		p.Tick(0)
-		p.Tick(time.Millisecond)
+
+		if kind != "InitialInertia" {
+			p.Tick(time.Millisecond)
+		}
+
 		b.StartTimer()
 
 		for i := range values {
-			start(i).Release()
+			m := Value(&values[i]).To(100).Options(v).Play(p)
+			if kind == "Reinsert" {
+				tl.Add(m, "0")
+			}
+
+			m.Release()
 		}
 
 		b.StopTimer()

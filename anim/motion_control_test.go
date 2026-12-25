@@ -243,6 +243,19 @@ func (o *hiddenTarget) AnimationVisible() bool {
 }
 
 func TestPlayer_Tick(t *testing.T) {
+	t.Run("CancelVisitedRootFromLast", func(t *testing.T) {
+		p := testPlayer()
+		a, b := p.Timeline(nil), p.Timeline(nil)
+
+		defer a.Release()
+		defer b.Release()
+
+		a.Call(func(*Motion, int) {}, nil, ".2")
+		b.Call(func(*Motion, int) { a.Cancel() }, nil, ".1")
+		p.Tick(0)
+		require.False(t, p.Tick(100*time.Millisecond))
+	})
+
 	t.Run("MixedTimeline", func(t *testing.T) {
 		player := testPlayer()
 

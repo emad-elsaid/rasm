@@ -63,6 +63,39 @@ func (mode EaseMode) Eval(t float32) float32 {
 	return Ease{Kind: EaseKindPower, Mode: mode, P: [4]float32{2}}.Eval(t)
 }
 
+func curveProgress(c Curve, t float64) float64 {
+	switch e := c.(type) {
+	case EaseMode:
+		if e == Linear || e == EaseAsIs {
+			return t
+		}
+
+		if e == EaseOut {
+			return float64(easeOut(float32(t)))
+		}
+	case *EaseMode:
+		if *e == Linear || *e == EaseAsIs {
+			return t
+		}
+	case Ease:
+		if e.Kind == EaseKindLinear {
+			return t
+		}
+	case *Ease:
+		if e.Kind == EaseKindLinear {
+			return t
+		}
+	}
+
+	return float64(c.Eval(float32(t)))
+}
+
+func easeOut(t float32) float32 {
+	u := 1 - t
+
+	return 1 - u*u
+}
+
 // Step positions.
 const (
 	StepsEnd = iota
@@ -273,13 +306,17 @@ func slowEase(p [4]float32, t float32) float32 {
 		return r - u*u*u*u*r
 	}
 
+	if t == 1 && p1 > 0 {
+		if yoyo {
+			return 0
+		}
+
+		return 1
+	}
+
 	if t > p3 {
 		u := (t - p3) / p1
 		if yoyo {
-			if t >= 1.0 {
-				return 0.0
-			}
-
 			return 1.0 - u*u
 		}
 
@@ -415,7 +452,23 @@ func (e Ease) Eval(t float32) float32 {
 	}
 }
 
+func (e Ease) animationCurve() Curve {
+	if e.Kind == EaseKindLinear {
+		return Linear
+	}
+
+	if e.Kind == EaseKindPower && e.P[0] == 2 && e.Mode == EaseOut {
+		return EaseOut
+	}
+
+	return e
+}
+
 func anticipate(t float32) float32 {
+	if t == 1 {
+		return 1
+	}
+
 	u := t * 2
 	if u < 1 {
 		return 0.5 * motionBackIn(u)
@@ -433,6 +486,10 @@ func (e Ease) expoScale(t float32) float32 {
 	inner := t
 	if e.inner != nil {
 		inner = e.inner.Eval(t)
+	}
+
+	if inner == 0 || inner == 1 {
+		return inner
 	}
 
 	return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
@@ -563,6 +620,10 @@ func hash01(i uint32) float32 {
 
 // wiggleFn uses at least one cycle and substitutes decaying noise in mode 4.
 func wiggleFn(p []float32, t float32) float32 {
+	if t == 1 {
+		return 0
+	}
+
 	n := max(1.0, p[0])
 	typ := int(p[1])
 	amp := 1.0 - t
@@ -594,6 +655,10 @@ func wiggleFn(p []float32, t float32) float32 {
 
 // customBounceFn models a drop followed by bounces that shrink with strength.
 func customBounceFn(p []float32, t float32) float32 {
+	if t == 1 {
+		return 1
+	}
+
 	k := clampF(p[0], 0.0, 0.999)
 
 	total, h := float32(1.0), float32(1.0)

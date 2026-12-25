@@ -187,6 +187,7 @@ pulse.Setter(second.SetFactor).Play(second.AnimationPlayer()).Release()
 
 Use `At` for unevenly spaced keyframes, `Spline(anim.CatmullRom)` for a smooth path,
 or `Spring(500, 25)` for a spring between two values. Integer setters receive rounded values.
+Unequal keyframe intervals can change the speed at a Catmull–Rom knot.
 Keep the handle to call `Pause`, `Resume`, `Reverse`, `Restart`, or `Cancel`.
 Call `Release` when you finish using the handle, even after `Cancel`.
 Playback keeps its own reference. The last release runs `Cleanup`.
@@ -198,6 +199,8 @@ If inherited velocity or inertia travel exceeds the `float64` range, the current
 ### Choose a clock
 
 `node.AnimationPlayer()` returns an `anim.Scope` that follows the widget.
+Use `player.For(owner)` to keep playback on a specific player. If the owner
+moves, cancel that playback on the original player.
 Call `scope.Player()` to get its current player. Passing `ctx.Playback`
 directly to `Play` bypasses widget visibility and cancellation on removal.
 Use `scope.CancelKey(key)` to cancel the owner's matching animations, including
@@ -218,6 +221,8 @@ Pass absolute timestamps to `Tick`, not the interval between frames.
 Create a timeline on the widget's player. `Add` returns the start time or
 `-1` for an invalid position or a child on another player.
 If `Add` rejects the child, it keeps playing independently unless you cancel it.
+Extending a completed timeline continues from its playhead. `Restart` replays
+from zero and reclaims each child's key when the child starts.
 
 ```go
 scope := card.AnimationPlayer()
@@ -234,6 +239,8 @@ timeline.Release()
 ### Evaluating motion
 
 Use `ease.Eval(t)` to sample an easing curve at normalized time `t`.
+Tweens evaluate the curve at completion too. For example, `wiggle(4)`
+returns to the starting value.
 For a spring, `pos, vel := spring.Eval(from, to, elapsed)` returns the
 position and velocity at the given elapsed time.
 
