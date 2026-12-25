@@ -9,7 +9,6 @@ import (
 // Opt configures the initial selection, filters and dialog callbacks.
 type Opt struct {
 	rasm.Opt
-	Tooltip      string
 	File         string
 	Mode         FBMode // "open", "save" or "directory"
 	Multiple     bool

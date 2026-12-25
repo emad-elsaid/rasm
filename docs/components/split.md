@@ -5,11 +5,12 @@ the available width. Set `Resizable` to drag the gap between the panes.
 Double-click the [divider](/components/divider) to restore the initial ratio.
 At `0` the right pane takes the full width. At `1` the left pane does.
 
+For a resizable split, call `panes.Divider().SetTooltip("Drag to resize")` to add a hint to the handle. `Divider()` returns `nil` for a fixed split.
+
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Tooltip` | `string` | Hint for the divider when resizable, or for the split otherwise. |
 | `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
 | `split.Opt.Resizable` | `bool` | Enables resizing when the gap has a positive width. |

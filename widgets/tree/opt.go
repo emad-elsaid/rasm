@@ -9,7 +9,6 @@ import (
 // Opt configures a tree widget.
 type Opt struct {
 	rasm.Opt
-	Tooltip  string
 	Rows     int      // visible rows; 0 uses 8
 	Columns  []string // outliner toggle columns: hide, select, render, lock
 	OnChange func(item *Node)

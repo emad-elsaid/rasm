@@ -17,7 +17,6 @@ type NodeLink struct {
 // Opt configures the canvas, initial links and change callbacks.
 type Opt struct {
 	rasm.Opt
-	Tooltip  string
 	Links    []NodeLink
 	Height   *float64 // natural height in units; nil keeps Rasm's 14
 	OnLinks  func(links []NodeLink)

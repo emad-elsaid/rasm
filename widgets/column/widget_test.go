@@ -139,7 +139,7 @@ func TestNew(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
 		col := New(Opt{
-			Tooltip: "tip", Disabled: true, Hidden: true,
+			Disabled: true, Hidden: true,
 			Align:   true,
 			Spacing: new(6),
 			Padding: 4,
@@ -148,8 +148,6 @@ func TestNew(t *testing.T) {
 		require.Len(t, col.Kids, 2)
 		require.Same(t, a, col.Child(0))
 		require.Same(t, b, col.Child(1))
-
-		require.Equal(t, "tip", col.TooltipText())
 
 		require.True(t, col.Align)
 		require.Zero(t, col.Enabled())

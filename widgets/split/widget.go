@@ -7,13 +7,11 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/divider"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Split allocates a row between two weighted panes.
 type Split struct {
 	flex.Flex
-	tooltip.Support
 	grip *divider.Divider
 }
 
@@ -49,7 +47,6 @@ func New(left, right rasm.Widget, o Opt) *Split {
 	}
 
 	w.Padding = o.Padding
-	w.SetTooltip(o.Tooltip)
 	w.SetSplit(initial)
 
 	return w
@@ -75,18 +72,9 @@ func (w *Split) SetEnabled(on bool) {
 	}
 }
 
-// SetTooltip sends resize hints to the grip when present.
-func (w *Split) SetTooltip(text string) {
-	w.Support.SetTooltip(text)
-
-	if w.grip != nil {
-		w.grip.SetTooltip(text)
-	}
-}
-
-// HasHoverOverlay leaves the resize hint on the handle alone.
-func (w *Split) HasHoverOverlay() bool {
-	return w.grip == nil && w.Support.HasHoverOverlay()
+// Divider returns the resize handle, or nil for a fixed split.
+func (w *Split) Divider() *divider.Divider {
+	return w.grip
 }
 
 // Arrange places the handle in the gap left by the two pane weights.

@@ -205,7 +205,7 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("", label.Opt{}).BaseWidget(), label.New("", label.Opt{}).BaseWidget()
 		col := column.New(column.Opt{
-			Tooltip: "tip", Disabled: true, Hidden: true,
+			Disabled: true, Hidden: true,
 			Align:   true,
 			Spacing: new(6),
 			Padding: 4,
@@ -213,7 +213,6 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, "column", col.Type())
 		require.Len(t, col.Kids, 2)
 		require.Same(t, a, col.Kids[0])
-		require.Equal(t, "tip", col.TooltipText())
 
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())

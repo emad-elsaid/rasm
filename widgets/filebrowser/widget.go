@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -50,7 +48,6 @@ const (
 // Filebrowser combines directory navigation, file selection and dialog controls.
 type Filebrowser struct {
 	rasm.Base
-	tooltip.Support
 
 	state *dialog
 }
@@ -75,7 +72,6 @@ func New(directory string, o Opt) *Filebrowser {
 	f.Navigate(".", false)
 
 	o.Apply(widget)
-	widget.SetTooltip(o.Tooltip)
 	widget.SetMode(o.Mode)
 
 	if o.Multiple {

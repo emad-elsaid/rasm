@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
@@ -22,15 +23,18 @@ import (
 func TestSupport_HoverOverlay(t *testing.T) {
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
 		b := button.New("Save", button.Opt{Tooltip: "Save changes"})
-		root := column.New(column.Opt{Tooltip: "Actions"}, b)
+		root := label.New("Actions", label.Opt{Tooltip: "Actions"})
+		root.Add(b)
+
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()
 
-		b.ShiftTree(0, 50)
-		s.Motion(b.X+2, b.Y-48, 0)
+		rasm.Arrange(b, 0, 50, 100, 30, s.Ctx.RD)
+		s.Motion(2, 2, 0)
 		require.NotNil(t, s.Ctx.HoverLayer())
 		b.ShiftTree(0, -50)
+		require.Same(t, &b.Base, s.Ctx.HoverTarget())
 		s.Advance(time.Second)
 		require.Nil(t, s.Ctx.HoverLayer())
 	})

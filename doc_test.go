@@ -457,10 +457,7 @@ func TestBase_BaseWidget(t *testing.T) {
 			checkWidgetOwnership(t, kernel, ptr)
 			checkPrivateLayout(t, name, ptr, scope.Lookup("Opt"))
 
-			for _, method := range absent[name] {
-				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
-				require.Nil(t, obj, "%s promotes %s", name, method)
-			}
+			checkAbsentAPI(t, name, ptr, scope, absent[name])
 
 			checkWidgetFiles(t, dir, typ, scope.Lookup("Opt") != nil)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
@@ -477,6 +474,23 @@ func ExampleContext() {
 	fmt.Println(ctx.Clipboard.Get())
 
 	// Output: hello
+}
+
+func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.Scope, methods []string) {
+	t.Helper()
+
+	switch name {
+	case "area", "column", "filebrowser", "gridview", "list", "nodeeditor", "reorderable", "split", "tree":
+		field, _, _ := types.LookupFieldOrMethod(scope.Lookup("Opt").Type(), false, nil, "Tooltip")
+		require.Nil(t, field, "%s.Opt exposes a container tooltip", name)
+
+		methods = append(methods, "SetTooltip", "TooltipText", "HasHoverOverlay", "HoverOverlay")
+	}
+
+	for _, method := range methods {
+		obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
+		require.Nil(t, obj, "%s promotes %s", name, method)
+	}
 }
 
 func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types.Object) {

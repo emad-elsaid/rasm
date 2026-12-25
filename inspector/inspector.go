@@ -578,10 +578,12 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		i.tree,
 	)
 
-	return split.New(left, i.properties(), split.Opt{
+	panes := split.New(left, i.properties(), split.Opt{
 		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
-		Tooltip: "Drag to resize · Double-click to reset",
 	})
+	panes.Divider().SetTooltip("Drag to resize · Double-click to reset")
+
+	return panes
 }
 
 func (i *Inspector) itemFields() {
