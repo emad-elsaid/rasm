@@ -245,13 +245,13 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 		target.RetainAnimation()
 	}
 
-	inherit := a.vars.Kind == MotionSpringKind && a.vars.Spring.Velocity == 0 ||
-		a.vars.Kind == MotionInertiaKind && a.vars.Inertia.Velocity == 0
-	velocity := m.claim(inherit)
+	if a.vars.Kind != MotionTweenKind && !a.physics(m) {
+		m.Release()
 
-	if a.vars.Kind != MotionTweenKind {
-		a.physics(m, velocity)
+		return nil
 	}
+
+	m.claim()
 
 	if !m.killed {
 		startNow(m, a.vars.Delay)
@@ -340,24 +340,39 @@ func (a *Animation[T]) validTimes() bool {
 	return true
 }
 
-func (a *Animation[T]) physics(m *Motion, velocity float64) {
+func (a *Animation[T]) physics(m *Motion) bool {
 	v := &a.vars
+
+	velocity := float64(v.Spring.Velocity)
+	if v.Kind == MotionInertiaKind {
+		velocity = float64(v.Inertia.Velocity)
+	}
+
 	physicsSane(v)
 
 	if !isFinite64(velocity) {
 		velocity = 0
-	}
+	} else if old := m.player.drivers[m.key]; old != nil && velocity == 0 {
+		old.Retain()
 
-	if v.Kind == MotionSpringKind && v.Spring.Velocity != 0 {
-		velocity = float64(v.Spring.Velocity)
-	} else if v.Kind == MotionInertiaKind && v.Inertia.Velocity != 0 {
-		velocity = float64(v.Inertia.Velocity)
+		velocity = old.playbackVelocity(m.ts)
+		old.Release()
+
+		if m.player.drivers[m.key] != old || !isFinite64(velocity) {
+			return false
+		}
 	}
 
 	span := distance(a.keys[0], a.keys[1])
 	ph := newPhysics(v, float64(a.keys[0]), span, velocity)
 
+	if !isFinite64(ph.to) {
+		return false
+	}
+
 	m.ph, m.dur = &ph, ph.duration
+
+	return true
 }
 
 func (a *path[T]) interval(t float64) (int, float64) {

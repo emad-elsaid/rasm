@@ -187,8 +187,10 @@ or `Spring(500, 25)` for a spring between two values. Integer setters receive ro
 Keep the handle to call `Pause`, `Resume`, `Reverse`, `Restart`, or `Cancel`.
 Call `Release` when you finish using the handle, even after `Cancel`.
 Playback keeps its own reference. The last release runs `Cleanup`.
+
 For an invalid definition, `Play` runs `Cleanup` immediately and returns `nil`.
 Spring endpoints and their difference must be finite `float64` values.
+If inherited velocity or inertia travel exceeds the `float64` range, the current animation keeps playing.
 
 ### Choose a clock
 

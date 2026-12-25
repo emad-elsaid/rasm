@@ -49,7 +49,7 @@ type Motion struct {
 	timeline, call, paused, reversed, yoyo bool
 	rendered, started, killed              bool
 	olinked, open, rendering               bool
-	suspended, replay                      bool
+	suspended, replay, sampling            bool
 	refs                                   int
 	stamp                                  uint32
 	edits                                  uint32
@@ -440,7 +440,7 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 		m.replay = false
 
 		seeks := m.seeks
-		m.claim(false)
+		m.claim()
 
 		if m.seeks != seeks {
 			return
@@ -890,7 +890,7 @@ func ensurePlaced(m *Motion) {
 	}
 
 	if m.key != nil {
-		m.claim(false)
+		m.claim()
 
 		if m.killed || m.parent != nil {
 			return
@@ -1260,7 +1260,7 @@ func (m *Motion) activeTime() (time.Duration, bool) {
 }
 
 func (m *Motion) playbackVelocity(timeScale float64) float64 {
-	if m == nil || m.track == nil || m.dur <= 0 {
+	if m == nil || m.track == nil || m.dur <= 0 || m.sampling {
 		return 0
 	}
 
@@ -1304,14 +1304,17 @@ func (m *Motion) playbackVelocity(timeScale float64) float64 {
 	h := time.Second / 240
 	a, b := max(0, it-h), min(m.dur, addTime(it, h))
 
+	m.sampling = true
+	defer func() { m.sampling = false }()
+
 	delta := m.track.displacement(float64(a)/float64(m.dur), float64(b)/float64(m.dur))
 
 	return delta * speed / (b - a).Seconds()
 }
 
-func (m *Motion) claim(inherit bool) float64 {
+func (m *Motion) claim() {
 	if m.killed || m.key == nil {
-		return 0
+		return
 	}
 
 	old := m.player.drivers[m.key]
@@ -1319,22 +1322,14 @@ func (m *Motion) claim(inherit bool) float64 {
 	m.player.drivers[m.key] = m
 
 	if old == nil || old == m {
-		return 0
+		return
 	}
 
 	old.Retain()
 
-	var velocity float64
-
-	if inherit {
-		velocity = old.playbackVelocity(m.ts)
-	}
-
 	motionEmit(old, EvMotionInterrupt)
 	old.Cancel()
 	old.Release()
-
-	return velocity
 }
 
 // iterationTime is the iteration and the time in it for a total time.

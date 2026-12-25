@@ -226,6 +226,76 @@ func TestAnimation_Spline(t *testing.T) {
 }
 
 func TestAnimation_Physics(t *testing.T) {
+	t.Run("ReentrantInheritance", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+
+		var nested *Motion
+
+		inside := false
+		curve := EaseFunc(func(u float32) float32 {
+			require.False(t, inside)
+
+			if nested == nil {
+				inside = true
+				nested = Value(&x).To(20).Spring(500, 25).Play(p)
+				inside = false
+			}
+
+			return u
+		})
+		Value(&x).To(10).Ease(curve).Play(p).Release()
+
+		outer := Value(&x).To(30).Spring(500, 25).Play(p)
+
+		defer nested.Release()
+
+		require.Nil(t, outer)
+		require.True(t, nested.Active())
+	})
+
+	t.Run("InvalidExplicitVelocity", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		Value(&x).To(100).Duration(time.Second).Ease(Linear).Play(p).Release()
+
+		v := DefaultMotionVars()
+
+		v.Spring.Velocity = float32(math.NaN())
+
+		m := Value(&x).To(10).Options(v).Spring(500, 25).Play(p)
+
+		defer m.Release()
+
+		require.Zero(t, m.Velocity())
+	})
+
+	t.Run("OverflowingInertiaKeepsDriver", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		m := Value(&x).To(1e308).Duration(time.Second).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia.TimeConstant = 2 * time.Second
+
+		cleaned := false
+
+		v.Cleanup = func() { cleaned = true }
+
+		next := Value(&x).To(0).Options(v).Play(p)
+		require.Nil(t, next)
+		require.True(t, cleaned)
+		require.True(t, m.Active())
+		m.Seek(time.Nanosecond)
+		require.InDelta(t, 1e299, x, 1e290)
+		p.CancelKey(&x)
+		require.False(t, m.Active())
+	})
+
 	t.Run("LargeTweenToInertia", func(t *testing.T) {
 		p := testPlayer()
 		x := 0.0
