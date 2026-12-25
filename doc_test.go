@@ -94,6 +94,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
@@ -209,6 +211,8 @@ func TestDrawTree(t *testing.T) {
 		"scroll":            "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
 		"scrollbar":         "3083c37db633c4daca1c2b42662e866a6b1e145f142d9ab15671800557acdb8f",
 		"search":            "4f40349588830410ee88bc930b1cecc0eccc5d56789fb31a511be081a41ba34f",
+		"selectionhandles":  "5901491a37facd1950448d6db48b8e16dabe9406b02cf1bef4e4f04c03bd9b38",
+		"selectionmenu":     "a5a92b42b0309aca4bb397d139ae85d5b3d1e180b7af09671780a763b6d3f734",
 		"separator":         "7f682e34dd07cf22db19dafecbe72f8ad89fbfed1cb69200f7c9524eb0cc4e49",
 		"sidebar":           "abb89891ff3bf094f39ff14557cff35d8e66106118e33e08a58e59e2dea31c2f",
 		"sidetabs":          "649ac0f1128539ca375a9f3b893d0bbe82d847190d11b5175a24679159112235",
@@ -365,7 +369,7 @@ func TestBase_BaseWidget(t *testing.T) {
 		require.Nil(t, obj, "Base exposes %s on every widget", name)
 	}
 
-	for _, name := range []string{"WidgetSpec", "WidgetKind", "CapSplit", "Invalidate", "Relayout", "Stale", "IsHovered", "IsPressed", "CancelPress", "TeKey", "TeSelectWord", "ImeSetCaret", "EvCtrl", "EvAlt", "EvShift"} {
+	for _, name := range []string{"TextLine", "WidgetSpec", "WidgetKind", "CapSplit", "Invalidate", "Relayout", "Stale", "IsHovered", "IsPressed", "CancelPress", "TeKey", "TeSelectWord", "ImeSetCaret", "EvCtrl", "EvAlt", "EvShift"} {
 		require.Nil(t, kernel.Lookup(name), "unexpected kernel API %s", name)
 	}
 
@@ -988,6 +992,8 @@ func sampleViews() []rasm.Widget {
 		scroll.New(content(), scroll.Opt{}),
 		scrollbar.New(scrollbar.Opt{}),
 		search.New("Cube", search.Opt{}),
+		sampleHandles(),
+		selectionmenu.New(textarea.New("Scene", textarea.Opt{})),
 		separator.New(separator.Opt{Line: true}),
 		sidebar.New(sidebar.Opt{}, panel.New("Scene", panel.Opt{}, content())),
 		sidetabs.New([]sidetabs.SideTab{{Title: "Scene", Page: content()}}, sidetabs.Opt{}),
@@ -1014,7 +1020,7 @@ func sampleViews() []rasm.Widget {
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
 		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
-			rasm.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
+			label.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}}),
 		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
 		waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{}),
@@ -1087,4 +1093,12 @@ func sampleTimeline() rasm.Widget {
 	w.SetCursor(0.3)
 
 	return w
+}
+
+func sampleHandles() *selectionhandles.SelectionHandles {
+	editor := textarea.New("Scene", textarea.Opt{})
+	editor.Ime().SetCaret(156, 80, 1, 20)
+	editor.Ime().SetAnchor(rasm.Pixels(100, 80, 1, 20))
+
+	return selectionhandles.New(editor)
 }

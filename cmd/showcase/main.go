@@ -1001,7 +1001,7 @@ func (d *demo) inputsPage() rasm.Widget {
 
 func (d *demo) textInputs() rasm.Widget {
 	echo := label.New("the live field echoes here", label.Opt{Muted: true})
-	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
+	text := section("Text", "Touch and hold a word to select it. Drag the handles or tap an editing action.",
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(2)}, Spacing: new(8)},
 			text.New("Name", "Cube", text.Opt{OnChange: func(v string) {
 				echo.SetText("name → " + v)

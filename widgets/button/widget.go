@@ -111,6 +111,11 @@ func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
 	rasm.DrawTree(&b.caption, rd)
 }
 
+// DrawCaption paints the button's centered caption on a shared toolbar background.
+func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
+	b.caption.Paint(rd, rasm.NodeRect(b), b.Text, ink, rasm.AlignCenter, 0)
+}
+
 // Draw paints the button with an image in preference to text.
 func (b *Button) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)

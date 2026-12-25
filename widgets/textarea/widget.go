@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -158,6 +159,15 @@ func (w *Textarea) SetValueString(s string) {
 // Ime returns the live composition at the caret.
 func (w *Textarea) Ime() *text.Composition {
 	return &w.ime
+}
+
+// TouchOverlay supplies touch controls while selecting unmasked text.
+func (w *Textarea) TouchOverlay() rasm.Widget {
+	if !w.SelectingText() || w.Ime() == nil {
+		return nil
+	}
+
+	return selectionhandles.New(rasm.As[selectionhandles.Editor](&w.Base))
 }
 
 // WidgetInfo identifies a draggable multiline text input.

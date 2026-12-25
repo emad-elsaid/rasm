@@ -24,6 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 )
 
 func menuSpecIsSep(s *rasm.MenuItem) bool {
@@ -960,8 +961,8 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 		return provider.ContextItems()
 	}
 
-	if items := n.Ctx().TextContextItems(n, x, y); len(items) > 0 {
-		return items
+	if n.Ctx().PrepareTextMenu(n, x, y) {
+		return selectionmenu.Items(n)
 	}
 
 	if n.Meta.Flags&rasm.ClsValue != 0 {

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package selectionhandles_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/stretchr/testify/require"
+)
+
+func TestSelectionHandles_Hit(t *testing.T) {
+	field := textarea.New("word", textarea.Opt{})
+	field.Ime().SetCaret(120, 80, 1, 20)
+	field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
+
+	w := selectionhandles.New(field)
+	s := coretest.New(w, 400, 200)
+
+	defer s.Close()
+
+	s.Frame()
+	require.Same(t, &w.Base, s.Ctx.HitAt(129, 109))
+	require.Same(t, &w.Base, s.Ctx.HitAt(71, 109))
+	require.Nil(t, s.Ctx.HitAt(350, 180))
+}
+
+func TestSelectionHandles_Release(t *testing.T) {
+	t.Run("masking during a cut cancels the command", func(t *testing.T) {
+		field := text.New("", "one two", text.Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Frame()
+		s.Touch(1, input.TouchDown, 20, 40, 0)
+		field.SetMask("•")
+		s.Touch(1, input.TouchUp, 20, 40, 0)
+		require.Empty(t, s.Clipboard())
+		require.Equal(t, "one two", field.Text)
+	})
+
+	for _, phase := range []int{input.TouchUp, input.TouchCancel} {
+		t.Run(map[int]string{input.TouchUp: "release outside", input.TouchCancel: "cancel"}[phase], func(t *testing.T) {
+			field := text.New("", "one two", text.Opt{Live: true})
+			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Touch(1, input.TouchDown, 85, 80, 0)
+			s.Advance(600 * time.Millisecond)
+			s.Touch(1, input.TouchUp, 85, 80, 0)
+			s.Frame()
+			require.True(t, field.HasSelection())
+
+			s.Touch(2, input.TouchDown, 20, 40, 0)
+			s.Touch(2, phase, 350, 40, 0)
+			require.Equal(t, "one two", field.Text)
+			require.Same(t, &field.Base, s.Ctx.Focus)
+		})
+	}
+}

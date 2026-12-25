@@ -4,6 +4,8 @@ package label
 
 import (
 	"fmt"
+	"image"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -151,4 +153,133 @@ func TestLabel_PaintRotated(t *testing.T) {
 			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
 		}
 	}
+}
+
+func labelFrame(r *gpu.Raster) *rasm.Renderer {
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+
+	return rd
+}
+
+func TestLabel_DrawIcon(t *testing.T) {
+	r := gpu.NewRaster(120, 20)
+	rect := image.Rect(0, 0, 120, 20)
+	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Min.X)+60, 1e-6)
+	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
+
+	var line Label
+
+	line.Present(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
+	line.DrawIcon(labelFrame(r), rect, line.ink, true)
+
+	var icon, label int
+
+	for i, p := range r.Pixels() {
+		if p&0x00FFFFFF == 0 {
+			continue
+		}
+
+		if i%120 < 20 {
+			icon++
+		} else {
+			label++
+		}
+	}
+
+	require.Positive(t, icon, "centered labels keep their icon at the left edge")
+	require.Positive(t, label)
+}
+
+func painted(r *gpu.Raster) int {
+	n := 0
+
+	for _, p := range r.Pixels() {
+		if p&0x00FFFFFF != 0 {
+			n++
+		}
+	}
+
+	return n
+}
+
+func TestLabel_UnderlineText(t *testing.T) {
+	col := [4]uint8{255, 255, 255, 255}
+	r := gpu.NewRaster(80, 24)
+	rd := labelFrame(r)
+
+	var line Label
+
+	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
+
+	plain := painted(r)
+
+	line.UnderlineEnd = 1
+
+	ru := gpu.NewRaster(80, 24)
+	rd.BeginFrame(ru, ru.Width(), ru.Height())
+
+	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
+	require.Greater(t, painted(ru), plain, "the menu key underline paints")
+}
+
+func TestDrawText(t *testing.T) {
+	t.Run("Logical alignment", func(t *testing.T) {
+		r := gpu.NewRaster(200, 40)
+		rd := labelFrame(r)
+
+		for _, tc := range []struct {
+			s     string
+			align int
+			right bool
+		}{
+			{"abc", rasm.AlignStart, false},
+			{"abc", rasm.AlignEnd, true},
+			{"سلام", rasm.AlignStart, true},
+			{"سلام", rasm.AlignEnd, false},
+		} {
+			r.Clear(0, 0, 200, 40)
+			DrawText(rd, rasm.Pixels(0, 0, 200, 40), tc.s, rasm.DefaultTheme().Text, tc.align, false)
+
+			count := 0
+
+			for i, p := range r.Pixels() {
+				if p != 0 {
+					require.Equal(t, tc.right, i%200 >= 100)
+
+					count++
+				}
+			}
+
+			require.Positive(t, count)
+		}
+	})
+
+	t.Run("WideMultiline", func(t *testing.T) {
+		rd := labelFrame(gpu.NewRaster(8192, 60))
+
+		line := strings.Repeat("i", 510) + "éXYZ"
+		got := DrawText(rd, rasm.Pixels(0, 0, 8192, 60), line+"\ni", rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		require.InDelta(t, rd.TextWidth(line, false), got, 0)
+	})
+
+	t.Run("TextInEllipsizes", func(t *testing.T) {
+		r := gpu.NewRaster(200, 24)
+		rd := labelFrame(r)
+
+		// wide text in a narrow rect: drawn, and narrower than the full text
+		full := "the quick brown fox jumps over the lazy dog"
+		rect := rasm.Pixels(0, 0, 80, 24)
+		drawn := DrawText(rd, rect, full, rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		require.Less(t, drawn, rd.TextWidth(full, false))
+		require.Greater(t, drawn, float32(10))
+	})
+
+	t.Run("EllipsisAlwaysDraws", func(t *testing.T) {
+		r := gpu.NewRaster(40, 20)
+		rd := labelFrame(r)
+
+		w := DrawText(rd, rasm.Pixels(0, 0, 6, 20), "some long text", rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		require.Greater(t, w, float32(0)) // at least the ellipsis
+	})
 }

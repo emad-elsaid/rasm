@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 )
 
 // Text edits a single line with optional masking and live updates.
@@ -238,7 +239,16 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	rasm.DrawText(rd, tr, shown, tc, rasm.AlignLeft, false)
+	label.DrawText(rd, tr, shown, tc, rasm.AlignLeft, false)
+}
+
+// TouchOverlay supplies touch controls while selecting unmasked text.
+func (w *Line) TouchOverlay() rasm.Widget {
+	if !w.SelectingText() || w.Ime() == nil {
+		return nil
+	}
+
+	return selectionhandles.New(rasm.As[selectionhandles.Editor](w.TextInput.OwnerBase()))
 }
 
 // WidgetInfo identifies a single-line input with drag selection.

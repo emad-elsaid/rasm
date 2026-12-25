@@ -2,45 +2,6 @@
 
 package rasm
 
-import (
-	"image"
-
-	"github.com/emad-elsaid/rasm/text"
-)
-
-// SelectionEditor extends a selection using the editor's own text layout.
-type SelectionEditor interface {
-	Dragger
-	SelectingText() bool
-	ReverseSelection()
-	CollapseSelection()
-}
-
-type selectionOverlay struct {
-	content *overlayLines
-	owner   *Base
-	text.Handles
-	menu    [4]image.Rectangle
-	action  int
-	pressed image.Rectangle
-	held    bool
-}
-
-func touchEditor(ctx *Context) DoublePresser {
-	n := ctx.Grab
-	if n == nil || n != ctx.Focus || !n.Has(CapTextInput|CapMultilineInput) || n.Has(CapNoIme) {
-		return nil
-	}
-
-	if editor, ok := n.Widget.(SelectionEditor); !ok || !editor.SelectingText() {
-		return nil
-	}
-
-	editor, _ := n.Widget.(DoublePresser)
-
-	return editor
-}
-
 // SelectedIndex returns the active page index.
 func (v *Selection) SelectedIndex() int {
 	return v.Current

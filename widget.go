@@ -267,3 +267,8 @@ type HoverLayer interface {
 	Widget
 	PlaceHover(*Renderer)
 }
+
+// TouchOverlayProvider supplies focus-preserving controls for touch input.
+type TouchOverlayProvider interface {
+	TouchOverlay() Widget
+}

@@ -206,6 +206,29 @@ func TestEditing_HandleKey(t *testing.T) {
 func TestLine_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
+	t.Run("masked field still selects on hold", func(t *testing.T) {
+		field := New("", "one two", Opt{})
+		field.SetMask("•")
+
+		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("•", false)
+		y := float32(field.Y + field.H/2)
+		s.Touch(1, input.TouchDown, x, y, 0)
+		s.Touch(1, input.TouchMove, x+4, y, 0)
+		s.Advance(600 * time.Millisecond)
+		s.Touch(1, input.TouchUp, x, y, 0)
+		s.Frame()
+
+		require.Nil(t, field.Ime())
+		require.Equal(t, 0, field.Edit.Anchor)
+		require.Equal(t, 3, field.Edit.Caret)
+	})
+
 	t.Run("drag both handles below the field", func(t *testing.T) {
 		field := New("", "one two three", Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)

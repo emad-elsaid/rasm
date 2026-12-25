@@ -32,6 +32,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Num](/components/num) | `number.New(label, value, opt)` | Integer or floating-point field |
 | [Text Field](/components/text-field) | `text.New(label, value, opt)` | Single-line text |
 | [Text Area](/components/text-area) | `textarea.New(value, opt)` | Multi-line text |
+| [Selection handles](/components/selection-handles) | `selectionhandles.New(editor)` | Drag the ends of a selection |
+| [Selection menu](/components/selection-menu) | `selectionmenu.New(editor)` | Floating editing commands |
 | [Search Field](/components/search-field) | `search.New(value, opt)` | Search box |
 | [Hotkey Field](/components/hotkey-field) | `hotkey.New(label, value, opt)` | Shortcut capture field |
 | [Dropdown](/components/dropdown) | `dropdown.New(label, items, value, opt)` | Dropdown menu |

@@ -107,6 +107,12 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 	defer ctx.EndModal()
 
 	switch title {
+	case "Inputs":
+		field := rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "text" })
+		ctx.FocusNode(field)
+		ctx.ShowTouchOverlay()
+		d.app.RenderRaster(0, 0, true)
+		ctx.EndEdit(false)
 	case "Choices":
 		for _, square := range []bool{true, false} {
 			n := rasm.FindWidget(root, func(n *rasm.Base) bool {

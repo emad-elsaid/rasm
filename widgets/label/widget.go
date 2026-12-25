@@ -5,17 +5,22 @@ package label
 
 import (
 	"image"
+	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
-	"github.com/emad-elsaid/rasm/text"
-
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
+
+type runPaint struct {
+	run *text.Run
+	ink [4]float32
+}
 
 type rotKey struct {
 	text, family string
@@ -37,11 +42,20 @@ type rotationCache map[rotKey]*rotEntry
 type Label struct {
 	rasm.Base
 	tooltip.Support
-	rasm.TextLine
+	rasm.Caption
+	rasm.LeadingIcon
 	rasm.ImageData
 	rasm.TextTint
-	Muted   bool
-	caption bool
+	Align                   int
+	Bold, Muted, DimIcon    bool
+	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
+
+	paint                     *runPaint
+	ink                       [4]uint8
+	box                       image.Rectangle
+	pad, state                int
+	x, baseline               float32
+	caption, positioned, mono bool
 }
 
 // New creates static text, optionally with an icon.
@@ -211,7 +225,7 @@ func (w *Label) Measure(rd *rasm.Renderer) (float32, float32) {
 // Draw paints the content at reduced opacity when disabled.
 func (w *Label) Draw(rd *rasm.Renderer) {
 	if w.caption {
-		w.TextLine.Draw(rd)
+		w.drawCaption(rd)
 
 		return
 	}
@@ -347,4 +361,309 @@ func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, b
 			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
 		}
 	}
+}
+
+// Fit covers the parent so control-specific insets can vary with the painted state.
+func (w *Label) Fit(rd *rasm.Renderer) {
+	n := &w.Base
+	if p := n.Parent; p != nil {
+		n.FontScale = p.FontScale
+		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+	}
+}
+
+// Clear removes content when a control displays an image instead.
+func (w *Label) Clear() {
+	w.Present(image.Rectangle{}, "", icons.Icon{}, [4]uint8{}, 0)
+}
+
+// Paint draws a caption inside a custom tree traversal.
+func (w *Label) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink [4]uint8, align, pad int) {
+	w.Plain(box, s, ink, align, pad)
+	rasm.DrawTree(&w.Base, rd)
+}
+
+// PaintAt draws a baseline-aligned caption within the parent's clip.
+func (w *Label) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink [4]uint8, mono bool) {
+	w.Text, w.ink, w.x, w.baseline = s, ink, x, baseline
+	w.positioned, w.mono = true, mono
+	rasm.DrawTree(&w.Base, rd)
+}
+
+// PaintRun paints a positioned run with the caller's font and fractional ink.
+func (w *Label) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]float32) {
+	if run == nil {
+		return
+	}
+
+	if w.paint == nil {
+		w.paint = new(runPaint)
+	}
+
+	w.Clear()
+
+	_, _, _, _, w.Text = run.Source()
+	w.x, w.baseline = x, y
+	*w.paint = runPaint{run, ink}
+	rasm.DrawTree(&w.Base, rd)
+
+	w.paint.run = nil
+}
+
+// Width measures text in this label's style.
+func (w *Label) Width(rd *rasm.Renderer, s string) float32 {
+	return rd.TextWidth(s, w.Bold)
+}
+
+// Present supplies the current caption for the upcoming child draw.
+func (w *Label) Present(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align int) {
+	w.box, w.Text, w.Icon, w.ink, w.Align = box, s, icon, ink, align
+	w.positioned = false
+	w.pad, w.state = -1, -1
+}
+
+// Plain supplies a text-only caption with explicit horizontal padding.
+func (w *Label) Plain(box image.Rectangle, s string, ink [4]uint8, align, pad int) {
+	w.Present(box, s, icons.Icon{}, ink, align)
+
+	w.pad = pad
+}
+
+// Choice supplies a selectable caption whose icon dims while idle.
+func (w *Label) Choice(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align, state int) {
+	w.Present(box, s, icon, ink, align)
+
+	w.state = state
+}
+
+// DrawIcon paints a leading icon and the caption in its measured weight.
+func (w *Label) DrawIcon(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, enabled bool) {
+	alpha := float32(1)
+	if !enabled {
+		alpha = 0.5
+	}
+
+	w.textIconAlpha(rd, r, w.Text, w.Icon, ink, w.Align, alpha, w.Bold)
+}
+
+// DrawText draws aligned text with an ellipsis if needed and returns the drawn width.
+func DrawText(rd *rasm.Renderer, r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32 {
+	var line Label
+
+	return line.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
+}
+
+// DrawPadded draws aligned text with explicit padding; a negative pad uses the default.
+func (w *Label) DrawPadded(
+	rd *rasm.Renderer,
+	r image.Rectangle,
+	s string,
+	color [4]uint8,
+	align int,
+	bold bool,
+	pad int,
+) float32 {
+	if s == "" {
+		return 0
+	}
+
+	if pad < 0 {
+		pad = rd.Pad()
+	}
+
+	if strings.Contains(s, "\n") {
+		return w.textLines(rd, r, s, color, align, bold, pad)
+	}
+
+	avail := float32(r.Dx() - 2*pad)
+
+	drawn, ell := fitWithEllipsis(rd, s, avail, bold)
+	prefix := drawn
+
+	if ell {
+		prefix = drawn[:len(drawn)-len("…")]
+	}
+
+	tw := rd.TextWidth(drawn, bold)
+
+	var x float32
+
+	switch lineAlignment(rd, s, bold, align) {
+	case rasm.AlignLeft:
+		x = float32(r.Min.X + pad)
+	case rasm.AlignRight:
+		x = float32(r.Max.X-pad) - tw
+	default:
+		x = float32(r.Min.X) + (float32(r.Dx())-tw)*0.5
+	}
+
+	base := rd.TextBaseline(r)
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+	rasm.DrawTextAt(rd, x, base, drawn, color, bold)
+
+	if w.Underline >= 0 && w.Underline < w.UnderlineEnd && w.UnderlineEnd <= len(prefix) {
+		w.underlineText(rd, x, base, drawn, color, bold)
+	}
+
+	rd.ClipPop()
+
+	return tw
+}
+
+func textIconLeftCX(rd *rasm.Renderer, r image.Rectangle) float32 {
+	return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
+}
+
+// TextIconCX returns the icon center along the x-axis, centering unlabeled icons in r.
+func TextIconCX(r image.Rectangle, label string) float32 {
+	if label != "" {
+		return float32(r.Min.X) + 0.2*float32(rasm.Unit()) + float32(rasm.IconSize())*0.5
+	}
+
+	return float32(r.Min.X) + float32(r.Dx())*0.5
+}
+
+// TextLabelX returns the left edge of the label after the icon and its padding.
+func TextLabelX(r image.Rectangle) int {
+	return r.Min.X + rasm.IconSize() + 2
+}
+
+func (w *Label) drawCaption(rd *rasm.Renderer) {
+	switch {
+	case w.paint != nil && w.paint.run != nil:
+		rd.R.DrawTextRun(w.x, w.baseline, w.paint.run, w.paint.ink)
+	case w.positioned && w.mono:
+		rd.R.SetFont("monospace", int(rd.TextMode()))
+		rd.R.DrawText(w.x, w.baseline, w.Text, rd.FontSize(), colors.RGBA(w.ink))
+	case w.positioned:
+		w.DrawAt(rd, w.x, w.baseline, w.ink, w.Bold)
+	case w.box.Empty() || w.Parent == nil:
+		return
+	case w.pad >= 0:
+		w.DrawPadded(rd, w.box, w.Text, w.ink, w.Align, w.Bold, w.pad)
+	case w.state >= 0:
+		w.textIconAlpha(rd, w.box, w.Text, w.Icon, w.ink, w.Align, choiceAlpha(w.Icon, w.state), w.Bold)
+	default:
+		w.DrawIcon(rd, w.box, w.ink, w.Parent.Enabled() && !w.DimIcon)
+	}
+}
+
+func lineAlignment(rd *rasm.Renderer, s string, bold bool, align int) int {
+	if align != rasm.AlignStart && align != rasm.AlignEnd {
+		return align
+	}
+
+	layout := rd.TextLayout(s, bold)
+	rtl := layout != nil && layout.Direction() == gpu.FontRTL
+
+	if (align == rasm.AlignStart) == rtl {
+		return rasm.AlignRight
+	}
+
+	return rasm.AlignLeft
+}
+
+func choiceAlpha(icon icons.Icon, state int) float32 {
+	alpha := float32(1)
+	if state&rasm.STDisabled != 0 {
+		alpha = 0.5
+	}
+
+	if state&(rasm.STSelect|rasm.STHover) == 0 {
+		alpha *= 0.75
+		if icon.Tint() != nil {
+			alpha *= 0.8
+		}
+	}
+
+	return alpha
+}
+
+func (w *Label) textIconAlpha(rd *rasm.Renderer,
+	r image.Rectangle,
+	s string,
+	icon icons.Icon,
+	color [4]uint8,
+	align int,
+	alpha float32,
+	bold bool,
+) {
+	if icon.IsZero() {
+		w.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
+
+		return
+	}
+
+	var tint *[4]uint8
+
+	if icon.Tint() == nil {
+		tint = &[4]uint8{color[0], color[1], color[2], 255}
+	}
+
+	if s == "" {
+		rd.Icon(icon, TextIconCX(r, s), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
+
+		return
+	}
+
+	// Reserve space on the left before aligning the label.
+	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
+
+	r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
+	w.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
+}
+
+func (w *Label) textLines(
+	rd *rasm.Renderer,
+	r image.Rectangle,
+	s string,
+	color [4]uint8,
+	align int,
+	bold bool,
+	pad int,
+) float32 {
+	lines := 1 + strings.Count(s, "\n")
+	lh := rd.LineHeight()
+	y := float32(r.Min.Y) + (float32(r.Dy())-float32(lines)*lh)*0.5
+	widest := float32(0)
+
+	for line := range strings.SplitSeq(s, "\n") {
+		lr := rasm.Pixels(r.Min.X, int(y), r.Dx(), int(lh))
+		if w := w.DrawPadded(rd, lr, line, color, align, bold, pad); w > widest {
+			widest = w
+		}
+
+		y += lh
+	}
+
+	return widest
+}
+
+// fitWithEllipsis reports truncation and returns just an ellipsis if no prefix fits.
+func fitWithEllipsis(rd *rasm.Renderer, s string, avail float32, bold bool) (string, bool) {
+	if rd.TextWidth(s, bold) <= avail {
+		return s, false
+	}
+
+	const ellipsis = "…"
+
+	avail -= rd.TextWidth(ellipsis, bold)
+
+	return s[:rd.FitLen(s, avail, bold)] + ellipsis, true
+}
+
+func (w *Label) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, bold bool) {
+	uw := rd.TextWidth("_", bold)
+	if rd.R == nil || rd.R.MeasureTextFunc() == nil {
+		if line := rd.TextLayout(s, bold); line != nil {
+			for l, r := range line.Selection(w.Underline, w.UnderlineEnd) {
+				rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, bold)
+			}
+
+			return
+		}
+	}
+
+	l, r := rd.TextWidth(s[:w.Underline], bold), rd.TextWidth(s[:w.UnderlineEnd], bold)
+	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, bold)
 }

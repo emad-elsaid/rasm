@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package selectionhandles presents draggable text endpoints and a touch toolbar.
+package selectionhandles
+
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
+)
+
+// Editor owns selection offsets and publishes caret geometry in window pixels.
+type Editor interface {
+	rasm.Widget
+	rasm.IMEProvider
+	rasm.Dragger
+	rasm.DoublePresser
+	SelectingText() bool
+	ReverseSelection()
+	CollapseSelection()
+}
+
+// SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
+type SelectionHandles struct {
+	rasm.Base
+	editor             Editor
+	menu               *selectionmenu.SelectionMenu
+	bounds             [2]image.Rectangle
+	offset             image.Point
+	reverse, collapsed bool
+	held, dragging     bool
+}
+
+// New creates controls for an active text selection.
+func New(editor Editor) *SelectionHandles {
+	if editor == nil {
+		return nil
+	}
+
+	w := &SelectionHandles{editor: editor, menu: selectionmenu.New(editor)}
+	rasm.InitBase(w)
+	w.menu.SetLayoutVisible(false)
+	w.Add(w.menu)
+
+	return w
+}
+
+// WidgetInfo identifies the selection overlay.
+func (*SelectionHandles) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "selectionhandles"}
+}
+
+// Hit gives toolbar actions priority over nearby handles.
+func (w *SelectionHandles) Hit(x, y int) *rasm.Base {
+	if w.composition() == nil {
+		return nil
+	}
+
+	if target := rasm.Hit(w.menu, x, y); target != nil {
+		return target
+	}
+
+	if w.nearest(x, y) >= 0 {
+		return &w.Base
+	}
+
+	return nil
+}
+
+// Press starts a handle drag without moving the caret.
+func (w *SelectionHandles) Press(e *input.Event) int {
+	c := w.composition()
+	i := w.nearest(e.X, e.Y)
+
+	if c == nil || i < 0 {
+		return 0
+	}
+
+	w.reverse, w.collapsed = i == 1, c.Anchor.Dy() == 0
+	w.offset = image.Pt(c.CaretX-e.X, c.CaretY+c.CaretH/2-e.Y)
+
+	if w.reverse {
+		w.offset = image.Pt(c.Anchor.Min.X-e.X, c.Anchor.Min.Y+c.Anchor.Dy()/2-e.Y)
+	}
+
+	w.dragging = true
+
+	return 1
+}
+
+// Dbl delegates word selection to the editor after a long press.
+func (w *SelectionHandles) Dbl(e *input.Event) int {
+	w.held = true
+
+	return w.editor.Dbl(e)
+}
+
+// Drag moves the selected endpoint using the editor's own layout.
+func (w *SelectionHandles) Drag(e *input.Event) int {
+	if !w.dragging || w.composition() == nil {
+		return 0
+	}
+
+	if w.reverse {
+		w.editor.ReverseSelection()
+
+		w.reverse = false
+	}
+
+	n := rasm.BaseOf(w.editor)
+	drag := *e
+
+	drag.X += w.offset.X
+	drag.Y += w.offset.Y
+
+	drag.Lx, drag.Ly = drag.X-n.X, drag.Y-n.Y
+	drag.Inside = n.Contains(drag.X, drag.Y)
+	w.editor.Drag(&drag)
+
+	if w.collapsed {
+		w.editor.CollapseSelection()
+	}
+
+	n.Invalidate()
+
+	return 1
+}
+
+// Release shows the actions for the resulting range.
+func (w *SelectionHandles) Release(*input.Event) int {
+	w.dragging = false
+	rasm.BaseOf(w.editor).Invalidate()
+
+	return 1
+}
+
+// DrawTree reads the endpoints after the editor paints this frame.
+func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
+	ctx := w.Ctx()
+	c := w.composition()
+	w.menu.SetLayoutVisible(false)
+
+	if ctx == nil || c == nil {
+		w.bounds = [2]image.Rectangle{}
+
+		return
+	}
+
+	radius := max(4, scalar.IRound(9*ctx.Scale()))
+	caret := w.place(c, radius, ctx.WinW, ctx.WinH)
+
+	owner := rasm.BaseOf(w.editor)
+	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
+		if p.Dy() == 0 || owner.Ctx() != nil && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
+			w.bounds[i] = image.Rectangle{}
+
+			continue
+		}
+
+		box := w.bounds[i]
+		color := rd.Theme.Cursor
+		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, radius/5)), float32(p.Dy()), color)
+		rd.RoundBox(
+			float32(box.Min.X),
+			float32(box.Min.Y),
+			float32(box.Dx()),
+			float32(box.Dy()),
+			float32(radius),
+			rasm.CnrAll,
+			colors.RGBA(color),
+		)
+	}
+
+	selected := c.Anchor.Dy() > 0
+	showMenu := (selected || w.held) && !w.dragging && ctx.Grab == nil
+
+	if showMenu && w.bounds[0].Dx() > 0 {
+		w.placeMenu(rd, caret, c.Anchor)
+	}
+}
+
+func (w *SelectionHandles) composition() *text.Composition {
+	c := w.editor.Ime()
+	if c == nil || !c.CaretValid || c.Composing || !w.editor.SelectingText() {
+		return nil
+	}
+
+	return c
+}
+
+func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rectangle) {
+	ctx := w.Ctx()
+	w.menu.SetSelected(anchor.Dy() > 0)
+
+	if anchor.Dy() == 0 {
+		anchor = caret
+	}
+
+	mw, mh := w.menu.Measure(rd)
+	width, h := int(mw), int(mh)
+
+	if width > ctx.WinW {
+		return
+	}
+
+	x := scalar.ClampI((caret.Min.X+anchor.Min.X-width)/2, 0, ctx.WinW-width)
+	y := min(caret.Min.Y, anchor.Min.Y) - h - h/4
+
+	if y < 0 {
+		y = max(caret.Max.Y, anchor.Max.Y) + h*3/4
+	}
+
+	if y+h > ctx.WinH {
+		return
+	}
+
+	w.menu.SetLayoutVisible(true)
+	rasm.Arrange(w.menu, float32(x), float32(y), mw, mh, rd)
+	rasm.DrawTree(w.menu, rd)
+}
+
+// place positions the handles below the endpoints and returns the caret in window pixels.
+func (w *SelectionHandles) place(c *text.Composition, r, width, height int) image.Rectangle {
+	w.bounds = [2]image.Rectangle{}
+
+	caret := image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
+	first := caret.Min.Y < c.Anchor.Min.Y || caret.Min.Y == c.Anchor.Min.Y && caret.Min.X < c.Anchor.Min.X
+
+	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
+		if p.Dy() == 0 {
+			continue
+		}
+
+		x, y := p.Min.X, p.Max.Y
+
+		if c.Anchor.Dy() > 0 {
+			if (i == 0) == first {
+				x -= r
+			} else {
+				x += r
+			}
+		}
+
+		x = min(max(x, r), width-r)
+		y = min(y, height-2*r)
+		w.bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
+	}
+
+	return caret
+}
+
+func (w *SelectionHandles) nearest(x, y int) int {
+	radius := scalar.IRound(22 * rasm.RendererOf(w).Scale())
+	best, hit := radius*radius, -1
+
+	for i, r := range w.bounds {
+		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
+			continue
+		}
+
+		dx, dy := r.Min.X+r.Dx()/2-x, r.Min.Y+r.Dy()/2-y
+		if d := dx*dx + dy*dy; d <= best {
+			hit, best = i, d
+		}
+	}
+
+	return hit
+}

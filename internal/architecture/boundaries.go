@@ -114,7 +114,13 @@ func widgetBoundaries(p string) []string {
 	}
 
 	switch p {
-	case "widgets/codeview", "widgets/text", "widgets/label", "widgets/richtext", "widgets/textarea":
+	case "widgets/selectionhandles",
+		"widgets/selectionmenu",
+		"widgets/codeview",
+		"widgets/text",
+		"widgets/label",
+		"widgets/richtext",
+		"widgets/textarea":
 		return append(allowed, "text")
 	case "widgets/dial", "widgets/rangeslider", "widgets/xypad":
 		return append(allowed, "internal/expr")

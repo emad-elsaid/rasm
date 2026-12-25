@@ -2,7 +2,6 @@
 package rasm
 
 import (
-	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -106,65 +105,4 @@ func TestRenderer_Icon(t *testing.T) {
 	}
 
 	require.Positive(t, painted, "the vector icon path paints")
-}
-
-func TestTextLine_DrawIcon(t *testing.T) {
-	r := gpu.NewRaster(120, 20)
-	rect := image.Rect(0, 0, 120, 20)
-	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Min.X)+60, 1e-6)
-	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-
-	var line TextLine
-
-	line.Present(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, AlignCenter)
-	line.DrawIcon(testFrame(r), rect, line.ink, true)
-
-	var icon, label int
-
-	for i, p := range r.Pixels() {
-		if p&0x00FFFFFF == 0 {
-			continue
-		}
-
-		if i%120 < 20 {
-			icon++
-		} else {
-			label++
-		}
-	}
-
-	require.Positive(t, icon, "centered labels keep their icon at the left edge")
-	require.Positive(t, label)
-}
-
-func painted(r *gpu.Raster) int {
-	n := 0
-
-	for _, p := range r.Pixels() {
-		if p&0x00FFFFFF != 0 {
-			n++
-		}
-	}
-
-	return n
-}
-
-func TestTextLine_UnderlineText(t *testing.T) {
-	col := [4]uint8{255, 255, 255, 255}
-	r := gpu.NewRaster(80, 24)
-	rd := testFrame(r)
-
-	var line TextLine
-
-	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, AlignLeft, false, rd.Pad())
-
-	plain := painted(r)
-
-	line.UnderlineEnd = 1
-
-	ru := gpu.NewRaster(80, 24)
-	rd.BeginFrame(ru, ru.Width(), ru.Height())
-
-	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, AlignLeft, false, rd.Pad())
-	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }

@@ -23,3 +23,13 @@ type Caption struct {
 	component
 	Text string
 }
+
+// Width returns the caption's advance at the current font size.
+func (v *Caption) Width(rd *Renderer, bold bool) float32 {
+	return rd.TextWidth(v.Text, bold)
+}
+
+// DrawAt paints the caption at a baseline without padding or fitting.
+func (v *Caption) DrawAt(rd *Renderer, x, baseline float32, ink [4]uint8, bold bool) {
+	DrawTextAt(rd, x, baseline, v.Text, ink, bold)
+}

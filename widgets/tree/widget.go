@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -1158,10 +1159,10 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if !it.Icon.IsZero() {
-			treeRowMark(rd, w, it, RowIconItem, it.Icon, rasm.TextIconCX(lr, it.Label()),
+			treeRowMark(rd, w, it, RowIconItem, it.Icon, label.TextIconCX(lr, it.Label()),
 				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
-			tr.Min.X = rasm.TextLabelX(lr)
+			tr.Min.X = label.TextLabelX(lr)
 		}
 
 		caption.Plain(tr, it.Label(), color, rasm.AlignLeft, rd.Pad())

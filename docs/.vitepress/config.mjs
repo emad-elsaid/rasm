@@ -41,6 +41,8 @@ const componentSidebar = [
       { text: 'Num', link: '/components/num' },
       { text: 'Text Field', link: '/components/text-field' },
       { text: 'Text Area', link: '/components/text-area' },
+      { text: 'Selection handles', link: '/components/selection-handles' },
+      { text: 'Selection menu', link: '/components/selection-menu' },
       { text: 'Search Field', link: '/components/search-field' },
       { text: 'Hotkey Field', link: '/components/hotkey-field' },
       { text: 'Dropdown', link: '/components/dropdown' },

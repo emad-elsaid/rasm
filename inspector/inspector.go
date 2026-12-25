@@ -1685,7 +1685,7 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 
 	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
-	rasm.DrawText(rd, tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
+	label.DrawText(rd, tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {

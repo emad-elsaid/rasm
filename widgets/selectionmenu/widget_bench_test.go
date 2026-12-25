@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package selectionmenu_test
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+)
+
+func BenchmarkWidget(b *testing.B) {
+	coretest.MeasureWidget(b, func() rasm.Widget {
+		editor := textarea.New("Example", textarea.Opt{})
+		editor.Ime().SetCaret(128, 80, 1, 20)
+		editor.Ime().SetAnchor(rasm.Pixels(64, 80, 1, 20))
+
+		return selectionmenu.New(editor)
+	})
+}

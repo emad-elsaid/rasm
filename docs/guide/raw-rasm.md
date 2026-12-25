@@ -293,7 +293,7 @@ configurations, and the parity rules.
 
 ## Widget primitives
 
-Rasm's drawing primitives are methods on the frame's renderer:
+Use the frame renderer for geometry and `widgets/label` for aligned captions:
 
 ```go
 r := gpu.NewRaster(200, 60)
@@ -306,7 +306,7 @@ w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
 rd.Control(&w).Button(rect, 0, rasm.CnrAll)
-rasm.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
+label.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
 ```
 
 A renderer draws only between `BeginFrame` and `EndFrame`. Outside a frame,

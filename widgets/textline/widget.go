@@ -12,7 +12,8 @@ import (
 // TextLine is an unpadded line with an optional inset and ink.
 type TextLine struct {
 	rasm.Base
-	rasm.TextLine
+	rasm.Caption
+	Bold           bool
 	Inset          float32
 	Ink            *[4]uint8
 	Direction      int
@@ -24,7 +25,7 @@ type TextLine struct {
 // New creates a single line of text.
 func New(s string) *TextLine {
 	w := &TextLine{}
-	rasm.InitBase(w, &w.Caption, &w.LeadingIcon)
+	rasm.InitBase(w, &w.Caption)
 
 	w.Text = s
 
@@ -39,7 +40,7 @@ func (*TextLine) WidgetInfo() rasm.Metadata {
 // Measure returns the unpadded dimensions of the line.
 func (w *TextLine) Measure(rd *rasm.Renderer) (float32, float32) {
 	if !w.Wrap {
-		return w.Inset + w.Width(rd, w.Text), rd.LineHeight()
+		return w.Inset + w.Width(rd, w.Bold), rd.LineHeight()
 	}
 
 	w.measured = w.LayoutRect.W()
@@ -69,8 +70,7 @@ func (w *TextLine) Draw(rd *rasm.Renderer) {
 	direction := rd.TextDirection
 
 	rd.TextDirection = w.Direction
-	w.Position(float32(w.X)+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), w.Text, ink, false)
-	w.TextLine.Draw(rd)
+	w.DrawAt(rd, float32(w.X)+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), ink, w.Bold)
 
 	rd.TextDirection = direction
 }
@@ -99,7 +99,9 @@ func (w *TextLine) layout(rd *rasm.Renderer, paint bool) (float32, float32) {
 		}
 
 		if !paint {
-			width = max(width, w.Inset+w.Width(rd, p))
+			line := rasm.Caption{Text: p}
+
+			width = max(width, w.Inset+line.Width(rd, w.Bold))
 		}
 
 		for {
@@ -154,8 +156,7 @@ func (w *TextLine) drawLine(rd *rasm.Renderer, s string, offset float32, ink [4]
 	r := rasm.R(w.LayoutRect.Xmin, w.LayoutRect.Ymin+offset, w.LayoutRect.W(), rd.LineHeight()).Snap()
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
-	line := w.TextLine
-	line.Position(w.LayoutRect.Xmin+w.Inset, rd.TextBaseline(r), s, ink, false)
-	line.Draw(rd)
+	line := rasm.Caption{Text: s}
+	line.DrawAt(rd, w.LayoutRect.Xmin+w.Inset, rd.TextBaseline(r), ink, w.Bold)
 	rd.ClipPop()
 }

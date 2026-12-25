@@ -27,7 +27,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 | Task | Owner or example | First check |
 | --- | --- | --- |
 | Widget or demo | `widgets/AGENTS.md`, `widgets/button`, `widgets/column` | `scripts/test --quick` |
-| Pointer, selection, IME | `input.go`, `events.go`, `textinteraction.go`, `coretest/AGENTS.md` | `scripts/test . -run 'TestContext_'` |
+| Pointer, selection, IME | `input.go`, `events.go`, `widgets/selectionhandles`, `coretest/AGENTS.md` | `scripts/test . -run 'TestContext_'` |
 | Layout or motion | `layout.go`, `anim/animation.go`, `widgets/panel` | `scripts/test --headless . ./anim` |
 | Raster or backend | `context.go`, `gpu/AGENTS.md`, `gpu/backends/AGENTS.md` | `scripts/test --gpu` |
 | Window or host | `app/app.go`, `host/AGENTS.md` | `scripts/test --live` |

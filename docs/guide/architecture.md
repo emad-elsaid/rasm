@@ -183,13 +183,12 @@ undo during input and notifies listeners when the value changes.
 
 ### Text interaction
 
-Each context owns a `textInteraction` that coordinates editor focus, menus,
-selection controls, and input method editor state. Clipboard operations use the current host
+Each context coordinates editor focus, gesture routing, and input method editor state. Clipboard operations use the current host
 with a fallback in each context. Widgets and hosts use the `Context` API.
 
 Hosts send contacts to `Context.Touch`. Tap an editor to place the caret or
-press and hold to select a word. The text subsystem draws handles over the widget tree
-and routes their drags to the focused editor. The floating toolbar offers Cut,
+press and hold to select a word. [Selection handles](/components/selection-handles) route drags to the focused editor.
+The [floating toolbar](/components/selection-menu) offers Cut,
 Copy, Paste, and Select All. Mouse presses and typing dismiss the handles and toolbar.
 
 Right-clicking a text field, search field or text area opens an edit menu
@@ -200,8 +199,8 @@ operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
 Single-line fields use `widgets/text.Editing` and `widgets/text.DrawEdit`. Custom layouts
-implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
-endpoints with `text.Composition.SetCaret` and `text.Composition.SetAnchor` in window pixels.
+implement `selectionhandles.Editor` and return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+Record both endpoints with `text.Composition.SetCaret` and `text.Composition.SetAnchor` in window pixels.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
 text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
