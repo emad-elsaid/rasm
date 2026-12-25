@@ -6,7 +6,7 @@ package meter
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -15,7 +15,7 @@ import (
 type Meter struct {
 	rasm.Base
 	tooltip.Support
-	widgets.ValueRange
+	number.ValueRange
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
 }

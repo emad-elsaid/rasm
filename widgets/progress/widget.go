@@ -9,8 +9,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -21,7 +21,7 @@ type Progress struct {
 	tooltip.Support
 	caption *label.Label
 	textline.Caption
-	widgets.FactorValue
+	separator.FactorValue
 }
 
 // New creates a bar whose drawing clamps value to 0..1.

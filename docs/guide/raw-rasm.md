@@ -306,7 +306,9 @@ w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
 button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
-label.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
+caption := label.New("Button", label.Opt{Align: rasm.AlignCenter, Padded: true})
+rasm.Arrange(caption, 20, 20, 120, 28, rd)
+rasm.DrawTree(caption, rd)
 ```
 
 A renderer draws only between `BeginFrame` and `EndFrame`. Outside a frame,

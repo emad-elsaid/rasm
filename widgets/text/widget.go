@@ -7,8 +7,6 @@ import (
 	"image"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -16,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Text edits a single line with optional masking and live updates.
@@ -220,6 +219,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	tr.Min.X += inset
 
 	if editing {
+		w.caption.Clear()
 		DrawEdit(w.Edit, rd, &tr, colors.Text)
 
 		return
@@ -237,11 +237,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 		shown = text.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
 
-	if w.Label != "" {
-		shown = w.Label + ": " + shown
-	}
-
-	label.DrawText(rd, tr, shown, tc, rasm.AlignLeft, false)
+	w.PresentValue(rd, tr, shown, tc, rasm.AlignLeft)
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.
@@ -278,8 +274,23 @@ func (w *Line) textX(rd *rasm.Renderer, e *input.Event) float32 {
 
 // Field stores the label and editable value of a single-line field.
 type Field struct {
+	caption label.Label
 	label.ControlLabel
 	Input
+}
+
+// Arrange fits the caption to its field.
+func (n *Field) Arrange(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+}
+
+// PresentValue supplies the field's label and display value for the caption draw.
+func (n *Field) PresentValue(rd *rasm.Renderer, box image.Rectangle, value string, ink [4]uint8, align int) {
+	if n.Label != "" {
+		value = n.Label + ": " + value
+	}
+
+	n.caption.Plain(box, value, ink, align, rd.Pad())
 }
 
 // ToText returns the stored value without masking.
@@ -309,6 +320,10 @@ func (w *Field) Reset() {
 // Configure applies common options after the outer widget has been initialized.
 func (n *Field) Configure(label, value string, o rasm.Opt, onChange func(string)) {
 	owner := n.Input.OwnerBase()
+	if n.caption.Parent == nil {
+		n.caption.InitCaption(owner)
+	}
+
 	o.Apply(owner.Widget)
 
 	if label != "" {

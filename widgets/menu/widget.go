@@ -23,9 +23,9 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 )
 
@@ -37,7 +37,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *label.Label
 	rasm.Base
-	widgets.HoverIndex
+	list.HoverIndex
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -990,9 +990,9 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 type Choice struct {
 	label.ControlLabel
 	IconOnly bool
-	widgets.ChoiceItems
-	widgets.ItemIndex
-	widgets.IconItems
+	list.ChoiceItems
+	list.ItemIndex
+	list.IconItems
 }
 
 // ToText returns the current item label.

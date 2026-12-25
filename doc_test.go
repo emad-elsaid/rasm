@@ -391,6 +391,8 @@ func TestBase_BaseWidget(t *testing.T) {
 	var dirs []string
 
 	for _, entry := range entries {
+		require.NotEqual(t, ".go", filepath.Ext(entry.Name()), "move %s into a widget package", entry.Name())
+
 		if entry.IsDir() {
 			dirs = append(dirs, filepath.Join(root, entry.Name()))
 		}
@@ -1002,6 +1004,8 @@ func samplePanels() []rasm.Widget {
 }
 
 func sampleViews() []rasm.Widget {
+	preview := label.New("Preview", label.Opt{Align: rasm.AlignCenter, Padded: true})
+
 	items := []string{"One", "Two", "Three"}
 	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}
@@ -1041,7 +1045,8 @@ func sampleViews() []rasm.Widget {
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
 		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
-			label.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
+			rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+			rasm.DrawTree(preview, rd)
 		}}),
 		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
 		waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{}),

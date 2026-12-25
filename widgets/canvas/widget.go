@@ -11,9 +11,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
 // Canvas item types.
@@ -85,10 +85,10 @@ type Canvas struct {
 	caption *label.Label
 	rasm.Base
 	layout frame.Layout
-	widgets.Background
+	frame.Background
 
-	widgets.VerticalScroll
-	widgets.HorizontalScroll
+	scroll.VerticalScroll
+	scroll.HorizontalScroll
 	data canvasData
 }
 

@@ -12,16 +12,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
-	"github.com/emad-elsaid/rasm/widgets/text"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Number supports text entry, stepping and horizontal scrubbing.
@@ -30,7 +27,7 @@ type Number struct {
 	tooltip.Support
 	caption, valueCaption *label.Label
 	Field
-	widgets.HoverIndex
+	Hot      int
 	Selected bool
 	multi    []dragField
 	multiX0  int
@@ -69,8 +66,8 @@ type dragField struct {
 
 // New creates a scrubbable field with integer or floating-point steps.
 func New(title string, value float64, o Opt) *Number {
-	w := &Number{}
-	rasm.InitBase(w, &w.ControlLabel, &w.HoverIndex, &w.NumericRange)
+	w := &Number{Hot: -1}
+	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
@@ -636,6 +633,11 @@ func (w *Field) SnapRange(v float64, mods int, rng float64) float64 {
 	return SnapFloat(v, rng, small)
 }
 
+// HoveredIndex returns the active number field zone or -1.
+func (w *Number) HoveredIndex() int {
+	return w.Hot
+}
+
 // Move the drag origin at a limit so reversing the drag responds immediately.
 func (w *Number) dragValue(mx float64, mods int) float64 {
 	vmin, vmax := w.Vmin, w.Vmax
@@ -905,7 +907,7 @@ func SnapFloat(v, span float64, fine bool) float64 {
 
 // NumericRange adds stepping, rounding and formatting to a bounded value.
 type NumericRange struct {
-	widgets.ValueRange
+	ValueRange
 	Integer   bool
 	Step      float64
 	Precision int
@@ -1101,4 +1103,129 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 	rd.R.WidgetBase(&shape)
 
 	return w.Text
+}
+
+// ClampItems silently bounds the current selection after its item list changes.
+func (v *Scalar) ClampItems(count int) {
+	if int(v.Value) >= count {
+		v.Value = float64(max(0, count-1))
+	}
+}
+
+// ScalarValue returns the current numeric value.
+func (v *Scalar) ScalarValue() float64 {
+	return v.Value
+}
+
+// SetDefault sets the value restored by a reset.
+func (v *Scalar) SetDefault(value float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Defval = value
+	v.defaultSet = true
+}
+
+// SetValueInitial sets the numeric value and uses the first assignment as the reset default.
+func (v *Scalar) SetValueInitial(value float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	if !v.defaultSet {
+		v.SetDefault(value)
+	}
+
+	v.SetValueSilent(value)
+}
+
+// ClampValue applies the widget's bounds and rounding rules.
+func (s *Scalar) ClampValue(v float64) float64 {
+	if c, ok := s.OwnerBase().Widget.(interface{ Clamp(float64) float64 }); ok {
+		return c.Clamp(v)
+	}
+
+	return v
+}
+
+// SetValueSilent clamps and stores the value, requesting layout and redraw without notification.
+func (s *Scalar) SetValueSilent(v float64) {
+	n := s.OwnerBase()
+
+	v = s.ClampValue(v)
+
+	if v == s.Value {
+		return
+	}
+
+	s.Value = v
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// SetValue clamps the value and requests layout and notification only on change.
+func (s *Scalar) SetValue(v float64) {
+	n := s.OwnerBase()
+
+	v = s.ClampValue(v)
+
+	if v == s.Value {
+		return
+	}
+
+	if !s.NoUndo {
+		rasm.RecordUndo(n, rasm.UndoNumber)
+	}
+
+	s.Value = v
+
+	n.Relayout()
+	rasm.Changed(n)
+}
+
+// Scalar tracks a numeric or boolean value and its reset target.
+type Scalar struct {
+	rasm.ChangeHook
+	NoUndo     bool // The owner manages its own edit history.
+	defaultSet bool
+	rasm.Binding
+	Value, Defval float64
+}
+
+// ValueRange constrains a scalar to optional lower and upper limits.
+type ValueRange struct {
+	Scalar
+	HasMin, HasMax bool
+	Vmin, Vmax     float64
+}
+
+// SetMin sets the lower bound for numeric input.
+func (v *ValueRange) SetMin(value float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Vmin = value
+	v.HasMin = true
+}
+
+// SetMax sets the upper bound for numeric input.
+func (v *ValueRange) SetMax(value float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Vmax = value
+	v.HasMax = true
+}
+
+// Clamp applies the value constraints of this control.
+func (r *ValueRange) Clamp(v float64) float64 {
+	if r.HasMin && v < r.Vmin {
+		v = r.Vmin
+	}
+
+	if r.HasMax && v > r.Vmax {
+		v = r.Vmax
+	}
+
+	return v
 }

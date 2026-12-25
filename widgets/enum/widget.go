@@ -6,15 +6,14 @@ package enum
 import (
 	"image"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Enum lays out mutually exclusive choices as adjoining segments.
@@ -23,7 +22,7 @@ type Enum struct {
 	rasm.Base
 	tooltip.Support
 	menu.Choice
-	widgets.HoverIndex
+	list.HoverIndex
 	Vertical bool
 }
 

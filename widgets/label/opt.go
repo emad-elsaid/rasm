@@ -16,5 +16,6 @@ type Opt struct {
 	Color     *rasm.Color
 	Muted     bool // Reduce theme text opacity for supporting labels; explicit Color takes precedence.
 	Bold      bool
+	Padded    bool // Use control padding for text without an icon.
 	CaptionOf *rasm.Base
 }

@@ -6,7 +6,7 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -17,7 +17,7 @@ type Badge struct {
 	rasm.Base
 	tooltip.Support
 	caption *label.Label
-	widgets.Background
+	frame.Background
 	textline.Caption
 	label.TextTint
 }

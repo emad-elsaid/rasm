@@ -57,6 +57,14 @@ func TestNew(t *testing.T) {
 	require.Empty(t, n.Text)
 }
 
+func TestField_Configure(t *testing.T) {
+	n := New("Old", "value", Opt{})
+	n.Configure("", "new", rasm.Opt{}, nil)
+	require.Len(t, n.Kids, 1)
+	require.Equal(t, "Old", n.Label)
+	require.Equal(t, "new", n.Text)
+}
+
 func TestLine_Key(t *testing.T) {
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
 		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
@@ -383,44 +391,39 @@ func TestLine_Draw(t *testing.T) {
 	})
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
-		r := coretest.Frame(rd, 120, 24)
 		n := New("", "", Opt{})
+		rasm.Arrange(n, 0, 0, 100, 20, rd)
 
-		n.Placeholder = "Search"
-		n.X, n.Y, n.W, n.H = 0, 0, 100, 20
-		n.Draw(rd)
+		draw := func() []uint32 {
+			r := coretest.Frame(rd, 120, 24)
+			rasm.DrawTree(n, rd)
 
-		ph := 0
-
-		for y := range 20 {
-			for x := range 100 {
-				if coretest.Pixel(r, x, y)&0xFF > 40 {
-					ph++
-				}
-			}
+			return r.Pixels()
 		}
 
-		require.Positive(t, ph, "the placeholder draws")
+		empty := draw()
 
-		m := New("", "", Opt{})
+		n.SetPlaceholder("Search")
+		n.SetMask("*")
+		require.NotEqual(t, empty, draw())
+		require.Equal(t, "Search", n.caption.Text)
 
-		m.Edit = text.NewEditor("secret", false)
-		m.Mask = '*'
-		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
+		n.SetTextValue("secret")
 
-		rm := coretest.Frame(rd, 120, 24)
+		masked := draw()
 
-		m.Draw(rd)
+		require.NotEqual(t, empty, masked)
+		require.Equal(t, "******", n.caption.Text)
+		n.SetMask("")
+		n.SetTextValue("******")
+		require.Equal(t, masked, draw())
 
-		stars := 0
-
-		for x := range 100 {
-			if coretest.Pixel(rm, x, 10)&0xFF > 40 {
-				stars++
-			}
-		}
-
-		require.Positive(t, stars, "the mask draws")
+		n.SetTextValue("secret")
+		n.SetMask("*")
+		n.Activate()
+		require.NotEqual(t, empty, draw())
+		require.Empty(t, n.caption.Text)
+		require.Equal(t, '*', n.Edit.Mask)
 	})
 }
 

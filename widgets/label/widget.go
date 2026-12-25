@@ -47,9 +47,9 @@ type Label struct {
 	LeadingIcon
 	rasm.ImageData
 	TextTint
-	Align                   int
-	Bold, Muted, DimIcon    bool
-	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
+	Align                        int
+	Bold, Muted, DimIcon, Padded bool
+	Underline, UnderlineEnd      int // Half-open UTF-8 byte range.
 
 	paint                     *runPaint
 	ink                       [4]uint8
@@ -61,7 +61,7 @@ type Label struct {
 
 // New creates static text, optionally with an icon.
 func New(text string, o Opt) *Label {
-	n := &Label{Muted: o.Muted}
+	n := &Label{Muted: o.Muted, Padded: o.Padded}
 	n.InitCaption(o.CaptionOf)
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
@@ -255,9 +255,16 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 
 	if !w.Icon.IsZero() {
 		w.DrawIcon(rd, rect, color, n.Enabled())
-	} else {
-		w.DrawPadded(rd, rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
+
+		return
 	}
+
+	pad := int(rd.Px())
+	if w.Padded {
+		pad = rd.Pad()
+	}
+
+	w.drawPadded(rd, rect, w.Text, color, w.Align, w.Bold, pad)
 }
 
 // SetTextAlign selects physical, centered or paragraph-relative alignment.
@@ -447,15 +454,8 @@ func (w *Label) DrawIcon(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, ena
 	w.textIconAlpha(rd, r, w.Text, w.Icon, ink, w.Align, alpha, w.Bold)
 }
 
-// DrawText draws aligned text with an ellipsis if needed and returns the drawn width.
-func DrawText(rd *rasm.Renderer, r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32 {
-	var line Label
-
-	return line.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
-}
-
-// DrawPadded draws aligned text with explicit padding; a negative pad uses the default.
-func (w *Label) DrawPadded(
+// drawPadded draws aligned text with explicit padding; a negative pad uses the default.
+func (w *Label) drawPadded(
 	rd *rasm.Renderer,
 	r image.Rectangle,
 	s string,
@@ -541,7 +541,7 @@ func (w *Label) drawCaption(rd *rasm.Renderer) {
 	case w.box.Empty() || w.Parent == nil:
 		return
 	case w.pad >= 0:
-		w.DrawPadded(rd, w.box, w.Text, w.ink, w.Align, w.Bold, w.pad)
+		w.drawPadded(rd, w.box, w.Text, w.ink, w.Align, w.Bold, w.pad)
 	case w.state >= 0:
 		w.textIconAlpha(rd, w.box, w.Text, w.Icon, w.ink, w.Align, choiceAlpha(w.Icon, w.state), w.Bold)
 	default:
@@ -590,7 +590,7 @@ func (w *Label) textIconAlpha(rd *rasm.Renderer,
 	bold bool,
 ) {
 	if icon.IsZero() {
-		w.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
+		w.drawPadded(rd, r, s, color, align, bold, rd.Pad())
 
 		return
 	}
@@ -611,7 +611,7 @@ func (w *Label) textIconAlpha(rd *rasm.Renderer,
 	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 
 	r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
-	w.DrawPadded(rd, r, s, color, align, bold, rd.Pad())
+	w.drawPadded(rd, r, s, color, align, bold, rd.Pad())
 }
 
 func (w *Label) textLines(
@@ -630,7 +630,7 @@ func (w *Label) textLines(
 
 	for line := range strings.SplitSeq(s, "\n") {
 		lr := rasm.Pixels(r.Min.X, int(y), r.Dx(), int(lh))
-		if w := w.DrawPadded(rd, lr, line, color, align, bold, pad); w > widest {
+		if w := w.drawPadded(rd, lr, line, color, align, bold, pad); w > widest {
 			widest = w
 		}
 

@@ -11,21 +11,20 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/text"
-
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
 	caption *label.Label
 	rasm.Base
-	widgets.VerticalScroll
-	widgets.HorizontalScroll
+	scroll.VerticalScroll
+	scroll.HorizontalScroll
 	source, language string
 	numbers          bool
 	maxLines         int

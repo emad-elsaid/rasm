@@ -11,16 +11,17 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
 	rasm.Base
 	Strip
-	widgets.HorizontalScroll
+	scroll.HorizontalScroll
 }
 
 // Tab is one Tabs page.
@@ -399,8 +400,8 @@ type Strip struct {
 	reveal  func(int)
 
 	Selection
-	widgets.HoverIndex
-	widgets.ChoiceItems
+	list.HoverIndex
+	list.ChoiceItems
 
 	pageLimit           int
 	seen                int

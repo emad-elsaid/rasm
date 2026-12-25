@@ -20,26 +20,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/text"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
 	caption *label.Label
 	rasm.Base
-	widgets.HoverIndex
+	Hot int
 	text.Editing
 
-	widgets.VerticalScroll
+	scroll.VerticalScroll
 	browser   *Browser
 	DragMode  int
 	dragOrig  int
@@ -48,13 +47,18 @@ type Filelist struct {
 
 // New creates an independent file list with no selection.
 func New() *Filelist {
-	w := &Filelist{RenameRow: -1}
-	rasm.InitBase(w, &w.HoverIndex, &w.VerticalScroll)
+	w := &Filelist{Hot: -1, RenameRow: -1}
+	rasm.InitBase(w, &w.VerticalScroll)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 
 	return w
+}
+
+// HoveredIndex returns the hovered file row or -1.
+func (w *Filelist) HoveredIndex() int {
+	return w.Hot
 }
 
 // Browser returns the directory state backing the list.

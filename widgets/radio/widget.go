@@ -8,9 +8,9 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 // Radio selects an option without toggling it off on a second press.
@@ -18,7 +18,7 @@ type Radio struct {
 	rasm.Base
 	caption *label.Label
 	label.ControlLabel
-	widgets.Scalar
+	number.Scalar
 }
 
 // New creates a Radio node.

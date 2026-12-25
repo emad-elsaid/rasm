@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/stretchr/testify/require"
 )
 
@@ -487,4 +488,64 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 	t.Fatalf("no accessibility node with role %d", role)
 
 	return rasm.A11yNode{}
+}
+
+func TestChoiceItems_SetItems(t *testing.T) {
+	t.Run("SilentlyClampsNumericRange", func(t *testing.T) {
+		w := &struct {
+			rasm.Base
+			ChoiceItems
+			number.NumericRange
+		}{}
+		rasm.InitBase(w, &w.ChoiceItems, &w.NumericRange)
+		w.SetValue(4)
+		require.InDelta(t, 4, w.Value, 0)
+
+		w.OnChange = func() { t.Error("SetItems notified a value change") }
+		w.SetItems([]string{"A", "B"})
+		require.InDelta(t, 1, w.Value, 0)
+	})
+
+	t.Run("SetItemsStalesAncestors", func(t *testing.T) {
+		n := New(nil, 0, Opt{})
+		root := column.New(column.Opt{}, n)
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(240, 100)
+		require.False(t, ctx.LayoutDirty)
+		n.SetItems([]string{"x"})
+		require.True(t, ctx.LayoutDirty)
+	})
+
+	t.Run("ChoiceListsCopyInputs", func(t *testing.T) {
+		w := New(nil, 0, Opt{})
+		items := []string{"Open", "Save"}
+		w.SetItems(items)
+
+		items[0] = ""
+
+		require.Equal(t, []string{"Open", "Save"}, w.Items)
+
+		w.SetValueSilent(1)
+		w.SetItems(nil)
+		require.Empty(t, w.Items)
+		require.Zero(t, w.Value)
+	})
+}
+
+func TestIconItems_SetIcons(t *testing.T) {
+	w := New(nil, 0, Opt{})
+	input := []icons.Icon{icons.Add(), {}, icons.Remove()}
+	w.SetIcons(input)
+
+	input[0] = icons.Icon{}
+
+	require.Equal(t, icons.Add(), w.ItemIconAt(0))
+	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+	for _, i := range []int{-1, 1, 3} {
+		require.True(t, w.ItemIconAt(i).IsZero())
+	}
 }

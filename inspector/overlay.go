@@ -18,7 +18,7 @@ type overlay struct {
 	flashUntil                      time.Time
 	clearing                        bool
 	regions                         *list.List
-	paintInfo                       *label.Label
+	paintInfo, tag                  *label.Label
 }
 
 func frame(rd *rasm.Renderer, b image.Rectangle, width float32, color [4]float32) {

@@ -46,6 +46,12 @@ func previewPage() rasm.Widget {
 	amber.SetLabel("Amber")
 	blue.SetValueSilent(1)
 
+	preview := label.New("Software preview", label.Opt{
+		Align:  rasm.AlignCenter,
+		Padded: true,
+		Color:  &rasm.Color{1, 1, 1, 1},
+	})
+
 	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
 		tint := [4]uint8{46, 102, 171, 255}
 		if amber.Value != 0 {
@@ -53,7 +59,8 @@ func previewPage() rasm.Widget {
 		}
 
 		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint)
-		label.DrawText(rd, r, "Software preview", [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
+		rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+		rasm.DrawTree(preview, rd)
 	}})
 
 	for option, peer := range map[*radio.Radio]*radio.Radio{blue: amber, amber: blue} {

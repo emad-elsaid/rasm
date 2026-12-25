@@ -6,7 +6,6 @@ package separator
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets"
 )
 
 // Separator reserves space with an optional dividing line.
@@ -14,7 +13,7 @@ type Separator struct {
 	Vertical, Line bool
 	rasm.Base
 
-	widgets.FactorValue
+	FactorValue
 }
 
 // New creates vertical space, optionally with a line.
@@ -72,4 +71,26 @@ func (w *Separator) Draw(rd *rasm.Renderer) {
 func (v *Separator) SetLine(on bool) {
 	n := &v.Base
 	n.UpdateStyle(&v.Line, on, false)
+}
+
+// FactorAmount returns the size factor.
+func (v *FactorValue) FactorAmount() float64 {
+	return v.Factor
+}
+
+// SetFactor updates the widget's numeric factor.
+func (v *FactorValue) SetFactor(f float64) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Factor = f
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// FactorValue supplies the factor property for separators, scrollbars and progress bars.
+type FactorValue struct {
+	rasm.Binding
+	Factor float64
 }

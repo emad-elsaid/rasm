@@ -11,19 +11,20 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
 	labels []*label.Label
 	rasm.Base
-	widgets.HoverIndex
-	widgets.ChoiceItems
-	widgets.VerticalScroll
-	widgets.ItemIndex
-	widgets.IconItems
+	list.HoverIndex
+	list.ChoiceItems
+	scroll.VerticalScroll
+	list.ItemIndex
+	list.IconItems
 	Tile   float32
 	colors [][4]float32
 }

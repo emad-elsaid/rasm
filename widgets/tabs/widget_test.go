@@ -14,8 +14,30 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/stretchr/testify/require"
 )
+
+func TestSelection_SetCurrent(t *testing.T) {
+	w := &struct {
+		rasm.Base
+		Selection
+		list.ChoiceItems
+		list.ItemIndex
+		list.HoverIndex
+	}{}
+	rasm.InitBase(w, &w.Selection, &w.ChoiceItems, &w.ItemIndex, &w.HoverIndex)
+	require.Equal(t, -1, w.Hot)
+
+	w.SetValue(4)
+	w.SetItems([]string{"A", "B"})
+	require.InDelta(t, 1, w.Value, 0)
+
+	w.SetCurrent(1)
+	w.SetValueSilent(0)
+	require.Zero(t, w.Value)
+	require.Equal(t, 1, w.Current)
+}
 
 func labelNode(text string) *rasm.Base {
 	return label.New(text, label.Opt{}).BaseWidget()

@@ -6,21 +6,22 @@ package scrollbar
 import (
 	"image"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Scrollbar controls a fractional range along a horizontal or vertical track.
 type Scrollbar struct {
 	rasm.Base
 	tooltip.Support
-	widgets.Scalar
+	number.Scalar
 
-	widgets.FactorValue
+	separator.FactorValue
 	Vertical  bool
 	DragStart float64
 }
@@ -113,7 +114,7 @@ func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 		thumb = image.Rectangle{}
 	}
 
-	DrawTrack(rd, &n.Base, track, thumb)
+	scroll.DrawTrack(rd, &n.Base, track, thumb)
 }
 
 // SetFirst sets the first visible fraction, clamped to [0, 1].
@@ -187,10 +188,4 @@ func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 func (n *Scrollbar) moveTo(first float64) {
 	span := n.Factor - n.Value
 	rasm.Emit(n, rasm.EvScroll, nil, 0, scalar.ClampD(first, 0, 1-span))
-}
-
-// DrawTrack paints a track and thumb with the owner's interaction state.
-func DrawTrack(rd *rasm.Renderer, n *rasm.Base, track, thumb image.Rectangle) {
-	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
-	rd.DrawTrack(track, thumb, color, n.Pressed())
 }

@@ -52,7 +52,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 		require.NoError(t, dec.Decode(&p))
 
 		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
-		isWidget := rel == "widgets" || strings.HasPrefix(rel, "widgets/")
+		isWidget := strings.HasPrefix(rel, "widgets/")
 
 		if rel == "" || isWidget || rel == "app" || rel == "docs/examples/hello" {
 			for _, dep := range p.Deps {
@@ -130,7 +130,7 @@ func TestBoundaries(t *testing.T) {
 				checkImports(t, root, imports)
 				require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
 
-				if !strings.HasPrefix(root, "widgets/") && root != "widgets" && root != "" {
+				if !strings.HasPrefix(root, "widgets/") && root != "" {
 					continue
 				}
 

@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/textline"
@@ -21,7 +20,7 @@ import (
 type Disclosure struct {
 	rasm.Base
 	textline.Caption
-	state   widgets.Disclosure
+	state   Fold
 	Body    *column.Column
 	caption *label.Label
 }
@@ -164,4 +163,21 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Text, col, false)
 	rd.ClipPop()
 	rasm.DrawTree(w.Body, rd)
+}
+
+// IsCollapsed reports whether content is folded.
+func (v *Fold) IsCollapsed() bool {
+	return v.Collapsed
+}
+
+// SetCollapsed hides or reveals collapsible content.
+func (v *Fold) SetCollapsed(on bool) {
+	n := v.OwnerBase()
+	n.UpdateStyle(&v.Collapsed, on, true)
+}
+
+// Fold controls whether a panel or graph node shows its contents.
+type Fold struct {
+	Collapsed bool
+	rasm.Binding
 }

@@ -11,16 +11,17 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
 	rasm.Base
 	label.ControlLabel
-	widgets.ColorField
-	widgets.Disclosure
+	swatch.ColorField
+	disclosure.Fold
 
 	Items   []string
 	State   State
@@ -30,7 +31,7 @@ type GraphNode struct {
 // New places the body between outputs and inputs, with fields on unlinked inputs.
 func New(title string, o Opt) *GraphNode {
 	n := &GraphNode{}
-	rasm.InitBase(n, &n.ControlLabel, &n.ColorField, &n.Disclosure)
+	rasm.InitBase(n, &n.ControlLabel, &n.ColorField, &n.Fold)
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 
@@ -500,7 +501,7 @@ func (n *GraphNode) SetWidth(width float64) {
 // SetCollapsed folds or opens the node, ignoring a nil receiver.
 func (n *GraphNode) SetCollapsed(on bool) {
 	if n != nil {
-		n.Disclosure.SetCollapsed(on)
+		n.Fold.SetCollapsed(on)
 	}
 }
 

@@ -4,26 +4,29 @@
 package list
 
 import (
+	"cmp"
 	"image"
 	"math"
-
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"slices"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // List presents scrollable rows with optional selection marks.
 type List struct {
 	rasm.Base
 	State
-	widgets.ChoiceItems
-	widgets.ItemIndex
+	ChoiceItems
+	ItemIndex
 	Marks       []byte
 	sparseMarks map[int]bool
 }
@@ -267,11 +270,11 @@ type State struct {
 	Striped     bool
 	NoScrollbar bool
 
-	widgets.HoverIndex
+	HoverIndex
 	text.Editing
-	widgets.RowCount
-	widgets.VerticalScroll
-	widgets.IconItems
+	RowCount
+	scroll.VerticalScroll
+	IconItems
 	Headers   []string
 	NoRename  bool
 	SelMode   int
@@ -1029,4 +1032,138 @@ func listHover(w *theme.WCol, state int) {
 			w.Inner[3] = 20
 		}
 	}
+}
+
+// ChoiceItems stores ordered item labels.
+type ChoiceItems struct {
+	rasm.Binding
+	Items []string
+}
+
+// SetItems replaces the ordered list of item labels.
+func (v *ChoiceItems) SetItems(value []string) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Items = append([]string(nil), value...)
+	if s, ok := n.Widget.(interface{ ClampItems(int) }); ok {
+		s.ClampItems(len(value))
+	}
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// ItemText returns the item at index i or an empty string outside the list.
+func (n *ChoiceItems) ItemText(i int) string {
+	if n == nil {
+		return ""
+	}
+
+	items := n.Items
+	if i >= 0 && i < len(items) {
+		return items[i]
+	}
+
+	return ""
+}
+
+// ItemIcon asks the widget for an item's icon or returns the zero icon without a provider.
+func (n *ChoiceItems) ItemIcon(i int) icons.Icon {
+	if n != nil {
+		if w, ok := n.OwnerBase().Widget.(ItemIconProvider); ok {
+			return w.ItemIconAt(i)
+		}
+	}
+
+	return icons.Icon{}
+}
+
+// ItemIndex stores a nonnegative integral selection without numeric formatting options.
+type ItemIndex struct{ number.Scalar }
+
+// Bounds reports the zero lower bound and unit increment of a selection.
+func (*ItemIndex) Bounds() (float64, float64, float64, bool, bool) {
+	return 0, 0, 1, true, false
+}
+
+// Clamp rounds the selection to a nonnegative index.
+func (*ItemIndex) Clamp(v float64) float64 {
+	return math.Floor(max(v, 0) + 0.5)
+}
+
+// IconItems stores per-item icons for widgets that present icon-bearing items.
+type IconItems struct {
+	rasm.Binding
+	ItemIcons []icons.Icon
+}
+
+// ItemIconAt returns the zero icon for an invalid index.
+func (i *IconItems) ItemIconAt(index int) icons.Icon {
+	if index < 0 || index >= len(i.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return i.ItemIcons[index]
+}
+
+// SetIcons copies icons in item order.
+func (v *IconItems) SetIcons(value []icons.Icon) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.ItemIcons = slices.Clone(value)
+
+	if c, ok := n.Widget.(IconObserver); ok {
+		c.IconsChanged()
+	}
+
+	n.Relayout()
+	n.Invalidate()
+}
+
+// IconObserver refreshes widget state after an icon list changes.
+type IconObserver interface {
+	IconsChanged()
+}
+
+// ItemIconProvider supplies optional row icons.
+type ItemIconProvider interface {
+	ItemIconAt(index int) icons.Icon
+}
+
+// HoveredIndex returns the hovered item or -1.
+func (v *HoverIndex) HoveredIndex() int {
+	return v.Hot
+}
+
+// HoverIndex records the hovered sub-item, with -1 meaning none.
+type HoverIndex struct{ Hot int }
+
+// AttachTo initializes the component when its owner is constructed.
+func (v *HoverIndex) AttachTo(_ *rasm.Base) {
+	v.Hot = cmp.Or(v.Hot, -1)
+}
+
+// RowCount sizes a viewport in rows.
+type RowCount struct {
+	rasm.Binding
+	Rows int
+}
+
+// SetRows sets the requested row count.
+func (v *RowCount) SetRows(r int) {
+	n := v.OwnerBase()
+	n.Stale()
+
+	v.Rows = r
+
+	n.Relayout()
+}
+
+// AttachTo initializes the component when its owner is constructed.
+func (v *RowCount) AttachTo(n *rasm.Base) {
+	v.Binding.AttachTo(n)
+
+	v.Rows = cmp.Or(v.Rows, 5)
 }

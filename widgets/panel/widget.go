@@ -13,7 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
@@ -39,7 +40,7 @@ type Panel struct {
 	rasm.Base
 	textline.Caption
 	label.LeadingIcon
-	widgets.Disclosure
+	disclosure.Fold
 	Pinned bool
 
 	Body               *panelbody.PanelBody
@@ -52,7 +53,7 @@ type Panel struct {
 // New creates a panel with options.
 func New(title string, o Opt, children ...rasm.Widget) *Panel {
 	w := &Panel{}
-	n := rasm.InitBase(w, &w.Caption, &w.LeadingIcon, &w.Disclosure)
+	n := rasm.InitBase(w, &w.Caption, &w.LeadingIcon, &w.Fold)
 
 	w.Body = panelbody.New()
 	n.Add(w.Body)
@@ -504,7 +505,7 @@ func (n *Panel) TrackPress(_, y int) bool {
 		return false
 	}
 
-	return widgets.Sweep(&n.Base, ctx.PressX, ctx.PressY, ctx.PressX, y, func(target *rasm.Base) bool {
+	return checkbox.Sweep(&n.Base, ctx.PressX, ctx.PressY, ctx.PressX, y, func(target *rasm.Base) bool {
 		other := rasm.As[*Panel](target)
 
 		return other != nil && other.ApplyDragToggle(n.dragOpen)

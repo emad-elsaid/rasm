@@ -5,14 +5,15 @@ package checkbox
 
 import (
 	"image"
+	"math"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -83,7 +84,7 @@ func (*Checkbox) WidgetInfo() rasm.Metadata {
 
 // Boolean shares value and input behavior between boolean controls.
 type Boolean struct {
-	widgets.Scalar
+	number.Scalar
 	HTML         bool
 	sweeping     bool
 	lastX, lastY int
@@ -298,7 +299,7 @@ func (b *Boolean) TrackPress(x, y int) bool {
 
 	b.lastX, b.lastY = x, y
 
-	return widgets.Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
+	return Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
 		target, ok := n.Widget.(interface{ setBoolean(float64) bool })
 
 		return ok && target.setBoolean(b.dragValue)
@@ -313,4 +314,32 @@ func (b *Boolean) setBoolean(value float64) bool {
 	b.SetValue(value)
 
 	return true
+}
+
+// Sweep samples a stroke at two-pixel intervals, skipping the owner and disabled controls.
+func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool {
+	ctx := owner.Ctx()
+	if ctx == nil {
+		return false
+	}
+
+	dx, dy := float64(x-x0), float64(y-y0)
+	steps := max(int(math.Hypot(dx, dy)/2), 1)
+	changed := false
+
+	for i := 0; i <= steps; i++ {
+		sx := x0 + int(math.Round(dx*float64(i)/float64(steps)))
+		sy := y0 + int(math.Round(dy*float64(i)/float64(steps)))
+		target := ctx.HitAt(sx, sy)
+
+		if target != nil && target != owner && target.Enabled() && apply(target) {
+			changed = true
+
+			if ctx.Grab != owner {
+				break
+			}
+		}
+	}
+
+	return changed
 }

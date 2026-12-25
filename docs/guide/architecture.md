@@ -167,7 +167,7 @@ children can move between containers. Use these operations rather than writing
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods. Embed
-shared components such as `number.NumericRange` and `widgets.VerticalScroll`
+shared components such as `number.NumericRange` and `scroll.VerticalScroll`
 only in widgets that support them. In a custom constructor, pass each embedded component
 by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
 `textline.Caption` stores the text and `label.LeadingIcon` stores the icon.
@@ -253,7 +253,7 @@ import (
 
 The rule is one-way:
 
-- The `rasm` kernel imports neither `widgets` nor its subpackages.
+- The `rasm` kernel imports no widget packages.
 - `rasm.Context` runs the tree without knowing concrete widgets. It provides
   window creation and event dispatch. Widgets construct dialogs and menus.
 - Composite widgets import the packages they build.

@@ -10,13 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
-	"github.com/emad-elsaid/rasm/coretest"
-
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
@@ -210,7 +208,7 @@ func TestLabel_UnderlineText(t *testing.T) {
 
 	var line Label
 
-	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
 
 	plain := painted(r)
 
@@ -219,11 +217,13 @@ func TestLabel_UnderlineText(t *testing.T) {
 	ru := gpu.NewRaster(80, 24)
 	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	line.DrawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), "File", col, rasm.AlignLeft, false, rd.Pad())
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }
 
-func TestDrawText(t *testing.T) {
+func TestLabel_DrawPadded(t *testing.T) {
+	caption := New("", Opt{})
+
 	t.Run("Logical alignment", func(t *testing.T) {
 		r := gpu.NewRaster(200, 40)
 		rd := labelFrame(r)
@@ -239,7 +239,15 @@ func TestDrawText(t *testing.T) {
 			{"سلام", rasm.AlignEnd, false},
 		} {
 			r.Clear(0, 0, 200, 40)
-			DrawText(rd, rasm.Pixels(0, 0, 200, 40), tc.s, rasm.DefaultTheme().Text, tc.align, false)
+			caption.drawPadded(
+				rd,
+				rasm.Pixels(0, 0, 200, 40),
+				tc.s,
+				rasm.DefaultTheme().Text,
+				tc.align,
+				false,
+				rd.Pad(),
+			)
 
 			count := 0
 
@@ -259,7 +267,15 @@ func TestDrawText(t *testing.T) {
 		rd := labelFrame(gpu.NewRaster(8192, 60))
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		got := DrawText(rd, rasm.Pixels(0, 0, 8192, 60), line+"\ni", rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		got := caption.drawPadded(
+			rd,
+			rasm.Pixels(0, 0, 8192, 60),
+			line+"\ni",
+			rasm.DefaultTheme().Text,
+			rasm.AlignLeft,
+			false,
+			rd.Pad(),
+		)
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -270,7 +286,7 @@ func TestDrawText(t *testing.T) {
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := rasm.Pixels(0, 0, 80, 24)
-		drawn := DrawText(rd, rect, full, rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		drawn := caption.drawPadded(rd, rect, full, rasm.DefaultTheme().Text, rasm.AlignLeft, false, rd.Pad())
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -279,7 +295,15 @@ func TestDrawText(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
 		rd := labelFrame(r)
 
-		w := DrawText(rd, rasm.Pixels(0, 0, 6, 20), "some long text", rasm.DefaultTheme().Text, rasm.AlignLeft, false)
+		w := caption.drawPadded(
+			rd,
+			rasm.Pixels(0, 0, 6, 20),
+			"some long text",
+			rasm.DefaultTheme().Text,
+			rasm.AlignLeft,
+			false,
+			rd.Pad(),
+		)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

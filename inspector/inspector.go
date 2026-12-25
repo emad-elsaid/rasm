@@ -20,7 +20,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
@@ -105,6 +104,12 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
 	i.status = label.New("", label.Opt{Muted: true, Icon: icons.Time()})
 	i.selection = label.New("", label.Opt{Bold: true})
+	i.tag = label.New("", label.Opt{
+		Align:  rasm.AlignCenter,
+		Bold:   true,
+		Padded: true,
+		Color:  &rasm.Color{228.0 / 255, 243.0 / 255, 1, 1},
+	})
 	i.tabs = tabs.New([]tabs.Tab{
 		{Title: "Elements", Page: i.elementsPage()},
 		{Title: "Console", Page: i.consolePage()},
@@ -652,7 +657,7 @@ func (i *Inspector) properties() rasm.Widget {
 		}
 	})
 
-	for _, s := range []*widgets.Scalar{&i.enabled.Scalar, &i.shrink.Scalar, &i.grow.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
+	for _, s := range []*number.Scalar{&i.enabled.Scalar, &i.shrink.Scalar, &i.grow.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
 		s.NoUndo = true
 	}
 
@@ -1676,7 +1681,7 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) {
 	s := fmt.Sprintf("%s   %d × %d", name(n), n.W, n.H)
 	h := rd.Unit() + 6
-	w := int(rd.TextWidth(s, true)) + 20
+	w := int(i.tag.Width(rd, s)) + 20
 	x := max(0, min(b.Min.X, i.ctx.WinW-w))
 	y := b.Min.Y - h - 3
 
@@ -1686,7 +1691,9 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 
 	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
-	label.DrawText(rd, tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
+	i.tag.SetText(s)
+	rasm.Arrange(i.tag, float32(x), float32(y), float32(w), float32(h), rd)
+	i.tag.Draw(rd)
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {

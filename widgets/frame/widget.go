@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/textline"
 )
@@ -111,7 +110,7 @@ type Frame struct {
 	NoPropagate bool
 	rasm.Base
 	layout Layout
-	widgets.Background
+	Background
 	textline.Caption
 	Padding int
 
@@ -736,4 +735,26 @@ func (n *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (float32, float32) {
 
 func (n *Layout) geomShown(c *rasm.Base) bool {
 	return c.Visible() && n.items[c].Manager != GeomNone
+}
+
+// BackgroundColor returns the background fill.
+func (v *Background) BackgroundColor() [4]float32 {
+	return v.BG
+}
+
+// SetBG sets the background RGBA color.
+func (v *Background) SetBG(c [4]float32) {
+	n := v.OwnerBase()
+
+	v.BG = c
+	v.HasBG = c[3] > 0
+
+	n.Invalidate()
+}
+
+// Background supplies an optional fill behind a widget's content.
+type Background struct {
+	HasBG bool
+	rasm.Binding
+	BG [4]float32
 }
