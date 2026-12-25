@@ -2,17 +2,18 @@
 
 Places two children side by side. `Factor` sets the left child's share of
 the available width. Set `Resizable` to drag the gap between the panes.
-Double-click the gap to restore the initial ratio.
+Double-click the [divider](/components/divider) to restore the initial ratio.
 At `0` the right pane takes the full width. At `1` the left pane does.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Tooltip` | `string` | Text to show on hover. |
+| `Tooltip` | `string` | Hint for the divider when resizable, or for the split otherwise. |
 | `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
 | `split.Opt.Resizable` | `bool` | Enables resizing when the gap has a positive width. |
+| `split.Opt.MinPaneUnits` | `float32` | Minimum pane width during a drag, in layout units. By default, dragging keeps one pixel of each pane visible. |
 | `split.Opt.Opt` | `Opt` | Shared component options. |
 | `split.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `split.Opt.Spacing` | `*int` | Gap in pixels. Defaults to half a layout unit for resizable panes and the theme gap otherwise. |
@@ -29,7 +30,7 @@ The panes use the default left-side fraction of 0.4.
 
 ### Wider left pane
 
-The configured factor gives the left pane 65 percent.
+Drag the divider to change the initial 65% share of the left pane.
 
 ::: example split alternate
 :::

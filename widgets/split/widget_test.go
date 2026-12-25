@@ -8,13 +8,64 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
 
-func TestSplit_Drag(t *testing.T) {
+func TestSplit_Arrange(t *testing.T) {
+	t.Run("Short divider stays inside the row", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true})
+		s := coretest.New(column.New(column.Opt{}, label.New("", label.Opt{}), w, label.New("", label.Opt{})), 400, 200)
+
+		defer s.Close()
+
+		frame := s.Frame()
+		x := (left.X + left.W + right.X) / 2
+
+		for _, y := range []int{w.Y - 2, w.Y + w.H + 2} {
+			require.Equal(t, coretest.Pixel(frame, x+4, y), coretest.Pixel(frame, x, y))
+		}
+	})
+}
+
+func TestSplit_Resize(t *testing.T) {
+	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Disabled: true})
+		w.SetGeometry(rasm.Geom{Reqh: 800})
+
+		parent := scroll.New(w, scroll.Opt{Height: 200})
+		s := coretest.New(parent, 1010, 200)
+
+		defer s.Close()
+
+		x := float32(left.X + left.W + 2)
+		s.Touch(1, input.TouchDown, x, 150, 0)
+		s.Touch(1, input.TouchMove, x, 100, 0)
+		s.Touch(1, input.TouchMove, x, 50, 0)
+		s.Touch(1, input.TouchUp, x, 50, 0)
+		require.Positive(t, parent.Scroll)
+	})
+	t.Run("Narrow pane follows the pointer", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.2)})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		x := (left.X + left.W + right.X) / 2
+		start := left.W
+
+		s.Press(x, 40, 0)
+		s.Motion(x-6, 40, 0)
+		s.Release(x-6, 40, 0)
+		s.Frame()
+		require.Equal(t, start-6, left.W)
+	})
 	t.Run("Touch scroll outside divider", func(t *testing.T) {
 		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
 		w := New(left, right, Opt{Resizable: true, Events: true})
@@ -46,35 +97,34 @@ func TestSplit_Drag(t *testing.T) {
 		require.InDelta(t, 0.6, w.Factor(), 1e-6)
 	})
 
-	left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
-	w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
-	rd := rasm.NewRenderer()
-	rasm.Arrange(w, 0, 0, 1010, 100, rd)
+	t.Run("Only the handle resizes, cancels and resets", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10), Events: true})
+		s := coretest.New(w, 1010, 100)
 
-	gap := &input.Event{X: 505, Y: 40}
-	move := &input.Event{X: 605, Y: 40, Dx: 100}
+		defer s.Close()
 
-	require.Same(t, &w.Base, rasm.Hit(w, gap.X, gap.Y))
-	w.Press(gap)
-	w.Drag(move)
-	require.InDelta(t, 0.6, w.Factor(), 1e-6)
-	w.Cancel()
-	require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		require.Same(t, &w.grip.Base, s.Ctx.HitAt(505, 40))
+		s.Press(505, 40, 0)
+		s.Motion(605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		s.Ctx.CancelPress(0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
 
-	w.SetEvents(true)
+		s.Press(100, 40, 0)
+		s.Motion(200, 40, 0)
+		s.Release(200, 40, 0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
 
-	outside := &input.Event{X: 100, Y: 40}
-	require.Same(t, &w.Base, rasm.Hit(w, outside.X, outside.Y))
-	w.Press(outside)
-	w.Drag(move)
-	require.InDelta(t, 0.5, w.Factor(), 1e-6)
-
-	w.SetSplit(0.6)
-	rasm.Arrange(w, 0, 0, 1010, 100, rd)
-	w.Dbl(outside)
-	require.InDelta(t, 0.6, w.Factor(), 1e-6)
-	w.Dbl(move)
-	require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		w.SetSplit(0.6)
+		s.Frame()
+		s.Click(100, 40, 0)
+		s.Click(100, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		s.Click(605, 40, 0)
+		s.Click(605, 40, 0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+	})
 }
 
 func TestNew(t *testing.T) {

@@ -55,6 +55,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Grid](/components/grid) | `grid.New(opt, children...)` | Fixed-column grid |
 | [Frame](/components/frame) | `frame.New(children...)` | Pack, grid, or place children |
 | [Split](/components/split) | `split.New(left, right, opt)` | Two panes with proportional widths |
+| [Divider](/components/divider) | `divider.New(opt)` | Drag handle for adjacent panes |
 | [Panel](/components/panel) | `panel.New(title, opt, children...)` | Collapsible panel with a header |
 | [Panel Body](/components/panel-body) | `panelbody.New(children...)` | Lay out panel contents |
 | [Tabs](/components/tabs) | `tabs.New(pages, opt)` | Tabbed pages |

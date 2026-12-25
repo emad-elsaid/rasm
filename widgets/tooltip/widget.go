@@ -69,6 +69,10 @@ func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.Widget {
 		return nil
 	}
 
+	if immediate && ctx.HoverTarget() != owner {
+		return nil
+	}
+
 	w := New(s.text)
 
 	w.owner, w.source = owner, s
@@ -79,19 +83,7 @@ func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.Widget {
 	} else {
 		w.SetLayoutVisible(false)
 
-		w.timer = ctx.Host.After(500*time.Millisecond, func() {
-			if s.active != w {
-				return
-			}
-
-			if ctx.HoverTarget() != owner {
-				ctx.DismissHover()
-
-				return
-			}
-
-			w.show()
-		})
+		w.timer = ctx.Host.After(500*time.Millisecond, w.show)
 	}
 
 	return w
@@ -138,12 +130,13 @@ func Visible(ctx *rasm.Context) bool {
 // Tooltip wraps hint text and displays secondary paragraphs in muted ink.
 type Tooltip struct {
 	rasm.Base
-	source  *Support
-	owner   *rasm.Base
-	timer   rasm.Timer
-	heading int
-	detail  [4]uint8
-	text    string
+	source   *Support
+	owner    *rasm.Base
+	timer    rasm.Timer
+	heading  int
+	measured int
+	detail   [4]uint8
+	text     string
 }
 
 // New creates a hint with a heading and optional newline-separated details.
@@ -174,19 +167,36 @@ func (w *Tooltip) Destroy() {
 	w.owner, w.source, w.timer = nil, nil, nil
 }
 
-// Measure wraps text to the window and includes the background padding.
+// Measure wraps to the allocated width, using the window before first placement.
 func (w *Tooltip) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := 600 * rd.Scale()
-	if ctx := w.context(); ctx != nil {
-		width = min(width, float32(ctx.WinW)-rd.LineHeight()*1.95)
+	w.measured = w.W
+	if w.owner != nil {
+		w.measured = w.owner.Ctx().WinW
+	} else if ctx := w.Ctx(); w.measured == 0 && ctx != nil {
+		w.measured = ctx.WinW
 	}
 
-	return w.lines(rd, max(rd.LineHeight(), width))
+	wrap := 600 * rd.Scale()
+	if w.measured > 0 {
+		h := rd.LineHeight()
+
+		wrap = max(h, min(wrap, float32(w.measured)-h*1.95))
+	}
+
+	return w.lines(rd, wrap)
 }
 
-// Draw paints the shadow, background and wrapped caption children.
-func (w *Tooltip) Draw(rd *rasm.Renderer) {
-	rd.DrawMenuBackground(&rd.Theme.Tooltip, rasm.NodeRect(w), rasm.CnrAll)
+// DrawTree clips wrapped captions to the background while preserving its shadow.
+func (w *Tooltip) DrawTree(rd *rasm.Renderer) {
+	r := rasm.NodeRect(w)
+	if r.Empty() || !rd.ClipVisible(r.Inset(-w.Reach)) {
+		return
+	}
+
+	rd.DrawMenuBackground(&rd.Theme.Tooltip, r, rasm.CnrAll)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+
+	defer rd.ClipPop()
 
 	w.detail = valueColor(rd)
 	for i, k := range w.Kids {
@@ -197,14 +207,19 @@ func (w *Tooltip) Draw(rd *rasm.Renderer) {
 		if i >= w.heading {
 			line.Ink = &w.detail
 		}
+
+		rasm.DrawTree(line, rd)
 	}
 }
 
 // Arrange places each line within the allocated width.
 func (w *Tooltip) Arrange(rd *rasm.Renderer) {
-	width := min(600*rd.Scale(), float32(w.W)-rd.LineHeight()*1.95+0.5)
+	if w.owner == nil && w.W > 0 && w.W != w.measured {
+		w.Measure(rd)
+		w.Reflow()
+	}
+
 	h := rd.LineHeight()
-	w.lines(rd, max(h, width))
 
 	y := float32(w.Y) + 0.64*h
 	o := flex.Opt{Direction: flex.Column, Gap: new(0)}
@@ -220,14 +235,6 @@ func (w *Tooltip) Arrange(rd *rasm.Renderer) {
 	}
 }
 
-func (w *Tooltip) context() *rasm.Context {
-	if w.owner != nil {
-		return w.owner.Ctx()
-	}
-
-	return w.Ctx()
-}
-
 func (w *Tooltip) show() {
 	if w.owner == nil {
 		return
@@ -235,6 +242,12 @@ func (w *Tooltip) show() {
 
 	ctx := w.owner.Ctx()
 	if ctx == nil || ctx.Grab != nil {
+		return
+	}
+
+	if ctx.HoverLayer() == &w.Base && ctx.HoverTarget() != w.owner {
+		ctx.DismissHover()
+
 		return
 	}
 
@@ -281,6 +294,7 @@ func (w *Tooltip) lines(rd *rasm.Renderer, wrap float32) (float32, float32) {
 
 	h := rd.LineHeight()
 	padX, padY := h*1.95, h*1.28
+
 	width, height := float32(0), float32(0)
 	index := 0
 

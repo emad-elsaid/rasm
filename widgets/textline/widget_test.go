@@ -5,6 +5,7 @@ package textline
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -22,4 +23,23 @@ func TestTextLine_Measure(t *testing.T) {
 
 	longer, _ := w.Measure(s.Ctx.RD)
 	require.Greater(t, longer, width)
+}
+
+func TestTextLine_Draw(t *testing.T) {
+	w := New("abcdefghijklmno")
+	s := coretest.New(w, 300, 100)
+
+	defer s.Close()
+
+	rasm.Arrange(w, 0, 0, 29, 100, s.Ctx.RD)
+
+	frame := s.Frame()
+
+	require.Equal(t, 29, w.W)
+
+	for i, pixel := range frame.Pixels() {
+		if pixel != frame.Pixels()[0] {
+			require.Less(t, i%300, w.W)
+		}
+	}
 }

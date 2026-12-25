@@ -36,6 +36,9 @@ func (w *TextLine) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Draw paints a bare line at the left edge of its bounds.
 func (w *TextLine) Draw(rd *rasm.Renderer) {
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	defer rd.ClipPop()
+
 	ink := rd.Theme.Text
 	if w.Ink != nil {
 		ink = *w.Ink

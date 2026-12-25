@@ -64,6 +64,7 @@ const componentSidebar = [
       { text: 'Grid', link: '/components/grid' },
       { text: 'Frame', link: '/components/frame' },
       { text: 'Split', link: '/components/split' },
+      { text: 'Divider', link: '/components/divider' },
       { text: 'Panel', link: '/components/panel' },
       { text: 'Panel Body', link: '/components/panel-body' },
       { text: 'Tabs', link: '/components/tabs' },

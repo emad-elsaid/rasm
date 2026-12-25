@@ -4,14 +4,17 @@ package tooltip_test
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -203,4 +206,55 @@ func TestBounds(t *testing.T) {
 	s.Motion(200, 292, 0)
 	tooltip.Show(s.Ctx)
 	require.Equal(t, r.Sub(image.Pt(0, int(3*s.Ctx.RD.LineHeight()))), tooltip.Rect(s.Ctx))
+}
+
+func TestShow(t *testing.T) {
+	b := button.New("Save", button.Opt{Tooltip: "Save changes"})
+	s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+
+	defer s.Close()
+
+	s.Motion(b.X+2, b.Y+2, 0)
+	b.ShiftTree(0, 70)
+	tooltip.Show(s.Ctx)
+	require.False(t, tooltip.Visible(s.Ctx))
+	s.Advance(time.Second)
+	require.Nil(t, s.Ctx.HoverLayer())
+}
+
+func TestTooltip_Arrange(t *testing.T) {
+	w := tooltip.New("Save the current document before closing this window")
+	panes := split.New(w, button.New("Other", button.Opt{}), split.Opt{Factor: new(0.2)})
+	next := button.New("Next", button.Opt{})
+	s := coretest.New(column.New(column.Opt{}, panes, next), 600, 300)
+
+	defer s.Close()
+
+	s.Frame()
+
+	last := w.Kids[len(w.Kids)-1]
+	require.LessOrEqual(t, last.Y+last.H, w.Y+w.H)
+	require.LessOrEqual(t, w.Y+w.H, next.Y)
+
+	height := w.H
+
+	panes.SetSplit(0.8)
+	s.Frame()
+	require.Less(t, w.H, height)
+	require.False(t, s.Ctx.LayoutDirty)
+}
+
+func TestTooltip_DrawTree(t *testing.T) {
+	frame := func(text string) []uint32 {
+		w := tooltip.New(text)
+		w.SetGeometry(rasm.Geom{Reqh: 30})
+
+		s := coretest.New(column.New(column.Opt{}, w), 180, 150)
+
+		defer s.Close()
+
+		return s.Frame().Pixels()[180*30:]
+	}
+
+	require.True(t, slices.Equal(frame("Save"), frame("Save\nCtrl+S")))
 }

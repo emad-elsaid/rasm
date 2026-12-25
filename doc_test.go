@@ -44,6 +44,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dial"
 	"github.com/emad-elsaid/rasm/widgets/diffview"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/divider"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
@@ -138,7 +139,8 @@ func TestDrawTree(t *testing.T) {
 		"rangeslider":       "46a5a1419cd274e6e9aded3b1f6032047254c1d857e6326f0892bfc489e8c4c8",
 		"reorderable":       "e20d2e40005470dbf739396032ffff804b769d051192fd7c2d50edcc891f2897",
 		"taginput":          "5db0c8bd3ae56384d8ed4504338dc0820001c8f27c4dddf4244dd279798884d5",
-		"tooltip":           "bb2a9fb2002cc93e55c3d2d909788647b454ff1c5afcfba9924fefc7f12bd7b6",
+		"divider":           "5db1cc9d122e82015a7279a5117494982d563aa92898f4b28e70a361c02cc667",
+		"tooltip":           "2d24a735cc78378edcb055dba39e2fd78d9f6d6a4c88019a14dd2992e218ae78",
 		"textline":          "0fe1663245a3a510f241b27e645b52ae72f36efaa13dc89e9aa5c21d33e15308",
 		"toast":             "62579f3ac34fbb5bc0dad924e298a3154df882a0504bd30197ba90bff2f25bd4",
 		"vectorscope":       "2c2d10b7b1627ea9ca443d70d4b17cf0cdb17bf14040dab7a74e37f2b4b4d163",
@@ -976,6 +978,7 @@ func sampleViews() []rasm.Widget {
 		sidebar.New(sidebar.Opt{}, panel.New("Scene", panel.Opt{}, content())),
 		sidetabs.New([]sidetabs.SideTab{{Title: "Scene", Page: content()}}, sidetabs.Opt{}),
 		slider.New("Mix", 0.6, slider.Opt{}),
+		divider.New(divider.Opt{}),
 		split.New(content(), content(), split.Opt{}),
 		swatch.New("Color", color, swatch.Opt{}),
 		table.New(

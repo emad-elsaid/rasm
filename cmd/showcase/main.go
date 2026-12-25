@@ -1525,16 +1525,16 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	splitLeft := box.New(
 		box.Opt{Padding: 8},
-		label.New("left pane · 30%", label.Opt{Muted: true}),
+		label.New("left pane", label.Opt{Muted: true}),
 	)
 	splitRight := box.New(
 		box.Opt{Padding: 8},
-		label.New("right pane · 70%", label.Opt{Muted: true}),
+		label.New("right pane", label.Opt{Muted: true}),
 	)
-	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Spacing: new(0)})
+	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Resizable: true})
 	splitWidget.SetHeight(4)
 
-	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
+	splitPanel := section("Split", "Drag the divider or double-click to restore the 30% split.",
 		splitWidget,
 	)
 

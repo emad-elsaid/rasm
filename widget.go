@@ -81,11 +81,6 @@ type Dragger interface {
 	Drag(e *input.Event) int
 }
 
-// TouchDragTester limits ClsDrags to specific starting points in window coordinates.
-type TouchDragTester interface {
-	TouchDragAt(x, y int) bool
-}
-
 // Releaser handles the end of a pointer press.
 type Releaser interface {
 	Release(e *input.Event) int

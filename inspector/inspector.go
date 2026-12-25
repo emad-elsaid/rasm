@@ -579,7 +579,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 	)
 
 	return split.New(left, i.properties(), split.Opt{
-		Factor: new(0.54), Resizable: true,
+		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
 		Tooltip: "Drag to resize · Double-click to reset",
 	})
 }
