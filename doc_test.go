@@ -104,9 +104,11 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
@@ -136,6 +138,8 @@ func TestDrawTree(t *testing.T) {
 		"rangeslider":       "46a5a1419cd274e6e9aded3b1f6032047254c1d857e6326f0892bfc489e8c4c8",
 		"reorderable":       "e20d2e40005470dbf739396032ffff804b769d051192fd7c2d50edcc891f2897",
 		"taginput":          "5db0c8bd3ae56384d8ed4504338dc0820001c8f27c4dddf4244dd279798884d5",
+		"tooltip":           "bb2a9fb2002cc93e55c3d2d909788647b454ff1c5afcfba9924fefc7f12bd7b6",
+		"textline":          "0fe1663245a3a510f241b27e645b52ae72f36efaa13dc89e9aa5c21d33e15308",
 		"toast":             "62579f3ac34fbb5bc0dad924e298a3154df882a0504bd30197ba90bff2f25bd4",
 		"vectorscope":       "2c2d10b7b1627ea9ca443d70d4b17cf0cdb17bf14040dab7a74e37f2b4b4d163",
 		"waveform":          "a2fe57565f781a52c1b6566e84acb0d20accc6ea59ec398440da3fd01392567b",
@@ -984,6 +988,8 @@ func sampleViews() []rasm.Widget {
 		text.New("Name", "Cube", text.Opt{}),
 		textarea.New("One\nTwo\nThree", textarea.Opt{}),
 		sampleTimeline(),
+		textline.New("Save"),
+		tooltip.New("Save changes\nCtrl+S"),
 		toast.New("Saved", toast.Opt{Duration: -1}),
 		toggle.New("Enabled", true, toggle.Opt{}),
 		tree.New([]*tree.Node{tree.Item("Scene", tree.NodeOpts{})}, tree.Opt{}),

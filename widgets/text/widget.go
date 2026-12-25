@@ -6,6 +6,8 @@ package text
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -16,7 +18,7 @@ import (
 // Text edits a single line with optional masking and live updates.
 type Text struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	Line
 }
 
@@ -31,7 +33,7 @@ type Line struct {
 // New creates a single-line text field.
 func New(label, value string, o Opt) *Text {
 	w := &Text{}
-	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
+	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
 	w.SetTooltip(o.Tooltip)
 	w.Configure(label, value, o.Opt, o.OnChange)
 

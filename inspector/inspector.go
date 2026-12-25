@@ -13,6 +13,8 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -869,7 +871,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	item := i.items[n]
 	prev := i.snapshots[n]
 	label := nodeLabel(n)
-	filterChanged := i.query != "" && (prev.desc != rasm.TooltipOf(n) || prev.label != label)
+	filterChanged := i.query != "" && (prev.desc != tooltip.Of(n) || prev.label != label)
 
 	if item == nil || prev.parent != n.Parent || filterChanged {
 		i.rebuild = true
@@ -941,7 +943,7 @@ func (i *Inspector) buildTreeRows(
 
 		snapshot := treeSnapshot{
 			parent:    n.Parent,
-			desc:      rasm.TooltipOf(n),
+			desc:      tooltip.Of(n),
 			collapsed: collapsed,
 			label:     nodeLabel(n),
 			name:      name(n),
@@ -1048,7 +1050,7 @@ func (i *Inspector) updateProperties() {
 	i.empty.SetVisible(n == nil)
 	i.detailsPane.SetVisible(n != nil)
 	i.undoButton.SetEnabled(len(i.undo) > 0 || len(i.pending.changes) > 0)
-	i.description.SetVisible(n != nil && rasm.TooltipOf(n) != "")
+	i.description.SetVisible(n != nil && tooltip.Of(n) != "")
 
 	for _, b := range []*rasm.Base{&i.enabled.Base, &i.shrink.Base, &i.grow.Base, &i.height.Base} {
 		b.SetEnabled(n != nil)
@@ -1074,7 +1076,7 @@ func (i *Inspector) updateProperties() {
 
 	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
-	setLabel(i.description, rasm.TooltipOf(n))
+	setLabel(i.description, tooltip.Of(n))
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 
 	nw, nh := n.CachedSize()

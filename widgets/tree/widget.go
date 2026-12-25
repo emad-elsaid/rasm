@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -22,7 +24,7 @@ import (
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	list.State
 	toggling *Node
 	data     treeData
@@ -77,7 +79,6 @@ func New(roots []*Node, o Opt) *Tree {
 	widget.Striped = true
 	rasm.InitBase(
 		widget,
-		&widget.Tooltip,
 		&widget.HoverIndex,
 		&widget.RowCount,
 		&widget.VerticalScroll,

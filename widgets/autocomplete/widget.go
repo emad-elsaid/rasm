@@ -25,7 +25,7 @@ type Autocomplete struct {
 // New creates an editor that requests suggestions as the active token changes.
 func New(value string, o Opt) *Autocomplete {
 	w := &Autocomplete{suggest: o.Suggest, onPick: o.OnPick}
-	rasm.InitBase(w, &w.Tooltip)
+	rasm.InitBase(w)
 	w.Init(value, textarea.Opt{
 		Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange, OnSubmit: o.OnSubmit,
 		SubmitMods: o.SubmitMods, OnPasteImage: o.OnPasteImage, OnDropFiles: o.OnDropFiles,

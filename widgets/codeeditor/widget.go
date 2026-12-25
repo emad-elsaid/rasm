@@ -35,7 +35,7 @@ type CodeEditor struct {
 // New creates a source editor with eight visible rows by default.
 func New(source string, o Opt) *CodeEditor {
 	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
-	rasm.InitBase(w, &w.Tooltip)
+	rasm.InitBase(w)
 	w.Init(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
 
 	w.hint = label.New("", label.Opt{CaptionOf: &w.Base})

@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -84,8 +85,8 @@ func TestFbPlacesHot(t *testing.T) {
 	s.Motion(n.X+u, n.Y+pad+u/2, 0)
 	s.Advance(time.Second)
 	s.Frame()
-	require.True(t, s.Ctx.TooltipVisible())
-	require.Less(t, rasm.TooltipRect(s.Ctx).Min.Y, n.Y+pad+2*u)
+	require.True(t, tooltip.Visible(s.Ctx))
+	require.Less(t, tooltip.Rect(s.Ctx).Min.Y, n.Y+pad+2*u)
 	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
 
 	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)

@@ -28,7 +28,6 @@ type gripAlpha *rasm.Base
 // New adds a left grip beside each visible child.
 func New(o Opt, children ...rasm.Widget) *Reorderable {
 	w := &Reorderable{onMove: o.OnMove}
-	rasm.InitBase(w, &w.Tooltip)
 	w.SetTooltip(o.Tooltip)
 
 	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}

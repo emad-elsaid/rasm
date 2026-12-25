@@ -5,6 +5,8 @@ package coretest_test
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
@@ -353,7 +355,7 @@ func TestBind(t *testing.T) {
 
 		require.Len(t, vf.Values(), 3)
 
-		require.Empty(t, rasm.TooltipOf(vf))
+		require.Empty(t, tooltip.Of(vf))
 
 		root := column.New(column.Opt{}, vf)
 		ctx := coretest.Bind(root)

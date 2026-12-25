@@ -6,6 +6,8 @@ package swatch
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
@@ -17,7 +19,7 @@ import (
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	caption *label.Label
 	rasm.LabelText
 	rasm.ColorField
@@ -29,7 +31,7 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n, &n.Tooltip, &n.LabelText, &n.ColorField)
+	rasm.InitBase(n, &n.LabelText, &n.ColorField)
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 

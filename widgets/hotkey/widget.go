@@ -6,6 +6,8 @@ package hotkey
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -15,7 +17,7 @@ import (
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	caption *label.Label
 	text.Field
 	capturing   bool
@@ -25,7 +27,7 @@ type Hotkey struct {
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
-	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.TextInput)
+	rasm.InitBase(w, &w.LabelText, &w.TextInput)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.SetTooltip(o.Tooltip)

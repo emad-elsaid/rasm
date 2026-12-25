@@ -186,7 +186,7 @@ func TestDrawText(t *testing.T) {
 			drawn, ell := fitWithEllipsis(rd, s, 5, false)
 			require.True(t, ell)
 			require.Equal(t, "…", drawn)
-			require.Equal(t, len(cluster), tipWrapLen(rd, s, 2))
+			require.Equal(t, len(cluster), rd.WrapLen(s, 2))
 		}
 	})
 

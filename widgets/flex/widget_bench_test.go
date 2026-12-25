@@ -7,11 +7,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 )
 
 func BenchmarkWidget(b *testing.B) {
-	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	content := func() *textline.TextLine { return textline.New("Scene") }
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New(Opt{}, content(), content())

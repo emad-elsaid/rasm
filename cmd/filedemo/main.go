@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/colors"
@@ -339,7 +341,7 @@ func checkInk(
 	pathNode := (*rasm.Base)(nil)
 
 	for _, k := range fb.Kids {
-		if rasm.Is[*text.Text](k) && rasm.TooltipOf(k) == "Directory path" {
+		if rasm.Is[*text.Text](k) && tooltip.Of(k) == "Directory path" {
 			pathNode = k
 		}
 	}

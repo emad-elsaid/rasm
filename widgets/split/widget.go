@@ -6,6 +6,8 @@ package split
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
@@ -15,7 +17,7 @@ import (
 // Split allocates a row between two weighted panes.
 type Split struct {
 	flex.Flex
-	rasm.Tooltip
+	tooltip.Support
 	resizable, dragging bool
 	initial, start      float32
 }
@@ -37,7 +39,6 @@ func New(left, right rasm.Widget, o Opt) *Split {
 		layout.GapUnits = 0.5
 	}
 
-	rasm.InitBase(w, &w.Tooltip)
 	w.SetTooltip(o.Tooltip)
 	w.Init(w, layout, []rasm.Widget{left, right})
 

@@ -2,12 +2,10 @@
 package rasm
 
 import (
-	"slices"
 	"strconv"
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
@@ -288,45 +286,6 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Press(20, 20, 0)
 		ctx.Motion(60, 20, 0) // drag: the drag cursor
 		require.Equal(t, input.CursorEW, set)
-	})
-
-	t.Run("TooltipTimer", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
-
-		ctx := NewContext(root)
-
-		ctx.WinW, ctx.WinH = 300, 200
-		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-
-		var (
-			scheduled time.Duration
-			fire      func()
-		)
-
-		ctx.SetHost(HostFuncs{CanSchedule_: true, AfterFunc: func(delay time.Duration, f func()) Timer {
-			scheduled = delay
-			fire = f
-
-			return nil
-		}})
-
-		type tooltipWidget struct {
-			Base
-			Tooltip
-		}
-
-		cls := &tooltipWidget{Meta: Metadata{Name: "tip", Flags: ClsInteractive}}
-		w := InitBase(cls, &cls.Tooltip)
-
-		cls.SetTooltip("a tooltip")
-
-		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
-		root.Add(w)
-
-		ctx.Motion(20, 20, 0)
-		require.Equal(t, tooltipDelay, scheduled)
-		fire()
-		require.True(t, ctx.TooltipVisible())
 	})
 }
 
@@ -728,79 +687,6 @@ func TestRawEvent(t *testing.T) {
 	require.Equal(t, 1, ctx.Rotate(30, 40, 15, input.Alt))
 	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
 	require.InDelta(t, 15.0, amount, 1e-6)
-}
-
-func TestContext_HideTooltip(t *testing.T) {
-	t.Run("HideHoveredOwner", func(t *testing.T) {
-		ctx, root := menuRig(t)
-		defer ctx.Free()
-
-		caption := newTestCaption("Hover")
-		caption.SetTooltip("Outside the owner's bounds")
-
-		node := &caption.Base
-
-		root.Add(node)
-
-		r := gpu.NewRaster(400, 300)
-		_, drawErr := ctx.Render(r, 400, 300, true)
-		require.NoError(t, drawErr)
-
-		ctx.Hover = node
-		ctx.TooltipTimeout()
-
-		_, drawErr = ctx.Render(r, 400, 300, false)
-		require.NoError(t, drawErr)
-		require.True(t, ctx.TooltipVisible())
-		node.SetVisible(false)
-
-		_, drawErr = ctx.Render(r, 400, 300, false)
-		require.NoError(t, drawErr)
-
-		full := gpu.NewRaster(400, 300)
-
-		_, drawErr = ctx.Render(full, 400, 300, true)
-		require.NoError(t, drawErr)
-		require.True(t, slices.Equal(full.Pixels(), r.Pixels()), "partial frame retained tooltip pixels")
-	})
-
-	ctx, root := menuRig(t)
-	caption := newTestCaption("Hover")
-	caption.SetTooltip("Tip")
-
-	node := &caption.Base
-
-	root.Add(node)
-
-	r := gpu.NewRaster(400, 300)
-	_, drawErr := ctx.Render(r, 400, 300, true)
-	require.NoError(t, drawErr)
-
-	ctx.PointerX, ctx.PointerY = node.X+5, node.Y+3
-	ctx.Hover = node
-	ctx.Grab = nil
-	ctx.TooltipTimeout()
-	require.True(t, ctx.TooltipVisible())
-	require.NotEmpty(t, ctx.Dirty)
-
-	rr := ctx.tip.rect
-	require.Positive(t, rr.Dx())
-	require.Positive(t, rr.Dy())
-
-	px, py := rr.Min.X+rr.Dx()/2, rr.Min.Y+rr.Dy()/2
-	before := pixel(r, px, py)
-
-	ctx.FullDirty = true
-	_, drawErr = ctx.Render(r, 400, 300, true)
-	require.NoError(t, drawErr)
-
-	after := pixel(r, px, py)
-	require.NotEqual(t, before, after, "the tooltip is drawn")
-
-	// hiding damages its rect again
-	ctx.Dirty = ctx.Dirty[:0]
-	require.Equal(t, 1, ctx.HideTooltip())
-	require.NotEmpty(t, ctx.Dirty)
 }
 
 type pointerProbe struct {

@@ -7,6 +7,8 @@ import (
 	"image"
 	"math"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
@@ -19,7 +21,7 @@ import (
 // List presents scrollable rows with optional selection marks.
 type List struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	State
 	rasm.ChoiceItems
 	rasm.ItemIndex
@@ -34,7 +36,6 @@ func New(items []string, value int, o Opt) *List {
 	widget.Init(model{widget})
 	rasm.InitBase(
 		widget,
-		&widget.Tooltip,
 		&widget.HoverIndex,
 		&widget.RowCount,
 		&widget.VerticalScroll,

@@ -9,6 +9,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 | Component | Go constructor | Purpose |
 |---|---|---|
+| [Text line](/components/textline) | `textline.New(text)` | Single line without padding |
+| [Tooltip](/components/tooltip) | `tooltip.New(text)` | Preview a hover hint |
 | [Label](/components/label) | `label.New(text, opt)` | Static text and optional icon |
 | [Badge](/components/badge) | `badge.New(text, opt)` | Compact status label |
 | [Button](/components/button) | `button.New(text, opt)` | Operator button |

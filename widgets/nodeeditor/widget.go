@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -23,7 +25,7 @@ import (
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	Items []string
 	data  nodeEdit
 }
@@ -31,7 +33,7 @@ type NodeEditor struct {
 // New builds the canvas and deletes selected nodes by default when OnDelete is nil.
 func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
-	rasm.InitBase(n, &n.Tooltip)
+	rasm.InitBase(n)
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 

@@ -7,6 +7,8 @@ import (
 	"image"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -97,7 +99,7 @@ func EditorRadius(rd *rasm.Renderer) float32 {
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 
 	editor string
 
@@ -116,7 +118,7 @@ type Area struct {
 // New builds an editor with an optional header and a main body. Use AddRegion for other regions.
 func New(editor string, body rasm.Widget, o Opt) *Area {
 	n := &Area{}
-	rasm.InitBase(n, &n.Tooltip)
+	rasm.InitBase(n)
 
 	n.editor = editor
 	o.Apply(n)

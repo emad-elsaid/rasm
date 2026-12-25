@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -48,7 +50,7 @@ const (
 // Filebrowser combines directory navigation, file selection and dialog controls.
 type Filebrowser struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 
 	state *dialog
 }
@@ -56,7 +58,7 @@ type Filebrowser struct {
 // New browses directory and submits the selected paths or an empty slice on cancellation.
 func New(directory string, o Opt) *Filebrowser {
 	widget := &Filebrowser{state: &dialog{Browser: filelist.New().Browser()}}
-	rasm.InitBase(widget, &widget.Tooltip)
+	rasm.InitBase(widget)
 
 	f := widget.state
 

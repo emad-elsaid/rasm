@@ -19,6 +19,8 @@ const componentSidebar = [
     text: 'Inputs',
     items: [
       { text: 'Label', link: '/components/label' },
+      { text: 'Text line', link: '/components/textline' },
+      { text: 'Tooltip', link: '/components/tooltip' },
       { text: 'Badge', link: '/components/badge' },
       { text: 'Button', link: '/components/button' },
       { text: 'Icon Button', link: '/components/icon-button' },

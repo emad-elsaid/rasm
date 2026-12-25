@@ -311,6 +311,43 @@ func (rd *Renderer) ListItem(key any, rect image.Rectangle, state int) [4]uint8 
 	return w.Text
 }
 
+// DrawMenuBackground paints a floating surface with the supplied palette and shadow.
+func (rd *Renderer) DrawMenuBackground(w *theme.WCol, rect image.Rectangle, corners int) {
+	wtb := rd.newWidgetBase()
+	radius := rd.WidgetRadius(w)
+	rd.ShadowRect(rect, radius)
+	roundBoxEdges(rd, &wtb, corners, rect, radius)
+
+	wtb.drawEmboss = false
+	rd.widgetbaseDraw(&wtb, w)
+}
+
+// WrapLen prefers line breaks and keeps whole graphemes together.
+func (rd *Renderer) WrapLen(s string, maxw float32) int {
+	if rd.TextWidth(s, false) <= maxw {
+		return len(s)
+	}
+
+	if rd.measureText == nil {
+		for end := range rd.TextLayout(s, false).Wrap(maxw) {
+			return end
+		}
+
+		return len(s)
+	}
+
+	end, brk := fitMeasured(rd, s, maxw, false)
+	if brk > 0 {
+		return brk
+	}
+
+	if end == 0 {
+		end, _ = text.StrCursorStepNextUTF8(s, 0)
+	}
+
+	return end
+}
+
 // WidgetMenuBack draws the themed menu background and shadow.
 func (rd *Renderer) WidgetMenuBack(rect image.Rectangle, corners int) {
 	w := rd.Theme.MenuBack
@@ -322,7 +359,7 @@ func (rd *Renderer) WidgetMenuBack(rect image.Rectangle, corners int) {
 	rect.Max.Y -= inset
 
 	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
-	rd.drawMenuBackground(&w, rect, corners)
+	rd.DrawMenuBackground(&w, rect, corners)
 }
 
 // RevealMenu draws a menu from its anchor edge and returns the visible content bounds.
@@ -352,14 +389,9 @@ func (rd *Renderer) RevealMenu(rect image.Rectangle, pl *PopupPlacement) image.R
 	w := rd.Theme.MenuBack
 
 	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
-	rd.drawMenuBackground(&w, rect, CnrAll)
+	rd.DrawMenuBackground(&w, rect, CnrAll)
 
 	return rect
-}
-
-// WidgetTooltipBack draws the themed tooltip background and shadow.
-func (rd *Renderer) WidgetTooltipBack(rect image.Rectangle) {
-	rd.drawMenuBackground(&rd.Theme.Tooltip, rect, CnrAll)
 }
 
 // ShadowRect draws a soft shadow using the theme's menu shadow settings.
@@ -997,16 +1029,6 @@ func (rd *Renderer) optionRect(rect image.Rectangle) (image.Rectangle, int) {
 	rect.Max.Y -= delta
 
 	return rect, rect.Max.X + int(float32(delta)*0.9)
-}
-
-func (rd *Renderer) drawMenuBackground(w *theme.WCol, rect image.Rectangle, corners int) {
-	wtb := rd.newWidgetBase()
-	radius := rd.WidgetRadius(w)
-	rd.ShadowRect(rect, radius)
-	roundBoxEdges(rd, &wtb, corners, rect, radius)
-
-	wtb.drawEmboss = false
-	rd.widgetbaseDraw(&wtb, w)
 }
 
 func (rd *Renderer) popupProgress(timing theme.Transition) float32 {

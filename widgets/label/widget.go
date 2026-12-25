@@ -7,6 +7,8 @@ import (
 	"image"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm"
@@ -34,7 +36,7 @@ type rotationCache map[rotKey]*rotEntry
 // Label displays text, an icon, or an image.
 type Label struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	rasm.TextLine
 	rasm.ImageData
 	rasm.TextTint
@@ -75,7 +77,7 @@ func New(text string, o Opt) *Label {
 
 // InitCaption initializes a zero-value label, optionally attaching it as a decorative child.
 func (w *Label) InitCaption(owner *rasm.Base) {
-	rasm.InitBase(w, &w.Tooltip, &w.ImageData, &w.Caption, &w.LeadingIcon, &w.TextTint)
+	rasm.InitBase(w, &w.ImageData, &w.Caption, &w.LeadingIcon, &w.TextTint)
 
 	if owner == nil {
 		return

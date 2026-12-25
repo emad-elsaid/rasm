@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/coretest"
 
 	"github.com/emad-elsaid/rasm"
@@ -25,10 +27,10 @@ func TestNew(t *testing.T) {
 
 		s.Motion(20, 10, 0)
 		s.Advance(time.Second)
-		require.True(t, s.Ctx.TooltipVisible())
+		require.True(t, tooltip.Visible(s.Ctx))
 		require.Nil(t, s.Ctx.HitAt(20, 10))
 		n.SetTooltip("")
-		require.False(t, s.Ctx.TooltipVisible())
+		require.False(t, tooltip.Visible(s.Ctx))
 	})
 }
 

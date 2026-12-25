@@ -6,6 +6,8 @@ package slider
 import (
 	"math"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -17,7 +19,7 @@ import (
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	caption, valueCaption *label.Label
 	number.Field
 }
@@ -26,7 +28,7 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.NumericRange)
+	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})

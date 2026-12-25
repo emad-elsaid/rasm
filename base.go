@@ -62,6 +62,12 @@ func (n *Base) Visible() bool {
 
 // SetLayoutVisible updates visibility during arrangement without scheduling a second layout.
 func (n *Base) SetLayoutVisible(on bool) {
+	if n.visible && !on {
+		if ctx := n.Ctx(); ctx != nil && ctx.hoverOwner.IsWithin(n) {
+			ctx.DismissHover()
+		}
+	}
+
 	n.visible = on
 }
 
@@ -87,8 +93,7 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 			ctx.EndEdit(true)
 		}
 
-		ctx.contextInput.forget(n)
-		ctx.Popups.forget(ctx, n)
+		ctx.forgetInput(n)
 	}
 }
 

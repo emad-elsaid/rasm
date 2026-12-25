@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -99,11 +101,11 @@ func TestSidetabs_Hit(t *testing.T) {
 			s.Advance(time.Second)
 			s.Frame()
 
-			require.True(t, s.Ctx.TooltipVisible())
+			require.True(t, tooltip.Visible(s.Ctx))
 			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
-			require.Equal(t, page.Title, rasm.TooltipOf(s.Ctx.Hover))
+			require.Equal(t, page.Title, tooltip.Of(s.Ctx.Hover))
 
-			tip := rasm.TooltipRect(s.Ctx)
+			tip := tooltip.Rect(s.Ctx)
 			require.GreaterOrEqual(t, tip.Min.Y, y+sideTabH(n))
 			require.Less(t, tip.Min.Y, y+2*sideTabH(n))
 

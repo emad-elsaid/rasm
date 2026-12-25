@@ -1273,7 +1273,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
 	top := max(y+int(7*rd.Scale()), screen.Y)
 	back := rasm.Pixels(left, top, int(width), int(height))
-	rd.WidgetTooltipBack(back)
+	rd.DrawMenuBackground(&rd.Theme.Tooltip, back, rasm.CnrAll)
 
 	line1 := rasm.Pixels(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))

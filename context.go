@@ -47,8 +47,8 @@ type Context struct {
 	A11yState     any // reader state owned by the accessibility package
 	cleanup       []func()
 	contextInput
-	Popups PopupStack
-	tip    tooltipState
+	Popups                 PopupStack
+	hoverOwner, hoverLayer *Base
 	contextAnimation
 	contextDamage
 	contextFrame
@@ -335,6 +335,7 @@ func (ctx *Context) Free() {
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
 
+	ctx.DismissHover()
 	ctx.Popups.CloseAll()
 
 	if ctx.Grab != nil {
@@ -766,11 +767,6 @@ func (ctx *Context) Rotate(x, y int, degrees float32, mods int) int {
 	})
 }
 
-// TooltipVisible reports whether a tooltip is showing.
-func (ctx *Context) TooltipVisible() bool {
-	return ctx.tip.shown
-}
-
 // EventsEnabled reports whether the context accepts events.
 func (ctx *Context) EventsEnabled() bool {
 	return ctx.handlers.Load() != nil
@@ -835,28 +831,37 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 	return ctx.viewport.deepest(ctx.Root, x, y)
 }
 
-// HideTooltip cancels a pending tooltip and returns one if a visible tooltip was hidden.
-func (ctx *Context) HideTooltip() int {
-	ctx.tip.serial++
-	if ctx.tip.shown {
-		ctx.tip.shown = false
-		ctx.tooltipDamage()
-
-		return 1
-	}
-
-	return 0
+// HoverLayer returns the current non-interactive overlay, including a pending one.
+func (ctx *Context) HoverLayer() *Base {
+	return ctx.hoverLayer
 }
 
-// TooltipTimeout shows the current hover description immediately for a headless host.
-func (ctx *Context) TooltipTimeout() {
-	if ctx.tip.shown {
+// DismissHover cancels the current hover overlay and reports a visible change.
+func (ctx *Context) DismissHover() int {
+	return ctx.dropHover(false)
+}
+
+// StartHover asks the innermost eligible widget for a passive overlay.
+func (ctx *Context) StartHover(immediate bool) {
+	if ctx.hoverLayer != nil || ctx.Grab != nil {
 		return
 	}
 
-	ctx.tip.node = tooltipTarget(ctx, ctx.PointerX, ctx.PointerY)
-	ctx.tip.x, ctx.tip.y = ctx.PointerX, ctx.PointerY
-	ctx.tip.show(ctx)
+	owner, provider := ctx.hoverTargetAt(ctx.Hover)
+	if owner == nil {
+		return
+	}
+
+	if layer := BaseOf(provider.HoverOverlay(owner, immediate)); layer != nil {
+		ctx.hoverOwner, ctx.hoverLayer = owner, layer
+	}
+}
+
+// HoverTarget resolves the current overlay owner after layout or hit testing changes.
+func (ctx *Context) HoverTarget() *Base {
+	owner, _ := ctx.hoverTargetAt(ctx.HitAt(ctx.PointerX, ctx.PointerY))
+
+	return owner
 }
 
 // BeginModal activates a detached tool on this context's root.
@@ -1618,14 +1623,22 @@ func (ctx *Context) flushImageDamage() {
 	ctx.pending = ctx.pending[:0]
 }
 
+func (ctx *Context) forgetInput(subtree *Base) {
+	if ctx.hoverOwner.IsWithin(subtree) {
+		ctx.DismissHover()
+	}
+
+	ctx.contextInput.forget(subtree)
+	ctx.Popups.forget(subtree)
+}
+
 // forget clears interaction state for a departing subtree.
 func (ctx *Context) forget(subtree *Base) {
 	if hooks := ctx.a11yHooks.Load(); hooks != nil {
 		hooks.Forget(ctx, subtree)
 	}
 
-	ctx.contextInput.forget(subtree)
-	ctx.Popups.forget(ctx, subtree)
+	ctx.forgetInput(subtree)
 	ctx.contextAnimation.forget(subtree)
 	ctx.History.forget(subtree)
 }
@@ -1972,7 +1985,7 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 		return 0
 	}
 
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	r := 0
 
@@ -2089,6 +2102,58 @@ func (ctx *Context) makeEvent(target *Base, x, y, mods int) input.Event {
 	return e
 }
 
+func (ctx *Context) dropHover(popup bool) int {
+	layer := ctx.hoverLayer
+	if layer == nil {
+		return 0
+	}
+
+	ctx.hoverOwner, ctx.hoverLayer = nil, nil
+
+	defer layer.Free()
+
+	if !layer.Visible() {
+		return 0
+	}
+
+	margin := layer.Reach
+	if popup {
+		margin = 0
+	}
+
+	ctx.damageGrown(NodeRect(layer), margin)
+
+	return 1
+}
+
+func (ctx *Context) hoverTargetAt(target *Base) (*Base, HoverProvider) {
+	var n *Base
+
+	if target == nil {
+		n = ctx.InspectAt(ctx.PointerX, ctx.PointerY)
+	} else if len(target.Kids) > 0 {
+		n = deepest(target, ctx.PointerX, ctx.PointerY)
+	}
+
+	for ; n != nil && n != target; n = n.Parent {
+		if n.Meta.Flags&ClsInteractive != 0 {
+			break
+		}
+
+		if provider, ok := n.Widget.(HoverProvider); ok && provider.HasHoverOverlay() {
+			return n, provider
+		}
+	}
+
+	if target != nil {
+		if provider, ok := target.Widget.(HoverProvider); ok && provider.HasHoverOverlay() {
+			return target, provider
+		}
+	}
+
+	return nil, nil
+}
+
 // setHover dispatches leave and enter events and requests redraws.
 func (ctx *Context) setHover(n *Base) {
 	if n == ctx.Hover {
@@ -2188,7 +2253,7 @@ func (ctx *Context) wrapPointer(x, y int) {
 
 func (ctx *Context) pickMotion(x, y, mods int) {
 	ctx.trackPointer(x, y, mods)
-	ctx.HideTooltip()
+	ctx.DismissHover()
 	ctx.setHover(ctx.hitAll(x, y))
 	ctx.updateCursor()
 }
@@ -2264,7 +2329,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 
 	ctx.trackPointer(x, y, mods)
 
-	changed := ctx.HideTooltip()
+	changed := ctx.DismissHover()
 	if ctx.regionScrollUpdateAlpha(ctx.PointerX, ctx.PointerY) != 0 {
 		changed = 1
 	}
@@ -2304,7 +2369,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		nodeEvent(under, EvMotion, mods, &e)
 	}
 
-	ctx.tip.arm(ctx, x, y)
+	ctx.StartHover(false)
 	ctx.updateCursor()
 
 	return changed
@@ -2480,7 +2545,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 }
 
 func (ctx *Context) beginPress(x, y, button int) {
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.PressX, ctx.PressY = x, y
@@ -2711,7 +2776,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		return r
 	}
 
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	if ctx.Modal != nil {
 		ctx.EndModal()
@@ -2770,7 +2835,7 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 
 func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.text.hide(ctx)
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	if result, ok := ctx.text.key(ctx, text, keysym, mods); ok {
 		return result
@@ -2918,7 +2983,7 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	target := ctx.wheelTarget(x, y)
 	start := wheelStart(target, x, y)
@@ -3220,7 +3285,9 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		DrawTree(p, rd)
 	}
 
-	drawTooltip(rd, ctx)
+	if ctx.hoverLayer != nil {
+		DrawTree(ctx.hoverLayer, rd)
+	}
 
 	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
 		tr.Overlay(rd)
@@ -3272,21 +3339,6 @@ func (ctx *Context) replacePalette(t theme.Theme) {
 	ctx.Theme = &t
 	ctx.style.palette = &t
 	ctx.MeasureReset()
-}
-
-// Opening a popup invalidates only the tooltip rectangle, excluding its shadow margin.
-func (ctx *Context) openPopupTooltip() {
-	ctx.tip.serial++
-	if ctx.tip.shown {
-		ctx.tip.shown = false
-		ctx.DirtyRect(ctx.tip.rect)
-	}
-}
-
-// tooltipDamage dirties the shown tooltip's rect with its shadow margin.
-func (ctx *Context) tooltipDamage() {
-	r := ctx.tip.rect
-	ctx.damageGrown(r.Inset(-12), 0)
 }
 
 func (ctx *Context) touchLeave() {

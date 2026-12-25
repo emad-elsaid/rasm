@@ -9,6 +9,8 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -28,9 +30,9 @@ func TestNew(t *testing.T) {
 	s.Motion(row.X+5, row.Y+5, 0)
 	s.Advance(time.Second)
 	require.Same(t, &w.Base, s.Ctx.Hover)
-	require.True(t, s.Ctx.TooltipVisible())
+	require.True(t, tooltip.Visible(s.Ctx))
 	row.SetTooltip("")
-	require.False(t, s.Ctx.TooltipVisible())
+	require.False(t, tooltip.Visible(s.Ctx))
 }
 
 func TestReorderable_Detach(t *testing.T) {

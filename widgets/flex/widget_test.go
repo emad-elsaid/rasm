@@ -9,12 +9,12 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/stretchr/testify/require"
 )
 
-func child() *label.Label {
-	c := label.New("A", label.Opt{})
+func child() *textline.TextLine {
+	c := textline.New("A")
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 
 	return c

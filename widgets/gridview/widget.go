@@ -7,6 +7,8 @@ import (
 	"image"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -18,7 +20,7 @@ import (
 type Gridview struct {
 	labels []*label.Label
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	rasm.HoverIndex
 	rasm.ChoiceItems
 	rasm.VerticalScroll
@@ -40,7 +42,6 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	widget := &Gridview{}
 	rasm.InitBase(
 		widget,
-		&widget.Tooltip,
 		&widget.HoverIndex,
 		&widget.ChoiceItems,
 		&widget.VerticalScroll,

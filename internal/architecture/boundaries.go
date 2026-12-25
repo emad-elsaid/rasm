@@ -80,11 +80,19 @@ func boundaries(p string) []string {
 func widgetBoundaries(p string) []string {
 	switch p {
 	case "widgets/column":
-		return []string{"", "widgets/flex"}
+		return []string{"", "widgets/flex", "widgets/tooltip"}
 	case "widgets/flex":
 		return []string{"", "anim"}
 	case "widgets/number":
-		return []string{"", "input", "internal/scalar", "internal/expr", "widgets/label", "widgets/text"}
+		return []string{
+			"",
+			"input",
+			"internal/scalar",
+			"internal/expr",
+			"widgets/label",
+			"widgets/text",
+			"widgets/tooltip",
+		}
 	case "widgets/filelist":
 		return []string{
 			"",

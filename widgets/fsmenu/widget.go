@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Fsmenu displays one category of file browser places.
@@ -142,7 +143,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 func fbPlacesHot(n *Fsmenu) int {
 	f, cat := n.Places()
 	for i, b := range n.Kids {
-		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == rasm.TooltipOf(b) {
+		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == tooltip.Of(b) {
 			return i
 		}
 	}

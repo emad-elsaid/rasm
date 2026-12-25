@@ -93,6 +93,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
@@ -882,6 +883,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 			button.New("Hover me", button.Opt{Tooltip: "A tooltip from button.Opt.Tooltip"}),
 			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: "Icons and text can be combined"}),
 			checkbox.New("Toggle me", false, checkbox.Opt{Tooltip: "Booleans take tooltips too"}),
+			tooltip.New("Save changes\nCtrl+S"),
 		),
 	)
 

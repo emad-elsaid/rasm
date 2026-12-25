@@ -45,7 +45,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.items = append(s.items, popup)
 
-	ctx.openPopupTooltip()
+	ctx.dropHover(true)
 
 	if ctx.WinW > 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
@@ -141,9 +141,7 @@ func (s *PopupStack) Owner(i int) *Base {
 	return nil
 }
 
-func (s *PopupStack) forget(ctx *Context, subtree *Base) {
-	ctx.tip.forget(ctx, subtree)
-
+func (s *PopupStack) forget(subtree *Base) {
 	for i, popup := range s.items {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
 			var after *Base

@@ -8,12 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Button fires a click on release inside its bounds or on Enter.
 type Button struct {
 	rasm.Base
-	rasm.Tooltip
+	tooltip.Support
 	caption label.Label
 	rasm.ImageData
 	rasm.LabelText
@@ -28,7 +29,7 @@ type Button struct {
 // New runs OnClick when released over the button.
 func New(text string, o Opt) *Button {
 	n := &Button{passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.Tooltip, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
+	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
 
 	n.caption.InitCaption(&n.Base)
 	o.Apply(n)
