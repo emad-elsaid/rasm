@@ -9,6 +9,7 @@ import (
 // Opt configures the split ratio and layout.
 type Opt struct {
 	rasm.Opt
+	Tooltip   string
 	Align     bool
 	Spacing   *int
 	Padding   int

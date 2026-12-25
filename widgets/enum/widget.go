@@ -17,6 +17,7 @@ import (
 type Enum struct {
 	labels []*label.Label
 	rasm.Base
+	rasm.Tooltip
 	menu.Choice
 	rasm.HoverIndex
 	Vertical bool
@@ -25,7 +26,8 @@ type Enum struct {
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{}
-	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
+	rasm.InitBase(n, &n.Tooltip, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
+	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
 	if opt.Vertical {

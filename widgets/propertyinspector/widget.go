@@ -93,7 +93,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			},
 		})
 		r.key = decorator.New(f.Keyed, decorator.Opt{
-			Desc: "Toggle keyframe",
+			Tooltip: "Toggle keyframe",
 			OnChange: func(on bool) {
 				f.Keyed = on
 

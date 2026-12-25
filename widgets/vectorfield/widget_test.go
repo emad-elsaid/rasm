@@ -22,6 +22,9 @@ func TestNew(t *testing.T) {
 
 	title := w.Kids[0]
 	x, y := w.fields[0], w.fields[1]
+	w.SetTooltip("Position")
+	require.Equal(t, "Position", x.TooltipText())
+	require.Equal(t, "Position", y.TooltipText())
 	require.Equal(t, 2, x.Y-title.Y-title.H)
 	require.Equal(t, x.Y+x.H, y.Y)
 

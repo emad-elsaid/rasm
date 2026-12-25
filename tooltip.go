@@ -9,7 +9,45 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
-type tooltip struct {
+// Tooltip gives an opt-in widget hover text and an accessible description.
+type Tooltip struct {
+	component
+	text string
+}
+
+// TooltipText returns the current hover text.
+func (t *Tooltip) TooltipText() string {
+	return t.text
+}
+
+// SetTooltip updates the hover text. An empty string dismisses the tooltip.
+func (t *Tooltip) SetTooltip(s string) {
+	if t.text == s {
+		return
+	}
+
+	t.text = s
+
+	ctx := t.owner.Ctx()
+
+	if ctx == nil || ctx.tip.node != t.owner || !ctx.tip.shown {
+		return
+	}
+
+	ctx.HideTooltip()
+	ctx.tip.show(ctx)
+}
+
+// TooltipOf returns the widget's hover text or an empty string if unsupported.
+func TooltipOf(w Widget) string {
+	if t, ok := BaseOf(w).owner().(interface{ TooltipText() string }); ok {
+		return t.TooltipText()
+	}
+
+	return ""
+}
+
+type tooltipState struct {
 	content *overlayLines
 	node    *Base
 	x, y    int
@@ -18,20 +56,49 @@ type tooltip struct {
 	rect    image.Rectangle
 }
 
-func (t *tooltip) forget(ctx *Context, subtree *Base) {
+func (t *tooltipState) forget(ctx *Context, subtree *Base) {
 	if t.node != nil && t.node.IsWithin(subtree) {
 		if t.shown && t.rect.Dx() > 0 && t.rect.Dy() > 0 {
 			ctx.tooltipDamage()
 		}
 
-		*t = tooltip{serial: t.serial + 1}
+		*t = tooltipState{serial: t.serial + 1}
 	}
 }
 
-func (t *tooltip) arm(ctx *Context, target *Base, x, y int) {
+func tooltipTarget(ctx *Context, x, y int) *Base {
+	target := ctx.Hover
+
+	var n *Base
+
+	if target == nil {
+		n = ctx.InspectAt(x, y)
+	} else if len(target.Kids) > 0 {
+		n = deepest(target, x, y)
+	}
+
+	for ; n != nil && n != target; n = n.Parent {
+		if n.Meta.Flags&ClsInteractive != 0 {
+			break
+		}
+
+		if TooltipOf(n) != "" {
+			return n
+		}
+	}
+
+	return target
+}
+
+func (t *tooltipState) arm(ctx *Context, x, y int) {
 	t.serial++
 
-	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
+	if !ctx.Host.CanSchedule() {
+		return
+	}
+
+	target := tooltipTarget(ctx, x, y)
+	if TooltipOf(target) == "" {
 		return
 	}
 
@@ -40,14 +107,14 @@ func (t *tooltip) arm(ctx *Context, target *Base, x, y int) {
 	serial := t.serial
 
 	ctx.Host.After(tooltipDelay, func() {
-		if serial == t.serial && ctx.Hover == target {
+		if serial == t.serial && tooltipTarget(ctx, x, y) == target {
 			t.show(ctx)
 		}
 	})
 }
 
-func (t *tooltip) show(ctx *Context) {
-	if ctx.Grab != nil || t.shown || t.node == nil || t.node.Desc == "" {
+func (t *tooltipState) show(ctx *Context) {
+	if ctx.Grab != nil || t.shown || TooltipOf(t.node) == "" {
 		return
 	}
 
@@ -98,14 +165,6 @@ func TooltipRect(ctx *Context) image.Rectangle {
 	return r
 }
 
-func (t *tooltip) description() string {
-	if t.node == nil {
-		return ""
-	}
-
-	return t.node.Desc
-}
-
 // tipWrapLen prefers line breaks and keeps whole graphemes together.
 func tipWrapLen(rd *Renderer, s string, maxw float32) int {
 	if rd.TextWidth(s, false) <= maxw {
@@ -153,7 +212,7 @@ func tooltipText(rd *Renderer, ctx *Context, r *image.Rectangle) (width, height 
 
 	content := ctx.tip.content
 	index := 0
-	s := ctx.tip.description()
+	s := TooltipOf(ctx.tip.node)
 	direction := rd.TextDirection
 
 	defer func() { rd.TextDirection = direction }()
@@ -210,7 +269,7 @@ func tooltipText(rd *Renderer, ctx *Context, r *image.Rectangle) (width, height 
 }
 
 func drawTooltip(rd *Renderer, ctx *Context) {
-	if !ctx.tip.shown || ctx.tip.node == nil || ctx.tip.node.Desc == "" {
+	if !ctx.tip.shown || TooltipOf(ctx.tip.node) == "" {
 		return
 	}
 

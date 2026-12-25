@@ -48,6 +48,7 @@ const (
 // Filebrowser combines directory navigation, file selection and dialog controls.
 type Filebrowser struct {
 	rasm.Base
+	rasm.Tooltip
 
 	state *dialog
 }
@@ -55,7 +56,7 @@ type Filebrowser struct {
 // New browses directory and submits the selected paths or an empty slice on cancellation.
 func New(directory string, o Opt) *Filebrowser {
 	widget := &Filebrowser{state: &dialog{Browser: filelist.New().Browser()}}
-	rasm.InitBase(widget)
+	rasm.InitBase(widget, &widget.Tooltip)
 
 	f := widget.state
 
@@ -72,6 +73,7 @@ func New(directory string, o Opt) *Filebrowser {
 	f.Navigate(".", false)
 
 	o.Apply(widget)
+	widget.SetTooltip(o.Tooltip)
 	widget.SetMode(o.Mode)
 
 	if o.Multiple {
@@ -136,7 +138,8 @@ func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.
 		b.Icon = icon
 	}
 
-	b.Desc = tip
+	b.SetTooltip(tip)
+
 	b.OnClick = cb
 
 	return b
@@ -150,7 +153,8 @@ func fbBuildHeader(f *dialog) {
 	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", f.CreateFolder)
 
 	f.Path = text.New("", "", text.Opt{})
-	f.Path.Desc = "Directory path"
+	f.Path.SetTooltip("Directory path")
+
 	f.Path.OnChange = func() { f.Navigate(f.Path.Text, true) }
 	f.Self.BaseWidget().Add(f.Path)
 
@@ -160,7 +164,8 @@ func fbBuildHeader(f *dialog) {
 	f.Self.BaseWidget().Add(f.SearchF)
 
 	f.BHidden = toggle.New("", false, toggle.Opt{})
-	f.BHidden.Desc = "Show hidden dot files (Ctrl+H)"
+	f.BHidden.SetTooltip("Show hidden dot files (Ctrl+H)")
+
 	f.BHidden.OnChange = func() {
 		f.Hidden = f.BHidden.Value != 0
 		f.FilterSort()
@@ -188,7 +193,8 @@ func fbBuildSide(f *dialog) {
 
 func fbBuildExec(f *dialog) {
 	f.Fname = text.New("", "", text.Opt{})
-	f.Fname.Desc = "File name"
+	f.Fname.SetTooltip("File name")
+
 	f.Fname.OnChange = func() {
 		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {

@@ -321,12 +321,12 @@ func TestAttach(t *testing.T) {
 		i.Refresh()
 		require.Same(t, root, i.items[ctx.Root])
 
-		b.Desc = "missing"
+		b.SetTooltip("missing")
 
 		i.Refresh()
 		require.Equal(t, 2, tree.RowCount(i.tree))
 
-		b.Desc = ""
+		b.SetTooltip("")
 
 		i.Refresh()
 		require.Zero(t, tree.RowCount(i.tree))

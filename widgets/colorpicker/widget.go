@@ -282,7 +282,7 @@ func (p *ColorPicker) addFields() {
 
 	p.Hex.OnChange = p.hexChanged
 
-	p.Dropper = button.New("", button.Opt{Icon: icons.Eyedropper(), Desc: "Sample a color from the window"})
+	p.Dropper = button.New("", button.Opt{Icon: icons.Eyedropper(), Tooltip: "Sample a color from the window"})
 	p.Add(p.Dropper)
 
 	p.Dropper.OnClick = p.sample

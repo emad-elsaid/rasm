@@ -93,7 +93,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 	file.Text = "File"
 
-	file.Desc = "Open the File menu\nCtrl+O"
+	file.SetTooltip("Open the File menu\nCtrl+O")
 	file.SetMenuItems([]menu.Item{
 		{Text: "New", Shortcut: "Ctrl+N"},
 		{Text: "Open...", Shortcut: "Ctrl+O"},

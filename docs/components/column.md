@@ -7,6 +7,7 @@ accepts `column.Opt`.
 
 | Attribute | Type | Description |
 |---|---|---|
+| `Tooltip` | `string` | Text to show on hover. |
 | `column.New` | `column.Opt, ...rasm.Widget` | Column with options. |
 | `column.Opt.Opt` | `Opt` | Shared component options. |
 | `column.Opt.Items` | `[]flex.Item` | Layout rules in child order. |

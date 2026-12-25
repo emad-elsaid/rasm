@@ -11,7 +11,7 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Draw the button without a raised edge. |
 | `OnClick` | `func()` | Run this function when the user activates the button. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 
@@ -19,7 +19,7 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 
 ### Run action
 
-Adds a play icon to a standard button.
+Hover over **Run** to see its tooltip. Use `node.SetTooltip("Run again")` to change the text or `node.SetTooltip("")` to remove it.
 
 ::: example button
 :::

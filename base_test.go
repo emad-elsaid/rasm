@@ -144,11 +144,12 @@ func newTestRow() *rowFixture {
 type captionFixture struct {
 	Base
 	Caption
+	Tooltip
 }
 
 func newTestCaption(text string) *captionFixture {
 	w := &captionFixture{}
-	InitBase(w, &w.Caption)
+	InitBase(w, &w.Caption, &w.Tooltip)
 	w.SetText(text)
 
 	return w

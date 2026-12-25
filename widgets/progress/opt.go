@@ -9,5 +9,6 @@ import (
 // Opt configures Progress.
 type Opt struct {
 	rasm.Opt
-	Text string
+	Tooltip string
+	Text    string
 }

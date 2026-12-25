@@ -43,7 +43,7 @@ func New(message string, o Opt) *Toast {
 	}
 
 	w.closeButton = button.New("", button.Opt{
-		Desc: "Dismiss notification", Disabled: o.Disabled,
+		Tooltip: "Dismiss notification", Disabled: o.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 

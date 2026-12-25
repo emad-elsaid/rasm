@@ -16,7 +16,7 @@ To link [color controls](/components/hsv-control), pass the same `hsvcontrol.Pic
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(rasm.Color)` | Called when the color changes. |
-| `Desc` | `string` | Shared tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

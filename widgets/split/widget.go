@@ -15,6 +15,7 @@ import (
 // Split allocates a row between two weighted panes.
 type Split struct {
 	flex.Flex
+	rasm.Tooltip
 	resizable, dragging bool
 	initial, start      float32
 }
@@ -36,6 +37,8 @@ func New(left, right rasm.Widget, o Opt) *Split {
 		layout.GapUnits = 0.5
 	}
 
+	rasm.InitBase(w, &w.Tooltip)
+	w.SetTooltip(o.Tooltip)
 	w.Init(w, layout, []rasm.Widget{left, right})
 
 	w.Padding = o.Padding

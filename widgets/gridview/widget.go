@@ -18,6 +18,7 @@ import (
 type Gridview struct {
 	labels []*label.Label
 	rasm.Base
+	rasm.Tooltip
 	rasm.HoverIndex
 	rasm.ChoiceItems
 	rasm.VerticalScroll
@@ -39,6 +40,7 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	widget := &Gridview{}
 	rasm.InitBase(
 		widget,
+		&widget.Tooltip,
 		&widget.HoverIndex,
 		&widget.ChoiceItems,
 		&widget.VerticalScroll,
@@ -47,6 +49,7 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	)
 
 	o.Apply(widget)
+	widget.SetTooltip(o.Tooltip)
 
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {

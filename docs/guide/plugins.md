@@ -167,6 +167,11 @@ pixel without editing `rasm`.
 
 ## Shared options and motion
 
+To support tooltips, embed `rasm.Tooltip` in the widget and pass `&w.Tooltip`
+to `rasm.InitBase`. Add a `Tooltip string` field to the widget's `Opt` and
+call `w.SetTooltip(o.Tooltip)` in the constructor. Call `rasm.TooltipOf(w)`
+to read the text from any widget.
+
 Call `rasm.Opt.Apply(n)` to apply shared fields. To animate a numeric value,
 pass its setter to `anim.Setter` and play the animation on `n.AnimationPlayer()`.
 

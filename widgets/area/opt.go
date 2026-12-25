@@ -9,5 +9,6 @@ import (
 // Opt configures the optional header and common widget properties.
 type Opt struct {
 	rasm.Opt
-	Header []rasm.Widget // nil: no header region
+	Tooltip string
+	Header  []rasm.Widget // nil: no header region
 }

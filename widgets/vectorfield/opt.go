@@ -9,6 +9,7 @@ import (
 // Opt configures linked number fields.
 type Opt struct {
 	rasm.Opt
+	Tooltip   string // Hover text for each axis.
 	Axes      string // per-field labels; "" uses "XYZW"
 	Min, Max  *float64
 	Step      *float64

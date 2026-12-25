@@ -11,6 +11,7 @@ import (
 // Meter displays a bounded value and tracks low, high and optimum marks.
 type Meter struct {
 	rasm.Base
+	rasm.Tooltip
 	rasm.ValueRange
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
@@ -19,11 +20,12 @@ type Meter struct {
 // New creates a progress bar with HTML's low/high/optimum gauge.
 func New(value float64, o Opt) *Meter {
 	n := &Meter{}
-	rasm.InitBase(n, &n.ValueRange)
+	rasm.InitBase(n, &n.Tooltip, &n.ValueRange)
 
 	n.Vmin, n.Vmax = 0, 1
 	n.HasMin, n.HasMax = true, true
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Min != nil {
 		n.SetMin(*o.Min)

@@ -41,7 +41,7 @@ func New(tags []string, o Opt) *TagInput {
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 
 	add := button.New("", button.Opt{
-		Desc: "Add tag", Disabled: o.Disabled,
+		Tooltip: "Add tag", Disabled: o.Disabled,
 		Icon: icons.Add(), OnClick: w.submit,
 	})
 	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
@@ -103,7 +103,7 @@ func (w *TagInput) AddTag(tag string) bool {
 	}
 
 	chip := button.New(tag, button.Opt{
-		Desc: "Remove " + tag, Disabled: !w.Enabled(),
+		Tooltip: "Remove " + tag, Disabled: !w.Enabled(),
 		Icon: icons.X(), OnClick: func() {
 			if w.Enabled() {
 				w.RemoveTag(tag)

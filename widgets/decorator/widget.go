@@ -13,13 +13,15 @@ import (
 // Decorator uses a keyframe icon as a boolean checkbox.
 type Decorator struct {
 	rasm.Base
+	rasm.Tooltip
 	checkbox.Boolean
 }
 
 // New creates a keyframe dot.
 func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
-	rasm.InitBase(n, &n.Scalar)
+	rasm.InitBase(n, &n.Tooltip, &n.Scalar)
+	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 
 	return n

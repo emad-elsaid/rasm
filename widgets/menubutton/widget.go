@@ -13,6 +13,7 @@ import (
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
 	rasm.Base
+	rasm.Tooltip
 	caption *label.Label
 	rasm.Caption
 	rasm.LeadingIcon
@@ -24,10 +25,11 @@ type Menubutton struct {
 // New is a header pulldown (File, Edit, ...).
 func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	button := &Menubutton{}
-	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
+	rasm.InitBase(button, &button.Tooltip, &button.Caption, &button.LeadingIcon)
 
 	button.caption = label.New("", label.Opt{CaptionOf: &button.Base})
 	opt.Apply(button)
+	button.SetTooltip(opt.Tooltip)
 	button.SetText(text)
 
 	if !opt.Icon.IsZero() {

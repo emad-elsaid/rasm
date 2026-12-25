@@ -10,6 +10,7 @@ import (
 // Opt configures Checkbox, Toggle and Decorator.
 type Opt struct {
 	rasm.Opt
+	Tooltip  string
 	Icon     icons.Icon // Toggle
 	IconOn   icons.Icon // Toggle's icon while on
 	Flat     bool       // Toggle without emboss

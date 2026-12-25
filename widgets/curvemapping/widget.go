@@ -76,7 +76,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	}
 
 	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack(), Desc: "Reset the curve",
+		Icon: icons.LoopBack(), Tooltip: "Reset the curve",
 	})
 	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, first, reset)
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}

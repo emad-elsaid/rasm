@@ -42,7 +42,6 @@ type Base struct {
 	visible, enabled            bool
 	events, arrange, configured bool
 
-	Desc           string
 	CursorOverride int
 	FontScale      float32
 	HeightUnits    float32
@@ -588,13 +587,6 @@ func (n *Base) MoveHandlers(from Widget) {
 
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
-}
-
-// SetDescription supplies the text shown in the widget's tooltip.
-func (n *Base) SetDescription(s string) {
-	n.Stale()
-
-	n.Desc = s
 }
 
 // SetHeight sets the requested height in widget units.

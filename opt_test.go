@@ -117,11 +117,11 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("LabelAndTextMapping", func(t *testing.T) {
 		col := rasm.Color{1, 0.5, 0.25, 1}
 		n := label.New("Hi", label.Opt{
-			Desc:  "d",
-			Icon:  icons.Checkmark(),
-			Align: rasm.AlignCenter,
-			Color: &col,
-			Bold:  true,
+			Tooltip: "d",
+			Icon:    icons.Checkmark(),
+			Align:   rasm.AlignCenter,
+			Color:   &col,
+			Bold:    true,
 		})
 		require.Equal(t, "label", n.Type())
 		require.Equal(t, "Hi", n.Text)
@@ -131,7 +131,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 		require.NotZero(t, n.Bold)
-		require.Equal(t, "d", n.Desc)
+		require.Equal(t, "d", n.TooltipText())
 		require.Zero(t, label.New("x", label.Opt{}).Align)
 
 		tf := text.New("Name", "Cube", text.Opt{
@@ -205,7 +205,7 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("", label.Opt{}).BaseWidget(), label.New("", label.Opt{}).BaseWidget()
 		col := column.New(column.Opt{
-			Desc: "tip", Disabled: true, Hidden: true,
+			Tooltip: "tip", Disabled: true, Hidden: true,
 			Align:   true,
 			Spacing: new(6),
 			Padding: 4,
@@ -213,7 +213,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, "column", col.Type())
 		require.Len(t, col.Kids, 2)
 		require.Same(t, a, col.Kids[0])
-		require.Equal(t, "tip", col.Desc)
+		require.Equal(t, "tip", col.TooltipText())
 
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())

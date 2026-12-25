@@ -48,7 +48,7 @@ type Context struct {
 	cleanup       []func()
 	contextInput
 	Popups PopupStack
-	tip    tooltip
+	tip    tooltipState
 	contextAnimation
 	contextDamage
 	contextFrame
@@ -854,7 +854,8 @@ func (ctx *Context) TooltipTimeout() {
 		return
 	}
 
-	ctx.tip.node, ctx.tip.x, ctx.tip.y = ctx.Hover, ctx.PointerX, ctx.PointerY
+	ctx.tip.node = tooltipTarget(ctx, ctx.PointerX, ctx.PointerY)
+	ctx.tip.x, ctx.tip.y = ctx.PointerX, ctx.PointerY
 	ctx.tip.show(ctx)
 }
 
@@ -2303,7 +2304,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		nodeEvent(under, EvMotion, mods, &e)
 	}
 
-	ctx.tip.arm(ctx, under, x, y)
+	ctx.tip.arm(ctx, x, y)
 	ctx.updateCursor()
 
 	return changed

@@ -161,13 +161,13 @@ func TestNew(t *testing.T) {
 		fb.Execute()
 		s.Frame()
 		require.Len(t, recent.Kids, 2)
-		require.Equal(t, other, filepath.Clean(recent.Kids[0].Desc))
+		require.Equal(t, other, filepath.Clean(rasm.TooltipOf(recent.Kids[0])))
 
 		fb.SetDir(dir)
 		fb.Execute()
 		s.Frame()
 		require.Len(t, recent.Kids, 2)
-		require.Equal(t, dir, filepath.Clean(recent.Kids[0].Desc))
+		require.Equal(t, dir, filepath.Clean(rasm.TooltipOf(recent.Kids[0])))
 	})
 
 	t.Run("Bookmark navigation and deletion", func(t *testing.T) {

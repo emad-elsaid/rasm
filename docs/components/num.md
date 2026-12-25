@@ -15,7 +15,7 @@ Use `number.New` for both integer and floating-point fields. Set `Integer` to en
 | `Default` | `*float64` | Value restored by reset. |
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

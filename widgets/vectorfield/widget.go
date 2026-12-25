@@ -47,7 +47,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 		}
 
 		field := number.New(name, v, number.Opt{
-			Opt: o.Opt, Min: o.Min, Max: o.Max, Step: o.Step,
+			Opt: o.Opt, Tooltip: o.Tooltip, Min: o.Min, Max: o.Max, Step: o.Step,
 			Precision: o.Precision, Integer: o.Integer, Default: o.Default,
 			Suffix: o.Suffix,
 		})
@@ -72,6 +72,13 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w.Add(block)
 
 	return w
+}
+
+// SetTooltip updates the hover text on every axis.
+func (w *VectorField) SetTooltip(text string) {
+	for _, field := range w.fields {
+		field.SetTooltip(text)
+	}
 }
 
 // Measure returns the preferred size of the controls.

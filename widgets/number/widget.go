@@ -21,6 +21,7 @@ import (
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
+	rasm.Tooltip
 	caption, valueCaption *label.Label
 	Field
 	rasm.HoverIndex
@@ -63,7 +64,8 @@ type dragField struct {
 // New creates a scrubbable field with integer or floating-point steps.
 func New(title string, value float64, o Opt) *Number {
 	w := &Number{}
-	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

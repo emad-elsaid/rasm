@@ -55,7 +55,7 @@ func (w *Breadcrumb) SetPath(path []string) {
 		}
 
 		w.Add(button.New(name, button.Opt{
-			Desc: "Go to " + name, Disabled: !w.Enabled(), Flat: true,
+			Tooltip: "Go to " + name, Disabled: !w.Enabled(), Flat: true,
 			OnClick: func() {
 				if w.Enabled() && w.onNavigate != nil {
 					w.onNavigate(i)

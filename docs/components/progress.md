@@ -8,7 +8,7 @@ A determinate progress bar. The drawing clamps its value to 0..1.
 | --- | --- | --- |
 | `value` | `float64` | Progress fraction. |
 | `Text` | `string` | Optional text drawn inside the bar. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

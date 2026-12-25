@@ -345,8 +345,9 @@ func TestBase_BaseWidget(t *testing.T) {
 			"SetSpacing", "SetAlign", "SetIcon",
 			"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize",
 		},
-		"canvas": {"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize"},
-		"flex":   {"FlexLayout"},
+		"canvas":    {"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize"},
+		"flex":      {"FlexLayout"},
+		"separator": {"SetTooltip", "TooltipText"},
 	}
 	kernel := load(t, ".").Scope()
 

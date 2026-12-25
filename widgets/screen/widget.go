@@ -1037,7 +1037,7 @@ func moveArea(tpl, dst *area.Area) {
 
 	dst.SetEditor(tpl.Editor())
 
-	dst.Desc = tpl.Desc
+	dst.SetTooltip(tpl.TooltipText())
 
 	dst.SetVisible(tpl.Visible())
 	dst.SetEnabled(tpl.Enabled())

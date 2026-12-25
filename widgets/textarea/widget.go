@@ -61,6 +61,7 @@ type textareaData struct {
 // Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
 type Textarea struct {
 	rasm.Base
+	rasm.Tooltip
 	rasm.ChangeHook
 
 	textareaData
@@ -83,7 +84,7 @@ var (
 // New creates a multiline text field with eight rows by default.
 func New(value string, o Opt) *Textarea {
 	n := &Textarea{}
-	rasm.InitBase(n)
+	rasm.InitBase(n, &n.Tooltip)
 	n.Init(value, o)
 
 	return n
@@ -97,6 +98,7 @@ func (n *Textarea) Init(value string, o Opt) {
 	n.anchor = -1
 	taReindex(rasm.RendererOf(n), n)
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)

@@ -7,6 +7,8 @@ drag or release outside the rows to keep the original order.
 `Move(from, to)` and grip drops use zero-based indices in `Kids`, including
 hidden children. `OnMove` runs once after the order changes.
 
+Set `Tooltip` to show a hint when the pointer rests on a grip.
+
 ::: example reorderable
 :::
 

@@ -17,6 +17,7 @@ import (
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
+	rasm.Tooltip
 	caption, valueCaption *label.Label
 	number.Field
 }
@@ -25,7 +26,8 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
+	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.NumericRange)
+	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

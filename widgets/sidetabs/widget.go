@@ -75,7 +75,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	for i, p := range pages {
 		b := button.New("", button.Opt{
-			Icon: p.Icon, Desc: p.Title, Flat: true,
+			Icon: p.Icon, Tooltip: p.Title, Flat: true,
 			OnClick: func() { w.SelectTab(i) },
 		})
 		w.Add(b)
@@ -204,7 +204,8 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	for i, child := range n.buttons {
 		b := rasm.As[*button.Button](child)
 
-		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
+		b.Icon = n.ItemIcon(i)
+		b.SetTooltip(n.ItemText(i))
 	}
 
 	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)

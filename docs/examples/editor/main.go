@@ -141,7 +141,7 @@ func (e *editor) warn(msg string, quit bool) {
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{
 		Icon: icon, Flat: true,
-		Desc: desc, OnClick: click,
+		Tooltip: desc, OnClick: click,
 	})
 }
 

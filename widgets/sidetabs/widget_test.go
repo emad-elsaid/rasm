@@ -101,7 +101,7 @@ func TestSidetabs_Hit(t *testing.T) {
 
 			require.True(t, s.Ctx.TooltipVisible())
 			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
-			require.Equal(t, page.Title, s.Ctx.Hover.Desc)
+			require.Equal(t, page.Title, rasm.TooltipOf(s.Ctx.Hover))
 
 			tip := rasm.TooltipRect(s.Ctx)
 			require.GreaterOrEqual(t, tip.Min.Y, y+sideTabH(n))

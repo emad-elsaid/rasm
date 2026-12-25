@@ -24,7 +24,7 @@ func main() {
 func alternate() {
 	// #region checkbox-alternate
 	node := checkbox.New("Enable shadows", false, checkbox.Opt{
-		Desc: "Use soft shadows",
+		Tooltip: "Use soft shadows",
 	})
 	// #endregion checkbox-alternate
 	example.Show("checkbox", 440, 100, node)

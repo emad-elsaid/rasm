@@ -19,6 +19,7 @@ import (
 // List presents scrollable rows with optional selection marks.
 type List struct {
 	rasm.Base
+	rasm.Tooltip
 	State
 	rasm.ChoiceItems
 	rasm.ItemIndex
@@ -33,6 +34,7 @@ func New(items []string, value int, o Opt) *List {
 	widget.Init(model{widget})
 	rasm.InitBase(
 		widget,
+		&widget.Tooltip,
 		&widget.HoverIndex,
 		&widget.RowCount,
 		&widget.VerticalScroll,
@@ -42,6 +44,7 @@ func New(items []string, value int, o Opt) *List {
 	)
 
 	o.Apply(widget)
+	widget.SetTooltip(o.Tooltip)
 
 	rows := o.Rows
 	if rows <= 0 {

@@ -13,7 +13,7 @@ A menu button for choosing one item from a list.
 | `Icons` | `[]icons.Icon` | Optional icons in the same order as `items`. Use `icons.Icon{}` to omit an item's icon. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
-| `Desc` | `string` | Shared tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

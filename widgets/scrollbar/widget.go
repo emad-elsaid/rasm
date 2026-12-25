@@ -14,6 +14,7 @@ import (
 // Scrollbar controls a fractional range along a horizontal or vertical track.
 type Scrollbar struct {
 	rasm.Base
+	rasm.Tooltip
 	rasm.Scalar
 
 	rasm.FactorValue
@@ -24,11 +25,12 @@ type Scrollbar struct {
 // New creates a standalone scrollbar with a fractional range.
 func New(o Opt) *Scrollbar {
 	n := &Scrollbar{}
-	rasm.InitBase(n, &n.Scalar, &n.FactorValue)
+	rasm.InitBase(n, &n.Tooltip, &n.Scalar, &n.FactorValue)
 
 	n.Vertical = true
 	n.Factor = 1
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Horizontal {
 		n.SetVertical(false)

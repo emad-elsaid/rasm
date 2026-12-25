@@ -12,6 +12,7 @@ import (
 // Badge displays a short status label.
 type Badge struct {
 	rasm.Base
+	rasm.Tooltip
 	caption *label.Label
 	rasm.Background
 	rasm.Caption
@@ -21,10 +22,11 @@ type Badge struct {
 // New creates a compact status pill with centered text.
 func New(text string, o Opt) *Badge {
 	w := &Badge{}
-	rasm.InitBase(w, &w.Background, &w.Caption, &w.TextTint)
+	rasm.InitBase(w, &w.Tooltip, &w.Background, &w.Caption, &w.TextTint)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
+	w.SetTooltip(o.Tooltip)
 	w.SetText(text)
 
 	if o.Color != nil {

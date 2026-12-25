@@ -96,7 +96,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
 		Icon:     icons.Eyedropper(),
-		Desc:     "Select a widget in the application (Ctrl+Shift+C)",
+		Tooltip:  "Select a widget in the application (Ctrl+Shift+C)",
 		OnChange: i.pick,
 	})
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
@@ -578,7 +578,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 
 	return split.New(left, i.properties(), split.Opt{
 		Factor: new(0.54), Resizable: true,
-		Desc: "Drag to resize · Double-click to reset",
+		Tooltip: "Drag to resize · Double-click to reset",
 	})
 }
 
@@ -869,7 +869,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	item := i.items[n]
 	prev := i.snapshots[n]
 	label := nodeLabel(n)
-	filterChanged := i.query != "" && (prev.desc != n.Desc || prev.label != label)
+	filterChanged := i.query != "" && (prev.desc != rasm.TooltipOf(n) || prev.label != label)
 
 	if item == nil || prev.parent != n.Parent || filterChanged {
 		i.rebuild = true
@@ -941,7 +941,7 @@ func (i *Inspector) buildTreeRows(
 
 		snapshot := treeSnapshot{
 			parent:    n.Parent,
-			desc:      n.Desc,
+			desc:      rasm.TooltipOf(n),
 			collapsed: collapsed,
 			label:     nodeLabel(n),
 			name:      name(n),
@@ -953,7 +953,8 @@ func (i *Inspector) buildTreeRows(
 			}
 		}
 
-		if i.query == "" || strings.Contains(strings.ToLower(name(n)+" "+snapshot.label+" "+n.Desc), i.query) {
+		if i.query == "" ||
+			strings.Contains(strings.ToLower(snapshot.name+" "+snapshot.label+" "+snapshot.desc), i.query) {
 			matches++
 		} else if item.ChildCount() == 0 {
 			snapshot.hidden = true
@@ -1047,7 +1048,7 @@ func (i *Inspector) updateProperties() {
 	i.empty.SetVisible(n == nil)
 	i.detailsPane.SetVisible(n != nil)
 	i.undoButton.SetEnabled(len(i.undo) > 0 || len(i.pending.changes) > 0)
-	i.description.SetVisible(n != nil && n.Desc != "")
+	i.description.SetVisible(n != nil && rasm.TooltipOf(n) != "")
 
 	for _, b := range []*rasm.Base{&i.enabled.Base, &i.shrink.Base, &i.grow.Base, &i.height.Base} {
 		b.SetEnabled(n != nil)
@@ -1073,7 +1074,7 @@ func (i *Inspector) updateProperties() {
 
 	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
-	setLabel(i.description, n.Desc)
+	setLabel(i.description, rasm.TooltipOf(n))
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 
 	nw, nh := n.CachedSize()
@@ -1760,7 +1761,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p.chart = viewport.New(viewport.Opt{OnPress: p.pressChart, Fallback: p.drawChart})
 
 	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
-	p.chart.SetDescription("Click a bar to locate its frame in the table")
+	p.chart.SetTooltip("Click a bar to locate its frame in the table")
 
 	p.summary = label.New("", label.Opt{Bold: true})
 	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, OnChange: func(index int) {

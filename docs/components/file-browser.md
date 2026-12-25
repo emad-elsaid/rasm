@@ -14,7 +14,7 @@ Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app
 | `Button` | `string` | Submit button label. |
 | `OnChange` | `func(string)` | Called when the directory changes. |
 | `OnSubmit` | `func([]string)` | Receives the selected paths or an empty list if the user cancels. |
-| `Desc` | `string` | Shared option: tooltip. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 

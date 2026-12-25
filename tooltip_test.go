@@ -42,13 +42,43 @@ func TestContext_OpenPopupTooltip(t *testing.T) {
 	require.Equal(t, []image.Rectangle{Pixels(100, 100, 50, 20)}, ctx.Dirty)
 }
 
+func TestTooltip_SetTooltip(t *testing.T) {
+	ctx, root := menuRig(t)
+	defer ctx.Free()
+
+	caption := newTestCaption("Hover")
+	root.Add(caption)
+	ctx.Layout()
+
+	ctx.Hover = &caption.Base
+
+	require.Empty(t, TooltipOf(root))
+	ctx.TooltipTimeout()
+	require.False(t, ctx.TooltipVisible())
+
+	caption.SetTooltip("Short")
+	ctx.TooltipTimeout()
+	require.True(t, ctx.TooltipVisible())
+
+	before := ctx.tip.rect
+
+	caption.SetTooltip("A much longer description")
+	require.Greater(t, ctx.tip.rect.Dx(), before.Dx())
+	require.Equal(t, "A much longer description", TooltipOf(caption))
+
+	caption.SetTooltip("")
+	require.False(t, ctx.TooltipVisible())
+	require.Empty(t, TooltipOf(ctx.Hover))
+}
+
 func TestTooltipRect(t *testing.T) {
 	t.Run("TooltipWrapAndRect", func(t *testing.T) {
 		ctx, root := menuRig(t)
-		node := newTestCaption("Hover").BaseWidget()
+		caption := newTestCaption("Hover")
+		node := &caption.Base
 
-		node.Desc = "A tooltip long enough that it wraps over several lines when the window is narrow," +
-			" because the wrap width follows the window with a sensible maximum."
+		caption.SetTooltip("A tooltip long enough that it wraps over several lines when the window is narrow," +
+			" because the wrap width follows the window with a sensible maximum.")
 
 		root.Add(node)
 		ctx.Layout()
@@ -70,7 +100,7 @@ func TestTooltipRect(t *testing.T) {
 		require.LessOrEqual(t, w, wrap+1)
 
 		// a short tooltip fits the window's clamps exactly
-		node.Desc = "Short tip"
+		caption.SetTooltip("Short tip")
 
 		r := TooltipRect(ctx)
 		require.Len(t, ctx.tip.content.root.Kids, 1)
@@ -85,18 +115,22 @@ func TestTooltipRect(t *testing.T) {
 		require.LessOrEqual(t, r.Max.Y, ctx.WinH-my)
 
 		// a newline adds the 0.3 line spacer after the first paragraph
-		node.Desc = "one\ntwo"
+		caption.SetTooltip("one\ntwo")
+
 		_, h = tooltipText(rd, ctx, nil)
 		require.InDelta(t, 2*rd.LineHeight()+rd.LineHeight()*tipSpacer, h, 0.01)
 	})
 
 	t.Run("TooltipAvoidsPointerNearBottom", func(t *testing.T) {
-		ctx, root := menuRig(t)
+		ctx, _ := menuRig(t)
 		require.Empty(t, TooltipRect(ctx))
 
-		ctx.tip.node = root
-		root.Desc = "Short tip"
-		root.H = ctx.WinH
+		caption := newTestCaption("Hover")
+
+		ctx.tip.node = &caption.Base
+		caption.SetTooltip("Short tip")
+
+		caption.H = ctx.WinH
 		ctx.tip.x = ctx.WinW / 2
 
 		r := TooltipRect(ctx)

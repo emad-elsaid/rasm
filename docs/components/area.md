@@ -8,6 +8,7 @@ optional named regions. Use `SplitArea`, `JoinArea`, `DockArea`,
 
 | Attribute | Type | Description |
 |---|---|---|
+| `Tooltip` | `string` | Text to show on hover. |
 | `editor` | `string` | Name shown for this editor area. |
 | `body` | `rasm.Widget` | Main content or `nil`. |
 | `area.Opt.Header` | `[]rasm.Widget` | Header children. Pass `nil` to omit the header. |

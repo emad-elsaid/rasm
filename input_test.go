@@ -310,12 +310,16 @@ func TestContext_Motion(t *testing.T) {
 			return nil
 		}})
 
-		type tooltipWidget struct{ Base }
+		type tooltipWidget struct {
+			Base
+			Tooltip
+		}
 
 		cls := &tooltipWidget{Meta: Metadata{Name: "tip", Flags: ClsInteractive}}
-		w := InitBase(cls)
+		w := InitBase(cls, &cls.Tooltip)
 
-		w.Desc = "a tooltip"
+		cls.SetTooltip("a tooltip")
+
 		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
@@ -731,9 +735,10 @@ func TestContext_HideTooltip(t *testing.T) {
 		ctx, root := menuRig(t)
 		defer ctx.Free()
 
-		node := newTestCaption("Hover").BaseWidget()
+		caption := newTestCaption("Hover")
+		caption.SetTooltip("Outside the owner's bounds")
 
-		node.Desc = "Outside the owner's bounds"
+		node := &caption.Base
 
 		root.Add(node)
 
@@ -760,9 +765,10 @@ func TestContext_HideTooltip(t *testing.T) {
 	})
 
 	ctx, root := menuRig(t)
-	node := newTestCaption("Hover").BaseWidget()
+	caption := newTestCaption("Hover")
+	caption.SetTooltip("Tip")
 
-	node.Desc = "Tip"
+	node := &caption.Base
 
 	root.Add(node)
 
@@ -1021,6 +1027,10 @@ func TestBase_SetCursor(t *testing.T) {
 	require.Equal(t, input.CursorHand, ctx.Cursor)
 	n.SetCursor(input.CursorDefault)
 	require.Equal(t, input.CursorDefault, ctx.Cursor)
+
+	require.Equal(t, 1, n.CursorOverride)
+	n.SetCursor(-3)
+	require.Zero(t, n.CursorOverride)
 }
 
 type contactProbe struct {

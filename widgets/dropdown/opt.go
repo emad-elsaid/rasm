@@ -10,6 +10,7 @@ import (
 // Opt configures the Dropdown.
 type Opt struct {
 	rasm.Opt
+	Tooltip  string
 	Icons    []icons.Icon // parallel to the items; zero leaves an item iconless
 	OnChange func(value string)
 	IconOnly bool

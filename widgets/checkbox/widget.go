@@ -13,6 +13,7 @@ import (
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
 	rasm.Base
+	rasm.Tooltip
 	caption label.Label
 	Boolean
 	rasm.LabelText
@@ -21,9 +22,10 @@ type Checkbox struct {
 // New creates an option box.
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
-	rasm.InitBase(n, &n.Scalar, &n.LabelText)
+	rasm.InitBase(n, &n.Tooltip, &n.Scalar, &n.LabelText)
 
 	n.caption.InitCaption(&n.Base)
+	n.SetTooltip(o.Tooltip)
 	n.Configure(value, o)
 
 	if label != "" {

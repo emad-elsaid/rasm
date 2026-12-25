@@ -294,9 +294,9 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 	}
 
 	if r.Name == "" {
-		r.Name = n.Desc
+		r.Name = rasm.TooltipOf(n)
 	} else {
-		r.Description = n.Desc
+		r.Description = rasm.TooltipOf(n)
 	}
 
 	if a11yNumericRole(role) {

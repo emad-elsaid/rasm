@@ -14,6 +14,7 @@ import (
 // Viewport composites a retained color target in ordinary widget draw order.
 type Viewport struct {
 	rasm.Base
+	rasm.Tooltip
 	opt        Opt
 	target     gpu.Target
 	unregister func()
@@ -23,8 +24,9 @@ type Viewport struct {
 // New creates a viewport that renders on first display, resize and Redraw.
 func New(o Opt) *Viewport {
 	v := &Viewport{opt: o}
-	rasm.InitBase(v)
+	rasm.InitBase(v, &v.Tooltip)
 	o.Apply(v)
+	v.SetTooltip(o.Tooltip)
 
 	return v
 }

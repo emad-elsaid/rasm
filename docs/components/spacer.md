@@ -6,7 +6,6 @@ Adds flexible empty space, typically between items in a `row.New`.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Opt.Desc` | `string` | Tooltip description. |
 | `Opt.Disabled` | `bool` | Starts with input turned off. |
 | `Opt.Hidden` | `bool` | Starts hidden. |
 

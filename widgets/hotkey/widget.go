@@ -15,6 +15,7 @@ import (
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
+	rasm.Tooltip
 	caption *label.Label
 	text.Field
 	capturing   bool
@@ -24,9 +25,10 @@ type Hotkey struct {
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
-	rasm.InitBase(w, &w.LabelText, &w.TextInput)
+	rasm.InitBase(w, &w.Tooltip, &w.LabelText, &w.TextInput)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.SetTooltip(o.Tooltip)
 	w.Configure(title, value, o.Opt, o.OnChange)
 
 	return w

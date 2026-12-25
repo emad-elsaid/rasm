@@ -18,7 +18,8 @@ func main() {
 
 	// #region button
 	node := button.New("Run", button.Opt{
-		Icon: icons.Play(),
+		Icon:    icons.Play(),
+		Tooltip: "Run the current task",
 	})
 	// #endregion button
 	example.Show("button", 440, 100, node)

@@ -10,7 +10,7 @@ An option box that stores an on/off value.
 | `value` | `bool` | Initial checked state. |
 | `Default` | `*bool` | Reset value. Pass `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 

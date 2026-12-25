@@ -16,6 +16,7 @@ type Diagnostic struct {
 // Opt configures synchronous language services; highlighting defaults to Go tokens.
 type Opt struct {
 	rasm.Opt
+	Tooltip   string
 	Rows      int
 	Highlight func(source string) []textarea.TextSpan
 	Diagnose  func(source string) []Diagnostic

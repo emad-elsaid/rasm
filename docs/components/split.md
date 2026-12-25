@@ -9,6 +9,7 @@ At `0` the right pane takes the full width. At `1` the left pane does.
 
 | Attribute | Type | Description |
 |---|---|---|
+| `Tooltip` | `string` | Text to show on hover. |
 | `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
 | `split.Opt.Resizable` | `bool` | Enables resizing when the gap has a positive width. |

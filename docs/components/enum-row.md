@@ -14,7 +14,7 @@ An inline row of joined buttons for choosing one enum item.
 | `Vertical` | `bool` | Stacks the choices vertically. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
-| `Desc` | `string` | Shared tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

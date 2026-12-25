@@ -27,7 +27,7 @@ func New(label, value string, o Opt) *PathField {
 		OnChange: o.OnChange,
 	})
 	button := button.New("", button.Opt{
-		Icon: icons.FileFolder(), Desc: "Open the file browser",
+		Icon: icons.FileFolder(), Tooltip: "Open the file browser",
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 

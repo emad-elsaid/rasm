@@ -11,11 +11,14 @@ import (
 // Column stacks visible children vertically.
 type Column struct {
 	flex.Flex
+	rasm.Tooltip
 }
 
 // New stacks children with options.
 func New(o Opt, children ...rasm.Widget) *Column {
 	w := &Column{}
+	rasm.InitBase(w, &w.Tooltip)
+	w.SetTooltip(o.Tooltip)
 	w.Init(w, flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}, children)
 
 	w.Padding = o.Padding

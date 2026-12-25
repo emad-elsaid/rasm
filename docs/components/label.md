@@ -12,7 +12,7 @@ Displays static text, optionally with an icon.
 | `Color` | `*rasm.Color` | Optional text color. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 

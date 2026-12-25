@@ -16,7 +16,7 @@ defaults to step 1 and precision 0.
 | `Default` | `*float64` | Value restored by reset. |
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled` | `bool` | Block interaction with the field at startup. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

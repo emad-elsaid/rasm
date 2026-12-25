@@ -18,6 +18,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestNew(t *testing.T) {
+	row := label.New("A", label.Opt{Tooltip: "Row A"})
+	w := New(Opt{}, row)
+	s := coretest.New(w, 240, 100)
+
+	defer s.Close()
+
+	s.Motion(row.X+5, row.Y+5, 0)
+	s.Advance(time.Second)
+	require.Same(t, &w.Base, s.Ctx.Hover)
+	require.True(t, s.Ctx.TooltipVisible())
+	row.SetTooltip("")
+	require.False(t, s.Ctx.TooltipVisible())
+}
+
 func TestReorderable_Detach(t *testing.T) {
 	w := New(Opt{}, label.New("A", label.Opt{}), label.New("B", label.Opt{}))
 	s := coretest.New(scroll.New(w, scroll.Opt{}), 200, 16)

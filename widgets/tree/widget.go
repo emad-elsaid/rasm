@@ -22,6 +22,7 @@ import (
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
 	rasm.Base
+	rasm.Tooltip
 	list.State
 	toggling *Node
 	data     treeData
@@ -74,9 +75,17 @@ func New(roots []*Node, o Opt) *Tree {
 	widget.Init(model{widget})
 
 	widget.Striped = true
-	rasm.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
+	rasm.InitBase(
+		widget,
+		&widget.Tooltip,
+		&widget.HoverIndex,
+		&widget.RowCount,
+		&widget.VerticalScroll,
+		&widget.IconItems,
+	)
 
 	o.Apply(widget)
+	widget.SetTooltip(o.Tooltip)
 
 	rows := o.Rows
 	if rows <= 0 {

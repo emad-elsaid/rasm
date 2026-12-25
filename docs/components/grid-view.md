@@ -13,7 +13,7 @@
 | `Rows` | `float64` | Grid height in tile rows. The default is 2. |
 | `OnChange` | `func(index int)` | Called when selection changes. |
 | `OnActivate` | `func(index int)` | Called on tile activation. |
-| `Desc` | `string` | Shared option: tooltip. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 

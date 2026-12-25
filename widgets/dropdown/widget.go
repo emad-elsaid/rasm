@@ -13,6 +13,7 @@ import (
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
+	rasm.Tooltip
 	caption label.Label
 	menu.Choice
 	HTML    bool
@@ -22,9 +23,10 @@ type Dropdown struct {
 // New creates an enum menu button; value is the selected item text.
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
-	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
+	rasm.InitBase(n, &n.Tooltip, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
 
 	n.caption.InitCaption(&n.Base)
+	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
 	if opt.IconOnly {

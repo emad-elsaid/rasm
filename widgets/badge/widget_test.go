@@ -27,13 +27,13 @@ func TestBadge_Draw(t *testing.T) {
 		accent := rasm.Color{0.18, 0.55, 0.32, 1}
 		textColor := rasm.Color{0.9, 0.9, 0.85, 1}
 		b := badge.New("ready", badge.Opt{
-			Desc:      "last build",
+			Tooltip:   "last build",
 			Color:     &accent,
 			TextColor: &textColor,
 		})
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
-		require.Equal(t, "last build", b.Desc)
+		require.Equal(t, "last build", b.TooltipText())
 		require.True(t, b.HasColorText)
 		require.True(t, b.HasBG)
 

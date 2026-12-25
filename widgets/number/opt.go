@@ -11,6 +11,7 @@ import (
 // Opt configures bounds, formatting and change notifications for a number field.
 type Opt struct {
 	rasm.Opt
+	Tooltip      string
 	Min, Max     *float64
 	Step         *float64
 	Precision    *int

@@ -97,6 +97,7 @@ func EditorRadius(rd *rasm.Renderer) float32 {
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
 	rasm.Base
+	rasm.Tooltip
 
 	editor string
 
@@ -115,10 +116,11 @@ type Area struct {
 // New builds an editor with an optional header and a main body. Use AddRegion for other regions.
 func New(editor string, body rasm.Widget, o Opt) *Area {
 	n := &Area{}
-	rasm.InitBase(n)
+	rasm.InitBase(n, &n.Tooltip)
 
 	n.editor = editor
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Header != nil {
 		n.Add(areaheader.New(rasm.Opt{}, o.Header...))

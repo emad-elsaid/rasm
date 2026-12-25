@@ -102,7 +102,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 	}, row.New(
 		row.Opt{Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}}},
 		checkbox.New(" ", item.done, checkbox.Opt{
-			Desc: "Mark task complete",
+			Tooltip: "Mark task complete",
 			OnChange: func(value bool) {
 				item.done = value
 				if value {
@@ -120,17 +120,17 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		),
 		button.New("", button.Opt{
 			Icon: icons.TriaUp(), Flat: true,
-			Desc:    "Move task up",
+			Tooltip: "Move task up",
 			OnClick: func() { list.moveTask(item, -1) },
 		}),
 		button.New("", button.Opt{
 			Icon: icons.TriaDown(), Flat: true,
-			Desc:    "Move task down",
+			Tooltip: "Move task down",
 			OnClick: func() { list.moveTask(item, 1) },
 		}),
 		button.New("", button.Opt{
 			Icon: icons.X(), Flat: true,
-			Desc:    "Delete task",
+			Tooltip: "Delete task",
 			OnClick: func() { list.removeTask(item) },
 		}),
 	))

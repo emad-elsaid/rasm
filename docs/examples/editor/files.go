@@ -47,7 +47,7 @@ func (d *document) refresh() {
 		name = string(r[:13]) + "…" + string(r[len(r)-10:])
 	}
 
-	d.pane.title.SetDescription(d.path)
+	d.pane.title.SetTooltip(d.path)
 
 	if d.dirty() {
 		name = "* " + name

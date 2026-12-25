@@ -132,6 +132,25 @@ func (*sparseRows) A11yItem(i int, r *rasm.A11yNode) bool {
 }
 
 func TestTree(t *testing.T) {
+	t.Run("Tooltips supply descriptions and fallback names", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		save := button.New("Save", button.Opt{Tooltip: "Write changes"})
+		root.Add(save)
+		root.Add(button.New("", button.Opt{Tooltip: "Close"}))
+		ctx.Layout()
+
+		nodes, _ := Tree(ctx, "Window")
+		require.Equal(t, "Write changes", a11yByName(t, nodes, "Save").Description)
+		require.Empty(t, a11yByName(t, nodes, "Close").Description)
+
+		save.SetTooltip("")
+
+		nodes, _ = Tree(ctx, "Window")
+		require.Empty(t, a11yByName(t, nodes, "Save").Description)
+	})
+
 	t.Run("LargeRowIndices", func(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()

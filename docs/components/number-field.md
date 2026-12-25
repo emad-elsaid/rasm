@@ -18,7 +18,7 @@ a number or expression.
 | `Units` | `map[string]float64` | Alternate input suffixes and positive multipliers in the displayed unit. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `OnScrubStart` | `func() func()` | Called before the first value change of a scrub. Return a rollback function for external state or `nil`. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `string` | Text to show on hover. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

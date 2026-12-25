@@ -65,10 +65,10 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	swatch := swatch.New("", rasm.Color{0, 0, 0, 1}, swatch.Opt{})
 	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
 	add := button.New("", button.Opt{
-		Icon: icons.Add(), Desc: "Add a stop after the active one",
+		Icon: icons.Add(), Tooltip: "Add a stop after the active one",
 	})
 	remove := button.New("", button.Opt{
-		Icon: icons.Remove(), Desc: "Delete the active stop",
+		Icon: icons.Remove(), Tooltip: "Delete the active stop",
 	})
 	gap := separator.New(separator.Opt{Factor: new(1.0)})
 	tools := row.New(
