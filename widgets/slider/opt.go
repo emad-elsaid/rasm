@@ -9,6 +9,7 @@ import (
 // Opt configures numeric editing with a default range of 0 to 1.
 type Opt struct {
 	rasm.Opt
+	Tooltip      rasm.Widget
 	Min, Max     *float64
 	Step         *float64
 	Precision    *int

@@ -8,11 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
 	rasm.Base
+	tooltip.Support
 	caption *label.Label
 	rasm.Caption
 	rasm.LeadingIcon
@@ -28,6 +30,7 @@ func New(text string, items []menu.Item, opt Opt) *Menubutton {
 
 	button.caption = label.New("", label.Opt{CaptionOf: &button.Base})
 	opt.Apply(button)
+	button.SetTooltip(opt.Tooltip)
 	button.SetText(text)
 
 	if !opt.Icon.IsZero() {

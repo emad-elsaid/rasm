@@ -5,6 +5,7 @@ package inspector
 import (
 	"cmp"
 	"fmt"
+	"image"
 	"strconv"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
 type frameSample struct {
@@ -32,7 +34,7 @@ type performance struct {
 	slowOnly           bool
 	metric             *dropdown.Dropdown
 	minimum            *number.Number
-	chart              *frameChart
+	chart              *viewport.Viewport
 	rows               *table.Table[*frameSample]
 	summary            *label.Label
 }
@@ -89,46 +91,35 @@ func (s *frameSample) cell(col int) string {
 	return strconv.FormatInt(v, 10)
 }
 
-type frameChart struct {
-	rasm.Base
-	p *performance
-}
-
-func (t *frameChart) Measure(rd *rasm.Renderer) (float32, float32) {
-	return 20 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
-}
-
-func (t *frameChart) Press(e *input.Event) int {
-	p := t.p
-	j := e.Lx * max(40, len(p.samples)) / max(1, t.W)
+func (p *performance) pressChart(e *input.Event) int {
+	j := e.Lx * max(40, len(p.samples)) / max(1, p.chart.W)
 
 	if j >= 0 && j < len(p.samples) && p.samples[j].visible {
 		p.selected = p.samples[j]
 		p.rows.Select(j)
 		p.rows.ScrollIntoView()
-		t.Invalidate()
+		p.chart.Invalidate()
 	}
 
 	return 1
 }
 
-func (t *frameChart) Draw(rd *rasm.Renderer) {
-	rd.ClipPush(t.X, t.Y, t.W, t.H)
-	defer rd.ClipPop()
+func (p *performance) drawChart(rd *rasm.Renderer, rect image.Rectangle, _ error) {
+	t := p.chart
 
-	tint(rd, rasm.NodeRect(t), [4]float32{0.055, 0.075, 0.105, 1})
+	tint(rd, rect, [4]float32{0.055, 0.075, 0.105, 1})
 
 	peak := time.Second / 50
-	for _, s := range t.p.samples {
+	for _, s := range p.samples {
 		peak = max(peak, s.Elapsed)
 	}
 
 	scale := float32(t.H) / float32(peak)
 
-	width := float32(t.W) / float32(max(40, len(t.p.samples)))
+	width := float32(t.W) / float32(max(40, len(p.samples)))
 
-	selected := t.p.selected
-	for j, s := range t.p.samples {
+	selected := p.selected
+	for j, s := range p.samples {
 		x, y := float32(t.X)+float32(j)*width, float32(t.Y+t.H)
 		if selected == s {
 			rd.FillF(x, float32(t.Y), width, float32(t.H), [4]float32{1, 1, 1, 0.32})

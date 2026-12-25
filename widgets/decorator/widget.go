@@ -8,11 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Decorator uses a keyframe icon as a boolean checkbox.
 type Decorator struct {
 	rasm.Base
+	tooltip.Support
 	checkbox.Boolean
 }
 
@@ -20,6 +22,7 @@ type Decorator struct {
 func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
 	rasm.InitBase(n, &n.Scalar)
+	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 
 	return n

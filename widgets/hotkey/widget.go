@@ -6,6 +6,8 @@ package hotkey
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -15,6 +17,7 @@ import (
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
+	tooltip.Support
 	caption *label.Label
 	text.Field
 	capturing   bool
@@ -27,6 +30,7 @@ func New(title, value string, o Opt) *Hotkey {
 	rasm.InitBase(w, &w.LabelText, &w.TextInput)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.SetTooltip(o.Tooltip)
 	w.Configure(title, value, o.Opt, o.OnChange)
 
 	return w

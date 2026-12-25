@@ -13,7 +13,6 @@ Scroll to zoom.
 | `Height` | `*float64` | Natural height in units. Defaults to 14. |
 | `OnLinks` | `func([]nodeeditor.NodeLink)` | Called after link changes. |
 | `OnDelete` | `func([]*graphnode.GraphNode)` | Handles deletion. With `nil`, the editor removes the nodes. |
-| `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 

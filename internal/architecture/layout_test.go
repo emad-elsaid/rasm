@@ -338,8 +338,8 @@ func TestIndependentType(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := token.NewFileSet()
-			path := "fixture.go"
-			file, err := parser.ParseFile(files, path, "package rasm\n"+tc.source, layoutParseMode(path))
+			path := "fixture_test.go"
+			file, err := parser.ParseFile(files, path, "package rasm\n"+tc.source, parser.ParseComments)
 			require.NoError(t, err)
 
 			var reports int
@@ -350,17 +350,58 @@ func TestIndependentType(t *testing.T) {
 	}
 }
 
-func layoutParseMode(path string) parser.Mode {
-	// Only the kernel can embed an unqualified Base.
-	if filepath.Dir(path) == "." {
-		return parser.ParseComments
-	}
-
-	return parser.ParseComments | parser.SkipObjectResolution
-}
-
 func TestFunctionLayout(t *testing.T) {
 	t.Chdir("../..")
+
+	t.Run("BaseOwnership", func(t *testing.T) {
+		const (
+			imported = `package other; import ui "github.com/emad-elsaid/rasm"; `
+			widget   = imported + `type X struct { ui.Base; n int }`
+		)
+
+		for _, tc := range []struct {
+			path, source string
+			reject       bool
+		}{
+			{"root.go", `package rasm; type X struct { Base }`, true},
+			{"overlay.go", "package rasm\n\nfunc f() {\n _ = struct { *Base; n int }{}\n}", true},
+			{"other/widget.go", widget, true},
+			{"other/pointer.go", imported + `type X struct { *ui.Base; n int }`, true},
+			{"other/dot.go", `package other; import . "github.com/emad-elsaid/rasm"; type X struct { Base; n int }`, true},
+			{"other/local.go", `package other
+import . "github.com/emad-elsaid/rasm"
+
+func f() {
+	type Base struct{}
+	type X struct { Base; n int }
+}`, false},
+			{"other/named.go", imported + `type X struct { owner ui.Base; n int }`, false},
+			{"other/foreign.go", `package other; type X struct { Base; n int }`, false},
+			{"widgets/x/widget.go", widget, false},
+			{"docs/examples/x/main.go", widget, false},
+			{"cmd/showcase/x.go", widget, false},
+			{"root_test.go", `package rasm; type X struct { Base }`, false},
+		} {
+			t.Run(tc.path, func(t *testing.T) {
+				files := token.NewFileSet()
+				file, err := parser.ParseFile(files, tc.path, tc.source, parser.ParseComments)
+				require.NoError(t, err)
+
+				var reports []string
+
+				functionLayout(files, file, func(msg string, _ ...any) {
+					reports = append(reports, msg)
+				})
+
+				if tc.reject {
+					require.Len(t, reports, 1)
+					require.Contains(t, reports[0], "embed rasm.Base only")
+				} else {
+					require.Empty(t, reports)
+				}
+			})
+		}
+	})
 
 	names := make(map[string]string)
 
@@ -387,7 +428,7 @@ func TestFunctionLayout(t *testing.T) {
 
 	walkGoFiles(t, func(path string) {
 		files := token.NewFileSet()
-		file, err := parser.ParseFile(files, path, nil, layoutParseMode(path))
+		file, err := parser.ParseFile(files, path, nil, parser.ParseComments)
 		require.NoError(t, err)
 
 		functionLayout(files, file, t.Errorf)

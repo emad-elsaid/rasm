@@ -288,7 +288,8 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 
 		line := content.line(i)
 		Arrange(line.Caption.owner, float32(x), float32(y), float32(widths[i]), float32(h), rd)
-		line.Paint(rd, r, string(label), palette.Text, AlignCenter, 0)
+		line.Plain(r, string(label), palette.Text, AlignCenter, 0)
+		drawTreeWith(line.Caption.owner, rd, line)
 
 		x = r.Max.X
 	}

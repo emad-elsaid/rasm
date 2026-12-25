@@ -11,7 +11,7 @@ A gauge that colors a value according to low, high, and optimum thresholds.
 | `Min`, `Max` | `*float64` | Optional scale bounds. |
 | `Low`, `High` | `*float64` | Thresholds defining the gauge zones. |
 | `Optimum` | `*float64` | Value marking the preferred zone. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |

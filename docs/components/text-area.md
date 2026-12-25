@@ -10,7 +10,7 @@ Use `textarea.New` to edit multiple lines of text.
 | `opt` | `textarea.Opt` | Optional editor and shared widget settings. |
 | `Rows` | `int` | Natural height in lines. Zero keeps the toolkit default of 8. |
 | `OnChange` | `func(string)` | Called when the text changes. |
-| `Desc` | `string` | Shared tooltip description. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

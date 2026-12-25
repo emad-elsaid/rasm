@@ -41,15 +41,15 @@ func alternate() {
 		column.Opt{},
 		label.New("Wide left pane",
 			label.Opt{Bold: true}),
-		label.New("65% of available width", label.Opt{}),
+		label.New("Drag the divider", label.Opt{}),
 	)
 	right := column.New(
 		column.Opt{},
 		label.New("Right pane",
 			label.Opt{Bold: true}),
-		label.New("35% of available width", label.Opt{}),
+		label.New("Double-click to reset", label.Opt{}),
 	)
-	root := split.New(left, right, split.Opt{Factor: new(0.65)})
+	root := split.New(left, right, split.Opt{Factor: new(0.65), Resizable: true})
 	// #endregion split-alternate
 	example.Show("split", 560, 240, root)
 }

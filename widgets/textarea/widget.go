@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/widgets/label"
 
 	"github.com/emad-elsaid/rasm"
@@ -61,6 +63,7 @@ type textareaData struct {
 // Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
 type Textarea struct {
 	rasm.Base
+	tooltip.Support
 	rasm.ChangeHook
 
 	textareaData
@@ -97,6 +100,7 @@ func (n *Textarea) Init(value string, o Opt) {
 	n.anchor = -1
 	taReindex(rasm.RendererOf(n), n)
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/host"
@@ -93,7 +95,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 	file.Text = "File"
 
-	file.Desc = "Open the File menu\nCtrl+O"
+	file.SetTooltip(tooltip.Text("Open the File menu\nCtrl+O"))
 	file.SetMenuItems([]menu.Item{
 		{Text: "New", Shortcut: "Ctrl+N"},
 		{Text: "Open...", Shortcut: "Ctrl+O"},
@@ -149,9 +151,9 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Me
 
 	ctx.Hover = file
 	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
-	ctx.TooltipTimeout()
+	tooltip.Show(ctx)
 
-	tip := rasm.TooltipRect(ctx)
+	tip := tooltip.Rect(ctx)
 
 	// the tooltip's pixels before it is drawn (the first frame)
 	beforeTip := demoutil.Px(win.Raster(), tip.Min.X+tip.Dx()/2, tip.Min.Y+tip.Dy()/2)
@@ -212,7 +214,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	theme := win.Renderer().ThemeSnapshot()
 
 	ctx.Popups.CloseAll()
-	ctx.HideTooltip()
+	ctx.DismissHover()
 
 	ctx.Hover = nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2

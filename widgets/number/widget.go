@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
@@ -21,6 +23,7 @@ import (
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
+	tooltip.Support
 	caption, valueCaption *label.Label
 	Field
 	rasm.HoverIndex
@@ -64,6 +67,7 @@ type dragField struct {
 func New(title string, value float64, o Opt) *Number {
 	w := &Number{}
 	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+	w.SetTooltip(o.Tooltip)
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})

@@ -4,7 +4,10 @@ package rasm
 
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
-	n := BaseOf(widget)
+	drawTreeWith(BaseOf(widget), rd, nil)
+}
+
+func drawTreeWith(n *Base, rd *Renderer, drawer Drawer) {
 	if !n.Visible() {
 		return
 	}
@@ -12,13 +15,13 @@ func DrawTree(widget Widget, rd *Renderer) {
 	if n.Geom != nil && n.Geom.HasClip {
 		c := n.Geom.Clip
 		rd.ClipPush(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
-		drawTreeIn(n, rd)
+		drawTreeIn(n, rd, drawer)
 		rd.ClipPop()
 
 		return
 	}
 
-	drawTreeIn(n, rd)
+	drawTreeIn(n, rd, drawer)
 }
 
 func drawLift(rd *Renderer) *Base {
@@ -60,7 +63,7 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 	}
 }
 
-func drawTreeIn(n *Base, rd *Renderer) {
+func drawTreeIn(n *Base, rd *Renderer, drawer Drawer) {
 	c, tree := n.Widget.(TreeDrawer)
 	if !tree && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
@@ -98,10 +101,13 @@ func drawTreeIn(n *Base, rd *Renderer) {
 		return
 	}
 
-	if c, ok := n.Widget.(Drawer); ok {
-		rd.traceDraw(n)
+	if drawer == nil {
+		drawer, _ = n.Widget.(Drawer)
+	}
 
-		c.Draw(rd)
+	if drawer != nil {
+		rd.traceDraw(n)
+		drawer.Draw(rd)
 	}
 
 	DrawKids(n, rd)

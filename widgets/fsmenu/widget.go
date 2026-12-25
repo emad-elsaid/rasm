@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Fsmenu displays one category of file browser places.
@@ -96,13 +97,13 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 
 	for i, pl := range places {
 		b := rasm.As[*button.Button](w.Child(i))
-		if b == nil || b.Desc != pl.Path || b.Text != pl.Label || b.Icon != pl.Icon {
+		if b == nil || b.TooltipText() != pl.Path || b.Text != pl.Label || b.Icon != pl.Icon {
 			if b != nil {
 				b.Free()
 			}
 
 			b = button.New(pl.Label, button.Opt{
-				Icon: pl.Icon, Desc: pl.Path, PassEnter: true,
+				Icon: pl.Icon, Tooltip: tooltip.Text(pl.Path), PassEnter: true,
 				OnClick: func() { w.navigate(i, pl.Path) },
 			})
 
@@ -133,7 +134,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	for i, kid := range w.Kids {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
-		state := scalar.Btoi(b.Desc == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
+		state := scalar.Btoi(b.TooltipText() == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
 		col := rd.ListItem(i, row, state)
 		b.DrawRow(rd, col)
 	}
@@ -142,7 +143,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 func fbPlacesHot(n *Fsmenu) int {
 	f, cat := n.Places()
 	for i, b := range n.Kids {
-		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == b.Desc {
+		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == tooltip.Of(b) {
 			return i
 		}
 	}

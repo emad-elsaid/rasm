@@ -6,11 +6,13 @@ package meter
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Meter displays a bounded value and tracks low, high and optimum marks.
 type Meter struct {
 	rasm.Base
+	tooltip.Support
 	rasm.ValueRange
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
@@ -24,6 +26,7 @@ func New(value float64, o Opt) *Meter {
 	n.Vmin, n.Vmax = 0, 1
 	n.HasMin, n.HasMax = true, true
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Min != nil {
 		n.SetMin(*o.Min)

@@ -6,10 +6,126 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
+
+func TestSplit_Arrange(t *testing.T) {
+	t.Run("Short divider stays inside the row", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true})
+		s := coretest.New(column.New(column.Opt{}, label.New("", label.Opt{}), w, label.New("", label.Opt{})), 400, 200)
+
+		defer s.Close()
+
+		frame := s.Frame()
+		x := (left.X + left.W + right.X) / 2
+
+		for _, y := range []int{w.Y - 2, w.Y + w.H + 2} {
+			require.Equal(t, coretest.Pixel(frame, x+4, y), coretest.Pixel(frame, x, y))
+		}
+	})
+}
+
+func TestSplit_Resize(t *testing.T) {
+	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Disabled: true})
+		w.SetGeometry(rasm.Geom{Reqh: 800})
+
+		parent := scroll.New(w, scroll.Opt{Height: 200})
+		s := coretest.New(parent, 1010, 200)
+
+		defer s.Close()
+
+		x := float32(left.X + left.W + 2)
+		s.Touch(1, input.TouchDown, x, 150, 0)
+		s.Touch(1, input.TouchMove, x, 100, 0)
+		s.Touch(1, input.TouchMove, x, 50, 0)
+		s.Touch(1, input.TouchUp, x, 50, 0)
+		require.Positive(t, parent.Scroll)
+	})
+	t.Run("Narrow pane follows the pointer", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.2)})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		x := (left.X + left.W + right.X) / 2
+		start := left.W
+
+		s.Press(x, 40, 0)
+		s.Motion(x-6, 40, 0)
+		s.Release(x-6, 40, 0)
+		s.Frame()
+		require.Equal(t, start-6, left.W)
+	})
+	t.Run("Touch scroll outside divider", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Events: true})
+		w.SetGeometry(rasm.Geom{Reqh: 800})
+
+		parent := scroll.New(w, scroll.Opt{Height: 200})
+		s := coretest.New(parent, 1010, 200)
+
+		defer s.Close()
+
+		require.Same(t, &w.Base, rasm.Hit(parent, 100, 150))
+		s.Touch(1, input.TouchDown, 100, 150, 0)
+		s.Touch(1, input.TouchMove, 100, 100, 0)
+		s.Touch(1, input.TouchMove, 100, 50, 0)
+		s.Touch(1, input.TouchUp, 100, 50, 0)
+		require.Positive(t, parent.Scroll)
+	})
+
+	t.Run("Touch", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Touch(1, input.TouchDown, 505, 40, 0)
+		s.Touch(1, input.TouchMove, 605, 40, 0)
+		s.Touch(1, input.TouchUp, 605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+	})
+
+	t.Run("Only the handle resizes, cancels and resets", func(t *testing.T) {
+		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10), Events: true})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		require.Same(t, &w.grip.Base, s.Ctx.HitAt(505, 40))
+		s.Press(505, 40, 0)
+		s.Motion(605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		s.Ctx.CancelPress(0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+
+		s.Press(100, 40, 0)
+		s.Motion(200, 40, 0)
+		s.Release(200, 40, 0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+
+		w.SetSplit(0.6)
+		s.Frame()
+		s.Click(100, 40, 0)
+		s.Click(100, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		s.Click(605, 40, 0)
+		s.Click(605, 40, 0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+	})
+}
 
 func TestNew(t *testing.T) {
 	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
@@ -40,6 +156,72 @@ func TestSplit_Factor(t *testing.T) {
 }
 
 func TestSplit_SetSplit(t *testing.T) {
+	t.Run("Sole pane expands and later rules win", func(t *testing.T) {
+		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(a, b, Opt{Resizable: true, Factor: new(0.0), Spacing: new(10)})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		w.Remove(b)
+		s.Frame()
+		require.Equal(t, 400, a.W)
+		w.Add(b)
+		w.SetItem(a, flex.Portion(3))
+		w.SetItem(b, flex.Portion(1))
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+	})
+	t.Run("Explicit weights replace pending ratio", func(t *testing.T) {
+		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		w := New(a, b, Opt{Resizable: true})
+		s := coretest.New(w, 400, 100)
+
+		defer s.Close()
+
+		w.Remove(b)
+		w.SetSplit(0.3)
+		w.Add(b)
+		w.SetItem(a, flex.Portion(3))
+		w.SetItem(b, flex.Portion(1))
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+	})
+
+	for _, side := range []string{"left", "right"} {
+		t.Run("Replace "+side, func(t *testing.T) {
+			a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+			w := New(a, b, Opt{Resizable: true, Spacing: new(10)})
+			s := coretest.New(w, 400, 100)
+
+			defer s.Close()
+
+			if side == "left" {
+				w.Remove(a)
+			} else {
+				w.Remove(b)
+			}
+
+			w.SetSplit(0.3)
+			s.Frame()
+			require.Zero(t, w.Divider().W)
+			require.InDelta(t, 0.3, w.Factor(), 1e-6)
+
+			if side == "left" {
+				w.AddAt(a, 0)
+			} else {
+				w.Add(b)
+			}
+
+			s.Frame()
+			require.Equal(t, 10, w.Divider().W)
+			require.Equal(t, 117, a.W)
+			require.InDelta(t, 0.3, w.Item(a).Grow, 1e-6)
+			require.InDelta(t, 0.7, w.Item(b).Grow, 1e-6)
+			require.InDelta(t, 0.3, w.Factor(), 1e-6)
+		})
+	}
+
 	t.Run("collapsed pane does not set height or join corners", func(t *testing.T) {
 		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
 		a.SetGeometry(rasm.Geom{Reqh: 75})

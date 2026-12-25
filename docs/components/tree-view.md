@@ -13,7 +13,6 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 | `OnChange` | `func(*tree.Node)` | Called after selection changes. |
 | `OnToggle` | `func(*tree.Node, string, bool)` | Toggle callback. |
 | `OnRename` | `func(item *tree.Node, name string)` | Rename callback. |
-| `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 

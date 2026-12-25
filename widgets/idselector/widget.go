@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -41,20 +43,20 @@ func New(items []string, value string, o Opt) *IDSelector {
 	}
 
 	browse := dropdown.New("", items, value, dropdown.Opt{
-		Desc: "Browse data-blocks", Icons: marks,
+		Tooltip: tooltip.Text("Browse data-blocks"), Icons: marks,
 		IconOnly: true,
 	})
-	name := text.New("", value, text.Opt{Desc: "Data-block name"})
+	name := text.New("", value, text.Opt{Tooltip: tooltip.Text("Data-block name")})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
-		Desc:   "Save this data-block even if it has no users",
-		Icon:   icons.FakeUserOff(),
-		IconOn: icons.FakeUserOn(),
+		Tooltip: tooltip.Text("Save this data-block even if it has no users"),
+		Icon:    icons.FakeUserOff(),
+		IconOn:  icons.FakeUserOn(),
 	})
 	dup := button.New("", button.Opt{
-		Icon: icons.Duplicate(), Desc: "Duplicate the data-block",
+		Icon: icons.Duplicate(), Tooltip: tooltip.Text("Duplicate the data-block"),
 	})
 	unlink := button.New("", button.Opt{
-		Icon: icons.X(), Desc: "Unlink the data-block",
+		Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block"),
 	})
 
 	root := &IDSelector{

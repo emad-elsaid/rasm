@@ -6,9 +6,10 @@ Creates a labeled pulldown menu.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `menubutton.New(text, items, opt)` | `string, []menu.Item, menubutton.Opt` | Creates a pulldown. |
 | `Icon` | `icons.Icon` | Optional icon. |
-| `Opt` | `rasm.Opt` | Supports `Desc`, `Disabled`, `Hidden`, `Events`, and `ViewEvents`. |
+| `Opt` | `rasm.Opt` | Supports `Disabled`, `Hidden`, `Events`, and `ViewEvents`. |
 | `menu.Item.Text` | `string` | Item label. `"-"` creates a separator. |
 | `menu.Item.Icon` | `icons.Icon` | Item icon. |
 | `menu.Item.Shortcut` | `string` | Shortcut label. |

@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/stretchr/testify/require"
 )
@@ -225,6 +226,10 @@ func TestAttach(t *testing.T) {
 		left, right := panes.Kids[0], panes.Kids[len(panes.Kids)-1]
 		start := left.W
 		x, y := (left.X+left.W+right.X)/2, left.Y+100
+
+		require.Empty(t, tooltip.Of(panes))
+		require.Equal(t, "Drag to resize · Double-click to reset", tooltip.Of(panel.HitAt(x, y)))
+
 		panel.Press(x, y, 0)
 		panel.Motion(x-120, y, 0)
 		panel.Release(x-120, y, 0)
@@ -321,12 +326,12 @@ func TestAttach(t *testing.T) {
 		i.Refresh()
 		require.Same(t, root, i.items[ctx.Root])
 
-		b.Desc = "missing"
+		b.SetTooltip(tooltip.Text("missing"))
 
 		i.Refresh()
 		require.Equal(t, 2, tree.RowCount(i.tree))
 
-		b.Desc = ""
+		b.SetTooltip(nil)
 
 		i.Refresh()
 		require.Zero(t, tree.RowCount(i.tree))

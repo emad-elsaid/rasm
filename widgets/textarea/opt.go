@@ -7,6 +7,7 @@ import "github.com/emad-elsaid/rasm"
 // Opt configures a multiline text field.
 type Opt struct {
 	rasm.Opt
+	Tooltip      rasm.Widget
 	Rows         int // natural height in lines; 0 keeps Rasm's 8
 	OnChange     func(value string)
 	OnSubmit     func(value string)        // Return submits instead of inserting a newline when set.

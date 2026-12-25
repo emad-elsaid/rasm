@@ -293,10 +293,12 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 		r.Value = a11yValue(n, role)
 	}
 
-	if r.Name == "" {
-		r.Name = n.Desc
-	} else {
-		r.Description = n.Desc
+	if d, ok := n.Widget.(interface{ AccessibleDescription() string }); ok {
+		if r.Name == "" {
+			r.Name = d.AccessibleDescription()
+		} else {
+			r.Description = d.AccessibleDescription()
+		}
 	}
 
 	if a11yNumericRole(role) {

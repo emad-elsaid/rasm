@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -161,13 +163,13 @@ func TestNew(t *testing.T) {
 		fb.Execute()
 		s.Frame()
 		require.Len(t, recent.Kids, 2)
-		require.Equal(t, other, filepath.Clean(recent.Kids[0].Desc))
+		require.Equal(t, other, filepath.Clean(tooltip.Of(recent.Kids[0])))
 
 		fb.SetDir(dir)
 		fb.Execute()
 		s.Frame()
 		require.Len(t, recent.Kids, 2)
-		require.Equal(t, dir, filepath.Clean(recent.Kids[0].Desc))
+		require.Equal(t, dir, filepath.Clean(tooltip.Of(recent.Kids[0])))
 	})
 
 	t.Run("Bookmark navigation and deletion", func(t *testing.T) {

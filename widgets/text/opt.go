@@ -10,6 +10,7 @@ import (
 // Opt holds single-line input settings.
 type Opt struct {
 	rasm.Opt
+	Tooltip     rasm.Widget
 	Placeholder string
 	Icon        icons.Icon
 	Live        bool

@@ -10,6 +10,7 @@ import (
 // Opt configures Label.
 type Opt struct {
 	rasm.Opt
+	Tooltip   rasm.Widget
 	Icon      icons.Icon
 	Align     int
 	Color     *rasm.Color

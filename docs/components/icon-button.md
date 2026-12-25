@@ -9,7 +9,7 @@ Pass an empty caption and set `Icon` in `button.Opt`.
 | `Icon` | `icons.Icon` | Built-in icon, such as `icons.Trash()`. |
 | `Flat` | `bool` | Hide the default embossing. |
 | `OnClick` | `func()` | Callback invoked on activation. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 

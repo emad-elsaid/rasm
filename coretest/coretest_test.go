@@ -5,6 +5,8 @@ package coretest_test
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
@@ -325,7 +327,7 @@ func TestBind(t *testing.T) {
 		var gotVec []float64
 
 		vf := vectorfield.New("Location", vec, vectorfield.Opt{
-			Desc: "axis", Disabled: true, Hidden: true,
+			Tooltip: tooltip.Text("axis"), Disabled: true, Hidden: true,
 			Axes:     "XY",
 			Default:  new(9.0),
 			OnChange: func(v []float64) { gotVec = v },
@@ -345,7 +347,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "Y", rasm.As[*number.Number](block.Child(1)).Label)
 		require.Equal(t, "2", z.Label)
 
-		require.Equal(t, "axis", x.Desc)
+		require.Equal(t, "axis", x.TooltipText())
 		require.Zero(t, x.Enabled())
 		require.Zero(t, x.Visible())
 		require.InDelta(t, 9, x.Defval, 1e-9)
@@ -353,7 +355,7 @@ func TestBind(t *testing.T) {
 
 		require.Len(t, vf.Values(), 3)
 
-		require.Empty(t, vf.Desc)
+		require.Empty(t, tooltip.Of(vf))
 
 		root := column.New(column.Opt{}, vf)
 		ctx := coretest.Bind(root)

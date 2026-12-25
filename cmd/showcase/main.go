@@ -93,6 +93,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
@@ -158,7 +159,7 @@ func (d *demo) refreshRender() {
 
 	d.shownText, d.shownTitle = text, detail
 	d.render.SetText(text)
-	d.render.SetDescription(detail)
+	d.render.SetTooltip(tooltip.Text(detail))
 }
 
 // watchRender samples presented frames and tracks renderer fallback.
@@ -292,7 +293,7 @@ func (d *demo) showInspector() {
 func (d *demo) inspectorButton(text string) *button.Button {
 	return button.New(text, button.Opt{
 		Disabled: d.tools == nil,
-		Desc:     "Inspect this window (Ctrl+Shift+I)", OnClick: d.showInspector,
+		Tooltip:  tooltip.Text("Inspect this window (Ctrl+Shift+I)"), OnClick: d.showInspector,
 	})
 }
 
@@ -310,7 +311,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	}
 
 	theme := enum.New("", []string{"Dark", "Light"}, initial, enum.Opt{
-		Desc: "Switch this context's theme",
+		Tooltip: tooltip.Text("Switch this context's theme"),
 		OnChange: func(v string) {
 			name := strings.ToLower(strings.TrimSpace(v))
 			if d.app.Ctx.SetTheme(name) {
@@ -323,7 +324,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
 
 	motion := checkbox.New("Transitions", d.app.Ctx.AnimationsEnabled(), checkbox.Opt{
-		Desc: "Enable new layout transitions; running loops and color animations continue",
+		Tooltip: tooltip.Text("Enable new layout transitions; running loops and color animations continue"),
 		OnChange: func(on bool) {
 			d.app.Ctx.SetAnimations(on)
 			d.flashf("transitions → %v", on)
@@ -331,12 +332,12 @@ func (d *demo) buildHeader() rasm.Widget {
 	})
 
 	d.vsync = checkbox.New("VSync", true, checkbox.Opt{
-		Desc:     "Pace animation frames with the display where supported",
+		Tooltip:  tooltip.Text("Pace animation frames with the display where supported"),
 		OnChange: d.setVSync,
 	})
 	d.fps = label.New("— FPS", label.Opt{
 		Align: rasm.AlignRight, Bold: true,
-		Desc: "Frames presented per second · idle when no continuous redraw is needed",
+		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
 	return row.New(row.Opt{Items: []flex.Item{{}, {}, flex.Portion(6), {}}, Spacing: new(8)},
@@ -404,7 +405,7 @@ func run() error {
 	if *dumpTabs != "" || *dump != "" {
 		// the dump rasterizes on the CPU, whatever the host would pick
 		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
-		d.render.SetDescription("headless raster dump")
+		d.render.SetTooltip(tooltip.Text("headless raster dump"))
 	}
 
 	if *dumpTabs != "" {
@@ -820,7 +821,7 @@ func (d *demo) overviewPage() rasm.Widget {
 		index := i
 
 		nav = append(nav, button.New(d.pages[i], button.Opt{
-			Desc:    "Open the " + d.pages[i] + " tab",
+			Tooltip: tooltip.Text("Open the " + d.pages[i] + " tab"),
 			OnClick: func() { d.goTab(index) },
 		}))
 	}
@@ -869,19 +870,23 @@ func (d *demo) buttonsPage() rasm.Widget {
 			button.New("Fixed", button.Opt{}),
 		),
 		drow(
-			button.New("", button.Opt{Icon: icons.TriaRight(), Flat: true, Desc: "Flat icon button"}),
-			button.New("", button.Opt{Icon: icons.TriaLeft(), Desc: "Embossed icon button"}),
-			button.New("", button.Opt{Icon: icons.Question(), Flat: true, Desc: "Another icon only"}),
+			button.New("", button.Opt{Icon: icons.TriaRight(), Flat: true, Tooltip: tooltip.Text("Flat icon button")}),
+			button.New("", button.Opt{Icon: icons.TriaLeft(), Tooltip: tooltip.Text("Embossed icon button")}),
+			button.New("", button.Opt{Icon: icons.Question(), Flat: true, Tooltip: tooltip.Text("Another icon only")}),
 		),
 	)
 
 	clicks := d.clickCounter()
 
-	tips := section("Tooltips", "Hover and wait; Desc becomes Rasm's tooltip.",
+	tips := section("Tooltips", "Hover over a control to see its tooltip.",
 		fixedRow(
-			button.New("Hover me", button.Opt{Desc: "A tooltip from button.Opt.Desc"}),
-			button.New("And me", button.Opt{Icon: icons.Info(), Desc: "Icons and text can be combined"}),
-			checkbox.New("Toggle me", false, checkbox.Opt{Desc: "Booleans take tooltips too"}),
+			button.New("Hover me", button.Opt{Tooltip: tooltip.Text("A tooltip from button.Opt.Tooltip")}),
+			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: column.New(column.Opt{},
+				label.New("Save document", label.Opt{Bold: true, Icon: icons.Info()}),
+				label.New("Ctrl+S", label.Opt{Muted: true}),
+			)}),
+			checkbox.New("Toggle me", false, checkbox.Opt{Tooltip: tooltip.Text("Booleans take tooltips too")}),
+			tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
 		),
 	)
 
@@ -1067,7 +1072,7 @@ func (d *demo) choicesPage() rasm.Widget {
 			}),
 			dropdown.New("Icon only", items, "Light", dropdown.Opt{
 				IconOnly: true,
-				Icons:    marks, Desc: "Icon-only dropdown",
+				Icons:    marks, Tooltip: tooltip.Text("Icon-only dropdown"),
 			}),
 		),
 		drow(
@@ -1523,16 +1528,16 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	splitLeft := box.New(
 		box.Opt{Padding: 8},
-		label.New("left pane · 30%", label.Opt{Muted: true}),
+		label.New("left pane", label.Opt{Muted: true}),
 	)
 	splitRight := box.New(
 		box.Opt{Padding: 8},
-		label.New("right pane · 70%", label.Opt{Muted: true}),
+		label.New("right pane", label.Opt{Muted: true}),
 	)
-	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Spacing: new(0)})
+	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Resizable: true})
 	splitWidget.SetHeight(4)
 
-	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
+	splitPanel := section("Split", "Drag the divider or double-click to restore the 30% split.",
 		splitWidget,
 	)
 

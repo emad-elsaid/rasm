@@ -6,6 +6,8 @@ package scrollbar
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -14,6 +16,7 @@ import (
 // Scrollbar controls a fractional range along a horizontal or vertical track.
 type Scrollbar struct {
 	rasm.Base
+	tooltip.Support
 	rasm.Scalar
 
 	rasm.FactorValue
@@ -29,6 +32,7 @@ func New(o Opt) *Scrollbar {
 	n.Vertical = true
 	n.Factor = 1
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 
 	if o.Horizontal {
 		n.SetVertical(false)

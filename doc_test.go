@@ -44,6 +44,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dial"
 	"github.com/emad-elsaid/rasm/widgets/diffview"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/divider"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
@@ -59,9 +60,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
-	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
-	"github.com/emad-elsaid/rasm/widgets/hsvsquare"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -106,11 +105,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textline"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
-	"github.com/emad-elsaid/rasm/widgets/valuestrip"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
 	"github.com/emad-elsaid/rasm/widgets/video"
@@ -139,6 +139,9 @@ func TestDrawTree(t *testing.T) {
 		"rangeslider":       "46a5a1419cd274e6e9aded3b1f6032047254c1d857e6326f0892bfc489e8c4c8",
 		"reorderable":       "e20d2e40005470dbf739396032ffff804b769d051192fd7c2d50edcc891f2897",
 		"taginput":          "5db0c8bd3ae56384d8ed4504338dc0820001c8f27c4dddf4244dd279798884d5",
+		"divider":           "5db1cc9d122e82015a7279a5117494982d563aa92898f4b28e70a361c02cc667",
+		"tooltip":           "15fd8628ba9bb174c710eedad7f54ee47dac1fa557ec96f81d6a99032a5b118f",
+		"textline":          "0fe1663245a3a510f241b27e645b52ae72f36efaa13dc89e9aa5c21d33e15308",
 		"toast":             "62579f3ac34fbb5bc0dad924e298a3154df882a0504bd30197ba90bff2f25bd4",
 		"vectorscope":       "2c2d10b7b1627ea9ca443d70d4b17cf0cdb17bf14040dab7a74e37f2b4b4d163",
 		"waveform":          "a2fe57565f781a52c1b6566e84acb0d20accc6ea59ec398440da3fd01392567b",
@@ -176,9 +179,7 @@ func TestDrawTree(t *testing.T) {
 		"gridview":          "bcad7f22b1ebf05c3d4c7a2fddaec01fff777f515477ce86417a567e3601f618",
 		"histogram":         "dc84702a9944259d38b820f32878dba5f25ea1a50babe4b97f01b95edf775e70",
 		"hotkey":            "7aade28df62dd72761cf779855d24a6aa46d2eb48a5672d4217abc05d67a1ae4",
-		"hsvcircle":         "28648980934f196612f25d081c70a6ec7aac81cad05f3986c77459d82df42e27",
-		"hsvsquare":         "16ba5cc65d6096e1d81c01b7e39a682494d345c41012893c08b57fffce5490eb",
-		"huestrip":          "bc1210380a63d7c838ddc4c654e2a6155c07c9f69a28dc854b77bed9d21a74ef",
+		"hsvcontrol":        "28648980934f196612f25d081c70a6ec7aac81cad05f3986c77459d82df42e27",
 		"idselector":        "e3b1bbc3e38fb8dc14922b50fcbe738afddc9222ee9d97521de466e857db56a0",
 		"image":             "881598105bbaf75519b045183084f4cc40b1f056e92faaba7dd5ef335b4a1684",
 		"label":             "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
@@ -221,15 +222,17 @@ func TestDrawTree(t *testing.T) {
 		"timeline":          "1914d07dbf55209501e18f36daaea27423d5267be6aa9afd44a5f9575b3101f4",
 		"toggle":            "94d41d172fe52182ed40a1490f32277ffe657cbd8e5c64a070382ccdcb31c990",
 		"tree":              "7cb9cfa6f8a6f320146ea70fc24cda8d4fd7949b5c201189b58498db889bd475",
-		"valuestrip":        "516e1c0e2f0b2a02848eb8130a979ffb1efe213484262722992a341f146a68d4",
 		"vectorfield":       "390266f11817c9486e6dbe716e09a9f68eb31cf4e64d60be9147c6fb38b70637",
 		"video":             "881598105bbaf75519b045183084f4cc40b1f056e92faaba7dd5ef335b4a1684",
 		"viewport":          "ba3a4ff050cb99c92a259f20baa9d67771f870267238d064d28c335dc0e4e206",
 		"virtuallist":       "b4941c8c5b6f861c4736089200805f6b728c6b3e25697017e276394fe72bfe12",
+
+		"hsvcontrol/Square":     "16ba5cc65d6096e1d81c01b7e39a682494d345c41012893c08b57fffce5490eb",
+		"hsvcontrol/HueStrip":   "bc1210380a63d7c838ddc4c654e2a6155c07c9f69a28dc854b77bed9d21a74ef",
+		"hsvcontrol/ValueStrip": "516e1c0e2f0b2a02848eb8130a979ffb1efe213484262722992a341f146a68d4",
 	}
 
-	for _, w := range widgetSamples(t) {
-		name := widgetName(w)
+	check := func(name string, w rasm.Widget) {
 		t.Run(name, func(t *testing.T) {
 			ctx := coretest.Bind(sampleRoot(w))
 			defer ctx.Free()
@@ -242,6 +245,19 @@ func TestDrawTree(t *testing.T) {
 			require.Equal(t, golden[name], got)
 		})
 		delete(golden, name)
+	}
+
+	for _, w := range widgetSamples(t) {
+		check(widgetName(w), w)
+	}
+
+	for name, mode := range map[string]hsvcontrol.Mode{
+		"Square":     hsvcontrol.Square,
+		"HueStrip":   hsvcontrol.HueStrip,
+		"ValueStrip": hsvcontrol.ValueStrip,
+	} {
+		picker := colorpicker.New(swatch.New("Color", rasm.Color{0.2, 0.5, 0.8, 1}, swatch.Opt{}))
+		check("hsvcontrol/"+name, hsvcontrol.New(picker, hsvcontrol.Opt{Mode: mode}))
 	}
 
 	require.Empty(t, golden)
@@ -335,8 +351,9 @@ func TestBase_BaseWidget(t *testing.T) {
 			"SetSpacing", "SetAlign", "SetIcon",
 			"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize",
 		},
-		"canvas": {"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize"},
-		"flex":   {"FlexLayout"},
+		"canvas":    {"InitLayout", "Managed", "DrawManaged", "HitManaged", "Place", "ChildSize"},
+		"flex":      {"FlexLayout"},
+		"separator": {"SetTooltip", "TooltipText"},
 	}
 	kernel := load(t, ".").Scope()
 
@@ -440,10 +457,7 @@ func TestBase_BaseWidget(t *testing.T) {
 			checkWidgetOwnership(t, kernel, ptr)
 			checkPrivateLayout(t, name, ptr, scope.Lookup("Opt"))
 
-			for _, method := range absent[name] {
-				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
-				require.Nil(t, obj, "%s promotes %s", name, method)
-			}
+			checkAbsentAPI(t, name, ptr, scope, absent[name])
 
 			checkWidgetFiles(t, dir, typ, scope.Lookup("Opt") != nil)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
@@ -460,6 +474,23 @@ func ExampleContext() {
 	fmt.Println(ctx.Clipboard.Get())
 
 	// Output: hello
+}
+
+func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.Scope, methods []string) {
+	t.Helper()
+
+	switch name {
+	case "area", "column", "filebrowser", "gridview", "list", "nodeeditor", "reorderable", "split", "tree":
+		field, _, _ := types.LookupFieldOrMethod(scope.Lookup("Opt").Type(), false, nil, "Tooltip")
+		require.Nil(t, field, "%s.Opt exposes a container tooltip", name)
+
+		methods = append(methods, "SetTooltip", "TooltipText", "HasHoverOverlay", "HoverOverlay")
+	}
+
+	for _, method := range methods {
+		obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
+		require.Nil(t, obj, "%s promotes %s", name, method)
+	}
 }
 
 func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types.Object) {
@@ -897,9 +928,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		gridview.New([]gridview.GridItem{{Label: "Scene", Color: &color}}, 0, gridview.Opt{}),
 		histogram.New([]float64{0.1, 0.3, 0.8, 0.4}, histogram.Opt{}),
 		hotkey.New("Save", "Ctrl+S", hotkey.Opt{}),
-		hsvcircle.New(picker()),
-		hsvsquare.New(picker()),
-		huestrip.New(picker()),
+		hsvcontrol.New(picker(), hsvcontrol.Opt{}),
 		idselector.New(items, "Two", idselector.Opt{}),
 		sampleImage(),
 		content(),
@@ -951,7 +980,6 @@ func sampleViews() []rasm.Widget {
 	items := []string{"One", "Two", "Three"}
 	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}
-	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 
 	return []rasm.Widget{
@@ -964,6 +992,7 @@ func sampleViews() []rasm.Widget {
 		sidebar.New(sidebar.Opt{}, panel.New("Scene", panel.Opt{}, content())),
 		sidetabs.New([]sidetabs.SideTab{{Title: "Scene", Page: content()}}, sidetabs.Opt{}),
 		slider.New("Mix", 0.6, slider.Opt{}),
+		divider.New(divider.Opt{}),
 		split.New(content(), content(), split.Opt{}),
 		swatch.New("Color", color, swatch.Opt{}),
 		table.New(
@@ -976,10 +1005,11 @@ func sampleViews() []rasm.Widget {
 		text.New("Name", "Cube", text.Opt{}),
 		textarea.New("One\nTwo\nThree", textarea.Opt{}),
 		sampleTimeline(),
+		textline.New("Save"),
+		tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
 		toast.New("Saved", toast.Opt{Duration: -1}),
 		toggle.New("Enabled", true, toggle.Opt{}),
 		tree.New([]*tree.Node{tree.Item("Scene", tree.NodeOpts{})}, tree.Opt{}),
-		valuestrip.New(picker()),
 		vectorfield.New("XYZ", []float64{1, 2, 3}, vectorfield.Opt{}),
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),

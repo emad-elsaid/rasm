@@ -13,6 +13,8 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -34,12 +36,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
 const (
@@ -94,7 +98,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
 		Icon:     icons.Eyedropper(),
-		Desc:     "Select a widget in the application (Ctrl+Shift+C)",
+		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
@@ -574,7 +578,12 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		i.tree,
 	)
 
-	return panes(left, i.properties())
+	panes := split.New(left, i.properties(), split.Opt{
+		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
+	})
+	panes.Divider().SetTooltip(tooltip.Text("Drag to resize · Double-click to reset"))
+
+	return panes
 }
 
 func (i *Inspector) itemFields() {
@@ -864,7 +873,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	item := i.items[n]
 	prev := i.snapshots[n]
 	label := nodeLabel(n)
-	filterChanged := i.query != "" && (prev.desc != n.Desc || prev.label != label)
+	filterChanged := i.query != "" && (prev.desc != tooltip.Of(n) || prev.label != label)
 
 	if item == nil || prev.parent != n.Parent || filterChanged {
 		i.rebuild = true
@@ -936,7 +945,7 @@ func (i *Inspector) buildTreeRows(
 
 		snapshot := treeSnapshot{
 			parent:    n.Parent,
-			desc:      n.Desc,
+			desc:      tooltip.Of(n),
 			collapsed: collapsed,
 			label:     nodeLabel(n),
 			name:      name(n),
@@ -948,7 +957,8 @@ func (i *Inspector) buildTreeRows(
 			}
 		}
 
-		if i.query == "" || strings.Contains(strings.ToLower(name(n)+" "+snapshot.label+" "+n.Desc), i.query) {
+		if i.query == "" ||
+			strings.Contains(strings.ToLower(snapshot.name+" "+snapshot.label+" "+snapshot.desc), i.query) {
 			matches++
 		} else if item.ChildCount() == 0 {
 			snapshot.hidden = true
@@ -1042,7 +1052,7 @@ func (i *Inspector) updateProperties() {
 	i.empty.SetVisible(n == nil)
 	i.detailsPane.SetVisible(n != nil)
 	i.undoButton.SetEnabled(len(i.undo) > 0 || len(i.pending.changes) > 0)
-	i.description.SetVisible(n != nil && n.Desc != "")
+	i.description.SetVisible(n != nil && tooltip.Of(n) != "")
 
 	for _, b := range []*rasm.Base{&i.enabled.Base, &i.shrink.Base, &i.grow.Base, &i.height.Base} {
 		b.SetEnabled(n != nil)
@@ -1068,7 +1078,7 @@ func (i *Inspector) updateProperties() {
 
 	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
-	setLabel(i.description, n.Desc)
+	setLabel(i.description, tooltip.Of(n))
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 
 	nw, nh := n.CachedSize()
@@ -1752,13 +1762,10 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p := &i.performance
 
 	p.changed = true
-	p.chart = &frameChart{p: p}
-	rasm.InitBase(p.chart)
+	p.chart = viewport.New(viewport.Opt{OnPress: p.pressChart, Fallback: p.drawChart})
 
-	p.chart.Meta.Name = "frame timeline"
-	p.chart.Meta.Flags = rasm.ClsInteractive
-	p.chart.Meta.Cursor = input.CursorHand
-	p.chart.SetDescription("Click a bar to locate its frame in the table")
+	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
+	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
 	p.summary = label.New("", label.Opt{Bold: true})
 	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, OnChange: func(index int) {

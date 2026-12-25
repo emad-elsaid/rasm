@@ -8,11 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
+	tooltip.Support
 	caption label.Label
 	menu.Choice
 	HTML    bool
@@ -25,6 +27,7 @@ func New(label string, items []string, value string, opt Opt) *Dropdown {
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
 
 	n.caption.InitCaption(&n.Base)
+	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
 	if opt.IconOnly {

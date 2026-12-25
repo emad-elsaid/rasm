@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 func eventArea(w rasm.Widget, index int) *area.Area {
@@ -1037,8 +1038,6 @@ func moveArea(tpl, dst *area.Area) {
 
 	dst.SetEditor(tpl.Editor())
 
-	dst.Desc = tpl.Desc
-
 	dst.SetVisible(tpl.Visible())
 	dst.SetEnabled(tpl.Enabled())
 	dst.SetEvents(tpl.EventsEnabled())
@@ -1273,7 +1272,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
 	top := max(y+int(7*rd.Scale()), screen.Y)
 	back := rasm.Pixels(left, top, int(width), int(height))
-	rd.WidgetTooltipBack(back)
+	tooltip.DrawBackground(rd, back)
 
 	line1 := rasm.Pixels(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))

@@ -58,9 +58,14 @@ func (w *TextLine) Paint(rd *Renderer, box image.Rectangle, s string, ink [4]uin
 
 // PaintAt draws a baseline-aligned caption within the parent's clip.
 func (w *TextLine) PaintAt(rd *Renderer, x, baseline float32, s string, ink [4]uint8, mono bool) {
+	w.Position(x, baseline, s, ink, mono)
+	DrawTree(w.Caption.owner, rd)
+}
+
+// Position supplies baseline-aligned text for the next draw.
+func (w *TextLine) Position(x, baseline float32, s string, ink [4]uint8, mono bool) {
 	w.Text, w.ink, w.x, w.baseline = s, ink, x, baseline
 	w.positioned, w.mono = true, mono
-	DrawTree(w.Caption.owner, rd)
 }
 
 // PaintRun paints a positioned run with the caller's font and fractional ink.
@@ -364,11 +369,6 @@ func (w *TextLine) underlineText(rd *Renderer, x, base float32, s string, color 
 	DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, bold)
 }
 
-func (w *TextLine) tooltip(rd *Renderer, r image.Rectangle, s string, ink [4]uint8, pad float32) {
-	Arrange(w.Caption.owner, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
-	w.PaintAt(rd, float32(r.Min.X)+0.5*pad, rd.TextBaseline(r), s, ink, false)
-}
-
 type overlayLines struct {
 	root  Base
 	lines []*TextLine
@@ -380,16 +380,13 @@ func (o *overlayLines) line(i int) *TextLine {
 	}
 
 	for len(o.lines) <= i {
-		w := &struct {
-			Base
-			TextLine
-		}{}
-		InitBase(w, &w.Caption, &w.LeadingIcon)
+		line := new(TextLine)
+		w := InitBase(new(Base), &line.Caption, &line.LeadingIcon)
 
 		w.Meta.Name = "label"
 		o.root.Add(w)
 
-		o.lines = append(o.lines, &w.TextLine)
+		o.lines = append(o.lines, line)
 	}
 
 	return o.lines[i]

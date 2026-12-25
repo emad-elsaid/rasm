@@ -141,21 +141,6 @@ func TestContextDamage_Add(t *testing.T) {
 	}
 }
 
-func TestPopupStack_Forget(t *testing.T) {
-	var ctx Context
-
-	parent := &Base{}
-
-	ctx.tip.node = &Base{Parent: parent}
-	ctx.tip.shown = true
-
-	ctx.Popups.forget(&ctx, parent)
-
-	if ctx.tip.node != nil || ctx.TooltipVisible() {
-		t.Fatal("tooltip state should clear when its subtree leaves")
-	}
-}
-
 func TestHit(t *testing.T) {
 	type hotWidget struct{ Base }
 
@@ -231,7 +216,7 @@ func TestContext_Forget(t *testing.T) {
 		require.Nil(t, ctx.animFrom)
 	})
 
-	t.Run("ForgetClosesOwnedPopupsAndTooltip", func(t *testing.T) {
+	t.Run("ForgetClosesOwnedPopups", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
 		owner := newTestStack().BaseWidget()
@@ -241,14 +226,10 @@ func TestContext_Forget(t *testing.T) {
 		ctx.Popups.Open(pop, owner, nil)
 		require.Equal(t, 1, ctx.Popups.Len())
 
-		ctx.tip.node = owner
-		ctx.tip.shown = true
 		ctx.lastClickNode = owner
 		ctx.forget(owner)
 
 		require.Zero(t, ctx.Popups.Len())
-		require.Nil(t, ctx.tip.node)
-		require.False(t, ctx.TooltipVisible())
 		require.Nil(t, ctx.lastClickNode)
 	})
 }

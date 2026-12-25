@@ -7,11 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
 	rasm.Base
+	tooltip.Support
 	caption *label.Label
 	rasm.Caption
 	rasm.FactorValue
@@ -24,6 +26,7 @@ func New(value float64, o Opt) *Progress {
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
+	n.SetTooltip(o.Tooltip)
 	n.SetFactor(value)
 
 	if o.Text != "" {

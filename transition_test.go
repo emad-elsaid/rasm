@@ -14,6 +14,7 @@ import (
 type motionProbe struct {
 	rasm.Base
 	target, shown float32
+	initial       *float32
 	layouts       int
 	hover         int
 	color         [4]uint8
@@ -30,9 +31,39 @@ func (p *motionProbe) Arrange(*rasm.Renderer) {
 func (p *motionProbe) Draw(rd *rasm.Renderer) {
 	p.color = rd.WidgetState(&rd.Theme.Regular, p.hover).Inner
 	if rd.ClipVisible(rasm.Pixels(0, 0, 40, 20)) {
-		p.shown = rd.Tween("width", p.target, rd.Theme.Motion.Hover)
+		if p.initial != nil {
+			p.shown = rd.TweenFrom("width", *p.initial, p.target, rd.Theme.Motion.Hover)
+		} else {
+			p.shown = rd.Tween("width", p.target, rd.Theme.Motion.Hover)
+		}
+
 		rd.Fill(0, 0, p.shown, 20, rd.Theme.Text)
 	}
+}
+
+func TestRenderer_TweenFrom(t *testing.T) {
+	p := &motionProbe{initial: new(float32(20)), target: 100}
+	rasm.InitBase(p)
+
+	s := coretest.New(p, 100, 40)
+
+	defer s.Close()
+
+	s.Frame()
+	require.InDelta(t, 20, p.shown, 0)
+
+	*p.initial = 10
+
+	s.Advance(50 * time.Millisecond)
+	s.Frame()
+	require.InDelta(t, 80, p.shown, 0)
+
+	p.ForgetTween("width")
+	s.Frame()
+	require.InDelta(t, 10, p.shown, 0)
+	s.Ctx.SetAnimations(false)
+	s.Frame()
+	require.InDelta(t, 100, p.shown, 0)
 }
 
 func TestRenderer_Tween(t *testing.T) {

@@ -6,6 +6,8 @@ package toggle
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 
@@ -20,6 +22,7 @@ import (
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
 	rasm.Base
+	tooltip.Support
 	caption *label.Label
 	checkbox.Boolean
 	rasm.LabelText
@@ -35,6 +38,7 @@ func New(title string, value bool, o Opt) *Toggle {
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
 
 	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 
 	if title != "" {

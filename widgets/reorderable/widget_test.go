@@ -9,6 +9,8 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -17,6 +19,21 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
+
+func TestNew(t *testing.T) {
+	row := label.New("A", label.Opt{Tooltip: tooltip.Text("Row A")})
+	w := New(Opt{}, row)
+	s := coretest.New(w, 240, 100)
+
+	defer s.Close()
+
+	s.Motion(row.X+5, row.Y+5, 0)
+	s.Advance(time.Second)
+	require.Same(t, &w.Base, s.Ctx.Hover)
+	require.True(t, tooltip.Visible(s.Ctx))
+	row.SetTooltip(nil)
+	require.False(t, tooltip.Visible(s.Ctx))
+}
 
 func TestReorderable_Detach(t *testing.T) {
 	w := New(Opt{}, label.New("A", label.Opt{}), label.New("B", label.Opt{}))

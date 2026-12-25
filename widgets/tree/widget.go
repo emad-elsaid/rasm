@@ -74,7 +74,13 @@ func New(roots []*Node, o Opt) *Tree {
 	widget.Init(model{widget})
 
 	widget.Striped = true
-	rasm.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
+	rasm.InitBase(
+		widget,
+		&widget.HoverIndex,
+		&widget.RowCount,
+		&widget.VerticalScroll,
+		&widget.IconItems,
+	)
 
 	o.Apply(widget)
 

@@ -6,6 +6,8 @@ package viewport
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -14,6 +16,7 @@ import (
 // Viewport composites a retained color target in ordinary widget draw order.
 type Viewport struct {
 	rasm.Base
+	tooltip.Support
 	opt        Opt
 	target     gpu.Target
 	unregister func()
@@ -25,6 +28,7 @@ func New(o Opt) *Viewport {
 	v := &Viewport{opt: o}
 	rasm.InitBase(v)
 	o.Apply(v)
+	v.SetTooltip(o.Tooltip)
 
 	return v
 }

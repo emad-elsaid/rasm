@@ -9,6 +9,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 | Component | Go constructor | Purpose |
 |---|---|---|
+| [Text line](/components/textline) | `textline.New(text)` | Single line without padding |
+| [Tooltip](/components/tooltip) | `tooltip.New(content)` | Preview a hover hint |
 | [Label](/components/label) | `label.New(text, opt)` | Static text and optional icon |
 | [Badge](/components/badge) | `badge.New(text, opt)` | Compact status label |
 | [Button](/components/button) | `button.New(text, opt)` | Operator button |
@@ -37,10 +39,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Color Swatch](/components/color-swatch) | `swatch.New(label, value, opt)` | Compact color field |
 | [Color Picker](/components/color-picker) | `colorpicker.New(swatch)` | Full color picker popup |
 | [Eyedropper](/components/eyedropper) | `eyedropper.New(pick)` | Sample a window pixel |
-| [Color wheel](/components/hsv-circle) | `hsvcircle.New(picker)` | Choose hue and saturation |
-| [Color square](/components/hsv-square) | `hsvsquare.New(picker)` | Choose saturation and brightness |
-| [Hue Strip](/components/hue-strip) | `huestrip.New(picker)` | Horizontal hue control |
-| [Value Strip](/components/value-strip) | `valuestrip.New(picker)` | Vertical brightness control |
+| [Color control](/components/hsv-control) | `hsvcontrol.New(picker, opt)` | Choose hue, saturation, or brightness |
 | [Progress](/components/progress) | `progress.New(value, opt)` | Progress bar |
 | [Meter](/components/meter) | `meter.New(value, opt)` | Threshold meter |
 | [Scrollbar](/components/scrollbar) | `scrollbar.New(opt)` | Standalone scrollbar |
@@ -56,6 +55,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Grid](/components/grid) | `grid.New(opt, children...)` | Fixed-column grid |
 | [Frame](/components/frame) | `frame.New(children...)` | Pack, grid, or place children |
 | [Split](/components/split) | `split.New(left, right, opt)` | Two panes with proportional widths |
+| [Divider](/components/divider) | `divider.New(opt)` | Drag handle for adjacent panes |
 | [Panel](/components/panel) | `panel.New(title, opt, children...)` | Collapsible panel with a header |
 | [Panel Body](/components/panel-body) | `panelbody.New(children...)` | Lay out panel contents |
 | [Tabs](/components/tabs) | `tabs.New(pages, opt)` | Tabbed pages |

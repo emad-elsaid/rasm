@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/coretest"
 
@@ -14,6 +17,22 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
+
+func TestNew(t *testing.T) {
+	t.Run("Hover text without pointer capture", func(t *testing.T) {
+		n := New("FPS", Opt{Tooltip: tooltip.Text("Frames per second")})
+		s := coretest.New(n, 240, 100)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		s.Advance(time.Second)
+		require.True(t, tooltip.Visible(s.Ctx))
+		require.Nil(t, s.Ctx.HitAt(20, 10))
+		n.SetTooltip(nil)
+		require.False(t, tooltip.Visible(s.Ctx))
+	})
+}
 
 func TestLabel_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()

@@ -10,6 +10,7 @@ import (
 // Opt configures Button.
 type Opt struct {
 	rasm.Opt
+	Tooltip   rasm.Widget
 	Icon      icons.Icon
 	Flat      bool // no emboss
 	PassEnter bool // leave Return and keypad Enter to the parent

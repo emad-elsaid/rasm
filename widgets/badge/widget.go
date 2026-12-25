@@ -7,11 +7,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Badge displays a short status label.
 type Badge struct {
 	rasm.Base
+	tooltip.Support
 	caption *label.Label
 	rasm.Background
 	rasm.Caption
@@ -25,6 +27,7 @@ func New(text string, o Opt) *Badge {
 
 	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
+	w.SetTooltip(o.Tooltip)
 	w.SetText(text)
 
 	if o.Color != nil {

@@ -10,6 +10,7 @@ import (
 // Opt configures a toggle.
 type Opt struct {
 	rasm.Opt
+	Tooltip  rasm.Widget
 	Icon     icons.Icon // Toggle
 	IconOn   icons.Icon // Toggle's icon while on
 	Flat     bool       // Toggle without emboss

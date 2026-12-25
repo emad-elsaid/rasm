@@ -8,11 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
 	rasm.Base
+	tooltip.Support
 	caption label.Label
 	Boolean
 	rasm.LabelText
@@ -24,6 +26,7 @@ func New(label string, value bool, o Opt) *Checkbox {
 	rasm.InitBase(n, &n.Scalar, &n.LabelText)
 
 	n.caption.InitCaption(&n.Base)
+	n.SetTooltip(o.Tooltip)
 	n.Configure(value, o)
 
 	if label != "" {

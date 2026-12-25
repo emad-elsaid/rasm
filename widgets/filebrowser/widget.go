@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -136,7 +138,8 @@ func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.
 		b.Icon = icon
 	}
 
-	b.Desc = tip
+	b.SetTooltip(tooltip.Text(tip))
+
 	b.OnClick = cb
 
 	return b
@@ -150,7 +153,8 @@ func fbBuildHeader(f *dialog) {
 	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", f.CreateFolder)
 
 	f.Path = text.New("", "", text.Opt{})
-	f.Path.Desc = "Directory path"
+	f.Path.SetTooltip(tooltip.Text("Directory path"))
+
 	f.Path.OnChange = func() { f.Navigate(f.Path.Text, true) }
 	f.Self.BaseWidget().Add(f.Path)
 
@@ -160,7 +164,8 @@ func fbBuildHeader(f *dialog) {
 	f.Self.BaseWidget().Add(f.SearchF)
 
 	f.BHidden = toggle.New("", false, toggle.Opt{})
-	f.BHidden.Desc = "Show hidden dot files (Ctrl+H)"
+	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
+
 	f.BHidden.OnChange = func() {
 		f.Hidden = f.BHidden.Value != 0
 		f.FilterSort()
@@ -188,7 +193,8 @@ func fbBuildSide(f *dialog) {
 
 func fbBuildExec(f *dialog) {
 	f.Fname = text.New("", "", text.Opt{})
-	f.Fname.Desc = "File name"
+	f.Fname.SetTooltip(tooltip.Text("File name"))
+
 	f.Fname.OnChange = func() {
 		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {

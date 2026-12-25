@@ -42,7 +42,6 @@ type Base struct {
 	visible, enabled            bool
 	events, arrange, configured bool
 
-	Desc           string
 	CursorOverride int
 	FontScale      float32
 	HeightUnits    float32
@@ -63,6 +62,12 @@ func (n *Base) Visible() bool {
 
 // SetLayoutVisible updates visibility during arrangement without scheduling a second layout.
 func (n *Base) SetLayoutVisible(on bool) {
+	if n.visible && !on {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.forgetHover(n)
+		}
+	}
+
 	n.visible = on
 }
 
@@ -88,8 +93,7 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 			ctx.EndEdit(true)
 		}
 
-		ctx.contextInput.forget(n)
-		ctx.Popups.forget(ctx, n)
+		ctx.forgetInput(n)
 	}
 }
 
@@ -588,13 +592,6 @@ func (n *Base) MoveHandlers(from Widget) {
 
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
-}
-
-// SetDescription supplies the text shown in the widget's tooltip.
-func (n *Base) SetDescription(s string) {
-	n.Stale()
-
-	n.Desc = s
 }
 
 // SetHeight sets the requested height in widget units.

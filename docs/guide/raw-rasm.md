@@ -136,7 +136,7 @@ fmt.Println(redraw)
 
 For timers, set `CanSchedule_: true` and supply an `AfterFunc` that schedules
 `f` on the host loop and returns a `rasm.Timer`. Its `Stop` method cancels
-the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
+the callback. Use `tooltip.Show(ctx)` from `widgets/tooltip` to display a hint immediately in tests.
 
 Pass your custom host's window factory directly to the app:
 

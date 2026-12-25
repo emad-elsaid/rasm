@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
@@ -75,7 +76,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	for i, p := range pages {
 		b := button.New("", button.Opt{
-			Icon: p.Icon, Desc: p.Title, Flat: true,
+			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
 			OnClick: func() { w.SelectTab(i) },
 		})
 		w.Add(b)
@@ -204,7 +205,10 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	for i, child := range n.buttons {
 		b := rasm.As[*button.Button](child)
 
-		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
+		b.Icon = n.ItemIcon(i)
+		if title := n.ItemText(i); b.TooltipText() != title {
+			b.SetTooltip(tooltip.Text(title))
+		}
 	}
 
 	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)

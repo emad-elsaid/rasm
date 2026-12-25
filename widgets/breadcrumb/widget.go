@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
@@ -55,7 +56,7 @@ func (w *Breadcrumb) SetPath(path []string) {
 		}
 
 		w.Add(button.New(name, button.Opt{
-			Desc: "Go to " + name, Disabled: !w.Enabled(), Flat: true,
+			Tooltip: tooltip.Text("Go to " + name), Disabled: !w.Enabled(), Flat: true,
 			OnClick: func() {
 				if w.Enabled() && w.onNavigate != nil {
 					w.onNavigate(i)

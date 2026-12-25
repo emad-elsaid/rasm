@@ -6,13 +6,13 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 )
 
 func main() {
 	// #region hue-strip
 	color := example.NewHSV(0.35, 1, 1)
-	strip := huestrip.New(color)
+	strip := hsvcontrol.New(color, hsvcontrol.Opt{Mode: hsvcontrol.HueStrip})
 	strip.SetGeometry(rasm.Geom{Reqh: 40})
 
 	values := color.Readout(strip)

@@ -137,7 +137,7 @@ packages such as `widgets/button` explicitly for their constructors.
 
 Composite widgets import the widgets they use. For example, `filebrowser`
 imports `filelist`, `text`, `panel`, and `menu`. The `colorpicker` package
-imports `hsvcircle`, `slider`, and `text`. Go rejects import cycles.
+imports `hsvcontrol`, `slider`, and `text`. Go rejects import cycles.
 
 To customize a built-in widget, write a constructor or compose existing widgets.
 
@@ -167,6 +167,11 @@ pixel without editing `rasm`.
 
 ## Shared options and motion
 
+To support [tooltips](/components/tooltip), embed `tooltip.Support` from `widgets/tooltip`.
+Add a `Tooltip rasm.Widget` field to the widget's `Opt` and
+call `w.SetTooltip(o.Tooltip)` in the constructor. Call `tooltip.Of(w)`
+to read the text from any widget.
+
 Call `rasm.Opt.Apply(n)` to apply shared fields. To animate a numeric value,
 pass its setter to `anim.Setter` and play the animation on `n.AnimationPlayer()`.
 
@@ -185,8 +190,8 @@ rd.R.Circle(x, centerY, radius, 0, colors.RGBA(palette.Text))
 For each track type, scalar or palette, use comparable, stable keys that are
 unique within the widget. Prefer item identity when rows move.
 
-The first paint samples the target directly. Invalidate after changing state. Each
-subsequent target change starts from the current interpolated value.
+`Tween` starts at the target. Use `rd.TweenFrom(key, initial, target, timing)` to animate from a different value on the first paint.
+Invalidate after changing state. Each subsequent target change starts from the current interpolated value.
 Call `ForgetTween(key)` when removing a part permanently so a clipped
 widget releases the key without waiting for a full repaint.
 Pass `theme.Transition{}` while following a pointer directly. Keep hit

@@ -49,7 +49,7 @@ func TestCaption_SetText(t *testing.T) {
 
 	for _, name := range []string{
 		"Flags", "LayoutData", "User", "Ref", "Anim", "ViewSeen", "Collapsed", "Vector",
-		"OnClick", "OnChange", "Opaque",
+		"OnClick", "OnChange", "Opaque", "Desc", "Tooltip",
 		"extras", "Text", "Label", "Icon", "IconOn", "Value", "Defval", "Color",
 		"Spacing", "Padding", "Rows", "Columns", "Current", "Items", "Mask", "Factor", "ScrollX",
 		"BG", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
@@ -67,7 +67,7 @@ func TestCaption_SetText(t *testing.T) {
 		"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
 		"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIcons",
 		"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
-		"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon",
+		"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon", "SetDescription", "SetTooltip",
 	} {
 		require.Nil(t, methods.Lookup(pkg, name), "Base method %s", name)
 	}
@@ -163,19 +163,6 @@ func TestScalar_SetValueInitial(t *testing.T) {
 		w.SetValueInitial(1.4)
 		require.InDelta(t, 1.0, w.Value, 0)
 	})
-}
-
-func TestBase_SetDescription(t *testing.T) {
-	n := newTestStack()
-
-	n.SetDescription("tooltip")
-
-	require.Equal(t, "tooltip", n.Desc)
-
-	n.SetCursor(0)
-	require.Equal(t, 1, n.CursorOverride)
-	n.SetCursor(-3)
-	require.Zero(t, n.CursorOverride)
 }
 
 func TestTextInput_TextValue(t *testing.T) {

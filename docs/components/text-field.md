@@ -13,7 +13,7 @@ Use `text.New` to display a label and edit one line of text.
 | `Icon` | `icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the text changes. |
-| `Desc` | `string` | Shared tooltip description. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
 ## Examples

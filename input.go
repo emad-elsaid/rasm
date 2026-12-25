@@ -13,8 +13,8 @@ import (
 const (
 	doubleClickInterval = 350 * time.Millisecond
 	doubleClickPx       = 4
-	tooltipDelay        = 500 * time.Millisecond
-	timerFrame          = -1 // widget frames
+
+	timerFrame = -1 // widget frames
 )
 
 func keyModsMatch(mods int, k *keyBinding) bool {
@@ -25,6 +25,10 @@ func keyModsMatch(mods int, k *keyBinding) bool {
 func deepest(n *Base, x, y int) *Base {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
+	}
+
+	if _, passive := n.Widget.(HoverLayer); passive {
+		return n
 	}
 
 	for _, v := range slices.Backward(n.Kids) {

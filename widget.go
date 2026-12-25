@@ -255,3 +255,15 @@ type RowTextProvider interface {
 type FileDropHandler interface {
 	DropFiles(paths []string) bool
 }
+
+// HoverProvider creates a detached, non-interactive layer owned and freed by the context.
+type HoverProvider interface {
+	HasHoverOverlay() bool
+	HoverOverlay(owner *Base, immediate bool) HoverLayer
+}
+
+// HoverLayer places itself relative to its parent without participating in input routing.
+type HoverLayer interface {
+	Widget
+	PlaceHover(*Renderer)
+}

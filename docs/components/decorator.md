@@ -9,7 +9,7 @@ Blender-style keyframe dot for an animated property.
 | `value` | `bool` | Initial keyframe state. |
 | `Default` | `*bool` | Reset value. Pass `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
-| `Desc` | `string` | Shared option: tooltip description. |
+| `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 
