@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -64,6 +65,32 @@ func TestMenu_Measure(t *testing.T) {
 }
 
 func TestOpenMenu(t *testing.T) {
+	t.Run("custom context menu captures typing over a selection", func(t *testing.T) {
+		field := text.New("", "one two", text.Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 360)
+
+		defer s.Close()
+
+		const x, y = 85, 80
+
+		ctx := s.Ctx
+		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+			OpenMenu(ctx, field, selectionmenu.Items(&field.Base, x, y), Opt{}, x, y)
+		})
+
+		ctx.FocusNode(field)
+		s.Frame()
+		ctx.ContextMenu(x, y, 0)
+		s.Frame()
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.True(t, field.HasSelection())
+
+		s.Key("x", "x", 0)
+		require.Equal(t, "one two", field.Text)
+		require.True(t, field.HasSelection())
+		require.Same(t, &field.Base, ctx.Focus)
+	})
+
 	t.Run("surface settles without moving the hit area", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		defer ctx.Free()

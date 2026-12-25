@@ -592,6 +592,10 @@ func (v *FieldStyle) SetMask(s string) {
 		edit.Mask = v.Mask
 	}
 
+	if ctx := n.Ctx(); v.Mask != 0 && ctx != nil && ctx.Focus == n {
+		ctx.HideTouchOverlay()
+	}
+
 	n.Invalidate()
 }
 

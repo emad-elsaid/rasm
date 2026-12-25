@@ -33,21 +33,51 @@ func TestSelectionHandles_Hit(t *testing.T) {
 }
 
 func TestSelectionHandles_Release(t *testing.T) {
-	t.Run("masking during a cut cancels the command", func(t *testing.T) {
-		field := text.New("", "one two", text.Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
+	for _, tc := range []struct {
+		name                string
+		mask, frame, unmask bool
+	}{
+		{name: "uninterrupted cut"},
+		{name: "stay masked", mask: true},
+		{name: "unmask after frame", mask: true, frame: true, unmask: true},
+		{name: "unmask before frame", mask: true, unmask: true},
+	} {
+		t.Run("masking during a cut/"+tc.name, func(t *testing.T) {
+			field := text.New("", "one two", text.Opt{Live: true})
+			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
 
-		defer s.Close()
+			defer s.Close()
 
-		s.Ctx.FocusNode(field)
-		require.True(t, s.Ctx.ShowTouchOverlay())
-		s.Frame()
-		s.Touch(1, input.TouchDown, 20, 40, 0)
-		field.SetMask("•")
-		s.Touch(1, input.TouchUp, 20, 40, 0)
-		require.Empty(t, s.Clipboard())
-		require.Equal(t, "one two", field.Text)
-	})
+			s.Ctx.FocusNode(field)
+			require.True(t, s.Ctx.ShowTouchOverlay())
+			s.Frame()
+			s.Touch(1, input.TouchDown, 20, 40, 0)
+
+			if tc.mask {
+				field.SetMask("•")
+			}
+
+			if tc.frame {
+				s.Frame()
+			}
+
+			if tc.unmask {
+				field.SetMask("")
+				s.Frame()
+			}
+
+			s.Touch(1, input.TouchUp, 20, 40, 0)
+			require.Same(t, &field.Base, s.Ctx.Focus)
+
+			if tc.mask {
+				require.Empty(t, s.Clipboard())
+				require.Equal(t, "one two", field.Text)
+			} else {
+				require.Equal(t, "one two", s.Clipboard())
+				require.Empty(t, field.Text)
+			}
+		})
+	}
 
 	for _, phase := range []int{input.TouchUp, input.TouchCancel} {
 		t.Run(map[int]string{input.TouchUp: "release outside", input.TouchCancel: "cancel"}[phase], func(t *testing.T) {

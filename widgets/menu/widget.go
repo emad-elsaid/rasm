@@ -837,9 +837,17 @@ func (n *Menu) A11yDo(item, action int) int {
 	return 0
 }
 
-// OpenMenu highlights the current item and places the menu at a supplied nonzero point.
+// OpenMenu places the menu at a supplied nonzero point and captures keys when its owner has focus.
 func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
-	New(items, opt).openAt(ctx, owner, atX, atY)
+	popup := New(items, opt)
+
+	popup.place.CaptureKeys = ctx.Focus != nil && ctx.Focus == rasm.BaseOf(owner)
+
+	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
+		popup.place.AtX, popup.place.AtY = atX, atY
+	}
+
+	ctx.Popups.Open(popup, owner, nil)
 }
 
 type rowProvider interface {
@@ -956,10 +964,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 			title = c.LabelValue()
 		}
 
-		popup := New(items, Opt{Title: title, History: history})
-
-		popup.place.CaptureKeys = ctx.Focus == n
-		popup.openAt(ctx, n, e.X, e.Y)
+		OpenMenu(ctx, n, items, Opt{Title: title, History: history}, e.X, e.Y)
 
 		return
 	}
@@ -1517,16 +1522,6 @@ func (n *Menu) rowOffsets() []int {
 	}
 
 	return n.offsets
-}
-
-func (n *Menu) openAt(ctx *rasm.Context, owner rasm.Widget, atX, atY int) {
-	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
-		pl := n.Placement()
-
-		pl.AtX, pl.AtY = atX, atY
-	}
-
-	ctx.Popups.Open(n, owner, nil)
 }
 
 func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {

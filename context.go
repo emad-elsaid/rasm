@@ -330,7 +330,7 @@ func (ctx *Context) Free() {
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
 
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
 
@@ -492,7 +492,7 @@ func (ctx *Context) EndEdit(confirm bool) {
 	f := ctx.Focus
 
 	ctx.Focus = nil
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 
 	if f == nil {
 		return
@@ -739,7 +739,7 @@ func (ctx *Context) MeasureReset() {
 
 // ShowTouchOverlay mounts controls supplied by the focused widget without taking its focus.
 func (ctx *Context) ShowTouchOverlay() bool {
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 
 	n := ctx.Focus
 	if n == nil || !n.Enabled() || ctx.Modal != nil || ctx.Popups.Len() != 0 {
@@ -762,6 +762,24 @@ func (ctx *Context) ShowTouchOverlay() bool {
 	n.Invalidate()
 
 	return true
+}
+
+// HideTouchOverlay dismisses the touch controls and cancels their capture without changing focus.
+func (ctx *Context) HideTouchOverlay() {
+	layer := ctx.touch.layer
+	if layer == nil {
+		return
+	}
+
+	ctx.touch.layer, ctx.touch.capture = nil, nil
+	ctx.forget(layer)
+
+	layer.Parent = nil
+	ctx.stopTreeMotions(layer)
+	layer.Free()
+
+	ctx.FullDirty = true
+	ctx.Request()
 }
 
 // Magnify sends a pinch centered at (x, y) to the target and its ancestors.
@@ -1663,7 +1681,7 @@ func (ctx *Context) forgetInput(subtree *Base) {
 	ctx.forgetHover(subtree)
 
 	if layer := ctx.touch.layer; layer != nil && layer.Parent.IsWithin(subtree) {
-		ctx.hideTouchOverlay()
+		ctx.HideTouchOverlay()
 	}
 
 	ctx.contextInput.forget(subtree)
@@ -2480,7 +2498,7 @@ func (ctx *Context) extraButton(x, y, button int, release bool, mods int) bool {
 }
 
 func (ctx *Context) inPress(x, y, mods int) int {
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 
 	button := 1
 	if ctx.NextButton > 0 {
@@ -2746,7 +2764,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 }
 
 func (ctx *Context) inContextMenu(x, y, mods int) int {
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 
 	if ctx.extraButton(x, y, 3, false, mods|input.Button3) {
 		return 1
@@ -2827,7 +2845,7 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(text, keysym string, mods int) int {
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
@@ -3435,7 +3453,7 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	r := 0
 
 	if was == TouchPress {
-		ctx.hideTouchOverlay()
+		ctx.HideTouchOverlay()
 
 		r = ctx.cancelPointer(mods | input.FromTouch)
 		ctx.touchLeave()
@@ -3642,7 +3660,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 		if up {
 			r = ctx.Release(x, y, m)
 		} else {
-			ctx.hideTouchOverlay()
+			ctx.HideTouchOverlay()
 
 			r = ctx.cancelPointer(m)
 		}
@@ -3782,7 +3800,7 @@ func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int)
 }
 
 func (ctx *Context) touchCancelAll() {
-	ctx.hideTouchOverlay()
+	ctx.HideTouchOverlay()
 
 	t := &ctx.touch
 	if t.cancelling {
@@ -3989,23 +4007,6 @@ func ScrollAtEnd(pos, limit int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }
 
-func (ctx *Context) hideTouchOverlay() {
-	layer := ctx.touch.layer
-	if layer == nil {
-		return
-	}
-
-	ctx.touch.layer, ctx.touch.capture = nil, nil
-	ctx.forget(layer)
-
-	layer.Parent = nil
-	ctx.stopTreeMotions(layer)
-	layer.Free()
-
-	ctx.FullDirty = true
-	ctx.Request()
-}
-
 func (ctx *Context) touchLayer() *Base {
 	layer := ctx.touch.layer
 	if layer == nil {
@@ -4013,7 +4014,7 @@ func (ctx *Context) touchLayer() *Base {
 	}
 
 	if layer.Parent != ctx.Focus || ctx.Modal != nil || ctx.Popups.Len() != 0 || ctx.IME.Composing() {
-		ctx.hideTouchOverlay()
+		ctx.HideTouchOverlay()
 
 		return nil
 	}
@@ -4029,7 +4030,7 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 
 	target := Hit(layer, scalar.IRound(c.x), scalar.IRound(c.y))
 	if target == nil || !target.Enabled() {
-		ctx.hideTouchOverlay()
+		ctx.HideTouchOverlay()
 
 		return false
 	}
