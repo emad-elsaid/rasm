@@ -22,6 +22,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -545,7 +546,7 @@ func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s 
 
 // DrawTree paints the title or query, item rows and submenu indicators.
 func (n *Menu) DrawTree(rd *rasm.Renderer) {
-	r := rd.RevealMenu(rasm.NodeRect(n), &n.place)
+	r := n.revealBackground(rd)
 	v := n.viewport()
 	p := v.Min.X - n.X
 	th := v.Min.Y - n.Y - p
@@ -589,6 +590,36 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	}
 
 	menuDrawRows(rd, n, items, n.current)
+}
+
+// DrawBackground paints a menu-style popup with a short inset and fade.
+func DrawBackground(rd *rasm.Renderer, popup rasm.Widget, r image.Rectangle) {
+	f := entrance(rd, popup, rd.Theme.Motion.Color)
+	inset := min(r.Dy()/4, scalar.IRound((1-f)*rd.Scale()*3))
+
+	r.Min.Y += inset
+
+	r.Max.Y -= inset
+	drawSurface(rd, r, f)
+}
+
+func entrance(rd *rasm.Renderer, popup rasm.Widget, timing theme.Transition) float32 {
+	if rd.Ctx == nil || rd.Ctx.Popups.Index(popup) < 0 {
+		return 1
+	}
+
+	type popupEntrance struct{}
+
+	return rd.TweenFrom(popupEntrance{}, 0, 1, timing)
+}
+
+func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
+	style := rd.Theme.MenuBack
+
+	style.NoEmboss = 1
+	style.Inner[3] = uint8(float32(style.Inner[3]) * (.75 + .25*f))
+	rd.ShadowRect(r, rd.WidgetRadius(&style))
+	rd.Control(&style).Box(r, rasm.CnrAll, nil)
 }
 
 func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current string) {
@@ -1476,6 +1507,35 @@ func (n *Menu) rowOffsets() []int {
 	}
 
 	return n.offsets
+}
+
+func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
+	r := rasm.NodeRect(n)
+	f := entrance(rd, n, rd.Theme.Motion.Expansion)
+
+	if f < 1 {
+		dx := scalar.IRound(float32(r.Dx()) * .85 * (1 - f))
+		dy := scalar.IRound(float32(r.Dy()) * .85 * (1 - f))
+
+		switch {
+		case n.place.SideX != rasm.PlaceNone:
+			if r.Min.X < n.place.SideX {
+				r.Min.X += dx
+			} else {
+				r.Max.X -= dx
+			}
+		case n.place.AtY != rasm.PlaceNone && r.Min.Y < n.place.AtY:
+			r.Min.Y += dy
+		case n.place.AtY == rasm.PlaceNone && n.Parent != nil && r.Max.Y <= n.Parent.Y:
+			r.Min.Y += dy
+		default:
+			r.Max.Y -= dy
+		}
+	}
+
+	drawSurface(rd, r, f)
+
+	return r
 }
 
 func (n *Menu) rowBounds() rasm.Rect {

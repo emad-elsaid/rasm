@@ -566,7 +566,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := label.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
-		rd.WidgetMenuBack(tr, rasm.CnrAll)
+		menu.DrawBackground(rd, n, tr)
 		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
 	}
 }

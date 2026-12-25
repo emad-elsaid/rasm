@@ -5,6 +5,7 @@ package popoverpanel
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // PopoverPanel draws a popup around content borrowed from its owner.
@@ -78,8 +79,7 @@ func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
 
 // Draw paints a rounded menu background behind the body.
 func (n *PopoverPanel) Draw(rd *rasm.Renderer) {
-	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
-	rd.WidgetMenuBack(r, rasm.CnrAll)
+	menu.DrawBackground(rd, n, rasm.NodeRect(n))
 }
 
 // Destroy restores the borrowed body's original parent.

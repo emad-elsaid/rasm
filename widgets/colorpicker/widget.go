@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -137,7 +138,7 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 
 // Draw paints the rounded menu backdrop behind the picker controls.
 func (p *ColorPicker) Draw(rd *rasm.Renderer) {
-	rd.WidgetMenuBack(rasm.NodeRect(p), rasm.CnrAll)
+	menu.DrawBackground(rd, p, rasm.NodeRect(p))
 }
 
 // Destroy clears the reference to the source swatch.

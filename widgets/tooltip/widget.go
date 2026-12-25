@@ -273,6 +273,15 @@ func (w *Tooltip) Arrange(rd *rasm.Renderer) {
 	rasm.Arrange(w.Kids[0], r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
 }
 
+// DrawBackground paints the shadow and flat surface shared by hover and drag hints.
+func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
+	style := rd.Theme.Tooltip
+
+	style.NoEmboss = 1
+	rd.ShadowRect(r, rd.WidgetRadius(&style))
+	rd.Control(&style).Box(r, rasm.CnrAll, nil)
+}
+
 // DrawTree clips content to the surface without clipping the shadow.
 func (w *Tooltip) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
@@ -280,7 +289,7 @@ func (w *Tooltip) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	rd.DrawMenuBackground(&rd.Theme.Tooltip, r, rasm.CnrAll)
+	DrawBackground(rd, r)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rasm.DrawKids(w, rd)
 	rd.ClipPop()

@@ -190,8 +190,8 @@ rd.R.Circle(x, centerY, radius, 0, colors.RGBA(palette.Text))
 For each track type, scalar or palette, use comparable, stable keys that are
 unique within the widget. Prefer item identity when rows move.
 
-The first paint samples the target directly. Invalidate after changing state. Each
-subsequent target change starts from the current interpolated value.
+`Tween` starts at the target. Use `rd.TweenFrom(key, initial, target, timing)` to animate from a different value on the first paint.
+Invalidate after changing state. Each subsequent target change starts from the current interpolated value.
 Call `ForgetTween(key)` when removing a part permanently so a clipped
 widget releases the key without waiting for a full repaint.
 Pass `theme.Transition{}` while following a pointer directly. Keep hit

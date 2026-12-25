@@ -10,6 +10,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns the popup stack, including teardown.
 - `colors` converts and blends colors. `Renderer.Control` binds a working palette to draw a themed control on the current frame.
+- `widgets/menu` owns popup fades and anchor-based reveals. `widgets/tooltip` paints the background for hover and drag hints. Both compose `ShadowRect` and `ControlPaint.Box`.
 
 - Applications: create one `app.App` per process. It owns the event loop, window factory, caches and GPU resources. Each `app.Window` mounts one caller-supplied root widget directly in its context. `App.Close` releases windows before caches and the GPU.
 - Caches: `rasm.Cache[T](ctx)` returns one zero-initialized `*T` per application on its UI goroutine. Standalone contexts have private storage. A nil context gets a temporary value. The defining package owns keys, bounds and invalidation. Closing a window drops its image subscriptions; `SetImageCache` borrows an explicit override.

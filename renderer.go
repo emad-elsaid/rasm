@@ -311,17 +311,6 @@ func (rd *Renderer) ListItem(key any, rect image.Rectangle, state int) [4]uint8 
 	return w.Text
 }
 
-// DrawMenuBackground paints a floating surface with the supplied palette and shadow.
-func (rd *Renderer) DrawMenuBackground(w *theme.WCol, rect image.Rectangle, corners int) {
-	wtb := rd.newWidgetBase()
-	radius := rd.WidgetRadius(w)
-	rd.ShadowRect(rect, radius)
-	roundBoxEdges(rd, &wtb, corners, rect, radius)
-
-	wtb.drawEmboss = false
-	rd.widgetbaseDraw(&wtb, w)
-}
-
 // WrapLen prefers line breaks and keeps whole graphemes together.
 func (rd *Renderer) WrapLen(s string, maxw float32) int {
 	if rd.TextWidth(s, false) <= maxw {
@@ -346,52 +335,6 @@ func (rd *Renderer) WrapLen(s string, maxw float32) int {
 	}
 
 	return end
-}
-
-// WidgetMenuBack draws the themed menu background and shadow.
-func (rd *Renderer) WidgetMenuBack(rect image.Rectangle, corners int) {
-	w := rd.Theme.MenuBack
-	f := rd.popupProgress(rd.Theme.Motion.Color)
-	inset := min(rect.Dy()/4, scalar.IRound((1-f)*rd.Scale()*3))
-
-	rect.Min.Y += inset
-
-	rect.Max.Y -= inset
-
-	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
-	rd.DrawMenuBackground(&w, rect, corners)
-}
-
-// RevealMenu draws a menu from its anchor edge and returns the visible content bounds.
-func (rd *Renderer) RevealMenu(rect image.Rectangle, pl *PopupPlacement) image.Rectangle {
-	f := rd.popupProgress(rd.Theme.Motion.Expansion)
-	if f < 1 {
-		owner := rd.painting.Parent
-		dx := scalar.IRound(float32(rect.Dx()) * .85 * (1 - f))
-		dy := scalar.IRound(float32(rect.Dy()) * .85 * (1 - f))
-
-		switch {
-		case pl.SideX != PlaceNone:
-			if rect.Min.X < pl.SideX {
-				rect.Min.X += dx
-			} else {
-				rect.Max.X -= dx
-			}
-		case pl.AtY != PlaceNone && rect.Min.Y < pl.AtY:
-			rect.Min.Y += dy
-		case pl.AtY == PlaceNone && owner != nil && rect.Max.Y <= owner.Y:
-			rect.Min.Y += dy
-		default:
-			rect.Max.Y -= dy
-		}
-	}
-
-	w := rd.Theme.MenuBack
-
-	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
-	rd.DrawMenuBackground(&w, rect, CnrAll)
-
-	return rect
 }
 
 // ShadowRect draws a soft shadow using the theme's menu shadow settings.
@@ -734,6 +677,11 @@ func (rd *Renderer) DrawTargetAlpha(rect image.Rectangle, target gpu.Target, alp
 
 // Tween samples a visual at draw time, using a stable comparable key local to this widget.
 func (rd *Renderer) Tween(key any, target float32, timing theme.Transition) float32 {
+	return rd.TweenFrom(key, target, target, timing)
+}
+
+// TweenFrom uses initial only on the first draw of a widget-local visual.
+func (rd *Renderer) TweenFrom(key any, initial, target float32, timing theme.Transition) float32 {
 	v := rd.tracks()
 	if v == nil {
 		return target
@@ -745,7 +693,11 @@ func (rd *Renderer) Tween(key any, target float32, timing theme.Transition) floa
 		return target
 	}
 
-	t := paintChannel(&v.values, key, target)
+	if math.IsNaN(float64(initial)) || math.IsInf(float64(initial), 0) {
+		initial = target
+	}
+
+	t := paintChannel(&v.values, key, initial)
 
 	return t.sample(rd, target, timing, lerpPaint)
 }
@@ -1029,23 +981,6 @@ func (rd *Renderer) optionRect(rect image.Rectangle) (image.Rectangle, int) {
 	rect.Max.Y -= delta
 
 	return rect, rect.Max.X + int(float32(delta)*0.9)
-}
-
-func (rd *Renderer) popupProgress(timing theme.Transition) float32 {
-	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.Popups.Index(rd.painting) < 0 {
-		return 1
-	}
-
-	tracks := rd.tracks()
-	if tracks == nil {
-		return 1
-	}
-
-	type popupEntrance struct{}
-
-	t := paintChannel(&tracks.values, popupEntrance{}, float32(0))
-
-	return t.sample(rd, 1, timing, lerpPaint)
 }
 
 func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
