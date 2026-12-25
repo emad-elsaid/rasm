@@ -1269,6 +1269,89 @@ func TestPlayer_Timeline(t *testing.T) {
 }
 
 func TestRewind(t *testing.T) {
+	t.Run("ReverseWrapRebasesIteration", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Reversed, v.Repeat = true, 1
+
+		outer := p.Timeline(&v)
+
+		defer outer.Release()
+
+		repeats := 0
+
+		v.Reversed = false
+		v.Events = EvMotionRepeat
+		v.On = func(*Motion, int) { repeats++ }
+
+		inner := p.Timeline(&v)
+
+		defer inner.Release()
+
+		child := Value(new(int)).To(1).Duration(50 * time.Millisecond).Play(p)
+		inner.Add(child, "0")
+		child.Release()
+		outer.Add(inner, "0")
+		outer.Call(func(*Motion, int) {}, nil, ".1")
+		p.Tick(0)
+		p.Tick(99 * time.Millisecond)
+
+		repeats = 0
+
+		p.Tick(101 * time.Millisecond)
+		require.Zero(t, repeats)
+	})
+
+	for _, reverse := range []bool{false, true} {
+		t.Run("ReverseEntry/"+strconv.FormatBool(reverse), func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Reversed, v.Repeat = true, 1
+
+			outer := p.Timeline(&v)
+
+			defer outer.Release()
+
+			v.Reversed, v.Repeat = reverse, 0
+
+			var events []int
+
+			v.Events = EvMotionStart | EvMotionComplete | EvMotionReverseComplete
+			v.On = func(_ *Motion, event int) { events = append(events, event) }
+
+			inner := p.Timeline(&v)
+
+			defer inner.Release()
+
+			x := 0
+			tween := Value(&x).To(10).Duration(100 * time.Millisecond).Ease(Linear).Play(p)
+			inner.Add(tween, "0")
+			tween.Release()
+			outer.Add(inner, ".02")
+			outer.Call(func(*Motion, int) {
+				if reverse {
+					require.Equal(t, inner.Time(), inner.TotalTime())
+				}
+			}, nil, ".24")
+			p.Tick(0)
+
+			if reverse {
+				p.Tick(180 * time.Millisecond)
+				p.Tick(239 * time.Millisecond)
+
+				events = nil
+
+				p.Tick(251 * time.Millisecond)
+				require.Zero(t, x)
+				require.NotContains(t, events, EvMotionReverseComplete)
+			} else {
+				require.Equal(t, []int{EvMotionStart, EvMotionComplete}, events)
+			}
+		})
+	}
+
 	for _, action := range []string{"Hide", "Pause"} {
 		t.Run("Rewind/"+action, func(t *testing.T) {
 			p := testPlayer()
@@ -1831,6 +1914,40 @@ func TestStaggerOffsets(t *testing.T) {
 }
 
 func TestMotion_Duration(t *testing.T) {
+	t.Run("RebaseWithoutCalls", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		outer := p.Timeline(&v)
+
+		defer outer.Release()
+
+		repeats := 0
+
+		v.Events = EvMotionRepeat
+		v.On = func(*Motion, int) { repeats++ }
+
+		inner := p.Timeline(&v)
+
+		defer inner.Release()
+
+		child := Value(new(int)).To(1).Duration(50 * time.Millisecond).Play(p)
+		inner.Add(child, "0")
+		child.Release()
+		outer.Add(inner, "0")
+		p.Tick(0)
+		p.Tick(120 * time.Millisecond)
+
+		repeats = 0
+
+		outer.Call(func(*Motion, int) {}, nil, ".2")
+		require.Equal(t, 100*time.Millisecond, inner.TotalTime())
+		p.Tick(121 * time.Millisecond)
+		require.Zero(t, repeats)
+	})
+
 	t.Run("RebaseBeforeNestedStart", func(t *testing.T) {
 		p := testPlayer()
 		v := DefaultMotionVars()

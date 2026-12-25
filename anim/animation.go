@@ -481,12 +481,12 @@ func (a *numericTrack[T]) tweenValue(it, dur time.Duration) T {
 		t = float64(it) / float64(dur)
 	}
 
+	if T(1)/T(2) == 0 && a.spline == nil && (len(a.segments) > 0 || linearCurve(a.curve)) {
+		return a.integerValue(it, dur, t)
+	}
+
 	i, u := a.interval(t)
 	x, y := a.keys[i], a.keys[i+1]
-
-	if T(1)/T(2) == 0 && a.spline == nil && a.linearSegment(i) {
-		return a.linearInteger(i, it, dur, u)
-	}
 
 	if u == 0 {
 		return x
@@ -515,32 +515,28 @@ func (a *numericTrack[T]) tweenValue(it, dur time.Duration) T {
 	return integerLerp(x, y, u)
 }
 
-func (a *numericTrack[T]) linearSegment(i int) bool {
-	if len(a.segments) > 0 {
-		return linearCurve(a.segments[i])
-	}
-
-	return linearCurve(a.curve)
-}
-
 // Preserve the clock's exact fraction instead of rounding progress before multiplication.
-func (a *numericTrack[T]) linearInteger(i int, it, dur time.Duration, u float64) T {
+func (a *numericTrack[T]) integerValue(it, dur time.Duration, t float64) T {
 	if dur <= 0 || it < 0 || it >= dur {
-		return integerLerp(a.keys[i], a.keys[i+1], u)
+		i, u := a.segment(t)
+
+		return a.integerSegment(i, u, 0, 0)
 	}
 
 	if len(a.keys) == 2 {
-		return clockLerp(a.keys[0], a.keys[1], uint64(it), uint64(dur))
+		return a.integerSegment(0, t, uint64(it), uint64(dur))
 	}
 
 	if a.times == nil {
 		hi, lo := bits.Mul64(uint64(it), uint64(len(a.keys))-1)
 		index, rem := bits.Div64(hi, lo, uint64(dur))
 
-		return clockLerp(a.keys[index], a.keys[index+1], rem, uint64(dur))
+		return a.integerSegment(int(min(index, math.MaxInt)), float64(rem)/float64(dur), rem, uint64(dur))
 	}
 
+	i, u := a.segment(t)
 	local, span := segmentClock(it, dur, a.times[i], a.times[i+1])
+
 	if local < 0 && i > 0 {
 		local, span = segmentClock(it, dur, a.times[i-1], a.times[i])
 		if span > 0 {
@@ -548,16 +544,28 @@ func (a *numericTrack[T]) linearInteger(i int, it, dur time.Duration, u float64)
 		}
 	}
 
-	x, y := a.keys[i], a.keys[i+1]
-
 	if span <= 0 || local < 0 || local > span {
+		return a.integerSegment(i, u, 0, 0)
+	}
+
+	return a.integerSegment(i, float64(local)/float64(span), uint64(local), uint64(span))
+}
+
+func (a *numericTrack[T]) integerSegment(i int, u float64, it, dur uint64) T {
+	x, y := a.keys[i], a.keys[i+1]
+	if len(a.segments) > 0 && !linearCurve(a.segments[i]) {
+		u = curveProgress(a.segments[i], u)
+		if u < 0 || u > 1 {
+			return a.shift(x, distance(x, y)*u)
+		}
+
 		return integerLerp(x, y, u)
 	}
 
-	return clockLerp(x, y, uint64(local), uint64(span))
-}
+	if dur == 0 {
+		return integerLerp(x, y, u)
+	}
 
-func clockLerp[T Number](x, y T, it, dur uint64) T {
 	hi, lo := bits.Mul64(uint64(max(x, y))-uint64(min(x, y)), it)
 	whole, rem := bits.Div64(hi, lo, dur)
 

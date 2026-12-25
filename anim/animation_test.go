@@ -670,6 +670,27 @@ func TestAnimation_To(t *testing.T) {
 	})
 
 	t.Run("LongDuration", func(t *testing.T) {
+		const end = int64(1 << 62)
+
+		var y int64
+
+		a := Value(&y).Duration(1 << 55)
+
+		for _, preset := range []Animation[int64]{a.Keyframes(0, end, end), a.At(0, 0).At(.5, end).At(1, end)} {
+			m := preset.Segments(EaseOut, Linear).Play(testPlayer())
+			m.Seek((1 << 54) - 1)
+			m.Release()
+			require.Equal(t, end, y)
+
+			y = 0
+			m = preset.Segments(Linear, EaseOut).Play(testPlayer())
+			m.Seek((1 << 54) - 1)
+			m.Release()
+			require.Equal(t, end-256, y)
+
+			y = 0
+		}
+
 		const dur = time.Duration(1 << 60)
 
 		var x int64

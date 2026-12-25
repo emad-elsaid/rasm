@@ -698,6 +698,7 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 	it, iter := m.iterationTime(elapsed)
 	prevIt, prevIter := previousIteration(m)
 	first := prevIt < 0
+	wasRunning := prev < total || first || !m.rendered && !m.started
 
 	m.t, m.itTime, m.iteration = elapsed, it, iter
 
@@ -745,7 +746,6 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 		return
 	}
 
-	wasRunning := prev < total || first
 	if wasRunning && elapsed >= m.TotalDuration() && !m.endless() {
 		motionEmit(m, EvMotionComplete)
 	}
@@ -1460,7 +1460,19 @@ func (m *Motion) activeAt(t time.Duration) bool {
 }
 
 func (m *Motion) needsRewind(prevIt, local time.Duration) bool {
-	return m.timeline && m.rendered && m.started && m.t == 0 && local >= 0 && prevIt < startInParent(m)
+	if !m.timeline || !m.rendered || !m.started {
+		return false
+	}
+
+	if m.t != 0 || local < 0 {
+		return false
+	}
+
+	if m.reversed {
+		return prevIt > m.parent.dur
+	}
+
+	return prevIt < startInParent(m)
 }
 
 func (m *Motion) backward() bool {
