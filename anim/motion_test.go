@@ -1269,7 +1269,57 @@ func TestPlayer_Timeline(t *testing.T) {
 }
 
 func TestRenderRepeatCalls(t *testing.T) {
-	t.Run("ReducedMotion", func(t *testing.T) {
+	for _, reuse := range []bool{false, true} {
+		t.Run("NewDuringRepeat/"+strconv.FormatBool(reuse), func(t *testing.T) {
+			p := testPlayer()
+			p.SetReducedMotion(true)
+
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			tl.Call(func(*Motion, int) {}, nil, ".2")
+
+			x := 0
+			a := Value(&x).To(10).Duration(100 * time.Millisecond)
+
+			var m *Motion
+
+			if reuse {
+				m = a.Play(p)
+			}
+
+			p.Tick(0)
+
+			if reuse {
+				p.Tick(50 * time.Millisecond)
+				m.Reverse()
+				p.Tick(100 * time.Millisecond)
+			}
+
+			p.Tick(250 * time.Millisecond)
+
+			if reuse {
+				m.Play()
+			} else {
+				m = a.Play(p)
+			}
+
+			tl.Add(m, ".1")
+			m.Release()
+			p.Tick(299 * time.Millisecond)
+			p.Tick(300 * time.Millisecond)
+			require.Zero(t, x)
+			p.Tick(301 * time.Millisecond)
+			require.Equal(t, 10, x)
+		})
+	}
+
+	t.Run("ReducedUpdates", func(t *testing.T) {
 		p := testPlayer()
 		p.SetReducedMotion(true)
 
@@ -1281,18 +1331,72 @@ func TestRenderRepeatCalls(t *testing.T) {
 
 		defer tl.Release()
 
-		x := 0
-		m := Value(&x).To(10).Duration(100 * time.Millisecond).Play(p)
-		tl.Add(m, "0")
-		m.Release()
-		p.Tick(0)
-		require.Zero(t, x)
+		inner := p.Timeline(nil)
 
-		for _, ms := range []int{50, 100, 101} {
-			p.Tick(time.Duration(ms) * time.Millisecond)
-			require.Equal(t, 10, x)
+		defer inner.Release()
+
+		v = linearVars(100 * time.Millisecond)
+
+		updates := 0
+
+		v.Events = EvMotionUpdate
+		v.On = func(m *Motion, _ int) {
+			if m.TotalTime() == 0 {
+				updates++
+			}
 		}
+
+		x := 0
+		child := Value(&x).To(10).Options(v).Play(p)
+		inner.Add(child, "0")
+		child.Release()
+		tl.Add(inner, "0")
+		p.Tick(0)
+		p.Tick(50 * time.Millisecond)
+
+		updates = 0
+
+		p.Tick(100 * time.Millisecond)
+		require.Equal(t, 2, updates)
+		require.Equal(t, 10, x)
 	})
+
+	for _, nested := range []bool{false, true} {
+		t.Run("ReducedMotion/"+strconv.FormatBool(nested), func(t *testing.T) {
+			p := testPlayer()
+			p.SetReducedMotion(true)
+
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			x := 0
+			m := Value(&x).To(10).Duration(100 * time.Millisecond).Play(p)
+
+			if nested {
+				inner := p.Timeline(nil)
+				defer inner.Release()
+
+				inner.Add(m, "0")
+				tl.Add(inner, "0")
+			} else {
+				tl.Add(m, "0")
+			}
+
+			m.Release()
+			p.Tick(0)
+			require.Zero(t, x)
+
+			for _, ms := range []int{50, 100, 101} {
+				p.Tick(time.Duration(ms) * time.Millisecond)
+				require.Equal(t, 10, x)
+			}
+		})
+	}
 
 	t.Run("NestedYoyo", func(t *testing.T) {
 		p := testPlayer()
@@ -1771,6 +1875,43 @@ func TestHasObservers(t *testing.T) {
 }
 
 func TestRewind(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		t.Run("ReducedBeforeDelay/"+strconv.FormatBool(nested), func(t *testing.T) {
+			p := testPlayer()
+			p.SetReducedMotion(true)
+
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			x := 0
+			m := Value(&x).To(10).Duration(100 * time.Millisecond).Play(p)
+
+			if nested {
+				inner := p.Timeline(nil)
+				defer inner.Release()
+
+				inner.Add(m, "0")
+				tl.Add(inner, ".1")
+			} else {
+				tl.Add(m, ".1")
+			}
+
+			m.Release()
+
+			tl.Seek(150 * time.Millisecond)
+			require.Equal(t, 10, x)
+			tl.Seek(250 * time.Millisecond)
+			require.Zero(t, x)
+			tl.Seek(0)
+			require.Zero(t, x)
+		})
+	}
+
 	t.Run("ReverseWrapRebasesIteration", func(t *testing.T) {
 		p := testPlayer()
 		v := DefaultMotionVars()

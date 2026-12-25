@@ -67,7 +67,7 @@ type Motion struct {
 	key                                    any
 	track                                  sampler
 	ph                                     *physics
-	essential                              bool
+	essential, snapped                     bool
 	on                                     MotionFn
 
 	oprev, onext *Motion
@@ -342,8 +342,14 @@ func renderTween(m *Motion, it time.Duration, force, restoring bool) {
 		return
 	}
 
-	if (m.started || restoring) && !m.essential && m.player.ReducedMotion() {
+	reduced := !m.essential && m.player.ReducedMotion()
+	active := m.started && it >= 0 || restoring
+
+	if reduced && (active || m.snapped && m.reentering()) {
 		it = m.dur
+		m.snapped = true
+	} else {
+		m.snapped = false
 	}
 
 	m.track.write(m, it, force)
@@ -434,7 +440,7 @@ func rewind(m *Motion, force bool) bool {
 	if m.timeline && prev == 0 {
 		for child := m.first; child != nil; child = child.next {
 			if !child.paused {
-				resetPlayback(child)
+				resetPlayback(child, true)
 			}
 		}
 	}
@@ -442,7 +448,7 @@ func rewind(m *Motion, force bool) bool {
 	if m.timeline {
 		renderTimeline(m, -1, prevIt, force)
 	} else if m.track != nil {
-		m.track.write(m, -1, true)
+		renderTween(m, -1, true, false)
 	}
 
 	if m.seeks == seeks {
@@ -1195,7 +1201,7 @@ func (tl *Motion) Add(child *Motion, pos string) time.Duration {
 	}
 
 	if child.replay {
-		resetPlayback(child)
+		resetPlayback(child, false)
 	}
 
 	place(tl, child, at)
@@ -1319,7 +1325,7 @@ func (m *Motion) Restart() {
 	}
 
 	if !m.rendering || m.t != 0 {
-		resetPlayback(m)
+		resetPlayback(m, false)
 	} else {
 		m.started = false
 	}
@@ -1330,14 +1336,16 @@ func (m *Motion) Restart() {
 	wake(m)
 }
 
-func resetPlayback(m *Motion) {
+func resetPlayback(m *Motion, repeat bool) {
 	m.started = false
+	m.snapped = repeat && m.snapped
+
 	if m.call {
 		m.lastTick = -1
 	}
 
 	for c := m.first; c != nil; c = c.next {
-		resetPlayback(c)
+		resetPlayback(c, repeat)
 	}
 }
 
@@ -1501,6 +1509,20 @@ func (m *Motion) activeAt(t time.Duration) bool {
 	}
 
 	return end > 0 && m.backward() == (t > 0)
+}
+
+func (m *Motion) reentering() bool {
+	for c := m; c.parent != nil; c = c.parent {
+		if c.parent.itTime < startInParent(c) {
+			return false
+		}
+
+		if c.parent.iteration > 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (m *Motion) resetReverseEntry(prevIt time.Duration) bool {
