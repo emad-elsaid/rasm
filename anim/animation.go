@@ -401,13 +401,13 @@ func (a *path[T]) offset(i int, u float64) (T, float64) {
 	origin := a.keys[i]
 	if a.spline == nil {
 		next := a.keys[i+1]
-		span := distance(origin, next)
+		delta := u * distance(origin, next)
 
-		if !isFinite64(span) {
-			return 0, (1-u)*float64(origin) + u*float64(next)
+		if !isFinite64(delta) {
+			return 0, floatLerp(float64(origin), float64(next), u)
 		}
 
-		return origin, u * span
+		return origin, delta
 	}
 
 	if T(1)/T(2) != 0 || math.Abs(float64(origin)) < 1<<52 {
@@ -459,7 +459,7 @@ func (a *numericTrack[T]) tweenValue(t float64) T {
 	}
 
 	if T(1)/T(2) != 0 {
-		return T((1-u)*float64(x) + u*float64(y))
+		return T(floatLerp(float64(x), float64(y), u))
 	}
 
 	if u < 0 || u > 1 {
@@ -565,6 +565,23 @@ func numberBounds[T Number]() (T, T) {
 	}
 
 	return lo, hi
+}
+
+func floatLerp(x, y, u float64) float64 {
+	if (u < 0 || u > 1) && math.Signbit(x) == math.Signbit(y) {
+		value := math.FMA(u, y-x, x)
+		if !isFinite64(value) && isFinite64(u*y) {
+			return math.FMA(1-u, x, u*y)
+		}
+
+		if !isFinite64(value) && isFinite64((1-u)*x) {
+			return math.FMA(u, y, (1-u)*x)
+		}
+
+		return value
+	}
+
+	return (1-u)*x + u*y
 }
 
 // integerLerp rounds the exact product of a 64-bit span and a binary fraction.

@@ -563,6 +563,28 @@ func TestAnimation_Spring(t *testing.T) {
 }
 
 func TestAnimation_To(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		from, to, want float64
+		u              float32
+	}{
+		{"Overshoot", 1e308, 1.1e308, 1.2, 2},
+		{"Undershoot", 1.1e308, 1e308, 1.2, -1},
+		{"WideOvershoot", -1e308, 1e308, 1.5, 1.25},
+		{"NearLimit", 0x1.0000000000003p+1023, 0x1.2aaaaaaaaaaacp+972, -math.MaxFloat64 / 1e308, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := tc.from
+			curve := EaseFunc(func(float32) float32 { return tc.u })
+			m := Value(&x).To(tc.to).Ease(curve).Play(testPlayer())
+
+			defer m.Release()
+
+			m.SetProgress(0.5)
+			require.InDelta(t, tc.want, x/1e308, 1e-14)
+		})
+	}
+
 	t.Run("FullSignedRange", func(t *testing.T) {
 		x := int64(math.MinInt64)
 		m := Value(&x).To(math.MaxInt64).Ease(Linear).Play(testPlayer())
