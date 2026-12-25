@@ -216,6 +216,54 @@ func TestAnimation_Spline(t *testing.T) {
 }
 
 func TestAnimation_Physics(t *testing.T) {
+	t.Run("LargeTweenToInertia", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		m := Value(&x).To(1e308).Duration(time.Second / 2).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		m.SetTimeScale(0.5)
+
+		v := DefaultMotionVars()
+
+		v.Kind = MotionInertiaKind
+		v.Inertia.TimeConstant = time.Second
+
+		next := Value(&x).To(0).Options(v).Play(p)
+
+		defer next.Release()
+
+		require.InDelta(t, 710, next.Duration().Seconds(), 1)
+	})
+
+	for _, tc := range []struct {
+		name  string
+		kind  int
+		scale float64
+	}{
+		{"FastSpring", MotionSpringKind, 2},
+		{"SlowInertia", MotionInertiaKind, 0.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPlayer()
+			x := 0.0
+			Value(&x).To(100).Duration(time.Second).Ease(Linear).Play(p).Release()
+			p.Tick(0)
+			p.Tick(time.Second / 2)
+
+			v := DefaultMotionVars()
+
+			v.Kind, v.TimeScale = tc.kind, tc.scale
+
+			m := Value(&x).To(200).Options(v).Play(p)
+
+			defer m.Release()
+
+			require.InDelta(t, 100, m.Velocity(), 0.001)
+		})
+	}
+
 	t.Run("EarlyBoundCrossing", func(t *testing.T) {
 		v := DefaultMotionVars()
 
@@ -340,6 +388,62 @@ func TestAnimation_Physics(t *testing.T) {
 }
 
 func TestAnimation_Spring(t *testing.T) {
+	t.Run("ScaledExtremeRetarget", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		m := Value(&x).To(1e308).Spring(500, 25).Play(p)
+
+		defer m.Release()
+
+		m.SetTimeScale(0.1)
+		m.Seek(50 * time.Millisecond)
+
+		before := x
+		next := Value(&x).To(before).Spring(500, 25).Play(p)
+
+		defer next.Release()
+
+		next.Seek(time.Millisecond)
+		require.Greater(t, x, before)
+	})
+
+	t.Run("LargeFloatRetarget", func(t *testing.T) {
+		p := testPlayer()
+		x := 0.0
+		m := Value(&x).To(1e40).Spring(500, 25).Play(p)
+
+		defer m.Release()
+
+		m.Seek(50 * time.Millisecond)
+
+		before := x
+		next := Value(&x).To(0).Spring(500, 25).Play(p)
+
+		defer next.Release()
+
+		require.Positive(t, next.Duration())
+		require.True(t, isFinite32(next.Velocity()))
+		next.Seek(time.Millisecond)
+		require.Greater(t, x, before)
+	})
+
+	for _, target := range []float64{1e40, 1e308} {
+		t.Run("LargeFloatDisplacement", func(t *testing.T) {
+			x := 0.0
+			m := Value(&x).To(target).Spring(500, 25).Play(testPlayer())
+
+			defer m.Release()
+
+			require.Positive(t, m.Duration())
+			require.Zero(t, x)
+			m.Seek(50 * time.Millisecond)
+			require.Greater(t, x, 0.0)
+			require.Less(t, x, target)
+			m.Complete()
+			require.InDelta(t, target, x, 0)
+		})
+	}
+
 	t.Run("LargeInteger", func(t *testing.T) {
 		p := testPlayer()
 

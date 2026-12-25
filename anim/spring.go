@@ -101,10 +101,28 @@ func SpringDuration(duration time.Duration, bounce, velocity, mass float32) Spri
 
 // Eval returns position and velocity after elapsed time.
 func (s *Spring) Eval(from, to float32, elapsed time.Duration) (pos, vel float32) {
+	x, v := s.evaluate(float64(from), float64(to), float64(s.Velocity), elapsed, 1)
+
+	return float32(x), float32(v)
+}
+
+// Settle estimates the settling time, capped at 20 seconds.
+func (s *Spring) Settle(from, to float32) time.Duration {
+	return s.settlingTime(float64(to)-float64(from), float64(s.Velocity))
+}
+
+func (s *Spring) evaluate(from, to, v0 float64, elapsed time.Duration, speed float64) (float64, float64) {
+	if elapsed == 0 {
+		return from, v0 * speed
+	}
+
 	t := elapsed.Seconds()
 	w0, zeta := s.natural()
-	d0 := float64(from) - float64(to)
-	v0 := float64(s.Velocity)
+	d0 := from - to
+	scale := springScale(d0, v0)
+
+	d0 /= scale
+	v0 /= scale
 
 	var d, v float64
 
@@ -135,7 +153,16 @@ func (s *Spring) Eval(from, to float32, elapsed time.Duration) (pos, vel float32
 		v = c1*r1*e1 + c2*r2*e2
 	}
 
-	return float32(float64(to) + d), float32(v)
+	return (to/scale + d) * scale, v * speed * scale
+}
+
+// Leave exponent headroom for frequency products in both spring solvers.
+func springScale(span, velocity float64) float64 {
+	if max(math.Abs(span), math.Abs(velocity)) > 0x1p512 {
+		return 0x1p512
+	}
+
+	return 1
 }
 
 // Settling.
@@ -183,11 +210,11 @@ func responseDerivative(f *response) response {
 }
 
 // springResponse is the displacement from to as a response.
-func springResponse(s *Spring, from, to float32) response {
+func springResponse(s *Spring, span, velocity float64) response {
 	w0, zeta := s.natural()
-	d0 := float64(from) - float64(to)
+	d0 := -span
 	a := zeta * w0
-	f := response{kind: respCrit, a: a, p: d0, q: float64(s.Velocity) + a*d0}
+	f := response{kind: respCrit, a: a, p: d0, q: velocity + a*d0}
 	w := w0 * math.Sqrt(math.Abs(1.0-zeta*zeta))
 
 	if w > 1e-9*w0 {
@@ -233,8 +260,8 @@ func exitWave(f *response, th float64) float64 {
 	// f = amp e^{-a t} cos(w t - phi): extrema k at (phi - delta + k pi)/w, as large as amp cos(delta) e^{-a t}
 	phi := math.Atan2(f.q, f.p)
 	delta := math.Atan2(f.a, f.w)
-	tLim := math.Log(amp*math.Cos(delta)/th) / f.a // extrema after it are within th
-	k0 := math.Floor((delta-phi)/piD) + 1.0        // the first after 0
+	tLim := (math.Log(amp*math.Cos(delta)) - math.Log(th)) / f.a
+	k0 := math.Floor((delta-phi)/piD) + 1.0 // the first after 0
 	k1 := k0 - 1.0
 
 	if tLim > 0.0 {
@@ -338,21 +365,23 @@ func responseExit(f *response, th float64) float64 {
 	return exitDecay(f, th)
 }
 
-// Settle estimates the settling time, capped at 20 seconds.
-func (s *Spring) Settle(from, to float32) time.Duration {
+func (s *Spring) settlingTime(span, velocity float64) time.Duration {
 	if !isFinite32(s.Stiffness) || !isFinite32(s.Damping) || !isFinite32(s.Mass) {
 		return 0
 	}
 
-	if !isFinite32(s.Velocity) || !isFinite32(from) || !isFinite32(to) {
+	if !isFinite64(velocity) || !isFinite64(span) {
 		return 0
 	}
 
-	rd, rs := s.rest(from, to)
-	pos := springResponse(s, from, to)
+	rd, rs := s.rest(span)
+	scale := springScale(span, velocity)
+	pos := springResponse(s, span/scale, velocity/scale)
 	vel := responseDerivative(&pos)
 
-	return time.Duration(math.Ceil(max(responseExit(&pos, rd), responseExit(&vel, rs)) * float64(time.Second)))
+	return time.Duration(
+		math.Ceil(max(responseExit(&pos, rd/scale), responseExit(&vel, rs/scale)) * float64(time.Second)),
+	)
 }
 
 // natural is the undamped frequency and damping ratio; 0 or less is the smallest allowed.
@@ -369,8 +398,8 @@ func (s *Spring) natural() (w0, zeta float64) {
 }
 
 // Shorter distances use finer settling thresholds.
-func (s *Spring) rest(from, to float32) (delta, speed float64) {
-	granular := float32(math.Abs(float64(to-from))) < 5.0
+func (s *Spring) rest(span float64) (delta, speed float64) {
+	granular := math.Abs(span) < 5
 	switch {
 	case s.RestDelta > 0.0:
 		delta = float64(s.RestDelta)
@@ -414,25 +443,29 @@ type physics struct {
 	inertia  Inertia
 	bspring  Spring  // inertia: the spring at the bound
 	to       float64 // displacement from the typed origin
+	velocity float64
 	bound    float32
 	switchT  time.Duration // inertia: when it reaches the bound (< 0: never)
 	duration time.Duration // until it settles
 }
 
-func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) physics {
-	ph := physics{kind: kind, to: float64(span), switchT: -1}
-	if kind == MotionSpringKind {
-		ph.spring = *s
-		ph.duration = s.Settle(0, span)
+func newPhysics(v *MotionVars, origin, span, velocity float64) physics {
+	ph := physics{kind: v.Kind, to: span, switchT: -1}
+	if v.Kind == MotionSpringKind {
+		ph.spring = v.Spring
+		ph.velocity = velocity
+		ph.duration = ph.spring.settlingTime(span, velocity)
 
 		return ph
 	}
+
+	in := &v.Inertia
 
 	ph.inertia = *in
 
 	tc := max(time.Millisecond, in.TimeConstant)
 
-	ph.to = float64(in.Power) * float64(in.Velocity) * tc.Seconds()
+	ph.to = float64(in.Power) * velocity * tc.Seconds()
 
 	lo, hi := float64(in.Min)-origin, float64(in.Max)-origin
 	if in.Min <= in.Max && (ph.to < lo || ph.to > hi) {
@@ -450,17 +483,16 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 
 		ph.bound = bound
 
-		_, vel := ph.decay(ph.switchT)
+		_, ph.velocity = ph.decay(ph.switchT)
 
 		ph.bspring = Spring{
 			Stiffness: in.BounceStiffness,
 			Damping:   in.BounceDamping,
 			Mass:      1.0,
-			Velocity:  vel,
 			RestDelta: in.RestDelta,
 			RestSpeed: 0.0,
 		}
-		ph.duration = addTime(ph.switchT, ph.bspring.Settle(bound, bound))
+		ph.duration = addTime(ph.switchT, ph.bspring.settlingTime(0, ph.velocity))
 
 		return ph
 	}
@@ -470,7 +502,7 @@ func newPhysics(kind int, s *Spring, in *Inertia, origin float64, span float32) 
 	rd := max(1e-4, float64(in.RestDelta))
 
 	if a > rd {
-		ph.duration = scaleTime(tc, math.Log(a/rd))
+		ph.duration = scaleTime(tc, math.Log(a)-math.Log(rd))
 	}
 
 	return ph
@@ -480,25 +512,23 @@ func (ph *physics) bouncing(t time.Duration) bool {
 	return ph.switchT >= 0 && t >= ph.switchT
 }
 
-func (ph *physics) eval(t time.Duration) (float64, float32) {
+func (ph *physics) eval(t time.Duration, speed float64) (float64, float64) {
 	if ph.kind == MotionSpringKind {
-		pos, vel := ph.spring.Eval(0, float32(ph.to), t)
-
-		return float64(pos), vel
+		return ph.spring.evaluate(0, ph.to, ph.velocity, t, speed)
 	}
 
 	if ph.bouncing(t) {
-		pos, vel := ph.bspring.Eval(ph.bound, ph.bound, t-ph.switchT)
-
-		return float64(pos), vel
+		return ph.bspring.evaluate(float64(ph.bound), float64(ph.bound), ph.velocity, t-ph.switchT, speed)
 	}
 
-	return ph.decay(t)
+	x, v := ph.decay(t)
+
+	return x, v * speed
 }
 
-func (ph *physics) decay(t time.Duration) (float64, float32) {
+func (ph *physics) decay(t time.Duration) (float64, float64) {
 	tc := max(1e-3, ph.inertia.TimeConstant.Seconds())
 	u := -t.Seconds() / tc
 
-	return -ph.to * math.Expm1(u), float32(ph.to / tc * math.Exp(u))
+	return -ph.to * math.Expm1(u), ph.to / tc * math.Exp(u)
 }

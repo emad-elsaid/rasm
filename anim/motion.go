@@ -1232,8 +1232,12 @@ func (m *Motion) TimeScale() float64 {
 	return m.ts
 }
 
-// Velocity returns the current rate of change in units per second.
+// Velocity returns units per second, limited to the float32 range.
 func (m *Motion) Velocity() float32 {
+	return float32(clampD(m.playbackVelocity(1), -math.MaxFloat32, math.MaxFloat32))
+}
+
+func (m *Motion) playbackVelocity(timeScale float64) float64 {
 	if m == nil || m.track == nil || m.dur <= 0 {
 		return 0
 	}
@@ -1261,10 +1265,12 @@ func (m *Motion) Velocity() float32 {
 
 	it := m.itTime
 
-	if m.ph != nil {
-		_, velocity := m.ph.eval(it)
+	speed /= timeScale
 
-		return velocity * float32(speed)
+	if m.ph != nil {
+		_, velocity := m.ph.eval(it, speed)
+
+		return velocity
 	}
 
 	h := time.Second / 240
@@ -1272,10 +1278,10 @@ func (m *Motion) Velocity() float32 {
 
 	delta := m.track.displacement(float64(a)/float64(m.dur), float64(b)/float64(m.dur))
 
-	return float32(delta / (b - a).Seconds() * speed)
+	return delta * speed / (b - a).Seconds()
 }
 
-func (m *Motion) claim(inherit bool) float32 {
+func (m *Motion) claim(inherit bool) float64 {
 	if m.killed || m.key == nil {
 		return 0
 	}
@@ -1290,10 +1296,10 @@ func (m *Motion) claim(inherit bool) float32 {
 
 	old.Retain()
 
-	var velocity float32
+	var velocity float64
 
 	if inherit {
-		velocity = old.Velocity()
+		velocity = old.playbackVelocity(m.ts)
 	}
 
 	motionEmit(old, EvMotionInterrupt)

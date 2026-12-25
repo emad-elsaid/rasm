@@ -196,6 +196,31 @@ func TestLayout_Measure(t *testing.T) {
 }
 
 func TestLayout_Detached(t *testing.T) {
+	t.Run("CleanupCannotRestartGrowth", func(t *testing.T) {
+		c := child()
+		src, dst := New(Opt{}, c), New(Opt{})
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+		cleaned := false
+
+		v.Cleanup = func() {
+			cleaned = true
+
+			src.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second))
+		}
+		src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
+		ctx.Playback.Tick(0)
+		dst.Add(c)
+		require.True(t, cleaned)
+		src.Add(c)
+		src.SetItem(c, Portion(1))
+		ctx.Playback.Tick(time.Second / 4)
+		require.InDelta(t, 1, src.Item(c).Grow, 0)
+	})
+
 	c := child()
 	src, dst := New(Opt{}, c), New(Opt{})
 	ctx := rasm.NewContext(New(Opt{}, src, dst))

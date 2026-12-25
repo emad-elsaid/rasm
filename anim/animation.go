@@ -330,20 +330,22 @@ func (a *Animation[T]) validTimes() bool {
 	return true
 }
 
-func (a *Animation[T]) physics(m *Motion, velocity float32) {
+func (a *Animation[T]) physics(m *Motion, velocity float64) {
 	v := &a.vars
 	physicsSane(v)
 
-	if v.Spring.Velocity == 0 {
-		v.Spring.Velocity = velocity
+	if !isFinite64(velocity) {
+		velocity = 0
 	}
 
-	if v.Inertia.Velocity == 0 {
-		v.Inertia.Velocity = velocity
+	if v.Kind == MotionSpringKind && v.Spring.Velocity != 0 {
+		velocity = float64(v.Spring.Velocity)
+	} else if v.Kind == MotionInertiaKind && v.Inertia.Velocity != 0 {
+		velocity = float64(v.Inertia.Velocity)
 	}
 
 	span := distance(a.keys[0], a.keys[1])
-	ph := newPhysics(v.Kind, &v.Spring, &v.Inertia, float64(a.keys[0]), float32(span))
+	ph := newPhysics(v, float64(a.keys[0]), span, velocity)
 
 	m.ph, m.dur = &ph, ph.duration
 }
@@ -458,7 +460,7 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	case it == 0 && m.dur > 0:
 		value = a.keys[0]
 	default:
-		pos, _ := m.ph.eval(it)
+		pos, _ := m.ph.eval(it, 1)
 
 		if m.ph.bouncing(it) {
 			value = a.convert(pos)
