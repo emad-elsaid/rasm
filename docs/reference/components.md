@@ -37,10 +37,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Color Swatch](/components/color-swatch) | `swatch.New(label, value, opt)` | Compact color field |
 | [Color Picker](/components/color-picker) | `colorpicker.New(swatch)` | Full color picker popup |
 | [Eyedropper](/components/eyedropper) | `eyedropper.New(pick)` | Sample a window pixel |
-| [Color wheel](/components/hsv-circle) | `hsvcircle.New(picker)` | Choose hue and saturation |
-| [Color square](/components/hsv-square) | `hsvsquare.New(picker)` | Choose saturation and brightness |
-| [Hue Strip](/components/hue-strip) | `huestrip.New(picker)` | Horizontal hue control |
-| [Value Strip](/components/value-strip) | `valuestrip.New(picker)` | Vertical brightness control |
+| [Color control](/components/hsv-control) | `hsvcontrol.New(picker, opt)` | Choose hue, saturation, or brightness |
 | [Progress](/components/progress) | `progress.New(value, opt)` | Progress bar |
 | [Meter](/components/meter) | `meter.New(value, opt)` | Threshold meter |
 | [Scrollbar](/components/scrollbar) | `scrollbar.New(opt)` | Standalone scrollbar |

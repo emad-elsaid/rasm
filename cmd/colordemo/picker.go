@@ -21,14 +21,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
+	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/valuestrip"
 )
 
 func picker(timeout time.Duration, dump string) {
@@ -136,8 +135,8 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 
 func checkWheel(
 	r *gpu.Raster,
-	area *hsvcircle.HSVCircle,
-	strip *valuestrip.ValueStrip,
+	area *hsvcontrol.HSVControl,
+	strip *hsvcontrol.HSVControl,
 ) (uint32, uint32, uint32, uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1

@@ -137,7 +137,7 @@ packages such as `widgets/button` explicitly for their constructors.
 
 Composite widgets import the widgets they use. For example, `filebrowser`
 imports `filelist`, `text`, `panel`, and `menu`. The `colorpicker` package
-imports `hsvcircle`, `slider`, and `text`. Go rejects import cycles.
+imports `hsvcontrol`, `slider`, and `text`. Go rejects import cycles.
 
 To customize a built-in widget, write a constructor or compose existing widgets.
 

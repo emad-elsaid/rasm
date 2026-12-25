@@ -36,8 +36,6 @@ func boundaries(p string) []string {
 		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/scope":
 		return []string{"", "gpu"}
-	case "hsvcontrol":
-		return []string{"", "input", "internal/colorfield"}
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
@@ -114,8 +112,6 @@ func widgetBoundaries(p string) []string {
 		return append(allowed, "internal/expr")
 	case "widgets/waveformmonitor", "widgets/vectorscope":
 		return append(allowed, "internal/scope")
-	case "widgets/hsvsquare", "widgets/hsvcircle", "widgets/huestrip", "widgets/valuestrip":
-		return append(allowed, "hsvcontrol")
 	case "widgets/screen":
 		return append(allowed, "internal/orderedjson")
 	}

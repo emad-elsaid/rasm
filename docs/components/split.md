@@ -1,7 +1,8 @@
 # `split.New`
 
 Places two children side by side. `Factor` sets the left child's share of
-the available width. The gap between the children is spacing, not a drag handle.
+the available width. Set `Resizable` to drag the gap between the panes.
+Double-click the gap to restore the initial ratio.
 At `0` the right pane takes the full width. At `1` the left pane does.
 
 ## Attributes
@@ -10,9 +11,10 @@ At `0` the right pane takes the full width. At `1` the left pane does.
 |---|---|---|
 | `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
+| `split.Opt.Resizable` | `bool` | Enables resizing when the gap has a positive width. |
 | `split.Opt.Opt` | `Opt` | Shared component options. |
 | `split.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `split.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme gap. |
+| `split.Opt.Spacing` | `*int` | Gap in pixels. Defaults to half a layout unit for resizable panes and the theme gap otherwise. |
 | `split.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples

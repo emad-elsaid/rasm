@@ -7,14 +7,14 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
+	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/row"
 )
 
 func main() {
 	// #region hsv-circle
 	color := example.NewHSV(0.6, 0.75, 1)
-	wheel := hsvcircle.New(color)
+	wheel := hsvcontrol.New(color, hsvcontrol.Opt{Mode: hsvcontrol.Circle})
 	wheel.SetGeometry(rasm.Geom{Reqw: 180, Reqh: 180})
 
 	values := color.Readout(wheel)

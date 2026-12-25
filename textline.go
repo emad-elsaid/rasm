@@ -366,7 +366,11 @@ func (w *TextLine) underlineText(rd *Renderer, x, base float32, s string, color 
 
 func (w *TextLine) tooltip(rd *Renderer, r image.Rectangle, s string, ink [4]uint8, pad float32) {
 	Arrange(w.Caption.owner, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
-	w.PaintAt(rd, float32(r.Min.X)+0.5*pad, rd.TextBaseline(r), s, ink, false)
+
+	w.Text, w.ink = s, ink
+	w.x, w.baseline = float32(r.Min.X)+0.5*pad, rd.TextBaseline(r)
+	w.positioned = true
+	drawTreeWith(w.Caption.owner, rd, w)
 }
 
 type overlayLines struct {
@@ -380,16 +384,13 @@ func (o *overlayLines) line(i int) *TextLine {
 	}
 
 	for len(o.lines) <= i {
-		w := &struct {
-			Base
-			TextLine
-		}{}
-		InitBase(w, &w.Caption, &w.LeadingIcon)
+		line := new(TextLine)
+		w := InitBase(new(Base), &line.Caption, &line.LeadingIcon)
 
 		w.Meta.Name = "label"
 		o.root.Add(w)
 
-		o.lines = append(o.lines, &w.TextLine)
+		o.lines = append(o.lines, line)
 	}
 
 	return o.lines[i]

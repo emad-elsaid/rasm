@@ -13,12 +13,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
-	"github.com/emad-elsaid/rasm/widgets/hsvsquare"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/valuestrip"
 )
 
 // ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
@@ -29,10 +26,10 @@ type ColorPicker struct {
 	hsv    [3]float32
 	alpha  float32
 
-	Circle      *hsvcircle.HSVCircle // paired with ValueStrip in wheel mode
-	ValueStrip  *valuestrip.ValueStrip
-	Square      *hsvsquare.HSVSquare // paired with HueStrip in square mode
-	HueStrip    *huestrip.HueStrip
+	Circle      *hsvcontrol.HSVControl // paired with ValueStrip in wheel mode
+	ValueStrip  *hsvcontrol.HSVControl
+	Square      *hsvcontrol.HSVControl // paired with HueStrip in square mode
+	HueStrip    *hsvcontrol.HSVControl
 	Tabs        *enum.Enum
 	Sliders     [3]*slider.Slider
 	AlphaSlider *slider.Slider
@@ -53,13 +50,13 @@ func New(swatch Source) *ColorPicker {
 
 	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
-		p.Square = hsvsquare.New(p)
-		p.HueStrip = huestrip.New(p)
+		p.Square = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Square})
+		p.HueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.HueStrip})
 		p.Add(p.Square)
 		p.Add(p.HueStrip)
 	} else {
-		p.Circle = hsvcircle.New(p)
-		p.ValueStrip = valuestrip.New(p)
+		p.Circle = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Circle})
+		p.ValueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.ValueStrip})
 		p.Add(p.Circle)
 		p.Add(p.ValueStrip)
 	}

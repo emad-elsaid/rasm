@@ -34,12 +34,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
 const (
@@ -574,7 +576,10 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		i.tree,
 	)
 
-	return panes(left, i.properties())
+	return split.New(left, i.properties(), split.Opt{
+		Factor: new(0.54), Resizable: true,
+		Desc: "Drag to resize · Double-click to reset",
+	})
 }
 
 func (i *Inspector) itemFields() {
@@ -1752,12 +1757,9 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p := &i.performance
 
 	p.changed = true
-	p.chart = &frameChart{p: p}
-	rasm.InitBase(p.chart)
+	p.chart = viewport.New(viewport.Opt{OnPress: p.pressChart, Fallback: p.drawChart})
 
-	p.chart.Meta.Name = "frame timeline"
-	p.chart.Meta.Flags = rasm.ClsInteractive
-	p.chart.Meta.Cursor = input.CursorHand
+	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
 	p.chart.SetDescription("Click a bar to locate its frame in the table")
 
 	p.summary = label.New("", label.Opt{Bold: true})

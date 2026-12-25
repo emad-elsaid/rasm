@@ -162,12 +162,8 @@ func methodStructs(file *ast.File) map[*ast.StructType]bool {
 	return result
 }
 
-func embedsBase(file *ast.File, path string, field *ast.Field) bool {
-	if len(field.Names) != 0 {
-		return false
-	}
-
-	if id, ok := field.Type.(*ast.Ident); ok {
+func embedsBase(file *ast.File, path string, expr ast.Expr) bool {
+	if id, ok := expr.(*ast.Ident); ok {
 		if id.Name != "Base" || file.Name.Name != "rasm" || filepath.Dir(path) != "." {
 			return false
 		}
@@ -176,11 +172,12 @@ func embedsBase(file *ast.File, path string, field *ast.Field) bool {
 		return id.Obj == nil || id.Obj == file.Scope.Lookup("Base")
 	}
 
-	sel, ok := field.Type.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "Base" {
-		return false
-	}
+	sel, ok := expr.(*ast.SelectorExpr)
 
+	return ok && sel.Sel.Name == "Base" && importsKernel(file, types.ExprString(sel.X))
+}
+
+func importsKernel(file *ast.File, qualifier string) bool {
 	for _, imp := range file.Imports {
 		pkg, err := strconv.Unquote(imp.Path.Value)
 		if err != nil || pkg != module {
@@ -192,10 +189,39 @@ func embedsBase(file *ast.File, path string, field *ast.Field) bool {
 			name = imp.Name.Name
 		}
 
-		return types.ExprString(sel.X) == name
+		if qualifier == name {
+			return true
+		}
 	}
 
 	return false
+}
+
+func checkBaseOwnership(files *token.FileSet, file *ast.File, block *ast.StructType, report func(string, ...any)) {
+	path := filepath.ToSlash(files.PositionFor(block.Pos(), false).Filename)
+	if strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "widgets/") ||
+		strings.HasPrefix(path, "docs/examples/") || strings.HasPrefix(path, "cmd/") {
+		return
+	}
+
+	for _, field := range block.Fields.List {
+		if len(field.Names) != 0 {
+			continue
+		}
+
+		expr := field.Type
+		if ptr, ok := expr.(*ast.StarExpr); ok {
+			expr = ptr.X
+		}
+
+		id, plain := expr.(*ast.Ident)
+		dot := plain && id.Name == "Base" && id.Obj == nil && importsKernel(file, ".")
+
+		if dot || embedsBase(file, path, expr) {
+			pos := files.PositionFor(field.Pos(), false)
+			report("%s: embed rasm.Base only in widgets/, docs/examples/ or cmd/", pos)
+		}
+	}
 }
 
 func functionLayout(files *token.FileSet, file *ast.File, report func(string, ...any)) {
@@ -212,12 +238,16 @@ func functionLayout(files *token.FileSet, file *ast.File, report func(string, ..
 				report("%s: define %s directly or use the original type", files.Position(block.Pos()), block.Name)
 			}
 		case *ast.StructType:
+			checkBaseOwnership(files, file, block, report)
+
 			if block.Fields.NumFields() != 1 || withMethods[block] {
 				continue
 			}
 
 			pos := files.PositionFor(block.Pos(), false)
-			if !embedsBase(file, pos.Filename, block.Fields.List[0]) {
+			field := block.Fields.List[0]
+
+			if len(field.Names) != 0 || !embedsBase(file, pos.Filename, field.Type) {
 				report("%s: use the field type directly instead of a single-field struct", pos)
 			}
 		case *ast.BlockStmt:

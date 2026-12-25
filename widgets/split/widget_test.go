@@ -6,10 +6,43 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
+
+func TestSplit_Drag(t *testing.T) {
+	left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+	w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
+	rd := rasm.NewRenderer()
+	rasm.Arrange(w, 0, 0, 1010, 100, rd)
+
+	gap := &input.Event{X: 505, Y: 40}
+	move := &input.Event{X: 605, Y: 40, Dx: 100}
+
+	require.Same(t, &w.Base, rasm.Hit(w, gap.X, gap.Y))
+	w.Press(gap)
+	w.Drag(move)
+	require.InDelta(t, 0.6, w.Factor(), 1e-6)
+	w.Cancel()
+	require.InDelta(t, 0.5, w.Factor(), 1e-6)
+
+	w.SetEvents(true)
+
+	outside := &input.Event{X: 100, Y: 40}
+	require.Same(t, &w.Base, rasm.Hit(w, outside.X, outside.Y))
+	w.Press(outside)
+	w.Drag(move)
+	require.InDelta(t, 0.5, w.Factor(), 1e-6)
+
+	w.SetSplit(0.6)
+	rasm.Arrange(w, 0, 0, 1010, 100, rd)
+	w.Dbl(outside)
+	require.InDelta(t, 0.6, w.Factor(), 1e-6)
+	w.Dbl(move)
+	require.InDelta(t, 0.5, w.Factor(), 1e-6)
+}
 
 func TestNew(t *testing.T) {
 	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})

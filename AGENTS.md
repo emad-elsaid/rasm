@@ -14,6 +14,7 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 
 ## Change scope
 
+- Before recommending an abstraction or package boundary, compare it with the simplest design that removes or merges it. Check relevant contracts, local rules and any available precedents. State what concrete requirement or tradeoff justifies the boundary; history alone explains only how it arose.
 - Before editing, identify who owns the behavior and trace what data and hooks are already available there. Try the owner-local solution first.
 - Before widening a shared contract, state the concrete requirement the local design cannot meet. Use a failing case or measurement when the tradeoff is uncertain. Check for hidden coupling to implementation details or callback order.
 - Before handoff, commit or push, inspect the diff. Which changes could be reverted while still meeting the requirements? Remove them and rerun affected checks.
@@ -75,6 +76,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 
 ## Widget packages
 
+- Only `widgets/`, `docs/examples/` and `cmd/` may embed `rasm.Base` in production code. `scripts/test --quick` enforces this for named and anonymous structs.
 - Compose controls from existing child widgets. Extend the owning widget before duplicating its behavior, measurement or rendering. Use text widgets for all text presentation, including captions. Recycle children in virtualized views.
 - Optimize shared infrastructure when composition costs are measurable. Require measurements and explicit user approval for exceptions.
 - Use one widget model everywhere, including demos and app code: embed `rasm.Base` directly or through a shared implementation, call `rasm.InitBase` and implement behavior on the widget itself.
