@@ -191,6 +191,16 @@ func TestAnimation_At(t *testing.T) {
 }
 
 func TestAnimation_Spline(t *testing.T) {
+	t.Run("LargeFloat", func(t *testing.T) {
+		x := 0.0
+		m := Value(&x).Keyframes(0, 1e308, 0).Ease(Linear).Spline(CatmullRom).Play(testPlayer())
+
+		defer m.Release()
+
+		m.SetProgress(0.25)
+		require.InDelta(t, 0.5625, x/1e308, 1e-12)
+	})
+
 	t.Run("ExactIntegerKeys", func(t *testing.T) {
 		const start int64 = 1<<60 + 1
 
@@ -388,6 +398,13 @@ func TestAnimation_Physics(t *testing.T) {
 }
 
 func TestAnimation_Spring(t *testing.T) {
+	t.Run("UnrepresentableSpan", func(t *testing.T) {
+		x := -1e308
+		m := Value(&x).To(1e308).Spring(500, 25).Play(testPlayer())
+		require.Nil(t, m)
+		require.InDelta(t, -1e308, x, 0)
+	})
+
 	t.Run("ScaledExtremeRetarget", func(t *testing.T) {
 		p := testPlayer()
 		x := 0.0

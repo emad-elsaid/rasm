@@ -1627,6 +1627,39 @@ func TestMotion_TimeScale(t *testing.T) {
 }
 
 func TestMotion_Velocity(t *testing.T) {
+	t.Run("ReversedWideTween", func(t *testing.T) {
+		x := 1e308
+		v := linearVars(time.Second)
+
+		v.Reversed = true
+
+		m := Value(&x).From(-1e308).To(x).Options(v).Play(testPlayer())
+
+		defer m.Release()
+
+		require.InDelta(t, -math.MaxFloat32, m.Velocity(), 0)
+	})
+
+	t.Run("ReversedStart", func(t *testing.T) {
+		p := testPlayer()
+		x := 100.0
+		v := DefaultMotionVars()
+
+		v.Reversed = true
+
+		m := Value(&x).From(0).To(100).Options(v).Duration(time.Second).Ease(Linear).Play(p)
+
+		defer m.Release()
+
+		require.InDelta(t, -100, m.Velocity(), 0.001)
+
+		spring := Value(&x).To(10).Spring(500, 25).Play(p)
+
+		defer spring.Release()
+
+		require.InDelta(t, -100, spring.Velocity(), 0.001)
+	})
+
 	t.Run("RepeatDelay", func(t *testing.T) {
 		p := testPlayer()
 		v := linearVars(time.Second / 2)
@@ -1659,11 +1692,15 @@ func TestMotion_Velocity(t *testing.T) {
 
 		tl.Add(child, "0")
 		tl.SetTimeScale(2)
-		tl.SetProgress(0.5)
+		tl.SetProgress(1)
 		tl.Reverse()
 		require.InDelta(t, -200, child.Velocity(), 0.001)
 
-		spring := Value(&x).To(10).Spring(500, 25).Play(p)
+		v := DefaultMotionVars()
+
+		v.TimeScale = 2
+
+		spring := Value(&x).To(10).Options(v).Spring(500, 25).Play(p)
 
 		defer spring.Release()
 

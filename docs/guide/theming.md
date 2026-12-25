@@ -188,6 +188,7 @@ Keep the handle to call `Pause`, `Resume`, `Reverse`, `Restart`, or `Cancel`.
 Call `Release` when you finish using the handle, even after `Cancel`.
 Playback keeps its own reference. The last release runs `Cleanup`.
 For an invalid definition, `Play` runs `Cleanup` immediately and returns `nil`.
+Spring endpoints and their difference must be finite `float64` values.
 
 ### Choose a clock
 

@@ -22,7 +22,13 @@ type Spline func(before, from, to, after, t float64) float64
 
 // CatmullRom passes through each keyframe with a continuous tangent.
 func CatmullRom(a, b, c, d, t float64) float64 {
-	return b + t*0.5*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+	scale := 1.0
+	if max(math.Abs(a), math.Abs(b), math.Abs(c), math.Abs(d)) > math.MaxFloat64/32 {
+		scale = 32
+		a, b, c, d = a/scale, b/scale, c/scale, d/scale
+	}
+
+	return scale * (b + t*0.5*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))))
 }
 
 type timedKey[T Number] struct {
@@ -288,6 +294,10 @@ func (a *Animation[T]) prepare() bool {
 		return false
 	}
 
+	if a.vars.Kind == MotionSpringKind && !isFinite64(distance(a.keys[0], a.keys[1])) {
+		return false
+	}
+
 	if a.curve == nil {
 		a.curve = a.vars.Ease
 	}
@@ -375,7 +385,14 @@ func (a *path[T]) displacement(start, end float64) float64 {
 func (a *path[T]) offset(i int, u float64) (T, float64) {
 	origin := a.keys[i]
 	if a.spline == nil {
-		return origin, u * distance(origin, a.keys[i+1])
+		next := a.keys[i+1]
+		span := distance(origin, next)
+
+		if !isFinite64(span) {
+			return 0, (1-u)*float64(origin) + u*float64(next)
+		}
+
+		return origin, u * span
 	}
 
 	if T(1)/T(2) != 0 || math.Abs(float64(origin)) < 1<<52 {

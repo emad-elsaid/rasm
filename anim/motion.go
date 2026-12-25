@@ -1175,13 +1175,9 @@ func (m *Motion) Cancel() {
 
 // Active reports whether the motion is playing within its scheduled interval.
 func (m *Motion) Active() bool {
-	if m == nil || m.parent == nil || m.paused || m.killed {
-		return false
-	}
+	_, active := m.activeTime()
 
-	t := localAt(m, parentTime(m))
-
-	return t >= 0 && (m.endless() || t < m.TotalDuration())
+	return active
 }
 
 // Paused reports whether playback is suspended.
@@ -1237,6 +1233,32 @@ func (m *Motion) Velocity() float32 {
 	return float32(clampD(m.playbackVelocity(1), -math.MaxFloat32, math.MaxFloat32))
 }
 
+func (m *Motion) activeTime() (time.Duration, bool) {
+	if m == nil || m.parent == nil || m.paused || m.killed {
+		return 0, false
+	}
+
+	t := localAt(m, parentTime(m))
+	end := m.TotalDuration()
+
+	if t < 0 || !m.endless() && t > end {
+		return t, false
+	}
+
+	if t > 0 && (m.endless() || t < end) {
+		return t, true
+	}
+
+	backward := m.reversed
+	for p := m.parent; p != nil && p != m.player.root; p = p.parent {
+		if p.reversed != (p.yoyo && p.iteration%2 != 0) {
+			backward = !backward
+		}
+	}
+
+	return t, end > 0 && backward == (t > 0)
+}
+
 func (m *Motion) playbackVelocity(timeScale float64) float64 {
 	if m == nil || m.track == nil || m.dur <= 0 {
 		return 0
@@ -1248,22 +1270,28 @@ func (m *Motion) playbackVelocity(timeScale float64) float64 {
 
 	speed := 1.0
 
+	var it time.Duration
+
 	for c := m; c != nil && c != m.player.root; c = c.parent {
-		if !c.Active() || c.suspended {
+		t, active := c.activeTime()
+		if !active || c.suspended {
 			return 0
 		}
 
-		if c.rdelay > 0 && c.t >= c.iterationPosition(c.iteration, c.dur) {
+		local, iter := c.iterationTime(t)
+		if c == m {
+			it = local
+		}
+
+		if c.rdelay > 0 && iter != int64(c.repeat) && t >= c.iterationPosition(iter, c.dur) {
 			return 0
 		}
 
 		speed *= c.ts
-		if c.reversed != (c.yoyo && c.iteration%2 != 0) {
+		if c.reversed != (c.yoyo && iter%2 != 0) {
 			speed = -speed
 		}
 	}
-
-	it := m.itTime
 
 	speed /= timeScale
 
