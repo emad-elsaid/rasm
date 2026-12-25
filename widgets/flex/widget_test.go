@@ -196,6 +196,55 @@ func TestLayout_Measure(t *testing.T) {
 }
 
 func TestLayout_Detached(t *testing.T) {
+	t.Run("CompletedGrowthCannotRestartAfterReparent", func(t *testing.T) {
+		c := child()
+		src, dst := New(Opt{}, c), New(Opt{})
+		ctx := rasm.NewContext(New(Opt{}, src, dst))
+
+		defer ctx.Free()
+
+		var saved *anim.Motion
+
+		v := anim.DefaultMotionVars()
+
+		v.Events = anim.EvMotionComplete
+
+		v.On = func(m *anim.Motion, _ int) {
+			m.Retain()
+
+			saved = m
+		}
+		src.AnimateGrow(c, anim.New[float32]().Options(v).From(2).To(4).Ease(anim.Linear))
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Second / 2)
+		require.NotNil(t, saved)
+
+		defer saved.Release()
+
+		dst.Add(c)
+		src.Add(c)
+		src.SetItem(c, Portion(1))
+		saved.Restart()
+		saved.SetProgress(0.5)
+		require.InDelta(t, 1, src.Item(c).Grow, 0)
+	})
+
+	t.Run("RetainedChildOutlivesDetachedFlex", func(t *testing.T) {
+		c := child()
+
+		c.Retained = true
+
+		defer c.Free()
+
+		f := New(Opt{}, c)
+		f.AnimateGrow(c, anim.New[float32]().To(4).Repeat(-1))
+
+		player := c.AnimationPlayer().Player()
+		require.True(t, player.Active())
+		f.Free()
+		require.False(t, player.Active())
+	})
+
 	t.Run("CleanupCannotRestartGrowth", func(t *testing.T) {
 		c := child()
 		src, dst := New(Opt{}, c), New(Opt{})

@@ -16,7 +16,7 @@ import (
 type Flex struct {
 	rasm.Base
 	Layout
-	detaching []*rasm.Base
+	growing map[*rasm.Base]bool
 }
 
 // Layout runs Flex on the direct children of a widget. Keep it in a private
@@ -144,9 +144,19 @@ type growthKey [2]*rasm.Base
 // AnimateGrow binds a numeric preset to a direct child's growth until detach.
 func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	c := rasm.BaseOf(w)
-	if c == nil || c.Parent != &f.Base || slices.Contains(f.detaching, c) {
+	if c == nil || c.Parent != &f.Base {
 		return
 	}
+
+	if active, known := f.growing[c]; known && !active {
+		return
+	}
+
+	if f.growing == nil {
+		f.growing = make(map[*rasm.Base]bool)
+	}
+
+	f.growing[c] = true
 
 	set := func(grow float32) {
 		if c.Parent != &f.Base {
@@ -164,20 +174,25 @@ func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 
 // Detach cancels growth before the child changes clocks.
 func (f *Flex) Detach(child *rasm.Base) {
-	i := len(f.detaching)
+	if !f.growing[child] {
+		return
+	}
 
-	f.detaching = append(f.detaching, child)
+	f.growing[child] = false
+	defer delete(f.growing, child)
 
-	defer func() {
-		f.detaching[i] = nil
-		f.detaching = f.detaching[:i]
-	}()
-
-	child.AnimationPlayer().Player().CancelKey(growthKey{&f.Base, child})
+	child.AnimationPlayer().CancelKey(growthKey{&f.Base, child})
 }
 
 // Destroy releases references when the tree is freed without detach callbacks.
 func (f *Flex) Destroy() {
+	for c := range f.growing {
+		if c.Retained {
+			f.Detach(c)
+		}
+	}
+
+	f.growing = nil
 	f.resolveItem = nil
 	f.items = nil
 	f.boxes = nil

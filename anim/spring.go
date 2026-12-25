@@ -131,7 +131,7 @@ func (s *Spring) evaluate(from, to, v0 float64, elapsed time.Duration, speed flo
 		wd := w0 * math.Sqrt(1.0-zeta*zeta)
 		e := math.Exp(-zeta * w0 * t)
 		b := (v0 + zeta*w0*d0) / wd
-		cs, sn := math.Cos(wd*t), math.Sin(wd*t)
+		sn, cs := math.Sincos(wd * t)
 
 		d = e * (d0*cs + b*sn)
 		v = e * ((b*wd-zeta*w0*d0)*cs - (d0*wd+zeta*w0*b)*sn)
@@ -438,15 +438,14 @@ func DefaultInertia(velocity float32) Inertia {
 // A single spring or inertia track.
 
 type physics struct {
-	kind     int // MotionSpringKind / MotionInertiaKind
-	spring   Spring
-	inertia  Inertia
-	bspring  Spring  // inertia: the spring at the bound
-	to       float64 // displacement from the typed origin
-	velocity float64
-	bound    float32
-	switchT  time.Duration // inertia: when it reaches the bound (< 0: never)
-	duration time.Duration // until it settles
+	kind         int // MotionSpringKind / MotionInertiaKind
+	spring       Spring
+	decaySeconds float64
+	to           float64 // displacement from the typed origin
+	velocity     float64
+	bound        float32
+	switchT      time.Duration // inertia: when it reaches the bound (< 0: never)
+	duration     time.Duration // until it settles
 }
 
 func newPhysics(v *MotionVars, origin, span, velocity float64) physics {
@@ -461,11 +460,10 @@ func newPhysics(v *MotionVars, origin, span, velocity float64) physics {
 
 	in := &v.Inertia
 
-	ph.inertia = *in
-
 	tc := max(time.Millisecond, in.TimeConstant)
 
-	ph.to = float64(in.Power) * velocity * tc.Seconds()
+	ph.decaySeconds = tc.Seconds()
+	ph.to = float64(in.Power) * velocity * ph.decaySeconds
 
 	lo, hi := float64(in.Min)-origin, float64(in.Max)-origin
 	if in.Min <= in.Max && (ph.to < lo || ph.to > hi) {
@@ -483,16 +481,16 @@ func newPhysics(v *MotionVars, origin, span, velocity float64) physics {
 
 		ph.bound = bound
 
-		_, ph.velocity = ph.decay(ph.switchT)
+		ph.velocity = ph.decayVelocity(ph.switchT)
 
-		ph.bspring = Spring{
+		ph.spring = Spring{
 			Stiffness: in.BounceStiffness,
 			Damping:   in.BounceDamping,
 			Mass:      1.0,
 			RestDelta: in.RestDelta,
 			RestSpeed: 0.0,
 		}
-		ph.duration = addTime(ph.switchT, ph.bspring.settlingTime(0, ph.velocity))
+		ph.duration = addTime(ph.switchT, ph.spring.settlingTime(0, ph.velocity))
 
 		return ph
 	}
@@ -512,23 +510,34 @@ func (ph *physics) bouncing(t time.Duration) bool {
 	return ph.switchT >= 0 && t >= ph.switchT
 }
 
-func (ph *physics) eval(t time.Duration, speed float64) (float64, float64) {
-	if ph.kind == MotionSpringKind {
-		return ph.spring.evaluate(0, ph.to, ph.velocity, t, speed)
-	}
-
+func (ph *physics) springAt(t time.Duration, speed float64) (float64, float64) {
 	if ph.bouncing(t) {
-		return ph.bspring.evaluate(float64(ph.bound), float64(ph.bound), ph.velocity, t-ph.switchT, speed)
+		return ph.spring.evaluate(float64(ph.bound), float64(ph.bound), ph.velocity, t-ph.switchT, speed)
 	}
 
-	x, v := ph.decay(t)
-
-	return x, v * speed
+	return ph.spring.evaluate(0, ph.to, ph.velocity, t, speed)
 }
 
-func (ph *physics) decay(t time.Duration) (float64, float64) {
-	tc := max(1e-3, ph.inertia.TimeConstant.Seconds())
-	u := -t.Seconds() / tc
+func (ph *physics) position(t time.Duration) float64 {
+	if ph.kind == MotionInertiaKind && !ph.bouncing(t) {
+		return -ph.to * math.Expm1(-t.Seconds()/ph.decaySeconds)
+	}
 
-	return -ph.to * math.Expm1(u), ph.to / tc * math.Exp(u)
+	x, _ := ph.springAt(t, 1)
+
+	return x
+}
+
+func (ph *physics) rate(t time.Duration, speed float64) float64 {
+	if ph.kind == MotionInertiaKind && !ph.bouncing(t) {
+		return ph.decayVelocity(t) * speed
+	}
+
+	_, v := ph.springAt(t, speed)
+
+	return v
+}
+
+func (ph *physics) decayVelocity(t time.Duration) float64 {
+	return ph.to / ph.decaySeconds * math.Exp(-t.Seconds()/ph.decaySeconds)
 }

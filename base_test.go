@@ -432,6 +432,26 @@ func (w *animationFixture) ReleaseAnimation() {
 }
 
 func TestBase_AnimationPlayer(t *testing.T) {
+	t.Run("GetterReparentsBeforePlay", func(t *testing.T) {
+		w := newTestStack()
+		a := NewContext(newTestStack(w))
+
+		defer a.Free()
+
+		b := NewContext(newTestStack())
+
+		defer b.Free()
+
+		get := func() int {
+			b.Root.Add(w)
+
+			return 0
+		}
+		anim.Bind(get, func(int) {}).To(1).Play(w.AnimationPlayer()).Release()
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+	})
+
 	t.Run("ConcreteLifecycle", func(t *testing.T) {
 		w := &animationFixture{}
 		InitBase(w)

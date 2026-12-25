@@ -123,6 +123,7 @@ func (a Animation[T]) To(v T) Animation[T] {
 // Keyframes sets equally spaced values including both endpoints.
 func (a Animation[T]) Keyframes(values ...T) Animation[T] {
 	a.keys = slices.Clone(values)
+	a.times = nil
 	a.timed = nil
 
 	return a
@@ -135,7 +136,21 @@ func (a Animation[T]) At(t float64, v T) Animation[T] {
 		count += a.timed.count
 	}
 
-	a.timed = &timedKey[T]{previous: a.timed, time: t, value: v, count: count}
+	if t != 1 || len(a.keys) != 0 {
+		a.timed = &timedKey[T]{previous: a.timed, time: t, value: v, count: count}
+
+		return a
+	}
+
+	a.keys = make([]T, count)
+	a.times = make([]float64, count)
+	a.keys[count-1], a.times[count-1] = v, t
+
+	for k := a.timed; k != nil; k = k.previous {
+		a.keys[k.count-1], a.times[k.count-1] = k.value, k.time
+	}
+
+	a.timed = nil
 
 	return a
 }
@@ -215,7 +230,13 @@ func (a Animation[T]) Options(v MotionVars) Animation[T] {
 
 // Play starts a motion to release after use, or runs Cleanup and returns nil on invalid input.
 func (a Animation[T]) Play(clock Clock) *Motion {
-	if !a.prepare() {
+	var s Scope
+
+	if a.prepare() {
+		s = clock.scope()
+	}
+
+	if s.player == nil || !validID(s.owner) {
 		if a.vars.Cleanup != nil {
 			a.vars.Cleanup()
 		}
@@ -223,7 +244,6 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 		return nil
 	}
 
-	s := clock.scope()
 	m := s.player.newMotion(&a.vars)
 
 	m.obj = s.owner
@@ -264,21 +284,22 @@ func (a Animation[T]) Play(clock Clock) *Motion {
 	return m
 }
 
+// Map keys containing NaN cannot be looked up or removed.
+func validID(id any) bool {
+	switch id {
+	case id:
+		return true
+	default:
+		return false
+	}
+}
+
 func (a *Animation[T]) prepare() bool {
-	if a.timed != nil {
-		if len(a.keys) != 0 {
-			return false
-		}
-
-		a.keys = make([]T, a.timed.count)
-		a.times = make([]float64, a.timed.count)
-
-		for k := a.timed; k != nil; k = k.previous {
-			a.keys[k.count-1], a.times[k.count-1] = k.value, k.time
-		}
+	if a.vars.Overwrite != OverwriteNone && !validID(a.key) {
+		return false
 	}
 
-	if a.set == nil || len(a.keys) == 0 {
+	if a.timed != nil || a.set == nil || len(a.keys) == 0 {
 		return false
 	}
 
@@ -390,8 +411,16 @@ func (a *path[T]) interval(t float64) (int, float64) {
 
 func (a *path[T]) displacement(start, end float64) float64 {
 	i, u := a.interval(start)
-	x, dx := a.offset(i, u)
 	j, v := a.interval(end)
+
+	if i == j && a.spline == nil {
+		span := distance(a.keys[i], a.keys[i+1])
+		if isFinite64(span) {
+			return (v - u) * span
+		}
+	}
+
+	x, dx := a.offset(i, u)
 	y, dy := a.offset(j, v)
 
 	return distance(x, y) + dy - dx
@@ -424,6 +453,10 @@ func (a *path[T]) offset(i int, u float64) (T, float64) {
 
 func (a *path[T]) segment(t float64) (int, float64) {
 	n := len(a.keys) - 1
+	if n == 1 {
+		return 0, t
+	}
+
 	if a.times == nil {
 		x := t * float64(n)
 		i := min(max(int(x), 0), n-1)
@@ -492,7 +525,7 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	case it == 0 && m.dur > 0:
 		value = a.keys[0]
 	default:
-		pos, _ := m.ph.eval(it, 1)
+		pos := m.ph.position(it)
 
 		if m.ph.bouncing(it) {
 			value = a.convert(pos)

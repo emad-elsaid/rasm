@@ -167,6 +167,9 @@ anim.Setter(card.SetHeight).
 ```
 
 A new animation with the same key replaces the previous one on that player.
+Use comparable keys and owners such as pointers or strings. `Play` rejects keys
+and owners that contain `NaN`.
+
 `Options` replaces the overwrite mode. Apply `Key` after `Options` to enable replacement.
 `anim.Bind(get, set)` reads the starting value at playback for a single destination
 without `From`. Explicit keyframes supply their own starting value.
@@ -197,6 +200,9 @@ If inherited velocity or inertia travel exceeds the `float64` range, the current
 `node.AnimationPlayer()` returns an `anim.Scope` that follows the widget.
 Call `scope.Player()` to get its current player. Passing `ctx.Playback`
 directly to `Play` bypasses widget visibility and cancellation on removal.
+Use `scope.CancelKey(key)` to cancel the owner's matching animations, including
+completed handles that could otherwise restart. `player.CancelKey(key)` stops
+only the current driver.
 
 A detached widget has its own clock. Mounting transfers its animations to
 the context. Moving directly between parents in the same context preserves

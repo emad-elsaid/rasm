@@ -285,19 +285,7 @@ func (p *Player) CancelKey(key any) {
 
 // CancelOwner stops all animations in the comparable owner's scope.
 func (p *Player) CancelOwner(owner any) {
-	// Cleanup can start new motions or unlink the next one.
-	var pending []*Motion
-
-	for c := p.objs[owner]; c != nil; c = c.onext {
-		c.Retain()
-
-		pending = append(pending, c)
-	}
-
-	for _, c := range pending {
-		c.Cancel()
-		c.Release()
-	}
+	p.cancelOwned(owner, nil)
 }
 
 // SetReducedMotion requests reduced motion for this player's targets.
@@ -308,6 +296,26 @@ func (p *Player) SetReducedMotion(on bool) {
 // ReducedMotion reports whether this player requests reduced motion.
 func (p *Player) ReducedMotion() bool {
 	return p.reduced.Load()
+}
+
+func (p *Player) cancelOwned(owner, key any) {
+	// Cleanup can start new motions or unlink the next one.
+	var pending []*Motion
+
+	for c := p.objs[owner]; c != nil; c = c.onext {
+		if key != nil && c.key != key {
+			continue
+		}
+
+		c.Retain()
+
+		pending = append(pending, c)
+	}
+
+	for _, c := range pending {
+		c.Cancel()
+		c.Release()
+	}
 }
 
 func (p *Player) scope() Scope {
@@ -338,21 +346,20 @@ func (p *Player) newMotion(v *MotionVars) *Motion {
 	p.live[m] = struct{}{}
 
 	if v != nil {
-		if v.TimeScale > 0.0 && isFinite64(v.TimeScale) {
-			m.ts = v.TimeScale
-		}
+		settings := *v
+		settings.Normalize()
 
-		m.repeat = max(-1, v.Repeat)
-		m.rdelay = saneTime(v.RepeatDelay)
-		m.dur = saneTime(v.Duration)
+		m.ts = settings.TimeScale
+		m.repeat = settings.Repeat
+		m.rdelay = settings.RepeatDelay
+		m.dur = settings.Duration
+
 		m.yoyo = v.Yoyo
 		m.paused = v.Paused
 		m.reversed = v.Reversed
 		m.on = v.On
 		m.events = v.Events
 		m.cleanup = v.Cleanup
-	} else {
-		m.dur = 0
 	}
 
 	return m

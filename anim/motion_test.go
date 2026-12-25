@@ -43,6 +43,39 @@ func (o *managedTarget) ReleaseAnimation() {
 }
 
 func TestAnimation_Play(t *testing.T) {
+	t.Run("IgnoredKey", func(t *testing.T) {
+		x := 0
+		v := DefaultMotionVars()
+
+		v.Overwrite = OverwriteNone
+
+		m := Value(&x).To(1).Key(math.NaN()).Options(v).Play(testPlayer())
+		require.NotNil(t, m)
+		m.Release()
+	})
+
+	for _, tc := range []struct {
+		name       string
+		key, owner any
+	}{
+		{"NaNKey", math.NaN(), nil},
+		{"NaNOwner", 1, [1]float64{math.NaN()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPlayer()
+			x := 0
+			cleaned := 0
+			v := DefaultMotionVars()
+
+			v.Cleanup = func() { cleaned++ }
+
+			m := Value(&x).To(1).Options(v).Key(tc.key).Play(p.For(tc.owner))
+			require.Nil(t, m)
+			require.Equal(t, 1, cleaned)
+			require.False(t, p.Active())
+		})
+	}
+
 	t.Run("CanceledBeforeClaim", func(t *testing.T) {
 		p := testPlayer()
 		x := 0
@@ -404,7 +437,100 @@ func TestPath_Segment(t *testing.T) {
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
+func TestMotionFree(t *testing.T) {
+	t.Run("CleanupCancelsNextSibling", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		var (
+			second  *Motion
+			cleaned []int
+		)
+
+		for i := range 3 {
+			v := DefaultMotionVars()
+
+			v.Cleanup = func() {
+				cleaned = append(cleaned, i)
+				if i == 0 {
+					second.Cancel()
+				}
+			}
+
+			m := Value(new(int)).To(1).Options(v).Play(p)
+			tl.Add(m, "0")
+
+			if i == 1 {
+				second = m
+			} else {
+				m.Release()
+			}
+		}
+
+		tl.Release()
+		p.Tick(0)
+		p.Tick(time.Second)
+		require.Equal(t, []int{0, 2}, cleaned)
+		second.Release()
+		require.Equal(t, []int{0, 2, 1}, cleaned)
+	})
+}
+
 func TestPlayer_Timeline(t *testing.T) {
+	t.Run("ExtendedByFinalCallback", func(t *testing.T) {
+		p := testPlayer()
+
+		var completed []time.Duration
+
+		v := DefaultMotionVars()
+
+		v.Events = EvMotionComplete
+		v.On = func(m *Motion, _ int) { completed = append(completed, m.TotalTime()) }
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		tl.Call(func(*Motion, int) { tl.Call(func(*Motion, int) {}, nil, "0.02") }, nil, "0.01")
+		p.Tick(0)
+		p.Tick(10 * time.Millisecond)
+		p.Tick(20 * time.Millisecond)
+		require.Equal(t, []time.Duration{20 * time.Millisecond}, completed)
+	})
+
+	t.Run("YoyoRestartDuringDelayedReclaim", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat, v.Yoyo = 1, true
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		x := 0.0
+		child := Value(&x).To(10).Duration(10 * time.Millisecond).Ease(Linear).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0.01")
+		p.Tick(0)
+		p.Tick(15 * time.Millisecond)
+		p.Tick(40 * time.Millisecond)
+
+		v = DefaultMotionVars()
+		v.Events = EvMotionInterrupt
+		v.On = func(*Motion, int) { tl.Restart() }
+		Value(&x).To(20).Options(v).Play(p).Release()
+		tl.Seek(15 * time.Millisecond)
+		require.Zero(t, tl.TotalTime())
+		require.Zero(t, child.TotalTime())
+		require.Zero(t, x)
+
+		p.CancelKey(&x)
+		require.Equal(t, 20*time.Millisecond, tl.Duration())
+	})
+
 	t.Run("RewindUpdatesObserver", func(t *testing.T) {
 		p := testPlayer()
 		tl := p.Timeline(nil)
@@ -666,10 +792,13 @@ func TestPlayer_Timeline(t *testing.T) {
 	for _, tc := range []struct {
 		name, child, parent string
 		delay               time.Duration
+		reversed            bool
+		initial             int
 	}{
-		{"DelayedChild", "1", "0", time.Second},
-		{"DelayedParent", "0", "1", time.Second},
-		{"Both", "1", "1", 2 * time.Second},
+		{"DelayedChild", "1", "0", time.Second, false, 0},
+		{"ReversedChild", "1", "0", time.Second, true, 10},
+		{"DelayedParent", "0", "1", time.Second, false, 0},
+		{"Both", "1", "1", 2 * time.Second, false, 0},
 	} {
 		t.Run("RestartWaitsFor"+tc.name, func(t *testing.T) {
 			p := testPlayer()
@@ -678,7 +807,11 @@ func TestPlayer_Timeline(t *testing.T) {
 			defer tl.Release()
 
 			x := 0
-			child := Value(&x).To(10).Play(p)
+			v := DefaultMotionVars()
+
+			v.Reversed = tc.reversed
+
+			child := Value(&x).To(10).Options(v).Play(p)
 			inner := p.Timeline(nil)
 
 			defer inner.Release()
@@ -700,7 +833,7 @@ func TestPlayer_Timeline(t *testing.T) {
 			require.True(t, replacement.Active())
 			p.Tick(3*time.Second + tc.delay)
 			require.False(t, replacement.Active())
-			require.Zero(t, x)
+			require.Equal(t, tc.initial, x)
 		})
 	}
 
@@ -1309,6 +1442,108 @@ func TestStaggerOffsets(t *testing.T) {
 }
 
 func TestMotion_Duration(t *testing.T) {
+	t.Run("ScaleEndlessDuringPlayback", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(new(int)).To(1).Duration(time.Second).Repeat(-1).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+		tl.Seek(time.Second / 2)
+		child.SetTimeScale(2)
+		require.Equal(t, 750*time.Millisecond, tl.Label("next", ">"))
+	})
+
+	t.Run("ReverseEndlessDuringPlayback", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(new(int)).To(1).Duration(time.Second).Repeat(-1).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+		tl.Seek(time.Second / 2)
+		child.Reverse()
+		require.Equal(t, time.Second, tl.Duration())
+		require.Equal(t, time.Second, tl.Label("next", ""))
+	})
+
+	t.Run("ReversedEndlessChild", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		v := linearVars(time.Second)
+
+		v.Repeat, v.Reversed = -1, true
+
+		x := -1.0
+		child := Value(&x).From(0).To(1).Options(v).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+		require.Equal(t, time.Second, tl.Duration())
+		p.Tick(0)
+
+		before := x
+
+		p.Tick(1250 * time.Millisecond)
+		require.NotEqual(t, before, x)
+		require.True(t, tl.Active())
+	})
+
+	t.Run("ReverseChildAtMidpoint", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		child := Value(new(int)).To(1).Duration(100 * time.Millisecond).Play(p)
+
+		defer child.Release()
+
+		tl.Add(child, "0")
+		tl.Seek(50 * time.Millisecond)
+		child.Reverse()
+		require.Equal(t, 100*time.Millisecond, tl.Duration())
+	})
+
+	t.Run("ReanchoredChild", func(t *testing.T) {
+		p := testPlayer()
+		tl := p.Timeline(nil)
+
+		defer tl.Release()
+
+		add := func(d time.Duration) *Motion {
+			m := Value(new(int)).To(1).Duration(d).Play(p)
+			tl.Add(m, "0")
+
+			return m
+		}
+		first := add(100 * time.Millisecond)
+
+		defer first.Release()
+
+		second := add(10 * time.Millisecond)
+
+		defer second.Release()
+
+		add(100 * time.Millisecond).Release()
+		tl.Seek(50 * time.Millisecond)
+		first.Seek(0)
+		second.Cancel()
+		require.Equal(t, 150*time.Millisecond, tl.Duration())
+	})
+
 	player := testPlayer()
 
 	o := &testTarget{}
@@ -1773,6 +2008,104 @@ func TestMotion_Velocity(t *testing.T) {
 }
 
 func TestMotion_Complete(t *testing.T) {
+	t.Run("LastChildCancelsAtEnd", func(t *testing.T) {
+		p := testPlayer()
+		completed := 0
+		v := DefaultMotionVars()
+
+		v.Events = EvMotionComplete
+		v.On = func(*Motion, int) { completed++ }
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v.On = func(m *Motion, _ int) { m.Cancel() }
+
+		child := Value(new(int)).To(1).Options(v).Duration(10 * time.Millisecond).Play(p)
+		tl.Add(child, "0")
+		child.Release()
+		p.Tick(0)
+		p.Tick(5 * time.Millisecond)
+		p.Tick(10 * time.Millisecond)
+		require.Equal(t, 1, completed)
+	})
+
+	for _, order := range []string{"Before", "After"} {
+		t.Run("Pause"+order+"Extension", func(t *testing.T) {
+			p := testPlayer()
+			tl := p.Timeline(nil)
+
+			defer tl.Release()
+
+			fired := false
+
+			tl.Call(func(*Motion, int) {
+				if order == "Before" {
+					tl.Pause()
+				}
+
+				tl.Call(func(*Motion, int) { fired = true }, nil, "0.02")
+
+				if order == "After" {
+					tl.Pause()
+				}
+			}, nil, "0.01")
+			p.Tick(0)
+			p.Tick(30 * time.Millisecond)
+			p.Tick(31 * time.Millisecond)
+			require.False(t, fired)
+			require.Equal(t, 10*time.Millisecond, tl.TotalTime())
+			tl.Resume()
+			p.Tick(41 * time.Millisecond)
+			require.True(t, fired)
+		})
+	}
+
+	t.Run("NestedExtension", func(t *testing.T) {
+		p := testPlayer()
+		outer, inner := p.Timeline(nil), p.Timeline(nil)
+
+		defer outer.Release()
+		defer inner.Release()
+
+		var events []int
+
+		inner.Call(func(*Motion, int) {
+			events = append(events, 10)
+
+			inner.Call(func(*Motion, int) { events = append(events, 20) }, nil, "0.02")
+		}, nil, "0.01")
+		outer.Add(inner, "0")
+		outer.Call(func(*Motion, int) { events = append(events, 25) }, nil, "0.025")
+		p.Tick(0)
+		p.Tick(30 * time.Millisecond)
+		require.Equal(t, []int{10, 20, 25}, events)
+	})
+
+	t.Run("TickPastExtendedEnd", func(t *testing.T) {
+		p := testPlayer()
+
+		var events []string
+
+		v := DefaultMotionVars()
+
+		v.Events = EvMotionComplete
+		v.On = func(*Motion, int) { events = append(events, "complete") }
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		tl.Call(func(*Motion, int) {
+			tl.Call(func(*Motion, int) { events = append(events, "appended") }, nil, "0.02")
+		}, nil, "0.01")
+		p.Tick(0)
+		p.Tick(30 * time.Millisecond)
+		p.Tick(31 * time.Millisecond)
+		require.Equal(t, []string{"appended", "complete"}, events)
+	})
+
 	player := testPlayer()
 
 	o := &testTarget{}

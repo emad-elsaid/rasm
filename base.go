@@ -466,15 +466,20 @@ func (n *Base) AnimationVisible() bool {
 
 // AnimationPlayer returns a widget scope that follows the current context or a detached clock.
 func (n *Base) AnimationPlayer() anim.Scope {
+	return anim.Follow(n.animationOwner())
+}
+
+// AnimationClock returns the current context or detached playback clock.
+func (n *Base) AnimationClock() *anim.Player {
 	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
-		return ctx.Playback.For(n.animationOwner())
+		return ctx.Playback
 	}
 
 	if n.detached == nil {
 		n.detached = anim.NewPlayer()
 	}
 
-	return n.detached.For(n.animationOwner())
+	return n.detached
 }
 
 // UpdateStyle sets a style flag and invalidates drawing or layout on change.
@@ -759,12 +764,12 @@ func (n *Base) owner() Widget {
 	return n.Widget
 }
 
-func (n *Base) animationOwner() Widget {
-	if n.Widget == nil {
-		return n
+func (n *Base) animationOwner() anim.ClockOwner {
+	if owner, ok := n.Widget.(anim.ClockOwner); ok {
+		return owner
 	}
 
-	return n.Widget
+	return n
 }
 
 func (n *Base) detachA11yLinks(root *Base) {

@@ -13,8 +13,9 @@ type Scope struct {
 	owner  any
 }
 
-type scopedOwner interface {
-	AnimationPlayer() Scope
+// ClockOwner supplies the current playback clock for a movable owner.
+type ClockOwner interface {
+	AnimationClock() *Player
 }
 
 // TargetLifecycle lets an owner retain external resources for the life of a motion.
@@ -23,14 +24,27 @@ type TargetLifecycle interface {
 	ReleaseAnimation()
 }
 
+// Follow resolves the owner's AnimationClock each time the scope is used.
+func Follow(owner ClockOwner) Scope {
+	return Scope{owner: owner}
+}
+
 // Player returns the current clock for player-wide operations.
 func (s Scope) Player() *Player {
 	return s.scope().player
 }
 
+// CancelKey cancels matching motions of a non-nil owner, including retained handles.
+func (s Scope) CancelKey(key any) {
+	s = s.scope()
+	if s.player != nil && key != nil {
+		s.player.cancelOwned(s.owner, key)
+	}
+}
+
 func (s Scope) scope() Scope {
-	if owner, ok := s.owner.(scopedOwner); ok {
-		return owner.AnimationPlayer()
+	if owner, ok := s.owner.(ClockOwner); ok {
+		s.player = owner.AnimationClock()
 	}
 
 	return s
