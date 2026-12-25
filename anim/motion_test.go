@@ -1268,6 +1268,508 @@ func TestPlayer_Timeline(t *testing.T) {
 	})
 }
 
+func TestRenderRepeatCalls(t *testing.T) {
+	t.Run("ReducedMotion", func(t *testing.T) {
+		p := testPlayer()
+		p.SetReducedMotion(true)
+
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		x := 0
+		m := Value(&x).To(10).Duration(100 * time.Millisecond).Play(p)
+		tl.Add(m, "0")
+		m.Release()
+		p.Tick(0)
+		require.Zero(t, x)
+
+		for _, ms := range []int{50, 100, 101} {
+			p.Tick(time.Duration(ms) * time.Millisecond)
+			require.Equal(t, 10, x)
+		}
+	})
+
+	t.Run("NestedYoyo", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat, v.Yoyo = 3, true
+
+		outer, inner := p.Timeline(&v), p.Timeline(nil)
+
+		defer outer.Release()
+		defer inner.Release()
+
+		v = linearVars(100 * time.Millisecond)
+		v.Reversed = true
+
+		n := 0
+
+		v.Events = EvMotionReverseComplete
+		v.On = func(*Motion, int) { n++ }
+
+		m := Value(new(int)).To(10).Options(v).Play(p)
+		inner.Add(m, "0")
+		m.Release()
+		outer.Add(inner, "0")
+		p.Tick(0)
+		p.Tick(400 * time.Millisecond)
+		require.Equal(t, 2, n)
+	})
+}
+
+func TestRenderPlaced(t *testing.T) {
+	for _, mode := range []string{"Stepped", "Skipped", "Yoyo"} {
+		t.Run("ReversedTimelineDelay/"+mode, func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+			v.Yoyo = mode == "Yoyo"
+
+			outer := p.Timeline(&v)
+
+			defer outer.Release()
+
+			v.Repeat, v.Reversed, v.Yoyo = 0, true, false
+
+			inner := p.Timeline(&v)
+
+			defer inner.Release()
+
+			x := 0
+			completions := 0
+
+			v = linearVars(100 * time.Millisecond)
+			v.Events = EvMotionComplete
+			v.On = func(*Motion, int) { completions++ }
+
+			child := Value(&x).To(10).Options(v).Play(p)
+
+			defer child.Release()
+
+			inner.Add(child, "0")
+
+			var calls []int
+
+			for i, pos := range []string{"0", ".05", ".1"} {
+				inner.Call(func(*Motion, int) { calls = append(calls, i*50) }, nil, pos)
+			}
+
+			outer.Add(inner, ".1")
+
+			if mode == "Stepped" {
+				for _, ms := range []int{0, 100, 150, 210} {
+					p.Tick(time.Duration(ms) * time.Millisecond)
+				}
+
+				require.Equal(t, 10, x)
+				require.Equal(t, 100*time.Millisecond, child.TotalTime())
+				require.Equal(t, []int{100, 50, 0}, calls)
+				require.Equal(t, 1, completions)
+				p.Tick(300 * time.Millisecond)
+				require.Equal(t, 2, completions)
+				p.Tick(350 * time.Millisecond)
+			} else {
+				p.Tick(0)
+			}
+
+			p.Tick(400 * time.Millisecond)
+
+			want := []int{100, 50, 0, 100, 50, 0}
+			if mode == "Yoyo" {
+				want = []int{100, 50, 0, 50, 100}
+			}
+
+			require.Equal(t, want, calls)
+		})
+	}
+
+	for _, reduced := range []bool{false, true} {
+		t.Run("ReversedYoyoDelay/"+strconv.FormatBool(reduced), func(t *testing.T) {
+			p := testPlayer()
+			p.SetReducedMotion(reduced)
+
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			tl := p.Timeline(&v)
+
+			defer tl.Release()
+
+			v.Reversed, v.Yoyo, v.Duration = true, true, 100*time.Millisecond
+
+			x := 0
+			m := Value(&x).To(10).Options(v).Play(p)
+
+			defer m.Release()
+
+			tl.Add(m, ".1")
+			tl.Call(func(*Motion, int) {}, nil, ".3")
+			p.Tick(0)
+			p.Tick(100 * time.Millisecond)
+			p.Tick(200 * time.Millisecond)
+			p.Tick(310 * time.Millisecond)
+
+			if reduced {
+				require.Equal(t, 10, x)
+			} else {
+				require.Zero(t, x)
+			}
+
+			require.Equal(t, 200*time.Millisecond, m.TotalTime())
+		})
+	}
+
+	t.Run("HiddenDelayedReverse", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v = linearVars(100 * time.Millisecond)
+		v.Reversed = true
+
+		target := new(hiddenTarget)
+		m := playTest(p, target, 10, v)
+
+		defer m.Release()
+
+		tl.Add(m, ".1")
+		tl.Call(func(*Motion, int) {}, nil, ".2")
+		p.Tick(0)
+		p.Tick(150 * time.Millisecond)
+
+		target.hidden = true
+
+		p.Tick(200 * time.Millisecond)
+
+		target.hidden = false
+
+		p.Tick(210 * time.Millisecond)
+		require.InDelta(t, 10, target.V[0], 0)
+	})
+	t.Run("NestedPaused", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		outer, inner := p.Timeline(&v), p.Timeline(nil)
+
+		defer outer.Release()
+		defer inner.Release()
+
+		v = linearVars(100 * time.Millisecond)
+
+		events := 0
+
+		v.Events = EvMotionUpdate | EvMotionStart
+		v.On = func(*Motion, int) { events++ }
+
+		m := Value(new(int)).To(10).Options(v).Play(p)
+
+		defer m.Release()
+
+		inner.Add(m, "0")
+		outer.Add(inner, "0")
+
+		v.Events = EvMotionComplete
+		v.On = func(*Motion, int) {}
+
+		sibling := Value(new(int)).To(2).Options(v).Duration(200 * time.Millisecond).Play(p)
+		outer.Add(sibling, "0")
+		sibling.Release()
+		p.Tick(0)
+		p.Tick(50 * time.Millisecond)
+		m.Pause()
+
+		events = 0
+
+		p.Tick(210 * time.Millisecond)
+		require.Zero(t, events)
+	})
+
+	t.Run("ReversedDelayedStart", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v = linearVars(100 * time.Millisecond)
+		v.Reversed = true
+
+		starts := 0
+
+		v.Events = EvMotionStart
+		v.On = func(*Motion, int) { starts++ }
+
+		m := Value(new(int)).To(10).Options(v).Play(p)
+
+		defer m.Release()
+
+		tl.Add(m, ".1")
+		p.Tick(0)
+		p.Tick(100 * time.Millisecond)
+		p.Tick(200 * time.Millisecond)
+		require.Equal(t, 1, starts)
+		p.Tick(300 * time.Millisecond)
+		require.Equal(t, 2, starts)
+	})
+}
+
+func TestHasObservers(t *testing.T) {
+	t.Run("HiddenCompletion", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = -1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v = linearVars(time.Nanosecond)
+
+		var samples int
+
+		curve := EaseFunc(func(t float32) float32 {
+			samples++
+
+			return t
+		})
+		m := Setter(func(int) {}).To(10).Options(v).Ease(curve).Play(p)
+		tl.Add(m, "0")
+		m.Release()
+
+		v.Events = EvMotionComplete
+		v.On = func(*Motion, int) { t.Fatal("hidden completion") }
+
+		hidden := playTest(p, &hiddenTarget{hidden: true}, 10, v)
+		tl.Add(hidden, "0")
+		hidden.Release()
+		p.Tick(0)
+		p.Tick(time.Microsecond)
+		require.LessOrEqual(t, samples, 2)
+	})
+
+	t.Run("PausedChild", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = 1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v = linearVars(100 * time.Millisecond)
+
+		events := 0
+
+		v.Events = EvMotionStart | EvMotionUpdate
+		v.On = func(*Motion, int) { events++ }
+
+		m := Value(new(int)).To(10).Options(v).Play(p)
+
+		defer m.Release()
+
+		tl.Add(m, "0")
+		tl.Call(func(*Motion, int) {}, nil, ".2")
+		p.Tick(0)
+		p.Tick(50 * time.Millisecond)
+		m.Pause()
+
+		events = 0
+
+		p.Tick(210 * time.Millisecond)
+		require.Zero(t, events)
+	})
+
+	t.Run("UnobservableEvents", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat = -1
+
+		tl := p.Timeline(&v)
+
+		defer tl.Release()
+
+		v = linearVars(time.Nanosecond)
+		v.Events = EvMotionInterrupt | EvMotionRepeat | EvMotionReverseComplete
+		v.On = func(*Motion, int) {}
+
+		writes := 0
+		ease := EaseFunc(func(t float32) float32 {
+			writes++
+
+			return t
+		})
+		m := Value(new(int)).To(10).Options(v).Ease(ease).Play(p)
+
+		defer m.Release()
+
+		tl.Add(m, "0")
+		tl.Seek(time.Microsecond)
+		require.LessOrEqual(t, writes, 1)
+	})
+
+	t.Run("VisibleAfterYoyo", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Repeat, v.Yoyo = 1, true
+
+		outer := p.Timeline(&v)
+
+		defer outer.Release()
+
+		v.Repeat, v.Yoyo, v.Reversed = 0, false, true
+
+		inner := p.Timeline(&v)
+
+		defer inner.Release()
+
+		target := new(hiddenTarget)
+		child := playTest(p, target, 10, linearVars(100*time.Millisecond))
+		inner.Add(child, "0")
+		child.Release()
+		outer.Add(inner, "0")
+		outer.Call(func(*Motion, int) {}, nil, ".24")
+		p.Tick(0)
+		p.Tick(50 * time.Millisecond)
+
+		target.hidden = true
+
+		p.Tick(240 * time.Millisecond)
+
+		target.hidden = false
+
+		p.Tick(250 * time.Millisecond)
+		require.Zero(t, target.V[0])
+	})
+
+	t.Run("ResetReversedTween", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Reversed, v.Repeat = true, 1
+
+		outer := p.Timeline(&v)
+
+		defer outer.Release()
+
+		x := 0
+
+		v.Repeat = 0
+
+		child := Value(&x).To(10).Options(v).Duration(100 * time.Millisecond).Ease(Linear).Play(p)
+		outer.Add(child, "0")
+		child.Release()
+		outer.Call(func(*Motion, int) {}, nil, ".24")
+
+		for _, ms := range []int{0, 140, 200, 239, 251} {
+			p.Tick(time.Duration(ms) * time.Millisecond)
+		}
+
+		require.Zero(t, x)
+	})
+
+	t.Run("WaitForReverseEntry", func(t *testing.T) {
+		p := testPlayer()
+		v := DefaultMotionVars()
+
+		v.Reversed, v.Repeat = true, 1
+
+		outer := p.Timeline(&v)
+
+		defer outer.Release()
+
+		v.Repeat = 0
+
+		inner := p.Timeline(&v)
+
+		defer inner.Release()
+
+		var calls []int
+
+		for i, pos := range []string{"0", ".05", ".1"} {
+			inner.Call(func(*Motion, int) { calls = append(calls, i*50) }, nil, pos)
+		}
+
+		outer.Add(inner, ".02")
+		outer.Call(func(*Motion, int) {}, nil, ".24")
+
+		for _, ms := range []int{0, 120, 180, 239, 251, 359} {
+			p.Tick(time.Duration(ms) * time.Millisecond)
+		}
+
+		require.Equal(t, []int{0, 50, 100}, calls)
+		p.Tick(360 * time.Millisecond)
+		require.Equal(t, []int{0, 50, 100, 0}, calls)
+	})
+
+	for _, scenario := range []string{"Direct", "Nested", "SkipDirect", "SkipNested"} {
+		t.Run("ForwardEvents/"+scenario, func(t *testing.T) {
+			p := testPlayer()
+			v := DefaultMotionVars()
+
+			v.Repeat = 1
+
+			outer := p.Timeline(&v)
+
+			defer outer.Release()
+
+			v = linearVars(100 * time.Millisecond)
+
+			var events []int
+
+			v.Events = EvMotionComplete | EvMotionReverseComplete
+			v.On = func(_ *Motion, event int) { events = append(events, event) }
+
+			child := Value(new(int)).To(10).Options(v).Play(p)
+
+			defer child.Release()
+
+			if scenario == "Nested" || scenario == "SkipNested" {
+				inner := p.Timeline(nil)
+				defer inner.Release()
+
+				inner.Add(child, "0")
+				outer.Add(inner, "0")
+			} else {
+				outer.Add(child, "0")
+			}
+
+			p.Tick(0)
+			p.Tick(90 * time.Millisecond)
+
+			if scenario == "Direct" || scenario == "Nested" {
+				p.Tick(100 * time.Millisecond)
+				require.Equal(t, []int{EvMotionComplete}, events)
+			}
+
+			p.Tick(200 * time.Millisecond)
+			require.Equal(t, []int{EvMotionComplete, EvMotionComplete}, events)
+		})
+	}
+}
+
 func TestRewind(t *testing.T) {
 	t.Run("ReverseWrapRebasesIteration", func(t *testing.T) {
 		p := testPlayer()

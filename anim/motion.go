@@ -337,12 +337,12 @@ func motionEmit(m *Motion, ev int) {
 	}
 }
 
-func renderTween(m *Motion, it time.Duration, force bool) {
+func renderTween(m *Motion, it time.Duration, force, restoring bool) {
 	if m.track == nil || m.killed {
 		return
 	}
 
-	if m.started && !m.essential && m.player.ReducedMotion() {
+	if (m.started || restoring) && !m.essential && m.player.ReducedMotion() {
 		it = m.dur
 	}
 
@@ -360,21 +360,24 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		return
 	}
 
-	if !force && !c.visible(nil) && !tl.atEnd(tl.t) {
+	if !force && (c.paused || !c.visible(nil) && !tl.atEnd(tl.t)) {
 		return
 	}
 
+	renderPlaced(c, it, prevIt, force)
+}
+
+func renderPlaced(c *Motion, it, prevIt time.Duration, force bool) {
 	local := it
 	if it >= 0 {
 		local = localAt(c, it)
 	}
 
 	before := local < 0
-	if c.reversed && it >= 0 {
-		if local < 0 && !c.rendered && it < prevIt {
-			return
-		}
+	waiting := false
 
+	if c.reversed && it >= 0 {
+		waiting = local < 0 && it < prevIt
 		before = it < startInParent(c)
 		local = max(local, 0)
 	}
@@ -396,6 +399,12 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		return
 	}
 
+	if c.resetReverseEntry(prevIt) && before && it >= 0 {
+		c.restorePosition(c.iterationPosition(0, c.playbackSpan()))
+
+		return
+	}
+
 	replaying := c.replay && c.started && !force && prevIt >= 0
 	if replaying && c.atEnd(local) && c.atEnd(localAt(c, prevIt)) {
 		return
@@ -405,7 +414,9 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		return
 	}
 
-	renderMotion(c, local, force)
+	if !waiting || c.rendered {
+		renderMotion(c, local, force)
+	}
 }
 
 // Rewind displayed children while keeping the playhead before the zero-time boundary.
@@ -420,13 +431,15 @@ func rewind(m *Motion, force bool) bool {
 	m.t, m.itTime, m.iteration = 0, 0, 0
 	m.rendered = false
 
-	if m.timeline {
-		if prev == 0 {
-			for child := m.first; child != nil; child = child.next {
+	if m.timeline && prev == 0 {
+		for child := m.first; child != nil; child = child.next {
+			if !child.paused {
 				resetPlayback(child)
 			}
 		}
+	}
 
+	if m.timeline {
 		renderTimeline(m, -1, prevIt, force)
 	} else if m.track != nil {
 		m.track.write(m, -1, true)
@@ -506,13 +519,24 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 	tl.Release()
 }
 
-func hasCalls(m *Motion) bool {
-	if m.call {
-		return true
-	}
+func hasObservers(m *Motion, backward, both bool) bool {
+	const playback = EvMotionStart | EvMotionUpdate | EvMotionComplete
+
+	both = both || m.yoyo && m.repeat != 0
 
 	for c := m.first; c != nil; c = c.next {
-		if hasCalls(c) {
+		if c.paused {
+			continue
+		}
+
+		observed := c.events&playback != 0 || c.repeat != 0 && c.events&EvMotionRepeat != 0
+		reverse := backward != c.reversed
+
+		observed = observed || (both || reverse) && c.events&EvMotionReverseComplete != 0
+
+		handler := c.on != nil && observed && c.visible(nil)
+
+		if c.call || handler || hasObservers(c, reverse, both) {
 			return true
 		}
 	}
@@ -523,6 +547,10 @@ func hasCalls(m *Motion) bool {
 // Move callback cursors without firing them, including the phase of nested repeats.
 func resetCalls(tl *Motion, pos time.Duration) {
 	for c := tl.first; c != nil; c = c.next {
+		if c.paused {
+			continue
+		}
+
 		if c.call {
 			c.lastTick = pos
 
@@ -530,6 +558,10 @@ func resetCalls(tl *Motion, pos time.Duration) {
 		}
 
 		if !c.timeline {
+			if pos < 0 {
+				c.started = false
+			}
+
 			continue
 		}
 
@@ -538,7 +570,9 @@ func resetCalls(tl *Motion, pos time.Duration) {
 		c.t = min(max(local, 0), c.TotalDuration())
 		c.itTime, c.iteration = c.iterationTime(c.t)
 
-		if local > 0 || local == 0 && pos >= 0 {
+		if pos < 0 && c.reversed && startInParent(c) > 0 {
+			c.started = false
+		} else if local > 0 || local == 0 && pos >= 0 {
 			c.rendered = false
 		}
 
@@ -567,7 +601,16 @@ func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Durati
 	seeks, paused, reversed := tl.seeks, tl.paused, tl.reversed
 	parent, local := tl.anchorParent, tl.anchorLocal
 
-	for i := prevIter; i != iter && hasCalls(tl); i += step {
+	for i := prevIter; i != iter; i += step {
+		if !hasObservers(tl, step < 0, false) {
+			if !tl.yoyo && step > 0 {
+				prevIt = -1
+				resetCalls(tl, prevIt)
+			}
+
+			break
+		}
+
 		end := edge
 		if tl.yoyo && i&1 != 0 {
 			end = tl.dur - edge
@@ -642,7 +685,8 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 		m.seeks++
 	}
 
-	if !force && ((m.rendered && elapsed == m.t) || m.renderUnobserved(elapsed)) {
+	unchanged := m.rendered && elapsed == m.t && (m.started || m.t == 0)
+	if !force && (unchanged || m.renderUnobserved(elapsed)) {
 		return
 	}
 
@@ -728,7 +772,7 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 	if m.timeline {
 		renderTimeline(m, it, prevIt, force)
 	} else {
-		renderTween(m, it, force)
+		renderTween(m, it, force, prev > 0)
 	}
 
 	if m.seeks != seeks {
@@ -1459,6 +1503,42 @@ func (m *Motion) activeAt(t time.Duration) bool {
 	return end > 0 && m.backward() == (t > 0)
 }
 
+func (m *Motion) resetReverseEntry(prevIt time.Duration) bool {
+	if !m.reversed || m.started || !m.rendered || prevIt >= startInParent(m) {
+		return false
+	}
+
+	m.rendered = false
+
+	return true
+}
+
+// Restore displayed values during a repeat delay without crossing event boundaries.
+func (m *Motion) restorePosition(at time.Duration) {
+	m.t = min(max(at, 0), m.TotalDuration())
+	m.itTime, m.iteration = m.iterationTime(m.t)
+	m.rendered, m.started = false, false
+
+	if m.track != nil {
+		renderTween(m, m.itTime, true, true)
+	}
+
+	edits, seeks := m.edits, m.seeks
+	for c := m.first; c != nil; c = c.next {
+		if c.call || c.paused || !c.visible(nil) {
+			continue
+		}
+
+		c.Retain()
+		c.restorePosition(localAt(c, m.itTime))
+		c.Release()
+
+		if m.edits != edits || m.seeks != seeks || m.killed {
+			return
+		}
+	}
+}
+
 func (m *Motion) needsRewind(prevIt, local time.Duration) bool {
 	if !m.timeline || !m.rendered || !m.started {
 		return false
@@ -1713,7 +1793,7 @@ func (m *Motion) renderUnobserved(elapsed time.Duration) bool {
 	m.t = elapsed
 	m.itTime = it
 	m.iteration = iter
-	renderTween(m, it, false)
+	renderTween(m, it, false, false)
 
 	return true
 }
