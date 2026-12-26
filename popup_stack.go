@@ -6,8 +6,10 @@ import "github.com/emad-elsaid/rasm/input"
 
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
-	items []*Base
-	ctx   *Context
+	items         []*Base
+	ctx           *Context
+	contextTarget *Base
+	contextMenu   *Base
 }
 
 // Open adds a detached popup above its parent using an anchor in this context.
@@ -47,6 +49,10 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.items = append(s.items, popup)
 
+	if owner == s.contextTarget && owner.Has(CapTextInput|CapMultilineInput) && ctx.Focus == owner {
+		s.contextMenu = popup
+	}
+
 	ctx.dropHover(true)
 
 	if ctx.WinW > 0 {
@@ -78,6 +84,9 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 		p := s.items[len(s.items)-1]
 
 		s.items = s.items[:len(s.items)-1]
+		if p == s.contextMenu {
+			s.contextMenu = nil
+		}
 
 		p.Invalidate()
 		ctx.forget(p)
@@ -160,6 +169,10 @@ func (s *PopupStack) forget(subtree *Base) {
 }
 
 func (s *PopupStack) captures(target *Base) bool {
+	return s.contextMenu != nil && target.IsWithin(s.contextMenu) || s.explicitCapture(target)
+}
+
+func (s *PopupStack) explicitCapture(target *Base) bool {
 	for _, popup := range s.items {
 		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys && target.IsWithin(popup) {
 			return true
@@ -172,8 +185,21 @@ func (s *PopupStack) captures(target *Base) bool {
 // A popup can dismiss itself and decline the key to let the focused widget handle it.
 func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 	top := s.At(s.Len() - 1)
-	if top == nil || s.ctx.Modal != nil || !s.captures(top) {
+	if top == nil || s.ctx.Modal != nil {
 		return 0, false
+	}
+
+	if !s.explicitCapture(top) {
+		menu := s.contextMenu
+		if menu == nil || !top.IsWithin(menu) {
+			return 0, false
+		}
+
+		if menu.Parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+			s.CloseAfter(s.At(s.Index(menu) - 1))
+
+			return 0, false
+		}
 	}
 
 	result := s.key(e)

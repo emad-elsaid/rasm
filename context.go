@@ -437,6 +437,15 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 		return false
 	}
 
+	kind := e.EventKind()
+	if kind == BuiltinKind(EvContextClick) {
+		previous := ctx.Popups.contextTarget
+
+		ctx.Popups.contextTarget = n
+
+		defer func() { ctx.Popups.contextTarget = previous }()
+	}
+
 	if tr := ctx.Trace; tr != nil && tr.Event != nil {
 		tr.Event(n, e)
 	}
@@ -450,7 +459,6 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 		}
 	}
 
-	kind := e.EventKind()
 	if n == nil || kind == BuiltinKind(EvCall) || kind == BuiltinKind(EvContextClick) {
 		handle := (*handlers)[kind]
 		if handle != nil {

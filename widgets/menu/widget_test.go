@@ -439,6 +439,26 @@ func TestMenu_Wheel(t *testing.T) {
 }
 
 func TestMenu_Placement(t *testing.T) {
+	t.Run("explicit capture keeps shortcuts away from unrelated editors", func(t *testing.T) {
+		field := textfield.New("", "one two", textfield.Opt{Live: true})
+		root := column.New(column.Opt{}, field)
+		s := coretest.New(root, 400, 360)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+
+		popup := New([]rasm.MenuItem{{Text: "Open"}}, Opt{})
+
+		popup.Placement().CaptureKeys = true
+		s.Ctx.Popups.Open(popup, root, nil)
+		s.Frame()
+		s.Key("", "Delete", 0)
+		require.Equal(t, "one two", field.Text)
+		require.True(t, field.HasSelection())
+		require.Same(t, &popup.Base, s.Ctx.Popups.At(0))
+	})
+
 	t.Run("WideFilteredPath", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		defer ctx.Free()
@@ -640,6 +660,41 @@ func (*contextProvider) ContextItems() []rasm.MenuItem {
 }
 
 func TestBind(t *testing.T) {
+	t.Run("delivered context click captures typing", func(t *testing.T) {
+		field := textfield.New("", "draft", textfield.Opt{Live: true})
+		s := coretest.New(field, 400, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.Ctx.FocusNode(field)
+		s.Ctx.Deliver(field, rasm.PointerEvent{N: &field.Base, Kind: rasm.EvContextClick, X: 10, Y: 10})
+		s.Key("x", "x", 0)
+		require.Equal(t, "draft", field.Text)
+		require.Equal(t, "x", rasm.As[*Menu](s.Ctx.Popups.At(0)).query)
+	})
+
+	t.Run("direct popup opened by a context click captures typing", func(t *testing.T) {
+		field := textfield.New("", "one two", textfield.Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 360)
+
+		defer s.Close()
+
+		ctx := s.Ctx
+		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+			ctx.Popups.Open(New(selectionmenu.Items(&field.Base, 85, 80), Opt{}), field, nil)
+		})
+
+		ctx.FocusNode(field)
+		s.Frame()
+		ctx.ContextMenu(85, 80, 0)
+		s.Frame()
+		s.Key("x", "x", 0)
+		require.Equal(t, "one two", field.Text)
+		require.True(t, field.HasSelection())
+		require.Equal(t, "x", rasm.As[*Menu](ctx.Popups.At(0)).query)
+	})
+
 	t.Run("value menu commits the slider before copying", func(t *testing.T) {
 		field := slider.New("Value", 0.5, slider.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
@@ -953,6 +1008,24 @@ func TestMenuSpecPick(t *testing.T) {
 }
 
 func TestOpenPalette(t *testing.T) {
+	t.Run("context click on root editor keeps palette capture", func(t *testing.T) {
+		field := textfield.New("", "draft", textfield.Opt{Live: true})
+		s := coretest.New(field, 640, 480)
+
+		defer s.Close()
+
+		rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+			OpenPalette(s.Ctx, []Item{{Text: "Open"}}, nil)
+		})
+
+		s.Ctx.FocusNode(field)
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Key("", "Delete", 0)
+		require.Equal(t, "draft", field.Text)
+		require.True(t, field.HasSelection())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+	})
+
 	t.Run("commands undo independently", func(t *testing.T) {
 		value := slider.New("", 0, slider.Opt{})
 		s := coretest.New(value, 640, 480)
@@ -1059,6 +1132,22 @@ func TestOpenPalette(t *testing.T) {
 }
 
 func TestShow(t *testing.T) {
+	t.Run("programmatic menu preserves pending composition", func(t *testing.T) {
+		field := textfield.New("", "one two", textfield.Opt{})
+		s := coretest.New(field, 400, 360)
+
+		defer s.Close()
+
+		ctx := s.Ctx
+		ctx.FocusNode(field)
+		s.Key("", "End", 0)
+		ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "界"})
+		Show(ctx, field, []Item{{Text: "Open"}}, Opts{})
+		ctx.EndEdit(true)
+		require.Equal(t, "one two界", field.Text)
+	})
+
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	Bind(ctx)

@@ -435,15 +435,6 @@ func menuSearchKey(n *Menu, e *input.Event) int {
 
 // Key handles row navigation, selection and search.
 func (n *Menu) Key(e *input.Event) int {
-	root := menuRoot(n)
-	if root.place.CaptureKeys && !root.palette && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
-		if ctx := root.Ctx(); ctx != nil {
-			ctx.Popups.CloseAfter(ctx.Popups.At(ctx.Popups.Index(root) - 1))
-		}
-
-		return 0
-	}
-
 	items := menuItems(n)
 
 	if input.KeysymIs(e.Keysym, "Down") || input.KeysymIs(e.Keysym, "Up") {
@@ -488,7 +479,7 @@ func (n *Menu) Key(e *input.Event) int {
 	}
 
 	// Typing always searches from the top menu.
-	return menuSearchKey(root, e)
+	return menuSearchKey(menuRoot(n), e)
 }
 
 func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
@@ -841,11 +832,9 @@ func (n *Menu) A11yDo(item, action int) int {
 	return 0
 }
 
-// OpenMenu places the menu at a supplied nonzero point and captures keys when its owner has focus.
+// OpenMenu places the menu at a supplied nonzero point.
 func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
 	popup := New(items, opt)
-
-	popup.place.CaptureKeys = ctx.Focus != nil && ctx.Focus == rasm.BaseOf(owner)
 
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
 		popup.place.AtX, popup.place.AtY = atX, atY
