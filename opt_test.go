@@ -534,7 +534,7 @@ func TestDispatch(t *testing.T) {
 			n, send := dispatchTarget()
 
 			var g struct {
-				browse, view        int
+				view                int
 				scrollOp            int
 				scrollB             float64
 				configureW, confH   int
@@ -544,7 +544,6 @@ func TestDispatch(t *testing.T) {
 			}
 
 			rasm.On(n, rasm.Handlers{
-				Browse:    func(rasm.Widget) { g.browse++ },
 				View:      func(rasm.Widget) { g.view++ },
 				Scroll:    func(_ rasm.Widget, op int, amount float64) { g.scrollOp, g.scrollB = op, amount },
 				Configure: func(_ rasm.Widget, w, h int) { g.configureW, g.confH = w, h },
@@ -552,14 +551,12 @@ func TestDispatch(t *testing.T) {
 				Resize:    func(_ rasm.Widget, size int, hidden bool) { g.resizeSize, g.resizeHidden = size, hidden },
 			})
 
-			send(rasm.BrowseEvent{N: n})
 			send(rasm.ViewEvent{N: n})
 			send(rasm.ScrollEvent{N: n, Mode: 2, Amount: 0.25})
 			send(rasm.ConfigureEvent{N: n, W: 300, H: 200})
 			send(rasm.AreaEvent{N: n, A: 1, B: 3})
 			send(rasm.ResizeEvent{N: n, Side: 240, Active: true})
 
-			require.Equal(t, 1, g.browse)
 			require.Equal(t, 1, g.view)
 			require.Equal(t, 2, g.scrollOp)
 			require.InDelta(t, 0.25, g.scrollB, 1e-9)

@@ -7,6 +7,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 ## Start here
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
+- `events.go` defines the built-in event payloads and routing keys. For events sent to `Base.On` and `Context.On`, `N` is the source widget's base.
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns popup lifetime and input capture. A capturing popup keeps the underlying focus and can dismiss itself without consuming a key.
 - `colors` converts and blends colors. `Renderer.Shape` builds a rounded `gpu.WidgetBase` from a palette. `Renderer.Box` draws it directly. Control-specific painting belongs to the widget that owns the style.

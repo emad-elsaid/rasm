@@ -74,6 +74,10 @@ func TestMatchingStructFiles(t *testing.T) {
 					return false
 				}
 
+				if path == "events.go" && (d.Name.Name == "EventKind" || strings.HasSuffix(d.Name.Name, "Event")) {
+					return false
+				}
+
 				if !strings.EqualFold(stem, strings.ReplaceAll(d.Name.Name, "_", "")) {
 					pos := files.PositionFor(d.Pos(), false)
 

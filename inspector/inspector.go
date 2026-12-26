@@ -294,7 +294,6 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 			rasm.EvLeave:        "Leave",
 			rasm.EvContextClick: "ContextClick",
 			rasm.EvCall:         "Call",
-			rasm.EvBrowse:       "Browse",
 			rasm.EvView:         "View",
 			rasm.EvScroll:       "Scroll",
 			rasm.EvConfigure:    "Configure",

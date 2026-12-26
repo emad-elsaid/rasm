@@ -45,7 +45,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 ## Architecture
 
 - Before editing Go, follow [Go readability](docs/guide/contributing.md#go-readability), including lint and layout checks.
-- Keep methods in the file that declares their struct. Outside `widgets/`, name the file after its exported struct. `scripts/test --quick` checks both rules.
+- Keep methods in the file that declares their struct. Outside `widgets/`, name the file after its exported struct. Root event payloads and `EventKind` share `events.go`. `scripts/test --quick` checks both rules.
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 - Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
 - `internal/architecture` checks native and wasm imports. Classify new packages there.

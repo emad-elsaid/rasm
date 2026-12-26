@@ -680,8 +680,6 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 		return ev.N, rasm.EvClick, nil, ev.Index, 0
 	case rasm.SubmitEvent:
 		return ev.N, rasm.EvSubmit, nil, ev.A, ev.B
-	case rasm.BrowseEvent:
-		return ev.N, rasm.EvBrowse, nil, 0, 0
 	case rasm.ViewEvent:
 		return ev.N, rasm.EvView, nil, 0, 0
 	case rasm.ScrollEvent:
