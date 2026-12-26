@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -42,7 +42,7 @@ func TestNew(t *testing.T) {
 		icon := coretest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
 		require.Positive(t, icon, "the magnifier paints over the field")
 
-		_, root2, tf := coretest.LayoutField(t, column.New(column.Opt{}), text.New("", "", text.Opt{}))
+		_, root2, tf := coretest.LayoutField(t, column.New(column.Opt{}), textfield.New("", "", textfield.Opt{}))
 		coretest.Draw(rd, root2)
 
 		plain := coretest.CountAbove(

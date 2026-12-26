@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,13 +21,13 @@ func main() {
 	root := scroll.New(
 		column.New(
 			column.Opt{},
-			label.New("Scrollable list",
-				label.Opt{Bold: true}),
-			label.New("Item 1", label.Opt{}),
-			label.New("Item 2", label.Opt{}),
-			label.New("Item 3", label.Opt{}),
-			label.New("Item 4", label.Opt{}),
-			label.New("Item 5", label.Opt{}),
+			text.New("Scrollable list",
+				text.Opt{Bold: true}),
+			text.New("Item 1", text.Opt{}),
+			text.New("Item 2", text.Opt{}),
+			text.New("Item 3", text.Opt{}),
+			text.New("Item 4", text.Opt{}),
+			text.New("Item 5", text.Opt{}),
 		), scroll.Opt{},
 	)
 	// #endregion scroll-view
@@ -39,15 +39,15 @@ func alternate() {
 	root := scroll.New(
 		column.New(
 			column.Opt{},
-			label.New("Scrollable list",
-				label.Opt{Bold: true}),
-			label.New("Item 1", label.Opt{}),
-			label.New("Item 2", label.Opt{}),
-			label.New("Item 3", label.Opt{}),
-			label.New("Item 4", label.Opt{}),
-			label.New("Item 5", label.Opt{}),
-			label.New("Item 6", label.Opt{}),
-			label.New("Item 7", label.Opt{}),
+			text.New("Scrollable list",
+				text.Opt{Bold: true}),
+			text.New("Item 1", text.Opt{}),
+			text.New("Item 2", text.Opt{}),
+			text.New("Item 3", text.Opt{}),
+			text.New("Item 4", text.Opt{}),
+			text.New("Item 5", text.Opt{}),
+			text.New("Item 6", text.Opt{}),
+			text.New("Item 7", text.Opt{}),
 		),
 		scroll.Opt{Rows: new(3.0)},
 	)

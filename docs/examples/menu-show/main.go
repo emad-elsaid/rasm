@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, label.New("Menu is open", label.Opt{})),
+		column.New(column.Opt{Padding: 16}, text.New("Menu is open", text.Opt{})),
 	)
 	menu.Show(
 		window.Ctx,
@@ -48,7 +48,7 @@ func main() {
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := label.New("Open commands", label.Opt{})
+	owner := text.New("Open commands", text.Opt{})
 	a := app.New()
 	window := a.NewWindowWith(
 		"Anchored menu",

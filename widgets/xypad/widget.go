@@ -13,28 +13,27 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
 	rasm.Base
-	caption, valueCaption *label.Label
-	label.ControlLabel
-	horizontal, vertical Axis
-	x, y                 float64
-	initialX, initialY   float64
-	startX, startY       float64
-	yActive, dragging    bool
+	caption, valueCaption *text.Text
+	horizontal, vertical  Axis
+	x, y                  float64
+	initialX, initialY    float64
+	startX, startY        float64
+	yActive, dragging     bool
 }
 
 // New initializes both coordinates within the supplied axis bounds.
 func New(title string, x, y float64, o Opt) *XYPad {
 	w := &XYPad{horizontal: o.X.normalized(), vertical: o.Y.normalized()}
-	rasm.InitBase(w, &w.ControlLabel)
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
-	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetLabel(title)
 
@@ -245,8 +244,6 @@ func (w *XYPad) Arrange(rd *rasm.Renderer) {
 
 // Draw paints a quarter grid, guides and the current point.
 func (w *XYPad) Draw(rd *rasm.Renderer) {
-	w.caption.Clear()
-
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := w.plot(rd)
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
@@ -274,10 +271,18 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	value := w.Display()
 	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	caption.Max.X -= int(label.TextWidth(rd, value)) + 2*rd.Pad()
-	if caption.Dx() > 0 {
-		w.caption.Plain(caption, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
-	}
+	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
+	w.caption.Plain(caption, w.caption.Text, c.Text, rasm.AlignLeft, rd.Pad())
+}
+
+// LabelValue returns the control's label.
+func (w *XYPad) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *XYPad) SetLabel(s string) {
+	w.caption.SetText(s)
 }
 
 func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {

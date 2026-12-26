@@ -8,8 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func benchTree() *rasm.Base {
@@ -18,7 +18,7 @@ func benchTree() *rasm.Base {
 		row := row.New(row.Opt{}).BaseWidget()
 
 		for range 4 {
-			l := label.New("", label.Opt{})
+			l := text.New("", text.Opt{})
 			l.SetText("Label text")
 			row.Add(l)
 

@@ -8,8 +8,8 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type eventRecord struct {
@@ -24,7 +24,7 @@ type events struct {
 	paused, selectedOnly bool
 	filter               string
 	rows                 *list.List
-	info                 *label.Label
+	info                 *text.Text
 }
 
 func setRows(l *list.List, rows []string) {

@@ -12,8 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Canvas item types.
@@ -82,7 +82,7 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	layout frame.Layout
 	frame.Background
@@ -97,7 +97,7 @@ func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
 	n.layout.InitLayout(rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll))
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 
 	return n
@@ -309,7 +309,7 @@ func canvasTextSize(rd *rasm.Renderer, it *Item) float32 {
 }
 
 func canvasTextWidth(rd *rasm.Renderer, it *Item, size float32) float32 {
-	return label.FontWidth(rd, it.Family, it.TextFlags, size, it.Text)
+	return text.FontWidth(rd, it.Family, it.TextFlags, size, it.Text)
 }
 
 func canvasAllDamaged(n *Canvas) bool {
@@ -607,7 +607,7 @@ func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32
 }
 
 // canvasItemDraw draws one item into the raster.
-func canvasItemDraw(rd *rasm.Renderer, caption *label.Label, ci *cItem, ox, oy float32) {
+func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy float32) {
 	r := rd.R
 	it := &ci.it
 
@@ -785,7 +785,7 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	}
 }
 
-func canvasText(rd *rasm.Renderer, caption *label.Label, it *Item, ox, oy float32) {
+func canvasText(rd *rasm.Renderer, caption *text.Text, it *Item, ox, oy float32) {
 	p := it.Coords
 	if it.Text == "" || len(p) < 2 {
 		return

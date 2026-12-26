@@ -9,8 +9,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Hunk identifies a foldable section by its original @@ heading.
@@ -27,7 +27,7 @@ type row struct {
 
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	mode  Mode
 	view  list.Viewport
@@ -43,7 +43,7 @@ func New(patch string, o Opt) *DiffView {
 	w.view.Init(o.Rows)
 	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	w.SetPatch(patch)

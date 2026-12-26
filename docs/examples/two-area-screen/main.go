@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,12 +21,12 @@ func main() {
 	// #region two-area-screen
 	first := area.New(
 		"Timeline",
-		column.New(column.Opt{}, label.New("Frames 1–120", label.Opt{})),
+		column.New(column.Opt{}, text.New("Frames 1–120", text.Opt{})),
 		area.Opt{},
 	)
 	second := area.New(
 		"Properties",
-		column.New(column.Opt{}, label.New("Transform", label.Opt{})),
+		column.New(column.Opt{}, text.New("Transform", text.Opt{})),
 		area.Opt{},
 	)
 	workspace := screen.New(
@@ -45,12 +45,12 @@ func alternate() {
 	// #region two-area-screen-alternate
 	first := area.New(
 		"Timeline",
-		column.New(column.Opt{}, label.New("Frames 1–120", label.Opt{})),
+		column.New(column.Opt{}, text.New("Frames 1–120", text.Opt{})),
 		area.Opt{},
 	)
 	second := area.New(
 		"Properties",
-		column.New(column.Opt{}, label.New("Transform", label.Opt{})),
+		column.New(column.Opt{}, text.New("Transform", text.Opt{})),
 		area.Opt{},
 	)
 	workspace := screen.New(

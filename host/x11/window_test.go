@@ -300,10 +300,7 @@ func TestNewWindow(t *testing.T) {
 
 			mk := func(title string) *Window {
 				root := column.New(column.Opt{}).BaseWidget()
-				b := button.New("", button.Opt{})
-
-				b.Text = title
-				root.Add(b)
+				root.Add(button.New(title, button.Opt{}))
 
 				w, err := NewWindow(title, rasm.NewContext(root), 48, 48)
 				require.NoError(t, err)

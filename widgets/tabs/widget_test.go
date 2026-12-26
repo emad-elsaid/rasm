@@ -13,8 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -39,8 +39,8 @@ func TestSelection_SetCurrent(t *testing.T) {
 	require.Equal(t, 1, w.Current)
 }
 
-func labelNode(text string) *rasm.Base {
-	return label.New(text, label.Opt{}).BaseWidget()
+func labelNode(s string) *rasm.Base {
+	return text.New(s, text.Opt{}).BaseWidget()
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

@@ -24,9 +24,9 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func menuSpecIsSep(s *rasm.MenuItem) bool {
@@ -35,7 +35,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 
 // Menu presents searchable rows with optional nested submenus.
 type Menu struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	list.HoverIndex
 
@@ -63,7 +63,7 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 
 	rasm.InitBase(w, &w.HoverIndex)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
@@ -136,7 +136,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 		textW = max(textW, menuPathWidth(rd, items[i].Text))
 
 		if items[i].Shortcut != "" {
-			scW = max(scW, label.TextWidth(rd, items[i].Shortcut))
+			scW = max(scW, text.PlainWidth(rd, items[i].Shortcut))
 		}
 
 		sub = sub || len(items[i].Sub) > 0
@@ -156,7 +156,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	if n.title != "" {
-		w = max(w, label.TextWidth(rd, n.title)+2*rd.LayoutPad())
+		w = max(w, text.PlainWidth(rd, n.title)+2*rd.LayoutPad())
 	}
 
 	w = max(w, 9*uu) + 0.4*uu
@@ -507,13 +507,13 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 
 	for {
 		part, rest, more := strings.Cut(s, pathSeparator)
-		w := label.TextWidth(rd, part)
+		w := text.PlainWidth(rd, part)
 
 		if !more {
 			return width + w
 		}
 
-		width += w + 2*label.TextWidth(rd, " ") + 0.3*rd.FontSize()
+		width += w + 2*text.PlainWidth(rd, " ") + 0.3*rd.FontSize()
 
 		s = rest
 	}
@@ -534,7 +534,7 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 }
 
 // Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s string, c [4]uint8) {
+func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s string, c [4]uint8) {
 	s = menuFitPath(rd, s, r.Dx())
 	for r.Dx() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
@@ -544,8 +544,8 @@ func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s 
 			return
 		}
 
-		w := label.TextWidth(rd, part)
-		gap := label.TextWidth(rd, " ")
+		w := text.PlainWidth(rd, part)
+		gap := text.PlainWidth(rd, " ")
 		tri := 0.3 * rd.FontSize()
 		x := float32(r.Min.X) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', colors.RGBA(c), tri*0.5)
@@ -702,7 +702,7 @@ func menuDrawContent(
 	n *Menu,
 	row image.Rectangle,
 	it *rasm.MenuItem,
-	text [4]uint8,
+	ink [4]uint8,
 	showIcons bool,
 ) {
 	uu := float32(rasm.RendererOf(n).Unit())
@@ -729,11 +729,11 @@ func menuDrawContent(
 	}
 
 	if it.Shortcut != "" {
-		sc := text
+		sc := ink
 
 		sc[3] = uint8(float32(sc[3]) * 0.75)
 
-		sw := min(scalar.IRound(label.TextWidth(rd, it.Shortcut)), lr.Dx()/2)
+		sw := min(scalar.IRound(text.PlainWidth(rd, it.Shortcut)), lr.Dx()/2)
 
 		if sw > 0 {
 			sr := rasm.Pixels(lr.Max.X-sw, ry, sw, rh)
@@ -743,11 +743,11 @@ func menuDrawContent(
 		}
 	}
 
-	menuTextPath(rd, n.caption, lr, it.Text, text)
+	menuTextPath(rd, n.caption, lr, it.Text, ink)
 	rd.ClipPop()
 
 	if len(it.Sub) > 0 {
-		ac := text
+		ac := ink
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
 		rd.Icon(icons.RightArrow(), float32(row.Max.X)-0.5*uu,
@@ -988,7 +988,7 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 // Choice holds the shared selection state of dropdowns and segmented selectors.
 type Choice struct {
-	label.ControlLabel
+	Label    string
 	IconOnly bool
 	list.ChoiceItems
 	list.ItemIndex
@@ -2308,4 +2308,17 @@ func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
 			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
 		},
 	}
+}
+
+// LabelValue returns the control's label.
+func (w *Choice) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *Choice) SetLabel(s string) {
+	w.Label = s
+
+	w.ChoiceItems.OwnerBase().Relayout()
+	w.ChoiceItems.OwnerBase().Invalidate()
 }

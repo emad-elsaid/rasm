@@ -12,9 +12,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/grid"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func tweenColor(from, to string, duration, delay time.Duration) *swatch.Swatch {
@@ -62,7 +62,7 @@ func easingBars() rasm.Widget {
 			Release()
 
 		bars = append(bars, column.New(column.Opt{Spacing: new(4)},
-			label.New(name, label.Opt{Muted: true}),
+			text.New(name, text.Opt{Muted: true}),
 			bar,
 		))
 	}
@@ -78,7 +78,7 @@ func layoutGrid() rasm.Widget {
 	cells := make([]rasm.Widget, 0, 6)
 	for i := range 6 {
 		cells = append(cells, box.New(box.Opt{Padding: 8},
-			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Muted: true})))
+			text.New(fmt.Sprintf("cell %d", i+1), text.Opt{Muted: true})))
 	}
 
 	return section("Grid", "Columns fixes the count; tiles take equal width.",

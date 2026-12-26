@@ -7,14 +7,14 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region icons
-	row := row.New(row.Opt{}, label.New("Mesh", label.Opt{Icon: icons.MeshData()}),
-		label.New("Camera", label.Opt{Icon: icons.CameraData()}),
+	row := row.New(row.Opt{}, text.New("Mesh", text.Opt{Icon: icons.MeshData()}),
+		text.New("Camera", text.Opt{Icon: icons.CameraData()}),
 		button.New("Delete", button.Opt{Icon: icons.Trash(), OnClick: func() {}}),
 	)
 	// #endregion icons

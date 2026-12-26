@@ -1146,17 +1146,7 @@ func (r *Raster) DrawTextRun(x, y float32, run *text.Run, rgba [4]float32) {
 	flags := r.textFlags(original)
 	ink := packedRGB(rgba[0], rgba[1], rgba[2])
 
-	var (
-		pixels []uint32
-		id     *byte
-	)
-
-	if r.sink == nil {
-		pixels = run.ColorPixels(ink)
-	} else {
-		pixels, id = run.ImagePixels(ink)
-	}
-
+	pixels, id := run.ImagePixels(ink)
 	if pixels != nil {
 		_, w, h, ox, oy, _ := run.Mask()
 		img := &Pixmap{W: w, H: h, PX: pixels, Key: PixmapKey{buffer: id}}

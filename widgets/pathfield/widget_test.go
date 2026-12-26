@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,10 +26,10 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, "pathfield", field.Type())
 	require.Len(t, field.Kids, 2)
 
-	text := rasm.As[*text.Text](field.Child(0))
+	text := rasm.As[*textfield.TextField](field.Child(0))
 	button := rasm.As[*button.Button](field.Child(1))
 
-	require.Equal(t, "text", text.Type())
+	require.Equal(t, "textfield", text.Type())
 	require.Equal(t, "Path", text.Label)
 	require.Equal(t, "button", button.Type())
 	require.Equal(t, icons.FileFolder(), button.Icon)

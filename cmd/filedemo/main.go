@@ -25,7 +25,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 type inkCheck struct {
@@ -341,7 +341,7 @@ func checkInk(
 	pathNode := (*rasm.Base)(nil)
 
 	for _, k := range fb.Kids {
-		if rasm.Is[*text.Text](k) && tooltip.Of(k) == "Directory path" {
+		if rasm.Is[*textfield.TextField](k) && tooltip.Of(k) == "Directory path" {
 			pathNode = k
 		}
 	}

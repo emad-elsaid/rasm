@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,7 +36,7 @@ func TestBadge_Draw(t *testing.T) {
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
 		require.Equal(t, "last build", b.TooltipText())
-		require.True(t, b.HasColorText)
+		require.True(t, rasm.As[*text.Text](b.Child(0)).HasColorText)
 		require.True(t, b.HasBG)
 
 		root := column.New(column.Opt{}, b)
@@ -56,6 +56,14 @@ func TestBadge_Draw(t *testing.T) {
 		got := px(b.X+b.H/4, b.Y+b.H/2)
 		require.Equal(t, rgb(accent), got, "the badge uses the requested color")
 		require.NotEqual(t, bg, got, "the badge covered the region background")
+
+		before := append([]uint32(nil), r.Pixels()...)
+
+		b.SetTextColorF(rasm.Color{1, 0, 0, 1})
+
+		_, drawErr = ctx.Render(r, 160, 60, false)
+		require.NoError(t, drawErr)
+		require.NotEqual(t, before, r.Pixels(), "a foreground change redraws the badge")
 
 		nodes, _ := a11y.Tree(ctx, "Window")
 		found := false

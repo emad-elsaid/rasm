@@ -9,7 +9,7 @@ and heap use tens of megabytes and stay in memory until you reload the page.
 
 ## 1. A label
 
-The smallest component: text. `Bold` is one of the label's options.
+Use `text.New` to display a greeting. Set `Bold` to emphasize it.
 
 ::: example tour-label
 :::

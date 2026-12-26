@@ -25,7 +25,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
@@ -45,6 +44,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/video"
@@ -56,12 +56,12 @@ func TestApp_NewWindow(t *testing.T) {
 		owner := app.New()
 		defer owner.Close()
 
-		child := label.New("child", label.Opt{})
+		child := text.New("child", text.Opt{})
 		root := column.New(column.Opt{}, child)
 		w := owner.NewWindow("first", root)
 
 		for name, unavailable := range map[string]rasm.Widget{
-			"missing": nil, "typed nil": (*label.Label)(nil), "uninitialized": &rasm.Base{},
+			"missing": nil, "typed nil": (*text.Text)(nil), "uninitialized": &rasm.Base{},
 			"child": child, "duplicate": root,
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -127,17 +127,17 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("NewAppUsesDefaults", func(t *testing.T) {
-		a := app.New().NewWindow("Defaults", label.New("hello", label.Opt{}))
+		a := app.New().NewWindow("Defaults", text.New("hello", text.Opt{}))
 		defer a.Close()
 
 		require.Equal(t, "Defaults", a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
-		require.Equal(t, "label", a.Ctx.Root.Type())
+		require.Equal(t, "text", a.Ctx.Root.Type())
 		require.NotNil(t, a.Ctx.NewWindow)
 	})
 
 	t.Run("AppConstructors", func(t *testing.T) {
-		a := app.New().NewWindow("Default", label.New("hello", label.Opt{}))
+		a := app.New().NewWindow("Default", text.New("hello", text.Opt{}))
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		a.Close()
 
@@ -151,7 +151,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	t.Run("ChildPublishesBeforeWindowFactoryReturns", func(t *testing.T) {
 		calls := 0
 
-		child := rasm.NewContext(label.New("Child", label.Opt{}))
+		child := rasm.NewContext(text.New("Child", text.Opt{}))
 		defer child.Free()
 
 		child.A11y = func([]rasm.A11yNode, rasm.A11yID) { calls++ }
@@ -250,7 +250,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
-		header := row.New(row.Opt{}, label.New("header", label.Opt{}))
+		header := row.New(row.Opt{}, text.New("header", text.Opt{}))
 		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, column.New(column.Opt{}))
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
@@ -454,23 +454,23 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {
-		body := func() rasm.Widget { return label.New("body", label.Opt{}) }
+		body := func() rasm.Widget { return text.New("body", text.Opt{}) }
 
 		builders := map[string]func() rasm.Widget{
-			"button":   func() rasm.Widget { return button.New("b", button.Opt{}) },
-			"label":    body,
-			"number":   func() rasm.Widget { return number.New("n", 1, number.Opt{}) },
-			"text":     func() rasm.Widget { return text.New("t", "v", text.Opt{}) },
-			"textarea": func() rasm.Widget { return textarea.New("v", textarea.Opt{}) },
-			"checkbox": func() rasm.Widget { return checkbox.New("c", true, checkbox.Opt{}) },
-			"dropdown": func() rasm.Widget { return dropdown.New("d", []string{"a", "b"}, "a", dropdown.Opt{}) },
-			"progress": func() rasm.Widget { return progress.New(0.5, progress.Opt{}) },
-			"toggle":   func() rasm.Widget { return toggle.New("t", true, toggle.Opt{}) },
-			"search":   func() rasm.Widget { return search.New("", search.Opt{}) },
-			"hotkey":   func() rasm.Widget { return hotkey.New("h", "", hotkey.Opt{}) },
-			"enum":     func() rasm.Widget { return enum.New("e", []string{"a", "b"}, "a", enum.Opt{}) },
-			"swatch":   func() rasm.Widget { return swatch.New("c", rasm.Color{}, swatch.Opt{}) },
-			"meter":    func() rasm.Widget { return meter.New(0.5, meter.Opt{}) },
+			"button":    func() rasm.Widget { return button.New("b", button.Opt{}) },
+			"text":      body,
+			"number":    func() rasm.Widget { return number.New("n", 1, number.Opt{}) },
+			"textfield": func() rasm.Widget { return textfield.New("t", "v", textfield.Opt{}) },
+			"textarea":  func() rasm.Widget { return textarea.New("v", textarea.Opt{}) },
+			"checkbox":  func() rasm.Widget { return checkbox.New("c", true, checkbox.Opt{}) },
+			"dropdown":  func() rasm.Widget { return dropdown.New("d", []string{"a", "b"}, "a", dropdown.Opt{}) },
+			"progress":  func() rasm.Widget { return progress.New(0.5, progress.Opt{}) },
+			"toggle":    func() rasm.Widget { return toggle.New("t", true, toggle.Opt{}) },
+			"search":    func() rasm.Widget { return search.New("", search.Opt{}) },
+			"hotkey":    func() rasm.Widget { return hotkey.New("h", "", hotkey.Opt{}) },
+			"enum":      func() rasm.Widget { return enum.New("e", []string{"a", "b"}, "a", enum.Opt{}) },
+			"swatch":    func() rasm.Widget { return swatch.New("c", rasm.Color{}, swatch.Opt{}) },
+			"meter":     func() rasm.Widget { return meter.New(0.5, meter.Opt{}) },
 
 			"menubutton": func() rasm.Widget {
 				return menubutton.New("m", []menu.Item{{Text: "x"}}, menubutton.Opt{})

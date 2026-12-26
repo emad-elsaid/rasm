@@ -26,17 +26,17 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	Hot int
-	text.Editing
+	textfield.Editing
 
 	scroll.VerticalScroll
 	browser   *Browser
@@ -50,7 +50,7 @@ func New() *Filelist {
 	w := &Filelist{Hot: -1, RenameRow: -1}
 	rasm.InitBase(w, &w.VerticalScroll)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 
 	return w
@@ -126,8 +126,8 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 
 	l.prvW = int(float32(u) * 0.8)
 	l.colPad = int(0.5 * float32(u))
-	l.colW[fbColDate] = int(label.TextWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
-	l.colW[fbColSize] = int(label.TextWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
+	l.colW[fbColDate] = int(text.PlainWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
+	l.colW[fbColSize] = int(text.PlainWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
 
 	return l
@@ -217,9 +217,9 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 
 // fbDrawName clips long names in the middle.
 func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col [4]uint8) {
-	if label.TextWidth(rd, s) > float32(rect.Dx()) {
+	if text.PlainWidth(rd, s) > float32(rect.Dx()) {
 		if line := rd.TextLayout(s, false); line != nil {
-			s = line.MiddleEllipsis(float32(rect.Dx()) - label.TextWidth(rd, "…"))
+			s = line.MiddleEllipsis(float32(rect.Dx()) - text.PlainWidth(rd, "…"))
 		}
 	}
 
@@ -309,8 +309,8 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		const state = rasm.STSelect | rasm.STTextInput
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
-		text.DrawBackground(rd, &field, tr, state, rasm.CnrAll)
-		text.DrawEdit(n.Edit, rd, &tr, field.Text)
+		textfield.DrawBackground(rd, &field, tr, state, rasm.CnrAll)
+		textfield.DrawEdit(n.Edit, rd, &tr, field.Text)
 	} else {
 		fbDrawName(rd, n, tr, e.Name, col)
 	}

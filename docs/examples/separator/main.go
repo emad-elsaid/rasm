@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -20,11 +20,11 @@ func main() {
 	// #region separator
 	root := column.New(
 		column.Opt{},
-		label.New("Section one", label.Opt{}),
+		text.New("Section one", text.Opt{}),
 		separator.New(
 			separator.Opt{Line: true},
 		),
-		label.New("Section two", label.Opt{}),
+		text.New("Section two", text.Opt{}),
 	)
 	// #endregion separator
 	example.Show("separator", 360, 160, root)
@@ -35,11 +35,11 @@ func alternate() {
 	factor := 1.5
 	root := column.New(
 		column.Opt{},
-		label.New("Section one", label.Opt{}),
+		text.New("Section one", text.Opt{}),
 		separator.New(
 			separator.Opt{Factor: &factor},
 		),
-		label.New("Section two", label.Opt{}),
+		text.New("Section two", text.Opt{}),
 	)
 	// #endregion separator-alternate
 	example.Show("separator", 360, 160, root)

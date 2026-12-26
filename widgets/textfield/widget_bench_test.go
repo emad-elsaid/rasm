@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package textline
+package textfield
 
 import (
 	"testing"
@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Save changes")
+		return New("Name", "Cube", Opt{})
 	})
 }

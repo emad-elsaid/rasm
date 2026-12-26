@@ -15,11 +15,11 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 )
 
@@ -72,11 +72,11 @@ func newChat() *chat {
 	}})
 
 	header := row.New(row.Opt{},
-		label.New("Simulated provider", label.Opt{Bold: true}),
+		text.New("Simulated provider", text.Opt{Bold: true}),
 		button.New("Commands   Ctrl+Shift+P", button.Opt{OnClick: c.commands}),
 	)
 	footer := row.New(row.Opt{},
-		label.New("Enter to send · Shift+Enter for a new line", label.Opt{Muted: true}),
+		text.New("Enter to send · Shift+Enter for a new line", text.Opt{Muted: true}),
 		c.action,
 	)
 

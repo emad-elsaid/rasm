@@ -9,12 +9,12 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scope"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	trace scope.Trace
 	skin  bool
@@ -25,7 +25,7 @@ func New(frame image.Image, o Opt) *Vectorscope {
 	w := &Vectorscope{skin: o.SkinToneLine}
 	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetImage(frame)
 

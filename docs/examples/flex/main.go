@@ -8,15 +8,15 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region flex
 	light := func(name string, power float64) *box.Box {
 		return box.New(box.Opt{Padding: 12, Spacing: new(8)},
-			label.New(name, label.Opt{Bold: true}),
+			text.New(name, text.Opt{Bold: true}),
 			slider.New("Power", power, slider.Opt{Precision: new(2)}),
 			checkbox.New("Shadows", power > 0.5, checkbox.Opt{}),
 		)

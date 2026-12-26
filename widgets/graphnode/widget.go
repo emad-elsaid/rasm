@@ -12,26 +12,26 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
 	rasm.Base
-	label.ControlLabel
+	Label string
 	swatch.ColorField
 	disclosure.Fold
 
 	Items   []string
 	State   State
-	Caption *label.Label
+	Caption *text.Text
 }
 
 // New places the body between outputs and inputs, with fields on unlinked inputs.
 func New(title string, o Opt) *GraphNode {
 	n := &GraphNode{}
-	rasm.InitBase(n, &n.ControlLabel, &n.ColorField, &n.Fold)
+	rasm.InitBase(n, &n.ColorField, &n.Fold)
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 
@@ -58,7 +58,7 @@ func New(title string, o Opt) *GraphNode {
 		n.Add(o.Body)
 	}
 
-	n.Caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.Caption = text.New("", text.Opt{CaptionOf: &n.Base})
 
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -537,6 +537,19 @@ func (n *GraphNode) SetActive(on bool) {
 
 	n.State.Active = on
 	n.Parent.Invalidate()
+}
+
+// LabelValue returns the control's label.
+func (w *GraphNode) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *GraphNode) SetLabel(s string) {
+	w.Label = s
+
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (n *GraphNode) geometryChanged() {

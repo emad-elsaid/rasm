@@ -6,13 +6,13 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type accessibility struct {
 	rows            *list.List
-	summary, detail *label.Label
+	summary, detail *text.Text
 	filter          string
 	issues          bool
 	entries         []rasm.A11yNode

@@ -13,8 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -22,8 +22,7 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	rasm.Base
-	caption, valueCaption *label.Label
-	label.ControlLabel
+	caption, valueCaption *text.Text
 	number.NumericRange
 	start, angle   float64
 	dragging, snap bool
@@ -32,10 +31,10 @@ type Dial struct {
 // New clamps the initial value and uses it as the reset target.
 func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
-	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
+	rasm.InitBase(w, &w.NumericRange)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
-	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetLabel(title)
 
@@ -248,7 +247,17 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	w.caption.Plain(box, w.Label, c.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.Plain(box, w.caption.Text, c.Text, rasm.AlignCenter, rd.Pad())
+}
+
+// LabelValue returns the control's label.
+func (w *Dial) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Dial) SetLabel(s string) {
+	w.caption.SetText(s)
 }
 
 func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {

@@ -21,12 +21,12 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -66,7 +66,7 @@ func TestMenu_Measure(t *testing.T) {
 
 func TestOpenMenu(t *testing.T) {
 	t.Run("custom context menu captures typing over a selection", func(t *testing.T) {
-		field := text.New("", "one two", text.Opt{Live: true})
+		field := textfield.New("", "one two", textfield.Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 360)
 
 		defer s.Close()
@@ -486,7 +486,7 @@ func TestMenu_Placement(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := label.New("Menu", label.Opt{}).BaseWidget()
+	owner := text.New("Menu", text.Opt{}).BaseWidget()
 
 	root.Add(owner)
 	ctx.Layout()
@@ -707,7 +707,7 @@ func TestBind(t *testing.T) {
 
 		Bind(s.Ctx)
 
-		field := text.New("", "abc", text.Opt{Live: true})
+		field := textfield.New("", "abc", textfield.Opt{Live: true})
 		panel := column.New(column.Opt{}, field)
 		s.Ctx.Popups.Open(panel, s.Ctx.Root, nil)
 		rasm.Arrange(panel, 10, 10, 300, 100, s.Ctx.RD)
@@ -782,7 +782,7 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("right click preserves the selection and edit history", func(t *testing.T) {
-		field := text.New("", "one two", text.Opt{Live: true})
+		field := textfield.New("", "one two", textfield.Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
 
 		defer s.Close()
@@ -954,7 +954,7 @@ func TestMenuSpecPick(t *testing.T) {
 
 func TestOpenPalette(t *testing.T) {
 	t.Run("pointer selection retains editor focus", func(t *testing.T) {
-		field := text.New("", "draft", text.Opt{})
+		field := textfield.New("", "draft", textfield.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 640, 480)
 
 		defer s.Close()

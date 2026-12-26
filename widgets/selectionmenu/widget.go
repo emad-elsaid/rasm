@@ -8,10 +8,10 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/text"
+	editing "github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // SelectionMenu displays actions for the focused editor without taking focus.
@@ -27,14 +27,14 @@ func New(editor rasm.Widget) *SelectionMenu {
 
 	owner := rasm.BaseOf(editor)
 
-	for _, action := range [...]text.Action{text.Cut, text.Copy, text.Paste, text.SelectAll} {
+	for _, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
 		b := button.New(string(action), button.Opt{Flat: true})
 
 		b.OnClick = func() {
 			if ctx := owner.Ctx(); ctx != nil && ctx.Focus == owner {
 				run(ctx, owner, action)
 
-				if action == text.SelectAll && ctx.Focus == owner {
+				if action == editing.SelectAll && ctx.Focus == owner {
 					ctx.ShowTouchOverlay()
 				}
 			}
@@ -99,7 +99,8 @@ func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 }
 
 func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-	width := scalar.IRound(label.TextWidth(rd, rasm.As[*button.Button](child).Text)) + scalar.IRound(40*rd.Scale())/2
+	caption := rasm.As[*button.Button](child).DisplayText()
+	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
 
 	item.Basis = new(float32(width))
 
@@ -149,7 +150,7 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 		selected = editor.HasSelection()
 	}
 
-	item := func(a text.Action, enabled bool) rasm.MenuItem {
+	item := func(a editing.Action, enabled bool) rasm.MenuItem {
 		return rasm.MenuItem{
 			Text:     string(a),
 			Shortcut: a.Shortcut(),
@@ -160,11 +161,12 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	return []rasm.MenuItem{
-		item(text.Undo, undo > 0), item(text.Redo, redo > 0),
+		item(editing.Undo, undo > 0), item(editing.Redo, redo > 0),
 		{Text: "-"},
-		item(text.Cut, selected), item(text.Copy, selected), item(text.Paste, true), item(text.Delete, selected),
+		item(editing.Cut, selected), item(editing.Copy, selected),
+		item(editing.Paste, true), item(editing.Delete, selected),
 		{Text: "-"},
-		item(text.SelectAll, true),
+		item(editing.SelectAll, true),
 	}
 }
 
@@ -177,17 +179,17 @@ func eligible(n *rasm.Base) bool {
 		return true
 	}
 
-	editor, ok := n.Widget.(interface{ ActiveEdit() *text.Editor })
+	editor, ok := n.Widget.(interface{ ActiveEdit() *editing.Editor })
 
 	return ok && editor.ActiveEdit() != nil
 }
 
-func run(ctx *rasm.Context, n *rasm.Base, a text.Action) {
+func run(ctx *rasm.Context, n *rasm.Base, a editing.Action) {
 	if n != ctx.Focus || !eligible(n) {
 		return
 	}
 
-	if a == text.Paste {
+	if a == editing.Paste {
 		if value := ctx.Clipboard.Get(); value != "" && n == ctx.Focus {
 			ctx.Key(value, "Paste", 0)
 		}
@@ -196,7 +198,7 @@ func run(ctx *rasm.Context, n *rasm.Base, a text.Action) {
 	}
 
 	mods := input.Ctrl
-	if a == text.Delete {
+	if a == editing.Delete {
 		mods = 0
 	}
 

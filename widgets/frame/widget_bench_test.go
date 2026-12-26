@@ -7,14 +7,14 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(label.New("Scene", label.Opt{}))
+		w := New(text.New("Scene", text.Opt{}))
 
-		w.Text = "Scene"
+		w.SetText("Scene")
 
 		return w
 	})

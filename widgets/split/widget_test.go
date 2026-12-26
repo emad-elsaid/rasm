@@ -10,16 +10,16 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSplit_Arrange(t *testing.T) {
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true})
-		s := coretest.New(column.New(column.Opt{}, label.New("", label.Opt{}), w, label.New("", label.Opt{})), 400, 200)
+		s := coretest.New(column.New(column.Opt{}, text.New("", text.Opt{}), w, text.New("", text.Opt{})), 400, 200)
 
 		defer s.Close()
 
@@ -34,7 +34,7 @@ func TestSplit_Arrange(t *testing.T) {
 
 func TestSplit_Resize(t *testing.T) {
 	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Disabled: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
@@ -51,7 +51,7 @@ func TestSplit_Resize(t *testing.T) {
 		require.Positive(t, parent.Scroll)
 	})
 	t.Run("Narrow pane follows the pointer", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Factor: new(0.2)})
 		s := coretest.New(w, 400, 100)
 
@@ -67,7 +67,7 @@ func TestSplit_Resize(t *testing.T) {
 		require.Equal(t, start-6, left.W)
 	})
 	t.Run("Touch scroll outside divider", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Events: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
@@ -85,7 +85,7 @@ func TestSplit_Resize(t *testing.T) {
 	})
 
 	t.Run("Touch", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
 		s := coretest.New(w, 1010, 100)
 
@@ -98,7 +98,7 @@ func TestSplit_Resize(t *testing.T) {
 	})
 
 	t.Run("Only the handle resizes, cancels and resets", func(t *testing.T) {
-		left, right := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10), Events: true})
 		s := coretest.New(w, 1010, 100)
 
@@ -128,7 +128,7 @@ func TestSplit_Resize(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+	left, right := text.New("l", text.Opt{}), text.New("r", text.Opt{})
 	w := New(left, right, Opt{Factor: new(0.3)})
 	require.Equal(t, "split", w.Type())
 	require.InDelta(t, 0.3, w.Factor(), 1e-6)
@@ -138,13 +138,13 @@ func TestNew(t *testing.T) {
 	require.InDelta(t, 0.8, w.Item(left).Grow, 1e-6)
 	require.InDelta(t, 0.2, w.Item(right).Grow, 1e-6)
 
-	left2, right2 := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+	left2, right2 := text.New("l", text.Opt{}), text.New("r", text.Opt{})
 	sp2 := New(left2, right2, Opt{})
 	require.InDelta(t, 0.4, sp2.Item(left2).Grow, 1e-6)
 }
 
 func TestSplit_Factor(t *testing.T) {
-	left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
+	left, right := text.New("left", text.Opt{}), text.New("right", text.Opt{})
 	w := New(left, right, Opt{})
 	w.SetItem(left, flex.Portion(3))
 	w.SetItem(right, flex.Portion(1))
@@ -157,7 +157,7 @@ func TestSplit_Factor(t *testing.T) {
 
 func TestSplit_SetSplit(t *testing.T) {
 	t.Run("Sole pane expands and later rules win", func(t *testing.T) {
-		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(a, b, Opt{Resizable: true, Factor: new(0.0), Spacing: new(10)})
 		s := coretest.New(w, 400, 100)
 
@@ -173,7 +173,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
 	})
 	t.Run("Explicit weights replace pending ratio", func(t *testing.T) {
-		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(a, b, Opt{Resizable: true})
 		s := coretest.New(w, 400, 100)
 
@@ -190,7 +190,7 @@ func TestSplit_SetSplit(t *testing.T) {
 
 	for _, side := range []string{"left", "right"} {
 		t.Run("Replace "+side, func(t *testing.T) {
-			a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+			a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 			w := New(a, b, Opt{Resizable: true, Spacing: new(10)})
 			s := coretest.New(w, 400, 100)
 
@@ -223,7 +223,7 @@ func TestSplit_SetSplit(t *testing.T) {
 	}
 
 	t.Run("collapsed pane does not set height or join corners", func(t *testing.T) {
-		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		a.SetGeometry(rasm.Geom{Reqh: 75})
 		b.SetGeometry(rasm.Geom{Reqh: 20})
 
@@ -244,7 +244,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		require.Equal(t, 44, a.W)
 	})
 	t.Run("Endpoints collapse the opposite pane", func(t *testing.T) {
-		left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
+		left, right := text.New("left", text.Opt{}), text.New("right", text.Opt{})
 		w := New(left, right, Opt{})
 		rd := rasm.NewRenderer()
 
@@ -264,7 +264,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		}
 	})
 
-	left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
+	left, right := text.New("left", text.Opt{}), text.New("right", text.Opt{})
 	w := New(left, right, Opt{Factor: new(0.25)})
 	require.InDelta(t, float32(0.25), w.Item(left).Grow, 0)
 	require.InDelta(t, float32(0.75), w.Item(right).Grow, 0)

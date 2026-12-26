@@ -9,8 +9,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,7 +21,7 @@ func main() {
 	}
 
 	files := []File{{"report.csv", 120}, {"notes.txt", 32}, {"photo.png", 2048}}
-	detail := label.New("Select a file", label.Opt{Muted: true})
+	detail := text.New("Select a file", text.Opt{Muted: true})
 	view := table.New([]table.Column[File]{
 		{Title: "Name", Weight: 2, Text: func(f File) string { return f.Name }},
 		{

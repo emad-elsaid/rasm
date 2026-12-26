@@ -6,7 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/box"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -19,9 +19,9 @@ func main() {
 	// #region box
 	root := box.New(
 		box.Opt{},
-		label.New("Grouped content",
-			label.Opt{Bold: true}),
-		label.New("Box uses the theme background.", label.Opt{}),
+		text.New("Grouped content",
+			text.Opt{Bold: true}),
+		text.New("Box uses the theme background.", text.Opt{}),
 	)
 	// #endregion box
 	example.Show("box", 360, 150, root)
@@ -31,9 +31,9 @@ func alternate() {
 	// #region box-alternate
 	root := box.New(
 		box.Opt{Padding: 20, Spacing: new(12)},
-		label.New("Grouped content",
-			label.Opt{Bold: true}),
-		label.New("More inset and space.", label.Opt{}),
+		text.New("Grouped content",
+			text.Opt{Bold: true}),
+		text.New("More inset and space.", text.Opt{}),
 	)
 	// #endregion box-alternate
 	example.Show("box", 360, 150, root)

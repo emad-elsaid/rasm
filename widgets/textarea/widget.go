@@ -11,8 +11,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -20,7 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
-	field "github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // TextSpan styles a byte range of text.
@@ -450,7 +450,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := taDrawState(w, focused)
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	field.DrawBackground(rd, &colors, r, st, w.Corners)
+	textfield.DrawBackground(rd, &colors, r, st, w.Corners)
 
 	top := w.Y + taIns(w, 0)
 	lh := taLineH(w)
@@ -1034,7 +1034,7 @@ func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *
 	}
 
 	taDrawLineSpans(rd, nil, content, spans, a, x, *line, def)
-	label.Underline(c, rd, content, at-a, x, float32(line.Max.Y), def)
+	static.Underline(c, rd, content, at-a, x, float32(line.Max.Y), def)
 }
 
 func taDrawState(n *Textarea, focused bool) int {

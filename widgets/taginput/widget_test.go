@@ -7,7 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +46,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("pointer and wrapping", func(t *testing.T) {
 		w := New([]string{"Design", "Review"}, Opt{})
-		next := label.New("Notes", label.Opt{})
+		next := text.New("Notes", text.Opt{})
 		s := coretest.New(column.New(column.Opt{}, w, next), 520, 160)
 
 		defer s.Close()

@@ -16,9 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
-	"github.com/emad-elsaid/rasm/widgets/textline"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // dragPoint records the grip, initial panel position or current drag position.
@@ -34,13 +33,12 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
-	textline.Caption
-	label.LeadingIcon
 	disclosure.Fold
+	Icon   icons.Icon
 	Pinned bool
 
 	Body               *panelbody.PanelBody
@@ -52,14 +50,13 @@ type Panel struct {
 
 // New creates a panel with options.
 func New(title string, o Opt, children ...rasm.Widget) *Panel {
-	w := &Panel{}
-	n := rasm.InitBase(w, &w.Caption, &w.LeadingIcon, &w.Fold)
+	w := &Panel{Icon: o.Icon}
+	n := rasm.InitBase(w, &w.Fold)
 
 	w.Body = panelbody.New()
 	n.Add(w.Body)
 
 	o.Apply(w)
-	w.SetText(title)
 
 	if o.Category != "" {
 		w.SetCategory(o.Category)
@@ -67,10 +64,6 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 
 	if o.Pinned {
 		w.SetPinned(true)
-	}
-
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
 	}
 
 	if o.Collapsed {
@@ -81,7 +74,7 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 		w.Add(h)
 	}
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
 	for _, c := range children {
 		w.Body.Add(c)
 	}
@@ -91,6 +84,23 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 	}
 
 	return w
+}
+
+// DisplayText returns the panel heading.
+func (p *Panel) DisplayText() string {
+	return p.caption.Text
+}
+
+// SetText replaces the heading and requests layout.
+func (p *Panel) SetText(s string) {
+	p.caption.SetText(s)
+}
+
+// SetIcon selects the icon before the heading.
+func (p *Panel) SetIcon(icon icons.Icon) {
+	p.Icon = icon
+	p.Relayout()
+	p.Invalidate()
 }
 
 // Toggle flips the panel without sending an input event.
@@ -229,7 +239,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 	bw, bh := rasm.Natural(body, rd)
 
 	controls := panelHeaderWidgetsW(rd, n)
-	hw := label.TextWidth(rd, n.Text) + 3*rd.LayoutUnit() + controls
+	hw := text.PlainWidth(rd, n.caption.Text) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -679,7 +689,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	n.caption.Paint(rd, tr, n.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	n.caption.Paint(rd, tr, n.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 

@@ -7,9 +7,9 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // #region screen-modal
@@ -39,8 +39,8 @@ func (p *preview) Destroy() {
 }
 
 func main() {
-	left := label.New("Left pane", label.Opt{})
-	right := label.New("Right pane", label.Opt{})
+	left := text.New("Left pane", text.Opt{})
+	right := text.New("Right pane", text.Opt{})
 	panes := split.New(left, right, split.Opt{})
 	start := button.New("Move divider", button.Opt{OnClick: func() {
 		host := &preview{panes: panes, saved: panes.Factor()}

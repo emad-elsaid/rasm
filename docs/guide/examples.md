@@ -75,12 +75,12 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region name
-	label := label.New("Hello", label.Opt{})
+	label := text.New("Hello", text.Opt{})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

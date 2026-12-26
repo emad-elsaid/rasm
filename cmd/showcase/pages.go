@@ -12,16 +12,16 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/grid"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 func page(intro string, content ...rasm.Widget) rasm.Widget {
 	col := column.New(column.Opt{Spacing: new(10)},
-		label.New(intro, label.Opt{Muted: true}))
+		text.New(intro, text.Opt{Muted: true}))
 	for _, c := range content {
 		col.Add(c)
 	}
@@ -34,7 +34,7 @@ func page(intro string, content ...rasm.Widget) rasm.Widget {
 func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 	body := make([]rasm.Widget, 0, len(content)+1)
 	if blurb != "" {
-		body = append(body, label.New(blurb, label.Opt{Muted: true}))
+		body = append(body, text.New(blurb, text.Opt{Muted: true}))
 	}
 
 	body = append(body, content...)
@@ -68,7 +68,7 @@ func featureChips() rasm.Widget {
 
 	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
-		cells = append(cells, label.New(t, label.Opt{
+		cells = append(cells, text.New(t, text.Opt{
 			Icon:  icons.Checkmark(),
 			Muted: true,
 		}))

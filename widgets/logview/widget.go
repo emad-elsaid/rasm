@@ -11,13 +11,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	lines   []line
 	matches []int
@@ -34,7 +34,7 @@ func New(o Opt) *LogView {
 	w.view.Init(o.Rows)
 	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	return w
@@ -247,7 +247,7 @@ func (s *span) apply(params string) {
 	}
 }
 
-func (l line) draw(rd *rasm.Renderer, caption *label.Label, r image.Rectangle) {
+func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
 	style := span{}
 
 	for i := 0; i <= len(l.spans) && r.Dx() > 0; i++ {

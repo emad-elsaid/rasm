@@ -7,7 +7,7 @@ package rasm_test
 import (
 	"testing"
 
-	engine "github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -26,8 +26,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -330,7 +330,11 @@ func TestBase_Has(t *testing.T) {
 		new  func() *rasm.Base
 		want rasm.Capability
 	}{
-		{"text", func() *rasm.Base { return text.New("", "", text.Opt{}).BaseWidget() }, rasm.CapTextInput},
+		{
+			"textfield",
+			func() *rasm.Base { return textfield.New("", "", textfield.Opt{}).BaseWidget() },
+			rasm.CapTextInput,
+		},
 		{"search", func() *rasm.Base { return search.New("", search.Opt{}).BaseWidget() }, rasm.CapTextInput},
 		{
 			"textarea",
@@ -373,7 +377,7 @@ func TestBase_Has(t *testing.T) {
 func TestContext_FocusNode(t *testing.T) {
 	ctx, root := rig()
 
-	txt := text.New("", "", text.Opt{})
+	txt := textfield.New("", "", textfield.Opt{})
 
 	txt.Text = "abc"
 	root.Add(txt)
@@ -398,13 +402,13 @@ func TestContext_FocusNode(t *testing.T) {
 	require.Same(t, ta, ctx.Focus) // a text area takes the focus
 	ctx.EndEdit(true)
 
-	txt.Edit = engine.NewEditor(txt.Text, false)
+	txt.Edit = text.NewEditor(txt.Text, false)
 	require.NotNil(t, rasm.ImeCompOf(txt.BaseWidget()))
 
-	num.Edit = engine.NewEditor("1", false)
+	num.Edit = text.NewEditor("1", false)
 	require.Nil(t, rasm.ImeCompOf(num.BaseWidget()))
 
-	sl.Edit = engine.NewEditor("0", false)
+	sl.Edit = text.NewEditor("0", false)
 	require.Nil(t, rasm.ImeCompOf(sl.BaseWidget()))
 
 	hot := hotkey.New("", "", hotkey.Opt{})
@@ -414,12 +418,12 @@ func TestContext_FocusNode(t *testing.T) {
 
 func TestEditNext(t *testing.T) {
 	ctx, root := rig()
-	a := text.New("", "", text.Opt{})
+	a := textfield.New("", "", textfield.Opt{})
 
 	a.Text = "one"
 	root.Add(a)
 
-	b := text.New("", "", text.Opt{})
+	b := textfield.New("", "", textfield.Opt{})
 
 	b.Text = "two"
 	root.Add(b)

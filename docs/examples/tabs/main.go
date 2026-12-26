@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -23,14 +23,14 @@ func main() {
 			Title: "General",
 			Page: column.New(
 				column.Opt{},
-				label.New("General settings", label.Opt{}),
+				text.New("General settings", text.Opt{}),
 			),
 		},
 		{
 			Title: "Advanced",
 			Page: column.New(
 				column.Opt{},
-				label.New("Advanced settings", label.Opt{}),
+				text.New("Advanced settings", text.Opt{}),
 			),
 		},
 	}, tabs.Opt{Current: 0})
@@ -45,14 +45,14 @@ func alternate() {
 			Title: "General",
 			Page: column.New(
 				column.Opt{},
-				label.New("General settings", label.Opt{}),
+				text.New("General settings", text.Opt{}),
 			),
 		},
 		{
 			Title: "Advanced",
 			Page: column.New(
 				column.Opt{},
-				label.New("Advanced settings", label.Opt{}),
+				text.New("Advanced settings", text.Opt{}),
 			),
 		},
 	}, tabs.Opt{Current: 1})

@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/selection"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -55,7 +55,7 @@ func TestWindow_RunFor(t *testing.T) {
 		var err, reported error
 
 		mainThread(func() {
-			ctx := rasm.NewContext(text.New("", "", text.Opt{}))
+			ctx := rasm.NewContext(textfield.New("", "", textfield.Opt{}))
 			defer ctx.Free()
 
 			ctx.OnRenderError = func(e error) { reported = e }
@@ -88,12 +88,12 @@ func TestWindow_RunFor(t *testing.T) {
 	)
 
 	mainThread(func() {
-		input := text.New("", "", text.Opt{})
+		input := textfield.New("", "", textfield.Opt{})
 		first := rasm.NewContext(input)
 
 		defer first.Free()
 
-		second := rasm.NewContext(text.New("", "", text.Opt{}))
+		second := rasm.NewContext(textfield.New("", "", textfield.Opt{}))
 
 		defer second.Free()
 
@@ -159,7 +159,7 @@ func TestWindow_RequestFrame(t *testing.T) {
 	)
 
 	mainThread(func() {
-		ctx := rasm.NewContext(text.New("", "", text.Opt{}))
+		ctx := rasm.NewContext(textfield.New("", "", textfield.Opt{}))
 		defer ctx.Free()
 
 		var w *Window
@@ -218,7 +218,7 @@ func TestWindow_Pace(t *testing.T) {
 	)
 
 	mainThread(func() {
-		ctx := rasm.NewContext(text.New("", "", text.Opt{}))
+		ctx := rasm.NewContext(textfield.New("", "", textfield.Opt{}))
 		defer ctx.Free()
 
 		w, openErr := NewWindow("Display fallback", ctx, 180, 80)
@@ -352,7 +352,7 @@ func TestWindow_Free(t *testing.T) {
 
 		for i := range 12 {
 			drain := pool()
-			ctx := rasm.NewContext(text.New("", "", text.Opt{}))
+			ctx := rasm.NewContext(textfield.New("", "", textfield.Opt{}))
 
 			var w *Window
 
@@ -455,7 +455,7 @@ func TestWindow_UpdateBacking(t *testing.T) {
 	)
 
 	mainThread(func() {
-		ctx := rasm.NewContext(text.New("", "Retina", text.Opt{}))
+		ctx := rasm.NewContext(textfield.New("", "Retina", textfield.Opt{}))
 		defer ctx.Free()
 
 		var w *Window
@@ -509,7 +509,7 @@ func TestNewWindow(t *testing.T) {
 	onMain <- func() {
 		defer close(done)
 
-		input := text.New("", "", text.Opt{})
+		input := textfield.New("", "", textfield.Opt{})
 		ctx := rasm.NewContext(input)
 
 		defer ctx.Free()

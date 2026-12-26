@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -20,15 +20,15 @@ func main() {
 	// #region split
 	left := column.New(
 		column.Opt{},
-		label.New("Left pane",
-			label.Opt{Bold: true}),
-		label.New("40% of available width", label.Opt{}),
+		text.New("Left pane",
+			text.Opt{Bold: true}),
+		text.New("40% of available width", text.Opt{}),
 	)
 	right := column.New(
 		column.Opt{},
-		label.New("Right pane",
-			label.Opt{Bold: true}),
-		label.New("60% of available width", label.Opt{}),
+		text.New("Right pane",
+			text.Opt{Bold: true}),
+		text.New("60% of available width", text.Opt{}),
 	)
 	root := split.New(left, right, split.Opt{})
 	// #endregion split
@@ -39,15 +39,15 @@ func alternate() {
 	// #region split-alternate
 	left := column.New(
 		column.Opt{},
-		label.New("Wide left pane",
-			label.Opt{Bold: true}),
-		label.New("Drag the divider", label.Opt{}),
+		text.New("Wide left pane",
+			text.Opt{Bold: true}),
+		text.New("Drag the divider", text.Opt{}),
 	)
 	right := column.New(
 		column.Opt{},
-		label.New("Right pane",
-			label.Opt{Bold: true}),
-		label.New("Double-click to reset", label.Opt{}),
+		text.New("Right pane",
+			text.Opt{Bold: true}),
+		text.New("Double-click to reset", text.Opt{}),
 	)
 	root := split.New(left, right, split.Opt{Factor: new(0.65), Resizable: true})
 	// #endregion split-alternate

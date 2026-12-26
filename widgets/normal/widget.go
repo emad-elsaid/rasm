@@ -10,21 +10,20 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct {
 	rasm.Base
-	label.ControlLabel
+	Label string
 	swatch.ColorField
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.
 func New(label string, value [3]float64, o Opt) *Normal {
 	n := &Normal{}
-	rasm.InitBase(n, &n.ControlLabel, &n.ColorField)
+	rasm.InitBase(n, &n.ColorField)
 
 	n.HeightUnits = 4
 	o.Apply(n)
@@ -124,6 +123,19 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 		c := colors.RGBAAlpha(rd.Theme.Text, 0.4*hover)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
+}
+
+// LabelValue returns the control's label.
+func (w *Normal) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *Normal) SetLabel(s string) {
+	w.Label = s
+
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (n *Normal) store(value [3]float64) {

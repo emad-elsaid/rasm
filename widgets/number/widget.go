@@ -16,8 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -25,7 +25,7 @@ import (
 type Number struct {
 	rasm.Base
 	tooltip.Support
-	caption, valueCaption *label.Label
+	caption, valueCaption *text.Text
 	Field
 	Hot      int
 	Selected bool
@@ -35,8 +35,8 @@ type Number struct {
 
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
-	text.Editing
-	label.ControlLabel
+	textfield.Editing
+	Label string
 	NumericRange
 	group        *[]*Field
 	linked       []linkedField
@@ -67,11 +67,11 @@ type dragField struct {
 // New creates a scrubbable field with integer or floating-point steps.
 func New(title string, value float64, o Opt) *Number {
 	w := &Number{Hot: -1}
-	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
+	rasm.InitBase(w, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
-	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	w.Vmin = -1e30
 	w.Vmax = 1e30
@@ -162,7 +162,7 @@ func (w *Field) FromText(s string) bool {
 	}
 
 	if w.Mixed && w.ClampValue(v) == w.Value {
-		rasm.Changed(w.NumericRange.OwnerBase())
+		rasm.Changed(w.OwnerBase())
 	} else {
 		w.SetValue(v)
 	}
@@ -192,7 +192,7 @@ func (w *Field) Activate() {
 		text = w.FormatNumber(w.Value)
 	}
 
-	w.BeginEdit(w.NumericRange.OwnerBase(), text, true)
+	w.BeginEdit(w.OwnerBase(), text, true)
 }
 
 // FinishEdit applies the active text only when confirmed.
@@ -214,7 +214,7 @@ func (w *Field) CursorAt(x, y int) int {
 // Press positions the caret, starts Ctrl-click editing or prepares a drag.
 func (w *Field) Press(e *input.Event) int {
 	if w.Edit != nil {
-		owner := w.NumericRange.OwnerBase()
+		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), e.Shift())
 		owner.Invalidate()
@@ -322,7 +322,7 @@ func (w *Number) ForgetDrag(subtree *rasm.Base) {
 // Dbl selects a word during text editing or handles a normal press otherwise.
 func (w *Field) Dbl(e *input.Event) int {
 	if w.Edit != nil {
-		owner := w.NumericRange.OwnerBase()
+		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
 		w.Edit.SelectWord(w.Edit.IndexAt(rd, float32(e.Lx-rd.Pad())))
 		owner.Invalidate()
@@ -335,7 +335,7 @@ func (w *Field) Dbl(e *input.Event) int {
 
 // BeginDrag handles text selection and establishes the scrubbing origin after the threshold.
 func (w *Field) BeginDrag(e *input.Event) bool {
-	owner := w.NumericRange.OwnerBase()
+	owner := w.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), true)
@@ -459,7 +459,7 @@ func (w *Number) Release(e *input.Event) int {
 
 // Key handles numeric shortcuts and inline text editing.
 func (w *Field) Key(e *input.Event) int {
-	owner := w.NumericRange.OwnerBase()
+	owner := w.OwnerBase()
 	if w.Edit != nil {
 		return w.EditKey(e)
 	}
@@ -473,7 +473,7 @@ func (w *Field) Key(e *input.Event) int {
 
 // Wheel steps the value in the scroll direction.
 func (w *Field) Wheel(e *input.Event) int {
-	return rasm.ValueWheel(w.NumericRange.OwnerBase(), e)
+	return rasm.ValueWheel(w.OwnerBase(), e)
 }
 
 // PointerMove updates the hovered arrow zone on a number field.
@@ -506,9 +506,9 @@ func (w *Number) Leave() int {
 
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (float32, float32) {
-	tw := label.TextWidth(rd, w.Display())
+	tw := text.PlainWidth(rd, w.Display())
 	if w.Label != "" {
-		tw += label.TextWidth(rd, w.Label) + label.TextWidth(rd, ": ")
+		tw += text.PlainWidth(rd, w.Label) + text.PlainWidth(rd, ": ")
 	}
 
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
@@ -535,7 +535,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
 	Inset(&r)
-	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), ink)
+	text.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -730,11 +730,11 @@ func (w *Number) arrowWidth() int {
 
 // DrawEditing draws the active numeric editor.
 func (w *Field) DrawEditing(rd *rasm.Renderer) {
-	owner := w.NumericRange.OwnerBase()
+	owner := w.OwnerBase()
 	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	text.DrawBackground(rd, &colors, r, rasm.STSelect, owner.Corners)
-	text.DrawEdit(w.Edit, rd, &r, colors.Text)
+	textfield.DrawBackground(rd, &colors, r, rasm.STSelect, owner.Corners)
+	textfield.DrawEdit(w.Edit, rd, &r, colors.Text)
 }
 
 func (w *Number) endMulti(restore bool) {
@@ -755,6 +755,19 @@ func (w *Number) endMulti(restore bool) {
 	}
 
 	w.multi = nil
+}
+
+// LabelValue returns the control's label.
+func (w *Field) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *Field) SetLabel(s string) {
+	w.Label = s
+
+	w.NumericRange.OwnerBase().Relayout()
+	w.NumericRange.OwnerBase().Invalidate()
 }
 
 // updateOrigin restarts the drag when precision changes.
@@ -793,7 +806,7 @@ func (w *Field) canEdit(peer *Field) bool {
 		return false
 	}
 
-	base := peer.NumericRange.OwnerBase()
+	base := peer.OwnerBase()
 	ctx := w.NumericRange.OwnerBase().Ctx()
 
 	if ctx == nil || base.Ctx() != ctx || !base.AnimationVisible() {

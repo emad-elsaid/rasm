@@ -7,12 +7,14 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 )
 
-// Opt holds single-line input settings.
+// Opt configures Text.
 type Opt struct {
 	rasm.Opt
-	Tooltip     rasm.Widget
-	Placeholder string
-	Icon        icons.Icon
-	Live        bool
-	OnChange    func(value string)
+	Icon      icons.Icon
+	Align     int
+	Color     *rasm.Color
+	Muted     bool // Reduce theme text opacity for supporting labels; explicit Color takes precedence.
+	Bold      bool
+	Wrap      bool // Wrap long paragraphs at the arranged width.
+	CaptionOf *rasm.Base
 }

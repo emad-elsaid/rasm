@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +30,7 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 	return ctx, n, r
 }
 
-func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *text.Text) {
+func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextField) {
 	t.Helper()
 
 	st, changed := ctx.IME.State()
@@ -48,7 +48,7 @@ func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *text.Text) {
 
 func TestIME_Event(t *testing.T) {
 	t.Run("ImeTextFieldComposition", func(t *testing.T) {
-		ctx, n, r := imeRig(t, text.New("", "abc", text.Opt{}))
+		ctx, n, r := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
 		ctx.FocusNode(n)
 		require.Same(t, &n.Base, ctx.Focus)
 
@@ -104,7 +104,7 @@ func TestIME_Event(t *testing.T) {
 	})
 
 	t.Run("ImeStartReplacesSelection", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, text.New("", "abc", text.Opt{}))
+		ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor, n.Edit.Caret = 0, 3
@@ -122,7 +122,7 @@ func TestIME_Event(t *testing.T) {
 		require.False(t, changed)
 		require.Equal(t, 0, st.Enabled)
 
-		ctx, n, _ := imeRig(t, text.New("", "secret", text.Opt{}))
+		ctx, n, _ := imeRig(t, textfield.New("", "secret", textfield.Opt{}))
 		n.SetMask("*")
 		ctx.FocusNode(n)
 		require.NotNil(t, n.Edit)
@@ -133,7 +133,7 @@ func TestIME_Event(t *testing.T) {
 
 func TestIME_State(t *testing.T) {
 	t.Run("ImeStateReportsCaretRectChanges", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, text.New("", "abc", text.Opt{}))
+		ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
 		ctx.FocusNode(n)
 
 		te := n.Edit
@@ -153,8 +153,8 @@ func TestIME_State(t *testing.T) {
 	})
 
 	t.Run("ImeRestartOnAnotherField", func(t *testing.T) {
-		ctx, a, _ := imeRig(t, text.New("", "a", text.Opt{}))
-		b := text.New("", "", text.Opt{})
+		ctx, a, _ := imeRig(t, textfield.New("", "a", textfield.Opt{}))
+		b := textfield.New("", "", textfield.Opt{})
 
 		b.Text = "b"
 		ctx.Root.Add(b)
@@ -174,7 +174,7 @@ func TestIME_State(t *testing.T) {
 }
 
 func TestIME_Commit(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.New("", "abc", text.Opt{}))
+	ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
 	ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
@@ -191,8 +191,8 @@ func TestIME_Commit(t *testing.T) {
 
 func TestIME_DeleteSurrounding(t *testing.T) {
 	t.Run("focus changes during live deletion", func(t *testing.T) {
-		next := text.New("", "safe", text.Opt{})
-		ctx, field, _ := imeRig(t, text.New("", "abc", text.Opt{
+		next := textfield.New("", "safe", textfield.Opt{})
+		ctx, field, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{
 			Live: true, OnChange: func(string) { next.Activate() },
 		}))
 		ctx.Root.Add(next)
@@ -206,7 +206,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
 		t.Run(cluster, func(t *testing.T) {
 			value := "a" + cluster + "b"
-			ctx, n, _ := imeRig(t, text.New("", value, text.Opt{}))
+			ctx, n, _ := imeRig(t, textfield.New("", value, textfield.Opt{}))
 			ctx.FocusNode(n)
 
 			n.Edit.Caret = 1 + len(cluster)
@@ -225,7 +225,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	}
 
 	t.Run("ImeDeleteSurroundingTextField", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, text.New("", "abcdef", text.Opt{}))
+		ctx, n, _ := imeRig(t, textfield.New("", "abcdef", textfield.Opt{}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor = -1
@@ -239,7 +239,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		require.Equal(t, "abcdef", n.Edit.Text)
 
 		// the window is clamped to rune starts: no half rune is deleted
-		ctx, n, _ = imeRig(t, text.New("", "aあい", text.Opt{}))
+		ctx, n, _ = imeRig(t, textfield.New("", "aあい", textfield.Opt{}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor = -1
@@ -252,7 +252,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	})
 
 	t.Run("ImeDeleteSurroundingIgnoresSelection", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, text.New("", "abcdef", text.Opt{}))
+		ctx, n, _ := imeRig(t, textfield.New("", "abcdef", textfield.Opt{}))
 		ctx.FocusNode(n)
 
 		n.Edit.Caret = 3

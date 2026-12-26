@@ -9,31 +9,30 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
-	caption *label.Label
-	label.ControlLabel
+	caption *text.Text
 	number.Scalar
 }
 
 // New creates a Radio node.
 func New() *Radio {
 	w := &Radio{}
-	rasm.InitBase(w, &w.ControlLabel, &w.Scalar)
+	rasm.InitBase(w, &w.Scalar)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	return w
 }
 
 // Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *rasm.Renderer) (float32, float32) {
-	return rd.LayoutUnit() + label.TextWidth(rd, b.Label) + rd.LayoutPad(), rd.LayoutUnit()
+	return rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Arrange fits the caption to the control.
@@ -77,7 +76,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	}
 
 	box.Min.X -= rd.Pad() / 2
-	b.caption.Plain(box, b.Label, tc, rasm.AlignLeft, rd.Pad())
+	b.caption.Plain(box, b.caption.Text, tc, rasm.AlignLeft, rd.Pad())
 }
 
 // WidgetInfo identifies an interactive radio option.
@@ -101,4 +100,14 @@ func (b *Radio) ToText() (string, bool) {
 	}
 
 	return "0", true
+}
+
+// LabelValue returns the control's label.
+func (w *Radio) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Radio) SetLabel(s string) {
+	w.caption.SetText(s)
 }

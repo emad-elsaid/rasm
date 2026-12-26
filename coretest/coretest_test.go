@@ -16,7 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -28,6 +27,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 	"github.com/stretchr/testify/require"
@@ -84,7 +84,7 @@ func TestBind(t *testing.T) {
 
 		var gotText string
 
-		tf := text.New("", "", text.Opt{OnChange: func(s string) { gotText = s }})
+		tf := textfield.New("", "", textfield.Opt{OnChange: func(s string) { gotText = s }})
 		root.Add(tf)
 		tf.SetValueString("abc")
 		require.Equal(t, "abc", gotText)
@@ -155,7 +155,7 @@ func TestBind(t *testing.T) {
 		btn := button.New("Run", button.Opt{Icon: icons.Play(), OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
-		require.Equal(t, "Run", btn.Text)
+		require.Equal(t, "Run", btn.DisplayText())
 		require.Equal(t, icons.Play(), btn.Icon)
 
 		rasm.Click(btn)
@@ -180,8 +180,8 @@ func TestBind(t *testing.T) {
 
 	t.Run("TabsPanelAndSidebar", func(t *testing.T) {
 		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
-		pageA.Add(label.New("A", label.Opt{}))
-		pageB.Add(label.New("B", label.Opt{}))
+		pageA.Add(text.New("A", text.Opt{}))
+		pageB.Add(text.New("B", text.Opt{}))
 
 		changed := -1
 		tabsWidget := tabs.New([]tabs.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
@@ -214,16 +214,16 @@ func TestBind(t *testing.T) {
 			p := panel.New(
 				"First",
 				panel.Opt{Header: []rasm.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
-				label.New("inside", label.Opt{}),
+				text.New("inside", text.Opt{}),
 			)
 			require.Equal(t, "panel", p.Type())
-			require.Equal(t, "First", p.Text)
+			require.Equal(t, "First", p.DisplayText())
 
 			body := p.Body
 
 			require.NotNil(t, body)
 			require.Len(t, body.Kids, 1)
-			require.Equal(t, "inside", rasm.As[*label.Label](body.Child(0)).Text)
+			require.Equal(t, "inside", rasm.As[*text.Text](body.Child(0)).Text)
 			require.Same(t, body, p.Child(0))
 			require.Same(t, hdr, p.Child(1))
 
@@ -240,8 +240,8 @@ func TestBind(t *testing.T) {
 		t.Run("PanelReorder", func(t *testing.T) {
 			movedFrom, movedTo := -1, -1
 			p1 := panel.New("One", panel.Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
-				label.New("a", label.Opt{}))
-			p2 := panel.New("Two", panel.Opt{}, label.New("b", label.Opt{}))
+				text.New("a", text.Opt{}))
+			p2 := panel.New("Two", panel.Opt{}, text.New("b", text.Opt{}))
 			orderRoot := column.New(column.Opt{}, p1, p2)
 			ctxOrder := coretest.Bind(orderRoot)
 			ctxOrder.SetAnimations(false)
@@ -268,8 +268,8 @@ func TestBind(t *testing.T) {
 		t.Run("PanelPin", func(t *testing.T) {
 			pinned := false
 			pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
-				label.New("pin", label.Opt{}))
-			other := panel.New("Other", panel.Opt{Category: "Two"}, label.New("other", label.Opt{}))
+				text.New("pin", text.Opt{}))
+			other := panel.New("Other", panel.Opt{Category: "Two"}, text.New("other", text.Opt{}))
 			pinSide := sidebar.New(sidebar.Opt{}, pinPanel, other)
 			ctxPin := coretest.Bind(pinSide)
 			ctxPin.SetAnimations(false)
@@ -284,8 +284,8 @@ func TestBind(t *testing.T) {
 		t.Run("SidebarTabs", func(t *testing.T) {
 			sideChanged := -1
 			sb := sidebar.New(sidebar.Opt{Current: 1, OnChange: func(i int) { sideChanged = i }}, []rasm.Widget{
-				panel.New("A", panel.Opt{Category: "One"}, label.New("a", label.Opt{})),
-				panel.New("B", panel.Opt{Category: "Two"}, label.New("b", label.Opt{})),
+				panel.New("A", panel.Opt{Category: "One"}, text.New("a", text.Opt{})),
+				panel.New("B", panel.Opt{Category: "Two"}, text.New("b", text.Opt{})),
 				panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
 			}...)
 			require.Equal(t, "sidebar", sb.Type())
@@ -334,7 +334,7 @@ func TestBind(t *testing.T) {
 		})
 		require.Equal(t, "vectorfield", vf.Type())
 		require.Len(t, vf.Kids, 2)
-		require.Equal(t, "Location", rasm.As[*label.Label](vf.Child(0)).Text)
+		require.Equal(t, "Location", rasm.As[*text.Text](vf.Child(0)).Text)
 
 		block := rasm.As[*column.Column](vf.Child(1))
 		require.True(t, block.Align)
@@ -390,8 +390,8 @@ func TestBind(t *testing.T) {
 	t.Run("EventsEnableRawDelivery", func(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
-		n := label.New("raw", label.Opt{Events: true, ViewEvents: true})
-		plain := label.New("plain", label.Opt{})
+		n := text.New("raw", text.Opt{Events: true, ViewEvents: true})
+		plain := text.New("plain", text.Opt{})
 
 		root.Add(n)
 		root.Add(plain)

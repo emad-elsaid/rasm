@@ -12,9 +12,9 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +24,7 @@ func popoverPad() int {
 
 func TestPopover_Press(t *testing.T) {
 	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
-		field := text.New("", "draft", text.Opt{})
+		field := textfield.New("", "draft", textfield.Opt{})
 		panel := New("Edit", Opt{}, field)
 		s := coretest.New(column.New(column.Opt{}, panel), 480, 360)
 
@@ -65,7 +65,7 @@ func TestPopover_Press(t *testing.T) {
 		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		p := New("", Opt{})
 
-		p.Text = "Options"
+		p.SetText("Options")
 		require.Len(t, p.Kids, 2)
 		require.Same(t, p.caption.BaseWidget(), p.Kids[1])
 
@@ -135,7 +135,7 @@ func TestPopover_Press(t *testing.T) {
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := column.New(column.Opt{}).BaseWidget()
-		body.Add(label.New("", label.Opt{}))
+		body.Add(text.New("", text.Opt{}))
 		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
@@ -165,7 +165,7 @@ func TestBody(t *testing.T) {
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := column.New(column.Opt{}).BaseWidget()
-		keep := label.New("survives", label.Opt{}).BaseWidget()
+		keep := text.New("survives", text.Opt{}).BaseWidget()
 		body.Add(keep)
 		pop.Add(body)
 		root.Add(pop)
@@ -181,10 +181,10 @@ func TestBody(t *testing.T) {
 	})
 
 	t.Run("PopoverButton", func(t *testing.T) {
-		label := label.New("inside", label.Opt{})
+		label := text.New("inside", text.Opt{})
 		pop := New("Open", Opt{Icon: icons.File()}, label)
 		require.Equal(t, "popover", pop.Type())
-		require.Equal(t, "Open", pop.Text)
+		require.Equal(t, "Open", pop.DisplayText())
 		require.Equal(t, icons.File(), pop.Icon)
 
 		body := Body(pop)

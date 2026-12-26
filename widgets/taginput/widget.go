@@ -15,14 +15,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
 	rasm.Base
 	layout   flex.Layout
-	field    *text.Text
+	field    *textfield.TextField
 	tags     []string
 	onChange func([]string)
 }
@@ -37,7 +37,7 @@ func New(tags []string, o Opt) *TagInput {
 	layout := flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Init(w, layout, nil)
 
-	w.field = text.New("", "", text.Opt{
+	w.field = textfield.New("", "", textfield.Opt{
 		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
 	})
 	rasm.On(w.field, rasm.Handlers{Key: w.key})

@@ -8,8 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -20,15 +20,15 @@ func main() {
 	}
 
 	// #region area
-	body := column.New(column.Opt{}, label.New("Editor contents", label.Opt{}))
+	body := column.New(column.Opt{}, text.New("Editor contents", text.Opt{}))
 	area := area.New(
 		"Image Editor",
 		body,
 		area.Opt{
 			Header: []rasm.Widget{
-				label.New("View", label.Opt{}),
+				text.New("View", text.Opt{}),
 				separator.New(separator.Opt{}),
-				label.New("Image", label.Opt{}),
+				text.New("Image", text.Opt{}),
 			},
 		},
 	)
@@ -40,16 +40,16 @@ func alternate() {
 	// #region area-alternate
 	body := column.New(
 		column.Opt{},
-		label.New("Scene contents", label.Opt{}),
+		text.New("Scene contents", text.Opt{}),
 	)
 	area := area.New(
 		"Scene Editor",
 		body,
 		area.Opt{
 			Header: []rasm.Widget{
-				label.New("Scene", label.Opt{}),
+				text.New("Scene", text.Opt{}),
 				separator.New(separator.Opt{}),
-				label.New("Objects", label.Opt{}),
+				text.New("Objects", text.Opt{}),
 			},
 		},
 	)

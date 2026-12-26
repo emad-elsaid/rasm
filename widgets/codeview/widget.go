@@ -15,13 +15,13 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
-	caption *label.Label
+	caption *static.Text
 	rasm.Base
 	scroll.VerticalScroll
 	scroll.HorizontalScroll
@@ -49,7 +49,7 @@ func New(source string, o Opt) *Codeview {
 
 	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = static.New("", static.Opt{CaptionOf: &w.Base})
 	w.SetSource(source)
 
 	return w
@@ -337,7 +337,7 @@ func needsContext(line []chroma.Token) bool {
 }
 
 func monoWidth(rd *rasm.Renderer, s string) float32 {
-	return label.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
+	return static.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
 }
 
 func rgb(c chroma.Colour) [4]uint8 {

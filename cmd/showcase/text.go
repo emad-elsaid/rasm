@@ -14,8 +14,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -35,17 +35,17 @@ type textComparison struct {
 func textPage() rasm.Widget {
 	data, err := gpu.DefaultFont()
 	if err != nil {
-		return label.New(err.Error(), label.Opt{})
+		return static.New(err.Error(), static.Opt{})
 	}
 
 	inter, err := text.NewPixelFont(data)
 	if err != nil {
-		return label.New(err.Error(), label.Opt{})
+		return static.New(err.Error(), static.Opt{})
 	}
 
 	hinted, err := text.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return label.New(err.Error(), label.Opt{})
+		return static.New(err.Error(), static.Opt{})
 	}
 
 	rows := textComparisons()
@@ -125,7 +125,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		}})
 	}
 
-	return row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, label.New("Live UI", label.Opt{Bold: true}),
+	return row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, static.New("Live UI", static.Opt{Bold: true}),
 		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 		toggle("Gamma", gpu.TextLinearCoverage, true),
 		toggle("Pixel alignment", gpu.TextSnap, false),

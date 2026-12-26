@@ -98,7 +98,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 
 	for i, pl := range places {
 		b := rasm.As[*button.Button](w.Child(i))
-		if b == nil || b.TooltipText() != pl.Path || b.Text != pl.Label || b.Icon != pl.Icon {
+		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
 			if b != nil {
 				b.Free()
 			}

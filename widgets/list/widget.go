@@ -15,10 +15,10 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -264,14 +264,14 @@ func (model) RenameEnd() {}
 
 // State handles row geometry, input and drawing for a list or tree.
 type State struct {
-	labels      []*label.Label
+	labels      []*text.Text
 	model       Model
 	marks       marking
 	Striped     bool
 	NoScrollbar bool
 
 	HoverIndex
-	text.Editing
+	textfield.Editing
 	RowCount
 	scroll.VerticalScroll
 	IconItems
@@ -598,7 +598,7 @@ func (w *State) DrawTree(rd *rasm.Renderer) {
 
 		tc := DrawItem(rd, i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
-			text.DrawEdit(w.Edit, rd, &row, rd.Theme.ListItem.Text)
+			textfield.DrawEdit(w.Edit, rd, &row, rd.Theme.ListItem.Text)
 		} else {
 			w.model.DrawRow(rd, i, row, tc)
 		}
@@ -630,11 +630,11 @@ func (w *State) Arrange(rd *rasm.Renderer) {
 	owner := w.RowCount.OwnerBase()
 	count := 2 + max(0, owner.H)/w.RowHeight()
 
-	w.labels = label.Recycle(rd, owner, w.labels, count)
+	w.labels = text.Recycle(rd, owner, w.labels, count)
 }
 
 // RowLabel returns the visible row's child, with -1 reserved for the header.
-func (w *State) RowLabel(row int) *label.Label {
+func (w *State) RowLabel(row int) *text.Text {
 	if row < 0 {
 		return w.labels[0]
 	}

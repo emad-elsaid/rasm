@@ -12,10 +12,10 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // #region fireball-state
@@ -26,7 +26,7 @@ var fireShader string // shared: every fireball compiles the same embedded shade
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
 	rasm.Base
-	message            label.Label
+	message            text.Text
 	timer              rasm.Timer
 	last, elapsed      time.Duration
 	speed, heightScale float64

@@ -39,7 +39,8 @@ func TestSwatch_Measure(t *testing.T) {
 	require.InDelta(t, 3*rasm.Unit(), w, 0)
 	require.InDelta(t, rasm.Unit(), h, 0)
 
-	sw.Label = "Color"
+	sw.SetLabel("Color")
+
 	w, _ = sw.Measure(rd)
 	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
 
@@ -76,7 +77,8 @@ func TestSwatch_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 96, 20)
 
 	sw.Color = [4]float32{1, 0, 0, 1}
-	sw.Label = ""
+	sw.SetLabel("")
+
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
 	sw.Draw(rd)
 

@@ -16,7 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -35,7 +35,7 @@ type ColorPicker struct {
 	Tabs        *enum.Enum
 	Sliders     [3]*slider.Slider
 	AlphaSlider *slider.Slider
-	Hex         *text.Text
+	Hex         *textfield.TextField
 	Dropper     *button.Button
 }
 
@@ -279,7 +279,7 @@ func (p *ColorPicker) addFields() {
 		p.apply()
 	}
 
-	p.Hex = text.New("Hex", "", text.Opt{})
+	p.Hex = textfield.New("Hex", "", textfield.Opt{})
 	p.Add(p.Hex)
 
 	p.Hex.OnChange = p.hexChanged

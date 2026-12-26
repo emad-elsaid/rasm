@@ -12,8 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +27,7 @@ func TestDropdown_Draw(t *testing.T) {
 	dd.Label = "Mode"
 
 	w, h := rasm.Natural(dd, rd)
-	widest := label.Width(rd, "Beta", dd.ItemIconAt(1))
+	widest := text.Width(rd, "Beta", dd.ItemIconAt(1))
 	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)

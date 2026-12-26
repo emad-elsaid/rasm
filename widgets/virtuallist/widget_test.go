@@ -7,8 +7,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -51,7 +52,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		rd.ViewScale = 1.125
 
 		v := New(10, func(int) rasm.Widget {
-			return label.New("row", label.Opt{})
+			return button.New("row", button.Opt{})
 		}, Opt{FollowEnd: true})
 		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
 		require.Len(t, v.Kids, 4)
@@ -68,7 +69,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
 		v := New(10, func(int) rasm.Widget {
-			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, label.New("Details", label.Opt{}))
+			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, text.New("Details", text.Opt{}))
 		}, Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
 

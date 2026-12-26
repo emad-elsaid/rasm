@@ -7,13 +7,13 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 )
 
 func main() {
 	// #region dope-sheet
-	state := label.New("Drag keys or Shift-drag a frame range", label.Opt{})
+	state := text.New("Drag keys or Shift-drag a frame range", text.Opt{})
 	sheet := timeline.New(timeline.Opt{
 		Rows: 3, Step: 1, Editable: true,
 		Tracks:  []timeline.Track{{Label: "Position"}, {Label: "Rotation"}, {Label: "Scale"}},

@@ -89,8 +89,8 @@ func widgetBoundaries(p string) []string {
 			"input",
 			"internal/scalar",
 			"internal/expr",
-			"widgets/label",
 			"widgets/text",
+			"widgets/textfield",
 			"widgets/tooltip",
 		}
 	case "widgets/filelist":
@@ -101,9 +101,9 @@ func widgetBoundaries(p string) []string {
 			"icons",
 			"internal/scalar",
 			"internal/rename",
-			"widgets/label",
-			"widgets/scroll",
 			"widgets/text",
+			"widgets/scroll",
+			"widgets/textfield",
 		}
 	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
@@ -118,8 +118,8 @@ func widgetBoundaries(p string) []string {
 	case "widgets/selectionhandles",
 		"widgets/selectionmenu",
 		"widgets/codeview",
+		"widgets/textfield",
 		"widgets/text",
-		"widgets/label",
 		"widgets/richtext",
 		"widgets/textarea":
 		return append(allowed, "text")

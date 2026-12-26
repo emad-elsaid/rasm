@@ -1,6 +1,6 @@
 # Component Index
 
-Browse the [component catalog](/components/label) or use the tables to find
+Browse the [component catalog](/components/text) or use the tables to find
 a Go constructor. Each component name links to its examples and options.
 To build a custom widget, see the [Widget Plugins guide](/guide/plugins).
 For a runnable gallery, see [Custom Components](/guide/custom-components).
@@ -9,9 +9,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 | Component | Go constructor | Purpose |
 |---|---|---|
-| [Text line](/components/textline) | `textline.New(text)` | Single line without padding |
+| [Text](/components/text) | `text.New(text, opt)` | Static text with an optional icon or line wrapping |
 | [Tooltip](/components/tooltip) | `tooltip.New(content)` | Preview a hover hint |
-| [Label](/components/label) | `label.New(text, opt)` | Static text and optional icon |
 | [Badge](/components/badge) | `badge.New(text, opt)` | Compact status label |
 | [Button](/components/button) | `button.New(text, opt)` | Operator button |
 | [Icon Button](/components/icon-button) | `button.New("", button.Opt{Icon: icon})` | Icon-only button |
@@ -30,7 +29,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Number Slider](/components/number-slider) | `slider.New(label, value, opt)` | Numeric slider |
 | [Int](/components/int) | `number.New(label, value, number.Opt{Integer: true})` | Integer field |
 | [Num](/components/num) | `number.New(label, value, opt)` | Integer or floating-point field |
-| [Text Field](/components/text-field) | `text.New(label, value, opt)` | Single-line text |
+| [Text Field](/components/text-field) | `textfield.New(label, value, opt)` | Edit one line of text |
 | [Text Area](/components/text-area) | `textarea.New(value, opt)` | Multi-line text |
 | [Selection handles](/components/selection-handles) | `selectionhandles.New(editor)` | Drag the ends of a selection |
 | [Selection menu](/components/selection-menu) | `selectionmenu.New(editor)` | Floating editing commands |

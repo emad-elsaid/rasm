@@ -15,14 +15,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -38,9 +39,9 @@ func TestTooltip_Hit(t *testing.T) {
 		require.InDelta(t, 1, body.Value, 0)
 	})
 	t.Run("Tab skips preview fields", func(t *testing.T) {
-		first := text.New("First", "", text.Opt{})
-		last := text.New("Last", "", text.Opt{})
-		preview := tooltip.New(text.New("Preview", "", text.Opt{}))
+		first := textfield.New("First", "", textfield.Opt{})
+		last := textfield.New("Last", "", textfield.Opt{})
+		preview := tooltip.New(textfield.New("Preview", "", textfield.Opt{}))
 		s := coretest.New(column.New(column.Opt{}, first, preview, last), 300, 200)
 
 		defer s.Close()
@@ -88,7 +89,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, body.Ctx())
 	})
 	t.Run("Visible content relayout", func(t *testing.T) {
-		body := label.New("Hi", label.Opt{})
+		body := text.New("Hi", text.Opt{})
 		b := button.New("Save", button.Opt{Tooltip: body})
 		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
 
@@ -118,7 +119,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 	})
 
 	t.Run("Content mounted after assignment stays in its tree", func(t *testing.T) {
-		content := label.New("Other", label.Opt{})
+		content := text.New("Other", text.Opt{})
 		owner := button.New("Save", button.Opt{Tooltip: content})
 		root := column.New(column.Opt{}, owner, content)
 		s := coretest.New(root, 400, 300)
@@ -156,7 +157,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Less(t, tooltip.Rect(s.Ctx).Dy(), narrow.Dy())
 	})
 	t.Run("Large content stays inside the viewport", func(t *testing.T) {
-		body := label.New("Preview", label.Opt{})
+		body := text.New("Preview", text.Opt{})
 		body.SetGeometry(rasm.Geom{Reqw: 500, Reqh: 500})
 
 		s := coretest.New(button.New("Help", button.Opt{Tooltip: body}), 200, 100)
@@ -187,7 +188,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		}
 	})
 	t.Run("A mounted widget stays in its tree", func(t *testing.T) {
-		content := label.New("Other", label.Opt{})
+		content := text.New("Other", text.Opt{})
 		owner := button.New("Save", button.Opt{})
 		root := column.New(column.Opt{}, owner, content)
 		s := coretest.New(root, 400, 300)
@@ -203,7 +204,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
 		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		root := label.New("Actions", label.Opt{Tooltip: tooltip.Text("Actions")})
+		root := badge.New("Actions", badge.Opt{Tooltip: tooltip.Text("Actions")})
 		root.Add(b)
 
 		s := coretest.New(root, 400, 300)
@@ -331,7 +332,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 }
 
 func TestSupport_AccessibleDescription(t *testing.T) {
-	field := text.New("Password", "secret", text.Opt{})
+	field := textfield.New("Password", "secret", textfield.Opt{})
 	field.SetMask("•")
 
 	b := button.New("Help", button.Opt{Tooltip: field})
@@ -359,8 +360,8 @@ func TestSupport_SetTooltip(t *testing.T) {
 	require.NotEmpty(t, r)
 
 	content := column.New(column.Opt{},
-		label.New("Save the current document", label.Opt{Bold: true}),
-		label.New("Ctrl+S", label.Opt{Muted: true}),
+		text.New("Save the current document", text.Opt{Bold: true}),
+		text.New("Ctrl+S", text.Opt{Muted: true}),
 	)
 	b.SetTooltip(content)
 	require.Greater(t, tooltip.Rect(s.Ctx).Dx(), r.Dx())

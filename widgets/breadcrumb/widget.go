@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -46,11 +46,11 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(label.New("", label.Opt{Icon: icons.RightArrow(), Muted: true}))
+			w.Add(text.New("", text.Opt{Icon: icons.RightArrow(), Muted: true}))
 		}
 
 		if i == len(path)-1 {
-			w.Add(label.New(name, label.Opt{Bold: true}))
+			w.Add(text.New(name, text.Opt{Bold: true}))
 
 			break
 		}

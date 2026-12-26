@@ -30,13 +30,13 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	a := app.New()
 	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
-		label.New("Hello, Rasm", label.Opt{}),
+		text.New("Hello, Rasm", text.Opt{}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	a.NewWindow("Hello", root)

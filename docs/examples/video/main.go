@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/video"
 )
 
@@ -71,14 +71,14 @@ func alternate() {
 	data := download(url)
 
 	if len(data) == 0 {
-		example.ShowFilled("Remote video", 640, 400, label.New("Could not download the MDN clip.", label.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, text.New("Could not download the MDN clip.", text.Opt{}))
 
 		return
 	}
 
 	view := video.New(bytes.NewReader(data), video.Opt{Loop: true})
 	if view.Video().Err() != nil {
-		example.ShowFilled("Remote video", 640, 400, label.New("Could not decode the MDN clip.", label.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, text.New("Could not decode the MDN clip.", text.Opt{}))
 
 		return
 	}

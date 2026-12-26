@@ -414,7 +414,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	require.Equal(t, FBModeOpen, w.Mode())
 	w.SetMode(FBModeSave)
 	require.Equal(t, FBModeSave, f.Mode)
-	require.Equal(t, "Save", f.BExec.Text)
+	require.Equal(t, "Save", f.BExec.DisplayText())
 
 	w.SetMultiple(true)
 	require.True(t, w.Multiple())
@@ -455,10 +455,10 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		w.SetDir(dir)
 		w.SetFile(filepath.Join(dir, "a.txt"))
 		w.SetMode(FBModeSave)
-		require.Equal(t, "Overwrite", f.BExec.Text) // saving over a file wins
+		require.Equal(t, "Overwrite", f.BExec.DisplayText()) // saving over a file wins
 		w.SetFile(filepath.Join(dir, "new.txt"))
 		w.SetButton("Pick")
-		require.Equal(t, "Pick", f.BExec.Text) // the custom label otherwise
+		require.Equal(t, "Pick", f.BExec.DisplayText()) // the custom label otherwise
 	})
 
 	t.Run("getters", func(t *testing.T) {

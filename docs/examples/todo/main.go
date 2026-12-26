@@ -18,12 +18,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // #region todo
@@ -38,7 +38,7 @@ type todoTask struct {
 type taskList struct {
 	tasks  *column.Column
 	items  []*todoTask
-	status *label.Label
+	status *text.Text
 }
 
 // shared: task rows and status labels use one palette for completion states.
@@ -96,7 +96,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &muted
 	}
 
-	title := label.New(item.title, label.Opt{Color: titleColor, Bold: true})
+	title := text.New(item.title, text.Opt{Color: titleColor, Bold: true})
 	padding, spacing := 8, 6
 
 	return box.New(box.Opt{
@@ -118,7 +118,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		}),
 		column.New(
 			column.Opt{}, title,
-			label.New(item.description, label.Opt{Color: &muted}),
+			text.New(item.description, text.Opt{Color: &muted}),
 		),
 		button.New("", button.Opt{
 			Icon: icons.TriaUp(), Flat: true,
@@ -149,7 +149,7 @@ func (list *taskList) addTask(title, description string, done bool) {
 
 func (list *taskList) addPanel() *panel.Panel {
 	draftTitle, draftDescription := "", ""
-	titleInput := text.New("Title", "", text.Opt{
+	titleInput := textfield.New("Title", "", textfield.Opt{
 		Placeholder: "What needs doing?",
 		OnChange:    func(value string) { draftTitle = value },
 	})
@@ -159,7 +159,7 @@ func (list *taskList) addPanel() *panel.Panel {
 
 	return panel.New("Add a task", panel.Opt{},
 		titleInput,
-		label.New("Description (optional)", label.Opt{Color: &muted}),
+		text.New("Description (optional)", text.Opt{Color: &muted}),
 		descriptionInput,
 		button.New("Add task", button.Opt{
 			OnClick: func() {
@@ -182,7 +182,7 @@ func (list *taskList) addPanel() *panel.Panel {
 func buildWindow(a *app.App) *app.Window {
 	list := taskList{tasks: column.New(column.Opt{})}
 
-	list.status = label.New("", label.Opt{Color: &accent, Bold: true})
+	list.status = text.New("", text.Opt{Color: &accent, Bold: true})
 
 	panel := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -194,13 +194,13 @@ func buildWindow(a *app.App) *app.Window {
 	root := column.New(column.Opt{Padding: padding, Spacing: &spacing},
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(3)}},
 			column.New(column.Opt{},
-				label.New("Daybook", label.Opt{Bold: true}),
-				label.New("A calmer place for your next steps.", label.Opt{Color: &muted}),
+				text.New("Daybook", text.Opt{Bold: true}),
+				text.New("A calmer place for your next steps.", text.Opt{Color: &muted}),
 			),
 			list.status,
 		),
 		panel,
-		label.New("My tasks", label.Opt{}),
+		text.New("My tasks", text.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)
 

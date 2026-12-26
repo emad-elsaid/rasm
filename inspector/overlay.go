@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type overlay struct {
@@ -18,7 +18,7 @@ type overlay struct {
 	flashUntil                      time.Time
 	clearing                        bool
 	regions                         *list.List
-	paintInfo, tag                  *label.Label
+	paintInfo, tag                  *text.Text
 }
 
 func frame(rd *rasm.Renderer, b image.Rectangle, width float32, color [4]float32) {

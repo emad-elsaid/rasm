@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPopoverPanel_Destroy(t *testing.T) {
-	owner := label.New("Open", label.Opt{})
-	body := label.New("Value", label.Opt{})
+	owner := text.New("Open", text.Opt{})
+	body := text.New("Value", text.Opt{})
 	owner.Add(body)
 
 	popup := New(rasm.BaseOf(owner), rasm.BaseOf(body))

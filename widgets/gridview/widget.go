@@ -11,14 +11,14 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
-	labels []*label.Label
+	labels []*text.Text
 	rasm.Base
 	list.HoverIndex
 	list.ChoiceItems
@@ -335,7 +335,7 @@ func (grid *Gridview) Arrange(rd *rasm.Renderer) {
 
 	count := (gridVisibleRows(grid) + 1) * gridCols(grid)
 
-	grid.labels = label.Recycle(rd, &grid.Base, grid.labels, min(len(grid.Items), count))
+	grid.labels = text.Recycle(rd, &grid.Base, grid.labels, min(len(grid.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.

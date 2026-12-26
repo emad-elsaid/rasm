@@ -13,9 +13,9 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
@@ -36,11 +36,11 @@ type performance struct {
 	minimum            *number.Number
 	chart              *viewport.Viewport
 	rows               *table.Table[*frameSample]
-	summary            *label.Label
+	summary            *text.Text
 }
 
 func legend(title string, color rasm.Color) rasm.Widget {
-	return label.New(title, label.Opt{Icon: icons.Dot(), Color: &color, Bold: true})
+	return text.New(title, text.Opt{Icon: icons.Dot(), Color: &color, Bold: true})
 }
 
 func frameColumns() []table.Column[*frameSample] {

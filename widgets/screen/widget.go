@@ -20,9 +20,9 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -147,7 +147,7 @@ func New(o Opt, areas ...*area.Area) *Screen {
 
 	s.dragTip = column.New(column.Opt{})
 	for range 2 {
-		label.New("", label.Opt{CaptionOf: &s.dragTip.Base})
+		text.New("", text.Opt{CaptionOf: &s.dragTip.Base})
 	}
 
 	o.Apply(s)
@@ -209,7 +209,7 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
 	for _, child := range screen.dragTip.Kids {
-		rasm.As[*label.Label](child).Fit(rd)
+		rasm.As[*text.Text](child).Fit(rd)
 	}
 
 	if len(screen.Kids) == 0 || screen.W < 2 || screen.H < 2 {
@@ -1266,7 +1266,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	margin := 4 * rd.Scale()
 	lineGap := 5 * rd.Scale()
 	lheight := rd.LineHeight()
-	width := margin + max(label.TextWidth(rd, hint), label.TextWidth(rd, areaName)) + margin
+	width := margin + max(text.PlainWidth(rd, hint), text.PlainWidth(rd, areaName)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
@@ -1278,7 +1278,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
 
 	for i, r := range [...]image.Rectangle{line1, line2} {
-		caption := rasm.As[*label.Label](screen.dragTip.Kids[i])
+		caption := rasm.As[*text.Text](screen.dragTip.Kids[i])
 		caption.Paint(rd, r, [...]string{hint, areaName}[i], rd.Theme.Tooltip.Text, rasm.AlignLeft, 0)
 	}
 }

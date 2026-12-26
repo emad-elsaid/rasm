@@ -11,8 +11,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,7 +43,7 @@ func TestSelectionHandles_Release(t *testing.T) {
 		{name: "unmask before frame", mask: true, unmask: true},
 	} {
 		t.Run("masking during a cut/"+tc.name, func(t *testing.T) {
-			field := text.New("", "one two", text.Opt{Live: true})
+			field := textfield.New("", "one two", textfield.Opt{Live: true})
 			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
 
 			defer s.Close()
@@ -81,7 +81,7 @@ func TestSelectionHandles_Release(t *testing.T) {
 
 	for _, phase := range []int{input.TouchUp, input.TouchCancel} {
 		t.Run(map[int]string{input.TouchUp: "release outside", input.TouchCancel: "cancel"}[phase], func(t *testing.T) {
-			field := text.New("", "one two", text.Opt{Live: true})
+			field := textfield.New("", "one two", textfield.Opt{Live: true})
 			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
 
 			defer s.Close()

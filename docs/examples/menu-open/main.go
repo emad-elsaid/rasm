@@ -9,10 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 	}
 	file := menubutton.New("File", items, menubutton.Opt{})
 	bar := menubar.New(menubar.Opt{
-		Right: []rasm.Widget{label.New("ready", label.Opt{})},
+		Right: []rasm.Widget{text.New("ready", text.Opt{})},
 	}, file)
 
 	a := app.New()

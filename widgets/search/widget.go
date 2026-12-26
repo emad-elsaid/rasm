@@ -7,7 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -15,13 +15,13 @@ import (
 type Search struct {
 	rasm.Base
 	tooltip.Support
-	text.Line
+	textfield.Line
 }
 
 // New creates a live search field with an optional placeholder.
 func New(value string, o Opt) *Search {
 	w := &Search{}
-	rasm.InitBase(w, &w.ControlLabel, &w.LeadingIcon, &w.Input, &w.FieldStyle)
+	rasm.InitBase(w, &w.Input, &w.FieldStyle)
 
 	w.Icon = icons.Search()
 	w.Live = true

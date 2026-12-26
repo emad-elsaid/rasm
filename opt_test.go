@@ -28,7 +28,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -47,6 +46,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
@@ -64,7 +64,7 @@ func (*contextMenuTestWidget) ContextItems() []rasm.MenuItem {
 func TestOpt_Apply(t *testing.T) {
 	t.Run("LeafDefaults", func(t *testing.T) {
 		for name, w := range map[string]rasm.Widget{
-			"label":     label.New("hi", label.Opt{}),
+			"text":      text.New("hi", text.Opt{}),
 			"progress":  progress.New(0.4, progress.Opt{}),
 			"button":    button.New("hi", button.Opt{}),
 			"checkbox":  checkbox.New("x", true, checkbox.Opt{}),
@@ -72,7 +72,7 @@ func TestOpt_Apply(t *testing.T) {
 			"decorator": decorator.New(true, decorator.Opt{}),
 			"number":    number.New("x", 2, number.Opt{}),
 			"slider":    slider.New("x", 0.4, slider.Opt{}),
-			"text":      text.New("x", "value", text.Opt{}),
+			"textfield": textfield.New("x", "value", textfield.Opt{}),
 			"search":    search.New("value", search.Opt{}),
 			"hotkey":    hotkey.New("x", "value", hotkey.Opt{}),
 			"textarea":  textarea.New("value", textarea.Opt{}),
@@ -116,16 +116,15 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, clicked)
 	})
 
-	t.Run("LabelAndTextMapping", func(t *testing.T) {
+	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
 		col := rasm.Color{1, 0.5, 0.25, 1}
-		n := label.New("Hi", label.Opt{
-			Tooltip: tooltip.Text("d"),
-			Icon:    icons.Checkmark(),
-			Align:   rasm.AlignCenter,
-			Color:   &col,
-			Bold:    true,
+		n := text.New("Hi", text.Opt{
+			Icon:  icons.Checkmark(),
+			Align: rasm.AlignCenter,
+			Color: &col,
+			Bold:  true,
 		})
-		require.Equal(t, "label", n.Type())
+		require.Equal(t, "text", n.Type())
 		require.Equal(t, "Hi", n.Text)
 		require.Equal(t, icons.Checkmark(), n.Icon)
 		require.Equal(t, rasm.AlignCenter, n.Align)
@@ -133,13 +132,14 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 		require.NotZero(t, n.Bold)
-		require.Equal(t, "d", n.TooltipText())
-		require.Zero(t, label.New("x", label.Opt{}).Align)
+		require.Zero(t, text.New("x", text.Opt{}).Align)
 
-		tf := text.New("Name", "Cube", text.Opt{
+		tf := textfield.New("Name", "Cube", textfield.Opt{
+			Tooltip:     tooltip.Text("d"),
 			Placeholder: "type", Icon: icons.File(), Live: true,
 		})
-		require.Equal(t, "text", tf.Type())
+		require.Equal(t, "d", tf.TooltipText())
+		require.Equal(t, "textfield", tf.Type())
 		require.Equal(t, "Name", tf.Label)
 		require.Equal(t, "Cube", tf.Text)
 		require.Equal(t, "type", tf.Placeholder)
@@ -170,7 +170,7 @@ func TestOpt_Apply(t *testing.T) {
 			OnChange: func(c rasm.Color) { got = c },
 		})
 		require.Equal(t, "swatch", sw.Type())
-		require.Equal(t, "Color", sw.Label)
+		require.Equal(t, "Color", sw.LabelValue())
 		require.InDelta(t, 1, sw.Color[0], 1e-6)
 		require.InDelta(t, 0, sw.Color[1], 1e-6)
 
@@ -205,7 +205,7 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := label.New("", label.Opt{}).BaseWidget(), label.New("", label.Opt{}).BaseWidget()
+		a, b := text.New("", text.Opt{}).BaseWidget(), text.New("", text.Opt{}).BaseWidget()
 		col := column.New(column.Opt{
 			Disabled: true, Hidden: true,
 			Align:   true,
@@ -237,12 +237,12 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("PanelMapping", func(t *testing.T) {
-		child := label.New("", label.Opt{}).BaseWidget()
+		child := text.New("", text.Opt{}).BaseWidget()
 		panel := panel.New("Body", panel.Opt{
 			Icon: icons.MeshData(), Collapsed: true, Category: "Object", Pinned: true,
 		}, child)
 		require.Equal(t, "panel", panel.Type())
-		require.Equal(t, "Body", panel.Text)
+		require.Equal(t, "Body", panel.DisplayText())
 		require.True(t, panel.Collapsed)
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
@@ -438,7 +438,7 @@ func TestClick(t *testing.T) {
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := label.New("", label.Opt{}).BaseWidget()
+	n := text.New("", text.Opt{}).BaseWidget()
 	root.Add(n)
 
 	return n, func(e rasm.Event) { ctx.Deliver(n, e) }
@@ -667,7 +667,7 @@ func TestDispatch(t *testing.T) {
 	t.Run("DispatchChangeTogglePanelShape", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := coretest.Bind(root)
-		n := label.New("", label.Opt{}).BaseWidget()
+		n := text.New("", text.Opt{}).BaseWidget()
 		root.Add(n)
 
 		got := false
@@ -683,7 +683,7 @@ func TestDispatch(t *testing.T) {
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := coretest.Bind(root)
-		n := label.New("", label.Opt{}).BaseWidget()
+		n := text.New("", text.Opt{}).BaseWidget()
 		root.Add(n)
 		rasm.On(n, rasm.Handlers{Click: func() {}})
 
@@ -812,7 +812,7 @@ func TestUnbind(t *testing.T) {
 }
 
 func TestAttach(t *testing.T) {
-	n := label.New("", label.Opt{}).BaseWidget()
+	n := text.New("", text.Opt{}).BaseWidget()
 	raw, clicks, changes := 0, 0, 0
 
 	n.On = func(e rasm.Event) { raw++ }

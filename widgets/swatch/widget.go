@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -21,8 +21,7 @@ import (
 type Swatch struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
-	label.ControlLabel
+	caption *text.Text
 	ColorField
 
 	Alpha, Square     bool
@@ -32,9 +31,9 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n, &n.ControlLabel, &n.ColorField)
+	rasm.InitBase(n, &n.ColorField)
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 
 	n.Color = rasm.Color{1, 1, 1, 1}
 	o.Apply(n)
@@ -149,8 +148,8 @@ func (w *Swatch) Press(e *input.Event) int {
 func (w *Swatch) Measure(rd *rasm.Renderer) (float32, float32) {
 	var lw float32
 
-	if w.Label != "" {
-		lw = label.TextWidth(rd, w.Label) + 2*rd.LayoutPad()
+	if w.caption.Text != "" {
+		lw = text.PlainWidth(rd, w.caption.Text) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
@@ -163,12 +162,10 @@ func (w *Swatch) Arrange(rd *rasm.Renderer) {
 
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *rasm.Renderer) {
-	w.caption.Clear()
-
 	lw := 0
-	if w.Label != "" {
-		lw = int(label.TextWidth(rd, w.Label)) + 2*rd.Pad()
-		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	if w.caption.Text != "" {
+		lw = int(text.PlainWidth(rd, w.caption.Text)) + 2*rd.Pad()
+		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
@@ -203,6 +200,16 @@ func (w *Swatch) SetAlpha(on bool) {
 		w.Alpha = on
 		w.Invalidate()
 	}
+}
+
+// LabelValue returns the control's label.
+func (w *Swatch) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Swatch) SetLabel(s string) {
+	w.caption.SetText(s)
 }
 
 func (w *Swatch) ownsPopup() bool {

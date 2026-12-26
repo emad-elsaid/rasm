@@ -8,8 +8,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 
 func alternate() {
 	// #region search-field-alternate
-	results := label.New("", label.Opt{})
+	results := text.New("", text.Opt{})
 	filter := func(query string) {
 		var matches []string
 

@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -702,7 +702,7 @@ func TestScalar_SetValueInitial(t *testing.T) {
 		w := &struct {
 			rasm.Base
 			Field
-			text.FieldStyle
+			textfield.FieldStyle
 		}{}
 		rasm.InitBase(w, &w.NumericRange, &w.FieldStyle)
 		w.SetMin(-2)

@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/stretchr/testify/require"
 )
@@ -50,7 +50,7 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	r := gpu.NewRaster(200, 100)
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
-	root.Add(label.New("Hello render", label.Opt{}))
+	root.Add(text.New("Hello render", text.Opt{}))
 
 	return ctx, r, root
 }

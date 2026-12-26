@@ -28,7 +28,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -40,6 +39,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tree"
@@ -76,7 +76,7 @@ type Inspector struct {
 	start                     time.Time
 	tabs                      *tabs.Tabs
 	picker                    *toggle.Toggle
-	target, status, selection *label.Label
+	target, status, selection *text.Text
 	elements
 	overlay
 	events events
@@ -101,14 +101,13 @@ func Attach(ctx *rasm.Context) *Inspector {
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
-	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
-	i.status = label.New("", label.Opt{Muted: true, Icon: icons.Time()})
-	i.selection = label.New("", label.Opt{Bold: true})
-	i.tag = label.New("", label.Opt{
-		Align:  rasm.AlignCenter,
-		Bold:   true,
-		Padded: true,
-		Color:  &rasm.Color{228.0 / 255, 243.0 / 255, 1, 1},
+	i.target = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
+	i.status = text.New("", text.Opt{Muted: true, Icon: icons.Time()})
+	i.selection = text.New("", text.Opt{Bold: true})
+	i.tag = text.New("", text.Opt{
+		Align: rasm.AlignCenter,
+		Bold:  true,
+		Color: &rasm.Color{228.0 / 255, 243.0 / 255, 1, 1},
 	})
 	i.tabs = tabs.New([]tabs.Tab{
 		{Title: "Elements", Page: i.elementsPage()},
@@ -321,16 +320,16 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 func (i *Inspector) accessibilityPage() rasm.Widget {
 	a := &i.accessibility
 
-	a.summary = label.New("", label.Opt{Bold: true})
-	a.detail = label.New("Select a row to inspect its accessible state", label.Opt{})
+	a.summary = text.New("", text.Opt{Bold: true})
+	a.detail = text.New("Select a row to inspect its accessible state", text.Opt{})
 	a.rows = list.New(nil, -1, list.Opt{Rows: 5, OnChange: i.describeAccessible})
 	a.rows.NoRename = true
 	a.rows.NoUndo = true
 
-	filter := text.New(
+	filter := textfield.New(
 		"",
 		"",
-		text.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
+		textfield.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
 			a.filter = strings.ToLower(s)
 
 			i.updateAccessibility()
@@ -444,7 +443,11 @@ func (i *Inspector) describeAccessible(index int) {
 
 func (i *Inspector) consolePage() rasm.Widget {
 	i.log = logview.New(logview.Opt{Rows: 5, Limit: 1000})
-	i.prompt = text.New("›", "", text.Opt{Placeholder: "Enter a command and press Return", Live: true, Events: true})
+	i.prompt = textfield.New(
+		"›",
+		"",
+		textfield.Opt{Placeholder: "Enter a command and press Return", Live: true, Events: true},
+	)
 	rasm.On(i.prompt, rasm.Handlers{Submit: func(rasm.Widget, float64, float64) {
 		if edit := i.prompt.Edit; edit != nil {
 			line := edit.Text
@@ -455,7 +458,7 @@ func (i *Inspector) consolePage() rasm.Widget {
 		}
 	}})
 
-	filter := text.New("", "", text.Opt{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
+	filter := textfield.New("", "", textfield.Opt{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
 	i.command("help")
 
 	return column.New(
@@ -560,16 +563,16 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		}
 	}})
 	i.tree.NoRename = true
-	i.search = text.New(
+	i.search = textfield.New(
 		"",
 		"",
-		text.Opt{Live: true, Placeholder: "Find by type, label or description    Ctrl+F", OnChange: i.filter},
+		textfield.Opt{Live: true, Placeholder: "Find by type, label or description    Ctrl+F", OnChange: i.filter},
 	)
-	i.count = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
+	i.count = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
 
 	left := column.New(
 		column.Opt{Items: []flex.Item{{}, {}, {Grow: 1}}, Padding: 6, Spacing: new(7)},
-		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner()}), i.count),
+		row.New(row.Opt{}, text.New("Widget tree", text.Opt{Bold: true, Icon: icons.Outliner()}), i.count),
 		row.New(
 			row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}, {}}},
 			i.search,
@@ -625,13 +628,13 @@ func (i *Inspector) itemFields() {
 
 func (i *Inspector) properties() rasm.Widget {
 	i.trail = breadcrumb.New(nil, breadcrumb.Opt{OnNavigate: i.navigate})
-	i.info = label.New("", label.Opt{Bold: true})
-	i.geometry = label.New("", label.Opt{})
-	i.natural = label.New("", label.Opt{})
-	i.state = label.New("", label.Opt{})
-	i.clip = label.New("", label.Opt{})
-	i.value = label.New("", label.Opt{})
-	i.description = label.New("", label.Opt{Muted: true})
+	i.info = text.New("", text.Opt{Bold: true})
+	i.geometry = text.New("", text.Opt{})
+	i.natural = text.New("", text.Opt{})
+	i.state = text.New("", text.Opt{})
+	i.clip = text.New("", text.Opt{})
+	i.value = text.New("", text.Opt{})
+	i.description = text.New("", text.Opt{Muted: true})
 
 	i.enabled = checkbox.New("Enabled", false, checkbox.Opt{OnChange: func(on bool) {
 		if n := i.current(); n != nil {
@@ -666,8 +669,8 @@ func (i *Inspector) properties() rasm.Widget {
 func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = column.New(
 		column.Opt{Padding: 8, Spacing: new(10)},
-		label.New("No widget selected", label.Opt{Bold: true}),
-		label.New("Select a tree row or pick a widget in the app.", label.Opt{Muted: true}),
+		text.New("No widget selected", text.Opt{Bold: true}),
+		text.New("Select a tree row or pick a widget in the app.", text.Opt{Muted: true}),
 		button.New(
 			"Pick widget    Ctrl+Shift+C",
 			button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
@@ -708,7 +711,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	return column.New(column.Opt{Items: []flex.Item{{}, {Grow: 1}}, Padding: 6, Spacing: new(7)},
 		row.New(
 			row.Opt{Items: []flex.Item{flex.Portion(1), {}}},
-			label.New("Properties", label.Opt{Bold: true, Icon: icons.Properties()}),
+			text.New("Properties", text.Opt{Bold: true, Icon: icons.Properties()}),
 			button.New(
 				"Inspect focus",
 				button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
@@ -1071,7 +1074,7 @@ func (i *Inspector) updateProperties() {
 	if n == nil {
 		i.setPath(nil)
 
-		for _, l := range []*label.Label{i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
+		for _, l := range []*text.Text{i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
 			setLabel(l, "")
 		}
 
@@ -1241,13 +1244,17 @@ func (i *Inspector) eventsPage() rasm.Widget {
 		}
 	}})
 
-	e.info = label.New("", label.Opt{Muted: true})
+	e.info = text.New("", text.Opt{Muted: true})
 
-	filter := text.New("", "", text.Opt{Placeholder: "Filter events or targets", Live: true, OnChange: func(s string) {
-		e.filter = strings.ToLower(s)
+	filter := textfield.New(
+		"",
+		"",
+		textfield.Opt{Placeholder: "Filter events or targets", Live: true, OnChange: func(s string) {
+			e.filter = strings.ToLower(s)
 
-		i.updateEvents()
-	}})
+			i.updateEvents()
+		}},
+	)
 
 	return column.New(column.Opt{Items: []flex.Item{{}, {}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
 		row.New(
@@ -1315,9 +1322,9 @@ func (i *Inspector) updateEvents() {
 func (i *Inspector) memoryPage() rasm.Widget {
 	m := &i.memory
 
-	m.heap = label.New("", label.Opt{})
-	m.cache = label.New("", label.Opt{})
-	m.decode = label.New("", label.Opt{})
+	m.heap = text.New("", text.Opt{})
+	m.cache = text.New("", text.Opt{})
+	m.decode = text.New("", text.Opt{})
 	m.census = list.New(nil, -1, list.Opt{Rows: 5})
 	m.census.NoRename = true
 
@@ -1325,18 +1332,18 @@ func (i *Inspector) memoryPage() rasm.Widget {
 		column.Opt{Items: []flex.Item{{}, {}, {}, {Grow: 1}}, Padding: 10, Spacing: new(9)},
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: icons.Time()}),
+			text.New("Go process    ·    sampled once per second", text.Opt{Bold: true, Icon: icons.Time()}),
 			m.heap,
 		),
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Image cache", label.Opt{Bold: true, Icon: icons.ImageData()}),
+			text.New("Image cache", text.Opt{Bold: true, Icon: icons.ImageData()}),
 			m.cache,
 			m.decode,
 		),
 		row.New(
 			row.Opt{Items: []flex.Item{flex.Portion(1), {}}},
-			label.New("Widget counts by type", label.Opt{Bold: true}),
+			text.New("Widget counts by type", text.Opt{Bold: true}),
 			action("Set baseline", func() {
 				m.baseline = i.counts()
 				i.sampleMemory()
@@ -1420,8 +1427,8 @@ func (i *Inspector) networkPage() rasm.Widget {
 
 	n.changed = true
 	n.inbox = &inbox{pending: make(chan request, 256)}
-	n.info = label.New("", label.Opt{Muted: true})
-	n.detail = label.New("", label.Opt{})
+	n.info = text.New("", text.Opt{Muted: true})
+	n.detail = text.New("", text.Opt{})
 	n.rows = list.New(nil, -1, list.Opt{Rows: 5, OnChange: i.requestDetail})
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
@@ -1437,10 +1444,10 @@ func (i *Inspector) networkPage() rasm.Widget {
 		},
 	})
 
-	filter := text.New(
+	filter := textfield.New(
 		"",
 		"",
-		text.Opt{Live: true, Placeholder: "Filter URL, method or status", OnChange: func(s string) {
+		textfield.Opt{Live: true, Placeholder: "Filter URL, method or status", OnChange: func(s string) {
 			n.filter = strings.ToLower(s)
 
 			i.updateNetwork()
@@ -1691,18 +1698,18 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
 	i.tag.SetText(s)
-	rasm.Arrange(i.tag, float32(x), float32(y), float32(w), float32(h), rd)
+	rasm.Arrange(i.tag, float32(x+rd.Pad()), float32(y), float32(w-2*rd.Pad()), float32(h), rd)
 	i.tag.Draw(rd)
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {
-	i.paintInfo = label.New("", label.Opt{Bold: true})
+	i.paintInfo = text.New("", text.Opt{Bold: true})
 	i.regions = list.New(nil, -1, list.Opt{Rows: 5})
 	i.regions.NoRename = true
 
 	return column.New(
 		column.Opt{Items: []flex.Item{{}, {}, {}, {}, {Grow: 1}}, Padding: 10, Spacing: new(10)},
-		label.New("Application overlays", label.Opt{Bold: true}),
+		text.New("Application overlays", text.Opt{Bold: true}),
 		row.New(
 			row.Opt{},
 			checkbox.New(
@@ -1732,9 +1739,9 @@ func (i *Inspector) renderingPage() rasm.Widget {
 			),
 			action("Repaint window", i.repaint),
 		),
-		label.New(
+		text.New(
 			"Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
-			label.Opt{Muted: true},
+			text.Opt{Muted: true},
 		),
 		i.paintInfo,
 		i.regions,
@@ -1774,7 +1781,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
 	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
-	p.summary = label.New("", label.Opt{Bold: true})
+	p.summary = text.New("", text.Opt{Bold: true})
 	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, OnChange: func(index int) {
 		p.selected = p.samples[index]
 		p.chart.Invalidate()
@@ -1796,7 +1803,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 		row.New(row.Opt{Items: []flex.Item{{}, {}, {}, {}, flex.Portion(1)}, Spacing: new(10)},
 			legend("Layout", rasm.Color{0.3, 0.7, 1, 1}), legend("Paint", rasm.Color{0.67, 0.45, 1, 1}),
 			legend("Submit", rasm.Color{1, 0.66, 0.25, 1}), legend("Other", rasm.Color{0.58, 0.65, 0.7, 1}),
-			label.New("60 Hz budget  ·  16.67 ms", label.Opt{Muted: true, Align: rasm.AlignRight})),
+			text.New("60 Hz budget  ·  16.67 ms", text.Opt{Muted: true, Align: rasm.AlignRight})),
 		i.frameFilters(),
 		p.rows,
 	)
@@ -1956,7 +1963,7 @@ func name(n *rasm.Base) string {
 	return n.Meta.Name
 }
 
-func setLabel(l *label.Label, s string) {
+func setLabel(l *text.Text, s string) {
 	if l.Text != s {
 		l.SetText(s)
 	}

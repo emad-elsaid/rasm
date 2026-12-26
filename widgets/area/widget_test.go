@@ -11,14 +11,14 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func areaBody(name string) *rasm.Base {
-	return column.New(column.Opt{}, label.New(name, label.Opt{})).BaseWidget()
+	return column.New(column.Opt{}, text.New(name, text.Opt{})).BaseWidget()
 }
 
 func TestArea_Editor(t *testing.T) {
@@ -32,14 +32,14 @@ func TestArea_Editor(t *testing.T) {
 		require.Equal(t, a.LayoutRect, body.LayoutRect)
 	})
 
-	header := label.New("header", label.Opt{})
+	header := text.New("header", text.Opt{})
 	body := areaBody("body")
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
 	resized := [2]int{}
 	a := New("3D Viewport", body, Opt{
 		Header: []rasm.Widget{header},
 	})
-	require.True(t, a.AddRegion(label.New("footer", label.Opt{}), RegionOpts{
+	require.True(t, a.AddRegion(text.New("footer", text.Opt{}), RegionOpts{
 		Region: RegionFooter,
 		Hidden: true,
 	}))
@@ -95,7 +95,7 @@ func TestArea_Editor(t *testing.T) {
 
 func TestArea_MaxRegionSize(t *testing.T) {
 	a := New("editor", nil, Opt{})
-	ch := label.New("", label.Opt{}).BaseWidget()
+	ch := text.New("", text.Opt{}).BaseWidget()
 	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))

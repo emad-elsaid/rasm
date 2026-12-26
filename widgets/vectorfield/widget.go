@@ -12,8 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // VectorField groups linked numeric axes under an optional label.
@@ -35,7 +35,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
-		w.Add(label.New(title, label.Opt{}))
+		w.Add(text.New(title, text.Opt{}))
 	}
 
 	block := column.New(column.Opt{Align: true})

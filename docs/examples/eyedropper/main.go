@@ -11,7 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func main() {
 		})
 	}
 
-	result := label.New("No pixel selected", label.Opt{})
+	result := text.New("No pixel selected", text.Opt{})
 	pick := button.New("Pick a pixel", button.Opt{OnClick: func() {
 		palette.Ctx().BeginModal(eyedropper.New(func(rgb [3]float32) {
 			result.SetText(fmt.Sprintf("RGB: %.0f, %.0f, %.0f", rgb[0]*255, rgb[1]*255, rgb[2]*255))

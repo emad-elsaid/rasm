@@ -15,9 +15,9 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // W, E, S, N, NW, NE, SW, SE in clockwise steps from north.
@@ -34,7 +34,7 @@ const (
 
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
 	list.HoverIndex
@@ -72,7 +72,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	w := &Pie{}
 	rasm.InitBase(w, &w.HoverIndex)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)
@@ -179,7 +179,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	it := &n.items[i]
 	metrics := rasm.RendererOf(n)
 	uu := metrics.LayoutUnit()
-	w := label.TextWidth(rd, it.Text) + 2*metrics.LayoutPad()
+	w := text.PlainWidth(rd, it.Text) + 2*metrics.LayoutPad()
 
 	if !it.Icon.IsZero() {
 		w += 16*metrics.Scale() + 0.3*uu
@@ -566,7 +566,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := label.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
+		tw := text.PlainWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		menu.DrawBackground(rd, n, tr)
 		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())

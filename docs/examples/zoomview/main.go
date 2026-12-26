@@ -16,9 +16,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/zoomview"
 )
 
@@ -34,7 +34,7 @@ func main() {
 
 	// #region zoomview
 	scene := image.New("summit.svg", image.Opt{FS: assets})
-	status := label.New("Alt: measure   Shift: box   Ctrl: lasso", label.Opt{})
+	status := text.New("Alt: measure   Shift: box   Ctrl: lasso", text.Opt{})
 	view := zoomview.New(scene, zoomview.Opt{
 		Zoom: 4, Rulers: true,
 		GuidesX: []float64{72}, GuidesY: []float64{45},

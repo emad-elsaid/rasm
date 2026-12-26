@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
@@ -32,7 +32,7 @@ func TestValue(t *testing.T) {
 	checkSelectorControls(t, sel)
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
-	name := rasm.As[*text.Text](sel.Child(1))
+	name := rasm.As[*textfield.TextField](sel.Child(1))
 	dup, unlink := sel.Kids[3], sel.Kids[4]
 
 	root := column.New(column.Opt{}, sel)
@@ -91,7 +91,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 
 	require.Equal(t, []string{"Metal", "Glass"}, Items(sel))
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
-	require.Equal(t, "text", name.Type())
+	require.Equal(t, "textfield", name.Type())
 	require.Equal(t, "Metal", Value(sel))
 
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})

@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Point is a position in unzoomed content pixels.
@@ -24,7 +24,7 @@ type Point struct {
 
 // ZoomView clips a child and keeps annotations in its local coordinate system.
 type ZoomView struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
 	opt                Opt
 	zoom               float64
@@ -54,7 +54,7 @@ func New(child rasm.Widget, o Opt) *ZoomView {
 		v.Add(child)
 	}
 
-	v.caption = label.New("", label.Opt{CaptionOf: &v.Base})
+	v.caption = text.New("", text.Opt{CaptionOf: &v.Base})
 
 	return v
 }
@@ -487,7 +487,7 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	rd.Fill(float32(u-3), float32(w-3), 6, 6, rd.Theme.NodeSelected)
 
 	title := fmt.Sprintf("%.2f px", math.Hypot(b.X-a.X, b.Y-a.Y))
-	width, height := int(label.TextWidth(rd, title))+12, rd.Unit()
+	width, height := int(text.PlainWidth(rd, title))+12, rd.Unit()
 	left, top := (x+u-width)/2, (y+w)/2-height-5
 
 	if left+width < r.Min.X || left >= r.Max.X || top+height < r.Min.Y || top >= r.Max.Y {

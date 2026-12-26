@@ -7,7 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,7 +15,7 @@ func TestNew(t *testing.T) {
 	t.Run("heading controls body and reports only user changes", func(t *testing.T) {
 		var changes []bool
 
-		body := label.New("details", label.Opt{})
+		body := text.New("details", text.Opt{})
 		w := New("More", Opt{Collapsed: true, OnToggle: func(open bool) { changes = append(changes, open) }}, body)
 		s := coretest.New(w, 200, 90)
 
@@ -44,7 +44,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestDisclosure_Key(t *testing.T) {
-	body := label.New("details", label.Opt{})
+	body := text.New("details", text.Opt{})
 	w := New("More", Opt{}, body)
 	s := coretest.New(w, 200, 90)
 

@@ -597,7 +597,7 @@ func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
 	t.Helper()
 
 	switch file.Name.Name {
-	case "label", "textline", "text", "textarea", "richtext":
+	case "text", "textfield", "textarea", "richtext":
 		return
 	}
 
@@ -608,11 +608,7 @@ func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
 		}
 
 		switch sel.Sel.Name {
-		case "TextWidth":
-			if types.ExprString(sel.X) == "label" {
-				continue
-			}
-		case "MeasureText", "DrawText", "DrawTextAt", "DrawPadded", "DrawTextRun":
+		case "TextWidth", "MeasureText", "DrawText", "DrawTextAt", "DrawPadded", "DrawTextRun":
 		default:
 			continue
 		}

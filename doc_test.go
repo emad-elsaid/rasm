@@ -63,7 +63,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
@@ -107,7 +106,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
-	"github.com/emad-elsaid/rasm/widgets/textline"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
@@ -132,29 +131,28 @@ const widgetWidth, widgetHeight = 256, 192
 
 func TestDrawTree(t *testing.T) {
 	golden := map[string]string{
-		"breadcrumb":        "ff6bca257e0f20c8c1f07eb0d0f226d1d98cc9bfdafe269e0c21f887a71637d9",
+		"breadcrumb":        "1c6d5800f64ae9333caf91a903a6f294de485530e6bfdc858ca5337e68856a08",
 		"dial":              "8b950bf447af86fda817651131e2ccf7c51aaba3781516fb42053d17328c8d03",
 		"gizmo":             "880bab6d2a559bc4bf6fb38363eaee0649656c5d261729afe1c365c9b9bd2195",
 		"grapheditor":       "a4ff0ede0da523c80a8d2af0d68aede9a66fd0d7eaaa9548e380e90c4953cc5e",
 		"orientationcube":   "0de762548ac7fd1f8f239d8bc8c570497fbfb54ee98c9f39383c3daac87e7d06",
-		"propertyinspector": "73dc1603f47c995311d3c7a660ff19341f5170fdfde1fde5e5402fc13a21c37f",
+		"propertyinspector": "481a1745f5fb6693166cf6e6594f6eacf649a60077d1da0b7a0d56b9d5cacf8f",
 		"rangeslider":       "46a5a1419cd274e6e9aded3b1f6032047254c1d857e6326f0892bfc489e8c4c8",
-		"reorderable":       "e20d2e40005470dbf739396032ffff804b769d051192fd7c2d50edcc891f2897",
+		"reorderable":       "b720d93e807441a2b8faf0acc77fc05fdba2edb5ce84f1006b89c06286f138a0",
 		"taginput":          "5db0c8bd3ae56384d8ed4504338dc0820001c8f27c4dddf4244dd279798884d5",
 		"divider":           "5db1cc9d122e82015a7279a5117494982d563aa92898f4b28e70a361c02cc667",
 		"tooltip":           "15fd8628ba9bb174c710eedad7f54ee47dac1fa557ec96f81d6a99032a5b118f",
-		"textline":          "0fe1663245a3a510f241b27e645b52ae72f36efaa13dc89e9aa5c21d33e15308",
-		"toast":             "62579f3ac34fbb5bc0dad924e298a3154df882a0504bd30197ba90bff2f25bd4",
+		"toast":             "ab5be00e409562d92d9d4f3a46b03b72adeb9ff413f77b9b11d1e3534d45da7e",
 		"vectorscope":       "2c2d10b7b1627ea9ca443d70d4b17cf0cdb17bf14040dab7a74e37f2b4b4d163",
 		"waveform":          "a2fe57565f781a52c1b6566e84acb0d20accc6ea59ec398440da3fd01392567b",
 		"waveformmonitor":   "7f9dd5deaa05e7d3d1a75c4be0ab048f76af161121624f44711beca12f33f946",
 		"xypad":             "8d004d386327821a043f669b53d808791b0e4a647b3d35473a907e85aded2e2c",
 		"zoomview":          "a4785e557dbbb9ed11a5044515e00fbfc37db76a4911e0afe50e1a1358b395f8",
-		"area":              "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
-		"areaheader":        "d841e13656cd9b45836d8a83d7a2b3cf45deea1af556f18d1c3b537d9e6828e6",
+		"area":              "5cf3198eabafbc86f39299e19be93179385be0235e6fcc22b6ac53c6c59ac8f1",
+		"areaheader":        "a93732a7e8cb1fd3e36e2928b282e74e15febafea6fccdf4c3b823ded1dd531f",
 		"autocomplete":      "11adfa323921db4528a7665aca153e541fef96dc67453a57ee6bcb0e5b4a099f",
 		"badge":             "4a885480b62e8d06f477e67f5ab5e463fd8d2840fea282cff6f273decae4f351",
-		"box":               "3bc0764ebc8a3a60b308e6fe763d2d0f570930d467e09dff791f119b246f467d",
+		"box":               "0374460787aa657201add4f8dc5d72573baed139136f1d9d8234ce92b2d844f1",
 		"button":            "a46cbfb0e4441343f645a6e74321efbe28ca1f341de6a73eb815f69ee51c721b",
 		"canvas":            "65a7f7584d963e8e37feed14e5b0a4827efd18dd64e77e75bd698552171ce99c",
 		"checkbox":          "54ecabca8278152bee4ab19c53d198c0f1da6c36a9697d0f6e3d4a144213135a",
@@ -162,29 +160,29 @@ func TestDrawTree(t *testing.T) {
 		"codeview":          "13c6b5aef0b48ffaf755c420e32cf8d679d6c4c2ebae66539abc3f2844a66163",
 		"colorpicker":       "8d304eae791fc866b105a6fcf67b5ba7e4c6892c58dd9ca3ea02f206cd674783",
 		"colorramp":         "ff164b552dcc0ba3e84fbcdc19d823c494e38bc10522e6ab1ea6825d4e644efe",
-		"column":            "cbc369c02dca254649404c0d9aedb9b2319c1b3af8da77a52a4d8a2769242ffd",
+		"column":            "20609c7b0eb8e71f686ee8ef0777f107093f674b50df59606fbbea08cef0ead4",
 		"curve":             "189ede8ba2e8ae951ac183323204bb954ff74eb61720e911eae4dfc834b3b37c",
 		"curvemapping":      "c22b812833a0cab7019481e078b0f09e0986e23b0f9a4fe831589ed4fe98e683",
 		"decorator":         "3544f0dc9700d9e73fe4effed493d22aee21e9207b1f8e30c6bd9ac06f1121fc",
 		"diffview":          "f9f7ffd30f498926b6fa3bff282452ad74a03a8af8cb47307c560d3edbd46d9b",
-		"disclosure":        "e6bde46be40a0c2c28df704f3e9456625e838d9f19c9ea55ff48eb8a42e4cab3",
+		"disclosure":        "8a4fb5225f43db2c169e8ca3f62bd8b5250a09292bdfddfad176e263833dd20f",
 		"dropdown":          "f7a4de992d8beef303e57925453bdd37768ce2204729e6cac345c8f7e43b8578",
 		"enum":              "2827c29a6ee429f0d5df9992875c71e0507877d9621743103ab0ad9a70f21fa6",
 		"eyedropper":        "20cac1a510254d59da42efdb0f7da52e1ada97f088c73419bfd81de0b9bd174f",
 		"filebrowser":       "5bed202d327c11ebc392afc75c349ab83a7c6c7a39c6d12ad731bbcd6c7a650c",
 		"filelist":          "9809518e0da58956aa61dac9c6bfae69149c7939786df4037d97f64042692819",
-		"flex":              "4e46fc8071a47f69f58a8054a2db07ed3b81430262a5861a598de92eff9848da",
+		"flex":              "90a57fc33aa00025e40cfefc7c8dc65d521634eee7e01aec1c68efe0bf79b433",
 		"frame":             "879225609273b74c4cfe2d94f47899eec3fe391c53c4eca814de37d109046a7e",
 		"fsmenu":            "c31cd282c0253dd4bfd70f48f2befe7c7c5cdc474076ce95a47de38954ede547",
-		"graphnode":         "33715674d79ac85bed07077eab593cc16f25953e87d59008780244586201c045",
-		"grid":              "461d6685e1250cec137219800bf71b6b897ad00c3eded96f982c7642e4098f07",
+		"graphnode":         "b7c5faed0a5cadbf086ed5673f66a4dc0d91c4ecb1cc2a6d9e4890c6f7ad27f7",
+		"grid":              "678153168338e24c2d2916c1106fdf71259633e8a934c275d133ccfa9c483abe",
 		"gridview":          "bcad7f22b1ebf05c3d4c7a2fddaec01fff777f515477ce86417a567e3601f618",
 		"histogram":         "dc84702a9944259d38b820f32878dba5f25ea1a50babe4b97f01b95edf775e70",
 		"hotkey":            "7aade28df62dd72761cf779855d24a6aa46d2eb48a5672d4217abc05d67a1ae4",
 		"hsvcontrol":        "28648980934f196612f25d081c70a6ec7aac81cad05f3986c77459d82df42e27",
 		"idselector":        "e3b1bbc3e38fb8dc14922b50fcbe738afddc9222ee9d97521de466e857db56a0",
 		"image":             "881598105bbaf75519b045183084f4cc40b1f056e92faaba7dd5ef335b4a1684",
-		"label":             "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
+		"text":              "5cf3198eabafbc86f39299e19be93179385be0235e6fcc22b6ac53c6c59ac8f1",
 		"list":              "1ff73555cb675e66502a9b337d6fb29ff7d366ca3bcec1390294c3cb5defcc99",
 		"logview":           "4b6a87dc57e44f70aeab5c2cba80e2a5e22551a135390a80d3c365342b6c5421",
 		"markdown":          "59ed60d311b6c6bc37ee164cbeb6d4f84cb69291ab7bb019babf7b674f8d1c82",
@@ -192,44 +190,44 @@ func TestDrawTree(t *testing.T) {
 		"menubar":           "b00da1105643a8f86159f34ea6218cc242712a53d1fb4326add1e8d5dad85d69",
 		"menubutton":        "19a91936eab4f3db69e839b28e814d68e2a9edca2507fc7e8551d8f9e2b9c0e9",
 		"meter":             "ced2ab0d4d5611945c6d0771284641e264f277ffcb12685bff75ccd892804a26",
-		"nodeeditor":        "33715674d79ac85bed07077eab593cc16f25953e87d59008780244586201c045",
+		"nodeeditor":        "b7c5faed0a5cadbf086ed5673f66a4dc0d91c4ecb1cc2a6d9e4890c6f7ad27f7",
 		"normal":            "6ba9331a4ac530f45354a800fcfb67596e366640c184e00340beb68947290f29",
 		"number":            "227037288637406801772f5316b9f6a42b4c3f949e649a592cca85bcdc344f1f",
-		"panel":             "eef2d896b7762cfed68745c84ea86c5413b894a9d2729f44c48d4892c7f392d9",
-		"panelbody":         "4eceaab8177df70fc4c31674f4e908c9c6d49144657f7be7363fcaeddee510fc",
+		"panel":             "17f38513a644aba49778553a0825825d590edbf113120741f16134c493c9dd39",
+		"panelbody":         "24a7c72b4fe2f3835ebc5491487f81574a636f720953946ced9c45e4adb330e7",
 		"pathfield":         "0a1daa2f4659ee7c928fa91681cacb105437dc05b0b46e14436211b7f5863e32",
 		"pie":               "dd92bd658968f341b35234af439c2177cb3bc5efc01bc6f8b6ae5a208ff5abcc",
 		"popover":           "4e20d0eb81b1917d595d091011a8ca7fdc20aa521501a6eebc698634c08d66d3",
-		"popoverpanel":      "db3312f5ad1fb5d44597e8cdd63f7b513d6a9c6c109d17824b55edc90cf7a796",
+		"popoverpanel":      "65510e4f3df1d2b141ae34fe0d4dd199be59cf48449bc279b55783c3e9a0be65",
 		"progress":          "ced2ab0d4d5611945c6d0771284641e264f277ffcb12685bff75ccd892804a26",
 		"radio":             "0faffb048c734f3877123c73ad19bfe0bdaa0582bbeaef909c8531b82d954964",
 		"ramp":              "d5ee5f6191dcf74ed3ca481801c6646fa3a82ca1b4dce2735a6b00e60e3a9ad1",
 		"richtext":          "ce3c2a742134c2a33b6a24b4ac1c6f7d5b5ed72506e16ac6c77ff0bd8c6005b7",
-		"row":               "50c8c3bb2661b9e67fc1e744ad3f15e1c0102231a06d9e11cb05eee980312364",
+		"row":               "da0b632fce33681b59102e3723820960332c380554afbb688ff9991a6e9159e6",
 		"screen":            "0d99bd827736b0a05c485250250c0a699bb0278594aec3af2854861e022c87f7",
 		"screenmodal":       "20cac1a510254d59da42efdb0f7da52e1ada97f088c73419bfd81de0b9bd174f",
-		"scroll":            "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
+		"scroll":            "5cf3198eabafbc86f39299e19be93179385be0235e6fcc22b6ac53c6c59ac8f1",
 		"scrollbar":         "3083c37db633c4daca1c2b42662e866a6b1e145f142d9ab15671800557acdb8f",
 		"search":            "4f40349588830410ee88bc930b1cecc0eccc5d56789fb31a511be081a41ba34f",
 		"selectionhandles":  "5901491a37facd1950448d6db48b8e16dabe9406b02cf1bef4e4f04c03bd9b38",
 		"selectionmenu":     "a5a92b42b0309aca4bb397d139ae85d5b3d1e180b7af09671780a763b6d3f734",
 		"separator":         "7f682e34dd07cf22db19dafecbe72f8ad89fbfed1cb69200f7c9524eb0cc4e49",
-		"sidebar":           "abb89891ff3bf094f39ff14557cff35d8e66106118e33e08a58e59e2dea31c2f",
-		"sidetabs":          "649ac0f1128539ca375a9f3b893d0bbe82d847190d11b5175a24679159112235",
+		"sidebar":           "dd5fef98a8ab399971f5978c23b535091614162225609c266bad9cbc638f535f",
+		"sidetabs":          "f65eb96848194032bd06a7ef019a7fd42dae1997123acb77bb786ba61bf6877f",
 		"slider":            "fbcc9f1e6f8aa7fdb14617346f2235b6a309f7aa852ceae673a625e7b969642e",
-		"split":             "40e3d4f830e7603c7d3aa647fc042356baf22b29e9d2bdcfd854b2ab0049e39c",
+		"split":             "db5a3c43e15b1389e494c4e547b9ee9b56c6e3d6abc18d66c9264cae0d266a0f",
 		"swatch":            "8f3b27e0809e7af64586c5a7765bd83f613bd116c6c985490c9e751033e26416",
 		"table":             "ba6a18d54314cdfbb32a1dcfba6a0e729068a466107547d0be0c2dfc5da3b9d6",
-		"tabs":              "5473c9382573eeff97c4fa8f0b130e02f39ed2222dd31f44dd6cfaf5f5009e3f",
-		"text":              "6269eeab8705f083d33265839ee7e9cda2341d1cc938a62d09ea50155a87fd65",
+		"tabs":              "00a5522336f7c80a8e93d686504f13ec1df403ba8f5683a7ded81aec5fd7a57d",
+		"textfield":         "6269eeab8705f083d33265839ee7e9cda2341d1cc938a62d09ea50155a87fd65",
 		"textarea":          "1d46e6455255a7b880d8116918f7b893bba62ea0413457bf797cd0b8551978b8",
 		"timeline":          "1914d07dbf55209501e18f36daaea27423d5267be6aa9afd44a5f9575b3101f4",
 		"toggle":            "94d41d172fe52182ed40a1490f32277ffe657cbd8e5c64a070382ccdcb31c990",
 		"tree":              "7cb9cfa6f8a6f320146ea70fc24cda8d4fd7949b5c201189b58498db889bd475",
-		"vectorfield":       "390266f11817c9486e6dbe716e09a9f68eb31cf4e64d60be9147c6fb38b70637",
+		"vectorfield":       "26d1cd63ca1ce65e23bcd67df2fc2cc6effe12aa8d9997f51da2c850a02e412d",
 		"video":             "881598105bbaf75519b045183084f4cc40b1f056e92faaba7dd5ef335b4a1684",
 		"viewport":          "ba3a4ff050cb99c92a259f20baa9d67771f870267238d064d28c335dc0e4e206",
-		"virtuallist":       "b4941c8c5b6f861c4736089200805f6b728c6b3e25697017e276394fe72bfe12",
+		"virtuallist":       "927460e3f310b416863cbfbe9182d542fdc14324603ef587cf606e8c46322b70",
 
 		"hsvcontrol/Square":     "16ba5cc65d6096e1d81c01b7e39a682494d345c41012893c08b57fffce5490eb",
 		"hsvcontrol/HueStrip":   "bc1210380a63d7c838ddc4c654e2a6155c07c9f69a28dc854b77bed9d21a74ef",
@@ -342,7 +340,7 @@ func TestBase_BaseWidget(t *testing.T) {
 		"scroll":   {"Rows", "SetRows"},
 		"column":   {"Vector", "Key"},
 		"split":    {"Split"},
-		"label":    {"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"},
+		"text":     {"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"},
 		"button":   {"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"},
 		"checkbox": {"SetIcon", "SetMin", "SetText"},
 		"textarea": {"SetMask", "SetPlaceholder", "SetLive", "SetIcon"},
@@ -486,9 +484,9 @@ func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.
 	t.Helper()
 
 	switch name {
-	case "area", "column", "filebrowser", "gridview", "list", "nodeeditor", "reorderable", "split", "tree":
+	case "area", "column", "filebrowser", "gridview", "list", "nodeeditor", "reorderable", "split", "text", "tree":
 		field, _, _ := types.LookupFieldOrMethod(scope.Lookup("Opt").Type(), false, nil, "Tooltip")
-		require.Nil(t, field, "%s.Opt exposes a container tooltip", name)
+		require.Nil(t, field, "%s.Opt exposes a tooltip", name)
 
 		methods = append(methods, "SetTooltip", "TooltipText", "HasHoverOverlay", "HoverOverlay")
 	}
@@ -583,6 +581,10 @@ func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface,
 		typ, ok := obj.(*types.TypeName)
 		if !ok {
 			continue
+		}
+
+		if want == "Text" && typ.Exported() {
+			require.Contains(t, []string{want, "Opt"}, name)
 		}
 
 		if _, ok := typ.Type().Underlying().(*types.Struct); ok &&
@@ -850,7 +852,7 @@ func sampleRoot(w rasm.Widget) rasm.Widget {
 	case *graphnode.GraphNode:
 		return nodeeditor.New(nodeeditor.Opt{}, v)
 	case *frame.Frame:
-		v.Text = "Scene"
+		v.SetText("Scene")
 	case *pie.Pie:
 		v.Anim = 1
 	}
@@ -913,7 +915,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	tb.Helper()
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
@@ -967,7 +969,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 
 func samplePanels() []rasm.Widget {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
-	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
 	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
 
@@ -1004,10 +1006,10 @@ func samplePanels() []rasm.Widget {
 }
 
 func sampleViews() []rasm.Widget {
-	preview := label.New("Preview", label.Opt{Align: rasm.AlignCenter, Padded: true})
+	preview := text.New("Preview", text.Opt{Align: rasm.AlignCenter})
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 
@@ -1033,10 +1035,9 @@ func sampleViews() []rasm.Widget {
 		),
 		tabs.New([]tabs.Tab{{Title: "Scene", Page: content()}}, tabs.Opt{}),
 		taginput.New(items, taginput.Opt{}),
-		text.New("Name", "Cube", text.Opt{}),
+		textfield.New("Name", "Cube", textfield.Opt{}),
 		textarea.New("One\nTwo\nThree", textarea.Opt{}),
 		sampleTimeline(),
-		textline.New("Save"),
 		tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
 		toast.New("Saved", toast.Opt{Duration: -1}),
 		toggle.New("Enabled", true, toggle.Opt{}),
@@ -1045,6 +1046,9 @@ func sampleViews() []rasm.Widget {
 		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
 		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
+			r.Min.X += rd.Pad()
+
+			r.Max.X -= rd.Pad()
 			rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 			rasm.DrawTree(preview, rd)
 		}}),
@@ -1070,7 +1074,7 @@ func sampleBrowser(dir string) rasm.Widget {
 	w.SetSearch("missing-asset")
 
 	for _, child := range w.Kids {
-		if field, ok := child.Widget.(*text.Text); ok {
+		if field, ok := child.Widget.(*textfield.TextField); ok {
 			field.Text = "Assets"
 		}
 	}

@@ -6,18 +6,18 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region tour-scroll
 	rows := column.New(column.Opt{})
-	for _, text := range []string{
+	for _, name := range []string{
 		"Row 1", "Row 2", "Row 3", "Row 4", "Row 5",
 		"Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
 	} {
-		rows.Add(label.New(text, label.Opt{}))
+		rows.Add(text.New(name, text.Opt{}))
 	}
 
 	scroll := scroll.New(rows, scroll.Opt{Rows: new(4.0)})

@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
@@ -108,7 +108,7 @@ func buildTextAreas() (*rasm.Context, *textarea.Textarea, *textarea.Textarea) {
 
 	ctx := rasm.NewContext(root)
 
-	root.Add(label.New("Multi-line textarea (Blender text box look)", label.Opt{}))
+	root.Add(text.New("Multi-line textarea (Blender text box look)", text.Opt{}))
 
 	code := `package main
 
@@ -125,7 +125,7 @@ func main() {
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
 
-	root.Add(label.New("Focused area: four leading spaces selected", label.Opt{}))
+	root.Add(text.New("Focused area: four leading spaces selected", text.Opt{}))
 
 	second := "first line\n    selected text\nlast line"
 	ta2 := textarea.New(second, textarea.Opt{Rows: 4})

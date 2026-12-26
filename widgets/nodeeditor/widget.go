@@ -16,8 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
@@ -867,7 +867,7 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 }
 
 // drawInputField is a node's number field: a number button with the name left.
-func drawInputField(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, name, value string) {
+func drawInputField(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
 	rd.Box(r, rasm.CnrAll, &w)
 	number.Inset(&r)
@@ -1493,7 +1493,7 @@ func drawNodeSockets(
 
 func drawSocketLabel(
 	rd *rasm.Renderer,
-	caption *label.Label,
+	caption *text.Text,
 	input, field bool,
 	so graphnode.Sock,
 	row image.Rectangle,

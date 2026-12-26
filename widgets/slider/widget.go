@@ -13,15 +13,15 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
 	tooltip.Support
-	caption, valueCaption *label.Label
+	caption, valueCaption *text.Text
 	number.Field
 }
 
@@ -29,11 +29,11 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.ControlLabel, &w.NumericRange)
+	rasm.InitBase(w, &w.NumericRange)
 	w.SetTooltip(o.Tooltip)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
-	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.SetRange(0, 1)
 
 	if o.Step == nil && !o.Integer {
@@ -124,7 +124,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	drawSlider(rd, &colors, r, st, w.Corners, factor)
 	number.Inset(&r)
-	label.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
+	text.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.

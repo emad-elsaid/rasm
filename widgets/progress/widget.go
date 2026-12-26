@@ -9,9 +9,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
-	"github.com/emad-elsaid/rasm/widgets/textline"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -19,26 +18,31 @@ import (
 type Progress struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
-	textline.Caption
+	caption *text.Text
 	separator.FactorValue
 }
 
 // New creates a bar whose drawing clamps value to 0..1.
 func New(value float64, o Opt) *Progress {
 	n := &Progress{}
-	rasm.InitBase(n, &n.Caption, &n.FactorValue)
+	rasm.InitBase(n, &n.FactorValue)
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 	n.SetFactor(value)
 
-	if o.Text != "" {
-		n.SetText(o.Text)
-	}
-
 	return n
+}
+
+// DisplayText returns the caption over the bar.
+func (w *Progress) DisplayText() string {
+	return w.caption.Text
+}
+
+// SetText replaces the caption over the bar.
+func (w *Progress) SetText(s string) {
+	w.caption.SetText(s)
 }
 
 // ScalarValue exposes the displayed fraction to accessibility clients.
@@ -73,7 +77,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.Plain(r, w.caption.Text, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo exposes the bar as a progress indicator.

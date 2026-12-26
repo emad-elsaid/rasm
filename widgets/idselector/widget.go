@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
@@ -24,7 +24,7 @@ type IDSelector struct {
 	rasm.Base
 	layout   flex.Layout
 	browse   *dropdown.Dropdown
-	name     *text.Text
+	name     *textfield.TextField
 	fake     *toggle.Toggle
 	icon     icons.Icon
 	onNew    func(string)
@@ -46,7 +46,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		Tooltip: tooltip.Text("Browse data-blocks"), Icons: marks,
 		IconOnly: true,
 	})
-	name := text.New("", value, text.Opt{Tooltip: tooltip.Text("Data-block name")})
+	name := textfield.New("", value, textfield.Opt{Tooltip: tooltip.Text("Data-block name")})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
 		Tooltip: tooltip.Text("Save this data-block even if it has no users"),
 		Icon:    icons.FakeUserOff(),

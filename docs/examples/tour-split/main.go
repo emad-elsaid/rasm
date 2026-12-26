@@ -5,15 +5,15 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region tour-split
-	left := panel.New("Left", panel.Opt{}, label.New("Left pane", label.Opt{}))
-	right := panel.New("Right", panel.Opt{}, label.New("Right pane", label.Opt{}))
+	left := panel.New("Left", panel.Opt{}, text.New("Left pane", text.Opt{}))
+	right := panel.New("Right", panel.Opt{}, text.New("Right pane", text.Opt{}))
 	split := split.New(left, right, split.Opt{Factor: new(0.4)})
 	// #endregion tour-split
 	example.Show("tour-split", 700, 260, split)

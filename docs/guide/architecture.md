@@ -169,9 +169,11 @@ and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods. Embed
 shared components such as `number.NumericRange` and `scroll.VerticalScroll`
 only in widgets that support them. In a custom constructor, pass each embedded component
-by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
-`textline.Caption` stores the text and `label.LeadingIcon` stores the icon.
+by address, for example `rasm.InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)`.
 `InitBase` binds each part to the owning widget for layout and redraw.
+
+Controls such as buttons use a `text.Text` child for the caption.
+Call `DisplayText()` on the control to read its caption and `SetText` to change it.
 
 ```go
 area := textarea.New("Draft", textarea.Opt{Rows: 8})
@@ -199,9 +201,9 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `widgets/text.Editing` and `widgets/text.DrawEdit`. Custom layouts
+Single-line fields use `widgets/textfield.Editing` and `widgets/textfield.DrawEdit`. Custom layouts
 implement `selectionhandles.Editor` and return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
-Record both endpoints with `text.Composition.SetCaret` and `text.Composition.SetAnchor` in window pixels.
+Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
 text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
@@ -230,8 +232,8 @@ configuration omit `Opt`. A split takes two named panes before its options.
 
 ```go
 column.New(column.Opt{Padding: 12},
-    label.New("Name", label.Opt{Bold: true}),
-    text.New("", "Cube", text.Opt{}),
+    text.New("Name", text.Opt{Bold: true}),
+    textfield.New("", "Cube", textfield.Opt{}),
     button.New("Save", button.Opt{OnClick: save}),
 )
 ```
@@ -244,8 +246,8 @@ Import one package per widget, including layout containers and composite editors
 import (
     "github.com/emad-elsaid/rasm/widgets/button"
     "github.com/emad-elsaid/rasm/widgets/column"
-    "github.com/emad-elsaid/rasm/widgets/label"
     "github.com/emad-elsaid/rasm/widgets/text"
+    "github.com/emad-elsaid/rasm/widgets/textfield"
 )
 ```
 

@@ -22,10 +22,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,7 +47,7 @@ func TestPanel_Measure(t *testing.T) {
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
 
-	p.Text = "Header"
+	p.SetText("Header")
 
 	first, second := labelNode("first"), labelNode("second")
 	body.Add(first)
@@ -170,9 +170,11 @@ func TestPanel_Draw(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
-			p := New(s, Opt{})
-			p.Body.Add(labelNode(s + " body"))
-			root.Add(p)
+			body := text.New(s+" body", text.Opt{})
+
+			body.Inset = 1
+			body.SetGeometry(rasm.Geom{Reqh: float32(rasm.Unit())})
+			root.Add(New(s, Opt{}, body))
 		}
 
 		ctx := rasm.NewContext(root)
@@ -455,8 +457,8 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 }
 
-func labelNode(text string) *rasm.Base {
-	return label.New(text, label.Opt{}).BaseWidget()
+func labelNode(s string) *rasm.Base {
+	return text.New(s, text.Opt{}).BaseWidget()
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
@@ -1237,8 +1239,8 @@ func newParent(name string) *rasm.Base {
 
 func TestNew(t *testing.T) {
 	p := New("Title", Opt{Collapsed: true, Pinned: true},
-		label.New("body", label.Opt{}))
-	require.Equal(t, "Title", p.Text)
+		text.New("body", text.Opt{}))
+	require.Equal(t, "Title", p.DisplayText())
 	require.True(t, p.Collapsed)
 	require.True(t, p.Pinned)
 

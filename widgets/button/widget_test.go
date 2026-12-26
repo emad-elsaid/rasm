@@ -75,6 +75,11 @@ func TestButton_Measure(t *testing.T) {
 
 	w, _ = rasm.Natural(empty, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
+	empty.SetLabel("Accessible name")
+	empty.SetText("Save changes")
+	require.Greater(t, rasm.NaturalW(empty, rd), w)
+	require.Equal(t, "Accessible name", empty.LabelValue())
+	require.Equal(t, "Save changes", empty.DisplayText())
 }
 
 func TestButton_Draw(t *testing.T) {
@@ -83,12 +88,13 @@ func TestButton_Draw(t *testing.T) {
 	paint := func(text string) []uint32 {
 		n := New(text, Opt{})
 
-		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		n.SetImageSource("/nonexistent/button.png", rasm.FitContain)
 
 		r := coretest.Frame(rd, 80, 24)
 
-		n.Draw(rd)
+		rasm.Arrange(n, 0, 0, 80, 24, rd)
+		rasm.DrawTree(n, rd)
+		require.Equal(t, text, n.DisplayText())
 
 		return append([]uint32(nil), r.Pixels()...)
 	}

@@ -9,11 +9,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
 	"github.com/emad-elsaid/rasm/widgets/radio"
 	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 )
@@ -32,7 +32,7 @@ func activityPage() rasm.Widget {
 		}
 	}})
 	history := virtuallist.New(10000, func(i int) rasm.Widget {
-		return label.New(fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0]), label.Opt{})
+		return text.New(fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0]), text.Opt{})
 	}, virtuallist.Opt{Height: 180, FollowEnd: true})
 
 	return page("Activity · Sort by a column or select a task to append a log entry.",
@@ -46,10 +46,9 @@ func previewPage() rasm.Widget {
 	amber.SetLabel("Amber")
 	blue.SetValueSilent(1)
 
-	preview := label.New("Software preview", label.Opt{
-		Align:  rasm.AlignCenter,
-		Padded: true,
-		Color:  &rasm.Color{1, 1, 1, 1},
+	preview := text.New("Software preview", text.Opt{
+		Align: rasm.AlignCenter,
+		Color: &rasm.Color{1, 1, 1, 1},
 	})
 
 	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
@@ -59,6 +58,10 @@ func previewPage() rasm.Widget {
 		}
 
 		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint)
+
+		r.Min.X += rd.Pad()
+
+		r.Max.X -= rd.Pad()
 		rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 		rasm.DrawTree(preview, rd)
 	}})

@@ -12,8 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -21,15 +21,14 @@ import (
 type Checkbox struct {
 	rasm.Base
 	tooltip.Support
-	caption label.Label
+	caption text.Text
 	Boolean
-	label.ControlLabel
 }
 
 // New creates an option box.
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
-	rasm.InitBase(n, &n.Scalar, &n.ControlLabel)
+	rasm.InitBase(n, &n.Scalar)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetTooltip(o.Tooltip)
@@ -45,8 +44,8 @@ func New(label string, value bool, o Opt) *Checkbox {
 // Measure reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Measure(rd *rasm.Renderer) (float32, float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
-	if b.Label != "" {
-		w = rd.LayoutUnit() + label.TextWidth(rd, b.Label) + rd.LayoutPad()
+	if b.caption.Text != "" {
+		w = rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
@@ -70,7 +69,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 	// The checkbox already reserved space for the label.
-	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, 0)
+	b.caption.Plain(r, b.caption.Text, w.Text, rasm.AlignLeft, 0)
 }
 
 // WidgetInfo places the checkbox in the shared toggle drag group.
@@ -342,4 +341,14 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 	}
 
 	return changed
+}
+
+// LabelValue returns the control's label.
+func (w *Checkbox) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Checkbox) SetLabel(s string) {
+	w.caption.SetText(s)
 }

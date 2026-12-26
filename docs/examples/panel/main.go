@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,8 +21,8 @@ func main() {
 	root := panel.New(
 		"Appearance",
 		panel.Opt{},
-		label.New("Theme: Dark", label.Opt{}),
-		label.New("Scale: 1.0", label.Opt{}),
+		text.New("Theme: Dark", text.Opt{}),
+		text.New("Scale: 1.0", text.Opt{}),
 	)
 	// #endregion panel
 	example.Show("panel", 380, 200, root)
@@ -33,8 +33,8 @@ func alternate() {
 	root := panel.New(
 		"Appearance",
 		panel.Opt{Icon: icons.Preferences(), Collapsed: true},
-		label.New("Theme: Dark", label.Opt{}),
-		label.New("Scale: 1.0", label.Opt{}),
+		text.New("Theme: Dark", text.Opt{}),
+		text.New("Scale: 1.0", text.Opt{}),
 	)
 	// #endregion panel-alternate
 	example.Show("panel", 380, 200, root)

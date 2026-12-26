@@ -13,16 +13,16 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
 	tabs.Selection
-	caption *label.Label
+	caption *text.Text
 }
 
 // New groups panels by category and selects the initial tab.
@@ -113,7 +113,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
-		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+		n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	}
 
 	n.caption.Fit(rd)
@@ -136,7 +136,7 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]image.Rectangle, []string
 
 	rects := make([]image.Rectangle, len(cats))
 	for i, cat := range cats {
-		tw := int(scalar.FloorF(label.TextWidth(rd, cat) + 0.5))
+		tw := int(scalar.FloorF(text.PlainWidth(rd, cat) + 0.5))
 
 		rects[i] = image.Rectangle{
 			Min: image.Pt(xmax-scalar.IRound(sidebarTabsW(rd, n)), y),

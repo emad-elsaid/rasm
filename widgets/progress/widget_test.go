@@ -13,10 +13,10 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,7 +47,7 @@ func TestNew(t *testing.T) {
 	pr := New(0.6, Opt{Text: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
-	require.Equal(t, "60%", pr.Text)
+	require.Equal(t, "60%", pr.DisplayText())
 
 	sep := separator.New(separator.Opt{Factor: new(2.0), Line: true})
 	require.Equal(t, "separator", sep.Type())
@@ -57,7 +57,7 @@ func TestNew(t *testing.T) {
 	sp := separator.New(separator.Opt{Factor: new(1.0), Opt: rasm.Opt{}})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 
-	tall := column.New(column.Opt{}, label.New("row", label.Opt{}))
+	tall := column.New(column.Opt{}, text.New("row", text.Opt{}))
 	sc := scroll.New(tall, scroll.Opt{Rows: new(4.0)})
 	require.Equal(t, "scroll", sc.Type())
 	require.InDelta(t, 4, sc.HeightUnits, 0)
