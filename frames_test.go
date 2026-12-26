@@ -13,7 +13,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -198,6 +200,83 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 		_, err = ctx.Render(r, 250, 150, true)
 		require.NoError(t, err)
 		require.Equal(t, []int{300, -1, 250}, changes)
+	})
+}
+
+func TestContext_DispatchTouchOverlay(t *testing.T) {
+	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		clicks := 0
+		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		ctx.Root.Add(under)
+
+		layer := button.New("Disabled", button.Opt{OnClick: func() { clicks++ }})
+		layer.SetEnabled(false)
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		y := float32(under.Y + under.H/2)
+		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
+		require.Zero(t, clicks)
+		require.Same(t, &owner.Base, ctx.Focus)
+		require.Same(t, ctx, layer.Ctx())
+		require.Nil(t, ctx.Grab)
+	})
+
+	t.Run("pointer grab follows motion outside", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+
+		var moves []string
+
+		view := viewport.New(viewport.Opt{OnMove: func(e *input.Event) int {
+			require.Equal(t, 320, e.X)
+
+			moves = append(moves, "move")
+
+			return 1
+		}})
+		view.SetEvents(true)
+		rasm.On(view, rasm.Handlers{Motion: func(rasm.Widget, int, int, int) { moves = append(moves, "motion") }})
+
+		owner.overlay = view
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchMove, 320, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 320, 10, 0, 0)
+		require.Equal(t, []string{"move", "motion"}, moves)
+		require.Nil(t, ctx.Grab)
+	})
+
+	t.Run("sweep stays inside the overlay", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		under := checkbox.New("Under", false, checkbox.Opt{})
+		ctx.Root.Add(under)
+
+		first := checkbox.New("First", false, checkbox.Opt{})
+		second := checkbox.New("Second", false, checkbox.Opt{})
+
+		owner.overlay = column.New(column.Opt{}, first, second)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchMove, 10, 50, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 50, 0, 0)
+		require.NotZero(t, first.Value)
+		require.NotZero(t, second.Value)
+		require.Zero(t, under.Value)
 	})
 }
 

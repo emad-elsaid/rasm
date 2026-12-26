@@ -390,6 +390,15 @@ func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAll(x, y)
 }
 
+// GrabHitAt confines drag hit testing to the touch overlay when it owns capture.
+func (ctx *Context) GrabHitAt(x, y int) *Base {
+	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) {
+		return Hit(layer, x, y)
+	}
+
+	return ctx.hitAll(x, y)
+}
+
 // Header returns the fixed widget above the scrolling root, or nil.
 func (ctx *Context) Header() *Base {
 	return ctx.viewport.header
@@ -2420,8 +2429,12 @@ func (ctx *Context) pointerMotion(x, y, mods int) int {
 		mover.PointerMove(&e)
 	}
 
-	if under := ctx.hitAll(x, y); under != ctx.Hover {
-		ctx.setHover(under)
+	if ctx.Grab == g && g.IsWithin(ctx.touch.layer) {
+		nodeEvent(g, EvMotion, mods, &e)
+	}
+
+	if ctx.Grab == g {
+		ctx.setHover(ctx.GrabHitAt(x, y))
 	}
 
 	ctx.updateCursor()
@@ -2472,12 +2485,14 @@ func (ctx *Context) dragGrab(x, y, mods int) int {
 }
 
 func (ctx *Context) grabMotion(x, y, mods int) int {
+	grab := ctx.Grab
 	changed := 0
+
 	if ctx.Dragging {
 		changed = ctx.dragGrab(x+ctx.OffX, y+ctx.OffY, mods)
 	}
 
-	if ctx.Grab == nil {
+	if ctx.Grab != grab {
 		return 1 // The drag handler may have closed the widget.
 	}
 
@@ -2492,7 +2507,11 @@ func (ctx *Context) grabMotion(x, y, mods int) int {
 		changed = 1
 	}
 
-	if under := ctx.hitAll(x, y); under != ctx.Hover {
+	if ctx.Grab != grab {
+		return 1
+	}
+
+	if under := ctx.GrabHitAt(x, y); under != ctx.Hover {
 		ctx.setHover(under)
 
 		changed = 1
@@ -3772,6 +3791,10 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	c.raw = nil
 	c.role = contactIdle
 
+	if t.State == TouchControl {
+		return 0
+	}
+
 	if t.State == TouchIdle && ctx.beginTouchOverlay(c) {
 		t.Lead, t.State, c.role = i, TouchControl, contactLead
 		t.DownX, t.DownY = c.x, c.y
@@ -3792,7 +3815,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	}
 
 	switch t.State {
-	case TouchPinch, TouchSpent, TouchControl:
+	case TouchPinch, TouchSpent:
 		return 0
 	case TouchIdle:
 		return ctx.touchBeginLead(i, at, mods)
@@ -4076,13 +4099,15 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 	}
 
 	target := Hit(layer, scalar.IRound(c.x), scalar.IRound(c.y))
-	if target == nil || !target.Enabled() {
+	if target == nil {
 		ctx.HideTouchOverlay()
 
 		return false
 	}
 
-	ctx.Grab = target
+	if target.Enabled() {
+		ctx.Grab = target
+	}
 
 	return true
 }
@@ -4109,12 +4134,13 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 			}
 		case input.TouchMove:
 			ctx.PointerX, ctx.PointerY = x, y
-			ctx.Dragging = true
-			ctx.dragGrab(x, y, mods|input.Button1)
 
-			if ctx.Grab == target {
-				ctx.setHover(Hit(layer, x, y))
+			if target.Has(CapPointerGrab) {
+				return ctx.pointerMotion(x, y, mods|input.Button1)
 			}
+
+			ctx.Dragging = true
+			ctx.grabMotion(x, y, mods|input.Button1)
 		default:
 			cancelled := phase == input.TouchCancel
 			if cancel, ok := target.Widget.(Canceler); cancelled && ok {

@@ -139,6 +139,24 @@ func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
 }
 
 func TestContext_Touch(t *testing.T) {
+	t.Run("a second finger cannot reach through a captured overlay", func(t *testing.T) {
+		ctx, target := touchOverlayRig(t)
+		under := &contactProbe{}
+		InitBase(under)
+
+		under.Meta.Flags = ClsInteractive
+		ctx.Root.Add(under)
+		Arrange(under, 0, 0, 120, 80, ctx.RD)
+		require.Same(t, &under.Base, ctx.HitAt(10, 10))
+
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(2, input.TouchDown, 30, 20, 0, 0)
+		ctx.Touch(2, input.TouchUp, 30, 20, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+		require.Empty(t, under.ids)
+		require.Equal(t, 1, target.log.release)
+	})
+
 	t.Run("overlay root frees itself on press", func(t *testing.T) {
 		ctx, _ := newTouchRig(t, ClsInteractive)
 		owner := As[*touchTestClass](ctx.Root.Kids[0])
