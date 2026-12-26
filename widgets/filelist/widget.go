@@ -477,7 +477,7 @@ func (w *Filelist) Arrange(rd *rasm.Renderer) {
 func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
@@ -518,7 +518,7 @@ func (n *Filelist) Reveal(i int) {
 		n.Scroll = y + l.itemH - vh
 	}
 
-	n.Scroll = scalar.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = scalar.Clamp(n.Scroll, 0, fbMaxScroll(n, &l))
 	n.Invalidate()
 }
 
@@ -607,7 +607,7 @@ func (w *Filelist) Drag(e *input.Event) int {
 		return 0
 	}
 
-	w.Scroll = scalar.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
+	w.Scroll = scalar.Clamp(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
 	w.Invalidate()
 
@@ -696,7 +696,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 	}
 
 	l := fbListLayout(rasm.RendererOf(w), w)
-	ns := scalar.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
+	ns := scalar.Clamp(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
 
 	if ns == w.Scroll {
 		return 0
@@ -757,7 +757,7 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 func (w *Filelist) SetView(axis, first int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	if axis == 0 {
-		w.Scroll = scalar.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
+		w.Scroll = scalar.Clamp(first*l.itemH, 0, fbMaxScroll(w, &l))
 		w.Invalidate()
 	}
 }
@@ -783,7 +783,7 @@ func (w *Filelist) pressScroller(l *fbLayout, e *input.Event) int {
 	if e.Y < thumb.Min.Y || e.Y >= thumb.Max.Y {
 		t := float32(e.Y-track.Min.Y) / float32(vh) * float32(fbContentH(w, l))
 
-		w.Scroll = scalar.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
+		w.Scroll = scalar.Clamp(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
 	}
 
 	w.DragMode = 1
@@ -1485,7 +1485,7 @@ func (f *Browser) Walk(to, mods int) {
 		return
 	}
 
-	to = scalar.ClampI(to, 0, len(f.vis)-1)
+	to = scalar.Clamp(to, 0, len(f.vis)-1)
 
 	extend := f.Multiple && mods&input.Shift != 0
 

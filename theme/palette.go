@@ -286,7 +286,7 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 
 	switch k.kind {
 	case tkFloat:
-		f := scalar.ClampD(v, 0, 1)
+		f := scalar.Clamp(v, 0, 1)
 
 		if k.field == tnMenuShadowFac {
 			t.MenuShadowFac = float32(f)
@@ -296,7 +296,7 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 
 		return true
 	case tkInt:
-		t.MenuShadowWidth = int(math.Round(scalar.ClampD(v, 0, 200)))
+		t.MenuShadowWidth = int(math.Round(scalar.Clamp(v, 0, 200)))
 
 		return true
 	default:
@@ -307,11 +307,11 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 func setWColNum(w *WCol, k themeKey, v float64) bool {
 	switch k.kind {
 	case tkFloat:
-		w.Roundness = float32(scalar.ClampD(v, 0, 1))
+		w.Roundness = float32(scalar.Clamp(v, 0, 1))
 
 		return true
 	case tkShort:
-		s := int16(math.Round(scalar.ClampD(v, -32768, 32767)))
+		s := int16(math.Round(scalar.Clamp(v, -32768, 32767)))
 		if k.field == wfShadetop {
 			w.Shadetop = s
 		} else {
@@ -324,7 +324,7 @@ func setWColNum(w *WCol, k themeKey, v float64) bool {
 
 		return true
 	case tkBorder:
-		w.BorderExtra = float32(scalar.ClampD(v, 0, 16) - 1)
+		w.BorderExtra = float32(scalar.Clamp(v, 0, 16) - 1)
 
 		return true
 	case tkEmboss:

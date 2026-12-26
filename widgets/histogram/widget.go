@@ -100,7 +100,7 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := range h.n {
-				v := scalar.ClampF(h.bins[i*h.channels+ch], 0, 1)
+				v := scalar.Clamp(h.bins[i*h.channels+ch], 0, 1)
 
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
@@ -129,7 +129,7 @@ func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 		return
 	}
 
-	channels = scalar.ClampI(channels, 1, 3)
+	channels = scalar.Clamp(channels, 1, 3)
 
 	f := make([]float32, len(bins))
 	for i, b := range bins {

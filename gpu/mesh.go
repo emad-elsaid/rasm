@@ -4,6 +4,8 @@ package gpu
 
 import (
 	"math"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Mesh and Mesh32 determine index width independently of the MeshIndex32 flag.
@@ -16,8 +18,8 @@ const (
 // centers at +0.5 like the GPU samplers; out is 0..1 RGBA.
 func texSample(t *Texture, u, v float32, nearest bool) (out [4]float32) {
 	if nearest {
-		x := clampi(int(floorf(u*float32(t.w))), 0, t.w-1)
-		y := clampi(int(floorf(v*float32(t.h))), 0, t.h-1)
+		x := scalar.Clamp(int(floorf(u*float32(t.w))), 0, t.w-1)
+		y := scalar.Clamp(int(floorf(v*float32(t.h))), 0, t.h-1)
 
 		p := t.rgba[(y*t.w+x)*4 : (y*t.w+x)*4+4]
 		for k := range 4 {
@@ -30,8 +32,8 @@ func texSample(t *Texture, u, v float32, nearest bool) (out [4]float32) {
 	fx, fy := u*float32(t.w)-0.5, v*float32(t.h)-0.5
 	flx, fly := floorf(fx), floorf(fy)
 	ax, ay := fx-flx, fy-fly
-	x0, x1 := clampi(int(flx), 0, t.w-1), clampi(int(flx)+1, 0, t.w-1)
-	y0, y1 := clampi(int(fly), 0, t.h-1), clampi(int(fly)+1, 0, t.h-1)
+	x0, x1 := scalar.Clamp(int(flx), 0, t.w-1), scalar.Clamp(int(flx)+1, 0, t.w-1)
+	y0, y1 := scalar.Clamp(int(fly), 0, t.h-1), scalar.Clamp(int(fly)+1, 0, t.h-1)
 
 	r0 := t.rgba[y0*t.w*4:]
 	r1 := t.rgba[y1*t.w*4:]
@@ -76,7 +78,7 @@ func colUnpack(c uint32) [4]float32 {
 
 // meshFx quantizes a vertex coordinate to 1/256 px (D3D subpixel precision).
 func meshFx(v float32) int64 {
-	v = clampf(v, -1e6, 1e6)
+	v = scalar.Clamp(v, -1e6, 1e6)
 
 	return int64(floorf(v*256 + 0.5))
 }

@@ -17,6 +17,13 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func TestClamp(t *testing.T) {
+	require.InDelta(t, -1, Clamp(-4, -1.5, 0, true, false, true), 0)
+	require.InDelta(t, 3, Clamp(6, 0, 2.5, false, true, true), 0)
+	require.InDelta(t, 8, Clamp(8, 0, 1, true, false, false), 0)
+	require.InDelta(t, -8, Clamp(-8, 0, 1, false, true, false), 0)
+}
+
 func TestCalcFloatPrecision(t *testing.T) {
 	require.Equal(t, 2, calcFloatPrecision(2, 0.5))
 	require.Equal(t, 2, calcFloatPrecision(2, 0))

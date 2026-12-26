@@ -409,7 +409,7 @@ func (w *List) StepBy(dir int) {
 	}
 
 	i := ops.Selected()
-	ops.SelectRow(scalar.ClampI(i-dir, 0, count-1))
+	ops.SelectRow(scalar.Clamp(i-dir, 0, count-1))
 
 	if w.SelectionMode() >= 2 { // extended / single: the keyboard moves the selection
 		w.marker.ResetMarks()
@@ -437,7 +437,7 @@ func (w *List) Wheel(e *input.Event) int {
 		return 1
 	}
 
-	ns := scalar.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
+	ns := scalar.Clamp(w.Scroll-e.Delta, 0, w.maxScroll())
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.Invalidate()
@@ -528,7 +528,7 @@ func (w *List) DrawTree(rd *rasm.Renderer) {
 
 	p, rh, sb, count := w.RowPad(), w.RowHeight(), w.BarWidth(), w.model.Count()
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, w.maxScroll())
+	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
 
 	sel := w.model.Selected()
 

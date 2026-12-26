@@ -159,7 +159,7 @@ func bandH(rd *rasm.Renderer) int {
 }
 
 func rampPosAt(n *Ramp, x int) float32 {
-	return scalar.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
+	return scalar.Clamp(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
@@ -346,7 +346,7 @@ func (n *Ramp) SetActivePos(pos float64) {
 		return
 	}
 
-	d.pos[d.active] = scalar.ClampF(float32(pos), 0, 1)
+	d.pos[d.active] = scalar.Clamp(float32(pos), 0, 1)
 
 	n.Invalidate()
 }
@@ -400,7 +400,7 @@ func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d.col = slices.Clone(rgba[:count])
 
 	for i := range d.pos {
-		d.pos[i] = scalar.ClampF(pos[i], 0, 1)
+		d.pos[i] = scalar.Clamp(pos[i], 0, 1)
 	}
 
 	d.active = 0

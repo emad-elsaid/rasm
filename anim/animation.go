@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"time"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Number includes named numeric types such as time.Duration.
@@ -463,7 +465,7 @@ func (a *path[T]) segment(t float64) (int, float64) {
 
 	if a.times == nil {
 		x := t * float64(n)
-		i := min(max(int(x), 0), n-1)
+		i := scalar.Clamp(int(x), 0, n-1)
 
 		return i, x - float64(i)
 	}

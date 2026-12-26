@@ -875,8 +875,8 @@ func nearest(blocks []*Richtext, x, y int) int {
 	best, distance := 0, 0
 
 	for i, b := range blocks {
-		dx := x - scalar.ClampI(x, b.X, b.X+b.W)
-		dy := y - scalar.ClampI(y, b.Y, b.Y+b.H)
+		dx := x - scalar.Clamp(x, b.X, b.X+b.W)
+		dy := y - scalar.Clamp(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
 
 		if i == 0 || d < distance {

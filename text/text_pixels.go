@@ -2,9 +2,7 @@
 
 package text
 
-func clampByte(v int) byte {
-	return byte(max(0, min(255, v)))
-}
+import "github.com/emad-elsaid/rasm/internal/scalar"
 
 // Mode selects paragraph rendering or can be ORed into font flags as an int.
 type Mode uint
@@ -88,5 +86,5 @@ func lcdSample(row []byte, i int) byte {
 		}
 	}
 
-	return clampByte((v + 6) / 12)
+	return scalar.ClampByte((v + 6) / 12)
 }

@@ -343,12 +343,12 @@ func (w *Gridview) Wheel(e *input.Event) int {
 			dir = 1
 		}
 
-		w.SetValue(float64(scalar.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
+		w.SetValue(float64(scalar.Clamp(int(w.Value)-dir, 0, len(w.Items)-1)))
 
 		return 1
 	}
 
-	ns := scalar.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+	ns := scalar.Clamp(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.Invalidate()
@@ -375,12 +375,12 @@ func (w *Gridview) Key(e *input.Event) int {
 	}
 
 	if move != 0 && len(w.Items) != 0 {
-		w.SetValue(float64(scalar.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
+		w.SetValue(float64(scalar.Clamp(int(w.Value)+move, 0, len(w.Items)-1)))
 
 		r := int(w.Value) / gridCols(w)
 		vis := gridVisibleRows(w)
 
-		w.Scroll = min(max(w.Scroll, r-vis+1), r)
+		w.Scroll = scalar.Clamp(w.Scroll, r-vis+1, r)
 
 		return 1
 	}
@@ -394,7 +394,7 @@ func (w *Gridview) Key(e *input.Event) int {
 
 // Arrange reserves captions for visible tiles including the partial row.
 func (grid *Gridview) Arrange(rd *rasm.Renderer) {
-	grid.Scroll = scalar.ClampI(grid.Scroll, 0, max(0, gridContentRows(grid)-gridVisibleRows(grid)))
+	grid.Scroll = scalar.Clamp(grid.Scroll, 0, max(0, gridContentRows(grid)-gridVisibleRows(grid)))
 
 	count := (gridVisibleRows(grid) + 1) * gridCols(grid)
 
@@ -477,7 +477,7 @@ func (w *Gridview) Leave() int {
 
 // StepBy moves toward earlier items for positive steps and clamps at the ends.
 func (w *Gridview) StepBy(dir int) {
-	w.SetValue(float64(scalar.ClampI(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
+	w.SetValue(float64(scalar.Clamp(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
 }
 
 // Activate emits an activation event with the current tile index.

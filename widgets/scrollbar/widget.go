@@ -104,7 +104,7 @@ func (n *Scrollbar) Press(e *input.Event) int {
 	if pos < lo || pos >= hi {
 		span := n.Factor - n.Value
 
-		n.DragStart = scalar.ClampD(float64(pos-base)/float64(length)-span/2, 0, 1-span)
+		n.DragStart = scalar.Clamp(float64(pos-base)/float64(length)-span/2, 0, 1-span)
 		n.moveTo(n.DragStart)
 	}
 
@@ -146,7 +146,7 @@ func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 func (w *Scrollbar) SetFirst(first float64) {
 	w.Stale()
 
-	first = scalar.ClampD(first, 0, 1)
+	first = scalar.Clamp(first, 0, 1)
 	if w.Value != first {
 		w.Value = first
 		w.Invalidate()
@@ -157,7 +157,7 @@ func (w *Scrollbar) SetFirst(first float64) {
 func (w *Scrollbar) SetLast(last float64) {
 	w.Stale()
 
-	last = scalar.ClampD(last, 0, 1)
+	last = scalar.Clamp(last, 0, 1)
 	if w.Factor != last {
 		w.Factor = last
 		w.Invalidate()
@@ -197,7 +197,7 @@ func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
 
-		a = scalar.ClampI(mid-minThumb/2, 0, length-minThumb)
+		a = scalar.Clamp(mid-minThumb/2, 0, length-minThumb)
 		b = a + minThumb
 	}
 
@@ -212,5 +212,5 @@ func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 
 func (n *Scrollbar) moveTo(first float64) {
 	span := n.Factor - n.Value
-	rasm.Emit(n, rasm.EvScroll, nil, 0, scalar.ClampD(first, 0, 1-span))
+	rasm.Emit(n, rasm.EvScroll, nil, 0, scalar.Clamp(first, 0, 1-span))
 }

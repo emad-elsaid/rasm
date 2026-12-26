@@ -45,6 +45,8 @@ func TestExpr_Eval(t *testing.T) {
 		require.InDelta(t, 5, mustEval(t, "lerp(0, 10, 0.5)"), 1e-12)
 		require.InDelta(t, 0.5, mustEval(t, "clamp(0.5)"), 1e-12)
 		require.InDelta(t, 1, mustEval(t, "clamp(2, 0, 1)"), 1e-12)
+		require.InDelta(t, 5, mustEval(t, "clamp(2, 5, 1)"), 1e-12)
+		require.InDelta(t, 1, mustEval(t, "clamp(5, 5, 1)"), 1e-12)
 
 		require.InDelta(t, 1, mustEval(t, "min(3, 1, 2)"), 1e-12)
 		require.InDelta(t, 5, mustEval(t, "max(3, 1, 5, 2)"), 1e-12)

@@ -142,7 +142,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		ch = n.contentHeight(rd)
 	}
 
-	n.Scroll = scalar.ClampI(n.Scroll, 0, n.maxScroll(rd))
+	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 }
 
@@ -172,7 +172,7 @@ func (n *Viewport) Press(e *input.Event) int {
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
 		frac := (float32(e.Y-owner.Y) - size/2) / max(1, float32(owner.H)-size)
-		n.scrollTo(rd, int(scalar.ClampF(frac, 0, 1)*float32(n.maxScroll(rd))))
+		n.scrollTo(rd, int(scalar.Clamp(frac, 0, 1)*float32(n.maxScroll(rd))))
 	}
 
 	n.dragStart = n.Scroll
@@ -285,7 +285,7 @@ func (n *Viewport) thumb(rd *rasm.Renderer) (float32, float32) {
 }
 
 func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {
-	v = scalar.ClampI(v, 0, n.maxScroll(rd))
+	v = scalar.Clamp(v, 0, n.maxScroll(rd))
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}

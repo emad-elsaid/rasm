@@ -1099,7 +1099,7 @@ func (n *Choice) FromText(s string) bool {
 func (n *Choice) StepBy(dir int) {
 	labels := n.Items
 	if len(labels) > 0 {
-		n.SetValue(float64(scalar.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
+		n.SetValue(float64(scalar.Clamp(int(n.Value)-dir, 0, len(labels)-1)))
 	}
 }
 
@@ -1543,7 +1543,7 @@ func (n *Menu) Wheel(e *input.Event) int {
 		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
 
-	next := scalar.ClampI(n.scroll-step, 0, limit)
+	next := scalar.Clamp(n.scroll-step, 0, limit)
 	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
 		n.wheelRem = 0
 	}
@@ -1909,7 +1909,7 @@ func getFuzzyMatchErrors(query, full string) int {
 		}
 
 		// Moving one rune can close at most two edits of the gap to acceptance.
-		windowOffset := min(max((distance-maxAcceptable+1)/2, 1), fullSize-windowEnd)
+		windowOffset := scalar.Clamp((distance-maxAcceptable+1)/2, 1, fullSize-windowEnd)
 
 		windowBegin += windowOffset
 		windowEnd += windowOffset

@@ -97,14 +97,7 @@ func EvalNumber(text string) (float64, bool) {
 
 // Clamp applies active bounds before rounding whole numbers toward the larger integer on ties.
 func Clamp(value, lo, hi float64, hasMin, hasMax, integer bool) float64 {
-	if hasMin && value < lo {
-		value = lo
-	}
-
-	if hasMax && value > hi {
-		value = hi
-	}
-
+	value = scalar.ClampBounds(value, lo, hi, hasMin, hasMax)
 	if integer {
 		return math.Floor(value + 0.5)
 	}
@@ -941,7 +934,7 @@ func (w *Field) updateOrigin(e *input.Event) {
 func (w *Field) startDrag(e *input.Event) {
 	th := max(3, int(0.15*float32(rasm.RendererOf(w.OwnerBase()).Unit())))
 
-	w.dragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
+	w.dragX0 = float64((e.X - e.Dx) + scalar.Clamp(e.Dx, -th, th))
 	w.dragStart = w.Value
 	w.dragMods = e.Mods
 }
@@ -1041,7 +1034,7 @@ func calcFloatPrecision(prec int, value float64) int {
 		scale        = 1e7
 	)
 
-	prec = min(max(prec, 0), maxPrecision)
+	prec = scalar.Clamp(prec, 0, maxPrecision)
 	value = math.Abs(value)
 
 	if !(value < math.Pow10(-prec) && value > 1/scale) {
@@ -1065,7 +1058,7 @@ func calcFloatPrecision(prec int, value float64) int {
 
 	extra := bits.Len((nonzero >> (first + 1)) & 0b111)
 
-	return min(max(prec, first+extra), maxPrecision)
+	return scalar.Clamp(prec, first+extra, maxPrecision)
 }
 
 // ScrubStep returns the value change per pixel for a numeric drag.

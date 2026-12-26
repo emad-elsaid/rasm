@@ -43,24 +43,13 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 
 	r, g, b := colors.HSLToRGB(h, s, l)
 
-	ch[0] = uint8(scalar.ClampF(r*255+0.5, 0, 255))
-	ch[1] = uint8(scalar.ClampF(g*255+0.5, 0, 255))
-	ch[2] = uint8(scalar.ClampF(b*255+0.5, 0, 255))
-}
-
-func colorByte(v int) uint8 {
-	return uint8(min(max(v, 0), 255))
+	ch[0] = uint8(scalar.Clamp(r*255+0.5, 0, 255))
+	ch[1] = uint8(scalar.Clamp(g*255+0.5, 0, 255))
+	ch[2] = uint8(scalar.Clamp(b*255+0.5, 0, 255))
 }
 
 func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8) {
-	for k := range 3 {
-		top[k] = colorByte(int(color[k]) + int(shadetop))
-		down[k] = colorByte(int(color[k]) + int(shadedown))
-	}
-
-	top[3], down[3] = color[3], color[3]
-
-	return top, down
+	return colors.Shade(color, int(shadetop)), colors.Shade(color, int(shadedown))
 }
 
 // WidgetActiveColor adjusts fill, outline and text colors in place for an active widget.

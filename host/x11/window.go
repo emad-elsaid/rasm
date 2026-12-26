@@ -2334,7 +2334,7 @@ func (w *Window) endTransfer(key selectionProperty) {
 }
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = scalar.ClampI(cursor, 0, input.CursorProgress)
+	cursor = scalar.Clamp(cursor, 0, input.CursorProgress)
 
 	w.mu.Lock()
 

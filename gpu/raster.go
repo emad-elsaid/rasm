@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/gpu/internal/software"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 )
 
@@ -58,34 +59,6 @@ type paint struct {
 	a   int    // 0..256
 }
 
-func clampByte(v int) byte {
-	if v < 0 {
-		return 0
-	}
-
-	if v > 255 {
-		return 255
-	}
-
-	return byte(v)
-}
-
-func clampi(v, lo, hi int) int {
-	return min(max(v, lo), hi)
-}
-
-func clampf(v, lo, hi float32) float32 {
-	if v < lo {
-		return lo
-	}
-
-	if v > hi {
-		return hi
-	}
-
-	return v
-}
-
 func absf(a float32) float32 {
 	return float32(math.Abs(float64(a)))
 }
@@ -107,16 +80,16 @@ func expf(a float32) float32 {
 }
 
 func packedRGB(r, g, b float32) uint32 {
-	return uint32(clampf(r, 0, 1)*255+0.5)<<16 |
-		uint32(clampf(g, 0, 1)*255+0.5)<<8 |
-		uint32(clampf(b, 0, 1)*255+0.5)
+	return uint32(scalar.Clamp(r, 0, 1)*255+0.5)<<16 |
+		uint32(scalar.Clamp(g, 0, 1)*255+0.5)<<8 |
+		uint32(scalar.Clamp(b, 0, 1)*255+0.5)
 }
 
 // paintFrom packs a float color for alpha mode: 0xFF000000 when kept.
 func paintFrom(alpha uint32, c [4]float32) paint {
 	return paint{
 		rgb: packedRGB(c[0], c[1], c[2]) | alpha,
-		a:   int(clampf(c[3], 0, 1)*256 + 0.5),
+		a:   int(scalar.Clamp(c[3], 0, 1)*256 + 0.5),
 	}
 }
 
@@ -319,10 +292,10 @@ func (r *Raster) SetClip(x, y, w, h int) {
 	if w <= 0 || h <= 0 {
 		r.resetClip()
 	} else {
-		r.cx0 = clampi(x, 0, r.w)
-		r.cy0 = clampi(y, 0, r.h)
-		r.cx1 = clampi(addSat(x, w), 0, r.w)
-		r.cy1 = clampi(addSat(y, h), 0, r.h)
+		r.cx0 = scalar.Clamp(x, 0, r.w)
+		r.cy0 = scalar.Clamp(y, 0, r.h)
+		r.cx1 = scalar.Clamp(addSat(x, w), 0, r.w)
+		r.cy1 = scalar.Clamp(addSat(y, h), 0, r.h)
 	}
 
 	if r.sink != nil {
@@ -341,10 +314,10 @@ func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 
 	dst := *r
 
-	dst.cx0 = clampi(max(x0, r.cx0), 0, r.w)
-	dst.cy0 = clampi(max(y0, r.cy0), 0, r.h)
-	dst.cx1 = clampi(min(x1, r.cx1), dst.cx0, r.w)
-	dst.cy1 = clampi(min(y1, r.cy1), dst.cy0, r.h)
+	dst.cx0 = scalar.Clamp(max(x0, r.cx0), 0, r.w)
+	dst.cy0 = scalar.Clamp(max(y0, r.cy0), 0, r.h)
+	dst.cx1 = scalar.Clamp(min(x1, r.cx1), dst.cx0, r.w)
+	dst.cy1 = scalar.Clamp(min(y1, r.cy1), dst.cy0, r.h)
 
 	return dst
 }
@@ -362,8 +335,8 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) error {
 		rx, ry, rw, rh = 0, 0, r.w, r.h
 	}
 
-	x0, y0 := clampi(rx, 0, r.w), clampi(ry, 0, r.h)
-	x1, y1 := clampi(addSat(rx, rw), 0, r.w), clampi(addSat(ry, rh), 0, r.h)
+	x0, y0 := scalar.Clamp(rx, 0, r.w), scalar.Clamp(ry, 0, r.h)
+	x1, y1 := scalar.Clamp(addSat(rx, rw), 0, r.w), scalar.Clamp(addSat(ry, rh), 0, r.h)
 
 	r.damage = r.damage[:0]
 
@@ -471,7 +444,7 @@ func roundEdges(row []uint32, x0, x1, sa, sb int, cx, bx, qy, rad float32, p pai
 			d = sqrtf(mx*mx+my*my) + min(max(qx, qy), 0) - rad
 		}
 
-		putCov(&row[px], p, clampf(0.5-d, 0, 1), keep)
+		putCov(&row[px], p, scalar.Clamp(0.5-d, 0, 1), keep)
 	}
 }
 
@@ -552,8 +525,8 @@ func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner p
 	sa, sb := x1, x1 // interior span of this row, filled directly
 
 	if rowInside {
-		sa = clampi(int(ceilf(x+safe-0.5)), x0, x1)
-		sb = clampi(int(floorf(x+w-safe-0.5))+1, x0, x1)
+		sa = scalar.Clamp(int(ceilf(x+safe-0.5)), x0, x1)
+		sb = scalar.Clamp(int(floorf(x+w-safe-0.5))+1, x0, x1)
 
 		if sb <= sa {
 			sa, sb = x1, x1
@@ -588,7 +561,7 @@ func (b roundedBox) interior(y float32, x0, x1 int) (int, int) {
 		half = b.hw - b.radius + sqrtf(max(0, rad*rad-q*q))
 	}
 
-	return clampi(int(ceilf(b.cx-half)), x0, x1), clampi(int(floorf(b.cx+half)), x0, x1)
+	return scalar.Clamp(int(ceilf(b.cx-half)), x0, x1), scalar.Clamp(int(floorf(b.cx+half)), x0, x1)
 }
 
 type widgetPaint struct {
@@ -606,12 +579,12 @@ func (b roundedBox) drawEdges(row []uint32, x0, x1, sa, sb int, sy, ow float32, 
 
 		sx := float32(px) + 0.5
 		d := b.distance(sx, sy)
-		cov := clampf(0.5-d, 0, 1)
+		cov := scalar.Clamp(0.5-d, 0, 1)
 
 		if inks.hasEmboss && sy > b.cy {
 			// emboss: the same shape shifted 1px down, visible only outside
 			de := b.distance(sx, sy-1)
-			ecov := clampf(0.5-de, 0, 1) - cov
+			ecov := scalar.Clamp(0.5-de, 0, 1) - cov
 
 			if ecov > 0 {
 				putCov(&row[px], inks.emboss, ecov, keep)
@@ -628,7 +601,7 @@ func (b roundedBox) drawEdges(row []uint32, x0, x1, sa, sb int, sy, ow float32, 
 
 		if ow > 0 {
 			// outline band: inside the edge, ow pixels wide
-			innerCov := clampf(0.5-(d+ow), 0, 1)
+			innerCov := scalar.Clamp(0.5-(d+ow), 0, 1)
 			band := cov - innerCov
 
 			if band > 0 {
@@ -664,12 +637,12 @@ func (p paint) over(dst uint32, factor int, keep bool) uint32 {
 func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, keep bool) {
 	pIn, pOut, pEmb := inks.inner, inks.outline, inks.emboss
 	ay := absf(sy - cy)
-	co := clampf(0.5-(ay-hh), 0, 1)
-	ci := min(co, clampf(0.5-(ay-hhi), 0, 1))
+	co := scalar.Clamp(0.5-(ay-hh), 0, 1)
+	ci := min(co, scalar.Clamp(0.5-(ay-hhi), 0, 1))
 	ec := float32(0)
 
 	if inks.hasEmboss && sy > cy {
-		ec = clampf(0.5-(absf(sy-px1-cy)-hh), 0, 1) - co
+		ec = scalar.Clamp(0.5-(absf(sy-px1-cy)-hh), 0, 1) - co
 	}
 
 	band := float32(0)
@@ -737,7 +710,7 @@ func erfApprox(x float32) float32 {
 // Wallace, "Fast Rounded Rectangle Shadows").
 func shadowGauss(px, py, hw, hh, corner, sigma float32) float32 {
 	low, high := py-hh, py+hh
-	start, end := clampf(-3*sigma, low, high), clampf(3*sigma, low, high)
+	start, end := scalar.Clamp(-3*sigma, low, high), scalar.Clamp(3*sigma, low, high)
 	dy, k := (end-start)*0.25, float32(0.70710678)/sigma
 	norm := dy / (2.50662827 * sigma)
 
@@ -1221,14 +1194,14 @@ func (r *Raster) clipBox(fx0, fy0, fx1, fy1 float32) (x0, y0, x1, y1 int, ok boo
 	}
 
 	// Guard against NaN / huge values before converting to int.
-	fx0 = clampf(fx0, -1e6, 1e6)
-	fy0 = clampf(fy0, -1e6, 1e6)
-	fx1 = clampf(fx1, -1e6, 1e6)
-	fy1 = clampf(fy1, -1e6, 1e6)
-	x0 = clampi(int(floorf(fx0)), r.cx0, r.cx1)
-	y0 = clampi(int(floorf(fy0)), r.cy0, r.cy1)
-	x1 = clampi(int(ceilf(fx1)), r.cx0, r.cx1)
-	y1 = clampi(int(ceilf(fy1)), r.cy0, r.cy1)
+	fx0 = scalar.Clamp(fx0, -1e6, 1e6)
+	fy0 = scalar.Clamp(fy0, -1e6, 1e6)
+	fx1 = scalar.Clamp(fx1, -1e6, 1e6)
+	fy1 = scalar.Clamp(fy1, -1e6, 1e6)
+	x0 = scalar.Clamp(int(floorf(fx0)), r.cx0, r.cx1)
+	y0 = scalar.Clamp(int(floorf(fy0)), r.cy0, r.cy1)
+	x1 = scalar.Clamp(int(ceilf(fx1)), r.cx0, r.cx1)
+	y1 = scalar.Clamp(int(ceilf(fy1)), r.cy0, r.cy1)
 
 	return x0, y0, x1, y1, x1 > x0 && y1 > y0
 }
@@ -1274,8 +1247,8 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 	}
 
 	fx0, fx1, fy0, fy1 := x, x+w, y, y+h
-	ix0 := clampi(int(ceilf(fx0)), x0, x1)
-	ix1 := clampi(int(floorf(fx1)), ix0, x1)
+	ix0 := scalar.Clamp(int(ceilf(fx0)), x0, x1)
+	ix1 := scalar.Clamp(int(floorf(fx1)), ix0, x1)
 
 	for py := y0; py < y1; py++ {
 		cy := min(fy1, float32(py)+1) - max(fy0, float32(py))
@@ -1349,8 +1322,8 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 
 		sa, sb := x1, x0 // solid span [sa, sb)
 		if ih >= 0 {
-			sa = clampi(int(ceilf(cx-ih-0.5)), x0, x1)
-			sb = clampi(int(floorf(cx+ih-0.5))+1, x0, x1)
+			sa = scalar.Clamp(int(ceilf(cx-ih-0.5)), x0, x1)
+			sb = scalar.Clamp(int(floorf(cx+ih-0.5))+1, x0, x1)
 
 			if sb > sa {
 				p.span(row, sa, sb, p.a, keep)
@@ -1406,9 +1379,9 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 			var cov float32
 
 			if lineWidth > 0 {
-				cov = clampf(halfLW-absf(dist-radius)+0.5, 0, 1)
+				cov = scalar.Clamp(halfLW-absf(dist-radius)+0.5, 0, 1)
 			} else {
-				cov = clampf(radius-dist+0.5, 0, 1)
+				cov = scalar.Clamp(radius-dist+0.5, 0, 1)
 			}
 
 			putCov(&row[px], p, cov, keep)
@@ -1470,10 +1443,10 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 
 		for px := left; px < right; px++ {
 			wx := float32(px) + 0.5 - ax
-			t := clampf((wx*vx+wy*vy)/len2, 0, 1)
+			t := scalar.Clamp((wx*vx+wy*vy)/len2, 0, 1)
 			ex, ey := wx-vx*t, wy-vy*t
 			d := sqrtf(ex*ex+ey*ey) - hw
-			putCov(&row[px], p, clampf(0.5-d, 0, 1), keep)
+			putCov(&row[px], p, scalar.Clamp(0.5-d, 0, 1), keep)
 		}
 	}
 }
@@ -1498,7 +1471,7 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 	}
 
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, min(hw, hh))
+	rad := scalar.Clamp(radius, 0, min(hw, hh))
 	cx, cy := x+hw, y+hh
 	ow := float32(0)
 
@@ -1543,7 +1516,7 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 		sy := float32(py) + 0.5
 
 		if gradient {
-			t := clampf((sy-y)/h, 0, 1)
+			t := scalar.Clamp((sy-y)/h, 0, 1)
 
 			inks.inner = paintFrom(keepAlpha(keep), lerp4(*top, *bot, t))
 		}
@@ -1561,9 +1534,9 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 
 	px1 := p.pixelSize()
 	hw, hh, cx, cy := w*0.5, h*0.5, x+w*0.5, y+h*0.5
-	rad := clampf(p.Rad, 0, min(hw, hh))
+	rad := scalar.Clamp(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
-	radi := clampf(p.Radi, 0, max(0, min(hwi, hhi)))
+	radi := scalar.Clamp(p.Radi, 0, max(0, min(hwi, hhi)))
 
 	inks := p.paints(keep)
 	if !inks.hasInner && !inks.hasOutline && !inks.hasEmboss {
@@ -1581,8 +1554,8 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 
 	// columns farther than this from the edges never see a corner
 	cornerw := max(rad, radi) + px1 + 1
-	spanA := clampi(int(ceilf(x+cornerw-0.5)), x0, x1)
-	spanB := clampi(int(floorf(x+w-cornerw-0.5))+1, spanA, x1)
+	spanA := scalar.Clamp(int(ceilf(x+cornerw-0.5)), x0, x1)
+	spanB := scalar.Clamp(int(floorf(x+w-cornerw-0.5))+1, spanA, x1)
 
 	exact := p.AlphaChecker || (gradient && p.ShadeHorizontal)
 	if exact {
@@ -1594,7 +1567,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 		sy := float32(py) + 0.5
 
 		if gradient && !p.ShadeHorizontal {
-			t := clampf((sy-(y+px1))/max(1, h-2*px1), 0, 1)
+			t := scalar.Clamp((sy-(y+px1))/max(1, h-2*px1), 0, 1)
 
 			inks.inner = p.shade(t, keep)
 		}
@@ -1662,9 +1635,9 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 			var cov float32
 
 			if lineWidth > 0 {
-				cov = clampf(halfLW-absf(d)+0.5, 0, 1)
+				cov = scalar.Clamp(halfLW-absf(d)+0.5, 0, 1)
 			} else {
-				cov = clampf(0.5-d, 0, 1)
+				cov = scalar.Clamp(0.5-d, 0, 1)
 			}
 
 			putCov(&row[px], p, cov, keep)
@@ -1692,10 +1665,10 @@ func (r *Raster) shadowKeep(shape [4]float32, rad float32, box [4]float32,
 	}
 
 	hw, hh := w*0.5, h*0.5
-	caster := roundedBox{x + hw, y + hh, hw, hh, clampf(rad, 0, min(hw, hh)), CornerAll}
+	caster := roundedBox{x + hw, y + hh, hw, hh, scalar.Clamp(rad, 0, min(hw, hh)), CornerAll}
 
 	bhw, bhh := max(box[2], 0)*0.5, max(box[3], 0)*0.5
-	occluder := roundedBox{box[0] + bhw, box[1] + bhh, bhw, bhh, clampf(brad, 0, min(bhw, bhh)), CornerAll}
+	occluder := roundedBox{box[0] + bhw, box[1] + bhh, bhw, bhh, scalar.Clamp(brad, 0, min(bhw, bhh)), CornerAll}
 
 	p := paintFrom(keepAlpha(keep), rgba)
 
@@ -1719,7 +1692,7 @@ func (r *Raster) shadowKeep(shape [4]float32, rad float32, box [4]float32,
 			}
 
 			t := caster.shadowCoverage(sx, sy, size, gauss)
-			putCov(&row[px], p, t*gain*clampf(0.5+dbox, 0, 1), keep)
+			putCov(&row[px], p, t*gain*scalar.Clamp(0.5+dbox, 0, 1), keep)
 		}
 	}
 }
@@ -1727,13 +1700,13 @@ func (r *Raster) shadowKeep(shape [4]float32, rad float32, box [4]float32,
 func (b roundedBox) shadowCoverage(x, y, size float32, gauss bool) float32 {
 	if gauss {
 		if size < 0.25 {
-			return clampf(0.5-b.distance(x, y), 0, 1)
+			return scalar.Clamp(0.5-b.distance(x, y), 0, 1)
 		}
 
 		return shadowGauss(x-b.cx, y-b.cy, b.hw, b.hh, b.radius, size)
 	}
 
-	t := 1 - clampf(b.distance(x, y)/size, 0, 1)
+	t := 1 - scalar.Clamp(b.distance(x, y)/size, 0, 1)
 
 	return t * t * (3 - 2*t)
 }
@@ -1988,7 +1961,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 			continue
 		}
 
-		v := clampf((float32(py)+0.5-y)/h, 0, 1)
+		v := scalar.Clamp((float32(py)+0.5-y)/h, 0, 1)
 
 		var left, right [4]float32
 
@@ -2006,7 +1979,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 
 		if left[3] == 1 && right[3] == 1 {
 			for px := x0; px < x1; px++ {
-				u := clampf((float32(px)+0.5-x)/w, 0, 1)
+				u := scalar.Clamp((float32(px)+0.5-x)/w, 0, 1)
 
 				row[px] = keepAlpha(keep) | packedRGB(
 					left[0]+(right[0]-left[0])*u,
@@ -2019,7 +1992,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 		}
 
 		for px := x0; px < x1; px++ {
-			u := clampf((float32(px)+0.5-x)/w, 0, 1)
+			u := scalar.Clamp((float32(px)+0.5-x)/w, 0, 1)
 
 			var c [4]float32
 
@@ -2083,17 +2056,17 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	sw, sh := float32(img.W), float32(img.H)
 
 	if src != nil {
-		sx = clampf(src[0], 0, float32(img.W))
-		sy = clampf(src[1], 0, float32(img.H))
-		sw = clampf(src[2], 0, float32(img.W)-sx)
-		sh = clampf(src[3], 0, float32(img.H)-sy)
+		sx = scalar.Clamp(src[0], 0, float32(img.W))
+		sy = scalar.Clamp(src[1], 0, float32(img.H))
+		sw = scalar.Clamp(src[2], 0, float32(img.W)-sx)
+		sh = scalar.Clamp(src[3], 0, float32(img.H)-sy)
 
 		if !(sw > 0) || !(sh > 0) {
 			return
 		}
 	}
 
-	alpha = clampf(alpha, 0, 1)
+	alpha = scalar.Clamp(alpha, 0, 1)
 
 	ga := uint32(alpha*256 + 0.5)
 	nearest := flags&ImageNearest != 0
@@ -2157,7 +2130,7 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 			fy = uint32((v - float32(ty)) * 256)
 		}
 
-		ta, tb := clampi(ty, iy0, iy1), clampi(ty+1, iy0, iy1)
+		ta, tb := scalar.Clamp(ty, iy0, iy1), scalar.Clamp(ty+1, iy0, iy1)
 		ra := img.PX[ta*img.W : ta*img.W+img.W]
 		rb := img.PX[tb*img.W : tb*img.W+img.W]
 
@@ -2172,10 +2145,10 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 			var c uint32
 
 			if nearest {
-				c = ra[clampi(tx, ix0, ix1)]
+				c = ra[scalar.Clamp(tx, ix0, ix1)]
 			} else {
 				fx := uint32((u - float32(tx)) * 256)
-				xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
+				xa, xb := scalar.Clamp(tx, ix0, ix1), scalar.Clamp(tx+1, ix0, ix1)
 
 				c = bilerp(ra[xa], ra[xb], rb[xa], rb[xb], fx, fy)
 				if pixels != nil {
@@ -2254,10 +2227,10 @@ func (r *Raster) scaleNV12(img *Pixmap, k *[5]int, m imageMapping, ga uint32, ne
 		}
 
 		fcy := int((vc - float32(tc)) * 256)
-		ya := img.NV12[clampi(ty, iy0, iy1)*iw : clampi(ty, iy0, iy1)*iw+iw]
-		yb := img.NV12[clampi(ty+1, iy0, iy1)*iw : clampi(ty+1, iy0, iy1)*iw+iw]
-		caRow := clampi(tc, iy0>>1, iy1>>1) * iw
-		cbRow := clampi(tc+1, iy0>>1, iy1>>1) * iw
+		ya := img.NV12[scalar.Clamp(ty, iy0, iy1)*iw : scalar.Clamp(ty, iy0, iy1)*iw+iw]
+		yb := img.NV12[scalar.Clamp(ty+1, iy0, iy1)*iw : scalar.Clamp(ty+1, iy0, iy1)*iw+iw]
+		caRow := scalar.Clamp(tc, iy0>>1, iy1>>1) * iw
+		cbRow := scalar.Clamp(tc+1, iy0>>1, iy1>>1) * iw
 		ca := img.NV12[uv+caRow : uv+caRow+iw]
 		cb := img.NV12[uv+cbRow : uv+cbRow+iw]
 
@@ -2338,10 +2311,10 @@ func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1
 
 	if clip != nil { // Truncate scissor bounds to whole pixels.
-		fx0 := clampf(clip[0]+ox, -1e6, 1e6)
-		fy0 := clampf(clip[1]+oy, -1e6, 1e6)
-		fx1 := clampf(clip[2]+ox, -1e6, 1e6)
-		fy1 := clampf(clip[3]+oy, -1e6, 1e6)
+		fx0 := scalar.Clamp(clip[0]+ox, -1e6, 1e6)
+		fy0 := scalar.Clamp(clip[1]+oy, -1e6, 1e6)
+		fx1 := scalar.Clamp(clip[2]+ox, -1e6, 1e6)
+		fy1 := scalar.Clamp(clip[3]+oy, -1e6, 1e6)
 
 		cx0 = max(int(fx0), cx0)
 		cy0 = max(int(fy0), cy0)
@@ -2450,7 +2423,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	}
 
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, min(hw, hh))
+	rad := scalar.Clamp(radius, 0, min(hw, hh))
 	ow := float32(0)
 
 	if outline != nil {
@@ -2504,7 +2477,7 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 	gradient := bot != nil && *top != *bot
 	for i, p := range outer {
 		if gradient {
-			t := clampf((p[1]-y)/h, 0, 1)
+			t := scalar.Clamp((p[1]-y)/h, 0, 1)
 
 			cols[i] = lerp4(*top, *bot, t)
 		} else {
@@ -2514,7 +2487,7 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 
 	cc := cols[0]
 	if gradient {
-		cc = lerp4(*top, *bot, clampf((center[1]-y)/h, 0, 1))
+		cc = lerp4(*top, *bot, scalar.Clamp((center[1]-y)/h, 0, 1))
 	}
 
 	b := r.takeBatch()
@@ -2530,9 +2503,9 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 
 	px1 := p.pixelSize()
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(p.Rad, 0, min(hw, hh))
+	rad := scalar.Clamp(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
-	radi := clampf(p.Radi, 0, max(0, min(hwi, hhi)))
+	radi := scalar.Clamp(p.Radi, 0, max(0, min(hwi, hhi)))
 
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
@@ -2635,9 +2608,9 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 			var t float32
 
 			if p.ShadeHorizontal {
-				t = clampf((q[0]-(x+px1))/max(1, w-2*px1), 0, 1)
+				t = scalar.Clamp((q[0]-(x+px1))/max(1, w-2*px1), 0, 1)
 			} else {
-				t = clampf((q[1]-(y+px1))/max(1, h-2*px1), 0, 1)
+				t = scalar.Clamp((q[1]-(y+px1))/max(1, h-2*px1), 0, 1)
 			}
 
 			return lerp4(p.Inner1, p.Inner2, t)
@@ -2927,7 +2900,7 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 		return
 	}
 
-	c[3] = clampf(c[3]*alpha, 0, 1)
+	c[3] = scalar.Clamp(c[3]*alpha, 0, 1)
 	if c[3] <= 0 {
 		return
 	}
@@ -3110,7 +3083,7 @@ func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
 	shape := [4]float32{x, y + size*0.25, w, h}
 	box := [4]float32{x, y, w, h}
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, min(hw, hh))
+	rad := scalar.Clamp(radius, 0, min(hw, hh))
 	cx, cy := x+hw, y+size*0.25+hh
 	reach := size + 1
 	bbox := [4]float32{x - reach, shape[1] - reach, w + 2*reach, h + 2*reach}
@@ -3125,7 +3098,7 @@ func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
 			return 0
 		}
 
-		t := 1 - clampf(d/size, 0, 1)
+		t := 1 - scalar.Clamp(d/size, 0, 1)
 
 		return t * t * (3 - 2*t) * mask
 	})
@@ -3147,7 +3120,7 @@ func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [
 	}
 	hw, hh := shape[2]*0.5, shape[3]*0.5
 	cx, cy := shape[0]+hw, shape[1]+hh
-	rad := clampf(radius, 0, min(hw, hh))
+	rad := scalar.Clamp(radius, 0, min(hw, hh))
 
 	r.streamShadowCells(bbox, rgba, func(px, py float32) float32 {
 		mask, ok := sdBoxMask(px, py, box, boxRadius)
@@ -3156,7 +3129,7 @@ func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [
 		}
 
 		if sigma < 0.25 {
-			return clampf(0.5-sdWidgetBox(px, py, cx, cy, hw, hh, rad, CornerAll), 0, 1) * mask
+			return scalar.Clamp(0.5-sdWidgetBox(px, py, cx, cy, hw, hh, rad, CornerAll), 0, 1) * mask
 		}
 
 		return shadowGauss(px-cx, py-cy, hw, hh, rad, sigma) * mask
@@ -3247,9 +3220,9 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *text.Run, rgba [4]float32, k
 	alpha := uint32(p.a)
 	dx := int(floorf(x+0.5)) - ox
 	dy := int(floorf(y+0.5)) - oy
-	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+mw, r.cx0, r.cx1)
+	x0, x1 := scalar.Clamp(dx, r.cx0, r.cx1), scalar.Clamp(dx+mw, r.cx0, r.cx1)
 
-	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+mh, r.cy0, r.cy1)
+	y0, y1 := scalar.Clamp(dy, r.cy0, r.cy1), scalar.Clamp(dy+mh, r.cy0, r.cy1)
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
 
@@ -3283,7 +3256,7 @@ func (d *disc) sample(dx, dy float32, lighting *sphereLighting) (paint, float32)
 	if d.sphere {
 		nx, ny := dx/d.radius, -dy/d.radius
 		d2 := nx*nx + ny*ny
-		cov := clampf((1-sqrtf(d2))*d.radius+0.5, 0, 1)
+		cov := scalar.Clamp((1-sqrtf(d2))*d.radius+0.5, 0, 1)
 
 		if cov <= 0 {
 			return paint{}, 0
@@ -3293,7 +3266,7 @@ func (d *disc) sample(dx, dy float32, lighting *sphereLighting) (paint, float32)
 	}
 
 	dist := sqrtf(dx*dx + dy*dy)
-	cov := clampf(d.radius-dist+0.5, 0, 1)
+	cov := scalar.Clamp(d.radius-dist+0.5, 0, 1)
 
 	if cov <= 0 {
 		return paint{}, 0

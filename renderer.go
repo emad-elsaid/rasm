@@ -341,7 +341,7 @@ func (rd *Renderer) Shape(rect image.Rectangle, corners int, rad float32, w *the
 
 	p.Corners &^= int(w.SquareCorners)
 	if w.BorderExtra != 0 {
-		width := scalar.ClampF(1+w.BorderExtra, 0, 16)
+		width := scalar.Clamp(1+w.BorderExtra, 0, 16)
 		if width > 0 {
 			p.Pixelsize = rd.Px() * width
 		} else {

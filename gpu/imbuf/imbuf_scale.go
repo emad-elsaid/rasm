@@ -4,7 +4,11 @@
 
 package imbuf
 
-import "math"
+import (
+	"math"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 type boxTaps struct {
 	first []int
@@ -154,10 +158,10 @@ func imbScale(ib *ImBuf, w, h int) *ImBuf {
 }
 
 func imbCrop(ib *ImBuf, x, y, w, h int) *ImBuf {
-	x = clampi(x, 0, ib.X-1)
-	y = clampi(y, 0, ib.Y-1)
-	w = clampi(w, 1, ib.X-x)
-	h = clampi(h, 1, ib.Y-y)
+	x = scalar.Clamp(x, 0, ib.X-1)
+	y = scalar.Clamp(y, 0, ib.Y-1)
+	w = scalar.Clamp(w, 1, ib.X-x)
+	h = scalar.Clamp(h, 1, ib.Y-y)
 
 	if w == ib.X && h == ib.Y {
 		return ib
@@ -313,8 +317,8 @@ func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool)
 		capH = max(1, int(math.Ceil(float64(p.Src[3]))))
 	}
 
-	ow := clampi(int(math.Round(float64(dst[2]))), 1, capW)
-	oh := clampi(int(math.Round(float64(dst[3]))), 1, capH)
+	ow := scalar.Clamp(int(math.Round(float64(dst[2]))), 1, capW)
+	oh := scalar.Clamp(int(math.Round(float64(dst[3]))), 1, capH)
 	fx := float64(ow) / float64(p.Src[2])
 	fy := float64(oh) / float64(p.Src[3])
 
@@ -325,8 +329,8 @@ func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool)
 	}
 
 	p.IW, p.IH, p.Orient = iw, ih, orient
-	p.FW = clampi(int(math.Round(float64(iw)*kx)), 1, ImBufMaxSide)
-	p.FH = clampi(int(math.Round(float64(ih)*ky)), 1, ImBufMaxSide)
+	p.FW = scalar.Clamp(int(math.Round(float64(iw)*kx)), 1, ImBufMaxSide)
+	p.FH = scalar.Clamp(int(math.Round(float64(ih)*ky)), 1, ImBufMaxSide)
 
 	return p, true
 }
@@ -347,8 +351,8 @@ func WholeFit(info ImageInfo, want ImageFit) (ImageFit, bool) {
 		sy := float64(dst[3]) / float64(src[3])
 
 		return ImageFit{
-			Fit: FitFill, BoxW: clampi(int(math.Round(float64(info.Width)*sx)), 1, ImBufMaxSide),
-			BoxH: clampi(int(math.Round(float64(info.Height)*sy)), 1, ImBufMaxSide),
+			Fit: FitFill, BoxW: scalar.Clamp(int(math.Round(float64(info.Width)*sx)), 1, ImBufMaxSide),
+			BoxH: scalar.Clamp(int(math.Round(float64(info.Height)*sy)), 1, ImBufMaxSide),
 			PosX: 0.5, PosY: 0.5, Frame: want.Frame,
 		}, true
 	}
@@ -393,8 +397,4 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	ib.Crop[3] = float32(math.Min(ch, float64(ib.Y)-float64(ib.Crop[1])))
 
 	return ib
-}
-
-func clampi(v, lo, hi int) int {
-	return min(max(v, lo), hi)
 }

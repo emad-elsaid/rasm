@@ -98,7 +98,7 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 		value = 0
 	}
 
-	value = scalar.ClampF(value, 0, 1)
+	value = scalar.Clamp(value, 0, 1)
 
 	return win.SetProgress(state, value)
 }

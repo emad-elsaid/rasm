@@ -199,7 +199,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	percent := strconv.Itoa(int(scalar.ClampF(value, 0, 1)*100+0.5)) + "%"
+	percent := strconv.Itoa(int(scalar.Clamp(value, 0, 1)*100+0.5)) + "%"
 
 	var badge objc.ID
 

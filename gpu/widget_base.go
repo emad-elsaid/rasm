@@ -4,6 +4,7 @@ package gpu
 
 import (
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // WidgetBase describes a widget in screen coordinates with y increasing downward.
@@ -34,7 +35,7 @@ func (p *WidgetBase) paintInterior(dst *uint32, sx, sy, px1, ci float32, pIn pai
 	pi := pIn
 
 	if gradient && p.ShadeHorizontal {
-		t := clampf((sx-(x+px1))/max(1, w-2*px1), 0, 1)
+		t := scalar.Clamp((sx-(x+px1))/max(1, w-2*px1), 0, 1)
 
 		pi = p.shade(t, keep)
 	}
@@ -60,11 +61,11 @@ func (p *WidgetBase) baseEdges(
 
 		sx := float32(px) + 0.5
 		d := outer.distance(sx, sy)
-		co := clampf(0.5-d, 0, 1)
+		co := scalar.Clamp(0.5-d, 0, 1)
 
 		if inks.hasEmboss && sy > outer.cy {
 			de := outer.distance(sx, sy-px1)
-			ec := clampf(0.5-de, 0, 1) - co
+			ec := scalar.Clamp(0.5-de, 0, 1) - co
 
 			if ec > 0 {
 				putCov(&row[px], inks.emboss, ec, keep)
@@ -76,7 +77,7 @@ func (p *WidgetBase) baseEdges(
 		}
 
 		di := inner.distance(sx, sy)
-		ci := min(co, clampf(0.5-di, 0, 1))
+		ci := min(co, scalar.Clamp(0.5-di, 0, 1))
 
 		if inks.hasInner && ci > 0 {
 			p.paintInterior(&row[px], sx, sy, px1, ci, inks.inner, gradient, keep)

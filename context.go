@@ -1373,15 +1373,15 @@ func (ctx *Context) ScrollerRects(area image.Rectangle, scroll, contentH, alpha 
 		return track, image.Rectangle{}
 	}
 
-	scroll = scalar.ClampI(scroll, 0, contentH)
+	scroll = scalar.Clamp(scroll, 0, contentH)
 
 	thumbMin := 30 * ctx.Scale()
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 
 	if t1-t0 < thumbMin {
-		t1 = scalar.ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
-		t0 = scalar.ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
+		t1 = scalar.Clamp(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
+		t0 = scalar.Clamp(t0, float32(top), float32(top+viewH)-thumbMin)
 	}
 
 	return track, Pixels(track.Min.X, int(t0), sw, int(t1-t0))
@@ -1459,7 +1459,7 @@ func (ctx *Context) SetScale(scale float32) {
 		return
 	}
 
-	ctx.style.scale = scalar.ClampF(scale, 0.5, 4)
+	ctx.style.scale = scalar.Clamp(scale, 0.5, 4)
 	ctx.MeasureReset()
 }
 
@@ -1531,7 +1531,7 @@ func (ctx *Context) TextMode() text.Mode {
 
 // SetFontSize overrides the theme's font size, clamped to [6, 48] points.
 func (ctx *Context) SetFontSize(points float32) {
-	ctx.style.fontPoints = scalar.ClampF(points, 6, 48)
+	ctx.style.fontPoints = scalar.Clamp(points, 6, 48)
 	ctx.MeasureReset()
 }
 
@@ -1857,7 +1857,7 @@ func (ctx *Context) animStep() {
 		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.animStart[i])
 
 		if duration := n.Meta.AnimTime; duration > 0 {
-			fac = scalar.ClampF(float32(now-ctx.animStart[i])/float32(duration), 0, 1)
+			fac = scalar.Clamp(float32(now-ctx.animStart[i])/float32(duration), 0, 1)
 		}
 
 		if fac >= 1 || !ctx.AnimationsEnabled() {

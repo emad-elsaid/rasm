@@ -128,7 +128,7 @@ func (w *DiffView) Wheel(e *input.Event) int {
 		return 0
 	}
 
-	next := scalar.ClampI(w.first-e.Delta, 0, w.maxScroll(rasm.RendererOf(w)))
+	next := scalar.Clamp(w.first-e.Delta, 0, w.maxScroll(rasm.RendererOf(w)))
 	if next == w.first {
 		return 0
 	}

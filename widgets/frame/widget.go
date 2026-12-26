@@ -312,7 +312,7 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from int, cavityH float32) float32 
 }
 
 func packAxis(origin, available, size float32, leading bool) (float32, float32, float32) {
-	size = scalar.ClampF(size, 0, available)
+	size = scalar.Clamp(size, 0, available)
 	if leading {
 		return origin, size, origin + size
 	}

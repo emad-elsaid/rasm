@@ -2,6 +2,8 @@
 
 package gpu
 
+import "github.com/emad-elsaid/rasm/internal/scalar"
+
 // PixmapFormat selects the storage of a Pixmap.
 type PixmapFormat int
 
@@ -45,9 +47,9 @@ func yuvArgb(k *[5]int, y, u, v int) uint32 {
 	u -= 128
 	v -= 128
 
-	r := clampByte((c + k[1]*v) >> 16)
-	g := clampByte((c - k[2]*u - k[3]*v) >> 16)
-	b := clampByte((c + k[4]*u) >> 16)
+	r := scalar.ClampByte((c + k[1]*v) >> 16)
+	g := scalar.ClampByte((c - k[2]*u - k[3]*v) >> 16)
+	b := scalar.ClampByte((c + k[4]*u) >> 16)
 
 	return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 }
@@ -219,9 +221,9 @@ func opaqueNV12(row []uint32, img *Pixmap, k *[5]int, x0, x1, ox, yOff, uvOff in
 		for ; n > 0; n-- {
 			l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
 
-			row[px] = uint32(clampByte((l+rv)>>16))<<16 |
-				uint32(clampByte((l+gu)>>16))<<8 |
-				uint32(clampByte((l+bu)>>16)) | keepAlpha(keep)
+			row[px] = uint32(scalar.ClampByte((l+rv)>>16))<<16 |
+				uint32(scalar.ClampByte((l+gu)>>16))<<8 |
+				uint32(scalar.ClampByte((l+bu)>>16)) | keepAlpha(keep)
 			px++
 		}
 	}
@@ -248,9 +250,9 @@ func (s *nv12Scanline) blend(row []uint32, k *[5]int, u, du, ub int64, ga uint32
 		}
 
 		fcx := int((uc >> 8) & 255)
-		xa, xb := clampi(tx, s.ix0, s.ix1), clampi(tx+1, s.ix0, s.ix1)
-		ca0 := clampi(tcx, s.ix0>>1, s.ix1>>1) * 2
-		cb0 := clampi(tcx+1, s.ix0>>1, s.ix1>>1) * 2
+		xa, xb := scalar.Clamp(tx, s.ix0, s.ix1), scalar.Clamp(tx+1, s.ix0, s.ix1)
+		ca0 := scalar.Clamp(tcx, s.ix0>>1, s.ix1>>1) * 2
+		cb0 := scalar.Clamp(tcx+1, s.ix0>>1, s.ix1>>1) * 2
 
 		Y := lerp2(int(s.ya[xa]), int(s.ya[xb]), int(s.yb[xa]), int(s.yb[xb]), fx, s.fy)
 		U := lerp2(int(s.ca[ca0]), int(s.ca[cb0]), int(s.cb[ca0]), int(s.cb[cb0]), fcx, s.fcy)

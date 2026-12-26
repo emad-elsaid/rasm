@@ -3395,7 +3395,7 @@ func (h *hostState) applyCursor(win *Window) {
 
 	win.mu.Lock()
 
-	c := scalar.ClampI(win.cursor, 0, 12)
+	c := scalar.Clamp(win.cursor, 0, 12)
 	win.mu.Unlock()
 
 	if c == input.CursorNone {

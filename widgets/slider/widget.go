@@ -137,7 +137,7 @@ func (w *Slider) dragValue(mx float64, mods int) float64 {
 	}
 
 	x, start := w.DragOrigin()
-	f := scalar.ClampD((mx-x)*fac/width+float64(w.fraction(start)), 0, 1)
+	f := scalar.Clamp((mx-x)*fac/width+float64(w.fraction(start)), 0, 1)
 	t := w.Vmin + f*(w.Vmax-w.Vmin)
 
 	if w.Integer {
@@ -186,7 +186,7 @@ func drawSlider(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, c
 func drawFill(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int, factor, rad float32) {
 	factorDiscard := float32(1)
 
-	factor = scalar.ClampF(factor, 0, 1)
+	factor = scalar.Clamp(factor, 0, 1)
 
 	width := float32(rect.Dx())
 	factorUI := factor * width

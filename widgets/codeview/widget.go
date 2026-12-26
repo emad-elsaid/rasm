@@ -276,8 +276,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 func (w *Codeview) clamp(rd *rasm.Renderer) {
 	height := len(w.lines)*int(rd.LineHeight()) + rd.Unit()
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, max(0, height-w.H))
-	w.ScrollX = scalar.ClampI(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, height-w.H))
+	w.ScrollX = scalar.Clamp(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
 }
 
 func (w *Codeview) measureLines(rd *rasm.Renderer) {

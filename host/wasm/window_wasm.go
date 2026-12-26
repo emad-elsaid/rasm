@@ -1317,7 +1317,7 @@ func (w *Window) scratchJS(n int) js.Value {
 
 // applyCursor is the pointer shape, as the CSS cursor.
 func (w *Window) applyCursor(cursor int) {
-	cursor = scalar.ClampI(cursor, 0, input.CursorProgress)
+	cursor = scalar.Clamp(cursor, 0, input.CursorProgress)
 	w.canvas.Get("style").Set("cursor", canvasCursor(cursor))
 }
 

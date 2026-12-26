@@ -63,16 +63,16 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | Package | Domain | Imports allowed |
 | --- | --- | --- |
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
-| `internal/scalar` | Rounding, clamping and boolean conversions. | no module package |
+| `internal/scalar` | Generic range clamping, rounding and boolean conversions. | no module package |
 | `internal/scope` | Rec. 709 sampling and density plots for waveform monitors and vectorscopes. | rasm, gpu |
-| `internal/expr` | Expression parsing and evaluation for numeric inputs. | no module package |
+| `internal/expr` | Expression parsing and evaluation for numeric inputs. | internal/scalar |
 | `internal/scrollphysics` | Touch velocity estimation and single-axis spline flings. | no module package |
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
-| `text` | Font registration, discovery, shaping, layout, glyph rasterization, bounded caches, editing and Unicode navigation. | input |
-| `gpu` | Raster drawing, text compositing and the Sink primitive stream. Attaching a sink releases the CPU frame. | text, gpu/internal/software, gpu/internal/egl, internal/colorfield |
+| `text` | Font registration, discovery, shaping, layout, glyph rasterization, bounded caches, editing and Unicode navigation. | input, internal/scalar |
+| `gpu` | Raster drawing, text compositing and the Sink primitive stream. Attaching a sink releases the CPU frame. | text, gpu/internal/software, gpu/internal/egl, internal/colorfield, internal/scalar |
 | `gpu/internal/egl` | EGL can return the same process-wide display handle to shaders and GL backends. Only its last user may terminate it. | none |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
-| `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu only |
+| `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu, internal/scalar |
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
@@ -82,7 +82,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
-| `anim` | Numeric setters, keyframes, easing, splines, physics and playback clocks. | Standard library only |
+| `anim` | Numeric setters, keyframes, easing, splines, physics and playback clocks. | internal/scalar |
 | `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | internal/colorfield, internal/scalar and internal/orderedjson |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm, internal/scalar and internal/desktop |

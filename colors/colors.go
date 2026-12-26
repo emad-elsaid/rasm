@@ -13,7 +13,7 @@ import (
 // Clamp limits each straight-alpha RGBA component to [0, 1].
 func Clamp(c [4]float32) [4]float32 {
 	for i := range c {
-		c[i] = scalar.ClampF(c[i], 0, 1)
+		c[i] = scalar.Clamp(c[i], 0, 1)
 	}
 
 	return c
@@ -47,7 +47,7 @@ func Over(c, back [4]uint8) (out [4]uint8) {
 // Shade adds shade to each RGB channel with clamping and preserves alpha.
 func Shade(c [4]uint8, shade int) (out [4]uint8) {
 	for k := range 3 {
-		out[k] = uint8(min(max(int(c[k])+shade, 0), 255))
+		out[k] = scalar.ClampByte(int(c[k]) + shade)
 	}
 
 	out[3] = c[3]
@@ -94,9 +94,9 @@ func HSLToRGB(h, s, l float32) (r, g, b float32) {
 	ng := 2 - scalar.FAbs(h*6-2)
 	nb := 2 - scalar.FAbs(h*6-4)
 
-	nr = scalar.ClampF(nr, 0, 1)
-	nb = scalar.ClampF(nb, 0, 1)
-	ng = scalar.ClampF(ng, 0, 1)
+	nr = scalar.Clamp(nr, 0, 1)
+	nb = scalar.Clamp(nb, 0, 1)
+	ng = scalar.Clamp(ng, 0, 1)
 
 	chroma := (1 - scalar.FAbs(2*l-1)) * s
 
@@ -126,7 +126,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	}
 
 	if len(s) == 6 {
-		v[3] = byte(scalar.ClampF(alpha, 0, 1)*255 + 0.5)
+		v[3] = byte(scalar.Clamp(alpha, 0, 1)*255 + 0.5)
 	}
 
 	return RGBA(v), true
@@ -145,7 +145,7 @@ func BlendRGB(cp, cpstate *[3]uint8, fac float32) {
 func Blend(c1, c2 [4]uint8, fac float32) [4]uint8 {
 	var r [4]uint8
 
-	faci := int(scalar.ClampF(fac*255+0.5, 0, 255))
+	faci := int(scalar.Clamp(fac*255+0.5, 0, 255))
 
 	facm := 255 - faci
 	for k := range 4 {

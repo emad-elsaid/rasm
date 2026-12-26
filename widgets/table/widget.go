@@ -269,7 +269,7 @@ func (w *Table[T]) refresh() {
 
 	w.Select(selected)
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
 }
 

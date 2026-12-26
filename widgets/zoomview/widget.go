@@ -281,7 +281,7 @@ func (v *ZoomView) Drag(e *input.Event) int {
 
 	r := v.content()
 
-	v.end = v.World(scalar.ClampI(e.X, r.Min.X, r.Max.X-1), scalar.ClampI(e.Y, r.Min.Y, r.Max.Y-1))
+	v.end = v.World(scalar.Clamp(e.X, r.Min.X, r.Max.X-1), scalar.Clamp(e.Y, r.Min.Y, r.Max.Y-1))
 
 	switch v.mode {
 	case idle, pan, vertical, horizontal:

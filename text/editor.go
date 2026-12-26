@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Clipboard exchanges plain text with an editor.
@@ -84,7 +85,7 @@ func (te *Editor) Key(clip Clipboard, rd Metrics, text, ks string, mods int) int
 		if s, pos, ok := te.Undo.Undo(dir); ok {
 			te.Text = s
 			te.Len = len(s)
-			te.Caret = min(max(pos, 0), te.Len)
+			te.Caret = scalar.Clamp(pos, 0, te.Len)
 			te.Anchor = -1
 		}
 
@@ -103,7 +104,7 @@ func (te *Editor) Key(clip Clipboard, rd Metrics, text, ks string, mods int) int
 
 // SelectWord selects the word at the given byte index.
 func (te *Editor) SelectWord(index int) {
-	a, b := StrCursorStepBoundsUTF8(te.Text, min(max(index, 0), te.Len))
+	a, b := StrCursorStepBoundsUTF8(te.Text, scalar.Clamp(index, 0, te.Len))
 	if a == b {
 		te.Anchor, te.Caret = 0, te.Len
 	} else {
@@ -215,7 +216,7 @@ func (te *Editor) moveTo(to int, extend bool) {
 		te.Anchor = -1
 	}
 
-	te.Caret = min(max(to, 0), te.Len)
+	te.Caret = scalar.Clamp(to, 0, te.Len)
 }
 
 func (te *Editor) selectionShortcut(clip Clipboard, ks string) bool {

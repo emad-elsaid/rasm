@@ -278,7 +278,7 @@ func (v *Player) SetRate(rate float64) {
 		return
 	}
 
-	v.rate = scalar.ClampD(rate, 1.0/16.0, 16.0)
+	v.rate = scalar.Clamp(rate, 1.0/16.0, 16.0)
 }
 
 // SetLoop controls whether playback repeats at the end.

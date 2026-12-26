@@ -263,7 +263,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	w.progressState, w.progressValue = state, scalar.ClampF(value, 0, 1)
+	w.progressState, w.progressValue = state, scalar.Clamp(value, 0, 1)
 
 	return !w.taskbarReady || w.applyProgress()
 }

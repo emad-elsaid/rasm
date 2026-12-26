@@ -440,13 +440,11 @@ func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
 
 // premul converts straight RGBA to premultiplied and clamps to 0..1.
 func premul(c [4]float32) [4]float32 {
-	a := clamp01(c[3])
+	for i := range c {
+		c[i] = min(max(c[i], 0), 1)
+	}
 
-	return [4]float32{clamp01(c[0]) * a, clamp01(c[1]) * a, clamp01(c[2]) * a, a}
-}
-
-func clamp01(v float32) float32 {
-	return min(max(v, 0), 1)
+	return [4]float32{c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]}
 }
 
 // PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in

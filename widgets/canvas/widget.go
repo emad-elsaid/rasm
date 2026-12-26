@@ -221,7 +221,7 @@ func citemAssign(c *cItem, item *Item) {
 
 	nf := 0
 	if item.Type == ItemEffect || item.Type == ItemPass {
-		nf = scalar.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
+		nf = scalar.Clamp(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
 
 	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
@@ -487,7 +487,7 @@ func (n *Canvas) PutItem(index int, item *Item) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	index = scalar.ClampI(index, 0, len(d.items))
+	index = scalar.Clamp(index, 0, len(d.items))
 
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
@@ -514,7 +514,7 @@ func (n *Canvas) Truncate(count int) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	count = scalar.ClampI(count, 0, len(d.items))
+	count = scalar.Clamp(count, 0, len(d.items))
 	for i := count; i < len(d.items); i++ {
 		canvasDamage(rd, n, &d.items[i])
 	}
@@ -612,7 +612,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 }
 
 func citemImageAlpha(it *Item) float32 {
-	return 1 - scalar.ClampF(it.Fade, 0, 1)
+	return 1 - scalar.Clamp(it.Fade, 0, 1)
 }
 
 func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32, bool) {

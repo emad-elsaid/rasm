@@ -208,7 +208,7 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 		return
 	}
 
-	x := scalar.ClampI((caret.Min.X+anchor.Min.X-width)/2, 0, ctx.WinW-width)
+	x := scalar.Clamp((caret.Min.X+anchor.Min.X-width)/2, 0, ctx.WinW-width)
 	y := min(caret.Min.Y, anchor.Min.Y) - h - h/4
 
 	if y < 0 {
@@ -246,7 +246,7 @@ func (w *SelectionHandles) place(c *text.Composition, r, width, height int) imag
 			}
 		}
 
-		x = min(max(x, r), width-r)
+		x = scalar.Clamp(x, r, width-r)
 		y = min(y, height-2*r)
 		w.bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
 	}

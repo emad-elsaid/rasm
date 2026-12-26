@@ -603,7 +603,7 @@ func (w *Filebrowser) SetFilter(index int) {
 
 	f := w.state
 	if f.FilterDD != nil {
-		f.FilterDD.Value = float64(scalar.ClampI(index, 0, max(0, len(f.Filters)-1)))
+		f.FilterDD.Value = float64(scalar.Clamp(index, 0, max(0, len(f.Filters)-1)))
 		f.Filter = int(f.FilterDD.Value)
 		f.FilterDD.Invalidate()
 	}
@@ -638,7 +638,7 @@ func (w *Filebrowser) ShowHidden() bool {
 func (w *Filebrowser) SetSort(order filelist.FBSort) {
 	w.Stale()
 
-	w.state.Sort = min(max(order, filelist.FBSortAlpha), filelist.FBSortSize)
+	w.state.Sort = scalar.Clamp(order, filelist.FBSortAlpha, filelist.FBSortSize)
 	w.state.FilterSort()
 }
 
@@ -666,7 +666,7 @@ func (w *Filebrowser) SetMode(mode FBMode) {
 
 	f := w.state
 
-	f.Mode = min(max(mode, FBModeOpen), FBModeDirectory)
+	f.Mode = scalar.Clamp(mode, FBModeOpen, FBModeDirectory)
 	f.DirectoriesOnly = f.Mode == FBModeDirectory
 	f.UpdateExec()
 	w.Relayout()
@@ -694,7 +694,7 @@ func (w *Filebrowser) Multiple() bool {
 func (w *Filebrowser) SetState(state FBState) {
 	w.Stale()
 
-	w.state.State = min(max(state, FBStateCancelled), FBStateChosen)
+	w.state.State = scalar.Clamp(state, FBStateCancelled, FBStateChosen)
 }
 
 // State reports whether the user is browsing, has chosen paths or has cancelled.

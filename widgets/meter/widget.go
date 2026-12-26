@@ -79,15 +79,7 @@ func (w *Meter) SetMax(value float64) {
 
 // ClampValue applies the meter's active limits.
 func (w *Meter) ClampValue(value float64) float64 {
-	if w.HasMin && value < w.Vmin {
-		value = w.Vmin
-	}
-
-	if w.HasMax && value > w.Vmax {
-		return w.Vmax
-	}
-
-	return value
+	return scalar.ClampBounds(value, w.Vmin, w.Vmax, w.HasMin, w.HasMax)
 }
 
 // SetValueSilent clamps the gauge value without notifying listeners.
@@ -121,7 +113,7 @@ func (w *Meter) Low() float64 {
 		return w.Vmin
 	}
 
-	return scalar.ClampD(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	return scalar.Clamp(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 }
 
 // SetHigh sets the boundary of the high region.
@@ -139,7 +131,7 @@ func (w *Meter) High() float64 {
 		return hi
 	}
 
-	return scalar.ClampD(w.high, w.Low(), hi)
+	return scalar.Clamp(w.high, w.Low(), hi)
 }
 
 // SetOptimum sets the preferred value used to rank regions.
@@ -157,13 +149,13 @@ func (w *Meter) Optimum() float64 {
 		return (w.Vmin + hi) * 0.5
 	}
 
-	return scalar.ClampD(w.optimum, w.Vmin, hi)
+	return scalar.Clamp(w.optimum, w.Vmin, hi)
 }
 
 // meterRegion classifies the value as optimal (0), suboptimal (1) or least favorable (2).
 func meterRegion(w *Meter) int {
 	low, high, opt := w.Low(), w.High(), w.Optimum()
-	v := scalar.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	v := scalar.Clamp(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 
 	if opt < low { // the low region is optimal
 		if v <= low {
@@ -210,7 +202,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 	f := float32(0)
 
 	if span > 0 {
-		f = float32(scalar.ClampD((w.Value-w.Vmin)/span, 0, 1))
+		f = float32(scalar.Clamp((w.Value-w.Vmin)/span, 0, 1))
 	}
 
 	progress.DrawBar(rd, &col, r, w.Corners, f)

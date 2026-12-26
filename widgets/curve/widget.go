@@ -167,8 +167,8 @@ func (n *Curve) Press(e *input.Event) int {
 	}
 
 	if near < 0 {
-		fx := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-		fy := scalar.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+		fx := scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := scalar.Clamp(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		value := Evaluate(n, ch, fx)
 		_, cy := curveToPx(n, fx, value)
 		onCurve := scalar.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
@@ -204,8 +204,8 @@ func (n *Curve) Drag(e *input.Event) int {
 		return 0
 	}
 
-	fx := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-	fy := scalar.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+	fx := scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := scalar.Clamp(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 
 	if e.Ctrl() { // snap to the grid
 		fx = scalar.FloorF(fx*8+0.5) / 8

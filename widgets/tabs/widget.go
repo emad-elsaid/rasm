@@ -567,7 +567,7 @@ func (n *Strip) Cycle(delta int) int {
 
 // Offset clamps a scroll position to the strip extent.
 func Offset(off, total, view int) int {
-	return min(max(off, 0), max(0, total-view))
+	return scalar.Clamp(off, 0, max(0, total-view))
 }
 
 // PageStrip accumulates repeated clicks and reverses from the last painted position.
@@ -640,7 +640,7 @@ func (n *Strip) StripReveal(off, total, view, p, w, cw int) int {
 		off = p + w - view + cw + n.stripPeek()
 	}
 
-	return min(max(off, 0), mx)
+	return scalar.Clamp(off, 0, mx)
 }
 
 // StripWheelStep converts wheel input to a pixel distance.

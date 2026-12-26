@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"image"
 	"math"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Generation identifies one font registry revision by pointer identity.
@@ -22,11 +24,11 @@ func blurTextMask(mask []byte, width int) {
 		for x := y; x < y+width-1; x++ {
 			v := int(mask[x])
 
-			mask[x] = clampByte((prev + 2*v + int(mask[x+1]) + 2) / 4)
+			mask[x] = scalar.ClampByte((prev + 2*v + int(mask[x+1]) + 2) / 4)
 			prev = v
 		}
 
-		mask[y+width-1] = clampByte((prev + 2) / 4)
+		mask[y+width-1] = scalar.ClampByte((prev + 2) / 4)
 	}
 
 	for x := range width {
@@ -35,11 +37,11 @@ func blurTextMask(mask []byte, width int) {
 		for i := x; i < len(mask)-width; i += width {
 			v := int(mask[i])
 
-			mask[i] = clampByte((prev + 2*v + int(mask[i+width]) + 2) / 4)
+			mask[i] = scalar.ClampByte((prev + 2*v + int(mask[i+width]) + 2) / 4)
 			prev = v
 		}
 
-		mask[len(mask)-width+x] = clampByte((prev + 2) / 4)
+		mask[len(mask)-width+x] = scalar.ClampByte((prev + 2) / 4)
 	}
 }
 
@@ -166,7 +168,7 @@ func addCoverage(dst *image.Gray, x, y, c int) {
 
 	i := y*dst.Stride + x
 
-	dst.Pix[i] = clampByte(int(dst.Pix[i]) + c)
+	dst.Pix[i] = scalar.ClampByte(int(dst.Pix[i]) + c)
 }
 
 // glyphsOverlap reports whether two glyph ink boxes intersect and both

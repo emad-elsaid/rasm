@@ -92,7 +92,7 @@ func sidebarActive(n *Sidebar, cats []string) string {
 		return ""
 	}
 
-	return cats[scalar.ClampI(n.Current, 0, len(cats)-1)]
+	return cats[scalar.Clamp(n.Current, 0, len(cats)-1)]
 }
 
 // sidebarTabsW reserves one unit when there is more than one category.
@@ -243,7 +243,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	px := max(1, int(rd.Scale()+0.5))
 
 	for i, r := range rects {
-		active := i == scalar.ClampI(n.Current, 0, len(rects)-1)
+		active := i == scalar.Clamp(n.Current, 0, len(rects)-1)
 		style := rd.Theme.Tab
 
 		if active {

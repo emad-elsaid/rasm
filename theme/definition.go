@@ -55,7 +55,7 @@ func applyThemeValues(t *Theme, d *Definition) {
 
 	if d.radius >= 0 {
 		for set := setRegular; set <= setCurve; set++ {
-			themeWCol(t, set).Roundness = scalar.ClampF(d.radius, 0, 1)
+			themeWCol(t, set).Roundness = scalar.Clamp(d.radius, 0, 1)
 		}
 	}
 

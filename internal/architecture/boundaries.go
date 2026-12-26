@@ -19,7 +19,7 @@ func allows(allowed []string, imp string) bool {
 
 func boundaries(p string) []string {
 	switch p {
-	case "anim", "input", "internal/scalar", "internal/expr",
+	case "input", "internal/scalar",
 		"gpu/internal/egl",
 		"gpu/internal/software",
 		"internal/architecture",
@@ -30,8 +30,10 @@ func boundaries(p string) []string {
 		"internal/videoclip",
 		"internal/desktop":
 		return []string{}
+	case "anim", "internal/expr":
+		return []string{"internal/scalar"}
 	case "text":
-		return []string{"input"}
+		return []string{"input", "internal/scalar"}
 	case "colors":
 		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/scope":
@@ -39,12 +41,14 @@ func boundaries(p string) []string {
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
-		return []string{"text", "gpu/internal/software", "gpu/internal/egl", "internal/colorfield"}
+		return []string{"text", "gpu/internal/software", "gpu/internal/egl", "internal/colorfield", "internal/scalar"}
 	case "gpu/backends/gl":
 		return []string{"gpu", "gpu/internal/egl", "gpu/backends/internal/frame", "gpu/backends/internal/dl"}
 	case "internal/imagecache":
 		return []string{"gpu/imbuf"}
-	case "gpu/imbuf", "icons":
+	case "gpu/imbuf":
+		return []string{"gpu", "internal/scalar"}
+	case "icons":
 		return []string{"gpu"}
 	case "gpu/imbuf/all":
 		return []string{"gpu/imbuf", "gpu/imbuf/"}

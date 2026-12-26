@@ -508,7 +508,7 @@ func (e *NodeEditor) SetZoom(z float64) {
 		return
 	}
 
-	e.data.zoom = scalar.ClampF(float32(z), 0.09, 2.31)
+	e.data.zoom = scalar.Clamp(float32(z), 0.09, 2.31)
 	e.Relayout()
 	e.Invalidate()
 }
@@ -758,7 +758,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
-		drawn := scalar.Ceil(scalar.ClampF(precise, minPointSize, maxPointSize))
+		drawn := scalar.Ceil(scalar.Clamp(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
 
@@ -768,7 +768,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 			break
 		}
 
-		alphaClamped := scalar.ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
+		alphaClamped := scalar.Clamp((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
 		fade := float32(1)
 
 		if levelOffset == gridSubdivisions {
@@ -1183,7 +1183,7 @@ func viewAll(editor *NodeEditor) {
 	z := min((editor.LayoutRect.W()-2*margin)/max(1, bw),
 		(editor.LayoutRect.H()-2*margin)/max(1, bh))
 
-	d.zoom = scalar.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
+	d.zoom = scalar.Clamp(z, 0.09, 1) // Limit the fitted zoom to 1.
 	d.panx = editor.LayoutRect.W()*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = editor.LayoutRect.H()*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
@@ -1193,7 +1193,7 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
 
-	d.zoom = scalar.ClampF(d.zoom*factor, 0.09, 2.31)
+	d.zoom = scalar.Clamp(d.zoom*factor, 0.09, 2.31)
 	d.panx = float32(x) - editor.LayoutRect.Xmin - gx*scaleOf(editor)
 	d.pany = float32(y) - editor.LayoutRect.Ymin - gy*scaleOf(editor)
 	editor.Relayout()

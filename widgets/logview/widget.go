@@ -127,7 +127,7 @@ func (w *LogView) Wheel(e *input.Event) int {
 	}
 
 	end := w.position(rasm.RendererOf(w))
-	next := scalar.ClampI(w.first-e.Delta, 0, end)
+	next := scalar.Clamp(w.first-e.Delta, 0, end)
 
 	if next == w.first {
 		return 0

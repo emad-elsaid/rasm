@@ -57,7 +57,7 @@ func (w *Progress) SetFactor(f float64) {
 
 // ScalarValue exposes the displayed fraction to accessibility clients.
 func (w *Progress) ScalarValue() float64 {
-	return scalar.ClampD(w.Factor, 0, 1)
+	return scalar.Clamp(w.Factor, 0, 1)
 }
 
 // Bounds reports the continuous unit interval used by the progress bar.
@@ -97,7 +97,7 @@ func (*Progress) WidgetInfo() rasm.Metadata {
 
 // DrawBar fills a fraction of a rounded track.
 func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int, factor float32) {
-	width := scalar.ClampF(factor, 0, 1) * float32(rect.Dx())
+	width := scalar.Clamp(factor, 0, 1) * float32(rect.Dx())
 	bar := rect
 
 	bar.Max.X = rect.Min.X + int(max(width, rd.WidgetRadius(w)))

@@ -555,8 +555,8 @@ func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [
 	ime := &te.Ime
 	textPx := te.MaskedWidth(rd, te.Caret, mask)
 	caretPx := textPx
-	content := te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))]
-	caret := scalar.ClampI(te.Caret, 0, len(content))
+	content := te.Text[:scalar.Clamp(te.Len, 0, len(te.Text))]
+	caret := scalar.Clamp(te.Caret, 0, len(content))
 
 	if mask != "" {
 		caret = len(text.Mask(content, caret, mask))
