@@ -24,7 +24,7 @@ func TestSession_Advance(t *testing.T) {
 
 	cancelled := host.After(time.Second, func() { t.Fatal("cancelled timer fired") })
 	host.After(time.Second, func() {
-		require.Equal(t, start+time.Second, s.Ctx.Now())
+		require.Equal(t, start.Add(time.Second), s.Ctx.Now())
 
 		calls = append(calls, "first")
 
@@ -38,5 +38,5 @@ func TestSession_Advance(t *testing.T) {
 	s.Advance(time.Second)
 	require.Equal(t, []string{"first", "second", "nested", "last"}, calls)
 	s.Frame()
-	require.Equal(t, start+3*time.Second, s.Now())
+	require.Equal(t, start.Add(3*time.Second), s.Now())
 }

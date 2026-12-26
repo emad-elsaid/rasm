@@ -44,7 +44,7 @@ func (a Step) play(s *Session) error {
 
 		s.Resize(a.Width, a.Height)
 	case "advance":
-		if a.Duration < 0 || a.Duration > math.MaxInt64-s.now {
+		if a.Duration < 0 || a.Duration > math.MaxInt64-s.elapsed {
 			return fmt.Errorf("invalid time advance %s", a.Duration)
 		}
 

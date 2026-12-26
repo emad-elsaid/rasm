@@ -106,7 +106,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	kept := &Base{}
 
 	ctx.transitions = []*Base{removed, kept}
-	ctx.animStart = []time.Duration{time.Second, 2 * time.Second}
+	ctx.animStart = []time.Time{time.Unix(1, 0), time.Unix(2, 0)}
 	ctx.animFrom = []float32{3, 4}
 
 	ctx.contextAnimation.forget(parent)
@@ -115,13 +115,12 @@ func TestContextAnimation_Forget(t *testing.T) {
 		t.Fatal("animation for the forgotten subtree should be removed")
 	}
 
-	if len(ctx.animStart) != 1 || ctx.animStart[0] != 2*time.Second || len(ctx.animFrom) != 1 || ctx.animFrom[0] != 4 {
-		t.Fatal("parallel animation state should remain aligned")
-	}
+	require.Equal(t, []time.Time{time.Unix(2, 0)}, ctx.animStart)
+	require.Equal(t, []float32{4}, ctx.animFrom)
 
 	ctx.clear()
 
-	if ctx.transitions != nil || ctx.animStart != nil || ctx.animFrom != nil || ctx.animT != 0 {
+	if ctx.transitions != nil || ctx.animStart != nil || ctx.animFrom != nil {
 		t.Fatal("clearing animation state should release its entries")
 	}
 }
@@ -202,7 +201,7 @@ func TestContext_Forget(t *testing.T) {
 		root.Add(c)
 
 		ctx.transitions = []*Base{a, b, c}
-		ctx.animStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
+		ctx.animStart = []time.Time{time.Unix(1, 0), time.Unix(2, 0), time.Unix(3, 0)}
 		ctx.animFrom = []float32{1, 2, 3}
 
 		backing := ctx.transitions[:3:3]
@@ -211,7 +210,7 @@ func TestContext_Forget(t *testing.T) {
 		require.Nil(t, backing[2], "vacated Anim slot must be cleared")
 
 		ctx.transitions = []*Base{b, c}
-		ctx.animStart = []time.Duration{time.Second, 2 * time.Second}
+		ctx.animStart = []time.Time{time.Unix(1, 0), time.Unix(2, 0)}
 		ctx.animFrom = []float32{1, 2}
 		ctx.Free()
 		require.Nil(t, ctx.transitions)
@@ -570,7 +569,7 @@ func TestContext_AnimBegin(t *testing.T) {
 
 	require.True(t, ctx.Animating())
 
-	ctx.animStart[0] = Now() - time.Second // the ease is done
+	ctx.animStart[0] = time.Now().Add(-time.Second) // the ease is done
 	ctx.animStep()
 	require.InDelta(t, 1.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
@@ -594,7 +593,7 @@ func TestContext_AnimBegin(t *testing.T) {
 
 	ctx.AnimBegin(n)
 
-	ctx.animStart[0] = Now() - 500*time.Millisecond
+	ctx.animStart[0] = time.Now().Add(-500 * time.Millisecond)
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }
@@ -700,9 +699,9 @@ func TestContext_Animating(t *testing.T) {
 	anim.Setter(n.SetValue).To(10).Duration(time.Second).Ease(anim.Linear).Play(n.AnimationPlayer()).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
 
-	ctx.Playback.Tick(0)
-	ctx.Playback.Tick(time.Second)
-	ctx.Playback.Tick(1010 * time.Millisecond)
+	ctx.Playback.Tick(time.Time{})
+	ctx.Playback.Tick(time.Time{}.Add(time.Second))
+	ctx.Playback.Tick(time.Time{}.Add(1010 * time.Millisecond))
 	require.InDelta(t, 10.0, n.Value, 0)
 	require.False(t, ctx.Animating())
 }
@@ -870,4 +869,89 @@ func TestContext_SetA11yHooks(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestContext_SetAnimationClock(t *testing.T) {
+	t.Run("ConcurrentTransitions", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		var now time.Time
+
+		ctx.SetAnimationClock(func() time.Time { return now })
+
+		last := newPropFixture()
+
+		last.Meta.AnimTime = time.Second
+		last.Anim = 0
+
+		for range 64 {
+			ctx.AnimBegin(newPropFixture())
+		}
+
+		ctx.AnimBegin(last)
+
+		now = now.Add(time.Second)
+
+		ctx.animStep()
+		require.InDelta(t, float32(1), last.Anim, 0)
+	})
+
+	t.Run("ContextAnimationClocksAreIndependent", func(t *testing.T) {
+		ctx1 := NewContext(newTestStack())
+		ctx2 := NewContext(newTestStack())
+
+		defer ctx1.Free()
+		defer ctx2.Free()
+
+		now1, now2 := time.Unix(10, 0), time.Unix(20, 0)
+
+		ctx1.SetAnimationClock(func() time.Time { return now1 })
+		ctx2.SetAnimationClock(func() time.Time { return now2 })
+
+		n1 := newPropFixture()
+		n2 := newPropFixture()
+
+		n1.Meta.AnimTime = time.Second
+		n2.Meta.AnimTime = time.Second
+
+		ctx1.AnimBegin(n1)
+		ctx2.AnimBegin(n2)
+
+		now1 = now1.Add(500 * time.Millisecond)
+		now2 = now2.Add(250 * time.Millisecond)
+
+		ctx1.animStep()
+		ctx2.animStep()
+
+		require.InDelta(t, 0.5, float64(n1.Anim), 0.02)
+		require.InDelta(t, 0.25, float64(n2.Anim), 0.02)
+
+		var now1New time.Time
+
+		ctx1.SetAnimationClock(func() time.Time { return now1New })
+		ctx1.animStep()
+		require.InDelta(t, 0.5, float64(n1.Anim), 0.02)
+		require.Len(t, ctx2.transitions, 1)
+
+		now1New = now1New.Add(250 * time.Millisecond)
+
+		ctx1.animStep()
+		require.InDelta(t, 0.75, float64(n1.Anim), 0.02)
+
+		now1New = now1New.Add(250 * time.Millisecond)
+
+		ctx1.animStep()
+		require.InDelta(t, float32(1), n1.Anim, 0)
+		require.Empty(t, ctx1.transitions)
+		require.Len(t, ctx2.transitions, 1)
+	})
+}
+
+func TestContext_Now(t *testing.T) {
+	ctx := &Context{}
+	before := time.Now()
+	now := ctx.Now()
+	require.False(t, now.Before(before))
+	require.False(t, now.After(time.Now()))
 }

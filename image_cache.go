@@ -329,7 +329,7 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 
 	if first != nil {
 		s.animFrame = first
-		s.animDue = Now() + animDelay(delay)
+		s.animDue = time.Now().Add(animDelay(delay))
 	}
 
 	close(s.animLoading)
@@ -377,7 +377,7 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 		return false
 	}
 
-	now := Now()
+	now := time.Now()
 
 	timed, due := c.visibleFramesDue(ctx, now)
 
@@ -405,11 +405,11 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 
 		if ib != nil {
 			s.animFrame = ib
-			s.animDue = now + animDelay(delay)
+			s.animDue = now.Add(animDelay(delay))
 			damage = append(damage, s.waiters...)
 			changed = true
 		} else {
-			s.animDue = now + 100*time.Millisecond
+			s.animDue = now.Add(100 * time.Millisecond)
 		}
 
 		c.mu.Unlock()
@@ -424,7 +424,7 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	return changed
 }
 
-func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Duration) ([]*TimedImage, []*imageSource) {
+func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Time) ([]*TimedImage, []*imageSource) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -447,7 +447,7 @@ func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Duration) ([]*Timed
 			continue
 		}
 
-		if s.animDue > 0 && now < s.animDue {
+		if now.Before(s.animDue) {
 			continue
 		}
 

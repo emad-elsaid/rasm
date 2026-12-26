@@ -47,9 +47,9 @@ func TestToggle_Draw(t *testing.T) {
 	tg := New("Bold", true, Opt{})
 	ctx := rasm.NewContext(tg)
 
-	var now time.Duration
+	var now time.Time
 
-	ctx.SetAnimationClock(func() time.Duration { return now })
+	ctx.SetAnimationClock(func() time.Time { return now })
 
 	defer ctx.Free()
 
@@ -65,7 +65,7 @@ func TestToggle_Draw(t *testing.T) {
 	tg.SetValue(0)
 	draw()
 
-	now += 120 * time.Millisecond
+	now = now.Add(120 * time.Millisecond)
 
 	unsel := draw()
 	// Selected toggles use the selected fill color, blue in the dark theme.

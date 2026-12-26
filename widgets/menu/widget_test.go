@@ -95,9 +95,9 @@ func TestOpenMenu(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		defer ctx.Free()
 
-		var now time.Duration
+		var now time.Time
 
-		ctx.SetAnimationClock(func() time.Duration { return now })
+		ctx.SetAnimationClock(func() time.Time { return now })
 		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "One", Enabled: 1}}, Opt{}, 40, 40)
 
 		m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
@@ -110,7 +110,7 @@ func TestOpenMenu(t *testing.T) {
 
 		start := coretest.Pixel(r, x, y)
 
-		now += time.Second
+		now = now.Add(time.Second)
 
 		_, err = ctx.Render(r, 400, 300, false)
 		require.NoError(t, err)
@@ -219,9 +219,9 @@ func TestOpenMenu(t *testing.T) {
 	t.Run("MenuHoverChangesPixels", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
-		var now time.Duration
+		var now time.Time
 
-		ctx.SetAnimationClock(func() time.Duration { return now })
+		ctx.SetAnimationClock(func() time.Time { return now })
 		OpenMenu(ctx, root, []rasm.MenuItem{
 			{Text: "One", Enabled: 1},
 			{Text: "Two", Enabled: 1},
@@ -234,7 +234,7 @@ func TestOpenMenu(t *testing.T) {
 		_, drawErr := ctx.Render(r, 400, 300, true)
 		require.NoError(t, drawErr)
 
-		now += time.Second
+		now = now.Add(time.Second)
 
 		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
@@ -250,7 +250,7 @@ func TestOpenMenu(t *testing.T) {
 		_, drawErr = ctx.Render(r, 400, 300, true)
 		require.NoError(t, drawErr)
 
-		now += 100 * time.Millisecond
+		now = now.Add(100 * time.Millisecond)
 
 		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)

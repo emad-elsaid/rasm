@@ -322,7 +322,7 @@ extra buttons. `Touch` takes `(id, phase, x, y, mods)` and timestamps the
 contact automatically. `CancelTouches`, `Wheel`, `Scroll`, `ScrollPx`,
 `SetScrollPhase`, `Magnify` and `Rotate` cover gestures.
 
-`Now()` starts at one second. Only `Advance` moves time, running due host
+`s.Now()` returns a `time.Time` starting at the Unix epoch. Only `Advance` moves time, running due host
 timers in deadline order, then registration order for ties. Durations in
 JSON are nanoseconds. Call `Frame` explicitly after advancing to draw the
 new state. Each session owns a private image cache.
@@ -413,7 +413,7 @@ require.NoError(t, errB)
 ```
 
 Run those tests under `go test -race`. A single context must stay on one
-goroutine. Each context owns its motion clock. Use `ctx.Playback.Tick(elapsed)`
+goroutine. Each context owns its motion clock. Use `ctx.Playback.Tick(s.Now())`
 to advance widget tweens in virtual time. Rasm synchronizes access to shared
 font, icon, and image caches internally.
 

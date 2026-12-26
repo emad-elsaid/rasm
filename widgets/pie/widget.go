@@ -52,7 +52,7 @@ type Pie struct {
 	dragStyle  bool              // moved, so a quick release still picks
 	key        string            // the key that opened the pie
 	accel      [pieMaxItems]rune // shortcut letter or zero
-	opened     time.Duration     // clock reading at open
+	opened     time.Time
 }
 
 // New prepares a radial menu using the current pointer and held key.
@@ -462,7 +462,7 @@ func (n *Pie) KeyUp(e *input.Event) int {
 		return 0
 	}
 
-	if n.Ctx().Now()-n.opened < pieTapTimeout && !n.dragStyle {
+	if n.Ctx().Now().Sub(n.opened) < pieTapTimeout && !n.dragStyle {
 		n.clickStyle = true
 
 		return 1

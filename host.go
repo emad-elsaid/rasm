@@ -19,7 +19,8 @@ type Host interface {
 	After(delay time.Duration, f func()) Timer // call f later; a no-op Timer when unsupported
 }
 
-type virtualHost interface{ UIClock() time.Duration }
+// UIClock must return nonzero times; the zero value marks an inactive timer.
+type virtualHost interface{ UIClock() time.Time }
 
 // Timer cancels a pending After.
 type Timer interface{ Stop() }

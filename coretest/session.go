@@ -17,7 +17,7 @@ type Session struct {
 	Frames []*gpu.Raster
 
 	steps     Recording
-	now       time.Duration
+	elapsed   time.Duration
 	clipboard string
 	timers    []*timer
 }
@@ -28,7 +28,7 @@ func New(root rasm.Widget, width, height int) *Session {
 		panic("coretest: invalid initial size")
 	}
 
-	s := &Session{Ctx: Bind(root), now: time.Second}
+	s := &Session{Ctx: Bind(root)}
 
 	s.Ctx.SetHost(sessionHost{s, rasm.HostFuncs{
 		ClipGetFunc:  func() (string, bool) { return s.clipboard, true },
@@ -53,8 +53,8 @@ type sessionHost struct {
 	rasm.HostFuncs
 }
 
-func (h sessionHost) UIClock() time.Duration {
-	return h.session.now
+func (h sessionHost) UIClock() time.Time {
+	return h.session.Now()
 }
 
 // Recording returns a detached copy of the actions including the initial resize.
@@ -62,33 +62,33 @@ func (s *Session) Recording() Recording {
 	return slices.Clone(s.steps)
 }
 
-// Now returns the virtual clock, starting at one second to avoid zero timestamps.
-func (s *Session) Now() time.Duration {
-	return s.now
+// Now returns virtual time starting at the Unix epoch.
+func (s *Session) Now() time.Time {
+	return time.Unix(0, int64(s.elapsed)).UTC()
 }
 
 // Advance runs timers in deadline order through the next nonnegative interval.
 func (s *Session) Advance(d time.Duration) {
-	if d < 0 || d > math.MaxInt64-s.now {
+	if d < 0 || d > math.MaxInt64-s.elapsed {
 		panic("coretest: invalid time advance")
 	}
 
 	s.steps = append(s.steps, Step{Kind: "advance", Duration: d})
 
-	end := s.now + d
+	end := s.elapsed + d
 
 	for len(s.timers) != 0 && s.timers[0].due <= end {
 		t := s.timers[0]
 
 		s.timers = s.timers[1:]
-		s.now = t.due
+		s.elapsed = t.due
 
 		if t.fire != nil {
 			t.fire()
 		}
 	}
 
-	s.now = end
+	s.elapsed = end
 }
 
 // Resize lays out the tree at the new positive pixel dimensions.
@@ -189,7 +189,7 @@ func (s *Session) KeyRelease(keysym string, mods int) int {
 func (s *Session) Touch(id, phase int, x, y float32, mods int) int {
 	s.steps = append(s.steps, Step{Kind: "touch", ID: id, Phase: phase, TouchX: x, TouchY: y, Mods: mods})
 
-	return s.Ctx.Touch(id, phase, x, y, s.now, mods)
+	return s.Ctx.Touch(id, phase, x, y, 0, mods)
 }
 
 // CancelTouches ends all active contacts.
@@ -240,8 +240,8 @@ func (s *Session) Rotate(x, y int, degrees float32, mods int) int {
 }
 
 func (s *Session) after(delay time.Duration, fire func()) rasm.Timer {
-	t := &timer{due: s.now + max(0, delay), fire: fire}
-	if t.due < s.now {
+	t := &timer{due: s.elapsed + max(0, delay), fire: fire}
+	if t.due < s.elapsed {
 		return t
 	}
 

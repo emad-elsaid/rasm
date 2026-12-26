@@ -175,12 +175,13 @@ func (*Video) WidgetInfo() rasm.Metadata {
 
 // movie decodes synchronously with one frame of lookahead.
 type movie struct {
-	demux      *mp4.Demuxer
-	codec      *h264.Codec
-	next       *govid.Frame
-	rgba       []byte
-	origin     time.Duration
-	due, delay time.Duration
+	demux  *mp4.Demuxer
+	codec  *h264.Codec
+	next   *govid.Frame
+	rgba   []byte
+	origin time.Duration
+	due    time.Time
+	delay  time.Duration
 }
 
 func (m *movie) read() (*govid.Frame, error) {
@@ -240,7 +241,7 @@ func (v *Player) Play() {
 	}
 
 	if v.paused {
-		v.due = 0
+		v.due = time.Time{}
 	}
 
 	v.paused = false
@@ -359,7 +360,7 @@ func (v *Player) Texture(tex *gpu.Texture, maxW, maxH int) *gpu.Texture {
 		return nil
 	}
 
-	v.advance(rasm.Now())
+	v.advance(time.Now())
 	v.prepare()
 
 	ib := v.image.Frame
@@ -565,7 +566,7 @@ func (v *Player) step(seek bool) {
 
 		seek, v.seekT = true, 0
 	} else if seek {
-		v.due = 0
+		v.due = time.Time{}
 	}
 
 	if err := v.decode(seek); err != nil {
@@ -601,8 +602,8 @@ func (v *Player) prepare() {
 		return
 	}
 
-	if v.due == 0 {
-		v.due = rasm.Now() + v.frameInterval()
+	if v.due.IsZero() {
+		v.due = time.Now().Add(v.frameInterval())
 	}
 
 	v.image.Deadline = v.due
@@ -612,20 +613,20 @@ func (v *Player) frameInterval() time.Duration {
 	return time.Duration(float64(v.delay) / v.rate)
 }
 
-func (v *Player) advance(now time.Duration) {
-	if d := v.image.Deadline; d == 0 || now < d {
+func (v *Player) advance(now time.Time) {
+	if d := v.image.Deadline; d.IsZero() || now.Before(d) {
 		return
 	}
 
-	v.image.Deadline = 0
+	v.image.Deadline = time.Time{}
 	v.step(false)
 
-	if v.due > 0 {
-		if now-v.due > 250*time.Millisecond {
+	if !v.due.IsZero() {
+		if now.Sub(v.due) > 250*time.Millisecond {
 			v.due = now
 		}
 
-		v.due += v.frameInterval()
+		v.due = v.due.Add(v.frameInterval())
 	}
 
 	v.image.Invalidate()
@@ -722,8 +723,8 @@ func (v *Player) changed() {
 		v.updateState()
 	}
 
-	if v.state != Playing || v.due == 0 {
-		v.image.Deadline = 0
+	if v.state != Playing || v.due.IsZero() {
+		v.image.Deadline = time.Time{}
 	}
 
 	v.image.Invalidate()

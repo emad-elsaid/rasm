@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"image"
 	"iter"
-	"math"
 	"slices"
 	"time"
 
@@ -652,12 +651,7 @@ func (n *Base) RequestFrame(delay time.Duration) {
 		return
 	}
 
-	now := ctx.Now()
-	at := now + min(delay, math.MaxInt64-now)
-
-	if c.wakeAt == 0 || at < c.wakeAt {
-		c.wakeAt = at
-	}
+	c.wakeAt = earlierDeadline(c.wakeAt, ctx.Now().Add(delay))
 
 	if ctx != nil {
 		ctx.armTimer()

@@ -14,10 +14,10 @@ import (
 
 // TimedImage shares a changing frame and its redraw subscriptions across widgets on one UI goroutine.
 type TimedImage struct {
-	Frame    *imbuf.ImBuf        // Borrowed pixels, or nil to display the fallback.
-	Prepare  func()              // Called before drawing to load the frame and schedule its successor.
-	Deadline time.Duration       // Next advance in Now units, or zero to stop.
-	Advance  func(time.Duration) // Updates the frame and calls Invalidate when due.
+	Frame    *imbuf.ImBuf    // Borrowed pixels, or nil to display the fallback.
+	Prepare  func()          // Called before drawing to load the frame and schedule its successor.
+	Deadline time.Time       // Next advance on the real clock, or zero to stop.
+	Advance  func(time.Time) // Updates the frame and calls Invalidate when due.
 
 	fallback imageFile
 	viewMu   sync.Mutex
@@ -54,8 +54,8 @@ func (v *TimedImage) Invalidate() {
 	queueImageViews(damage)
 }
 
-func (v *TimedImage) due(now time.Duration) bool {
-	return v.Advance != nil && v.Deadline > 0 && v.Deadline <= now
+func (v *TimedImage) due(now time.Time) bool {
+	return v.Advance != nil && !v.Deadline.IsZero() && !now.Before(v.Deadline)
 }
 
 func (v *TimedImage) frameSize(ctx *Context) (int, int, bool) {

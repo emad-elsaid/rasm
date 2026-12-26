@@ -84,7 +84,7 @@ type contextInput struct {
 	hasSkip                  bool
 	skipX, skipY             int
 	lastClickNode            *Base
-	lastClickT               time.Duration
+	lastClickT               time.Time
 	lastClickX, lastClickY   int
 	KeyHeld                  string
 	keyTaken                 bool
@@ -141,13 +141,12 @@ func (s *contextInput) releasePointer() bool {
 }
 
 type contextAnimation struct {
-	painting               map[*Base]image.Rectangle
-	paintTime, clockOffset time.Duration
-	transitions            []*Base
-	animStart              []time.Duration
-	animFrom               []float32
-	animT                  time.Duration
-	clock                  func() time.Duration
+	painting    map[*Base]image.Rectangle
+	paintTime   time.Time
+	transitions []*Base
+	animStart   []time.Time
+	animFrom    []float32
+	clock       func() time.Time
 }
 
 func (s *contextAnimation) forget(subtree *Base) {
@@ -179,7 +178,6 @@ func (s *contextAnimation) removeTransition(i int) {
 func (s *contextAnimation) clear() {
 	s.painting = nil
 	s.transitions, s.animStart, s.animFrom = nil, nil, nil
-	s.animT = 0
 }
 
 type contextDamage struct {
@@ -235,7 +233,7 @@ func (s *contextDamage) compact() {
 
 type contextFrame struct {
 	callbackDepth     int
-	timerDue          time.Duration
+	timerDue          time.Time
 	arrangeAll        bool
 	reflow            bool
 	retryingLayout    bool
@@ -616,37 +614,33 @@ func (ctx *Context) AnimationsEnabled() bool {
 	return ctx.Playback == nil || !ctx.Playback.ReducedMotion()
 }
 
-// Now returns the host's virtual UI time or the process monotonic clock.
-func (ctx *Context) Now() time.Duration {
+// Now returns the host's virtual UI time or time.Now with its monotonic reading.
+func (ctx *Context) Now() time.Time {
 	if ctx != nil {
 		if host, ok := ctx.Host.(virtualHost); ok {
 			return host.UIClock()
 		}
 	}
 
-	return Now()
+	return time.Now()
 }
 
 // SetAnimationClock overrides transition timing; nil restores the context's UI clock.
-func (ctx *Context) SetAnimationClock(now func() time.Duration) {
+func (ctx *Context) SetAnimationClock(now func() time.Time) {
 	if ctx == nil {
 		return
 	}
 
-	oldNow := ctx.animationNow()
-
-	ctx.clock = now
-
-	newNow := ctx.animationNow()
-
-	delta := newNow - oldNow
-
-	ctx.clockOffset += delta
-	for i := range ctx.animStart {
-		ctx.animStart[i] += delta
+	if now == nil {
+		now = ctx.Now
 	}
 
-	ctx.animT += delta
+	// Keep both paint and layout tracks on their existing timeline.
+	current, start := ctx.animationNow(), now()
+
+	ctx.clock = func() time.Time {
+		return current.Add(now().Sub(start))
+	}
 }
 
 // AnimBegin starts a transition from the widget's current progress or jumps to its target when disabled.
@@ -674,10 +668,6 @@ func (ctx *Context) AnimBegin(widget Widget) {
 
 			return
 		}
-	}
-
-	if len(ctx.transitions) == 0 {
-		ctx.animT = now
 	}
 
 	ctx.transitions = append(ctx.transitions, n)
@@ -1614,7 +1604,7 @@ func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 	return true
 }
 
-// Touch handles one contact in window pixels with a monotonic timestamp.
+// Touch takes window pixels and elapsed device time, or zero to sample the UI clock.
 func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods int) int {
 	if ctx == nil || ctx.touch.cancelling || phase < input.TouchDown || phase > input.TouchCancel {
 		return 0
@@ -1622,7 +1612,12 @@ func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods in
 
 	t := &ctx.touch
 	if at <= 0 {
-		at = ctx.Now()
+		now := ctx.Now()
+		if t.sampleStart.IsZero() {
+			t.sampleStart = now
+		}
+
+		at = now.Sub(t.sampleStart)
 	}
 
 	mods &= input.Shift | input.Ctrl | input.Alt // buttons and FromTouch are Rasm's to set
@@ -1851,7 +1846,7 @@ func (ctx *Context) virtualTime() bool {
 	return ok
 }
 
-func (ctx *Context) animationNow() time.Duration {
+func (ctx *Context) animationNow() time.Time {
 	if ctx.clock != nil {
 		return ctx.clock()
 	}
@@ -1862,7 +1857,7 @@ func (ctx *Context) animationNow() time.Duration {
 func (ctx *Context) animStep() {
 	now := ctx.animationNow()
 
-	ctx.paintTime = now - ctx.clockOffset
+	ctx.paintTime = now
 	for n, bounds := range ctx.painting {
 		ctx.add(ctx, bounds)
 		delete(ctx.painting, n)
@@ -1872,7 +1867,6 @@ func (ctx *Context) animStep() {
 		return
 	}
 
-	ctx.animT = now
 	for i, n := range slices.Backward(ctx.transitions) {
 		a, ok := n.Widget.(transitioning)
 
@@ -1884,10 +1878,11 @@ func (ctx *Context) animStep() {
 
 		progress := a.progress()
 		target := animTarget(n)
-		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.animStart[i])
+		elapsed := now.Sub(ctx.animStart[i])
+		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, elapsed)
 
 		if duration := n.Meta.AnimTime; duration > 0 {
-			fac = scalar.Clamp(float32(now-ctx.animStart[i])/float32(duration), 0, 1)
+			fac = scalar.Clamp(float32(elapsed)/float32(duration), 0, 1)
 		}
 
 		if fac >= 1 || !ctx.AnimationsEnabled() {
@@ -1929,33 +1924,36 @@ func (ctx *Context) themeText() *theme.Definition {
 
 // armTimer schedules the context's shared frame timer.
 func (ctx *Context) armTimer() {
-	due := ctx.mediaDeadline()
+	due := earlierDeadline(ctx.mediaDeadline(), ctx.nextFrameWake())
 
-	if wake := ctx.nextFrameWake(); wake > 0 && (due == 0 || wake < due) {
-		due = wake
-	}
+	due = earlierDeadline(due, ctx.touchDue())
 
-	if press := ctx.touchDue(); press > 0 && (due == 0 || press < due) {
-		due = press
-	}
-
-	if due == 0 || !ctx.Host.CanSchedule() {
+	if due.IsZero() || !ctx.Host.CanSchedule() {
 		ctx.timerDue = due
 
 		return
 	}
 
-	if ctx.timerDue > 0 && ctx.timerDue <= due && ctx.timerDue > ctx.Now() {
+	now := ctx.Now()
+	if !ctx.timerDue.After(due) && ctx.timerDue.After(now) {
 		return
 	}
 
 	ctx.timerDue = due
-	ctx.Host.After(max(due-ctx.Now(), 0), ctx.frameTimer)
+	ctx.Host.After(max(due.Sub(now), 0), ctx.frameTimer)
 }
 
-func (ctx *Context) mediaDeadline() time.Duration {
+func earlierDeadline(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+
+	return a
+}
+
+func (ctx *Context) mediaDeadline() time.Time {
 	if ctx.virtualTime() {
-		return 0
+		return time.Time{}
 	}
 
 	return imageNextDue(ctx)
@@ -1963,7 +1961,7 @@ func (ctx *Context) mediaDeadline() time.Duration {
 
 // frameTimer requests a redraw for widgets whose frame timer expired.
 func (ctx *Context) frameTimer() {
-	ctx.timerDue = 0
+	ctx.timerDue = time.Time{}
 	ctx.touchTick()
 
 	redraw := !ctx.virtualTime() && tickImages(ctx)
@@ -2016,13 +2014,12 @@ func (ctx *Context) frameNodes() []*Base {
 	return nodes
 }
 
-func (ctx *Context) nextFrameWake() time.Duration {
-	var due time.Duration
+func (ctx *Context) nextFrameWake() time.Time {
+	var due time.Time
 
 	for _, n := range ctx.frameNodes() {
-		c := n.frame
-		if c.wakeAt > 0 && n.Ctx() == ctx && (due == 0 || c.wakeAt < due) {
-			due = c.wakeAt
+		if n.Ctx() == ctx {
+			due = earlierDeadline(due, n.frame.wakeAt)
 		}
 	}
 
@@ -2035,8 +2032,8 @@ func (ctx *Context) wakeFrames() bool {
 	now := ctx.wakeLimit()
 	for _, n := range ctx.frameNodes() {
 		c := n.frame
-		if c.wakeAt > 0 && c.wakeAt <= now && n.Ctx() == ctx {
-			c.wakeAt = 0
+		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) && n.Ctx() == ctx {
+			c.wakeAt = time.Time{}
 			c.wantFrame = true
 			redraw = true
 		}
@@ -2045,10 +2042,8 @@ func (ctx *Context) wakeFrames() bool {
 	return redraw
 }
 
-func (ctx *Context) wakeLimit() time.Duration {
-	now := ctx.Now()
-
-	return now + min(2*time.Millisecond, math.MaxInt64-now)
+func (ctx *Context) wakeLimit() time.Time {
+	return ctx.Now().Add(2 * time.Millisecond)
 }
 
 // updateFrames runs requested frames and refreshes new or resized widgets.
@@ -2065,8 +2060,8 @@ func (ctx *Context) updateFrames() {
 			continue
 		}
 
-		if c.wakeAt > 0 && c.wakeAt <= now {
-			c.wakeAt = 0
+		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
+			c.wakeAt = time.Time{}
 			c.wantFrame = true
 		}
 
@@ -2732,7 +2727,7 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 		dblPx = ctx.Unit() // a finger lands wider
 	}
 
-	if ctx.lastClickNode == target && now-ctx.lastClickT < doubleClickInterval &&
+	if ctx.lastClickNode == target && now.Sub(ctx.lastClickT) < doubleClickInterval &&
 		scalar.AbsInt(x-ctx.lastClickX) <= dblPx && scalar.AbsInt(y-ctx.lastClickY) <= dblPx {
 		ctx.lastClickNode = nil
 
@@ -3382,7 +3377,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		hooks.Publish(ctx, "")
 	}
 
-	if imageNextDue(ctx) > 0 { // an animated image owns a timer
+	if !imageNextDue(ctx).IsZero() { // an animated image owns a timer
 		ctx.armTimer()
 	}
 
@@ -3582,8 +3577,8 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	t.VT.Clear()
 	t.VT.Add(at, c.x, c.y)
 
-	if t.FlingT0 > 0 { // caught: the finger holds the content, it clicks nothing
-		t.FlingT0 = 0
+	if !t.FlingT0.IsZero() { // caught: the finger holds the content, it clicks nothing
+		t.FlingT0 = time.Time{}
 		t.State = TouchScroll
 
 		return 1
@@ -3600,7 +3595,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 		}
 
 		if ctx.touchHold() != nil {
-			t.LongPressAt = ctx.Now() + longPress
+			t.LongPressAt = ctx.Now().Add(longPress)
 			ctx.armTimer()
 		}
 
@@ -3608,7 +3603,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	}
 
 	t.State = TouchTap // the toolkit hears of it once it is known which
-	t.LongPressAt = ctx.Now() + longPress
+	t.LongPressAt = ctx.Now().Add(longPress)
 	ctx.armTimer()
 
 	return 0
@@ -3635,7 +3630,7 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	t.Lead = -1
 	t.State = TouchPinch
 	t.Moved = 0
-	t.LongPressAt = 0
+	t.LongPressAt = time.Time{}
 
 	cx, cy, dist, angle := touchPairMetrics(t)
 
@@ -3752,7 +3747,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 			return 0
 		}
 
-		t.LongPressAt = 0
+		t.LongPressAt = time.Time{}
 
 		return ctx.Motion(scalar.IRound(c.x), scalar.IRound(c.y), m|input.Button1)
 	case TouchTap:
@@ -3768,7 +3763,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 
 		// not a click: a scroll, from just past the slop
 		t.State = TouchScroll
-		t.LongPressAt = 0
+		t.LongPressAt = time.Time{}
 		t.LastX = t.DownX
 
 		if scalar.FAbs(dx) > slop {
@@ -3844,7 +3839,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 	}
 
 	t.Lead = -1
-	t.LongPressAt = 0
+	t.LongPressAt = time.Time{}
 
 	return r
 }
@@ -4014,22 +4009,22 @@ func (ctx *Context) touchCancelAll() {
 }
 
 // touchDue returns the deadline for a held finger's long press.
-func (ctx *Context) touchDue() time.Duration {
+func (ctx *Context) touchDue() time.Time {
 	if ctx.touch.State == TouchTap || ctx.touch.State == TouchPress {
 		return ctx.touch.LongPressAt
 	}
 
-	return 0
+	return time.Time{}
 }
 
 // touchTick selects a word in an editor or opens the tap target's context menu.
 func (ctx *Context) touchTick() {
 	t := &ctx.touch
-	if ctx.touchDue() <= 0 || ctx.wakeLimit() < t.LongPressAt {
+	if ctx.touchDue().IsZero() || ctx.wakeLimit().Before(t.LongPressAt) {
 		return
 	}
 
-	t.LongPressAt = 0
+	t.LongPressAt = time.Time{}
 
 	x, y := scalar.IRound(t.DownX), scalar.IRound(t.DownY)
 
@@ -4059,11 +4054,11 @@ func (ctx *Context) touchFrame() {
 	t := &ctx.touch
 	ctx.touchTick() // hosts without timers: the long press comes with a render
 
-	if t.FlingT0 <= 0 {
+	if t.FlingT0.IsZero() {
 		return
 	}
 
-	elapsed := ctx.Now() - t.FlingT0
+	elapsed := ctx.Now().Sub(t.FlingT0)
 	x, doneX := t.FlingX.At(elapsed)
 	y, doneY := t.FlingY.At(elapsed)
 	ctx.touchScroll(x-t.FlingDoneX, y-t.FlingDoneY, input.ScrollFling, 0)
@@ -4072,12 +4067,12 @@ func (ctx *Context) touchFrame() {
 	t.FlingDoneY = y
 
 	if doneX && doneY {
-		t.FlingT0 = 0
+		t.FlingT0 = time.Time{}
 	}
 }
 
 func (ctx *Context) touchAnimating() bool {
-	return ctx.touch.FlingT0 > 0
+	return !ctx.touch.FlingT0.IsZero()
 }
 
 // viewsCheck notifies the host of geometry and scroll changes after walking the tree.

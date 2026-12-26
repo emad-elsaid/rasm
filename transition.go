@@ -16,7 +16,7 @@ type paintTracks struct {
 
 type paintTrack[T comparable] struct {
 	from, to T
-	start    time.Duration
+	start    time.Time
 	timing   theme.Transition
 	state    int
 	used     bool
@@ -74,7 +74,7 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing theme.Transition, 
 	value := t.to
 
 	if t.from != t.to {
-		f := transitionFraction(t.timing, now-t.start)
+		f := transitionFraction(t.timing, now.Sub(t.start))
 		if f < 1 {
 			value = mix(t.from, t.to, f)
 		} else {
