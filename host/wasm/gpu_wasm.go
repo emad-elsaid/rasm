@@ -2,79 +2,30 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// WebGL presentation for the browser host: attach the backend to the canvas,
-// fall back to the ImageData path on any attach or context failure.
-
 package wasm
 
 import (
-	"fmt"
 	"syscall/js"
 
-	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-// RendererCandidates lists the browser renderers: WebGL, then software.
+// RendererCandidates probes canvas renderers in preference order.
 func RendererCandidates() []selection.RendererOption {
-	return browserRenderers(webgl.Available())
+	return selection.Candidates(selection.Browser, "")
 }
 
-func browserRenderers(webglAvailable bool) []selection.RendererOption {
-	detail := ""
-
-	if !webglAvailable {
-		detail = "no WebGL context"
-	}
-
-	return []selection.RendererOption{
-		{Name: selection.WebGL, Available: webglAvailable, Detail: detail},
-		{Name: selection.Software, Available: true},
-	}
-}
-
-// requestedRenderer reads the override or RASM_GPU; errors stay visible.
-func requestedRenderer(name string) (string, error) {
-	mode, err := selection.RendererRequest(name)
+func canvasPlan(renderer string) ([]selection.RendererOption, bool, error) {
+	mode, err := selection.RendererRequest(renderer)
 	if err != nil {
-		return selection.Software, err
-	}
-
-	return mode, nil
-}
-
-// chooseRenderer attaches WebGL when the plan selects it; software is nil.
-// The first error is the cause of an auto fallback; fatal ends window creation.
-func chooseRenderer(canvas js.Value, mode string, modeErr error) (back *webgl.Backend, cause, fatal error) {
-	if modeErr != nil {
-		return nil, nil, modeErr
+		return nil, false, err
 	}
 
 	// Try the target directly: a probe context can evict another window's context.
-	plan, explicit, err := selection.PlanRenderers(mode, selection.Browser, browserRenderers(true))
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if len(plan) == 0 || plan[0].Name != selection.WebGL {
-		return nil, nil, nil
-	}
-
-	back, err = webgl.NewFromElementWithConfig(
-		canvas,
-		webgl.Config{PreserveDrawingBuffer: true},
-	) // the host streams damaged regions only
-	if err != nil {
-		cause, fatal = attachOutcome(explicit, fmt.Errorf("webgl: %w", err))
-
-		return nil, cause, fatal
-	}
-
-	return back, nil, nil
+	return selection.PlanRenderers(mode, selection.Browser, selection.Unprobed(selection.Browser))
 }
 
-// replaceCanvas makes a fresh 2D canvas when a failed WebGL attempt locked
-// the original one; both the DOM and the Window use the replacement.
+// replaceCanvas replaces a locked canvas with a fresh 2D canvas.
 func replaceCanvas(old js.Value) (js.Value, js.Value) {
 	doc := js.Global().Get("document")
 	if !doc.Truthy() {

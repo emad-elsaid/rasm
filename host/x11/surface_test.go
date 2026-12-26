@@ -59,8 +59,9 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
 
-		back := win.glBack
+		back, ok := win.backend.(*gl.Backend)
 		win.mu.Unlock()
+		require.True(t, ok)
 		require.True(t, back.SurfaceAttached())
 
 		compareGL(t, win, back, "first frame")
@@ -124,9 +125,9 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
 
-		back := win.vkBack
+		back, ok := win.backend.(*vulkan.Backend)
 		win.mu.Unlock()
-		require.NotNil(t, back)
+		require.True(t, ok)
 		require.True(t, back.SurfaceAttached())
 
 		compareVK(t, win, back, "first frame")

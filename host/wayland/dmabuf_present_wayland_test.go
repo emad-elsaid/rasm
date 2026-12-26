@@ -181,7 +181,7 @@ func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	idx := win.lastBuf
 	win.mu.Unlock()
 
-	be, ok := win.vulkan().(*vulkan.Backend)
+	be, ok := win.presenter().(*vulkan.Backend)
 	require.True(t, ok)
 
 	w, h := win.raster.Width(), win.raster.Height()
@@ -290,7 +290,8 @@ func checkRotatingFrames(t testing.TB, mode string) {
 
 		seen[win.lastBuf] = true
 		if win.GPUZeroCopy() {
-			back := win.vulkan().(*vulkan.Backend)
+			back, ok := win.presenter().(*vulkan.Backend)
+			require.True(t, ok)
 			require.NoError(t, back.ReadDmabufImage(win.lastBuf, got))
 		} else {
 			copy(got, pixels(win.bufs[win.lastBuf].data))
@@ -420,9 +421,12 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 
 			win := s.win
 			s.pumpUntil(t, "available dmabuf", func() bool { return win.dma.acquire() >= 0 })
+
+			src, ok := win.presenter().(dmabufSource)
+			require.True(t, ok)
 			win.mu.Lock()
 
-			win.vkBack = wrap(win.vkBack.(dmabufSource))
+			win.backend = wrap(src)
 			win.mu.Unlock()
 
 			require.ErrorContains(t, win.RenderNow(), "simulated")

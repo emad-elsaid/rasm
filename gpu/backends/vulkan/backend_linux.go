@@ -213,6 +213,11 @@ func (b *Backend) Info() Info {
 	return b.info
 }
 
+// GPUInfo describes the active device for host diagnostics.
+func (b *Backend) GPUInfo() string {
+	return b.Info().String()
+}
+
 // FrameSize returns the offscreen target size of the last frame.
 func (b *Backend) FrameSize() (int, int) {
 	return b.fw, b.fh
@@ -245,12 +250,12 @@ func (b *Backend) DrmDevices() (primary, render uint64, ok bool) {
 
 // DmabufFormats lists the formats and modifiers the device can render into
 // and export; nil when the device or driver cannot do it.
-func (b *Backend) DmabufFormats() []DmabufFormat {
+func (b *Backend) DmabufFormats() []gpu.DmabufFormat {
 	b.probeDmabuf()
 
-	out := make([]DmabufFormat, len(b.dma.formats))
+	out := make([]gpu.DmabufFormat, len(b.dma.formats))
 	for i, f := range b.dma.formats {
-		out[i] = DmabufFormat{Fourcc: f.Fourcc, Modifiers: slices.Clone(f.Modifiers)}
+		out[i] = gpu.DmabufFormat{Fourcc: f.Fourcc, Modifiers: slices.Clone(f.Modifiers)}
 	}
 
 	if len(out) == 0 {
@@ -263,7 +268,7 @@ func (b *Backend) DmabufFormats() []DmabufFormat {
 // NewDmabufImages creates n exportable render targets of one format. The
 // driver picks a modifier from the intersection of modifiers and what it
 // supports. Any previous set is freed first.
-func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64) ([]DmabufImage, error) {
+func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64) ([]gpu.DmabufImage, error) {
 	b.FreeDmabufImages()
 	b.probeDmabuf()
 
@@ -290,7 +295,7 @@ func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64
 		return nil, err
 	}
 
-	var out []DmabufImage
+	var out []gpu.DmabufImage
 
 	for range n {
 		t, img, err := b.newDmabufImage(w, h, fourcc, mods)
@@ -875,7 +880,7 @@ func (b *Backend) probeDmabuf() {
 	}
 
 	for _, fc := range []uint32{DRMFormatARGB8888, DRMFormatXRGB8888} {
-		b.dma.formats = append(b.dma.formats, DmabufFormat{Fourcc: fc, Modifiers: slices.Clone(mods)})
+		b.dma.formats = append(b.dma.formats, gpu.DmabufFormat{Fourcc: fc, Modifiers: slices.Clone(mods)})
 	}
 }
 
@@ -925,9 +930,7 @@ func (b *Backend) hookDmabuf() error {
 	return nil
 }
 
-func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dmabufTarget, out DmabufImage, err error) {
-	a := b.api
-
+func (b *Backend) newDmabufImage(w, h int, fc uint32, mods []uint64) (t *dmabufTarget, out gpu.DmabufImage, err error) {
 	t = &dmabufTarget{w: w, h: h}
 
 	defer func() {
@@ -949,39 +952,41 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 
 	var fd int32
 
-	if res := a.getMemoryFd(b.dev, &gfd, &fd); res != 0 {
+	if res := b.api.getMemoryFd(b.dev, &gfd, &fd); res != 0 {
 		return t, out, fmt.Errorf("vulkan: export dmabuf: %d", res)
 	}
 
 	defer func() { _ = syscall.Close(int(fd)) }()
 
-	out = DmabufImage{Width: w, Height: h, Fourcc: fourcc, Modifier: modifier}
+	out = gpu.DmabufImage{Width: w, Height: h, Fourcc: fc, Modifier: modifier}
 
 	for i := range nplanes {
 		var sl subresourceLayout
 
-		a.getImageSubresourceLayout(b.dev, t.image, &imageSubresource{AspectMask: vkMemoryPlane0Aspect << i}, &sl)
+		b.api.getImageSubresourceLayout(b.dev, t.image, &imageSubresource{AspectMask: vkMemoryPlane0Aspect << i}, &sl)
 
 		if sl.Offset > math.MaxUint32 || sl.RowPitch > math.MaxUint32 {
 			closePlanes(out.Planes)
 
-			return t, DmabufImage{}, errors.New("vulkan: dmabuf plane layout exceeds 32 bits")
+			return t, gpu.DmabufImage{}, errors.New("vulkan: dmabuf plane layout exceeds 32 bits")
 		}
 
 		dup, derr := syscall.Dup(int(fd))
 		if derr != nil {
 			closePlanes(out.Planes)
 
-			return t, DmabufImage{}, fmt.Errorf("vulkan: dup dmabuf fd: %w", derr)
+			return t, gpu.DmabufImage{}, fmt.Errorf("vulkan: dup dmabuf fd: %w", derr)
 		}
 
-		out.Planes = append(out.Planes, DmabufPlane{FD: dup, Offset: uint32(sl.Offset), Stride: uint32(sl.RowPitch)})
+		plane := gpu.DmabufPlane{FD: dup, Offset: uint32(sl.Offset), Stride: uint32(sl.RowPitch)}
+
+		out.Planes = append(out.Planes, plane)
 	}
 
 	if err := b.createDmabufFramebuffer(t); err != nil {
 		closePlanes(out.Planes)
 
-		return t, DmabufImage{}, err
+		return t, gpu.DmabufImage{}, err
 	}
 
 	return t, out, nil
@@ -1056,7 +1061,7 @@ func (b *Backend) destroyDmabufTarget(t *dmabufTarget) {
 
 // clearSizeErr drops a sticky size mismatch so the backend is usable again.
 func (b *Backend) clearSizeErr() {
-	if errors.Is(b.err, ErrDmabufSize) {
+	if errors.Is(b.err, gpu.ErrDmabufSize) {
 		b.err = nil
 	}
 }
@@ -1145,7 +1150,7 @@ func (b *Backend) beginFrame(w, h int) {
 
 	if d := b.dmaTarget(); d != nil {
 		if d.w != w || d.h != h {
-			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", ErrDmabufSize, w, h, d.w, d.h)
+			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", gpu.ErrDmabufSize, w, h, d.w, d.h)
 
 			return
 		}

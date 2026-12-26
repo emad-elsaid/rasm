@@ -19,7 +19,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
@@ -68,7 +67,8 @@ type Window struct {
 	taskbarReady  bool
 	progressState int
 	progressValue float32
-	backend       *d3d11.Backend
+	backend       gpu.Win32Surface
+	rendererName  string
 
 	hwnd                                                   uintptr
 	thread                                                 *uiThread
@@ -568,7 +568,7 @@ func (w *Window) Renderer() *rasm.Renderer {
 // RendererName identifies the active presenter, including software fallback.
 func (w *Window) RendererName() string {
 	if w.backend != nil {
-		return selection.D3D11
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -650,6 +650,7 @@ func (w *Window) applyProgress() bool {
 
 	table := *taskbar
 	this := uintptr(unsafe.Pointer(taskbar))
+
 	defer func() { _, _, _ = syscall.SyscallN(table[2], this) }()
 
 	hr, _, _ = syscall.SyscallN(table[3], this)
@@ -1227,9 +1228,12 @@ func (w *Window) detachGPU() {
 	}
 
 	w.raster.DetachSink()
-	w.backend.Close()
+
+	back := w.backend
 
 	w.backend = nil
+
+	back.Close()
 }
 
 func (w *Window) blit(dc uintptr, r *gpu.Raster) error {

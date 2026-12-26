@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWindow_DetachMetal(t *testing.T) {
+func TestWindow_DetachGPU(t *testing.T) {
 	t.Setenv(selection.RendererEnv, selection.Metal)
 
 	var (
@@ -52,7 +52,7 @@ func TestWindow_DetachMetal(t *testing.T) {
 
 		reason = w.RenderNow()
 		err = w.RunFor(100 * time.Millisecond)
-		recovered = w.RendererName() == selection.Software && !w.raster.SinkAttached() && w.metalLayer == 0 &&
+		recovered = w.RendererName() == selection.Software && !w.raster.SinkAttached() && w.gpuLayer == 0 &&
 			w.Frames() > count && send(w.layer, "contents") != 0
 	})
 	require.NoError(t, err)

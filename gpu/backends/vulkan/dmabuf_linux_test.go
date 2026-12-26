@@ -40,7 +40,7 @@ func dmabufBackend(tb testing.TB) *Backend {
 	return b
 }
 
-func hasMod(f DmabufFormat, m uint64) bool {
+func hasMod(f gpu.DmabufFormat, m uint64) bool {
 	return slices.Contains(f.Modifiers, m)
 }
 
@@ -57,7 +57,7 @@ func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
 }
 
 // importRead imports plane fds into a second image and reads it back.
-func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
+func importRead(t *testing.T, b *Backend, img gpu.DmabufImage) []uint32 {
 	t.Helper()
 
 	a := b.api
@@ -113,7 +113,7 @@ func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 	return out
 }
 
-func mmapRead(t *testing.T, img DmabufImage) []uint32 {
+func mmapRead(t *testing.T, img gpu.DmabufImage) []uint32 {
 	t.Helper()
 
 	p := img.Planes[0]
@@ -137,7 +137,7 @@ func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 	return out
 }
 
-func freePlanes(imgs []DmabufImage) {
+func freePlanes(imgs []gpu.DmabufImage) {
 	for _, i := range imgs {
 		closePlanes(i.Planes)
 	}
@@ -246,11 +246,11 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 
 	require.NoError(t, b.UseDmabufImage(0))
 	parityScene(b.Sink())
-	require.ErrorIs(t, b.ReadFrame(want), ErrDmabufSize, "size mismatch surfaces as a frame error")
+	require.ErrorIs(t, b.ReadFrame(want), gpu.ErrDmabufSize, "size mismatch surfaces as a frame error")
 	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on returning to readback")
 	require.NoError(t, b.UseDmabufImage(0))
 	parityScene(b.Sink())
-	require.ErrorIs(t, b.ReadFrame(want), ErrDmabufSize)
+	require.ErrorIs(t, b.ReadFrame(want), gpu.ErrDmabufSize)
 	b.FreeDmabufImages()
 	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on free")
 }
@@ -295,7 +295,7 @@ func TestBackend_DrmDevices(t *testing.T) {
 	}
 }
 
-func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
+func importImage(t *testing.T, b *Backend, img gpu.DmabufImage) uint64 {
 	t.Helper()
 
 	a := b.api
@@ -335,7 +335,7 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 	return image
 }
 
-func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint64 {
+func importMemory(t *testing.T, b *Backend, img gpu.DmabufImage, image uint64) uint64 {
 	t.Helper()
 
 	a := b.api
@@ -370,7 +370,7 @@ func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint6
 	return mem
 }
 
-func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uint64) {
+func copyImportedImage(t *testing.T, b *Backend, img gpu.DmabufImage, image, buf uint64) {
 	t.Helper()
 
 	a := b.api

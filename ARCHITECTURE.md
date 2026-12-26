@@ -4,6 +4,10 @@ Rasm is an independent pure-Go UI engine derived from BUI and Blender.
 Current Go contracts, interaction tests and software raster output define its behavior.
 The [original port record](docs/history/port.md) is historical; no external checkout or synchronization is required.
 
+## Architecture goals
+
+- Adding a rendering backend requires zero changes to applications, examples, widgets, or existing host implementations.
+
 ## Start here
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
@@ -26,7 +30,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values.
 - Timing: UI and media deadlines use `time.Time` from `time.Now` to preserve monotonic readings. `Context.Now` follows the virtual host during replay. Media stays on real time. Intervals use `time.Duration`.
 - EGL: overlapping clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
-- Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
+- Rendering: `gpu/backends.Drivers()` lists built-in drivers in preference order. `host/selection` filters them by the presentation interfaces in `gpu`. Hosts supply native resources. Drivers probe, initialize and close their own backends.
+- Native resources: X11 closes its private Xlib display after the attached surface. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
 - Native dispatch: Cocoa views retain window callbacks until close. Win32 subclasses pin each window until native destruction. New owners can join a live loop through native windows. Each Windows tray owns its class and DLL references.
 - Android: the UI thread owns an `android.Activity` across NativeActivity recreation. The bootstrap initializes a pthread key once and installs the bridge in each NativeActivity instance. The initial Go stack carries the bridge and a mailbox for synchronous Vulkan calls on a dedicated native thread.
 - X11 connections: each window handles unknown extension errors on its own connection so a disconnected monitor completes pending RandR requests without changing XGB's process-wide decoder tables.
@@ -77,6 +82,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
+| `gpu/backends` | Built-in renderer discovery without device initialization. | gpu and concrete backend packages |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
 | `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
@@ -97,14 +103,14 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename, text, widgets/text and widgets/textfield |
 | `a11y` | Roles, nodes, subtree links, reader actions and per-context publication. `rasm.Base` implements `a11y.Source` and `rasm.Context` implements `a11y.Context`. | input, text |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
-| `host/android` | One ARM64 NativeActivity, ordered input and soft keyboard. The Go UI loop borrows the native window for direct Vulkan presentation and repaints each acquired image in full. Android's looper owns native views, waits for borrowed frames on surface loss and posts RGBA buffers for readback or software. | rasm, gpu, gpu/backends/vulkan and host/selection |
-| `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
-| `host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, rasm, text, internal/desktop and host helpers; never app |
+| `host/android` | One ARM64 NativeActivity, ordered input and soft keyboard. The Go UI loop borrows the native window for direct presentation and repaints each acquired image in full. Android's looper owns native views, waits for borrowed frames on surface loss and posts RGBA buffers for readback or software. | rasm, gpu and host/selection |
+| `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, native presentation and GDI blits. | gpu, rasm, internal/desktop and host helpers; never app |
+| `host/cocoa` | Main-thread AppKit host with a rendering layer and Core Graphics fallback. | gpu, rasm, text, internal/desktop and host helpers; never app |
 | `host/internal/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | rasm only |
-| `host/selection` | Host and renderer names, per-window requests, environment defaults, availability and selection plans. | no module package |
-| `host/wasm` | Browser window host over syscall/js and a canvas. | gpu, gpu/backends/webgl, rasm and host/internal/hostutil |
-| `host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
-| `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
+| `host/selection` | Host and renderer names, per-window requests, environment defaults, availability and selection plans. | gpu and gpu/backends |
+| `host/wasm` | Browser window host over syscall/js and a canvas. | gpu, rasm and host helpers |
+| `host/x11` | Pure-Go X11 window host over xgb. | gpu, rasm, internal/desktop and host helpers; never app |
+| `host/wayland` | Pure-Go native Wayland window host with shared memory and optional DMA-BUF presentation. | gpu, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, a11y, input, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widget packages; numeric inputs use internal/expr, text editors use text, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
 | `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and widgets/list |

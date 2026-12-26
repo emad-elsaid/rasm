@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package vulkan
+package gpu
 
 // DmabufPlane describes one plane; the caller must close its duplicate FD.
 type DmabufPlane struct {

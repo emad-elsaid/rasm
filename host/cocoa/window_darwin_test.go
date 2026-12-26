@@ -538,7 +538,7 @@ func TestNewWindow(t *testing.T) {
 		presented = w.Frames() > 0 && w.RendererName() == mode
 
 		if mode == selection.Metal {
-			presented = presented && w.raster.SinkAttached() && send(w.metalLayer, "superlayer") == w.layer
+			presented = presented && w.raster.SinkAttached() && send(w.gpuLayer, "superlayer") == w.layer
 		} else {
 			presented = presented && send(w.layer, "contents") != 0
 		}

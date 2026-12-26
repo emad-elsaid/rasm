@@ -645,7 +645,7 @@ negotiation and limits. Wayland tries Vulkan first. Force it with
 
 For each zero-copy image, Rasm repaints regions that changed since its last use.
 Transparent Wayland windows retain zero-copy with premultiplied `0xAARRGGBB`.
-Transparent X11 windows use software. `TestWindow_Vulkan/WaylandVulkanLive`
+Transparent X11 windows use software. `TestWindow_Presenter/WaylandVulkanLive`
 checks the readback path, and `TestWindow_GPUZeroCopy/WaylandZeroCopyLive`
 checks the dmabuf path.
 

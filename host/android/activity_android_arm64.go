@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
@@ -39,10 +39,7 @@ func (a *Activity) FilesDir() string {
 
 // Renderers lists the Android renderers in automatic selection order.
 func Renderers() []selection.RendererOption {
-	return []selection.RendererOption{
-		{Name: selection.Vulkan, Available: vulkan.Available()},
-		{Name: selection.Software, Available: true},
-	}
+	return selection.Candidates(selection.Android, "")
 }
 
 // NewWindow claims the Activity for ctx until Free. An empty renderer uses RASM_GPU.
@@ -51,27 +48,39 @@ func (a *Activity) NewWindow(ctx *rasm.Context, renderer string, trace func(stri
 		return nil, rasm.ErrNoHost
 	}
 
-	info, err := selection.ResolveRenderer(renderer, selection.Android, Renderers())
+	mode, err := selection.RendererRequest(renderer)
 	if err != nil {
 		a.claimed.Store(false)
 
 		return nil, err
 	}
 
-	w := &Window{Activity: a, ctx: ctx, prev: ctx.Host, trace: trace, auto: info.Mode == selection.Auto}
-	if info.Name == selection.Vulkan {
-		w.vk, err = vulkan.New()
-		if err != nil {
-			if !w.auto {
-				a.claimed.Store(false)
+	plan, explicit, err := selection.PlanRenderers(mode, selection.Android, Renderers())
+	if err != nil {
+		a.claimed.Store(false)
 
-				return nil, err
-			}
-
-			ctx.ReportRenderError(err)
-		}
+		return nil, err
 	}
 
+	w := &Window{Activity: a, ctx: ctx, prev: ctx.Host, trace: trace, auto: !explicit}
+
+	recovered, err := selection.Attach(plan, func(driver gpu.AndroidDriver) error {
+		back, err := driver.OpenAndroid()
+		if err != nil {
+			return err
+		}
+
+		w.backend, w.rendererName = back, driver.Name()
+
+		return nil
+	})
+	if err != nil {
+		a.claimed.Store(false)
+
+		return nil, err
+	}
+
+	ctx.ReportRenderError(recovered)
 	ctx.SetHost(w)
 
 	if trace != nil {

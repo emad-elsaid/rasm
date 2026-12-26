@@ -2,8 +2,6 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The automatic GPU path: Vulkan, then GL, then software.
-
 package x11
 
 import (
@@ -14,12 +12,9 @@ import (
 	"github.com/jezek/xgb/xproto"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/gl"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-// gpuEnv is the renderer switch: RASM_GPU=auto|vulkan|vk|gl|software.
 const gpuEnv = selection.RendererEnv
 
 type presenterError string
@@ -37,27 +32,11 @@ const (
 
 // RendererCandidates lists the X11 renderers in priority order.
 func RendererCandidates() []selection.RendererOption {
-	display := os.Getenv("DISPLAY") != ""
-	vkOK, glOK := display && vulkan.Available(), display && gl.Available()
-	vkDetail, glDetail := "", ""
-
-	if !display {
-		vkDetail, glDetail = "DISPLAY is not set", "DISPLAY is not set"
-	} else {
-		if !vkOK {
-			vkDetail = "libvulkan does not load"
-		}
-
-		if !glOK {
-			glDetail = "libEGL/libGLESv2 do not load"
-		}
+	if os.Getenv("DISPLAY") == "" {
+		return selection.Candidates(selection.X11, "DISPLAY is not set")
 	}
 
-	return []selection.RendererOption{
-		{Name: selection.Vulkan, Available: vkOK, Detail: vkDetail},
-		{Name: selection.GL, Available: glOK, Detail: glDetail},
-		{Name: selection.Software, Available: true},
-	}
+	return selection.Candidates(selection.X11, "")
 }
 
 // requestedRenderer reads the override or RASM_GPU; errors stay visible.

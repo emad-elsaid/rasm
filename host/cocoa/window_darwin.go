@@ -15,7 +15,6 @@ import (
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
@@ -26,8 +25,9 @@ import (
 // Window owns an NSWindow and its layer-hosting content view on the main thread.
 type Window struct {
 	app                            *Application
-	backend                        *metal.Backend
-	metalLayer                     objc.ID
+	backend                        gpu.CocoaSurface
+	rendererName                   string
+	gpuLayer                       objc.ID
 	command                        bool
 	marked, selected               textRange
 	id, view, layer                objc.ID
@@ -85,7 +85,7 @@ func (w *Window) Free() {
 
 	w.Close()
 	w.video.close()
-	w.detachMetal()
+	w.detachGPU()
 	send(w.id, "setDelegate:", 0)
 	send(w.id, "makeFirstResponder:", 0)
 	send(w.id, "setContentView:", 0)
@@ -170,7 +170,7 @@ func (w *Window) Renderer() *rasm.Renderer {
 // RendererName identifies the active presenter after any fallback.
 func (w *Window) RendererName() string {
 	if w.backend != nil {
-		return selection.Metal
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -354,7 +354,7 @@ func (w *Window) Request() {
 	}
 }
 
-// SetVSync changes animation pacing and Metal display synchronization on the main thread.
+// SetVSync changes animation pacing and display synchronization on the main thread.
 func (w *Window) SetVSync(on bool) bool {
 	w.unpaced = !on
 	if !on {
@@ -362,8 +362,8 @@ func (w *Window) SetVSync(on bool) bool {
 		w.app.wake()
 	}
 
-	if w.metalLayer != 0 {
-		send(w.metalLayer, "setDisplaySyncEnabled:", on)
+	if w.backend != nil {
+		w.backend.SetDisplaySync(on)
 	}
 
 	return true
@@ -464,7 +464,7 @@ func (w *Window) Pump() int {
 	return len(w.app.windows)
 }
 
-// Present records a Metal submission or displays a software raster through Core Graphics.
+// Present records a GPU submission or displays a software raster through Core Graphics.
 func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || r.Width() == 0 || r.Height() == 0 {
 		return nil
@@ -486,7 +486,7 @@ func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 			return nil
 		}
 
-		send(w.metalLayer, "setHidden:", false)
+		send(w.gpuLayer, "setHidden:", false)
 
 		w.frames++
 
@@ -538,8 +538,8 @@ func (w *Window) updateBacking(bounds rect, scale float64) {
 	w.width = max(1, int(bounds.W*scale))
 	w.height = max(1, int(bounds.H*scale))
 
-	if w.metalLayer != 0 {
-		w.resizeMetal(bounds, scale)
+	if w.gpuLayer != 0 {
+		w.resizeGPU(bounds, scale)
 	}
 
 	if scale != w.scale {
@@ -822,58 +822,50 @@ func (w *Window) tick(now time.Time) {
 	}
 }
 
-func (w *Window) attachMetal() error {
+func (w *Window) attachGPU(driver gpu.CocoaDriver) error {
 	defer pool()()
 
-	backend, err := metal.New()
+	backend, layer, err := driver.OpenCocoa()
 	if err != nil {
 		return err
 	}
 
-	layer := send(class("CAMetalLayer"), "layer")
-	if layer == 0 {
-		backend.Close()
-
-		return errors.New("cocoa: CAMetalLayer unavailable")
-	}
-
-	w.metalLayer = layer
-	w.backend = backend
-	backend.AttachLayer(layer)
-	w.resizeMetal(get[rect](w.view, "bounds"), w.scale)
-	send(w.layer, "addSublayer:", layer)
+	w.backend, w.rendererName, w.gpuLayer = backend, driver.Name(), objc.ID(layer)
+	w.resizeGPU(get[rect](w.view, "bounds"), w.scale)
+	send(w.layer, "addSublayer:", w.gpuLayer)
 	w.raster.AttachSink(backend.Sink())
 
 	return nil
 }
 
-func (w *Window) resizeMetal(bounds rect, scale float64) {
+func (w *Window) resizeGPU(bounds rect, scale float64) {
 	tx := class("CATransaction")
 	send(tx, "begin")
 	send(tx, "setDisableActions:", true)
-	send(w.metalLayer, "setFrame:", bounds)
-	send(w.metalLayer, "setContentsScale:", scale)
-	send(w.metalLayer, "setDrawableSize:", point{float64(w.width), float64(w.height)})
+	send(w.gpuLayer, "setFrame:", bounds)
+	send(w.gpuLayer, "setContentsScale:", scale)
+	w.backend.SetDrawableSize(w.width, w.height)
 	send(tx, "commit")
 }
 
-func (w *Window) detachMetal() {
+func (w *Window) detachGPU() {
 	if w.backend == nil {
 		return
 	}
 
 	w.raster.DetachSink()
-	send(w.metalLayer, "removeFromSuperlayer")
+	send(w.gpuLayer, "removeFromSuperlayer")
 
-	w.metalLayer = objc.ID(0)
-	w.backend.Close()
+	back := w.backend
 
-	w.backend = nil
+	w.backend, w.gpuLayer = nil, 0
+
+	back.Close()
 }
 
 func (w *Window) presentRaster(r *gpu.Raster) error {
-	if w.metalLayer != 0 {
-		send(w.metalLayer, "setHidden:", true)
+	if w.gpuLayer != 0 {
+		send(w.gpuLayer, "setHidden:", true)
 	}
 
 	pixels := r.Pixels()
@@ -909,7 +901,7 @@ func (w *Window) presentRaster(r *gpu.Raster) error {
 }
 
 func (w *Window) fallback() {
-	w.detachMetal()
+	w.detachGPU()
 
 	w.ctx.FullDirty = true
 	w.Request()

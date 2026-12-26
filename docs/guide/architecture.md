@@ -342,9 +342,8 @@ debug variable to print the resolved host and mode. See [Hosts](/guide/hosts).
   candidates for `auto`. An explicit request tries only the named candidate and fails with
   `ErrHostUnavailable`, `ErrRendererUnavailable` or `ErrRendererUnsupported`
   instead of switching.
-- **Host-aware renderer support**: `SupportedRenderers(host)` is X11
-  Vulkan/GL/software, Wayland Vulkan/software, browser WebGL/software and
-  headless software.
+- **Host-aware renderer support**: `SupportedRenderers(host)` lists the
+  [renderers each host supports](/guide/hosts#automatic-renderers).
 - **Resolution**: `ResolveHost` and `ResolveRenderer` apply the request to the
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
   the chosen name, request mode, and ordered candidate list.
@@ -373,10 +372,16 @@ a run, they use the whole-run mask. Backends that don't consume an extension
 degrade to the older primitive: an untextured triangle list, or a single
 text-mask quad.
 
-The host owns the presenter decision through `host/selection`. Each
-platform host reports `RendererCandidates` with availability and a `Detail`.
-`selection.PlanRenderers` keeps only the renderers
-`selection.SupportedRenderers(host)` allows and preserves the host's order.
+Adding a rendering backend requires zero changes to applications, examples, widgets, or existing host implementations.
+Implement `gpu.Driver` and the presentation interfaces your backend supports.
+List the driver in `gpu/backends.Drivers()` in preference order.
+For example, `gpu.X11Driver` opens a window surface and `gpu.ReadbackDriver`
+provides frames for Wayland. Implement `gpu.OffscreenDriver` to support the
+showcase benchmark.
+
+`host/selection` matches drivers to hosts by interface. Each driver probes
+availability and opens its own backend using resources the host supplies.
+The host attaches the backend's sink and reports the active driver's name.
 
 Request GPU rendering with `RASM_GPU` or `SetGPU(true)`. Use `SetRenderer`
 to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
@@ -387,6 +392,7 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 - **Wayland:** `host/wayland` uses Vulkan to render into exported dmabuf images
   that the compositor samples directly. It falls back to copying pixels into
   the `wl_shm` buffer, then to software.
+- **Win32:** the host tries Direct3D 11, then software.
 - **Browser:** the host attaches WebGL to the canvas and falls back to Canvas2D `ImageData`.
 
 ## Adding a widget plugin

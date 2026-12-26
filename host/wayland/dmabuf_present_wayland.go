@@ -2,11 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Zero-copy Vulkan presentation: the frame renders into exported dmabuf
-// images that the compositor samples as wl_buffers. Negotiation picks an
-// ARGB8888 modifier both sides support on the Vulkan device; buffers are
-// probed with the non-fatal async create, and any failure demotes the window
-// to the readback path.
+// The compositor samples exported images directly, with readback on failure.
 
 package wayland
 
@@ -16,7 +12,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
@@ -29,9 +25,9 @@ const dmabufNegotiationTimeout = 3 * time.Second
 
 const (
 	errNoCompDmabuf   sentinel = "compositor offers no ARGB8888 dmabuf"
-	errNoVkDmabuf     sentinel = "vulkan exports no ARGB8888 dmabuf"
-	errNoCommonMod    sentinel = "no ARGB8888 modifier shared by compositor and Vulkan"
-	errDeviceMismatch sentinel = "compositor and Vulkan devices differ and no tranche targets Vulkan"
+	errNoExport       sentinel = "renderer exports no ARGB8888 dmabuf"
+	errNoCommonMod    sentinel = "no ARGB8888 modifier shared by compositor and renderer"
+	errDeviceMismatch sentinel = "compositor and renderer devices differ and no tranche targets the renderer"
 	errDmabufDisabled sentinel = dmabufEnv + "=0"
 	errNoDmabufGlobal sentinel = "compositor has no zwp_linux_dmabuf_v1"
 	errProbeFailed    sentinel = "compositor rejected every modifier"
@@ -39,10 +35,10 @@ const (
 
 // dmabufSource is a presenter that can render into exported dmabuf images.
 type dmabufSource interface {
-	gpuFrameSource
+	gpu.Readback
 	DrmDevices() (primary, render uint64, ok bool)
-	DmabufFormats() []vulkan.DmabufFormat
-	NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64) ([]vulkan.DmabufImage, error)
+	DmabufFormats() []gpu.DmabufFormat
+	NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64) ([]gpu.DmabufImage, error)
 	UseDmabufImage(i int) error
 	FreeDmabufImages()
 	Err() error
@@ -57,30 +53,30 @@ type dmabufOffer struct {
 
 // dmabufNegotiate returns the modifiers to try in order (tiled first, LINEAR last)
 // and the device match: "main", "tranche" (hybrid GPU) or "unknown".
-func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) ([]uint64, string, error) {
-	var vkMods []uint64
+func dmabufNegotiate(o dmabufOffer, formats []gpu.DmabufFormat, devices []uint64) ([]uint64, string, error) {
+	var supported []uint64
 
-	for _, f := range vk {
+	for _, f := range formats {
 		if f.Fourcc == drmFormatARGB8888 {
-			vkMods = f.Modifiers
+			supported = f.Modifiers
 		}
 	}
 
-	if len(vkMods) == 0 {
-		return nil, "", errNoVkDmabuf
+	if len(supported) == 0 {
+		return nil, "", errNoExport
 	}
 
-	known := len(vkDevs) > 0
+	known := len(devices) > 0
 	match := "unknown"
 
 	if known && o.HasMain {
 		match = "tranche"
-		if slices.Contains(vkDevs, o.Main) {
+		if slices.Contains(devices, o.Main) {
 			match = "main"
 		}
 	}
 
-	mods, sawARGB := o.commonModifiers(vkMods, vkDevs)
+	mods, sawARGB := o.commonModifiers(supported, devices)
 
 	switch {
 	case !sawARGB:
@@ -98,13 +94,13 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 	return mods, match, nil
 }
 
-func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
+func (o dmabufOffer) commonModifiers(supported, devices []uint64) ([]uint64, bool) {
 	sawARGB := false
 
 	var mods []uint64
 
 	for _, t := range o.Tranches {
-		onVk := len(vkDevs) == 0 || t.Device == 0 || slices.Contains(vkDevs, t.Device)
+		onDevice := len(devices) == 0 || t.Device == 0 || slices.Contains(devices, t.Device)
 		for _, f := range t.Formats {
 			if f.Fourcc != drmFormatARGB8888 {
 				continue
@@ -113,7 +109,7 @@ func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
 			sawARGB = true
 
 			for _, m := range f.Modifiers {
-				if onVk && m != drmModInvalid && slices.Contains(vkMods, m) && !slices.Contains(mods, m) {
+				if onDevice && m != drmModInvalid && slices.Contains(supported, m) && !slices.Contains(mods, m) {
 					mods = append(mods, m)
 				}
 			}

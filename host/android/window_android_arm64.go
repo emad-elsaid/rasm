@@ -13,7 +13,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
 	"golang.org/x/sys/unix"
@@ -28,7 +27,8 @@ type Window struct {
 	prev                           rasm.Host
 	cb                             rasm.WindowCallbacks
 	raster                         *gpu.Raster
-	vk                             *vulkan.Backend
+	backend                        gpu.AndroidSurface
+	rendererName                   string
 	auto                           bool
 	readback                       bool
 	borrowed                       uintptr
@@ -72,7 +72,7 @@ func (w *Window) Free() {
 	w.Close()
 
 	if w.ctx != nil {
-		w.releaseVulkan()
+		w.releaseGPU()
 
 		w.ctx = nil
 		w.raster = nil
@@ -142,8 +142,8 @@ func (w *Window) Frames() int {
 
 // RendererName identifies the active renderer.
 func (w *Window) RendererName() string {
-	if w.vk != nil {
-		return selection.Vulkan
+	if w.backend != nil {
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -194,7 +194,7 @@ func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 		return nil
 	}
 
-	if w.vk != nil && w.vk.SurfaceAttached() {
+	if w.backend != nil && w.backend.SurfaceAttached() {
 		return w.presentDirect(r)
 	}
 
@@ -216,8 +216,8 @@ func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	}
 
 	src := r.Pixels()
-	if w.vk != nil && r == w.raster {
-		if err := w.vk.ReadFrame(src); err != nil {
+	if w.backend != nil && r == w.raster {
+		if err := w.backend.ReadFrame(src); err != nil {
 			return err
 		}
 	}
@@ -338,10 +338,10 @@ func (w *Window) Pump() int {
 
 func (w *Window) presentDirect(r *gpu.Raster) error {
 	if r != w.raster || w.borrowed == 0 {
-		return vulkan.ErrNoFrame
+		return errors.New("android: no frame for the borrowed surface")
 	}
 
-	if err := w.vk.Present(); err != nil {
+	if err := w.backend.Present(); err != nil {
 		return err
 	}
 
@@ -371,7 +371,7 @@ func (w *Window) draw() error {
 		return nil
 	}
 
-	if w.vk == nil {
+	if w.backend == nil {
 		return w.renderFrame()
 	}
 
@@ -384,8 +384,8 @@ func (w *Window) draw() error {
 	defer w.finishSurface(p)
 
 	if !w.readback {
-		attached := w.vk.SurfaceAttached()
-		if err := w.vk.SetAndroidWindow(p, w.screen.Size(), w.view.Min); err != nil {
+		attached := w.backend.SurfaceAttached()
+		if err := w.backend.SetAndroidWindow(p, w.screen.Size(), w.view.Min); err != nil {
 			w.useReadback(err)
 		} else if !attached && w.trace != nil {
 			w.trace("presentation zero-copy")
@@ -404,15 +404,15 @@ func (w *Window) renderFrame() error {
 	width, height := w.Size()
 	if w.raster == nil || w.raster.Width() != width || w.raster.Height() != height {
 		w.raster = gpu.NewRaster(width, height)
-		if w.vk != nil {
-			w.raster.AttachSink(w.vk.Sink())
+		if w.backend != nil {
+			w.raster.AttachSink(w.backend.Sink())
 		}
 
 		w.full = true
 	}
 
 	// Each swapchain image has independent contents. Repaint the full view.
-	full := w.full || w.vk != nil && w.vk.SurfaceAttached()
+	full := w.full || w.backend != nil && w.backend.SurfaceAttached()
 
 	w.full = false
 
@@ -421,7 +421,7 @@ func (w *Window) renderFrame() error {
 		err = w.renderFailure(err)
 	} else if regions != 0 || full {
 		err = w.Present(nil, w.raster)
-		if err != nil && w.vk != nil && (w.vk.SurfaceAttached() || w.vk.Err() != nil) {
+		if err != nil && w.backend != nil && (w.backend.SurfaceAttached() || w.backend.Err() != nil) {
 			err = w.renderFailure(err)
 		}
 	}
@@ -436,18 +436,18 @@ func (w *Window) renderFrame() error {
 }
 
 func (w *Window) renderFailure(err error) error {
-	if w.vk != nil && w.vk.SurfaceAttached() && w.vk.Err() == nil {
+	if w.backend != nil && w.backend.SurfaceAttached() && w.backend.Err() == nil {
 		w.useReadback(err)
 		w.Request()
 
 		return nil
 	}
 
-	if w.vk == nil || !w.auto {
+	if w.backend == nil || !w.auto {
 		return err
 	}
 
-	w.releaseVulkan()
+	w.releaseGPU()
 
 	if w.trace != nil {
 		w.trace("renderer " + w.RendererName())
@@ -474,15 +474,15 @@ func (w *Window) useReadback(err error) {
 }
 
 func (w *Window) detachSurface() {
-	if w.vk != nil {
-		_ = w.vk.SetAndroidWindow(0, image.Point{}, image.Point{})
+	if w.backend != nil {
+		_ = w.backend.SetAndroidWindow(0, image.Point{}, image.Point{})
 	}
 
 	w.readback = false
 }
 
-func (w *Window) releaseVulkan() {
-	if w.vk == nil {
+func (w *Window) releaseGPU() {
+	if w.backend == nil {
 		return
 	}
 
@@ -490,9 +490,11 @@ func (w *Window) releaseVulkan() {
 		w.raster.DetachSink()
 	}
 
-	w.vk.Close()
+	back := w.backend
 
-	w.vk = nil
+	w.backend = nil
+
+	back.Close()
 }
 
 func (w *Window) clip(command uint32, text []uint16) bool {

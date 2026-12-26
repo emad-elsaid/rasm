@@ -213,25 +213,11 @@ func planRenderer() string {
 
 // rendererText is the attached renderer and host, naming the plan on a fallback.
 func rendererText(plan, actual, hostName string) string {
-	name := rendererName(actual)
 	if actual != plan {
-		name = fmt.Sprintf("%s (fallback from %s)", name, rendererName(plan))
+		actual = fmt.Sprintf("%s (fallback from %s)", actual, plan)
 	}
 
-	return fmt.Sprintf("renderer: %s · %s", name, hostName)
-}
-
-func rendererName(n string) string {
-	switch n {
-	case "vulkan":
-		return "Vulkan"
-	case "gl":
-		return "GL"
-	case "webgl":
-		return "WebGL"
-	}
-
-	return "CPU"
+	return fmt.Sprintf("renderer: %s · %s", actual, hostName)
 }
 
 func (d *demo) flashf(format string, args ...any) {
@@ -507,13 +493,9 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 	}
 
 	draw := func() error {
-		d.app.RenderRaster(w, h, true)
+		_, err := d.app.Render(w, h, true)
 
-		if backend != nil {
-			return backend.Err()
-		}
-
-		return nil
+		return err
 	}
 
 	frames, elapsed, err := measureFrames(draw, duration, backend, pixels)
@@ -523,7 +505,7 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 
 	fps := float64(frames) / elapsed.Seconds()
 	fmt.Printf("%s · %s · %dx%d offscreen · %d frames in %.3fs · %.1f FPS · %.3f ms/frame\n",
-		d.pages[tab], rendererName(mode), w, h, frames, elapsed.Seconds(), fps, 1000/fps)
+		d.pages[tab], mode, w, h, frames, elapsed.Seconds(), fps, 1000/fps)
 
 	return nil
 }

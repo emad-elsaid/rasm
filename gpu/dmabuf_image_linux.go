@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package vulkan
+package gpu
 
 // DmabufImage describes one exported render target.
 type DmabufImage struct {

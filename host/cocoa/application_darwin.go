@@ -124,7 +124,12 @@ func (app *Application) NewWindowWithRenderer(
 		app = app.activeLoop()
 	}
 
-	renderer, err := selection.ResolveRenderer(name, selection.Cocoa, RendererCandidates())
+	mode, err := selection.RendererRequest(name)
+	if err != nil {
+		return nil, err
+	}
+
+	plan, _, err := selection.PlanRenderers(mode, selection.Cocoa, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}
@@ -134,16 +139,14 @@ func (app *Application) NewWindowWithRenderer(
 		return nil, err
 	}
 
-	if renderer.Name == selection.Metal {
-		err = w.attachMetal()
-		if err != nil && renderer.Mode == selection.Metal {
-			w.Free()
+	recovered, err := selection.Attach(plan, w.attachGPU)
+	if err != nil {
+		w.Free()
 
-			return nil, err
-		}
-
-		ctx.ReportRenderError(err)
+		return nil, err
 	}
+
+	ctx.ReportRenderError(recovered)
 
 	return w, nil
 }

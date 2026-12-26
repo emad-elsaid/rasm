@@ -10,7 +10,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"golang.org/x/sys/windows"
 )
@@ -41,7 +40,12 @@ func (rt *Runtime) NewWindowWithRenderer(
 		return nil, errors.New("win32: missing context")
 	}
 
-	renderer, err := selection.ResolveRenderer(mode, selection.Win32, RendererCandidates())
+	mode, err := selection.RendererRequest(mode)
+	if err != nil {
+		return nil, err
+	}
+
+	plan, _, err := selection.PlanRenderers(mode, selection.Win32, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}
@@ -54,19 +58,25 @@ func (rt *Runtime) NewWindowWithRenderer(
 	w.SetSize(width, height)
 
 	w.raster = gpu.NewRaster(w.width, w.height)
-	if renderer.Name == selection.D3D11 {
-		w.backend, err = d3d11.New(w.hwnd)
-		switch {
-		case err == nil:
-			w.raster.AttachSink(w.backend.Sink())
-		case renderer.Mode == selection.D3D11:
-			w.Free()
 
-			return nil, err
-		default:
-			ctx.ReportRenderError(err)
+	recovered, err := selection.Attach(plan, func(driver gpu.Win32Driver) error {
+		back, err := driver.OpenWin32(w.hwnd)
+		if err != nil {
+			return err
 		}
+
+		w.backend, w.rendererName = back, driver.Name()
+		w.raster.AttachSink(back.Sink())
+
+		return nil
+	})
+	if err != nil {
+		w.Free()
+
+		return nil, err
 	}
+
+	ctx.ReportRenderError(recovered)
 
 	return w, nil
 }

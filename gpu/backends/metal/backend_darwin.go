@@ -208,6 +208,16 @@ func (b *Backend) AttachLayer(layer objc.ID) {
 	send(layer, "setFramebufferOnly:", false)
 }
 
+// SetDrawableSize sizes the layer's render target in pixels.
+func (b *Backend) SetDrawableSize(width, height int) {
+	send(b.layer, "setDrawableSize:", struct{ W, H float64 }{float64(width), float64(height)})
+}
+
+// SetDisplaySync controls the layer's display synchronization.
+func (b *Backend) SetDisplaySync(on bool) {
+	send(b.layer, "setDisplaySyncEnabled:", on)
+}
+
 // Presented reports whether the last frame acquired and submitted a drawable.
 func (b *Backend) Presented() bool {
 	return b.presented && b.Err() == nil
