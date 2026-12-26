@@ -135,6 +135,72 @@ func TestBase_RequestFrame(t *testing.T) {
 	require.Equal(t, 1, requested)
 }
 
+func TestContext_ShowTouchOverlay(t *testing.T) {
+	t.Run("adding a control damages the frame", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := column.New(column.Opt{}, button.New("First", button.Opt{}))
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		before := slices.Clone(r.Pixels())
+
+		layer.Add(button.New("Second", button.Opt{}))
+
+		regions, err := ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Positive(t, regions)
+		require.False(t, slices.Equal(before, r.Pixels()))
+	})
+
+	t.Run("scale changes at fixed bounds", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Scale", button.Opt{})
+
+		owner.overlay = column.New(column.Opt{}, child)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Equal(t, ctx.Unit(), child.H)
+		ctx.SetScale(2)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, ctx.Unit(), child.H)
+	})
+
+	t.Run("configuration and view notifications", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Events", button.Opt{})
+		child.SetEvents(true)
+		child.SetViewEvents(true)
+
+		var changes []int
+
+		rasm.On(child, rasm.Handlers{
+			Configure: func(_ rasm.Widget, w, _ int) { changes = append(changes, w) },
+			View:      func(rasm.Widget) { changes = append(changes, -1) },
+		})
+
+		owner.overlay = column.New(column.Opt{}, child)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		_, err = ctx.Render(r, 250, 150, true)
+		require.NoError(t, err)
+		require.Equal(t, []int{300, -1, 250}, changes)
+	})
+}
+
 func TestContext_ForgetInput(t *testing.T) {
 	t.Run("self-releasing overlay clears its pixels", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)

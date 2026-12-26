@@ -768,7 +768,9 @@ func (ctx *Context) ShowTouchOverlay() bool {
 	ctx.touch.layer = layer
 	layer.Parent = n
 	ctx.mountTree(layer)
-	n.Invalidate()
+
+	ctx.LayoutDirty = true
+	ctx.Request()
 
 	return true
 }
@@ -1227,7 +1229,7 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
-	for _, r := range []*Base{ctx.Root, ctx.Header()} {
+	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
 		if r != nil {
 			ctx.damageMoved(r, true, false)
 		}
@@ -1697,7 +1699,6 @@ func (ctx *Context) forgetInput(subtree *Base) {
 
 	if layer := ctx.touch.layer; layer == subtree && subtree.Detaching() {
 		ctx.touch.layer = nil
-		ctx.FullDirty = true
 	} else if layer != nil && layer.Parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
 	}
@@ -3135,6 +3136,10 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	ctx.arrangeEpoch = ctx.measureEpoch
 	ctx.viewport.arrange(ctx.Root, w, h, rd)
 
+	if layer := ctx.touchLayer(); layer != nil {
+		Arrange(layer, 0, 0, float32(w), float32(h), rd)
+	}
+
 	for _, p := range ctx.Popups.items {
 		PopupPlace(p, w, h)
 	}
@@ -3190,10 +3195,6 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 
 	if ctx.LayoutDirty { // a scroll command changed the layout
 		ctx.Layout()
-	}
-
-	if layer := ctx.touchLayer(); layer != nil {
-		Arrange(layer, 0, 0, float32(w), float32(h), frame.renderer)
 	}
 
 	ctx.runFrameCallbacks()
@@ -3319,7 +3320,6 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 	ctx.viewport.draw(ctx.Root, w, h, rd)
 
 	if layer := ctx.touchLayer(); layer != nil {
-		Arrange(layer, 0, 0, float32(w), float32(h), rd)
 		DrawTree(layer, rd)
 	}
 
@@ -3961,6 +3961,10 @@ func (ctx *Context) viewsCheck() {
 	ctx.configurePending = false
 
 	changed := appendNotifications(nil, ctx.Root)
+	if layer := ctx.touch.layer; layer != nil && layer.W > 0 && layer.H > 0 {
+		changed = appendNotifications(changed, layer)
+	}
+
 	for _, c := range changed { // after the walk: callbacks may edit
 		if c.kind == EvConfigure {
 			Emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
