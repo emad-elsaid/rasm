@@ -177,7 +177,7 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 	}
 
 	selected := c.Anchor.Dy() > 0
-	showMenu := (selected || w.held) && !w.dragging && ctx.Grab == nil
+	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
 
 	if showMenu && w.bounds[0].Dx() > 0 {
 		w.placeMenu(rd, caret, c.Anchor)

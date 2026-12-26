@@ -109,6 +109,7 @@ func (s *contextInput) forget(subtree *Base) {
 			s.releasePointer()
 
 			s.Grab = nil
+			s.Dragging = false
 		}
 	}
 
@@ -779,7 +780,7 @@ func (ctx *Context) HideTouchOverlay() {
 		return
 	}
 
-	ctx.touch.layer, ctx.touch.capture = nil, nil
+	ctx.touch.layer = nil
 	ctx.forget(layer)
 
 	layer.Parent = nil
@@ -1694,7 +1695,10 @@ func (ctx *Context) forgetHover(subtree *Base) {
 func (ctx *Context) forgetInput(subtree *Base) {
 	ctx.forgetHover(subtree)
 
-	if layer := ctx.touch.layer; layer != nil && layer.Parent.IsWithin(subtree) {
+	if layer := ctx.touch.layer; layer == subtree && subtree.Detaching() {
+		ctx.touch.layer = nil
+		ctx.FullDirty = true
+	} else if layer != nil && layer.Parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
 	}
 
@@ -1902,6 +1906,7 @@ func (ctx *Context) frameNodes() []*Base {
 	}
 	walk(ctx.Root)
 	walk(ctx.Header())
+	walk(ctx.touch.layer)
 	walk(ctx.HoverLayer())
 
 	for _, popup := range ctx.Popups.items {
@@ -1967,7 +1972,7 @@ func (ctx *Context) updateFrames() {
 			c.wantFrame = true
 		}
 
-		if !c.wantFrame && c.lastW == n.W && c.lastH == n.H {
+		if !framePending(n) {
 			continue
 		}
 
@@ -1982,8 +1987,7 @@ func (ctx *Context) updateFrames() {
 
 func (ctx *Context) framesPending() bool {
 	for _, n := range ctx.frameNodes() {
-		c := n.frame
-		if c.wantFrame && frameLive(n, ctx) {
+		if framePending(n) && frameLive(n, ctx) {
 			return true
 		}
 	}
@@ -2450,19 +2454,26 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 	}
 }
 
-func (ctx *Context) grabMotion(x, y, mods int) int {
-	vx, vy := x+ctx.OffX, y+ctx.OffY
+func (ctx *Context) dragGrab(x, y, mods int) int {
+	grab := ctx.Grab
+	e := ctx.makeEvent(grab, x, y, mods)
 	changed := 0
 
-	if ctx.Dragging {
-		e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
-		if dragger, ok := ctx.Grab.Widget.(Dragger); ok && dragger.Drag(&e) != 0 {
-			changed = 1
-		}
+	if dragger, ok := grab.Widget.(Dragger); ok && dragger.Drag(&e) != 0 {
+		changed = 1
+	}
 
-		if ctx.Grab != nil {
-			nodeEvent(ctx.Grab, EvMotion, mods, &e)
-		}
+	if ctx.Grab == grab {
+		nodeEvent(grab, EvMotion, mods, &e)
+	}
+
+	return changed
+}
+
+func (ctx *Context) grabMotion(x, y, mods int) int {
+	changed := 0
+	if ctx.Dragging {
+		changed = ctx.dragGrab(x+ctx.OffX, y+ctx.OffY, mods)
 	}
 
 	if ctx.Grab == nil {
@@ -2615,6 +2626,10 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 
 		nodeEvent(target, EvDouble, mods, &e)
 
+		if ctx.Grab != target {
+			return
+		}
+
 		if double, ok := target.Widget.(DoublePresser); ok {
 			double.Dbl(&e)
 
@@ -2628,8 +2643,32 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 		nodeEvent(target, EvPress, mods, &e)
 	}
 
-	if presser, ok := target.Widget.(Presser); ok {
+	if presser, ok := target.Widget.(Presser); ok && ctx.Grab == target {
 		presser.Press(&e)
+	}
+}
+
+func (ctx *Context) releaseGrab(x, y, mods int, cancelled bool) {
+	grab := ctx.Grab
+	if grab == nil || !grab.Enabled() {
+		return
+	}
+
+	e := ctx.makeEvent(grab, x, y, mods)
+
+	e.Button = ctx.pressButton
+	e.Inside = e.Inside && !cancelled
+
+	if layer := ctx.touch.layer; layer != nil && grab.IsWithin(layer) {
+		e.Inside = !cancelled && Hit(layer, x, y) == grab
+	}
+
+	if c, ok := grab.Widget.(Releaser); ok {
+		c.Release(&e)
+	}
+
+	if ctx.Grab == grab && !cancelled {
+		nodeEvent(grab, EvRelease, mods, &e)
 	}
 }
 
@@ -2643,24 +2682,11 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 		vx, vy = ctx.PressX, ctx.PressY
 	}
 
-	grab := ctx.Grab
-	if grab != nil && grab.Enabled() {
-		e := ctx.makeEvent(grab, vx, vy, mods)
-
-		e.Button = ctx.pressButton
-		e.Inside = e.Inside && !cancelled
-
-		if c, ok := grab.Widget.(Releaser); ok {
-			c.Release(&e)
-		}
-
-		if ctx.Grab == grab && !cancelled {
-			nodeEvent(grab, EvRelease, mods, &e)
-		}
-	}
+	ctx.releaseGrab(vx, vy, mods, cancelled)
 
 	// the handler may have freed popups; re-read the grab
-	grab = ctx.Grab
+	grab := ctx.Grab
+
 	ctx.Grab = nil
 
 	if grab != nil {
@@ -3166,6 +3192,10 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		ctx.Layout()
 	}
 
+	if layer := ctx.touchLayer(); layer != nil {
+		Arrange(layer, 0, 0, float32(w), float32(h), frame.renderer)
+	}
+
 	ctx.runFrameCallbacks()
 
 	if ctx.LayoutDirty {
@@ -3180,7 +3210,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 }
 
 func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
-	if ctx.touch.layer != nil {
+	if ctx.touchLayer() != nil {
 		ctx.FullDirty = true
 	}
 
@@ -3592,7 +3622,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 	case TouchIdle, TouchPinch, TouchSpent:
 		return 0
 	case TouchControl:
-		return ctx.dispatchTouchOverlay(c, input.TouchMove)
+		return ctx.dispatchTouchOverlay(c, input.TouchMove, m)
 	case TouchPress:
 		if !ctx.Dragging && ctx.touchHold() != nil && t.withinSlop(c, ctx.Scale()) {
 			return 0
@@ -3653,9 +3683,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 	switch t.State {
 	case TouchIdle, TouchPinch, TouchSpent:
 	case TouchControl:
-		ctx.dispatchTouchOverlay(c, phase)
-
-		t.capture = nil
+		ctx.dispatchTouchOverlay(c, phase, m)
 
 		r = 1
 	case TouchTap:
@@ -3748,7 +3776,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 		t.Lead, t.State, c.role = i, TouchControl, contactLead
 		t.DownX, t.DownY = c.x, c.y
 
-		return 1
+		return ctx.dispatchTouchOverlay(c, input.TouchDown, mods|input.FromTouch)
 	}
 
 	if ctx.Modal == nil && len(ctx.Popups.items) == 0 { // menus and tools take every finger as the pointer's
@@ -3815,8 +3843,6 @@ func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int)
 }
 
 func (ctx *Context) touchCancelAll() {
-	ctx.HideTouchOverlay()
-
 	t := &ctx.touch
 	if t.cancelling {
 		return
@@ -3848,6 +3874,8 @@ func (ctx *Context) touchCancelAll() {
 
 		down = down || c.role != contactFree
 	}
+
+	ctx.HideTouchOverlay()
 
 	// the fingers still down are followed until they lift
 	if down {
@@ -4050,36 +4078,53 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 		return false
 	}
 
-	ctx.touch.capture = target
-	ctx.dispatchTouchOverlay(c, input.TouchDown)
+	ctx.Grab = target
 
 	return true
 }
 
-func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase int) int {
-	if ctx.touchLayer() == nil || ctx.touch.capture == nil {
+func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
+	layer := ctx.touchLayer()
+	if layer == nil || !ctx.Grab.IsWithin(layer) {
 		return 1
 	}
 
 	return ctx.inputEntry(func() int {
-		target := ctx.touch.capture
-		e := ctx.makeEvent(target, scalar.IRound(c.x), scalar.IRound(c.y), input.FromTouch|input.Button1)
-
-		e.Button = 1
+		target := ctx.Grab
+		x, y := scalar.IRound(c.x), scalar.IRound(c.y)
 
 		switch phase {
 		case input.TouchDown:
-			if p, ok := target.Widget.(Presser); ok {
-				return p.Press(&e)
+			ctx.beginPress(x, y, 1)
+			ctx.setHover(target)
+
+			if ctx.Grab == target {
+				ctx.lastClickNode = nil // Each handle press starts a new drag.
+				ctx.History.interaction++
+				ctx.dispatchPress(target, x, y, mods|input.Button1)
 			}
 		case input.TouchMove:
-			if d, ok := target.Widget.(Dragger); ok {
-				return d.Drag(&e)
+			ctx.PointerX, ctx.PointerY = x, y
+			ctx.Dragging = true
+			ctx.dragGrab(x, y, mods|input.Button1)
+
+			if ctx.Grab == target {
+				ctx.setHover(Hit(layer, x, y))
 			}
 		default:
-			e.Inside = phase == input.TouchUp && Hit(ctx.touch.layer, e.X, e.Y) == target
-			if r, ok := target.Widget.(Releaser); ok {
-				return r.Release(&e)
+			cancelled := phase == input.TouchCancel
+			if cancel, ok := target.Widget.(Canceler); cancelled && ok {
+				cancel.Cancel()
+			}
+
+			if ctx.Grab == target {
+				ctx.releaseGrab(x, y, mods, cancelled)
+			}
+
+			if ctx.Grab == target {
+				ctx.Grab = nil
+				ctx.Dragging = false
+				ctx.setHover(nil)
 			}
 		}
 

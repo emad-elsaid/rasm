@@ -4,12 +4,15 @@ package rasm_test
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -19,6 +22,11 @@ type frameProbe struct {
 	frames, draws, frees int
 	drawN                [4]int
 	onFrame              func()
+	overlay              rasm.Widget
+}
+
+func (n *frameProbe) TouchOverlay() rasm.Widget {
+	return n.overlay
 }
 
 func newFrameProbe() *frameProbe {
@@ -127,7 +135,82 @@ func TestBase_RequestFrame(t *testing.T) {
 	require.Equal(t, 1, requested)
 }
 
+func TestContext_ForgetInput(t *testing.T) {
+	t.Run("self-releasing overlay clears its pixels", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := button.New("Close", button.Opt{})
+
+		layer.OnClick = layer.Free
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		background := slices.Clone(r.Pixels())
+
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 90, 50, 0, 0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.False(t, slices.Equal(background, r.Pixels()))
+
+		ctx.Touch(1, input.TouchUp, 90, 50, 0, 0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(background, r.Pixels()))
+	})
+}
+
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("touch overlay opened during frame", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := newFrameProbe()
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		owner.onFrame = func() { require.True(t, ctx.ShowTouchOverlay()) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Equal(t, [4]int{0, 0, 300, 200}, layer.drawN)
+		require.True(t, ctx.Animating())
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, 1, layer.frames)
+		require.False(t, ctx.Animating())
+	})
+
+	t.Run("touch overlay", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := newFrameProbe()
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		var sizes [][2]int
+
+		layer.onFrame = func() { sizes = append(sizes, [2]int{layer.W, layer.H}) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		layer.RequestFrame(0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+
+		_, err = ctx.Render(r, 250, 150, true)
+		require.NoError(t, err)
+		require.Equal(t, [][2]int{{300, 200}, {300, 200}, {250, 150}}, sizes)
+	})
+
 	t.Run("FreeDuringFrame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()

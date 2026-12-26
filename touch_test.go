@@ -16,6 +16,7 @@ import (
 
 type touchLog struct {
 	press, release, drag, dbl int
+	destroy                   int
 	cancelled                 bool
 	wheels                    []input.Event
 	gestures                  []struct {
@@ -27,7 +28,16 @@ type touchLog struct {
 
 type touchTestClass struct {
 	Base
-	log *touchLog
+	log     *touchLog
+	overlay Widget
+}
+
+func (c *touchTestClass) TouchOverlay() Widget {
+	return c.overlay
+}
+
+func (c *touchTestClass) Destroy() {
+	c.log.destroy++
 }
 
 func (c *touchTestClass) Press(*input.Event) int {
@@ -109,7 +119,129 @@ func lastWheel(log *touchLog) *input.Event {
 	return &log.wheels[len(log.wheels)-1]
 }
 
+func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
+	t.Helper()
+
+	ctx, _ := newTouchRig(t, ClsInteractive)
+	owner := As[*touchTestClass](ctx.Root.Kids[0])
+	target := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
+	InitBase(target)
+
+	owner.overlay = newTestStack(target)
+	ctx.Focus = &owner.Base
+	require.True(t, ctx.ShowTouchOverlay())
+
+	Arrange(owner.overlay, 0, 0, 120, 80, ctx.RD)
+	Arrange(target, 0, 0, 120, 80, ctx.RD)
+	target.SetEvents(true)
+
+	return ctx, target
+}
+
 func TestContext_Touch(t *testing.T) {
+	t.Run("overlay root frees itself on press", func(t *testing.T) {
+		ctx, _ := newTouchRig(t, ClsInteractive)
+		owner := As[*touchTestClass](ctx.Root.Kids[0])
+		layer := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
+		InitBase(layer)
+		layer.SetEvents(true)
+		On(layer, Handlers{Press: func(Widget, int, int, int, int) { layer.Free() }})
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+		Arrange(layer, 0, 0, 120, 80, ctx.RD)
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+		require.Equal(t, 1, layer.log.destroy)
+		require.Nil(t, ctx.touch.layer)
+	})
+
+	t.Run("detach captured child during overlay drag", func(t *testing.T) {
+		ctx, target := touchOverlayRig(t)
+		On(target, Handlers{Motion: func(Widget, int, int, int) { target.Free() }})
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchMove, 30, 20, 0, 0)
+		ctx.CancelTouches()
+		require.Nil(t, ctx.Grab)
+		require.False(t, ctx.Dragging)
+		require.Zero(t, target.log.release)
+	})
+
+	for name, phase := range map[string]int{"release": input.TouchUp, "cancel": input.TouchCancel} {
+		t.Run("regrab after "+name, func(t *testing.T) {
+			ctx, target := touchOverlayRig(t)
+			ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+			ctx.Touch(1, phase, 10, 10, 0, 0)
+			ctx.Touch(2, input.TouchDown, 10, 10, 0, 0)
+			ctx.Touch(2, input.TouchMove, 40, 20, 0, 0)
+			ctx.Touch(2, input.TouchUp, 40, 20, 0, 0)
+
+			require.Equal(t, 2, target.log.press)
+			require.Zero(t, target.log.dbl)
+		})
+
+		t.Run(
+			"overlay "+name,
+			func(t *testing.T) {
+				ctx, target := touchOverlayRig(t)
+				log := target.log
+
+				var events []string
+
+				On(target, Handlers{
+					Press: func(Widget, int, int, int, int) {
+						require.Zero(t, log.press)
+
+						events = append(events, "press")
+					},
+					Motion: func(Widget, int, int, int) {
+						require.Positive(t, log.drag)
+
+						events = append(events, "motion")
+					},
+					Release: func(Widget, int, int, int, int) {
+						require.Equal(t, 1, log.release)
+
+						events = append(events, "release")
+					},
+				})
+
+				ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+
+				pressed := target.Pressed() && target.Hovered()
+
+				ctx.Touch(1, input.TouchMove, 130, 20, 0, 0)
+				require.False(t, target.Pressed())
+				ctx.Touch(1, phase, 10, 10, 0, 0)
+
+				require.Equal(t, phase == input.TouchCancel, log.cancelled)
+				require.Equal(t, 1, log.release)
+				require.True(t, pressed)
+				require.False(t, target.Hovered())
+				require.Same(t, ctx.Root.Kids[0], ctx.Focus)
+
+				want := []string{"press", "motion"}
+				if phase == input.TouchUp {
+					want = append(want, "release")
+				}
+
+				require.Equal(t, want, events)
+			},
+		)
+	}
+
+	t.Run("dismiss overlay from press handler", func(t *testing.T) {
+		ctx, target := touchOverlayRig(t)
+		log := target.log
+		On(target, Handlers{Press: func(Widget, int, int, int, int) { ctx.HideTouchOverlay() }})
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+		require.Zero(t, log.press)
+		require.Zero(t, log.release)
+		require.Nil(t, ctx.Grab)
+	})
+
 	t.Run("TouchTapNoHover", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
 		require.Equal(t, 0, ctx.Touch(1, input.TouchDown, 10, 10, 1000*time.Millisecond, 0))

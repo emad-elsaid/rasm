@@ -52,7 +52,7 @@ const (
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
-	layer, capture *Base
+	layer *Base
 
 	C            []touchContact
 	cancelling   bool
@@ -83,10 +83,6 @@ func touchInit(t *touch) {
 
 // forget detaches contacts from nodes leaving the tree.
 func (t *touch) forget(subtree *Base) {
-	if t.capture.IsWithin(subtree) {
-		t.capture = nil
-	}
-
 	for i := range t.C {
 		c := &t.C[i]
 		if c.role == contactRaw && c.raw.IsWithin(subtree) {
