@@ -944,8 +944,12 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 		}
 
 		items := contextItems(n, e.X, e.Y)
-		if len(items) == 0 {
+		if items == nil {
 			continue
+		}
+
+		if len(items) == 0 {
+			return
 		}
 
 		if inPopup && ctx.Focus != n {
@@ -966,10 +970,14 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 	if provider, ok := n.Widget.(interface{ ContextItems() []rasm.MenuItem }); ok {
-		return provider.ContextItems()
+		if items := provider.ContextItems(); len(items) != 0 {
+			return items
+		}
+
+		return nil
 	}
 
-	if items := selectionmenu.Items(n, x, y); len(items) > 0 {
+	if items := selectionmenu.Items(n, x, y); items != nil {
 		return items
 	}
 

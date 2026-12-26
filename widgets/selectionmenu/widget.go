@@ -107,7 +107,7 @@ func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.
 	return item
 }
 
-// Items focuses the editor at the context click and builds its desktop commands.
+// Items returns nil for non-editors and an empty menu if focus transfer cancels the request.
 func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	ctx := n.Ctx()
 	if ctx == nil || !eligible(n) {
@@ -131,13 +131,13 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	if ctx.Focus != n {
-		return nil
+		return []rasm.MenuItem{}
 	}
 
 	ctx.IME.Commit()
 
 	if ctx.Focus != n {
-		return nil
+		return []rasm.MenuItem{}
 	}
 
 	undo, redo := ctx.History.Depth()

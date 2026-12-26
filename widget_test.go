@@ -687,6 +687,22 @@ func TestContext_FocusNode(t *testing.T) {
 }
 
 func TestEditNext(t *testing.T) {
+	t.Run("skip disabled containers", func(t *testing.T) {
+		first := textfield.New("", "", textfield.Opt{})
+		middle := column.New(column.Opt{}, textfield.New("", "", textfield.Opt{}))
+		last := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(column.New(column.Opt{}, first, middle, last), 320, 180)
+
+		defer s.Close()
+
+		middle.SetEnabled(false)
+		s.Ctx.FocusNode(first)
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+		s.Key("", "Tab", input.Shift)
+		require.Same(t, &first.Base, s.Focus())
+	})
+
 	ctx, root := rig()
 	a := textfield.New("", "", textfield.Opt{})
 

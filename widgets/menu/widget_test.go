@@ -660,6 +660,26 @@ func (*contextProvider) ContextItems() []rasm.MenuItem {
 }
 
 func TestBind(t *testing.T) {
+	t.Run("IME redirect cancels the context menu", func(t *testing.T) {
+		field := textfield.New("", "draft", textfield.Opt{Live: true})
+		other := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(column.New(column.Opt{}, field, other), 400, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.Ctx.FocusNode(field)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "界"})
+
+		field.OnChange = func() { s.Ctx.FocusNode(other) }
+
+		s.Ctx.ContextMenu(10, 10, 0)
+		require.Same(t, &other.Base, s.Focus())
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Equal(t, "界", field.Text)
+	})
+
 	t.Run("delivered context click captures typing", func(t *testing.T) {
 		field := textfield.New("", "draft", textfield.Opt{Live: true})
 		s := coretest.New(field, 400, 360)

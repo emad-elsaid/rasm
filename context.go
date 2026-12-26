@@ -4179,7 +4179,7 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 		return false
 	}
 
-	if target.Enabled() {
+	if ctx.canInteract(target) {
 		ctx.Grab = target
 	}
 

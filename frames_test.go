@@ -356,6 +356,24 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		})
 	}
 
+	t.Run("disabled overlay parent blocks its button", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Action", button.Opt{OnClick: func() { t.Error("clicked disabled overlay") }})
+		layer := column.New(column.Opt{}, child)
+		layer.SetEnabled(false)
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Same(t, &child.Base, rasm.Hit(layer, 10, 10))
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+		require.Same(t, &owner.Base, ctx.Focus)
+	})
+
 	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
