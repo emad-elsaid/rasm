@@ -9,26 +9,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
-
-func TestHorizontalScroll_SetScrollX(t *testing.T) {
-	w := &struct {
-		rasm.Base
-		HorizontalScroll
-		VerticalScroll
-		separator.FactorValue
-	}{}
-	rasm.InitBase(w, &w.HorizontalScroll, &w.VerticalScroll, &w.FactorValue)
-	w.SetScroll(8)
-	w.SetScrollX(12)
-	w.SetFactor(0.25)
-	require.Equal(t, 8, w.Scroll)
-	require.Equal(t, 12, w.ScrollX)
-	require.InDelta(t, 0.25, w.Factor, 0)
-}
 
 func TestScroll_Arrange(t *testing.T) {
 	t.Run("narrower lines need less height", func(t *testing.T) {

@@ -8,20 +8,17 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Search is a single-line field with the search input accessibility role.
 type Search struct {
-	rasm.Base
-	tooltip.Support
-	textfield.Line
+	textfield.TextField
 }
 
 // New creates a live search field with an optional placeholder.
 func New(value string, o Opt) *Search {
 	w := &Search{}
-	rasm.InitBase(w, &w.Input, &w.FieldStyle)
+	rasm.InitBase(w, &w.Field)
 
 	w.Icon = icons.Search()
 	w.Live = true

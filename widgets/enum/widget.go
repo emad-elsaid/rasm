@@ -9,8 +9,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -22,7 +22,7 @@ type Enum struct {
 	rasm.Base
 	tooltip.Support
 	menu.Choice
-	list.HoverIndex
+	widgetstate.HoverIndex
 	Vertical bool
 }
 

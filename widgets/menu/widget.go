@@ -22,9 +22,9 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -37,7 +37,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *text.Text
 	rasm.Base
-	list.HoverIndex
+	widgetstate.HoverIndex
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -259,7 +259,7 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(PopupPicker); ok {
+		if picker, ok := owner.Widget.(interface{ PopupPick(any) }); ok {
 			picker.PopupPick(data)
 		}
 	}
@@ -964,7 +964,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 }
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
-	if provider, ok := n.Widget.(ContextMenuProvider); ok {
+	if provider, ok := n.Widget.(interface{ ContextItems() []rasm.MenuItem }); ok {
 		return provider.ContextItems()
 	}
 
@@ -983,9 +983,9 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 type Choice struct {
 	Label    string
 	IconOnly bool
-	list.ChoiceItems
-	list.ItemIndex
-	list.IconItems
+	widgetstate.ChoiceItems
+	widgetstate.ItemIndex
+	widgetstate.IconItems
 }
 
 // ToText returns the current item label.
@@ -2270,16 +2270,6 @@ func itemColors(palette *theme.WCol, state int) theme.WCol {
 	}
 
 	return w
-}
-
-// PopupPicker receives the data of a selected menu item.
-type PopupPicker interface {
-	PopupPick(data any)
-}
-
-// ContextMenuProvider supplies menu items for a secondary click.
-type ContextMenuProvider interface {
-	ContextItems() []rasm.MenuItem
 }
 
 // ValueContextItems builds the context menu for a value widget.

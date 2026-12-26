@@ -14,8 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 )
 
-// Editor owns selection offsets and publishes caret geometry in window pixels.
-type Editor interface {
+type editor interface {
 	rasm.Widget
 	rasm.IMEProvider
 	rasm.Dragger
@@ -28,7 +27,7 @@ type Editor interface {
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
 	rasm.Base
-	editor             Editor
+	editor             editor
 	menu               *selectionmenu.SelectionMenu
 	bounds             [2]image.Rectangle
 	offset             image.Point
@@ -36,8 +35,9 @@ type SelectionHandles struct {
 	held, dragging     bool
 }
 
-// New creates controls for an active text selection.
-func New(editor Editor) *SelectionHandles {
+// New creates controls for an editor that supports draggable selections.
+func New(owner rasm.Widget) *SelectionHandles {
+	editor := rasm.As[editor](owner)
 	if editor == nil {
 		return nil
 	}

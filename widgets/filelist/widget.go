@@ -26,7 +26,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/internal/textinput"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
@@ -36,9 +37,9 @@ type Filelist struct {
 	caption *text.Text
 	rasm.Base
 	Hot int
-	textfield.Editing
+	textinput.Editing
 
-	scroll.VerticalScroll
+	widgetstate.VerticalScroll
 	browser   *Browser
 	DragMode  int
 	dragOrig  int

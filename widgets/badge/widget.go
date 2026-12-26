@@ -6,7 +6,7 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -16,7 +16,7 @@ type Badge struct {
 	rasm.Base
 	tooltip.Support
 	caption *text.Text
-	frame.Background
+	widgetstate.Background
 }
 
 // New creates a compact status pill with centered text.

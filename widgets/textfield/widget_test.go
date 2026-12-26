@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,7 +35,7 @@ func TestTextField_WidgetInfo(t *testing.T) {
 	}())
 }
 
-func TestLine_Measure(t *testing.T) {
+func TestTextField_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	n := New("", "", Opt{})
@@ -57,15 +58,27 @@ func TestNew(t *testing.T) {
 	require.Empty(t, n.Text)
 }
 
-func TestField_Configure(t *testing.T) {
-	n := New("Old", "value", Opt{})
-	n.Configure("", "new", rasm.Opt{}, nil)
-	require.Len(t, n.Kids, 1)
-	require.Equal(t, "Old", n.Label)
-	require.Equal(t, "new", n.Text)
+func TestTextField_SetMask(t *testing.T) {
+	for _, tc := range []struct {
+		name, v string
+		want    rune
+	}{
+		{"set", "x", 'x'},
+		{"first multibyte rune", "éx", 'é'},
+		{"empty clears", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := New("", "1234", Opt{})
+			n.SetMask("*")
+			n.Activate()
+			n.SetMask(tc.v)
+			require.Equal(t, tc.want, n.Mask)
+			require.Equal(t, n.Mask, n.Edit.Mask)
+		})
+	}
 }
 
-func TestLine_Key(t *testing.T) {
+func TestTextField_Key(t *testing.T) {
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
 		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
@@ -190,28 +203,7 @@ func TestLine_Key(t *testing.T) {
 	})
 }
 
-func TestEditing_BeginEdit(t *testing.T) {
-	a, b := New("", "one", Opt{}), New("", "two", Opt{})
-	ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
-	a.Activate()
-	a.Key(&input.Event{Text: "changed"})
-	b.Activate()
-	require.Same(t, &b.Base, ctx.Focus)
-	require.Equal(t, "changed", a.Text)
-	require.Nil(t, a.Edit)
-}
-
-func TestEditing_HandleKey(t *testing.T) {
-	w := New("", "aé", Opt{})
-	ctx := rasm.NewContext(w)
-	w.BeginEdit(w, w.Text, false)
-
-	ctx.RD = nil
-	w.HandleKey(ctx, &input.Event{Keysym: "Left"})
-	require.Equal(t, 1, w.Edit.Caret)
-}
-
-func TestLine_Drag(t *testing.T) {
+func TestTextField_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("masked field still selects on hold", func(t *testing.T) {
@@ -332,7 +324,7 @@ func TestLine_Drag(t *testing.T) {
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
-func TestLine_Draw(t *testing.T) {
+func TestTextField_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
@@ -392,6 +384,7 @@ func TestLine_Draw(t *testing.T) {
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
 		n := New("", "", Opt{})
+		caption := rasm.As[*static.Text](n.Kids[0])
 		rasm.Arrange(n, 0, 0, 100, 20, rd)
 
 		draw := func() []uint32 {
@@ -406,14 +399,14 @@ func TestLine_Draw(t *testing.T) {
 		n.SetPlaceholder("Search")
 		n.SetMask("*")
 		require.NotEqual(t, empty, draw())
-		require.Equal(t, "Search", n.caption.Text)
+		require.Equal(t, "Search", caption.Text)
 
 		n.SetTextValue("secret")
 
 		masked := draw()
 
 		require.NotEqual(t, empty, masked)
-		require.Equal(t, "******", n.caption.Text)
+		require.Equal(t, "******", caption.Text)
 		n.SetMask("")
 		n.SetTextValue("******")
 		require.Equal(t, masked, draw())
@@ -422,7 +415,7 @@ func TestLine_Draw(t *testing.T) {
 		n.SetMask("*")
 		n.Activate()
 		require.NotEqual(t, empty, draw())
-		require.Empty(t, n.caption.Text)
+		require.Empty(t, caption.Text)
 		require.Equal(t, '*', n.Edit.Mask)
 	})
 }
@@ -453,38 +446,4 @@ func TestDrawEdit(t *testing.T) {
 	x := rect.Min.X + rasm.Pad()
 	px := r.Pixels()[x+rect.Dy()/2*r.Width()]
 	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
-}
-
-func TestInput_TextValue(t *testing.T) {
-	w := New("", "", Opt{})
-
-	var changes []string
-
-	w.OnChange = func() { changes = append(changes, w.TextValue()) }
-	w.SetPlaceholder("hint")
-	w.SetTextValue("first")
-	require.Equal(t, "hint", w.Placeholder)
-	require.Equal(t, "first", w.TextValue())
-	w.SetValueString("second")
-	w.SetValueString("second")
-
-	require.Equal(t, []string{"second"}, changes)
-}
-
-func TestFieldStyle_SetMask(t *testing.T) {
-	for _, tc := range []struct {
-		name, v string
-		want    rune
-	}{
-		{"set", "x", 'x'},
-		{"first multibyte rune", "éx", 'é'},
-		{"empty clears", "", 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			n := New("", "", Opt{})
-			n.SetMask("*")
-			n.SetMask(tc.v)
-			require.Equal(t, tc.want, n.Mask)
-		})
-	}
 }

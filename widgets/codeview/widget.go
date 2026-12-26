@@ -13,9 +13,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
 	static "github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -23,8 +23,8 @@ import (
 type Codeview struct {
 	caption *static.Text
 	rasm.Base
-	scroll.VerticalScroll
-	scroll.HorizontalScroll
+	widgetstate.VerticalScroll
+	widgetstate.HorizontalScroll
 	source, language string
 	numbers          bool
 	maxLines         int

@@ -11,8 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets/disclosure"
-	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -20,8 +19,8 @@ import (
 type GraphNode struct {
 	rasm.Base
 	Label string
-	swatch.ColorField
-	disclosure.Fold
+	widgetstate.ColorField
+	widgetstate.Fold
 
 	Items   []string
 	State   State

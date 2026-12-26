@@ -12,16 +12,16 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/panel"
-	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
-	tabs.Selection
+	widgetstate.Selection
 	caption *text.Text
 }
 

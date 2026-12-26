@@ -10,8 +10,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -22,7 +22,7 @@ type LogView struct {
 	lines   []line
 	matches []int
 	filter  string
-	view    list.Viewport
+	view    rowview.Viewport
 	follow  bool
 	limit   int
 }

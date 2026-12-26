@@ -324,7 +324,7 @@ func TestScreen_Area(t *testing.T) {
 	})
 
 	t.Run("AreaContextMenuWired", func(t *testing.T) {
-		_, ok := any(&area.Area{}).(menu.ContextMenuProvider)
+		_, ok := any(&area.Area{}).(interface{ ContextItems() []rasm.MenuItem })
 		require.True(t, ok, "BK_cls_area.context_items")
 	})
 }

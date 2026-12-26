@@ -9,9 +9,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
-	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -19,9 +18,9 @@ import (
 type Scrollbar struct {
 	rasm.Base
 	tooltip.Support
-	number.Scalar
+	widgetstate.Scalar
 
-	separator.FactorValue
+	widgetstate.FactorValue
 	Vertical  bool
 	DragStart float64
 }

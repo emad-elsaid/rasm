@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
@@ -26,7 +27,7 @@ type Toggle struct {
 	caption *text.Text
 	checkbox.Boolean
 	Icon icons.Icon
-	button.Relief
+	widgetstate.Relief
 	IconOn icons.Icon
 	Switch bool
 }

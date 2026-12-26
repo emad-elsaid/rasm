@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -23,7 +23,7 @@ const halfSweep = 3 * math.Pi / 4
 type Dial struct {
 	rasm.Base
 	caption, valueCaption *text.Text
-	number.NumericRange
+	widgetstate.NumericRange
 	start, angle   float64
 	dragging, snap bool
 }

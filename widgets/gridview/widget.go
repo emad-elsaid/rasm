@@ -11,8 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -20,11 +19,11 @@ import (
 type Gridview struct {
 	labels []*text.Text
 	rasm.Base
-	list.HoverIndex
-	list.ChoiceItems
-	scroll.VerticalScroll
-	list.ItemIndex
-	list.IconItems
+	widgetstate.HoverIndex
+	widgetstate.ChoiceItems
+	widgetstate.VerticalScroll
+	widgetstate.ItemIndex
+	widgetstate.IconItems
 	Tile   float32
 	colors [][4]float32
 }

@@ -14,8 +14,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -37,7 +37,7 @@ type Pie struct {
 	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
-	list.HoverIndex
+	widgetstate.HoverIndex
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem

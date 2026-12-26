@@ -19,7 +19,7 @@ func allows(allowed []string, imp string) bool {
 
 func boundaries(p string) []string {
 	switch p {
-	case "input", "internal/scalar", "internal/expr",
+	case "anim", "input", "internal/scalar", "internal/expr",
 		"gpu/internal/egl",
 		"gpu/internal/software",
 		"internal/architecture",
@@ -36,6 +36,15 @@ func boundaries(p string) []string {
 		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/scope":
 		return []string{"", "gpu"}
+	case "internal/widgetstate":
+		return []string{"", "icons", "internal/scalar"}
+	case "internal/textinput":
+		return []string{"", "input", "text", "widgets/text"}
+	case "internal/rowview":
+		return []string{
+			"", "colors", "input", "internal/scalar", "internal/textinput", "internal/widgetstate",
+			"theme", "widgets/text", "widgets/textfield",
+		}
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
@@ -50,19 +59,10 @@ func boundaries(p string) []string {
 		return []string{"gpu/imbuf", "gpu/imbuf/"}
 	case "coretest":
 		return []string{"", "input", "gpu"}
-	case "anim":
-		return []string{}
 	case "":
 		return []string{
-			"input", "colors", "text",
-			"internal/scalar",
-			"gpu", "gpu/imbuf",
-			"anim",
-			"theme",
-			"icons",
-			"internal/colorfield",
-			"internal/imagecache",
-			"internal/scrollphysics",
+			"input", "colors", "text", "gpu", "gpu/imbuf", "anim", "theme", "icons",
+			"internal/scalar", "internal/colorfield", "internal/imagecache", "internal/scrollphysics",
 		}
 	case "app":
 		return []string{"", "input", "gpu", "host", "a11y", "theme", "widgets/"}
@@ -85,25 +85,13 @@ func widgetBoundaries(p string) []string {
 		return []string{"", "anim"}
 	case "widgets/number":
 		return []string{
-			"",
-			"input",
-			"internal/scalar",
-			"internal/expr",
-			"widgets/text",
-			"widgets/textfield",
-			"widgets/tooltip",
+			"", "input", "internal/scalar", "internal/expr", "internal/textinput", "internal/widgetstate",
+			"widgets/text", "widgets/textfield", "widgets/tooltip",
 		}
 	case "widgets/filelist":
 		return []string{
-			"",
-			"input",
-			"colors",
-			"icons",
-			"internal/scalar",
-			"internal/rename",
-			"widgets/text",
-			"widgets/scroll",
-			"widgets/textfield",
+			"", "input", "colors", "icons", "internal/scalar", "internal/rename",
+			"internal/textinput", "internal/widgetstate", "widgets/text", "widgets/textfield",
 		}
 	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
@@ -112,13 +100,19 @@ func widgetBoundaries(p string) []string {
 	allowed := []string{
 		"input", "colors",
 		"", "internal/scalar", "gpu", "gpu/imbuf", "anim", "theme", "icons", "widgets/", "internal/colorfield",
+		"internal/widgetstate",
 	}
 
 	switch p {
+	case "widgets/list", "widgets/tree", "widgets/table", "widgets/fsmenu", "widgets/diffview", "widgets/logview":
+		return append(allowed, "internal/rowview")
+	case "widgets/hotkey":
+		return append(allowed, "internal/textinput")
+	case "widgets/textfield":
+		return append(allowed, "internal/textinput", "text")
 	case "widgets/selectionhandles",
 		"widgets/selectionmenu",
 		"widgets/codeview",
-		"widgets/textfield",
 		"widgets/text",
 		"widgets/richtext",
 		"widgets/textarea":

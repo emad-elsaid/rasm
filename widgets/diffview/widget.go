@@ -9,7 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -30,7 +30,7 @@ type DiffView struct {
 	caption *text.Text
 	rasm.Base
 	mode  Mode
-	view  list.Viewport
+	view  rowview.Viewport
 	lines []string
 	hunks []Hunk
 	rows  []row

@@ -166,11 +166,9 @@ children can move between containers. Use these operations rather than writing
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
-widget. Widgets own their specialized state and expose typed methods. Embed
-shared components such as `number.NumericRange` and `scroll.VerticalScroll`
-only in widgets that support them. In a custom constructor, pass each embedded component
-by address, for example `rasm.InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)`.
-`InitBase` binds each part to the owning widget for layout and redraw.
+widget. Widgets own their specialized state and expose typed methods.
+In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
+pass their addresses after `w` to bind them to the widget for layout and redraw.
 
 Controls such as buttons use a `text.Text` child for the caption.
 Call `DisplayText()` on the control to read its caption and `SetText` to change it.
@@ -201,8 +199,8 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `widgets/textfield.Editing` and `widgets/textfield.DrawEdit`. Custom layouts
-implement `selectionhandles.Editor` and return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+To add selection handles to a custom editor, return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+Implement `rasm.IMEProvider`, `rasm.Dragger`, `rasm.DoublePresser`, `SelectingText() bool`, `ReverseSelection()`, and `CollapseSelection()`.
 Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
 text offsets, line wrapping, and scrolling. It needs no platform APIs.
@@ -269,9 +267,8 @@ The rule is one-way:
 names a leaf widget type.
 
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
-  `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
-  `FormatNumber`, `Snap`.
-- **Editing**: `Editing.BeginEdit`, `Editing.EditKey`, `EditNext`, `RecordUndo`, `RecordUndoPair`.
+  `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`.
+- **Editing**: `EditNext`, `RecordUndo`, `RecordUndoPair`.
   `Context.UndoLimit` counts entries. Undo keeps the newest gesture intact
   even when it exceeds the limit and removes older gestures as a whole.
 - **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.

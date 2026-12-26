@@ -659,7 +659,10 @@ func (i *Inspector) properties() rasm.Widget {
 		}
 	})
 
-	for _, s := range []*number.Scalar{&i.enabled.Scalar, &i.shrink.Scalar, &i.grow.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
+	i.enabled.NoUndo = true
+	i.shrink.NoUndo = true
+
+	for _, s := range []*number.Number{i.grow, i.height, i.padding, i.spacing} {
 		s.NoUndo = true
 	}
 

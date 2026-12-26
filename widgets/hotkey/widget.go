@@ -8,8 +8,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/textinput"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -17,7 +17,7 @@ import (
 type Hotkey struct {
 	rasm.Base
 	tooltip.Support
-	textfield.Field
+	textinput.Field
 	capturing   bool
 	placeholder string
 }
@@ -25,7 +25,7 @@ type Hotkey struct {
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{placeholder: o.Placeholder}
-	rasm.InitBase(w, &w.Input)
+	rasm.InitBase(w, &w.Field)
 
 	w.SetTooltip(o.Tooltip)
 	w.Configure(title, value, o.Opt, o.OnChange)

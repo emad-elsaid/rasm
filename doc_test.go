@@ -583,8 +583,12 @@ func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface,
 			continue
 		}
 
-		if want == "Text" && typ.Exported() {
-			require.Contains(t, []string{want, "Opt"}, name)
+		switch want {
+		case "Button", "Disclosure", "List", "Search", "SelectionHandles", "SelectionMenu",
+			"Separator", "Swatch", "Text", "TextField":
+			if typ.Exported() {
+				require.Contains(t, []string{want, "Opt"}, name)
+			}
 		}
 
 		if _, ok := typ.Type().Underlying().(*types.Struct); ok &&

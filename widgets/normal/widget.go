@@ -10,14 +10,14 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct {
 	rasm.Base
 	Label string
-	swatch.ColorField
+	widgetstate.ColorField
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.

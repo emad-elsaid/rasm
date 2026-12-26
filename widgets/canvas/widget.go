@@ -11,8 +11,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -85,10 +85,10 @@ type Canvas struct {
 	caption *text.Text
 	rasm.Base
 	layout frame.Layout
-	frame.Background
+	widgetstate.Background
 
-	scroll.VerticalScroll
-	scroll.HorizontalScroll
+	widgetstate.VerticalScroll
+	widgetstate.HorizontalScroll
 	data canvasData
 }
 

@@ -168,7 +168,7 @@ func (w *Textarea) TouchOverlay() rasm.Widget {
 		return nil
 	}
 
-	return selectionhandles.New(rasm.As[selectionhandles.Editor](&w.Base))
+	return selectionhandles.New(w)
 }
 
 // WidgetInfo identifies a draggable multiline text input.

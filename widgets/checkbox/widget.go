@@ -11,8 +11,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -83,7 +83,7 @@ func (*Checkbox) WidgetInfo() rasm.Metadata {
 
 // Boolean shares value and input behavior between boolean controls.
 type Boolean struct {
-	number.Scalar
+	widgetstate.Scalar
 	HTML         bool
 	sweeping     bool
 	lastX, lastY int

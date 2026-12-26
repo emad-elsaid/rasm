@@ -15,15 +15,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
 	rasm.Base
-	list.State
+	rowview.State
 	toggling *Node
 	data     treeData
 }
@@ -648,7 +648,7 @@ func treeIndent(n *Tree) int {
 
 func treeColX(n *Tree, k int) int {
 	t := &n.data
-	right := n.X + n.W - list.Pad(n) - n.BarWidth()
+	right := n.X + n.W - rowview.Pad(n) - n.BarWidth()
 
 	return right - (t.ncolumns-k)*rasm.RendererOf(n).Unit()
 }
@@ -952,7 +952,7 @@ func RowRect(n *Tree, row int) image.Rectangle {
 		return image.Rectangle{}
 	}
 
-	return rasm.Pixels(n.X+list.Pad(n), n.RowY(row), n.W-2*list.Pad(n)-n.BarWidth(), n.RowHeight())
+	return rasm.Pixels(n.X+rowview.Pad(n), n.RowY(row), n.W-2*rowview.Pad(n)-n.BarWidth(), n.RowHeight())
 }
 
 // SetRowIcon installs a custom row mark drawing callback.
@@ -1099,7 +1099,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	t := &w.data
 	it := t.rows[row]
 	ind := treeIndent(w)
-	ax := w.X + list.Pad(w) + t.depth[row]*ind
+	ax := w.X + rowview.Pad(w) + t.depth[row]*ind
 
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
 		treeOpen(w, it, !it.Expanded, e.Shift()) // Shift: recursively
@@ -1145,7 +1145,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
-	xs := list.Columns(ncols, r.Min.X, right-r.Min.X)
+	xs := rowview.Columns(ncols, r.Min.X, right-r.Min.X)
 	lrX := ax + ind - rasm.RendererOf(w).Pad()/2
 
 	if t.flat {

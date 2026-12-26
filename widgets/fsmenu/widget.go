@@ -6,11 +6,11 @@ package fsmenu
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -136,7 +136,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
 		state := scalar.Btoi(b.TooltipText() == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
-		col := list.DrawItem(rd, i, row, state)
+		col := rowview.DrawItem(rd, i, row, state)
 		b.DrawRow(rd, col)
 	}
 }

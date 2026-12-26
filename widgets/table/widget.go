@@ -11,14 +11,14 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // Table keeps a filtered permutation of source indices and paints only visible rows.
 type Table[T any] struct {
 	rasm.Base
-	list.State
+	rowview.State
 	columns               []Column[T]
 	data                  []T
 	order                 []int
@@ -273,7 +273,7 @@ func (w *Table[T]) refresh() {
 }
 
 func (w *Table[T]) headerAt(x int) (int, int) {
-	pad := list.Pad(w)
+	pad := rowview.Pad(w)
 	w.layout()
 
 	for j := 1; j < len(w.columns); j++ {
@@ -292,7 +292,7 @@ func (w *Table[T]) headerAt(x int) (int, int) {
 }
 
 func (w *Table[T]) layout() {
-	pad := list.Pad(w)
+	pad := rowview.Pad(w)
 	x, width := w.X+pad, w.W-2*pad-w.BarWidth()
 
 	var total, used float64

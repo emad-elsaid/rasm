@@ -9,11 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -23,10 +22,10 @@ type Sidetabs struct {
 	Groups      []string
 	buttons     []*rasm.Base
 	buttonItems []flex.Item
-	scroll.VerticalScroll
+	widgetstate.VerticalScroll
 	rasm.Base
 	tabs.Strip
-	list.IconItems
+	widgetstate.IconItems
 }
 
 // SideTab defines one page; an empty Group starts a new tab group.

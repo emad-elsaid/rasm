@@ -13,8 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -37,7 +37,7 @@ type Panel struct {
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
-	disclosure.Fold
+	widgetstate.Fold
 	Icon   icons.Icon
 	Pinned bool
 

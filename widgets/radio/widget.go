@@ -8,8 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -17,7 +17,7 @@ import (
 type Radio struct {
 	rasm.Base
 	caption *text.Text
-	number.Scalar
+	widgetstate.Scalar
 }
 
 // New creates a Radio node.

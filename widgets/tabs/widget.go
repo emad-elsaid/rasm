@@ -10,10 +10,9 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -21,7 +20,7 @@ import (
 type Tabs struct {
 	rasm.Base
 	Strip
-	scroll.HorizontalScroll
+	widgetstate.HorizontalScroll
 }
 
 // Tab is one Tabs page.
@@ -399,9 +398,9 @@ type Strip struct {
 	caption *text.Text
 	reveal  func(int)
 
-	Selection
-	list.HoverIndex
-	list.ChoiceItems
+	widgetstate.Selection
+	widgetstate.HoverIndex
+	widgetstate.ChoiceItems
 
 	pageLimit           int
 	seen                int
@@ -693,26 +692,4 @@ func (n *Strip) stripPeek() int {
 func (n *Strip) revealTab(i int) {
 	n.seen, n.revealed = i, true
 	n.reveal(i)
-}
-
-// SelectedIndex returns the active page index.
-func (v *Selection) SelectedIndex() int {
-	return v.Current
-}
-
-// SetCurrent selects the active item by index.
-func (v *Selection) SetCurrent(i int) {
-	n := v.OwnerBase()
-	n.Stale()
-
-	v.Current = i
-
-	n.Relayout()
-	n.Invalidate()
-}
-
-// Selection tracks the active page of a tab or sidebar.
-type Selection struct {
-	rasm.Binding
-	Current int
 }

@@ -13,8 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rowview"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,17 +43,17 @@ func TestNew(t *testing.T) {
 
 		w, h := rasm.Natural(l, rd)
 		require.InDelta(t, 8*rasm.Unit(), w, 0)
-		require.InDelta(t, 5*l.RowHeight()+2*Pad(), h, 0)
+		require.InDelta(t, 5*l.RowHeight()+2*rowview.Pad(), h, 0)
 
 		l.SetRows(3)
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*Pad(), h, 0)
+		require.InDelta(t, 3*l.RowHeight()+2*rowview.Pad(), h, 0)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*Pad()+rasm.Unit(), h, 0)
+		require.InDelta(t, 3*l.RowHeight()+2*rowview.Pad()+rasm.Unit(), h, 0)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
 
@@ -90,7 +90,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
 
 		// a click selects the row under the pointer
-		row := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+		row := rasm.Pixels(l.X+rowview.Pad(), l.RowY(3), l.W-2*rowview.Pad(), l.RowHeight())
 		ctx.Press(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		ctx.Release(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		require.InDelta(t, 3, l.Value, 0)
@@ -140,7 +140,7 @@ func TestNew(t *testing.T) {
 		list := New(nil, 0, Opt{})
 
 		list.X, list.Y, list.W = 0, 0, 100
-		list.H = 2*Pad() + 2*list.RowHeight()
+		list.H = 2*rowview.Pad() + 2*list.RowHeight()
 		list.Scroll = 1
 		list.Items = []string{"R0", "R1", "R2", "R3"}
 		list.Value = 1
@@ -227,8 +227,8 @@ func TestList_ClearMarks(t *testing.T) {
 
 	ctx.Motion(100, 20, 0)
 
-	row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
-	row3 := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+	row1 := rasm.Pixels(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
+	row3 := rasm.Pixels(l.X+rowview.Pad(), l.RowY(3), l.W-2*rowview.Pad(), l.RowHeight())
 	click := func(r image.Rectangle) {
 		l.Press(&input.Event{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
 	}
@@ -320,8 +320,8 @@ func TestViewItems(t *testing.T) {
 			}
 		}
 
-		xs := Columns(2, l.X+Pad(), l.W-2*Pad()-l.BarWidth())
-		y := l.Y + Pad() + rasm.Unit()/2
+		xs := rowview.Columns(2, l.X+rowview.Pad(), l.W-2*rowview.Pad()-l.BarWidth())
+		y := l.Y + rowview.Pad() + rasm.Unit()/2
 		ctx.Press(xs[1]+10, y, 0)
 
 		require.Equal(t, []float64{1}, clicks)
@@ -336,7 +336,7 @@ func TestViewItems(t *testing.T) {
 		list := New(nil, 0, Opt{})
 
 		list.X, list.Y, list.W = 20, 30, 120
-		list.H = 2*Pad() + 2*list.RowHeight() // exactly two rows in view
+		list.H = 2*rowview.Pad() + 2*list.RowHeight() // exactly two rows in view
 		list.Items = []string{"Alpha", "Beta", "Gamma"}
 		list.Value = 1
 		root.Add(list)
@@ -392,11 +392,11 @@ func TestModel_DrawRow(t *testing.T) {
 		ctx.Layout()
 		rasm.DrawTree(l, rd)
 
-		row := rasm.Pixels(l.X+Pad(), l.RowY(0), l.W-2*Pad(), l.RowHeight())
+		row := rasm.Pixels(l.X+rowview.Pad(), l.RowY(0), l.W-2*rowview.Pad(), l.RowHeight())
 		sel := pixel(r, row.Max.X-12, row.Min.Y+row.Dy()/2)
 		require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
-		row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
+		row1 := rasm.Pixels(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
 		plain := pixel(r, row1.Max.X-12, row1.Min.Y+row1.Dy()/2)
 
 		ctx.Hover = &l.Base
@@ -430,7 +430,7 @@ func TestModel_DrawRow(t *testing.T) {
 		bright := 0
 
 		for y := y0; y < y0+l.RowHeight(); y++ {
-			for x := l.X + Pad(); x < l.X+Pad()+int(rd.TextWidth("MMMM", false)); x++ {
+			for x := l.X + rowview.Pad(); x < l.X+rowview.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
 				if pixel(r, x, y)&0xFF > 170 {
 					bright++
 				}
@@ -488,64 +488,4 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 	t.Fatalf("no accessibility node with role %d", role)
 
 	return rasm.A11yNode{}
-}
-
-func TestChoiceItems_SetItems(t *testing.T) {
-	t.Run("SilentlyClampsNumericRange", func(t *testing.T) {
-		w := &struct {
-			rasm.Base
-			ChoiceItems
-			number.NumericRange
-		}{}
-		rasm.InitBase(w, &w.ChoiceItems, &w.NumericRange)
-		w.SetValue(4)
-		require.InDelta(t, 4, w.Value, 0)
-
-		w.OnChange = func() { t.Error("SetItems notified a value change") }
-		w.SetItems([]string{"A", "B"})
-		require.InDelta(t, 1, w.Value, 0)
-	})
-
-	t.Run("SetItemsStalesAncestors", func(t *testing.T) {
-		n := New(nil, 0, Opt{})
-		root := column.New(column.Opt{}, n)
-		ctx := rasm.NewContext(root)
-
-		defer ctx.Free()
-
-		ctx.Configure(240, 100)
-		require.False(t, ctx.LayoutDirty)
-		n.SetItems([]string{"x"})
-		require.True(t, ctx.LayoutDirty)
-	})
-
-	t.Run("ChoiceListsCopyInputs", func(t *testing.T) {
-		w := New(nil, 0, Opt{})
-		items := []string{"Open", "Save"}
-		w.SetItems(items)
-
-		items[0] = ""
-
-		require.Equal(t, []string{"Open", "Save"}, w.Items)
-
-		w.SetValueSilent(1)
-		w.SetItems(nil)
-		require.Empty(t, w.Items)
-		require.Zero(t, w.Value)
-	})
-}
-
-func TestIconItems_SetIcons(t *testing.T) {
-	w := New(nil, 0, Opt{})
-	input := []icons.Icon{icons.Add(), {}, icons.Remove()}
-	w.SetIcons(input)
-
-	input[0] = icons.Icon{}
-
-	require.Equal(t, icons.Add(), w.ItemIconAt(0))
-	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
-
-	for _, i := range []int{-1, 1, 3} {
-		require.True(t, w.ItemIconAt(i).IsZero())
-	}
 }

@@ -186,7 +186,7 @@ rd.R.Circle(x, centerY, radius, 0, colors.RGBA(palette.Text))
 ```
 
 `WidgetState` owns one palette per widget. For repeated parts, call
-`rd.ItemState(key, resolvedColors, state)` or `list.DrawItem(rd, key, rect, state)`.
+`rd.ItemState(key, resolvedColors, state)`.
 For each track type, scalar or palette, use comparable, stable keys that are
 unique within the widget. Prefer item identity when rows move.
 

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 )
 
 // Scroll provides a vertical viewport for a single child.
@@ -22,7 +23,7 @@ type Scroll struct {
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
 type Viewport struct {
-	VerticalScroll
+	widgetstate.VerticalScroll
 	dragStart int
 	wheelRem  float32
 	extent    float32
@@ -288,43 +289,4 @@ func (n *Scroll) measureLane(rd *rasm.Renderer, kid *rasm.Base, r rasm.Rect) flo
 	}
 
 	return 0
-}
-
-// HorizontalScroll stores a horizontal offset in pixels.
-type HorizontalScroll struct {
-	rasm.Binding
-	ScrollX int
-}
-
-// SetScrollX sets the horizontal scroll offset in pixels.
-func (v *HorizontalScroll) SetScrollX(px int) {
-	n := v.OwnerBase()
-	n.Stale()
-
-	v.ScrollX = px
-
-	n.Relayout()
-	n.Invalidate()
-}
-
-// VerticalScroll stores the vertical position in the widget's own units.
-type VerticalScroll struct {
-	rasm.Binding
-	Scroll int
-}
-
-// SetScroll sets the vertical scroll offset in pixels.
-func (v *VerticalScroll) SetScroll(px int) {
-	n := v.OwnerBase()
-	n.Stale()
-
-	v.Scroll = px
-
-	n.Relayout()
-	n.Invalidate()
-}
-
-// ScrollPos returns the vertical scroll offset in pixels.
-func (v *VerticalScroll) ScrollPos() int {
-	return v.Scroll
 }

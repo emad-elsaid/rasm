@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -20,7 +21,7 @@ type Button struct {
 	tooltip.Support
 	caption text.Text
 	rasm.ImageData
-	Relief
+	widgetstate.Relief
 	Label         string
 	Icon          icons.Icon
 	OnClick       func()
@@ -195,30 +196,6 @@ func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
 	}
 
 	return w, rd.LayoutUnit()
-}
-
-// Embossed reports whether the button draws a raised background.
-func (v *Relief) Embossed() bool {
-	return v.Emboss
-}
-
-// Relief controls the raised background on buttons and toggles.
-type Relief struct {
-	rasm.Binding
-	Emboss bool
-}
-
-// SetEmboss toggles the raised or recessed control background.
-func (v *Relief) SetEmboss(on bool) {
-	n := v.OwnerBase()
-	n.UpdateStyle(&v.Emboss, on, false)
-}
-
-// AttachTo initializes the component when its owner is constructed.
-func (v *Relief) AttachTo(n *rasm.Base) {
-	v.Binding.AttachTo(n)
-
-	v.Emboss = true
 }
 
 // DrawBackground paints the button surface and omits idle flat buttons.
