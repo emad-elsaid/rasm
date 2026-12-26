@@ -147,7 +147,7 @@ playback position. Use separate players for independent video playback.
 To sample a tween at a specific time, drive its clock explicitly.
 
 Built-in transitions use `ctx.Now()` by default.
-`ctx.SetAnimationClock(func() time.Duration { return elapsed })` overrides only
+`ctx.SetAnimationClock(func() time.Time { return now })` overrides only
 the transition clock. Pass `nil` to restore the default. Switching clocks
 preserves transition progress. Numeric animations use `ctx.Playback` separately.
 
@@ -212,9 +212,9 @@ the context. Moving directly between parents in the same context preserves
 playback. Removing a widget or moving it to another context stops its animations.
 
 For manual timing, set `ctx.Playback.SetHostClock(true)` and call
-`ctx.Playback.Tick(elapsed)` on the UI goroutine. For standalone animations,
+`ctx.Playback.Tick(ctx.Now())` on the UI goroutine. For standalone animations,
 pass `anim.NewPlayer()` to `Play` and call `Tick` on the same goroutine.
-Pass absolute timestamps to `Tick`, not the interval between frames.
+Pass a `time.Time` to `Tick`, not the interval between frames.
 
 ### Group animations
 

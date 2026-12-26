@@ -158,7 +158,7 @@ func TestContext_ImageCache(t *testing.T) {
 			require.NotNil(t, ctx.ImageCache().animFrame(path, nil))
 			imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
-			ctx.ImageCache().source(path).animDue = Now() - time.Second
+			ctx.ImageCache().source(path).animDue = time.Now().Add(-time.Second)
 		}
 
 		require.True(t, tickImages(a))
@@ -216,7 +216,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	v := &TimedImage{}
 	imageNoteTimed(ctx, v, rect)
 	ctx.SetImageCache(c)
-	require.Positive(t, imageNextDue(ctx))
+	require.NotZero(t, imageNextDue(ctx))
 
 	ctx.SetImageCache(nil)
 	require.NotSame(t, c, ctx.ImageCache())
@@ -226,7 +226,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	require.NotContains(t, v.caches, c)
 
 	ctx.FullDirty = false
-	c.source(path).animDue = Now() - time.Second
+	c.source(path).animDue = time.Now().Add(-time.Second)
 	require.False(t, c.Tick())
 
 	v.SetFallbackFS(nil, "other.png")
@@ -321,9 +321,9 @@ func TestImagePassBegin(t *testing.T) {
 	}
 
 	require.Zero(t, imageNextDue(b))
-	require.Positive(t, imageNextDue(a))
+	require.NotZero(t, imageNextDue(a))
 	imagePassBegin(a, right)
-	require.Positive(t, imageNextDue(a))
+	require.NotZero(t, imageNextDue(a))
 	imagePassBegin(a, left)
 	require.Zero(t, imageNextDue(a))
 }
@@ -762,13 +762,13 @@ func TestImageNoteTimed(t *testing.T) {
 	imageNoteTimed(ctx, v, rect)
 	imageNoteTimed(ctx, v, other)
 
-	v.Deadline = time.Second
-	v.Advance = func(time.Duration) {
-		v.Deadline = 0
+	v.Deadline = time.Now()
+	v.Advance = func(time.Time) {
+		v.Deadline = time.Time{}
 		v.Invalidate()
 	}
 
-	require.Positive(t, imageNextDue(ctx))
+	require.NotZero(t, imageNextDue(ctx))
 
 	imagePassBegin(ctx, rect)
 	imageNoteTimed(ctx, v, rect)
@@ -809,7 +809,7 @@ func TestImageCache_Tick(t *testing.T) {
 		imageNoteWaiter(a, path, bounds, gpu.PixmapKey{})
 		imageNoteWaiter(b, path, bounds, gpu.PixmapKey{})
 
-		cache.source(path).animDue = Now() - time.Second
+		cache.source(path).animDue = time.Now().Add(-time.Second)
 		require.True(t, cache.Tick())
 
 		still, _, _ := ref.drawFrame(b, bounds, imgFit(), true)
@@ -817,18 +817,18 @@ func TestImageCache_Tick(t *testing.T) {
 		require.Equal(t, pixel, still.Rect[0])
 		require.Empty(t, b.pending)
 		b.SetAnimations(true)
-		require.Positive(t, b.timerDue)
+		require.NotZero(t, b.timerDue)
 	})
 
 	t.Run("first callback cancels the other", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
 
-		a, b := &TimedImage{Deadline: 1}, &TimedImage{Deadline: 1}
+		a, b := &TimedImage{Deadline: time.Now()}, &TimedImage{Deadline: time.Now()}
 		calls := 0
 
 		for _, src := range []*TimedImage{a, b} {
-			src.Advance = func(time.Duration) {
+			src.Advance = func(time.Time) {
 				calls++
 
 				a.Advance, b.Advance = nil, nil
@@ -848,13 +848,15 @@ func TestImageCache_Tick(t *testing.T) {
 		player := &TimedImage{}
 		imageNoteTimed(ctx, player, Pixels(0, 0, 192, 96))
 
-		player.Deadline = time.Second
-		player.Advance = func(time.Duration) { player.Deadline = 0 }
+		deadline := time.Now()
+
+		player.Deadline = deadline
+		player.Advance = func(time.Time) { player.Deadline = time.Time{} }
 
 		ctx.SetAnimations(false)
 		require.Zero(t, imageNextDue(ctx))
 		require.False(t, cache.Tick())
-		require.Equal(t, time.Second, player.Deadline)
+		require.Equal(t, deadline, player.Deadline)
 
 		ctx.SetAnimations(true)
 		require.True(t, cache.Tick())
@@ -886,7 +888,7 @@ func TestImageCache_Tick(t *testing.T) {
 			cache.Poll()
 			once.Do(func() { close(done) })
 		}}
-		src.animDue = Now() - time.Second
+		src.animDue = time.Now().Add(-time.Second)
 
 		imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
@@ -919,13 +921,13 @@ func TestImageCache_Source(t *testing.T) {
 
 	first := src.animFrame.Rect[0]
 
-	src.animDue = Now() - time.Second // due now
+	src.animDue = time.Now().Add(-time.Second) // due now
 
 	require.False(t, cache.Tick(), "nobody draws it: paused")
 
 	ctx.FullDirty = false
 	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
-	require.Positive(t, imageNextDue(ctx))
+	require.NotZero(t, imageNextDue(ctx))
 	require.True(t, cache.Tick(), "shown: the next frame advanced")
 	require.NotEqual(t, first, src.animFrame.Rect[0], "the frame pixels changed")
 	ctx.flushImageDamage()
@@ -933,7 +935,7 @@ func TestImageCache_Source(t *testing.T) {
 
 	ctx.SetAnimations(false)
 
-	src.animDue = Now() - time.Second
+	src.animDue = time.Now().Add(-time.Second)
 
 	require.False(t, cache.Tick(), "reduced motion holds the frame")
 	require.Zero(t, imageNextDue(ctx))

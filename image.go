@@ -32,7 +32,7 @@ type imageSource struct {
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
-	animDue     time.Duration // when the next frame is due
+	animDue     time.Time // when the next frame is due
 	animChecked bool
 	animLoading chan struct{} // closed when the one loader is done
 	animStep    bool          // a tick is decoding its next frame
@@ -89,39 +89,27 @@ func imageVisibleIn(views []imageDamage, ctx *Context) bool {
 	return slices.ContainsFunc(views, func(view imageDamage) bool { return view.ctx == ctx })
 }
 
-func imageNextDue(ctx *Context) time.Duration {
+func imageNextDue(ctx *Context) time.Time {
 	c := ctx.ImageCache()
 
 	if !ctx.AnimationsEnabled() {
-		return 0
+		return time.Time{}
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var due time.Duration
+	var due time.Time
 
 	for v, views := range c.timed {
-		if !imageVisibleIn(views, ctx) {
-			continue
-		}
-
-		if d := v.Deadline; v.Advance != nil && d > 0 && (due == 0 || d < due) {
-			due = d
+		if v.Advance != nil && imageVisibleIn(views, ctx) {
+			due = earlierDeadline(due, v.Deadline)
 		}
 	}
 
 	for _, s := range c.sources {
-		if s.anim == nil || s.animFrame == nil || s.animDue <= 0 {
-			continue
-		}
-
-		if !imageVisibleIn(s.waiters, ctx) {
-			continue
-		}
-
-		if due == 0 || s.animDue < due {
-			due = s.animDue
+		if s.anim != nil && s.animFrame != nil && imageVisibleIn(s.waiters, ctx) {
+			due = earlierDeadline(due, s.animDue)
 		}
 	}
 

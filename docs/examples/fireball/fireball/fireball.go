@@ -28,7 +28,8 @@ type Fireball struct {
 	rasm.Base
 	message            text.Text
 	timer              rasm.Timer
-	last, elapsed      time.Duration
+	last               time.Time
+	elapsed            time.Duration
 	speed, heightScale float64
 	brightness, hue    float64
 }
@@ -89,15 +90,15 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 	}
 
 	if f.speed == 0 {
-		f.last = 0
+		f.stopTimer()
 
 		return
 	}
 
 	ctx := f.Ctx()
 	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
-		if f.last == 0 {
-			f.last = rasm.Now()
+		if f.last.IsZero() {
+			f.last = ctx.Now()
 		}
 
 		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
@@ -105,19 +106,6 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 }
 
 // #endregion fireball-draw
-
-// #region fireball-free
-
-// Destroy stops the pending animation timer.
-func (f *Fireball) Destroy() {
-	if f.timer != nil {
-		f.timer.Stop()
-
-		f.timer = nil
-	}
-}
-
-// #endregion fireball-free
 
 // #region fireball-controls
 
@@ -166,6 +154,24 @@ func (f *Fireball) Controls() *column.Column {
 
 // #endregion fireball-controls
 
+// #region fireball-free
+
+// Destroy stops the pending animation timer.
+func (f *Fireball) Destroy() {
+	f.stopTimer()
+}
+
+func (f *Fireball) stopTimer() {
+	f.last = time.Time{}
+	if f.timer != nil {
+		f.timer.Stop()
+
+		f.timer = nil
+	}
+}
+
+// #endregion fireball-free
+
 // #region fireball-frame
 
 func (f *Fireball) tick() {
@@ -175,12 +181,14 @@ func (f *Fireball) tick() {
 
 	f.timer = nil
 	if f.speed == 0 {
+		f.last = time.Time{}
+
 		return
 	}
 
-	now := rasm.Now()
+	now := f.Ctx().Now()
 
-	f.elapsed += time.Duration(float64(now-f.last) * f.speed)
+	f.elapsed += time.Duration(float64(now.Sub(f.last)) * f.speed)
 
 	f.last = now
 	f.Invalidate()

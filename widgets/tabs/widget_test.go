@@ -84,8 +84,10 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Click(width+10, 5, 0)
 		s.Frame()
 		require.True(t, s.Ctx.Animating())
-		s.Ctx.Playback.Tick(0)
-		s.Ctx.Playback.Tick(100 * time.Millisecond)
+
+		start := s.Now().Add(16 * time.Millisecond)
+		s.Ctx.Playback.Tick(start)
+		s.Ctx.Playback.Tick(start.Add(100 * time.Millisecond))
 
 		require.InDelta(t, 1.1, child.HeightUnits, 1e-5)
 
@@ -95,10 +97,10 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Click(width+10, 5, 0)
 		s.Frame()
 		require.True(t, s.Ctx.Animating())
-		s.Ctx.Playback.Tick(400 * time.Millisecond)
+		s.Ctx.Playback.Tick(start.Add(400 * time.Millisecond))
 
 		require.InDelta(t, 1.1, child.HeightUnits, 1e-5)
-		s.Ctx.Playback.Tick(500 * time.Millisecond)
+		s.Ctx.Playback.Tick(start.Add(500 * time.Millisecond))
 
 		require.InDelta(t, 1.2, child.HeightUnits, 1e-5)
 	})

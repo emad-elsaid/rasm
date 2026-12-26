@@ -201,10 +201,20 @@ func TestRecording_Replay(t *testing.T) {
 		require.Equal(t, original, replayed)
 	})
 
+	t.Run("Overflow", func(t *testing.T) {
+		trace := coretest.Recording{
+			{Kind: "resize", Width: 100, Height: 100},
+			{Kind: "advance", Duration: math.MaxInt64},
+			{Kind: "advance", Duration: time.Nanosecond},
+		}
+		s, err := trace.Replay(column.New(column.Opt{}))
+		require.ErrorContains(t, err, "step 2")
+		require.Nil(t, s)
+	})
+
 	for name, step := range map[string]coretest.Step{
 		"Unknown":       {Kind: "other"},
 		"Backwards":     {Kind: "advance", Duration: -1},
-		"Overflow":      {Kind: "advance", Duration: math.MaxInt64},
 		"Invalid size":  {Kind: "resize", Width: 1, Height: -1},
 		"Invalid touch": {Kind: "touch", Phase: -1},
 	} {

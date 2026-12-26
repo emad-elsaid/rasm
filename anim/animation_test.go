@@ -33,8 +33,8 @@ func TestAnimation_Setter(t *testing.T) {
 
 	preset.Setter(func(v float64) { first = v }).Play(p).Release()
 	preset.Setter(func(v float64) { second = v }).Delay(250 * time.Millisecond).Play(p).Release()
-	p.Tick(0)
-	p.Tick(500 * time.Millisecond)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 10, first, 0)
 	require.InDelta(t, 5, second, 0)
 }
@@ -47,8 +47,8 @@ func TestAnimation_Bind(t *testing.T) {
 	x = 6
 
 	a.Play(p).Release()
-	p.Tick(0)
-	p.Tick(500 * time.Millisecond)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(500 * time.Millisecond))
 	require.Equal(t, 8, x)
 }
 
@@ -67,8 +67,8 @@ func TestValue(t *testing.T) {
 			p := testPlayer()
 			x := tc.from
 			Value(&x).To(tc.to).Duration(time.Second).Ease(Linear).Play(p).Release()
-			p.Tick(0)
-			p.Tick(500 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(500 * time.Millisecond))
 			require.Equal(t, tc.want, x)
 		})
 	}
@@ -86,8 +86,8 @@ func TestAnimation_Key(t *testing.T) {
 			return u
 		})
 		Value(&x).To(10).Ease(curve).Play(p).Release()
-		p.Tick(0)
-		p.Tick(time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Millisecond))
 		require.InDelta(t, 42, x, 0)
 	})
 
@@ -116,8 +116,8 @@ func TestAnimation_Key(t *testing.T) {
 				return u
 			})
 			Value(&x).To(10).Options(v).Ease(curve).Play(p.For(&x)).Release()
-			p.Tick(0)
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Millisecond))
 
 			armed = true
 
@@ -140,8 +140,8 @@ func TestAnimation_Key(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 
 		v := DefaultMotionVars()
 
@@ -155,14 +155,14 @@ func TestAnimation_Key(t *testing.T) {
 	p := testPlayer()
 	x := 0.0
 	Value(&x).To(10).Ease(Linear).Duration(time.Second).Repeat(-1).Play(p).Release()
-	p.Tick(0)
-	p.Tick(500 * time.Millisecond)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 5, x, 0)
 
 	Value(&x).To(1).Ease(Linear).Duration(time.Second).Play(p).Release()
-	p.Tick(time.Second)
+	p.Tick(tickTime(time.Second))
 	require.InDelta(t, 3, x, 0)
-	p.Tick(1500 * time.Millisecond)
+	p.Tick(tickTime(1500 * time.Millisecond))
 	require.False(t, p.Active())
 	require.InDelta(t, 1, x, 0)
 }
@@ -193,8 +193,8 @@ func TestAnimation_At(t *testing.T) {
 
 		a.Setter(func(v int) { x = v }).Play(p).Release()
 		b.Setter(func(v int) { y = v }).Play(p).Release()
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 		require.Equal(t, 4, x)
 		require.Equal(t, 8, y)
 	})
@@ -260,8 +260,8 @@ func TestAnimation_Spline(t *testing.T) {
 	p := testPlayer()
 	x := 0.0
 	Value(&x).Keyframes(0, 10, 0).Ease(Linear).Spline(CatmullRom).Duration(time.Second).Play(p).Release()
-	p.Tick(0)
-	p.Tick(250 * time.Millisecond)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(250 * time.Millisecond))
 	require.InDelta(t, 5.625, x, 1e-10)
 }
 
@@ -400,8 +400,8 @@ func TestAnimation_Physics(t *testing.T) {
 			p := testPlayer()
 			x := 0.0
 			Value(&x).To(100).Duration(time.Second).Ease(Linear).Play(p).Release()
-			p.Tick(0)
-			p.Tick(time.Second / 2)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Second / 2))
 
 			v := DefaultMotionVars()
 
@@ -626,10 +626,10 @@ func TestAnimation_Spring(t *testing.T) {
 
 	defer m.Release()
 
-	p.Tick(0)
-	p.Tick(50 * time.Millisecond)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(50 * time.Millisecond))
 	require.Greater(t, x, 1e12)
-	p.Tick(m.Duration())
+	p.Tick(tickTime(m.Duration()))
 	require.InDelta(t, 1e12+1, x, 0)
 }
 
@@ -789,8 +789,8 @@ func TestAnimation_To(t *testing.T) {
 		p := testPlayer()
 		x := 5
 		Value(&x).To(0).Duration(time.Second).Ease(Linear).Play(p).Release()
-		p.Tick(0)
-		p.Tick(900 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(900 * time.Millisecond))
 		require.Equal(t, 1, x)
 	})
 
@@ -798,8 +798,8 @@ func TestAnimation_To(t *testing.T) {
 		p := testPlayer()
 		x := int64(1<<60 + 1)
 		Value(&x).To(x + 2).Duration(time.Second).Ease(Linear).Play(p).Release()
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 		require.Equal(t, int64(1<<60+2), x)
 	})
 
@@ -810,8 +810,8 @@ func TestAnimation_To(t *testing.T) {
 	const end uint64 = 1<<63 + 13
 
 	Value(&x).To(end).Duration(time.Second).Play(p).Release()
-	p.Tick(0)
-	p.Tick(time.Second)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(time.Second))
 	require.Equal(t, end, x)
 }
 
@@ -891,8 +891,8 @@ func TestNumericTrack_Write(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(250 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(250 * time.Millisecond))
 		require.Zero(t, m.TotalTime())
 		require.Zero(t, x)
 	})
@@ -902,9 +902,9 @@ func TestNumericTrack_Write(t *testing.T) {
 		writes := 0
 		set := func(float64) { writes++ }
 		Setter(set).From(1e12).To(1e12).Ease(Linear).Duration(time.Second).Play(p).Release()
-		p.Tick(0)
-		p.Tick(70 * time.Millisecond)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(70 * time.Millisecond))
+		p.Tick(tickTime(time.Second))
 		require.Equal(t, 1, writes)
 	})
 
@@ -927,8 +927,8 @@ func TestNumericTrack_Write(t *testing.T) {
 
 	defer m.Release()
 
-	p.Tick(0)
-	p.Tick(time.Second)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(time.Second))
 
 	x = 7
 
@@ -1002,8 +1002,8 @@ func TestMotion_Cancel(t *testing.T) {
 
 	defer m.Release()
 
-	p.Tick(0)
-	p.Tick(v.Duration)
+	p.Tick(tickTime(0))
+	p.Tick(tickTime(v.Duration))
 	require.False(t, completed)
 	require.False(t, p.Active())
 }

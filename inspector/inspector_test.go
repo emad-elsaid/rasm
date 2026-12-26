@@ -25,7 +25,7 @@ func TestAttach(t *testing.T) {
 	b := button.New("Pick", button.Opt{OnClick: func() { clicks++ }})
 	root := column.New(column.Opt{}, b)
 	ctx := coretest.Bind(root)
-	ctx.SetAnimationClock(func() time.Duration { return 0 })
+	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
 
 	defer ctx.Free()
 
@@ -417,11 +417,11 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 	})
 	t.Run("idle frame and detach", func(t *testing.T) {
-		now := time.Second
+		now := time.Unix(1, 0)
 
-		ctx.SetAnimationClock(func() time.Duration { return now })
+		ctx.SetAnimationClock(func() time.Time { return now })
 
-		now += time.Second
+		now = now.Add(time.Second)
 
 		_, err := ctx.Render(r, 200, 100, false)
 		require.NoError(t, err)

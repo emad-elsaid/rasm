@@ -161,16 +161,19 @@ func TestRenderer_Tween(t *testing.T) {
 		render()
 		require.InDelta(t, float32(80), p.shown, 0)
 
-		now := time.Hour
+		var now time.Time
 
-		s.Ctx.SetAnimationClock(func() time.Duration { return now })
+		s.Ctx.SetAnimationClock(func() time.Time { return now })
 
-		now += 50 * time.Millisecond
+		now = now.Add(50 * time.Millisecond)
 
 		render()
 		require.InDelta(t, float32(50), p.shown, 0)
 
-		now += 50 * time.Millisecond
+		s.Ctx.SetAnimationClock(nil)
+		render()
+		require.InDelta(t, float32(50), p.shown, 0)
+		s.Advance(50 * time.Millisecond)
 
 		render()
 

@@ -22,8 +22,8 @@ func TestPlayer_CancelOwner(t *testing.T) {
 	require.NotNil(t, m2)
 
 	player.CancelOwner(ox)
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 0, ox.V[0], 1e-6)
 	require.InDelta(t, 5, oy.V[0], 1e-6)
 	require.True(t, player.Active())
@@ -42,10 +42,10 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 		require.Zero(t, m.Velocity())
-		p.Tick(time.Second)
+		p.Tick(tickTime(time.Second))
 		require.InDelta(t, 10, x, 0)
 	})
 
@@ -57,8 +57,8 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 		v := linearVars(time.Second)
 		playTest(src, o, 10, v).Release()
 		dst.Adopt(src)
-		dst.Tick(0)
-		dst.Tick(time.Millisecond)
+		dst.Tick(tickTime(0))
+		dst.Tick(tickTime(time.Millisecond))
 		require.InDelta(t, float32(10), o.V[0], 0)
 	})
 
@@ -77,12 +77,12 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 	fade := Setter(of.set).To(1).Essential().Options(v2).Play(player)
 	require.NotNil(t, fade)
 
-	player.Tick(0)
+	player.Tick(tickTime(0))
 	require.InDelta(t, 0, ol.V[0], 1e-6, "the first tick only sets the clock")
-	player.Tick(10 * time.Millisecond)
+	player.Tick(tickTime(10 * time.Millisecond))
 	require.InDelta(t, 10, ol.V[0], 1e-6, "layout jumps to its end")
 	require.InDelta(t, 0.01, of.V[0], 1e-6, "opacity still animates")
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 0.5, of.V[0], 1e-6)
 }
 
@@ -95,7 +95,7 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 		m := playTest(player, &testTarget{}, 10, v)
 
 		for i := range 11 {
-			player.Tick(time.Duration(i) * time.Nanosecond)
+			player.Tick(tickTime(time.Duration(i) * time.Nanosecond))
 		}
 
 		require.Equal(t, time.Nanosecond, m.TotalTime())
@@ -107,8 +107,8 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	require.NotNil(t, playTest(player, o, 10, v))
-	player.Tick(0)
-	player.Tick(time.Second)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(time.Second))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
 	player = testPlayer()
@@ -117,8 +117,8 @@ func TestPlayer_SetTimeScale(t *testing.T) {
 	o = &testTarget{}
 	v = linearVars(time.Second)
 	require.NotNil(t, playTest(player, o, 10, v))
-	player.Tick(0)
-	player.Tick(time.Second)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(time.Second))
 	require.InDelta(t, 0.5, o.V[0], 1e-6, "a stall counts as the adjusted step")
 }
 
@@ -127,10 +127,10 @@ func TestPlayer_HostClock(t *testing.T) {
 
 	calls := 0
 
-	player.SetClock(func() time.Duration {
+	player.SetClock(func() time.Time {
 		calls++
 
-		return 10 * time.Second
+		return tickTime(10 * time.Second)
 	})
 	player.SetHostClock(true)
 	require.True(t, player.HostClock())
@@ -149,10 +149,10 @@ func TestPlayer_HostClock(t *testing.T) {
 
 	calls = 0
 
-	player.SetClock(func() time.Duration {
+	player.SetClock(func() time.Time {
 		calls++
 
-		return 10 * time.Second
+		return tickTime(10 * time.Second)
 	})
 
 	woke := 0
@@ -208,8 +208,8 @@ func TestPlayer_Adopt(t *testing.T) {
 		playTest(src, target, 10, DefaultMotionVars()).Release()
 
 		for _, p := range []*Player{dst, src} {
-			p.Tick(0)
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Millisecond))
 		}
 
 		dst.Adopt(src)
@@ -225,8 +225,8 @@ func TestPlayer_Adopt(t *testing.T) {
 
 		for _, p := range []*Player{dst, src} {
 			playTest(p, target, 10, v).Release()
-			p.Tick(0)
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Millisecond))
 		}
 
 		dst.Adopt(src)
@@ -247,7 +247,7 @@ func TestPlayer_Reset(t *testing.T) {
 
 	player.Reset()
 	require.False(t, player.Active())
-	require.False(t, player.Tick(time.Second))
+	require.False(t, player.Tick(tickTime(time.Second)))
 	require.Equal(t, time.Duration(0), m.TotalTime())
 }
 
@@ -270,8 +270,8 @@ func TestPlayer_Tick(t *testing.T) {
 
 		a.Call(func(*Motion, int) {}, nil, ".2")
 		b.Call(func(*Motion, int) { a.Cancel() }, nil, ".1")
-		p.Tick(0)
-		require.False(t, p.Tick(100*time.Millisecond))
+		p.Tick(tickTime(0))
+		require.False(t, p.Tick(tickTime(100*time.Millisecond)))
 	})
 
 	t.Run("MixedTimeline", func(t *testing.T) {
@@ -291,19 +291,19 @@ func TestPlayer_Tick(t *testing.T) {
 			m.Release()
 		}
 
-		player.Tick(0)
-		player.Tick(200 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(200 * time.Millisecond))
 		require.Zero(t, hidden.V[0])
 		require.InDelta(t, 2, visible.V[0], 1e-6)
 
 		hidden.hidden = false
 
-		player.Tick(300 * time.Millisecond)
+		player.Tick(tickTime(300 * time.Millisecond))
 		require.InDelta(t, 3, hidden.V[0], 1e-6)
 
 		hidden.hidden = true
 
-		player.Tick(time.Second)
+		player.Tick(tickTime(time.Second))
 
 		require.False(t, player.Active())
 		require.InDelta(t, 10, hidden.V[0], 1e-6)
@@ -323,13 +323,13 @@ func TestPlayer_Tick(t *testing.T) {
 			v := linearVars(time.Second)
 			playTest(player, o, 10, v).Release()
 		}, nil, "0.1")
-		player.Tick(0)
-		player.Tick(200 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(200 * time.Millisecond))
 
 		o.hidden = false
 
-		player.Tick(300 * time.Millisecond)
-		player.Tick(400 * time.Millisecond)
+		player.Tick(tickTime(300 * time.Millisecond))
+		player.Tick(tickTime(400 * time.Millisecond))
 		require.InDelta(t, 1, o.V[0], 1e-6)
 	})
 
@@ -344,12 +344,12 @@ func TestPlayer_Tick(t *testing.T) {
 		v.On = func(m *Motion, ev int) {
 			calls++
 
-			player.Tick(500 * time.Millisecond)
+			player.Tick(tickTime(500 * time.Millisecond))
 		}
 		require.NotNil(t, playTest(player, o, 10, v))
 		runWithTimeout(t, func() {
-			player.Tick(0)
-			player.Tick(500 * time.Millisecond)
+			player.Tick(tickTime(0))
+			player.Tick(tickTime(500 * time.Millisecond))
 		})
 
 		require.Positive(t, calls)
@@ -363,8 +363,8 @@ func TestPlayer_Tick(t *testing.T) {
 		v := linearVars(time.Second)
 		require.NotNil(t, playTest(player, o, 10, v))
 		runWithTimeout(t, func() {
-			player.Tick(0)
-			player.Tick(500 * time.Millisecond)
+			player.Tick(tickTime(0))
+			player.Tick(tickTime(500 * time.Millisecond))
 		})
 		require.InDelta(t, 5, o.V[0], 1e-6)
 	})

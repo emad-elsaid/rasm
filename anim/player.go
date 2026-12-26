@@ -13,7 +13,7 @@ type Player struct {
 	reduced      atomic.Bool
 	root         *Motion
 	rootTime     time.Duration
-	lastNow      time.Duration
+	lastNow      time.Time
 	ticked       bool
 	timeScale    float64
 	fraction     float64 // subnanosecond carry from scaled ticks
@@ -24,7 +24,7 @@ type Player struct {
 	wake         func()
 	run          []*Motion
 	next         int
-	clock        func() time.Duration
+	clock        func() time.Time
 	objs         map[any]*Motion
 	owner        func(any) any
 	live         map[*Motion]struct{} // includes completed handles that can restart
@@ -81,9 +81,9 @@ func (p *Player) Timeline(vars *MotionVars) *Motion {
 	return m
 }
 
-// Tick advances only this player's motions and reports whether another frame is needed.
-func (p *Player) Tick(now time.Duration) bool {
-	if (p.ticked && now == p.lastNow) || p.inTick {
+// Tick advances this player's motions to a timestamp and reports whether another frame is needed.
+func (p *Player) Tick(now time.Time) bool {
+	if (p.ticked && now.Equal(p.lastNow)) || p.inTick {
 		return p.Active() // the same time or a callback of this very tick
 	}
 
@@ -157,7 +157,7 @@ func (p *Player) ActiveFor(accept func(any) bool) bool {
 }
 
 // SetClock installs a function that returns the current time.
-func (p *Player) SetClock(now func() time.Duration) {
+func (p *Player) SetClock(now func() time.Time) {
 	p.clock = now
 }
 
@@ -326,7 +326,7 @@ func (p *Player) Reset() {
 	clear(p.drivers)
 	clear(p.objs)
 
-	p.rootTime, p.lastNow = 0, 0
+	p.rootTime, p.lastNow = 0, time.Time{}
 	p.fraction = 0
 	p.ticked = false
 	p.inTick = false
@@ -430,16 +430,11 @@ func (p *Player) animRoot() *Motion {
 	return p.root
 }
 
-func (p *Player) advanceClock(now time.Duration) {
+func (p *Player) advanceClock(now time.Time) {
 	var dt time.Duration
 
 	if p.ticked {
-		dt = now - p.lastNow
-		if now <= p.lastNow {
-			dt = 0
-		} else if dt < 0 {
-			dt = never
-		}
+		dt = max(0, now.Sub(p.lastNow))
 	}
 
 	if dt > p.lagThreshold {

@@ -24,8 +24,7 @@ type Toast struct {
 	message     *text.Text
 	closeButton *button.Button
 	duration    time.Duration
-	started     time.Duration
-	running     bool
+	started     time.Time
 	onDismiss   func()
 }
 
@@ -92,7 +91,7 @@ func (*Toast) WidgetInfo() rasm.Metadata {
 func (w *Toast) Show(message string) {
 	w.message.SetText(message)
 
-	w.running = false
+	w.started = time.Time{}
 	w.SetVisible(true)
 	w.RequestFrame(0)
 }
@@ -103,7 +102,7 @@ func (w *Toast) Dismiss() {
 		return
 	}
 
-	w.running = false
+	w.started = time.Time{}
 	w.SetVisible(false)
 
 	if w.onDismiss != nil {
@@ -118,12 +117,11 @@ func (w *Toast) Frame() {
 	}
 
 	now := w.Ctx().Now()
-	if !w.running {
+	if w.started.IsZero() {
 		w.started = now
-		w.running = true
 	}
 
-	remaining := w.duration - (now - w.started)
+	remaining := w.duration - now.Sub(w.started)
 	if remaining <= 0 {
 		w.Dismiss()
 

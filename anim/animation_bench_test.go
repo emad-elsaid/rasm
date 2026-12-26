@@ -56,13 +56,13 @@ func BenchmarkAnimation_Play(b *testing.B) {
 		inner.Add(child, "0")
 		child.Release()
 		outer.Add(inner, "0")
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		var now time.Duration
 
 		for b.Loop() {
 			now += time.Millisecond
-			p.Tick(now)
+			p.Tick(tickTime(now))
 		}
 	})
 
@@ -115,14 +115,14 @@ func benchmarkPlayback(b *testing.B) {
 				preset.Setter(func(x float32) { values[i] = x }).Key(&values[i]).Play(p.For(&values[i])).Release()
 			}
 
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			now := time.Millisecond
-			p.Tick(now)
+			p.Tick(tickTime(now))
 
 			for b.Loop() {
 				now += time.Millisecond
-				p.Tick(now)
+				p.Tick(tickTime(now))
 			}
 		})
 	}
@@ -139,13 +139,13 @@ func benchmarkStartup(b *testing.B) {
 
 	set := func(v float32) { x = v }
 
-	p.Tick(0)
+	p.Tick(tickTime(0))
 
 	play := func(a Animation[float32]) {
 		m := a.Play(p.For(&x))
 
 		now += time.Millisecond
-		p.Tick(now)
+		p.Tick(tickTime(now))
 		m.Cancel()
 		m.Release()
 	}
@@ -198,10 +198,10 @@ func benchmarkReplacement(b *testing.B, kind string, n int) {
 			m.Release()
 		}
 
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		if kind != "InitialInertia" {
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(time.Millisecond))
 		}
 
 		b.StartTimer()

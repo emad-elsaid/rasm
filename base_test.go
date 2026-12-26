@@ -697,8 +697,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		defer m.Release()
 
-		ctx.Playback.Tick(0)
-		ctx.Playback.Tick(500 * time.Millisecond)
+		ctx.Playback.Tick(time.Time{})
+		ctx.Playback.Tick(time.Time{}.Add(500 * time.Millisecond))
 		require.False(t, ctx.Playback.Active())
 		ctx.Free()
 
@@ -722,8 +722,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		m := play(w, nil)
 		tl.Add(m, "0")
 		m.Release()
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
+		player.Tick(time.Time{})
+		player.Tick(time.Time{}.Add(500 * time.Millisecond))
 		require.False(t, player.Active())
 
 		ctx := NewContext(w)

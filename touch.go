@@ -63,16 +63,17 @@ type touch struct {
 	LastX, LastY float32 // the scroll's last point
 	AnchorX      int     // what scrolls is under here
 	AnchorY      int
-	Dist, Angle  float32       // TouchPinch: spread and angle at the last update
-	Moved        uint          // TouchPinch: bit 0 / 1, that finger moved since the last update
-	PinchTarget  *Base         // TouchPinch: magnify / rotate go to it
-	LongPressAt  time.Duration // Deadline for a context menu or word selection.
+	Dist, Angle  float32   // TouchPinch: spread and angle at the last update
+	Moved        uint      // TouchPinch: bit 0 / 1, that finger moved since the last update
+	PinchTarget  *Base     // TouchPinch: magnify / rotate go to it
+	LongPressAt  time.Time // Deadline for a context menu or word selection.
+	sampleStart  time.Time
 	VT           scrollphysics.Tracker
 
 	// the fling after a one-finger scroll, per axis
 	FlingX, FlingY         scrollphysics.Fling
 	FlingDoneX, FlingDoneY float32
-	FlingT0                time.Duration // when it began, 0: no fling
+	FlingT0                time.Time // Zero when no fling is active.
 }
 
 func touchInit(t *touch) {

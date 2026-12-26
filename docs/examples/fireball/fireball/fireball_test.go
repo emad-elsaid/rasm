@@ -7,8 +7,45 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
+
+func TestFireball_Tick(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		pause time.Duration
+		draw  bool
+	}{
+		{"PauseBeforeTick", 8 * time.Millisecond, true},
+		{"TickWhilePaused", time.Second, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := New()
+			s := coretest.New(f, 32, 24)
+
+			defer s.Close()
+
+			s.Frame()
+
+			f.speed = 0
+
+			if tc.draw {
+				s.Frame()
+			}
+
+			s.Advance(tc.pause)
+
+			f.speed = 1
+
+			s.Frame()
+			s.Advance(8 * time.Millisecond)
+			require.Zero(t, f.elapsed)
+			s.Advance(8 * time.Millisecond)
+			require.Equal(t, 16*time.Millisecond, f.elapsed)
+		})
+	}
+}
 
 func TestFireball_Shade(t *testing.T) {
 	t.Run("ShadeFireball", func(t *testing.T) {

@@ -135,8 +135,8 @@ func TestNew(t *testing.T) {
 			Ease(anim.Linear).
 			Play(animated.AnimationPlayer()).
 			Release()
-		animated.AnimationPlayer().Player().Tick(0)
-		animated.AnimationPlayer().Player().Tick(250 * time.Millisecond)
+		animated.AnimationPlayer().Player().Tick(time.Time{})
+		animated.AnimationPlayer().Player().Tick(time.Time{}.Add(250 * time.Millisecond))
 
 		require.InDelta(t, 0.5, animated.HeightUnits, 1e-4)
 	})

@@ -137,12 +137,12 @@ func TestAnimation_Play(t *testing.T) {
 		v.Cleanup = func() { o.events = append(o.events, "cleanup") }
 		playTest(player, o, 10, v).Release()
 
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(500 * time.Millisecond))
 		require.Equal(t, []string{"retain"}, o.events)
 		require.InDelta(t, float32(5), o.V[0], 0)
 
-		player.Tick(time.Second)
+		player.Tick(tickTime(time.Second))
 		player.CancelOwner(o)
 		require.InDelta(t, float32(10), o.V[0], 0)
 		require.Equal(t, []string{"retain", "release", "cleanup"}, o.events)
@@ -174,8 +174,8 @@ func TestAnimation_Play(t *testing.T) {
 		v := linearVars(time.Second)
 		m := Value(&o.V[0]).To(10).Options(v).Play(player)
 		require.NotNil(t, m)
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(500 * time.Millisecond))
 		require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 		// Start at the given value and end at the current one.
@@ -185,8 +185,8 @@ func TestAnimation_Play(t *testing.T) {
 		v = linearVars(time.Second)
 		m = Setter(o.set).From(0).To(o.V[0]).Options(v).Play(player)
 		require.NotNil(t, m)
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(500 * time.Millisecond))
 		require.InDelta(t, 5, o.V[0], 1e-6)
 	})
 
@@ -215,11 +215,15 @@ func TestAnimation_Play(t *testing.T) {
 		m2 := playTest(player, o, 20, v2)
 		require.NotNil(t, m2)
 
-		player.Tick(0)
-		player.Tick(500 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(500 * time.Millisecond))
 		require.True(t, interrupted, "the new motion interrupts the old one")
 		require.InDelta(t, 10, o.V[0], 1e-6, "the newer motion drives the property")
 	})
+}
+
+func tickTime(elapsed time.Duration) time.Time {
+	return time.Time{}.Add(elapsed)
 }
 
 func testPlayer() *Player {
@@ -309,9 +313,9 @@ func TestMotion_TotalDuration(t *testing.T) {
 
 		m := playTest(player, &testTarget{}, 10, v)
 
-		player.Tick(0)
+		player.Tick(tickTime(0))
 
-		require.True(t, player.Tick(time.Second))
+		require.True(t, player.Tick(tickTime(time.Second)))
 		require.True(t, m.Active())
 	})
 
@@ -356,7 +360,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 		{1250 * time.Millisecond, 10},
 	}
 	for _, s := range steps {
-		player.Tick(s.now)
+		player.Tick(tickTime(s.now))
 		require.InDelta(t, s.want, o.V[0], 1e-6, "t=%v", s.now)
 	}
 
@@ -370,13 +374,13 @@ func TestMotion_TotalDuration(t *testing.T) {
 	m = playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
-	player.Tick(0)
-	player.Tick(750 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(750 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	player.Tick(875 * time.Millisecond)
+	player.Tick(tickTime(875 * time.Millisecond))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	player.Tick(time.Second)
+	player.Tick(tickTime(time.Second))
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
@@ -387,8 +391,8 @@ func TestPath_Segment(t *testing.T) {
 	v := linearVars(time.Second)
 	m := Setter(o.set).At(0, 0).At(0.25, 10).At(1, 0).Options(v).Play(player)
 	require.NotNil(t, m)
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 20.0/3.0, o.V[0], 1e-5)
 
 	// per-segment eases
@@ -402,11 +406,11 @@ func TestPath_Segment(t *testing.T) {
 	m = Setter(o.set).Keyframes(0, 10, 0).Segments(lin, lin).Options(v).Play(player)
 	require.NotNil(t, m)
 
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 10, o.V[0], 1e-6)
 
-	player.Tick(750 * time.Millisecond)
+	player.Tick(tickTime(750 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
@@ -441,8 +445,8 @@ func TestMotionFree(t *testing.T) {
 		}
 
 		tl.Release()
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 		require.Equal(t, []int{0, 2}, cleaned)
 		second.Release()
 		require.Equal(t, []int{0, 2, 1}, cleaned)
@@ -453,7 +457,7 @@ func TestMotion_Add(t *testing.T) {
 	for _, reversed := range []bool{false, true} {
 		t.Run("CrossEntireChild/"+strconv.FormatBool(reversed), func(t *testing.T) {
 			p := testPlayer()
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			v := DefaultMotionVars()
 
@@ -477,7 +481,7 @@ func TestMotion_Add(t *testing.T) {
 
 			outer.Add(inner, ".02")
 			outer.Call(func(*Motion, int) {}, nil, ".24")
-			p.Tick(490 * time.Millisecond)
+			p.Tick(tickTime(490 * time.Millisecond))
 
 			if reversed {
 				require.Equal(t, []int{0, 50, 100}, calls)
@@ -501,8 +505,8 @@ func TestMotion_Add(t *testing.T) {
 			defer child.Release()
 
 			tl.Add(child, "0")
-			p.Tick(0)
-			p.Tick(100 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(100 * time.Millisecond))
 
 			replacement := a.From(100).To(200).Play(p)
 
@@ -512,12 +516,12 @@ func TestMotion_Add(t *testing.T) {
 
 			if action == "Extend" {
 				tl.Call(func(*Motion, int) {}, nil, ".2")
-				p.Tick(110 * time.Millisecond)
+				p.Tick(tickTime(110 * time.Millisecond))
 				require.Equal(t, 135, x)
 				require.True(t, replacement.Active())
 			} else {
 				child.Restart()
-				require.True(t, p.Tick(150*time.Millisecond))
+				require.True(t, p.Tick(tickTime(150*time.Millisecond)))
 				require.Equal(t, 5, x)
 				require.False(t, replacement.Active())
 			}
@@ -536,13 +540,13 @@ func TestMotion_Add(t *testing.T) {
 		defer child.Release()
 
 		tl.Call(func(*Motion, int) {}, nil, "2")
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 
 		x = 42
 
 		tl.Add(child, "0")
-		p.Tick(1100 * time.Millisecond)
+		p.Tick(tickTime(1100 * time.Millisecond))
 		require.Equal(t, 10, x)
 	})
 }
@@ -563,9 +567,9 @@ func TestPlayer_Timeline(t *testing.T) {
 		defer tl.Release()
 
 		tl.Call(func(*Motion, int) { tl.Call(func(*Motion, int) {}, nil, "0.02") }, nil, "0.01")
-		p.Tick(0)
-		p.Tick(10 * time.Millisecond)
-		p.Tick(20 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(10 * time.Millisecond))
+		p.Tick(tickTime(20 * time.Millisecond))
 		require.Equal(t, []time.Duration{20 * time.Millisecond}, completed)
 	})
 
@@ -585,9 +589,9 @@ func TestPlayer_Timeline(t *testing.T) {
 		defer child.Release()
 
 		tl.Add(child, "0.01")
-		p.Tick(0)
-		p.Tick(15 * time.Millisecond)
-		p.Tick(40 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(15 * time.Millisecond))
+		p.Tick(tickTime(40 * time.Millisecond))
 
 		v = DefaultMotionVars()
 		v.Events = EvMotionInterrupt
@@ -630,8 +634,8 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		defer child.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 
 		tl := p.Timeline(nil)
 
@@ -697,8 +701,8 @@ func TestPlayer_Timeline(t *testing.T) {
 				parent.Add(child, "0")
 			}
 
-			p.Tick(0)
-			p.Tick(time.Second)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Second))
 
 			tl := p.Timeline(nil)
 
@@ -708,7 +712,7 @@ func TestPlayer_Timeline(t *testing.T) {
 
 			x = 42
 
-			p.Tick(3 * time.Second)
+			p.Tick(tickTime(3 * time.Second))
 			require.Equal(t, 2, completions)
 			require.Equal(t, 10, x)
 		})
@@ -734,12 +738,12 @@ func TestPlayer_Timeline(t *testing.T) {
 		child.Release()
 		tl.Call(func(*Motion, int) {}, nil, "2")
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 		tl.Restart()
 		require.Equal(t, []time.Duration{time.Second}, times)
 		require.Zero(t, x)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, []time.Duration{time.Second, time.Second}, times)
 		require.Equal(t, 1, x)
 	})
@@ -759,11 +763,11 @@ func TestPlayer_Timeline(t *testing.T) {
 		child := Value(&x).To(10).Options(v).Play(p)
 		tl.Add(child, "1")
 		child.Release()
-		p.Tick(0)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, 1, completions)
 		tl.Restart()
-		p.Tick(4 * time.Second)
+		p.Tick(tickTime(4 * time.Second))
 		require.Equal(t, 2, completions)
 	})
 
@@ -784,8 +788,8 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		inner.Add(child, "0")
 		tl.Add(inner, "0.1")
-		p.Tick(0)
-		p.Tick(350 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(350 * time.Millisecond))
 		require.Equal(t, 50, x)
 		tl.Restart()
 		require.Zero(t, child.TotalTime())
@@ -819,10 +823,10 @@ func TestPlayer_Timeline(t *testing.T) {
 		tl.Add(sibling, "0")
 		sibling.Release()
 
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		require.Equal(t, 1, calls)
 		require.Equal(t, 100, y)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(time.Second / 2))
 		require.Equal(t, 2, calls)
 		require.Zero(t, x)
 	})
@@ -840,8 +844,8 @@ func TestPlayer_Timeline(t *testing.T) {
 			defer child.Release()
 
 			tl.Add(child, strconv.Itoa(int(delay.Seconds())))
-			p.Tick(0)
-			p.Tick(2 * time.Second)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(2 * time.Second))
 
 			v := DefaultMotionVars()
 
@@ -890,8 +894,8 @@ func TestPlayer_Timeline(t *testing.T) {
 			inner.Add(child, tc.child)
 			tl.Add(inner, tc.parent)
 			child.Release()
-			p.Tick(0)
-			p.Tick(3 * time.Second)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(3 * time.Second))
 
 			replacement := Value(&x).From(100).To(200).Duration(4 * time.Second).Ease(Linear).Play(p)
 			defer replacement.Release()
@@ -900,9 +904,9 @@ func TestPlayer_Timeline(t *testing.T) {
 			tl.Restart()
 			require.True(t, replacement.Active())
 			require.Equal(t, 125, x)
-			p.Tick(3*time.Second + tc.delay - time.Second/4)
+			p.Tick(tickTime(3*time.Second + tc.delay - time.Second/4))
 			require.True(t, replacement.Active())
-			p.Tick(3*time.Second + tc.delay)
+			p.Tick(tickTime(3*time.Second + tc.delay))
 			require.False(t, replacement.Active())
 			require.Equal(t, tc.initial, x)
 		})
@@ -928,8 +932,8 @@ func TestPlayer_Timeline(t *testing.T) {
 			defer child.Release()
 
 			tl.Add(child, delay)
-			p.Tick(0)
-			p.Tick(time.Second / 4)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(time.Second / 4))
 			require.Zero(t, tl.TotalTime())
 			require.Zero(t, child.TotalTime())
 			require.Zero(t, x)
@@ -954,8 +958,8 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		inner.Add(child, "0")
 		require.Equal(t, time.Second/2, outer.Duration())
-		p.Tick(0)
-		p.Tick(time.Second / 4)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 4))
 		require.Equal(t, 50, x)
 		child.Cancel()
 		require.Zero(t, outer.Duration())
@@ -973,8 +977,8 @@ func TestPlayer_Timeline(t *testing.T) {
 		defer child.Release()
 
 		tl.Add(child, "1")
-		p.Tick(0)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, 10, x)
 		tl.Seek(0)
 		require.Zero(t, x)
@@ -991,13 +995,13 @@ func TestPlayer_Timeline(t *testing.T) {
 		child := Value(&x).To(10).Play(p)
 		tl.Add(child, "0")
 		child.Release()
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 
 		Value(&x).To(20).Play(p).Release()
 		tl.Reverse()
 		Value(&y).To(42).Duration(250 * time.Millisecond).Play(p).Release()
-		p.Tick(1250 * time.Millisecond)
+		p.Tick(tickTime(1250 * time.Millisecond))
 		require.Equal(t, 42, y)
 	})
 
@@ -1011,11 +1015,11 @@ func TestPlayer_Timeline(t *testing.T) {
 		child := Value(&x).To(10).Play(p)
 		tl.Add(child, "1")
 		child.Release()
-		p.Tick(0)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, 10, x)
 		tl.Reverse()
-		p.Tick(3 * time.Second)
+		p.Tick(tickTime(3 * time.Second))
 		require.Zero(t, x)
 	})
 
@@ -1026,8 +1030,8 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		defer child.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 
 		tl := p.Timeline(nil)
 
@@ -1040,10 +1044,10 @@ func TestPlayer_Timeline(t *testing.T) {
 		defer replacement.Release()
 
 		replacement.SetProgress(0.25)
-		p.Tick(time.Second + time.Millisecond)
+		p.Tick(tickTime(time.Second + time.Millisecond))
 		require.Equal(t, 125, x)
 		require.True(t, replacement.Active())
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(2 * time.Second))
 		require.False(t, replacement.Active())
 		require.Zero(t, x)
 	})
@@ -1058,15 +1062,15 @@ func TestPlayer_Timeline(t *testing.T) {
 		child := Value(&x).To(1).Ease(Linear).Play(p)
 		tl.Add(child, "0")
 		child.Release()
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 
 		replacement := Value(&x).From(100).To(200).Play(p)
 		defer replacement.Release()
 
 		replacement.SetProgress(0.5)
 		tl.Reverse()
-		p.Tick(510 * time.Millisecond)
+		p.Tick(tickTime(510 * time.Millisecond))
 		require.False(t, replacement.Active())
 		require.Equal(t, 1, x)
 	})
@@ -1083,8 +1087,8 @@ func TestPlayer_Timeline(t *testing.T) {
 		defer child.Release()
 
 		tl.Add(child, "0")
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 
 		replacement := Value(&x).To(20).Play(p)
 
@@ -1104,8 +1108,8 @@ func TestPlayer_Timeline(t *testing.T) {
 		child := Value(&x).To(10).Ease(Linear).Play(p)
 		tl.Add(child, "0")
 		child.Release()
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 
 		replacement := Value(&x).To(20).Play(p)
 
@@ -1114,7 +1118,7 @@ func TestPlayer_Timeline(t *testing.T) {
 		require.Equal(t, time.Second/2, tl.Duration())
 		tl.Restart()
 		require.False(t, replacement.Active())
-		p.Tick(750 * time.Millisecond)
+		p.Tick(tickTime(750 * time.Millisecond))
 		require.InDelta(t, 5, x, 0.001)
 	})
 
@@ -1258,12 +1262,12 @@ func TestPlayer_Timeline(t *testing.T) {
 
 		tl.Call(func(m *Motion, event int) { fired++ }, nil, "0.5")
 
-		player.Tick(0)
-		player.Tick(400 * time.Millisecond)
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(400 * time.Millisecond))
 		require.Zero(t, fired)
-		player.Tick(600 * time.Millisecond)
+		player.Tick(tickTime(600 * time.Millisecond))
 		require.Equal(t, 1, fired)
-		player.Tick(700 * time.Millisecond)
+		player.Tick(tickTime(700 * time.Millisecond))
 		require.Equal(t, 1, fired)
 	})
 }
@@ -1293,15 +1297,15 @@ func TestRenderRepeatCalls(t *testing.T) {
 				m = a.Play(p)
 			}
 
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			if reuse {
-				p.Tick(50 * time.Millisecond)
+				p.Tick(tickTime(50 * time.Millisecond))
 				m.Reverse()
-				p.Tick(100 * time.Millisecond)
+				p.Tick(tickTime(100 * time.Millisecond))
 			}
 
-			p.Tick(250 * time.Millisecond)
+			p.Tick(tickTime(250 * time.Millisecond))
 
 			if reuse {
 				m.Play()
@@ -1311,10 +1315,10 @@ func TestRenderRepeatCalls(t *testing.T) {
 
 			tl.Add(m, ".1")
 			m.Release()
-			p.Tick(299 * time.Millisecond)
-			p.Tick(300 * time.Millisecond)
+			p.Tick(tickTime(299 * time.Millisecond))
+			p.Tick(tickTime(300 * time.Millisecond))
 			require.Zero(t, x)
-			p.Tick(301 * time.Millisecond)
+			p.Tick(tickTime(301 * time.Millisecond))
 			require.Equal(t, 10, x)
 		})
 	}
@@ -1351,12 +1355,12 @@ func TestRenderRepeatCalls(t *testing.T) {
 		inner.Add(child, "0")
 		child.Release()
 		tl.Add(inner, "0")
-		p.Tick(0)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(50 * time.Millisecond))
 
 		updates = 0
 
-		p.Tick(100 * time.Millisecond)
+		p.Tick(tickTime(100 * time.Millisecond))
 		require.Equal(t, 2, updates)
 		require.Equal(t, 10, x)
 	})
@@ -1388,11 +1392,11 @@ func TestRenderRepeatCalls(t *testing.T) {
 			}
 
 			m.Release()
-			p.Tick(0)
+			p.Tick(tickTime(0))
 			require.Zero(t, x)
 
 			for _, ms := range []int{50, 100, 101} {
-				p.Tick(time.Duration(ms) * time.Millisecond)
+				p.Tick(tickTime(time.Duration(ms) * time.Millisecond))
 				require.Equal(t, 10, x)
 			}
 		})
@@ -1421,8 +1425,8 @@ func TestRenderRepeatCalls(t *testing.T) {
 		inner.Add(m, "0")
 		m.Release()
 		outer.Add(inner, "0")
-		p.Tick(0)
-		p.Tick(400 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(400 * time.Millisecond))
 		require.Equal(t, 2, n)
 	})
 }
@@ -1469,21 +1473,21 @@ func TestRenderPlaced(t *testing.T) {
 
 			if mode == "Stepped" {
 				for _, ms := range []int{0, 100, 150, 210} {
-					p.Tick(time.Duration(ms) * time.Millisecond)
+					p.Tick(tickTime(time.Duration(ms) * time.Millisecond))
 				}
 
 				require.Equal(t, 10, x)
 				require.Equal(t, 100*time.Millisecond, child.TotalTime())
 				require.Equal(t, []int{100, 50, 0}, calls)
 				require.Equal(t, 1, completions)
-				p.Tick(300 * time.Millisecond)
+				p.Tick(tickTime(300 * time.Millisecond))
 				require.Equal(t, 2, completions)
-				p.Tick(350 * time.Millisecond)
+				p.Tick(tickTime(350 * time.Millisecond))
 			} else {
-				p.Tick(0)
+				p.Tick(tickTime(0))
 			}
 
-			p.Tick(400 * time.Millisecond)
+			p.Tick(tickTime(400 * time.Millisecond))
 
 			want := []int{100, 50, 0, 100, 50, 0}
 			if mode == "Yoyo" {
@@ -1516,10 +1520,10 @@ func TestRenderPlaced(t *testing.T) {
 
 			tl.Add(m, ".1")
 			tl.Call(func(*Motion, int) {}, nil, ".3")
-			p.Tick(0)
-			p.Tick(100 * time.Millisecond)
-			p.Tick(200 * time.Millisecond)
-			p.Tick(310 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(100 * time.Millisecond))
+			p.Tick(tickTime(200 * time.Millisecond))
+			p.Tick(tickTime(310 * time.Millisecond))
 
 			if reduced {
 				require.Equal(t, 10, x)
@@ -1551,16 +1555,16 @@ func TestRenderPlaced(t *testing.T) {
 
 		tl.Add(m, ".1")
 		tl.Call(func(*Motion, int) {}, nil, ".2")
-		p.Tick(0)
-		p.Tick(150 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(150 * time.Millisecond))
 
 		target.hidden = true
 
-		p.Tick(200 * time.Millisecond)
+		p.Tick(tickTime(200 * time.Millisecond))
 
 		target.hidden = false
 
-		p.Tick(210 * time.Millisecond)
+		p.Tick(tickTime(210 * time.Millisecond))
 		require.InDelta(t, 10, target.V[0], 0)
 	})
 	t.Run("NestedPaused", func(t *testing.T) {
@@ -1594,13 +1598,13 @@ func TestRenderPlaced(t *testing.T) {
 		sibling := Value(new(int)).To(2).Options(v).Duration(200 * time.Millisecond).Play(p)
 		outer.Add(sibling, "0")
 		sibling.Release()
-		p.Tick(0)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(50 * time.Millisecond))
 		m.Pause()
 
 		events = 0
 
-		p.Tick(210 * time.Millisecond)
+		p.Tick(tickTime(210 * time.Millisecond))
 		require.Zero(t, events)
 	})
 
@@ -1627,11 +1631,11 @@ func TestRenderPlaced(t *testing.T) {
 		defer m.Release()
 
 		tl.Add(m, ".1")
-		p.Tick(0)
-		p.Tick(100 * time.Millisecond)
-		p.Tick(200 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(100 * time.Millisecond))
+		p.Tick(tickTime(200 * time.Millisecond))
 		require.Equal(t, 1, starts)
-		p.Tick(300 * time.Millisecond)
+		p.Tick(tickTime(300 * time.Millisecond))
 		require.Equal(t, 2, starts)
 	})
 }
@@ -1666,8 +1670,8 @@ func TestHasObservers(t *testing.T) {
 		hidden := playTest(p, &hiddenTarget{hidden: true}, 10, v)
 		tl.Add(hidden, "0")
 		hidden.Release()
-		p.Tick(0)
-		p.Tick(time.Microsecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Microsecond))
 		require.LessOrEqual(t, samples, 2)
 	})
 
@@ -1694,13 +1698,13 @@ func TestHasObservers(t *testing.T) {
 
 		tl.Add(m, "0")
 		tl.Call(func(*Motion, int) {}, nil, ".2")
-		p.Tick(0)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(50 * time.Millisecond))
 		m.Pause()
 
 		events = 0
 
-		p.Tick(210 * time.Millisecond)
+		p.Tick(tickTime(210 * time.Millisecond))
 		require.Zero(t, events)
 	})
 
@@ -1755,16 +1759,16 @@ func TestHasObservers(t *testing.T) {
 		child.Release()
 		outer.Add(inner, "0")
 		outer.Call(func(*Motion, int) {}, nil, ".24")
-		p.Tick(0)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(50 * time.Millisecond))
 
 		target.hidden = true
 
-		p.Tick(240 * time.Millisecond)
+		p.Tick(tickTime(240 * time.Millisecond))
 
 		target.hidden = false
 
-		p.Tick(250 * time.Millisecond)
+		p.Tick(tickTime(250 * time.Millisecond))
 		require.Zero(t, target.V[0])
 	})
 
@@ -1788,7 +1792,7 @@ func TestHasObservers(t *testing.T) {
 		outer.Call(func(*Motion, int) {}, nil, ".24")
 
 		for _, ms := range []int{0, 140, 200, 239, 251} {
-			p.Tick(time.Duration(ms) * time.Millisecond)
+			p.Tick(tickTime(time.Duration(ms) * time.Millisecond))
 		}
 
 		require.Zero(t, x)
@@ -1820,11 +1824,11 @@ func TestHasObservers(t *testing.T) {
 		outer.Call(func(*Motion, int) {}, nil, ".24")
 
 		for _, ms := range []int{0, 120, 180, 239, 251, 359} {
-			p.Tick(time.Duration(ms) * time.Millisecond)
+			p.Tick(tickTime(time.Duration(ms) * time.Millisecond))
 		}
 
 		require.Equal(t, []int{0, 50, 100}, calls)
-		p.Tick(360 * time.Millisecond)
+		p.Tick(tickTime(360 * time.Millisecond))
 		require.Equal(t, []int{0, 50, 100, 0}, calls)
 	})
 
@@ -1860,15 +1864,15 @@ func TestHasObservers(t *testing.T) {
 				outer.Add(child, "0")
 			}
 
-			p.Tick(0)
-			p.Tick(90 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(90 * time.Millisecond))
 
 			if scenario == "Direct" || scenario == "Nested" {
-				p.Tick(100 * time.Millisecond)
+				p.Tick(tickTime(100 * time.Millisecond))
 				require.Equal(t, []int{EvMotionComplete}, events)
 			}
 
-			p.Tick(200 * time.Millisecond)
+			p.Tick(tickTime(200 * time.Millisecond))
 			require.Equal(t, []int{EvMotionComplete, EvMotionComplete}, events)
 		})
 	}
@@ -1937,12 +1941,12 @@ func TestRewind(t *testing.T) {
 		child.Release()
 		outer.Add(inner, "0")
 		outer.Call(func(*Motion, int) {}, nil, ".1")
-		p.Tick(0)
-		p.Tick(99 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(99 * time.Millisecond))
 
 		repeats = 0
 
-		p.Tick(101 * time.Millisecond)
+		p.Tick(tickTime(101 * time.Millisecond))
 		require.Zero(t, repeats)
 	})
 
@@ -1978,15 +1982,15 @@ func TestRewind(t *testing.T) {
 					require.Equal(t, inner.Time(), inner.TotalTime())
 				}
 			}, nil, ".24")
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			if reverse {
-				p.Tick(180 * time.Millisecond)
-				p.Tick(239 * time.Millisecond)
+				p.Tick(tickTime(180 * time.Millisecond))
+				p.Tick(tickTime(239 * time.Millisecond))
 
 				events = nil
 
-				p.Tick(251 * time.Millisecond)
+				p.Tick(tickTime(251 * time.Millisecond))
 				require.Zero(t, x)
 				require.NotContains(t, events, EvMotionReverseComplete)
 			} else {
@@ -2029,18 +2033,18 @@ func TestRewind(t *testing.T) {
 			inner.Call(func(*Motion, int) { calls++ }, nil, "0")
 			outer.Add(inner, ".02")
 			outer.Call(func(*Motion, int) { target.hidden = action == "Hide" }, nil, ".24")
-			p.Tick(0)
-			p.Tick(300 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(300 * time.Millisecond))
 
 			if action == "Hide" {
 				require.InDelta(t, 10, target.V[0], 0)
 			} else {
 				require.True(t, inner.Paused())
 				require.Zero(t, inner.Time())
-				p.Tick(310 * time.Millisecond)
+				p.Tick(tickTime(310 * time.Millisecond))
 				require.Equal(t, 1, calls)
 				inner.Resume()
-				p.Tick(320 * time.Millisecond)
+				p.Tick(tickTime(320 * time.Millisecond))
 				require.Equal(t, 2, calls)
 			}
 		})
@@ -2050,7 +2054,7 @@ func TestRewind(t *testing.T) {
 func TestRenderObserved(t *testing.T) {
 	t.Run("SeekAfterReverse", func(t *testing.T) {
 		p := testPlayer()
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		v := linearVars(100 * time.Millisecond)
 
@@ -2065,7 +2069,7 @@ func TestRenderObserved(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(220 * time.Millisecond)
+		p.Tick(tickTime(220 * time.Millisecond))
 		require.Equal(t, 1, repeats)
 		m.Seek(10 * time.Millisecond)
 		require.Equal(t, 1, repeats)
@@ -2089,8 +2093,8 @@ func TestRenderObserved(t *testing.T) {
 		child.Release()
 		inner.Call(func(*Motion, int) {}, nil, ".1")
 		outer.Add(inner, ".02")
-		p.Tick(0)
-		p.Tick(20 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(20 * time.Millisecond))
 		require.Zero(t, updates)
 	})
 
@@ -2148,8 +2152,8 @@ func TestRenderObserved(t *testing.T) {
 			tween.Release()
 			outer.Add(inner, tc.start)
 			outer.Call(func(*Motion, int) {}, nil, ".24")
-			p.Tick(0)
-			p.Tick(tc.at)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(tc.at))
 
 			require.Zero(t, reversed)
 			require.Equal(t, tc.value, x)
@@ -2159,7 +2163,7 @@ func TestRenderObserved(t *testing.T) {
 
 	t.Run("ReverseStartAddsCalls", func(t *testing.T) {
 		p := testPlayer()
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		v := DefaultMotionVars()
 
@@ -2178,14 +2182,14 @@ func TestRenderObserved(t *testing.T) {
 		defer tl.Release()
 
 		tl.Call(func(*Motion, int) {}, nil, ".1")
-		p.Tick(10 * time.Millisecond)
+		p.Tick(tickTime(10 * time.Millisecond))
 		require.Equal(t, []int{95}, calls)
 	})
 
 	for _, kind := range []string{"Timeline", "Tween"} {
 		t.Run("ReverseRepeatEvent/"+kind, func(t *testing.T) {
 			p := testPlayer()
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			v := DefaultMotionVars()
 
@@ -2209,9 +2213,9 @@ func TestRenderObserved(t *testing.T) {
 
 			defer m.Release()
 
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(time.Millisecond))
 			require.Zero(t, repeats)
-			p.Tick(101 * time.Millisecond)
+			p.Tick(tickTime(101 * time.Millisecond))
 			require.Equal(t, 1, repeats)
 		})
 	}
@@ -2236,11 +2240,11 @@ func TestRenderObserved(t *testing.T) {
 				tl.Call(func(*Motion, int) {}, nil, ".2")
 			}
 		}, nil, ".1")
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		events = nil
 
-		p.Tick(480 * time.Millisecond)
+		p.Tick(tickTime(480 * time.Millisecond))
 		require.Equal(t, []int{EvMotionUpdate, EvMotionComplete}, events)
 	})
 }
@@ -2269,8 +2273,8 @@ func TestMotion_Call(t *testing.T) {
 				}, nil, ".2")
 			}
 		}, nil, ".1")
-		p.Tick(0)
-		p.Tick(480 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(480 * time.Millisecond))
 		require.Equal(t, 480*time.Millisecond, tl.TotalTime())
 	})
 
@@ -2294,9 +2298,9 @@ func TestMotion_Call(t *testing.T) {
 					tl.Call(func(*Motion, int) { calls = append(calls, 200) }, nil, ".2")
 				}
 			}, nil, ".1")
-			p.Tick(0)
-			p.Tick(60 * time.Millisecond)
-			p.Tick(step)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(60 * time.Millisecond))
+			p.Tick(tickTime(step))
 
 			if step > 400*time.Millisecond {
 				require.Equal(t, []int{0, 100, 200, 0, 100, 200}, calls)
@@ -2306,9 +2310,9 @@ func TestMotion_Call(t *testing.T) {
 
 			require.Equal(t, 110*time.Millisecond, tl.Time())
 
-			p.Tick(120 * time.Millisecond)
+			p.Tick(tickTime(120 * time.Millisecond))
 			require.Equal(t, []int{0, 100}, calls)
-			p.Tick(200 * time.Millisecond)
+			p.Tick(tickTime(200 * time.Millisecond))
 			require.Equal(t, []int{0, 100, 200, 0}, calls)
 		})
 	}
@@ -2383,11 +2387,11 @@ func TestMotion_Call(t *testing.T) {
 			}, nil, "0")
 			inner.Call(func(*Motion, int) {}, nil, "1")
 			outer.Add(inner, "0.1")
-			p.Tick(0)
-			p.Tick(start)
-			p.Tick(start + 50*time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(start))
+			p.Tick(tickTime(start + 50*time.Millisecond))
 			require.Equal(t, 1, calls)
-			p.Tick(start + 100*time.Millisecond)
+			p.Tick(tickTime(start + 100*time.Millisecond))
 			require.Equal(t, 2, calls)
 		})
 	}
@@ -2425,16 +2429,16 @@ func TestMotion_Call(t *testing.T) {
 		inner.Call(func(*Motion, int) { calls++ }, nil, "0")
 		inner.Call(func(*Motion, int) {}, nil, "1")
 		outer.Add(inner, "1")
-		p.Tick(0)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, 1, calls)
 		outer.Restart()
-		p.Tick(3010 * time.Millisecond)
+		p.Tick(tickTime(3010 * time.Millisecond))
 		require.Equal(t, 2, calls)
 
 		outer.Restart()
 		require.Equal(t, 2, calls)
-		p.Tick(4010 * time.Millisecond)
+		p.Tick(tickTime(4010 * time.Millisecond))
 		require.Equal(t, 3, calls)
 	})
 
@@ -2449,7 +2453,7 @@ func TestMotion_Call(t *testing.T) {
 		tl.Call(func(*Motion, int) { calls++ }, nil, "0")
 		tl.Call(func(*Motion, int) { tl.Seek(time.Second / 2) }, nil, "0")
 		tl.Call(func(*Motion, int) {}, nil, "1")
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		require.Equal(t, 1, calls)
 	})
 
@@ -2473,8 +2477,8 @@ func TestMotion_Call(t *testing.T) {
 		tl.Add(child, "0")
 		child.Release()
 		tl.Call(func(*Motion, int) { calls++ }, nil, "0.1")
-		p.Tick(0)
-		p.Tick(time.Second / 4)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 4))
 		require.Equal(t, 1, calls)
 	})
 }
@@ -2580,14 +2584,14 @@ func TestMotion_Duration(t *testing.T) {
 		inner.Add(child, "0")
 		child.Release()
 		outer.Add(inner, "0")
-		p.Tick(0)
-		p.Tick(120 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(120 * time.Millisecond))
 
 		repeats = 0
 
 		outer.Call(func(*Motion, int) {}, nil, ".2")
 		require.Equal(t, 100*time.Millisecond, inner.TotalTime())
-		p.Tick(121 * time.Millisecond)
+		p.Tick(tickTime(121 * time.Millisecond))
 		require.Zero(t, repeats)
 	})
 
@@ -2614,11 +2618,11 @@ func TestMotion_Duration(t *testing.T) {
 		defer long.Release()
 
 		outer.Add(long, "0")
-		p.Tick(0)
-		p.Tick(410 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(410 * time.Millisecond))
 		require.Equal(t, 1, x)
 		long.Cancel()
-		p.Tick(411 * time.Millisecond)
+		p.Tick(tickTime(411 * time.Millisecond))
 		require.Zero(t, x)
 	})
 
@@ -2643,13 +2647,13 @@ func TestMotion_Duration(t *testing.T) {
 		defer child.Release()
 
 		outer.Add(child, "0")
-		p.Tick(0)
-		p.Tick(410 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(410 * time.Millisecond))
 		require.Equal(t, 1, calls)
 		child.Cancel()
-		p.Tick(411 * time.Millisecond)
+		p.Tick(tickTime(411 * time.Millisecond))
 		require.Equal(t, 1, calls)
-		p.Tick(450 * time.Millisecond)
+		p.Tick(tickTime(450 * time.Millisecond))
 		require.Equal(t, 2, calls)
 	})
 
@@ -2670,11 +2674,11 @@ func TestMotion_Duration(t *testing.T) {
 		defer child.Release()
 
 		tl.Add(child, "0")
-		p.Tick(0)
-		p.Tick(500 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(500 * time.Millisecond))
 		require.Equal(t, 1, calls)
 		child.Cancel()
-		p.Tick(501 * time.Millisecond)
+		p.Tick(tickTime(501 * time.Millisecond))
 		require.Equal(t, 2, calls)
 	})
 
@@ -2694,30 +2698,30 @@ func TestMotion_Duration(t *testing.T) {
 			defer child.Release()
 
 			tl.Add(child, "0")
-			p.Tick(0)
+			p.Tick(tickTime(0))
 			require.Equal(t, 100*time.Millisecond, tl.Time())
 			require.InDelta(t, 1, x, 1e-6)
-			p.Tick(time.Millisecond)
+			p.Tick(tickTime(time.Millisecond))
 			require.InDelta(t, 0.99, x, 1e-6)
-			p.Tick(50 * time.Millisecond)
+			p.Tick(tickTime(50 * time.Millisecond))
 			require.InDelta(t, 0.5, x, 1e-6)
 
 			if cancel {
 				child.Cancel()
 				require.Zero(t, tl.Duration())
 				require.Zero(t, tl.TotalDuration())
-				require.False(t, p.Tick(51*time.Millisecond))
+				require.False(t, p.Tick(tickTime(51*time.Millisecond)))
 
 				return
 			}
 
-			p.Tick(125 * time.Millisecond)
+			p.Tick(tickTime(125 * time.Millisecond))
 			require.Equal(t, 75*time.Millisecond, tl.Time())
 			require.InDelta(t, 0.75, x, 1e-6)
-			p.Tick(250 * time.Millisecond)
+			p.Tick(tickTime(250 * time.Millisecond))
 			require.InDelta(t, 0.5, x, 1e-6)
 			tl.Play()
-			p.Tick(500 * time.Millisecond)
+			p.Tick(tickTime(500 * time.Millisecond))
 			require.Zero(t, child.Time())
 		})
 	}
@@ -2740,12 +2744,12 @@ func TestMotion_Duration(t *testing.T) {
 		defer child.Release()
 
 		tl.Add(child, "0")
-		p.Tick(0)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(50 * time.Millisecond))
 		child.Cancel()
-		p.Tick(51 * time.Millisecond)
+		p.Tick(tickTime(51 * time.Millisecond))
 		require.Zero(t, calls)
-		p.Tick(90 * time.Millisecond)
+		p.Tick(tickTime(90 * time.Millisecond))
 		require.Equal(t, 1, calls)
 	})
 
@@ -2761,7 +2765,7 @@ func TestMotion_Duration(t *testing.T) {
 
 			defer m.Release()
 
-			p.Tick(0)
+			p.Tick(tickTime(0))
 
 			if action == "SetProgress" {
 				m.SetProgress(1)
@@ -2770,7 +2774,7 @@ func TestMotion_Duration(t *testing.T) {
 				return
 			}
 
-			p.Tick(250 * time.Millisecond)
+			p.Tick(tickTime(250 * time.Millisecond))
 
 			if action == "Reverse" {
 				m.Reverse()
@@ -2778,9 +2782,9 @@ func TestMotion_Duration(t *testing.T) {
 				m.Play()
 			}
 
-			p.Tick(3 * time.Second)
+			p.Tick(tickTime(3 * time.Second))
 			require.InDelta(t, 0.5, x, 1e-6)
-			p.Tick(3250 * time.Millisecond)
+			p.Tick(tickTime(3250 * time.Millisecond))
 			require.InDelta(t, 0.75, x, 1e-6)
 		})
 	}
@@ -2796,11 +2800,11 @@ func TestMotion_Duration(t *testing.T) {
 		defer tl.Release()
 
 		tl.Call(func(*Motion, int) {}, nil, "1")
-		require.True(t, p.Tick(0))
+		require.True(t, p.Tick(tickTime(0)))
 		require.Equal(t, time.Second, tl.Time())
 		runWithTimeout(t, func() { tl.SetProgress(0.5) })
 		require.Equal(t, 500*time.Millisecond, tl.Time())
-		require.True(t, p.Tick(750*time.Millisecond))
+		require.True(t, p.Tick(tickTime(750*time.Millisecond)))
 		require.Equal(t, 750*time.Millisecond, tl.Time())
 	})
 
@@ -2836,8 +2840,8 @@ func TestMotion_Duration(t *testing.T) {
 		require.Equal(t, time.Second, tl.Duration())
 		require.Equal(t, time.Second, tl.Label("next", ""))
 		require.Equal(t, time.Second, tl.TotalDuration())
-		p.Tick(0)
-		require.False(t, p.Tick(time.Second/2))
+		p.Tick(tickTime(0))
+		require.False(t, p.Tick(tickTime(time.Second/2)))
 		require.False(t, child.Active())
 	})
 
@@ -2858,11 +2862,11 @@ func TestMotion_Duration(t *testing.T) {
 
 		tl.Add(child, "0")
 		require.Equal(t, time.Second, tl.Duration())
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		require.InDelta(t, 1.0, x, 1e-6)
-		p.Tick(250 * time.Millisecond)
+		p.Tick(tickTime(250 * time.Millisecond))
 		require.InDelta(t, 0.75, x, 1e-6)
-		p.Tick(1250 * time.Millisecond)
+		p.Tick(tickTime(1250 * time.Millisecond))
 		require.InDelta(t, 0.75, x, 1e-6)
 		require.True(t, tl.Active())
 	})
@@ -2925,10 +2929,10 @@ func TestMotion_Duration(t *testing.T) {
 
 	at := m.Duration()
 
-	player.Tick(0)
-	player.Tick(at / 2)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(at / 2))
 	require.Greater(t, o.V[0], float32(0))
-	player.Tick(at)
+	player.Tick(tickTime(at))
 	require.InDelta(t, 10, o.V[0], 0.5)
 	require.False(t, player.Active())
 }
@@ -2957,7 +2961,7 @@ type reentrantTarget struct {
 
 func (o *reentrantTarget) set(v float32) {
 	o.testTarget.set(v)
-	o.player.Tick(500 * time.Millisecond)
+	o.player.Tick(tickTime(500 * time.Millisecond))
 }
 
 func TestMotion_Progress(t *testing.T) {
@@ -2972,10 +2976,10 @@ func TestMotion_Progress(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		m.SetTotalProgress(0.5)
 		require.InDelta(t, 0.5, x, 1e-6)
-		require.True(t, p.Tick(750*time.Millisecond))
+		require.True(t, p.Tick(tickTime(750*time.Millisecond)))
 		require.InDelta(t, 0.75, x, 1e-6)
 	})
 
@@ -2986,16 +2990,16 @@ func TestMotion_Progress(t *testing.T) {
 	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
-	require.True(t, player.Tick(0), "the first tick only sets the clock")
+	require.True(t, player.Tick(tickTime(0)), "the first tick only sets the clock")
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	require.True(t, player.Tick(250*time.Millisecond))
+	require.True(t, player.Tick(tickTime(250*time.Millisecond)))
 
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
 	require.InDelta(t, 0.25, m.Progress(), 1e-6)
-	require.True(t, player.Tick(500*time.Millisecond))
+	require.True(t, player.Tick(tickTime(500*time.Millisecond)))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	require.False(t, player.Tick(time.Second))
+	require.False(t, player.Tick(tickTime(time.Second)))
 	require.InDelta(t, 10, o.V[0], 1e-6)
 	require.False(t, player.Active())
 	require.False(t, m.Active())
@@ -3021,15 +3025,15 @@ func TestMotion_Reverse(t *testing.T) {
 		calls := 0
 
 		tl.Call(func(*Motion, int) { calls++ }, nil, ".1")
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		require.Zero(t, calls)
-		p.Tick(time.Second)
+		p.Tick(tickTime(time.Second))
 		require.Equal(t, 1, calls)
 	})
 
 	t.Run("FirstTickAfterEnd", func(t *testing.T) {
 		p := testPlayer()
-		p.Tick(0)
+		p.Tick(tickTime(0))
 
 		v := DefaultMotionVars()
 
@@ -3042,7 +3046,7 @@ func TestMotion_Reverse(t *testing.T) {
 		var calls []int
 
 		recordCalls(tl, &calls)
-		p.Tick(201 * time.Millisecond)
+		p.Tick(tickTime(201 * time.Millisecond))
 		require.Equal(t, []int{100, 50, 0, 100, 50, 0}, calls)
 	})
 
@@ -3054,7 +3058,7 @@ func TestMotion_Reverse(t *testing.T) {
 			v.Reversed = true
 
 			if scenario == "LateFirstTick" {
-				p.Tick(0)
+				p.Tick(tickTime(0))
 
 				v.Repeat = 1
 			}
@@ -3073,12 +3077,12 @@ func TestMotion_Reverse(t *testing.T) {
 
 				outer.Add(tl, "0")
 				outer.Call(func(*Motion, int) {}, nil, ".25")
-				p.Tick(0)
+				p.Tick(tickTime(0))
 				require.Empty(t, calls)
-				p.Tick(150 * time.Millisecond)
+				p.Tick(tickTime(150 * time.Millisecond))
 				require.Equal(t, []int{0}, calls)
 			} else {
-				p.Tick(125 * time.Millisecond)
+				p.Tick(tickTime(125 * time.Millisecond))
 				require.Equal(t, []int{100, 50, 0, 100}, calls)
 			}
 		})
@@ -3097,10 +3101,10 @@ func TestMotion_Reverse(t *testing.T) {
 		var calls []int
 
 		recordCalls(tl, &calls)
-		require.True(t, p.Tick(0))
+		require.True(t, p.Tick(tickTime(0)))
 		require.Equal(t, 200*time.Millisecond, tl.TotalTime())
 		require.Equal(t, []int{100}, calls)
-		p.Tick(50 * time.Millisecond)
+		p.Tick(tickTime(50 * time.Millisecond))
 		require.Equal(t, 50*time.Millisecond, tl.Time())
 		require.Equal(t, []int{100, 50}, calls)
 	})
@@ -3121,7 +3125,7 @@ func TestMotion_Reverse(t *testing.T) {
 		child := Value(new(int)).To(1).Duration(100 * time.Millisecond).Play(p)
 		inner.Add(child, "0")
 		child.Release()
-		require.True(t, p.Tick(0))
+		require.True(t, p.Tick(tickTime(0)))
 		require.Equal(t, 100*time.Millisecond, tl.Time())
 	})
 
@@ -3141,7 +3145,7 @@ func TestMotion_Reverse(t *testing.T) {
 		inner.Add(child, "0")
 		child.Release()
 		tl.Add(inner, "0")
-		p.Tick(0)
+		p.Tick(tickTime(0))
 		require.InDelta(t, 1, x, 1e-6)
 	})
 
@@ -3161,16 +3165,16 @@ func TestMotion_Reverse(t *testing.T) {
 			tl.Call(func(*Motion, int) { calls = append(calls, i*50) }, nil, pos)
 		}
 
-		p.Tick(0)
-		p.Tick(150 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(150 * time.Millisecond))
 
 		calls = nil
 
 		tl.Reverse()
-		p.Tick(200 * time.Millisecond)
+		p.Tick(tickTime(200 * time.Millisecond))
 		require.Zero(t, tl.Time())
 		tl.Play()
-		p.Tick(201 * time.Millisecond)
+		p.Tick(tickTime(201 * time.Millisecond))
 		require.Equal(t, []int{0}, calls)
 	})
 
@@ -3196,9 +3200,9 @@ func TestMotion_Reverse(t *testing.T) {
 		)
 
 		tl.Call(func(*Motion, int) { sample, at = x, tl.Time() }, nil, ".1")
-		p.Tick(0)
-		p.Tick(60 * time.Millisecond)
-		p.Tick(110 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(60 * time.Millisecond))
+		p.Tick(tickTime(110 * time.Millisecond))
 		require.Equal(t, 100, sample)
 		require.Equal(t, 100*time.Millisecond, at)
 		require.Equal(t, 10, x)
@@ -3226,17 +3230,17 @@ func TestMotion_Reverse(t *testing.T) {
 					tl.Reverse()
 				}
 			}, nil, ".1")
-			p.Tick(0)
-			p.Tick(60 * time.Millisecond)
-			p.Tick(130 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(60 * time.Millisecond))
+			p.Tick(tickTime(130 * time.Millisecond))
 			require.Equal(t, []int{0, 100}, calls)
 			require.Equal(t, 100*time.Millisecond, tl.TotalTime())
-			p.Tick(160 * time.Millisecond)
+			p.Tick(tickTime(160 * time.Millisecond))
 			require.Equal(t, []int{0, 100}, calls)
 
 			if action == "Pause" {
 				tl.Resume()
-				p.Tick(170 * time.Millisecond)
+				p.Tick(tickTime(170 * time.Millisecond))
 				require.Equal(t, []int{0, 100, 0}, calls)
 			} else {
 				require.Equal(t, 70*time.Millisecond, tl.TotalTime())
@@ -3251,13 +3255,13 @@ func TestMotion_Reverse(t *testing.T) {
 	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
 
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
 	m.Reverse()
 	require.True(t, m.Reversed())
-	require.False(t, player.Tick(time.Second))
+	require.False(t, player.Tick(tickTime(time.Second)))
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
@@ -3380,7 +3384,7 @@ func TestMotion_Seek(t *testing.T) {
 
 		o.hidden = false
 
-		player.Tick(0)
+		player.Tick(tickTime(0))
 		require.True(t, tl.Paused())
 		require.InDelta(t, 2.5, o.V[0], 1e-6)
 	})
@@ -3391,7 +3395,7 @@ func TestMotion_Seek(t *testing.T) {
 	v := linearVars(time.Second)
 	m := playTest(player, o, 10, v)
 	require.NotNil(t, m)
-	player.Tick(0)
+	player.Tick(tickTime(0))
 
 	m.Seek(250 * time.Millisecond)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
@@ -3411,17 +3415,17 @@ func TestMotion_Pause(t *testing.T) {
 	v := linearVars(time.Second)
 	m := playTest(player, o, 10, v)
 
-	player.Tick(0)
-	player.Tick(250 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(250 * time.Millisecond))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
 
 	m.Pause()
 	require.True(t, m.Paused())
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 2.5, o.V[0], 1e-6, "paused motions do not advance")
 	m.Resume()
 	require.False(t, m.Paused())
-	player.Tick(750 * time.Millisecond)
+	player.Tick(tickTime(750 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
@@ -3441,8 +3445,8 @@ func TestMotion_Restart(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(150 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(150 * time.Millisecond))
 		require.Equal(t, 1, repeats)
 	})
 
@@ -3465,10 +3469,10 @@ func TestMotion_Restart(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 		m.Reverse()
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(2 * time.Second))
 		require.False(t, m.Reversed())
 	})
 
@@ -3495,11 +3499,11 @@ func TestMotion_Restart(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(time.Second)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
 		require.Zero(t, m.TotalTime())
 		require.Zero(t, completions)
-		p.Tick(2 * time.Second)
+		p.Tick(tickTime(2 * time.Second))
 		require.Equal(t, 1, completions)
 	})
 
@@ -3509,13 +3513,13 @@ func TestMotion_Restart(t *testing.T) {
 	v := linearVars(time.Second)
 	m := playTest(player, o, 10, v)
 
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
 	m.Restart()
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	player.Tick(750 * time.Millisecond)
+	player.Tick(tickTime(750 * time.Millisecond))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
 }
 
@@ -3533,11 +3537,11 @@ func TestMotion_TimeScale(t *testing.T) {
 
 		tl.Call(func(*Motion, int) { calls++ }, nil, ".05")
 		tl.Call(func(*Motion, int) { tl.SetTimeScale(2) }, nil, ".1")
-		p.Tick(0)
-		p.Tick(60 * time.Millisecond)
-		p.Tick(170 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(60 * time.Millisecond))
+		p.Tick(tickTime(170 * time.Millisecond))
 		require.Equal(t, 100*time.Millisecond, tl.TotalTime())
-		p.Tick(171 * time.Millisecond)
+		p.Tick(tickTime(171 * time.Millisecond))
 		require.Equal(t, 102*time.Millisecond, tl.TotalTime())
 		require.Equal(t, 1, calls)
 	})
@@ -3548,8 +3552,8 @@ func TestMotion_TimeScale(t *testing.T) {
 	v := linearVars(time.Second)
 	m := playTest(player, o, 10, v)
 
-	player.Tick(0)
-	player.Tick(500 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(500 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
 	require.True(t, m.SetProgress(0.25))
@@ -3566,8 +3570,8 @@ func TestMotion_TimeScale(t *testing.T) {
 	require.True(t, m.SetTimeScale(2))
 	require.InDelta(t, 2.0, m.TimeScale(), 0)
 
-	player.Tick(0)
-	player.Tick(250 * time.Millisecond)
+	player.Tick(tickTime(0))
+	player.Tick(tickTime(250 * time.Millisecond))
 	require.InDelta(t, 5, o.V[0], 1e-6)
 	require.False(t, m.SetTimeScale(math.NaN()))
 	require.InDelta(t, 2.0, m.TimeScale(), 0)
@@ -3593,9 +3597,9 @@ func TestMotion_Velocity(t *testing.T) {
 		var observed []float32
 
 		tl.Call(func(*Motion, int) { observed = append(observed, child.Velocity()) }, nil, ".1")
-		p.Tick(0)
-		p.Tick(60 * time.Millisecond)
-		p.Tick(110 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(60 * time.Millisecond))
+		p.Tick(tickTime(110 * time.Millisecond))
 		require.Equal(t, []float32{0}, observed)
 	})
 
@@ -3618,8 +3622,8 @@ func TestMotion_Velocity(t *testing.T) {
 
 			tl.Add(short, "0")
 			tl.Add(long, "0")
-			p.Tick(0)
-			p.Tick(250 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(250 * time.Millisecond))
 			long.Cancel()
 
 			if query == "Active" {
@@ -3643,8 +3647,8 @@ func TestMotion_Velocity(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(1500 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(1500 * time.Millisecond))
 		require.Zero(t, m.Velocity())
 	})
 
@@ -3707,11 +3711,11 @@ func TestMotion_Velocity(t *testing.T) {
 
 		defer m.Release()
 
-		p.Tick(0)
-		p.Tick(750 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(750 * time.Millisecond))
 		require.Zero(t, m.Velocity())
 		Value(&x).To(100).Spring(500, 25).Play(p).Release()
-		p.Tick(850 * time.Millisecond)
+		p.Tick(tickTime(850 * time.Millisecond))
 		require.InDelta(t, 100, x, 0)
 	})
 
@@ -3770,8 +3774,8 @@ func TestMotion_Velocity(t *testing.T) {
 		defer m.Release()
 
 		tl.Add(m, "0")
-		p.Tick(0)
-		p.Tick(time.Second / 2)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second / 2))
 		tl.Pause()
 		require.Zero(t, m.Velocity())
 	})
@@ -3796,8 +3800,8 @@ func TestMotion_Velocity(t *testing.T) {
 
 			defer m.Release()
 
-			player.Tick(0)
-			player.Tick(500 * time.Millisecond)
+			player.Tick(tickTime(0))
+			player.Tick(tickTime(500 * time.Millisecond))
 
 			if tc.paused {
 				m.Pause()
@@ -3818,7 +3822,7 @@ func TestMotion_Complete(t *testing.T) {
 		{"Restart", (*Motion).Restart},
 		{"Extend", func(tl *Motion) {
 			tl.Call(func(*Motion, int) {}, nil, "2")
-			tl.player.Tick(time.Millisecond)
+			tl.player.Tick(tickTime(time.Millisecond))
 		}},
 	} {
 		t.Run("ReversedEndless/"+tc.name, func(t *testing.T) {
@@ -3839,7 +3843,7 @@ func TestMotion_Complete(t *testing.T) {
 					tl.Cancel()
 				}
 			}, nil, "1")
-			p.Tick(0)
+			p.Tick(tickTime(0))
 			require.Equal(t, 1, calls)
 
 			tc.run(tl)
@@ -3924,7 +3928,7 @@ func TestMotion_Complete(t *testing.T) {
 			}
 
 			for _, tick := range tc.ticks {
-				p.Tick(time.Duration(tick) * time.Millisecond)
+				p.Tick(tickTime(time.Duration(tick) * time.Millisecond))
 			}
 
 			require.Equal(t, tc.want, calls)
@@ -3948,9 +3952,9 @@ func TestMotion_Complete(t *testing.T) {
 		child := Value(new(int)).To(1).Options(v).Duration(10 * time.Millisecond).Play(p)
 		tl.Add(child, "0")
 		child.Release()
-		p.Tick(0)
-		p.Tick(5 * time.Millisecond)
-		p.Tick(10 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(5 * time.Millisecond))
+		p.Tick(tickTime(10 * time.Millisecond))
 		require.Equal(t, 1, completed)
 	})
 
@@ -3974,13 +3978,13 @@ func TestMotion_Complete(t *testing.T) {
 					tl.Pause()
 				}
 			}, nil, "0.01")
-			p.Tick(0)
-			p.Tick(30 * time.Millisecond)
-			p.Tick(31 * time.Millisecond)
+			p.Tick(tickTime(0))
+			p.Tick(tickTime(30 * time.Millisecond))
+			p.Tick(tickTime(31 * time.Millisecond))
 			require.False(t, fired)
 			require.Equal(t, 10*time.Millisecond, tl.TotalTime())
 			tl.Resume()
-			p.Tick(41 * time.Millisecond)
+			p.Tick(tickTime(41 * time.Millisecond))
 			require.True(t, fired)
 		})
 	}
@@ -4001,8 +4005,8 @@ func TestMotion_Complete(t *testing.T) {
 		}, nil, "0.01")
 		outer.Add(inner, "0")
 		outer.Call(func(*Motion, int) { events = append(events, 25) }, nil, "0.025")
-		p.Tick(0)
-		p.Tick(30 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(30 * time.Millisecond))
 		require.Equal(t, []int{10, 20, 25}, events)
 	})
 
@@ -4023,9 +4027,9 @@ func TestMotion_Complete(t *testing.T) {
 		tl.Call(func(*Motion, int) {
 			tl.Call(func(*Motion, int) { events = append(events, "appended") }, nil, "0.02")
 		}, nil, "0.01")
-		p.Tick(0)
-		p.Tick(30 * time.Millisecond)
-		p.Tick(31 * time.Millisecond)
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(30 * time.Millisecond))
+		p.Tick(tickTime(31 * time.Millisecond))
 		require.Equal(t, []string{"appended", "complete"}, events)
 	})
 

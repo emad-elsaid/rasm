@@ -211,14 +211,14 @@ func TestLayout_Detached(t *testing.T) {
 			src.AnimateGrow(c, anim.New[float32]().From(2).To(4).Duration(time.Second).Ease(anim.Linear))
 		}
 		anim.Setter(popup.SetHeight).To(3).Options(v).Play(popup.AnimationPlayer()).Release()
-		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Time{})
 		require.True(t, dst.Add(c))
 		require.Zero(t, ctx.Popups.Len())
 
 		require.True(t, src.Add(c))
 		src.SetItem(c, Portion(1))
-		ctx.Playback.Tick(0)
-		ctx.Playback.Tick(time.Second / 2)
+		ctx.Playback.Tick(time.Time{})
+		ctx.Playback.Tick(time.Time{}.Add(time.Second / 2))
 		require.InDelta(t, 1, src.Item(c).Grow, 0)
 		src.AnimateGrow(c, anim.New[float32]().To(5).Duration(0))
 		require.InDelta(t, 5, src.Item(c).Grow, 0)
@@ -243,8 +243,8 @@ func TestLayout_Detached(t *testing.T) {
 			saved = m
 		}
 		src.AnimateGrow(c, anim.New[float32]().Options(v).From(2).To(4).Ease(anim.Linear))
-		ctx.Playback.Tick(0)
-		ctx.Playback.Tick(time.Second / 2)
+		ctx.Playback.Tick(time.Time{})
+		ctx.Playback.Tick(time.Time{}.Add(time.Second / 2))
 		require.NotNil(t, saved)
 
 		defer saved.Release()
@@ -287,10 +287,10 @@ func TestLayout_Detached(t *testing.T) {
 			dst.AnimateGrow(c, anim.New[float32]().From(2).To(10).Duration(time.Second).Ease(anim.Linear))
 		}
 		src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
-		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(time.Time{})
 		src.Remove(c)
-		ctx.Playback.Tick(0)
-		ctx.Playback.Tick(time.Second / 4)
+		ctx.Playback.Tick(time.Time{})
+		ctx.Playback.Tick(time.Time{}.Add(time.Second / 4))
 		require.InDelta(t, 4, dst.Item(c).Grow, 0)
 	})
 
@@ -317,14 +317,14 @@ func TestLayout_Detached(t *testing.T) {
 			}
 
 			src.AnimateGrow(c, anim.New[float32]().Options(v).To(4))
-			ctx.Playback.Tick(0)
+			ctx.Playback.Tick(time.Time{})
 			dst.Add(c)
 			require.True(t, cleaned)
 			require.False(t, ctx.Playback.Active())
 
 			src.Add(c)
 			src.SetItem(c, Portion(1))
-			ctx.Playback.Tick(time.Second / 4)
+			ctx.Playback.Tick(time.Time{}.Add(time.Second / 4))
 			require.InDelta(t, 1, src.Item(c).Grow, 0)
 		})
 	}
@@ -337,18 +337,18 @@ func TestLayout_Detached(t *testing.T) {
 
 	src.SetItem(c, Portion(2))
 	src.AnimateGrow(c, anim.New[float32]().Options(anim.MotionVars{Duration: time.Second}).To(4))
-	ctx.Playback.Tick(0)
-	ctx.Playback.Tick(250 * time.Millisecond)
+	ctx.Playback.Tick(time.Time{})
+	ctx.Playback.Tick(time.Time{}.Add(250 * time.Millisecond))
 	require.InDelta(t, 2.5, src.Item(c).Grow, 0.001)
 
 	dst.Add(c)
 	dst.SetItem(c, Item{Grow: 1})
-	ctx.Playback.Tick(500 * time.Millisecond)
+	ctx.Playback.Tick(time.Time{}.Add(500 * time.Millisecond))
 	require.InDelta(t, 1, dst.Item(c).Grow, 0)
 
 	src.Add(c)
 	src.SetItem(c, Portion(1))
-	ctx.Playback.Tick(750 * time.Millisecond)
+	ctx.Playback.Tick(time.Time{}.Add(750 * time.Millisecond))
 	require.InDelta(t, 1, src.Item(c).Grow, 0)
 }
 

@@ -296,7 +296,7 @@ func TestContext_Touch(t *testing.T) {
 
 		ctx.Touch(1, input.TouchDown, 30, 30, 1000*time.Millisecond, 0)
 
-		ctx.touch.LongPressAt = Now() - 10*time.Millisecond
+		ctx.touch.LongPressAt = time.Now().Add(-10 * time.Millisecond)
 		ctx.touchTick()
 		require.NotNil(t, click.N)
 		require.NotZero(t, click.Mods&input.FromTouch)
@@ -329,7 +329,7 @@ func TestContext_Touch(t *testing.T) {
 		ctx.touch.FlingX = scrollphysics.Fling{Duration: time.Millisecond}
 		ctx.touch.FlingY = scrollphysics.Fling{DistancePx: -120, Duration: 200 * time.Millisecond}
 		ctx.touch.FlingDoneX, ctx.touch.FlingDoneY = 0, 0
-		ctx.touch.FlingT0 = Now() - 100*time.Millisecond
+		ctx.touch.FlingT0 = time.Now().Add(-100 * time.Millisecond)
 		ctx.touchFrame()
 
 		w = lastWheel(log)

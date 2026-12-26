@@ -23,7 +23,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Resizable splits place a `widgets/divider` child in the flex gap. The divider owns the resize hint and handles pointer and touch gestures. Split owns pane weights and optional size constraints.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
-- Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values. `Now` reads the runtime monotonic clock so hosts and media share a timeline.
+- Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values.
+- Timing: UI and media deadlines use `time.Time` from `time.Now` to preserve monotonic readings. `Context.Now` follows the virtual host during replay. Media stays on real time. Intervals use `time.Duration`.
 - EGL: overlapping clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
 - Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
 - Native dispatch: Cocoa views retain window callbacks until close. Win32 subclasses pin each window until native destruction. New owners can join a live loop through native windows. Each Windows tray owns its class and DLL references.

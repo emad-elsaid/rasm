@@ -124,11 +124,11 @@ func TestVideo_SetVideo(t *testing.T) {
 	a, b := mount(), mount()
 
 	require.Equal(t, Playing, player.State())
-	require.Positive(t, player.image.Deadline)
+	require.NotZero(t, player.image.Deadline)
 
 	a.SetAnimations(false)
 
-	player.image.Deadline = time.Second
+	player.image.Deadline = time.Now()
 
 	require.False(t, a.ImageCache().Tick())
 	require.Zero(t, player.Time())
@@ -290,7 +290,7 @@ func TestNew(t *testing.T) {
 func advanceVideoTexture(v *Player, tex *gpu.Texture) {
 	v.Texture(tex, 48, 48)
 
-	v.image.Deadline = time.Second
+	v.image.Deadline = time.Now()
 	v.Texture(tex, 48, 48)
 }
 
@@ -493,12 +493,12 @@ func TestPlayer_Seek(t *testing.T) {
 	v.prepare()
 
 	due := v.due
-	v.advance(due - time.Millisecond)
+	v.advance(due.Add(-time.Millisecond))
 
 	require.Greater(t, v.Time(), 3900*time.Millisecond)
-	v.advance(due + 10*time.Millisecond)
+	v.advance(due.Add(10 * time.Millisecond))
 	require.Zero(t, v.Time())
-	require.LessOrEqual(t, (v.due - due - time.Second/24).Abs(), time.Microsecond)
-	v.advance(due + time.Second)
+	require.LessOrEqual(t, (v.due.Sub(due) - time.Second/24).Abs(), time.Microsecond)
+	v.advance(due.Add(time.Second))
 	require.Zero(t, v.Time(), "wait for the new frame to be drawn")
 }
