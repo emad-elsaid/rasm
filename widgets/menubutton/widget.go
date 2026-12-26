@@ -5,6 +5,7 @@ package menubutton
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -58,7 +59,7 @@ func (n *Menubutton) SetIcon(icon icons.Icon) {
 func (*Menubutton) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "menubutton",
-		A11yRole: rasm.RoleButton,
+		A11yRole: a11y.RoleButton,
 		Flags:    rasm.ClsInteractive,
 		Caps:     rasm.CapPopupOwner,
 	}

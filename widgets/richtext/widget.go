@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -50,7 +51,7 @@ func New(runs []Run, o Opt) *Richtext {
 // WidgetInfo identifies an interactive label with pointer selection.
 func (*Richtext) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name: "richtext", A11yRole: rasm.RoleLabel,
+		Name: "richtext", A11yRole: a11y.RoleLabel,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, Cursor: input.CursorText,
 	}
 }

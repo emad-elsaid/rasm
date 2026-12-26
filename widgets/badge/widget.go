@@ -5,6 +5,7 @@ package badge
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -64,7 +65,7 @@ func (n *Badge) SetTextColorF(c rasm.Color) {
 
 // WidgetInfo exposes the status role to accessibility clients.
 func (*Badge) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "badge", A11yRole: rasm.RoleStatus}
+	return rasm.Metadata{Name: "badge", A11yRole: a11y.RoleStatus}
 }
 
 // Measure reserves space for the text and both rounded ends.

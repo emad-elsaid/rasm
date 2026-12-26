@@ -38,13 +38,12 @@ type Context struct {
 	viewport      rootViewport
 	Host          Host
 	OnHostClosed  func()                                               // tells the application loop to release the closed host after dispatch
-	A11y          A11yPublisher                                        // host accessibility publisher; nil disables it
 	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
 	On            func(Event)                                          // context-level events: menu items, hotkeys
 	Tap           func(Event)                                          // sees every event before dispatch (tests, tracing)
 	handlers      atomic.Pointer[eventHandlers]
 	a11yHooks     atomic.Pointer[A11yHooks]
-	A11yState     any // reader state owned by the accessibility package
+	A11yState     interface{ HasPublisher() bool } // reader state owned by the a11y package
 	cleanup       []func()
 	contextInput
 	Popups     PopupStack
@@ -3348,7 +3347,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
 
-	if hooks := ctx.a11yHooks.Load(); ctx.A11y != nil && hooks != nil {
+	if hooks := ctx.a11yHooks.Load(); hooks != nil && ctx.A11yState != nil && ctx.A11yState.HasPublisher() {
 		hooks.Publish(ctx, "")
 	}
 

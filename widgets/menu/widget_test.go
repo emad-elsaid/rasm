@@ -584,36 +584,36 @@ func TestMenuItems(t *testing.T) {
 	rasm.Arrange(menu, menu.LayoutRect.Xmin, menu.LayoutRect.Ymin, w, h, rd)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(rasm.RoleMenu)), 1)
+	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(a11y.RoleMenu)), 1)
 
 	alpha := coretest.A11yByName(t, nodes, "Alpha")
-	require.Equal(t, uint16(rasm.RoleMenuItem), alpha.Role)
+	require.Equal(t, uint16(a11y.RoleMenuItem), alpha.Role)
 	require.Equal(t, "Ctrl+A", alpha.Description)
-	require.NotZero(t, alpha.Flags&rasm.A11yClickable)
-	require.NotZero(t, alpha.Flags&rasm.A11yFocusable)
+	require.NotZero(t, alpha.Flags&a11y.Clickable)
+	require.NotZero(t, alpha.Flags&a11y.Focusable)
 
 	r := RowRect(menu, 0)
 	require.Equal(t, [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
 		[4]float32{alpha.X, alpha.Y, alpha.W, alpha.H})
 
 	beta := coretest.A11yByName(t, nodes, "Beta")
-	require.Equal(t, uint16(rasm.RoleMenuItemCheckbox), beta.Role)
-	require.NotZero(t, beta.Flags&rasm.A11yCheckable)
-	require.NotZero(t, beta.Flags&rasm.A11yChecked)
+	require.Equal(t, uint16(a11y.RoleMenuItemCheckbox), beta.Role)
+	require.NotZero(t, beta.Flags&a11y.Checkable)
+	require.NotZero(t, beta.Flags&a11y.Checked)
 
 	gamma := coretest.A11yByName(t, nodes, "Gamma")
-	require.NotZero(t, gamma.Flags&rasm.A11yDisabled)
+	require.NotZero(t, gamma.Flags&a11y.Disabled)
 	require.Equal(t, -1, a11yIndexOfName(nodes, "-")) // separators are looked through
 
 	// a reader focuses and then clicks a row
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yFocus}))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Focus}))
 	require.Equal(t, 0, menu.Hot)
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yClick}))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Click}))
 	require.Equal(t, 1, picked)
 	require.Zero(t, ctx.Popups.Len())
 }
 
-func a11yRoleCount(nodes []rasm.A11yNode, role uint16) int {
+func a11yRoleCount(nodes []a11y.Node, role uint16) int {
 	c := 0
 
 	for i := range nodes {
@@ -625,7 +625,7 @@ func a11yRoleCount(nodes []rasm.A11yNode, role uint16) int {
 	return c
 }
 
-func a11yIndexOfName(nodes []rasm.A11yNode, name string) int {
+func a11yIndexOfName(nodes []a11y.Node, name string) int {
 	for i := range nodes {
 		if nodes[i].Name == name {
 			return i

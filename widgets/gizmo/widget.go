@@ -8,6 +8,7 @@ import (
 	"math/cmplx"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 )
 
@@ -56,7 +57,7 @@ func New(value Transform, o Opt) *Gizmo {
 func (*Gizmo) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "gizmo",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorCrosshair,
 	}

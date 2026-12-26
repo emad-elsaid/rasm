@@ -91,9 +91,9 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/hsvcontrol` | Edits a shared HSV color with a wheel, square, hue strip or value strip. | rasm, input, colors, internal/colorfield, internal/scalar |
 | `widgets/flex` | Owns child sizing, animated growth, wrapping, alignment and placement. Row, Column, Box and Split configure this layout. | rasm, anim |
 | `widgets/column` | Vertical Flex defaults. | rasm, widgets/flex |
-| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, input, internal/scalar, internal/expr, text, widgets/text, widgets/textfield and widgets/tooltip |
+| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, a11y, input, internal/scalar, internal/expr, text, widgets/text, widgets/textfield and widgets/tooltip |
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename, text, widgets/text and widgets/textfield |
-| `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |
+| `a11y` | Roles, nodes, widget subtree links, reader actions and per-context tree publication. The kernel calls lifecycle hooks on render, detach and free. | rasm, input, text |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
 | `host/android` | One ARM64 NativeActivity, ordered input and soft keyboard. The Go UI loop borrows the native window for direct Vulkan presentation and repaints each acquired image in full. Android's looper owns native views, waits for borrowed frames on surface loss and posts RGBA buffers for readback or software. | rasm, gpu, gpu/backends/vulkan and host/selection |
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
@@ -104,13 +104,13 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
-| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, input, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widget packages; numeric inputs use internal/expr, text editors use text, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
-| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, colors, input, internal/scalar and widgets/list |
-| `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm |
-| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, internal/scalar, gpu, gpu/imbuf and widgets/image |
-| `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm and internal/scalar |
+| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, a11y, input, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widget packages; numeric inputs use internal/expr, text editors use text, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
+| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and widgets/list |
+| `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm, a11y |
+| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, a11y, internal/scalar, gpu, gpu/imbuf and widgets/image |
+| `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm, a11y and internal/scalar |
 | `app` | Application lifecycle, window and service wiring. | rasm, gpu, host, theme, accessibility and widgets |
-| `coretest` | Virtual-time interaction recording and replay. | rasm, gpu |
+| `coretest` | Virtual-time interaction recording and replay. | rasm, a11y, gpu |
 | `inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | rasm, internal/scalar, a11y, icons and widgets |
 | `internal/imagecache` | Image processing helpers. | gpu/imbuf |
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | internal/scalar, gpu and rasm |

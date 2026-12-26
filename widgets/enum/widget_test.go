@@ -95,12 +95,12 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		nodes, _ := a11y.Tree(ctx, "")
 
-		var group rasm.A11yNode
+		var group a11y.Node
 
 		found := false
 
 		for _, n := range nodes {
-			if n.Role == uint16(rasm.RoleRadioGroup) {
+			if n.Role == uint16(a11y.RoleRadioGroup) {
 				group, found = n, true
 
 				break
@@ -108,25 +108,25 @@ func TestPickerEnumSegment(t *testing.T) {
 		}
 
 		require.True(t, found)
-		require.Equal(t, uint16(rasm.RoleRadioGroup), group.Role)
+		require.Equal(t, uint16(a11y.RoleRadioGroup), group.Role)
 
 		for i, name := range enum.Items {
 			s := pickerEnumSegment(rd, enum, i)
 			item := coretest.A11yByName(t, nodes, name)
-			require.Equal(t, uint16(rasm.RoleRadio), item.Role)
+			require.Equal(t, uint16(a11y.RoleRadio), item.Role)
 			require.InDelta(t, float32(s.Min.X), item.X, 0)
 			require.InDelta(t, float32(s.Min.Y), item.Y, 0)
 			require.InDelta(t, float32(s.Dx()), item.W, 0)
 			require.InDelta(t, float32(s.Dy()), item.H, 0)
-			require.NotZero(t, item.Flags&rasm.A11yCheckable)
+			require.NotZero(t, item.Flags&a11y.Checkable)
 
 			if i == int(enum.Value) {
-				require.NotZero(t, item.Flags&rasm.A11yChecked)
+				require.NotZero(t, item.Flags&a11y.Checked)
 			}
 		}
 
 		high := coretest.A11yByName(t, nodes, "High")
-		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: high.ID, Action: rasm.A11yClick}))
+		require.True(t, a11y.Action(ctx, &a11y.Request{ID: high.ID, Action: a11y.Click}))
 		require.InDelta(t, 2.0, enum.Value, 0)
 	})
 }

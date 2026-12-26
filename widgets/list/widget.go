@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -218,7 +219,7 @@ func (w *List) ToText() (string, bool) {
 
 // WidgetInfo exposes the rows as an interactive list box.
 func (w *List) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: rasm.RoleListBox}
+	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
 // Init attaches a row model with no active rename.
@@ -641,7 +642,7 @@ func (w *List) SetSelMode(mode int) {
 }
 
 // A11yItem exposes a visible row with the role of its data view.
-func (w *List) A11yItem(i int, r *rasm.A11yNode) bool {
+func (w *List) A11yItem(i int, r *a11y.Node) bool {
 	ops := w.model
 	row := w.Scroll + i
 
@@ -650,19 +651,19 @@ func (w *List) A11yItem(i int, r *rasm.A11yNode) bool {
 	}
 
 	switch w.Meta.A11yRole {
-	case rasm.RoleTree:
-		r.Role = rasm.RoleTreeItem
-	case rasm.RoleTable:
-		r.Role = rasm.RoleRow
+	case a11y.RoleTree:
+		r.Role = a11y.RoleTreeItem
+	case a11y.RoleTable:
+		r.Role = a11y.RoleRow
 	default:
-		r.Role = rasm.RoleListBoxOption
+		r.Role = a11y.RoleListBoxOption
 	}
 
 	r.Name = ops.Text(row)
-	r.Flags = rasm.A11ySelectable | rasm.A11yClickable
+	r.Flags = a11y.Selectable | a11y.Clickable
 
 	if w.selectedRow(row, ops.Selected()) {
-		r.Flags |= rasm.A11ySelected
+		r.Flags |= a11y.Selected
 	}
 
 	r.X = float32(w.X)
@@ -675,7 +676,7 @@ func (w *List) A11yItem(i int, r *rasm.A11yNode) bool {
 
 // A11yDo selects a row relative to the first visible row on an accessibility click.
 func (w *List) A11yDo(item, action int) int {
-	if item < 0 || item >= w.VisibleRows() || action != rasm.A11yClick {
+	if item < 0 || item >= w.VisibleRows() || action != a11y.Click {
 		return 0
 	}
 

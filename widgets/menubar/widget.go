@@ -5,6 +5,7 @@ package menubar
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
@@ -35,7 +36,7 @@ func (w *Menubar) Detached(child *rasm.Base) {
 
 // WidgetInfo exposes the container as a menu bar.
 func (*Menubar) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "menubar", A11yRole: rasm.RoleMenuBar}
+	return rasm.Metadata{Name: "menubar", A11yRole: a11y.RoleMenuBar}
 }
 
 func firstTrailing(c *rasm.Base) bool {

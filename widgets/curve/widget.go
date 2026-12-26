@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -41,7 +42,7 @@ func New() *Curve {
 
 // WidgetInfo marks the curve as an interactive group with drag support.
 func (*Curve) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "curve", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "curve", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
 type curveData struct {

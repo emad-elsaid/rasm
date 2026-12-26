@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -89,7 +90,7 @@ func TestNew(t *testing.T) {
 	t.Run("SliderSnap", func(t *testing.T) {
 		slider := New("", 0, Opt{})
 
-		slider.Meta.A11yRole = rasm.RoleGeneric
+		slider.Meta.A11yRole = a11y.RoleGeneric
 		require.InDelta(t, 0.4, slider.Snap(0.374, input.Ctrl), 1e-12)
 		require.InDelta(t, 0.37, slider.Snap(0.374, input.Ctrl|input.Shift), 0)
 

@@ -53,7 +53,7 @@ func boundaries(p string) []string {
 	case "gpu/imbuf/all":
 		return []string{"gpu/imbuf", "gpu/imbuf/"}
 	case "coretest":
-		return []string{"", "input", "gpu"}
+		return []string{"", "a11y", "input", "gpu"}
 	case "":
 		return []string{
 			"input", "colors", "text", "gpu", "gpu/imbuf", "anim", "theme", "icons",
@@ -80,7 +80,7 @@ func widgetBoundaries(p string) []string {
 		return []string{"", "anim"}
 	case "widgets/number":
 		return []string{
-			"", "input", "internal/scalar", "internal/expr", "text",
+			"", "a11y", "input", "internal/scalar", "internal/expr", "text",
 			"widgets/text", "widgets/textfield", "widgets/tooltip",
 		}
 	case "widgets/filelist":
@@ -89,11 +89,11 @@ func widgetBoundaries(p string) []string {
 			"text", "widgets/text", "widgets/textfield",
 		}
 	case "widgets/video":
-		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
+		return []string{"", "a11y", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
 	}
 
 	allowed := []string{
-		"input", "colors",
+		"a11y", "input", "colors",
 		"", "internal/scalar", "gpu", "gpu/imbuf", "anim", "theme", "icons", "widgets/", "internal/colorfield",
 	}
 

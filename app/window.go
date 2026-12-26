@@ -59,7 +59,7 @@ func buildWindow(owner *App, title string, size [2]int, o Opts, root rasm.Widget
 	}
 
 	win.Ctx.NewWindow = win.openHost
-	win.Ctx.A11y = o.A11y
+	a11y.SetPublisher(win.Ctx, o.A11y)
 	menu.Bind(win.Ctx)
 
 	if o.Header != nil {

@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scope"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -34,7 +35,7 @@ func New(frame image.Image, o Opt) *Vectorscope {
 
 // WidgetInfo exposes the plot as a read-only image.
 func (*Vectorscope) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "vectorscope", A11yRole: rasm.RoleImage}
+	return rasm.Metadata{Name: "vectorscope", A11yRole: a11y.RoleImage}
 }
 
 // SetImage computes the density immediately without retaining the frame.

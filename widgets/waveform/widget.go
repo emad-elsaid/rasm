@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -41,7 +42,7 @@ func New(samples []float32, o Opt) *Waveform {
 
 // WidgetInfo enables captured scrubbing across the full clip.
 func (*Waveform) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "waveform", A11yRole: rasm.RoleSlider, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "waveform", A11yRole: a11y.RoleSlider, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
 // Measure reserves sixteen by four layout units.

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -441,7 +442,7 @@ func (w *TextField) TouchOverlay() rasm.Widget {
 func (*TextField) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textfield",
-		A11yRole: rasm.RoleTextInput,
+		A11yRole: a11y.RoleTextInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTextInput,
 		Cursor:   input.CursorText,

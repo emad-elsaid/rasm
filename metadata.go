@@ -12,7 +12,7 @@ type Metadata struct {
 	Overhang   float32 // widget units drawn outside the rect
 	Flags      int     // Cls*
 	Caps       Capability
-	A11yRole   int // Role*
+	A11yRole   int // a11y.Role*
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)
 	AnimTime   time.Duration

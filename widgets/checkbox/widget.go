@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -75,7 +76,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 func (*Checkbox) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "checkbox",
-		A11yRole: rasm.RoleCheckbox,
+		A11yRole: a11y.RoleCheckbox,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }

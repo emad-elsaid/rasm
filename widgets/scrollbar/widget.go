@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
@@ -78,7 +79,7 @@ func (w *Scrollbar) SetFactor(value float64) {
 
 // WidgetInfo returns the scrollbar widget's class metadata.
 func (*Scrollbar) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "scrollbar", A11yRole: rasm.RoleScrollBar, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "scrollbar", A11yRole: a11y.RoleScrollBar, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
 // Measure requests a two-unit track along the scrolling axis.

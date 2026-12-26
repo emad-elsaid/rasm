@@ -49,7 +49,11 @@ type Base struct {
 
 	Geom *Geom // requested size and clip
 
-	Accessibility Accessibility
+	// Accessibility holds links managed by the a11y package, even when detached.
+	Accessibility interface {
+		Detach(root *Base)
+		Release()
+	}
 
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
@@ -708,7 +712,7 @@ func (n *Base) Reflow() {
 func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
 	if hooks != nil {
 		hooks.NodeFree(n)
-	} else {
+	} else if n.Accessibility != nil {
 		n.Accessibility.Release()
 	}
 
@@ -782,32 +786,12 @@ func (n *Base) owner() Widget {
 }
 
 func (n *Base) detachA11yLinks(root *Base) {
-	if holder := n.Accessibility.Holder; holder != nil && !holder.IsWithin(root) {
-		holder.unlinkCrossingWidgets(root)
+	if n.Accessibility != nil {
+		n.Accessibility.Detach(root)
 	}
-
-	n.unlinkCrossingWidgets(root)
 
 	for _, child := range n.Kids {
 		child.detachA11yLinks(root)
-	}
-}
-
-func (n *Base) unlinkCrossingWidgets(root *Base) {
-	if n.Accessibility.Nodes == nil {
-		return
-	}
-
-	holderInside := n.IsWithin(root)
-	for i := range n.Accessibility.Nodes {
-		entry := &n.Accessibility.Nodes[i]
-		if entry.Widget == nil || entry.Widget.IsWithin(root) == holderInside {
-			continue
-		}
-
-		entry.Widget.Accessibility.Holder = nil
-		// Keep parent indices stable without turning the widget into a host action.
-		*entry = A11yNode{ID: entry.ID, Parent: entry.Parent}
 	}
 }
 

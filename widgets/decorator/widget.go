@@ -5,6 +5,7 @@ package decorator
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -61,7 +62,7 @@ func (*Decorator) ContextItems() []rasm.MenuItem {
 func (*Decorator) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "decorator",
-		A11yRole: rasm.RoleButton,
+		A11yRole: a11y.RoleButton,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }

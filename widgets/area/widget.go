@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -381,7 +382,7 @@ func (area *Area) Accept(child *rasm.Base) bool {
 
 // WidgetInfo exposes the area as an interactive pane.
 func (*Area) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "area", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "area", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}
 }
 
 // ForwardEvent returns the enclosing screen or nil for a standalone area.

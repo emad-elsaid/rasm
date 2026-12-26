@@ -4,7 +4,8 @@ Dependencies point from app wiring to widgets and the kernel:
 
 ```text
 app       → host, a11y, widget packages, rasm
-widgets/* → rasm, other widget packages
+widgets/* → rasm, a11y, other widget packages
+a11y      → rasm, input, text
 rasm      → anim, theme, icons, internal helpers, gpu
 ```
 

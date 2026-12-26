@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -744,7 +745,7 @@ var (
 func (*Number) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "number",
-		A11yRole:   rasm.RoleSpinButton,
+		A11yRole:   a11y.RoleSpinButton,
 		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:       rasm.CapTextInput | rasm.CapNoIme,
 		Cursor:     input.CursorEW,

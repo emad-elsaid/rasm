@@ -5,7 +5,7 @@ package inspector
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -15,7 +15,7 @@ type accessibility struct {
 	summary, detail *text.Text
 	filter          string
 	issues          bool
-	entries         []rasm.A11yNode
+	entries         []a11y.Node
 }
 
 func (a *accessibility) updateSummary(shown, total, missing int) {
@@ -31,7 +31,7 @@ func (a *accessibility) updateSummary(shown, total, missing int) {
 }
 
 func role(id uint16) string {
-	names := [rasm.RoleCount]string{
+	names := [a11y.RoleCount]string{
 		"generic", "window", "document", "group", "pane",
 		"label", "paragraph", "heading", "link",
 		"button", "checkbox", "radio", "switch",
