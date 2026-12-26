@@ -29,6 +29,35 @@ const (
 	parityH = 64
 )
 
+func TestBackend_MappedMemoryType(t *testing.T) {
+	const host = vkMemoryPropertyHostVisible | vkMemoryPropertyHostCoherent
+
+	b := &Backend{}
+
+	b.memProp.MemoryTypeCount = 3
+	b.memProp.MemoryTypes[0].PropertyFlags = vkMemoryPropertyHostVisible | vkMemoryPropertyHostCached
+	b.memProp.MemoryTypes[1].PropertyFlags = host
+	b.memProp.MemoryTypes[2].PropertyFlags = host | vkMemoryPropertyHostCached
+
+	for _, tt := range []struct {
+		name              string
+		bits, usage, want uint32
+	}{
+		{"prefer cached readback", 7, vkBufferUsageTransferDst, 2},
+		{"uncached fallback", 3, vkBufferUsageTransferDst, 1},
+		{"upload", 7, vkBufferUsageTransferSrc, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := b.mappedMemoryType(tt.bits, tt.usage)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+
+	_, err := b.mappedMemoryType(1, vkBufferUsageTransferDst)
+	require.ErrorIs(t, err, ErrNoMemory)
+}
+
 func TestBackend_SetAndroidWindow(t *testing.T) {
 	b := headlessBackend(t, Config{Validation: true})
 	defer b.Close()

@@ -1669,7 +1669,7 @@ func (b *Backend) newMappedBuffer(size int, usage uint32) (mappedBuffer, error) 
 
 	a.bufferMemoryReqs(b.dev, buf.handle, &req)
 
-	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	idx, err := b.mappedMemoryType(req.MemoryTypeBits, usage)
 	if err != nil {
 		return mappedBuffer{}, err
 	}
@@ -1913,6 +1913,18 @@ func (b *Backend) presentQueue() uint64 {
 	}
 
 	return b.queue
+}
+
+func (b *Backend) mappedMemoryType(bits, usage uint32) (uint32, error) {
+	const host = vkMemoryPropertyHostVisible | vkMemoryPropertyHostCoherent
+
+	if usage == vkBufferUsageTransferDst {
+		if idx, err := b.memoryType(bits, host|vkMemoryPropertyHostCached); err == nil {
+			return idx, nil
+		}
+	}
+
+	return b.memoryType(bits, host)
 }
 
 // memoryType picks a memory type with all required property flags.
