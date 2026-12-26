@@ -659,6 +659,22 @@ func TestMain(m *testing.M) {
 }
 
 func TestWindow_Dispatch(t *testing.T) {
+	t.Run("ServerDestroyedWindow", func(t *testing.T) {
+		closed := 0
+		ctx := &rasm.Context{OnHostClosed: func() { closed++ }}
+		w := &Window{xid: 2, ctx: ctx}
+
+		w.dispatch(xproto.DestroyNotifyEvent{Window: 1})
+		require.True(t, w.IsOpen(), "a replaced X window can still send events")
+		require.Zero(t, closed)
+
+		w.dispatch(xproto.DestroyNotifyEvent{Window: 2})
+		require.False(t, w.IsOpen())
+		require.Equal(t, 1, closed)
+		w.Close()
+		require.Equal(t, 1, closed)
+	})
+
 	w := &Window{ownsClip: true}
 
 	w.atoms.clipboard = 7

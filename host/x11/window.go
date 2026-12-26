@@ -442,61 +442,7 @@ func (w *Window) Show() {
 
 // Close destroys the X window but leaves the Window object usable.
 func (w *Window) Close() {
-	w.mu.Lock()
-
-	if w.closed {
-		w.mu.Unlock()
-
-		return
-	}
-
-	w.closed = true
-	for key, tr := range w.transfers {
-		tr.expiry.Stop()
-		w.endTransfer(key)
-	}
-
-	if w.clipReq != nil {
-		close(w.clipReq.done)
-
-		w.clipReq = nil
-	}
-
-	xid := w.xid
-
-	w.xid = 0
-	w.mu.Unlock()
-	w.job.Close()
-	// a GPU surface points at the window: drop it first
-	w.gpuTeardown()
-
-	if xid != 0 {
-		w.mu.Lock()
-
-		gc, cmap := w.gc, w.cmap
-
-		w.gc, w.cmap = 0, 0
-		w.mu.Unlock()
-
-		if gc != 0 {
-			xproto.FreeGC(w.conn, gc)
-		}
-
-		xproto.DestroyWindow(w.conn, xid)
-
-		if cmap != 0 {
-			xproto.FreeColormap(w.conn, cmap)
-		}
-
-		w.sync()
-	}
-
-	// Closing a window ends its loop unless keep-alive is enabled.
-	w.wakeLoop()
-
-	if w.ctx != nil && w.ctx.OnHostClosed != nil {
-		w.ctx.OnHostClosed()
-	}
+	w.closeWindow(0)
 }
 
 // Free closes the window and its X11 connection and restores the previous host.
@@ -1173,6 +1119,55 @@ func (w *Window) createGC(xid xproto.Window, cmap xproto.Colormap) bool {
 	}
 
 	return true
+}
+
+// A nonzero destroyed ID identifies the window the server already removed.
+func (w *Window) closeWindow(destroyed xproto.Window) {
+	w.mu.Lock()
+
+	if w.closed || destroyed != 0 && destroyed != w.xid {
+		w.mu.Unlock()
+
+		return
+	}
+
+	w.closed = true
+	for key, tr := range w.transfers {
+		tr.expiry.Stop()
+		w.endTransfer(key)
+	}
+
+	if w.clipReq != nil {
+		close(w.clipReq.done)
+
+		w.clipReq = nil
+	}
+
+	xid, gc, cmap := w.xid, w.gc, w.cmap
+
+	w.xid, w.gc, w.cmap = 0, 0, 0
+	w.mu.Unlock()
+	w.job.Close()
+	w.gpuTeardown()
+
+	if gc != 0 {
+		xproto.FreeGC(w.conn, gc)
+	}
+
+	if xid != 0 && destroyed == 0 {
+		xproto.DestroyWindow(w.conn, xid)
+	}
+
+	if cmap != 0 {
+		xproto.FreeColormap(w.conn, cmap)
+	}
+
+	w.sync()
+	w.wakeLoop()
+
+	if w.ctx != nil && w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
 }
 
 // destroyXID releases the X window without closing its logical window.
@@ -1860,6 +1855,10 @@ func (w *Window) dispatch(ev xgb.Event) {
 		w.updateRefresh()
 	case xproto.MapNotifyEvent:
 		w.updateRefresh()
+	case xproto.DestroyNotifyEvent:
+		if e.Window != 0 {
+			w.closeWindow(e.Window)
+		}
 
 	case xproto.FocusInEvent:
 		if e.Mode != notifyGrab && e.Mode != notifyUngrab {
