@@ -37,27 +37,33 @@ type Context interface {
 	ContextMenu(x, y, mods int) int
 }
 
-type labelProvider interface{ LabelValue() string }
-type displayTextProvider interface{ DisplayText() string }
-type descriptionProvider interface{ AccessibleDescription() string }
-type inputStyleProvider interface{ InputStyle() (string, rune) }
-type activeEditor interface{ ActiveEdit() *text.Editor }
-type textValueProvider interface{ TextValue() string }
-type textValueSetter interface{ SetTextValue(string) }
-type textProvider interface{ ToText() (string, bool) }
-type textParser interface{ FromText(string) bool }
+type (
+	labelProvider       interface{ LabelValue() string }
+	displayTextProvider interface{ DisplayText() string }
+	descriptionProvider interface{ AccessibleDescription() string }
+	inputStyleProvider  interface{ InputStyle() (string, rune) }
+	activeEditor        interface{ ActiveEdit() *text.Editor }
+	textValueProvider   interface{ TextValue() string }
+	textValueSetter     interface{ SetTextValue(string) }
+	textProvider        interface{ ToText() (string, bool) }
+	textParser          interface{ FromText(string) bool }
+)
 
-type displayProvider interface{ Display() string }
-type scalarProvider interface{ ScalarValue() float64 }
-type valueSetter interface{ SetValue(float64) }
-type stepper interface{ StepBy(int) }
+type (
+	displayProvider interface{ Display() string }
+	scalarProvider  interface{ ScalarValue() float64 }
+	valueSetter     interface{ SetValue(float64) }
+	stepper         interface{ StepBy(int) }
+)
 
 type numericControl interface {
 	scalarProvider
 	Bounds() (float64, float64, float64, bool, bool)
 }
 
-type collapsible interface{ IsCollapsed() bool }
-type defaultButton interface{ IsActiveDefault() bool }
-type selectionProvider interface{ SelectionMode() int }
-type hoverProvider interface{ HoveredIndex() int }
+type (
+	collapsible       interface{ IsCollapsed() bool }
+	defaultButton     interface{ IsActiveDefault() bool }
+	selectionProvider interface{ SelectionMode() int }
+	hoverProvider     interface{ HoveredIndex() int }
+)
