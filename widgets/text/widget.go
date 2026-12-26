@@ -88,6 +88,11 @@ func (w *Text) InitCaption(owner *rasm.Base) {
 	owner.Add(w)
 }
 
+// IsCaption reports whether the owner presents this text as a decorative child.
+func (w *Text) IsCaption() bool {
+	return w.caption
+}
+
 // Recycle fits a bounded set of caption children to the current viewport.
 func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*Text {
 	for len(labels) < count {

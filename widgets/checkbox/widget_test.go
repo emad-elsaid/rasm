@@ -78,6 +78,40 @@ func TestNew(t *testing.T) {
 }
 
 func TestBoolean_TrackPress(t *testing.T) {
+	t.Run("motion during activation", func(t *testing.T) {
+		b := New("B", true, Opt{})
+
+		var ctx *rasm.Context
+
+		a := New("A", false, Opt{OnChange: func(bool) {
+			ctx.Motion(ctx.PointerX, ctx.PointerY, 0)
+		}})
+		s := coretest.New(column.New(column.Opt{}, b, a), 240, 100)
+
+		defer s.Close()
+
+		ctx = s.Ctx
+		s.Click(10, a.Y+5, 0)
+		require.NotZero(t, a.Value)
+		require.NotZero(t, b.Value)
+	})
+
+	t.Run("motion during release", func(t *testing.T) {
+		a := New("A", false, Opt{})
+		b := New("B", false, Opt{})
+		s := coretest.New(column.New(column.Opt{}, a, b), 240, 100)
+
+		defer s.Close()
+
+		a.SetEvents(true)
+		rasm.On(a, rasm.Handlers{Release: func(rasm.Widget, int, int, int, int) {
+			s.Ctx.Motion(10, b.Y+5, 0)
+		}})
+		s.Click(10, a.Y+5, 0)
+		require.NotZero(t, a.Value)
+		require.Zero(t, b.Value)
+	})
+
 	t.Run("ModeChangeDuringPress", func(t *testing.T) {
 		a := New("A", false, Opt{})
 		b := New("B", true, Opt{})

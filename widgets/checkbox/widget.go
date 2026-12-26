@@ -166,9 +166,8 @@ func (b *Boolean) SetHTML(on bool) {
 func (b *Boolean) Press(e *input.Event) int {
 	owner := b.OwnerBase()
 
-	b.sweeping = !b.HTML
-
-	if !b.sweeping {
+	b.sweeping = false
+	if b.HTML {
 		owner.Invalidate()
 
 		return 1
@@ -178,13 +177,17 @@ func (b *Boolean) Press(e *input.Event) int {
 
 	b.lastX, b.lastY = e.X, e.Y
 	b.dragValue = scalar.Btof(b.Value != 0)
+	b.sweeping = true
 
 	return 1
 }
 
 // Release toggles an enabled HTML control when released inside.
 func (b *Boolean) Release(e *input.Event) int {
+	b.sweeping = false
+
 	owner := b.OwnerBase()
+
 	if b.HTML && e.Inside && owner.Enabled() {
 		b.Activate()
 	}

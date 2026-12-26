@@ -404,7 +404,7 @@ func setPanelOrder(n *Panel, order int) {
 	}
 }
 
-// Move events use stable layout order, before the axis is reversed.
+// Move events index content in stable layout order before axis reversal.
 func panelIndex(n *Panel) int {
 	if n.Parent == nil {
 		return -1
@@ -417,6 +417,10 @@ func panelIndex(n *Panel) int {
 		if c == &n.Base {
 			before = false
 
+			continue
+		}
+
+		if label := rasm.As[*text.Text](c); label != nil && label.IsCaption() {
 			continue
 		}
 

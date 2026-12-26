@@ -203,6 +203,35 @@ func TestPanel_Draw(t *testing.T) {
 }
 
 func TestPanel_Drag(t *testing.T) {
+	t.Run("frame heading is excluded but content counts", func(t *testing.T) {
+		root := frame.New()
+		root.SetText("Settings")
+
+		var move [2]int
+
+		a := New("A", Opt{OnMove: func(from, to int) {
+			move = [2]int{from, to}
+		}})
+		b := New("B", Opt{})
+
+		for _, child := range []rasm.Widget{text.New("Details", text.Opt{}), a, b} {
+			root.Add(child)
+			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPack, Fill: 1})
+		}
+
+		s := coretest.New(root, 300, 400)
+		defer s.Close()
+
+		s.Frame()
+
+		at := grip(a)
+		y := b.Y + b.H - 1
+		s.Press(at.X, at.Y, 0)
+		s.Motion(at.X, y, 0)
+		s.Release(at.X, y, 0)
+		require.Equal(t, [2]int{1, 2}, move)
+	})
+
 	for _, tc := range []struct {
 		name      string
 		direction flex.Direction
