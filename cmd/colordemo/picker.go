@@ -39,7 +39,7 @@ func picker(timeout time.Duration, dump string) {
 	root.Add(text.New("Color picker: click the swatch to open the HSV wheel popup", text.Opt{}))
 
 	line := row.New(row.Opt{})
-	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
+	sw := swatch.New("", colors.Color{}, swatch.Opt{})
 
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	line.Add(sw)

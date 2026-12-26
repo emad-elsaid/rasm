@@ -1,28 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Color is one RGBA color in 0..1, as the theme and the widgets use it.
-// It implements color.Color, so stdlib colors convert both ways.
-
-package rasm
+package colors
 
 import (
 	"image/color"
 
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-// Color is RGBA in 0..1.
+// Color stores straight-alpha RGBA components in [0, 1].
 type Color [4]float32
 
-// Color3 is an opaque RGB color.
+// Color3 returns an opaque RGB color.
 func Color3(r, g, b float32) Color {
 	return Color{r, g, b, 1}
 }
 
+// ColorOf converts a standard library color to straight alpha, treating nil as transparent black.
+func ColorOf(c color.Color) Color {
+	if c == nil {
+		return Color{}
+	}
+
+	n, ok := color.NRGBAModel.Convert(c).(color.NRGBA)
+	if !ok {
+		return Color{}
+	}
+
+	return RGBA([4]uint8{n.R, n.G, n.B, n.A})
+}
+
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
 func (c Color) RGBA() (r, g, b, a uint32) {
-	c = colors.Clamp(c)
+	c = Clamp(c)
 
 	a = uint32(c[3]*0xffff + 0.5)
 	r = uint32(c[0]*c[3]*0xffff + 0.5)
@@ -34,20 +44,20 @@ func (c Color) RGBA() (r, g, b, a uint32) {
 
 // NRGBA is the straight-alpha 8-bit form.
 func (c Color) NRGBA() color.NRGBA {
-	v := rgbaBytes(c)
+	v := c.Bytes()
 
 	return color.NRGBA{R: v[0], G: v[1], B: v[2], A: v[3]}
 }
 
-// ColorOf converts any stdlib color to a Rasm Color (straight alpha).
-func ColorOf(c color.Color) Color {
-	if c == nil {
-		return Color{}
+// Bytes rounds each straight-alpha RGBA component to a byte.
+func (c Color) Bytes() [4]uint8 {
+	var out [4]uint8
+
+	for i, f := range Clamp(c) {
+		out[i] = uint8(f*255 + 0.5)
 	}
 
-	n := color.NRGBAModel.Convert(c).(color.NRGBA)
-
-	return Color{float32(n.R) / 255, float32(n.G) / 255, float32(n.B) / 255, float32(n.A) / 255}
+	return out
 }
 
 // WithAlpha returns c with a new alpha.
@@ -55,14 +65,4 @@ func (c Color) WithAlpha(a float32) Color {
 	c[3] = scalar.Clamp(a, 0, 1)
 
 	return c
-}
-
-func rgbaBytes(c [4]float32) [4]uint8 {
-	var out [4]uint8
-
-	for i, f := range colors.Clamp(c) {
-		out[i] = uint8(f*255 + 0.5)
-	}
-
-	return out
 }

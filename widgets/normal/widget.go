@@ -50,7 +50,7 @@ func New(label string, value [3]float64, o Opt) *Normal {
 }
 
 // ColorValue returns the direction stored in the RGB channels.
-func (n *Normal) ColorValue() rasm.Color {
+func (n *Normal) ColorValue() colors.Color {
 	return n.Color
 }
 
@@ -65,7 +65,7 @@ func (n *Normal) SetColor(c [4]float32) {
 }
 
 // SetValueColor clamps RGBA and notifies listeners on change.
-func (n *Normal) SetValueColor(c rasm.Color) {
+func (n *Normal) SetValueColor(c colors.Color) {
 	c = colors.Clamp(c)
 	if n.Color == c {
 		return

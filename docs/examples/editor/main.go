@@ -16,6 +16,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
@@ -100,7 +101,7 @@ func newEditor() *editor {
 			e.addPane(a)
 		}
 	}}, first)
-	e.message = text.New("", text.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error()})
+	e.message = text.New("", text.Opt{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()})
 	e.discard = button.New("Discard all and quit", button.Opt{
 		OnClick: func() { e.app.Close() },
 	})
@@ -169,8 +170,8 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = text.New("", text.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = text.New("", text.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
+	p.status = text.New("", text.Opt{Color: &colors.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = text.New("", text.Opt{Color: &colors.Color{.72, .74, .79, 1}})
 
 	footer := areaheader.New(rasm.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 

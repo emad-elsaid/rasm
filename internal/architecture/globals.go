@@ -273,8 +273,6 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 		case *ast.MapType:
 			return strings.HasSuffix(file, "_test.go")
 		}
-
-		return types.ExprString(init.Type) == "rasm.Color" && file == "docs/examples/todo/main.go"
 	case *ast.CallExpr:
 		return !strict && staticInitializer(file, init)
 	}

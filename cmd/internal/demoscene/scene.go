@@ -8,7 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -138,7 +138,7 @@ func (scene *Scene) addValues(body *panelbody.PanelBody) {
 
 	dd.Items = []string{"Choice"}
 
-	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
+	sw := swatch.New("", colors.Color{}, swatch.Opt{})
 
 	sw.SetLabel("Color")
 

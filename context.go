@@ -1583,7 +1583,7 @@ func (ctx *Context) ThemeNum(key string) (float64, bool) {
 // ThemeSetColor sets an active theme color and reports whether the key was accepted.
 func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 	t := *ctx.ThemeSnapshot()
-	if !theme.SetColor(&t, key, rgbaBytes(c)) {
+	if !theme.SetColor(&t, key, colors.Color(c).Bytes()) {
 		return false
 	}
 

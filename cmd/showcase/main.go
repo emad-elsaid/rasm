@@ -24,6 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/host"
@@ -336,7 +337,7 @@ func (d *demo) buildHeader() rasm.Widget {
 		OnChange: d.setVSync,
 	})
 	d.fps = badge.New("— FPS", badge.Opt{
-		Color:   &rasm.Color{},
+		Color:   &colors.Color{},
 		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
@@ -359,7 +360,7 @@ func (d *demo) buildFooter() rasm.Widget {
 	keys := text.New("drag splits · wheel scrolls · drag curves and ramp stops",
 		text.Opt{Muted: true})
 
-	d.render = badge.New("", badge.Opt{Color: &rasm.Color{}})
+	d.render = badge.New("", badge.Opt{Color: &colors.Color{}})
 
 	return row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}, Spacing: new(10)}, d.status, d.render, keys)
 }
@@ -1089,22 +1090,22 @@ func (d *demo) choicesPage() rasm.Widget {
 		),
 	)
 
-	preview := swatch.New("Preview", rasm.Color3(0.25, 0.55, 0.95), swatch.Opt{})
+	preview := swatch.New("Preview", colors.Color3(0.25, 0.55, 0.95), swatch.Opt{})
 	colors := section(
 		"Color",
 		"Swatches open the full picker on click; circle, square and no-alpha are options.",
 		fixedRow(
 			swatch.New(
 				"Circle",
-				rasm.Color3(0.9, 0.35, 0.2),
-				swatch.Opt{OnChange: func(c rasm.Color) {
+				colors.Color3(0.9, 0.35, 0.2),
+				swatch.Opt{OnChange: func(c colors.Color) {
 					preview.SetColor([4]float32(c))
 					d.flashf("color → rgba(%.2f %.2f %.2f %.2f)", c[0], c[1], c[2], c[3])
 				}},
 			),
-			swatch.New("Square", rasm.Color3(0.2, 0.8, 0.4), swatch.Opt{Picker: "square"}),
-			swatch.New("No alpha", rasm.Color3(0.9, 0.75, 0.2), swatch.Opt{NoAlpha: true}),
-			swatch.New("Picker", rasm.Color{0.4, 0.4, 0.95, 1}, swatch.Opt{}),
+			swatch.New("Square", colors.Color3(0.2, 0.8, 0.4), swatch.Opt{Picker: "square"}),
+			swatch.New("No alpha", colors.Color3(0.9, 0.75, 0.2), swatch.Opt{NoAlpha: true}),
+			swatch.New("Picker", colors.Color{0.4, 0.4, 0.95, 1}, swatch.Opt{}),
 		),
 		row.New(
 			row.Opt{Items: []flex.Item{{}}, Spacing: new(8)},
@@ -1175,10 +1176,10 @@ func (d *demo) dataPage() rasm.Widget {
 
 	gridWidget := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: icons.Material()},
-		{Label: "Red", Color: new(rasm.Color3(0.9, 0.2, 0.2))},
-		{Label: "Green", Color: new(rasm.Color3(0.2, 0.9, 0.3))},
-		{Label: "Blue", Color: new(rasm.Color3(0.2, 0.35, 0.95))},
-		{Label: "Orange", Color: new(rasm.Color3(0.95, 0.55, 0.1))},
+		{Label: "Red", Color: new(colors.Color3(0.9, 0.2, 0.2))},
+		{Label: "Green", Color: new(colors.Color3(0.2, 0.9, 0.3))},
+		{Label: "Blue", Color: new(colors.Color3(0.2, 0.35, 0.95))},
+		{Label: "Orange", Color: new(colors.Color3(0.95, 0.55, 0.1))},
 		{Label: "Image", Icon: icons.ImageData()},
 	}, 0, gridview.Opt{
 		Tile: 3,
@@ -1402,10 +1403,10 @@ func (d *demo) nodeGraph() rasm.Widget {
 
 func (d *demo) colorEditors() (rasm.Widget, rasm.Widget) {
 	ramp := colorramp.New([]colorramp.ColorStop{
-		{Pos: 0, Color: rasm.Color3(0.05, 0.05, 0.12)},
-		{Pos: 0.45, Color: rasm.Color3(0.1, 0.5, 0.95)},
-		{Pos: 0.75, Color: rasm.Color3(0.95, 0.4, 0.2)},
-		{Pos: 1, Color: rasm.Color3(1, 0.95, 0.6)},
+		{Pos: 0, Color: colors.Color3(0.05, 0.05, 0.12)},
+		{Pos: 0.45, Color: colors.Color3(0.1, 0.5, 0.95)},
+		{Pos: 0.75, Color: colors.Color3(0.95, 0.4, 0.2)},
+		{Pos: 1, Color: colors.Color3(1, 0.95, 0.6)},
 	}, colorramp.Opt{
 		Interpolation: "Ease",
 		OnChange: func(stops []colorramp.ColorStop) {
@@ -1574,7 +1575,7 @@ func (d *demo) nestedTabs() rasm.Widget {
 	pageA := column.New(column.Opt{}, text.New("Geometry page", text.Opt{Bold: true}),
 		button.New("A button in a nested tab", button.Opt{}))
 	pageB := column.New(column.Opt{}, text.New("Material page", text.Opt{Bold: true}),
-		swatch.New("Base color", rasm.Color3(0.9, 0.4, 0.2), swatch.Opt{}))
+		swatch.New("Base color", colors.Color3(0.9, 0.4, 0.2), swatch.Opt{}))
 	pageC := column.New(column.Opt{}, text.New("Physics page", text.Opt{Bold: true}),
 		checkbox.New("Enabled", true, checkbox.Opt{}))
 	nested := tabs.New([]tabs.Tab{
@@ -1895,8 +1896,8 @@ func (d *demo) customPage() rasm.Widget {
 		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
-	green := rasm.Color3(0.18, 0.55, 0.32)
-	amber := rasm.Color3(0.85, 0.55, 0.15)
+	green := colors.Color3(0.18, 0.55, 0.32)
+	amber := colors.Color3(0.85, 0.55, 0.15)
 	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
 		fixedRow(
 			badge.New("ready", badge.Opt{Color: &green}),

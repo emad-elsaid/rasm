@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/colors"
+
 // Undo kinds select the value captured for one edit.
 const (
 	UndoNumber  = 0
@@ -16,7 +18,7 @@ type undoEntry struct {
 	kind        int
 	v           [2]float64
 	t           [2]string
-	c           [2][4]float32
+	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
 }
@@ -37,8 +39,8 @@ type numericPair interface {
 }
 
 type colorValue interface {
-	ColorValue() Color
-	SetValueColor(Color)
+	ColorValue() colors.Color
+	SetValueColor(colors.Color)
 }
 
 type undoTextField interface {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -34,7 +35,7 @@ type Gridview struct {
 type GridItem struct {
 	Label string
 	Icon  icons.Icon
-	Color *rasm.Color
+	Color *colors.Color
 }
 
 // New builds a preview grid where double-click or Return activates a tile.
@@ -175,7 +176,6 @@ func Items(n *Gridview) []GridItem {
 	labels := n.Items
 
 	marks := n.ItemIcons
-	colors := n.colors
 
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
@@ -184,10 +184,8 @@ func Items(n *Gridview) []GridItem {
 			out[i].Icon = marks[i]
 		}
 
-		if i < len(colors) && colors[i] != [4]float32{} {
-			c := rasm.Color(colors[i])
-
-			out[i].Color = &c
+		if i < len(n.colors) && n.colors[i] != [4]float32{} {
+			out[i].Color = new(colors.Color(n.colors[i]))
 		}
 	}
 

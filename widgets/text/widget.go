@@ -256,10 +256,8 @@ func (w *Text) SetIcon(id icons.Icon) {
 }
 
 // SetTextColorF overrides the theme's text color with RGBA components.
-func (w *Text) SetTextColorF(c rasm.Color) {
-	rgba := c.NRGBA()
-
-	w.ColorText = [4]uint8{rgba.R, rgba.G, rgba.B, rgba.A}
+func (w *Text) SetTextColorF(c colors.Color) {
+	w.ColorText = c.Bytes()
 	w.HasColorText = true
 	w.Invalidate()
 }

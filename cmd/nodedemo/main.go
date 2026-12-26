@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -177,7 +178,7 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(swatch.New("", rasm.Color{.735, .735, .735, 1}, swatch.Opt{}))
+	rgb.Add(swatch.New("", colors.Color{.735, .735, .735, 1}, swatch.Opt{}))
 
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",

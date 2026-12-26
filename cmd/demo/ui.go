@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -108,7 +109,7 @@ func buildUI() demoscene.Scene {
 	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{})
 	valueRow := flex.New(flex.Opt{}, num, sliderWidget, field, dropdownWidget)
 
-	swatchWidget := swatch.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{})
+	swatchWidget := swatch.New("Color", colors.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{})
 	swatchRow := flex.New(flex.Opt{}, swatchWidget)
 
 	firstPanel := panel.New("First Panel", panel.Opt{}, text.New("A label in the first panel", text.Opt{}),

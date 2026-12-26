@@ -13,7 +13,7 @@ optional change callbacks.
 | `Location` | `[2]float64` | Canvas position. |
 | `Width` | `float64` | Node width. The default is 140. |
 | `Kind` | `string` | Header color key. Unknown keys use the fallback color. |
-| `Color` | `*rasm.Color` | Explicit color overrides `Kind`. |
+| `Color` | `*colors.Color` | Explicit color overrides `Kind`. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
 | `Body` | `rasm.Widget` | Optional widget or layout between the output and input sockets. |
 | `OnChange` | `func(*graphnode.GraphNode, string, any)` | Node change callback. |

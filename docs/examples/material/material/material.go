@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
@@ -19,7 +20,7 @@ type Material struct {
 }
 
 // Palette maps the texture factor to a color.
-type Palette [512]rasm.Color
+type Palette [512]colors.Color
 
 // New creates an empty preview for a material node.
 func New() *Material {
@@ -54,7 +55,7 @@ func (*Material) Measure(rd *rasm.Renderer) (float32, float32) {
 // Draw centers the textured sphere on a rounded background.
 func (m *Material) Draw(rd *rasm.Renderer) {
 	x, y, w, h := float32(m.X), float32(m.Y), float32(m.W), float32(m.H)
-	rd.RoundBox(x, y, w, h, 7*rd.Scale(), rasm.CnrAll, rasm.Color{.105, .11, .12, 1})
+	rd.RoundBox(x, y, w, h, 7*rd.Scale(), rasm.CnrAll, colors.Color{.105, .11, .12, 1})
 
 	d := min(w, h) * .93
 	rd.R.DrawImage(x+(w-d)/2, y+(h-d)/2, d, d, &m.sphere, nil, 1, 0)
@@ -85,7 +86,7 @@ func (m *Material) update() {
 		}
 
 		gray := float32(t)
-		color := rasm.Color{gray, gray, gray, 1}
+		color := colors.Color{gray, gray, gray, 1}
 
 		if m.colors != nil {
 			color = m.colors[int(t*511)]

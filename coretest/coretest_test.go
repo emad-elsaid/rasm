@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -60,12 +61,12 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("SwatchFacadeCallback", func(t *testing.T) {
-		var got rasm.Color
+		var got colors.Color
 
 		sw := swatch.New(
-			"rasm.Color",
-			rasm.Color{},
-			swatch.Opt{OnChange: func(c rasm.Color) { got = c }},
+			"colors.Color",
+			colors.Color{},
+			swatch.Opt{OnChange: func(c colors.Color) { got = c }},
 		)
 		ctx := coretest.Bind(column.New(column.Opt{}, sw))
 
@@ -374,7 +375,7 @@ func TestBind(t *testing.T) {
 	t.Run("FeatureImportsOpenColorPicker", func(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
-		cp := swatch.New("c", rasm.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
+		cp := swatch.New("c", colors.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
 		root.Add(cp)
 		ctx.Configure(300, 200)
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)

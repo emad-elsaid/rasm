@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
@@ -19,7 +20,7 @@ func main() {
 
 	// #region color-picker
 	node := swatch.New(
-		"Color", rasm.Color3(0.9, 0.3, 0.1),
+		"Color", colors.Color3(0.9, 0.3, 0.1),
 		swatch.Opt{},
 	)
 
@@ -33,7 +34,7 @@ func main() {
 func alternate() {
 	// #region color-picker-alternate
 	node := swatch.New(
-		"Accent", rasm.Color3(0.1, 0.7, 0.4),
+		"Accent", colors.Color3(0.1, 0.7, 0.4),
 		swatch.Opt{Picker: "square", NoAlpha: true},
 	)
 	// #endregion color-picker-alternate

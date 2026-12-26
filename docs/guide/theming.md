@@ -51,14 +51,15 @@ Use `ctx.ThemeColor` and `ctx.ThemeNum` to read custom keys.
 
 ## Colors
 
-`rasm.Color` stores four `float32` values from 0 to 1 for red, green, blue,
+Import `github.com/emad-elsaid/rasm/colors` to work with widget colors.
+`colors.Color` stores four `float32` values from 0 to 1 for red, green, blue,
 and alpha. It implements `color.Color`, so you can convert between widget
 colors and standard library colors:
 
 ```go
-c := rasm.Color{0.2, 0.5, 0.9, 1}
-nrgba := c.NRGBA()                 // image/color
-same := rasm.ColorOf(color.White)   // anything color.Color
+c := colors.Color{0.2, 0.5, 0.9, 1}
+nrgba := c.NRGBA()
+white := colors.ColorOf(color.White)
 faded := c.WithAlpha(0.5)
 ```
 

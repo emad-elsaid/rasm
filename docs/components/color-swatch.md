@@ -7,11 +7,11 @@ Click the swatch to open a color picker and adjust the color and opacity.
 | Attribute | Type | Description |
 |---|---|---|
 | `label` | `string` | Visible label. |
-| `value` | `rasm.Color` | Initial red, green, blue, and alpha values. Use `rasm.Color3(r, g, b)` for an opaque color. |
+| `value` | `colors.Color` | Initial red, green, blue, and alpha values. Use `colors.Color3(r, g, b)` for an opaque color. |
 | `opt` | `swatch.Opt` | Optional picker and shared widget settings. |
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
-| `OnChange` | `func(rasm.Color)` | Called when the color changes. |
+| `OnChange` | `func(colors.Color)` | Called when the color changes. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 

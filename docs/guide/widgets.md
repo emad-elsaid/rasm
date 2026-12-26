@@ -60,7 +60,7 @@ Use `textfield.New` to create a `*textfield.TextField` for single-line editing.
 - [ColorSwatch](/components/color-swatch)
 - [ColorPicker](/components/color-picker)
 
-`Color` is `[4]float32` in 0..1. `rasm.Color3(r, g, b)` builds an opaque color.
+`colors.Color` stores four `float32` values from 0 to 1. `colors.Color3(r, g, b)` builds an opaque color.
 
 ## Feedback
 
