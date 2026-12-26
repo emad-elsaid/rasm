@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -78,7 +79,7 @@ func TestOpt_Apply(t *testing.T) {
 			"textarea":  textarea.New("value", textarea.Opt{}),
 			"dropdown":  dropdown.New("x", []string{"a", "b"}, "b", dropdown.Opt{}),
 			"enum":      enum.New("x", []string{"a", "b"}, "b", enum.Opt{}),
-			"swatch":    swatch.New("x", rasm.Color{}, swatch.Opt{}),
+			"swatch":    swatch.New("x", colors.Color{}, swatch.Opt{}),
 			"meter":     meter.New(0.4, meter.Opt{}),
 			"separator": separator.New(separator.Opt{}),
 			"scrollbar": scrollbar.New(scrollbar.Opt{}),
@@ -99,7 +100,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Zero(t, n.Step)
 		require.Zero(t, separator.New(separator.Opt{Factor: new(0.0)}).Factor)
 		require.Zero(t, checkbox.New("x", true, checkbox.Opt{Default: new(false)}).Defval)
-		require.Equal(t, rasm.Color{}, rasm.Color(swatch.New("x", rasm.Color{}, swatch.Opt{}).Color))
+		require.Equal(t, colors.Color{}, colors.Color(swatch.New("x", colors.Color{}, swatch.Opt{}).Color))
 		require.InDelta(t, 1.0, number.New("x", 2, number.Opt{Integer: true}).Step, 0)
 		require.InDelta(t, 0.1, number.New("x", 2, number.Opt{}).Step, 0)
 
@@ -117,7 +118,7 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
-		col := rasm.Color{1, 0.5, 0.25, 1}
+		col := colors.Color{1, 0.5, 0.25, 1}
 		n := text.New("Hi", text.Opt{
 			Icon:  icons.Checkmark(),
 			Align: rasm.AlignCenter,
@@ -163,11 +164,11 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("SwatchAndMeter", func(t *testing.T) {
-		var got rasm.Color
+		var got colors.Color
 
-		sw := swatch.New("Color", rasm.Color{2, -1, 0.5, 2}, swatch.Opt{
+		sw := swatch.New("Color", colors.Color{2, -1, 0.5, 2}, swatch.Opt{
 			Picker: "square", NoAlpha: true,
-			OnChange: func(c rasm.Color) { got = c },
+			OnChange: func(c colors.Color) { got = c },
 		})
 		require.Equal(t, "swatch", sw.Type())
 		require.Equal(t, "Color", sw.LabelValue())

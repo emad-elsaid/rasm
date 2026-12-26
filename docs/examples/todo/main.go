@@ -9,8 +9,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -39,13 +39,9 @@ type taskList struct {
 	tasks  *column.Column
 	items  []*todoTask
 	status *text.Text
+	accent colors.Color
+	muted  colors.Color
 }
-
-// shared: task rows and status labels use one palette for completion states.
-var (
-	accent = rasm.Color{0.42, 0.78, 0.62, 1}
-	muted  = rasm.Color{0.58, 0.61, 0.66, 1}
-)
 
 func (list *taskList) updateStatus() {
 	done := 0
@@ -91,9 +87,9 @@ func (list *taskList) removeTask(item *todoTask) {
 }
 
 func (list *taskList) makeTaskView(item *todoTask) *box.Box {
-	titleColor := &accent
+	titleColor := &list.accent
 	if item.done {
-		titleColor = &muted
+		titleColor = &list.muted
 	}
 
 	title := text.New(item.title, text.Opt{Color: titleColor, Bold: true})
@@ -108,9 +104,9 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 			OnChange: func(value bool) {
 				item.done = value
 				if value {
-					title.SetTextColorF(muted)
+					title.SetTextColorF(list.muted)
 				} else {
-					title.SetTextColorF(accent)
+					title.SetTextColorF(list.accent)
 				}
 
 				list.updateStatus()
@@ -118,7 +114,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		}),
 		column.New(
 			column.Opt{}, title,
-			text.New(item.description, text.Opt{Color: &muted}),
+			text.New(item.description, text.Opt{Color: &list.muted}),
 		),
 		button.New("", button.Opt{
 			Icon: icons.TriaUp(), Flat: true,
@@ -159,7 +155,7 @@ func (list *taskList) addPanel() *panel.Panel {
 
 	return panel.New("Add a task", panel.Opt{},
 		titleInput,
-		text.New("Description (optional)", text.Opt{Color: &muted}),
+		text.New("Description (optional)", text.Opt{Color: &list.muted}),
 		descriptionInput,
 		button.New("Add task", button.Opt{
 			OnClick: func() {
@@ -180,9 +176,13 @@ func (list *taskList) addPanel() *panel.Panel {
 }
 
 func buildWindow(a *app.App) *app.Window {
-	list := taskList{tasks: column.New(column.Opt{})}
+	list := taskList{
+		tasks:  column.New(column.Opt{}),
+		accent: colors.Color{0.42, 0.78, 0.62, 1},
+		muted:  colors.Color{0.58, 0.61, 0.66, 1},
+	}
 
-	list.status = text.New("", text.Opt{Color: &accent, Bold: true})
+	list.status = text.New("", text.Opt{Color: &list.accent, Bold: true})
 
 	panel := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -195,7 +195,7 @@ func buildWindow(a *app.App) *app.Window {
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(3)}},
 			column.New(column.Opt{},
 				text.New("Daybook", text.Opt{Bold: true}),
-				text.New("A calmer place for your next steps.", text.Opt{Color: &muted}),
+				text.New("A calmer place for your next steps.", text.Opt{Color: &list.muted}),
 			),
 			list.status,
 		),

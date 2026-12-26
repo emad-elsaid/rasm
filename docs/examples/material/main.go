@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/docs/examples/material/material"
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
@@ -46,7 +47,7 @@ func noiseNode() *graphnode.GraphNode {
 	}
 
 	return graphnode.New("Noise Texture", graphnode.Opt{
-		Width: 204, Color: &rasm.Color{.4, .32, .55, 1},
+		Width: 204, Color: &colors.Color{.4, .32, .55, 1},
 		Outputs: []graphnode.Socket{factor.Socket},
 		Body: column.New(column.Opt{}, control("Scale", &t.Scale, 12, 2),
 			control("Detail", &t.Detail, 8, 0),
@@ -72,16 +73,16 @@ func rampNode() *graphnode.GraphNode {
 	}
 
 	ramp = colorramp.New([]colorramp.ColorStop{
-		{Pos: 0, Color: rasm.Color{.13, .075, .2, 1}},
-		{Pos: .265, Color: rasm.Color{.34, .16, .37, 1}},
-		{Pos: .53, Color: rasm.Color{.91, .275, .13, 1}},
-		{Pos: .765, Color: rasm.Color{1, .56, .22, 1}},
-		{Pos: 1, Color: rasm.Color{1, .9, .68, 1}},
+		{Pos: 0, Color: colors.Color{.13, .075, .2, 1}},
+		{Pos: .265, Color: colors.Color{.34, .16, .37, 1}},
+		{Pos: .53, Color: colors.Color{.91, .275, .13, 1}},
+		{Pos: .765, Color: colors.Color{1, .56, .22, 1}},
+		{Pos: 1, Color: colors.Color{1, .9, .68, 1}},
 	}, colorramp.Opt{OnChange: publish})
 	publish(nil)
 
 	return graphnode.New("Color Ramp", graphnode.Opt{
-		Width: 224, Location: [2]float64{14, 200}, Color: &rasm.Color{.65, .33, .17, 1},
+		Width: 224, Location: [2]float64{14, 200}, Color: &colors.Color{.65, .33, .17, 1},
 		Outputs: []graphnode.Socket{color.Socket}, Body: ramp,
 	})
 }
@@ -97,7 +98,7 @@ func previewNode() *graphnode.GraphNode {
 	factor.Type = "float"
 
 	return graphnode.New("Material Preview", graphnode.Opt{
-		Width: 218, Location: [2]float64{306, 42}, Color: &rasm.Color{.21, .42, .36, 1},
+		Width: 218, Location: [2]float64{306, 42}, Color: &colors.Color{.21, .42, .36, 1},
 		Inputs: []graphnode.Socket{factor, color},
 		Body:   m,
 	})

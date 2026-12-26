@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -107,7 +108,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.tag = text.New("", text.Opt{
 		Align: rasm.AlignCenter,
 		Bold:  true,
-		Color: &rasm.Color{228.0 / 255, 243.0 / 255, 1, 1},
+		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
 	})
 	i.tabs = tabs.New([]tabs.Tab{
 		{Title: "Elements", Page: i.elementsPage()},
@@ -127,7 +128,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 			i.target,
 			badge.New(
 				"Attached",
-				badge.Opt{Color: &rasm.Color{0.08, 0.38, 0.3, 1}, TextColor: &rasm.Color{1, 1, 1, 1}},
+				badge.Opt{Color: &colors.Color{0.08, 0.38, 0.3, 1}, TextColor: &colors.Color{1, 1, 1, 1}},
 			),
 		)),
 		i.tabs, row.New(row.Opt{Padding: 3}, i.status))
@@ -1804,8 +1805,8 @@ func (i *Inspector) performancePage() rasm.Widget {
 			action("Copy CSV", i.copyFrames), p.summary),
 		p.chart,
 		row.New(row.Opt{Items: []flex.Item{{}, {}, {}, {}, flex.Portion(1)}, Spacing: new(10)},
-			legend("Layout", rasm.Color{0.3, 0.7, 1, 1}), legend("Paint", rasm.Color{0.67, 0.45, 1, 1}),
-			legend("Submit", rasm.Color{1, 0.66, 0.25, 1}), legend("Other", rasm.Color{0.58, 0.65, 0.7, 1}),
+			legend("Layout", colors.Color{0.3, 0.7, 1, 1}), legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
+			legend("Submit", colors.Color{1, 0.66, 0.25, 1}), legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
 			text.New("60 Hz budget  ·  16.67 ms", text.Opt{Muted: true, Align: rasm.AlignRight})),
 		i.frameFilters(),
 		p.rows,

@@ -297,8 +297,8 @@ func (p *ColorPicker) addFields() {
 // Source supplies the color and display settings edited by a picker.
 type Source interface {
 	rasm.Widget
-	ColorValue() rasm.Color
-	SetValueColor(rasm.Color)
+	ColorValue() colors.Color
+	SetValueColor(colors.Color)
 	AlphaEnabled() bool
 	SquarePicker() bool
 }

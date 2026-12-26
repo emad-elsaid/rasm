@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -258,7 +259,7 @@ func TestDrawTree(t *testing.T) {
 		"HueStrip":   hsvcontrol.HueStrip,
 		"ValueStrip": hsvcontrol.ValueStrip,
 	} {
-		picker := colorpicker.New(swatch.New("Color", rasm.Color{0.2, 0.5, 0.8, 1}, swatch.Opt{}))
+		picker := colorpicker.New(swatch.New("Color", colors.Color{0.2, 0.5, 0.8, 1}, swatch.Opt{}))
 		check("hsvcontrol/"+name, hsvcontrol.New(picker, hsvcontrol.Opt{Mode: mode}))
 	}
 
@@ -920,7 +921,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 
 	items := []string{"One", "Two", "Three"}
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
-	color := rasm.Color{0.2, 0.5, 0.8, 1}
+	color := colors.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
@@ -938,7 +939,10 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		codeeditor.New("package main", codeeditor.Opt{}),
 		codeview.New("package main", codeview.Opt{}),
 		picker(),
-		colorramp.New([]colorramp.ColorStop{{Color: color}, {Pos: 1, Color: rasm.Color{1, 1, 1, 1}}}, colorramp.Opt{}),
+		colorramp.New([]colorramp.ColorStop{
+			{Color: color},
+			{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
+		}, colorramp.Opt{}),
 		column.New(column.Opt{}, content(), content()),
 		curve.New(),
 		curvemapping.New([]curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, curvemapping.Opt{}),
@@ -1014,7 +1018,7 @@ func sampleViews() []rasm.Widget {
 
 	items := []string{"One", "Two", "Three"}
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
-	color := rasm.Color{0.2, 0.5, 0.8, 1}
+	color := colors.Color{0.2, 0.5, 0.8, 1}
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 
 	return []rasm.Widget{

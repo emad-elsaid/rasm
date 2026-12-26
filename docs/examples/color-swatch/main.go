@@ -4,7 +4,7 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region color-swatch
-	node := swatch.New("Tint", rasm.Color3(0.2, 0.6, 0.9), swatch.Opt{})
+	node := swatch.New("Tint", colors.Color3(0.2, 0.6, 0.9), swatch.Opt{})
 	// #endregion color-swatch
 	example.Show("color-swatch", 440, 100, node)
 }
@@ -25,7 +25,7 @@ func main() {
 func alternate() {
 	// #region color-swatch-alternate
 	node := swatch.New(
-		"Accent", rasm.Color3(0.9, 0.2, 0.35),
+		"Accent", colors.Color3(0.9, 0.2, 0.35),
 		swatch.Opt{Picker: "square", NoAlpha: true},
 	)
 	// #endregion color-swatch-alternate

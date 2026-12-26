@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
@@ -38,7 +39,7 @@ func TestStops(t *testing.T) {
 	t.Run("replace and extend large gradient", func(t *testing.T) {
 		stops := make([]ColorStop, 33)
 		for i := range stops {
-			stops[i] = ColorStop{Pos: float64(i) / 32, Color: rasm.Color{float32(i) / 32, 0, 0, 1}}
+			stops[i] = ColorStop{Pos: float64(i) / 32, Color: colors.Color{float32(i) / 32, 0, 0, 1}}
 		}
 
 		var got []ColorStop
@@ -52,9 +53,9 @@ func TestStops(t *testing.T) {
 		require.InDelta(t, float32(63.0/64), Active(editor).Color[0], 0)
 	})
 
-	red := rasm.Color{1, 0, 0, 1}
-	black := rasm.Color{0, 0, 0, 1}
-	white := rasm.Color{1, 1, 1, 1}
+	red := colors.Color{1, 0, 0, 1}
+	black := colors.Color{0, 0, 0, 1}
+	white := colors.Color{1, 1, 1, 1}
 	defaults := New(nil, Opt{})
 	requireStops(t, fallbackColorStops(), Stops(defaults))
 	require.InDelta(t, 0.5, Evaluate(defaults, 0.5)[0], 1e-6)
@@ -82,7 +83,7 @@ func TestStops(t *testing.T) {
 	require.NotEmpty(t, got)
 	require.InDelta(t, 0.1, got[0].Pos, 1e-6)
 
-	green := rasm.Color{0, 1, 0, 1}
+	green := colors.Color{0, 1, 0, 1}
 	SetColorRampActiveColor(editor, green)
 	require.InDelta(t, 1, Active(editor).Color[1], 1e-6)
 	require.InDelta(t, 1, sw.Color[1], 1e-6)
@@ -153,7 +154,7 @@ func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
 	SetColorRampInterpolation(editor, "Linear")
 }
 
-func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.Color) (
+func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors.Color) (
 	*ramp.Ramp, *number.Number, *swatch.Swatch,
 ) {
 	t.Helper()
@@ -241,8 +242,8 @@ func TestNew(t *testing.T) {
 
 	t.Run("EditorsHeadlessRender", func(t *testing.T) {
 		ramp := New([]ColorStop{
-			{Pos: 0, Color: rasm.Color{0, 0, 0, 1}},
-			{Pos: 1, Color: rasm.Color{1, 1, 1, 1}},
+			{Pos: 0, Color: colors.Color{0, 0, 0, 1}},
+			{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
 		}, Opt{})
 		curve := curvemapping.New([]curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, curvemapping.Opt{
 			Channels: []string{"C", "R", "G"},
@@ -273,7 +274,7 @@ func TestNew(t *testing.T) {
 	t.Run("ColorPicker", func(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
-		cp := swatch.New("Color", rasm.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
+		cp := swatch.New("Color", colors.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
 		root.Add(cp)
 		require.Equal(t, "swatch", cp.Type())
 		ctx.Configure(300, 200)

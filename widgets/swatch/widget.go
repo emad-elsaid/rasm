@@ -31,7 +31,7 @@ type Swatch struct {
 }
 
 // New creates an RGBA color field; a click opens the color picker.
-func New(title string, value rasm.Color, o Opt) *Swatch {
+func New(title string, value colors.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
 	rasm.InitBase(n)
 
@@ -66,7 +66,7 @@ func New(title string, value rasm.Color, o Opt) *Swatch {
 }
 
 // ColorValue returns the current RGBA color.
-func (w *Swatch) ColorValue() rasm.Color {
+func (w *Swatch) ColorValue() colors.Color {
 	return w.Color
 }
 
@@ -81,7 +81,7 @@ func (w *Swatch) SetColor(c [4]float32) {
 }
 
 // SetValueColor clamps RGBA and notifies listeners on change.
-func (w *Swatch) SetValueColor(c rasm.Color) {
+func (w *Swatch) SetValueColor(c colors.Color) {
 	c = colors.Clamp(c)
 	if w.Color == c {
 		return

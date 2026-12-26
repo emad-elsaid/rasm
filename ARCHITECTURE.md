@@ -82,7 +82,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
-| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | a11y, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
+| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | a11y, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
+| `colors` | Straight-alpha RGBA values, conversions and blending. | internal/colorfield, internal/scalar |
 | `anim` | Numeric setters, keyframes, easing, splines, physics and playback clocks. | internal/scalar |
 | `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | internal/colorfield, internal/scalar and internal/orderedjson |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
@@ -112,7 +113,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm, a11y and internal/scalar |
 | `app` | Application lifecycle, window and service wiring. | rasm, gpu, host, theme, accessibility and widgets |
 | `coretest` | Virtual-time interaction recording and replay. | rasm, a11y, gpu |
-| `inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | rasm, internal/scalar, a11y, icons and widgets |
+| `inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | rasm, colors, internal/scalar, a11y, icons and widgets |
 | `internal/imagecache` | Image processing helpers. | gpu/imbuf |
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | internal/scalar, gpu and rasm |
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | rasm, widgets/*, host and app |

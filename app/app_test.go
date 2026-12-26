@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
@@ -470,7 +471,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"search":    func() rasm.Widget { return search.New("", search.Opt{}) },
 			"hotkey":    func() rasm.Widget { return hotkey.New("h", "", hotkey.Opt{}) },
 			"enum":      func() rasm.Widget { return enum.New("e", []string{"a", "b"}, "a", enum.Opt{}) },
-			"swatch":    func() rasm.Widget { return swatch.New("c", rasm.Color{}, swatch.Opt{}) },
+			"swatch":    func() rasm.Widget { return swatch.New("c", colors.Color{}, swatch.Opt{}) },
 			"meter":     func() rasm.Widget { return meter.New(0.5, meter.Opt{}) },
 
 			"menubutton": func() rasm.Widget {
@@ -496,7 +497,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 				)
 			},
 			"filebrowser": func() rasm.Widget { return filebrowser.New("/tmp", filebrowser.Opt{}) },
-			"colorpicker": func() rasm.Widget { return swatch.New("c", rasm.Color{}, swatch.Opt{}) },
+			"colorpicker": func() rasm.Widget { return swatch.New("c", colors.Color{}, swatch.Opt{}) },
 			"popover":     func() rasm.Widget { return popover.New("p", popover.Opt{}, body()) },
 			"panel":       func() rasm.Widget { return panel.New("p", panel.Opt{}, body()) },
 			"tabs":        func() rasm.Widget { return tabs.New([]tabs.Tab{{Title: "a", Page: body()}}, tabs.Opt{}) },

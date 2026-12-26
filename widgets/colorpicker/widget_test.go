@@ -32,7 +32,7 @@ func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 
 	row := row.New(row.Opt{})
 
-	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+	sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 
 	sw.Color = [4]float32{1, 0, 0, 1}
 	row.Add(sw)
@@ -72,7 +72,7 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 
 func TestNew(t *testing.T) {
 	t.Run("PickerConstructionAndParts", func(t *testing.T) {
-		sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 
 		sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
 
@@ -136,7 +136,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestColorPicker_SetRGB(t *testing.T) {
-	sw := swatch.New("", rasm.Color{1, 0, 0, 1}, swatch.Opt{})
+	sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	p.Tabs.Reset()
 	require.Equal(t, "R", p.Sliders[0].Label)
@@ -148,7 +148,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 
 	rd.ViewScale = 1.25
 
-	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+	sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	require.True(t, sw.Alpha)
 
@@ -163,7 +163,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	alphaH := h
 
 	// without alpha the picker loses one row and hides the slider
-	noAlpha := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+	noAlpha := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 	noAlpha.SetAlpha(false)
 
 	plain := colorpicker.New(noAlpha)
@@ -173,7 +173,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	require.InDelta(t, rd.LayoutUnit(), alphaH-h2, 0.0001)
 
 	// Square mode replaces the wheel and value strip.
-	square := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+	square := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 	square.SetSquare(true)
 
 	sp := colorpicker.New(square)
@@ -185,7 +185,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 
 func TestColorPicker_SetHSV(t *testing.T) {
 	t.Run("PickerSetColorMapping", func(t *testing.T) {
-		sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 
 		sw.Color = [4]float32{1, 0, 0, 1}
 
@@ -267,7 +267,7 @@ func TestColorPicker_SetHSV(t *testing.T) {
 
 func TestColorPicker_HexChanged(t *testing.T) {
 	t.Run("PickerHexField", func(t *testing.T) {
-		sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 
 		sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
 

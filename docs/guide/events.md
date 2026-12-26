@@ -27,7 +27,7 @@ You can safely update the tree in a callback.
 | NumberField, NumberSlider, Int | `OnChange(float64)` |
 | TextField, TextArea, SearchField | `OnChange(string)` |
 | Dropdown, EnumRow | `OnChange(string)` |
-| Color picker | `OnChange(rasm.Color)` on the swatch |
+| Color picker | `OnChange(colors.Color)` on the swatch |
 | Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
 | Tabs, SideTabs | `OnChange(int)` |
 | ListView | `OnChange(int)`, `OnRename(int, string)` |

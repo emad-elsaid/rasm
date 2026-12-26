@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -197,7 +198,7 @@ func TestNew(t *testing.T) {
 		changed, activated := -1, -1
 		gv := New([]GridItem{
 			{Label: "mat", Icon: icons.NodeMaterial()},
-			{Label: "red", Color: &rasm.Color{1, 0, 0, 1}},
+			{Label: "red", Color: &colors.Color{1, 0, 0, 1}},
 		}, 1, Opt{
 			Tile: 3, Rows: 4,
 			OnChange:   func(i int) { changed = i },

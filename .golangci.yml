@@ -117,9 +117,6 @@ linters:
       - path: '^rect\.go$'
         source: '^type Rect struct'
         linters: [recvcheck]
-      - path: '^color_value\.go$'
-        source: 'color\.NRGBAModel\.Convert\(c\)\.\(color\.NRGBA\)'
-        linters: [forcetypeassert]
       # Wayland signed fields use the same 32 bits on the wire.
       - path: '^host/wayland/(protocol|(layershell|textinput)_wayland)\.go$'
         source: 'u32\(uint32\(v\)\)|writeIDs\((ls, 2, uint32\(z\)|t, 6, uint32\(x\))'

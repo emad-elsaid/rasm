@@ -4,6 +4,7 @@ package swatch
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 )
 
 // Opt configures the color well and its picker.
@@ -12,5 +13,5 @@ type Opt struct {
 	Tooltip  rasm.Widget
 	Picker   string // "circle" (default) or "square"
 	NoAlpha  bool
-	OnChange func(value rasm.Color)
+	OnChange func(value colors.Color)
 }

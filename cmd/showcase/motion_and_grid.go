@@ -20,7 +20,7 @@ import (
 func tweenColor(from, to string, duration, delay time.Duration) *swatch.Swatch {
 	a, _ := colors.ParseHex(from, 1)
 	b, _ := colors.ParseHex(to, 1)
-	w := swatch.New("", rasm.Color(a), swatch.Opt{})
+	w := swatch.New("", colors.Color(a), swatch.Opt{})
 	set := func(t float32) {
 		var c [4]float32
 

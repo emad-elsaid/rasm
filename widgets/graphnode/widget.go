@@ -500,7 +500,7 @@ func (n *GraphNode) SetWidth(width float64) {
 }
 
 // ColorValue returns the node's RGBA color.
-func (n *GraphNode) ColorValue() rasm.Color {
+func (n *GraphNode) ColorValue() colors.Color {
 	return n.Color
 }
 
@@ -515,7 +515,7 @@ func (n *GraphNode) SetColor(c [4]float32) {
 }
 
 // SetValueColor clamps RGBA and notifies listeners on change.
-func (n *GraphNode) SetValueColor(c rasm.Color) {
+func (n *GraphNode) SetValueColor(c colors.Color) {
 	c = colors.Clamp(c)
 	if n.Color == c {
 		return

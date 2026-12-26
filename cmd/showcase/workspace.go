@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
@@ -48,7 +49,7 @@ func previewPage() rasm.Widget {
 
 	preview := text.New("Software preview", text.Opt{
 		Align: rasm.AlignCenter,
-		Color: &rasm.Color{1, 1, 1, 1},
+		Color: &colors.Color{1, 1, 1, 1},
 	})
 
 	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {

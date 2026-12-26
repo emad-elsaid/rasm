@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -16,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func rgb(c rasm.Color) uint32 {
+func rgb(c colors.Color) uint32 {
 	r := uint32(c[0]*255 + 0.5)
 	g := uint32(c[1]*255 + 0.5)
 	b := uint32(c[2]*255 + 0.5)
@@ -37,8 +38,8 @@ func TestBadge_SetBG(t *testing.T) {
 
 func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
-		accent := rasm.Color{0.18, 0.55, 0.32, 1}
-		textColor := rasm.Color{0.9, 0.9, 0.85, 1}
+		accent := colors.Color{0.18, 0.55, 0.32, 1}
+		textColor := colors.Color{0.9, 0.9, 0.85, 1}
 		b := badge.New("ready", badge.Opt{
 			Tooltip:   tooltip.Text("last build"),
 			Color:     &accent,
@@ -70,7 +71,7 @@ func TestBadge_Draw(t *testing.T) {
 
 		before := append([]uint32(nil), r.Pixels()...)
 
-		b.SetTextColorF(rasm.Color{1, 0, 0, 1})
+		b.SetTextColorF(colors.Color{1, 0, 0, 1})
 
 		_, drawErr = ctx.Render(r, 160, 60, false)
 		require.NoError(t, drawErr)
@@ -91,7 +92,7 @@ func TestBadge_Draw(t *testing.T) {
 	})
 
 	t.Run("BadgeDisabledDimsPill", func(t *testing.T) {
-		accent := rasm.Color{0.18, 0.55, 0.32, 1}
+		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		render := func(o rasm.Opt) (uint32, uint32) {
 			b := badge.New("ready", badge.Opt{Opt: o, Color: &accent})
 			ctx := rasm.NewContext(column.New(column.Opt{}, b))

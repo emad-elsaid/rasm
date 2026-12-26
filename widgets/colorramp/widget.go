@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -28,7 +29,7 @@ func interpolationNames() [4]string {
 // ColorStop is one color ramp stop.
 type ColorStop struct {
 	Pos   float64
-	Color rasm.Color
+	Color colors.Color
 }
 
 // ColorRamp edits a gradient through its band and active-stop controls.
@@ -44,8 +45,8 @@ type ColorRamp struct {
 
 func fallbackColorStops() []ColorStop {
 	return []ColorStop{
-		{Pos: 0, Color: rasm.Color{0, 0, 0, 1}},
-		{Pos: 1, Color: rasm.Color{1, 1, 1, 1}},
+		{Pos: 0, Color: colors.Color{0, 0, 0, 1}},
+		{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
 	}
 }
 
@@ -64,7 +65,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	posField := number.New("Pos", 0, number.Opt{
 		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
-	swatch := swatch.New("", rasm.Color{0, 0, 0, 1}, swatch.Opt{})
+	swatch := swatch.New("", colors.Color{0, 0, 0, 1}, swatch.Opt{})
 	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
 	add := button.New("", button.Opt{
 		Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one"),
@@ -194,7 +195,7 @@ func Stops(n *ColorRamp) []ColorStop {
 	for i := range out {
 		pos, c, _ := ramp.Get(band, i)
 
-		out[i] = ColorStop{Pos: float64(pos), Color: rasm.Color(c)}
+		out[i] = ColorStop{Pos: float64(pos), Color: colors.Color(c)}
 	}
 
 	return out
@@ -217,7 +218,7 @@ func Active(n *ColorRamp) ColorStop {
 	band := n.band
 	pos, c, _ := ramp.Get(band, ramp.Active(band))
 
-	return ColorStop{Pos: float64(pos), Color: rasm.Color(c)}
+	return ColorStop{Pos: float64(pos), Color: colors.Color(c)}
 }
 
 // Interpolation returns the name of the interpolation mode.
@@ -238,14 +239,14 @@ func Interpolation(n *ColorRamp) string {
 }
 
 // Evaluate samples the gradient at position t.
-func Evaluate(n *ColorRamp, t float64) rasm.Color {
+func Evaluate(n *ColorRamp, t float64) colors.Color {
 	var c [4]float32
 
 	if n != nil && n.band != nil {
 		c = ramp.Evaluate(n.band, float32(t))
 	}
 
-	return rasm.Color(c)
+	return colors.Color(c)
 }
 
 // SetColorRampStops replaces the stops and reports the sorted stops.
@@ -303,7 +304,7 @@ func SetColorRampActivePos(n *ColorRamp, pos float64) {
 }
 
 // SetColorRampActiveColor sets the active stop's color.
-func SetColorRampActiveColor(n *ColorRamp, c rasm.Color) {
+func SetColorRampActiveColor(n *ColorRamp, c colors.Color) {
 	if n != nil && n.band != nil {
 		ramp.SetActiveColor(n.band, [4]float32(c))
 	}

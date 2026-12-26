@@ -4,7 +4,7 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
@@ -33,8 +33,8 @@ func main() {
 	})
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: icons.Material()},
-		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
-		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
+		{Label: "Red", Color: &colors.Color{0.9, 0.2, 0.2, 1}},
+		{Label: "Green", Color: &colors.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})
 	row := row.New(row.Opt{}, panel.New("List", panel.Opt{}, list),
 		panel.New("Outliner", panel.Opt{}, tree),

@@ -15,7 +15,7 @@ Use `SetIcon`, `SetTextAlign`, `SetTextColorF`, and `SetBold` to update its appe
 | `Wrap` | `bool` | Break long lines to fit the available width. |
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, `rasm.AlignRight`, `rasm.AlignStart`, or `rasm.AlignEnd`. |
-| `Color` | `*rasm.Color` | Optional text color. |
+| `Color` | `*colors.Color` | Optional text color. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |

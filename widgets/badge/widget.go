@@ -59,7 +59,7 @@ func (n *Badge) SetText(s string) {
 }
 
 // SetTextColorF overrides the status caption's foreground color.
-func (n *Badge) SetTextColorF(c rasm.Color) {
+func (n *Badge) SetTextColorF(c colors.Color) {
 	n.caption.SetTextColorF(c)
 }
 

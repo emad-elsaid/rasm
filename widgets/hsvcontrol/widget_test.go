@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
@@ -16,7 +17,7 @@ import (
 
 func TestHSVControl_Drag(t *testing.T) {
 	control := func(mode hsvcontrol.Mode) *hsvcontrol.HSVControl {
-		picker := colorpicker.New(swatch.New("", rasm.Color{0, 1, 0, 1}, swatch.Opt{}))
+		picker := colorpicker.New(swatch.New("", colors.Color{0, 1, 0, 1}, swatch.Opt{}))
 		n := hsvcontrol.New(picker, hsvcontrol.Opt{Mode: mode})
 		rasm.Arrange(n, 10, 20, 200, 200, rasm.NewRenderer())
 
