@@ -4,15 +4,16 @@ package app
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Opts configures a window; nil pointers preserve the defaults.
 type Opts struct {
-	DisableVSync bool               // request unpaced rendering for new windows where supported
-	Images       *rasm.ImageCache   // caller-owned cache shared with child windows
-	Theme        *theme.Theme       // nil uses the context default
-	Header       rasm.Widget        // a header widget above the root
-	A11y         rasm.A11yPublisher // accessibility publisher; nil disables publishing
-	A11yHooks    rasm.A11yHooks     // a complete set replaces the standard hooks
+	DisableVSync bool             // request unpaced rendering for new windows where supported
+	Images       *rasm.ImageCache // caller-owned cache shared with child windows
+	Theme        *theme.Theme     // nil uses the context default
+	Header       rasm.Widget      // a header widget above the root
+	A11y         a11y.Publisher   // accessibility publisher; nil disables publishing
+	A11yHooks    a11y.Hooks       // a complete set replaces the standard hooks
 }

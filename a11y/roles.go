@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package a11y
 
 // Accessibility roles describe what a node represents.
 const (
@@ -84,49 +84,49 @@ const (
 
 // Each accessibility state requires its corresponding capability.
 const (
-	A11yFocusable = 1 << iota
-	A11yFocused
-	A11yDisabled
-	A11yCheckable
-	A11yChecked
-	A11yMixed
-	A11yExpandable
-	A11yExpanded
-	A11ySelectable
-	A11ySelected
-	A11yClickable
-	A11yEditable
-	A11yNumeric
-	A11yReadonly
-	A11yRequired
-	A11yMultiselectable
-	A11yLivePolite
-	A11yLiveAssertive
-	A11yPopup
-	A11yModal
-	A11yInvalid
-	A11yVisited
-	A11yContextMenu
-	A11yClips
-	A11yDefault
+	Focusable = 1 << iota
+	Focused
+	Disabled
+	Checkable
+	Checked
+	Mixed
+	Expandable
+	Expanded
+	Selectable
+	Selected
+	Clickable
+	Editable
+	Numeric
+	Readonly
+	Required
+	Multiselectable
+	LivePolite
+	LiveAssertive
+	Popup
+	Modal
+	Invalid
+	Visited
+	ContextMenu
+	Clips
+	Default
 )
 
-// A11yFlagsAll masks all supported accessibility states and capabilities.
-const A11yFlagsAll = (1 << 25) - 1
+// FlagsAll masks all supported accessibility states and capabilities.
+const FlagsAll = (1 << 25) - 1
 
 // Actions available to screen readers.
 const (
-	A11yClick = iota // the default action
-	A11yFocus
-	A11ySetValue // Text, else Num
-	A11yIncrement
-	A11yDecrement
-	A11yExpand
-	A11yCollapse
-	A11yScrollIntoView
-	A11yContextMenuShow
-	A11yActionCount
+	Click = iota // the default action
+	Focus
+	SetValue // Text, else Num
+	Increment
+	Decrement
+	Expand
+	Collapse
+	ScrollIntoView
+	ContextMenuShow
+	ActionCount
 )
 
-// A11yPublisher receives the accessibility tree and focused node ID after rendering.
-type A11yPublisher func(nodes []A11yNode, focus A11yID)
+// Publisher receives the accessibility tree and focused node ID after rendering.
+type Publisher func(nodes []Node, focus ID)

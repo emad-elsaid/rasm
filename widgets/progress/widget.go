@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -92,7 +93,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 
 // WidgetInfo exposes the bar as a progress indicator.
 func (*Progress) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "progress", A11yRole: rasm.RoleProgress}
+	return rasm.Metadata{Name: "progress", A11yRole: a11y.RoleProgress}
 }
 
 // DrawBar fills a fraction of a rounded track.

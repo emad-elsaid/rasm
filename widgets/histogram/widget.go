@@ -5,6 +5,7 @@ package histogram
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -34,7 +35,7 @@ func New(bins []float64, o Opt) *Histogram {
 
 // WidgetInfo exposes the plot as a noninteractive image.
 func (*Histogram) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "histogram", A11yRole: rasm.RoleImage}
+	return rasm.Metadata{Name: "histogram", A11yRole: a11y.RoleImage}
 }
 
 type histData struct {

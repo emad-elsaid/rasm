@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
@@ -63,7 +64,7 @@ func New(title string, low, high float64, o Opt) *RangeSlider {
 func (*RangeSlider) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "rangeslider",
-		A11yRole: rasm.RoleSlider,
+		A11yRole: a11y.RoleSlider,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTabStop | rasm.CapNoIme,
 		Cursor:   input.CursorEW,

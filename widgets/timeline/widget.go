@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -58,7 +59,7 @@ func New(o Opt) *Timeline {
 
 // WidgetInfo enables pointer selection and scrubbing.
 func (*Timeline) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "timeline", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "timeline", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
 // SetEvents copies events in paint order, detaches removed children and clears selection.

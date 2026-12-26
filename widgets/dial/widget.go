@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -78,7 +79,7 @@ func New(title string, value float64, o Opt) *Dial {
 func (*Dial) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dial",
-		A11yRole: rasm.RoleSlider,
+		A11yRole: a11y.RoleSlider,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTabStop | rasm.CapNoIme,
 		Cursor:   input.CursorCrosshair,

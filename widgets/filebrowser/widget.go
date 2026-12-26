@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -127,7 +128,7 @@ func fbBindHandlers(widget *Filebrowser, ch func(string), sub func([]string)) {
 
 // WidgetInfo exposes the browser as an interactive group.
 func (w *Filebrowser) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "filebrowser", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "filebrowser", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive}
 }
 
 func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.Button {

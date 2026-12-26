@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -91,7 +92,7 @@ func (n *NodeEditor) Gesture(e *input.Event, k int, a float32) int {
 func (*NodeEditor) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "nodeeditor",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsButtons | rasm.ClsDrags,
 	}
 }

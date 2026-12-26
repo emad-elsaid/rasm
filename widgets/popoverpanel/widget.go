@@ -5,6 +5,7 @@ package popoverpanel
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -32,7 +33,7 @@ func New(owner *rasm.Base, body *rasm.Base) *PopoverPanel {
 func (*PopoverPanel) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "popover_panel",
-		A11yRole: rasm.RoleDialog,
+		A11yRole: a11y.RoleDialog,
 		Flags:    rasm.ClsInteractive | rasm.ClsPopup,
 		Caps:     rasm.CapBorrowedBody,
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -94,7 +95,7 @@ func (*GraphNode) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // WidgetInfo exposes the node as an accessibility group.
 func (*GraphNode) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "graphnode", A11yRole: rasm.RoleGroup, Flags: rasm.ClsCollapsible}
+	return rasm.Metadata{Name: "graphnode", A11yRole: a11y.RoleGroup, Flags: rasm.ClsCollapsible}
 }
 
 // Accept allows a single widget tree for the node's controls.

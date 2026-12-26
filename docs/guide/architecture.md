@@ -4,8 +4,9 @@ Dependencies point from app wiring to widgets and the kernel:
 
 ```text
 app       → host, a11y, widget packages, rasm
-widgets/* → rasm, other widget packages
-rasm      → anim, theme, icons, internal helpers, gpu
+widgets/* → rasm, a11y, other widget packages
+rasm      → a11y, anim, theme, icons, internal helpers, gpu
+a11y      → input, text
 ```
 
 ## Frame order and state ownership

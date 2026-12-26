@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -90,7 +91,7 @@ func (w *Menu) HoveredIndex() int {
 
 // WidgetInfo marks the menu as an interactive popup.
 func (*Menu) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "menu", A11yRole: rasm.RoleMenu, Flags: rasm.ClsInteractive | rasm.ClsPopup}
+	return rasm.Metadata{Name: "menu", A11yRole: a11y.RoleMenu, Flags: rasm.ClsInteractive | rasm.ClsPopup}
 }
 
 // Placement returns the mutable popup anchor settings.
@@ -765,7 +766,7 @@ func menuDrawIcon(rd *rasm.Renderer, it *rasm.MenuItem, cx, cy float32) {
 }
 
 // A11yItem reports a visible menu row to accessibility clients.
-func (n *Menu) A11yItem(i int, r *rasm.A11yNode) bool {
+func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 	items := menuItems(n)
 	if i >= len(items) {
 		return false
@@ -776,30 +777,30 @@ func (n *Menu) A11yItem(i int, r *rasm.A11yNode) bool {
 		return true // generic: not shown
 	}
 
-	r.Role = rasm.RoleMenuItem
+	r.Role = a11y.RoleMenuItem
 	if it.Checked >= 0 {
-		r.Role = rasm.RoleMenuItemCheckbox
+		r.Role = a11y.RoleMenuItemCheckbox
 	}
 
 	r.Name = it.Text
 	_, r.Description = ItemPayload(*it)
-	r.Flags = rasm.A11yClickable | rasm.A11yFocusable
+	r.Flags = a11y.Clickable | a11y.Focusable
 
 	if it.Enabled == 0 {
-		r.Flags |= rasm.A11yDisabled
+		r.Flags |= a11y.Disabled
 	}
 
 	if it.Checked >= 0 {
-		r.Flags |= rasm.A11yCheckable
+		r.Flags |= a11y.Checkable
 		if it.Checked != 0 {
-			r.Flags |= rasm.A11yChecked
+			r.Flags |= a11y.Checked
 		}
 	}
 
 	if len(it.Sub) > 0 {
-		r.Flags |= rasm.A11yPopup | rasm.A11yExpandable
+		r.Flags |= a11y.Popup | a11y.Expandable
 		if menuChildRow(n) == i {
-			r.Flags |= rasm.A11yExpanded
+			r.Flags |= a11y.Expanded
 		}
 	}
 
@@ -816,13 +817,13 @@ func (n *Menu) A11yDo(item, action int) int {
 		return 0
 	}
 
-	if action == rasm.A11yClick || action == rasm.A11yExpand {
+	if action == a11y.Click || action == a11y.Expand {
 		menuPick(n, item)
 
 		return 1
 	}
 
-	if action == rasm.A11yFocus {
+	if action == a11y.Focus {
 		n.Hot = item
 		n.reveal(item)
 		n.Invalidate()

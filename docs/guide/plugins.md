@@ -95,10 +95,10 @@ subtree traversal, so omit it to let the kernel draw children normally.
 - Values: `SetNum`, `GetNum`, `SetStr`, `GetStr`, `SetStrs`, `GetStrs`, `StepBy`,
   `Reset`, `Negate`, `Activate`.
 - Popups and menus: `PopupPick`, `ContextItems`.
-- Accessibility: `A11yItem`, `A11yDo`. Set `A11yRole` for every nondecorative
-  widget. The accessibility walker skips widgets without a role.
+- Accessibility: `a11y.Items` and `a11y.Actions` define `A11yItem` and `A11yDo`.
+  Set `A11yRole` to a role such as `a11y.RoleButton` for every nondecorative widget.
 
-See `widget.go` for the full list. The same pattern applies to `Destroy`, `View`, `SetView`,
+See `widget.go` for the kernel interfaces. The same pattern applies to `Destroy`, `View`, `SetView`,
 `AnimTarget`, `Accept`, `Detach`, `Detached`, `ForwardEvent`, `RowText`,
 and `IconsChanged`.
 
@@ -206,15 +206,18 @@ to implement optional operations.
 `rasm.Surface` defines the presentation contract. `rasm.NewHeadlessSurface`
 returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
 and `*wasm.Window`. Set `App.WindowFactory` to supply the window factory for the app and its
-child dialogs. Set `app.Opts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
-function to receive the tree and focused node ID after each rendered frame.
+child dialogs. Set `app.Opts.A11y` or `ctx.A11y.Publisher`
+to receive the tree and focused node ID after each rendered frame.
 
-Treat `rasm.A11yID` values as opaque IDs local to the process. Compare them
+`a11y` reads the tree through the `a11y.Context` and `a11y.Source` interfaces.
+`rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
+
+Treat `a11y.ID` values as opaque IDs local to the process. Compare them
 with `==` or use them as map keys. A widget keeps its ID and the ID for each
 item index when it moves between contexts.
 
 If your bridge sends numeric IDs over the wire, assign those numbers in the
-bridge. Keep a mapping in both directions instead of serializing `rasm.A11yID`.
+bridge. Keep a mapping in both directions instead of serializing `a11y.ID`.
 For an incoming action, look up the full ID and pass it to `a11y.Action`.
 
 For `a11y.SetSubtree`, set `ID.Key` to a unique, nonzero number within each
@@ -224,7 +227,7 @@ node within its subtree.
 `app` installs the default hooks unless you supply all four callbacks in
 `app.Opts.A11yHooks`. For a standalone context, call `a11y.Install(ctx)` or
 `ctx.SetA11yHooks(hooks)` before using the accessibility APIs. Each context
-keeps its first complete set of hooks.
+keeps its first complete set of hooks. Custom hooks can access the publisher through `ctx.A11yState().Publisher`.
 
 Call `rasm.NewEventKind()` once per plugin event and share the returned key
 with the sender and handler. Pass that key to `rasm.BindEvent` and return it

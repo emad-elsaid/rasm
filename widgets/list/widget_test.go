@@ -377,13 +377,13 @@ func TestViewItems(t *testing.T) {
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		require.Equal(t, uint16(rasm.RoleListBox), a11yByRole(t, nodes, uint16(rasm.RoleListBox)).Role)
+		require.Equal(t, uint16(a11y.RoleListBox), a11yByRole(t, nodes, uint16(a11y.RoleListBox)).Role)
 
 		// only the rows in view, with their row geometry
-		var rows []rasm.A11yNode
+		var rows []a11y.Node
 
 		for _, n := range nodes {
-			if n.Role == rasm.RoleListBoxOption {
+			if n.Role == a11y.RoleListBoxOption {
 				rows = append(rows, n)
 			}
 		}
@@ -392,22 +392,22 @@ func TestViewItems(t *testing.T) {
 
 		for i, name := range []string{"Alpha", "Beta"} {
 			item := a11yByName(t, nodes, name)
-			require.Equal(t, uint16(rasm.RoleListBoxOption), item.Role)
+			require.Equal(t, uint16(a11y.RoleListBoxOption), item.Role)
 			require.InDelta(t, float32(list.X), item.X, 0)
 			require.InDelta(t, float32(list.RowY(i)), item.Y, 0)
 			require.InDelta(t, float32(list.W-list.BarWidth()), item.W, 0)
 			require.InDelta(t, float32(list.RowHeight()), item.H, 0)
-			require.NotZero(t, item.Flags&rasm.A11ySelectable)
+			require.NotZero(t, item.Flags&a11y.Selectable)
 
 			if i == 1 {
-				require.NotZero(t, item.Flags&rasm.A11ySelected)
+				require.NotZero(t, item.Flags&a11y.Selected)
 			}
 		}
 
 		require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
 
 		alpha := a11yByName(t, nodes, "Alpha")
-		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yClick}))
+		require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Click}))
 		require.InDelta(t, 0.0, list.ScalarValue(), 0)
 	})
 }
@@ -487,7 +487,7 @@ func a11yRig() (*rasm.Context, *column.Column) {
 	return ctx, root
 }
 
-func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode {
+func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -498,10 +498,10 @@ func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node named %q", name)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
 
-func a11yIndexOfName(nodes []rasm.A11yNode, name string) int {
+func a11yIndexOfName(nodes []a11y.Node, name string) int {
 	for i := range nodes {
 		if nodes[i].Name == name {
 			return i
@@ -511,7 +511,7 @@ func a11yIndexOfName(nodes []rasm.A11yNode, name string) int {
 	return -1
 }
 
-func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode {
+func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -522,5 +522,5 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node with role %d", role)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }

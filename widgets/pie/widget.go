@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -143,7 +144,7 @@ func (p *Pie) RowText(i int) string {
 func (*Pie) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "pie",
-		A11yRole: rasm.RoleMenu,
+		A11yRole: a11y.RoleMenu,
 		Flags:    rasm.ClsInteractive | rasm.ClsPopup,
 		AnimTime: pieAnimationTime,
 	}

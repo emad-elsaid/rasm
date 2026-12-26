@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
@@ -49,7 +50,7 @@ func New(title string, value float64, o Opt) *Slider {
 func (*Slider) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "slider",
-		A11yRole:   rasm.RoleSlider,
+		A11yRole:   a11y.RoleSlider,
 		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:       rasm.CapTabStop | rasm.CapNoIme,
 		Cursor:     input.CursorEW,

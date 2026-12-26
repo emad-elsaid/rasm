@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -80,7 +81,7 @@ func (n *Normal) SetValueColor(c rasm.Color) {
 func (*Normal) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "normal",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorCrosshair,
 	}

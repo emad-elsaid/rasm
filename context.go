@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -38,13 +39,12 @@ type Context struct {
 	viewport      rootViewport
 	Host          Host
 	OnHostClosed  func()                                               // tells the application loop to release the closed host after dispatch
-	A11y          A11yPublisher                                        // host accessibility publisher; nil disables it
 	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
 	On            func(Event)                                          // context-level events: menu items, hotkeys
 	Tap           func(Event)                                          // sees every event before dispatch (tests, tracing)
 	handlers      atomic.Pointer[eventHandlers]
-	a11yHooks     atomic.Pointer[A11yHooks]
-	A11yState     any // reader state owned by the accessibility package
+	a11yHooks     atomic.Pointer[a11y.Hooks]
+	A11y          a11y.State
 	cleanup       []func()
 	contextInput
 	Popups     PopupStack
@@ -358,6 +358,7 @@ func (ctx *Context) Free() {
 		release()
 	}
 
+	ctx.A11y = a11y.State{}
 	ctx.keys = nil
 
 	if ctx.Playback != nil {
@@ -557,8 +558,37 @@ func (ctx *Context) DirtyRect(r image.Rectangle) {
 	ctx.add(ctx, r)
 }
 
+// A11yState returns this window's reader state.
+func (ctx *Context) A11yState() *a11y.State {
+	if ctx == nil {
+		return nil
+	}
+
+	return &ctx.A11y
+}
+
+// A11yWindow returns the window size and its header and body.
+func (ctx *Context) A11yWindow() (int, int, a11y.Source, a11y.Source) {
+	return ctx.WinW, ctx.WinH, accessible(ctx.Header()), accessible(ctx.Root)
+}
+
+// A11yFocus returns the widget with keyboard focus.
+func (ctx *Context) A11yFocus() a11y.Source {
+	return accessible(ctx.Focus)
+}
+
+// A11yPopup returns the popup at index i or nil past the end.
+func (ctx *Context) A11yPopup(i int) a11y.Source {
+	return accessible(ctx.Popups.At(i))
+}
+
+// A11yClosePopups dismisses the active popup stack for the reader.
+func (ctx *Context) A11yClosePopups() {
+	ctx.Popups.CloseAll()
+}
+
 // SetA11yHooks installs the first complete callback set for this context.
-func (ctx *Context) SetA11yHooks(hooks A11yHooks) bool {
+func (ctx *Context) SetA11yHooks(hooks a11y.Hooks) bool {
 	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
 		return false
 	}
@@ -3348,7 +3378,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
 
-	if hooks := ctx.a11yHooks.Load(); ctx.A11y != nil && hooks != nil {
+	if hooks := ctx.a11yHooks.Load(); ctx.A11y.Publisher != nil && hooks != nil {
 		hooks.Publish(ctx, "")
 	}
 

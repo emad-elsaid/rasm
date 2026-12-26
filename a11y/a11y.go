@@ -4,42 +4,48 @@ package a11y
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"slices"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/text"
 )
 
-func peek(ctx *rasm.Context) *a11yCtx {
+func state(ctx Context) *State {
 	if ctx == nil {
 		return nil
 	}
 
-	a, _ := ctx.A11yState.(*a11yCtx)
+	return ctx.A11yState()
+}
 
-	return a
+func peek(ctx Context) *a11yCtx {
+	if s := state(ctx); s != nil {
+		return s.reader
+	}
+
+	return nil
 }
 
 // a11ySrc identifies the widget or host entry behind a tree node.
 type a11ySrc struct {
-	node *rasm.Base // the toolkit node, or the node holding the host's subtree
+	node Source // the toolkit node, or the node holding the host's subtree
 	item int
 }
 
 // a11yCtx tracks a context's accessibility tree and reader state.
 type a11yCtx struct {
-	rootID  rasm.A11yID
-	nodes   []rasm.A11yNode // the last tree, its root first
+	rootID  ID
+	nodes   []Node // the last tree, its root first
 	src     []a11ySrc
 	mapn    []int // while subtrees are added: their node index -> tree index
 	title   string
-	focus   *rasm.Base  // a Rasm node a reader focused
-	focusID rasm.A11yID // the tree's focus
-	read    bool        // a reader asked: hosts keep their subtrees
-	off     bool        // the host turned the reader off
+	focus   Source // a Rasm node a reader focused
+	focusID ID     // the tree's focus
+	read    bool   // a reader asked: hosts keep their subtrees
+	off     bool   // the host turned the reader off
 }
 
 // Supported always reports tree support, regardless of the host's accessibility bridge.
@@ -48,20 +54,20 @@ func Supported() bool {
 }
 
 // Wanted reports whether a reader has requested the node's context tree.
-func Wanted(node *rasm.Base) bool {
-	if node == nil {
+func Wanted(node Source) bool {
+	if sourceLinks(node) == nil {
 		return false
 	}
 
-	ctx := node.Ctx()
+	ctx := node.A11yContext()
 	a := peek(ctx)
 
 	return a != nil && a.read && !a.off
 }
 
 // SetWanted notifies the root with EvA11yTree on attachment or disables Tree on detachment.
-func SetWanted(ctx *rasm.Context, wanted bool) {
-	if ctx == nil {
+func SetWanted(ctx Context, wanted bool) {
+	if state(ctx) == nil {
 		return
 	}
 
@@ -78,8 +84,8 @@ func SetWanted(ctx *rasm.Context, wanted bool) {
 }
 
 // SetTitle sets the root name used when Tree receives an empty title.
-func SetTitle(ctx *rasm.Context, title string) {
-	if ctx == nil {
+func SetTitle(ctx Context, title string) {
+	if state(ctx) == nil {
 		return
 	}
 
@@ -89,28 +95,27 @@ func SetTitle(ctx *rasm.Context, title string) {
 }
 
 // Publish builds the tree and sends it to the context's bridge, if any.
-func Publish(ctx *rasm.Context, title string) {
-	if ctx == nil || ctx.A11y == nil {
+func Publish(ctx Context, title string) {
+	s := state(ctx)
+	if s == nil || s.Publisher == nil {
 		return
 	}
 
 	nodes, focus := Tree(ctx, title)
-	if len(nodes) == 0 {
-		return
+	if len(nodes) > 0 && s.Publisher != nil {
+		s.Publisher(nodes, focus)
 	}
-
-	ctx.A11y(nodes, focus)
 }
 
 // Tree returns root-first nodes valid until the next call and the focused ID, or nil and zero when disabled.
-func Tree(ctx *rasm.Context, title string) (nodes []rasm.A11yNode, focus rasm.A11yID) {
-	if ctx == nil {
-		return nil, rasm.A11yID{}
+func Tree(ctx Context, title string) (nodes []Node, focus ID) {
+	if state(ctx) == nil {
+		return nil, ID{}
 	}
 
 	a := a11yState(ctx)
 	if a.off {
-		return nil, rasm.A11yID{}
+		return nil, ID{}
 	}
 
 	a11yRead(a, ctx)
@@ -120,42 +125,46 @@ func Tree(ctx *rasm.Context, title string) (nodes []rasm.A11yNode, focus rasm.A1
 }
 
 // SetSubtree copies nodes to replace the widget's children in the tree; nil restores them.
-func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
-	node := rasm.BaseOf(widget)
-	if node == nil || !a11yValidate(nodes) {
+func SetSubtree(node Source, nodes []Node) bool {
+	links := sourceLinks(node)
+	if links == nil || !a11yValidate(nodes) {
 		return false
 	}
 
-	seen := make(map[*rasm.Base]bool)
+	sub := slices.Clone(nodes)
+	seen := make(map[*Links]bool)
 
-	for i := range nodes {
-		w := nodes[i].Widget
-		if w == nil {
+	for i := range sub {
+		w := sub[i].Widget
+		child := sourceLinks(w)
+
+		if child == nil {
+			sub[i].Widget = nil
+
 			continue
 		}
 
-		heldElsewhere := w.Accessibility.Holder != nil && w.Accessibility.Holder != node
-		if seen[w] || heldElsewhere || a11yAround(w, node) || a11yTop(w) != a11yTop(node) {
+		heldElsewhere := child.Holder != nil && child.Holder.A11yLinks() != links
+		if seen[child] || heldElsewhere || within(node, w) || a11yTop(w) != a11yTop(node) {
 			return false
 		}
 
-		seen[w] = true
+		seen[child] = true
 	}
 
-	node.Accessibility.Clear()
+	links.Clear()
 
-	if len(nodes) > 0 {
-		sub := slices.Clone(nodes)
+	if len(sub) > 0 {
 		for i := range sub {
 			if w := sub[i].Widget; w != nil {
-				w.Accessibility.Holder = node
+				w.A11yLinks().Holder = node
 			}
 		}
 
-		node.Accessibility.Nodes = sub
+		links.Nodes = sub
 	}
 
-	ctx := node.Ctx()
+	ctx := node.A11yContext()
 	if a := peek(ctx); a != nil {
 		ctx.Request()
 	}
@@ -164,8 +173,8 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 }
 
 // Action reports whether the target handled the reader's request.
-func Action(ctx *rasm.Context, req *rasm.A11yRequest) bool {
-	if ctx == nil || req == nil || req.Action < 0 || req.Action >= rasm.A11yActionCount {
+func Action(ctx Context, req *Request) bool {
+	if state(ctx) == nil || req == nil || req.Action < 0 || req.Action >= ActionCount {
 		return false
 	}
 
@@ -181,7 +190,7 @@ func Action(ctx *rasm.Context, req *rasm.A11yRequest) bool {
 		return false
 	}
 
-	if a.nodes[i].Flags&rasm.A11yDisabled != 0 && req.Action != rasm.A11yFocus {
+	if a.nodes[i].Flags&Disabled != 0 && req.Action != Focus {
 		return false
 	}
 
@@ -192,8 +201,8 @@ func Action(ctx *rasm.Context, req *rasm.A11yRequest) bool {
 		// the host's node: the host does it
 		q := *req
 
-		q.ID = rasm.A11yID{Key: req.ID.Key}
-		rasm.Emit(src.node, rasm.EvA11yAction, &q, float64(req.Action), 0)
+		q.ID = ID{Key: req.ID.Key}
+		src.node.A11yRequest(&q)
 
 		done = true
 	} else if src.node != nil {
@@ -209,28 +218,26 @@ func Action(ctx *rasm.Context, req *rasm.A11yRequest) bool {
 
 // -- building ---------------------------------------------------------
 
-func a11yState(ctx *rasm.Context) *a11yCtx {
-	a := peek(ctx)
-	if a == nil {
-		a = &a11yCtx{rootID: rasm.NewA11yID()}
-		ctx.A11yState = a
-		ctx.OnFree(func() { ctx.A11yState = nil })
+func a11yState(ctx Context) *a11yCtx {
+	s := ctx.A11yState()
+	if s.reader == nil {
+		s.reader = &a11yCtx{rootID: ID{token: new(byte)}}
 	}
 
-	return a
+	return s.reader
 }
 
-func a11yRead(a *a11yCtx, ctx *rasm.Context) {
+func a11yRead(a *a11yCtx, ctx Context) {
 	if !a.read {
 		a.read = true
 
-		if ctx.Root != nil {
-			rasm.Emit(ctx.Root, rasm.EvA11yTree, nil, 0, 0)
+		if _, _, _, root := ctx.A11yWindow(); root != nil {
+			root.A11yRequest(nil)
 		}
 	}
 }
 
-func a11yPush(a *a11yCtx, node *rasm.A11yNode, src a11ySrc) int {
+func a11yPush(a *a11yCtx, node *Node, src a11ySrc) int {
 	a.nodes = append(a.nodes, *node)
 	a.src = append(a.src, src)
 
@@ -238,28 +245,29 @@ func a11yPush(a *a11yCtx, node *rasm.A11yNode, src a11ySrc) int {
 }
 
 func a11yTextRole(role int) bool {
-	return role == rasm.RoleTextInput || role == rasm.RoleMultilineTextInput ||
-		role == rasm.RoleSearchInput || role == rasm.RolePasswordInput
+	return role == RoleTextInput || role == RoleMultilineTextInput ||
+		role == RoleSearchInput || role == RolePasswordInput
 }
 
 func a11yNumericRole(role int) bool {
-	return role == rasm.RoleSpinButton || role == rasm.RoleSlider || role == rasm.RoleProgress ||
-		role == rasm.RoleMeter || role == rasm.RoleScrollBar
+	return role == RoleSpinButton || role == RoleSlider || role == RoleProgress ||
+		role == RoleMeter || role == RoleScrollBar
 }
 
-// opensPopup: dropdowns, menu buttons, popovers.
-func a11yOpensPopup(n *rasm.Base) bool {
-	return n.Has(rasm.CapPopupOwner)
-}
-
-func a11yOwnsPopup(ctx *rasm.Context, n *rasm.Base) bool {
-	if ctx == nil {
-		return false
+func sources(at func(int) Source) iter.Seq[Source] {
+	return func(yield func(Source) bool) {
+		for i := 0; ; i++ {
+			n := at(i)
+			if n == nil || !yield(n) {
+				return
+			}
+		}
 	}
+}
 
-	for index := range ctx.Popups.Len() {
-		p := ctx.Popups.At(index)
-		if p.Parent == n {
+func a11yOwnsPopup(ctx Context, n Source) bool {
+	for p := range sources(ctx.A11yPopup) {
+		if parent := p.A11yParent(); parent != nil && parent.A11yLinks() == n.A11yLinks() {
 			return true
 		}
 	}
@@ -268,21 +276,22 @@ func a11yOwnsPopup(ctx *rasm.Context, n *rasm.Base) bool {
 }
 
 // a11yDescribe describes a widget to a screen reader.
-func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
-	role := n.Meta.A11yRole
+func a11yDescribe(ctx Context, n Source, r *Node) {
+	info := n.A11yInfo()
+	role := info.Role
 
-	r.ID = n.Accessibility.ID(-1)
+	r.ID = n.A11yLinks().ID(-1)
 	r.Role = uint16(min(max(role, 0), math.MaxUint16))
 	r.Min, r.Max = math.NaN(), math.NaN()
-	r.X, r.Y, r.W, r.H = float32(n.X), float32(n.Y), float32(n.W), float32(n.H)
+	r.X, r.Y, r.W, r.H = float32(info.X), float32(info.Y), float32(info.W), float32(info.H)
 
 	var label, text string
 
-	if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
+	if c, ok := n.A11yControl().(interface{ LabelValue() string }); ok {
 		label = c.LabelValue()
 	}
 
-	if c, ok := n.Widget.(interface{ DisplayText() string }); ok {
+	if c, ok := n.A11yControl().(interface{ DisplayText() string }); ok {
 		text = c.DisplayText()
 	}
 
@@ -293,7 +302,7 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 		r.Value = a11yValue(n, role)
 	}
 
-	if d, ok := n.Widget.(interface{ AccessibleDescription() string }); ok {
+	if d, ok := n.A11yControl().(interface{ AccessibleDescription() string }); ok {
 		if r.Name == "" {
 			r.Name = d.AccessibleDescription()
 		} else {
@@ -305,16 +314,16 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 		setNumericState(r, n, role)
 	}
 
-	r.Flags |= a11yStates(ctx, n, role)
+	r.Flags |= a11yStates(ctx, n, info)
 }
 
-func setTextState(r *rasm.A11yNode, n *rasm.Base, label, content string) {
-	r.Flags |= rasm.A11yEditable
+func setTextState(r *Node, n Source, label, content string) {
+	r.Flags |= Editable
 
 	r.Name = label
 	r.Value = a11yText(n, content)
 
-	if field, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+	if field, ok := n.A11yControl().(interface{ InputStyle() (string, rune) }); ok {
 		placeholder, mask := field.InputStyle()
 
 		r.Name = cmp.Or(label, placeholder)
@@ -325,8 +334,8 @@ func setTextState(r *rasm.A11yNode, n *rasm.Base, label, content string) {
 	}
 }
 
-func setNumericState(r *rasm.A11yNode, n *rasm.Base, role int) {
-	value, ok := n.Widget.(interface {
+func setNumericState(r *Node, n Source, role int) {
+	value, ok := n.A11yControl().(interface {
 		ScalarValue() float64
 		Bounds() (float64, float64, float64, bool, bool)
 	})
@@ -334,12 +343,12 @@ func setNumericState(r *rasm.A11yNode, n *rasm.Base, role int) {
 		return
 	}
 
-	r.Flags |= rasm.A11yNumeric
+	r.Flags |= Numeric
 
 	r.Num = value.ScalarValue()
 
 	lo, hi, step, hasMin, hasMax := value.Bounds()
-	ranged := role != rasm.RoleSpinButton
+	ranged := role != RoleSpinButton
 
 	if ranged || hasMin {
 		r.Min = lo
@@ -354,20 +363,20 @@ func setNumericState(r *rasm.A11yNode, n *rasm.Base, role int) {
 	}
 
 	r.Step = step
-	if role == rasm.RoleProgress || role == rasm.RoleMeter {
-		r.Flags |= rasm.A11yReadonly
+	if role == RoleProgress || role == RoleMeter {
+		r.Flags |= Readonly
 	}
 }
 
-func a11yText(n *rasm.Base, content string) string {
-	if editor, ok := n.Widget.(interface{ ActiveEdit() *text.Editor }); ok {
+func a11yText(n Source, content string) string {
+	if editor, ok := n.A11yControl().(interface{ ActiveEdit() *text.Editor }); ok {
 		if edit := editor.ActiveEdit(); edit != nil {
 			return edit.Text
 		}
 	}
 
-	if n.Meta.Has(rasm.CapMultilineInput) {
-		if getter, ok := n.Widget.(interface{ TextValue() string }); ok {
+	if n.A11yInfo().Multiline {
+		if getter, ok := n.A11yControl().(interface{ TextValue() string }); ok {
 			return getter.TextValue()
 		}
 
@@ -377,16 +386,17 @@ func a11yText(n *rasm.Base, content string) string {
 	return content
 }
 
-func a11yValue(n *rasm.Base, role int) string {
-	if role == rasm.RoleSpinButton || role == rasm.RoleSlider {
-		if getter, ok := n.Widget.(interface{ Display() string }); ok {
+func a11yValue(n Source, role int) string {
+	if role == RoleSpinButton || role == RoleSlider {
+		if getter, ok := n.A11yControl().(interface{ Display() string }); ok {
 			return getter.Display()
 		}
 
 		return ""
 	}
 
-	if provider, ok := n.Widget.(rasm.TextProvider); ok && (role == rasm.RoleComboBox || role == rasm.RoleColorWell) {
+	if provider, ok := n.A11yControl().(interface{ ToText() (string, bool) }); ok &&
+		(role == RoleComboBox || role == RoleColorWell) {
 		if s, ok := provider.ToText(); ok {
 			return s
 		}
@@ -395,63 +405,65 @@ func a11yValue(n *rasm.Base, role int) string {
 	return ""
 }
 
-func a11yStates(ctx *rasm.Context, n *rasm.Base, role int) uint32 {
+func a11yStates(ctx Context, n Source, info Info) uint32 {
+	role := info.Role
+
 	var flags uint32
 
 	if !n.Enabled() {
-		flags |= rasm.A11yDisabled
+		flags |= Disabled
 	}
 
-	if n.Meta.Flags&rasm.ClsInteractive != 0 {
-		flags |= rasm.A11yFocusable | rasm.A11yClickable
+	if info.Interactive {
+		flags |= Focusable | Clickable
 	}
 
-	if n.Meta.Flags&rasm.ClsValue != 0 {
-		flags |= rasm.A11yContextMenu
+	if info.Value {
+		flags |= ContextMenu
 	}
 
 	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
-	toggle := role == rasm.RoleButton && n.Meta.Flags&rasm.ClsValue != 0
-	if role == rasm.RoleCheckbox || role == rasm.RoleRadio || role == rasm.RoleSwitch || toggle {
-		flags |= rasm.A11yCheckable
-		if s, ok := n.Widget.(interface{ ScalarValue() float64 }); ok && s.ScalarValue() != 0 {
-			flags |= rasm.A11yChecked
+	toggle := role == RoleButton && info.Value
+	if role == RoleCheckbox || role == RoleRadio || role == RoleSwitch || toggle {
+		flags |= Checkable
+		if s, ok := n.A11yControl().(interface{ ScalarValue() float64 }); ok && s.ScalarValue() != 0 {
+			flags |= Checked
 		}
 	}
 
-	if a11yOpensPopup(n) {
-		flags |= rasm.A11yPopup | rasm.A11yExpandable
+	if info.Popup {
+		flags |= Popup | Expandable
 		if a11yOwnsPopup(ctx, n) {
-			flags |= rasm.A11yExpanded
+			flags |= Expanded
 		}
 	}
 
-	if n.Meta.Flags&rasm.ClsCollapsible != 0 {
-		flags |= rasm.A11yExpandable
-		if d, ok := n.Widget.(interface{ IsCollapsed() bool }); !ok || !d.IsCollapsed() {
-			flags |= rasm.A11yExpanded
+	if info.Collapsible {
+		flags |= Expandable
+		if d, ok := n.A11yControl().(interface{ IsCollapsed() bool }); !ok || !d.IsCollapsed() {
+			flags |= Expanded
 		}
 	}
 
-	if button, ok := n.Widget.(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
-		flags |= rasm.A11yDefault
+	if button, ok := n.A11yControl().(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
+		flags |= Default
 	}
 
-	if list, ok := n.Widget.(interface{ SelectionMode() int }); ok && role == rasm.RoleListBox &&
+	if list, ok := n.A11yControl().(interface{ SelectionMode() int }); ok && role == RoleListBox &&
 		list.SelectionMode() != 0 {
-		flags |= rasm.A11yMultiselectable
+		flags |= Multiselectable
 	}
 
-	if ctx.Focus == n {
-		flags |= rasm.A11yFocusable | rasm.A11yFocused
+	if focus := ctx.A11yFocus(); focus != nil && focus.A11yLinks() == n.A11yLinks() {
+		flags |= Focusable | Focused
 	}
 
 	return flags
 }
 
 // a11yAddKit appends the widget, its items and its children under parent.
-func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name string, named bool) int {
-	var r rasm.A11yNode
+func a11yAddKit(a *a11yCtx, ctx Context, n Source, parent int, name string, named bool) int {
+	var r Node
 
 	a11yDescribe(ctx, n, &r)
 
@@ -463,9 +475,9 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
 
-	items, hasItems := n.Widget.(rasm.AccessibleItems)
+	items, hasItems := n.A11yControl().(Items)
 	for i := 0; hasItems; i++ {
-		var it rasm.A11yNode
+		var it Node
 
 		it.Min, it.Max = math.NaN(), math.NaN()
 
@@ -473,21 +485,21 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 			break
 		}
 
-		if it.Role == rasm.RoleGeneric { // separators and the like
+		if it.Role == RoleGeneric { // separators and the like
 			continue
 		}
 
-		it.ID = n.Accessibility.ID(i)
+		it.ID = n.A11yLinks().ID(i)
 		it.Parent = parentIndex(at)
 
 		if !n.Enabled() {
-			it.Flags |= rasm.A11yDisabled
+			it.Flags |= Disabled
 		}
 
 		a11yPush(a, &it, a11ySrc{node: n, item: i})
 	}
 
-	for _, k := range n.Kids {
+	for k := range sources(n.A11yChild) {
 		a11yWalk(a, ctx, k, at)
 	}
 
@@ -495,8 +507,8 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 }
 
 // a11yAddSubtree appends the holder's visible subtree under parent.
-func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int) {
-	sub := holder.Accessibility.Nodes
+func a11yAddSubtree(a *a11yCtx, ctx Context, holder Source, parent int) {
+	sub := holder.A11yLinks().Nodes
 	// a widget in it may hold a subtree too: each takes its own part of map
 	base := len(a.mapn)
 	need := base + len(sub)
@@ -521,15 +533,15 @@ func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int
 		case h.Widget != nil:
 			// the toolkit widget, named as the host names it (an HTML <label>)
 			at = a11yAddKit(a, ctx, h.Widget, up, h.Name, h.Name != "")
-			if h.Flags&rasm.A11yFocused != 0 {
-				a.nodes[at].Flags |= rasm.A11yFocusable | rasm.A11yFocused
+			if h.Flags&Focused != 0 {
+				a.nodes[at].Flags |= Focusable | Focused
 			}
-		case h.Role == rasm.RoleGeneric && h.Name == "" && h.Flags&^rasm.A11yClips == 0:
+		case h.Role == RoleGeneric && h.Name == "" && h.Flags&^Clips == 0:
 			at = up // a plain container: looked through
 		default:
 			r := *h // its strings copied: the host may replace the subtree
 
-			r.ID = holder.Accessibility.ID(-1)
+			r.ID = holder.A11yLinks().ID(-1)
 			r.ID.Key = h.ID.Key
 			r.Parent = parentIndex(up)
 			at = a11yPush(a, &r, a11ySrc{node: holder, item: -1})
@@ -541,19 +553,20 @@ func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int
 	a.mapn = a.mapn[:base]
 }
 
-func a11yWalk(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int) {
-	if !n.Visible() || n.Accessibility.Holder != nil {
+func a11yWalk(a *a11yCtx, ctx Context, n Source, parent int) {
+	links := n.A11yLinks()
+	if !n.Visible() || links.Holder != nil {
 		return // hidden, or shown in its holder's subtree
 	}
 
-	if n.Accessibility.Nodes != nil {
+	if links.Nodes != nil {
 		a11yAddSubtree(a, ctx, n, parent)
 
 		return
 	}
 
-	if n.Meta.A11yRole == rasm.RoleGeneric {
-		for _, k := range n.Kids {
+	if n.A11yInfo().Role == RoleGeneric {
+		for k := range sources(n.A11yChild) {
 			a11yWalk(a, ctx, k, parent)
 		}
 
@@ -563,7 +576,7 @@ func a11yWalk(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int) {
 	a11yAddKit(a, ctx, n, parent, "", false)
 }
 
-func a11yFind(a *a11yCtx, id rasm.A11yID) int {
+func a11yFind(a *a11yCtx, id ID) int {
 	for i := range a.nodes {
 		if a.nodes[i].ID == id {
 			return i
@@ -574,49 +587,49 @@ func a11yFind(a *a11yCtx, id rasm.A11yID) int {
 }
 
 // Focus priority: menu row, active edit, host focus, reader focus, then window.
-func a11yFocusOf(a *a11yCtx, ctx *rasm.Context) rasm.A11yID {
-	if ctx.Popups.Len() > 0 {
-		top := ctx.Popups.At(ctx.Popups.Len() - 1)
-		h, ok := top.Widget.(interface{ HoveredIndex() int })
+func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
+	if top != nil {
+		h, ok := top.A11yControl().(interface{ HoveredIndex() int })
 
 		if !ok {
-			return top.Accessibility.ID(-1)
+			return top.A11yLinks().ID(-1)
 		}
 
 		hot := h.HoveredIndex()
 		for i, src := range a.src {
-			if hot >= 0 && src.node == top && src.item == hot {
+			if hot >= 0 && src.node != nil && src.node.A11yLinks() == top.A11yLinks() && src.item == hot {
 				return a.nodes[i].ID
 			}
 		}
 
-		return top.Accessibility.ID(-1)
+		return top.A11yLinks().ID(-1)
 	}
 
-	if ctx.Focus != nil {
-		return ctx.Focus.Accessibility.ID(-1)
+	if focus != nil {
+		return focus.A11yLinks().ID(-1)
 	}
 
 	for i := range a.nodes {
-		if a.nodes[i].Flags&rasm.A11yFocused != 0 {
+		if a.nodes[i].Flags&Focused != 0 {
 			return a.nodes[i].ID
 		}
 	}
 
-	if a.focus != nil && a11yFind(a, a.focus.Accessibility.ID(-1)) >= 0 {
-		return a.focus.Accessibility.ID(-1)
+	if a.focus != nil && a11yFind(a, a.focus.A11yLinks().ID(-1)) >= 0 {
+		return a.focus.A11yLinks().ID(-1)
 	}
 
 	return a.rootID
 }
 
-func a11yBuild(a *a11yCtx, ctx *rasm.Context, title string) {
+func a11yBuild(a *a11yCtx, ctx Context, title string) {
 	a.nodes = a.nodes[:0]
 	a.src = a.src[:0]
 
-	root := rasm.A11yNode{
-		ID: a.rootID, Parent: -1, Role: rasm.RoleWindow,
-		W: float32(ctx.WinW), H: float32(ctx.WinH),
+	width, height, header, body := ctx.A11yWindow()
+	root := Node{
+		ID: a.rootID, Parent: -1, Role: RoleWindow,
+		W: float32(width), H: float32(height),
 	}
 
 	root.Min, root.Max = math.NaN(), math.NaN()
@@ -630,31 +643,34 @@ func a11yBuild(a *a11yCtx, ctx *rasm.Context, title string) {
 	a11yPush(a, &root, a11ySrc{item: -1})
 
 	a.mapn = a.mapn[:0]
-	if header := ctx.Header(); header != nil {
+	if header != nil {
 		a11yWalk(a, ctx, header, 0)
 	}
 
-	if ctx.Root != nil {
-		a11yWalk(a, ctx, ctx.Root, 0)
+	if body != nil {
+		a11yWalk(a, ctx, body, 0)
 	}
 
-	for index := range ctx.Popups.Len() {
-		p := ctx.Popups.At(index)
-		a11yWalk(a, ctx, p, 0)
+	var top Source
+
+	for popup := range sources(ctx.A11yPopup) {
+		a11yWalk(a, ctx, popup, 0)
+
+		top = popup
 	}
 
-	a.focusID = a11yFocusOf(a, ctx)
+	a.focusID = a11yFocusOf(a, top, ctx.A11yFocus())
 }
 
 // -- requests ---------------------------------------------------------
 
 // Item -1 targets the widget itself.
-func a11yNodeDo(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, item int, q *rasm.A11yRequest) bool {
-	if !n.Enabled() && q.Action != rasm.A11yFocus {
+func a11yNodeDo(a *a11yCtx, ctx Context, n Source, item int, q *Request) bool {
+	if !n.Enabled() && q.Action != Focus {
 		return false
 	}
 
-	if actions, ok := n.Widget.(rasm.AccessibleActions); ok && actions.A11yDo(item, q.Action) != 0 {
+	if actions, ok := n.A11yControl().(Actions); ok && actions.A11yDo(item, q.Action) != 0 {
 		return true
 	}
 
@@ -662,39 +678,40 @@ func a11yNodeDo(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, item int, q *rasm.A
 		return false
 	}
 
-	cx, cy := n.X+n.W/2, n.Y+n.H/2
-	role := n.Meta.A11yRole
+	info := n.A11yInfo()
+	cx, cy := info.X+info.W/2, info.Y+info.H/2
+	role := info.Role
 
 	switch q.Action {
-	case rasm.A11yExpand:
-		if a11yOpensPopup(n) && a11yOwnsPopup(ctx, n) {
+	case Expand:
+		if info.Popup && a11yOwnsPopup(ctx, n) {
 			return true
 		}
 
 		fallthrough // opening is its default action
-	case rasm.A11yClick:
-		return a11yActivate(ctx, n, cx, cy)
-	case rasm.A11yCollapse:
+	case Click:
+		return a11yActivate(ctx, n, info, cx, cy)
+	case Collapse:
 		if a11yOwnsPopup(ctx, n) {
-			ctx.Popups.CloseAll()
+			ctx.A11yClosePopups()
 
 			return true
 		}
 
 		return false
-	case rasm.A11yFocus:
+	case Focus:
 		a.focus = n
-		if a11yTextRole(role) || role == rasm.RoleSpinButton {
-			ctx.FocusNode(n)
+		if a11yTextRole(role) || role == RoleSpinButton {
+			n.A11yFocus()
 		}
 
 		return true
-	case rasm.A11ySetValue:
+	case SetValue:
 		return a11ySetValue(ctx, n, q)
-	case rasm.A11yIncrement, rasm.A11yDecrement:
-		if stepper, ok := n.Widget.(rasm.Stepper); ok {
+	case Increment, Decrement:
+		if stepper, ok := n.A11yControl().(interface{ StepBy(int) }); ok {
 			dir := 1
-			if q.Action == rasm.A11yDecrement {
+			if q.Action == Decrement {
 				dir = -1
 			}
 
@@ -704,21 +721,21 @@ func a11yNodeDo(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, item int, q *rasm.A
 		}
 
 		return false
-	case rasm.A11yContextMenuShow:
+	case ContextMenuShow:
 		return ctx.ContextMenu(cx, cy, 0) != 0
 	}
 
 	return false
 }
 
-func a11yActivate(ctx *rasm.Context, n *rasm.Base, cx, cy int) bool {
+func a11yActivate(ctx Context, n Source, info Info, cx, cy int) bool {
 	// what Return does to it, as for a keyboard user; else a click on its middle
-	e := input.Event{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
-	if rasm.NodeKey(n, &e) {
+	e := input.Event{X: cx, Y: cy, Lx: cx - info.X, Ly: cy - info.Y, Text: "", Keysym: "Return", Inside: true}
+	if n.A11yKey(&e) {
 		return true
 	}
 
-	if n.Meta.Flags&rasm.ClsInteractive != 0 {
+	if info.Interactive {
 		ctx.Press(cx, cy, 0)
 		ctx.Release(cx, cy, 0)
 
@@ -728,27 +745,27 @@ func a11yActivate(ctx *rasm.Context, n *rasm.Base, cx, cy int) bool {
 	return false
 }
 
-func a11ySetValue(ctx *rasm.Context, n *rasm.Base, q *rasm.A11yRequest) bool {
-	if ctx.Focus == n {
+func a11ySetValue(ctx Context, n Source, q *Request) bool {
+	if focus := ctx.A11yFocus(); focus != nil && focus.A11yLinks() == n.A11yLinks() {
 		ctx.EndEdit(false) // the value is the reader's, not what was being typed
 	}
 
 	if q.Text != nil {
-		if setter, ok := n.Widget.(interface{ SetTextValue(string) }); n.Meta.Has(rasm.CapMultilineInput) && ok {
+		if setter, ok := n.A11yControl().(interface{ SetTextValue(string) }); n.A11yInfo().Multiline && ok {
 			setter.SetTextValue(*q.Text)
 
 			return true
 		}
 
-		if parser, ok := n.Widget.(rasm.TextParser); ok {
+		if parser, ok := n.A11yControl().(interface{ FromText(string) bool }); ok {
 			return parser.FromText(*q.Text)
 		}
 
 		return false
 	}
 
-	value, ok := n.Widget.(interface{ SetValue(float64) })
-	if ok && n.Meta.Flags&rasm.ClsValue != 0 && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
+	value, ok := n.A11yControl().(interface{ SetValue(float64) })
+	if ok && n.A11yInfo().Value && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
 		value.SetValue(q.Num)
 
 		return true
@@ -760,7 +777,7 @@ func a11ySetValue(ctx *rasm.Context, n *rasm.Base, q *rasm.A11yRequest) bool {
 // -- subtree validation -----------------------------------------------
 
 // Validate IDs, parents, roles, flags and UTF-8 here; SetSubtree checks widgets against the tree.
-func a11yValidate(nodes []rasm.A11yNode) bool {
+func a11yValidate(nodes []Node) bool {
 	ids := make(map[uint64]struct{}, len(nodes))
 	for i := range nodes {
 		key := nodes[i].ID.Key
@@ -780,7 +797,7 @@ func a11yValidate(nodes []rasm.A11yNode) bool {
 			return false
 		}
 
-		if int(nodes[i].Role) >= rasm.RoleCount {
+		if int(nodes[i].Role) >= RoleCount {
 			return false
 		}
 
@@ -802,21 +819,32 @@ func a11yLacks(f, state, ability uint32) bool {
 }
 
 func a11yFlagsValid(f uint32) bool {
-	if f&^uint32(rasm.A11yFlagsAll) != 0 {
+	if f&^uint32(FlagsAll) != 0 {
 		return false
 	}
 
-	return !a11yLacks(f, rasm.A11yChecked|rasm.A11yMixed, rasm.A11yCheckable) &&
-		f&(rasm.A11yChecked|rasm.A11yMixed) != rasm.A11yChecked|rasm.A11yMixed &&
-		!a11yLacks(f, rasm.A11yExpanded, rasm.A11yExpandable) &&
-		!a11yLacks(f, rasm.A11ySelected, rasm.A11ySelectable) &&
-		!a11yLacks(f, rasm.A11yFocused, rasm.A11yFocusable) &&
-		f&(rasm.A11yLivePolite|rasm.A11yLiveAssertive) != rasm.A11yLivePolite|rasm.A11yLiveAssertive
+	return !a11yLacks(f, Checked|Mixed, Checkable) &&
+		f&(Checked|Mixed) != Checked|Mixed &&
+		!a11yLacks(f, Expanded, Expandable) &&
+		!a11yLacks(f, Selected, Selectable) &&
+		!a11yLacks(f, Focused, Focusable) &&
+		f&(LivePolite|LiveAssertive) != LivePolite|LiveAssertive
 }
 
-func a11yAround(w, holder *rasm.Base) bool {
-	for p := holder; p != nil; p = p.Parent {
-		if p == w {
+func sourceLinks(n Source) *Links {
+	if n == nil {
+		return nil
+	}
+
+	// A typed nil can panic in an embedded method wrapper.
+	defer func() { _ = recover() }()
+
+	return n.A11yLinks()
+}
+
+func within(n, root Source) bool {
+	for ; n != nil; n = n.A11yParent() {
+		if n.A11yLinks() == root.A11yLinks() {
 			return true
 		}
 	}
@@ -824,51 +852,62 @@ func a11yAround(w, holder *rasm.Base) bool {
 	return false
 }
 
-func a11yTop(n *rasm.Base) *rasm.Base {
-	for n.Parent != nil {
-		n = n.Parent
-	}
+func a11yTop(n Source) *Links {
+	for {
+		p := n.A11yParent()
+		if p == nil {
+			return n.A11yLinks()
+		}
 
-	return n
+		n = p
+	}
 }
 
-// -- rasm internals ----------------------------------------------------
-
-func a11yCtxFree(ctx *rasm.Context) {
+func a11yCtxFree(ctx Context) {
 	// holders and widgets must not keep a stale holder after the context goes,
 	// even when the reader never built its tree
-	var walk func(*rasm.Base)
+	var walk func(Source)
 
-	walk = func(n *rasm.Base) {
+	walk = func(n Source) {
 		if n == nil {
 			return
 		}
 
-		n.Accessibility.Release()
+		release(n)
 
-		for _, k := range n.Kids {
+		for k := range sources(n.A11yChild) {
 			walk(k)
 		}
 	}
-	walk(ctx.Root)
-	walk(ctx.Header())
+
+	_, _, header, body := ctx.A11yWindow()
+	walk(body)
+	walk(header)
 }
 
-func a11yForget(ctx *rasm.Context, subtree *rasm.Base) {
+func release(n Source) {
+	n.A11yLinks().Release()
+}
+
+func a11yForget(ctx Context, subtree Source) {
 	a := peek(ctx)
 	if a == nil {
 		return
 	}
 
-	if a.focus != nil && a.focus.IsWithin(subtree) {
+	if a.focus != nil && within(a.focus, subtree) {
 		a.focus = nil
 	}
 }
 
 // Install reports whether it installed the standard hooks on ctx.
-func Install(ctx *rasm.Context) bool {
-	return ctx.SetA11yHooks(rasm.A11yHooks{
-		NodeFree: func(n *rasm.Base) { n.Accessibility.Release() },
+func Install(ctx Context) bool {
+	if state(ctx) == nil {
+		return false
+	}
+
+	return ctx.SetA11yHooks(Hooks{
+		NodeFree: release,
 		CtxFree:  a11yCtxFree,
 		Forget:   a11yForget,
 		Publish:  Publish,

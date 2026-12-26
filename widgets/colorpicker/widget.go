@@ -5,6 +5,7 @@ package colorpicker
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
@@ -73,7 +74,7 @@ func New(swatch Source) *ColorPicker {
 func (*ColorPicker) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "colorpicker",
-		A11yRole: rasm.RoleDialog,
+		A11yRole: a11y.RoleDialog,
 		Flags:    rasm.ClsInteractive | rasm.ClsPopup | rasm.ClsDrags,
 	}
 }

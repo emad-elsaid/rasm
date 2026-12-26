@@ -215,16 +215,6 @@ type DetachObserver interface {
 	Detached(child *Base)
 }
 
-// AccessibleItems fills in accessibility data for individual items within a widget.
-type AccessibleItems interface {
-	A11yItem(i int, r *A11yNode) bool
-}
-
-// AccessibleActions performs accessibility actions on widget items.
-type AccessibleActions interface {
-	A11yDo(item, action int) int
-}
-
 // EventForwarder identifies another node that can handle the widget's events.
 type EventForwarder interface {
 	ForwardEvent(EventKind) *Base

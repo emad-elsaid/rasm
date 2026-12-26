@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -33,7 +34,7 @@ func TestNew(t *testing.T) {
 	t.Run("SelectionIndependentOfRole", func(t *testing.T) {
 		table := New(cols, data, Opt{})
 
-		table.Meta.A11yRole = rasm.RoleGeneric
+		table.Meta.A11yRole = a11y.RoleGeneric
 		table.SetSelMode(2)
 		require.Zero(t, table.SelectionMode())
 		table.BeginRename(0)
@@ -77,11 +78,11 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 1, w.ScalarValue(), 0)
 		require.Equal(t, "z", data[0].name)
 
-		var node rasm.A11yNode
+		var node a11y.Node
 
 		require.True(t, w.A11yItem(1, &node))
-		require.EqualValues(t, rasm.RoleRow, node.Role)
-		require.NotZero(t, node.Flags&rasm.A11ySelected)
+		require.EqualValues(t, a11y.RoleRow, node.Role)
+		require.NotZero(t, node.Flags&a11y.Selected)
 		require.Equal(t, "Name: b, Count: 2", node.Name)
 	})
 	t.Run("filter and data replacement retain sorting", func(t *testing.T) {
@@ -141,14 +142,14 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("accessibility ignores rows outside viewport", func(t *testing.T) {
 		w.SetView(0, -1)
-		require.False(t, w.A11yItem(0, &rasm.A11yNode{}))
+		require.False(t, w.A11yItem(0, &a11y.Node{}))
 		w.SetView(0, 0)
-		require.Zero(t, w.A11yDo(20, rasm.A11yClick))
+		require.Zero(t, w.A11yDo(20, a11y.Click))
 	})
 	t.Run("renamed and hidden headers preserve cells", func(t *testing.T) {
 		w.SetHeaders([]string{"File", "Size"})
 
-		var node rasm.A11yNode
+		var node a11y.Node
 
 		require.True(t, w.A11yItem(0, &node))
 		require.Contains(t, node.Name, "File: ")

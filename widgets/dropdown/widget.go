@@ -5,6 +5,7 @@ package dropdown
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -41,7 +42,7 @@ func New(label string, items []string, value string, opt Opt) *Dropdown {
 func (*Dropdown) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dropdown",
-		A11yRole: rasm.RoleComboBox,
+		A11yRole: a11y.RoleComboBox,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 		Caps:     rasm.CapPopupOwner,
 	}
