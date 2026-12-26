@@ -455,6 +455,22 @@ func (e *Run) ImagePixels(ink uint32) ([]uint32, *byte) {
 	return pixels, e.pixelID
 }
 
+// Shadow applies the font's shadow filter without reshaping embedded text.
+func (e *Run) Shadow() *Run {
+	f := e.font
+	slot := f.owner.fontGet(f.family, f.flags|FontShadow, float32(f.px))
+
+	if slot == nil {
+		return nil
+	}
+
+	if !e.contextual {
+		return runGet(slot, e.text)
+	}
+
+	return &Run{font: slot, text: e.text, layout: e.layout, advance: e.advance, contextual: true}
+}
+
 // Drawable keeps contextual masks in the resource budget rather than the document.
 func (e *Run) Drawable() *Run {
 	if !e.Contextual() {

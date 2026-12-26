@@ -167,6 +167,36 @@ func TestText_Draw(t *testing.T) {
 		require.InDelta(t, 2*rd.LineHeight(), h, 0)
 	})
 
+	t.Run("embedded lines use a filtered shadow", func(t *testing.T) {
+		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		ctx.SetTextShadow(true)
+		ctx.SetTextShadowStyle(3)
+
+		var images []*gpu.Pixmap
+
+		r := gpu.NewRaster(90, 200)
+		r.AttachSink(
+			&gpu.FuncSink{ImageFunc: func(_, _, _, _ float32, img *gpu.Pixmap, _ *[4]float32, _ float32, _ int) {
+				images = append(images, img)
+			}},
+		)
+
+		_, err := ctx.Render(r, 90, 200, true)
+		require.NoError(t, err)
+		require.NotEmpty(t, images)
+		require.Zero(t, len(images)%2)
+
+		for i := 0; i < len(images); i += 2 {
+			shadow, ink := images[i], images[i+1]
+			require.Equal(t, ink.W+2, shadow.W)
+			require.Equal(t, ink.H+2, shadow.H)
+		}
+	})
+
 	t.Run("underline follows paragraph embedding across wraps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 

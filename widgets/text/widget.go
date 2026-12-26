@@ -612,7 +612,7 @@ func (w *Text) drawLine(
 		ink := colors.RGBA(color)
 
 		if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
-			rd.R.DrawTextRun(px, py+1, run, [4]float32{0, 0, 0, 0.5 * ink[3]})
+			rd.R.DrawTextRun(px, py+1, run.Shadow(), [4]float32{0, 0, 0, 0.5 * ink[3]})
 		}
 
 		rd.R.DrawTextRun(px, py, run, ink)
