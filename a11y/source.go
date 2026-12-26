@@ -2,7 +2,10 @@
 
 package a11y
 
-import "github.com/emad-elsaid/rasm/input"
+import (
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
+)
 
 // Source exposes a widget with stable links shared by all references to it.
 type Source interface {
@@ -33,3 +36,28 @@ type Context interface {
 	Release(x, y, mods int) int
 	ContextMenu(x, y, mods int) int
 }
+
+type labelProvider interface{ LabelValue() string }
+type displayTextProvider interface{ DisplayText() string }
+type descriptionProvider interface{ AccessibleDescription() string }
+type inputStyleProvider interface{ InputStyle() (string, rune) }
+type activeEditor interface{ ActiveEdit() *text.Editor }
+type textValueProvider interface{ TextValue() string }
+type textValueSetter interface{ SetTextValue(string) }
+type textProvider interface{ ToText() (string, bool) }
+type textParser interface{ FromText(string) bool }
+
+type displayProvider interface{ Display() string }
+type scalarProvider interface{ ScalarValue() float64 }
+type valueSetter interface{ SetValue(float64) }
+type stepper interface{ StepBy(int) }
+
+type numericControl interface {
+	scalarProvider
+	Bounds() (float64, float64, float64, bool, bool)
+}
+
+type collapsible interface{ IsCollapsed() bool }
+type defaultButton interface{ IsActiveDefault() bool }
+type selectionProvider interface{ SelectionMode() int }
+type hoverProvider interface{ HoveredIndex() int }

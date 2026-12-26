@@ -287,11 +287,11 @@ func a11yDescribe(ctx Context, n Source, r *Node) {
 
 	var label, text string
 
-	if c, ok := n.A11yControl().(interface{ LabelValue() string }); ok {
+	if c, ok := n.A11yControl().(labelProvider); ok {
 		label = c.LabelValue()
 	}
 
-	if c, ok := n.A11yControl().(interface{ DisplayText() string }); ok {
+	if c, ok := n.A11yControl().(displayTextProvider); ok {
 		text = c.DisplayText()
 	}
 
@@ -302,7 +302,7 @@ func a11yDescribe(ctx Context, n Source, r *Node) {
 		r.Value = a11yValue(n, role)
 	}
 
-	if d, ok := n.A11yControl().(interface{ AccessibleDescription() string }); ok {
+	if d, ok := n.A11yControl().(descriptionProvider); ok {
 		if r.Name == "" {
 			r.Name = d.AccessibleDescription()
 		} else {
@@ -323,7 +323,7 @@ func setTextState(r *Node, n Source, label, content string) {
 	r.Name = label
 	r.Value = a11yText(n, content)
 
-	if field, ok := n.A11yControl().(interface{ InputStyle() (string, rune) }); ok {
+	if field, ok := n.A11yControl().(inputStyleProvider); ok {
 		placeholder, mask := field.InputStyle()
 
 		r.Name = cmp.Or(label, placeholder)
@@ -335,10 +335,7 @@ func setTextState(r *Node, n Source, label, content string) {
 }
 
 func setNumericState(r *Node, n Source, role int) {
-	value, ok := n.A11yControl().(interface {
-		ScalarValue() float64
-		Bounds() (float64, float64, float64, bool, bool)
-	})
+	value, ok := n.A11yControl().(numericControl)
 	if !ok {
 		return
 	}
@@ -369,14 +366,14 @@ func setNumericState(r *Node, n Source, role int) {
 }
 
 func a11yText(n Source, content string) string {
-	if editor, ok := n.A11yControl().(interface{ ActiveEdit() *text.Editor }); ok {
+	if editor, ok := n.A11yControl().(activeEditor); ok {
 		if edit := editor.ActiveEdit(); edit != nil {
 			return edit.Text
 		}
 	}
 
 	if n.A11yInfo().Multiline {
-		if getter, ok := n.A11yControl().(interface{ TextValue() string }); ok {
+		if getter, ok := n.A11yControl().(textValueProvider); ok {
 			return getter.TextValue()
 		}
 
@@ -388,15 +385,14 @@ func a11yText(n Source, content string) string {
 
 func a11yValue(n Source, role int) string {
 	if role == RoleSpinButton || role == RoleSlider {
-		if getter, ok := n.A11yControl().(interface{ Display() string }); ok {
+		if getter, ok := n.A11yControl().(displayProvider); ok {
 			return getter.Display()
 		}
 
 		return ""
 	}
 
-	if provider, ok := n.A11yControl().(interface{ ToText() (string, bool) }); ok &&
-		(role == RoleComboBox || role == RoleColorWell) {
+	if provider, ok := n.A11yControl().(textProvider); ok && (role == RoleComboBox || role == RoleColorWell) {
 		if s, ok := provider.ToText(); ok {
 			return s
 		}
@@ -426,7 +422,7 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 	toggle := role == RoleButton && info.Value
 	if role == RoleCheckbox || role == RoleRadio || role == RoleSwitch || toggle {
 		flags |= Checkable
-		if s, ok := n.A11yControl().(interface{ ScalarValue() float64 }); ok && s.ScalarValue() != 0 {
+		if s, ok := n.A11yControl().(scalarProvider); ok && s.ScalarValue() != 0 {
 			flags |= Checked
 		}
 	}
@@ -440,17 +436,16 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 
 	if info.Collapsible {
 		flags |= Expandable
-		if d, ok := n.A11yControl().(interface{ IsCollapsed() bool }); !ok || !d.IsCollapsed() {
+		if d, ok := n.A11yControl().(collapsible); !ok || !d.IsCollapsed() {
 			flags |= Expanded
 		}
 	}
 
-	if button, ok := n.A11yControl().(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
+	if button, ok := n.A11yControl().(defaultButton); ok && button.IsActiveDefault() {
 		flags |= Default
 	}
 
-	if list, ok := n.A11yControl().(interface{ SelectionMode() int }); ok && role == RoleListBox &&
-		list.SelectionMode() != 0 {
+	if list, ok := n.A11yControl().(selectionProvider); ok && role == RoleListBox && list.SelectionMode() != 0 {
 		flags |= Multiselectable
 	}
 
@@ -589,7 +584,7 @@ func a11yFind(a *a11yCtx, id ID) int {
 // Focus priority: menu row, active edit, host focus, reader focus, then window.
 func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
 	if top != nil {
-		h, ok := top.A11yControl().(interface{ HoveredIndex() int })
+		h, ok := top.A11yControl().(hoverProvider)
 
 		if !ok {
 			return top.A11yLinks().ID(-1)
@@ -709,13 +704,13 @@ func a11yNodeDo(a *a11yCtx, ctx Context, n Source, item int, q *Request) bool {
 	case SetValue:
 		return a11ySetValue(ctx, n, q)
 	case Increment, Decrement:
-		if stepper, ok := n.A11yControl().(interface{ StepBy(int) }); ok {
+		if s, ok := n.A11yControl().(stepper); ok {
 			dir := 1
 			if q.Action == Decrement {
 				dir = -1
 			}
 
-			stepper.StepBy(dir)
+			s.StepBy(dir)
 
 			return true
 		}
@@ -751,20 +746,20 @@ func a11ySetValue(ctx Context, n Source, q *Request) bool {
 	}
 
 	if q.Text != nil {
-		if setter, ok := n.A11yControl().(interface{ SetTextValue(string) }); n.A11yInfo().Multiline && ok {
+		if setter, ok := n.A11yControl().(textValueSetter); n.A11yInfo().Multiline && ok {
 			setter.SetTextValue(*q.Text)
 
 			return true
 		}
 
-		if parser, ok := n.A11yControl().(interface{ FromText(string) bool }); ok {
+		if parser, ok := n.A11yControl().(textParser); ok {
 			return parser.FromText(*q.Text)
 		}
 
 		return false
 	}
 
-	value, ok := n.A11yControl().(interface{ SetValue(float64) })
+	value, ok := n.A11yControl().(valueSetter)
 	if ok && n.A11yInfo().Value && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
 		value.SetValue(q.Num)
 
