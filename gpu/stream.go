@@ -12,10 +12,11 @@ type vec2 [2]float32
 
 // Clipped views share scissor state and idle triangle storage.
 type sinkState struct {
-	rect  [4]int
-	valid bool
-	spare streamBatch
-	peak  int
+	metricsID byte
+	rect      [4]int
+	valid     bool
+	spare     streamBatch
+	peak      int
 }
 
 func sinkFunc(s Sink) *FuncSink {

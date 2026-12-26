@@ -23,6 +23,7 @@ type FuncSink struct {
 	MeasureTextFunc      func(family string, flags int, size float32, text string) (float32, bool)
 	ImageFunc            func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	TextFunc             func(x, y float32, text string, size float32, rgba [4]float32)
+	lcdTextFunc          func(float32, float32, *text.Run, [4]float32)
 	MeshFunc             func(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32)
 	EndFrameFunc         func() error
 	SampleFunc           func(x, y int) (uint32, bool)
@@ -157,7 +158,11 @@ func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
 	case CommandImage:
 		s.Image(c.X, c.Y, c.W, c.H, c.Pixmap, c.Source, c.Alpha, c.Flags)
 	case CommandText:
-		s.Text(c.X, c.Y, c.Text, c.Size, c.Color)
+		if c.Run != nil {
+			s.lcdText(c.X, c.Y, c.Run, c.Color)
+		} else {
+			s.Text(c.X, c.Y, c.Text, c.Size, c.Color)
+		}
 	case CommandMesh:
 		s.Mesh(c.Vertices, c.Indices, c.Texture, c.Flags, c.OffsetX, c.OffsetY)
 	case CommandEndFrame:
@@ -169,4 +174,17 @@ func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
 	}
 
 	return nil
+}
+
+func (s *FuncSink) lcdText(x, y float32, run *text.Run, rgba [4]float32) {
+	if s.lcdTextFunc != nil {
+		s.lcdTextFunc(x, y, run, rgba)
+
+		return
+	}
+
+	ink := packedRGB(rgba[0], rgba[1], rgba[2])
+	if img, dx, dy := runPixmap(x, y, run, ink); img != nil {
+		s.Image(dx, dy, float32(img.W), float32(img.H), img, nil, rgba[3], ImageNearest)
+	}
 }

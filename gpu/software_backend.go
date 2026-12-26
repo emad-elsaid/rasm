@@ -64,6 +64,7 @@ func (s *SoftwareBackend) Sink() Sink {
 		LinesFunc:            s.drawLines,
 		PointsFunc:           s.drawPoints,
 		TextFunc:             s.drawText,
+		lcdTextFunc:          s.drawLCDText,
 		MeshFunc:             s.drawMesh,
 		SetTextResourcesFunc: s.setTextResources,
 		FontFunc: func(family string, flags int) {
@@ -142,6 +143,13 @@ func (s *SoftwareBackend) drawPoints(co [][2]float32, colors [][4]float32, size 
 
 	s.stats.Points += len(co)
 	s.Target.Points(co, colors, size)
+}
+
+func (s *SoftwareBackend) drawLCDText(x, y float32, run *text.Run, rgba [4]float32) {
+	s.stats.Texts++
+	if s.Target != nil && !s.NoText {
+		s.Target.drawTextRunKeep(x, y, run, rgba, false)
+	}
 }
 
 func (s *SoftwareBackend) drawText(x, y float32, text string, size float32, rgba [4]float32) {

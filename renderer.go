@@ -36,6 +36,7 @@ type Renderer struct {
 
 	text        *text.Resources
 	measureText func(string, int, float32, string) (float32, bool)
+	metricsID   *byte
 
 	stack      []image.Rectangle
 	clipPeak   int
@@ -120,6 +121,11 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	}
 
 	rd.measureText = r.MeasureTextFunc()
+	if id := r.TextMetricsID(); id != rd.metricsID {
+		rd.metricsID = id
+		rd.epoch = nil
+	}
+
 	rd.stack = rd.stack[:0]
 	rd.Clip = image.Rect(0, 0, w, h)
 	rd.clipApply()

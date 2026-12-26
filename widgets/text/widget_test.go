@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -91,6 +92,50 @@ func TestText_Measure(t *testing.T) {
 }
 
 func TestText_Draw(t *testing.T) {
+	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := New("Delete the file", Opt{Wrap: true})
+		rasm.Arrange(w, 0, 0, 35, 100, rd)
+
+		_, h := rasm.Natural(w, rd)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
+
+	t.Run("wrapping follows the attached metric source after configure", func(t *testing.T) {
+		w := New(strings.Repeat("i", 30), Opt{Wrap: true, Bold: true})
+		ctx := rasm.NewContext(column.New(column.Opt{}, w))
+
+		defer ctx.Free()
+
+		ctx.RD.Shadow = 0
+		ctx.Configure(100, 240)
+
+		initial := w.H
+		r := gpu.NewRaster(100, 240)
+
+		for _, advance := range []int{20, 10} {
+			var drawn string
+
+			r.AttachSink(&gpu.FuncSink{
+				MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+					return float32(len(s) * advance), true
+				},
+				TextFunc: func(_, _ float32, s string, _ float32, _ [4]float32) { drawn += s },
+			})
+
+			_, err := ctx.Render(r, 100, 240, true)
+			require.NoError(t, err)
+			require.Equal(t, w.Text, drawn)
+			require.Equal(t, 30*advance/100*int(ctx.RD.LineHeight()), w.H)
+		}
+
+		r.AttachSink(nil)
+
+		_, err := ctx.Render(r, 100, 240, true)
+		require.NoError(t, err)
+		require.Equal(t, initial, w.H)
+	})
+
 	t.Run("backend advances differ at equal paragraph width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 

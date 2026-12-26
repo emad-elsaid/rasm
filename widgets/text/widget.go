@@ -559,22 +559,13 @@ func (w *Text) lines(rd *rasm.Renderer, s string, paragraph *text.Run, avail flo
 		}
 
 		start, width := 0, max(0, avail+0.5)
-		if paragraph == nil {
-			for start < len(s) {
-				end := start + rd.WrapLen(s[start:], width, w.Bold)
-				if !yield(start, end) {
-					return
-				}
+		for start < len(s) {
+			var end int
 
-				start = len(s) - len(strings.TrimLeft(s[end:], " "))
-			}
-
-			return
-		}
-
-		for end := range paragraph.Wrap(width) {
-			if start >= end {
-				continue
+			if paragraph == nil {
+				end = start + rd.WrapLen(s[start:], width, w.Bold)
+			} else {
+				end = paragraph.WrapEnd(start, width)
 			}
 
 			if !yield(start, end) {
@@ -582,10 +573,6 @@ func (w *Text) lines(rd *rasm.Renderer, s string, paragraph *text.Run, avail flo
 			}
 
 			start = len(s) - len(strings.TrimLeft(s[end:], " "))
-		}
-
-		if start < len(s) {
-			yield(start, len(s))
 		}
 	}
 }

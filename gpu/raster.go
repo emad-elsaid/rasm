@@ -1146,15 +1146,12 @@ func (r *Raster) DrawTextRun(x, y float32, run *text.Run, rgba [4]float32) {
 	flags := r.textFlags(original)
 	ink := packedRGB(rgba[0], rgba[1], rgba[2])
 
-	pixels, id := run.ImagePixels(ink)
-	if pixels != nil {
-		_, w, h, ox, oy, _ := run.Mask()
-		img := &Pixmap{W: w, H: h, PX: pixels, Key: PixmapKey{buffer: id}}
-		r.DrawImage(
-			floorf(x+0.5)-float32(ox),
-			floorf(y+0.5)-float32(oy),
-			float32(w), float32(h), img, nil, rgba[3], ImageNearest,
-		)
+	if run.Contextual() && flags&int(TextLCD) != 0 && r.drawContextualLCD(x, y, run, rgba, ink) {
+		return
+	}
+
+	if img, dx, dy := runPixmap(x, y, run, ink); img != nil {
+		r.DrawImage(dx, dy, float32(img.W), float32(img.H), img, nil, rgba[3], ImageNearest)
 
 		return
 	}
@@ -1206,6 +1203,15 @@ func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, 
 	}
 
 	return r.sink.MeasureText
+}
+
+// TextMetricsID identifies the attached backend metrics, or nil for local fonts.
+func (r *Raster) TextMetricsID() *byte {
+	if r.MeasureTextFunc() == nil {
+		return nil
+	}
+
+	return &r.stream.metricsID
 }
 
 // clipBox clips an integer bbox [x0,x1) x [y0,y1); ok is false when empty.
@@ -3190,6 +3196,35 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 	}
 
 	r.emitBatch(&b)
+}
+
+func (r *Raster) drawContextualLCD(x, y float32, run *text.Run, rgba [4]float32, ink uint32) bool {
+	if run.LCDMask() == nil || run.ColorPixels(ink) != nil {
+		return false
+	}
+
+	var draw func(float32, float32, *text.Run, [4]float32)
+
+	switch s := r.sink.(type) {
+	case nil:
+		r.drawTextRunKeep(x, y, run, rgba, false)
+
+		return true
+	case *CommandBuffer:
+		draw = s.lcdText
+	case *FuncSink:
+		draw = s.lcdTextFunc
+	}
+
+	if draw == nil {
+		return false
+	}
+
+	if rgba[3] > 0 && !r.clipEmpty() && r.emitClip() {
+		draw(x, y, run, rgba)
+	}
+
+	return true
 }
 
 func (r *Raster) textFlags(flags int) int {

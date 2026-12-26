@@ -220,15 +220,8 @@ func (e *Run) Wrap(width float32) iter.Seq[int] {
 
 		e.geometry.Do(e.buildCells)
 
-		font := e.font
-		if len(e.layout) > 0 && e.layout[0].shape != nil && font.flags&(FontLTR|FontRTL) == 0 {
-			font = font.owner.fontGet(font.family, font.flags|e.Direction(), float32(font.px))
-		}
-
 		for start := 0; start < len(e.cells); {
 			end := e.lineEnd(start, width)
-
-			end = e.fitCells(font, start, end, width, start+1)
 
 			if end == len(e.cells) || !yield(e.cells[end].start) {
 				return
@@ -237,6 +230,17 @@ func (e *Run) Wrap(width float32) iter.Seq[int] {
 			start = end
 		}
 	}
+}
+
+// WrapEnd returns the UTF-8 end of one line starting at a grapheme boundary.
+func (e *Run) WrapEnd(start int, width float32) int {
+	if start >= len(e.text) || e.advance <= width {
+		return len(e.text)
+	}
+
+	e.geometry.Do(e.buildCells)
+
+	return e.byteIndex(e.lineEnd(e.cellIndex(start), width))
 }
 
 // Move returns the next logical byte index in the requested visual direction.
@@ -572,7 +576,12 @@ func (e *Run) lineEnd(start int, width float32) int {
 		}
 	}
 
-	return end
+	font := e.font
+	if len(e.layout) > 0 && e.layout[0].shape != nil && font.flags&(FontLTR|FontRTL) == 0 {
+		font = font.owner.fontGet(font.family, font.flags|e.Direction(), float32(font.px))
+	}
+
+	return e.fitCells(font, start, end, width, start+1)
 }
 
 // Joining forms and ligatures can widen when a line is shaped in isolation.
