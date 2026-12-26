@@ -10,6 +10,15 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+// Clamp limits each straight-alpha RGBA component to [0, 1].
+func Clamp(c [4]float32) [4]float32 {
+	for i := range c {
+		c[i] = scalar.ClampF(c[i], 0, 1)
+	}
+
+	return c
+}
+
 // RGBA converts byte color components to floats in [0, 1].
 func RGBA(c [4]uint8) [4]float32 {
 	return [4]float32{float32(c[0]) / 255, float32(c[1]) / 255, float32(c[2]) / 255, float32(c[3]) / 255}

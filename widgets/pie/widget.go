@@ -14,7 +14,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -37,7 +36,7 @@ type Pie struct {
 	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
-	widgetstate.HoverIndex
+	Hot int
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem
@@ -69,8 +68,8 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		items = level
 	}
 
-	w := &Pie{}
-	rasm.InitBase(w, &w.HoverIndex)
+	w := &Pie{Hot: -1}
+	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
@@ -90,7 +89,6 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	w.key = ctx.KeyHeld
 	w.clickStyle = w.key == ""
 	w.opened = ctx.Now()
-	w.Hot = -1
 	w.Anim = 0 // items grow out of the center (none with reduced motion)
 
 	return w
@@ -115,6 +113,11 @@ func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
 	}
 
 	OpenPie(ctx, menu.Spec(items), title, atX, atY)
+}
+
+// HoveredIndex returns the highlighted wedge or -1 when none is highlighted.
+func (p *Pie) HoveredIndex() int {
+	return p.Hot
 }
 
 // RowCount returns the number of visible wedges, including More.

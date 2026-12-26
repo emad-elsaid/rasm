@@ -24,6 +24,17 @@ func rgb(c rasm.Color) uint32 {
 	return r<<16 | g<<8 | b
 }
 
+func TestBadge_SetBG(t *testing.T) {
+	b := badge.New("ready", badge.Opt{})
+	bg := [4]float32{2, 0, 0, 1}
+	b.SetBG(bg)
+	require.True(t, b.HasBG)
+	require.Equal(t, bg, b.BG)
+
+	b.SetBG([4]float32{})
+	require.False(t, b.HasBG)
+}
+
 func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
 		accent := rasm.Color{0.18, 0.55, 0.32, 1}

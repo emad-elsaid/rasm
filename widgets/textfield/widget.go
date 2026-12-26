@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/textinput"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
@@ -23,8 +22,10 @@ import (
 type TextField struct {
 	rasm.Base
 	tooltip.Support
-	textinput.Field
-	textinput.Editing
+	rasm.ChangeHook
+	caption     static.Text
+	Label, Text string
+	Edit        *text.Editor
 	Icon        icons.Icon
 	Placeholder string
 	Mask        rune
@@ -34,7 +35,7 @@ type TextField struct {
 // New creates a single-line text field.
 func New(label, value string, o Opt) *TextField {
 	w := &TextField{}
-	rasm.InitBase(w, &w.Field)
+	rasm.InitBase(w)
 	w.SetTooltip(o.Tooltip)
 	w.Configure(label, value, o.Opt, o.OnChange)
 
@@ -53,9 +54,225 @@ func New(label, value string, o Opt) *TextField {
 	return w
 }
 
+// Configure sets the initial label, value and change callback on the owning widget.
+func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
+	if w.caption.Parent == nil {
+		w.caption.InitCaption(&w.Base)
+	}
+
+	o.Apply(w.Widget)
+
+	if label != "" {
+		w.SetLabel(label)
+	}
+
+	w.SetTextValue(value)
+
+	if onChange != nil {
+		rasm.On(w.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
+	}
+}
+
+// Arrange fits the caption to its field.
+func (w *TextField) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// LabelValue returns the control's label.
+func (w *TextField) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *TextField) SetLabel(s string) {
+	w.Label = s
+	w.Relayout()
+	w.Invalidate()
+}
+
+// DisplayText returns the stored text without masking.
+func (w *TextField) DisplayText() string {
+	return w.Text
+}
+
+// TextValue returns the stored text.
+func (w *TextField) TextValue() string {
+	return w.Text
+}
+
+// SetTextValue replaces the stored text and active buffer without notifying listeners.
+func (w *TextField) SetTextValue(s string) {
+	w.Stale()
+
+	w.Text = s
+	if w.Edit != nil {
+		w.Edit.Reset(s)
+	}
+
+	w.Invalidate()
+}
+
+// SetValueString synchronizes the active buffer and notifies listeners on change.
+func (w *TextField) SetValueString(s string) {
+	if w.Text == s {
+		return
+	}
+
+	rasm.RecordUndo(w, rasm.UndoText)
+
+	w.Text = s
+	if w.Edit != nil {
+		w.Edit.Reset(s)
+	}
+
+	w.Stale()
+	rasm.Changed(w)
+}
+
+// ToText returns the unmasked value.
+func (w *TextField) ToText() (string, bool) {
+	return w.Text, true
+}
+
+// FromText commits text without replacing the editor's undo history.
+func (w *TextField) FromText(s string) bool {
+	if w.Text != s {
+		rasm.RecordUndo(w, rasm.UndoText)
+
+		w.Text = s
+		rasm.Changed(w)
+	}
+
+	return true
+}
+
+// Reset clears the committed value.
+func (w *TextField) Reset() {
+	w.FromText("")
+}
+
 // Activate opens the editor with the whole value selected.
 func (w *TextField) Activate() {
-	w.BeginEdit(w, w.Text, true)
+	if edit := BeginEdit(w, w.Text, true); edit != nil {
+		w.Edit = edit
+	}
+}
+
+// BeginEdit opens an editor for a single-line field or a row rename.
+func BeginEdit(w rasm.Widget, value string, selectAll bool) *text.Editor {
+	n := rasm.BaseOf(w)
+	if ctx := n.Ctx(); ctx != nil {
+		if !ctx.TakeFocus(n) {
+			return nil
+		}
+
+		ctx.Cursor = -1
+	}
+
+	edit := text.NewEditor(value, selectAll)
+	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+		_, edit.Mask = style.InputStyle()
+	}
+
+	n.Invalidate()
+
+	return edit
+}
+
+// ActiveEdit returns the current editor.
+func (w *TextField) ActiveEdit() *text.Editor {
+	return w.Edit
+}
+
+// ClearEdit drops the active edit.
+func (w *TextField) ClearEdit() {
+	w.Edit = nil
+}
+
+// SelectingText reports whether an edit is active.
+func (w *TextField) SelectingText() bool {
+	return w.Edit != nil
+}
+
+// ReverseSelection swaps the moving and fixed endpoints.
+func (w *TextField) ReverseSelection() {
+	if e := w.Edit; e != nil && e.Anchor >= 0 {
+		e.Anchor, e.Caret = e.Caret, e.Anchor
+	}
+}
+
+// CollapseSelection drops the anchor without moving the caret.
+func (w *TextField) CollapseSelection() {
+	if w.Edit != nil {
+		w.Edit.Anchor = -1
+	}
+}
+
+// Ime exposes composition during an unmasked edit.
+func (w *TextField) Ime() *text.Composition {
+	if w.Edit == nil || w.Edit.Mask != 0 {
+		return nil
+	}
+
+	return &w.Edit.Ime
+}
+
+// HasSelection reports whether the active buffer has a selection.
+func (w *TextField) HasSelection() bool {
+	if w.Edit == nil {
+		return false
+	}
+
+	_, _, ok := w.Edit.Selection()
+
+	return ok
+}
+
+// EditDepth returns the active edit's undo and redo counts.
+func (w *TextField) EditDepth() (int, int) {
+	if w.Edit == nil {
+		return 0, 0
+	}
+
+	return w.Edit.Undo.Depth()
+}
+
+// DeleteSelection removes the selected text before composition.
+func (w *TextField) DeleteSelection() bool {
+	return w.Edit != nil && w.Edit.DeleteSelection()
+}
+
+// DeleteSurrounding routes a host deletion through the focused field's key handler.
+func DeleteSurrounding(n *rasm.Base, edit *text.Editor, before, after int) bool {
+	ctx := n.Ctx()
+	if edit == nil || ctx == nil || ctx.Focus != n {
+		return false
+	}
+
+	start, end := text.SurroundingRange(edit.Text, edit.Caret, before, after)
+	if start == end {
+		return false
+	}
+
+	edit.Anchor, edit.Caret = start, end
+
+	return ctx.Key("", "Delete", 0) != 0
+}
+
+// DeleteSurrounding removes text around the caret.
+func (w *TextField) DeleteSurrounding(before, after int) bool {
+	return DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
+// EditKey handles completion and navigation in a single-line edit.
+func EditKey(n *rasm.Base, edit *text.Editor, e *input.Event) int {
+	if edit == nil {
+		return 0
+	}
+
+	finishKey(n, handleKey(n.Ctx(), edit, e))
+
+	return 1
 }
 
 // FinishEdit applies the edit buffer only on confirmation.
@@ -68,11 +285,12 @@ func (w *TextField) FinishEdit(confirm bool) {
 // Press starts editing if needed and places or extends the selection.
 func (w *TextField) Press(e *input.Event) int {
 	if w.Edit == nil {
-		w.BeginEdit(w, w.Text, false)
-
-		if w.Edit == nil {
+		edit := BeginEdit(w, w.Text, false)
+		if edit == nil {
 			return 0
 		}
+
+		w.Edit = edit
 	}
 
 	rd := rasm.RendererOf(w)
@@ -118,54 +336,23 @@ func (w *TextField) Key(e *input.Event) int {
 
 	te := w.Edit
 	before := te.Text
-	ctx := w.Ctx()
-	res := w.HandleKey(ctx, e)
+	res := handleKey(w.Ctx(), te, e)
+
+	if w.Edit != te {
+		return 1
+	}
 
 	if w.Live && res == text.Changed && before != te.Text {
 		w.FromText(te.Text)
-	}
-
-	if res == text.Next || res == text.Prev {
-		if ctx != nil {
-			ctx.Focus = nil
-
-			w.FinishEdit(true)
-
-			w.ClearEdit()
-
-			dir := -1
-
-			if res == text.Next {
-				dir = 1
-			}
-
-			rasm.EditNext(w, dir)
-		}
-
-		w.Invalidate()
-
-		return 1
 	}
 
 	if res == text.Confirm && w.EventsEnabled() {
 		rasm.Emit(w, rasm.EvSubmit, nil, 0, 0)
 	}
 
-	if res == text.Confirm || res == text.Cancel {
-		// end the edit and release focus
-		if ctx != nil {
-			ctx.Focus = nil
-
-			if res == text.Confirm {
-				w.FinishEdit(true)
-			}
-
-			// cancel: live fields already applied the text
-			w.ClearEdit()
-		}
+	if w.Edit == te {
+		finishKey(&w.Base, res)
 	}
-
-	w.Invalidate()
 
 	return 1
 }
@@ -216,7 +403,7 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 	tr.Min.X += inset
 
 	if editing {
-		w.HideValue()
+		w.caption.Clear()
 		DrawEdit(w.Edit, rd, &tr, colors.Text)
 
 		return
@@ -234,7 +421,11 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 		shown = text.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
 
-	w.PresentValue(rd, tr, shown, tc, rasm.AlignLeft)
+	if w.Label != "" {
+		shown = w.Label + ": " + shown
+	}
+
+	w.caption.Plain(tr, shown, tc, rasm.AlignLeft, rd.Pad())
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.
@@ -301,6 +492,47 @@ func (w *TextField) SetMask(s string) {
 // SetLive controls whether text edits emit changes before confirmation.
 func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
+}
+
+func handleKey(ctx *rasm.Context, edit *text.Editor, e *input.Event) int {
+	if ctx == nil {
+		return edit.Key(nil, nil, e.Text, e.Keysym, e.Mods)
+	}
+
+	var metrics text.Metrics
+
+	if ctx.RD != nil {
+		metrics = ctx.RD
+	}
+
+	return edit.Key(&ctx.Clipboard, metrics, e.Text, e.Keysym, e.Mods)
+}
+
+func finishKey(n *rasm.Base, result int) {
+	n.Invalidate()
+
+	ctx := n.Ctx()
+	if ctx == nil || ctx.Focus != n {
+		return
+	}
+
+	switch result {
+	case text.Confirm, text.Cancel:
+		ctx.EndEdit(result == text.Confirm)
+	case text.Next, text.Prev:
+		ctx.EndEdit(true)
+
+		if ctx.Focus != nil || n.Ctx() != ctx {
+			return
+		}
+
+		dir := 1
+		if result == text.Prev {
+			dir = -1
+		}
+
+		rasm.EditNext(n, dir)
+	}
 }
 
 func (w *TextField) inset(rd *rasm.Renderer) int {

@@ -503,11 +503,14 @@ func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
 
 // EndEdit clears focus and confirms or cancels the current edit.
 func (ctx *Context) EndEdit(confirm bool) {
+	f := ctx.Focus
 	if confirm {
 		ctx.IME.Commit()
-	}
 
-	f := ctx.Focus
+		if ctx.Focus != f {
+			return
+		}
+	}
 
 	ctx.Focus = nil
 	ctx.HideTouchOverlay()
@@ -520,7 +523,10 @@ func (ctx *Context) EndEdit(confirm bool) {
 		editor.FinishEdit(confirm)
 	}
 
-	clearEdit(f)
+	if ctx.Focus != f {
+		clearEdit(f)
+	}
+
 	f.Invalidate()
 }
 
@@ -760,7 +766,7 @@ func (ctx *Context) ShowTouchOverlay() bool {
 	ctx.HideTouchOverlay()
 
 	n := ctx.Focus
-	if n == nil || !n.Enabled() || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+	if !ctx.canInteract(n) || ctx.Modal != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
@@ -771,6 +777,10 @@ func (ctx *Context) ShowTouchOverlay() bool {
 
 	layer := BaseOf(provider.TouchOverlay())
 	if layer == nil || layer.Parent != nil || layer.ctxRoot != nil {
+		return false
+	}
+
+	if ctx.Focus != n || ctx.touch.layer != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
@@ -1080,17 +1090,22 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 	return 1
 }
 
-// TakeFocus commits the previous edit unless the target is detached or belongs to the touch overlay.
+// PreservesFocus reports whether pointer input targets a touch overlay or a key-capturing popup.
+func (ctx *Context) PreservesFocus(target *Base) bool {
+	return ctx.touch.layer != nil && target.IsWithin(ctx.touch.layer) || ctx.Popups.captures(target)
+}
+
+// TakeFocus commits the previous edit for interactive targets outside the touch overlay and capturing popups.
 func (ctx *Context) TakeFocus(w Widget) bool {
 	n := BaseOf(w)
-	if n == nil || n.Ctx() != ctx || ctx.touch.layer != nil && n.IsWithin(ctx.touch.layer) {
+	if !ctx.canFocus(n) {
 		return false
 	}
 
 	if ctx.Focus != nil && ctx.Focus != n {
 		ctx.EndEdit(true)
 
-		if n.Ctx() != ctx || ctx.Focus != nil {
+		if ctx.Focus != nil || !ctx.canFocus(n) {
 			return false
 		}
 	}
@@ -1151,7 +1166,7 @@ func (ctx *Context) Key(text, keysym string, mods int) int {
 		ctx.pickEscape = false
 	}
 
-	return ctx.inputEntry(func() int { return ctx.inKey(text, keysym, mods) })
+	return ctx.inputEntry(func() int { return ctx.inKey(text, keysym, mods, false) })
 }
 
 // KeyRelease clears a matching held key and dispatches the release to key handlers.
@@ -1627,6 +1642,24 @@ func (ctx *Context) CancelPress(mods int) {
 
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
 	}
+}
+
+func (ctx *Context) canFocus(n *Base) bool {
+	return ctx.canInteract(n) && !ctx.PreservesFocus(n)
+}
+
+func (ctx *Context) canInteract(n *Base) bool {
+	if n == nil || n.Ctx() != ctx {
+		return false
+	}
+
+	for p := range n.Lineage() {
+		if !p.Visible() || !p.Enabled() {
+			return false
+		}
+	}
+
+	return true
 }
 
 // updateCursor refreshes the host cursor after input or a rebuild.
@@ -2598,13 +2631,17 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	}
 
 	target := ctx.pressTarget(x, y, button)
-	if ctx.Focus != nil && target != ctx.Focus && !ctx.Popups.captures(target) {
+	if ctx.Focus != nil && target != ctx.Focus && !ctx.PreservesFocus(target) {
 		ctx.EndEdit(true)
+
+		if ctx.Focus != nil || target != ctx.pressTarget(x, y, button) {
+			return 1
+		}
 	}
 
 	ctx.setHover(target)
 
-	if target == nil || !target.Enabled() {
+	if !ctx.canInteract(target) {
 		ctx.Grab = nil // disabled components get no drags either
 
 		return 1
@@ -2878,14 +2915,16 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.hitAll(x, y)
-	if ctx.Popups.captures(under) {
+	if ctx.PreservesFocus(under) {
 		return 1
 	}
 
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		under = ctx.hitAll(x, y)
+		if ctx.Focus != nil || under != ctx.hitAll(x, y) {
+			return 1
+		}
 	}
 
 	if under != nil && under.EventsEnabled() { // <Button-3> first
@@ -2925,26 +2964,25 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 	return 0
 }
 
-func (ctx *Context) inKey(text, keysym string, mods int) int {
+func (ctx *Context) inKey(text, keysym string, mods int, imeCommit bool) int {
 	ctx.dismissTouchForInput()
 	ctx.DismissHover()
 
-	composing := ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape"))
-	if !composing {
-		ctx.KeyHeld, ctx.keyTaken = keysym, false
-		ctx.History.interaction++
+	if ctx.IME.Composing() && (text != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
+		return 1
 	}
+
+	ctx.KeyHeld, ctx.keyTaken = keysym, false
+	ctx.History.interaction++
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
 	e.Text, e.Keysym = text, keysym
 
-	if result, captured := ctx.Popups.captureKey(&e); captured {
-		return result
-	}
-
-	if composing {
-		return 1
+	if !imeCommit {
+		if result, captured := ctx.Popups.captureKey(&e); captured {
+			return result
+		}
 	}
 
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
@@ -3437,17 +3475,31 @@ func (ctx *Context) touchScroll(fx, fy float32, phase, mods int) int {
 	return r
 }
 
-func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
-	if c.raw == nil {
+func (ctx *Context) touchRaw(i int, n *Base, phase, mods int) int {
+	if n == nil {
 		return 0
 	}
 
 	return ctx.inputEntry(func() int {
-		n := c.raw
-		if phase == input.TouchDown && !ctx.TakeFocus(n) {
-			return 0
+		if phase == input.TouchDown {
+			focused := ctx.TakeFocus(n)
+
+			// Commit callbacks can grow the contact slice, cancel this slot or reuse it.
+			c := &ctx.touch.C[i]
+			if c.role != contactRaw || c.raw != nil {
+				return 0
+			}
+
+			if !focused {
+				c.role = contactFree
+
+				return 0
+			}
+
+			c.raw = n
 		}
 
+		c := &ctx.touch.C[i]
 		e := ctx.makeEvent(n, scalar.IRound(c.x), scalar.IRound(c.y), mods|input.FromTouch)
 
 		handler, ok := n.Widget.(TouchHandler)
@@ -3823,9 +3875,8 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 		if hit != nil && hit.Enabled() {
 			if _, ok := hit.Widget.(TouchHandler); ok {
 				c.role = contactRaw
-				c.raw = hit
 
-				return ctx.touchRaw(c, input.TouchDown, mods)
+				return ctx.touchRaw(i, hit, input.TouchDown, mods)
 			}
 		}
 	}
@@ -3850,7 +3901,7 @@ func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int)
 	case contactFree, contactIdle:
 		return 0
 	case contactRaw:
-		return ctx.touchRaw(c, phase, mods)
+		return ctx.touchRaw(i, c.raw, phase, mods)
 	case contactLead:
 		if phase == input.TouchMove {
 			return ctx.touchLeadMove(c, at, mods)
@@ -3897,7 +3948,7 @@ func (ctx *Context) touchCancelAll() {
 		c := &t.C[i]
 		switch {
 		case c.role == contactRaw:
-			ctx.touchRaw(c, input.TouchCancel, 0)
+			ctx.touchRaw(i, c.raw, input.TouchCancel, 0)
 
 			c.role = contactIdle
 			c.raw = nil

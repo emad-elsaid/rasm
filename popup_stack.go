@@ -2,7 +2,11 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/input"
+import (
+	"slices"
+
+	"github.com/emad-elsaid/rasm/input"
+)
 
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
@@ -49,8 +53,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.items = append(s.items, popup)
 
-	if anchor := popup.Parent; anchor == s.contextTarget && anchor.Has(CapTextInput|CapMultilineInput) &&
-		ctx.Focus == anchor {
+	if anchor := popup.Parent; s.contextMenu == nil && anchor == s.contextTarget &&
+		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
 
@@ -174,16 +178,23 @@ func (s *PopupStack) touchOwned() bool {
 }
 
 func (s *PopupStack) captures(target *Base) bool {
-	return s.contextMenu != nil && target.IsWithin(s.contextMenu) || s.capturesKeys(target)
+	// Explicitly nested popups can share an anchor instead of a widget lineage.
+	for i, popup := range slices.Backward(s.items) {
+		if target.IsWithin(popup) {
+			return s.capturesKeys(i) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+		}
+	}
+
+	return false
 }
 
-func (s *PopupStack) capturesKeys(target *Base) bool {
-	if s.touchOwned() && target.IsWithin(s.items[0]) {
+func (s *PopupStack) capturesKeys(through int) bool {
+	if s.touchOwned() {
 		return true
 	}
 
-	for _, popup := range s.items {
-		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys && target.IsWithin(popup) {
+	for _, popup := range s.items[:through+1] {
+		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys {
 			return true
 		}
 	}
@@ -198,9 +209,9 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 		return 0, false
 	}
 
-	if !s.capturesKeys(top) {
+	if !s.capturesKeys(s.Len() - 1) {
 		menu := s.contextMenu
-		if menu == nil || !top.IsWithin(menu) {
+		if menu == nil {
 			return 0, false
 		}
 
@@ -213,7 +224,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 
 	result := s.key(e)
 
-	return result, result != 0 || s.Index(top) >= 0
+	return result, result != 0 || s.Index(top) >= 0 || s.captures(s.At(s.Len()-1))
 }
 
 func (s *PopupStack) key(e *input.Event) int {

@@ -10,6 +10,7 @@ import (
 	"image"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -22,7 +23,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
@@ -37,7 +37,7 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *text.Text
 	rasm.Base
-	widgetstate.HoverIndex
+	Hot int
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -61,7 +61,7 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 		w.history = &RecentSearches{}
 	}
 
-	rasm.InitBase(w, &w.HoverIndex)
+	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
@@ -81,6 +81,11 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 	}
 
 	return w
+}
+
+// HoveredIndex returns the highlighted row or -1.
+func (w *Menu) HoveredIndex() int {
+	return w.Hot
 }
 
 // WidgetInfo marks the menu as an interactive popup.
@@ -397,10 +402,6 @@ func menuStep(n *Menu, d int) {
 }
 
 func menuSearchKey(n *Menu, e *input.Event) int {
-	if n.palette && n.Ctx().IME.Composing() && (e.Text != "" || input.KeysymIs(e.Keysym, "Escape")) {
-		return 1
-	}
-
 	if input.KeysymIs(e.Keysym, "Escape") && n.query != "" {
 		n.query = ""
 		menuFilter(n)
@@ -981,11 +982,91 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 // Choice holds the shared selection state of dropdowns and segmented selectors.
 type Choice struct {
-	Label    string
-	IconOnly bool
-	widgetstate.ChoiceItems
-	widgetstate.ItemIndex
-	widgetstate.IconItems
+	rasm.Binding
+	rasm.ChangeHook
+	Label         string
+	IconOnly      bool
+	Items         []string
+	ItemIcons     []icons.Icon
+	Value, Defval float64
+	NoUndo        bool
+}
+
+// SetItems replaces the choices and silently clamps the selected index.
+func (n *Choice) SetItems(items []string) {
+	owner := n.OwnerBase()
+
+	n.Items = slices.Clone(items)
+	n.Value = min(n.Value, float64(max(0, len(items)-1)))
+
+	owner.Relayout()
+	owner.Invalidate()
+}
+
+// ItemText returns the label or an empty string outside the choice list.
+func (n *Choice) ItemText(i int) string {
+	if i < 0 || i >= len(n.Items) {
+		return ""
+	}
+
+	return n.Items[i]
+}
+
+// SetIcons copies icons in choice order.
+func (n *Choice) SetIcons(items []icons.Icon) {
+	owner := n.OwnerBase()
+
+	n.ItemIcons = slices.Clone(items)
+
+	owner.Relayout()
+	owner.Invalidate()
+}
+
+// ItemIcon returns the choice icon or the zero icon when none is set.
+func (n *Choice) ItemIcon(i int) icons.Icon {
+	if i < 0 || i >= len(n.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return n.ItemIcons[i]
+}
+
+// ItemIconAt returns the icon for accessibility and inspection.
+func (n *Choice) ItemIconAt(i int) icons.Icon {
+	return n.ItemIcon(i)
+}
+
+// ScalarValue returns the selected index.
+func (n *Choice) ScalarValue() float64 {
+	return n.Value
+}
+
+// Bounds reports the zero lower bound and unit step of a selection.
+func (*Choice) Bounds() (float64, float64, float64, bool, bool) {
+	return 0, 0, 1, true, false
+}
+
+// SetDefault sets the reset target.
+func (n *Choice) SetDefault(value float64) {
+	n.OwnerBase().Stale()
+
+	n.Defval = value
+}
+
+// SetValueInitial synchronizes the choice with its model without changing the reset target.
+func (n *Choice) SetValueInitial(value float64) {
+	n.OwnerBase().Stale()
+	n.SetValueSilent(value)
+}
+
+// SetValueSilent changes the selected index without notifying listeners.
+func (n *Choice) SetValueSilent(value float64) {
+	rasm.StoreScalar(n.OwnerBase(), &n.Value, math.Round(max(0, value)), false, n.NoUndo)
+}
+
+// SetValue notifies listeners when the selected index changes.
+func (n *Choice) SetValue(value float64) {
+	rasm.StoreScalar(n.OwnerBase(), &n.Value, math.Round(max(0, value)), true, n.NoUndo)
 }
 
 // ToText returns the current item label.
@@ -1028,7 +1109,7 @@ func (n *Choice) PopupPick(data any) {
 
 // SetIconOnly hides choice labels when enabled.
 func (n *Choice) SetIconOnly(on bool) {
-	owner := n.ChoiceItems.OwnerBase()
+	owner := n.OwnerBase()
 	owner.Stale()
 
 	if n.IconOnly == on {
@@ -1060,7 +1141,7 @@ func OwnsPopup(n *rasm.Base) bool {
 
 // Configure initializes the labels, selection and change callback.
 func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
-	owner := n.ChoiceItems.OwnerBase()
+	owner := n.OwnerBase()
 	o.Apply(owner.Widget)
 
 	if label != "" {
@@ -1074,15 +1155,9 @@ func (n *Choice) Configure(label string, items []string, value string, o ChoiceO
 	}
 
 	if value == "" {
-		n.SetValueInitial(-1)
-	} else {
-		for i, it := range items {
-			if it == value {
-				n.SetValueInitial(float64(i))
-
-				break
-			}
-		}
+		n.SetValueInitial(0)
+	} else if i := slices.Index(items, value); i >= 0 {
+		n.SetValueInitial(float64(i))
 	}
 
 	n.SetDefault(n.Value)
@@ -2302,6 +2377,6 @@ func (w *Choice) LabelValue() string {
 func (w *Choice) SetLabel(s string) {
 	w.Label = s
 
-	w.ChoiceItems.OwnerBase().Relayout()
-	w.ChoiceItems.OwnerBase().Invalidate()
+	w.OwnerBase().Relayout()
+	w.OwnerBase().Invalidate()
 }

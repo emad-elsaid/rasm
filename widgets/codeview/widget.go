@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	static "github.com/emad-elsaid/rasm/widgets/text"
@@ -23,8 +22,7 @@ import (
 type Codeview struct {
 	caption *static.Text
 	rasm.Base
-	widgetstate.VerticalScroll
-	widgetstate.HorizontalScroll
+	Scroll, ScrollX  int
 	source, language string
 	numbers          bool
 	maxLines         int
@@ -40,7 +38,7 @@ type Codeview struct {
 // New highlights source using the language in o.
 func New(source string, o Opt) *Codeview {
 	w := &Codeview{language: o.Language, numbers: o.LineNumbers, maxLines: o.MaxLines}
-	rasm.InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)
+	rasm.InitBase(w)
 	o.Apply(w)
 
 	if w.maxLines <= 0 {
@@ -58,6 +56,25 @@ func New(source string, o Opt) *Codeview {
 // WidgetInfo enables wheel input over the listing.
 func (*Codeview) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "codeview", Flags: rasm.ClsInteractive}
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (w *Codeview) ScrollPos() int {
+	return w.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (w *Codeview) SetScroll(px int) {
+	w.Scroll = px
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetScrollX sets the horizontal offset in pixels.
+func (w *Codeview) SetScrollX(px int) {
+	w.ScrollX = px
+	w.Relayout()
+	w.Invalidate()
 }
 
 // Copy writes the original source, including tabs and line endings, to the attached clipboard.

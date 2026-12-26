@@ -364,7 +364,7 @@ func (i *Inspector) updateAccessibility() {
 		selected rasm.A11yID
 	)
 
-	if j := int(a.rows.Value); j >= 0 && j < len(a.entries) {
+	if j := int(a.rows.ScalarValue()); j >= 0 && j < len(a.entries) {
 		selected = a.entries[j].ID
 	}
 
@@ -414,7 +414,7 @@ func (i *Inspector) updateAccessibility() {
 
 	a.updateSummary(len(lines), len(nodes), missing)
 	setSelection(a.rows, lines, index)
-	i.describeAccessible(int(a.rows.Value))
+	i.describeAccessible(int(a.rows.ScalarValue()))
 }
 
 func (i *Inspector) describeAccessible(index int) {
@@ -1241,7 +1241,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 			return
 		}
 
-		if index >= 0 && index < len(e.shown) && index == int(e.rows.Value) &&
+		if index >= 0 && index < len(e.shown) && index == int(e.rows.ScalarValue()) &&
 			index == e.rows.RowAt(e.rows.Ctx().PressY) {
 			i.reveal(e.shown[index].node.Value())
 		}
@@ -1510,7 +1510,7 @@ func (i *Inspector) updateNetwork() {
 
 	var selected uint64
 
-	if j := int(n.rows.Value); j >= 0 && j < len(n.shown) {
+	if j := int(n.rows.ScalarValue()); j >= 0 && j < len(n.shown) {
 		selected = n.shown[j].id
 	}
 
@@ -1543,7 +1543,7 @@ func (i *Inspector) updateNetwork() {
 	setSelection(n.rows, lines, index)
 	n.updateChart()
 	n.summary(n.chart.Range())
-	i.requestDetail(int(n.rows.Value))
+	i.requestDetail(int(n.rows.ScalarValue()))
 }
 
 func (i *Inspector) requestDetail(index int) {

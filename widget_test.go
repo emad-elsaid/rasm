@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
@@ -19,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/popover"
@@ -28,6 +30,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -374,6 +377,273 @@ func TestBase_Has(t *testing.T) {
 	}
 }
 
+type touchButton struct {
+	counterButton
+	phases []int
+}
+
+func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
+	b.phases = append(b.phases, phase)
+
+	return 1
+}
+
+func TestContext_TakeFocus(t *testing.T) {
+	t.Run("context click respects redirected focus", func(t *testing.T) {
+		a := textfield.New("", "", textfield.Opt{})
+		b := textfield.New("", "", textfield.Opt{})
+		c := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(column.New(column.Opt{}, a, b, c), 320, 180)
+
+		defer s.Close()
+
+		menu.Bind(s.Ctx)
+
+		a.OnChange = func() { s.Ctx.FocusNode(c) }
+
+		s.Ctx.FocusNode(a)
+		s.Key("x", "x", 0)
+		s.Ctx.ContextMenu(b.X+5, b.Y+5, 0)
+		require.Same(t, &c.Base, s.Focus())
+		require.Zero(t, s.Ctx.Popups.Len())
+	})
+
+	t.Run("rejected textarea press cannot start a selection", func(t *testing.T) {
+		field := textfield.New("", "", textfield.Opt{})
+		area := textarea.New("one two three", textarea.Opt{})
+		panel := popover.New("Edit", popover.Opt{}, area)
+		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		panel.Press(&input.Event{})
+
+		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
+		s.Frame()
+
+		x, y := area.X+10, area.Y+10
+		require.Same(t, &area.Base, s.Ctx.HitAt(x, y))
+		s.Press(x, y, 0)
+		s.Motion(x+40, y, input.Button1)
+		s.Release(x+40, y, 0)
+		require.False(t, area.HasSelection())
+
+		s.Click(x, y, 0)
+		s.Click(x, y, 0)
+		require.False(t, area.HasSelection())
+		require.Same(t, &field.Base, s.Focus())
+	})
+
+	for _, action := range []string{
+		"redirect focus", "redirect IME commit", "replace contact",
+		"hide target", "disable target", "hide parent", "disable parent",
+	} {
+		t.Run("raw touch/"+action, func(t *testing.T) {
+			target := &touchButton{}
+			rasm.InitBase(target)
+
+			parent := column.New(column.Opt{}, target)
+			other := textfield.New("", "", textfield.Opt{})
+
+			var s *coretest.Session
+
+			editor := textfield.New("", "", textfield.Opt{OnChange: func(string) {
+				switch action {
+				case "redirect focus", "redirect IME commit":
+					s.Ctx.FocusNode(other)
+				case "replace contact":
+					s.Touch(1, input.TouchDown, 10, 10, 0)
+				case "hide target":
+					target.SetVisible(false)
+				case "disable target":
+					target.SetEnabled(false)
+				case "hide parent":
+					parent.SetVisible(false)
+				case "disable parent":
+					parent.SetEnabled(false)
+				}
+			}})
+
+			s = coretest.New(column.New(column.Opt{}, parent, editor, other), 300, 200)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(editor)
+
+			if action == "redirect IME commit" {
+				editor.SetLive(true)
+				s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+				s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "x"})
+			} else {
+				s.Key("x", "x", 0)
+			}
+
+			require.Zero(t, s.Touch(1, input.TouchDown, 10, 10, 0))
+			s.Touch(1, input.TouchMove, 20, 10, 0)
+			s.Touch(1, input.TouchUp, 20, 10, 0)
+			require.Equal(t, "x", editor.Text)
+
+			switch action {
+			case "replace contact":
+				require.Equal(t, []int{input.TouchDown, input.TouchMove, input.TouchUp}, target.phases)
+			case "redirect focus", "redirect IME commit":
+				require.Same(t, &other.Base, s.Focus())
+				require.Empty(t, target.phases)
+			default:
+				require.Nil(t, s.Focus())
+				require.Empty(t, target.phases)
+			}
+		})
+	}
+
+	for _, name := range []string{"ordinary", "capturing"} {
+		t.Run("nested popover/"+name, func(t *testing.T) {
+			capture := name == "capturing"
+			editor := textfield.New("", "", textfield.Opt{})
+			field := textfield.New("", "", textfield.Opt{})
+			inner := popover.New("Inner", popover.Opt{}, field)
+			outer := popover.New("Outer", popover.Opt{}, inner)
+			s := coretest.New(column.New(column.Opt{}, editor, outer), 400, 300)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+			outer.Press(&input.Event{})
+
+			rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = capture
+
+			inner.Press(&input.Event{})
+			s.Frame()
+			require.Equal(t, 2, s.Ctx.Popups.Len())
+
+			x, y := field.X+field.W/2, field.Y+field.H/2
+			require.Same(t, &field.Base, s.Ctx.HitAt(x, y))
+			s.Click(x, y, 0)
+			s.Key("y", "y", 0)
+
+			if capture {
+				require.Same(t, &editor.Base, s.Focus())
+				require.Empty(t, editor.Text)
+				require.Equal(t, "x", editor.Edit.Text)
+				require.Nil(t, field.Edit)
+			} else {
+				require.Same(t, &field.Base, s.Focus())
+				require.Equal(t, "x", editor.Text)
+				require.Equal(t, "y", field.Edit.Text)
+			}
+		})
+	}
+}
+
+func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("child declines Delete", func(t *testing.T) {
+		editor := textfield.New("", "draft", textfield.Opt{})
+		s := coretest.New(editor, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+
+		outer := menu.New(nil, menu.Opt{})
+
+		outer.Placement().CaptureKeys = true
+		s.Ctx.Popups.Open(outer, editor, nil)
+
+		inner := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+			s.Ctx.Popups.CloseAfter(outer)
+
+			return 0
+		}})
+		s.Ctx.Popups.Open(inner, editor, outer)
+		s.Key("", "Delete", 0)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Equal(t, "draft", editor.Edit.Text)
+	})
+
+	t.Run("nested context click", func(t *testing.T) {
+		editor := textfield.New("", "draft", textfield.Opt{})
+		s := coretest.New(editor, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+		rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+			outer := menu.New(nil, menu.Opt{})
+			s.Ctx.Popups.Open(outer, editor, nil)
+			s.Ctx.Popups.Open(menu.New(nil, menu.Opt{}), editor, outer)
+		})
+		s.Ctx.ContextMenu(10, 10, 0)
+		require.Equal(t, 2, s.Ctx.Popups.Len())
+		s.Key("", "Escape", 0)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		s.Key("x", "x", 0)
+		require.Equal(t, "draft", editor.Edit.Text)
+	})
+
+	for _, name := range []string{"explicit", "context menu"} {
+		t.Run("shared anchor/"+name, func(t *testing.T) {
+			editor := textfield.New("", "draft", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(editor)
+
+			if name == "context menu" {
+				menu.Bind(s.Ctx)
+				s.Ctx.ContextMenu(10, 10, 0)
+			} else {
+				outer := menu.New(nil, menu.Opt{})
+
+				outer.Placement().CaptureKeys = true
+				s.Ctx.Popups.Open(outer, editor, nil)
+			}
+
+			inner := menu.New([]rasm.MenuItem{{Text: "Exit", Enabled: 1}}, menu.Opt{})
+			s.Ctx.Popups.Open(inner, editor, s.Ctx.Popups.At(0))
+			require.Equal(t, 2, s.Ctx.Popups.Len())
+			s.Key("x", "x", 0)
+			require.Equal(t, "draft", editor.Edit.Text)
+			require.False(t, s.Ctx.TakeFocus(inner))
+			require.Same(t, &editor.Base, s.Focus())
+
+			if name == "context menu" {
+				s.Key("", "Delete", 0)
+				require.Zero(t, s.Ctx.Popups.Len())
+				require.Empty(t, editor.Edit.Text)
+			}
+		})
+	}
+
+	t.Run("touch overlay", func(t *testing.T) {
+		owner := newFrameProbe()
+
+		owner.overlay = newDot()
+
+		s := coretest.New(owner, 400, 300)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, s.Ctx.TakeFocus(owner))
+		require.True(t, s.Ctx.ShowTouchOverlay())
+
+		outer := menu.New(nil, menu.Opt{})
+		inner := menu.New([]rasm.MenuItem{{Text: "Exit", Enabled: 1}}, menu.Opt{})
+
+		s.Ctx.Popups.Open(outer, owner.overlay, nil)
+		s.Ctx.Popups.Open(inner, owner, outer)
+		s.Key("", "Down", 0)
+		require.Equal(t, 0, inner.HoveredIndex())
+		require.False(t, s.Ctx.TakeFocus(inner))
+	})
+}
+
 func TestContext_FocusNode(t *testing.T) {
 	ctx, root := rig()
 
@@ -428,7 +698,7 @@ func TestEditNext(t *testing.T) {
 	b.Text = "two"
 	root.Add(b)
 
-	a.BeginEdit(a, a.Text, true)
+	a.Activate()
 	require.Same(t, a, ctx.Focus.Widget)
 	require.NotNil(t, a.Edit)
 
@@ -436,7 +706,7 @@ func TestEditNext(t *testing.T) {
 	require.Same(t, b, ctx.Focus.Widget)
 	require.NotNil(t, b.Edit)
 
-	require.Equal(t, 1, b.EditKey(&input.Event{Keysym: "Return"}))
+	require.Equal(t, 1, b.Key(&input.Event{Keysym: "Return"}))
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, b.Edit)
 }

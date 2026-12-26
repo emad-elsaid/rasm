@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
@@ -37,9 +36,9 @@ type Panel struct {
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
-	widgetstate.Fold
-	Icon   icons.Icon
-	Pinned bool
+	Collapsed bool
+	Icon      icons.Icon
+	Pinned    bool
 
 	Body               *panelbody.PanelBody
 	Category           string
@@ -51,10 +50,10 @@ type Panel struct {
 // New creates a panel with options.
 func New(title string, o Opt, children ...rasm.Widget) *Panel {
 	w := &Panel{Icon: o.Icon}
-	n := rasm.InitBase(w, &w.Fold)
+	rasm.InitBase(w)
 
 	w.Body = panelbody.New()
-	n.Add(w.Body)
+	w.Add(w.Body)
 
 	o.Apply(w)
 
@@ -101,6 +100,16 @@ func (p *Panel) SetIcon(icon icons.Icon) {
 	p.Icon = icon
 	p.Relayout()
 	p.Invalidate()
+}
+
+// IsCollapsed reports whether the panel is folded.
+func (p *Panel) IsCollapsed() bool {
+	return p.Collapsed
+}
+
+// SetCollapsed folds or opens the panel without sending an input event.
+func (p *Panel) SetCollapsed(on bool) {
+	p.UpdateStyle(&p.Collapsed, on, true)
 }
 
 // Toggle flips the panel without sending an input event.

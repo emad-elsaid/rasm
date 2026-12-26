@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -28,7 +27,7 @@ type Checkbox struct {
 // New creates an option box.
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
-	rasm.InitBase(n, &n.Scalar)
+	rasm.InitBase(n, &n.Boolean)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetTooltip(o.Tooltip)
@@ -83,11 +82,48 @@ func (*Checkbox) WidgetInfo() rasm.Metadata {
 
 // Boolean shares value and input behavior between boolean controls.
 type Boolean struct {
-	widgetstate.Scalar
-	HTML         bool
-	sweeping     bool
-	lastX, lastY int
-	dragValue    float64
+	rasm.Binding
+	rasm.ChangeHook
+	Value, Defval float64
+	NoUndo        bool
+	defaultSet    bool
+	HTML          bool
+	sweeping      bool
+	lastX, lastY  int
+	dragValue     float64
+}
+
+// ScalarValue returns the current value, where zero means unchecked.
+func (b *Boolean) ScalarValue() float64 {
+	return b.Value
+}
+
+// SetDefault sets the value restored by Reset.
+func (b *Boolean) SetDefault(value float64) {
+	b.OwnerBase().Stale()
+
+	b.Defval, b.defaultSet = value, true
+}
+
+// SetValueInitial stores a value silently and uses the first assignment as the reset default.
+func (b *Boolean) SetValueInitial(value float64) {
+	b.OwnerBase().Stale()
+
+	if !b.defaultSet {
+		b.SetDefault(value)
+	}
+
+	b.SetValueSilent(value)
+}
+
+// SetValueSilent updates the check state without notifying listeners.
+func (b *Boolean) SetValueSilent(value float64) {
+	rasm.StoreScalar(b.OwnerBase(), &b.Value, value, false, b.NoUndo)
+}
+
+// SetValue notifies listeners when the value changes.
+func (b *Boolean) SetValue(value float64) {
+	rasm.StoreScalar(b.OwnerBase(), &b.Value, value, true, b.NoUndo)
 }
 
 // Configure sets the initial value, reset target and change callback.

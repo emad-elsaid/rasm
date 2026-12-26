@@ -21,7 +21,7 @@ type Decorator struct {
 // New creates a keyframe dot.
 func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
-	rasm.InitBase(n, &n.Scalar)
+	rasm.InitBase(n, &n.Boolean)
 	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 

@@ -32,10 +32,15 @@ type frameProbe struct {
 	frames, draws, frees int
 	drawN                [4]int
 	onFrame              func()
+	onOverlay            func()
 	overlay              rasm.Widget
 }
 
 func (n *frameProbe) TouchOverlay() rasm.Widget {
+	if n.onOverlay != nil {
+		n.onOverlay()
+	}
+
 	return n.overlay
 }
 
@@ -146,6 +151,26 @@ func TestBase_RequestFrame(t *testing.T) {
 }
 
 func TestContext_ShowTouchOverlay(t *testing.T) {
+	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
+		ctx, owner, _ := frameRig(t)
+		other, current := newFrameProbe(), newFrameProbe()
+		ctx.Root.Add(other)
+
+		owner.overlay = newFrameProbe()
+		other.overlay = current
+		owner.onOverlay = func() {
+			require.True(t, ctx.TakeFocus(other))
+			require.True(t, ctx.ShowTouchOverlay())
+		}
+
+		ctx.Focus = &owner.Base
+		require.False(t, ctx.ShowTouchOverlay())
+		require.Nil(t, rasm.BaseOf(owner.overlay).Parent)
+		require.Same(t, &other.Base, current.Parent)
+		ctx.HideTouchOverlay()
+		require.Equal(t, 1, current.frees)
+	})
+
 	t.Run("adding a control damages the frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		layer := column.New(column.Opt{}, button.New("First", button.Opt{}))

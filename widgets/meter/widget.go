@@ -6,7 +6,6 @@ package meter
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -15,7 +14,11 @@ import (
 type Meter struct {
 	rasm.Base
 	tooltip.Support
-	widgetstate.ValueRange
+	rasm.ChangeHook
+	Value                       float64
+	Vmin, Vmax                  float64
+	HasMin, HasMax              bool
+	NoUndo                      bool
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
 }
@@ -23,7 +26,7 @@ type Meter struct {
 // New creates a progress bar with HTML's low/high/optimum gauge.
 func New(value float64, o Opt) *Meter {
 	n := &Meter{}
-	rasm.InitBase(n, &n.ValueRange)
+	rasm.InitBase(n)
 
 	n.Vmin, n.Vmax = 0, 1
 	n.HasMin, n.HasMax = true, true
@@ -50,9 +53,51 @@ func New(value float64, o Opt) *Meter {
 		n.SetOptimum(*o.Optimum)
 	}
 
-	n.SetValueInitial(value)
+	n.SetValueSilent(value)
 
 	return n
+}
+
+// ScalarValue returns the gauge value.
+func (w *Meter) ScalarValue() float64 {
+	return w.Value
+}
+
+// SetMin sets the lower bound of the gauge.
+func (w *Meter) SetMin(value float64) {
+	w.Stale()
+
+	w.Vmin, w.HasMin = value, true
+}
+
+// SetMax sets the upper bound of the gauge.
+func (w *Meter) SetMax(value float64) {
+	w.Stale()
+
+	w.Vmax, w.HasMax = value, true
+}
+
+// ClampValue applies the meter's active limits.
+func (w *Meter) ClampValue(value float64) float64 {
+	if w.HasMin && value < w.Vmin {
+		value = w.Vmin
+	}
+
+	if w.HasMax && value > w.Vmax {
+		return w.Vmax
+	}
+
+	return value
+}
+
+// SetValueSilent clamps the gauge value without notifying listeners.
+func (w *Meter) SetValueSilent(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(value), false, w.NoUndo)
+}
+
+// SetValue notifies listeners only when the constrained value changes.
+func (w *Meter) SetValue(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(value), true, w.NoUndo)
 }
 
 // SetBounds sets the low, high and optimum marks.

@@ -541,6 +541,10 @@ func (w *Textarea) Press(e *input.Event) int {
 
 // Dbl selects the word at the pointer.
 func (w *Textarea) Dbl(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && !ctx.TakeFocus(w) {
+		return 0
+	}
+
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 	offset, line := taOffsetAt(rd, w, e.X, e.Y)
@@ -574,6 +578,10 @@ func (w *Textarea) CollapseSelection() {
 
 // Drag moves the scrollbar or extends the selection to the pointer.
 func (w *Textarea) Drag(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
+		return 0
+	}
+
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 

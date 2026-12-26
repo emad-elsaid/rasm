@@ -31,6 +31,16 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	return n
 }
 
+func TestSidetabs_SetScroll(t *testing.T) {
+	n := overflowSide(rasm.NewRenderer(), 100)
+	require.Equal(t, -1, n.HoveredIndex())
+
+	n.SetScroll(8)
+	n.Arrange(rasm.RendererOf(n))
+	require.Equal(t, 8, n.ScrollPos())
+	require.Zero(t, n.SelectedIndex())
+}
+
 func TestNew(t *testing.T) {
 	t.Run("TabPageIdentity", func(t *testing.T) {
 		var missing *text.Text

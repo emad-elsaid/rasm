@@ -5,13 +5,13 @@ package gridview
 
 import (
 	"image"
+	"math"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -19,13 +19,14 @@ import (
 type Gridview struct {
 	labels []*text.Text
 	rasm.Base
-	widgetstate.HoverIndex
-	widgetstate.ChoiceItems
-	widgetstate.VerticalScroll
-	widgetstate.ItemIndex
-	widgetstate.IconItems
-	Tile   float32
-	colors [][4]float32
+	rasm.ChangeHook
+	Hot, Scroll int
+	Items       []string
+	ItemIcons   []icons.Icon
+	Value       float64
+	NoUndo      bool
+	Tile        float32
+	colors      [][4]float32
 }
 
 // GridItem describes a preview tile where Color takes precedence over Icon.
@@ -37,15 +38,8 @@ type GridItem struct {
 
 // New builds a preview grid where double-click or Return activates a tile.
 func New(items []GridItem, value int, o Opt) *Gridview {
-	widget := &Gridview{}
-	rasm.InitBase(
-		widget,
-		&widget.HoverIndex,
-		&widget.ChoiceItems,
-		&widget.VerticalScroll,
-		&widget.ItemIndex,
-		&widget.IconItems,
-	)
+	widget := &Gridview{Hot: -1}
+	rasm.InitBase(widget)
 
 	o.Apply(widget)
 
@@ -61,7 +55,7 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	widget.SetTile(float32(tile))
 	widget.SetHeight(float32(rows))
 	SetGridViewItems(widget, items)
-	widget.SetValueInitial(float64(value))
+	widget.SetValueSilent(float64(value))
 
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate
@@ -81,6 +75,76 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	}
 
 	return widget
+}
+
+// HoveredIndex returns the hovered tile or -1.
+func (w *Gridview) HoveredIndex() int {
+	return w.Hot
+}
+
+// ScrollPos returns the first visible tile row.
+func (w *Gridview) ScrollPos() int {
+	return w.Scroll
+}
+
+// SetScroll sets the first visible tile row.
+func (w *Gridview) SetScroll(row int) {
+	w.Scroll = row
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetItems replaces the labels and silently clamps the selected tile.
+func (w *Gridview) SetItems(items []string) {
+	w.Items = slices.Clone(items)
+	w.Value = min(w.Value, float64(max(0, len(items)-1)))
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetIcons copies the preview icons in tile order.
+func (w *Gridview) SetIcons(items []icons.Icon) {
+	w.ItemIcons = slices.Clone(items)
+	w.Relayout()
+	w.Invalidate()
+}
+
+// ItemIconAt returns the tile's preview or the zero icon.
+func (w *Gridview) ItemIconAt(i int) icons.Icon {
+	if i < 0 || i >= len(w.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return w.ItemIcons[i]
+}
+
+// ItemText returns the tile label or an empty string outside the grid.
+func (w *Gridview) ItemText(i int) string {
+	if i < 0 || i >= len(w.Items) {
+		return ""
+	}
+
+	return w.Items[i]
+}
+
+// Bounds reports the zero lower bound and unit step of a tile selection.
+func (*Gridview) Bounds() (float64, float64, float64, bool, bool) {
+	return 0, 0, 1, true, false
+}
+
+// ScalarValue returns the selected tile index.
+func (w *Gridview) ScalarValue() float64 {
+	return w.Value
+}
+
+// SetValueSilent selects a tile without notifying listeners.
+func (w *Gridview) SetValueSilent(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, math.Round(max(0, value)), false, w.NoUndo)
+}
+
+// SetValue notifies listeners when the selected tile changes.
+func (w *Gridview) SetValue(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, math.Round(max(0, value)), true, w.NoUndo)
 }
 
 // GridTileRect returns the tile bounds used for drawing and hit testing.

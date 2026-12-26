@@ -19,6 +19,74 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTextField_Configure(t *testing.T) {
+	n := New("Old", "value", Opt{})
+	n.Configure("", "new", rasm.Opt{}, nil)
+	require.Len(t, n.Kids, 1)
+	require.Equal(t, "Old", n.Label)
+	require.Equal(t, "new", n.Text)
+}
+
+func TestTextField_TextValue(t *testing.T) {
+	w := New("", "", Opt{})
+
+	var changes []string
+
+	w.OnChange = func() { changes = append(changes, w.TextValue()) }
+	w.SetPlaceholder("hint")
+	w.SetTextValue("first")
+	require.Equal(t, "hint", w.Placeholder)
+	require.Equal(t, "first", w.TextValue())
+	w.SetValueString("second")
+	w.SetValueString("second")
+	require.Equal(t, []string{"second"}, changes)
+}
+
+func TestBeginEdit(t *testing.T) {
+	t.Run("CommitsPreviousField", func(t *testing.T) {
+		a, b := New("", "one", Opt{}), New("", "two", Opt{})
+		ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
+
+		defer ctx.Free()
+
+		a.Activate()
+		a.Key(&input.Event{Text: "changed"})
+		b.Activate()
+		require.Same(t, &b.Base, ctx.Focus)
+		require.Equal(t, "changed", a.Text)
+		require.Nil(t, a.Edit)
+	})
+	t.Run("CommitCallbackOpensTarget", func(t *testing.T) {
+		b := New("", "two", Opt{})
+		a := New("", "one", Opt{OnChange: func(string) { b.Activate() }})
+		s := coretest.New(column.New(column.Opt{}, a, b), 200, 80)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(a)
+		s.Key("x", "x", 0)
+		s.Ctx.FocusNode(b)
+		s.Key("y", "y", 0)
+		require.Same(t, &b.Base, s.Focus())
+		require.NotNil(t, b.Edit)
+		require.Equal(t, "y", b.Edit.Text)
+	})
+}
+
+func TestHandleKey(t *testing.T) {
+	w := New("", "aé", Opt{})
+	ctx := rasm.NewContext(w)
+
+	defer ctx.Free()
+
+	w.Edit = BeginEdit(w, w.Text, false)
+
+	ctx.RD = nil
+
+	w.Key(&input.Event{Keysym: "Left"})
+	require.Equal(t, 1, w.Edit.Caret)
+}
+
 func TestTextField_WidgetInfo(t *testing.T) {
 	text := New("", "", Opt{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, text.Meta.Flags)
@@ -79,6 +147,51 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("ReopenOnCommit", func(t *testing.T) {
+		field := New("", "", Opt{})
+		s := coretest.New(field, 200, 30)
+
+		defer s.Close()
+
+		field.OnChange = field.Activate
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+		s.Key("", "Return", 0)
+		s.Key("y", "y", 0)
+		require.Same(t, &field.Base, s.Focus())
+		require.NotNil(t, field.Edit)
+		require.Equal(t, "y", field.Edit.Text)
+	})
+
+	for _, key := range []string{"Return", "Tab"} {
+		t.Run("RedirectFocusOn"+key, func(t *testing.T) {
+			a, b, c := New("", "a", Opt{}), New("", "b", Opt{}), New("", "c", Opt{})
+			s := coretest.New(column.New(column.Opt{}, a, b, c), 200, 150)
+
+			defer s.Close()
+
+			if key == "Return" {
+				a.SetEvents(true)
+
+				s.Ctx.Tap = func(e rasm.Event) {
+					if e.EventKind() == rasm.BuiltinKind(rasm.EvSubmit) {
+						s.Ctx.FocusNode(c)
+					}
+				}
+			} else {
+				a.OnChange = func() { s.Ctx.FocusNode(c) }
+			}
+
+			s.Ctx.FocusNode(a)
+			s.Key("x", "x", 0)
+			s.Key("", key, 0)
+			require.Same(t, &c.Base, s.Focus())
+			require.Nil(t, a.Edit)
+			require.Nil(t, b.Edit)
+			require.NotNil(t, c.Edit)
+		})
+	}
+
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
 		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
@@ -191,7 +304,7 @@ func TestTextField_Key(t *testing.T) {
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 		ctx.Layout()
-		a.BeginEdit(a, "a", false)
+		a.Activate()
 		rasm.EditNext(a, 1)
 		require.Same(t, b.BaseWidget(), ctx.Focus)
 		// Tab from the last field wraps to the first

@@ -6,23 +6,19 @@ package separator
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 )
 
 // Separator reserves space with an optional dividing line.
 type Separator struct {
 	Vertical, Line bool
+	Factor         float64
 	rasm.Base
-
-	widgetstate.FactorValue
 }
 
 // New creates vertical space, optionally with a line.
 func New(o Opt) *Separator {
-	n := &Separator{}
-	rasm.InitBase(n, &n.FactorValue)
-
-	n.Factor = 0.5
+	n := &Separator{Factor: 0.5}
+	rasm.InitBase(n)
 	o.Apply(n)
 
 	if o.Factor != nil {
@@ -39,6 +35,18 @@ func New(o Opt) *Separator {
 // WidgetInfo returns the separator widget's class metadata.
 func (*Separator) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "separator"}
+}
+
+// FactorAmount returns the separator thickness in layout units.
+func (w *Separator) FactorAmount() float64 {
+	return w.Factor
+}
+
+// SetFactor sets the separator thickness in layout units.
+func (w *Separator) SetFactor(f float64) {
+	w.Factor = f
+	w.Relayout()
+	w.Invalidate()
 }
 
 // Measure reserves thickness perpendicular to the divider.

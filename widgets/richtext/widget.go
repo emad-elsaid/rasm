@@ -172,6 +172,15 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 
 // Press starts a selection or extends it from the anchor with Shift.
 func (w *Richtext) Press(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && ctx.PreservesFocus(&w.Base) {
+		_, w.pressed = w.hit(e)
+		if e.Shift() {
+			w.pressed = -1
+		}
+
+		return 1
+	}
+
 	blocks, i := w.blocks()
 	for _, b := range blocks {
 		b.discardBlurred()
@@ -198,11 +207,11 @@ func (w *Richtext) Press(e *input.Event) int {
 
 // Drag extends the selection and cancels link activation.
 func (w *Richtext) Drag(e *input.Event) int {
+	w.pressed = -1
+
 	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
 		return 0
 	}
-
-	w.pressed = -1
 
 	blocks, _ := w.blocks()
 	j := nearest(blocks, e.X, e.Y)

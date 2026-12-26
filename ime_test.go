@@ -5,9 +5,11 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
@@ -47,6 +49,41 @@ func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextFi
 }
 
 func TestIME_Event(t *testing.T) {
+	for _, popup := range []string{"explicit", "context", "palette"} {
+		t.Run("composition with "+popup, func(t *testing.T) {
+			field := textfield.New("", "draft", textfield.Opt{})
+			s := coretest.New(field, 480, 320)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(field)
+
+			switch popup {
+			case "explicit":
+				m := menu.New(nil, menu.Opt{})
+
+				m.Placement().CaptureKeys = true
+				s.Ctx.Popups.Open(m, field, nil)
+			case "context":
+				menu.Bind(s.Ctx)
+				s.Ctx.ContextMenu(10, 10, 0)
+			case "palette":
+				menu.OpenPalette(s.Ctx, []menu.Item{{Text: "Open"}}, nil)
+			}
+
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+
+			if popup == "explicit" {
+				s.Key("", "Escape", 0)
+			}
+
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "界", Composite: "面"})
+			s.Ctx.EndEdit(true)
+			require.Equal(t, "界面", field.Text)
+		})
+	}
+
 	t.Run("ImeTextFieldComposition", func(t *testing.T) {
 		ctx, n, r := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
 		ctx.FocusNode(n)
@@ -115,7 +152,7 @@ func TestIME_Event(t *testing.T) {
 
 	t.Run("ImeRejectsNumberAndMasked", func(t *testing.T) {
 		ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
-		num.BeginEdit(num, "1", true)
+		num.Activate()
 		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 
 		st, changed := ctx.IME.State()
@@ -267,6 +304,6 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 
 func TestIME_TextFocus(t *testing.T) {
 	ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
-	num.BeginEdit(num, "1", true)
+	num.Activate()
 	require.False(t, ctx.IME.TextFocus())
 }

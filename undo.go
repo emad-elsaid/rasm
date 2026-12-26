@@ -47,6 +47,27 @@ type undoTextField interface {
 	SetValueString(string)
 }
 
+// StoreScalar applies a constrained value and records undo only for notifying edits that allow it.
+func StoreScalar(owner *Base, dst *float64, value float64, notify, noUndo bool) {
+	if value == *dst {
+		return
+	}
+
+	if notify && !noUndo {
+		RecordUndo(owner, UndoNumber)
+	}
+
+	*dst = value
+
+	owner.Relayout()
+
+	if notify {
+		Changed(owner)
+	} else {
+		owner.Invalidate()
+	}
+}
+
 // RecordUndo captures the widget state before an edit.
 func RecordUndo(w Widget, kind int) {
 	if n := BaseOf(w); n != nil {

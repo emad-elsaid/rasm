@@ -65,10 +65,10 @@ func (v *Viewport) Frame() {
 	}
 }
 
-// Press focuses the viewport before dispatching a pointer press.
+// Press focuses keyboard-enabled scenes unless their layer preserves the editor's focus.
 func (v *Viewport) Press(e *input.Event) int {
-	if ctx := v.Ctx(); ctx != nil && v.opt.OnKey != nil {
-		ctx.TakeFocus(v)
+	if ctx := v.Ctx(); ctx != nil && v.opt.OnKey != nil && !ctx.PreservesFocus(&v.Base) && !ctx.TakeFocus(v) {
+		return 0
 	}
 
 	return dispatch(v.opt.OnPress, e)

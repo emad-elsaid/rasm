@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
@@ -26,16 +25,16 @@ type Toggle struct {
 	tooltip.Support
 	caption *text.Text
 	checkbox.Boolean
-	Icon icons.Icon
-	widgetstate.Relief
+	Icon   icons.Icon
+	Emboss bool
 	IconOn icons.Icon
 	Switch bool
 }
 
 // New creates a button that stays pressed.
 func New(title string, value bool, o Opt) *Toggle {
-	n := &Toggle{Switch: o.Switch}
-	rasm.InitBase(n, &n.Scalar, &n.Relief)
+	n := &Toggle{Switch: o.Switch, Emboss: !o.Flat}
+	rasm.InitBase(n, &n.Boolean)
 
 	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	n.SetTooltip(o.Tooltip)
@@ -53,11 +52,17 @@ func New(title string, value bool, o Opt) *Toggle {
 		n.SetIconOn(o.IconOn)
 	}
 
-	if o.Flat {
-		n.SetEmboss(false)
-	}
-
 	return n
+}
+
+// Embossed reports whether the toggle draws a raised background.
+func (b *Toggle) Embossed() bool {
+	return b.Emboss
+}
+
+// SetEmboss toggles the raised background.
+func (b *Toggle) SetEmboss(on bool) {
+	b.UpdateStyle(&b.Emboss, on, false)
 }
 
 // Arrange fits the caption to the control.

@@ -11,9 +11,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -22,16 +21,23 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	rasm.Base
+	rasm.ChangeHook
 	caption, valueCaption *text.Text
-	widgetstate.NumericRange
-	start, angle   float64
-	dragging, snap bool
+	Value, Defval         float64
+	Vmin, Vmax            float64
+	HasMin, HasMax        bool
+	Step                  float64
+	Suffix                string
+	Integer               bool
+	NoUndo                bool
+	start, angle          float64
+	dragging, snap        bool
 }
 
 // New clamps the initial value and uses it as the reset target.
 func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
-	rasm.InitBase(w, &w.NumericRange)
+	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
@@ -57,7 +63,9 @@ func New(title string, value float64, o Opt) *Dial {
 		value = o.Min
 	}
 
-	w.SetValueInitial(w.ClampValue(value))
+	w.SetValueSilent(value)
+
+	w.SetDefault(w.Value)
 
 	if cb := o.OnChange; cb != nil {
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.Value) }})
@@ -77,10 +85,71 @@ func (*Dial) WidgetInfo() rasm.Metadata {
 	}
 }
 
+// ScalarValue returns the current dial value.
+func (w *Dial) ScalarValue() float64 {
+	return w.Value
+}
+
+// Bounds reports the limits and keyboard increment.
+func (w *Dial) Bounds() (float64, float64, float64, bool, bool) {
+	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
+}
+
+// SetMin sets the lower stop.
+func (w *Dial) SetMin(value float64) {
+	w.Stale()
+
+	w.Vmin, w.HasMin = value, true
+}
+
+// SetMax sets the upper stop.
+func (w *Dial) SetMax(value float64) {
+	w.Stale()
+
+	w.Vmax, w.HasMax = value, true
+}
+
+// SetStep sets the keyboard increment and the spacing of enabled snap points.
+func (w *Dial) SetStep(value float64) {
+	w.Stale()
+
+	w.Step = value
+}
+
+// SetInteger switches the dial to whole values.
+func (w *Dial) SetInteger(on bool) {
+	w.UpdateStyle(&w.Integer, on, false)
+}
+
+// SetSuffix sets the unit displayed beside the value.
+func (w *Dial) SetSuffix(s string) {
+	w.Stale()
+
+	w.Suffix = s
+	w.Invalidate()
+}
+
+// ClampValue applies the dial's bounds and rounding rules.
+func (w *Dial) ClampValue(value float64) float64 {
+	return number.Clamp(value, w.Vmin, w.Vmax, w.HasMin, w.HasMax, w.Integer)
+}
+
+// SetDefault sets the value restored by Reset.
+func (w *Dial) SetDefault(value float64) {
+	w.Stale()
+
+	w.Defval = value
+}
+
+// SetValueSilent clamps the value without notifying listeners.
+func (w *Dial) SetValueSilent(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(value), false, w.NoUndo)
+}
+
 // SetValue clamps the value and ignores undefined results.
 func (w *Dial) SetValue(v float64) {
 	if !math.IsNaN(v) {
-		w.NumericRange.SetValue(v)
+		rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(v), true, w.NoUndo)
 	}
 }
 
@@ -96,7 +165,7 @@ func (w *Dial) ToText() (string, bool) {
 
 // FromText accepts a numeric expression with an optional unit.
 func (w *Dial) FromText(s string) bool {
-	v, ok := expr.EvalNumber(strings.TrimSuffix(s, w.Suffix))
+	v, ok := number.EvalNumber(strings.TrimSuffix(s, w.Suffix))
 	if ok {
 		w.SetValue(v)
 	}

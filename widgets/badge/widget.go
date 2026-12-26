@@ -6,7 +6,6 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -16,13 +15,14 @@ type Badge struct {
 	rasm.Base
 	tooltip.Support
 	caption *text.Text
-	widgetstate.Background
+	BG      [4]float32
+	HasBG   bool
 }
 
 // New creates a compact status pill with centered text.
 func New(title string, o Opt) *Badge {
 	w := &Badge{}
-	rasm.InitBase(w, &w.Background)
+	rasm.InitBase(w)
 
 	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base, Color: o.TextColor})
 	o.Apply(w)
@@ -33,6 +33,18 @@ func New(title string, o Opt) *Badge {
 	}
 
 	return w
+}
+
+// BackgroundColor returns the custom pill fill.
+func (n *Badge) BackgroundColor() [4]float32 {
+	return n.BG
+}
+
+// SetBG sets the pill fill, restoring the theme color for zero alpha.
+func (n *Badge) SetBG(c [4]float32) {
+	n.BG = c
+	n.HasBG = c[3] > 0
+	n.Invalidate()
 }
 
 // DisplayText returns the status caption.

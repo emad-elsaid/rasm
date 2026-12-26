@@ -36,15 +36,6 @@ func boundaries(p string) []string {
 		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/scope":
 		return []string{"", "gpu"}
-	case "internal/widgetstate":
-		return []string{"", "icons", "internal/scalar"}
-	case "internal/textinput":
-		return []string{"", "input", "text", "widgets/text"}
-	case "internal/rowview":
-		return []string{
-			"", "colors", "input", "internal/scalar", "internal/textinput", "internal/widgetstate",
-			"theme", "widgets/text", "widgets/textfield",
-		}
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
@@ -85,13 +76,13 @@ func widgetBoundaries(p string) []string {
 		return []string{"", "anim"}
 	case "widgets/number":
 		return []string{
-			"", "input", "internal/scalar", "internal/expr", "internal/textinput", "internal/widgetstate",
+			"", "input", "internal/scalar", "internal/expr", "text",
 			"widgets/text", "widgets/textfield", "widgets/tooltip",
 		}
 	case "widgets/filelist":
 		return []string{
 			"", "input", "colors", "icons", "internal/scalar", "internal/rename",
-			"internal/textinput", "internal/widgetstate", "widgets/text", "widgets/textfield",
+			"text", "widgets/text", "widgets/textfield",
 		}
 	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
@@ -100,17 +91,12 @@ func widgetBoundaries(p string) []string {
 	allowed := []string{
 		"input", "colors",
 		"", "internal/scalar", "gpu", "gpu/imbuf", "anim", "theme", "icons", "widgets/", "internal/colorfield",
-		"internal/widgetstate",
 	}
 
 	switch p {
-	case "widgets/list", "widgets/tree", "widgets/table", "widgets/fsmenu", "widgets/diffview", "widgets/logview":
-		return append(allowed, "internal/rowview")
-	case "widgets/hotkey":
-		return append(allowed, "internal/textinput")
-	case "widgets/textfield":
-		return append(allowed, "internal/textinput", "text")
-	case "widgets/selectionhandles",
+	case "widgets/list",
+		"widgets/textfield",
+		"widgets/selectionhandles",
 		"widgets/selectionmenu",
 		"widgets/codeview",
 		"widgets/text",

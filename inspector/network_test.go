@@ -90,10 +90,10 @@ func TestWindow_Transport(t *testing.T) {
 		p.Press(rows.X+10, rows.RowY(1)+5, 0)
 		p.Release(rows.X+10, rows.RowY(1)+5, 0)
 
-		require.Equal(t, 1, int(rows.Value))
+		require.Equal(t, 1, int(rows.ScalarValue()))
 		send()
 		child.next()
-		require.Equal(t, 2, int(rows.Value))
+		require.Equal(t, 2, int(rows.ScalarValue()))
 
 		chart := tools.view.network.chart
 		require.Equal(t, 2, chart.Selected())
@@ -104,7 +104,7 @@ func TestWindow_Transport(t *testing.T) {
 		x, y := chart.X+chart.W-2, chart.Y+chart.H/4
 		p.Press(x, y, 0)
 		p.Release(x, y, 0)
-		require.Equal(t, 0, int(rows.Value))
+		require.Equal(t, 0, int(rows.ScalarValue()))
 
 		for j := range tools.view.network.records {
 			r := &tools.view.network.records[j]

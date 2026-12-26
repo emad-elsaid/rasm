@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -19,15 +18,15 @@ import (
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
 	rasm.Base
-	state   widgetstate.Fold
-	Body    *column.Column
-	caption *text.Text
+	collapsed bool
+	Body      *column.Column
+	caption   *text.Text
 }
 
 // New stacks children below title, initially expanded unless configured otherwise.
 func New(title string, o Opt, children ...rasm.Widget) *Disclosure {
 	w := &Disclosure{Body: column.New(column.Opt{}, children...)}
-	rasm.InitBase(w, &w.state)
+	rasm.InitBase(w)
 	o.Apply(w)
 	w.Add(w.Body)
 
@@ -58,12 +57,12 @@ func (*Disclosure) WidgetInfo() rasm.Metadata {
 
 // IsCollapsed reports whether the body is hidden.
 func (w *Disclosure) IsCollapsed() bool {
-	return w.state.IsCollapsed()
+	return w.collapsed
 }
 
 // SetCollapsed updates visibility without sending a user event.
 func (w *Disclosure) SetCollapsed(on bool) {
-	w.state.SetCollapsed(on)
+	w.UpdateStyle(&w.collapsed, on, true)
 	w.Body.SetVisible(!on)
 }
 

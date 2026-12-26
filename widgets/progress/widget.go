@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -19,18 +18,17 @@ type Progress struct {
 	rasm.Base
 	tooltip.Support
 	caption *text.Text
-	widgetstate.FactorValue
+	Factor  float64
 }
 
 // New creates a bar whose drawing clamps value to 0..1.
 func New(value float64, o Opt) *Progress {
-	n := &Progress{}
-	rasm.InitBase(n, &n.FactorValue)
+	n := &Progress{Factor: value}
+	rasm.InitBase(n)
 
 	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
-	n.SetFactor(value)
 
 	return n
 }
@@ -43,6 +41,18 @@ func (w *Progress) DisplayText() string {
 // SetText replaces the caption over the bar.
 func (w *Progress) SetText(s string) {
 	w.caption.SetText(s)
+}
+
+// FactorAmount returns the fraction before display clamping.
+func (w *Progress) FactorAmount() float64 {
+	return w.Factor
+}
+
+// SetFactor updates the completion fraction.
+func (w *Progress) SetFactor(f float64) {
+	w.Factor = f
+	w.Relayout()
+	w.Invalidate()
 }
 
 // ScalarValue exposes the displayed fraction to accessibility clients.

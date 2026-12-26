@@ -368,7 +368,7 @@ func TestAttach(t *testing.T) {
 
 		i.Refresh()
 
-		sameSelection := id == a.entries[int(a.rows.Value)].ID
+		sameSelection := id == a.entries[int(a.rows.ScalarValue())].ID
 		require.True(t, sameSelection)
 	})
 	t.Run("console retains newest thousand lines", func(t *testing.T) {

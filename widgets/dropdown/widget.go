@@ -24,7 +24,7 @@ type Dropdown struct {
 // New creates an enum menu button; value is the selected item text.
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
-	rasm.InitBase(n, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
+	rasm.InitBase(n, &n.Choice)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetTooltip(opt.Tooltip)

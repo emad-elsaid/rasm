@@ -24,6 +24,12 @@ func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 	return r.Pixels()[10*r.Width()+x]
 }
 
+func TestProgress_SetFactor(t *testing.T) {
+	p := New(0, Opt{})
+	p.SetFactor(0.25)
+	require.InDelta(t, 0.25, p.Factor, 0)
+}
+
 func TestProgress_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 20)

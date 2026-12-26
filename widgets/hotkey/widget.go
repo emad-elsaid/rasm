@@ -8,8 +8,8 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/textinput"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -17,20 +17,88 @@ import (
 type Hotkey struct {
 	rasm.Base
 	tooltip.Support
-	textinput.Field
+	rasm.ChangeHook
+	caption     text.Text
+	Label, Text string
 	capturing   bool
 	placeholder string
 }
 
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
-	w := &Hotkey{placeholder: o.Placeholder}
-	rasm.InitBase(w, &w.Field)
+	w := &Hotkey{Label: title, Text: value, placeholder: o.Placeholder}
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
 
 	w.SetTooltip(o.Tooltip)
-	w.Configure(title, value, o.Opt, o.OnChange)
+	o.Apply(w)
+
+	if o.OnChange != nil {
+		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { o.OnChange(w.Text) }})
+	}
 
 	return w
+}
+
+// Arrange fits the shortcut caption.
+func (w *Hotkey) Arrange(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+}
+
+// LabelValue returns the control's label.
+func (w *Hotkey) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel updates the control's label.
+func (w *Hotkey) SetLabel(label string) {
+	w.Label = label
+	w.Relayout()
+	w.Invalidate()
+}
+
+// DisplayText returns the stored shortcut.
+func (w *Hotkey) DisplayText() string {
+	return w.Text
+}
+
+// TextValue returns the current shortcut.
+func (w *Hotkey) TextValue() string {
+	return w.Text
+}
+
+// SetTextValue updates the shortcut silently.
+func (w *Hotkey) SetTextValue(value string) {
+	w.Stale()
+
+	w.Text = value
+	w.Invalidate()
+}
+
+// SetValueString records the new shortcut and notifies listeners on change.
+func (w *Hotkey) SetValueString(value string) {
+	if w.Text != value {
+		rasm.RecordUndo(w, rasm.UndoText)
+		w.SetTextValue(value)
+		rasm.Changed(w)
+	}
+}
+
+// ToText returns the shortcut for copying.
+func (w *Hotkey) ToText() (string, bool) {
+	return w.Text, true
+}
+
+// FromText updates the shortcut from a pasted or captured key.
+func (w *Hotkey) FromText(value string) bool {
+	w.SetValueString(value)
+
+	return true
+}
+
+// Reset removes the shortcut.
+func (w *Hotkey) Reset() {
+	w.SetValueString("")
 }
 
 // Capturing reports whether the field is listening for a key combination.
@@ -182,7 +250,11 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 		v = w.placeholder
 	}
 
-	w.PresentValue(rd, r, v, colors.Text, rasm.AlignCenter)
+	if w.Label != "" {
+		v = w.Label + ": " + v
+	}
+
+	w.caption.Plain(r, v, colors.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo identifies a key capture field with IME disabled.

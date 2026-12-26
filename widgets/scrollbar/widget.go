@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -18,17 +17,17 @@ import (
 type Scrollbar struct {
 	rasm.Base
 	tooltip.Support
-	widgetstate.Scalar
-
-	widgetstate.FactorValue
-	Vertical  bool
-	DragStart float64
+	rasm.ChangeHook
+	Value, Factor float64
+	NoUndo        bool
+	Vertical      bool
+	DragStart     float64
 }
 
 // New creates a standalone scrollbar with a fractional range.
 func New(o Opt) *Scrollbar {
 	n := &Scrollbar{}
-	rasm.InitBase(n, &n.Scalar, &n.FactorValue)
+	rasm.InitBase(n)
 
 	n.Vertical = true
 	n.Factor = 1
@@ -48,6 +47,33 @@ func New(o Opt) *Scrollbar {
 	}
 
 	return n
+}
+
+// ScalarValue returns the first visible fraction.
+func (w *Scrollbar) ScalarValue() float64 {
+	return w.Value
+}
+
+// SetValueSilent updates the first fraction without notifying listeners.
+func (w *Scrollbar) SetValueSilent(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, value, false, w.NoUndo)
+}
+
+// SetValue notifies listeners when the first fraction changes.
+func (w *Scrollbar) SetValue(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, value, true, w.NoUndo)
+}
+
+// FactorAmount returns the last visible fraction.
+func (w *Scrollbar) FactorAmount() float64 {
+	return w.Factor
+}
+
+// SetFactor updates the last visible fraction and requests layout.
+func (w *Scrollbar) SetFactor(value float64) {
+	w.Factor = value
+	w.Relayout()
+	w.Invalidate()
 }
 
 // WidgetInfo returns the scrollbar widget's class metadata.

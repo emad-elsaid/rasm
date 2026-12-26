@@ -25,6 +25,17 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func TestTabs_SetScrollX(t *testing.T) {
+	n := overflowTabs(rasm.NewRenderer(), 150)
+	require.Equal(t, -1, n.HoveredIndex())
+
+	n.SetCurrent(1)
+	n.SetScrollX(12)
+	require.Equal(t, 12, n.ScrollX)
+	require.Equal(t, 1, n.SelectedIndex())
+	require.Same(t, n.Pages()[1], n.CurrentPage())
+}
+
 func TestTabs_Arrange(t *testing.T) {
 	t.Run("add page after first frame", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}}, Opt{})

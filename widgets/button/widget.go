@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -21,7 +20,7 @@ type Button struct {
 	tooltip.Support
 	caption text.Text
 	rasm.ImageData
-	widgetstate.Relief
+	Emboss        bool
 	Label         string
 	Icon          icons.Icon
 	OnClick       func()
@@ -31,23 +30,29 @@ type Button struct {
 
 // New runs OnClick when released over the button.
 func New(title string, o Opt) *Button {
-	n := &Button{Icon: o.Icon, passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.ImageData, &n.Relief)
+	n := &Button{Icon: o.Icon, Emboss: !o.Flat, passEnter: o.PassEnter}
+	rasm.InitBase(n, &n.ImageData)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetText(title)
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 
-	if o.Flat {
-		n.SetEmboss(false)
-	}
-
 	if o.OnClick != nil {
 		rasm.On(n, rasm.Handlers{Click: o.OnClick})
 	}
 
 	return n
+}
+
+// Embossed reports whether the button draws a raised background.
+func (b *Button) Embossed() bool {
+	return b.Emboss
+}
+
+// SetEmboss toggles the raised background.
+func (b *Button) SetEmboss(on bool) {
+	b.UpdateStyle(&b.Emboss, on, false)
 }
 
 // DisplayText returns the button caption.

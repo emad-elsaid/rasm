@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -21,10 +20,11 @@ import (
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	rasm.Base
+	rasm.ChangeHook
 	tooltip.Support
-	caption *text.Text
-	widgetstate.ColorField
-
+	caption           *text.Text
+	Color             [4]float32
+	Unclamped         bool
 	Alpha, Square     bool
 	ColorPickerOpener func(*rasm.Base) *rasm.Base
 }
@@ -32,11 +32,10 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n, &n.ColorField)
+	rasm.InitBase(n)
 
 	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 
-	n.Color = rasm.Color{1, 1, 1, 1}
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 
@@ -63,6 +62,34 @@ func New(title string, value rasm.Color, o Opt) *Swatch {
 	}
 
 	return n
+}
+
+// ColorValue returns the current RGBA color.
+func (w *Swatch) ColorValue() rasm.Color {
+	return w.Color
+}
+
+// SetColor updates the preview without notifying listeners.
+func (w *Swatch) SetColor(c [4]float32) {
+	if !w.Unclamped {
+		c = colors.Clamp(c)
+	}
+
+	w.Color = c
+	w.Invalidate()
+}
+
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (w *Swatch) SetValueColor(c rasm.Color) {
+	c = colors.Clamp(c)
+	if w.Color == c {
+		return
+	}
+
+	rasm.RecordUndo(w, rasm.UndoColor)
+
+	w.Color = c
+	rasm.Changed(w)
 }
 
 // AlphaEnabled reports whether the picker should show its alpha slider.

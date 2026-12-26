@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -21,14 +20,14 @@ import (
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
-	widgetstate.Selection
+	Current int
 	caption *text.Text
 }
 
 // New groups panels by category and selects the initial tab.
 func New(o Opt, children ...rasm.Widget) *Sidebar {
 	w := &Sidebar{}
-	rasm.InitBase(w, &w.Selection)
+	rasm.InitBase(w)
 	o.Apply(w)
 
 	for _, p := range children {
@@ -46,6 +45,18 @@ func New(o Opt, children ...rasm.Widget) *Sidebar {
 	}
 
 	return w
+}
+
+// SetCurrent sets the active category index without notifying the change handler.
+func (n *Sidebar) SetCurrent(i int) {
+	n.Current = i
+	n.Relayout()
+	n.Invalidate()
+}
+
+// SelectedIndex returns the active category index.
+func (n *Sidebar) SelectedIndex() int {
+	return n.Current
 }
 
 // WidgetInfo exposes a pane with a current category index.
@@ -183,9 +194,7 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 func (n *Sidebar) Press(e *input.Event) int {
 	i := sidebarTabAt(rasm.RendererOf(n), n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
-		n.Current = i
-		n.Relayout()
-		n.Invalidate()
+		n.SetCurrent(i)
 		rasm.Emit(n, rasm.EvChange, nil, float64(i), 0)
 	}
 
@@ -210,9 +219,7 @@ func (n *Sidebar) Wheel(e *input.Event) int {
 		d = count - 1
 	}
 
-	n.Current = (n.Current + d) % count
-	n.Relayout()
-	n.Invalidate()
+	n.SetCurrent((n.Current + d) % count)
 	rasm.Emit(n, rasm.EvChange, nil, float64(n.Current), 0)
 
 	return 1

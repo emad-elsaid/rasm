@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -109,8 +108,9 @@ type Frame struct {
 	caption     *text.Text
 	NoPropagate bool
 	rasm.Base
-	layout Layout
-	widgetstate.Background
+	layout  Layout
+	BG      [4]float32
+	HasBG   bool
 	Padding int
 
 	columns, rows map[uint]track
@@ -119,13 +119,25 @@ type Frame struct {
 // New creates a frame node.
 func New(children ...rasm.Widget) *Frame {
 	w := &Frame{}
-	w.layout.InitLayout(rasm.InitBase(w, &w.Background))
+	w.layout.InitLayout(rasm.InitBase(w))
 
 	for _, child := range children {
 		w.Add(child)
 	}
 
 	return w
+}
+
+// BackgroundColor returns the frame fill.
+func (w *Frame) BackgroundColor() [4]float32 {
+	return w.BG
+}
+
+// SetBG sets the frame fill, clearing it for zero alpha.
+func (w *Frame) SetBG(c [4]float32) {
+	w.BG = c
+	w.HasBG = c[3] > 0
+	w.Invalidate()
 }
 
 // DisplayText returns the optional frame heading.

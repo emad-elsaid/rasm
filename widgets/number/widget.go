@@ -6,6 +6,7 @@ package number
 import (
 	"image"
 	"math"
+	"math/bits"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,8 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/textinput"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
+	editing "github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -35,9 +35,19 @@ type Number struct {
 
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
-	textinput.Editing
-	Label string
-	widgetstate.NumericRange
+	Edit *editing.Editor
+	rasm.Binding
+	rasm.ChangeHook
+	Label, Suffix  string
+	Value, Defval  float64
+	Vmin, Vmax     float64
+	HasMin, HasMax bool
+	Step           float64
+	Precision      int
+	Integer        bool
+	NoUndo         bool
+	defaultSet     bool
+
 	group        *[]*Field
 	linked       []linkedField
 	units        map[string]float64
@@ -67,7 +77,7 @@ type dragField struct {
 // New creates a scrubbable field with integer or floating-point steps.
 func New(title string, value float64, o Opt) *Number {
 	w := &Number{Hot: -1}
-	rasm.InitBase(w, &w.NumericRange)
+	rasm.InitBase(w, &w.Field)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
@@ -83,6 +93,23 @@ func New(title string, value float64, o Opt) *Number {
 // EvalNumber evaluates a numeric expression and rejects nonfinite results.
 func EvalNumber(text string) (float64, bool) {
 	return expr.EvalNumber(text)
+}
+
+// Clamp applies active bounds before rounding whole numbers toward the larger integer on ties.
+func Clamp(value, lo, hi float64, hasMin, hasMax, integer bool) float64 {
+	if hasMin && value < lo {
+		value = lo
+	}
+
+	if hasMax && value > hi {
+		value = hi
+	}
+
+	if integer {
+		return math.Floor(value + 0.5)
+	}
+
+	return value
 }
 
 // LinkFields moves fields into one Alt-drag group. A singleton unlinks a field.
@@ -108,6 +135,105 @@ func (w *Field) Destroy() {
 // IsSelected reports whether the field participates in a multi-field drag.
 func (w *Number) IsSelected() bool {
 	return w.Selected
+}
+
+// ScalarValue returns the current numeric value.
+func (w *Field) ScalarValue() float64 {
+	return w.Value
+}
+
+// Bounds reports the limits, increment and which limits are active.
+func (w *Field) Bounds() (float64, float64, float64, bool, bool) {
+	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
+}
+
+// ClampValue applies the field's bounds and rounding rules.
+func (w *Field) ClampValue(value float64) float64 {
+	return Clamp(value, w.Vmin, w.Vmax, w.HasMin, w.HasMax, w.Integer)
+}
+
+// SetDefault sets the value restored by Reset.
+func (w *Field) SetDefault(value float64) {
+	w.OwnerBase().Stale()
+
+	w.Defval, w.defaultSet = value, true
+}
+
+// SetValueInitial stores a value silently and uses the first assignment as the reset default.
+func (w *Field) SetValueInitial(value float64) {
+	w.OwnerBase().Stale()
+
+	if !w.defaultSet {
+		w.SetDefault(value)
+	}
+
+	w.SetValueSilent(value)
+}
+
+// SetValueSilent clamps the value and redraws without notifying listeners.
+func (w *Field) SetValueSilent(value float64) {
+	rasm.StoreScalar(w.OwnerBase(), &w.Value, w.ClampValue(value), false, w.NoUndo)
+}
+
+// SetValue notifies listeners only when the constrained value changes.
+func (w *Field) SetValue(value float64) {
+	rasm.StoreScalar(w.OwnerBase(), &w.Value, w.ClampValue(value), true, w.NoUndo)
+}
+
+// SetMin sets the lower bound for numeric input.
+func (w *Field) SetMin(value float64) {
+	w.OwnerBase().Stale()
+
+	w.Vmin, w.HasMin = value, true
+}
+
+// SetMax sets the upper bound for numeric input.
+func (w *Field) SetMax(value float64) {
+	w.OwnerBase().Stale()
+
+	w.Vmax, w.HasMax = value, true
+}
+
+// SetStep sets the increment used for numeric adjustments.
+func (w *Field) SetStep(value float64) {
+	w.OwnerBase().Stale()
+
+	w.Step = value
+}
+
+// SetInteger switches numeric input to whole values.
+func (w *Field) SetInteger(on bool) {
+	w.OwnerBase().UpdateStyle(&w.Integer, on, false)
+}
+
+// SetPrecision sets the number of decimal places displayed.
+func (w *Field) SetPrecision(p int) {
+	w.OwnerBase().Stale()
+
+	w.Precision = p
+	w.OwnerBase().Invalidate()
+}
+
+// SetSuffix sets the text appended to the displayed value.
+func (w *Field) SetSuffix(s string) {
+	w.OwnerBase().Stale()
+
+	w.Suffix = s
+	w.OwnerBase().Invalidate()
+}
+
+// FormatNumber formats a value using the field's integer and precision settings.
+func (w *Field) FormatNumber(value float64) string {
+	if w.Integer {
+		return strconv.Itoa(int(math.Floor(value + 0.5)))
+	}
+
+	prec := w.Precision
+	if prec <= 6 {
+		prec = calcFloatPrecision(prec, value)
+	}
+
+	return strconv.FormatFloat(value, 'f', prec, 64)
 }
 
 // Display returns the formatted value including its unit suffix.
@@ -192,7 +318,39 @@ func (w *Field) Activate() {
 		text = w.FormatNumber(w.Value)
 	}
 
-	w.BeginEdit(w.OwnerBase(), text, true)
+	if edit := textfield.BeginEdit(w.OwnerBase(), text, true); edit != nil {
+		w.Edit = edit
+	}
+}
+
+// ActiveEdit returns the numeric input buffer, if open.
+func (w *Field) ActiveEdit() *editing.Editor {
+	return w.Edit
+}
+
+// ClearEdit drops the input buffer on completion or detachment.
+func (w *Field) ClearEdit() {
+	w.Edit = nil
+}
+
+// HasSelection reports whether the active numeric input has a selection.
+func (w *Field) HasSelection() bool {
+	if w.Edit == nil {
+		return false
+	}
+
+	_, _, ok := w.Edit.Selection()
+
+	return ok
+}
+
+// EditDepth returns the active input's undo and redo counts.
+func (w *Field) EditDepth() (int, int) {
+	if w.Edit == nil {
+		return 0, 0
+	}
+
+	return w.Edit.Undo.Depth()
 }
 
 // FinishEdit applies the active text only when confirmed.
@@ -289,7 +447,7 @@ func (w *Field) Cancel() {
 
 // ForgetDrag excludes departing peers for the rest of this gesture.
 func (w *Field) ForgetDrag(subtree *rasm.Base) {
-	if w.NumericRange.OwnerBase().IsWithin(subtree) {
+	if w.OwnerBase().IsWithin(subtree) {
 		w.linked = nil
 		w.rollback = nil
 		w.dragMode = -1
@@ -298,7 +456,7 @@ func (w *Field) ForgetDrag(subtree *rasm.Base) {
 	}
 
 	for i, peer := range w.linked {
-		if peer.node != nil && peer.node.NumericRange.OwnerBase().IsWithin(subtree) {
+		if peer.node != nil && peer.node.OwnerBase().IsWithin(subtree) {
 			w.linked[i] = linkedField{}
 		}
 	}
@@ -461,7 +619,7 @@ func (w *Number) Release(e *input.Event) int {
 func (w *Field) Key(e *input.Event) int {
 	owner := w.OwnerBase()
 	if w.Edit != nil {
-		return w.EditKey(e)
+		return textfield.EditKey(owner, w.Edit, e)
 	}
 
 	if rasm.ValueKey(owner, e) {
@@ -541,28 +699,28 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 // SetMin sets the lower bound when the field exists.
 func (w *Number) SetMin(v float64) {
 	if w != nil {
-		w.NumericRange.SetMin(v)
+		w.Field.SetMin(v)
 	}
 }
 
 // SetMax sets the upper bound when the field exists.
 func (w *Number) SetMax(v float64) {
 	if w != nil {
-		w.NumericRange.SetMax(v)
+		w.Field.SetMax(v)
 	}
 }
 
 // SetStep sets the increment when the field exists.
 func (w *Number) SetStep(v float64) {
 	if w != nil {
-		w.NumericRange.SetStep(v)
+		w.Field.SetStep(v)
 	}
 }
 
 // SetPrecision sets display precision when the field exists.
 func (w *Number) SetPrecision(p int) {
 	if w != nil {
-		w.NumericRange.SetPrecision(p)
+		w.Field.SetPrecision(p)
 	}
 }
 
@@ -766,8 +924,8 @@ func (w *Field) LabelValue() string {
 func (w *Field) SetLabel(s string) {
 	w.Label = s
 
-	w.NumericRange.OwnerBase().Relayout()
-	w.NumericRange.OwnerBase().Invalidate()
+	w.OwnerBase().Relayout()
+	w.OwnerBase().Invalidate()
 }
 
 // updateOrigin restarts the drag when precision changes.
@@ -781,7 +939,7 @@ func (w *Field) updateOrigin(e *input.Event) {
 
 // startDrag excludes motion inside the drag threshold.
 func (w *Field) startDrag(e *input.Event) {
-	th := max(3, int(0.15*float32(rasm.RendererOf(w.NumericRange.OwnerBase()).Unit())))
+	th := max(3, int(0.15*float32(rasm.RendererOf(w.OwnerBase()).Unit())))
 
 	w.dragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
 	w.dragStart = w.Value
@@ -807,7 +965,7 @@ func (w *Field) canEdit(peer *Field) bool {
 	}
 
 	base := peer.OwnerBase()
-	ctx := w.NumericRange.OwnerBase().Ctx()
+	ctx := w.OwnerBase().Ctx()
 
 	if ctx == nil || base.Ctx() != ctx || !base.AnimationVisible() {
 		return false
@@ -874,6 +1032,40 @@ func (w *Field) restoreScrub(value float64) {
 	}
 
 	w.SetValue(value)
+}
+
+// Small values can use up to three more digits after the leading nonzero digit.
+func calcFloatPrecision(prec int, value float64) int {
+	const (
+		maxPrecision = 6
+		scale        = 1e7
+	)
+
+	prec = min(max(prec, 0), maxPrecision)
+	value = math.Abs(value)
+
+	if !(value < math.Pow10(-prec) && value > 1/scale) {
+		return prec
+	}
+
+	digits := int(math.Round(value * scale))
+	first := -1
+
+	var nonzero uint
+
+	for i := maxPrecision; i > 0 && digits != 0; i-- {
+		if digits%10 != 0 {
+			nonzero |= 1 << i
+
+			first = i
+		}
+
+		digits /= 10
+	}
+
+	extra := bits.Len((nonzero >> (first + 1)) & 0b111)
+
+	return min(max(prec, first+extra), maxPrecision)
 }
 
 // ScrubStep returns the value change per pixel for a numeric drag.

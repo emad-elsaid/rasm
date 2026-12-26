@@ -29,7 +29,7 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.NumericRange)
+	rasm.InitBase(w, &w.Field)
 	w.SetTooltip(o.Tooltip)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})

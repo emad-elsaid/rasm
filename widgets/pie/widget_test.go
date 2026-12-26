@@ -29,6 +29,7 @@ func TestOpenPie(t *testing.T) {
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
 
 	pie := rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
+	require.Equal(t, -1, pie.HoveredIndex())
 
 	pie.Anim = 1 // no animation: the items are on the radius
 

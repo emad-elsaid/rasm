@@ -8,7 +8,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -16,18 +15,35 @@ import (
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
+	rasm.ChangeHook
 	caption *text.Text
-	widgetstate.Scalar
+	Value   float64
+	NoUndo  bool
 }
 
 // New creates a Radio node.
 func New() *Radio {
 	w := &Radio{}
-	rasm.InitBase(w, &w.Scalar)
+	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	return w
+}
+
+// ScalarValue returns the current value, where zero means unselected.
+func (b *Radio) ScalarValue() float64 {
+	return b.Value
+}
+
+// SetValueSilent updates the selection without notifying listeners.
+func (b *Radio) SetValueSilent(value float64) {
+	rasm.StoreScalar(&b.Base, &b.Value, value, false, b.NoUndo)
+}
+
+// SetValue notifies listeners when the value changes.
+func (b *Radio) SetValue(value float64) {
+	rasm.StoreScalar(&b.Base, &b.Value, value, true, b.NoUndo)
 }
 
 // Measure adds a unit for the indicator plus padding to the label width.

@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 )
 
 // Scroll provides a vertical viewport for a single child.
@@ -23,7 +22,8 @@ type Scroll struct {
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
 type Viewport struct {
-	widgetstate.VerticalScroll
+	rasm.Binding
+	Scroll    int
 	dragStart int
 	wheelRem  float32
 	extent    float32
@@ -32,7 +32,7 @@ type Viewport struct {
 // New is a fixed-height viewport over a taller child.
 func New(child rasm.Widget, o Opt) *Scroll {
 	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.VerticalScroll)
+	rasm.InitBase(n, &n.Viewport)
 	o.Apply(n)
 
 	if o.Height <= 0 {
@@ -63,6 +63,20 @@ func BarWidth(rd *rasm.Renderer) float32 {
 func DrawTrack(rd *rasm.Renderer, n *rasm.Base, track, thumb image.Rectangle) {
 	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
 	rd.DrawTrack(track, thumb, color, n.Pressed())
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (n *Viewport) ScrollPos() int {
+	return n.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (n *Viewport) SetScroll(px int) {
+	n.Scroll = px
+
+	owner := n.OwnerBase()
+	owner.Relayout()
+	owner.Invalidate()
 }
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.

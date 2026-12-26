@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -22,14 +21,14 @@ type Enum struct {
 	rasm.Base
 	tooltip.Support
 	menu.Choice
-	widgetstate.HoverIndex
+	Hot      int
 	Vertical bool
 }
 
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
-	n := &Enum{}
-	rasm.InitBase(n, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
+	n := &Enum{Hot: -1}
+	rasm.InitBase(n, &n.Choice)
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
@@ -42,6 +41,11 @@ func New(label string, items []string, value string, opt Opt) *Enum {
 	}
 
 	return n
+}
+
+// HoveredIndex returns the hovered segment or -1.
+func (w *Enum) HoveredIndex() int {
+	return w.Hot
 }
 
 // SetVertical stacks the enum choices vertically.

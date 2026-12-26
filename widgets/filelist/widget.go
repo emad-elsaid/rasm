@@ -26,8 +26,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/textinput"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
+	editing "github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
@@ -36,10 +35,9 @@ import (
 type Filelist struct {
 	caption *text.Text
 	rasm.Base
-	Hot int
-	textinput.Editing
-
-	widgetstate.VerticalScroll
+	Hot       int
+	Edit      *editing.Editor
+	Scroll    int
 	browser   *Browser
 	DragMode  int
 	dragOrig  int
@@ -49,7 +47,7 @@ type Filelist struct {
 // New creates an independent file list with no selection.
 func New() *Filelist {
 	w := &Filelist{Hot: -1, RenameRow: -1}
-	rasm.InitBase(w, &w.VerticalScroll)
+	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
@@ -73,11 +71,69 @@ func (w *Filelist) ResetView() {
 	w.Hot = -1
 }
 
+// SetScroll changes the vertical scroll offset in pixels.
+func (w *Filelist) SetScroll(px int) {
+	w.Scroll = px
+	w.Relayout()
+	w.Invalidate()
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (w *Filelist) ScrollPos() int {
+	return w.Scroll
+}
+
+// ActiveEdit returns the current rename editor.
+func (w *Filelist) ActiveEdit() *editing.Editor {
+	return w.Edit
+}
+
+// ClearEdit drops the rename buffer on completion or detachment.
+func (w *Filelist) ClearEdit() {
+	w.Edit = nil
+}
+
+// Ime exposes composition during a rename.
+func (w *Filelist) Ime() *editing.Composition {
+	if w.Edit == nil {
+		return nil
+	}
+
+	return &w.Edit.Ime
+}
+
+// DeleteSelection removes the selected part of the filename before composition.
+func (w *Filelist) DeleteSelection() bool {
+	return w.Edit != nil && w.Edit.DeleteSelection()
+}
+
+// DeleteSurrounding removes text around the caret during a rename.
+func (w *Filelist) DeleteSurrounding(before, after int) bool {
+	return textfield.DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
 // BeginRename opens the inline editor for row i and scrolls it into view.
 func (w *Filelist) BeginRename(i int, name string) {
 	w.RenameRow = i
-	w.BeginEdit(w, name, true)
-	w.Reveal(i)
+
+	edit := textfield.BeginEdit(w, name, true)
+
+	if edit == nil {
+		if w.Edit == nil {
+			w.RenameRow = -1
+		}
+
+		return
+	}
+
+	if w.RenameRow < 0 {
+		w.cancelRename()
+
+		return
+	}
+
+	w.Edit = edit
+	w.Reveal(w.RenameRow)
 }
 
 const fbWheelRows = 2
@@ -655,11 +711,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 
 // Key routes keystrokes to the rename field while editing.
 func (w *Filelist) Key(e *input.Event) int {
-	if w.Edit != nil {
-		return w.EditKey(e)
-	}
-
-	return 0
+	return textfield.EditKey(&w.Base, w.Edit, e)
 }
 
 // FinishEdit applies a confirmed nonempty rename and clears the edit row.

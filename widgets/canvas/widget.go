@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -84,23 +83,53 @@ type canvasData struct {
 type Canvas struct {
 	caption *text.Text
 	rasm.Base
-	layout frame.Layout
-	widgetstate.Background
-
-	widgetstate.VerticalScroll
-	widgetstate.HorizontalScroll
-	data canvasData
+	layout          frame.Layout
+	BG              [4]float32
+	HasBG           bool
+	Scroll, ScrollX int
+	data            canvasData
 }
 
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll))
+	n.layout.InitLayout(rasm.InitBase(n))
 
 	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 
 	return n
+}
+
+// BackgroundColor returns the canvas fill.
+func (n *Canvas) BackgroundColor() [4]float32 {
+	return n.BG
+}
+
+// SetBG sets the canvas fill, clearing it for zero alpha.
+func (n *Canvas) SetBG(c [4]float32) {
+	n.BG = c
+	n.HasBG = c[3] > 0
+	n.Invalidate()
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (n *Canvas) ScrollPos() int {
+	return n.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (n *Canvas) SetScroll(px int) {
+	n.Scroll = px
+	n.Relayout()
+	n.Invalidate()
+}
+
+// SetScrollX sets the horizontal offset in pixels.
+func (n *Canvas) SetScrollX(px int) {
+	n.ScrollX = px
+	n.Relayout()
+	n.Invalidate()
 }
 
 // WidgetInfo returns the canvas widget's class metadata.

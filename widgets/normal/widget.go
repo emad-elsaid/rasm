@@ -10,20 +10,21 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct {
 	rasm.Base
-	Label string
-	widgetstate.ColorField
+	rasm.ChangeHook
+	Label     string
+	Color     [4]float32
+	Unclamped bool
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.
 func New(label string, value [3]float64, o Opt) *Normal {
-	n := &Normal{}
-	rasm.InitBase(n, &n.ColorField)
+	n := &Normal{Unclamped: true}
+	rasm.InitBase(n)
 
 	n.HeightUnits = 4
 	o.Apply(n)
@@ -36,7 +37,6 @@ func New(label string, value [3]float64, o Opt) *Normal {
 		n.SetHeight(float32(*o.Size))
 	}
 
-	n.Unclamped = true
 	n.store(value)
 
 	if o.OnChange != nil {
@@ -46,6 +46,34 @@ func New(label string, value [3]float64, o Opt) *Normal {
 	}
 
 	return n
+}
+
+// ColorValue returns the direction stored in the RGB channels.
+func (n *Normal) ColorValue() rasm.Color {
+	return n.Color
+}
+
+// SetColor stores the vector without notifying listeners.
+func (n *Normal) SetColor(c [4]float32) {
+	if !n.Unclamped {
+		c = colors.Clamp(c)
+	}
+
+	n.Color = c
+	n.Invalidate()
+}
+
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (n *Normal) SetValueColor(c rasm.Color) {
+	c = colors.Clamp(c)
+	if n.Color == c {
+		return
+	}
+
+	rasm.RecordUndo(n, rasm.UndoColor)
+
+	n.Color = c
+	rasm.Changed(n)
 }
 
 // WidgetInfo requests a crosshair and unclamped dragging for the normal disk.

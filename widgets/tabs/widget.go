@@ -8,9 +8,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/internal/widgetstate"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -20,7 +20,7 @@ import (
 type Tabs struct {
 	rasm.Base
 	Strip
-	widgetstate.HorizontalScroll
+	ScrollX int
 }
 
 // Tab is one Tabs page.
@@ -33,8 +33,8 @@ type Tab struct {
 func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
 
-	w.Init(func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
-	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.HorizontalScroll)
+	rasm.InitBase(w)
+	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 	o.Apply(w)
 
 	titles := make([]string, len(pages))
@@ -56,6 +56,18 @@ func New(pages []Tab, o Opt) *Tabs {
 	w.Configure(o.Current, o.OnChange)
 
 	return w
+}
+
+// SetScrollX sets the horizontal strip offset in pixels.
+func (n *Tabs) SetScrollX(px int) {
+	n.ScrollX = px
+	n.Relayout()
+	n.Invalidate()
+}
+
+// ItemIcon returns the zero icon for text-only tabs.
+func (*Tabs) ItemIcon(int) icons.Icon {
+	return icons.Icon{}
 }
 
 // WidgetInfo exposes a tab list with a current page index.
@@ -395,12 +407,13 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
+	owner   *rasm.Base
 	caption *text.Text
 	reveal  func(int)
 
-	widgetstate.Selection
-	widgetstate.HoverIndex
-	widgetstate.ChoiceItems
+	Current int
+	Hot     int
+	Items   []string
 
 	pageLimit           int
 	seen                int
@@ -409,9 +422,44 @@ type Strip struct {
 	shown, goal, paging int
 }
 
-// Init binds the axis-specific page reveal operation.
-func (n *Strip) Init(reveal func(int)) {
+// Init binds the strip to its owner and axis-specific page reveal operation.
+func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
+	n.owner = owner
 	n.reveal = reveal
+	n.Hot = -1
+}
+
+// SetCurrent sets the active page index without notifying the change handler.
+func (n *Strip) SetCurrent(i int) {
+	n.Current = i
+	n.owner.Relayout()
+	n.owner.Invalidate()
+}
+
+// SelectedIndex returns the active page index.
+func (n *Strip) SelectedIndex() int {
+	return n.Current
+}
+
+// HoveredIndex returns the hovered tab or chevron, or -1 for neither.
+func (n *Strip) HoveredIndex() int {
+	return n.Hot
+}
+
+// SetItems copies the page titles in strip order.
+func (n *Strip) SetItems(titles []string) {
+	n.Items = append([]string(nil), titles...)
+	n.owner.Relayout()
+	n.owner.Invalidate()
+}
+
+// ItemText returns the page title or an empty string for an invalid index.
+func (n *Strip) ItemText(i int) string {
+	if n == nil || i < 0 || i >= len(n.Items) {
+		return ""
+	}
+
+	return n.Items[i]
 }
 
 // Leave clears the hovered tab or chevron.
@@ -423,14 +471,13 @@ func (n *Strip) Leave() int {
 
 // SealPages fixes the page boundary before adding strip controls.
 func (n *Strip) SealPages() {
-	n.pageLimit = len(n.Selection.OwnerBase().Kids)
+	n.pageLimit = len(n.owner.Kids)
 }
 
 // Pages excludes trailing strip controls from selection.
 func (n *Strip) Pages() []*rasm.Base {
-	owner := n.Selection.OwnerBase()
+	kids := n.owner.Kids
 	if n.caption != nil {
-		kids := owner.Kids
 		if len(kids) > 0 && kids[len(kids)-1] == &n.caption.Base {
 			return kids[:len(kids)-1]
 		}
@@ -440,11 +487,11 @@ func (n *Strip) Pages() []*rasm.Base {
 		}
 	}
 
-	if n.pageLimit > 0 && n.pageLimit < len(owner.Kids) {
-		return owner.Kids[:n.pageLimit]
+	if n.pageLimit > 0 && n.pageLimit < len(kids) {
+		return kids[:n.pageLimit]
 	}
 
-	return owner.Kids
+	return kids
 }
 
 // CurrentPage returns the active page base.
@@ -454,7 +501,6 @@ func (n *Strip) CurrentPage() *rasm.Base {
 
 // SelectTab selects and reveals a page in response to input.
 func (n *Strip) SelectTab(i int) {
-	owner := n.Selection.OwnerBase()
 	if i < 0 || i >= len(n.Pages()) {
 		return
 	}
@@ -463,13 +509,13 @@ func (n *Strip) SelectTab(i int) {
 	if changed {
 		n.Current = i
 
-		owner.Relayout()
+		n.owner.Relayout()
 	}
 
 	n.revealTab(i)
 
 	if changed {
-		rasm.Emit(owner, rasm.EvChange, nil, float64(i), 0)
+		rasm.Emit(n.owner, rasm.EvChange, nil, float64(i), 0)
 	}
 }
 
@@ -503,7 +549,7 @@ func (n *Strip) Hover(hot int) int {
 	}
 
 	n.Hot = hot
-	n.Selection.OwnerBase().Invalidate()
+	n.owner.Invalidate()
 
 	return 1
 }
@@ -544,12 +590,12 @@ func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 	n.shown = n.DisplayOffset(*field)
 	n.goal, *field = next, next
 	n.paging = arrow
-	n.Selection.OwnerBase().Invalidate()
+	n.owner.Invalidate()
 }
 
 // DisplayOffset returns the last painted position while a chevron scroll is running.
 func (n *Strip) DisplayOffset(off int) int {
-	if n.paging != 0 && n.goal == off && n.Selection.OwnerBase().Ctx() != nil {
+	if n.paging != 0 && n.goal == off && n.owner.Ctx() != nil {
 		return n.shown
 	}
 
@@ -603,7 +649,7 @@ func (n *Strip) StripWheelStep(e *input.Event) int {
 		return rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
 
-	return e.Delta * 2 * rasm.RendererOf(n.Selection.OwnerBase()).Unit()
+	return e.Delta * 2 * rasm.RendererOf(n.owner).Unit()
 }
 
 // SyncReveal reveals a newly selected page during layout.
@@ -622,7 +668,7 @@ func (n *Strip) SetStrip(field *int, v int) {
 	n.paging = 0
 	*field = v
 
-	n.Selection.OwnerBase().Invalidate()
+	n.owner.Invalidate()
 }
 
 // DrawChevron paints a scroll button.
@@ -652,7 +698,7 @@ func (n *Strip) Configure(current int, change func(int)) {
 	}
 
 	if cb := change; cb != nil {
-		rasm.On(n.Selection.OwnerBase().Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
+		rasm.On(n.owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
 	}
 }
 
@@ -673,20 +719,19 @@ func (tabs *Strip) Page() rasm.Widget {
 
 // Select shows a different valid page and notifies its change handler.
 func (tabs *Strip) Select(i int) {
-	owner := tabs.Selection.OwnerBase()
 	if i == tabs.Current || i < 0 || i >= len(tabs.Pages()) {
 		return
 	}
 
 	tabs.SetCurrent(i)
 
-	if h := rasm.Callbacks(owner.Widget); h.Change != nil {
-		h.Change(owner.Widget)
+	if h := rasm.Callbacks(tabs.owner.Widget); h.Change != nil {
+		h.Change(tabs.owner.Widget)
 	}
 }
 
 func (n *Strip) stripPeek() int {
-	return rasm.RendererOf(n.Selection.OwnerBase()).Unit() / 2
+	return rasm.RendererOf(n.owner).Unit() / 2
 }
 
 func (n *Strip) revealTab(i int) {
