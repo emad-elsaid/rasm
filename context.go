@@ -392,7 +392,7 @@ func (ctx *Context) HitAt(x, y int) *Base {
 
 // GrabHitAt confines drag hit testing to the touch overlay when it owns capture.
 func (ctx *Context) GrabHitAt(x, y int) *Base {
-	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) {
+	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
 		return Hit(layer, x, y)
 	}
 
@@ -2543,7 +2543,7 @@ func (ctx *Context) extraButton(x, y, button int, release bool, mods int) bool {
 }
 
 func (ctx *Context) inPress(x, y, mods int) int {
-	ctx.HideTouchOverlay()
+	ctx.dismissTouchForInput()
 
 	button := 1
 	if ctx.NextButton > 0 {
@@ -2680,7 +2680,7 @@ func (ctx *Context) releaseGrab(x, y, mods int, cancelled bool) {
 	e.Inside = e.Inside && !cancelled
 
 	if layer := ctx.touch.layer; layer != nil && grab.IsWithin(layer) {
-		e.Inside = !cancelled && Hit(layer, x, y) == grab
+		e.Inside = !cancelled && ctx.GrabHitAt(x, y) == grab
 	}
 
 	if c, ok := grab.Widget.(Releaser); ok {
@@ -2731,7 +2731,11 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 
 	ctx.OffX, ctx.OffY = 0, 0
 	ctx.PointerX, ctx.PointerY = x, y
-	ctx.setHover(ctx.hitAll(x, y))
+
+	if ctx.touch.State != TouchControl {
+		ctx.setHover(ctx.hitAll(x, y))
+	}
+
 	ctx.updateCursor()
 
 	return 1
@@ -2824,7 +2828,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 }
 
 func (ctx *Context) inContextMenu(x, y, mods int) int {
-	ctx.HideTouchOverlay()
+	ctx.dismissTouchForInput()
 
 	if ctx.extraButton(x, y, 3, false, mods|input.Button3) {
 		return 1
@@ -2905,7 +2909,7 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(text, keysym string, mods int) int {
-	ctx.HideTouchOverlay()
+	ctx.dismissTouchForInput()
 	ctx.DismissHover()
 
 	composing := ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape"))
@@ -3703,6 +3707,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 	case TouchIdle, TouchPinch, TouchSpent:
 	case TouchControl:
 		ctx.dispatchTouchOverlay(c, phase, m)
+		ctx.touchLeave()
 
 		r = 1
 	case TouchTap:
@@ -4077,13 +4082,20 @@ func ScrollAtEnd(pos, limit int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }
 
+func (ctx *Context) dismissTouchForInput() {
+	if !ctx.Popups.touchOwned() {
+		ctx.HideTouchOverlay()
+	}
+}
+
 func (ctx *Context) touchLayer() *Base {
 	layer := ctx.touch.layer
 	if layer == nil {
 		return nil
 	}
 
-	if layer.Parent != ctx.Focus || ctx.Modal != nil || ctx.Popups.Len() != 0 || ctx.IME.Composing() {
+	blocked := ctx.Popups.Len() != 0 && !ctx.Popups.touchOwned()
+	if layer.Parent != ctx.Focus || ctx.Modal != nil || blocked || ctx.IME.Composing() {
 		ctx.HideTouchOverlay()
 
 		return nil
@@ -4094,7 +4106,7 @@ func (ctx *Context) touchLayer() *Base {
 
 func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 	layer := ctx.touchLayer()
-	if layer == nil {
+	if layer == nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
@@ -4148,13 +4160,7 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 			}
 
 			if ctx.Grab == target {
-				ctx.releaseGrab(x, y, mods, cancelled)
-			}
-
-			if ctx.Grab == target {
-				ctx.Grab = nil
-				ctx.Dragging = false
-				ctx.setHover(nil)
+				ctx.endPress(x, y, mods, cancelled)
 			}
 		}
 

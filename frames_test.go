@@ -15,6 +15,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
@@ -204,6 +206,74 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 }
 
 func TestContext_DispatchTouchOverlay(t *testing.T) {
+	t.Run("keyboard fallback ignores a lifted finger", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		clicks := 0
+		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		ctx.Root.Add(under)
+
+		owner.overlay = button.New("Copy", button.Opt{OnClick: ctx.HideTouchOverlay})
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		y := float32(under.Y + under.H/2)
+		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
+		ctx.EndEdit(true)
+		ctx.Key("", "Return", 0)
+		require.Zero(t, clicks)
+	})
+
+	for _, action := range []string{"tap", "drag", "keyboard", "dismiss"} {
+		t.Run("owned popup/"+action, func(t *testing.T) {
+			ctx, owner, r := frameRig(t)
+			choice := dropdown.New("", []string{"One", "Two"}, "One", dropdown.Opt{})
+
+			owner.overlay = column.New(column.Opt{}, choice)
+			ctx.Focus = &owner.Base
+			require.True(t, ctx.ShowTouchOverlay())
+
+			_, err := ctx.Render(r, 300, 200, true)
+			require.NoError(t, err)
+			ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+			require.Equal(t, 1, ctx.Popups.Len())
+
+			if action != "drag" {
+				ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+			}
+
+			_, err = ctx.Render(r, 300, 200, false)
+			require.NoError(t, err)
+			require.Equal(t, 1, ctx.Popups.Len())
+
+			row := rasm.As[*menu.Menu](ctx.Popups.At(0)).RowRect(1)
+			x, y := float32(row.Min.X+row.Dx()/2), float32(row.Min.Y+row.Dy()/2)
+
+			switch action {
+			case "tap":
+				ctx.Touch(2, input.TouchDown, x, y, 0, 0)
+				ctx.Touch(2, input.TouchUp, x, y, 0, 0)
+			case "drag":
+				ctx.Touch(1, input.TouchMove, x, y, 0, 0)
+				ctx.Touch(1, input.TouchUp, x, y, 0, 0)
+			case "keyboard":
+				ctx.Key("", "Down", 0)
+				ctx.Key("", "Return", 0)
+			case "dismiss":
+				ctx.Touch(2, input.TouchDown, 280, 180, 0, 0)
+				ctx.Touch(2, input.TouchUp, 280, 180, 0, 0)
+			}
+
+			require.Zero(t, ctx.Popups.Len())
+			require.Same(t, &owner.Base, ctx.Focus)
+			require.Same(t, ctx, choice.Ctx())
+			require.Equal(t, action != "dismiss", choice.Value == 1)
+		})
+	}
+
 	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0

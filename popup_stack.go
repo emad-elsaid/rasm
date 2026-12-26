@@ -169,11 +169,19 @@ func (s *PopupStack) forget(subtree *Base) {
 	}
 }
 
-func (s *PopupStack) captures(target *Base) bool {
-	return s.contextMenu != nil && target.IsWithin(s.contextMenu) || s.explicitCapture(target)
+func (s *PopupStack) touchOwned() bool {
+	return len(s.items) > 0 && s.ctx.touch.layer != nil && s.items[0].IsWithin(s.ctx.touch.layer)
 }
 
-func (s *PopupStack) explicitCapture(target *Base) bool {
+func (s *PopupStack) captures(target *Base) bool {
+	return s.contextMenu != nil && target.IsWithin(s.contextMenu) || s.capturesKeys(target)
+}
+
+func (s *PopupStack) capturesKeys(target *Base) bool {
+	if s.touchOwned() && target.IsWithin(s.items[0]) {
+		return true
+	}
+
 	for _, popup := range s.items {
 		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys && target.IsWithin(popup) {
 			return true
@@ -190,7 +198,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 		return 0, false
 	}
 
-	if !s.explicitCapture(top) {
+	if !s.capturesKeys(top) {
 		menu := s.contextMenu
 		if menu == nil || !top.IsWithin(menu) {
 			return 0, false
