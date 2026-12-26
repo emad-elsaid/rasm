@@ -19,8 +19,8 @@ func (v *ChoiceItems) SetItems(value []string) {
 	n.Stale()
 
 	v.Items = append([]string(nil), value...)
-	if s, ok := n.Widget.(interface{ ClampItems(int) }); ok {
-		s.ClampItems(len(value))
+	if s, ok := n.Widget.(interface{ clampItems(int) }); ok {
+		s.clampItems(len(value))
 	}
 
 	n.Relayout()

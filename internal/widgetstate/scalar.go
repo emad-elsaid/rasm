@@ -7,13 +7,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 )
 
-// ClampItems silently bounds the current selection after its item list changes.
-func (v *Scalar) ClampItems(count int) {
-	if int(v.Value) >= count {
-		v.Value = float64(max(0, count-1))
-	}
-}
-
 // ScalarValue returns the current numeric value.
 func (v *Scalar) ScalarValue() float64 {
 	return v.Value
@@ -83,6 +76,12 @@ func (s *Scalar) SetValue(v float64) {
 
 	n.Relayout()
 	rasm.Changed(n)
+}
+
+func (v *Scalar) clampItems(count int) {
+	if int(v.Value) >= count {
+		v.Value = float64(max(0, count-1))
+	}
 }
 
 // Scalar tracks a numeric or boolean value and its reset target.
