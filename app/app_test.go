@@ -96,15 +96,15 @@ func TestApp_NewWindow(t *testing.T) {
 		calls := 0
 		published := 0
 
-		hooks := rasm.A11yHooks{
-			NodeFree: func(*rasm.Base) {},
-			CtxFree:  func(*rasm.Context) { calls++ },
-			Forget:   func(*rasm.Context, *rasm.Base) {},
-			Publish:  func(ctx *rasm.Context, _ string) { a11y.PublisherOf(ctx)(nil, a11y.ID{}) },
+		hooks := a11y.Hooks{
+			NodeFree: func(a11y.Source) {},
+			CtxFree:  func(a11y.Context) { calls++ },
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(ctx a11y.Context, _ string) { ctx.A11yState().Publisher(nil, a11y.ID{}) },
 		}
 		a := app.New().NewWindowWith("test", [2]int{}, app.Opts{A11yHooks: hooks}, column.New(column.Opt{}))
 
-		a11y.SetPublisher(a.Ctx, func([]a11y.Node, a11y.ID) { published++ })
+		a.Ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { published++ }
 
 		_, drawErr := a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -119,7 +119,7 @@ func TestApp_NewWindow(t *testing.T) {
 		ctx := a.Ctx
 		calls := 0
 
-		a11y.SetPublisher(ctx, func([]a11y.Node, a11y.ID) { calls++ })
+		ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
 
 		_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -155,7 +155,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		child := rasm.NewContext(text.New("Child", text.Opt{}))
 		defer child.Free()
 
-		a11y.SetPublisher(child, func([]a11y.Node, a11y.ID) { calls++ })
+		child.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
 
 		owner := app.New()
 
@@ -451,7 +451,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		)
 		defer a.Close()
 
-		require.NotNil(t, a11y.PublisherOf(a.Ctx))
+		require.NotNil(t, a.Ctx.A11y.Publisher)
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {

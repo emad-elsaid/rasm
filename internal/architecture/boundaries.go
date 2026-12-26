@@ -56,7 +56,7 @@ func boundaries(p string) []string {
 		return []string{"", "a11y", "input", "gpu"}
 	case "":
 		return []string{
-			"input", "colors", "text", "gpu", "gpu/imbuf", "anim", "theme", "icons",
+			"a11y", "input", "colors", "text", "gpu", "gpu/imbuf", "anim", "theme", "icons",
 			"internal/scalar", "internal/colorfield", "internal/imagecache", "internal/scrollphysics",
 		}
 	case "app":
@@ -66,7 +66,7 @@ func boundaries(p string) []string {
 	case "shell":
 		return []string{"", "internal/scalar", "internal/desktop"}
 	case "a11y":
-		return []string{"", "input", "text"}
+		return []string{"input", "text"}
 	}
 
 	return prefixBoundaries(p)

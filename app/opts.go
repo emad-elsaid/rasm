@@ -15,5 +15,5 @@ type Opts struct {
 	Theme        *theme.Theme     // nil uses the context default
 	Header       rasm.Widget      // a header widget above the root
 	A11y         a11y.Publisher   // accessibility publisher; nil disables publishing
-	A11yHooks    rasm.A11yHooks   // a complete set replaces the standard hooks
+	A11yHooks    a11y.Hooks       // a complete set replaces the standard hooks
 }

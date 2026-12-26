@@ -206,8 +206,11 @@ to implement optional operations.
 `rasm.Surface` defines the presentation contract. `rasm.NewHeadlessSurface`
 returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
 and `*wasm.Window`. Set `App.WindowFactory` to supply the window factory for the app and its
-child dialogs. Set `app.Opts.A11y` or call `a11y.SetPublisher(ctx, publisher)`
+child dialogs. Set `app.Opts.A11y` or `ctx.A11y.Publisher`
 to receive the tree and focused node ID after each rendered frame.
+
+`a11y` reads the tree through the `a11y.Context` and `a11y.Source` interfaces.
+`rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
 
 Treat `a11y.ID` values as opaque IDs local to the process. Compare them
 with `==` or use them as map keys. A widget keeps its ID and the ID for each
@@ -224,7 +227,7 @@ node within its subtree.
 `app` installs the default hooks unless you supply all four callbacks in
 `app.Opts.A11yHooks`. For a standalone context, call `a11y.Install(ctx)` or
 `ctx.SetA11yHooks(hooks)` before using the accessibility APIs. Each context
-keeps its first complete set of hooks. Custom hooks can call `a11y.PublisherOf(ctx)` to get the configured publisher.
+keeps its first complete set of hooks. Custom hooks can access the publisher through `ctx.A11yState().Publisher`.
 
 Call `rasm.NewEventKind()` once per plugin event and share the returned key
 with the sender and handler. Pass that key to `rasm.BindEvent` and return it

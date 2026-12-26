@@ -81,7 +81,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
-| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
+| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | a11y, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
 | `anim` | Numeric setters, keyframes, easing, splines, physics and playback clocks. | internal/scalar |
 | `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | internal/colorfield, internal/scalar and internal/orderedjson |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
@@ -93,7 +93,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/column` | Vertical Flex defaults. | rasm, widgets/flex |
 | `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, a11y, input, internal/scalar, internal/expr, text, widgets/text, widgets/textfield and widgets/tooltip |
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename, text, widgets/text and widgets/textfield |
-| `a11y` | Roles, nodes, widget subtree links, reader actions and per-context tree publication. The kernel calls lifecycle hooks on render, detach and free. | rasm, input, text |
+| `a11y` | Roles, nodes, subtree links, reader actions and per-context publication. `rasm.Base` implements `a11y.Source` and `rasm.Context` implements `a11y.Context`. | input, text |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
 | `host/android` | One ARM64 NativeActivity, ordered input and soft keyboard. The Go UI loop borrows the native window for direct Vulkan presentation and repaints each acquired image in full. Android's looper owns native views, waits for borrowed frames on surface loss and posts RGBA buffers for readback or software. | rasm, gpu, gpu/backends/vulkan and host/selection |
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
