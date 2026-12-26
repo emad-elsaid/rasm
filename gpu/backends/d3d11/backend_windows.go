@@ -106,7 +106,7 @@ type Backend struct {
 	atlas    *frame.GlyphAtlas
 	pages    []page
 	textures []texture
-	images   *frame.Cache[imageKey, *object]
+	images   *frame.Cache[frame.ImageKey, *object]
 	err      error
 }
 
@@ -121,7 +121,7 @@ func Available() bool {
 
 // New creates a hardware renderer for hwnd, or an offscreen renderer for zero.
 func New(hwnd uintptr) (*Backend, error) {
-	b := &Backend{atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, *object](0)}
+	b := &Backend{atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[frame.ImageKey, *object](0)}
 	if err := b.load(); err != nil {
 		b.unload()
 
@@ -180,7 +180,7 @@ func (b *Backend) Close() {
 
 	b.releaseTextures()
 	b.releasePages()
-	b.images.Each(func(_ imageKey, v *object) { v.release() })
+	b.images.Each(func(_ frame.ImageKey, v *object) { v.release() })
 
 	for _, o := range []*object{
 		b.vertices, b.white, b.linear, b.nearest, b.lcd, b.blend, b.rasterizer,
@@ -926,7 +926,7 @@ func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, al
 }
 
 func (b *Backend) imageView(img *gpu.Pixmap) *object {
-	key := imageKey{img.Key, img.W, img.H, img.Format}
+	key := frame.ImageKeyOf(img, false)
 	if view, found := b.images.Get(key); found {
 		view.call(1) // AddRef for this frame
 
