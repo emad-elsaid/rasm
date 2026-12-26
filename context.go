@@ -1080,6 +1080,26 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 	return 1
 }
 
+// TakeFocus commits the previous edit unless the target is detached or belongs to the touch overlay.
+func (ctx *Context) TakeFocus(w Widget) bool {
+	n := BaseOf(w)
+	if n == nil || n.Ctx() != ctx || ctx.touch.layer != nil && n.IsWithin(ctx.touch.layer) {
+		return false
+	}
+
+	if ctx.Focus != nil && ctx.Focus != n {
+		ctx.EndEdit(true)
+
+		if n.Ctx() != ctx || ctx.Focus != nil {
+			return false
+		}
+	}
+
+	ctx.Focus = n
+
+	return true
+}
+
 // FocusNode focuses a text area, activates a text field or ends editing if w is nil.
 func (ctx *Context) FocusNode(w Widget) {
 	n := BaseOf(w)
@@ -1097,12 +1117,9 @@ func (ctx *Context) FocusNode(w Widget) {
 
 	switch {
 	case n.Has(CapMultilineInput):
-		if ctx.Focus != nil {
-			ctx.EndEdit(true)
+		if ctx.TakeFocus(n) {
+			n.Invalidate()
 		}
-
-		ctx.Focus = n
-		n.Invalidate()
 	case n.Has(CapTextInput):
 		if activator, ok := n.Widget.(Activator); ok {
 			activator.Activate()
@@ -3427,14 +3444,8 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 
 	return ctx.inputEntry(func() int {
 		n := c.raw
-		if phase == input.TouchDown && ctx.Focus != n {
-			ctx.EndEdit(true)
-
-			if n.Ctx() != ctx {
-				return 0
-			}
-
-			ctx.Focus = n
+		if phase == input.TouchDown && !ctx.TakeFocus(n) {
+			return 0
 		}
 
 		e := ctx.makeEvent(n, scalar.IRound(c.x), scalar.IRound(c.y), mods|input.FromTouch)

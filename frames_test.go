@@ -16,7 +16,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
@@ -206,6 +212,57 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 }
 
 func TestContext_DispatchTouchOverlay(t *testing.T) {
+	for _, control := range []string{"number", "field in popover", "textarea", "viewport", "hotkey", "richtext"} {
+		t.Run("preserve focus/"+control, func(t *testing.T) {
+			ctx, owner, r := frameRig(t)
+
+			var target rasm.Widget
+
+			switch control {
+			case "number":
+				target = number.New("", 1, number.Opt{})
+			case "field in popover":
+				target = textfield.New("", "draft", textfield.Opt{Live: true})
+			case "textarea":
+				target = textarea.New("draft", textarea.Opt{})
+			case "viewport":
+				target = viewport.New(viewport.Opt{OnKey: func(*input.Event) int { return 1 }})
+			case "hotkey":
+				target = hotkey.New("", "", hotkey.Opt{})
+			case "richtext":
+				target = richtext.New([]richtext.Run{{Text: "draft"}}, richtext.Opt{})
+			}
+
+			owner.overlay = target
+			if control == "field in popover" {
+				owner.overlay = column.New(column.Opt{}, popover.New("Edit", popover.Opt{}, target))
+			}
+
+			ctx.Focus = &owner.Base
+			require.True(t, ctx.ShowTouchOverlay())
+
+			_, err := ctx.Render(r, 300, 200, true)
+			require.NoError(t, err)
+
+			if control == "field in popover" {
+				ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+				ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+
+				_, err = ctx.Render(r, 300, 200, false)
+				require.NoError(t, err)
+				require.Equal(t, 1, ctx.Popups.Len())
+			}
+
+			n := rasm.BaseOf(target)
+			x, y := float32(n.X+n.W/2), float32(n.Y+n.H/2)
+			require.Same(t, n, rasm.Hit(n, int(x), int(y)))
+			ctx.Touch(2, input.TouchDown, x, y, 0, 0)
+			ctx.Touch(2, input.TouchUp, x, y, 0, 0)
+			require.Same(t, &owner.Base, ctx.Focus)
+			require.Same(t, ctx, n.Ctx())
+		})
+	}
+
 	t.Run("keyboard fallback ignores a lifted finger", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0

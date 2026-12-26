@@ -99,20 +99,11 @@ func isModifier(ks string) bool {
 
 // Activate takes focus and starts listening for a shortcut.
 func (w *Hotkey) Activate() {
-	ctx := w.Ctx()
-
-	w.capturing = true
-
-	if ctx != nil {
-		if ctx.Focus != nil && ctx.Focus != &w.Base {
-			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
-				editor.FinishEdit(true)
-			}
-		}
-
-		ctx.Focus = &w.Base
+	if ctx := w.Ctx(); ctx != nil && !ctx.TakeFocus(w) {
+		return
 	}
 
+	w.capturing = true
 	w.Invalidate()
 }
 

@@ -69,6 +69,10 @@ func (w *TextField) FinishEdit(confirm bool) {
 func (w *TextField) Press(e *input.Event) int {
 	if w.Edit == nil {
 		w.BeginEdit(w, w.Text, false)
+
+		if w.Edit == nil {
+			return 0
+		}
 	}
 
 	rd := rasm.RendererOf(w)

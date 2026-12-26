@@ -128,8 +128,8 @@ func (v *Editing) BeginEdit(w rasm.Widget, value string, selectAll bool) {
 	n := rasm.BaseOf(w)
 
 	ctx := n.Ctx()
-	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		ctx.EndEdit(true)
+	if ctx != nil && !ctx.TakeFocus(n) {
+		return
 	}
 
 	edit := text.NewEditor(value, selectAll)
@@ -141,7 +141,6 @@ func (v *Editing) BeginEdit(w rasm.Widget, value string, selectAll bool) {
 	v.Edit = edit
 
 	if ctx != nil {
-		ctx.Focus = n
 		ctx.Cursor = -1 // re-evaluate (text cursor)
 	}
 

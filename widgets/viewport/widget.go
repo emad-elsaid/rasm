@@ -68,7 +68,7 @@ func (v *Viewport) Frame() {
 // Press focuses the viewport before dispatching a pointer press.
 func (v *Viewport) Press(e *input.Event) int {
 	if ctx := v.Ctx(); ctx != nil && v.opt.OnKey != nil {
-		ctx.Focus = &v.Base
+		ctx.TakeFocus(v)
 	}
 
 	return dispatch(v.opt.OnPress, e)

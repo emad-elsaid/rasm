@@ -177,8 +177,8 @@ func (w *Richtext) Press(e *input.Event) int {
 		b.discardBlurred()
 	}
 
-	if ctx := w.Ctx(); ctx != nil {
-		ctx.Focus = &w.Base
+	if ctx := w.Ctx(); ctx != nil && !ctx.TakeFocus(w) {
+		return 0
 	}
 
 	pos, run := w.hit(e)

@@ -510,16 +510,8 @@ func (w *Textarea) Press(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	ctx := w.Ctx()
 
-	if ctx != nil && ctx.Focus != &w.Base {
-		ctx.IME.Commit() // the composition stays in the field being left
-
-		if ctx.Focus != nil {
-			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
-				editor.FinishEdit(true)
-			}
-		}
-
-		ctx.Focus = &w.Base
+	if ctx != nil && !ctx.TakeFocus(w) {
+		return 0
 	}
 
 	t := taSync(rd, w)
