@@ -375,7 +375,7 @@ func (ctx *Context) Free() {
 
 	ctx.Root = nil
 	ctx.IME.last = imeCtxState{}
-	ctx.Clipboard.text = ""
+	ctx.Clipboard.text = nil
 	ctx.viewport.header = nil
 	ctx.Popups.items = nil
 	ctx.clear()

@@ -1259,24 +1259,30 @@ func (w *Textarea) actionKey(ctx *rasm.Context, e *input.Event) bool {
 }
 
 func (w *Textarea) paste(ctx *rasm.Context) {
-	var text string
+	var (
+		text string
+		ok   bool
+	)
 
 	if w.onPasteImage != nil && ctx.Clipboard.HasImageReader() {
-		if img, ok := ctx.Clipboard.Image(); ok {
+		img, found := ctx.Clipboard.Image()
+		if ctx.Focus != &w.Base {
+			return
+		}
+
+		if found {
 			w.onPasteImage(img)
 
 			return
 		}
 
-		var ok bool
-
 		text, ok = ctx.Host.ClipGet()
-
-		if !ok {
-			return
-		}
 	} else {
-		text = ctx.Clipboard.Get()
+		text, ok = ctx.Clipboard.PasteText()
+	}
+
+	if !ok || ctx.Focus != &w.Base {
+		return
 	}
 
 	rd := rasm.RendererOf(w)

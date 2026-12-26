@@ -5,20 +5,26 @@ package rasm
 // Clipboard shares text and images with the host and keeps a local text fallback.
 type Clipboard struct {
 	ctx  *Context
-	text string
+	text *string
 }
 
 // Get reads the host clipboard, falling back to this context's last copy.
 func (c *Clipboard) Get() string {
+	s, _ := c.readText()
+
+	return s
+}
+
+// PasteText reports whether text is available and the original recipient still has focus.
+func (c *Clipboard) PasteText() (string, bool) {
 	if c == nil || c.ctx == nil {
-		return ""
+		return "", false
 	}
 
-	if s, ok := c.ctx.Host.ClipGet(); ok {
-		return s
-	}
+	target := c.ctx.Focus
+	s, ok := c.readText()
 
-	return c.text
+	return s, ok && target == c.ctx.Focus
 }
 
 // Set saves a local copy and updates the host clipboard when available.
@@ -27,7 +33,7 @@ func (c *Clipboard) Set(s string) {
 		return
 	}
 
-	c.text = s
+	c.text = &s
 	c.ctx.Host.ClipSet(s)
 }
 
@@ -55,4 +61,20 @@ func (c *Clipboard) Image() (ClipboardImage, bool) {
 	}
 
 	return ClipboardImage{}, false
+}
+
+func (c *Clipboard) readText() (string, bool) {
+	if c == nil || c.ctx == nil {
+		return "", false
+	}
+
+	if s, ok := c.ctx.Host.ClipGet(); ok {
+		return s, true
+	}
+
+	if c.text != nil {
+		return *c.text, true
+	}
+
+	return "", false
 }

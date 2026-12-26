@@ -49,7 +49,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.items = append(s.items, popup)
 
-	if owner == s.contextTarget && owner.Has(CapTextInput|CapMultilineInput) && ctx.Focus == owner {
+	if anchor := popup.Parent; anchor == s.contextTarget && anchor.Has(CapTextInput|CapMultilineInput) &&
+		ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
 

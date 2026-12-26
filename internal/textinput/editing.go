@@ -73,7 +73,14 @@ func (v *Editing) HandleKey(ctx *rasm.Context, e *input.Event) int {
 		metrics = ctx.RD
 	}
 
-	return v.Edit.Key(&ctx.Clipboard, metrics, e.Text, e.Keysym, e.Mods)
+	edit := v.Edit
+	result := edit.Key(&ctx.Clipboard, metrics, e.Text, e.Keysym, e.Mods)
+
+	if v.Edit != edit {
+		return text.None
+	}
+
+	return result
 }
 
 // ClearEdit drops a finished or detached session.

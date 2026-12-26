@@ -189,14 +189,6 @@ func run(ctx *rasm.Context, n *rasm.Base, a editing.Action) {
 		return
 	}
 
-	if a == editing.Paste {
-		if value := ctx.Clipboard.Get(); value != "" && n == ctx.Focus {
-			ctx.Key(value, "Paste", 0)
-		}
-
-		return
-	}
-
 	mods := input.Ctrl
 	if a == editing.Delete {
 		mods = 0

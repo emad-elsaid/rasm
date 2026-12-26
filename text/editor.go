@@ -10,7 +10,7 @@ import (
 
 // Clipboard exchanges plain text with an editor.
 type Clipboard interface {
-	Get() string
+	PasteText() (string, bool)
 	Set(string)
 }
 
@@ -237,7 +237,9 @@ func (te *Editor) selectionShortcut(clip Clipboard, ks string) bool {
 		}
 	case input.KeysymIs(ks, "v"):
 		if clip != nil {
-			te.insert(clip.Get()) // Even an empty paste replaces the selection.
+			if s, ok := clip.PasteText(); ok {
+				te.insert(s)
+			}
 		}
 	default:
 		return false

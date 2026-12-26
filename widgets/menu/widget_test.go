@@ -779,6 +779,66 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "abc", field.Text)
 	})
 
+	for _, tc := range []struct {
+		name, want string
+		ok         bool
+	}{
+		{name: "unavailable", want: "draft"},
+		{name: "empty", ok: true},
+		{name: "focus moved", ok: true, want: "draft"},
+		{name: "detached", ok: true, want: "draft"},
+	} {
+		t.Run("paste/"+tc.name, func(t *testing.T) {
+			field := textfield.New("", "draft", textfield.Opt{Live: true})
+			other := textfield.New("", "other", textfield.Opt{Live: true})
+			s := coretest.New(column.New(column.Opt{}, field, other), 480, 360)
+
+			defer s.Close()
+
+			Bind(s.Ctx)
+			s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+				switch tc.name {
+				case "focus moved":
+					s.Ctx.FocusNode(other)
+				case "detached":
+					field.Free()
+				default:
+					return "", tc.ok
+				}
+
+				return "PASTE", true
+			}})
+			s.Ctx.FocusNode(field)
+			s.Ctx.ContextMenu(10, 10, 0)
+			s.Frame()
+			clickAction(t, s, "Paste")
+			require.Equal(t, tc.want, field.Text)
+			require.Equal(t, "other", other.Text)
+		})
+	}
+
+	t.Run("paste uses the editor image handler", func(t *testing.T) {
+		var got rasm.ClipboardImage
+
+		area := textarea.New("draft", textarea.Opt{OnPasteImage: func(img rasm.ClipboardImage) { got = img }})
+		s := coretest.New(area, 480, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.SetClipboard("old")
+
+		want := rasm.ClipboardImage{MIME: "image/png", Data: []byte{0, 255}}
+
+		s.Ctx.SetHost(rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) { return want, true }})
+		s.Ctx.FocusNode(area)
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Frame()
+		clickAction(t, s, "Paste")
+		require.Equal(t, want, got)
+		require.Equal(t, "draft", area.TextValue())
+	})
+
 	t.Run("paste takes one clipboard snapshot including leading line breaks", func(t *testing.T) {
 		area := textarea.New("replace", textarea.Opt{Rows: 3})
 		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
@@ -1132,6 +1192,22 @@ func TestOpenPalette(t *testing.T) {
 }
 
 func TestShow(t *testing.T) {
+	t.Run("root editor is the default context menu anchor", func(t *testing.T) {
+		field := textfield.New("", "draft", textfield.Opt{Live: true})
+		s := coretest.New(field, 400, 360)
+
+		defer s.Close()
+
+		rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+			Show(s.Ctx, nil, []Item{{Text: "Exit"}}, Opts{})
+		})
+		s.Ctx.FocusNode(field)
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Key("x", "x", 0)
+		require.Equal(t, "draft", field.Text)
+		require.Equal(t, "x", rasm.As[*Menu](s.Ctx.Popups.At(0)).query)
+	})
+
 	t.Run("programmatic menu preserves pending composition", func(t *testing.T) {
 		field := textfield.New("", "one two", textfield.Opt{})
 		s := coretest.New(field, 400, 360)
