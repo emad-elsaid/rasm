@@ -53,5 +53,15 @@ func (b *Backend) Err() error {
 	return ErrUnsupported
 }
 
+// ContextLost reports that no browser context exists.
+func (b *Backend) ContextLost() bool {
+	return true
+}
+
+// ContextLossEvent returns no event outside the browser.
+func (b *Backend) ContextLossEvent() string {
+	return ""
+}
+
 // Close is a no-op.
 func (b *Backend) Close() {}

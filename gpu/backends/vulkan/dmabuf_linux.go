@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
@@ -198,7 +199,7 @@ type dmabufState struct {
 	pass     uint64
 	hooked   bool
 	probed   bool
-	formats  []DmabufFormat
+	formats  []gpu.DmabufFormat
 	planes   map[uint64]uint32
 	targets  []*dmabufTarget
 	sel      int // selected target index + 1; 0 means the readback target
@@ -213,7 +214,7 @@ func mkdev(major, minor int64) uint64 {
 	return unix.Mkdev(uint32(major), uint32(minor))
 }
 
-func closePlanes(p []DmabufPlane) {
+func closePlanes(p []gpu.DmabufPlane) {
 	for _, pl := range p {
 		_ = syscall.Close(pl.FD)
 	}

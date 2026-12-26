@@ -54,7 +54,9 @@ func TestWindow_PresentGPU(t *testing.T) {
 			require.Empty(t, reported)
 			require.Greater(t, w.Frames(), before)
 
-			pixels, err := w.backend.ReadFrame()
+			back, ok := w.backend.(interface{ ReadFrame() ([]uint32, error) })
+			require.True(t, ok)
+			pixels, err := back.ReadFrame()
 
 			require.NoError(t, err)
 			require.Len(t, pixels, 387*192)

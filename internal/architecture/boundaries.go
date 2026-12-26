@@ -120,10 +120,14 @@ func widgetBoundaries(p string) []string {
 
 func prefixBoundaries(p string) []string {
 	switch {
+	case p == "gpu/backends":
+		return []string{"gpu", "gpu/backends/"}
+	case p == "host/selection":
+		return []string{"gpu", "gpu/backends"}
 	case p == "host/cocoa":
-		return []string{"", "input", "text", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
+		return []string{"", "input", "text", "internal/scalar", "gpu", "host/", "internal/desktop"}
 	case p == "host/x11" || p == "host/wayland" || p == "host/win32":
-		return []string{"", "input", "internal/scalar", "gpu", "gpu/backends/", "host/", "internal/desktop"}
+		return []string{"", "input", "internal/scalar", "gpu", "host/", "internal/desktop"}
 	case strings.HasPrefix(p, "gpu/imbuf/"):
 		return []string{"gpu/imbuf", "gpu/imbuf/internal/"}
 	case p == "gpu/backends/internal/frame":
@@ -131,15 +135,14 @@ func prefixBoundaries(p string) []string {
 	case strings.HasPrefix(p, "gpu/backends/"):
 		return []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}
 	case p == "host" || strings.HasPrefix(p, "host/"):
-		return []string{"", "input", "internal/scalar", "gpu", "gpu/backends/", "host/"}
+		return []string{"", "input", "internal/scalar", "gpu", "host/"}
 	case strings.HasPrefix(p, "widgets/"):
 		return widgetBoundaries(p)
 	case strings.HasPrefix(p, "cmd/") || strings.HasPrefix(p, "docs/examples/"):
-		return []string{
+		allowed := []string{
 			"input", "colors", "text",
 			"internal/scalar",
-			"gpu",
-			"gpu/",
+			"gpu", "gpu/backends", "gpu/imbuf", "gpu/imbuf/",
 			"",
 			"a11y",
 			"anim",
@@ -156,6 +159,11 @@ func prefixBoundaries(p string) []string {
 			"cmd/internal/",
 			"docs/examples/",
 		}
+		if p == "cmd/viewport" {
+			return append(allowed, "gpu/backends/")
+		}
+
+		return allowed
 	}
 
 	return nil

@@ -130,7 +130,7 @@ jq -sr --arg mode "$mode" '
     "/vulkan/TestBackend_ShaderModule/fragment", "/vulkan/TestNewWithConfig/ValidationOptIn"
   ] else [] end) + (if desktop then [
     "/x11/TestWindow_Present/LiveX11GLPresent", "/x11/TestWindow_Present/LiveX11VulkanPresent",
-    "/wayland/TestWindow_Vulkan/WaylandVulkanLive", "/wayland/TestHostState_Present",
+    "/wayland/TestWindow_Presenter/WaylandVulkanLive", "/wayland/TestHostState_Present",
     "/wayland/TestWindow_DragStart/WaylandDragLive",
     "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyFallbacksLive/RASM_WAYLAND_DMABUF=0"
   ] else [] end) + (if $mode == "live" then [

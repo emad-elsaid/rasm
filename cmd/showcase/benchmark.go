@@ -7,35 +7,25 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/gl"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/gpu/backends"
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-type offscreen interface {
-	Sink() gpu.Sink
-	Err() error
-	ReadFrame([]uint32) error
-	Close()
-}
-
-func benchmarkRenderer(rt *gpu.Runtime) (string, offscreen, error) {
+func benchmarkRenderer(rt *gpu.Runtime) (string, gpu.Offscreen, error) {
 	mode, err := selection.RendererRequest("")
 	if err != nil {
 		return "", nil, err
 	}
 
-	if mode == selection.Auto || mode == selection.Vulkan {
-		b, err := vulkan.New()
-		if err == nil || mode == selection.Vulkan {
-			return selection.Vulkan, b, err
+	for _, driver := range backends.Drivers() {
+		d, ok := driver.(gpu.OffscreenDriver)
+		if !ok || (mode != selection.Auto && mode != d.Name()) {
+			continue
 		}
-	}
 
-	if mode == selection.Auto || mode == selection.GL {
-		b, err := gl.New(rt)
-		if err == nil || mode == selection.GL {
-			return selection.GL, b, err
+		b, err := d.OpenOffscreen(rt)
+		if err == nil || mode != selection.Auto {
+			return d.Name(), b, err
 		}
 	}
 
@@ -47,7 +37,7 @@ func benchmarkRenderer(rt *gpu.Runtime) (string, offscreen, error) {
 }
 
 func measureFrames(
-	draw func() error, duration time.Duration, backend offscreen, pixels []uint32,
+	draw func() error, duration time.Duration, backend gpu.Offscreen, pixels []uint32,
 ) (int, time.Duration, error) {
 	for range 3 {
 		if err := draw(); err != nil {
@@ -77,7 +67,7 @@ func measureFrames(
 	return frames, time.Since(start), nil
 }
 
-func readBenchmarkFrame(backend offscreen, pixels []uint32) error {
+func readBenchmarkFrame(backend gpu.Offscreen, pixels []uint32) error {
 	if backend == nil {
 		return nil
 	}

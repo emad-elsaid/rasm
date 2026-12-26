@@ -18,7 +18,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -85,9 +84,10 @@ type Window struct {
 	u8      js.Value
 	scratch []byte
 
-	gpuBack *webgl.Backend
-	gpuAPI  string
-	lost    bool
+	gpuBack      gpu.CanvasSurface
+	autoGPU      bool
+	rendererName string
+	lost         bool
 
 	clipText string
 	clipHave bool
@@ -127,6 +127,11 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 		return nil, rasm.ErrNoHost
 	}
 
+	plan, explicit, err := canvasPlan(renderer)
+	if err != nil {
+		return nil, err
+	}
+
 	var page js.Value
 
 	if canvasID == "" {
@@ -138,37 +143,12 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 		return nil, err
 	}
 
-	mode, modeErr := requestedRenderer(renderer)
-
-	gpuBack, cause, fatal := chooseRenderer(canvas, mode, modeErr)
-	if fatal != nil {
-		if created {
-			canvas.Call("remove")
-		}
-
-		return nil, fatal
-	}
-
-	g2d := js.Value{}
-	if gpuBack == nil {
-		canvas, g2d, err = canvasContext(canvas, created)
-		if err != nil {
-			if created {
-				canvas.Call("remove")
-			}
-
-			return nil, errors.Join(cause, err)
-		}
-	}
-
 	w := &Window{
 		ctx:       ctx,
 		doc:       doc,
 		win:       js.Global(),
 		canvas:    canvas,
-		g2d:       g2d,
-		gpuBack:   gpuBack,
-		gpuAPI:    mode,
+		autoGPU:   !explicit,
 		title:     title,
 		created:   created,
 		injected:  canvas.Equal(page),
@@ -176,6 +156,20 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 		frame:     make(chan struct{}, 1),
 		nextTimer: 1,
 	}
+
+	cause, err := w.chooseRenderer(plan)
+	if err == nil && w.gpuBack == nil {
+		w.canvas, w.g2d, err = canvasContext(w.canvas, created)
+	}
+
+	if err != nil {
+		if created {
+			w.canvas.Call("remove")
+		}
+
+		return nil, errors.Join(cause, err)
+	}
+
 	w.start(width, height)
 	ctx.ReportRenderError(cause)
 
@@ -824,8 +818,8 @@ func (w *Window) CancelTimer(id int) {
 // Present uploads the full raster to new canvas image data and only damaged rectangles thereafter.
 func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	if w.gpuBack != nil {
-		if w.contextLost() {
-			return w.fallbackSoftware(errors.New("webgl: context lost"))
+		if w.gpuBack.ContextLost() {
+			return w.fallbackSoftware(errors.New(w.rendererName + ": context lost"))
 		}
 
 		return nil
@@ -876,7 +870,7 @@ func (w *Window) Present(_ []image.Rectangle, r *gpu.Raster) error {
 	return nil
 }
 
-// GPU reports whether a WebGL presenter is attached.
+// GPU reports whether a canvas renderer is attached.
 func (w *Window) GPU() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -887,7 +881,7 @@ func (w *Window) GPU() bool {
 // RendererName is the attached renderer, or software.
 func (w *Window) RendererName() string {
 	if w.GPU() {
-		return selection.WebGL
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -973,10 +967,10 @@ func (w *Window) tick(frame bool) error {
 
 	var err error
 
-	autoGPU := w.gpuBack != nil && w.gpuAPI != selection.WebGL
+	autoGPU := w.gpuBack != nil && w.autoGPU
 
 	if lost && w.gpuBack != nil {
-		err = w.fallbackSoftware(errors.New("webgl: context lost"))
+		err = w.fallbackSoftware(errors.New(w.rendererName + ": context lost"))
 	} else if frame {
 		err = w.renderFrame()
 	}
@@ -1413,7 +1407,9 @@ func (w *Window) bindCanvas() {
 	w.listen(w.canvas, "touchcancel", w.onTouch)
 
 	if w.gpuBack != nil {
-		w.listen(w.canvas, "webglcontextlost", w.onContextLost)
+		if event := w.gpuBack.ContextLossEvent(); event != "" {
+			w.listen(w.canvas, event, w.onContextLost)
+		}
 	}
 
 	w.observeResize()
@@ -1962,7 +1958,32 @@ func (w *Window) acceptsKey(e js.Value) bool {
 	return e.Get("target").Equal(w.canvas) && w.ownsInput() && !w.canvas.Get("isContentEditable").Truthy()
 }
 
-// dropGPU releases the WebGL backend and returns the raster to software.
+func (w *Window) chooseRenderer(plan []selection.RendererOption) (recovered, fatal error) {
+	retry := false
+
+	return selection.Attach(plan, func(driver gpu.CanvasDriver) error {
+		// A failed constructor may have locked the original context type.
+		if retry && w.created {
+			next := w.canvas.Call("cloneNode", false)
+			w.canvas.Call("replaceWith", next)
+
+			w.canvas = next
+		}
+
+		back, err := driver.OpenCanvas(w.canvas)
+		if err != nil {
+			retry = true
+
+			return err
+		}
+
+		w.gpuBack, w.rendererName = back, driver.Name()
+
+		return nil
+	})
+}
+
+// dropGPU releases the canvas backend and returns the raster to software.
 func (w *Window) dropGPU() {
 	back := w.gpuBack
 	if back == nil {
@@ -1978,19 +1999,7 @@ func (w *Window) dropGPU() {
 	back.Close()
 }
 
-// contextLost reports whether the attached WebGL context was evicted.
-func (w *Window) contextLost() bool {
-	back := w.gpuBack
-	if back == nil {
-		return false
-	}
-
-	lost := back.GL().Call("isContextLost")
-
-	return lost.Type() == js.TypeBoolean && lost.Bool()
-}
-
-// fallbackSoftware swaps a lost WebGL canvas for a fresh 2D one and redraws.
+// fallbackSoftware swaps a lost canvas for a fresh 2D one and redraws.
 func (w *Window) fallbackSoftware(cause error) error {
 	if w.isClosed() || w.gpuBack == nil {
 		return cause
@@ -2003,7 +2012,7 @@ func (w *Window) fallbackSoftware(cause error) error {
 	canvas, g2d := replaceCanvas(old)
 
 	if !g2d.Truthy() || canvas.Equal(old) {
-		return errors.Join(cause, errors.New("wasm: cannot replace WebGL canvas with a 2d canvas"))
+		return errors.Join(cause, errors.New("wasm: cannot replace GPU canvas with a 2d canvas"))
 	}
 
 	w.unbindCanvas()

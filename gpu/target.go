@@ -13,6 +13,8 @@ const (
 	ErrNoDevice sentinel = "gpu: no native device"
 	// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
 	ErrTarget sentinel = "gpu: invalid render target"
+	// ErrDmabufSize means the exported image must be resized for the current frame.
+	ErrDmabufSize sentinel = "gpu: frame size differs from the dmabuf image"
 )
 
 // Device is borrowed from a presenter and used only on its owning goroutine.

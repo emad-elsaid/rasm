@@ -20,7 +20,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
@@ -95,14 +94,16 @@ type Window struct {
 	gpuAPI         string
 	gpuDefault     string
 	gpuForced      bool
-	vkBack         gpuFrameSource
+	gpuDirty       bool
+	backend        gpu.Readback
+	rendererName   string
 	lastBuf        int
 	dma            *dmabufSet
 	rejectModifier func(uint64) bool
 	dmaOff         bool
 	zeroCopy       bool
 	dmaInfo        string
-	vkInfo         string
+	gpuInfo        string
 
 	timers        []windowTimer
 	nextTimer     int
@@ -347,11 +348,17 @@ func (h *hostState) frameDone(win *Window, cb *client.Callback) {
 
 // doRender reports whether a failed frame has a fallback pending.
 func (h *hostState) doRender(win *Window) (bool, error) {
-	if retry, err := win.syncVulkanPlan(nil, nil); err != nil {
+	if retry, err := win.syncGPUPlan(nil); err != nil {
 		return retry, err
 	}
 
 	win.mu.Lock()
+
+	if !win.open {
+		win.mu.Unlock()
+
+		return false, nil
+	}
 
 	w, hgt := max(1, win.w), max(1, win.h)
 	win.mu.Unlock()
@@ -416,9 +423,9 @@ func (h *hostState) drawFrame(win *Window, w, hgt int, full bool, b *Buf, s *dma
 	regions, err := win.ctx.Render(win.raster, w, hgt, full)
 	if err != nil {
 		switch {
-		case s != nil && errors.Is(err, vulkan.ErrDmabufSize):
+		case s != nil && errors.Is(err, gpu.ErrDmabufSize):
 			h.dmaDemote(win, err)
-		case win.vulkan() != nil:
+		case win.GPU():
 			win.failRenderer(err)
 		default:
 			return false, err
@@ -461,7 +468,7 @@ func (h *hostState) drawFrame(win *Window, w, hgt int, full bool, b *Buf, s *dma
 func (h *hostState) useDmabuf(win *Window, zi int) (bool, error) {
 	win.renderMu.Lock()
 
-	src, _ := win.vulkan().(dmabufSource)
+	src, _ := win.presenter().(dmabufSource)
 
 	var err error
 
@@ -595,7 +602,7 @@ func (h *hostState) closeWindow(win *Window) {
 		win.ctx.Cancel(0)
 	}
 
-	win.teardownVulkan()
+	win.teardownGPU()
 	h.closeWindowDrag(win)
 
 	if h.pointerWin == win {
@@ -1395,6 +1402,7 @@ func (w *Window) SetGPU(on bool) error {
 			return err
 		}
 
+		w.gpuDirty = true
 		w.gpuAPI = api
 		w.gpuForced = w.gpuDefault != ""
 	}
@@ -1426,6 +1434,7 @@ func (w *Window) SetRenderer(name string) error {
 
 	w.mu.Lock()
 
+	w.gpuDirty = true
 	w.gpuAPI = mode
 	w.gpuForced = mode != selection.Auto
 	w.gpu = mode != selection.Software
@@ -1441,8 +1450,11 @@ func (w *Window) SetRenderer(name string) error {
 
 // RendererName is the attached renderer, or software.
 func (w *Window) RendererName() string {
-	if w.vulkan() != nil {
-		return selection.Vulkan
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.backend != nil {
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -1450,7 +1462,7 @@ func (w *Window) RendererName() string {
 
 // GPU reports whether a readback presenter is attached.
 func (w *Window) GPU() bool {
-	return w.vulkan() != nil
+	return w.presenter() != nil
 }
 
 // Frames returns the number of frames rendered by this window.
@@ -1817,11 +1829,11 @@ func (w *Window) GPUInfo() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if w.vkBack == nil {
+	if w.backend == nil {
 		return "software"
 	}
 
-	return w.vkInfo + "; " + w.dmaInfo
+	return w.gpuInfo + "; " + w.dmaInfo
 }
 
 // DragStart is wl_data_device.start_drag for the window's surface: offers
@@ -2499,40 +2511,27 @@ func (w *Window) dragEmit(e rasm.DragEvent) {
 	}
 }
 
-// vulkan returns the attached readback presenter.
-func (w *Window) vulkan() gpuFrameSource {
+func (w *Window) presenter() gpu.Readback {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	return w.vkBack
+	return w.backend
 }
 
-// syncVulkanPlan reports whether an attach failure allows automatic software fallback.
-func (w *Window) syncVulkanPlan(
-	candidates []selection.RendererOption,
-	makePresenter func(int, int) (gpuFrameSource, error),
-) (bool, error) {
+func (w *Window) syncGPUPlan(candidates []selection.RendererOption) (bool, error) {
 	w.mu.Lock()
 
-	want := w.gpu && w.open
-	api, forced := w.gpuAPI, w.gpuForced
+	want, api, forced := w.gpu && w.open, w.gpuAPI, w.gpuForced
+	active, dirty, name := w.backend != nil, w.gpuDirty, w.rendererName
+
+	w.gpuDirty = false
 	w.mu.Unlock()
 
-	attached := w.vulkan()
-	if !want {
-		if attached != nil {
-			w.teardownVulkan()
-		}
-
-		return false, nil
+	if active && !want {
+		w.teardownGPU()
 	}
 
-	w.mu.Lock()
-
-	r := w.raster
-	w.mu.Unlock()
-
-	if r == nil {
+	if !want || w.raster == nil || active && !dirty {
 		return false, nil
 	}
 
@@ -2543,25 +2542,19 @@ func (w *Window) syncVulkanPlan(
 		return false, err
 	}
 
-	if len(plan) == 0 || plan[0].Name != selection.Vulkan {
-		w.mu.Lock()
-
-		w.gpu = false
-		w.mu.Unlock()
-
-		if attached != nil {
-			w.teardownVulkan()
+	if active {
+		if plan[0].Name == name {
+			return false, nil
 		}
 
-		return false, nil
+		w.teardownGPU()
+
+		if !w.IsOpen() || w.GPU() {
+			return false, nil
+		}
 	}
 
-	if attached != nil {
-		return false, nil
-	}
-
-	ww, hh := max(1, r.Width()), max(1, r.Height())
-	if err := w.setupVulkanWith(ww, hh, makePresenter); err != nil {
+	if err := w.openPresenter(plan); err != nil {
 		w.failRenderer(err)
 
 		return !explicit, err
@@ -2570,52 +2563,67 @@ func (w *Window) syncVulkanPlan(
 	return false, nil
 }
 
-// setupVulkanWith creates the headless presenter and attaches its sink to
-// the raster; a nil constructor uses the real Vulkan backend.
-func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFrameSource, error)) error {
-	if makePresenter == nil {
-		makePresenter = func(ww, hh int) (gpuFrameSource, error) {
-			return vulkan.NewWithConfig(vulkan.Config{Width: ww, Height: hh})
+func (w *Window) openPresenter(plan []selection.RendererOption) error {
+	r := w.raster
+
+	recovered, err := selection.Attach(plan, func(driver gpu.ReadbackDriver) error {
+		back, err := driver.OpenReadback(w.ctx.GPU(), max(1, r.Width()), max(1, r.Height()))
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrNoPresenter, err)
 		}
-	}
 
-	back, err := makePresenter(ww, hh)
+		if back == nil {
+			return fmt.Errorf("%w: nil presenter", ErrNoPresenter)
+		}
+
+		w.attachGPU(driver.Name(), back)
+
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrNoVulkanPresenter, err)
+		return err
 	}
 
-	if back == nil {
-		return fmt.Errorf("%w: nil presenter", ErrNoVulkanPresenter)
-	}
-
-	w.renderMu.Lock()
-	w.mu.Lock()
-
-	w.vkBack = back
-	w.full = true
-	w.dmaOff = false
-	w.dmaInfo = ""
-	w.mu.Unlock()
-
-	w.raster.AttachSink(w.presentationSink(back.Sink()))
-	w.raster.Invalidate()
-	w.renderMu.Unlock()
-
-	if b, ok := back.(*vulkan.Backend); ok {
+	if !w.GPU() {
 		w.mu.Lock()
 
-		w.vkInfo = b.Info().String()
+		w.gpu = false
 		w.mu.Unlock()
-		debugLogf("Vulkan presenter: %s", b.Info())
+
+		return recovered
 	}
+
+	w.ctx.ReportRenderError(recovered)
 
 	return nil
 }
 
-func (w *Window) presentationSink(sink gpu.Sink) gpu.Sink {
+func (w *Window) attachGPU(name string, back gpu.Readback) {
+	sink, tracksDamage := w.presentationSink(back.Sink())
+
+	w.renderMu.Lock()
+	w.mu.Lock()
+
+	w.backend, w.rendererName = back, name
+	w.full = true
+	w.dmaOff = !tracksDamage
+	w.gpuInfo, w.dmaInfo = name, "readback"
+
+	if b, ok := back.(interface{ GPUInfo() string }); ok {
+		w.gpuInfo = b.GPUInfo()
+	}
+
+	w.mu.Unlock()
+	w.raster.AttachSink(sink)
+	w.raster.Invalidate()
+	w.renderMu.Unlock()
+	debugLogf("GPU presenter: %s", w.GPUInfo())
+}
+
+func (w *Window) presentationSink(sink gpu.Sink) (gpu.Sink, bool) {
 	f, ok := sink.(*gpu.FuncSink)
 	if !ok || f == nil {
-		return sink
+		return sink, false
 	}
 
 	local := *f
@@ -2628,28 +2636,39 @@ func (w *Window) presentationSink(sink gpu.Sink) gpu.Sink {
 		f.BeginFrame(width, height)
 	}
 
-	return &local
+	return &local, true
 }
 
-// failRenderer returns to software outside the presentation lock.
+// Commit to software before cleanup can reenter rendering.
 func (w *Window) failRenderer(err error) {
-	w.teardownVulkan()
-	w.gpuFailed(err)
-}
-
-// detachVulkanLocked drops the sink and closes the presenter. The caller
-// holds renderMu.
-func (w *Window) detachVulkanLocked() {
 	w.mu.Lock()
 
-	back := w.vkBack
+	w.gpu = false
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.teardownGPU()
+	debugLogf("GPU present failed: %v", err)
+}
 
-	w.vkBack = nil
+// Device cleanup callbacks can close the window and reenter teardown.
+func (w *Window) teardownGPU() {
+	w.renderMu.Lock()
+	w.mu.Lock()
+
+	back := w.backend
+
+	w.backend = nil
+	if back != nil {
+		w.full = true
+	}
 
 	r := w.raster
 	w.mu.Unlock()
 
 	if back == nil {
+		w.renderMu.Unlock()
+
 		return
 	}
 
@@ -2659,26 +2678,8 @@ func (w *Window) detachVulkanLocked() {
 	}
 
 	w.host.dmaFree(w, back)
+	w.renderMu.Unlock()
 	back.Close()
-}
-
-// teardownVulkan is detachVulkanLocked for callers outside the present path.
-func (w *Window) teardownVulkan() {
-	w.renderMu.Lock()
-	defer w.renderMu.Unlock()
-
-	w.detachVulkanLocked()
-}
-
-// gpuFailed schedules a full software repaint.
-func (w *Window) gpuFailed(err error) {
-	w.mu.Lock()
-
-	w.gpu = false
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
-	debugLogf("Vulkan present failed: %v", err)
 }
 
 // surfacePx converts a surface-local coordinate to raster pixels.
@@ -3225,7 +3226,6 @@ func (h *hostState) bufAcquire(win *Window, w, hgt int) (*Buf, error) {
 // present copies the damaged regions or the full frame into b and commits it.
 func (h *hostState) present(win *Window, b *Buf, all bool) error {
 	win.renderMu.Lock()
-	defer win.renderMu.Unlock()
 
 	w := win.raster.Width()
 	hgt := win.raster.Height()
@@ -3239,16 +3239,18 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 	frameAll := damageIsFull(rects, all, w, hgt)
 	full := needsFullCopy(b, frameAll)
 
-	if back := win.vulkan(); back != nil {
+	if back := win.presenter(); back != nil {
 		if err := b.readFrame(back, rects, full); err != nil {
-			win.detachVulkanLocked()
-			win.gpuFailed(err)
+			win.renderMu.Unlock()
+			win.failRenderer(err)
 
 			return err
 		}
 	} else {
 		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, full)
 	}
+
+	defer win.renderMu.Unlock()
 
 	n := len(rects)
 
@@ -3510,7 +3512,7 @@ func (h *hostState) dmabufOffer() dmabufOffer {
 
 // dmaEnsure returns the ready dmabuf set for a w x h frame, or nil to present through readback.
 func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
-	src, _ := win.vulkan().(dmabufSource)
+	src, _ := win.presenter().(dmabufSource)
 	if src == nil || win.dmaOff {
 		return nil
 	}
@@ -3584,12 +3586,13 @@ func (h *hostState) waitFirstDmabuf(win *Window, s *dmabufSet) {
 }
 
 func (h *hostState) dmaStart(win *Window, src dmabufSource, w, hgt int) {
-	vkDevs := []uint64(nil)
+	var devices []uint64
+
 	if p, r, ok := src.DrmDevices(); ok {
-		vkDevs = slices.DeleteFunc([]uint64{p, r}, func(d uint64) bool { return d == 0 })
+		devices = slices.DeleteFunc([]uint64{p, r}, func(d uint64) bool { return d == 0 })
 	}
 
-	mods, match, err := dmabufNegotiate(h.dmabufOffer(), src.DmabufFormats(), vkDevs)
+	mods, match, err := dmabufNegotiate(h.dmabufOffer(), src.DmabufFormats(), devices)
 	if err != nil {
 		h.dmaOffFor(win, src, err)
 
@@ -3617,7 +3620,7 @@ func (h *hostState) dmaTry(win *Window, src dmabufSource, s *dmabufSet) {
 	h.dmaOffFor(win, src, errProbeFailed)
 }
 
-// dmaCreate exports images for mod and sends the async creates; false when Vulkan refuses.
+// dmaCreate exports images for mod and sends the async creates.
 func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod uint64) bool {
 	imgs, err := src.NewDmabufImages(s.w, s.h, dmabufBuffers, drmFormatARGB8888, []uint64{mod})
 	if err != nil {
@@ -3732,7 +3735,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 }
 
 // dmaFree destroys the wl_buffers, then frees the images; idempotent.
-func (h *hostState) dmaFree(win *Window, back gpuFrameSource) {
+func (h *hostState) dmaFree(win *Window, back gpu.Readback) {
 	if s := win.dma; s != nil {
 		win.dma = nil
 
@@ -3770,7 +3773,7 @@ func (h *hostState) dmaOffFor(win *Window, src dmabufSource, reason error) {
 
 // dmaDemote schedules a full readback frame after a zero-copy failure.
 func (h *hostState) dmaDemote(win *Window, err error) {
-	h.dmaFree(win, win.vulkan())
+	h.dmaFree(win, win.presenter())
 	win.mu.Lock()
 
 	win.dmaOff = true
@@ -3785,7 +3788,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()
 
-	src, _ := win.vulkan().(dmabufSource)
+	src, _ := win.presenter().(dmabufSource)
 	win.mu.Lock()
 
 	surface := win.surface

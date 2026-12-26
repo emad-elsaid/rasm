@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"unsafe"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
@@ -64,14 +65,14 @@ func (b *Buf) destroy() {
 }
 
 // readFrame fills the acquired wl_shm mapping while the caller holds renderMu.
-func (b *Buf) readFrame(back gpuFrameSource, rects [][4]int, full bool) error {
+func (b *Buf) readFrame(back gpu.Readback, rects [][4]int, full bool) error {
 	fw, fh := back.FrameSize()
 	if fw != b.w || fh != b.h {
-		return fmt.Errorf("%w: frame %dx%d, buffer %dx%d", ErrNoVulkanPresenter, fw, fh, b.w, b.h)
+		return fmt.Errorf("%w: frame %dx%d, buffer %dx%d", ErrNoPresenter, fw, fh, b.w, b.h)
 	}
 
 	if fw <= 0 || fh <= 0 || fw > len(b.data)/4/fh {
-		return fmt.Errorf("%w: invalid shared buffer size", ErrNoVulkanPresenter)
+		return fmt.Errorf("%w: invalid shared buffer size", ErrNoPresenter)
 	}
 
 	dst := unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh)

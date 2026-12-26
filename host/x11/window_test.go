@@ -17,7 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/internal/livelock"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
@@ -551,10 +550,40 @@ func TestWindow_RequestFrame(t *testing.T) {
 	require.Zero(t, w.frameDue)
 }
 
+type testBackend func()
+
+func (testBackend) Sink() gpu.Sink {
+	return &gpu.FuncSink{}
+}
+
+func (testBackend) Present() error {
+	return nil
+}
+
+func (testBackend) SetVSync(bool) bool {
+	return true
+}
+
+func (closeDevice testBackend) Close() {
+	closeDevice()
+}
+
 func TestWindow_Render(t *testing.T) {
 	w := &Window{wantFrame: true}
 	require.NoError(t, w.render(true, false))
 	require.True(t, w.wantFrame, "without on_frame the request stays, as the C")
+
+	t.Run("CleanupClosesWindow", func(t *testing.T) {
+		win := &Window{xid: 1, gpuXid: 1, gpuWanted: true, gpuDirty: true}
+
+		win.backend = testBackend(func() { win.closeWindow(1) })
+		win.SetCallbacks(rasm.WindowCallbacks{OnFrame: func(any, rasm.HostWindow) {
+			t.Fatal("frame callback after device cleanup closed the window")
+		}})
+		win.RequestFrame(true)
+		require.NoError(t, win.RenderNow())
+		require.False(t, win.IsOpen())
+	})
 
 	for _, mode := range []string{"manual", "loop"} {
 		t.Run(mode+" submission failure", func(t *testing.T) {
@@ -571,7 +600,7 @@ func TestWindow_Render(t *testing.T) {
 
 			win := &Window{
 				ctx: ctx, xid: 1, w: 16, h: 16, raster: r, renderPending: true,
-				gpuWanted: true, glXid: 1, vkBack: &vulkan.Backend{},
+				gpuWanted: true, gpuXid: 1, backend: testBackend(func() {}),
 			}
 			if mode == "manual" {
 				require.ErrorIs(t, win.RenderNow(), failure)
@@ -693,8 +722,7 @@ func TestWindow_GPU(t *testing.T) {
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.NoError(t, w.syncGPU())
 
-		require.Nil(t, w.glBack)
-		require.Nil(t, w.vkBack)
+		require.Nil(t, w.backend)
 		require.False(t, w.GPU())
 		require.False(t, w.gpuWanted, "no GPU is selected")
 		require.False(t, r.SinkAttached(), "the raster keeps drawing pixels")
@@ -707,7 +735,7 @@ func TestWindow_GPU(t *testing.T) {
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)
-		require.Nil(t, w.glBack)
+		require.Nil(t, w.backend)
 		require.False(t, r.SinkAttached())
 
 		w.renderPending = true

@@ -7,6 +7,7 @@
 package x11
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -18,15 +19,21 @@ func TestRendererCandidates(t *testing.T) {
 	t.Setenv("DISPLAY", "")
 
 	cands := RendererCandidates()
-	require.Len(t, cands, 3)
+	require.NotEmpty(t, cands)
+	require.Equal(t, selection.RendererOption{Name: selection.Software, Available: true}, cands[len(cands)-1])
 
-	require.Equal(t, selection.Vulkan, cands[0].Name)
-	require.False(t, cands[0].Available)
-	require.Equal(t, selection.GL, cands[1].Name)
-	require.False(t, cands[1].Available)
-	require.Equal(t, selection.Software, cands[2].Name)
-	require.True(t, cands[2].Available)
-	require.Contains(t, cands[0].Detail, "DISPLAY")
+	names := make([]string, 0, len(cands)-1)
+	for _, c := range cands[:len(cands)-1] {
+		_, ok := c.Driver.(gpu.X11Driver)
+		require.True(t, ok)
+		require.False(t, c.Available)
+		require.Contains(t, c.Detail, "DISPLAY")
+
+		names = append(names, c.Name)
+	}
+
+	require.Contains(t, names, selection.Vulkan)
+	require.Less(t, slices.Index(names, selection.Vulkan), slices.Index(names, selection.GL))
 }
 
 func TestWindow_GpuSetup(t *testing.T) {
@@ -53,7 +60,7 @@ func TestWindow_GpuSetup(t *testing.T) {
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)
-		require.Nil(t, w.vkBack)
+		require.Nil(t, w.backend)
 		require.False(t, r.SinkAttached())
 	})
 }

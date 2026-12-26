@@ -5,9 +5,13 @@
 package selection
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends"
 )
 
 // Canonical host names.
@@ -89,21 +93,26 @@ func NormalizeHost(name string) (string, error) {
 
 // NormalizeRenderer maps aliases to a canonical name; empty means auto.
 func NormalizeRenderer(name string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(name)) {
+	key := strings.ToLower(strings.TrimSpace(name))
+	switch key {
 	case "", Auto:
 		return Auto, nil
-	case Vulkan, "vk":
+	case "vk":
 		return Vulkan, nil
-	case GL, "gles", "egl":
+	case "gles", "egl":
 		return GL, nil
-	case WebGL, "webgl2":
+	case "webgl2":
 		return WebGL, nil
-	case Metal:
-		return Metal, nil
-	case D3D11, "direct3d11":
+	case "direct3d11":
 		return D3D11, nil
 	case Software, "cpu", "raster":
 		return Software, nil
+	}
+
+	for _, d := range backends.Drivers() {
+		if d.Name() == key {
+			return key, nil
+		}
 	}
 
 	return "", fmt.Errorf("%w: %q", ErrUnknownRenderer, name)
@@ -204,22 +213,98 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 	return nil, true, fmt.Errorf("%w: %s", ErrRendererUnavailable, m)
 }
 
-// SupportedRenderers is the host-aware renderer priority.
-func SupportedRenderers(host string) map[string]bool {
+func supports(d gpu.Driver, host string) bool {
+	var ok bool
+
 	switch host {
 	case X11:
-		return map[string]bool{Vulkan: true, GL: true, Software: true}
-	case Wayland, Android:
-		return map[string]bool{Vulkan: true, Software: true}
-	case Browser:
-		return map[string]bool{WebGL: true, Software: true}
-	case Cocoa:
-		return map[string]bool{Metal: true, Software: true}
+		_, ok = d.(gpu.X11Driver)
+	case Wayland:
+		_, ok = d.(gpu.ReadbackDriver)
 	case Win32:
-		return map[string]bool{D3D11: true, Software: true}
-	default:
-		return map[string]bool{Software: true}
+		_, ok = d.(gpu.Win32Driver)
+	case Cocoa:
+		_, ok = d.(gpu.CocoaDriver)
+	case Android:
+		_, ok = d.(gpu.AndroidDriver)
+	case Browser:
+		_, ok = d.(gpu.CanvasDriver)
 	}
+
+	return ok
+}
+
+// SupportedRenderers reports the renderers a host can use.
+func SupportedRenderers(host string) map[string]bool {
+	names := map[string]bool{Software: true}
+
+	for _, d := range backends.Drivers() {
+		if supports(d, host) {
+			names[d.Name()] = true
+		}
+	}
+
+	return names
+}
+
+// Unprobed lists compatible drivers for direct attachment without a probe context.
+func Unprobed(host string) []RendererOption {
+	var options []RendererOption
+
+	for _, d := range backends.Drivers() {
+		if supports(d, host) {
+			options = append(options, RendererOption{Name: d.Name(), Driver: d, Available: true})
+		}
+	}
+
+	return append(options, RendererOption{Name: Software, Available: true})
+}
+
+// Candidates probes compatible drivers unless the host supplies an unavailability reason.
+func Candidates(host, unavailable string) []RendererOption {
+	options := Unprobed(host)
+	for i, opt := range options {
+		if opt.Driver == nil {
+			continue
+		}
+
+		detail := unavailable
+		if detail == "" {
+			if err := opt.Driver.Probe(); err != nil {
+				detail = err.Error()
+			}
+		}
+
+		options[i].Available, options[i].Detail = detail == "", detail
+	}
+
+	return options
+}
+
+// Attach tries drivers until one opens or the plan reaches software, separating recovered failures from fatal errors.
+func Attach[D gpu.Driver](plan []RendererOption, attach func(D) error) (recovered, fatal error) {
+	var failures []error
+
+	for _, opt := range plan {
+		if opt.Name == Software {
+			return errors.Join(failures...), nil
+		}
+
+		driver, ok := opt.Driver.(D)
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrRendererUnsupported, opt.Name)
+		}
+
+		if err := attach(driver); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
+
+			continue
+		}
+
+		return errors.Join(failures...), nil
+	}
+
+	return nil, errors.Join(failures...)
 }
 
 // ResolveHost checks availability, using RASM_HOST when name is empty.

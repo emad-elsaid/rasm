@@ -249,6 +249,18 @@ func (b *Backend) GL() js.Value {
 	return b.gl
 }
 
+// ContextLost reports whether the browser evicted the rendering context.
+func (b *Backend) ContextLost() bool {
+	lost := b.gl.Call("isContextLost")
+
+	return lost.Type() == js.TypeBoolean && lost.Bool()
+}
+
+// ContextLossEvent names the loss notification on the canvas.
+func (b *Backend) ContextLossEvent() string {
+	return "webglcontextlost"
+}
+
 // WebGL2 reports whether the context is WebGL2 (else WebGL1).
 func (b *Backend) WebGL2() bool {
 	return b.webgl2

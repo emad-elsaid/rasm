@@ -3,7 +3,6 @@
 package win32
 
 import (
-	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
@@ -22,10 +21,7 @@ type paintStruct struct {
 	reserved             [32]byte
 }
 
-// RendererCandidates prefers Direct3D 11 when its system libraries are available.
+// RendererCandidates lists the Win32 renderers in priority order.
 func RendererCandidates() []selection.RendererOption {
-	return []selection.RendererOption{
-		{Name: selection.D3D11, Available: d3d11.Available()},
-		{Name: selection.Software, Available: true},
-	}
+	return selection.Candidates(selection.Win32, "")
 }

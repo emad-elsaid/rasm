@@ -233,13 +233,10 @@ func TestRendererText(t *testing.T) {
 		host         string
 		want         string
 	}{
-		{"vulkan attached", "vulkan", "vulkan", "wayland", "renderer: Vulkan · wayland"},
-		{"gl attached", "gl", "gl", "x11", "renderer: GL · x11"},
-		{"webgl attached", "webgl", "webgl", "wasm", "renderer: WebGL · wasm"},
-		{"cpu only", "software", "software", "headless", "renderer: CPU · headless"},
-		{"vulkan fell back to cpu", "vulkan", "software", "wayland", "renderer: CPU (fallback from Vulkan) · wayland"},
-		{"vulkan fell back to gl", "vulkan", "gl", "x11", "renderer: GL (fallback from Vulkan) · x11"},
-		{"gl fell back to cpu", "gl", "software", "x11", "renderer: CPU (fallback from GL) · x11"},
+		{"new driver", "custom", "custom", "x11", "renderer: custom · x11"},
+		{"software", "software", "software", "headless", "renderer: software · headless"},
+		{"fallback", "custom", "vulkan", "wayland", "renderer: vulkan (fallback from custom) · wayland"},
+		{"software fallback", "gl", "software", "x11", "renderer: software (fallback from gl) · x11"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

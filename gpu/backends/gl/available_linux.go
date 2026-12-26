@@ -1,4 +1,4 @@
-//go:build linux && !js
+//go:build !android
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 

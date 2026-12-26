@@ -18,7 +18,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
@@ -413,8 +413,8 @@ func dmaFmts(mods ...uint64) []dmabufFormat {
 	return []dmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
 }
 
-func vkFmts(mods ...uint64) []vulkan.DmabufFormat {
-	return []vulkan.DmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
+func vkFmts(mods ...uint64) []gpu.DmabufFormat {
+	return []gpu.DmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
 }
 
 func TestDmabufNegotiate(t *testing.T) {
@@ -427,7 +427,7 @@ func TestDmabufNegotiate(t *testing.T) {
 	tests := []struct {
 		name  string
 		offer dmabufOffer
-		vk    []vulkan.DmabufFormat
+		vk    []gpu.DmabufFormat
 		devs  []uint64
 		mods  []uint64
 		match string
@@ -525,9 +525,9 @@ func TestDmabufNegotiate(t *testing.T) {
 		},
 		{
 			"Vulkan has no ARGB8888", feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
-			[]vulkan.DmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
+			[]gpu.DmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
 			[]uint64{igpu},
-			nil, "", errNoVkDmabuf,
+			nil, "", errNoExport,
 		},
 	}
 	for _, tc := range tests {
@@ -598,7 +598,7 @@ func (f *dmaFake) DrmDevices() (uint64, uint64, bool) {
 	return 0, 0, false
 }
 
-func (f *dmaFake) DmabufFormats() []vulkan.DmabufFormat {
+func (f *dmaFake) DmabufFormats() []gpu.DmabufFormat {
 	return vkFmts(drmModLinear)
 }
 
@@ -612,18 +612,33 @@ func (f *dmaFake) Err() error {
 	return f.err
 }
 
-func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]vulkan.DmabufImage, error) {
+func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]gpu.DmabufImage, error) {
 	return nil, errors.New("no images")
 }
 
 func TestHostState_DmaEnsure(t *testing.T) {
+	t.Run("SinkWithoutDamageHookUsesReadback", func(t *testing.T) {
+		h := &hostState{dmabuf: &dmabufGlobal{}}
+		win := &Window{host: h, raster: gpu.NewRaster(8, 8)}
+		src := &dmaFake{}
+
+		src.sink = gpu.NewCommandBuffer()
+		win.attachGPU("custom", src)
+
+		defer win.teardownGPU()
+
+		require.True(t, win.dmaOff)
+		require.Nil(t, h.dmaEnsure(win, 8, 8))
+		require.True(t, win.raster.SinkAttached())
+	})
+
 	t.Run("FirstFrameTimeoutDefersCallbacksAndFallsBack", func(t *testing.T) {
 		t.Setenv(dmabufEnv, "1")
 
 		h := &hostState{dmabuf: &dmabufGlobal{}, queue: make(chan queuedEvent, 2)}
 		src := &dmaFake{}
 		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*client.Buffer, 1)}
-		win := &Window{host: h, vkBack: src, dma: probe}
+		win := &Window{host: h, backend: src, dma: probe}
 
 		order := make([]int, 0, 3)
 
@@ -649,7 +664,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 	})
 
 	t.Run("DmaEnsureWithoutGlobalReadsBack", func(t *testing.T) {
-		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		win := &Window{host: &hostState{}, backend: &dmaFake{}}
 		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
 		require.True(t, win.dmaOff)
 		require.False(t, win.GPUZeroCopy())
@@ -660,7 +675,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 	t.Run("DmaEnsureEnvDisables", func(t *testing.T) {
 		t.Setenv(dmabufEnv, "0")
 
-		win := &Window{host: &hostState{dmabuf: &dmabufGlobal{}}, vkBack: &dmaFake{}}
+		win := &Window{host: &hostState{dmabuf: &dmabufGlobal{}}, backend: &dmaFake{}}
 		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
 		require.Contains(t, win.dmaInfo, errDmabufDisabled.Error())
 	})
@@ -668,7 +683,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 
 func TestHostState_DmaDemote(t *testing.T) {
 	boom := errors.New("device lost")
-	win := &Window{host: &hostState{}, vkBack: &dmaFake{}, zeroCopy: true}
+	win := &Window{host: &hostState{}, backend: &dmaFake{}, zeroCopy: true}
 	win.host.dmaDemote(win, boom)
 	require.False(t, win.GPUZeroCopy())
 	require.Contains(t, win.GPUInfo(), boom.Error())
@@ -684,7 +699,7 @@ func TestHostState_PresentDmabuf(t *testing.T) {
 	})
 
 	t.Run("DmabufPresentCloseStress", func(t *testing.T) {
-		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		win := &Window{host: &hostState{}, backend: &dmaFake{}}
 
 		var wg sync.WaitGroup
 
@@ -707,11 +722,11 @@ func TestHostState_PresentDmabuf(t *testing.T) {
 			for range 1000 {
 				win.mu.Lock()
 
-				win.vkBack = nil
+				win.backend = nil
 				win.mu.Unlock()
 				win.mu.Lock()
 
-				win.vkBack = &dmaFake{}
+				win.backend = &dmaFake{}
 				win.mu.Unlock()
 			}
 		}()

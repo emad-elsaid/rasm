@@ -469,7 +469,7 @@ Live tests: `TestNewWindow/WaylandWindowLive`, `TestHostState_Present`,
 `TestHostState_PointerButton`, `TestHostState_KeyboardKey/WaylandKeyboardLive`,
 `TestHostState_TouchDown`, `TestHostState_SetupTextInput`,
 `TestHostState_EnsureCursorShape`, `TestWindow_ApplyViewport/WaylandResizeViewportLive`,
-`TestLayerShell_GetLayerSurface/WaylandLayerShellLive`, `TestWindow_Vulkan/WaylandVulkanLive` and the bundle's
+`TestLayerShell_GetLayerSurface/WaylandLayerShellLive`, `TestWindow_Presenter/WaylandVulkanLive` and the bundle's
 `TestSupported`. Missing required compositor features or drivers fail the
 live suite. `TestWindow_DragStart/WaylandDragLive` needs an input serial
 from the compositor. The virtual desktop suite supplies a pointer press

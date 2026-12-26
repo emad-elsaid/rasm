@@ -100,6 +100,7 @@ const (
 	vkMemoryPropertyDeviceLocal  = 0x0001
 	vkMemoryPropertyHostVisible  = 0x0002
 	vkMemoryPropertyHostCoherent = 0x0004
+	vkMemoryPropertyHostCached   = 0x0008
 
 	vkQueueGraphics        = 0x0001
 	vkCommandPoolReset     = 0x0002

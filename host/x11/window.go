@@ -21,8 +21,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/gl"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
@@ -75,10 +73,10 @@ type Window struct {
 	frames     int
 	closed     bool
 
-	glBack *gl.Backend
-	vkBack *vulkan.Backend
-	glDpy  *xDisplay
-	glXid  xproto.Window
+	backend      gpu.X11Surface
+	rendererName string
+	gpuDpy       *xDisplay
+	gpuXid       xproto.Window
 
 	frameless bool // "override": kept for a new X window
 	above     bool // "topmost": kept for a new X window
@@ -609,12 +607,8 @@ func (w *Window) RendererName() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if w.vkBack != nil {
-		return selection.Vulkan
-	}
-
-	if w.glBack != nil {
-		return selection.GL
+	if w.backend != nil {
+		return w.rendererName
 	}
 
 	return selection.Software
@@ -626,7 +620,7 @@ func (w *Window) GPU() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	return w.glBack != nil || w.vkBack != nil
+	return w.backend != nil
 }
 
 // Frames returns the number of frames rendered by this window.
@@ -677,11 +671,7 @@ func (w *Window) SetVSync(on bool) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if w.vkBack != nil && !w.vkBack.SetVSync(on) {
-		return false
-	}
-
-	if w.glBack != nil && !w.glBack.SetVSync(on) && !on {
+	if w.backend != nil && !w.backend.SetVSync(on) && !on {
 		return false
 	}
 
@@ -1519,7 +1509,7 @@ func (w *Window) render(full, loop bool) error {
 		return err
 	}
 
-	if wantFrame && hasFrameCB && cb.OnFrame != nil {
+	if wantFrame && hasFrameCB && w.IsOpen() {
 		cb.OnFrame(cb.Data, w)
 	}
 
@@ -1528,7 +1518,7 @@ func (w *Window) render(full, loop bool) error {
 	xid = w.xid
 
 	ww, hh := w.w, w.h
-	accelerated := w.glBack != nil || w.vkBack != nil
+	accelerated := w.backend != nil
 	w.mu.Unlock()
 
 	if xid == 0 {
@@ -1604,16 +1594,11 @@ func (w *Window) presentFrame(all bool) error {
 
 	xid, gc := w.xid, w.gc
 	depth := w.depth
-	back := w.glBack
-	vk := w.vkBack
+	back := w.backend
 	w.mu.Unlock()
 
 	if xid == 0 {
 		return nil
-	}
-
-	if vk != nil {
-		return vk.Present()
 	}
 
 	if back != nil {
@@ -2486,17 +2471,21 @@ func (w *Window) syncGPU() error {
 
 	want := w.gpuWanted && !w.closed && w.xid != 0
 	xid := w.xid
-	active := w.glBack != nil || w.vkBack != nil
-	glXid := w.glXid
+	active := w.backend != nil
+	gpuXid := w.gpuXid
 	dirty := w.gpuDirty
 
 	w.gpuDirty = false
 	w.mu.Unlock()
 
-	if active && (dirty || !want || glXid != xid) {
+	if active && (dirty || !want || gpuXid != xid) {
 		w.gpuTeardown()
 
-		active = false
+		if !w.IsOpen() {
+			return nil
+		}
+
+		active = w.GPU()
 	}
 
 	if !want || active {
@@ -2506,8 +2495,7 @@ func (w *Window) syncGPU() error {
 	err := w.gpuSetup()
 	w.mu.Lock()
 
-	attached := w.glBack != nil || w.vkBack != nil
-	if !attached {
+	if w.backend == nil {
 		w.gpuWanted = false // software was selected
 	}
 
@@ -2521,15 +2509,8 @@ func (w *Window) syncGPU() error {
 }
 
 // gpuSetup walks the renderer plan and attaches the first one that works.
-// An explicit choice is tried alone; auto walks Vulkan, GL, software.
 func (w *Window) gpuSetup() error {
 	w.mu.Lock()
-
-	if w.glBack != nil || w.vkBack != nil {
-		w.mu.Unlock()
-
-		return nil
-	}
 
 	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
 	api, forced := w.gpuAPI, w.gpuForced
@@ -2546,125 +2527,55 @@ func (w *Window) gpuSetup() error {
 		return err
 	}
 
-	plan, explicit, err := rendererPlan(api, forced, int(depth))
+	plan, _, err := rendererPlan(api, forced, int(depth))
 	if err != nil {
 		return err
 	}
 
-	var failures []error
-
-	for _, opt := range plan {
-		if opt.Name == selection.Software {
-			break
+	recovered, err := selection.Attach(plan, func(driver gpu.X11Driver) error {
+		back, dpy, err := w.openPresenter(driver, xid, visual, ww, hh)
+		if err != nil {
+			return err
 		}
 
-		switch opt.Name {
-		case selection.Vulkan:
-			err = w.setupVulkan(xid, ww, hh, r)
-		case selection.GL:
-			err = w.setupGL(xid, ww, hh, visual, r)
-		default:
-			err = fmt.Errorf("%w: %s", ErrNoGLPresenter, opt.Name)
+		w.mu.Lock()
+
+		w.backend, w.rendererName, w.gpuDpy, w.gpuXid = back, driver.Name(), dpy, xid
+		if !back.SetVSync(!w.unpaced) {
+			w.unpaced = false
 		}
 
-		if err == nil {
-			break
-		}
+		w.mu.Unlock()
+		r.AttachSink(back.Sink())
+		r.Invalidate()
+		debugGPUf("%s presenter", driver.Name())
 
-		failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
-		if explicit {
-			return failures[0]
-		}
-	}
+		return nil
+	})
+	w.ctx.ReportRenderError(recovered)
 
-	if len(failures) > 0 {
-		w.ctx.ReportRenderError(errors.Join(failures...))
-	}
-
-	return nil
+	return err
 }
 
-// setupGL creates the EGL-on-X11 presenter for the window.
-func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Raster) error {
+func (w *Window) openPresenter(
+	driver gpu.X11Driver,
+	xid xproto.Window,
+	visual uint32,
+	ww, hh int,
+) (gpu.X11Surface, *xDisplay, error) {
 	dpy, err := openXDisplay()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
-	rt := w.ctx.GPU()
-	if rt == nil {
-		rt = gpu.NewRuntime() // This presenter owns a private XOpenDisplay connection.
-	}
-
-	back, err := gl.NewWithConfig(gl.Config{
-		Runtime: rt,
-		Display: dpy.handle, Visual: visual, Width: ww, Height: hh,
-	})
+	back, err := driver.OpenX11(w.ctx.GPU(), dpy.handle, uint32(xid), visual, ww, hh)
 	if err != nil {
 		dpy.close()
 
-		return err
+		return nil, nil, err
 	}
 
-	if err := back.AttachWindow(dpy.handle, uint32(xid), ww, hh); err != nil {
-		back.Close()
-		dpy.close()
-
-		return err
-	}
-
-	w.mu.Lock()
-
-	w.glBack, w.glDpy, w.glXid = back, dpy, xid
-	if !back.SetVSync(!w.unpaced) {
-		w.unpaced = false
-	}
-
-	w.mu.Unlock()
-	r.AttachSink(back.Sink())
-	r.Invalidate()
-	debugGPUf("GL presenter %s", back.Info())
-
-	return nil
-}
-
-// setupVulkan creates the Vulkan presenter with an Xlib surface on the
-// window's display; Present blits each frame into a swapchain image.
-func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error {
-	dpy, err := openXDisplay()
-	if err != nil {
-		return err
-	}
-
-	back, err := vulkan.NewWithConfig(vulkan.Config{
-		Display: dpy.handle, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
-	})
-	if err != nil {
-		dpy.close()
-
-		return err
-	}
-
-	if !back.SurfaceAttached() {
-		back.Close()
-		dpy.close()
-
-		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
-	}
-
-	w.mu.Lock()
-
-	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
-	if !back.SetVSync(!w.unpaced) {
-		w.unpaced = false
-	}
-
-	w.mu.Unlock()
-	r.AttachSink(back.Sink())
-	r.Invalidate()
-	debugGPUf("Vulkan presenter %s", back.Info())
-
-	return nil
+	return back, dpy, nil
 }
 
 // gpuTeardown detaches the sink, destroys the surface/swapchain and closes
@@ -2672,12 +2583,12 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 func (w *Window) gpuTeardown() {
 	w.mu.Lock()
 
-	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
+	back, dpy := w.backend, w.gpuDpy
 
-	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, nil, 0
+	w.backend, w.gpuDpy, w.gpuXid = nil, nil, 0
 	w.mu.Unlock()
 
-	if back == nil && vk == nil && dpy == nil {
+	if back == nil {
 		return
 	}
 
@@ -2686,15 +2597,7 @@ func (w *Window) gpuTeardown() {
 		w.raster.Invalidate()
 	}
 
-	if back != nil {
-		back.Detach()
-		back.Close()
-	}
-
-	if vk != nil {
-		vk.Close()
-	}
-
+	back.Close()
 	dpy.close()
 }
 

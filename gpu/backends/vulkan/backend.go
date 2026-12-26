@@ -6,7 +6,11 @@
 
 package vulkan
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"image"
+
+	"github.com/emad-elsaid/rasm/gpu"
+)
 
 // Backend is unavailable on this platform.
 type Backend struct{}
@@ -39,6 +43,21 @@ func (b *Backend) Info() Info {
 // FrameSize reports an empty target.
 func (b *Backend) FrameSize() (int, int) {
 	return 0, 0
+}
+
+// SurfaceAttached reports that no native surface exists.
+func (b *Backend) SurfaceAttached() bool {
+	return false
+}
+
+// SetAndroidWindow always fails outside Linux.
+func (b *Backend) SetAndroidWindow(uintptr, image.Point, image.Point) error {
+	return ErrUnsupported
+}
+
+// Present always fails outside Linux.
+func (b *Backend) Present() error {
+	return ErrUnsupported
 }
 
 // SetVSync returns false without a native Vulkan surface.

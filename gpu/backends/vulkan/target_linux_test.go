@@ -33,7 +33,9 @@ func TestDevice_NewTarget(t *testing.T) {
 
 	render := func(c gpu.Context) error {
 		v, ok := c.(*Context)
-		require.True(t, ok)
+		if !ok {
+			return gpu.ErrNoDevice
+		}
 
 		color := [4]float32{1, 0, 0, 1}
 		region := imageSubresourceRange{AspectMask: 1, LevelCount: 1, LayerCount: 1}

@@ -2,8 +2,10 @@
 package selection
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -235,6 +237,48 @@ func TestPlanRenderers(t *testing.T) {
 		require.True(t, explicit)
 		require.Equal(t, []string{Software}, namesR(plan))
 	})
+}
+
+func TestAttach(t *testing.T) {
+	boom := errors.New("surface refused")
+	candidates := Unprobed(X11)
+	require.GreaterOrEqual(t, len(candidates), 3)
+
+	first, second := candidates[0].Name, candidates[1].Name
+	drivers := namesR(candidates[:len(candidates)-1])
+
+	for _, tt := range []struct {
+		mode, works string
+		tried       []string
+		recovered   error
+		fatal       error
+	}{
+		{Auto, first, []string{first}, nil, nil},
+		{Auto, second, []string{first, second}, boom, nil},
+		{Auto, Software, drivers, boom, nil},
+		{first, second, []string{first}, nil, boom},
+		{Software, second, nil, nil, nil},
+	} {
+		t.Run(tt.mode+"/"+tt.works, func(t *testing.T) {
+			plan, _, err := PlanRenderers(tt.mode, X11, candidates)
+			require.NoError(t, err)
+
+			var tried []string
+
+			recovered, fatal := Attach(plan, func(d gpu.X11Driver) error {
+				tried = append(tried, d.Name())
+				if d.Name() == tt.works {
+					return nil
+				}
+
+				return boom
+			})
+
+			require.Equal(t, tt.tried, tried)
+			require.ErrorIs(t, recovered, tt.recovered)
+			require.ErrorIs(t, fatal, tt.fatal)
+		})
+	}
 }
 
 func TestResolveHost(t *testing.T) {

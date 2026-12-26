@@ -118,7 +118,7 @@ func TestWindow_RenderNow(t *testing.T) {
 			cause := errors.New("submission failed")
 			w := &Window{
 				ctx: ctx, raster: gpu.NewRaster(8, 8), w: 8, h: 8, scale: dpr(),
-				gpuBack: &webgl.Backend{}, gpuAPI: tc.mode,
+				gpuBack: &webgl.Backend{}, autoGPU: tc.mode == selection.Auto,
 				frame: make(chan struct{}, 1), frameScheduled: true,
 				canvas: js.ValueOf(map[string]any{"style": map[string]any{}}),
 			}

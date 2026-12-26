@@ -80,8 +80,6 @@ type Config struct {
 }
 
 const (
-	// ErrDmabufSize reports a frame whose size differs from the selected dmabuf image.
-	ErrDmabufSize sentinel = "vulkan: frame size differs from the dmabuf image"
 	// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
 	ErrDmabufFrame sentinel = "vulkan: frame is in a dmabuf image"
 	// ErrNoDmabuf reports a device or driver without dmabuf export support.
