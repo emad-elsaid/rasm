@@ -370,7 +370,7 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 		sy := y0 + int(math.Round(dy*float64(i)/float64(steps)))
 		target := ctx.GrabHitAt(sx, sy)
 
-		if target != nil && target != owner && target.Enabled() && apply(target) {
+		if target != nil && target != owner && apply(target) {
 			changed = true
 
 			if ctx.Grab != owner {

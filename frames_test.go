@@ -434,18 +434,22 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 		first := checkbox.New("First", false, checkbox.Opt{})
 		second := checkbox.New("Second", false, checkbox.Opt{})
+		blocked := checkbox.New("Blocked", false, checkbox.Opt{})
+		group := column.New(column.Opt{}, blocked)
+		group.SetEnabled(false)
 
-		owner.overlay = column.New(column.Opt{}, first, second)
+		owner.overlay = column.New(column.Opt{}, first, group, second)
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
 		_, err := ctx.Render(r, 300, 200, true)
 		require.NoError(t, err)
 		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
-		ctx.Touch(1, input.TouchMove, 10, 50, 0, 0)
-		ctx.Touch(1, input.TouchUp, 10, 50, 0, 0)
+		ctx.Touch(1, input.TouchMove, 10, 80, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 80, 0, 0)
 		require.NotZero(t, first.Value)
 		require.NotZero(t, second.Value)
+		require.Zero(t, blocked.Value)
 		require.Zero(t, under.Value)
 	})
 }

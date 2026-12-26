@@ -839,7 +839,7 @@ func (w *Number) multiDrag(e *input.Event) bool {
 	threshold := max(3, int(0.25*float32(rasm.RendererOf(w).Unit())))
 	if w.dragMode == 2 { // collecting
 		under := rasm.As[*Number](ctx.GrabHitAt(w.X+w.W/2, e.Y))
-		if under != nil && under.Enabled() && !under.Selected {
+		if under != nil && !under.Selected {
 			under.Selected = true
 			w.multi = append(w.multi, dragField{under, under.Value})
 			under.Invalidate()

@@ -390,13 +390,21 @@ func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAll(x, y)
 }
 
-// GrabHitAt confines drag hit testing to the touch overlay when it owns capture.
+// GrabHitAt returns an enabled drag target within the captured layer.
 func (ctx *Context) GrabHitAt(x, y int) *Base {
+	var target *Base
+
 	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
-		return Hit(layer, x, y)
+		target = Hit(layer, x, y)
+	} else {
+		target = ctx.hitAll(x, y)
 	}
 
-	return ctx.hitAll(x, y)
+	if !ctx.canInteract(target) {
+		return nil
+	}
+
+	return target
 }
 
 // Header returns the fixed widget above the scrolling root, or nil.
