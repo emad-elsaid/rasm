@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -137,7 +138,7 @@ func (s *Sidetabs) SetGroups(groups []string) {
 func (*Sidetabs) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "sidetabs",
-		A11yRole: rasm.RoleTabList,
+		A11yRole: a11y.RoleTabList,
 		Flags:    rasm.ClsInteractive,
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -128,7 +129,7 @@ func TestNormal_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	normal := New("", [3]float64{0, 0, 1}, Opt{})
-	require.Equal(t, rasm.RoleGroup, normal.Meta.A11yRole)
+	require.Equal(t, a11y.RoleGroup, normal.Meta.A11yRole)
 
 	w, h := rasm.Natural(normal, rd)
 	require.InDelta(t, 4*u, w, 0)

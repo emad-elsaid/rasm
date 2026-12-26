@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -134,7 +135,7 @@ func (p *Panel) SetPinned(on bool) {
 func (*Panel) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "panel",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
 
 		DragCursor: input.CursorMove,
@@ -766,11 +767,11 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 // A11yDo handles accessibility requests to expand or collapse the panel.
 func (n *Panel) A11yDo(item, action int) int {
 	switch action {
-	case rasm.A11yExpand, rasm.A11yCollapse:
-		panelSetOpen(n, action == rasm.A11yExpand)
+	case a11y.Expand, a11y.Collapse:
+		panelSetOpen(n, action == a11y.Expand)
 
 		return 1
-	case rasm.A11yClick:
+	case a11y.Click:
 		panelSetOpen(n, n.Collapsed)
 
 		return 1

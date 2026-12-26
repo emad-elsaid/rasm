@@ -554,7 +554,7 @@ func TestAreasByEditor(t *testing.T) {
 		t.Helper()
 
 		nodes, _ := a11y.Tree(ctx, "Workspace")
-		i := slices.IndexFunc(nodes, func(n rasm.A11yNode) bool { return n.Role == rasm.RolePane })
+		i := slices.IndexFunc(nodes, func(n a11y.Node) bool { return n.Role == a11y.RolePane })
 		require.GreaterOrEqual(t, i, 0)
 		require.Equal(t, name, nodes[i].Name)
 	}

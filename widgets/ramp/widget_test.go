@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -326,7 +327,7 @@ func TestRamp_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	ramp := New()
-	require.Equal(t, rasm.RoleGroup, ramp.Meta.A11yRole)
+	require.Equal(t, a11y.RoleGroup, ramp.Meta.A11yRole)
 
 	w, h := rasm.Natural(ramp, rd)
 	require.InDelta(t, 6*u, w, 0)

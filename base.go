@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/input"
 )
@@ -49,7 +50,7 @@ type Base struct {
 
 	Geom *Geom // requested size and clip
 
-	Accessibility Accessibility
+	Accessibility a11y.Links
 
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
@@ -127,6 +128,86 @@ const (
 // BaseWidget exposes the tree node shared by widgets that embed Base.
 func (b *Base) BaseWidget() *Base {
 	return b
+}
+
+// A11yLinks returns the widget's stable reader identity and subtree links.
+func (n *Base) A11yLinks() *a11y.Links {
+	if n == nil {
+		return nil
+	}
+
+	return &n.Accessibility
+}
+
+// A11yParent returns the parent or nil at the root.
+func (n *Base) A11yParent() a11y.Source {
+	return accessible(n.Parent)
+}
+
+// A11yChild returns a child in tree order or nil past the end.
+func (n *Base) A11yChild(i int) a11y.Source {
+	if i < 0 || i >= len(n.Kids) {
+		return nil
+	}
+
+	return n.Kids[i]
+}
+
+// A11yContext returns the window containing the widget.
+func (n *Base) A11yContext() a11y.Context {
+	if ctx := n.Ctx(); ctx != nil {
+		return ctx
+	}
+
+	return nil
+}
+
+// A11yInfo reports the widget's role, pixel bounds and input capabilities.
+func (n *Base) A11yInfo() a11y.Info {
+	return a11y.Info{
+		Role: n.Meta.A11yRole, X: n.X, Y: n.Y, W: n.W, H: n.H,
+		Interactive: n.Meta.Flags&ClsInteractive != 0,
+		Value:       n.Meta.Flags&ClsValue != 0,
+		Collapsible: n.Meta.Flags&ClsCollapsible != 0,
+		Popup:       n.Has(CapPopupOwner),
+		Multiline:   n.Has(CapMultilineInput),
+	}
+}
+
+// A11yControl exposes the concrete widget's optional reader capabilities.
+func (n *Base) A11yControl() any {
+	return n.Widget
+}
+
+// A11yFocus gives keyboard focus to an editor requested by the reader.
+func (n *Base) A11yFocus() {
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.FocusNode(n)
+	}
+}
+
+// A11yKey routes a reader keystroke through the widget's key handler.
+func (n *Base) A11yKey(e *input.Event) bool {
+	return NodeKey(n, e)
+}
+
+// A11yRequest delivers a host action or requests the initial tree for nil.
+func (n *Base) A11yRequest(req *a11y.Request) {
+	if req == nil {
+		Emit(n, EvA11yTree, nil, 0, 0)
+
+		return
+	}
+
+	Emit(n, EvA11yAction, req, float64(req.Action), 0)
+}
+
+func accessible(n *Base) a11y.Source {
+	if n == nil {
+		return nil
+	}
+
+	return n
 }
 
 // InitBase initializes the widget and each supplied pointer to an embedded component.
@@ -448,7 +529,7 @@ func (n *Base) Free() {
 		return
 	}
 
-	var hooks *A11yHooks
+	var hooks *a11y.Hooks
 
 	ctx := n.Ctx()
 	if ctx != nil {
@@ -705,7 +786,7 @@ func (n *Base) Reflow() {
 	}
 }
 
-func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
+func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	if hooks != nil {
 		hooks.NodeFree(n)
 	} else {
@@ -782,32 +863,10 @@ func (n *Base) owner() Widget {
 }
 
 func (n *Base) detachA11yLinks(root *Base) {
-	if holder := n.Accessibility.Holder; holder != nil && !holder.IsWithin(root) {
-		holder.unlinkCrossingWidgets(root)
-	}
-
-	n.unlinkCrossingWidgets(root)
+	n.Accessibility.Detach(root)
 
 	for _, child := range n.Kids {
 		child.detachA11yLinks(root)
-	}
-}
-
-func (n *Base) unlinkCrossingWidgets(root *Base) {
-	if n.Accessibility.Nodes == nil {
-		return
-	}
-
-	holderInside := n.IsWithin(root)
-	for i := range n.Accessibility.Nodes {
-		entry := &n.Accessibility.Nodes[i]
-		if entry.Widget == nil || entry.Widget.IsWithin(root) == holderInside {
-			continue
-		}
-
-		entry.Widget.Accessibility.Holder = nil
-		// Keep parent indices stable without turning the widget into a host action.
-		*entry = A11yNode{ID: entry.ID, Parent: entry.Parent}
 	}
 }
 

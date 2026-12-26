@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -61,7 +62,7 @@ func (n *Sidebar) SelectedIndex() int {
 
 // WidgetInfo exposes a pane with a current category index.
 func (*Sidebar) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "sidebar", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}
 }
 
 // -- sidebar region ---------------------------------------------------

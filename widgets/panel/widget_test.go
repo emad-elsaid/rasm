@@ -505,7 +505,7 @@ func a11yRig() (*rasm.Context, *rasm.Base) {
 	return ctx, root
 }
 
-func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode {
+func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -516,7 +516,7 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node with role %d", role)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
 
 func TestPanel_A11yDo(t *testing.T) {
@@ -525,18 +525,18 @@ func TestPanel_A11yDo(t *testing.T) {
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	an := a11yByRole(t, nodes, rasm.RoleGroup)
-	require.NotZero(t, an.Flags&rasm.A11yExpandable)
-	require.NotZero(t, an.Flags&rasm.A11yExpanded)
+	an := a11yByRole(t, nodes, a11y.RoleGroup)
+	require.NotZero(t, an.Flags&a11y.Expandable)
+	require.NotZero(t, an.Flags&a11y.Expanded)
 
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: an.ID, Action: rasm.A11yCollapse}))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: an.ID, Action: a11y.Collapse}))
 
 	nodes, _ = a11y.Tree(ctx, "")
-	an = a11yByRole(t, nodes, rasm.RoleGroup)
+	an = a11yByRole(t, nodes, a11y.RoleGroup)
 	require.True(t, p.Collapsed)
-	require.Zero(t, an.Flags&rasm.A11yExpanded)
+	require.Zero(t, an.Flags&a11y.Expanded)
 
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: an.ID, Action: rasm.A11yExpand}))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: an.ID, Action: a11y.Expand}))
 	require.False(t, p.Collapsed)
 }
 

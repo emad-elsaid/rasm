@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -487,11 +488,11 @@ func (w *Gridview) Activate() {
 
 // WidgetInfo exposes the selectable tiles as a list box.
 func (w *Gridview) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: rasm.RoleListBox}
+	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
 // A11yItem describes one visible tile relative to the first visible row.
-func (w *Gridview) A11yItem(i int, node *rasm.A11yNode) bool {
+func (w *Gridview) A11yItem(i int, node *a11y.Node) bool {
 	first, end := w.visibleTiles()
 	if i < 0 || i >= end-first {
 		return false
@@ -500,12 +501,12 @@ func (w *Gridview) A11yItem(i int, node *rasm.A11yNode) bool {
 	index := first + i
 	r := gridTile(w, index).Intersect(rasm.NodeRect(w))
 
-	node.Role = rasm.RoleListBoxOption
+	node.Role = a11y.RoleListBoxOption
 	node.Name = w.Items[index]
-	node.Flags = rasm.A11ySelectable | rasm.A11yClickable
+	node.Flags = a11y.Selectable | a11y.Clickable
 
 	if index == int(w.Value) {
-		node.Flags |= rasm.A11ySelected
+		node.Flags |= a11y.Selected
 	}
 
 	node.X, node.Y = float32(r.Min.X), float32(r.Min.Y)
@@ -517,7 +518,7 @@ func (w *Gridview) A11yItem(i int, node *rasm.A11yNode) bool {
 // A11yDo selects a visible tile.
 func (w *Gridview) A11yDo(i, action int) int {
 	first, end := w.visibleTiles()
-	if action != rasm.A11yClick || i < 0 || i >= end-first {
+	if action != a11y.Click || i < 0 || i >= end-first {
 		return 0
 	}
 

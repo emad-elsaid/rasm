@@ -5,6 +5,7 @@ package radio
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -97,7 +98,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 
 // WidgetInfo identifies an interactive radio option.
 func (*Radio) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "radio", A11yRole: rasm.RoleRadio, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "radio", A11yRole: a11y.RoleRadio, Flags: rasm.ClsInteractive}
 }
 
 // Press sets an unselected option to one and leaves a selected one alone.

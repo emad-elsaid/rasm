@@ -18,6 +18,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
@@ -55,7 +56,7 @@ func TestVideo_Measure(t *testing.T) {
 	player := Open("movie.mp4")
 	widget.SetVideo(player, rasm.FitContain)
 
-	require.Equal(t, rasm.RoleVideo, widget.Meta.A11yRole)
+	require.Equal(t, a11y.RoleVideo, widget.Meta.A11yRole)
 	require.Same(t, player, widget.Video())
 	require.Equal(t, rasm.FitContain, widget.ImageFit)
 

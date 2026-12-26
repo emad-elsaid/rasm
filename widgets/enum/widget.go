@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -65,7 +66,7 @@ func (w *Enum) SetVertical(on bool) {
 func (*Enum) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "enum",
-		A11yRole: rasm.RoleRadioGroup,
+		A11yRole: a11y.RoleRadioGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 		Caps:     rasm.CapPopupOwner,
 	}
@@ -216,7 +217,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 }
 
 // A11yItem exposes a segment as a radio button with its screen bounds.
-func (n *Enum) A11yItem(i int, r *rasm.A11yNode) bool {
+func (n *Enum) A11yItem(i int, r *a11y.Node) bool {
 	labels := n.Items
 	if i >= len(labels) {
 		return false
@@ -224,12 +225,12 @@ func (n *Enum) A11yItem(i int, r *rasm.A11yNode) bool {
 
 	s := pickerEnumSegment(rasm.RendererOf(n), n, i)
 
-	r.Role = rasm.RoleRadio
+	r.Role = a11y.RoleRadio
 	r.Name = labels[i]
-	r.Flags = rasm.A11yCheckable | rasm.A11yClickable
+	r.Flags = a11y.Checkable | a11y.Clickable
 
 	if int(n.Value) == i {
-		r.Flags |= rasm.A11yChecked
+		r.Flags |= a11y.Checked
 	}
 
 	r.X, r.Y, r.W, r.H = float32(s.Min.X), float32(s.Min.Y), float32(s.Dx()), float32(s.Dy())
@@ -239,7 +240,7 @@ func (n *Enum) A11yItem(i int, r *rasm.A11yNode) bool {
 
 // A11yDo selects the segment on an accessibility click.
 func (n *Enum) A11yDo(item, action int) int {
-	if item < 0 || action != rasm.A11yClick {
+	if item < 0 || action != a11y.Click {
 		return 0
 	}
 

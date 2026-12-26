@@ -361,7 +361,7 @@ func (i *Inspector) updateAccessibility() {
 
 	var (
 		lines    []string
-		selected rasm.A11yID
+		selected a11y.ID
 	)
 
 	if j := int(a.rows.ScalarValue()); j >= 0 && j < len(a.entries) {
@@ -382,7 +382,7 @@ func (i *Inspector) updateAccessibility() {
 		}
 
 		desc := role(n.Role) + "    " + n.Name
-		if n.Name == "" && n.Flags&(rasm.A11yFocusable|rasm.A11yClickable|rasm.A11yEditable) != 0 {
+		if n.Name == "" && n.Flags&(a11y.Focusable|a11y.Clickable|a11y.Editable) != 0 {
 			missing++
 
 			desc += "    ⚠ Missing name"
@@ -398,7 +398,7 @@ func (i *Inspector) updateAccessibility() {
 			desc += "    [focused]"
 		}
 
-		if n.Flags&rasm.A11yDisabled != 0 {
+		if n.Flags&a11y.Disabled != 0 {
 			desc += "    [disabled]"
 		}
 
@@ -433,10 +433,10 @@ func (i *Inspector) describeAccessible(index int) {
 			role(n.Role),
 			n.W,
 			n.H,
-			n.Flags&rasm.A11yFocusable != 0,
-			n.Flags&rasm.A11yEditable != 0,
-			n.Flags&rasm.A11yChecked != 0,
-			n.Flags&rasm.A11ySelected != 0,
+			n.Flags&a11y.Focusable != 0,
+			n.Flags&a11y.Editable != 0,
+			n.Flags&a11y.Checked != 0,
+			n.Flags&a11y.Selected != 0,
 		),
 	)
 }

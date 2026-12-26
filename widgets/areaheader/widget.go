@@ -5,6 +5,7 @@ package areaheader
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/separator"
@@ -31,7 +32,7 @@ func (w *Areaheader) Detached(child *rasm.Base) {
 
 // WidgetInfo exposes the header as a toolbar.
 func (*Areaheader) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "areaheader", A11yRole: rasm.RoleToolbar}
+	return rasm.Metadata{Name: "areaheader", A11yRole: a11y.RoleToolbar}
 }
 
 // HeaderH returns the default renderer’s scaled 26-pixel header height.

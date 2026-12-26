@@ -14,6 +14,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -169,7 +170,7 @@ func (w *Video) Draw(rd *rasm.Renderer) {
 
 // WidgetInfo identifies a passive video surface.
 func (*Video) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "video", A11yRole: rasm.RoleVideo}
+	return rasm.Metadata{Name: "video", A11yRole: a11y.RoleVideo}
 }
 
 // movie decodes synchronously with one frame of lookahead.

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -72,7 +73,7 @@ func (*Tabs) ItemIcon(int) icons.Icon {
 
 // WidgetInfo exposes a tab list with a current page index.
 func (*Tabs) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "tabs", A11yRole: rasm.RoleTabList, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "tabs", A11yRole: a11y.RoleTabList, Flags: rasm.ClsInteractive}
 }
 
 func tabH(n *Tabs) int {
@@ -374,19 +375,19 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 }
 
 // A11yItem reports a tab label, selection state and bounds.
-func (n *Tabs) A11yItem(i int, r *rasm.A11yNode) bool {
+func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
 	if i >= len(n.Items) {
 		return false
 	}
 
 	tx, tw := tabGeom(rasm.RendererOf(n), n, i)
 
-	r.Role = rasm.RoleTab
+	r.Role = a11y.RoleTab
 	r.Name = n.Items[i]
-	r.Flags = rasm.A11ySelectable | rasm.A11yClickable
+	r.Flags = a11y.Selectable | a11y.Clickable
 
 	if i == n.Current {
-		r.Flags |= rasm.A11ySelected
+		r.Flags |= a11y.Selected
 	}
 
 	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH(n))
@@ -396,7 +397,7 @@ func (n *Tabs) A11yItem(i int, r *rasm.A11yNode) bool {
 
 // A11yDo selects a tab on an accessibility click.
 func (n *Tabs) A11yDo(item, action int) int {
-	if item < 0 || action != rasm.A11yClick {
+	if item < 0 || action != a11y.Click {
 		return 0
 	}
 

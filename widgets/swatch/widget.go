@@ -8,6 +8,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -106,7 +107,7 @@ func (w *Swatch) SquarePicker() bool {
 func (*Swatch) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "swatch",
-		A11yRole: rasm.RoleColorWell,
+		A11yRole: a11y.RoleColorWell,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -95,15 +96,15 @@ func TestApp_NewWindow(t *testing.T) {
 		calls := 0
 		published := 0
 
-		hooks := rasm.A11yHooks{
-			NodeFree: func(*rasm.Base) {},
-			CtxFree:  func(*rasm.Context) { calls++ },
-			Forget:   func(*rasm.Context, *rasm.Base) {},
-			Publish:  func(*rasm.Context, string) { published++ },
+		hooks := a11y.Hooks{
+			NodeFree: func(a11y.Source) {},
+			CtxFree:  func(a11y.Context) { calls++ },
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(ctx a11y.Context, _ string) { ctx.A11yState().Publisher(nil, a11y.ID{}) },
 		}
 		a := app.New().NewWindowWith("test", [2]int{}, app.Opts{A11yHooks: hooks}, column.New(column.Opt{}))
 
-		a.Ctx.A11y = func([]rasm.A11yNode, rasm.A11yID) {}
+		a.Ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { published++ }
 
 		_, drawErr := a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -118,7 +119,7 @@ func TestApp_NewWindow(t *testing.T) {
 		ctx := a.Ctx
 		calls := 0
 
-		ctx.A11y = func([]rasm.A11yNode, rasm.A11yID) { calls++ }
+		ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
 
 		_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -154,7 +155,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		child := rasm.NewContext(text.New("Child", text.Opt{}))
 		defer child.Free()
 
-		child.A11y = func([]rasm.A11yNode, rasm.A11yID) { calls++ }
+		child.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
 
 		owner := app.New()
 
@@ -445,12 +446,12 @@ func TestApp_NewWindowWith(t *testing.T) {
 		a := app.New().NewWindowWith(
 			"Host",
 			[2]int{320, 240},
-			app.Opts{A11y: func([]rasm.A11yNode, rasm.A11yID) {}},
+			app.Opts{A11y: func([]a11y.Node, a11y.ID) {}},
 			column.New(column.Opt{}),
 		)
 		defer a.Close()
 
-		require.NotNil(t, a.Ctx.A11y)
+		require.NotNil(t, a.Ctx.A11y.Publisher)
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {

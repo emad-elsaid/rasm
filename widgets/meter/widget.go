@@ -5,6 +5,7 @@ package meter
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -223,7 +224,7 @@ func (*Meter) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // WidgetInfo exposes a read-only gauge to accessibility clients.
 func (*Meter) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "meter", A11yRole: rasm.RoleMeter}
+	return rasm.Metadata{Name: "meter", A11yRole: a11y.RoleMeter}
 }
 
 // Bounds returns the meter limits and the default accessibility increment.

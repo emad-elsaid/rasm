@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -981,7 +982,7 @@ func NodeClearMarks(widget rasm.Widget) {
 
 // WidgetInfo exposes hierarchical rows as a selectable tree.
 func (w *Tree) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "tree", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: rasm.RoleTree}
+	return rasm.Metadata{Name: "tree", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleTree}
 }
 
 type model struct{ Tree *Tree }

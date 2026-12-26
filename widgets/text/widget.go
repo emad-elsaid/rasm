@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -84,7 +85,7 @@ func (w *Text) InitCaption(owner *rasm.Base) {
 	}
 
 	w.caption = true
-	w.Meta.A11yRole = rasm.RoleGeneric
+	w.Meta.A11yRole = a11y.RoleGeneric
 	owner.Add(w)
 }
 
@@ -163,7 +164,7 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, title, s stri
 
 // WidgetInfo identifies static text as an accessible label.
 func (*Text) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "text", A11yRole: rasm.RoleLabel}
+	return rasm.Metadata{Name: "text", A11yRole: a11y.RoleLabel}
 }
 
 // Measure returns the unwrapped width and the height at the current wrap width.

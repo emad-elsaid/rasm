@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -52,7 +53,7 @@ func (w *Disclosure) SetText(s string) {
 
 // WidgetInfo exposes the heading as a collapsible group.
 func (*Disclosure) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "disclosure", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsCollapsible}
+	return rasm.Metadata{Name: "disclosure", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsCollapsible}
 }
 
 // IsCollapsed reports whether the body is hidden.
@@ -99,7 +100,7 @@ func (w *Disclosure) Hit(x, y int) *rasm.Base {
 
 // Press toggles the heading.
 func (w *Disclosure) Press(*input.Event) int {
-	return w.A11yDo(0, rasm.A11yClick)
+	return w.A11yDo(0, a11y.Click)
 }
 
 // Key toggles with Enter or Space and closes or opens with the horizontal arrows.
@@ -112,9 +113,9 @@ func (w *Disclosure) Key(e *input.Event) int {
 	case "Return", "KP_Enter", "space":
 		return w.Press(e)
 	case "Left":
-		return w.A11yDo(0, rasm.A11yCollapse)
+		return w.A11yDo(0, a11y.Collapse)
 	case "Right":
-		return w.A11yDo(0, rasm.A11yExpand)
+		return w.A11yDo(0, a11y.Expand)
 	}
 
 	return 0
@@ -125,10 +126,10 @@ func (w *Disclosure) A11yDo(_, action int) int {
 	closed := w.IsCollapsed()
 
 	switch action {
-	case rasm.A11yClick:
+	case a11y.Click:
 		closed = !closed
-	case rasm.A11yExpand, rasm.A11yCollapse:
-		closed = action == rasm.A11yCollapse
+	case a11y.Expand, a11y.Collapse:
+		closed = action == a11y.Collapse
 	default:
 		return 0
 	}

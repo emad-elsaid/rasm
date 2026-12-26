@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -40,7 +41,7 @@ func New(o Opt, children ...rasm.Widget) *Reorderable {
 // WidgetInfo enables pointer capture for grip drags.
 func (*Reorderable) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name: "reorderable", A11yRole: rasm.RoleGroup,
+		Name: "reorderable", A11yRole: a11y.RoleGroup,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
 	}
 }

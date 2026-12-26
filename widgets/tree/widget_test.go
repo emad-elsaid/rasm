@@ -825,7 +825,7 @@ func a11yRig() (*rasm.Context, *column.Column) {
 	return ctx, root
 }
 
-func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode {
+func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -836,10 +836,10 @@ func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node named %q", name)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
 
-func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode {
+func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -850,7 +850,7 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node with role %d", role)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
 
 func TestItem(t *testing.T) {
@@ -871,13 +871,13 @@ func TestItem(t *testing.T) {
 	root.Add(tree)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	treeNode := a11yByRole(t, nodes, uint16(rasm.RoleTree))
-	require.False(t, a11y.Action(ctx, &rasm.A11yRequest{ID: treeNode.ID, Action: rasm.A11ySetValue, Num: 1}))
+	treeNode := a11yByRole(t, nodes, uint16(a11y.RoleTree))
+	require.False(t, a11y.Action(ctx, &a11y.Request{ID: treeNode.ID, Action: a11y.SetValue, Num: 1}))
 	require.Nil(t, Selected(tree))
 
 	camItem := a11yByName(t, nodes, "Camera")
-	require.Equal(t, uint16(rasm.RoleTreeItem), camItem.Role)
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: camItem.ID, Action: rasm.A11yClick}))
+	require.Equal(t, uint16(a11y.RoleTreeItem), camItem.Role)
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: camItem.ID, Action: a11y.Click}))
 	require.Equal(t, cam, Selected(tree))
 	require.InDelta(t, 1, tree.ScalarValue(), 0)
 	tree.ClearSelection()

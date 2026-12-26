@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -261,7 +262,7 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 func (*Hotkey) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "hotkey",
-		A11yRole: rasm.RoleTextInput,
+		A11yRole: a11y.RoleTextInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 		Caps:     rasm.CapNoIme,
 	}

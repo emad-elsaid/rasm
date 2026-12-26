@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -35,7 +36,7 @@ func TestNew(t *testing.T) {
 		s.Motion(10, 10, 0)
 		s.Key("", "Left", 0)
 		require.True(t, w.IsCollapsed())
-		w.A11yDo(0, rasm.A11yCollapse)
+		w.A11yDo(0, a11y.Collapse)
 		require.True(t, w.IsCollapsed())
 		w.SetCollapsed(false)
 		require.True(t, w.Body.Visible())

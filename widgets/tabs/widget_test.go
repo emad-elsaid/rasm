@@ -219,7 +219,7 @@ func a11yRig() (*rasm.Context, *rasm.Base) {
 	return ctx, root
 }
 
-func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) (int, rasm.A11yNode) {
+func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) (int, a11y.Node) {
 	t.Helper()
 
 	for i, n := range nodes {
@@ -230,10 +230,10 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) (int, rasm.A11
 
 	t.Fatalf("no accessibility node with role %d", role)
 
-	return -1, rasm.A11yNode{}
+	return -1, a11y.Node{}
 }
 
-func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode {
+func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -244,7 +244,7 @@ func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node named %q", name)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
 
 func TestTabH(t *testing.T) {
@@ -266,13 +266,13 @@ func TestTabH(t *testing.T) {
 	root.Add(tabs)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	tli, _ := a11yByRole(t, nodes, rasm.RoleTabList)
+	tli, _ := a11yByRole(t, nodes, a11y.RoleTabList)
 
 	for i, name := range tabs.Items {
 		tx, tw := tabGeom(rd, tabs, i)
 		item := a11yByName(t, nodes, name)
-		require.Equal(t, uint16(rasm.RoleTab), item.Role)
-		require.NotZero(t, item.Flags&rasm.A11ySelectable)
+		require.Equal(t, uint16(a11y.RoleTab), item.Role)
+		require.NotZero(t, item.Flags&a11y.Selectable)
 		require.Equal(t, tli, int(item.Parent))
 		require.InDelta(t, float32(tx), item.X, 0)
 		require.InDelta(t, float32(tabs.Y), item.Y, 0)
@@ -280,9 +280,9 @@ func TestTabH(t *testing.T) {
 		require.InDelta(t, float32(tabH(tabs)), item.H, 0)
 
 		if i == tabs.Current {
-			require.NotZero(t, item.Flags&rasm.A11ySelected)
+			require.NotZero(t, item.Flags&a11y.Selected)
 		} else {
-			require.Zero(t, item.Flags&rasm.A11ySelected)
+			require.Zero(t, item.Flags&a11y.Selected)
 		}
 	}
 
@@ -293,7 +293,7 @@ func TestTabH(t *testing.T) {
 	}
 
 	two := a11yByName(t, nodes, "Two")
-	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: two.ID, Action: rasm.A11yClick}))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: two.ID, Action: a11y.Click}))
 	require.Equal(t, 1, tabs.Current)
 }
 

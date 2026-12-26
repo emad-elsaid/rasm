@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -128,7 +129,7 @@ func (w *PropertyInspector) Detached(child *rasm.Base) {
 // WidgetInfo lets passive property labels start link drags.
 func (*PropertyInspector) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name: "propertyinspector", A11yRole: rasm.RoleGroup,
+		Name: "propertyinspector", A11yRole: a11y.RoleGroup,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -103,7 +104,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 func (*Toggle) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "toggle",
-		A11yRole: rasm.RoleButton,
+		A11yRole: a11y.RoleButton,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }

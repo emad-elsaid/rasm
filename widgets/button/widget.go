@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
@@ -171,7 +172,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 // WidgetInfo identifies a clickable button without a value.
 func (*Button) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "button", A11yRole: rasm.RoleButton, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.ClsInteractive}
 }
 
 // Measure sizes to the image if present, otherwise to the button text.

@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/curve"
@@ -35,7 +36,7 @@ func New() *Ramp {
 
 // WidgetInfo enables selection and dragging of color stops.
 func (*Ramp) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "ramp", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "ramp", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
 const handleRadius = 0.28

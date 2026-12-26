@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -56,7 +57,7 @@ func New(patch string, o Opt) *DiffView {
 
 // WidgetInfo exposes the patch as a read-only document.
 func (*DiffView) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "diffview", A11yRole: rasm.RoleDocument, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "diffview", A11yRole: a11y.RoleDocument, Flags: rasm.ClsInteractive}
 }
 
 // SetPatch replaces the patch, resets scrolling and opens every hunk.

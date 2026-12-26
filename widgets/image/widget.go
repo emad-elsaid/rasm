@@ -5,6 +5,7 @@ package image
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 )
 
 // Image displays the image attached to its node.
@@ -73,7 +74,7 @@ func (w *Image) Draw(rd *rasm.Renderer) {
 
 // WidgetInfo exposes the image as noninteractive content.
 func (*Image) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "image", A11yRole: rasm.RoleImage}
+	return rasm.Metadata{Name: "image", A11yRole: a11y.RoleImage}
 }
 
 // ParseFit defaults unknown fit names to contain.

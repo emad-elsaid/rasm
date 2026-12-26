@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -122,9 +123,9 @@ func nodeIcon(n *rasm.Base) icons.Icon {
 		return icons.HideOn()
 	case len(n.Kids) > 0:
 		return icons.Group()
-	case n.Meta.A11yRole == rasm.RoleLabel:
+	case n.Meta.A11yRole == a11y.RoleLabel:
 		return icons.Text()
-	case n.Meta.A11yRole == rasm.RoleCheckbox:
+	case n.Meta.A11yRole == a11y.RoleCheckbox:
 		return icons.Checkmark()
 	default:
 		return icons.Dot()
@@ -164,7 +165,7 @@ func nodeLabel(n *rasm.Base) string {
 		title = l.LabelValue()
 	}
 
-	if title == "" && (n.Meta.A11yRole == rasm.RoleLabel || n.Meta.A11yRole == rasm.RoleButton) {
+	if title == "" && (n.Meta.A11yRole == a11y.RoleLabel || n.Meta.A11yRole == a11y.RoleButton) {
 		if c, ok := n.Widget.(interface{ DisplayText() string }); ok {
 			title = c.DisplayText()
 		}

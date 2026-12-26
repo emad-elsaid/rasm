@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -224,7 +225,7 @@ func New(content rasm.Widget) *Tooltip {
 
 // WidgetInfo identifies the passive hint.
 func (*Tooltip) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "tooltip", A11yRole: rasm.RoleTooltip}
+	return rasm.Metadata{Name: "tooltip", A11yRole: a11y.RoleTooltip}
 }
 
 // Destroy releases borrowed content and cancels any pending timer.

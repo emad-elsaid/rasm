@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -44,7 +45,7 @@ func New(o Opt) *LogView {
 
 // WidgetInfo exposes a scrollable log to accessibility clients.
 func (*LogView) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "logview", A11yRole: rasm.RoleLog, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "logview", A11yRole: a11y.RoleLog, Flags: rasm.ClsInteractive}
 }
 
 // Append adds complete records on the UI goroutine, splitting embedded LF or CRLF.

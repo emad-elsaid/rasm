@@ -15,6 +15,7 @@ import (
 	static "github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -175,7 +176,7 @@ func (w *Textarea) TouchOverlay() rasm.Widget {
 func (*Textarea) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textarea",
-		A11yRole: rasm.RoleMultilineTextInput,
+		A11yRole: a11y.RoleMultilineTextInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Caps:     rasm.CapMultilineInput,
 		Cursor:   input.CursorText,

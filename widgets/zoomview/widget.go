@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -63,7 +64,7 @@ func New(child rasm.Widget, o Opt) *ZoomView {
 func (*ZoomView) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "zoomview",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsButtons | rasm.ClsDrags,
 		Caps:     rasm.CapPreciseWheel,
 	}

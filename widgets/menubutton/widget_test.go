@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -99,7 +100,7 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	popup := rasm.As[*menu.Menu](ctx.Popups.At(0))
 	require.NotNil(t, popup)
 
-	var row rasm.A11yNode
+	var row a11y.Node
 
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Create a file", row.Description)

@@ -5,9 +5,12 @@ package rasm
 import (
 	"image"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/text"
 
@@ -713,4 +716,158 @@ func TestContext_SetAnimations(t *testing.T) {
 	require.True(t, a.Playback.ReducedMotion())
 	require.False(t, a.AnimationsEnabled())
 	require.True(t, b.AnimationsEnabled())
+}
+
+func TestContext_SetA11yHooks(t *testing.T) {
+	t.Run("RecursiveFreeUsesOwningHooks", func(t *testing.T) {
+		child := newTestStack()
+		root := newTestStack(child)
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		var freed []a11y.Source
+
+		require.True(t, ctx.SetA11yHooks(a11y.Hooks{
+			NodeFree: func(n a11y.Source) { freed = append(freed, n) },
+			CtxFree:  func(a11y.Context) {},
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(a11y.Context, string) {},
+		}))
+
+		other := NewContext(newTestStack())
+		defer other.Free()
+
+		other.Root.Free()
+		root.Free()
+		require.Len(t, freed, 2)
+		require.Same(t, root.BaseWidget(), freed[0])
+		require.Same(t, child.BaseWidget(), freed[1])
+	})
+
+	t.Run("A11yHooksConcurrentPublication", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+
+		ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) {}
+
+		var calls atomic.Int32
+
+		hooks := a11y.Hooks{
+			NodeFree: func(a11y.Source) { calls.Add(1) },
+			CtxFree:  func(a11y.Context) { calls.Add(1) },
+			Forget:   func(a11y.Context, a11y.Source) { calls.Add(1) },
+			Publish:  func(a11y.Context, string) { calls.Add(1) },
+		}
+		start := make(chan struct{})
+
+		var wg sync.WaitGroup
+
+		wg.Add(2)
+
+		go func() {
+			defer wg.Done()
+
+			<-start
+
+			for range 1000 {
+				ctx.SetA11yHooks(hooks)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+
+			<-start
+
+			for range 1000 {
+				_, drawErr := ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)
+				if drawErr != nil {
+					t.Error(drawErr)
+				}
+			}
+		}()
+
+		close(start)
+		wg.Wait()
+
+		got := ctx.a11yHooks.Load()
+		require.NotNil(t, got)
+		require.NotNil(t, got.NodeFree)
+		require.NotNil(t, got.CtxFree)
+		require.NotNil(t, got.Forget)
+		require.NotNil(t, got.Publish)
+
+		before := calls.Load()
+
+		ctx.Free()
+		require.Greater(t, calls.Load(), before)
+	})
+
+	t.Run("DefaultA11yHooksDoNotReplaceConfiguredHooks", func(t *testing.T) {
+		ctx := new(Context)
+		require.False(t, ctx.SetA11yHooks(a11y.Hooks{}))
+
+		first := a11y.Hooks{
+			NodeFree: func(a11y.Source) {},
+			CtxFree:  func(a11y.Context) {},
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(a11y.Context, string) {},
+		}
+		for _, incomplete := range []a11y.Hooks{
+			{CtxFree: first.CtxFree, Forget: first.Forget, Publish: first.Publish},
+			{NodeFree: first.NodeFree, Forget: first.Forget, Publish: first.Publish},
+			{NodeFree: first.NodeFree, CtxFree: first.CtxFree, Publish: first.Publish},
+			{NodeFree: first.NodeFree, CtxFree: first.CtxFree, Forget: first.Forget},
+		} {
+			require.False(t, ctx.SetA11yHooks(incomplete))
+		}
+
+		require.True(t, ctx.SetA11yHooks(first))
+
+		configured := ctx.a11yHooks.Load()
+
+		require.False(t, ctx.SetA11yHooks(first))
+		require.Same(t, configured, ctx.a11yHooks.Load())
+	})
+
+	t.Run("CompetingA11yHookInstallers", func(t *testing.T) {
+		ctx := new(Context)
+
+		var (
+			called [2][4]atomic.Int32
+			won    [2]bool
+			wg     sync.WaitGroup
+		)
+
+		start := make(chan struct{})
+
+		for i := range won {
+			wg.Go(func() {
+				<-start
+
+				won[i] = ctx.SetA11yHooks(a11y.Hooks{
+					NodeFree: func(a11y.Source) { called[i][0].Add(1) },
+					CtxFree:  func(a11y.Context) { called[i][1].Add(1) },
+					Forget:   func(a11y.Context, a11y.Source) { called[i][2].Add(1) },
+					Publish:  func(a11y.Context, string) { called[i][3].Add(1) },
+				})
+			})
+		}
+
+		close(start)
+		wg.Wait()
+		require.NotEqual(t, won[0], won[1])
+
+		hooks := ctx.a11yHooks.Load()
+		require.NotNil(t, hooks)
+		hooks.NodeFree(nil)
+		hooks.CtxFree(nil)
+		hooks.Forget(nil, nil)
+		hooks.Publish(nil, "")
+
+		for i := range won {
+			for j := range called[i] {
+				require.Equal(t, map[bool]int32{true: 1}[won[i]], called[i][j].Load())
+			}
+		}
+	})
 }

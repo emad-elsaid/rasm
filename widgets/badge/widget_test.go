@@ -81,7 +81,7 @@ func TestBadge_Draw(t *testing.T) {
 
 		for _, n := range nodes {
 			if n.Name == "ready" {
-				require.Equal(t, uint16(rasm.RoleStatus), n.Role)
+				require.Equal(t, uint16(a11y.RoleStatus), n.Role)
 
 				found = true
 			}

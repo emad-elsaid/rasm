@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -64,7 +65,7 @@ func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 
 // WidgetInfo identifies an interactive table to accessibility clients.
 func (*Table[T]) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "table", Flags: rasm.ClsInteractive, A11yRole: rasm.RoleTable}
+	return rasm.Metadata{Name: "table", Flags: rasm.ClsInteractive, A11yRole: a11y.RoleTable}
 }
 
 // ToText leaves the clipboard unchanged for rows with multiple cells.

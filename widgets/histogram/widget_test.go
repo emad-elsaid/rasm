@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -131,7 +132,7 @@ func TestHistogram_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	hist := New(nil, Opt{})
-	require.Equal(t, rasm.RoleImage, hist.Meta.A11yRole)
+	require.Equal(t, a11y.RoleImage, hist.Meta.A11yRole)
 
 	w, h := rasm.Natural(hist, rd)
 	require.InDelta(t, 6*u, w, 0)

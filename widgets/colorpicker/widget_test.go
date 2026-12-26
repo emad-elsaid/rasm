@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -62,7 +63,7 @@ func swatchRGB(n *swatch.Swatch) [3]float32 {
 func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 	t.Helper()
 
-	var a rasm.A11yNode
+	var a a11y.Node
 
 	require.True(t, n.A11yItem(i, &a))
 

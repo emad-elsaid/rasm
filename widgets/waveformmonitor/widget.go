@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scope"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -38,7 +39,7 @@ func New(frame image.Image, o Opt) *WaveformMonitor {
 
 // WidgetInfo exposes the monitor as a read-only image.
 func (*WaveformMonitor) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "waveformmonitor", A11yRole: rasm.RoleImage}
+	return rasm.Metadata{Name: "waveformmonitor", A11yRole: a11y.RoleImage}
 }
 
 // SetImage replaces the level distribution without retaining the source.

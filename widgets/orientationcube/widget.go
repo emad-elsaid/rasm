@@ -9,6 +9,7 @@ import (
 	"math/cmplx"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -59,7 +60,7 @@ func New(v View, o Opt) *OrientationCube {
 func (*OrientationCube) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "orientationcube",
-		A11yRole: rasm.RoleGroup,
+		A11yRole: a11y.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorHand,
 	}

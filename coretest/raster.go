@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
@@ -90,7 +91,7 @@ func PickerRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
 }
 
 // A11yByName finds an accessible node by its label.
-func A11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode {
+func A11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 	t.Helper()
 
 	for _, n := range nodes {
@@ -101,5 +102,5 @@ func A11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 
 	t.Fatalf("no accessibility node named %q", name)
 
-	return rasm.A11yNode{}
+	return a11y.Node{}
 }
