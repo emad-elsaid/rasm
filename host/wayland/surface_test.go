@@ -40,8 +40,7 @@ func TestHostState_Present(t *testing.T) {
 	render := func(text string, frame int, buf int) {
 		waitBufFree(t, win, buf)
 
-		child.Text = text
-		child.Invalidate()
+		child.SetText(text)
 		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, frame)
 
@@ -217,8 +216,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	before := win.Frames()
 
-	child.Text = "B"
-	child.Invalidate()
+	child.SetText("B")
 	require.NoError(t, win.RenderNow())
 	require.Equal(t, before, win.Frames())
 

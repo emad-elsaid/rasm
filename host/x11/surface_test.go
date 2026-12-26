@@ -411,9 +411,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := column.New(column.Opt{}).BaseWidget()
-	child := button.New("", button.Opt{})
-
-	child.Text = "A"
+	child := button.New("A", button.Opt{})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -441,8 +439,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	compare()
 
 	// a partial redraw must not leave stale pixels
-	child.Text = "B"
-	child.Invalidate()
+	child.SetText("B")
 	require.NoError(t, win.RenderNow())
 	compare()
 }
@@ -513,18 +510,13 @@ func TestWindow_SendSelection(t *testing.T) {
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
 func liveScene() *rasm.Base {
 	root := column.New(column.Opt{}).BaseWidget()
-	panel := panel.New("", panel.Opt{})
-
-	panel.Text = "GL live"
+	panel := panel.New("GL live", panel.Opt{})
 
 	body := panel.Body
 
 	for range 3 {
 		line := row.New(row.Opt{})
-		m := progress.New(0, progress.Opt{})
-
-		m.Factor = 0.7
-		m.Text = "70%"
+		m := progress.New(0.7, progress.Opt{Text: "70%"})
 
 		line.Add(m)
 		line.SetItem(m, flex.Item{})
