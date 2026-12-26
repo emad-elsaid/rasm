@@ -183,7 +183,7 @@ func TestRenderer_FitLen(t *testing.T) {
 		for _, cluster := range []string{"a\u0301", "👨‍👩‍👧‍👦"} {
 			s := cluster + "abcdef"
 			require.Zero(t, rd.FitLen(s, 2, false))
-			require.Equal(t, len(cluster), rd.WrapLen(s, 2))
+			require.Equal(t, len(cluster), rd.WrapLen(s, 2, false))
 		}
 	})
 }

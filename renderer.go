@@ -253,6 +253,11 @@ func (rd *Renderer) SetTextResources(text *text.Resources) {
 	}
 }
 
+// UsesBackendMetrics reports whether the backend overrides local glyph advances.
+func (rd *Renderer) UsesBackendMetrics() bool {
+	return rd.measureText != nil
+}
+
 // MeasureText uses backend metrics when available, otherwise the renderer's fonts.
 func (rd *Renderer) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
 	if rd.measureText != nil {
@@ -431,20 +436,20 @@ func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bol
 }
 
 // WrapLen prefers line breaks and keeps whole graphemes together.
-func (rd *Renderer) WrapLen(s string, maxw float32) int {
-	if rd.TextWidth(s, false) <= maxw {
+func (rd *Renderer) WrapLen(s string, maxw float32, bold bool) int {
+	if rd.TextWidth(s, bold) <= maxw {
 		return len(s)
 	}
 
 	if rd.measureText == nil {
-		for end := range rd.TextLayout(s, false).Wrap(maxw) {
+		for end := range rd.TextLayout(s, bold).Wrap(maxw) {
 			return end
 		}
 
 		return len(s)
 	}
 
-	end, brk := fitMeasured(rd, s, maxw, false)
+	end, brk := fitMeasured(rd, s, maxw, bold)
 	if brk > 0 {
 		return brk
 	}

@@ -91,6 +91,68 @@ func TestText_Measure(t *testing.T) {
 }
 
 func TestText_Draw(t *testing.T) {
+	t.Run("backend advances differ at equal paragraph width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.Shadow = 0
+
+		w := New("iiiiWWWW", Opt{Wrap: true})
+		width := rd.TextWidth(w.Text, false)
+
+		var lines []string
+
+		r := gpu.NewRaster(200, 100)
+		r.AttachSink(&gpu.FuncSink{
+			MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+				return float32(len(s)) * width / 8, true
+			},
+			TextFunc: func(_, _ float32, s string, _ float32, _ [4]float32) {
+				lines = append(lines, s)
+			},
+		})
+
+		rd.BeginFrame(r, 200, 100)
+		rasm.Arrange(w, 0, 0, width/2, 100, rd)
+		w.Draw(rd)
+		require.Equal(t, []string{"iiii", "WWWW"}, lines)
+
+		rd.EndFrame()
+
+		_, h := rasm.Natural(w, rd)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
+
+	t.Run("underline follows paragraph embedding across wraps", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.Shadow = 0
+
+		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+
+		w.Underline = strings.Index(w.Text, "three")
+		w.UnderlineEnd = w.Underline + 1
+
+		var marks []float32
+
+		r := gpu.NewRaster(90, 200)
+		r.AttachSink(&gpu.FuncSink{TextFunc: func(x, _ float32, s string, _ float32, _ [4]float32) {
+			if s == "_" {
+				marks = append(marks, x)
+			}
+		}})
+		rd.BeginFrame(r, 90, 200)
+		rasm.Arrange(w, 0, 0, 90, 200, rd)
+		w.Draw(rd)
+
+		line := rd.TextLayout(w.Text, false).Line(w.Underline, strings.Index(w.Text, "six"))
+		require.True(t, line.Contextual())
+		require.Len(t, marks, 1)
+
+		for left, right := range line.Selection(0, 1) {
+			require.InDelta(t, (left+right)/2, marks[0]+rd.TextWidth("_", false)/2, 0.5)
+		}
+	})
+
 	t.Run("Fractional inset fits at natural width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := New("Save document", Opt{})

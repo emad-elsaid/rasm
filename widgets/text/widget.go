@@ -521,7 +521,7 @@ func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int) *text.Run {
 	run := rd.TextLayout(p, w.Bold)
 	if run != nil {
 		rd.TextDirection = run.Direction()
-		if !w.Bold && rd.R.MeasureTextFunc() != nil && rd.TextWidth(p, false) != run.Width() {
+		if rd.UsesBackendMetrics() {
 			return nil
 		}
 	}
@@ -556,7 +556,7 @@ func (w *Text) lines(rd *rasm.Renderer, s string, paragraph *text.Run, avail flo
 		start, width := 0, max(0, avail+0.5)
 		if paragraph == nil {
 			for start < len(s) {
-				end := start + rd.WrapLen(s[start:], width)
+				end := start + rd.WrapLen(s[start:], width, w.Bold)
 				if !yield(start, end) {
 					return
 				}
@@ -629,7 +629,7 @@ func (w *Text) drawLine(
 	}
 
 	if w.Underline >= start && w.Underline < w.UnderlineEnd && w.UnderlineEnd <= start+prefix {
-		w.underlineText(rd, x, base, drawn, color, start)
+		w.underlineText(rd, x, base, drawn, color, start, run)
 	}
 
 	rd.ClipPop()
@@ -732,18 +732,20 @@ func (w *Text) paintIcon(rd *rasm.Renderer, r image.Rectangle, x float32, color 
 	rd.Icon(w.Icon, x, float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 }
 
-func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, start int) {
+func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, start int, line *text.Run) {
 	first, last := w.Underline-start, w.UnderlineEnd-start
 	uw := rd.TextWidth("_", w.Bold)
 
-	if rd.R == nil || rd.R.MeasureTextFunc() == nil {
-		if line := rd.TextLayout(s, w.Bold); line != nil {
-			for l, r := range line.Selection(first, last) {
-				rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
-			}
+	if line == nil && !rd.UsesBackendMetrics() {
+		line = rd.TextLayout(s, w.Bold)
+	}
 
-			return
+	if line != nil {
+		for l, r := range line.Selection(first, last) {
+			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
 		}
+
+		return
 	}
 
 	l, r := rd.TextWidth(s[:first], w.Bold), rd.TextWidth(s[:last], w.Bold)

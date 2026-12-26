@@ -1191,13 +1191,17 @@ func (r *Raster) MeasureText(family string, flags int, size float32, text string
 	return r.TextResources().MeasureText(family, flags, size, text)
 }
 
-// MeasureTextFunc returns the backend metric callback, if one is attached.
+// MeasureTextFunc returns the backend callback when it supplies its own metrics.
 func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, bool) {
 	if r == nil || r.sink == nil {
 		return nil
 	}
 
 	if s := sinkFunc(r.sink); s != nil && s.MeasureTextFunc == nil {
+		return nil
+	}
+
+	if _, ok := r.sink.(*CommandBuffer); ok {
 		return nil
 	}
 
