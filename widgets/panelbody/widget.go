@@ -43,7 +43,7 @@ func (*PanelBody) WidgetInfo() rasm.Metadata {
 }
 
 func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item) flex.Item {
-	if c.Meta.DragGroup == rasm.DragGroupPanel {
+	if isSubpanel(c) {
 		return item
 	}
 
@@ -51,13 +51,19 @@ func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item)
 
 	item.Margin = flex.Insets{Left: p, Right: p, Top: 5 * rd.Scale()}
 
-	if prev == nil || prev.Meta.DragGroup == rasm.DragGroupPanel {
+	if prev == nil || isSubpanel(prev) {
 		item.Margin.Top = p
 	}
 
-	if next == nil || next.Meta.DragGroup == rasm.DragGroupPanel {
+	if next == nil || isSubpanel(next) {
 		item.Margin.Bottom = p
 	}
 
 	return item
+}
+
+func isSubpanel(n *rasm.Base) bool {
+	_, ok := n.Widget.(interface{ PanelBody() *PanelBody })
+
+	return ok
 }

@@ -9,16 +9,16 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func main() {
 	// #region tour-form
-	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, label.New("Name", label.Opt{}),
-		text.New("", "Cube", text.Opt{}),
+	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, text.New("Name", text.Opt{}),
+		textfield.New("", "Cube", textfield.Opt{}),
 	),
 		row.New(row.Opt{}, number.New("Count", 42, number.Opt{Integer: true}),
 			dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),

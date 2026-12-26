@@ -6,7 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func main() {
@@ -17,9 +17,9 @@ func main() {
 	}
 
 	// #region text-field
-	node := text.New(
+	node := textfield.New(
 		"Name", "Cube",
-		text.Opt{Placeholder: "Object name"},
+		textfield.Opt{Placeholder: "Object name"},
 	)
 	// #endregion text-field
 	example.Show("text-field", 440, 100, node)
@@ -27,9 +27,9 @@ func main() {
 
 func alternate() {
 	// #region text-field-alternate
-	node := text.New(
+	node := textfield.New(
 		"Object name", "",
-		text.Opt{
+		textfield.Opt{
 			Placeholder: "Type a name…",
 			Icon:        icons.ObjectData(),
 			Live:        true,

@@ -15,8 +15,8 @@ import (
 // VirtualList owns its mounted widgets and caches measured heights by model index.
 type VirtualList struct {
 	rasm.Base
-	rasm.RowCount
 	scroll.Viewport
+	Rows                    int
 	build                   func(int) rasm.Widget
 	count, height, estimate int
 	width                   float32
@@ -37,10 +37,9 @@ func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 	v := &VirtualList{
 		build: build, count: max(0, count), height: o.Height, estimate: o.Estimate,
 		follow: o.FollowEnd, pinned: o.FollowEnd, mounted: make(map[int]*rasm.Base),
-		pending: make(map[int]bool),
+		pending: make(map[int]bool), Rows: 8,
 	}
-	rasm.InitBase(v, &v.VerticalScroll, &v.RowCount)
-	v.SetRows(8)
+	rasm.InitBase(v, &v.Viewport)
 	o.Apply(v)
 
 	return v
@@ -49,6 +48,12 @@ func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 // WidgetInfo identifies the interactive scrolling viewport.
 func (*VirtualList) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "virtuallist", Flags: rasm.ClsInteractive}
+}
+
+// SetRows sets the viewport height in rows when no pixel height is configured.
+func (v *VirtualList) SetRows(rows int) {
+	v.Rows = rows
+	v.Relayout()
 }
 
 // SetCount appends or removes rows at the end after the backing model changes.

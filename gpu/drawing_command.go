@@ -28,6 +28,7 @@ type DrawingCommand struct {
 	Source     *[4]float32
 	Pixmap     *Pixmap
 	Text       string
+	Run        *text.Run // prepared contextual glyphs for subpixel text
 	Vertices   []MeshVertex
 	Indices    []uint32
 	Texture    *Texture // borrowed through replay

@@ -50,8 +50,13 @@ func TestNew(t *testing.T) {
 	dst := gpu.NewRaster(400, 160)
 	_, drawErr := ctx.Render(dst, 400, 160, true)
 	require.NoError(t, drawErr)
-	t.Run("promoted icon setter has an owner", func(t *testing.T) {
-		require.NotPanics(t, func() { w.SetIcons([]icons.Icon{icons.Dot()}) })
+	t.Run("shared rows retain table identity", func(t *testing.T) {
+		require.Same(t, w, w.Widget)
+		w.SetIcons([]icons.Icon{icons.Dot()})
+		require.Equal(t, icons.Dot(), w.ItemIconAt(0))
+		ctx.Clipboard.Set("retained")
+		w.Key(&input.Event{Keysym: "c", Mods: input.Ctrl})
+		require.Equal(t, "retained", ctx.Clipboard.Get())
 	})
 
 	click := func(x, y int) {
@@ -68,6 +73,8 @@ func TestNew(t *testing.T) {
 		click(320, 12)
 		require.Equal(t, "z", w.Row(0).name)
 		require.Equal(t, 1, w.Selected())
+
+		require.InDelta(t, 1, w.ScalarValue(), 0)
 		require.Equal(t, "z", data[0].name)
 
 		var node rasm.A11yNode

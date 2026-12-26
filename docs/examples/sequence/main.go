@@ -11,8 +11,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/video"
 	"github.com/emad-elsaid/rasm/widgets/waveform"
@@ -42,10 +42,10 @@ func showSequence(data []byte) {
 		return view
 	}
 	clip := func(name string, offset time.Duration) *row.Row {
-		return row.New(row.Opt{}, paused(offset), label.New(name, label.Opt{Bold: true}))
+		return row.New(row.Opt{}, paused(offset), text.New(name, text.Opt{Bold: true}))
 	}
 	preview := paused(0)
-	status := label.New("Scrub the ruler to preview", label.Opt{})
+	status := text.New("Scrub the ruler to preview", text.Opt{})
 
 	var (
 		track *timeline.Timeline

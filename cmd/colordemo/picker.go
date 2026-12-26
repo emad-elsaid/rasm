@@ -22,12 +22,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func picker(timeout time.Duration, dump string) {
@@ -36,7 +36,7 @@ func picker(timeout time.Duration, dump string) {
 	menu.Bind(ctx)
 	ctx.SetAnimations(false)
 
-	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
+	root.Add(text.New("Color picker: click the swatch to open the HSV wheel popup", text.Opt{}))
 
 	line := row.New(row.Opt{})
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
@@ -44,7 +44,7 @@ func picker(timeout time.Duration, dump string) {
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	line.Add(sw)
 	line.SetItem(sw, flex.Item{})
-	line.Add(label.New("swatch with alpha 0.65", label.Opt{}))
+	line.Add(text.New("swatch with alpha 0.65", text.Opt{}))
 	root.Add(line)
 
 	if !host.Supported() {
@@ -175,7 +175,7 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32
 	return al, ar
 }
 
-func checkHex(hex *text.Text, sw *swatch.Swatch) {
+func checkHex(hex *textfield.TextField, sw *swatch.Swatch) {
 	hexText := hex.Text
 	hc, ok := colors.ParseHex(hexText, 1)
 	swc := sw.ColorValue()

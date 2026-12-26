@@ -8,30 +8,47 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
-	caption *label.Label
-	rasm.LabelText
-	rasm.Scalar
+	rasm.ChangeHook
+	caption *text.Text
+	Value   float64
+	NoUndo  bool
 }
 
 // New creates a Radio node.
 func New() *Radio {
 	w := &Radio{}
-	rasm.InitBase(w, &w.LabelText, &w.Scalar)
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	return w
 }
 
+// ScalarValue returns the current value, where zero means unselected.
+func (b *Radio) ScalarValue() float64 {
+	return b.Value
+}
+
+// SetValueSilent updates the selection without notifying listeners.
+func (b *Radio) SetValueSilent(value float64) {
+	rasm.StoreScalar(&b.Base, &b.Value, value, false, b.NoUndo)
+}
+
+// SetValue notifies listeners when the value changes.
+func (b *Radio) SetValue(value float64) {
+	rasm.StoreScalar(&b.Base, &b.Value, value, true, b.NoUndo)
+}
+
 // Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *rasm.Renderer) (float32, float32) {
-	return rd.LayoutUnit() + label.TextWidth(rd, b.Label) + rd.LayoutPad(), rd.LayoutUnit()
+	return rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Arrange fits the caption to the control.
@@ -59,7 +76,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	w.Roundness = 0.5 // round option box
 
 	box := r
-	rd.Control(&w).Option(&box, st&^rasm.STSelect) // no checkmark: a dot instead
+	checkbox.DrawOption(rd, &w, &box, st&^rasm.STSelect, 0) // no checkmark: a dot instead
 
 	if dotSize := rd.Tween("dot", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.Dy())
@@ -75,7 +92,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	}
 
 	box.Min.X -= rd.Pad() / 2
-	b.caption.Plain(box, b.Label, tc, rasm.AlignLeft, rd.Pad())
+	b.caption.Plain(box, b.caption.Text, tc, rasm.AlignLeft, rd.Pad())
 }
 
 // WidgetInfo identifies an interactive radio option.
@@ -99,4 +116,14 @@ func (b *Radio) ToText() (string, bool) {
 	}
 
 	return "0", true
+}
+
+// LabelValue returns the control's label.
+func (w *Radio) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Radio) SetLabel(s string) {
+	w.caption.SetText(s)
 }

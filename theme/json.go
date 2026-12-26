@@ -124,7 +124,7 @@ func definitionFromJSON(v *orderedjson.Value, index int, ignored *int) (*Definit
 	}
 
 	if size := v.Get("font.size"); size != nil && size.Kind == orderedjson.Number && size.Num > 0 {
-		d.FontSize = scalar.ClampF(float32(size.Num), 6, 48)
+		d.FontSize = scalar.Clamp(float32(size.Num), 6, 48)
 	}
 
 	if shadow := v.Get("shadow"); shadow != nil && shadow.Kind == orderedjson.Bool {
@@ -132,7 +132,7 @@ func definitionFromJSON(v *orderedjson.Value, index int, ignored *int) (*Definit
 	}
 
 	if radius := v.Get("radius"); radius != nil && radius.Kind == orderedjson.Number {
-		d.radius = float32(scalar.ClampD(radius.Num, 0, 1))
+		d.radius = float32(scalar.Clamp(radius.Num, 0, 1))
 	}
 
 	if colors := v.Get("colors"); colors != nil && colors.Kind == orderedjson.Object {

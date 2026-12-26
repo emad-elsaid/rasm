@@ -6,10 +6,10 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 		[]menu.Item{{Text: "New"}, {Text: "Open"}},
 		menubutton.Opt{},
 	)
-	status := label.New("Ready", label.Opt{})
+	status := text.New("Ready", text.Opt{})
 	bar := menubar.New(
 		menubar.Opt{Right: []rasm.Widget{status}},
 		file,
@@ -49,7 +49,7 @@ func alternate() {
 		}},
 		menubutton.Opt{},
 	)
-	status := label.New("Unsaved changes", label.Opt{})
+	status := text.New("Unsaved changes", text.Opt{})
 	bar := menubar.New(
 		menubar.Opt{Right: []rasm.Widget{status}},
 		file,

@@ -6,8 +6,8 @@ options omit that parameter.
 
 ```go
 row.New(row.Opt{},
-    label.New("Name", label.Opt{}),
-    text.New("", "Cube", text.Opt{}),
+    text.New("Name", text.Opt{}),
+    textfield.New("", "Cube", textfield.Opt{}),
 )
 ```
 
@@ -16,9 +16,11 @@ Pass `nil` to use the default or `new(0.0)` to set an explicit zero.
 
 ## Text and actions
 
+Use `text.New` for static text. Buttons, badges, progress bars, panels, disclosures, menu buttons, popovers, and frames also expose their captions through `DisplayText()` and `SetText`.
+
 - [Documents and developer tools](/reference/components#documents-and-developer-tools)
 - [Streaming chat](/guide/chat)
-- [Label](/components/label)
+- [Text](/components/text)
 - [Button](/components/button)
 - [IconButton](/components/icon-button)
 
@@ -40,6 +42,8 @@ the layout, and sends a notification on change. `SetValueSilent` updates the
 value without a notification. Use `SetDefault` to change the value that a reset restores.
 
 ## Text input
+
+Use `textfield.New` to create a `*textfield.TextField` for single-line editing.
 
 - [TextField](/components/text-field)
 - [TextArea](/components/text-area)

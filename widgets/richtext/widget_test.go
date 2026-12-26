@@ -7,9 +7,12 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -303,6 +306,28 @@ func TestRichtext_SelectedText(t *testing.T) {
 }
 
 func TestRichtext_Release(t *testing.T) {
+	t.Run("link inside a capturing popup", func(t *testing.T) {
+		var opened string
+
+		link := New([]Run{{Text: "link", Link: "/go"}}, Opt{
+			OnLink: func(target string) { opened = target },
+		})
+		field := textfield.New("", "draft", textfield.Opt{})
+		panel := popover.New("Panel", popover.Opt{}, link)
+		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		panel.Press(&input.Event{})
+
+		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
+		s.Frame()
+		s.Click(link.X+2, link.Y+5, 0)
+		require.Equal(t, "/go", opened)
+		require.Same(t, &field.Base, s.Focus())
+	})
+
 	t.Run("FinalPosition", func(t *testing.T) {
 		w := New([]Run{{Text: "hello world"}}, Opt{})
 		ctx, _ := render(t, w, 100)

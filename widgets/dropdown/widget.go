@@ -6,8 +6,8 @@ package dropdown
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -15,7 +15,7 @@ import (
 type Dropdown struct {
 	rasm.Base
 	tooltip.Support
-	caption label.Label
+	caption text.Text
 	menu.Choice
 	HTML    bool
 	history menu.RecentSearches
@@ -24,7 +24,7 @@ type Dropdown struct {
 // New creates an enum menu button; value is the selected item text.
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
-	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
+	rasm.InitBase(n, &n.Choice)
 
 	n.caption.InitCaption(&n.Base)
 	n.SetTooltip(opt.Tooltip)
@@ -95,12 +95,12 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (float32, float32) {
 
 	widest := float32(0)
 	for i, title := range n.Items {
-		widest = max(widest, label.Width(rd, title, n.ItemIcon(i)))
+		widest = max(widest, text.Width(rd, title, n.ItemIcon(i)))
 	}
 
 	lw := float32(0)
 	if n.Label != "" {
-		lw = label.TextWidth(rd, n.Label) + label.TextWidth(rd, ": ")
+		lw = text.PlainWidth(rd, n.Label) + text.PlainWidth(rd, ": ")
 	}
 
 	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
@@ -121,7 +121,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	rd.Control(&w).MenuButton(&r, st, n.Corners)
+	menu.DrawButton(rd, &w, &r, st, n.Corners)
 
 	i := int(n.Value)
 	if n.IconOnly {

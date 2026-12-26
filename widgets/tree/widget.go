@@ -17,12 +17,12 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
-	rasm.Base
-	list.State
+	list.List
 	toggling *Node
 	data     treeData
 }
@@ -52,8 +52,7 @@ type treeData struct {
 	names      []string
 	roots      []*Node
 	selected   *Node
-	renameItem *Node // stable target while an edit is open
-	ncolumns   int
+	renameItem *Node     // stable target while an edit is open
 	rowIcon    RowIconFn // the host's pen for a row's two marks
 	rowIconUsr any
 	rowH       int  // 0: the widget unit
@@ -74,13 +73,7 @@ func New(roots []*Node, o Opt) *Tree {
 	widget.Init(model{widget})
 
 	widget.Striped = true
-	rasm.InitBase(
-		widget,
-		&widget.HoverIndex,
-		&widget.RowCount,
-		&widget.VerticalScroll,
-		&widget.IconItems,
-	)
+	rasm.InitBase(widget)
 
 	o.Apply(widget)
 
@@ -549,6 +542,10 @@ func treeFlatten(n *Tree) {
 
 		t.flat = t.flat && len(root.kids) == 0
 	}
+
+	if t.renameItem != nil {
+		n.RenameRow = slices.Index(t.rows, t.renameItem)
+	}
 }
 
 // Destroy clears selection and releases tree-owned roots.
@@ -646,10 +643,9 @@ func treeIndent(n *Tree) int {
 }
 
 func treeColX(n *Tree, k int) int {
-	t := &n.data
-	right := n.X + n.W - list.Pad(n) - n.BarWidth()
+	right := n.X + n.W - n.RowPad() - n.BarWidth()
 
-	return right - (t.ncolumns-k)*rasm.RendererOf(n).Unit()
+	return right - (n.toggleColumns()-k)*rasm.RendererOf(n).Unit()
 }
 
 func treeSetExpanded(it *Node, expanded, recursive bool) {
@@ -786,7 +782,7 @@ func (w *Tree) Key(e *input.Event) int {
 		return 1
 	}
 
-	return w.State.Key(e)
+	return w.List.Key(e)
 }
 
 func treeBranchKey(n *Tree, it *Node, e *input.Event) {
@@ -951,7 +947,7 @@ func RowRect(n *Tree, row int) image.Rectangle {
 		return image.Rectangle{}
 	}
 
-	return rasm.Pixels(n.X+list.Pad(n), n.RowY(row), n.W-2*list.Pad(n)-n.BarWidth(), n.RowHeight())
+	return rasm.Pixels(n.X+n.RowPad(), n.RowY(row), n.W-2*n.RowPad()-n.BarWidth(), n.RowHeight())
 }
 
 // SetRowIcon installs a custom row mark drawing callback.
@@ -981,11 +977,6 @@ func NodeClearMarks(widget rasm.Widget) {
 	for _, kid := range n.Kids {
 		NodeClearMarks(kid)
 	}
-}
-
-// IconsChanged counts complete pairs of off and on icons.
-func (w *Tree) IconsChanged() {
-	w.data.ncolumns = len(w.ItemIcons) / 2
 }
 
 // WidgetInfo exposes hierarchical rows as a selectable tree.
@@ -1021,32 +1012,41 @@ func (m model) Selected() int {
 }
 
 func (m model) SelectRow(row int) {
-	w := m.Tree
-	t := &w.data
-	treeFlatten(w)
+	m.Tree.SetValue(row)
+}
 
-	if row >= 0 && row < len(t.rows) {
-		it := t.rows[row]
-		if it != t.selected {
-			w.data.selected = it
-			w.Invalidate()
-			rasm.Emit(w, rasm.EvChange, it.ref, float64(row), 0)
-		}
+// ScalarValue reports the visible selection, or -1 when no selected node is visible.
+func (w *Tree) ScalarValue() float64 {
+	return float64(model{w}.Selected())
+}
+
+// SetValue selects a visible row and notifies listeners with the selected node's reference.
+func (w *Tree) SetValue(row int) {
+	it := Row(w, row)
+	if it != nil && it != w.data.selected {
+		Select(w, it)
+		rasm.Emit(w, rasm.EvChange, it.ref, float64(row), 0)
 	}
 }
 
-func (m model) RenameBegin(row int) {
-	w := m.Tree
-	t := &w.data
-	treeFlatten(w)
-
-	var it *Node
-
-	if row >= 0 && row < len(t.rows) {
-		it = t.rows[row]
+// SetValueSilent selects a visible row without emitting a change.
+func (w *Tree) SetValueSilent(row int) {
+	if it := Row(w, row); it != nil {
+		Select(w, it)
 	}
+}
 
-	t.renameItem = it
+// ClearSelection deselects the active node without changing marks.
+func (w *Tree) ClearSelection() {
+	Select(w, nil)
+}
+
+func (m model) RenameBegin(row int) string {
+	it := Row(m.Tree, row)
+
+	m.Tree.data.renameItem = it
+
+	return it.Label()
 }
 
 func (m model) RenameEnd() {
@@ -1076,15 +1076,7 @@ func (m model) Rename(row int, text string) bool {
 
 	treeFlatten(w)
 
-	for i, rowIt := range t.rows {
-		if rowIt == it {
-			w.RenameRow = i // the event reports the row's current position
-
-			return true
-		}
-	}
-
-	return false // the item left this tree during the edit
+	return w.RenameRow >= 0
 }
 
 func (m model) RowH() int {
@@ -1098,7 +1090,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	t := &w.data
 	it := t.rows[row]
 	ind := treeIndent(w)
-	ax := w.X + list.Pad(w) + t.depth[row]*ind
+	ax := w.X + w.RowPad() + t.depth[row]*ind
 
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
 		treeOpen(w, it, !it.Expanded, e.Shift()) // Shift: recursively
@@ -1107,7 +1099,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 		return true
 	}
 
-	for k := range t.ncolumns {
+	for k := range w.toggleColumns() {
 		cx := treeColX(w, k)
 		if e.X >= cx && e.X < cx+rasm.RendererOf(w).Unit() {
 			value := !it.Toggle(k)
@@ -1139,7 +1131,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	right := r.Max.X
-	if t.ncolumns != 0 {
+	if w.toggleColumns() != 0 {
 		right = treeColX(w, 0)
 	}
 
@@ -1158,10 +1150,10 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if !it.Icon.IsZero() {
-			treeRowMark(rd, w, it, RowIconItem, it.Icon, rasm.TextIconCX(lr, it.Label()),
+			treeRowMark(rd, w, it, RowIconItem, it.Icon, text.IconCX(lr, it.Label()),
 				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
-			tr.Min.X = rasm.TextLabelX(lr)
+			tr.Min.X = text.LabelX(lr)
 		}
 
 		caption.Plain(tr, it.Label(), color, rasm.AlignLeft, rd.Pad())
@@ -1216,8 +1208,12 @@ func (w *Tree) renameSelected(any) {
 	}
 }
 
+func (w *Tree) toggleColumns() int {
+	return len(w.ItemIcons) / 2
+}
+
 func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r image.Rectangle) {
-	for k := range w.data.ncolumns {
+	for k := range w.toggleColumns() {
 		on := scalar.Btoi(it.Toggle(k))
 		icon := w.ItemIconAt(k*2 + on)
 		ic := rd.Theme.Text

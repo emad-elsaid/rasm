@@ -11,20 +11,18 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/text"
-
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
-	caption *label.Label
+	caption *static.Text
 	rasm.Base
-	rasm.VerticalScroll
-	rasm.HorizontalScroll
+	Scroll, ScrollX  int
 	source, language string
 	numbers          bool
 	maxLines         int
@@ -40,7 +38,7 @@ type Codeview struct {
 // New highlights source using the language in o.
 func New(source string, o Opt) *Codeview {
 	w := &Codeview{language: o.Language, numbers: o.LineNumbers, maxLines: o.MaxLines}
-	rasm.InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)
+	rasm.InitBase(w)
 	o.Apply(w)
 
 	if w.maxLines <= 0 {
@@ -49,7 +47,7 @@ func New(source string, o Opt) *Codeview {
 
 	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = static.New("", static.Opt{CaptionOf: &w.Base})
 	w.SetSource(source)
 
 	return w
@@ -58,6 +56,25 @@ func New(source string, o Opt) *Codeview {
 // WidgetInfo enables wheel input over the listing.
 func (*Codeview) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "codeview", Flags: rasm.ClsInteractive}
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (w *Codeview) ScrollPos() int {
+	return w.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (w *Codeview) SetScroll(px int) {
+	w.Scroll = px
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetScrollX sets the horizontal offset in pixels.
+func (w *Codeview) SetScrollX(px int) {
+	w.ScrollX = px
+	w.Relayout()
+	w.Invalidate()
 }
 
 // Copy writes the original source, including tabs and line endings, to the attached clipboard.
@@ -259,8 +276,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 func (w *Codeview) clamp(rd *rasm.Renderer) {
 	height := len(w.lines)*int(rd.LineHeight()) + rd.Unit()
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, max(0, height-w.H))
-	w.ScrollX = scalar.ClampI(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, height-w.H))
+	w.ScrollX = scalar.Clamp(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
 }
 
 func (w *Codeview) measureLines(rd *rasm.Renderer) {
@@ -337,7 +354,7 @@ func needsContext(line []chroma.Token) bool {
 }
 
 func monoWidth(rd *rasm.Renderer, s string) float32 {
-	return label.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
+	return static.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
 }
 
 func rgb(c chroma.Colour) [4]uint8 {

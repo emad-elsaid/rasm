@@ -9,16 +9,16 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func main() {
 	// #region layout
-	name := text.New("", "Cube", text.Opt{})
-	fields := flex.New(flex.Opt{AlignItems: flex.Center}, label.New("Name", label.Opt{}), name)
+	name := textfield.New("", "Cube", textfield.Opt{})
+	fields := flex.New(flex.Opt{AlignItems: flex.Center}, text.New("Name", text.Opt{}), name)
 	fields.SetItem(name, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 
 	form := column.New(column.Opt{}, fields,

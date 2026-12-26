@@ -20,9 +20,9 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -147,7 +147,7 @@ func New(o Opt, areas ...*area.Area) *Screen {
 
 	s.dragTip = column.New(column.Opt{})
 	for range 2 {
-		label.New("", label.Opt{CaptionOf: &s.dragTip.Base})
+		text.New("", text.Opt{CaptionOf: &s.dragTip.Base})
 	}
 
 	o.Apply(s)
@@ -209,7 +209,7 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
 	for _, child := range screen.dragTip.Kids {
-		rasm.As[*label.Label](child).Fit(rd)
+		rasm.As[*text.Text](child).Fit(rd)
 	}
 
 	if len(screen.Kids) == 0 || screen.W < 2 || screen.H < 2 {
@@ -1266,7 +1266,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	margin := 4 * rd.Scale()
 	lineGap := 5 * rd.Scale()
 	lheight := rd.LineHeight()
-	width := margin + max(label.TextWidth(rd, hint), label.TextWidth(rd, areaName)) + margin
+	width := margin + max(text.PlainWidth(rd, hint), text.PlainWidth(rd, areaName)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
@@ -1278,7 +1278,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
 
 	for i, r := range [...]image.Rectangle{line1, line2} {
-		caption := rasm.As[*label.Label](screen.dragTip.Kids[i])
+		caption := rasm.As[*text.Text](screen.dragTip.Kids[i])
 		caption.Paint(rd, r, [...]string{hint, areaName}[i], rd.Theme.Tooltip.Text, rasm.AlignLeft, 0)
 	}
 }
@@ -1429,8 +1429,8 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, region *area.Area, dir
 	x := (1-factor)*rect.Xmin + factor*rect.Xmax
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
 
-	x = scalar.ClampF(x, rect.Xmin, rect.Xmax)
-	y = scalar.ClampF(y, rect.Ymin, rect.Ymax)
+	x = scalar.Clamp(x, rect.Xmin, rect.Xmax)
+	y = scalar.Clamp(y, rect.Ymin, rect.Ymax)
 
 	halfLineWidth := float32(area.BorderWidth) * rd.Scale()
 
@@ -2311,9 +2311,9 @@ func (screen *Screen) verticesScalePass(screenRect *image.Rectangle) bool {
 
 	for _, sv := range screen.verts {
 		sv.x = screenRect.Min.X + scalar.IRound((float32(sv.x)-lo[0])*facx)
-		sv.x = scalar.ClampI(sv.x, screenRect.Min.X, screenRect.Max.X-1)
+		sv.x = scalar.Clamp(sv.x, screenRect.Min.X, screenRect.Max.X-1)
 		sv.y = screenRect.Min.Y + scalar.IRound((float32(sv.y)-lo[1])*facy)
-		sv.y = scalar.ClampI(sv.y, screenRect.Min.Y, screenRect.Max.Y-1)
+		sv.y = scalar.Clamp(sv.y, screenRect.Min.Y, screenRect.Max.Y-1)
 	}
 
 	return screen.enforceAreaHeights(screenRect)
@@ -2388,7 +2388,7 @@ func (screen *Screen) splitPoint(region *areaGeometry, windowRect *image.Rectang
 		return 0
 	}
 
-	fac = scalar.ClampF(fac, 0, 1)
+	fac = scalar.Clamp(fac, 0, 1)
 
 	if dirAxis == AxisH {
 		y := region.v1.y + scalar.IRound(fac*float32(curAreaHeight))
@@ -3018,7 +3018,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 		if delta != bigger && delta != -smaller {
 			mCursorFinal -= mCursor % area.GridSize
 
-			mCursorFinal = scalar.ClampI(mCursorFinal, origval-smaller, origval+bigger)
+			mCursorFinal = scalar.Clamp(mCursorFinal, origval-smaller, origval+bigger)
 		}
 
 		// Slight snap to vertical minimum and maximum.
@@ -3055,7 +3055,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 // areaMoveApply moves the selected screen edge.
 func (screen *Screen) areaMoveApply(delta int) {
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		delta = scalar.ClampI(delta, -screen.md.smaller, screen.md.bigger)
+		delta = scalar.Clamp(delta, -screen.md.smaller, screen.md.bigger)
 	}
 
 	finalLoc := screen.md.origval + delta
@@ -3316,7 +3316,7 @@ func (screen *Screen) areaSplitFactor(e *input.Event, ex, ey int) float32 {
 	minFac := minSize / float32(span)
 
 	if minFac < 0.5 {
-		return scalar.ClampF(fac, minFac, 1-minFac)
+		return scalar.Clamp(fac, minFac, 1-minFac)
 	}
 
 	return 0.5

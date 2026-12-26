@@ -166,11 +166,12 @@ children can move between containers. Use these operations rather than writing
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
-widget. Widgets own their specialized state and expose typed methods. Embed
-shared capabilities such as `rasm.NumericRange` and `rasm.VerticalScroll`
-only in widgets that support them. In a custom constructor, pass each embedded component
-by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
-This connects setters to the owning widget for layout and redraw.
+widget. Widgets own their specialized state and expose typed methods.
+In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
+pass their addresses after `w` to bind them to the widget for layout and redraw.
+
+Controls such as buttons use a `text.Text` child for the caption.
+Call `DisplayText()` on the control to read its caption and `SetText` to change it.
 
 ```go
 area := textarea.New("Draft", textarea.Opt{Rows: 8})
@@ -183,13 +184,12 @@ undo during input and notifies listeners when the value changes.
 
 ### Text interaction
 
-Each context owns a `textInteraction` that coordinates editor focus, menus,
-selection controls, and input method editor state. Clipboard operations use the current host
+Each context coordinates editor focus, gesture routing, and input method editor state. Clipboard operations use the current host
 with a fallback in each context. Widgets and hosts use the `Context` API.
 
 Hosts send contacts to `Context.Touch`. Tap an editor to place the caret or
-press and hold to select a word. The text subsystem draws handles over the widget tree
-and routes their drags to the focused editor. The floating toolbar offers Cut,
+press and hold to select a word. [Selection handles](/components/selection-handles) route drags to the focused editor.
+The [floating toolbar](/components/selection-menu) offers Cut,
 Copy, Paste, and Select All. Mouse presses and typing dismiss the handles and toolbar.
 
 Right-clicking a text field, search field or text area opens an edit menu
@@ -199,9 +199,9 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `widgets/text.Editing` and `widgets/text.DrawEdit`. Custom layouts
-implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
-endpoints with `text.Composition.SetCaret` and `text.Composition.SetAnchor` in window pixels.
+To add selection handles to a custom editor, return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+Implement `rasm.IMEProvider`, `rasm.Dragger`, `rasm.DoublePresser`, `SelectingText() bool`, `ReverseSelection()`, and `CollapseSelection()`.
+Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
 text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
@@ -230,8 +230,8 @@ configuration omit `Opt`. A split takes two named panes before its options.
 
 ```go
 column.New(column.Opt{Padding: 12},
-    label.New("Name", label.Opt{Bold: true}),
-    text.New("", "Cube", text.Opt{}),
+    text.New("Name", text.Opt{Bold: true}),
+    textfield.New("", "Cube", textfield.Opt{}),
     button.New("Save", button.Opt{OnClick: save}),
 )
 ```
@@ -244,8 +244,8 @@ Import one package per widget, including layout containers and composite editors
 import (
     "github.com/emad-elsaid/rasm/widgets/button"
     "github.com/emad-elsaid/rasm/widgets/column"
-    "github.com/emad-elsaid/rasm/widgets/label"
     "github.com/emad-elsaid/rasm/widgets/text"
+    "github.com/emad-elsaid/rasm/widgets/textfield"
 )
 ```
 
@@ -253,7 +253,7 @@ import (
 
 The rule is one-way:
 
-- The `rasm` kernel package imports no `widgets/*` package.
+- The `rasm` kernel imports no widget packages.
 - `rasm.Context` runs the tree without knowing concrete widgets. It provides
   window creation and event dispatch. Widgets construct dialogs and menus.
 - Composite widgets import the packages they build.
@@ -267,9 +267,8 @@ The rule is one-way:
 names a leaf widget type.
 
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
-  `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
-  `FormatNumber`, `Snap`.
-- **Editing**: `Editing.BeginEdit`, `Editing.EditKey`, `EditNext`, `RecordUndo`, `RecordUndoPair`.
+  `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`.
+- **Editing**: `EditNext`, `RecordUndo`, `RecordUndoPair`.
   `Context.UndoLimit` counts entries. Undo keeps the newest gesture intact
   even when it exceeds the limit and removes older gestures as a whole.
 - **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
@@ -289,9 +288,9 @@ its `Widget` field points back to the concrete instance for behavior dispatch.
 `Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
 without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas` and `CapCurrent`. Other behavior
+`CapCanvas`, `CapPreciseWheel`, and `CapPointerGrab`. Other behavior
 uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
-or widget flags such as `ClsCollapsible` and `ClsUnclamped`.
+or widget flags such as `ClsCollapsible`.
 
 For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
 popup. Methods define how each instance responds.
@@ -300,7 +299,8 @@ popup. Methods define how each instance responds.
 
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
 `rasm.InitBase(w, components...)` initializes the embedded base and binds
-the supplied components to their owner. APIs such as `Add`,
+the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
+APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
 them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`

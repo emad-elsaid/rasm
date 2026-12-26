@@ -1,6 +1,7 @@
 # Text field {#textfield}
 
-Use `text.New` to display a label and edit one line of text.
+Use `textfield.New` to display a label and edit one line of text.
+Use [Text](/components/text) for a caption that users can't edit.
 
 ## Attributes
 
@@ -8,7 +9,7 @@ Use `text.New` to display a label and edit one line of text.
 |---|---|---|
 | `label` | `string` | Visible label. |
 | `value` | `string` | Initial text. |
-| `opt` | `text.Opt` | Optional field and shared widget settings. |
+| `opt` | `textfield.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `Icon` | `icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |

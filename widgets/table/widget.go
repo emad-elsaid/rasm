@@ -17,8 +17,7 @@ import (
 
 // Table keeps a filtered permutation of source indices and paints only visible rows.
 type Table[T any] struct {
-	rasm.Base
-	list.State
+	list.List
 	columns               []Column[T]
 	data                  []T
 	order                 []int
@@ -35,7 +34,7 @@ func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
 
 	w.Init(model[T]{w})
-	rasm.InitBase(w, &w.HoverIndex, &w.RowCount, &w.VerticalScroll, &w.IconItems)
+	rasm.InitBase(w)
 	o.Apply(w)
 
 	w.Striped = true
@@ -66,6 +65,11 @@ func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 // WidgetInfo identifies an interactive table to accessibility clients.
 func (*Table[T]) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "table", Flags: rasm.ClsInteractive, A11yRole: rasm.RoleTable}
+}
+
+// ToText leaves the clipboard unchanged for rows with multiple cells.
+func (*Table[T]) ToText() (string, bool) {
+	return "", false
 }
 
 // SetData replaces the borrowed rows and clears selection, keeping the filter and sort.
@@ -121,7 +125,7 @@ func (w *Table[T]) Selected() int {
 // SetHeaders replaces column titles; an empty slice hides the header without hiding data.
 func (w *Table[T]) SetHeaders(titles []string) {
 	if len(titles) == 0 {
-		w.State.SetHeaders(nil)
+		w.List.SetHeaders(nil)
 
 		return
 	}
@@ -135,13 +139,13 @@ func (w *Table[T]) SetHeaders(titles []string) {
 		headers[j] = w.columns[j].Title
 	}
 
-	w.State.SetHeaders(headers)
+	w.List.SetHeaders(headers)
 }
 
 // DrawTree aligns the header and visible cells to the same column boundaries.
 func (w *Table[T]) DrawTree(rd *rasm.Renderer) {
 	w.layout()
-	w.State.DrawTree(rd)
+	w.List.DrawTree(rd)
 }
 
 // Select silently selects a source index, clearing selection for hidden or missing rows.
@@ -153,17 +157,14 @@ func (w *Table[T]) Select(index int) {
 		row = slices.Index(w.order, index)
 	}
 
-	if w.selected != row {
-		w.selected = row
-		w.Invalidate()
-	}
+	w.SetValueSilent(row)
 }
 
 // Press sorts a header, starts a divider drag or selects a body row.
 func (w *Table[T]) Press(e *input.Event) int {
 	w.divider = 0
 	if w.HeaderHeight() == 0 || e.Y >= w.Y+w.Top() {
-		return w.State.Press(e)
+		return w.List.Press(e)
 	}
 
 	col, d := w.headerAt(e.X)
@@ -268,12 +269,12 @@ func (w *Table[T]) refresh() {
 
 	w.Select(selected)
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
 }
 
 func (w *Table[T]) headerAt(x int) (int, int) {
-	pad := list.Pad(w)
+	pad := w.RowPad()
 	w.layout()
 
 	for j := 1; j < len(w.columns); j++ {
@@ -292,7 +293,7 @@ func (w *Table[T]) headerAt(x int) (int, int) {
 }
 
 func (w *Table[T]) layout() {
-	pad := list.Pad(w)
+	pad := w.RowPad()
 	x, width := w.X+pad, w.W-2*pad-w.BarWidth()
 
 	var total, used float64
@@ -320,14 +321,35 @@ func (m model[T]) Selected() int {
 }
 
 func (m model[T]) SelectRow(row int) {
-	w := m.table
+	m.table.SetValue(row)
+}
+
+// ScalarValue reports the visible selection, or -1 when no row is selected.
+func (w *Table[T]) ScalarValue() float64 {
+	return float64(w.selected)
+}
+
+// SetValue selects a visible row and notifies listeners with its source index.
+func (w *Table[T]) SetValue(row int) {
 	if row < 0 || row >= w.Len() || w.selected == row {
 		return
 	}
 
-	w.selected = row
-	w.Invalidate()
+	w.SetValueSilent(row)
 	rasm.Emit(w, rasm.EvChange, nil, float64(w.Selected()), 0)
+}
+
+// SetValueSilent selects a visible row without emitting a change.
+func (w *Table[T]) SetValueSilent(row int) {
+	if row >= -1 && row < w.Len() && w.selected != row {
+		w.selected = row
+		w.Invalidate()
+	}
+}
+
+// ClearSelection deselects the active row.
+func (w *Table[T]) ClearSelection() {
+	w.Select(-1)
 }
 
 func (m model[T]) Text(row int) string {

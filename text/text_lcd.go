@@ -8,6 +8,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
@@ -233,7 +234,7 @@ func lcdCoverage(dst *image.Gray, mode Mode) ([]byte, []byte) {
 		for x := range w {
 			i := y*w + x
 			j := 3 * x
-			a := clampByte((int(row[j]) + int(row[j+1]) + int(row[j+2]) + 1) / 3)
+			a := scalar.ClampByte((int(row[j]) + int(row[j+1]) + int(row[j+2]) + 1) / 3)
 
 			mask[i] = correctedCoverage(a, mode)
 			for k := range 3 {

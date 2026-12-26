@@ -1,8 +1,8 @@
 # Create or change a widget
 
-Compose controls from reusable child widgets. Extend the owner before duplicating behavior, measurement or drawing. Use `label` for captions, `text` and `textarea` for editing, `richtext` for styled content, `button` for clickable icons and `virtuallist` for recycling. Optimize shared infrastructure; exceptions require measurements and explicit user approval.
+Compose controls from reusable child widgets. Extend the owner before duplicating behavior, measurement or drawing. Use `text` for captions, `textfield` and `textarea` for editing, `richtext` for styled content, `button` for clickable icons and `virtuallist` for recycling. Optimize shared infrastructure; exceptions require measurements and explicit user approval.
 
-For reusable results, define a private, zero-value-ready cache type in the owning widget package and use `rasm.Cache[T](w.Ctx())` on the UI goroutine. Bound its memory and key every input that affects the result. Keep per-instance state on the widget. See `label` for rotated text.
+For reusable results, define a private, zero-value-ready cache type in the owning widget package and use `rasm.Cache[T](w.Ctx())` on the UI goroutine. Bound its memory and key every input that affects the result. Keep per-instance state on the widget. See `text` for rotated text.
 
 1. Follow `widgets/button` for a leaf, `column` for children, `textarea` for text, `virtuallist` for recycling, `panel` for motion or `canvas` for custom paint.
 2. Use one concrete widget per `widgets/<lowercase type>` package. Put the type and sole public constructor `New` returning its concrete pointer in `widget.go`.

@@ -42,17 +42,17 @@ func TestNew(t *testing.T) {
 
 		w, h := rasm.Natural(l, rd)
 		require.InDelta(t, 8*rasm.Unit(), w, 0)
-		require.InDelta(t, 5*l.RowHeight()+2*Pad(), h, 0)
+		require.InDelta(t, 5*l.RowHeight()+2*l.RowPad(), h, 0)
 
 		l.SetRows(3)
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*Pad(), h, 0)
+		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad(), h, 0)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*Pad()+rasm.Unit(), h, 0)
+		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad()+rasm.Unit(), h, 0)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
 
@@ -76,28 +76,28 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, l.Hot)
 
 		require.Equal(t, 1, ctx.Key("", "Down", 0))
-		require.InDelta(t, 1, l.Value, 0)
+		require.InDelta(t, 1, l.ScalarValue(), 0)
 		require.Equal(t, 1, ctx.Key("", "Down", 0))
-		require.InDelta(t, 2, l.Value, 0)
+		require.InDelta(t, 2, l.ScalarValue(), 0)
 		require.Equal(t, 1, ctx.Key("", "Up", 0))
-		require.InDelta(t, 1, l.Value, 0)
+		require.InDelta(t, 1, l.ScalarValue(), 0)
 
 		require.Equal(t, 1, ctx.Key("", "End", 0))
-		require.InDelta(t, 9, l.Value, 0)
+		require.InDelta(t, 9, l.ScalarValue(), 0)
 		require.Equal(t, 1, ctx.Key("", "Home", 0))
-		require.InDelta(t, 0, l.Value, 0)
+		require.InDelta(t, 0, l.ScalarValue(), 0)
 		require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
 
 		// a click selects the row under the pointer
-		row := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+		row := rasm.Pixels(l.X+l.RowPad(), l.RowY(3), l.W-2*l.RowPad(), l.RowHeight())
 		ctx.Press(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		ctx.Release(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
-		require.InDelta(t, 3, l.Value, 0)
+		require.InDelta(t, 3, l.ScalarValue(), 0)
 
 		// wheel scrolls without moving the selection; input.Ctrl+wheel steps it
 		require.Equal(t, 1, ctx.Wheel(100, 60, -1, 0))
 		require.Equal(t, 1, l.Scroll)
-		require.InDelta(t, 3, l.Value, 0)
+		require.InDelta(t, 3, l.ScalarValue(), 0)
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, 0))
 		require.Equal(t, 0, l.Scroll)
 		ctx.ScrollPx(100, 60, -1, -5, 0)
@@ -106,19 +106,12 @@ func TestNew(t *testing.T) {
 		l.Scroll = 0
 
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, input.Ctrl))
-		require.InDelta(t, 2, l.Value, 0)
-	})
-
-	t.Run("ListItemIcons", func(t *testing.T) {
-		// A list without a row-icon callback keeps its shared item icons.
-		list := New(nil, 0, Opt{})
-		list.SetIcons([]icons.Icon{icons.Add(), icons.Add()})
-		require.Len(t, list.ItemIcons, 2)
-		require.Equal(t, icons.Add(), list.ItemIcon(0))
+		require.InDelta(t, 2, l.ScalarValue(), 0)
 	})
 
 	t.Run("OwnedListProperties", func(t *testing.T) {
 		list := New(nil, 0, Opt{})
+		require.Equal(t, -1, list.HoveredIndex())
 		require.Equal(t, -1, list.RenameRow)
 		list.SetSelMode(2)
 		require.Equal(t, 2, list.SelectionMode())
@@ -129,20 +122,18 @@ func TestNew(t *testing.T) {
 
 	t.Run("ListKeepsValue", func(t *testing.T) {
 		// List and grid indices clamp at zero.
-		require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).Value))
-		require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).Value),
+		require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).ScalarValue()))
+		require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).ScalarValue()),
 			"the toolkit clamps on interaction, not in the constructor")
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
 		ctx, root := a11yRig()
-		list := New(nil, 0, Opt{})
+		list := New([]string{"R0", "R1", "R2", "R3"}, 1, Opt{})
 
 		list.X, list.Y, list.W = 0, 0, 100
-		list.H = 2*Pad() + 2*list.RowHeight()
+		list.H = 2*list.RowPad() + 2*list.RowHeight()
 		list.Scroll = 1
-		list.Items = []string{"R0", "R1", "R2", "R3"}
-		list.Value = 1
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -205,7 +196,7 @@ func TestScroll(t *testing.T) {
 		require.Equal(t, []string{"One", "Two"}, lv.Items)
 		require.Equal(t, 3, lv.Rows)
 		require.Equal(t, []icons.Icon{icons.File(), icons.FileFolder()}, lv.ItemIcons)
-		require.Equal(t, 1, int(lv.Value))
+		require.Equal(t, 1, int(lv.ScalarValue()))
 		require.Zero(t, Scroll(lv))
 		require.False(t, Editing(lv))
 
@@ -226,8 +217,8 @@ func TestList_ClearMarks(t *testing.T) {
 
 	ctx.Motion(100, 20, 0)
 
-	row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
-	row3 := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
+	row1 := rasm.Pixels(l.X+l.RowPad(), l.RowY(1), l.W-2*l.RowPad(), l.RowHeight())
+	row3 := rasm.Pixels(l.X+l.RowPad(), l.RowY(3), l.W-2*l.RowPad(), l.RowHeight())
 	click := func(r image.Rectangle) {
 		l.Press(&input.Event{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
 	}
@@ -270,7 +261,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Renamed", l.Items[0])
 	require.Equal(t, []float64{0}, renamed)
 
-	require.Zero(t, l.Value)
+	require.Zero(t, l.ScalarValue())
 
 	text, ok := l.ToText()
 	require.True(t, ok)
@@ -303,6 +294,53 @@ func TestList_SetMark(t *testing.T) {
 	require.False(t, l.Marked(1<<20))
 }
 
+func TestList_SetIcons(t *testing.T) {
+	w := New(nil, 0, Opt{})
+	items := []icons.Icon{icons.Add(), {}, icons.Remove()}
+	w.SetIcons(items)
+
+	items[0] = icons.Icon{}
+
+	require.Equal(t, icons.Add(), w.ItemIcon(0))
+	require.Equal(t, icons.Add(), w.ItemIconAt(0))
+	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+	for _, i := range []int{-1, 1, 3} {
+		require.True(t, w.ItemIconAt(i).IsZero())
+	}
+}
+
+func TestSetListViewItems(t *testing.T) {
+	t.Run("silently clamps selection", func(t *testing.T) {
+		w := New([]string{"A", "B", "C"}, 2, Opt{
+			OnChange: func(int) { t.Error("SetItems notified a value change") },
+		})
+		SetListViewItems(w, []string{"A", "B"})
+		require.InDelta(t, 1, w.ScalarValue(), 0)
+		SetListViewItems(w, nil)
+		require.Empty(t, w.Items)
+		require.Zero(t, w.ScalarValue())
+	})
+
+	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {
+		w := New(nil, 0, Opt{})
+		ctx := rasm.NewContext(column.New(column.Opt{}, w))
+
+		defer ctx.Free()
+
+		ctx.Configure(240, 100)
+		require.False(t, ctx.LayoutDirty)
+
+		items := []string{"Open", "Save"}
+		SetListViewItems(w, items)
+
+		items[0] = ""
+
+		require.Equal(t, []string{"Open", "Save"}, w.Items)
+		require.True(t, ctx.LayoutDirty)
+	})
+}
+
 func TestViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
 		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
@@ -319,25 +357,23 @@ func TestViewItems(t *testing.T) {
 			}
 		}
 
-		xs := Columns(2, l.X+Pad(), l.W-2*Pad()-l.BarWidth())
-		y := l.Y + Pad() + rasm.Unit()/2
+		xs := Columns(2, l.X+l.RowPad(), l.W-2*l.RowPad()-l.BarWidth())
+		y := l.Y + l.RowPad() + rasm.Unit()/2
 		ctx.Press(xs[1]+10, y, 0)
 
 		require.Equal(t, []float64{1}, clicks)
 
 		// header row clicks are not row selections
-		require.InDelta(t, 0, l.Value, 0)
+		require.InDelta(t, 0, l.ScalarValue(), 0)
 	})
 
 	t.Run("A11yListAndTreeItems", func(t *testing.T) {
 		ctx, root := a11yRig()
 
-		list := New(nil, 0, Opt{})
+		list := New([]string{"Alpha", "Beta", "Gamma"}, 1, Opt{})
 
 		list.X, list.Y, list.W = 20, 30, 120
-		list.H = 2*Pad() + 2*list.RowHeight() // exactly two rows in view
-		list.Items = []string{"Alpha", "Beta", "Gamma"}
-		list.Value = 1
+		list.H = 2*list.RowPad() + 2*list.RowHeight() // exactly two rows in view
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -372,7 +408,7 @@ func TestViewItems(t *testing.T) {
 
 		alpha := a11yByName(t, nodes, "Alpha")
 		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yClick}))
-		require.InDelta(t, 0.0, list.Value, 0)
+		require.InDelta(t, 0.0, list.ScalarValue(), 0)
 	})
 }
 
@@ -391,11 +427,11 @@ func TestModel_DrawRow(t *testing.T) {
 		ctx.Layout()
 		rasm.DrawTree(l, rd)
 
-		row := rasm.Pixels(l.X+Pad(), l.RowY(0), l.W-2*Pad(), l.RowHeight())
+		row := rasm.Pixels(l.X+l.RowPad(), l.RowY(0), l.W-2*l.RowPad(), l.RowHeight())
 		sel := pixel(r, row.Max.X-12, row.Min.Y+row.Dy()/2)
 		require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
-		row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
+		row1 := rasm.Pixels(l.X+l.RowPad(), l.RowY(1), l.W-2*l.RowPad(), l.RowHeight())
 		plain := pixel(r, row1.Max.X-12, row1.Min.Y+row1.Dy()/2)
 
 		ctx.Hover = &l.Base
@@ -429,7 +465,7 @@ func TestModel_DrawRow(t *testing.T) {
 		bright := 0
 
 		for y := y0; y < y0+l.RowHeight(); y++ {
-			for x := l.X + Pad(); x < l.X+Pad()+int(rd.TextWidth("MMMM", false)); x++ {
+			for x := l.X + l.RowPad(); x < l.X+l.RowPad()+int(rd.TextWidth("MMMM", false)); x++ {
 				if pixel(r, x, y)&0xFF > 170 {
 					bright++
 				}

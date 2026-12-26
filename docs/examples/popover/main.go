@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 			true,
 			checkbox.Opt{},
 		),
-		label.New("Viewport options", label.Opt{}),
+		text.New("Viewport options", text.Opt{}),
 	)
 	// #endregion popover
 	example.Show("Popover", 520, 180, settings)

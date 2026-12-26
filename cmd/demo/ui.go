@@ -22,7 +22,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -33,6 +32,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
@@ -104,14 +104,14 @@ func buildUI() demoscene.Scene {
 
 	num := number.New("", 42, number.Opt{Min: new(0.0), Max: new(100.0)})
 	sliderWidget := slider.New("", 0.4, slider.Opt{})
-	text := text.New("", "Type here", text.Opt{})
+	field := textfield.New("", "Type here", textfield.Opt{})
 	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{})
-	valueRow := flex.New(flex.Opt{}, num, sliderWidget, text, dropdownWidget)
+	valueRow := flex.New(flex.Opt{}, num, sliderWidget, field, dropdownWidget)
 
 	swatchWidget := swatch.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{})
 	swatchRow := flex.New(flex.Opt{}, swatchWidget)
 
-	firstPanel := panel.New("First Panel", panel.Opt{}, label.New("A label in the first panel", label.Opt{}),
+	firstPanel := panel.New("First Panel", panel.Opt{}, text.New("A label in the first panel", text.Opt{}),
 		tabs,
 		scroll,
 		leafRow,
@@ -121,7 +121,7 @@ func buildUI() demoscene.Scene {
 	)
 
 	collapsed := panel.New("Collapsed", panel.Opt{Collapsed: true},
-		label.New("hidden body", label.Opt{}))
+		text.New("hidden body", text.Opt{}))
 
 	sb := scrollbar.New(scrollbar.Opt{First: 0.25, Last: 0.5})
 	sbRow := flex.New(flex.Opt{}, sb)
@@ -140,7 +140,7 @@ func buildUI() demoscene.Scene {
 		Progress:  progressWidget,
 		Number:    num,
 		Slider:    sliderWidget,
-		Text:      text,
+		Text:      field,
 		Dropdown:  dropdownWidget,
 		Swatch:    swatchWidget,
 		Collapsed: collapsed,
@@ -149,8 +149,8 @@ func buildUI() demoscene.Scene {
 }
 
 func buildTabs() *tabs.Tabs {
-	pageA := column.New(column.Opt{}, label.New("page A content", label.Opt{}))
-	pageB := column.New(column.Opt{}, label.New("page B content", label.Opt{}))
+	pageA := column.New(column.Opt{}, text.New("page A content", text.Opt{}))
+	pageB := column.New(column.Opt{}, text.New("page B content", text.Opt{}))
 
 	return tabs.New([]tabs.Tab{
 		{Title: "Tab A", Page: pageA},
@@ -161,7 +161,7 @@ func buildTabs() *tabs.Tabs {
 func buildScroll() *scroll.Scroll {
 	rows := column.New(column.Opt{})
 	for i := range 6 {
-		rows.Add(label.New(fmt.Sprintf("scroll row %d", i+1), label.Opt{}))
+		rows.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
 	}
 
 	return scroll.New(rows, scroll.Opt{Rows: new(3.0)})

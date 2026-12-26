@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // #region fireball-state
@@ -25,6 +26,7 @@ var fireShader string // shared: every fireball compiles the same embedded shade
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
 	rasm.Base
+	message            text.Text
 	timer              rasm.Timer
 	last, elapsed      time.Duration
 	speed, heightScale float64
@@ -40,6 +42,7 @@ func New() *Fireball {
 		hue:         30,
 	}
 	rasm.InitBase(f)
+	f.message.InitCaption(&f.Base)
 
 	return f
 }
@@ -58,8 +61,15 @@ func (*Fireball) Measure(*rasm.Renderer) (float32, float32) {
 
 // #region fireball-draw
 
+// Arrange fits the error message to the preview.
+func (f *Fireball) Arrange(rd *rasm.Renderer) {
+	f.message.Fit(rd)
+}
+
 // Draw renders the flame and schedules the next frame when running.
 func (f *Fireball) Draw(rd *rasm.Renderer) {
+	f.message.Clear()
+
 	if f.W <= 0 || f.H <= 0 {
 		return
 	}
@@ -73,7 +83,7 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 		"uHue":        (f.hue - 30) / 360,
 	}, f.shade)
 	if err != nil {
-		rasm.DrawText(rd, rect, err.Error(), [4]uint8{255, 160, 120, 255}, 0, false)
+		f.message.Plain(rect, err.Error(), [4]uint8{255, 160, 120, 255}, rasm.AlignLeft, rd.Pad())
 
 		return
 	}

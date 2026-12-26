@@ -19,13 +19,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -278,20 +278,20 @@ func TestTree(t *testing.T) {
 
 	t.Run("A11yText", func(t *testing.T) {
 		ctx, root := a11yRig()
-		txt := text.New("", "", text.Opt{})
+		txt := textfield.New("", "", textfield.Opt{})
 
 		txt.Placeholder = "Type here"
 		txt.Text = "hello"
 		root.Add(txt)
 
-		pass := text.New("", "", text.Opt{})
+		pass := textfield.New("", "", textfield.Opt{})
 
 		pass.Placeholder = "Password"
 		pass.Text = "secret"
 		pass.Mask = '*'
 		root.Add(pass)
 
-		title := label.New("Static", label.Opt{}).BaseWidget()
+		title := text.New("Static", text.Opt{}).BaseWidget()
 		root.Add(title)
 
 		disabled := button.New("Off", button.Opt{}).BaseWidget()
@@ -347,7 +347,7 @@ func TestTree(t *testing.T) {
 
 	t.Run("A11yTreeDeterministic", func(t *testing.T) {
 		ctx, root := a11yRig()
-		root.Add(label.New("Repeat", label.Opt{}))
+		root.Add(text.New("Repeat", text.Opt{}))
 
 		first, focus1 := Tree(ctx, "T")
 
@@ -363,12 +363,12 @@ func TestTree(t *testing.T) {
 	t.Run("A11yBoundsAndVisibility", func(t *testing.T) {
 		ctx, root := a11yRig()
 		// a node outside the window keeps its laid-out bounds: the tree does not clip them
-		out := label.New("Out", label.Opt{}).BaseWidget()
+		out := text.New("Out", text.Opt{}).BaseWidget()
 
 		out.X, out.Y, out.W, out.H = -20, 310, 50, 30
 		root.Add(out)
 
-		hidden := label.New("Hidden", label.Opt{})
+		hidden := text.New("Hidden", text.Opt{})
 		hidden.SetVisible(false)
 		root.Add(hidden)
 
@@ -531,7 +531,7 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig()
 		holder := box.New(box.Opt{}).BaseWidget()
 		root.Add(holder)
-		holder.Add(label.New("Own", label.Opt{}))
+		holder.Add(text.New("Own", text.Opt{}))
 
 		widget := button.New("Real", button.Opt{}).BaseWidget()
 		root.Add(widget)
@@ -788,7 +788,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("A11yPublishesOnRender", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
-		root.Add(label.New("live", label.Opt{}))
+		root.Add(text.New("live", text.Opt{}))
 
 		ctx := rasm.NewContext(root)
 		Install(ctx)
@@ -826,7 +826,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("A11yPublishesFocus", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
-		root.Add(label.New("hello", label.Opt{}))
+		root.Add(text.New("hello", text.Opt{}))
 
 		ctx := rasm.NewContext(root)
 
@@ -928,7 +928,7 @@ func TestAction(t *testing.T) {
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11ySetValue, Text: new("next")}))
 		require.Equal(t, "next", ta.TextValue())
 
-		txt := text.New("", "", text.Opt{})
+		txt := textfield.New("", "", textfield.Opt{})
 
 		txt.Text = "before"
 		root.Add(txt)

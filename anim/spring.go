@@ -5,6 +5,8 @@ package anim
 import (
 	"math"
 	"time"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 const piD = 3.14159265358979323846
@@ -31,7 +33,7 @@ func SpringBounce(bounce float32, visualDuration time.Duration) Spring {
 	root := 2.0 * piD / (max(0.01, visualDuration.Seconds()) * 1.2)
 
 	s.Stiffness = float32(root * root)
-	s.Damping = float32(2.0 * clampD(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
+	s.Damping = float32(2.0 * scalar.Clamp(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
 
 	return s
 }
@@ -46,8 +48,8 @@ func SpringDuration(duration time.Duration, bounce, velocity, mass float32) Spri
 	const safeMin = 0.001
 
 	v := float64(velocity)
-	ratio := clampD(1.0-float64(bounce), 0.05, 1.0)
-	d := clampD(duration.Seconds(), 0.01, 10.0)
+	ratio := scalar.Clamp(1.0-float64(bounce), 0.05, 1.0)
+	d := scalar.Clamp(duration.Seconds(), 0.01, 10.0)
 	f := 5.0 / d
 
 	for range 12 {

@@ -57,7 +57,7 @@ func (*Gizmo) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "gizmo",
 		A11yRole: rasm.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorCrosshair,
 	}
 }

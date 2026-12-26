@@ -13,8 +13,7 @@ import (
 )
 
 type valueTestWidget struct {
-	Base
-	Scalar
+	propFixture
 }
 
 func (w *valueTestWidget) ToText() (string, bool) {
@@ -56,7 +55,7 @@ func (c *pasteTestClass) FromText(s string) bool {
 
 func valueNode() *valueTestWidget {
 	w := &valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}}
-	InitBase(w, &w.Scalar)
+	InitBase(w)
 
 	return w
 }
@@ -98,17 +97,6 @@ func TestValueWheel(t *testing.T) {
 	require.Zero(t, ValueWheel(n, &input.Event{Delta: 1})) // no Ctrl: the wheel scrolls
 }
 
-func TestValueContextItems(t *testing.T) {
-	n := valueNode()
-	items := ValueContextItems(n)
-	require.Len(t, items, 4)
-	require.Equal(t, "Copy Value", items[0].Text)
-	require.Equal(t, "-", items[2].Text)
-	require.NotNil(t, items[3].Fn)
-	items[3].Fn(nil) // reset to default
-	require.InDelta(t, 7.0, n.Value, 0)
-}
-
 // pasteInto runs the value paste path and returns the parsed text.
 func pasteInto(n *Base) string {
 	var got string
@@ -121,12 +109,12 @@ func pasteInto(n *Base) string {
 	defer pasteCtx.Free()
 
 	pasteCtx.Clipboard.Set(clipboard)
-	valuePaste(pasteNode)
+	PasteValue(pasteNode)
 
 	return got
 }
 
-func TestValuePaste(t *testing.T) {
+func TestPasteValue(t *testing.T) {
 	n := newTestStack().BaseWidget()
 	ctx := NewContext(n)
 	ctx.Clipboard.Set(" \t42 \t")

@@ -18,13 +18,13 @@ import (
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/pie"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // closeRGB: each color channel within d.
@@ -91,9 +91,7 @@ func main() {
 
 func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	bar := menubar.New(menubar.Opt{})
-	file := menubutton.New("", nil, menubutton.Opt{})
-
-	file.Text = "File"
+	file := menubutton.New("File", nil, menubutton.Opt{})
 
 	file.SetTooltip(tooltip.Text("Open the File menu\nCtrl+O"))
 	file.SetMenuItems([]menu.Item{
@@ -101,9 +99,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := menubutton.New("", nil, menubutton.Opt{})
-
-	edit.Text = "Edit"
+	edit := menubutton.New("Edit", nil, menubutton.Opt{})
 
 	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
@@ -116,14 +112,12 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := panel.New("", panel.Opt{})
-
-	panel.Text = "Menus and tooltips"
+	panel := panel.New("Menus and tooltips", panel.Opt{})
 
 	body := panel.Body
-	body.Add(label.New("The File menu is opened programmatically; Auto Save is the current item,", label.Opt{}))
-	body.Add(label.New("Open... is hovered. The tooltip is laid out by the timer path.", label.Opt{}))
-	body.Add(label.New("A pie menu replaces the view for the second capture.", label.Opt{}))
+	body.Add(text.New("The File menu is opened programmatically; Auto Save is the current item,", text.Opt{}))
+	body.Add(text.New("Open... is hovered. The tooltip is laid out by the timer path.", text.Opt{}))
+	body.Add(text.New("A pie menu replaces the view for the second capture.", text.Opt{}))
 	root.Add(panel)
 
 	return file

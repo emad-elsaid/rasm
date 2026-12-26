@@ -9,9 +9,9 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -19,7 +19,7 @@ func main() {
 	pop := popover.New("Settings", popover.Opt{Icon: icons.Preferences()},
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
-		label.New("Popover body", label.Opt{}),
+		text.New("Popover body", text.Opt{}),
 	)
 	a := app.New()
 	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{}, column.New(column.Opt{Padding: 16}, pop))

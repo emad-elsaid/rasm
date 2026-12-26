@@ -13,14 +13,13 @@ import (
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
 	rasm.Base
-	caption, valueCaption *label.Label
-	rasm.LabelText
+	caption, valueCaption       *text.Text
 	min, max, step              float64
 	low, high                   float64
 	initialLow, initialHigh     float64
@@ -32,10 +31,10 @@ type RangeSlider struct {
 // New clamps and orders the initial endpoints without notifying listeners.
 func New(title string, low, high float64, o Opt) *RangeSlider {
 	w := &RangeSlider{}
-	rasm.InitBase(w, &w.LabelText)
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
-	w.valueCaption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 	w.SetLabel(title)
 
@@ -272,8 +271,6 @@ func (w *RangeSlider) Arrange(rd *rasm.Renderer) {
 
 // Draw paints the selected interval and rings the active thumb.
 func (w *RangeSlider) Draw(rd *rasm.Renderer) {
-	w.caption.Clear()
-
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 
@@ -282,10 +279,8 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	value := w.Display()
 	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	r.Max.X -= int(label.TextWidth(rd, value)) + 2*rd.Pad()
-	if r.Dx() > 0 {
-		w.caption.Plain(r, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
-	}
+	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
+	w.caption.Plain(r, w.caption.Text, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
@@ -310,6 +305,16 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	rd.R.Circle(a, y, rad, 0, colors.RGBA(c.Text))
 	rd.R.Circle(b, y, rad+rd.Px(), 0, colors.RGBA(c.Item))
 	rd.R.Circle(b, y, rad*.65, 0, colors.RGBA(c.Text))
+}
+
+// LabelValue returns the control's label.
+func (w *RangeSlider) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *RangeSlider) SetLabel(s string) {
+	w.caption.SetText(s)
 }
 
 func (w *RangeSlider) move(e *input.Event) int {

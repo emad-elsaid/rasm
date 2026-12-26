@@ -10,6 +10,7 @@ import (
 	"image"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -23,7 +24,9 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func menuSpecIsSep(s *rasm.MenuItem) bool {
@@ -32,9 +35,9 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 
 // Menu presents searchable rows with optional nested submenus.
 type Menu struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
-	rasm.HoverIndex
+	Hot int
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -58,9 +61,9 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 		w.history = &RecentSearches{}
 	}
 
-	rasm.InitBase(w, &w.HoverIndex)
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
@@ -78,6 +81,11 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 	}
 
 	return w
+}
+
+// HoveredIndex returns the highlighted row or -1.
+func (w *Menu) HoveredIndex() int {
+	return w.Hot
 }
 
 // WidgetInfo marks the menu as an interactive popup.
@@ -133,7 +141,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 		textW = max(textW, menuPathWidth(rd, items[i].Text))
 
 		if items[i].Shortcut != "" {
-			scW = max(scW, label.TextWidth(rd, items[i].Shortcut))
+			scW = max(scW, text.PlainWidth(rd, items[i].Shortcut))
 		}
 
 		sub = sub || len(items[i].Sub) > 0
@@ -153,7 +161,7 @@ func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	if n.title != "" {
-		w = max(w, label.TextWidth(rd, n.title)+2*rd.LayoutPad())
+		w = max(w, text.PlainWidth(rd, n.title)+2*rd.LayoutPad())
 	}
 
 	w = max(w, 9*uu) + 0.4*uu
@@ -256,7 +264,7 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(rasm.PopupPicker); ok {
+		if picker, ok := owner.Widget.(interface{ PopupPick(any) }); ok {
 			picker.PopupPick(data)
 		}
 	}
@@ -485,7 +493,7 @@ func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
 	}
 
 	w := rasm.WidgetState(&rd.Theme.Option, state)
-	rd.Control(&w).Option(&r, state)
+	checkbox.DrawOption(rd, &w, &r, state, float32(scalar.Btoi(on)))
 }
 
 const pathSeparator = " ▸ "
@@ -495,13 +503,13 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 
 	for {
 		part, rest, more := strings.Cut(s, pathSeparator)
-		w := label.TextWidth(rd, part)
+		w := text.PlainWidth(rd, part)
 
 		if !more {
 			return width + w
 		}
 
-		width += w + 2*label.TextWidth(rd, " ") + 0.3*rd.FontSize()
+		width += w + 2*text.PlainWidth(rd, " ") + 0.3*rd.FontSize()
 
 		s = rest
 	}
@@ -522,7 +530,7 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 }
 
 // Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s string, c [4]uint8) {
+func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s string, c [4]uint8) {
 	s = menuFitPath(rd, s, r.Dx())
 	for r.Dx() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
@@ -532,8 +540,8 @@ func menuTextPath(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, s 
 			return
 		}
 
-		w := label.TextWidth(rd, part)
-		gap := label.TextWidth(rd, " ")
+		w := text.PlainWidth(rd, part)
+		gap := text.PlainWidth(rd, " ")
 		tri := 0.3 * rd.FontSize()
 		x := float32(r.Min.X) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', colors.RGBA(c), tri*0.5)
@@ -619,7 +627,7 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 	style.NoEmboss = 1
 	style.Inner[3] = uint8(float32(style.Inner[3]) * (.75 + .25*f))
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
-	rd.Control(&style).Box(r, rasm.CnrAll, nil)
+	rd.Box(r, rasm.CnrAll, &style)
 }
 
 func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current string) {
@@ -660,17 +668,19 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 			st |= rasm.STActiveDefault // the current enum value
 		}
 
-		w := rasm.WidgetStateMenuItem(mi, st)
+		w := itemColors(mi, st)
 		if st&(rasm.STHover|rasm.STActiveDefault) == 0 {
 			w.Inner[3], w.Outline[3] = 0, 0
 		}
 
 		w = rd.ItemState(i, w, st)
 
-		wr := row
-
 		if w.Inner[3] != 0 || w.Outline[3] != 0 {
-			rd.Control(&w).MenuItem(&wr)
+			pad := rd.Unit() / 8
+			wr := row
+
+			wr.Min.X, wr.Max.X = row.Min.X+pad, row.Max.X-pad
+			rd.Box(wr, rasm.CnrAll, &w)
 		}
 
 		menuDrawContent(rd, n, row, it, w.Text, icons)
@@ -688,7 +698,7 @@ func menuDrawContent(
 	n *Menu,
 	row image.Rectangle,
 	it *rasm.MenuItem,
-	text [4]uint8,
+	ink [4]uint8,
 	showIcons bool,
 ) {
 	uu := float32(rasm.RendererOf(n).Unit())
@@ -715,11 +725,11 @@ func menuDrawContent(
 	}
 
 	if it.Shortcut != "" {
-		sc := text
+		sc := ink
 
 		sc[3] = uint8(float32(sc[3]) * 0.75)
 
-		sw := min(scalar.IRound(label.TextWidth(rd, it.Shortcut)), lr.Dx()/2)
+		sw := min(scalar.IRound(text.PlainWidth(rd, it.Shortcut)), lr.Dx()/2)
 
 		if sw > 0 {
 			sr := rasm.Pixels(lr.Max.X-sw, ry, sw, rh)
@@ -729,11 +739,11 @@ func menuDrawContent(
 		}
 	}
 
-	menuTextPath(rd, n.caption, lr, it.Text, text)
+	menuTextPath(rd, n.caption, lr, it.Text, ink)
 	rd.ClipPop()
 
 	if len(it.Sub) > 0 {
-		ac := text
+		ac := ink
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
 		rd.Icon(icons.RightArrow(), float32(row.Max.X)-0.5*uu,
@@ -823,16 +833,15 @@ func (n *Menu) A11yDo(item, action int) int {
 	return 0
 }
 
-// OpenMenu highlights the current item and places the menu at a supplied nonzero point.
+// OpenMenu places the menu at a supplied nonzero point.
 func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
-	menu := New(items, opt)
-	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
-		pl := menu.Placement()
+	popup := New(items, opt)
 
-		pl.AtX, pl.AtY = atX, atY
+	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
+		popup.place.AtX, popup.place.AtY = atX, atY
 	}
 
-	ctx.Popups.Open(menu, owner, nil)
+	ctx.Popups.Open(popup, owner, nil)
 }
 
 type rowProvider interface {
@@ -935,8 +944,12 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 		}
 
 		items := contextItems(n, e.X, e.Y)
-		if len(items) == 0 {
+		if items == nil {
 			continue
+		}
+
+		if len(items) == 0 {
+			return
 		}
 
 		if inPopup && ctx.Focus != n {
@@ -956,16 +969,20 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 }
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
-	if provider, ok := n.Widget.(rasm.ContextMenuProvider); ok {
-		return provider.ContextItems()
+	if provider, ok := n.Widget.(interface{ ContextItems() []rasm.MenuItem }); ok {
+		if items := provider.ContextItems(); len(items) != 0 {
+			return items
+		}
+
+		return nil
 	}
 
-	if items := n.Ctx().TextContextItems(n, x, y); len(items) > 0 {
+	if items := selectionmenu.Items(n, x, y); items != nil {
 		return items
 	}
 
 	if n.Meta.Flags&rasm.ClsValue != 0 {
-		return rasm.ValueContextItems(n)
+		return ValueContextItems(n)
 	}
 
 	return nil
@@ -973,11 +990,91 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 // Choice holds the shared selection state of dropdowns and segmented selectors.
 type Choice struct {
-	rasm.LabelText
-	IconOnly bool
-	rasm.ChoiceItems
-	rasm.ItemIndex
-	rasm.IconItems
+	rasm.Binding
+	rasm.ChangeHook
+	Label         string
+	IconOnly      bool
+	Items         []string
+	ItemIcons     []icons.Icon
+	Value, Defval float64
+	NoUndo        bool
+}
+
+// SetItems replaces the choices and silently clamps the selected index.
+func (n *Choice) SetItems(items []string) {
+	owner := n.OwnerBase()
+
+	n.Items = slices.Clone(items)
+	n.Value = min(n.Value, float64(max(0, len(items)-1)))
+
+	owner.Relayout()
+	owner.Invalidate()
+}
+
+// ItemText returns the label or an empty string outside the choice list.
+func (n *Choice) ItemText(i int) string {
+	if i < 0 || i >= len(n.Items) {
+		return ""
+	}
+
+	return n.Items[i]
+}
+
+// SetIcons copies icons in choice order.
+func (n *Choice) SetIcons(items []icons.Icon) {
+	owner := n.OwnerBase()
+
+	n.ItemIcons = slices.Clone(items)
+
+	owner.Relayout()
+	owner.Invalidate()
+}
+
+// ItemIcon returns the choice icon or the zero icon when none is set.
+func (n *Choice) ItemIcon(i int) icons.Icon {
+	if i < 0 || i >= len(n.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return n.ItemIcons[i]
+}
+
+// ItemIconAt returns the icon for accessibility and inspection.
+func (n *Choice) ItemIconAt(i int) icons.Icon {
+	return n.ItemIcon(i)
+}
+
+// ScalarValue returns the selected index.
+func (n *Choice) ScalarValue() float64 {
+	return n.Value
+}
+
+// Bounds reports the zero lower bound and unit step of a selection.
+func (*Choice) Bounds() (float64, float64, float64, bool, bool) {
+	return 0, 0, 1, true, false
+}
+
+// SetDefault sets the reset target.
+func (n *Choice) SetDefault(value float64) {
+	n.OwnerBase().Stale()
+
+	n.Defval = value
+}
+
+// SetValueInitial synchronizes the choice with its model without changing the reset target.
+func (n *Choice) SetValueInitial(value float64) {
+	n.OwnerBase().Stale()
+	n.SetValueSilent(value)
+}
+
+// SetValueSilent changes the selected index without notifying listeners.
+func (n *Choice) SetValueSilent(value float64) {
+	rasm.StoreScalar(n.OwnerBase(), &n.Value, math.Round(max(0, value)), false, n.NoUndo)
+}
+
+// SetValue notifies listeners when the selected index changes.
+func (n *Choice) SetValue(value float64) {
+	rasm.StoreScalar(n.OwnerBase(), &n.Value, math.Round(max(0, value)), true, n.NoUndo)
 }
 
 // ToText returns the current item label.
@@ -1002,7 +1099,7 @@ func (n *Choice) FromText(s string) bool {
 func (n *Choice) StepBy(dir int) {
 	labels := n.Items
 	if len(labels) > 0 {
-		n.SetValue(float64(scalar.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
+		n.SetValue(float64(scalar.Clamp(int(n.Value)-dir, 0, len(labels)-1)))
 	}
 }
 
@@ -1020,7 +1117,7 @@ func (n *Choice) PopupPick(data any) {
 
 // SetIconOnly hides choice labels when enabled.
 func (n *Choice) SetIconOnly(on bool) {
-	owner := n.ChoiceItems.OwnerBase()
+	owner := n.OwnerBase()
 	owner.Stale()
 
 	if n.IconOnly == on {
@@ -1052,7 +1149,7 @@ func OwnsPopup(n *rasm.Base) bool {
 
 // Configure initializes the labels, selection and change callback.
 func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
-	owner := n.ChoiceItems.OwnerBase()
+	owner := n.OwnerBase()
 	o.Apply(owner.Widget)
 
 	if label != "" {
@@ -1066,15 +1163,9 @@ func (n *Choice) Configure(label string, items []string, value string, o ChoiceO
 	}
 
 	if value == "" {
-		n.SetValueInitial(-1)
-	} else {
-		for i, it := range items {
-			if it == value {
-				n.SetValueInitial(float64(i))
-
-				break
-			}
-		}
+		n.SetValueInitial(0)
+	} else if i := slices.Index(items, value); i >= 0 {
+		n.SetValueInitial(float64(i))
 	}
 
 	n.SetDefault(n.Value)
@@ -1452,7 +1543,7 @@ func (n *Menu) Wheel(e *input.Event) int {
 		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
 
-	next := scalar.ClampI(n.scroll-step, 0, limit)
+	next := scalar.Clamp(n.scroll-step, 0, limit)
 	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
 		n.wheelRem = 0
 	}
@@ -1818,7 +1909,7 @@ func getFuzzyMatchErrors(query, full string) int {
 		}
 
 		// Moving one rune can close at most two edits of the gap to acceptance.
-		windowOffset := min(max((distance-maxAcceptable+1)/2, 1), fullSize-windowEnd)
+		windowOffset := scalar.Clamp((distance-maxAcceptable+1)/2, 1, fullSize-windowEnd)
 
 		windowBegin += windowOffset
 		windowEnd += windowOffset
@@ -2202,4 +2293,98 @@ func (s *stringSearch[T]) Query(query string) []T {
 	}
 
 	return results
+}
+
+// DrawButton paints a dropdown button and reserves space for the arrow.
+func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, corners int) {
+	if state&rasm.STNoEmboss == 0 {
+		p := rd.Shape(*rect, corners, rd.WidgetRadius(w), w)
+		if state&rasm.STAlignDown != 0 {
+			p.Emboss = [4]float32{}
+		}
+
+		rd.R.WidgetBase(&p)
+	}
+
+	drawChevron(rd, *rect, w.Item)
+
+	rect.Max.X -= (6 * rect.Dy()) / 10
+}
+
+func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink [4]uint8) {
+	width, height := float32(rect.Dx()), float32(rect.Dy())
+	if width/height < 0.5 {
+		return
+	}
+
+	centx := float32(rect.Min.X) + 0.52*height
+	centy := float32(rect.Max.Y) - 0.52*height
+
+	if width > height*1.1 {
+		centx = float32(rect.Max.X) - 0.32*height // wider buttons: align tighter right
+	}
+
+	rd.Chevron(centx, centy, 0.4*height*0.8, true, ink)
+}
+
+// itemColors returns menu row colors adjusted for hover, selection and disabled state.
+func itemColors(palette *theme.WCol, state int) theme.WCol {
+	w := *palette
+
+	switch {
+	case state&rasm.STDisabled != 0:
+		w.Text[3] = 128
+		if state&rasm.STHover != 0 {
+			colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.5)
+
+			w.Inner[3] = 64
+		}
+	case state&(rasm.STActiveDefault|rasm.STSelect) != 0:
+		w.Inner = w.InnerSel
+		w.Outline = w.OutlineSel
+		w.Text = w.TextSel
+	case state&rasm.STHover != 0:
+		colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
+		colors.BlendRGB((*[3]uint8)(w.Outline[:3]), (*[3]uint8)(w.OutlineSel[:3]), 0.5)
+
+		w.Text[0], w.Text[1], w.Text[2] = w.TextSel[0], w.TextSel[1], w.TextSel[2]
+		w.Inner[3] = 255
+		w.Text[3] = 255
+	}
+
+	return w
+}
+
+// ValueContextItems builds the context menu for a value widget.
+func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
+	n := rasm.BaseOf(widget)
+
+	return []rasm.MenuItem{
+		{
+			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.CopyValue(n) },
+		},
+		{
+			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.PasteValue(n) },
+		},
+		{Text: "-"},
+		{
+			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
+			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
+		},
+	}
+}
+
+// LabelValue returns the control's label.
+func (w *Choice) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *Choice) SetLabel(s string) {
+	w.Label = s
+
+	w.OwnerBase().Relayout()
+	w.OwnerBase().Invalidate()
 }

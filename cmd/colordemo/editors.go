@@ -20,10 +20,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/normal"
 	"github.com/emad-elsaid/rasm/widgets/ramp"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func lum(p uint32) int {
@@ -77,7 +77,7 @@ func editors(timeout time.Duration, dump string) {
 func addEditors(
 	root *column.Column,
 ) (*ramp.Ramp, *curve.Curve, *normal.Normal, *histogram.Histogram) {
-	root.Add(label.New("Color editors: ramp, curve, normal ball, histogram", label.Opt{}))
+	root.Add(text.New("Color editors: ramp, curve, normal ball, histogram", text.Opt{}))
 
 	line := row.New(row.Opt{})
 	rampWidget := ramp.New()

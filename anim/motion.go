@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // never is the total duration of a motion repeating forever.
@@ -322,7 +324,7 @@ func reanchor(m *Motion) {
 	if m.rendering {
 		m.anchorLocal = m.t
 	} else {
-		m.anchorLocal = min(max(localAt(m, pt), 0), m.TotalDuration())
+		m.anchorLocal = scalar.Clamp(localAt(m, pt), 0, m.TotalDuration())
 	}
 
 	m.anchorParent = pt
@@ -571,9 +573,9 @@ func resetCalls(tl *Motion, pos time.Duration) {
 			continue
 		}
 
-		local := localAt(c, min(max(pos, 0), tl.dur))
+		local := localAt(c, scalar.Clamp(pos, 0, tl.dur))
 
-		c.t = min(max(local, 0), c.TotalDuration())
+		c.t = scalar.Clamp(local, 0, c.TotalDuration())
 		c.itTime, c.iteration = c.iterationTime(c.t)
 
 		if pos < 0 && c.reversed && startInParent(c) > 0 {
@@ -681,7 +683,7 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	requested := elapsed
 	total := m.TotalDuration()
 
-	elapsed = min(max(elapsed, 0), total)
+	elapsed = scalar.Clamp(elapsed, 0, total)
 
 	if force {
 		if m.rendering && elapsed == m.t {
@@ -743,7 +745,7 @@ func reverseEntry(m *Motion) (time.Duration, int64) {
 }
 
 func renderObserved(m *Motion, requested, total time.Duration, force bool) {
-	elapsed := min(max(requested, 0), total)
+	elapsed := scalar.Clamp(requested, 0, total)
 	seeks, prev := m.seeks, m.t
 	it, iter := m.iterationTime(elapsed)
 	prevIt, prevIter := previousIteration(m)
@@ -1357,7 +1359,7 @@ func (m *Motion) SetProgress(progress float64) bool {
 
 	if m != nil {
 		iter := m.iteration
-		it := scaleTime(m.Duration(), clampD(progress, 0, 1))
+		it := scaleTime(m.Duration(), scalar.Clamp(progress, 0, 1))
 
 		if m.yoyo && iter&1 != 0 {
 			it = m.dur - it
@@ -1376,7 +1378,7 @@ func (m *Motion) SetTotalProgress(progress float64) bool {
 	}
 
 	if m != nil {
-		it := scaleTime(m.playbackSpan(), clampD(progress, 0, 1))
+		it := scaleTime(m.playbackSpan(), scalar.Clamp(progress, 0, 1))
 		m.seekTime(m.iterationPosition(0, it), true)
 	}
 
@@ -1495,7 +1497,7 @@ func (m *Motion) TimeScale() float64 {
 
 // Velocity returns units per second, limited to the float32 range.
 func (m *Motion) Velocity() float32 {
-	return float32(clampD(m.playbackVelocity(1), -math.MaxFloat32, math.MaxFloat32))
+	return float32(scalar.Clamp(m.playbackVelocity(1), -math.MaxFloat32, math.MaxFloat32))
 }
 
 func (m *Motion) activeAt(t time.Duration) bool {
@@ -1537,7 +1539,7 @@ func (m *Motion) resetReverseEntry(prevIt time.Duration) bool {
 
 // Restore displayed values during a repeat delay without crossing event boundaries.
 func (m *Motion) restorePosition(at time.Duration) {
-	m.t = min(max(at, 0), m.TotalDuration())
+	m.t = scalar.Clamp(at, 0, m.TotalDuration())
 	m.itTime, m.iteration = m.iterationTime(m.t)
 	m.rendered, m.started = false, false
 
@@ -1730,7 +1732,7 @@ func (m *Motion) seekTime(at time.Duration, withinIteration bool) {
 	ensurePlaced(m)
 
 	m.anchorParent = parentTime(m)
-	m.anchorLocal = min(max(at, 0), m.TotalDuration())
+	m.anchorLocal = scalar.Clamp(at, 0, m.TotalDuration())
 
 	if m.fromEnd && !withinIteration && m.anchorLocal < reverseOrigin(m.dur) {
 		m.fromEnd = false

@@ -18,7 +18,6 @@ type Handlers struct {
 	Rename     func(Widget, int, string)         // EvRename
 	Activate   func(Widget, int)                 // EvActivate
 	Submit     func(Widget, float64, float64)    // EvSubmit
-	Browse     func(Widget)                      // EvBrowse
 	View       func(Widget)                      // EvView
 	Scroll     func(Widget, int, float64)        // EvScroll
 	Configure  func(Widget, int, int)            // EvConfigure
@@ -122,10 +121,6 @@ func mergeHandler(dst, src *Handlers) {
 }
 
 func mergeViewHandlers(dst, src *Handlers) {
-	if src.Browse != nil {
-		dst.Browse = src.Browse
-	}
-
 	if src.View != nil {
 		dst.View = src.View
 	}
@@ -311,10 +306,6 @@ func dispatch(h *Handlers, e Event) {
 
 func (h *Handlers) dispatchView(e Event) {
 	switch ev := e.(type) {
-	case BrowseEvent:
-		if h.Browse != nil {
-			h.Browse(ev.N.owner())
-		}
 	case ViewEvent:
 		if h.View != nil {
 			h.View(ev.N.owner())

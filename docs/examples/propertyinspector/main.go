@@ -10,8 +10,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/propertyinspector"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 )
 
@@ -27,7 +27,7 @@ func main() {
 		{Name: "Width", Values: []float64{4, 8}},
 		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
 	}
-	areas := label.New("", label.Opt{})
+	areas := text.New("", text.Opt{})
 	update := func(int) {
 		w, h := fields[0].Values, fields[1].Values
 		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
@@ -45,7 +45,7 @@ func animate() {
 	fields := []propertyinspector.Field{{Name: "Scale", Values: []float64{1}}}
 	keys := map[int]float64{10: 1, 50: 2}
 	frame := 10
-	status := label.New("", label.Opt{})
+	status := text.New("", text.Opt{})
 
 	var inspector *propertyinspector.PropertyInspector
 

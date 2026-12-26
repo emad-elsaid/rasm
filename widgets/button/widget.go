@@ -4,10 +4,13 @@
 package button
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -15,43 +18,70 @@ import (
 type Button struct {
 	rasm.Base
 	tooltip.Support
-	caption label.Label
+	caption text.Text
 	rasm.ImageData
-	rasm.LabelText
-	rasm.Caption
-	rasm.LeadingIcon
-	rasm.Relief
+	Emboss        bool
+	Label         string
+	Icon          icons.Icon
 	OnClick       func()
 	activeDefault bool
 	passEnter     bool
 }
 
 // New runs OnClick when released over the button.
-func New(text string, o Opt) *Button {
-	n := &Button{passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
+func New(title string, o Opt) *Button {
+	n := &Button{Icon: o.Icon, Emboss: !o.Flat, passEnter: o.PassEnter}
+	rasm.InitBase(n, &n.ImageData)
 
 	n.caption.InitCaption(&n.Base)
+	n.SetText(title)
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
-
-	if text != "" || o.Icon.IsZero() {
-		n.SetText(text)
-	}
-
-	if !o.Icon.IsZero() {
-		n.SetIcon(o.Icon)
-	}
-
-	if o.Flat {
-		n.SetEmboss(false)
-	}
 
 	if o.OnClick != nil {
 		rasm.On(n, rasm.Handlers{Click: o.OnClick})
 	}
 
 	return n
+}
+
+// Embossed reports whether the button draws a raised background.
+func (b *Button) Embossed() bool {
+	return b.Emboss
+}
+
+// SetEmboss toggles the raised background.
+func (b *Button) SetEmboss(on bool) {
+	b.UpdateStyle(&b.Emboss, on, false)
+}
+
+// DisplayText returns the button caption.
+func (b *Button) DisplayText() string {
+	return b.caption.Text
+}
+
+// SetText replaces the caption and requests layout.
+func (b *Button) SetText(s string) {
+	b.caption.SetText(s)
+}
+
+// SetIcon selects the leading icon.
+func (b *Button) SetIcon(icon icons.Icon) {
+	b.Icon = icon
+	b.Relayout()
+	b.Invalidate()
+}
+
+// LabelValue returns the accessible label separate from the caption.
+func (b *Button) LabelValue() string {
+	return b.Label
+}
+
+// SetLabel sets the accessible label without changing the displayed caption.
+func (b *Button) SetLabel(s string) {
+	b.Label = s
+	b.Relayout()
+	b.Invalidate()
 }
 
 // SetActiveDefault highlights the button as the default action.
@@ -107,8 +137,13 @@ func (b *Button) Arrange(rd *rasm.Renderer) {
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
-	b.caption.Present(rasm.NodeRect(b), b.Text, b.Icon, ink, rasm.AlignLeft)
+	b.caption.Present(rasm.NodeRect(b), b.caption.Text, b.Icon, ink, rasm.AlignLeft)
 	rasm.DrawTree(&b.caption, rd)
+}
+
+// DrawCaption paints the button's centered caption on a shared toolbar background.
+func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
+	b.caption.Paint(rd, rasm.NodeRect(b), b.caption.Text, ink, rasm.AlignCenter, 0)
 }
 
 // Draw paints the button with an image in preference to text.
@@ -122,17 +157,16 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Emboss {
-		rd.Control(&w).Button(r, st, b.Corners)
+		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	if rasm.NodeHasImage(b) { // Use the image even before its size is known.
-		b.caption.Clear()
 		rd.DrawNodeImage(&b.Base, r, rasm.AlphaOr(b, 1, 0.5))
 
-		return
+		r = image.Rectangle{}
 	}
 
-	b.caption.Present(r, b.Text, b.Icon, w.Text, rasm.AlignCenter)
+	b.caption.Present(r, b.caption.Text, b.Icon, w.Text, rasm.AlignCenter)
 }
 
 // WidgetInfo identifies a clickable button without a value.
@@ -146,7 +180,7 @@ func (b *Button) Measure(rd *rasm.Renderer) (float32, float32) {
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, b.Text, b.Icon)
+	return Measure(rd, b.caption.Text, b.Icon)
 }
 
 func (b *Button) click() {
@@ -163,8 +197,27 @@ func (b *Button) click() {
 func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (float32, float32) {
 	w := rd.LayoutUnit()
 	if s != "" {
-		w = max(label.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+		w = max(text.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()
+}
+
+// DrawBackground paints the button surface and omits idle flat buttons.
+func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int) {
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+
+	if state&rasm.STNoEmboss != 0 {
+		if state&(rasm.STHover|rasm.STSelect) == 0 {
+			return
+		}
+
+		p.Outline = [4]float32{}
+	}
+
+	if state&(rasm.STAlignDown|rasm.STNoEmboss) != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	rd.R.WidgetBase(&p)
 }

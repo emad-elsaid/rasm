@@ -7,7 +7,7 @@ covered, `rasm.On` installs a raw `rasm` handler.
 
 ```go
 count := 0
-label := label.New("0", label.Opt{})
+label := text.New("0", text.Opt{})
 
 button := button.New("+1", button.Opt{
 	OnClick: func() {
@@ -80,7 +80,7 @@ This example prints `12` and `Draft` without opening the window:
 amount := number.New("Amount", 10, number.Opt{
 	OnChange: func(value float64) { fmt.Println(value) },
 })
-title := text.New("Title", "", text.Opt{
+title := textfield.New("Title", "", textfield.Opt{
 	OnChange: func(value string) { fmt.Println(value) },
 })
 a := app.New()

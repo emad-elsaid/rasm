@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
-				label.New("Object properties", label.Opt{}),
+				text.New("Object properties", text.Opt{}),
 			),
 		},
 		{
@@ -33,7 +33,7 @@ func main() {
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
-				label.New("Modifier stack", label.Opt{}),
+				text.New("Modifier stack", text.Opt{}),
 			),
 		},
 		{
@@ -42,7 +42,7 @@ func main() {
 			Group: true,
 			Page: column.New(
 				column.Opt{},
-				label.New("Material settings", label.Opt{}),
+				text.New("Material settings", text.Opt{}),
 			),
 		},
 	}, sidetabs.Opt{})
@@ -58,7 +58,7 @@ func alternate() {
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
-				label.New("Object properties", label.Opt{}),
+				text.New("Object properties", text.Opt{}),
 			),
 		},
 		{
@@ -66,7 +66,7 @@ func alternate() {
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
-				label.New("Modifier stack", label.Opt{}),
+				text.New("Modifier stack", text.Opt{}),
 			),
 		},
 		{
@@ -75,7 +75,7 @@ func alternate() {
 			Group: true,
 			Page: column.New(
 				column.Opt{},
-				label.New("Material settings", label.Opt{}),
+				text.New("Material settings", text.Opt{}),
 			),
 		},
 	}, sidetabs.Opt{Current: 2})

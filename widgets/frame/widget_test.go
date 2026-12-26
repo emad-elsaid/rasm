@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-func geomNode(t *testing.T, reqw, reqh float32) *label.Label {
+func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 	t.Helper()
 
-	n := label.New("", label.Opt{})
+	n := text.New("", text.Opt{})
 	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
 
 	return n
@@ -83,7 +83,7 @@ func TestFrame_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 
 		f := New()
-		c := label.New("", label.Opt{})
+		c := text.New("", text.Opt{})
 		f.Add(c)
 		f.SetChildLayout(c, Item{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 
@@ -99,10 +99,11 @@ func TestFrameHeaderH(t *testing.T) {
 
 	f := New()
 
-	f.Text = "F"
+	f.SetText("F")
+
 	f.Padding = 5
 
-	c := label.New("", label.Opt{})
+	c := text.New("", text.Opt{})
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 	f.Add(c)
 	f.SetChildLayout(c, Item{Manager: GeomGrid})
@@ -118,6 +119,15 @@ func TestFrameHeaderH(t *testing.T) {
 
 	rasm.Arrange(f, 0, 0, 120, h, rd)
 	require.Equal(t, rasm.R(l, top, 20, 10), c.LayoutRect)
+
+	f.SetText("")
+
+	_, without := rasm.Natural(f, rd)
+	require.InDelta(t, 20, without, 0)
+	f.SetText("Scene")
+
+	_, restored := rasm.Natural(f, rd)
+	require.InDelta(t, h, restored, 0)
 }
 
 func TestFrame_SetGridWeight(t *testing.T) {
@@ -151,7 +161,7 @@ func TestFrame_Hit(t *testing.T) {
 	back := geomNode(t, 30, 30)
 
 	front := geomNode(t, 30, 30)
-	for _, child := range []*label.Label{back, front} {
+	for _, child := range []*text.Text{back, front} {
 		child.SetEvents(true)
 		f.Add(child)
 		f.SetChildLayout(child, Item{Manager: GeomPlace})

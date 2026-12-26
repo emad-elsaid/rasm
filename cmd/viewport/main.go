@@ -18,8 +18,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
@@ -78,7 +78,7 @@ func newDemo() (*app.Window, *demo) {
 		v.yaw, v.pitch, v.zoom = 0, 0, 1
 		v.view.Redraw()
 	}})
-	hint := label.New("Suzanne   /   Drag to orbit", label.Opt{})
+	hint := text.New("Suzanne   /   Drag to orbit", text.Opt{})
 
 	bar := row.New(row.Opt{Items: []flex.Item{flex.Portion(5)}}, hint, v.play, reset)
 

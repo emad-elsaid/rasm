@@ -42,7 +42,7 @@ source := graphnode.New("Scale", graphnode.Opt{
         OnChange: factor.Set,
     }),
 })
-label := label.New("Disconnected", label.Opt{})
+label := text.New("Disconnected", text.Opt{})
 display := graphnode.New("Result", graphnode.Opt{
     Location: [2]float64{220, 0},
     Inputs: []graphnode.Socket{

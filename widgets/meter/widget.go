@@ -6,6 +6,7 @@ package meter
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -13,7 +14,11 @@ import (
 type Meter struct {
 	rasm.Base
 	tooltip.Support
-	rasm.ValueRange
+	rasm.ChangeHook
+	Value                       float64
+	Vmin, Vmax                  float64
+	HasMin, HasMax              bool
+	NoUndo                      bool
 	low, high, optimum          float64
 	hasLow, hasHigh, hasOptimum bool
 }
@@ -21,7 +26,7 @@ type Meter struct {
 // New creates a progress bar with HTML's low/high/optimum gauge.
 func New(value float64, o Opt) *Meter {
 	n := &Meter{}
-	rasm.InitBase(n, &n.ValueRange)
+	rasm.InitBase(n)
 
 	n.Vmin, n.Vmax = 0, 1
 	n.HasMin, n.HasMax = true, true
@@ -48,9 +53,43 @@ func New(value float64, o Opt) *Meter {
 		n.SetOptimum(*o.Optimum)
 	}
 
-	n.SetValueInitial(value)
+	n.SetValueSilent(value)
 
 	return n
+}
+
+// ScalarValue returns the gauge value.
+func (w *Meter) ScalarValue() float64 {
+	return w.Value
+}
+
+// SetMin sets the lower bound of the gauge.
+func (w *Meter) SetMin(value float64) {
+	w.Stale()
+
+	w.Vmin, w.HasMin = value, true
+}
+
+// SetMax sets the upper bound of the gauge.
+func (w *Meter) SetMax(value float64) {
+	w.Stale()
+
+	w.Vmax, w.HasMax = value, true
+}
+
+// ClampValue applies the meter's active limits.
+func (w *Meter) ClampValue(value float64) float64 {
+	return scalar.ClampBounds(value, w.Vmin, w.Vmax, w.HasMin, w.HasMax)
+}
+
+// SetValueSilent clamps the gauge value without notifying listeners.
+func (w *Meter) SetValueSilent(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(value), false, w.NoUndo)
+}
+
+// SetValue notifies listeners only when the constrained value changes.
+func (w *Meter) SetValue(value float64) {
+	rasm.StoreScalar(&w.Base, &w.Value, w.ClampValue(value), true, w.NoUndo)
 }
 
 // SetBounds sets the low, high and optimum marks.
@@ -74,7 +113,7 @@ func (w *Meter) Low() float64 {
 		return w.Vmin
 	}
 
-	return scalar.ClampD(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	return scalar.Clamp(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 }
 
 // SetHigh sets the boundary of the high region.
@@ -92,7 +131,7 @@ func (w *Meter) High() float64 {
 		return hi
 	}
 
-	return scalar.ClampD(w.high, w.Low(), hi)
+	return scalar.Clamp(w.high, w.Low(), hi)
 }
 
 // SetOptimum sets the preferred value used to rank regions.
@@ -110,13 +149,13 @@ func (w *Meter) Optimum() float64 {
 		return (w.Vmin + hi) * 0.5
 	}
 
-	return scalar.ClampD(w.optimum, w.Vmin, hi)
+	return scalar.Clamp(w.optimum, w.Vmin, hi)
 }
 
 // meterRegion classifies the value as optimal (0), suboptimal (1) or least favorable (2).
 func meterRegion(w *Meter) int {
 	low, high, opt := w.Low(), w.High(), w.Optimum()
-	v := scalar.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	v := scalar.Clamp(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 
 	if opt < low { // the low region is optimal
 		if v <= low {
@@ -163,10 +202,10 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 	f := float32(0)
 
 	if span > 0 {
-		f = float32(scalar.ClampD((w.Value-w.Vmin)/span, 0, 1))
+		f = float32(scalar.Clamp((w.Value-w.Vmin)/span, 0, 1))
 	}
 
-	rd.Control(&col).Progress(r, w.Corners, f)
+	progress.DrawBar(rd, &col, r, w.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {

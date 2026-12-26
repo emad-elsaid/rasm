@@ -4,6 +4,8 @@
 package sidetabs
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -18,13 +20,13 @@ import (
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
+	rasm.Base
+	tabs.Strip
+	Scroll      int
+	ItemIcons   []icons.Icon
 	Groups      []string
 	buttons     []*rasm.Base
 	buttonItems []flex.Item
-	rasm.VerticalScroll
-	rasm.Base
-	tabs.Strip
-	rasm.IconItems
 }
 
 // SideTab defines one page; an empty Group starts a new tab group.
@@ -39,8 +41,8 @@ type SideTab struct {
 func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
 
-	w.Init(func(i int) { sideReveal(w, i) })
-	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.IconItems)
+	rasm.InitBase(w)
+	w.Init(&w.Base, func(i int) { sideReveal(w, i) })
 	o.Apply(w)
 
 	items := make([]string, len(pages))
@@ -89,6 +91,39 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	return w
 }
 
+// SetScroll sets the vertical strip offset in pixels.
+func (s *Sidetabs) SetScroll(px int) {
+	s.Scroll = px
+	s.Relayout()
+	s.Invalidate()
+}
+
+// ScrollPos returns the vertical strip offset in pixels.
+func (s *Sidetabs) ScrollPos() int {
+	return s.Scroll
+}
+
+// SetIcons copies the icons in page order.
+func (s *Sidetabs) SetIcons(items []icons.Icon) {
+	s.ItemIcons = slices.Clone(items)
+	s.Relayout()
+	s.Invalidate()
+}
+
+// ItemIcon returns the page icon or the zero icon for an invalid index.
+func (s *Sidetabs) ItemIcon(i int) icons.Icon {
+	if i < 0 || i >= len(s.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return s.ItemIcons[i]
+}
+
+// ItemIconAt returns the icon at the given page index.
+func (s *Sidetabs) ItemIconAt(i int) icons.Icon {
+	return s.ItemIcon(i)
+}
+
 // SetGroups assigns a group label to each page.
 func (s *Sidetabs) SetGroups(groups []string) {
 	s.Stale()
@@ -104,7 +139,6 @@ func (*Sidetabs) WidgetInfo() rasm.Metadata {
 		Name:     "sidetabs",
 		A11yRole: rasm.RoleTabList,
 		Flags:    rasm.ClsInteractive,
-		Caps:     rasm.CapCurrent,
 	}
 }
 

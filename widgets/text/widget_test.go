@@ -3,428 +3,541 @@
 package text
 
 import (
+	"fmt"
+	"image"
 	"strings"
+	"sync"
 	"testing"
-	"time"
-
-	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
-func TestText_WidgetInfo(t *testing.T) {
-	text := New("", "", Opt{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, text.Meta.Flags)
-	require.Equal(t, input.CursorText, text.Meta.Cursor)
-	require.True(t, func() bool {
-		_, ok := text.Widget.(rasm.Editor)
+func TestText_SetText(t *testing.T) {
+	w := New("hello", Opt{})
+	ctx := rasm.NewContext(w)
 
-		return ok
-	}())
-	require.True(t, func() bool {
-		_, ok := text.Widget.(rasm.TextParser)
+	defer ctx.Free()
 
-		return ok
-	}())
+	ctx.LayoutDirty = false
+
+	w.SetText("hello")
+	require.Equal(t, "hello", w.DisplayText())
+	require.Empty(t, ctx.Dirty)
+	require.True(t, ctx.LayoutDirty)
 }
 
-func TestLine_Measure(t *testing.T) {
+func TestText_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	n := New("", "", Opt{})
-	w, h := n.Measure(rd)
-	require.InDelta(t, 7*rd.Unit(), w, 0)
-	require.InDelta(t, rd.Unit(), h, 0)
+	t.Run("Unpadded", func(t *testing.T) {
+		w := New("Save", Opt{})
+		width, height := rasm.Natural(w, rd)
+		require.InDelta(t, rd.TextWidth("Save", false), width, 0)
+		require.InDelta(t, rd.LineHeight(), height, 0)
+
+		w.SetText("Save the current document")
+		require.Greater(t, rasm.NaturalW(w, rd), width)
+	})
+
+	t.Run("Font scale applies once", func(t *testing.T) {
+		w := New("One\nTwo", Opt{})
+		w.SetFontScale(2)
+
+		_, height := rasm.Natural(w, rd)
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, 2*scaled.LineHeight(), height, 0)
+	})
+
+	t.Run("Explicit lines", func(t *testing.T) {
+		w := New("i\nWidest\n", Opt{Bold: true})
+
+		w.Inset = 3.5
+
+		width, height := rasm.Natural(w, rd)
+		require.InDelta(t, w.Inset+rd.TextWidth("Widest", true), width, 0)
+		require.InDelta(t, 3*rd.LineHeight(), height, 0)
+
+		w.SetIcon(icons.Checkmark())
+		require.InDelta(t, width+16*rd.Scale(), rasm.NaturalW(w, rd), 0)
+	})
+
+	for _, bold := range []bool{false, true} {
+		t.Run(fmt.Sprintf("Wrap/bold=%v", bold), func(t *testing.T) {
+			w := New("Word wrap", Opt{Wrap: true, Bold: bold})
+
+			w.Inset = 5
+
+			full, height := rasm.Natural(w, rd)
+			require.InDelta(t, rd.LineHeight(), height, 0)
+
+			rasm.Arrange(w, 0, 0, rd.TextWidth("Word ", bold)+w.Inset, height, rd)
+
+			width, wrapped := rasm.Natural(w, rd)
+			require.InDelta(t, full, width, 0)
+			require.InDelta(t, 2*height, wrapped, 0)
+
+			rasm.Arrange(w, 0, 0, full, wrapped, rd)
+
+			_, expanded := rasm.Natural(w, rd)
+			require.InDelta(t, height, expanded, 0)
+		})
+	}
 }
 
-func TestNew(t *testing.T) {
-	n := New("", "", Opt{})
+func TestText_Draw(t *testing.T) {
+	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := New("Delete the file", Opt{Wrap: true})
+		rasm.Arrange(w, 0, 0, 35, 100, rd)
 
-	n.Text = "old"
+		_, h := rasm.Natural(w, rd)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
 
-	s, ok := n.ToText()
-	require.True(t, ok)
-	require.Equal(t, "old", s)
-	require.True(t, n.FromText("new"))
-	require.Equal(t, "new", n.Text)
-	n.Reset()
-	require.Empty(t, n.Text)
-}
+	t.Run("wrapping follows the attached metric source after configure", func(t *testing.T) {
+		w := New(strings.Repeat("i", 30), Opt{Wrap: true, Bold: true})
+		ctx := rasm.NewContext(column.New(column.Opt{}, w))
 
-func TestLine_Key(t *testing.T) {
-	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		defer ctx.Free()
 
-		n.Text = "abc"
-		ctx.LayoutDirty = true
-		ctx.Layout()
+		ctx.RD.Shadow = 0
+		ctx.Configure(100, 240)
 
-		submits := 0
+		initial := w.H
+		r := gpu.NewRaster(100, 240)
 
-		n.SetEvents(true)
+		for _, advance := range []int{20, 10} {
+			var drawn string
 
-		ctx.Tap = func(e rasm.Event) {
-			if e.EventKind() == rasm.BuiltinKind(rasm.EvSubmit) {
-				submits++
+			r.AttachSink(&gpu.FuncSink{
+				MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+					return float32(len(s) * advance), true
+				},
+				TextFunc: func(_, _ float32, s string, _ float32, _ [4]float32) { drawn += s },
+			})
+
+			_, err := ctx.Render(r, 100, 240, true)
+			require.NoError(t, err)
+			require.Equal(t, w.Text, drawn)
+			require.Equal(t, 30*advance/100*int(ctx.RD.LineHeight()), w.H)
+		}
+
+		r.AttachSink(nil)
+
+		_, err := ctx.Render(r, 100, 240, true)
+		require.NoError(t, err)
+		require.Equal(t, initial, w.H)
+	})
+
+	t.Run("backend advances differ at equal paragraph width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.Shadow = 0
+
+		w := New("iiiiWWWW", Opt{Wrap: true})
+		width := rd.TextWidth(w.Text, false)
+
+		var lines []string
+
+		r := gpu.NewRaster(200, 100)
+		r.AttachSink(&gpu.FuncSink{
+			MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+				return float32(len(s)) * width / 8, true
+			},
+			TextFunc: func(_, _ float32, s string, _ float32, _ [4]float32) {
+				lines = append(lines, s)
+			},
+		})
+
+		rd.BeginFrame(r, 200, 100)
+		rasm.Arrange(w, 0, 0, width/2, 100, rd)
+		w.Draw(rd)
+		require.Equal(t, []string{"iiii", "WWWW"}, lines)
+
+		rd.EndFrame()
+
+		_, h := rasm.Natural(w, rd)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
+
+	t.Run("embedded lines use a filtered shadow", func(t *testing.T) {
+		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		ctx.SetTextShadow(true)
+		ctx.SetTextShadowStyle(3)
+
+		var images []*gpu.Pixmap
+
+		r := gpu.NewRaster(90, 200)
+		r.AttachSink(
+			&gpu.FuncSink{ImageFunc: func(_, _, _, _ float32, img *gpu.Pixmap, _ *[4]float32, _ float32, _ int) {
+				images = append(images, img)
+			}},
+		)
+
+		_, err := ctx.Render(r, 90, 200, true)
+		require.NoError(t, err)
+		require.NotEmpty(t, images)
+		require.Zero(t, len(images)%2)
+
+		for i := 0; i < len(images); i += 2 {
+			shadow, ink := images[i], images[i+1]
+			require.Equal(t, ink.W+2, shadow.W)
+			require.Equal(t, ink.H+2, shadow.H)
+		}
+	})
+
+	t.Run("underline follows paragraph embedding across wraps", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.Shadow = 0
+
+		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+
+		w.Underline = strings.Index(w.Text, "three")
+		w.UnderlineEnd = w.Underline + 1
+
+		var marks []float32
+
+		r := gpu.NewRaster(90, 200)
+		r.AttachSink(&gpu.FuncSink{TextFunc: func(x, _ float32, s string, _ float32, _ [4]float32) {
+			if s == "_" {
+				marks = append(marks, x)
+			}
+		}})
+		rd.BeginFrame(r, 90, 200)
+		rasm.Arrange(w, 0, 0, 90, 200, rd)
+		w.Draw(rd)
+
+		line := rd.TextLayout(w.Text, false).Line(w.Underline, strings.Index(w.Text, "six"))
+		require.True(t, line.Contextual())
+		require.Len(t, marks, 1)
+
+		for left, right := range line.Selection(0, 1) {
+			require.InDelta(t, (left+right)/2, marks[0]+rd.TextWidth("_", false)/2, 0.5)
+		}
+	})
+
+	t.Run("Fractional inset fits at natural width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := New("Save document", Opt{})
+
+		w.Inset = 3.1
+
+		width, height := rasm.Natural(w, rd)
+		rasm.Arrange(w, 500, 0, width, height, rd)
+
+		frame := coretest.Frame(rd, w.X+w.W, w.H)
+		w.Draw(rd)
+
+		want := coretest.Frame(rd, w.X+w.W, w.H)
+		rasm.DrawTextAt(rd, 500+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), w.Text, rd.Theme.Text, false)
+		require.Equal(t, want.Pixels(), frame.Pixels())
+	})
+
+	t.Run("Clipped", func(t *testing.T) {
+		w := New("abcdefghijklmno", Opt{})
+		s := coretest.New(w, 300, 100)
+
+		defer s.Close()
+
+		rasm.Arrange(w, 0, 0, 29, 100, s.Ctx.RD)
+
+		frame := s.Frame()
+
+		require.Equal(t, 29, w.W)
+
+		for i, pixel := range frame.Pixels() {
+			if pixel != frame.Pixels()[0] {
+				require.Less(t, i%300, w.W)
+			}
+		}
+	})
+
+	t.Run("No implicit inset", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := New("Save", Opt{})
+		rasm.Arrange(w, 0, 0, 80, 24, rd)
+
+		frame := coretest.Frame(rd, 80, 24)
+		w.Draw(rd)
+
+		want := coretest.Frame(rd, 80, 24)
+		rasm.DrawTextAt(rd, 0, rd.TextBaseline(rasm.NodeRect(w)), "Save", rd.Theme.Text, false)
+		require.Equal(t, want.Pixels(), frame.Pixels())
+	})
+
+	t.Run("Styled paragraphs", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.TextDirection = gpu.FontLTR
+
+		w := New("First\nNext", Opt{Wrap: true, Align: rasm.AlignStart})
+
+		w.Direction = gpu.FontRTL
+		w.ParagraphStyle = func(rd *rasm.Renderer, index int) ([4]uint8, float32) {
+			if index == 0 {
+				return [4]uint8{255, 0, 0, 255}, 0
+			}
+
+			return [4]uint8{0, 255, 0, 255}, rd.LineHeight()
+		}
+
+		_, height := w.Measure(rd)
+		require.InDelta(t, 3*rd.LineHeight(), height, 0)
+		require.Equal(t, gpu.FontLTR, rd.TextDirection)
+
+		rasm.Arrange(w, 0, 0, 200, height, rd)
+
+		frame := coretest.Frame(rd, 200, int(height))
+		w.Draw(rd)
+		require.Equal(t, gpu.FontLTR, rd.TextDirection)
+
+		var ink [3]uint32
+
+		for i, pixel := range frame.Pixels() {
+			if pixel&0xffffff != 0 {
+				require.Greater(t, i%200, 100)
+
+				ink[i/200/int(rd.LineHeight())] |= pixel & 0xffffff
 			}
 		}
 
-		require.Equal(t, 1, ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0))
-		require.Same(t, n.BaseWidget(), ctx.Focus)
-		require.NotNil(t, n.Edit)
-		require.Equal(t, "abc", n.Edit.Text)
-
-		require.Equal(t, 1, ctx.Key("d", "d", 0))
-		require.Equal(t, "abcd", n.Edit.Text)
-		require.Equal(t, "abc", n.Text, "a plain field applies text on confirm")
-
-		require.Equal(t, 1, ctx.Key("", "Return", 0))
-		require.Nil(t, ctx.Focus)
-		require.Nil(t, n.Edit)
-		require.Equal(t, "abcd", n.Text)
-		require.Equal(t, 1, submits)
-
-		// activate selects the whole value
-		n.Activate()
-		require.Same(t, n.BaseWidget(), ctx.Focus)
-		require.Equal(t, 0, n.Edit.Anchor)
-		require.Equal(t, 4, n.Edit.Caret)
+		require.Positive(t, ink[0]&0xff0000)
+		require.Zero(t, ink[1])
+		require.Positive(t, ink[2]&0xff00)
 	})
 
-	t.Run("TextEscapeCancels", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
-
-		n.Text = "keep"
-		ctx.LayoutDirty = true
-		ctx.Layout()
-
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		ctx.Key("x", "x", 0)
-		require.Equal(t, "keepx", n.Edit.Text)
-		require.Equal(t, 1, ctx.Key("", "Escape", 0))
-		require.Nil(t, ctx.Focus)
-		require.Nil(t, n.Edit)
-		require.Equal(t, "keep", n.Text, "cancel discards the edit")
-	})
-
-	t.Run("TextCtrlACV", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
-
-		n.Text = "abc"
-		ctx.LayoutDirty = true
-		ctx.Layout()
-
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		ctx.Key("", "a", input.Ctrl)
-		require.Equal(t, 0, n.Edit.Anchor)
-		require.Equal(t, 3, n.Edit.Caret)
-		ctx.Key("", "c", input.Ctrl)
-		require.Equal(t, "abc", ctx.Clipboard.Get())
-
-		ctx.Key("", "End", 0)
-		ctx.Key("", "v", input.Ctrl)
-		require.Equal(t, "abcabc", n.Edit.Text)
-		ctx.Key("", "Return", 0)
-		require.Equal(t, "abcabc", n.Text)
-	})
-
-	t.Run("TextTabWalksFields", func(t *testing.T) {
-		ctx, root, a := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
-
-		a.Text = "one"
-
-		b := New("", "", Opt{})
-
-		b.Text = "two"
-		root.Add(b)
-
-		ctx.LayoutDirty = true
-		ctx.Layout()
-
-		ctx.Press(a.X+a.W/2, a.Y+a.H/2, 0)
-		require.Same(t, a.BaseWidget(), ctx.Focus)
-		ctx.Key("", "Tab", 0)
-		require.Nil(t, a.Edit)
-		require.Equal(t, "one", a.Text)
-		require.Same(t, b.BaseWidget(), ctx.Focus)
-		require.NotNil(t, b.Edit)
-		require.Equal(t, "two", b.Edit.Text)
-	})
-
-	t.Run("TextFieldWalkWraps", func(t *testing.T) {
-		a := New("", "", Opt{})
-		b := New("", "", Opt{})
-		root := column.New(column.Opt{}).BaseWidget()
-		root.Add(a)
-		root.Add(b)
-
-		ctx := rasm.NewContext(root)
-
-		ctx.WinW, ctx.WinH = 200, 100
-		root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-
-		ctx.Layout()
-		a.BeginEdit(a, "a", false)
-		rasm.EditNext(a, 1)
-		require.Same(t, b.BaseWidget(), ctx.Focus)
-		// Tab from the last field wraps to the first
-		rasm.EditNext(b, 1)
-		require.Same(t, a.BaseWidget(), ctx.Focus)
-		// Shift+Tab from the first wraps to the last
-		rasm.EditNext(a, -1)
-		require.Same(t, b.BaseWidget(), ctx.Focus)
-	})
-}
-
-func TestEditing_BeginEdit(t *testing.T) {
-	a, b := New("", "one", Opt{}), New("", "two", Opt{})
-	ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
-	a.Activate()
-	a.Key(&input.Event{Text: "changed"})
-	b.Activate()
-	require.Same(t, &b.Base, ctx.Focus)
-	require.Equal(t, "changed", a.Text)
-	require.Nil(t, a.Edit)
-}
-
-func TestEditing_HandleKey(t *testing.T) {
-	w := New("", "aé", Opt{})
-	ctx := rasm.NewContext(w)
-	w.BeginEdit(w, w.Text, false)
-
-	ctx.RD = nil
-	w.HandleKey(ctx, &input.Event{Keysym: "Left"})
-	require.Equal(t, 1, w.Edit.Caret)
-}
-
-func TestLine_Drag(t *testing.T) {
-	rd := rasm.NewRenderer()
-
-	t.Run("drag both handles below the field", func(t *testing.T) {
-		field := New("", "one two three", Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)
-
-		defer s.Close()
-
-		s.Frame()
-
-		x := func(prefix string) float32 {
-			return float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
-		}
-		y := float32(field.Y + field.H/2)
-		s.Touch(1, input.TouchDown, x("one t"), y, 0)
-		s.Advance(600 * time.Millisecond)
-		s.Touch(1, input.TouchUp, x("one t"), y, 0)
-		s.Frame()
-		require.Equal(t, 4, field.Edit.Anchor)
-		require.Equal(t, 7, field.Edit.Caret)
-
-		y = float32(field.Y + field.H + 10)
-		for _, drag := range [][2]string{{"one ", "o"}, {"one two", "one two th"}} {
-			s.Touch(1, input.TouchDown, x(drag[0]), y, 0)
-			s.Touch(1, input.TouchMove, x(drag[1]), y, 0)
-			s.Touch(1, input.TouchUp, x(drag[1]), y, 0)
-			s.Frame()
-			require.Same(t, &field.Base, s.Ctx.Focus)
-		}
-
-		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "X"})
-		s.Frame()
-		require.Equal(t, "oXree", field.Text)
-	})
-
-	t.Run("hold selects a word and typing replaces it", func(t *testing.T) {
-		field := New("", "one two", Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
-
-		defer s.Close()
-
-		s.Frame()
-
-		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
-		y := float32(field.Y + field.H/2)
-
-		s.Touch(1, input.TouchDown, x, y, 0)
-		s.Touch(1, input.TouchMove, x+4, y, 0)
-		s.Advance(600 * time.Millisecond)
-		s.Touch(1, input.TouchUp, x, y, 0)
-		s.Frame()
-		require.NotNil(t, field.Edit)
-		require.Equal(t, 0, field.Edit.Anchor)
-		require.Equal(t, 3, field.Edit.Caret)
-
-		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "new"})
-		s.Frame()
-		require.Equal(t, "new two", field.Text)
-	})
-
-	t.Run("drag cancels the hold and keeps the selected range", func(t *testing.T) {
-		field := New("", "one two", Opt{})
-		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
-
-		defer s.Close()
-
-		s.Frame()
-
-		x := float32(field.X + s.Ctx.RD.Pad())
-		y := float32(field.Y + field.H/2)
-		end := x + s.Ctx.RD.TextWidth("one tw", false)
-
-		s.Touch(1, input.TouchDown, x, y, 0)
-		s.Touch(1, input.TouchMove, end, y, 0)
-		s.Advance(600 * time.Millisecond)
-		s.Touch(1, input.TouchUp, end, y, 0)
-		s.Frame()
-		require.NotNil(t, field.Edit)
-		require.Equal(t, 0, field.Edit.Anchor)
-		require.Equal(t, 6, field.Edit.Caret)
-	})
-
-	_, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
-
-	n.Edit = text.NewEditor("one two", false)
-
-	// a double-click selects the word under the pointer
-	require.Equal(t, 1, n.Dbl(&input.Event{Lx: rd.Pad() + 2}))
-	require.Equal(t, 0, n.Edit.Anchor)
-	require.Equal(t, 3, n.Edit.Caret)
-
-	// the drag extends the selection
-	px := int(rd.TextWidth("one t", false))
-	require.Equal(t, 1, n.Drag(&input.Event{Lx: rd.Pad() + px}))
-	require.Greater(t, n.Edit.Caret, 3)
-}
-
-func TestLine_Draw(t *testing.T) {
-	rd := rasm.NewRenderer()
-
-	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
-		ctx, root, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
-
-		n.Text = "Hi"
-		ctx.LayoutDirty = true
-		ctx.Layout()
-		coretest.Draw(rd, root)
-		require.Equal(t, uint32(0x001D1D1D), coretest.Pixel(rd.R, n.X+n.W-5, n.Y+n.H/2))
-
-		// an empty focused field puts the solid caret at the left text edge
-		n.Text = ""
-		ctx.LayoutDirty = true
-		ctx.Layout()
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		coretest.Draw(rd, root)
-		require.Equal(
-			t,
-			uint32(0x0071A8FF),
-			coretest.Pixel(rd.R, n.X+rd.Pad(), n.Y+n.H/2),
-		)
-	})
-
-	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
-		color := [4]uint8{230, 230, 230, 255}
-		rect := rasm.Pixels(10, 10, 100, 20)
-		r := coretest.Frame(rd, 120, 40)
-		te := text.NewEditor("abc", false)
-		te.Key(nil, nil, "", "a", input.Ctrl)
-		DrawEdit(te, rd, &rect, color)
-
-		p := coretest.Pixel(r, 20, 14)
-		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
-
-		r = coretest.Frame(rd, 120, 40)
-		te = text.NewEditor("abc", false)
-		te.Mask = '*'
-		DrawEdit(te, rd, &rect, color)
-
-		masked := append([]uint32(nil), r.Pixels()...)
-
-		r = coretest.Frame(rd, 120, 40)
-		te = text.NewEditor("abc", false)
-		DrawEdit(te, rd, &rect, color)
-		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
-	})
-
-	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
-		coretest.Frame(rd, 120, 40)
-
-		rect := rasm.Pixels(10, 10, 60, 20)
-		te := text.NewEditor(strings.Repeat("x", 100), false)
-		DrawEdit(te, rd, &rect, [4]uint8{230, 230, 230, 255})
-		require.Greater(t, te.Scroll, float32(0))
-	})
-
-	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
-		r := coretest.Frame(rd, 120, 24)
-		n := New("", "", Opt{})
-
-		n.Placeholder = "Search"
-		n.X, n.Y, n.W, n.H = 0, 0, 100, 20
+	t.Run("Icon only", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		r := coretest.Frame(rd, 40, 20)
+		n := New("", Opt{Icon: icons.Checkmark()})
+		rasm.Arrange(n, 0, 0, 40, 20, rd)
 		n.Draw(rd)
 
-		ph := 0
-
-		for y := range 20 {
-			for x := range 100 {
-				if coretest.Pixel(r, x, y)&0xFF > 40 {
-					ph++
-				}
-			}
-		}
-
-		require.Positive(t, ph, "the placeholder draws")
-
-		m := New("", "", Opt{})
-
-		m.Edit = text.NewEditor("secret", false)
-		m.Mask = '*'
-		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
-
-		rm := coretest.Frame(rd, 120, 24)
-
-		m.Draw(rd)
-
-		stars := 0
-
-		for x := range 100 {
-			if coretest.Pixel(rm, x, 10)&0xFF > 40 {
-				stars++
-			}
-		}
-
-		require.Positive(t, stars, "the mask draws")
+		require.Positive(t, painted(r))
 	})
 }
 
-func TestDrawEdit(t *testing.T) {
-	t.Run("Arabic composition", func(t *testing.T) {
-		rd := rasm.NewRenderer()
-		coretest.Frame(rd, 240, 32)
+func TestText_PaintRotated(t *testing.T) {
+	t.Run("CrossWindow", func(t *testing.T) {
+		var owner rasm.Caches
 
-		te := text.NewEditor("سلام", false)
+		defer owner.Close()
 
-		te.Ime.Text = "ي"
-		te.Ime.Cursor = len(te.Ime.Text)
+		var first *rotEntry
 
-		rect := rasm.Pixels(0, 0, 240, 32)
-		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
-		require.Equal(t, rd.Pad(), te.Ime.CaretX)
+		for range 2 {
+			n := New("", Opt{})
+			ctx := rasm.NewContextWithResources(n, nil, &owner)
+			coretest.Frame(ctx.RD, 120, 200)
+			n.PaintRotated(ctx.RD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+
+			entries := *rasm.Cache[rotationCache](ctx)
+			require.Len(t, entries, 1)
+
+			for _, entry := range entries {
+				if first == nil {
+					first = entry
+				}
+
+				require.Same(t, first, entry)
+			}
+
+			ctx.Free()
+		}
 	})
 
-	r := gpu.NewRaster(80, 24)
-	te := text.NewEditor("", false)
-	rect := rasm.Pixels(0, 0, 80, 24)
 	rd := rasm.NewRenderer()
-	rd.BeginFrame(r, 80, 24)
-	DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
+	r := coretest.Frame(rd, 120, 200)
+	// a bare draw of the rotated text helper: some white ink lands
+	New("", Opt{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 
-	cur := colors.RGBA(rasm.DefaultTheme().Cursor)
-	x := rect.Min.X + rasm.Pad()
-	px := r.Pixels()[x+rect.Dy()/2*r.Width()]
-	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
+	var lit int
+
+	for _, px := range r.Pixels() {
+		if px != 0 {
+			lit++
+		}
+	}
+
+	require.Positive(t, lit)
+
+	var (
+		wg   sync.WaitGroup
+		bars [8]*Text
+	)
+
+	for g := range bars {
+		bars[g] = New("", Opt{})
+
+		ctx := rasm.NewContext(bars[g])
+		t.Cleanup(ctx.Free)
+
+		wg.Go(func() {
+			r := gpu.NewRaster(120, 200)
+			rd := ctx.RD
+			rd.BeginFrame(r, r.Width(), r.Height())
+			rd.ClipReset(120, 200)
+
+			for i := range 150 {
+				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
+			}
+		})
+	}
+
+	wg.Wait()
+
+	for g, bar := range bars {
+		cache := *rasm.Cache[rotationCache](bar.Ctx())
+		require.NotEmpty(t, cache)
+		require.LessOrEqual(t, len(cache), 64)
+
+		for key := range cache {
+			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
+		}
+	}
+}
+
+func labelFrame(r *gpu.Raster) *rasm.Renderer {
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+
+	return rd
+}
+
+func TestText_DrawIcon(t *testing.T) {
+	r := gpu.NewRaster(120, 20)
+	rect := image.Rect(0, 0, 120, 20)
+	require.InDelta(t, float64(IconCX(rect, "")), float64(rect.Min.X)+60, 1e-6)
+	require.Less(t, IconCX(rect, "label"), IconCX(rect, ""))
+
+	var line Text
+
+	line.Present(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
+	line.DrawIcon(labelFrame(r), rect, line.ink, true)
+
+	var icon, label int
+
+	for i, p := range r.Pixels() {
+		if p&0x00FFFFFF == 0 {
+			continue
+		}
+
+		if i%120 < 20 {
+			icon++
+		} else {
+			label++
+		}
+	}
+
+	require.Positive(t, icon, "centered labels keep their icon at the left edge")
+	require.Positive(t, label)
+}
+
+func painted(r *gpu.Raster) int {
+	n := 0
+
+	for _, p := range r.Pixels() {
+		if p&0x00FFFFFF != 0 {
+			n++
+		}
+	}
+
+	return n
+}
+
+func TestText_UnderlineText(t *testing.T) {
+	col := [4]uint8{255, 255, 255, 255}
+	r := gpu.NewRaster(80, 24)
+	rd := labelFrame(r)
+
+	line := New("File", Opt{})
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+
+	plain := painted(r)
+
+	line.UnderlineEnd = 1
+
+	ru := gpu.NewRaster(80, 24)
+	rd.BeginFrame(ru, ru.Width(), ru.Height())
+
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+	require.Greater(t, painted(ru), plain, "the menu key underline paints")
+}
+
+func TestText_DrawPadded(t *testing.T) {
+	t.Run("Logical alignment", func(t *testing.T) {
+		r := gpu.NewRaster(200, 40)
+		rd := labelFrame(r)
+
+		for _, tc := range []struct {
+			s     string
+			align int
+			right bool
+		}{
+			{"abc", rasm.AlignStart, false},
+			{"abc", rasm.AlignEnd, true},
+			{"سلام", rasm.AlignStart, true},
+			{"سلام", rasm.AlignEnd, false},
+		} {
+			r.Clear(0, 0, 200, 40)
+
+			caption := New(tc.s, Opt{Align: tc.align})
+			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, rd.Pad())
+
+			count := 0
+
+			for i, p := range r.Pixels() {
+				if p != 0 {
+					require.Equal(t, tc.right, i%200 >= 100)
+
+					count++
+				}
+			}
+
+			require.Positive(t, count)
+		}
+	})
+
+	t.Run("WideMultiline", func(t *testing.T) {
+		rd := labelFrame(gpu.NewRaster(8192, 60))
+
+		line := strings.Repeat("i", 510) + "éXYZ"
+		caption := New(line+"\ni", Opt{})
+		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, rd.Pad())
+		require.InDelta(t, rd.TextWidth(line, false), got, 0)
+	})
+
+	t.Run("TextInEllipsizes", func(t *testing.T) {
+		r := gpu.NewRaster(200, 24)
+		rd := labelFrame(r)
+
+		// wide text in a narrow rect: drawn, and narrower than the full text
+		full := "the quick brown fox jumps over the lazy dog"
+		rect := rasm.Pixels(0, 0, 80, 24)
+		caption := New(full, Opt{})
+		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, rd.Pad())
+		require.Less(t, drawn, rd.TextWidth(full, false))
+		require.Greater(t, drawn, float32(10))
+	})
+
+	t.Run("EllipsisAlwaysDraws", func(t *testing.T) {
+		r := gpu.NewRaster(40, 20)
+		rd := labelFrame(r)
+
+		caption := New("some long text", Opt{})
+		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, rd.Pad())
+		require.Greater(t, w, float32(0)) // at least the ellipsis
+	})
 }

@@ -15,16 +15,16 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/normal"
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func section(title string, child rasm.Widget) *column.Column {
 	return column.New(column.Opt{Spacing: new(4)},
-		label.New(title, label.Opt{}), child)
+		text.New(title, text.Opt{}), child)
 }
 
 func histogramBins() []float64 {

@@ -11,6 +11,46 @@ import (
 )
 
 func TestRaster_DrawTextRun(t *testing.T) {
+	t.Run("contextual LCD coverage", func(t *testing.T) {
+		fonts := NewTextResources()
+		run := fonts.LayoutFragment("", FontRTL|int(TextLCD), 28, "ببب", 2, 4).Drawable()
+		require.True(t, run.Contextual())
+		require.NotEmpty(t, run.LCDMask())
+
+		ink := [4]float32{1, 1, 1, 1}
+		want := NewRaster(64, 48)
+		want.drawTextRunKeep(10, 32, run, ink, false)
+
+		r := NewRaster(64, 48)
+		r.DrawTextRun(10, 32, run, ink)
+		require.Equal(t, want.Pixels(), r.Pixels())
+
+		commands := NewCommandBuffer()
+		r.AttachSink(commands)
+		r.DrawTextRun(10, 32, run, ink)
+
+		target := NewRaster(64, 48)
+		require.NoError(t, commands.Replay(NewSoftwareBackend(target)))
+		require.Equal(t, want.Pixels(), target.Pixels())
+
+		commands.Reset()
+		r.SetClip(-5, -5, 1, 1)
+		r.DrawTextRun(10, 32, run, ink)
+
+		clipped := NewRaster(64, 48)
+		require.NoError(t, commands.Replay(NewSoftwareBackend(clipped)))
+		require.Equal(t, NewRaster(64, 48).Pixels(), clipped.Pixels())
+
+		triangles := 0
+
+		r.SetClip(0, 0, 64, 48)
+		r.AttachSink(&FuncSink{TrianglesFunc: func(coords [][2]float32, _ [][4]float32) {
+			triangles += len(coords) / 3
+		}})
+		r.DrawTextRun(10, 32, run, ink)
+		require.Positive(t, triangles)
+	})
+
 	t.Run("immutable contextual images", func(t *testing.T) {
 		fonts := NewTextResources()
 		run := fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4)

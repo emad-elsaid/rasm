@@ -8,7 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 )
 
@@ -30,7 +30,7 @@ func main() {
 		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, Color: blue},
 		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
 	}
-	detail := label.New("Select a request to inspect its timing", label.Opt{Muted: true})
+	detail := text.New("Select a request to inspect its timing", text.Opt{Muted: true})
 	chart := timeline.New(timeline.Opt{
 		Rows:   5,
 		Format: func(ms float64) string { return fmt.Sprintf("%.0f ms", ms) },
@@ -44,12 +44,12 @@ func main() {
 	chart.SetView(0, 600)
 	chart.SetEvents(requests)
 	// #endregion timeline
-	example.Show("timeline", 633, 212, label.New("Network requests", label.Opt{Bold: true}), chart, detail)
+	example.Show("timeline", 633, 212, text.New("Network requests", text.Opt{Bold: true}), chart, detail)
 }
 
 func animation() {
 	// #region timeline-alternate
-	frame := label.New("Frame 48", label.Opt{Muted: true})
+	frame := text.New("Frame 48", text.Opt{Muted: true})
 	track := timeline.New(timeline.Opt{
 		Rows: 4, Step: 1,
 		Format: func(f float64) string { return fmt.Sprintf("%.0f f", f) },
@@ -76,5 +76,5 @@ func animation() {
 	})
 	track.SetCursor(48)
 	// #endregion timeline-alternate
-	example.Show("timeline", 633, 192, label.New("Camera animation", label.Opt{Bold: true}), track, frame)
+	example.Show("timeline", 633, 192, text.New("Camera animation", text.Opt{Bold: true}), track, frame)
 }

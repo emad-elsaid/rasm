@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 )
 
@@ -78,7 +78,7 @@ type network struct {
 	rows           *list.List
 	chart          *timeline.Timeline
 	origin         time.Time
-	info, detail   *label.Label
+	info, detail   *text.Text
 }
 
 func (n *network) summary(start, end float64) {

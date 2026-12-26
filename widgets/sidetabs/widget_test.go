@@ -14,8 +14,8 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -31,12 +31,22 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	return n
 }
 
+func TestSidetabs_SetScroll(t *testing.T) {
+	n := overflowSide(rasm.NewRenderer(), 100)
+	require.Equal(t, -1, n.HoveredIndex())
+
+	n.SetScroll(8)
+	n.Arrange(rasm.RendererOf(n))
+	require.Equal(t, 8, n.ScrollPos())
+	require.Zero(t, n.SelectedIndex())
+}
+
 func TestNew(t *testing.T) {
 	t.Run("TabPageIdentity", func(t *testing.T) {
-		var missing *label.Label
+		var missing *text.Text
 
 		for _, side := range []bool{false, true} {
-			page := label.New("second", label.Opt{})
+			page := text.New("second", text.Opt{})
 
 			var tabsWidget interface {
 				rasm.Widget

@@ -151,6 +151,10 @@ func (b *CommandBuffer) SetAlpha(on bool) {
 	b.record(DrawingCommand{Kind: CommandSetAlpha, AlphaOn: on})
 }
 
+func (b *CommandBuffer) lcdText(x, y float32, run *text.Run, rgba [4]float32) {
+	b.record(DrawingCommand{Kind: CommandText, X: x, Y: y, Run: run, Color: rgba})
+}
+
 func (b *CommandBuffer) textResources() *text.Resources {
 	if b.fonts == nil {
 		b.fonts = NewTextResources()

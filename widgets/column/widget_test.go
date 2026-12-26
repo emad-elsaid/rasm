@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,7 +35,7 @@ func TestNew(t *testing.T) {
 	t.Run("ColumnLayout", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		col := New(Opt{})
-		a, b := label.New("AAAA", label.Opt{}), label.New("BB", label.Opt{})
+		a, b := text.New("AAAA", text.Opt{}), text.New("BB", text.Opt{})
 		col.Add(a)
 		col.Add(b)
 
@@ -67,7 +67,7 @@ func TestNew(t *testing.T) {
 		col := New(Opt{})
 		filler := New(Opt{})
 
-		plain := label.New("plain", label.Opt{})
+		plain := text.New("plain", text.Opt{})
 
 		col.Add(filler)
 		col.SetItem(filler, flex.Item{Grow: 1})
@@ -92,8 +92,8 @@ func TestNew(t *testing.T) {
 		root := New(Opt{})
 		root.SetPadding(8)
 
-		t1 := label.New("Hello rasm", label.Opt{})
-		t2 := label.New("from pure Go", label.Opt{})
+		t1 := text.New("Hello rasm", text.Opt{})
+		t2 := text.New("from pure Go", text.Opt{})
 
 		root.Add(t1)
 		root.Add(t2)
@@ -120,7 +120,7 @@ func TestNew(t *testing.T) {
 		root := New(Opt{})
 		root.SetPadding(4)
 
-		lbl := label.New("hi", label.Opt{})
+		lbl := text.New("hi", text.Opt{})
 		root.Add(lbl)
 
 		ctx := rasm.NewContext(root)
@@ -137,7 +137,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, placed, lbl.X)
 	})
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
+		a, b := text.New("a", text.Opt{}), text.New("b", text.Opt{})
 		col := New(Opt{
 			Disabled: true, Hidden: true,
 			Align:   true,
@@ -174,7 +174,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, New(Opt{Spacing: new(0)}).Spacing)
 		require.Equal(t, 0, grid.New(grid.Opt{Columns: new(0)}).Columns)
 
-		left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+		left, right := text.New("l", text.Opt{}), text.New("r", text.Opt{})
 		panes := split.New(left, right, split.Opt{Factor: new(0.0)})
 		require.Zero(t, panes.Item(left).Grow)
 		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)

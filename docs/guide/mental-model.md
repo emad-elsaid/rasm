@@ -16,7 +16,7 @@ The constructor returns the concrete type, so you can use its methods directly:
 
 ```go
 button := button.New("Save", button.Opt{OnClick: save})
-row := row.New(row.Opt{}, label.New("Document", label.Opt{}), button)
+row := row.New(row.Opt{}, text.New("Document", text.Opt{}), button)
 ```
 
 `row.Child(1)` returns the same button through the `rasm.Widget` interface.

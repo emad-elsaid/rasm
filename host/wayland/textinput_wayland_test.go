@@ -12,7 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -180,7 +180,7 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	return nil
 }
 
-func imeTestWindow(t *testing.T, content string) (*Window, *text.Text) {
+func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField) {
 	t.Helper()
 
 	root := column.New(column.Opt{}).BaseWidget()
@@ -188,7 +188,7 @@ func imeTestWindow(t *testing.T, content string) (*Window, *text.Text) {
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := text.New("", "", text.Opt{})
+	n := textfield.New("", "", textfield.Opt{})
 
 	n.Text = content
 	root.Add(n)
@@ -216,7 +216,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	d.sync(win)
 	require.Len(t, req.kind, 4, "an unchanged field sends nothing")
 
-	other := text.New("", "", text.Opt{})
+	other := textfield.New("", "", textfield.Opt{})
 
 	other.Text = "x"
 	win.ctx.Root.Add(other)

@@ -14,11 +14,11 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // #region todo-step-8
@@ -74,8 +74,8 @@ func (list *taskList) addTask(title, description string) {
 		}),
 		column.New(
 			column.Opt{},
-			label.New(item.title, label.Opt{Bold: true}),
-			label.New(item.description, label.Opt{}),
+			text.New(item.title, text.Opt{Bold: true}),
+			text.New(item.description, text.Opt{}),
 		),
 		button.New("Up", button.Opt{
 			OnClick: func() { list.moveTask(item, -1) },
@@ -94,7 +94,7 @@ func (list *taskList) addTask(title, description string) {
 func buildWindow(a *app.App) *app.Window {
 	draftTitle, draftDescription := "", ""
 	list := taskList{tasks: column.New(column.Opt{})}
-	titleInput := text.New("Task", "", text.Opt{
+	titleInput := textfield.New("Task", "", textfield.Opt{
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
@@ -103,7 +103,7 @@ func buildWindow(a *app.App) *app.Window {
 	})
 
 	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
-		label.New("My tasks", label.Opt{}),
+		text.New("My tasks", text.Opt{}),
 		row.New(
 			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, titleInput,
 			button.New("Add", button.Opt{
@@ -122,9 +122,9 @@ func buildWindow(a *app.App) *app.Window {
 				},
 			}),
 		),
-		label.New("Description (optional)", label.Opt{}),
+		text.New("Description (optional)", text.Opt{}),
 		descriptionInput,
-		label.New("Your tasks", label.Opt{}),
+		text.New("Your tasks", text.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)
 

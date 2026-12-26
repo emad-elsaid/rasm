@@ -2,7 +2,11 @@
 
 package gpu
 
-import "math"
+import (
+	"math"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 // curveSegs bounds chord error by r*angle²/8 while preserving small shapes' sampling density.
 func curveSegs(radius float32, sweep, density float64, minimum int) int {
@@ -31,7 +35,7 @@ func roundedPath(x, y, w, h, rad float32, corners int, arcs []vec2) []vec2 {
 		return nil
 	}
 
-	rad = clampf(rad, 0, min(w, h)*0.5)
+	rad = scalar.Clamp(rad, 0, min(w, h)*0.5)
 
 	var rr [4]float32
 

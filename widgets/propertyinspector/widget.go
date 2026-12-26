@@ -14,9 +14,9 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Field holds one value per selected object and the selection's current keyframe flag.
@@ -39,7 +39,7 @@ func (f Field) Mixed() bool {
 
 type fieldRow struct {
 	field  *Field
-	name   *label.Label
+	name   *text.Text
 	editor *number.Number
 	key    *decorator.Decorator
 	source int
@@ -65,7 +65,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 		r := &w.rows[i]
 
 		r.field, r.source = f, -1
-		r.name = label.New(f.Name, label.Opt{Icon: icons.Unlinked()})
+		r.name = text.New(f.Name, text.Opt{Icon: icons.Unlinked()})
 
 		var initial float64
 

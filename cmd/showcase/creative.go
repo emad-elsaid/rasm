@@ -6,13 +6,13 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func modifierStack() rasm.Widget {
-	result := label.New("", label.Opt{})
+	result := text.New("", text.Opt{})
 
 	var (
 		stack         *reorderable.Reorderable

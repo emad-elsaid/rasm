@@ -13,7 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	primary_selection "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
 	"github.com/stretchr/testify/require"
@@ -79,7 +79,7 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := text.New("", "", text.Opt{})
+	n := textfield.New("", "", textfield.Opt{})
 
 	n.Text = "ab"
 	root.Add(n)

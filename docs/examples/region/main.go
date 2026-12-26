@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,15 +21,15 @@ func main() {
 	// #region region
 	sidebar := column.New(
 		column.Opt{},
-		label.New("Tool settings", label.Opt{}),
+		text.New("Tool settings", text.Opt{}),
 		separator.New(separator.Opt{Line: true}),
-		label.New("Options", label.Opt{}),
+		text.New("Options", text.Opt{}),
 	)
 	view := area.New(
 		"Viewport",
-		column.New(column.Opt{}, label.New(
+		column.New(column.Opt{}, text.New(
 			"Main window region",
-			label.Opt{},
+			text.Opt{},
 		)),
 		area.Opt{},
 	)
@@ -47,15 +47,15 @@ func alternate() {
 	// #region region-alternate
 	sidebar := column.New(
 		column.Opt{},
-		label.New("Tool settings", label.Opt{}),
+		text.New("Tool settings", text.Opt{}),
 		separator.New(separator.Opt{Line: true}),
-		label.New("Options", label.Opt{}),
+		text.New("Options", text.Opt{}),
 	)
 	view := area.New(
 		"Viewport",
-		column.New(column.Opt{}, label.New(
+		column.New(column.Opt{}, text.New(
 			"Main window region",
-			label.Opt{},
+			text.Opt{},
 		)),
 		area.Opt{},
 	)

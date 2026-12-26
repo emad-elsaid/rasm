@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // EvalStatus describes the outcome of evaluating an expression.
@@ -149,11 +151,15 @@ func opLerp(_ *exprFE, a, b, x float64) float64 {
 }
 
 func opClamp(_ *exprFE, arg, _, _ float64) float64 {
-	return clamp(arg, 0, 1)
+	return scalar.Clamp(arg, 0, 1)
 }
 
 func opClamp3(_ *exprFE, arg, minv, maxv float64) float64 {
-	return clamp(arg, minv, maxv)
+	if minv > maxv && arg < minv {
+		return minv
+	}
+
+	return scalar.Clamp(arg, minv, maxv)
 }
 
 func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
@@ -167,7 +173,7 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	// clamp hides it
 	fe.note(t, tNum, tDen)
 
-	t = clamp(t, 0, 1)
+	t = scalar.Clamp(t, 0, 1)
 
 	return t * t * (3 - 2*t)
 }
@@ -206,18 +212,6 @@ func opGt(_ *exprFE, a, b, _ float64) float64 {
 
 func opGe(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a >= b)
-}
-
-func clamp(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-
-	if v > hi {
-		return hi
-	}
-
-	return v
 }
 
 type exprFunc func(*exprFE, float64, float64, float64) float64

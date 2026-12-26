@@ -6,7 +6,7 @@ package badge
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -14,31 +14,52 @@ import (
 type Badge struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
-	rasm.Background
-	rasm.Caption
-	rasm.TextTint
+	caption *text.Text
+	BG      [4]float32
+	HasBG   bool
 }
 
 // New creates a compact status pill with centered text.
-func New(text string, o Opt) *Badge {
+func New(title string, o Opt) *Badge {
 	w := &Badge{}
-	rasm.InitBase(w, &w.Background, &w.Caption, &w.TextTint)
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base, Color: o.TextColor})
 	o.Apply(w)
 	w.SetTooltip(o.Tooltip)
-	w.SetText(text)
 
 	if o.Color != nil {
 		w.SetBG([4]float32(*o.Color))
 	}
 
-	if o.TextColor != nil {
-		w.SetTextColorF(*o.TextColor)
-	}
-
 	return w
+}
+
+// BackgroundColor returns the custom pill fill.
+func (n *Badge) BackgroundColor() [4]float32 {
+	return n.BG
+}
+
+// SetBG sets the pill fill, restoring the theme color for zero alpha.
+func (n *Badge) SetBG(c [4]float32) {
+	n.BG = c
+	n.HasBG = c[3] > 0
+	n.Invalidate()
+}
+
+// DisplayText returns the status caption.
+func (n *Badge) DisplayText() string {
+	return n.caption.Text
+}
+
+// SetText replaces the status caption and requests layout.
+func (n *Badge) SetText(s string) {
+	n.caption.SetText(s)
+}
+
+// SetTextColorF overrides the status caption's foreground color.
+func (n *Badge) SetTextColorF(c rasm.Color) {
+	n.caption.SetTextColorF(c)
 }
 
 // WidgetInfo exposes the status role to accessibility clients.
@@ -50,7 +71,7 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (float32, float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := label.TextWidth(rd, n.Text) + 2*pad
+	w := text.PlainWidth(rd, n.caption.Text) + 2*pad
 
 	return max(w, h), h
 }
@@ -84,13 +105,13 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
 
 	tc := rd.Theme.Text
-	if n.HasColorText {
-		tc = n.ColorText
+	if n.caption.HasColorText {
+		tc = n.caption.ColorText
 	}
 
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
 
-	n.caption.Plain(r, n.Text, tc, rasm.AlignCenter, rd.Pad())
+	n.caption.Plain(r, n.caption.Text, tc, rasm.AlignCenter, rd.Pad())
 }

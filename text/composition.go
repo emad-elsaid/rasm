@@ -4,6 +4,8 @@ package text
 
 import (
 	"image"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Composition tracks an editable node's composition, caret and candidate window.
@@ -43,7 +45,7 @@ func (c *Composition) SetCandidate(x, y int) {
 
 // Compose inserts preedit text into a line and returns the logical caret offset.
 func (c *Composition) Compose(line string, at int) (string, int) {
-	at = min(max(at, 0), len(line))
+	at = scalar.Clamp(at, 0, len(line))
 
-	return line[:at] + c.Text + line[at:], at + min(max(c.Cursor, 0), len(c.Text))
+	return line[:at] + c.Text + line[at:], at + scalar.Clamp(c.Cursor, 0, len(c.Text))
 }

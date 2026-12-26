@@ -11,25 +11,27 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
 	rasm.Base
-	rasm.LabelText
-	rasm.ColorField
-	rasm.Disclosure
+	rasm.ChangeHook
+	Label     string
+	Color     [4]float32
+	Unclamped bool
+	Collapsed bool
 
 	Items   []string
 	State   State
-	Caption *label.Label
+	Caption *text.Text
 }
 
 // New places the body between outputs and inputs, with fields on unlinked inputs.
 func New(title string, o Opt) *GraphNode {
 	n := &GraphNode{}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField, &n.Disclosure)
+	rasm.InitBase(n)
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 
@@ -56,7 +58,7 @@ func New(title string, o Opt) *GraphNode {
 		n.Add(o.Body)
 	}
 
-	n.Caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.Caption = text.New("", text.Opt{CaptionOf: &n.Base})
 
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -496,10 +498,43 @@ func (n *GraphNode) SetWidth(width float64) {
 	n.geometryChanged()
 }
 
+// ColorValue returns the node's RGBA color.
+func (n *GraphNode) ColorValue() rasm.Color {
+	return n.Color
+}
+
+// SetColor updates the node color without notifying listeners.
+func (n *GraphNode) SetColor(c [4]float32) {
+	if !n.Unclamped {
+		c = colors.Clamp(c)
+	}
+
+	n.Color = c
+	n.Invalidate()
+}
+
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (n *GraphNode) SetValueColor(c rasm.Color) {
+	c = colors.Clamp(c)
+	if n.Color == c {
+		return
+	}
+
+	rasm.RecordUndo(n, rasm.UndoColor)
+
+	n.Color = c
+	rasm.Changed(n)
+}
+
+// IsCollapsed reports whether the node is folded.
+func (n *GraphNode) IsCollapsed() bool {
+	return n.Collapsed
+}
+
 // SetCollapsed folds or opens the node, ignoring a nil receiver.
 func (n *GraphNode) SetCollapsed(on bool) {
 	if n != nil {
-		n.Disclosure.SetCollapsed(on)
+		n.UpdateStyle(&n.Collapsed, on, true)
 	}
 }
 
@@ -535,6 +570,19 @@ func (n *GraphNode) SetActive(on bool) {
 
 	n.State.Active = on
 	n.Parent.Invalidate()
+}
+
+// LabelValue returns the control's label.
+func (w *GraphNode) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *GraphNode) SetLabel(s string) {
+	w.Label = s
+
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (n *GraphNode) geometryChanged() {

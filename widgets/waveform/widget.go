@@ -57,7 +57,7 @@ func (w *Waveform) SetSamples(samples []float32) {
 			v = 0
 		}
 
-		w.samples[i] = scalar.ClampF(v, -1, 1)
+		w.samples[i] = scalar.Clamp(v, -1, 1)
 	}
 
 	w.width = 0

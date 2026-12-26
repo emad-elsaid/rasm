@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -139,7 +139,7 @@ func TestContext_Render(t *testing.T) {
 	})
 
 	t.Run("ContextsRenderWithIndependentStyles", func(t *testing.T) {
-		aLabel, bLabel := label.New("Context style", label.Opt{}), label.New("Context style", label.Opt{})
+		aLabel, bLabel := text.New("Context style", text.Opt{}), text.New("Context style", text.Opt{})
 		a, b := rasm.NewContext(aLabel), rasm.NewContext(bLabel)
 		t.Cleanup(a.Free)
 		t.Cleanup(b.Free)
@@ -256,21 +256,26 @@ func TestContext_Render(t *testing.T) {
 	})
 
 	t.Run("RenderCommandsReplayMatchesCPU", func(t *testing.T) {
-		const width, height = 160, 64
+		const (
+			width, height = 160, 120
+			mixed         = "Before \u202eone two three four five six seven eight nine ten\u202c after"
+		)
 
 		directRaster := gpu.NewRaster(width, height)
 		recordingRaster := gpu.NewRaster(width, height)
 		replayRaster := gpu.NewRaster(width, height)
 
 		directRoot := column.New(column.Opt{}).BaseWidget()
-		directRoot.Add(label.New("Command replay", label.Opt{}))
+		directRoot.Add(text.New("Command replay", text.Opt{}))
+		directRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
 		directContext := rasm.NewContext(directRoot)
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
 
 		recordingRoot := column.New(column.Opt{}).BaseWidget()
-		recordingRoot.Add(label.New("Command replay", label.Opt{}))
+		recordingRoot.Add(text.New("Command replay", text.Opt{}))
+		recordingRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
 		recordingContext := rasm.NewContext(recordingRoot)
 		commands := gpu.NewCommandBuffer()
@@ -292,7 +297,7 @@ func TestContext_Render(t *testing.T) {
 
 		before := append([]uint32(nil), r.Pixels()...)
 
-		rasm.As[*label.Label](root.Child(0)).SetText("changed") // the label property change damages it
+		rasm.As[*text.Text](root.Child(0)).SetText("changed") // the label property change damages it
 
 		regions, renderErr := ctx.Render(r, 200, 100, false)
 
@@ -303,10 +308,10 @@ func TestContext_Render(t *testing.T) {
 	})
 }
 
-func concurrentTree(text string) *rasm.Base {
+func concurrentTree(s string) *rasm.Base {
 	root := column.New(column.Opt{}).BaseWidget()
 	for range 4 {
-		root.Add(label.New(text, label.Opt{}))
+		root.Add(text.New(s, text.Opt{}))
 	}
 
 	return root

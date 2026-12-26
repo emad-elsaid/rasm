@@ -8,8 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,13 +21,8 @@ func TestScaledHeaderHeight(t *testing.T) {
 
 	testRD := rasm.NewRenderer()
 	h := New(rasm.Opt{})
-	b1 := button.New("", button.Opt{})
-
-	b1.Text = "View"
-
-	b2 := button.New("", button.Opt{})
-
-	b2.Text = "Options"
+	b1 := button.New("View", button.Opt{})
+	b2 := button.New("Options", button.Opt{})
 
 	sp := separator.New(separator.Opt{}).BaseWidget()
 
@@ -63,7 +58,7 @@ func TestIsHeaderSpacer(t *testing.T) {
 	sp := separator.New(separator.Opt{})
 	hdr := New(
 		rasm.Opt{},
-		label.New("a", label.Opt{}),
+		text.New("a", text.Opt{}),
 		sp,
 		button.New("b", button.Opt{}),
 	)

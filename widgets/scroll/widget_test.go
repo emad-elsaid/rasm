@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,7 +17,7 @@ func TestScroll_Arrange(t *testing.T) {
 	t.Run("narrower lines need less height", func(t *testing.T) {
 		content := flex.New(flex.Opt{Wrap: flex.Wrap, Gap: new(0)})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
-			c := label.New("line", label.Opt{})
+			c := text.New("line", text.Opt{})
 			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
 			content.Add(c)
 		}
@@ -32,7 +32,7 @@ func TestScroll_Arrange(t *testing.T) {
 
 	content := flex.New(flex.Opt{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: new(float32(60))}})
 	for range 5 {
-		content.Add(label.New("Line", label.Opt{}))
+		content.Add(text.New("Line", text.Opt{}))
 	}
 
 	ctx := rasm.NewContext(New(content, Opt{Height: 40}))

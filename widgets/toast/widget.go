@@ -13,15 +13,15 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
 	rasm.Base
 	layout      flex.Layout
-	message     *label.Label
+	message     *text.Text
 	closeButton *button.Button
 	duration    time.Duration
 	started     time.Duration
@@ -40,7 +40,7 @@ func New(message string, o Opt) *Toast {
 	}
 
 	w := &Toast{
-		message:  label.New(message, label.Opt{Icon: o.Icon}),
+		message:  text.New(message, text.Opt{Icon: o.Icon}),
 		duration: o.Duration, onDismiss: o.OnDismiss,
 	}
 

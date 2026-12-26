@@ -16,7 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -35,7 +35,7 @@ type ColorPicker struct {
 	Tabs        *enum.Enum
 	Sliders     [3]*slider.Slider
 	AlphaSlider *slider.Slider
-	Hex         *text.Text
+	Hex         *textfield.TextField
 	Dropper     *button.Button
 }
 
@@ -154,8 +154,8 @@ func (p *ColorPicker) HSV() [3]float32 {
 // SetHSV updates the swatch and clamps saturation and value to the unit interval.
 func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.hsv[0] = h
-	p.hsv[1] = scalar.ClampF(s, 0, 1)
-	p.hsv[2] = scalar.ClampF(v, 0, 1)
+	p.hsv[1] = scalar.Clamp(s, 0, 1)
+	p.hsv[2] = scalar.Clamp(v, 0, 1)
 	p.apply()
 }
 
@@ -167,7 +167,7 @@ func (p *ColorPicker) rgba() [4]float32 {
 
 func (p *ColorPicker) sync() {
 	rgba := p.rgba()
-	mode := scalar.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+	mode := scalar.Clamp(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 
 	var vals [3]float32
 
@@ -279,7 +279,7 @@ func (p *ColorPicker) addFields() {
 		p.apply()
 	}
 
-	p.Hex = text.New("Hex", "", text.Opt{})
+	p.Hex = textfield.New("Hex", "", textfield.Opt{})
 	p.Add(p.Hex)
 
 	p.Hex.OnChange = p.hexChanged

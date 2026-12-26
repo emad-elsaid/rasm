@@ -3,12 +3,15 @@
 package button
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,6 +75,11 @@ func TestButton_Measure(t *testing.T) {
 
 	w, _ = rasm.Natural(empty, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
+	empty.SetLabel("Accessible name")
+	empty.SetText("Save changes")
+	require.Greater(t, rasm.NaturalW(empty, rd), w)
+	require.Equal(t, "Accessible name", empty.LabelValue())
+	require.Equal(t, "Save changes", empty.DisplayText())
 }
 
 func TestButton_Draw(t *testing.T) {
@@ -80,14 +88,27 @@ func TestButton_Draw(t *testing.T) {
 	paint := func(text string) []uint32 {
 		n := New(text, Opt{})
 
-		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		n.SetImageSource("/nonexistent/button.png", rasm.FitContain)
 
 		r := coretest.Frame(rd, 80, 24)
 
-		n.Draw(rd)
+		rasm.Arrange(n, 0, 0, 80, 24, rd)
+		rasm.DrawTree(n, rd)
+		require.Equal(t, text, n.DisplayText())
 
 		return append([]uint32(nil), r.Pixels()...)
 	}
 	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")
+}
+
+func TestDrawBackground(t *testing.T) {
+	r := gpu.NewRaster(60, 40)
+	w := theme.WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+	DrawBackground(rd, &w, image.Rect(10, 10, 50, 30), 0, rasm.CnrAll)
+	// the inner shape fills the middle
+	require.Equal(t, uint32(0x000A141E), coretest.Pixel(r, 30, 20))
+	// and nothing paints outside the rect
+	require.Zero(t, coretest.Pixel(r, 5, 5))
 }

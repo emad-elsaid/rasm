@@ -2,7 +2,10 @@
 
 package scalar
 
-import "math"
+import (
+	"cmp"
+	"math"
+)
 
 // AbsInt returns the absolute value of v.
 func AbsInt(v int) int {
@@ -22,15 +25,10 @@ func FAbs(a float32) float32 {
 	return a
 }
 
-// ClampI limits v to the inclusive range [lo, hi].
-func ClampI(v, lo, hi int) int {
-	return min(max(v, lo), hi)
-}
-
-// ClampF limits v to the inclusive range [lo, hi].
-func ClampF(v, lo, hi float32) float32 {
+// Clamp applies the lower bound then the upper bound, leaving NaN unchanged.
+func Clamp[T cmp.Ordered](v, lo, hi T) T {
 	if v < lo {
-		return lo
+		v = lo
 	}
 
 	if v > hi {
@@ -40,17 +38,22 @@ func ClampF(v, lo, hi float32) float32 {
 	return v
 }
 
-// ClampD limits v to [lo, hi], leaving a NaN value unchanged.
-func ClampD(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
+// ClampBounds applies only the active bounds of a numeric control.
+func ClampBounds(v, lo, hi float64, hasMin, hasMax bool) float64 {
+	if !hasMin {
+		lo = math.Inf(-1)
 	}
 
-	if v > hi {
-		return hi
+	if !hasMax {
+		hi = math.Inf(1)
 	}
 
-	return v
+	return Clamp(v, lo, hi)
+}
+
+// ClampByte saturates an integer before converting it to a byte.
+func ClampByte(v int) byte {
+	return byte(min(max(v, 0), 255))
 }
 
 // IRound rounds to the nearest integer, breaking ties toward positive infinity.

@@ -14,10 +14,10 @@ func TestRadio_Press(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := New()
 
-	r.Label = "Pick"
+	r.SetLabel("Pick")
 
 	w, h := rasm.Natural(r, rd)
-	require.InDelta(t, rd.LayoutUnit()+rd.TextWidth(r.Label, false)+rd.LayoutPad(), w, 0)
+	require.InDelta(t, rd.LayoutUnit()+rd.TextWidth(r.LabelValue(), false)+rd.LayoutPad(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 	require.Zero(t, r.Value)
 

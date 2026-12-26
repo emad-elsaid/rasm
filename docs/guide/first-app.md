@@ -40,7 +40,7 @@ Keep that final call. Add each new widget import using `github.com/emad-elsaid/r
 
 ## 2. Arrange the controls
 
-Import `text`, `button`, and `row`. Add a text field and a button in a row under the heading:
+Import `button`, `flex`, `row`, and `textfield`. Add a text field and a button in a row under the heading:
 
 ::: example todo-step-2
 :::
@@ -132,6 +132,7 @@ Add these imports to the existing import block:
 "github.com/emad-elsaid/rasm"
 "github.com/emad-elsaid/rasm/icons"
 "github.com/emad-elsaid/rasm/widgets/panel"
+"github.com/emad-elsaid/rasm/widgets/tooltip"
 ```
 
 The final version adds a completion count, sample tasks, and a collapsible input panel.

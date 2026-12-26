@@ -8,26 +8,26 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region tour-screen
 	viewport := area.New("3D Viewport",
-		column.New(column.Opt{}, label.New("Viewport body", label.Opt{})),
+		column.New(column.Opt{}, text.New("Viewport body", text.Opt{})),
 		area.Opt{Header: []rasm.Widget{
-			label.New("View", label.Opt{}),
-			label.New("Object Mode", label.Opt{}),
+			text.New("View", text.Opt{}),
+			text.New("Object Mode", text.Opt{}),
 		}},
 	)
 	outliner := area.New("Outliner",
-		column.New(column.Opt{}, label.New("Scene", label.Opt{}),
-			label.New("Camera", label.Opt{}),
-			label.New("Light", label.Opt{}),
+		column.New(column.Opt{}, text.New("Scene", text.Opt{}),
+			text.New("Camera", text.Opt{}),
+			text.New("Light", text.Opt{}),
 		),
 		area.Opt{Header: []rasm.Widget{
-			label.New("Outliner", label.Opt{}),
+			text.New("Outliner", text.Opt{}),
 		}},
 	)
 	screen := screen.New(screen.Opt{

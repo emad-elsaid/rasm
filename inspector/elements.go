@@ -15,10 +15,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
@@ -48,10 +48,10 @@ type elements struct {
 	snapshots                                                       map[*rasm.Base]treeSnapshot
 	items                                                           map[*rasm.Base]*tree.Node
 	tree                                                            *tree.Tree
-	search                                                          *text.Text
+	search                                                          *textfield.TextField
 	query                                                           string
 	rebuild, filtered                                               bool
-	count, info, geometry, natural, state, clip, value, description *label.Label
+	count, info, geometry, natural, state, clip, value, description *text.Text
 	path                                                            []string
 	trail                                                           *breadcrumb.Breadcrumb
 	enabled, shrink                                                 *checkbox.Checkbox
@@ -70,8 +70,8 @@ func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
 func shortcut(title, key string) rasm.Widget {
 	return row.New(
 		row.Opt{},
-		label.New(title, label.Opt{Muted: true}),
-		label.New(key, label.Opt{Align: rasm.AlignRight}),
+		text.New(title, text.Opt{Muted: true}),
+		text.New(key, text.Opt{Align: rasm.AlignRight}),
 	)
 }
 

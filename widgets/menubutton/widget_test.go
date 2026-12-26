@@ -18,7 +18,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	mb := New("", nil, Opt{})
 
-	mb.Text = "File"
+	mb.SetText("File")
 	root.Add(mb)
 	ctx.Layout()
 
@@ -75,7 +75,7 @@ func TestMenubutton_Key(t *testing.T) {
 	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	mb := New("", nil, Opt{})
 
-	mb.Text = "File"
+	mb.SetText("File")
 	root.Add(mb)
 	ctx.Layout()
 	mb.SetMenuItems([]menu.Item{{Text: "Open"}, {Text: "Quit"}})

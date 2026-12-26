@@ -14,9 +14,9 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func init() {
@@ -48,8 +48,8 @@ func main() {
 
 func run(activity *android.Activity, log func(string, ...any)) {
 	total := 0
-	title := label.New("Rasm   /   Android", label.Opt{Bold: true, Align: rasm.AlignCenter})
-	value := label.New("Taps: 0", label.Opt{Align: rasm.AlignCenter})
+	title := text.New("Rasm   /   Android", text.Opt{Bold: true, Align: rasm.AlignCenter})
+	value := text.New("Taps: 0", text.Opt{Align: rasm.AlignCenter})
 	add := button.New("Tap me", button.Opt{OnClick: func() {
 		total++
 		value.SetText(fmt.Sprintf("Taps: %d", total))
@@ -66,7 +66,7 @@ func run(activity *android.Activity, log func(string, ...any)) {
 	level := slider.New("Level", 0.4, slider.Opt{OnChange: func(v float64) {
 		log("level %.3f", v)
 	}})
-	field := text.New("", "", text.Opt{Placeholder: "Type here", Live: true, OnChange: func(s string) {
+	field := textfield.New("", "", textfield.Opt{Placeholder: "Type here", Live: true, OnChange: func(s string) {
 		log("length %d", len(s))
 	}})
 
@@ -106,7 +106,7 @@ func run(activity *android.Activity, log func(string, ...any)) {
 	}
 }
 
-func logPositions(a *app.Window, field *text.Text, controls map[string]*rasm.Base, log func(string, ...any)) {
+func logPositions(a *app.Window, field *textfield.TextField, controls map[string]*rasm.Base, log func(string, ...any)) {
 	win, ok := a.Host.(*android.Window)
 	if !ok {
 		return

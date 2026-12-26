@@ -16,8 +16,10 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -41,6 +43,30 @@ func TestFilelist_Key(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
 	require.Empty(t, entries, "an unbound listing must not modify the working directory")
+}
+
+func TestFilelist_BeginRename(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+	writeFile(t, filepath.Join(dir, "b"), 2, time.Now())
+
+	f := newBareBrowser(dir)
+	field := textfield.New("", "", textfield.Opt{OnChange: func(string) {
+		f.Invert = true
+		f.FilterSort()
+	}})
+	s := coretest.New(column.New(column.Opt{}, field, f.List), 480, 240)
+
+	defer s.Close()
+
+	s.Ctx.FocusNode(field)
+	s.Key("x", "x", 0)
+	f.List.BeginRename(visIndex(f, "a"), "a")
+	s.Key("c", "c", 0)
+	s.Key("", "Return", 0)
+	require.NoFileExists(t, filepath.Join(dir, "a"))
+	require.FileExists(t, filepath.Join(dir, "b"))
+	require.FileExists(t, filepath.Join(dir, "c"))
 }
 
 func TestBrowser_EntryDetails(t *testing.T) {

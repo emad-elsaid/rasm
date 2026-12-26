@@ -18,10 +18,10 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
@@ -103,7 +103,7 @@ func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.Lis
 		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		tree.RowCount(treeWidget), treeWidget.Hot, len(listWidget.Items), int(listWidget.Value),
+		tree.RowCount(treeWidget), treeWidget.Hot, len(listWidget.Items), int(listWidget.ScalarValue()),
 		listWidget.Hot, gridCols(grid), int(grid.Value))
 }
 
@@ -114,30 +114,27 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	root.Add(label.New("Data views: tree, list, grid view", label.Opt{}))
+	root.Add(text.New("Data views: tree, list, grid view", text.Opt{}))
 
 	views := row.New(row.Opt{})
 	treeWidget := tree.New(nil, tree.Opt{})
 
-	listWidget := list.New(nil, 0, list.Opt{})
+	listWidget := list.New([]string{
+		"Panel", "Menu", "Text Field", "Slider", "Checkbox",
+		"Dropdown", "Swatch", "Curve",
+	}, 2, list.Opt{})
 
 	views.Add(treeWidget)
 	views.Add(listWidget)
 	root.Add(views)
-	root.Add(label.New("Grid view: preview tiles (one selected, one colored)", label.Opt{}))
+	root.Add(text.New("Grid view: preview tiles (one selected, one colored)", text.Opt{}))
 	populateTree(treeWidget)
 
-	listWidget.Items = []string{
-		"Panel", "Menu", "Text Field", "Slider", "Checkbox",
-		"Dropdown", "Swatch", "Curve",
-	}
 	listWidget.SetHeaders([]string{"Widget", "Kind"})
 	listWidget.SetIcons([]icons.Icon{
 		icons.MeshCube(), icons.Collapsemenu(), icons.Text(),
 		icons.Driver(), icons.Checkmark(), icons.DownArrowHlt(), icons.Color(), icons.CurveData(),
 	})
-
-	listWidget.Value = 2
 
 	grid := gridview.New(nil, 0, gridview.Opt{})
 

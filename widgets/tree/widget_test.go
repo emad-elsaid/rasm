@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,13 +43,13 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
 	_, h := rasm.Natural(tr, rd)
-	require.InDelta(t, 8*tr.RowHeight()+2*list.Pad(), h, 0)
+	require.InDelta(t, 8*tr.RowHeight()+2*tr.RowPad(), h, 0)
 
 	tr.SetRowHeight(24)
 	require.Equal(t, 24, tr.RowHeight())
 
 	_, h = rasm.Natural(tr, rd)
-	require.InDelta(t, 8*24+2*list.Pad(), h, 0)
+	require.InDelta(t, 8*24+2*tr.RowPad(), h, 0)
 
 	tr.SetIndent(22)
 	require.Equal(t, 22, treeIndent(tr))
@@ -108,7 +108,7 @@ func TestTreeFlatten(t *testing.T) {
 	// clicking the disclosure of the mesh row collapses it
 	ind := treeIndent(tr)
 	y := tr.RowY(2) + tr.RowHeight()/2
-	x := tr.X + list.Pad() + ind + ind/2 // the mesh row sits at depth 1
+	x := tr.X + tr.RowPad() + ind + ind/2 // the mesh row sits at depth 1
 	tr.Press(&input.Event{X: x, Y: y})
 	require.False(t, mesh.Expanded)
 	require.Equal(t, 3, RowCount(tr))
@@ -117,7 +117,7 @@ func TestTreeFlatten(t *testing.T) {
 	// Click to select, Right to expand, Left to collapse and Left again to select the parent.
 	require.Equal(t, -1, model{tr}.Selected())
 
-	lx := tr.X + list.Pad() + 2*ind
+	lx := tr.X + tr.RowPad() + 2*ind
 	tr.Press(&input.Event{X: lx, Y: y})
 	require.Equal(t, 2, model{tr}.Selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
@@ -223,7 +223,7 @@ func TestTree_ContextItems(t *testing.T) {
 	}
 
 	ind := treeIndent(tr)
-	openX, openY := tr.X+list.Pad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
+	openX, openY := tr.X+tr.RowPad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
 	tr.Press(&input.Event{X: openX, Y: openY})
 	require.False(t, root.Expanded)
 	require.Len(t, toggles, 1)
@@ -255,6 +255,26 @@ func TestTree_ContextItems(t *testing.T) {
 }
 
 func TestTree_Key(t *testing.T) {
+	t.Run("RenameKeepsTargetDuringFocusChange", func(t *testing.T) {
+		one, two := Item("one", NodeOpts{}), Item("two", NodeOpts{})
+		tr := New([]*Node{one, two}, Opt{})
+		field := textfield.New("", "", textfield.Opt{OnChange: func(string) {
+			SetRoots(tr, []*Node{two, one})
+		}})
+		s := coretest.New(column.New(column.Opt{}, field, tr), 240, 240)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+		tr.BeginRename(0)
+		require.Equal(t, 1, tr.RenameRow)
+		s.Key("new", "", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "new", one.Label())
+		require.Equal(t, "two", two.Label())
+	})
+
 	t.Run("Transfer during rename", func(t *testing.T) {
 		item := Item("before", NodeOpts{})
 		ctx, tr := listRig(t, New([]*Node{item}, Opt{}), 220, 180)
@@ -334,12 +354,12 @@ func TestNode_Toggle(t *testing.T) {
 		tr.SetHeaders([]string{"Name", "Type", "Data"})
 		tr.SetIcons([]icons.Icon{icons.HideOff(), icons.HideOn()})
 
-		require.Equal(t, 1, tr.data.ncolumns)
+		require.Equal(t, 1, tr.toggleColumns())
 		ctx.Layout()
 
 		// the row label starts past the indent; a values column follows
 		rect := RowRect(tr, 0)
-		require.Equal(t, tr.X+list.Pad(), rect.Min.X)
+		require.Equal(t, tr.X+tr.RowPad(), rect.Min.X)
 		require.Equal(t, tr.RowY(0), rect.Min.Y)
 		require.Equal(t, tr.RowHeight(), rect.Dy())
 		require.Equal(t, rasm.Unit(), tr.HeaderHeight())
@@ -525,7 +545,7 @@ func TestTree_Guides(t *testing.T) {
 		rasm.DrawTree(tr, rd)
 
 		ind := treeIndent(tr)
-		bandX := tr.X + list.Pad()
+		bandX := tr.X + tr.RowPad()
 		parentY := tr.RowY(0)
 		childY := tr.RowY(1)
 		tri := brightPixels(r, bandX, ind, parentY, parentY+tr.RowHeight())
@@ -567,18 +587,17 @@ func TestTree_Guides(t *testing.T) {
 		// the collapsed row still draws its right-pointing triangle
 		ind := treeIndent(tr)
 		y := tr.RowY(0)
-		bright := brightPixels(r, tr.X+list.Pad(), ind, y, y+tr.RowHeight())
+		bright := brightPixels(r, tr.X+tr.RowPad(), ind, y, y+tr.RowHeight())
 		require.Greater(t, bright, 3)
 	})
 }
 
-func TestTree_IconsChanged(t *testing.T) {
+func TestTree_ToggleColumns(t *testing.T) {
 	tr := New(nil, Opt{})
-	_, ok := tr.Widget.(*Tree)
-	require.True(t, ok)
+	require.Same(t, tr, tr.Widget)
 
-	tr.SetIcons([]icons.Icon{icons.Add(), icons.Add(), icons.Remove(), icons.Remove()})
-	require.Equal(t, 2, tr.data.ncolumns)
+	tr.SetIcons([]icons.Icon{icons.Add(), icons.Add(), icons.Remove(), icons.Remove(), icons.Dot()})
+	require.Equal(t, 2, tr.toggleColumns())
 	require.Equal(t, icons.Add(), tr.ItemIconAt(0))
 	require.Equal(t, icons.Remove(), tr.ItemIconAt(2))
 }
@@ -839,7 +858,7 @@ func TestItem(t *testing.T) {
 	tree := New(nil, Opt{})
 
 	tree.X, tree.Y, tree.W = 20, 140, 150
-	tree.H = 4*list.Pad() + 4*tree.RowHeight()
+	tree.H = 4*tree.RowPad() + 4*tree.RowHeight()
 
 	r := Item("Scene", NodeOpts{})
 	cam := Item("Camera", NodeOpts{})
@@ -852,12 +871,17 @@ func TestItem(t *testing.T) {
 	root.Add(tree)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	require.Equal(t, uint16(rasm.RoleTree), a11yByRole(t, nodes, uint16(rasm.RoleTree)).Role)
+	treeNode := a11yByRole(t, nodes, uint16(rasm.RoleTree))
+	require.False(t, a11y.Action(ctx, &rasm.A11yRequest{ID: treeNode.ID, Action: rasm.A11ySetValue, Num: 1}))
+	require.Nil(t, Selected(tree))
 
 	camItem := a11yByName(t, nodes, "Camera")
 	require.Equal(t, uint16(rasm.RoleTreeItem), camItem.Role)
 	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: camItem.ID, Action: rasm.A11yClick}))
 	require.Equal(t, cam, Selected(tree))
+	require.InDelta(t, 1, tree.ScalarValue(), 0)
+	tree.ClearSelection()
+	require.Nil(t, Selected(tree))
 }
 
 func brightPixels(r *gpu.Raster, bandX, ind, y0, y1 int) int {

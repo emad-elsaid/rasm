@@ -25,7 +25,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/search"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
@@ -152,7 +152,7 @@ func fbBuildHeader(f *dialog) {
 	f.BRefresh = fbButton(f, icons.FileRefresh(), "", "Refresh the file list", f.Reload)
 	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", f.CreateFolder)
 
-	f.Path = text.New("", "", text.Opt{})
+	f.Path = textfield.New("", "", textfield.Opt{})
 	f.Path.SetTooltip(tooltip.Text("Directory path"))
 
 	f.Path.OnChange = func() { f.Navigate(f.Path.Text, true) }
@@ -192,7 +192,7 @@ func fbBuildSide(f *dialog) {
 }
 
 func fbBuildExec(f *dialog) {
-	f.Fname = text.New("", "", text.Opt{})
+	f.Fname = textfield.New("", "", textfield.Opt{})
 	f.Fname.SetTooltip(tooltip.Text("File name"))
 
 	f.Fname.OnChange = func() {
@@ -603,7 +603,7 @@ func (w *Filebrowser) SetFilter(index int) {
 
 	f := w.state
 	if f.FilterDD != nil {
-		f.FilterDD.Value = float64(scalar.ClampI(index, 0, max(0, len(f.Filters)-1)))
+		f.FilterDD.Value = float64(scalar.Clamp(index, 0, max(0, len(f.Filters)-1)))
 		f.Filter = int(f.FilterDD.Value)
 		f.FilterDD.Invalidate()
 	}
@@ -638,7 +638,7 @@ func (w *Filebrowser) ShowHidden() bool {
 func (w *Filebrowser) SetSort(order filelist.FBSort) {
 	w.Stale()
 
-	w.state.Sort = min(max(order, filelist.FBSortAlpha), filelist.FBSortSize)
+	w.state.Sort = scalar.Clamp(order, filelist.FBSortAlpha, filelist.FBSortSize)
 	w.state.FilterSort()
 }
 
@@ -666,7 +666,7 @@ func (w *Filebrowser) SetMode(mode FBMode) {
 
 	f := w.state
 
-	f.Mode = min(max(mode, FBModeOpen), FBModeDirectory)
+	f.Mode = scalar.Clamp(mode, FBModeOpen, FBModeDirectory)
 	f.DirectoriesOnly = f.Mode == FBModeDirectory
 	f.UpdateExec()
 	w.Relayout()
@@ -694,7 +694,7 @@ func (w *Filebrowser) Multiple() bool {
 func (w *Filebrowser) SetState(state FBState) {
 	w.Stale()
 
-	w.state.State = min(max(state, FBStateCancelled), FBStateChosen)
+	w.state.State = scalar.Clamp(state, FBStateCancelled, FBStateChosen)
 }
 
 // State reports whether the user is browsing, has chosen paths or has cancelled.
@@ -797,7 +797,7 @@ type dialog struct {
 	// Dialog controls.
 	BPrev, BNext, BParent, BRefresh, BNewDir *button.Button
 	BCancel, BExec                           *button.Button
-	Path, Fname                              *text.Text
+	Path, Fname                              *textfield.TextField
 	SearchF                                  *search.Search
 	BHidden                                  *toggle.Toggle
 	Side                                     *column.Column
@@ -825,9 +825,8 @@ func (f *dialog) UpdateExec() {
 		label = f.ExecLabel
 	}
 
-	if f.BExec.Text != label {
-		f.BExec.Text = label
-		f.BExec.Relayout()
+	if f.BExec.DisplayText() != label {
+		f.BExec.SetText(label)
 	}
 
 	f.BExec.Invalidate()

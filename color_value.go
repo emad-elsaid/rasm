@@ -8,6 +8,7 @@ package rasm
 import (
 	"image/color"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -21,21 +22,21 @@ func Color3(r, g, b float32) Color {
 
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
 func (c Color) RGBA() (r, g, b, a uint32) {
-	af := scalar.ClampF(c[3], 0, 1)
+	c = colors.Clamp(c)
 
-	a = uint32(af*0xffff + 0.5)
-	r = uint32(scalar.ClampF(c[0], 0, 1)*af*0xffff + 0.5)
-	g = uint32(scalar.ClampF(c[1], 0, 1)*af*0xffff + 0.5)
-	b = uint32(scalar.ClampF(c[2], 0, 1)*af*0xffff + 0.5)
+	a = uint32(c[3]*0xffff + 0.5)
+	r = uint32(c[0]*c[3]*0xffff + 0.5)
+	g = uint32(c[1]*c[3]*0xffff + 0.5)
+	b = uint32(c[2]*c[3]*0xffff + 0.5)
 
 	return r, g, b, a
 }
 
 // NRGBA is the straight-alpha 8-bit form.
 func (c Color) NRGBA() color.NRGBA {
-	f := func(v float32) uint8 { return uint8(scalar.ClampF(v, 0, 1)*255 + 0.5) }
+	v := rgbaBytes(c)
 
-	return color.NRGBA{R: f(c[0]), G: f(c[1]), B: f(c[2]), A: f(c[3])}
+	return color.NRGBA{R: v[0], G: v[1], B: v[2], A: v[3]}
 }
 
 // ColorOf converts any stdlib color to a Rasm Color (straight alpha).
@@ -51,7 +52,7 @@ func ColorOf(c color.Color) Color {
 
 // WithAlpha returns c with a new alpha.
 func (c Color) WithAlpha(a float32) Color {
-	c[3] = scalar.ClampF(a, 0, 1)
+	c[3] = scalar.Clamp(a, 0, 1)
 
 	return c
 }
@@ -59,15 +60,7 @@ func (c Color) WithAlpha(a float32) Color {
 func rgbaBytes(c [4]float32) [4]uint8 {
 	var out [4]uint8
 
-	for i, f := range c {
-		if f < 0 {
-			f = 0
-		}
-
-		if f > 1 {
-			f = 1
-		}
-
+	for i, f := range colors.Clamp(c) {
 		out[i] = uint8(f*255 + 0.5)
 	}
 

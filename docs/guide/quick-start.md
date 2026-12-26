@@ -19,13 +19,13 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	a := app.New()
 	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
-		label.New("Hello, Rasm", label.Opt{Bold: true}),
+		text.New("Hello, Rasm", text.Opt{Bold: true}),
 		button.New("Click me", button.Opt{
 			OnClick: func() { fmt.Println("clicked") },
 		}),
@@ -56,7 +56,7 @@ Use `RenderRaster` to draw a frame without a display:
 ```go
 a := app.New()
 window := a.NewWindowWith("Hello", [2]int{420, 320}, app.Opts{},
-	label.New("Hello, Rasm", label.Opt{}),
+	text.New("Hello, Rasm", text.Opt{}),
 )
 defer a.Close()
 
@@ -77,11 +77,11 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-root := column.New(column.Opt{}, label.New("Hello", label.Opt{}))
+root := column.New(column.Opt{}, text.New("Hello", text.Opt{}))
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)

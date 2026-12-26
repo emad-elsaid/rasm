@@ -47,11 +47,13 @@ const (
 	TouchScroll
 	TouchPinch
 	TouchSpent
-	TouchSelection
+	TouchControl
 )
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
+	layer *Base
+
 	C            []touchContact
 	cancelling   bool
 	State        TouchState
@@ -143,4 +145,11 @@ func (t *touch) contactFree(i int) {
 
 	t.State = TouchIdle
 	t.Lead = -1
+}
+
+func (t *touch) withinSlop(c *touchContact, scale float32) bool {
+	dx, dy := c.x-t.DownX, c.y-t.DownY
+	slop := touchSlopDP * scale
+
+	return dx*dx+dy*dy <= slop*slop
 }

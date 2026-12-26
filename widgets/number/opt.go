@@ -25,7 +25,7 @@ type Opt struct {
 
 // Configure applies the initial value and options to an initialized field or slider.
 func (o Opt) Configure(n *Field, label string, value float64) {
-	owner := n.NumericRange.OwnerBase()
+	owner := n.OwnerBase()
 	o.Apply(owner.Widget)
 
 	n.units = maps.Clone(o.Units)

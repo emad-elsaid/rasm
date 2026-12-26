@@ -119,7 +119,7 @@ It excludes window presentation and pixel readback.
 ```go
 a := app.New()
 window := a.NewWindowWith("test", [2]int{320, 200}, app.Opts{},
-	label.New("hello", label.Opt{}),
+	text.New("hello", text.Opt{}),
 )
 defer a.Close()
 
@@ -132,7 +132,7 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := column.New(column.Opt{}, label.New("hello", label.Opt{}))
+root := column.New(column.Opt{}, text.New("hello", text.Opt{}))
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
@@ -285,7 +285,7 @@ clipboard. `New` lays out the tree immediately. Use session methods to record
 input, and `Frame` wherever the test needs a full raster:
 
 ```go
-field := text.New("", "", text.Opt{})
+field := textfield.New("", "", textfield.Opt{})
 s := coretest.New(column.New(column.Opt{}, field), 320, 100)
 defer s.Close()
 s.Frame()
@@ -303,7 +303,7 @@ require.NoError(t, err)
 var trace coretest.Recording
 require.NoError(t, json.Unmarshal(data, &trace))
 
-fresh := text.New("", "", text.Opt{})
+fresh := textfield.New("", "", textfield.Opt{})
 got, err := trace.Replay(column.New(column.Opt{}, fresh))
 require.NoError(t, err)
 defer got.Close()

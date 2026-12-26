@@ -19,12 +19,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/radio"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type scene struct {
@@ -37,9 +37,8 @@ type scene struct {
 }
 
 func newPanel(name, category string, pinned bool) *panel.Panel {
-	p := panel.New("", panel.Opt{})
+	p := panel.New(name, panel.Opt{})
 
-	p.Text = name
 	p.Category = category
 
 	if pinned {
@@ -88,16 +87,16 @@ func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar.Current = 0
 
 	item := newPanel("Transform", "Item", false)
-	item.Body.Add(label.New("Location", label.Opt{}))
-	item.Body.Add(label.New("Rotation", label.Opt{}))
-	item.Body.Add(label.New("Scale", label.Opt{}))
+	item.Body.Add(text.New("Location", text.Opt{}))
+	item.Body.Add(text.New("Rotation", text.Opt{}))
+	item.Body.Add(text.New("Scale", text.Opt{}))
 
 	tool := newPanel("Snap", "Tool", false)
-	tool.Body.Add(label.New("Increment", label.Opt{}))
-	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
+	tool.Body.Add(text.New("Increment", text.Opt{}))
+	tool.Body.Add(text.New("Absolute Grid", text.Opt{}))
 
 	pinned := newPanel("Pinned", "View", true)
-	pinned.Body.Add(label.New("Always visible", label.Opt{}))
+	pinned.Body.Add(text.New("Always visible", text.Opt{}))
 
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
@@ -108,7 +107,8 @@ func (s *scene) addSidebar(body *row.Row) {
 
 func (s *scene) addFrame(body *row.Row) {
 	s.frame = frame.New()
-	s.frame.Text = "Editor Frame"
+	s.frame.SetText("Editor Frame")
+
 	s.frame.Padding = 8
 
 	body.Add(s.frame)
@@ -118,7 +118,7 @@ func (s *scene) addFrame(body *row.Row) {
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
 		r := radio.New()
 
-		r.Label = name
+		r.SetLabel(name)
 
 		if i == 0 {
 			r.Value = 1

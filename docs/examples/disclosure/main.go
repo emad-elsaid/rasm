@@ -8,7 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -16,7 +16,7 @@ func main() {
 	details := disclosure.New("Build details", disclosure.Opt{
 		Collapsed: true,
 		OnToggle:  func(open bool) { fmt.Println("Open:", open) },
-	}, label.New("All checks passed", label.Opt{}))
+	}, text.New("All checks passed", text.Opt{}))
 	// #endregion disclosure
 	example.Show("disclosure", 480, 300, details)
 }

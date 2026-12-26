@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type track struct {
@@ -105,12 +105,12 @@ func (l *Layout) Destroy() {
 
 // Frame lays out children using pack, grid, or place
 type Frame struct {
-	caption     *label.Label
+	caption     *text.Text
 	NoPropagate bool
 	rasm.Base
-	layout Layout
-	rasm.Background
-	rasm.Caption
+	layout  Layout
+	BG      [4]float32
+	HasBG   bool
 	Padding int
 
 	columns, rows map[uint]track
@@ -119,13 +119,44 @@ type Frame struct {
 // New creates a frame node.
 func New(children ...rasm.Widget) *Frame {
 	w := &Frame{}
-	w.layout.InitLayout(rasm.InitBase(w, &w.Background, &w.Caption))
+	w.layout.InitLayout(rasm.InitBase(w))
 
 	for _, child := range children {
 		w.Add(child)
 	}
 
 	return w
+}
+
+// BackgroundColor returns the frame fill.
+func (w *Frame) BackgroundColor() [4]float32 {
+	return w.BG
+}
+
+// SetBG sets the frame fill, clearing it for zero alpha.
+func (w *Frame) SetBG(c [4]float32) {
+	w.BG = c
+	w.HasBG = c[3] > 0
+	w.Invalidate()
+}
+
+// DisplayText returns the optional frame heading.
+func (w *Frame) DisplayText() string {
+	if w.caption == nil {
+		return ""
+	}
+
+	return w.caption.Text
+}
+
+// SetText sets the frame heading, hiding it when empty.
+func (w *Frame) SetText(s string) {
+	if w.caption != nil {
+		w.caption.SetText(s)
+	} else if s != "" {
+		w.caption = text.New(s, text.Opt{CaptionOf: &w.Base})
+		w.Invalidate()
+	}
 }
 
 // WidgetInfo returns the frame widget's class metadata.
@@ -175,7 +206,7 @@ func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
-	if n.Text != "" {
+	if n.DisplayText() != "" {
 		return 1.25 * rd.LayoutUnit()
 	}
 
@@ -281,7 +312,7 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from int, cavityH float32) float32 
 }
 
 func packAxis(origin, available, size float32, leading bool) (float32, float32, float32) {
-	size = scalar.ClampF(size, 0, available)
+	size = scalar.Clamp(size, 0, available)
 	if leading {
 		return origin, size, origin + size
 	}
@@ -557,7 +588,7 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 
 	width, height := max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, n) != 0 {
-		width = max(width, label.TextWidth(rd, n.Text)+2*rd.LayoutUnit())
+		width = max(width, text.PlainWidth(rd, n.caption.Text)+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -565,10 +596,6 @@ func (n *Frame) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange applies each child's geometry manager inside the frame insets.
 func (n *Frame) Arrange(rd *rasm.Renderer) {
-	if frameHeaderH(rd, n) != 0 && n.caption == nil {
-		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
-	}
-
 	l, t, r, b := frameInsets(rd, n)
 	bounds := n.LayoutRect
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
@@ -601,7 +628,7 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 			colors.RGBA(rd.Theme.PanelHeader))
 
 		tr := rasm.Pixels(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
-		n.caption.Paint(rd, tr, n.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		n.caption.Paint(rd, tr, n.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	} else if n.HasBG {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
 	}

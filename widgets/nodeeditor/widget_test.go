@@ -15,9 +15,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -176,7 +176,7 @@ func TestNodeEditor_Node(t *testing.T) {
 			"i|B|int|3",
 		})
 		require.Equal(t, 2, editor.ChildCount())
-		require.False(t, editor.Add(label.New("not a graph node", label.Opt{})))
+		require.False(t, editor.Add(text.New("not a graph node", text.Opt{})))
 		require.Equal(t, "Value", a.Label)
 
 		require.Equal(t, 1, a.SocketCount(false))
@@ -1120,7 +1120,7 @@ func TestNodeEditor_Zoom(t *testing.T) {
 	body.Add(button.New("", button.Opt{}))
 	body.Add(checkbox.New("", false, checkbox.Opt{}))
 
-	field := text.New("", "", text.Opt{})
+	field := textfield.New("", "", textfield.Opt{})
 	body.Add(field)
 	n.Add(body)
 	nodeLayout(t, ctx, editor, 30, 30, .5)
@@ -1137,7 +1137,7 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 		t.Run(hide, func(t *testing.T) {
 			ctx, editor := nodeRig(t, 700, 500)
 			n := nodeAdd(t, editor, "Name", 20, 20, nil)
-			field := text.New("", "", text.Opt{})
+			field := textfield.New("", "", textfield.Opt{})
 			n.Add(field)
 			nodeLayout(t, ctx, editor, 30, 30, 1)
 
@@ -1268,7 +1268,7 @@ func TestOutput(t *testing.T) {
 		t.Cleanup(ctx.Free)
 
 		n := nodeAdd(t, editor, "Value", 20, 20, []string{"o||float"})
-		field := text.New("", "", text.Opt{})
+		field := textfield.New("", "", textfield.Opt{})
 		n.Add(field)
 		nodeLayout(t, ctx, editor, 30, 30, 1.16)
 

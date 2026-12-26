@@ -6,14 +6,14 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // HSVColor keeps a standalone color control and its numeric readout in sync.
 type HSVColor struct {
 	hsv     [3]float32
 	control rasm.Widget
-	text    *label.Label
+	text    *text.Text
 }
 
 // NewHSV takes hue in turns and saturation and brightness in the range 0–1.
@@ -36,9 +36,9 @@ func (c *HSVColor) SetHSV(h, s, v float32) {
 }
 
 // Readout connects the control to a label showing degrees and percentages.
-func (c *HSVColor) Readout(control rasm.Widget) *label.Label {
+func (c *HSVColor) Readout(control rasm.Widget) *text.Text {
 	c.control = control
-	c.text = label.New(c.description(), label.Opt{})
+	c.text = text.New(c.description(), text.Opt{})
 
 	return c.text
 }

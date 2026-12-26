@@ -7,11 +7,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]Tab{{Title: "Scene", Page: label.New("Scene", label.Opt{})}}, Opt{})
+		return New([]Tab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}, Opt{})
 	})
 }

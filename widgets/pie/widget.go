@@ -14,8 +14,9 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // W, E, S, N, NW, NE, SW, SE in clockwise steps from north.
@@ -32,10 +33,10 @@ const (
 
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
-	rasm.HoverIndex
+	Hot int
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem
@@ -67,10 +68,10 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		items = level
 	}
 
-	w := &Pie{}
-	rasm.InitBase(w, &w.HoverIndex)
+	w := &Pie{Hot: -1}
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)
@@ -88,7 +89,6 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	w.key = ctx.KeyHeld
 	w.clickStyle = w.key == ""
 	w.opened = ctx.Now()
-	w.Hot = -1
 	w.Anim = 0 // items grow out of the center (none with reduced motion)
 
 	return w
@@ -113,6 +113,11 @@ func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
 	}
 
 	OpenPie(ctx, menu.Spec(items), title, atX, atY)
+}
+
+// HoveredIndex returns the highlighted wedge or -1 when none is highlighted.
+func (p *Pie) HoveredIndex() int {
+	return p.Hot
 }
 
 // RowCount returns the number of visible wedges, including More.
@@ -177,7 +182,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	it := &n.items[i]
 	metrics := rasm.RendererOf(n)
 	uu := metrics.LayoutUnit()
-	w := label.TextWidth(rd, it.Text) + 2*metrics.LayoutPad()
+	w := text.PlainWidth(rd, it.Text) + 2*metrics.LayoutPad()
 
 	if !it.Icon.IsZero() {
 		w += 16*metrics.Scale() + 0.3*uu
@@ -564,7 +569,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := label.TextWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
+		tw := text.PlainWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		menu.DrawBackground(rd, n, tr)
 		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
@@ -593,7 +598,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}
 
-		rd.Control(&w).Button(r, 0, rasm.CnrAll)
+		button.DrawBackground(rd, &w, r, 0, rasm.CnrAll)
 
 		n.caption.Underline, n.caption.UnderlineEnd = pieAccelRange(it.Text, n.accel[i])
 

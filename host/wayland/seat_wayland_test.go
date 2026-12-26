@@ -11,7 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
@@ -19,7 +19,7 @@ import (
 
 func TestPointerProxy_Dispatch(t *testing.T) {
 	v := virtuallist.New(50, func(int) rasm.Widget {
-		return label.New("row", label.Opt{})
+		return text.New("row", text.Opt{})
 	}, virtuallist.Opt{Height: 100})
 	s := coretest.New(v, 200, 100)
 

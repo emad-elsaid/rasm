@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNew(t *testing.T) {
-	row := label.New("Value", label.Opt{})
+	row := text.New("Value", text.Opt{})
 	body := New(row)
 	rd := rasm.NewRenderer()
 	rasm.Arrange(body, 0, 0, 200, 100, rd)

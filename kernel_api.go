@@ -131,7 +131,7 @@ func isEditable(n *Base) bool {
 }
 
 func collectEditable(n *Base, out []*Base) []*Base {
-	if _, passive := n.Widget.(HoverLayer); passive || !n.Visible() {
+	if _, passive := n.Widget.(HoverLayer); passive || !n.Visible() || !n.Enabled() {
 		return out
 	}
 
@@ -139,7 +139,7 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		return out
 	}
 
-	if isEditable(n) && n.Enabled() {
+	if isEditable(n) {
 		out = append(out, n)
 	}
 

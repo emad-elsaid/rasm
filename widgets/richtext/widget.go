@@ -172,13 +172,22 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 
 // Press starts a selection or extends it from the anchor with Shift.
 func (w *Richtext) Press(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && ctx.PreservesFocus(&w.Base) {
+		_, w.pressed = w.hit(e)
+		if e.Shift() {
+			w.pressed = -1
+		}
+
+		return 1
+	}
+
 	blocks, i := w.blocks()
 	for _, b := range blocks {
 		b.discardBlurred()
 	}
 
-	if ctx := w.Ctx(); ctx != nil {
-		ctx.Focus = &w.Base
+	if ctx := w.Ctx(); ctx != nil && !ctx.TakeFocus(w) {
+		return 0
 	}
 
 	pos, run := w.hit(e)
@@ -198,11 +207,11 @@ func (w *Richtext) Press(e *input.Event) int {
 
 // Drag extends the selection and cancels link activation.
 func (w *Richtext) Drag(e *input.Event) int {
+	w.pressed = -1
+
 	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
 		return 0
 	}
-
-	w.pressed = -1
 
 	blocks, _ := w.blocks()
 	j := nearest(blocks, e.X, e.Y)
@@ -866,8 +875,8 @@ func nearest(blocks []*Richtext, x, y int) int {
 	best, distance := 0, 0
 
 	for i, b := range blocks {
-		dx := x - scalar.ClampI(x, b.X, b.X+b.W)
-		dy := y - scalar.ClampI(y, b.Y, b.Y+b.H)
+		dx := x - scalar.Clamp(x, b.X, b.X+b.W)
+		dy := y - scalar.Clamp(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
 
 		if i == 0 || d < distance {

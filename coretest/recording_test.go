@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -78,7 +78,7 @@ func recordingTree(log *eventLog) rasm.Widget {
 
 func TestRecording_Replay(t *testing.T) {
 	t.Run("Edit and capture", func(t *testing.T) {
-		field := text.New("", "", text.Opt{})
+		field := textfield.New("", "", textfield.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 180, 70)
 
 		defer s.Close()
@@ -111,7 +111,7 @@ func TestRecording_Replay(t *testing.T) {
 		s.SetClipboard("changed after snapshot")
 
 		for range 2 {
-			fresh := text.New("", "", text.Opt{})
+			fresh := textfield.New("", "", textfield.Opt{})
 			got, err := trace.Replay(column.New(column.Opt{}, fresh))
 			require.NoError(t, err)
 

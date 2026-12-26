@@ -12,9 +12,9 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,9 +30,9 @@ func TestNew(t *testing.T) {
 		bar := New(Opt{})
 		root.Add(bar)
 
-		a, b := menubutton.New("", nil, menubutton.Opt{}), menubutton.New("", nil, menubutton.Opt{})
+		a := menubutton.New("File", nil, menubutton.Opt{})
+		b := menubutton.New("Edit", nil, menubutton.Opt{})
 
-		a.Text, b.Text = "File", "Edit"
 		bar.Add(a)
 
 		bar.Add(b)
@@ -96,10 +96,10 @@ func TestNew(t *testing.T) {
 
 		mb := menubutton.New("File", items, menubutton.Opt{Icon: icons.File()})
 		require.Equal(t, "menubutton", mb.Type())
-		require.Equal(t, "File", mb.Text)
+		require.Equal(t, "File", mb.DisplayText())
 		require.Equal(t, icons.File(), mb.Icon)
 
-		right := label.New("right", label.Opt{})
+		right := text.New("right", text.Opt{})
 		bar := New(Opt{Right: []rasm.Widget{right}}, mb,
 			menubutton.New("Edit", nil, menubutton.Opt{}))
 		require.Equal(t, "menubar", bar.Type())
@@ -121,13 +121,10 @@ func TestMenubar_Arrange(t *testing.T) {
 	bar := New(Opt{})
 	root.Add(bar)
 
-	file, edit := menubutton.New("", nil, menubutton.Opt{}), menubutton.New("", nil, menubutton.Opt{})
+	file := menubutton.New("File", nil, menubutton.Opt{})
+	edit := menubutton.New("Edit", nil, menubutton.Opt{})
 
-	file.Text, edit.Text = "File", "Edit"
-
-	right := button.New("", button.Opt{})
-
-	right.Text = "Go"
+	right := button.New("Go", button.Opt{})
 
 	bar.Add(file)
 	bar.Add(edit)

@@ -13,9 +13,10 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // dragPoint records the grip, initial panel position or current drag position.
@@ -31,31 +32,30 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
-	rasm.Caption
-	rasm.LeadingIcon
-	rasm.Disclosure
-	Pinned bool
+	Collapsed bool
+	Icon      icons.Icon
+	Pinned    bool
 
-	Body     *panelbody.PanelBody
-	Category string
-	drag     dragState
-	dragOrig int
+	Body               *panelbody.PanelBody
+	Category           string
+	drag               dragState
+	dragOrig           int
+	dragOpen, sweeping bool
 }
 
 // New creates a panel with options.
 func New(title string, o Opt, children ...rasm.Widget) *Panel {
-	w := &Panel{}
-	n := rasm.InitBase(w, &w.Caption, &w.LeadingIcon, &w.Disclosure)
+	w := &Panel{Icon: o.Icon}
+	rasm.InitBase(w)
 
 	w.Body = panelbody.New()
-	n.Add(w.Body)
+	w.Add(w.Body)
 
 	o.Apply(w)
-	w.SetText(title)
 
 	if o.Category != "" {
 		w.SetCategory(o.Category)
@@ -63,10 +63,6 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 
 	if o.Pinned {
 		w.SetPinned(true)
-	}
-
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
 	}
 
 	if o.Collapsed {
@@ -77,7 +73,7 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 		w.Add(h)
 	}
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
 	for _, c := range children {
 		w.Body.Add(c)
 	}
@@ -87,6 +83,33 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 	}
 
 	return w
+}
+
+// DisplayText returns the panel heading.
+func (p *Panel) DisplayText() string {
+	return p.caption.Text
+}
+
+// SetText replaces the heading and requests layout.
+func (p *Panel) SetText(s string) {
+	p.caption.SetText(s)
+}
+
+// SetIcon selects the icon before the heading.
+func (p *Panel) SetIcon(icon icons.Icon) {
+	p.Icon = icon
+	p.Relayout()
+	p.Invalidate()
+}
+
+// IsCollapsed reports whether the panel is folded.
+func (p *Panel) IsCollapsed() bool {
+	return p.Collapsed
+}
+
+// SetCollapsed folds or opens the panel without sending an input event.
+func (p *Panel) SetCollapsed(on bool) {
+	p.UpdateStyle(&p.Collapsed, on, true)
 }
 
 // Toggle flips the panel without sending an input event.
@@ -110,10 +133,10 @@ func (p *Panel) SetPinned(on bool) {
 // WidgetInfo identifies a panel with interactive header controls.
 func (*Panel) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:       "panel",
-		A11yRole:   rasm.RoleGroup,
-		Flags:      rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
-		DragGroup:  rasm.DragGroupPanel,
+		Name:     "panel",
+		A11yRole: rasm.RoleGroup,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
+
 		DragCursor: input.CursorMove,
 	}
 }
@@ -225,7 +248,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
 	bw, bh := rasm.Natural(body, rd)
 
 	controls := panelHeaderWidgetsW(rd, n)
-	hw := label.TextWidth(rd, n.Text) + 3*rd.LayoutUnit() + controls
+	hw := text.PlainWidth(rd, n.caption.Text) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -390,7 +413,7 @@ func setPanelOrder(n *Panel, order int) {
 	}
 }
 
-// Move events use stable layout order, before the axis is reversed.
+// Move events index content in stable layout order before axis reversal.
 func panelIndex(n *Panel) int {
 	if n.Parent == nil {
 		return -1
@@ -403,6 +426,10 @@ func panelIndex(n *Panel) int {
 		if c == &n.Base {
 			before = false
 
+			continue
+		}
+
+		if label := rasm.As[*text.Text](c); label != nil && label.IsCaption() {
 			continue
 		}
 
@@ -436,7 +463,10 @@ func panelTogglePin(n *Panel) {
 
 // Press handles header actions and starts grip dragging.
 func (n *Panel) Press(e *input.Event) int {
+	n.sweeping = false
+
 	ctx := n.Ctx()
+
 	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&input.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
 		panelTogglePin(n)
@@ -480,11 +510,29 @@ func (n *Panel) Press(e *input.Event) int {
 
 	panelSetOpen(n, n.Collapsed)
 
-	if ctx != nil {
-		ctx.StartDragToggle(rasm.DragGroupPanel, scalar.Btoi(!n.Collapsed))
-	}
+	n.sweeping = true
+	n.dragOpen = !n.Collapsed
 
 	return 1
+}
+
+// PanelBody returns the nested content container.
+func (n *Panel) PanelBody() *panelbody.PanelBody {
+	return n.Body
+}
+
+// TrackPress sweeps headers vertically from the original press.
+func (n *Panel) TrackPress(_, y int) bool {
+	ctx := n.Ctx()
+	if !n.sweeping || ctx == nil {
+		return false
+	}
+
+	return checkbox.Sweep(&n.Base, ctx.PressX, ctx.PressY, ctx.PressX, y, func(target *rasm.Base) bool {
+		other := rasm.As[*Panel](target)
+
+		return other != nil && other.ApplyDragToggle(n.dragOpen)
+	})
 }
 
 // Drag updates the panel position during reordering.
@@ -524,6 +572,8 @@ func panelMoveDrag(n *Panel, e *input.Event, horizontal bool) {
 
 // Release drops the panel before reporting its new index.
 func (n *Panel) Release(e *input.Event) int {
+	n.sweeping = false
+
 	moved := n.DragMode == 1
 	to := panelIndex(n)
 	panelEndDrag(n) // first: the move's handler may free the panel
@@ -540,6 +590,7 @@ func (n *Panel) Release(e *input.Event) int {
 
 // Cancel restores the original sibling order after a canceled drag.
 func (n *Panel) Cancel() {
+	n.sweeping = false
 	if n.DragMode != 1 {
 		return
 	}
@@ -651,7 +702,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	n.caption.Paint(rd, tr, n.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	n.caption.Paint(rd, tr, n.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 

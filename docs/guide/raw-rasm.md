@@ -4,17 +4,13 @@ Use a context directly for headless rendering or custom window integration.
 
 ## Build a tree
 
-Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/label`.
+Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/text`.
 
 ```go
-root := column.New(column.Opt{})
-root.Padding = 12
+root := column.New(column.Opt{Padding: 12})
 
-label := label.New("", label.Opt{})
-label.Text = "hello"
-
-button := button.New("", button.Opt{})
-button.Text = "Save"
+label := text.New("Draft", text.Opt{})
+button := button.New("Save", button.Opt{})
 
 root.Add(label)
 root.Add(button)
@@ -25,11 +21,12 @@ Built-in constructors handle their own setup. For custom widgets, call
 `rasm.InitBase(w)` in the constructor to initialize the embedded base.
 
 Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
-`scroll`, `button`, `label`, `number`, `text`, `dropdown`, `list`, `tree`,
+`scroll`, `button`, `text`, `number`, `textfield`, `dropdown`, `list`, `tree`,
 `gridview`, and so on. Set properties with typed methods:
 
 ```go
-label.SetText("hello")
+label.SetText("Saved")
+button.SetText("Save again")
 root.SetItem(button, flex.Item{Grow: 1})
 panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})
@@ -38,7 +35,7 @@ tree.SetHeaders([]string{"Name", "Kind"})
 Each plugin provides functions or methods for its own properties. For example,
 use `area.RegionSetSize`, `browser.SetDir`, `ramp.SetActive`, or
 `meter.SetBounds` to update a widget. Read values with typed getters such as
-`browser.Result()`, `node.Pos()`, and `n.TextValue()`.
+`browser.Result()`, `node.Pos()`, and `button.DisplayText()`.
 
 ## Render headlessly
 
@@ -293,7 +290,7 @@ configurations, and the parity rules.
 
 ## Widget primitives
 
-Rasm's drawing primitives are methods on the frame's renderer:
+Use `widgets/button` for button backgrounds and `widgets/text` for aligned captions:
 
 ```go
 r := gpu.NewRaster(200, 60)
@@ -305,8 +302,10 @@ th := rd.ThemeSnapshot()
 w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
-rd.Control(&w).Button(rect, 0, rasm.CnrAll)
-rasm.DrawText(rd, rect, "Button", th.Text, rasm.AlignCenter, false)
+button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
+caption := text.New("Button", text.Opt{Align: rasm.AlignCenter})
+rasm.Arrange(caption, 20, 20, 120, 28, rd)
+rasm.DrawTree(caption, rd)
 ```
 
 A renderer draws only between `BeginFrame` and `EndFrame`. Outside a frame,

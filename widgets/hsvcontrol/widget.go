@@ -59,7 +59,7 @@ func (n *HSVControl) Drag(e *input.Event) int {
 		hsv[1] = float32(e.X-n.X) / float32(max(1, n.W))
 		hsv[2] = 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 	case HueStrip:
-		hsv[0] = scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+		hsv[0] = scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 	case ValueStrip:
 		hsv[2] = 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 	default:
@@ -130,7 +130,7 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 		rd.R.HSVCircle(cx, cy, r, hsv[2])
 		rd.R.Ellipse(cx, cy, r, r, 1, colors.RGBA(rd.Theme.Regular.Outline))
 
-		dx, dy := colorfield.Offset(hsv[0], scalar.ClampF(hsv[1], 0, 1)*r)
+		dx, dy := colorfield.Offset(hsv[0], scalar.Clamp(hsv[1], 0, 1)*r)
 		n.drawCursor(rd, hsv, cx+dx, cy+dy)
 
 		return

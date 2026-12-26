@@ -50,7 +50,7 @@ func TestDemo_CreativePage(t *testing.T) {
 			show := rasm.FindWidget(creative, func(n *rasm.Base) bool {
 				b, ok := n.Widget.(*button.Button)
 
-				return ok && b.Text == "Show notification"
+				return ok && b.DisplayText() == "Show notification"
 			})
 			require.NotNil(t, show)
 			d.app.Ctx.Press(show.X+5, show.Y+5, 0)

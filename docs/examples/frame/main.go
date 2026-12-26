@@ -7,12 +7,12 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region frame
-	name := label.New("Name", label.Opt{})
+	name := text.New("Name", text.Opt{})
 	form := frame.New(name)
 	form.SetChildLayout(name, frame.Item{Manager: frame.GeomGrid, Sticky: rasm.AnchorW})
 	form.SetGridWeight(1, 0, 1, 120)

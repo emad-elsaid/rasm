@@ -74,6 +74,10 @@ func TestMatchingStructFiles(t *testing.T) {
 					return false
 				}
 
+				if path == "events.go" && (d.Name.Name == "EventKind" || strings.HasSuffix(d.Name.Name, "Event")) {
+					return false
+				}
+
 				if !strings.EqualFold(stem, strings.ReplaceAll(d.Name.Name, "_", "")) {
 					pos := files.PositionFor(d.Pos(), false)
 
@@ -593,7 +597,7 @@ func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
 	t.Helper()
 
 	switch file.Name.Name {
-	case "label", "text", "textarea", "richtext":
+	case "text", "textfield", "textarea", "richtext":
 		return
 	}
 
@@ -604,11 +608,7 @@ func checkTextOwnership(t *testing.T, files *token.FileSet, file *ast.File) {
 		}
 
 		switch sel.Sel.Name {
-		case "TextWidth":
-			if types.ExprString(sel.X) == "label" {
-				continue
-			}
-		case "MeasureText", "DrawText", "DrawTextAt", "DrawPadded", "DrawTextRun":
+		case "TextWidth", "MeasureText", "DrawText", "DrawTextAt", "DrawPadded", "DrawTextRun":
 		default:
 			continue
 		}

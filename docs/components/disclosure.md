@@ -16,7 +16,7 @@ to read the opposite state and `SetCollapsed(false)` to expand the group.
 details := disclosure.New("Details", disclosure.Opt{
     Collapsed: true,
     OnToggle: func(open bool) { fmt.Println(open) },
-}, label.New("Build output", label.Opt{}))
+}, text.New("Build output", text.Opt{}))
 ```
 
 Click the heading or press Space or Enter over it to toggle. Left closes and

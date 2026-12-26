@@ -12,7 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/selection"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,7 +21,7 @@ func TestWindow_PresentGPU(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv(selection.RendererEnv, mode)
 
-			ctx := rasm.NewContext(text.New("Direct3D", "", text.Opt{}))
+			ctx := rasm.NewContext(textfield.New("Direct3D", "", textfield.Opt{}))
 
 			defer ctx.Free()
 

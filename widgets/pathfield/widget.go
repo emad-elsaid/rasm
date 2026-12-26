@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -17,14 +17,14 @@ import (
 type PathField struct {
 	rasm.Base
 	layout    flex.Layout
-	field     *text.Text
+	field     *textfield.TextField
 	directory bool
 	onBrowse  func() string
 }
 
 // New uses OnBrowse when provided and otherwise opens a file browser.
 func New(label, value string, o Opt) *PathField {
-	field := text.New(label, value, text.Opt{
+	field := textfield.New(label, value, textfield.Opt{
 		OnChange: o.OnChange,
 	})
 	button := button.New("", button.Opt{

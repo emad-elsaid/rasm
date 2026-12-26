@@ -6,7 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/grid"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -19,10 +19,10 @@ func main() {
 	// #region grid
 	root := grid.New(
 		grid.Opt{},
-		label.New("One", label.Opt{}),
-		label.New("Two", label.Opt{}),
-		label.New("Three", label.Opt{}),
-		label.New("Four", label.Opt{}),
+		text.New("One", text.Opt{}),
+		text.New("Two", text.Opt{}),
+		text.New("Three", text.Opt{}),
+		text.New("Four", text.Opt{}),
 	)
 	// #endregion grid
 	example.Show("grid", 420, 180, root)
@@ -35,12 +35,12 @@ func alternate() {
 			Columns: new(3),
 			Spacing: new(12), Padding: 8,
 		},
-		label.New("One", label.Opt{}),
-		label.New("Two", label.Opt{}),
-		label.New("Three", label.Opt{}),
-		label.New("Four", label.Opt{}),
-		label.New("Five", label.Opt{}),
-		label.New("Six", label.Opt{}),
+		text.New("One", text.Opt{}),
+		text.New("Two", text.Opt{}),
+		text.New("Three", text.Opt{}),
+		text.New("Four", text.Opt{}),
+		text.New("Five", text.Opt{}),
+		text.New("Six", text.Opt{}),
 	)
 	// #endregion grid-alternate
 	example.Show("grid", 420, 180, root)

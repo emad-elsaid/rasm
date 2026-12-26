@@ -8,12 +8,19 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
+		preview := text.New("Preview", text.Opt{Align: rasm.AlignCenter})
+
 		return New(Opt{Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
-			rasm.DrawText(rd, r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
+			r.Min.X += rd.Pad()
+
+			r.Max.X -= rd.Pad()
+			rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+			rasm.DrawTree(preview, rd)
 		}})
 	})
 }

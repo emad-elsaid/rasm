@@ -771,6 +771,38 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	for _, data := range []string{"text", "image", "unavailable"} {
+		t.Run("aborted paste/"+data, func(t *testing.T) {
+			area := New("draft", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
+			s := coretest.New(area, 320, 180)
+
+			defer s.Close()
+
+			host := rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+				if data == "unavailable" {
+					return "", false
+				}
+
+				s.Ctx.FocusNode(nil)
+
+				return "PASTE", true
+			}}
+			if data == "image" {
+				host.ClipImageFunc = func() (rasm.ClipboardImage, bool) {
+					s.Ctx.FocusNode(nil)
+
+					return rasm.ClipboardImage{MIME: "image/png", Data: []byte{1}}, true
+				}
+			}
+
+			s.Ctx.SetHost(host)
+			s.Ctx.FocusNode(area)
+			s.Key("", "a", input.Ctrl)
+			s.Key("", "v", input.Ctrl)
+			require.Equal(t, "draft", area.TextValue())
+		})
+	}
+
 	t.Run("Arrow crosses opposite direction newline", func(t *testing.T) {
 		n := textareaRig(t, 120, 160)
 		SetText(n, "abc\nسلام")

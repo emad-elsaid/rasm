@@ -4,10 +4,10 @@ package inspector
 
 import (
 	"github.com/emad-elsaid/rasm/widgets/logview"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 type console struct {
 	log    *logview.LogView
-	prompt *text.Text
+	prompt *textfield.TextField
 }

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/textline"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Text creates a wrapping hint with muted details, or nil for an empty string.
@@ -18,9 +18,8 @@ func Text(s string) rasm.Widget {
 		return nil
 	}
 
-	line := textline.New(s)
+	line := text.New(s, text.Opt{Wrap: true})
 
-	line.Wrap = true
 	line.ParagraphStyle = paragraphStyle
 
 	return line
@@ -279,7 +278,7 @@ func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
 
 	style.NoEmboss = 1
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
-	rd.Control(&style).Box(r, rasm.CnrAll, nil)
+	rd.Box(r, rasm.CnrAll, &style)
 }
 
 // DrawTree clips content to the surface without clipping the shadow.

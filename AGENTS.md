@@ -27,7 +27,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 | Task | Owner or example | First check |
 | --- | --- | --- |
 | Widget or demo | `widgets/AGENTS.md`, `widgets/button`, `widgets/column` | `scripts/test --quick` |
-| Pointer, selection, IME | `input.go`, `events.go`, `textinteraction.go`, `coretest/AGENTS.md` | `scripts/test . -run 'TestContext_'` |
+| Pointer, selection, IME | `input.go`, `events.go`, `widgets/selectionhandles`, `coretest/AGENTS.md` | `scripts/test . -run 'TestContext_'` |
 | Layout or motion | `layout.go`, `anim/animation.go`, `widgets/panel` | `scripts/test --headless . ./anim` |
 | Raster or backend | `context.go`, `gpu/AGENTS.md`, `gpu/backends/AGENTS.md` | `scripts/test --gpu` |
 | Window or host | `app/app.go`, `host/AGENTS.md` | `scripts/test --live` |
@@ -45,7 +45,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 ## Architecture
 
 - Before editing Go, follow [Go readability](docs/guide/contributing.md#go-readability), including lint and layout checks.
-- Keep methods in the file that declares their struct. Outside `widgets/`, name the file after its exported struct. `scripts/test --quick` checks both rules.
+- Keep methods in the file that declares their struct. Outside `widgets/`, name the file after its exported struct. Root event payloads and `EventKind` share `events.go`. `scripts/test --quick` checks both rules.
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 - Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
 - `internal/architecture` checks native and wasm imports. Classify new packages there.

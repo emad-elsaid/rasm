@@ -38,7 +38,7 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	}
 
 	v.contentH = ch
-	v.scrollY = scalar.ClampI(v.scrollY, 0, v.limit(h))
+	v.scrollY = scalar.Clamp(v.scrollY, 0, v.limit(h))
 
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
@@ -87,7 +87,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 
 	old := v.scrollY
 
-	v.scrollY = scalar.ClampI(old-step, 0, limit)
+	v.scrollY = scalar.Clamp(old-step, 0, limit)
 
 	atEnd := ScrollAtEnd(v.scrollY, limit, px)
 
@@ -152,7 +152,7 @@ func (v *rootViewport) updateAlpha(ctx *Context, x, y int) bool {
 		dx = x - track.Max.X
 	}
 
-	alpha := 1 - scalar.ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
+	alpha := 1 - scalar.Clamp(float32(dx)/(26*ctx.Scale()), 0, 1)
 	if y < scalar.IRound(v.headerH) {
 		alpha = 0
 	}

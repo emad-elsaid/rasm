@@ -121,7 +121,7 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
-	ClsUnclamped   = 1 << 6 // color components may leave 0..1
+
 )
 
 // BaseWidget exposes the tree node shared by widgets that embed Base.
@@ -150,7 +150,7 @@ func InitBase(w Widget, parts ...Component) *Base {
 	n.Corners = cmp.Or(n.Corners, CnrAll)
 
 	for _, part := range parts {
-		part.attachTo(n)
+		part.AttachTo(n)
 	}
 
 	return n

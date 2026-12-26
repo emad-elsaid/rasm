@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGrid_Arrange(t *testing.T) {
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		g := New(Opt{}, label.New("a", label.Opt{}), label.New("b", label.Opt{}))
+		g := New(Opt{}, text.New("a", text.Opt{}), text.New("b", text.Opt{}))
 		g.SetPaddingUnits(0.25)
 		g.SetSpacingUnits(0.125)
 
@@ -39,7 +39,7 @@ func TestGrid_Arrange(t *testing.T) {
 		g.SetSpacing(0)
 
 		for range 12 {
-			g.Add(label.New("x", label.Opt{}))
+			g.Add(text.New("x", text.Opt{}))
 		}
 
 		rasm.Arrange(g, 0, 0, 103, 30, rasm.NewRenderer())
@@ -59,7 +59,7 @@ func TestGrid_Arrange(t *testing.T) {
 		g.SetSpacing(0)
 
 		for range 7 {
-			g.Add(label.New("x", label.Opt{}))
+			g.Add(text.New("x", text.Opt{}))
 		}
 
 		rasm.Arrange(g, 0, 0, 113.5, 30, rasm.NewRenderer())
@@ -70,7 +70,7 @@ func TestGrid_Arrange(t *testing.T) {
 	g := New(Opt{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 
-	a, b, c := label.New("a", label.Opt{}), label.New("b", label.Opt{}), label.New("c", label.Opt{})
+	a, b, c := text.New("a", text.Opt{}), text.New("b", text.Opt{}), text.New("c", text.Opt{})
 	g.Add(a)
 	g.Add(b)
 

@@ -2,13 +2,15 @@
 
 package gpu
 
+import "github.com/emad-elsaid/rasm/internal/scalar"
+
 func fallbackColor(img *Pixmap, src *[4]float32) ([4]float32, bool) {
 	sx, sy, sw, sh := 0, 0, img.W, img.H
 	if src != nil {
-		sx = min(max(int(src[0]), 0), img.W)
-		sy = min(max(int(src[1]), 0), img.H)
-		sw = min(max(int(src[2]), 0), img.W-sx)
-		sh = min(max(int(src[3]), 0), img.H-sy)
+		sx = scalar.Clamp(int(src[0]), 0, img.W)
+		sy = scalar.Clamp(int(src[1]), 0, img.H)
+		sw = scalar.Clamp(int(src[2]), 0, img.W-sx)
+		sh = scalar.Clamp(int(src[3]), 0, img.H-sy)
 	}
 
 	var c [4]float32
@@ -41,9 +43,9 @@ func fallbackColor(img *Pixmap, src *[4]float32) ([4]float32, bool) {
 			return [4]float32{}, false
 		}
 
-		c[0] = clampf(float32((sr+sa/2)/sa)/255, 0, 1)
-		c[1] = clampf(float32((sg+sa/2)/sa)/255, 0, 1)
-		c[2] = clampf(float32((sb+sa/2)/sa)/255, 0, 1)
+		c[0] = scalar.Clamp(float32((sr+sa/2)/sa)/255, 0, 1)
+		c[1] = scalar.Clamp(float32((sg+sa/2)/sa)/255, 0, 1)
+		c[2] = scalar.Clamp(float32((sb+sa/2)/sa)/255, 0, 1)
 		c[3] = float32(sa/uint64(n)) / 255
 	} else {
 		c = [4]float32{0.5, 0.5, 0.5, 1} // NV12 placeholder without an Image sink

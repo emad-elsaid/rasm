@@ -6,29 +6,29 @@ package enum
 import (
 	"image"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
-	labels []*label.Label
+	labels []*text.Text
 	rasm.Base
 	tooltip.Support
 	menu.Choice
-	rasm.HoverIndex
+	Hot      int
 	Vertical bool
 }
 
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
-	n := &Enum{}
-	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
+	n := &Enum{Hot: -1}
+	rasm.InitBase(n, &n.Choice)
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
@@ -41,6 +41,11 @@ func New(label string, items []string, value string, opt Opt) *Enum {
 	}
 
 	return n
+}
+
+// HoveredIndex returns the hovered segment or -1.
+func (w *Enum) HoveredIndex() int {
+	return w.Hot
 }
 
 // SetVertical stacks the enum choices vertically.
@@ -73,7 +78,7 @@ func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
 		var widest float32
 
 		if n.Label != "" {
-			widest = label.TextWidth(rd, n.Label)
+			widest = text.PlainWidth(rd, n.Label)
 		}
 
 		for i := range labels {
@@ -127,7 +132,7 @@ func (n *Enum) Leave() int {
 
 // Arrange assigns a caption to the title and each segment.
 func (n *Enum) Arrange(rd *rasm.Renderer) {
-	n.labels = label.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+	n.labels = text.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.
@@ -177,7 +182,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 		}
 
 		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
-		rd.Control(&w).Button(s, st, corners)
+		button.DrawBackground(rd, &w, s, st, corners)
 
 		label := labels[i]
 		if n.IconOnly {
@@ -245,7 +250,7 @@ func (n *Enum) A11yDo(item, action int) int {
 
 func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
 	if n.Label != "" && !n.Vertical {
-		return label.TextWidth(rd, n.Label) + 2*rd.LayoutPad()
+		return text.PlainWidth(rd, n.Label) + 2*rd.LayoutPad()
 	}
 
 	return 0
@@ -264,7 +269,7 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 		return rd.LayoutUnit()
 	}
 
-	return label.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
+	return text.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
 }
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {

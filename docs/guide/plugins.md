@@ -136,8 +136,8 @@ root.Add(button.New("", button.Opt{}))
 packages such as `widgets/button` explicitly for their constructors.
 
 Composite widgets import the widgets they use. For example, `filebrowser`
-imports `filelist`, `text`, `panel`, and `menu`. The `colorpicker` package
-imports `hsvcontrol`, `slider`, and `text`. Go rejects import cycles.
+imports `filelist`, `textfield`, `panel`, and `menu`. The `colorpicker` package
+imports `hsvcontrol`, `slider`, and `textfield`. Go rejects import cycles.
 
 To customize a built-in widget, write a constructor or compose existing widgets.
 
@@ -186,7 +186,7 @@ rd.R.Circle(x, centerY, radius, 0, colors.RGBA(palette.Text))
 ```
 
 `WidgetState` owns one palette per widget. For repeated parts, call
-`rd.ItemState(key, resolvedColors, state)` or `rd.ListItem(key, rect, state)`.
+`rd.ItemState(key, resolvedColors, state)`.
 For each track type, scalar or palette, use comparable, stable keys that are
 unique within the widget. Prefer item identity when rows move.
 

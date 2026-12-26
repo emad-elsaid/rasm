@@ -2,6 +2,7 @@
 package rasm
 
 import (
+	"go/types"
 	"testing"
 	"time"
 
@@ -44,25 +45,20 @@ func (c *detachFixture) Detached(child *Base) {
 }
 
 type propFixture struct {
+	Base
 	ChangeHook
 	AnimationProgress
-	Background
-	Disclosure
-	HoverIndex
-	Edit *text.Editor
-	Base
-	LabelText
-	LeadingIcon
-	NumericRange
-	FieldStyle
-	TextInput
-	ChoiceItems
-	IconItems
-	VerticalScroll
-	HorizontalScroll
-	FactorValue
-	ColorField
-	Selection
+	Edit      *text.Editor
+	Collapsed bool
+	Value     float64
+	Text      string
+}
+
+func newPropFixture() *propFixture {
+	w := &propFixture{}
+	InitBase(w)
+
+	return w
 }
 
 func (w *propFixture) ActiveEdit() *text.Editor {
@@ -73,28 +69,34 @@ func (w *propFixture) ClearEdit() {
 	w.Edit = nil
 }
 
-func newPropFixture() *propFixture {
-	w := &propFixture{}
-	InitBase(
-		w,
-		&w.Background,
-		&w.Disclosure,
-		&w.HoverIndex,
-		&w.LabelText,
-		&w.LeadingIcon,
-		&w.NumericRange,
-		&w.FieldStyle,
-		&w.TextInput,
-		&w.ChoiceItems,
-		&w.IconItems,
-		&w.VerticalScroll,
-		&w.HorizontalScroll,
-		&w.FactorValue,
-		&w.ColorField,
-		&w.Selection,
-	)
+func (w *propFixture) IsCollapsed() bool {
+	return w.Collapsed
+}
 
-	return w
+func (w *propFixture) ScalarValue() float64 {
+	return w.Value
+}
+
+func (w *propFixture) SetValue(value float64) {
+	RecordUndo(w, UndoNumber)
+
+	w.Value = value
+	Changed(w)
+}
+
+func (w *propFixture) TextValue() string {
+	return w.Text
+}
+
+func (w *propFixture) SetTextValue(value string) {
+	w.Text = value
+}
+
+func (w *propFixture) SetValueString(value string) {
+	RecordUndo(w, UndoText)
+
+	w.Text = value
+	Changed(w)
 }
 
 type freeFixture struct {
@@ -143,13 +145,14 @@ func newTestRow() *rowFixture {
 
 type captionFixture struct {
 	Base
-	Caption
+	Text string
 }
 
 func newTestCaption(text string) *captionFixture {
 	w := &captionFixture{}
-	InitBase(w, &w.Caption)
-	w.SetText(text)
+	InitBase(w)
+
+	w.Text = text
 
 	return w
 }
@@ -158,20 +161,45 @@ func (w *captionFixture) Measure(rd *Renderer) (float32, float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 
-type scalarFixture struct {
-	Base
-	Scalar
-	FactorValue
-}
-
-func newTestScalar() *scalarFixture {
-	w := &scalarFixture{}
-	InitBase(w, &w.Scalar, &w.FactorValue)
-
-	return w
-}
-
 func TestInitBase(t *testing.T) {
+	t.Run("Base state stays generic", func(t *testing.T) {
+		pkg := kernelTypes(t)
+		base := pkg.Scope().Lookup("Base").Type()
+		fields, ok := base.Underlying().(*types.Struct)
+		require.True(t, ok)
+
+		for field := range fields.Fields() {
+			if iface, ok := field.Type().Underlying().(*types.Interface); ok {
+				require.NotZero(t, iface.NumMethods(), "untyped Base field %s", field.Name())
+			}
+		}
+
+		for _, name := range []string{
+			"Flags", "LayoutData", "User", "Ref", "Anim", "ViewSeen", "Collapsed", "Vector",
+			"OnClick", "OnChange", "Opaque", "Desc", "Tooltip",
+			"extras", "Text", "Label", "Icon", "IconOn", "Value", "Defval", "Color",
+			"Spacing", "Padding", "Rows", "Columns", "Current", "Items", "Mask", "Factor", "ScrollX",
+			"BG", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
+		} {
+			obj, _, _ := types.LookupFieldOrMethod(base, false, pkg, name)
+			_, found := obj.(*types.Var)
+			require.False(t, found, "Base field %s", name)
+		}
+
+		methods := types.NewMethodSet(types.NewPointer(base))
+
+		for _, name := range []string{
+			"SetFlag", "SetRef", "SetNoPropagate", "SetCollapsed", "SetInteger", "SetVertical",
+			"Numeric", "Choices", "Field", "Links", "Offsets", "SetNum", "GetNum", "SetStr", "GetStr",
+			"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
+			"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIcons",
+			"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
+			"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon", "SetDescription", "SetTooltip",
+		} {
+			require.Nil(t, methods.Lookup(pkg, name), "Base method %s", name)
+		}
+	})
+
 	t.Run("ConstructorDefaults", func(t *testing.T) {
 		n := newTestStack()
 		require.NotNil(t, n)
@@ -183,41 +211,6 @@ func TestInitBase(t *testing.T) {
 		require.True(t, n.arrange)
 
 		require.Equal(t, CnrAll, n.Corners)
-
-		w := newPropFixture()
-		require.InDelta(t, 0.1, w.Step, 0)
-		require.Zero(t, w.Vmin)
-		require.InDelta(t, 1.0, w.Vmax, 0)
-		require.Equal(t, 3, w.Precision)
-		require.Equal(t, -1, w.Hot)
-	})
-
-	t.Run("CustomWidgetProperties", func(t *testing.T) {
-		w := newPropFixture()
-		w.SetMin(-2)
-		w.SetMax(4)
-		w.SetValue(8)
-		require.InDelta(t, 4.0, w.Value, 0)
-		require.InDelta(t, 4.0, w.Vmax, 0)
-		w.SetItems([]string{"A", "B"})
-		require.InDelta(t, 1.0, w.Value, 0)
-		require.Equal(t, []string{"A", "B"}, w.Items)
-
-		w.SetCurrent(1)
-		require.Equal(t, 1, w.Current)
-		w.SetValueSilent(0)
-		require.Equal(t, 1, w.Current)
-		w.SetPrecision(99)
-		require.Equal(t, 99, w.Precision)
-
-		w.Edit = text.NewEditor("secret", false)
-		w.SetMask("•")
-		require.Equal(t, '•', w.Mask)
-		require.Equal(t, w.Mask, w.Edit.Mask)
-		w.SetScrollX(12)
-		require.Equal(t, 12, w.ScrollX)
-		w.SetFactor(0.25)
-		require.InDelta(t, 0.25, w.Factor, 0)
 	})
 
 	t.Run("AcceptHook", func(t *testing.T) {
@@ -287,15 +280,13 @@ func TestContext_MeasureReset(t *testing.T) {
 }
 
 func TestBase_Relayout(t *testing.T) {
-	w := newTestCaption("")
-	w.SetText("hello")
+	w := newTestCaption("hello")
 
 	ctx := NewContext(w)
 
 	ctx.LayoutDirty = false
 
-	w.SetText("hello")
-	require.Equal(t, "hello", w.Text)
+	w.Relayout()
 	require.Empty(t, ctx.Dirty)
 	require.True(t, ctx.LayoutDirty)
 }
@@ -772,8 +763,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 	})
 
 	t.Run("FreeStopsConcreteWidgetMotion", func(t *testing.T) {
-		w := newTestScalar()
-		anim.Setter(w.SetFactor).To(1).Play(w.AnimationPlayer()).Release()
+		w := newPropFixture()
+		anim.Setter(w.SetValue).To(1).Play(w.AnimationPlayer()).Release()
 		require.True(t, w.AnimationPlayer().Player().Active())
 		w.Free()
 		require.False(t, w.AnimationPlayer().Player().Active())

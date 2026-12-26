@@ -17,6 +17,120 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func TestClamp(t *testing.T) {
+	require.InDelta(t, -1, Clamp(-4, -1.5, 0, true, false, true), 0)
+	require.InDelta(t, 3, Clamp(6, 0, 2.5, false, true, true), 0)
+	require.InDelta(t, 8, Clamp(8, 0, 1, true, false, false), 0)
+	require.InDelta(t, -8, Clamp(-8, 0, 1, false, true, false), 0)
+}
+
+func TestCalcFloatPrecision(t *testing.T) {
+	require.Equal(t, 2, calcFloatPrecision(2, 0.5))
+	require.Equal(t, 2, calcFloatPrecision(2, 0))
+	require.Equal(t, 4, calcFloatPrecision(2, 0.00001))
+	require.Equal(t, 6, calcFloatPrecision(2, 0.0000123456))
+	require.Equal(t, 6, calcFloatPrecision(6, 0.00001))
+	require.Equal(t, 6, calcFloatPrecision(99, 5))
+}
+
+func TestField_SetValueInitial(t *testing.T) {
+	t.Run("InitialValueKeepsFirstDefault", func(t *testing.T) {
+		w := New("", 0.5, Opt{})
+		require.InDelta(t, 0.5, w.Defval, 0)
+		w.SetValueInitial(2)
+		require.InDelta(t, 2.0, w.Value, 0)
+
+		w.SetRange(0, 1)
+		w.SetValueInitial(2)
+		require.InDelta(t, 1.0, w.Value, 0)
+		w.SetValueSilent(-1)
+		require.Zero(t, w.Value)
+		w.Reset()
+		require.InDelta(t, 0.5, w.Value, 0)
+	})
+	t.Run("IntegerValueRounds", func(t *testing.T) {
+		w := New("", 1.6, Opt{Integer: true})
+		require.InDelta(t, 2.0, w.Value, 0)
+		w.SetValueInitial(1.4)
+		require.InDelta(t, 1.0, w.Value, 0)
+	})
+}
+
+func TestField_SetValue(t *testing.T) {
+	t.Run("CustomWidgetProperties", func(t *testing.T) {
+		w := New("", 0, Opt{})
+		w.SetRange(-2, 4)
+		w.SetValue(8)
+		require.InDelta(t, 4.0, w.Value, 0)
+		require.InDelta(t, 4.0, w.Vmax, 0)
+		w.SetPrecision(99)
+		require.Equal(t, 99, w.Precision)
+	})
+	t.Run("NoChangeSetValueIsSilent", func(t *testing.T) {
+		w := New("", 0, Opt{})
+
+		w.OnChange = func() { t.Error("unexpected change notification") }
+		w.SetValueInitial(1)
+		w.SetValue(1)
+		w.SetValueSilent(2)
+		require.InDelta(t, 2.0, w.Value, 0)
+	})
+	t.Run("ChangedPayloadCarriesValue", func(t *testing.T) {
+		w := New("", 0, Opt{})
+		s := coretest.New(w, 240, 40)
+
+		defer s.Close()
+
+		var got float64
+
+		s.Ctx.Tap = func(e rasm.Event) {
+			if ev, ok := e.(rasm.ChangeEvent); ok {
+				got = ev.A
+			}
+		}
+
+		w.SetValue(3.5)
+		require.InDelta(t, 3.5, got, 0)
+	})
+	t.Run("SetValueComparesTheClampedValue", func(t *testing.T) {
+		n := New("", 10, Opt{Max: new(10.0), Step: new(0.4)})
+		s := coretest.New(n, 240, 40)
+
+		defer s.Close()
+
+		changes := 0
+
+		n.OnChange = func() { changes++ }
+
+		s.Click(230, 20, 0)
+
+		undo, _ := s.Ctx.History.Depth()
+		require.Zero(t, undo)
+		require.Zero(t, changes)
+		require.InDelta(t, 10.0, n.Value, 0)
+
+		s.Click(10, 20, 0)
+
+		undo, _ = s.Ctx.History.Depth()
+		require.Equal(t, 1, undo)
+		require.Equal(t, 1, changes)
+		require.True(t, s.Ctx.History.Undo())
+
+		changes = 0
+
+		s.Click(230, 20, 0)
+
+		_, redo := s.Ctx.History.Depth()
+		require.Equal(t, 1, redo)
+
+		n.SetInteger(true)
+		n.SetValueSilent(3)
+		s.Click(230, 20, 0)
+		require.InDelta(t, 3.0, n.Value, 0)
+		require.Zero(t, changes)
+	})
+}
+
 func TestNumber_SetStep(t *testing.T) {
 	w := New("", 0, Opt{})
 	w.SetRange(-4, 12)
@@ -622,6 +736,8 @@ func TestNew(t *testing.T) {
 
 		n = New("Amount", 0.4, Opt{})
 		require.False(t, n.Integer)
+		require.False(t, n.HasMin)
+		require.False(t, n.HasMax)
 		require.InDelta(t, 0.1, n.Step, 1e-9)
 		require.Equal(t, 3, n.Precision)
 	})

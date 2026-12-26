@@ -11,30 +11,32 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
-	lines   []line
-	matches []int
-	filter  string
-	view    list.Viewport
-	follow  bool
-	limit   int
+	lines         []line
+	matches       []int
+	filter        string
+	first         int
+	preferredRows int
+	follow        bool
+	limit         int
 }
 
 // New creates an empty log following its last visible line.
 func New(o Opt) *LogView {
-	w := &LogView{filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit}
+	if o.Rows <= 0 {
+		o.Rows = 10
+	}
 
-	w.view.Init(o.Rows)
+	w := &LogView{filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit, preferredRows: o.Rows}
 	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	o.Apply(w)
 
 	return w
@@ -62,7 +64,7 @@ func (w *LogView) Append(records ...string) {
 		w.lines = w.lines[drop:]
 		for len(w.matches) > 0 && w.matches[0] < drop {
 			w.matches = w.matches[1:]
-			w.view.First = max(0, w.view.First-1)
+			w.first = max(0, w.first-1)
 		}
 
 		for j := range w.matches {
@@ -79,7 +81,7 @@ func (w *LogView) Clear() {
 
 	w.lines = nil
 	w.matches = nil
-	w.view.First = 0
+	w.first = 0
 	w.follow = true
 	w.Invalidate()
 }
@@ -115,7 +117,7 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Measure requests the configured row count.
 func (w *LogView) Measure(rd *rasm.Renderer) (float32, float32) {
-	return 20 * rd.LayoutUnit(), float32(w.view.Rows) * rd.LayoutUnit()
+	return 20 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls by matching records and resumes following at the end.
@@ -125,11 +127,17 @@ func (w *LogView) Wheel(e *input.Event) int {
 	}
 
 	end := w.position(rasm.RendererOf(w))
-	moved := w.view.ScrollRows(&w.Base, end, e.Delta)
+	next := scalar.Clamp(w.first-e.Delta, 0, end)
 
-	w.follow = w.view.First == end
+	if next == w.first {
+		return 0
+	}
 
-	return moved
+	w.first = next
+	w.follow = w.first == end
+	w.Invalidate()
+
+	return 1
 }
 
 // Arrange fits the caption to the viewport.
@@ -140,9 +148,16 @@ func (w *LogView) Arrange(rd *rasm.Renderer) {
 // DrawTree paints only records intersecting the viewport.
 func (w *LogView) DrawTree(rd *rasm.Renderer) {
 	w.position(rd)
-	w.view.DrawRows(&w.Base, rd, w.Len(), func(i, y int) {
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+
+	defer rd.ClipPop()
+
+	y := w.Y
+	for i := w.first; i < w.Len() && y < w.Y+w.H; i++ {
 		w.lines[w.matches[i]].draw(rd, w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
-	})
+
+		y += rd.Unit()
+	}
 }
 
 func (w *LogView) index(i int) {
@@ -152,9 +167,9 @@ func (w *LogView) index(i int) {
 }
 
 func (w *LogView) position(rd *rasm.Renderer) int {
-	end := w.view.LastStart(&w.Base, rd, w.Len())
-	if w.follow || w.view.First >= end {
-		w.view.First = end
+	end := max(0, w.Len()-max(1, w.H/rd.Unit()))
+	if w.follow || w.first >= end {
+		w.first = end
 		w.follow = true
 	}
 
@@ -247,7 +262,7 @@ func (s *span) apply(params string) {
 	}
 }
 
-func (l line) draw(rd *rasm.Renderer, caption *label.Label, r image.Rectangle) {
+func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
 	style := span{}
 
 	for i := 0; i <= len(l.spans) && r.Dx() > 0; i++ {

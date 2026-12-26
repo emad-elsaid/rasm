@@ -24,12 +24,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
@@ -75,7 +75,7 @@ type editor struct {
 	app       *app.Window
 	screen    *screen.Screen
 	notice    *row.Row
-	message   *label.Label
+	message   *text.Text
 	discard   *button.Button
 	docs      []*document
 	panes     map[*area.Area]*pane
@@ -86,7 +86,7 @@ type editor struct {
 
 type pane struct {
 	area         *area.Area
-	info, status *label.Label
+	info, status *text.Text
 	title        *button.Button
 	doc          *document
 }
@@ -100,7 +100,7 @@ func newEditor() *editor {
 			e.addPane(a)
 		}
 	}}, first)
-	e.message = label.New("", label.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error()})
+	e.message = text.New("", text.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error()})
 	e.discard = button.New("Discard all and quit", button.Opt{
 		OnClick: func() { e.app.Close() },
 	})
@@ -169,8 +169,8 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = label.New("", label.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = label.New("", label.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
+	p.status = text.New("", text.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = text.New("", text.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
 
 	footer := areaheader.New(rasm.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 

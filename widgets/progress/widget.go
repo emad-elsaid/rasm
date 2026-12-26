@@ -4,9 +4,12 @@
 package progress
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -14,31 +17,47 @@ import (
 type Progress struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
-	rasm.Caption
-	rasm.FactorValue
+	caption *text.Text
+	Factor  float64
 }
 
 // New creates a bar whose drawing clamps value to 0..1.
 func New(value float64, o Opt) *Progress {
-	n := &Progress{}
-	rasm.InitBase(n, &n.Caption, &n.FactorValue)
+	n := &Progress{Factor: value}
+	rasm.InitBase(n)
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
-	n.SetFactor(value)
-
-	if o.Text != "" {
-		n.SetText(o.Text)
-	}
 
 	return n
 }
 
+// DisplayText returns the caption over the bar.
+func (w *Progress) DisplayText() string {
+	return w.caption.Text
+}
+
+// SetText replaces the caption over the bar.
+func (w *Progress) SetText(s string) {
+	w.caption.SetText(s)
+}
+
+// FactorAmount returns the fraction before display clamping.
+func (w *Progress) FactorAmount() float64 {
+	return w.Factor
+}
+
+// SetFactor updates the completion fraction.
+func (w *Progress) SetFactor(f float64) {
+	w.Factor = f
+	w.Relayout()
+	w.Invalidate()
+}
+
 // ScalarValue exposes the displayed fraction to accessibility clients.
 func (w *Progress) ScalarValue() float64 {
-	return scalar.ClampD(w.Factor, 0, 1)
+	return scalar.Clamp(w.Factor, 0, 1)
 }
 
 // Bounds reports the continuous unit interval used by the progress bar.
@@ -66,12 +85,25 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	}
 
 	col := rd.WidgetState(&rd.Theme.Progress, st)
-	rd.Control(&col).Progress(r, w.Corners, float32(w.Factor))
+	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.Plain(r, w.caption.Text, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo exposes the bar as a progress indicator.
 func (*Progress) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "progress", A11yRole: rasm.RoleProgress}
+}
+
+// DrawBar fills a fraction of a rounded track.
+func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int, factor float32) {
+	width := scalar.Clamp(factor, 0, 1) * float32(rect.Dx())
+	bar := rect
+
+	bar.Max.X = rect.Min.X + int(max(width, rd.WidgetRadius(w)))
+	rd.Box(rect, corners, w)
+
+	fill := *w
+	copy(fill.Inner[:3], fill.Item[:3])
+	rd.Box(bar, corners, &fill)
 }

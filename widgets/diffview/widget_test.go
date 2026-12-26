@@ -60,6 +60,24 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestDiffView_Wheel(t *testing.T) {
+	w := New("@@ first\n-old\n@@ second\n+new", Opt{Rows: 2})
+	s := coretest.New(w, 240, 2*rasm.RendererOf(w).Unit())
+
+	defer s.Close()
+
+	s.Frame()
+	s.Wheel(5, 5, -10, 0)
+	s.Frame()
+	s.Click(5, 5, 0)
+	s.Frame()
+
+	h, ok := w.Hunk(1)
+	require.True(t, ok)
+	require.True(t, h.Collapsed)
+	require.Equal(t, 1, w.first)
+}
+
 func TestDiffView_SetMode(t *testing.T) {
 	const mark = `\ No newline at end of file`
 

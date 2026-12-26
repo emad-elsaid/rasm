@@ -11,9 +11,9 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -26,12 +26,12 @@ func main() {
 	// #region scrollbar
 	const total, visible = 20, 5
 
-	var lines [visible]*label.Label
+	var lines [visible]*text.Text
 
 	items := column.New(column.Opt{})
 
 	for i := range lines {
-		lines[i] = label.New("", label.Opt{})
+		lines[i] = text.New("", text.Opt{})
 		items.Add(lines[i])
 	}
 

@@ -29,6 +29,7 @@ func TestOpenPie(t *testing.T) {
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
 
 	pie := rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
+	require.Equal(t, -1, pie.HoveredIndex())
 
 	pie.Anim = 1 // no animation: the items are on the radius
 
@@ -66,6 +67,27 @@ func TestOpenPie(t *testing.T) {
 }
 
 func TestPie_Key(t *testing.T) {
+	t.Run("release selects after a palette command opens the pie", func(t *testing.T) {
+		s := coretest.New(column.New(column.Opt{}), 640, 480)
+
+		defer s.Close()
+
+		picked := false
+
+		s.Motion(320, 240, 0)
+		menu.OpenPalette(s.Ctx, []menu.Item{{Text: "Pie", OnClick: func() {
+			Show(s.Ctx, []menu.Item{{Text: "West"}, {Text: "East", OnClick: func() { picked = true }}}, "", 320, 240)
+		}}}, nil)
+		s.Key("", "Return", 0)
+		s.Frame()
+		require.NotNil(t, rasm.As[*Pie](s.Ctx.Popups.At(0)))
+
+		s.Motion(400, 240, 0)
+		s.KeyRelease("Return", 0)
+		require.True(t, picked)
+		require.Zero(t, s.Ctx.Popups.Len())
+	})
+
 	ctx, _ := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150

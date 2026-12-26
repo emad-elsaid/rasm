@@ -59,8 +59,3 @@ func (a Action) Shortcut() string {
 
 	return "Ctrl " + strings.ToUpper(a.Key())
 }
-
-// TouchActions returns the floating toolbar commands in display order.
-func TouchActions() [4]Action {
-	return [...]Action{Cut, Copy, Paste, SelectAll}
-}

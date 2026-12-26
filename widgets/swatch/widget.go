@@ -5,25 +5,26 @@ package swatch
 
 import (
 	"fmt"
-
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
+	"image"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	rasm.Base
+	rasm.ChangeHook
 	tooltip.Support
-	caption *label.Label
-	rasm.LabelText
-	rasm.ColorField
-
+	caption           *text.Text
+	Color             [4]float32
+	Unclamped         bool
 	Alpha, Square     bool
 	ColorPickerOpener func(*rasm.Base) *rasm.Base
 }
@@ -31,11 +32,10 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+	rasm.InitBase(n)
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 
-	n.Color = rasm.Color{1, 1, 1, 1}
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 
@@ -62,6 +62,34 @@ func New(title string, value rasm.Color, o Opt) *Swatch {
 	}
 
 	return n
+}
+
+// ColorValue returns the current RGBA color.
+func (w *Swatch) ColorValue() rasm.Color {
+	return w.Color
+}
+
+// SetColor updates the preview without notifying listeners.
+func (w *Swatch) SetColor(c [4]float32) {
+	if !w.Unclamped {
+		c = colors.Clamp(c)
+	}
+
+	w.Color = c
+	w.Invalidate()
+}
+
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (w *Swatch) SetValueColor(c rasm.Color) {
+	c = colors.Clamp(c)
+	if w.Color == c {
+		return
+	}
+
+	rasm.RecordUndo(w, rasm.UndoColor)
+
+	w.Color = c
+	rasm.Changed(w)
 }
 
 // AlphaEnabled reports whether the picker should show its alpha slider.
@@ -148,8 +176,8 @@ func (w *Swatch) Press(e *input.Event) int {
 func (w *Swatch) Measure(rd *rasm.Renderer) (float32, float32) {
 	var lw float32
 
-	if w.Label != "" {
-		lw = label.TextWidth(rd, w.Label) + 2*rd.LayoutPad()
+	if w.caption.Text != "" {
+		lw = text.PlainWidth(rd, w.caption.Text) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
@@ -162,12 +190,10 @@ func (w *Swatch) Arrange(rd *rasm.Renderer) {
 
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *rasm.Renderer) {
-	w.caption.Clear()
-
 	lw := 0
-	if w.Label != "" {
-		lw = int(label.TextWidth(rd, w.Label)) + 2*rd.Pad()
-		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	if w.caption.Text != "" {
+		lw = int(text.PlainWidth(rd, w.caption.Text)) + 2*rd.Pad()
+		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
@@ -175,11 +201,11 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
-	rd.Control(&col).Swatch(r, st, w.Corners, opaque)
+	drawColor(rd, &col, r, st, w.Corners, opaque)
 
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
-		rd.Control(&col).Swatch(r, st, w.Corners, w.Color)
+		drawColor(rd, &col, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }
@@ -204,6 +230,16 @@ func (w *Swatch) SetAlpha(on bool) {
 	}
 }
 
+// LabelValue returns the control's label.
+func (w *Swatch) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Swatch) SetLabel(s string) {
+	w.caption.SetText(s)
+}
+
 func (w *Swatch) ownsPopup() bool {
 	ctx := w.Ctx()
 	if ctx == nil {
@@ -218,4 +254,21 @@ func (w *Swatch) ownsPopup() bool {
 	}
 
 	return false
+}
+
+func drawColor(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int, col [4]float32) {
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+
+	p.AlphaChecker = col[3] < 1
+
+	if state&rasm.STDisabled != 0 {
+		col[3] *= 0.5
+	}
+
+	if state&rasm.STAlignDown != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	p.Inner1, p.Inner2 = col, col
+	rd.R.WidgetBase(&p)
 }

@@ -8,14 +8,14 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region area-header
 	header := areaheader.New(rasm.Opt{},
-		label.New("Scene", label.Opt{}),
+		text.New("Scene", text.Opt{}),
 		separator.New(separator.Opt{Factor: new(1.0)}),
 		button.New("Save", button.Opt{}),
 	)

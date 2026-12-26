@@ -58,7 +58,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
@@ -91,6 +90,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -108,10 +108,10 @@ type demo struct {
 	app        *app.Window
 	tools      *inspector.Window
 	tabs       *tabs.Tabs
-	status     *label.Label
-	themeName  *label.Label
-	render     *label.Label
-	fps        *label.Label
+	status     *text.Text
+	themeName  *text.Text
+	render     *badge.Badge
+	fps        *badge.Badge
 	vsync      *checkbox.Checkbox
 	shownText  string
 	shownTitle string
@@ -185,7 +185,7 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 
 		last, frames = now, total
 		// At low rates, wait for a sample free of the label's own redraw.
-		changed = text != d.fps.Text && (!changed || delta > 2)
+		changed = text != d.fps.DisplayText() && (!changed || delta > 2)
 		if changed {
 			d.fps.SetText(text)
 		}
@@ -298,10 +298,10 @@ func (d *demo) inspectorButton(text string) *button.Button {
 }
 
 func (d *demo) buildHeader() rasm.Widget {
-	title := label.New("Rasm · Kitchen Sink", label.Opt{
+	title := text.New("Rasm · Kitchen Sink", text.Opt{
 		Bold: true,
 	})
-	version := label.New("rasm "+rasm.Version, label.Opt{
+	version := text.New("rasm "+rasm.Version, text.Opt{
 		Muted: true,
 	})
 	initial := "Dark"
@@ -335,8 +335,8 @@ func (d *demo) buildHeader() rasm.Widget {
 		Tooltip:  tooltip.Text("Pace animation frames with the display where supported"),
 		OnChange: d.setVSync,
 	})
-	d.fps = label.New("— FPS", label.Opt{
-		Align: rasm.AlignRight, Bold: true,
+	d.fps = badge.New("— FPS", badge.Opt{
+		Color:   &rasm.Color{},
 		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
@@ -353,13 +353,13 @@ func (d *demo) buildHeader() rasm.Widget {
 }
 
 func (d *demo) buildFooter() rasm.Widget {
-	d.status = label.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		label.Opt{Muted: true})
+	d.status = text.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		text.Opt{Muted: true})
 
-	keys := label.New("drag splits · wheel scrolls · drag curves and ramp stops",
-		label.Opt{Muted: true})
+	keys := text.New("drag splits · wheel scrolls · drag curves and ramp stops",
+		text.Opt{Muted: true})
 
-	d.render = label.New("", label.Opt{Muted: true})
+	d.render = badge.New("", badge.Opt{Color: &rasm.Color{}})
 
 	return row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}, Spacing: new(10)}, d.status, d.render, keys)
 }
@@ -685,7 +685,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 		{Name: "Width", Values: []float64{4, 8}},
 		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
 	}
-	areas := label.New("", label.Opt{})
+	areas := text.New("", text.Opt{})
 	update := func(int) {
 		w, h := fields[0].Values, fields[1].Values
 		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
@@ -794,19 +794,19 @@ func (d *demo) buildPages() ([]string, *tabs.Tabs) {
 }
 
 func (d *demo) overviewHeader() rasm.Widget {
-	d.themeName = label.New("theme "+d.app.Ctx.ThemeName(), label.Opt{Muted: true})
+	d.themeName = text.New("theme "+d.app.Ctx.ThemeName(), text.Opt{Muted: true})
 
 	return box.New(
 		box.Opt{Spacing: new(6), Padding: 12},
-		label.New("A working tour of Rasm", label.Opt{Bold: true}),
-		label.New(
+		text.New("A working tour of Rasm", text.Opt{Bold: true}),
+		text.New(
 			"Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors "+
 				"you would use in an addon or tool: no demo-only widgets.",
-			label.Opt{Muted: true},
+			text.Opt{Muted: true},
 		),
 		row.New(
 			row.Opt{Items: []flex.Item{{}, {}}, Spacing: new(8), Align: true},
-			label.New("rasm "+rasm.Version, label.Opt{Bold: true}),
+			text.New("rasm "+rasm.Version, text.Opt{Bold: true}),
 			d.themeName,
 		),
 	)
@@ -882,8 +882,8 @@ func (d *demo) buttonsPage() rasm.Widget {
 		fixedRow(
 			button.New("Hover me", button.Opt{Tooltip: tooltip.Text("A tooltip from button.Opt.Tooltip")}),
 			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: column.New(column.Opt{},
-				label.New("Save document", label.Opt{Bold: true, Icon: icons.Info()}),
-				label.New("Ctrl+S", label.Opt{Muted: true}),
+				text.New("Save document", text.Opt{Bold: true, Icon: icons.Info()}),
+				text.New("Ctrl+S", text.Opt{Muted: true}),
 			)}),
 			checkbox.New("Toggle me", false, checkbox.Opt{Tooltip: tooltip.Text("Booleans take tooltips too")}),
 			tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
@@ -917,7 +917,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 }
 
 func (d *demo) clickCounter() rasm.Widget {
-	counter := label.New("0 clicks", label.Opt{Bold: true})
+	counter := text.New("0 clicks", text.Opt{Bold: true})
 	add := func(n int) func() {
 		return func() { d.flashf("counter +%d", n) }
 	}
@@ -1000,14 +1000,14 @@ func (d *demo) inputsPage() rasm.Widget {
 }
 
 func (d *demo) textInputs() rasm.Widget {
-	echo := label.New("the live field echoes here", label.Opt{Muted: true})
-	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
+	echo := text.New("the live field echoes here", text.Opt{Muted: true})
+	text := section("Text", "Touch and hold a word to select it. Drag the handles or tap an editing action.",
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(2)}, Spacing: new(8)},
-			text.New("Name", "Cube", text.Opt{OnChange: func(v string) {
+			textfield.New("Name", "Cube", textfield.Opt{OnChange: func(v string) {
 				echo.SetText("name → " + v)
 				d.flashf("text name → %q", v)
 			}}),
-			text.New("Live", "", text.Opt{
+			textfield.New("Live", "", textfield.Opt{
 				Placeholder: "type…", Live: true,
 				OnChange: func(v string) { echo.SetText("live → " + v) },
 			}),
@@ -1031,10 +1031,10 @@ func (d *demo) textInputs() rasm.Widget {
 func (d *demo) typedEvents() rasm.Widget {
 	events := box.New(
 		box.Opt{Spacing: new(4), Padding: 10, Events: true},
-		label.New("Raw event inspector", label.Opt{Bold: true}),
-		label.New(
+		text.New("Raw event inspector", text.Opt{Bold: true}),
+		text.New(
 			"Click, drag, wheel or press a key while this box has focus.",
-			label.Opt{Muted: true},
+			text.Opt{Muted: true},
 		),
 	)
 	rasm.On(events, rasm.Handlers{
@@ -1108,7 +1108,7 @@ func (d *demo) choicesPage() rasm.Widget {
 		),
 		row.New(
 			row.Opt{Items: []flex.Item{{}}, Spacing: new(8)},
-			label.New("preview →", label.Opt{Muted: true}),
+			text.New("preview →", text.Opt{Muted: true}),
 			preview,
 		),
 	)
@@ -1139,11 +1139,11 @@ func (d *demo) feedbackPage() rasm.Widget {
 
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
 		row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)},
-			label.New("low", label.Opt{Muted: true}),
+			text.New("low", text.Opt{Muted: true}),
 			meter.New(0.22, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(1.0)}),
 		),
 		row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)},
-			label.New("high", label.Opt{Muted: true}),
+			text.New("high", text.Opt{Muted: true}),
 			meter.New(0.88, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(0.0)}),
 		),
 	)
@@ -1156,13 +1156,13 @@ func (d *demo) feedbackPage() rasm.Widget {
 		"The stand-alone Tk-style scrollbar reads First/Last fractions.",
 		row.New(
 			row.Opt{Items: []flex.Item{{}, {}, {}}, Spacing: new(8)},
-			label.New("vertical", label.Opt{Muted: true}),
+			text.New("vertical", text.Opt{Muted: true}),
 			vs,
 			tall,
 		),
-		row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, label.New("horizontal", label.Opt{Muted: true}), hs),
+		row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, text.New("horizontal", text.Opt{Muted: true}), hs),
 		separator.New(separator.Opt{Line: true}),
-		label.New("a line separator above", label.Opt{Muted: true}),
+		text.New("a line separator above", text.Opt{Muted: true}),
 	)
 
 	return page("Bars, gauges and the small feedback primitives.", progressWidget, meters, bars)
@@ -1511,9 +1511,9 @@ func (d *demo) motionControls() rasm.Widget {
 
 func (d *demo) layoutPage() rasm.Widget {
 	grid := layoutGrid()
-	left := box.New(box.Opt{Padding: 8}, label.New("left · weight 1", label.Opt{}))
-	mid := box.New(box.Opt{Padding: 8}, label.New("middle · weight 2", label.Opt{}))
-	right := box.New(box.Opt{Padding: 8}, label.New("right · weight 3", label.Opt{}))
+	left := box.New(box.Opt{Padding: 8}, text.New("left · weight 1", text.Opt{}))
+	mid := box.New(box.Opt{Padding: 8}, text.New("middle · weight 2", text.Opt{}))
+	right := box.New(box.Opt{Padding: 8}, text.New("right · weight 3", text.Opt{}))
 
 	weights := section(
 		"Weights",
@@ -1528,11 +1528,11 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	splitLeft := box.New(
 		box.Opt{Padding: 8},
-		label.New("left pane", label.Opt{Muted: true}),
+		text.New("left pane", text.Opt{Muted: true}),
 	)
 	splitRight := box.New(
 		box.Opt{Padding: 8},
-		label.New("right pane", label.Opt{Muted: true}),
+		text.New("right pane", text.Opt{Muted: true}),
 	)
 	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Resizable: true})
 	splitWidget.SetHeight(4)
@@ -1543,8 +1543,8 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	rows := column.New(column.Opt{Spacing: new(2)})
 	for i := range 24 {
-		rows.Add(label.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
-			label.Opt{Muted: true}))
+		rows.Add(text.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
+			text.Opt{Muted: true}))
 	}
 
 	scrollWidget := scroll.New(rows, scroll.Opt{Height: 120})
@@ -1556,12 +1556,12 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	open := panel.New(
 		"Open panel",
-		panel.Opt{}, label.New("This body can be folded from the header arrow.", label.Opt{Muted: true}),
+		panel.Opt{}, text.New("This body can be folded from the header arrow.", text.Opt{Muted: true}),
 	)
 	closed := panel.New("Collapsed panel", panel.Opt{Collapsed: true},
-		label.New("You should not see this until you expand it.", label.Opt{}))
+		text.New("You should not see this until you expand it.", text.Opt{}))
 	pinned := panel.New("Pinned panel", panel.Opt{Pinned: true},
-		label.New("Pinned panels stay visible in a sidebar.", label.Opt{Muted: true}))
+		text.New("Pinned panels stay visible in a sidebar.", text.Opt{Muted: true}))
 	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
 		open, closed, pinned,
 	)
@@ -1571,11 +1571,11 @@ func (d *demo) layoutPage() rasm.Widget {
 }
 
 func (d *demo) nestedTabs() rasm.Widget {
-	pageA := column.New(column.Opt{}, label.New("Geometry page", label.Opt{Bold: true}),
+	pageA := column.New(column.Opt{}, text.New("Geometry page", text.Opt{Bold: true}),
 		button.New("A button in a nested tab", button.Opt{}))
-	pageB := column.New(column.Opt{}, label.New("Material page", label.Opt{Bold: true}),
+	pageB := column.New(column.Opt{}, text.New("Material page", text.Opt{Bold: true}),
 		swatch.New("Base color", rasm.Color3(0.9, 0.4, 0.2), swatch.Opt{}))
-	pageC := column.New(column.Opt{}, label.New("Physics page", label.Opt{Bold: true}),
+	pageC := column.New(column.Opt{}, text.New("Physics page", text.Opt{Bold: true}),
 		checkbox.New("Enabled", true, checkbox.Opt{}))
 	nested := tabs.New([]tabs.Tab{
 		{Title: "Geometry", Page: pageA},
@@ -1598,7 +1598,7 @@ func (d *demo) menusPage() rasm.Widget {
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		dropdown.New("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{}),
-		label.New("A popover body is a normal component tree.", label.Opt{Muted: true}),
+		text.New("A popover body is a normal component tree.", text.Opt{Muted: true}),
 	)
 	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
 		fixedRow(popoverWidget, button.New("Another popover", button.Opt{Flat: true, OnClick: func() {
@@ -1679,7 +1679,7 @@ func (d *demo) menuBar() rasm.Widget {
 	}, menubutton.Opt{})
 
 	bar := menubar.New(menubar.Opt{Right: []rasm.Widget{
-		label.New("right side of the bar", label.Opt{Muted: true}),
+		text.New("right side of the bar", text.Opt{Muted: true}),
 	}}, fileMenu, editMenu)
 	menus := section(
 		"Menu bar",
@@ -1692,8 +1692,8 @@ func (d *demo) menuBar() rasm.Widget {
 
 func (d *demo) contextMenu() rasm.Widget {
 	ctxBox := box.New(box.Opt{Spacing: new(4), Padding: 10, Events: true},
-		label.New("Right-click me", label.Opt{Bold: true}),
-		label.New("A context menu from a raw press event.", label.Opt{Muted: true}),
+		text.New("Right-click me", text.Opt{Bold: true}),
+		text.New("A context menu from a raw press event.", text.Opt{Muted: true}),
 	)
 	rasm.On(ctxBox, rasm.Handlers{Press: func(_ rasm.Widget, mods, button, x, y int) {
 		if button != 3 {
@@ -1737,9 +1737,9 @@ func (d *demo) screenPage() rasm.Widget {
 					d.flashf("restored Properties")
 				}
 			}}),
-			label.New(
+			text.New(
 				"layout: "+screenView.Layout(),
-				label.Opt{Muted: true},
+				text.Opt{Muted: true},
 			),
 		),
 	)
@@ -1753,8 +1753,8 @@ func (d *demo) screenPage() rasm.Widget {
 
 func (d *demo) splitScreen() *screen.Screen {
 	viewport := column.New(column.Opt{Spacing: new(6)},
-		label.New("3D viewport content", label.Opt{Bold: true}),
-		label.New("(custom area body)", label.Opt{Muted: true}),
+		text.New("3D viewport content", text.Opt{Bold: true}),
+		text.New("(custom area body)", text.Opt{Muted: true}),
 		progress.New(0.4, progress.Opt{Text: "a widget in an area"}),
 	)
 	sidebarWidget := sidebar.New(sidebar.Opt{}, []rasm.Widget{
@@ -1769,7 +1769,7 @@ func (d *demo) splitScreen() *screen.Screen {
 	}...)
 	left := area.New("3D Viewport", viewport, area.Opt{
 		Header: []rasm.Widget{
-			label.New("View", label.Opt{}),
+			text.New("View", text.Opt{}),
 			button.New(
 				"Options",
 				button.Opt{Flat: true, OnClick: func() { d.flashf("area header → Options") }},
@@ -1778,7 +1778,7 @@ func (d *demo) splitScreen() *screen.Screen {
 	})
 	right := area.New("Properties", sidebarWidget, area.Opt{
 		Header: []rasm.Widget{
-			label.New("Properties", label.Opt{}),
+			text.New("Properties", text.Opt{}),
 		},
 	})
 	screen := screen.New(screen.Opt{
@@ -1811,7 +1811,7 @@ func (d *demo) mediaPage() rasm.Widget {
 		img.SetHeight(5)
 
 		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
-			label.New(fit, label.Opt{Muted: true}),
+			text.New(fit, text.Opt{Muted: true}),
 			img,
 		))
 	}
@@ -1885,7 +1885,7 @@ func (d *demo) customPage() rasm.Widget {
 
 	chips := make([]rasm.Widget, 0, len(marks))
 	for _, name := range marks {
-		chips = append(chips, label.New(name.Name(), label.Opt{
+		chips = append(chips, text.New(name.Name(), text.Opt{
 			Icon:  name,
 			Muted: true,
 		}))

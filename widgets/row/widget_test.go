@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -32,7 +32,7 @@ func TestNew(t *testing.T) {
 	t.Run("DynamicShare", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		row := New(Opt{})
-		a, b := label.New("A", label.Opt{}), label.New("B", label.Opt{})
+		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 
 		row.Add(a)
 		row.Add(b)
@@ -59,9 +59,9 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 25, b.W)
 	})
 	t.Run("Shares", func(t *testing.T) {
-		a := label.New("fixed", label.Opt{})
-		b := label.New("wide", label.Opt{})
-		c := label.New("narrow", label.Opt{})
+		a := text.New("fixed", text.Opt{})
+		b := text.New("wide", text.Opt{})
+		c := text.New("narrow", text.Opt{})
 		row := New(Opt{Items: []flex.Item{{}, flex.Portion(2), flex.Portion(1)}, Spacing: new(5), Padding: 2}, a, b, c)
 		require.Zero(t, row.Item(a).Grow)
 		require.InDelta(t, 2, row.Item(b).Grow, 1e-6)

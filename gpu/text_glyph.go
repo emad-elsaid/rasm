@@ -34,6 +34,18 @@ func DefaultFont() ([]byte, error) {
 	return text.DefaultFont()
 }
 
+func runPixmap(x, y float32, run *text.Run, ink uint32) (*Pixmap, float32, float32) {
+	pixels, id := run.ImagePixels(ink)
+	if pixels == nil {
+		return nil, 0, 0
+	}
+
+	_, w, h, ox, oy, _ := run.Mask()
+	img := &Pixmap{W: w, H: h, PX: pixels, Key: PixmapKey{buffer: id}}
+
+	return img, floorf(x+0.5) - float32(ox), floorf(y+0.5) - float32(oy)
+}
+
 func blendLCD(dst, rgb, alpha uint32, mask []byte) uint32 {
 	if mask[0]|mask[1]|mask[2] == 0 {
 		return dst

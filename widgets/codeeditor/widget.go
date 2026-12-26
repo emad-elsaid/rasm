@@ -14,14 +14,14 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 // CodeEditor shares textarea editing, selection, undo and IME behavior.
 type CodeEditor struct {
 	textarea.Textarea
-	hint        *label.Label
+	hint        *text.Text
 	highlight   func(string) []textarea.TextSpan
 	diagnose    func(string) []Diagnostic
 	complete    func(string, int) []string
@@ -38,7 +38,7 @@ func New(source string, o Opt) *CodeEditor {
 	rasm.InitBase(w)
 	w.Init(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
 
-	w.hint = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.hint = text.New("", text.Opt{CaptionOf: &w.Base})
 
 	w.OnChange = w.refresh
 	w.refresh()

@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,12 +21,12 @@ func main() {
 	// #region screen
 	left := area.New(
 		"Viewport",
-		column.New(column.Opt{}, label.New("3D view", label.Opt{})),
+		column.New(column.Opt{}, text.New("3D view", text.Opt{})),
 		area.Opt{},
 	)
 	right := area.New(
 		"Outliner",
-		column.New(column.Opt{}, label.New("Scene tree", label.Opt{})),
+		column.New(column.Opt{}, text.New("Scene tree", text.Opt{})),
 		area.Opt{},
 	)
 	workspace := screen.New(
@@ -45,12 +45,12 @@ func alternate() {
 	// #region screen-alternate
 	left := area.New(
 		"Viewport",
-		column.New(column.Opt{}, label.New("3D view", label.Opt{})),
+		column.New(column.Opt{}, text.New("3D view", text.Opt{})),
 		area.Opt{},
 	)
 	right := area.New(
 		"Outliner",
-		column.New(column.Opt{}, label.New("Scene tree", label.Opt{})),
+		column.New(column.Opt{}, text.New("Scene tree", text.Opt{})),
 		area.Opt{},
 	)
 	workspace := screen.New(

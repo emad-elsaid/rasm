@@ -20,25 +20,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/text"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	editing "github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
-	rasm.HoverIndex
-	text.Editing
-
-	rasm.VerticalScroll
+	Hot       int
+	Edit      *editing.Editor
+	Scroll    int
 	browser   *Browser
 	DragMode  int
 	dragOrig  int
@@ -47,13 +46,18 @@ type Filelist struct {
 
 // New creates an independent file list with no selection.
 func New() *Filelist {
-	w := &Filelist{RenameRow: -1}
-	rasm.InitBase(w, &w.HoverIndex, &w.VerticalScroll)
+	w := &Filelist{Hot: -1, RenameRow: -1}
+	rasm.InitBase(w)
 
-	w.caption = label.New("", label.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 
 	return w
+}
+
+// HoveredIndex returns the hovered file row or -1.
+func (w *Filelist) HoveredIndex() int {
+	return w.Hot
 }
 
 // Browser returns the directory state backing the list.
@@ -67,11 +71,69 @@ func (w *Filelist) ResetView() {
 	w.Hot = -1
 }
 
+// SetScroll changes the vertical scroll offset in pixels.
+func (w *Filelist) SetScroll(px int) {
+	w.Scroll = px
+	w.Relayout()
+	w.Invalidate()
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (w *Filelist) ScrollPos() int {
+	return w.Scroll
+}
+
+// ActiveEdit returns the current rename editor.
+func (w *Filelist) ActiveEdit() *editing.Editor {
+	return w.Edit
+}
+
+// ClearEdit drops the rename buffer on completion or detachment.
+func (w *Filelist) ClearEdit() {
+	w.Edit = nil
+}
+
+// Ime exposes composition during a rename.
+func (w *Filelist) Ime() *editing.Composition {
+	if w.Edit == nil {
+		return nil
+	}
+
+	return &w.Edit.Ime
+}
+
+// DeleteSelection removes the selected part of the filename before composition.
+func (w *Filelist) DeleteSelection() bool {
+	return w.Edit != nil && w.Edit.DeleteSelection()
+}
+
+// DeleteSurrounding removes text around the caret during a rename.
+func (w *Filelist) DeleteSurrounding(before, after int) bool {
+	return textfield.DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
 // BeginRename opens the inline editor for row i and scrolls it into view.
 func (w *Filelist) BeginRename(i int, name string) {
 	w.RenameRow = i
-	w.BeginEdit(w, name, true)
-	w.Reveal(i)
+
+	edit := textfield.BeginEdit(w, name, true)
+
+	if edit == nil {
+		if w.Edit == nil {
+			w.RenameRow = -1
+		}
+
+		return
+	}
+
+	if w.RenameRow < 0 {
+		w.cancelRename()
+
+		return
+	}
+
+	w.Edit = edit
+	w.Reveal(w.RenameRow)
 }
 
 const fbWheelRows = 2
@@ -121,8 +183,8 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 
 	l.prvW = int(float32(u) * 0.8)
 	l.colPad = int(0.5 * float32(u))
-	l.colW[fbColDate] = int(label.TextWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
-	l.colW[fbColSize] = int(label.TextWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
+	l.colW[fbColDate] = int(text.PlainWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
+	l.colW[fbColSize] = int(text.PlainWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
 
 	return l
@@ -212,9 +274,9 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 
 // fbDrawName clips long names in the middle.
 func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col [4]uint8) {
-	if label.TextWidth(rd, s) > float32(rect.Dx()) {
+	if text.PlainWidth(rd, s) > float32(rect.Dx()) {
 		if line := rd.TextLayout(s, false); line != nil {
-			s = line.MiddleEllipsis(float32(rect.Dx()) - label.TextWidth(rd, "…"))
+			s = line.MiddleEllipsis(float32(rect.Dx()) - text.PlainWidth(rd, "…"))
 		}
 	}
 
@@ -304,8 +366,8 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		const state = rasm.STSelect | rasm.STTextInput
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
-		rd.Control(&field).Text(tr, state, rasm.CnrAll)
-		text.DrawEdit(n.Edit, rd, &tr, field.Text)
+		textfield.DrawBackground(rd, &field, tr, state, rasm.CnrAll)
+		textfield.DrawEdit(n.Edit, rd, &tr, field.Text)
 	} else {
 		fbDrawName(rd, n, tr, e.Name, col)
 	}
@@ -415,7 +477,7 @@ func (w *Filelist) Arrange(rd *rasm.Renderer) {
 func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
-	w.Scroll = scalar.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
+	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
@@ -456,7 +518,7 @@ func (n *Filelist) Reveal(i int) {
 		n.Scroll = y + l.itemH - vh
 	}
 
-	n.Scroll = scalar.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = scalar.Clamp(n.Scroll, 0, fbMaxScroll(n, &l))
 	n.Invalidate()
 }
 
@@ -545,7 +607,7 @@ func (w *Filelist) Drag(e *input.Event) int {
 		return 0
 	}
 
-	w.Scroll = scalar.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
+	w.Scroll = scalar.Clamp(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
 	w.Invalidate()
 
@@ -634,7 +696,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 	}
 
 	l := fbListLayout(rasm.RendererOf(w), w)
-	ns := scalar.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
+	ns := scalar.Clamp(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
 
 	if ns == w.Scroll {
 		return 0
@@ -649,11 +711,7 @@ func (w *Filelist) Wheel(e *input.Event) int {
 
 // Key routes keystrokes to the rename field while editing.
 func (w *Filelist) Key(e *input.Event) int {
-	if w.Edit != nil {
-		return w.EditKey(e)
-	}
-
-	return 0
+	return textfield.EditKey(&w.Base, w.Edit, e)
 }
 
 // FinishEdit applies a confirmed nonempty rename and clears the edit row.
@@ -699,7 +757,7 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 func (w *Filelist) SetView(axis, first int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	if axis == 0 {
-		w.Scroll = scalar.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
+		w.Scroll = scalar.Clamp(first*l.itemH, 0, fbMaxScroll(w, &l))
 		w.Invalidate()
 	}
 }
@@ -725,7 +783,7 @@ func (w *Filelist) pressScroller(l *fbLayout, e *input.Event) int {
 	if e.Y < thumb.Min.Y || e.Y >= thumb.Max.Y {
 		t := float32(e.Y-track.Min.Y) / float32(vh) * float32(fbContentH(w, l))
 
-		w.Scroll = scalar.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
+		w.Scroll = scalar.Clamp(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
 	}
 
 	w.DragMode = 1
@@ -1427,7 +1485,7 @@ func (f *Browser) Walk(to, mods int) {
 		return
 	}
 
-	to = scalar.ClampI(to, 0, len(f.vis)-1)
+	to = scalar.Clamp(to, 0, len(f.vis)-1)
 
 	extend := f.Multiple && mods&input.Shift != 0
 

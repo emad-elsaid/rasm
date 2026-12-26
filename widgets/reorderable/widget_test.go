@@ -9,19 +9,20 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNew(t *testing.T) {
-	row := label.New("A", label.Opt{Tooltip: tooltip.Text("Row A")})
+	row := badge.New("A", badge.Opt{Tooltip: tooltip.Text("Row A")})
 	w := New(Opt{}, row)
 	s := coretest.New(w, 240, 100)
 
@@ -36,13 +37,13 @@ func TestNew(t *testing.T) {
 }
 
 func TestReorderable_Detach(t *testing.T) {
-	w := New(Opt{}, label.New("A", label.Opt{}), label.New("B", label.Opt{}))
+	w := New(Opt{}, text.New("A", text.Opt{}), text.New("B", text.Opt{}))
 	s := coretest.New(scroll.New(w, scroll.Opt{}), 200, 16)
 
 	defer s.Close()
 
 	ref := func() weak.Pointer[rasm.Base] {
-		row := label.New("C", label.Opt{})
+		row := text.New("C", text.Opt{})
 		w.Add(row)
 		s.Frame()
 		require.Greater(t, w.H, 16)
@@ -60,9 +61,9 @@ func TestReorderable_Detach(t *testing.T) {
 
 func TestReorderable_Move(t *testing.T) {
 	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
-		a := label.New("First", label.Opt{})
+		a := text.New("First", text.Opt{})
 		row := column.New(column.Opt{}, a)
-		w := New(Opt{}, row, label.New("Last", label.Opt{}))
+		w := New(Opt{}, row, text.New("Last", text.Opt{}))
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -104,11 +105,11 @@ func TestReorderable_Release(t *testing.T) {
 			var moves [][2]int
 
 			first := checkbox.New("Bevel", true, checkbox.Opt{})
-			last := label.New("Smooth", label.Opt{})
+			last := text.New("Smooth", text.Opt{})
 			w := New(
 				Opt{OnMove: func(from, to int) { moves = append(moves, [2]int{from, to}) }},
 				first,
-				label.New("Mirror", label.Opt{}),
+				text.New("Mirror", text.Opt{}),
 				last,
 			)
 			s := coretest.New(w, 320, 180)

@@ -6,7 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -19,8 +19,8 @@ func main() {
 	// #region column
 	root := column.New(
 		column.Opt{},
-		label.New("First", label.Opt{}),
-		label.New("Second", label.Opt{}),
+		text.New("First", text.Opt{}),
+		text.New("Second", text.Opt{}),
 	)
 	// #endregion column
 	example.Show("column", 360, 160, root)
@@ -30,8 +30,8 @@ func alternate() {
 	// #region column-alternate
 	root := column.New(
 		column.Opt{Spacing: new(16), Padding: 12},
-		label.New("First", label.Opt{}),
-		label.New("Second", label.Opt{}),
+		text.New("First", text.Opt{}),
+		text.New("Second", text.Opt{}),
 	)
 	// #endregion column-alternate
 	example.Show("column", 360, 160, root)

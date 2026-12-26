@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"math"
 	"slices"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 const piF = float32(3.14159265358979)
@@ -160,7 +162,7 @@ func cosQuarter(t float32) float32 {
 
 // fastExp2 is 2^x without a library call (expo eases, every frame).
 func fastExp2(x float32) float32 {
-	x = clampF(x, -126.0, 126.0)
+	x = scalar.Clamp(x, -126.0, 126.0)
 
 	fi := float32(int(x+126.0) - 126)
 	f := x - fi
@@ -282,7 +284,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 	}
 
 	if jumps > 0 {
-		return clampF(float32(step)/float32(jumps), 0.0, 1.0)
+		return scalar.Clamp(float32(step)/float32(jumps), 0.0, 1.0)
 	}
 
 	return 1.0
@@ -423,7 +425,7 @@ func (e Ease) Eval(t float32) float32 {
 
 		return t
 	case EaseKindSlow:
-		return slowEase(e.P, clampF(t, 0.0, 1.0))
+		return slowEase(e.P, scalar.Clamp(t, 0.0, 1.0))
 	case EaseKindExpoScale:
 		return e.expoScale(t)
 	case EaseKindAnticipate:
@@ -537,9 +539,9 @@ func builtinEval(id uint8, t float32) float32 {
 // EaseBezier builds a CSS cubic Bézier easing curve from two control points.
 func EaseBezier(x1, y1, x2, y2 float32) Ease {
 	p := [4]float32{
-		clampF(finiteOr32(x1, 0), 0, 1),
+		scalar.Clamp(finiteOr32(x1, 0), 0, 1),
 		finiteOr32(y1, 0),
-		clampF(finiteOr32(x2, 0), 0, 1),
+		scalar.Clamp(finiteOr32(x2, 0), 0, 1),
 		finiteOr32(y2, 0),
 	}
 
@@ -659,7 +661,7 @@ func customBounceFn(p []float32, t float32) float32 {
 		return 1
 	}
 
-	k := clampF(p[0], 0.0, 0.999)
+	k := scalar.Clamp(p[0], 0.0, 0.999)
 
 	total, h := float32(1.0), float32(1.0)
 	for i := 0; i < 12 && h > 1e-3; i++ {
@@ -696,7 +698,7 @@ func customBounceFn(p []float32, t float32) float32 {
 // Sample only the two neighboring points so the count never drives allocation.
 func roughEase(p [4]float32, t float32) float32 {
 	if !(t > 0 && t < 1) {
-		return clampF(t, 0, 1)
+		return scalar.Clamp(t, 0, 1)
 	}
 
 	segments := clampedInt(p[1], 2, math.MaxInt-1) + 1
@@ -719,7 +721,7 @@ func roughEase(p [4]float32, t float32) float32 {
 
 		y := x + (hash01(indexHash(i))-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
-			return clampF(y, 0.0, 1.0)
+			return scalar.Clamp(y, 0.0, 1.0)
 		}
 
 		return y

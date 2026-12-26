@@ -21,7 +21,7 @@ include `dark`, `default`, `light`, and Blender-prefixed versions such as
 The light preset uses pale panels and number fields, with dark text inputs,
 dropdowns, and unchecked boxes. Standard buttons and number fields have a
 corner radius of `0.2 × Unit()`, or 4 px at a 20 px widget height.
-For supporting text, use `label.Opt{Muted: true}` so the label follows the
+For supporting text, use `text.Opt{Muted: true}` so the label follows the
 window's theme when it changes. A fixed `Color` overrides this behavior.
 
 Inspect a theme when you need a color:

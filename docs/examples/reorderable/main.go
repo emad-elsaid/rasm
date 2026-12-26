@@ -8,14 +8,14 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region reorderable
-	result := label.New("", label.Opt{})
+	result := text.New("", text.Opt{})
 
 	var (
 		stack         *reorderable.Reorderable

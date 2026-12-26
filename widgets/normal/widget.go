@@ -15,14 +15,16 @@ import (
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct {
 	rasm.Base
-	rasm.LabelText
-	rasm.ColorField
+	rasm.ChangeHook
+	Label     string
+	Color     [4]float32
+	Unclamped bool
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.
 func New(label string, value [3]float64, o Opt) *Normal {
-	n := &Normal{}
-	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+	n := &Normal{Unclamped: true}
+	rasm.InitBase(n)
 
 	n.HeightUnits = 4
 	o.Apply(n)
@@ -46,12 +48,40 @@ func New(label string, value [3]float64, o Opt) *Normal {
 	return n
 }
 
+// ColorValue returns the direction stored in the RGB channels.
+func (n *Normal) ColorValue() rasm.Color {
+	return n.Color
+}
+
+// SetColor stores the vector without notifying listeners.
+func (n *Normal) SetColor(c [4]float32) {
+	if !n.Unclamped {
+		c = colors.Clamp(c)
+	}
+
+	n.Color = c
+	n.Invalidate()
+}
+
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (n *Normal) SetValueColor(c rasm.Color) {
+	c = colors.Clamp(c)
+	if n.Color == c {
+		return
+	}
+
+	rasm.RecordUndo(n, rasm.UndoColor)
+
+	n.Color = c
+	rasm.Changed(n)
+}
+
 // WidgetInfo requests a crosshair and unclamped dragging for the normal disk.
 func (*Normal) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "normal",
 		A11yRole: rasm.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
+		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Cursor:   input.CursorCrosshair,
 	}
 }
@@ -121,6 +151,19 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 		c := colors.RGBAAlpha(rd.Theme.Text, 0.4*hover)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
+}
+
+// LabelValue returns the control's label.
+func (w *Normal) LabelValue() string {
+	return w.Label
+}
+
+// SetLabel sets the control's label.
+func (w *Normal) SetLabel(s string) {
+	w.Label = s
+
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (n *Normal) store(value [3]float64) {

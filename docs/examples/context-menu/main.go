@@ -8,8 +8,8 @@ import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -22,7 +22,7 @@ func main() {
 	// #region context-menu
 	var window *app.Window
 
-	target := label.New("Right-click here", label.Opt{})
+	target := text.New("Right-click here", text.Opt{})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
@@ -56,7 +56,7 @@ func alternate() {
 	// #region context-menu-alternate
 	var window *app.Window
 
-	target := label.New("Right-click canvas", label.Opt{})
+	target := text.New("Right-click canvas", text.Opt{})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {

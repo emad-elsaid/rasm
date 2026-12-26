@@ -58,7 +58,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -66,7 +66,7 @@ func main() {
 	defer a.Close()
 
 	a.NewWindowWith("Hello", [2]int{}, app.Opts{},
-		label.New("Hello, Android!", label.Opt{}),
+		text.New("Hello, Android!", text.Opt{}),
 	)
 
 	if err := a.Run(); err != nil {

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 
@@ -83,9 +84,9 @@ func gradientImage(w, h int) *image.RGBA {
 			g := 0.20 + 0.55*v
 			b := 0.55 + 0.35*math.Sin((u+v)*3.1)
 			img.SetRGBA(x, y, color.RGBA{
-				R: uint8(clamp01(r) * 255),
-				G: uint8(clamp01(g) * 255),
-				B: uint8(clamp01(b) * 255),
+				R: uint8(scalar.Clamp(r, 0, 1) * 255),
+				G: uint8(scalar.Clamp(g, 0, 1) * 255),
+				B: uint8(scalar.Clamp(b, 0, 1) * 255),
 				A: 255,
 			})
 		}
@@ -157,16 +158,4 @@ func encodeGIF(wr io.Writer) error {
 	}
 
 	return gif.EncodeAll(wr, &gif.GIF{Image: out, Delay: delays, LoopCount: 0})
-}
-
-func clamp01(v float64) float64 {
-	if v < 0 {
-		return 0
-	}
-
-	if v > 1 {
-		return 1
-	}
-
-	return v
 }

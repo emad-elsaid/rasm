@@ -21,7 +21,7 @@ type Decorator struct {
 // New creates a keyframe dot.
 func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
-	rasm.InitBase(n, &n.Scalar)
+	rasm.InitBase(n, &n.Boolean)
 	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 
@@ -60,9 +60,8 @@ func (*Decorator) ContextItems() []rasm.MenuItem {
 // WidgetInfo groups the keyframe button with other draggable toggles.
 func (*Decorator) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:      "decorator",
-		A11yRole:  rasm.RoleButton,
-		Flags:     rasm.ClsInteractive | rasm.ClsValue,
-		DragGroup: rasm.DragGroupToggle,
+		Name:     "decorator",
+		A11yRole: rasm.RoleButton,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }

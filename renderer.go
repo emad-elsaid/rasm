@@ -36,6 +36,7 @@ type Renderer struct {
 
 	text        *text.Resources
 	measureText func(string, int, float32, string) (float32, bool)
+	metricsID   *byte
 
 	stack      []image.Rectangle
 	clipPeak   int
@@ -120,6 +121,11 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	}
 
 	rd.measureText = r.MeasureTextFunc()
+	if id := r.TextMetricsID(); id != rd.metricsID {
+		rd.metricsID = id
+		rd.epoch = nil
+	}
+
 	rd.stack = rd.stack[:0]
 	rd.Clip = image.Rect(0, 0, w, h)
 	rd.clipApply()
@@ -253,6 +259,11 @@ func (rd *Renderer) SetTextResources(text *text.Resources) {
 	}
 }
 
+// UsesBackendMetrics reports whether the backend overrides local glyph advances.
+func (rd *Renderer) UsesBackendMetrics() bool {
+	return rd.measureText != nil
+}
+
 // MeasureText uses backend metrics when available, otherwise the renderer's fonts.
 func (rd *Renderer) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
 	if rd.measureText != nil {
@@ -281,6 +292,96 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	return w
 }
 
+// Shape builds a themed rounded rectangle for drawing or further styling.
+func (rd *Renderer) Shape(rect image.Rectangle, corners int, rad float32, w *theme.WCol) gpu.WidgetBase {
+	px := rd.Px()
+	p := gpu.WidgetBase{Pixelsize: px}
+	radi := rad - px
+	hnum := 2
+
+	if corners&(CnrTL|CnrTR) == (CnrTL|CnrTR) || corners&(CnrBR|CnrBL) == (CnrBR|CnrBL) {
+		hnum = 1
+	}
+
+	vnum := 2
+	if corners&(CnrTL|CnrBL) == (CnrTL|CnrBL) || corners&(CnrTR|CnrBR) == (CnrTR|CnrBR) {
+		vnum = 1
+	}
+
+	minsize := min(rect.Dx()*hnum, rect.Dy()*vnum)
+	if 2*rad > float32(minsize) {
+		rad = 0.5 * float32(minsize)
+	}
+
+	if 2*(radi+1) > float32(minsize) {
+		radi = 0.5*float32(minsize) - px
+	}
+
+	p.Rect = [4]float32{float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy())}
+	p.Rad = rad
+	p.Radi = max(0, radi)
+	p.Corners = corners
+
+	if w.Shaded == 0 {
+		p.Inner1 = colors.RGBA(w.Inner)
+		p.Inner2 = p.Inner1
+	} else {
+		top, down := shadeColors4(w.Inner, w.Shadetop, w.Shadedown)
+
+		p.Inner1, p.Inner2 = colors.RGBA(top), colors.RGBA(down)
+	}
+
+	if w.BorderExtra > -1 {
+		p.Outline = colors.RGBA(w.Outline)
+	}
+
+	if w.Outline[3] != 0 && w.NoEmboss == 0 {
+		p.Emboss = colors.RGBA(rd.Theme.Emboss)
+	}
+
+	p.Corners &^= int(w.SquareCorners)
+	if w.BorderExtra != 0 {
+		width := scalar.Clamp(1+w.BorderExtra, 0, 16)
+		if width > 0 {
+			p.Pixelsize = rd.Px() * width
+		} else {
+			p.Pixelsize = 0.01
+		}
+
+		p.Radi = max(0, p.Rad-p.Pixelsize)
+	}
+
+	return p
+}
+
+// Box draws a rounded rectangle using the palette's corner radius.
+func (rd *Renderer) Box(rect image.Rectangle, corners int, w *theme.WCol) {
+	shape := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+	rd.R.WidgetBase(&shape)
+}
+
+// Chevron draws a mirrored arrowhead, reversing direction for a negative size.
+func (rd *Renderer) Chevron(cx, cy, size float32, vertical bool, ink [4]uint8) {
+	uv := [5][2]float32{{0.05, 0.63}, {0.63, 0.63}, {0.79, 0.79}, {0.79, 0.8}, {0.05, 0.8}}
+
+	for _, sign := range [2]float32{-1, 1} {
+		var pts [5][2]float32
+
+		for i, p := range uv {
+			x := -0.6 + (0.6/0.85)*(p[0]+p[1])
+			y := sign * (0.6 / 0.85) * (p[1] - p[0])
+
+			if vertical {
+				x, y = y-0.05, x
+			}
+
+			pts[i] = [2]float32{cx + x*size, cy + y*size}
+		}
+
+		rd.R.Polygon(pts[:], colors.RGBA(ink))
+	}
+}
+
 // OutlineRect draws the theme's regular outline around the node.
 func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{
@@ -292,40 +393,69 @@ func (rd *Renderer) OutlineRect(n *Base) {
 	rd.R.WidgetBase(&wb)
 }
 
-// ListItem paints a transitioning row and returns its current text color.
-func (rd *Renderer) ListItem(key any, rect image.Rectangle, state int) [4]uint8 {
-	w := WidgetState(&rd.Theme.ListItem, state&STSelect)
-	listHover(&w, state)
-
-	if state&STSelect != 0 {
-		w.Text = w.TextSel
+// FitLen returns the longest prefix that fits without splitting a grapheme.
+func (rd *Renderer) FitLen(s string, width float32, bold bool) int {
+	if rd.measureText == nil {
+		if run := rd.TextLayout(s, bold); run != nil {
+			return run.Fit(width)
+		}
 	}
 
-	if state&STDisabled != 0 {
-		w.Text[3] /= 2
+	end, _ := fitMeasured(rd, s, width, bold)
+
+	return end
+}
+
+func fitMeasured(rd *Renderer, s string, width float32, bold bool) (end, brk int) {
+	for end < len(s) {
+		if s[end] == ' ' {
+			brk = end
+		}
+
+		next, ok := text.StrCursorStepNextUTF8(s, end)
+		if !ok || rd.TextWidth(s[:next], bold) > width {
+			break
+		}
+
+		end = next
 	}
 
-	w = rd.ItemState(key, w, state)
-	rd.Control(&w).ListItem(rect, 0)
+	return end, brk
+}
 
-	return w.Text
+// DrawTextAt draws the shadow and text at whole-pixel coordinates without fitting to a box.
+func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bold bool) {
+	family, flags := rd.FontFamily(), rd.textFlags(bold)
+	px := scalar.FloorF(x + 0.5)
+	py := scalar.FloorF(baseline + 0.5)
+	c := colors.RGBA(color)
+	// Both shadow styles use filtering.
+	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+		rd.R.SetFont(family, flags|gpu.FontShadow)
+
+		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
+		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
+	}
+
+	rd.R.SetFont(family, flags)
+	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 
 // WrapLen prefers line breaks and keeps whole graphemes together.
-func (rd *Renderer) WrapLen(s string, maxw float32) int {
-	if rd.TextWidth(s, false) <= maxw {
+func (rd *Renderer) WrapLen(s string, maxw float32, bold bool) int {
+	if rd.TextWidth(s, bold) <= maxw {
 		return len(s)
 	}
 
 	if rd.measureText == nil {
-		for end := range rd.TextLayout(s, false).Wrap(maxw) {
+		for end := range rd.TextLayout(s, bold).Wrap(maxw) {
 			return end
 		}
 
 		return len(s)
 	}
 
-	end, brk := fitMeasured(rd, s, maxw, false)
+	end, brk := fitMeasured(rd, s, maxw, bold)
 	if brk > 0 {
 		return brk
 	}
@@ -518,7 +648,57 @@ func (rd *Renderer) ScrollerDraw(track, thumb image.Rectangle, alpha int, presse
 
 	wc.Item[3] = uint8(float32(wc.Item[3]) * alphaFac)
 	wc.Outline[3] = 0 // also disables the emboss
-	rd.Control(&wc).Scrollbar(track, thumb, pressed)
+	rd.DrawTrack(track, thumb, wc, pressed)
+}
+
+// DrawTrack draws a scrollbar track and thumb, inferring orientation from rect.
+func (rd *Renderer) DrawTrack(rect, slider image.Rectangle, style theme.WCol, pressed bool) {
+	w := &style
+	horizontal := rect.Dx() > rect.Dy()
+	rad := w.Roundness * float32(rect.Dy())
+
+	if !horizontal {
+		rad = w.Roundness * float32(rect.Dx())
+	}
+
+	if horizontal {
+		swapShade(w)
+	}
+
+	track := rd.Shape(rect, CnrAll, rad, w)
+
+	track.ShadeHorizontal = !horizontal
+	rd.R.WidgetBase(&track)
+
+	if slider.Dx() < 2 || slider.Dy() < 2 {
+		return
+	}
+
+	swapShade(w)
+
+	w.Inner = w.Item
+	if w.Shadetop > w.Shadedown {
+		w.Shadetop += 20
+	} else {
+		w.Shadedown += 20
+	}
+
+	if pressed {
+		for k := range 3 {
+			if w.Inner[k] >= 250 {
+				w.Inner[k] = 255
+			} else {
+				w.Inner[k] += 5
+			}
+		}
+	}
+
+	w.NoEmboss = 1
+
+	thumb := rd.Shape(slider, CnrAll, rad, w)
+
+	thumb.ShadeHorizontal = !horizontal
+	rd.R.WidgetBase(&thumb)
 }
 
 // Scale returns the local view scale, falling back to the context scale or one.
@@ -766,11 +946,6 @@ func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
 	return rd.epoch
 }
 
-// Control binds a working palette that painting may adjust for subsequent text.
-func (rd *Renderer) Control(w *theme.WCol) ControlPaint {
-	return ControlPaint{rd, w}
-}
-
 func (rd *Renderer) pushFrame(frame *Renderer) {
 	frame.takeIdleClips(rd)
 
@@ -815,172 +990,6 @@ func (rd *Renderer) clipApply() {
 	}
 
 	rd.R.SetClip(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
-}
-
-func (rd *Renderer) newWidgetBase() widgetBase {
-	return widgetBase{
-		p:           gpu.WidgetBase{Pixelsize: rd.Px()},
-		drawInner:   true,
-		drawOutline: true,
-		drawEmboss:  true,
-	}
-}
-
-func (rd *Renderer) drawTrias(t *widgetTrias, color [4]float32) {
-	for k := range t.npoly {
-		if t.nv[k] >= 3 {
-			pts := make([][2]float32, t.nv[k])
-			copy(pts, t.v[k][:t.nv[k]])
-			rd.R.Polygon(pts, color)
-		}
-	}
-}
-
-func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *theme.WCol, colorOverride *[4]float32, alphaChecker bool) {
-	p := &wtb.p
-
-	p.Inner1 = [4]float32{}
-	p.Inner2 = [4]float32{}
-	p.Outline = [4]float32{}
-	p.Emboss = [4]float32{}
-
-	if colorOverride != nil {
-		p.Inner1 = *colorOverride
-		p.Inner2 = *colorOverride
-	} else if wtb.drawInner {
-		if w.Shaded == 0 {
-			p.Inner1 = colors.RGBA(w.Inner)
-			p.Inner2 = colors.RGBA(w.Inner)
-		} else {
-			top, down := shadeColors4(w.Inner, w.Shadetop, w.Shadedown)
-
-			p.Inner1 = colors.RGBA(top)
-			p.Inner2 = colors.RGBA(down)
-		}
-	}
-
-	if wtb.drawOutline && w.BorderExtra > -1 {
-		p.Outline = colors.RGBA(w.Outline)
-	}
-
-	// Emboss only if the outline is not fully transparent (it looks like a gap).
-	if wtb.drawEmboss && w.Outline[3] != 0 && w.NoEmboss == 0 {
-		p.Emboss = colors.RGBA(rd.Theme.Emboss)
-	}
-
-	// The theme's own options: a wider outline, corners kept square.
-	p.Corners &^= int(w.SquareCorners)
-	if w.BorderExtra != 0 {
-		width := scalar.ClampF(1+w.BorderExtra, 0, 16)
-		if width > 0 {
-			p.Pixelsize = rd.Px() * width
-		} else {
-			p.Pixelsize = 0.01
-		}
-
-		p.Radi = max(0, p.Rad-p.Pixelsize)
-	}
-
-	p.AlphaChecker = alphaChecker
-	rd.R.WidgetBase(p)
-
-	if wtb.tria1.typ != triaNone || wtb.tria2.npoly != 0 {
-		tc := colors.RGBA(w.Item)
-		rd.drawTrias(&wtb.tria1, tc)
-		rd.drawTrias(&wtb.tria2, tc)
-	}
-}
-
-func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *theme.WCol) {
-	rd.widgetbaseDrawEx(wtb, w, nil, false)
-}
-
-func (rd *Renderer) numberZones(w theme.WCol, rect image.Rectangle, state, corners int, rad float32) {
-	px := int(rd.Px())
-	width := min(rect.Dx()/3, int(float32(rect.Dy())*0.7))
-
-	copy(w.Item[:3], w.Text[:3])
-
-	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
-		zone := rd.newWidgetBase()
-
-		zone.drawOutline, zone.drawEmboss = false, false
-
-		color := w
-
-		if hover {
-			WidgetActiveColor(&color)
-		}
-
-		roundBoxEdges(rd, &zone, mask, r, radius)
-
-		if side != 0 {
-			zone.tria1 = numberArrow(r, side)
-		}
-
-		rd.widgetbaseDraw(&zone, &color)
-	}
-
-	left := rect
-
-	left.Max.X = rect.Min.X + width + px
-	draw(left, corners&^(CnrTR|CnrBR), rad, 'l', state&STHoverLeft != 0)
-
-	right := rect
-
-	right.Min.X = rect.Max.X - width - px
-	draw(right, corners&^(CnrTL|CnrBL), rad, 'r', state&STHoverRight != 0)
-
-	rect.Min.X += width - px
-
-	rect.Max.X -= width - px
-	draw(rect, 0, 0, 0, state&(STHoverLeft|STHoverRight) == 0)
-}
-
-func (rd *Renderer) sliderFill(w *theme.WCol, rect image.Rectangle, corners int, factor, rad float32) {
-	factorDiscard := float32(1)
-
-	factor = scalar.ClampF(factor, 0, 1)
-
-	width := float32(rect.Dx())
-	factorUI := factor * width
-	minWidth := 2 * rad
-
-	switch {
-	case factorUI > width-rad:
-		factorDiscard = factor // left + middle + right
-	case factorUI > minWidth:
-		corners &^= CnrTR | CnrBR // left + middle
-
-		rect.Max.X = rect.Min.X + int(factorUI)
-	default:
-		corners &^= CnrTR | CnrBR // left part
-
-		rect.Max.X = rect.Min.X + int(minWidth)
-		factorDiscard = factorUI / minWidth
-	}
-
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, rect, rad)
-
-	wtb.drawOutline, wtb.drawEmboss = false, false
-
-	// Keep only the left fraction of the rounded fill.
-	rd.ClipPush(rect.Min.X, rect.Min.Y-1, int(math.Ceil(float64(float32(rect.Dx())*factorDiscard))), rect.Dy()+2)
-	rd.widgetbaseDraw(&wtb, w)
-	rd.ClipPop()
-}
-
-func (rd *Renderer) optionRect(rect image.Rectangle) (image.Rectangle, int) {
-	delta := int((float32(rect.Dy()) - 2*rd.Px()) / 6)
-
-	rect.Max.X = rect.Min.X + rect.Dy() - 2*delta
-
-	rect.Min.Y += delta
-
-	rect.Max.Y -= delta
-
-	return rect, rect.Max.X + int(float32(delta)*0.9)
 }
 
 func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {

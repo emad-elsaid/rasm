@@ -11,7 +11,8 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
+	static "github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -19,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 // TextSpan styles a byte range of text.
@@ -160,6 +162,15 @@ func (w *Textarea) Ime() *text.Composition {
 	return &w.ime
 }
 
+// TouchOverlay supplies touch controls while selecting unmasked text.
+func (w *Textarea) TouchOverlay() rasm.Widget {
+	if !w.SelectingText() || w.Ime() == nil {
+		return nil
+	}
+
+	return selectionhandles.New(w)
+}
+
 // WidgetInfo identifies a draggable multiline text input.
 func (*Textarea) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
@@ -270,7 +281,7 @@ func taChanged(rd *rasm.Renderer, n *Textarea) {
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 
-	off = scalar.ClampI(off, 0, t.len)
+	off = scalar.Clamp(off, 0, t.len)
 	t.prefix = min(t.prefix, off)
 	t.suffix = min(t.suffix, t.len-off)
 
@@ -291,8 +302,8 @@ func taInsertRaw(t *textareaData, off int, s string) {
 }
 
 func taDeleteRaw(t *textareaData, a, b int) {
-	a = scalar.ClampI(a, 0, t.len)
-	b = scalar.ClampI(b, a, t.len)
+	a = scalar.Clamp(a, 0, t.len)
+	b = scalar.Clamp(b, a, t.len)
 	t.prefix = min(t.prefix, a)
 	t.suffix = min(t.suffix, t.len-b)
 
@@ -322,7 +333,7 @@ func Insert(n *Textarea, off int, text string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	off = scalar.ClampI(off, 0, t.len)
+	off = scalar.Clamp(off, 0, t.len)
 	taInsertRaw(t, off, text)
 
 	if t.caret >= off {
@@ -339,8 +350,8 @@ func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	a = scalar.ClampI(a, 0, t.len)
-	b = scalar.ClampI(b, a, t.len) // a reversed range deletes nothing
+	a = scalar.Clamp(a, 0, t.len)
+	b = scalar.Clamp(b, a, t.len) // a reversed range deletes nothing
 	taDeleteRaw(t, a, b)
 
 	if t.caret > a {
@@ -439,13 +450,13 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := taDrawState(w, focused)
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.Control(&colors).Text(r, st, w.Corners)
+	textfield.DrawBackground(rd, &colors, r, st, w.Corners)
 
 	top := w.Y + taIns(w, 0)
 	lh := taLineH(w)
 	rd.ClipPush(w.X+2, w.Y+2, w.W-4, w.H-4)
 
-	t.scroll = scalar.ClampI(t.scroll, 0, max(0, t.nlines-1))
+	t.scroll = scalar.Clamp(t.scroll, 0, max(0, t.nlines-1))
 
 	a, b, sel := w.selection()
 
@@ -499,16 +510,8 @@ func (w *Textarea) Press(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	ctx := w.Ctx()
 
-	if ctx != nil && ctx.Focus != &w.Base {
-		ctx.IME.Commit() // the composition stays in the field being left
-
-		if ctx.Focus != nil {
-			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
-				editor.FinishEdit(true)
-			}
-		}
-
-		ctx.Focus = &w.Base
+	if ctx != nil && !ctx.TakeFocus(w) {
+		return 0
 	}
 
 	t := taSync(rd, w)
@@ -538,6 +541,10 @@ func (w *Textarea) Press(e *input.Event) int {
 
 // Dbl selects the word at the pointer.
 func (w *Textarea) Dbl(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && !ctx.TakeFocus(w) {
+		return 0
+	}
+
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 	offset, line := taOffsetAt(rd, w, e.X, e.Y)
@@ -571,6 +578,10 @@ func (w *Textarea) CollapseSelection() {
 
 // Drag moves the scrollbar or extends the selection to the pointer.
 func (w *Textarea) Drag(e *input.Event) int {
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
+		return 0
+	}
+
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 
@@ -594,7 +605,7 @@ func (w *Textarea) Wheel(e *input.Event) int {
 	}
 
 	t := taSync(rasm.RendererOf(w), w)
-	ns := scalar.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(w)))
+	ns := scalar.Clamp(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(w)))
 
 	if ns != t.scroll {
 		t.scroll = ns
@@ -768,7 +779,7 @@ func See(n *Textarea, off int) {
 
 func (w *Textarea) see(off int) {
 	t := taSync(rasm.RendererOf(w), w)
-	line := taLineOf(t, scalar.ClampI(off, 0, t.len))
+	line := taLineOf(t, scalar.Clamp(off, 0, t.len))
 	vis := visibleLines(w)
 
 	if line < t.scroll {
@@ -816,7 +827,7 @@ func taMove(t *textareaData, to, line int, extend bool) {
 		t.anchor = -1
 	}
 
-	t.caret = scalar.ClampI(to, 0, t.len)
+	t.caret = scalar.Clamp(to, 0, t.len)
 	t.upstream = line >= 0 && line+1 < t.nlines && t.lines[line+1] == t.caret
 }
 
@@ -1001,7 +1012,7 @@ func taPaintLine(rd *rasm.Renderer, x, base float32, text string, ink *[4]float3
 func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *image.Rectangle, def [4]uint8) {
 	t := &n.textareaData
 	c := &t.ime
-	at := scalar.ClampI(t.caret, a, b)
+	at := scalar.Clamp(t.caret, a, b)
 	content, _ := c.Compose(t.text[a:b], at-a)
 
 	var spans []TextSpan
@@ -1023,7 +1034,7 @@ func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *
 	}
 
 	taDrawLineSpans(rd, nil, content, spans, a, x, *line, def)
-	label.Underline(c, rd, content, at-a, x, float32(line.Max.Y), def)
+	static.Underline(c, rd, content, at-a, x, float32(line.Max.Y), def)
 }
 
 func taDrawState(n *Textarea, focused bool) int {
@@ -1161,7 +1172,7 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *input.Event) (handled, keepX 
 			return false, false
 		}
 
-		target := scalar.ClampI(taLineOf(t, t.caret)+delta, 0, t.nlines-1)
+		target := scalar.Clamp(taLineOf(t, t.caret)+delta, 0, t.nlines-1)
 		taMove(t, taColAt(rd, t, target, t.wantX), target, shift)
 
 		return true, true
@@ -1248,24 +1259,30 @@ func (w *Textarea) actionKey(ctx *rasm.Context, e *input.Event) bool {
 }
 
 func (w *Textarea) paste(ctx *rasm.Context) {
-	var text string
+	var (
+		text string
+		ok   bool
+	)
 
 	if w.onPasteImage != nil && ctx.Clipboard.HasImageReader() {
-		if img, ok := ctx.Clipboard.Image(); ok {
+		img, found := ctx.Clipboard.Image()
+		if ctx.Focus != &w.Base {
+			return
+		}
+
+		if found {
 			w.onPasteImage(img)
 
 			return
 		}
 
-		var ok bool
-
 		text, ok = ctx.Host.ClipGet()
-
-		if !ok {
-			return
-		}
 	} else {
-		text = ctx.Clipboard.Get()
+		text, ok = ctx.Clipboard.PasteText()
+	}
+
+	if !ok || ctx.Focus != &w.Base {
+		return
 	}
 
 	rd := rasm.RendererOf(w)
@@ -1684,7 +1701,7 @@ func taColAt(rd *rasm.Renderer, t *textareaData, line int, px float32) int {
 
 func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) (int, int) {
 	t := taSync(rd, n)
-	line := scalar.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
+	line := scalar.Clamp((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3))), line
 }
@@ -1727,8 +1744,8 @@ func taBarRects(n *Textarea) (track, thumb image.Rectangle) {
 	track = rasm.Pixels(n.X+n.W-pad-bw, top, bw, h)
 
 	f := float32(h) / float32(max(1, n.nlines))
-	th := scalar.ClampI(int(scalar.Ceil(f*float32(vis))), min(h, scalar.IRound(hpx(rasm.RendererOf(n), 10))), h)
-	ty := scalar.ClampI(top+int(scalar.Ceil(f*float32(n.scroll))), top, top+h-th)
+	th := scalar.Clamp(int(scalar.Ceil(f*float32(vis))), min(h, scalar.IRound(hpx(rasm.RendererOf(n), 10))), h)
+	ty := scalar.Clamp(top+int(scalar.Ceil(f*float32(n.scroll))), top, top+h-th)
 
 	thumb = rasm.Pixels(track.Min.X, ty, bw, th)
 
@@ -1740,8 +1757,8 @@ func taBarTo(n *Textarea, y int) {
 	pad := taBarPad(n)
 	h := max(1, n.H-2*pad)
 	rng := max(0, n.nlines-visibleLines(n))
-	k := scalar.ClampF(float32(y-n.Y-pad)/float32(h), 0, 1)
+	k := scalar.Clamp(float32(y-n.Y-pad)/float32(h), 0, 1)
 
-	n.scroll = scalar.ClampI(int(k*float32(rng)+0.5), 0, rng)
+	n.scroll = scalar.Clamp(int(k*float32(rng)+0.5), 0, rng)
 	n.Invalidate()
 }

@@ -16,8 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
@@ -508,7 +508,7 @@ func (e *NodeEditor) SetZoom(z float64) {
 		return
 	}
 
-	e.data.zoom = scalar.ClampF(float32(z), 0.09, 2.31)
+	e.data.zoom = scalar.Clamp(float32(z), 0.09, 2.31)
 	e.Relayout()
 	e.Invalidate()
 }
@@ -758,7 +758,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
-		drawn := scalar.Ceil(scalar.ClampF(precise, minPointSize, maxPointSize))
+		drawn := scalar.Ceil(scalar.Clamp(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
 
@@ -768,7 +768,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 			break
 		}
 
-		alphaClamped := scalar.ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
+		alphaClamped := scalar.Clamp((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
 		fade := float32(1)
 
 		if levelOffset == gridSubdivisions {
@@ -867,9 +867,10 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 }
 
 // drawInputField is a node's number field: a number button with the name left.
-func drawInputField(rd *rasm.Renderer, caption *label.Label, r image.Rectangle, name, value string) {
+func drawInputField(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
-	rd.Control(&w).Number(&r, 0, rasm.CnrAll)
+	rd.Box(r, rasm.CnrAll, &w)
+	number.Inset(&r)
 
 	lr, vr := r, r
 	vw := caption.Width(rd, value)
@@ -1182,7 +1183,7 @@ func viewAll(editor *NodeEditor) {
 	z := min((editor.LayoutRect.W()-2*margin)/max(1, bw),
 		(editor.LayoutRect.H()-2*margin)/max(1, bh))
 
-	d.zoom = scalar.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
+	d.zoom = scalar.Clamp(z, 0.09, 1) // Limit the fitted zoom to 1.
 	d.panx = editor.LayoutRect.W()*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = editor.LayoutRect.H()*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
@@ -1192,7 +1193,7 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
 
-	d.zoom = scalar.ClampF(d.zoom*factor, 0.09, 2.31)
+	d.zoom = scalar.Clamp(d.zoom*factor, 0.09, 2.31)
 	d.panx = float32(x) - editor.LayoutRect.Xmin - gx*scaleOf(editor)
 	d.pany = float32(y) - editor.LayoutRect.Ymin - gy*scaleOf(editor)
 	editor.Relayout()
@@ -1492,7 +1493,7 @@ func drawNodeSockets(
 
 func drawSocketLabel(
 	rd *rasm.Renderer,
-	caption *label.Label,
+	caption *text.Text,
 	input, field bool,
 	so graphnode.Sock,
 	row image.Rectangle,

@@ -5,9 +5,11 @@ package menubutton
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -15,31 +17,41 @@ import (
 type Menubutton struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
-	rasm.Caption
-	rasm.LeadingIcon
+	caption *text.Text
+	Icon    icons.Icon
 
 	items   []rasm.MenuItem
 	history menu.RecentSearches
 }
 
 // New is a header pulldown (File, Edit, ...).
-func New(text string, items []menu.Item, opt Opt) *Menubutton {
-	button := &Menubutton{}
-	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
+func New(title string, items []menu.Item, opt Opt) *Menubutton {
+	button := &Menubutton{Icon: opt.Icon}
+	rasm.InitBase(button)
 
-	button.caption = label.New("", label.Opt{CaptionOf: &button.Base})
+	button.caption = text.New(title, text.Opt{CaptionOf: &button.Base})
 	opt.Apply(button)
 	button.SetTooltip(opt.Tooltip)
-	button.SetText(text)
-
-	if !opt.Icon.IsZero() {
-		button.SetIcon(opt.Icon)
-	}
-
 	button.SetMenuItems(items)
 
 	return button
+}
+
+// DisplayText returns the pulldown caption.
+func (n *Menubutton) DisplayText() string {
+	return n.caption.Text
+}
+
+// SetText replaces the pulldown caption and requests layout.
+func (n *Menubutton) SetText(s string) {
+	n.caption.SetText(s)
+}
+
+// SetIcon selects the leading icon.
+func (n *Menubutton) SetIcon(icon icons.Icon) {
+	n.Icon = icon
+	n.Relayout()
+	n.Invalidate()
 }
 
 // WidgetInfo identifies a pulldown button that owns a popup.
@@ -94,7 +106,7 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Measure adds horizontal padding to the icon and text width.
 func (n *Menubutton) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := label.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width := text.Width(rd, n.caption.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }
@@ -123,10 +135,10 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 	w = rd.ItemState(nil, w, st)
 	if w.Inner[3] != 0 || w.Outline[3] != 0 {
-		rd.Control(&w).Button(r, st, rasm.CnrAll)
+		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignCenter)
+	n.caption.Present(r, n.caption.Text, n.Icon, w.Text, rasm.AlignCenter)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

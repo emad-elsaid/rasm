@@ -1,552 +1,745 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package text provides single-line editing with masking and live updates.
+// Package text displays static text and images.
 package text
 
 import (
 	"image"
-
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
+	"iter"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
-	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
-// Text edits a single line with optional masking and live updates.
+type runPaint struct {
+	run *text.Run
+	ink [4]float32
+}
+
+type rotKey struct {
+	text, family string
+	flags        int
+	size         float32
+	rgb          uint32
+}
+
+type rotEntry struct {
+	gen    *text.Generation
+	img    *gpu.Pixmap
+	ox     int
+	ascent int
+}
+
+type rotationCache map[rotKey]*rotEntry
+
+// Text displays text, an icon, or an image.
 type Text struct {
 	rasm.Base
-	tooltip.Support
-	Line
+	rasm.ImageData
+	Text                    string
+	Icon                    icons.Icon
+	ColorText               [4]uint8
+	HasColorText            bool
+	Align, Direction        int
+	Bold, Muted, DimIcon    bool
+	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
+	Inset                   float32
+	Wrap                    bool
+	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink [4]uint8, gap float32)
+
+	wrapWidth                 float32
+	paint                     *runPaint
+	ink                       [4]uint8
+	box                       image.Rectangle
+	pad, state                int
+	x, baseline               float32
+	caption, positioned, mono bool
 }
 
-// Line implements single-line editing and painting for text and search fields.
-type Line struct {
-	rasm.LeadingIcon
-	rasm.FieldStyle
-	Field
-	Editing
+// New creates static text, optionally with an icon.
+func New(s string, o Opt) *Text {
+	n := &Text{Text: s, Icon: o.Icon, Align: o.Align, Bold: o.Bold, Muted: o.Muted, Wrap: o.Wrap}
+	n.InitCaption(o.CaptionOf)
+	o.Apply(n)
+
+	if o.Color != nil {
+		n.SetTextColorF(*o.Color)
+	}
+
+	return n
 }
 
-// New creates a single-line text field.
-func New(label, value string, o Opt) *Text {
-	w := &Text{}
-	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
-	w.SetTooltip(o.Tooltip)
-	w.Configure(label, value, o.Opt, o.OnChange)
+// InitCaption initializes zero-value text, optionally attaching it as a decorative child.
+func (w *Text) InitCaption(owner *rasm.Base) {
+	rasm.InitBase(w, &w.ImageData)
 
-	if o.Placeholder != "" {
-		w.SetPlaceholder(o.Placeholder)
+	if owner == nil {
+		return
 	}
 
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
+	w.caption = true
+	w.Meta.A11yRole = rasm.RoleGeneric
+	owner.Add(w)
+}
+
+// IsCaption reports whether the owner presents this text as a decorative child.
+func (w *Text) IsCaption() bool {
+	return w.caption
+}
+
+// Recycle fits a bounded set of caption children to the current viewport.
+func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*Text {
+	for len(labels) < count {
+		labels = append(labels, New("", Opt{CaptionOf: owner}))
 	}
 
-	if o.Live {
-		w.SetLive(true)
+	for len(labels) > count {
+		i := len(labels) - 1
+		labels[i].Free()
+
+		labels[i] = nil
+		labels = labels[:i]
+	}
+
+	for _, caption := range labels {
+		caption.Fit(rd)
+	}
+
+	return labels
+}
+
+// FontWidth measures a caption using an explicit face and size.
+func FontWidth(rd *rasm.Renderer, family string, flags int, size float32, s string) float32 {
+	if width, ok := rd.TextResources().MeasureText(family, flags|int(rd.TextMode()), size, s); ok {
+		return width
+	}
+
+	return float32(utf8.RuneCountInString(s)) * size * 0.55
+}
+
+// PlainWidth measures an unstyled caption.
+func PlainWidth(rd *rasm.Renderer, s string) float32 {
+	return rd.TextWidth(s, false)
+}
+
+// Width measures a single caption without control padding.
+func Width(rd *rasm.Renderer, s string, icon icons.Icon) float32 {
+	w := float32(0)
+	if s != "" {
+		w = PlainWidth(rd, s)
+	}
+
+	if !icon.IsZero() {
+		w += 16 * rd.Scale()
+		if s != "" {
+			w += 0.25 * rd.LayoutUnit()
+		}
 	}
 
 	return w
 }
 
-// Activate opens the editor with the whole value selected.
-func (w *Line) Activate() {
-	owner := w.TextInput.OwnerBase()
-	w.BeginEdit(owner, w.Text, true)
+// Pair aligns a caption and value on opposite sides, centering a lone string.
+func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, title, s string, ink [4]uint8) {
+	if title == "" || s == "" {
+		name.Clear()
+		value.Plain(r, title+s, ink, rasm.AlignCenter, rd.Pad())
+
+		return
+	}
+
+	left := r
+
+	left.Max.X = int(float32(r.Max.X) - PlainWidth(rd, s) - float32(rd.Pad()))
+	name.Plain(left, title, ink, rasm.AlignLeft, rd.Pad())
+	value.Plain(r, s, ink, rasm.AlignRight, rd.Pad())
 }
 
-// FinishEdit applies the edit buffer only on confirmation.
-func (w *Line) FinishEdit(confirm bool) {
-	if confirm && w.Edit != nil {
-		w.FromText(w.Edit.Text)
-	}
+// WidgetInfo identifies static text as an accessible label.
+func (*Text) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "text", A11yRole: rasm.RoleLabel}
 }
 
-// Press starts editing if needed and places or extends the selection.
-func (w *Line) Press(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
-	if w.Edit == nil {
-		w.BeginEdit(owner, w.Text, false)
+// Measure returns the unwrapped width and the height at the current wrap width.
+func (w *Text) Measure(rd *rasm.Renderer) (float32, float32) {
+	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
+		return float32(iw), float32(ih)
 	}
 
-	rd := rasm.RendererOf(owner)
-	w.Edit.PlaceCaret(rd, w.textX(rd, e), e.Shift())
-	owner.Invalidate()
-
-	return 1
-}
-
-// Dbl selects a word while editing or starts an edit otherwise.
-func (w *Line) Dbl(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
-	if w.Edit == nil {
-		return w.Press(e)
-	}
-
-	rd := rasm.RendererOf(owner)
-	w.Edit.SelectWord(w.Edit.IndexAt(rd, w.textX(rd, e)))
-	owner.Invalidate()
-
-	return 1
-}
-
-// Drag extends the selection during an active edit.
-func (w *Line) Drag(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
-	if w.Edit != nil {
-		rd := rasm.RendererOf(owner)
-		w.Edit.PlaceCaret(rd, w.textX(rd, e), true)
-		owner.Invalidate()
-	}
-
-	return 1
-}
-
-// Key handles editing shortcuts and text input.
-func (w *Line) Key(e *input.Event) int {
-	owner := w.TextInput.OwnerBase()
-	if w.Edit == nil {
-		if rasm.ValueKey(owner, e) {
-			return 1
-		}
-
-		return 0
-	}
-
-	te := w.Edit
-	before := te.Text
-	ctx := owner.Ctx()
-	res := w.HandleKey(ctx, e)
-
-	if w.Live && res == text.Changed && before != te.Text {
-		w.FromText(te.Text)
-	}
-
-	if res == text.Next || res == text.Prev {
-		if ctx != nil {
-			ctx.Focus = nil
-
-			w.FinishEdit(true)
-
-			w.ClearEdit()
-
-			dir := -1
-
-			if res == text.Next {
-				dir = 1
-			}
-
-			rasm.EditNext(owner, dir)
-		}
-
-		owner.Invalidate()
-
-		return 1
-	}
-
-	if res == text.Confirm && owner.EventsEnabled() {
-		rasm.Emit(owner, rasm.EvSubmit, nil, 0, 0)
-	}
-
-	if res == text.Confirm || res == text.Cancel {
-		// end the edit and release focus
-		if ctx != nil {
-			ctx.Focus = nil
-
-			if res == text.Confirm {
-				w.FinishEdit(true)
-			}
-
-			// cancel: live fields already applied the text
-			w.ClearEdit()
-		}
-	}
-
-	owner.Invalidate()
-
-	return 1
-}
-
-// CursorAt returns the text insertion cursor.
-func (w *Line) CursorAt(x, y int) int {
-	return input.CursorText
-}
-
-// Measure reserves seven widget units by one.
-func (w *Line) Measure(rd *rasm.Renderer) (float32, float32) {
-	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
-}
-
-// nodeMaskString returns an empty string when masking is disabled.
-func nodeMaskString(m rune) string {
-	if m == 0 {
-		return ""
-	}
-
-	return string(m)
-}
-
-// Draw paints the field and its optionally masked text.
-func (w *Line) Draw(rd *rasm.Renderer) {
-	owner := w.TextInput.OwnerBase()
-	r := rasm.NodeRect(owner)
 	inset := w.inset(rd)
-	editing := w.Edit != nil
-	st := rasm.StateOf(owner)
-
-	if editing {
-		st = rasm.STSelect | rasm.STTextInput
-	}
-
-	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.Control(&colors).Text(r, st, owner.Corners)
+	width, height := w.layout(rd, image.Rectangle{}, 0, w.LayoutRect.W()-inset, [4]uint8{}, false)
 
 	if !w.Icon.IsZero() {
-		ic := colors.Text
-
-		ic[3] = uint8(float32(ic[3]) * 0.7)
-		rd.Icon(w.Icon, float32(r.Min.X)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
-			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1.0, 0)
+		height = max(height, 16*rd.Scale())
 	}
 
-	tr := r
+	// Natural scales the height again for enlarged fonts.
+	return inset + width, height / max(1, w.FontScale)
+}
 
-	tr.Min.X += inset
+// Arrange requests a new natural height when the wrap width changes.
+func (w *Text) Arrange(*rasm.Renderer) {
+	if w.Wrap && w.wrapWidth != w.LayoutRect.W() {
+		w.wrapWidth = w.LayoutRect.W()
+		w.Reflow()
+	}
+}
 
-	if editing {
-		DrawEdit(w.Edit, rd, &tr, colors.Text)
+// Draw paints the content at reduced opacity when disabled.
+func (w *Text) Draw(rd *rasm.Renderer) {
+	if w.caption {
+		w.drawCaption(rd)
 
 		return
 	}
 
-	shown := w.Text
-	tc := colors.Text
+	rect := rasm.NodeRect(w)
+	if rasm.NodeHasImage(w) {
+		rd.DrawNodeImage(&w.Base, rect, rasm.AlphaOr(w, 1, 0.5))
 
-	if shown == "" {
-		shown = w.Placeholder
-		tc[3] = uint8(float32(tc[3]) * 0.65)
-	}
-
-	if w.Mask != 0 && w.Text != "" {
-		shown = text.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
-	}
-
-	if w.Label != "" {
-		shown = w.Label + ": " + shown
-	}
-
-	rasm.DrawText(rd, tr, shown, tc, rasm.AlignLeft, false)
-}
-
-// WidgetInfo identifies a single-line input with drag selection.
-func (*Text) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{
-		Name:     "text",
-		A11yRole: rasm.RoleTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:     rasm.CapTextInput,
-		Cursor:   input.CursorText,
-	}
-}
-
-func (w *Line) inset(rd *rasm.Renderer) int {
-	if w.Icon.IsZero() {
-		return 0
-	}
-
-	return rd.IconSize() + int(0.3*float32(rd.Unit()))
-}
-
-func (w *Line) textX(rd *rasm.Renderer, e *input.Event) float32 {
-	return float32(e.Lx - rd.Pad() - w.inset(rd))
-}
-
-// Field stores the label and editable value of a single-line field.
-type Field struct {
-	rasm.LabelText
-	rasm.TextInput
-}
-
-// ToText returns the stored value without masking.
-func (w *Field) ToText() (string, bool) {
-	return w.Text, true
-}
-
-// FromText records undo and notifies listeners when the value changes.
-func (w *Field) FromText(s string) bool {
-	owner := w.TextInput.OwnerBase()
-	if w.Text != s {
-		rasm.RecordUndo(owner, rasm.UndoText)
-
-		w.Text = s
-
-		rasm.Changed(owner)
-	}
-
-	return true
-}
-
-// Reset clears the stored value through the normal edit path.
-func (w *Field) Reset() {
-	w.FromText("")
-}
-
-// Configure applies common options after the outer widget has been initialized.
-func (n *Field) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	owner := n.TextInput.OwnerBase()
-	o.Apply(owner.Widget)
-
-	if label != "" {
-		n.SetLabel(label)
-	}
-
-	n.SetTextValue(value)
-
-	if onChange != nil {
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(n.Text) }})
-	}
-}
-
-// DrawEdit draws the field's visible text, selection, IME composition and caret.
-func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [4]uint8) {
-	p := rd.Pad()
-	inner := max(1, float32(rect.Dx()-2*p))
-	mask := te.MaskString()
-	ime := &te.Ime
-	textPx := te.MaskedWidth(rd, te.Caret, mask)
-	caretPx := textPx
-	content := te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))]
-	caret := scalar.ClampI(te.Caret, 0, len(content))
-
-	if mask != "" {
-		caret = len(text.Mask(content, caret, mask))
-		content = text.Mask(content, len(content), mask)
-	}
-
-	if ime.Text != "" {
-		var cursor int
-
-		content, cursor = ime.Compose(content, caret)
-
-		if line := rd.TextLayout(content, false); line != nil {
-			caretPx = line.Caret(cursor)
-		}
-	}
-
-	if caretPx-te.Scroll > inner {
-		te.Scroll = caretPx - inner
-	} else if caretPx-te.Scroll < 0 {
-		te.Scroll = caretPx
-	}
-
-	tx := float32(rect.Min.X+p) - te.Scroll
-	h := float32(rect.Dy())
-	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
-	ime.SetAnchor(image.Rectangle{})
-
-	drawSelection(te, rd, rect, tx, textPx, mask)
-
-	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, color, false)
-
-	if ime.Text != "" {
-		label.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), color)
-	}
-
-	m := 0.2 * h
-	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
-		h-2*m, rd.Theme.Cursor)
-	rd.ClipPop()
-	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
-		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
-}
-
-func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx, textPx float32, mask string) {
-	a, b, ok := te.Selection()
-	if !ok {
-		return
-	}
-
-	ax := te.MaskedWidth(rd, te.Anchor, mask)
-	te.Ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
-
-	h := float32(rect.Dy())
-	m := 0.15 * h
-
-	if mask == "" {
-		if line := rd.TextLayout(te.Text, false); line != nil {
-			for x, y := range line.Selection(a, b) {
-				rd.Fill(tx+x, float32(rect.Min.Y)+m, y-x, h-2*m, rd.Theme.Selection)
-			}
-
+		if w.Text == "" {
 			return
 		}
 	}
 
-	rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
-}
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
-// ActiveEdit returns the active single-line editor, if any.
-func (v *Editing) ActiveEdit() *text.Editor {
-	return v.Edit
-}
-
-// SelectingText reports whether a single-line edit is active.
-func (v *Editing) SelectingText() bool {
-	return v.Edit != nil
-}
-
-// ReverseSelection makes the fixed endpoint the moving caret.
-func (v *Editing) ReverseSelection() {
-	if te := v.Edit; te != nil && te.Anchor >= 0 {
-		te.Anchor, te.Caret = te.Caret, te.Anchor
-	}
-}
-
-// CollapseSelection drops the anchor without moving the caret.
-func (v *Editing) CollapseSelection() {
-	if v.Edit != nil {
-		v.Edit.Anchor = -1
-	}
-}
-
-// Editing holds the live single-line editor for a field or a row rename.
-type Editing struct {
-	Edit  *text.Editor
-	owner *rasm.Base
-}
-
-// DeleteSurrounding sends deletions through the field's normal key handler.
-func (v *Editing) DeleteSurrounding(before, after int) bool {
-	if v.Edit == nil || v.owner == nil {
-		return false
+	ink := rd.ThemeSnapshot().Text
+	if w.HasColorText {
+		ink = w.ColorText
+	} else if w.Muted {
+		ink[3] = uint8(float32(ink[3]) * 0.75)
 	}
 
-	ctx := v.owner.Ctx()
-	if ctx == nil || ctx.Focus != v.owner {
-		return false
+	if !w.Icon.IsZero() {
+		x := float32(w.X) + w.Inset + float32(rd.IconSize())*0.5
+		if w.Text == "" {
+			x = IconCX(rect, "")
+		}
+
+		w.paintIcon(rd, rect, x, ink, rasm.AlphaOr(w, 1, 0.5))
 	}
 
-	e := v.Edit
-
-	start, end := text.SurroundingRange(e.Text, e.Caret, before, after)
-	if start == end {
-		return false
+	if !w.Enabled() {
+		ink[3] /= 2
 	}
 
-	e.Anchor, e.Caret = start, end
-
-	return ctx.Key("", "Delete", 0) != 0
+	inset := w.inset(rd)
+	w.layout(rd, rect, w.LayoutRect.Xmin+inset, w.LayoutRect.W()-inset, ink, true)
+	rd.ClipPop()
 }
 
-// HandleKey supplies the focused field's clipboard and layout to its editor.
-func (v *Editing) HandleKey(ctx *rasm.Context, e *input.Event) int {
+// DisplayText returns the visible caption.
+func (w *Text) DisplayText() string {
+	return w.Text
+}
+
+// SetText replaces the displayed text and requests layout.
+func (w *Text) SetText(s string) {
+	w.Text = s
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetIcon selects the leading icon and requests layout.
+func (w *Text) SetIcon(id icons.Icon) {
+	w.Icon = id
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetTextColorF overrides the theme's text color with RGBA components.
+func (w *Text) SetTextColorF(c rasm.Color) {
+	rgba := c.NRGBA()
+
+	w.ColorText = [4]uint8{rgba.R, rgba.G, rgba.B, rgba.A}
+	w.HasColorText = true
+	w.Invalidate()
+}
+
+// SetTextAlign selects physical, centered or paragraph-relative alignment.
+func (w *Text) SetTextAlign(a int) {
+	w.Align = a
+	w.Invalidate()
+}
+
+// SetBold toggles bold text and requests layout.
+func (w *Text) SetBold(on bool) {
+	w.UpdateStyle(&w.Bold, on, true)
+}
+
+// PaintRotated draws text a quarter turn clockwise.
+func (n *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
+	key := rotKey{
+		text:   s,
+		family: rd.FontFamily(),
+		size:   rd.FontSize(),
+		flags:  int(rd.TextMode() &^ gpu.TextLCD),
+		rgb:    uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2]),
+	}
+	gen := rd.TextResources().TextGeneration()
+
+	ctx := rd.Ctx
 	if ctx == nil {
-		return v.Edit.Key(nil, nil, e.Text, e.Keysym, e.Mods)
+		ctx = n.Ctx()
 	}
 
-	var metrics text.Metrics
+	cache := rasm.Cache[rotationCache](ctx)
+	e := (*cache)[key]
 
-	if ctx.RD != nil {
-		metrics = ctx.RD
+	if e == nil || e.gen != gen {
+		run, _ := rd.TextResources().PrepareText(key.family, key.flags, key.size, key.text)
+		mask, mw, mh, ox, ascent, ok := run.Mask()
+
+		if !ok {
+			return
+		}
+
+		img := &gpu.Pixmap{
+			W: mh, H: mw, Format: gpu.PixmapARGB,
+			PX: make([]uint32, mh*mw),
+		}
+		rgb := key.rgb
+		pixels := run.ColorPixels(rgb)
+
+		for my := range mh {
+			for mx := range mw {
+				if pixels != nil {
+					img.PX[mx*mh+(mh-1-my)] = pixels[my*mw+mx]
+
+					continue
+				}
+
+				m := uint32(mask[my*mw+mx])
+
+				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
+					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
+			}
+		}
+
+		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
+
+		if ctx != nil {
+			cache.store(key, e)
+		}
 	}
 
-	return v.Edit.Key(&ctx.Clipboard, metrics, e.Text, e.Keysym, e.Mods)
+	w, h := float32(e.img.W), float32(e.img.H)
+	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - w
+	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
+	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }
 
-// ClearEdit drops a finished or detached session.
-func (v *Editing) ClearEdit() {
-	v.Edit = nil
-	v.owner = nil
+func (c *rotationCache) store(key rotKey, entry *rotEntry) {
+	if *c == nil || len(*c) >= 64 {
+		*c = make(rotationCache)
+	}
+
+	(*c)[key] = entry
 }
 
-// Ime exposes composition only for active, unmasked edits.
-func (v *Editing) Ime() *text.Composition {
-	if v.Edit == nil || v.Edit.Mask != 0 {
+// Underline marks the visual intervals of a preedit range in its full line.
+func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, color [4]uint8) {
+	layout := rd.TextLayout(line, false)
+	if layout == nil {
+		return
+	}
+
+	for left, right := range layout.Selection(at, at+len(c.Text)) {
+		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
+	}
+
+	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
+		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
+			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
+		}
+	}
+}
+
+// Fit covers the parent so control-specific insets can vary with the painted state.
+func (w *Text) Fit(rd *rasm.Renderer) {
+	n := &w.Base
+	if p := n.Parent; p != nil {
+		n.FontScale = p.FontScale
+		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+	}
+}
+
+// Clear removes content when a control displays an image instead.
+func (w *Text) Clear() {
+	w.Present(image.Rectangle{}, "", icons.Icon{}, [4]uint8{}, 0)
+}
+
+// Paint draws a caption inside a custom tree traversal.
+func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink [4]uint8, align, pad int) {
+	w.Plain(box, s, ink, align, pad)
+	rasm.DrawTree(&w.Base, rd)
+}
+
+// PaintAt draws a baseline-aligned caption within the parent's clip.
+func (w *Text) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink [4]uint8, mono bool) {
+	w.Text, w.ink, w.x, w.baseline = s, ink, x, baseline
+	w.positioned, w.mono = true, mono
+	rasm.DrawTree(&w.Base, rd)
+}
+
+// PaintRun paints a positioned run with the caller's font and fractional ink.
+func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]float32) {
+	if run == nil {
+		return
+	}
+
+	if w.paint == nil {
+		w.paint = new(runPaint)
+	}
+
+	w.Clear()
+
+	_, _, _, _, w.Text = run.Source()
+	w.x, w.baseline = x, y
+	*w.paint = runPaint{run, ink}
+	rasm.DrawTree(&w.Base, rd)
+
+	w.paint.run = nil
+}
+
+// Width measures text in this label's style.
+func (w *Text) Width(rd *rasm.Renderer, s string) float32 {
+	return rd.TextWidth(s, w.Bold)
+}
+
+// Present supplies the current caption for the upcoming child draw.
+func (w *Text) Present(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align int) {
+	w.box, w.Text, w.Icon, w.ink, w.Align = box, s, icon, ink, align
+	w.positioned = false
+	w.pad, w.state = -1, -1
+}
+
+// Plain supplies a text-only caption with explicit horizontal padding.
+func (w *Text) Plain(box image.Rectangle, s string, ink [4]uint8, align, pad int) {
+	w.Present(box, s, icons.Icon{}, ink, align)
+
+	w.pad = pad
+}
+
+// Choice supplies a selectable caption whose icon dims while idle.
+func (w *Text) Choice(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align, state int) {
+	w.Present(box, s, icon, ink, align)
+
+	w.state = state
+}
+
+// DrawIcon paints a leading icon and the caption in its measured weight.
+func (w *Text) DrawIcon(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, enabled bool) {
+	alpha := float32(1)
+	if !enabled {
+		alpha = 0.5
+	}
+
+	w.textIconAlpha(rd, r, ink, alpha)
+}
+
+func (w *Text) inset(rd *rasm.Renderer) float32 {
+	if !w.Icon.IsZero() {
+		return w.Inset + 16*rd.Scale()
+	}
+
+	return w.Inset
+}
+
+func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pad int) float32 {
+	width, _ := w.layout(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true)
+
+	return width
+}
+
+func (w *Text) layout(
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint bool,
+) (float32, float32) {
+	original := rd.TextDirection
+	defer func() { rd.TextDirection = original }()
+
+	direction := w.Direction
+	if direction == 0 {
+		direction = original
+	}
+
+	width, height := float32(0), float32(0)
+	index, offset := 0, 0
+	line := w.firstLine(rd, r)
+	h := rd.LineHeight()
+
+	for p := range strings.SplitSeq(w.Text, "\n") {
+		paragraph := w.paragraph(rd, p, direction)
+		color, gap := ink, float32(0)
+
+		if w.ParagraphStyle != nil {
+			color, gap = w.ParagraphStyle(rd, index)
+			if !w.Enabled() {
+				color[3] /= 2
+			}
+		}
+
+		if !paint {
+			width = max(width, rd.TextWidth(p, w.Bold))
+		}
+
+		height += gap
+		index++
+
+		for start, end := range w.lines(rd, p, paragraph, avail) {
+			if paint {
+				row := line
+				row.Translate(0, height)
+
+				var run *text.Run
+
+				if paragraph != nil && (start > 0 || end < len(p)) {
+					run = paragraph.Line(start, end)
+				}
+
+				width = max(width, w.drawLine(rd, row.Snap(), x, avail, p[start:end], color, offset+start, run))
+			}
+
+			height += h
+		}
+
+		offset += len(p) + 1
+	}
+
+	return width, height
+}
+
+func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int) *text.Run {
+	rd.TextDirection = direction
+
+	if !w.Wrap {
 		return nil
 	}
 
-	return &v.Edit.Ime
-}
-
-// DeleteSelection removes the selection when composition starts.
-func (v *Editing) DeleteSelection() bool {
-	return v.Edit != nil && v.Edit.DeleteSelection()
-}
-
-// HasSelection reports whether a range is selected.
-func (v *Editing) HasSelection() bool {
-	if v.Edit == nil {
-		return false
+	run := rd.TextLayout(p, w.Bold)
+	if run != nil {
+		rd.TextDirection = run.Direction()
+		if rd.UsesBackendMetrics() {
+			return nil
+		}
 	}
 
-	_, _, ok := v.Edit.Selection()
-
-	return ok
+	return run
 }
 
-// EditDepth returns the undo and redo counts for the active session.
-func (v *Editing) EditDepth() (int, int) {
-	if v.Edit == nil {
-		return 0, 0
+func (w *Text) firstLine(rd *rasm.Renderer, r image.Rectangle) rasm.Rect {
+	h := rd.LineHeight()
+	if w.Wrap || w.ParagraphStyle != nil {
+		return rasm.R(w.LayoutRect.Xmin, w.LayoutRect.Ymin, w.LayoutRect.W(), h)
 	}
 
-	return v.Edit.Undo.Depth()
+	y := r.Min.Y
+	if lines := 1 + strings.Count(w.Text, "\n"); lines > 1 {
+		y = int(float32(y) + (float32(r.Dy())-float32(lines)*h)*0.5)
+	} else {
+		h = float32(r.Dy())
+	}
+
+	return rasm.R(float32(r.Min.X), float32(y), float32(r.Dx()), h)
 }
 
-// BeginEdit commits any other focused field before starting a new edit.
-func (v *Editing) BeginEdit(w rasm.Widget, value string, selectAll bool) {
-	n := rasm.BaseOf(w)
+func (w *Text) lines(rd *rasm.Renderer, s string, paragraph *text.Run, avail float32) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		if !w.Wrap || w.W == 0 || s == "" {
+			yield(0, len(s))
 
-	ctx := n.Ctx()
-	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		ctx.EndEdit(true)
+			return
+		}
+
+		start, width := 0, max(0, avail+0.5)
+		for start < len(s) {
+			var end int
+
+			if paragraph == nil {
+				end = start + rd.WrapLen(s[start:], width, w.Bold)
+			} else {
+				end = paragraph.WrapEnd(start, width)
+			}
+
+			if !yield(start, end) {
+				return
+			}
+
+			start = len(s) - len(strings.TrimLeft(s[end:], " "))
+		}
 	}
-
-	edit := text.NewEditor(value, selectAll)
-	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
-		_, edit.Mask = style.InputStyle()
-	}
-
-	v.owner = n
-	v.Edit = edit
-
-	if ctx != nil {
-		ctx.Focus = n
-		ctx.Cursor = -1 // re-evaluate (text cursor)
-	}
-
-	n.Invalidate()
 }
 
-// EditKey handles a key in the active edit and returns zero if no edit is active.
-func (v *Editing) EditKey(e *input.Event) int {
-	n := v.owner
-
-	if v.Edit == nil {
+func (w *Text) drawLine(
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, color [4]uint8, start int, run *text.Run,
+) float32 {
+	if s == "" {
 		return 0
 	}
 
-	ctx := n.Ctx()
-	res := v.HandleKey(ctx, e)
+	drawn, prefix := s, len(s)
+	tw := w.Width(rd, s)
 
-	if (res == text.Confirm || res == text.Cancel) && ctx != nil {
-		ctx.EndEdit(res == text.Confirm)
-	} else if (res == text.Next || res == text.Prev) && ctx != nil {
-		ctx.EndEdit(true)
-
-		dir := 1
-		if res == text.Prev {
-			dir = -1
-		}
-
-		rasm.EditNext(n, dir)
+	if run.Contextual() {
+		tw = run.Width()
 	}
 
-	n.Invalidate()
+	if !w.Wrap && tw > avail+0.001 {
+		prefix = rd.FitLen(s, avail-w.Width(rd, "…"), w.Bold)
+		drawn = s[:prefix] + "…"
+		tw = w.Width(rd, drawn)
+	}
 
-	return 1
+	switch lineAlignment(rd, s, w.Bold, w.Align) {
+	case rasm.AlignRight:
+		x += avail - tw
+	case rasm.AlignCenter:
+		x += (avail - tw) * 0.5
+	}
+
+	base := rd.TextBaseline(r)
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+
+	if run.Contextual() {
+		px, py := scalar.FloorF(x+0.5), scalar.FloorF(base+0.5)
+		ink := colors.RGBA(color)
+
+		if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+			rd.R.DrawTextRun(px, py+1, run.Shadow(), [4]float32{0, 0, 0, 0.5 * ink[3]})
+		}
+
+		rd.R.DrawTextRun(px, py, run, ink)
+	} else {
+		rasm.DrawTextAt(rd, x, base, drawn, color, w.Bold)
+	}
+
+	if w.Underline >= start && w.Underline < w.UnderlineEnd && w.UnderlineEnd <= start+prefix {
+		w.underlineText(rd, x, base, drawn, color, start, run)
+	}
+
+	rd.ClipPop()
+
+	return tw
+}
+
+func textIconLeftCX(rd *rasm.Renderer, r image.Rectangle) float32 {
+	return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
+}
+
+// IconCX returns the icon center along the x-axis, centering unlabeled icons in r.
+func IconCX(r image.Rectangle, label string) float32 {
+	if label != "" {
+		return float32(r.Min.X) + 0.2*float32(rasm.Unit()) + float32(rasm.IconSize())*0.5
+	}
+
+	return float32(r.Min.X) + float32(r.Dx())*0.5
+}
+
+// LabelX returns the left edge of the label after the icon and its padding.
+func LabelX(r image.Rectangle) int {
+	return r.Min.X + rasm.IconSize() + 2
+}
+
+func (w *Text) drawCaption(rd *rasm.Renderer) {
+	switch {
+	case w.paint != nil && w.paint.run != nil:
+		rd.R.DrawTextRun(w.x, w.baseline, w.paint.run, w.paint.ink)
+	case w.positioned && w.mono:
+		rd.R.SetFont("monospace", int(rd.TextMode()))
+		rd.R.DrawText(w.x, w.baseline, w.Text, rd.FontSize(), colors.RGBA(w.ink))
+	case w.positioned:
+		rasm.DrawTextAt(rd, w.x, w.baseline, w.Text, w.ink, w.Bold)
+	case w.box.Empty() || w.Parent == nil:
+		return
+	case w.pad >= 0:
+		w.drawPadded(rd, w.box, w.ink, w.pad)
+	case w.state >= 0:
+		w.textIconAlpha(rd, w.box, w.ink, choiceAlpha(w.Icon, w.state))
+	default:
+		w.DrawIcon(rd, w.box, w.ink, w.Parent.Enabled() && !w.DimIcon)
+	}
+}
+
+func lineAlignment(rd *rasm.Renderer, s string, bold bool, align int) int {
+	if align != rasm.AlignStart && align != rasm.AlignEnd {
+		return align
+	}
+
+	layout := rd.TextLayout(s, bold)
+	rtl := layout != nil && layout.Direction() == gpu.FontRTL
+
+	if (align == rasm.AlignStart) == rtl {
+		return rasm.AlignRight
+	}
+
+	return rasm.AlignLeft
+}
+
+func choiceAlpha(icon icons.Icon, state int) float32 {
+	alpha := float32(1)
+	if state&rasm.STDisabled != 0 {
+		alpha = 0.5
+	}
+
+	if state&(rasm.STSelect|rasm.STHover) == 0 {
+		alpha *= 0.75
+		if icon.Tint() != nil {
+			alpha *= 0.8
+		}
+	}
+
+	return alpha
+}
+
+func (w *Text) textIconAlpha(rd *rasm.Renderer, r image.Rectangle, color [4]uint8, alpha float32) {
+	if !w.Icon.IsZero() {
+		if w.Text == "" {
+			w.paintIcon(rd, r, IconCX(r, ""), color, alpha)
+
+			return
+		}
+
+		w.paintIcon(rd, r, textIconLeftCX(rd, r), color, alpha)
+
+		r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
+	}
+
+	w.drawPadded(rd, r, color, rd.Pad())
+}
+
+func (w *Text) paintIcon(rd *rasm.Renderer, r image.Rectangle, x float32, color [4]uint8, alpha float32) {
+	var tint *[4]uint8
+
+	if w.Icon.Tint() == nil {
+		tint = &[4]uint8{color[0], color[1], color[2], 255}
+	}
+
+	rd.Icon(w.Icon, x, float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
+}
+
+func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, start int, line *text.Run) {
+	first, last := w.Underline-start, w.UnderlineEnd-start
+	uw := rd.TextWidth("_", w.Bold)
+
+	if line == nil && !rd.UsesBackendMetrics() {
+		line = rd.TextLayout(s, w.Bold)
+	}
+
+	if line != nil {
+		for l, r := range line.Selection(first, last) {
+			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
+		}
+
+		return
+	}
+
+	l, r := rd.TextWidth(s[:first], w.Bold), rd.TextWidth(s[:last], w.Bold)
+	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
 }

@@ -78,7 +78,7 @@ func TestHistory_Undo(t *testing.T) {
 		root.Add(n)
 
 		// outside an input, nothing records
-		n.SetValueSilent(1)
+		n.Value = 1
 
 		_, redo := ctx.History.Depth()
 		require.Zero(t, redo)

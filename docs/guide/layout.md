@@ -21,8 +21,8 @@ Use `flex.New` for a row or column that can wrap, align, grow, or shrink
 its children. For example, let a field use the space after a label:
 
 ```go
-name := label.New("File", label.Opt{})
-field := text.New("", "scene.blend", text.Opt{})
+name := text.New("File", text.Opt{})
+field := textfield.New("", "scene.blend", textfield.Opt{})
 form := flex.New(flex.Opt{Gap: new(8), AlignItems: flex.Center}, name, field)
 form.SetItem(field, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 ```

@@ -8,18 +8,18 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/divider"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region divider
-	distance := label.New("0 px", label.Opt{})
+	distance := text.New("0 px", text.Opt{})
 	grip := divider.New(divider.Opt{
 		OnDrag:  func(dx int) { distance.SetText(fmt.Sprintf("%d px", dx)) },
 		OnReset: func() { distance.SetText("0 px") },
 	})
-	root := row.New(row.Opt{}, label.New("Drag here", label.Opt{}), grip, distance)
+	root := row.New(row.Opt{}, text.New("Drag here", text.Opt{}), grip, distance)
 	// #endregion divider
 	example.ShowFilled("divider", 440, 120, root)
 }

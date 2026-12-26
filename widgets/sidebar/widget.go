@@ -13,21 +13,21 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
-	rasm.Selection
-	caption *label.Label
+	Current int
+	caption *text.Text
 }
 
 // New groups panels by category and selects the initial tab.
 func New(o Opt, children ...rasm.Widget) *Sidebar {
 	w := &Sidebar{}
-	rasm.InitBase(w, &w.Selection)
+	rasm.InitBase(w)
 	o.Apply(w)
 
 	for _, p := range children {
@@ -47,9 +47,21 @@ func New(o Opt, children ...rasm.Widget) *Sidebar {
 	return w
 }
 
+// SetCurrent sets the active category index without notifying the change handler.
+func (n *Sidebar) SetCurrent(i int) {
+	n.Current = i
+	n.Relayout()
+	n.Invalidate()
+}
+
+// SelectedIndex returns the active category index.
+func (n *Sidebar) SelectedIndex() int {
+	return n.Current
+}
+
 // WidgetInfo exposes a pane with a current category index.
 func (*Sidebar) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive, Caps: rasm.CapCurrent}
+	return rasm.Metadata{Name: "sidebar", A11yRole: rasm.RolePane, Flags: rasm.ClsInteractive}
 }
 
 // -- sidebar region ---------------------------------------------------
@@ -80,7 +92,7 @@ func sidebarActive(n *Sidebar, cats []string) string {
 		return ""
 	}
 
-	return cats[scalar.ClampI(n.Current, 0, len(cats)-1)]
+	return cats[scalar.Clamp(n.Current, 0, len(cats)-1)]
 }
 
 // sidebarTabsW reserves one unit when there is more than one category.
@@ -112,7 +124,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
-		n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+		n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	}
 
 	n.caption.Fit(rd)
@@ -135,7 +147,7 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]image.Rectangle, []string
 
 	rects := make([]image.Rectangle, len(cats))
 	for i, cat := range cats {
-		tw := int(scalar.FloorF(label.TextWidth(rd, cat) + 0.5))
+		tw := int(scalar.FloorF(text.PlainWidth(rd, cat) + 0.5))
 
 		rects[i] = image.Rectangle{
 			Min: image.Pt(xmax-scalar.IRound(sidebarTabsW(rd, n)), y),
@@ -182,9 +194,7 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 func (n *Sidebar) Press(e *input.Event) int {
 	i := sidebarTabAt(rasm.RendererOf(n), n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
-		n.Current = i
-		n.Relayout()
-		n.Invalidate()
+		n.SetCurrent(i)
 		rasm.Emit(n, rasm.EvChange, nil, float64(i), 0)
 	}
 
@@ -209,9 +219,7 @@ func (n *Sidebar) Wheel(e *input.Event) int {
 		d = count - 1
 	}
 
-	n.Current = (n.Current + d) % count
-	n.Relayout()
-	n.Invalidate()
+	n.SetCurrent((n.Current + d) % count)
 	rasm.Emit(n, rasm.EvChange, nil, float64(n.Current), 0)
 
 	return 1
@@ -235,7 +243,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	px := max(1, int(rd.Scale()+0.5))
 
 	for i, r := range rects {
-		active := i == scalar.ClampI(n.Current, 0, len(rects)-1)
+		active := i == scalar.Clamp(n.Current, 0, len(rects)-1)
 		style := rd.Theme.Tab
 
 		if active {

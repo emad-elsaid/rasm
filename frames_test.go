@@ -4,13 +4,26 @@ package rasm_test
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,6 +32,16 @@ type frameProbe struct {
 	frames, draws, frees int
 	drawN                [4]int
 	onFrame              func()
+	onOverlay            func()
+	overlay              rasm.Widget
+}
+
+func (n *frameProbe) TouchOverlay() rasm.Widget {
+	if n.onOverlay != nil {
+		n.onOverlay()
+	}
+
+	return n.overlay
 }
 
 func newFrameProbe() *frameProbe {
@@ -127,7 +150,386 @@ func TestBase_RequestFrame(t *testing.T) {
 	require.Equal(t, 1, requested)
 }
 
+func TestContext_ShowTouchOverlay(t *testing.T) {
+	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
+		ctx, owner, _ := frameRig(t)
+		other, current := newFrameProbe(), newFrameProbe()
+		ctx.Root.Add(other)
+
+		owner.overlay = newFrameProbe()
+		other.overlay = current
+		owner.onOverlay = func() {
+			require.True(t, ctx.TakeFocus(other))
+			require.True(t, ctx.ShowTouchOverlay())
+		}
+
+		ctx.Focus = &owner.Base
+		require.False(t, ctx.ShowTouchOverlay())
+		require.Nil(t, rasm.BaseOf(owner.overlay).Parent)
+		require.Same(t, &other.Base, current.Parent)
+		ctx.HideTouchOverlay()
+		require.Equal(t, 1, current.frees)
+	})
+
+	t.Run("adding a control damages the frame", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := column.New(column.Opt{}, button.New("First", button.Opt{}))
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		before := slices.Clone(r.Pixels())
+
+		layer.Add(button.New("Second", button.Opt{}))
+
+		regions, err := ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Positive(t, regions)
+		require.False(t, slices.Equal(before, r.Pixels()))
+	})
+
+	t.Run("scale changes at fixed bounds", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Scale", button.Opt{})
+
+		owner.overlay = column.New(column.Opt{}, child)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Equal(t, ctx.Unit(), child.H)
+		ctx.SetScale(2)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, ctx.Unit(), child.H)
+	})
+
+	t.Run("configuration and view notifications", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Events", button.Opt{})
+		child.SetEvents(true)
+		child.SetViewEvents(true)
+
+		var changes []int
+
+		rasm.On(child, rasm.Handlers{
+			Configure: func(_ rasm.Widget, w, _ int) { changes = append(changes, w) },
+			View:      func(rasm.Widget) { changes = append(changes, -1) },
+		})
+
+		owner.overlay = column.New(column.Opt{}, child)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		_, err = ctx.Render(r, 250, 150, true)
+		require.NoError(t, err)
+		require.Equal(t, []int{300, -1, 250}, changes)
+	})
+}
+
+func TestContext_DispatchTouchOverlay(t *testing.T) {
+	for _, control := range []string{"number", "field in popover", "textarea", "viewport", "hotkey", "richtext"} {
+		t.Run("preserve focus/"+control, func(t *testing.T) {
+			ctx, owner, r := frameRig(t)
+
+			var target rasm.Widget
+
+			switch control {
+			case "number":
+				target = number.New("", 1, number.Opt{})
+			case "field in popover":
+				target = textfield.New("", "draft", textfield.Opt{Live: true})
+			case "textarea":
+				target = textarea.New("draft", textarea.Opt{})
+			case "viewport":
+				target = viewport.New(viewport.Opt{OnKey: func(*input.Event) int { return 1 }})
+			case "hotkey":
+				target = hotkey.New("", "", hotkey.Opt{})
+			case "richtext":
+				target = richtext.New([]richtext.Run{{Text: "draft"}}, richtext.Opt{})
+			}
+
+			owner.overlay = target
+			if control == "field in popover" {
+				owner.overlay = column.New(column.Opt{}, popover.New("Edit", popover.Opt{}, target))
+			}
+
+			ctx.Focus = &owner.Base
+			require.True(t, ctx.ShowTouchOverlay())
+
+			_, err := ctx.Render(r, 300, 200, true)
+			require.NoError(t, err)
+
+			if control == "field in popover" {
+				ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+				ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+
+				_, err = ctx.Render(r, 300, 200, false)
+				require.NoError(t, err)
+				require.Equal(t, 1, ctx.Popups.Len())
+			}
+
+			n := rasm.BaseOf(target)
+			x, y := float32(n.X+n.W/2), float32(n.Y+n.H/2)
+			require.Same(t, n, rasm.Hit(n, int(x), int(y)))
+			ctx.Touch(2, input.TouchDown, x, y, 0, 0)
+			ctx.Touch(2, input.TouchUp, x, y, 0, 0)
+			require.Same(t, &owner.Base, ctx.Focus)
+			require.Same(t, ctx, n.Ctx())
+		})
+	}
+
+	t.Run("keyboard fallback ignores a lifted finger", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		clicks := 0
+		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		ctx.Root.Add(under)
+
+		owner.overlay = button.New("Copy", button.Opt{OnClick: ctx.HideTouchOverlay})
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		y := float32(under.Y + under.H/2)
+		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
+		ctx.EndEdit(true)
+		ctx.Key("", "Return", 0)
+		require.Zero(t, clicks)
+	})
+
+	for _, action := range []string{"tap", "drag", "keyboard", "dismiss"} {
+		t.Run("owned popup/"+action, func(t *testing.T) {
+			ctx, owner, r := frameRig(t)
+			choice := dropdown.New("", []string{"One", "Two"}, "One", dropdown.Opt{})
+
+			owner.overlay = column.New(column.Opt{}, choice)
+			ctx.Focus = &owner.Base
+			require.True(t, ctx.ShowTouchOverlay())
+
+			_, err := ctx.Render(r, 300, 200, true)
+			require.NoError(t, err)
+			ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+			require.Equal(t, 1, ctx.Popups.Len())
+
+			if action != "drag" {
+				ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+			}
+
+			_, err = ctx.Render(r, 300, 200, false)
+			require.NoError(t, err)
+			require.Equal(t, 1, ctx.Popups.Len())
+
+			row := rasm.As[*menu.Menu](ctx.Popups.At(0)).RowRect(1)
+			x, y := float32(row.Min.X+row.Dx()/2), float32(row.Min.Y+row.Dy()/2)
+
+			switch action {
+			case "tap":
+				ctx.Touch(2, input.TouchDown, x, y, 0, 0)
+				ctx.Touch(2, input.TouchUp, x, y, 0, 0)
+			case "drag":
+				ctx.Touch(1, input.TouchMove, x, y, 0, 0)
+				ctx.Touch(1, input.TouchUp, x, y, 0, 0)
+			case "keyboard":
+				ctx.Key("", "Down", 0)
+				ctx.Key("", "Return", 0)
+			case "dismiss":
+				ctx.Touch(2, input.TouchDown, 280, 180, 0, 0)
+				ctx.Touch(2, input.TouchUp, 280, 180, 0, 0)
+			}
+
+			require.Zero(t, ctx.Popups.Len())
+			require.Same(t, &owner.Base, ctx.Focus)
+			require.Same(t, ctx, choice.Ctx())
+			require.Equal(t, action != "dismiss", choice.Value == 1)
+		})
+	}
+
+	t.Run("disabled overlay parent blocks its button", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		child := button.New("Action", button.Opt{OnClick: func() { t.Error("clicked disabled overlay") }})
+		layer := column.New(column.Opt{}, child)
+		layer.SetEnabled(false)
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Same(t, &child.Base, rasm.Hit(layer, 10, 10))
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
+		require.Same(t, &owner.Base, ctx.Focus)
+	})
+
+	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		clicks := 0
+		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		ctx.Root.Add(under)
+
+		layer := button.New("Disabled", button.Opt{OnClick: func() { clicks++ }})
+		layer.SetEnabled(false)
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		y := float32(under.Y + under.H/2)
+		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
+		require.Zero(t, clicks)
+		require.Same(t, &owner.Base, ctx.Focus)
+		require.Same(t, ctx, layer.Ctx())
+		require.Nil(t, ctx.Grab)
+	})
+
+	t.Run("pointer grab follows motion outside", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+
+		var moves []string
+
+		view := viewport.New(viewport.Opt{OnMove: func(e *input.Event) int {
+			require.Equal(t, 320, e.X)
+
+			moves = append(moves, "move")
+
+			return 1
+		}})
+		view.SetEvents(true)
+		rasm.On(view, rasm.Handlers{Motion: func(rasm.Widget, int, int, int) { moves = append(moves, "motion") }})
+
+		owner.overlay = view
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchMove, 320, 10, 0, 0)
+		ctx.Touch(1, input.TouchUp, 320, 10, 0, 0)
+		require.Equal(t, []string{"move", "motion"}, moves)
+		require.Nil(t, ctx.Grab)
+	})
+
+	t.Run("sweep stays inside the overlay", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		under := checkbox.New("Under", false, checkbox.Opt{})
+		ctx.Root.Add(under)
+
+		first := checkbox.New("First", false, checkbox.Opt{})
+		second := checkbox.New("Second", false, checkbox.Opt{})
+		blocked := checkbox.New("Blocked", false, checkbox.Opt{})
+		group := column.New(column.Opt{}, blocked)
+		group.SetEnabled(false)
+
+		owner.overlay = column.New(column.Opt{}, first, group, second)
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
+		ctx.Touch(1, input.TouchMove, 10, 80, 0, 0)
+		ctx.Touch(1, input.TouchUp, 10, 80, 0, 0)
+		require.NotZero(t, first.Value)
+		require.NotZero(t, second.Value)
+		require.Zero(t, blocked.Value)
+		require.Zero(t, under.Value)
+	})
+}
+
+func TestContext_ForgetInput(t *testing.T) {
+	t.Run("self-releasing overlay clears its pixels", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := button.New("Close", button.Opt{})
+
+		layer.OnClick = layer.Free
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		background := slices.Clone(r.Pixels())
+
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		ctx.Touch(1, input.TouchDown, 90, 50, 0, 0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.False(t, slices.Equal(background, r.Pixels()))
+
+		ctx.Touch(1, input.TouchUp, 90, 50, 0, 0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(background, r.Pixels()))
+	})
+}
+
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("touch overlay opened during frame", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := newFrameProbe()
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		owner.onFrame = func() { require.True(t, ctx.ShowTouchOverlay()) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Equal(t, [4]int{0, 0, 300, 200}, layer.drawN)
+		require.True(t, ctx.Animating())
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, 1, layer.frames)
+		require.False(t, ctx.Animating())
+	})
+
+	t.Run("touch overlay", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := newFrameProbe()
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		var sizes [][2]int
+
+		layer.onFrame = func() { sizes = append(sizes, [2]int{layer.W, layer.H}) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		layer.RequestFrame(0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+
+		_, err = ctx.Render(r, 250, 150, true)
+		require.NoError(t, err)
+		require.Equal(t, [][2]int{{300, 200}, {300, 200}, {250, 150}}, sizes)
+	})
+
 	t.Run("FreeDuringFrame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()

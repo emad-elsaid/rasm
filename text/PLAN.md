@@ -172,7 +172,7 @@ shaping or decoding on hits, bounded memory, edits limited to affected content.
   as setting the full source. A 10,000-row virtual list built fewer than
   50 documents across a scroll and resize. RTL tabs occupy four spaces
   during wrapping, painting and hit testing.
-- Root tooltips and touch actions compose reusable `TextLine` children.
+- Tooltips use `widgets/text` for wrapping. Touch actions use `widgets/button` with text captions.
   Renderer tests cover logical alignment and grapheme-safe fitting with
   external metrics. Mnemonics use visual selection intervals.
 - Against `279fa6f0`, ten alternating single-CPU samples of uncached

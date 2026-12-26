@@ -6,8 +6,8 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -20,8 +20,8 @@ func main() {
 	// #region row
 	root := row.New(
 		row.Opt{},
-		label.New("Name", label.Opt{}),
-		label.New("Value", label.Opt{}),
+		text.New("Name", text.Opt{}),
+		text.New("Value", text.Opt{}),
 	)
 	// #endregion row
 	example.Show("row", 420, 120, root)
@@ -31,11 +31,11 @@ func alternate() {
 	// #region row-alternate
 	root := row.New(
 		row.Opt{Items: []flex.Item{{}}, Spacing: new(16), Padding: 8},
-		label.New(
+		text.New(
 			"Name",
-			label.Opt{},
+			text.Opt{},
 		),
-		label.New("Value fills the remaining width", label.Opt{}),
+		text.New("Value fills the remaining width", text.Opt{}),
 	)
 	// #endregion row-alternate
 	example.Show("row", 420, 120, root)

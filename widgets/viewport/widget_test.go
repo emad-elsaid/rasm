@@ -8,10 +8,101 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
+
+func TestViewport_Press(t *testing.T) {
+	t.Run("disabled ancestor", func(t *testing.T) {
+		v := New(Opt{
+			OnKey: func(*input.Event) int { return 1 },
+			OnRelease: func(*input.Event) int {
+				t.Error("release without an accepted press")
+
+				return 1
+			},
+		})
+		parent := column.New(column.Opt{}, v)
+		s := coretest.New(parent, 240, 160)
+
+		defer s.Close()
+
+		parent.SetEnabled(false)
+		s.Press(5, 5, 0)
+		s.Motion(250, 5, input.Button1)
+		s.Release(250, 5, 0)
+		require.Nil(t, s.Focus())
+	})
+
+	t.Run("capturing popup keeps keyboard focus during a scene drag", func(t *testing.T) {
+		var phases []string
+
+		record := func(phase string) func(*input.Event) int {
+			return func(*input.Event) int {
+				phases = append(phases, phase)
+
+				return 1
+			}
+		}
+		v := New(Opt{
+			OnKey: record("key"), OnPress: record("press"),
+			OnMove: record("move"), OnRelease: record("release"),
+		})
+		field := textfield.New("", "", textfield.Opt{})
+		panel := popover.New("Scene", popover.Opt{}, v)
+		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		panel.Press(&input.Event{})
+
+		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
+		s.Frame()
+
+		x, y := v.X+5, v.Y+5
+		s.Press(x, y, 0)
+		s.Motion(x+20, y, input.Button1)
+		s.Release(x+20, y, 0)
+		require.Equal(t, []string{"press", "move", "release"}, phases)
+		require.Same(t, &field.Base, s.Focus())
+		require.Nil(t, s.Ctx.Grab)
+	})
+
+	for _, path := range []string{"direct", "pointer"} {
+		t.Run(path, func(t *testing.T) {
+			v := New(Opt{
+				OnKey: func(*input.Event) int { return 1 },
+				OnPress: func(*input.Event) int {
+					t.Error("press dispatched after the viewport was removed")
+
+					return 1
+				},
+			})
+			editor := textfield.New("", "", textfield.Opt{OnChange: func(string) { v.Free() }})
+			s := coretest.New(column.New(column.Opt{}, editor, v), 240, 160)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			if path == "direct" {
+				require.Zero(t, v.Press(&input.Event{Button: 1}))
+			} else {
+				s.Click(v.X+10, v.Y+10, 0)
+			}
+
+			require.Nil(t, v.Ctx())
+			require.Nil(t, s.Focus())
+		})
+	}
+}
 
 func TestViewport_PointerMove(t *testing.T) {
 	t.Run("touch drag reaches renderer", func(t *testing.T) {

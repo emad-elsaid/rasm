@@ -3,7 +3,6 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/text"
 )
@@ -20,9 +19,9 @@ const (
 	CapPopupOwner                            // opens a popup on click
 	CapBorrowedBody                          // closing its popup returns the body
 	CapCanvas                                // custom-drawn content
-	CapCurrent                               // "value" is the active index (Current)
-	CapPreciseWheel                          // receives fractional wheel notches on both axes
-	CapPointerGrab                           // receives every pointer motion and additional buttons while grabbed
+
+	CapPreciseWheel // receives fractional wheel notches on both axes
+	CapPointerGrab  // receives every pointer motion and additional buttons while grabbed
 )
 
 // Widget owns its tree state. Embed Base and use pointer receivers.
@@ -76,6 +75,11 @@ type DoublePresser interface {
 	Dbl(e *input.Event) int
 }
 
+// PressTracker observes each captured movement after raw motion dispatch, including below the drag threshold.
+type PressTracker interface {
+	TrackPress(x, y int) bool
+}
+
 // Dragger handles pointer motion during a grab.
 type Dragger interface {
 	Drag(e *input.Event) int
@@ -119,16 +123,6 @@ type KeyUpHandler interface {
 // WheelHandler consumes wheel input before it reaches a scrolling ancestor.
 type WheelHandler interface {
 	Wheel(e *input.Event) int
-}
-
-// PopupPicker receives the data attached to a chosen popup item.
-type PopupPicker interface {
-	PopupPick(data any)
-}
-
-// ContextMenuProvider supplies menu items for a secondary click.
-type ContextMenuProvider interface {
-	ContextItems() []MenuItem
 }
 
 // GestureHandler receives a gesture kind and its movement amount.
@@ -191,16 +185,6 @@ type Activator interface {
 	Activate()
 }
 
-// IconObserver refreshes widget state after an icon list changes.
-type IconObserver interface {
-	IconsChanged()
-}
-
-// ItemIconProvider supplies optional row icons.
-type ItemIconProvider interface {
-	ItemIconAt(index int) icons.Icon
-}
-
 // ViewProvider reports the first visible position, visible length and total length along an axis.
 type ViewProvider interface {
 	View(axis int) (first, visible, total int)
@@ -243,7 +227,7 @@ type AccessibleActions interface {
 
 // EventForwarder identifies another node that can handle the widget's events.
 type EventForwarder interface {
-	ForwardEvent() *Base
+	ForwardEvent(EventKind) *Base
 }
 
 // RowTextProvider returns the text associated with a row index.
@@ -266,4 +250,9 @@ type HoverProvider interface {
 type HoverLayer interface {
 	Widget
 	PlaceHover(*Renderer)
+}
+
+// TouchOverlayProvider supplies focus-preserving controls for touch input.
+type TouchOverlayProvider interface {
+	TouchOverlay() Widget
 }

@@ -18,8 +18,7 @@ const componentSidebar = [
   {
     text: 'Inputs',
     items: [
-      { text: 'Label', link: '/components/label' },
-      { text: 'Text line', link: '/components/textline' },
+      { text: 'Text', link: '/components/text' },
       { text: 'Tooltip', link: '/components/tooltip' },
       { text: 'Badge', link: '/components/badge' },
       { text: 'Button', link: '/components/button' },
@@ -41,6 +40,8 @@ const componentSidebar = [
       { text: 'Num', link: '/components/num' },
       { text: 'Text Field', link: '/components/text-field' },
       { text: 'Text Area', link: '/components/text-area' },
+      { text: 'Selection handles', link: '/components/selection-handles' },
+      { text: 'Selection menu', link: '/components/selection-menu' },
       { text: 'Search Field', link: '/components/search-field' },
       { text: 'Hotkey Field', link: '/components/hotkey-field' },
       { text: 'Dropdown', link: '/components/dropdown' },

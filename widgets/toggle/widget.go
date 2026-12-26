@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
@@ -23,21 +23,20 @@ import (
 type Toggle struct {
 	rasm.Base
 	tooltip.Support
-	caption *label.Label
+	caption *text.Text
 	checkbox.Boolean
-	rasm.LabelText
-	rasm.LeadingIcon
-	rasm.Relief
+	Icon   icons.Icon
+	Emboss bool
 	IconOn icons.Icon
 	Switch bool
 }
 
 // New creates a button that stays pressed.
 func New(title string, value bool, o Opt) *Toggle {
-	n := &Toggle{Switch: o.Switch}
-	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
+	n := &Toggle{Switch: o.Switch, Emboss: !o.Flat}
+	rasm.InitBase(n, &n.Boolean)
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	n.SetTooltip(o.Tooltip)
 	n.Configure(value, checkbox.Opt(o))
 
@@ -53,11 +52,17 @@ func New(title string, value bool, o Opt) *Toggle {
 		n.SetIconOn(o.IconOn)
 	}
 
-	if o.Flat {
-		n.SetEmboss(false)
-	}
-
 	return n
+}
+
+// Embossed reports whether the toggle draws a raised background.
+func (b *Toggle) Embossed() bool {
+	return b.Emboss
+}
+
+// SetEmboss toggles the raised background.
+func (b *Toggle) SetEmboss(on bool) {
+	b.UpdateStyle(&b.Emboss, on, false)
 }
 
 // Arrange fits the caption to the control.
@@ -83,7 +88,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	}
 
 	if b.Emboss {
-		rd.Control(&w).Button(r, st, b.Corners)
+		button.DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	icon := b.Icon
@@ -91,32 +96,49 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		icon = b.IconOn
 	}
 
-	b.caption.Choice(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
+	b.caption.Choice(r, b.caption.Text, icon, w.Text, rasm.AlignCenter, st)
 }
 
 // WidgetInfo exposes a value button in the toggle drag group.
 func (*Toggle) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:      "toggle",
-		A11yRole:  rasm.RoleButton,
-		Flags:     rasm.ClsInteractive | rasm.ClsValue,
-		DragGroup: rasm.DragGroupToggle,
+		Name:     "toggle",
+		A11yRole: rasm.RoleButton,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
 }
 
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (float32, float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + label.TextWidth(rd, b.Label), rd.LayoutUnit()
+		return 2*rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text), rd.LayoutUnit()
 	}
 
-	return button.Measure(rd, b.Label, b.Icon)
+	return button.Measure(rd, b.caption.Text, b.Icon)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.
 func (b *Toggle) SetIconOn(id icons.Icon) {
 	b.IconOn = id
 	b.Invalidate()
+}
+
+// LabelValue returns the control's label.
+func (w *Toggle) LabelValue() string {
+	return w.caption.Text
+}
+
+// SetLabel sets the control's label.
+func (w *Toggle) SetLabel(s string) {
+	w.caption.SetText(s)
+}
+
+// SetIcon selects the leading icon.
+func (w *Toggle) SetIcon(icon icons.Icon) {
+	w.Icon = icon
+
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, on bool) {
@@ -128,5 +150,5 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
-	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, rd.Pad())
+	b.caption.Plain(r, b.caption.Text, w.Text, rasm.AlignLeft, rd.Pad())
 }

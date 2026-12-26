@@ -52,14 +52,14 @@ In a button callback, call `NewWindow` on the same app:
 a := app.New()
 defer a.Close()
 
-a.NewWindow("Editor",
+a.NewWindow("Editor", column.New(column.Opt{},
     button.New("Open tools", button.Opt{
         OnClick: func() {
-            a.NewWindow("Tools", label.New("Tools", label.Opt{}))
+            a.NewWindow("Tools", text.New("Tools", text.Opt{}))
         },
     }),
     button.New("Quit", button.Opt{OnClick: a.Close}),
-)
+))
 return a.Run()
 ```
 

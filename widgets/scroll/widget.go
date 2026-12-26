@@ -4,10 +4,11 @@
 package scroll
 
 import (
+	"image"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
 // Scroll provides a vertical viewport for a single child.
@@ -21,7 +22,8 @@ type Scroll struct {
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
 type Viewport struct {
-	rasm.VerticalScroll
+	rasm.Binding
+	Scroll    int
 	dragStart int
 	wheelRem  float32
 	extent    float32
@@ -30,7 +32,7 @@ type Viewport struct {
 // New is a fixed-height viewport over a taller child.
 func New(child rasm.Widget, o Opt) *Scroll {
 	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.VerticalScroll)
+	rasm.InitBase(n, &n.Viewport)
 	o.Apply(n)
 
 	if o.Height <= 0 {
@@ -55,6 +57,26 @@ func (*Scroll) WidgetInfo() rasm.Metadata {
 // BarWidth returns the width in pixels to reserve for a vertical scrollbar.
 func BarWidth(rd *rasm.Renderer) float32 {
 	return 0.45*rd.LayoutUnit() + 2*rd.Px()
+}
+
+// DrawTrack paints a track and thumb with the owner's interaction state.
+func DrawTrack(rd *rasm.Renderer, n *rasm.Base, track, thumb image.Rectangle) {
+	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
+	rd.DrawTrack(track, thumb, color, n.Pressed())
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (n *Viewport) ScrollPos() int {
+	return n.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (n *Viewport) SetScroll(px int) {
+	n.Scroll = px
+
+	owner := n.OwnerBase()
+	owner.Relayout()
+	owner.Invalidate()
 }
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
@@ -120,7 +142,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		ch = n.contentHeight(rd)
 	}
 
-	n.Scroll = scalar.ClampI(n.Scroll, 0, n.maxScroll(rd))
+	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 }
 
@@ -150,7 +172,7 @@ func (n *Viewport) Press(e *input.Event) int {
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
 		frac := (float32(e.Y-owner.Y) - size/2) / max(1, float32(owner.H)-size)
-		n.scrollTo(rd, int(scalar.ClampF(frac, 0, 1)*float32(n.maxScroll(rd))))
+		n.scrollTo(rd, int(scalar.Clamp(frac, 0, 1)*float32(n.maxScroll(rd))))
 	}
 
 	n.dragStart = n.Scroll
@@ -217,7 +239,7 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 		ty, th := n.thumb(rd)
 		track := rasm.Pixels(owner.X+owner.W-bw*3/4, owner.Y, bw/2, owner.H)
 		slider := rasm.Pixels(track.Min.X, int(ty)+1, bw/2, int(th)-2)
-		scrollbar.DrawTrack(rd, owner, track, slider)
+		DrawTrack(rd, owner, track, slider)
 	}
 }
 
@@ -263,7 +285,7 @@ func (n *Viewport) thumb(rd *rasm.Renderer) (float32, float32) {
 }
 
 func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {
-	v = scalar.ClampI(v, 0, n.maxScroll(rd))
+	v = scalar.Clamp(v, 0, n.maxScroll(rd))
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}

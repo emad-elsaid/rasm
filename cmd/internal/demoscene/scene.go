@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
@@ -25,6 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
@@ -41,7 +41,7 @@ type Scene struct {
 	Progress         *progress.Progress
 	Number           *number.Number
 	Slider           *slider.Slider
-	Text             *text.Text
+	Text             *textfield.TextField
 	Dropdown         *dropdown.Dropdown
 	Swatch           *swatch.Swatch
 	Scrollbar        *scrollbar.Scrollbar
@@ -49,22 +49,20 @@ type Scene struct {
 
 // Build populates root with panels, tabs and scrollable controls.
 func Build(root *column.Column) Scene {
-	p1 := panel.New("", panel.Opt{})
-
-	p1.Text = "First Panel"
+	p1 := panel.New("First Panel", panel.Opt{})
 
 	body := p1.Body
-	body.Add(label.New("A label in the first panel", label.Opt{}))
+	body.Add(text.New("A label in the first panel", text.Opt{}))
 
 	tabsWidget := tabs.New(nil, tabs.Opt{})
 
 	tabsWidget.Items = []string{"Tab A", "Tab B"}
 
 	pageA := column.New(column.Opt{})
-	pageA.Add(label.New("page A content", label.Opt{}))
+	pageA.Add(text.New("page A content", text.Opt{}))
 
 	pageB := column.New(column.Opt{})
-	pageB.Add(label.New("page B content", label.Opt{}))
+	pageB.Add(text.New("page B content", text.Opt{}))
 	tabsWidget.Add(pageA)
 	tabsWidget.Add(pageB)
 	body.Add(tabsWidget)
@@ -75,7 +73,7 @@ func Build(root *column.Column) Scene {
 
 	tall := column.New(column.Opt{})
 	for i := range 6 {
-		tall.Add(label.New(fmt.Sprintf("scroll row %d", i+1), label.Opt{}))
+		tall.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
 	}
 
 	sc.Add(tall)
@@ -86,11 +84,10 @@ func Build(root *column.Column) Scene {
 	scene.addValues(body)
 	root.Add(p1)
 
-	p2 := panel.New("", panel.Opt{})
+	p2 := panel.New("Collapsed", panel.Opt{})
 
-	p2.Text = "Collapsed"
 	p2.Collapsed = true
-	p2.Body.Add(label.New("hidden body", label.Opt{}))
+	p2.Body.Add(text.New("hidden body", text.Opt{}))
 	root.Add(p2)
 
 	sb := scrollbar.New(scrollbar.Opt{})
@@ -113,9 +110,7 @@ func (scene *Scene) addButtons(body *panelbody.PanelBody) {
 	dec := decorator.New(true, decorator.Opt{})
 	body.Add(flex.New(flex.Opt{}, btn, cb, tg, dec))
 
-	pr := progress.New(0.6, progress.Opt{})
-
-	pr.Text = "60%"
+	pr := progress.New(0.6, progress.Opt{Text: "60%"})
 	body.Add(pr)
 
 	scene.Button, scene.Check, scene.Toggle = btn, cb, tg
@@ -135,7 +130,7 @@ func (scene *Scene) addValues(body *panelbody.PanelBody) {
 
 	sl.Value = 0.4
 
-	tx := text.New("", "", text.Opt{})
+	tx := textfield.New("", "", textfield.Opt{})
 
 	tx.Text = "Type here"
 
@@ -145,7 +140,8 @@ func (scene *Scene) addValues(body *panelbody.PanelBody) {
 
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 
-	sw.Label = "Color"
+	sw.SetLabel("Color")
+
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 
 	body.Add(flex.New(flex.Opt{}, num, sl, tx, dd))

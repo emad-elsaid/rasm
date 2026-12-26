@@ -9,13 +9,13 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestStream(t *testing.T) {
 	t.Run("cancel before the first UI tick", func(t *testing.T) {
-		status := label.New("", label.Opt{})
+		status := text.New("", text.Opt{})
 		s := coretest.New(status, 320, 80)
 
 		defer s.Close()
@@ -28,7 +28,7 @@ func TestStream(t *testing.T) {
 		require.NotNil(t, s.Frame())
 	})
 	t.Run("cancel a callback already queued by the host", func(t *testing.T) {
-		s := coretest.New(label.New("", label.Opt{}), 320, 80)
+		s := coretest.New(text.New("", text.Opt{}), 320, 80)
 		defer s.Close()
 
 		var queued func()

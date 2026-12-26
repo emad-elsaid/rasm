@@ -8,13 +8,21 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
+func TestCanvas_SetScrollX(t *testing.T) {
+	c := New(rasm.Opt{})
+	c.SetScroll(8)
+	c.SetScrollX(12)
+	require.Equal(t, 8, c.Scroll)
+	require.Equal(t, 12, c.ScrollX)
+}
+
 func TestCanvas_SetChildLayout(t *testing.T) {
 	c := New(rasm.Opt{})
-	child := label.New("Note", label.Opt{})
+	child := text.New("Note", text.Opt{})
 	c.Add(child)
 
 	item := frame.Item{Manager: frame.GeomPlace, X: 5, Y: 7, Width: 60, Height: 20}

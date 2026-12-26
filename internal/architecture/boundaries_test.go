@@ -52,7 +52,9 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 		require.NoError(t, dec.Decode(&p))
 
 		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
-		if rel == "" || rel == "app" || rel == "docs/examples/hello" || strings.HasPrefix(rel, "widgets/") {
+		isWidget := strings.HasPrefix(rel, "widgets/")
+
+		if rel == "" || isWidget || rel == "app" || rel == "docs/examples/hello" {
 			for _, dep := range p.Deps {
 				if !lightweight(rel, dep) {
 					t.Errorf("%s pulls in %s; keep optional capabilities behind explicit imports", p.ImportPath, dep)

@@ -12,7 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Canvas item types.
@@ -81,25 +81,55 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
-	caption *label.Label
+	caption *text.Text
 	rasm.Base
-	layout frame.Layout
-	rasm.Background
-
-	rasm.VerticalScroll
-	rasm.HorizontalScroll
-	data canvasData
+	layout          frame.Layout
+	BG              [4]float32
+	HasBG           bool
+	Scroll, ScrollX int
+	data            canvasData
 }
 
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n, &n.Background, &n.VerticalScroll, &n.HorizontalScroll))
+	n.layout.InitLayout(rasm.InitBase(n))
 
-	n.caption = label.New("", label.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	o.Apply(n)
 
 	return n
+}
+
+// BackgroundColor returns the canvas fill.
+func (n *Canvas) BackgroundColor() [4]float32 {
+	return n.BG
+}
+
+// SetBG sets the canvas fill, clearing it for zero alpha.
+func (n *Canvas) SetBG(c [4]float32) {
+	n.BG = c
+	n.HasBG = c[3] > 0
+	n.Invalidate()
+}
+
+// ScrollPos returns the vertical offset in pixels.
+func (n *Canvas) ScrollPos() int {
+	return n.Scroll
+}
+
+// SetScroll sets the vertical offset in pixels.
+func (n *Canvas) SetScroll(px int) {
+	n.Scroll = px
+	n.Relayout()
+	n.Invalidate()
+}
+
+// SetScrollX sets the horizontal offset in pixels.
+func (n *Canvas) SetScrollX(px int) {
+	n.ScrollX = px
+	n.Relayout()
+	n.Invalidate()
 }
 
 // WidgetInfo returns the canvas widget's class metadata.
@@ -191,7 +221,7 @@ func citemAssign(c *cItem, item *Item) {
 
 	nf := 0
 	if item.Type == ItemEffect || item.Type == ItemPass {
-		nf = scalar.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
+		nf = scalar.Clamp(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
 
 	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
@@ -308,7 +338,7 @@ func canvasTextSize(rd *rasm.Renderer, it *Item) float32 {
 }
 
 func canvasTextWidth(rd *rasm.Renderer, it *Item, size float32) float32 {
-	return label.FontWidth(rd, it.Family, it.TextFlags, size, it.Text)
+	return text.FontWidth(rd, it.Family, it.TextFlags, size, it.Text)
 }
 
 func canvasAllDamaged(n *Canvas) bool {
@@ -457,7 +487,7 @@ func (n *Canvas) PutItem(index int, item *Item) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	index = scalar.ClampI(index, 0, len(d.items))
+	index = scalar.Clamp(index, 0, len(d.items))
 
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
@@ -484,7 +514,7 @@ func (n *Canvas) Truncate(count int) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	count = scalar.ClampI(count, 0, len(d.items))
+	count = scalar.Clamp(count, 0, len(d.items))
 	for i := count; i < len(d.items); i++ {
 		canvasDamage(rd, n, &d.items[i])
 	}
@@ -582,7 +612,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 }
 
 func citemImageAlpha(it *Item) float32 {
-	return 1 - scalar.ClampF(it.Fade, 0, 1)
+	return 1 - scalar.Clamp(it.Fade, 0, 1)
 }
 
 func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32, bool) {
@@ -606,7 +636,7 @@ func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32
 }
 
 // canvasItemDraw draws one item into the raster.
-func canvasItemDraw(rd *rasm.Renderer, caption *label.Label, ci *cItem, ox, oy float32) {
+func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy float32) {
 	r := rd.R
 	it := &ci.it
 
@@ -784,7 +814,7 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	}
 }
 
-func canvasText(rd *rasm.Renderer, caption *label.Label, it *Item, ox, oy float32) {
+func canvasText(rd *rasm.Renderer, caption *text.Text, it *Item, ox, oy float32) {
 	p := it.Coords
 	if it.Text == "" || len(p) < 2 {
 		return

@@ -2,7 +2,10 @@
 
 package gpu
 
-import "github.com/emad-elsaid/rasm/text"
+import (
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
+)
 
 // SoftwareBackend consumes the stream into a Raster, so the stream output can
 // be compared pixel by pixel with the CPU raster. Triangles are rasterized
@@ -64,6 +67,7 @@ func (s *SoftwareBackend) Sink() Sink {
 		LinesFunc:            s.drawLines,
 		PointsFunc:           s.drawPoints,
 		TextFunc:             s.drawText,
+		lcdTextFunc:          s.drawLCDText,
 		MeshFunc:             s.drawMesh,
 		SetTextResourcesFunc: s.setTextResources,
 		FontFunc: func(family string, flags int) {
@@ -142,6 +146,13 @@ func (s *SoftwareBackend) drawPoints(co [][2]float32, colors [][4]float32, size 
 
 	s.stats.Points += len(co)
 	s.Target.Points(co, colors, size)
+}
+
+func (s *SoftwareBackend) drawLCDText(x, y float32, run *text.Run, rgba [4]float32) {
+	s.stats.Texts++
+	if s.Target != nil && !s.NoText {
+		s.Target.drawTextRunKeep(x, y, run, rgba, false)
+	}
 }
 
 func (s *SoftwareBackend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
@@ -266,8 +277,8 @@ func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 	miny := int(floorf(min(a[1], b[1], c[1])))
 	maxx := int(ceilf(max(a[0], b[0], c[0])))
 	maxy := int(ceilf(max(a[1], b[1], c[1])))
-	x0, x1 := clampi(minx, t.cx0, t.cx1), clampi(maxx, t.cx0, t.cx1)
-	y0, y1 := clampi(miny, t.cy0, t.cy1), clampi(maxy, t.cy0, t.cy1)
+	x0, x1 := scalar.Clamp(minx, t.cx0, t.cx1), scalar.Clamp(maxx, t.cx0, t.cx1)
+	y0, y1 := scalar.Clamp(miny, t.cy0, t.cy1), scalar.Clamp(maxy, t.cy0, t.cy1)
 
 	if x0 >= x1 || y0 >= y1 {
 		return

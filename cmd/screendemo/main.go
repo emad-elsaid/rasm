@@ -18,12 +18,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type scene struct {
@@ -32,9 +32,9 @@ type scene struct {
 	right   *area.Area
 	hdrL    *areaheader.Areaheader
 	hdrR    *areaheader.Areaheader
-	mainL   *label.Label
-	mainR   *label.Label
-	footer  *label.Label
+	mainL   *text.Text
+	mainR   *text.Text
+	footer  *text.Text
 	sidebar *sidebar.Sidebar
 	editor  *area.Area
 }
@@ -55,9 +55,8 @@ func header(name string) *areaheader.Areaheader {
 }
 
 func newPanel(name, category string) *panel.Panel {
-	p := panel.New("", panel.Opt{})
+	p := panel.New(name, panel.Opt{})
 
-	p.Text = name
 	p.Category = category
 
 	return p
@@ -89,12 +88,12 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = label.New("Status: ready", label.Opt{})
+	s.footer = text.New("Status: ready", text.Opt{})
 	if !s.left.AddRegion(s.footer, area.RegionOpts{Region: area.RegionFooter, Side: "bottom", Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
 
-	s.mainL = label.New("3D Viewport", label.Opt{})
+	s.mainL = text.New("3D Viewport", text.Opt{})
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -112,17 +111,17 @@ func (s *scene) addSidebar() {
 	}
 
 	item := newPanel("Transform", "Item")
-	item.Body.Add(label.New("Location", label.Opt{}))
-	item.Body.Add(label.New("Rotation", label.Opt{}))
-	item.Body.Add(label.New("Scale", label.Opt{}))
+	item.Body.Add(text.New("Location", text.Opt{}))
+	item.Body.Add(text.New("Rotation", text.Opt{}))
+	item.Body.Add(text.New("Scale", text.Opt{}))
 
 	tool := newPanel("Snap", "Tool")
-	tool.Body.Add(label.New("Increment", label.Opt{}))
-	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
+	tool.Body.Add(text.New("Increment", text.Opt{}))
+	tool.Body.Add(text.New("Absolute Grid", text.Opt{}))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = label.New("Properties", label.Opt{})
+	s.mainR = text.New("Properties", text.Opt{})
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}

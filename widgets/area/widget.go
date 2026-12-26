@@ -385,7 +385,11 @@ func (*Area) WidgetInfo() rasm.Metadata {
 }
 
 // ForwardEvent returns the enclosing screen or nil for a standalone area.
-func (area *Area) ForwardEvent() *rasm.Base {
+func (area *Area) ForwardEvent(kind rasm.EventKind) *rasm.Base {
+	if kind != rasm.BuiltinKind(rasm.EvArea) {
+		return nil
+	}
+
 	return rasm.BaseOf(area.screen())
 }
 
@@ -668,7 +672,7 @@ func (area *Area) Press(e *input.Event) int {
 		area.rmd.origval = region.SizeY
 	}
 
-	area.rmd.maxSize = scalar.ClampI(area.rmd.maxSize, 0, 1000)
+	area.rmd.maxSize = scalar.Clamp(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	area.Invalidate()
 
@@ -696,7 +700,7 @@ func (area *Area) Drag(e *input.Event) int {
 
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = scalar.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
+	*size = scalar.Clamp(sizeNoSnap, 0, area.rmd.maxSize)
 
 	snapSizeThreshold := rasm.RendererOf(area).Unit() * 2
 
@@ -1714,7 +1718,7 @@ const (
 )
 
 func regionTypeInfo(typ int) regionTypeDef {
-	switch scalar.ClampI(typ, 0, RgnNum-1) {
+	switch scalar.Clamp(typ, 0, RgnNum-1) {
 	case RgnHeader:
 		return regionTypeDef{
 			Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
