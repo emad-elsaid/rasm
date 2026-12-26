@@ -2848,6 +2848,12 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 
+	composing := ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape"))
+	if !composing {
+		ctx.KeyHeld, ctx.keyTaken = keysym, false
+		ctx.History.interaction++
+	}
+
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
 	e.Text, e.Keysym = text, keysym
@@ -2856,14 +2862,9 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		return result
 	}
 
-	if ctx.IME.Composing() && (text != "" || input.KeysymIs(keysym, "Escape")) {
+	if composing {
 		return 1
 	}
-
-	ctx.KeyHeld = keysym
-	ctx.History.interaction++
-
-	ctx.keyTaken = false
 
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
 	start := ctx.Hover

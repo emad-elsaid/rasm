@@ -397,6 +397,10 @@ func menuStep(n *Menu, d int) {
 }
 
 func menuSearchKey(n *Menu, e *input.Event) int {
+	if n.palette && n.Ctx().IME.Composing() && (e.Text != "" || input.KeysymIs(e.Keysym, "Escape")) {
+		return 1
+	}
+
 	if input.KeysymIs(e.Keysym, "Escape") && n.query != "" {
 		n.query = ""
 		menuFilter(n)

@@ -953,6 +953,37 @@ func TestMenuSpecPick(t *testing.T) {
 }
 
 func TestOpenPalette(t *testing.T) {
+	t.Run("commands undo independently", func(t *testing.T) {
+		value := slider.New("", 0, slider.Opt{})
+		s := coretest.New(value, 640, 480)
+
+		defer s.Close()
+
+		for _, v := range []float64{0.25, 0.75} {
+			OpenPalette(s.Ctx, []Item{{Text: "Set", OnClick: func() { value.SetValue(v) }}}, nil)
+			s.Key("", "Return", 0)
+			s.KeyRelease("Return", 0)
+			require.InDelta(t, v, value.Value, 0)
+		}
+
+		require.True(t, s.Ctx.History.Undo())
+		require.InDelta(t, 0.25, value.Value, 0)
+	})
+
+	t.Run("IME owns Escape during composition", func(t *testing.T) {
+		field := textfield.New("", "draft", textfield.Opt{})
+		s := coretest.New(field, 640, 480)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.Equal(t, 1, s.Ctx.IME.Event(rasm.ImeCompositionStart, nil))
+		OpenPalette(s.Ctx, []Item{{Text: "Open"}}, nil)
+		require.True(t, s.Ctx.IME.Composing())
+		s.Key("", "Escape", 0)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+	})
+
 	t.Run("pointer selection retains editor focus", func(t *testing.T) {
 		field := textfield.New("", "draft", textfield.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 640, 480)
