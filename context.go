@@ -3332,13 +3332,20 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 
 	reach := damageMargin(n, popup)
 
-	if g := n.Geom; g != nil && g.HasClip {
-		clip = clip.Intersect(g.Clip)
+	viewport := n.Meta.Flags&ClsViewport != 0
+	if viewport {
+		clip = clip.Intersect(now)
 	}
 
 	_, drawsTree := n.Widget.(TreeDrawer)
 	for _, k := range n.Kids {
+		previous := k.shown
 		r := ctx.damageMoved(k, shown, inPopup, clip)
+
+		if viewport && previous != k.shown {
+			ctx.DirtyRect(clip)
+		}
+
 		if shown && k.Visible() && !drawsTree {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
@@ -4216,6 +4223,10 @@ func invalidateReach(w Widget) {
 		// Layers draw independently of their anchors' clips.
 		if n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0 {
 			break
+		}
+
+		if n.Parent.Meta.Flags&ClsViewport != 0 {
+			r = r.Intersect(NodeRect(n.Parent))
 		}
 
 		if g := n.Parent.Geom; g != nil && g.HasClip {

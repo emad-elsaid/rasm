@@ -121,7 +121,7 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
-
+	ClsViewport    = 1 << 6 // clips child damage and repaints when a direct child moves or resizes
 )
 
 // BaseWidget exposes the tree node shared by widgets that embed Base.

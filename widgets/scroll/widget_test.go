@@ -18,6 +18,83 @@ import (
 )
 
 func TestScroll_Arrange(t *testing.T) {
+	t.Run("shrinking a clip clears the previous child pixels", func(t *testing.T) {
+		title := text.New(strings.Repeat("Line\n", 9), text.Opt{})
+		view := New(title, Opt{Height: 60})
+		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
+
+		_, draw := scrollFrames(t, column.New(column.Opt{}, view))
+		draw(true)
+		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
+
+		title.Text = "End"
+		title.Relayout()
+
+		partial := slices.Clone(draw(false))
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
+	for _, tc := range []struct {
+		name     string
+		explicit bool
+	}{
+		{"copy requested height", false},
+		{"explicit clip equal to previous bounds", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := text.New(strings.Repeat("Line\n", 9), text.Opt{Events: true})
+			view := New(title, Opt{})
+			view.SetGeometry(rasm.Geom{Reqh: 60})
+
+			ctx, draw := scrollFrames(t, column.New(column.Opt{}, view))
+			before := slices.Clone(draw(true)[80*200 : 110*200])
+
+			if tc.explicit {
+				view.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: rasm.NodeRect(view)})
+
+				view.Geom.Reqh = 120
+				view.Relayout()
+			} else {
+				g := *view.Geom
+
+				g.Reqh = 120
+				view.SetGeometry(g)
+			}
+
+			after := draw(false)[80*200 : 110*200]
+
+			require.Equal(t, 120, view.H)
+			require.Equal(t, !tc.explicit, ctx.HitAt(8, 90) == &title.Base)
+			require.Equal(t, tc.explicit, slices.Equal(before, after))
+		})
+	}
+
+	t.Run("nested lane probes do not repaint a sibling", func(t *testing.T) {
+		title := text.New(strings.Repeat("Line\n", 16), text.Opt{})
+		inner := New(title, Opt{Height: 160})
+		outer := New(inner, Opt{Height: 60})
+		next := text.New("Unrelated", text.Opt{})
+		ctx, draw := scrollFrames(t, column.New(column.Opt{Spacing: new(30)}, outer, next))
+		draw(true)
+
+		var damage image.Rectangle
+
+		ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+		inner.Relayout()
+		draw(false)
+		require.True(t, damage.Empty(), "damage: %v", damage)
+
+		title.Text += strings.Repeat("More\n", 24)
+		title.Redraw()
+
+		partial := slices.Clone(draw(false))
+
+		require.False(t, damage.Empty())
+		require.True(t, damage.In(rasm.NodeRect(outer)), "damage: %v", damage)
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
 	for _, tc := range []struct {
 		name   string
 		height int
@@ -36,13 +113,8 @@ func TestScroll_Arrange(t *testing.T) {
 			}
 
 			next := text.New("Unrelated", text.Opt{})
-			ctx := rasm.NewContext(column.New(column.Opt{Spacing: new(30)}, view, next))
-
-			defer ctx.Free()
-
-			r := gpu.NewRaster(200, 200)
-			_, err := ctx.Render(r, 200, 200, true)
-			require.NoError(t, err)
+			ctx, draw := scrollFrames(t, column.New(column.Opt{Spacing: new(30)}, view, next))
+			draw(true)
 
 			var damage image.Rectangle
 
@@ -53,18 +125,12 @@ func TestScroll_Arrange(t *testing.T) {
 
 			title.Redraw()
 
-			_, err = ctx.Render(r, 200, 200, false)
-			require.NoError(t, err)
+			partial := slices.Clone(draw(false))
+
 			require.False(t, damage.Empty())
-
-			partial := slices.Clone(r.Pixels())
-
-			ctx.Trace = nil
-			_, err = ctx.Render(r, 200, 200, true)
-			require.NoError(t, err)
-			require.True(t, slices.Equal(partial, r.Pixels()))
 			require.True(t, damage.In(rasm.NodeRect(view)), "damage: %v", damage)
 			require.False(t, damage.Overlaps(rasm.NodeRect(next)), "damage: %v", damage)
+			require.True(t, slices.Equal(partial, draw(true)))
 		})
 	}
 
@@ -95,6 +161,24 @@ func TestScroll_Arrange(t *testing.T) {
 	ctx.Configure(100, 40)
 	require.Less(t, content.W, 100)
 	require.False(t, ctx.LayoutDirty)
+}
+
+func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []uint32) {
+	t.Helper()
+
+	ctx := rasm.NewContext(root)
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(200, 200)
+
+	return ctx, func(full bool) []uint32 {
+		t.Helper()
+
+		_, err := ctx.Render(r, 200, 200, full)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
 }
 
 func TestScroll_Measure(t *testing.T) {
