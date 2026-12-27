@@ -19,6 +19,9 @@ go mod init example.com/todo
 go get github.com/emad-elsaid/rasm
 ```
 
+If an import or constructor differs in your version, run `go list -m -json github.com/emad-elsaid/rasm`.
+Open `docs/examples/` under the path in `Dir` to find the matching source for each step.
+
 Save this complete program as `main.go`:
 
 <<< @/examples/todo-step-1/main.go
@@ -129,7 +132,7 @@ Add these imports to the existing import block:
 ```go
 "fmt"
 
-"github.com/emad-elsaid/rasm"
+"github.com/emad-elsaid/rasm/colors"
 "github.com/emad-elsaid/rasm/icons"
 "github.com/emad-elsaid/rasm/widgets/panel"
 "github.com/emad-elsaid/rasm/widgets/tooltip"
