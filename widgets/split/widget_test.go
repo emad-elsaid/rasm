@@ -404,12 +404,44 @@ func TestSplit_SetResizable(t *testing.T) {
 }
 
 func TestSplit_Add(t *testing.T) {
-	w := rasm.Init(&Split{
-		Left:      rasm.Init(&text.Text{Text: "A"}),
-		Right:     rasm.Init(&text.Text{Text: "B"}),
-		Resizable: true,
-	})
-	extra := rasm.Init(&text.Text{Text: "C"})
+	for _, action := range []string{"Add", "Init"} {
+		t.Run(action+" reserves the last pane slot during detachment", func(t *testing.T) {
+			left, next, other := &text.Text{}, &text.Text{}, &text.Text{}
+			w := &Split{Left: left}
+			root := &column.Column{Content: []rasm.Widget{next}}
+			s := coretest.New(root, 410, 100)
+
+			defer s.Close()
+
+			attempted, added := false, false
+
+			s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+				if next.Detaching() && !attempted {
+					attempted = true
+					added = w.Add(other)
+				}
+			}})
+
+			if action == "Init" {
+				w.Right = next
+			}
+
+			require.True(t, root.Add(w))
+
+			if action == "Add" {
+				require.True(t, w.Add(next))
+			}
+
+			require.True(t, attempted)
+			require.Equal(t, 2, w.ChildCount())
+			require.False(t, added)
+			require.Nil(t, other.Parent())
+			require.Same(t, next, w.Child(1))
+		})
+	}
+
+	w := rasm.Init(&Split{Left: &text.Text{Text: "A"}, Right: &text.Text{Text: "B"}, Resizable: true})
+	extra := &text.Text{Text: "C"}
 	parent := rasm.Init(&column.Column{Content: []rasm.Widget{extra}})
 	require.False(t, w.Add(extra))
 	require.False(t, w.AddAt(extra, 0))
@@ -603,27 +635,41 @@ func TestSplit_ReplacePane(t *testing.T) {
 		require.InDelta(t, 0.2, w.Factor(), 1e-6)
 	})
 
-	t.Run("Ctrl drag cancels while a popup borrows the other pane", func(t *testing.T) {
-		left, right := &text.Text{}, &text.Text{}
-		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
-		s := coretest.New(w, 1010, 100)
+	for _, tc := range []struct {
+		name  string
+		pane  int
+		frame bool
+	}{
+		{"left before layout", 0, false},
+		{"left after layout", 0, true},
+		{"right after layout", 2, true},
+	} {
+		t.Run("Ctrl drag cancels with borrowed "+tc.name, func(t *testing.T) {
+			left, right := &text.Text{}, &text.Text{}
+			w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
+			s := coretest.New(w, 1010, 100)
 
-		defer s.Close()
+			defer s.Close()
 
-		s.Press(505, 40, input.Ctrl)
-		s.Motion(605, 40, input.Ctrl)
-		require.InDelta(t, 0.6, w.Factor(), 1e-6)
-		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}, w, nil)
+			s.Press(505, 40, input.Ctrl)
+			s.Motion(605, 40, input.Ctrl)
+			require.InDelta(t, 0.6, w.Factor(), 1e-6)
+			s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: w.ChildBase(tc.pane)}, w, nil)
 
-		next := &text.Text{}
-		require.True(t, w.ReplacePane(right, next))
-		s.Ctx.Popups.CloseAll()
-		s.Release(605, 40, input.Ctrl)
-		s.Frame()
-		require.Nil(t, s.Ctx.Grab)
-		require.InDelta(t, 0.5, w.Factor(), 1e-6)
-		require.Equal(t, left.W, next.W)
-	})
+			if tc.frame {
+				s.Frame()
+			}
+
+			next := &text.Text{}
+			require.True(t, w.ReplacePane(right, next))
+			s.Ctx.Popups.CloseAll()
+			s.Release(605, 40, input.Ctrl)
+			s.Frame()
+			require.Nil(t, s.Ctx.Grab)
+			require.InDelta(t, 0.5, w.Factor(), 1e-6)
+			require.Equal(t, left.W, next.W)
+		})
+	}
 
 	t.Run("Replacing a sibling preserves a borrowed pane and its share", func(t *testing.T) {
 		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}

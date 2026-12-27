@@ -17,6 +17,7 @@ type Split struct {
 	MinPaneUnits float32     // Minimum pane width during a drag, in layout units.
 	Resizable    bool        // Applied at layout; SetResizable updates the divider immediately.
 	ready        bool
+	reserved     int
 	weightsDue   int
 	pending      [2]float32
 	dynamic      rasm.ChildList
@@ -121,7 +122,7 @@ func (w *Split) Add(pane rasm.Widget) bool {
 
 // AddAt inserts a pane only when the standalone split has an open slot.
 func (w *Split) AddAt(pane rasm.Widget, index int) bool {
-	if w.Widget() != w || w.paneCount() >= 2 {
+	if !w.ready || w.Widget() != w || w.paneCount()+w.reserved >= 2 {
 		return false
 	}
 
@@ -133,13 +134,17 @@ func (w *Split) AddAt(pane rasm.Widget, index int) bool {
 		index++
 	}
 
-	if !w.dynamic.AddAt(pane, index) {
-		return false
+	w.reserved++
+
+	added := w.dynamic.AddAt(pane, index)
+
+	w.reserved--
+
+	if added {
+		w.restore()
 	}
 
-	w.restore()
-
-	return true
+	return added
 }
 
 // Move reorders a standalone pane by child index, keeping the divider between panes.
@@ -227,32 +232,37 @@ func (w *Split) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the handle in the gap left by the two pane weights.
 func (w *Split) Arrange(rd *rasm.Renderer) {
-	grip := w.grip
+	previous := w.grip
 	w.updateDivider()
 
-	if w.grip != grip {
+	if w.grip != previous {
 		w.Reflow()
 	}
 
 	w.restore()
 	w.Flex.Arrange(rd)
 
-	if w.grip == nil || w.grip.Parent() != &w.Base {
+	grip := w.grip
+	if grip == nil || grip.Parent() != &w.Base {
 		return
 	}
 
 	left, right := w.activePanes()
 	if right == nil || !left.Visible() || !right.Visible() {
-		rasm.Arrange(w.grip, 0, 0, 0, 0, rd)
-		w.grip.SetLayoutHidden(true)
+		grip.Cancel()
+
+		if grip.Parent() == &w.Base {
+			rasm.Arrange(grip, 0, 0, 0, 0, rd)
+			grip.SetLayoutHidden(true)
+		}
 
 		return
 	}
 
-	w.grip.SetLayoutHidden(false)
+	grip.SetLayoutHidden(false)
 
 	x := left.X + left.W
-	rasm.Arrange(w.grip, float32(x), float32(w.Y), float32(max(0, right.X-x)), float32(w.H), rd)
+	rasm.Arrange(grip, float32(x), float32(w.Y), float32(max(0, right.X-x)), float32(w.H), rd)
 }
 
 // Factor returns the first pane's share of the combined weights.
