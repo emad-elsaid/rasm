@@ -212,6 +212,26 @@ func TestNew(t *testing.T) {
 		require.Nil(t, label.Parent())
 	})
 
+	t.Run("freeing the owner during focus cleanup leaves the body detached", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child)
+
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		popup := New(&source.Base, &child.Base)
+		stack.Open(popup, source, nil)
+		require.True(t, s.Ctx.TakeFocus(child))
+
+		child.onClear = source.Free
+
+		stack.CloseAll()
+		require.Zero(t, source.ChildCount())
+		require.Zero(t, popup.ChildCount())
+		require.Equal(t, 1, child.destroyed)
+		require.Nil(t, child.Parent())
+	})
+
 	t.Run("same slot restores owner bounds", func(t *testing.T) {
 		child := text.New("Body", text.Opt{})
 		source := column.New(column.Opt{}, child)

@@ -106,8 +106,11 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 			body := p.kids[0]
 
 			p.kids = nil
-			body.parent = owner
-			body.Relayout()
+
+			if body.parent == p {
+				body.parent = owner
+				body.Relayout()
+			}
 
 			p.ResetMeasurement()
 		}
