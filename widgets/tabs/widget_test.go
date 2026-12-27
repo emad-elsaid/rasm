@@ -719,22 +719,28 @@ func TestStrip_SyncPages(t *testing.T) {
 		require.Same(t, x, n.CurrentPage())
 	})
 
-	t.Run("move first untitled page before layout", func(t *testing.T) {
-		n := New(nil, Opt{})
-		a, b := labelNode("A"), labelNode("B")
-		n.Add(a)
-		n.Add(b)
-		require.True(t, n.Move(a, -1))
-		require.Same(t, a, n.CurrentPage())
+	for _, pages := range [][]Tab{nil, {{Title: "removed"}}} {
+		t.Run("move first untitled page before layout", func(t *testing.T) {
+			n := New(pages, Opt{})
+			if len(pages) > 0 {
+				n.Remove(n.CurrentPage())
+			}
 
-		s := coretest.New(n, 320, 120)
+			a, b := labelNode("A"), labelNode("B")
+			n.Add(a)
+			n.Add(b)
+			require.True(t, n.Move(a, -1))
+			require.Same(t, a, n.CurrentPage())
 
-		defer s.Close()
+			s := coretest.New(n, 320, 120)
 
-		s.Frame()
-		require.True(t, a.Visible())
-		require.False(t, b.Visible())
-	})
+			defer s.Close()
+
+			s.Frame()
+			require.True(t, a.Visible())
+			require.False(t, b.Visible())
+		})
+	}
 
 	t.Run("move then remove selected page before layout", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{Current: 1})
