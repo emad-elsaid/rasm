@@ -103,8 +103,8 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 		band.SetInterpolation(int(interpNode.Value))
 		root.notify()
 	}})
-	rasm.On(add, rasm.Handlers{Click: func() { AddStop(root) }})
-	rasm.On(remove, rasm.Handlers{Click: func() { RemoveStop(root) }})
+	rasm.On(add, rasm.Handlers{Click: func() { root.AddStop() }})
+	rasm.On(remove, rasm.Handlers{Click: root.RemoveStop})
 
 	band.SetInterpolation(interp)
 	colorRampSync(root)
@@ -174,21 +174,13 @@ func uiDispatches(n *ramp.Ramp) bool {
 	return ctx != nil && ctx.EventsEnabled() && n.On != nil
 }
 
-func (w *ColorRamp) notify() {
-	colorRampSync(w)
-
-	if w != nil && w.onChange != nil {
-		w.onChange(SortedStops(w))
-	}
-}
-
-// Stops returns stops in storage order.
-func Stops(n *ColorRamp) []ColorStop {
-	if n == nil || n.band == nil {
+// Stops returns a copy of the stops in storage order.
+func (w *ColorRamp) Stops() []ColorStop {
+	if w == nil || w.band == nil {
 		return nil
 	}
 
-	band := n.band
+	band := w.band
 	count := band.Count()
 
 	out := make([]ColorStop, count)
@@ -201,33 +193,33 @@ func Stops(n *ColorRamp) []ColorStop {
 	return out
 }
 
-// SortedStops returns stops ordered by position.
-func SortedStops(n *ColorRamp) []ColorStop {
-	out := Stops(n)
+// SortedStops returns a copy of the stops ordered by position.
+func (w *ColorRamp) SortedStops() []ColorStop {
+	out := w.Stops()
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pos < out[j].Pos })
 
 	return out
 }
 
 // Active returns the active stop or a zero ColorStop if the ramp is empty.
-func Active(n *ColorRamp) ColorStop {
-	if n == nil || n.band == nil || n.band.Count() == 0 {
+func (w *ColorRamp) Active() ColorStop {
+	if w == nil || w.band == nil || w.band.Count() == 0 {
 		return ColorStop{}
 	}
 
-	band := n.band
+	band := w.band
 	pos, c, _ := ramp.Get(band, band.Active())
 
 	return ColorStop{Pos: float64(pos), Color: colors.Color(c)}
 }
 
 // Interpolation returns the name of the interpolation mode.
-func Interpolation(n *ColorRamp) string {
-	if n == nil || n.band == nil {
+func (w *ColorRamp) Interpolation() string {
+	if w == nil || w.band == nil {
 		return ""
 	}
 
-	band := n.band
+	band := w.band
 	i := band.Interpolation()
 
 	names := interpolationNames()
@@ -239,33 +231,33 @@ func Interpolation(n *ColorRamp) string {
 }
 
 // Evaluate samples the gradient at position t.
-func Evaluate(n *ColorRamp, t float64) colors.Color {
+func (w *ColorRamp) Evaluate(t float64) colors.Color {
 	var c [4]float32
 
-	if n != nil && n.band != nil {
-		c = ramp.Evaluate(n.band, float32(t))
+	if w != nil && w.band != nil {
+		c = ramp.Evaluate(w.band, float32(t))
 	}
 
 	return colors.Color(c)
 }
 
-// SetColorRampStops replaces the stops and reports the sorted stops.
-func SetColorRampStops(n *ColorRamp, stops []ColorStop) {
-	if n == nil {
+// SetStops replaces the stops and reports the sorted stops.
+func (w *ColorRamp) SetStops(stops []ColorStop) {
+	if w == nil {
 		return
 	}
 
-	setRampStops(n.band, stops)
-	n.notify()
+	setRampStops(w.band, stops)
+	w.notify()
 }
 
-// SetColorRampInterpolation selects a known interpolation and ignores unknown names.
-func SetColorRampInterpolation(n *ColorRamp, name string) {
-	if n == nil || n.band == nil {
+// SetInterpolation selects a known interpolation and ignores unknown names.
+func (w *ColorRamp) SetInterpolation(name string) {
+	if w == nil || w.band == nil {
 		return
 	}
 
-	band := n.band
+	band := w.band
 	names := interpolationNames()
 	i := slices.Index(names[:], name)
 
@@ -279,52 +271,52 @@ func SetColorRampInterpolation(n *ColorRamp, name string) {
 
 	band.SetInterpolation(i)
 
-	if d := n.interpolation; d != nil {
+	if d := w.interpolation; d != nil {
 		d.SetValueInitial(float64(i))
 	}
 
-	n.notify()
+	w.notify()
 }
 
-// SetColorRampActive selects the active stop by index.
-func SetColorRampActive(n *ColorRamp, i int) {
-	if n != nil && n.band != nil {
-		n.band.SetActive(i)
-		colorRampSync(n)
+// SetActive selects the active stop by index.
+func (w *ColorRamp) SetActive(i int) {
+	if w != nil && w.band != nil {
+		w.band.SetActive(i)
+		colorRampSync(w)
 	}
 }
 
-// SetColorRampActivePos moves the active stop, as the Pos field does.
-func SetColorRampActivePos(n *ColorRamp, pos float64) {
-	if n != nil && n.band != nil {
-		n.band.SetActivePos(pos)
+// SetActivePos moves the active stop, as the Pos field does.
+func (w *ColorRamp) SetActivePos(pos float64) {
+	if w != nil && w.band != nil {
+		w.band.SetActivePos(pos)
 	}
 
-	n.notify()
+	w.notify()
 }
 
-// SetColorRampActiveColor sets the active stop's color.
-func SetColorRampActiveColor(n *ColorRamp, c colors.Color) {
-	if n != nil && n.band != nil {
-		n.band.SetActiveColor([4]float32(c))
+// SetActiveColor sets the active stop's color.
+func (w *ColorRamp) SetActiveColor(c colors.Color) {
+	if w != nil && w.band != nil {
+		w.band.SetActiveColor([4]float32(c))
 	}
 
-	n.notify()
+	w.notify()
 }
 
 // AddStop adds a stop at the given position or halfway to the next stop.
-func AddStop(n *ColorRamp, at ...float64) {
-	if n == nil || n.band == nil {
+func (w *ColorRamp) AddStop(at ...float64) {
+	if w == nil || w.band == nil {
 		return
 	}
 
-	band := n.band
+	band := w.band
 	active := band.Active()
 	pos := 0.0
 
 	if len(at) > 0 {
 		pos = at[0] // Adding a stop preserves its unclamped position.
-	} else if stops := Stops(n); len(stops) > 0 {
+	} else if stops := w.Stops(); len(stops) > 0 {
 		a := stops[active].Pos
 
 		next, found := 0.0, false
@@ -343,25 +335,33 @@ func AddStop(n *ColorRamp, at ...float64) {
 	band.AddStopAt(pos)
 
 	if !uiDispatches(band) {
-		n.notify()
+		w.notify()
 	}
 
-	colorRampSync(n)
+	colorRampSync(w)
 }
 
 // RemoveStop removes the active stop and selects the first by position.
-func RemoveStop(n *ColorRamp) {
-	if n == nil || n.band == nil {
+func (w *ColorRamp) RemoveStop() {
+	if w == nil || w.band == nil {
 		return
 	}
 
-	band := n.band
+	band := w.band
 	before := band.Count()
 	band.RemoveActive()
 
 	if band.Count() == before || !uiDispatches(band) {
-		n.notify() // the last stop, or no event loop: report once
+		w.notify() // the last stop, or no event loop: report once
 	}
 
-	colorRampSync(n)
+	colorRampSync(w)
+}
+
+func (w *ColorRamp) notify() {
+	colorRampSync(w)
+
+	if w != nil && w.onChange != nil {
+		w.onChange(w.SortedStops())
+	}
 }

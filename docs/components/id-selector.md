@@ -17,6 +17,9 @@ buttons. An empty value indicates no selection.
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
 
+Use `selector.Names()` to copy the available names and `selector.SetNames(names)` to replace them.
+Read the name with `selector.Value()`. Call `selector.SetValue(name)` to notify listeners or `selector.SetValueSilent(name)` to update the selection silently.
+
 ## Examples
 
 ### A material selector

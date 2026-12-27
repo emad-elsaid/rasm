@@ -78,8 +78,8 @@ func New(items []string, value string, o Opt) *IDSelector {
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
 		idSelectorRenamed(root, name.Text)
 	}})
-	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(root) }})
-	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(root) }})
+	rasm.On(dup, rasm.Handlers{Click: root.Duplicate})
+	rasm.On(unlink, rasm.Handlers{Click: root.Unlink})
 
 	return root
 }
@@ -104,63 +104,63 @@ func (*IDSelector) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "idselector"}
 }
 
-// Items returns the available names.
-func Items(n *IDSelector) []string {
-	if n == nil || n.browse == nil {
+// Names returns a copy of the available names.
+func (w *IDSelector) Names() []string {
+	if w == nil || w.browse == nil {
 		return nil
 	}
 
-	return append([]string(nil), n.browse.Items...)
+	return append([]string(nil), w.browse.Items...)
 }
 
-// SetIDSelectorItems replaces the data-block names.
-func SetIDSelectorItems(n *IDSelector, items []string) {
-	setIDItems(n, append([]string(nil), items...))
+// SetNames replaces the data-block names.
+func (w *IDSelector) SetNames(items []string) {
+	setIDItems(w, append([]string(nil), items...))
 }
 
 // Value returns the text in the name field.
-func Value(n *IDSelector) string {
-	if n == nil || n.name == nil {
+func (w *IDSelector) Value() string {
+	if w == nil || w.name == nil {
 		return ""
 	}
 
-	return n.name.Text
+	return w.name.Text
 }
 
-// SetIDSelectorValue sets the name and selection and reports the change.
-func SetIDSelectorValue(n *IDSelector, name string) {
-	updateIDSelection(n, name, true)
+// SetValue sets the name and selection and reports the change.
+func (w *IDSelector) SetValue(name string) {
+	updateIDSelection(w, name, true)
 }
 
-// SetIDSelectorValueSilent sets the name and selection without notifying.
-func SetIDSelectorValueSilent(n *IDSelector, name string) {
-	updateIDSelection(n, name, false)
+// SetValueSilent sets the name and selection without notifying.
+func (w *IDSelector) SetValueSilent(name string) {
+	updateIDSelection(w, name, false)
 }
 
 // FakeUser is the fake-user toggle's state.
-func FakeUser(n *IDSelector) bool {
-	return n != nil && n.fake != nil && n.fake.Value != 0
+func (w *IDSelector) FakeUser() bool {
+	return w != nil && w.fake != nil && w.fake.Value != 0
 }
 
-// SetIDSelectorFakeUser presses or releases the fake-user toggle.
-func SetIDSelectorFakeUser(n *IDSelector, v bool) {
-	if n != nil && n.fake != nil {
-		n.fake.SetValueInitial(scalar.Btof(v))
+// SetFakeUser presses or releases the fake-user toggle.
+func (w *IDSelector) SetFakeUser(v bool) {
+	if w != nil && w.fake != nil {
+		w.fake.SetValueInitial(scalar.Btof(v))
 	}
 }
 
 // Duplicate adds and selects a name formatted as "base.%03d".
-func Duplicate(n *IDSelector) {
-	if n == nil {
+func (w *IDSelector) Duplicate() {
+	if w == nil {
 		return
 	}
 
-	base := Value(n)
+	base := w.Value()
 	if base == "" {
 		base = "Data"
 	}
 
-	items := Items(n)
+	items := w.Names()
 
 	var name string
 
@@ -171,26 +171,26 @@ func Duplicate(n *IDSelector) {
 		}
 	}
 
-	setIDItems(n, append(items, name))
-	SetIDSelectorValue(n, name)
+	setIDItems(w, append(items, name))
+	w.SetValue(name)
 
-	if n.onNew != nil {
-		n.onNew(name)
+	if w.onNew != nil {
+		w.onNew(name)
 	}
 }
 
 // Unlink clears the name and calls OnUnlink.
-func Unlink(n *IDSelector) {
-	if n == nil {
+func (w *IDSelector) Unlink() {
+	if w == nil {
 		return
 	}
 
-	if t := n.name; t != nil {
+	if t := w.name; t != nil {
 		t.SetTextValue("")
 	}
 
-	if n.onUnlink != nil {
-		n.onUnlink()
+	if w.onUnlink != nil {
+		w.onUnlink()
 	}
 }
 
@@ -248,7 +248,7 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
-	items := Items(n)
+	items := n.Names()
 	old := idBrowseValue(n.browse)
 	oldIndex := slices.Index(items, old)
 

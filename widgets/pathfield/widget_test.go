@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBrowse(t *testing.T) {
+func TestPathField_Browse(t *testing.T) {
 	var changed []string
 
 	picked := "/tmp/chosen"
@@ -33,14 +33,14 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, "Path", text.Label)
 	require.Equal(t, "button", browse.Type())
 	require.Equal(t, icons.FileFolder(), browse.Icon)
-	require.True(t, Directory(field))
-	require.Equal(t, "/tmp/start", Value(field))
+	require.True(t, field.Directory())
+	require.Equal(t, "/tmp/start", field.Value())
 
 	root := column.New(column.Opt{}, field)
 	coretest.Bind(root)
 	rasm.Click(browse)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
-	require.Equal(t, "/tmp/chosen", Value(field))
+	require.Equal(t, "/tmp/chosen", field.Value())
 
 	// a cancelled host picker changes nothing
 	picked = ""
@@ -53,17 +53,17 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, []string{"/tmp/chosen", "/tmp/typed"}, changed)
 
 	// the setters: notifying and silent
-	SetPathFieldValue(field, "/tmp/set")
+	field.SetValue("/tmp/set")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
-	SetPathFieldValueSilent(field, "/tmp/silent")
+	field.SetValueSilent("/tmp/silent")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
-	require.Equal(t, "/tmp/silent", Value(field))
-	require.False(t, Directory(New("", "", Opt{})))
+	require.Equal(t, "/tmp/silent", field.Value())
+	require.False(t, New("", "", Opt{}).Directory())
 
 	// An unbound field has no window factory.
 	plain := New("", "/tmp/keep", Opt{Directory: true})
-	Browse(plain)
-	require.Equal(t, "/tmp/keep", Value(plain))
+	plain.Browse()
+	require.Equal(t, "/tmp/keep", plain.Value())
 }
 
 func TestPathField_Arrange(t *testing.T) {
@@ -99,7 +99,7 @@ func TestPathField_Detached(t *testing.T) {
 	require.InDelta(t, rasm.NaturalW(browse, rd), rasm.NaturalW(field, rd), 0)
 }
 
-func TestValue(t *testing.T) {
+func TestPathField_Value(t *testing.T) {
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
 			field := New("Path", "/old", Opt{Directory: directory})
@@ -115,9 +115,9 @@ func TestValue(t *testing.T) {
 				return nil, rasm.ErrNoHost
 			}
 
-			Browse(field)
+			field.Browse()
 			require.Equal(t, title, got)
-			require.Equal(t, "/old", Value(field))
+			require.Equal(t, "/old", field.Value())
 		})
 	}
 
@@ -127,7 +127,7 @@ func TestValue(t *testing.T) {
 
 		defer ctx.Free()
 
-		Browse(field)
-		require.Equal(t, "/old", Value(field))
+		field.Browse()
+		require.Equal(t, "/old", field.Value())
 	})
 }

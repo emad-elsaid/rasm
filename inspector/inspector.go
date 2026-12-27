@@ -924,7 +924,7 @@ func (i *Inspector) buildTree(roots []*rasm.Base) {
 	i.nodes = i.nodes[:0]
 
 	rows, matches := i.buildTreeRows(roots, old, prev)
-	tree.SetRoots(i.tree, rows)
+	i.tree.SetRoots(rows)
 	setLabel(i.count, fmt.Sprintf("%d of %d widgets", matches, len(i.nodes)))
 	i.reconcileSelection()
 
@@ -1006,7 +1006,7 @@ func (i *Inspector) reconcileSelection() {
 		i.Selected = nil
 	}
 
-	tree.Select(i.tree, i.items[i.Selected])
+	i.tree.Select(i.items[i.Selected])
 }
 
 func (i *Inspector) selectNode(n *rasm.Base) {
@@ -1028,7 +1028,7 @@ func (i *Inspector) selectNode(n *rasm.Base) {
 		}
 	}
 
-	tree.Select(i.tree, item)
+	i.tree.Select(item)
 	i.tree.ScrollIntoView()
 	i.updateProperties()
 	i.syncHighlight()
@@ -1596,7 +1596,7 @@ func (i *Inspector) syncHighlight() {
 	if i.trace.Pick != nil {
 		n = i.ctx.InspectAt(i.ctx.PointerX, i.ctx.PointerY)
 	} else if i.tabs.Current == elementsTab && i.tree.Hovered() {
-		if item := tree.Row(i.tree, i.tree.Hot); item != nil {
+		if item := i.tree.Row(i.tree.Hot); item != nil {
 			n, _ = item.Data.(*rasm.Base)
 		}
 	}

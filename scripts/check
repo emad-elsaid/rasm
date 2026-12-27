@@ -17,7 +17,7 @@ quick() {
   local checks=(
     number/TestLinkFields/{disabled,hidden,removed,freed,relinked,foreign,callback,cancel,during,history}
     number/TestLinkFields/{Relink_on_change,Detach_on_scrub_start}
-    tree/TestSetRoots/{Reading_a_row_cannot_change_who_owns_it,Mounted_edits_request_paint}
+    tree/TestTree_SetRoots/{Reading_a_row_cannot_change_who_owns_it,Mounted_edits_request_paint}
     tree/TestTree_Key/Transfer_during_rename
     screen/TestScreen_RestoreLayout/Reject_invalid_topology_before_live_edits
     fsmenu/TestFsmenu_Arrange/Bulk_clear_removes_mounted_places

@@ -14,6 +14,9 @@ a folder button. By default, the field opens the host's native chooser.
 | `OnChange` | `func(string)` | Runs when the user edits the path. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
 
+Read the path with `field.Value()`. Call `field.SetValue(path)` to notify listeners or `field.SetValueSilent(path)` to update the path silently.
+`field.Browse()` opens the picker.
+
 ## Examples
 
 ### Choose a file {#a-file-path}

@@ -12,6 +12,9 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
 | `Opt` | `rasm.Opt` | Shared widget options. |
 
+Use `ramp.Stops()` for a copy in storage order or `ramp.SortedStops()` for a copy in position order.
+Call `ramp.SetStops(stops)` to apply edits and notify listeners. Use `ramp.Evaluate(t)` to sample the gradient.
+
 ## Examples
 
 ### A three-stop linear ramp

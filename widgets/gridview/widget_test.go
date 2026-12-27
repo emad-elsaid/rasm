@@ -72,7 +72,7 @@ func TestGridview_Wheel(t *testing.T) {
 
 		ctx.Wheel(100, 100, -1, 0)
 		require.Positive(t, g.Scroll)
-		SetGridViewItems(g, []GridItem{{Label: "last"}})
+		g.SetTiles([]GridItem{{Label: "last"}})
 		ctx.Layout()
 		require.Zero(t, g.Scroll)
 	})
@@ -173,11 +173,30 @@ func TestGridview_DrawTree(t *testing.T) {
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
-	SetColors(g, [][4]float32{{1, 0, 0, 1}})
+	g.SetColors([][4]float32{{1, 0, 0, 1}})
 	rasm.DrawTree(g, rd)
 
 	preview := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+30)
 	require.Equal(t, uint32(0xFF0000), preview)
+}
+
+func TestGridview_Colors(t *testing.T) {
+	require.Nil(t, (*Gridview)(nil).Colors())
+
+	grid := New([]GridItem{{Label: "Red"}}, 0, Opt{})
+
+	red := [4]float32{1, 0, 0, 1}
+	palette := [][4]float32{red}
+	grid.SetColors(palette)
+
+	palette[0] = [4]float32{}
+
+	snapshot := grid.Colors()
+	require.Equal(t, [][4]float32{red}, snapshot)
+
+	snapshot[0] = [4]float32{}
+
+	require.Equal(t, [][4]float32{red}, grid.Colors())
 }
 
 func TestGridview_SetTile(t *testing.T) {
@@ -214,7 +233,7 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 3, tile, 1e-6)
 		require.InDelta(t, 4, gv.HeightUnits, 1e-6)
 		require.Equal(t, 1, int(gv.Value))
-		require.Equal(t, 4, GridRowCount(gv))
+		require.Equal(t, 4, gv.RowCount())
 
 		gv.SetValue(0)
 		require.Equal(t, 0, changed)
@@ -223,13 +242,13 @@ func TestNew(t *testing.T) {
 
 		ctx.Configure(240, 200)
 
-		r := GridTileRect(gv, 0)
+		r := gv.TileRect(0)
 		require.Equal(t, int(math.RoundToEven(3*float64(rasm.Unit()))), r.Dx())
 		require.Equal(t, r.Dx(), r.Dy())
 	})
 }
 
-func TestGridTileRect(t *testing.T) {
+func TestGridview_TileRect(t *testing.T) {
 	grid := New([]GridItem{{Label: "first"}, {Label: "second"}}, 0, Opt{Tile: 2})
 	ctx := rasm.NewContext(grid)
 	t.Cleanup(ctx.Free)
@@ -237,21 +256,21 @@ func TestGridTileRect(t *testing.T) {
 	ctx.Configure(300, 200)
 	ctx.Layout()
 
-	r := GridTileRect(grid, 1)
+	r := grid.TileRect(1)
 	require.Equal(t, 2*ctx.RD.Unit(), r.Dx())
 	grid.Press(&input.Event{X: r.Max.X - 1, Y: r.Max.Y - 1})
 	require.Equal(t, 1, int(grid.Value))
 }
 
-func TestItems(t *testing.T) {
+func TestGridview_Tiles(t *testing.T) {
 	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 
 	grid := New([]GridItem{{Label: "x"}}, 0, Opt{})
 	root.Add(grid)
-	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
+	grid.SetTiles([]GridItem{{Label: "p"}, {Label: "q"}})
 
-	got := Items(grid)
+	got := grid.Tiles()
 	require.Len(t, got, 2)
 	require.Equal(t, "p", got[0].Label)
 	require.Equal(t, "q", got[1].Label)

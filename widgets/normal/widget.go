@@ -43,7 +43,7 @@ func New(label string, value [3]float64, o Opt) *Normal {
 	if o.OnChange != nil {
 		cb := o.OnChange
 
-		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) { cb(n.direction()) }})
+		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value()) }})
 	}
 
 	return n
@@ -167,36 +167,19 @@ func (n *Normal) SetLabel(s string) {
 	n.Invalidate()
 }
 
-func (n *Normal) store(value [3]float64) {
-	x, y, z := value[0], value[1], value[2]
-	l := math.Sqrt(x*x + y*y + z*z)
-
-	if l == 0 {
-		l = 1
-	}
-
-	n.SetColor([4]float32{
-		float32(x / l), float32(y / l), float32(z / l), 1,
-	})
-}
-
-// BallValue returns the selected direction as a three-component vector.
-func BallValue(n *Normal) [3]float64 {
+// Value returns the selected direction as a three-component vector.
+func (n *Normal) Value() [3]float64 {
 	if n == nil {
 		return [3]float64{}
 	}
 
-	return n.direction()
-}
-
-func (n *Normal) direction() [3]float64 {
 	c := n.Color
 
 	return [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
 }
 
-// SetNormalBallValue aims the ball and reports the normalized value.
-func SetNormalBallValue(n *Normal, value [3]float64) {
+// SetValue aims the ball and reports the normalized value.
+func (n *Normal) SetValue(value [3]float64) {
 	if n == nil {
 		return
 	}
@@ -208,11 +191,24 @@ func SetNormalBallValue(n *Normal, value [3]float64) {
 	}
 }
 
-// BallSize returns the ball size in widget units.
-func BallSize(n *Normal) float64 {
+// Size returns the ball size in widget units.
+func (n *Normal) Size() float64 {
 	if n == nil {
 		return 0
 	}
 
 	return float64(n.HeightUnits)
+}
+
+func (n *Normal) store(value [3]float64) {
+	x, y, z := value[0], value[1], value[2]
+	l := math.Sqrt(x*x + y*y + z*z)
+
+	if l == 0 {
+		l = 1
+	}
+
+	n.SetColor([4]float32{
+		float32(x / l), float32(y / l), float32(z / l), 1,
+	})
 }

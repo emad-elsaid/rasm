@@ -90,7 +90,7 @@ func TestNormal_Draw(t *testing.T) {
 	require.Greater(t, center, rim)
 }
 
-func TestBallValue(t *testing.T) {
+func TestNormal_Value(t *testing.T) {
 	var got [3]float64
 
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
@@ -99,10 +99,10 @@ func TestBallValue(t *testing.T) {
 	})
 	require.Equal(t, "normal", ball.Type())
 	require.Equal(t, "Direction", ball.Label)
-	require.InDelta(t, 5, BallSize(ball), 1e-6)
+	require.InDelta(t, 5, ball.Size(), 1e-6)
 	require.InDelta(t, 5, ball.HeightUnits, 1e-6)
 
-	v := BallValue(ball)
+	v := ball.Value()
 
 	require.InDelta(t, 0, v[0], 1e-6)
 	require.InDelta(t, -1, v[1], 1e-6)
@@ -112,7 +112,7 @@ func TestBallValue(t *testing.T) {
 	root := column.New(column.Opt{}, ball)
 	ctx := coretest.Bind(root)
 
-	SetNormalBallValue(ball, [3]float64{1, 2, 2})
+	ball.SetValue([3]float64{1, 2, 2})
 	require.InDelta(t, 1.0/3, got[0], 1e-6)
 	require.InDelta(t, 2.0/3, got[1], 1e-6)
 	require.InDelta(t, 2.0/3, got[2], 1e-6)

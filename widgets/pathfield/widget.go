@@ -35,7 +35,7 @@ func New(label, value string, o Opt) *PathField {
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
 	root.layout.Init(root, options, []rasm.Widget{field, browse})
 
-	rasm.On(browse, rasm.Handlers{Click: func() { Browse(root) }})
+	rasm.On(browse, rasm.Handlers{Click: root.Browse})
 
 	return root
 }
@@ -61,49 +61,49 @@ func (*PathField) WidgetInfo() rasm.Metadata {
 }
 
 // Value returns the text in the path field.
-func Value(n *PathField) string {
-	if n != nil && n.field != nil {
-		return n.field.Text
+func (w *PathField) Value() string {
+	if w != nil && w.field != nil {
+		return w.field.Text
 	}
 
 	return ""
 }
 
-// SetPathFieldValue sets the path and reports it.
-func SetPathFieldValue(n *PathField, path string) {
-	if n != nil && n.field != nil {
-		n.field.SetValueString(path)
+// SetValue sets the path and reports it.
+func (w *PathField) SetValue(path string) {
+	if w != nil && w.field != nil {
+		w.field.SetValueString(path)
 	}
 }
 
-// SetPathFieldValueSilent sets the path without notifying.
-func SetPathFieldValueSilent(n *PathField, path string) {
-	if n != nil && n.field != nil {
-		n.field.SetTextValue(path)
+// SetValueSilent sets the path without notifying.
+func (w *PathField) SetValueSilent(path string) {
+	if w != nil && w.field != nil {
+		w.field.SetTextValue(path)
 	}
 }
 
 // Directory reports whether the picker chooses folders.
-func Directory(n *PathField) bool {
-	return n != nil && n.directory
+func (w *PathField) Directory() bool {
+	return w != nil && w.directory
 }
 
 // Browse activates the field's folder button.
-func Browse(n *PathField) {
-	if n == nil {
+func (w *PathField) Browse() {
+	if w == nil {
 		return
 	}
 
 	var path string
 
-	if n.onBrowse != nil {
-		path = n.onBrowse()
+	if w.onBrowse != nil {
+		path = w.onBrowse()
 	} else {
-		path = n.pickPath()
+		path = w.pickPath()
 	}
 
 	if path != "" {
-		SetPathFieldValue(n, path)
+		w.SetValue(path)
 	}
 }
 

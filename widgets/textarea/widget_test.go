@@ -591,6 +591,7 @@ func TestTextarea_CaretRect(t *testing.T) {
 
 	last := w.CaretRect()
 	require.Positive(t, w.scroll)
+	require.Equal(t, len("one\ntwo\n三"), w.IndexAt(last.Min.X, last.Min.Y+last.Dy()/2))
 	require.Greater(t, last.Min.X, first.Min.X)
 	require.Less(t, last.Min.Y, first.Min.Y+2*first.Dy())
 

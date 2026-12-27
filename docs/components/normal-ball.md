@@ -13,6 +13,9 @@ Drag the lit sphere to aim it.
 | `OnChange` | `func([3]float64)` | Called with the normalized direction. |
 | `Opt` | `rasm.Opt` | Shared description, visibility, and event options. |
 
+Read the direction with `ball.Value()`. Call `ball.SetValue(direction)` to normalize the vector and notify listeners.
+`ball.Size()` returns the size in widget units.
+
 ## Examples
 
 ### A compact direction picker

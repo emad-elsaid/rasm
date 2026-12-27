@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValue(t *testing.T) {
+func TestIDSelector_Value(t *testing.T) {
 	var (
 		changed string
 		created string
@@ -42,38 +42,38 @@ func TestValue(t *testing.T) {
 	browse.SetValue(1)
 	require.Equal(t, "Glass", changed)
 	require.Equal(t, "Glass", name.Text)
-	require.Equal(t, "Glass", Value(sel))
+	require.Equal(t, "Glass", sel.Value())
 
 	// renaming the selected item renames it in place
 	name.SetValueString("Plastic")
 	require.Equal(t, "Plastic", changed)
-	require.Equal(t, []string{"Metal", "Plastic"}, Items(sel))
+	require.Equal(t, []string{"Metal", "Plastic"}, sel.Names())
 	require.Equal(t, 1, int(browse.Value))
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons)
 
 	// a duplicate gets the next free .NNN name and reports OnNew
 	rasm.Click(dup)
-	require.Equal(t, []string{"Metal", "Plastic", "Plastic.001"}, Items(sel))
-	require.Equal(t, "Plastic.001", Value(sel))
+	require.Equal(t, []string{"Metal", "Plastic", "Plastic.001"}, sel.Names())
+	require.Equal(t, "Plastic.001", sel.Value())
 	require.Equal(t, "Plastic.001", created)
 	require.Equal(t, "Plastic.001", changed)
 	rasm.Click(dup)
-	require.Equal(t, "Plastic.001.001", Value(sel))
+	require.Equal(t, "Plastic.001.001", sel.Value())
 
 	// unlink clears the name but keeps the items
 	rasm.Click(unlink)
-	require.Empty(t, Value(sel))
+	require.Empty(t, sel.Value())
 	require.Equal(t, 1, unlinked)
-	require.Len(t, Items(sel), 4)
+	require.Len(t, sel.Names(), 4)
 
 	// An empty selection uses "Data" as the base name.
 	rasm.Click(dup)
-	require.Equal(t, "Data.001", Value(sel))
-	require.Contains(t, Items(sel), "Data.001")
+	require.Equal(t, "Data.001", sel.Value())
+	require.Contains(t, sel.Names(), "Data.001")
 	require.Equal(t, "Data.001", created)
-	SetIDSelectorValueSilent(sel, "")
+	sel.SetValueSilent("")
 	rasm.Click(dup)
-	require.Equal(t, "Data.002", Value(sel))
+	require.Equal(t, "Data.002", sel.Value())
 	require.Equal(t, "Data.002", created)
 }
 
@@ -89,19 +89,19 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
 
-	require.Equal(t, []string{"Metal", "Glass"}, Items(sel))
+	require.Equal(t, []string{"Metal", "Glass"}, sel.Names())
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
 	require.Equal(t, "textfield", name.Type())
-	require.Equal(t, "Metal", Value(sel))
+	require.Equal(t, "Metal", sel.Value())
 
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
 
-	require.Empty(t, Value(empty), "\"\" is upstream's empty selection")
+	require.Empty(t, empty.Value(), "\"\" is upstream's empty selection")
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Emboss)
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
-	require.True(t, FakeUser(sel))
+	require.True(t, sel.FakeUser())
 }
 
 func TestIDSelector_Arrange(t *testing.T) {
@@ -123,7 +123,7 @@ func TestIDSelector_Arrange(t *testing.T) {
 	}
 }
 
-func TestItems(t *testing.T) {
+func TestIDSelector_Names(t *testing.T) {
 	var changed string
 
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
@@ -134,21 +134,21 @@ func TestItems(t *testing.T) {
 	browse := sel.browse
 
 	// the value setter selects an item and reports, silent does not
-	SetIDSelectorValue(sel, "Metal")
+	sel.SetValue("Metal")
 	require.Equal(t, "Metal", changed)
 	require.Equal(t, 0, int(browse.Value))
 
 	changed = ""
 
-	SetIDSelectorValueSilent(sel, "Plastic")
+	sel.SetValueSilent("Plastic")
 	require.Empty(t, changed)
 	require.Equal(t, 1, int(browse.Value))
 
 	// external item replacement keeps an icon per item
-	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
-	require.Equal(t, []string{"Wood", "Stone", "Air"}, Items(sel))
+	sel.SetNames([]string{"Wood", "Stone", "Air"})
+	require.Equal(t, []string{"Wood", "Stone", "Air"}, sel.Names())
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material(), icons.Material()}, browse.ItemIcons)
 
-	SetIDSelectorFakeUser(sel, false)
-	require.False(t, FakeUser(sel))
+	sel.SetFakeUser(false)
+	require.False(t, sel.FakeUser())
 }

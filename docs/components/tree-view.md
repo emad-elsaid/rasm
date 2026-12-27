@@ -20,10 +20,12 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
 
-Use `tree.Roots` and `tree.SetRoots` to read or replace the roots.
+Use `view.Roots()` to copy the root list and `view.SetRoots(roots)` to replace it.
 Each row belongs to one tree. Adding a row to another tree moves it there.
-`tree.Row` returns a visible item by index. `tree.Selected` returns the current
-selection, and `tree.SelectTreeItem` selects an item and returns its row index.
+
+`view.Row(i)` returns a visible item. `view.Selected()` returns the current selection.
+`view.Select(item)` selects silently and returns the visible row index or `-1`.
+Pass `nil` to clear the selection. To select a visible row and notify listeners, call `view.SetValue(i)`.
 
 ## Examples
 

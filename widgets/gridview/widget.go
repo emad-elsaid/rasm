@@ -56,7 +56,7 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 
 	widget.SetTile(float32(tile))
 	widget.SetHeight(float32(rows))
-	SetGridViewItems(widget, items)
+	widget.SetTiles(items)
 	widget.SetValueSilent(float64(value))
 
 	if o.OnChange != nil || o.OnActivate != nil {
@@ -144,33 +144,33 @@ func (w *Gridview) SetValue(value float64) {
 	rasm.StoreScalar(&w.Base, &w.Value, math.Round(max(0, value)), true, w.NoUndo)
 }
 
-// GridTileRect returns the tile bounds used for drawing and hit testing.
-func GridTileRect(n *Gridview, i int) image.Rectangle {
-	if n == nil {
+// TileRect returns the tile bounds used for drawing and hit testing.
+func (w *Gridview) TileRect(i int) image.Rectangle {
+	if w == nil {
 		return image.Rectangle{}
 	}
 
-	return gridTile(n, i)
+	return gridTile(w, i)
 }
 
-// GridRowCount returns the grid height in tile rows.
-func GridRowCount(n *Gridview) int {
-	if n == nil {
+// RowCount returns the grid height in tile rows.
+func (w *Gridview) RowCount() int {
+	if w == nil {
 		return 0
 	}
 
-	return int(n.HeightUnits)
+	return int(w.HeightUnits)
 }
 
-// Items returns the tiles with their labels, preview icons or colors.
-func Items(n *Gridview) []GridItem {
-	if n == nil {
+// Tiles returns the tiles with their labels, preview icons or colors.
+func (w *Gridview) Tiles() []GridItem {
+	if w == nil {
 		return nil
 	}
 
-	labels := n.Items
+	labels := w.Items
 
-	marks := n.ItemIcons
+	marks := w.ItemIcons
 
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
@@ -179,17 +179,17 @@ func Items(n *Gridview) []GridItem {
 			out[i].Icon = marks[i]
 		}
 
-		if i < len(n.colors) && n.colors[i] != [4]float32{} {
-			out[i].Color = new(colors.Color(n.colors[i]))
+		if i < len(w.colors) && w.colors[i] != [4]float32{} {
+			out[i].Color = new(colors.Color(w.colors[i]))
 		}
 	}
 
 	return out
 }
 
-// SetGridViewItems replaces the tile labels, icons and colors.
-func SetGridViewItems(n *Gridview, items []GridItem) {
-	if n == nil {
+// SetTiles replaces the tile labels, icons and colors.
+func (w *Gridview) SetTiles(items []GridItem) {
+	if w == nil {
 		return
 	}
 
@@ -206,9 +206,9 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 		}
 	}
 
-	n.SetItems(labels)
-	n.SetIcons(marks)
-	SetColors(n, palette)
+	w.SetItems(labels)
+	w.SetIcons(marks)
+	w.SetColors(palette)
 }
 
 // SetTile sets the tile size in renderer units and requests layout.
@@ -268,22 +268,22 @@ func (w *Gridview) Destroy() {
 	w.colors = nil
 }
 
-// Colors returns the tile colors.
-func Colors(n *Gridview) [][4]float32 {
-	if n == nil {
+// Colors returns a copy of the tile colors.
+func (w *Gridview) Colors() [][4]float32 {
+	if w == nil {
 		return nil
 	}
 
-	out := make([][4]float32, len(n.colors))
-	copy(out, n.colors)
+	out := make([][4]float32, len(w.colors))
+	copy(out, w.colors)
 
 	return out
 }
 
 // SetColors copies the tile colors and schedules a redraw.
-func SetColors(n *Gridview, palette [][4]float32) {
-	n.colors = slices.Clone(palette)
-	n.Invalidate()
+func (w *Gridview) SetColors(palette [][4]float32) {
+	w.colors = slices.Clone(palette)
+	w.Invalidate()
 }
 
 // Measure reserves two columns and HeightUnits padded rows.
