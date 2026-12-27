@@ -358,12 +358,14 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 
 // A11yItem reports a tab label, selection state and bounds.
 func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
-	if i >= len(n.Items) {
+	pages := n.Pages()
+	if i < 0 || i >= len(n.Items) || i >= len(pages) {
 		return false
 	}
 
 	tx, tw := tabGeom(rasm.RendererOf(n), n, i)
 
+	r.ID = a11y.ItemID(pages[i], 0)
 	r.Role = a11y.RoleTab
 	r.Name = n.Items[i]
 	r.Flags = a11y.Selectable | a11y.Clickable
@@ -505,7 +507,7 @@ func (n *Strip) SelectTab(i int) {
 	n.revealTab(i)
 
 	if changed {
-		rasm.Emit(n.owner, rasm.EvChange, nil, float64(i), 0)
+		rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 	}
 }
 
@@ -715,9 +717,7 @@ func (n *Strip) Select(i int) {
 
 	n.SetCurrent(i)
 
-	if h := rasm.Callbacks(n.owner.Widget); h.Change != nil {
-		h.Change(n.owner.Widget)
-	}
+	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 }
 
 func (n *Strip) stripPeek() int {

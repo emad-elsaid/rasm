@@ -89,8 +89,11 @@ func TraySetMenu(t *Tray, items []rasm.MenuItem) bool {
 }
 
 // WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.
-func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
-	if win == nil || state < ProgressNone || state > ProgressError {
+func WindowSetProgress(win rasm.Host, state int, value float32) bool {
+	progress, ok := win.(interface {
+		SetProgress(state int, value float32) bool
+	})
+	if !ok || state < ProgressNone || state > ProgressError {
 		return false
 	}
 
@@ -100,5 +103,5 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 
 	value = scalar.Clamp(value, 0, 1)
 
-	return win.SetProgress(state, value)
+	return progress.SetProgress(state, value)
 }

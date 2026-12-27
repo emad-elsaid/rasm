@@ -600,14 +600,11 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	doGrid(rd, w, x0, y0, width, height)
 
 	for _, c := range w.Kids {
-		switch {
+		switch manager := w.layout.items[c].Manager; {
 		case w.caption != nil && c == &w.caption.Base:
 			w.caption.Fit(rd)
-		case w.layout.Managed(c, GeomPlace):
+		case manager == GeomPlace, manager == GeomNone:
 			w.layout.Place(rd, c, x0, y0, width, height)
-		case w.layout.items[c].Manager == GeomNone:
-			c.LayoutRect = rasm.Rect{}
-			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged children stay hidden
 		}
 	}
 }
@@ -680,9 +677,16 @@ func (l *Layout) Managed(c *rasm.Base, manager int) bool {
 	return c.Visible() && l.items[c].Manager == manager
 }
 
-// Place positions a child using absolute and relative coordinates.
+// Place positions a visible child or clears hidden and unmanaged bounds without arranging descendants.
 func (l *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
 	g := l.items[c]
+	if g.Manager == GeomNone || !c.Visible() {
+		c.LayoutRect = rasm.Rect{}
+		c.X, c.Y, c.W, c.H = 0, 0, 0, 0
+
+		return
+	}
+
 	rw, rh := l.childSize(rd, c)
 	x := g.Relx*pw + g.X
 	y := g.Rely*ph + g.Y

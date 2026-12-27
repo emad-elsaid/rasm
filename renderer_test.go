@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	gifcodec "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
@@ -28,7 +28,7 @@ func TestRenderer_DrawNodeImageFit(t *testing.T) {
 
 	defer ctx.Free()
 
-	cache := NewImageCache(gifcodec.Decoder())
+	cache := NewImageCache(gif.Decoder())
 	cache.SetBudget(0)
 	ctx.SetImageCache(cache)
 	n.SetImageSourceFS(nil, writeGIF(t), FitContain)
