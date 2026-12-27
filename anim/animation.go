@@ -378,7 +378,7 @@ func (a *Animation[T]) physics(m *Motion) bool {
 	} else if old := m.player.drivers[m.key]; old != nil && velocity == 0 {
 		old.Retain()
 
-		velocity = old.playbackVelocity(m.ts)
+		velocity = old.playbackVelocity(m.timeScale)
 		old.Release()
 
 		if m.player.drivers[m.key] != old || !isFinite64(velocity) {
@@ -387,13 +387,13 @@ func (a *Animation[T]) physics(m *Motion) bool {
 	}
 
 	span := distance(a.keys[0], a.keys[1])
-	ph := newPhysics(v, float64(a.keys[0]), span, velocity)
+	model := newPhysics(v, float64(a.keys[0]), span, velocity)
 
-	if !isFinite64(ph.to) {
+	if !isFinite64(model.to) {
 		return false
 	}
 
-	m.ph, m.dur = &ph, ph.duration
+	m.physics, m.dur = &model, model.duration
 
 	return true
 }
@@ -637,9 +637,9 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	switch {
 	case it < 0:
 		value = a.keys[0]
-	case it == m.dur && m.ph != nil && m.ph.kind == MotionSpringKind:
+	case it == m.dur && m.physics != nil && m.physics.kind == MotionSpringKind:
 		value = a.keys[len(a.keys)-1]
-	case m.ph == nil:
+	case m.physics == nil:
 		seeks := m.seeks
 
 		value = a.tweenValue(it, m.dur)
@@ -650,9 +650,9 @@ func (a *numericTrack[T]) write(m *Motion, it time.Duration, force bool) {
 	case it == 0 && m.dur > 0:
 		value = a.keys[0]
 	default:
-		pos := m.ph.position(it)
+		pos := m.physics.position(it)
 
-		if m.ph.bouncing(it) {
+		if m.physics.bouncing(it) {
 			value = a.convert(pos)
 		} else {
 			value = a.shift(a.keys[0], pos)
