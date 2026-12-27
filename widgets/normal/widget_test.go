@@ -73,6 +73,95 @@ func TestNormalGeom(t *testing.T) {
 	})
 }
 
+func TestNormal_Drag(t *testing.T) {
+	start := [3]float64{-1, 0, 0}
+	center := [3]float64{0, 0, 1}
+	bottom := [3]float64{0, -1, 0}
+
+	t.Run("Empty disk", func(t *testing.T) {
+		for _, size := range []int{4, 3} {
+			n := New("", start, Opt{OnChange: func([3]float64) { t.Error("unexpected change") }})
+			s := coretest.New(n, size, size)
+			s.Frame()
+			s.Click(size/2, size/2, 0)
+			s.Close()
+			require.Equal(t, start, BallValue(n))
+		}
+	})
+
+	t.Run("Signed undo and cancellation", func(t *testing.T) {
+		var changes [][3]float64
+
+		n := New("", start, Opt{OnChange: func(v [3]float64) { changes = append(changes, v) }})
+		s := coretest.New(n, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(50, 50, 0)
+		require.Equal(t, center, BallValue(n))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, start, BallValue(n))
+
+		s.Press(50, 50, 0)
+		s.Motion(50, 98, 0)
+		s.Cancel(0)
+		require.Equal(t, start, BallValue(n))
+		s.Click(2, 50, 0)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, [][3]float64{center, start, center, bottom, start, center}, changes)
+
+		s.Press(2, 50, 0)
+		s.Motion(50, 50, 0)
+		s.Motion(50, 98, 0)
+		s.Release(50, 98, 0)
+		require.Equal(t, bottom, BallValue(n))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, center, BallValue(n))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, start, BallValue(n))
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Detach ends tracking", func(t *testing.T) {
+		n := New("", start, Opt{})
+		s := coretest.New(n, 100, 100)
+		s.Frame()
+		s.Press(50, 50, 0)
+		s.Close()
+		require.Zero(t, n.Drag(&input.Event{X: 50, Y: 98}))
+		require.Equal(t, center, BallValue(n))
+	})
+}
+
+func TestSetNormalBallValue(t *testing.T) {
+	n := New("", [3]float64{}, Opt{})
+	s := coretest.New(n, 100, 100)
+
+	defer s.Close()
+
+	s.Frame()
+	require.Equal(t, [3]float64{0, 0, 1}, BallValue(n))
+
+	for _, scale := range []float64{math.SmallestNonzeroFloat64, math.MaxFloat64} {
+		SetNormalBallValue(n, [3]float64{-scale, 0, -scale})
+		require.InDelta(t, -math.Sqrt(.5), BallValue(n)[0], 1e-6)
+		require.InDelta(t, -math.Sqrt(.5), BallValue(n)[2], 1e-6)
+	}
+
+	start := BallValue(n)
+
+	s.Click(50, 50, 0)
+	require.True(t, s.Ctx.History.Undo())
+	require.Equal(t, start, BallValue(n))
+
+	n.SetValueColor([4]float32{float32(math.Inf(1)), 0, 0, 1})
+	require.Equal(t, start, BallValue(n))
+	SetNormalBallValue(n, [3]float64{math.NaN(), 0, 0})
+	require.Equal(t, [3]float64{0, 0, 1}, BallValue(n))
+}
+
 func TestNormal_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 160, 160)
@@ -91,11 +180,18 @@ func TestNormal_Draw(t *testing.T) {
 }
 
 func TestBallValue(t *testing.T) {
-	var got [3]float64
+	var (
+		got   [3]float64
+		calls []string
+	)
 
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
-		Size:     new(5.0),
-		OnChange: func(v [3]float64) { got = v },
+		Size: new(5.0),
+		OnChange: func(v [3]float64) {
+			got = v
+
+			calls = append(calls, "change")
+		},
 	})
 	require.Equal(t, "normal", ball.Type())
 	require.Equal(t, "Direction", ball.Label)
@@ -109,10 +205,24 @@ func TestBallValue(t *testing.T) {
 	require.InDelta(t, 0, v[2], 1e-6)
 	require.InDelta(t, -1, ball.Color[1], 1e-6, "the normal class keeps signed components")
 
+	SetNormalBallValue(ball, [3]float64{-1, 0, 0})
+	require.Equal(t, []string{"change"}, calls)
+
 	root := column.New(column.Opt{}, ball)
 	ctx := coretest.Bind(root)
 
+	defer ctx.Free()
+
+	ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &ball.Base {
+			calls = append(calls, "tap")
+		}
+	}
+
 	SetNormalBallValue(ball, [3]float64{1, 2, 2})
+	SetNormalBallValue(ball, [3]float64{2, 4, 4})
+	require.Equal(t, []string{"change", "tap", "change"}, calls)
+	require.False(t, ctx.History.Undo())
 	require.InDelta(t, 1.0/3, got[0], 1e-6)
 	require.InDelta(t, 2.0/3, got[1], 1e-6)
 	require.InDelta(t, 2.0/3, got[2], 1e-6)

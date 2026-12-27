@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -111,4 +112,37 @@ func TestDrawBackground(t *testing.T) {
 	require.Equal(t, uint32(0x000A141E), coretest.Pixel(r, 30, 20))
 	// and nothing paints outside the rect
 	require.Zero(t, coretest.Pixel(r, 5, 5))
+}
+
+func TestNew(t *testing.T) {
+	t.Run("ButtonClick", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		ctx := coretest.Bind(root)
+
+		defer ctx.Free()
+
+		clicks := 0
+		btn := New("Run", Opt{Icon: icons.Play(), OnClick: func() { clicks++ }})
+		root.Add(btn)
+		require.Equal(t, "button", btn.Type())
+		require.Equal(t, "Run", btn.DisplayText())
+		require.Equal(t, icons.Play(), btn.Icon)
+
+		rasm.Click(btn)
+		require.Equal(t, 1, clicks)
+
+		rasm.NodeKey(btn, &input.Event{Keysym: "Return"})
+		require.Equal(t, 2, clicks)
+
+		off := New("Off", Opt{Disabled: true, OnClick: func() { clicks++ }})
+		root.Add(off)
+		rasm.Click(off)
+		rasm.NodeKey(off, &input.Event{Keysym: "Return"})
+		require.Equal(t, 2, clicks)
+
+		ib := New("", Opt{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
+		require.False(t, ib.Emboss)
+		rasm.Click(ib)
+		require.Equal(t, 3, clicks)
+	})
 }

@@ -4,6 +4,7 @@
 package table
 
 import (
+	"cmp"
 	"image"
 	"slices"
 	"strings"
@@ -21,6 +22,7 @@ type Table[T any] struct {
 	list.List
 	columns               []Column[T]
 	data                  []T
+	dataID                *byte
 	order                 []int
 	filter                func(T) bool
 	selected, sortBy      int
@@ -78,6 +80,7 @@ func (w *Table[T]) SetData(data []T) {
 	w.Stale()
 
 	w.data = data
+	w.dataID = new(byte)
 	w.selected = -1
 	w.refresh()
 }
@@ -253,25 +256,55 @@ func (w *Table[T]) refresh() {
 		}
 	}
 
-	if w.sortBy >= 0 {
-		col := w.columns[w.sortBy]
-		slices.SortStableFunc(w.order, func(a, b int) int {
-			if w.descending {
-				a, b = b, a
-			}
-
-			if col.Compare != nil {
-				return col.Compare(w.data[a], w.data[b])
-			}
-
-			return strings.Compare(col.Text(w.data[a]), col.Text(w.data[b]))
-		})
+	if w.sortBy >= 0 && len(w.order) > 1 {
+		w.sortRows(w.columns[w.sortBy])
 	}
 
 	w.Select(selected)
 
 	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
+}
+
+func (w *Table[T]) sortRows(col Column[T]) {
+	if col.Compare != nil {
+		slices.SortStableFunc(w.order, func(a, b int) int {
+			if w.descending {
+				a, b = b, a
+			}
+
+			return col.Compare(w.data[a], w.data[b])
+		})
+
+		return
+	}
+
+	type key struct {
+		text   string
+		source int
+	}
+
+	keys := make([]key, len(w.order))
+	for i, source := range w.order {
+		keys[i] = key{col.Text(w.data[source]), source}
+	}
+
+	slices.SortFunc(keys, func(a, b key) int {
+		order := strings.Compare(a.text, b.text)
+		if order == 0 {
+			return cmp.Compare(a.source, b.source)
+		}
+
+		if w.descending {
+			return -order
+		}
+
+		return order
+	})
+
+	for i, k := range keys {
+		w.order[i] = k.source
+	}
 }
 
 func (w *Table[T]) headerAt(x int) (col, divider int) {
@@ -351,6 +384,10 @@ func (w *Table[T]) SetValueSilent(row int) {
 // ClearSelection deselects the active row.
 func (w *Table[T]) ClearSelection() {
 	w.Select(-1)
+}
+
+func (m model[T]) RowID(row int) a11y.ID {
+	return a11y.ItemID(m.table.dataID, m.table.order[row])
 }
 
 func (m model[T]) Text(row int) string {

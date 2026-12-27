@@ -22,6 +22,40 @@ func labelNode(s string) *rasm.Base {
 	return text.New(s, text.Opt{}).BaseWidget()
 }
 
+func TestStrip_Select(t *testing.T) {
+	var calls []string
+
+	n := New([]Tab{{Title: "One"}, {Title: "Two"}}, Opt{
+		OnChange: func(i int) {
+			require.Equal(t, 1, i)
+
+			calls = append(calls, "change")
+		},
+	})
+	root := column.New(column.Opt{}, n)
+	s := coretest.New(root, 320, 160)
+
+	defer s.Close()
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			require.InDelta(t, 1, c.A, 0)
+			require.Same(t, n.Pages()[1], n.CurrentPage())
+
+			calls = append(calls, "tap")
+		}
+	}
+
+	n.Select(1)
+	n.Select(1)
+	n.SetCurrent(0)
+	require.Equal(t, []string{"tap", "change"}, calls)
+
+	x, w := tabGeom(rasm.RendererOf(n), n, 1)
+	s.Click(x+w/2, n.Y+tabH(n)/2, 0)
+	require.Equal(t, []string{"tap", "change", "tap", "change"}, calls)
+}
+
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
@@ -739,6 +773,36 @@ func TestTabGeom(t *testing.T) {
 }
 
 func TestTabs_Press(t *testing.T) {
+	t.Run("SelectSecondPage", func(t *testing.T) {
+		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+		pageA.Add(text.New("A", text.Opt{}))
+		pageB.Add(text.New("B", text.Opt{}))
+
+		changed := -1
+		tabsWidget := New([]Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+			Opt{Current: 0, OnChange: func(i int) { changed = i }})
+
+		require.Equal(t, "tabs", tabsWidget.Type())
+		require.Equal(t, []string{"One", "Two"}, tabsWidget.Titles())
+		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
+		require.Equal(t, 0, tabsWidget.Current)
+
+		root := column.New(column.Opt{}, tabsWidget)
+		s := coretest.New(root, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+
+		x, width := tabGeom(s.Ctx.RD, tabsWidget, 1)
+		s.Click(x+width/2, tabsWidget.Y+3, 0)
+		require.Equal(t, 1, changed)
+		require.Equal(t, 1, tabsWidget.Current)
+
+		tabsWidget.SetCurrent(0)
+		require.Equal(t, 0, tabsWidget.Current)
+	})
+
 	t.Run("page from displayed position and interrupt with wheel", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 190)
