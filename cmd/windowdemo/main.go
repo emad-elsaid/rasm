@@ -86,8 +86,8 @@ func printScene(win rasm.HostWindow, scene demoscene.Scene) {
 	fmt.Printf("raster=%dx%d bg=%08x progress=%08x\n", win.Raster().Width(), win.Raster().Height(),
 		px[10*win.Raster().Width()+10], px[196*win.Raster().Width()+200])
 
-	w, h := win.GetSize()
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), w, h, win.Frames())
+	w, h := win.Size()
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), w, h, win.Frames())
 	fmt.Printf(
 		"panel1=%d,%d,%d,%d progress=%d,%d,%d,%d button=%d,%d,%d,%d\n",
 		scene.Panel.X, scene.Panel.Y, scene.Panel.W, scene.Panel.H,

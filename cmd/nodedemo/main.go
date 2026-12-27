@@ -116,9 +116,9 @@ func main() {
 		log.Print(err)
 	}
 
-	W, H := win.GetSize()
+	W, H := win.Size()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
+		demoutil.Handle(win), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	r := win.Raster()
 

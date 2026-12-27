@@ -270,7 +270,7 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 		log.Print(err)
 	}
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)

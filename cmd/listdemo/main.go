@@ -98,7 +98,7 @@ func run(timeout time.Duration, dump string) int {
 }
 
 func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.List, grid *gridview.Gridview) {
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
 		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
 		grid.X, grid.Y, grid.W, grid.H)

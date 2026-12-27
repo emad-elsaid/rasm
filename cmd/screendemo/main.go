@@ -206,7 +206,7 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 
 	left0, right0 := rectOf(s.left), rectOf(s.right)
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("areas left=%v right=%v\n", left0, right0)
 	fmt.Printf("headers left=%v right=%v\n", rectOf(s.hdrL), rectOf(s.hdrR))
 	fmt.Printf("sidebar=%v mainL=%v mainR=%v footer=%v\n", rectOf(s.sidebar),

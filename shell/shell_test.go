@@ -11,6 +11,33 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type progressHost struct {
+	rasm.NoHost
+	state int
+	value float32
+}
+
+func (h *progressHost) SetProgress(state int, value float32) bool {
+	h.state, h.value = state, value
+
+	return state != ProgressError
+}
+
+func TestWindowSetProgress(t *testing.T) {
+	require.False(t, WindowSetProgress(nil, ProgressNormal, 1))
+	require.False(t, WindowSetProgress(rasm.NoHost{}, ProgressNormal, 1))
+
+	h := &progressHost{}
+	require.True(t, WindowSetProgress(h, ProgressNormal, 2))
+	require.Equal(t, ProgressNormal, h.state)
+	require.InDelta(t, 1, h.value, 0)
+	require.False(t, WindowSetProgress(h, ProgressError+1, 0))
+	require.Equal(t, ProgressNormal, h.state)
+	require.False(t, WindowSetProgress(h, ProgressError, -1))
+	require.Equal(t, ProgressError, h.state)
+	require.Zero(t, h.value)
+}
+
 func TestSession_AppID(t *testing.T) {
 	var s, other Session
 

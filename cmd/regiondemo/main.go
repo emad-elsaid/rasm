@@ -288,7 +288,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	}
 	ok := true
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("sidebar=%d,%d,%d,%d frame=%d,%d,%d,%d canvas=%d,%d,%d,%d\n",
 		s.sidebar.X, s.sidebar.Y, s.sidebar.W, s.sidebar.H,
 		s.frame.X, s.frame.Y, s.frame.W, s.frame.H,

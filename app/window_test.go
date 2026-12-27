@@ -6,17 +6,25 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
 func TestWindow_Bind(t *testing.T) {
+	var empty *app.Window
+
+	empty.Bind("x", func() {})()
+
 	a := app.New()
 	defer a.Close()
 
 	w := a.NewWindow("shortcuts", rasm.Init(&column.Column{}))
+
+	w.Bind("ctrl+k", nil)()
 
 	var (
 		calls  []string
@@ -31,16 +39,40 @@ func TestWindow_Bind(t *testing.T) {
 
 	removeNext := w.Bind("ctrl+k", func() { calls = append(calls, "second") })
 
-	require.Equal(t, 1, w.Key("", "k", 0, input.Ctrl))
+	require.Equal(t, 1, w.Ctx.Key("", "k", input.Ctrl))
 	require.Equal(t, []string{"first"}, calls)
 	unbind()
-	require.Equal(t, 1, w.Key("", "k", 0, input.Ctrl))
+	require.Equal(t, 1, w.Ctx.Key("", "k", input.Ctrl))
 	require.Equal(t, []string{"first", "second"}, calls)
 	removeNext()
-	require.Zero(t, w.Key("", "k", 0, input.Ctrl))
+	require.Zero(t, w.Ctx.Key("", "k", input.Ctrl))
+}
+
+func TestWindow_RenderRaster(t *testing.T) {
+	a := app.New()
+	defer a.Close()
+
+	w := a.NewWindow("headless", &column.Column{})
+
+	var frame *gpu.Raster
+
+	w.Ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) {
+		frame = w.Raster
+		w.Close()
+	}
+
+	got := w.RenderRaster(100, 80, true)
+	require.Nil(t, w.Ctx)
+	require.Nil(t, w.Raster)
+	require.NotNil(t, frame)
+	require.Same(t, frame, got)
 }
 
 func TestWindow_App(t *testing.T) {
+	var empty *app.Window
+
+	require.Nil(t, empty.App())
+
 	type widgetCache int
 
 	a := app.New()

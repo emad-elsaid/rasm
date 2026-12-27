@@ -508,8 +508,8 @@ through its private Sway socket. These synthetic routing tests pass headless:
 - **Timers**: `Host.After` uses `setTimeout`. `CanSchedule` returns true.
 
 The browser lacks pointer warping, an input method editor overlay, a native
-window ID, and taskbar progress. `Warp` records nothing, `Handle` returns
-0, and `SetProgress` returns false. `WM` and `WMGet` cover canvas opacity,
+window ID, and taskbar progress. `Warp` records nothing, and
+`shell.WindowSetProgress` returns false. `WM` and `WMGet` cover canvas opacity,
 visibility, focus, screen size, and scale.
 
 The browser host tries WebGL first, then software `ImageData`. `RASM_GPU=webgl`
@@ -557,7 +557,6 @@ type HostWindow interface {
 	Surface
 
 	Show()
-	Close()
 	Free()
 	IsOpen() bool
 	Run() error
@@ -566,25 +565,23 @@ type HostWindow interface {
 	Running() bool
 	Quit()
 
-	GetSize() (w, h int)
-	SetSize(width, height int)
-	SetTitle(title string)
-
 	Raster() *gpu.Raster
 	Renderer() *Renderer
 	RenderNow() error
 	RequestFrame(vsync bool)
 
 	SetCallbacks(cb WindowCallbacks)
-	Handle() uint32
 	Frames() int
 	RendererName() string
-
-	WM(key string, a, b float64)
-	WMGet(key string) (a, b float64, ok bool)
-	SetProgress(state int, value float32) bool
 }
 ```
+
+Use `Size`, `Resize`, and `Close` from `Surface`. Check `controls, ok := win.(rasm.WindowControls)`
+before calling `SetTitle`, `WM`, or `WMGet`. Android manages its own title and placement.
+
+Desktop hosts expose `Handle() uint32` for diagnostics and `SetProgress(int, float32) bool`
+for taskbar progress. `shell.WindowSetProgress` returns false if the host lacks
+`SetProgress` or rejects the update.
 
 `rasm.Surface` is the smaller target contract:
 

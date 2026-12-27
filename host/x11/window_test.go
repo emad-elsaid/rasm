@@ -662,7 +662,7 @@ func TestWindow_IsOpen(t *testing.T) {
 	require.NotNil(t, win)
 	require.False(t, win.IsOpen())
 
-	w, h := win.GetSize()
+	w, h := win.Size()
 	require.Zero(t, w)
 	require.Zero(t, h)
 }
