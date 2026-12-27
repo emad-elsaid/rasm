@@ -94,11 +94,11 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 	}
 
 	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: titleColor.Bytes(), Bold: true})
-	padding, spacing := 8, 6
+	description := rasm.Init(&text.Text{Text: item.description, HasColorText: true, ColorText: list.muted.Bytes()})
 
 	return rasm.Init(&box.Box{
-		Padding: padding,
-		Spacing: spacing,
+		Padding: 8,
+		Spacing: 6,
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}},
@@ -118,20 +118,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 							list.updateStatus()
 						},
 					}),
-					rasm.Init(
-						&column.Column{
-							Content: []rasm.Widget{
-								title,
-								rasm.Init(
-									&text.Text{
-										Text:         item.description,
-										HasColorText: true,
-										ColorText:    list.muted.Bytes(),
-									},
-								),
-							},
-						},
-					),
+					rasm.Init(&column.Column{Content: []rasm.Widget{title, description}}),
 					button.New("", button.Opt{
 						Icon: icons.TriaUp(), Flat: true,
 						Tooltip: tooltip.Text("Move task up"),

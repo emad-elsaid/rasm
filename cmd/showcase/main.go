@@ -1038,7 +1038,6 @@ func (d *demo) numberInputs() rasm.Widget {
 			rasm.Init(&slider.Slider{Label: "Range", Vmin: -1.0, HasMin: true, Vmax: 1.0, HasMax: true, Step: 0.05}),
 		),
 	)
-
 }
 
 func (d *demo) vectorInputs() rasm.Widget {
@@ -1062,7 +1061,6 @@ func (d *demo) vectorInputs() rasm.Widget {
 			Precision: 2,
 		}),
 	)
-
 }
 
 func (d *demo) textInputs() rasm.Widget {
@@ -1225,7 +1223,6 @@ func (d *demo) colorInputs() rasm.Widget {
 			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "preview →", Muted: true}), preview},
 		}),
 	)
-
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
@@ -1686,22 +1683,6 @@ func (d *demo) layoutPage() rasm.Widget {
 		splitWidget,
 	)
 
-	rows := rasm.Init(&column.Column{Spacing: 2})
-	for i := range 24 {
-		rows.Add(
-			rasm.Init(
-				&text.Text{Text: fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1), Muted: true},
-			),
-		)
-	}
-
-	scrollWidget := rasm.Init(&scroll.Scroll{Content: rows, Height: 120})
-	scrollPanel := section("Scroll view", "A fixed viewport over taller content; wheel over it.",
-		scrollWidget,
-	)
-
-	tabsPanel := d.nestedTabs()
-
 	open := rasm.Init(&panel.Panel{
 		Title: "Open panel",
 		Content: []rasm.Widget{
@@ -1723,7 +1704,19 @@ func (d *demo) layoutPage() rasm.Widget {
 	)
 
 	return page("Containers decide the geometry: grids, weights, splits, scroll viewports and panels.",
-		layout, weights, splitPanel, scrollPanel, tabsPanel, panels)
+		layout, weights, splitPanel, scrollSection(), d.nestedTabs(), panels)
+}
+
+func scrollSection() rasm.Widget {
+	rows := rasm.Init(&column.Column{Spacing: 2})
+
+	for i := range 24 {
+		label := fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1)
+		rows.Add(rasm.Init(&text.Text{Text: label, Muted: true}))
+	}
+
+	return section("Scroll view", "A fixed viewport over taller content; wheel over it.",
+		rasm.Init(&scroll.Scroll{Content: rows, Height: 120}))
 }
 
 func (d *demo) nestedTabs() rasm.Widget {

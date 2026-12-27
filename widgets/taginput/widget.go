@@ -115,6 +115,21 @@ func (w *TagInput) AddTag(tag string) bool {
 	return true
 }
 
+// RemoveTag removes an exact match and reports whether the set changed.
+func (w *TagInput) RemoveTag(tag string) bool {
+	i := slices.Index(w.tags, tag)
+	if i < 0 {
+		return false
+	}
+
+	w.Kids[i].Free()
+
+	w.tags = slices.Delete(w.tags, i, i+1)
+	w.changed()
+
+	return true
+}
+
 func (w *TagInput) insertTag(tag string) bool {
 	tag = strings.TrimSpace(tag)
 	if tag == "" || slices.Contains(w.tags, tag) {
@@ -132,21 +147,6 @@ func (w *TagInput) insertTag(tag string) bool {
 	w.AddAt(chip, len(w.tags))
 
 	w.tags = append(w.tags, tag)
-
-	return true
-}
-
-// RemoveTag removes an exact match and reports whether the set changed.
-func (w *TagInput) RemoveTag(tag string) bool {
-	i := slices.Index(w.tags, tag)
-	if i < 0 {
-		return false
-	}
-
-	w.Kids[i].Free()
-
-	w.tags = slices.Delete(w.tags, i, i+1)
-	w.changed()
 
 	return true
 }

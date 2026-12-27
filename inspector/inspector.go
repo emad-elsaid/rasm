@@ -766,8 +766,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 							toolButton(icons.X(), "Deselect", func() { i.selectNode(nil) }),
 						},
 					}),
-					i.trail,
-					i.description,
+					i.trail, i.description,
 				},
 			}),
 			rasm.Init(&panel.Panel{Title: "Layout", Content: []rasm.Widget{i.geometry, i.natural, i.clip}}),
@@ -799,15 +798,16 @@ func (i *Inspector) propertyPane() rasm.Widget {
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					rasm.Init(&text.Text{Text: "Properties", Bold: true, Icon: icons.Properties()}),
-					button.New(
-						"Inspect focus",
-						button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
-					),
+					i.inspectFocusButton(),
 				},
 			}),
 			rasm.Init(&scroll.Scroll{Content: content, HeightUnits: 5.0}),
 		},
 	})
+}
+
+func (i *Inspector) inspectFocusButton() rasm.Widget {
+	return button.New("Inspect focus", button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }})
 }
 
 func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, float64)) *number.Number {
@@ -1342,13 +1342,13 @@ func (i *Inspector) eventRows() {
 			i.reveal(e.shown[index].node.Value())
 		}
 	}})
-
 }
 
 func (i *Inspector) eventsPage() rasm.Widget {
 	i.eventRows()
 
 	e := &i.events
+
 	e.info = rasm.Init(&text.Text{Muted: true})
 
 	filter := rasm.Init(&textfield.TextField{

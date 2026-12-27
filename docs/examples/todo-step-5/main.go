@@ -23,11 +23,6 @@ import (
 
 func main() {
 	// #region todo-step-5
-	type todoTask struct {
-		title       string
-		description string
-	}
-
 	draftTitle, draftDescription := "", ""
 	tasks := rasm.Init(&column.Column{})
 	titleInput := rasm.Init(&textfield.TextField{
@@ -39,17 +34,13 @@ func main() {
 		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
 	)
 	addTask := func(title, description string) {
-		item := &todoTask{title: title, description: description}
-		tasks.Add(rasm.Init(&box.Box{
+		card := rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&column.Column{
-					Content: []rasm.Widget{
-						rasm.Init(&text.Text{Text: item.title, Bold: true}),
-						rasm.Init(&text.Text{Text: item.description}),
-					},
-				}),
+				rasm.Init(&text.Text{Text: title, Bold: true}),
+				rasm.Init(&text.Text{Text: description}),
 			},
-		}))
+		})
+		tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{card}}))
 	}
 	a := app.New()
 	root := rasm.Init(&column.Column{

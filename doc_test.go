@@ -916,6 +916,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	picker := func() *colorpicker.ColorPicker {
 		return colorpicker.New(rasm.Init(&swatch.Swatch{Label: "Color", Color: color}))
 	}
+
 	return []rasm.Widget{
 		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
 		rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{content()}}),

@@ -726,9 +726,11 @@ func TestNumber_Init(t *testing.T) {
 
 		n.Precision = 0
 		require.Equal(t, "1.250", n.Display())
+
 		n.Value = .25
 		n.Precision = NoDecimals
 		require.Equal(t, "0", n.Display())
+
 		n.Suffix = " m"
 		require.Equal(t, "0 m", n.Display())
 	})
