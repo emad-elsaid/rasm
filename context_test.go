@@ -533,7 +533,39 @@ func TestContext_EndEdit(t *testing.T) {
 	require.Nil(t, n.Edit)
 }
 
+type closingFrame struct{ Base }
+
+func (n *closingFrame) Frame() {
+	n.Ctx().Free()
+}
+
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("close during submission", func(t *testing.T) {
+		ctx := NewContext(nil)
+		r := gpu.NewRaster(32, 24)
+		r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error {
+			ctx.Free()
+
+			return nil
+		}})
+
+		_, err := ctx.Render(r, 32, 24, true)
+		require.NoError(t, err)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Nil(t, ctx.RD.lastFrame)
+	})
+
+	t.Run("close from frame callback", func(t *testing.T) {
+		root := InitBase(&closingFrame{})
+		ctx := NewContext(root)
+		regions, err := ctx.Render(gpu.NewRaster(32, 24), 32, 24, true)
+		require.NoError(t, err)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, ctx.RD.lastFrame)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, regions)
+	})
+
 	t.Run("ThemeStableWithinFrame", func(t *testing.T) {
 		ctx := NewContext(nil)
 

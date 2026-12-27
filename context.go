@@ -1418,7 +1418,9 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
 		return 0, err
 	}
 
-	ctx.RD.lastFrame = r
+	if !ctx.closed {
+		ctx.RD.lastFrame = r
+	}
 
 	return regions, nil
 }
@@ -2414,11 +2416,15 @@ func (ctx *Context) setHover(n *Base) {
 			handler.Leave()
 		}
 
+		if ctx.closed {
+			return
+		}
+
 		old.Invalidate()
 		rawEvent(old, EvLeave, 0, nil, 1)
 	}
 
-	if n != nil {
+	if !ctx.closed && n != nil {
 		n.Invalidate()
 		rawEvent(n, EvEnter, 0, nil, 1)
 	}
@@ -2619,6 +2625,10 @@ func (ctx *Context) hoverMotion(x, y, mods int) int {
 		e := ctx.makeEvent(under, x, y, mods)
 		if mover, ok := under.Widget.(Mover); ok && mover.PointerMove(&e) != 0 {
 			changed = 1
+		}
+
+		if ctx.closed {
+			return 1
 		}
 
 		nodeEvent(under, EvMotion, mods, &e)
@@ -3253,16 +3263,21 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 	return ctx.HitAt(x, y)
 }
 
+func (ctx *Context) wheelRoute(x, y int) (start, target *Base) {
+	if ctx.Grab.Has(CapPointerGrab) {
+		return ctx.Grab, ctx.Grab
+	}
+
+	target = ctx.wheelTarget(x, y)
+
+	return wheelStart(target, x, y), target
+}
+
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
 	ctx.DismissHover()
 
-	target := ctx.wheelTarget(x, y)
-	start := wheelStart(target, x, y)
-
-	if ctx.Grab.Has(CapPointerGrab) {
-		start, target = ctx.Grab, ctx.Grab
-	}
+	start, target := ctx.wheelRoute(x, y)
 
 	var handled int
 
@@ -3280,7 +3295,7 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		e.Delta = delta
 
 		if n.Has(CapPreciseWheel) {
-			if offerPrecise(n, target, e, dx, dy, pixels) {
+			if offerPrecise(n, target, e, dx, dy, pixels) || ctx.closed {
 				return 1
 			}
 
@@ -3291,6 +3306,10 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 			dy, delta, handled = 0, 0, 1
 		}
 
+		if ctx.closed {
+			return 1
+		}
+
 		e.Mods |= input.Shift
 
 		e.Delta = -signf(dx)
@@ -3299,7 +3318,7 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 			dx, handled = 0, 1
 		}
 
-		if dx == 0 && dy == 0 {
+		if ctx.closed || dx == 0 && dy == 0 {
 			return handled
 		}
 	}
@@ -3440,11 +3459,15 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 
 	ctx.runFrameCallbacks()
 
+	if ctx.closed {
+		return 0, nil
+	}
+
 	if ctx.LayoutDirty {
 		ctx.Layout()
 	}
 
-	if !ctx.FullDirty && len(ctx.Dirty) == 0 {
+	if ctx.closed || !ctx.FullDirty && len(ctx.Dirty) == 0 {
 		return 0, nil
 	}
 
@@ -3507,7 +3530,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		hooks.Publish(ctx, "")
 	}
 
-	if !imageNextDue(ctx).IsZero() { // an animated image owns a timer
+	if !ctx.closed && !imageNextDue(ctx).IsZero() { // an animated image owns a timer
 		ctx.armTimer()
 	}
 

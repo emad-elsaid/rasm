@@ -246,7 +246,76 @@ type hoverFixture struct{ freeFixture }
 
 func (*hoverFixture) PlaceHover(*Renderer) {}
 
+type remountProbe struct {
+	Base
+	move, leave func()
+}
+
+func (n *remountProbe) PointerMove(*input.Event) int {
+	if n.move != nil {
+		n.move()
+	}
+
+	return 0
+}
+
+func (n *remountProbe) Leave() int {
+	if n.leave != nil {
+		n.leave()
+	}
+
+	return 0
+}
+
 func TestContext_Motion(t *testing.T) {
+	for _, closer := range []string{"move", "leave", "raw leave"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			probe := &remountProbe{}
+			old := InitBase(probe)
+			next := InitBase(&Base{})
+			root := newTestStack(old, next)
+			ctx := NewContext(root)
+			t.Cleanup(ctx.Free)
+			ctx.Configure(100, 40)
+			old.SetEvents(true)
+			next.SetEvents(true)
+
+			old.W, old.H = 40, 40
+			next.X, next.W, next.H = 50, 40, 40
+
+			ctx.Motion(10, 10, 0)
+			require.Same(t, old, ctx.Hover)
+
+			var stale []Event
+
+			remount := func() {
+				ctx.Free()
+
+				fresh := NewContext(root)
+				t.Cleanup(fresh.Free)
+
+				fresh.Tap = func(e Event) { stale = append(stale, e) }
+			}
+
+			switch closer {
+			case "move":
+				probe.move = remount
+
+				ctx.Motion(15, 10, 0)
+			case "leave":
+				probe.leave = remount
+
+				ctx.Motion(60, 10, 0)
+			case "raw leave":
+				On(old, Handlers{Leave: func(Widget, int) { remount() }})
+				ctx.Motion(60, 10, 0)
+			}
+
+			require.NotSame(t, ctx, old.Ctx())
+			require.Empty(t, stale)
+		})
+	}
+
 	t.Run("enter remount stops motion", func(t *testing.T) {
 		ctx, n := pointerRig(t)
 		root := ctx.Root
@@ -475,6 +544,41 @@ func TestContext_CancelPress(t *testing.T) {
 }
 
 func TestContext_Wheel(t *testing.T) {
+	for _, closer := range []string{"raw", "step", "precise"} {
+		t.Run("close from "+closer, func(t *testing.T) {
+			ctx, parent := pointerRig(t)
+			calls := 0
+			child := InitBase(&wheelTestClass{handle: func(*input.Event) int {
+				calls++
+
+				ctx.Free()
+
+				return 0
+			}})
+
+			child.Meta.Flags = ClsInteractive
+			child.W, child.H = 40, 40
+			parent.Add(child)
+
+			want := 1
+
+			switch closer {
+			case "raw":
+				want = 0
+
+				child.SetEvents(true)
+				On(child, Handlers{Wheel: func(Widget, float64, int) { ctx.Free() }})
+			case "precise":
+				child.Meta.Caps = CapPreciseWheel
+			}
+
+			ctx.Scroll(20, 20, 1, 1, 0)
+			require.Nil(t, child.Ctx())
+			require.Equal(t, want, calls)
+			require.Empty(t, parent.wheels)
+		})
+	}
+
 	t.Run("PreciseWheelBubblesInNotches", func(t *testing.T) {
 		var events []input.Event
 
