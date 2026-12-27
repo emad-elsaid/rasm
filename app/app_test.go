@@ -1072,8 +1072,8 @@ func TestWindow_Render(t *testing.T) {
 		require.Nil(t, w.RenderRaster(10, 10, true))
 	})
 
-	btn := column.New(column.Opt{}).BaseWidget()
-	a := app.New().NewWindow("headless", btn)
+	root := column.New(column.Opt{}).BaseWidget()
+	a := app.New().NewWindow("headless", root)
 
 	defer a.Close()
 
@@ -1087,4 +1087,23 @@ func TestWindow_Render(t *testing.T) {
 	require.Equal(t, 420, r.Width())
 	require.Same(t, r, a.RenderRaster(0, 0, false), "same size keeps the raster")
 	require.NotSame(t, r, a.RenderRaster(50, 60, false))
+
+	root.SetEvents(true)
+
+	var observed rasm.Event
+
+	root.On = func(e rasm.Event) { observed = e }
+
+	a.Ctx.Motion(5, 5, 0)
+	require.Same(t, root, a.Ctx.Hover)
+	a.Ctx.Wheel(5, 5, 1, 0)
+
+	wheel, ok := observed.(rasm.WheelEvent)
+	require.True(t, ok)
+	require.InDelta(t, 1, wheel.Delta, 0)
+
+	a.Ctx.Magnify(5, 5, 0.5, 0)
+	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureMagnify, Amount: 0.5, X: 5, Y: 5}, observed)
+	a.Ctx.Rotate(5, 5, 15, 0)
+	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureRotate, Amount: 15, X: 5, Y: 5}, observed)
 }
