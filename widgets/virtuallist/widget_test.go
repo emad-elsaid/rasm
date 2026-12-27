@@ -4,6 +4,7 @@ package virtuallist
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -114,6 +115,38 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		bound bool
+	}{
+		{"wrapped column standalone", false},
+		{"wrapped column in a context", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			built := 0
+			content := strings.Repeat("wrapped text ", 30)
+			v := New(100, func(int) rasm.Widget {
+				built++
+
+				return column.New(column.Opt{}, text.New(content, text.Opt{Wrap: true}))
+			}, Opt{Height: 100})
+
+			if tc.bound {
+				s := coretest.New(v, 200, 100)
+
+				defer s.Close()
+
+				s.Frame()
+			} else {
+				rasm.Arrange(v, 0, 0, 200, 100, rasm.NewRenderer())
+			}
+
+			require.Equal(t, 1, built)
+			require.Equal(t, 1, v.ChildCount())
+			require.Greater(t, v.Child(0).BaseWidget().H, v.H)
+		})
+	}
+
 	for _, tc := range []struct {
 		name     string
 		estimate int

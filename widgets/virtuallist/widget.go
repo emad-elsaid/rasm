@@ -449,13 +449,7 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
 	if h := v.heights.rows[v.heights.origin+index]; h == 0 {
-		if row.ParentWidget() == nil {
-			// Supply the measurement width without consuming configure events before mount.
-			row.LayoutRect = rasm.R(v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, 0)
-			row.W = row.LayoutRect.Snap().Dx()
-		} else {
-			rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
-		}
+		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
 	} else if row.ParentWidget() == nil {
