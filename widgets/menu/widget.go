@@ -1499,6 +1499,7 @@ func (h *RecentSearches) LoadLimit(path string, budget int) error {
 
 func (h *RecentSearches) rank(indices []int, index []searchItem) {
 	h.mu.Lock()
+
 	if h.disabled || len(h.times) == 0 {
 		h.mu.Unlock()
 
@@ -2260,6 +2261,7 @@ func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
 
 		for _, i := range indices {
 			leaf := n.index[i].row
+
 			results = append(results, leaf.MenuItem)
 			sources = append(sources, leaf.source)
 		}
