@@ -1555,7 +1555,7 @@ func (w *Window) ownsInput() bool {
 // releaseInput drops state that belonged to the previous owner.
 func (w *Window) releaseInput() {
 	if w.ctx != nil {
-		w.ctx.KeyHeld = ""
+		w.ctx.CancelKeys()
 		w.ctx.CancelTouches()
 	}
 }

@@ -168,8 +168,8 @@ window.Ctx.Release(x, y, 0)
 require.True(t, clicked)
 ```
 
-`Press`, `Release` and `Motion` take `(x, y, mods)`. They default to the left
-button. Set `ctx.NextButton` before the call for another button. `ctx.Key(text,
+`Press`, `Release` and `Motion` take `(x, y, mods)`. For buttons other than the
+left button, call `ctx.Button(x, y, button, release, mods)`. `ctx.Key(text,
 keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
 
 ## Run all local suites

@@ -627,10 +627,7 @@ func (w *Textarea) Key(e *input.Event) int {
 
 	switch {
 	case input.KeysymIs(ks, "Escape"):
-		ctx.Focus = nil
-		t.anchor = -1
-
-		w.Invalidate()
+		ctx.EndEdit(false)
 
 		return 1
 	case ctrl && input.KeysymIs(ks, "a"):

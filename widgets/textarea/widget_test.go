@@ -802,6 +802,23 @@ func TestTextarea_Key(t *testing.T) {
 		})
 	}
 
+	t.Run("Escape clears touch selection and keeps edits", func(t *testing.T) {
+		area := New("", Opt{})
+		s := coretest.New(area, 320, 180)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(area)
+		s.Key("a", "a", 0)
+		s.Key("", "a", input.Ctrl)
+		require.True(t, area.HasSelection())
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Key("", "Escape", 0)
+		require.Nil(t, s.Ctx.Focus)
+		require.False(t, area.HasSelection())
+		require.Equal(t, "a", area.TextValue())
+	})
+
 	t.Run("Arrow crosses opposite direction newline", func(t *testing.T) {
 		n := textareaRig(t, 120, 160)
 		SetText(n, "abc\nسلام")

@@ -222,7 +222,6 @@ func TestContext_Press(t *testing.T) {
 		require.Equal(t, 1, ctx.ContextMenu(50, 60, 0))
 		require.Equal(t, editor, ctx.Grab)
 		require.Equal(t, 1, presses)
-		require.Zero(t, ctx.NextButton)
 		require.Equal(t, 3, ctx.pressButton)
 	})
 }
@@ -242,14 +241,14 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Press(20, 20, 0)
 		// below the threshold: no drag yet
 		ctx.Motion(21, 21, 0)
-		require.False(t, ctx.Dragging)
+		require.False(t, ctx.dragging)
 		require.Zero(t, w.motion)
 		// past the threshold: dragging begins and motion reaches the class
 		ctx.Motion(40, 20, 0)
-		require.True(t, ctx.Dragging)
+		require.True(t, ctx.dragging)
 		require.Equal(t, 1, w.motion)
 		ctx.Release(40, 20, 0)
-		require.False(t, ctx.Dragging)
+		require.False(t, ctx.dragging)
 		require.Equal(t, 1, w.release)
 	})
 
@@ -293,7 +292,7 @@ func TestContext_Key(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Press(20, 20, 0)
 		ctx.Motion(60, 20, 0) // drag
-		require.True(t, ctx.Dragging)
+		require.True(t, ctx.dragging)
 		require.Equal(t, 1, ctx.Key("", "Escape", 0))
 		require.True(t, w.cancelled)
 	})
@@ -784,12 +783,12 @@ func TestContext_ExtraButton(t *testing.T) {
 	require.Same(t, &n.Base, ctx.Focus)
 
 	// every motion, no drag threshold
-	require.False(t, ctx.Dragging)
+	require.False(t, ctx.dragging)
 	require.Equal(t, 1, ctx.Motion(x+1, y+1, 0))
 
 	motion := n.moves
 	require.Len(t, motion, 1)
-	require.False(t, ctx.Dragging)
+	require.False(t, ctx.dragging)
 
 	// a host's pointer-left sentinel keeps the last position, no event
 	require.Equal(t, 0, ctx.Motion(-100000, -100000, 0))
@@ -874,10 +873,18 @@ func TestContext_KeyRelease(t *testing.T) {
 	require.Equal(t, input.Shift, keys[0].Mods)
 
 	require.Equal(t, 1, ctx.KeyRelease("a", input.Shift))
+	require.Empty(t, ctx.HeldKey())
 
 	ups := n.ups
 	require.Len(t, ups, 1)
 	require.Equal(t, "a", ups[0].Keysym)
+
+	ctx.Key("b", "b", 0)
+	ctx.KeyRelease("a", 0)
+	require.Equal(t, "b", ctx.HeldKey())
+	ctx.CancelKeys()
+	require.Empty(t, ctx.HeldKey())
+	require.Len(t, n.ups, 2)
 
 	require.Equal(t, 1, ctx.Scroll(x, y, 0.5, -1.5, 0))
 

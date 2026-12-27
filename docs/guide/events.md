@@ -130,8 +130,8 @@ ctx.Key("a", "a", 0)
 ctx.Wheel(x, y, -1, 0)
 ```
 
-`Press` and `Release` default to the left button. Set `ctx.NextButton` before
-the call for another button. See [Headless Testing](/guide/testing).
+`Press` and `Release` use the left button. For other buttons, call
+`ctx.Button(x, y, button, release, mods)`. See [Headless Testing](/guide/testing).
 
 ## Typed events
 
