@@ -396,32 +396,46 @@ func (p *movingParent) Detached(*rasm.Base) {
 }
 
 func TestNew(t *testing.T) {
-	t.Run("detach moves earlier page", func(t *testing.T) {
-		a, b := column.New(column.Opt{}), column.New(column.Opt{})
-		other := column.New(column.Opt{})
-		parent := &movingParent{move: func() { other.Add(a) }}
-		rasm.InitBase(parent)
-		parent.Add(b)
+	for _, tc := range []struct {
+		name    string
+		inspect bool
+	}{
+		{"detach moves earlier page", false},
+		{"inspect before moving earlier page", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := column.New(column.Opt{}), column.New(column.Opt{})
+			other := column.New(column.Opt{})
+			parent := &movingParent{move: func() {
+				if tc.inspect {
+					require.Len(t, rasm.As[*Sidetabs](a.Parent).Pages(), 1)
+				}
 
-		n := New([]SideTab{{Title: "A", Page: a}, {
-			Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
-		}}, Opt{})
-		require.Len(t, n.buttons, 1)
+				other.Add(a)
+			}}
+			rasm.InitBase(parent)
+			parent.Add(b)
 
-		selector := n.buttons[0]
-		s := coretest.New(n, 320, 160)
+			n := New([]SideTab{{Title: "A", Page: a}, {
+				Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
+			}}, Opt{})
+			require.Len(t, n.buttons, 1)
 
-		defer s.Close()
+			selector := n.buttons[0]
+			s := coretest.New(n, 320, 160)
 
-		s.Frame()
-		require.Same(t, b, n.Page())
-		require.Equal(t, []string{"B"}, n.Titles())
-		require.Equal(t, []string{"1"}, n.Groups)
-		require.Equal(t, []icons.Icon{icons.Modifier()}, n.ItemIcons)
-		require.Len(t, n.buttons, 1)
-		require.Same(t, selector, n.buttons[0])
-		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
-	})
+			defer s.Close()
+
+			s.Frame()
+			require.Same(t, b, n.Page())
+			require.Equal(t, []string{"B"}, n.Titles())
+			require.Equal(t, []string{"1"}, n.Groups)
+			require.Equal(t, []icons.Icon{icons.Modifier()}, n.ItemIcons)
+			require.Len(t, n.buttons, 1)
+			require.Same(t, selector, n.buttons[0])
+			require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+		})
+	}
 
 	t.Run("one selector per attached page", func(t *testing.T) {
 		page := column.New(column.Opt{})

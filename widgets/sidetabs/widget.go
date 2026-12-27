@@ -83,6 +83,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	w.SetItems(items)
 
+	w.pending = nil
 	w.buttonItems = make([]flex.Item, len(items))
 
 	for i, title := range items {
