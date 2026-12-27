@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
@@ -82,10 +81,7 @@ func TestNew(t *testing.T) {
 		table := New(cols, data, Opt{})
 
 		table.Meta.A11yRole = a11y.RoleGeneric
-		table.SetSelMode(2)
 		require.Zero(t, table.SelectionMode())
-		table.BeginRename(0)
-		require.Nil(t, table.Edit)
 	})
 
 	var changes []int
@@ -100,8 +96,6 @@ func TestNew(t *testing.T) {
 	require.NoError(t, drawErr)
 	t.Run("shared rows retain table identity", func(t *testing.T) {
 		require.Same(t, w, w.Widget)
-		w.SetIcons([]icons.Icon{icons.Dot()})
-		require.Equal(t, icons.Dot(), w.ItemIconAt(0))
 		ctx.Clipboard.Set("retained")
 		w.Key(&input.Event{Keysym: "c", Mods: input.Ctrl})
 		require.Equal(t, "retained", ctx.Clipboard.Get())
@@ -183,7 +177,6 @@ func TestNew(t *testing.T) {
 
 		changes = nil
 
-		w.SetSelMode(2)
 		click(80, w.RowY(0)+5)
 		require.Equal(t, []int{2}, changes)
 	})

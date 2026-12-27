@@ -230,8 +230,6 @@ For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
 items. Treat `Items` as read-only while mounted. Replacing dropdown choices
 closes the old menu. A list rename preserves the row ID.
 
-Custom list models can supply `RowID(row int) a11y.ID` to track rows across
-index changes. Otherwise, keep row indices stable until the next `List.Init`.
 For tables, keep source indices stable until you call `SetData`.
 Sorting and filtering preserve the IDs of visible records. Tabs follow
 pages, and tree rows follow nodes within the same tree.
