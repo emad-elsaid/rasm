@@ -43,11 +43,13 @@ type Menu struct {
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
 	filtered []rasm.MenuItem // search results (owned)
+	sources  []*rasm.MenuItem
 	title    string
 	current  string
 	query    string
 	history  *RecentSearches
 	palette  bool
+	choices  bool
 	fromRow  int // the parent menu's row that opened this submenu
 	unit     float32
 	offsets  []int
@@ -271,9 +273,14 @@ func menuPick(n *Menu, row int) {
 	}
 }
 
+type menuLeaf struct {
+	rasm.MenuItem
+	source *rasm.MenuItem
+}
+
 // menuFilterWalk appends leaves with their full path and inherited enabled state.
-func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool) []rasm.MenuItem {
-	for _, it := range items {
+func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEnabled bool) []menuLeaf {
+	for i, it := range items {
 		if menuSpecIsSep(&it) {
 			continue
 		}
@@ -293,7 +300,7 @@ func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool)
 		}
 
 		it.Sub = nil
-		dst = append(dst, it)
+		dst = append(dst, menuLeaf{it, &items[i]})
 	}
 
 	return dst
@@ -304,22 +311,25 @@ func menuFilter(n *Menu) {
 	n.scroll, n.wheelRem = 0, 0
 
 	n.filtered = nil
+	n.sources = nil
+
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
-		search := newStringSearch[int](n.history.recent(), heuristicLastGroup)
+		search := newStringSearch[*menuLeaf](n.history.recent(), heuristicLastGroup)
 		for i := range all {
-			search.Add(all[i].Text, i+1, 0)
+			search.Add(all[i].Text, &all[i], 0)
 		}
 
 		found := search.Query(n.query)
 
 		n.filtered = make([]rasm.MenuItem, 0, len(found))
-		for _, id := range found[:min(len(found), len(all))] {
-			i := id - 1
+		n.sources = make([]*rasm.MenuItem, 0, len(found))
 
-			n.filtered = append(n.filtered, all[i])
+		for _, leaf := range found {
+			n.filtered = append(n.filtered, leaf.MenuItem)
+			n.sources = append(n.sources, leaf.source)
 		}
 	}
 
@@ -777,7 +787,14 @@ func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 		return true // generic: not shown
 	}
 
+	source := it
+	if n.query != "" {
+		source = n.sources[i]
+	}
+
+	r.ID = a11y.ItemID(source, 0)
 	r.Role = a11y.RoleMenuItem
+
 	if it.Checked >= 0 {
 		r.Role = a11y.RoleMenuItemCheckbox
 	}
@@ -995,13 +1012,13 @@ type Choice struct {
 	rasm.ChangeHook
 	Label         string
 	IconOnly      bool
-	Items         []string
+	Items         []string // Read-only while mounted; replace choices with SetItems.
 	ItemIcons     []icons.Icon
 	Value, Defval float64
 	NoUndo        bool
 }
 
-// SetItems replaces the choices and silently clamps the selected index.
+// SetItems replaces the choices, silently clamps the selected index and dismisses the old choice menu.
 func (n *Choice) SetItems(items []string) {
 	owner := n.OwnerBase()
 
@@ -1010,6 +1027,33 @@ func (n *Choice) SetItems(items []string) {
 
 	owner.Relayout()
 	owner.Invalidate()
+
+	if i := ownedPopup(owner); i >= 0 {
+		stack := &owner.Ctx().Popups
+		if m := rasm.As[*Menu](stack.At(i)); m != nil && m.choices {
+			stack.CloseAfter(stack.At(i - 1))
+		}
+	}
+}
+
+// OpenChoices opens a menu whose indices refer to the current choices until SetItems replaces them.
+func (n *Choice) OpenChoices(opt Opt) {
+	owner := n.OwnerBase()
+	ctx := owner.Ctx()
+
+	if ctx == nil || len(n.Items) == 0 {
+		return
+	}
+
+	items := make([]rasm.MenuItem, len(n.Items))
+	for i, label := range n.Items {
+		items[i] = rasm.MenuItem{Text: label, Icon: n.ItemIcon(i), Checked: -1, Enabled: 1, Data: i}
+	}
+
+	popup := New(items, opt)
+
+	popup.choices = true
+	ctx.Popups.Open(popup, owner, nil)
 }
 
 // ItemText returns the label or an empty string outside the choice list.
@@ -1128,18 +1172,22 @@ func (n *Choice) SetIconOnly(on bool) {
 
 // OwnsPopup reports whether the node is the parent of an open popup.
 func OwnsPopup(n *rasm.Base) bool {
+	return ownedPopup(n) >= 0
+}
+
+func ownedPopup(n *rasm.Base) int {
 	ctx := n.Ctx()
 	if ctx == nil {
-		return false
+		return -1
 	}
 
 	for index := range ctx.Popups.Len() {
 		if ctx.Popups.Owner(index) == n {
-			return true
+			return index
 		}
 	}
 
-	return false
+	return -1
 }
 
 // Configure initializes the labels, selection and change callback.
@@ -1260,7 +1308,13 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		return
 	}
 
-	commands := menuFilterWalk(nil, Spec(items), "", true)
+	leaves := menuFilterWalk(nil, Spec(items), "", true)
+	commands := make([]rasm.MenuItem, len(leaves))
+
+	for i := range leaves {
+		commands[i] = leaves[i].MenuItem
+	}
+
 	m := New(commands, Opt{Title: "Type a command…", History: history})
 
 	m.palette = true

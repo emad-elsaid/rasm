@@ -998,6 +998,10 @@ func (m model) Count() int {
 	return len(w.data.rows)
 }
 
+func (m model) RowID(row int) a11y.ID {
+	return a11y.ItemID(m.Tree.data.rows[row], 0)
+}
+
 func (m model) Text(row int) string {
 	w := m.Tree
 	treeFlatten(w)

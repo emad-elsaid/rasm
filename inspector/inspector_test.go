@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/stretchr/testify/require"
@@ -430,6 +431,32 @@ func TestAttach(t *testing.T) {
 
 		sameSelection := id == a.entries[int(a.rows.ScalarValue())].ID
 		require.True(t, sameSelection)
+	})
+	t.Run("accessibility selection follows a scrolling row", func(t *testing.T) {
+		w := list.New([]string{"A", "B", "B", "D", "E", "F", "G", "H"}, 0, list.Opt{})
+		s := coretest.New(w, 320, 80)
+
+		defer s.Close()
+
+		view := Attach(s.Ctx)
+		defer view.Close()
+
+		s.Frame()
+		view.updateAccessibility()
+
+		a := &view.accessibility
+		require.Equal(t, "B", a.entries[3].Name)
+		a.rows.SetValueSilent(3)
+
+		w.SetScroll(1)
+		s.Frame()
+		view.updateAccessibility()
+		require.Equal(t, 2, int(a.rows.ScalarValue()))
+
+		w.SetScroll(2)
+		s.Frame()
+		view.updateAccessibility()
+		require.Equal(t, -1, int(a.rows.ScalarValue()))
 	})
 	t.Run("console retains newest thousand lines", func(t *testing.T) {
 		i, _, _ := attachTarget(t, nil)

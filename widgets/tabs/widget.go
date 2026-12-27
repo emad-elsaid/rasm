@@ -358,12 +358,18 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 
 // A11yItem reports a tab label, selection state and bounds.
 func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
-	if i >= len(n.Items) {
+	if i < 0 || i >= len(n.Items) {
+		return false
+	}
+
+	page := n.pageAt(i)
+	if page == nil {
 		return false
 	}
 
 	tx, tw := tabGeom(rasm.RendererOf(n), n, i)
 
+	r.ID = a11y.ItemID(page, 0)
 	r.Role = a11y.RoleTab
 	r.Name = n.Items[i]
 	r.Flags = a11y.Selectable | a11y.Clickable
@@ -486,7 +492,7 @@ func (n *Strip) PageCount() int {
 
 // CurrentPage returns the active page base.
 func (n *Strip) CurrentPage() *rasm.Base {
-	return rasm.BaseOf(n.Page())
+	return n.pageAt(n.Current)
 }
 
 // SelectTab selects and reveals a page in response to input.
@@ -699,13 +705,7 @@ func (n *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (n *Strip) Page() rasm.Widget {
-	for i, page := range n.eachPage {
-		if i == n.Current {
-			return page.Widget()
-		}
-	}
-
-	return nil
+	return n.CurrentPage().Widget()
 }
 
 // Select shows a different valid page and notifies its change handler.
@@ -726,6 +726,16 @@ func (n *Strip) stripPeek() int {
 func (n *Strip) revealTab(i int) {
 	n.seen, n.revealed = i, true
 	n.reveal(i)
+}
+
+func (n *Strip) pageAt(index int) *rasm.Base {
+	for i, page := range n.eachPage {
+		if i == index {
+			return page
+		}
+	}
+
+	return nil
 }
 
 func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
