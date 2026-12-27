@@ -109,7 +109,7 @@ func (w *Timeline) SetView(start, end float64) {
 }
 
 // View returns the visible time interval.
-func (w *Timeline) View() (float64, float64) {
+func (w *Timeline) View() (start, end float64) {
 	return w.start, w.end
 }
 
@@ -146,7 +146,7 @@ func (w *Timeline) Select(index int) {
 }
 
 // Measure reserves space for the ruler and the tallest visible set of tracks.
-func (w *Timeline) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Timeline) Measure(rd *rasm.Renderer) (width, height float32) {
 	units, peak := w.opt.Rows, w.opt.Rows
 	for i := range w.opt.Tracks {
 		units += w.weight(i) - w.weight(i-w.opt.Rows)
@@ -384,7 +384,7 @@ func (w *Timeline) Selection() []int {
 }
 
 // Range returns the ordered time selection; equal endpoints mean no range.
-func (w *Timeline) Range() (float64, float64) {
+func (w *Timeline) Range() (start, end float64) {
 	return min(w.rangeAnchor, w.rangeEnd), max(w.rangeAnchor, w.rangeEnd)
 }
 
@@ -669,7 +669,7 @@ func (w *Timeline) weight(track int) int {
 	return max(1, w.opt.Tracks[track].Height)
 }
 
-func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (float32, float32) {
+func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (y0, y1 float32) {
 	top := w.LayoutRect.Ymin + rd.LayoutUnit()
 	height := max(0, w.LayoutRect.Ymax-top)
 

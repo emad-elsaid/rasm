@@ -26,7 +26,7 @@ func canvasPlan(renderer string) ([]selection.RendererOption, bool, error) {
 }
 
 // replaceCanvas replaces a locked canvas with a fresh 2D canvas.
-func replaceCanvas(old js.Value) (js.Value, js.Value) {
+func replaceCanvas(old js.Value) (replacement, context js.Value) {
 	doc := js.Global().Get("document")
 	if !doc.Truthy() {
 		return old, js.Value{}

@@ -68,15 +68,15 @@ func (w *Disclosure) SetCollapsed(on bool) {
 }
 
 // Measure reserves one heading row plus the visible body.
-func (w *Disclosure) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.caption.Text)
+func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
+	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.caption.Text)
 	if w.IsCollapsed() {
-		return width, rd.LayoutUnit()
+		return headerWidth, rd.LayoutUnit()
 	}
 
 	bw, bh := rasm.Natural(w.Body, rd)
 
-	return max(width, bw), rd.LayoutUnit() + bh
+	return max(headerWidth, bw), rd.LayoutUnit() + bh
 }
 
 // Arrange places the body below the heading.

@@ -63,13 +63,13 @@ func rampNode() *graphnode.GraphNode {
 	var ramp *colorramp.ColorRamp
 
 	publish := func([]colorramp.ColorStop) {
-		var colors material.Palette
+		var palette material.Palette
 
-		for i := range colors {
-			colors[i] = colorramp.Evaluate(ramp, float64(i)/511)
+		for i := range palette {
+			palette[i] = colorramp.Evaluate(ramp, float64(i)/511)
 		}
 
-		color.Set(&colors)
+		color.Set(&palette)
 	}
 
 	ramp = colorramp.New([]colorramp.ColorStop{

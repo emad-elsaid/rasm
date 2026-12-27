@@ -14,12 +14,12 @@ import (
 
 func main() {
 	// #region tour-row
-	row := row.New(row.Opt{Items: []flex.Item{{}}}, button.New("Save", button.Opt{
+	actions := row.New(row.Opt{Items: []flex.Item{{}}}, button.New("Save", button.Opt{
 		OnClick: func() {},
 	}),
 		checkbox.New("Visible", true, checkbox.Opt{}),
 		toggle.New("Enabled", true, toggle.Opt{}),
 	)
 	// #endregion tour-row
-	example.Show("tour-row", 500, 100, row)
+	example.Show("tour-row", 500, 100, actions)
 }

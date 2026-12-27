@@ -57,7 +57,7 @@ func (*GraphEditor) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves the configured height in theme units.
-func (w *GraphEditor) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *GraphEditor) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }
 
@@ -108,12 +108,12 @@ func (w *GraphEditor) SetView(lo, hi Point) {
 }
 
 // View returns the lower-left and upper-right graph coordinates.
-func (w *GraphEditor) View() (Point, Point) {
+func (w *GraphEditor) View() (lo, hi Point) {
 	return w.lo, w.hi
 }
 
 // Position maps graph coordinates to window pixels after layout.
-func (w *GraphEditor) Position(p Point) (float32, float32) {
+func (w *GraphEditor) Position(p Point) (px, py float32) {
 	x, y, width, height := w.plot()
 	f := p.sub(w.lo)
 	span := w.hi.sub(w.lo)
@@ -268,7 +268,7 @@ func (w *GraphEditor) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
-func (w *GraphEditor) plot() (float64, float64, float64, float64) {
+func (w *GraphEditor) plot() (x, y, width, height float64) {
 	u := rasm.RendererOf(w).Unit()
 	dx, dy := min(3*u, w.W/4), min(u, w.H/4)
 

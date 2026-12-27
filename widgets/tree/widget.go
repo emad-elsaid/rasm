@@ -130,8 +130,8 @@ func Item(label string, o NodeOpts, children ...*Node) *Node {
 }
 
 // Add appends children without creating cycles and returns the sole non-nil argument or the receiver otherwise.
-func (t *Node) Add(children ...*Node) *Node {
-	if t == nil {
+func (it *Node) Add(children ...*Node) *Node {
+	if it == nil {
 		return nil
 	}
 
@@ -141,11 +141,11 @@ func (t *Node) Add(children ...*Node) *Node {
 
 	for _, c := range children {
 		if c != nil {
-			if t.Toggles != nil && c.Ref() == nil {
+			if it.Toggles != nil && c.Ref() == nil {
 				c.SetRef(c)
 			}
 
-			t.addChild(c)
+			it.addChild(c)
 
 			added = c
 			count++
@@ -156,23 +156,23 @@ func (t *Node) Add(children ...*Node) *Node {
 		return added
 	}
 
-	return t
+	return it
 }
 
 // SetExpanded folds or opens the row.
-func (t *Node) SetExpanded(v bool) {
-	if t != nil && t.Expanded != v {
-		t.Expanded = v
-		t.invalidate()
+func (it *Node) SetExpanded(v bool) {
+	if it != nil && it.Expanded != v {
+		it.Expanded = v
+		it.invalidate()
 	}
 }
 
 // IsExpanded reports whether the item's children are expanded.
-func (t *Node) IsExpanded() bool {
-	return t != nil && t.Expanded
+func (it *Node) IsExpanded() bool {
+	return it != nil && it.Expanded
 }
 
-func treeToggleIcons(column string) (icons.Icon, icons.Icon) {
+func treeToggleIcons(column string) (off, on icons.Icon) {
 	switch column {
 	case "hide":
 		return icons.HideOff(), icons.HideOn()
@@ -1056,7 +1056,7 @@ func (m model) RenameEnd() {
 	w.data.renameItem = nil
 }
 
-func (m model) Rename(row int, text string) bool {
+func (m model) Rename(row int, name string) bool {
 	w := m.Tree
 	t := &w.data
 	it := t.renameItem
@@ -1073,7 +1073,7 @@ func (m model) Rename(row int, text string) bool {
 		return false
 	}
 
-	it.SetLabel(text)
+	it.SetLabel(name)
 
 	treeFlatten(w)
 
@@ -1256,12 +1256,12 @@ func (m model) ResetMarks() {
 	w.Invalidate()
 }
 
-func (t *Tree) emitToggle(item *Node, column int, value float64) {
-	previous := t.toggling
+func (w *Tree) emitToggle(item *Node, column int, value float64) {
+	previous := w.toggling
 
-	t.toggling = item
+	w.toggling = item
 
-	defer func() { t.toggling = previous }()
+	defer func() { w.toggling = previous }()
 
-	rasm.Emit(t, rasm.EvToggle, item.ref, float64(column), value)
+	rasm.Emit(w, rasm.EvToggle, item.ref, float64(column), value)
 }

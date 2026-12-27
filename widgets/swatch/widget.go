@@ -174,7 +174,7 @@ func (w *Swatch) Press(e *input.Event) int {
 }
 
 // Measure reserves three units for the well plus any padded label.
-func (w *Swatch) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
 	var lw float32
 
 	if w.caption.Text != "" {

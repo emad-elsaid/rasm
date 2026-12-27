@@ -27,21 +27,21 @@ func New(label, value string, o Opt) *PathField {
 	field := textfield.New(label, value, textfield.Opt{
 		OnChange: o.OnChange,
 	})
-	button := button.New("", button.Opt{
+	browse := button.New("", button.Opt{
 		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
-	root.layout.Init(root, options, []rasm.Widget{field, button})
+	root.layout.Init(root, options, []rasm.Widget{field, browse})
 
-	rasm.On(button, rasm.Handlers{Click: func() { Browse(root) }})
+	rasm.On(browse, rasm.Handlers{Click: func() { Browse(root) }})
 
 	return root
 }
 
 // Measure returns the preferred size of the controls.
-func (w *PathField) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *PathField) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 
@@ -107,13 +107,13 @@ func Browse(n *PathField) {
 	}
 }
 
-func (n *PathField) pickPath() string {
+func (w *PathField) pickPath() string {
 	mode := filebrowser.FBModeOpen
-	if n.directory {
+	if w.directory {
 		mode = filebrowser.FBModeDirectory
 	}
 
-	ctx := n.Ctx()
+	ctx := w.Ctx()
 	if ctx == nil {
 		return ""
 	}

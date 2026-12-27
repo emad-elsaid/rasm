@@ -176,7 +176,7 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 	return w, nil
 }
 
-func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
+func canvasContext(canvas js.Value, created bool) (canvasElement, context js.Value, initErr error) {
 	g2d := canvas.Call("getContext", "2d")
 	if !g2d.Truthy() {
 		if err := canvasReplaceErr(created); err != nil {
@@ -401,7 +401,7 @@ func (t *wasmTimer) forget() {
 // -- rasm.Surface --
 
 // Size is the canvas backing store in device pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.GetSize()
 }
 
@@ -556,7 +556,7 @@ func (w *Window) SetSize(width, height int) {
 }
 
 // GetSize returns the dimensions in physical pixels, or two zeros if closed.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -629,7 +629,7 @@ func (w *Window) WM(key string, a, b float64) {
 }
 
 // WMGet queries viewport size, scale, pointer position or window state.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
+func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	switch key {
 	case "screen":
 		dprv := dpr()
@@ -1243,14 +1243,14 @@ func (w *Window) measure(width, height int) {
 }
 
 // layoutSize is the canvas's laid out CSS size; 0 when it has none.
-func (w *Window) layoutSize() (float64, float64) {
+func (w *Window) layoutSize() (width, height float64) {
 	rect := w.canvas.Call("getBoundingClientRect")
 
 	return rect.Get("width").Float(), rect.Get("height").Float()
 }
 
 // point is a client event position in canvas device pixels.
-func (w *Window) point(e js.Value) (int, int) {
+func (w *Window) point(e js.Value) (x, y int) {
 	rect := w.canvas.Call("getBoundingClientRect")
 
 	return canvasXY(e.Get("clientX").Float(), e.Get("clientY").Float(),

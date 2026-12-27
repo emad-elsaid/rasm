@@ -559,7 +559,7 @@ func (e *eglState) swapPresents() error {
 
 // surfaceSize returns the window surface's current size, falling back to
 // the size given at attach.
-func (e *eglState) surfaceSize() (int, int) {
+func (e *eglState) surfaceSize() (width, height int) {
 	sw, sh := e.winW, e.winH
 	if e.winSurface != 0 && e.api.querySurface != nil {
 		var v int32

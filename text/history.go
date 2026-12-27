@@ -54,6 +54,6 @@ func (u *History) Undo(direction int) (text string, cursor int, ok bool) {
 }
 
 // Depth reports the available undo and redo steps.
-func (u *History) Depth() (int, int) {
+func (u *History) Depth() (undo, redo int) {
 	return max(0, u.pos-1), len(u.states) - u.pos
 }

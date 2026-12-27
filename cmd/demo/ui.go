@@ -92,8 +92,8 @@ func uiDemo(timeout time.Duration, dump string) error {
 }
 
 func buildUI() demoscene.Scene {
-	tabs := buildTabs()
-	scroll := buildScroll()
+	tabView := buildTabs()
+	scroller := buildScroll()
 
 	btn := button.New("Button", button.Opt{})
 	cb := checkbox.New("Check", true, checkbox.Opt{})
@@ -113,8 +113,8 @@ func buildUI() demoscene.Scene {
 	swatchRow := flex.New(flex.Opt{}, swatchWidget)
 
 	firstPanel := panel.New("First Panel", panel.Opt{}, text.New("A label in the first panel", text.Opt{}),
-		tabs,
-		scroll,
+		tabView,
+		scroller,
 		leafRow,
 		progressWidget,
 		valueRow,
@@ -132,8 +132,8 @@ func buildUI() demoscene.Scene {
 	return demoscene.Scene{
 		Root:      root,
 		Panel:     firstPanel,
-		Tabs:      tabs,
-		Scroll:    scroll,
+		Tabs:      tabView,
+		Scroll:    scroller,
 		Button:    btn,
 		Check:     cb,
 		Toggle:    tg,

@@ -74,18 +74,18 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 }
 
 // Draw renders the graph clipped to the editor viewport.
-func (n *NodeEditor) Draw(r *rasm.Renderer) {
-	editorDraw(r, n)
+func (editor *NodeEditor) Draw(r *rasm.Renderer) {
+	editorDraw(r, editor)
 }
 
 // DrawTree draws the graph including its child nodes in a single editor pass.
-func (n *NodeEditor) DrawTree(r *rasm.Renderer) {
-	editorDraw(r, n)
+func (editor *NodeEditor) DrawTree(r *rasm.Renderer) {
+	editorDraw(r, editor)
 }
 
 // Gesture zooms around the gesture position by a factor of 1+a on magnification.
-func (n *NodeEditor) Gesture(e *input.Event, k int, a float32) int {
-	return editorGesture(n, e, k, a)
+func (editor *NodeEditor) Gesture(e *input.Event, k int, a float32) int {
+	return editorGesture(editor, e, k, a)
 }
 
 // WidgetInfo identifies an interactive group handling buttons and drags.
@@ -356,12 +356,12 @@ func (editor *NodeEditor) Key(e *input.Event) int {
 }
 
 // Destroy clears the editor’s view and interaction state.
-func (widget *NodeEditor) Destroy() {
-	for _, in := range widget.data.inputs {
+func (editor *NodeEditor) Destroy() {
+	for _, in := range editor.data.inputs {
 		graphnode.Disconnect(in)
 	}
 
-	widget.data = nodeEdit{}
+	editor.data = nodeEdit{}
 }
 
 // Accept limits the canvas to graph nodes with sockets and graph coordinates.
@@ -411,8 +411,8 @@ func (editor *NodeEditor) Detach(child *rasm.Base) {
 }
 
 // Detached resolves remapped socket indices against the updated child list.
-func (widget *NodeEditor) Detached(*rasm.Base) {
-	d := &widget.data
+func (editor *NodeEditor) Detached(*rasm.Base) {
+	d := &editor.data
 	if d.pendingLinks == nil {
 		return
 	}
@@ -421,13 +421,13 @@ func (widget *NodeEditor) Detached(*rasm.Base) {
 
 	d.pendingLinks = nil
 
-	linksSetEx(widget, links, notify)
+	linksSetEx(editor, links, notify)
 }
 
 // Measure defaults to 20 by 14 UI units and caps custom height at 1000 units.
-func (n *NodeEditor) Measure(rd *rasm.Renderer) (float32, float32) {
+func (editor *NodeEditor) Measure(rd *rasm.Renderer) (width, height float32) {
 	u := rd.LayoutUnit()
-	h := n.HeightUnits
+	h := editor.HeightUnits
 
 	if h > 0 {
 		if h > 1000 {
@@ -441,35 +441,35 @@ func (n *NodeEditor) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Arrange frames the initial view and places widget bodies in window coordinates.
-func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
-	d := &n.data
-	measureBodies(n, rd)
+func (editor *NodeEditor) Arrange(rd *rasm.Renderer) {
+	d := &editor.data
+	measureBodies(editor, rd)
 
-	if d.panx < -1e29 && n.LayoutRect.W() > 0 {
+	if d.panx < -1e29 && editor.LayoutRect.W() > 0 {
 		zoom := d.zoom
 
-		viewAll(n)
+		viewAll(editor)
 
 		if d.zoom != zoom {
-			measureBodies(n, rd)
+			measureBodies(editor, rd)
 		}
 	}
 
-	for _, kid := range n.nodes {
-		x, y, w, h := graphnode.ScreenRect(n, kid)
+	for _, kid := range editor.nodes {
+		x, y, w, h := graphnode.ScreenRect(editor, kid)
 		oldH := kid.LayoutRect.H()
 		rasm.Arrange(kid, x, y, w, h, rd)
 
 		if kid.LayoutRect.H() != oldH {
-			n.Invalidate()
+			editor.Invalidate()
 		}
 	}
 }
 
 // Hit gives the topmost node's interactive descendants priority over the canvas.
-func (n *NodeEditor) Hit(x, y int) *rasm.Base {
-	if i := nodeAt(n, x, y); i >= 0 {
-		kid := n.node(i)
+func (editor *NodeEditor) Hit(x, y int) *rasm.Base {
+	if i := nodeAt(editor, x, y); i >= 0 {
+		kid := editor.node(i)
 		if body := kid.Body(); body != nil && !kid.Collapsed {
 			if target := rasm.Hit(body, x, y); target != nil {
 				return target
@@ -477,12 +477,12 @@ func (n *NodeEditor) Hit(x, y int) *rasm.Base {
 		}
 	}
 
-	return &n.Base
+	return &editor.Base
 }
 
 // CursorAt requests the move cursor only while panning.
-func (n *NodeEditor) CursorAt(x, y int) int {
-	if n.data.mode == modePan {
+func (editor *NodeEditor) CursorAt(x, y int) int {
+	if editor.data.mode == modePan {
 		return input.CursorMove
 	}
 
@@ -490,68 +490,68 @@ func (n *NodeEditor) CursorAt(x, y int) int {
 }
 
 // ReplaceLinks replaces the graph links and emits a links change event.
-func (n *NodeEditor) ReplaceLinks(links []NodeLink) {
-	n.applyLinks(links, true)
+func (editor *NodeEditor) ReplaceLinks(links []NodeLink) {
+	editor.applyLinks(links, true)
 }
 
 // Zoom returns the editor's zoom factor.
-func (e *NodeEditor) Zoom() float64 {
-	if e == nil {
+func (editor *NodeEditor) Zoom() float64 {
+	if editor == nil {
 		return 0
 	}
 
-	return float64(e.data.zoom)
+	return float64(editor.data.zoom)
 }
 
 // SetZoom clamps the zoom factor to [0.09, 2.31].
-func (e *NodeEditor) SetZoom(z float64) {
-	if e == nil {
+func (editor *NodeEditor) SetZoom(z float64) {
+	if editor == nil {
 		return
 	}
 
-	e.data.zoom = scalar.Clamp(float32(z), 0.09, 2.31)
-	e.Relayout()
-	e.Invalidate()
+	editor.data.zoom = scalar.Clamp(float32(z), 0.09, 2.31)
+	editor.Relayout()
+	editor.Invalidate()
 }
 
 // Pan returns the editor's pan offsets in pixels.
-func (e *NodeEditor) Pan() (x, y float64) {
-	if e == nil {
+func (editor *NodeEditor) Pan() (x, y float64) {
+	if editor == nil {
 		return 0, 0
 	}
 
-	return float64(e.data.panx), float64(e.data.pany)
+	return float64(editor.data.panx), float64(editor.data.pany)
 }
 
 // SetPan sets the editor's pan offsets in pixels.
-func (e *NodeEditor) SetPan(x, y float64) {
-	if e == nil {
+func (editor *NodeEditor) SetPan(x, y float64) {
+	if editor == nil {
 		return
 	}
 
-	e.data.panx, e.data.pany = float32(x), float32(y)
-	e.Relayout()
-	e.Invalidate()
+	editor.data.panx, editor.data.pany = float32(x), float32(y)
+	editor.Relayout()
+	editor.Invalidate()
 }
 
 // ViewAll frames every node in the viewport.
-func (e *NodeEditor) ViewAll() {
-	if e == nil {
+func (editor *NodeEditor) ViewAll() {
+	if editor == nil {
 		return
 	}
 
-	viewAll(e)
-	e.Relayout()
-	e.Invalidate()
+	viewAll(editor)
+	editor.Relayout()
+	editor.Invalidate()
 }
 
-func (e *NodeEditor) node(i int) *graphnode.GraphNode {
-	return rasm.As[*graphnode.GraphNode](e.Kids[i])
+func (editor *NodeEditor) node(i int) *graphnode.GraphNode {
+	return rasm.As[*graphnode.GraphNode](editor.Kids[i])
 }
 
-func (e *NodeEditor) nodes(yield func(int, *graphnode.GraphNode) bool) {
-	for i := range e.Kids {
-		if !yield(i, e.node(i)) {
+func (editor *NodeEditor) nodes(yield func(int, *graphnode.GraphNode) bool) {
+	for i := range editor.Kids {
+		if !yield(i, editor.node(i)) {
 			return
 		}
 	}
@@ -634,7 +634,7 @@ func gyOf(editor *NodeEditor, y float32) float32 {
 }
 
 func socketColor(typ string) [4]float32 {
-	colors := []struct {
+	palette := []struct {
 		name string
 		rgb  uint32
 	}{
@@ -665,7 +665,7 @@ func socketColor(typ string) [4]float32 {
 	}
 	rgb := uint32(0xa1a1a1)
 
-	for _, c := range colors {
+	for _, c := range palette {
 		if c.name == typ {
 			rgb = c.rgb
 		}
@@ -1045,7 +1045,7 @@ func nodeAt(editor *NodeEditor, x, y int) int {
 	return -1
 }
 
-func socketAt(editor *NodeEditor, x, y int) (node int, input bool, k int, ok bool) {
+func socketAt(editor *NodeEditor, x, y int) (node int, isInput bool, k int, ok bool) {
 	s := scaleOf(editor)
 	reach := max(6, (nodeSockSize+4)*s)
 	best := reach * reach
@@ -1064,13 +1064,13 @@ func socketAt(editor *NodeEditor, x, y int) (node int, input bool, k int, ok boo
 
 				if d2 < best {
 					best = d2
-					node, input, k, ok = i, in, kk, true
+					node, isInput, k, ok = i, in, kk, true
 				}
 			}
 		}
 	}
 
-	return node, input, k, ok
+	return node, isInput, k, ok
 }
 
 // fieldAt is an unlinked input's field under a point.
@@ -1291,12 +1291,12 @@ func setInputValue(node *graphnode.GraphNode, k int, v float64) {
 }
 
 // editorLinkGrab records the fixed end of a dragged link.
-func editorLinkGrab(editor *NodeEditor, node, k int, input bool) {
+func editorLinkGrab(editor *NodeEditor, node, k int, isInput bool) {
 	d := &editor.data
 
 	d.pickedFrom = -1
 	d.linkNode, d.linkSock = node, k
-	d.linkFromOutput = !input
+	d.linkFromOutput = !isInput
 }
 
 func dragNodes(editor *NodeEditor, e *input.Event) {
@@ -1468,22 +1468,22 @@ func drawNodeSockets(
 ) {
 	// sockets and their rows
 	for pass := range 2 {
-		input := pass == 1
+		isInput := pass == 1
 
-		count := node.SocketCount(input)
+		count := node.SocketCount(isInput)
 		for k := range count {
-			so, _ := node.Socket(input, k)
-			cy := sy(editor, node.SocketY(input, k))
+			so, _ := node.Socket(isInput, k)
+			cy := sy(editor, node.SocketY(isInput, k))
 
 			if !node.Collapsed && s > 0.3 {
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
-				field := input && so.Value != "" && !linked[[2]int{index, k}]
-				drawSocketLabel(rd, node.Caption, input, field, so, row)
+				field := isInput && so.Value != "" && !linked[[2]int{index, k}]
+				drawSocketLabel(rd, node.Caption, isInput, field, so, row)
 			}
 
 			sx0 := x + w
-			if input {
+			if isInput {
 				sx0 = x
 			}
 
@@ -1495,7 +1495,7 @@ func drawNodeSockets(
 func drawSocketLabel(
 	rd *rasm.Renderer,
 	caption *text.Text,
-	input, field bool,
+	isInput, field bool,
 	so graphnode.Sock,
 	row image.Rectangle,
 ) {
@@ -1505,7 +1505,7 @@ func drawSocketLabel(
 		lc := rd.Theme.Text
 		align := rasm.AlignRight
 
-		if input {
+		if isInput {
 			align = rasm.AlignLeft
 		}
 
@@ -1513,9 +1513,9 @@ func drawSocketLabel(
 	}
 }
 
-func grabSocket(editor *NodeEditor, ni, k int, input bool) {
+func grabSocket(editor *NodeEditor, ni, k int, isInput bool) {
 	d := &editor.data
-	if input {
+	if isInput {
 		if old, linked := inputLinked(editor, ni, k); linked {
 			// pick up the link from the input: drag it from its output
 			d.linkNode, d.linkSock = old.From, old.Out
@@ -1525,10 +1525,10 @@ func grabSocket(editor *NodeEditor, ni, k int, input bool) {
 
 			removeInputLink(editor, ni, k)
 		} else {
-			editorLinkGrab(editor, ni, k, input)
+			editorLinkGrab(editor, ni, k, isInput)
 		}
 	} else {
-		editorLinkGrab(editor, ni, k, input)
+		editorLinkGrab(editor, ni, k, isInput)
 	}
 }
 
@@ -1660,8 +1660,8 @@ func SetNodeEditorLinks(n *NodeEditor, links []NodeLink) {
 	n.applyLinks(links, false)
 }
 
-func (n *NodeEditor) applyLinks(links []NodeLink, notify bool) {
-	if n == nil {
+func (editor *NodeEditor) applyLinks(links []NodeLink, notify bool) {
+	if editor == nil {
 		return
 	}
 
@@ -1669,18 +1669,18 @@ func (n *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 	for _, l := range links {
 		f, t := l.FromIndex, l.ToIndex
 		if l.From != nil {
-			f = slices.Index(n.Kids, &l.From.Base)
+			f = slices.Index(editor.Kids, &l.From.Base)
 		}
 
 		if l.To != nil {
-			t = slices.Index(n.Kids, &l.To.Base)
+			t = slices.Index(editor.Kids, &l.To.Base)
 		}
 
 		indexed = append(indexed, indexedLink{f, l.Out, t, l.In})
 	}
 
-	n.Stale()
-	linksSetEx(n, indexed, notify)
+	editor.Stale()
+	linksSetEx(editor, indexed, notify)
 }
 
 // Nodes returns a copy of the editor's node list.

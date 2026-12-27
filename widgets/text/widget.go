@@ -168,13 +168,14 @@ func (*Text) WidgetInfo() rasm.Metadata {
 }
 
 // Measure returns the unwrapped width and the height at the current wrap width.
-func (w *Text) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
 	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
 		return float32(iw), float32(ih)
 	}
 
 	inset := w.inset(rd)
-	width, height := w.layout(rd, image.Rectangle{}, 0, w.LayoutRect.W()-inset, [4]uint8{}, false)
+
+	width, height = w.layout(rd, image.Rectangle{}, 0, w.LayoutRect.W()-inset, [4]uint8{}, false)
 
 	if !w.Icon.IsZero() {
 		height = max(height, 16*rd.Scale())
@@ -274,7 +275,7 @@ func (w *Text) SetBold(on bool) {
 }
 
 // PaintRotated draws text a quarter turn clockwise.
-func (n *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
+func (w *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
 	key := rotKey{
 		text:   s,
 		family: rd.FontFamily(),
@@ -286,7 +287,7 @@ func (n *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [
 
 	ctx := rd.Ctx
 	if ctx == nil {
-		ctx = n.Ctx()
+		ctx = w.Ctx()
 	}
 
 	cache := rasm.Cache[rotationCache](ctx)
@@ -329,10 +330,10 @@ func (n *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [
 		}
 	}
 
-	w, h := float32(e.img.W), float32(e.img.H)
-	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - w
+	width, height := float32(e.img.W), float32(e.img.H)
+	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - width
 	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
-	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
+	rd.R.DrawImage(x0, y0, width, height, e.img, nil, float32(color[3])/255, 0)
 }
 
 func (c *rotationCache) store(key rotKey, entry *rotEntry) {
@@ -460,7 +461,7 @@ func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pa
 
 func (w *Text) layout(
 	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint bool,
-) (float32, float32) {
+) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection
 	defer func() { rd.TextDirection = original }()
 

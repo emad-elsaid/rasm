@@ -532,7 +532,7 @@ func (w *Window) SetSize(width, height int) {
 }
 
 // GetSize returns the dimensions in physical pixels, or two zeros if closed.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -837,7 +837,7 @@ func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
 }
 
 // Size is the window size in device pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.GetSize()
 }
 
@@ -967,7 +967,7 @@ func (w *Window) WM(key string, a, b float64) {
 }
 
 // WMGet queries position, state, screen size, pointer coordinates or scale.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
+func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	if w == nil {
 		return displayInfo(key)
 	}
@@ -1012,25 +1012,25 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	return 0, 0, false
 }
 
-func (win *Window) start() {
-	win.watchOutputs()
-	win.loadKeymap()
+func (w *Window) start() {
+	w.watchOutputs()
+	w.loadKeymap()
 
-	win.detectableRepeat = enableDetectableAutoRepeat(win.conn)
+	w.detectableRepeat = enableDetectableAutoRepeat(w.conn)
 	if os.Getenv("RASM_X11_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "rasm x11: detectable autorepeat=%v\n", win.detectableRepeat)
+		fmt.Fprintf(os.Stderr, "rasm x11: detectable autorepeat=%v\n", w.detectableRepeat)
 	}
 
-	win.installHost()
-	win.sync()
+	w.installHost()
+	w.sync()
 
-	r := win.runtime
+	r := w.runtime
 	r.mu.Lock()
 
-	r.windows = append(slices.Clip(r.windows), win)
+	r.windows = append(slices.Clip(r.windows), w)
 	r.mu.Unlock()
 
-	go win.readEvents()
+	go w.readEvents()
 }
 
 // Changing between the root visual and 32-bit ARGB requires a new X window.
@@ -1772,7 +1772,7 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	return ks
 }
 
-func keyGroup(state uint16, per int) (int, int) {
+func keyGroup(state uint16, per int) (base, step int) {
 	group := int(state>>xkbGroupShift) & 3
 	stride := per
 
@@ -2533,9 +2533,9 @@ func (w *Window) gpuSetup() error {
 	}
 
 	recovered, err := selection.Attach(plan, func(driver gpu.X11Driver) error {
-		back, dpy, err := w.openPresenter(driver, xid, visual, ww, hh)
-		if err != nil {
-			return err
+		back, dpy, openErr := w.openPresenter(driver, xid, visual, ww, hh)
+		if openErr != nil {
+			return openErr
 		}
 
 		w.mu.Lock()

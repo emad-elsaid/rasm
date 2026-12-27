@@ -40,7 +40,7 @@ func (*dot) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "plugin-dot"}
 }
 
-func (*dot) Measure(*rasm.Renderer) (float32, float32) {
+func (*dot) Measure(*rasm.Renderer) (width, height float32) {
 	return 40, 24
 }
 
@@ -67,7 +67,7 @@ func (b *counterButton) Release(*input.Event) int {
 	return 1
 }
 
-func (*counterButton) Measure(*rasm.Renderer) (float32, float32) {
+func (*counterButton) Measure(*rasm.Renderer) (width, height float32) {
 	return 100, 30
 }
 

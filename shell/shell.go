@@ -29,9 +29,9 @@ const (
 const MaxRecentFiles = 10
 
 type trayDriver interface {
-	updateIcon(string) bool
-	updateTooltip(string) bool
-	updateMenu([]rasm.MenuItem) bool
+	updateIcon(icon string) bool
+	updateTooltip(tooltip string) bool
+	updateMenu(items []rasm.MenuItem) bool
 	close()
 }
 

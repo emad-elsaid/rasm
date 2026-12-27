@@ -86,7 +86,7 @@ func (w *Split) SetItem(child rasm.Widget, item flex.Item) {
 }
 
 // Measure restores both pane weights before measuring a replacement.
-func (w *Split) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Split) Measure(rd *rasm.Renderer) (width, height float32) {
 	w.restore()
 
 	return w.Flex.Measure(rd)
@@ -172,7 +172,7 @@ func (w *Split) paneItem(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Ite
 	return item
 }
 
-func (w *Split) panes() (*rasm.Base, *rasm.Base) {
+func (w *Split) panes() (first, second *rasm.Base) {
 	var left *rasm.Base
 
 	for _, child := range w.Kids {

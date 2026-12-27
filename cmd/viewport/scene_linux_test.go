@@ -24,7 +24,7 @@ func openBackend(tb testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, e
 		b interface {
 			Sink() gpu.Sink
 			Close()
-			ReadFrame([]uint32) error
+			ReadFrame(dst []uint32) error
 		}
 		err error
 	)

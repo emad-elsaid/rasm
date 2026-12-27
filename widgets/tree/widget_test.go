@@ -723,7 +723,7 @@ func TestNode_Add(t *testing.T) {
 	})
 }
 
-func treeFixture(t *testing.T) (*rasm.Context, *column.Column, *Node, *Node) {
+func treeFixture(t *testing.T) (context *rasm.Context, parent *column.Column, branch, leaf *Node) {
 	t.Helper()
 
 	root := column.New(column.Opt{})

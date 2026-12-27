@@ -10,8 +10,8 @@ import (
 
 // Host handles an interactive split or join preview.
 type Host interface {
-	PointerMove(*input.Event) int
-	Press(*input.Event) int
+	PointerMove(e *input.Event) int
+	Press(e *input.Event) int
 	Destroy()
 }
 

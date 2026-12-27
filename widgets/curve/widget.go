@@ -253,7 +253,7 @@ func (n *Curve) Key(e *input.Event) int {
 }
 
 // Measure returns a six-unit width and the configured height in pixels.
-func (n *Curve) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Curve) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
 }
 

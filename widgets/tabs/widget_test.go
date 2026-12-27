@@ -546,14 +546,14 @@ func TestTabs_Draw(t *testing.T) {
 		cw, y := tabH(n), 10+tabH(n)/2
 		draw := func(w, off int) (left, right uint32) {
 			r := coretest.Frame(rd, 500, 100)
-			n := overflowTabs(rd, w)
+			overflow := overflowTabs(rd, w)
 
-			rasm.Arrange(n, 100, 10, float32(w), 120, rd)
+			rasm.Arrange(overflow, 100, 10, float32(w), 120, rd)
 
-			n.ScrollX = off
-			n.Draw(rd)
+			overflow.ScrollX = off
+			overflow.Draw(rd)
 
-			return pixel(r, n.X+cw/2, y), pixel(r, n.X+n.W-cw/2, y)
+			return pixel(r, overflow.X+cw/2, y), pixel(r, overflow.X+overflow.W-cw/2, y)
 		}
 		wideL, wideR := draw(3000, 0)
 		l0, r0 := draw(150, 0)

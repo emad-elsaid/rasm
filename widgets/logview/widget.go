@@ -53,8 +53,8 @@ func (w *LogView) Append(records ...string) {
 	w.Stale()
 
 	for _, record := range records {
-		for text := range strings.SplitSeq(strings.TrimSuffix(record, "\n"), "\n") {
-			w.lines = append(w.lines, parseLine(strings.TrimSuffix(text, "\r")))
+		for line := range strings.SplitSeq(strings.TrimSuffix(record, "\n"), "\n") {
+			w.lines = append(w.lines, parseLine(strings.TrimSuffix(line, "\r")))
 			w.index(len(w.lines) - 1)
 		}
 	}
@@ -88,10 +88,10 @@ func (w *LogView) Clear() {
 }
 
 // SetFilter matches plain text case-insensitively and follows the newest match.
-func (w *LogView) SetFilter(text string) {
+func (w *LogView) SetFilter(query string) {
 	w.Stale()
 
-	w.filter = strings.ToLower(text)
+	w.filter = strings.ToLower(query)
 	w.matches = w.matches[:0]
 
 	for i := range w.lines {
@@ -117,7 +117,7 @@ func (w *LogView) Line(i int) (string, bool) {
 }
 
 // Measure requests the configured row count.
-func (w *LogView) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *LogView) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 20 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
 }
 
@@ -277,13 +277,13 @@ func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
 			color = rd.Theme.Text
 		}
 
-		text := l.text[style.start:end]
+		span := l.text[style.start:end]
 
 		caption.Bold = style.bold
-		caption.Paint(rd, r, text, color, rasm.AlignLeft, 0)
+		caption.Paint(rd, r, span, color, rasm.AlignLeft, 0)
 
 		if i < len(l.spans) {
-			r.Min.X += scalar.IRound(caption.Width(rd, text))
+			r.Min.X += scalar.IRound(caption.Width(rd, span))
 
 			style = l.spans[i]
 		}

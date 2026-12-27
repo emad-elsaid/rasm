@@ -78,9 +78,9 @@ func (*Scrollbar) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests a two-unit track along the scrolling axis.
-func (n *Scrollbar) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Scrollbar) Measure(rd *rasm.Renderer) (width, height float32) {
 	thick := max(8, 0.5*rd.LayoutUnit())
-	if n.Vertical {
+	if w.Vertical {
 		return thick, 2 * rd.LayoutUnit()
 	}
 
@@ -88,54 +88,54 @@ func (n *Scrollbar) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Press starts a drag and centers the thumb on track clicks.
-func (n *Scrollbar) Press(e *input.Event) int {
-	track, thumb, length := n.rects()
+func (w *Scrollbar) Press(e *input.Event) int {
+	track, thumb, length := w.rects()
 	pos, base, lo, hi := e.X, track.Min.X, thumb.Min.X, thumb.Max.X
 
-	if n.Vertical {
+	if w.Vertical {
 		pos, base, lo, hi = e.Y, track.Min.Y, thumb.Min.Y, thumb.Max.Y
 	}
 
-	n.DragStart = n.Value
+	w.DragStart = w.Value
 	if pos < lo || pos >= hi {
-		span := n.Factor - n.Value
+		span := w.Factor - w.Value
 
-		n.DragStart = scalar.Clamp(float64(pos-base)/float64(length)-span/2, 0, 1-span)
-		n.moveTo(n.DragStart)
+		w.DragStart = scalar.Clamp(float64(pos-base)/float64(length)-span/2, 0, 1-span)
+		w.moveTo(w.DragStart)
 	}
 
 	return 1
 }
 
 // Drag converts pointer travel to a fraction of the track length.
-func (n *Scrollbar) Drag(e *input.Event) int {
-	_, _, length := n.rects()
+func (w *Scrollbar) Drag(e *input.Event) int {
+	_, _, length := w.rects()
 	d := e.Dx
 
-	if n.Vertical {
+	if w.Vertical {
 		d = e.Dy
 	}
 
-	n.moveTo(n.DragStart + float64(d)/float64(length))
+	w.moveTo(w.DragStart + float64(d)/float64(length))
 
 	return 1
 }
 
 // Wheel emits a scroll event with the requested step count.
-func (n *Scrollbar) Wheel(e *input.Event) int {
-	rasm.Emit(n, rasm.EvScroll, nil, 1, float64(-e.Delta))
+func (w *Scrollbar) Wheel(e *input.Event) int {
+	rasm.Emit(w, rasm.EvScroll, nil, 1, float64(-e.Delta))
 
 	return 1
 }
 
 // Draw paints the track and hides the thumb when the full range is visible.
-func (n *Scrollbar) Draw(rd *rasm.Renderer) {
-	track, thumb, _ := n.rects()
-	if n.Value <= 0 && n.Factor >= 1 {
+func (w *Scrollbar) Draw(rd *rasm.Renderer) {
+	track, thumb, _ := w.rects()
+	if w.Value <= 0 && w.Factor >= 1 {
 		thumb = image.Rectangle{}
 	}
 
-	scroll.DrawTrack(rd, &n.Base, track, thumb)
+	scroll.DrawTrack(rd, &w.Base, track, thumb)
 }
 
 // SetFirst sets the first visible fraction, clamped to [0, 1].
@@ -166,19 +166,19 @@ func (w *Scrollbar) SetVertical(on bool) {
 }
 
 // rects returns the track, the thumb and the track length along the axis.
-func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
-	v := n.Vertical
-	thick := n.H
+func (w *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
+	v := w.Vertical
+	thick := w.H
 
 	if v {
-		thick = n.W
+		thick = w.W
 	}
 
 	inset := max(1, thick/5)
 	if v {
-		track = rasm.Pixels(n.X+inset, n.Y+1, n.W-2*inset, n.H-2)
+		track = rasm.Pixels(w.X+inset, w.Y+1, w.W-2*inset, w.H-2)
 	} else {
-		track = rasm.Pixels(n.X+1, n.Y+inset, n.W-2, n.H-2*inset)
+		track = rasm.Pixels(w.X+1, w.Y+inset, w.W-2, w.H-2*inset)
 	}
 
 	length = track.Dx()
@@ -186,9 +186,9 @@ func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 		length = track.Dy()
 	}
 
-	minThumb := min(length, scalar.IRound(0.6*float32(rasm.RendererOf(n).Unit())))
-	a := int(n.Value * float64(length))
-	b := int(n.Factor * float64(length))
+	minThumb := min(length, scalar.IRound(0.6*float32(rasm.RendererOf(w).Unit())))
+	a := int(w.Value * float64(length))
+	b := int(w.Factor * float64(length))
 
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
@@ -206,7 +206,7 @@ func (n *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 	return track, thumb, max(1, length)
 }
 
-func (n *Scrollbar) moveTo(first float64) {
-	span := n.Factor - n.Value
-	rasm.Emit(n, rasm.EvScroll, nil, 0, scalar.Clamp(first, 0, 1-span))
+func (w *Scrollbar) moveTo(first float64) {
+	span := w.Factor - w.Value
+	rasm.Emit(w, rasm.EvScroll, nil, 0, scalar.Clamp(first, 0, 1-span))
 }

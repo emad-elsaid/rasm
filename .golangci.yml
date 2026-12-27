@@ -8,11 +8,13 @@ linters:
     - bodyclose
     - containedctx
     - contextcheck
+    - copyloopvar
     - depguard
     - dupl
     - dupword
     - durationcheck
     - errchkjson
+    - errname
     - errorlint
     - exhaustive
     - fatcontext
@@ -24,11 +26,13 @@ linters:
     - gochecknoinits
     - gocognit
     - gocritic
+    - godot
     - goheader
     - gomoddirectives
     - goprintffuncname
     - gosec
     - iface
+    - inamedparam
     - intrange
     - iotamixing
     - makezero
@@ -79,10 +83,14 @@ linters:
       statements: 40
     gocognit:
       min-complexity: 25
+    gocritic:
+      enabled-checks: [evalOrder, nestingReduce, typeDefFirst]
     goheader:
       template: "SPDX-License-Identifier: GPL-3.0-or-later"
     gosec:
       excludes: [G304, G703]
+    govet:
+      enable: [nilness, shadow, unusedwrite]
     nakedret:
       max-func-lines: 5
     nestif:
@@ -92,8 +100,16 @@ linters:
         - name: exported
         - name: package-comments
         - name: early-return
+        - name: error-return
+        - name: identical-ifelseif-conditions
+        - name: identical-switch-conditions
+        - name: import-shadowing
         - name: indent-error-flow
+        - name: multiline-if-init
+        - name: receiver-naming
         - name: superfluous-else
+        - name: unexported-return
+        - name: unnecessary-if
         - name: unnecessary-stmt
         - name: argument-limit
           arguments: [12]
@@ -101,6 +117,7 @@ linters:
           arguments: [6]
         - name: bool-literal-in-expr
         - name: confusing-naming
+        - name: confusing-results
     wsl_v5:
       default: all
       branch-max-lines: 1

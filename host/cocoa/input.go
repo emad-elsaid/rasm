@@ -14,7 +14,7 @@ import (
 
 type textRange struct{ Location, Length int }
 
-func pointer(x, y, scale float64, height int) (int, int) {
+func pointer(x, y, scale float64, height int) (px, py int) {
 	return int(math.Floor(x * scale)), height - 1 - int(math.Floor(y*scale))
 }
 

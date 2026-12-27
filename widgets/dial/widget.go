@@ -92,7 +92,7 @@ func (w *Dial) ScalarValue() float64 {
 }
 
 // Bounds reports the limits and keyboard increment.
-func (w *Dial) Bounds() (float64, float64, float64, bool, bool) {
+func (w *Dial) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
 }
 
@@ -270,7 +270,7 @@ func (w *Dial) Cancel() {
 }
 
 // Measure reserves a round face above the caption.
-func (*Dial) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Dial) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 

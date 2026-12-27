@@ -46,7 +46,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) Measure(rd *Renderer) (float32, float32) {
+func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
 	w.measured = rd
 
 	return 20, 10

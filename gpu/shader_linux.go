@@ -198,6 +198,34 @@ func (d *shaderDriverLinux) run(rt *Runtime) {
 	}
 }
 
+type shaderContext struct {
+	runtime                           *Runtime
+	e                                 shaderEGL
+	gl                                shaderGL
+	eglLib, glLib                     uintptr
+	display, config, surface, context uintptr
+	acquired                          bool
+	vao                               uint32
+	programs                          map[string]*shaderProgram
+	width, height                     int32
+	bottomUp                          []byte
+}
+
+func newShaderGL(rt *Runtime) (*shaderContext, error) {
+	c := &shaderContext{runtime: rt}
+	if err := c.init(); err != nil {
+		c.cleanup()
+
+		return nil, err
+	}
+
+	c.programs = make(map[string]*shaderProgram)
+	c.width, c.height = 1, 1
+	c.bottomUp = make([]byte, 4)
+
+	return c, nil
+}
+
 func (c *shaderContext) draw(req shaderRequest, p *shaderProgram) {
 	gl := &c.gl
 	gl.viewport(0, 0, req.width, req.height)
@@ -341,34 +369,6 @@ func shaderProgramLog(gl *shaderGL, program uint32) string {
 	return string(log)
 }
 
-type shaderContext struct {
-	runtime                           *Runtime
-	e                                 shaderEGL
-	gl                                shaderGL
-	eglLib, glLib                     uintptr
-	display, config, surface, context uintptr
-	acquired                          bool
-	vao                               uint32
-	programs                          map[string]*shaderProgram
-	width, height                     int32
-	bottomUp                          []byte
-}
-
-func newShaderGL(rt *Runtime) (*shaderContext, error) {
-	c := &shaderContext{runtime: rt}
-	if err := c.init(); err != nil {
-		c.cleanup()
-
-		return nil, err
-	}
-
-	c.programs = make(map[string]*shaderProgram)
-	c.width, c.height = 1, 1
-	c.bottomUp = make([]byte, 4)
-
-	return c, nil
-}
-
 func (c *shaderContext) resize(w, h int32) error {
 	if w == c.width && h == c.height {
 		return nil
@@ -431,8 +431,8 @@ func (c *shaderContext) init() error {
 		return fmt.Errorf("%w: bind GLES API", ErrShaderUnavailable)
 	}
 
-	if err := c.createSurface(); err != nil {
-		return err
+	if surfaceErr := c.createSurface(); surfaceErr != nil {
+		return surfaceErr
 	}
 
 	c.glLib, err = purego.Dlopen("libGLESv2.so.2", purego.RTLD_NOW)

@@ -64,13 +64,13 @@ type wrapProbe struct {
 	fullW, fitH, wrapH int
 }
 
-func (c *wrapProbe) Measure(_ *rasm.Renderer) (float32, float32) {
-	h := c.fitH
-	if c.LayoutRect.W() < float32(c.fullW) {
-		h = c.wrapH
+func (w *wrapProbe) Measure(_ *rasm.Renderer) (width, height float32) {
+	h := w.fitH
+	if w.LayoutRect.W() < float32(w.fullW) {
+		h = w.wrapH
 	}
 
-	return max(c.LayoutRect.W(), float32(c.fullW)), float32(h)
+	return max(w.LayoutRect.W(), float32(w.fullW)), float32(h)
 }
 
 func (w *wrapProbe) WidgetInfo() rasm.Metadata {

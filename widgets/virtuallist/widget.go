@@ -138,7 +138,7 @@ func (v *VirtualList) ScrollToEnd() {
 }
 
 // Measure reports the viewport size without constructing rows.
-func (v *VirtualList) Measure(rd *rasm.Renderer) (float32, float32) {
+func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
 	h := float32(v.height)
 	if h <= 0 {
 		h = float32(v.Rows) * rd.LayoutUnit()

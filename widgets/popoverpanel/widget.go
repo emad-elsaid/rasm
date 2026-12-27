@@ -45,7 +45,7 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 }
 
 // Measure reserves at least ten units of inner width for the borrowed body.
-func (n *PopoverPanel) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 	var bw, bh float32
 
 	if len(n.Kids) > 0 {

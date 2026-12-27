@@ -83,7 +83,7 @@ func meshFx(v float32) int64 {
 	return int64(floorf(v*256 + 0.5))
 }
 
-func meshFlatColor(vertex *MeshVertex, t *Texture, flatUV, nearest bool, color [4]float32) ([4]float32, [4]float32) {
+func meshFlatColor(vertex *MeshVertex, t *Texture, flatUV, nearest bool, color [4]float32) (texel, shaded [4]float32) {
 	tflat := [4]float32{1, 1, 1, 1} // the texel when uv is constant
 	if flatUV && t != nil {
 		tflat = texSample(t, vertex.U, vertex.V, nearest)
@@ -98,13 +98,13 @@ func meshFlatColor(vertex *MeshVertex, t *Texture, flatUV, nearest bool, color [
 	return tflat, flat
 }
 
-func meshBounds(axis [3]int64, lo, hi int) (int, int) {
+func meshBounds(axis [3]int64, lo, hi int) (start, end int) {
 	mn, mx := min(axis[0], axis[1], axis[2]), max(axis[0], axis[1], axis[2])
 
 	return max(int((mn-128+255)>>8), lo), min(int((mx-128)>>8)+1, hi)
 }
 
-func meshEdges(xs, ys [3]int64, x0, y0 int) ([3]int64, [3]int64, [3]int64, [3]int64) {
+func meshEdges(xs, ys [3]int64, x0, y0 int) (stepX, stepY, initial, edgeBias [3]int64) {
 	// edge k runs from vertex k+1 to k+2 (opposite vertex k): E > 0 inside.
 	// Top-left rule: an edge owns its pixels when it is a top edge
 	// (horizontal, running right) or a left edge (running up).

@@ -25,28 +25,28 @@ type undoEntry struct {
 
 type scalarValue interface {
 	ScalarValue() float64
-	SetValue(float64)
+	SetValue(value float64)
 }
 
 type numericValues interface {
 	Values() []float64
-	SetValues([]float64)
+	SetValues(values []float64)
 }
 
 type numericPair interface {
 	Values() (float64, float64)
-	SetValues(float64, float64)
+	SetValues(first, second float64)
 }
 
 type colorValue interface {
 	ColorValue() colors.Color
-	SetValueColor(colors.Color)
+	SetValueColor(color colors.Color)
 }
 
 type undoTextField interface {
 	TextValue() string
-	SetTextValue(string)
-	SetValueString(string)
+	SetTextValue(s string)
+	SetValueString(s string)
 }
 
 // StoreScalar applies a constrained value and records undo only for notifying edits that allow it.

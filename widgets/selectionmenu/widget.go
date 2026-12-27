@@ -63,8 +63,8 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 }
 
 // Measure reserves half a row of horizontal padding per caption.
-func (w *SelectionMenu) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, _ := w.layout.Measure(rd)
+func (w *SelectionMenu) Measure(rd *rasm.Renderer) (width, height float32) {
+	width, _ = w.layout.Measure(rd)
 
 	return width, float32(scalar.IRound(40 * rd.Scale()))
 }

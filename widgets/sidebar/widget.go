@@ -113,7 +113,7 @@ func (n *Sidebar) TabsVisible() bool {
 }
 
 // Measure includes active panels and the category strip.
-func (n *Sidebar) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
 }
 
@@ -287,7 +287,7 @@ func regionOverlaps(n *rasm.Base) bool {
 		return false
 	}
 
-	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(*rasm.Base) bool })
+	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(child *rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)
 }

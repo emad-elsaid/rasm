@@ -230,7 +230,7 @@ func (w *TextField) HasSelection() bool {
 }
 
 // EditDepth returns the active edit's undo and redo counts.
-func (w *TextField) EditDepth() (int, int) {
+func (w *TextField) EditDepth() (undo, redo int) {
 	if w.Edit == nil {
 		return 0, 0
 	}
@@ -364,7 +364,7 @@ func (w *TextField) CursorAt(x, y int) int {
 }
 
 // Measure reserves seven widget units by one.
-func (w *TextField) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *TextField) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

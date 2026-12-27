@@ -105,7 +105,7 @@ func (w *XYPad) SetValue(v float64) {
 }
 
 // Bounds reports limits and keyboard increment for the active axis.
-func (w *XYPad) Bounds() (float64, float64, float64, bool, bool) {
+func (w *XYPad) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	a := w.horizontal
 	if w.yActive {
 		a = w.vertical
@@ -233,7 +233,7 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 }
 
 // Measure reserves a square plot and a readout row.
-func (*XYPad) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*XYPad) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 

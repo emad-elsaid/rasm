@@ -1057,14 +1057,16 @@ func clickAction(t *testing.T, s *coretest.Session, action string) {
 
 	m := rasm.As[*Menu](s.Ctx.Popups.At(0))
 	for i := range m.RowCount() {
-		if m.RowText(i) == action {
-			r := m.RowRect(i)
-			s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
-			s.Frame()
-			require.Zero(t, s.Ctx.Popups.Len(), action)
-
-			return
+		if m.RowText(i) != action {
+			continue
 		}
+
+		r := m.RowRect(i)
+		s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
+		s.Frame()
+		require.Zero(t, s.Ctx.Popups.Len(), action)
+
+		return
 	}
 
 	t.Fatalf("missing action %q", action)
@@ -1600,12 +1602,12 @@ func TestCountCodePoints(t *testing.T) {
 }
 
 func TestItemColors(t *testing.T) {
-	theme := theme.WCol{
+	style := theme.WCol{
 		Inner: [4]uint8{100, 100, 100, 255}, Text: [4]uint8{255, 255, 255, 255},
 		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
 		TextSel: [4]uint8{1, 2, 3, 4},
 	}
-	w := itemColors(&theme, rasm.STHover)
+	w := itemColors(&style, rasm.STHover)
 	// inner * 0.8 + text * 0.2 = 131
 	require.Equal(t, uint8(131), w.Inner[0])
 	require.Equal(t, uint8(255), w.Inner[3])
@@ -1614,7 +1616,7 @@ func TestItemColors(t *testing.T) {
 	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
 	require.Equal(t, uint8(255), w.Text[3])
 
-	w = itemColors(&theme, rasm.STDisabled|rasm.STHover)
+	w = itemColors(&style, rasm.STDisabled|rasm.STHover)
 	require.Equal(t, uint8(128), w.Text[3])
 	require.Equal(t, uint8(64), w.Inner[3])
 }

@@ -33,7 +33,7 @@ const (
 
 // Curve maps a time fraction to an interpolation fraction.
 type Curve interface {
-	Eval(float32) float32
+	Eval(t float32) float32
 }
 
 // EaseFunc adapts a custom easing function to Curve.

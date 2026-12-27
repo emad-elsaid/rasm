@@ -59,7 +59,7 @@ type rowModel interface {
 
 type renaming interface {
 	RenameBegin(row int) string
-	Rename(row int, text string) bool
+	Rename(row int, name string) bool
 	RenameEnd()
 }
 
@@ -276,13 +276,13 @@ func (w *List) SetView(axis, first int) {
 }
 
 // Measure reserves eight units of width and room for the requested rows and header.
-func (w *List) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *List) Measure(rd *rasm.Renderer) (width, height float32) {
 	row := float32(w.model.RowH())
 	if row <= 0 {
 		row = rd.LayoutUnit()
 	}
 
-	height := float32(w.Rows)*row + 0.3*rd.LayoutUnit()
+	height = float32(w.Rows)*row + 0.3*rd.LayoutUnit()
 	if len(w.Headers) > 0 {
 		height += rd.LayoutUnit()
 	}
@@ -818,9 +818,10 @@ func (w *List) drawHeaders(rd *rasm.Renderer, x0, width int) {
 		return
 	}
 
-	if h, ok := w.model.(interface {
-		DrawHeader(*rasm.Renderer, image.Rectangle)
-	}); ok {
+	h, ok := w.model.(interface {
+		DrawHeader(rd *rasm.Renderer, bounds image.Rectangle)
+	})
+	if ok {
 		h.DrawHeader(rd, rasm.Pixels(x0, w.Y+w.RowPad(), width, hh))
 
 		return
@@ -980,13 +981,13 @@ func (m model) SelectRow(row int) {
 	w.SetValue(float64(row))
 }
 
-func (m model) Rename(row int, text string) bool {
+func (m model) Rename(row int, name string) bool {
 	w := m.List
 	if row < 0 || row >= len(w.Items) {
 		return false
 	}
 
-	w.Items[row] = text
+	w.Items[row] = name
 
 	return true
 }

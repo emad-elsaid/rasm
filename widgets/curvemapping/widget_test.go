@@ -43,14 +43,14 @@ func TestFallbackCurvePoints(t *testing.T) {
 	checkCurveChannels(t, curve, peak)
 
 	// the channel enum switches the graph channel
-	enum := rasm.As[*enum.Enum](curve.Kids[0].Child(0))
-	require.Equal(t, "enum", enum.Type())
-	require.Equal(t, []string{"C", "R", "G"}, enum.Items)
+	selector := rasm.As[*enum.Enum](curve.Kids[0].Child(0))
+	require.Equal(t, "enum", selector.Type())
+	require.Equal(t, []string{"C", "R", "G"}, selector.Items)
 
 	root := column.New(column.Opt{}, curve)
 	ctx := coretest.Bind(root)
 
-	enum.SetValue(1)
+	selector.SetValue(1)
 	require.Equal(t, "R", CurveChannel(curve))
 	require.Equal(t, 0, calls, "switching channels does not report")
 

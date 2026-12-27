@@ -20,7 +20,7 @@ type motionProbe struct {
 	color         [4]uint8
 }
 
-func (*motionProbe) Measure(*rasm.Renderer) (float32, float32) {
+func (*motionProbe) Measure(*rasm.Renderer) (width, height float32) {
 	return 100, 40
 }
 

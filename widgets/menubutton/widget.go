@@ -27,15 +27,15 @@ type Menubutton struct {
 
 // New is a header pulldown (File, Edit, ...).
 func New(title string, items []menu.Item, opt Opt) *Menubutton {
-	button := &Menubutton{Icon: opt.Icon}
-	rasm.InitBase(button)
+	w := &Menubutton{Icon: opt.Icon}
+	rasm.InitBase(w)
 
-	button.caption = text.New(title, text.Opt{CaptionOf: &button.Base})
-	opt.Apply(button)
-	button.SetTooltip(opt.Tooltip)
-	button.SetMenuItems(items)
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
+	opt.Apply(w)
+	w.SetTooltip(opt.Tooltip)
+	w.SetMenuItems(items)
 
-	return button
+	return w
 }
 
 // DisplayText returns the pulldown caption.
@@ -106,8 +106,8 @@ func (n *Menubutton) Key(e *input.Event) int {
 }
 
 // Measure adds horizontal padding to the icon and text width.
-func (n *Menubutton) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := text.Width(rd, n.caption.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+func (n *Menubutton) Measure(rd *rasm.Renderer) (width, height float32) {
+	width = text.Width(rd, n.caption.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }
@@ -143,13 +143,13 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.
-func (w *Menubutton) SetMenuItems(items []menu.Item) {
-	w.items = menu.Spec(items)
+func (n *Menubutton) SetMenuItems(items []menu.Item) {
+	n.items = menu.Spec(items)
 }
 
 // Destroy releases the copied menu items.
-func (w *Menubutton) Destroy() {
-	w.items = nil
+func (n *Menubutton) Destroy() {
+	n.items = nil
 }
 
 func (n *Menubutton) open() {

@@ -13,11 +13,11 @@ import (
 
 func TestTextPage(t *testing.T) {
 	page := textPage()
-	app := app.New().NewWindowWith("Text", [2]int{1180, 760}, app.Opts{}, page)
+	win := app.New().NewWindowWith("Text", [2]int{1180, 760}, app.Opts{}, page)
 
-	defer app.Close()
+	defer win.Close()
 
-	frame := app.RenderRaster(1180, 760, true)
+	frame := win.RenderRaster(1180, 760, true)
 
 	var (
 		rows  int

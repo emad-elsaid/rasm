@@ -31,7 +31,7 @@ func NewHeadlessSurface(w, h int) *HeadlessSurface {
 }
 
 // Size returns the surface size.
-func (s *HeadlessSurface) Size() (int, int) {
+func (s *HeadlessSurface) Size() (width, height int) {
 	return s.w, s.h
 }
 

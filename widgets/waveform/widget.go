@@ -46,7 +46,7 @@ func (*Waveform) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves sixteen by four layout units.
-func (*Waveform) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Waveform) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 4 * rd.LayoutUnit()
 }
 

@@ -60,9 +60,9 @@ func (rt *Runtime) NewWindowWithRenderer(
 	w.raster = gpu.NewRaster(w.width, w.height)
 
 	recovered, err := selection.Attach(plan, func(driver gpu.Win32Driver) error {
-		back, err := driver.OpenWin32(w.hwnd)
-		if err != nil {
-			return err
+		back, openErr := driver.OpenWin32(w.hwnd)
+		if openErr != nil {
+			return openErr
 		}
 
 		w.backend, w.rendererName = back, driver.Name()

@@ -87,7 +87,7 @@ func (f *flow) configure(o Opt) {
 
 // Measure returns the intrinsic size of an explicit group, including hidden children.
 // This does not change tree ownership or apply widget options.
-func Measure(rd *rasm.Renderer, o Opt, children ...*rasm.Base) (float32, float32) {
+func Measure(rd *rasm.Renderer, o Opt, children ...*rasm.Base) (width, height float32) {
 	var f flow
 
 	f.configure(o)
@@ -225,7 +225,7 @@ func (f *Layout) Detached(child *rasm.Base) {
 }
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
-func (f *Layout) Measure(rd *rasm.Renderer) (float32, float32) {
+func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
 	a := f.axes(rd, f.owner.LayoutRect)
 	f.collect(rd, f.owner.Kids, nil, false)
 
@@ -234,7 +234,7 @@ func (f *Layout) Measure(rd *rasm.Renderer) (float32, float32) {
 	return f.measure(a, f.placed)
 }
 
-func (f *flow) measure(a axes, constrained bool) (float32, float32) {
+func (f *flow) measure(a axes, constrained bool) (width, height float32) {
 	main, cross := f.breakLines(a, constrained)
 
 	return f.xy(main+a.main.total(), cross+a.cross.total())
@@ -273,7 +273,7 @@ func (f *Layout) storeItem(c *rasm.Base, item Item) {
 	f.owner.Relayout()
 }
 
-func (f *Flex) flexAxis() (bool, bool) {
+func (f *Flex) flexAxis() (horizontal, reverse bool) {
 	return !f.vertical(), f.reversed()
 }
 
@@ -308,7 +308,7 @@ func (f *flow) vertical() bool {
 	return f.direction == Column || f.direction == ColumnReverse
 }
 
-func (f *flow) xy(x, y float32) (float32, float32) {
+func (f *flow) xy(x, y float32) (main, cross float32) {
 	if f.vertical() {
 		return y, x
 	}
@@ -322,7 +322,7 @@ func (e edges) total() float32 {
 	return e.before + e.after
 }
 
-func (f *flow) edges(p Insets) (edges, edges) {
+func (f *flow) edges(p Insets) (main, cross edges) {
 	x, y := edges{p.Left, p.Right}, edges{p.Top, p.Bottom}
 	if f.vertical() {
 		return y, x
@@ -469,7 +469,7 @@ type line struct {
 	size, height      float32
 }
 
-func (f *flow) breakLines(a axes, constrained bool) (float32, float32) {
+func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
 	var main, cross, extra float32
 
 	l := line{}
@@ -595,7 +595,7 @@ func (b *box) factor(space float32) float32 {
 	return max(0, b.grow)
 }
 
-func distribute(mode Alignment, space float32, n int, reverse bool) (float32, float32) {
+func distribute(mode Alignment, space float32, n int, reverse bool) (offset, gap float32) {
 	if n == 0 {
 		return 0, 0
 	}
@@ -762,6 +762,14 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 	rasm.Arrange(b.child, x, y, w, h, rd)
 }
 
+// Gutters controls child gaps and container insets.
+type Gutters struct {
+	Align                      bool
+	owner                      *rasm.Base
+	Spacing, Padding           int
+	spacingUnits, paddingUnits float32
+}
+
 // Init applies common container spacing and attaches children.
 func (s *Gutters) Init(owner rasm.Widget, o rasm.Opt, join bool, gap *int, padding int, children []rasm.Widget) {
 	n := rasm.InitBase(owner)
@@ -786,14 +794,6 @@ func (s *Gutters) Init(owner rasm.Widget, o rasm.Opt, join bool, gap *int, paddi
 // ContainerGutters exposes shared spacing controls to the inspector.
 func (s *Gutters) ContainerGutters() *Gutters {
 	return s
-}
-
-// Gutters controls child gaps and container insets.
-type Gutters struct {
-	Align                      bool
-	owner                      *rasm.Base
-	Spacing, Padding           int
-	spacingUnits, paddingUnits float32
 }
 
 // Gap resolves the spacing override or uses the container's default gap.
@@ -841,27 +841,27 @@ func (s *Gutters) SetSpacingUnits(units float32) {
 }
 
 // SetSpacing sets the gap between children in pixels.
-func (v *Gutters) SetSpacing(px int) {
-	n := v.owner
+func (s *Gutters) SetSpacing(px int) {
+	n := s.owner
 	n.Stale()
 
-	v.Spacing = px
+	s.Spacing = px
 
 	n.Relayout()
 }
 
 // SetPadding sets the inset around children in pixels.
-func (v *Gutters) SetPadding(px int) {
-	n := v.owner
+func (s *Gutters) SetPadding(px int) {
+	n := s.owner
 	n.Stale()
 
-	v.Padding = px
+	s.Padding = px
 
 	n.Relayout()
 }
 
 // SetAlign joins adjacent controls into an aligned group.
-func (v *Gutters) SetAlign(on bool) {
-	n := v.owner
-	n.UpdateStyle(&v.Align, on, true)
+func (s *Gutters) SetAlign(on bool) {
+	n := s.owner
+	n.UpdateStyle(&s.Align, on, true)
 }

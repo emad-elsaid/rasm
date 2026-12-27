@@ -27,25 +27,25 @@ func TestBrowse(t *testing.T) {
 	require.Len(t, field.Kids, 2)
 
 	text := rasm.As[*textfield.TextField](field.Child(0))
-	button := rasm.As[*button.Button](field.Child(1))
+	browse := rasm.As[*button.Button](field.Child(1))
 
 	require.Equal(t, "textfield", text.Type())
 	require.Equal(t, "Path", text.Label)
-	require.Equal(t, "button", button.Type())
-	require.Equal(t, icons.FileFolder(), button.Icon)
+	require.Equal(t, "button", browse.Type())
+	require.Equal(t, icons.FileFolder(), browse.Icon)
 	require.True(t, Directory(field))
 	require.Equal(t, "/tmp/start", Value(field))
 
 	root := column.New(column.Opt{}, field)
 	coretest.Bind(root)
-	rasm.Click(button)
+	rasm.Click(browse)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 	require.Equal(t, "/tmp/chosen", Value(field))
 
 	// a cancelled host picker changes nothing
 	picked = ""
 
-	rasm.Click(button)
+	rasm.Click(browse)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 
 	// typing reports through the text field's change

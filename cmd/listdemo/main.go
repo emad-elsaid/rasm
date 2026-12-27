@@ -36,7 +36,7 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	ctx, tree, list, grid := buildViews()
+	ctx, treeView, listView, grid := buildViews()
 	ctx.SetAnimations(false)
 
 	if !host.Supported() {
@@ -62,19 +62,19 @@ func run(timeout time.Duration, dump string) int {
 	// hover the fifth list row, then draw again
 	top := viewTop()
 	hoverRow := 4
-	ctx.Motion(list.X+120, list.Y+top+hoverRow*20+10, 0)
+	ctx.Motion(listView.X+120, listView.Y+top+hoverRow*20+10, 0)
 
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
 
 	r := win.Raster()
-	printViews(win, tree, list, grid)
+	printViews(win, treeView, listView, grid)
 
-	listOK := checkList(r, list, top)
-	triOK, triY, ind := checkChevron(r, tree, top)
+	listOK := checkList(r, listView, top)
+	triOK, triY, ind := checkChevron(r, treeView, top)
 	gridOK := checkGrid(r, grid)
-	textOK := checkTreeText(r, tree, triY, ind)
+	textOK := checkTreeText(r, treeView, triY, ind)
 
 	if dump != "" {
 		if err := demoutil.DumpRaster(r, dump); err != nil {
@@ -207,7 +207,7 @@ func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
 	return selPass && hotPass
 }
 
-func checkChevron(r *gpu.Raster, treeWidget *tree.Tree, top int) (bool, int, int) {
+func checkChevron(r *gpu.Raster, treeWidget *tree.Tree, top int) (passed bool, centerY, indent int) {
 	ind := treeWidget.Indent()
 	triX := treeWidget.X + 3 + ind + ind/2
 	triY := treeWidget.Y + top + 2*20 + 10
@@ -282,9 +282,9 @@ func gridCols(n *gridview.Gridview) int {
 func gridTile(n *gridview.Gridview, i int) image.Rectangle {
 	tile, p, cols := 4*rasm.Unit(), rasm.Pad(), gridCols(n)
 	gap := float32(n.W-cols*tile) / float32(cols+1)
-	row, col := i/cols, i%cols
+	rowIndex, col := i/cols, i%cols
 
 	return rasm.Pixels(
 		int(float32(n.X)+gap+float32(col)*(float32(tile)+gap)+0.5),
-		n.Y+p+(row-n.Scroll)*(tile+p), tile, tile)
+		n.Y+p+(rowIndex-n.Scroll)*(tile+p), tile, tile)
 }

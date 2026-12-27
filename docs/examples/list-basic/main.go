@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region list-basic
-	list := list.New(
+	items := list.New(
 		[]string{"Cube", "Camera", "Light", "Mesh", "Empty"},
 		0, list.Opt{
 			Rows: 5,
@@ -27,12 +27,12 @@ func main() {
 			},
 		})
 	// #endregion list-basic
-	example.Show("list-basic", 340, 260, list)
+	example.Show("list-basic", 340, 260, items)
 }
 
 func alternate() {
 	// #region list-basic-alternate
-	list := list.New(
+	items := list.New(
 		[]string{"Sphere", "Suzanne", "Cylinder", "Plane"}, 1,
 		list.Opt{
 			Rows: 4,
@@ -43,5 +43,5 @@ func alternate() {
 		},
 	)
 	// #endregion list-basic-alternate
-	example.Show("list-basic-alternate", 340, 240, list)
+	example.Show("list-basic-alternate", 340, 240, items)
 }

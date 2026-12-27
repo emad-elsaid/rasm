@@ -125,8 +125,8 @@ const (
 )
 
 // BaseWidget exposes the tree node shared by widgets that embed Base.
-func (b *Base) BaseWidget() *Base {
-	return b
+func (n *Base) BaseWidget() *Base {
+	return n
 }
 
 // A11yLinks returns the widget's stable reader identity and subtree links.
@@ -278,72 +278,72 @@ func (n *Base) Ctx() *Context {
 }
 
 // Add appends a child, moving it from its previous parent if necessary.
-func (parent *Base) Add(child Widget) bool {
-	return parent.AddAt(child, -1)
+func (n *Base) Add(child Widget) bool {
+	return n.AddAt(child, -1)
 }
 
 // AddAt reparents a child at index, with -1 placing it last.
-func (parent *Base) AddAt(w Widget, index int) bool {
-	if parent == nil || parent.Widget == nil {
+func (n *Base) AddAt(w Widget, index int) bool {
+	if n == nil || n.Widget == nil {
 		return false
 	}
 
 	child := constructedBase(w)
-	if child == nil || child == parent || child.ctxRoot != nil {
+	if child == nil || child == n || child.ctxRoot != nil {
 		return false
 	}
 
-	if parent.Parent.IsWithin(child) {
+	if n.Parent.IsWithin(child) {
 		return false // under itself: the tree would be a cycle
 	}
 
-	if c, ok := parent.Widget.(ChildAcceptor); ok && child.Parent != parent && !c.Accept(child) {
+	if c, ok := n.Widget.(ChildAcceptor); ok && child.Parent != n && !c.Accept(child) {
 		return false
 	}
 
-	if child.Parent == parent {
+	if child.Parent == n {
 		// a reorder inside one parent never detaches
-		parent.Move(child, index)
+		n.Move(child, index)
 
 		return true
 	}
 
 	if child.Parent != nil {
 		// keep alive across the move
-		nodeDetach(child, parent.Ctx())
+		nodeDetach(child, n.Ctx())
 
-		if child.Parent != nil || child.ctxRoot != nil || parent.IsWithin(child) {
+		if child.Parent != nil || child.ctxRoot != nil || n.IsWithin(child) {
 			return false
 		}
 	}
 
-	if index < 0 || index > len(parent.Kids) {
-		index = len(parent.Kids)
+	if index < 0 || index > len(n.Kids) {
+		index = len(n.Kids)
 	}
 
-	parent.Kids = append(parent.Kids, nil)
-	copy(parent.Kids[index+1:], parent.Kids[index:])
+	n.Kids = append(n.Kids, nil)
+	copy(n.Kids[index+1:], n.Kids[index:])
 
-	parent.Kids[index] = child
-	child.Parent = parent
+	n.Kids[index] = child
+	child.Parent = n
 
-	if ctx := parent.Ctx(); ctx != nil {
+	if ctx := n.Ctx(); ctx != nil {
 		ctx.mountTree(child)
 	}
 
-	parent.Relayout()
+	n.Relayout()
 
 	return true
 }
 
 // Remove detaches w if it is a direct child.
-func (parent *Base) Remove(w Widget) {
-	if parent == nil || w == nil {
+func (n *Base) Remove(w Widget) {
+	if n == nil || w == nil {
 		return
 	}
 
 	child := BaseOf(w)
-	if child == nil || child.Parent != parent {
+	if child == nil || child.Parent != n {
 		return
 	}
 
@@ -352,27 +352,27 @@ func (parent *Base) Remove(w Widget) {
 }
 
 // Move reorders a child within its parent without interrupting focus or text editing.
-func (parent *Base) Move(w Widget, index int) bool {
+func (n *Base) Move(w Widget, index int) bool {
 	if w == nil {
 		return false
 	}
 
 	child := BaseOf(w)
-	if parent == nil || child == nil || child.Parent != parent {
+	if n == nil || child == nil || child.Parent != n {
 		return false
 	}
 
 	from := 0
-	for from < len(parent.Kids) && parent.Kids[from] != child {
+	for from < len(n.Kids) && n.Kids[from] != child {
 		from++
 	}
 
-	if from == len(parent.Kids) {
+	if from == len(n.Kids) {
 		return false
 	}
 
-	if index < 0 || index >= len(parent.Kids) {
-		index = len(parent.Kids) - 1
+	if index < 0 || index >= len(n.Kids) {
+		index = len(n.Kids) - 1
 	}
 
 	if from == index {
@@ -381,15 +381,15 @@ func (parent *Base) Move(w Widget, index int) bool {
 
 	// shift the ones between, in place
 	if from < index {
-		copy(parent.Kids[from:index], parent.Kids[from+1:index+1])
+		copy(n.Kids[from:index], n.Kids[from+1:index+1])
 	} else {
-		copy(parent.Kids[index+1:from+1], parent.Kids[index:from])
+		copy(n.Kids[index+1:from+1], n.Kids[index:from])
 	}
 
-	parent.Kids[index] = child
+	n.Kids[index] = child
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
-	parent.Relayout()
+	n.Relayout()
 
 	return true
 }
@@ -762,7 +762,7 @@ func (n *Base) ShiftTree(dx, dy int) {
 }
 
 // CachedSize reports the last measured size without triggering layout.
-func (n *Base) CachedSize() (float32, float32) {
+func (n *Base) CachedSize() (width, height float32) {
 	return n.natW, n.natH
 }
 

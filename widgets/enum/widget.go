@@ -45,21 +45,21 @@ func New(label string, items []string, value string, opt Opt) *Enum {
 }
 
 // HoveredIndex returns the hovered segment or -1.
-func (w *Enum) HoveredIndex() int {
-	return w.Hot
+func (n *Enum) HoveredIndex() int {
+	return n.Hot
 }
 
 // SetVertical stacks the enum choices vertically.
-func (w *Enum) SetVertical(on bool) {
-	w.Stale()
+func (n *Enum) SetVertical(on bool) {
+	n.Stale()
 
-	if w.Vertical == on {
+	if n.Vertical == on {
 		return
 	}
 
-	w.Vertical = on
-	w.Relayout()
-	w.Invalidate()
+	n.Vertical = on
+	n.Relayout()
+	n.Invalidate()
 }
 
 // WidgetInfo exposes the choices as a radio group.
@@ -73,7 +73,7 @@ func (*Enum) WidgetInfo() rasm.Metadata {
 }
 
 // Measure sums horizontal segment widths or stacks unit-height rows.
-func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Enum) Measure(rd *rasm.Renderer) (width, height float32) {
 	labels := n.Items
 	if n.Vertical {
 		var widest float32

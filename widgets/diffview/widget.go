@@ -119,7 +119,7 @@ func (w *DiffView) SetMode(mode Mode) {
 }
 
 // Measure requests the preferred row count and room for two columns.
-func (w *DiffView) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *DiffView) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 24 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
 }
 

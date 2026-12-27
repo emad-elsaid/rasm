@@ -37,12 +37,12 @@ type SelectionHandles struct {
 
 // New creates controls for an editor that supports draggable selections.
 func New(owner rasm.Widget) *SelectionHandles {
-	editor := rasm.As[editor](owner)
-	if editor == nil {
+	target := rasm.As[editor](owner)
+	if target == nil {
 		return nil
 	}
 
-	w := &SelectionHandles{editor: editor, menu: selectionmenu.New(editor)}
+	w := &SelectionHandles{editor: target, menu: selectionmenu.New(target)}
 	rasm.InitBase(w)
 	w.menu.SetLayoutVisible(false)
 	w.Add(w.menu)

@@ -108,9 +108,9 @@ func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
 	return s.sink.ExecuteCommand(c)
 }
 
-func (s *SoftwareBackend) setTextResources(text *text.Resources) {
+func (s *SoftwareBackend) setTextResources(resources *text.Resources) {
 	if s.Target != nil {
-		s.Target.SetTextResources(text)
+		s.Target.SetTextResources(resources)
 	}
 }
 
@@ -155,13 +155,13 @@ func (s *SoftwareBackend) drawLCDText(x, y float32, run *text.Run, rgba [4]float
 	}
 }
 
-func (s *SoftwareBackend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
+func (s *SoftwareBackend) drawText(x, y float32, content string, size float32, rgba [4]float32) {
 	s.stats.Texts++
 	if s.Target == nil || s.NoText {
 		return
 	}
 
-	s.Target.DrawText(x, y, text, size, rgba)
+	s.Target.DrawText(x, y, content, size, rgba)
 }
 
 func (s *SoftwareBackend) drawMesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32) {

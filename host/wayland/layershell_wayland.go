@@ -15,7 +15,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// zwlr_layer_shell_v1.layer
+// Layer values from zwlr_layer_shell_v1.layer.
 const (
 	layerBackground uint32 = 0
 	layerBottom     uint32 = 1
@@ -148,7 +148,7 @@ func (ls *layerSurface) destroy() {
 }
 
 // layerSize returns zero on each doubly anchored axis so the compositor chooses its size.
-func layerSize(a, lw, lh int) (uint32, uint32) {
+func layerSize(a, lw, lh int) (width, height uint32) {
 	fillX := a&layerAnchorLeft != 0 && a&layerAnchorRight != 0
 	fillY := a&layerAnchorTop != 0 && a&layerAnchorBottom != 0
 	ww, hh := uint32(min(max(lw, 0), math.MaxInt32)), uint32(min(max(lh, 0), math.MaxInt32))

@@ -42,7 +42,7 @@ func New(label string, value bool, o Opt) *Checkbox {
 }
 
 // Measure reserves 0.7 units for an unlabeled box.
-func (b *Checkbox) Measure(rd *rasm.Renderer) (float32, float32) {
+func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.caption.Text != "" {
 		w = rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad()
@@ -128,19 +128,19 @@ func (b *Boolean) SetValue(value float64) {
 }
 
 // Configure sets the initial value, reset target and change callback.
-func (n *Boolean) Configure(value bool, o Opt) {
-	owner := n.OwnerBase()
+func (b *Boolean) Configure(value bool, o Opt) {
+	owner := b.OwnerBase()
 	o.Apply(owner)
-	n.SetValueInitial(scalar.Btof(value))
+	b.SetValueInitial(scalar.Btof(value))
 
 	if o.Default != nil {
-		n.SetDefault(scalar.Btof(*o.Default))
+		b.SetDefault(scalar.Btof(*o.Default))
 	}
 
 	if o.OnChange != nil {
 		cb := o.OnChange
 
-		rasm.On(owner, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value != 0) }})
+		rasm.On(owner, rasm.Handlers{Change: func(rasm.Widget) { cb(b.Value != 0) }})
 	}
 }
 
@@ -339,7 +339,7 @@ func (b *Boolean) TrackPress(x, y int) bool {
 	b.lastX, b.lastY = x, y
 
 	return Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
-		target, ok := n.Widget.(interface{ setBoolean(float64) bool })
+		target, ok := n.Widget.(interface{ setBoolean(value float64) bool })
 
 		return ok && target.setBoolean(b.dragValue)
 	})
@@ -384,11 +384,11 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 }
 
 // LabelValue returns the control's label.
-func (w *Checkbox) LabelValue() string {
-	return w.caption.Text
+func (b *Checkbox) LabelValue() string {
+	return b.caption.Text
 }
 
 // SetLabel sets the control's label.
-func (w *Checkbox) SetLabel(s string) {
-	w.caption.SetText(s)
+func (b *Checkbox) SetLabel(s string) {
+	b.caption.SetText(s)
 }

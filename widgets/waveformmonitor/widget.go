@@ -63,7 +63,7 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 }
 
 // Measure reserves sixteen by nine layout units.
-func (*WaveformMonitor) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*WaveformMonitor) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 

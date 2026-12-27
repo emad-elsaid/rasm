@@ -269,7 +269,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 
 	count := int(be16(nm[2:]))
 
-	strings := int(be16(nm[4:]))
+	stringOffset := int(be16(nm[4:]))
 	for r := 0; r < count && 6+(r+1)*12 <= len(nm); r++ {
 		rec := nm[6+r*12:]
 		plat := be16(rec)
@@ -280,11 +280,11 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		familyName := id == 1 || id == 16
 		supported := plat == 0 || plat == 1 || plat == 3
 
-		if !familyName || !supported || strings+soff+length > len(nm) {
+		if !familyName || !supported || stringOffset+soff+length > len(nm) {
 			continue
 		}
 
-		family := nameUTF8(nm[strings+soff:strings+soff+length], plat != 1)
+		family := nameUTF8(nm[stringOffset+soff:stringOffset+soff+length], plat != 1)
 		if family != "" {
 			add(family)
 		}

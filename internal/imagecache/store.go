@@ -64,17 +64,17 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 		c.entries = map[key]*entry{}
 	}
 
-	key := keyOf(src, target)
-	if e, ok := c.entries[key]; ok {
+	cacheKey := keyOf(src, target)
+	if e, ok := c.entries[cacheKey]; ok {
 		e.used = c.gen
 		c.touch(e)
 
 		return e.ib, nil
 	}
 
-	e := &entry{key: key, used: c.gen}
+	e := &entry{key: cacheKey, used: c.gen}
 
-	c.entries[key] = e
+	c.entries[cacheKey] = e
 	c.front(e)
 
 	req := &Request{entry: e, target: target}

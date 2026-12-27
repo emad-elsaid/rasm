@@ -71,13 +71,13 @@ func (w *Markdown) SetSource(source string) {
 }
 
 // Measure uses the placed width, falling back to the window width on first layout.
-func (w *Markdown) Measure(rd *rasm.Renderer) (float32, float32) {
-	width := w.LayoutRect.W()
-	if ctx := w.Ctx(); width <= 0 && ctx != nil {
-		width = float32(ctx.WinW)
+func (w *Markdown) Measure(rd *rasm.Renderer) (width, height float32) {
+	available := w.LayoutRect.W()
+	if ctx := w.Ctx(); available <= 0 && ctx != nil {
+		available = float32(ctx.WinW)
 	}
 
-	return w.layout(rd, width, false)
+	return w.layout(rd, available, false)
 }
 
 // Arrange gives each table row the height of its tallest wrapped cell.
@@ -104,7 +104,7 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 	}
 }
 
-func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (float32, float32) {
+func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (naturalWidth, naturalHeight float32) {
 	bounds := w.LayoutRect
 
 	var height, natural float32

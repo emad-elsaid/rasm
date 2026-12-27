@@ -520,7 +520,7 @@ func (r *Raster) Widget(x, y, w, h, radius float32, corners int,
 		innerTop, innerBottom, outline, outlineWidth, emboss, r.alpha != 0)
 }
 
-func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner paint, keep bool) (int, int) {
+func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner paint, keep bool) (start, end int) {
 	rowInside := (sy-y) >= safe && (y+h-sy) >= safe
 	sa, sb := x1, x1 // interior span of this row, filled directly
 
@@ -548,7 +548,7 @@ func (b roundedBox) distance(x, y float32) float32 {
 }
 
 // interior returns a conservative span of fully covered pixels, even with square corners.
-func (b roundedBox) interior(y float32, x0, x1 int) (int, int) {
+func (b roundedBox) interior(y float32, x0, x1 int) (start, end int) {
 	dy := absf(y - b.cy)
 	if dy > b.hh-1 || max(absf(b.cx), absf(b.cy), b.hw, b.hh) > 1e6 {
 		return x1, x1
@@ -1056,8 +1056,8 @@ func (r *Raster) TextResources() *text.Resources {
 }
 
 // SetTextResources binds fonts to this raster and its sink; nil selects a new private owner.
-func (r *Raster) SetTextResources(text *text.Resources) {
-	r.text = text
+func (r *Raster) SetTextResources(resources *text.Resources) {
+	r.text = resources
 	if s, ok := r.sink.(textResourceSink); ok {
 		s.SetTextResources(r.TextResources())
 	}
@@ -1074,8 +1074,8 @@ func (r *Raster) SetFont(family string, flags int) {
 }
 
 // DrawText draws a string at baseline position (x, y).
-func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float32) bool {
-	if text == "" {
+func (r *Raster) DrawText(x, y float32, s string, size float32, rgba [4]float32) bool {
+	if s == "" {
 		return true
 	}
 
@@ -1083,9 +1083,9 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 	fonts := r.TextResources()
 
 	if r.sink != nil {
-		run := fonts.Layout(r.fontFamily, flags, size, text)
+		run := fonts.Layout(r.fontFamily, flags, size, s)
 		if run == nil || run.ColorPixels(packedRGB(rgba[0], rgba[1], rgba[2])) == nil {
-			r.streamText(x, y, text, size, rgba)
+			r.streamText(x, y, s, size, rgba)
 		} else {
 			r.DrawTextRun(x, y, run, rgba)
 		}
@@ -1093,10 +1093,10 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 		return true
 	}
 
-	run, advance := fonts.PrepareText(r.fontFamily, flags, size, text)
+	run, advance := fonts.PrepareText(r.fontFamily, flags, size, s)
 
 	if run == nil && advance == 0 {
-		_, ok := fonts.MeasureText(r.fontFamily, flags, size, text)
+		_, ok := fonts.MeasureText(r.fontFamily, flags, size, s)
 
 		return ok
 	}
@@ -1153,12 +1153,12 @@ func (r *Raster) DrawTextRun(x, y float32, run *text.Run, rgba [4]float32) {
 }
 
 // MeasureText uses the attached backend's metrics when it provides them.
-func (r *Raster) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
+func (r *Raster) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
 	if measure := r.MeasureTextFunc(); measure != nil {
-		return measure(family, flags, size, text)
+		return measure(family, flags, size, s)
 	}
 
-	return r.TextResources().MeasureText(family, flags, size, text)
+	return r.TextResources().MeasureText(family, flags, size, s)
 }
 
 // MeasureTextFunc returns the backend callback when it supplies its own metrics.
@@ -1451,7 +1451,7 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	}
 }
 
-func widgetInnerColors(top, bottom *[4]float32) (*[4]float32, *[4]float32) {
+func widgetInnerColors(top, bottom *[4]float32) (upper, lower *[4]float32) {
 	if top == nil {
 		top = bottom
 	}
@@ -1770,7 +1770,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 	}
 }
 
-func polygonBounds(pts [][2]float32) (float32, float32, float32, float32) {
+func polygonBounds(pts [][2]float32) (minX, minY, maxX, maxY float32) {
 	minx, miny := pts[0][0], pts[0][1]
 	maxx, maxy := minx, miny
 
@@ -2841,9 +2841,10 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
 	hw := width * 0.5
 
-	if _, _, _, _, ok := r.clipBox(
+	_, _, _, _, ok := r.clipBox(
 		min(ax, bx)-hw-1, min(ay, by)-hw-1,
-		max(ax, bx)+hw+1, max(ay, by)+hw+1); !ok {
+		max(ax, bx)+hw+1, max(ay, by)+hw+1)
+	if !ok {
 		return
 	}
 
@@ -2982,13 +2983,13 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) uint32,
 	}
 }
 
-func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]float32) {
+func (r *Raster) streamText(x, y float32, s string, size float32, rgba [4]float32) {
 	if r.sink == nil || !(rgba[3] > 0) || r.clipEmpty() {
 		return
 	}
 
 	if r.emitClip() {
-		r.sink.Text(x, y, text, size, rgba)
+		r.sink.Text(x, y, s, size, rgba)
 	}
 }
 

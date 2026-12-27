@@ -143,7 +143,7 @@ func Decoder() imbuf.Decoder {
 	return codec.Still(imbuf.ImagePNM, isPNM, probe, decodePNM)
 }
 
-func probe(data []byte) (int, int, bool) {
+func probe(data []byte) (width, height int, valid bool) {
 	_, w, h, _, _, ok := pnmHeader(data)
 
 	return w, h, ok

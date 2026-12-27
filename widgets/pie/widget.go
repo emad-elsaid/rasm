@@ -117,27 +117,27 @@ func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
 }
 
 // HoveredIndex returns the highlighted wedge or -1 when none is highlighted.
-func (p *Pie) HoveredIndex() int {
-	return p.Hot
+func (n *Pie) HoveredIndex() int {
+	return n.Hot
 }
 
 // RowCount returns the number of visible wedges, including More.
-func (p *Pie) RowCount() int {
-	return len(p.items)
+func (n *Pie) RowCount() int {
+	return len(n.items)
 }
 
 // RowRect returns the screen bounds of a pie item.
-func (p *Pie) RowRect(i int) image.Rectangle {
-	return pieItemRect(rasm.CtxRenderer(p.Ctx()), p, i)
+func (n *Pie) RowRect(i int) image.Rectangle {
+	return pieItemRect(rasm.CtxRenderer(n.Ctx()), n, i)
 }
 
 // RowText returns the wedge label or an empty string for an invalid index.
-func (p *Pie) RowText(i int) string {
-	if i < 0 || i >= len(p.items) {
+func (n *Pie) RowText(i int) string {
+	if i < 0 || i >= len(n.items) {
 		return ""
 	}
 
-	return p.items[i].Text
+	return n.items[i].Text
 }
 
 // WidgetInfo marks the radial menu as an animated interactive popup.
@@ -151,8 +151,8 @@ func (*Pie) WidgetInfo() rasm.Metadata {
 }
 
 // Placement returns the mutable anchor settings for the radial menu.
-func (p *Pie) Placement() *rasm.PopupPlacement {
-	return &p.place
+func (n *Pie) Placement() *rasm.PopupPlacement {
+	return &n.place
 }
 
 // FullWindow requests a popup covering the entire window.
@@ -492,9 +492,9 @@ func pieSetKeyaccels(pd *Pie) {
 	}
 }
 
-func pieUnusedLetter(text string, used map[rune]struct{}, initialsOnly bool) rune {
+func pieUnusedLetter(label string, used map[rune]struct{}, initialsOnly bool) rune {
 	inWord := false
-	for _, c := range text {
+	for _, c := range label {
 		initial := !inWord
 
 		inWord = unicode.IsLetter(c)
@@ -513,13 +513,13 @@ func pieUnusedLetter(text string, used map[rune]struct{}, initialsOnly bool) run
 }
 
 // pieAccelRange returns the byte range of the accelerator rune.
-func pieAccelRange(text string, accel rune) (int, int) {
+func pieAccelRange(label string, accel rune) (start, end int) {
 	if accel == 0 {
 		return -1, -1
 	}
 
 	accel = unicode.ToLower(accel)
-	for i, r := range text {
+	for i, r := range label {
 		if unicode.ToLower(r) == accel {
 			return i, i + utf8.RuneLen(r)
 		}

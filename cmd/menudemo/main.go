@@ -68,8 +68,8 @@ func main() {
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
-	menu, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
-	checkMenu(win, menu, tip, beforeTip)
+	popup, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
+	checkMenu(win, popup, tip, beforeTip)
 
 	if *dump != "" {
 		demoutil.DumpPNG(win, *dump)
@@ -112,13 +112,13 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := panel.New("Menus and tooltips", panel.Opt{})
+	section := panel.New("Menus and tooltips", panel.Opt{})
 
-	body := panel.Body
+	body := section.Body
 	body.Add(text.New("The File menu is opened programmatically; Auto Save is the current item,", text.Opt{}))
 	body.Add(text.New("Open... is hovered. The tooltip is laid out by the timer path.", text.Opt{}))
 	body.Add(text.New("A pie menu replaces the view for the second capture.", text.Opt{}))
-	root.Add(panel)
+	root.Add(section)
 
 	return file
 }

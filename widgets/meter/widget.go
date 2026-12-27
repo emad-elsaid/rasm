@@ -229,7 +229,7 @@ func fmaxFloat(a, b float64) float64 {
 }
 
 // Measure returns a six-unit width and one-unit height.
-func (*Meter) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Meter) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit() // the progress bar's natural size
 }
 
@@ -239,6 +239,6 @@ func (*Meter) WidgetInfo() rasm.Metadata {
 }
 
 // Bounds returns the meter limits and the default accessibility increment.
-func (w *Meter) Bounds() (float64, float64, float64, bool, bool) {
+func (w *Meter) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return w.Vmin, w.Vmax, 0.1, w.HasMin, w.HasMax
 }

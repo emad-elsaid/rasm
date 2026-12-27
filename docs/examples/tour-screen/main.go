@@ -30,10 +30,10 @@ func main() {
 			text.New("Outliner", text.Opt{}),
 		}},
 	)
-	screen := screen.New(screen.Opt{
+	workspace := screen.New(screen.Opt{
 		Axis:   screen.AxisV,
 		Factor: 0.6,
 	}, viewport, outliner)
 	// #endregion tour-screen
-	example.ShowFilled("tour-screen", 800, 400, screen)
+	example.ShowFilled("tour-screen", 800, 400, workspace)
 }

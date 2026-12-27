@@ -142,7 +142,7 @@ func (s *scene) addFrame(body *row.Row) {
 
 func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
-	text := [4]float32{0.94, 0.94, 0.97, 1}
+	ink := [4]float32{0.94, 0.94, 0.97, 1}
 
 	s.canvas.SetItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
@@ -151,7 +151,7 @@ func (s *scene) addShapes() {
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 2, Type: canvas.ItemText, Coords: []float32{40, 50},
-		Text: "Canvas display list", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
+		Text: "Canvas display list", Size: 18, Fill: ink, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 3, Type: canvas.ItemOval, Coords: []float32{40, 145, 150, 215},
@@ -175,7 +175,7 @@ func (s *scene) addShapes() {
 }
 
 func (s *scene) addImage() {
-	text := [4]float32{0.94, 0.94, 0.97, 1}
+	ink := [4]float32{0.94, 0.94, 0.97, 1}
 
 	const iw, ih = 32, 24
 
@@ -197,7 +197,7 @@ func (s *scene) addImage() {
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 8, Type: canvas.ItemText, Coords: []float32{220, 285},
-		Text: "image item via gpu.Raster", Size: 14, Fill: text,
+		Text: "image item via gpu.Raster", Size: 14, Fill: ink,
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 }

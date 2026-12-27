@@ -12,11 +12,11 @@ import (
 
 func main() {
 	// #region layout-align
-	column := column.New(column.Opt{Align: true},
+	controls := column.New(column.Opt{Align: true},
 		button.New("One", button.Opt{OnClick: func() {}}),
 		button.New("Two", button.Opt{OnClick: func() {}}),
 	)
-	box := box.New(box.Opt{}, column)
+	group := box.New(box.Opt{}, controls)
 	// #endregion layout-align
-	example.Show("layout-align", 320, 180, box)
+	example.Show("layout-align", 320, 180, group)
 }

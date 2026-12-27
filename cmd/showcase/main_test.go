@@ -57,10 +57,12 @@ func TestDemo_BuildPages(t *testing.T) {
 		d.app.RenderRaster(0, 0, true)
 
 		root := d.tabs.Kids[i]
-		if nested, ok := root.Widget.(interface {
-			Select(int)
+		nested, ok := root.Widget.(interface {
+			Select(index int)
 			Titles() []string
-		}); ok {
+		})
+
+		if ok {
 			for j, name := range nested.Titles() {
 				nested.Select(j)
 				d.app.RenderRaster(0, 0, true)

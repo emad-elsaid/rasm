@@ -84,7 +84,7 @@ func svgRootTag(d []byte) (from, to int, ok bool) {
 	return 0, 0, false
 }
 
-func svgTagEnd(d []byte, i int) (int, int, bool) {
+func svgTagEnd(d []byte, i int) (start, end int, ok bool) {
 	var quote byte
 
 	for k := i + 4; k < len(d); k++ {

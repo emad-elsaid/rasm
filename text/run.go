@@ -592,12 +592,12 @@ func (e *Run) lineEnd(start int, width float32) int {
 		}
 	}
 
-	font := e.font
-	if len(e.layout) > 0 && e.layout[0].shape != nil && font.flags&(FontLTR|FontRTL) == 0 {
-		font = font.owner.fontGet(font.family, font.flags|e.Direction(), float32(font.px))
+	face := e.font
+	if len(e.layout) > 0 && e.layout[0].shape != nil && face.flags&(FontLTR|FontRTL) == 0 {
+		face = face.owner.fontGet(face.family, face.flags|e.Direction(), float32(face.px))
 	}
 
-	return e.fitCells(font, start, end, width, start+1)
+	return e.fitCells(face, start, end, width, start+1)
 }
 
 // Joining forms and ligatures can widen when a line is shaped in isolation.
@@ -854,12 +854,12 @@ func (e *Run) fontsResident(tr *Resources) bool {
 	return true
 }
 
-func (e *Run) charge(bytes int64) {
+func (e *Run) charge(size int64) {
 	if e.contextual {
 		return
 	}
 
-	chargeText(e.font.owner.runs, layoutKey{runKey: runKey{e.font, e.text}}, e, bytes)
+	chargeText(e.font.owner.runs, layoutKey{runKey: runKey{e.font, e.text}}, e, size)
 }
 
 // metrics sizes the padded mask from actual glyph ink as well as face metrics.
@@ -1314,8 +1314,8 @@ func simpleLayout(s *fontSlot, runes []rune, record bool) ([]runGlyph, float32) 
 
 	var prevFace *fontFace
 
-	for i, r := range runes {
-		r, ok := walkRune(r)
+	for i, raw := range runes {
+		r, ok := walkRune(raw)
 		if !ok {
 			continue
 		}

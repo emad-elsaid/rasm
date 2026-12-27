@@ -41,7 +41,7 @@ func (b *Backend) Info() Info {
 }
 
 // FrameSize reports an empty target.
-func (b *Backend) FrameSize() (int, int) {
+func (b *Backend) FrameSize() (width, height int) {
 	return 0, 0
 }
 

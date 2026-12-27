@@ -628,7 +628,7 @@ type dmaFake struct {
 	err error
 }
 
-func (f *dmaFake) DrmDevices() (uint64, uint64, bool) {
+func (f *dmaFake) DrmDevices() (primary, render uint64, ok bool) {
 	return 0, 0, false
 }
 

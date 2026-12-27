@@ -65,9 +65,9 @@ func (a *Activity) NewWindow(ctx *rasm.Context, renderer string, trace func(stri
 	w := &Window{Activity: a, ctx: ctx, prev: ctx.Host, trace: trace, auto: !explicit}
 
 	recovered, err := selection.Attach(plan, func(driver gpu.AndroidDriver) error {
-		back, err := driver.OpenAndroid()
-		if err != nil {
-			return err
+		back, openErr := driver.OpenAndroid()
+		if openErr != nil {
+			return openErr
 		}
 
 		w.backend, w.rendererName = back, driver.Name()

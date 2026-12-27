@@ -133,8 +133,8 @@ func nodeIcon(n *rasm.Base) icons.Icon {
 }
 
 type itemLayout interface {
-	Item(rasm.Widget) flex.Item
-	SetItem(rasm.Widget, flex.Item)
+	Item(child rasm.Widget) flex.Item
+	SetItem(child rasm.Widget, item flex.Item)
 }
 
 func parentLayout(n *rasm.Base) itemLayout {

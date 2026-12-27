@@ -35,8 +35,8 @@ func TestAttach(t *testing.T) {
 
 	i.Strict = true
 
-	_, drawErr := ctx.Render(r, 200, 100, true)
-	require.NoError(t, drawErr)
+	_, renderErr := ctx.Render(r, 200, 100, true)
+	require.NoError(t, renderErr)
 	t.Run("initial frame metrics", func(t *testing.T) {
 		require.Equal(t, 20000, i.Last.Pixels)
 		require.Positive(t, i.Last.Layouts)
@@ -46,10 +46,10 @@ func TestAttach(t *testing.T) {
 	panel, dst := coretest.Bind(i.Panel), gpu.NewRaster(1040, 720)
 	defer panel.Free()
 
-	_, drawErr = panel.Render(dst, 1040, 720, true)
-	require.NoError(t, drawErr)
+	_, renderErr = panel.Render(dst, 1040, 720, true)
+	require.NoError(t, renderErr)
 
-	x, y, before := b.X+b.W/2, b.Y+b.H/2, slices.Clone(r.Pixels())
+	buttonX, buttonY, before := b.X+b.W/2, b.Y+b.H/2, slices.Clone(r.Pixels())
 
 	t.Run("undo follows edited target", func(t *testing.T) {
 		root.SetItem(b, flex.Item{Grow: 2})
@@ -219,8 +219,8 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, spacing, guttersOf(ctx.Root).Spacing)
 	})
 
-	_, drawErr = panel.Render(dst, 1040, 720, true)
-	require.NoError(t, drawErr)
+	_, renderErr = panel.Render(dst, 1040, 720, true)
+	require.NoError(t, renderErr)
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
 		panes := i.tabs.Kids[0]
 		left, right := panes.Kids[0], panes.Kids[len(panes.Kids)-1]
@@ -252,14 +252,14 @@ func TestAttach(t *testing.T) {
 
 	t.Run("picker paints on target and consumes click", func(t *testing.T) {
 		i.pick(true)
-		ctx.Motion(x, y, 0)
+		ctx.Motion(buttonX, buttonY, 0)
 		i.Refresh()
 
 		_, drawErr := ctx.Render(r, 200, 100, false)
 		require.NoError(t, drawErr)
 		require.False(t, slices.Equal(before, r.Pixels()))
-		ctx.Press(x, y, 0)
-		ctx.Release(x, y, 0)
+		ctx.Press(buttonX, buttonY, 0)
+		ctx.Release(buttonX, buttonY, 0)
 		i.Refresh()
 
 		require.Zero(t, clicks)
@@ -281,15 +281,15 @@ func TestAttach(t *testing.T) {
 		releases := 0
 
 		rasm.On(b, rasm.Handlers{KeyRelease: func(rasm.Widget, string, int) { releases++ }})
-		ctx.Motion(x, y, 0)
+		ctx.Motion(buttonX, buttonY, 0)
 		i.pick(true)
 		ctx.Key("", "Escape", 0)
 		ctx.KeyRelease("Escape", 0)
 		require.Zero(t, releases)
 
 		b.SetEvents(false)
-		ctx.Press(x, y, 0)
-		ctx.Release(x, y, 0)
+		ctx.Press(buttonX, buttonY, 0)
+		ctx.Release(buttonX, buttonY, 0)
 		require.Equal(t, 1, clicks)
 		i.tabs.Select(2)
 		i.Refresh()
@@ -308,8 +308,8 @@ func TestAttach(t *testing.T) {
 			i.tabs.Select(j)
 			i.Refresh()
 
-			regions, renderErr := panel.Render(dst, 1040, 720, true)
-			require.NoError(t, renderErr)
+			regions, err := panel.Render(dst, 1040, 720, true)
+			require.NoError(t, err)
 			require.Positive(t, regions)
 		}
 
@@ -381,8 +381,8 @@ func TestAttach(t *testing.T) {
 	})
 	i.selectNode(nil)
 
-	_, drawErr = ctx.Render(r, 200, 100, true)
-	require.NoError(t, drawErr)
+	_, renderErr = ctx.Render(r, 200, 100, true)
+	require.NoError(t, renderErr)
 
 	t.Run("paint flashes clear from idle frames", func(t *testing.T) {
 		original := slices.Clone(r.Pixels())
@@ -409,8 +409,8 @@ func TestAttach(t *testing.T) {
 		b.SetEvents(true)
 		rasm.On(b, rasm.Handlers{Enter: func(rasm.Widget, int) { i.pick(false) }})
 		i.pick(true)
-		require.NotPanics(t, func() { ctx.Press(x, y, 0) })
-		ctx.Release(x, y, 0)
+		require.NotPanics(t, func() { ctx.Press(buttonX, buttonY, 0) })
+		ctx.Release(buttonX, buttonY, 0)
 		require.Nil(t, i.trace.Pick)
 
 		_, drawErr := ctx.Render(r, 200, 100, true)

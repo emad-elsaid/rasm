@@ -1603,9 +1603,9 @@ func (i *Inspector) syncHighlight() {
 
 	i.picker.SetValueSilent(scalar.Btof(i.trace.Pick != nil))
 
-	box := i.visibleBounds(n)
-	if n != i.highlight || box != i.lastBox {
-		i.highlight, i.lastBox = n, box
+	bounds := i.visibleBounds(n)
+	if n != i.highlight || bounds != i.lastBox {
+		i.highlight, i.lastBox = n, bounds
 		i.repaint()
 	}
 }
@@ -1815,9 +1815,9 @@ func (i *Inspector) performancePage() rasm.Widget {
 
 func (i *Inspector) frameFilters() rasm.Widget {
 	p := &i.performance
-	metrics := p.rows.Headers[1:]
+	headers := p.rows.Headers[1:]
 
-	p.metric = dropdown.New("Filter", metrics, metrics[0], dropdown.Opt{
+	p.metric = dropdown.New("Filter", headers, headers[0], dropdown.Opt{
 		OnChange: func(string) { i.updatePerformance() },
 	})
 	p.minimum = number.New(
@@ -1932,17 +1932,17 @@ func (i *Inspector) copyFrames() {
 	i.copyText(csv.String())
 }
 
-func (view *Inspector) newPanelContext() *rasm.Context {
-	panel := rasm.NewContext(view.Panel)
-	menu.Bind(panel)
-	panel.Bind("ctrl+shift+c", func() { view.pick(view.trace.Pick == nil) })
-	panel.Bind("escape", func() { view.pick(false) })
-	panel.Bind("ctrl+f", func() {
-		view.tabs.Select(elementsTab)
-		view.search.Activate()
+func (i *Inspector) newPanelContext() *rasm.Context {
+	panelCtx := rasm.NewContext(i.Panel)
+	menu.Bind(panelCtx)
+	panelCtx.Bind("ctrl+shift+c", func() { i.pick(i.trace.Pick == nil) })
+	panelCtx.Bind("escape", func() { i.pick(false) })
+	panelCtx.Bind("ctrl+f", func() {
+		i.tabs.Select(elementsTab)
+		i.search.Activate()
 	})
 
-	return panel
+	return panelCtx
 }
 
 func appendBounded[T any](items []T, item T, limit int) []T {

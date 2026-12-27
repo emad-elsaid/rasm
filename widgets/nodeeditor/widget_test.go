@@ -77,7 +77,7 @@ func TestNodeEditor_Arrange(t *testing.T) {
 	require.Equal(t, want.Snap(), rasm.NodeRect(body))
 }
 
-func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (int, int) {
+func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (centerX, centerY int) {
 	x, y, w, _ := graphnode.ScreenRect(editor, n)
 
 	return int(x + w/2), int(y + 45)
@@ -735,19 +735,19 @@ func TestSocketAt(t *testing.T) {
 	nx, ny, ok := graphnode.SocketPos(editor, a, false, 0)
 	require.True(t, ok)
 
-	ni, input, k, found := socketAt(editor, int(nx), int(ny))
+	ni, isInput, k, found := socketAt(editor, int(nx), int(ny))
 	require.True(t, found)
 	require.Equal(t, 0, ni)
-	require.False(t, input)
+	require.False(t, isInput)
 	require.Equal(t, 0, k)
 
 	ix, iy, ok := graphnode.SocketPos(editor, a, true, 0)
 	require.True(t, ok)
 
-	ni, input, k, found = socketAt(editor, int(ix), int(iy))
+	ni, isInput, k, found = socketAt(editor, int(ix), int(iy))
 	require.True(t, found)
 	require.Equal(t, 0, ni)
-	require.True(t, input)
+	require.True(t, isInput)
 	require.Equal(t, 0, k)
 
 	// the unlinked input's field is inside the node, away from the socket.

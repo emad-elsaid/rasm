@@ -149,16 +149,16 @@ func description(n *rasm.Base) string {
 	}
 
 	if t, ok := n.Widget.(interface{ DisplayText() string }); ok {
-		if text := t.DisplayText(); text != "" {
-			return text
+		if label := t.DisplayText(); label != "" {
+			return label
 		}
 	}
 
 	var parts []string
 
 	for _, child := range n.Kids {
-		if text := description(child); text != "" {
-			parts = append(parts, text)
+		if label := description(child); label != "" {
+			parts = append(parts, label)
 		}
 	}
 
@@ -244,13 +244,13 @@ func (w *Tooltip) Destroy() {
 }
 
 // Measure reserves the child's natural size and the hint padding.
-func (w *Tooltip) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
 	if len(w.Kids) == 0 {
 		return 0, 0
 	}
 
 	h := rd.LineHeight()
-	width, height := rasm.Natural(w.Kids[0], rd)
+	contentW, contentH := rasm.Natural(w.Kids[0], rd)
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -258,7 +258,7 @@ func (w *Tooltip) Measure(rd *rasm.Renderer) (float32, float32) {
 		limit = min(limit, float32(ctx.WinW))
 	}
 
-	return min(limit, width+h*1.95), height + h*1.28
+	return min(limit, contentW+h*1.95), contentH + h*1.28
 }
 
 // Arrange fits the content inside the padded surface.

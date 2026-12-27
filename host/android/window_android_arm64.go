@@ -92,7 +92,7 @@ func (w *Window) Running() bool {
 }
 
 // Size returns the drawable content size in physical pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.view.Dx(), w.view.Dy()
 }
 
@@ -102,7 +102,7 @@ func (w *Window) ContentRect() image.Rectangle {
 }
 
 // GetSize returns the current drawable content size.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	return w.Size()
 }
 
@@ -153,7 +153,7 @@ func (w *Window) RendererName() string {
 func (*Window) WM(string, float64, float64) {}
 
 // WMGet reports desktop window manager properties as unavailable.
-func (*Window) WMGet(string) (float64, float64, bool) {
+func (*Window) WMGet(string) (a, b float64, ok bool) {
 	return 0, 0, false
 }
 

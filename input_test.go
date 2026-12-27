@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// a widget class for the input tests: interactive, records what it got
+// eventLog records the input events delivered to a widget.
 type eventLog struct {
 	press, release, motion, key int
 	cancelled                   bool

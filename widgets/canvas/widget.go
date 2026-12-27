@@ -128,29 +128,29 @@ func (*Canvas) WidgetInfo() rasm.Metadata {
 }
 
 // Detached clears geometry for a removed child.
-func (w *Canvas) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
+func (n *Canvas) Detached(child *rasm.Base) {
+	n.layout.Detached(child)
 }
 
 // ChildLayout reports the rules for a direct child.
-func (w *Canvas) ChildLayout(child rasm.Widget) frame.Item {
-	return w.layout.ChildLayout(child)
+func (n *Canvas) ChildLayout(child rasm.Widget) frame.Item {
+	return n.layout.ChildLayout(child)
 }
 
 // SetChildLayout places a child or unmanages it. Canvas accepts only place geometry.
-func (w *Canvas) SetChildLayout(child rasm.Widget, item frame.Item) bool {
+func (n *Canvas) SetChildLayout(child rasm.Widget, item frame.Item) bool {
 	if item.Manager != frame.GeomPlace && item.Manager != frame.GeomNone {
 		return false
 	}
 
-	return w.layout.SetChildLayout(child, item)
+	return n.layout.SetChildLayout(child, item)
 }
 
 // Destroy discards the display list and picking state.
-func (w *Canvas) Destroy() {
-	w.layout.Destroy()
+func (n *Canvas) Destroy() {
+	n.layout.Destroy()
 
-	w.data = canvasData{}
+	n.data = canvasData{}
 }
 
 // canvasFind returns the item's index or -1 if absent.
@@ -585,7 +585,7 @@ func (n *Canvas) Count() int {
 }
 
 // Measure requests a ten-by-five unit drawing area.
-func (w *Canvas) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Canvas) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
 }
 
@@ -949,15 +949,15 @@ func (n *Canvas) Hit(x, y int) *rasm.Base {
 }
 
 // SetHitItems limits canvas picking to visible, hittable items when enabled.
-func (w *Canvas) SetHitItems(on bool) {
-	w.Stale()
+func (n *Canvas) SetHitItems(on bool) {
+	n.Stale()
 
-	w.data.hitItems = on
+	n.data.hitItems = on
 }
 
 // DrawTree paints the canvas and clips managed children to its bounds.
-func (w *Canvas) DrawTree(rd *rasm.Renderer) {
-	w.layout.DrawManaged(rd)
+func (n *Canvas) DrawTree(rd *rasm.Renderer) {
+	n.layout.DrawManaged(rd)
 }
 
 // textItemOrigin computes the text baseline from its anchor.

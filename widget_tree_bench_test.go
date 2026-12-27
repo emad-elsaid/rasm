@@ -15,19 +15,19 @@ import (
 func benchTree() *rasm.Base {
 	root := column.New(column.Opt{}).BaseWidget()
 	for range 8 {
-		row := row.New(row.Opt{}).BaseWidget()
+		line := row.New(row.Opt{}).BaseWidget()
 
 		for range 4 {
 			l := text.New("", text.Opt{})
 			l.SetText("Label text")
-			row.Add(l)
+			line.Add(l)
 
 			btn := button.New("", button.Opt{})
 			btn.SetText("Button")
-			row.Add(btn)
+			line.Add(btn)
 		}
 
-		root.Add(row)
+		root.Add(line)
 	}
 
 	return root

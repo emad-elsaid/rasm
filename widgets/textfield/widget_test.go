@@ -88,16 +88,16 @@ func TestHandleKey(t *testing.T) {
 }
 
 func TestTextField_WidgetInfo(t *testing.T) {
-	text := New("", "", Opt{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, text.Meta.Flags)
-	require.Equal(t, input.CursorText, text.Meta.Cursor)
+	field := New("", "", Opt{})
+	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
+	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
-		_, ok := text.Widget.(rasm.Editor)
+		_, ok := field.Widget.(rasm.Editor)
 
 		return ok
 	}())
 	require.True(t, func() bool {
-		_, ok := text.Widget.(rasm.TextParser)
+		_, ok := field.Widget.(rasm.TextParser)
 
 		return ok
 	}())

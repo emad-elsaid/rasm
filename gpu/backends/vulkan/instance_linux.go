@@ -188,7 +188,9 @@ const (
 
 // pickDevice returns the first physical device with a graphics queue and,
 // when a surface is attached, a queue family that can present to it.
-func pickDevice(a *api, inst, surface uint64) (uint64, uint32, uint32, physicalDeviceProperties, error) {
+func pickDevice(a *api, inst, surface uint64) (
+	device uint64, graphicsIndex, presentIndex uint32, properties physicalDeviceProperties, err error,
+) {
 	var count uint32
 
 	if res := a.enumeratePhysicalDevices(inst, &count, nil); res != 0 {

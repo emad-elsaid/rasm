@@ -64,7 +64,7 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves space for the text and both rounded ends.
-func (n *Badge) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
 	w := text.PlainWidth(rd, n.caption.Text) + 2*pad

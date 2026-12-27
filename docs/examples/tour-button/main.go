@@ -13,10 +13,10 @@ import (
 func main() {
 	// #region tour-button
 	label := text.New("Hello, Rasm", text.Opt{Bold: true})
-	button := button.New("Save", button.Opt{
+	save := button.New("Save", button.Opt{
 		Icon:    icons.FileTick(),
 		OnClick: func() {},
 	})
 	// #endregion tour-button
-	example.Show("tour-button", 360, 140, label, button)
+	example.Show("tour-button", 360, 140, label, save)
 }

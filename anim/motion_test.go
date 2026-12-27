@@ -19,7 +19,7 @@ func (o *testTarget) set(v float32) {
 	o.V[0] = v
 }
 
-type testSetter interface{ set(float32) }
+type testSetter interface{ set(value float32) }
 
 func playTest(p *Player, o testSetter, to float32, v MotionVars) *Motion {
 	return Setter(o.set).To(to).Key(o).Options(v).Play(p.For(o))

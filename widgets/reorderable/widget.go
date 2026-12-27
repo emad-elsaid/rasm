@@ -47,8 +47,8 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves one theme unit for the grips.
-func (w *Reorderable) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, height := w.Column.Measure(rd)
+func (w *Reorderable) Measure(rd *rasm.Renderer) (width, height float32) {
+	width, height = w.Column.Measure(rd)
 
 	return width + rd.LayoutUnit(), height
 }

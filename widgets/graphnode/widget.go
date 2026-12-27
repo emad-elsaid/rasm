@@ -84,12 +84,12 @@ func New(title string, o Opt) *GraphNode {
 }
 
 // Destroy clears the node’s graph-specific state.
-func (widget *GraphNode) Destroy() {
-	widget.State = State{}
+func (n *GraphNode) Destroy() {
+	n.State = State{}
 }
 
 // Measure reports zero size because the editor draws nodes in graph coordinates.
-func (*GraphNode) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*GraphNode) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 0, 0
 }
 
@@ -99,8 +99,8 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 }
 
 // Accept allows a single widget tree for the node's controls.
-func (widget *GraphNode) Accept(child *rasm.Base) bool {
-	return widget.Caption == nil || widget.Body() == nil
+func (n *GraphNode) Accept(child *rasm.Base) bool {
+	return n.Caption == nil || n.Body() == nil
 }
 
 // Body returns the optional controls between the sockets.
@@ -173,7 +173,7 @@ func scaleOf(editor view) float32 {
 	return rasm.RendererOf(editor).Scale() * float32(editor.Zoom())
 }
 
-func screenPoint(editor view, x, y, scale float32) (float32, float32) {
+func screenPoint(editor view, x, y, scale float32) (screenX, screenY float32) {
 	panX, panY := editor.Pan()
 	r := editor.BaseWidget().LayoutRect
 
@@ -215,10 +215,10 @@ func sockParse(s string) (Sock, bool) {
 }
 
 // Socket is the k-th output/input of a node.
-func (node *GraphNode) Socket(input bool, k int) (Sock, bool) {
+func (n *GraphNode) Socket(input bool, k int) (Sock, bool) {
 	count := 0
 
-	for i, s := range node.Items {
+	for i, s := range n.Items {
 		so, ok := sockParse(s)
 		if ok && so.Input == input {
 			if count == k {
@@ -235,10 +235,10 @@ func (node *GraphNode) Socket(input bool, k int) (Sock, bool) {
 }
 
 // SocketCount counts encoded sockets in one direction.
-func (node *GraphNode) SocketCount(input bool) int {
+func (n *GraphNode) SocketCount(input bool) int {
 	count := 0
 
-	for _, s := range node.Items {
+	for _, s := range n.Items {
 		if so, ok := sockParse(s); ok && so.Input == input {
 			count++
 		}
@@ -272,26 +272,26 @@ func heightBeforeInputs(node *GraphNode) float32 {
 }
 
 // GraphHeight returns the node height in graph units.
-func (node *GraphNode) GraphHeight() float32 {
-	if node.Collapsed {
+func (n *GraphNode) GraphHeight() float32 {
+	if n.Collapsed {
 		return nodeDY
 	}
 
-	return nodeDY + nodeDYS + heightBeforeInputs(node) +
-		float32(node.SocketCount(true))*(nodeDY+nodeItemSpacingY)
+	return nodeDY + nodeDYS + heightBeforeInputs(n) +
+		float32(n.SocketCount(true))*(nodeDY+nodeItemSpacingY)
 }
 
 // SocketY is the row center of a socket (outputs first, then inputs).
-func (node *GraphNode) SocketY(input bool, k int) float32 {
-	g := &node.State
-	if node.Collapsed {
+func (n *GraphNode) SocketY(input bool, k int) float32 {
+	g := &n.State
+	if n.Collapsed {
 		return g.Y + nodeDY*0.5
 	}
 
 	var extra float32
 
 	if input {
-		extra = heightBeforeInputs(node)
+		extra = heightBeforeInputs(n)
 	}
 
 	return g.Y + nodeDY + nodeDYS/2 + float32(k)*(nodeDY+nodeItemSpacingY) +
@@ -299,12 +299,12 @@ func (node *GraphNode) SocketY(input bool, k int) float32 {
 }
 
 // SocketX returns the socket column in graph units.
-func (node *GraphNode) SocketX(input bool) float32 {
+func (n *GraphNode) SocketX(input bool) float32 {
 	if input {
-		return node.State.X
+		return n.State.X
 	}
 
-	return node.State.X + node.State.Width
+	return n.State.X + n.State.Width
 }
 
 // SocketPos is the screen position of a node's k-th socket.
@@ -574,16 +574,16 @@ func (n *GraphNode) SetActive(on bool) {
 }
 
 // LabelValue returns the control's label.
-func (w *GraphNode) LabelValue() string {
-	return w.Label
+func (n *GraphNode) LabelValue() string {
+	return n.Label
 }
 
 // SetLabel sets the control's label.
-func (w *GraphNode) SetLabel(s string) {
-	w.Label = s
+func (n *GraphNode) SetLabel(s string) {
+	n.Label = s
 
-	w.Relayout()
-	w.Invalidate()
+	n.Relayout()
+	n.Invalidate()
 }
 
 func (n *GraphNode) geometryChanged() {

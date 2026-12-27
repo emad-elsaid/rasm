@@ -48,7 +48,7 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 }
 
 // Measure reserves a square of twelve layout units.
-func (*Vectorscope) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Vectorscope) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }
 
@@ -108,7 +108,7 @@ func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 	}
 }
 
-func chroma(r, g, b float64) (float64, float64) {
+func chroma(r, g, b float64) (cx, cy float64) {
 	y := scope.Luma(r, g, b)
 
 	return 0.5 + 0.8*(b-y)/1.8556, 0.5 - 0.8*(r-y)/1.5748

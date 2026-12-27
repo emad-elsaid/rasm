@@ -125,8 +125,8 @@ func TestDisplayConn_Read(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, want := range [][]byte{payload, reply, payload} {
-		_, err := io.ReadFull(c, buf)
-		require.NoError(t, err)
+		_, readErr := io.ReadFull(c, buf)
+		require.NoError(t, readErr)
 		require.Equal(t, want, buf)
 	}
 

@@ -176,8 +176,8 @@ func (a *GlyphAtlas) Reset() {
 }
 
 // Stale reports whether the font generation changed since the last call.
-func (a *GlyphAtlas) Stale(text *text.Resources) bool {
-	gen := text.TextGeneration()
+func (a *GlyphAtlas) Stale(resources *text.Resources) bool {
+	gen := resources.TextGeneration()
 	if gen == a.gen {
 		return false
 	}
@@ -191,7 +191,7 @@ func (a *GlyphAtlas) Stale(text *text.Resources) bool {
 
 // DrawGlyphs queues one quad per glyph of text; pageSlot uploads page i and
 // returns its draw slot (negative on failure). False means fall back.
-func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size float32,
+func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32,
 	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
 ) bool {
 	family, flags := b.FontFamily(), b.FontFlags()
@@ -199,7 +199,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 		return false
 	}
 
-	run, _ := b.TextResources().PrepareText(family, flags, size, text)
+	run, _ := b.TextResources().PrepareText(family, flags, size, s)
 	if run == nil {
 		return false
 	}

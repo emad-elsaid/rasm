@@ -200,7 +200,7 @@ func (screen *Screen) Destroy() {
 }
 
 // Measure returns the pixel size of a 30 by 20 UI unit screen.
-func (screen *Screen) Measure(rd *rasm.Renderer) (float32, float32) {
+func (screen *Screen) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
 }
 
@@ -799,8 +799,8 @@ func (screen *Screen) ensureVerts(rd *rasm.Renderer) {
 
 // closing reports whether an area's close handler is running.
 func (screen *Screen) closing() bool {
-	for _, area := range screen.areas {
-		if t := screen.tiles[area]; t != nil && t.closing {
+	for _, region := range screen.areas {
+		if t := screen.tiles[region]; t != nil && t.closing {
 			return true
 		}
 	}
@@ -957,7 +957,7 @@ func newArea(editor string) *area.Area {
 }
 
 // addAreas installs templates in visual order, splitting each successive area.
-func (s *Screen) addAreas(axis int, factor float32, areas []*area.Area) {
+func (screen *Screen) addAreas(axis int, factor float32, areas []*area.Area) {
 	if axis != AxisH {
 		axis = AxisV
 	}
@@ -985,7 +985,7 @@ func (s *Screen) addAreas(axis int, factor float32, areas []*area.Area) {
 		}
 
 		if current == nil {
-			s.Add(tpl)
+			screen.Add(tpl)
 
 			current = tpl
 
@@ -1518,8 +1518,8 @@ func (screen *Screen) changed() {
 
 	// Consume each notice before dispatch and rescan afterward because handlers can edit the screen.
 	for i := 0; i < len(screen.Kids); i++ {
-		area := screen.area(i)
-		if t := screen.tiles[area]; t != nil && t.newPending {
+		region := screen.area(i)
+		if t := screen.tiles[region]; t != nil && t.newPending {
 			t.newPending = false
 
 			rasm.Emit(screen, rasm.EvArea, nil, float64(i), AreaNew)
@@ -1663,9 +1663,9 @@ func (screen *Screen) orientationTo(saA, saB *area.Area) int {
 	return screen.tiles[saA].orientation(&screen.tiles[saB].areaGeometry, rasm.RendererOf(saA))
 }
 
-func (saA *areaGeometry) orientation(saB *areaGeometry, rd *rasm.Renderer) int {
-	leftA, rightA := saA.v1.x, saA.v3.x
-	topA, bottomA := saA.v3.y, saA.v1.y
+func (g *areaGeometry) orientation(saB *areaGeometry, rd *rasm.Renderer) int {
+	leftA, rightA := g.v1.x, g.v3.x
+	topA, bottomA := g.v3.y, g.v1.y
 	leftB, rightB := saB.v1.x, saB.v3.x
 	topB, bottomB := saB.v3.y, saB.v1.y
 
@@ -1720,20 +1720,20 @@ func (screen *Screen) offsetsTo(saA, saB *area.Area, dir int) (offset1, offset2 
 	return screen.tiles[saA].offsets(&screen.tiles[saB].areaGeometry, dir)
 }
 
-func (saA *areaGeometry) offsets(saB *areaGeometry, dir int) (offset1, offset2 int) {
+func (g *areaGeometry) offsets(saB *areaGeometry, dir int) (offset1, offset2 int) {
 	switch dir {
 	case dirW: // The second area lies to the left.
-		offset1 = saB.v3.y - saA.v2.y
-		offset2 = saB.v4.y - saA.v1.y
+		offset1 = saB.v3.y - g.v2.y
+		offset2 = saB.v4.y - g.v1.y
 	case dirN: // The second area lies above.
-		offset1 = saA.v2.x - saB.v1.x
-		offset2 = saA.v3.x - saB.v4.x
+		offset1 = g.v2.x - saB.v1.x
+		offset2 = g.v3.x - saB.v4.x
 	case dirE: // The second area lies to the right.
-		offset1 = saB.v2.y - saA.v3.y
-		offset2 = saB.v1.y - saA.v4.y
+		offset1 = saB.v2.y - g.v3.y
+		offset2 = saB.v1.y - g.v4.y
 	case dirS: // The second area lies below.
-		offset1 = saA.v1.x - saB.v2.x
-		offset2 = saA.v4.x - saB.v3.x
+		offset1 = g.v1.x - saB.v2.x
+		offset2 = g.v4.x - saB.v3.x
 	default:
 		offset1, offset2 = math.MaxInt32, math.MaxInt32
 	}
@@ -2218,12 +2218,12 @@ type scrEdge struct {
 	flag   bool
 }
 
-func (area *areaGeometry) geometryHeight() int {
-	return area.v2.y - area.v1.y + 1
+func (g *areaGeometry) geometryHeight() int {
+	return g.v2.y - g.v1.y + 1
 }
 
-func (area *areaGeometry) geometryWidth() int {
-	return area.v4.x - area.v1.x + 1
+func (g *areaGeometry) geometryWidth() int {
+	return g.v4.x - g.v1.x + 1
 }
 
 func (screen *Screen) addVertex(x, y int) *scrVert {
@@ -2554,8 +2554,8 @@ func (screen *Screen) vertsReplaceNewv() {
 		sortScrVert(&se.v1, &se.v2)
 	}
 
-	for _, area := range screen.areas {
-		t := screen.tiles[area]
+	for _, region := range screen.areas {
+		t := screen.tiles[region]
 
 		vs := [4]**scrVert{
 			&t.v1,
@@ -2635,8 +2635,8 @@ func (screen *Screen) removeDuplicateEdges() {
 }
 
 func (screen *Screen) removeUnusedEdges() {
-	for _, area := range screen.areas {
-		t := screen.tiles[area]
+	for _, region := range screen.areas {
+		t := screen.tiles[region]
 
 		if t.closing {
 			continue
@@ -3044,9 +3044,9 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 			axis = 0
 		}
 
-		mCursorFinal, snapDistBest := screen.snapFractions(axis, mCursor, mMin, mSpan)
+		snapped, snapDistBest := screen.snapFractions(axis, mCursor, mMin, mSpan)
 
-		return screen.snapAdjacent(axis, mCursor, mMin, mSpan, mCursorFinal, snapDistBest)
+		return screen.snapAdjacent(axis, mCursor, mMin, mSpan, snapped, snapDistBest)
 	}
 
 	return mCursorFinal
@@ -3484,12 +3484,12 @@ func (screen modalHost) PointerMove(e *input.Event) int {
 	switch screen.op {
 	case opSplit:
 		// The split line follows the pointer.
-		area := screen.areaAt(x, y)
+		region := screen.areaAt(x, y)
 
-		screen.jd.sa1 = area
-		screen.jd.sa2 = area
+		screen.jd.sa1 = region
+		screen.jd.sa2 = region
 
-		if area != nil {
+		if region != nil {
 			screen.jd.splitFac = screen.areaSplitFactor(e, x, y)
 		}
 	case opJoin:
@@ -3608,7 +3608,7 @@ func (screen *Screen) areaTouchMenu(region *area.Area, wx, wy int) {
 	}
 }
 
-func (screen *Screen) snapFractions(axis, mCursor, mMin, mSpan int) (int, int) {
+func (screen *Screen) snapFractions(axis, mCursor, mMin, mSpan int) (position, distance int) {
 	mCursorFinal := -1
 	snapDistBest := math.MaxInt32
 	rect := screen.bounds()
@@ -3755,8 +3755,8 @@ func (screen *Screen) serializeLayout() string {
 
 	b.WriteString("], \"areas\": [")
 
-	for areaIdx, area := range screen.areas {
-		t := screen.tiles[area]
+	for areaIdx, region := range screen.areas {
+		t := screen.tiles[region]
 
 		if areaIdx != 0 {
 			b.WriteString(", ")
@@ -3773,11 +3773,11 @@ func (screen *Screen) serializeLayout() string {
 		fmt.Fprintf(&b, "{\"v\": [%d, %d, ", idx[0], idx[1])
 		fmt.Fprintf(&b, "%d, %d], ", idx[2], idx[3])
 		fmt.Fprintf(&b, "\"id\": %d, \"editor\": ", t.id)
-		writeJSONString(&b, area.Editor())
-		fmt.Fprintf(&b, ", \"full\": %d, \"regions\": [", area.FullMode())
+		writeJSONString(&b, region.Editor())
+		fmt.Fprintf(&b, ", \"full\": %d, \"regions\": [", region.FullMode())
 
 		nth := 0
-		for rec := range area.SavedRegions {
+		for rec := range region.SavedRegions {
 			regionWrite(&b, nth, &rec)
 
 			nth++
@@ -3849,8 +3849,8 @@ func jsonArray(v *orderedjson.Value) []orderedjson.Value {
 	return v.Arr
 }
 
-func parseLayout(text string) (*savedLayout, bool) {
-	root, err := orderedjson.Parse([]byte(text))
+func parseLayout(data string) (*savedLayout, bool) {
+	root, err := orderedjson.Parse([]byte(data))
 	if err != nil || jsonInt(root.Get("rasm_screen"), 0) != 1 {
 		return nil, false
 	}
@@ -3952,8 +3952,8 @@ func (a *savedArea) decode(value *orderedjson.Value, vertices []image.Point) boo
 }
 
 // restoreLayout validates the entire saved geometry before changing live children.
-func (screen *Screen) restoreLayout(text string) bool {
-	layout, ok := parseLayout(text)
+func (screen *Screen) restoreLayout(data string) bool {
+	layout, ok := parseLayout(data)
 	if !ok {
 		return false
 	}

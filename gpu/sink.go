@@ -15,19 +15,19 @@ type Sink interface {
 	Lines(coords [][2]float32, colors [][4]float32)
 	Points(coords [][2]float32, colors [][4]float32, size float32)
 	Font(family string, flags int)
-	MeasureText(family string, flags int, size float32, text string) (float32, bool)
+	MeasureText(family string, flags int, size float32, s string) (float32, bool)
 	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
-	Text(x, y float32, text string, size float32, rgba [4]float32)
+	Text(x, y float32, s string, size float32, rgba [4]float32)
 	Mesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32)
 	EndFrame() error
 }
 
 type alphaSink interface {
-	SetAlpha(bool)
+	SetAlpha(on bool)
 }
 
 type textResourceSink interface {
-	SetTextResources(*text.Resources)
+	SetTextResources(resources *text.Resources)
 }
 
 var _ Sink = (*FuncSink)(nil)

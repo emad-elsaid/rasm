@@ -139,16 +139,16 @@ type captionFixture struct {
 	Text string
 }
 
-func newTestCaption(text string) *captionFixture {
+func newTestCaption(label string) *captionFixture {
 	w := &captionFixture{}
 	InitBase(w)
 
-	w.Text = text
+	w.Text = label
 
 	return w
 }
 
-func (w *captionFixture) Measure(rd *Renderer) (float32, float32) {
+func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 

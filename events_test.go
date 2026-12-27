@@ -42,7 +42,7 @@ func TestNewEvent(t *testing.T) {
 }
 
 // rawOf maps a delivered event back to (node, kind, ref, a, b).
-func rawOf(e Event) (*Base, int, any, float64, float64) {
+func rawOf(e Event) (node *Base, kind int, payload any, a, b float64) {
 	switch ev := e.(type) {
 	case ChangeEvent:
 		return ev.N, EvChange, ev.Item, ev.A, ev.B
@@ -73,7 +73,7 @@ func rawOf(e Event) (*Base, int, any, float64, float64) {
 	return rawInputOf(e)
 }
 
-func rawInputOf(e Event) (*Base, int, any, float64, float64) {
+func rawInputOf(e Event) (node *Base, kind int, payload any, a, b float64) {
 	switch ev := e.(type) {
 	case GestureEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)

@@ -66,7 +66,7 @@ func (f *fakeSource) Sink() gpu.Sink {
 	return f.sink
 }
 
-func (f *fakeSource) FrameSize() (int, int) {
+func (f *fakeSource) FrameSize() (width, height int) {
 	return f.fw, f.fh
 }
 
@@ -169,11 +169,11 @@ func TestWindow_SyncGPUPlan(t *testing.T) {
 	})
 
 	t.Run("CleanupClosesWindow", func(t *testing.T) {
-		ctx := rasm.NewContext(nil)
-		defer ctx.Free()
+		testCtx := rasm.NewContext(nil)
+		defer testCtx.Free()
 
 		w := &Window{
-			host: &hostState{openCount: 1}, ctx: ctx, open: true, gpu: true,
+			host: &hostState{openCount: 1}, ctx: testCtx, open: true, gpu: true,
 			gpuForced: true, gpuAPI: selection.Vulkan, gpuDirty: true, raster: gpu.NewRaster(4, 4),
 		}
 

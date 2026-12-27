@@ -131,7 +131,7 @@ const (
 	themeKeyCount = widgetKeys + 30
 )
 
-func themePrefixes(set int) (string, string) {
+func themePrefixes(set int) (name, legacy string) {
 	switch set {
 	case setRegular:
 		return "button", "wcol_regular"
@@ -158,7 +158,7 @@ func themePrefixes(set int) (string, string) {
 	return menuPrefixes(set)
 }
 
-func menuPrefixes(set int) (string, string) {
+func menuPrefixes(set int) (name, legacy string) {
 	switch set {
 	case setMenuBack:
 		return "popup", "wcol_menu_back"

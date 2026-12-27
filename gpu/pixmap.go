@@ -190,7 +190,7 @@ func (m imageMapping) aligned() bool {
 	return m.w == m.sw && m.h == m.sh && pixelAligned(m.x, m.y) && pixelAligned(m.sx, m.sy)
 }
 
-func (m imageMapping) texelBounds(img *Pixmap) (int, int, int, int) {
+func (m imageMapping) texelBounds(img *Pixmap) (minX, minY, maxX, maxY int) {
 	ix0, iy0 := int(m.sx), int(m.sy)
 	ix1 := int(max(float32(ix0), ceilf(m.sx+m.sw)-1))
 	iy1 := int(max(float32(iy0), ceilf(m.sy+m.sh)-1))

@@ -97,7 +97,7 @@ func decodeQOI(d []byte) *imbuf.ImBuf {
 	return ib
 }
 
-func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int, bool) {
+func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) (pixel [4]byte, next, repeat int, ok bool) {
 	run := 0
 
 	if p >= len(d) {
@@ -165,7 +165,7 @@ func Decoder() imbuf.Decoder {
 	return codec.Still(imbuf.ImageQOI, isQOI, probe, decodeQOI)
 }
 
-func probe(data []byte) (int, int, bool) {
+func probe(data []byte) (width, height int, valid bool) {
 	h, ok := qoiHeaderOf(data)
 
 	return h.w, h.h, ok

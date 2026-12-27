@@ -458,8 +458,8 @@ func TestTooltip_Arrange(t *testing.T) {
 }
 
 func TestTooltip_DrawTree(t *testing.T) {
-	frame := func(text string) []uint32 {
-		w := tooltip.New(tooltip.Text(text))
+	frame := func(caption string) []uint32 {
+		w := tooltip.New(tooltip.Text(caption))
 		w.SetGeometry(rasm.Geom{Reqh: 30})
 
 		s := coretest.New(column.New(column.Opt{}, w), 180, 150)

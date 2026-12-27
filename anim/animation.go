@@ -575,7 +575,7 @@ func (a *numericTrack[T]) integerSegment(i int, u float64, it, dur uint64) T {
 }
 
 // Recover simple fractions such as 1/3 without treating nearby key times as equal.
-func keyFraction(t float64) (int64, int64) {
+func keyFraction(t float64) (numerator, denominator int64) {
 	a, b, c, d := int64(0), int64(1), int64(1), int64(0)
 
 	for x := t; x < 1<<26; x = 1 / (x - math.Floor(x)) {
@@ -604,7 +604,7 @@ func gcd(a, b int64) int64 {
 }
 
 // Increase clock precision only when a key falls between ticks.
-func segmentClock(it, dur time.Duration, from, to float64) (time.Duration, time.Duration) {
+func segmentClock(it, dur time.Duration, from, to float64) (elapsed, duration time.Duration) {
 	for tick, length := it, dur; length > 0 && length < 1<<53; tick, length = tick*10, length*10 {
 		start, end := scaleTime(length, from), scaleTime(length, to)
 		if float64(start)/float64(length) == from && float64(end)/float64(length) == to {
@@ -709,7 +709,7 @@ func (a *numericTrack[T]) shift(x T, delta float64) T {
 	return T(uint64(x) - min(uint64(x)-uint64(a.lo), uint64(math.Round(-delta))))
 }
 
-func numberBounds[T Number]() (T, T) {
+func numberBounds[T Number]() (lower, upper T) {
 	var lo, hi T
 
 	if T(1)/T(2) == 0 {

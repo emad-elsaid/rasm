@@ -185,10 +185,10 @@ func fbBuildSide(f *dialog) {
 	f.Side.SetSpacingUnits(0.2)
 
 	for c, title := range [filelist.FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"} {
-		menu := fsmenu.New()
-		menu.BindPlaces(f.Browser, filelist.FBCategory(c))
+		places := fsmenu.New()
+		places.BindPlaces(f.Browser, filelist.FBCategory(c))
 
-		f.Side.Add(panel.New(title, panel.Opt{}, menu))
+		f.Side.Add(panel.New(title, panel.Opt{}, places))
 	}
 }
 
@@ -308,7 +308,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	f.RExec = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
 
 	r := barContent(rd, f.RExec)
-	button := flex.Item{MinWidth: fbButtonMinW * u}
+	buttonItem := flex.Item{MinWidth: fbButtonMinW * u}
 
 	var fields []*rasm.Base
 
@@ -334,7 +334,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	}
 
 	fields = append(fields, &f.BCancel.Base, &f.BExec.Base)
-	o.Items = append(o.Items, button, button)
+	o.Items = append(o.Items, buttonItem, buttonItem)
 	flex.Arrange(rd, r, o, fields...)
 }
 
@@ -373,7 +373,7 @@ func (w *Filebrowser) Draw(rd *rasm.Renderer) {
 }
 
 // Measure returns the pixel size of a 30 by 18 UI unit browser.
-func (w *Filebrowser) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Filebrowser) Measure(rd *rasm.Renderer) (width, height float32) {
 	u := rd.LayoutUnit()
 
 	return fbNaturalW * u, fbNaturalH * u
@@ -622,9 +622,9 @@ func (w *Filebrowser) SetShowHidden(show bool) {
 	w.Stale()
 
 	w.state.Hidden = show
-	if button := w.state.BHidden; button != nil {
-		button.Value = scalar.Btof(show)
-		button.Invalidate()
+	if hidden := w.state.BHidden; hidden != nil {
+		hidden.Value = scalar.Btof(show)
+		hidden.Invalidate()
 	}
 
 	w.state.FilterSort()
@@ -748,7 +748,7 @@ func (w *Filebrowser) Count() int {
 }
 
 // DialogSize returns the preferred dialog width and height in pixels.
-func (w *Filebrowser) DialogSize() (int, int) {
+func (w *Filebrowser) DialogSize() (width, height int) {
 	unit := rasm.RendererOf(w).LayoutUnit()
 
 	return scalar.IRound(fbDialogW * unit), scalar.IRound(fbDialogH * unit)

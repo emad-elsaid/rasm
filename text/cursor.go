@@ -89,7 +89,7 @@ func cursorDelimAt(str string, pos int) delimType {
 	return cursorDelimType(r)
 }
 
-func graphemeWindow(s string, pos, radius int) (int, int) {
+func graphemeWindow(s string, pos, radius int) (lo, hi int) {
 	a, b := max(0, pos-radius), pos+min(radius, len(s)-pos)
 	for limit := max(0, a-utf8.UTFMax+1); a > limit && !utf8.RuneStart(s[a]); {
 		a--
@@ -314,7 +314,7 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 	return pos
 }
 
-func unicodeSpan(s string, pos int, dir CursorJumpDirection) (int, int, bool) {
+func unicodeSpan(s string, pos int, dir CursorJumpDirection) (lo, hi int, ok bool) {
 	start := strings.LastIndexByte(s[:pos], '\n') + 1
 	line, _, _ := strings.Cut(s[start:], "\n")
 

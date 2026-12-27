@@ -227,7 +227,7 @@ func (n *Ramp) Key(e *input.Event) int {
 }
 
 // Measure returns a six-unit width and rounded 1.6-unit height.
-func (n *Ramp) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Ramp) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 6 * rd.LayoutUnit(), 1.6 * rd.LayoutUnit()
 }
 

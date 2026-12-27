@@ -88,7 +88,7 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 }
 
 // FrameSize reports an empty target.
-func (b *Backend) FrameSize() (int, int) {
+func (b *Backend) FrameSize() (width, height int) {
 	return 0, 0
 }
 
