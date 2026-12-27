@@ -1255,6 +1255,19 @@ func TestScreen_RestoreLayout(t *testing.T) {
 	require.Len(t, s.Kids, 1)
 }
 
+func TestParseLayout(t *testing.T) {
+	t.Run("Unordered rows with a shared left edge", func(t *testing.T) {
+		const prefix = `{"rasm_screen":1,"verts":[[0,0],[0,10],[0,20],[0,30],[10,30],[10,20],[20,10],[20,0],[10,10]],` +
+			`"areas":[{"v":[2,3,4,5]},{"v":[0,1,6,7]},`
+
+		_, ok := parseLayout(prefix + `{"v":[1,2,5,8]}]}`)
+		require.True(t, ok)
+
+		_, ok = parseLayout(prefix + `{"v":[1,3,4,8]}]}`)
+		require.False(t, ok)
+	})
+}
+
 func FuzzParseLayout(f *testing.F) {
 	for _, s := range []string{
 		`{}`, `[]`, `null`, `{"a":1}`, `{"verts":[0,0,1,0,0,1,1,1],"areas":[0,1,2],"rasm_screen":1}`,
