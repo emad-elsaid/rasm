@@ -46,7 +46,6 @@ type ActionZone struct {
 	Edge   int // region edge for resize zones
 	Region *rasm.Base
 	Rect   image.Rectangle
-	Alpha  float32
 }
 
 type regionMoveData struct {
