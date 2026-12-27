@@ -37,6 +37,21 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("Icons", func(t *testing.T) {
+		w := New(nil, 0, Opt{})
+		items := []icons.Icon{icons.Add(), {}, icons.Remove()}
+		w.SetIcons(items)
+
+		items[0] = icons.Icon{}
+
+		require.Equal(t, icons.Add(), w.ItemIconAt(0))
+		require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+		for _, i := range []int{-1, 1, 3} {
+			require.True(t, w.ItemIconAt(i).IsZero())
+		}
+	})
+
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		l := New(nil, 0, Opt{})
@@ -129,7 +144,9 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
+
 		list := New([]string{"R0", "R1", "R2", "R3"}, 1, Opt{})
 
 		list.X, list.Y, list.W = 0, 0, 100
@@ -138,16 +155,16 @@ func TestNew(t *testing.T) {
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		row1 := a11yByName(t, nodes, "R1")
-		row2 := a11yByName(t, nodes, "R2")
+		row1 := coretest.A11yByName(t, nodes, "R1")
+		row2 := coretest.A11yByName(t, nodes, "R2")
 		require.InDelta(t, float32(list.RowY(1)), row1.Y, 0)
 		require.InDelta(t, float32(list.RowY(2)), row2.Y, 0)
 		require.GreaterOrEqual(t, row1.Y, float32(list.Y))
 
 		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
 		require.InDelta(t, float32(list.W-list.BarWidth()), row1.W, 0)
-		require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
-		require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R0"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R3"))
 	})
 }
 
@@ -279,7 +296,7 @@ func TestList_ClearSelection(t *testing.T) {
 	require.Equal(t, []int{2, -1, 2}, changes)
 }
 
-func TestList_ClearMarks(t *testing.T) {
+func TestModel_ResetMarks(t *testing.T) {
 	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
 	l.SetSelMode(1)
 
@@ -336,7 +353,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Renamed", text)
 }
 
-func TestList_SetMark(t *testing.T) {
+func TestModel_Mark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
 
 	const last = math.MaxInt
@@ -362,59 +379,33 @@ func TestList_SetMark(t *testing.T) {
 	require.False(t, l.Marked(1<<20))
 }
 
-func TestList_SetIcons(t *testing.T) {
-	w := New(nil, 0, Opt{})
-	items := []icons.Icon{icons.Add(), {}, icons.Remove()}
-	w.SetIcons(items)
-
-	items[0] = icons.Icon{}
-
-	require.Equal(t, icons.Add(), w.ItemIconAt(0))
-	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
-
-	for _, i := range []int{-1, 1, 3} {
-		require.True(t, w.ItemIconAt(i).IsZero())
-	}
-}
-
-type indexedRows struct {
-	rowModel
-	labels []string
-}
-
-func (m indexedRows) Text(row int) string {
-	return m.labels[row]
-}
-
-func TestList_Init(t *testing.T) {
-	w := New([]string{"Alpha", "Beta"}, 1, Opt{})
-	w.Init(indexedRows{model{w}, w.Items})
-
-	s := coretest.New(w, 320, 100)
-
-	defer s.Close()
-
-	a11y.Install(s.Ctx)
-	s.Frame()
-
-	nodes, _ := a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Alpha", nodes[2].Name)
-
-	click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
-
-	w.Init(indexedRows{model{w}, []string{"Other", "New"}})
-	s.Frame()
-
-	require.False(t, a11y.Action(s.Ctx, &click))
-	require.Equal(t, 1, int(w.ScalarValue()))
-
-	nodes, _ = a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Other", nodes[2].Name)
-	require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
-	require.Zero(t, w.ScalarValue())
-}
-
 func TestList_SetItems(t *testing.T) {
+	t.Run("replacement retires accessibility IDs", func(t *testing.T) {
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		a11y.Install(s.Ctx)
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Alpha", nodes[2].Name)
+
+		click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		require.False(t, a11y.Action(s.Ctx, &click))
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Other", nodes[2].Name)
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
+		require.Zero(t, w.ScalarValue())
+	})
+
 	t.Run("keeps focus after a completed rename", func(t *testing.T) {
 		var names []string
 
@@ -514,7 +505,7 @@ func TestList_SetItems(t *testing.T) {
 		w.SetItems(nil)
 		require.Empty(t, w.Items)
 		require.InDelta(t, -1, w.ScalarValue(), 0)
-		require.Equal(t, -1, w.model.Selected())
+		require.Equal(t, -1, model{w}.Selected())
 		w.SetItems([]string{"A"})
 		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})
@@ -598,7 +589,8 @@ func TestViewItems(t *testing.T) {
 	})
 
 	t.Run("A11yListAndTreeItems", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
 
 		list := New([]string{"Alpha", "Beta", "Gamma"}, 1, Opt{})
 
@@ -607,7 +599,7 @@ func TestViewItems(t *testing.T) {
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		require.Equal(t, uint16(a11y.RoleListBox), a11yByRole(t, nodes, uint16(a11y.RoleListBox)).Role)
+		coretest.A11yByRole(t, nodes, a11y.RoleListBox)
 
 		// only the rows in view, with their row geometry
 		var rows []a11y.Node
@@ -621,7 +613,7 @@ func TestViewItems(t *testing.T) {
 		require.Len(t, rows, 2)
 
 		for i, name := range []string{"Alpha", "Beta"} {
-			item := a11yByName(t, nodes, name)
+			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(a11y.RoleListBoxOption), item.Role)
 			require.InDelta(t, float32(list.X), item.X, 0)
 			require.InDelta(t, float32(list.RowY(i)), item.Y, 0)
@@ -634,9 +626,9 @@ func TestViewItems(t *testing.T) {
 			}
 		}
 
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Gamma")) // out of view
 
-		alpha := a11yByName(t, nodes, "Alpha")
+		alpha := coretest.A11yByName(t, nodes, "Alpha")
 		require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Click}))
 		require.InDelta(t, 0.0, list.ScalarValue(), 0)
 	})
@@ -700,53 +692,4 @@ func TestModel_DrawRow(t *testing.T) {
 
 		require.Greater(t, bright, 5, "the list draws its item labels")
 	})
-}
-
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := column.New(column.Opt{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
-func a11yIndexOfName(nodes []a11y.Node, name string) int {
-	for i := range nodes {
-		if nodes[i].Name == name {
-			return i
-		}
-	}
-
-	return -1
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
 }
