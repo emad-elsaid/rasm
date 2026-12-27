@@ -138,10 +138,10 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	grid := gridview.New(nil, 0, gridview.Opt{})
 
-	grid.Items = []string{
+	grid.SetItems([]string{
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
-	}
+	})
 	grid.SetIcons([]icons.Icon{
 		icons.MeshCube(), icons.MeshUvsphere(), icons.MeshCone(),
 		icons.MeshTorus(), icons.MeshPlane(), icons.MeshCircle(), icons.MeshCylinder(), icons.MeshIcosphere(),

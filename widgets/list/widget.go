@@ -27,10 +27,11 @@ type List struct {
 	Items  []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo bool
 
-	value  float64
-	labels []*text.Text
-	model  rowModel
-	marker marking
+	value   float64
+	labels  []*text.Text
+	model   rowModel
+	marker  marking
+	modelID *byte
 
 	Rows        int
 	Hot         int
@@ -218,10 +219,11 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
-// Init attaches a row model with no active rename.
+// Init attaches a model whose row indices stay stable until the next Init unless it supplies RowID(int) a11y.ID.
 func (w *List) Init(m rowModel) {
 	w.model, w.Hot, w.RenameRow = m, -1, -1
 	w.marker, _ = m.(marking)
+	w.modelID = nil
 }
 
 // RowPad returns the row inset in pixels at the current scale.
@@ -650,6 +652,16 @@ func (w *List) A11yItem(i int, r *a11y.Node) bool {
 		r.Role = a11y.RoleListBoxOption
 	}
 
+	if ids, ok := ops.(interface{ RowID(row int) a11y.ID }); ok {
+		r.ID = ids.RowID(row)
+	} else {
+		if w.modelID == nil {
+			w.modelID = new(byte)
+		}
+
+		r.ID = a11y.ItemID(w.modelID, row)
+	}
+
 	r.Name = ops.Text(row)
 	r.Flags = a11y.Selectable | a11y.Clickable
 
@@ -1010,6 +1022,10 @@ func (m model) Count() int {
 	w := m.List
 
 	return len(w.Items)
+}
+
+func (m model) RowID(row int) a11y.ID {
+	return a11y.ItemID(&m.List.Items[0], row)
 }
 
 func (m model) Text(row int) string {
