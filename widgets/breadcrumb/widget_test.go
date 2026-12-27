@@ -5,11 +5,12 @@ package breadcrumb
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestBreadcrumb_Init(t *testing.T) {
 	path := []string{"Home", "Work", "Reports"}
 
 	var (
@@ -17,10 +18,13 @@ func TestNew(t *testing.T) {
 		w      *Breadcrumb
 	)
 
-	w = New(path, Opt{OnNavigate: func(i int) {
-		visits = append(visits, i)
-		w.SetPath(path[:i+1])
-	}})
+	w = rasm.Init(&Breadcrumb{
+		Path: path,
+		OnNavigate: func(i int) {
+			visits = append(visits, i)
+			w.SetPath(path[:i+1])
+		},
+	})
 
 	s := coretest.New(w, 480, 90)
 

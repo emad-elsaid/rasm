@@ -20,12 +20,12 @@ import (
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
-	caption *static.Text
+	caption static.Text
 	rasm.Base
 	Scroll, ScrollX  int
-	source, language string
-	numbers          bool
-	maxLines         int
+	Source, Language string
+	LineNumbers      bool
+	MaxLines         int
 	lines            [][]chroma.Token
 	widths           [][]float32
 	shaped           map[int]string
@@ -35,22 +35,19 @@ type Codeview struct {
 	width, gutter    float32
 }
 
-// New highlights source using the language in o.
-func New(source string, o Opt) *Codeview {
-	w := &Codeview{language: o.Language, numbers: o.LineNumbers, maxLines: o.MaxLines}
-	rasm.InitBase(w)
-	o.Apply(w)
-
-	if w.maxLines <= 0 {
-		w.maxLines = 12
+// Init binds the codeview at its final address.
+func (w *Codeview) Init() {
+	if w.Widget != nil {
+		return
 	}
 
+	rasm.InitBase(w)
+	if w.MaxLines <= 0 {
+		w.MaxLines = 12
+	}
 	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
-
-	w.caption = static.New("", static.Opt{CaptionOf: &w.Base})
-	w.SetSource(source)
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	w.SetSource(w.Source)
 }
 
 // WidgetInfo enables wheel input over the listing.
@@ -75,22 +72,22 @@ func (w *Codeview) SetScrollX(px int) {
 // Copy writes the original source, including tabs and line endings, to the attached clipboard.
 func (w *Codeview) Copy() {
 	if ctx := w.Ctx(); ctx != nil {
-		ctx.Clipboard.Set(w.source)
+		ctx.Clipboard.Set(w.Source)
 	}
 }
 
 // SetSource highlights new source and returns to its first line.
 func (w *Codeview) SetSource(source string) {
-	if w.source == source && w.lines != nil {
+	if w.Source == source && w.lines != nil {
 		return
 	}
 
-	w.source = source
+	w.Source = source
 	w.Scroll, w.ScrollX = 0, 0
 	w.size = 0
 
 	normalized := strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\t", "    ")
-	tokens := highlight(w.language, normalized)
+	tokens := highlight(w.Language, normalized)
 
 	if len(tokens) == 0 {
 		tokens = []chroma.Token{{Type: chroma.Text, Value: normalized}}
@@ -127,7 +124,7 @@ func (w *Codeview) SetSource(source string) {
 func (w *Codeview) Measure(rd *rasm.Renderer) (width, height float32) {
 	w.measureLines(rd)
 
-	rows := max(1, min(w.maxLines, len(w.lines)))
+	rows := max(1, min(w.MaxLines, len(w.lines)))
 
 	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
 }
@@ -181,7 +178,7 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	w.caption.Paint(
 		rd,
 		rasm.Pixels(w.X, w.Y, w.W-w.Kids[0].W, rd.Unit()),
-		w.language,
+		w.Language,
 		rd.Theme.Text,
 		rasm.AlignLeft,
 		rd.Pad(),
@@ -203,7 +200,7 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	first := max(0, (rd.Clip.Min.Y-y+w.Scroll)/lh)
 	end := min(len(w.lines), (rd.Clip.Max.Y-y+w.Scroll+lh-1)/lh)
 
-	if w.numbers {
+	if w.LineNumbers {
 		color := rgb(style.Get(chroma.Comment).Colour)
 
 		for i := first; i < end; i++ {
@@ -286,7 +283,7 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 	w.width = 0
 	w.gutter = rd.LayoutPad()
 
-	if w.numbers {
+	if w.LineNumbers {
 		w.gutter += rd.LayoutPad() + monoWidth(rd, strconv.Itoa(len(w.lines)))
 	}
 

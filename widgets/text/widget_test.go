@@ -132,7 +132,7 @@ func TestText_Draw(t *testing.T) {
 
 	t.Run("wrapping follows the attached metric source after configure", func(t *testing.T) {
 		w := New(strings.Repeat("i", 30), Opt{Wrap: true, Bold: true})
-		ctx := rasm.NewContext(column.New(column.Opt{}, w))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{w}}))
 
 		defer ctx.Free()
 

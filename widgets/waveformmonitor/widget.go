@@ -15,26 +15,28 @@ import (
 
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
-	caption *text.Text
+	Parade  bool
+	Input   image.Image
+	caption text.Text
 	rasm.Base
 	traces []scope.Trace
 }
 
-// New analyzes a frame or displays an empty graticule for nil.
-func New(frame image.Image, o Opt) *WaveformMonitor {
-	channels := 1
-	if o.Parade {
-		channels = 3
+// Init binds the waveformmonitor at its final address.
+func (w *WaveformMonitor) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	w := &WaveformMonitor{traces: make([]scope.Trace, channels)}
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-	w.SetImage(frame)
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	channels := 1
+	if w.Parade {
+		channels = 3
+	}
+	w.traces = make([]scope.Trace, channels)
+	w.SetImage(w.Input)
+	w.Input = nil
 }
 
 // WidgetInfo exposes the monitor as a read-only image.

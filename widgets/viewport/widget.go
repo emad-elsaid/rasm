@@ -17,26 +17,35 @@ import (
 type Viewport struct {
 	rasm.Base
 	tooltip.Support
-	opt        Opt
+
+	Render   gpu.RenderFunc
+	Close    func(gpu.Device) // Detach scene resources and retire them via Device.Retire.
+	Fallback func(*rasm.Renderer, image.Rectangle, error)
+
+	OnFrame    func()
+	OnPress    func(*input.Event) int
+	OnMove     func(*input.Event) int
+	OnRelease  func(*input.Event) int
+	OnWheel    func(*input.Event) int
+	OnKey      func(*input.Event) int
 	target     gpu.Target
 	unregister func()
 	dirty      bool
 }
 
-// New creates a viewport that renders on first display, resize and Redraw.
-func New(o Opt) *Viewport {
-	v := &Viewport{opt: o}
-	rasm.InitBase(v)
-	o.Apply(v)
-	v.SetTooltip(o.Tooltip)
+// Init binds the viewport at its final address.
+func (w *Viewport) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return v
+	rasm.InitBase(w)
 }
 
 // WidgetInfo requests captured pointer motion and precise wheel deltas.
 func (v *Viewport) WidgetInfo() rasm.Metadata {
 	flags := rasm.ClsInteractive | rasm.ClsButtons
-	if v.opt.OnMove != nil {
+	if v.OnMove != nil {
 		flags |= rasm.ClsDrags
 	}
 
@@ -60,38 +69,38 @@ func (v *Viewport) Redraw() {
 
 // Frame updates the scene on first layout, resize or RequestFrame.
 func (v *Viewport) Frame() {
-	if v.opt.OnFrame != nil {
-		v.opt.OnFrame()
+	if v.OnFrame != nil {
+		v.OnFrame()
 	}
 }
 
 // Press focuses keyboard-enabled scenes unless their layer preserves the editor's focus.
 func (v *Viewport) Press(e *input.Event) int {
-	if ctx := v.Ctx(); ctx != nil && v.opt.OnKey != nil && !ctx.PreservesFocus(&v.Base) && !ctx.TakeFocus(v) {
+	if ctx := v.Ctx(); ctx != nil && v.OnKey != nil && !ctx.PreservesFocus(&v.Base) && !ctx.TakeFocus(v) {
 		return 0
 	}
 
-	return dispatch(v.opt.OnPress, e)
+	return dispatch(v.OnPress, e)
 }
 
 // PointerMove forwards local motion including captured drags outside the viewport.
 func (v *Viewport) PointerMove(e *input.Event) int {
-	return dispatch(v.opt.OnMove, e)
+	return dispatch(v.OnMove, e)
 }
 
 // Release forwards the end of a pointer grab.
 func (v *Viewport) Release(e *input.Event) int {
-	return dispatch(v.opt.OnRelease, e)
+	return dispatch(v.OnRelease, e)
 }
 
 // Wheel lets unhandled scroll events propagate to the parent.
 func (v *Viewport) Wheel(e *input.Event) int {
-	return dispatch(v.opt.OnWheel, e)
+	return dispatch(v.OnWheel, e)
 }
 
 // Key forwards key presses while the viewport has focus.
 func (v *Viewport) Key(e *input.Event) int {
-	return dispatch(v.opt.OnKey, e)
+	return dispatch(v.OnKey, e)
 }
 
 // Draw composites the retained target or draws the fallback inside the widget clip.
@@ -105,8 +114,8 @@ func (v *Viewport) Draw(rd *rasm.Renderer) {
 
 	defer rd.ClipPop()
 
-	if err := v.composite(rd, rect); err != nil && v.opt.Fallback != nil {
-		v.opt.Fallback(rd, rect, err)
+	if err := v.composite(rd, rect); err != nil && v.Fallback != nil {
+		v.Fallback(rd, rect, err)
 	}
 }
 
@@ -120,8 +129,8 @@ func (v *Viewport) Destroy() {
 	v.unregister()
 
 	v.target, v.unregister = nil, nil
-	if v.opt.Close != nil {
-		v.opt.Close(target.Device())
+	if v.Close != nil {
+		v.Close(target.Device())
 	}
 
 	target.Close()
@@ -133,7 +142,7 @@ func (v *Viewport) composite(rd *rasm.Renderer, rect image.Rectangle) error {
 		v.Destroy()
 	}
 
-	if d == nil || v.opt.Render == nil {
+	if d == nil || v.Render == nil {
 		return gpu.ErrNoDevice
 	}
 
@@ -154,7 +163,7 @@ func (v *Viewport) composite(rd *rasm.Renderer, rect image.Rectangle) error {
 
 	if resized || v.dirty {
 		v.dirty = false
-		if err := v.target.Render(v.opt.Render); err != nil {
+		if err := v.target.Render(v.Render); err != nil {
 			v.dirty = true
 
 			return err

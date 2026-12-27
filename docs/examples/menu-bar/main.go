@@ -20,41 +20,25 @@ func main() {
 	}
 
 	// #region menu-bar
-	file := menubutton.New(
-		"File",
-		[]menu.Item{{Text: "New"}, {Text: "Open"}},
-		menubutton.Opt{},
-	)
+	file := rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "New"}, {Text: "Open"}}})
 	status := text.New("Ready", text.Opt{})
-	bar := menubar.New(
-		menubar.Opt{Right: []rasm.Widget{status}},
-		file,
-	)
+	bar := rasm.Init(&menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file}})
 	// #endregion menu-bar
 	example.Show("Menu bar", 620, 120, bar)
 }
 
 func alternate() {
 	// #region menu-bar-alternate
-	file := menubutton.New(
-		"File",
-		[]menu.Item{{Text: "New"}, {Text: "Open"}},
-		menubutton.Opt{},
-	)
-	edit := menubutton.New(
-		"Edit",
-		[]menu.Item{{
+	file := rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "New"}, {Text: "Open"}}})
+	edit := rasm.Init(&menubutton.Menubutton{
+		Text: "Edit",
+		Items: []menu.Item{{
 			Text:    "Undo",
 			OnClick: func() { println("Undo selected") },
 		}},
-		menubutton.Opt{},
-	)
+	})
 	status := text.New("Unsaved changes", text.Opt{})
-	bar := menubar.New(
-		menubar.Opt{Right: []rasm.Widget{status}},
-		file,
-		edit,
-	)
+	bar := rasm.Init(&menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file, edit}})
 	// #endregion menu-bar-alternate
 	example.Show("Menu bar alternate", 620, 120, bar)
 }

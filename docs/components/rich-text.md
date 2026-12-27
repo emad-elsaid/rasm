@@ -1,6 +1,6 @@
 # Rich text
 
-`richtext.New(runs, opt)` wraps styled text and lets users select across run
+`richtext.Richtext` wraps styled text and lets users select across run
 boundaries. Use [Markdown](/components/markdown) for markup source.
 
 ## Example
@@ -19,13 +19,16 @@ making a selection calls `OnLink` with its target.
 spaces. Use `\n` for a hard break and `\n\n` for a blank line.
 
 ```go
-doc := richtext.New([]richtext.Run{
-    {Text: "Setup\n", Bold: true, Scale: 1.5},
-    {Text: "Run "},
-    {Text: "go build", Code: true},
-    {Text: " or read the "},
-    {Text: "guide", Italic: true, Link: "/guide"},
-}, richtext.Opt{OnLink: openGuide})
+doc := rasm.Init(&richtext.Richtext{
+	Runs: []richtext.Run{
+		{Text: "Setup\n", Bold: true, Scale: 1.5},
+		{Text: "Run "},
+		{Text: "go build", Code: true},
+		{Text: " or read the "},
+		{Text: "guide", Italic: true, Link: "/guide"},
+	},
+	OnLink: openGuide,
+})
 ```
 
 `OnLink` receives the target only for a click within the same run. The app

@@ -52,7 +52,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 
 func TestVideo_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	widget := New(nil, Opt{})
+	widget := rasm.Init(&Video{})
 	player := Open("movie.mp4")
 	widget.SetVideo(player, rasm.FitContain)
 
@@ -73,7 +73,7 @@ func TestVideo_Poster(t *testing.T) {
 	player := Open("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
 
-	widget := New(nil, Opt{})
+	widget := rasm.Init(&Video{})
 	widget.SetVideo(player, rasm.FitFill)
 
 	width, height := widget.Measure(rd)
@@ -90,7 +90,7 @@ func TestVideo_Poster(t *testing.T) {
 
 func TestVideo_SetVideo(t *testing.T) {
 	t.Run("replacing the image releases the player", func(t *testing.T) {
-		view := New(nil, Opt{})
+		view := rasm.Init(&Video{})
 		ref := func() weak.Pointer[Player] {
 			p := Open("movie.mp4")
 			view.SetVideo(p, rasm.FitContain)
@@ -109,7 +109,7 @@ func TestVideo_SetVideo(t *testing.T) {
 
 	player := OpenFS(fstest.MapFS{"sample.mp4": {Data: videoclip.Bytes()}}, "sample.mp4")
 	mount := func() *rasm.Context {
-		view := New(nil, Opt{})
+		view := rasm.Init(&Video{})
 		view.SetVideo(player, rasm.FitContain)
 
 		ctx := rasm.NewContext(view)
@@ -141,14 +141,14 @@ func TestVideo_SetVideo(t *testing.T) {
 	require.True(t, b.NeedsRender())
 }
 
-func TestNew(t *testing.T) {
+func TestVideo_Init(t *testing.T) {
 	t.Run("seek in borrowed source without a control overlay", func(t *testing.T) {
 		src := bytes.NewReader(videoclip.Bytes())
 
 		_, err := src.Seek(10, io.SeekStart)
 		require.NoError(t, err)
 
-		widget := New(src, Opt{Autoplay: new(false), Fit: "fill"})
+		widget := rasm.Init(&Video{Source: src, Paused: !false, FitMode: "fill"})
 		player := widget.Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Paused, player.State())
@@ -192,7 +192,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, file.Close()) })
 
-		player := New(file, Opt{}).Video()
+		player := rasm.Init(&Video{Source: file}).Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Playing, player.State())
 		require.Equal(t, 4*time.Second, player.Duration())
@@ -203,7 +203,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, file.Close())
 
-		player := New(file, Opt{}).Video()
+		player := rasm.Init(&Video{Source: file}).Video()
 		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
 	})
@@ -213,7 +213,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 
 		ended := false
-		view := New(file, Opt{OnEnded: func() { ended = true }})
+		view := rasm.Init(&Video{Source: file, OnEnded: func() { ended = true }})
 		player := view.Video()
 		require.NoError(t, player.Err())
 		require.NoError(t, file.Close())
@@ -226,7 +226,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("reject oversized source before decoding", func(t *testing.T) {
 		src := io.NewSectionReader(bytes.NewReader(nil), 0, imbuf.ImBufMaxFileBytes+1)
-		player := New(src, Opt{}).Video()
+		player := rasm.Init(&Video{Source: src}).Video()
 		require.ErrorIs(t, player.Err(), ErrUnsupported)
 		require.ErrorContains(t, player.Err(), "exceeds")
 	})
@@ -234,13 +234,14 @@ func TestNew(t *testing.T) {
 	t.Run("InvalidSource", func(t *testing.T) {
 		states := make([]int, 0, 2)
 		ended := 0
-		n := New(bytes.NewReader([]byte("invalid")), Opt{
-			Loop:     true,
-			Poster:   "poster.png",
-			Fit:      "cover",
-			Autoplay: new(false),
-			OnState:  func(s int) { states = append(states, s) },
-			OnEnded:  func() { ended++ },
+		n := rasm.Init(&Video{
+			Source:     bytes.NewReader([]byte("invalid")),
+			Repeat:     true,
+			PosterPath: "poster.png",
+			FitMode:    "cover",
+			Paused:     !false,
+			OnState:    func(s int) { states = append(states, s) },
+			OnEnded:    func() { ended++ },
 		})
 		require.Equal(t, "video", n.Type())
 		require.Equal(t, rasm.FitCover, n.ImageFit)
@@ -273,7 +274,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("VideoDefaults", func(t *testing.T) {
-		empty := New(nil, Opt{})
+		empty := rasm.Init(&Video{})
 		require.Equal(t, "video", empty.Type())
 		require.Nil(t, empty.Video())
 		require.Equal(t, Error, empty.Video().State())
@@ -282,8 +283,8 @@ func TestNew(t *testing.T) {
 		empty.Video().Pause()
 		empty.Video().Seek(time.Second)
 
-		require.Equal(t, "fill", New(bytes.NewReader(nil), Opt{Fit: "fill"}).Fit())
-		require.True(t, New(bytes.NewReader(nil), Opt{}).Autoplay())
+		require.Equal(t, "fill", rasm.Init(&Video{Source: bytes.NewReader(nil), FitMode: "fill"}).Fit())
+		require.True(t, rasm.Init(&Video{Source: bytes.NewReader(nil)}).Autoplay())
 	})
 }
 

@@ -1,4 +1,4 @@
-# `row.New`
+# `row.Row`
 
 A row divides available width equally by default. Set `Items` to give
 children different proportions or keep a child at its natural width.
@@ -9,12 +9,11 @@ Use [Flex](/components/flex) to wrap children onto another line.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `row.New` | `row.Opt, ...rasm.Widget` | Row with options. |
-| `row.Opt.Opt` | `Opt` | Shared component options. |
-| `row.Opt.Items` | `[]flex.Item` | Layout rules in child order. |
-| `row.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `row.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme gap. |
-| `row.Opt.Padding` | `int` | Inner padding in pixels. |
+| `Content` | `[]rasm.Widget` | Children in display order. |
+| `Items` | `[]flex.Item` | Layout rules in child order. |
+| `Align` | `bool` | Joins children into one aligned block. |
+| `Spacing` | `int` | Gap in pixels. Zero uses the default gap. Use `flex.NoGap` for no gap. |
+| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

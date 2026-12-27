@@ -20,32 +20,29 @@ import (
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
+	Content  []rasm.Widget
+	OnChange func(index int)
 	rasm.Base
 	Current int
 	caption *text.Text
 }
 
-// New groups panels by category and selects the initial tab.
-func New(o Opt, children ...rasm.Widget) *Sidebar {
-	w := &Sidebar{}
+// Init binds the sidebar at its final address.
+func (w *Sidebar) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-	o.Apply(w)
-
-	for _, p := range children {
-		w.Add(p)
+	for _, child := range w.Content {
+		w.Add(child)
 	}
-
-	if o.Current != 0 {
-		w.SetCurrent(o.Current)
-	}
-
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(w, rasm.Handlers{Change: func(source rasm.Widget) { cb(rasm.As[*Sidebar](source).Current) }})
-	}
-
-	return w
+	w.Content = nil
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Current)
+		}
+	}})
 }
 
 // SetCurrent sets the active category index without notifying the change handler.
@@ -315,12 +312,12 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	return children
 }
 
-func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Opt {
+func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Layout {
 	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
 
-	return flex.Opt{
+	return flex.Layout{
 		Direction: flex.Column,
 		GapUnits:  0.1,
-		Padding:   flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},
+		Insets:    flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},
 	}
 }

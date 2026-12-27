@@ -5,6 +5,7 @@ package number
 
 import (
 	"image"
+	"maps"
 	"math"
 	"math/bits"
 	"slices"
@@ -22,11 +23,17 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
+// NoDecimals formats non-integer fields with zero decimal places.
+const NoDecimals = -1
+
+// NoStep disables the default keyboard increment.
+const NoStep = -1
+
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
 	tooltip.Support
-	caption, valueCaption *text.Text
+	caption, valueCaption text.Text
 	Field
 	Hot      int
 	Selected bool
@@ -36,7 +43,8 @@ type Number struct {
 
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
-	Edit *editing.Editor
+	OnChange func(value float64)
+	Edit     *editing.Editor
 	rasm.Binding
 	rasm.ChangeHook
 	Label, Suffix  string
@@ -47,13 +55,13 @@ type Field struct {
 	Precision      int
 	Integer        bool
 	NoUndo         bool
-	defaultSet     bool
+	DefaultSet     bool
 
 	group        *[]*Field
 	linked       []linkedField
-	units        map[string]float64
+	Units        map[string]float64
 	Mixed        bool // Open a blank editor and notify on explicit entry of the displayed value.
-	onScrubStart func() func()
+	OnScrubStart func() func()
 	rollback     func()
 
 	dragMode            int
@@ -75,20 +83,60 @@ type dragField struct {
 	start float64
 }
 
-// New creates a scrubbable field with integer or floating-point steps.
-func New(title string, value float64, o Opt) *Number {
-	w := &Number{Hot: -1}
+// Init binds the number at its final address.
+func (w *Number) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w, &w.Field)
-	w.SetTooltip(o.Tooltip)
+	w.caption.InitCaption(&w.Base)
+	w.valueCaption.InitCaption(&w.Base)
+	w.Hot = -1
+	w.Field.Configure(0.1)
+}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
+// Configure initializes the editing range, reset target and format.
+func (w *Field) Configure(step float64) {
+	if w.Vmin != 0 {
+		w.HasMin = true
+	}
+	if w.Vmax != 0 {
+		w.HasMax = true
+	}
+	if !w.HasMin {
+		w.Vmin = -1e30
+	}
+	if !w.HasMax {
+		w.Vmax = 1e30
+	}
 
-	w.Vmin = -1e30
-	w.Vmax = 1e30
-	o.Configure(&w.Field, title, value)
+	if w.Integer {
+		step = 1
+	}
+	switch w.Step {
+	case 0:
+		w.Step = step
+	case NoStep:
+		w.Step = 0
+	}
 
-	return w
+	switch w.Precision {
+	case 0:
+		if !w.Integer {
+			w.Precision = 3
+		}
+	case NoDecimals:
+		w.Precision = 0
+	}
+
+	w.Units = maps.Clone(w.Units)
+	w.SetValueInitial(w.Value)
+	rasm.On(w.OwnerBase(), rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Value)
+		}
+	}})
 }
 
 // EvalNumber evaluates a numeric expression and rejects nonfinite results.
@@ -150,14 +198,14 @@ func (w *Field) ClampValue(value float64) float64 {
 func (w *Field) SetDefault(value float64) {
 	w.OwnerBase().Stale()
 
-	w.Defval, w.defaultSet = value, true
+	w.Defval, w.DefaultSet = value, true
 }
 
 // SetValueInitial stores a value silently and uses the first assignment as the reset default.
 func (w *Field) SetValueInitial(value float64) {
 	w.OwnerBase().Stale()
 
-	if !w.defaultSet {
+	if !w.DefaultSet {
 		w.SetDefault(value)
 	}
 
@@ -267,7 +315,7 @@ func (w *Field) FromText(s string) bool {
 		suffix = unit
 	}
 
-	for unit, factor := range w.units {
+	for unit, factor := range w.Units {
 		if len(unit) > len(suffix) && strings.HasSuffix(s, unit) {
 			suffix, scale = unit, factor
 		}
@@ -687,7 +735,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
 	Inset(&r)
-	text.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), ink)
+	text.Pair(rd, r, &w.caption, &w.valueCaption, w.Label, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -993,8 +1041,8 @@ func (w *Field) adjustLinked(delta float64) {
 			continue
 		}
 
-		if !peer.edited && node.onScrubStart != nil {
-			peer.rollback = node.onScrubStart()
+		if !peer.edited && node.OnScrubStart != nil {
+			peer.rollback = node.OnScrubStart()
 			if w.group != group || w.dragMode < 0 || !w.canEdit(peer.node) {
 				continue
 			}
@@ -1008,8 +1056,8 @@ func (w *Field) adjustLinked(delta float64) {
 
 func (w *Field) scrub(value float64) {
 	w.scrubbed = true
-	if w.onScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
-		w.rollback = w.onScrubStart()
+	if w.OnScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
+		w.rollback = w.OnScrubStart()
 		if w.rollback == nil {
 			w.rollback = func() {}
 		}

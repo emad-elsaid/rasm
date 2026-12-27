@@ -70,7 +70,11 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
 		v := New(10, func(int) rasm.Widget {
-			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, text.New("Details", text.Opt{}))
+			return rasm.Init(&disclosure.Disclosure{
+				Title:     "Heading",
+				Collapsed: true,
+				Content:   []rasm.Widget{text.New("Details", text.Opt{})},
+			})
 		}, Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
 

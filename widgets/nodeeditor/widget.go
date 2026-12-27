@@ -23,42 +23,42 @@ import (
 
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
+	Nodes    []*graphnode.GraphNode
+	Links    []NodeLink
+	OnLinks  func([]NodeLink)
+	OnDelete func([]*graphnode.GraphNode)
 	rasm.Base
 	Items []string
 	data  nodeEdit
 }
 
-// New builds the canvas and deletes selected nodes by default when OnDelete is nil.
-func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
-	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
-	rasm.InitBase(n)
-	o.Apply(n)
-
-	if o.Height != nil {
-		n.SetHeight(float32(*o.Height))
+// Init binds the nodeeditor at its final address.
+func (n *NodeEditor) Init() {
+	if n.Widget != nil {
+		return
 	}
 
-	for _, node := range nodes {
+	n.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
+	rasm.InitBase(n)
+	for _, node := range n.Nodes {
 		if node != nil {
 			n.Add(node)
 		}
 	}
-
-	SetNodeEditorLinks(n, o.Links)
-
-	onLinks, onDelete := o.OnLinks, o.OnDelete
-
+	n.Nodes = nil
+	SetNodeEditorLinks(n, n.Links)
+	n.Links = nil
 	rasm.On(n, rasm.Handlers{
 		ChangeArgs: func(_ rasm.Widget, a, b float64) {
 			switch int(a) {
 			case NodeEventLinks:
-				if onLinks != nil {
-					onLinks(NodeLinks(n))
+				if n.OnLinks != nil {
+					n.OnLinks(NodeLinks(n))
 				}
 			case NodeEventDelete:
 				sel := Selected(n)
-				if onDelete != nil {
-					onDelete(sel)
+				if n.OnDelete != nil {
+					n.OnDelete(sel)
 
 					return
 				}
@@ -69,8 +69,6 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 			}
 		},
 	})
-
-	return n
 }
 
 // Draw renders the graph clipped to the editor viewport.
@@ -1894,4 +1892,11 @@ func socketType[T any]() string {
 	}
 
 	return ""
+}
+
+// NodeLink connects output Out to input In, using indices when From or To is nil.
+type NodeLink struct {
+	From, To           *graphnode.GraphNode
+	FromIndex, ToIndex int
+	Out, In            int
 }

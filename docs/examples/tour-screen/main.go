@@ -14,26 +14,28 @@ import (
 
 func main() {
 	// #region tour-screen
-	viewport := area.New("3D Viewport",
-		column.New(column.Opt{}, text.New("Viewport body", text.Opt{})),
-		area.Opt{Header: []rasm.Widget{
+	viewport := rasm.Init(&area.Area{
+		EditorName: "3D Viewport",
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Viewport body", text.Opt{})}}),
+		Header: []rasm.Widget{
 			text.New("View", text.Opt{}),
 			text.New("Object Mode", text.Opt{}),
-		}},
-	)
-	outliner := area.New("Outliner",
-		column.New(column.Opt{}, text.New("Scene", text.Opt{}),
-			text.New("Camera", text.Opt{}),
-			text.New("Light", text.Opt{}),
-		),
-		area.Opt{Header: []rasm.Widget{
+		},
+	})
+	outliner := rasm.Init(&area.Area{
+		EditorName: "Outliner",
+		Body: rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				text.New("Scene", text.Opt{}),
+				text.New("Camera", text.Opt{}),
+				text.New("Light", text.Opt{}),
+			},
+		}),
+		Header: []rasm.Widget{
 			text.New("Outliner", text.Opt{}),
-		}},
-	)
-	workspace := screen.New(screen.Opt{
-		Axis:   screen.AxisV,
-		Factor: 0.6,
-	}, viewport, outliner)
+		},
+	})
+	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisV, Factor: 0.6, Areas: []*area.Area{viewport, outliner}})
 	// #endregion tour-screen
 	example.ShowFilled("tour-screen", 800, 400, workspace)
 }

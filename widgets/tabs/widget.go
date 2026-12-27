@@ -18,6 +18,7 @@ import (
 
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
+	Tabs []Tab
 	rasm.Base
 	Strip
 	ScrollX int
@@ -29,13 +30,16 @@ type Tab struct {
 	Page  rasm.Widget
 }
 
-// New is a tab strip over pages; the current page shows below it.
-func New(pages []Tab, o Opt) *Tabs {
-	w := &Tabs{}
+// Init binds the tabs at its final address.
+func (w *Tabs) Init() {
+	if w.Widget != nil {
+		return
+	}
 
 	rasm.InitBase(w)
-	w.InitFor(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
-	o.Apply(w)
+	pages := w.Tabs
+	w.Tabs = nil
+	w.Strip.Bind(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 
 	titles := make([]string, len(pages))
 	for i, p := range pages {
@@ -48,14 +52,12 @@ func New(pages []Tab, o Opt) *Tabs {
 		if rasm.BaseOf(p.Page) != nil {
 			w.Add(p.Page)
 		} else {
-			w.Add(column.New(column.Opt{})) // keep title/page indices aligned
+			w.Add(rasm.Init(&column.Column{})) // keep title/page indices aligned
 		}
 	}
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.Configure(o.Current, o.OnChange)
-
-	return w
+	w.Configure()
 }
 
 // SetScrollX sets the horizontal strip offset in pixels.
@@ -392,9 +394,10 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
-	owner   *rasm.Base
-	caption *text.Text
-	reveal  func(int)
+	OnChange func(index int)
+	owner    *rasm.Base
+	caption  *text.Text
+	reveal   func(int)
 
 	Current int
 	Hot     int
@@ -407,8 +410,8 @@ type Strip struct {
 	shown, goal, paging int
 }
 
-// InitFor binds the strip to its owner and axis-specific page reveal operation.
-func (n *Strip) InitFor(owner *rasm.Base, reveal func(int)) {
+// Bind attaches the strip to its owner and axis-specific page reveal operation.
+func (n *Strip) Bind(owner *rasm.Base, reveal func(int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.Hot = -1
@@ -683,15 +686,13 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	)
 }
 
-// Configure sets the initial page and change handler.
-func (n *Strip) Configure(current int, change func(int)) {
-	if current != 0 {
-		n.SetCurrent(current)
-	}
-
-	if cb := change; cb != nil {
-		rasm.On(n.owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
-	}
+// Configure routes selection changes to the current callback.
+func (n *Strip) Configure() {
+	rasm.On(n.owner.Widget, rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.Current)
+		}
+	}})
 }
 
 // Titles returns a copy of the page titles.

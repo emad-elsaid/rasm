@@ -24,7 +24,7 @@ Use `RenderRaster` to draw a frame without a display:
 ```go
 a := app.New()
 window := a.NewWindowWith("Hello", [2]int{420, 320}, app.Opts{},
-	badge.New("Hello, Rasm", badge.Opt{}),
+	rasm.Init(&badge.Badge{Text: "Hello, Rasm"}),
 )
 defer a.Close()
 
@@ -49,7 +49,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
-root := column.New(column.Opt{}, badge.New("Hello", badge.Opt{}))
+root := &column.Column{Content: []rasm.Widget{&badge.Badge{Text: "Hello"}}}
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)

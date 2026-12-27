@@ -22,16 +22,18 @@ type Ramp struct {
 	data rampData
 }
 
-// New creates a linear black-to-white gradient.
-func New() *Ramp {
-	w := &Ramp{data: rampData{
+// Init binds the ramp at its final address.
+func (w *Ramp) Init() {
+	if w.Widget != nil {
+		return
+	}
+
+	rasm.InitBase(w)
+	w.data = rampData{
 		pos:  []float32{0, 1},
 		col:  [][4]float32{{0, 0, 0, 1}, {1, 1, 1, 1}},
 		drag: -1,
-	}}
-	rasm.InitBase(w)
-
-	return w
+	}
 }
 
 // WidgetInfo enables selection and dragging of color stops.

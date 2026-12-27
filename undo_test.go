@@ -37,7 +37,7 @@ func TestHistory_Undo(t *testing.T) {
 		b.SetValue(2)
 		inputEnd(ctx)
 
-		b.OnChange = func() { root.Remove(group) }
+		b.BeforeChange = func() { root.Remove(group) }
 
 		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 1, a.Value, 0)
@@ -61,7 +61,7 @@ func TestHistory_Undo(t *testing.T) {
 
 		require.True(t, ctx.History.Undo())
 
-		a.OnChange = func() { root.Remove(a) }
+		a.BeforeChange = func() { root.Remove(a) }
 
 		require.True(t, ctx.History.Redo())
 		require.InDelta(t, 2, b.Value, 0)

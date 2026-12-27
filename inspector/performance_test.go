@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestInspector_PerformancePage(t *testing.T) {
-	ctx := coretest.Bind(column.New(column.Opt{}))
+	ctx := coretest.Bind(rasm.Init(&column.Column{}))
 	defer ctx.Free()
 
 	i := Attach(ctx)

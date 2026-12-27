@@ -26,7 +26,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
-	n := New(make([]SideTab, 12), Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 
 	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
 
@@ -47,12 +47,14 @@ func sideGap(n *Sidetabs) int {
 	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
-func TestNew(t *testing.T) {
+func TestSidetabs_Init(t *testing.T) {
 	t.Run("GroupedPages", func(t *testing.T) {
-		st := New([]SideTab{
-			{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
-			{Icon: icons.Modifier(), Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
-		}, Opt{})
+		st := rasm.Init(&Sidetabs{
+			Tabs: []SideTab{
+				{Icon: icons.ObjectData(), Title: "Object", Page: rasm.Init(&column.Column{})},
+				{Icon: icons.Modifier(), Title: "Modifiers", Page: rasm.Init(&column.Column{}), Group: true},
+			},
+		})
 		require.Equal(t, []icons.Icon{icons.ObjectData(), icons.Modifier()}, st.ItemIcons)
 		require.Equal(t, []string{"Object", "Modifiers"}, st.Titles())
 		require.Equal(t, []string{"0", "1"}, st.Groups)
@@ -74,9 +76,9 @@ func TestNew(t *testing.T) {
 			}
 
 			if side {
-				tabsWidget = New([]SideTab{{Page: missing}, {Page: page}}, Opt{})
+				tabsWidget = rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: missing}, {Page: page}}})
 			} else {
-				tabsWidget = tabs.New([]tabs.Tab{{Page: missing}, {Page: page}}, tabs.Opt{})
+				tabsWidget = rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Page: missing}, {Page: page}}})
 			}
 
 			var source rasm.Widget
@@ -88,7 +90,7 @@ func TestNew(t *testing.T) {
 		}
 	})
 
-	n := New(nil, Opt{})
+	n := rasm.Init(&Sidetabs{})
 	n.SetIcons([]icons.Icon{icons.ObjectData()})
 	require.Len(t, n.ItemIcons, 1)
 	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
@@ -116,7 +118,7 @@ func TestSidetabs_Hit(t *testing.T) {
 		{Title: "Activity", Icon: icons.Console()},
 		{Title: "Viewport", Icon: icons.ShadingRendered(), Group: true},
 	}
-	n := New(pages, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: pages})
 	s := coretest.New(n, 640, 480)
 
 	defer s.Close()
@@ -175,7 +177,7 @@ func TestSidetabs_Wheel(t *testing.T) {
 
 func TestSidetabs_Press(t *testing.T) {
 	t.Run("Release over chevron", func(t *testing.T) {
-		n := New(make([]SideTab, 12), Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
 
 		defer s.Close()

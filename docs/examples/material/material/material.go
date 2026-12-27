@@ -22,12 +22,12 @@ type Material struct {
 // Palette maps the texture factor to a color.
 type Palette [512]colors.Color
 
-// New creates an empty preview for a material node.
-func New() *Material {
-	m := &Material{}
-	rasm.InitBase(m)
-
-	return m
+// Init prepares the material at its final address.
+func (w *Material) Init() {
+	if w.Widget != nil {
+		return
+	}
+	rasm.InitBase(w)
 }
 
 // SetPalette changes the color ramp and refreshes the preview.

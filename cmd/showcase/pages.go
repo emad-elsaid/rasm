@@ -20,15 +20,12 @@ import (
 )
 
 func page(intro string, content ...rasm.Widget) rasm.Widget {
-	col := column.New(column.Opt{Spacing: new(10)},
-		text.New(intro, text.Opt{Muted: true}))
+	col := rasm.Init(&column.Column{Spacing: 10, Content: []rasm.Widget{text.New(intro, text.Opt{Muted: true})}})
 	for _, c := range content {
 		col.Add(c)
 	}
 
-	return scroll.New(col, scroll.Opt{
-		Rows: new(30.0),
-	})
+	return rasm.Init(&scroll.Scroll{Content: col, HeightUnits: 30.0})
 }
 
 func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
@@ -39,11 +36,11 @@ func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 
 	body = append(body, content...)
 
-	return panel.New(title, panel.Opt{}, body...)
+	return rasm.Init(&panel.Panel{Title: title, Content: body})
 }
 
 func fixedRow(children ...rasm.Widget) rasm.Widget {
-	group := row.New(row.Opt{Spacing: new(8)}, children...)
+	group := rasm.Init(&row.Row{Spacing: 8, Content: children})
 	for _, c := range children {
 		if c != nil && c.BaseWidget().Type() != "separator" {
 			group.SetItem(c, flex.Item{})
@@ -54,7 +51,7 @@ func fixedRow(children ...rasm.Widget) rasm.Widget {
 }
 
 func drow(children ...rasm.Widget) rasm.Widget {
-	return row.New(row.Opt{Spacing: new(8)}, children...)
+	return rasm.Init(&row.Row{Spacing: 8, Content: children})
 }
 
 func featureChips() rasm.Widget {
@@ -75,7 +72,7 @@ func featureChips() rasm.Widget {
 	}
 
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
-		grid.New(grid.Opt{Spacing: new(4), Columns: new(4)}, cells...))
+		rasm.Init(&grid.Grid{Spacing: 4, Columns: 4, Content: cells}))
 
 	return chips
 }
@@ -83,16 +80,16 @@ func featureChips() rasm.Widget {
 func booleanInputs() rasm.Widget {
 	return section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
 		fixedRow(
-			checkbox.New("Checkbox", true, checkbox.Opt{}),
-			checkbox.New("Off", false, checkbox.Opt{}),
-			checkbox.New("Disabled", true, checkbox.Opt{Disabled: true}),
+			rasm.Init(&checkbox.Checkbox{Label: "Checkbox", Value: 1}),
+			rasm.Init(&checkbox.Checkbox{Label: "Off"}),
+			rasm.Init(&checkbox.Checkbox{Label: "Disabled", Value: 1, Disabled: true}),
 		),
 		fixedRow(
-			toggle.New("Toggle", true, toggle.Opt{}),
-			toggle.New("Icon", false, toggle.Opt{Icon: icons.Locked(), IconOn: icons.Unlocked()}),
-			toggle.New("Flat", true, toggle.Opt{Flat: true}),
-			decorator.New(true, decorator.Opt{}),
-			decorator.New(false, decorator.Opt{}),
+			rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1}),
+			rasm.Init(&toggle.Toggle{Label: "Icon", Icon: icons.Locked(), IconOn: icons.Unlocked()}),
+			rasm.Init(&toggle.Toggle{Label: "Flat", Value: 1, Flat: true}),
+			rasm.Init(&decorator.Decorator{Value: 1}),
+			rasm.Init(&decorator.Decorator{}),
 		),
 	)
 }

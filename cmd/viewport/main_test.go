@@ -91,7 +91,7 @@ func TestNewDemo(t *testing.T) {
 			var sizes [][2]int
 
 			failures, closed := 0, 0
-			view := viewport.New(viewport.Opt{
+			view := rasm.Init(&viewport.Viewport{
 				Render: func(c gpu.Context) error {
 					w, h := c.Target().Size()
 

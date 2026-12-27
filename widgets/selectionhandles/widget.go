@@ -26,6 +26,7 @@ type editor interface {
 
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
+	Owner rasm.Widget
 	rasm.Base
 	editor             editor
 	menu               *selectionmenu.SelectionMenu
@@ -35,19 +36,20 @@ type SelectionHandles struct {
 	held, dragging     bool
 }
 
-// New creates controls for an editor that supports draggable selections.
-func New(owner rasm.Widget) *SelectionHandles {
-	target := rasm.As[editor](owner)
-	if target == nil {
-		return nil
+// Init binds the selectionhandles at its final address.
+func (w *SelectionHandles) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	w := &SelectionHandles{editor: target, menu: selectionmenu.New(target)}
+	w.editor = rasm.As[editor](w.Owner)
+	if w.editor == nil {
+		panic("selectionhandles: missing editor")
+	}
 	rasm.InitBase(w)
+	w.menu = rasm.Init(&selectionmenu.SelectionMenu{Editor: w.editor})
 	w.menu.SetLayoutVisible(false)
 	w.Add(w.menu)
-
-	return w
 }
 
 // WidgetInfo identifies the selection overlay.

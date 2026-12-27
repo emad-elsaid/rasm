@@ -99,13 +99,14 @@ Add one:
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region name
-	label := text.New("Hello", text.Opt{})
+	label := rasm.Init(&text.Text{Text: "Hello"})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

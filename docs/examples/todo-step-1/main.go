@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -13,9 +14,7 @@ import (
 func main() {
 	// #region todo-step-1
 	a := app.New()
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
-		text.New("My tasks", text.Opt{}),
-	)
+	root := rasm.Init(&column.Column{Padding: 8, Spacing: 6, Content: []rasm.Widget{text.New("My tasks", text.Opt{})}})
 	window := a.NewWindowWith("To-do", [2]int{420, 220}, app.Opts{}, root)
 	// #endregion todo-step-1
 	example.Run(window)

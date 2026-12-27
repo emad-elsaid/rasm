@@ -1,6 +1,6 @@
 # Virtual list
 
-`virtuallist.New(count, build, opt)` mounts visible rows and caches their
+`virtuallist.VirtualList` mounts visible rows and caches their
 measured heights. Return a fresh, detached widget each time `build` runs.
 
 ## Example
@@ -16,9 +16,15 @@ Keep the model outside the list. The builder runs on the UI goroutine
 and receives a zero-based index.
 
 ```go
-list := virtuallist.New(len(messages), func(i int) rasm.Widget {
-    return messageRow(messages[i])
-}, virtuallist.Opt{Height: 480, Estimate: 72, FollowEnd: true})
+list := rasm.Init(&virtuallist.VirtualList{
+	Count: len(messages),
+	Build: func(i int) rasm.Widget {
+		return messageRow(messages[i])
+	},
+	Height:    480,
+	Estimate:  72,
+	FollowEnd: true,
+})
 ```
 
 Update the model first, then notify the list on the UI goroutine:

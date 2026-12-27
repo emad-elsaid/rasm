@@ -13,19 +13,17 @@ type Box struct {
 	flex.Flex
 }
 
-// New creates a box with options.
-func New(o Opt, children ...rasm.Widget) *Box {
-	box := &Box{}
-	layout := flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}
-	box.InitFor(box, layout, children)
-
-	box.Padding = o.Padding
-
-	if o.Padding == 0 {
-		box.SetPaddingUnits(0.3)
+// Init binds the box at its final address.
+func (w *Box) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return box
+	w.Direction = flex.Column
+	w.Flex.InitFor(w)
+	if w.Padding == 0 {
+		w.SetPaddingUnits(0.3)
+	}
 }
 
 // WidgetInfo returns the box widget's class metadata.

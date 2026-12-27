@@ -13,27 +13,24 @@ import (
 
 // Badge displays a short status label.
 type Badge struct {
+	TextColor    colors.Color
+	HasTextColor bool
+	Text         string
 	rasm.Base
 	tooltip.Support
-	caption *text.Text
+	caption text.Text
 	BG      [4]float32
 	HasBG   bool
 }
 
-// New creates a compact status pill with centered text.
-func New(title string, o Opt) *Badge {
-	w := &Badge{}
-	rasm.InitBase(w)
-
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base, Color: o.TextColor})
-	o.Apply(w)
-	w.SetTooltip(o.Tooltip)
-
-	if o.Color != nil {
-		w.SetBG([4]float32(*o.Color))
+// Init binds the badge at its final address.
+func (w *Badge) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
 }
 
 // SetBG sets the pill fill, restoring the theme color for zero alpha.
@@ -45,17 +42,20 @@ func (n *Badge) SetBG(c [4]float32) {
 
 // DisplayText returns the status caption.
 func (n *Badge) DisplayText() string {
-	return n.caption.Text
+	return n.Text
 }
 
 // SetText replaces the status caption and requests layout.
 func (n *Badge) SetText(s string) {
-	n.caption.SetText(s)
+	n.Text = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetTextColorF overrides the status caption's foreground color.
 func (n *Badge) SetTextColorF(c colors.Color) {
-	n.caption.SetTextColorF(c)
+	n.TextColor, n.HasTextColor = c, true
+	n.Invalidate()
 }
 
 // WidgetInfo exposes the status role to accessibility clients.
@@ -67,7 +67,7 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := text.PlainWidth(rd, n.caption.Text) + 2*pad
+	w := text.PlainWidth(rd, n.Text) + 2*pad
 
 	return max(w, h), h
 }
@@ -101,13 +101,13 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
 
 	tc := rd.Theme.Text
-	if n.caption.HasColorText {
-		tc = n.caption.ColorText
+	if n.HasTextColor {
+		tc = n.TextColor.Bytes()
 	}
 
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
 
-	n.caption.Plain(r, n.caption.Text, tc, rasm.AlignCenter, rd.Pad())
+	n.caption.Plain(r, n.Text, tc, rasm.AlignCenter, rd.Pad())
 }

@@ -33,7 +33,7 @@ func mount(t *testing.T, v *ZoomView) (*rasm.Context, *gpu.Raster) {
 func TestZoomView_Wheel(t *testing.T) {
 	clicks := 0
 	child := button.New("Inspect", button.Opt{OnClick: func() { clicks++ }})
-	v := New(child, Opt{Rulers: true})
+	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)
 	x, y := child.X+10, child.Y+10
 	before := v.World(x, y)
@@ -72,7 +72,7 @@ func TestZoomView_Gesture(t *testing.T) {
 		{"Moving pinch", 10, 1.5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			v := New(nil, Opt{Rulers: true})
+			v := rasm.Init(&ZoomView{Rulers: true})
 			ctx, r := mount(t, v)
 			anchor := v.World(120, 100)
 
@@ -96,7 +96,7 @@ func TestZoomView_Gesture(t *testing.T) {
 
 func TestZoomView_Arrange(t *testing.T) {
 	t.Run("late content receives clicks", func(t *testing.T) {
-		v := New(nil, Opt{})
+		v := rasm.Init(&ZoomView{})
 		s := coretest.New(v, 320, 160)
 
 		defer s.Close()
@@ -113,7 +113,7 @@ func TestZoomView_Arrange(t *testing.T) {
 
 	t.Run("fractional pan and zoom survive placement", func(t *testing.T) {
 		child := button.New("Zoom", button.Opt{})
-		v := New(child, Opt{Rulers: true})
+		v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 		v.SetView(0.25, -0.125, 1.125)
 
 		rd := rasm.NewRenderer()
@@ -127,8 +127,8 @@ func TestZoomView_Arrange(t *testing.T) {
 			`<path fill="#ff0000" d="M0 0H80V80H0Z"/><path fill="#0000ff" d="M80 0H160V80H80Z"/></svg>`
 
 		files := fstest.MapFS{"scene.svg": {Data: []byte(source)}}
-		scene := image.New("scene.svg", image.Opt{FS: files})
-		v := New(scene, Opt{Zoom: 14})
+		scene := rasm.Init(&image.Image{Source: "scene.svg", FS: files})
+		v := rasm.Init(&ZoomView{Content: scene, Scale: 14})
 		ctx := coretest.Bind(v)
 		t.Cleanup(ctx.Free)
 
@@ -152,7 +152,7 @@ func TestZoomView_Arrange(t *testing.T) {
 		require.Equal(t, 1, cache.Stats().Decoded)
 	})
 
-	child := image.New("", image.Opt{})
+	child := rasm.Init(&image.Image{})
 	pixels := make([]byte, 32*16*4)
 
 	for i := range 32 * 16 {
@@ -166,7 +166,7 @@ func TestZoomView_Arrange(t *testing.T) {
 
 	child.SetImage(pixels, 32, 16)
 
-	v := New(child, Opt{Zoom: 8, Rulers: true})
+	v := rasm.Init(&ZoomView{Content: child, Scale: 8, Rulers: true})
 	ctx, r := mount(t, v)
 	v.SetView(-64, -32, 8)
 
@@ -197,7 +197,7 @@ func TestZoomView_Arrange(t *testing.T) {
 
 func TestZoomView_DrawTree(t *testing.T) {
 	child := button.New("Overflow", button.Opt{})
-	v := New(child, Opt{Rulers: true})
+	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)
 	v.SetView(-80, -40, 8)
 
@@ -230,7 +230,7 @@ func TestZoomView_Press(t *testing.T) {
 	t.Run("Ruler guides snap in screen pixels", func(t *testing.T) {
 		var length float64
 
-		v := New(nil, Opt{Zoom: 2, Rulers: true, OnMeasure: func(_, _ Point, d float64) { length = d }})
+		v := rasm.Init(&ZoomView{Scale: 2, Rulers: true, OnMeasure: func(_, _ Point, d float64) { length = d }})
 		ctx, r := mount(t, v)
 		x, y := v.Window(Point{40, 50})
 		ctx.Press(5, y, 0)
@@ -257,7 +257,7 @@ func TestZoomView_Press(t *testing.T) {
 	t.Run("Concave lasso and reversed box", func(t *testing.T) {
 		var selections []Selection
 
-		v := New(nil, Opt{OnSelect: func(s Selection) { selections = append(selections, s) }})
+		v := rasm.Init(&ZoomView{OnSelect: func(s Selection) { selections = append(selections, s) }})
 		ctx, r := mount(t, v)
 		v.SetView(10, 20, 2)
 		ctx.Press(210, 220, input.Shift)

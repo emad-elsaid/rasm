@@ -13,18 +13,14 @@ type Row struct {
 	flex.Flex
 }
 
-// New lays out children with options.
-func New(o Opt, children ...rasm.Widget) *Row {
-	w := &Row{}
-	w.InitFor(
-		w,
-		flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, DefaultItem: flex.Portion(1)},
-		children,
-	)
+// Init binds the row at its final address.
+func (w *Row) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	w.Padding = o.Padding
-
-	return w
+	w.DefaultItem = flex.Portion(1)
+	w.Flex.InitFor(w)
 }
 
 // WidgetInfo returns the row widget's class metadata.

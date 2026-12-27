@@ -14,6 +14,6 @@ func BenchmarkWidget(b *testing.B) {
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(Opt{}, content(), content())
+		return rasm.Init(&Row{Content: []rasm.Widget{content(), content()}})
 	})
 }

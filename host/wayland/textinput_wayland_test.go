@@ -133,7 +133,7 @@ func TestImeProtocol_Cancel(t *testing.T) {
 }
 
 func TestTextInputDriver_CursorRect(t *testing.T) {
-	win := &Window{rscale: 1, ctx: rasm.NewContext(column.New(column.Opt{}))}
+	win := &Window{rscale: 1, ctx: rasm.NewContext(rasm.Init(&column.Column{}))}
 	d := &textInputDriver{}
 	st := rasm.ImeState{CaretX: 10, CaretY: 8, CaretW: 2, CaretH: 16}
 	require.Equal(t, [4]int32{10, 8, 2, 16}, d.cursorRect(win, st))
@@ -184,12 +184,12 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField) {
 	t.Helper()
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := textfield.New("", "", textfield.Opt{})
+	n := rasm.Init(&textfield.TextField{})
 
 	n.Text = content
 	root.Add(n)
@@ -217,7 +217,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	d.sync(win)
 	require.Len(t, req.kind, 4, "an unchanged field sends nothing")
 
-	other := textfield.New("", "", textfield.Opt{})
+	other := rasm.Init(&textfield.TextField{})
 
 	other.Text = "x"
 	win.ctx.Root.Add(other)
@@ -337,7 +337,7 @@ func tiDelete(before, after uint32) []byte {
 // type-asserted it and panicked).
 func TestTextInputProxy_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
-	win := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &client.Surface{}}
+	win := &Window{ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true, surface: &client.Surface{}}
 	win.surface.SetID(5)
 
 	h.windows = []*Window{win}

@@ -6,6 +6,7 @@ package propertyinspector
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -48,21 +49,27 @@ type fieldRow struct {
 
 // PropertyInspector binds editable rows to a caller-owned slice of fields.
 type PropertyInspector struct {
+	Fields []Field
 	rasm.Base
 	layout       flex.Layout
 	rows         []fieldRow
 	drag, target int
-	onChange     func(int)
+	OnChange     func(int)
 }
 
-// New binds fields in order; empty value slices produce disabled editors.
-func New(fields []Field, o Opt) *PropertyInspector {
-	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
-	o.Apply(w)
+// Init binds the propertyinspector at its final address.
+func (w *PropertyInspector) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	for i := range fields {
-		f := &fields[i]
+	w.rows = make([]fieldRow, len(w.Fields))
+	w.drag, w.target = -1, -1
+	w.layout = flex.Layout{Direction: flex.Column}
+	w.layout.Bind(w, nil)
+
+	for i := range w.Fields {
+		f := &w.Fields[i]
 		r := &w.rows[i]
 
 		r.field, r.source = f, -1
@@ -74,7 +81,8 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			initial = f.Values[0]
 		}
 
-		r.editor = number.New("", initial, number.Opt{
+		r.editor = rasm.Init(&number.Number{
+			Value: initial,
 			OnScrubStart: func() func() {
 				if !r.editor.Mixed {
 					return nil
@@ -95,7 +103,8 @@ func New(fields []Field, o Opt) *PropertyInspector {
 				w.changed(i)
 			},
 		})
-		r.key = decorator.New(f.Keyed, decorator.Opt{
+		r.key = rasm.Init(&decorator.Decorator{
+			Value:   checkbox.State(f.Keyed),
 			Tooltip: tooltip.Text("Toggle keyframe"),
 			OnChange: func(on bool) {
 				f.Keyed = on
@@ -103,12 +112,13 @@ func New(fields []Field, o Opt) *PropertyInspector {
 				w.changed(i)
 			},
 		})
-		w.Add(row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}}}, r.name, r.editor, r.key))
+		w.Add(rasm.Init(&row.Row{
+			Items:   []flex.Item{flex.Portion(1), flex.Portion(1), {}},
+			Content: []rasm.Widget{r.name, r.editor, r.key},
+		}))
 	}
 
 	w.Refresh()
-
-	return w
 }
 
 // Measure returns the preferred size of the controls.
@@ -306,7 +316,7 @@ func (w *PropertyInspector) rowAt(e *input.Event) int {
 func (w *PropertyInspector) changed(i int) {
 	w.Refresh()
 
-	if w.onChange != nil {
-		w.onChange(i)
+	if w.OnChange != nil {
+		w.OnChange(i)
 	}
 }

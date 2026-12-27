@@ -1,4 +1,4 @@
-# `sidebar.New`
+# `sidebar.Sidebar`
 
 Groups panels into category tabs in an editor sidebar.
 
@@ -7,9 +7,8 @@ Groups panels into category tabs in an editor sidebar.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `panels` | `...rasm.Widget` | Each panel's `Category` sets its tab. |
-| `sidebar.Opt.Current` | `int` | Initial category index. Defaults to `0`. |
-| `sidebar.Opt.OnChange` | `func(int)` | Called with the new category index. |
-| `sidebar.Opt.Opt` | `Opt` | Shared component options. |
+| `Current` | `int` | Initial category index. Defaults to `0`. |
+| `OnChange` | `func(int)` | Called with the new category index. |
 
 ## Examples
 

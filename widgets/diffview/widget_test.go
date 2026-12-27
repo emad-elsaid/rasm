@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestDiffView_Init(t *testing.T) {
 	const patch = "@@ -1,3 +1,2 @@\r\n-old\n-gone\n+new\n same\n@@ -8 +7 @@\n-x\n+y\n"
 
 	for _, tc := range []struct {
@@ -19,7 +19,7 @@ func TestNew(t *testing.T) {
 		count int
 	}{{"unified", Unified, 8}, {"paired", SideBySide, 6}} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New(patch, Opt{Mode: tc.mode})
+			w := rasm.Init(&DiffView{Patch: patch, Mode: tc.mode})
 			s := coretest.New(w, 360, 210)
 
 			defer s.Close()
@@ -61,7 +61,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestDiffView_Wheel(t *testing.T) {
-	w := New("@@ first\n-old\n@@ second\n+new", Opt{Rows: 2})
+	w := rasm.Init(&DiffView{Patch: "@@ first\n-old\n@@ second\n+new", Rows: 2})
 	s := coretest.New(w, 240, 2*rasm.RendererOf(w).Unit())
 
 	defer s.Close()
@@ -89,7 +89,7 @@ func TestDiffView_SetMode(t *testing.T) {
 		{"both", "-old\n" + mark + "\n+new\n" + mark, mark, mark},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New("@@ -1 +1 @@\n"+tc.patch, Opt{})
+			w := rasm.Init(&DiffView{Patch: "@@ -1 +1 @@\n" + tc.patch})
 			s := coretest.New(w, 480, 160)
 
 			defer s.Close()

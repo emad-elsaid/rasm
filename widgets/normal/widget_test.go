@@ -17,7 +17,7 @@ import (
 
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
-		n := New("", [3]float64{0, 0, 1}, Opt{})
+		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
 		require.Equal(t, "normal", n.Type())
 		require.InDelta(t, 4, n.HeightUnits, 0)
@@ -65,7 +65,7 @@ func TestNormalGeom(t *testing.T) {
 	})
 
 	t.Run("NormalColorKeepsSigns", func(t *testing.T) {
-		n := New("", [3]float64{0, 0, 1}, Opt{})
+		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
 		n.SetColor([4]float32{-0.5, 1.5, 0.25, 1})
 		require.InDelta(t, -0.5, n.Color[0], 1e-6)
@@ -80,7 +80,7 @@ func TestNormal_Drag(t *testing.T) {
 
 	t.Run("Empty disk", func(t *testing.T) {
 		for _, size := range []int{4, 3} {
-			n := New("", start, Opt{OnChange: func([3]float64) { t.Error("unexpected change") }})
+			n := rasm.Init(&Normal{Direction: start, OnChange: func([3]float64) { t.Error("unexpected change") }})
 			s := coretest.New(n, size, size)
 			s.Frame()
 			s.Click(size/2, size/2, 0)
@@ -92,7 +92,7 @@ func TestNormal_Drag(t *testing.T) {
 	t.Run("Signed undo and cancellation", func(t *testing.T) {
 		var changes [][3]float64
 
-		n := New("", start, Opt{OnChange: func(v [3]float64) { changes = append(changes, v) }})
+		n := rasm.Init(&Normal{Direction: start, OnChange: func(v [3]float64) { changes = append(changes, v) }})
 		s := coretest.New(n, 100, 100)
 
 		defer s.Close()
@@ -125,7 +125,7 @@ func TestNormal_Drag(t *testing.T) {
 	})
 
 	t.Run("Detach ends tracking", func(t *testing.T) {
-		n := New("", start, Opt{})
+		n := rasm.Init(&Normal{Direction: start})
 		s := coretest.New(n, 100, 100)
 		s.Frame()
 		s.Press(50, 50, 0)
@@ -136,7 +136,7 @@ func TestNormal_Drag(t *testing.T) {
 }
 
 func TestSetNormalBallValue(t *testing.T) {
-	n := New("", [3]float64{}, Opt{})
+	n := rasm.Init(&Normal{Direction: [3]float64{}})
 	s := coretest.New(n, 100, 100)
 
 	defer s.Close()
@@ -165,7 +165,7 @@ func TestSetNormalBallValue(t *testing.T) {
 func TestNormal_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 160, 160)
-	n := New("", [3]float64{0, 0, 1}, Opt{})
+	n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 	n.Draw(rd)
@@ -185,8 +185,10 @@ func TestBallValue(t *testing.T) {
 		calls []string
 	)
 
-	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
-		Size: new(5.0),
+	ball := rasm.Init(&Normal{
+		Label:       "Direction",
+		Direction:   [3]float64{0, -2, 0},
+		HeightUnits: 5.0,
 		OnChange: func(v [3]float64) {
 			got = v
 
@@ -208,7 +210,7 @@ func TestBallValue(t *testing.T) {
 	SetNormalBallValue(ball, [3]float64{-1, 0, 0})
 	require.Equal(t, []string{"change"}, calls)
 
-	root := column.New(column.Opt{}, ball)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{ball}})
 	ctx := coretest.Bind(root)
 
 	defer ctx.Free()
@@ -238,7 +240,7 @@ func TestBallValue(t *testing.T) {
 func TestNormal_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	normal := New("", [3]float64{0, 0, 1}, Opt{})
+	normal := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 	require.Equal(t, a11y.RoleGroup, normal.Meta.A11yRole)
 
 	w, h := rasm.Natural(normal, rd)

@@ -14,7 +14,7 @@ import (
 )
 
 func TestSet(t *testing.T) {
-	h := New(nil, Opt{})
+	h := rasm.Init(&Histogram{})
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 5, h.HeightUnits, 0)
@@ -42,7 +42,7 @@ func TestHistogram_Draw(t *testing.T) {
 	t.Run("HistogramDraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)
-		h := New(nil, Opt{})
+		h := rasm.Init(&Histogram{})
 
 		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 		Set(h, []float32{0, 1, 0.5}, 3, 1)
@@ -58,7 +58,7 @@ func TestHistogram_Draw(t *testing.T) {
 
 		// three channels tint the left/middle/right peaks
 		r3 := coretest.Frame(rd, 240, 140)
-		h3 := New(nil, Opt{})
+		h3 := rasm.Init(&Histogram{})
 
 		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
 		Set(h3, []float32{
@@ -76,11 +76,11 @@ func TestHistogram_Draw(t *testing.T) {
 	})
 
 	t.Run("HistogramMappingAndDraw", func(t *testing.T) {
-		h := New([]float64{0, 1, 0}, Opt{Height: new(4.0)})
+		h := rasm.Init(&Histogram{Bins: []float64{0, 1, 0}, HeightUnits: 4.0})
 		require.Equal(t, "histogram", h.Type())
 		require.InDelta(t, 4, h.HeightUnits, 1e-6)
 
-		root := column.New(column.Opt{Padding: 4}, h)
+		root := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{h}})
 		ctx := coretest.Bind(root)
 		ctx.Configure(200, 120)
 
@@ -97,12 +97,16 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, peak, back+30, "the middle bin is the histogram peak")
 
 		// three interleaved channels tint the peaks
-		rgb := New([]float64{
-			1, 0, 0,
-			0, 1, 0,
-			0, 0, 1,
-		}, Opt{Height: new(4.0), Channels: 3})
-		root2 := column.New(column.Opt{Padding: 4}, rgb)
+		rgb := rasm.Init(&Histogram{
+			Bins: []float64{
+				1, 0, 0,
+				0, 1, 0,
+				0, 0, 1,
+			},
+			HeightUnits: 4.0,
+			Channels:    3,
+		})
+		root2 := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{rgb}})
 		ctx2 := coretest.Bind(root2)
 		ctx2.Configure(200, 120)
 
@@ -131,7 +135,7 @@ func pixelLum(p uint32) int {
 func TestHistogram_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	hist := New(nil, Opt{})
+	hist := rasm.Init(&Histogram{})
 	require.Equal(t, a11y.RoleImage, hist.Meta.A11yRole)
 
 	w, h := rasm.Natural(hist, rd)

@@ -18,10 +18,10 @@ func point(x, y float64) grapheditor.Point {
 	return grapheditor.Point{Time: x, Value: y}
 }
 
-func mount(t *testing.T, opt grapheditor.Opt) (*grapheditor.GraphEditor, *rasm.Context) {
+func mount(t *testing.T, w *grapheditor.GraphEditor) (*grapheditor.GraphEditor, *rasm.Context) {
 	t.Helper()
 
-	w := grapheditor.New(opt)
+	w.Init()
 	w.SetView(point(0, -5), point(20, 5))
 	w.SetKeys([]grapheditor.Keyframe{
 		{Point: point(4, -2), Out: point(3, 1)},
@@ -57,7 +57,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var changes []grapheditor.Keyframe
 
-			w, ctx := mount(t, grapheditor.Opt{Snap: point(1, 0.5), OnChange: func(i int, k grapheditor.Keyframe) {
+			w, ctx := mount(t, &grapheditor.GraphEditor{Snap: point(1, 0.5), OnChange: func(i int, k grapheditor.Keyframe) {
 				require.Equal(t, tc.index, i)
 
 				changes = append(changes, k)
@@ -82,7 +82,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 	}
 
 	t.Run("pull out a collapsed tangent", func(t *testing.T) {
-		w, ctx := mount(t, grapheditor.Opt{Snap: point(1, 1)})
+		w, ctx := mount(t, &grapheditor.GraphEditor{Snap: point(1, 1)})
 		w.SetKeys([]grapheditor.Keyframe{{Point: point(4, -2)}, {Point: point(16, 2)}})
 
 		x, y := pixels(w, point(4, -2))
@@ -102,7 +102,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 		{"snap against previous key", -1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w, ctx := mount(t, grapheditor.Opt{Snap: point(0.1, 0)})
+			w, ctx := mount(t, &grapheditor.GraphEditor{Snap: point(0.1, 0)})
 			w.SetView(point(-1, -1), point(1, 1))
 			w.SetKeys([]grapheditor.Keyframe{{}, {Time: tc.sign * 0.6}})
 
@@ -132,7 +132,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 		}
 
 		t.Run(name, func(t *testing.T) {
-			w, ctx := mount(t, grapheditor.Opt{Path: path, Snap: point(1, 1)})
+			w, ctx := mount(t, &grapheditor.GraphEditor{Path: path, Snap: point(1, 1)})
 			x, y := pixels(w, point(4, -2))
 			tx, ty := pixels(w, point(18, -2))
 
@@ -157,7 +157,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 }
 
 func TestGraphEditor_Wheel(t *testing.T) {
-	w, ctx := mount(t, grapheditor.Opt{})
+	w, ctx := mount(t, &grapheditor.GraphEditor{})
 	before := w.Keys()
 	p := w.At(180, 75)
 

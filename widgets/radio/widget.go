@@ -17,19 +17,19 @@ import (
 type Radio struct {
 	rasm.Base
 	rasm.ChangeHook
-	caption *text.Text
+	caption text.Text
 	Value   float64
 	NoUndo  bool
 }
 
-// New creates a Radio node.
-func New() *Radio {
-	w := &Radio{}
+// Init binds the radio at its final address.
+func (w *Radio) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-
-	return w
+	w.caption.InitCaption(&w.Base)
 }
 
 // ScalarValue returns the current value, where zero means unselected.

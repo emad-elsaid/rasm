@@ -31,7 +31,7 @@ func render(t *testing.T, w *Richtext, width int) (*rasm.Context, *gpu.Raster) {
 
 func TestRichtext_HeightForWidth(t *testing.T) {
 	t.Run("RTL tab", func(t *testing.T) {
-		w := New([]Run{{Text: "اب\tجد"}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "اب\tجد"}}})
 		ctx, _ := render(t, w, 300)
 
 		for _, f := range w.page.lines[0].parts {
@@ -57,7 +57,7 @@ func TestRichtext_HeightForWidth(t *testing.T) {
 		{"Combining", []Run{{Text: "e\u0301é"}}, 1, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New(tc.runs, Opt{})
+			w := rasm.Init(&Richtext{Runs: tc.runs})
 			ctx, _ := render(t, w, tc.width)
 			require.InDelta(
 				t,
@@ -71,7 +71,7 @@ func TestRichtext_HeightForWidth(t *testing.T) {
 
 func TestRichtext_Drag(t *testing.T) {
 	t.Run("Directional split inside style", func(t *testing.T) {
-		w := New([]Run{{Text: "aبب"}, {Text: "ت", Bold: true, Link: "bold"}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "aبب"}, {Text: "ت", Bold: true, Link: "bold"}}})
 		ctx, _ := render(t, w, 240)
 		x := int(ctx.RD.TextWidth("a", false) + ctx.RD.TextWidth("ت", true)/2)
 		ctx.Press(x, 3, 0)
@@ -79,7 +79,7 @@ func TestRichtext_Drag(t *testing.T) {
 	})
 
 	t.Run("Styled RTL words", func(t *testing.T) {
-		w := New([]Run{{Text: "سلام "}, {Text: "عليكم", Bold: true}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "سلام "}, {Text: "عليكم", Bold: true}}})
 		ctx, _ := render(t, w, 240)
 		ctx.Press(0, 3, 0)
 		ctx.Motion(239, 3, 0)
@@ -94,7 +94,7 @@ func TestRichtext_Drag(t *testing.T) {
 			tail   = "abc ب"
 		)
 
-		w := New([]Run{{Text: prefix + tail + "\n" + tail}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: prefix + tail + "\n" + tail}}})
 		ctx, _ := render(t, w, 56)
 		require.Len(t, w.page.lines, 3)
 
@@ -107,7 +107,7 @@ func TestRichtext_Drag(t *testing.T) {
 	})
 
 	t.Run("Arabic across links", func(t *testing.T) {
-		w := New([]Run{{Text: "سلام "}, {Text: "عليكم", Link: "example"}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "سلام "}, {Text: "عليكم", Link: "example"}}})
 		ctx, _ := render(t, w, 240)
 		x := int(ctx.RD.TextLayout("سلام عليكم", false).Caret(len("سلام ")) + 0.5)
 		ctx.Press(0, 3, 0)
@@ -124,7 +124,7 @@ func TestRichtext_Drag(t *testing.T) {
 	t.Run("Arabic", func(t *testing.T) {
 		const text = "سلام عليكم"
 
-		w := New([]Run{{Text: text}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: text}}})
 		ctx, _ := render(t, w, 240)
 		x := int(ctx.RD.TextLayout(text, false).Caret(len("سلام ")) + 0.5)
 		ctx.Press(0, 3, 0)
@@ -135,7 +135,7 @@ func TestRichtext_Drag(t *testing.T) {
 
 	for name, space := range map[string]string{"OverflowSpace": " ", "OverflowTab": "\t"} {
 		t.Run(name, func(t *testing.T) {
-			w := New([]Run{{Text: "WW" + space}}, Opt{})
+			w := rasm.Init(&Richtext{Runs: []Run{{Text: "WW" + space}}})
 			width := int(rasm.NewRenderer().TextWidth("WW", false) + .99)
 			ctx, r := render(t, w, width)
 			before := slices.Clone(r.Pixels())
@@ -152,10 +152,10 @@ func TestRichtext_Drag(t *testing.T) {
 	}
 
 	t.Run("SiblingBlocks", func(t *testing.T) {
-		a := New([]Run{{Text: "Title", Bold: true}}, Opt{})
-		b := New([]Run{{Text: "Body"}}, Opt{})
-		c := New([]Run{{Text: "End"}}, Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
+		a := rasm.Init(&Richtext{Runs: []Run{{Text: "Title", Bold: true}}})
+		b := rasm.Init(&Richtext{Runs: []Run{{Text: "Body"}}})
+		c := rasm.Init(&Richtext{Runs: []Run{{Text: "End"}}})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}))
 		t.Cleanup(ctx.Free)
 
 		r := gpu.NewRaster(100, 120)
@@ -179,14 +179,13 @@ func TestRichtext_Drag(t *testing.T) {
 		}
 
 		t.Run(name, func(t *testing.T) {
-			w := New(
-				[]Run{
+			w := rasm.Init(&Richtext{
+				Runs: []Run{
 					{Text: "Title", Bold: true, Scale: 1.5},
 					{Text: "\n\none two three "},
 					{Text: "café", Code: true},
 				},
-				Opt{},
-			)
+			})
 			ctx, r := render(t, w, 48)
 			require.Greater(t, w.HeightForWidth(ctx.RD, 48), w.HeightForWidth(ctx.RD, 240))
 
@@ -211,10 +210,10 @@ func TestRichtext_Drag(t *testing.T) {
 }
 
 func TestRichtext_Press(t *testing.T) {
-	a := New([]Run{{Text: "first"}}, Opt{})
-	b := New([]Run{{Text: "second"}}, Opt{})
-	c := New([]Run{{Text: "third"}}, Opt{})
-	ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
+	a := rasm.Init(&Richtext{Runs: []Run{{Text: "first"}}})
+	b := rasm.Init(&Richtext{Runs: []Run{{Text: "second"}}})
+	c := rasm.Init(&Richtext{Runs: []Run{{Text: "third"}}})
+	ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}))
 	t.Cleanup(ctx.Free)
 
 	_, drawErr := ctx.Render(gpu.NewRaster(100, 120), 100, 120, true)
@@ -242,10 +241,10 @@ func TestRichtext_SelectedText(t *testing.T) {
 		{"DisableMiddle", 1, (*rasm.Base).SetEnabled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := New([]Run{{Text: "first"}}, Opt{})
-			b := New([]Run{{Text: "second"}}, Opt{})
-			c := New([]Run{{Text: "third"}}, Opt{})
-			ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
+			a := rasm.Init(&Richtext{Runs: []Run{{Text: "first"}}})
+			b := rasm.Init(&Richtext{Runs: []Run{{Text: "second"}}})
+			c := rasm.Init(&Richtext{Runs: []Run{{Text: "third"}}})
+			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}))
 			t.Cleanup(ctx.Free)
 
 			r := gpu.NewRaster(100, 120)
@@ -277,9 +276,9 @@ func TestRichtext_SelectedText(t *testing.T) {
 		})
 	}
 
-	a := New([]Run{{Text: "first"}}, Opt{})
-	b := New([]Run{{Text: "second"}}, Opt{})
-	ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
+	a := rasm.Init(&Richtext{Runs: []Run{{Text: "first"}}})
+	b := rasm.Init(&Richtext{Runs: []Run{{Text: "second"}}})
+	ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}))
 	t.Cleanup(ctx.Free)
 
 	r := gpu.NewRaster(100, 120)
@@ -309,12 +308,10 @@ func TestRichtext_Release(t *testing.T) {
 	t.Run("link inside a capturing popup", func(t *testing.T) {
 		var opened string
 
-		link := New([]Run{{Text: "link", Link: "/go"}}, Opt{
-			OnLink: func(target string) { opened = target },
-		})
-		field := textfield.New("", "draft", textfield.Opt{})
-		panel := popover.New("Panel", popover.Opt{}, link)
-		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+		link := rasm.Init(&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(target string) { opened = target }})
+		field := rasm.Init(&textfield.TextField{Text: "draft"})
+		panel := rasm.Init(&popover.Popover{Text: "Panel", Content: []rasm.Widget{link}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()
 
@@ -329,7 +326,7 @@ func TestRichtext_Release(t *testing.T) {
 	})
 
 	t.Run("FinalPosition", func(t *testing.T) {
-		w := New([]Run{{Text: "hello world"}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "hello world"}}})
 		ctx, _ := render(t, w, 100)
 		ctx.Press(0, 5, 0)
 		ctx.Motion(10, 5, 0)
@@ -339,7 +336,7 @@ func TestRichtext_Release(t *testing.T) {
 	t.Run("Escape", func(t *testing.T) {
 		var opened bool
 
-		w := New([]Run{{Text: "link", Link: "/go"}}, Opt{OnLink: func(string) { opened = true }})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(string) { opened = true }})
 		ctx, _ := render(t, w, 100)
 		ctx.Press(2, 5, 0)
 		ctx.Key("", "Escape", 0)
@@ -349,10 +346,10 @@ func TestRichtext_Release(t *testing.T) {
 	t.Run("RepeatedTarget", func(t *testing.T) {
 		var opened bool
 
-		w := New(
-			[]Run{{Text: "one", Link: "/go"}, {Text: " "}, {Text: "two", Link: "/go"}},
-			Opt{OnLink: func(string) { opened = true }},
-		)
+		w := rasm.Init(&Richtext{
+			Runs:   []Run{{Text: "one", Link: "/go"}, {Text: " "}, {Text: "two", Link: "/go"}},
+			OnLink: func(string) { opened = true },
+		})
 		ctx, _ := render(t, w, 100)
 		x := int(ctx.RD.TextWidth("one ", false)) + 3
 		ctx.Press(x, 5, 0)
@@ -368,10 +365,10 @@ func TestRichtext_Release(t *testing.T) {
 
 	var targets []string
 
-	w := New(
-		[]Run{{Text: "link", Link: "/go"}, {Text: " end"}},
-		Opt{OnLink: func(s string) { targets = append(targets, s) }},
-	)
+	w := rasm.Init(&Richtext{
+		Runs:   []Run{{Text: "link", Link: "/go"}, {Text: " end"}},
+		OnLink: func(s string) { targets = append(targets, s) },
+	})
 	ctx, _ := render(t, w, 100)
 	ctx.Press(2, 5, 0)
 	ctx.Release(2, 5, 0)
@@ -390,14 +387,14 @@ func TestRichtext_Release(t *testing.T) {
 func TestRichtext_SetRuns(t *testing.T) {
 	t.Run("Style follows whole grapheme", func(t *testing.T) {
 		for _, cluster := range []string{"a\u0301", "👨‍👩‍👧‍👦", "🇯🇵"} {
-			w := New([]Run{{Text: cluster[:1]}, {Text: cluster[1:] + "b", Bold: true}}, Opt{})
-			require.Equal(t, cluster, w.runs[0].Text)
-			require.Equal(t, "b", w.runs[1].Text)
+			w := rasm.Init(&Richtext{Runs: []Run{{Text: cluster[:1]}, {Text: cluster[1:] + "b", Bold: true}}})
+			require.Equal(t, cluster, w.Runs[0].Text)
+			require.Equal(t, "b", w.Runs[1].Text)
 			require.Equal(t, cluster+"b", w.DisplayText())
 		}
 	})
 
-	w := New([]Run{{Text: "one two three four"}}, Opt{})
+	w := rasm.Init(&Richtext{Runs: []Run{{Text: "one two three four"}}})
 	ctx, r := render(t, w, 40)
 	ctx.Press(2, 5, 0)
 	ctx.Release(2, 5, 0)
@@ -418,7 +415,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 
 func TestRichtext_Draw(t *testing.T) {
 	t.Run("inline code in monospace", func(t *testing.T) {
-		w := New([]Run{{Text: "plain "}, {Text: "é"}}, Opt{})
+		w := rasm.Init(&Richtext{Runs: []Run{{Text: "plain "}, {Text: "é"}}})
 		ctx, r := render(t, w, 120)
 		ctx.SetFont("monospace")
 
@@ -445,7 +442,7 @@ func TestRichtext_Draw(t *testing.T) {
 		{"Heading", Run{Scale: 1.5}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New([]Run{{Text: "Plain "}, {Text: "sample"}}, Opt{})
+			w := rasm.Init(&Richtext{Runs: []Run{{Text: "Plain "}, {Text: "sample"}}})
 			ctx, r := render(t, w, 120)
 			before := slices.Clone(r.Pixels())
 

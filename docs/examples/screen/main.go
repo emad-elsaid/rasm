@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -19,48 +20,30 @@ func main() {
 	}
 
 	// #region screen
-	left := area.New(
-		"Viewport",
-		column.New(column.Opt{}, text.New("3D view", text.Opt{})),
-		area.Opt{},
-	)
-	right := area.New(
-		"Outliner",
-		column.New(column.Opt{}, text.New("Scene tree", text.Opt{})),
-		area.Opt{},
-	)
-	workspace := screen.New(
-		screen.Opt{
-			Axis:   screen.AxisV,
-			Factor: 0.65,
-		},
-		left,
-		right,
-	)
+	left := rasm.Init(&area.Area{
+		EditorName: "Viewport",
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("3D view", text.Opt{})}}),
+	})
+	right := rasm.Init(&area.Area{
+		EditorName: "Outliner",
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Scene tree", text.Opt{})}}),
+	})
+	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisV, Factor: 0.65, Areas: []*area.Area{left, right}})
 	// #endregion screen
 	example.ShowFilled("Screen", 780, 360, workspace)
 }
 
 func alternate() {
 	// #region screen-alternate
-	left := area.New(
-		"Viewport",
-		column.New(column.Opt{}, text.New("3D view", text.Opt{})),
-		area.Opt{},
-	)
-	right := area.New(
-		"Outliner",
-		column.New(column.Opt{}, text.New("Scene tree", text.Opt{})),
-		area.Opt{},
-	)
-	workspace := screen.New(
-		screen.Opt{
-			Axis:   screen.AxisH,
-			Factor: 0.35,
-		},
-		left,
-		right,
-	)
+	left := rasm.Init(&area.Area{
+		EditorName: "Viewport",
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("3D view", text.Opt{})}}),
+	})
+	right := rasm.Init(&area.Area{
+		EditorName: "Outliner",
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Scene tree", text.Opt{})}}),
+	})
+	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisH, Factor: 0.35, Areas: []*area.Area{left, right}})
 	// #endregion screen-alternate
 	example.ShowFilled("Screen alternate", 780, 360, workspace)
 }

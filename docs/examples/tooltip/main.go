@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -15,12 +16,14 @@ import (
 func main() {
 	// #region tooltip
 	node := button.New("Save", button.Opt{
-		Tooltip: column.New(column.Opt{},
-			text.New("Save document", text.Opt{Bold: true, Icon: icons.Info()}),
-			text.New("Ctrl+S", text.Opt{Muted: true}),
-		),
+		Tooltip: rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				text.New("Save document", text.Opt{Bold: true, Icon: icons.Info()}),
+				text.New("Ctrl+S", text.Opt{Muted: true}),
+			},
+		}),
 	})
-	preview := tooltip.New(tooltip.Text("Save the current document\nCtrl+S"))
+	preview := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save the current document\nCtrl+S")})
 	// #endregion tooltip
 	example.Show("tooltip", 440, 180, node, preview)
 }

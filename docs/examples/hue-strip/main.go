@@ -12,7 +12,7 @@ import (
 func main() {
 	// #region hue-strip
 	color := example.NewHSV(0.35, 1, 1)
-	strip := hsvcontrol.New(color, hsvcontrol.Opt{Mode: hsvcontrol.HueStrip})
+	strip := rasm.Init(&hsvcontrol.HSVControl{Picker: color, Mode: hsvcontrol.HueStrip})
 	strip.SetGeometry(rasm.Geom{Reqh: 40})
 
 	values := color.Readout(strip)

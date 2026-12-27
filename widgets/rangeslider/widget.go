@@ -19,45 +19,42 @@ import (
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
+	OnChange func(low, high float64)
+	Label    string
 	rasm.Base
-	caption, valueCaption       *text.Text
-	min, max, step              float64
-	low, high                   float64
+	caption, valueCaption       text.Text
+	Min, Max, Step              float64
+	Low, High                   float64
 	initialLow, initialHigh     float64
 	upper, dragging, joined     bool
 	tracking                    bool
 	startLow, startHigh, offset float64
 }
 
-// New clamps and orders the initial endpoints without notifying listeners.
-func New(title string, low, high float64, o Opt) *RangeSlider {
-	w := &RangeSlider{}
+// Init binds the rangeslider at its final address.
+func (w *RangeSlider) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-	w.SetLabel(title)
-
-	if span := o.Max - o.Min; span > 0 && !math.IsInf(span, 0) {
-		w.min, w.max = o.Min, o.Max
-	} else {
-		w.max = 1
+	w.caption.InitCaption(&w.Base)
+	w.valueCaption.InitCaption(&w.Base)
+	if span := w.Max - w.Min; !(span > 0 && !math.IsInf(span, 0)) {
+		w.Min, w.Max = 0, 1
 	}
-
-	if o.Step > 0 && o.Step <= w.max-w.min {
-		w.step = o.Step
+	if !(w.Step > 0 && w.Step <= w.Max-w.Min) {
+		w.Step = 0
 	}
-
-	w.low, w.high = w.min, w.max
+	low, high := w.Low, w.High
+	w.Low, w.High = w.Min, w.Max
 	w.SetValues(low, high)
-
 	w.initialLow, w.initialHigh = w.Values()
-	if cb := o.OnChange; cb != nil {
-		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.low, w.high) }})
-	}
-
-	return w
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Low, w.High)
+		}
+	}})
 }
 
 // WidgetInfo makes the range a focusable slider.
@@ -73,7 +70,7 @@ func (*RangeSlider) WidgetInfo() rasm.Metadata {
 
 // Values returns both endpoints in ascending order.
 func (w *RangeSlider) Values() (low, high float64) {
-	return w.low, w.high
+	return w.Low, w.High
 }
 
 // SetValues clamps and orders the pair, notifying once per change.
@@ -82,10 +79,10 @@ func (w *RangeSlider) SetValues(low, high float64) {
 		return
 	}
 
-	low, high = max(w.min, min(low, w.max)), max(w.min, min(high, w.max))
+	low, high = max(w.Min, min(low, w.Max)), max(w.Min, min(high, w.Max))
 	low, high = min(low, high), max(low, high)
 
-	if low == w.low && high == w.high {
+	if low == w.Low && high == w.High {
 		return
 	}
 
@@ -93,54 +90,54 @@ func (w *RangeSlider) SetValues(low, high float64) {
 		rasm.RecordUndo(w, rasm.UndoNumbers)
 	}
 
-	w.low, w.high = low, high
+	w.Low, w.High = low, high
 	rasm.Changed(w)
 }
 
 // ScalarValue returns the selected endpoint, initially the lower one.
 func (w *RangeSlider) ScalarValue() float64 {
 	if w.upper {
-		return w.high
+		return w.High
 	}
 
-	return w.low
+	return w.Low
 }
 
 // Bounds limits the selected endpoint to its own side of the other handle.
 func (w *RangeSlider) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
-	step = w.step
+	step = w.Step
 	if step == 0 {
-		step = (w.max - w.min) / 100
+		step = (w.Max - w.Min) / 100
 	}
 
 	if w.upper {
-		return w.low, w.max, step, true, true
+		return w.Low, w.Max, step, true, true
 	}
 
-	return w.min, w.high, step, true, true
+	return w.Min, w.High, step, true, true
 }
 
 // SetValue moves only the selected endpoint without crossing its neighbor.
 func (w *RangeSlider) SetValue(v float64) {
 	if w.upper {
-		w.SetValues(w.low, max(w.low, v))
+		w.SetValues(w.Low, max(w.Low, v))
 	} else {
-		w.SetValues(min(w.high, v), w.high)
+		w.SetValues(min(w.High, v), w.High)
 	}
 }
 
 // Display includes both values and marks the active handle.
 func (w *RangeSlider) Display() string {
 	if w.upper {
-		return fmt.Sprintf("%.5g – [%.5g]", w.low, w.high)
+		return fmt.Sprintf("%.5g – [%.5g]", w.Low, w.High)
 	}
 
-	return fmt.Sprintf("[%.5g] – %.5g", w.low, w.high)
+	return fmt.Sprintf("[%.5g] – %.5g", w.Low, w.High)
 }
 
 // ToText copies both endpoints without rounding.
 func (w *RangeSlider) ToText() (string, bool) {
-	return fmt.Sprintf("%g, %g", w.low, w.high), true
+	return fmt.Sprintf("%g, %g", w.Low, w.High), true
 }
 
 // FromText accepts two comma-separated numeric expressions.
@@ -177,9 +174,9 @@ func (w *RangeSlider) Key(e *input.Event) int {
 	case input.KeysymIs(e.Keysym, "Right"), input.KeysymIs(e.Keysym, "Up"):
 		w.StepBy(1)
 	case input.KeysymIs(e.Keysym, "Home"):
-		w.SetValue(w.min)
+		w.SetValue(w.Min)
 	case input.KeysymIs(e.Keysym, "End"):
-		w.SetValue(w.max)
+		w.SetValue(w.Max)
 	default:
 		return scalar.Btoi(rasm.ValueKey(w, e))
 	}
@@ -196,7 +193,7 @@ func (w *RangeSlider) Wheel(e *input.Event) int {
 func (w *RangeSlider) Press(e *input.Event) int {
 	v := w.at(e.Lx)
 
-	w.upper = v > w.low+(w.high-w.low)/2
+	w.upper = v > w.Low+(w.High-w.Low)/2
 	w.startLow, w.startHigh = w.Values()
 	w.offset = v - w.ScalarValue()
 	w.dragging = true
@@ -204,14 +201,14 @@ func (w *RangeSlider) Press(e *input.Event) int {
 	w.Invalidate()
 
 	pad, span := w.track()
-	if math.Abs(w.offset)*float64(span)/(w.max-w.min) > float64(pad) {
+	if math.Abs(w.offset)*float64(span)/(w.Max-w.Min) > float64(pad) {
 		w.offset = 0
 		w.joined = false
 
 		return w.move(e)
 	}
 
-	w.joined = w.low == w.high
+	w.joined = w.Low == w.High
 
 	return 1
 }
@@ -281,7 +278,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.caption.Plain(r, w.caption.Text, c.Text, rasm.AlignLeft, rd.Pad())
+	w.caption.Plain(r, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
@@ -293,8 +290,8 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 		w.tracking = w.dragging
 	}
 
-	a := x + width*rd.Tween("low", float32((w.low-w.min)/(w.max-w.min)), timing)
-	b := x + width*rd.Tween("high", float32((w.high-w.min)/(w.max-w.min)), timing)
+	a := x + width*rd.Tween("low", float32((w.Low-w.Min)/(w.Max-w.Min)), timing)
+	b := x + width*rd.Tween("high", float32((w.High-w.Min)/(w.Max-w.Min)), timing)
 	rad := float32(pad) * .8
 	rd.R.Line(x, y, x+width, y, rad, colors.RGBA(c.Inner))
 	rd.R.Line(a, y, b, y, rad, colors.RGBA(c.Item))
@@ -310,12 +307,14 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 
 // LabelValue returns the control's label.
 func (w *RangeSlider) LabelValue() string {
-	return w.caption.Text
+	return w.Label
 }
 
 // SetLabel sets the control's label.
 func (w *RangeSlider) SetLabel(s string) {
-	w.caption.SetText(s)
+	w.Label = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (w *RangeSlider) move(e *input.Event) int {
@@ -325,8 +324,8 @@ func (w *RangeSlider) move(e *input.Event) int {
 		w.joined = false
 	}
 
-	if w.step > 0 && v > w.min && v < w.max {
-		v = scalar.SnapStep(v, w.min, w.step)
+	if w.Step > 0 && v > w.Min && v < w.Max {
+		v = scalar.SnapStep(v, w.Min, w.Step)
 	}
 
 	w.SetValue(v)
@@ -343,5 +342,5 @@ func (w *RangeSlider) track() (inset, width int) {
 func (w *RangeSlider) at(x int) float64 {
 	pad, span := w.track()
 
-	return w.min + float64(x-pad)/float64(span)*(w.max-w.min)
+	return w.Min + float64(x-pad)/float64(span)*(w.Max-w.Min)
 }

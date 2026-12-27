@@ -63,12 +63,20 @@ func run(activity *android.Activity, log func(string, ...any)) {
 		value.SetText("Taps: 0")
 		log("reset")
 	}})
-	level := slider.New("Level", 0.4, slider.Opt{OnChange: func(v float64) {
-		log("level %.3f", v)
-	}})
-	field := textfield.New("", "", textfield.Opt{Placeholder: "Type here", Live: true, OnChange: func(s string) {
-		log("length %d", len(s))
-	}})
+	level := rasm.Init(&slider.Slider{
+		Label: "Level",
+		Value: 0.4,
+		OnChange: func(v float64) {
+			log("level %.3f", v)
+		},
+	})
+	field := rasm.Init(&textfield.TextField{
+		Placeholder: "Type here",
+		Live:        true,
+		OnChange: func(s string) {
+			log("length %d", len(s))
+		},
+	})
 
 	pad, gap := 80, 48
 	application := app.New()
@@ -83,7 +91,11 @@ func run(activity *android.Activity, log func(string, ...any)) {
 		"Rasm",
 		[2]int{},
 		app.Opts{},
-		column.New(column.Opt{Padding: pad, Spacing: &gap}, title, value, add, reset, level, field),
+		rasm.Init(&column.Column{
+			Padding: pad,
+			Spacing: gap,
+			Content: []rasm.Widget{title, value, add, reset, level, field},
+		}),
 	)
 
 	var logged bool

@@ -18,8 +18,8 @@ import (
 )
 
 func TestContext_Scale(t *testing.T) {
-	a := rasm.NewContext(column.New(column.Opt{}))
-	b := rasm.NewContext(column.New(column.Opt{}))
+	a := rasm.NewContext(rasm.Init(&column.Column{}))
+	b := rasm.NewContext(rasm.Init(&column.Column{}))
 
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
@@ -35,8 +35,8 @@ func TestContext_Scale(t *testing.T) {
 }
 
 func TestContext_ThemeSnapshot(t *testing.T) {
-	a := rasm.NewContext(column.New(column.Opt{}))
-	b := rasm.NewContext(column.New(column.Opt{}))
+	a := rasm.NewContext(rasm.Init(&column.Column{}))
+	b := rasm.NewContext(rasm.Init(&column.Column{}))
 
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
@@ -117,7 +117,7 @@ func TestContext_Render(t *testing.T) {
 		require.Same(t, n, n.Widget)
 		require.Nil(t, n.Parent)
 
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		require.True(t, root.Add(n))
 
 		ctx := rasm.NewContext(root)
@@ -265,7 +265,7 @@ func TestContext_Render(t *testing.T) {
 		recordingRaster := gpu.NewRaster(width, height)
 		replayRaster := gpu.NewRaster(width, height)
 
-		directRoot := column.New(column.Opt{}).BaseWidget()
+		directRoot := rasm.Init(&column.Column{}).BaseWidget()
 		directRoot.Add(text.New("Command replay", text.Opt{}))
 		directRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
@@ -273,7 +273,7 @@ func TestContext_Render(t *testing.T) {
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
 
-		recordingRoot := column.New(column.Opt{}).BaseWidget()
+		recordingRoot := rasm.Init(&column.Column{}).BaseWidget()
 		recordingRoot.Add(text.New("Command replay", text.Opt{}))
 		recordingRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
@@ -309,7 +309,7 @@ func TestContext_Render(t *testing.T) {
 }
 
 func concurrentTree(s string) *rasm.Base {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	for range 4 {
 		root.Add(text.New(s, text.Opt{}))
 	}

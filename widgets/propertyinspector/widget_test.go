@@ -5,22 +5,26 @@ package propertyinspector
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestPropertyInspector_Init(t *testing.T) {
 	for _, action := range []string{"cancel scrub", "confirm first value", "leave blank", "commit then cancel"} {
 		t.Run(action, func(t *testing.T) {
 			fields := []Field{{Name: "Width", Values: []float64{4, 8}}, {Name: "Height", Values: []float64{1, 2}}}
 
 			var changes [][2]float64
 
-			w := New(fields, Opt{OnChange: func(i int) {
-				require.Equal(t, fields[0].Values, fields[1].Values)
+			w := rasm.Init(&PropertyInspector{
+				Fields: fields,
+				OnChange: func(i int) {
+					require.Equal(t, fields[0].Values, fields[1].Values)
 
-				changes = append(changes, [2]float64(fields[i].Values))
-			}})
+					changes = append(changes, [2]float64(fields[i].Values))
+				},
+			})
 			s := coretest.New(w, 400, 180)
 
 			defer s.Close()
@@ -83,7 +87,7 @@ func TestNew(t *testing.T) {
 
 func TestPropertyInspector_Refresh(t *testing.T) {
 	fields := []Field{{Values: []float64{1}}, {Values: []float64{2}}, {Values: []float64{3}}}
-	w := New(fields, Opt{})
+	w := rasm.Init(&PropertyInspector{Fields: fields})
 	s := coretest.New(w, 400, 180)
 
 	defer s.Close()
@@ -120,7 +124,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 
 			var changes []int
 
-			w := New(fields, Opt{OnChange: func(i int) { changes = append(changes, i) }})
+			w := rasm.Init(&PropertyInspector{Fields: fields, OnChange: func(i int) { changes = append(changes, i) }})
 			s := coretest.New(w, 400, 180)
 
 			defer s.Close()

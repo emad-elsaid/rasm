@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]SideTab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}, Opt{})
+		return rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}})
 	})
 }

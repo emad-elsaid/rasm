@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/normal"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -17,22 +18,16 @@ func main() {
 	}
 
 	// #region editor-normal-ball
-	ball := normal.New(
-		"Direction", [3]float64{-0.35, 0.45, 0.82},
-		normal.Opt{},
-	)
-	controls := panel.New("Normal Ball", panel.Opt{}, ball)
+	ball := rasm.Init(&normal.Normal{Label: "Direction", Direction: [3]float64{-0.35, 0.45, 0.82}})
+	controls := rasm.Init(&panel.Panel{Title: "Normal Ball", Content: []rasm.Widget{ball}})
 	// #endregion editor-normal-ball
 	example.Show("editor-normal-ball", 300, 300, controls)
 }
 
 func alternate() {
 	// #region editor-normal-ball-alternate
-	ball := normal.New(
-		"Large direction", [3]float64{0.7, -0.2, 0.68},
-		normal.Opt{Size: new(6.0)},
-	)
-	controls := panel.New("Large Normal Ball", panel.Opt{}, ball)
+	ball := rasm.Init(&normal.Normal{Label: "Large direction", Direction: [3]float64{0.7, -0.2, 0.68}, HeightUnits: 6.0})
+	controls := rasm.Init(&panel.Panel{Title: "Large Normal Ball", Content: []rasm.Widget{ball}})
 	// #endregion editor-normal-ball-alternate
 	example.Show("editor-normal-ball", 340, 340, controls)
 }

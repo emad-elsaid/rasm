@@ -40,10 +40,10 @@ type scene struct {
 }
 
 func header(name string) *areaheader.Areaheader {
-	h := areaheader.New(rasm.Opt{})
+	h := rasm.Init(&areaheader.Areaheader{})
 	b := button.New(name, button.Opt{})
 
-	sep := separator.New(separator.Opt{})
+	sep := rasm.Init(&separator.Separator{})
 
 	o := button.New("Options", button.Opt{})
 
@@ -55,7 +55,7 @@ func header(name string) *areaheader.Areaheader {
 }
 
 func newPanel(name, category string) *panel.Panel {
-	p := panel.New(name, panel.Opt{})
+	p := rasm.Init(&panel.Panel{Title: name})
 
 	p.Category = category
 
@@ -65,8 +65,8 @@ func newPanel(name, category string) *panel.Panel {
 func buildScene() *scene {
 	s := &scene{}
 
-	s.screen = screen.New(screen.Opt{})
-	s.editor = area.New("3D Viewport", nil, area.Opt{})
+	s.screen = rasm.Init(&screen.Screen{})
+	s.editor = rasm.Init(&area.Area{EditorName: "3D Viewport"})
 
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
@@ -105,7 +105,7 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
-	s.sidebar = sidebar.New(sidebar.Opt{})
+	s.sidebar = rasm.Init(&sidebar.Sidebar{})
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}

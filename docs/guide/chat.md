@@ -58,11 +58,11 @@ files to the app.
 ```go
 var images []rasm.ClipboardImage
 var files []string
-prompt := textarea.New("", textarea.Opt{
-    OnPasteImage: func(img rasm.ClipboardImage) {
-        images = append(images, img)
-    },
-    OnDropFiles: func(paths []string) { files = append(files, paths...) },
+prompt := rasm.Init(&textarea.Textarea{
+	OnPasteImage: func(img rasm.ClipboardImage) {
+		images = append(images, img)
+	},
+	OnDropFiles: func(paths []string) { files = append(files, paths...) },
 })
 ```
 
@@ -73,11 +73,11 @@ Use `logview` for complete log records, `diffview` for unified patch text and
 UI loop as the transcript.
 
 ```go
-output := logview.New(logview.Opt{Rows: 4})
+output := rasm.Init(&logview.LogView{Rows: 4})
 output.Append("Checking workspace", "\x1b[32mReady\x1b[0m")
 patch := "--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-var n = 1\n+var n = 2\n"
-review := diffview.New(patch, diffview.Opt{Mode: diffview.SideBySide})
-details := disclosure.New("Proposed edit", disclosure.Opt{}, output, review)
+review := rasm.Init(&diffview.DiffView{Patch: patch, Mode: diffview.SideBySide})
+details := rasm.Init(&disclosure.Disclosure{Title: "Proposed edit", Content: []rasm.Widget{output, review}})
 ```
 
 Use [Code View](/components/code-view) for a read-only listing and

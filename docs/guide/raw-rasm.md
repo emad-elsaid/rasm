@@ -7,18 +7,17 @@ Use a context directly for headless rendering or custom window integration.
 Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/text`.
 
 ```go
-root := column.New(column.Opt{Padding: 12})
+root := rasm.Init(&column.Column{Padding: 12})
 
-label := text.New("Draft", text.Opt{})
-button := button.New("Save", button.Opt{})
+label := rasm.Init(&text.Text{Text: "Draft"})
+button := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
 
 root.Add(label)
 root.Add(button)
 ```
 
-`Add` attaches a constructed widget to the tree. It doesn't initialize the widget.
-Built-in constructors handle their own setup. For custom widgets, call
-`rasm.InitBase(w)` in the constructor to initialize the embedded base.
+`Add` attaches a child to the tree. A fresh child initializes at its final address.
+For custom widgets, call `rasm.InitBase(w)` in `Init()` to bind the embedded base.
 
 Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
 `scroll`, `button`, `text`, `number`, `textfield`, `dropdown`, `list`, `tree`,
@@ -98,7 +97,7 @@ available. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
 duration. `Window.RenderNow` renders once without entering the loop.
 
 For a manually created context, set `ctx.NewWindow = host.NewWindow` so path
-fields can open file dialogs. Set `pathfield.Opt.OnBrowse` to choose a path
+fields can open file dialogs. Set `pathfield.PathField.OnBrowse` to choose a path
 yourself. Call `menu.Bind(ctx)` to open context menus on secondary clicks.
 `(*app.App).NewWindow` configures the window factory and binds menus by default.
 
@@ -303,7 +302,7 @@ w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
 button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
-caption := text.New("Button", text.Opt{Align: rasm.AlignCenter})
+caption := rasm.Init(&text.Text{Text: "Button", Align: rasm.AlignCenter})
 rasm.Arrange(caption, 20, 20, 120, 28, rd)
 rasm.DrawTree(caption, rd)
 ```

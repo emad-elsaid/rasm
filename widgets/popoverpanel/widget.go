@@ -12,21 +12,21 @@ import (
 // PopoverPanel draws a popup around content borrowed from its owner.
 type PopoverPanel struct {
 	rasm.Base
-	owner *rasm.Base
-	body  *rasm.Base
+	Owner *rasm.Base
+	Body  *rasm.Base
 	place rasm.PopupPlacement
 }
 
-// New temporarily transfers the body to a popup until Destroy restores its owner.
-func New(owner *rasm.Base, body *rasm.Base) *PopoverPanel {
-	p := &PopoverPanel{owner: owner, body: body}
-	rasm.InitBase(p)
-	p.place.Reset()
+// Init binds the popoverpanel at its final address.
+func (w *PopoverPanel) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	p.Kids = []*rasm.Base{body}
-	body.Parent = &p.Base
-
-	return p
+	rasm.InitBase(w)
+	w.place.Reset()
+	w.Kids = []*rasm.Base{w.Body}
+	w.Body.Parent = &w.Base
 }
 
 // WidgetInfo identifies a popup dialog with a borrowed body.
@@ -85,7 +85,7 @@ func (n *PopoverPanel) Draw(rd *rasm.Renderer) {
 
 // Destroy restores the borrowed body's original parent.
 func (n *PopoverPanel) Destroy() {
-	if n.body != nil {
-		n.body.Parent = n.owner // the body belongs to its owner (already detached)
+	if n.Body != nil {
+		n.Body.Parent = n.Owner // the body belongs to its owner (already detached)
 	}
 }

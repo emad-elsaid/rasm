@@ -36,18 +36,18 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 
 // Menu presents searchable rows with optional nested submenus.
 type Menu struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
 	Hot int
 
 	place    rasm.PopupPlacement
-	all      []rasm.MenuItem
+	Items    []rasm.MenuItem
 	filtered []rasm.MenuItem // search results (owned)
 	sources  []*rasm.MenuItem
-	title    string
-	current  string
+	Title    string
+	Current  string
 	query    string
-	history  *RecentSearches
+	History  *RecentSearches
 	palette  bool
 	choices  bool
 	fromRow  int // the parent menu's row that opened this submenu
@@ -57,33 +57,29 @@ type Menu struct {
 	wheelRem float32
 }
 
-// New copies the menu items and retains their references.
-func New(items []rasm.MenuItem, opt Opt) *Menu {
-	w := &Menu{history: opt.History}
-	if w.history == nil {
-		w.history = &RecentSearches{}
+// Init binds the menu at its final address.
+func (w *Menu) Init() {
+	if w.Widget != nil {
+		return
 	}
 
+	if w.History == nil {
+		w.History = &RecentSearches{}
+	}
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-
-	w.all = rasm.MenuSpecCopy(items)
-	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
+	w.caption.InitCaption(&w.Base)
+	w.Items = rasm.MenuSpecCopy(w.Items)
+	w.fromRow = -1
 	w.place.Reset()
-
 	w.place.FitWindow = true
 	w.Hot = -1
-
-	if opt.Current != "" {
-		for i := range items {
-			if !menuSpecIsSep(&items[i]) && items[i].Text == opt.Current {
+	if w.Current != "" {
+		for i := range w.Items {
+			if !menuSpecIsSep(&w.Items[i]) && w.Items[i].Text == w.Current {
 				w.Hot = i
 			}
 		}
 	}
-
-	return w
 }
 
 // HoveredIndex returns the highlighted row or -1.
@@ -106,7 +102,7 @@ func menuItems(n *Menu) []rasm.MenuItem {
 		return n.filtered
 	}
 
-	return n.all
+	return n.Items
 }
 
 func menuPad(n *Menu) int {
@@ -163,8 +159,8 @@ func (n *Menu) Measure(rd *rasm.Renderer) (width, height float32) {
 		w += uu
 	}
 
-	if n.title != "" {
-		w = max(w, text.PlainWidth(rd, n.title)+2*rd.LayoutPad())
+	if n.Title != "" {
+		w = max(w, text.PlainWidth(rd, n.Title)+2*rd.LayoutPad())
 	}
 
 	w = max(w, 9*uu) + 0.4*uu
@@ -204,7 +200,7 @@ func menuOpenSub(n *Menu, row int) {
 		return
 	}
 
-	sub := New(items[row].Sub, Opt{History: n.history})
+	sub := rasm.Init(&Menu{Items: items[row].Sub, History: n.History})
 	n.reveal(row)
 
 	ry, _ := menuRowGeom(n, row)
@@ -252,7 +248,7 @@ func menuPick(n *Menu, row int) {
 	owner := root.Parent
 
 	if root.query != "" {
-		root.history.Add(items[row].Text)
+		root.History.Add(items[row].Text)
 	}
 
 	if i := ctx.Popups.Index(root); i > 0 && owner == ctx.Focus {
@@ -315,9 +311,9 @@ func menuFilter(n *Menu) {
 
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
-		all := menuFilterWalk(nil, n.all, "", true)
+		all := menuFilterWalk(nil, n.Items, "", true)
 
-		search := newStringSearch[*menuLeaf](n.history.recent(), heuristicLastGroup)
+		search := newStringSearch[*menuLeaf](n.History.recent(), heuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, &all[i], 0)
 		}
@@ -589,9 +585,9 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 
 		qr.Min.X += rd.IconSize() + int(0.3*uu) - rd.Pad()
 		n.caption.Paint(rd, qr, n.query, mi.Text, rasm.AlignLeft, rd.Pad())
-	} else if th > 0 && n.title != "" {
+	} else if th > 0 && n.Title != "" {
 		tr := rasm.Pixels(n.X+p, n.Y+p, n.W-2*p, th)
-		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignLeft, rd.Pad())
+		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	items := menuItems(n)
@@ -608,7 +604,7 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 		n.caption.Paint(rd, nr, "No results found", tc, rasm.AlignLeft, rd.Pad())
 	}
 
-	menuDrawRows(rd, n, items, n.current)
+	menuDrawRows(rd, n, items, n.Current)
 }
 
 // DrawBackground paints a menu-style popup with a short inset and fade.
@@ -750,7 +746,7 @@ func menuDrawContent(
 		}
 	}
 
-	menuTextPath(rd, n.caption, lr, it.Text, ink)
+	menuTextPath(rd, &n.caption, lr, it.Text, ink)
 	rd.ClipPop()
 
 	if len(it.Sub) > 0 {
@@ -852,8 +848,8 @@ func (n *Menu) A11yDo(item, action int) int {
 }
 
 // OpenMenu places the menu at a supplied nonzero point.
-func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
-	popup := New(items, opt)
+func OpenMenu(ctx *rasm.Context, owner rasm.Widget, popup *Menu, atX, atY int) {
+	popup.Init()
 
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
 		popup.place.AtX, popup.place.AtY = atX, atY
@@ -938,7 +934,7 @@ type Request struct {
 func openContextMenu(event rasm.Event, history *RecentSearches) {
 	if r, ok := event.(Request); ok {
 		if ctx := r.N.Ctx(); ctx != nil {
-			OpenMenu(ctx, r.N, r.Items, Opt{Title: r.Title, History: history}, r.X, r.Y)
+			OpenMenu(ctx, r.N, &Menu{Items: r.Items, Title: r.Title, History: history}, r.X, r.Y)
 		}
 
 		return
@@ -980,7 +976,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 			title = c.LabelValue()
 		}
 
-		OpenMenu(ctx, n, items, Opt{Title: title, History: history}, e.X, e.Y)
+		OpenMenu(ctx, n, &Menu{Items: items, Title: title, History: history}, e.X, e.Y)
 
 		return
 	}
@@ -1008,6 +1004,8 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 // Choice holds the shared selection state of dropdowns and segmented selectors.
 type Choice struct {
+	Initial  string
+	OnChange func(string)
 	rasm.Binding
 	rasm.ChangeHook
 	Label         string
@@ -1037,7 +1035,7 @@ func (n *Choice) SetItems(items []string) {
 }
 
 // OpenChoices opens a menu whose indices refer to the current choices until SetItems replaces them.
-func (n *Choice) OpenChoices(opt Opt) {
+func (n *Choice) OpenChoices(popup *Menu) {
 	owner := n.OwnerBase()
 	ctx := owner.Ctx()
 
@@ -1050,7 +1048,8 @@ func (n *Choice) OpenChoices(opt Opt) {
 		items[i] = rasm.MenuItem{Text: label, Icon: n.ItemIcon(i), Checked: -1, Enabled: 1, Data: i}
 	}
 
-	popup := New(items, opt)
+	popup.Items = items
+	popup.Init()
 
 	popup.choices = true
 	ctx.Popups.Open(popup, owner, nil)
@@ -1190,34 +1189,22 @@ func ownedPopup(n *rasm.Base) int {
 	return -1
 }
 
-// Configure initializes the labels, selection and change callback.
-func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
-	owner := n.OwnerBase()
-	o.Apply(owner.Widget)
-
-	if label != "" {
-		n.SetLabel(label)
+// Configure resolves the initial choice once and keeps future changes live.
+func (n *Choice) Configure() {
+	n.SetItems(n.Items)
+	n.SetIcons(n.ItemIcons)
+	if n.Initial != "" {
+		if i := slices.Index(n.Items, n.Initial); i >= 0 {
+			n.Value = float64(i)
+		}
+		n.Initial = ""
 	}
-
-	n.SetItems(items)
-
-	if len(o.Icons) > 0 {
-		n.SetIcons(o.Icons)
-	}
-
-	if value == "" {
-		n.SetValueInitial(0)
-	} else if i := slices.Index(items, value); i >= 0 {
-		n.SetValueInitial(float64(i))
-	}
-
 	n.SetDefault(n.Value)
-
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
-	}
+	rasm.On(n.OwnerBase(), rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.ItemText(int(n.Value)))
+		}
+	}})
 }
 
 // Item describes a menu entry or a separator when Text is "-".
@@ -1315,7 +1302,7 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		commands[i] = leaves[i].MenuItem
 	}
 
-	m := New(commands, Opt{Title: "Type a command…", History: history})
+	m := rasm.Init(&Menu{Items: commands, Title: "Type a command…", History: history})
 
 	m.palette = true
 	m.place.CaptureKeys = true
@@ -1338,7 +1325,7 @@ func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
 		x, y = o.At[0], o.At[1]
 	}
 
-	OpenMenu(ctx, w, spec, Opt{Title: o.Title, History: o.History}, x, y)
+	OpenMenu(ctx, w, &Menu{Items: spec, Title: o.Title, History: o.History}, x, y)
 }
 
 // menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.
@@ -1612,7 +1599,7 @@ func (n *Menu) Wheel(e *input.Event) int {
 }
 
 func (n *Menu) titleHeight(unit float32) float32 {
-	if n.title != "" || n.query != "" {
+	if n.Title != "" || n.query != "" {
 		return unit
 	}
 
@@ -2436,4 +2423,12 @@ func (n *Choice) SetLabel(s string) {
 
 	n.OwnerBase().Relayout()
 	n.OwnerBase().Invalidate()
+}
+
+// Opts configures Show.
+type Opts struct {
+	History *RecentSearches // reuse across calls to rank recent choices first
+	Title   string
+	At      *[2]int           // nil: below the owner
+	OnPick  func(text string) // items without OnClick, Ref or Data
 }

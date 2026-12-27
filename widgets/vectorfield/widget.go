@@ -18,39 +18,53 @@ import (
 
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
+	Title, Axes, Suffix                 string
+	Tooltip                             rasm.Widget
+	Initial                             []float64
+	Min, Max, Step, Default             float64
+	HasMin, HasMax, DefaultSet, Integer bool
+	Precision                           int
 	rasm.Base
 	layout   flex.Layout
 	fields   []*number.Number
-	onChange func([]float64)
+	OnChange func([]float64)
 }
 
-// New builds linked axis fields under an optional label.
-func New(title string, value []float64, o Opt) *VectorField {
-	axes := []rune(o.Axes)
+// Init binds the vectorfield at its final address.
+func (w *VectorField) Init() {
+	if w.Widget != nil {
+		return
+	}
+
+	axes := []rune(w.Axes)
 	if len(axes) == 0 {
 		axes = []rune("XYZW")
 	}
 
-	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
+	w.fields = make([]*number.Number, len(w.Initial))
+	w.layout = flex.Layout{Direction: flex.Column}
+	w.layout.Bind(w, nil)
 
-	if title != "" {
-		w.Add(text.New(title, text.Opt{}))
+	if w.Title != "" {
+		w.Add(text.New(w.Title, text.Opt{}))
 	}
 
-	block := column.New(column.Opt{Align: true})
+	block := rasm.Init(&column.Column{Align: true})
 
-	for i, v := range value {
+	for i, v := range w.Initial {
 		name := strconv.Itoa(i)
 		if i < len(axes) {
 			name = string(axes[i])
 		}
 
-		field := number.New(name, v, number.Opt{
-			Opt: o.Opt, Tooltip: o.Tooltip, Min: o.Min, Max: o.Max, Step: o.Step,
-			Precision: o.Precision, Integer: o.Integer, Default: o.Default,
-			Suffix: o.Suffix,
-		})
+		field := &number.Number{Label: name, Value: v, Tooltip: w.Tooltip, Integer: w.Integer, Suffix: w.Suffix}
+		field.HasMin, field.Vmin = w.HasMin, w.Min
+		field.HasMax, field.Vmax = w.HasMax, w.Max
+		field.Step, field.Precision = w.Step, w.Precision
+		field.Defval, field.DefaultSet = w.Default, w.DefaultSet
+		field.Disabled, field.Hidden, field.Events, field.ViewEvents = w.Disabled, w.Hidden, w.Events, w.ViewEvents
+		field.OnChange = func(float64) { w.notify() }
+		field.Init()
 
 		w.fields[i] = field
 		block.Add(field)
@@ -63,15 +77,8 @@ func New(title string, value []float64, o Opt) *VectorField {
 
 	number.LinkFields(linked)
 
-	for _, field := range w.fields {
-		if w.onChange != nil {
-			rasm.On(field, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
-		}
-	}
-
+	w.Initial = nil
 	w.Add(block)
-
-	return w
 }
 
 // SetTooltip updates the hint on every axis.
@@ -177,8 +184,8 @@ func (w *VectorField) Key(e *input.Event) int {
 }
 
 func (w *VectorField) notify() {
-	if w.onChange != nil {
-		w.onChange(w.Values())
+	if w.OnChange != nil {
+		w.OnChange(w.Values())
 	}
 }
 

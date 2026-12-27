@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/propertyinspector"
@@ -32,10 +33,10 @@ func main() {
 		w, h := fields[0].Values, fields[1].Values
 		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
 	}
-	inspector := propertyinspector.New(fields, propertyinspector.Opt{OnChange: update})
+	inspector := rasm.Init(&propertyinspector.PropertyInspector{Fields: fields, OnChange: update})
 	update(0)
 
-	root := column.New(column.Opt{}, inspector, areas)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{inspector, areas}})
 	// #endregion propertyinspector
 	example.Show("propertyinspector", 440, 180, root)
 }
@@ -63,7 +64,7 @@ func animate() {
 		inspector.Refresh()
 		status.SetText(fmt.Sprintf("Frame %d · %d keys", frame, len(keys)))
 	}
-	sheet := timeline.New(timeline.Opt{Step: 1, OnSeek: seek})
+	sheet := rasm.Init(&timeline.Timeline{Step: 1, OnSeek: seek})
 	sheet.SetView(0, 60)
 	sheet.SetCursor(float64(frame))
 
@@ -77,15 +78,18 @@ func animate() {
 		seek(float64(frame))
 	}
 
-	inspector = propertyinspector.New(fields, propertyinspector.Opt{OnChange: func(int) {
-		if fields[0].Keyed {
-			keys[frame] = fields[0].Values[0]
-		} else {
-			delete(keys, frame)
-		}
+	inspector = rasm.Init(&propertyinspector.PropertyInspector{
+		Fields: fields,
+		OnChange: func(int) {
+			if fields[0].Keyed {
+				keys[frame] = fields[0].Values[0]
+			} else {
+				delete(keys, frame)
+			}
 
-		refresh()
-	}})
+			refresh()
+		},
+	})
 
 	refresh()
 	// #endregion propertyinspector-alternate

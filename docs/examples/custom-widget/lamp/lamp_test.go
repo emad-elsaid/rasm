@@ -5,11 +5,12 @@ package lamp
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/stretchr/testify/require"
 )
 
 func TestLamp_Press(t *testing.T) {
-	a, b := New(), New()
+	a, b := rasm.Init(&Lamp{}), rasm.Init(&Lamp{})
 	a.Press(nil)
 	require.True(t, a.On)
 	require.False(t, b.On)

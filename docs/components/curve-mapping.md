@@ -8,11 +8,10 @@ or `Delete` to remove a selected point.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `points` | `[]curvemapping.CurvePoint` | Initial points with `X` and `Y` coordinates. Pass `nil` for the identity curve. |
+| `Initial` | `[]curvemapping.CurvePoint` | Initial points with `X` and `Y` coordinates. Pass `nil` for the identity curve. |
 | `Channels` | `[]string` | Up to four channel tabs. Pass `nil` for `["C"]`. |
-| `Height` | `*float64` | Widget height. Use `nil` for the default of 8 units. |
+| `HeightUnits` | `float32` | Widget height. Use zero for the default of 8 units. |
 | `OnChange` | `func(string, []curvemapping.CurvePoint)` | Reports the active channel and points. |
-| `Opt` | `rasm.Opt` | Shared widget options. |
 
 ## Examples
 

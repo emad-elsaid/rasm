@@ -6,6 +6,7 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/search"
@@ -20,7 +21,7 @@ func main() {
 	}
 
 	// #region search-field
-	node := search.New("", search.Opt{Placeholder: "Search"})
+	node := rasm.Init(&search.Search{Placeholder: "Search"})
 	// #endregion search-field
 	example.Show("search-field", 440, 100, node)
 }
@@ -47,11 +48,8 @@ func alternate() {
 	}
 	filter("c")
 
-	field := search.New("c", search.Opt{
-		Placeholder: "Filter objects…",
-		OnChange:    filter,
-	})
-	node := column.New(column.Opt{}, field, results)
+	field := rasm.Init(&search.Search{Text: "c", Placeholder: "Filter objects…", OnChange: filter})
+	node := rasm.Init(&column.Column{Content: []rasm.Widget{field, results}})
 	// #endregion search-field-alternate
 	example.Show("search-field", 440, 160, node)
 }

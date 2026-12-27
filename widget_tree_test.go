@@ -48,7 +48,7 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	t.Helper()
 
 	r := gpu.NewRaster(200, 100)
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 	root.Add(text.New("Hello render", text.Opt{}))
 

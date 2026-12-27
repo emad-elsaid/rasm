@@ -6,23 +6,23 @@ Double-click a row or press `F2` to rename it.
 
 Use `-1` for no active row. An empty list always has this value.
 `SetValue` and `SetValueSilent` round the index to the nearest integer.
-The constructor and both setters limit the index to the range from `-1` through the last row.
+`Init` and both setters limit the index to the range from `-1` through the last row.
 `ClearSelection` clears the active row silently and preserves row marks.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `items` | `[]string` | Visible item labels. |
-| `value` | `int` | Initially selected item index. |
+| `Items` | `[]string` | Visible item labels. |
+| `Value` | `int` | Initially selected item index. |
 | `Rows` | `int` | Visible row count. The default is 5. |
-| `Icons` | `[]icons.Icon` | Optional icons parallel to `items`. |
+| `ItemIcons` | `[]icons.Icon` | Optional icons parallel to `items`. |
 | `OnChange` | `func(index int)` | Receives the active index or `-1` for no active row. |
 | `OnRename` | `func(index int, name string)` | Called after rename. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-`list.New(items, value, list.Opt{...})` constructs the
+`list.List` constructs the
 widget. Set `Rows`, `Icons`, or callbacks in its options.
 Treat `view.Items` as read-only on a mounted list.
 Call `view.SetItems(items)` to replace the labels and keep the selection in range.

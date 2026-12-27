@@ -11,13 +11,13 @@ factor.
 | `Axis` | `int` | `AxisV` places areas side by side. `AxisH` stacks them. |
 | `Factor` | `float32` | First area's share. Invalid values default to `0.5`. |
 | `Saved` | `string` | Optional serialized layout to restore. |
-| `ResizeOnly` | `bool` | Restrict operations to resizing edges. |
-| `Transparent` | `bool` | Let the host draw region contents. |
+| `EdgesOnly` | `bool` | Restrict operations to resizing edges. |
+| `HostContent` | `bool` | Let the host draw region contents. |
 | `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
 | `OnWindow` | `func(*screen.Area)` | Runs when the user drags an area out. |
 | `OnChange` | `func(string)` | Called with updated layout JSON. |
 
-Pass these options in `screen.Opt`. `screen.New(opts, first, second)`
+Pass these options in `screen.Screen`. `screen.Screen`
 uses the same layout and callbacks as `Screen`.
 
 ## Examples

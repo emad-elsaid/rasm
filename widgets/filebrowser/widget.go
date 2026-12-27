@@ -50,51 +50,62 @@ const (
 
 // Filebrowser combines directory navigation, file selection and dialog controls.
 type Filebrowser struct {
+	Directory, Filename       string
+	InitialMode               FBMode
+	MultiSelect               bool
+	HistoryLimit, RecentLimit int
+	Filters                   []string
+	Button                    string
+	OnChange                  func(directory string)
+	OnSubmit                  func(paths []string)
 	rasm.Base
 
 	state *dialog
 }
 
-// New browses directory and submits the selected paths or an empty slice on cancellation.
-func New(directory string, o Opt) *Filebrowser {
-	widget := &Filebrowser{state: &dialog{Browser: filelist.New().Browser()}}
-	rasm.InitBase(widget)
+// Init binds the filebrowser at its final address.
+func (w *Filebrowser) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	f := widget.state
+	w.state = &dialog{Browser: rasm.Init(&filelist.Filelist{}).Browser()}
+	rasm.InitBase(w)
 
-	f.HistoryLimit, f.RecentLimit = o.HistoryLimit, o.RecentLimit
-	f.Self = widget
+	f := w.state
+
+	f.HistoryLimit, f.RecentLimit = w.HistoryLimit, w.RecentLimit
+	f.Self = w
 
 	fbBuildHeader(f)
 	fbBuildSide(f)
-	widget.Add(f.List)
+	w.Add(f.List)
 	fbBuildExec(f)
 
 	f.bind()
 	f.PlacesRead()
 
-	o.Apply(widget)
-	widget.SetMode(o.Mode)
+	w.SetMode(w.InitialMode)
 
-	if o.Multiple {
-		widget.SetMultiple(true)
+	if w.MultiSelect {
+		w.SetMultiple(true)
 	}
 
-	if len(o.Filters) > 0 {
-		widget.SetFilters(o.Filters)
+	if len(w.Filters) > 0 {
+		w.SetFilters(w.Filters)
 	}
 
-	if o.Button != "" {
-		widget.SetButton(o.Button)
+	if w.Button != "" {
+		w.SetButton(w.Button)
 	}
 
-	parent, name := filepath.Split(o.File)
+	parent, name := filepath.Split(w.Filename)
 	if parent != "" {
 		f.Navigate(expandUser(parent), false)
 	}
 
-	if f.Dir == "" && directory != "" {
-		f.Navigate(expandUser(directory), false)
+	if f.Dir == "" && w.Directory != "" {
+		f.Navigate(expandUser(w.Directory), false)
 	}
 
 	if f.Dir == "" {
@@ -105,22 +116,18 @@ func New(directory string, o Opt) *Filebrowser {
 		f.setFilename(name)
 	}
 
-	if o.OnChange != nil || o.OnSubmit != nil {
-		fbBindHandlers(widget, o.OnChange, o.OnSubmit)
-	}
-
-	return widget
+	fbBindHandlers(w)
 }
 
-func fbBindHandlers(widget *Filebrowser, ch func(string), sub func([]string)) {
+func fbBindHandlers(widget *Filebrowser) {
 	rasm.On(widget, rasm.Handlers{
 		Change: func(rasm.Widget) {
-			if ch != nil {
-				ch(widget.Dir())
+			if widget.OnChange != nil {
+				widget.OnChange(widget.Dir())
 			}
 		},
 		Submit: func(_ rasm.Widget, accepted, _ float64) {
-			if sub == nil {
+			if widget.OnSubmit == nil {
 				return
 			}
 
@@ -129,7 +136,7 @@ func fbBindHandlers(widget *Filebrowser, ch func(string), sub func([]string)) {
 				paths = append(paths, widget.Result()...)
 			}
 
-			sub(paths)
+			widget.OnSubmit(paths)
 		},
 	})
 }
@@ -161,21 +168,21 @@ func fbBuildHeader(f *dialog) {
 	f.BRefresh = fbButton(f, icons.FileRefresh(), "", "Refresh the file list", f.Reload)
 	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", f.CreateFolder)
 
-	f.Path = textfield.New("", "", textfield.Opt{})
+	f.Path = rasm.Init(&textfield.TextField{})
 	f.Path.SetTooltip(tooltip.Text("Directory path"))
 
-	f.Path.OnChange = func() { f.Navigate(f.Path.Text, true) }
+	f.Path.BeforeChange = func() { f.Navigate(f.Path.Text, true) }
 	f.Self.BaseWidget().Add(f.Path)
 
-	f.SearchF = search.New("", search.Opt{})
+	f.SearchF = rasm.Init(&search.Search{})
 	f.SearchF.Placeholder = "Filter"
-	f.SearchF.OnChange = func() { f.SearchSet(f.SearchF.TextValue()) }
+	f.SearchF.BeforeChange = func() { f.SearchSet(f.SearchF.TextValue()) }
 	f.Self.BaseWidget().Add(f.SearchF)
 
-	f.BHidden = toggle.New("", false, toggle.Opt{})
+	f.BHidden = rasm.Init(&toggle.Toggle{})
 	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
 
-	f.BHidden.OnChange = func() {
+	f.BHidden.BeforeChange = func() {
 		f.Hidden = f.BHidden.Value != 0
 		f.FilterSort()
 	}
@@ -186,25 +193,25 @@ func fbBuildHeader(f *dialog) {
 }
 
 func fbBuildSide(f *dialog) {
-	f.Side = column.New(column.Opt{})
+	f.Side = rasm.Init(&column.Column{})
 	f.Self.BaseWidget().Add(f.Side)
 
 	f.Side.SetPaddingUnits(fbMargin)
 	f.Side.SetSpacingUnits(0.2)
 
 	for c, title := range [filelist.FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"} {
-		places := fsmenu.New()
+		places := rasm.Init(&fsmenu.Fsmenu{})
 		places.BindPlaces(f.Browser, filelist.FBCategory(c))
 
-		f.Side.Add(panel.New(title, panel.Opt{}, places))
+		f.Side.Add(rasm.Init(&panel.Panel{Title: title, Content: []rasm.Widget{places}}))
 	}
 }
 
 func fbBuildExec(f *dialog) {
-	f.Fname = textfield.New("", "", textfield.Opt{})
+	f.Fname = rasm.Init(&textfield.TextField{})
 	f.Fname.SetTooltip(tooltip.Text("File name"))
 
-	f.Fname.OnChange = func() {
+	f.Fname.BeforeChange = func() {
 		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {
 			p := filelist.PathResolve(f.Dir, f.Fname.Text)
@@ -220,8 +227,8 @@ func fbBuildExec(f *dialog) {
 	}
 	f.Self.BaseWidget().Add(f.Fname)
 
-	f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
-	f.FilterDD.OnChange = func() {
+	f.FilterDD = rasm.Init(&dropdown.Dropdown{})
+	f.FilterDD.BeforeChange = func() {
 		f.Filter = int(f.FilterDD.Value)
 		f.FilterSort()
 	}
@@ -279,11 +286,11 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	r := barContent(rd, f.RHeader)
 	size := fbBarScale * u
-	square := flex.Item{Basis: &size}
+	square := flex.Item{Basis: size}
 	flex.Arrange(
 		rd,
 		r,
-		flex.Opt{Join: true, DefaultItem: square},
+		flex.Layout{Align: true, DefaultItem: square},
 		&f.BPrev.Base,
 		&f.BNext.Base,
 		&f.BParent.Base,
@@ -296,7 +303,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Opt{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: &searchW}, square}},
+		flex.Layout{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
 		&f.SearchF.Base,
 		&f.BHidden.Base,
 	)
@@ -306,7 +313,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	path := flex.Portion(1)
 
 	path.MinWidth = 2 * u
-	flex.Arrange(rd, r, flex.Opt{GapUnits: fbSpace, Items: []flex.Item{square, path}}, &f.BNewDir.Base, &f.Path.Base)
+	flex.Arrange(rd, r, flex.Layout{GapUnits: fbSpace, Items: []flex.Item{square, path}}, &f.BNewDir.Base, &f.Path.Base)
 }
 
 // fbArrangeExec places Cancel before the execution button.
@@ -320,7 +327,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	var fields []*rasm.Base
 
-	o := flex.Opt{GapUnits: fbSpace, Justify: flex.End}
+	o := flex.Layout{GapUnits: fbSpace, Justify: flex.End}
 
 	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
 	f.FilterDD.SetLayoutVisible(len(f.Filters) > 0)
@@ -407,7 +414,13 @@ func FileDialog(
 		return nil, -1, rasm.ErrNoHost
 	}
 
-	fb := New(dir, Opt{Mode: mode, Multiple: multiple, Filters: filters, File: file})
+	fb := rasm.Init(&Filebrowser{
+		Directory:   dir,
+		InitialMode: mode,
+		MultiSelect: multiple,
+		Filters:     filters,
+		Filename:    file,
+	})
 	f := fb.state
 	ctx := rasm.NewContext(fb)
 	menu.Bind(ctx)

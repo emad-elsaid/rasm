@@ -21,22 +21,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
-	row := badge.New("A", badge.Opt{Tooltip: tooltip.Text("Row A")})
-	w := New(Opt{}, row)
-	s := coretest.New(w, 240, 100)
-
-	defer s.Close()
-
-	s.Motion(row.X+5, row.Y+5, 0)
-	s.Advance(time.Second)
-	require.Same(t, &w.Base, s.Ctx.Hover)
-	require.True(t, tooltip.Visible(s.Ctx))
-	row.SetTooltip(nil)
-	require.False(t, tooltip.Visible(s.Ctx))
-}
-
 func TestReorderable_Init(t *testing.T) {
+	t.Run("Layout", func(t *testing.T) {
+		row := rasm.Init(&badge.Badge{Text: "A", Tooltip: tooltip.Text("Row A")})
+		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row}})
+		s := coretest.New(w, 240, 100)
+
+		defer s.Close()
+
+		s.Motion(row.X+5, row.Y+5, 0)
+		s.Advance(time.Second)
+		require.Same(t, &w.Base, s.Ctx.Hover)
+		require.True(t, tooltip.Visible(s.Ctx))
+		row.SetTooltip(nil)
+		require.False(t, tooltip.Visible(s.Ctx))
+	})
+
 	var w Reorderable
 
 	w.Init()
@@ -45,8 +45,8 @@ func TestReorderable_Init(t *testing.T) {
 }
 
 func TestReorderable_Detach(t *testing.T) {
-	w := New(Opt{}, text.New("A", text.Opt{}), text.New("B", text.Opt{}))
-	s := coretest.New(scroll.New(w, scroll.Opt{}), 200, 16)
+	w := rasm.Init(&Reorderable{Content: []rasm.Widget{text.New("A", text.Opt{}), text.New("B", text.Opt{})}})
+	s := coretest.New(rasm.Init(&scroll.Scroll{Content: w}), 200, 16)
 
 	defer s.Close()
 
@@ -70,8 +70,8 @@ func TestReorderable_Detach(t *testing.T) {
 func TestReorderable_Move(t *testing.T) {
 	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
 		a := text.New("First", text.Opt{})
-		row := column.New(column.Opt{}, a)
-		w := New(Opt{}, row, text.New("Last", text.Opt{}))
+		row := rasm.Init(&column.Column{Content: []rasm.Widget{a}})
+		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row, text.New("Last", text.Opt{})}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -112,14 +112,12 @@ func TestReorderable_Release(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			var moves [][2]int
 
-			first := checkbox.New("Bevel", true, checkbox.Opt{})
+			first := rasm.Init(&checkbox.Checkbox{Label: "Bevel", Value: 1})
 			last := text.New("Smooth", text.Opt{})
-			w := New(
-				Opt{OnMove: func(from, to int) { moves = append(moves, [2]int{from, to}) }},
-				first,
-				text.New("Mirror", text.Opt{}),
-				last,
-			)
+			w := rasm.Init(&Reorderable{
+				OnMove:  func(from, to int) { moves = append(moves, [2]int{from, to}) },
+				Content: []rasm.Widget{first, text.New("Mirror", text.Opt{}), last},
+			})
 			s := coretest.New(w, 320, 180)
 
 			defer s.Close()

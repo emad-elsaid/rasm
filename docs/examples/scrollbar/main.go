@@ -28,14 +28,14 @@ func main() {
 
 	var lines [visible]*text.Text
 
-	items := column.New(column.Opt{})
+	items := rasm.Init(&column.Column{})
 
 	for i := range lines {
 		lines[i] = text.New("", text.Opt{})
 		items.Add(lines[i])
 	}
 
-	bar := scrollbar.New(scrollbar.Opt{})
+	bar := rasm.Init(&scrollbar.Scrollbar{})
 	first := 0
 	show := func(start int) {
 		first = min(max(start, 0), total-visible)
@@ -57,18 +57,14 @@ func main() {
 		show(first + int(amount))
 	}})
 
-	node := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, items, bar)
+	node := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{items, bar}})
 	// #endregion scrollbar
 	example.Show("scrollbar", 440, 200, node)
 }
 
 func alternate() {
 	// #region scrollbar-alternate
-	node := scrollbar.New(scrollbar.Opt{
-		Horizontal: true,
-		First:      0.2,
-		Last:       0.65,
-	})
+	node := rasm.Init(&scrollbar.Scrollbar{Horizontal: true, Value: 0.2, Factor: 0.65})
 	rasm.On(node, rasm.Handlers{Scroll: func(_ rasm.Widget, mode int, amount float64) {
 		if mode != 0 {
 			amount = node.Value + amount*0.05

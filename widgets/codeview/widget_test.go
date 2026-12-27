@@ -15,7 +15,7 @@ import (
 func TestCodeview_SetSource(t *testing.T) {
 	const source = "=begin pod\nunfinished\n"
 
-	w := New("say 1;", Opt{Language: "raku"})
+	w := rasm.Init(&Codeview{Source: "say 1;", Language: "raku"})
 	s := coretest.New(w, 260, 120)
 
 	defer s.Close()
@@ -24,7 +24,7 @@ func TestCodeview_SetSource(t *testing.T) {
 	w.SetSource(source)
 
 	frame := s.Frame()
-	plain := coretest.New(New(source, Opt{}), 260, 120)
+	plain := coretest.New(rasm.Init(&Codeview{Source: source}), 260, 120)
 
 	defer plain.Close()
 
@@ -37,7 +37,7 @@ func TestCodeview_SetSource(t *testing.T) {
 func TestCodeview_DrawTree(t *testing.T) {
 	const source = "package main\nvar msg = \"hello\""
 
-	plain := New(source, Opt{Language: "unknown"})
+	plain := rasm.Init(&Codeview{Source: source, Language: "unknown"})
 	s := coretest.New(plain, 260, 120)
 
 	defer s.Close()
@@ -47,13 +47,15 @@ func TestCodeview_DrawTree(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		opt  Opt
+		view *Codeview
 	}{
-		{"highlight", Opt{Language: "go"}},
-		{"line numbers", Opt{LineNumbers: true}},
+		{"highlight", &Codeview{Language: "go"}},
+		{"line numbers", &Codeview{LineNumbers: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New(source, tc.opt)
+			w := tc.view
+			w.Source = source
+			w.Init()
 			view := coretest.New(w, 260, 120)
 
 			defer view.Close()
@@ -65,7 +67,7 @@ func TestCodeview_DrawTree(t *testing.T) {
 
 func TestCodeview_Wheel(t *testing.T) {
 	source := strings.Repeat(strings.Repeat("long", 30)+"\n", 30)
-	w := New(source, Opt{MaxLines: 3, LineNumbers: true})
+	w := rasm.Init(&Codeview{Source: source, MaxLines: 3, LineNumbers: true})
 	s := coretest.New(w, 220, 120)
 
 	defer s.Close()

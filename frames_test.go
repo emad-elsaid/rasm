@@ -76,7 +76,7 @@ func frameRig(t *testing.T) (*rasm.Context, *frameProbe, *gpu.Raster) {
 	t.Helper()
 
 	n := newFrameProbe()
-	ctx := rasm.NewContext(column.New(column.Opt{}, n))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{n}}))
 	t.Cleanup(ctx.Free)
 	ctx.Configure(300, 200)
 
@@ -173,7 +173,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("adding a control damages the frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		layer := column.New(column.Opt{}, button.New("First", button.Opt{}))
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{button.New("First", button.Opt{})}})
 
 		owner.overlay = layer
 		ctx.Focus = &owner.Base
@@ -196,7 +196,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		child := button.New("Scale", button.Opt{})
 
-		owner.overlay = column.New(column.Opt{}, child)
+		owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
@@ -223,7 +223,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 			View:      func(rasm.Widget) { changes = append(changes, -1) },
 		})
 
-		owner.overlay = column.New(column.Opt{}, child)
+		owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
@@ -245,22 +245,24 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 			switch control {
 			case "number":
-				target = number.New("", 1, number.Opt{})
+				target = rasm.Init(&number.Number{Value: 1})
 			case "field in popover":
-				target = textfield.New("", "draft", textfield.Opt{Live: true})
+				target = rasm.Init(&textfield.TextField{Text: "draft", Live: true})
 			case "textarea":
-				target = textarea.New("draft", textarea.Opt{})
+				target = rasm.Init(&textarea.Textarea{Text: "draft"})
 			case "viewport":
-				target = viewport.New(viewport.Opt{OnKey: func(*input.Event) int { return 1 }})
+				target = rasm.Init(&viewport.Viewport{OnKey: func(*input.Event) int { return 1 }})
 			case "hotkey":
-				target = hotkey.New("", "", hotkey.Opt{})
+				target = rasm.Init(&hotkey.Hotkey{})
 			case "richtext":
-				target = richtext.New([]richtext.Run{{Text: "draft"}}, richtext.Opt{})
+				target = rasm.Init(&richtext.Richtext{Runs: []richtext.Run{{Text: "draft"}}})
 			}
 
 			owner.overlay = target
 			if control == "field in popover" {
-				owner.overlay = column.New(column.Opt{}, popover.New("Edit", popover.Opt{}, target))
+				owner.overlay = rasm.Init(&column.Column{
+					Content: []rasm.Widget{rasm.Init(&popover.Popover{Text: "Edit", Content: []rasm.Widget{target}})},
+				})
 			}
 
 			ctx.Focus = &owner.Base
@@ -312,9 +314,9 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	for _, action := range []string{"tap", "drag", "keyboard", "dismiss"} {
 		t.Run("owned popup/"+action, func(t *testing.T) {
 			ctx, owner, r := frameRig(t)
-			choice := dropdown.New("", []string{"One", "Two"}, "One", dropdown.Opt{})
+			choice := rasm.Init(&dropdown.Dropdown{Items: []string{"One", "Two"}, Initial: "One"})
 
-			owner.overlay = column.New(column.Opt{}, choice)
+			owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{choice}})
 			ctx.Focus = &owner.Base
 			require.True(t, ctx.ShowTouchOverlay())
 
@@ -359,7 +361,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("disabled overlay parent blocks its button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		child := button.New("Action", button.Opt{OnClick: func() { t.Error("clicked disabled overlay") }})
-		layer := column.New(column.Opt{}, child)
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		layer.SetEnabled(false)
 
 		owner.overlay = layer
@@ -404,13 +406,15 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 		var moves []string
 
-		view := viewport.New(viewport.Opt{OnMove: func(e *input.Event) int {
-			require.Equal(t, 320, e.X)
+		view := rasm.Init(&viewport.Viewport{
+			OnMove: func(e *input.Event) int {
+				require.Equal(t, 320, e.X)
 
-			moves = append(moves, "move")
+				moves = append(moves, "move")
 
-			return 1
-		}})
+				return 1
+			},
+		})
 		view.SetEvents(true)
 		rasm.On(view, rasm.Handlers{Motion: func(rasm.Widget, int, int, int) { moves = append(moves, "motion") }})
 
@@ -429,16 +433,16 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 	t.Run("sweep stays inside the overlay", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		under := checkbox.New("Under", false, checkbox.Opt{})
+		under := rasm.Init(&checkbox.Checkbox{Label: "Under"})
 		ctx.Root.Add(under)
 
-		first := checkbox.New("First", false, checkbox.Opt{})
-		second := checkbox.New("Second", false, checkbox.Opt{})
-		blocked := checkbox.New("Blocked", false, checkbox.Opt{})
-		group := column.New(column.Opt{}, blocked)
+		first := rasm.Init(&checkbox.Checkbox{Label: "First"})
+		second := rasm.Init(&checkbox.Checkbox{Label: "Second"})
+		blocked := rasm.Init(&checkbox.Checkbox{Label: "Blocked"})
+		group := rasm.Init(&column.Column{Content: []rasm.Widget{blocked}})
 		group.SetEnabled(false)
 
-		owner.overlay = column.New(column.Opt{}, first, group, second)
+		owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{first, group, second}})
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
@@ -550,7 +554,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		for g := range frames {
 			wg.Go(func() {
 				r := gpu.NewRaster(120, 80)
-				root := column.New(column.Opt{}).BaseWidget()
+				root := rasm.Init(&column.Column{}).BaseWidget()
 				ctx := rasm.NewContext(root)
 
 				root.X, root.Y, root.W, root.H = 0, 0, 120, 80
@@ -582,10 +586,10 @@ func TestContext_FrameNodes(t *testing.T) {
 	})
 
 	t.Run("PopupChildFreeRuns", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		t.Cleanup(ctx.Free)
 
-		pop := column.New(column.Opt{})
+		pop := rasm.Init(&column.Column{})
 		child := newFrameProbe()
 		pop.Add(child)
 		ctx.Popups.Open(pop, ctx.Root, nil)

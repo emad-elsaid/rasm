@@ -19,7 +19,7 @@ import (
 func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 	t.Helper()
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 320, 200
@@ -29,11 +29,11 @@ func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 }
 
 func TestSwatch_ColorValue(t *testing.T) {
-	w := New("", colors.Color{}, Opt{})
+	w := rasm.Init(&Swatch{Color: colors.Color{}})
 
 	var changes []colors.Color
 
-	w.OnChange = func() { changes = append(changes, w.ColorValue()) }
+	w.BeforeChange = func() { changes = append(changes, w.ColorValue()) }
 	w.SetColor([4]float32{1.5, -0.5, 0.25, 2})
 	require.Equal(t, colors.Color{1, 0, 0.25, 1}, w.ColorValue())
 
@@ -43,9 +43,9 @@ func TestSwatch_ColorValue(t *testing.T) {
 }
 
 func TestSwatch_SetValueColor(t *testing.T) {
-	n := New("", colors.Color{}, Opt{})
+	n := rasm.Init(&Swatch{Color: colors.Color{}})
 	apply := button.New("Apply", button.Opt{OnClick: func() { n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) }})
-	session := coretest.New(column.New(column.Opt{}, apply, n), 240, 100)
+	session := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{apply, n}}), 240, 100)
 
 	defer session.Close()
 
@@ -63,9 +63,9 @@ func TestSwatch_SetValueColor(t *testing.T) {
 
 func TestSwatch_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	sw := New("", colors.Color{1, 1, 1, 1}, Opt{})
+	sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
-	require.True(t, sw.Alpha)
+	require.True(t, sw.AlphaEnabled())
 
 	w, h := rasm.Natural(sw, rd)
 	require.InDelta(t, 3*rasm.Unit(), w, 0)
@@ -105,7 +105,7 @@ func TestSwatch_Measure(t *testing.T) {
 
 func TestSwatch_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	sw := New("", colors.Color{1, 1, 1, 1}, Opt{})
+	sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 	r := coretest.Frame(rd, 96, 20)
 
 	sw.Color = [4]float32{1, 0, 0, 1}
@@ -132,7 +132,7 @@ func TestSwatch_Draw(t *testing.T) {
 func TestSwatch_Press(t *testing.T) {
 	t.Run("SwatchPressOpensTheColorPicker", func(t *testing.T) {
 		ctx, root := swatchRig(t)
-		sw := New("", colors.Color{1, 1, 1, 1}, Opt{})
+		sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 		root.Add(sw)
 		ctx.Layout()
 		require.Equal(t, 1, sw.Press(&input.Event{}))
@@ -147,13 +147,13 @@ func TestSwatch_Press(t *testing.T) {
 	})
 
 	t.Run("SwatchPressWithoutContext", func(t *testing.T) {
-		sw := New("", colors.Color{1, 1, 1, 1}, Opt{})
+		sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 		require.Equal(t, 1, sw.Press(&input.Event{}))
 	})
 
 	t.Run("SwatchUsesOwnPickerOpener", func(t *testing.T) {
 		ctx, root := swatchRig(t)
-		sw := New("", colors.Color{1, 1, 1, 1}, Opt{})
+		sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 		root.Add(sw)
 
 		called := false

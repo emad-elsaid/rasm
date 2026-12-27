@@ -115,7 +115,14 @@ func edgeAlignTolerance(rd *rasm.Renderer) float32 {
 
 // Screen tiles editor areas with shared, draggable edges.
 type Screen struct {
-	tiles map[*area.Area]*tile
+	Areas    []*area.Area
+	Axis     int
+	Factor   float32
+	Saved    string
+	OnArea   func(*area.Area, int, int)
+	OnWindow func(*area.Area)
+	OnChange func(string)
+	tiles    map[*area.Area]*tile
 	rasm.Base
 	rasm.AnimationProgress
 
@@ -125,8 +132,8 @@ type Screen struct {
 	nextArea   uint32
 
 	state       int
-	resizeOnly  bool
-	hostContent bool
+	EdgesOnly   bool
+	HostContent bool
 	geomSig     uint64
 	active      *area.Area
 	fadeAxis    int
@@ -140,55 +147,39 @@ type Screen struct {
 	menuSA1, menuSA2 *area.Area
 }
 
-// New assembles areas in visual order, with Factor setting the first area’s share.
-func New(o Opt, areas ...*area.Area) *Screen {
-	s := &Screen{}
-	rasm.InitBase(s)
+// Init binds the screen at its final address.
+func (s *Screen) Init() {
+	if s.Widget != nil {
+		return
+	}
 
-	s.dragTip = column.New(column.Opt{})
+	rasm.InitBase(s)
+	s.dragTip = rasm.Init(&column.Column{})
 	for range 2 {
 		text.New("", text.Opt{CaptionOf: &s.dragTip.Base})
 	}
 
-	o.Apply(s)
-
-	if o.ResizeOnly {
-		s.SetResizeOnly(true)
+	s.addAreas(s.Axis, s.Factor, s.Areas)
+	s.Areas = nil
+	if s.Saved != "" {
+		s.SetLayout(s.Saved)
 	}
-
-	if o.Transparent {
-		s.SetTransparent(true)
-	}
-
-	s.addAreas(o.Axis, o.Factor, areas)
-
-	if o.Saved != "" {
-		s.SetLayout(o.Saved)
-	}
-
-	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
-		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
-
-		rasm.On(s, rasm.Handlers{
-			Area: func(source rasm.Widget, index, kind int) {
-				region := eventArea(source, index)
-				if kind == AreaWindow && win != nil {
-					win(region)
-				}
-
-				if cb != nil {
-					cb(region, index, kind)
-				}
-			},
-			Change: func(rasm.Widget) {
-				if ch != nil {
-					ch(s.Layout())
-				}
-			},
-		})
-	}
-
-	return s
+	rasm.On(s, rasm.Handlers{
+		Area: func(source rasm.Widget, index, kind int) {
+			region := eventArea(source, index)
+			if kind == AreaWindow && s.OnWindow != nil {
+				s.OnWindow(region)
+			}
+			if s.OnArea != nil {
+				s.OnArea(region, index, kind)
+			}
+		},
+		Change: func(rasm.Widget) {
+			if s.OnChange != nil {
+				s.OnChange(s.Layout())
+			}
+		},
+	})
 }
 
 // Destroy releases the screen’s vertices and edges.
@@ -432,26 +423,26 @@ func (screen *Screen) Detached(child *rasm.Base) {
 func (screen *Screen) SetTransparent(on bool) {
 	screen.Stale()
 
-	screen.hostContent = on
+	screen.HostContent = on
 	screen.Invalidate()
 }
 
 // Transparent reports whether the host draws the screen contents.
 func (screen *Screen) Transparent() bool {
-	return screen.hostContent
+	return screen.HostContent
 }
 
 // SetResizeOnly restricts screen editing to dragging edges.
 func (screen *Screen) SetResizeOnly(on bool) {
 	screen.Stale()
 
-	screen.resizeOnly = on
+	screen.EdgesOnly = on
 	screen.changed()
 }
 
 // ResizeOnly reports whether only edge drags are enabled.
 func (screen *Screen) ResizeOnly() bool {
-	return screen.resizeOnly
+	return screen.EdgesOnly
 }
 
 // SetLayout restores a serialized layout and reports whether it parsed.
@@ -498,7 +489,7 @@ func (screen *Screen) Press(e *input.Event) int {
 
 	screen.op = opNone
 
-	if !screen.resizeOnly && screen.state == ScreenNormal {
+	if !screen.EdgesOnly && screen.state == ScreenNormal {
 		for _, region := range screen.areas {
 			az := region.ActionZoneAt(x, y)
 			if az != nil && az.Type == area.ZoneCorner {
@@ -650,7 +641,7 @@ func (screen *Screen) CursorAt(wxp, wyp int) int {
 // ContextItems returns the menu for the edge under the pointer.
 func (screen *Screen) ContextItems() []rasm.MenuItem {
 	ctx := screen.Ctx()
-	if ctx == nil || screen.resizeOnly || screen.state != ScreenNormal {
+	if ctx == nil || screen.EdgesOnly || screen.state != ScreenNormal {
 		return nil
 	}
 
@@ -716,7 +707,7 @@ func (screen *Screen) ContextItems() []rasm.MenuItem {
 func (screen *Screen) AreaMenu(index int, items []rasm.MenuItem, touch bool) []rasm.MenuItem {
 	region := rasm.As[*area.Area](screen.Child(index))
 
-	if region == nil || screen.resizeOnly {
+	if region == nil || screen.EdgesOnly {
 		return items
 	}
 
@@ -953,7 +944,7 @@ type tile struct {
 }
 
 func newArea(editor string) *area.Area {
-	return area.New(editor, nil, area.Opt{})
+	return rasm.Init(&area.Area{EditorName: editor})
 }
 
 // addAreas installs templates in visual order, splitting each successive area.
@@ -3538,7 +3529,7 @@ func (screen *Screen) modalBegin(op int) {
 		return
 	}
 
-	tool := screenmodal.New(modalHost{screen})
+	tool := rasm.Init(&screenmodal.ScreenModal{Host: modalHost{screen}})
 
 	screen.op = op
 
@@ -3604,7 +3595,7 @@ func (screen *Screen) areaTouchMenu(region *area.Area, wx, wy int) {
 		Title: "Area Options", Items: items,
 	}
 	if !ctx.Deliver(region, request) {
-		menu.OpenMenu(ctx, region, items, menu.Opt{Title: request.Title}, wx, wy)
+		menu.OpenMenu(ctx, region, &menu.Menu{Items: items, Title: request.Title}, wx, wy)
 	}
 }
 

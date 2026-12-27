@@ -53,13 +53,13 @@ func New(swatch Source) *ColorPicker {
 
 	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
-		p.Square = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Square})
-		p.HueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.HueStrip})
+		p.Square = rasm.Init(&hsvcontrol.HSVControl{Picker: p, Mode: hsvcontrol.Square})
+		p.HueStrip = rasm.Init(&hsvcontrol.HSVControl{Picker: p, Mode: hsvcontrol.HueStrip})
 		p.Add(p.Square)
 		p.Add(p.HueStrip)
 	} else {
-		p.Circle = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Circle})
-		p.ValueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.ValueStrip})
+		p.Circle = rasm.Init(&hsvcontrol.HSVControl{Picker: p, Mode: hsvcontrol.Circle})
+		p.ValueStrip = rasm.Init(&hsvcontrol.HSVControl{Picker: p, Mode: hsvcontrol.ValueStrip})
 		p.Add(p.Circle)
 		p.Add(p.ValueStrip)
 	}
@@ -124,14 +124,14 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	flex.Arrange(
 		rd,
 		content,
-		flex.Opt{Direction: flex.Column, Join: true, DefaultItem: flex.Item{Basis: &u}},
+		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
 		sliders...)
 
 	footer := rasm.R(content.Xmin, sliders[len(sliders)-1].LayoutRect.Ymax+0.2*u, content.W(), u)
 	flex.Arrange(
 		rd,
 		footer,
-		flex.Opt{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: &u}}},
+		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
 		&p.Hex.Base,
 		&p.Dropper.Base,
 	)
@@ -252,38 +252,37 @@ func (p *ColorPicker) hexChanged() {
 
 func (p *ColorPicker) sample() {
 	if ctx := p.Ctx(); ctx != nil {
-		ctx.BeginModal(eyedropper.New(p.setRGB))
+		ctx.BeginModal(rasm.Init(&eyedropper.Eyedropper{Pick: p.setRGB}))
 	}
 }
 
 func (p *ColorPicker) addFields() {
-	p.Tabs = enum.New("", []string{"RGB", "HSV", "HSL"}, "HSV", enum.Opt{})
+	p.Tabs = rasm.Init(&enum.Enum{Items: []string{"RGB", "HSV", "HSL"}, Initial: "HSV"})
 	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
 	p.Add(p.Tabs)
 
-	p.Tabs.OnChange = p.sync
+	p.Tabs.BeforeChange = p.sync
 
-	opt := slider.Opt{Step: new(0.01)}
 	for i := range p.Sliders {
-		s := slider.New("", 0, opt)
+		s := rasm.Init(&slider.Slider{})
 		p.Add(s)
 
-		s.OnChange = p.sliderChanged
+		s.BeforeChange = p.sliderChanged
 		p.Sliders[i] = s
 	}
 
-	p.AlphaSlider = slider.New("A", 0, opt)
+	p.AlphaSlider = rasm.Init(&slider.Slider{Label: "A"})
 	p.Add(p.AlphaSlider)
 
-	p.AlphaSlider.OnChange = func() {
+	p.AlphaSlider.BeforeChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)
 		p.apply()
 	}
 
-	p.Hex = textfield.New("Hex", "", textfield.Opt{})
+	p.Hex = rasm.Init(&textfield.TextField{Label: "Hex"})
 	p.Add(p.Hex)
 
-	p.Hex.OnChange = p.hexChanged
+	p.Hex.BeforeChange = p.hexChanged
 
 	p.Dropper = button.New(
 		"",
@@ -305,14 +304,14 @@ type Source interface {
 
 func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 	u, h := rd.LayoutUnit(), pickerAreaH(rd)
-	tabs := flex.Item{Basis: &u, Margin: flex.Insets{Top: 0.4 * u}}
+	tabs := flex.Item{Basis: u, Margin: flex.Insets{Top: 0.4 * u}}
 
 	if p.Square != nil {
-		hue := flex.Item{Basis: new(0.8 * u), Margin: flex.Insets{Top: 0.3 * u}}
+		hue := flex.Item{Basis: 0.8 * u, Margin: flex.Insets{Top: 0.3 * u}}
 		flex.Arrange(
 			rd,
 			r,
-			flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{{Basis: &h}, hue, tabs}},
+			flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{{Basis: h}, hue, tabs}},
 			&p.Square.Base,
 			&p.HueStrip.Base,
 			&p.Tabs.Base,
@@ -323,7 +322,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 
 	sw := 0.9 * u
 	wheel := flex.Item{
-		Basis:     &h,
+		Basis:     h,
 		MinWidth:  h,
 		MaxWidth:  h,
 		AlignSelf: flex.Center,
@@ -332,7 +331,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{wheel, tabs}},
+		flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{wheel, tabs}},
 		&p.Circle.Base,
 		&p.Tabs.Base,
 	)

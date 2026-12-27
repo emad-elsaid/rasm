@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestToast_Init(t *testing.T) {
 	t.Run("default lifetime starts on display", func(t *testing.T) {
-		w := New("Saved", Opt{})
+		w := rasm.Init(&Toast{Message: "Saved"})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -29,7 +30,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("restart and resize", func(t *testing.T) {
 		count := 0
-		w := New("Saved", Opt{Duration: time.Second, OnDismiss: func() { count++ }})
+		w := rasm.Init(&Toast{Message: "Saved", Duration: time.Second, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -53,7 +54,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("manual dismissal", func(t *testing.T) {
 		count := 0
-		w := New("Offline", Opt{Duration: -1, OnDismiss: func() { count++ }})
+		w := rasm.Init(&Toast{Message: "Offline", Duration: -1, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()

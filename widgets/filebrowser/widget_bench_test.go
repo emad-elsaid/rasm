@@ -17,7 +17,7 @@ func BenchmarkWidget(b *testing.B) {
 	b.Setenv("RASM_BOOKMARKS", "bookmarks.txt")
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(dir, Opt{})
+		w := rasm.Init(&Filebrowser{Directory: dir})
 		w.SetSearch("missing-asset")
 
 		return w

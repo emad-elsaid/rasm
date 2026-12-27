@@ -1,4 +1,4 @@
-# `split.New`
+# `split.Split`
 
 Places two children side by side. `Factor` sets the left child's share of
 the available width. Set `Resizable` to drag the gap between the panes.
@@ -13,14 +13,13 @@ For a resizable split, call `panes.Divider().SetTooltip(tooltip.Text("Drag to re
 
 | Attribute | Type | Description |
 |---|---|---|
-| `left`, `right` | `rasm.Widget` | The two children, in display order. |
-| `split.Opt.Factor` | `*float64` | Left pane’s share. Use `nil` for the default of `0.4`. |
-| `split.Opt.Resizable` | `bool` | Enables resizing when the gap has a positive width. |
-| `split.Opt.MinPaneUnits` | `float32` | Minimum pane width during a drag, in layout units. By default, dragging keeps one pixel of each pane visible. |
-| `split.Opt.Opt` | `Opt` | Shared component options. |
-| `split.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `split.Opt.Spacing` | `*int` | Gap in pixels. Defaults to half a layout unit for resizable panes and the theme gap otherwise. |
-| `split.Opt.Padding` | `int` | Inner padding in pixels. |
+| `Left`, `Right` | `rasm.Widget` | The two children, in display order. |
+| `InitialRatio` | `float32` | Left pane’s share. Zero selects 0.4. Use `split.CollapseLeft` to close the left pane. |
+| `Resizable` | `bool` | Enables resizing when the gap has a positive width. |
+| `MinPaneUnits` | `float32` | Minimum pane width during a drag, in layout units. By default, dragging keeps one pixel of each pane visible. |
+| `Align` | `bool` | Joins children into one aligned block. |
+| `Spacing` | `int` | Gap in pixels. Zero uses the default gap. Use `flex.NoGap` for no gap. |
+| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

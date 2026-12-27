@@ -21,9 +21,11 @@ const halfSweep = 3 * math.Pi / 4
 
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
+	OnChange func(float64)
+	Label    string
 	rasm.Base
 	rasm.ChangeHook
-	caption, valueCaption *text.Text
+	caption, valueCaption text.Text
 	Value, Defval         float64
 	Vmin, Vmax            float64
 	HasMin, HasMax        bool
@@ -35,44 +37,33 @@ type Dial struct {
 	dragging, snap        bool
 }
 
-// New clamps the initial value and uses it as the reset target.
-func New(title string, value float64, o Opt) *Dial {
-	w := &Dial{}
+// Init binds the dial at its final address.
+func (w *Dial) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-	w.SetLabel(title)
-
-	if span := o.Max - o.Min; !(span > 0 && span <= math.MaxFloat64) {
-		o.Min, o.Max = 0, 1
+	w.caption.InitCaption(&w.Base)
+	w.valueCaption.InitCaption(&w.Base)
+	if span := w.Vmax - w.Vmin; !(span > 0 && span <= math.MaxFloat64) {
+		w.Vmin, w.Vmax = 0, 1
 	}
-
-	w.SetMin(o.Min)
-	w.SetMax(o.Max)
-
-	w.snap = o.Step > 0 && o.Step <= o.Max-o.Min
+	w.HasMin, w.HasMax = true, true
+	w.snap = w.Step > 0 && w.Step <= w.Vmax-w.Vmin
 	if !w.snap {
-		o.Step = (o.Max - o.Min) / 100
+		w.Step = (w.Vmax - w.Vmin) / 100
 	}
-
-	w.SetStep(o.Step)
-	w.SetSuffix(o.Suffix)
-
-	if math.IsNaN(value) {
-		value = o.Min
+	if math.IsNaN(w.Value) {
+		w.Value = w.Vmin
 	}
-
-	w.SetValueSilent(value)
-
+	w.SetValueSilent(w.Value)
 	w.SetDefault(w.Value)
-
-	if cb := o.OnChange; cb != nil {
-		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.Value) }})
-	}
-
-	return w
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Value)
+		}
+	}})
 }
 
 // WidgetInfo exposes a keyboard-focusable numeric slider.
@@ -317,17 +308,19 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	w.caption.Plain(box, w.caption.Text, c.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.Plain(box, w.Label, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // LabelValue returns the control's label.
 func (w *Dial) LabelValue() string {
-	return w.caption.Text
+	return w.Label
 }
 
 // SetLabel sets the control's label.
 func (w *Dial) SetLabel(s string) {
-	w.caption.SetText(s)
+	w.Label = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {

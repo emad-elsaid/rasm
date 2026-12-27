@@ -9,10 +9,10 @@ in your app. The examples use `import _ "image/png"`.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `src` | `string` | Local image source path. |
+| `Source` | `string` | Local image source path. |
 | `FS` | `fs.FS` | Filesystem for this image. Nil reads from disk. |
 | `Fit` | `string` | Choose `fill`, `contain`, `cover`, `none`, or `scale-down`. The default is `contain`. |
-| `Frame` | `*int` | Hold frame `n` or pass `nil` to play animated sources. |
+| `ImageFrame` | `int` | Use zero for playback or the frame index plus one to hold a frame. |
 
 ## Examples
 

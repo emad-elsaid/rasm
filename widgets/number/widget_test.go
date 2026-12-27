@@ -35,7 +35,7 @@ func TestCalcFloatPrecision(t *testing.T) {
 
 func TestField_SetValueInitial(t *testing.T) {
 	t.Run("InitialValueKeepsFirstDefault", func(t *testing.T) {
-		w := New("", 0.5, Opt{})
+		w := rasm.Init(&Number{Value: 0.5})
 		require.InDelta(t, 0.5, w.Defval, 0)
 		w.SetValueInitial(2)
 		require.InDelta(t, 2.0, w.Value, 0)
@@ -49,7 +49,7 @@ func TestField_SetValueInitial(t *testing.T) {
 		require.InDelta(t, 0.5, w.Value, 0)
 	})
 	t.Run("IntegerValueRounds", func(t *testing.T) {
-		w := New("", 1.6, Opt{Integer: true})
+		w := rasm.Init(&Number{Value: 1.6, Integer: true})
 		require.InDelta(t, 2.0, w.Value, 0)
 		w.SetValueInitial(1.4)
 		require.InDelta(t, 1.0, w.Value, 0)
@@ -58,7 +58,7 @@ func TestField_SetValueInitial(t *testing.T) {
 
 func TestField_SetValue(t *testing.T) {
 	t.Run("CustomWidgetProperties", func(t *testing.T) {
-		w := New("", 0, Opt{})
+		w := rasm.Init(&Number{})
 		w.SetRange(-2, 4)
 		w.SetValue(8)
 		require.InDelta(t, 4.0, w.Value, 0)
@@ -67,16 +67,16 @@ func TestField_SetValue(t *testing.T) {
 		require.Equal(t, 99, w.Precision)
 	})
 	t.Run("NoChangeSetValueIsSilent", func(t *testing.T) {
-		w := New("", 0, Opt{})
+		w := rasm.Init(&Number{})
 
-		w.OnChange = func() { t.Error("unexpected change notification") }
+		w.BeforeChange = func() { t.Error("unexpected change notification") }
 		w.SetValueInitial(1)
 		w.SetValue(1)
 		w.SetValueSilent(2)
 		require.InDelta(t, 2.0, w.Value, 0)
 	})
 	t.Run("ChangedPayloadCarriesValue", func(t *testing.T) {
-		w := New("", 0, Opt{})
+		w := rasm.Init(&Number{})
 		s := coretest.New(w, 240, 40)
 
 		defer s.Close()
@@ -93,14 +93,14 @@ func TestField_SetValue(t *testing.T) {
 		require.InDelta(t, 3.5, got, 0)
 	})
 	t.Run("SetValueComparesTheClampedValue", func(t *testing.T) {
-		n := New("", 10, Opt{Max: new(10.0), Step: new(0.4)})
+		n := rasm.Init(&Number{Value: 10, Vmax: 10.0, HasMax: true, Step: 0.4})
 		s := coretest.New(n, 240, 40)
 
 		defer s.Close()
 
 		changes := 0
 
-		n.OnChange = func() { changes++ }
+		n.BeforeChange = func() { changes++ }
 
 		s.Click(230, 20, 0)
 
@@ -132,7 +132,7 @@ func TestField_SetValue(t *testing.T) {
 }
 
 func TestNumber_SetStep(t *testing.T) {
-	w := New("", 0, Opt{})
+	w := rasm.Init(&Number{})
 	w.SetRange(-4, 12)
 	w.SetStep(0.25)
 	w.SetPrecision(5)
@@ -154,13 +154,13 @@ func TestNumber_SetStep(t *testing.T) {
 func numberRig(t *testing.T) (*rasm.Context, *Number) {
 	t.Helper()
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
 	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
 
-	n := New("", 0, Opt{})
+	n := rasm.Init(&Number{})
 	root.Add(n)
 	ctx.Layout()
 
@@ -168,7 +168,7 @@ func numberRig(t *testing.T) (*rasm.Context, *Number) {
 }
 
 func TestField_Display(t *testing.T) {
-	num := New("", 0, Opt{})
+	num := rasm.Init(&Number{})
 
 	num.Value = 1.25
 	require.Equal(t, "1.250", num.Display())
@@ -180,13 +180,13 @@ func TestField_Display(t *testing.T) {
 	num.Suffix = " px"
 	require.Equal(t, "3 px", num.Display(), "integers keep the suffix")
 
-	unit := New("", 0, Opt{})
+	unit := rasm.Init(&Number{})
 
 	unit.Value = 1.25
 	unit.Suffix = " m"
 	require.Equal(t, "1.25 m", unit.Display(), "trailing zeros stripped")
 
-	deg := New("", 0, Opt{})
+	deg := rasm.Init(&Number{})
 
 	deg.Value = 90
 	deg.Suffix = "°"
@@ -195,7 +195,7 @@ func TestField_Display(t *testing.T) {
 
 func TestField_FromText(t *testing.T) {
 	t.Run("input units convert to the displayed unit", func(t *testing.T) {
-		w := New("Length", 0, Opt{Suffix: " m", Units: map[string]float64{"cm": 0.01, "mm": 0.001}})
+		w := rasm.Init(&Number{Label: "Length", Suffix: " m", Units: map[string]float64{"cm": 0.01, "mm": 0.001}})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -209,7 +209,7 @@ func TestField_FromText(t *testing.T) {
 		require.InDelta(t, 0.25, w.Value, 0)
 	})
 
-	n := New("", 0, Opt{})
+	n := rasm.Init(&Number{})
 
 	n.Suffix = " m"
 	require.True(t, n.FromText("2.5 m"), "the suffix comes off")
@@ -225,7 +225,7 @@ func TestField_FromText(t *testing.T) {
 	require.False(t, n.FromText("1/0"), "a division by zero is no number")
 	require.InDelta(t, before, n.Value, 0)
 
-	i := New("", 0, Opt{})
+	i := rasm.Init(&Number{})
 
 	i.Integer = true
 	require.True(t, i.FromText("7"))
@@ -233,14 +233,14 @@ func TestField_FromText(t *testing.T) {
 }
 
 func TestNumber_Snap(t *testing.T) {
-	integer := New("", 0, Opt{})
+	integer := rasm.Init(&Number{})
 
 	integer.Integer = true
 	integer.Vmin, integer.Vmax = -100, 100
 	require.InDelta(t, 20.0, integer.Snap(27, input.Ctrl), 1e-12)
 	require.InDelta(t, 0.0, integer.Snap(27, input.Ctrl|input.Shift), 1e-12)
 
-	float := New("", 0, Opt{})
+	float := rasm.Init(&Number{})
 
 	float.Vmin, float.Vmax = 0, 1
 	require.InDelta(t, 0.4, float.Snap(0.37, input.Ctrl), 1e-12)
@@ -249,12 +249,12 @@ func TestNumber_Snap(t *testing.T) {
 	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
 	require.InDelta(t, 1.04, float.Snap(1.04, input.Ctrl), 1e-12, "a limit never snaps")
 
-	wide := New("", 0, Opt{})
+	wide := rasm.Init(&Number{})
 
 	wide.Vmin, wide.Vmax = 0, 100
 	require.InDelta(t, 37.0, wide.Snap(37.4, input.Ctrl), 1e-12, "unbounded floats snap as 20 wide")
 
-	deg := New("", 0, Opt{})
+	deg := rasm.Init(&Number{})
 
 	deg.Vmin, deg.Vmax = 0, 360
 	deg.Suffix = "°"
@@ -266,7 +266,7 @@ func TestNumber_Snap(t *testing.T) {
 func TestField_Press(t *testing.T) {
 	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
 		ctx, n := numberRig(t)
-		other := New("", 0, Opt{})
+		other := rasm.Init(&Number{})
 		ctx.Root.Add(other)
 
 		ctx.WinH, ctx.Root.H = 120, 120
@@ -326,7 +326,7 @@ func TestField_Press(t *testing.T) {
 }
 
 func TestNumber_DragValue(t *testing.T) {
-	intNode := New("", 0, Opt{})
+	intNode := rasm.Init(&Number{})
 
 	intNode.Integer = true
 	intNode.Vmin, intNode.Vmax = 0, 10
@@ -335,7 +335,7 @@ func TestNumber_DragValue(t *testing.T) {
 	require.InDelta(t, 116.0, intNode.dragX0, 1e-12, "the start point moved past the limit")
 	require.InDelta(t, 9.0, intNode.dragValue(190, 0), 1e-12, "dragging back responds at once")
 
-	float := New("", 0, Opt{})
+	float := rasm.Init(&Number{})
 
 	float.Vmin, float.Vmax = 0, 1
 	float.Step = 0.01
@@ -362,17 +362,17 @@ func TestField_Key(t *testing.T) {
 
 func TestLinkFields(t *testing.T) {
 	t.Run("Relink on change", func(t *testing.T) {
-		a, b, c := New("", 10, Opt{}), New("", 20, Opt{}), New("", 30, Opt{})
+		a, b, c := rasm.Init(&Number{Value: 10}), rasm.Init(&Number{Value: 20}), rasm.Init(&Number{Value: 30})
 		fields := []*Field{&a.Field, &b.Field, &c.Field}
 		LinkFields(fields)
 
-		s := coretest.New(column.New(column.Opt{}, a, b, c), 300, 120)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}), 300, 120)
 
 		defer s.Close()
 
 		s.Frame()
 
-		b.OnChange = func() { LinkFields(fields) }
+		b.BeforeChange = func() { LinkFields(fields) }
 
 		s.Press(150, 10, input.Alt)
 		s.Motion(190, 10, input.Alt)
@@ -381,8 +381,8 @@ func TestLinkFields(t *testing.T) {
 	})
 
 	t.Run("Detach on scrub start", func(t *testing.T) {
-		root := column.New(column.Opt{})
-		a, b := New("", 10, Opt{}), New("", 20, Opt{})
+		root := rasm.Init(&column.Column{})
+		a, b := rasm.Init(&Number{Value: 10}), rasm.Init(&Number{Value: 20})
 		root.Add(a)
 		root.Add(b)
 		LinkFields([]*Field{&a.Field, &b.Field})
@@ -393,7 +393,7 @@ func TestLinkFields(t *testing.T) {
 
 		s.Frame()
 
-		b.onScrubStart = func() func() {
+		b.OnScrubStart = func() func() {
 			root.Remove(b)
 
 			return nil
@@ -408,10 +408,10 @@ func TestLinkFields(t *testing.T) {
 
 	for _, mode := range []string{"disabled", "hidden", "removed", "freed", "relinked", "foreign", "callback", "cancel", "during", "history"} {
 		t.Run(mode, func(t *testing.T) {
-			a, b := New("", 10, Opt{}), New("", 20, Opt{})
+			a, b := rasm.Init(&Number{Value: 10}), rasm.Init(&Number{Value: 20})
 			LinkFields([]*Field{&a.Field, &b.Field})
 
-			root := column.New(column.Opt{}, a, b)
+			root := rasm.Init(&column.Column{Content: []rasm.Widget{a, b}})
 			s := coretest.New(root, 300, 100)
 
 			defer s.Close()
@@ -442,7 +442,7 @@ func TestLinkFields(t *testing.T) {
 
 				other.Frame()
 			case "callback":
-				a.OnChange = func() { root.Remove(b) }
+				a.BeforeChange = func() { root.Remove(b) }
 			case "cancel":
 				mods = 0
 			}
@@ -502,11 +502,11 @@ func TestLinkFields(t *testing.T) {
 
 func TestNumber_Drag(t *testing.T) {
 	t.Run("EditBeyond32Fields", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 
 		fields := make([]*Number, 33)
 		for i := range fields {
-			fields[i] = New("", 10, Opt{})
+			fields[i] = rasm.Init(&Number{Value: 10})
 			fields[i].SetRange(0, 100)
 			root.Add(fields[i])
 		}
@@ -536,7 +536,7 @@ func TestNumber_Drag(t *testing.T) {
 
 	t.Run("AltDragLinkedFields", func(t *testing.T) {
 		_, n := numberRig(t)
-		peer := New("", 0, Opt{})
+		peer := rasm.Init(&Number{})
 		n.Parent.Add(peer)
 		LinkFields([]*Field{&n.Field, &peer.Field})
 		n.SetValue(3)
@@ -554,8 +554,8 @@ func TestNumber_Drag(t *testing.T) {
 	t.Run("MultiDragStopsWhenCallbackRemovesField", func(t *testing.T) {
 		for _, action := range []string{"drag", "cancel"} {
 			t.Run(action, func(t *testing.T) {
-				root := column.New(column.Opt{})
-				owner, other := New("", 0, Opt{}), New("", 0, Opt{})
+				root := rasm.Init(&column.Column{})
+				owner, other := rasm.Init(&Number{}), rasm.Init(&Number{})
 				root.Add(owner)
 				root.Add(other)
 
@@ -567,7 +567,7 @@ func TestNumber_Drag(t *testing.T) {
 				owner.dragMode = 3
 				owner.Value, other.Value = 5, 9
 				owner.multi = []dragField{{owner, 1}, {other, 2}}
-				owner.OnChange = func() { root.Remove(other) }
+				owner.BeforeChange = func() { root.Remove(other) }
 
 				if action == "cancel" {
 					owner.Cancel()
@@ -582,16 +582,16 @@ func TestNumber_Drag(t *testing.T) {
 	})
 
 	t.Run("NumberMultiDragCollectsAndEdits", func(t *testing.T) {
-		a := New("", 0, Opt{})
+		a := rasm.Init(&Number{})
 
-		b := New("", 0, Opt{})
+		b := rasm.Init(&Number{})
 		for _, n := range []*Number{a, b} {
 			n.Vmin, n.Vmax = 0, 100
 		}
 
 		a.Value, b.Value = 10, 20
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 
 		a.Label = "A"
 		b.Label = "B"
@@ -637,7 +637,7 @@ func TestNumber_Drag(t *testing.T) {
 
 func TestNumber_Cancel(t *testing.T) {
 	_, n := numberRig(t)
-	linked := New("", 0, Opt{})
+	linked := rasm.Init(&Number{})
 
 	n.Parent.Add(linked)
 	LinkFields([]*Field{&n.Field, &linked.Field})
@@ -652,7 +652,7 @@ func TestNumber_Cancel(t *testing.T) {
 	require.Equal(t, -1, n.dragMode)
 
 	// a multi-drag restores every collected field and drops the selection
-	other := New("", 0, Opt{})
+	other := rasm.Init(&Number{})
 
 	other.Selected = true
 	other.SetValue(9)
@@ -683,8 +683,8 @@ func TestNumber_Cancel(t *testing.T) {
 }
 
 func TestNumber_MultiDrag(t *testing.T) {
-	root := column.New(column.Opt{})
-	owner, other := New("", 0, Opt{}), New("", 0, Opt{})
+	root := rasm.Init(&column.Column{})
+	owner, other := rasm.Init(&Number{}), rasm.Init(&Number{})
 	root.Add(owner)
 	root.Add(other)
 
@@ -710,7 +710,7 @@ func TestNumber_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 140, 40)
 
-	num := New("", 0, Opt{})
+	num := rasm.Init(&Number{})
 
 	num.Value = 3.5
 	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
@@ -719,9 +719,17 @@ func TestNumber_Draw(t *testing.T) {
 		"the number field's inner color")
 }
 
-func TestNew(t *testing.T) {
+func TestNumber_Init(t *testing.T) {
 	t.Run("IntegerOption", func(t *testing.T) {
-		n := New("Count", 5, Opt{Integer: true, Min: new(0.0), Max: new(100.0)})
+		n := rasm.Init(&Number{
+			Label:   "Count",
+			Value:   5,
+			Integer: true,
+			Vmin:    0.0,
+			HasMin:  true,
+			Vmax:    100.0,
+			HasMax:  true,
+		})
 		require.Equal(t, "Count", n.Label)
 		require.InDelta(t, 5, n.Defval, 1e-9)
 		require.True(t, n.HasMin)
@@ -736,12 +744,12 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, n.Precision)
 
 		// explicit options still win
-		n = New("Count", 2, Opt{Integer: true, Precision: new(2), Step: new(0.5)})
+		n = rasm.Init(&Number{Label: "Count", Value: 2, Integer: true, Precision: 2, Step: 0.5})
 		require.InDelta(t, 0.5, n.Step, 1e-9)
 		require.Equal(t, 2, n.Precision)
 		require.True(t, n.Integer)
 
-		n = New("Amount", 0.4, Opt{})
+		n = rasm.Init(&Number{Label: "Amount", Value: 0.4})
 		require.False(t, n.Integer)
 		require.False(t, n.HasMin)
 		require.False(t, n.HasMax)
@@ -749,12 +757,12 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 3, n.Precision)
 	})
 	t.Run("NumberModes", func(t *testing.T) {
-		integer := New("Count", 4, Opt{Integer: true})
+		integer := rasm.Init(&Number{Label: "Count", Value: 4, Integer: true})
 		require.True(t, integer.Integer)
 		require.InDelta(t, 4.0, integer.Value, 0)
 		require.InDelta(t, 1.0, integer.Step, 0)
 
-		decimal := New("Amount", 0.4, Opt{})
+		decimal := rasm.Init(&Number{Label: "Amount", Value: 0.4})
 		require.False(t, decimal.Integer)
 		require.InDelta(t, 0.4, decimal.Value, 0)
 		require.InDelta(t, 0.1, decimal.Step, 0)

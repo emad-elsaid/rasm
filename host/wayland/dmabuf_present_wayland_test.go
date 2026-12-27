@@ -49,7 +49,7 @@ func newZCSceneWithProbe(t testing.TB, w, h int, reject func(uint64) bool) *zcSc
 	t.Setenv(selection.RendererEnv, "vulkan")
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	s := &zcScene{root: root}
 
 	for range 3 {
@@ -418,7 +418,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			liveHost(t)
 			t.Setenv(selection.RendererEnv, "software")
 
-			win, err := NewWindow("sw", rasm.NewContext(column.New(column.Opt{})), 64, 64)
+			win, err := NewWindow("sw", rasm.NewContext(rasm.Init(&column.Column{})), 64, 64)
 			require.NoError(t, err)
 
 			defer win.Free()

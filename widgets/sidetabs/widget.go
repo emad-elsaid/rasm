@@ -21,6 +21,7 @@ import (
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
+	Tabs []SideTab
 	rasm.Base
 	tabs.Strip
 	Scroll      int
@@ -38,13 +39,16 @@ type SideTab struct {
 	Group bool
 }
 
-// New is the properties editor's icon tab strip on the left.
-func New(pages []SideTab, o Opt) *Sidetabs {
-	w := &Sidetabs{}
+// Init binds the sidetabs at its final address.
+func (w *Sidetabs) Init() {
+	if w.Widget != nil {
+		return
+	}
 
 	rasm.InitBase(w)
-	w.InitFor(&w.Base, func(i int) { sideReveal(w, i) })
-	o.Apply(w)
+	pages := w.Tabs
+	w.Tabs = nil
+	w.Strip.Bind(&w.Base, func(i int) { sideReveal(w, i) })
 
 	items := make([]string, len(pages))
 	marks := make([]icons.Icon, len(pages))
@@ -69,7 +73,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		if rasm.BaseOf(p.Page) != nil {
 			w.Add(p.Page)
 		} else {
-			w.Add(column.New(column.Opt{}))
+			w.Add(rasm.Init(&column.Column{}))
 		}
 	}
 
@@ -87,9 +91,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		w.buttons = append(w.buttons, &b.Base)
 	}
 
-	w.Configure(o.Current, o.OnChange)
-
-	return w
+	w.Configure()
 }
 
 // SetScroll sets the vertical strip offset in pixels.
@@ -415,20 +417,20 @@ func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 	}
 }
 
-func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
+func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layout {
 	size, gap := 1.4*rd.LayoutUnit(), rd.LayoutUnit()/2
 
 	for i := range n.buttonItems {
-		n.buttonItems[i] = flex.Item{Basis: &size}
+		n.buttonItems[i] = flex.Item{Basis: size}
 		if sideGroupStart(n, i) {
 			n.buttonItems[i].Margin.Top = gap
 		}
 	}
 
-	return flex.Opt{
+	return flex.Layout{
 		Direction: flex.Column,
-		Gap:       new(0),
-		Padding:   flex.Insets{Top: gap, Bottom: gap},
+		Spacing:   flex.NoGap,
+		Insets:    flex.Insets{Top: gap, Bottom: gap},
 		Items:     n.buttonItems,
 	}
 }

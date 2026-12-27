@@ -25,10 +25,15 @@ type Point struct {
 
 // ZoomView clips a child and keeps annotations in its local coordinate system.
 type ZoomView struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
-	opt                Opt
-	zoom               float64
+
+	Content            rasm.Widget
+	Rulers             bool
+	GuidesX, GuidesY   []float64
+	OnMeasure          func(from, to Point, distance float64)
+	OnSelect           func(Selection)
+	Scale              float64
 	offset             Point
 	viewport           rasm.Rect
 	mode               tool
@@ -38,26 +43,24 @@ type ZoomView struct {
 	measurement        Selection
 }
 
-// New places the child's natural bounds at the origin, initially at 1:1 unless Zoom is positive.
-func New(child rasm.Widget, o Opt) *ZoomView {
-	o.GuidesX = slices.Clone(o.GuidesX)
-	o.GuidesY = slices.Clone(o.GuidesY)
-
-	v := &ZoomView{opt: o, zoom: 1}
-	rasm.InitBase(v)
-	o.Apply(v)
-
-	if o.Zoom > 0 {
-		v.zoom = min(16, max(0.1, o.Zoom))
+// Init binds the zoomview at its final address.
+func (w *ZoomView) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if child != nil {
-		v.Add(child)
+	rasm.InitBase(w)
+	w.GuidesX = slices.Clone(w.GuidesX)
+	w.GuidesY = slices.Clone(w.GuidesY)
+	if w.Scale > 0 {
+		w.Scale = min(16, max(0.1, w.Scale))
+	} else {
+		w.Scale = 1
 	}
-
-	v.caption = text.New("", text.Opt{CaptionOf: &v.Base})
-
-	return v
+	if w.Content != nil {
+		w.Add(w.Content)
+	}
+	w.caption.InitCaption(&w.Base)
 }
 
 // WidgetInfo enables middle-button navigation over interactive descendants.
@@ -80,7 +83,7 @@ func (v *ZoomView) Arrange(rd *rasm.Renderer) {
 	v.caption.Fit(rd)
 
 	v.viewport = v.LayoutRect
-	if v.opt.Rulers {
+	if v.Rulers {
 		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
 		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
 	}
@@ -95,8 +98,8 @@ func (v *ZoomView) Arrange(rd *rasm.Renderer) {
 
 	prev := rd.ViewScale
 
-	rd.ViewScale = rd.Scale() * float32(v.zoom)
-	rasm.Arrange(child, x, y, max(1, w*float32(v.zoom)), max(1, h*float32(v.zoom)), rd)
+	rd.ViewScale = rd.Scale() * float32(v.Scale)
+	rasm.Arrange(child, x, y, max(1, w*float32(v.Scale)), max(1, h*float32(v.Scale)), rd)
 
 	rd.ViewScale = prev
 }
@@ -118,21 +121,21 @@ func (v *ZoomView) Hit(x, y int) *rasm.Base {
 
 // Zoom returns the current magnification.
 func (v *ZoomView) Zoom() float64 {
-	return v.zoom
+	return v.Scale
 }
 
 // World maps window pixels to unzoomed content coordinates.
 func (v *ZoomView) World(x, y int) Point {
 	return Point{
-		(float64(x) - float64(v.viewport.Xmin) - v.offset.X) / v.zoom,
-		(float64(y) - float64(v.viewport.Ymin) - v.offset.Y) / v.zoom,
+		(float64(x) - float64(v.viewport.Xmin) - v.offset.X) / v.Scale,
+		(float64(y) - float64(v.viewport.Ymin) - v.offset.Y) / v.Scale,
 	}
 }
 
 // Window rounds a content position to the nearest window pixel.
 func (v *ZoomView) Window(p Point) (px, py int) {
-	x := float64(v.viewport.Xmin) + v.offset.X + p.X*v.zoom
-	y := float64(v.viewport.Ymin) + v.offset.Y + p.Y*v.zoom
+	x := float64(v.viewport.Xmin) + v.offset.X + p.X*v.Scale
+	y := float64(v.viewport.Ymin) + v.offset.Y + p.Y*v.Scale
 
 	return int(math.Round(x)), int(math.Round(y))
 }
@@ -144,7 +147,7 @@ func (v *ZoomView) SetView(dx, dy, zoom float64) {
 	}
 
 	v.offset = Point{dx, dy}
-	v.zoom = min(16, max(0.1, zoom))
+	v.Scale = min(16, max(0.1, zoom))
 	v.Relayout()
 	v.Invalidate()
 }
@@ -154,7 +157,7 @@ func (v *ZoomView) Wheel(e *input.Event) int {
 	if e.Mods&input.FromTouch != 0 {
 		if v.mode == idle {
 			notch := float32(2 * v.Ctx().Unit())
-			v.SetView(v.offset.X-float64(e.WheelX*notch), v.offset.Y+float64(e.WheelY*notch), v.zoom)
+			v.SetView(v.offset.X-float64(e.WheelX*notch), v.offset.Y+float64(e.WheelY*notch), v.Scale)
 		}
 
 		return 1
@@ -191,7 +194,7 @@ func (v *ZoomView) DrawTree(rd *rasm.Renderer) {
 	rd.Fill(float32(v.X), float32(v.Y), float32(v.W), float32(v.H), rd.Theme.NodeBody)
 
 	r := v.content()
-	if v.opt.Rulers {
+	if v.Rulers {
 		v.ruler(rd, r, true)
 		v.ruler(rd, r, false)
 	}
@@ -202,7 +205,7 @@ func (v *ZoomView) DrawTree(rd *rasm.Renderer) {
 
 		prev := rd.ViewScale
 
-		rd.ViewScale = rd.Scale() * float32(v.zoom)
+		rd.ViewScale = rd.Scale() * float32(v.Scale)
 		if child := v.contentChild(); child != nil {
 			rasm.DrawTree(child, rd)
 		}
@@ -226,8 +229,8 @@ func (v *ZoomView) Clear() {
 
 	v.selected = nil
 	v.measurement = nil
-	v.opt.GuidesX = nil
-	v.opt.GuidesY = nil
+	v.GuidesX = nil
+	v.GuidesY = nil
 	v.Invalidate()
 }
 
@@ -275,7 +278,7 @@ func (v *ZoomView) Drag(e *input.Event) int {
 	}
 
 	if v.mode == pan {
-		v.SetView(v.before.X+float64(e.Dx), v.before.Y+float64(e.Dy), v.zoom)
+		v.SetView(v.before.X+float64(e.Dx), v.before.Y+float64(e.Dy), v.Scale)
 
 		return 1
 	}
@@ -315,7 +318,7 @@ func (v *ZoomView) Release(e *input.Event) int {
 	case idle, pan:
 	case measure:
 		v.measurement = Selection{a, b}
-		if f := v.opt.OnMeasure; f != nil {
+		if f := v.OnMeasure; f != nil {
 			f(a, b, math.Hypot(b.X-a.X, b.Y-a.Y))
 		}
 	case box, lasso:
@@ -328,15 +331,15 @@ func (v *ZoomView) Release(e *input.Event) int {
 			v.selected = nil
 		}
 
-		if f := v.opt.OnSelect; f != nil {
+		if f := v.OnSelect; f != nil {
 			f(v.Selection())
 		}
 	case vertical, horizontal:
 		if image.Pt(e.X, e.Y).In(v.content()) {
 			if mode == vertical {
-				v.opt.GuidesX = append(v.opt.GuidesX, b.X)
+				v.GuidesX = append(v.GuidesX, b.X)
 			} else {
-				v.opt.GuidesY = append(v.opt.GuidesY, b.Y)
+				v.GuidesY = append(v.GuidesY, b.Y)
 			}
 		}
 	}
@@ -347,7 +350,7 @@ func (v *ZoomView) Release(e *input.Event) int {
 // Cancel discards a preview and restores the origin after an interrupted pan.
 func (v *ZoomView) Cancel() {
 	if v.mode == pan {
-		v.SetView(v.before.X, v.before.Y, v.zoom)
+		v.SetView(v.before.X, v.before.Y, v.Scale)
 	}
 
 	v.mode = idle
@@ -361,8 +364,8 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 	}
 
 	p := v.World(e.X, e.Y)
-	z := min(16, max(0.1, v.zoom*factor))
-	v.SetView(v.offset.X+p.X*(v.zoom-z), v.offset.Y+p.Y*(v.zoom-z), z)
+	z := min(16, max(0.1, v.Scale*factor))
+	v.SetView(v.offset.X+p.X*(v.Scale-z), v.offset.Y+p.Y*(v.Scale-z), z)
 
 	return 1
 }
@@ -387,13 +390,13 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 		offset, length = v.offset.X, r.Dx()
 	}
 
-	step := math.Exp2(math.Ceil(math.Log2(float64(3*rd.Unit()) / v.zoom)))
-	first := math.Ceil(-offset / (step * v.zoom))
-	count := int(float64(length)/(step*v.zoom)) + 1
+	step := math.Exp2(math.Ceil(math.Log2(float64(3*rd.Unit()) / v.Scale)))
+	first := math.Ceil(-offset / (step * v.Scale))
+	count := int(float64(length)/(step*v.Scale)) + 1
 
 	for i := range count {
 		value := (first + float64(i)) * step
-		pos := int(math.Round(offset + value*v.zoom))
+		pos := int(math.Round(offset + value*v.Scale))
 		label := strconv.FormatFloat(value, 'f', 0, 64)
 
 		if across {
@@ -423,11 +426,11 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 }
 
 func (v *ZoomView) overlay(rd *rasm.Renderer, r image.Rectangle) {
-	for _, x := range v.opt.GuidesX {
+	for _, x := range v.GuidesX {
 		v.guide(rd, r, Point{X: x}, true)
 	}
 
-	for _, y := range v.opt.GuidesY {
+	for _, y := range v.GuidesY {
 		v.guide(rd, r, Point{Y: y}, false)
 	}
 
@@ -537,7 +540,7 @@ func (s Selection) Contains(p Point) bool {
 }
 
 func (v *ZoomView) snap(p Point) Point {
-	return Point{nearest(p.X, v.opt.GuidesX, 6/v.zoom), nearest(p.Y, v.opt.GuidesY, 6/v.zoom)}
+	return Point{nearest(p.X, v.GuidesX, 6/v.Scale), nearest(p.Y, v.GuidesY, 6/v.Scale)}
 }
 
 func nearest(x float64, guides []float64, tolerance float64) float64 {

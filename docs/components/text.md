@@ -1,6 +1,6 @@
 # Text
 
-Use `text.New` to display static text without padding. To add space around the text, set `Padding` on the parent [column](/components/column).
+Use `text.Text` to display static text without padding. To add space around the text, set `Padding` on the parent [column](/components/column).
 For editable text, use a [text field](/components/text-field) or [text area](/components/text-area).
 
 You can also [initialize a `text.Text` literal](/guide/plugins#initialize-widget-literals) in place.
@@ -13,16 +13,15 @@ Use `SetIcon`, `SetTextAlign`, `SetTextColorF`, and `SetBold` to update its appe
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `text` | `string` | Text to display. |
-| `opt` | `text.Opt` | Text and shared widget settings. |
+| `Text` | `string` | Text to display. |
 | `Wrap` | `bool` | Break long lines to fit the available width. |
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, `rasm.AlignRight`, `rasm.AlignStart`, or `rasm.AlignEnd`. |
-| `Color` | `*colors.Color` | Optional text color. |
+| `ColorText` | `[4]uint8` | Text color in RGBA bytes. Set `HasColorText` to use it. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
-| `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
+| `Events`, `ViewEvents` | `bool` | forward input or report scroll changes. |
 
 ## Examples
 

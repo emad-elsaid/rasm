@@ -24,15 +24,15 @@ import (
 func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 	t.Helper()
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 460
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
-	controls := row.New(row.Opt{})
+	controls := rasm.Init(&row.Row{})
 
-	sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 
 	sw.Color = [4]float32{1, 0, 0, 1}
 	controls.Add(sw)
@@ -72,7 +72,7 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 
 func TestNew(t *testing.T) {
 	t.Run("PickerConstructionAndParts", func(t *testing.T) {
-		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 
 		sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
 
@@ -136,7 +136,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestColorPicker_SetRGB(t *testing.T) {
-	sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
 	p := colorpicker.New(sw)
 	p.Tabs.Reset()
 	require.Equal(t, "R", p.Sliders[0].Label)
@@ -148,9 +148,9 @@ func TestColorPicker_Arrange(t *testing.T) {
 
 	rd.ViewScale = 1.25
 
-	sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 	p := colorpicker.New(sw)
-	require.True(t, sw.Alpha)
+	require.True(t, sw.AlphaEnabled())
 
 	w, h := rasm.Natural(p, rd)
 	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
@@ -163,7 +163,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	alphaH := h
 
 	// without alpha the picker loses one row and hides the slider
-	noAlpha := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+	noAlpha := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 	noAlpha.SetAlpha(false)
 
 	plain := colorpicker.New(noAlpha)
@@ -173,7 +173,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	require.InDelta(t, rd.LayoutUnit(), alphaH-h2, 0.0001)
 
 	// Square mode replaces the wheel and value strip.
-	square := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+	square := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 	square.SetSquare(true)
 
 	sp := colorpicker.New(square)
@@ -185,7 +185,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 
 func TestColorPicker_SetHSV(t *testing.T) {
 	t.Run("PickerSetColorMapping", func(t *testing.T) {
-		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 
 		sw.Color = [4]float32{1, 0, 0, 1}
 
@@ -208,7 +208,7 @@ func TestColorPicker_SetHSV(t *testing.T) {
 		p.SetHSV(0.42, 0.8, 1)
 
 		p.Hex.Text = "#808080"
-		p.Hex.OnChange()
+		p.Hex.BeforeChange()
 		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
 		require.InDelta(t, 0, p.HSV()[1], 1e-5)
 
@@ -216,14 +216,14 @@ func TestColorPicker_SetHSV(t *testing.T) {
 		p.SetHSV(0.42, 0.7, 1)
 
 		p.Hex.Text = "#000000"
-		p.Hex.OnChange()
+		p.Hex.BeforeChange()
 		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
 		require.InDelta(t, 0.7, p.HSV()[1], 1e-5)
 		require.InDelta(t, 0, p.HSV()[2], 1e-5)
 
 		// alpha follows the alpha slider
 		p.Hex.Text = "#3366CC"
-		p.Hex.OnChange()
+		p.Hex.BeforeChange()
 
 		rgb := swatchRGB(sw)
 
@@ -267,7 +267,7 @@ func TestColorPicker_SetHSV(t *testing.T) {
 
 func TestColorPicker_HexChanged(t *testing.T) {
 	t.Run("PickerHexField", func(t *testing.T) {
-		sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 
 		sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
 
@@ -277,14 +277,14 @@ func TestColorPicker_HexChanged(t *testing.T) {
 
 		// a valid hex sets the color; the alpha stays the picker's
 		p.Hex.Text = "#00ff00"
-		p.Hex.OnChange()
+		p.Hex.BeforeChange()
 		require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
 		require.InDelta(t, 0.6, sw.Color[3], 1e-6)
 		require.InDelta(t, 1.0/3, p.HSV()[0], 1e-5)
 
 		// an invalid one snaps the text back to the current color
 		p.Hex.Text = "#nope"
-		p.Hex.OnChange()
+		p.Hex.BeforeChange()
 		require.Equal(t, "#00FF00", p.Hex.Text)
 		require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
 

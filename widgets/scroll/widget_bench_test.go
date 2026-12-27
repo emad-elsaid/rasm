@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(text.New("Scene", text.Opt{}), Opt{})
+		return rasm.Init(&Scroll{Content: text.New("Scene", text.Opt{})})
 	})
 }

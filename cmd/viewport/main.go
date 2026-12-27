@@ -63,9 +63,14 @@ func main() {
 func newDemo() (*app.Window, *demo) {
 	v := &demo{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
 
-	v.view = viewport.New(viewport.Opt{
-		Render: v.render, Close: v.close, Fallback: v.fail,
-		OnFrame: v.frame, OnPress: v.press, OnMove: v.move, OnWheel: v.wheel,
+	v.view = rasm.Init(&viewport.Viewport{
+		Render:   v.render,
+		Close:    v.close,
+		Fallback: v.fail,
+		OnFrame:  v.frame,
+		OnPress:  v.press,
+		OnMove:   v.move,
+		OnWheel:  v.wheel,
 	})
 
 	v.play = button.New("Pause", button.Opt{OnClick: func() {
@@ -80,9 +85,14 @@ func newDemo() (*app.Window, *demo) {
 	}})
 	hint := text.New("Suzanne   /   Drag to orbit", text.Opt{})
 
-	bar := row.New(row.Opt{Items: []flex.Item{flex.Portion(5)}}, hint, v.play, reset)
+	bar := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(5)}, Content: []rasm.Widget{hint, v.play, reset}})
 
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}, bar, v.view)
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 6,
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Content: []rasm.Widget{bar, v.view},
+	})
 	a := app.New().NewWindowWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, root)
 	a.Ctx.OnFree(v.view.Destroy)
 

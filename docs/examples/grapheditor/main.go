@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/grapheditor"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -20,7 +21,7 @@ func main() {
 
 	// #region grapheditor
 	readout := text.New("Drag a square key or a round tangent", text.Opt{Muted: true})
-	graph := grapheditor.New(grapheditor.Opt{
+	graph := rasm.Init(&grapheditor.GraphEditor{
 		Snap: grapheditor.Point{Time: 1, Value: 0.05},
 		OnChange: func(i int, k grapheditor.Keyframe) {
 			readout.SetText(
@@ -47,7 +48,7 @@ func main() {
 
 func path() {
 	// #region grapheditor-alternate
-	path := grapheditor.New(grapheditor.Opt{Path: true})
+	path := rasm.Init(&grapheditor.GraphEditor{Path: true})
 	path.SetView(grapheditor.Point{}, grapheditor.Point{Time: 10, Value: 4})
 	path.SetKeys([]grapheditor.Keyframe{
 		{Time: 1, Value: 1, Out: grapheditor.Point{Time: 3, Value: 2}},

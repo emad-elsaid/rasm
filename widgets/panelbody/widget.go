@@ -10,16 +10,20 @@ import (
 
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
+	Content []rasm.Widget
 	rasm.Base
 	layout flex.Layout
 }
 
-// New surrounds ordinary rows with margins and leaves nested panels flush.
-func New(children ...rasm.Widget) *PanelBody {
-	body := &PanelBody{}
-	body.layout.InitFor(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
+// Init binds the panelbody at its final address.
+func (w *PanelBody) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return body
+	w.layout = flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
+	w.layout.Bind(w, w.Content)
+	w.Content = nil
 }
 
 // Measure returns the preferred size of the controls.

@@ -26,18 +26,20 @@ type Curve struct {
 	data curveData
 }
 
-// New creates an identity mapping with one visible channel.
-func New() *Curve {
-	w := &Curve{data: curveData{nchannels: 1, selected: -1, drag: -1}}
-	rasm.InitBase(w)
+// Init binds the curve at its final address.
+func (w *Curve) Init() {
+	if w.Widget != nil {
+		return
+	}
 
+	rasm.InitBase(w)
+	w.data = curveData{nchannels: 1, selected: -1, drag: -1}
 	for c := range 4 {
 		w.data.pts[c] = [][2]float32{{0, 0}, {1, 1}}
 	}
-
-	w.HeightUnits = 8
-
-	return w
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 8
+	}
 }
 
 // WidgetInfo marks the curve as an interactive group with drag support.

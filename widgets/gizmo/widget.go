@@ -14,12 +14,13 @@ import (
 
 // Gizmo edits a transform relative to the center of its allocated rectangle.
 type Gizmo struct {
+	OnChange func(Transform)
 	rasm.Base
-	value, initial Transform
-	axes           [3]complex128
-	size           [3]float64
-	mode           Mode
-	snap           float64
+	Value, initial Transform
+	Axes           [3]complex128
+	Size           [3]float64
+	Mode           Mode
+	Snap           float64
 	active, hot    handle
 	start, pivot   complex128
 	last, angle    float64
@@ -30,27 +31,28 @@ type handle struct {
 	side [3]float64
 }
 
-// New creates a planar control unless the projection includes a Z axis.
-func New(value Transform, o Opt) *Gizmo {
-	g := &Gizmo{mode: o.Mode, size: o.Size, snap: o.Snap}
-	rasm.InitBase(g)
+// Init binds the gizmo at its final address.
+func (w *Gizmo) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	g.HeightUnits = 10
-	o.Apply(g)
-	g.SetAxes(o.Axes)
-	g.SetTransform(value)
-
-	for i, length := range g.size {
+	rasm.InitBase(w)
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 10
+	}
+	w.SetAxes(w.Axes)
+	w.SetTransform(w.Value)
+	for i, length := range w.Size {
 		if length <= 0 {
-			g.size[i] = 80
+			w.Size[i] = 80
 		}
 	}
-
-	if o.OnChange != nil {
-		rasm.On(g, rasm.Handlers{Change: func(rasm.Widget) { o.OnChange(g.value) }})
-	}
-
-	return g
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Value)
+		}
+	}})
 }
 
 // WidgetInfo requests captured pointer motion outside the handles.
@@ -72,7 +74,7 @@ func (g *Gizmo) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Transform returns the current model including any live drag.
 func (g *Gizmo) Transform() Transform {
-	return g.value
+	return g.Value
 }
 
 // SetTransform synchronizes the model silently, treating nonpositive scales as one.
@@ -83,13 +85,13 @@ func (g *Gizmo) SetTransform(v Transform) {
 		}
 	}
 
-	g.value = v
+	g.Value = v
 	g.Invalidate()
 }
 
 // SetMode switches tools and ends any current gesture at its latest value.
 func (g *Gizmo) SetMode(m Mode, snap float64) {
-	g.mode, g.snap = m, snap
+	g.Mode, g.Snap = m, snap
 	g.active, g.hot = handle{}, handle{}
 	g.Invalidate()
 }
@@ -100,7 +102,7 @@ func (g *Gizmo) SetAxes(axes [3]complex128) {
 		axes = [3]complex128{1, -1i}
 	}
 
-	g.axes = axes
+	g.Axes = axes
 	g.active, g.hot = handle{}, handle{}
 	g.Invalidate()
 }
@@ -139,8 +141,8 @@ func (g *Gizmo) Press(e *input.Event) int {
 		return 0
 	}
 
-	g.initial, g.pivot = g.value, g.center()
-	if g.mode == Rotate {
+	g.initial, g.pivot = g.Value, g.center()
+	if g.Mode == Rotate {
 		g.last, g.angle = g.phase(g.start-g.pivot), 0
 	}
 
@@ -158,7 +160,7 @@ func (g *Gizmo) Drag(e *input.Event) int {
 	p := point(e.X, e.Y)
 	d := p - g.start
 	v := g.initial
-	step := g.snap
+	step := g.Snap
 
 	if e.Shift() {
 		step = 0
@@ -166,7 +168,7 @@ func (g *Gizmo) Drag(e *input.Event) int {
 
 	i := g.active.axis - 1
 
-	switch g.mode {
+	switch g.Mode {
 	case Translate:
 		g.move(&v, d, step)
 	case Rotate:
@@ -182,7 +184,7 @@ func (g *Gizmo) Drag(e *input.Event) int {
 
 		v.Rotation[i] += snapped(g.angle, step)
 	case Scale:
-		change := real(d/g.axes[i]) / g.radius()
+		change := real(d/g.Axes[i]) / g.radius()
 
 		v.Scale[i] = max(.001, v.Scale[i]+snapped(change, step))
 	case Bounds:
@@ -252,12 +254,12 @@ func (g *Gizmo) Draw(rd *rasm.Renderer) {
 		}
 
 		switch {
-		case h.axis == 0 || g.mode == Rotate:
+		case h.axis == 0 || g.Mode == Rotate:
 			return
 		case h.axis == 4:
 			rd.R.Circle(x, y, 7*scale, 0, ink)
 			rd.R.Circle(x, y, 5*scale, 0, color)
-		case g.mode == Translate:
+		case g.Mode == Translate:
 			u := (b - a) / complex(cmplx.Abs(b-a), 0) * complex(float64(scale), 0)
 			left, right := b+(-12+5i)*u, b+(-12-5i)*u
 			rd.R.Polygon(
@@ -276,8 +278,8 @@ func (g *Gizmo) Draw(rd *rasm.Renderer) {
 }
 
 func (g *Gizmo) update(v Transform) {
-	if g.value != v {
-		g.value = v
+	if g.Value != v {
+		g.Value = v
 		g.Invalidate()
 		rasm.Emit(g, rasm.EvChange, nil, 0, 0)
 	}
@@ -295,7 +297,7 @@ func (g *Gizmo) move(v *Transform, d complex128, step float64) {
 	if g.active.axis <= 3 {
 		i := g.active.axis - 1
 
-		v.Translation[i] += snapped(real(d/g.axes[i]), step)
+		v.Translation[i] += snapped(real(d/g.Axes[i]), step)
 
 		return
 	}
@@ -303,7 +305,7 @@ func (g *Gizmo) move(v *Transform, d complex128, step float64) {
 	// Minimum-length displacement Aᵀ(AAᵀ)⁻¹d stays in the view plane.
 	var xx, xy, yy float64
 
-	for _, a := range g.axes {
+	for _, a := range g.Axes {
 		xx += real(a) * real(a)
 		xy += real(a) * imag(a)
 		yy += imag(a) * imag(a)
@@ -316,7 +318,7 @@ func (g *Gizmo) move(v *Transform, d complex128, step float64) {
 
 	x, y := (yy*real(d)-xy*imag(d))/det, (xx*imag(d)-xy*real(d))/det
 
-	for i, a := range g.axes {
+	for i, a := range g.Axes {
 		v.Translation[i] += snapped(x*real(a)+y*imag(a), step)
 	}
 }
@@ -328,22 +330,22 @@ func (g *Gizmo) resize(v *Transform, d complex128, step float64) {
 			continue
 		}
 
-		length := g.size[i] * v.Scale[i]
+		length := g.Size[i] * v.Scale[i]
 
 		var delta float64
 
 		switch {
 		case g.active.axis != 5:
-			delta = s * real(d/g.axes[i])
-		case g.axes[2] == 0:
-			delta = s * component(d, g.axes[i], g.axes[1-i])
+			delta = s * real(d/g.Axes[i])
+		case g.Axes[2] == 0:
+			delta = s * component(d, g.Axes[i], g.Axes[1-i])
 		default:
 			delta = .5 * real(d/(g.start-g.pivot)) * length
 		}
 
-		delta = max(.001*g.size[i]-length, snapped(delta, step))
+		delta = max(.001*g.Size[i]-length, snapped(delta, step))
 
-		v.Scale[i] += delta / g.size[i]
+		v.Scale[i] += delta / g.Size[i]
 		v.Translation[i] += s * delta / 2
 	}
 }
@@ -358,7 +360,7 @@ func component(p, u, v complex128) float64 {
 
 func (g *Gizmo) phase(p complex128) float64 {
 	i := g.active.axis - 1
-	u, v := g.axes[(i+1)%3], g.axes[(i+2)%3]
+	u, v := g.Axes[(i+1)%3], g.Axes[(i+2)%3]
 
 	return math.Atan2(component(p, v, u), component(p, u, v))
 }
@@ -366,8 +368,8 @@ func (g *Gizmo) phase(p complex128) float64 {
 func (g *Gizmo) center() complex128 {
 	p := point(g.X+g.W/2, g.Y+g.H/2)
 
-	for i, a := range g.axes {
-		p += a * complex(g.value.Translation[i], 0)
+	for i, a := range g.Axes {
+		p += a * complex(g.Value.Translation[i], 0)
 	}
 
 	return p
@@ -375,7 +377,7 @@ func (g *Gizmo) center() complex128 {
 
 func (g *Gizmo) radius() float64 {
 	pixels := min(76*float64(rasm.RendererOf(g).Scale()), float64(min(g.W, g.H))*.38)
-	longest := max(cmplx.Abs(g.axes[0]), cmplx.Abs(g.axes[1]), cmplx.Abs(g.axes[2]))
+	longest := max(cmplx.Abs(g.Axes[0]), cmplx.Abs(g.Axes[1]), cmplx.Abs(g.Axes[2]))
 
 	return max(1, pixels) / longest
 }
@@ -385,7 +387,7 @@ func (g *Gizmo) pick(p complex128) handle {
 
 	distance := 7 * float64(rasm.RendererOf(g).Scale())
 
-	if (g.mode == Translate || g.mode == Bounds) && cmplx.Abs(p-g.center()) <= distance {
+	if (g.Mode == Translate || g.Mode == Bounds) && cmplx.Abs(p-g.center()) <= distance {
 		return handle{axis: 4}
 	}
 
@@ -410,17 +412,17 @@ func (g *Gizmo) pick(p complex128) handle {
 
 func (g *Gizmo) geometry(visit func(handle, complex128, complex128)) {
 	c, r := g.center(), g.radius()
-	if g.mode == Bounds {
+	if g.Mode == Bounds {
 		g.box(c, visit)
 		visit(handle{axis: 4}, c, c)
 
 		return
 	}
 
-	for i, a := range g.axes {
+	for i, a := range g.Axes {
 		h := handle{axis: i + 1}
-		if g.mode == Rotate {
-			u, v := g.axes[(i+1)%3], g.axes[(i+2)%3]
+		if g.Mode == Rotate {
+			u, v := g.Axes[(i+1)%3], g.Axes[(i+2)%3]
 			if math.Abs(imag(u*cmplx.Conj(v)))*r*r < 1 {
 				continue
 			}
@@ -435,34 +437,34 @@ func (g *Gizmo) geometry(visit func(handle, complex128, complex128)) {
 				previous = p
 			}
 
-			sn, cs := math.Sincos(g.value.Rotation[i])
+			sn, cs := math.Sincos(g.Value.Rotation[i])
 			mark := complex(r*cs, 0)*u + complex(r*sn, 0)*v
 			visit(h, c+.91*mark, c+1.06*mark)
 		} else if cmplx.Abs(a)*r > 12 {
 			length := r
-			if g.mode == Scale {
-				length *= min(1.18, max(.22, g.value.Scale[i]))
+			if g.Mode == Scale {
+				length *= min(1.18, max(.22, g.Value.Scale[i]))
 			}
 
 			visit(h, c, c+a*complex(length, 0))
 		}
 	}
 
-	if g.mode == Translate {
+	if g.Mode == Translate {
 		visit(handle{axis: 4}, c, c)
 	}
 }
 
 func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 	n := 3
-	if g.axes[2] == 0 {
+	if g.Axes[2] == 0 {
 		n = 2
 	}
 
 	var half [3]complex128
 
 	for i := range n {
-		half[i] = g.axes[i] * complex(g.size[i]*g.value.Scale[i]/2, 0)
+		half[i] = g.Axes[i] * complex(g.Size[i]*g.Value.Scale[i]/2, 0)
 	}
 
 	for mask := range 1 << n {
@@ -500,4 +502,20 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 			visit(h, p, p)
 		}
 	}
+}
+
+// Mode selects the handles shown around the pivot.
+type Mode uint8
+
+// Transform tools use world axes; Bounds resizes around the opposite side.
+const (
+	Translate Mode = iota
+	Rotate
+	Scale
+	Bounds
+)
+
+// Transform stores axis offsets, angles in radians and positive scale factors.
+type Transform struct {
+	Translation, Rotation, Scale [3]float64
 }

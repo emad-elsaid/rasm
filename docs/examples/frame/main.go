@@ -13,7 +13,7 @@ import (
 func main() {
 	// #region frame
 	name := text.New("Name", text.Opt{})
-	form := frame.New(name)
+	form := rasm.Init(&frame.Frame{Content: []rasm.Widget{name}})
 	form.SetChildLayout(name, frame.Item{Manager: frame.GeomGrid, Sticky: rasm.AnchorW})
 	form.SetGridWeight(1, 0, 1, 120)
 	// #endregion frame

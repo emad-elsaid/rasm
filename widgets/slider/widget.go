@@ -22,28 +22,24 @@ import (
 type Slider struct {
 	rasm.Base
 	tooltip.Support
-	caption, valueCaption *text.Text
+	caption, valueCaption text.Text
 	number.Field
 }
 
-// New creates a slider with a fill proportional to its value.
-func New(title string, value float64, o Opt) *Slider {
-	w := &Slider{}
-
-	rasm.InitBase(w, &w.Field)
-	w.SetTooltip(o.Tooltip)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.SetRange(0, 1)
-
-	if o.Step == nil && !o.Integer {
-		o.Step = new(0.01)
+// Init binds the slider at its final address.
+func (w *Slider) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	number.Opt(o).Configure(&w.Field, title, value)
-
-	return w
+	rasm.InitBase(w, &w.Field)
+	w.caption.InitCaption(&w.Base)
+	w.valueCaption.InitCaption(&w.Base)
+	if !w.HasMax && w.Vmax == 0 {
+		w.Vmax = 1
+	}
+	w.HasMin, w.HasMax = true, true
+	w.Field.Configure(0.01)
 }
 
 // WidgetInfo exposes the numeric value as a slider.
@@ -125,7 +121,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	drawSlider(rd, &colors, r, st, w.Corners, factor)
 	number.Inset(&r)
-	text.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
+	text.Pair(rd, r, &w.caption, &w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.

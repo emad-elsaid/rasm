@@ -18,10 +18,11 @@ import (
 func TestSetIDSelectorValue(t *testing.T) {
 	var calls []string
 
-	root := column.New(column.Opt{})
-	n := New([]string{"A", "B"}, "", Opt{
-		OnChange: func(name string) { calls = append(calls, name) },
-		OnNew:    func(string) { calls = append(calls, "new") },
+	root := rasm.Init(&column.Column{})
+	n := rasm.Init(&IDSelector{
+		InitialItems: []string{"A", "B"},
+		OnChange:     func(name string) { calls = append(calls, name) },
+		OnNew:        func(string) { calls = append(calls, "new") },
 	})
 	SetIDSelectorValue(n, "A")
 	root.Add(n)
@@ -65,8 +66,10 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var changes []string
 
-			n := New([]string{"A"}, "A", Opt{
-				OnChange: func(name string) { changes = append(changes, name) },
+			n := rasm.Init(&IDSelector{
+				InitialItems: []string{"A"},
+				Initial:      "A",
+				OnChange:     func(name string) { changes = append(changes, name) },
 			})
 			s := coretest.New(n, 320, 40)
 
@@ -90,8 +93,10 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 func TestIdSelectorRenamed(t *testing.T) {
 	var changes []string
 
-	n := New([]string{"A"}, "A", Opt{
-		OnChange: func(name string) { changes = append(changes, name) },
+	n := rasm.Init(&IDSelector{
+		InitialItems: []string{"A"},
+		Initial:      "A",
+		OnChange:     func(name string) { changes = append(changes, name) },
 	})
 	s := coretest.New(n, 320, 40)
 
@@ -123,12 +128,14 @@ func TestValue(t *testing.T) {
 	)
 
 	unlinked := 0
-	sel := New([]string{"Metal", "Glass"}, "Metal", Opt{
-		Icon:     icons.Material(),
-		FakeUser: true,
-		OnChange: func(name string) { changed = name },
-		OnNew:    func(name string) { created = name },
-		OnUnlink: func() { unlinked++ },
+	sel := rasm.Init(&IDSelector{
+		InitialItems:    []string{"Metal", "Glass"},
+		Initial:         "Metal",
+		Icon:            icons.Material(),
+		InitialFakeUser: true,
+		OnChange:        func(name string) { changed = name },
+		OnNew:           func(name string) { created = name },
+		OnUnlink:        func() { unlinked++ },
 	})
 	checkSelectorControls(t, sel)
 
@@ -136,7 +143,7 @@ func TestValue(t *testing.T) {
 	name := rasm.As[*textfield.TextField](sel.Child(1))
 	dup, unlink := sel.Kids[3], sel.Kids[4]
 
-	root := column.New(column.Opt{}, sel)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{sel}})
 	coretest.Bind(root)
 
 	// picking from the menu selects the name
@@ -195,18 +202,18 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "textfield", name.Type())
 	require.Equal(t, "Metal", Value(sel))
 
-	empty := New([]string{"Metal", "Glass"}, "", Opt{})
+	empty := rasm.Init(&IDSelector{InitialItems: []string{"Metal", "Glass"}})
 
 	require.Empty(t, Value(empty), "\"\" is upstream's empty selection")
 	require.Equal(t, "toggle", fake.Type())
-	require.True(t, fake.Emboss)
+	require.True(t, fake.Embossed())
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, FakeUser(sel))
 }
 
 func TestIDSelector_Arrange(t *testing.T) {
-	sel := New([]string{"Metal"}, "Metal", Opt{})
+	sel := rasm.Init(&IDSelector{InitialItems: []string{"Metal"}, Initial: "Metal"})
 	rd := rasm.NewRenderer()
 	rasm.Arrange(sel, 0, 0, 300, 20, rd)
 
@@ -227,10 +234,14 @@ func TestIDSelector_Arrange(t *testing.T) {
 func TestItems(t *testing.T) {
 	var changed string
 
-	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
-		Icon: icons.Material(), FakeUser: true, OnChange: func(name string) { changed = name },
+	sel := rasm.Init(&IDSelector{
+		InitialItems:    []string{"Metal", "Plastic"},
+		Initial:         "Plastic",
+		Icon:            icons.Material(),
+		InitialFakeUser: true,
+		OnChange:        func(name string) { changed = name },
 	})
-	coretest.Bind(column.New(column.Opt{}, sel))
+	coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sel}}))
 
 	browse := sel.browse
 

@@ -15,22 +15,27 @@ import (
 
 func TestToggle_Draw(t *testing.T) {
 	t.Run("flat toggle selects the active icon", func(t *testing.T) {
-		draw := func(on bool, o Opt) []uint32 {
-			s := coretest.New(New("", on, o), 40, 30)
+		draw := func(on bool, w Toggle) []uint32 {
+			if on {
+				w.Value = 1
+			}
+
+			w.Init()
+			s := coretest.New(&w, 40, 30)
 			defer s.Close()
 
 			return s.Frame().Pixels()
 		}
-		pair := Opt{Flat: true, Icon: icons.Add(), IconOn: icons.Remove()}
-		require.Equal(t, draw(false, Opt{Flat: true, Icon: icons.Add()}), draw(false, pair))
-		require.Equal(t, draw(true, Opt{Flat: true, Icon: icons.Remove()}), draw(true, pair))
-		require.NotEqual(t, draw(true, Opt{Flat: true, Icon: icons.Add()}), draw(true, pair))
-		require.NotEqual(t, draw(false, Opt{Icon: icons.Add()}), draw(false, pair))
+		pair := Toggle{Flat: true, Icon: icons.Add(), IconOn: icons.Remove()}
+		require.Equal(t, draw(false, Toggle{Flat: true, Icon: icons.Add()}), draw(false, pair))
+		require.Equal(t, draw(true, Toggle{Flat: true, Icon: icons.Remove()}), draw(true, pair))
+		require.NotEqual(t, draw(true, Toggle{Flat: true, Icon: icons.Add()}), draw(true, pair))
+		require.NotEqual(t, draw(false, Toggle{Icon: icons.Add()}), draw(false, pair))
 	})
 
 	t.Run("switch changes immediately and slides between frames", func(t *testing.T) {
 		calls := 0
-		sw := New("", false, Opt{Switch: true, OnChange: func(bool) { calls++ }})
+		sw := rasm.Init(&Toggle{Switch: true, OnChange: func(bool) { calls++ }})
 		s := coretest.New(sw, 100, 30)
 
 		defer s.Close()
@@ -58,7 +63,7 @@ func TestToggle_Draw(t *testing.T) {
 		require.Equal(t, 1, calls)
 	})
 
-	tg := New("Bold", true, Opt{})
+	tg := rasm.Init(&Toggle{Label: "Bold", Value: 1})
 	ctx := rasm.NewContext(tg)
 
 	var now time.Time
@@ -87,7 +92,7 @@ func TestToggle_Draw(t *testing.T) {
 }
 
 func TestToggle_SetIconOn(t *testing.T) {
-	n := New("", false, Opt{})
+	n := rasm.Init(&Toggle{})
 	n.SetIcon(icons.Add())
 	n.SetIconOn(icons.Remove())
 	require.Equal(t, icons.Remove(), n.IconOn)
@@ -96,15 +101,11 @@ func TestToggle_SetIconOn(t *testing.T) {
 	require.Equal(t, icons.Add(), n.Icon)
 }
 
-func TestNew(t *testing.T) {
+func TestToggle_Init(t *testing.T) {
 	t.Run("ValueCallback", func(t *testing.T) {
 		var toggled bool
 
-		tg := New(
-			"Toggle",
-			false,
-			Opt{Icon: icons.Checkmark(), OnChange: func(v bool) { toggled = v }},
-		)
+		tg := rasm.Init(&Toggle{Label: "Toggle", Icon: icons.Checkmark(), OnChange: func(v bool) { toggled = v }})
 		ctx := coretest.Bind(tg)
 
 		defer ctx.Free()

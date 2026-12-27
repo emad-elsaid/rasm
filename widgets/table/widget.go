@@ -19,9 +19,10 @@ import (
 
 // Table keeps a filtered permutation of source indices and paints only visible rows.
 type Table[T any] struct {
+	OnChange func(index int)
 	list.List
-	columns               []Column[T]
-	data                  []T
+	Columns               []Column[T]
+	Data                  []T
 	dataID                *byte
 	order                 []int
 	filter                func(T) bool
@@ -32,37 +33,36 @@ type Table[T any] struct {
 	startLeft, startRight float64
 }
 
-// New copies columns and borrows data until SetData; each column needs a Text function.
-func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
-	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
+// Init copies columns and borrows Data until SetData.
+func (w *Table[T]) Init() {
+	if w.Widget != nil {
+		return
+	}
 
+	w.Columns = slices.Clone(w.Columns)
+	w.sortBy, w.selected = -1, -1
+	w.edges = make([]int, len(w.Columns)+1)
 	w.ConfigureModel(model[T]{w})
 	rasm.InitBase(w)
-	o.Apply(w)
-
 	w.Striped = true
-
-	if o.Rows <= 0 {
-		o.Rows = 8
+	if w.Rows <= 0 {
+		w.Rows = 8
 	}
-
-	w.SetRows(o.Rows)
-
-	for j, c := range columns {
-		if c.Weight <= 0 {
-			w.columns[j].Weight = 1
+	for j, c := range w.Columns {
+		if c.Text == nil {
+			panic("table: missing column Text")
 		}
-
+		if c.Weight <= 0 {
+			w.Columns[j].Weight = 1
+		}
 		w.Headers = append(w.Headers, c.Title)
 	}
-
-	if o.OnChange != nil {
-		rasm.On(w, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, _ float64) { o.OnChange(int(a)) }})
-	}
-
-	w.SetData(data)
-
-	return w
+	rasm.On(w, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, _ float64) {
+		if w.OnChange != nil {
+			w.OnChange(int(a))
+		}
+	}})
+	w.SetData(w.Data)
 }
 
 // WidgetInfo identifies an interactive table to accessibility clients.
@@ -79,7 +79,7 @@ func (*Table[T]) ToText() (string, bool) {
 func (w *Table[T]) SetData(data []T) {
 	w.Stale()
 
-	w.data = data
+	w.Data = data
 	w.dataID = new(byte)
 	w.selected = -1
 	w.refresh()
@@ -96,7 +96,7 @@ func (w *Table[T]) SetFilter(keep func(T) bool) {
 
 // SortBy sorts stably by column, or restores source order for -1.
 func (w *Table[T]) SortBy(column int, descending bool) {
-	if column < -1 || column >= len(w.columns) {
+	if column < -1 || column >= len(w.Columns) {
 		return
 	}
 
@@ -114,7 +114,7 @@ func (w *Table[T]) Len() int {
 
 // Row returns a record by its zero-based position in the sorted, filtered view.
 func (w *Table[T]) Row(index int) T {
-	return w.data[w.order[index]]
+	return w.Data[w.order[index]]
 }
 
 // Selected returns the selected source index or -1.
@@ -134,13 +134,13 @@ func (w *Table[T]) SetHeaders(titles []string) {
 		return
 	}
 
-	headers := make([]string, len(w.columns))
-	for j := range w.columns {
+	headers := make([]string, len(w.Columns))
+	for j := range w.Columns {
 		if j < len(titles) {
-			w.columns[j].Title = titles[j]
+			w.Columns[j].Title = titles[j]
 		}
 
-		headers[j] = w.columns[j].Title
+		headers[j] = w.Columns[j].Title
 	}
 
 	w.List.SetHeaders(headers)
@@ -174,9 +174,9 @@ func (w *Table[T]) Press(e *input.Event) int {
 	col, d := w.headerAt(e.X)
 	if d > 0 {
 		w.divider = d
-		w.startLeft, w.startRight = w.columns[d-1].Weight, w.columns[d].Weight
+		w.startLeft, w.startRight = w.Columns[d-1].Weight, w.Columns[d].Weight
 	} else if col >= 0 {
-		desc := w.columns[col].Descending
+		desc := w.Columns[col].Descending
 		if col == w.sortBy {
 			desc = !w.descending
 		}
@@ -204,7 +204,7 @@ func (w *Table[T]) Drag(e *input.Event) int {
 	minimum := min(0.5, float64(2*rasm.RendererOf(w).Unit())/float64(span))
 	f := max(minimum, min(1-minimum, w.startLeft/total+float64(e.Dx)/float64(span)))
 
-	w.columns[d-1].Weight, w.columns[d].Weight = f*total, (1-f)*total
+	w.Columns[d-1].Weight, w.Columns[d].Weight = f*total, (1-f)*total
 	w.Invalidate()
 
 	return 1
@@ -220,7 +220,7 @@ func (w *Table[T]) Release(*input.Event) int {
 // Cancel restores the widths from the start of a drag.
 func (w *Table[T]) Cancel() {
 	if d := w.divider; d > 0 {
-		w.columns[d-1].Weight, w.columns[d].Weight = w.startLeft, w.startRight
+		w.Columns[d-1].Weight, w.Columns[d].Weight = w.startLeft, w.startRight
 		w.divider = 0
 		w.Invalidate()
 	}
@@ -250,14 +250,14 @@ func (w *Table[T]) refresh() {
 	selected := w.Selected()
 
 	w.order = w.order[:0]
-	for j, v := range w.data {
+	for j, v := range w.Data {
 		if w.filter == nil || w.filter(v) {
 			w.order = append(w.order, j)
 		}
 	}
 
 	if w.sortBy >= 0 && len(w.order) > 1 {
-		w.sortRows(w.columns[w.sortBy])
+		w.sortRows(w.Columns[w.sortBy])
 	}
 
 	w.Select(selected)
@@ -273,7 +273,7 @@ func (w *Table[T]) sortRows(col Column[T]) {
 				a, b = b, a
 			}
 
-			return col.Compare(w.data[a], w.data[b])
+			return col.Compare(w.Data[a], w.Data[b])
 		})
 
 		return
@@ -286,7 +286,7 @@ func (w *Table[T]) sortRows(col Column[T]) {
 
 	keys := make([]key, len(w.order))
 	for i, source := range w.order {
-		keys[i] = key{col.Text(w.data[source]), source}
+		keys[i] = key{col.Text(w.Data[source]), source}
 	}
 
 	slices.SortFunc(keys, func(a, b key) int {
@@ -311,13 +311,13 @@ func (w *Table[T]) headerAt(x int) (col, divider int) {
 	pad := w.RowPad()
 	w.layout()
 
-	for j := 1; j < len(w.columns); j++ {
+	for j := 1; j < len(w.Columns); j++ {
 		if scalar.AbsInt(x-w.edges[j]) <= max(3, pad) {
 			return -1, j
 		}
 	}
 
-	for j := range w.columns {
+	for j := range w.Columns {
 		if x >= w.edges[j] && x < w.edges[j+1] {
 			return j, 0
 		}
@@ -332,12 +332,12 @@ func (w *Table[T]) layout() {
 
 	var total, used float64
 
-	for _, c := range w.columns {
+	for _, c := range w.Columns {
 		total += c.Weight
 	}
 
 	w.edges[0] = x
-	for j, c := range w.columns {
+	for j, c := range w.Columns {
 		used += c.Weight
 
 		w.edges[j+1] = x + int(float64(max(0, width))*used/total+0.5)
@@ -395,7 +395,7 @@ func (m model[T]) Text(row int) string {
 
 	var text strings.Builder
 
-	for j, c := range w.columns {
+	for j, c := range w.Columns {
 		if j > 0 {
 			text.WriteString(", ")
 		}
@@ -411,7 +411,7 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 	line := colors.RGBAAlpha(rd.Theme.Text, 0.18)
 	rd.FillF(float32(r.Min.X), float32(r.Max.Y-1), float32(r.Dx()), 1, line)
 
-	for j, c := range w.columns {
+	for j, c := range w.Columns {
 		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		if j > 0 {
 			rd.FillF(float32(cell.Min.X), float32(cell.Min.Y+2), 1, float32(cell.Dy()-4), line)
@@ -439,7 +439,7 @@ func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [
 	w := m.table
 
 	record := w.Row(row)
-	for j, c := range w.columns {
+	for j, c := range w.Columns {
 		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		caption := w.RowLabel(row)
 		caption.Plain(cell, c.Text(record), color, c.Align, rd.Pad())
@@ -453,4 +453,14 @@ func (model[T]) RowH() int {
 
 func (model[T]) PressRow(int, *input.Event) bool {
 	return false
+}
+
+// Column formats one field; sorting defaults to lexical order of the displayed text.
+type Column[T any] struct {
+	Title      string
+	Text       func(T) string
+	Compare    func(a, b T) int
+	Align      int
+	Weight     float64
+	Descending bool
 }

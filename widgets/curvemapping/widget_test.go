@@ -32,9 +32,10 @@ func TestFallbackCurvePoints(t *testing.T) {
 	)
 
 	calls := 0
-	curve := New(peak, Opt{
-		Channels: []string{"C", "R", "G"},
-		Height:   new(10.0),
+	curve := rasm.Init(&CurveMapping{
+		Initial:     peak,
+		Channels:    []string{"C", "R", "G"},
+		HeightUnits: 10.0,
 		OnChange: func(ch string, points []CurvePoint) {
 			gotChannel, gotPoints = ch, points
 			calls++
@@ -47,7 +48,7 @@ func TestFallbackCurvePoints(t *testing.T) {
 	require.Equal(t, "enum", selector.Type())
 	require.Equal(t, []string{"C", "R", "G"}, selector.Items)
 
-	root := column.New(column.Opt{}, curve)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{curve}})
 	ctx := coretest.Bind(root)
 
 	selector.SetValue(1)
@@ -89,7 +90,7 @@ const maxChannels = 4 // the toolkit curve capacity
 
 func TestCurveChannel(t *testing.T) {
 	t.Run("large fourth channel", func(t *testing.T) {
-		c := New(nil, Opt{Channels: []string{"C", "R", "G", "B"}})
+		c := rasm.Init(&CurveMapping{Channels: []string{"C", "R", "G", "B"}})
 
 		points := make([]CurvePoint, 65)
 		for i := range points {
@@ -107,7 +108,7 @@ func TestCurveChannel(t *testing.T) {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			names := []string{"A", "B", "C", "D", "E", "F", "G"}[:n]
 			want := names[:min(n, maxChannels)]
-			curve := New(nil, Opt{Channels: names})
+			curve := rasm.Init(&CurveMapping{Channels: names})
 			require.Equal(t, want, CurveChannels(curve))
 
 			if n > 1 {

@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Saved", Opt{Duration: -1})
+		return rasm.Init(&Toast{Message: "Saved", Duration: -1})
 	})
 }

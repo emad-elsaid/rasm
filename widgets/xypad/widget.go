@@ -19,34 +19,37 @@ import (
 
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
+	OnChange func(x, y float64)
+	Label    string
 	rasm.Base
-	caption, valueCaption *text.Text
-	horizontal, vertical  Axis
-	x, y                  float64
+	caption, valueCaption text.Text
+	Horizontal, Vertical  Axis
+	XValue, YValue        float64
 	initialX, initialY    float64
 	startX, startY        float64
 	yActive, dragging     bool
 }
 
-// New initializes both coordinates within the supplied axis bounds.
-func New(title string, x, y float64, o Opt) *XYPad {
-	w := &XYPad{horizontal: o.X.normalized(), vertical: o.Y.normalized()}
-	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-	w.SetLabel(title)
-
-	w.x, w.y = w.horizontal.Min, w.vertical.Min
-	w.SetValues(x, y)
-
-	w.initialX, w.initialY = w.Values()
-	if cb := o.OnChange; cb != nil {
-		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.x, w.y) }})
+// Init binds the xypad at its final address.
+func (w *XYPad) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
+	w.valueCaption.InitCaption(&w.Base)
+	w.Horizontal = w.Horizontal.normalized()
+	w.Vertical = w.Vertical.normalized()
+	x, y := w.XValue, w.YValue
+	w.XValue, w.YValue = w.Horizontal.Min, w.Vertical.Min
+	w.SetValues(x, y)
+	w.initialX, w.initialY = w.Values()
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.XValue, w.YValue)
+		}
+	}})
 }
 
 // WidgetInfo exposes a focusable slider for the active axis.
@@ -62,7 +65,7 @@ func (*XYPad) WidgetInfo() rasm.Metadata {
 
 // Values returns X followed by Y in axis units.
 func (w *XYPad) Values() (x, y float64) {
-	return w.x, w.y
+	return w.XValue, w.YValue
 }
 
 // SetValues clamps both coordinates and notifies once if either changes.
@@ -71,10 +74,10 @@ func (w *XYPad) SetValues(x, y float64) {
 		return
 	}
 
-	x = max(w.horizontal.Min, min(x, w.horizontal.Max))
-	y = max(w.vertical.Min, min(y, w.vertical.Max))
+	x = max(w.Horizontal.Min, min(x, w.Horizontal.Max))
+	y = max(w.Vertical.Min, min(y, w.Vertical.Max))
 
-	if x == w.x && y == w.y {
+	if x == w.XValue && y == w.YValue {
 		return
 	}
 
@@ -82,33 +85,33 @@ func (w *XYPad) SetValues(x, y float64) {
 		rasm.RecordUndo(w, rasm.UndoNumbers)
 	}
 
-	w.x, w.y = x, y
+	w.XValue, w.YValue = x, y
 	rasm.Changed(w)
 }
 
 // ScalarValue returns the active coordinate, initially X.
 func (w *XYPad) ScalarValue() float64 {
 	if w.yActive {
-		return w.y
+		return w.YValue
 	}
 
-	return w.x
+	return w.XValue
 }
 
 // SetValue changes only the active coordinate.
 func (w *XYPad) SetValue(v float64) {
 	if w.yActive {
-		w.SetValues(w.x, v)
+		w.SetValues(w.XValue, v)
 	} else {
-		w.SetValues(v, w.y)
+		w.SetValues(v, w.YValue)
 	}
 }
 
 // Bounds reports limits and keyboard increment for the active axis.
 func (w *XYPad) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
-	a := w.horizontal
+	a := w.Horizontal
 	if w.yActive {
-		a = w.vertical
+		a = w.Vertical
 	}
 
 	if a.Step == 0 {
@@ -121,15 +124,15 @@ func (w *XYPad) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 // Display identifies the active coordinate in brackets.
 func (w *XYPad) Display() string {
 	if w.yActive {
-		return fmt.Sprintf("X %.5g  [Y %.5g]", w.x, w.y)
+		return fmt.Sprintf("X %.5g  [Y %.5g]", w.XValue, w.YValue)
 	}
 
-	return fmt.Sprintf("[X %.5g]  Y %.5g", w.x, w.y)
+	return fmt.Sprintf("[X %.5g]  Y %.5g", w.XValue, w.YValue)
 }
 
 // ToText copies both coordinates at full precision.
 func (w *XYPad) ToText() (string, bool) {
-	return fmt.Sprintf("%g, %g", w.x, w.y), true
+	return fmt.Sprintf("%g, %g", w.XValue, w.YValue), true
 }
 
 // FromText accepts an X,Y pair of numeric expressions.
@@ -196,7 +199,7 @@ func (w *XYPad) Drag(e *input.Event) int {
 	r := w.plot(rasm.RendererOf(w))
 	x := float64(e.X-r.Min.X) / float64(max(1, r.Dx()))
 	y := float64(r.Max.Y-e.Y) / float64(max(1, r.Dy()))
-	w.SetValues(w.horizontal.at(x), w.vertical.at(y))
+	w.SetValues(w.Horizontal.at(x), w.Vertical.at(y))
 
 	return 1
 }
@@ -258,8 +261,8 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 		rd.R.Line(x0, y, x1, y, rd.Px(), colors.RGBA(c.Outline))
 	}
 
-	x := x0 + width*float32((w.x-w.horizontal.Min)/(w.horizontal.Max-w.horizontal.Min))
-	y := y1 - height*float32((w.y-w.vertical.Min)/(w.vertical.Max-w.vertical.Min))
+	x := x0 + width*float32((w.XValue-w.Horizontal.Min)/(w.Horizontal.Max-w.Horizontal.Min))
+	y := y1 - height*float32((w.YValue-w.Vertical.Min)/(w.Vertical.Max-w.Vertical.Min))
 	rd.R.Line(x, y0, x, y1, rd.Px(), colors.RGBA(c.Item))
 	rd.R.Line(x0, y, x1, y, rd.Px(), colors.RGBA(c.Item))
 	rd.R.Circle(x, y, 5*rd.Scale(), 0, colors.RGBA(c.Item))
@@ -273,17 +276,19 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.caption.Plain(caption, w.caption.Text, c.Text, rasm.AlignLeft, rd.Pad())
+	w.caption.Plain(caption, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
 }
 
 // LabelValue returns the control's label.
 func (w *XYPad) LabelValue() string {
-	return w.caption.Text
+	return w.Label
 }
 
 // SetLabel sets the control's label.
 func (w *XYPad) SetLabel(s string) {
-	w.caption.SetText(s)
+	w.Label = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
@@ -297,4 +302,38 @@ func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
 	r.Min.Y, r.Max.Y = r.Min.Y+pad, r.Max.Y-pad
 
 	return r
+}
+
+// Axis defines one coordinate range and an optional pointer snap interval.
+type Axis struct {
+	Min, Max, Step float64
+}
+
+func (a Axis) normalized() Axis {
+	if span := a.Max - a.Min; !(span > 0 && span <= math.MaxFloat64) {
+		a.Min, a.Max = 0, 1
+	}
+
+	if !(a.Step > 0 && a.Step <= a.Max-a.Min) {
+		a.Step = 0
+	}
+
+	return a
+}
+
+func (a Axis) at(t float64) float64 {
+	if t <= 0 {
+		return a.Min
+	}
+
+	if t >= 1 {
+		return a.Max
+	}
+
+	v := t * (a.Max - a.Min)
+	if a.Step > 0 {
+		v = scalar.SnapStep(v, 0, a.Step)
+	}
+
+	return a.Min + v
 }

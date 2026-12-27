@@ -19,20 +19,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTextField_Configure(t *testing.T) {
-	n := New("Old", "value", Opt{})
-	n.Configure("", "new", rasm.Opt{}, nil)
+func TestTextField_Init(t *testing.T) {
+	n := rasm.Init(&TextField{Label: "Old", Text: "value"})
+	n.SetTextValue("new")
+	n.Init()
 	require.Len(t, n.Kids, 1)
 	require.Equal(t, "Old", n.Label)
 	require.Equal(t, "new", n.Text)
 }
 
 func TestTextField_TextValue(t *testing.T) {
-	w := New("", "", Opt{})
+	w := rasm.Init(&TextField{})
 
 	var changes []string
 
-	w.OnChange = func() { changes = append(changes, w.TextValue()) }
+	w.BeforeChange = func() { changes = append(changes, w.TextValue()) }
 	w.SetPlaceholder("hint")
 	w.SetTextValue("first")
 	require.Equal(t, "hint", w.Placeholder)
@@ -44,8 +45,8 @@ func TestTextField_TextValue(t *testing.T) {
 
 func TestBeginEdit(t *testing.T) {
 	t.Run("CommitsPreviousField", func(t *testing.T) {
-		a, b := New("", "one", Opt{}), New("", "two", Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
+		a, b := rasm.Init(&TextField{Text: "one"}), rasm.Init(&TextField{Text: "two"})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}))
 
 		defer ctx.Free()
 
@@ -57,9 +58,9 @@ func TestBeginEdit(t *testing.T) {
 		require.Nil(t, a.Edit)
 	})
 	t.Run("CommitCallbackOpensTarget", func(t *testing.T) {
-		b := New("", "two", Opt{})
-		a := New("", "one", Opt{OnChange: func(string) { b.Activate() }})
-		s := coretest.New(column.New(column.Opt{}, a, b), 200, 80)
+		b := rasm.Init(&TextField{Text: "two"})
+		a := rasm.Init(&TextField{Text: "one", OnChange: func(string) { b.Activate() }})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 200, 80)
 
 		defer s.Close()
 
@@ -74,7 +75,7 @@ func TestBeginEdit(t *testing.T) {
 }
 
 func TestHandleKey(t *testing.T) {
-	w := New("", "aé", Opt{})
+	w := rasm.Init(&TextField{Text: "aé"})
 	ctx := rasm.NewContext(w)
 
 	defer ctx.Free()
@@ -88,7 +89,7 @@ func TestHandleKey(t *testing.T) {
 }
 
 func TestTextField_WidgetInfo(t *testing.T) {
-	field := New("", "", Opt{})
+	field := rasm.Init(&TextField{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
@@ -106,14 +107,14 @@ func TestTextField_WidgetInfo(t *testing.T) {
 func TestTextField_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	n := New("", "", Opt{})
+	n := rasm.Init(&TextField{})
 	w, h := n.Measure(rd)
 	require.InDelta(t, 7*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }
 
-func TestNew(t *testing.T) {
-	n := New("", "", Opt{})
+func TestTextField_FromText(t *testing.T) {
+	n := rasm.Init(&TextField{})
 
 	n.Text = "old"
 
@@ -136,7 +137,7 @@ func TestTextField_SetMask(t *testing.T) {
 		{"empty clears", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			n := New("", "1234", Opt{})
+			n := rasm.Init(&TextField{Text: "1234"})
 			n.SetMask("*")
 			n.Activate()
 			n.SetMask(tc.v)
@@ -148,12 +149,12 @@ func TestTextField_SetMask(t *testing.T) {
 
 func TestTextField_Key(t *testing.T) {
 	t.Run("ReopenOnCommit", func(t *testing.T) {
-		field := New("", "", Opt{})
+		field := rasm.Init(&TextField{})
 		s := coretest.New(field, 200, 30)
 
 		defer s.Close()
 
-		field.OnChange = field.Activate
+		field.BeforeChange = field.Activate
 		s.Ctx.FocusNode(field)
 		s.Key("x", "x", 0)
 		s.Key("", "Return", 0)
@@ -165,8 +166,8 @@ func TestTextField_Key(t *testing.T) {
 
 	for _, key := range []string{"Return", "Tab"} {
 		t.Run("RedirectFocusOn"+key, func(t *testing.T) {
-			a, b, c := New("", "a", Opt{}), New("", "b", Opt{}), New("", "c", Opt{})
-			s := coretest.New(column.New(column.Opt{}, a, b, c), 200, 150)
+			a, b, c := rasm.Init(&TextField{Text: "a"}), rasm.Init(&TextField{Text: "b"}), rasm.Init(&TextField{Text: "c"})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}), 200, 150)
 
 			defer s.Close()
 
@@ -179,7 +180,7 @@ func TestTextField_Key(t *testing.T) {
 					}
 				}
 			} else {
-				a.OnChange = func() { s.Ctx.FocusNode(c) }
+				a.BeforeChange = func() { s.Ctx.FocusNode(c) }
 			}
 
 			s.Ctx.FocusNode(a)
@@ -193,7 +194,7 @@ func TestTextField_Key(t *testing.T) {
 	}
 
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 		n.Text = "abc"
 		ctx.LayoutDirty = true
@@ -232,7 +233,7 @@ func TestTextField_Key(t *testing.T) {
 	})
 
 	t.Run("TextEscapeCancels", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 		n.Text = "keep"
 		ctx.LayoutDirty = true
@@ -248,7 +249,7 @@ func TestTextField_Key(t *testing.T) {
 	})
 
 	t.Run("TextCtrlACV", func(t *testing.T) {
-		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 		n.Text = "abc"
 		ctx.LayoutDirty = true
@@ -269,11 +270,11 @@ func TestTextField_Key(t *testing.T) {
 	})
 
 	t.Run("TextTabWalksFields", func(t *testing.T) {
-		ctx, root, a := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, root, a := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 		a.Text = "one"
 
-		b := New("", "", Opt{})
+		b := rasm.Init(&TextField{})
 
 		b.Text = "two"
 		root.Add(b)
@@ -292,9 +293,9 @@ func TestTextField_Key(t *testing.T) {
 	})
 
 	t.Run("TextFieldWalkWraps", func(t *testing.T) {
-		a := New("", "", Opt{})
-		b := New("", "", Opt{})
-		root := column.New(column.Opt{}).BaseWidget()
+		a := rasm.Init(&TextField{})
+		b := rasm.Init(&TextField{})
+		root := rasm.Init(&column.Column{}).BaseWidget()
 		root.Add(a)
 		root.Add(b)
 
@@ -320,10 +321,10 @@ func TestTextField_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("masked field still selects on hold", func(t *testing.T) {
-		field := New("", "one two", Opt{})
+		field := rasm.Init(&TextField{Text: "one two"})
 		field.SetMask("•")
 
-		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field}}), 320, 100)
 
 		defer s.Close()
 
@@ -343,8 +344,8 @@ func TestTextField_Drag(t *testing.T) {
 	})
 
 	t.Run("drag both handles below the field", func(t *testing.T) {
-		field := New("", "one two three", Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)
+		field := rasm.Init(&TextField{Text: "one two three", Live: true})
+		s := coretest.New(rasm.Init(&column.Column{Padding: 48, Content: []rasm.Widget{field}}), 360, 200)
 
 		defer s.Close()
 
@@ -376,8 +377,8 @@ func TestTextField_Drag(t *testing.T) {
 	})
 
 	t.Run("hold selects a word and typing replaces it", func(t *testing.T) {
-		field := New("", "one two", Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+		field := rasm.Init(&TextField{Text: "one two", Live: true})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field}}), 320, 100)
 
 		defer s.Close()
 
@@ -401,8 +402,8 @@ func TestTextField_Drag(t *testing.T) {
 	})
 
 	t.Run("drag cancels the hold and keeps the selected range", func(t *testing.T) {
-		field := New("", "one two", Opt{})
-		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+		field := rasm.Init(&TextField{Text: "one two"})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field}}), 320, 100)
 
 		defer s.Close()
 
@@ -422,7 +423,7 @@ func TestTextField_Drag(t *testing.T) {
 		require.Equal(t, 6, field.Edit.Caret)
 	})
 
-	_, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+	_, _, n := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 	n.Edit = text.NewEditor("one two", false)
 
@@ -441,7 +442,7 @@ func TestTextField_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
-		ctx, root, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, root, n := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&TextField{}))
 
 		n.Text = "Hi"
 		ctx.LayoutDirty = true
@@ -496,7 +497,7 @@ func TestTextField_Draw(t *testing.T) {
 	})
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
-		n := New("", "", Opt{})
+		n := rasm.Init(&TextField{})
 		caption := rasm.As[*static.Text](n.Kids[0])
 		rasm.Arrange(n, 0, 0, 100, 20, rd)
 

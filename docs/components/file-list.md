@@ -1,12 +1,12 @@
 # File list
 
-`filelist.New()` creates the row view used by [File Browser](/components/file-browser).
+`filelist.Filelist` creates the row view used by [File Browser](/components/file-browser).
 Click a column heading to sort by name, modification date, or size.
 
 ## Choosing a constructor
 
 The standalone list starts empty and takes no directory argument.
-Use `filebrowser.New(".", filebrowser.Opt{})` to load the current directory.
+Use `filebrowser.Filebrowser` to load the current directory.
 Call `browser.List()` to access its rows.
 
 ## Working with rows

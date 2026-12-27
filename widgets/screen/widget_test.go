@@ -26,13 +26,13 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return column.New(column.Opt{}, text.New(name, text.Opt{})).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{text.New(name, text.Opt{})}}).BaseWidget()
 }
 
 func TestScreen_Layout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
 		body := text.New("A paragraph across several lines", text.Opt{Wrap: true})
-		s := coretest.New(New(Opt{}, area.New("Scene", body, area.Opt{})), 120, 100)
+		s := coretest.New(rasm.Init(&Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Scene", Body: body})}}), 120, 100)
 
 		defer s.Close()
 
@@ -44,8 +44,8 @@ func TestScreen_Layout(t *testing.T) {
 	t.Run("BeforeFirstLayout", func(t *testing.T) {
 		for _, op := range []string{"save", "resize", "maximize"} {
 			t.Run(op, func(t *testing.T) {
-				a := area.New("Scene", nil, area.Opt{})
-				s := New(Opt{}, a)
+				a := rasm.Init(&area.Area{EditorName: "Scene"})
+				s := rasm.Init(&Screen{Areas: []*area.Area{a}})
 
 				switch op {
 				case "resize":
@@ -54,7 +54,7 @@ func TestScreen_Layout(t *testing.T) {
 					MaximizeArea(a)
 				}
 
-				require.True(t, New(Opt{}).SetLayout(s.Layout()))
+				require.True(t, rasm.Init(&Screen{}).SetLayout(s.Layout()))
 			})
 		}
 	})
@@ -68,9 +68,9 @@ func TestScreen_Layout(t *testing.T) {
 
 	changes := 0
 	layout := ""
-	first := area.New("One", areaBody("one"), area.Opt{})
-	second := area.New("Two", areaBody("two"), area.Opt{})
-	s := New(Opt{
+	first := rasm.Init(&area.Area{EditorName: "One", Body: areaBody("one")})
+	second := rasm.Init(&area.Area{EditorName: "Two", Body: areaBody("two")})
+	s := rasm.Init(&Screen{
 		OnArea: func(a *area.Area, index, kind int) {
 			got = append(got, areaEvent{a, index, kind})
 		},
@@ -79,7 +79,8 @@ func TestScreen_Layout(t *testing.T) {
 
 			layout = text
 		},
-	}, first, second)
+		Areas: []*area.Area{first, second},
+	})
 	ctx := coretest.Bind(s)
 	ctx.Configure(700, 500)
 
@@ -110,7 +111,7 @@ func TestScreen_Layout(t *testing.T) {
 }
 
 func testScreen() *Screen {
-	return New(Opt{})
+	return rasm.Init(&Screen{})
 }
 
 type screenEvent struct {
@@ -170,7 +171,7 @@ func (r *screenRig) render(w, h int) {
 func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
 	t.Helper()
 
-	hdr := areaheader.New(rasm.Opt{}).BaseWidget()
+	hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 	require.True(t, region.Add(hdr))
 
 	main := text.New("main", text.Opt{}).BaseWidget()
@@ -342,7 +343,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	fa := newArea("other")
 	require.True(t, fresh.Add(fa))
 
-	fh := areaheader.New(rasm.Opt{}).BaseWidget()
+	fh := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 	require.True(t, fa.Add(fh))
 
 	ctx := rasm.NewContext(fresh)
@@ -364,7 +365,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	require.Equal(t, 210, saved[0].Size)
 
 	// when the host creates that region, the record applies at the next layout
-	sb2 := sidebar.New(sidebar.Opt{}).BaseWidget()
+	sb2 := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
 	require.True(t, fresh.area(1).Add(sb2))
 	ctx.Layout()
 	ctx.Layout()
@@ -434,11 +435,11 @@ func TestScreen_Changed(t *testing.T) {
 		require.InDelta(t, float64(AreaClosed), e.b, 0)
 
 		// The region resize event carries size in a and hidden state in b.
-		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+		sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
 		require.True(t, a.Add(sb))
 		r.layout()
 		require.Equal(t, 280, sb.W)
-		require.False(t, r.scr.resizeOnly)
+		require.False(t, r.scr.EdgesOnly)
 		// the sidebar's left edge is its action zone
 		r.take()
 		r.ctx.Press(sb.X, 200, 0)
@@ -659,7 +660,7 @@ func savedScreenLayout(t *testing.T) string {
 	hdr, _ := headerOf(t, a)
 	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 
-	sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+	sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
 	require.True(t, r.scr.area(1).Add(sb))
 	r.layout()
 
@@ -776,8 +777,8 @@ func TestAreaByEditor(t *testing.T) {
 			factor float32
 		}{{"new-area-first", 0.4}, {"new-area-second", 0.6}} {
 			t.Run(c.name, func(t *testing.T) {
-				first := area.New("Viewport", areaBody("view"), area.Opt{})
-				second := area.New("Properties", areaBody("props"), area.Opt{})
+				first := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+				second := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
 
 				var firstClicks, secondClicks int
 
@@ -786,7 +787,7 @@ func TestAreaByEditor(t *testing.T) {
 
 				second.Retained = true
 
-				s := New(Opt{Axis: AxisV, Factor: c.factor}, first, second)
+				s := rasm.Init(&Screen{Axis: AxisV, Factor: c.factor, Areas: []*area.Area{first, second}})
 				ctx := coretest.Bind(s)
 				viewport := AreaByEditor(s, "Viewport")
 
@@ -811,9 +812,12 @@ func TestAreaByEditor(t *testing.T) {
 	})
 
 	t.Run("Parent allocates spare height to screen", func(t *testing.T) {
-		a := area.New("Viewport", areaBody("view"), area.Opt{})
-		s := New(Opt{Axis: AxisV}, a, area.New("Properties", areaBody("props"), area.Opt{}))
-		parent := column.New(column.Opt{Items: []flex.Item{{Grow: 1}}}, s)
+		a := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+		s := rasm.Init(&Screen{
+			Axis:  AxisV,
+			Areas: []*area.Area{a, rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})},
+		})
+		parent := rasm.Init(&column.Column{Items: []flex.Item{{Grow: 1}}, Content: []rasm.Widget{s}})
 		rasm.Arrange(parent, 0, 0, 800, 600, rasm.NewRenderer())
 		require.Equal(t, 600, s.H)
 	})
@@ -821,9 +825,9 @@ func TestAreaByEditor(t *testing.T) {
 
 func TestAreaScreen(t *testing.T) {
 	t.Run("ScreenBuildAndAreaOperations", func(t *testing.T) {
-		first := area.New("Viewport", areaBody("view"), area.Opt{})
-		second := area.New("Properties", areaBody("props"), area.Opt{})
-		s := New(Opt{Axis: AxisV, Factor: 0.6}, first, second)
+		first := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+		second := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
+		s := rasm.Init(&Screen{Axis: AxisV, Factor: 0.6, Areas: []*area.Area{first, second}})
 		require.Equal(t, "screen", s.Type())
 		require.Len(t, Areas(s), 2)
 
@@ -838,7 +842,7 @@ func TestAreaScreen(t *testing.T) {
 		require.Same(t, s, areaScreen(areas[0]))
 
 		// headless layout and render
-		root := column.New(column.Opt{}, s)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{s}})
 		ctx := coretest.Bind(root)
 		raster := gpu.NewRaster(900, 600)
 		_, drawErr := ctx.Render(raster, 900, 600, true)
@@ -876,9 +880,9 @@ func TestAreaScreen(t *testing.T) {
 
 	t.Run("TwoAreaScreenVisualOrder", func(t *testing.T) {
 		// AxisV factor 0.5: the first template is the left area
-		first := area.New("Viewport", areaBody("view"), area.Opt{})
-		second := area.New("Properties", areaBody("props"), area.Opt{})
-		s := New(Opt{Axis: AxisV, Factor: 0.5}, first, second)
+		first := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+		second := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
+		s := rasm.Init(&Screen{Axis: AxisV, Factor: 0.5, Areas: []*area.Area{first, second}})
 		ctx := coretest.Bind(s)
 		ctx.Configure(800, 400)
 
@@ -892,9 +896,9 @@ func TestAreaScreen(t *testing.T) {
 		require.Less(t, a.X, b.X, "AxisV: the first area is on the left")
 
 		// AxisH factor 0.5: the first template is the top area
-		first2 := area.New("Viewport", areaBody("view"), area.Opt{})
-		second2 := area.New("Properties", areaBody("props"), area.Opt{})
-		s2 := New(Opt{Axis: AxisH, Factor: 0.5}, first2, second2)
+		first2 := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+		second2 := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
+		s2 := rasm.Init(&Screen{Axis: AxisH, Factor: 0.5, Areas: []*area.Area{first2, second2}})
 		ctx2 := coretest.Bind(s2)
 		ctx2.Configure(800, 400)
 
@@ -908,9 +912,9 @@ func TestAreaScreen(t *testing.T) {
 		require.Less(t, a2.Y, b2.Y, "AxisH: the first area is on top")
 
 		// a non-middle factor gives the first area its share, still first in order
-		first3 := area.New("Viewport", areaBody("view"), area.Opt{})
-		second3 := area.New("Properties", areaBody("props"), area.Opt{})
-		s3 := New(Opt{Axis: AxisV, Factor: 0.25}, first3, second3)
+		first3 := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+		second3 := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
+		s3 := rasm.Init(&Screen{Axis: AxisV, Factor: 0.25, Areas: []*area.Area{first3, second3}})
 		ctx3 := coretest.Bind(s3)
 		ctx3.Configure(800, 400)
 
@@ -989,8 +993,8 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, 0, area.RegionOf(hdr).Flag&area.RgnFlagHidden)
 	})
 
-	a := area.New("Viewport", areaBody("v"), area.Opt{})
-	s := New(Opt{}, a)
+	a := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("v")})
+	s := rasm.Init(&Screen{Areas: []*area.Area{a}})
 	ctx := coretest.Bind(s)
 	ctx.Configure(600, 400)
 	MaximizeArea(a)
@@ -1011,17 +1015,18 @@ func TestAreaFull(t *testing.T) {
 }
 
 func TestAreas(t *testing.T) {
-	first := area.New("Viewport", areaBody("view"), area.Opt{})
-	second := area.New("Properties", areaBody("props"), area.Opt{})
+	first := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("view")})
+	second := rasm.Init(&area.Area{EditorName: "Properties", Body: areaBody("props")})
 
 	var got *area.Area
 
-	s := New(Opt{
+	s := rasm.Init(&Screen{
 		Axis: AxisV,
 		OnWindow: func(region *area.Area) {
 			got = region
 		},
-	}, first, second)
+		Areas: []*area.Area{first, second},
+	})
 	ctx := coretest.Bind(s)
 	ctx.Configure(800, 400)
 
@@ -1043,7 +1048,7 @@ func TestAreas(t *testing.T) {
 }
 
 func TestCreateArea(t *testing.T) {
-	empty := New(Opt{}, nil)
+	empty := rasm.Init(&Screen{Areas: []*area.Area{nil}})
 	require.Empty(t, Areas(empty))
 
 	a := CreateArea(empty, "Outliner", AxisV, 0.5)
@@ -1300,7 +1305,7 @@ func TestScreen_Arrange(t *testing.T) {
 			r := newScreenRig(t, 600)
 			a := r.scr.area(0)
 			hdr, main := headerOf(t, a)
-			sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+			sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
 			require.True(t, a.Add(sb))
 			r.layout()
 
@@ -1342,7 +1347,7 @@ func TestScreen_Arrange(t *testing.T) {
 
 			_ = ctx
 
-			hdr := areaheader.New(rasm.Opt{}).BaseWidget()
+			hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 			require.True(t, a.Add(hdr))
 
 			main := text.New("", text.Opt{}).BaseWidget()
@@ -1399,7 +1404,7 @@ func TestScreen_Arrange(t *testing.T) {
 		require.False(t, area.RegionSetSize(hdr, 20000))
 
 		// a non-fixed side region takes its size
-		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
+		sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
 		require.True(t, a.Add(sb))
 		r.layout()
 		require.True(t, area.RegionSetSize(sb, 210))

@@ -22,13 +22,14 @@ type Fsmenu struct {
 	unwatch  func()
 }
 
-// New creates an independent bookmarks menu.
-func New() *Fsmenu {
-	w := &Fsmenu{}
+// Init binds the fsmenu at its final address.
+func (w *Fsmenu) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
 	w.BindPlaces(&filelist.Browser{Active: -1, Anchor: -1}, filelist.FBCatBookmarks)
-
-	return w
 }
 
 // BindPlaces displays a category and disconnects the previous one.
@@ -117,11 +118,11 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 	flex.Arrange(
 		rd,
 		w.LayoutRect,
-		flex.Opt{
+		flex.Layout{
 			Direction:   flex.Column,
-			Gap:         new(0),
-			Padding:     flex.Insets{Top: pad, Left: pad, Right: pad, Bottom: pad},
-			DefaultItem: flex.Item{Basis: &u},
+			Spacing:     flex.NoGap,
+			Insets:      flex.Insets{Top: pad, Left: pad, Right: pad, Bottom: pad},
+			DefaultItem: flex.Item{Basis: u},
 		},
 		w.Kids...)
 }

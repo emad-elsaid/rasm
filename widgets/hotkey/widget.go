@@ -16,29 +16,29 @@ import (
 
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
+	OnChange func(string)
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
 	caption     text.Text
 	Label, Text string
 	capturing   bool
-	placeholder string
+	Placeholder string
 }
 
-// New creates a shortcut field that begins capture on click.
-func New(title, value string, o Opt) *Hotkey {
-	w := &Hotkey{Label: title, Text: value, placeholder: o.Placeholder}
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-
-	w.SetTooltip(o.Tooltip)
-	o.Apply(w)
-
-	if o.OnChange != nil {
-		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { o.OnChange(w.Text) }})
+// Init binds the hotkey at its final address.
+func (w *Hotkey) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Text)
+		}
+	}})
 }
 
 // Arrange fits the shortcut caption.
@@ -243,8 +243,8 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 		v = "Press a key"
 	case w.Text != "":
 		v = w.Text
-	case w.placeholder != "":
-		v = w.placeholder
+	case w.Placeholder != "":
+		v = w.Placeholder
 	}
 
 	if w.Label != "" {

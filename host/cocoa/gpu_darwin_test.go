@@ -24,7 +24,7 @@ func TestWindow_DetachGPU(t *testing.T) {
 	)
 
 	mainThread(func() {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		ctx.OnRenderError = func(err error) { reported = append(reported, err) }

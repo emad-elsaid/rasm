@@ -25,7 +25,7 @@ func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.
 	t.Helper()
 
 	b := button.New("Pick", button.Opt{OnClick: click})
-	ctx := coretest.Bind(column.New(column.Opt{}, b))
+	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 	t.Cleanup(ctx.Free)
 	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
 
@@ -433,7 +433,7 @@ func TestAttach(t *testing.T) {
 		require.True(t, sameSelection)
 	})
 	t.Run("accessibility selection follows a scrolling row", func(t *testing.T) {
-		w := list.New([]string{"A", "B", "B", "D", "E", "F", "G", "H"}, 0, list.Opt{})
+		w := rasm.Init(&list.List{Items: []string{"A", "B", "B", "D", "E", "F", "G", "H"}})
 		s := coretest.New(w, 320, 80)
 
 		defer s.Close()

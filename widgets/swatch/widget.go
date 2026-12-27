@@ -20,49 +20,32 @@ import (
 
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
+	OnChange func(colors.Color)
+	Label    string
 	rasm.Base
 	rasm.ChangeHook
 	tooltip.Support
-	caption           *text.Text
+	caption           text.Text
 	Color             [4]float32
 	Unclamped         bool
-	Alpha, Square     bool
+	NoAlpha, Square   bool
 	ColorPickerOpener func(*rasm.Base) *rasm.Base
 }
 
-// New creates an RGBA color field; a click opens the color picker.
-func New(title string, value colors.Color, o Opt) *Swatch {
-	n := &Swatch{Alpha: true}
-	rasm.InitBase(n)
-
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
-
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	if title != "" {
-		n.SetLabel(title)
+// Init binds the swatch at its final address.
+func (w *Swatch) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if o.Picker == "square" {
-		n.SetSquare(true)
-	}
-
-	if o.NoAlpha {
-		n.SetAlpha(false)
-	}
-
-	n.SetColor([4]float32(value))
-
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
-			cb(n.ColorValue())
-		}})
-	}
-
-	return n
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
+	w.SetColor(w.Color)
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.ColorValue())
+		}
+	}})
 }
 
 // ColorValue returns the current RGBA color.
@@ -95,7 +78,7 @@ func (w *Swatch) SetValueColor(c colors.Color) {
 
 // AlphaEnabled reports whether the picker should show its alpha slider.
 func (w *Swatch) AlphaEnabled() bool {
-	return w.Alpha
+	return !w.NoAlpha
 }
 
 // SquarePicker reports whether the picker should use a square instead of a wheel.
@@ -177,8 +160,8 @@ func (w *Swatch) Press(e *input.Event) int {
 func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
 	var lw float32
 
-	if w.caption.Text != "" {
-		lw = text.PlainWidth(rd, w.caption.Text) + 2*rd.LayoutPad()
+	if w.Label != "" {
+		lw = text.PlainWidth(rd, w.Label) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
@@ -192,9 +175,9 @@ func (w *Swatch) Arrange(rd *rasm.Renderer) {
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *rasm.Renderer) {
 	lw := 0
-	if w.caption.Text != "" {
-		lw = int(text.PlainWidth(rd, w.caption.Text)) + 2*rd.Pad()
-		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	if w.Label != "" {
+		lw = int(text.PlainWidth(rd, w.Label)) + 2*rd.Pad()
+		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
@@ -225,20 +208,22 @@ func (w *Swatch) SetSquare(on bool) {
 func (w *Swatch) SetAlpha(on bool) {
 	w.Stale()
 
-	if w.Alpha != on {
-		w.Alpha = on
+	if w.NoAlpha == on {
+		w.NoAlpha = !on
 		w.Invalidate()
 	}
 }
 
 // LabelValue returns the control's label.
 func (w *Swatch) LabelValue() string {
-	return w.caption.Text
+	return w.Label
 }
 
 // SetLabel sets the control's label.
 func (w *Swatch) SetLabel(s string) {
-	w.caption.SetText(s)
+	w.Label = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 func (w *Swatch) ownsPopup() bool {

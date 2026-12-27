@@ -21,6 +21,7 @@ import (
 
 // TextField edits a single line with optional masking and live updates.
 type TextField struct {
+	OnChange func(string)
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
@@ -33,45 +34,24 @@ type TextField struct {
 	Live        bool
 }
 
-// New creates a single-line text field.
-func New(label, value string, o Opt) *TextField {
-	w := &TextField{}
-	rasm.InitBase(w)
-	w.SetTooltip(o.Tooltip)
-	w.Configure(label, value, o.Opt, o.OnChange)
-
-	if o.Placeholder != "" {
-		w.SetPlaceholder(o.Placeholder)
-	}
-
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
-	}
-
-	if o.Live {
-		w.SetLive(true)
-	}
-
-	return w
+// Init binds the editor at its final address.
+func (w *TextField) Init() {
+	w.InitFor(w)
 }
 
-// Configure sets the initial label, value and change callback on the owning widget.
-func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	if w.caption.Parent == nil {
-		w.caption.InitCaption(&w.Base)
+// InitFor binds the outer editor before initializing its editing state.
+func (w *TextField) InitFor(owner rasm.Widget) {
+	if w.Widget != nil {
+		return
 	}
 
-	o.Apply(w.Widget)
-
-	if label != "" {
-		w.SetLabel(label)
-	}
-
-	w.SetTextValue(value)
-
-	if onChange != nil {
-		rasm.On(w.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
-	}
+	rasm.InitBase(owner)
+	w.caption.InitCaption(&w.Base)
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Text)
+		}
+	}})
 }
 
 // Arrange fits the caption to its field.
@@ -435,7 +415,7 @@ func (w *TextField) TouchOverlay() rasm.Widget {
 		return nil
 	}
 
-	return selectionhandles.New(w)
+	return rasm.Init(&selectionhandles.SelectionHandles{Owner: w})
 }
 
 // WidgetInfo identifies a single-line input with drag selection.

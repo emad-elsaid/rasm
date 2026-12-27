@@ -12,7 +12,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(bytes.NewReader(nil), Opt{Autoplay: new(false)})
+		w := rasm.Init(&Video{Source: bytes.NewReader(nil), Paused: !false})
 		w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 		return w

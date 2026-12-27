@@ -1,6 +1,6 @@
 # Waveform monitor
 
-`waveformmonitor.New(frame, waveformmonitor.Opt{})` plots full-range
+`waveformmonitor.WaveformMonitor` plots full-range
 Rec. 709 luma from an `image.Image`. Each column shows the distribution
 of levels along that column of the picture. Black is 0%, white is 100%,
 and brighter traces indicate more pixels at that level.

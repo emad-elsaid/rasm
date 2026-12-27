@@ -25,7 +25,7 @@ func main() {
 	}
 
 	// #region video
-	view := video.New(bytes.NewReader(videoclip.Bytes()), video.Opt{Loop: true})
+	view := rasm.Init(&video.Video{Source: bytes.NewReader(videoclip.Bytes()), Repeat: true})
 	// #endregion video
 	example.ShowFilled("Video playback", 640, 400, view)
 }
@@ -76,7 +76,7 @@ func alternate() {
 		return
 	}
 
-	view := video.New(bytes.NewReader(data), video.Opt{Loop: true})
+	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Repeat: true})
 	if view.Video().Err() != nil {
 		example.ShowFilled("Remote video", 640, 400, text.New("Could not decode the MDN clip.", text.Opt{}))
 

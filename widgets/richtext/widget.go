@@ -29,23 +29,24 @@ type Run struct {
 // Richtext wraps one read-only document and keeps a selection across its runs.
 type Richtext struct {
 	rasm.Base
-	runs               []Run
+	Runs               []Run
 	text               string
-	onLink             func(string)
+	OnLink             func(string)
 	pressed            int
 	anchor, start, end int
 	measured           float32
 	page               layout
 }
 
-// New copies runs into a selectable document.
-func New(runs []Run, o Opt) *Richtext {
-	w := &Richtext{onLink: o.OnLink, start: -1}
-	rasm.InitBase(w)
-	o.Apply(w)
-	w.SetRuns(runs)
+// Init binds the richtext at its final address.
+func (w *Richtext) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return w
+	rasm.InitBase(w)
+	w.start = -1
+	w.SetRuns(w.Runs)
 }
 
 // WidgetInfo identifies an interactive label with pointer selection.
@@ -68,7 +69,7 @@ func (w *Richtext) SetRuns(runs []Run) {
 		plain.WriteString(run.Text)
 	}
 
-	w.runs = slices.Clone(runs)
+	w.Runs = slices.Clone(runs)
 	w.text = plain.String()
 	w.alignStyles()
 
@@ -236,9 +237,9 @@ func (w *Richtext) Release(e *input.Event) int {
 
 	w.pressed = -1
 
-	if pressed >= 0 && e.Inside && w.onLink != nil {
+	if pressed >= 0 && e.Inside && w.OnLink != nil {
 		if _, run := w.hit(e); run == pressed {
-			w.onLink(w.runs[run].Link)
+			w.OnLink(w.Runs[run].Link)
 		}
 	}
 
@@ -288,7 +289,7 @@ func (w *Richtext) Key(e *input.Event) int {
 }
 
 func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end int) {
-	run := w.runs[f.run]
+	run := w.Runs[f.run]
 	x, y := float32(w.X)+f.x, w.LayoutRect.Ymin+row.top
 	h := row.height
 	base := y + h*.5 + row.size*.36
@@ -367,7 +368,7 @@ func (w *Richtext) hit(e *input.Event) (offset, runIndex int) {
 			}
 		}
 
-		if !p.shared && w.runs[f.run].Link != "" {
+		if !p.shared && w.Runs[f.run].Link != "" {
 			return pos, f.run
 		}
 
@@ -429,7 +430,7 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 	*p = layout{limit: limit, size: size, family: family, mode: mode, generation: gen}
 	if w.uniformText(p) {
 		p.shared = true
-		p.paragraphs(rd, w.runs[0], w.text)
+		p.paragraphs(rd, w.Runs[0], w.text)
 		w.placeLinks(rd, p)
 
 		return p
@@ -455,11 +456,11 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 
 		for start < stop {
 			for start >= end {
-				end += len(w.runs[run].Text)
+				end += len(w.Runs[run].Text)
 				run++
 			}
 
-			f := p.style(w.runs[run-1])
+			f := p.style(w.Runs[run-1])
 
 			f.start, f.end, f.run = start, min(stop, end), run-1
 			f.width = f.measure(rd, w.text, f.end)
@@ -566,14 +567,14 @@ func (row *line) order(rd *rasm.Renderer, source string, paragraph *text.Run, st
 }
 
 func (w *Richtext) uniformText(p *layout) bool {
-	if len(w.runs) == 0 || strings.Contains(w.text, "\t") ||
+	if len(w.Runs) == 0 || strings.Contains(w.text, "\t") ||
 		strings.IndexFunc(w.text, func(r rune) bool { return r >= 128 }) < 0 {
 		return false
 	}
 
-	style := p.style(w.runs[0])
-	for _, run := range w.runs[1:] {
-		if run.Code != w.runs[0].Code || p.style(run) != style {
+	style := p.style(w.Runs[0])
+	for _, run := range w.Runs[1:] {
+		if run.Code != w.Runs[0].Code || p.style(run) != style {
 			return false
 		}
 	}
@@ -583,7 +584,7 @@ func (w *Richtext) uniformText(p *layout) bool {
 
 func (w *Richtext) placeLinks(rd *rasm.Renderer, p *layout) {
 	start, i := 0, 0
-	for index, run := range w.runs {
+	for index, run := range w.Runs {
 		end := start + len(run.Text)
 		if run.Link != "" {
 			for i < len(p.lines) && p.lines[i].end <= start {
@@ -675,7 +676,7 @@ func (f fragment) layout(rd *rasm.Renderer, content string) *text.Run {
 
 func (w *Richtext) alignStyles() {
 	start, end := 0, 0
-	for i, r := range w.runs {
+	for i, r := range w.Runs {
 		end += len(r.Text)
 
 		stop := max(start, end)
@@ -686,7 +687,7 @@ func (w *Richtext) alignStyles() {
 			stop, _ = text.StrCursorStepNextUTF8(w.text, prev)
 		}
 
-		w.runs[i].Text = w.text[start:stop]
+		w.Runs[i].Text = w.text[start:stop]
 		start = stop
 	}
 }

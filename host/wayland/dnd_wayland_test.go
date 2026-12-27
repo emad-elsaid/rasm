@@ -51,7 +51,7 @@ func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]rasm.DragEvent) {
 	t.Helper()
 
 	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
-	win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &client.Surface{}}
+	win := &Window{host: h, ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true, surface: &client.Surface{}}
 	win.surface.SetID(5)
 
 	h.windows = []*Window{win}
@@ -190,8 +190,8 @@ func TestHostState_DragDrop(t *testing.T) {
 	t.Run("local paths routed to the editor in device pixels", func(t *testing.T) {
 		var paths []string
 
-		field := textarea.New("", textarea.Opt{OnDropFiles: func(files []string) { paths = files }})
-		s := coretest.New(column.New(column.Opt{Padding: 20}, field), 400, 300)
+		field := rasm.Init(&textarea.Textarea{OnDropFiles: func(files []string) { paths = files }})
+		s := coretest.New(rasm.Init(&column.Column{Padding: 20, Content: []rasm.Widget{field}}), 400, 300)
 
 		defer s.Close()
 

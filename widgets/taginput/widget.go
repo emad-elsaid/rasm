@@ -20,43 +20,48 @@ import (
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
+	Initial     []string
+	Placeholder string
 	rasm.Base
 	layout   flex.Layout
 	field    *textfield.TextField
 	tags     []string
-	onChange func([]string)
+	OnChange func([]string)
 }
 
-// New trims the initial tags and drops blanks and exact duplicates.
-func New(tags []string, o Opt) *TagInput {
-	if o.Placeholder == "" {
-		o.Placeholder = "Add tag"
+// Init binds the taginput at its final address.
+func (w *TagInput) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	w := &TagInput{}
-	layout := flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
-	w.layout.InitFor(w, layout, nil)
+	if w.Placeholder == "" {
+		w.Placeholder = "Add tag"
+	}
 
-	w.field = textfield.New("", "", textfield.Opt{
-		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
-	})
+	layout := flex.Layout{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout = layout
+	w.layout.Bind(w, nil)
+
+	w.field = rasm.Init(&textfield.TextField{Events: true, Disabled: w.Disabled, Placeholder: w.Placeholder})
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 
 	add := button.New("", button.Opt{
-		Tooltip: tooltip.Text("Add tag"), Disabled: o.Disabled,
+		Tooltip: tooltip.Text("Add tag"), Disabled: w.Disabled,
 		Icon: icons.Add(), OnClick: w.submit,
 	})
-	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
+	editor := rasm.Init(&row.Row{
+		Items:   []flex.Item{flex.Portion(1), {}},
+		Align:   true,
+		Content: []rasm.Widget{w.field, add},
+	})
 	w.Add(editor)
 	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
-	for _, tag := range tags {
-		w.AddTag(tag)
+	for _, tag := range w.Initial {
+		w.addTag(tag)
 	}
-
-	w.onChange = o.OnChange
-
-	return w
+	w.Initial = nil
 }
 
 // Measure returns the preferred size of the controls.
@@ -99,6 +104,14 @@ func (w *TagInput) SetEnabled(on bool) {
 
 // AddTag appends a trimmed, nonempty tag unless it already exists.
 func (w *TagInput) AddTag(tag string) bool {
+	if !w.addTag(tag) {
+		return false
+	}
+	w.changed()
+	return true
+}
+
+func (w *TagInput) addTag(tag string) bool {
 	tag = strings.TrimSpace(tag)
 	if tag == "" || slices.Contains(w.tags, tag) {
 		return false
@@ -115,7 +128,6 @@ func (w *TagInput) AddTag(tag string) bool {
 	w.AddAt(chip, len(w.tags))
 
 	w.tags = append(w.tags, tag)
-	w.changed()
 
 	return true
 }
@@ -167,7 +179,7 @@ func (w *TagInput) submit() {
 }
 
 func (w *TagInput) changed() {
-	if w.onChange != nil {
-		w.onChange(w.Tags())
+	if w.OnChange != nil {
+		w.OnChange(w.Tags())
 	}
 }

@@ -23,7 +23,7 @@ func TestHostState_Present(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	child := button.New("A", button.Opt{})
 	root.Add(child)
 
@@ -57,7 +57,7 @@ func TestHostState_Present(t *testing.T) {
 func TestHostState_EnsureCursorShape(t *testing.T) {
 	liveHost(t)
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	win, err := NewWindow("cursor shape", ctx, 32, 32)
 	require.NoError(t, err)
 
@@ -143,7 +143,7 @@ func TestHostState_SetupTextInput(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	win, err := NewWindow("Rasm ime test", ctx, 64, 64)
 	require.NoError(t, err)
 
@@ -164,7 +164,7 @@ func TestHostState_SetupTextInput(t *testing.T) {
 func TestWindow_SetVSync(t *testing.T) {
 	liveHost(t)
 
-	win, err := NewWindow("frame pacing", rasm.NewContext(column.New(column.Opt{})), 64, 64)
+	win, err := NewWindow("frame pacing", rasm.NewContext(rasm.Init(&column.Column{})), 64, 64)
 	require.NoError(t, err)
 
 	defer win.Free()
@@ -195,7 +195,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	child := button.New("A", button.Opt{})
 	root.Add(child)
 

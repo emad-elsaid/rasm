@@ -1,6 +1,6 @@
 # Markdown
 
-`markdown.New(source, opt)` displays formatted text, tables, links, and
+`markdown.Markdown` displays formatted text, tables, links, and
 fenced code blocks.
 
 ## Example
@@ -16,14 +16,12 @@ See [Streaming chat](/guide/chat) for an example of updating a response as
 new text arrives.
 
 ```go
-doc := markdown.New(source, markdown.Opt{
-    OnLink: showDestination, LineNumbers: true, MaxCodeLines: 8,
-})
-viewport := scroll.New(doc, scroll.Opt{Height: 320})
+doc := rasm.Init(&markdown.Markdown{Source: source, OnLink: showDestination, LineNumbers: true, MaxCodeLines: 8})
+viewport := rasm.Init(&scroll.Scroll{Content: doc, Height: 320})
 ```
 
 `doc.SetSource(next)` replaces the document. Use it on the UI goroutine.
-The document wraps to its assigned width. Use `scroll.New` for a bounded
+The document wraps to its assigned width. Use `scroll.Scroll` for a bounded
 viewport. Each paragraph or table cell has its own text selection.
 
 Goldmark parses headings, emphasis, inline code, links, lists, task markers,

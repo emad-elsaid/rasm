@@ -32,7 +32,7 @@ func TestKeyLabel(t *testing.T) {
 }
 
 func TestCapturing(t *testing.T) {
-	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+	ctx, _, hk := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Hotkey{}))
 	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
 	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
@@ -59,10 +59,10 @@ func TestCapturing(t *testing.T) {
 
 func TestHotkey_Key(t *testing.T) {
 	t.Run("capture started before mount cannot clear another focus", func(t *testing.T) {
-		hk, next := New("", "", Opt{}), New("", "", Opt{})
+		hk, next := rasm.Init(&Hotkey{}), rasm.Init(&Hotkey{})
 		hk.Activate()
 
-		s := coretest.New(column.New(column.Opt{}, hk, next), 240, 120)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{hk, next}}), 240, 120)
 		defer s.Close()
 
 		next.Activate()
@@ -72,8 +72,8 @@ func TestHotkey_Key(t *testing.T) {
 	})
 
 	t.Run("change callback starts another capture", func(t *testing.T) {
-		hk, next := New("", "", Opt{}), New("", "", Opt{})
-		s := coretest.New(column.New(column.Opt{}, hk, next), 240, 120)
+		hk, next := rasm.Init(&Hotkey{}), rasm.Init(&Hotkey{})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{hk, next}}), 240, 120)
 
 		defer s.Close()
 
@@ -89,7 +89,7 @@ func TestHotkey_Key(t *testing.T) {
 }
 
 func TestHotkey_Activate(t *testing.T) {
-	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+	ctx, _, hk := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Hotkey{}))
 
 	hk.Text = "Ctrl B"
 	require.Equal(t, 1, hk.Key(&input.Event{Keysym: "Return"}))
@@ -101,7 +101,7 @@ func TestHotkey_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("HotkeyDrawStates", func(t *testing.T) {
-		ctx, root, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
+		ctx, root, hk := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Hotkey{}))
 
 		ctx.LayoutDirty = true
 		ctx.Layout()
@@ -123,7 +123,7 @@ func TestHotkey_Draw(t *testing.T) {
 
 	t.Run("HotkeyDrawStatesDiffer", func(t *testing.T) {
 		r := coretest.Frame(rd, 120, 40)
-		h := New("", "", Opt{})
+		h := rasm.Init(&Hotkey{})
 
 		rasm.Arrange(h, 0, 0, 100, 20, rd)
 		rasm.DrawTree(h, rd)
@@ -139,7 +139,7 @@ func TestHotkey_Draw(t *testing.T) {
 func TestHotkey_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	hk := New("", "", Opt{})
+	hk := rasm.Init(&Hotkey{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue, hk.Meta.Flags)
 
 	w, h := hk.Measure(rd)

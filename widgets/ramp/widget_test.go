@@ -15,7 +15,7 @@ import (
 )
 
 func TestEvaluate(t *testing.T) {
-	ramp := New()
+	ramp := rasm.Init(&Ramp{})
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
 	require.Equal(t, 2, ramp.Count())
@@ -74,7 +74,7 @@ func TestEvaluate(t *testing.T) {
 }
 
 func TestGet(t *testing.T) {
-	ramp := New()
+	ramp := rasm.Init(&Ramp{})
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
@@ -140,7 +140,7 @@ func checkRampRemoval(t *testing.T, ramp *Ramp) {
 }
 
 func TestRamp_Count(t *testing.T) {
-	ramp := New()
+	ramp := rasm.Init(&Ramp{})
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
@@ -176,7 +176,7 @@ func TestRamp_Count(t *testing.T) {
 
 func TestRamp_Press(t *testing.T) {
 	t.Run("insert past 32 stops", func(t *testing.T) {
-		r := New()
+		r := rasm.Init(&Ramp{})
 		pos := make([]float32, 32)
 		cols := make([][4]float32, 32)
 
@@ -187,7 +187,7 @@ func TestRamp_Press(t *testing.T) {
 
 		Set(r, pos, cols, len(pos))
 
-		s := coretest.New(column.New(column.Opt{}, r), 320, 100)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{r}}), 320, 100)
 
 		defer s.Close()
 
@@ -206,8 +206,8 @@ func TestRamp_Press(t *testing.T) {
 	})
 
 	t.Run("drag new stop away from endpoint", func(t *testing.T) {
-		ramp := New()
-		s := coretest.New(column.New(column.Opt{}, ramp), 320, 100)
+		ramp := rasm.Init(&Ramp{})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{ramp}}), 320, 100)
 
 		defer s.Close()
 
@@ -231,8 +231,8 @@ func TestRamp_Press(t *testing.T) {
 
 	for _, edge := range []string{"left", "right"} {
 		t.Run(edge, func(t *testing.T) {
-			ramp := New()
-			s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+			ramp := rasm.Init(&Ramp{})
+			s := coretest.New(rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{ramp}}), 320, 100)
 
 			defer s.Close()
 
@@ -258,8 +258,8 @@ func TestRamp_Press(t *testing.T) {
 		})
 	}
 
-	ramp := New()
-	s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+	ramp := rasm.Init(&Ramp{})
+	s := coretest.New(rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{ramp}}), 320, 100)
 
 	defer s.Close()
 
@@ -290,7 +290,7 @@ func TestRamp_Press(t *testing.T) {
 func TestRamp_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 260, 120)
-	ramp := New()
+	ramp := rasm.Init(&Ramp{})
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
 	ramp.Draw(rd)
@@ -325,7 +325,7 @@ func TestRamp_Draw(t *testing.T) {
 func TestRamp_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	ramp := New()
+	ramp := rasm.Init(&Ramp{})
 	require.Equal(t, a11y.RoleGroup, ramp.Meta.A11yRole)
 
 	w, h := rasm.Natural(ramp, rd)

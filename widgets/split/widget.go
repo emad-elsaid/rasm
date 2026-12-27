@@ -24,7 +24,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 	}
 
 	w := &Split{}
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, DefaultItem: flex.Portion(1), Resolve: w.paneItem}
+	layout := flex.Layout{Align: o.Align, DefaultItem: flex.Portion(1), Resolve: w.paneItem}
 	children := []rasm.Widget{left, right}
 
 	if o.Resizable {
@@ -32,7 +32,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 
 		var start float32
 
-		w.grip = divider.New(divider.Opt{
+		w.grip = rasm.Init(&divider.Divider{
 			Disabled: o.Disabled,
 			OnPress:  func() { start = w.Factor() },
 			OnDrag:   func(dx int) { w.resize(start, dx, o.MinPaneUnits) },
@@ -41,8 +41,11 @@ func New(left, right rasm.Widget, o Opt) *Split {
 		children = []rasm.Widget{left, w.grip, right}
 	}
 
-	w.InitFor(w, layout, children)
+	w.Layout = layout
+	w.Layout.Bind(w, children)
+	o.Apply(w)
 
+	w.Spacing = o.Spacing
 	w.Padding = o.Padding
 	w.SetSplit(initial)
 

@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestPanelBody_Init(t *testing.T) {
 	row := text.New("Value", text.Opt{})
-	body := New(row)
+	body := rasm.Init(&PanelBody{Content: []rasm.Widget{row}})
 	rd := rasm.NewRenderer()
 	rasm.Arrange(body, 0, 0, 200, 100, rd)
 	require.Equal(t, rd.Pad(), row.X)

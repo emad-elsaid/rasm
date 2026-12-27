@@ -33,7 +33,7 @@ import (
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
 	Hot       int
 	Edit      *editing.Editor
@@ -44,15 +44,16 @@ type Filelist struct {
 	RenameRow int
 }
 
-// New creates an independent file list with no selection.
-func New() *Filelist {
-	w := &Filelist{Hot: -1, RenameRow: -1}
+// Init binds the filelist at its final address.
+func (w *Filelist) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption.InitCaption(&w.Base)
+	w.Hot, w.RenameRow = -1, -1
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
-
-	return w
 }
 
 // HoveredIndex returns the hovered file row or -1.

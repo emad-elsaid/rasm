@@ -1,6 +1,6 @@
 # Popover panel
 
-`popoverpanel.New` temporarily borrows a body from its owner. Closing the
+`popoverpanel.PopoverPanel` temporarily borrows a body from its owner. Closing the
 popup restores the body's original parent. For a button that manages this
 automatically, use [Popover](/components/popover).
 

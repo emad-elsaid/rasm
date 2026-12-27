@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -13,7 +14,7 @@ import (
 func TestGrid_Arrange(t *testing.T) {
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		g := New(Opt{}, text.New("a", text.Opt{}), text.New("b", text.Opt{}))
+		g := rasm.Init(&Grid{Content: []rasm.Widget{text.New("a", text.Opt{}), text.New("b", text.Opt{})}})
 		g.SetPaddingUnits(0.25)
 		g.SetSpacingUnits(0.125)
 
@@ -35,8 +36,8 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	t.Run("Adjacent columns share half-pixel boundaries", func(t *testing.T) {
-		g := New(Opt{Columns: new(12)})
-		g.SetSpacing(0)
+		g := rasm.Init(&Grid{Columns: 12})
+		g.SetSpacing(flex.NoGap)
 
 		for range 12 {
 			g.Add(text.New("x", text.Opt{}))
@@ -55,8 +56,8 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	t.Run("Last column reaches the parent edge", func(t *testing.T) {
-		g := New(Opt{Columns: new(7)})
-		g.SetSpacing(0)
+		g := rasm.Init(&Grid{Columns: 7})
+		g.SetSpacing(flex.NoGap)
 
 		for range 7 {
 			g.Add(text.New("x", text.Opt{}))
@@ -67,7 +68,7 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	rd := rasm.NewRenderer()
-	g := New(Opt{}) // init sets columns 2
+	g := rasm.Init(&Grid{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 
 	a, b, c := text.New("a", text.Opt{}), text.New("b", text.Opt{}), text.New("c", text.Opt{})

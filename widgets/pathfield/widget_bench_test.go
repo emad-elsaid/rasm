@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("File", "scene.png", Opt{})
+		return rasm.Init(&PathField{Label: "File", Initial: "scene.png"})
 	})
 }

@@ -1,13 +1,13 @@
-# `separator.New`
+# `separator.Separator`
 
-Adds flexible empty space, typically between items in a `row.New`.
+Adds flexible empty space, typically between items in a `row.Row`.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Opt.Disabled` | `bool` | Starts with input turned off. |
-| `Opt.Hidden` | `bool` | Starts hidden. |
+| `Disabled` | `bool` | Starts with input turned off. |
+| `Hidden` | `bool` | Starts hidden. |
 
 ## Examples
 

@@ -18,37 +18,44 @@ import (
 
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
+	Title    string
+	Content  []rasm.Widget
+	OnToggle func(bool)
 	rasm.Base
-	collapsed bool
+	Collapsed bool
 	Body      *column.Column
-	caption   *text.Text
+	caption   text.Text
 }
 
-// New stacks children below title, initially expanded unless configured otherwise.
-func New(title string, o Opt, children ...rasm.Widget) *Disclosure {
-	w := &Disclosure{Body: column.New(column.Opt{}, children...)}
-	rasm.InitBase(w)
-	o.Apply(w)
-	w.Add(w.Body)
-
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
-	w.SetCollapsed(o.Collapsed)
-
-	if o.OnToggle != nil {
-		rasm.On(w, rasm.Handlers{Toggle: o.OnToggle})
+// Init binds the disclosure at its final address.
+func (w *Disclosure) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(w)
+	w.Body = rasm.Init(&column.Column{Content: w.Content})
+	w.Content = nil
+	w.Add(w.Body)
+	w.caption.InitCaption(&w.Base)
+	w.SetCollapsed(w.Collapsed)
+	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
+		if w.OnToggle != nil {
+			w.OnToggle(open)
+		}
+	}})
 }
 
 // DisplayText returns the heading.
 func (w *Disclosure) DisplayText() string {
-	return w.caption.Text
+	return w.Title
 }
 
 // SetText replaces the heading and requests layout.
 func (w *Disclosure) SetText(s string) {
-	w.caption.SetText(s)
+	w.Title = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 // WidgetInfo exposes the heading as a collapsible group.
@@ -58,18 +65,18 @@ func (*Disclosure) WidgetInfo() rasm.Metadata {
 
 // IsCollapsed reports whether the body is hidden.
 func (w *Disclosure) IsCollapsed() bool {
-	return w.collapsed
+	return w.Collapsed
 }
 
 // SetCollapsed updates visibility without sending a user event.
 func (w *Disclosure) SetCollapsed(on bool) {
-	w.UpdateStyle(&w.collapsed, on, true)
+	w.UpdateStyle(&w.Collapsed, on, true)
 	w.Body.SetVisible(!on)
 }
 
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
-	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.caption.Text)
+	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.Title)
 	if w.IsCollapsed() {
 		return headerWidth, rd.LayoutUnit()
 	}
@@ -168,7 +175,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	}
 
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.caption.Text, col, false)
+	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title, col, false)
 	rd.ClipPop()
 	rasm.DrawTree(w.Body, rd)
 }

@@ -29,7 +29,7 @@ import (
 )
 
 func TestWindow_InstallHost(t *testing.T) {
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 
 	ctx.Host = rasm.HostFuncs{DataFunc: func() any { return "before" }}
 
@@ -246,7 +246,7 @@ func TestNewWindow(t *testing.T) {
 
 			t.Setenv("RASM_UI_SCALE", "1")
 
-			root := column.New(column.Opt{}).BaseWidget()
+			root := rasm.Init(&column.Column{}).BaseWidget()
 			ctx := rasm.NewContext(root)
 			win, err := NewWindow("Rasm test", ctx, 64, 64)
 			require.NoError(t, err)
@@ -298,7 +298,7 @@ func TestNewWindow(t *testing.T) {
 			t.Setenv("RASM_UI_SCALE", "1")
 
 			mk := func(title string) *Window {
-				root := column.New(column.Opt{}).BaseWidget()
+				root := rasm.Init(&column.Column{}).BaseWidget()
 				root.Add(button.New(title, button.Opt{}))
 
 				w, err := NewWindow(title, rasm.NewContext(root), 48, 48)
@@ -331,7 +331,7 @@ func TestNewWindow(t *testing.T) {
 	t.Run("NewWindowReturnsConnectError", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
 
-		_, err := NewWindow("no display", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+		_, err := NewWindow("no display", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "x11:")
 	})
@@ -513,7 +513,7 @@ func TestWindow_RenderIfPending(t *testing.T) {
 }
 
 func TestWindow_SetVSync(t *testing.T) {
-	w := &Window{ctx: rasm.NewContext(column.New(column.Opt{}))}
+	w := &Window{ctx: rasm.NewContext(rasm.Init(&column.Column{}))}
 	defer w.ctx.Free()
 
 	start := time.Now()
@@ -587,7 +587,7 @@ func TestWindow_Render(t *testing.T) {
 
 	for _, mode := range []string{"manual", "loop"} {
 		t.Run(mode+" submission failure", func(t *testing.T) {
-			ctx := rasm.NewContext(column.New(column.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 			defer ctx.Free()
 
 			var reported []error
@@ -638,7 +638,7 @@ func (c *touchbot) Press(*input.Event) int {
 func TestWindow_Touch(t *testing.T) {
 	pressed := 0
 	widget := &touchbot{pressed: &pressed}
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	n := rasm.InitBase(widget)
 	root.Add(n)
 

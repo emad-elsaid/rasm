@@ -1,6 +1,6 @@
 # Property Inspector
 
-`propertyinspector.New` binds a slice of numeric fields. Keep the same object
+`propertyinspector.PropertyInspector` binds a slice of numeric fields. Keep the same object
 order in each `Values` slice.
 
 **Mixed** shows that values differ. The number

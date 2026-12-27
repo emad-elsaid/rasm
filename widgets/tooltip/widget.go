@@ -40,17 +40,18 @@ func paragraphStyle(rd *rasm.Renderer, index int) ([4]uint8, float32) {
 
 // Support lends a detached widget to a passive hover layer.
 type Support struct {
-	content *rasm.Base
+	Tooltip rasm.Widget
 	active  *Tooltip
 }
 
 // TooltipText returns the readable text of the configured hint.
 func (s *Support) TooltipText() string {
-	if !available(s.content) {
+	n := rasm.BaseOf(s.Tooltip)
+	if !available(n) {
 		return ""
 	}
 
-	return description(s.content)
+	return description(n)
 }
 
 // AccessibleDescription supplies a description or a fallback name.
@@ -67,7 +68,7 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 		return
 	}
 
-	s.content = next
+	s.Tooltip = content
 
 	if w == nil {
 		return
@@ -86,8 +87,9 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 
 // HasHoverOverlay reports whether the hint is detached or already on this control.
 func (s *Support) HasHoverOverlay() bool {
-	return s.content != nil &&
-		(s.content.Parent == nil && s.content.Ctx() == nil || s.active != nil && s.content.Parent == &s.active.Base)
+	n := rasm.BaseOf(s.Tooltip)
+
+	return n != nil && (n.Parent == nil && n.Ctx() == nil || s.active != nil && n.Parent == &s.active.Base)
 }
 
 // HoverOverlay starts the delay unless the host requests immediate display.
@@ -97,7 +99,7 @@ func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.HoverLayer
 		return nil
 	}
 
-	w := New(nil)
+	w := rasm.Init(&Tooltip{})
 
 	w.source = s
 
@@ -205,6 +207,7 @@ func Visible(ctx *rasm.Context) bool {
 
 // Tooltip surrounds a single content widget with a passive hint surface.
 type Tooltip struct {
+	Content rasm.Widget
 	rasm.Base
 	source   *Support
 	timer    rasm.Timer
@@ -212,15 +215,18 @@ type Tooltip struct {
 	retained bool
 }
 
-// New creates a standalone preview that owns its content.
-func New(content rasm.Widget) *Tooltip {
-	w := &Tooltip{}
+// Init binds the tooltip at its final address.
+func (w *Tooltip) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
 	w.Reach = 12
-	w.Add(content)
-
-	return w
+	if w.Content != nil {
+		w.Add(w.Content)
+		w.Content = nil
+	}
 }
 
 // WidgetInfo identifies the passive hint.
@@ -344,7 +350,7 @@ func (w *Tooltip) release() {
 }
 
 func (w *Tooltip) borrow() bool {
-	child := w.source.content
+	child := rasm.BaseOf(w.source.Tooltip)
 	if child == w.borrowed && child != nil && child.Parent == &w.Base {
 		return true
 	}

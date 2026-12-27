@@ -28,7 +28,7 @@ func (*responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
 }
 
 func TestWindow_Transport(t *testing.T) {
-	ctx := coretest.Bind(column.New(column.Opt{}))
+	ctx := coretest.Bind(rasm.Init(&column.Column{}))
 	defer ctx.Free()
 
 	_, drawErr := ctx.Render(gpu.NewRaster(200, 100), 200, 100, true)

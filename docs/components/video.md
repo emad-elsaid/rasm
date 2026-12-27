@@ -1,6 +1,6 @@
 # Video
 
-`video.New` draws silent H.264 video from a non-fragmented MP4. The widget
+`video.Video` draws silent H.264 video from a non-fragmented MP4. The widget
 renders only the picture. Put playback buttons or a timeline outside the
 video and call `view.Video().Play()`, `Pause()` or `Seek(t)` from their callbacks.
 
@@ -14,10 +14,10 @@ its own cursor. Keep the source open until playback ends and close it yourself.
 ```go
 file, err := os.Open("movie.mp4")
 if err != nil {
-    return err
+	return err
 }
 defer file.Close()
-view := video.New(file, video.Opt{Loop: true})
+view := rasm.Init(&video.Video{Source: file, Repeat: true})
 a := app.New()
 a.NewWindow("Video", view)
 defer a.Close()
@@ -41,7 +41,7 @@ goroutine to share playback and seeking.
 player := video.OpenFS(files, "movie.mp4")
 player.FrameBudget = 32 << 20
 player.SetPoster("poster.png")
-view := video.New(nil, video.Opt{})
+view := rasm.Init(&video.Video{})
 view.SetVideo(player, rasm.FitContain)
 player.Play()
 ```
@@ -55,11 +55,11 @@ its format. For example, use `import _ "image/png"` for a `.png` poster.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `src` | `io.ReadSeeker` | Borrowed source. `nil` leaves the surface empty. |
-| `Autoplay` | `*bool` | Defaults to `true` for `nil`. Set to `false` to pause after loading. |
-| `Loop` | `bool` | Configure looping. |
-| `Poster` | `string` | Optional fallback image on disk. |
-| `Fit` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
+| `Source` | `io.ReadSeeker` | Borrowed source. `nil` leaves the surface empty. |
+| `Paused` | `bool` | Start with playback paused. |
+| `Repeat` | `bool` | Configure looping. |
+| `PosterPath` | `string` | Optional fallback image on disk. |
+| `FitMode` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
 | `OnState` | `func(int)` | Called when player state changes. |
 | `OnEnded` | `func()` | Called when state reports ended. |
 

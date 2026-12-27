@@ -46,7 +46,7 @@ func main() {
 		"Context menu",
 		[2]int{520, 220},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, target),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{target}}),
 	)
 	// #endregion context-menu
 	example.Run(window)
@@ -83,7 +83,7 @@ func alternate() {
 		"Canvas context menu",
 		[2]int{520, 220},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, target),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{target}}),
 	)
 	// #endregion context-menu-alternate
 	example.Run(window)

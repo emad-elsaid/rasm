@@ -28,7 +28,7 @@ with fuzzy search, use the arrow keys to move, and press Enter to run the
 highlighted action. Setting `Disabled` on a parent menu blocks all its descendants.
 The palette receives keystrokes while open without moving the editor's focus.
 Reuse a `menu.RecentSearches` value to rank recent choices first for short
-queries. Pass the same pointer to `menu.Opt.History` or `menu.Opts.History`
+queries. Pass the same pointer to `menu.Menu.History` or `menu.Opts.History`
 to share choices with other menus. Pass `nil` for a private history.
 
 Use a root key handler when the shortcut should also work during text entry:

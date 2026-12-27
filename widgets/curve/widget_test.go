@@ -15,7 +15,7 @@ import (
 )
 
 func TestEvaluate(t *testing.T) {
-	curve := New()
+	curve := rasm.Init(&Curve{})
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
 	require.InDelta(t, 8, curve.HeightUnits, 0)
@@ -85,7 +85,7 @@ func TestCount(t *testing.T) {
 		rd := rasm.NewRenderer()
 		coretest.Frame(rd, 200, 200)
 
-		c := New()
+		c := rasm.Init(&Curve{})
 
 		c.W, c.H = 200, 200
 
@@ -106,7 +106,7 @@ func TestCount(t *testing.T) {
 	})
 
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
-		curve := New()
+		curve := rasm.Init(&Curve{})
 
 		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
@@ -155,7 +155,7 @@ func TestCount(t *testing.T) {
 		addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
 			t.Helper()
 
-			curve := New()
+			curve := rasm.Init(&Curve{})
 
 			curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 			Set(curve, 0, pts, len(pts))
@@ -185,7 +185,7 @@ func TestCount(t *testing.T) {
 func TestCurve_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 260, 220)
-	curve := New()
+	curve := rasm.Init(&Curve{})
 
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Draw(rd)
@@ -208,7 +208,7 @@ func TestCurve_Draw(t *testing.T) {
 }
 
 func TestSet(t *testing.T) {
-	curve := New()
+	curve := rasm.Init(&Curve{})
 	Set(curve, 0, [][2]float32{{0, 0.25}}, 5)
 	require.Equal(t, 1, Count(curve, 0))
 	Set(curve, 0, nil, 3)
@@ -220,7 +220,7 @@ func TestSet(t *testing.T) {
 func TestCurve_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	curve := New()
+	curve := rasm.Init(&Curve{})
 	require.Equal(t, a11y.RoleGroup, curve.Meta.A11yRole)
 
 	w, h := rasm.Natural(curve, rd)

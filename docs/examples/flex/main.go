@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -15,25 +16,30 @@ import (
 func main() {
 	// #region flex
 	light := func(name string, power float64) *box.Box {
-		return box.New(box.Opt{Padding: 12, Spacing: new(8)},
-			text.New(name, text.Opt{Bold: true}),
-			slider.New("Power", power, slider.Opt{Precision: new(2)}),
-			checkbox.New("Shadows", power > 0.5, checkbox.Opt{}),
-		)
+		return rasm.Init(&box.Box{
+			Padding: 12,
+			Spacing: 8,
+			Content: []rasm.Widget{
+				text.New(name, text.Opt{Bold: true}),
+				rasm.Init(&slider.Slider{Label: "Power", Value: power, Precision: 2}),
+				rasm.Init(&checkbox.Checkbox{Label: "Shadows", Value: checkbox.State(power > 0.5)}),
+			},
+		})
 	}
 
-	root := flex.New(flex.Opt{
+	root := rasm.Init(&flex.Flex{
 		Wrap:         flex.Wrap,
-		Gap:          new(8),
+		Spacing:      8,
 		AlignContent: flex.Start,
-		DefaultItem:  flex.Item{Basis: new(float32(160)), Grow: 1},
-	},
-		light("Key light", 0.9),
-		light("Fill light", 0.35),
-		light("Rim light", 0.65),
-		light("Background", 0.25),
-		light("Ambient", 0.5),
-	)
+		DefaultItem:  flex.Item{Basis: 160, Grow: 1},
+		Content: []rasm.Widget{
+			light("Key light", 0.9),
+			light("Fill light", 0.35),
+			light("Rim light", 0.65),
+			light("Background", 0.25),
+			light("Ambient", 0.5),
+		},
+	})
 	// #endregion flex
 	example.Show("Flex", 600, 270, root)
 }

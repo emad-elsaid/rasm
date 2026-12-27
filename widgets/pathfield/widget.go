@@ -15,29 +15,36 @@ import (
 
 // PathField pairs an editable path with a file or directory picker.
 type PathField struct {
+	Label, Initial string
+	OnChange       func(string)
 	rasm.Base
 	layout    flex.Layout
 	field     *textfield.TextField
-	directory bool
-	onBrowse  func() string
+	Directory bool
+	OnBrowse  func() string
 }
 
-// New uses OnBrowse when provided and otherwise opens a file browser.
-func New(label, value string, o Opt) *PathField {
-	field := textfield.New(label, value, textfield.Opt{
-		OnChange: o.OnChange,
-	})
+// Init binds the pathfield at its final address.
+func (root *PathField) Init() {
+	if root.Widget != nil {
+		return
+	}
+
+	field := rasm.Init(&textfield.TextField{Label: root.Label, Text: root.Initial, OnChange: func(value string) {
+		if root.OnChange != nil {
+			root.OnChange(value)
+		}
+	}})
 	browse := button.New("", button.Opt{
 		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
 	})
-	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
+	root.field = field
 
-	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
-	root.layout.InitFor(root, options, []rasm.Widget{field, browse})
+	options := flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
+	root.layout = options
+	root.layout.Bind(root, []rasm.Widget{field, browse})
 
 	rasm.On(browse, rasm.Handlers{Click: func() { Browse(root) }})
-
-	return root
 }
 
 // Measure returns the preferred size of the controls.
@@ -85,7 +92,7 @@ func SetPathFieldValueSilent(n *PathField, path string) {
 
 // Directory reports whether the picker chooses folders.
 func Directory(n *PathField) bool {
-	return n != nil && n.directory
+	return n != nil && n.Directory
 }
 
 // Browse activates the field's folder button.
@@ -96,8 +103,8 @@ func Browse(n *PathField) {
 
 	var path string
 
-	if n.onBrowse != nil {
-		path = n.onBrowse()
+	if n.OnBrowse != nil {
+		path = n.OnBrowse()
 	} else {
 		path = n.pickPath()
 	}
@@ -109,7 +116,7 @@ func Browse(n *PathField) {
 
 func (w *PathField) pickPath() string {
 	mode := filebrowser.FBModeOpen
-	if w.directory {
+	if w.Directory {
 		mode = filebrowser.FBModeDirectory
 	}
 

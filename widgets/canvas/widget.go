@@ -70,7 +70,7 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
 	layout          frame.Layout
 	BG              [4]float32
@@ -79,15 +79,14 @@ type Canvas struct {
 	data            canvasData
 }
 
-// New creates a canvas for display-list items.
-func New(o rasm.Opt) *Canvas {
-	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n))
+// Init binds the canvas at its final address.
+func (w *Canvas) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
-	o.Apply(n)
-
-	return n
+	w.layout.InitLayout(rasm.InitBase(w))
+	w.caption.InitCaption(&w.Base)
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.
@@ -844,10 +843,10 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
 			rd.ClipPush(int(scalar.FloorF(ox+it.Clip[0])), int(scalar.FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
-			canvasItemDraw(rd, n.caption, ci, ox, oy)
+			canvasItemDraw(rd, &n.caption, ci, ox, oy)
 			rd.ClipPop()
 		} else {
-			canvasItemDraw(rd, n.caption, ci, ox, oy)
+			canvasItemDraw(rd, &n.caption, ci, ox, oy)
 		}
 	}
 

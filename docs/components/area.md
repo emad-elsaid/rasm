@@ -8,11 +8,11 @@ optional named regions. Use `SplitArea`, `JoinArea`, `DockArea`,
 
 | Attribute | Type | Description |
 |---|---|---|
-| `editor` | `string` | Name shown for this editor area. |
-| `body` | `rasm.Widget` | Main content or `nil`. |
-| `area.Opt.Header` | `[]rasm.Widget` | Header children. Pass `nil` to omit the header. |
+| `EditorName` | `string` | Name shown for this editor area. |
+| `Body` | `rasm.Widget` | Main content or `nil`. |
+| `Header` | `[]rasm.Widget` | Header children. Pass `nil` to omit the header. |
 
-`area.New(editor, body, opt)` creates an area. The body fills the main region,
+`area.Area` creates an area. The body fills the main region,
 even when it's a sidebar widget. Use `view.AddRegion(child, options)` to add
 a [named region](/components/region). `screen.SplitArea`
 returns the new area or `nil`. The other operations report whether they succeeded.

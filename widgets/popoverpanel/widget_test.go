@@ -15,7 +15,7 @@ func TestPopoverPanel_Destroy(t *testing.T) {
 	body := text.New("Value", text.Opt{})
 	owner.Add(body)
 
-	popup := New(rasm.BaseOf(owner), rasm.BaseOf(body))
+	popup := rasm.Init(&PopoverPanel{Owner: rasm.BaseOf(owner), Body: rasm.BaseOf(body)})
 	require.Same(t, rasm.BaseOf(popup), body.Parent)
 	popup.Destroy()
 	require.Same(t, rasm.BaseOf(owner), body.Parent)

@@ -1,6 +1,6 @@
 # Reorderable
 
-`reorderable.New` stacks ordinary widgets. Drag a left grip onto another row to
+`reorderable.Reorderable` stacks ordinary widgets. Drag a left grip onto another row to
 move it. The controls keep their state and handle their own input. Cancel the
 drag or release outside the rows to keep the original order.
 

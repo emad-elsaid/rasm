@@ -14,18 +14,22 @@ import (
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
 type Breadcrumb struct {
+	Path []string
 	rasm.Base
 	layout     flex.Layout
-	onNavigate func(int)
+	OnNavigate func(int)
 }
 
-// New takes path labels in root-to-current order.
-func New(path []string, o Opt) *Breadcrumb {
-	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
-	w.SetPath(path)
+// Init binds the breadcrumb at its final address.
+func (w *Breadcrumb) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return w
+	w.layout = flex.Layout{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout.Bind(w, nil)
+	w.SetPath(w.Path)
+	w.Path = nil
 }
 
 // Detached clears the removed control's layout rules and cached size.
@@ -58,8 +62,8 @@ func (w *Breadcrumb) SetPath(path []string) {
 		w.Add(button.New(name, button.Opt{
 			Tooltip: tooltip.Text("Go to " + name), Disabled: !w.Enabled(), Flat: true,
 			OnClick: func() {
-				if w.Enabled() && w.onNavigate != nil {
-					w.onNavigate(i)
+				if w.Enabled() && w.OnNavigate != nil {
+					w.OnNavigate(i)
 				}
 			},
 		}))
@@ -77,7 +81,7 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
 func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
-	return flex.Measure(rd, flex.Opt{Gap: new(0)}, w.Kids...)
+	return flex.Measure(rd, flex.Layout{Spacing: flex.NoGap}, w.Kids...)
 }
 
 // Arrange keeps the deepest complete trail that fits, always showing the current location.

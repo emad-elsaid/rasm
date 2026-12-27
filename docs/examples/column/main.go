@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -17,22 +18,18 @@ func main() {
 	}
 
 	// #region column
-	root := column.New(
-		column.Opt{},
-		text.New("First", text.Opt{}),
-		text.New("Second", text.Opt{}),
-	)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("First", text.Opt{}), text.New("Second", text.Opt{})}})
 	// #endregion column
 	example.Show("column", 360, 160, root)
 }
 
 func alternate() {
 	// #region column-alternate
-	root := column.New(
-		column.Opt{Spacing: new(16), Padding: 12},
-		text.New("First", text.Opt{}),
-		text.New("Second", text.Opt{}),
-	)
+	root := rasm.Init(&column.Column{
+		Spacing: 16,
+		Padding: 12,
+		Content: []rasm.Widget{text.New("First", text.Opt{}), text.New("Second", text.Opt{})},
+	})
 	// #endregion column-alternate
 	example.Show("column", 360, 160, root)
 }

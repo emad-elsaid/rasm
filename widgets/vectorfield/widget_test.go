@@ -17,17 +17,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestVectorField_Init(t *testing.T) {
 	t.Run("VectorFieldOptions", func(t *testing.T) {
 		vec := []float64{1, 2, 3}
 
 		var gotVec []float64
 
-		vf := New("Location", vec, Opt{
-			Tooltip: tooltip.Text("axis"), Disabled: true, Hidden: true,
-			Axes:     "XY",
-			Default:  new(9.0),
-			OnChange: func(v []float64) { gotVec = v },
+		vf := rasm.Init(&VectorField{
+			Title:      "Location",
+			Initial:    vec,
+			Tooltip:    tooltip.Text("axis"),
+			Disabled:   true,
+			Hidden:     true,
+			Axes:       "XY",
+			Default:    9.0,
+			DefaultSet: true,
+			OnChange:   func(v []float64) { gotVec = v },
 		})
 		require.Equal(t, "vectorfield", vf.Type())
 		require.Len(t, vf.Kids, 2)
@@ -61,14 +66,14 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []float64{4, 2, 3}, gotVec)
 	})
 	t.Run("DefaultAxes", func(t *testing.T) {
-		def := New("", []float64{0, 0, 0, 0, 0}, Opt{})
+		def := rasm.Init(&VectorField{Initial: []float64{0, 0, 0, 0, 0}})
 		require.Equal(t, "X", def.fields[0].Label)
 		require.Equal(t, "W", def.fields[3].Label)
 		require.Equal(t, "4", def.fields[4].Label)
 	})
 
 	t.Run("ScaledLayout", func(t *testing.T) {
-		w := New("Axes", []float64{1, 2}, Opt{})
+		w := rasm.Init(&VectorField{Title: "Axes", Initial: []float64{1, 2}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -92,7 +97,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestVectorField_SetTooltip(t *testing.T) {
-	w := New("", []float64{1, 2, 3}, Opt{Tooltip: tooltip.Text("Original")})
+	w := rasm.Init(&VectorField{Initial: []float64{1, 2, 3}, Tooltip: tooltip.Text("Original")})
 	s := coretest.New(w, 400, 300)
 
 	defer s.Close()
@@ -124,7 +129,9 @@ func TestVectorField_SetTooltip(t *testing.T) {
 func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
 
-	w := New("Position", []float64{1, 2}, Opt{
+	w := rasm.Init(&VectorField{
+		Title:    "Position",
+		Initial:  []float64{1, 2},
 		OnChange: func(v []float64) { changes = append(changes, v) },
 	})
 	ctx := rasm.NewContext(w)
@@ -165,7 +172,7 @@ func TestParseVector(t *testing.T) {
 func TestVectorField_Key(t *testing.T) {
 	t.Run("Round trip finite values only", func(t *testing.T) {
 		values := []float64{0.123456789, 2}
-		w := New("", values, Opt{})
+		w := rasm.Init(&VectorField{Initial: values})
 		s := coretest.New(w, 300, 100)
 
 		defer s.Close()
@@ -186,7 +193,7 @@ func TestVectorField_Key(t *testing.T) {
 	})
 
 	t.Run("Disabled", func(t *testing.T) {
-		root := New("Axes", []float64{1, 2}, Opt{Disabled: true})
+		root := rasm.Init(&VectorField{Title: "Axes", Initial: []float64{1, 2}, Disabled: true})
 		s := coretest.New(root, 240, 100)
 
 		defer s.Close()
@@ -199,7 +206,7 @@ func TestVectorField_Key(t *testing.T) {
 	})
 
 	t.Run("PasteFullVectorOnly", func(t *testing.T) {
-		root := New("", make([]float64, 16), Opt{})
+		root := rasm.Init(&VectorField{Initial: make([]float64, 16)})
 		s := coretest.New(root, 240, 340)
 
 		defer s.Close()
@@ -216,7 +223,9 @@ func TestVectorField_Key(t *testing.T) {
 
 	var changes [][]float64
 
-	root := New("Axes", []float64{1, 2}, Opt{
+	root := rasm.Init(&VectorField{
+		Title:    "Axes",
+		Initial:  []float64{1, 2},
 		OnChange: func(v []float64) { changes = append(changes, v) },
 	})
 	s := coretest.New(root, 240, 100)

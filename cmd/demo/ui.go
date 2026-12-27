@@ -96,38 +96,45 @@ func buildUI() demoscene.Scene {
 	scroller := buildScroll()
 
 	btn := button.New("Button", button.Opt{})
-	cb := checkbox.New("Check", true, checkbox.Opt{})
-	tg := toggle.New("Toggle", true, toggle.Opt{})
-	dec := decorator.New(true, decorator.Opt{})
-	leafRow := flex.New(flex.Opt{}, btn, cb, tg, dec)
+	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
+	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
+	dec := rasm.Init(&decorator.Decorator{Value: 1})
+	leafRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{btn, cb, tg, dec}})
 
-	progressWidget := progress.New(0.6, progress.Opt{Text: "60%"})
+	progressWidget := rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})
 
-	num := number.New("", 42, number.Opt{Min: new(0.0), Max: new(100.0)})
-	sliderWidget := slider.New("", 0.4, slider.Opt{})
-	field := textfield.New("", "Type here", textfield.Opt{})
-	dropdownWidget := dropdown.New("", []string{"Choice"}, "Choice", dropdown.Opt{})
-	valueRow := flex.New(flex.Opt{}, num, sliderWidget, field, dropdownWidget)
+	num := rasm.Init(&number.Number{Value: 42, Vmin: 0.0, HasMin: true, Vmax: 100.0, HasMax: true})
+	sliderWidget := rasm.Init(&slider.Slider{Value: 0.4})
+	field := rasm.Init(&textfield.TextField{Text: "Type here"})
+	dropdownWidget := rasm.Init(&dropdown.Dropdown{Items: []string{"Choice"}, Initial: "Choice"})
+	valueRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{num, sliderWidget, field, dropdownWidget}})
 
-	swatchWidget := swatch.New("Color", colors.Color{0.2, 0.5, 0.9, 0.6}, swatch.Opt{})
-	swatchRow := flex.New(flex.Opt{}, swatchWidget)
+	swatchWidget := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.9, 0.6}})
+	swatchRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{swatchWidget}})
 
-	firstPanel := panel.New("First Panel", panel.Opt{}, text.New("A label in the first panel", text.Opt{}),
-		tabView,
-		scroller,
-		leafRow,
-		progressWidget,
-		valueRow,
-		swatchRow,
-	)
+	firstPanel := rasm.Init(&panel.Panel{
+		Title: "First Panel",
+		Content: []rasm.Widget{
+			text.New("A label in the first panel", text.Opt{}),
+			tabView,
+			scroller,
+			leafRow,
+			progressWidget,
+			valueRow,
+			swatchRow,
+		},
+	})
 
-	collapsed := panel.New("Collapsed", panel.Opt{Collapsed: true},
-		text.New("hidden body", text.Opt{}))
+	collapsed := rasm.Init(&panel.Panel{
+		Title:     "Collapsed",
+		Collapsed: true,
+		Content:   []rasm.Widget{text.New("hidden body", text.Opt{})},
+	})
 
-	sb := scrollbar.New(scrollbar.Opt{First: 0.25, Last: 0.5})
-	sbRow := flex.New(flex.Opt{}, sb)
+	sb := rasm.Init(&scrollbar.Scrollbar{Value: 0.25, Factor: 0.5})
+	sbRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{sb}})
 
-	root := column.New(column.Opt{}, firstPanel, collapsed, sbRow)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{firstPanel, collapsed, sbRow}})
 
 	return demoscene.Scene{
 		Root:      root,
@@ -150,22 +157,24 @@ func buildUI() demoscene.Scene {
 }
 
 func buildTabs() *tabs.Tabs {
-	pageA := column.New(column.Opt{}, text.New("page A content", text.Opt{}))
-	pageB := column.New(column.Opt{}, text.New("page B content", text.Opt{}))
+	pageA := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("page A content", text.Opt{})}})
+	pageB := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("page B content", text.Opt{})}})
 
-	return tabs.New([]tabs.Tab{
-		{Title: "Tab A", Page: pageA},
-		{Title: "Tab B", Page: pageB},
-	}, tabs.Opt{})
+	return rasm.Init(&tabs.Tabs{
+		Tabs: []tabs.Tab{
+			{Title: "Tab A", Page: pageA},
+			{Title: "Tab B", Page: pageB},
+		},
+	})
 }
 
 func buildScroll() *scroll.Scroll {
-	rows := column.New(column.Opt{})
+	rows := rasm.Init(&column.Column{})
 	for i := range 6 {
 		rows.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
 	}
 
-	return scroll.New(rows, scroll.Opt{Rows: new(3.0)})
+	return rasm.Init(&scroll.Scroll{Content: rows, HeightUnits: 3.0})
 }
 
 func printLayout(scene demoscene.Scene) {

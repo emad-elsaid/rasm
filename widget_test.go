@@ -92,8 +92,8 @@ func (b *counterButton) Press(*input.Event) int {
 func TestBase_Add(t *testing.T) {
 	t.Run("TreeInsertion", func(t *testing.T) {
 		t.Run("TreeAddMoveRemove", func(t *testing.T) {
-			root := column.New(column.Opt{}).BaseWidget()
-			a, b, c := column.New(column.Opt{}), row.New(row.Opt{}), column.New(column.Opt{})
+			root := rasm.Init(&column.Column{}).BaseWidget()
+			a, b, c := rasm.Init(&column.Column{}), rasm.Init(&row.Row{}), rasm.Init(&column.Column{})
 
 			require.True(t, root.Add(a))
 			require.True(t, root.AddAt(b, 0)) // front
@@ -125,7 +125,7 @@ func TestBase_Add(t *testing.T) {
 		t.Run("TypedNilChild", func(t *testing.T) {
 			var child *counterButton
 
-			parent := column.New(column.Opt{}, child)
+			parent := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 			require.Zero(t, parent.ChildCount())
 			parent.Remove(child)
 			require.False(t, parent.Move(child, 0))
@@ -133,7 +133,7 @@ func TestBase_Add(t *testing.T) {
 	})
 
 	t.Run("Reparenting", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		first := newCounterButton()
 		second := newCounterButton()
 
@@ -163,7 +163,7 @@ func TestBase_Add(t *testing.T) {
 		require.Equal(t, 2, first.clicks)
 		require.Zero(t, second.clicks)
 
-		row := row.New(row.Opt{})
+		row := rasm.Init(&row.Row{})
 		require.True(t, root.Add(row))
 		require.True(t, row.Add(first))
 		require.Same(t, row.BaseWidget(), first.Parent)
@@ -203,7 +203,7 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		defer ctx.Free()
 
-		field := textarea.New("draft", textarea.Opt{})
+		field := rasm.Init(&textarea.Textarea{Text: "draft"})
 		ctx.SetHeader(field)
 
 		_, drawErr := ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
@@ -216,12 +216,12 @@ func TestContext_SetHeader(t *testing.T) {
 
 	t.Run("ExclusiveMounts", func(t *testing.T) {
 		child := newDot()
-		root := column.New(column.Opt{}, child)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		a := rasm.NewContext(root)
 
 		defer a.Free()
 
-		b := rasm.NewContext(column.New(column.Opt{}))
+		b := rasm.NewContext(rasm.Init(&column.Column{}))
 
 		defer b.Free()
 
@@ -251,14 +251,14 @@ func TestContext_SetHeader(t *testing.T) {
 	})
 
 	t.Run("HeaderReplacement", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 		ctx := rasm.NewContext(root)
-		header := column.New(column.Opt{}).BaseWidget()
+		header := rasm.Init(&column.Column{}).BaseWidget()
 		ctx.SetHeader(header)
 		require.Equal(t, ctx, header.Ctx())
 		require.True(t, ctx.LayoutDirty)
 
-		other := column.New(column.Opt{}).BaseWidget()
+		other := rasm.Init(&column.Column{}).BaseWidget()
 		ctx.SetHeader(other)
 		require.Nil(t, header.Ctx())
 		require.Equal(t, ctx, other.Ctx())
@@ -266,8 +266,8 @@ func TestContext_SetHeader(t *testing.T) {
 	})
 
 	t.Run("RootAndHeaderOwnership", func(t *testing.T) {
-		root := column.New(column.Opt{})
-		header := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
+		header := rasm.Init(&column.Column{})
 		ctx := rasm.NewContext(root)
 
 		defer ctx.Free()
@@ -282,7 +282,7 @@ func TestContext_SetHeader(t *testing.T) {
 
 func TestBase_Invalidate(t *testing.T) {
 	t.Run("WidgetOperationsAcceptConcreteWidgets", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		button := newCounterButton()
 		require.True(t, root.Add(button))
 
@@ -300,7 +300,7 @@ func TestBase_Invalidate(t *testing.T) {
 		button.Relayout()
 		require.True(t, ctx.LayoutDirty)
 
-		textarea := textarea.New("", textarea.Opt{})
+		textarea := rasm.Init(&textarea.Textarea{})
 		require.True(t, root.Add(textarea))
 		ctx.FocusNode(textarea)
 		require.Same(t, textarea.BaseWidget(), ctx.Focus)
@@ -318,7 +318,7 @@ func TestBase_Invalidate(t *testing.T) {
 }
 
 func rig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300
@@ -335,39 +335,39 @@ func TestBase_Has(t *testing.T) {
 	}{
 		{
 			"textfield",
-			func() *rasm.Base { return textfield.New("", "", textfield.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&textfield.TextField{}).BaseWidget() },
 			rasm.CapTextInput,
 		},
-		{"search", func() *rasm.Base { return search.New("", search.Opt{}).BaseWidget() }, rasm.CapTextInput},
+		{"search", func() *rasm.Base { return rasm.Init(&search.Search{}).BaseWidget() }, rasm.CapTextInput},
 		{
 			"textarea",
-			func() *rasm.Base { return textarea.New("", textarea.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&textarea.Textarea{}).BaseWidget() },
 			rasm.CapMultilineInput,
 		},
 		{
 			"number",
-			func() *rasm.Base { return number.New("", 0, number.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&number.Number{}).BaseWidget() },
 			rasm.CapTextInput | rasm.CapNoIme,
 		},
 		{
 			"slider",
-			func() *rasm.Base { return slider.New("", 0, slider.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&slider.Slider{}).BaseWidget() },
 			rasm.CapTabStop | rasm.CapNoIme,
 		},
-		{"hotkey", func() *rasm.Base { return hotkey.New("", "", hotkey.Opt{}).BaseWidget() }, rasm.CapNoIme},
+		{"hotkey", func() *rasm.Base { return rasm.Init(&hotkey.Hotkey{}).BaseWidget() }, rasm.CapNoIme},
 		{
 			"dropdown",
-			func() *rasm.Base { return dropdown.New("", nil, "", dropdown.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&dropdown.Dropdown{}).BaseWidget() },
 			rasm.CapPopupOwner,
 		},
-		{"enum", func() *rasm.Base { return enum.New("", nil, "", enum.Opt{}).BaseWidget() }, rasm.CapPopupOwner},
+		{"enum", func() *rasm.Base { return rasm.Init(&enum.Enum{}).BaseWidget() }, rasm.CapPopupOwner},
 		{
 			"menubutton",
-			func() *rasm.Base { return menubutton.New("", nil, menubutton.Opt{}).BaseWidget() },
+			func() *rasm.Base { return rasm.Init(&menubutton.Menubutton{}).BaseWidget() },
 			rasm.CapPopupOwner,
 		},
-		{"popover", func() *rasm.Base { return popover.New("", popover.Opt{}).BaseWidget() }, rasm.CapPopupOwner},
-		{"canvas", func() *rasm.Base { return canvas.New(rasm.Opt{}).BaseWidget() }, rasm.CapCanvas},
+		{"popover", func() *rasm.Base { return rasm.Init(&popover.Popover{}).BaseWidget() }, rasm.CapPopupOwner},
+		{"canvas", func() *rasm.Base { return rasm.Init(&canvas.Canvas{}).BaseWidget() }, rasm.CapCanvas},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -390,16 +390,16 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 
 func TestContext_TakeFocus(t *testing.T) {
 	t.Run("context click respects redirected focus", func(t *testing.T) {
-		a := textfield.New("", "", textfield.Opt{})
-		b := textfield.New("", "", textfield.Opt{})
-		c := textfield.New("", "", textfield.Opt{})
-		s := coretest.New(column.New(column.Opt{}, a, b, c), 320, 180)
+		a := rasm.Init(&textfield.TextField{})
+		b := rasm.Init(&textfield.TextField{})
+		c := rasm.Init(&textfield.TextField{})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}), 320, 180)
 
 		defer s.Close()
 
 		menu.Bind(s.Ctx)
 
-		a.OnChange = func() { s.Ctx.FocusNode(c) }
+		a.BeforeChange = func() { s.Ctx.FocusNode(c) }
 
 		s.Ctx.FocusNode(a)
 		s.Key("x", "x", 0)
@@ -409,10 +409,10 @@ func TestContext_TakeFocus(t *testing.T) {
 	})
 
 	t.Run("rejected textarea press cannot start a selection", func(t *testing.T) {
-		field := textfield.New("", "", textfield.Opt{})
-		area := textarea.New("one two three", textarea.Opt{})
-		panel := popover.New("Edit", popover.Opt{}, area)
-		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+		field := rasm.Init(&textfield.TextField{})
+		area := rasm.Init(&textarea.Textarea{Text: "one two three"})
+		panel := rasm.Init(&popover.Popover{Text: "Edit", Content: []rasm.Widget{area}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()
 
@@ -443,29 +443,31 @@ func TestContext_TakeFocus(t *testing.T) {
 			target := &touchButton{}
 			rasm.InitBase(target)
 
-			parent := column.New(column.Opt{}, target)
-			other := textfield.New("", "", textfield.Opt{})
+			parent := rasm.Init(&column.Column{Content: []rasm.Widget{target}})
+			other := rasm.Init(&textfield.TextField{})
 
 			var s *coretest.Session
 
-			editor := textfield.New("", "", textfield.Opt{OnChange: func(string) {
-				switch action {
-				case "redirect focus", "redirect IME commit":
-					s.Ctx.FocusNode(other)
-				case "replace contact":
-					s.Touch(1, input.TouchDown, 10, 10, 0)
-				case "hide target":
-					target.SetVisible(false)
-				case "disable target":
-					target.SetEnabled(false)
-				case "hide parent":
-					parent.SetVisible(false)
-				case "disable parent":
-					parent.SetEnabled(false)
-				}
-			}})
+			editor := rasm.Init(&textfield.TextField{
+				OnChange: func(string) {
+					switch action {
+					case "redirect focus", "redirect IME commit":
+						s.Ctx.FocusNode(other)
+					case "replace contact":
+						s.Touch(1, input.TouchDown, 10, 10, 0)
+					case "hide target":
+						target.SetVisible(false)
+					case "disable target":
+						target.SetEnabled(false)
+					case "hide parent":
+						parent.SetVisible(false)
+					case "disable parent":
+						parent.SetEnabled(false)
+					}
+				},
+			})
 
-			s = coretest.New(column.New(column.Opt{}, parent, editor, other), 300, 200)
+			s = coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{parent, editor, other}}), 300, 200)
 
 			defer s.Close()
 
@@ -501,11 +503,11 @@ func TestContext_TakeFocus(t *testing.T) {
 	for _, name := range []string{"ordinary", "capturing"} {
 		t.Run("nested popover/"+name, func(t *testing.T) {
 			capture := name == "capturing"
-			editor := textfield.New("", "", textfield.Opt{})
-			field := textfield.New("", "", textfield.Opt{})
-			inner := popover.New("Inner", popover.Opt{}, field)
-			outer := popover.New("Outer", popover.Opt{}, inner)
-			s := coretest.New(column.New(column.Opt{}, editor, outer), 400, 300)
+			editor := rasm.Init(&textfield.TextField{})
+			field := rasm.Init(&textfield.TextField{})
+			inner := rasm.Init(&popover.Popover{Text: "Inner", Content: []rasm.Widget{field}})
+			outer := rasm.Init(&popover.Popover{Text: "Outer", Content: []rasm.Widget{inner}})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{editor, outer}}), 400, 300)
 
 			defer s.Close()
 
@@ -541,23 +543,25 @@ func TestContext_TakeFocus(t *testing.T) {
 
 func TestPopupStack_CaptureKey(t *testing.T) {
 	t.Run("child declines Delete", func(t *testing.T) {
-		editor := textfield.New("", "draft", textfield.Opt{})
+		editor := rasm.Init(&textfield.TextField{Text: "draft"})
 		s := coretest.New(editor, 400, 300)
 
 		defer s.Close()
 
 		s.Ctx.FocusNode(editor)
 
-		outer := menu.New(nil, menu.Opt{})
+		outer := rasm.Init(&menu.Menu{})
 
 		outer.Placement().CaptureKeys = true
 		s.Ctx.Popups.Open(outer, editor, nil)
 
-		inner := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
-			s.Ctx.Popups.CloseAfter(outer)
+		inner := rasm.Init(&viewport.Viewport{
+			OnKey: func(*input.Event) int {
+				s.Ctx.Popups.CloseAfter(outer)
 
-			return 0
-		}})
+				return 0
+			},
+		})
 		s.Ctx.Popups.Open(inner, editor, outer)
 		s.Key("", "Delete", 0)
 		require.Equal(t, 1, s.Ctx.Popups.Len())
@@ -565,16 +569,16 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 	})
 
 	t.Run("nested context click", func(t *testing.T) {
-		editor := textfield.New("", "draft", textfield.Opt{})
+		editor := rasm.Init(&textfield.TextField{Text: "draft"})
 		s := coretest.New(editor, 400, 300)
 
 		defer s.Close()
 
 		s.Ctx.FocusNode(editor)
 		rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
-			outer := menu.New(nil, menu.Opt{})
+			outer := rasm.Init(&menu.Menu{})
 			s.Ctx.Popups.Open(outer, editor, nil)
-			s.Ctx.Popups.Open(menu.New(nil, menu.Opt{}), editor, outer)
+			s.Ctx.Popups.Open(rasm.Init(&menu.Menu{}), editor, outer)
 		})
 		s.Ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 2, s.Ctx.Popups.Len())
@@ -586,7 +590,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 
 	for _, name := range []string{"explicit", "context menu"} {
 		t.Run("shared anchor/"+name, func(t *testing.T) {
-			editor := textfield.New("", "draft", textfield.Opt{})
+			editor := rasm.Init(&textfield.TextField{Text: "draft"})
 			s := coretest.New(editor, 400, 300)
 
 			defer s.Close()
@@ -598,13 +602,13 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 				menu.Bind(s.Ctx)
 				s.Ctx.ContextMenu(10, 10, 0)
 			} else {
-				outer := menu.New(nil, menu.Opt{})
+				outer := rasm.Init(&menu.Menu{})
 
 				outer.Placement().CaptureKeys = true
 				s.Ctx.Popups.Open(outer, editor, nil)
 			}
 
-			inner := menu.New([]rasm.MenuItem{{Text: "Exit", Enabled: 1}}, menu.Opt{})
+			inner := rasm.Init(&menu.Menu{Items: []rasm.MenuItem{{Text: "Exit", Enabled: 1}}})
 			s.Ctx.Popups.Open(inner, editor, s.Ctx.Popups.At(0))
 			require.Equal(t, 2, s.Ctx.Popups.Len())
 			s.Key("x", "x", 0)
@@ -633,8 +637,8 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		require.True(t, s.Ctx.TakeFocus(owner))
 		require.True(t, s.Ctx.ShowTouchOverlay())
 
-		outer := menu.New(nil, menu.Opt{})
-		inner := menu.New([]rasm.MenuItem{{Text: "Exit", Enabled: 1}}, menu.Opt{})
+		outer := rasm.Init(&menu.Menu{})
+		inner := rasm.Init(&menu.Menu{Items: []rasm.MenuItem{{Text: "Exit", Enabled: 1}}})
 
 		s.Ctx.Popups.Open(outer, owner.overlay, nil)
 		s.Ctx.Popups.Open(inner, owner, outer)
@@ -647,7 +651,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 func TestContext_FocusNode(t *testing.T) {
 	ctx, root := rig()
 
-	txt := textfield.New("", "", textfield.Opt{})
+	txt := rasm.Init(&textfield.TextField{})
 
 	txt.Text = "abc"
 	root.Add(txt)
@@ -655,18 +659,18 @@ func TestContext_FocusNode(t *testing.T) {
 	require.Same(t, txt, ctx.Focus.Widget) // a single-line field opens its edit
 	ctx.EndEdit(true)
 
-	num := number.New("", 0, number.Opt{})
+	num := rasm.Init(&number.Number{})
 	root.Add(num)
 	ctx.FocusNode(num)
 	require.Same(t, num, ctx.Focus.Widget) // a number field opens its edit
 	ctx.EndEdit(true)
 
-	sl := slider.New("", 0, slider.Opt{})
+	sl := rasm.Init(&slider.Slider{})
 	root.Add(sl)
 	ctx.FocusNode(sl)
 	require.Nil(t, ctx.Focus) // a slider does not activate on focus
 
-	ta := textarea.New("", textarea.Opt{}).BaseWidget()
+	ta := rasm.Init(&textarea.Textarea{}).BaseWidget()
 	root.Add(ta)
 	ctx.FocusNode(ta)
 	require.Same(t, ta, ctx.Focus) // a text area takes the focus
@@ -681,17 +685,17 @@ func TestContext_FocusNode(t *testing.T) {
 	sl.Edit = text.NewEditor("0", false)
 	require.Nil(t, rasm.ImeCompOf(sl.BaseWidget()))
 
-	hot := hotkey.New("", "", hotkey.Opt{})
+	hot := rasm.Init(&hotkey.Hotkey{})
 	require.Nil(t, rasm.ImeCompOf(hot.BaseWidget()))
 	require.NotNil(t, rasm.ImeCompOf(ta)) // the textarea's own composition
 }
 
 func TestEditNext(t *testing.T) {
 	t.Run("skip disabled containers", func(t *testing.T) {
-		first := textfield.New("", "", textfield.Opt{})
-		middle := column.New(column.Opt{}, textfield.New("", "", textfield.Opt{}))
-		last := textfield.New("", "", textfield.Opt{})
-		s := coretest.New(column.New(column.Opt{}, first, middle, last), 320, 180)
+		first := rasm.Init(&textfield.TextField{})
+		middle := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&textfield.TextField{})}})
+		last := rasm.Init(&textfield.TextField{})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, middle, last}}), 320, 180)
 
 		defer s.Close()
 
@@ -704,12 +708,12 @@ func TestEditNext(t *testing.T) {
 	})
 
 	ctx, root := rig()
-	a := textfield.New("", "", textfield.Opt{})
+	a := rasm.Init(&textfield.TextField{})
 
 	a.Text = "one"
 	root.Add(a)
 
-	b := textfield.New("", "", textfield.Opt{})
+	b := rasm.Init(&textfield.TextField{})
 
 	b.Text = "two"
 	root.Add(b)

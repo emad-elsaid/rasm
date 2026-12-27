@@ -16,16 +16,24 @@ import (
 
 // SelectionMenu displays actions for the focused editor without taking focus.
 type SelectionMenu struct {
+	Editor rasm.Widget
 	rasm.Base
 	layout flex.Layout
 }
 
-// New builds a touch toolbar for an editor.
-func New(editor rasm.Widget) *SelectionMenu {
-	w := &SelectionMenu{}
-	w.layout.InitFor(w, flex.Opt{Gap: new(0), Resolve: actionSize}, nil)
+// Init binds the selectionmenu at its final address.
+func (w *SelectionMenu) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	owner := rasm.BaseOf(editor)
+	if rasm.BaseOf(w.Editor) == nil {
+		panic("selectionmenu: missing editor")
+	}
+	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout.Bind(w, nil)
+
+	owner := rasm.BaseOf(w.Editor)
 
 	for _, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
 		b := button.New(string(action), button.Opt{Flat: true})
@@ -41,8 +49,6 @@ func New(editor rasm.Widget) *SelectionMenu {
 		}
 		w.Add(b)
 	}
-
-	return w
 }
 
 // WidgetInfo identifies the touch toolbar.
@@ -102,7 +108,7 @@ func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.
 	caption := rasm.As[*button.Button](child).DisplayText()
 	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
 
-	item.Basis = new(float32(width))
+	item.Basis = float32(width)
 
 	return item
 }

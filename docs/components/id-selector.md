@@ -8,14 +8,13 @@ buttons. An empty value indicates no selection.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `items` | `[]string` | Available data-block names. |
-| `value` | `string` | Selected name or an empty string for no selection. |
+| `InitialItems` | `[]string` | Available data-block names. |
+| `Initial` | `string` | Selected name or an empty string for no selection. |
 | `Icon` | `icons.Icon` | Data-block icon shown in the browse menu. |
-| `FakeUser` | `bool` | Initial fake-user toggle state. |
+| `InitialFakeUser` | `bool` | Initial fake-user toggle state. |
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
-| `Opt` | `rasm.Opt` | Shared widget options. |
 
 ## Examples
 

@@ -15,7 +15,7 @@ import (
 
 func TestMarkdown_SetSource(t *testing.T) {
 	t.Run("Streamed multilingual document", func(t *testing.T) {
-		w := New("", Opt{})
+		w := rasm.Init(&Markdown{})
 		s := coretest.New(w, 240, 360)
 
 		defer s.Close()
@@ -28,7 +28,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 			source += piece
 			w.SetSource(source)
 
-			ref := coretest.New(New(source, Opt{}), 240, 360)
+			ref := coretest.New(rasm.Init(&Markdown{Source: source}), 240, 360)
 			t.Cleanup(ref.Close)
 			require.Equal(t, ref.Frame().Pixels(), s.Frame().Pixels())
 		}
@@ -40,7 +40,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 	})
 
 	t.Run("HTML closure", func(t *testing.T) {
-		w := New("", Opt{})
+		w := rasm.Init(&Markdown{})
 		s := coretest.New(w, 340, 180)
 
 		defer s.Close()
@@ -55,7 +55,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 	var target string
 
-	w := New("[**go**](https://example.org)", Opt{OnLink: func(s string) { target = s }})
+	w := rasm.Init(&Markdown{Source: "[**go**](https://example.org)", OnLink: func(s string) { target = s }})
 	s := coretest.New(w, 340, 420)
 
 	defer s.Close()
@@ -90,7 +90,7 @@ func TestMarkdown_Arrange(t *testing.T) {
 		list := virtuallist.New(10000, func(int) rasm.Widget {
 			built++
 
-			return New("ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم", Opt{})
+			return rasm.Init(&Markdown{Source: "ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم"})
 		}, virtuallist.Opt{Height: 180})
 		session := coretest.New(list, 520, 180)
 
@@ -112,7 +112,9 @@ func TestMarkdown_Arrange(t *testing.T) {
 		require.Less(t, built, 50)
 	})
 
-	w := New("|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|", Opt{})
+	w := rasm.Init(&Markdown{
+		Source: "|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|",
+	})
 	s := coretest.New(w, 540, 420)
 
 	defer s.Close()

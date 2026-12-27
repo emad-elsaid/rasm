@@ -20,39 +20,32 @@ func main() {
 	}
 
 	// #region area
-	body := column.New(column.Opt{}, text.New("Editor contents", text.Opt{}))
-	region := area.New(
-		"Image Editor",
-		body,
-		area.Opt{
-			Header: []rasm.Widget{
-				text.New("View", text.Opt{}),
-				separator.New(separator.Opt{}),
-				text.New("Image", text.Opt{}),
-			},
+	body := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Editor contents", text.Opt{})}})
+	region := rasm.Init(&area.Area{
+		EditorName: "Image Editor",
+		Body:       body,
+		Header: []rasm.Widget{
+			text.New("View", text.Opt{}),
+			rasm.Init(&separator.Separator{}),
+			text.New("Image", text.Opt{}),
 		},
-	)
+	})
 	// #endregion area
 	example.ShowFilled("Area", 620, 300, region)
 }
 
 func alternate() {
 	// #region area-alternate
-	body := column.New(
-		column.Opt{},
-		text.New("Scene contents", text.Opt{}),
-	)
-	region := area.New(
-		"Scene Editor",
-		body,
-		area.Opt{
-			Header: []rasm.Widget{
-				text.New("Scene", text.Opt{}),
-				separator.New(separator.Opt{}),
-				text.New("Objects", text.Opt{}),
-			},
+	body := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Scene contents", text.Opt{})}})
+	region := rasm.Init(&area.Area{
+		EditorName: "Scene Editor",
+		Body:       body,
+		Header: []rasm.Widget{
+			text.New("Scene", text.Opt{}),
+			rasm.Init(&separator.Separator{}),
+			text.New("Objects", text.Opt{}),
 		},
-	)
+	})
 	// #endregion area-alternate
 	example.ShowFilled("Area alternate", 620, 300, region)
 }

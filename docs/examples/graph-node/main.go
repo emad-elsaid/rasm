@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
@@ -19,39 +20,42 @@ func main() {
 
 	// #region graph-node
 	value := 0.5
-	node := graphnode.New("Value", graphnode.Opt{
+	node := rasm.Init(&graphnode.GraphNode{
+		Label:    "Value",
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "input",
 	})
-	math := graphnode.New("Math", graphnode.Opt{
+	math := rasm.Init(&graphnode.GraphNode{
+		Label:    "Math",
 		Inputs:   []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{180, 0},
 		Kind:     "converter",
-		Body:     dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
+		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
 	// #endregion graph-node
-	editor := nodeeditor.New(nodeeditor.Opt{Height: new(10.0)}, node, math)
+	editor := rasm.Init(&nodeeditor.NodeEditor{HeightUnits: 10.0, Nodes: []*graphnode.GraphNode{node, math}})
 	example.Show("graph-node", 480, 280, editor)
 }
 
 func alternate() {
 	// #region graph-node-alternate
 	amount := 0.25
-	node := graphnode.New("Tint", graphnode.Opt{
+	node := rasm.Init(&graphnode.GraphNode{
+		Label: "Tint",
 		Inputs: []graphnode.Socket{
 			{Name: "Amount", Type: "float", Value: &amount},
 		},
 		Outputs: []graphnode.Socket{
 			{Name: "Color", Type: "color"},
 		},
-		Location:  [2]float64{0, 0},
-		Width:     180,
-		Kind:      "color",
-		Collapsed: true,
+		Location:     [2]float64{0, 0},
+		InitialWidth: 180,
+		Kind:         "color",
+		Collapsed:    true,
 	})
 	// #endregion graph-node-alternate
-	editor := nodeeditor.New(nodeeditor.Opt{Height: new(10.0)}, node)
+	editor := rasm.Init(&nodeeditor.NodeEditor{HeightUnits: 10.0, Nodes: []*graphnode.GraphNode{node}})
 	example.Show("graph-node-alternate", 480, 280, editor)
 }

@@ -1,6 +1,6 @@
 # Code view
 
-`codeview.New(source, opt)` displays read-only source. For editable text,
+`codeview.Codeview` displays read-only source. For editable text,
 use [Code Editor](/components/code-editor).
 
 ## Example
@@ -13,9 +13,7 @@ text. `MaxLines` limits the preferred height, defaulting to twelve lines.
 `SetSource` replaces the snippet and `Copy()` copies the source.
 
 ```go
-listing := codeview.New(source, codeview.Opt{
-    Language: "go", LineNumbers: true, MaxLines: 8,
-})
+listing := rasm.Init(&codeview.Codeview{Source: source, Language: "go", LineNumbers: true, MaxLines: 8})
 listing.SetSource(updatedSource)
 ```
 

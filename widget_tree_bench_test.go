@@ -13,9 +13,9 @@ import (
 )
 
 func benchTree() *rasm.Base {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	for range 8 {
-		line := row.New(row.Opt{}).BaseWidget()
+		line := rasm.Init(&row.Row{}).BaseWidget()
 
 		for range 4 {
 			l := text.New("", text.Opt{})

@@ -62,7 +62,7 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 	c.history = virtuallist.New(len(c.blocks), build, virtuallist.Opt{
 		FollowEnd: true, Estimate: 80,
 	})
-	c.prompt = autocomplete.New("", autocomplete.Opt{Rows: 2, OnSubmit: c.send, Suggest: suggest})
+	c.prompt = rasm.Init(&autocomplete.Autocomplete{Rows: 2, OnSubmit: c.send, Suggestions: suggest})
 	c.prompt.SetGrow(true)
 	c.prompt.SetMaxHeight(160)
 
@@ -76,17 +76,20 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 		c.send(c.prompt.TextValue())
 	}})
 
-	header := row.New(row.Opt{},
-		text.New("Simulated provider", text.Opt{Bold: true}),
-		button.New("Commands   Ctrl+Shift+P", button.Opt{OnClick: c.commands}),
-	)
-	footer := row.New(row.Opt{},
-		text.New("Enter to send · Shift+Enter for a new line", text.Opt{Muted: true}),
-		c.action,
-	)
+	header := rasm.Init(&row.Row{
+		Content: []rasm.Widget{
+			text.New("Simulated provider", text.Opt{Bold: true}),
+			button.New("Commands   Ctrl+Shift+P", button.Opt{OnClick: c.commands}),
+		},
+	})
+	footer := rasm.Init(&row.Row{
+		Content: []rasm.Widget{text.New("Enter to send · Shift+Enter for a new line", text.Opt{Muted: true}), c.action},
+	})
 
-	layout := column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}
-	root := column.New(layout, header, c.history, c.prompt, footer)
+	root := rasm.Init(&column.Column{
+		Padding: 8, Spacing: 6, Items: []flex.Item{{}, {Grow: 1}},
+		Content: []rasm.Widget{header, c.history, c.prompt, footer},
+	})
 
 	root.SetEvents(true)
 	rasm.On(root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
@@ -102,12 +105,14 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 func (c *chat) message(i int) rasm.Widget {
 	b := c.blocks[i]
 	if b.user {
-		return richtext.New([]richtext.Run{
-			{Text: "You\n", Bold: true}, {Text: b.text + "\n"},
-		}, richtext.Opt{})
+		return rasm.Init(&richtext.Richtext{
+			Runs: []richtext.Run{
+				{Text: "You\n", Bold: true}, {Text: b.text + "\n"},
+			},
+		})
 	}
 
-	doc := markdown.New(b.text, markdown.Opt{})
+	doc := rasm.Init(&markdown.Markdown{Source: b.text})
 	if i == len(c.blocks)-1 {
 		c.latest = doc
 	}

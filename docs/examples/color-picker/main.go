@@ -19,10 +19,7 @@ func main() {
 	}
 
 	// #region color-picker
-	node := swatch.New(
-		"Color", colors.Color3(0.9, 0.3, 0.1),
-		swatch.Opt{},
-	)
+	node := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color3(0.9, 0.3, 0.1)})
 
 	node.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
 		return colorpicker.New(node).BaseWidget()
@@ -33,10 +30,12 @@ func main() {
 
 func alternate() {
 	// #region color-picker-alternate
-	node := swatch.New(
-		"Accent", colors.Color3(0.1, 0.7, 0.4),
-		swatch.Opt{Picker: "square", NoAlpha: true},
-	)
+	node := rasm.Init(&swatch.Swatch{
+		Label:   "Accent",
+		Color:   colors.Color3(0.1, 0.7, 0.4),
+		Square:  "square" == "square",
+		NoAlpha: true,
+	})
 	// #endregion color-picker-alternate
 	example.Show("color-picker", 440, 440, node)
 }

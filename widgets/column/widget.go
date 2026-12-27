@@ -13,16 +13,7 @@ type Column struct {
 	flex.Flex
 }
 
-// New stacks children with options.
-func New(o Opt, children ...rasm.Widget) *Column {
-	w := &Column{Padding: o.Padding}
-	layout := flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}
-	w.Layout.InitFor(w, layout, children)
-
-	return w
-}
-
-// Init binds a standalone column in place; zero Spacing means no gap.
+// Init binds a standalone column in place.
 func (w *Column) Init() {
 	w.InitFor(w)
 }
@@ -33,7 +24,8 @@ func (w *Column) InitFor(owner rasm.Widget, parts ...rasm.Component) {
 		return
 	}
 
-	w.Layout.InitFor(owner, flex.Opt{Direction: flex.Column, Gap: &w.Spacing, Join: w.Align}, nil, parts...)
+	w.Direction = flex.Column
+	w.Flex.InitFor(owner, parts...)
 }
 
 // WidgetInfo returns the column widget's class metadata.

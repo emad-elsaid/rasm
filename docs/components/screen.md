@@ -11,13 +11,13 @@ share. `s.Layout()` serializes the arrangement for restoration.
 | `Axis` | `int` | `AxisV` places areas side by side. `AxisH` stacks them. |
 | `Factor` | `float32` | First area's share. Invalid values default to `0.5`. |
 | `Saved` | `string` | Serialized layout to restore when creating the screen. |
-| `ResizeOnly` | `bool` | Restrict operations to resizing edges. |
-| `Transparent` | `bool` | Let the host draw region contents. |
+| `EdgesOnly` | `bool` | Restrict operations to resizing edges. |
+| `HostContent` | `bool` | Let the host draw region contents. |
 | `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
 | `OnWindow` | `func(*screen.Area)` | Runs when the user drags an area out. |
 | `OnChange` | `func(string)` | Called with the updated layout JSON. |
 
-`screen.New(opts, areas...)` takes area templates in visual order.
+`screen.Screen` takes area templates in visual order.
 `s.SetLayout(saved)` returns false if restoration fails.
 
 ## Examples

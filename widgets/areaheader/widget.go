@@ -12,16 +12,20 @@ import (
 
 // Areaheader lays out a toolbar with flexible spacers in an area header.
 type Areaheader struct {
+	Content []rasm.Widget
 	rasm.Base
 	layout flex.Layout
 }
 
-// New keeps non-spacer children at their natural width.
-func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
-	n := &Areaheader{}
-	n.layout.InitFor(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
+// Init binds the areaheader at its final address.
+func (w *Areaheader) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return n
+	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
+	w.layout.Bind(w, w.Content)
+	w.Content = nil
 }
 
 // Detached clears the removed control's layout rules and cached size.

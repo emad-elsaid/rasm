@@ -15,22 +15,23 @@ import (
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
-	caption *text.Text
+	Input   image.Image
+	caption text.Text
 	rasm.Base
-	trace scope.Trace
-	skin  bool
+	trace        scope.Trace
+	SkinToneLine bool
 }
 
-// New analyzes a frame or displays an empty graticule for nil.
-func New(frame image.Image, o Opt) *Vectorscope {
-	w := &Vectorscope{skin: o.SkinToneLine}
+// Init binds the vectorscope at its final address.
+func (w *Vectorscope) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-	w.SetImage(frame)
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	w.SetImage(w.Input)
+	w.Input = nil
 }
 
 // WidgetInfo exposes the plot as a read-only image.
@@ -82,7 +83,7 @@ func (w *Vectorscope) DrawTree(rd *rasm.Renderer) {
 	rd.R.Line(x-r, y, x+r, y, 1, grid)
 	rd.R.Line(x, y-r, x, y+r, 1, grid)
 
-	if w.skin {
+	if w.SkinToneLine {
 		rd.R.Line(x, y, x-0.47*r, y-0.84*r, 1, [4]float32{1, 0.72, 0.49, 0.7})
 	}
 

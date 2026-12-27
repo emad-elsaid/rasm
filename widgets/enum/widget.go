@@ -26,22 +26,15 @@ type Enum struct {
 	Vertical bool
 }
 
-// New creates joined radio buttons.
-func New(label string, items []string, value string, opt Opt) *Enum {
-	n := &Enum{Hot: -1}
-	rasm.InitBase(n, &n.Choice)
-	n.SetTooltip(opt.Tooltip)
-	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
-
-	if opt.Vertical {
-		n.SetVertical(true)
+// Init binds the enum at its final address.
+func (w *Enum) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if opt.IconOnly {
-		n.SetIconOnly(true)
-	}
-
-	return n
+	rasm.InitBase(w, &w.Choice)
+	w.Hot = -1
+	w.Choice.Configure()
 }
 
 // HoveredIndex returns the hovered segment or -1.

@@ -7,13 +7,13 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `text` | `string` | Button label. |
+| `Caption` | `text.Text` | The inline label. Set `Caption.Text` to change it. |
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Draw the button without a raised edge. |
 | `OnClick` | `func()` | Run this function when the user activates the button. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
-| `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
+| `Events`, `ViewEvents` | `bool` | forward input or report scroll changes. |
 
 ## Examples
 

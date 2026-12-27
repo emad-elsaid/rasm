@@ -12,12 +12,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestDisclosure_Init(t *testing.T) {
 	t.Run("heading controls body and reports only user changes", func(t *testing.T) {
 		var changes []bool
 
 		body := text.New("details", text.Opt{})
-		w := New("More", Opt{Collapsed: true, OnToggle: func(open bool) { changes = append(changes, open) }}, body)
+		w := rasm.Init(&Disclosure{
+			Title:     "More",
+			Collapsed: true,
+			OnToggle:  func(open bool) { changes = append(changes, open) },
+			Content:   []rasm.Widget{body},
+		})
 		s := coretest.New(w, 200, 90)
 
 		defer s.Close()
@@ -46,7 +51,7 @@ func TestNew(t *testing.T) {
 
 func TestDisclosure_Key(t *testing.T) {
 	body := text.New("details", text.Opt{})
-	w := New("More", Opt{}, body)
+	w := rasm.Init(&Disclosure{Title: "More", Content: []rasm.Widget{body}})
 	s := coretest.New(w, 200, 90)
 
 	defer s.Close()

@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -13,10 +14,12 @@ import (
 
 func main() {
 	// #region disclosure
-	details := disclosure.New("Build details", disclosure.Opt{
+	details := rasm.Init(&disclosure.Disclosure{
+		Title:     "Build details",
 		Collapsed: true,
 		OnToggle:  func(open bool) { fmt.Println("Open:", open) },
-	}, text.New("All checks passed", text.Opt{}))
+		Content:   []rasm.Widget{text.New("All checks passed", text.Opt{})},
+	})
 	// #endregion disclosure
 	example.Show("disclosure", 480, 300, details)
 }

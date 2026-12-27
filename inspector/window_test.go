@@ -79,7 +79,7 @@ func (w *pollingWindow) PollPending() {
 
 func TestWindow_Show(t *testing.T) {
 	b := button.New("Inspect", button.Opt{})
-	root := column.New(column.Opt{}, b)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 	ctx := coretest.Bind(root)
 
 	defer ctx.Free()

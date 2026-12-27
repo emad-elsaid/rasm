@@ -10,7 +10,7 @@ import (
 type Opt struct {
 	rasm.Opt
 	Align        bool
-	Spacing      *int
+	Spacing      int
 	Padding      int
 	Factor       *float64 // nil uses 0.4
 	MinPaneUnits float32  // Minimum pane width during drags, in layout units.

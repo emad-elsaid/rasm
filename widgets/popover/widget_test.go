@@ -24,9 +24,9 @@ func popoverPad() int {
 
 func TestPopover_Press(t *testing.T) {
 	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
-		field := textfield.New("", "draft", textfield.Opt{})
-		panel := New("Edit", Opt{}, field)
-		s := coretest.New(column.New(column.Opt{}, panel), 480, 360)
+		field := rasm.Init(&textfield.TextField{Text: "draft"})
+		panel := rasm.Init(&Popover{Text: "Edit", Content: []rasm.Widget{field}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panel}}), 480, 360)
 
 		defer s.Close()
 
@@ -62,8 +62,8 @@ func TestPopover_Press(t *testing.T) {
 
 	t.Run("PopoverPressOpensAndClosesPanel", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-		p := New("", Opt{})
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+		p := rasm.Init(&Popover{})
 
 		p.SetText("Options")
 		require.Len(t, p.Kids, 2)
@@ -125,16 +125,16 @@ func TestPopover_Press(t *testing.T) {
 	t.Run("PopoverPanelDrawsMenuBack", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 120)
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 
 		ctx.WinW, ctx.WinH = 200, 120
 		_ = root
 
-		pop := New("", Opt{})
+		pop := rasm.Init(&Popover{})
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := column.New(column.Opt{}).BaseWidget()
+		body := rasm.Init(&column.Column{}).BaseWidget()
 		body.Add(text.New("", text.Opt{}))
 		pop.Add(body)
 		root.Add(pop)
@@ -159,12 +159,12 @@ func TestPopover_Press(t *testing.T) {
 
 func TestBody(t *testing.T) {
 	t.Run("PopoverBodySurvivesClose", func(t *testing.T) {
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-		pop := New("", Opt{})
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+		pop := rasm.Init(&Popover{})
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := column.New(column.Opt{}).BaseWidget()
+		body := rasm.Init(&column.Column{}).BaseWidget()
 		keep := text.New("survives", text.Opt{}).BaseWidget()
 		body.Add(keep)
 		pop.Add(body)
@@ -182,7 +182,7 @@ func TestBody(t *testing.T) {
 
 	t.Run("PopoverButton", func(t *testing.T) {
 		label := text.New("inside", text.Opt{})
-		pop := New("Open", Opt{Icon: icons.File()}, label)
+		pop := rasm.Init(&Popover{Text: "Open", Icon: icons.File(), Content: []rasm.Widget{label}})
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.DisplayText())
 		require.Equal(t, icons.File(), pop.Icon)

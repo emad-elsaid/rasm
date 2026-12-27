@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSession_Advance(t *testing.T) {
-	s := coretest.New(column.New(column.Opt{}), 100, 80)
+	s := coretest.New(rasm.Init(&column.Column{}), 100, 80)
 	defer s.Close()
 
 	start := s.Now()

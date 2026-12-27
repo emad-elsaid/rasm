@@ -10,25 +10,23 @@ import (
 
 // Grid lays out children in equal-width columns.
 type Grid struct {
+	Content []rasm.Widget
 	rasm.Base
 	flex.Gutters
 	Columns int
 }
 
-// New creates a grid with options.
-func New(o Opt, children ...rasm.Widget) *Grid {
-	n := &Grid{Columns: 2, Align: o.Align, Padding: o.Padding, Spacing: -1}
-	if o.Spacing != nil {
-		n.Spacing = *o.Spacing
+// Init binds the grid at its final address.
+func (w *Grid) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	n.InitFor(n, o.Opt, children)
-
-	if o.Columns != nil {
-		n.SetColumns(*o.Columns)
+	if w.Columns == 0 {
+		w.Columns = 2
 	}
-
-	return n
+	w.Gutters.Bind(w, w.Content)
+	w.Content = nil
 }
 
 // WidgetInfo returns the grid widget's class metadata.

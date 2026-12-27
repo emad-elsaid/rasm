@@ -20,43 +20,25 @@ type Meter struct {
 	Vmin, Vmax                  float64
 	HasMin, HasMax              bool
 	NoUndo                      bool
-	low, high, optimum          float64
-	hasLow, hasHigh, hasOptimum bool
+	LowLimit, HighLimit, Target float64
+	HasLow, HasHigh, HasOptimum bool
 }
 
-// New creates a progress bar with HTML's low/high/optimum gauge.
-func New(value float64, o Opt) *Meter {
-	n := &Meter{}
-	rasm.InitBase(n)
-
-	n.Vmin, n.Vmax = 0, 1
-	n.HasMin, n.HasMax = true, true
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	if o.Min != nil {
-		n.SetMin(*o.Min)
+// Init binds the meter at its final address.
+func (w *Meter) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if o.Max != nil {
-		n.SetMax(*o.Max)
+	rasm.InitBase(w)
+	if !w.HasMax && w.Vmax == 0 {
+		w.Vmax = 1
 	}
-
-	if o.Low != nil {
-		n.SetLow(*o.Low)
-	}
-
-	if o.High != nil {
-		n.SetHigh(*o.High)
-	}
-
-	if o.Optimum != nil {
-		n.SetOptimum(*o.Optimum)
-	}
-
-	n.SetValueSilent(value)
-
-	return n
+	w.HasMin, w.HasMax = true, true
+	w.HasLow = w.HasLow || w.LowLimit != 0
+	w.HasHigh = w.HasHigh || w.HighLimit != 0
+	w.HasOptimum = w.HasOptimum || w.Target != 0
+	w.SetValueSilent(w.Value)
 }
 
 // ScalarValue returns the gauge value.
@@ -106,53 +88,53 @@ func (w *Meter) SetBounds(low, high, optimum float64) {
 func (w *Meter) SetLow(v float64) {
 	w.Stale()
 
-	w.low, w.hasLow = v, true
+	w.LowLimit, w.HasLow = v, true
 	w.Invalidate()
 }
 
 // Low returns the clamped low mark, defaulting to the minimum.
 func (w *Meter) Low() float64 {
-	if !w.hasLow {
+	if !w.HasLow {
 		return w.Vmin
 	}
 
-	return scalar.Clamp(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+	return scalar.Clamp(w.LowLimit, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 }
 
 // SetHigh sets the boundary of the high region.
 func (w *Meter) SetHigh(v float64) {
 	w.Stale()
 
-	w.high, w.hasHigh = v, true
+	w.HighLimit, w.HasHigh = v, true
 	w.Invalidate()
 }
 
 // High returns the high mark clamped between Low and the effective maximum.
 func (w *Meter) High() float64 {
 	hi := fmaxFloat(w.Vmin, w.Vmax)
-	if !w.hasHigh {
+	if !w.HasHigh {
 		return hi
 	}
 
-	return scalar.Clamp(w.high, w.Low(), hi)
+	return scalar.Clamp(w.HighLimit, w.Low(), hi)
 }
 
 // SetOptimum sets the preferred value used to rank regions.
 func (w *Meter) SetOptimum(v float64) {
 	w.Stale()
 
-	w.optimum, w.hasOptimum = v, true
+	w.Target, w.HasOptimum = v, true
 	w.Invalidate()
 }
 
 // Optimum returns the clamped preferred value, defaulting to the range midpoint.
 func (w *Meter) Optimum() float64 {
 	hi := fmaxFloat(w.Vmin, w.Vmax)
-	if !w.hasOptimum {
+	if !w.HasOptimum {
 		return (w.Vmin + hi) * 0.5
 	}
 
-	return scalar.Clamp(w.optimum, w.Vmin, hi)
+	return scalar.Clamp(w.Target, w.Vmin, hi)
 }
 
 // meterRegion classifies the value as optimal (0), suboptimal (1) or least favorable (2).

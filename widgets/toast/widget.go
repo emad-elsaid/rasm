@@ -19,41 +19,43 @@ import (
 
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
+	Message string
+	Icon    icons.Icon
 	rasm.Base
 	layout      flex.Layout
 	message     *text.Text
 	closeButton *button.Button
-	duration    time.Duration
+	Duration    time.Duration
 	started     time.Time
-	onDismiss   func()
+	OnDismiss   func()
 }
 
-// New displays a toast for five seconds by default, or indefinitely for negative durations.
-func New(message string, o Opt) *Toast {
-	if o.Duration == 0 {
-		o.Duration = 5 * time.Second
+// Init binds the toast at its final address.
+func (w *Toast) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if o.Icon.IsZero() {
-		o.Icon = icons.Info()
+	if w.Duration == 0 {
+		w.Duration = 5 * time.Second
 	}
 
-	w := &Toast{
-		message:  text.New(message, text.Opt{Icon: o.Icon}),
-		duration: o.Duration, onDismiss: o.OnDismiss,
+	if w.Icon.IsZero() {
+		w.Icon = icons.Info()
 	}
 
+	w.message = text.New(w.Message, text.Opt{Icon: w.Icon})
 	w.closeButton = button.New("", button.Opt{
-		Tooltip: tooltip.Text("Dismiss notification"), Disabled: o.Disabled,
+		Tooltip: tooltip.Text("Dismiss notification"), Disabled: w.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 
-	content := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, w.message, w.closeButton)
+	content := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{w.message, w.closeButton}})
 
-	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
+	w.layout = flex.Layout{Direction: flex.Column}
+	w.layout.Bind(w, []rasm.Widget{content})
+
 	w.layout.SetPaddingUnits(0.25)
-
-	return w
 }
 
 // SetEnabled toggles the close button without pausing expiration.
@@ -89,6 +91,7 @@ func (*Toast) WidgetInfo() rasm.Metadata {
 
 // Show replaces the message and restarts its lifetime on the next frame.
 func (w *Toast) Show(message string) {
+	w.Message = message
 	w.message.SetText(message)
 
 	w.started = time.Time{}
@@ -105,14 +108,14 @@ func (w *Toast) Dismiss() {
 	w.started = time.Time{}
 	w.SetVisible(false)
 
-	if w.onDismiss != nil {
-		w.onDismiss()
+	if w.OnDismiss != nil {
+		w.OnDismiss()
 	}
 }
 
 // Frame measures elapsed time on the owning context's clock from first display.
 func (w *Toast) Frame() {
-	if w.duration < 0 || w.Ctx() == nil {
+	if w.Duration < 0 || w.Ctx() == nil {
 		return
 	}
 
@@ -121,7 +124,7 @@ func (w *Toast) Frame() {
 		w.started = now
 	}
 
-	remaining := w.duration - now.Sub(w.started)
+	remaining := w.Duration - now.Sub(w.started)
 	if remaining <= 0 {
 		w.Dismiss()
 

@@ -28,31 +28,29 @@ type row struct {
 
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
-	caption *text.Text
+	Patch   string
+	caption text.Text
 	rasm.Base
-	mode          Mode
-	first         int
-	preferredRows int
-	lines         []string
-	hunks         []Hunk
-	rows          []row
+	Mode  Mode
+	first int
+	Rows  int
+	lines []string
+	hunks []Hunk
+	rows  []row
 }
 
-// New reads a unified patch and opens all its hunks.
-func New(patch string, o Opt) *DiffView {
-	if o.Rows <= 0 {
-		o.Rows = 10
+// Init binds the diffview at its final address.
+func (w *DiffView) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	w := &DiffView{mode: o.Mode, preferredRows: o.Rows}
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	o.Apply(w)
-
-	w.SetPatch(patch)
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	if w.Rows <= 0 {
+		w.Rows = 10
+	}
+	w.SetPatch(w.Patch)
 }
 
 // WidgetInfo exposes the patch as a read-only document.
@@ -62,6 +60,7 @@ func (*DiffView) WidgetInfo() rasm.Metadata {
 
 // SetPatch replaces the patch, resets scrolling and opens every hunk.
 func (w *DiffView) SetPatch(patch string) {
+	w.Patch = patch
 	w.Stale()
 
 	w.lines = nil
@@ -112,15 +111,15 @@ func (w *DiffView) SetCollapsed(index int, closed bool) {
 func (w *DiffView) SetMode(mode Mode) {
 	w.Stale()
 
-	if w.mode != mode {
-		w.mode = mode
+	if w.Mode != mode {
+		w.Mode = mode
 		w.rebuild()
 	}
 }
 
 // Measure requests the preferred row count and room for two columns.
 func (w *DiffView) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 24 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
+	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls the patch by display rows.
@@ -212,7 +211,7 @@ func (w *DiffView) rebuild() {
 			w.rows = append(w.rows, row{left: line})
 		case closed:
 			continue
-		case inside && w.mode == SideBySide:
+		case inside && w.Mode == SideBySide:
 			pair = w.addSplit(i, pair)
 		default:
 			w.rows = append(w.rows, row{left: line})
@@ -284,3 +283,12 @@ func (w *DiffView) drawCell(rd *rasm.Renderer, r image.Rectangle, line string, h
 	w.caption.Paint(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	rd.ClipPop()
 }
+
+// Mode selects how changed lines share rows.
+type Mode int
+
+// Unified stacks edits; SideBySide pairs deletions with subsequent additions.
+const (
+	Unified Mode = iota
+	SideBySide
+)

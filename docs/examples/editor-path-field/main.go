@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 )
@@ -16,20 +17,14 @@ func main() {
 	}
 
 	// #region editor-path-field
-	path := pathfield.New(
-		"File", "/home/me/scene.blend",
-		pathfield.Opt{Directory: false},
-	)
+	path := rasm.Init(&pathfield.PathField{Label: "File", Initial: "/home/me/scene.blend"})
 	// #endregion editor-path-field
 	example.Show("editor-path-field", 460, 140, path)
 }
 
 func alternate() {
 	// #region editor-path-field-alternate
-	path := pathfield.New(
-		"Directory", "/home/me/projects",
-		pathfield.Opt{Directory: true},
-	)
+	path := rasm.Init(&pathfield.PathField{Label: "Directory", Initial: "/home/me/projects", Directory: true})
 	// #endregion editor-path-field-alternate
 	example.Show("editor-path-field", 460, 140, path)
 }

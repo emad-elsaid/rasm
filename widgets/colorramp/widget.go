@@ -34,13 +34,15 @@ type ColorStop struct {
 
 // ColorRamp edits a gradient through its band and active-stop controls.
 type ColorRamp struct {
+	Initial              []ColorStop
+	InitialInterpolation string
 	rasm.Base
 	layout        flex.Layout
 	band          *ramp.Ramp
 	position      *number.Number
 	swatch        *swatch.Swatch
 	interpolation *dropdown.Dropdown
-	onChange      func([]ColorStop)
+	OnChange      func([]ColorStop)
 }
 
 func fallbackColorStops() []ColorStop {
@@ -50,44 +52,40 @@ func fallbackColorStops() []ColorStop {
 	}
 }
 
-// New edits ramp stops and reports them sorted by position.
-func New(stops []ColorStop, o Opt) *ColorRamp {
+// Init binds the colorramp at its final address.
+func (root *ColorRamp) Init() {
+	if root.Widget != nil {
+		return
+	}
+
+	stops := root.Initial
+	root.Initial = nil
 	if stops == nil {
 		stops = fallbackColorStops()
 	}
 
-	band := ramp.New()
+	band := rasm.Init(&ramp.Ramp{})
 	setRampStops(band, stops)
 
 	names := interpolationNames()
-	interp := max(0, slices.Index(names[:], o.Interpolation))
+	interp := max(0, slices.Index(names[:], root.InitialInterpolation))
 
-	posField := number.New("Pos", 0, number.Opt{
-		Min: new(0.0), Max: new(1.0), Step: new(0.01),
-	})
-	preview := swatch.New("", colors.Color{0, 0, 0, 1}, swatch.Opt{})
-	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
+	posField := rasm.Init(&number.Number{Label: "Pos", Vmin: 0.0, HasMin: true, Vmax: 1.0, HasMax: true, Step: 0.01})
+	preview := rasm.Init(&swatch.Swatch{Color: colors.Color{0, 0, 0, 1}})
+	interpNode := rasm.Init(&dropdown.Dropdown{Items: names[:], Initial: names[interp]})
 	add := button.New("", button.Opt{
 		Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one"),
 	})
 	remove := button.New("", button.Opt{
 		Icon: icons.Remove(), Tooltip: tooltip.Text("Delete the active stop"),
 	})
-	gap := separator.New(separator.Opt{Factor: new(1.0)})
-	tools := row.New(
-		row.Opt{Items: []flex.Item{{}, {}}},
-		add,
-		remove,
-		gap,
-		interpNode,
-	)
+	gap := rasm.Init(&separator.Separator{Factor: 1.0})
+	tools := rasm.Init(&row.Row{Items: []flex.Item{{}, {}}, Content: []rasm.Widget{add, remove, gap, interpNode}})
 
-	root := &ColorRamp{
-		band: band, position: posField, swatch: preview,
-		interpolation: interpNode, onChange: o.OnChange,
-	}
-	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
-	root.layout.InitFor(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, preview)})
+	root.band, root.position, root.swatch, root.interpolation = band, posField, preview, interpNode
+	options := flex.Layout{Direction: flex.Column}
+	root.layout = options
+	root.layout.Bind(root, []rasm.Widget{tools, band, rasm.Init(&row.Row{Content: []rasm.Widget{posField, preview}})})
 
 	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
@@ -108,8 +106,6 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 
 	band.SetInterpolation(interp)
 	colorRampSync(root)
-
-	return root
 }
 
 // Measure returns the preferred size of the controls.
@@ -177,8 +173,8 @@ func uiDispatches(n *ramp.Ramp) bool {
 func (w *ColorRamp) notify() {
 	colorRampSync(w)
 
-	if w != nil && w.onChange != nil {
-		w.onChange(SortedStops(w))
+	if w != nil && w.OnChange != nil {
+		w.OnChange(SortedStops(w))
 	}
 }
 

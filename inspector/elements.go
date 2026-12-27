@@ -69,11 +69,9 @@ func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
 }
 
 func shortcut(title, key string) rasm.Widget {
-	return row.New(
-		row.Opt{},
-		text.New(title, text.Opt{Muted: true}),
-		text.New(key, text.Opt{Align: rasm.AlignRight}),
-	)
+	return rasm.Init(&row.Row{
+		Content: []rasm.Widget{text.New(title, text.Opt{Muted: true}), text.New(key, text.Opt{Align: rasm.AlignRight})},
+	})
 }
 
 func change[T comparable](i *Inspector, n, field *rasm.Base, before, after T, set func(T)) {

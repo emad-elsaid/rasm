@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("XYZ", []float64{1, 2, 3}, Opt{})
+		return rasm.Init(&VectorField{Title: "XYZ", Initial: []float64{1, 2, 3}})
 	})
 }

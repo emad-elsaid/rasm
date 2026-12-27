@@ -32,11 +32,11 @@ func modifierStack() rasm.Widget {
 
 		result.SetText(fmt.Sprintf("Input: 10     Output: %.2f", v))
 	}
-	opt := number.Opt{OnChange: func(float64) { update() }}
+	changed := func(float64) { update() }
 
-	scale = number.New("Scale", 2, opt)
-	offset = number.New("Offset", 3, opt)
-	stack = reorderable.New(reorderable.Opt{OnMove: func(int, int) { update() }}, scale, offset)
+	scale = rasm.Init(&number.Number{Label: "Scale", Value: 2, OnChange: changed})
+	offset = rasm.Init(&number.Number{Label: "Offset", Value: 3, OnChange: changed})
+	stack = rasm.Init(&reorderable.Reorderable{OnMove: func(int, int) { update() }, Content: []rasm.Widget{scale, offset}})
 
 	update()
 

@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestWaveform_Init(t *testing.T) {
 	t.Run("drag to the right edge reaches the clip end", func(t *testing.T) {
-		w := waveform.New(nil, waveform.Opt{})
+		w := rasm.Init(&waveform.Waveform{})
 
 		s := coretest.New(w, 100, 40)
 		defer s.Close()
@@ -31,13 +31,17 @@ func TestNew(t *testing.T) {
 	t.Run("timeline and waveform playheads share a pixel while scrubbing", func(t *testing.T) {
 		var line *timeline.Timeline
 
-		w := waveform.New(nil, waveform.Opt{OnSeek: func(f float64) {
-			line.SetCursor(8 + 100*f)
-		}})
+		w := rasm.Init(&waveform.Waveform{
+			OnSeek: func(f float64) {
+				line.SetCursor(8 + 100*f)
+			},
+		})
 
-		line = timeline.New(timeline.Opt{OnSeek: func(at float64) {
-			w.SetCursor((at - 8) / 100)
-		}})
+		line = rasm.Init(&timeline.Timeline{
+			OnSeek: func(at float64) {
+				w.SetCursor((at - 8) / 100)
+			},
+		})
 		line.SetView(0, 120)
 		line.SetEvents([]timeline.Event{{Start: 8, Duration: 100, Child: w}})
 
@@ -64,7 +68,7 @@ func TestNew(t *testing.T) {
 
 		samples[131], samples[138], samples[279] = 2, -0.5, -1
 
-		w := waveform.New(samples, waveform.Opt{Color: [4]uint8{255, 255, 255, 255}})
+		w := rasm.Init(&waveform.Waveform{Samples: samples, Color: [4]uint8{255, 255, 255, 255}})
 		clear(samples)
 
 		rd := rasm.NewRenderer()
@@ -93,10 +97,13 @@ func TestNew(t *testing.T) {
 	t.Run("scrub zoomed timeline child in clip coordinates", func(t *testing.T) {
 		var seeks []float64
 
-		w := waveform.New([]float32{-1, 1}, waveform.Opt{OnSeek: func(v float64) {
-			seeks = append(seeks, v)
-		}})
-		line := timeline.New(timeline.Opt{})
+		w := rasm.Init(&waveform.Waveform{
+			Samples: []float32{-1, 1},
+			OnSeek: func(v float64) {
+				seeks = append(seeks, v)
+			},
+		})
+		line := rasm.Init(&timeline.Timeline{})
 		line.SetEvents([]timeline.Event{{Duration: 1, Child: w}})
 		line.SetView(0.25, 0.75)
 

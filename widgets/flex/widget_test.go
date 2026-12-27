@@ -21,16 +21,16 @@ func child() *text.Text {
 }
 
 func TestLayout_Arrange(t *testing.T) {
-	zero := new(float32)
+	const zero = ZeroBasis
 	tests := []struct {
 		name                string
-		opt                 Opt
+		opt                 Layout
 		left, right         Item
 		wantLeft, wantRight rasm.Rect
 	}{
 		{
 			"auto and zero basis",
-			Opt{},
+			Layout{},
 			Item{Grow: 1},
 			Item{Basis: zero, Grow: 1},
 			rasm.R(0, 0, 60, 40),
@@ -38,7 +38,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"redistribute capped growth",
-			Opt{},
+			Layout{},
 			Item{Grow: 1, MaxWidth: 30},
 			Item{Grow: 1},
 			rasm.R(0, 0, 30, 40),
@@ -46,7 +46,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"minimum is a constraint not a basis",
-			Opt{},
+			Layout{},
 			Item{Grow: 1, Basis: zero, MinWidth: 30},
 			Item{Grow: 1, Basis: zero},
 			rasm.R(0, 0, 50, 40),
@@ -54,23 +54,23 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"scaled shrink",
-			Opt{},
-			Item{Basis: new(float32(90)), Shrink: 1},
-			Item{Basis: new(float32(60)), Shrink: 1},
+			Layout{},
+			Item{Basis: 90, Shrink: 1},
+			Item{Basis: 60, Shrink: 1},
 			rasm.R(0, 0, 60, 40),
 			rasm.R(60, 0, 40, 40),
 		},
 		{
 			"minimum freezes shrink",
-			Opt{},
-			Item{Basis: new(float32(90)), Shrink: 1, MinWidth: 70},
-			Item{Basis: new(float32(60)), Shrink: 1},
+			Layout{},
+			Item{Basis: 90, Shrink: 1, MinWidth: 70},
+			Item{Basis: 60, Shrink: 1},
 			rasm.R(0, 0, 70, 40),
 			rasm.R(70, 0, 30, 40),
 		},
 		{
 			"reverse and align",
-			Opt{Direction: RowReverse, AlignItems: Center},
+			Layout{Direction: RowReverse, AlignItems: Center},
 			Item{},
 			Item{AlignSelf: End},
 			rasm.R(80, 15, 20, 10),
@@ -78,14 +78,14 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"reverse overflow",
-			Opt{Direction: RowReverse},
-			Item{Basis: new(float32(60))},
-			Item{Basis: new(float32(60))},
+			Layout{Direction: RowReverse},
+			Item{Basis: 60},
+			Item{Basis: 60},
 			rasm.R(40, 0, 60, 40), rasm.R(-20, 0, 60, 40),
 		},
 		{
 			"invalid growth",
-			Opt{},
+			Layout{},
 			Item{Grow: float32(math.NaN())},
 			Item{Grow: 1},
 			rasm.R(0, 0, 20, 40),
@@ -93,7 +93,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"column reverse",
-			Opt{Direction: ColumnReverse, Justify: SpaceBetween},
+			Layout{Direction: ColumnReverse, Justify: SpaceBetween},
 			Item{},
 			Item{},
 			rasm.R(0, 30, 100, 10),
@@ -101,7 +101,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"visual order",
-			Opt{Justify: SpaceEvenly},
+			Layout{Justify: SpaceEvenly},
 			Item{Order: 1},
 			Item{},
 			rasm.R(60, 0, 20, 40),
@@ -109,7 +109,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"insets",
-			Opt{Padding: Insets{Left: 5, Top: 3, Bottom: 2}},
+			Layout{Insets: Insets{Left: 5, Top: 3, Bottom: 2}},
 			Item{Margin: Insets{Left: 1, Right: 4, Top: 5}},
 			Item{MaxHeight: 14},
 			rasm.R(6, 8, 20, 30),
@@ -117,8 +117,8 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"reverse wrap",
-			Opt{Wrap: WrapReverse, AlignContent: SpaceAround},
-			Item{Basis: new(float32(85))},
+			Layout{Wrap: WrapReverse, AlignContent: SpaceAround},
+			Item{Basis: 85},
 			Item{},
 			rasm.R(0, 25, 85, 10),
 			rasm.R(0, 5, 20, 10),
@@ -129,9 +129,9 @@ func TestLayout_Arrange(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a, b := child(), child()
 
-			tc.opt.Gap = new(0)
+			tc.opt.Spacing = NoGap
 
-			f := New(tc.opt, a, b)
+			f := rasm.Init(&Flex{Layout: tc.opt, Content: []rasm.Widget{a, b}})
 			f.SetItem(a, tc.left)
 			f.SetItem(b, tc.right)
 			rasm.Arrange(f, 0, 0, 100, 40, rasm.NewRenderer())
@@ -144,11 +144,15 @@ func TestLayout_Arrange(t *testing.T) {
 
 func TestLayout_Measure(t *testing.T) {
 	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
-		left := New(Opt{Direction: Column, Wrap: Wrap, Gap: new(0)}, child(), child())
-		right := New(Opt{Wrap: Wrap, Gap: new(0)}, child(), child(), child())
-		row := New(Opt{Gap: new(0), Items: []Item{{MaxHeight: 10}, Portion(1)}}, left, right)
+		left := rasm.Init(&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}})
+		right := rasm.Init(&Flex{Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child(), child()}})
+		row := rasm.Init(&Flex{
+			Spacing: NoGap,
+			Items:   []Item{{MaxHeight: 10}, Portion(1)},
+			Content: []rasm.Widget{left, right},
+		})
 		footer := child()
-		root := New(Opt{Direction: Column, Gap: new(0)}, row, footer)
+		root := rasm.Init(&Flex{Direction: Column, Spacing: NoGap, Content: []rasm.Widget{row, footer}})
 		ctx := rasm.NewContext(root)
 
 		defer ctx.Free()
@@ -161,7 +165,7 @@ func TestLayout_Measure(t *testing.T) {
 
 	t.Run("wrapped proportional items use the assigned width", func(t *testing.T) {
 		a, b := child(), child()
-		f := New(Opt{Wrap: Wrap, Gap: new(0), DefaultItem: Portion(1)}, a, b)
+		f := rasm.Init(&Flex{Wrap: Wrap, Spacing: NoGap, DefaultItem: Portion(1), Content: []rasm.Widget{a, b}})
 		rd := rasm.NewRenderer()
 		rasm.Arrange(f, 0, 0, 30, 10, rd)
 
@@ -172,8 +176,8 @@ func TestLayout_Measure(t *testing.T) {
 	})
 
 	a, b, c := child(), child(), child()
-	f := New(Opt{Wrap: Wrap, Gap: new(2)}, a, b, c)
-	root := New(Opt{Direction: Column, Gap: new(0)}, f, child())
+	f := rasm.Init(&Flex{Wrap: Wrap, Spacing: 2, Content: []rasm.Widget{a, b, c}})
+	root := rasm.Init(&Flex{Direction: Column, Spacing: NoGap, Content: []rasm.Widget{f, child()}})
 	ctx := rasm.NewContext(root)
 
 	defer ctx.Free()
@@ -198,8 +202,8 @@ func TestLayout_Measure(t *testing.T) {
 func TestLayout_Detached(t *testing.T) {
 	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
 		c, dst, popup := child(), child(), child()
-		src := New(Opt{}, c)
-		ctx := rasm.NewContext(New(Opt{}, src, dst))
+		src := rasm.Init(&Flex{Content: []rasm.Widget{c}})
+		ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 
 		defer ctx.Free()
 
@@ -226,8 +230,8 @@ func TestLayout_Detached(t *testing.T) {
 
 	t.Run("CompletedGrowthCannotRestartAfterReparent", func(t *testing.T) {
 		c := child()
-		src, dst := New(Opt{}, c), New(Opt{})
-		ctx := rasm.NewContext(New(Opt{}, src, dst))
+		src, dst := rasm.Init(&Flex{Content: []rasm.Widget{c}}), rasm.Init(&Flex{})
+		ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 
 		defer ctx.Free()
 
@@ -264,7 +268,7 @@ func TestLayout_Detached(t *testing.T) {
 
 		defer c.Free()
 
-		f := New(Opt{}, c)
+		f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 		f.AnimateGrow(c, anim.New[float32]().To(4).Repeat(-1))
 
 		player := c.AnimationPlayer().Player()
@@ -275,8 +279,8 @@ func TestLayout_Detached(t *testing.T) {
 
 	t.Run("CleanupCanStartDestinationGrowth", func(t *testing.T) {
 		c := child()
-		src, dst := New(Opt{}, c), New(Opt{})
-		ctx := rasm.NewContext(New(Opt{}, src, dst))
+		src, dst := rasm.Init(&Flex{Content: []rasm.Widget{c}}), rasm.Init(&Flex{})
+		ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 
 		defer ctx.Free()
 
@@ -297,8 +301,8 @@ func TestLayout_Detached(t *testing.T) {
 	for _, action := range []string{"Direct", "RoundTrip"} {
 		t.Run("CleanupCannotRestartGrowth/"+action, func(t *testing.T) {
 			c := child()
-			src, dst := New(Opt{}, c), New(Opt{})
-			ctx := rasm.NewContext(New(Opt{}, src, dst))
+			src, dst := rasm.Init(&Flex{Content: []rasm.Widget{c}}), rasm.Init(&Flex{})
+			ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 
 			defer ctx.Free()
 
@@ -330,8 +334,8 @@ func TestLayout_Detached(t *testing.T) {
 	}
 
 	c := child()
-	src, dst := New(Opt{}, c), New(Opt{})
-	ctx := rasm.NewContext(New(Opt{}, src, dst))
+	src, dst := rasm.Init(&Flex{Content: []rasm.Widget{c}}), rasm.Init(&Flex{})
+	ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 
 	defer ctx.Free()
 
@@ -354,12 +358,13 @@ func TestLayout_Detached(t *testing.T) {
 
 func TestLayout_SetItem(t *testing.T) {
 	c := child()
-	f := New(Opt{}, c)
+	f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 	basis := float32(12)
-	f.SetItem(c, Item{Basis: &basis})
+	f.SetItem(c, Item{Basis: basis})
 
-	basis = 50
-	*f.Item(c).Basis = 30
+	copyItem := f.Item(c)
+	copyItem.Basis = 30
+	require.NotEqual(t, copyItem, f.Item(c))
 
 	rd := rasm.NewRenderer()
 	rasm.Arrange(f, 0, 0, 100, 20, rd)
@@ -368,7 +373,7 @@ func TestLayout_SetItem(t *testing.T) {
 	rasm.Arrange(f, 0, 0, 100, 20, rd)
 	require.Equal(t, 100, c.W)
 
-	other := New(Opt{}, c)
+	other := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 	require.Equal(t, Item{}, f.Item(c))
 	require.Equal(t, Item{}, other.Item(c))
 }

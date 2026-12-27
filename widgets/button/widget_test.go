@@ -116,7 +116,7 @@ func TestDrawBackground(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("ButtonClick", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()

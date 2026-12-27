@@ -15,14 +15,14 @@ import (
 
 func TestScroll_Arrange(t *testing.T) {
 	t.Run("narrower lines need less height", func(t *testing.T) {
-		content := flex.New(flex.Opt{Wrap: flex.Wrap, Gap: new(0)})
+		content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, Spacing: flex.NoGap})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
 			c := text.New("line", text.Opt{})
 			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
 			content.Add(c)
 		}
 
-		ctx := rasm.NewContext(New(content, Opt{Height: 60}))
+		ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 60}))
 		defer ctx.Free()
 
 		ctx.Configure(100, 60)
@@ -30,12 +30,12 @@ func TestScroll_Arrange(t *testing.T) {
 		require.Less(t, content.W, 100)
 	})
 
-	content := flex.New(flex.Opt{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: new(float32(60))}})
+	content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: 60}})
 	for range 5 {
 		content.Add(text.New("Line", text.Opt{}))
 	}
 
-	ctx := rasm.NewContext(New(content, Opt{Height: 40}))
+	ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 40}))
 	defer ctx.Free()
 
 	ctx.Configure(100, 40)
@@ -45,8 +45,8 @@ func TestScroll_Arrange(t *testing.T) {
 
 func TestScroll_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	pixels := New(nil, Opt{Height: 100})
-	rows := New(nil, Opt{Rows: new(2.5)})
+	pixels := rasm.Init(&Scroll{Height: 100})
+	rows := rasm.Init(&Scroll{HeightUnits: 2.5})
 
 	for _, scale := range []float32{1, 1.25, 1.75} {
 		rd.ViewScale = scale
@@ -81,7 +81,7 @@ func (w *wrapProbe) WidgetInfo() rasm.Metadata {
 func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base) {
 	t.Helper()
 
-	sc := New(nil, Opt{})
+	sc := rasm.Init(&Scroll{})
 
 	sc.HeightUnits = float32(h) / float32(rasm.Unit())
 
@@ -309,10 +309,10 @@ func TestViewport_MaxScroll(t *testing.T) {
 
 	t.Run("ScrollView", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		sc := New(nil, Opt{})
+		sc := rasm.Init(&Scroll{})
 		require.NotNil(t, sc)
 
-		content := New(nil, Opt{}) // a tall page: a nested scroll measures 15 units
+		content := rasm.Init(&Scroll{}) // a tall page: a nested scroll measures 15 units
 
 		content.SetHeight(15)
 		sc.Add(content)

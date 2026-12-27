@@ -44,7 +44,7 @@ func TestStops(t *testing.T) {
 
 		var got []ColorStop
 
-		editor := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
+		editor := rasm.Init(&ColorRamp{OnChange: func(s []ColorStop) { got = s }})
 		SetColorRampStops(editor, stops)
 		requireStops(t, stops, got)
 		require.Equal(t, stops[32].Color, Evaluate(editor, 1))
@@ -56,17 +56,18 @@ func TestStops(t *testing.T) {
 	red := colors.Color{1, 0, 0, 1}
 	black := colors.Color{0, 0, 0, 1}
 	white := colors.Color{1, 1, 1, 1}
-	defaults := New(nil, Opt{})
+	defaults := rasm.Init(&ColorRamp{})
 	requireStops(t, fallbackColorStops(), Stops(defaults))
 	require.InDelta(t, 0.5, Evaluate(defaults, 0.5)[0], 1e-6)
 
 	var got []ColorStop
 
-	editor := New([]ColorStop{
-		{Pos: 0.8, Color: red}, {Pos: 0, Color: black}, {Pos: 0.4, Color: white},
-	}, Opt{
-		Interpolation: "Ease",
-		OnChange:      func(stops []ColorStop) { got = stops },
+	editor := rasm.Init(&ColorRamp{
+		Initial: []ColorStop{
+			{Pos: 0.8, Color: red}, {Pos: 0, Color: black}, {Pos: 0.4, Color: white},
+		},
+		InitialInterpolation: "Ease",
+		OnChange:             func(stops []ColorStop) { got = stops },
 	})
 	band, pos, sw := checkRampControls(t, editor, red, black, white)
 
@@ -108,7 +109,7 @@ func TestStops(t *testing.T) {
 
 func TestAddStop(t *testing.T) {
 	t.Run("ColorRampAddStopAt", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&ColorRamp{})
 		AddStop(n, 0.25)
 
 		stops := Stops(n)
@@ -128,7 +129,7 @@ func TestAddStop(t *testing.T) {
 	t.Run("OnKeepsEditorState", func(t *testing.T) {
 		var got []ColorStop
 
-		r := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
+		r := rasm.Init(&ColorRamp{OnChange: func(s []ColorStop) { got = s }})
 		rasm.On(r, rasm.Handlers{Click: func() {}})
 		AddStop(r)
 		require.Len(t, got, 3, "the ramp still reports after On")
@@ -136,7 +137,7 @@ func TestAddStop(t *testing.T) {
 }
 
 func TestInterpolation(t *testing.T) {
-	r := New(nil, Opt{Interpolation: "Ease"})
+	r := rasm.Init(&ColorRamp{InitialInterpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")
 	require.Equal(t, "Ease", Interpolation(r))
 }
@@ -187,11 +188,11 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 func TestActive(t *testing.T) {
 	var got []ColorStop
 
-	editor := New(nil, Opt{OnChange: func(stops []ColorStop) { got = stops }})
+	editor := rasm.Init(&ColorRamp{OnChange: func(stops []ColorStop) { got = stops }})
 	band, pos, sw := editor.band, editor.position, editor.swatch
 
 	// the band's own change reports and re-syncs the controls
-	root := column.New(column.Opt{}, editor)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{editor}})
 	coretest.Bind(root)
 	band.AddStopAt(0.75)
 	require.Equal(t, 3, band.Count())
@@ -210,22 +211,22 @@ func TestActive(t *testing.T) {
 	require.InDelta(t, 1, got[1].Color[1], 1e-6)
 }
 
-func TestNew(t *testing.T) {
+func TestColorRamp_Init(t *testing.T) {
 	t.Run("TemplateOwners", func(t *testing.T) {
 		for _, widget := range []rasm.Widget{
-			idselector.New(nil, "", idselector.Opt{}),
-			pathfield.New("", "", pathfield.Opt{}),
-			New(nil, Opt{}),
-			curvemapping.New(nil, curvemapping.Opt{}),
+			rasm.Init(&idselector.IDSelector{}),
+			rasm.Init(&pathfield.PathField{}),
+			rasm.Init(&ColorRamp{}),
+			rasm.Init(&curvemapping.CurveMapping{}),
 		} {
 			require.Same(t, widget, widget.BaseWidget().Widget)
 		}
 	})
 
 	t.Run("TemplatesHeadlessRender", func(t *testing.T) {
-		id := idselector.New([]string{"Metal", "Glass"}, "Metal", idselector.Opt{})
-		path := pathfield.New("Path", "/tmp/file", pathfield.Opt{})
-		root := column.New(column.Opt{Padding: 4}, id, path)
+		id := rasm.Init(&idselector.IDSelector{InitialItems: []string{"Metal", "Glass"}, Initial: "Metal"})
+		path := rasm.Init(&pathfield.PathField{Label: "Path", Initial: "/tmp/file"})
+		root := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{id, path}})
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 120)
 
@@ -241,16 +242,19 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("EditorsHeadlessRender", func(t *testing.T) {
-		ramp := New([]ColorStop{
-			{Pos: 0, Color: colors.Color{0, 0, 0, 1}},
-			{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
-		}, Opt{})
-		curve := curvemapping.New([]curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, curvemapping.Opt{
+		ramp := rasm.Init(&ColorRamp{
+			Initial: []ColorStop{
+				{Pos: 0, Color: colors.Color{0, 0, 0, 1}},
+				{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
+			},
+		})
+		curve := rasm.Init(&curvemapping.CurveMapping{
+			Initial:  []curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}},
 			Channels: []string{"C", "R", "G"},
 		})
-		ball := normal.New("Normal", [3]float64{0, 0, 1}, normal.Opt{})
-		hist := histogram.New([]float64{0, 0.5, 1, 0.5, 0}, histogram.Opt{})
-		root := column.New(column.Opt{Padding: 4}, ramp, curve, ball, hist)
+		ball := rasm.Init(&normal.Normal{Label: "Normal", Direction: [3]float64{0, 0, 1}})
+		hist := rasm.Init(&histogram.Histogram{Bins: []float64{0, 0.5, 1, 0.5, 0}})
+		root := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{ramp, curve, ball, hist}})
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 760)
 
@@ -272,9 +276,9 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("ColorPicker", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		cp := swatch.New("Color", colors.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
+		cp := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		require.Equal(t, "swatch", cp.Type())
 		ctx.Configure(300, 200)

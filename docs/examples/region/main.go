@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -19,20 +20,24 @@ func main() {
 	}
 
 	// #region region
-	sidebar := column.New(
-		column.Opt{},
-		text.New("Tool settings", text.Opt{}),
-		separator.New(separator.Opt{Line: true}),
-		text.New("Options", text.Opt{}),
-	)
-	view := area.New(
-		"Viewport",
-		column.New(column.Opt{}, text.New(
-			"Main window region",
-			text.Opt{},
-		)),
-		area.Opt{},
-	)
+	sidebar := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			text.New("Tool settings", text.Opt{}),
+			rasm.Init(&separator.Separator{Line: true}),
+			text.New("Options", text.Opt{}),
+		},
+	})
+	view := rasm.Init(&area.Area{
+		EditorName: "Viewport",
+		Body: rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				text.New(
+					"Main window region",
+					text.Opt{},
+				),
+			},
+		}),
+	})
 	view.AddRegion(sidebar, area.RegionOpts{
 		Region:    "sidebar",
 		Side:      "right",
@@ -45,20 +50,24 @@ func main() {
 
 func alternate() {
 	// #region region-alternate
-	sidebar := column.New(
-		column.Opt{},
-		text.New("Tool settings", text.Opt{}),
-		separator.New(separator.Opt{Line: true}),
-		text.New("Options", text.Opt{}),
-	)
-	view := area.New(
-		"Viewport",
-		column.New(column.Opt{}, text.New(
-			"Main window region",
-			text.Opt{},
-		)),
-		area.Opt{},
-	)
+	sidebar := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			text.New("Tool settings", text.Opt{}),
+			rasm.Init(&separator.Separator{Line: true}),
+			text.New("Options", text.Opt{}),
+		},
+	})
+	view := rasm.Init(&area.Area{
+		EditorName: "Viewport",
+		Body: rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				text.New(
+					"Main window region",
+					text.Opt{},
+				),
+			},
+		}),
+	})
 	view.AddRegion(sidebar, area.RegionOpts{
 		Region:    "sidebar",
 		Side:      "left",

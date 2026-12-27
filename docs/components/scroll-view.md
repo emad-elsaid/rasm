@@ -1,4 +1,4 @@
-# `scroll.New`
+# `scroll.Scroll`
 
 Clips a taller child to a fixed viewport. `Rows` sets viewport height
 in widget units. `Height` specifies viewport pixels.
@@ -7,10 +7,9 @@ in widget units. `Height` specifies viewport pixels.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `scroll.New` | `rasm.Widget, scroll.Opt` | Child and viewport options. |
-| `scroll.Opt.Opt` | `Opt` | Shared component options. |
-| `scroll.Opt.Rows` | `*float64` | Height in units. Use `nil` for the default of 8. |
-| `scroll.Opt.Height` | `int` | Height in pixels. Positive values override `Rows`. |
+| `Content` | `rasm.Widget` | The child to scroll. |
+| `HeightUnits` | `float32` | Height in units. Use zero for the default of 8. |
+| `Height` | `int` | Height in pixels. Positive values override `HeightUnits`. |
 
 ## Examples
 

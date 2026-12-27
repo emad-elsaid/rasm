@@ -13,13 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestRow_Init(t *testing.T) {
 	t.Run("NestedFractionalWidths", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		o := Opt{Spacing: new(0)}
-		a, b, c := New(o), New(o), New(o)
-		inner := New(o, a, b)
-		outer := New(o, inner, c)
+		a, b, c := &Row{}, &Row{}, &Row{}
+		inner := rasm.Init(&Row{Spacing: flex.NoGap, Content: []rasm.Widget{rasm.Init(a), rasm.Init(b)}})
+		outer := rasm.Init(&Row{Spacing: flex.NoGap, Content: []rasm.Widget{inner, rasm.Init(c)}})
 
 		rasm.Arrange(outer, 0.125, 0.25, 101.25, 20.5, rd)
 		require.Equal(t, rasm.R(0.125, 0.25, 25.3125, 20.5), a.LayoutRect)
@@ -31,7 +30,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("DynamicShare", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		row := New(Opt{})
+		row := rasm.Init(&Row{})
 		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 
 		row.Add(a)
@@ -47,8 +46,8 @@ func TestNew(t *testing.T) {
 		require.Equal(t, a.X+a.W+8, b.X)
 	})
 	t.Run("ShareAnimation", func(t *testing.T) {
-		a, b := New(Opt{}), New(Opt{})
-		group := New(Opt{Spacing: new(0), Items: []flex.Item{flex.Portion(2)}}, a, b)
+		a, b := rasm.Init(&Row{}), rasm.Init(&Row{})
+		group := rasm.Init(&Row{Spacing: flex.NoGap, Items: []flex.Item{flex.Portion(2)}, Content: []rasm.Widget{a, b}})
 		item := group.Item(b)
 
 		item.Shrink = 1
@@ -62,7 +61,12 @@ func TestNew(t *testing.T) {
 		a := text.New("fixed", text.Opt{})
 		b := text.New("wide", text.Opt{})
 		c := text.New("narrow", text.Opt{})
-		row := New(Opt{Items: []flex.Item{{}, flex.Portion(2), flex.Portion(1)}, Spacing: new(5), Padding: 2}, a, b, c)
+		row := rasm.Init(&Row{
+			Items:   []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
+			Spacing: 5,
+			Padding: 2,
+			Content: []rasm.Widget{a, b, c},
+		})
 		require.Zero(t, row.Item(a).Grow)
 		require.InDelta(t, 2, row.Item(b).Grow, 1e-6)
 		require.InDelta(t, 1, row.Item(c).Grow, 1e-6)

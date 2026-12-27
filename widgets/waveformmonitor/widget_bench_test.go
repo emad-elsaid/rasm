@@ -14,6 +14,6 @@ func BenchmarkWidget(b *testing.B) {
 	frame := coretest.SampleFrame()
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return waveformmonitor.New(frame, waveformmonitor.Opt{})
+		return rasm.Init(&waveformmonitor.WaveformMonitor{Input: frame})
 	})
 }

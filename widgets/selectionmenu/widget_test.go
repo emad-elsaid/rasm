@@ -16,10 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestSelectionMenu_Init(t *testing.T) {
 	t.Run("release after toolbar disappears", func(t *testing.T) {
-		field := textarea.New("one two", textarea.Opt{})
-		s := coretest.New(column.New(column.Opt{Padding: 60}, field), 400, 240)
+		field := rasm.Init(&textarea.Textarea{Text: "one two"})
+		s := coretest.New(rasm.Init(&column.Column{Padding: 60, Content: []rasm.Widget{field}}), 400, 240)
 
 		defer s.Close()
 
@@ -36,8 +36,8 @@ func TestNew(t *testing.T) {
 
 	for _, action := range []string{"Copy", "Cut", "Paste", "Select All"} {
 		t.Run(action, func(t *testing.T) {
-			field := textarea.New("one two", textarea.Opt{Rows: 3})
-			s := coretest.New(column.New(column.Opt{Padding: 60}, field), 400, 240)
+			field := rasm.Init(&textarea.Textarea{Text: "one two", Rows: 3})
+			s := coretest.New(rasm.Init(&column.Column{Padding: 60, Content: []rasm.Widget{field}}), 400, 240)
 
 			defer s.Close()
 
@@ -87,8 +87,8 @@ func TestNew(t *testing.T) {
 }
 
 func TestSelectionMenu_SetSelected(t *testing.T) {
-	field := textarea.New("hello", textarea.Opt{})
-	menu := selectionmenu.New(field)
+	field := rasm.Init(&textarea.Textarea{Text: "hello"})
+	menu := rasm.Init(&selectionmenu.SelectionMenu{Editor: field})
 	s := coretest.New(menu, 360, 60)
 
 	defer s.Close()

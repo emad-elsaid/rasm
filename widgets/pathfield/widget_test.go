@@ -18,7 +18,9 @@ func TestBrowse(t *testing.T) {
 	var changed []string
 
 	picked := "/tmp/chosen"
-	field := New("Path", "/tmp/start", Opt{
+	field := rasm.Init(&PathField{
+		Label:     "Path",
+		Initial:   "/tmp/start",
 		Directory: true,
 		OnBrowse:  func() string { return picked },
 		OnChange:  func(path string) { changed = append(changed, path) },
@@ -36,7 +38,7 @@ func TestBrowse(t *testing.T) {
 	require.True(t, Directory(field))
 	require.Equal(t, "/tmp/start", Value(field))
 
-	root := column.New(column.Opt{}, field)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
 	coretest.Bind(root)
 	rasm.Click(browse)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
@@ -58,16 +60,16 @@ func TestBrowse(t *testing.T) {
 	SetPathFieldValueSilent(field, "/tmp/silent")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
 	require.Equal(t, "/tmp/silent", Value(field))
-	require.False(t, Directory(New("", "", Opt{})))
+	require.False(t, Directory(rasm.Init(&PathField{})))
 
 	// An unbound field has no window factory.
-	plain := New("", "/tmp/keep", Opt{Directory: true})
+	plain := rasm.Init(&PathField{Initial: "/tmp/keep", Directory: true})
 	Browse(plain)
 	require.Equal(t, "/tmp/keep", Value(plain))
 }
 
 func TestPathField_Arrange(t *testing.T) {
-	field := New("Path", "/tmp", Opt{})
+	field := rasm.Init(&PathField{Label: "Path", Initial: "/tmp"})
 	editor, browse := field.Kids[0], field.Kids[1]
 	rd := rasm.NewRenderer()
 
@@ -88,7 +90,7 @@ func TestPathField_Arrange(t *testing.T) {
 }
 
 func TestPathField_Detached(t *testing.T) {
-	field := New("Path", "/tmp", Opt{})
+	field := rasm.Init(&PathField{Label: "Path", Initial: "/tmp"})
 	editor, browse := field.Kids[0], field.Kids[1]
 	rd := rasm.NewRenderer()
 	width := rasm.NaturalW(field, rd)
@@ -102,8 +104,8 @@ func TestPathField_Detached(t *testing.T) {
 func TestValue(t *testing.T) {
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
-			field := New("Path", "/old", Opt{Directory: directory})
-			ctx := rasm.NewContext(column.New(column.Opt{}, field))
+			field := rasm.Init(&PathField{Label: "Path", Initial: "/old", Directory: directory})
+			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 
 			defer ctx.Free()
 
@@ -122,8 +124,8 @@ func TestValue(t *testing.T) {
 	}
 
 	t.Run("PathFieldWithoutWindowFactory", func(t *testing.T) {
-		field := New("Path", "/old", Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{}, field))
+		field := rasm.Init(&PathField{Label: "Path", Initial: "/old"})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 
 		defer ctx.Free()
 

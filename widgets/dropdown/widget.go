@@ -22,20 +22,15 @@ type Dropdown struct {
 	history menu.RecentSearches
 }
 
-// New creates an enum menu button; value is the selected item text.
-func New(label string, items []string, value string, opt Opt) *Dropdown {
-	n := &Dropdown{}
-	rasm.InitBase(n, &n.Choice)
-
-	n.caption.InitCaption(&n.Base)
-	n.SetTooltip(opt.Tooltip)
-	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
-
-	if opt.IconOnly {
-		n.SetIconOnly(true)
+// Init binds the dropdown at its final address.
+func (w *Dropdown) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return n
+	rasm.InitBase(w, &w.Choice)
+	w.caption.InitCaption(&w.Base)
+	w.Choice.Configure()
 }
 
 // WidgetInfo identifies an interactive combo box that owns a popup.
@@ -57,7 +52,7 @@ func (n *Dropdown) Activate() {
 		title, current = "", ""
 	}
 
-	n.OpenChoices(menu.Opt{Title: title, Current: current, History: &n.history})
+	n.OpenChoices(&menu.Menu{Title: title, Current: current, History: &n.history})
 }
 
 // Press toggles the choice menu.

@@ -1,6 +1,6 @@
 # Vectorscope
 
-`vectorscope.New(frame, vectorscope.Opt{})` plots full-range Rec. 709
+`vectorscope.Vectorscope` plots full-range Rec. 709
 chroma from an `image.Image`. Neutral pixels land at the center. Cb
 increases to the right and Cr increases upward. Brighter spots indicate
 more pixels at the same chroma.

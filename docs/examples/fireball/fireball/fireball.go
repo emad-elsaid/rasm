@@ -34,18 +34,14 @@ type Fireball struct {
 	brightness, hue    float64
 }
 
-// New creates a flame at normal speed and brightness.
-func New() *Fireball {
-	f := &Fireball{
-		speed:       1,
-		heightScale: 1,
-		brightness:  1,
-		hue:         30,
+// Init prepares the fireball at its final address.
+func (w *Fireball) Init() {
+	if w.Widget != nil {
+		return
 	}
-	rasm.InitBase(f)
-	f.message.InitCaption(&f.Base)
-
-	return f
+	w.speed, w.heightScale, w.brightness, w.hue = 1, 1, 1, 30
+	rasm.InitBase(w)
+	w.message.InitCaption(&w.Base)
 }
 
 // WidgetInfo identifies the flame preview.
@@ -112,11 +108,16 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 // Controls builds an inspector bound to the flame.
 func (f *Fireball) Controls() *column.Column {
 	control := func(label string, value *float64, low, high float64) *slider.Slider {
-		return slider.New(label, *value, slider.Opt{
-			Min:       &low,
-			Max:       &high,
-			Default:   new(*value),
-			Precision: new(2),
+		return rasm.Init(&slider.Slider{
+			Label:      label,
+			Value:      *value,
+			Vmin:       low,
+			HasMin:     true,
+			Vmax:       high,
+			HasMax:     true,
+			Defval:     *value,
+			DefaultSet: true,
+			Precision:  2,
 			OnChange: func(v float64) {
 				*value = v
 
@@ -131,25 +132,22 @@ func (f *Fireball) Controls() *column.Column {
 		})
 	}
 
-	return column.New(
-		column.Opt{},
-		panel.New("Flame",
-			panel.Opt{},
-			control("Height", &f.heightScale, .25, 1.4),
-			control("Speed", &f.speed, 0, 2),
-		),
-		panel.New("Light",
-			panel.Opt{},
-			control("Brightness", &f.brightness, .15, 2),
-			hue,
-			row.New(
-				row.Opt{},
-				preset("Amber", 30),
-				preset("Blue", 215),
-				preset("Green", 120),
-			),
-		),
-	)
+	return rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&panel.Panel{
+				Title:   "Flame",
+				Content: []rasm.Widget{control("Height", &f.heightScale, .25, 1.4), control("Speed", &f.speed, 0, 2)},
+			}),
+			rasm.Init(&panel.Panel{
+				Title: "Light",
+				Content: []rasm.Widget{
+					control("Brightness", &f.brightness, .15, 2),
+					hue,
+					rasm.Init(&row.Row{Content: []rasm.Widget{preset("Amber", 30), preset("Blue", 215), preset("Green", 120)}}),
+				},
+			}),
+		},
+	})
 }
 
 // #endregion fireball-controls

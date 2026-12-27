@@ -11,7 +11,6 @@ origin, or drag to orbit. The empty corners pass input to the scene below.
 | `view` | `View` | Initial `Yaw` from +Z toward +X and `Pitch` toward +Y, in radians. |
 | `Snap` | `float64` | Orbit increment in radians. Zero allows continuous rotation. Hold Shift to bypass. |
 | `OnChange` | `func(View)` | Receives live camera changes and cancellation rollbacks. |
-| `Opt` | `rasm.Opt` | Shared sizing, visibility, and event options. |
 
 Read `cube.View()` or call `cube.SetView(view)` to synchronize silently.
 Pitch stops at the poles. `view.Axes()` projects the three model axes

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -19,36 +20,28 @@ func main() {
 	}
 
 	// #region popover
-	settings := popover.New(
-		"Settings",
-		popover.Opt{Icon: icons.Preferences()},
-		checkbox.New(
-			"Wireframe",
-			true,
-			checkbox.Opt{},
-		),
-		text.New("Viewport options", text.Opt{}),
-	)
+	settings := rasm.Init(&popover.Popover{
+		Text: "Settings",
+		Icon: icons.Preferences(),
+		Content: []rasm.Widget{
+			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
+			text.New("Viewport options", text.Opt{}),
+		},
+	})
 	// #endregion popover
 	example.Show("Popover", 520, 180, settings)
 }
 
 func alternate() {
 	// #region popover-alternate
-	display := popover.New(
-		"Display",
-		popover.Opt{Icon: icons.HideOff()},
-		checkbox.New(
-			"Show overlays",
-			false,
-			checkbox.Opt{},
-		),
-		checkbox.New(
-			"Show grid",
-			true,
-			checkbox.Opt{},
-		),
-	)
+	display := rasm.Init(&popover.Popover{
+		Text: "Display",
+		Icon: icons.HideOff(),
+		Content: []rasm.Widget{
+			rasm.Init(&checkbox.Checkbox{Label: "Show overlays"}),
+			rasm.Init(&checkbox.Checkbox{Label: "Show grid", Value: 1}),
+		},
+	})
 	// #endregion popover-alternate
 	example.Show("Display popover", 520, 180, display)
 }

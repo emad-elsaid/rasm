@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/custom-widget/lamp"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -21,7 +22,7 @@ func main() {
 	}
 
 	// #region custom-widget
-	light := lamp.New()
+	light := rasm.Init(&lamp.Lamp{})
 
 	light.On = true
 
@@ -38,44 +39,39 @@ func main() {
 // #region lamp-controls
 func lampInspector(light *lamp.Lamp) *column.Column {
 	control := func(label string, field *float32, low, high float64) *slider.Slider {
-		opts := slider.Opt{
-			Min:       &low,
-			Max:       &high,
-			Precision: new(2),
-			Default:   new(float64(*field)),
+		return rasm.Init(&slider.Slider{
+			Label: label, Value: float64(*field),
+			Vmin: low, Vmax: high, HasMax: true, Precision: 2,
 			OnChange: func(v float64) {
 				*field = float32(v)
 
 				light.Invalidate()
 			},
-		}
-
-		return slider.New(label, float64(*field), opts)
+		})
 	}
 
-	return column.New(
-		column.Opt{},
-		panel.New("Shape",
-			panel.Opt{},
-			control("Size", &light.Size, .5, 1.25),
-			control("Height", &light.Height, .5, 1.8),
-		),
-		panel.New("Light",
-			panel.Opt{},
-			control("Glow", &light.Glow, 0, 2),
-			control("Hue", &light.Hue, 0, 360),
-		),
-	)
+	return rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&panel.Panel{
+				Title:   "Shape",
+				Content: []rasm.Widget{control("Size", &light.Size, .5, 1.25), control("Height", &light.Height, .5, 1.8)},
+			}),
+			rasm.Init(&panel.Panel{
+				Title:   "Light",
+				Content: []rasm.Widget{control("Glow", &light.Glow, 0, 2), control("Hue", &light.Hue, 0, 360)},
+			}),
+		},
+	})
 }
 
 // #endregion lamp-controls
 
 func alternate() {
 	// #region custom-widget-alternate
-	root := row.New(row.Opt{})
+	root := rasm.Init(&row.Row{})
 
-	first := lamp.New()
-	second := lamp.New()
+	first := rasm.Init(&lamp.Lamp{})
+	second := rasm.Init(&lamp.Lamp{})
 
 	first.On = true
 	root.Add(first)

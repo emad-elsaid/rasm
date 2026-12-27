@@ -33,11 +33,14 @@ func main() {
 	}
 
 	// #region zoomview
-	scene := image.New("summit.svg", image.Opt{FS: assets})
+	scene := rasm.Init(&image.Image{Source: "summit.svg", FS: assets})
 	status := text.New("Alt: measure   Shift: box   Ctrl: lasso", text.Opt{})
-	view := zoomview.New(scene, zoomview.Opt{
-		Zoom: 4, Rulers: true,
-		GuidesX: []float64{72}, GuidesY: []float64{45},
+	view := rasm.Init(&zoomview.ZoomView{
+		Content: scene,
+		Scale:   4,
+		Rulers:  true,
+		GuidesX: []float64{72},
+		GuidesY: []float64{45},
 		OnMeasure: func(_, _ zoomview.Point, d float64) {
 			status.SetText(fmt.Sprintf("Distance: %.2f px", d))
 		},
@@ -46,19 +49,22 @@ func main() {
 		},
 	})
 	reset := button.New("Reset view", button.Opt{OnClick: func() { view.SetView(0, 0, 4) }})
-	root := column.New(column.Opt{Items: []flex.Item{{}, {Grow: 1}}}, row.New(row.Opt{}, status, reset), view)
+	root := rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Content: []rasm.Widget{rasm.Init(&row.Row{Content: []rasm.Widget{status, reset}}), view},
+	})
 	// #endregion zoomview
 	show(620, 410, root)
 }
 
 func alternate() {
 	// #region zoomview-alternate
-	preview := image.New("dunes.svg", image.Opt{FS: assets})
-	view := zoomview.New(preview, zoomview.Opt{Zoom: 3, Rulers: true})
+	preview := rasm.Init(&image.Image{Source: "dunes.svg", FS: assets})
+	view := rasm.Init(&zoomview.ZoomView{Content: preview, Scale: 3, Rulers: true})
 
-	shelf := grid.New(grid.Opt{Columns: new(1)})
+	shelf := rasm.Init(&grid.Grid{Columns: 1})
 	for _, name := range []string{"dunes.svg", "summit.svg", "harbor.svg"} {
-		thumb := image.New(name, image.Opt{FS: assets, Events: true})
+		thumb := rasm.Init(&image.Image{Source: name, FS: assets, Events: true})
 		open := func() {
 			preview.SetSource(name)
 			view.Clear()
@@ -66,7 +72,7 @@ func alternate() {
 		}
 
 		rasm.On(thumb, rasm.Handlers{Press: func(rasm.Widget, int, int, int, int) { open() }})
-		shelf.Add(column.New(column.Opt{}, thumb, button.New(name, button.Opt{OnClick: open})))
+		shelf.Add(rasm.Init(&column.Column{Content: []rasm.Widget{thumb, button.New(name, button.Opt{OnClick: open})}}))
 	}
 
 	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})
@@ -78,7 +84,7 @@ func show(w, h int, root rasm.Widget) {
 	images := rasm.NewImageCache(svg.Decoder())
 	defer images.Exit()
 
-	content := column.New(column.Opt{Padding: 16, Items: []flex.Item{{Grow: 1}}}, root)
+	content := rasm.Init(&column.Column{Padding: 16, Items: []flex.Item{{Grow: 1}}, Content: []rasm.Widget{root}})
 	window := app.New().NewWindowWith("zoomview", [2]int{w, h}, app.Opts{Images: images}, content)
 	example.Run(window)
 }

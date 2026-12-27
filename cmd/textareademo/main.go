@@ -102,7 +102,7 @@ func run(timeout time.Duration, dump string) int {
 }
 
 func buildTextAreas() (context *rasm.Context, editor, selection *textarea.Textarea) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 
 	root.Padding = 14
 
@@ -118,7 +118,7 @@ func main() {
         println(msg, i)
     }
 }`
-	ta1 := textarea.New(code, textarea.Opt{Rows: 10})
+	ta1 := rasm.Init(&textarea.Textarea{Text: code, Rows: 10})
 	root.Add(ta1)
 	textarea.SetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
@@ -128,7 +128,7 @@ func main() {
 	root.Add(text.New("Focused area: four leading spaces selected", text.Opt{}))
 
 	second := "first line\n    selected text\nlast line"
-	ta2 := textarea.New(second, textarea.Opt{Rows: 4})
+	ta2 := rasm.Init(&textarea.Textarea{Text: second, Rows: 4})
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
 	textarea.SetSelection(ta2, 11, 15)

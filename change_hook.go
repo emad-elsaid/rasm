@@ -3,10 +3,10 @@
 package rasm
 
 // ChangeHook runs composite wiring before dispatching a value change.
-type ChangeHook struct{ OnChange func() }
+type ChangeHook struct{ BeforeChange func() }
 
 func (c *ChangeHook) beforeChange() {
-	if c.OnChange != nil {
-		c.OnChange()
+	if c.BeforeChange != nil {
+		c.BeforeChange()
 	}
 }

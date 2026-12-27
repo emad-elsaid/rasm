@@ -7,12 +7,11 @@ a folder button. By default, the field opens the host's native chooser.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `label` | `string` | Text field label. |
-| `value` | `string` | Initial path. |
+| `Label` | `string` | Text field label. |
+| `Initial` | `string` | Initial path. |
 | `Directory` | `bool` | Choose folders instead of files. |
 | `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
 | `OnChange` | `func(string)` | Runs when the user edits the path. |
-| `Opt` | `rasm.Opt` | Shared widget options. |
 
 ## Examples
 

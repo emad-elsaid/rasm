@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/divider"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -15,11 +16,11 @@ import (
 func main() {
 	// #region divider
 	distance := text.New("0 px", text.Opt{})
-	grip := divider.New(divider.Opt{
+	grip := rasm.Init(&divider.Divider{
 		OnDrag:  func(dx int) { distance.SetText(fmt.Sprintf("%d px", dx)) },
 		OnReset: func() { distance.SetText("0 px") },
 	})
-	root := row.New(row.Opt{}, text.New("Drag here", text.Opt{}), grip, distance)
+	root := rasm.Init(&row.Row{Content: []rasm.Widget{text.New("Drag here", text.Opt{}), grip, distance}})
 	// #endregion divider
 	example.ShowFilled("divider", 440, 120, root)
 }

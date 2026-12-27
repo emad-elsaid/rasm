@@ -11,15 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
-		a := New("Value", Opt{
+		a := rasm.Init(&GraphNode{
+			Label:    "Value",
 			Outputs:  []Socket{{Name: "Value", Type: "float"}},
 			Location: [2]float64{-200, 0},
 			Kind:     "input",
 		})
 		v := 0.5
-		b := New("Math", Opt{
+		b := rasm.Init(&GraphNode{
+			Label:   "Math",
 			Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
 			Outputs: []Socket{{Name: "Value", Type: "float"}},
 			Kind:    "converter",
@@ -55,7 +57,8 @@ func TestNew(t *testing.T) {
 		)
 
 		v := 0.5
-		b := New("Math", Opt{
+		b := rasm.Init(&GraphNode{
+			Label:  "Math",
 			Inputs: []Socket{{Name: "Value", Type: "float", Value: &v}},
 			OnChange: func(_ *GraphNode, kind string, payload any) {
 				what, value = kind, payload

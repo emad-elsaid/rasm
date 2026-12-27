@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -13,11 +14,11 @@ import (
 
 func main() {
 	// #region popover-panel
-	grid := checkbox.New("Show grid", true, checkbox.Opt{})
-	owner := popover.New("Display", popover.Opt{}, grid)
+	grid := rasm.Init(&checkbox.Checkbox{Label: "Show grid", Value: 1})
+	owner := rasm.Init(&popover.Popover{Text: "Display", Content: []rasm.Widget{grid}})
 	shortcut := button.New("Grid settings", button.Opt{OnClick: func() {
 		body := popover.Body(owner)
-		panel := popoverpanel.New(&owner.Base, &body.Base)
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		owner.Ctx().Popups.Open(panel, owner, nil)
 	}})
 	// #endregion popover-panel

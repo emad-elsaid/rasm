@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/coretest"
@@ -17,7 +18,7 @@ import (
 )
 
 func TestFsmenu_Key(t *testing.T) {
-	w := New()
+	w := rasm.Init(&Fsmenu{})
 	f, _ := w.Places()
 	require.NotNil(t, f)
 
@@ -30,7 +31,7 @@ func TestFsmenu_Key(t *testing.T) {
 
 func TestFsmenu_Arrange(t *testing.T) {
 	t.Run("Bulk clear removes mounted places", func(t *testing.T) {
-		menu := New()
+		menu := rasm.Init(&Fsmenu{})
 		f, cat := menu.Places()
 		f.PlaceAdd(cat, "/tmp", "test", icons.Bookmarks(), false)
 
@@ -49,7 +50,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	g := &filelist.Browser{}
 	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 
-	menu := New()
+	menu := rasm.Init(&Fsmenu{})
 	menu.BindPlaces(g, filelist.FBCatBookmarks)
 
 	s := coretest.New(menu, 320, 300)
@@ -58,7 +59,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	s.Frame()
 	require.Len(t, menu.Kids, 1)
 
-	other := New()
+	other := rasm.Init(&Fsmenu{})
 	other.BindPlaces(menu.Places())
 	other.Free()
 
@@ -72,7 +73,7 @@ func TestFbPlacesHot(t *testing.T) {
 	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 	g.PlaceAdd(filelist.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
 
-	n := New()
+	n := rasm.Init(&Fsmenu{})
 	n.BindPlaces(g, filelist.FBCatBookmarks)
 
 	s := coretest.New(n, 320, 300)

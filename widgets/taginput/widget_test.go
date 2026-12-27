@@ -5,19 +5,23 @@ package taginput
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestTagInput_Init(t *testing.T) {
 	t.Run("keyboard", func(t *testing.T) {
 		var changes [][]string
 
-		w := New([]string{" go ", "", "go"}, Opt{OnChange: func(tags []string) {
-			changes = append(changes, tags)
-		}})
+		w := rasm.Init(&TagInput{
+			Initial: []string{" go ", "", "go"},
+			OnChange: func(tags []string) {
+				changes = append(changes, tags)
+			},
+		})
 		s := coretest.New(w, 480, 120)
 
 		defer s.Close()
@@ -45,9 +49,9 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("pointer and wrapping", func(t *testing.T) {
-		w := New([]string{"Design", "Review"}, Opt{})
+		w := rasm.Init(&TagInput{Initial: []string{"Design", "Review"}})
 		next := text.New("Notes", text.Opt{})
-		s := coretest.New(column.New(column.Opt{}, w, next), 520, 160)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w, next}}), 520, 160)
 
 		defer s.Close()
 

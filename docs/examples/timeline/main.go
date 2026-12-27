@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -31,7 +32,7 @@ func main() {
 		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
 	}
 	detail := text.New("Select a request to inspect its timing", text.Opt{Muted: true})
-	chart := timeline.New(timeline.Opt{
+	chart := rasm.Init(&timeline.Timeline{
 		Rows:   5,
 		Format: func(ms float64) string { return fmt.Sprintf("%.0f ms", ms) },
 		OnSelect: func(i int) {
@@ -50,8 +51,9 @@ func main() {
 func animation() {
 	// #region timeline-alternate
 	frame := text.New("Frame 48", text.Opt{Muted: true})
-	track := timeline.New(timeline.Opt{
-		Rows: 4, Step: 1,
+	track := rasm.Init(&timeline.Timeline{
+		Rows:   4,
+		Step:   1,
 		Format: func(f float64) string { return fmt.Sprintf("%.0f f", f) },
 		OnSeek: func(f float64) { frame.SetText(fmt.Sprintf("Frame %.0f", f)) },
 	})

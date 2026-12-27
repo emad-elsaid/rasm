@@ -48,7 +48,7 @@ Import `button`, `flex`, `row`, and `textfield`. Add a text field and a button i
 ::: example todo-step-2
 :::
 
-`row.New` places the field and button side by side. The button keeps its natural width,
+`row.Row` places the field and button side by side. The button keeps its natural width,
 and the field fills the rest of the row. The next step connects the button to the list.
 
 ## 3. Add a task on click
@@ -165,6 +165,8 @@ clicks its center, and checks that the callback ran:
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/app"
@@ -173,9 +175,7 @@ import (
 
 func TestAddButton(t *testing.T) {
 	added := false
-	button := button.New("Add", button.Opt{
-		OnClick: func() { added = true },
-	})
+	button := rasm.Init(&button.Button{Caption: text.Text{Text: "Add"}, OnClick: func() { added = true }})
 	a := app.New()
 	window := a.NewWindowWith("To-do", [2]int{420, 320}, app.Opts{}, button)
 	defer a.Close()

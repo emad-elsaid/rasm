@@ -21,7 +21,7 @@ import (
 func textareaRig(t *testing.T, w, h int) *Textarea {
 	t.Helper()
 
-	ta := New("", Opt{})
+	ta := rasm.Init(&Textarea{})
 	require.NotNil(t, ta)
 
 	ctx := rasm.NewContext(ta)
@@ -125,7 +125,7 @@ func TestTextarea_TextValue(t *testing.T) {
 		} {
 			end := edit.last
 			if end < 0 {
-				end = len(n.text)
+				end = len(n.Text)
 			}
 
 			SetSelection(n, edit.first, end)
@@ -198,9 +198,12 @@ func TestTextarea_SetTextValue(t *testing.T) {
 		t.Run(tc.value, func(t *testing.T) {
 			var changes []string
 
-			w := New(strings.Repeat("a", tc.offset), Opt{OnChange: func(value string) {
-				changes = append(changes, value)
-			}})
+			w := rasm.Init(&Textarea{
+				Text: strings.Repeat("a", tc.offset),
+				OnChange: func(value string) {
+					changes = append(changes, value)
+				},
+			})
 			s := coretest.New(w, 200, 100)
 
 			defer s.Close()
@@ -224,9 +227,11 @@ func TestTextarea_SetTextValue(t *testing.T) {
 func TestTextarea_SetValueString(t *testing.T) {
 	var changes []string
 
-	ta := New("", Opt{OnChange: func(value string) {
-		changes = append(changes, value)
-	}})
+	ta := rasm.Init(&Textarea{
+		OnChange: func(value string) {
+			changes = append(changes, value)
+		},
+	})
 	ctx := rasm.NewContext(ta)
 	ta.SetTextValue("first")
 	ta.SetValueString("first")
@@ -252,10 +257,10 @@ func TestTextarea_SetValueString(t *testing.T) {
 
 func TestTextarea_SetGrow(t *testing.T) {
 	t.Run("Column resize", func(t *testing.T) {
-		ta := New(strings.Repeat("word ", 30), Opt{})
+		ta := rasm.Init(&Textarea{Text: strings.Repeat("word ", 30)})
 		ta.SetGrow(true)
 
-		ctx := rasm.NewContext(column.New(column.Opt{}, ta))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{ta}}))
 		defer ctx.Free()
 
 		ctx.Configure(240, 600)
@@ -584,7 +589,7 @@ func TestSetSpans(t *testing.T) {
 
 func TestCaret(t *testing.T) {
 	t.Run("interior byte offsets", func(t *testing.T) {
-		n := New("é👩‍💻z", Opt{})
+		n := rasm.Init(&Textarea{Text: "é👩‍💻z"})
 		SetSelection(n, len("é👩"), 1)
 
 		a, b, ok := Selection(n)
@@ -601,7 +606,7 @@ func TestCaret(t *testing.T) {
 	})
 
 	t.Run("edit joins graphemes", func(t *testing.T) {
-		n := New("a\n\u0301", Opt{})
+		n := rasm.Init(&Textarea{Text: "a\n\u0301"})
 		SetCaret(n, 1)
 		Delete(n, 1, 2)
 		require.Zero(t, Caret(n))
@@ -656,7 +661,7 @@ func TestCaret(t *testing.T) {
 }
 
 func TestTextarea_CaretRect(t *testing.T) {
-	w := New("one\ntwo\n三", Opt{Rows: 2})
+	w := rasm.Init(&Textarea{Text: "one\ntwo\n三", Rows: 2})
 	s := coretest.New(w, 160, 40)
 
 	defer s.Close()
@@ -742,12 +747,12 @@ func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster
 
 	r := gpu.NewRaster(300, 200)
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
-	n := New("", Opt{})
+	n := rasm.Init(&Textarea{})
 	SetText(n, initial)
 	root.Add(n)
 	ctx.Configure(300, 200)
@@ -757,7 +762,7 @@ func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster
 }
 
 func TestTextarea_Wheel(t *testing.T) {
-	w := New("1\n2\n3\n4\n5\n6", Opt{Rows: 2})
+	w := rasm.Init(&Textarea{Text: "1\n2\n3\n4\n5\n6", Rows: 2})
 	s := coretest.New(w, 200, 40)
 
 	defer s.Close()
@@ -768,7 +773,7 @@ func TestTextarea_Wheel(t *testing.T) {
 }
 
 func TestIndexAt(t *testing.T) {
-	w := New("a\r\nb\r\n\r\né\nz", Opt{})
+	w := rasm.Init(&Textarea{Text: "a\r\nb\r\n\r\né\nz"})
 	s := coretest.New(w, 200, 120)
 
 	defer s.Close()
@@ -810,8 +815,8 @@ func TestTextarea_Press(t *testing.T) {
 	})
 
 	t.Run("extend across lines and cut from the touch menu", func(t *testing.T) {
-		w := New("first\nsecond", Opt{Rows: 4})
-		s := coretest.New(column.New(column.Opt{Padding: 60}, w), 400, 260)
+		w := rasm.Init(&Textarea{Text: "first\nsecond", Rows: 4})
+		s := coretest.New(rasm.Init(&column.Column{Padding: 60, Content: []rasm.Widget{w}}), 400, 260)
 
 		defer s.Close()
 
@@ -874,7 +879,7 @@ func TestTextarea_Key(t *testing.T) {
 		{"Left", 3, 1},
 	} {
 		t.Run("CRLF "+tc.key, func(t *testing.T) {
-			w := New("a\r\nb", Opt{})
+			w := rasm.Init(&Textarea{Text: "a\r\nb"})
 			s := coretest.New(w, 200, 100)
 
 			defer s.Close()
@@ -897,7 +902,7 @@ func TestTextarea_Key(t *testing.T) {
 
 	for _, data := range []string{"text", "image", "unavailable"} {
 		t.Run("aborted paste/"+data, func(t *testing.T) {
-			area := New("draft", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
+			area := rasm.Init(&Textarea{Text: "draft", OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
 			s := coretest.New(area, 320, 180)
 
 			defer s.Close()
@@ -928,7 +933,7 @@ func TestTextarea_Key(t *testing.T) {
 	}
 
 	t.Run("Escape clears touch selection and keeps edits", func(t *testing.T) {
-		area := New("", Opt{})
+		area := rasm.Init(&Textarea{})
 		s := coretest.New(area, 320, 180)
 
 		defer s.Close()
@@ -958,7 +963,7 @@ func TestTextarea_Key(t *testing.T) {
 
 	for _, cluster := range []string{"é", "界", "e\u0301", "👩‍💻"} {
 		t.Run("edit after replacement/"+cluster, func(t *testing.T) {
-			w := New("", Opt{})
+			w := rasm.Init(&Textarea{})
 			s := coretest.New(w, 120, 60)
 
 			defer s.Close()
@@ -1028,7 +1033,7 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, before, n.CaretRect())
 		ctx.Configure(68, 180)
 		require.Equal(t, before, n.CaretRect())
-		Insert(n, len(n.text), "!")
+		Insert(n, len(n.Text), "!")
 		require.Equal(t, before, n.CaretRect())
 	})
 
@@ -1069,7 +1074,7 @@ func TestTextarea_Key(t *testing.T) {
 	})
 
 	t.Run("Arabic arrows", func(t *testing.T) {
-		n := New("سلام", Opt{})
+		n := rasm.Init(&Textarea{Text: "سلام"})
 		s := coretest.New(n, 320, 180)
 
 		defer s.Close()
@@ -1087,7 +1092,7 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("submit modifiers", func(t *testing.T) {
 		var submitted []string
 
-		n := New("", Opt{SubmitMods: input.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
+		n := rasm.Init(&Textarea{SubmitMods: input.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
 		s := coretest.New(n, 320, 180)
 
 		defer s.Close()
@@ -1105,7 +1110,7 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("image paste preserves selection and falls back to text", func(t *testing.T) {
 		var image rasm.ClipboardImage
 
-		n := New("hello", Opt{OnPasteImage: func(img rasm.ClipboardImage) { image = img }})
+		n := rasm.Init(&Textarea{Text: "hello", OnPasteImage: func(img rasm.ClipboardImage) { image = img }})
 		s := coretest.New(n, 320, 180)
 
 		defer s.Close()
@@ -1129,7 +1134,8 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("image paste uses only current native data", func(t *testing.T) {
 		var changes int
 
-		n := New("keep", Opt{
+		n := rasm.Init(&Textarea{
+			Text:         "keep",
 			OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("unexpected image") },
 			OnChange:     func(string) { changes++ },
 		})
@@ -1166,7 +1172,7 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, 1, changes)
 	})
 	t.Run("text-only hosts retain local paste with image callback", func(t *testing.T) {
-		n := New("", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("unexpected image") }})
+		n := rasm.Init(&Textarea{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("unexpected image") }})
 		s := coretest.New(n, 320, 180)
 
 		defer s.Close()

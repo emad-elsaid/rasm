@@ -14,11 +14,13 @@ import (
 
 func main() {
 	// #region area-header
-	header := areaheader.New(rasm.Opt{},
-		text.New("Scene", text.Opt{}),
-		separator.New(separator.Opt{Factor: new(1.0)}),
-		button.New("Save", button.Opt{}),
-	)
+	header := rasm.Init(&areaheader.Areaheader{
+		Content: []rasm.Widget{
+			text.New("Scene", text.Opt{}),
+			rasm.Init(&separator.Separator{Factor: 1.0}),
+			button.New("Save", button.Opt{}),
+		},
+	})
 	// #endregion area-header
 	example.Show("area-header", 480, 300, header)
 }

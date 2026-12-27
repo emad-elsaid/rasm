@@ -33,7 +33,13 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
-	caption *text.Text
+	Header   []rasm.Widget
+	OnPin    func(bool)
+	OnMove   func(int, int)
+	Title    string
+	Content  []rasm.Widget
+	OnToggle func(bool)
+	caption  text.Text
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
@@ -48,52 +54,50 @@ type Panel struct {
 	dragOpen, sweeping bool
 }
 
-// New creates a panel with options.
-func New(title string, o Opt, children ...rasm.Widget) *Panel {
-	w := &Panel{Icon: o.Icon}
+// Init binds the panel at its final address.
+func (w *Panel) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.Body = panelbody.New()
+	w.Body = rasm.Init(&panelbody.PanelBody{Content: w.Content})
+	w.Content = nil
 	w.Add(w.Body)
-
-	o.Apply(w)
-
-	if o.Category != "" {
-		w.SetCategory(o.Category)
-	}
-
-	if o.Pinned {
-		w.SetPinned(true)
-	}
-
-	if o.Collapsed {
-		w.SetCollapsed(true)
-	}
-
-	for _, h := range o.Header {
+	for _, h := range w.Header {
 		w.Add(h)
 	}
-
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
-	for _, c := range children {
-		w.Body.Add(c)
-	}
-
-	if o.OnToggle != nil || o.OnPin != nil || o.OnMove != nil {
-		rasm.On(w, rasm.Handlers{Toggle: o.OnToggle, Pin: o.OnPin, Move: o.OnMove})
-	}
-
-	return w
+	w.Header = nil
+	w.caption.InitCaption(&w.Base)
+	rasm.On(w, rasm.Handlers{
+		Toggle: func(open bool) {
+			if w.OnToggle != nil {
+				w.OnToggle(open)
+			}
+		},
+		Pin: func(pin bool) {
+			if w.OnPin != nil {
+				w.OnPin(pin)
+			}
+		},
+		Move: func(from, to int) {
+			if w.OnMove != nil {
+				w.OnMove(from, to)
+			}
+		},
+	})
 }
 
 // DisplayText returns the panel heading.
 func (n *Panel) DisplayText() string {
-	return n.caption.Text
+	return n.Title
 }
 
 // SetText replaces the heading and requests layout.
 func (n *Panel) SetText(s string) {
-	n.caption.SetText(s)
+	n.Title = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcon selects the icon before the heading.
@@ -251,7 +255,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
 	bw, bh := rasm.Natural(body, rd)
 
 	controls := panelHeaderWidgetsW(rd, n)
-	hw := text.PlainWidth(rd, n.caption.Text) + 3*rd.LayoutUnit() + controls
+	hw := text.PlainWidth(rd, n.Title) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -266,7 +270,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
 }
 
 func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
-	width, _ := flex.Measure(rd, flex.Opt{GapUnits: 0.4}, n.headerChildren()...)
+	width, _ := flex.Measure(rd, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
 
 	return width
 }
@@ -295,7 +299,7 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 	}
 
 	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
-	flex.Arrange(rd, header, flex.Opt{GapUnits: 0.4}, n.headerChildren()...)
+	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
 
 	body := &n.Body.Base
 	animating := false
@@ -700,7 +704,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	n.caption.Paint(rd, tr, n.caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	n.caption.Paint(rd, tr, n.Title, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 

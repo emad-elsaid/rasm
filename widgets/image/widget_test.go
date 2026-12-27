@@ -20,7 +20,7 @@ import (
 
 func TestImage_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	n := New("", Opt{})
+	n := rasm.Init(&Image{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 
 	w, h := n.Measure(rd)
@@ -31,7 +31,7 @@ func TestImage_Measure(t *testing.T) {
 func TestImage_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
-	n := New("", Opt{})
+	n := rasm.Init(&Image{})
 	require.NotNil(t, n)
 
 	ctx := coretest.Bind(n)
@@ -75,9 +75,9 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 func TestImage_SetHeldFrame(t *testing.T) {
 	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
-	img := New(path, Opt{Fit: "fill", Frame: new(1)})
+	img := rasm.Init(&Image{Source: path, Fit: "fill", ImageFrame: 1 + 1})
 	root.Add(img)
 	require.Equal(t, "image", img.Type())
 	require.Equal(t, rasm.FitFill, img.ImageFit)
@@ -97,13 +97,13 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	px := raster.Pixels()[(img.Y+img.H/2)*raster.Width()+(img.X+img.W/2)]
 	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
 
-	contain := New(path, Opt{})
+	contain := rasm.Init(&Image{Source: path})
 	require.Equal(t, rasm.FitContain, contain.ImageFit, "the upstream default fit")
 	require.Nil(t, contain.HeldFrame())
-	require.Equal(t, rasm.FitCover, New(path, Opt{Fit: "cover"}).ImageFit)
-	require.Equal(t, rasm.FitNone, New(path, Opt{Fit: "none"}).ImageFit)
-	require.Equal(t, rasm.FitScaleDown, New(path, Opt{Fit: "scale-down"}).ImageFit)
-	require.Equal(t, rasm.FitContain, New(path, Opt{Fit: "bogus"}).ImageFit)
+	require.Equal(t, rasm.FitCover, rasm.Init(&Image{Source: path, Fit: "cover"}).ImageFit)
+	require.Equal(t, rasm.FitNone, rasm.Init(&Image{Source: path, Fit: "none"}).ImageFit)
+	require.Equal(t, rasm.FitScaleDown, rasm.Init(&Image{Source: path, Fit: "scale-down"}).ImageFit)
+	require.Equal(t, rasm.FitContain, rasm.Init(&Image{Source: path, Fit: "bogus"}).ImageFit)
 
 	img.SetHeldFrame(nil)
 	require.Zero(t, img.ImageFrame)
@@ -123,12 +123,12 @@ func TestImage_SetSource(t *testing.T) {
 
 			return fstest.MapFS{"pixel.png": {Data: data}}
 		}
-		red := New("pixel.png", Opt{FS: files(color.RGBA{R: 255, A: 255})})
-		blue := New("pixel.png", Opt{FS: files(color.RGBA{B: 255, A: 255})})
+		red := rasm.Init(&Image{Source: "pixel.png", FS: files(color.RGBA{R: 255, A: 255})})
+		blue := rasm.Init(&Image{Source: "pixel.png", FS: files(color.RGBA{B: 255, A: 255})})
 		blue.SetSource("")
 		blue.SetSource("pixel.png")
 
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		root.Add(red)
 		root.Add(blue)

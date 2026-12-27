@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -17,7 +18,10 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][3]float64
 
-		g := New(Transform{}, Opt{OnChange: func(v Transform) { changes = append(changes, v.Translation) }})
+		g := rasm.Init(&Gizmo{
+			Value:    Transform{},
+			OnChange: func(v Transform) { changes = append(changes, v.Translation) },
+		})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -38,11 +42,15 @@ func TestGizmo_Drag(t *testing.T) {
 
 		var changes [][3]float64
 
-		g := New(Transform{}, Opt{Snap: 10, OnChange: func(v Transform) {
-			changes = append(changes, v.Translation)
-		}})
+		g := rasm.Init(&Gizmo{
+			Value: Transform{},
+			Snap:  10,
+			OnChange: func(v Transform) {
+				changes = append(changes, v.Translation)
+			},
+		})
 		fill := frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1}
-		root := frame.New(scene, g)
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{scene, g}})
 		root.SetChildLayout(g, fill)
 		root.SetChildLayout(scene, fill)
 
@@ -61,7 +69,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("projected Z rejects perpendicular drift", func(t *testing.T) {
-		g := New(Transform{}, Opt{Axes: [3]complex128{1, -1i, -.5 + .5i}})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Axes: [3]complex128{1, -1i, -.5 + .5i}})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -74,7 +82,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("rotation crosses the branch cut", func(t *testing.T) {
-		g := New(Transform{}, Opt{Mode: Rotate, Snap: math.Pi / 4})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Rotate, Snap: math.Pi / 4})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -89,7 +97,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("projected ellipse measures model angle", func(t *testing.T) {
-		g := New(Transform{}, Opt{Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -102,7 +110,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("projected depth face anchors its opposite", func(t *testing.T) {
-		g := New(Transform{}, Opt{Mode: Bounds, Axes: [3]complex128{1, -1i, -.5 + .5i}})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Bounds, Axes: [3]complex128{1, -1i, -.5 + .5i}})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -116,7 +124,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("axis scale", func(t *testing.T) {
-		g := New(Transform{}, Opt{Mode: Scale, Snap: .25})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Scale, Snap: .25})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()
@@ -129,7 +137,7 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("opposite corner stays fixed", func(t *testing.T) {
-		g := New(Transform{}, Opt{Mode: Bounds})
+		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Bounds})
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()

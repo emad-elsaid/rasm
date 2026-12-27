@@ -13,7 +13,7 @@ import (
 )
 
 func TestCanvas_SetScrollX(t *testing.T) {
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 	c.SetScroll(8)
 	c.SetScrollX(12)
 	require.Equal(t, 8, c.Scroll)
@@ -21,7 +21,7 @@ func TestCanvas_SetScrollX(t *testing.T) {
 }
 
 func TestCanvas_SetChildLayout(t *testing.T) {
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 	child := text.New("Note", text.Opt{})
 	c.Add(child)
 
@@ -120,7 +120,7 @@ func TestCitemSame(t *testing.T) {
 }
 
 func TestCanvas_PutItem(t *testing.T) {
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 	c.SetBG([4]float32{0, 0, 0, 1})
 	c.SetEvents(true)
 	c.SetHitItems(true)
@@ -175,7 +175,7 @@ func TestCanvas_PutItem(t *testing.T) {
 func TestCanvasFind(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 
 	w, _ := rasm.Natural(c, rd)
 	require.InDelta(t, 10*rd.LayoutUnit(), w, 0.0001)
@@ -210,7 +210,7 @@ func TestCanvasFind(t *testing.T) {
 }
 
 func TestCanvas_Hit(t *testing.T) {
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 	c.SetEvents(true)
 
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
@@ -245,7 +245,7 @@ func TestPixmapFromRGBA(t *testing.T) {
 }
 
 func TestCanvas_Delete(t *testing.T) {
-	c := New(rasm.Opt{})
+	c := rasm.Init(&Canvas{})
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	c.SetItem(&Item{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 

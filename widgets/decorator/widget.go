@@ -19,14 +19,14 @@ type Decorator struct {
 	checkbox.Boolean
 }
 
-// New creates a keyframe dot.
-func New(value bool, o Opt) *Decorator {
-	n := &Decorator{}
-	rasm.InitBase(n, &n.Boolean)
-	n.SetTooltip(o.Tooltip)
-	n.Configure(value, checkbox.Opt{Opt: o.Opt, Default: o.Default, OnChange: o.OnChange})
+// Init binds the decorator at its final address.
+func (w *Decorator) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return n
+	rasm.InitBase(w, &w.Boolean)
+	w.Boolean.Configure()
 }
 
 // Measure reserves a one-unit square for the keyframe icon.

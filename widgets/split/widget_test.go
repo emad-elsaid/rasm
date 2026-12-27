@@ -19,7 +19,7 @@ func TestSplit_Arrange(t *testing.T) {
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true})
-		s := coretest.New(column.New(column.Opt{}, text.New("", text.Opt{}), w, text.New("", text.Opt{})), 400, 200)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{text.New("", text.Opt{}), w, text.New("", text.Opt{})}}), 400, 200)
 
 		defer s.Close()
 
@@ -38,7 +38,7 @@ func TestSplit_Resize(t *testing.T) {
 		w := New(left, right, Opt{Resizable: true, Disabled: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
-		parent := scroll.New(w, scroll.Opt{Height: 200})
+		parent := rasm.Init(&scroll.Scroll{Content: w, Height: 200})
 		s := coretest.New(parent, 1010, 200)
 
 		defer s.Close()
@@ -71,7 +71,7 @@ func TestSplit_Resize(t *testing.T) {
 		w := New(left, right, Opt{Resizable: true, Events: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
-		parent := scroll.New(w, scroll.Opt{Height: 200})
+		parent := rasm.Init(&scroll.Scroll{Content: w, Height: 200})
 		s := coretest.New(parent, 1010, 200)
 
 		defer s.Close()
@@ -86,7 +86,7 @@ func TestSplit_Resize(t *testing.T) {
 
 	t.Run("Touch", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
-		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10)})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: 10})
 		s := coretest.New(w, 1010, 100)
 
 		defer s.Close()
@@ -99,7 +99,7 @@ func TestSplit_Resize(t *testing.T) {
 
 	t.Run("Only the handle resizes, cancels and resets", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
-		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: new(10), Events: true})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5), Spacing: 10, Events: true})
 		s := coretest.New(w, 1010, 100)
 
 		defer s.Close()
@@ -158,7 +158,7 @@ func TestSplit_Factor(t *testing.T) {
 func TestSplit_SetSplit(t *testing.T) {
 	t.Run("Sole pane expands and later rules win", func(t *testing.T) {
 		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
-		w := New(a, b, Opt{Resizable: true, Factor: new(0.0), Spacing: new(10)})
+		w := New(a, b, Opt{Resizable: true, Factor: new(0.0), Spacing: 10})
 		s := coretest.New(w, 400, 100)
 
 		defer s.Close()
@@ -191,7 +191,7 @@ func TestSplit_SetSplit(t *testing.T) {
 	for _, side := range []string{"left", "right"} {
 		t.Run("Replace "+side, func(t *testing.T) {
 			a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
-			w := New(a, b, Opt{Resizable: true, Spacing: new(10)})
+			w := New(a, b, Opt{Resizable: true, Spacing: 10})
 			s := coretest.New(w, 400, 100)
 
 			defer s.Close()

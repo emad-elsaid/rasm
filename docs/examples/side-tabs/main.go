@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -19,66 +20,53 @@ func main() {
 	}
 
 	// #region side-tabs
-	root := sidetabs.New([]sidetabs.SideTab{
-		{
-			Icon:  icons.ObjectDatamode(),
-			Title: "Object",
-			Page: column.New(
-				column.Opt{},
-				text.New("Object properties", text.Opt{}),
-			),
+	root := rasm.Init(&sidetabs.Sidetabs{
+		Tabs: []sidetabs.SideTab{
+			{
+				Icon:  icons.ObjectDatamode(),
+				Title: "Object",
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Object properties", text.Opt{})}}),
+			},
+			{
+				Icon:  icons.Modifier(),
+				Title: "Modifiers",
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Modifier stack", text.Opt{})}}),
+			},
+			{
+				Icon:  icons.Material(),
+				Title: "Material",
+				Group: true,
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Material settings", text.Opt{})}}),
+			},
 		},
-		{
-			Icon:  icons.Modifier(),
-			Title: "Modifiers",
-			Page: column.New(
-				column.Opt{},
-				text.New("Modifier stack", text.Opt{}),
-			),
-		},
-		{
-			Icon:  icons.Material(),
-			Title: "Material",
-			Group: true,
-			Page: column.New(
-				column.Opt{},
-				text.New("Material settings", text.Opt{}),
-			),
-		},
-	}, sidetabs.Opt{})
+	})
 	// #endregion side-tabs
 	example.Show("side-tabs", 440, 260, root)
 }
 
 func alternate() {
 	// #region side-tabs-alternate
-	root := sidetabs.New([]sidetabs.SideTab{
-		{
-			Icon:  icons.ObjectDatamode(),
-			Title: "Object",
-			Page: column.New(
-				column.Opt{},
-				text.New("Object properties", text.Opt{}),
-			),
+	root := rasm.Init(&sidetabs.Sidetabs{
+		Tabs: []sidetabs.SideTab{
+			{
+				Icon:  icons.ObjectDatamode(),
+				Title: "Object",
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Object properties", text.Opt{})}}),
+			},
+			{
+				Icon:  icons.Modifier(),
+				Title: "Modifiers",
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Modifier stack", text.Opt{})}}),
+			},
+			{
+				Icon:  icons.Material(),
+				Title: "Material",
+				Group: true,
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Material settings", text.Opt{})}}),
+			},
 		},
-		{
-			Icon:  icons.Modifier(),
-			Title: "Modifiers",
-			Page: column.New(
-				column.Opt{},
-				text.New("Modifier stack", text.Opt{}),
-			),
-		},
-		{
-			Icon:  icons.Material(),
-			Title: "Material",
-			Group: true,
-			Page: column.New(
-				column.Opt{},
-				text.New("Material settings", text.Opt{}),
-			),
-		},
-	}, sidetabs.Opt{Current: 2})
+		Current: 2,
+	})
 	// #endregion side-tabs-alternate
 	example.Show("side-tabs", 440, 260, root)
 }

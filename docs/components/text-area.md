@@ -1,13 +1,12 @@
 # Text area {#textarea}
 
-Use `textarea.New` to edit multiple lines of text.
+Use `textarea.Textarea` to edit multiple lines of text.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `value` | `string` | Initial text. |
-| `opt` | `textarea.Opt` | Optional editor and shared widget settings. |
+| `Text` | `string` | Initial text. |
 | `Rows` | `int` | Natural height in lines. Zero keeps the toolkit default of 8. |
 | `OnChange` | `func(string)` | Called when the text changes. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

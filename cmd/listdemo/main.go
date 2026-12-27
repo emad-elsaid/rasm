@@ -108,7 +108,7 @@ func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.Lis
 }
 
 func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 
 	root.Padding = 12
 
@@ -116,13 +116,16 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 	menu.Bind(ctx)
 	root.Add(text.New("Data views: tree, list, grid view", text.Opt{}))
 
-	views := row.New(row.Opt{})
-	treeWidget := tree.New(nil, tree.Opt{})
+	views := rasm.Init(&row.Row{})
+	treeWidget := rasm.Init(&tree.Tree{})
 
-	listWidget := list.New([]string{
-		"Panel", "Menu", "Text Field", "Slider", "Checkbox",
-		"Dropdown", "Swatch", "Curve",
-	}, 2, list.Opt{})
+	listWidget := rasm.Init(&list.List{
+		Items: []string{
+			"Panel", "Menu", "Text Field", "Slider", "Checkbox",
+			"Dropdown", "Swatch", "Curve",
+		},
+		Value: 2,
+	})
 
 	views.Add(treeWidget)
 	views.Add(listWidget)
@@ -136,7 +139,7 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 		icons.Driver(), icons.Checkmark(), icons.DownArrowHlt(), icons.Color(), icons.CurveData(),
 	})
 
-	grid := gridview.New(nil, 0, gridview.Opt{})
+	grid := rasm.Init(&gridview.Gridview{})
 
 	grid.SetItems([]string{
 		"Cube", "Sphere", "Cone", "Torus", "Plane",

@@ -52,14 +52,17 @@ In a button callback, call `NewWindow` on the same app:
 a := app.New()
 defer a.Close()
 
-a.NewWindow("Editor", column.New(column.Opt{},
-    button.New("Open tools", button.Opt{
-        OnClick: func() {
-            a.NewWindow("Tools", text.New("Tools", text.Opt{}))
-        },
-    }),
-    button.New("Quit", button.Opt{OnClick: a.Close}),
-))
+a.NewWindow("Editor", rasm.Init(&column.Column{
+	Content: []rasm.Widget{
+		rasm.Init(&button.Button{
+			Caption: text.Text{Text: "Open tools"},
+			OnClick: func() {
+				a.NewWindow("Tools", rasm.Init(&text.Text{Text: "Tools"}))
+			},
+		}),
+		rasm.Init(&button.Button{Caption: text.Text{Text: "Quit"}, OnClick: a.Close}),
+	},
+}))
 return a.Run()
 ```
 
@@ -89,7 +92,7 @@ the host for the group.
 opts := host.Options{Host: "x11", Renderer: "software"}
 a := app.New()
 a.WindowFactory = opts.WindowFactory()
-root := column.New(column.Opt{})
+root := rasm.Init(&column.Column{})
 window := a.NewWindowWith("Demo", [2]int{640, 480}, app.Opts{}, root)
 ```
 

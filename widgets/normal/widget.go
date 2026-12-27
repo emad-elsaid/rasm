@@ -15,6 +15,8 @@ import (
 
 // Normal stores a signed direction and maps pointer input to the front hemisphere.
 type Normal struct {
+	Direction [3]float64
+	OnChange  func([3]float64)
 	rasm.Base
 	rasm.ChangeHook
 	Label    string
@@ -23,31 +25,22 @@ type Normal struct {
 	dragging bool
 }
 
-// New creates a draggable direction picker drawn as a lit sphere.
-func New(label string, value [3]float64, o Opt) *Normal {
-	n := &Normal{}
-	rasm.InitBase(n)
-
-	n.HeightUnits = 4
-	o.Apply(n)
-
-	if label != "" {
-		n.SetLabel(label)
+// Init binds the normal at its final address.
+func (w *Normal) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if o.Size != nil {
-		n.SetHeight(float32(*o.Size))
+	rasm.InitBase(w)
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 4
 	}
-
-	n.SetColor(directionColor(value))
-
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) { cb(n.direction()) }})
-	}
-
-	return n
+	w.SetColor(directionColor(w.Direction))
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.direction())
+		}
+	}})
 }
 
 // ColorValue returns the direction stored in the RGB channels.

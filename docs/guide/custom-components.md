@@ -40,7 +40,7 @@ but the settings and clock belong to the individual widget.
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
-`fireball.New` picks the starting values and calls `rasm.InitBase(f)` to bind
+`Fireball.Init` sets the starting values and calls `rasm.InitBase(w)` to bind
 the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 `Measure` requests 320 × 240 pixels. The parent sets the actual bounds.
 
@@ -48,11 +48,11 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 
 <<< @/examples/fireball/main.go#fireball
 
-1. `fireball.New()` creates one widget with its own animation state.
-2. `split.New` takes the widget's node on the left and `fire.Controls()` on
-   the right. Both panes use the same instance. `Factor: new(.64)` gives
+1. `rasm.Init(&fireball.Fireball{})` creates one widget with its own animation state.
+2. `split.Split` takes the widget's node on the left and `fire.Controls()` on
+   the right. Both panes use the same instance. `InitialRatio: .64` gives
    the preview 64% of the available width and the controls 36%. To change
-   that proportion, edit `Factor` and rerun the example.
+   that proportion, edit `InitialRatio` and rerun the example.
 3. `(*app.App).NewWindowWith` takes the title, starting size, options, and root widget.
    The split fills the window.
 4. `example.Run` opens the app, reports startup errors, and closes it on exit.
@@ -68,8 +68,8 @@ When the user drags, `OnChange` writes the new number through that pointer and
 invalidates the widget so even a paused flame updates.
 
 The three buttons call `SetValue` on **the same Hue slider**. This updates
-its displayed value and invokes the same callback as a drag. `row.New` places
-the presets side by side. `column.New` stacks two collapsible `panel.New`
+its displayed value and invokes the same callback as a drag. `row.Row` places
+the presets side by side. `column.Column` stacks two collapsible `panel.Panel`
 groups in the right pane.
 
 ### 4. Draw the shader or its software fallback
@@ -178,7 +178,7 @@ keeps its own settings:
 | `Glow` | `1` | Changes the opacity of the circles behind the bulb. |
 | `Hue` | `44` | Picks the light color in degrees. Try 120 for green or 220 for blue. |
 
-`lamp.New` creates a fresh pointer and calls `rasm.InitBase(lamp)` so the
+`Lamp.Init` calls `rasm.InitBase(w)` so the
 embedded base knows which concrete widget owns it. `WidgetInfo` supplies
 the name and the interactive flag. `Measure` requests six UI units of
 width and seven of height, using `rd.Unit()` to follow the UI scale.
@@ -212,7 +212,7 @@ to mark the press as handled.
 
 <<< @/examples/custom-widget/main.go#lamp-controls
 
-`split.New` gives the left pane the lamp and the right pane the result of
+`split.Split` gives the left pane the lamp and the right pane the result of
 `lampInspector(lamp)`. Both refer to the same pointer. The helper binds a
 slider to each field, converting the slider's `float64` to the raster's
 `float32` values. `OnChange` writes the field and invalidates the lamp.
@@ -223,8 +223,8 @@ Unlike the Fireball, the Lamp has no animation timer to trigger another draw.
 ::: example custom-widget alternate
 :::
 
-`row.New` places the bulbs side by side. `example.ShowFilled` gives the row
-the available height. Calling `lamp.New()` twice gives each child a separate
+`row.Row` places the bulbs side by side. `example.ShowFilled` gives the row
+the available height. Two `lamp.Lamp` literals give each child a separate
 `On` field. Set only `first.On` before `Add`, then click either bulb to
 check that its neighbor stays unchanged.
 

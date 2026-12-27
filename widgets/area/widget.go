@@ -96,9 +96,11 @@ func EditorRadius(rd *rasm.Renderer) float32 {
 
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
+	Body   rasm.Widget
+	Header []rasm.Widget
 	rasm.Base
 
-	editor string
+	EditorName string
 
 	Bounds image.Rectangle // Screen coordinates include the maximum edges.
 
@@ -112,23 +114,21 @@ type Area struct {
 	regions        map[*rasm.Base]*Region
 }
 
-// New builds an editor with an optional header and a main body. Use AddRegion for other regions.
-func New(editor string, body rasm.Widget, o Opt) *Area {
-	n := &Area{}
-	rasm.InitBase(n)
-
-	n.editor = editor
-	o.Apply(n)
-
-	if o.Header != nil {
-		n.Add(areaheader.New(rasm.Opt{}, o.Header...))
+// Init binds the area at its final address.
+func (w *Area) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	if body != nil {
-		n.AddRegion(body, RegionOpts{Region: RegionWindow})
+	rasm.InitBase(w)
+	if w.Header != nil {
+		w.Add(rasm.Init(&areaheader.Areaheader{Content: w.Header}))
+		w.Header = nil
 	}
-
-	return n
+	if w.Body != nil {
+		w.AddRegion(w.Body, RegionOpts{Region: RegionWindow})
+		w.Body = nil
+	}
 }
 
 // Detached forgets region settings when a child leaves the editor.
@@ -317,7 +317,7 @@ func (area *Area) SetEditor(editor string) {
 
 	area.Stale()
 
-	area.editor = editor
+	area.EditorName = editor
 }
 
 // Editor returns the name of the displayed editor.
@@ -326,7 +326,7 @@ func (area *Area) Editor() string {
 		return ""
 	}
 
-	return area.editor
+	return area.EditorName
 }
 
 // DisplayText supplies the editor name to accessibility readers.

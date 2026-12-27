@@ -105,6 +105,7 @@ func (l *Layout) Destroy() {
 
 // Frame lays out children using pack, grid, or place.
 type Frame struct {
+	Content     []rasm.Widget
 	caption     *text.Text
 	NoPropagate bool
 	rasm.Base
@@ -116,16 +117,17 @@ type Frame struct {
 	columns, rows map[uint]track
 }
 
-// New creates a frame node.
-func New(children ...rasm.Widget) *Frame {
-	w := &Frame{}
-	w.layout.InitLayout(rasm.InitBase(w))
-
-	for _, child := range children {
-		w.Add(child)
+// Init binds the frame at its final address.
+func (w *Frame) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	return w
+	w.layout.InitLayout(rasm.InitBase(w))
+	for _, child := range w.Content {
+		w.Add(child)
+	}
+	w.Content = nil
 }
 
 // SetBG sets the frame fill, clearing it for zero alpha.

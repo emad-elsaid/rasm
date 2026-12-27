@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -21,33 +22,47 @@ import (
 
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
+	InitialItems    []string
+	Initial         string
+	InitialFakeUser bool
+	OnChange        func(string)
 	rasm.Base
 	layout   flex.Layout
 	browse   *dropdown.Dropdown
 	name     *textfield.TextField
 	fake     *toggle.Toggle
-	icon     icons.Icon
-	onNew    func(string)
-	onUnlink func()
+	Icon     icons.Icon
+	OnNew    func(string)
+	OnUnlink func()
 }
 
-// New combines browsing, renaming, fake-user, duplicate and unlink controls.
-func New(items []string, value string, o Opt) *IDSelector {
+// Init binds the idselector at its final address.
+func (root *IDSelector) Init() {
+	if root.Widget != nil {
+		return
+	}
+
+	items, value := root.InitialItems, root.Initial
+	root.InitialItems = nil
 	items = append([]string(nil), items...)
 
-	icon := o.Icon
+	icon := root.Icon
 
 	marks := make([]icons.Icon, len(items))
 	for i := range marks {
 		marks[i] = icon
 	}
 
-	browse := dropdown.New("", items, value, dropdown.Opt{
-		Tooltip: tooltip.Text("Browse data-blocks"), Icons: marks,
-		IconOnly: true,
+	browse := rasm.Init(&dropdown.Dropdown{
+		Items:     items,
+		Initial:   value,
+		Tooltip:   tooltip.Text("Browse data-blocks"),
+		ItemIcons: marks,
+		IconOnly:  true,
 	})
-	name := textfield.New("", value, textfield.Opt{Tooltip: tooltip.Text("Data-block name")})
-	fake := toggle.New("", o.FakeUser, toggle.Opt{
+	name := rasm.Init(&textfield.TextField{Text: value, Tooltip: tooltip.Text("Data-block name")})
+	fake := rasm.Init(&toggle.Toggle{
+		Value:   checkbox.State(root.InitialFakeUser),
 		Tooltip: tooltip.Text("Save this data-block even if it has no users"),
 		Icon:    icons.FakeUserOff(),
 		IconOn:  icons.FakeUserOn(),
@@ -59,17 +74,15 @@ func New(items []string, value string, o Opt) *IDSelector {
 		Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block"),
 	})
 
-	root := &IDSelector{
-		browse: browse, name: name, fake: fake,
-		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
-	}
+	root.browse, root.name, root.fake = browse, name, fake
 
-	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
-	root.layout.InitFor(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
+	options := flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	root.layout = options
+	root.layout.Bind(root, []rasm.Widget{browse, name, fake, dup, unlink})
 
 	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
-		if o.OnChange != nil {
-			o.OnChange(name.Text)
+		if root.OnChange != nil {
+			root.OnChange(name.Text)
 		}
 	}})
 	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
@@ -80,8 +93,6 @@ func New(items []string, value string, o Opt) *IDSelector {
 	}})
 	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(root) }})
 	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(root) }})
-
-	return root
 }
 
 // Measure returns the preferred size of the controls.
@@ -174,8 +185,8 @@ func Duplicate(n *IDSelector) {
 	setIDItems(n, append(items, name))
 	SetIDSelectorValue(n, name)
 
-	if n.onNew != nil {
-		n.onNew(name)
+	if n.OnNew != nil {
+		n.OnNew(name)
 	}
 }
 
@@ -189,8 +200,8 @@ func Unlink(n *IDSelector) {
 		t.SetTextValue("")
 	}
 
-	if n.onUnlink != nil {
-		n.onUnlink()
+	if n.OnUnlink != nil {
+		n.OnUnlink()
 	}
 }
 
@@ -216,7 +227,7 @@ func setIDItems(n *IDSelector, items []string) {
 
 	marks := make([]icons.Icon, len(items))
 	for i := range marks {
-		marks[i] = n.icon
+		marks[i] = n.Icon
 	}
 
 	n.browse.SetItems(items)

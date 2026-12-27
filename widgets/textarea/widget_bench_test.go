@@ -15,7 +15,7 @@ import (
 func BenchmarkTextarea_Key(b *testing.B) {
 	for _, count := range []int{10, 1000, 10000} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
-			w := New(strings.Repeat("سلام abc السلام عليكم 123\n", count), Opt{})
+			w := rasm.Init(&Textarea{Text: strings.Repeat("سلام abc السلام عليكم 123\n", count)})
 			w.SetHTML(true)
 
 			ctx := rasm.NewContext(w)
@@ -44,6 +44,6 @@ func BenchmarkTextarea_Key(b *testing.B) {
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("One\nTwo\nThree", Opt{})
+		return rasm.Init(&Textarea{Text: "One\nTwo\nThree"})
 	})
 }

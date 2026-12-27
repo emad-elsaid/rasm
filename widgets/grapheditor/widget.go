@@ -26,9 +26,11 @@ const (
 
 // GraphEditor edits one curve with an independent time/value viewport.
 type GraphEditor struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
-	opt            Opt
+	Path           bool
+	Snap           Point
+	OnChange       func(int, Keyframe)
 	keys           []Keyframe
 	lo, hi         Point
 	selected       int
@@ -39,16 +41,19 @@ type GraphEditor struct {
 	start          Point
 }
 
-// New creates an empty editor showing the unit square.
-func New(opt Opt) *GraphEditor {
-	w := &GraphEditor{opt: opt, selected: -1, hi: Point{Time: 1, Value: 1}}
+// Init binds the grapheditor at its final address.
+func (w *GraphEditor) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-
-	w.HeightUnits = 10
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	w.selected = -1
+	w.hi = Point{Time: 1, Value: 1}
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 10
+	}
 }
 
 // WidgetInfo enables pointer capture for edits and panning.
@@ -64,7 +69,7 @@ func (w *GraphEditor) Measure(rd *rasm.Renderer) (width, height float32) {
 // SetKeys copies the keys, sorting by time in graph mode, and clears selection.
 func (w *GraphEditor) SetKeys(keys []Keyframe) {
 	w.keys = slices.Clone(keys)
-	if !w.opt.Path {
+	if !w.Path {
 		slices.SortStableFunc(w.keys, func(a, b Keyframe) int { return cmp.Compare(a.Time, b.Time) })
 	}
 
@@ -88,7 +93,7 @@ func (w *GraphEditor) Segment(i int) [4]Point {
 	a, b := w.keys[i], w.keys[i+1]
 	c, d := a.add(a.Out), b.add(b.In)
 
-	if !w.opt.Path {
+	if !w.Path {
 		c.Time = min(b.Time, max(a.Time, c.Time))
 		d.Time = min(b.Time, max(a.Time, d.Time))
 	}
@@ -172,12 +177,12 @@ func (w *GraphEditor) Drag(e *input.Event) int {
 
 	p := w.start.add(delta)
 
-	p.Time = snap(p.Time, w.opt.Snap.Time)
-	p.Value = snap(p.Value, w.opt.Snap.Value)
+	p.Time = snap(p.Time, w.Snap.Time)
+	p.Value = snap(p.Value, w.Snap.Value)
 
 	key := w.keys[i]
 
-	if !w.opt.Path {
+	if !w.Path {
 		p.Time = w.boundTime(i, p.Time)
 	}
 
@@ -194,8 +199,8 @@ func (w *GraphEditor) Drag(e *input.Event) int {
 		w.keys[i] = key
 		w.Invalidate()
 
-		if w.opt.OnChange != nil {
-			w.opt.OnChange(i, key)
+		if w.OnChange != nil {
+			w.OnChange(i, key)
 		}
 	}
 
@@ -316,7 +321,7 @@ func (w *GraphEditor) boundTime(i int, t float64) float64 {
 	case outgoing:
 		lo = w.keys[i].Time
 	case anchor:
-		if step := w.opt.Snap.Time; step > 0 {
+		if step := w.Snap.Time; step > 0 {
 			if t <= lo {
 				t = snapAfter(lo, step)
 			}
@@ -439,4 +444,23 @@ func ticks(lo, hi float64, count int, draw func(float64, string)) {
 			draw(v, strconv.FormatFloat(v, 'g', 6, 64))
 		}
 	}
+}
+
+// Point uses time to the right and value upward, in application units.
+type Point struct {
+	Time, Value float64
+}
+
+// Keyframe stores an anchor and relative incoming and outgoing Bézier handles.
+type Keyframe struct {
+	Point
+	In, Out Point
+}
+
+func (p Point) add(q Point) Point {
+	return Point{Time: p.Time + q.Time, Value: p.Value + q.Value}
+}
+
+func (p Point) sub(q Point) Point {
+	return Point{Time: p.Time - q.Time, Value: p.Value - q.Value}
 }

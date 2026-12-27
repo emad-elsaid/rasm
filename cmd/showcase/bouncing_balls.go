@@ -22,8 +22,11 @@ type bounceState struct {
 	last  time.Time
 }
 
-func newBounceState() *bounceState {
-	s := &bounceState{}
+func (s *bounceState) Init() {
+	if s.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(s)
 
 	s.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
@@ -42,7 +45,6 @@ func newBounceState() *bounceState {
 		})
 	}
 
-	return s
 }
 
 func (*bounceState) Measure(*rasm.Renderer) (width, height float32) {
@@ -140,7 +142,7 @@ func (state *bounceState) step(w, h float32) {
 }
 
 func canvasSection() rasm.Widget {
-	canvasWidget := canvas.New(rasm.Opt{})
+	canvasWidget := rasm.Init(&canvas.Canvas{})
 	canvasWidget.SetHeight(10)
 
 	blue := [4]float32{0.28, 0.45, 0.70, 1}

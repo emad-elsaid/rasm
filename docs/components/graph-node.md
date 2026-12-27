@@ -7,19 +7,18 @@ optional change callbacks.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `title` | `string` | Node header text. |
+| `Label` | `string` | Node header text. |
 | `Inputs` | `[]graphnode.Socket` | Name, type, optional input value. |
 | `Outputs` | `[]graphnode.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
-| `Width` | `float64` | Node width. The default is 140. |
+| `InitialWidth` | `float64` | Node width. The default is 140. |
 | `Kind` | `string` | Header color key. Unknown keys use the fallback color. |
-| `Color` | `*colors.Color` | Explicit color overrides `Kind`. |
+| `Color` | `colors.Color` | Explicit color overrides `Kind`. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
-| `Body` | `rasm.Widget` | Optional widget or layout between the output and input sockets. |
+| `Content` | `rasm.Widget` | Optional widget or layout between the output and input sockets. |
 | `OnChange` | `func(*graphnode.GraphNode, string, any)` | Node change callback. |
 
-Construct with `graphnode.New(title, graphnode.Opt{...})`.
-Use `column.New` to stack several widgets in the body. Each widget uses its
+Use `column.Column` to stack several widgets in the body. Each widget uses its
 own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
 
@@ -36,25 +35,26 @@ The receiving node only needs an input callback.
 ```go
 factor := nodeeditor.Output[float64]("Factor")
 factor.Set(5)
-source := graphnode.New("Scale", graphnode.Opt{
-    Outputs: []graphnode.Socket{factor.Socket},
-    Body: slider.New("Scale", 5, slider.Opt{
-        OnChange: factor.Set,
-    }),
+source := rasm.Init(&graphnode.GraphNode{
+	Label:   "Scale",
+	Outputs: []graphnode.Socket{factor.Socket},
+	Content: rasm.Init(&slider.Slider{Label: "Scale", Value: 5, OnChange: factor.Set}),
 })
-label := text.New("Disconnected", text.Opt{})
-display := graphnode.New("Result", graphnode.Opt{
-    Location: [2]float64{220, 0},
-    Inputs: []graphnode.Socket{
-        nodeeditor.Input("Factor", func(v float64) {
-            label.SetText(fmt.Sprintf("%.2f", v))
-        }, 1.0),
-    },
-    Body: label,
+label := rasm.Init(&text.Text{Text: "Disconnected"})
+display := rasm.Init(&graphnode.GraphNode{
+	Label:    "Result",
+	Location: [2]float64{220, 0},
+	Inputs: []graphnode.Socket{
+		nodeeditor.Input("Factor", func(v float64) {
+			label.SetText(fmt.Sprintf("%.2f", v))
+		}, 1.0),
+	},
+	Content: label,
 })
-editor := nodeeditor.New(nodeeditor.Opt{
-    Links: []nodeeditor.NodeLink{{From: source, To: display}},
-}, source, display)
+editor := rasm.Init(&nodeeditor.NodeEditor{
+	Links: []nodeeditor.NodeLink{{From: source, To: display}},
+	Nodes: []*graphnode.GraphNode{source, display},
+})
 ```
 
 - When you connect a socket, the output immediately sends its current value. Before the first `Set`, it sends the zero value of `T`.

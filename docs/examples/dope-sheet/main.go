@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
@@ -14,13 +15,15 @@ import (
 func main() {
 	// #region dope-sheet
 	state := text.New("Drag keys or Shift-drag a frame range", text.Opt{})
-	sheet := timeline.New(timeline.Opt{
-		Rows: 3, Step: 1, Editable: true,
-		Tracks:  []timeline.Track{{Label: "Position"}, {Label: "Rotation"}, {Label: "Scale"}},
-		Format:  func(f float64) string { return fmt.Sprintf("%.0f f", f) },
-		OnRange: func(a, b float64) { state.SetText(fmt.Sprintf("Range %.0f – %.0f", a, b)) },
-		OnEdit:  func(keys []timeline.Event) { state.SetText(fmt.Sprintf("Updated %d keys", len(keys))) },
-		OnSeek:  func(f float64) { state.SetText(fmt.Sprintf("Frame %.0f", f)) },
+	sheet := rasm.Init(&timeline.Timeline{
+		Rows:     3,
+		Step:     1,
+		Editable: true,
+		Tracks:   []timeline.Track{{Label: "Position"}, {Label: "Rotation"}, {Label: "Scale"}},
+		Format:   func(f float64) string { return fmt.Sprintf("%.0f f", f) },
+		OnRange:  func(a, b float64) { state.SetText(fmt.Sprintf("Range %.0f – %.0f", a, b)) },
+		OnEdit:   func(keys []timeline.Event) { state.SetText(fmt.Sprintf("Updated %d keys", len(keys))) },
+		OnSeek:   func(f float64) { state.SetText(fmt.Sprintf("Frame %.0f", f)) },
 	})
 	sheet.SetView(0, 120)
 

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -44,7 +45,7 @@ func main() {
 	panes := split.New(left, right, split.Opt{})
 	start := button.New("Move divider", button.Opt{OnClick: func() {
 		host := &preview{panes: panes, saved: panes.Factor()}
-		panes.Ctx().BeginModal(screenmodal.New(host))
+		panes.Ctx().BeginModal(rasm.Init(&screenmodal.ScreenModal{Host: host}))
 	}})
 	example.Show("Screen modal", 520, 140, start, panes)
 }

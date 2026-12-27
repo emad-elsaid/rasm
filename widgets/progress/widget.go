@@ -16,32 +16,33 @@ import (
 
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
+	Text string
 	rasm.Base
 	tooltip.Support
-	caption *text.Text
+	caption text.Text
 	Factor  float64
 }
 
-// New creates a bar whose drawing clamps value to 0..1.
-func New(value float64, o Opt) *Progress {
-	n := &Progress{Factor: value}
-	rasm.InitBase(n)
+// Init binds the progress at its final address.
+func (w *Progress) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.Base})
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	return n
+	rasm.InitBase(w)
+	w.caption.InitCaption(&w.Base)
 }
 
 // DisplayText returns the caption over the bar.
 func (w *Progress) DisplayText() string {
-	return w.caption.Text
+	return w.Text
 }
 
 // SetText replaces the caption over the bar.
 func (w *Progress) SetText(s string) {
-	w.caption.SetText(s)
+	w.Text = s
+	w.Relayout()
+	w.Invalidate()
 }
 
 // SetFactor updates the completion fraction.
@@ -83,7 +84,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.caption.Plain(r, w.caption.Text, col.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo exposes the bar as a progress indicator.

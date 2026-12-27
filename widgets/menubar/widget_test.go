@@ -24,14 +24,14 @@ func (*popupFixture) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "test-popup", Flags: rasm.ClsPopup}
 }
 
-func TestNew(t *testing.T) {
+func TestMenubar_Init(t *testing.T) {
 	t.Run("MenubuttonHoverSwitchesOpenMenu", func(t *testing.T) {
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-		bar := New(Opt{})
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+		bar := rasm.Init(&Menubar{})
 		root.Add(bar)
 
-		a := menubutton.New("File", nil, menubutton.Opt{})
-		b := menubutton.New("Edit", nil, menubutton.Opt{})
+		a := rasm.Init(&menubutton.Menubutton{Text: "File"})
+		b := rasm.Init(&menubutton.Menubutton{Text: "Edit"})
 
 		bar.Add(a)
 
@@ -94,14 +94,16 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, topClicks)
 		require.Equal(t, 1, subClicks)
 
-		mb := menubutton.New("File", items, menubutton.Opt{Icon: icons.File()})
+		mb := rasm.Init(&menubutton.Menubutton{Text: "File", Items: items, Icon: icons.File()})
 		require.Equal(t, "menubutton", mb.Type())
 		require.Equal(t, "File", mb.DisplayText())
 		require.Equal(t, icons.File(), mb.Icon)
 
 		right := text.New("right", text.Opt{})
-		bar := New(Opt{Right: []rasm.Widget{right}}, mb,
-			menubutton.New("Edit", nil, menubutton.Opt{}))
+		bar := rasm.Init(&Menubar{
+			Right:   []rasm.Widget{right},
+			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Text: "Edit"})},
+		})
 		require.Equal(t, "menubar", bar.Type())
 		require.Len(t, bar.Kids, 3)
 	})
@@ -111,18 +113,18 @@ func TestMenubar_Arrange(t *testing.T) {
 	t.Run("interleaved controls stay together", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := button.New("A", button.Opt{}), button.New("B", button.Opt{})
-		bar := New(Opt{}, a, menubutton.New("File", nil, menubutton.Opt{}), b)
+		bar := rasm.Init(&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{Text: "File"}), b}})
 		rasm.Arrange(bar, 0, 0, 400, 40, rd)
 		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)
 	})
 
 	rd := rasm.NewRenderer()
-	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-	bar := New(Opt{})
+	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+	bar := rasm.Init(&Menubar{})
 	root.Add(bar)
 
-	file := menubutton.New("File", nil, menubutton.Opt{})
-	edit := menubutton.New("Edit", nil, menubutton.Opt{})
+	file := rasm.Init(&menubutton.Menubutton{Text: "File"})
+	edit := rasm.Init(&menubutton.Menubutton{Text: "Edit"})
 
 	right := button.New("Go", button.Opt{})
 

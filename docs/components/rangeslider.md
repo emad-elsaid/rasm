@@ -1,6 +1,6 @@
 # Range slider
 
-`rangeslider.New(label, low, high, opt)` edits two endpoints on one track.
+`rangeslider.RangeSlider` edits two endpoints on one track.
 Click the track to move the nearest handle or drag a handle directly.
 Handles stop at each other. Drag a coincident pair left to move the lower
 handle or right to move the upper one.

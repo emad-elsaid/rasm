@@ -19,12 +19,17 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestNew(t *testing.T) {
+func TestSlider_Init(t *testing.T) {
 	t.Run("ValueCallback", func(t *testing.T) {
 		var sliderValue float64
 
-		sl := New("Amount", 2, Opt{
-			Min: new(-5.0), Max: new(5.0),
+		sl := rasm.Init(&Slider{
+			Label:    "Amount",
+			Value:    2,
+			Vmin:     -5.0,
+			HasMin:   true,
+			Vmax:     5.0,
+			HasMax:   true,
 			OnChange: func(v float64) { sliderValue = v },
 		})
 		ctx := coretest.Bind(sl)
@@ -39,7 +44,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("ConfiguredStep", func(t *testing.T) {
-		w := New("", 0.25, Opt{Step: new(0.125)})
+		w := rasm.Init(&Slider{Value: 0.25, Step: 0.125})
 		w.StepBy(1)
 		require.InDelta(t, 0.375, w.Value, 1e-12)
 	})
@@ -49,11 +54,11 @@ func TestNew(t *testing.T) {
 		start := func() func() {
 			return func() { rollbacks++ }
 		}
-		a := New("", 0.25, Opt{OnScrubStart: start})
-		b := number.New("", 4, number.Opt{OnScrubStart: start})
+		a := rasm.Init(&Slider{Value: 0.25, OnScrubStart: start})
+		b := rasm.Init(&number.Number{Value: 4, OnScrubStart: start})
 		number.LinkFields([]*number.Field{&a.Field, &b.Field})
 
-		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 240, 96)
 
 		defer s.Close()
 
@@ -71,10 +76,10 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("AltDragUpdatesBothFills", func(t *testing.T) {
-		a, b := New("", 0, Opt{}), New("", 0, Opt{})
+		a, b := rasm.Init(&Slider{}), rasm.Init(&Slider{})
 		number.LinkFields([]*number.Field{&a.Field, &b.Field})
 
-		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 240, 96)
 
 		defer s.Close()
 
@@ -90,23 +95,23 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("SliderRange", func(t *testing.T) {
-		slider := New("", 0, Opt{})
+		slider := rasm.Init(&Slider{})
 		slider.SetRange(2, 8)
 		require.InDelta(t, 2.0, slider.Vmin, 0)
 		require.InDelta(t, 8.0, slider.Vmax, 0)
 	})
 
 	t.Run("SliderText", func(t *testing.T) {
-		disp := number.New("", 1.25, number.Opt{})
+		disp := rasm.Init(&number.Number{Value: 1.25})
 		require.Equal(t, "1.250", disp.Display())
 
-		slider := New("", 2.5, Opt{Max: new(3.0), Suffix: " m"})
+		slider := rasm.Init(&Slider{Value: 2.5, Vmax: 3.0, HasMax: true, Suffix: " m"})
 		require.Equal(t, "2.5 m", slider.Display())
 		require.Equal(t, "1.250", disp.Display(), "number fields display their text")
 	})
 
 	t.Run("SliderSnap", func(t *testing.T) {
-		slider := New("", 0, Opt{})
+		slider := rasm.Init(&Slider{})
 
 		slider.Meta.A11yRole = a11y.RoleGeneric
 		require.InDelta(t, 0.4, slider.Snap(0.374, input.Ctrl), 1e-12)
@@ -124,7 +129,7 @@ func TestNew(t *testing.T) {
 		ctx, angle := numberRig(t)
 		defer ctx.Free()
 
-		slider := New("", 0, Opt{})
+		slider := rasm.Init(&Slider{})
 		ctx.Root.Add(slider)
 
 		ctx.WinH, ctx.Root.H = 120, 120
@@ -155,7 +160,7 @@ func TestNew(t *testing.T) {
 		ctx, angle := numberRig(t)
 		defer ctx.Free()
 
-		slider := New("", 0, Opt{})
+		slider := rasm.Init(&Slider{})
 		ctx.Root.Add(slider)
 
 		ctx.WinH, ctx.Root.H = 120, 120
@@ -183,7 +188,7 @@ func TestNew(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 140, 40)
 
-		sl := New("", 0, Opt{})
+		sl := rasm.Init(&Slider{})
 
 		sl.Value = 0.5
 		sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
@@ -205,13 +210,13 @@ func TestNew(t *testing.T) {
 func numberRig(t *testing.T) (*rasm.Context, *number.Number) {
 	t.Helper()
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
 	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
 
-	n := number.New("", 0, number.Opt{})
+	n := rasm.Init(&number.Number{})
 	root.Add(n)
 	ctx.Layout()
 

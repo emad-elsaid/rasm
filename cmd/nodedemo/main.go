@@ -56,7 +56,7 @@ func hexColor(s string) [4]float32 {
 }
 
 func graphNode(title string, color string, x, y float32, items []string) *graphnode.GraphNode {
-	n := graphnode.New("", graphnode.Opt{})
+	n := rasm.Init(&graphnode.GraphNode{})
 
 	n.Label = title
 	n.Color = hexColor(color)
@@ -90,7 +90,7 @@ func main() {
 
 	const winW, winH = 900, 620
 
-	editor := nodeeditor.New(nodeeditor.Opt{})
+	editor := rasm.Init(&nodeeditor.NodeEditor{})
 	ctx := rasm.NewContext(editor)
 
 	ctx.SetAnimations(false)
@@ -163,22 +163,20 @@ func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *g
 	value := graphNode("Value", "#83314a", 10, 30, []string{
 		"o||float",
 	})
-	value.Add(number.New("", 0, number.Opt{Precision: new(3)}))
+	value.Add(rasm.Init(&number.Number{Precision: 3}))
 
 	math := graphNode("Add", "#246283", 230, 20, []string{
 		"o|Value|float",
 		"i|Value|float|0.500",
 		"i|Value|float|1.250",
 	})
-	op := dropdown.New("", []string{"Add", "Multiply"}, "Add", dropdown.Opt{
-		OnChange: math.SetLabel,
-	})
-	math.Add(column.New(column.Opt{}, op, checkbox.New("Clamp", true, checkbox.Opt{})))
+	op := rasm.Init(&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.SetLabel})
+	math.Add(rasm.Init(&column.Column{Content: []rasm.Widget{op, rasm.Init(&checkbox.Checkbox{Label: "Clamp", Value: 1})}}))
 
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(swatch.New("", colors.Color{.735, .735, .735, 1}, swatch.Opt{}))
+	rgb.Add(rasm.Init(&swatch.Swatch{Color: colors.Color{.735, .735, .735, 1}}))
 
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",

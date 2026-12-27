@@ -15,10 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestTimeline_Init(t *testing.T) {
 	t.Run("event edges follow fractional time and track divisions", func(t *testing.T) {
 		child := button.New("Event", button.Opt{})
-		w := timeline.New(timeline.Opt{Rows: 2})
+		w := rasm.Init(&timeline.Timeline{Rows: 2})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Track: 1, Child: child}})
 		rasm.Arrange(w, 0.25, 0.125, 202, 101, rasm.NewRenderer())
 		require.Equal(t, rasm.R(50.5, 62.625, 100.5, 36.5), child.LayoutRect)
@@ -27,13 +27,16 @@ func TestNew(t *testing.T) {
 	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
 		var ticks []string
 
-		w := timeline.New(timeline.Opt{Step: 0.01, Format: func(at float64) string {
-			text := fmt.Sprintf("%.2f", at)
+		w := rasm.Init(&timeline.Timeline{
+			Step: 0.01,
+			Format: func(at float64) string {
+				text := fmt.Sprintf("%.2f", at)
 
-			ticks = append(ticks, text)
+				ticks = append(ticks, text)
 
-			return text
-		}})
+				return text
+			},
+		})
 		w.SetView(0.07, 0.11)
 
 		ctx := coretest.Bind(w)
@@ -47,7 +50,7 @@ func TestNew(t *testing.T) {
 	t.Run("scrubbing to a frame keeps the playhead on its ruler line", func(t *testing.T) {
 		var seek float64
 
-		w := timeline.New(timeline.Opt{
+		w := rasm.Init(&timeline.Timeline{
 			Step:   1,
 			Format: func(at float64) string { return fmt.Sprintf("%.0f f", at) },
 			OnSeek: func(at float64) { seek = at },
@@ -77,7 +80,7 @@ func TestNew(t *testing.T) {
 		}
 	})
 	t.Run("touching decimal endpoints are not overlaps", func(t *testing.T) {
-		w := timeline.New(timeline.Opt{Editable: true, NoOverlap: true, Step: 0.1})
+		w := rasm.Init(&timeline.Timeline{Editable: true, NoOverlap: true, Step: 0.1})
 		w.SetEvents([]timeline.Event{{Duration: 0.2}, {Start: 0.3, Duration: 0.2}})
 
 		ctx := coretest.Bind(w)
@@ -102,7 +105,7 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 0.1, w.Events()[0].Start, 0)
 	})
 	t.Run("changing selection discards active preview", func(t *testing.T) {
-		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
+		w := rasm.Init(&timeline.Timeline{Editable: true, Step: 1})
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}})
 
@@ -120,7 +123,7 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 10.0, w.Events()[0].Start, 0)
 	})
 	t.Run("drag a clipped clip then cancel", func(t *testing.T) {
-		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
+		w := rasm.Init(&timeline.Timeline{Editable: true, Step: 1})
 		w.SetView(20, 120)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 50}})
 
@@ -139,9 +142,7 @@ func TestNew(t *testing.T) {
 	t.Run("move selected events between tracks and snap as a group", func(t *testing.T) {
 		var saved []timeline.Event
 
-		w := timeline.New(
-			timeline.Opt{Rows: 2, Editable: true, Step: 1, OnEdit: func(es []timeline.Event) { saved = es }},
-		)
+		w := rasm.Init(&timeline.Timeline{Rows: 2, Editable: true, Step: 1, OnEdit: func(es []timeline.Event) { saved = es }})
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40}})
 
@@ -166,9 +167,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("trim both ends and reject overlap", func(t *testing.T) {
 		commits := 0
-		w := timeline.New(
-			timeline.Opt{Editable: true, NoOverlap: true, Step: 1, OnEdit: func([]timeline.Event) { commits++ }},
-		)
+		w := rasm.Init(&timeline.Timeline{Editable: true, NoOverlap: true, Step: 1, OnEdit: func([]timeline.Event) { commits++ }})
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40, Duration: 20}})
 
@@ -193,7 +192,7 @@ func TestNew(t *testing.T) {
 	t.Run("reverse time range", func(t *testing.T) {
 		var start, end float64
 
-		w := timeline.New(timeline.Opt{Step: 1, OnRange: func(a, b float64) { start, end = a, b }})
+		w := rasm.Init(&timeline.Timeline{Step: 1, OnRange: func(a, b float64) { start, end = a, b }})
 		w.SetView(0, 100)
 
 		ctx := coretest.Bind(w)
@@ -210,9 +209,7 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("fixed headers and full child width under clipping", func(t *testing.T) {
 		a, b := button.New("A", button.Opt{}), button.New("B", button.Opt{})
-		w := timeline.New(
-			timeline.Opt{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}},
-		)
+		w := rasm.Init(&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}})
 		w.SetEvents([]timeline.Event{{Duration: 1, Child: a}, {Duration: 1, Track: 1, Child: b}})
 
 		ctx := coretest.Bind(w)
@@ -236,7 +233,7 @@ func TestNew(t *testing.T) {
 		require.Same(t, &w.Base, rasm.Hit(w, 5, 50))
 	})
 	t.Run("horizontal scroll repaints without a full frame", func(t *testing.T) {
-		w := timeline.New(timeline.Opt{})
+		w := rasm.Init(&timeline.Timeline{})
 		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, Color: [4]uint8{200, 20, 20, 255}}})
 
 		ctx := coretest.Bind(w)
@@ -258,7 +255,7 @@ func TestNew(t *testing.T) {
 	t.Run("points over intervals and track scrolling", func(t *testing.T) {
 		var picks []int
 
-		w := timeline.New(timeline.Opt{OnSelect: func(i int) { picks = append(picks, i) }})
+		w := rasm.Init(&timeline.Timeline{OnSelect: func(i int) { picks = append(picks, i) }})
 		w.SetView(-5, 5)
 		w.SetEvents([]timeline.Event{{Start: -10, Duration: 12}, {Start: 0}, {Start: 0, Track: 1}})
 
@@ -288,7 +285,7 @@ func TestNew(t *testing.T) {
 	t.Run("snap scrub and pointer anchored zoom", func(t *testing.T) {
 		var seeks []float64
 
-		w := timeline.New(timeline.Opt{Step: 1, OnSeek: func(v float64) { seeks = append(seeks, v) }})
+		w := rasm.Init(&timeline.Timeline{Step: 1, OnSeek: func(v float64) { seeks = append(seeks, v) }})
 		w.SetView(0, 100)
 
 		ctx := coretest.Bind(w)
@@ -327,7 +324,7 @@ func TestNew(t *testing.T) {
 	t.Run("child input and replacement", func(t *testing.T) {
 		clicks := 0
 		b := button.New("clip", button.Opt{OnClick: func() { clicks++ }})
-		w := timeline.New(timeline.Opt{})
+		w := rasm.Init(&timeline.Timeline{})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Child: b}})
 
 		ctx := coretest.Bind(w)
@@ -360,7 +357,7 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("detached child no longer intercepts selection", func(t *testing.T) {
 		b := button.New("clip", button.Opt{})
-		w := timeline.New(timeline.Opt{})
+		w := rasm.Init(&timeline.Timeline{})
 		w.SetEvents([]timeline.Event{{Duration: 1}, {Duration: 1, Child: b}})
 
 		ctx := coretest.Bind(w)

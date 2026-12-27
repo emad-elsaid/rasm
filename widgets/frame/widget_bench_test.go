@@ -12,7 +12,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(text.New("Scene", text.Opt{}))
+		w := rasm.Init(&Frame{Content: []rasm.Widget{text.New("Scene", text.Opt{})}})
 
 		w.SetText("Scene")
 

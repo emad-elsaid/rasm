@@ -23,9 +23,12 @@ import (
 // Markdown arranges selectable paragraphs, table cells and code listings at the available width.
 type Markdown struct {
 	rasm.Base
-	source string
-	opt    Opt
-	rows   []row
+	Source string
+
+	OnLink       func(string) // Receives the destination without opening it.
+	LineNumbers  bool
+	MaxCodeLines int // Zero uses codeview's default height limit.
+	rows         []row
 }
 
 type row struct {
@@ -34,14 +37,14 @@ type row struct {
 	table, header bool
 }
 
-// New parses source without fetching images or opening links.
-func New(source string, o Opt) *Markdown {
-	w := &Markdown{opt: o}
-	rasm.InitBase(w)
-	o.Apply(w)
-	w.SetSource(source)
+// Init binds the markdown at its final address.
+func (w *Markdown) Init() {
+	if w.Widget != nil {
+		return
+	}
 
-	return w
+	rasm.InitBase(w)
+	w.SetSource(w.Source)
 }
 
 // WidgetInfo identifies the document container.
@@ -51,7 +54,7 @@ func (*Markdown) WidgetInfo() rasm.Metadata {
 
 // SetSource replaces the document and releases its previous child widgets.
 func (w *Markdown) SetSource(source string) {
-	if w.source == source {
+	if w.Source == source && w.rows != nil {
 		return
 	}
 
@@ -59,7 +62,7 @@ func (w *Markdown) SetSource(source string) {
 		w.Kids[len(w.Kids)-1].Free()
 	}
 
-	w.source = source
+	w.Source = source
 	w.rows = nil
 
 	data := []byte(source)
@@ -197,21 +200,21 @@ func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 		style.Bold = true
 		style.Scale = 1 + float32(7-b.Level)*0.12
 	case *ast.ThematicBreak:
-		return separator.New(separator.Opt{Line: true})
+		return rasm.Init(&separator.Separator{Line: true})
 	case *ast.FencedCodeBlock, *ast.CodeBlock:
-		o := codeview.Opt{LineNumbers: w.opt.LineNumbers, MaxLines: w.opt.MaxCodeLines}
+		o := &codeview.Codeview{Source: string(n.Lines().Value(data)), LineNumbers: w.LineNumbers, MaxLines: w.MaxCodeLines}
 		if fence, ok := n.(*ast.FencedCodeBlock); ok {
 			o.Language = string(fence.Language(data))
 		}
 
-		return codeview.New(string(n.Lines().Value(data)), o)
+		return rasm.Init(o)
 	case *ast.HTMLBlock:
 		style.Text = string(b.Lines().Value(data))
 		if b.HasClosure() {
 			style.Text += string(b.ClosureLine.Value(data))
 		}
 
-		return richtext.New([]richtext.Run{style}, richtext.Opt{OnLink: w.opt.OnLink})
+		return rasm.Init(&richtext.Richtext{Runs: []richtext.Run{style}, OnLink: w.OnLink})
 	}
 
 	return w.paragraph(n, data, prefix, style)
@@ -239,7 +242,7 @@ func (w *Markdown) paragraph(n ast.Node, data []byte, prefix string, style richt
 
 	runs = inline(runs, n, data, style)
 
-	return richtext.New(runs, richtext.Opt{OnLink: w.opt.OnLink})
+	return rasm.Init(&richtext.Richtext{Runs: runs, OnLink: w.OnLink})
 }
 
 func inline(runs []richtext.Run, parent ast.Node, data []byte, style richtext.Run) []richtext.Run {

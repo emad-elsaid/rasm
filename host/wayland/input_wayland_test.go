@@ -80,7 +80,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 
 	rec := &inputRecorder{}
 	widget := &inputRecorderWidget{rec: rec}
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	n := rasm.InitBase(widget)
 	root.Add(n)
 
@@ -181,7 +181,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 }
 
 func TestHostState_Focus(t *testing.T) {
-	s := coretest.New(column.New(column.Opt{}), 100, 60)
+	s := coretest.New(rasm.Init(&column.Column{}), 100, 60)
 	defer s.Close()
 
 	h := &hostState{}
@@ -264,8 +264,8 @@ func TestHostState_KeyboardKey(t *testing.T) {
 
 func TestHostState_ContactsCancel(t *testing.T) {
 	h := &hostState{}
-	a := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true}
-	b := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true}
+	a := &Window{ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true}
+	b := &Window{ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true}
 
 	h.contacts = []Contact{{win: a, id: 1}, {win: b, id: 2}}
 	h.contactsCancel(a)

@@ -62,15 +62,15 @@ Use the viewport widget to keep the scene across UI redraws. The app
 supplies `render` using the active backend's native bindings.
 
 ```go
-view := viewport.New(viewport.Opt{
-    Render: render,
-    Fallback: func(rd *rasm.Renderer, r image.Rectangle, err error) {
-        rd.Fill(
-            float32(r.Min.X), float32(r.Min.Y),
-            float32(r.Dx()), float32(r.Dy()),
-            [4]uint8{40, 40, 40, 255},
-        )
-    },
+view := rasm.Init(&viewport.Viewport{
+	Render: render,
+	Fallback: func(rd *rasm.Renderer, r image.Rectangle, err error) {
+		rd.Fill(
+			float32(r.Min.X), float32(r.Min.Y),
+			float32(r.Dx()), float32(r.Dy()),
+			[4]uint8{40, 40, 40, 255},
+		)
+	},
 })
 ```
 

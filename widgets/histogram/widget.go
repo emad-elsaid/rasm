@@ -11,26 +11,25 @@ import (
 
 // Histogram displays one to three channels of sampled bins.
 type Histogram struct {
+	Bins     []float64
+	Channels int
 	rasm.Base
 
 	data histData
 }
 
-// New displays normalized bins as luma or interleaved RGB triples.
-func New(bins []float64, o Opt) *Histogram {
-	n := &Histogram{}
-	rasm.InitBase(n)
-
-	n.HeightUnits = 5
-	o.Apply(n)
-
-	if o.Height != nil {
-		n.SetHeight(float32(*o.Height))
+// Init binds the histogram at its final address.
+func (w *Histogram) Init() {
+	if w.Widget != nil {
+		return
 	}
 
-	SetHistogramBins(n, bins, o.Channels)
-
-	return n
+	rasm.InitBase(w)
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 5
+	}
+	SetHistogramBins(w, w.Bins, w.Channels)
+	w.Bins = nil
 }
 
 // WidgetInfo exposes the plot as a noninteractive image.

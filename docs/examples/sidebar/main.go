@@ -19,26 +19,47 @@ func main() {
 	}
 
 	// #region sidebar
-	root := sidebar.New(sidebar.Opt{}, []rasm.Widget{
-		panel.New("Transform", panel.Opt{Category: "Item"},
-			text.New("Location: 0, 0, 0",
-				text.Opt{})),
-		panel.New("Display", panel.Opt{Category: "View"},
-			text.New("Show overlays", text.Opt{})),
-	}...)
+	root := rasm.Init(&sidebar.Sidebar{
+		Content: []rasm.Widget{
+			rasm.Init(&panel.Panel{
+				Title:    "Transform",
+				Category: "Item",
+				Content: []rasm.Widget{
+					text.New("Location: 0, 0, 0",
+						text.Opt{}),
+				},
+			}),
+			rasm.Init(&panel.Panel{
+				Title:    "Display",
+				Category: "View",
+				Content:  []rasm.Widget{text.New("Show overlays", text.Opt{})},
+			}),
+		},
+	})
 	// #endregion sidebar
 	example.Show("sidebar", 400, 240, root)
 }
 
 func alternate() {
 	// #region sidebar-alternate
-	root := sidebar.New(sidebar.Opt{Current: 1}, []rasm.Widget{
-		panel.New("Transform", panel.Opt{Category: "Item"},
-			text.New("Location: 0, 0, 0",
-				text.Opt{})),
-		panel.New("Display", panel.Opt{Category: "View"},
-			text.New("Show overlays", text.Opt{})),
-	}...)
+	root := rasm.Init(&sidebar.Sidebar{
+		Current: 1,
+		Content: []rasm.Widget{
+			rasm.Init(&panel.Panel{
+				Title:    "Transform",
+				Category: "Item",
+				Content: []rasm.Widget{
+					text.New("Location: 0, 0, 0",
+						text.Opt{}),
+				},
+			}),
+			rasm.Init(&panel.Panel{
+				Title:    "Display",
+				Category: "View",
+				Content:  []rasm.Widget{text.New("Show overlays", text.Opt{})},
+			}),
+		},
+	})
 	// #endregion sidebar-alternate
 	example.Show("sidebar", 400, 240, root)
 }

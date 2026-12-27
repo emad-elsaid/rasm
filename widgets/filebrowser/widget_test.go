@@ -20,7 +20,7 @@ import (
 )
 
 func TestFilebrowser_Arrange(t *testing.T) {
-	fb := New(t.TempDir(), Opt{})
+	fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 	defer fb.Free()
 
 	rd := rasm.NewRenderer()
@@ -41,7 +41,7 @@ func TestFilebrowser_Arrange(t *testing.T) {
 	require.InDelta(t, f.BHidden.LayoutRect.Xmin-fbSpace*u, f.SearchF.LayoutRect.Xmax, 0.001)
 }
 
-func TestNew(t *testing.T) {
+func TestFilebrowser_Init(t *testing.T) {
 	t.Run("Initial directory precedence", func(t *testing.T) {
 		cwd, home, target := t.TempDir(), t.TempDir(), t.TempDir()
 		t.Chdir(cwd)
@@ -60,10 +60,11 @@ func TestNew(t *testing.T) {
 			{"invalid paths", "missing", "missing/a.png", cwd},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				w := New(tc.dir, Opt{
-					File:     tc.file,
-					Filters:  []string{"Images\t*.png"},
-					OnChange: func(string) { t.Fatal("change during construction") },
+				w := rasm.Init(&Filebrowser{
+					Directory: tc.dir,
+					Filename:  tc.file,
+					Filters:   []string{"Images\t*.png"},
+					OnChange:  func(string) { t.Fatal("change during construction") },
 				})
 				defer w.Free()
 
@@ -84,7 +85,7 @@ func TestNew(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600))
 		}
 
-		fb := New(dir, Opt{})
+		fb := rasm.Init(&Filebrowser{Directory: dir})
 
 		s := coretest.New(fb, 800, 480)
 		defer s.Close()
@@ -109,7 +110,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "a"), nil, 0o600))
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "b"), nil, 0o600))
 
-		fb := New(dir, Opt{})
+		fb := rasm.Init(&Filebrowser{Directory: dir})
 
 		s := coretest.New(fb, 800, 480)
 		defer s.Close()
@@ -127,7 +128,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("Free detaches the dialog from retained directory state", func(t *testing.T) {
-		fb := New(t.TempDir(), Opt{})
+		fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 		state := fb.List().Browser()
 		menus := dialogMenus(fb)
 		fb.Free()
@@ -149,7 +150,7 @@ func TestNew(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "a"), nil, 0o600))
 
-		fb := New(dir, Opt{Multiple: true})
+		fb := rasm.Init(&Filebrowser{Directory: dir, MultiSelect: true})
 		s := coretest.New(fb, 1000, 720)
 
 		defer s.Close()
@@ -180,7 +181,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("Submission refreshes recent places", func(t *testing.T) {
 		dir := t.TempDir()
-		fb := New(dir, Opt{Mode: FBModeDirectory})
+		fb := rasm.Init(&Filebrowser{Directory: dir, InitialMode: FBModeDirectory})
 		fb.SetBookmarksFile(filepath.Join(dir, "bookmarks"))
 
 		s := coretest.New(fb, 1000, 720)
@@ -213,7 +214,7 @@ func TestNew(t *testing.T) {
 		path := filepath.Join(dir, "bookmarks")
 		require.NoError(t, os.WriteFile(path, []byte("[Bookmarks]\n"+target+"\n"), 0o600))
 
-		fb := New(dir, Opt{})
+		fb := rasm.Init(&Filebrowser{Directory: dir})
 		s := coretest.New(fb, 1000, 720)
 
 		defer s.Close()
@@ -266,7 +267,7 @@ func TestNew(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "example.txt"), nil, 0o600))
 
-		fb := New(dir, Opt{})
+		fb := rasm.Init(&Filebrowser{Directory: dir})
 		ctx := coretest.Bind(fb)
 		t.Cleanup(ctx.Free)
 
@@ -292,20 +293,21 @@ func TestNew(t *testing.T) {
 
 	t.Run("FileBrowserMappingAndCallbacks", func(t *testing.T) {
 		dir := t.TempDir()
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		changedDir := ""
 
 		var submitted []string
 
 		submittedSet := false
-		fb := New(dir, Opt{
-			Mode:     FBModeSave,
-			File:     "out.png",
-			Multiple: true,
-			Filters:  []string{"Images\t*.png *.jpg"},
-			OnChange: func(d string) { changedDir = d },
-			OnSubmit: func(paths []string) { submitted, submittedSet = paths, true },
+		fb := rasm.Init(&Filebrowser{
+			Directory:   dir,
+			InitialMode: FBModeSave,
+			Filename:    "out.png",
+			MultiSelect: true,
+			Filters:     []string{"Images\t*.png *.jpg"},
+			OnChange:    func(d string) { changedDir = d },
+			OnSubmit:    func(paths []string) { submitted, submittedSet = paths, true },
 		})
 		root.Add(fb)
 
@@ -340,7 +342,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("FilebrowserSharesStateWithOwnedWidgets", func(t *testing.T) {
-		w := New("", Opt{})
+		w := rasm.Init(&Filebrowser{})
 		f := w.state
 		require.NotNil(t, f)
 		require.Same(t, w, f.Self)
@@ -440,7 +442,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o600))
 
-	n := New("", Opt{})
+	n := rasm.Init(&Filebrowser{})
 	f := n.state
 
 	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")

@@ -20,7 +20,7 @@ your app
         host window
 ```
 
-The [to-do app](/guide/first-app) uses `(*app.App).NewWindow`, `row.New`, and constructors
+The [to-do app](/guide/first-app) uses `(*app.App).NewWindow`, `row.Row`, and constructors
 from `widgets/button`. Those helpers create nodes and a context for you.
 
 ## Choose a package {#which-package-should-i-use}
@@ -29,7 +29,7 @@ from `widgets/button`. Those helpers create nodes and a context for you.
 |---|---|
 | Build an app window | `app` |
 | Add buttons, fields, labels, views, or editors | `widgets/button`, `widgets/list`, `widgets/colorramp`, and other `widgets/*` packages |
-| Arrange children | `column.New`, `row.New`, `panel.New`, and related containers |
+| Arrange children | `column.Column`, `row.Row`, `panel.Panel`, and related containers |
 | Control input, layout, context, or host behavior directly | `rasm` |
 | Draw pixels or implement a renderer | `gpu` |
 | Work with rectangles and colors | `rasm` |

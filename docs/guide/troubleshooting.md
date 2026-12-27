@@ -30,7 +30,7 @@ Use `host.Supported()` for a quick pre-check.
 
 - Rendering alone doesn't deliver input. Run the window loop or
   [simulate a click](/guide/testing#click-a-widget) in a headless test.
-- Check `Opt.Disabled` / `Opt.Hidden`.
+- Check `Disabled` and `Hidden`.
 - Check the coordinates are inside the node's rect after layout.
 - A popup or another node might cover the widget. Use `ctx.HitAt(x, y)` to
   see what's under the pointer.

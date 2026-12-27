@@ -15,11 +15,11 @@ import (
 
 func TestAreaheader_Measure(t *testing.T) {
 	testRD := rasm.NewRenderer()
-	h := New(rasm.Opt{})
+	h := rasm.Init(&Areaheader{})
 	b1 := button.New("View", button.Opt{})
 	b2 := button.New("Options", button.Opt{})
 
-	sp := separator.New(separator.Opt{}).BaseWidget()
+	sp := rasm.Init(&separator.Separator{}).BaseWidget()
 
 	h.Add(b1)
 	h.Add(sp)
@@ -49,13 +49,8 @@ func TestAreaheader_Measure(t *testing.T) {
 }
 
 func TestIsHeaderSpacer(t *testing.T) {
-	sp := separator.New(separator.Opt{})
-	hdr := New(
-		rasm.Opt{},
-		text.New("a", text.Opt{}),
-		sp,
-		button.New("b", button.Opt{}),
-	)
+	sp := rasm.Init(&separator.Separator{})
+	hdr := rasm.Init(&Areaheader{Content: []rasm.Widget{text.New("a", text.Opt{}), sp, button.New("b", button.Opt{})}})
 	require.Equal(t, "areaheader", hdr.Type())
 	require.False(t, isHeaderSpacer(hdr.Kids[0]))
 	require.True(t, isHeaderSpacer(hdr.Kids[1]))

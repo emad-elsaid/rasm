@@ -24,14 +24,15 @@ func labelNode(s string) *rasm.Base {
 func TestStrip_Select(t *testing.T) {
 	var calls []string
 
-	n := New([]Tab{{Title: "One"}, {Title: "Two"}}, Opt{
+	n := rasm.Init(&Tabs{
+		Tabs: []Tab{{Title: "One"}, {Title: "Two"}},
 		OnChange: func(i int) {
 			require.Equal(t, 1, i)
 
 			calls = append(calls, "change")
 		},
 	})
-	root := column.New(column.Opt{}, n)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 	s := coretest.New(root, 320, 160)
 
 	defer s.Close()
@@ -72,7 +73,7 @@ func TestTabs_SetScrollX(t *testing.T) {
 
 func TestTabs_Arrange(t *testing.T) {
 	t.Run("add page after first frame", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -95,10 +96,12 @@ func TestTabs_Arrange(t *testing.T) {
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := labelNode("animated")
-		tabs := New([]Tab{
-			{Title: "Still", Page: labelNode("static")},
-			{Title: "Loop", Page: column.New(column.Opt{}, child)},
-		}, Opt{})
+		tabs := rasm.Init(&Tabs{
+			Tabs: []Tab{
+				{Title: "Still", Page: labelNode("static")},
+				{Title: "Loop", Page: rasm.Init(&column.Column{Content: []rasm.Widget{child}})},
+			},
+		})
 		s := coretest.New(tabs, 320, 120)
 
 		defer s.Close()
@@ -141,7 +144,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 	t.Run("TabsSelectAndPages", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		tabs := New(nil, Opt{})
+		tabs := rasm.Init(&Tabs{})
 		require.NotNil(t, tabs)
 
 		tabs.Items = []string{"One", "Two"}
@@ -223,7 +226,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 func TestTabs_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	tabs := New(nil, Opt{})
+	tabs := rasm.Init(&Tabs{})
 
 	tabs.Items = []string{"A", "BB"}
 
@@ -245,7 +248,7 @@ func TestTabs_Measure(t *testing.T) {
 }
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -286,12 +289,12 @@ func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 func TestTabH(t *testing.T) {
 	rd := rasm.NewRenderer()
 	ctx, root := a11yRig()
-	tabs := New(nil, Opt{})
+	tabs := rasm.Init(&Tabs{})
 
 	tabs.Items = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
 
-	page1, page2 := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
+	page1, page2 := rasm.Init(&column.Column{}).BaseWidget(), rasm.Init(&column.Column{}).BaseWidget()
 
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)
@@ -337,7 +340,7 @@ func TestTabH(t *testing.T) {
 var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
 
 func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
-	t := New(nil, Opt{})
+	t := rasm.Init(&Tabs{})
 
 	t.Items = append([]string(nil), tabLabels...)
 	for range tabLabels {
@@ -439,20 +442,22 @@ func TestTabGeom(t *testing.T) {
 
 func TestTabs_Press(t *testing.T) {
 	t.Run("SelectSecondPage", func(t *testing.T) {
-		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 		pageA.Add(text.New("A", text.Opt{}))
 		pageB.Add(text.New("B", text.Opt{}))
 
 		changed := -1
-		tabsWidget := New([]Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
-			Opt{Current: 0, OnChange: func(i int) { changed = i }})
+		tabsWidget := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+			OnChange: func(i int) { changed = i },
+		})
 
 		require.Equal(t, "tabs", tabsWidget.Type())
 		require.Equal(t, []string{"One", "Two"}, tabsWidget.Titles())
 		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
 		require.Equal(t, 0, tabsWidget.Current)
 
-		root := column.New(column.Opt{}, tabsWidget)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{tabsWidget}})
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()
@@ -555,7 +560,7 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 func TestTabs_Draw(t *testing.T) {
 	t.Run("selection glides across the intermediate tab", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		n := New([]Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}})
 		s := coretest.New(n, 400, 100)
 
 		defer s.Close()
@@ -638,12 +643,14 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
-func TestNew(t *testing.T) {
+func TestTabs_Init(t *testing.T) {
 	t.Run("TabsAccessors", func(t *testing.T) {
 		current := -1
-		a, b := column.New(column.Opt{}), column.New(column.Opt{})
-		tabs := New([]Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
-			Opt{Current: 0, OnChange: func(i int) { current = i }})
+		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+		tabs := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
+			OnChange: func(i int) { current = i },
+		})
 		require.Equal(t, 0, tabs.Current)
 		require.Equal(t, []string{"One", "Two"}, tabs.Titles())
 

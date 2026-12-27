@@ -34,14 +34,14 @@ func TestPanel_Measure(t *testing.T) {
 	t.Run("header gaps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := labelNode("A"), labelNode("B")
-		p := New("", Opt{Header: []rasm.Widget{a, b}})
+		p := rasm.Init(&Panel{Header: []rasm.Widget{a, b}})
 		width, height := rasm.Natural(p, rd)
 		rasm.Arrange(p, 0, 0, width, height, rd)
 		require.InDelta(t, b.LayoutRect.Xmax+2*rd.LayoutUnit(), width, 0.001)
 	})
 
 	rd := rasm.NewRenderer()
-	p := New("", Opt{})
+	p := rasm.Init(&Panel{})
 	require.NotNil(t, p)
 
 	body := p.Body
@@ -73,10 +73,10 @@ func TestPanel_Measure(t *testing.T) {
 
 func TestPanel_Toggle(t *testing.T) {
 	rd := rasm.NewRenderer()
-	p := New("P", Opt{})
+	p := rasm.Init(&Panel{Title: "P"})
 	p.Body.Add(labelNode("content"))
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	root.Add(p)
 
 	ctx := rasm.NewContext(root)
@@ -101,8 +101,8 @@ func TestPanel_Toggle(t *testing.T) {
 
 func TestPanel_Draw(t *testing.T) {
 	t.Run("header click keeps the turning chevron hollow", func(t *testing.T) {
-		p := New("Details", Opt{}, labelNode("Body"))
-		s := coretest.New(column.New(column.Opt{}, p), 240, 160)
+		p := rasm.Init(&Panel{Title: "Details", Content: []rasm.Widget{labelNode("Body")}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{p}}), 240, 160)
 
 		defer s.Close()
 
@@ -140,10 +140,10 @@ func TestPanel_Draw(t *testing.T) {
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 120)
-		p := New("Panel", Opt{})
+		p := rasm.Init(&Panel{Title: "Panel"})
 		p.Body.Add(labelNode("body content"))
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 		root.Add(p)
 
 		ctx := rasm.NewContext(root)
@@ -168,14 +168,14 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
 			body := text.New(s+" body", text.Opt{})
 
 			body.Inset = 1
 			body.SetGeometry(rasm.Geom{Reqh: float32(rasm.Unit())})
-			root.Add(New(s, Opt{}, body))
+			root.Add(rasm.Init(&Panel{Title: s, Content: []rasm.Widget{body}}))
 		}
 
 		ctx := rasm.NewContext(root)
@@ -206,10 +206,13 @@ func TestPanel_Draw(t *testing.T) {
 func TestPanel_Drag(t *testing.T) {
 	t.Run("PanelReorder", func(t *testing.T) {
 		movedFrom, movedTo := -1, -1
-		p1 := New("One", Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
-			text.New("a", text.Opt{}))
-		p2 := New("Two", Opt{}, text.New("b", text.Opt{}))
-		orderRoot := column.New(column.Opt{}, p1, p2)
+		p1 := rasm.Init(&Panel{
+			Title:   "One",
+			OnMove:  func(f, to int) { movedFrom, movedTo = f, to },
+			Content: []rasm.Widget{text.New("a", text.Opt{})},
+		})
+		p2 := rasm.Init(&Panel{Title: "Two", Content: []rasm.Widget{text.New("b", text.Opt{})}})
+		orderRoot := rasm.Init(&column.Column{Content: []rasm.Widget{p1, p2}})
 		s := coretest.New(orderRoot, 300, 300)
 
 		defer s.Close()
@@ -226,15 +229,18 @@ func TestPanel_Drag(t *testing.T) {
 		require.Same(t, p1, orderRoot.Child(1))
 	})
 	t.Run("frame heading is excluded but content counts", func(t *testing.T) {
-		root := frame.New()
+		root := rasm.Init(&frame.Frame{})
 		root.SetText("Settings")
 
 		var move [2]int
 
-		a := New("A", Opt{OnMove: func(from, to int) {
-			move = [2]int{from, to}
-		}})
-		b := New("B", Opt{})
+		a := rasm.Init(&Panel{
+			Title: "A",
+			OnMove: func(from, to int) {
+				move = [2]int{from, to}
+			},
+		})
+		b := rasm.Init(&Panel{Title: "B"})
 
 		for _, child := range []rasm.Widget{text.New("Details", text.Opt{}), a, b} {
 			root.Add(child)
@@ -266,11 +272,18 @@ func TestPanel_Drag(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var moves [][2]int
 
-			a := New("A", Opt{OnMove: func(from, to int) {
-				moves = append(moves, [2]int{from, to})
-			}})
-			b := New("B", Opt{})
-			root := flex.New(flex.Opt{Direction: tc.direction, Items: []flex.Item{{Order: tc.order}}}, a, b)
+			a := rasm.Init(&Panel{
+				Title: "A",
+				OnMove: func(from, to int) {
+					moves = append(moves, [2]int{from, to})
+				},
+			})
+			b := rasm.Init(&Panel{Title: "B"})
+			root := rasm.Init(&flex.Flex{
+				Direction: tc.direction,
+				Items:     []flex.Item{{Order: tc.order}},
+				Content:   []rasm.Widget{a, b},
+			})
 			s := coretest.New(root, 300, 400)
 
 			defer s.Close()
@@ -301,12 +314,12 @@ func TestPanel_Drag(t *testing.T) {
 	}
 
 	t.Run("drag behind the fixed header", func(t *testing.T) {
-		p := New("Transform", Opt{}, number.New("Location", 0, number.Opt{}))
-		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+		p := rasm.Init(&Panel{Title: "Transform", Content: []rasm.Widget{rasm.Init(&number.Number{Label: "Location"})}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{p}}), 260, 240)
 
 		defer s.Close()
 
-		header := number.New("Header", 0, number.Opt{})
+		header := rasm.Init(&number.Number{Label: "Header"})
 		s.Ctx.SetHeader(header)
 		s.Frame()
 
@@ -317,9 +330,9 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("hover follows the floating header across the old field", func(t *testing.T) {
-		field := number.New("Location", 0, number.Opt{})
-		p := New("Transform", Opt{}, field)
-		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+		field := rasm.Init(&number.Number{Label: "Location"})
+		p := rasm.Init(&Panel{Title: "Transform", Content: []rasm.Widget{field}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{p}}), 260, 240)
 
 		defer s.Close()
 
@@ -341,8 +354,8 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragReorders", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		a, b := New("A", Opt{}), New("B", Opt{})
+		root := rasm.Init(&column.Column{}).BaseWidget()
+		a, b := rasm.Init(&Panel{Title: "A"}), rasm.Init(&Panel{Title: "B"})
 		root.Add(a)
 		root.Add(b)
 
@@ -374,8 +387,8 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
-		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
-		a := New("A", Opt{})
+		outer, inner := rasm.Init(&column.Column{}).BaseWidget(), rasm.Init(&column.Column{}).BaseWidget()
+		a := rasm.Init(&Panel{Title: "A"})
 		a.Body.Add(labelNode("content"))
 		inner.Add(a)
 		outer.Add(inner)
@@ -459,7 +472,7 @@ func TestPanel_Drag(t *testing.T) {
 func TestPanelHeaderH(t *testing.T) {
 	t.Run("PanelIconCentersStayInTheHeader", func(t *testing.T) {
 		// a panel far down the column must not draw its icons in the panel above
-		p := New("", Opt{})
+		p := rasm.Init(&Panel{})
 
 		p.Y = 260
 
@@ -469,9 +482,9 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		parent := New("Parent", Opt{})
-		sub := New("Sub", Opt{})
+		root := rasm.Init(&column.Column{}).BaseWidget()
+		parent := rasm.Init(&Panel{Title: "Parent"})
+		sub := rasm.Init(&Panel{Title: "Sub"})
 		sub.Body.Add(labelNode("sub body"))
 		parent.Body.Add(sub)
 		root.Add(parent)
@@ -517,7 +530,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -543,7 +556,7 @@ func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
 
 func TestPanel_A11yDo(t *testing.T) {
 	ctx, root := a11yRig()
-	p := New("", Opt{})
+	p := rasm.Init(&Panel{})
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")
@@ -581,7 +594,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
 
 	root := newParent(parent)
-	a, b := New("A", Opt{}), New("B", Opt{})
+	a, b := rasm.Init(&Panel{Title: "A"}), rasm.Init(&Panel{Title: "B"})
 	a.Body.Add(labelNode("A body content"))
 
 	for range 5 {
@@ -837,9 +850,9 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
-		outer := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
-		a, b := New("A", Opt{}), New("B", Opt{})
+		outer := rasm.Init(&column.Column{}).BaseWidget()
+		inner := rasm.Init(&column.Column{}).BaseWidget()
+		a, b := rasm.Init(&Panel{Title: "A"}), rasm.Init(&Panel{Title: "B"})
 		a.Body.Add(labelNode("A body content"))
 
 		for range 5 {
@@ -888,12 +901,12 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
-		parentFrame := frame.New()
-		top := column.New(column.Opt{}).BaseWidget()
-		cover := frame.New().BaseWidget()
+		parentFrame := rasm.Init(&frame.Frame{})
+		top := rasm.Init(&column.Column{}).BaseWidget()
+		cover := rasm.Init(&frame.Frame{}).BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
 
-		a := New("A", Opt{})
+		a := rasm.Init(&Panel{Title: "A"})
 		a.Body.Add(labelNode("A body content"))
 		top.Add(a)
 		parentFrame.Add(top)
@@ -1113,9 +1126,9 @@ func TestPanelDragDamage(t *testing.T) {
 	})
 
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
-		a, b := New("A", Opt{}), New("B", Opt{})
+		root := rasm.Init(&column.Column{}).BaseWidget()
+		inner := rasm.Init(&column.Column{}).BaseWidget()
+		a, b := rasm.Init(&Panel{Title: "A"}), rasm.Init(&Panel{Title: "B"})
 		a.Body.Add(labelNode("A body content"))
 
 		for range 5 {
@@ -1278,22 +1291,27 @@ func TestPanel_Cancel(t *testing.T) {
 func newParent(name string) *rasm.Base {
 	switch name {
 	case "row":
-		return row.New(row.Opt{}).BaseWidget()
+		return rasm.Init(&row.Row{}).BaseWidget()
 	case "split":
 		return split.New(nil, nil, split.Opt{}).BaseWidget()
 	case "column":
-		return column.New(column.Opt{}).BaseWidget()
+		return rasm.Init(&column.Column{}).BaseWidget()
 	}
 
 	panic("newParent: unknown " + name)
 }
 
-func TestNew(t *testing.T) {
-	empty := New("Closed", Opt{Collapsed: true, Pinned: true, Category: "Cat"})
+func TestPanel_Init(t *testing.T) {
+	empty := rasm.Init(&Panel{Title: "Closed", Collapsed: true, Pinned: true, Category: "Cat"})
 	require.Equal(t, "Cat", empty.Category)
 	require.Empty(t, empty.Body.Kids)
 
-	p := New("Title", Opt{Collapsed: true, Pinned: true}, text.New("body", text.Opt{}))
+	p := rasm.Init(&Panel{
+		Title:     "Title",
+		Collapsed: true,
+		Pinned:    true,
+		Content:   []rasm.Widget{text.New("body", text.Opt{})},
+	})
 	require.Equal(t, "Title", p.DisplayText())
 	require.True(t, p.Collapsed)
 	require.True(t, p.Pinned)
@@ -1331,11 +1349,12 @@ func TestPanel_Press(t *testing.T) {
 	t.Run("PanelToggle", func(t *testing.T) {
 		opened := true
 		hdr := button.New("H", button.Opt{})
-		p := New(
-			"First",
-			Opt{Header: []rasm.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
-			text.New("inside", text.Opt{}),
-		)
+		p := rasm.Init(&Panel{
+			Title:    "First",
+			Header:   []rasm.Widget{hdr},
+			OnToggle: func(open bool) { opened = open },
+			Content:  []rasm.Widget{text.New("inside", text.Opt{})},
+		})
 		require.Equal(t, "panel", p.Type())
 		require.Equal(t, "First", p.DisplayText())
 
@@ -1347,7 +1366,7 @@ func TestPanel_Press(t *testing.T) {
 		require.Same(t, body, p.Child(0))
 		require.Same(t, hdr, p.Child(1))
 
-		root := column.New(column.Opt{}, p)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{p}})
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()

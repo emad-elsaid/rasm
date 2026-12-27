@@ -9,7 +9,7 @@ and heap use tens of megabytes and stay in memory until you reload the page.
 
 ## 1. A label
 
-Use `text.New` to display a greeting. Set `Bold` to emphasize it.
+Use `text.Text` to display a greeting. Set `Bold` to emphasize it.
 
 ::: example tour-label
 :::

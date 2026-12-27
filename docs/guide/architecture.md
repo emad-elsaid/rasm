@@ -55,13 +55,13 @@ images := rasm.NewImageCache()
 defer images.Exit()
 opts := app.Opts{Images: images}
 a := app.New()
-root := column.New(column.Opt{})
+root := rasm.Init(&column.Column{})
 window := a.NewWindowWith("Editor", [2]int{800, 600}, opts, root)
 defer a.Close()
 themes := theme.NewRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
 if err := themes.LoadJSON(data); err != nil {
-    return err
+	return err
 }
 window.Ctx.ApplyTheme(themes, "Studio")
 ```
@@ -84,12 +84,12 @@ To add the same tools to your own `*app.Window`, import
 ```go
 tools := inspector.New(window.Ctx)
 show := func() {
-    if err := tools.Show(); err != nil {
-        log.Print(err)
-    }
+	if err := tools.Show(); err != nil {
+		log.Print(err)
+	}
 }
 window.Bind("f12", show)
-root.Add(button.New("Inspect", button.Opt{OnClick: show}))
+root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: show}))
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -153,7 +153,7 @@ Trace callbacks are synchronous and must not mutate the observed tree.
 
 ## Widget composition
 
-Constructors return concrete pointers. Containers, `rasm.On`, and `rasm.NewContext`
+Widgets live at stable addresses. Containers, `rasm.On`, and `rasm.NewContext`
 accept `rasm.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
@@ -168,14 +168,14 @@ children can move between containers. Use these operations rather than writing
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods.
-In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
+In a custom widget's `Init()`, call `rasm.InitBase(w)`. If you embed components,
 pass their addresses after `w` to bind them to the widget for layout and redraw.
 
 Controls such as buttons use a `text.Text` child for the caption.
 Call `DisplayText()` on the control to read its caption and `SetText` to change it.
 
 ```go
-area := textarea.New("Draft", textarea.Opt{Rows: 8})
+area := rasm.Init(&textarea.Textarea{Text: "Draft", Rows: 8})
 area.SetRows(12)
 area.SetTextValue("Revised draft")
 ```
@@ -200,7 +200,7 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-To add selection handles to a custom editor, return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+To add selection handles to a custom editor, return `selectionhandles.SelectionHandles` from `TouchOverlay() rasm.Widget`.
 Implement `rasm.IMEProvider`, `rasm.Dragger`, `rasm.DoublePresser`, `SelectingText() bool`, `ReverseSelection()`, and `CollapseSelection()`.
 Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
@@ -225,16 +225,18 @@ the motion's `Cleanup` callback. See [Animations](/guide/theming#animations).
 
 ### Calling the API
 
-Each widget has one constructor, `New`. Pass required inputs first, then
-one `Opt` value, then children. Use `Opt{}` for defaults. Widgets without
-configuration omit `Opt`. A split takes two named panes before its options.
+Set the fields on the widget itself. `rasm.Init` calls `Init()` and returns
+the same pointer. A container initializes fresh children before it mounts them.
 
 ```go
-column.New(column.Opt{Padding: 12},
-    text.New("Name", text.Opt{Bold: true}),
-    textfield.New("", "Cube", textfield.Opt{}),
-    button.New("Save", button.Opt{OnClick: save}),
-)
+rasm.Init(&column.Column{
+	Padding: 12,
+	Content: []rasm.Widget{
+		&text.Text{Text: "Name", Bold: true},
+		&textfield.TextField{Text: "Cube"},
+		&button.Button{Caption: text.Text{Text: "Save"}, OnClick: save},
+	},
+})
 ```
 
 ## Widget plugins
@@ -298,14 +300,12 @@ or widget flags such as `ClsCollapsible`.
 For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
 popup. Methods define how each instance responds.
 
-### Typed constructors
+### Owner binding
 
-Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
-`rasm.InitBase(w, components...)` binds the concrete owner and attaches the supplied components only on the first call.
-Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
-APIs such as `Add`,
-`NewContext` and `SetHeader` accept constructed widgets without initializing
-them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
+Call `Init()` at the widget's final address.
+`rasm.InitBase(w, components...)` initializes the embedded base and binds
+the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
+Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 
@@ -402,14 +402,14 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
    the needed methods such as `Measure` and `Draw` on pointer receivers.
 2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Define `X` and `New` in `widget.go`. In `New`, call `rasm.InitBase(w, components...)` once and return `*X`.
-4. Put `Opt` in `opt.go` when the widget has options.
+3. Define `X` and its `Init()` method in `widget.go`. Call `rasm.InitBase(w, components...)` once.
+4. Declare properties on `X`. Use `ChildCount()` and `Child(i)` to expose fixed children.
 5. Keep `rasm` free of the import.
 6. Add headless tests in `widget_test.go` and `BenchmarkWidget` in `widget_bench_test.go`.
    Run `go test . -run TestBase_BaseWidget`.
 
 `widgets/badge` is a worked example: it imports `rasm` and
-defines the `badge` widget and its constructor. See
+defines the `badge` widget and its `Init()` method. See
 [Widget Plugins](/guide/plugins).
 
 ## Adding a host

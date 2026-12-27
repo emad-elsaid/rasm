@@ -100,7 +100,7 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		win, err := NewWindow("layer test", ctx, 120, 40)
 		require.NoError(t, err)
 

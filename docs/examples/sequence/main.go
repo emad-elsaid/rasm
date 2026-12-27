@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -36,13 +37,13 @@ func main() {
 func showSequence(data []byte) {
 	// #region sequence
 	paused := func(offset time.Duration) *video.Video {
-		view := video.New(bytes.NewReader(data), video.Opt{Autoplay: new(false)})
+		view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: !false})
 		view.Video().Seek(offset)
 
 		return view
 	}
 	clip := func(name string, offset time.Duration) *row.Row {
-		return row.New(row.Opt{}, paused(offset), text.New(name, text.Opt{Bold: true}))
+		return rasm.Init(&row.Row{Content: []rasm.Widget{paused(offset), text.New(name, text.Opt{Bold: true})}})
 	}
 	preview := paused(0)
 	status := text.New("Scrub the ruler to preview", text.Opt{})
@@ -53,11 +54,14 @@ func showSequence(data []byte) {
 		seek  func(float64)
 	)
 
-	audio := waveform.New(soundtrack(), waveform.Opt{OnSeek: func(f float64) {
-		at := clips[2].Start + f*clips[2].Duration
-		track.SetCursor(at)
-		seek(at)
-	}})
+	audio := rasm.Init(&waveform.Waveform{
+		Samples: soundtrack(),
+		OnSeek: func(f float64) {
+			at := clips[2].Start + f*clips[2].Duration
+			track.SetCursor(at)
+			seek(at)
+		},
+	})
 
 	clips = []timeline.Event{
 		{Duration: 2, Child: clip("Take A", 0)},
@@ -79,11 +83,14 @@ func showSequence(data []byte) {
 
 		status.SetText(fmt.Sprintf("%.2f s    ·    Gap", at))
 	}
-	track = timeline.New(timeline.Opt{
-		Rows: 2, Editable: true, NoOverlap: true, Step: 1.0 / 24,
-		Tracks: []timeline.Track{{Label: "Video", Height: 3}, {Label: "Audio", Height: 2}},
-		Format: func(t float64) string { return fmt.Sprintf("%.1f s", t) },
-		OnSeek: seek,
+	track = rasm.Init(&timeline.Timeline{
+		Rows:      2,
+		Editable:  true,
+		NoOverlap: true,
+		Step:      1.0 / 24,
+		Tracks:    []timeline.Track{{Label: "Video", Height: 3}, {Label: "Audio", Height: 2}},
+		Format:    func(t float64) string { return fmt.Sprintf("%.1f s", t) },
+		OnSeek:    seek,
 		OnEdit: func(updated []timeline.Event) {
 			clips = updated
 

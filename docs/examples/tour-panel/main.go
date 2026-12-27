@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -17,16 +18,24 @@ import (
 
 func main() {
 	// #region tour-panel
-	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, text.New("Name", text.Opt{}),
-		textfield.New("", "Cube", textfield.Opt{}),
-	),
-		row.New(row.Opt{}, button.New("OK", button.Opt{OnClick: func() {}}),
-			button.New("Cancel", button.Opt{OnClick: func() {}}),
-		),
-	)
-	object := panel.New("Object", panel.Opt{}, form,
-		progress.New(0.6, progress.Opt{Text: "60%"}),
-	)
+	form := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items:   []flex.Item{{}},
+				Content: []rasm.Widget{text.New("Name", text.Opt{}), rasm.Init(&textfield.TextField{Text: "Cube"})},
+			}),
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					button.New("OK", button.Opt{OnClick: func() {}}),
+					button.New("Cancel", button.Opt{OnClick: func() {}}),
+				},
+			}),
+		},
+	})
+	object := rasm.Init(&panel.Panel{
+		Title:   "Object",
+		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})},
+	})
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, object)
 }

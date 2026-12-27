@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
@@ -12,10 +13,12 @@ import (
 
 func main() {
 	// #region panel-body
-	body := panelbody.New(
-		text.New("Output settings", text.Opt{}),
-		checkbox.New("Transparent", false, checkbox.Opt{}),
-	)
+	body := rasm.Init(&panelbody.PanelBody{
+		Content: []rasm.Widget{
+			text.New("Output settings", text.Opt{}),
+			rasm.Init(&checkbox.Checkbox{Label: "Transparent"}),
+		},
+	})
 	// #endregion panel-body
 	example.Show("panel-body", 480, 300, body)
 }

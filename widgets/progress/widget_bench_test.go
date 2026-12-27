@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(0.6, Opt{})
+		return rasm.Init(&Progress{Factor: 0.6})
 	})
 }

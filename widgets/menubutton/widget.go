@@ -16,36 +16,39 @@ import (
 
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
+	Items []menu.Item
+	Text  string
 	rasm.Base
 	tooltip.Support
-	caption *text.Text
+	caption text.Text
 	Icon    icons.Icon
 
 	items   []rasm.MenuItem
 	history menu.RecentSearches
 }
 
-// New is a header pulldown (File, Edit, ...).
-func New(title string, items []menu.Item, opt Opt) *Menubutton {
-	w := &Menubutton{Icon: opt.Icon}
+// Init binds the menubutton at its final address.
+func (w *Menubutton) Init() {
+	if w.Widget != nil {
+		return
+	}
+
 	rasm.InitBase(w)
-
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
-	opt.Apply(w)
-	w.SetTooltip(opt.Tooltip)
-	w.SetMenuItems(items)
-
-	return w
+	w.caption.InitCaption(&w.Base)
+	w.SetMenuItems(w.Items)
+	w.Items = nil
 }
 
 // DisplayText returns the pulldown caption.
 func (n *Menubutton) DisplayText() string {
-	return n.caption.Text
+	return n.Text
 }
 
 // SetText replaces the pulldown caption and requests layout.
 func (n *Menubutton) SetText(s string) {
-	n.caption.SetText(s)
+	n.Text = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcon selects the leading icon.
@@ -107,7 +110,7 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Measure adds horizontal padding to the icon and text width.
 func (n *Menubutton) Measure(rd *rasm.Renderer) (width, height float32) {
-	width = text.Width(rd, n.caption.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width = text.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }
@@ -139,7 +142,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	n.caption.Present(r, n.caption.Text, n.Icon, w.Text, rasm.AlignCenter)
+	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignCenter)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.
@@ -154,6 +157,6 @@ func (n *Menubutton) Destroy() {
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		menu.OpenMenu(ctx, n, n.items, menu.Opt{History: &n.history}, 0, 0)
+		menu.OpenMenu(ctx, n, &menu.Menu{Items: n.items, History: &n.history}, 0, 0)
 	}
 }

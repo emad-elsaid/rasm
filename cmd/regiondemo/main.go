@@ -37,7 +37,7 @@ type scene struct {
 }
 
 func newPanel(name, category string, pinned bool) *panel.Panel {
-	p := panel.New(name, panel.Opt{})
+	p := rasm.Init(&panel.Panel{Title: name})
 
 	p.Category = category
 
@@ -51,13 +51,13 @@ func newPanel(name, category string, pinned bool) *panel.Panel {
 func buildScene() *scene {
 	s := &scene{}
 
-	s.root = column.New(column.Opt{})
+	s.root = rasm.Init(&column.Column{})
 
-	s.header = areaheader.New(rasm.Opt{})
+	s.header = rasm.Init(&areaheader.Areaheader{})
 
 	view := button.New("View", button.Opt{})
 
-	sep := separator.New(separator.Opt{})
+	sep := rasm.Init(&separator.Separator{})
 
 	opts := button.New("Options", button.Opt{})
 
@@ -66,7 +66,7 @@ func buildScene() *scene {
 	s.header.Add(opts)
 	s.root.Add(s.header)
 
-	body := row.New(row.Opt{})
+	body := rasm.Init(&row.Row{})
 
 	s.root.Add(body)
 	s.root.SetItem(body, flex.Item{Grow: 1})
@@ -80,7 +80,7 @@ func buildScene() *scene {
 }
 
 func (s *scene) addSidebar(body *row.Row) {
-	s.sidebar = sidebar.New(sidebar.Opt{})
+	s.sidebar = rasm.Init(&sidebar.Sidebar{})
 
 	s.sidebar.SetGeometry(rasm.Geom{Reqw: 210})
 
@@ -106,17 +106,17 @@ func (s *scene) addSidebar(body *row.Row) {
 }
 
 func (s *scene) addFrame(body *row.Row) {
-	s.frame = frame.New()
+	s.frame = rasm.Init(&frame.Frame{})
 	s.frame.SetText("Editor Frame")
 
 	s.frame.Padding = 8
 
 	body.Add(s.frame)
 
-	radioRow := row.New(row.Opt{})
+	radioRow := rasm.Init(&row.Row{})
 
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := radio.New()
+		r := rasm.Init(&radio.Radio{})
 
 		r.SetLabel(name)
 
@@ -133,7 +133,7 @@ func (s *scene) addFrame(body *row.Row) {
 	s.frame.Add(radioRow)
 	s.frame.SetChildLayout(radioRow, frame.Item{Manager: frame.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 
-	s.canvas = canvas.New(rasm.Opt{})
+	s.canvas = rasm.Init(&canvas.Canvas{})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)

@@ -34,14 +34,16 @@ const (
 
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
+	Context *rasm.Context
+	At      *[2]int
 	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
 	Hot int
 
 	place      rasm.PopupPlacement
-	items      []rasm.MenuItem
-	title      string
+	Items      []rasm.MenuItem
+	Title      string
 	cx, cy     float32
 	atX, atY   int
 	initX      int // pointer position at open
@@ -55,8 +57,17 @@ type Pie struct {
 	opened     time.Time
 }
 
-// New prepares a radial menu using the current pointer and held key.
-func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
+// Init binds the pie at its final address.
+func (w *Pie) Init() {
+	if w.Widget != nil {
+		return
+	}
+
+	ctx := w.Context
+	if ctx == nil {
+		panic("pie: missing Context")
+	}
+	items := w.Items
 	if len(items) > pieMaxItems {
 		// The last slot opens the remaining entries under More.
 		level := make([]rasm.MenuItem, pieMaxItems)
@@ -69,18 +80,18 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		items = level
 	}
 
-	w := &Pie{Hot: -1}
+	w.Hot = -1
 	rasm.InitBase(w)
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.place.Reset()
 
-	w.items = rasm.MenuSpecCopy(items)
-	w.title = opt.Title
+	w.Items = rasm.MenuSpecCopy(items)
+
 	pieSetKeyaccels(w)
 
-	if opt.At != nil {
-		w.atX, w.atY = opt.At[0], opt.At[1]
+	if w.At != nil {
+		w.atX, w.atY = w.At[0], w.At[1]
 	} else {
 		w.atX, w.atY = ctx.PointerX, ctx.PointerY
 	}
@@ -91,18 +102,16 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	w.clickStyle = w.key == ""
 	w.opened = ctx.Now()
 	w.Anim = 0 // items grow out of the center (none with reduced motion)
-
-	return w
 }
 
 // OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.
 func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY int) {
-	opt := Opt{Title: title}
+	w := &Pie{Context: ctx, Items: items, Title: title}
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone {
-		opt.At = &[2]int{atX, atY}
+		w.At = &[2]int{atX, atY}
 	}
 
-	w := New(ctx, items, opt)
+	w.Init()
 	ctx.Popups.Open(w, ctx.Root, nil)
 	ctx.AnimBegin(w)
 }
@@ -123,7 +132,7 @@ func (n *Pie) HoveredIndex() int {
 
 // RowCount returns the number of visible wedges, including More.
 func (n *Pie) RowCount() int {
-	return len(n.items)
+	return len(n.Items)
 }
 
 // RowRect returns the screen bounds of a pie item.
@@ -133,11 +142,11 @@ func (n *Pie) RowRect(i int) image.Rectangle {
 
 // RowText returns the wedge label or an empty string for an invalid index.
 func (n *Pie) RowText(i int) string {
-	if i < 0 || i >= len(n.items) {
+	if i < 0 || i >= len(n.Items) {
 		return ""
 	}
 
-	return n.items[i].Text
+	return n.Items[i].Text
 }
 
 // WidgetInfo marks the radial menu as an animated interactive popup.
@@ -176,11 +185,11 @@ func pieThreshold(n *Pie) float32 {
 
 // Align button edges to the pie radius.
 func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
-	if i < 0 || i >= len(n.items) {
+	if i < 0 || i >= len(n.Items) {
 		return image.Rectangle{}
 	}
 
-	it := &n.items[i]
+	it := &n.Items[i]
 	metrics := rasm.RendererOf(n)
 	uu := metrics.LayoutUnit()
 	w := text.PlainWidth(rd, it.Text) + 2*metrics.LayoutPad()
@@ -273,7 +282,7 @@ func pieIsectSeg(pd *Pie, i, mask int) bool {
 
 // pieDirHot finds the sector under the pointer outside the dead zone.
 func pieDirHot(n *Pie, x, y int) int {
-	count := len(n.items)
+	count := len(n.Items)
 	dx := float32(x) - n.cx
 	dy := n.cy - float32(y) // y-up
 	length := float32(math.Hypot(float64(dx), float64(dy)))
@@ -333,16 +342,16 @@ func piePick(n *Pie, i int) {
 		return
 	}
 
-	if i < 0 || i >= len(n.items) || n.items[i].Enabled == 0 {
+	if i < 0 || i >= len(n.Items) || n.Items[i].Enabled == 0 {
 		ctx.Popups.CloseAll()
 
 		return
 	}
 
-	if len(n.items[i].Sub) > 0 {
+	if len(n.Items[i].Sub) > 0 {
 		// the sub-pie opens at the pointer, titled by its item
-		sub := rasm.MenuSpecCopy(n.items[i].Sub)
-		title := n.items[i].Text
+		sub := rasm.MenuSpecCopy(n.Items[i].Sub)
+		title := n.Items[i].Text
 
 		ctx.Popups.CloseAll()
 		OpenPie(ctx, sub, title, rasm.PlaceNone, rasm.PlaceNone)
@@ -350,9 +359,9 @@ func piePick(n *Pie, i int) {
 		return
 	}
 
-	fn := n.items[i].Fn
-	data, _ := menu.ItemPayload(n.items[i])
-	ref := n.items[i].Ref
+	fn := n.Items[i].Fn
+	data, _ := menu.ItemPayload(n.Items[i])
+	ref := n.Items[i].Ref
 
 	ctx.Popups.CloseAll()
 
@@ -419,7 +428,7 @@ func (n *Pie) Key(e *input.Event) int {
 	numRdir := [10]int{-1, 5, 4, 3, 6, -1, 2, 7, 0, 1}
 	if len(e.Text) == 1 && e.Text[0] >= '1' && e.Text[0] <= '9' {
 		rdir := numRdir[e.Text[0]-'0']
-		for i := range n.items {
+		for i := range n.Items {
 			if rdir >= 0 && pieDirection(i) == rdir {
 				piePick(n, i)
 
@@ -435,7 +444,7 @@ func (n *Pie) Key(e *input.Event) int {
 		ch, size := utf8.DecodeRuneInString(e.Text)
 		if size > 0 && size == len(e.Text) && unicode.IsLetter(ch) {
 			ch = unicode.ToLower(ch)
-			for i := range n.items {
+			for i := range n.Items {
 				if n.accel[i] == ch {
 					piePick(n, i)
 
@@ -478,8 +487,8 @@ func pieSetKeyaccels(pd *Pie) {
 	used := make(map[rune]struct{}, pieMaxItems)
 
 	for pass := range 2 {
-		for i := range pd.items {
-			s := pd.items[i].Text
+		for i := range pd.Items {
+			s := pd.Items[i].Text
 			if pd.accel[i] != 0 || s == "" || s == "-" {
 				continue
 			}
@@ -546,7 +555,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 	if n.dirValid {
 		mask := 0
-		for i := range n.items {
+		for i := range n.Items {
 			mask |= 1 << uint(pieDirection(i))
 		}
 
@@ -568,19 +577,19 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
 
-	if n.title != "" {
+	if n.Title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := text.PlainWidth(rd, n.title) + 2*float32(rasm.RendererOf(n).Pad())
+		tw := text.PlainWidth(rd, n.Title) + 2*float32(rasm.RendererOf(n).Pad())
 		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		menu.DrawBackground(rd, n, tr)
-		n.caption.Paint(rd, tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
+		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
 	}
 }
 
 func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
-	for i := range n.items {
+	for i := range n.Items {
 		r := pieItemRect(rd, n, i)
-		it := &n.items[i]
+		it := &n.Items[i]
 		w := rd.Theme.PieMenu
 
 		if i == n.Hot {
