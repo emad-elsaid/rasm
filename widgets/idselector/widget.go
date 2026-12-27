@@ -31,6 +31,7 @@ type IDSelector struct {
 	unlink    button.Button
 	layout    flex.Layout
 	initial   string
+	selection *byte // Stable across renames, distinct for each new selection.
 	suspended [5]bool
 }
 
@@ -106,56 +107,19 @@ func (w *IDSelector) SetEnabled(on bool) {
 	}
 }
 
-// TextValue returns the selected name, even if it is absent from the menu.
-func (w *IDSelector) TextValue() string {
-	return w.Name.Text
-}
-
-// SetTextValue replaces the selection and any draft without notifying listeners.
-func (w *IDSelector) SetTextValue(name string) {
-	w.Name.SetTextValue(name)
-	w.syncBrowse()
-}
-
-// SetValueString selects a name without renaming any item and reports changes.
-func (w *IDSelector) SetValueString(name string) {
-	changed := name != w.Name.Text
-	w.SetTextValue(name)
-
-	if changed {
-		rasm.ChangeEvent{N: &w.Base}.Deliver()
-	}
-}
-
-// ChildUndoValue preserves picks by name and distinguishes an unlisted name from a rename.
-func (w *IDSelector) ChildUndoValue(child *rasm.Base) (string, bool) {
-	switch child {
-	case &w.Browse.Base:
-		return w.Name.Text, true
-	case &w.Name.Base:
-		return w.Name.Text, w.Browse.ItemText(int(w.Browse.Value)) == ""
+// ChildUndo captures the selected name and identity for browser and name edits.
+func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
+	if child != &w.Browse.Base && child != &w.Name.Base {
+		return nil
 	}
 
-	return "", false
-}
-
-// RestoreChildUndo replays the child change against the current list of names.
-func (w *IDSelector) RestoreChildUndo(child *rasm.Base, name string) {
-	index := w.choiceIndex(name)
-
-	switch child {
-	case &w.Name.Base:
-		w.Browse.SetValueInitial(index)
-		w.Name.SetValueString(name)
-	case &w.Browse.Base:
-		if _, known := w.choiceName(index); known {
-			w.Browse.SetValue(index)
-		} else if name != w.Name.Text {
-			w.Browse.SetValueInitial(index)
-			rasm.Changed(&w.Browse)
-			w.SetValueString(name)
-		}
+	if w.selection == nil {
+		w.selection = new(byte)
 	}
+
+	name, selection := w.Name.Text, w.selection
+
+	return func() { w.restoreChildUndo(child, name, selection) }
 }
 
 // Measure returns the preferred size of the controls.
@@ -217,6 +181,32 @@ func (w *IDSelector) choiceName(index float64) (string, bool) {
 	return w.initial, index == w.Browse.Defval
 }
 
+func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *byte) {
+	index := w.choiceIndex(name)
+	selecting := selection != w.selection
+
+	switch child {
+	case &w.Name.Base:
+		if selecting {
+			w.Browse.SetValueInitial(index)
+		}
+
+		w.Name.SetValueString(name)
+	case &w.Browse.Base:
+		if _, known := w.choiceName(index); known {
+			w.Browse.SetValue(index)
+		} else if name != w.Name.Text {
+			w.Browse.SetValueInitial(index)
+			rasm.Changed(&w.Browse)
+			SetIDSelectorValue(w, name)
+		}
+	}
+
+	if selecting && w.Name.Text == name {
+		w.selection = selection
+	}
+}
+
 func (w *IDSelector) bindChanges() {
 	browse := w.Browse.On
 
@@ -227,18 +217,24 @@ func (w *IDSelector) bindChanges() {
 		browse(e)
 
 		if changed && known {
-			w.SetValueString(name)
+			SetIDSelectorValue(w, name)
 		}
 	}
 
 	rename := w.Name.On
 
 	w.Name.On = func(e rasm.Event) {
-		previous := w.Browse.ItemText(int(w.Browse.Value))
+		_, changed := e.(rasm.ChangeEvent)
+
+		var previous string
+
+		if changed && !slices.Contains(w.Browse.Items, w.Name.Text) {
+			previous = w.Browse.ItemText(int(w.Browse.Value))
+		}
 
 		rename(e)
 
-		if _, ok := e.(rasm.ChangeEvent); ok {
+		if changed {
 			idSelectorRenamed(w, previous)
 		}
 	}
@@ -279,21 +275,31 @@ func Value(n *IDSelector) string {
 		return ""
 	}
 
-	return n.TextValue()
+	return n.Name.Text
 }
 
 // SetIDSelectorValue sets the name and selection and reports the change.
 func SetIDSelectorValue(n *IDSelector, name string) {
-	if n != nil {
-		n.SetValueString(name)
+	changed := n != nil && n.Name.Text != name
+	SetIDSelectorValueSilent(n, name)
+
+	if changed {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }
 
 // SetIDSelectorValueSilent sets the name and selection without notifying.
 func SetIDSelectorValueSilent(n *IDSelector, name string) {
-	if n != nil {
-		n.SetTextValue(name)
+	if n == nil {
+		return
 	}
+
+	if n.Name.Text != name {
+		n.selection = nil
+	}
+
+	n.Name.SetTextValue(name)
+	n.syncBrowse()
 }
 
 // FakeUser is the fake-user toggle's state.
@@ -362,6 +368,7 @@ func idSelectorRenamed(n *IDSelector, previous string) {
 		items[oldIndex] = name
 		SetIDSelectorItems(n, items)
 	} else {
+		n.selection = nil
 		n.syncBrowse()
 	}
 
