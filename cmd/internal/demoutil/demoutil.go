@@ -73,6 +73,15 @@ func Check(name string, ok bool) {
 	fmt.Printf("check %-46s ok\n", name)
 }
 
+// Handle returns the diagnostic window ID or zero if the host has none.
+func Handle(win rasm.Host) uint32 {
+	if native, ok := win.(interface{ Handle() uint32 }); ok {
+		return native.Handle()
+	}
+
+	return 0
+}
+
 // DumpPNG saves the window raster or exits on failure.
 func DumpPNG(win rasm.HostWindow, path string) {
 	if err := DumpRaster(win.Raster(), path); err != nil {
