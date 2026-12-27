@@ -5,12 +5,16 @@ the available width. Set `Resizable` to drag the gap between the panes.
 Double-click the [divider](/components/divider) to restore the initial ratio.
 At `0` the right pane takes the full width. At `1` the left pane does.
 
-When you remove a pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
+For a standalone split, set `s := split.Split{Left: &left, Right: &right, Resizable: true}` and call `s.Init()`.
+If your widget embeds `split.Split`, call `s.Split.InitFor(s, &s.Left, &s.Right)` instead.
+Both methods initialize the panes in place. Set `InitialRatio` to `0` for the default share of `0.4` or `split.CollapseLeft` to close the left pane.
 
-If your widget embeds `split.Split`, call `s.Split.InitFor(s, &s.Left, &s.Right)` with your two initialized pane fields.
-Set `InitialRatio` to `0` for the default share of `0.4` or `split.CollapseLeft` to close the left pane.
-After initialization, call `SetResizable(true)` to insert the divider or `SetResizable(false)` to cancel a drag and remove it.
-Use `ReplacePane(old, next)` to swap a dynamic pane without changing the ratio. Fixed pane fields stay with their owner.
+`Init()` reads and clears `Left`, `Right`, and `Resizable`. Use `Child(i)` to read the current children in display order.
+After initialization, call `SetResizable(true)` to insert the divider or `SetResizable(false)` to cancel a drag and remove it immediately.
+Redrawing doesn't apply changes to `Resizable`. Explicit spacing in pixels or layout units survives both operations.
+
+Use `ReplacePane(old, next)` to swap a dynamic pane. Removing or replacing a pane during a drag restores the ratio from the start of the drag.
+With one pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
 
 For a resizable split, call `panes.Divider().SetTooltip(tooltip.Text("Drag to resize"))` to add a hint to the handle. `Divider()` returns `nil` for a fixed split.
 

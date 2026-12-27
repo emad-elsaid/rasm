@@ -153,18 +153,27 @@ func (p *ColorPicker) Draw(rd *rasm.Renderer) {
 	menu.DrawBackground(rd, p, rasm.NodeRect(p))
 }
 
-// Destroy ends active sampling and releases the swatch.
+// Destroy disconnects the controls before ending active sampling.
 func (p *ColorPicker) Destroy() {
+	p.Swatch = nil
+	p.Area.Picker, p.Strip.Picker = nil, nil
+	p.Hex.OnChange, p.Tabs.OnChange, p.Dropper.OnClick = nil, nil, nil
+
+	for _, s := range p.Sliders {
+		s.OnChange = nil
+	}
+
+	if p.AlphaSlider != nil {
+		p.AlphaSlider.OnChange = nil
+	}
+
 	if tool := p.sampler; tool != nil {
+		p.sampler = nil
+
 		if ctx := tool.Ctx(); ctx != nil && ctx.Modal == &tool.Base {
 			ctx.EndModal()
 		}
-
-		p.sampler = nil
 	}
-
-	p.Swatch = nil
-	p.Area.Picker, p.Strip.Picker = nil, nil
 }
 
 // HSV returns the hue in turns, saturation and value of the current color.
@@ -174,6 +183,10 @@ func (p *ColorPicker) HSV() [3]float32 {
 
 // SetHSV updates the swatch and clamps saturation and value to the unit interval.
 func (p *ColorPicker) SetHSV(h, s, v float32) {
+	if p.Swatch == nil {
+		return
+	}
+
 	p.hsv[0] = h
 	p.hsv[1] = scalar.Clamp(s, 0, 1)
 	p.hsv[2] = scalar.Clamp(v, 0, 1)
@@ -318,9 +331,9 @@ func (p *ColorPicker) updateAlpha() {
 	}
 
 	if p.AlphaSlider != nil {
+		p.AlphaSlider.OnChange = nil
 		p.Remove(p.AlphaSlider)
 
-		p.AlphaSlider.OnChange = nil
 		p.AlphaSlider = nil
 
 		return

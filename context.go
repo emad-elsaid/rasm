@@ -1893,8 +1893,13 @@ func (ctx *Context) forgetInput(subtree *Base) {
 		ctx.HideTouchOverlay()
 	}
 
+	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
 	ctx.contextInput.forget(subtree)
 	ctx.Popups.forget(subtree)
+
+	if hover != ctx.Hover || grab != ctx.Grab || modal != ctx.Modal {
+		ctx.updateCursor()
+	}
 }
 
 // forget clears interaction state for a departing subtree.

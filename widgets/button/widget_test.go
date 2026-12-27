@@ -63,6 +63,33 @@ func TestButton_Init(t *testing.T) {
 }
 
 func TestButton_Click(t *testing.T) {
+	t.Run("Late click and explicit override preserve raw events", func(t *testing.T) {
+		var calls []string
+
+		b := Button{On: func(e rasm.Event) {
+			if _, ok := e.(rasm.ClickEvent); ok {
+				calls = append(calls, "raw")
+			}
+		}}
+		b.Init()
+
+		b.OnClick = func() { calls = append(calls, "late") }
+		rasm.Click(&b)
+
+		s := coretest.New(&b, 100, 32)
+		defer s.Close()
+
+		s.Click(10, 10, 0)
+		require.Equal(t, []string{"late", "late", "raw"}, calls)
+
+		calls = nil
+
+		rasm.On(&b, rasm.Handlers{Click: func() { calls = append(calls, "override") }})
+		s.Click(10, 10, 0)
+		rasm.Click(&b)
+		require.Equal(t, []string{"override", "raw", "override"}, calls)
+	})
+
 	t.Run("Changing the handler replaces the original", func(t *testing.T) {
 		var calls []string
 
@@ -149,6 +176,22 @@ func TestButton_SetActiveDefault(t *testing.T) {
 }
 
 func TestButton_Measure(t *testing.T) {
+	t.Run("Caption weight affects the measured width", func(t *testing.T) {
+		b := New("Save all open documents", Opt{Icon: icons.Play()})
+		s := coretest.New(b, 400, 32)
+
+		defer s.Close()
+
+		rd := s.Ctx.RD
+		plain := rasm.NaturalW(b, rd)
+		b.Caption.SetBold(true)
+		s.Frame()
+
+		want := plain + rd.TextWidth(b.Caption.Text, true) - rd.TextWidth(b.Caption.Text, false)
+		require.Greater(t, want, plain)
+		require.InDelta(t, want, rasm.NaturalW(b, rd), 0.001)
+	})
+
 	rd := rasm.NewRenderer()
 	b := New("Hi", Opt{})
 	w, h := rasm.Natural(b, rd)

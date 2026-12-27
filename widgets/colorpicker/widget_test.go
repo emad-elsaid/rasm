@@ -194,6 +194,25 @@ func TestNew(t *testing.T) {
 }
 
 func TestColorPicker_Destroy(t *testing.T) {
+	t.Run("Dismissed controls cannot edit the swatch", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		defer ctx.Free()
+
+		p := openPicker(t, ctx, sw)
+		before := sw.Color
+
+		ctx.Popups.CloseAll()
+		require.NotPanics(t, func() {
+			p.Hex.SetValueString("#00ff00")
+			p.Sliders[0].SetValue(0.4)
+			p.AlphaSlider.SetValue(0.5)
+			p.Tabs.Reset()
+			rasm.Click(p.Dropper)
+		})
+		require.Equal(t, before, sw.Color)
+		require.Nil(t, ctx.Modal)
+	})
+
 	t.Run("Dismiss while dragging then reopen from the current color", func(t *testing.T) {
 		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
 		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
@@ -246,6 +265,10 @@ func TestColorPicker_Destroy(t *testing.T) {
 		require.NotNil(t, p)
 		s.Click(p.Hex.X+5, p.Hex.Y+5, 0)
 		require.Same(t, &p.Hex.Base, s.Focus())
+
+		state, changed := s.Ctx.IME.State()
+		require.True(t, changed)
+		require.Equal(t, 1, state.Enabled)
 		s.Ctx.Popups.CloseAll()
 		require.Nil(t, s.Focus())
 		require.Nil(t, p.Ctx())
@@ -269,6 +292,26 @@ func TestColorPicker_SetRGB(t *testing.T) {
 }
 
 func TestColorPicker_Arrange(t *testing.T) {
+	t.Run("Removing a dragged alpha slider restores the cursor", func(t *testing.T) {
+		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
+
+		defer s.Close()
+
+		p := openPicker(t, s.Ctx, sw)
+		a := p.AlphaSlider
+		s.Press(a.X+20, a.Y+5, 0)
+		s.Motion(a.X+5, a.Y+5, 0)
+		require.Same(t, &a.Base, s.Ctx.Grab)
+		require.Equal(t, input.CursorNone, s.Ctx.Cursor)
+
+		sw.SetAlpha(false)
+		p.Relayout()
+		s.Frame()
+		require.Nil(t, s.Ctx.Grab)
+		require.Equal(t, input.CursorDefault, s.Ctx.Cursor)
+	})
+
 	rd := rasm.NewRenderer()
 
 	rd.ViewScale = 1.25
@@ -541,6 +584,26 @@ func TestColorPicker_HSV(t *testing.T) {
 }
 
 func TestColorPicker_Sample(t *testing.T) {
+	t.Run("Host dismisses the picker when sampling ends", func(t *testing.T) {
+		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
+
+		defer s.Close()
+
+		p := openPicker(t, s.Ctx, sw)
+		s.Frame()
+		s.Click(p.Dropper.X+5, p.Dropper.Y+5, 0)
+		require.NotNil(t, s.Ctx.Modal)
+		s.Ctx.SetHost(rasm.HostFuncs{CursorFunc: func(int) { s.Ctx.Popups.CloseAll() }})
+
+		before := sw.Color
+
+		require.NotPanics(t, func() { s.Press(10, 400, 0) })
+		require.Nil(t, s.Ctx.Modal)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Equal(t, before, sw.Color)
+	})
+
 	t.Run("Dismissing the picker cancels its eyedropper", func(t *testing.T) {
 		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
 		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)

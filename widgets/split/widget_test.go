@@ -23,12 +23,40 @@ type editor struct {
 }
 
 func (e *editor) Init() {
-	e.Left.Init()
-	e.Right.Init()
 	e.InitFor(e, &e.Left, &e.Right)
 }
 
 func TestSplit_Init(t *testing.T) {
+	t.Run("Initialization inputs yield to live children", func(t *testing.T) {
+		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		w := Split{Left: left, Right: right, Resizable: true}
+		w.Init()
+
+		s := coretest.New(&w, 410, 100)
+		defer s.Close()
+
+		require.Nil(t, w.Left)
+		require.Nil(t, w.Right)
+		require.False(t, w.Resizable)
+		require.Same(t, &w, left.ParentWidget())
+		require.Same(t, &w, right.ParentWidget())
+
+		grip := w.Divider()
+		require.NotNil(t, grip)
+		w.Init()
+		s.Frame()
+		require.Same(t, grip, w.Child(1))
+
+		w.SetResizable(false)
+
+		w.Resizable = true
+		w.Relayout()
+		s.Frame()
+		require.Nil(t, w.Divider())
+		require.Same(t, left, w.Child(0))
+		require.Same(t, right, w.Child(1))
+	})
+
 	t.Run("Resizable before adding panes", func(t *testing.T) {
 		w := Split{Resizable: true, Spacing: 12}
 		w.Init()
@@ -122,6 +150,41 @@ func TestSplit_InitFor(t *testing.T) {
 }
 
 func TestSplit_SetResizable(t *testing.T) {
+	t.Run("Explicit unit spacing survives toggling", func(t *testing.T) {
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+		w := New(left, right, Opt{})
+		w.SetSpacingUnits(2)
+
+		s := coretest.New(w, 440, 100)
+		defer s.Close()
+
+		for _, on := range []bool{false, true, false} {
+			w.SetResizable(on)
+			s.Frame()
+			require.Equal(t, 2*s.Ctx.Unit(), right.X-left.X-left.W)
+		}
+	})
+
+	t.Run("Detached split forgets a drag before remount", func(t *testing.T) {
+		w := New(text.New("A", text.Opt{}), text.New("B", text.Opt{}), Opt{Resizable: true, Factor: new(0.5)})
+		root := column.New(column.Opt{}, w)
+		s := coretest.New(root, 1010, 100)
+
+		defer s.Close()
+
+		s.Press(505, 10, 0)
+		s.Motion(605, 10, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		root.Remove(w)
+		require.Nil(t, s.Ctx.Grab)
+
+		root.Add(w)
+		s.Frame()
+		w.SetSplit(0.8)
+		w.SetResizable(false)
+		require.InDelta(t, 0.8, w.Factor(), 1e-6)
+	})
+
 	t.Run("Cancel the grabbed divider before removing it", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Spacing: new(10)})
@@ -138,11 +201,13 @@ func TestSplit_SetResizable(t *testing.T) {
 		s.Motion(605, 40, 0)
 		require.Same(t, &grip.Base, s.Ctx.Grab)
 		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		require.Equal(t, input.CursorEW, s.Ctx.Cursor)
 
 		w.SetResizable(false)
 		require.InDelta(t, 0.5, w.Factor(), 1e-6)
 		require.Nil(t, grip.Parent)
 		require.Nil(t, s.Ctx.Grab)
+		require.Equal(t, input.CursorDefault, s.Ctx.Cursor)
 		require.Nil(t, w.Divider())
 		s.Release(605, 40, 0)
 		require.InDelta(t, 0.5, w.Factor(), 1e-6)
@@ -158,6 +223,46 @@ func TestSplit_SetResizable(t *testing.T) {
 		s.Click(505, 40, 0)
 		require.InDelta(t, 0.4, w.Factor(), 1e-6)
 	})
+}
+
+func TestSplit_Add(t *testing.T) {
+	w := New(text.New("A", text.Opt{}), text.New("B", text.Opt{}), Opt{Resizable: true})
+	extra := text.New("C", text.Opt{})
+	parent := column.New(column.Opt{}, extra)
+	require.False(t, w.Add(extra))
+	require.False(t, w.AddAt(extra, 0))
+	require.Same(t, parent, extra.ParentWidget())
+	require.Equal(t, 3, w.ChildCount())
+}
+
+func TestSplit_Detach(t *testing.T) {
+	for _, action := range []string{"remove", "replace"} {
+		t.Run(action+" while dragging", func(t *testing.T) {
+			left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+			w := New(left, right, Opt{Resizable: true, Factor: new(0.5)})
+			s := coretest.New(w, 1010, 100)
+
+			defer s.Close()
+
+			s.Press(505, 40, 0)
+			s.Motion(605, 40, 0)
+			require.InDelta(t, 0.6, w.Factor(), 1e-6)
+
+			if action == "remove" {
+				w.Remove(right)
+				s.Frame()
+				require.Zero(t, w.Divider().W)
+			} else {
+				require.False(t, w.ReplacePane(right, w))
+				require.InDelta(t, 0.6, w.Factor(), 1e-6)
+				require.True(t, w.ReplacePane(right, text.New("C", text.Opt{})))
+			}
+
+			require.Nil(t, s.Ctx.Grab)
+			s.Release(605, 40, 0)
+			require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		})
+	}
 }
 
 func TestSplit_ReplacePane(t *testing.T) {
@@ -191,6 +296,21 @@ func TestSplit_ReplacePane(t *testing.T) {
 }
 
 func TestSplit_Arrange(t *testing.T) {
+	t.Run("Host removes the divider as the gap disappears", func(t *testing.T) {
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+		w := New(left, right, Opt{Resizable: true, Factor: new(0.5)})
+		s := coretest.New(w, 410, 100)
+
+		defer s.Close()
+
+		s.Motion(205, 40, 0)
+		require.Equal(t, input.CursorEW, s.Ctx.Cursor)
+		s.Ctx.SetHost(rasm.HostFuncs{CursorFunc: func(int) { w.SetResizable(false) }})
+		right.SetVisible(false)
+		require.NotPanics(t, func() { s.Frame() })
+		require.Nil(t, w.Divider())
+	})
+
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true})

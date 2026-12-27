@@ -192,7 +192,7 @@ func (b *Button) Measure(rd *rasm.Renderer) (width, height float32) {
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, b.Caption.Text, b.Icon)
+	return Measure(rd, &b.Caption, b.Icon)
 }
 
 func (b *Button) click() {
@@ -208,10 +208,10 @@ func (b *Button) click() {
 }
 
 // Measure sizes a button or toggle to its label and icon.
-func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (width, height float32) {
+func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
 	w := rd.LayoutUnit()
-	if s != "" {
-		w = max(text.Width(rd, s, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+	if caption.Text != "" {
+		w = max(caption.CaptionWidth(rd, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()
