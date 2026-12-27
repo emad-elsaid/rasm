@@ -15,30 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSetNormalBallValue(t *testing.T) {
-	var calls []string
-
-	n := New("", [3]float64{0, 0, 1}, Opt{
-		OnChange: func([3]float64) { calls = append(calls, "change") },
-	})
-	SetNormalBallValue(n, [3]float64{0, -1, 0})
-	require.Equal(t, []string{"change"}, calls)
-
-	s := coretest.New(n, 100, 100)
-	defer s.Close()
-
-	s.Ctx.Tap = func(e rasm.Event) {
-		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
-			calls = append(calls, "tap")
-		}
-	}
-
-	SetNormalBallValue(n, [3]float64{-1, 0, 0})
-	SetNormalBallValue(n, [3]float64{-2, 0, 0})
-	require.Equal(t, []string{"change", "tap", "change"}, calls)
-	require.False(t, s.Ctx.History.Undo())
-}
-
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
 		n := New("", [3]float64{0, 0, 1}, Opt{})
@@ -115,11 +91,18 @@ func TestNormal_Draw(t *testing.T) {
 }
 
 func TestBallValue(t *testing.T) {
-	var got [3]float64
+	var (
+		got   [3]float64
+		calls []string
+	)
 
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
-		Size:     new(5.0),
-		OnChange: func(v [3]float64) { got = v },
+		Size: new(5.0),
+		OnChange: func(v [3]float64) {
+			got = v
+
+			calls = append(calls, "change")
+		},
 	})
 	require.Equal(t, "normal", ball.Type())
 	require.Equal(t, "Direction", ball.Label)
@@ -133,10 +116,24 @@ func TestBallValue(t *testing.T) {
 	require.InDelta(t, 0, v[2], 1e-6)
 	require.InDelta(t, -1, ball.Color[1], 1e-6, "the normal class keeps signed components")
 
+	SetNormalBallValue(ball, [3]float64{-1, 0, 0})
+	require.Equal(t, []string{"change"}, calls)
+
 	root := column.New(column.Opt{}, ball)
 	ctx := coretest.Bind(root)
 
+	defer ctx.Free()
+
+	ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &ball.Base {
+			calls = append(calls, "tap")
+		}
+	}
+
 	SetNormalBallValue(ball, [3]float64{1, 2, 2})
+	SetNormalBallValue(ball, [3]float64{2, 4, 4})
+	require.Equal(t, []string{"change", "tap", "change"}, calls)
+	require.False(t, ctx.History.Undo())
 	require.InDelta(t, 1.0/3, got[0], 1e-6)
 	require.InDelta(t, 2.0/3, got[1], 1e-6)
 	require.InDelta(t, 2.0/3, got[2], 1e-6)
