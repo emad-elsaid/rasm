@@ -98,6 +98,29 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("commit removes a page before the buttons", func(t *testing.T) {
+		var n *Sidetabs
+
+		removed := text.New("removed", text.Opt{})
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			n.Remove(removed)
+		}})
+
+		n = New([]SideTab{{Page: field}, {}, {Page: removed}}, Opt{})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Frame()
+		require.Len(t, n.Pages(), 2)
+		require.True(t, n.buttons[0].Visible())
+	})
+
 	field := textfield.New("", "A", textfield.Opt{Live: true})
 	n := New([]SideTab{{Page: field}, {}}, Opt{})
 	s := coretest.New(n, 320, 160)

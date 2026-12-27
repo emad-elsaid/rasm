@@ -262,6 +262,37 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.False(t, n.Pages()[2].Visible())
 	})
 
+	t.Run("commit removes and reuses pages", func(t *testing.T) {
+		var n *Tabs
+
+		reused := labelNode("reused")
+		removed := labelNode("removed")
+		other := column.New(column.Opt{})
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			n.Remove(removed)
+			other.Add(reused)
+		}})
+
+		n = New([]Tab{{Page: field}, {Page: other}, {Page: removed}, {Page: reused}}, Opt{})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Frame()
+
+		require.Equal(t, "z", field.Text)
+		require.Len(t, n.Pages(), 2)
+		require.Same(t, other, n.Page())
+		require.True(t, reused.Visible())
+		require.Positive(t, reused.W)
+		require.True(t, n.caption.Visible())
+	})
+
 	t.Run("cancel touch selection", func(t *testing.T) {
 		field := textfield.New("", "one two", textfield.Opt{Live: true})
 		page := column.New(column.Opt{Padding: 70}, field)

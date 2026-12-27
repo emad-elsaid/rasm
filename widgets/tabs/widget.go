@@ -399,6 +399,7 @@ type Strip struct {
 	Items   []string
 
 	pageLimit           int
+	firstControl        *rasm.Base
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -416,11 +417,14 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := n.Pages()
 	current := n.Current
+	count := len(n.owner.Kids)
+	end := n.owner.Child(len(pages))
 
 	for i, c := range pages {
 		c.SetLayoutHidden(i != current)
 
-		if n.Current != current {
+		if n.Current != current || len(n.owner.Kids) != count || n.owner.Child(len(pages)) != end ||
+			n.owner.Kids[i] != c {
 			n.owner.Reflow()
 
 			return
@@ -470,6 +474,7 @@ func (n *Strip) Leave() int {
 // SealPages fixes the page boundary before adding strip controls.
 func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
+	n.firstControl = nil
 }
 
 // Pages excludes trailing strip controls from selection.
@@ -485,7 +490,15 @@ func (n *Strip) Pages() []*rasm.Base {
 		}
 	}
 
-	if n.pageLimit > 0 && n.pageLimit < len(kids) {
+	if n.firstControl == nil && n.pageLimit > 0 && n.pageLimit < len(kids) {
+		n.firstControl = kids[n.pageLimit]
+	}
+
+	if n.firstControl != nil && (n.pageLimit < 0 || n.pageLimit >= len(kids) || kids[n.pageLimit] != n.firstControl) {
+		n.pageLimit = slices.Index(kids, n.firstControl)
+	}
+
+	if n.firstControl != nil && n.pageLimit >= 0 {
 		return kids[:n.pageLimit]
 	}
 
