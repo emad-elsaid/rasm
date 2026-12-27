@@ -137,9 +137,12 @@ func (w *Codeview) Arrange(rd *rasm.Renderer) {
 	w.caption.Fit(rd)
 	w.measureLines(rd)
 
-	r := w.LayoutRect
-	width := min(rasm.NaturalW(w.ChildBase(0), rd), max(0, r.W()))
-	rasm.Arrange(w.ChildBase(0), r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
+	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
+		r := w.LayoutRect
+		width := min(rasm.NaturalW(child, rd), max(0, r.W()))
+		rasm.Arrange(child, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
+	}
+
 	w.clamp(rd)
 }
 
@@ -172,7 +175,11 @@ func (w *Codeview) Wheel(e *input.Event) int {
 
 // DrawTree clips the visible source rows independently of the toolbar and gutter.
 func (w *Codeview) DrawTree(rd *rasm.Renderer) {
-	defer rasm.DrawTree(w.ChildBase(0), rd)
+	width := w.W
+	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
+		width -= child.W
+		defer rasm.DrawTree(child, rd)
+	}
 
 	w.measureLines(rd)
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
@@ -180,7 +187,7 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	w.caption.Bold = true
 	w.caption.Paint(
 		rd,
-		rasm.Pixels(w.X, w.Y, w.W-w.ChildBase(0).W, rd.Unit()),
+		rasm.Pixels(w.X, w.Y, width, rd.Unit()),
 		w.language,
 		rd.Theme.Text,
 		rasm.AlignLeft,

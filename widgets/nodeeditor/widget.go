@@ -455,6 +455,10 @@ func (editor *NodeEditor) Arrange(rd *rasm.Renderer) {
 	}
 
 	for _, kid := range editor.nodes {
+		if kid.Parent() != &editor.Base {
+			continue
+		}
+
 		x, y, w, h := graphnode.ScreenRect(editor, kid)
 		oldH := kid.LayoutRect.H()
 		rasm.Arrange(kid, x, y, w, h, rd)
@@ -977,7 +981,7 @@ func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 	}
 
 	for i, kid := range editor.nodes {
-		if kid.Visible() {
+		if kid.Parent() == &editor.Base && kid.Visible() {
 			drawNode(rd, editor, kid, i, linked)
 		}
 	}
@@ -1031,7 +1035,7 @@ func nodeAt(editor *NodeEditor, x, y int) int {
 	gy := gyOf(editor, float32(y))
 	for i := editor.ChildCount() - 1; i >= 0; i-- {
 		v := editor.node(i)
-		if !v.Visible() {
+		if v.Parent() != &editor.Base || !v.Visible() {
 			continue
 		}
 
@@ -1051,6 +1055,9 @@ func socketAt(editor *NodeEditor, x, y int) (node int, isInput bool, k int, ok b
 
 	for i := editor.ChildCount() - 1; i >= 0; i-- {
 		nd := editor.node(i)
+		if nd.Parent() != &editor.Base {
+			continue
+		}
 
 		for pass := range 2 {
 			in := pass == 1
@@ -1332,6 +1339,10 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 	rd.ViewScale = s
 
 	for _, kid := range editor.nodes {
+		if kid.Parent() != &editor.Base {
+			continue
+		}
+
 		g := &kid.State
 
 		g.BodyHeight = 0

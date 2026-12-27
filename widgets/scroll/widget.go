@@ -94,8 +94,8 @@ func (n *Viewport) SetExtent(height float32) {
 func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 	var cw float32
 
-	if n.ChildCount() > 0 {
-		cw = rasm.NaturalW(n.ChildBase(0), rd)
+	if kid := n.content(); kid != nil {
+		cw = rasm.NaturalW(kid, rd)
 	}
 
 	h := float32(n.height)
@@ -120,7 +120,11 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		return
 	}
 
-	kid := n.ChildBase(0)
+	kid := n.content()
+	if kid == nil {
+		return
+	}
+
 	r := n.LayoutRect
 
 	// A second full-width probe at the same bounds would make wrapping
@@ -243,17 +247,25 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
+func (n *Viewport) content() *rasm.Base {
+	for _, kid := range n.OwnerBase().ChildBases() {
+		return kid
+	}
+
+	return nil
+}
+
 func (n *Viewport) contentHeight(rd *rasm.Renderer) float32 {
-	owner := n.OwnerBase()
 	if n.extent > 0 {
 		return n.extent
 	}
 
-	if owner.ChildCount() == 0 {
+	kid := n.content()
+	if kid == nil {
 		return 0
 	}
 
-	_, h := rasm.Natural(owner.ChildBase(0), rd)
+	_, h := rasm.Natural(kid, rd)
 
 	return h
 }

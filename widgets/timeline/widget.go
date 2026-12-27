@@ -252,7 +252,7 @@ func (w *Timeline) Hit(x, y int) *rasm.Base {
 	if x >= w.X+w.headerWidth() {
 		for i := w.ChildCount() - 1; i >= 0; i-- {
 			child := w.ChildBase(i)
-			if child == &w.caption.Base {
+			if child.Parent() != &w.Base || child == &w.caption.Base {
 				continue
 			}
 

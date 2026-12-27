@@ -649,7 +649,7 @@ func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
 
 // Managed reports whether a visible child uses the manager.
 func (l *Layout) Managed(c *rasm.Base, manager int) bool {
-	return c.Visible() && l.items[c].Manager == manager
+	return c.Parent() == l.owner && c.Visible() && l.items[c].Manager == manager
 }
 
 // Place positions a visible child or clears hidden and unmanaged bounds without arranging descendants.
@@ -735,5 +735,5 @@ func (l *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (width, height float
 }
 
 func (l *Layout) geomShown(c *rasm.Base) bool {
-	return c.Visible() && l.items[c].Manager != GeomNone
+	return c.Parent() == l.owner && c.Visible() && l.items[c].Manager != GeomNone
 }

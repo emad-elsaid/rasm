@@ -3,13 +3,25 @@
 package popoverpanel
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/stretchr/testify/require"
 )
 
@@ -37,6 +49,79 @@ func (b *editBody) ClearEdit() {
 		b.onClear = nil
 
 		fn()
+	}
+}
+
+func TestPopoverPanel_BorrowedBody(t *testing.T) {
+	packed := frame.New(text.New("Body", text.Opt{}))
+	packed.SetChildLayout(packed.Child(0), frame.Item{Manager: frame.GeomPack})
+
+	tracks := timeline.New(timeline.Opt{})
+	tracks.SetEvents([]timeline.Event{{Child: text.New("Body", text.Opt{}), Duration: 1}})
+
+	node := graphnode.New("Node", graphnode.Opt{Body: text.New("Body", text.Opt{})})
+	node.SetGeometry(rasm.Geom{Reqh: 50})
+
+	region := area.New("Editor", text.New("Body", text.Opt{Events: true}), area.Opt{})
+
+	for name, widget := range map[string]rasm.Widget{
+		"area":       area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}),
+		"frame":      packed,
+		"nodeeditor": nodeeditor.New(nodeeditor.Opt{}, node),
+		"screen":     screen.New(screen.Opt{}, region),
+		"scroll":     scroll.New(text.New("Body", text.Opt{}), scroll.Opt{Height: 160}),
+		"sidebar":    sidebar.New(sidebar.Opt{}, text.New("Body", text.Opt{})),
+		"timeline":   tracks,
+		"panel":      panel.New("Title", panel.Opt{}, text.New("Body", text.Opt{})),
+		"disclosure": disclosure.New("Title", disclosure.Opt{}, text.New("Body", text.Opt{})),
+		"codeview":   codeview.New("value", codeview.Opt{}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := widget.BaseWidget()
+			body := owner.ChildBase(0)
+
+			if widget == tracks {
+				body = owner.ChildBase(1)
+			}
+
+			body.SetEvents(true)
+
+			s := coretest.New(owner, 480, 320)
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			popup := New(owner, body)
+
+			popup.Placement().AtX, popup.Placement().AtY = 32, 48
+			s.Ctx.Popups.Open(popup, owner, nil)
+
+			bounds := body.LayoutRect
+			require.NotEqual(t, original, bounds)
+			require.False(t, rasm.Hit(owner, body.X+1, body.Y+1).IsWithin(body))
+
+			draws := make(map[*rasm.Base]int)
+
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+				if n.IsWithin(body) {
+					draws[n]++
+				}
+			}}
+
+			owner.Relayout()
+			s.Frame()
+			require.Equal(t, bounds, body.LayoutRect)
+			require.NotEmpty(t, draws)
+
+			for _, count := range draws {
+				require.Equal(t, 1, count)
+			}
+
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+			require.Equal(t, original, body.LayoutRect)
+		})
 	}
 }
 
