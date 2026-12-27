@@ -286,9 +286,15 @@ func TestTree_Key(t *testing.T) {
 		ctx.Motion(100, 10, 0)
 		require.Equal(t, 1, ctx.Key("", "F2", 0))
 		ctx.Key("after", "", 0)
-		New([]*Node{item}, Opt{})
+
+		other := New([]*Node{item}, Opt{})
+		require.Equal(t, -1, SelectTreeItem(tr, item))
+		require.Nil(t, Selected(tr))
+		require.Equal(t, 0, SelectTreeItem(other, item))
+
 		ctx.Key("", "Return", 0)
 		require.Equal(t, "before", item.Label())
+		require.Same(t, item, Selected(other))
 	})
 
 	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
@@ -876,6 +882,42 @@ func TestNode_Ref(t *testing.T) {
 }
 
 func TestSelectTreeItem(t *testing.T) {
+	t.Run("Reject nonmembers", func(t *testing.T) {
+		current := Item("current", NodeOpts{})
+		tr := New([]*Node{current}, Opt{OnChange: func(*Node) { t.Fatal("unexpected change") }})
+		s := coretest.New(tr, 220, 180)
+
+		defer s.Close()
+
+		foreign := Item("outsider", NodeOpts{})
+		New([]*Node{foreign}, Opt{})
+		Select(tr, current)
+
+		for _, invalid := range []*Node{foreign, Item("detached", NodeOpts{})} {
+			require.Equal(t, -1, SelectTreeItem(tr, invalid))
+			require.Same(t, current, Selected(tr))
+			Select(tr, invalid)
+			require.Same(t, current, Selected(tr))
+			require.InDelta(t, 0, tr.ScalarValue(), 0)
+
+			text, ok := tr.ToText()
+			require.True(t, ok)
+			require.Equal(t, "current", text)
+		}
+	})
+
+	t.Run("Collapsed descendant", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		root := Item("root", NodeOpts{}, child)
+		root.SetExpanded(false)
+
+		tr := New([]*Node{root}, Opt{})
+		require.Equal(t, -1, SelectTreeItem(tr, child))
+		require.Same(t, child, Selected(tr))
+		root.SetExpanded(true)
+		require.InDelta(t, 1, tr.ScalarValue(), 0)
+	})
+
 	row := Item("x", NodeOpts{})
 	tree := New([]*Node{row}, Opt{})
 	coretest.Bind(column.New(column.Opt{}, tree))
