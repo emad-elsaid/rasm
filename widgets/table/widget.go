@@ -36,7 +36,7 @@ type Table[T any] struct {
 func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
 
-	w.Init(model[T]{w})
+	w.ConfigureModel(model[T]{w})
 	rasm.InitBase(w)
 	o.Apply(w)
 

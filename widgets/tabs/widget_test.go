@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +72,30 @@ func TestTabs_SetScrollX(t *testing.T) {
 }
 
 func TestTabs_Arrange(t *testing.T) {
+	t.Run("a borrowed page does not select its neighbor", func(t *testing.T) {
+		first, second := labelNode("First"), labelNode("Second")
+		n := New([]Tab{{Page: first}, {Page: second}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, first), n, nil)
+		s.Frame()
+		require.False(t, second.Visible())
+		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
+
+		n.Select(1)
+		s.Frame()
+		require.Same(t, second, n.CurrentPage())
+		require.True(t, second.Visible())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.False(t, first.Visible())
+		require.Same(t, second, n.CurrentPage())
+	})
+
 	t.Run("add page after first frame", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}}, Opt{})
 		s := coretest.New(n, 320, 160)
@@ -656,4 +681,55 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, current)
 	})
+}
+
+func TestStrip_PageCount(t *testing.T) {
+	t.Run("sealed caption", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n.SealPages()
+		n.Select(2)
+		require.Zero(t, n.Current)
+		require.Equal(t, 2, n.PageCount())
+
+		n.Add(labelNode("control"))
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+	})
+
+	t.Run("sealed without pages", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SealPages()
+		n.Add(labelNode("control"))
+		require.Zero(t, n.PageCount())
+		require.Empty(t, n.Pages())
+	})
+
+	t.Run("borrowed caption", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		panel := popoverpanel.New(&n.Base, &n.caption.Base)
+		s.Ctx.Popups.Open(panel, n, nil)
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+	})
+}
+
+func TestStrip_Pages(t *testing.T) {
+	a, b := column.New(column.Opt{}), column.New(column.Opt{})
+	n := New([]Tab{{Page: a}, {Page: b}}, Opt{})
+	pages := n.Pages()
+	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
+
+	pages[0] = nil
+
+	require.Same(t, a, n.Child(0))
+
+	n.Move(n.caption, 1)
+	require.Same(t, n.caption, n.Child(1))
+	n.Select(1)
+	require.Same(t, b, n.Page())
 }

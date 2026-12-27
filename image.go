@@ -224,7 +224,7 @@ type imageRef struct {
 }
 
 func nodeImageData(n *Base) *ImageData {
-	if d, ok := n.owner().(interface{ imageState() *ImageData }); ok {
+	if d, ok := n.Widget().(interface{ imageState() *ImageData }); ok {
 		return d.imageState()
 	}
 

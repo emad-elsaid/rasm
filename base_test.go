@@ -152,6 +152,96 @@ func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 
+func TestBase_Init(t *testing.T) {
+	w := &captionFixture{Text: "Title"}
+
+	var widget Widget = w
+
+	require.Panics(t, widget.Init)
+	require.Nil(t, w.Widget())
+
+	InitBase(w)
+	widget.Init()
+	require.Same(t, w, w.Widget())
+}
+
+type declaredChildrenFixture struct {
+	Base
+	first, second Widget
+}
+
+func (*declaredChildrenFixture) ChildCount() int {
+	return 2
+}
+
+func (w *declaredChildrenFixture) Child(i int) Widget {
+	switch i {
+	case 0:
+		return w.first
+	case 1:
+		return w.second
+	}
+
+	return nil
+}
+
+type incompleteFixture struct{ Base }
+
+func (*incompleteFixture) ChildCount() int {
+	return 1
+}
+
+func TestBase_InitChildren(t *testing.T) {
+	t.Run("raw and promoted defaults", func(t *testing.T) {
+		for _, owner := range []Widget{&Base{}, &rowFixture{}} {
+			n := InitBase(owner)
+			require.Zero(t, n.ChildCount())
+			require.Nil(t, n.Child(0))
+			require.Nil(t, n.ChildBase(-1))
+			require.True(t, n.Add(newTestRow()))
+			require.Same(t, owner.Child(0), n.Child(0))
+		}
+	})
+
+	t.Run("declared slots need no backing list", func(t *testing.T) {
+		first, second := newTestRow(), InitBase(&Base{})
+		n := InitBase(&declaredChildrenFixture{first: first, second: second})
+		require.Nil(t, n.list)
+		require.Same(t, first, n.Child(0))
+		require.Same(t, second, n.Child(1))
+		require.Same(t, n, second.Parent())
+	})
+
+	t.Run("invalid declarations", func(t *testing.T) {
+		mounted, owned, duplicate := newTestRow(), newTestRow(), newTestRow()
+		ctx := NewContext(mounted)
+
+		defer ctx.Free()
+
+		owner := newTestStack(owned)
+		cycle := &declaredChildrenFixture{}
+
+		cycle.first = &declaredChildrenFixture{first: cycle}
+
+		for name, w := range map[string]Widget{
+			"missing reader": &incompleteFixture{},
+			"missing child":  &declaredChildrenFixture{},
+			"typed nil":      &declaredChildrenFixture{first: (*rowFixture)(nil)},
+			"mounted":        &declaredChildrenFixture{first: mounted},
+			"owned":          &declaredChildrenFixture{first: owned},
+			"duplicate":      &declaredChildrenFixture{first: duplicate, second: duplicate},
+			"cycle":          cycle,
+		} {
+			t.Run(name, func(t *testing.T) {
+				require.Panics(t, func() { InitBase(w) })
+			})
+		}
+
+		require.Same(t, ctx, mounted.Ctx())
+		require.Same(t, owner, owned.ParentWidget())
+	})
+}
+
 func TestInitBase(t *testing.T) {
 	t.Run("Base state stays generic", func(t *testing.T) {
 		pkg := kernelTypes(t)
@@ -222,7 +312,7 @@ func TestInitBase(t *testing.T) {
 
 		hooked = &detachFixture{
 			Meta:     Metadata{Name: "hooked"},
-			detach:   func(c *Base) { require.Equal(t, hooked.BaseWidget(), c.Parent) },
+			detach:   func(c *Base) { require.Equal(t, hooked.BaseWidget(), c.parent) },
 			detached: func(c *Base) { detached = c },
 		}
 
@@ -231,7 +321,7 @@ func TestInitBase(t *testing.T) {
 		root.Add(child)
 		root.Remove(child)
 		require.Equal(t, child, detached)
-		require.Nil(t, child.Parent)
+		require.Nil(t, child.parent)
 	})
 }
 
@@ -304,7 +394,7 @@ func TestBase_Free(t *testing.T) {
 		parent2.Add(child2)
 		parent2.Free()
 		require.Zero(t, freed)
-		require.Nil(t, child2.Parent)
+		require.Nil(t, child2.parent)
 	})
 
 	t.Run("FreeChildSkipsDetachHooks", func(t *testing.T) {
@@ -339,28 +429,66 @@ func TestBase_Remove(t *testing.T) {
 	root.Add(b)
 	root.Add(c)
 
-	backing := root.Kids[:3:3]
+	backing := root.list.nodes[:3:3]
 	root.Remove(a)
-	require.Equal(t, []*Base{b, c}, root.Kids)
+	require.Equal(t, []*Base{b, c}, root.list.nodes)
 	require.Nil(t, backing[2], "the vacated slot must not retain the node")
 }
 
+func TestChildList_Detach(t *testing.T) {
+	var rows ChildList
+
+	calls := 0
+	owner := &detachFixture{detached: func(*Base) { calls++ }}
+	InitBase(owner, &rows)
+
+	owner.detach = func(child *Base) {
+		owner.detach = func(*Base) { t.Fatal("called Detach twice") }
+
+		require.False(t, rows.Remove(child))
+		require.Same(t, owner, child.ParentWidget())
+	}
+
+	row := newTestRow()
+	require.True(t, rows.Add(row))
+	require.True(t, rows.Remove(row))
+	require.Equal(t, 1, calls)
+	require.Nil(t, row.Parent())
+}
+
 func TestBase_AddAt(t *testing.T) {
+	t.Run("Detached frees the pending child", func(t *testing.T) {
+		from := &detachFixture{detach: func(*Base) {}, detached: func(n *Base) { n.Free() }}
+		InitBase(from)
+
+		destroyed := 0
+		child := InitBase(&freeFixture{free: func() { destroyed++ }})
+		child.Add(newTestRow())
+		from.Add(child)
+
+		target := newTestStack()
+
+		require.False(t, target.Add(child))
+		require.Equal(t, 1, destroyed)
+		require.Nil(t, child.Parent())
+		require.Zero(t, target.ChildCount())
+	})
+
 	t.Run("DetachHookReparents", func(t *testing.T) {
 		target, other, child := newTestStack(), newTestStack(), newTestStack()
 		from := &detachFixture{detached: func(*Base) {}}
 		InitBase(from)
 
 		from.detach = func(n *Base) {
-			from.detach = func(*Base) {}
+			from.detach = func(*Base) { t.Fatal("called Detach twice") }
 
 			require.True(t, other.Add(n))
 		}
 		from.Add(child)
 		require.False(t, target.Add(child))
-		require.Same(t, other.BaseWidget(), child.Parent)
+		require.Same(t, other.BaseWidget(), child.parent)
 		require.Same(t, child, other.Child(0))
-		require.Empty(t, target.Kids)
+		require.Zero(t, target.ChildCount())
 	})
 
 	calls := 0
@@ -378,8 +506,8 @@ func TestBase_AddAt(t *testing.T) {
 
 	require.True(t, to.Add(child))
 	require.Equal(t, 1, calls)
-	require.Equal(t, to, child.Parent)
-	require.Equal(t, []*Base{child}, to.Kids)
+	require.Equal(t, to, child.parent)
+	require.Same(t, child, to.ChildBase(0))
 	require.Zero(t, from.ChildCount())
 }
 
@@ -491,7 +619,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(2).Play(first.AnimationPlayer()).Release()
 		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
 		ctx.Root.Add(parent)
-		require.Nil(t, second.Parent)
+		require.Nil(t, second.parent)
 		require.False(t, second.AnimationPlayer().Player().Active())
 	})
 
@@ -535,7 +663,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(2).Play(child.AnimationPlayer()).Release()
 		anim.Setter(sibling.SetHeight).To(3).Play(sibling.AnimationPlayer()).Release()
 		ctx.Root.Add(parent)
-		require.Nil(t, child.Parent)
+		require.Nil(t, child.parent)
 		require.True(t, child.AnimationPlayer().Player().Active())
 		require.True(t, leaf.AnimationPlayer().Player().Active())
 

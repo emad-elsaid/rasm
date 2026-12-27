@@ -249,7 +249,7 @@ func (w *Swatch) ownsPopup() bool {
 
 	for index := range ctx.Popups.Len() {
 		p := ctx.Popups.At(index)
-		if p.Parent == &w.Base {
+		if p.Parent() == &w.Base {
 			return true
 		}
 	}

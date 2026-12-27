@@ -36,7 +36,7 @@ type CodeEditor struct {
 func New(source string, o Opt) *CodeEditor {
 	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
 	rasm.InitBase(w)
-	w.Init(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
+	w.Configure(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
 
 	w.hint = text.New("", text.Opt{CaptionOf: &w.Base})
 

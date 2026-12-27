@@ -405,11 +405,15 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate sample for %s", name)
-			require.Equal(t, name, strings.ReplaceAll(rasm.BaseOf(w).Type(), "_", ""), "widget identity: %T", w)
+
+			base := w.BaseWidget()
+			w.Init()
+			require.Same(t, w, base.Widget())
+			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
 			samples[name] = true
 
-			rasm.BaseOf(w).Free()
+			base.Free()
 		}
 
 		for _, dir := range dirs {
@@ -1029,6 +1033,9 @@ func samplePanels() []rasm.Widget {
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
 	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
+	body := content()
+	preview := popoverpanel.New(nil, &body.Base)
+	preview.Add(body)
 
 	return []rasm.Widget{
 		menu.New(actions, menu.Opt{}),
@@ -1044,7 +1051,7 @@ func samplePanels() []rasm.Widget {
 		pathfield.New("File", "scene.png", pathfield.Opt{}),
 		pie.New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
 		popover.New("Options", popover.Opt{}, content()),
-		popoverpanel.New(&content().Base, &content().Base),
+		preview,
 		progress.New(0.6, progress.Opt{}),
 		propertyinspector.New(
 			[]propertyinspector.Field{
@@ -1130,8 +1137,8 @@ func sampleBrowser(dir string) rasm.Widget {
 	w := filebrowser.New(dir, filebrowser.Opt{})
 	w.SetSearch("missing-asset")
 
-	for _, child := range w.Kids {
-		if field, ok := child.Widget.(*textfield.TextField); ok {
+	for child := range w.Children() {
+		if field, ok := child.(*textfield.TextField); ok {
 			field.Text = "Assets"
 		}
 	}

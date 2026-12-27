@@ -22,7 +22,7 @@ type Breadcrumb struct {
 // New takes path labels in root-to-current order.
 func New(path []string, o Opt) *Breadcrumb {
 	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	w.layout.Init(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
+	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
 	w.SetPath(path)
 
 	return w
@@ -40,8 +40,8 @@ func (*Breadcrumb) WidgetInfo() rasm.Metadata {
 
 // SetPath replaces the displayed path without invoking OnNavigate.
 func (w *Breadcrumb) SetPath(path []string) {
-	for len(w.Kids) > 0 {
-		w.Kids[len(w.Kids)-1].Free()
+	for w.ChildCount() > 0 {
+		w.ChildBase(w.ChildCount() - 1).Free()
 	}
 
 	for i, name := range path {
@@ -70,29 +70,37 @@ func (w *Breadcrumb) SetPath(path []string) {
 func (w *Breadcrumb) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 
-	for _, child := range w.Kids {
+	for _, child := range w.ChildBases() {
 		child.SetEnabled(on)
 	}
 }
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
 func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
-	return flex.Measure(rd, flex.Opt{Gap: new(0)}, w.Kids...)
+	for child := range w.Children() {
+		cw, ch := rasm.Natural(child, rd)
+
+		width += cw
+
+		height = max(height, ch)
+	}
+
+	return width, height
 }
 
 // Arrange keeps the deepest complete trail that fits, always showing the current location.
 func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 	r := w.LayoutRect
-	start := len(w.Kids) - 1
+	start := w.ChildCount() - 1
 
 	if start < 0 {
 		return
 	}
 
-	width := rasm.NaturalW(w.Kids[start], rd)
+	width := rasm.NaturalW(w.ChildBase(start), rd)
 
 	for start >= 2 {
-		pair := rasm.NaturalW(w.Kids[start-2], rd) + rasm.NaturalW(w.Kids[start-1], rd)
+		pair := rasm.NaturalW(w.ChildBase(start-2), rd) + rasm.NaturalW(w.ChildBase(start-1), rd)
 		if width+pair > r.W() {
 			break
 		}
@@ -102,7 +110,7 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 		start -= 2
 	}
 
-	for i, child := range w.Kids {
+	for i, child := range w.ChildBases() {
 		child.SetLayoutHidden(i < start)
 	}
 

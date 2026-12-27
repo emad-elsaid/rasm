@@ -12,11 +12,112 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/split"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+type sidebar struct {
+	Column
+	Title  text.Text
+	action sidebarAction
+}
+
+func (s *sidebar) Init() {
+	s.InitFor(s, &s.action)
+}
+
+func (*sidebar) ChildCount() int {
+	return 1
+}
+
+func (s *sidebar) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &s.Title
+	}
+
+	return nil
+}
+
+func (*sidebar) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "sidebar", Flags: rasm.ClsInteractive}
+}
+
+func (s *sidebar) Press(*input.Event) int {
+	rasm.Emit(s, rasm.EvClick, nil, 0, 0)
+
+	return 1
+}
+
+type sidebarAction struct {
+	attachments int
+	click       func()
+}
+
+func (a *sidebarAction) AttachTo(owner *rasm.Base) {
+	a.attachments++
+	rasm.On(owner, rasm.Handlers{Click: a.click})
+}
+
+func TestColumn_InitFor(t *testing.T) {
+	var clicks []string
+
+	a := sidebar{Padding: 12, Title: text.Text{Text: "Settings", Bold: true}}
+	b := sidebar{Spacing: 7, Align: true, Title: text.Text{Text: "Help"}}
+
+	a.action.click = func() { clicks = append(clicks, a.Title.Text) }
+	b.action.click = func() { clicks = append(clicks, b.Title.Text) }
+
+	for _, ui := range []*sidebar{&a, &b, &a} {
+		var root rasm.Widget = ui
+
+		s := coretest.New(root, 160, 80)
+		s.Frame()
+		require.Same(t, &ui.Base, s.Ctx.Root)
+		require.Same(t, ui, s.Ctx.Root.Widget())
+		require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+		require.Same(t, &ui.Title.Base, ui.Title.OwnerBase())
+		require.Same(t, ui, ui.Title.ParentWidget())
+		require.Equal(t, "sidebar", ui.Type())
+		require.Equal(t, 1, ui.action.attachments)
+
+		s.Click(5, 5, 0)
+		s.Close()
+	}
+
+	require.Equal(t, []string{"Settings", "Help", "Settings"}, clicks)
+	require.True(t, a.Title.Bold)
+	require.Equal(t, 12, a.Padding)
+	require.Zero(t, a.Spacing)
+	require.False(t, b.Title.Bold)
+	require.True(t, b.Align)
+	require.Equal(t, 7, b.Spacing)
+}
+
+func TestColumn_Init(t *testing.T) {
+	w := Column{Padding: 4}
+	w.Init()
+	require.Same(t, &w, w.Widget())
+
+	a, b := text.New("First", text.Opt{}), text.New("Second", text.Opt{})
+	require.True(t, w.Add(a))
+	require.True(t, w.Add(b))
+
+	s := coretest.New(&w, 160, 80)
+	defer s.Close()
+
+	s.Frame()
+	require.Equal(t, 4, a.X)
+	require.Equal(t, a.Y+a.H, b.Y)
+
+	w.SetSpacingUnits(1)
+	w.Init()
+	s.Frame()
+	require.Equal(t, a.Y+a.H+s.Ctx.RD.Unit(), b.Y)
+}
 
 func TestNew(t *testing.T) {
 	t.Run("FractionalFill", func(t *testing.T) {
@@ -145,7 +246,7 @@ func TestNew(t *testing.T) {
 			Padding: 4,
 		}, a, b)
 		require.Equal(t, "column", col.Type())
-		require.Len(t, col.Kids, 2)
+		require.Equal(t, 2, col.ChildCount())
 		require.Same(t, a, col.Child(0))
 		require.Same(t, b, col.Child(1))
 

@@ -19,7 +19,7 @@ type Menubar struct {
 // New places pulldowns on the left and the Right group on the right.
 func New(opt Opt, items ...rasm.Widget) *Menubar {
 	n := &Menubar{}
-	n.layout.Init(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
+	n.layout.InitFor(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
 	n.layout.SetPaddingUnits(0.2)
 
 	for _, w := range opt.Right {
@@ -40,7 +40,7 @@ func (*Menubar) WidgetInfo() rasm.Metadata {
 }
 
 func firstTrailing(c *rasm.Base) bool {
-	for _, sibling := range c.Parent.Kids {
+	for _, sibling := range c.Parent().ChildBases() {
 		if sibling.Visible() && !rasm.Is[*menubutton.Menubutton](sibling) {
 			return sibling == c
 		}

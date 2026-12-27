@@ -62,11 +62,11 @@ func (n *Popover) SetIcon(icon icons.Icon) {
 
 // Body is the node that holds a popover's children.
 func Body(popover *Popover) *column.Column {
-	if popover == nil || len(popover.Kids) == 0 {
+	if popover == nil || popover.ChildCount() == 0 {
 		return nil
 	}
 
-	return rasm.As[*column.Column](popover.Kids[0])
+	return rasm.As[*column.Column](popover.Child(0))
 }
 
 // WidgetInfo marks the button as a popup owner.
@@ -100,8 +100,8 @@ func (n *Popover) Press(e *input.Event) int {
 
 	if menu.OwnsPopup(&n.Base) {
 		ctx.Popups.CloseAll()
-	} else if len(n.Kids) > 0 {
-		ctx.Popups.Open(popoverpanel.New(&n.Base, n.Kids[0]), n, nil)
+	} else if n.ChildCount() > 0 {
+		ctx.Popups.Open(popoverpanel.New(&n.Base, n.ChildBase(0)), n, nil)
 	}
 
 	return 1

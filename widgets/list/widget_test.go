@@ -386,9 +386,9 @@ func (m indexedRows) Text(row int) string {
 	return m.labels[row]
 }
 
-func TestList_Init(t *testing.T) {
+func TestList_ConfigureModel(t *testing.T) {
 	w := New([]string{"Alpha", "Beta"}, 1, Opt{})
-	w.Init(indexedRows{model{w}, w.Items})
+	w.ConfigureModel(indexedRows{model{w}, w.Items})
 
 	s := coretest.New(w, 320, 100)
 
@@ -402,7 +402,7 @@ func TestList_Init(t *testing.T) {
 
 	click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
 
-	w.Init(indexedRows{model{w}, []string{"Other", "New"}})
+	w.ConfigureModel(indexedRows{model{w}, []string{"Other", "New"}})
 	s.Frame()
 
 	require.False(t, a11y.Action(s.Ctx, &click))

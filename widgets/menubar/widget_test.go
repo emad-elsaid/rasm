@@ -103,7 +103,7 @@ func TestNew(t *testing.T) {
 		bar := New(Opt{Right: []rasm.Widget{right}}, mb,
 			menubutton.New("Edit", nil, menubutton.Opt{}))
 		require.Equal(t, "menubar", bar.Type())
-		require.Len(t, bar.Kids, 3)
+		require.Equal(t, 3, bar.ChildCount())
 	})
 }
 

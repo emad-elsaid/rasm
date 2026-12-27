@@ -29,7 +29,7 @@ type forwardingSource struct {
 
 func (n *forwardingSource) ForwardEvent(kind EventKind) *Base {
 	if kind == BuiltinKind(EvChange) {
-		return n.Parent
+		return n.Parent()
 	}
 
 	return nil

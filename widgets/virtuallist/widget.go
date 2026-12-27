@@ -29,7 +29,7 @@ type VirtualList struct {
 	scale         float32
 	heights       heights
 	pending       map[int]bool
-	adding        *rasm.Base
+	mounted       rasm.ChildList
 	gaps          []int // Missing model indices until the next layout.
 	start         int   // Start of the mounted model range.
 	first         int   // Scroll anchor for the next layout.
@@ -39,6 +39,11 @@ type VirtualList struct {
 	arranging     bool
 	changed       bool // A callback requested another layout.
 	discard       bool // Truncation or prepend invalidated staged rows.
+}
+
+type incoming struct {
+	index int
+	row   *rasm.Base
 }
 
 // New builds rows on demand; build must return a fresh detached widget for each zero-based index.
@@ -52,43 +57,15 @@ func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 	return v
 }
 
-// Init binds the viewport once without building any rows.
+// Init binds the viewport and its child list once without building any rows.
 func (v *VirtualList) Init() {
-	if v.OwnerBase() != nil {
+	if v.Widget() != nil {
 		return
 	}
 
 	v.Count = max(0, v.Count)
 	v.pinned = v.FollowEnd
-	rasm.InitBase(v, &v.Viewport)
-}
-
-// Accept admits only the row being mounted by the list.
-func (v *VirtualList) Accept(child *rasm.Base) bool {
-	return child != nil && child == v.adding
-}
-
-// Detach keeps later rows at their model indices when a child leaves the middle of the list.
-func (v *VirtualList) Detach(child *rasm.Base) {
-	if !child.Detaching() {
-		return
-	}
-
-	v.Stale()
-
-	for slot := v.ChildCount() - 1; slot >= 0; slot-- {
-		if v.Child(slot).BaseWidget() != child {
-			continue
-		}
-
-		if slot+1 < v.ChildCount() {
-			index := v.modelIndex(slot)
-
-			v.gaps = slices.Insert(v.gaps, index-v.start-slot, index)
-		}
-
-		return
-	}
+	rasm.InitBase(v, &v.Viewport, &v.mounted)
 }
 
 // WidgetInfo identifies the interactive scrolling viewport.
@@ -237,15 +214,7 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	}
 
 	v.mount(rd)
-
-	y := r.Ymin - v.inset
-
-	for slot := 0; !v.changed && slot < v.ChildCount(); slot++ {
-		h := v.heights.rows[v.heights.origin+v.start+slot]
-		rasm.Arrange(v.Child(slot), r.Xmin, y, width, h, rd)
-
-		y += h
-	}
+	v.placeRows(rd)
 
 	if v.changed || v.ScrollPos() != v.appliedScroll {
 		v.Reflow()
@@ -322,11 +291,6 @@ func (v *VirtualList) modelIndex(slot int) int {
 }
 
 func (v *VirtualList) mount(rd *rasm.Renderer) {
-	type incoming struct {
-		index int
-		row   *rasm.Base
-	}
-
 	entering := make([]incoming, 0, 8)
 	refresh := v.pending
 
@@ -334,7 +298,7 @@ func (v *VirtualList) mount(rd *rasm.Renderer) {
 
 	first, last, inset := v.fill(func(index int) float32 {
 		offset, missing := slices.BinarySearch(v.gaps, index)
-		row := rasm.BaseOf(v.Child(index - v.start - offset))
+		row := v.ChildBase(index - v.start - offset)
 
 		if missing || row == nil || refresh[index] {
 			row = v.buildRow(index)
@@ -361,33 +325,45 @@ func (v *VirtualList) mount(rd *rasm.Renderer) {
 
 	if v.discard || v.ChildCount()+len(entering) != last-first {
 		v.changed = true
-
-		for _, next := range entering {
-			next.row.Free()
-		}
-
-		return
+	} else {
+		entering = v.insert(first, entering)
 	}
 
-	v.start, v.gaps = first, v.gaps[:0]
-
-	slices.SortFunc(entering, func(a, b incoming) int { return cmp.Compare(a.index, b.index) })
-
 	for _, next := range entering {
-		v.add(next.row, next.index-first)
+		next.row.Free()
 	}
 }
 
-func (v *VirtualList) add(row *rasm.Base, slot int) {
-	v.adding = row
+// A mount can interrupt a motion and invalidate the remaining rows.
+func (v *VirtualList) insert(first int, entering []incoming) []incoming {
+	v.start = first
 
-	ok := row.ParentWidget() == nil && v.AddAt(row, slot)
+	slices.SortFunc(entering, func(a, b incoming) int { return cmp.Compare(a.index, b.index) })
 
-	v.adding = nil
+	// Only holes before retained rows affect their model indices.
+	gaps := v.gaps[:0]
+	for i, next := range entering {
+		if next.index-first == v.ChildCount()+i {
+			break
+		}
 
-	if !ok {
-		panic("virtuallist: Build must return a fresh detached widget")
+		gaps = append(gaps, next.index)
 	}
+
+	for i, next := range entering {
+		v.gaps = gaps[min(i+1, len(gaps)):]
+		if next.row.Parent() != nil || !v.mounted.AddAt(next.row, next.index-first) {
+			panic("virtuallist: Build must return a fresh detached widget")
+		}
+
+		if v.discard {
+			return entering[i+1:]
+		}
+	}
+
+	v.gaps = gaps[:0]
+
+	return nil
 }
 
 func (v *VirtualList) buildRow(index int) *rasm.Base {
@@ -395,9 +371,19 @@ func (v *VirtualList) buildRow(index int) *rasm.Base {
 		panic("virtuallist: non-empty list requires Build")
 	}
 
-	row := rasm.InitBase(v.Build(index))
-	if row == nil || row.ParentWidget() != nil || row.Ctx() != nil || v.IsWithin(row) {
+	w := v.Build(index)
+	row := rasm.BaseOf(w)
+
+	if row != nil && row.Widget() == nil {
+		w.Init()
+	}
+
+	if row == nil || row.Parent() != nil || row.Ctx() != nil || v.IsWithin(row) {
 		panic("virtuallist: Build must return a fresh detached widget")
+	}
+
+	if w != row && row.Widget() != w {
+		panic("virtuallist: Init must bind the concrete row")
 	}
 
 	return row
@@ -448,11 +434,16 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 }
 
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
-	if h := v.heights.rows[v.heights.origin+index]; h == 0 {
+	h := v.heights.rows[v.heights.origin+index]
+	if parent := row.Parent(); parent != nil && parent != &v.Base {
+		return cmp.Or(h, v.heights.estimate)
+	}
+
+	if h == 0 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
-	} else if row.ParentWidget() == nil {
+	} else if row.Parent() == nil {
 		return h
 	}
 
@@ -466,15 +457,56 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) fl
 	return height
 }
 
+func (v *VirtualList) placeRows(rd *rasm.Renderer) {
+	y := v.LayoutRect.Ymin - v.inset
+
+	for slot := 0; !v.changed && slot < v.ChildCount(); slot++ {
+		h := cmp.Or(v.heights.rows[v.heights.origin+v.start+slot], v.heights.estimate)
+		if row := v.ChildBase(slot); row.Parent() == &v.Base {
+			rasm.Arrange(row, v.LayoutRect.Xmin, y, v.width, h, rd)
+		}
+
+		y += h
+	}
+}
+
 func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
+	if !v.arranging {
+		v.arranging = true
+		defer func() { v.arranging = false }()
+	}
+
+	// Focus cleanup sees departing rows still linked; motion cleanup sees the gaps.
+	leaving := 0
+
+	if v.discard {
+		for _, row := range v.ChildBases() {
+			if row.Detaching() {
+				leaving++
+			}
+		}
+	}
+
 	for slot := v.ChildCount() - 1; slot >= 0; slot = min(slot, v.ChildCount()) - 1 {
-		i := v.modelIndex(slot)
+		row := v.ChildBase(slot)
+		if row.Detaching() {
+			leaving--
+
+			continue
+		}
+
+		active := slot - leaving
+		i := v.modelIndex(active)
+
 		if i >= first && i < last && !refresh[i] {
 			continue
 		}
 
-		row := v.Child(slot).BaseWidget()
-		if !row.Detaching() {
+		if slot+1 < v.ChildCount() {
+			v.gaps = slices.Insert(v.gaps, i-v.start-active, i)
+		}
+
+		if v.mounted.Remove(row) {
 			row.Free()
 		}
 	}

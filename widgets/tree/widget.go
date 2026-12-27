@@ -71,7 +71,7 @@ type treeData struct {
 func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
-	widget.Init(model{widget})
+	widget.ConfigureModel(model{widget})
 
 	widget.Striped = true
 	rasm.InitBase(widget)
@@ -1031,7 +1031,7 @@ func ClearRowIcons(widget rasm.Widget) {
 		SetRowIcon(tree, nil)
 	}
 
-	for _, kid := range n.Kids {
+	for kid := range n.Children() {
 		ClearRowIcons(kid)
 	}
 }

@@ -13,9 +13,10 @@ height in pixels. By default, the viewport spans eight layout units and each
 row starts with an estimate of one unit. Set `Rows` to change the viewport
 height in units. A positive `Height` overrides `Rows`.
 
-Keep the model outside the list. For a struct literal, call `Init()` at
-the list's final address. Supply `Build` before the list needs its first row.
-The builder runs on the UI goroutine and receives a zero-based model index.
+Keep the model outside the list. Supply `Build` before the list needs its
+first row. The builder runs on the UI goroutine and receives a zero-based
+model index. If you return an uninitialized widget literal, the list calls
+its `Init()` once before measuring it.
 
 ```go
 list := &virtuallist.VirtualList{
@@ -41,9 +42,9 @@ Update the model first, then notify the list on the UI goroutine:
 | Jump to the last message | `list.ScrollToEnd()` |
 
 `Measure` sizes the viewport without building rows. `Arrange` mounts only
-visible rows. `ChildCount()` counts mounted widgets, while `Count` gives the
-model length. `Child(0)` returns the first mounted row or `nil` for an empty
-viewport.
+visible rows. Use `ChildCount()` and `Child(i)` to inspect them. Only the
+list can add, remove, or reorder rows. `Count` gives the model length.
+`Child(0)` returns the first mounted row or `nil` for an empty viewport.
 
 Rows that stay visible during scrolling keep their focus and edits.
 Scrolling a row out of view frees its widget, so store persistent state in

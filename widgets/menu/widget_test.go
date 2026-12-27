@@ -322,7 +322,7 @@ func TestMenuChildRow(t *testing.T) {
 	require.Equal(t, 2, ctx.Popups.Len())
 
 	sub := ctx.Popups.At(1)
-	require.Same(t, &menu.Base, sub.Parent)
+	require.Same(t, &menu.Base, sub.Parent())
 	require.Equal(t, menu.X+menu.W, sub.X) // beside the row
 	require.Equal(t, 0, rasm.As[*Menu](sub).fromRow)
 	require.Equal(t, 0, menuChildRow(menu))
@@ -987,13 +987,13 @@ func TestOpenContextMenu(t *testing.T) {
 		Bind(ctx)
 		ctx.ContextMenu(10, 15, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
-		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent)
+		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent())
 		require.Equal(t, "Copy Value", rasm.As[*Menu](ctx.Popups.At(0)).RowText(0))
 
 		ctx.Popups.CloseAll()
 		ctx.ContextMenu(10, 15, input.FromTouch)
 		require.Equal(t, 1, ctx.Popups.Len())
-		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent)
+		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent())
 	})
 }
 

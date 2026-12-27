@@ -46,7 +46,7 @@ func TestPanel_Measure(t *testing.T) {
 
 	body := p.Body
 	require.NotNil(t, body)
-	require.Same(t, &p.Base, body.Parent)
+	require.Same(t, &p.Base, body.Parent())
 
 	p.SetText("Header")
 
@@ -350,14 +350,14 @@ func TestPanel_Drag(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 200, 400
 		ctx.Layout()
-		require.Same(t, &a.Base, root.Kids[0])
+		require.Same(t, &a.Base, root.ChildBase(0))
 
 		a.DragMode = 1
 		a.dragOrig = 0
 		// drag A below B's middle
 		a.Drag(&input.Event{X: 10, Y: b.Y + b.H - 1})
-		require.Same(t, &b.Base, root.Kids[0])
-		require.Same(t, &a.Base, root.Kids[1])
+		require.Same(t, &b.Base, root.ChildBase(0))
+		require.Same(t, &a.Base, root.ChildBase(1))
 
 		from, to := -1, -1
 
@@ -411,14 +411,14 @@ func TestPanel_Drag(t *testing.T) {
 
 		y := r.b.Y + r.b.H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
-		require.Same(t, &r.b.Base, r.root.Kids[0])
+		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 		r.ctx.Key("", "Escape", 0)
 
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay().Node)
 		r.ctx.Release(r.gripX, y, 0)
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, moves, "a cancelled drag emits no EvMove")
 	})
 
@@ -435,10 +435,10 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Touch(1, input.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.ctx.Grab)
 		r.ctx.Touch(1, input.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
-		require.Same(t, &r.b.Base, r.root.Kids[0])
+		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 
 		r.ctx.Touch(2, input.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
-		require.Same(t, &r.a.Base, r.root.Kids[0], "the second finger cancels the drag")
+		require.Same(t, &r.a.Base, r.root.ChildBase(0), "the second finger cancels the drag")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay().Node)
 		require.Zero(t, moves)
@@ -697,8 +697,8 @@ func TestPanelDragState(t *testing.T) {
 
 				// the sibling previews its new slot; the dragged slot moved too
 				r.ctx.Layout()
-				require.Same(t, &r.b.Base, r.root.Kids[0])
-				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
+				require.Same(t, &r.a.Base, r.root.ChildBase(1))
 				require.NotEqual(
 					t,
 					dragPoint{sibling.X, sibling.Y}, siblingOld,
@@ -729,7 +729,7 @@ func TestPanelDragState(t *testing.T) {
 		r := newDragRig(t)
 		r.press(t, r.a)
 		r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
-		require.Same(t, &r.a.Base, r.root.Kids[0], "no reorder yet")
+		require.Same(t, &r.a.Base, r.root.ChildBase(0), "no reorder yet")
 
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
@@ -1001,13 +1001,13 @@ func TestPanelDragState(t *testing.T) {
 				require.NotNil(t, st)
 
 				if !tc.swaps {
-					require.Same(t, &r.a.Base, r.root.Kids[0], "the wrong axis does not reorder")
+					require.Same(t, &r.a.Base, r.root.ChildBase(0), "the wrong axis does not reorder")
 					require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
 
 					return
 				}
 
-				require.Same(t, &r.b.Base, r.root.Kids[0])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
 				require.Equal(t, dragDestination(st.origin, start, to, tc.axisX), st.drawn)
 			})
 		}
@@ -1024,7 +1024,7 @@ func TestPanelDragState(t *testing.T) {
 
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
-				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
+				require.Same(t, &r.b.Base, r.root.ChildBase(0), "a horizontal parent reorders on X")
 				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
 
 				const m = 6
@@ -1197,8 +1197,8 @@ func TestPanel_Release(t *testing.T) {
 				require.Len(t, moves, 1, "exactly one EvMove")
 				require.Equal(t, tc.from, moves[0].From)
 				require.Equal(t, tc.to, moves[0].To)
-				require.Same(t, &r.b.Base, r.root.Kids[0])
-				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
+				require.Same(t, &r.a.Base, r.root.ChildBase(1))
 
 				require.Zero(t, dragged.DragMode)
 				require.Nil(t, panelDragState(dragged))
@@ -1232,7 +1232,7 @@ func TestPanel_Release(t *testing.T) {
 		r.press(t, r.a)
 		r.ctx.Release(r.gripX, r.gripAY, 0)
 
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, moves, "a press without motion is not a move")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, panelDragState(r.a))
@@ -1264,9 +1264,9 @@ func TestPanel_Cancel(t *testing.T) {
 			y := r.b.Y + r.b.H/2 + 2
 			r.ctx.Motion(r.gripX, y, 0)
 
-			require.Same(t, &r.b.Base, r.root.Kids[0])
+			require.Same(t, &r.b.Base, r.root.ChildBase(0))
 			require.Equal(t, 1, tc.cancel(r))
-			require.Same(t, &r.a.Base, r.root.Kids[0], "the cancel restores the order")
+			require.Same(t, &r.a.Base, r.root.ChildBase(0), "the cancel restores the order")
 			require.Zero(t, r.a.DragMode)
 			require.Nil(t, r.ctx.Overlay().Node)
 			r.ctx.Release(r.gripX, y, 0)
@@ -1291,7 +1291,7 @@ func newParent(name string) *rasm.Base {
 func TestNew(t *testing.T) {
 	empty := New("Closed", Opt{Collapsed: true, Pinned: true, Category: "Cat"})
 	require.Equal(t, "Cat", empty.Category)
-	require.Empty(t, empty.Body.Kids)
+	require.Zero(t, empty.Body.ChildCount())
 
 	p := New("Title", Opt{Collapsed: true, Pinned: true}, text.New("body", text.Opt{}))
 	require.Equal(t, "Title", p.DisplayText())
@@ -1342,7 +1342,7 @@ func TestPanel_Press(t *testing.T) {
 		body := p.Body
 
 		require.NotNil(t, body)
-		require.Len(t, body.Kids, 1)
+		require.Equal(t, 1, body.ChildCount())
 		require.Equal(t, "inside", rasm.As[*text.Text](body.Child(0)).Text)
 		require.Same(t, body, p.Child(0))
 		require.Same(t, hdr, p.Child(1))
