@@ -26,9 +26,15 @@ type entry struct {
 	req   *Request
 }
 
+type residentHeader struct {
+	info imbuf.ImageInfo
+	refs int
+}
+
 // Store keeps recently used images for at least two frames.
 type Store struct {
 	entries    map[key]*entry
+	headers    map[string]residentHeader
 	lruHead    *entry
 	lruTail    *entry
 	budget     int64
@@ -54,6 +60,11 @@ func (c *Store) Stats() Stats {
 	return st
 }
 
+// Info returns the header shared by a source's resident fits, or zero on a miss.
+func (c *Store) Info(src string) imbuf.ImageInfo {
+	return c.headers[src].info
+}
+
 // Peek returns a published result without starting another decode.
 func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	if e := c.entries[keyOf(src, target)]; e != nil {
@@ -71,6 +82,7 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 
 	if c.entries == nil {
 		c.entries = map[key]*entry{}
+		c.headers = map[string]residentHeader{}
 	}
 
 	cacheKey := keyOf(src, target)
@@ -108,8 +120,8 @@ func (c *Store) Complete(req *Request) bool {
 	return true
 }
 
-// Poll publishes decoded pixels and reports successful headers to the source registry.
-func (c *Store) Poll(record func(string, imbuf.ImageInfo)) int {
+// Poll publishes decoded pixels and indexes their source dimensions.
+func (c *Store) Poll() int {
 	done := c.done
 
 	c.done = nil
@@ -133,10 +145,14 @@ func (c *Store) Poll(record func(string, imbuf.ImageInfo)) int {
 			e.used = c.gen
 			c.stats.Decoded++
 
-			record(e.source, imbuf.ImageInfo{
+			header := c.headers[e.source]
+			header.refs++
+
+			header.info = imbuf.ImageInfo{
 				Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
 				Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
-			})
+			}
+			c.headers[e.source] = header
 		} else {
 			c.stats.Failed++
 			c.free(e)
@@ -152,9 +168,12 @@ func (c *Store) FrameBegin(visible func(string, *imbuf.ImBuf) bool) {
 
 	e := c.lruTail
 
-	const entryBytes = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
+	const (
+		entryBytes  = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
+		headerBytes = int64(unsafe.Sizeof("") + unsafe.Sizeof(residentHeader{}))
+	)
 
-	for e != nil && c.stats.Bytes+int64(len(c.entries))*entryBytes > c.limit() {
+	for e != nil && c.stats.Bytes+int64(len(c.entries))*entryBytes+int64(len(c.headers))*headerBytes > c.limit() {
 		prev := e.prev
 		if c.gen-e.used <= 1 {
 			break // LRU order: everything before it is newer
@@ -238,6 +257,17 @@ func (c *Store) touch(e *entry) {
 func (c *Store) free(e *entry) {
 	delete(c.entries, e.key)
 	c.unlink(e)
+
+	if e.ib != nil {
+		header := c.headers[e.source]
+		header.refs--
+
+		if header.refs == 0 {
+			delete(c.headers, e.source)
+		} else {
+			c.headers[e.source] = header
+		}
+	}
 
 	c.stats.Bytes -= e.bytes
 }

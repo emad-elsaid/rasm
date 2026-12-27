@@ -172,11 +172,7 @@ func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	s := c.source(source)
-	if len(s.waiters) == 0 {
-		c.pin(s)
-	}
-
+	s := c.pin(source)
 	view := imageDamage{ctx, rect, key}
 
 	if !slices.Contains(s.waiters, view) {

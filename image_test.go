@@ -236,6 +236,30 @@ func TestContext_SetImageCache(t *testing.T) {
 }
 
 func TestImageCache_Info(t *testing.T) {
+	t.Run("pinned draws preserve idle headers", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		ctx := &Context{images: cache}
+		data, err := os.ReadFile(writeGIF(t))
+		require.NoError(t, err)
+
+		for i := range idleSourceLimit {
+			cache.probe(strconv.Itoa(i), data)
+		}
+
+		rect := Pixels(0, 0, 4, 4)
+		pass := imagePassBegin(ctx, rect)
+		frame := cache.animFrame(ctx, "animation", data)
+		require.NotNil(t, frame)
+		imageNoteWaiter(ctx, "animation", rect, frame.Key)
+		imageNoteWaiter(ctx, "still", rect, gpu.PixmapKey{})
+		pass.endPass()
+
+		require.Equal(t, idleSourceLimit+2, cache.Stats().Sources)
+
+		_, ok := cache.Info("0")
+		require.True(t, ok)
+	})
+
 	t.Run("retry after creation", func(t *testing.T) {
 		cache := NewImageCache()
 		path := filepath.Join(t.TempDir(), "missing.png")
@@ -605,6 +629,68 @@ func TestImageData_SetImageSourceFS(t *testing.T) {
 	})
 }
 
+func TestImageCache_Scaled(t *testing.T) {
+	t.Run("pixel metadata follows the last resident fit", func(t *testing.T) {
+		cache := NewImageCache()
+		cache.SetBudget(0)
+
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 1, cache.Poll())
+		cache.FrameBegin()
+
+		want := imbuf.FitWithin(8, 8)
+		cache.Prefetch(path, want)
+		require.Equal(t, 1, cache.Poll())
+		cache.FrameBegin()
+		require.Equal(t, 1, cache.Stats().Entries)
+
+		frame, ok := cache.Scaled(path, want)
+		require.True(t, ok)
+		require.NotNil(t, frame)
+		cache.FrameBegin()
+		cache.FrameBegin()
+		require.Zero(t, cache.Stats().Entries)
+
+		whole, ok := cache.Whole(path, want)
+		require.True(t, ok)
+		require.Equal(t, want.Fit+imbuf.FitWhole, whole.Fit)
+	})
+
+	for _, read := range []string{"draw", "scaled"} {
+		t.Run(read+" after batch evicts header", func(t *testing.T) {
+			cache := NewImageCache()
+			ctx := &Context{images: cache}
+			path := writeCachePNG(t, 8, 8)
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+			cache.Prefetch(path, imgFit())
+
+			for i := range idleSourceLimit {
+				cache.cached(strconv.Itoa(i), data, imgFit())
+			}
+
+			var frame *imbuf.ImBuf
+
+			if read == "draw" {
+				ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+
+				frame, _, _ = ref.drawFrame(ctx, Pixels(0, 0, 4, 4), imgFit(), false)
+			} else {
+				require.Equal(t, idleSourceLimit+1, cache.Poll())
+
+				frame, _ = cache.Scaled(path, imgFit())
+			}
+
+			require.NotNil(t, frame)
+			require.Equal(t, 4, frame.X)
+			require.Zero(t, cache.Poll())
+			require.Equal(t, idleSourceLimit+1, cache.Stats().Entries)
+			require.Equal(t, idleSourceLimit+1, cache.Stats().Decoded)
+		})
+	}
+}
+
 func TestImageCache_Poll(t *testing.T) {
 	t.Run("ImageCachePollOrdering", func(t *testing.T) {
 		cache := NewImageCache()
@@ -959,6 +1045,26 @@ func TestImageNoteTimed(t *testing.T) {
 }
 
 func TestImageCache_Tick(t *testing.T) {
+	t.Run("intrinsic playback after header eviction", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		ctx := &Context{images: cache}
+		path := writeGIF(t)
+		info, ok := cache.Info(path)
+		require.True(t, ok)
+
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+
+		for i := range idleSourceLimit {
+			cache.probe(strconv.Itoa(i), data)
+		}
+
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+		frame, _, _ := ref.drawFrame(ctx, Pixels(0, 0, 4, 4), imgFit(), true)
+		require.NotNil(t, frame)
+		require.Equal(t, image.Pt(info.Width, info.Height), image.Pt(frame.X, frame.Y))
+	})
+
 	t.Run("shared GIF with different motion preferences", func(t *testing.T) {
 		a, b := NewContext(nil), NewContext(nil)
 		defer a.Free()

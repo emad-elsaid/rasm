@@ -59,7 +59,7 @@ func (c *ImageCache) Stats() ImageCacheStats {
 
 	return ImageCacheStats{
 		Bytes: st.Bytes, Budget: st.Budget, Entries: st.Entries, Sources: len(c.sources),
-		Pending: st.Pending, Decoded: st.Decoded, Failed: st.Failed, Cancelled: st.Cancelled,
+		Pending: st.Pending, Decoded: st.Decoded, Failed: st.Failed,
 		Evicted: st.Evicted, DecodeTime: st.DecodeTime,
 	}
 }
@@ -74,11 +74,7 @@ func (c *ImageCache) Poll() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.store.Poll(func(path string, info imbuf.ImageInfo) {
-		if s := c.source(path); s.info.Width == 0 {
-			s.info = info
-		}
-	})
+	return c.store.Poll()
 }
 
 // FrameBegin advances the generation and evicts unused images over budget.
@@ -209,20 +205,23 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	}
 }
 
-// source finds or creates a record under c.mu.
-func (c *ImageCache) source(src string) *imageSource {
-	if src == "" {
-		return nil
-	}
-
+func (c *ImageCache) newSource(src string) *imageSource {
 	if c.sources == nil {
 		c.sources = map[string]*imageSource{}
 	}
 
+	s := &imageSource{path: src}
+
+	c.sources[src] = s
+
+	return s
+}
+
+// source finds or admits an idle header under c.mu.
+func (c *ImageCache) source(src string) *imageSource {
 	s := c.sources[src]
 	if s == nil {
-		s = &imageSource{path: src}
-		c.sources[src] = s
+		s = c.newSource(src)
 		c.retainIdle(s)
 	} else if s.idle != nil {
 		c.idle.MoveToFront(s.idle)
@@ -231,8 +230,14 @@ func (c *ImageCache) source(src string) *imageSource {
 	return s
 }
 
-func (c *ImageCache) pin(s *imageSource) {
-	if s.idle != nil {
+func (c *ImageCache) pin(src string) *imageSource {
+	s := c.sources[src]
+	switch {
+	case s == nil:
+		s = c.newSource(src)
+	case s.idle == nil:
+		return s
+	default:
 		c.idle.Remove(s.idle)
 
 		s.idle = nil
@@ -243,6 +248,8 @@ func (c *ImageCache) pin(s *imageSource) {
 	}
 
 	c.active[s] = struct{}{}
+
+	return s
 }
 
 func (c *ImageCache) retainIdle(s *imageSource) {
@@ -263,6 +270,14 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 	}
 }
 
+func (c *ImageCache) headerLocked(src string) imbuf.ImageInfo {
+	if s := c.sources[src]; s != nil && s.info.Width > 0 {
+		return c.source(src).info
+	}
+
+	return c.store.Info(src)
+}
+
 func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 	if src == "" {
 		return imbuf.ImageInfo{}, false
@@ -270,8 +285,7 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 
 	c.mu.Lock()
 
-	if s := c.sources[src]; s != nil && s.info.Width > 0 {
-		info := c.source(src).info
+	if info := c.headerLocked(src); info.Width > 0 {
 		c.mu.Unlock()
 
 		return info, true
@@ -323,7 +337,8 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 		return imbuf.ImageFit{}, false
 	}
 
-	if s := c.sources[src]; s == nil || s.info.Width == 0 {
+	info := c.headerLocked(src)
+	if info.Width == 0 {
 		w := want
 
 		w.Fit += imbuf.FitWhole
@@ -331,43 +346,42 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 		return w, true
 	}
 
-	return imbuf.WholeFit(c.source(src).info, want)
+	return imbuf.WholeFit(info, want)
 }
 
 func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImBuf {
-	c.mu.Lock()
-
-	s := c.source(src)
-	if s == nil {
-		c.mu.Unlock()
-
+	if src == "" {
 		return nil
 	}
 
+	c.mu.Lock()
+
+	s := c.pin(src)
 	for !s.animChecked && s.animLoading != nil {
 		ch := s.animLoading
+		s.holds++
 		c.mu.Unlock()
 		<-ch // same source only: wait for its single loader
 		c.mu.Lock()
+
+		s.holds--
 	}
 
 	if ctx != nil && ctx.imagePass.cache == c && c.sources[src] == s {
-		c.pin(s)
 		ctx.imagePass.hold(s)
 	}
 
 	if s.animChecked || c.sources[src] != s {
 		frame := s.animFrame
+		c.retainIdle(s)
 		c.mu.Unlock()
 
 		return frame
 	}
 
-	c.pin(s)
-
 	s.animLoading = make(chan struct{})
 
-	w, h := max(1, s.info.Width), max(1, s.info.Height)
+	w, h := s.info.Width, s.info.Height
 	c.mu.Unlock()
 
 	if data == nil {
@@ -380,7 +394,7 @@ func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImB
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	s.animChecked = a != nil || s.info.Width > 0
+	s.animChecked = a != nil || s.info.Width > 0 || c.store.Info(src).Width > 0
 	s.anim = a
 
 	if first != nil {
