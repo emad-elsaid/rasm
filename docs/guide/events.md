@@ -130,8 +130,15 @@ ctx.Key("a", "a", 0)
 ctx.Wheel(x, y, -1, 0)
 ```
 
-`Press` and `Release` default to the left button. Set `ctx.NextButton` before
-the call for another button. See [Headless Testing](/guide/testing).
+To simulate a click, follow the X11 and Wayland hosts:
+
+| Button | Press | Release |
+|---|---|---|
+| Left | `ctx.Press(x, y, mods)` | `ctx.Release(x, y, mods)` |
+| Middle | `ctx.Button(x, y, 2, false, mods)` | `ctx.Button(x, y, 2, true, mods)` |
+| Right | `ctx.ContextMenu(x, y, mods)` | `ctx.Button(x, y, 3, true, mods)` |
+
+See [Headless Testing](/guide/testing).
 
 ## Typed events
 
@@ -159,6 +166,12 @@ every event before dispatch.
 `unbind()` when the shortcut is no longer needed. If several bindings match,
 the first one still registered wins. `ctx.Bind` returns the same kind of
 cleanup function for shortcuts that dispatch a `rasm.CallEvent`.
+
+Use `+` between modifiers and the key name. Write `+` for the plus key
+alone or `Ctrl++` for Ctrl and the plus key. Modifier and key names ignore
+case for letters `A` through `Z`. The shortcut matches only the specified combination of `Ctrl`,
+`Shift`, and `Alt`. Unknown, repeated, or empty modifiers and missing keys
+make the shortcut invalid.
 
 `menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and

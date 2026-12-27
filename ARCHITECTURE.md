@@ -29,7 +29,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Resizable splits place a `widgets/divider` child in the flex gap. The divider owns the resize hint and handles pointer and touch gestures. Split owns pane weights and optional size constraints.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
 - Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values.
-- Timing: UI and media deadlines use `time.Time` from `time.Now` to preserve monotonic readings. `Context.Now` follows the virtual host during replay. Media stays on real time. Intervals use `time.Duration`.
+- Timing: UI and media deadlines use `time.Time` from `time.Now` to preserve monotonic readings. `Context.Now` follows the virtual host during replay. Media stays on real time. `Context` owns one host timer and preserves remaining frame and long-press delays across clock changes. Intervals use `time.Duration`.
 - EGL: overlapping clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
 - Rendering: `gpu/backends.Drivers()` lists built-in drivers in preference order. `host/selection` filters them by the presentation interfaces in `gpu`. Hosts supply native resources. Drivers probe, initialize and close their own backends.
 - Native resources: X11 closes its private Xlib display after the attached surface. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
@@ -83,6 +83,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
+| `gpu/backends/internal/parity` | Test-only scenes and pixel measurements for independent GL and Vulkan comparisons against software. | gpu |
 | `gpu/backends` | Built-in renderer discovery without device initialization. | gpu and concrete backend packages |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
 | `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |

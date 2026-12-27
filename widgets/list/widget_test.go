@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,6 +22,7 @@ func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *L
 	t.Helper()
 	require.NotNil(t, n)
 	n.SetItems(items)
+	n.SetValueSilent(0)
 
 	ctx := rasm.NewContext(n)
 
@@ -120,11 +122,10 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 4, list.RenameRow)
 	})
 
-	t.Run("ListKeepsValue", func(t *testing.T) {
-		// List and grid indices clamp at zero.
-		require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).ScalarValue()))
-		require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).ScalarValue()),
-			"the toolkit clamps on interaction, not in the constructor")
+	t.Run("bounded selection", func(t *testing.T) {
+		require.InDelta(t, -1, New(nil, 0, Opt{}).ScalarValue(), 0)
+		require.InDelta(t, -1, New([]string{"a", "b"}, -1, Opt{}).ScalarValue(), 0)
+		require.InDelta(t, 0, New([]string{"a"}, 7, Opt{}).ScalarValue(), 0)
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
@@ -209,6 +210,73 @@ func TestScroll(t *testing.T) {
 		def := New(nil, 0, Opt{})
 		require.Equal(t, 5, def.Rows)
 	})
+}
+
+func TestList_SetValue(t *testing.T) {
+	var changes []int
+
+	w := New([]string{"A", "B"}, 0, Opt{
+		OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(w, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	w.SetValueSilent(500)
+	require.InDelta(t, 1, w.ScalarValue(), 0)
+	w.SetValueSilent(-1)
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+	require.Empty(t, changes)
+
+	w.SetValue(500)
+	w.SetValue(2)
+	w.SetValue(-20)
+	w.SetValue(0.5)
+	w.SetValue(math.NaN())
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	w.SetItems(nil)
+	w.SetValue(0)
+	require.Zero(t, w.A11yDo(0, a11y.Click))
+	require.Equal(t, []int{1, -1, 1, -1}, changes)
+}
+
+func TestList_ClearSelection(t *testing.T) {
+	var changes []int
+
+	w := New([]string{"A", "B", "C"}, 0, Opt{
+		OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(w, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	w.SetMark(1, true)
+	w.ClearSelection()
+	require.True(t, w.Marked(1))
+	require.Empty(t, changes)
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	s.Click(w.X+20, w.RowY(2)+w.RowHeight()/2, 0)
+	require.InDelta(t, 2, w.ScalarValue(), 0)
+	require.True(t, s.Ctx.History.Undo())
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	for i := range w.Items {
+		var row a11y.Node
+
+		require.True(t, w.A11yItem(i, &row))
+		require.Zero(t, row.Flags&a11y.Selected)
+	}
+
+	require.True(t, s.Ctx.History.Redo())
+	require.InDelta(t, 2, w.ScalarValue(), 0)
+	require.True(t, w.Marked(1))
+	require.Equal(t, []int{2, -1, 2}, changes)
 }
 
 func TestList_ClearMarks(t *testing.T) {
@@ -310,6 +378,96 @@ func TestList_SetIcons(t *testing.T) {
 }
 
 func TestList_SetItems(t *testing.T) {
+	t.Run("keeps focus after a completed rename", func(t *testing.T) {
+		var names []string
+
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{
+			OnRename: func(row int, name string) {
+				require.Equal(t, 1, row)
+
+				names = append(names, name)
+			},
+		})
+		s := coretest.New(w, 200, 100)
+
+		defer s.Close()
+
+		w.BeginRename(1)
+		s.Key("Renamed", "", 0)
+		s.Key("", "Return", 0)
+		require.False(t, Editing(w))
+		require.True(t, s.Ctx.TakeFocus(w))
+		w.SetItems([]string{"Other"})
+		require.Same(t, &w.Base, s.Ctx.Focus)
+		require.Equal(t, []string{"Renamed"}, names)
+	})
+
+	for _, tc := range []struct {
+		name  string
+		items []string
+		blur  bool
+		ime   bool
+	}{
+		{"same length", []string{"Other", "New"}, false, false},
+		{"shorter on blur", []string{"Other"}, true, false},
+		{"empty during composition", nil, false, true},
+		{"duplicate labels on blur", []string{"Alpha", "Alpha"}, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := New([]string{"Alpha", "Beta"}, 0, Opt{
+				OnRename: func(int, string) { t.Error("replacement reported a rename") },
+			})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			s.Ctx.Motion(100, 20, 0)
+			s.Key("", "F2", 0)
+			s.Key("Renamed", "", 0)
+			require.True(t, Editing(w))
+
+			if tc.ime {
+				s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+				s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "界"})
+				require.True(t, s.Ctx.IME.Composing())
+			}
+
+			w.SetItems(tc.items)
+			require.Nil(t, s.Ctx.Focus)
+			require.False(t, Editing(w))
+			require.False(t, s.Ctx.IME.Composing())
+
+			if tc.blur {
+				s.Ctx.FocusNode(nil)
+			} else {
+				s.Key("", "Return", 0)
+			}
+
+			require.Equal(t, tc.items, ViewItems(w))
+			require.Equal(t, -1, w.RenameRow)
+		})
+	}
+
+	t.Run("replacement during focus transfer", func(t *testing.T) {
+		w := New([]string{"Alpha", "Beta"}, 0, Opt{
+			OnRename: func(int, string) { t.Error("replacement reported a rename") },
+		})
+		items := []string{"Other", "New"}
+		field := textfield.New("", "", textfield.Opt{OnChange: func(string) { w.SetItems(items) }})
+		s := coretest.New(column.New(column.Opt{}, field, w), 240, 240)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+		w.BeginRename(0)
+		require.Nil(t, s.Ctx.Focus)
+		require.False(t, Editing(w))
+		s.Key("Renamed", "", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, items, ViewItems(w))
+	})
+
 	t.Run("silently clamps selection", func(t *testing.T) {
 		w := New([]string{"A", "B", "C"}, 2, Opt{
 			OnChange: func(int) { t.Error("SetItems notified a value change") },
@@ -318,7 +476,10 @@ func TestList_SetItems(t *testing.T) {
 		require.InDelta(t, 1, w.ScalarValue(), 0)
 		w.SetItems(nil)
 		require.Empty(t, w.Items)
-		require.Zero(t, w.ScalarValue())
+		require.InDelta(t, -1, w.ScalarValue(), 0)
+		require.Equal(t, -1, w.model.Selected())
+		w.SetItems([]string{"A"})
+		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})
 
 	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {
@@ -416,9 +577,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)
 
-		l := New(nil, 0, Opt{})
-
-		l.Items = []string{"Alpha", "Beta", "Gamma"}
+		l := New([]string{"Alpha", "Beta", "Gamma"}, 0, Opt{})
 
 		ctx := rasm.NewContext(l)
 
@@ -450,9 +609,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 120)
 
-		l := New(nil, 0, Opt{})
-
-		l.Items = []string{"MMMM"}
+		l := New([]string{"MMMM"}, 0, Opt{})
 
 		ctx := rasm.NewContext(l)
 

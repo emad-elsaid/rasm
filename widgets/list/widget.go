@@ -24,7 +24,7 @@ import (
 type List struct {
 	rasm.Base
 	Edit   *editing.Editor
-	Items  []string
+	Items  []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo bool
 
 	value  float64
@@ -112,14 +112,18 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
-// SetItems replaces the row labels and silently clamps the selected index.
+// SetItems cancels any flat-list rename, replaces the labels and silently clamps the selected index.
 func (w *List) SetItems(items []string) {
 	if w == nil {
 		return
 	}
 
+	if _, flat := w.model.(model); flat && w.RenameRow >= 0 {
+		w.cancelRename()
+	}
+
 	w.Items = slices.Clone(items)
-	w.value = min(w.value, float64(max(0, len(items)-1)))
+	w.value = w.selection(w.value)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -133,19 +137,19 @@ func (w *List) ItemText(i int) string {
 	return w.Items[i]
 }
 
-// ScalarValue returns the selected index.
+// ScalarValue returns the active row index or -1 for no selection.
 func (w *List) ScalarValue() float64 {
 	return w.value
 }
 
 // SetValueSilent selects a row without notifying listeners.
 func (w *List) SetValueSilent(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), false, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), false, w.NoUndo)
 }
 
 // SetValue notifies listeners when the selected index changes.
 func (w *List) SetValue(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), true, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), true, w.NoUndo)
 }
 
 // ClearSelection silently removes the active row without changing multiple-selection marks.
@@ -775,6 +779,12 @@ func (w *List) BeginRename(row int) {
 		return
 	}
 
+	if _, flat := ops.(model); flat && w.RenameRow < 0 {
+		w.cancelRename()
+
+		return
+	}
+
 	w.Edit = edit
 }
 
@@ -786,6 +796,10 @@ func (w *List) ActiveEdit() *editing.Editor {
 // ClearEdit drops the rename buffer on completion or detachment.
 func (w *List) ClearEdit() {
 	w.Edit = nil
+
+	if _, flat := w.model.(model); flat {
+		w.RenameRow = -1
+	}
 }
 
 // Ime exposes composition during a rename.
@@ -805,6 +819,14 @@ func (w *List) DeleteSelection() bool {
 // DeleteSurrounding removes text around the caret during a rename.
 func (w *List) DeleteSurrounding(before, after int) bool {
 	return textfield.DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
+func (w *List) cancelRename() {
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	}
+
+	w.ClearEdit()
 }
 
 func (w *List) maxScroll() int {
@@ -865,6 +887,14 @@ func (w *List) rowState(row, sel int) int {
 	}
 
 	return st
+}
+
+func (w *List) selection(value float64) float64 {
+	if math.IsNaN(value) {
+		return -1
+	}
+
+	return scalar.Clamp(math.Round(value), -1, float64(len(w.Items)-1))
 }
 
 func (w *List) selectedRow(row, sel int) bool {
@@ -968,12 +998,7 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
-	w := m.List
-	if len(w.Items) != 0 {
-		return int(w.value)
-	}
-
-	return -1
+	return int(m.List.value)
 }
 
 func (m model) SelectRow(row int) {

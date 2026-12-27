@@ -14,7 +14,6 @@ type Stats struct {
 	Pending    int
 	Decoded    int
 	Failed     int
-	Cancelled  int
 	Evicted    int
 	DecodeTime time.Duration
 }

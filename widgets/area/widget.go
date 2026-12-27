@@ -241,7 +241,7 @@ func (area *Area) DrawTree(rd *rasm.Renderer) {
 	var lifted *rasm.Base
 
 	if rd.Ctx != nil {
-		lifted = rd.Ctx.Overlay.Node
+		lifted = rd.Ctx.Overlay().Node
 	}
 
 	var deferred *rasm.Base
