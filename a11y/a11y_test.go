@@ -1069,6 +1069,29 @@ func TestAction(t *testing.T) {
 		require.True(t, a11y.Action(s.Ctx, clickItem(t, s, "Other")))
 		require.Equal(t, []string{"Other"}, calls)
 	})
+	t.Run("unrelated menus survive choice replacement", func(t *testing.T) {
+		labels := []string{"Alpha", "Beta"}
+		for _, choice := range []*menu.Choice{
+			&dropdown.New("", labels, "Beta", dropdown.Opt{}).Choice,
+			&enum.New("", labels, "Beta", enum.Opt{}).Choice,
+		} {
+			owner := choice.OwnerBase()
+			t.Run(owner.Type(), func(t *testing.T) {
+				s := actionSession(t, column.New(column.Opt{}, owner), 320, 180)
+				called := false
+
+				menu.Show(s.Ctx, owner, []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}, menu.Opts{})
+				s.Frame()
+
+				inspect := clickItem(t, s, "Inspect")
+
+				choice.SetItems([]string{"Other", "New"})
+				s.Frame()
+				require.True(t, a11y.Action(s.Ctx, inspect))
+				require.True(t, called)
+			})
+		}
+	})
 	t.Run("enum replacement", func(t *testing.T) {
 		w := enum.New("", []string{"Alpha", "Beta"}, "Beta", enum.Opt{})
 		s := actionSession(t, w, 320, 80)

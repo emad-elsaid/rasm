@@ -48,6 +48,7 @@ type Menu struct {
 	query    string
 	history  *RecentSearches
 	palette  bool
+	choices  bool
 	fromRow  int // the parent menu's row that opened this submenu
 	unit     float32
 	offsets  []int
@@ -1015,8 +1016,30 @@ func (n *Choice) SetItems(items []string) {
 
 	if i := ownedPopup(owner); i >= 0 {
 		stack := &owner.Ctx().Popups
-		stack.CloseAfter(stack.At(i - 1))
+		if m := rasm.As[*Menu](stack.At(i)); m != nil && m.choices {
+			stack.CloseAfter(stack.At(i - 1))
+		}
 	}
+}
+
+// OpenChoices opens a menu whose indices refer to the current choices until SetItems replaces them.
+func (n *Choice) OpenChoices(opt Opt) {
+	owner := n.OwnerBase()
+	ctx := owner.Ctx()
+
+	if ctx == nil || len(n.Items) == 0 {
+		return
+	}
+
+	items := make([]rasm.MenuItem, len(n.Items))
+	for i, label := range n.Items {
+		items[i] = rasm.MenuItem{Text: label, Icon: n.ItemIcon(i), Checked: -1, Enabled: 1, Data: i}
+	}
+
+	popup := New(items, opt)
+
+	popup.choices = true
+	ctx.Popups.Open(popup, owner, nil)
 }
 
 // ItemText returns the label or an empty string outside the choice list.
