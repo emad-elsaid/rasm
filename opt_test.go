@@ -681,6 +681,30 @@ func TestDispatch(t *testing.T) {
 		require.True(t, got)
 	})
 
+	t.Run("DispatchShortcut", func(t *testing.T) {
+		s := coretest.New(button.New("Save", button.Opt{}), 100, 40)
+		defer s.Close()
+
+		var calls []string
+		remove := s.Ctx.Bind("ctrol+s", func() { t.Fatal("invalid shortcut") })
+		first := s.Ctx.Bind("Ctrl+s", func() { calls = append(calls, "first") })
+		second := s.Ctx.Bind("ctrl+S", func() { calls = append(calls, "second") })
+
+		s.Key("s", "s", 0)
+		s.Key("", "", 0)
+		s.Key("", "s", input.Ctrl|input.Alt)
+		require.Empty(t, calls)
+		remove()
+
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, []string{"first"}, calls)
+		first()
+		s.Key("", "s", input.Ctrl)
+		second()
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, []string{"first", "second"}, calls)
+	})
+
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := coretest.Bind(root)
