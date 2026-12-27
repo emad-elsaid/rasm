@@ -36,6 +36,11 @@ func boundaries(p string) []string {
 		return []string{"input", "internal/scalar"}
 	case "colors":
 		return []string{"internal/colorfield", "internal/scalar"}
+	case "internal/rows":
+		return []string{
+			"", "a11y", "colors", "icons", "input", "internal/scalar",
+			"text", "theme", "widgets/text", "widgets/textfield",
+		}
 	case "internal/scope":
 		return []string{"", "gpu"}
 	case "theme":
@@ -98,8 +103,9 @@ func widgetBoundaries(p string) []string {
 	}
 
 	switch p {
-	case "widgets/list",
-		"widgets/textfield",
+	case "widgets/list", "widgets/tree", "widgets/table":
+		return append(allowed, "internal/rows")
+	case "widgets/textfield",
 		"widgets/selectionhandles",
 		"widgets/selectionmenu",
 		"widgets/codeview",

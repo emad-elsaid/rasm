@@ -35,6 +35,21 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("Icons", func(t *testing.T) {
+		w := New(nil, 0, Opt{})
+		items := []icons.Icon{icons.Add(), {}, icons.Remove()}
+		w.SetIcons(items)
+
+		items[0] = icons.Icon{}
+
+		require.Equal(t, icons.Add(), w.ItemIconAt(0))
+		require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+		for _, i := range []int{-1, 1, 3} {
+			require.True(t, w.ItemIconAt(i).IsZero())
+		}
+	})
+
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		l := New(nil, 0, Opt{})
@@ -211,7 +226,7 @@ func TestScroll(t *testing.T) {
 	})
 }
 
-func TestList_ClearMarks(t *testing.T) {
+func TestModel_ResetMarks(t *testing.T) {
 	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
 	l.SetSelMode(1)
 
@@ -268,7 +283,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Renamed", text)
 }
 
-func TestList_SetMark(t *testing.T) {
+func TestModel_Mark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
 
 	const last = math.MaxInt
@@ -292,21 +307,6 @@ func TestList_SetMark(t *testing.T) {
 
 	require.False(t, l.Marked(0))
 	require.False(t, l.Marked(1<<20))
-}
-
-func TestList_SetIcons(t *testing.T) {
-	w := New(nil, 0, Opt{})
-	items := []icons.Icon{icons.Add(), {}, icons.Remove()}
-	w.SetIcons(items)
-
-	items[0] = icons.Icon{}
-
-	require.Equal(t, icons.Add(), w.ItemIconAt(0))
-	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
-
-	for _, i := range []int{-1, 1, 3} {
-		require.True(t, w.ItemIconAt(i).IsZero())
-	}
 }
 
 func TestList_SetItems(t *testing.T) {

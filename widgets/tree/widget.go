@@ -16,14 +16,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rows"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
-	list.List
+	rasm.Base
+	rows.Editable
 	toggling *Node
 	data     treeData
 }
@@ -71,19 +72,18 @@ type treeData struct {
 func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
-	widget.Init(model{widget})
+	rows.BindEditable(&widget.Editable, &widget.Base, model{widget})
 
 	widget.Striped = true
 	rasm.InitBase(widget)
 
 	o.Apply(widget)
 
-	rows := o.Rows
-	if rows <= 0 {
-		rows = 8
+	if o.Rows <= 0 {
+		o.Rows = 8
 	}
 
-	widget.SetRows(rows)
+	widget.SetRows(o.Rows)
 
 	marks := make([]icons.Icon, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
@@ -783,7 +783,7 @@ func (w *Tree) Key(e *input.Event) int {
 		return 1
 	}
 
-	return w.List.Key(e)
+	return w.Viewport.Key(e)
 }
 
 func treeBranchKey(n *Tree, it *Node, e *input.Event) {
@@ -1137,7 +1137,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
-	xs := list.Columns(ncols, r.Min.X, right-r.Min.X)
+	xs := rows.Columns(ncols, r.Min.X, right-r.Min.X)
 	lrX := ax + ind - rasm.RendererOf(w).Pad()/2
 
 	if t.flat {

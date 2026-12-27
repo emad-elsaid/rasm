@@ -12,13 +12,14 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rows"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // Table keeps a filtered permutation of source indices and paints only visible rows.
 type Table[T any] struct {
-	list.List
+	rasm.Base
+	rows.Viewport
 	columns               []Column[T]
 	data                  []T
 	order                 []int
@@ -34,7 +35,7 @@ type Table[T any] struct {
 func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
 
-	w.Init(model[T]{w})
+	w.Viewport = rows.For(&w.Base, model[T]{w})
 	rasm.InitBase(w)
 	o.Apply(w)
 
@@ -126,7 +127,7 @@ func (w *Table[T]) Selected() int {
 // SetHeaders replaces column titles; an empty slice hides the header without hiding data.
 func (w *Table[T]) SetHeaders(titles []string) {
 	if len(titles) == 0 {
-		w.List.SetHeaders(nil)
+		w.Viewport.SetHeaders(nil)
 
 		return
 	}
@@ -140,13 +141,13 @@ func (w *Table[T]) SetHeaders(titles []string) {
 		headers[j] = w.columns[j].Title
 	}
 
-	w.List.SetHeaders(headers)
+	w.Viewport.SetHeaders(headers)
 }
 
 // DrawTree aligns the header and visible cells to the same column boundaries.
 func (w *Table[T]) DrawTree(rd *rasm.Renderer) {
 	w.layout()
-	w.List.DrawTree(rd)
+	w.Viewport.DrawTree(rd)
 }
 
 // Select silently selects a source index, clearing selection for hidden or missing rows.
@@ -165,7 +166,7 @@ func (w *Table[T]) Select(index int) {
 func (w *Table[T]) Press(e *input.Event) int {
 	w.divider = 0
 	if w.HeaderHeight() == 0 || e.Y >= w.Y+w.Top() {
-		return w.List.Press(e)
+		return w.Viewport.Press(e)
 	}
 
 	col, d := w.headerAt(e.X)
