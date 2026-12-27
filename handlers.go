@@ -43,16 +43,12 @@ func On(w Widget, h Handlers) {
 
 // Callbacks returns the current callbacks, or zero when none are installed.
 func Callbacks(w Widget) Handlers {
-	n := BaseOf(w)
-	if h := handlerOf(n); h != nil {
-		return *h
+	h, action := callbackState(w)
+	if action != nil {
+		h.Click = action.invoke
 	}
 
-	if n != nil && n.click != nil {
-		return Handlers{Click: *n.click}
-	}
-
-	return Handlers{}
+	return h
 }
 
 // ClickAction binds a live action without allocating a table of event handlers.
@@ -86,7 +82,7 @@ func attach(n *Base, h *Handlers) {
 		return
 	}
 
-	if old := handlerOf(n); old != nil && old != h {
+	if old := n.handler; old != nil && old != h {
 		mergeHandler(old, h)
 
 		return
@@ -217,12 +213,17 @@ func mergeInputHandlers(dst, src *Handlers) {
 	}
 }
 
-func handlerOf(n *Base) *Handlers {
+func callbackState(w Widget) (Handlers, *ClickAction) {
+	n := BaseOf(w)
 	if n == nil {
-		return nil
+		return Handlers{}, nil
 	}
 
-	return n.handler
+	if n.handler != nil {
+		return *n.handler, nil
+	}
+
+	return Handlers{}, n.click
 }
 
 type eventHandlers map[EventKind]func(Event)

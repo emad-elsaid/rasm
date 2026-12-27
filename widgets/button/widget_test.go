@@ -129,6 +129,27 @@ func (s *clickSource) ForwardEvent(rasm.EventKind) *rasm.Base {
 }
 
 func TestButton_Click(t *testing.T) {
+	t.Run("A saved action reads the current field", func(t *testing.T) {
+		b := rasm.Init(&Button{})
+		click := rasm.Callbacks(b).Click
+		require.NotNil(t, click)
+
+		var calls []string
+
+		b.OnClick = func() { calls = append(calls, "one") }
+
+		click()
+
+		b.OnClick = func() { calls = append(calls, "two") }
+
+		click()
+
+		b.OnClick = nil
+
+		click()
+		require.Equal(t, []string{"one", "two"}, calls)
+	})
+
 	t.Run("Prebound input leaves the action live", func(t *testing.T) {
 		var clicks int
 

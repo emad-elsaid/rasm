@@ -1,7 +1,6 @@
 # Events and state
 
-Components expose typed callbacks in their option structs. For anything not
-covered, `rasm.On` installs a raw `rasm` handler.
+Assign callbacks directly to widget fields. Use `rasm.On` for other events.
 
 ## Typed callbacks
 
@@ -23,18 +22,18 @@ You can safely update the tree in a callback.
 
 | Component | Callback |
 |---|---|
-| Button, IconButton, `menu.Item` | `OnClick` |
+| Button, `menu.Item` | `OnClick` |
 | Checkbox, Toggle, Decorator | `OnChange(bool)` |
-| NumberField, NumberSlider, Int | `OnChange(float64)` |
-| TextField, TextArea, SearchField | `OnChange(string)` |
-| Dropdown, EnumRow | `OnChange(string)` |
+| Number, Slider | `OnChange(float64)` |
+| TextField, Textarea, Search | `OnChange(string)` |
+| Dropdown, Enum | `OnChange(string)` |
 | Color picker | `OnChange(colors.Color)` on the swatch |
 | Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
-| Tabs, SideTabs | `OnChange(int)` |
-| ListView | `OnChange(int)`, `OnRename(int, string)` |
-| TreeView | `OnChange(*tree.Node)`, `OnToggle`, `OnRename` |
-| GridView | `OnChange(int)`, `OnActivate(int)` |
-| FileBrowser | `OnChange(dir)`, `OnSubmit(paths)` |
+| Tabs, Sidetabs | `OnChange(int)` |
+| List | `OnChange(int)`, `OnRename(int, string)` |
+| Tree | `OnChange(*tree.Node)`, `OnToggle`, `OnRename` |
+| Gridview | `OnChange(int)`, `OnActivate(int)` |
+| Filebrowser | `OnChange(dir)`, `OnSubmit(paths)` |
 
 ## Streaming from a goroutine
 
