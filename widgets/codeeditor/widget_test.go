@@ -121,6 +121,19 @@ func TestCodeEditor_Key(t *testing.T) {
 func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
 
+	t.Run("edit inside visible grapheme", func(t *testing.T) {
+		w := New("a\nhidden\ne\u0301", Opt{})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		require.True(t, ctx.TakeFocus(w))
+		require.True(t, w.Fold(0, 1))
+		textarea.SetCaret(&w.Textarea, len("a…\ne"))
+		ctx.Key("x", "x", 0)
+		require.Equal(t, "a\nhidden\nxe\u0301", w.TextValue())
+	})
+
 	t.Run("Mutate full source", func(t *testing.T) {
 		w := New(source, Opt{})
 		ctx := rasm.NewContext(w)
