@@ -355,11 +355,8 @@ func (w *CodeEditor) style() {
 	}
 
 	valid := spans[:0]
-	if w.end > 0 {
-		valid = make([]textarea.TextSpan, 0, len(spans))
-	}
 
-	for _, span := range spans {
+	for i, span := range spans {
 		if span.Start >= span.End || !boundary(s, span.Start) || !boundary(s, span.End) {
 			continue
 		}
@@ -374,6 +371,11 @@ func (w *CodeEditor) style() {
 
 			if span.End <= w.end {
 				continue
+			}
+
+			// Force append to detach if the suffix would overwrite the next input.
+			if i+1 < len(spans) && len(valid) == i+1 && &valid[i] == &spans[i] {
+				valid = slices.Clip(valid)
 			}
 
 			delta := w.end - w.start - len("…")

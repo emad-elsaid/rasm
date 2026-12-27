@@ -233,7 +233,7 @@ func TestCodeEditor_Style(t *testing.T) {
 			return []textarea.TextSpan{{End: 2, HasFg: true, Fg: [4]float32{0, 1, 0, 1}}}
 		},
 		Diagnose: func(string) []Diagnostic {
-			return []Diagnostic{{End: len(source)}}
+			return []Diagnostic{{End: len(source)}, {Start: len(source) - 1, End: len(source)}}
 		},
 	})
 	ctx := rasm.NewContext(w)
@@ -255,6 +255,7 @@ func TestCodeEditor_Style(t *testing.T) {
 		{End: 1, HasFg: true, Fg: [4]float32{0, 1, 0, 1}},
 		{End: 1, HasBg: true, Bg: bg},
 		{Start: len("a…"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
+		{Start: len("a…\r\n"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
 	})
 	require.True(t, slices.Equal(render(), got))
 }
