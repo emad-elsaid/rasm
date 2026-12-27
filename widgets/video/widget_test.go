@@ -507,6 +507,7 @@ func TestPlayer_Seek(t *testing.T) {
 	t.Run("suspend playback deadlines until the target is ready", func(t *testing.T) {
 		v := OpenReader(bytes.NewReader(videoclip.Bytes()))
 		v.prepare()
+
 		deadline := v.image.Deadline
 		require.NotZero(t, deadline)
 
