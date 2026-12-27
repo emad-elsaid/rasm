@@ -90,7 +90,7 @@ func New(directory string, o Opt) *Filebrowser {
 
 	parent, name := filepath.Split(o.File)
 	if parent != "" {
-		f.Navigate(parent, false)
+		f.Navigate(expandUser(parent), false)
 	}
 
 	if f.Dir == "" && directory != "" {

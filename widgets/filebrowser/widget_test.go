@@ -54,6 +54,7 @@ func TestNew(t *testing.T) {
 
 		for _, tc := range []struct{ name, dir, file, want string }{
 			{"filename", "~", "a.png", home},
+			{"tilde file path", target, "~/a.png", home},
 			{"file path", "~", filepath.Join(target, "a.png"), target},
 			{"invalid parent", "~", "missing/a.png", home},
 			{"invalid paths", "missing", "missing/a.png", cwd},
