@@ -213,11 +213,14 @@ func TestScroll(t *testing.T) {
 
 func TestList_SetValue(t *testing.T) {
 	var changes []int
+
 	w := New([]string{"A", "B"}, 0, Opt{
 		OnChange: func(i int) { changes = append(changes, i) },
 	})
 	s := coretest.New(w, 320, 160)
+
 	defer s.Close()
+
 	s.Frame()
 
 	w.SetValueSilent(500)
@@ -241,11 +244,14 @@ func TestList_SetValue(t *testing.T) {
 
 func TestList_ClearSelection(t *testing.T) {
 	var changes []int
+
 	w := New([]string{"A", "B", "C"}, 0, Opt{
 		OnChange: func(i int) { changes = append(changes, i) },
 	})
 	s := coretest.New(w, 320, 160)
+
 	defer s.Close()
+
 	s.Frame()
 
 	w.SetMark(1, true)
@@ -261,6 +267,7 @@ func TestList_ClearSelection(t *testing.T) {
 
 	for i := range w.Items {
 		var row a11y.Node
+
 		require.True(t, w.A11yItem(i, &row))
 		require.Zero(t, row.Flags&a11y.Selected)
 	}
