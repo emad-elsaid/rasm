@@ -240,7 +240,7 @@ type contextFrame struct {
 	configurePending  bool
 	hasViewListeners  bool
 	hasFrameListeners bool
-	firstWake         *frameState
+	firstWake         *Base
 }
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
@@ -1972,18 +1972,20 @@ func (ctx *Context) animStep() {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
-	if n.frame != nil && n.frame == ctx.firstWake {
+	if ctx.firstWake.IsWithin(n) {
 		ctx.refreshFrameWake()
 	}
 
-	if ctx.Playback == nil {
-		return
+	if ctx.Playback != nil {
+		ctx.cancelTreePlayback(n)
 	}
+}
 
+func (ctx *Context) cancelTreePlayback(n *Base) {
 	ctx.Playback.CancelOwner(n)
 
 	for _, child := range n.Kids {
-		ctx.stopTreeMotions(child)
+		ctx.cancelTreePlayback(child)
 	}
 }
 
@@ -2093,11 +2095,11 @@ func (ctx *Context) trackFrame(n *Base) bool {
 		return false
 	}
 
-	if first := ctx.firstWake; first != nil && first != c && !c.wakeAt.Before(first.wakeAt) {
+	if first := ctx.firstWake; first != nil && first != n && !c.wakeAt.Before(first.frame.wakeAt) {
 		return false
 	}
 
-	ctx.firstWake = c
+	ctx.firstWake = n
 
 	return true
 }
@@ -2107,7 +2109,7 @@ func (ctx *Context) nextFrameWake() time.Time {
 		return time.Time{}
 	}
 
-	return ctx.firstWake.wakeAt
+	return ctx.firstWake.frame.wakeAt
 }
 
 func (ctx *Context) refreshFrameWake() {
@@ -2117,7 +2119,7 @@ func (ctx *Context) refreshFrameWake() {
 
 func (ctx *Context) wakeFrames() bool {
 	now := ctx.wakeLimit()
-	if ctx.firstWake == nil || ctx.firstWake.wakeAt.After(now) {
+	if ctx.firstWake == nil || ctx.nextFrameWake().After(now) {
 		return false
 	}
 
@@ -2167,7 +2169,7 @@ func (ctx *Context) updateFrames() {
 		}
 
 		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
-			if c == ctx.firstWake {
+			if n == ctx.firstWake {
 				ctx.firstWake = nil
 				refresh = true
 			}

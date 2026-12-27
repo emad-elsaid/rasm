@@ -955,3 +955,36 @@ func TestContext_Now(t *testing.T) {
 	require.False(t, now.Before(before))
 	require.False(t, now.After(time.Now()))
 }
+
+type wakeProbe struct{ Base }
+
+func (*wakeProbe) Frame() {}
+
+func TestContext_RefreshFrameWake(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		parent Widget
+	}{
+		{"container", new(Base)},
+		{"frame listener", new(wakeProbe)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := InitBase(tc.parent)
+			child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
+			parent.Add(child)
+			child.RequestFrame(time.Hour)
+
+			ctx := NewContext(newTestStack(parent, sibling))
+			defer ctx.Free()
+
+			ctx.Playback = nil
+
+			parent.RequestFrame(3 * time.Hour)
+			sibling.RequestFrame(2 * time.Hour)
+			require.Equal(t, child.frame.wakeAt, ctx.nextFrameWake())
+
+			ctx.Root.Remove(parent)
+			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
+		})
+	}
+}
