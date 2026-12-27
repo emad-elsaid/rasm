@@ -42,6 +42,27 @@ func TestFilebrowser_Arrange(t *testing.T) {
 }
 
 func TestFilebrowser_Init(t *testing.T) {
+	t.Run("Only the browser can release its controls", func(t *testing.T) {
+		fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
+		defer fb.Free()
+
+		other := rasm.Init(&column.Column{})
+		defer other.Free()
+
+		require.Equal(t, 14, fb.ChildCount())
+		require.Nil(t, fb.Child(-1))
+		require.Nil(t, fb.Child(fb.ChildCount()))
+		require.Same(t, fb.List(), fb.Child(9))
+
+		for i, child := range fb.ChildBases() {
+			require.False(t, other.Add(child), "control %d", i)
+			require.Nil(t, rasm.Replace(fb, child, &column.Column{}))
+			child.Free()
+			require.Same(t, fb, child.ParentWidget())
+			require.Same(t, child.Widget(), fb.Child(i))
+		}
+	})
+
 	t.Run("Initial directory precedence", func(t *testing.T) {
 		cwd, home, target := t.TempDir(), t.TempDir(), t.TempDir()
 		t.Chdir(cwd)
@@ -130,8 +151,15 @@ func TestFilebrowser_Init(t *testing.T) {
 	t.Run("Free detaches the dialog from retained directory state", func(t *testing.T) {
 		fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 		state := fb.List().Browser()
+		require.Same(t, fb.List(), state.List)
+
 		menus := dialogMenus(fb)
 		fb.Free()
+
+		require.Zero(t, fb.ChildCount())
+		require.Nil(t, fb.Child(9))
+		require.Nil(t, fb.List())
+		require.Nil(t, state.List)
 
 		for _, m := range menus {
 			model, _ := m.Places()
@@ -295,6 +323,9 @@ func TestFilebrowser_Init(t *testing.T) {
 		dir := t.TempDir()
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
+
+		defer ctx.Free()
+
 		changedDir := ""
 
 		var submitted []string
@@ -326,15 +357,22 @@ func TestFilebrowser_Init(t *testing.T) {
 		require.Empty(t, submitted)
 
 		other := t.TempDir()
+
+		fb.OnChange = func(d string) { changedDir = filepath.Clean(d) }
 		fb.SetDir(other)
+		require.Equal(t, other, changedDir)
 		require.Equal(t, other+string(os.PathSeparator), fb.Dir())
 		fb.SetFile("next.png")
 		require.Equal(t, "next.png", fb.File())
 		fb.SetShowHidden(true)
 		require.True(t, fb.ShowHidden())
 		fb.Refresh()
-		fb.CancelDialog()
 
+		var cancelled bool
+
+		fb.OnSubmit = func(paths []string) { cancelled = len(paths) == 0 }
+		fb.CancelDialog()
+		require.True(t, cancelled)
 		require.Equal(t, FBStateCancelled, fb.State())
 		require.Empty(t, fb.Result())
 
@@ -354,6 +392,17 @@ func TestFilebrowser_Init(t *testing.T) {
 			require.Equal(t, filelist.FBCategory(i), category)
 		}
 	})
+}
+
+func TestFilebrowser_List(t *testing.T) {
+	fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
+	defer fb.Free()
+
+	list := fb.List()
+
+	list.Browser().List = nil
+	require.Same(t, list, fb.List())
+	require.Same(t, list, fb.Child(9))
 }
 
 func TestFileDialog(t *testing.T) {
@@ -436,6 +485,54 @@ func TestExpandUser(t *testing.T) {
 	}
 
 	require.Equal(t, want, expandUser("~root/renders"))
+}
+
+func TestFilebrowser_SetButton(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o600))
+
+	fb := &Filebrowser{Directory: dir, InitialMode: FBModeSave, Button: "Write"}
+	s := coretest.New(fb, 1000, 480)
+
+	defer s.Close()
+
+	s.Frame()
+
+	exec := &fb.state.BExec
+	require.Equal(t, "Write", exec.DisplayText())
+
+	width := exec.W
+
+	fb.Button = "Export selection"
+	fb.Redraw()
+	s.Frame()
+	require.Equal(t, fb.Button, exec.DisplayText())
+	require.Greater(t, exec.W, width)
+
+	fb.SetFilters([]string{"All\t*", "Text\t*.txt"})
+	fb.SetFilter(1)
+	s.Frame()
+
+	row := fb.List().RowRect(1)
+	s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+	fb.SetButton("Publish")
+	require.Equal(t, "Publish", fb.Button)
+
+	s.Ctx.Redraw()
+	s.Frame()
+	require.Equal(t, "Overwrite", exec.DisplayText())
+	require.Equal(t, "a.txt", fb.File())
+	require.Equal(t, 1, fb.SelectedCount())
+	require.Equal(t, 1, fb.Filter())
+
+	fb.SetFile("b.txt")
+	require.Equal(t, "Publish", exec.DisplayText())
+
+	fb.Button = ""
+
+	s.Ctx.Redraw()
+	s.Frame()
+	require.Equal(t, "Save", exec.DisplayText())
 }
 
 func TestFilebrowser_SetMode(t *testing.T) {
