@@ -82,6 +82,56 @@ func boolToFloat(v bool) float64 {
 }
 
 func TestTreeFlatten(t *testing.T) {
+	t.Run("Deep selection across collapse and promotion", func(t *testing.T) {
+		const depth = 1024
+
+		leaf := Item("leaf", NodeOpts{})
+		top := leaf
+
+		for range depth {
+			top = Item("branch", NodeOpts{}, top)
+		}
+
+		tr := New([]*Node{top, Item("last", NodeOpts{})}, Opt{})
+		require.Equal(t, depth, SelectTreeItem(tr, leaf))
+		require.Equal(t, depth, tr.data.depth[depth])
+
+		top.SetExpanded(false)
+		require.Equal(t, -1, model{tr}.Selected())
+		require.Equal(t, 2, RowCount(tr))
+		require.Equal(t, "last", tr.RowText(1))
+		top.SetExpanded(true)
+		require.Equal(t, depth, model{tr}.Selected())
+
+		other := New([]*Node{leaf}, Opt{})
+		require.Same(t, leaf, Row(other, 0))
+		require.Equal(t, "last", tr.RowText(depth))
+		require.Nil(t, Selected(tr))
+		require.Same(t, other, treeOwner(leaf))
+	})
+
+	t.Run("Cross-tree move and removal", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		left, right := Item("left", NodeOpts{}, child), Item("right", NodeOpts{})
+		from, to := New([]*Node{left}, Opt{}), New([]*Node{right}, Opt{})
+		require.Equal(t, 1, SelectTreeItem(from, child))
+		require.Equal(t, 1, RowCount(to))
+
+		right.Add(child)
+		require.Nil(t, Row(from, 1))
+		require.Nil(t, Selected(from))
+		require.Same(t, child, Row(to, 1))
+
+		right.Clear()
+		require.Nil(t, Row(to, 1))
+
+		right.Add(child)
+		require.Equal(t, 2, RowCount(to))
+		DestroyNode(right)
+		require.Equal(t, 1, RowCount(to))
+		require.True(t, to.data.flat)
+	})
+
 	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 	root := Item("Scene", NodeOpts{})
 	cam := Item("Camera", NodeOpts{})
@@ -111,7 +161,7 @@ func TestTreeFlatten(t *testing.T) {
 	y := tr.RowY(2) + tr.RowHeight()/2
 	x := tr.X + tr.RowPad() + ind + ind/2 // the mesh row sits at depth 1
 	tr.Press(&input.Event{X: x, Y: y})
-	require.False(t, mesh.Expanded)
+	require.False(t, mesh.IsExpanded())
 	require.Equal(t, 3, RowCount(tr))
 	require.Equal(t, mesh, Row(tr, 2))
 
@@ -122,10 +172,10 @@ func TestTreeFlatten(t *testing.T) {
 	tr.Press(&input.Event{X: lx, Y: y})
 	require.Equal(t, 2, model{tr}.Selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
-	require.True(t, mesh.Expanded)
+	require.True(t, mesh.IsExpanded())
 
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
-	require.False(t, mesh.Expanded)
+	require.False(t, mesh.IsExpanded())
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
 	require.Equal(t, 0, model{tr}.Selected())
 	require.Equal(t, root, Selected(tr))
@@ -226,13 +276,13 @@ func TestTree_ContextItems(t *testing.T) {
 	ind := treeIndent(tr)
 	openX, openY := tr.X+tr.RowPad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
 	tr.Press(&input.Event{X: openX, Y: openY})
-	require.False(t, root.Expanded)
+	require.False(t, root.IsExpanded())
 	require.Len(t, toggles, 1)
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
 
 	tr.Press(&input.Event{X: openX, Y: openY})
-	require.True(t, root.Expanded)
+	require.True(t, root.IsExpanded())
 	require.Len(t, toggles, 2)
 	require.InDelta(t, 1, toggles[1].b, 0)
 
@@ -250,12 +300,30 @@ func TestTree_ContextItems(t *testing.T) {
 
 	// Collapse All of the selected root folds its subtree
 	items[1].Fn(items[1].Data)
-	require.False(t, root.Expanded)
+	require.False(t, root.IsExpanded())
 	items[0].Fn(items[0].Data)
-	require.True(t, root.Expanded)
+	require.True(t, root.IsExpanded())
 }
 
 func TestTree_Key(t *testing.T) {
+	t.Run("Rename follows expansion", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		root := Item("root", NodeOpts{}, child)
+		tr := New([]*Node{root, Item("last", NodeOpts{})}, Opt{})
+		s := coretest.New(tr, 220, 180)
+
+		defer s.Close()
+
+		tr.BeginRename(1)
+		root.SetExpanded(false)
+		require.Equal(t, -1, tr.RenameRow)
+		root.SetExpanded(true)
+		require.Equal(t, 1, tr.RenameRow)
+		s.Key("new", "", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "new", child.Label())
+	})
+
 	t.Run("RenameKeepsTargetDuringFocusChange", func(t *testing.T) {
 		one, two := Item("one", NodeOpts{}), Item("two", NodeOpts{})
 		tr := New([]*Node{one, two}, Opt{})
@@ -606,7 +674,7 @@ func TestTree_Guides(t *testing.T) {
 		root.Add(kid)
 		SetRoots(tr, []*Node{root})
 
-		root.Expanded = false
+		root.SetExpanded(false)
 
 		ctx := rasm.NewContext(tr)
 
@@ -773,7 +841,7 @@ func TestSelected(t *testing.T) {
 	require.Equal(t, 2, top.ChildCount())
 	require.Equal(t, icons.MeshData(), top.Child(0).Icon)
 	require.Equal(t, "Child", top.Child(0).Label())
-	require.False(t, top.Child(1).Expanded)
+	require.False(t, top.Child(1).IsExpanded())
 
 	ctx.Deliver(tv, rasm.NewEvent(tv, rasm.EvToggle, top, 0, 1))
 	require.Equal(t, "hide", toggledName)

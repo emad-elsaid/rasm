@@ -947,7 +947,7 @@ func (i *Inspector) buildTreeRows(
 		collapsed := prev[n].collapsed
 
 		if old[n] != nil && !i.filtered {
-			collapsed = !old[n].Expanded
+			collapsed = !old[n].IsExpanded()
 		}
 
 		open := i.query != "" || !collapsed
