@@ -63,6 +63,37 @@ func (h *virtualTimerHost) UIClock() time.Time {
 }
 
 func TestContext_SetHost(t *testing.T) {
+	t.Run("borrowed popover body keeps its lead", func(t *testing.T) {
+		child, sibling := InitBase(new(timerWidget)), InitBase(new(timerWidget))
+		body := newTestStack(child).BaseWidget()
+		owner := newTestStack(body).BaseWidget()
+		ctx := NewContext(newTestStack(owner, sibling))
+
+		defer ctx.Free()
+
+		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		child.RequestFrame(time.Hour)
+		sibling.RequestFrame(2 * time.Hour)
+
+		popup := newTestStack().BaseWidget()
+
+		popup.Meta.Caps |= CapBorrowedBody
+
+		popup.Kids = []*Base{body}
+		body.Parent = popup
+		ctx.Popups.Open(popup, owner, nil)
+
+		host := &virtualTimerHost{now: time.Unix(7200, 0)}
+		ctx.SetHost(host)
+		require.Len(t, host.timers, 1)
+		require.Equal(t, time.Hour, host.timers[0].delay)
+
+		host.now = host.now.Add(time.Hour)
+		host.timers[0].fire()
+		require.Len(t, host.timers, 2)
+		require.Equal(t, time.Hour, host.timers[1].delay)
+	})
+
 	t.Run("superseded and queued wakes", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
 		ctx := NewContext(n.Widget)
@@ -1094,6 +1125,37 @@ type wakeProbe struct{ Base }
 func (*wakeProbe) Frame() {}
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("move between virtual clocks", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+		parent := newTestStack(child)
+		src := NewContext(newTestStack(parent))
+
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+
+		src.SetHost(first)
+		dst.SetHost(second)
+
+		child.RequestFrame(time.Hour)
+
+		first.now = first.now.Add(time.Minute)
+		require.True(t, dst.Root.Add(parent))
+		require.Equal(t, 1, first.timers[0].stops)
+		require.Len(t, second.timers, 1)
+		require.Equal(t, 59*time.Minute, second.timers[0].delay)
+
+		dst.Root.Remove(parent)
+		child.RequestFrame(time.Minute)
+		require.True(t, src.Root.Add(parent))
+		require.Len(t, first.timers, 2)
+		require.Equal(t, time.Minute, first.timers[1].delay)
+	})
+
 	t.Run("same-context move redirected during Detached", func(t *testing.T) {
 		other := NewContext(newTestStack())
 		defer other.Free()

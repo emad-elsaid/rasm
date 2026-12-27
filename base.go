@@ -651,6 +651,12 @@ func (n *Base) RequestFrame(delay time.Duration) {
 		return
 	}
 
+	if c.remaining > 0 {
+		c.remaining = min(c.remaining, delay)
+
+		return
+	}
+
 	due := ctx.Now().Add(delay)
 	if !c.wakeAt.IsZero() && !due.Before(c.wakeAt) {
 		return

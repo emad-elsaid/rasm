@@ -1828,8 +1828,15 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
-	if n.frame != nil {
+	if c := n.frame; c != nil {
 		ctx.hasFrameListeners = true
+		if c.remaining > 0 {
+			c.wakeAt = ctx.Now().Add(c.remaining)
+			c.remaining = 0
+		} else if !c.wakeAt.IsZero() && ctx.virtualTime() {
+			c.wakeAt = ctx.Now().Add(max(time.Until(c.wakeAt), 0))
+		}
+
 		ctx.trackFrame(n)
 	}
 
@@ -1843,6 +1850,10 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 	if n.detached != nil && ctx.Playback != nil {
 		pending = append(pending, n.detached)
 		n.detached = nil
+	}
+
+	if n.Has(CapBorrowedBody) {
+		return pending
 	}
 
 	for _, child := range n.Kids {
@@ -2009,6 +2020,10 @@ func (ctx *Context) animStep() {
 }
 
 func (ctx *Context) unmountTree(n *Base, next *Context) {
+	if ctx.virtualTime() && ctx.hasFrameListeners {
+		pauseFrameWakes(n, ctx.Now())
+	}
+
 	// Detached can redirect even a planned move within this context.
 	if ctx.firstWake.IsWithin(n) {
 		ctx.refreshFrameWake()
@@ -2016,6 +2031,18 @@ func (ctx *Context) unmountTree(n *Base, next *Context) {
 
 	if ctx != next {
 		ctx.cancelTreePlayback(n)
+	}
+}
+
+func pauseFrameWakes(n *Base, now time.Time) {
+	if c := n.frame; c != nil && !c.wakeAt.IsZero() {
+		c.remaining = max(c.wakeAt.Sub(now), 0)
+		c.wantFrame = c.wantFrame || c.remaining == 0
+		c.wakeAt = time.Time{}
+	}
+
+	for _, child := range n.Kids {
+		pauseFrameWakes(child, now)
 	}
 }
 
@@ -2146,6 +2173,10 @@ func (ctx *Context) frameNodes() []*Base {
 
 		if n.frame != nil {
 			nodes = append(nodes, n)
+		}
+
+		if n.Has(CapBorrowedBody) {
+			return
 		}
 
 		for _, child := range n.Kids {
