@@ -934,6 +934,44 @@ func TestTree_A11yItem(t *testing.T) {
 }
 
 func TestTree_A11yDo(t *testing.T) {
+	t.Run("reject expand after scrolling past the branch", func(t *testing.T) {
+		ctx, root := a11yRig()
+		alpha := Item("Alpha", NodeOpts{Expanded: new(false)}, Item("a", NodeOpts{}))
+		beta := Item("Beta", NodeOpts{Expanded: new(false)}, Item("b", NodeOpts{}))
+		tr := New([]*Node{alpha, beta}, Opt{
+			OnToggle: func(node *Node, _ string, _ bool) {
+				t.Errorf("unexpected toggle of %q", node.Label())
+			},
+		})
+
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+tr.RowHeight()
+		root.Add(tr)
+		nodes, _ := a11y.Tree(ctx, "")
+		id := a11yByName(t, nodes, "Alpha").ID
+
+		tr.SetScroll(1)
+		require.Equal(t, 1, tr.Scroll)
+		require.False(t, a11y.Action(ctx, &a11y.Request{ID: id, Action: a11y.Expand}))
+		require.False(t, beta.IsExpanded())
+	})
+
+	t.Run("collapse follows a reordered branch", func(t *testing.T) {
+		ctx, root := a11yRig()
+		alpha := Item("Alpha", NodeOpts{}, Item("a", NodeOpts{}))
+		beta := Item("Beta", NodeOpts{}, Item("b", NodeOpts{}))
+		tr := New([]*Node{alpha, beta}, Opt{})
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+4*tr.RowHeight()
+		root.Add(tr)
+
+		nodes, _ := a11y.Tree(ctx, "")
+		id := a11yByName(t, nodes, "Alpha").ID
+
+		SetRoots(tr, []*Node{beta, alpha})
+		require.True(t, a11y.Action(ctx, &a11y.Request{ID: id, Action: a11y.Collapse}))
+		require.False(t, alpha.IsExpanded())
+		require.True(t, beta.IsExpanded())
+	})
+
 	ctx, root := a11yRig()
 	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
 	parent := Item("parent", NodeOpts{}, child)

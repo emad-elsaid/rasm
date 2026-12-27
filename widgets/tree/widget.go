@@ -942,17 +942,19 @@ func (w *Tree) RowText(row int) string {
 	return ""
 }
 
-// A11yItem adds one-based depth and branch state to a visible row.
+// A11yItem identifies a visible node and reports its one-based depth and branch state.
 func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
 	if !w.List.A11yItem(i, r) {
 		return false
 	}
 
 	row := w.Scroll + i
+	it := w.data.rows[row]
 
+	r.ID = a11y.ItemID(it, 0)
 	r.Level = uint16(min(max(1, w.data.depth[row]+1), math.MaxUint16))
 
-	if it := w.data.rows[row]; len(it.kids) != 0 {
+	if len(it.kids) != 0 {
 		r.Flags |= a11y.Expandable
 		if it.IsExpanded() {
 			r.Flags |= a11y.Expanded
