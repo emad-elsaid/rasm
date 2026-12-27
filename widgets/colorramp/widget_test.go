@@ -288,8 +288,8 @@ func TestColorRamp_Init(t *testing.T) {
 
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 		require.NotNil(t, picker)
-		require.NotNil(t, picker.Circle)
-		require.NotNil(t, picker.ValueStrip)
+		require.Same(t, &picker.Area, picker.Child(0))
+		require.Same(t, &picker.Strip, picker.Child(1))
 		require.NotNil(t, picker.Tabs)
 
 		for _, slider := range picker.Sliders {

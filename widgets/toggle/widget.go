@@ -117,7 +117,9 @@ func (b *Toggle) Measure(rd *rasm.Renderer) (width, height float32) {
 		return 2*rd.LayoutUnit() + text.PlainWidth(rd, b.Label), rd.LayoutUnit()
 	}
 
-	return button.Measure(rd, b.Label, b.Icon)
+	b.caption.Text = b.Label
+
+	return button.Measure(rd, &b.caption, b.Icon)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.

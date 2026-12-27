@@ -767,6 +767,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 // Gutters controls child gaps and container insets.
 type Gutters struct {
 	Align                  bool
+	DefaultGapUnits        float32 // Container fallback when neither pixel nor unit spacing is set.
 	owner                  *rasm.Base
 	Spacing, Padding       int
 	GapUnits, paddingUnits float32
@@ -799,6 +800,10 @@ func (s *Gutters) Gap(rd *rasm.Renderer, fallback float32) float32 {
 
 	if s.GapUnits > 0 {
 		return s.GapUnits * rd.LayoutUnit()
+	}
+
+	if s.DefaultGapUnits > 0 {
+		return s.DefaultGapUnits * rd.LayoutUnit()
 	}
 
 	return fallback

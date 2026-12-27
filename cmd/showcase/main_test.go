@@ -125,13 +125,15 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 			})
 			clickAndRender(d, n)
 
-			if !square && ctx.Popups.Len() > 0 {
-				if p, ok := ctx.Popups.At(0).Widget().(*colorpicker.ColorPicker); ok && p.Dropper != nil {
-					clickAndRender(d, &p.Dropper.Base)
-				}
+			if square {
+				ctx.Popups.CloseAll()
+
+				continue
 			}
 
-			ctx.Popups.CloseAll()
+			if p := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0)); p != nil {
+				clickAndRender(d, &p.Dropper.Base)
+			}
 		}
 	case "Menus":
 		clickAndRender(d, coretest.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))

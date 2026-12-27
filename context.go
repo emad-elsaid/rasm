@@ -1921,8 +1921,13 @@ func (ctx *Context) forgetInput(subtree *Base) {
 		ctx.HideTouchOverlay()
 	}
 
+	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
 	ctx.contextInput.forget(subtree)
 	ctx.Popups.forget(subtree)
+
+	if hover != ctx.Hover || grab != ctx.Grab || modal != ctx.Modal {
+		ctx.updateCursor()
+	}
 }
 
 // forget clears interaction state for a departing subtree.
@@ -3397,8 +3402,11 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 		Arrange(layer, 0, 0, float32(w), float32(h), rd)
 	}
 
-	for _, p := range ctx.Popups.items {
-		PopupPlace(p, w, h)
+	// Placing a parent can close popups anchored to its children.
+	for i := range ctx.Popups.Len() {
+		if p := ctx.Popups.At(i); p != nil {
+			PopupPlace(p, w, h)
+		}
 	}
 
 	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() {

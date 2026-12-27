@@ -3,6 +3,10 @@
 Use a button to run an action when the user clicks it.
 For pointer input, `OnClick` runs when the user releases the pointer over the button.
 
+For an inline button, set `Caption` to a `text.Text` value and call `Init()` at the button's final address.
+The button uses `Caption.Text` and `Caption.Bold` for sizing and drawing. The accessible name comes from `Caption.Text` unless you set a separate `Label`.
+Assign `OnClick` to replace the action or set it to `nil` to clear it.
+
 ## Attributes
 
 | Attribute | Type | Description |

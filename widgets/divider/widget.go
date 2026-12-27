@@ -75,6 +75,13 @@ func (d *Divider) Cancel() {
 	}
 }
 
+// ForgetDrag drops the press when the divider leaves with its container.
+func (d *Divider) ForgetDrag(subtree *rasm.Base) {
+	if d.IsWithin(subtree) {
+		d.active = false
+	}
+}
+
 // Release finishes the drag at its current position.
 func (d *Divider) Release(*input.Event) int {
 	d.active = false

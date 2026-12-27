@@ -143,7 +143,7 @@ func TestSwatch_Press(t *testing.T) {
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 
 		require.NotNil(t, picker)
-		require.NotNil(t, picker.Circle)
+		require.Same(t, picker, picker.Area.Picker)
 	})
 
 	t.Run("SwatchPressWithoutContext", func(t *testing.T) {
