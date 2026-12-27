@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -25,9 +26,7 @@ func main() {
 		Spacing: 12,
 		Content: []rasm.Widget{
 			status,
-			button.New("Click me", button.Opt{
-				OnClick: func() { status.SetText("Hello, Rasm") },
-			}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Click me"}, OnClick: func() { status.SetText("Hello, Rasm") }}),
 		},
 	})
 	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{}, root)

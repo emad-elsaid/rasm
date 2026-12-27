@@ -75,9 +75,7 @@ func newEditor() *editor {
 	e.message = rasm.Init(
 		&text.Text{HasColorText: true, ColorText: (colors.Color{1, .65, .3, 1}).Bytes(), Icon: icons.Error()},
 	)
-	e.discard = button.New("Discard all and quit", button.Opt{
-		OnClick: func() { e.app.Close() },
-	})
+	e.discard = rasm.Init(&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }})
 	e.notice = rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
 		Hidden:  true,
@@ -155,10 +153,7 @@ func (e *editor) warn(msg string, quit bool) {
 }
 
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{
-		Icon: icon, Flat: true,
-		Tooltip: tooltip.Text(desc), OnClick: click,
-	})
+	return rasm.Init(&button.Button{Icon: icon, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click})
 }
 
 func (e *editor) addPane(a *area.Area) {
@@ -222,7 +217,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		Icon: icons.Text(),
 	})
 
-	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
+	p.title = rasm.Init(&button.Button{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
 
 	return rasm.Init(&areaheader.Areaheader{
 		Content: []rasm.Widget{

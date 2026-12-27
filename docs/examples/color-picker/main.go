@@ -22,7 +22,7 @@ func main() {
 	node := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color3(0.9, 0.3, 0.1)})
 
 	node.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
-		return colorpicker.New(node).BaseWidget()
+		return rasm.Init(&colorpicker.ColorPicker{Swatch: node}).BaseWidget()
 	}
 	// #endregion color-picker
 	example.Show("color-picker", 440, 440, node)

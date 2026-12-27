@@ -620,9 +620,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		},
 	})
 
-	panes := split.New(left, i.properties(), split.Opt{
-		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
-	})
+	panes := rasm.Init(&split.Split{Left: left, Right: i.properties(), InitialRatio: 0.54, Resizable: true, MinPaneUnits: 14})
 	panes.Divider().SetTooltip(tooltip.Text("Drag to resize · Double-click to reset"))
 
 	return panes
@@ -730,10 +728,11 @@ func (i *Inspector) emptyPane() *column.Column {
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
 			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
-			button.New(
-				"Pick widget    Ctrl+Shift+C",
-				button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
-			),
+			rasm.Init(&button.Button{
+				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C"},
+				Icon:    icons.Eyedropper(),
+				OnClick: func() { i.pick(true) },
+			}),
 			rasm.Init(&panel.Panel{
 				Title: "Shortcuts",
 				Content: []rasm.Widget{
@@ -749,7 +748,7 @@ func (i *Inspector) emptyPane() *column.Column {
 func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
-	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack(), OnClick: i.undoEdit})
+	i.undoButton = rasm.Init(&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit})
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
 		Content: []rasm.Widget{
@@ -807,7 +806,11 @@ func (i *Inspector) propertyPane() rasm.Widget {
 }
 
 func (i *Inspector) inspectFocusButton() rasm.Widget {
-	return button.New("Inspect focus", button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }})
+	return rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Inspect focus"},
+		Flat:    true,
+		OnClick: func() { i.reveal(i.ctx.Focus) },
+	})
 }
 
 func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, float64)) *number.Number {
@@ -2155,5 +2158,5 @@ func action(title string, fn func()) *button.Button {
 		icon = icons.Play()
 	}
 
-	return button.New(title, button.Opt{Icon: icon, OnClick: fn})
+	return rasm.Init(&button.Button{Caption: text.Text{Text: title}, Icon: icon, OnClick: fn})
 }

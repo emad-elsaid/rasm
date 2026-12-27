@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -47,9 +48,11 @@ func (w *TagInput) Init() {
 	w.field = rasm.Init(&textfield.TextField{Events: true, Disabled: w.Disabled, Placeholder: w.Placeholder})
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 
-	add := button.New("", button.Opt{
-		Tooltip: tooltip.Text("Add tag"), Disabled: w.Disabled,
-		Icon: icons.Add(), OnClick: w.submit,
+	add := rasm.Init(&button.Button{
+		Tooltip:  tooltip.Text("Add tag"),
+		Disabled: w.Disabled,
+		Icon:     icons.Add(),
+		OnClick:  w.submit,
 	})
 	editor := rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}},
@@ -136,9 +139,12 @@ func (w *TagInput) insertTag(tag string) bool {
 		return false
 	}
 
-	chip := button.New(tag, button.Opt{
-		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
-		Icon: icons.X(), OnClick: func() {
+	chip := rasm.Init(&button.Button{
+		Caption:  text.Text{Text: tag},
+		Tooltip:  tooltip.Text("Remove " + tag),
+		Disabled: !w.Enabled(),
+		Icon:     icons.X(),
+		OnClick: func() {
 			if w.Enabled() {
 				w.RemoveTag(tag)
 			}

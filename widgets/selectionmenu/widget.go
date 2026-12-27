@@ -18,7 +18,8 @@ import (
 type SelectionMenu struct {
 	Editor rasm.Widget
 	rasm.Base
-	layout flex.Layout
+	layout  flex.Layout
+	buttons [4]button.Button
 }
 
 // Init binds the selectionmenu at its final address.
@@ -31,13 +32,12 @@ func (w *SelectionMenu) Init() {
 		panic("selectionmenu: missing editor")
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
-	w.layout.Bind(w, nil)
-
 	owner := rasm.BaseOf(w.Editor)
 
-	for _, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
-		b := button.New(string(action), button.Opt{Flat: true})
+	for i, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
+		b := &w.buttons[i]
+		b.Caption.Text = string(action)
+		b.Flat = true
 
 		b.OnClick = func() {
 			if ctx := owner.Ctx(); ctx != nil && ctx.Focus == owner {
@@ -48,8 +48,24 @@ func (w *SelectionMenu) Init() {
 				}
 			}
 		}
-		w.Add(b)
 	}
+
+	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout.Bind(w, nil)
+}
+
+// ChildCount includes every editing action.
+func (w *SelectionMenu) ChildCount() int {
+	return len(w.buttons)
+}
+
+// Child returns an action button in toolbar order.
+func (w *SelectionMenu) Child(i int) rasm.Widget {
+	if i >= 0 && i < len(w.buttons) {
+		return &w.buttons[i]
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies the touch toolbar.
@@ -79,11 +95,6 @@ func (w *SelectionMenu) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange fits the visible actions into one row.
 func (w *SelectionMenu) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
-}
-
-// Detached clears layout rules for a removed action.
-func (w *SelectionMenu) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
 }
 
 // DrawTree paints the common surface and the button captions in menu colors.

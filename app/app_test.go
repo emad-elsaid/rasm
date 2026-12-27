@@ -215,7 +215,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 	t.Run("AppLifecycleHeadless", func(t *testing.T) {
 		clicks := 0
-		btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
+		btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 		a := app.New().NewWindowWith("Test", [2]int{320, 240}, app.Opts{}, btn)
 
 		defer a.App().Close()
@@ -279,7 +279,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			}
 
 			clicks := 0
-			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
+			btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 			a := app.New().NewWindowWith("Rasm ui full test", [2]int{240, 160}, app.Opts{}, btn)
 
 			defer a.App().Close()
@@ -322,7 +322,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		body := func() rasm.Widget { return rasm.Init(&text.Text{Text: "body"}) }
 
 		builders := map[string]func() rasm.Widget{
-			"button":    func() rasm.Widget { return button.New("b", button.Opt{}) },
+			"button":    func() rasm.Widget { return rasm.Init(&button.Button{Caption: text.Text{Text: "b"}}) },
 			"text":      body,
 			"number":    func() rasm.Widget { return rasm.Init(&number.Number{Label: "n", Value: 1}) },
 			"textfield": func() rasm.Widget { return rasm.Init(&textfield.TextField{Label: "t", Text: "v"}) },

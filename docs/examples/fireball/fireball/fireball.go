@@ -142,9 +142,7 @@ func (f *Fireball) Controls() *column.Column {
 	}
 	hue := control("Hue", &f.hue, 0, 360)
 	preset := func(name string, degrees float64) *button.Button {
-		return button.New(name, button.Opt{
-			OnClick: func() { hue.SetValue(degrees) },
-		})
+		return rasm.Init(&button.Button{Caption: text.Text{Text: name}, OnClick: func() { hue.SetValue(degrees) }})
 	}
 
 	return rasm.Init(&column.Column{

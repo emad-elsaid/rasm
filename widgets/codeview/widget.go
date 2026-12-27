@@ -20,7 +20,8 @@ import (
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
-	caption static.Text
+	caption    static.Text
+	copyButton button.Button
 	rasm.Base
 	Scroll, ScrollX  int
 	Source, Language string
@@ -41,15 +42,34 @@ func (w *Codeview) Init() {
 		return
 	}
 
+	w.copyButton.Caption.Text = "Copy"
+	w.copyButton.Flat = true
+	w.copyButton.OnClick = w.Copy
 	rasm.InitBase(w)
 
 	if w.MaxLines <= 0 {
 		w.MaxLines = 12
 	}
 
-	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 	w.SetSource(w.Source)
+}
+
+// ChildCount includes the copy button and the code caption.
+func (*Codeview) ChildCount() int {
+	return 2
+}
+
+// Child returns the copy button or the reusable caption.
+func (w *Codeview) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.copyButton
+	case 1:
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo enables wheel input over the listing.

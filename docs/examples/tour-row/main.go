@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
@@ -18,9 +19,7 @@ func main() {
 	actions := rasm.Init(&row.Row{
 		Items: []flex.Item{{}},
 		Content: []rasm.Widget{
-			button.New("Save", button.Opt{
-				OnClick: func() {},
-			}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, OnClick: func() {}}),
 			rasm.Init(&checkbox.Checkbox{Label: "Visible", Value: 1}),
 			rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
 		},

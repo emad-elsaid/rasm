@@ -35,9 +35,7 @@ func (w *PathField) Init() {
 			w.OnChange(value)
 		}
 	}})
-	browse := button.New("", button.Opt{
-		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
-	})
+	browse := rasm.Init(&button.Button{Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser")})
 
 	w.field = field
 

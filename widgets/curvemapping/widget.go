@@ -86,9 +86,7 @@ func (w *CurveMapping) Init() {
 		first = rasm.Init(&separator.Separator{Factor: 1.0})
 	}
 
-	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve"),
-	})
+	reset := rasm.Init(&button.Button{Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve")})
 	tools := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{first, reset}})
 	options := flex.Layout{Direction: flex.Column}
 

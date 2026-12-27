@@ -53,7 +53,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		rd.ViewScale = 1.125
 
 		v := New(10, func(int) rasm.Widget {
-			return button.New("row", button.Opt{})
+			return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}})
 		}, Opt{FollowEnd: true})
 		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
 		require.Equal(t, 4, v.ChildCount())
@@ -197,7 +197,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 	t.Run("focused row releases its old index", func(t *testing.T) {
 		clicked := -1
 		v := New(100, func(i int) rasm.Widget {
-			return button.New("row", button.Opt{OnClick: func() { clicked = i }})
+			return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
 		}, Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
 

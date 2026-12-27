@@ -26,6 +26,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
@@ -413,7 +414,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{}).BaseWidget()
-	child := button.New("A", button.Opt{})
+	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)

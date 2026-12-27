@@ -149,7 +149,7 @@ func (w *Swatch) Activate() {
 	var picker *rasm.Base
 
 	if w.ColorPickerOpener == nil {
-		picker = colorpicker.New(w).BaseWidget()
+		picker = rasm.Init(&colorpicker.ColorPicker{Swatch: w}).BaseWidget()
 	} else {
 		picker = w.ColorPickerOpener(owner)
 	}

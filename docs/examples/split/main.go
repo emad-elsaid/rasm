@@ -31,7 +31,7 @@ func main() {
 			rasm.Init(&text.Text{Text: "60% of available width"}),
 		},
 	})
-	root := split.New(left, right, split.Opt{})
+	root := rasm.Init(&split.Split{Left: left, Right: right})
 	// #endregion split
 	example.Show("split", 560, 240, root)
 }
@@ -50,7 +50,7 @@ func alternate() {
 			rasm.Init(&text.Text{Text: "Double-click to reset"}),
 		},
 	})
-	root := split.New(left, right, split.Opt{Factor: new(0.65), Resizable: true})
+	root := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: 0.65, Resizable: true})
 	// #endregion split-alternate
 	example.Show("split", 560, 240, root)
 }

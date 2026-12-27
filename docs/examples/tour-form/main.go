@@ -35,8 +35,8 @@ func main() {
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					button.New("OK", button.Opt{OnClick: func() {}}),
-					button.New("Cancel", button.Opt{OnClick: func() {}}),
+					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
 				},
 			}),
 		},

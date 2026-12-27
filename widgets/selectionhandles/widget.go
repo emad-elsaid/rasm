@@ -29,7 +29,7 @@ type SelectionHandles struct {
 	Owner rasm.Widget
 	rasm.Base
 	editor             editor
-	menu               *selectionmenu.SelectionMenu
+	menu               selectionmenu.SelectionMenu
 	bounds             [2]image.Rectangle
 	offset             image.Point
 	reverse, collapsed bool
@@ -47,11 +47,23 @@ func (w *SelectionHandles) Init() {
 		panic("selectionhandles: missing editor")
 	}
 
+	w.menu.Editor = w.editor
 	rasm.InitBase(w)
-
-	w.menu = rasm.Init(&selectionmenu.SelectionMenu{Editor: w.editor})
 	w.menu.SetLayoutVisible(false)
-	w.Add(w.menu)
+}
+
+// ChildCount includes the toolbar even while hidden.
+func (*SelectionHandles) ChildCount() int {
+	return 1
+}
+
+// Child returns the editing toolbar at index zero.
+func (w *SelectionHandles) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.menu
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies the selection overlay.
@@ -65,7 +77,7 @@ func (w *SelectionHandles) Hit(x, y int) *rasm.Base {
 		return nil
 	}
 
-	if target := rasm.Hit(w.menu, x, y); target != nil {
+	if target := rasm.Hit(&w.menu, x, y); target != nil {
 		return target
 	}
 
@@ -224,8 +236,8 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	}
 
 	w.menu.SetLayoutVisible(true)
-	rasm.Arrange(w.menu, float32(x), float32(y), mw, mh, rd)
-	rasm.DrawTree(w.menu, rd)
+	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
+	rasm.DrawTree(&w.menu, rd)
 }
 
 // place positions the handles below the endpoints and returns the caret in window pixels.

@@ -41,7 +41,8 @@ func main() {
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					entry,
-					button.New("Add", button.Opt{
+					rasm.Init(&button.Button{
+						Caption: text.Text{Text: "Add"},
 						OnClick: func() {
 							title := strings.TrimSpace(draft)
 							if title == "" {

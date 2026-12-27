@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,7 +39,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("scene receives misses and center moves both axes", func(t *testing.T) {
 		clicks := 0
-		scene := button.New("Scene", button.Opt{OnClick: func() { clicks++ }})
+		scene := rasm.Init(&button.Button{Caption: text.Text{Text: "Scene"}, OnClick: func() { clicks++ }})
 
 		var changes [][3]float64
 

@@ -319,7 +319,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
 		n := nodeAdd(t, editor, "Math", 20, 20, []string{"o|Result|float", "i|A|float"})
 		body := rasm.Init(&column.Column{})
-		button := button.New("", button.Opt{})
+		button := rasm.Init(&button.Button{})
 		check := rasm.Init(&checkbox.Checkbox{})
 		choice := rasm.Init(&dropdown.Dropdown{Items: []string{"Fast", "Exact"}, Initial: "Fast"})
 
@@ -1113,7 +1113,7 @@ func TestNodeEditor_Zoom(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Preview", 20, 20, nil)
 	body := rasm.Init(&column.Column{})
-	body.Add(button.New("", button.Opt{}))
+	body.Add(rasm.Init(&button.Button{}))
 	body.Add(rasm.Init(&checkbox.Checkbox{}))
 
 	field := rasm.Init(&textfield.TextField{})

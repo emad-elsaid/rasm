@@ -287,7 +287,7 @@ func TestColumn_Init(t *testing.T) {
 		require.Equal(t, 1, rasm.Init(&grid.Grid{Columns: 1}).Columns)
 
 		left, right := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
-		panes := split.New(left, right, split.Opt{Factor: new(0.0)})
+		panes := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: split.CollapseLeft})
 		require.Zero(t, panes.Item(left).Grow)
 		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)
 

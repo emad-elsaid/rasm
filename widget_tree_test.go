@@ -101,7 +101,7 @@ func TestBase_Redraw(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			title := rasm.Init(&text.Text{Text: "Search", Wrap: true})
-			apply := button.New("Apply", button.Opt{})
+			apply := rasm.Init(&button.Button{Caption: text.Text{Text: "Apply"}})
 			sidebar := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{title, apply}})
 			next := newDot()
 			left := rasm.Init(&column.Column{Spacing: 120, Content: []rasm.Widget{sidebar, next}})
@@ -280,11 +280,14 @@ func TestContext_Redraw(t *testing.T) {
 			check := rasm.Init(&checkbox.Checkbox{Label: "Enabled", OnChange: func(bool) { calls++ }})
 			sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{check}})
 			redraw := sidebar.Redraw
-			apply := button.New("Apply", button.Opt{OnClick: func() {
-				check.Value, sidebar.Padding = 1, 8
+			apply := rasm.Init(&button.Button{
+				Caption: text.Text{Text: "Apply"},
+				OnClick: func() {
+					check.Value, sidebar.Padding = 1, 8
 
-				redraw()
-			}})
+					redraw()
+				},
+			})
 			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{sidebar, apply}}), 160, 100)
 
 			defer s.Close()

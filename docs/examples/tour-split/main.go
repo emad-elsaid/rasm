@@ -15,7 +15,7 @@ func main() {
 	// #region tour-split
 	left := rasm.Init(&panel.Panel{Title: "Left", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Left pane"})}})
 	right := rasm.Init(&panel.Panel{Title: "Right", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Right pane"})}})
-	panes := split.New(left, right, split.Opt{Factor: new(0.4)})
+	panes := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: 0.4})
 	// #endregion tour-split
 	example.Show("tour-split", 700, 260, panes)
 }

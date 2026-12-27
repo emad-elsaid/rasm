@@ -64,7 +64,7 @@ func TestInit(t *testing.T) {
 		for name, w := range map[string]rasm.Widget{
 			"text":      rasm.Init(&text.Text{Text: "hi"}),
 			"progress":  rasm.Init(&progress.Progress{Factor: 0.4}),
-			"button":    button.New("hi", button.Opt{}),
+			"button":    rasm.Init(&button.Button{Caption: text.Text{Text: "hi"}}),
 			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1}),
 			"toggle":    rasm.Init(&toggle.Toggle{Label: "x", Value: 1}),
 			"decorator": rasm.Init(&decorator.Decorator{Value: 1}),
@@ -157,7 +157,7 @@ func TestInit(t *testing.T) {
 		require.InDelta(t, 7.0, got, 0)
 
 		clicked := false
-		b := button.New("ok", button.Opt{OnClick: func() { clicked = true }})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "ok"}, OnClick: func() { clicked = true }})
 		rasm.Callbacks(b).Click()
 		require.True(t, clicked)
 	})
@@ -286,7 +286,7 @@ func TestInit(t *testing.T) {
 		require.Equal(t, 6, col.Spacing)
 		require.Equal(t, 4, col.Padding)
 
-		split := split.New(a, b, split.Opt{})
+		split := rasm.Init(&split.Split{Left: a, Right: b})
 		require.InDelta(t, float32(0.4), split.Item(a).Grow, 0)
 		require.InDelta(t, 0.6, split.Item(b).Grow, 1e-6)
 		require.Equal(t, "split", split.Type())
@@ -360,7 +360,7 @@ func TestInit(t *testing.T) {
 			"panel":      rasm.Init(&panel.Panel{Title: "P"}),
 			"sidebar":    rasm.Init(&sidebar.Sidebar{}),
 			"scrollview": rasm.Init(&scroll.Scroll{}),
-			"split":      split.New(nil, nil, split.Opt{}),
+			"split":      rasm.Init(&split.Split{}),
 		} {
 			require.NotNil(t, node, name)
 		}
@@ -414,7 +414,7 @@ func TestBind(t *testing.T) {
 	t.Run("DispatchAndBind", func(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		n := button.New("", button.Opt{}).BaseWidget()
+		n := rasm.Init(&button.Button{}).BaseWidget()
 		root.Add(n)
 
 		var clicks, changes int
@@ -496,7 +496,7 @@ func TestBind(t *testing.T) {
 }
 
 func TestClick(t *testing.T) {
-	n := button.New("", button.Opt{}).BaseWidget()
+	n := rasm.Init(&button.Button{}).BaseWidget()
 	n.SetEnabled(false)
 
 	clicks := 0
@@ -753,7 +753,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchShortcut", func(t *testing.T) {
-		s := coretest.New(button.New("Save", button.Opt{}), 100, 40)
+		s := coretest.New(rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}}), 100, 40)
 		defer s.Close()
 
 		var calls []string

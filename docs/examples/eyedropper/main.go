@@ -36,13 +36,16 @@ func main() {
 	}
 
 	result := rasm.Init(&text.Text{Text: "No pixel selected"})
-	pick := button.New("Pick a pixel", button.Opt{OnClick: func() {
-		palette.Ctx().BeginModal(rasm.Init(&eyedropper.Eyedropper{
-			Pick: func(rgb [3]float32) {
-				result.SetText(fmt.Sprintf("RGB: %.0f, %.0f, %.0f", rgb[0]*255, rgb[1]*255, rgb[2]*255))
-			},
-		}))
-	}})
+	pick := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Pick a pixel"},
+		OnClick: func() {
+			palette.Ctx().BeginModal(rasm.Init(&eyedropper.Eyedropper{
+				Pick: func(rgb [3]float32) {
+					result.SetText(fmt.Sprintf("RGB: %.0f, %.0f, %.0f", rgb[0]*255, rgb[1]*255, rgb[2]*255))
+				},
+			}))
+		},
+	})
 	// #endregion eyedropper
 	example.Show("eyedropper", 480, 300, pick, palette, result)
 }

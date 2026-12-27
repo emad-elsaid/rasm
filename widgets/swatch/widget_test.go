@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,7 +45,10 @@ func TestSwatch_ColorValue(t *testing.T) {
 
 func TestSwatch_SetValueColor(t *testing.T) {
 	n := rasm.Init(&Swatch{Color: colors.Color{}})
-	apply := button.New("Apply", button.Opt{OnClick: func() { n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) }})
+	apply := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Apply"},
+		OnClick: func() { n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) },
+	})
 	session := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{apply, n}}), 240, 100)
 
 	defer session.Close()
@@ -172,7 +176,7 @@ func TestSwatch_Press(t *testing.T) {
 		var custom *rasm.Base
 
 		sw.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
-			custom = colorpicker.New(sw).BaseWidget()
+			custom = rasm.Init(&colorpicker.ColorPicker{Swatch: sw}).BaseWidget()
 
 			return custom
 		}

@@ -95,7 +95,7 @@ func buildUI() demoscene.Scene {
 	tabView := buildTabs()
 	scroller := buildScroll()
 
-	btn := button.New("Button", button.Opt{})
+	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
 	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
 	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
 	dec := rasm.Init(&decorator.Decorator{Value: 1})

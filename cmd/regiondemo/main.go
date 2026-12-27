@@ -55,11 +55,11 @@ func buildScene() *scene {
 
 	s.header = rasm.Init(&areaheader.Areaheader{})
 
-	view := button.New("View", button.Opt{})
+	view := rasm.Init(&button.Button{Caption: text.Text{Text: "View"}})
 
 	sep := rasm.Init(&separator.Separator{})
 
-	opts := button.New("Options", button.Opt{})
+	opts := rasm.Init(&button.Button{Caption: text.Text{Text: "Options"}})
 
 	s.header.Add(view)
 	s.header.Add(sep)

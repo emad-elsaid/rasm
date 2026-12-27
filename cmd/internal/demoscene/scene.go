@@ -105,7 +105,7 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	btn := button.New("Button", button.Opt{})
+	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
 	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
 	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
 	dec := rasm.Init(&decorator.Decorator{Value: 1})

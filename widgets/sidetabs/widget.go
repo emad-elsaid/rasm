@@ -84,8 +84,10 @@ func (n *Sidetabs) Init() {
 	n.buttonItems = make([]flex.Item, len(pages))
 
 	for i, p := range pages {
-		b := button.New("", button.Opt{
-			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
+		b := rasm.Init(&button.Button{
+			Icon:    p.Icon,
+			Tooltip: tooltip.Text(p.Title),
+			Flat:    true,
 			OnClick: func() { n.SelectTab(i) },
 		})
 		n.Add(b)

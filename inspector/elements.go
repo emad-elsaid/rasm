@@ -65,7 +65,7 @@ type elements struct {
 }
 
 func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click})
+	return rasm.Init(&button.Button{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click})
 }
 
 func shortcut(title, key string) rasm.Widget {

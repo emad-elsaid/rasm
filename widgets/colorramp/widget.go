@@ -75,12 +75,8 @@ func (w *ColorRamp) Init() {
 	posField := rasm.Init(&number.Number{Label: "Pos", Vmin: 0.0, HasMin: true, Vmax: 1.0, HasMax: true, Step: 0.01})
 	preview := rasm.Init(&swatch.Swatch{Color: colors.Color{0, 0, 0, 1}})
 	interpNode := rasm.Init(&dropdown.Dropdown{Items: names[:], Initial: names[interp]})
-	add := button.New("", button.Opt{
-		Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one"),
-	})
-	remove := button.New("", button.Opt{
-		Icon: icons.Remove(), Tooltip: tooltip.Text("Delete the active stop"),
-	})
+	add := rasm.Init(&button.Button{Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one")})
+	remove := rasm.Init(&button.Button{Icon: icons.Remove(), Tooltip: tooltip.Text("Delete the active stop")})
 	gap := rasm.Init(&separator.Separator{Factor: 1.0})
 	tools := rasm.Init(&row.Row{Items: []flex.Item{{}, {}}, Content: []rasm.Widget{add, remove, gap, interpNode}})
 

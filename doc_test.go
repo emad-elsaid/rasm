@@ -260,7 +260,7 @@ func TestDrawTree(t *testing.T) {
 		"HueStrip":   hsvcontrol.HueStrip,
 		"ValueStrip": hsvcontrol.ValueStrip,
 	} {
-		picker := colorpicker.New(rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}))
+		picker := rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}})})
 		check("hsvcontrol/"+name, rasm.Init(&hsvcontrol.HSVControl{Picker: picker, Mode: mode}))
 	}
 
@@ -914,7 +914,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker {
-		return colorpicker.New(rasm.Init(&swatch.Swatch{Label: "Color", Color: color}))
+		return rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: color})})
 	}
 
 	return []rasm.Widget{
@@ -924,7 +924,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&badge.Badge{Text: "Ready"}),
 		rasm.Init(&box.Box{Content: []rasm.Widget{content()}}),
 		rasm.Init(&breadcrumb.Breadcrumb{Path: items}),
-		button.New("Open", button.Opt{}),
+		rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}}),
 		sampleCanvas(),
 		rasm.Init(&checkbox.Checkbox{Label: "Visible", Value: 1}),
 		rasm.Init(&codeeditor.CodeEditor{Text: "package main"}),
@@ -1035,7 +1035,7 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Scene", Page: content()}}}),
 		rasm.Init(&slider.Slider{Label: "Mix", Value: 0.6}),
 		rasm.Init(&divider.Divider{}),
-		split.New(content(), content(), split.Opt{}),
+		rasm.Init(&split.Split{Left: content(), Right: content()}),
 		rasm.Init(&swatch.Swatch{Label: "Color", Color: color}),
 		rasm.Init(&table.Table[string]{
 			Columns: []table.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},

@@ -38,18 +38,6 @@ type ColorPicker struct {
 	alpha   float32
 }
 
-// New builds a popup initialized from the swatch color and display flags.
-func New(swatch Source) *ColorPicker {
-	p := &ColorPicker{Swatch: swatch}
-	p.Init()
-
-	if p.Widget() == nil {
-		return nil
-	}
-
-	return p
-}
-
 // Init connects the picker to its swatch and initializes its controls once.
 func (p *ColorPicker) Init() {
 	if p.Widget() != nil || rasm.BaseOf(p.Swatch) == nil {
@@ -315,10 +303,7 @@ func (p *ColorPicker) addFields() {
 
 	p.Hex.BeforeChange = p.hexChanged
 
-	p.Dropper = button.New(
-		"",
-		button.Opt{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")},
-	)
+	p.Dropper = rasm.Init(&button.Button{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")})
 	p.Add(p.Dropper)
 
 	p.Dropper.OnClick = p.sample

@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -395,7 +396,7 @@ func TestWindow_Presenter(t *testing.T) {
 			t.Setenv("RASM_UI_SCALE", "1")
 
 			root := rasm.Init(&column.Column{}).BaseWidget()
-			child := button.New("VK", button.Opt{})
+			child := rasm.Init(&button.Button{Caption: text.Text{Text: "VK"}})
 			root.Add(child)
 
 			ctx := rasm.NewContext(root)

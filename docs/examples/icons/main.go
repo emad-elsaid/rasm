@@ -18,7 +18,7 @@ func main() {
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Mesh", Icon: icons.MeshData()}),
 			rasm.Init(&text.Text{Text: "Camera", Icon: icons.CameraData()}),
-			button.New("Delete", button.Opt{Icon: icons.Trash(), OnClick: func() {}}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Delete"}, Icon: icons.Trash(), OnClick: func() {}}),
 		},
 	})
 	// #endregion icons

@@ -60,8 +60,11 @@ func (w *Breadcrumb) SetPath(path []string) {
 			break
 		}
 
-		w.Add(button.New(name, button.Opt{
-			Tooltip: tooltip.Text("Go to " + name), Disabled: !w.Enabled(), Flat: true,
+		w.Add(rasm.Init(&button.Button{
+			Caption:  text.Text{Text: name},
+			Tooltip:  tooltip.Text("Go to " + name),
+			Disabled: !w.Enabled(),
+			Flat:     true,
 			OnClick: func() {
 				if w.Enabled() && w.OnNavigate != nil {
 					w.OnNavigate(i)

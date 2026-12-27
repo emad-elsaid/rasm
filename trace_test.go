@@ -10,11 +10,12 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTrace_Enter(t *testing.T) {
-	ctx := coretest.Bind(button.New("Go", button.Opt{}))
+	ctx := coretest.Bind(rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}}))
 	defer ctx.Free()
 
 	r := gpu.NewRaster(180, 60)

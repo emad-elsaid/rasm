@@ -26,11 +26,7 @@ func main() {
 
 	light.On = true
 
-	root := split.New(
-		light,
-		lampInspector(light),
-		split.Opt{Factor: new(.64)},
-	)
+	root := rasm.Init(&split.Split{Left: light, Right: lampInspector(light), InitialRatio: .64})
 
 	// #endregion custom-widget
 	example.ShowFilled("custom-widget", 720, 420, root)

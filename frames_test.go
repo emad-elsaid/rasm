@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
@@ -173,7 +174,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("adding a control damages the frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		layer := rasm.Init(&column.Column{Content: []rasm.Widget{button.New("First", button.Opt{})}})
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "First"}})}})
 
 		owner.overlay = layer
 		ctx.Focus = &owner.Base
@@ -184,7 +185,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 		before := slices.Clone(r.Pixels())
 
-		layer.Add(button.New("Second", button.Opt{}))
+		layer.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Second"}}))
 
 		regions, err := ctx.Render(r, 300, 200, false)
 		require.NoError(t, err)
@@ -194,7 +195,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("scale changes at fixed bounds", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		child := button.New("Scale", button.Opt{})
+		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Scale"}})
 
 		owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		ctx.Focus = &owner.Base
@@ -212,7 +213,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("configuration and view notifications", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		child := button.New("Events", button.Opt{})
+		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Events"}})
 		child.SetEvents(true)
 		child.SetViewEvents(true)
 
@@ -293,10 +294,10 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("keyboard fallback ignores a lifted finger", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
-		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
 		ctx.Root.Add(under)
 
-		owner.overlay = button.New("Copy", button.Opt{OnClick: ctx.HideTouchOverlay})
+		owner.overlay = rasm.Init(&button.Button{Caption: text.Text{Text: "Copy"}, OnClick: ctx.HideTouchOverlay})
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
@@ -360,7 +361,10 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 	t.Run("disabled overlay parent blocks its button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		child := button.New("Action", button.Opt{OnClick: func() { t.Error("clicked disabled overlay") }})
+		child := rasm.Init(&button.Button{
+			Caption: text.Text{Text: "Action"},
+			OnClick: func() { t.Error("clicked disabled overlay") },
+		})
 		layer := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		layer.SetEnabled(false)
 
@@ -379,10 +383,10 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
-		under := button.New("Under", button.Opt{OnClick: func() { clicks++ }})
+		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
 		ctx.Root.Add(under)
 
-		layer := button.New("Disabled", button.Opt{OnClick: func() { clicks++ }})
+		layer := rasm.Init(&button.Button{Caption: text.Text{Text: "Disabled"}, OnClick: func() { clicks++ }})
 		layer.SetEnabled(false)
 
 		owner.overlay = layer
@@ -461,7 +465,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 func TestContext_ForgetInput(t *testing.T) {
 	t.Run("self-releasing overlay clears its pixels", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		layer := button.New("Close", button.Opt{})
+		layer := rasm.Init(&button.Button{Caption: text.Text{Text: "Close"}})
 
 		layer.OnClick = layer.Free
 		owner.overlay = layer

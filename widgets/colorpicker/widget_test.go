@@ -76,63 +76,63 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 }
 
 func TestColorPicker_Init(t *testing.T) {
-	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 0.4}})
-	p := colorpicker.ColorPicker{Swatch: sw}
-	p.Init()
+	t.Run("literal", func(t *testing.T) {
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 0.4}})
+		p := colorpicker.ColorPicker{Swatch: sw}
+		p.Init()
 
-	s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{sw}}), 400, 460)
-	defer s.Close()
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{sw}}), 400, 460)
+		defer s.Close()
 
-	s.Ctx.Popups.Open(&p, sw, nil)
+		s.Ctx.Popups.Open(&p, sw, nil)
 
-	area, strip, alpha := &p.Area, &p.Strip, p.AlphaSlider
-	require.Same(t, &p, area.Picker)
-	require.Same(t, &p, strip.Picker)
-	require.Zero(t, area.ChildCount())
-	require.Zero(t, strip.ChildCount())
+		area, strip, alpha := &p.Area, &p.Strip, p.AlphaSlider
+		require.Same(t, &p, area.Picker)
+		require.Same(t, &p, strip.Picker)
+		require.Zero(t, area.ChildCount())
+		require.Zero(t, strip.ChildCount())
 
-	s.Press(alpha.X+5, alpha.Y+5, 0)
-	require.Same(t, &alpha.Base, s.Ctx.Grab)
-	sw.SetSquare(true)
-	sw.SetAlpha(false)
-	require.Same(t, alpha, p.Child(6))
-	require.Equal(t, 9, p.ChildCount())
-	p.Relayout()
-	s.Frame()
+		s.Press(alpha.X+5, alpha.Y+5, 0)
+		require.Same(t, &alpha.Base, s.Ctx.Grab)
+		sw.SetSquare(true)
+		sw.SetAlpha(false)
+		require.Same(t, alpha, p.Child(6))
+		require.Equal(t, 9, p.ChildCount())
+		p.Relayout()
+		s.Frame()
 
-	require.Nil(t, alpha.Parent())
-	require.Nil(t, s.Ctx.Grab)
-	require.Equal(t, 8, p.ChildCount())
-	require.Same(t, p.Hex, p.Child(6))
-	require.Same(t, p.Dropper, p.Child(7))
+		require.Nil(t, alpha.Parent())
+		require.Nil(t, s.Ctx.Grab)
+		require.Equal(t, 8, p.ChildCount())
+		require.Same(t, p.Hex, p.Child(6))
+		require.Same(t, p.Dropper, p.Child(7))
 
-	require.Same(t, area, p.Child(0))
-	require.Same(t, strip, p.Child(1))
-	require.Equal(t, hsvcontrol.Square, area.Mode)
-	require.Equal(t, hsvcontrol.HueStrip, strip.Mode)
-	require.GreaterOrEqual(t, strip.Y, area.Y+area.H)
+		require.Same(t, area, p.Child(0))
+		require.Same(t, strip, p.Child(1))
+		require.Equal(t, hsvcontrol.Square, area.Mode)
+		require.Equal(t, hsvcontrol.HueStrip, strip.Mode)
+		require.GreaterOrEqual(t, strip.Y, area.Y+area.H)
 
-	alpha.SetValue(0.8)
-	require.InDelta(t, 0.4, sw.Color[3], 1e-6)
+		alpha.SetValue(0.8)
+		require.InDelta(t, 0.4, sw.Color[3], 1e-6)
 
-	p.SetHSV(0.7, 0, 1)
-	p.Init()
-	require.InDelta(t, 0.7, p.HSV()[0], 1e-6)
+		p.SetHSV(0.7, 0, 1)
+		p.Init()
+		require.InDelta(t, 0.7, p.HSV()[0], 1e-6)
 
-	sw.SetAlpha(true)
-	p.Relayout()
-	s.Frame()
-	require.Same(t, p.AlphaSlider, p.Child(6))
-	require.InDelta(t, 0.4, p.AlphaSlider.Value, 1e-6)
-}
+		sw.SetAlpha(true)
+		p.Relayout()
+		s.Frame()
+		require.Same(t, p.AlphaSlider, p.Child(6))
+		require.InDelta(t, 0.4, p.AlphaSlider.Value, 1e-6)
+	})
 
-func TestNew(t *testing.T) {
 	t.Run("PickerConstructionAndParts", func(t *testing.T) {
 		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 
 		sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
 
-		p := colorpicker.New(sw)
+		p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 		require.Equal(t, "colorpicker", p.Type())
 		require.Equal(t, 9, p.ChildCount())
 
@@ -286,7 +286,7 @@ func TestColorPicker_Destroy(t *testing.T) {
 
 func TestColorPicker_SetRGB(t *testing.T) {
 	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
-	p := colorpicker.New(sw)
+	p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 	p.Tabs.Reset()
 	require.Equal(t, "R", p.Sliders[0].Label)
 	require.InDelta(t, float64(1), p.Sliders[0].Value, 0)
@@ -300,7 +300,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 		defer s.Close()
 
 		p := openPicker(t, s.Ctx, sw)
-		nested := colorpicker.New(sw)
+		nested := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 		s.Ctx.Popups.Open(nested, p.AlphaSlider, nil)
 		require.Equal(t, 2, s.Ctx.Popups.Len())
 
@@ -338,7 +338,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	rd.ViewScale = 1.25
 
 	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
-	p := colorpicker.New(sw)
+	p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 	require.True(t, sw.AlphaEnabled())
 
 	w, h := rasm.Natural(p, rd)
@@ -354,7 +354,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	noAlpha := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 	noAlpha.SetAlpha(false)
 
-	plain := colorpicker.New(noAlpha)
+	plain := rasm.Init(&colorpicker.ColorPicker{Swatch: noAlpha})
 	w2, h2 := rasm.Natural(plain, rd)
 	rasm.Arrange(plain, 0, 0, w2, h2, rd)
 	require.Nil(t, plain.AlphaSlider)
@@ -366,7 +366,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	square := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
 	square.SetSquare(true)
 
-	sp := colorpicker.New(square)
+	sp := rasm.Init(&colorpicker.ColorPicker{Swatch: square})
 	require.Equal(t, hsvcontrol.Square, sp.Area.Mode)
 	require.Equal(t, hsvcontrol.HueStrip, sp.Strip.Mode)
 }
@@ -377,7 +377,7 @@ func TestColorPicker_SetHSV(t *testing.T) {
 
 		sw.Color = [4]float32{1, 0, 0, 1}
 
-		p := colorpicker.New(sw)
+		p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 
 		p.SetHSV(1.0/3, 1, 1)
 		require.InDelta(t, 1.0/3, p.HSV()[0], 1e-6)
@@ -459,7 +459,7 @@ func TestColorPicker_HexChanged(t *testing.T) {
 
 		sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
 
-		p := colorpicker.New(sw)
+		p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 
 		require.Equal(t, "#1A334D", p.Hex.Text) // Round the scaled value to the nearest byte.
 

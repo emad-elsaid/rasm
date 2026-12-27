@@ -99,31 +99,26 @@ Calling `Init()` again preserves the widget's state and handlers.
 If you embed a column, define `Init()` on the outer widget.
 The promoted `Column.Init()` receives only the inner column, so it can't bind your widget's methods.
 
-```go
-type Sidebar struct {
-    column.Column
-    Title text.Text
-}
+<<< @/examples/declarative/main.go#sidebar
 
-func (s *Sidebar) Init() {
-    s.Column.InitFor(s)
-}
-
-func (*Sidebar) ChildCount() int { return 1 }
-
-func (s *Sidebar) Child(i int) rasm.Widget {
-    if i == 0 {
-        return &s.Title
-    }
-
-    return nil
-}
-```
-
-`InitFor` binds `Sidebar` first. Rasm then initializes `Title` at its field address.
-If `Sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
+`InitFor` binds `sidebar` first. Rasm then initializes each child at its field address.
+If `sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
 If you embed `rasm.Base` directly, call `rasm.InitBase(s, &s.ImageData)` in `Init()` instead.
 Only the first call binds the owner and attaches components.
+
+### Edit several widgets in one frame
+
+Click **Edit title** to change the title and a button caption with one call to
+`s.Redraw()`. Click **Publish changes** to update both panes with `w.Ctx().Redraw()`.
+Use **Toggle divider** to add or remove the drag handle. Both panes keep their addresses.
+
+::: example declarative
+:::
+
+The workspace stores the sidebar, its controls and the preview in one Go value.
+The split manages the optional divider. To change the pane width, call `SetSplit`.
+
+<<< @/examples/declarative/main.go#declarative
 
 ## Adding input and drawing
 

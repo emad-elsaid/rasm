@@ -53,7 +53,7 @@ func newZCSceneWithProbe(t testing.TB, w, h int, reject func(uint64) bool) *zcSc
 	s := &zcScene{root: root}
 
 	for range 3 {
-		b := button.New("", button.Opt{})
+		b := rasm.Init(&button.Button{})
 		root.Add(b)
 
 		s.btns = append(s.btns, b)

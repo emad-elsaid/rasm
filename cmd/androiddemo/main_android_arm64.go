@@ -50,19 +50,25 @@ func run(activity *android.Activity, log func(string, ...any)) {
 	total := 0
 	title := rasm.Init(&text.Text{Text: "Rasm   /   Android", Bold: true, Align: rasm.AlignCenter})
 	value := rasm.Init(&text.Text{Text: "Taps: 0", Align: rasm.AlignCenter})
-	add := button.New("Tap me", button.Opt{OnClick: func() {
-		total++
-		value.SetText(fmt.Sprintf("Taps: %d", total))
-		log("tap %d", total)
-	}})
+	add := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Tap me"},
+		OnClick: func() {
+			total++
+			value.SetText(fmt.Sprintf("Taps: %d", total))
+			log("tap %d", total)
+		},
+	})
 	add.SetActiveDefault(true)
 
-	reset := button.New("Reset", button.Opt{OnClick: func() {
-		total = 0
+	reset := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Reset"},
+		OnClick: func() {
+			total = 0
 
-		value.SetText("Taps: 0")
-		log("reset")
-	}})
+			value.SetText("Taps: 0")
+			log("reset")
+		},
+	})
 	level := rasm.Init(&slider.Slider{
 		Label: "Level",
 		Value: 0.4,

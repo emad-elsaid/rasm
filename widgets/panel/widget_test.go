@@ -1308,7 +1308,7 @@ func newParent(name string) *rasm.Base {
 	case "row":
 		return rasm.Init(&row.Row{}).BaseWidget()
 	case "split":
-		return split.New(nil, nil, split.Opt{}).BaseWidget()
+		return rasm.Init(&split.Split{}).BaseWidget()
 	case "column":
 		return rasm.Init(&column.Column{}).BaseWidget()
 	}
@@ -1363,7 +1363,7 @@ func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
 func TestPanel_Press(t *testing.T) {
 	t.Run("PanelToggle", func(t *testing.T) {
 		opened := true
-		hdr := button.New("H", button.Opt{})
+		hdr := rasm.Init(&button.Button{Caption: text.Text{Text: "H"}})
 		p := rasm.Init(&Panel{
 			Title:    "First",
 			Header:   []rasm.Widget{hdr},

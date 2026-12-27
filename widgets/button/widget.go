@@ -29,19 +29,6 @@ type Button struct {
 	activeDefault bool
 }
 
-// New runs OnClick when released over the button.
-func New(title string, o Opt) *Button {
-	n := &Button{
-		Caption: text.Text{Text: title}, Icon: o.Icon,
-		Flat: o.Flat, PassEnter: o.PassEnter, OnClick: o.OnClick,
-	}
-	n.Init()
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	return n
-}
-
 // Init binds the button and its decorative caption at their final addresses.
 func (b *Button) Init() {
 	if b.Widget() != nil {
@@ -49,12 +36,26 @@ func (b *Button) Init() {
 	}
 
 	rasm.InitBase(b, &b.ImageData)
-	b.Caption.InitCaption(&b.Base)
+	b.Caption.Decorate()
 	rasm.On(b, rasm.Handlers{Click: func() {
 		if b.OnClick != nil {
 			b.OnClick()
 		}
 	}})
+}
+
+// ChildCount includes the caption even when an image covers it.
+func (*Button) ChildCount() int {
+	return 1
+}
+
+// Child returns the caption at index zero.
+func (b *Button) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &b.Caption
+	}
+
+	return nil
 }
 
 // Embossed reports whether the button draws a raised background.

@@ -73,16 +73,22 @@ func newDemo() (*app.Window, *demo) {
 		OnWheel:  v.wheel,
 	})
 
-	v.play = button.New("Pause", button.Opt{OnClick: func() {
-		v.spin(!v.spinning)
-	}})
+	v.play = rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Pause"},
+		OnClick: func() {
+			v.spin(!v.spinning)
+		},
+	})
 
-	reset := button.New("Front", button.Opt{OnClick: func() {
-		v.spin(false)
+	reset := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Front"},
+		OnClick: func() {
+			v.spin(false)
 
-		v.yaw, v.pitch, v.zoom = 0, 0, 1
-		v.invalidateScene()
-	}})
+			v.yaw, v.pitch, v.zoom = 0, 0, 1
+			v.invalidateScene()
+		},
+	})
 	hint := rasm.Init(&text.Text{Text: "Suzanne   /   Drag to orbit"})
 
 	bar := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(5)}, Content: []rasm.Widget{hint, v.play, reset}})

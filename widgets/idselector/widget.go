@@ -69,12 +69,8 @@ func (w *IDSelector) Init() {
 		Icon:    icons.FakeUserOff(),
 		IconOn:  icons.FakeUserOn(),
 	})
-	dup := button.New("", button.Opt{
-		Icon: icons.Duplicate(), Tooltip: tooltip.Text("Duplicate the data-block"),
-	})
-	unlink := button.New("", button.Opt{
-		Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block"),
-	})
+	dup := rasm.Init(&button.Button{Icon: icons.Duplicate(), Tooltip: tooltip.Text("Duplicate the data-block")})
+	unlink := rasm.Init(&button.Button{Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block")})
 
 	w.browse, w.name, w.fake = browse, name, fake
 

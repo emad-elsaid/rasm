@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -78,7 +79,7 @@ func (w *pollingWindow) PollPending() {
 }
 
 func TestWindow_Show(t *testing.T) {
-	b := button.New("Inspect", button.Opt{})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Inspect"}})
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 	ctx := coretest.Bind(root)
 
@@ -177,7 +178,7 @@ func TestWindow_Show(t *testing.T) {
 		f := tools.view.picker
 		tools.panel.Press(f.X+5, f.Y+5, 0)
 		tools.panel.Release(f.X+5, f.Y+5, 0)
-		root.Add(button.New("Added", button.Opt{}))
+		root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Added"}}))
 		ctx.Motion(b.X+5, b.Y+5, 0)
 		ctx.Press(b.X+5, b.Y+5, 0)
 		ctx.Release(b.X+5, b.Y+5, 0)

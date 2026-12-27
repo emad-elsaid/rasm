@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -147,7 +148,7 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 }
 
 func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.Button {
-	b := button.New(label, button.Opt{})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: label}})
 	f.Self.BaseWidget().Add(b)
 
 	if !icon.IsZero() {

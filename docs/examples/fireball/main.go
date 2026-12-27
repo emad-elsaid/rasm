@@ -16,9 +16,7 @@ import (
 // #region fireball
 func main() {
 	fire := rasm.Init(&fireball.Fireball{})
-	root := split.New(fire, fire.Controls(), split.Opt{
-		Factor: new(.64),
-	})
+	root := rasm.Init(&split.Split{Left: fire, Right: fire.Controls(), InitialRatio: .64})
 
 	window := app.New().NewWindowWith(
 		"fireball", [2]int{720, 420}, app.Opts{}, root,

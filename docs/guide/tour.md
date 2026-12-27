@@ -60,7 +60,7 @@ Use `ScrollView` to scroll a tall child inside a fixed-height viewport.
 
 ## 8. Split the window
 
-`Split` places two panes side by side. `Factor` sets the first pane's
+`Split` places two panes side by side. `InitialRatio` sets the first pane's
 share of the available width.
 
 ::: example tour-split

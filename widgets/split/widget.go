@@ -23,26 +23,6 @@ type Split struct {
 // CollapseLeft gives the right pane the full width at initialization and reset.
 const CollapseLeft = -1
 
-// New gives the left pane the fraction of width specified by Factor.
-func New(left, right rasm.Widget, o Opt) *Split {
-	w := &Split{Left: left, Right: right, Align: o.Align, Padding: o.Padding, MinPaneUnits: o.MinPaneUnits}
-	if o.Factor != nil {
-		w.InitialRatio = float32(*o.Factor)
-		if w.InitialRatio == 0 {
-			w.InitialRatio = CollapseLeft
-		}
-	}
-
-	w.Init()
-	o.Apply(w)
-
-	w.SetSpacing(o.Spacing)
-
-	w.SetResizable(o.Resizable)
-
-	return w
-}
-
 // Init initializes the supplied panes or prepares an empty split for dynamic panes.
 func (w *Split) Init() {
 	w.InitFor(w, w.Left, w.Right)

@@ -18,7 +18,7 @@ func main() {
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Scene"}),
 			rasm.Init(&separator.Separator{Factor: 1.0}),
-			button.New("Save", button.Opt{}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}}),
 		},
 	})
 	// #endregion area-header

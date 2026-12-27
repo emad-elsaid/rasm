@@ -48,7 +48,7 @@ func main() {
 			status.SetText(fmt.Sprintf("Peak selected: %t", s.Contains(zoomview.Point{X: 72, Y: 14})))
 		},
 	})
-	reset := button.New("Reset view", button.Opt{OnClick: func() { view.SetView(0, 0, 4) }})
+	reset := rasm.Init(&button.Button{Caption: text.Text{Text: "Reset view"}, OnClick: func() { view.SetView(0, 0, 4) }})
 	root := rasm.Init(&column.Column{
 		Items:   []flex.Item{{}, {Grow: 1}},
 		Content: []rasm.Widget{rasm.Init(&row.Row{Content: []rasm.Widget{status, reset}}), view},
@@ -72,10 +72,10 @@ func alternate() {
 		}
 
 		rasm.On(thumb, rasm.Handlers{Press: func(rasm.Widget, int, int, int, int) { open() }})
-		shelf.Add(rasm.Init(&column.Column{Content: []rasm.Widget{thumb, button.New(name, button.Opt{OnClick: open})}}))
+		shelf.Add(rasm.Init(&column.Column{Content: []rasm.Widget{thumb, rasm.Init(&button.Button{Caption: text.Text{Text: name}, OnClick: open})}}))
 	}
 
-	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})
+	root := rasm.Init(&split.Split{Left: shelf, Right: view, InitialRatio: 0.24})
 	// #endregion zoomview-alternate
 	show(660, 376, root)
 }
