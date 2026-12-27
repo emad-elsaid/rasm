@@ -825,14 +825,16 @@ func (n *Strip) pageOrder() []*rasm.Base {
 
 	for page := range n.eachPage {
 		if matched >= len(n.order) || n.order[matched] != page {
+			matched = -1
+
 			break
 		}
 
 		matched++
 	}
 
-	if count := n.Members().ChildCount(); matched != len(n.order) || matched+len(n.controls) != count {
-		pages := make([]*rasm.Base, 0, count)
+	if matched != len(n.order) {
+		pages := make([]*rasm.Base, 0, n.Members().ChildCount())
 		for page := range n.eachPage {
 			pages = append(pages, page)
 		}

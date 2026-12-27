@@ -83,6 +83,8 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Frame()
 		s.Ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: first}), n, nil)
 		s.Frame()
+		require.True(t, first.Borrowed())
+		require.Nil(t, n.CurrentPage())
 		require.False(t, second.Visible())
 		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
 
@@ -981,6 +983,10 @@ func TestStrip_PageCount(t *testing.T) {
 		n.AddControl(labelNode("control"))
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
+
+		n.AddControl(&n.caption.Base)
+		require.True(t, n.Add(labelNode("C")))
+		require.Equal(t, 3, n.PageCount())
 	})
 
 	t.Run("control without pages", func(t *testing.T) {
@@ -1001,18 +1007,30 @@ func TestStrip_PageCount(t *testing.T) {
 		require.Same(t, panel, n.caption.ParentWidget())
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
+
+		require.True(t, n.Add(labelNode("C")))
+		s.Frame()
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 3, n.PageCount())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Same(t, &n.caption, n.Child(3))
+		require.False(t, rasm.Init(&column.Column{}).Add(&n.caption))
 	})
 }
 
 func TestStrip_Pages(t *testing.T) {
-	a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
-	n := rasm.Init(&Tabs{Tabs: []Tab{{Page: a}, {Page: b}}})
+	a, b := &column.Column{}, &column.Column{}
+	n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}})
 	pages := n.Pages()
 	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
 
 	pages[0] = nil
 
 	require.Same(t, a, n.Child(0))
+	require.Same(t, a, n.Page())
+	require.Equal(t, []string{"A", "B"}, n.Titles())
 
 	require.False(t, n.Move(&n.caption, 1))
 	require.Same(t, b, n.Child(1))

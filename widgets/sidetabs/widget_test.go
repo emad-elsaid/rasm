@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -44,6 +45,83 @@ func (p *removingPopup) Destroy() {
 }
 
 func TestSidetabs_SyncButtons(t *testing.T) {
+	t.Run("reorder keeps a borrowed selector until popup cleanup", func(t *testing.T) {
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}}
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.buttons[0], n.buttons[1]
+		panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: a}
+		nested := &removingPopup{remove: func() { n.Remove(b) }}
+
+		s.Ctx.Popups.Open(panel, n, nil)
+		s.Ctx.Popups.Open(rasm.InitBase(nested), a, panel)
+		s.Frame()
+		require.True(t, n.Move(n.Child(1), 0))
+		s.Frame()
+		require.Same(t, panel, a.ParentWidget())
+		require.Same(t, b, n.ChildBase(2))
+		require.Same(t, a, n.ChildBase(3))
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Nil(t, b.Parent())
+		require.NotSame(t, b, n.buttons[0])
+		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+		require.Same(t, a, n.buttons[1])
+		require.Equal(t, 1, n.Current)
+	})
+
+	t.Run("borrowed selectors cross after one returns", func(t *testing.T) {
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}}
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		b, c := n.buttons[1], n.buttons[2]
+		panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: c}
+		s.Ctx.Popups.Open(panel, n, nil)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: b}, n, panel)
+		require.True(t, n.Move(n.Child(2), 0))
+		s.Frame()
+		require.True(t, b.Borrowed())
+		require.Same(t, c, n.buttons[0])
+
+		s.Ctx.Popups.CloseAfter(panel)
+		s.Frame()
+		require.True(t, c.Borrowed())
+		require.Same(t, c, n.ChildBase(3))
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
+	t.Run("new borrowed page precedes the selectors", func(t *testing.T) {
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}}
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		page := &text.Text{Text: "C"}
+		require.True(t, n.Add(page))
+		n.Select(2)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &page.Base}, n, nil)
+		s.Frame()
+		require.True(t, page.Borrowed())
+		require.Nil(t, n.CurrentPage())
+		require.Same(t, page, n.Child(2))
+		require.Same(t, n.buttons[0], n.ChildBase(3))
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Same(t, page, n.Page())
+	})
+
 	t.Run("popup cleanup preserves reserved titles", func(t *testing.T) {
 		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
