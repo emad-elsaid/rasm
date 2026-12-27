@@ -60,7 +60,7 @@ func (s *Support) AccessibleDescription() string {
 
 // SetTooltip borrows a detached widget for each hover. Pass nil to clear it.
 func (s *Support) SetTooltip(content rasm.Widget) {
-	next := rasm.BaseOf(content)
+	next := rasm.InitWidget(content)
 	w := s.active
 
 	if next != nil && !available(next) {
@@ -206,6 +206,7 @@ func Visible(ctx *rasm.Context) bool {
 // Tooltip surrounds a single content widget with a passive hint surface.
 type Tooltip struct {
 	rasm.Base
+	children rasm.Container
 	source   *Support
 	timer    rasm.Timer
 	borrowed *rasm.Base
@@ -215,10 +216,10 @@ type Tooltip struct {
 // New creates a standalone preview that owns its content.
 func New(content rasm.Widget) *Tooltip {
 	w := &Tooltip{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
 	w.Reach = 12
-	w.Add(content)
+	w.children.Add(content)
 
 	return w
 }
@@ -245,12 +246,13 @@ func (w *Tooltip) Destroy() {
 
 // Measure reserves the child's natural size and the hint padding.
 func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
-	if w.ChildCount() == 0 {
+	content := w.ChildBase(0)
+	if content == nil || content.Parent() != &w.Base {
 		return 0, 0
 	}
 
 	h := rd.LineHeight()
-	contentW, contentH := rasm.Natural(w.ChildBase(0), rd)
+	contentW, contentH := rasm.Natural(content, rd)
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -263,14 +265,15 @@ func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the content inside the padded surface.
 func (w *Tooltip) Arrange(rd *rasm.Renderer) {
-	if w.ChildCount() == 0 {
+	content := w.ChildBase(0)
+	if content == nil || content.Parent() != &w.Base {
 		return
 	}
 
 	h := rd.LineHeight()
 	x, y := h*0.975, h*0.64
 	r := w.LayoutRect
-	rasm.Arrange(w.ChildBase(0), r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
+	rasm.Arrange(content, r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
 }
 
 // DrawBackground paints the shadow and flat surface shared by hover and drag hints.
@@ -336,7 +339,7 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 
 func (w *Tooltip) release() {
 	if w.borrowed != nil {
-		w.Remove(w.borrowed)
+		w.children.Remove(w.borrowed)
 
 		w.borrowed.Retained = w.retained
 		w.borrowed = nil
@@ -351,7 +354,7 @@ func (w *Tooltip) borrow() bool {
 
 	w.release()
 
-	if child == nil || child.Parent() != nil || child.Ctx() != nil || !w.Add(child) {
+	if child == nil || child.Parent() != nil || child.Ctx() != nil || !w.children.Add(child) {
 		return false
 	}
 

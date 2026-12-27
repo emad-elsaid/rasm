@@ -103,7 +103,9 @@ func New(fields []Field, o Opt) *PropertyInspector {
 				w.changed(i)
 			},
 		})
-		w.Add(row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}}}, r.name, r.editor, r.key))
+
+		items := []flex.Item{flex.Portion(1), flex.Portion(1), {}}
+		w.layout.Add(row.New(row.Opt{Items: items}, r.name, r.editor, r.key))
 	}
 
 	w.Refresh()

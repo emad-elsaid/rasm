@@ -143,6 +143,16 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("a literal row binds before measurement", func(t *testing.T) {
+		row := &text.Text{Text: "first"}
+		v := New(1, func(int) rasm.Widget { return row }, Opt{})
+		rd := rasm.NewRenderer()
+		rasm.Arrange(v, 0, 0, 200, 80, rd)
+		require.Same(t, row, v.Child(0))
+		require.Same(t, &row.Base, row.OwnerBase())
+		require.InDelta(t, rd.LineHeight(), row.LayoutRect.H(), 0)
+	})
+
 	for _, tc := range []struct {
 		name  string
 		bound bool
@@ -179,10 +189,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 			layout()
 			v.ScrollToItem(0)
 			layout()
-
-			if !tc.bound {
-				layout() // Standalone placement must honor the wrapped child's reflow.
-			}
 
 			require.Equal(t, 3, built)
 			require.Greater(t, v.ChildBase(0).H, v.H)

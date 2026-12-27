@@ -252,7 +252,7 @@ func checkBrowser(
 	selected := fb.SelectedCount()
 	count := fb.Count()
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
+	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", demoutil.Handle(win), W, H, win.Frames(), dir)
 	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",
 		fb.X, fb.Y, fb.W, fb.H, list.X, list.Y, list.W, list.H)
 	fmt.Printf("listing: count=%d selected=%d item_h=%d header_h=%d\n", count, selected, itemH, headerH)

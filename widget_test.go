@@ -292,7 +292,7 @@ func TestBase_ChildBases(t *testing.T) {
 
 		require.Nil(t, ctx.Root)
 		require.Nil(t, w.Widget())
-		require.False(t, newDot().Add(w))
+		require.False(t, column.New(column.Opt{}).Add(w))
 
 		w.InitFor(w)
 		require.Same(t, w, w.Widget())
@@ -404,10 +404,9 @@ func TestBase_ChildBases(t *testing.T) {
 
 		require.False(t, w.Add(other))
 		require.False(t, w.AddAt(other, 0))
-		require.False(t, w.BaseWidget().Move(field, 1))
+		require.False(t, w.Move(field, 1))
 		require.Nil(t, rasm.Replace(w, field, other))
 		require.False(t, other.Add(&field.Base))
-		require.False(t, w.pair.bottom.Add(w))
 
 		w.Remove(field)
 		field.Free()
@@ -434,10 +433,10 @@ func TestBase_ChildBases(t *testing.T) {
 	})
 }
 
-func TestBase_Add(t *testing.T) {
+func TestContainer_Add(t *testing.T) {
 	t.Run("TreeInsertion", func(t *testing.T) {
 		t.Run("TreeAddMoveRemove", func(t *testing.T) {
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			a, b, c := column.New(column.Opt{}), row.New(row.Opt{}), column.New(column.Opt{})
 
 			require.True(t, root.Add(a))
@@ -459,7 +458,7 @@ func TestBase_Add(t *testing.T) {
 			// reparent: the child moves without being freed
 			require.True(t, b.Add(c))
 			require.True(t, root.Add(c))
-			require.Equal(t, root, c.Parent())
+			require.Same(t, root, c.ParentWidget())
 			require.Zero(t, b.ChildCount())
 
 			root.Remove(c)
@@ -566,7 +565,8 @@ func TestContext_SetHeader(t *testing.T) {
 
 		defer a.Free()
 
-		b := rasm.NewContext(column.New(column.Opt{}))
+		destination := column.New(column.Opt{})
+		b := rasm.NewContext(destination)
 
 		defer b.Free()
 
@@ -584,14 +584,14 @@ func TestContext_SetHeader(t *testing.T) {
 			require.Same(t, a, mounted.BaseWidget().Ctx())
 		}
 
-		require.False(t, b.Root.Add(root))
-		require.False(t, b.Root.Add(header))
+		require.False(t, destination.Add(root))
+		require.False(t, destination.Add(header))
 		b.Popups.Open(header, b.Root, nil)
 		b.Popups.Open(newDot(), header, nil)
 		b.BeginModal(root)
 		require.Zero(t, b.Popups.Len())
 		require.Nil(t, b.Modal)
-		require.True(t, b.Root.Add(child))
+		require.True(t, destination.Add(child))
 		require.Same(t, b, child.Ctx())
 	})
 
@@ -662,8 +662,8 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
-func rig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func rig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300

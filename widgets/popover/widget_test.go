@@ -134,9 +134,7 @@ func TestPopover_Press(t *testing.T) {
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := column.New(column.Opt{}).BaseWidget()
-		body.Add(text.New("", text.Opt{}))
-		pop.Add(body)
+		Body(pop).Add(text.New("", text.Opt{}))
 		root.Add(pop)
 		ctx.Layout()
 		require.Equal(t, 1, pop.Press(&input.Event{Inside: true}))
@@ -164,10 +162,9 @@ func TestBody(t *testing.T) {
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := column.New(column.Opt{}).BaseWidget()
+		body := Body(pop)
 		keep := text.New("survives", text.Opt{}).BaseWidget()
 		body.Add(keep)
-		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
 

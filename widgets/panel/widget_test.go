@@ -76,7 +76,7 @@ func TestPanel_Toggle(t *testing.T) {
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	root.Add(p)
 
 	ctx := rasm.NewContext(root)
@@ -143,7 +143,7 @@ func TestPanel_Draw(t *testing.T) {
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(p)
 
 		ctx := rasm.NewContext(root)
@@ -168,7 +168,7 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
 			body := text.New(s+" body", text.Opt{})
@@ -341,7 +341,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragReorders", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		root.Add(a)
 		root.Add(b)
@@ -374,7 +374,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
-		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
+		outer, inner := column.New(column.Opt{}), column.New(column.Opt{})
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("content"))
 		inner.Add(a)
@@ -469,7 +469,7 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		parent := New("Parent", Opt{})
 		sub := New("Sub", Opt{})
 		sub.Body.Add(labelNode("sub body"))
@@ -516,8 +516,8 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -562,9 +562,16 @@ func TestPanel_A11yDo(t *testing.T) {
 	require.False(t, p.Collapsed)
 }
 
+type dragParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+	Remove(child rasm.Widget)
+	ChildBase(i int) *rasm.Base
+}
+
 type dragRig struct {
 	ctx        *rasm.Context
-	root       *rasm.Base
+	root       dragParent
 	a, b       *Panel
 	horizontal bool
 	gripX      int
@@ -837,8 +844,8 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
-		outer := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		outer := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -889,7 +896,7 @@ func TestPanelDragState(t *testing.T) {
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
 		parentFrame := frame.New()
-		top := column.New(column.Opt{}).BaseWidget()
+		top := column.New(column.Opt{})
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
 
@@ -899,7 +906,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame.Add(top)
 		parentFrame.Add(cover)
 
-		for _, c := range []*rasm.Base{top, cover} {
+		for _, c := range []*rasm.Base{&top.Base, cover} {
 			parentFrame.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
@@ -1113,8 +1120,8 @@ func TestPanelDragDamage(t *testing.T) {
 	})
 
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -1275,14 +1282,14 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string) *rasm.Base {
+func newParent(name string) dragParent {
 	switch name {
 	case "row":
-		return row.New(row.Opt{}).BaseWidget()
+		return row.New(row.Opt{})
 	case "split":
-		return split.New(nil, nil, split.Opt{}).BaseWidget()
+		return split.New(nil, nil, split.Opt{})
 	case "column":
-		return column.New(column.Opt{}).BaseWidget()
+		return column.New(column.Opt{})
 	}
 
 	panic("newParent: unknown " + name)

@@ -23,6 +23,7 @@ import (
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
 	rasm.Base
+	rasm.Container
 	Items []string
 	data  nodeEdit
 }
@@ -30,7 +31,7 @@ type NodeEditor struct {
 // New builds the canvas and deletes selected nodes by default when OnDelete is nil.
 func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 	o.Apply(n)
 
 	if o.Height != nil {

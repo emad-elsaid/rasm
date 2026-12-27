@@ -7,7 +7,10 @@ package a11y_test
 
 import (
 	"math"
+	"runtime"
 	"testing"
+	"time"
+	"weak"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
@@ -39,8 +42,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -144,6 +147,56 @@ func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
 }
 
 func TestTree(t *testing.T) {
+	t.Run("Disable during initial request", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		root.On = func(e rasm.Event) {
+			if e.EventKind() == rasm.BuiltinKind(rasm.EvA11yTree) {
+				a11y.SetWanted(ctx, false)
+			}
+		}
+
+		nodes, focus := a11y.Tree(ctx, "")
+		require.Empty(t, nodes)
+		require.Zero(t, focus)
+	})
+
+	for _, mode := range []string{"shrink", "disable"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, root := a11yRig()
+			defer ctx.Free()
+
+			ref := func() weak.Pointer[rasm.Base] {
+				group := column.New(column.Opt{})
+				root.Add(group)
+
+				for range 64 {
+					group.Add(button.New("item", button.Opt{}))
+				}
+
+				nodes, _ := a11y.Tree(ctx, "")
+				require.Greater(t, len(nodes), 64)
+				root.Remove(group)
+
+				return weak.Make(group.BaseWidget())
+			}()
+
+			if mode == "disable" {
+				a11y.SetWanted(ctx, false)
+			} else {
+				nodes, _ := a11y.Tree(ctx, "small")
+				require.Equal(t, "small", nodes[0].Name)
+			}
+
+			require.Eventually(t, func() bool {
+				runtime.GC()
+
+				return ref.Value() == nil
+			}, 5*time.Second, 10*time.Millisecond)
+		})
+	}
+
 	t.Run("Tooltips supply descriptions and fallback names", func(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
@@ -411,11 +464,9 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
 
-		holder := box.New(box.Opt{}).BaseWidget()
-		root.Add(holder)
-
 		widget := button.New("Once", button.Opt{}).BaseWidget()
-		holder.Add(widget)
+		holder := box.New(box.Opt{}, widget).BaseWidget()
+		root.Add(holder)
 
 		nodes := []a11y.Node{
 			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: widget},
@@ -553,9 +604,8 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
 		ctx, root := a11yRig()
-		holder := box.New(box.Opt{}).BaseWidget()
+		holder := box.New(box.Opt{}, text.New("Own", text.Opt{})).BaseWidget()
 		root.Add(holder)
-		holder.Add(text.New("Own", text.Opt{}))
 
 		widget := button.New("Real", button.Opt{}).BaseWidget()
 		root.Add(widget)
@@ -610,11 +660,9 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeValidation", func(t *testing.T) {
 		_, root := a11yRig()
-		holder := box.New(box.Opt{}).BaseWidget()
-		root.Add(holder)
-
 		kid := button.New("", button.Opt{}).BaseWidget()
-		holder.Add(kid)
+		holder := box.New(box.Opt{}, kid).BaseWidget()
+		root.Add(holder)
 
 		other := button.New("", button.Opt{}).BaseWidget()
 		root.Add(other)
@@ -640,7 +688,7 @@ func TestSetSubtree(t *testing.T) {
 
 		// a widget must be in the same tree, not the holder or around it
 		far := button.New("", button.Opt{}).BaseWidget()
-		otherRoot := column.New(column.Opt{}).BaseWidget()
+		otherRoot := column.New(column.Opt{})
 		rasm.NewContext(otherRoot)
 		otherRoot.Add(far)
 		require.False(t, a11y.SetSubtree(holder, []a11y.Node{{ID: a11y.ID{Key: 1}, Parent: -1, Widget: holder}}))
@@ -676,7 +724,7 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 
 	t.Run("A11yContextFreeClearsHoldersWithoutTree", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		ctx := rasm.NewContext(root)
 		a11y.Install(ctx)
 
@@ -694,7 +742,7 @@ func TestA11yCtxFree(t *testing.T) {
 		require.Nil(t, widget.Accessibility.Holder)
 		require.Nil(t, holder.Accessibility.Nodes)
 
-		root2 := column.New(column.Opt{}).BaseWidget()
+		root2 := column.New(column.Opt{})
 		ctx2 := rasm.NewContext(root2)
 		a11y.Install(ctx2)
 
@@ -717,7 +765,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 100, 100
 
-		header := row.New(row.Opt{}).BaseWidget()
+		header := row.New(row.Opt{})
 		header.Add(button.New("", button.Opt{}))
 		ctx.SetHeader(header)
 		ctx.Layout()
@@ -752,6 +800,27 @@ func (f *nestedFrame) Frame() {
 }
 
 func TestPublish(t *testing.T) {
+	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		root.Add(button.New("Save", button.Opt{}))
+
+		called := false
+
+		ctx.A11y.Publisher = func(nodes []a11y.Node, _ a11y.ID) {
+			called = true
+
+			nested, _ := a11y.Tree(ctx, "nested")
+			require.Equal(t, "nested", nested[0].Name)
+			a11y.SetWanted(ctx, false)
+			require.Equal(t, "outer", nodes[0].Name)
+			require.NotZero(t, a11yByName(t, nodes, "Save").ID)
+		}
+		a11y.Publish(ctx, "outer")
+		require.True(t, called)
+	})
+
 	t.Run("FreeDuringTreeRequest", func(t *testing.T) {
 		ctx, root := a11yRig()
 
@@ -768,7 +837,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("RenderReentrantFromFrameCallback", func(t *testing.T) {
 		ra := gpu.NewRaster(60, 60)
-		rootA := column.New(column.Opt{}).BaseWidget()
+		rootA := column.New(column.Opt{})
 		ctxA := rasm.NewContext(rootA)
 
 		defer ctxA.Free()
@@ -779,7 +848,7 @@ func TestPublish(t *testing.T) {
 		rootA.Add(n)
 
 		rb := gpu.NewRaster(40, 40)
-		rootB := column.New(column.Opt{}).BaseWidget()
+		rootB := column.New(column.Opt{})
 		ctxB := rasm.NewContext(rootB)
 
 		defer ctxB.Free()
@@ -834,7 +903,7 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesOnRender", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(text.New("live", text.Opt{}))
 
 		ctx := rasm.NewContext(root)
@@ -872,22 +941,22 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesFocus", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(text.New("hello", text.Opt{}))
 
 		ctx := rasm.NewContext(root)
 
 		defer ctx.Free()
 
-		var got []a11y.Node
+		var got int
 
 		ctx.A11y.Publisher = func(nodes []a11y.Node, focus a11y.ID) {
-			got = nodes
+			got = len(nodes)
 
 			require.NotZero(t, focus)
 		}
 		a11y.Publish(ctx, "Window")
-		require.NotEmpty(t, got)
+		require.Positive(t, got)
 	})
 }
 

@@ -35,7 +35,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
-		w.Add(text.New(title, text.Opt{}))
+		w.layout.Add(text.New(title, text.Opt{}))
 	}
 
 	block := column.New(column.Opt{Align: true})
@@ -69,7 +69,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 		}
 	}
 
-	w.Add(block)
+	w.layout.Add(block)
 
 	return w
 }

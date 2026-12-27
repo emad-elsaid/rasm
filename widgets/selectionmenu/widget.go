@@ -39,7 +39,7 @@ func New(editor rasm.Widget) *SelectionMenu {
 				}
 			}
 		}
-		w.Add(b)
+		w.layout.Add(b)
 	}
 
 	return w

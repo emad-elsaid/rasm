@@ -394,7 +394,7 @@ func TestWindow_Presenter(t *testing.T) {
 			t.Setenv(selection.RendererEnv, "vulkan")
 			t.Setenv("RASM_UI_SCALE", "1")
 
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			child := button.New("VK", button.Opt{})
 			root.Add(child)
 

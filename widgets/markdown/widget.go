@@ -23,9 +23,10 @@ import (
 // Markdown arranges selectable paragraphs, table cells and code listings at the available width.
 type Markdown struct {
 	rasm.Base
-	source string
-	opt    Opt
-	rows   []row
+	children rasm.Container
+	source   string
+	opt      Opt
+	rows     []row
 }
 
 type row struct {
@@ -37,7 +38,7 @@ type row struct {
 // New parses source without fetching images or opening links.
 func New(source string, o Opt) *Markdown {
 	w := &Markdown{opt: o}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	o.Apply(w)
 	w.SetSource(source)
 
@@ -88,11 +89,11 @@ func (w *Markdown) Arrange(rd *rasm.Renderer) {
 // Draw shades table headers and separates rows.
 func (w *Markdown) Draw(rd *rasm.Renderer) {
 	for _, r := range w.rows {
-		if !r.table {
+		if !r.table || r.cells[0].BaseWidget().Parent() != &w.Base {
 			continue
 		}
 
-		first := rasm.BaseOf(r.cells[0]).LayoutRect
+		first := r.cells[0].BaseWidget().LayoutRect
 		x, y := first.Xmin-rd.LayoutPad(), first.Ymin-rd.LayoutPad()
 		width, height := w.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
 
@@ -127,6 +128,10 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 		var cw, ch float32
 
 		for _, cell := range r.cells {
+			if cell.BaseWidget().Parent() != &w.Base {
+				continue
+			}
+
 			x, y := rasm.Natural(cell, rd)
 			if p, ok := cell.(*richtext.Richtext); ok && width > 0 {
 				y = p.HeightForWidth(rd, col)
@@ -138,8 +143,11 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 		natural = max(natural, left+(cw+2*pad)*float32(len(r.cells)))
 		if place {
 			x := bounds.Xmin + left + pad
+
 			for _, cell := range r.cells {
-				rasm.Arrange(cell, x, bounds.Ymin+height+pad, col, ch, rd)
+				if cell.BaseWidget().Parent() == &w.Base {
+					rasm.Arrange(cell, x, bounds.Ymin+height+pad, col, ch, rd)
+				}
 
 				x += col + 2*pad
 			}
@@ -158,7 +166,7 @@ func (w *Markdown) appendRow(r row) {
 
 	w.rows = append(w.rows, r)
 	for _, cell := range r.cells {
-		w.Add(cell)
+		w.children.Add(cell)
 	}
 }
 

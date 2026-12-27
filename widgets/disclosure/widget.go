@@ -19,6 +19,7 @@ import (
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
 	rasm.Base
+	children  rasm.Container
 	collapsed bool
 	Body      *column.Column
 	caption   *text.Text
@@ -27,11 +28,11 @@ type Disclosure struct {
 // New stacks children below title, initially expanded unless configured otherwise.
 func New(title string, o Opt, children ...rasm.Widget) *Disclosure {
 	w := &Disclosure{Body: column.New(column.Opt{}, children...)}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	o.Apply(w)
-	w.Add(w.Body)
+	w.children.Add(w.Body)
 
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.children})
 	w.SetCollapsed(o.Collapsed)
 
 	if o.OnToggle != nil {

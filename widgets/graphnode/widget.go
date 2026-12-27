@@ -18,6 +18,7 @@ import (
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
 	rasm.Base
+	rasm.Container
 	rasm.ChangeHook
 	Label     string
 	Color     [4]float32
@@ -32,7 +33,7 @@ type GraphNode struct {
 // New places the body between outputs and inputs, with fields on unlinked inputs.
 func New(title string, o Opt) *GraphNode {
 	n := &GraphNode{}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 
@@ -59,7 +60,7 @@ func New(title string, o Opt) *GraphNode {
 		n.Add(o.Body)
 	}
 
-	n.Caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.Caption = text.New("", text.Opt{CaptionOf: &n.Container})
 
 	if o.OnChange != nil {
 		cb := o.OnChange

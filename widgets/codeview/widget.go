@@ -22,6 +22,7 @@ import (
 type Codeview struct {
 	caption *static.Text
 	rasm.Base
+	children         rasm.Container
 	Scroll, ScrollX  int
 	source, language string
 	numbers          bool
@@ -38,16 +39,16 @@ type Codeview struct {
 // New highlights source using the language in o.
 func New(source string, o Opt) *Codeview {
 	w := &Codeview{language: o.Language, numbers: o.LineNumbers, maxLines: o.MaxLines}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	o.Apply(w)
 
 	if w.maxLines <= 0 {
 		w.maxLines = 12
 	}
 
-	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
+	w.children.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
 
-	w.caption = static.New("", static.Opt{CaptionOf: &w.Base})
+	w.caption = static.New("", static.Opt{CaptionOf: &w.children})
 	w.SetSource(source)
 
 	return w

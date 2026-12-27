@@ -371,19 +371,9 @@ func (v *VirtualList) buildRow(index int) *rasm.Base {
 		panic("virtuallist: non-empty list requires Build")
 	}
 
-	w := v.Build(index)
-	row := rasm.BaseOf(w)
-
-	if row != nil && row.Widget() == nil {
-		w.Init()
-	}
-
+	row := rasm.InitWidget(v.Build(index))
 	if row == nil || row.Parent() != nil || row.Ctx() != nil || v.IsWithin(row) {
 		panic("virtuallist: Build must return a fresh detached widget")
-	}
-
-	if w != row && row.Widget() != w {
-		panic("virtuallist: Init must bind the concrete row")
 	}
 
 	return row
@@ -439,12 +429,13 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) fl
 		return cmp.Or(h, v.heights.estimate)
 	}
 
-	if h == 0 {
-		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
+	if h == 0 || row.Parent() == nil {
+		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, cmp.Or(h, v.heights.estimate), rd)
+		if h != 0 {
+			return h
+		}
 
 		row.ResetMeasurement()
-	} else if row.Parent() == nil {
-		return h
 	}
 
 	_, height := rasm.Natural(row, rd)
