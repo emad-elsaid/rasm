@@ -29,6 +29,12 @@ func (w *rowOwner) addRow(child rasm.Widget) bool {
 	return w.rows.Add(child)
 }
 
+type insertDuringBinding struct{ owner *rowOwner }
+
+func (part insertDuringBinding) AttachTo(*rasm.Base) {
+	part.owner.Add(&inlineButton{})
+}
+
 type fixedRows struct {
 	rowOwner
 	title inlineButton
@@ -95,6 +101,13 @@ func (w *paneOwner) Detached(child *rasm.Base) {
 }
 
 func TestChildList_Add(t *testing.T) {
+	t.Run("a component cannot claim the list before its owner finishes binding", func(t *testing.T) {
+		w := &rowOwner{}
+		rasm.InitBase(w, w.Component(), insertDuringBinding{w}, &w.rows)
+		require.Zero(t, w.ChildCount())
+		require.True(t, w.addRow(&inlineButton{}))
+	})
+
 	t.Run("promoted insertion cannot detach an unrepresented child", func(t *testing.T) {
 		w := &fixedRows{}
 		w.Init()

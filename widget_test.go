@@ -440,7 +440,10 @@ func TestBase_ChildBases(t *testing.T) {
 
 func TestContainer_Add(t *testing.T) {
 	t.Run("a fixed order rejects a candidate before initializing its content", func(t *testing.T) {
-		fixed := rasm.Init(&fixedSidebar{})
+		fixed := &fixedSidebar{}
+		fixed.Mixed()
+		fixed.Init()
+
 		child := newDot()
 		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		candidate := &column.Column{Content: []rasm.Widget{child}}
@@ -491,10 +494,12 @@ func TestContainer_Add(t *testing.T) {
 
 	t.Run("unavailable pages keep later tabs aligned", func(t *testing.T) {
 		fixed := rasm.Init(&fixedSidebar{})
+
 		for _, side := range []bool{false, true} {
 			page := &column.Column{}
 
 			var strip rasm.Widget
+
 			if side {
 				strip = &sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Page: &fixed.title}, {Page: page}, {Page: page}}}
 			} else {
