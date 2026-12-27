@@ -194,7 +194,9 @@ func TestAppendNotifications(t *testing.T) {
 		root := newTestStack()
 		view := newScrollTestWidget()
 		root.Add(view)
+
 		ctx := NewContext(root)
+
 		defer ctx.Free()
 
 		var changes int
@@ -214,6 +216,7 @@ func TestAppendNotifications(t *testing.T) {
 
 		view.ViewEvents = false
 		view.Scroll++
+
 		ctx.Redraw()
 		ctx.viewsCheck()
 		require.Equal(t, 1, changes)

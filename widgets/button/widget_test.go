@@ -119,7 +119,64 @@ func TestButton_Init(t *testing.T) {
 	})
 }
 
+type clickSource struct {
+	rasm.Base
+	target *Button
+}
+
+func (s *clickSource) ForwardEvent(rasm.EventKind) *rasm.Base {
+	return &s.target.Base
+}
+
 func TestButton_Click(t *testing.T) {
+	t.Run("Prebound input leaves the action live", func(t *testing.T) {
+		var clicks int
+
+		b := &Button{}
+		rasm.On(b, rasm.Handlers{Enter: func(rasm.Widget, int) {}})
+		b.Init()
+
+		b.OnClick = func() { clicks++ }
+		rasm.Click(b)
+		require.Equal(t, 1, clicks)
+		rasm.Callbacks(b).Click()
+
+		s := coretest.New(b, 100, 32)
+		defer s.Close()
+
+		s.Click(10, 10, 0)
+		require.Equal(t, 3, clicks)
+	})
+
+	t.Run("A forwarded click runs the target action before the source handler", func(t *testing.T) {
+		var calls []string
+
+		b := &Button{OnClick: func() { calls = append(calls, "target") }}
+		source := &clickSource{target: b}
+		rasm.InitBase(source)
+		rasm.On(source, rasm.Handlers{Click: func() { calls = append(calls, "source") }})
+
+		s := coretest.New(&column.Column{Content: []rasm.Widget{b, source}}, 100, 100)
+		defer s.Close()
+
+		s.Ctx.Deliver(source, rasm.ClickEvent{N: &source.Base})
+		require.Equal(t, []string{"target", "source"}, calls)
+	})
+
+	t.Run("Moving handlers transfers the live action", func(t *testing.T) {
+		var calls []string
+
+		src := rasm.Init(&Button{})
+		dst := rasm.Init(&Button{OnClick: func() { calls = append(calls, "old") }})
+		dst.MoveHandlers(src)
+
+		src.OnClick = func() { calls = append(calls, "moved") }
+		rasm.Click(src)
+		require.Empty(t, calls)
+		rasm.Click(dst)
+		require.Equal(t, []string{"moved"}, calls)
+	})
+
 	t.Run("An unrelated handler leaves the live click in place", func(t *testing.T) {
 		var calls []string
 
@@ -128,9 +185,12 @@ func TestButton_Click(t *testing.T) {
 
 		b.OnClick = func() {
 			calls = append(calls, "first")
+
 			rasm.On(b, rasm.Handlers{Click: func() { calls = append(calls, "next") }})
 		}
+
 		s := coretest.New(b, 100, 32)
+
 		defer s.Close()
 
 		s.Ctx.Deliver(b, rasm.ClickEvent{N: &b.Base})

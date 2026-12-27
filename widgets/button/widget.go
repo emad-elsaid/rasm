@@ -23,7 +23,7 @@ type Button struct {
 	Caption       text.Text
 	Label         string
 	Icon          icons.Icon
-	OnClick       func()
+	OnClick       rasm.ClickAction
 	Flat          bool
 	PassEnter     bool
 	activeDefault bool
@@ -35,15 +35,8 @@ func (b *Button) Init() {
 		return
 	}
 
-	rasm.InitBase(b, &b.ImageData)
+	rasm.InitBase(b, &b.ImageData, &b.OnClick)
 	b.Caption.Decorate()
-}
-
-// HandleClick calls the live action unless an explicit click handler replaces it.
-func (b *Button) HandleClick() {
-	if b.OnClick != nil {
-		b.OnClick()
-	}
 }
 
 // ChildCount includes the caption even when an image covers it.

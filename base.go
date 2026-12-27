@@ -23,6 +23,7 @@ type Base struct {
 
 	ctxRoot   *Context // set on a context's root
 	handler   *Handlers
+	click     *ClickAction
 	frame     *frameState
 	detached  *anim.Player
 	detaching *Base
@@ -621,6 +622,7 @@ func (n *Base) MoveHandlers(from Widget) {
 
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
+	n.click, src.click = src.click, nil
 }
 
 // SetHeight sets the requested height in widget units.
@@ -672,20 +674,6 @@ func (n *Base) SetViewEvents(on bool) {
 	n.Invalidate()
 }
 
-func (n *Base) watchView() {
-	if !n.ViewEvents {
-		n.viewSeen = nil
-
-		return
-	}
-
-	if n.viewSeen == nil {
-		if ctx := n.Ctx(); ctx != nil {
-			ctx.hasViewListeners = true
-		}
-	}
-}
-
 // ForgetTween releases a removed part's paint tracks even if the widget is clipped.
 func (n *Base) ForgetTween(key any) {
 	if n.visuals != nil {
@@ -731,6 +719,31 @@ func (n *Base) Reflow() {
 
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.reflow = true
+	}
+}
+
+func (n *Base) watchView() {
+	if !n.ViewEvents {
+		n.viewSeen = nil
+
+		return
+	}
+
+	if n.viewSeen == nil {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.hasViewListeners = true
+		}
+	}
+}
+
+func (n *Base) deliver(e Event) {
+	on := n.On
+	if _, ok := e.(ClickEvent); ok && n.handler == nil && n.click != nil {
+		n.click.invoke()
+	}
+
+	if on != nil {
+		on(e)
 	}
 }
 

@@ -49,7 +49,9 @@ func (n *Tabs) Init() {
 	n.Items = make([]string, len(pages))
 	for i, p := range pages {
 		n.Items[i] = p.Title
+	}
 
+	for _, p := range pages {
 		if c := rasm.BaseOf(p.Page); c == nil || c.Parent() == &n.Base || !n.Add(p.Page) {
 			n.Add(&column.Column{})
 		}

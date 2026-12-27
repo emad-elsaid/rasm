@@ -6,6 +6,7 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 For an inline button, set `Caption` to a `text.Text` value. The parent initializes the button and its permanent caption when you add the button.
 The button uses `Caption.Text` and `Caption.Bold` for sizing and drawing. The accessible name comes from `Caption.Text` unless you set a separate `Label`.
 Assign `OnClick` to replace the action or set it to `nil` to clear it.
+An explicit `rasm.Handlers.Click` overrides this action.
 
 ## Attributes
 
@@ -14,10 +15,10 @@ Assign `OnClick` to replace the action or set it to `nil` to clear it.
 | `Caption` | `text.Text` | The inline label. Set `Caption.Text` to change it. |
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Draw the button without a raised edge. |
-| `OnClick` | `func()` | Run this function when the user activates the button. |
+| `OnClick` | `rasm.ClickAction` | Assign a `func()` to run when the user activates the button. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
-| `Events`, `ViewEvents` | `bool` | forward input or report scroll changes. |
+| `Events`, `ViewEvents` | `bool` | Forward input or report scroll changes. |
 
 ## Examples
 

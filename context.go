@@ -528,21 +528,12 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	if c, ok := n.widget.(EventForwarder); ok {
-		if target := c.ForwardEvent(kind); target != nil && target.On != nil {
-			target.On(e)
+		if target := c.ForwardEvent(kind); target != nil {
+			target.deliver(e)
 		}
 	}
 
-	on := n.On
-	if _, ok := e.(ClickEvent); ok && n.handler == nil {
-		if click := defaultClick(n); click != nil {
-			click()
-		}
-	}
-
-	if on != nil {
-		on(e)
-	}
+	n.deliver(e)
 
 	return false
 }

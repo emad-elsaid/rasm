@@ -626,7 +626,31 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
+type pageSource struct {
+	column.Column
+	detached func()
+}
+
+func (s *pageSource) Detached(child *rasm.Base) {
+	s.Column.Detached(child)
+	s.detached()
+}
+
 func TestTabs_Init(t *testing.T) {
+	t.Run("Titles are ready before the first page leaves its old parent", func(t *testing.T) {
+		page := &column.Column{}
+		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}
+		source := &pageSource{detached: func() {
+			require.Equal(t, []string{"One", "Two"}, n.Titles())
+			n.SetItems([]string{"Updated"})
+		}}
+		source.InitFor(source)
+		require.True(t, source.Add(page))
+		n.Init()
+		require.Equal(t, []string{"Updated"}, n.Titles())
+		require.Same(t, n, page.ParentWidget())
+	})
+
 	t.Run("TabsAccessors", func(t *testing.T) {
 		current := -1
 		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})

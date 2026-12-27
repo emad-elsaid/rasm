@@ -48,20 +48,39 @@ func Callbacks(w Widget) Handlers {
 		return *h
 	}
 
-	return Handlers{Click: defaultClick(n)}
-}
-
-func defaultClick(n *Base) func() {
-	if c, ok := n.Widget().(interface{ HandleClick() }); ok {
-		return c.HandleClick
+	if n != nil && n.click != nil {
+		return Handlers{Click: *n.click}
 	}
 
-	return nil
+	return Handlers{}
 }
 
-// attach stores the component's handler and binds the node's typed
-// events to it. A later On() merges into the same handler. A raw-rasm On
-// already on the node is chained after the component's dispatcher.
+// ClickAction binds a live action without allocating a table of event handlers.
+type ClickAction func()
+
+// AttachTo connects the action during InitBase, preserving explicit click overrides.
+func (a *ClickAction) AttachTo(n *Base) {
+	if n == nil || n.children != attachingComponents {
+		return
+	}
+
+	n.click = a
+	a.bind(n.handler)
+}
+
+func (a *ClickAction) bind(h *Handlers) {
+	if a != nil && h != nil && h.Click == nil {
+		h.Click = a.invoke
+	}
+}
+
+func (a *ClickAction) invoke() {
+	if *a != nil {
+		(*a)()
+	}
+}
+
+// Run typed handlers before the widget's raw event handler.
 func attach(n *Base, h *Handlers) {
 	if n == nil {
 		return
@@ -75,9 +94,7 @@ func attach(n *Base, h *Handlers) {
 
 	prev := n.On
 
-	if h.Click == nil {
-		h.Click = defaultClick(n)
-	}
+	n.click.bind(h)
 
 	n.handler = h
 	n.On = func(e Event) {
