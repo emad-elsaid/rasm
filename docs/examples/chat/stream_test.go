@@ -48,6 +48,7 @@ func TestStream(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 1, updates)
 		s.Advance(time.Second)
+		s.Frame()
 		require.Equal(t, 1, updates)
 	})
 
