@@ -850,7 +850,7 @@ func (ctx *Context) ShowTouchOverlay() bool {
 		return false
 	}
 
-	layer := BaseOf(provider.TouchOverlay())
+	layer := InitWidget(provider.TouchOverlay())
 	if layer == nil || layer.parent != nil || layer.ctxRoot != nil {
 		return false
 	}
@@ -999,7 +999,7 @@ func (ctx *Context) StartHover(immediate bool) {
 	}
 
 	layer := provider.HoverOverlay(owner, immediate)
-	n := BaseOf(layer)
+	n := InitWidget(layer)
 
 	if n == nil || n.parent != nil || n.ctxRoot != nil {
 		return
@@ -1023,8 +1023,12 @@ func (ctx *Context) HoverTarget() *Base {
 
 // BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
-	tool := BaseOf(w)
-	if ctx == nil || tool == nil || tool.ctxRoot != nil || tool.parent != nil {
+	if ctx == nil || ctx.Root == nil {
+		return
+	}
+
+	tool := InitWidget(w)
+	if tool == nil || tool.ctxRoot != nil || tool.parent != nil {
 		return
 	}
 

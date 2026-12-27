@@ -517,6 +517,67 @@ func TestContainer_Add(t *testing.T) {
 	})
 }
 
+type hoverProbe struct {
+	rasm.Base
+	hint *hoverProbe
+}
+
+func (w *hoverProbe) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *hoverProbe) HasHoverOverlay() bool {
+	return w.hint != nil
+}
+
+func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return w.hint
+}
+
+func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(w, 10, 10, 40, 20, rd)
+}
+
+func TestContext_StartHover(t *testing.T) {
+	owner := &hoverProbe{hint: &hoverProbe{}}
+	s := coretest.New(owner, 240, 100)
+
+	defer s.Close()
+
+	s.Motion(5, 5, 0)
+	s.Ctx.StartHover(true)
+	s.Frame()
+	require.Same(t, owner, owner.hint.ParentWidget())
+	require.Equal(t, 40, owner.hint.W)
+
+	s.Ctx.DismissHover()
+	s.Ctx.StartHover(true)
+	require.Nil(t, s.Ctx.HoverLayer())
+}
+
+func TestContext_BeginModal(t *testing.T) {
+	tool := &inlineButton{}
+	empty := rasm.NewContext(nil)
+	empty.BeginModal(tool)
+	require.Nil(t, empty.Modal)
+	require.Zero(t, tool.inits)
+	empty.Free()
+
+	s := coretest.New(newDot(), 240, 100)
+	defer s.Close()
+
+	s.Ctx.BeginModal(tool)
+	s.Frame()
+	s.Click(10, 10, 0)
+	require.Equal(t, 1, tool.clicks)
+
+	s.Ctx.EndModal()
+	require.Equal(t, 1, tool.destructions)
+	s.Ctx.BeginModal(tool)
+	require.Nil(t, s.Ctx.Modal)
+	require.Equal(t, 1, tool.inits)
+}
+
 func TestContext_SetHeader(t *testing.T) {
 	t.Run("ReplaceDuringPress", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
