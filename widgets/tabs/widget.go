@@ -785,7 +785,7 @@ func (n *Strip) Select(i int) {
 }
 
 func (n *Strip) controlCount() int {
-	if n.caption != nil && n.owner.ChildIndex(&n.caption.Base) >= 0 {
+	if n.caption != nil && (n.caption.Parent() == n.owner || n.owner.ChildIndex(&n.caption.Base) >= 0) {
 		return len(n.controls) + 1
 	}
 

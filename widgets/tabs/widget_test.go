@@ -926,6 +926,7 @@ func TestStrip_PageCount(t *testing.T) {
 		panel := popoverpanel.New(&n.Base, &n.caption.Base)
 		s.Ctx.Popups.Open(panel, n, nil)
 		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 1, n.controlCount())
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
 	})
