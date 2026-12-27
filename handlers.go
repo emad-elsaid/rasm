@@ -263,11 +263,11 @@ func dispatch(h *Handlers, e Event) {
 		}
 	case ChangeEvent:
 		if h.Change != nil {
-			h.Change(ev.N.owner())
+			h.Change(ev.N.Widget())
 		}
 
 		if h.ChangeArgs != nil {
-			h.ChangeArgs(ev.N.owner(), ev.A, ev.B)
+			h.ChangeArgs(ev.N.Widget(), ev.A, ev.B)
 		}
 
 		if h.Toggle != nil {
@@ -281,7 +281,7 @@ func dispatch(h *Handlers, e Event) {
 		}
 
 		if h.TreeToggle != nil {
-			h.TreeToggle(ev.N.owner(), ev.Item, ev.Column, ev.On)
+			h.TreeToggle(ev.N.Widget(), ev.Item, ev.Column, ev.On)
 		}
 	case MoveEvent:
 		if h.Move != nil {
@@ -289,15 +289,15 @@ func dispatch(h *Handlers, e Event) {
 		}
 	case RenameEvent:
 		if h.Rename != nil {
-			h.Rename(ev.N.owner(), ev.Row, ev.Text)
+			h.Rename(ev.N.Widget(), ev.Row, ev.Text)
 		}
 	case ActivateEvent:
 		if h.Activate != nil {
-			h.Activate(ev.N.owner(), ev.Index)
+			h.Activate(ev.N.Widget(), ev.Index)
 		}
 	case SubmitEvent:
 		if h.Submit != nil {
-			h.Submit(ev.N.owner(), ev.A, ev.B)
+			h.Submit(ev.N.Widget(), ev.A, ev.B)
 		}
 	default:
 		h.dispatchView(e)
@@ -308,23 +308,23 @@ func (h *Handlers) dispatchView(e Event) {
 	switch ev := e.(type) {
 	case ViewEvent:
 		if h.View != nil {
-			h.View(ev.N.owner())
+			h.View(ev.N.Widget())
 		}
 	case ScrollEvent:
 		if h.Scroll != nil {
-			h.Scroll(ev.N.owner(), ev.Mode, ev.Amount)
+			h.Scroll(ev.N.Widget(), ev.Mode, ev.Amount)
 		}
 	case ConfigureEvent:
 		if h.Configure != nil {
-			h.Configure(ev.N.owner(), ev.W, ev.H)
+			h.Configure(ev.N.Widget(), ev.W, ev.H)
 		}
 	case AreaEvent:
 		if h.Area != nil {
-			h.Area(ev.N.owner(), ev.A, ev.B)
+			h.Area(ev.N.Widget(), ev.A, ev.B)
 		}
 	case ResizeEvent:
 		if h.Resize != nil {
-			h.Resize(ev.N.owner(), ev.Side, ev.Active)
+			h.Resize(ev.N.Widget(), ev.Side, ev.Active)
 		}
 	default:
 		h.dispatchInput(e)
@@ -335,27 +335,27 @@ func (h *Handlers) dispatchInput(e Event) {
 	switch ev := e.(type) {
 	case GestureEvent:
 		if h.Gesture != nil {
-			h.Gesture(ev.N.owner(), ev.Kind, float64(ev.Amount))
+			h.Gesture(ev.N.Widget(), ev.Kind, float64(ev.Amount))
 		}
 	case KeyEvent:
 		if ev.Down {
 			if h.Key != nil {
-				h.Key(ev.N.owner(), ev.Text, ev.Keysym, ev.Mods)
+				h.Key(ev.N.Widget(), ev.Text, ev.Keysym, ev.Mods)
 			}
 
 			break
 		}
 
 		if h.KeyRelease != nil {
-			h.KeyRelease(ev.N.owner(), ev.Keysym, ev.Mods)
+			h.KeyRelease(ev.N.Widget(), ev.Keysym, ev.Mods)
 		}
 	case KeyReleaseEvent:
 		if h.KeyRelease != nil {
-			h.KeyRelease(ev.N.owner(), ev.Keysym, ev.Mods)
+			h.KeyRelease(ev.N.Widget(), ev.Keysym, ev.Mods)
 		}
 	case WheelEvent:
 		if h.Wheel != nil {
-			h.Wheel(ev.N.owner(), ev.Delta, ev.Mods)
+			h.Wheel(ev.N.Widget(), ev.Delta, ev.Mods)
 		}
 	case PointerEvent:
 		h.dispatchPointer(ev)
@@ -366,27 +366,27 @@ func (h *Handlers) dispatchPointer(ev PointerEvent) {
 	switch ev.Kind {
 	case EvPress:
 		if h.Press != nil {
-			h.Press(ev.N.owner(), ev.Mods, ev.Button, ev.X, ev.Y)
+			h.Press(ev.N.Widget(), ev.Mods, ev.Button, ev.X, ev.Y)
 		}
 	case EvRelease:
 		if h.Release != nil {
-			h.Release(ev.N.owner(), ev.Mods, ev.Button, ev.X, ev.Y)
+			h.Release(ev.N.Widget(), ev.Mods, ev.Button, ev.X, ev.Y)
 		}
 	case EvDouble:
 		if h.Double != nil {
-			h.Double(ev.N.owner(), ev.Mods, ev.Button, ev.X, ev.Y)
+			h.Double(ev.N.Widget(), ev.Mods, ev.Button, ev.X, ev.Y)
 		}
 	case EvMotion:
 		if h.Motion != nil {
-			h.Motion(ev.N.owner(), ev.Mods, ev.X, ev.Y)
+			h.Motion(ev.N.Widget(), ev.Mods, ev.X, ev.Y)
 		}
 	case EvEnter:
 		if h.Enter != nil {
-			h.Enter(ev.N.owner(), ev.Mods)
+			h.Enter(ev.N.Widget(), ev.Mods)
 		}
 	case EvLeave:
 		if h.Leave != nil {
-			h.Leave(ev.N.owner(), ev.Mods)
+			h.Leave(ev.N.Widget(), ev.Mods)
 		}
 	}
 }
@@ -398,31 +398,22 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.Parent != parent {
+	if old == replacement || old.parent != parent {
 		return nil
 	}
 
-	index, at := -1, 0
-
-	for _, c := range parent.Kids {
-		if c == replacement {
-			continue
-		}
-
-		if c == old {
-			index = at
-		}
-
-		at++
+	index := parent.ChildIndex(old)
+	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+		index--
 	}
 
-	if index < 0 || !parent.AddAt(replacement, index) {
+	if index < 0 || !parent.AddAt(next, index) {
 		return nil
 	}
 
 	parent.Remove(old)
 
-	return replacement.Widget
+	return replacement.widget
 }
 
 // Click invokes the click handler if the widget is enabled.

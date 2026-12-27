@@ -52,7 +52,7 @@ func (w *Split) Init() {
 
 // InitFor binds the enclosing widget and places its panes on either side of the optional divider.
 func (w *Split) InitFor(owner, left, right rasm.Widget) {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -67,10 +67,6 @@ func (w *Split) InitFor(owner, left, right rasm.Widget) {
 	w.Left, w.Right = nil, nil
 
 	for _, pane := range [...]rasm.Widget{left, right} {
-		if child := rasm.BaseOf(pane); child != nil && child.Widget == nil {
-			pane.Init()
-		}
-
 		w.Base.Add(pane)
 	}
 
@@ -114,7 +110,7 @@ func (w *Split) Add(pane rasm.Widget) bool {
 
 // AddAt inserts a pane only when the standalone split has an open slot.
 func (w *Split) AddAt(pane rasm.Widget, index int) bool {
-	if _, right := w.panes(); w.Widget != w || right != nil || !w.Base.AddAt(pane, index) {
+	if _, right := w.panes(); w.Widget() != w || right != nil || !w.Base.AddAt(pane, index) {
 		return false
 	}
 
@@ -127,11 +123,11 @@ func (w *Split) AddAt(pane rasm.Widget, index int) bool {
 
 // ReplacePane swaps a dynamic pane, preserving the requested ratio and the other pane.
 func (w *Split) ReplacePane(old, next rasm.Widget) bool {
-	if w.Widget != w || w.grip != nil && rasm.BaseOf(old) == &w.grip.Base {
+	if w.Widget() != w || w.grip != nil && rasm.BaseOf(old) == &w.grip.Base {
 		return false
 	}
 
-	if child := rasm.BaseOf(next); child == nil || child.Parent == &w.Base {
+	if child := rasm.BaseOf(next); child == nil || child.Parent() == &w.Base {
 		return false
 	}
 
@@ -258,7 +254,7 @@ func (w *Split) SetSplit(f float32) {
 }
 
 func (w *Split) updateDivider() {
-	if w.Widget == nil || w.Resizable == (w.grip != nil) {
+	if w.Widget() == nil || w.Resizable == (w.grip != nil) {
 		return
 	}
 
@@ -316,8 +312,7 @@ func (w *Split) paneItem(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Ite
 func (w *Split) panes() (first, second *rasm.Base) {
 	var left *rasm.Base
 
-	for pane := range w.Children() {
-		child := pane.BaseWidget()
+	for _, child := range w.ChildBases() {
 		if w.grip != nil && child == &w.grip.Base {
 			continue
 		}

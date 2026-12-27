@@ -19,7 +19,7 @@ func TestBuildLog(t *testing.T) {
 
 	s.Frame()
 
-	field := view.Kids[0]
+	field := view.ChildBase(0)
 	logs, ok := view.Child(1).(*logview.LogView)
 	require.True(t, ok)
 

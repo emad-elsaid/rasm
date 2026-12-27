@@ -100,7 +100,7 @@ func TestColorPicker_Init(t *testing.T) {
 	p.Relayout()
 	s.Frame()
 
-	require.Nil(t, alpha.Parent)
+	require.Nil(t, alpha.Parent())
 	require.Nil(t, s.Ctx.Grab)
 	require.Equal(t, 8, p.ChildCount())
 	require.Same(t, p.Hex, p.Child(6))
@@ -158,6 +158,7 @@ func TestNew(t *testing.T) {
 		for i, part := range parts {
 			require.Same(t, part, p.Child(i))
 			require.Same(t, p, part.BaseWidget().ParentWidget())
+			require.Same(t, part.BaseWidget(), p.ChildBase(i))
 		}
 
 		require.Nil(t, p.Child(-1))

@@ -25,7 +25,7 @@ func TestButton_Init(t *testing.T) {
 	b.Init()
 	b.Init()
 
-	require.Same(t, &b, b.Widget)
+	require.Same(t, &b, b.Widget())
 	require.Same(t, &b.Caption, b.Child(0))
 	require.True(t, b.Caption.IsCaption())
 	require.True(t, b.Embossed())

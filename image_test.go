@@ -330,7 +330,7 @@ func TestImagePassBegin(t *testing.T) {
 
 func TestNodeImageRef(t *testing.T) {
 	n := newTestImageWidget()
-	require.Same(t, n.BaseWidget(), n.ImageData.owner)
+	require.Same(t, n.BaseWidget(), n.owner)
 
 	rgba := []byte{
 		255, 0, 0, 255, 0, 255, 0, 255,

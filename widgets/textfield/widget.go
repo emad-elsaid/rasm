@@ -57,11 +57,11 @@ func New(label, value string, o Opt) *TextField {
 
 // Configure sets the initial label, value and change callback on the owning widget.
 func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	if w.caption.Parent == nil {
+	if w.caption.Parent() == nil {
 		w.caption.InitCaption(&w.Base)
 	}
 
-	o.Apply(w.Widget)
+	o.Apply(w.Widget())
 
 	if label != "" {
 		w.SetLabel(label)
@@ -70,7 +70,7 @@ func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(str
 	w.SetTextValue(value)
 
 	if onChange != nil {
-		rasm.On(w.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
+		rasm.On(w.Widget(), rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
 	}
 }
 
@@ -171,7 +171,7 @@ func BeginEdit(w rasm.Widget, value string, selectAll bool) *text.Editor {
 	}
 
 	edit := text.NewEditor(value, selectAll)
-	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+	if style, ok := n.Widget().(interface{ InputStyle() (string, rune) }); ok {
 		_, edit.Mask = style.InputStyle()
 	}
 

@@ -159,7 +159,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 ) {
 	t.Helper()
 	require.Equal(t, "colorramp", editor.Type())
-	require.Len(t, editor.Kids, 3)
+	require.Equal(t, 3, editor.ChildCount())
 
 	band := editor.band
 	require.NotNil(t, band)
@@ -218,7 +218,7 @@ func TestNew(t *testing.T) {
 			New(nil, Opt{}),
 			curvemapping.New(nil, curvemapping.Opt{}),
 		} {
-			require.Same(t, widget, widget.BaseWidget().Widget)
+			require.Same(t, widget, widget.BaseWidget().Widget())
 		}
 	})
 

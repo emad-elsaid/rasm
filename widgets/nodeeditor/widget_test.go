@@ -127,7 +127,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		}, a, nil, b)
 		root.Add(editor)
 		require.Equal(t, "nodeeditor", editor.Type())
-		require.Len(t, editor.Kids, 2)
+		require.Equal(t, 2, editor.ChildCount())
 
 		got := NodeLinks(editor)
 
@@ -212,7 +212,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		// removing a node takes it out of the editor's children.
 		editor.Remove(a)
 		require.Equal(t, 1, editor.ChildCount())
-		require.Nil(t, a.Parent)
+		require.Nil(t, a.Parent())
 		require.Same(t, mid, editor.node(0))
 	})
 }
@@ -936,7 +936,7 @@ func TestClear(t *testing.T) {
 
 	x, y, _ := graphnode.SocketPos(editor, dest, true, 0)
 	ctx.Press(int(x), int(y), 0)
-	require.Empty(t, editor.Kids)
+	require.Zero(t, editor.ChildCount())
 
 	_, drawErr = ctx.Render(r, 600, 400, true)
 	require.NoError(t, drawErr)
@@ -1024,12 +1024,12 @@ func TestRemoveNode(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			editor, nodes := build(t)
 			RemoveNode(editor, nodes[tt.remove])
-			require.Len(t, editor.Kids, 3)
+			require.Equal(t, 3, editor.ChildCount())
 			require.Equal(t, tt.want, linksGet(editor))
 
 			for _, l := range linksGet(editor) {
-				require.Less(t, l.From, len(editor.Kids))
-				require.Less(t, l.To, len(editor.Kids))
+				require.Less(t, l.From, editor.ChildCount())
+				require.Less(t, l.To, editor.ChildCount())
 			}
 		})
 	}

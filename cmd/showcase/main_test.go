@@ -36,7 +36,7 @@ func TestDemo_BuildPages(t *testing.T) {
 
 	shown := map[string]bool{}
 	record := func(n *rasm.Base) {
-		pkg, _, _ := strings.Cut(fmt.Sprintf("%T", n.Widget), ".")
+		pkg, _, _ := strings.Cut(fmt.Sprintf("%T", n.Widget()), ".")
 
 		shown[strings.TrimPrefix(pkg, "*")] = true
 	}
@@ -56,8 +56,8 @@ func TestDemo_BuildPages(t *testing.T) {
 		d.goTab(i)
 		d.app.RenderRaster(0, 0, true)
 
-		root := d.tabs.Kids[i]
-		nested, ok := root.Widget.(interface {
+		root := d.tabs.ChildBase(i)
+		nested, ok := root.Widget().(interface {
 			Select(index int)
 			Titles() []string
 		})
@@ -86,7 +86,7 @@ func TestDemo_BuildPages(t *testing.T) {
 
 func showcaseClick(d *demo, root *rasm.Base, text string) {
 	n := coretest.FindWidget(root, func(n *rasm.Base) bool {
-		b, ok := n.Widget.(*button.Button)
+		b, ok := n.Widget().(*button.Button)
 
 		return ok && b.DisplayText() == text
 	})
@@ -119,7 +119,7 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 	case "Choices":
 		for _, square := range []bool{true, false} {
 			n := coretest.FindWidget(root, func(n *rasm.Base) bool {
-				w, ok := n.Widget.(*swatch.Swatch)
+				w, ok := n.Widget().(*swatch.Swatch)
 
 				return ok && w.SquarePicker() == square
 			})

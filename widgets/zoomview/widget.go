@@ -368,7 +368,7 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 }
 
 func (v *ZoomView) contentChild() *rasm.Base {
-	for _, child := range v.Kids {
+	for _, child := range v.ChildBases() {
 		if child != &v.caption.Base {
 			return child
 		}

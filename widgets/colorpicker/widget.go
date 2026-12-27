@@ -43,7 +43,7 @@ func New(swatch Source) *ColorPicker {
 	p := &ColorPicker{Swatch: swatch}
 	p.Init()
 
-	if p.Widget == nil {
+	if p.Widget() == nil {
 		return nil
 	}
 
@@ -52,7 +52,7 @@ func New(swatch Source) *ColorPicker {
 
 // Init connects the picker to its swatch and initializes its controls once.
 func (p *ColorPicker) Init() {
-	if p.Widget != nil || rasm.BaseOf(p.Swatch) == nil {
+	if p.Widget() != nil || rasm.BaseOf(p.Swatch) == nil {
 		return
 	}
 

@@ -40,7 +40,7 @@ func (*Menubar) WidgetInfo() rasm.Metadata {
 }
 
 func firstTrailing(c *rasm.Base) bool {
-	for _, sibling := range c.Parent.Kids {
+	for _, sibling := range c.Parent().ChildBases() {
 		if sibling.Visible() && !rasm.Is[*menubutton.Menubutton](sibling) {
 			return sibling == c
 		}

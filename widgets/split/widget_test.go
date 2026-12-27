@@ -92,7 +92,7 @@ func TestSplit_Init(t *testing.T) {
 
 			defer s.Close()
 
-			require.Same(t, &w, w.Widget)
+			require.Same(t, &w, w.Widget())
 			require.InDelta(t, tc.factor, w.Factor(), 1e-6)
 			require.Equal(t, 2, w.ChildCount())
 		})
@@ -110,7 +110,7 @@ func TestSplit_InitFor(t *testing.T) {
 	s := coretest.New(&ui, 408, 100)
 	defer s.Close()
 
-	require.Same(t, &ui, ui.Widget)
+	require.Same(t, &ui, ui.Widget())
 	require.Same(t, &ui, ui.Left.ParentWidget())
 	require.Same(t, &ui, ui.Right.ParentWidget())
 	require.Equal(t, "Previous", ui.Left.DisplayText())
@@ -230,7 +230,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		w.SetResizable(false)
 		require.InDelta(t, 0.5, w.Factor(), 1e-6)
-		require.Nil(t, grip.Parent)
+		require.Nil(t, grip.Parent())
 		require.Nil(t, s.Ctx.Grab)
 		require.Equal(t, input.CursorDefault, s.Ctx.Cursor)
 		require.Nil(t, w.Divider())
@@ -305,7 +305,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		replacement := text.New("C", text.Opt{})
 		require.True(t, w.ReplacePane(left, replacement))
 		require.Nil(t, s.Focus())
-		require.Nil(t, left.Parent)
+		require.Nil(t, left.Parent())
 		require.InDelta(t, 0.3, w.Factor(), 1e-6)
 		s.Frame()
 		require.Equal(t, 120, replacement.W)

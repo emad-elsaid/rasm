@@ -5,7 +5,6 @@ package panel
 
 import (
 	"image"
-	"slices"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -223,10 +222,10 @@ func panelEndDrag(n *Panel) {
 }
 
 func panelIsSub(n *Panel) bool {
-	p := n.Parent
+	p := n.Parent()
 
-	return p != nil && p.Parent != nil && rasm.Is[*Panel](p.Parent) &&
-		&rasm.As[*Panel](p.Parent).Body.Base == p
+	return p != nil && p.Parent() != nil && rasm.Is[*Panel](p.ParentWidget()) &&
+		&rasm.As[*Panel](p.ParentWidget()).Body.Base == p
 }
 
 func panelHeaderH(n *Panel) int {
@@ -317,7 +316,8 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 // Hit routes pointer hits between header controls and visible content.
 func (n *Panel) Hit(x, y int) *rasm.Base {
 	if y < n.Y+panelHeaderH(n) {
-		for _, v := range slices.Backward(n.Kids) {
+		for i := n.ChildCount() - 1; i >= 0; i-- {
+			v := n.ChildBase(i)
 			if v == &n.Body.Base || v == &n.caption.Base {
 				continue
 			}
@@ -399,7 +399,7 @@ type itemOwner interface {
 }
 
 func panelOrder(c *rasm.Base) int {
-	if owner := rasm.As[itemOwner](c.Parent); owner != nil {
+	if owner := rasm.As[itemOwner](c.ParentWidget()); owner != nil {
 		return owner.Item(c).Order
 	}
 
@@ -407,7 +407,7 @@ func panelOrder(c *rasm.Base) int {
 }
 
 func setPanelOrder(n *Panel, order int) {
-	if owner := rasm.As[itemOwner](n.Parent); owner != nil {
+	if owner := rasm.As[itemOwner](n.ParentWidget()); owner != nil {
 		item := owner.Item(n)
 		if item.Order != order {
 			item.Order = order
@@ -418,14 +418,14 @@ func setPanelOrder(n *Panel, order int) {
 
 // Move events index content in stable layout order before axis reversal.
 func panelIndex(n *Panel) int {
-	if n.Parent == nil {
+	if n.Parent() == nil {
 		return -1
 	}
 
 	index, order := 0, panelOrder(&n.Base)
 	before := true
 
-	for _, c := range n.Parent.Kids {
+	for _, c := range n.Parent().ChildBases() {
 		if c == &n.Base {
 			before = false
 
@@ -459,8 +459,8 @@ func panelOnPin(n *Panel, x, y int) bool {
 
 func panelTogglePin(n *Panel) {
 	n.Pinned = !n.Pinned
-	n.Parent.Relayout()
-	n.Parent.Invalidate()
+	n.Parent().Relayout()
+	n.Parent().Invalidate()
 	rasm.Emit(n, rasm.EvToggle, nil, -1, scalar.Btof(n.Pinned))
 }
 
@@ -486,8 +486,8 @@ func (n *Panel) Press(e *input.Event) int {
 		at := dragPoint{n.X, n.Y}
 
 		n.drag = dragState{active: true, origin: at, drawn: at}
-		if n.Parent != nil {
-			n.drag.treeIndex = slices.Index(n.Parent.Kids, &n.Base)
+		if n.Parent() != nil {
+			n.drag.treeIndex = n.Parent().ChildIndex(&n.Base)
 			n.drag.order = panelOrder(&n.Base)
 		}
 
@@ -496,8 +496,8 @@ func (n *Panel) Press(e *input.Event) int {
 		return 1
 	}
 
-	if e.Mods&input.Ctrl != 0 && n.Parent != nil { // Ctrl+click: collapse all others
-		for _, s := range n.Parent.Kids {
+	if e.Mods&input.Ctrl != 0 && n.Parent() != nil { // Ctrl+click: collapse all others
+		for _, s := range n.Parent().ChildBases() {
 			if sibling := rasm.As[*Panel](s); sibling != nil {
 				panelSetOpen(sibling, sibling == n)
 			}
@@ -535,7 +535,7 @@ func (n *Panel) TrackPress(_, y int) bool {
 
 // Drag updates the panel position during reordering.
 func (n *Panel) Drag(e *input.Event) int {
-	p := n.Parent
+	p := n.Parent()
 	if n.DragMode != 1 || p == nil {
 		return 0
 	}
@@ -593,9 +593,9 @@ func (n *Panel) Cancel() {
 		return
 	}
 
-	if n.Parent != nil && n.dragOrig >= 0 {
+	if n.Parent() != nil && n.dragOrig >= 0 {
 		setPanelOrder(n, n.drag.order)
-		n.Parent.Move(n, n.drag.treeIndex)
+		n.Parent().Move(n, n.drag.treeIndex)
 	}
 
 	panelEndDrag(n)
@@ -804,7 +804,7 @@ func (n *Panel) crossedPanel(e *input.Event, horizontal, reverse bool) *rasm.Bas
 	before := true
 	distance := 0
 
-	for _, c := range n.Parent.Kids {
+	for _, c := range n.Parent().ChildBases() {
 		if c == &n.Base {
 			before = false
 
@@ -835,8 +835,8 @@ func (n *Panel) crossedPanel(e *input.Event, horizontal, reverse bool) *rasm.Bas
 }
 
 func (n *Panel) moveAcross(target *rasm.Base) {
-	p := n.Parent
-	from, to := slices.Index(p.Kids, &n.Base), slices.Index(p.Kids, target)
+	p := n.Parent()
+	from, to := p.ChildIndex(&n.Base), p.ChildIndex(target)
 	order, other := panelOrder(&n.Base), panelOrder(target)
 	// Join the target's order group on the far side of the crossed sibling.
 	if order < other && from > to {
@@ -852,7 +852,7 @@ func (n *Panel) moveAcross(target *rasm.Base) {
 func (n *Panel) headerChildren() []*rasm.Base {
 	var controls []*rasm.Base
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if c != &n.Body.Base && c != &n.caption.Base {
 			controls = append(controls, c)
 		}

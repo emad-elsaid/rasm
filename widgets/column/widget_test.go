@@ -30,6 +30,18 @@ func (s *sidebar) Init() {
 	s.InitFor(s, &s.action)
 }
 
+func (*sidebar) ChildCount() int {
+	return 1
+}
+
+func (s *sidebar) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &s.Title
+	}
+
+	return nil
+}
+
 func (*sidebar) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "sidebar", Flags: rasm.ClsInteractive}
 }
@@ -65,14 +77,16 @@ func TestColumn_InitFor(t *testing.T) {
 	for _, ui := range []*sidebar{&a, &b, &a} {
 		var root rasm.Widget = ui
 
-		root.Init()
-
 		s := coretest.New(root, 160, 80)
 		s.Frame()
 		require.Same(t, &ui.Base, s.Ctx.Root)
-		require.Same(t, ui, s.Ctx.Root.Widget)
+		require.Same(t, ui, s.Ctx.Root.Widget())
+		require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+		require.Same(t, &ui.Title.Base, ui.Title.OwnerBase())
+		require.Same(t, ui, ui.Title.ParentWidget())
 		require.Equal(t, "sidebar", ui.Type())
 		require.Equal(t, 1, ui.action.attachments)
+
 		s.Click(5, 5, 0)
 		s.Close()
 	}
@@ -90,7 +104,7 @@ func TestColumn_InitFor(t *testing.T) {
 func TestColumn_Init(t *testing.T) {
 	w := Column{Padding: 4}
 	w.Init()
-	require.Same(t, &w, w.Widget)
+	require.Same(t, &w, w.Widget())
 
 	a, b := text.New("First", text.Opt{}), text.New("Second", text.Opt{})
 	require.True(t, w.Add(a))
@@ -236,7 +250,7 @@ func TestNew(t *testing.T) {
 			Padding: 4,
 		}, a, b)
 		require.Equal(t, "column", col.Type())
-		require.Len(t, col.Kids, 2)
+		require.Equal(t, 2, col.ChildCount())
 		require.Same(t, a, col.Child(0))
 		require.Same(t, b, col.Child(1))
 

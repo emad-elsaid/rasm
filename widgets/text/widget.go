@@ -379,7 +379,7 @@ func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, b
 // Fit covers the parent so control-specific insets can vary with the painted state.
 func (w *Text) Fit(rd *rasm.Renderer) {
 	n := &w.Base
-	if p := n.Parent; p != nil {
+	if p := n.Parent(); p != nil {
 		n.FontScale = p.FontScale
 		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
 	}
@@ -666,14 +666,14 @@ func (w *Text) drawCaption(rd *rasm.Renderer) {
 		rd.R.DrawText(w.x, w.baseline, w.Text, rd.FontSize(), colors.RGBA(w.ink))
 	case w.positioned:
 		rasm.DrawTextAt(rd, w.x, w.baseline, w.Text, w.ink, w.Bold)
-	case w.box.Empty() || w.Parent == nil:
+	case w.box.Empty() || w.Parent() == nil:
 		return
 	case w.pad >= 0:
 		w.drawPadded(rd, w.box, w.ink, w.pad)
 	case w.state >= 0:
 		w.textIconAlpha(rd, w.box, w.ink, choiceAlpha(w.Icon, w.state))
 	default:
-		w.DrawIcon(rd, w.box, w.ink, w.Parent.Enabled() && !w.DimIcon)
+		w.DrawIcon(rd, w.box, w.ink, w.Parent().Enabled() && !w.DimIcon)
 	}
 }
 

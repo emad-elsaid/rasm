@@ -44,7 +44,7 @@ func New(title string, o Opt) *Button {
 
 // Init binds the button and its decorative caption at their final addresses.
 func (b *Button) Init() {
-	if b.Widget != nil {
+	if b.Widget() != nil {
 		return
 	}
 
