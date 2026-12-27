@@ -43,11 +43,20 @@ func On(w Widget, h Handlers) {
 
 // Callbacks returns the current callbacks, or zero when none are installed.
 func Callbacks(w Widget) Handlers {
-	if h := handlerOf(BaseOf(w)); h != nil {
+	n := BaseOf(w)
+	if h := handlerOf(n); h != nil {
 		return *h
 	}
 
-	return Handlers{}
+	return Handlers{Click: defaultClick(n)}
+}
+
+func defaultClick(n *Base) func() {
+	if c, ok := n.Widget().(interface{ HandleClick() }); ok {
+		return c.HandleClick
+	}
+
+	return nil
 }
 
 // attach stores the component's handler and binds the node's typed
@@ -65,6 +74,10 @@ func attach(n *Base, h *Handlers) {
 	}
 
 	prev := n.On
+
+	if h.Click == nil {
+		h.Click = defaultClick(n)
+	}
 
 	n.handler = h
 	n.On = func(e Event) {
@@ -424,7 +437,7 @@ func Click(w Widget) {
 		return
 	}
 
-	if h := handlerOf(n); h != nil && h.Click != nil {
-		h.Click()
+	if click := Callbacks(n).Click; click != nil {
+		click()
 	}
 }

@@ -120,6 +120,25 @@ func TestButton_Init(t *testing.T) {
 }
 
 func TestButton_Click(t *testing.T) {
+	t.Run("An unrelated handler leaves the live click in place", func(t *testing.T) {
+		var calls []string
+
+		b := rasm.Init(&Button{})
+		rasm.On(b, rasm.Handlers{Enter: func(rasm.Widget, int) { calls = append(calls, "enter") }})
+
+		b.OnClick = func() {
+			calls = append(calls, "first")
+			rasm.On(b, rasm.Handlers{Click: func() { calls = append(calls, "next") }})
+		}
+		s := coretest.New(b, 100, 32)
+		defer s.Close()
+
+		s.Ctx.Deliver(b, rasm.ClickEvent{N: &b.Base})
+		require.Equal(t, []string{"first"}, calls)
+		rasm.Callbacks(b).Click()
+		require.Equal(t, []string{"first", "next"}, calls)
+	})
+
 	t.Run("Late click and explicit override preserve raw events", func(t *testing.T) {
 		var calls []string
 

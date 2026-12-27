@@ -533,8 +533,15 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 		}
 	}
 
-	if n.On != nil {
-		n.On(e)
+	on := n.On
+	if _, ok := e.(ClickEvent); ok && n.handler == nil {
+		if click := defaultClick(n); click != nil {
+			click()
+		}
+	}
+
+	if on != nil {
+		on(e)
 	}
 
 	return false

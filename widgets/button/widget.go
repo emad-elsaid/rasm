@@ -37,11 +37,13 @@ func (b *Button) Init() {
 
 	rasm.InitBase(b, &b.ImageData)
 	b.Caption.Decorate()
-	rasm.On(b, rasm.Handlers{Click: func() {
-		if b.OnClick != nil {
-			b.OnClick()
-		}
-	}})
+}
+
+// HandleClick calls the live action unless an explicit click handler replaces it.
+func (b *Button) HandleClick() {
+	if b.OnClick != nil {
+		b.OnClick()
+	}
 }
 
 // ChildCount includes the caption even when an image covers it.

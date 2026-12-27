@@ -140,7 +140,7 @@ const (
 // Init rejects direct initialization without a concrete owner.
 func (n *Base) Init() {
 	if n.widget == nil {
-		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
+		panic("rasm: implement Init on the concrete widget")
 	}
 }
 
