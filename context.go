@@ -2107,6 +2107,10 @@ func (ctx *Context) frameTimer() {
 	ctx.timerDue = time.Time{}
 	ctx.touchTick()
 
+	if ctx.closed {
+		return
+	}
+
 	redraw := !ctx.virtualTime() && tickImages(ctx)
 
 	if ctx.wakeFrames() {
@@ -3506,20 +3510,11 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 
 		regions = len(ctx.Dirty)
 
-		window := image.Rect(0, 0, w, h)
-		for _, d := range ctx.Dirty {
-			d = d.Intersect(window)
+		bounds = ctx.drawDirty(frame)
+	}
 
-			if !d.Empty() {
-				ctx.drawRegion(frame, d)
-			}
-
-			bounds = bounds.Union(d)
-		}
-
-		if bounds.Empty() {
-			bounds = ctx.Dirty[0]
-		}
+	if ctx.closed {
+		return 0, r.EndFrame()
 	}
 
 	if err := ctx.finishFrame(r, bounds, full); err != nil {
@@ -3542,6 +3537,32 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	}
 
 	return regions, nil
+}
+
+func (ctx *Context) drawDirty(frame *renderFrame) image.Rectangle {
+	var bounds image.Rectangle
+
+	window := image.Rect(0, 0, frame.width, frame.height)
+	for _, d := range ctx.Dirty {
+		d = d.Intersect(window)
+		if d.Empty() {
+			continue
+		}
+
+		ctx.drawRegion(frame, d)
+
+		if ctx.closed {
+			return bounds
+		}
+
+		bounds = bounds.Union(d)
+	}
+
+	if bounds.Empty() {
+		return ctx.Dirty[0]
+	}
+
+	return bounds
 }
 
 func (ctx *Context) finishFrame(r *gpu.Raster, bounds image.Rectangle, full bool) error {
@@ -4159,10 +4180,12 @@ func (ctx *Context) touchTick() {
 		return
 	}
 
-	if ctx.ContextMenu(x, y, input.FromTouch) != 0 {
+	if ctx.ContextMenu(x, y, input.FromTouch) != 0 && !ctx.closed {
 		ctx.Button(x, y, 3, true, input.FromTouch)
 
-		t.State = TouchSpent
+		if !ctx.closed {
+			t.State = TouchSpent
+		}
 	}
 }
 
@@ -4206,6 +4229,14 @@ func (ctx *Context) viewsCheck() {
 	}
 
 	for _, c := range changed { // after the walk: callbacks may edit
+		if ctx.closed {
+			return
+		}
+
+		if c.node.Ctx() != ctx {
+			continue
+		}
+
 		if c.kind == EvConfigure {
 			Emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
 		} else {

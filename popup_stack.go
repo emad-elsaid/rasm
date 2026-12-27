@@ -21,11 +21,11 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 
-	if ctx == nil || popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
+	if ctx == nil || ctx.closed || owner != nil && owner.Ctx() != ctx {
 		return
 	}
 
-	if owner != nil && owner.Ctx() != ctx {
+	if popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
 		return
 	}
 
@@ -37,10 +37,10 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		}
 	}
 
-	if parentPopup != nil && s.Index(parentPopup) >= 0 {
-		s.CloseAfter(parentPopup)
-	} else {
-		s.CloseAll()
+	s.CloseAfter(parentPopup)
+
+	if ctx.closed || owner != nil && owner.Ctx() != ctx {
+		return
 	}
 
 	if owner != nil {
@@ -49,9 +49,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		popup.Parent = ctx.Root
 	}
 
+	s.items = append(s.items, popup)
 	ctx.mountTree(popup)
 
-	s.items = append(s.items, popup)
+	if ctx.closed {
+		return
+	}
 
 	if anchor := popup.Parent; s.contextMenu == nil && anchor == s.contextTarget &&
 		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
@@ -60,8 +63,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	ctx.dropHover(true)
 
-	if ctx.WinW > 0 {
+	if !ctx.closed && ctx.WinW > 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	}
+
+	if ctx.closed {
+		return
 	}
 
 	popup.Invalidate()

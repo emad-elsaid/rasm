@@ -383,6 +383,67 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("popup replacement closes context", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+		old := InitBase(&freeFixture{free: func() {
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}})
+		ctx.Popups.Open(old, root, nil)
+
+		replacement := InitBase(&Base{})
+		ctx.Popups.Open(replacement, root, nil)
+		require.True(t, ctx.closed)
+		require.Zero(t, ctx.Popups.Len())
+		require.Nil(t, replacement.Parent)
+	})
+
+	for _, action := range []string{"close", "remove"} {
+		t.Run(action+" during configure", func(t *testing.T) {
+			root, child := InitBase(&Base{}), InitBase(&Base{})
+			root.Add(child)
+
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			Bind(ctx)
+			root.SetEvents(true)
+			child.SetEvents(true)
+
+			root.On = func(e Event) {
+				if _, ok := e.(ConfigureEvent); !ok {
+					return
+				}
+
+				next := root
+
+				if action == "close" {
+					ctx.Free()
+				} else {
+					root.Remove(child)
+
+					next = child
+				}
+
+				mounted := NewContext(next)
+				Bind(mounted)
+				t.Cleanup(mounted.Free)
+			}
+			child.On = func(e Event) {
+				if _, ok := e.(ConfigureEvent); ok {
+					t.Fatal("stale configure after remount")
+				}
+			}
+
+			Arrange(root, 0, 0, 80, 40, ctx.RD)
+			Arrange(child, 0, 0, 40, 20, ctx.RD)
+			ctx.Key("", "Escape", 0)
+			require.NotSame(t, ctx, child.Ctx())
+		})
+	}
+
 	t.Run("event dispatch stays disabled", func(t *testing.T) {
 		ctx := NewContext(nil)
 		check := func() {
@@ -582,7 +643,46 @@ func (n *closingFrame) Frame() {
 	n.Ctx().Free()
 }
 
+type closingDraw struct {
+	Base
+	close bool
+}
+
+func (n *closingDraw) Draw(rd *Renderer) {
+	if n.close {
+		rd.Ctx.Free()
+	}
+}
+
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("close during first dirty region", func(t *testing.T) {
+		root := &closingDraw{}
+		ctx := NewContext(InitBase(root))
+		r := gpu.NewRaster(100, 40)
+		ends := 0
+
+		r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error {
+			ends++
+
+			return nil
+		}})
+
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+
+		root.close = true
+
+		ctx.DirtyRect(Pixels(0, 0, 10, 10))
+		ctx.DirtyRect(Pixels(80, 0, 10, 10))
+
+		regions, err := ctx.Render(r, 100, 40, false)
+		require.NoError(t, err)
+		require.True(t, ctx.closed)
+		require.Equal(t, 2, ends)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, regions)
+	})
+
 	t.Run("close when sink begins", func(t *testing.T) {
 		ctx := NewContext(nil)
 		r := gpu.NewRaster(32, 24)

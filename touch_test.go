@@ -280,6 +280,21 @@ func TestContext_Touch(t *testing.T) {
 		require.Equal(t, 1, log.dbl)
 	})
 
+	t.Run("close during timer long press", func(t *testing.T) {
+		ctx, log := newTouchRig(t, ClsInteractive)
+
+		log.items = []MenuItem{{Text: "Item"}}
+
+		BindEvent(ctx, BuiltinKind(EvContextClick), func(Event) { ctx.Free() })
+		ctx.Touch(1, input.TouchDown, 30, 30, time.Second, 0)
+
+		ctx.touch.LongPressAt = ctx.Now()
+		ctx.frameTimer()
+		require.True(t, ctx.closed)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, ctx.touch.State)
+	})
+
 	t.Run("TouchLongPressContextMenu", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
 
