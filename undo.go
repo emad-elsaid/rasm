@@ -18,9 +18,16 @@ type undoEntry struct {
 	kind        int
 	v           [2]float64
 	t           [2]string
+	fromParent  [2]bool
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
+}
+
+// A parent can snapshot a child's model value without changing its undo grouping.
+type childHistory interface {
+	ChildUndoValue(child *Base) (string, bool)
+	RestoreChildUndo(child *Base, value string)
 }
 
 type scalarValue interface {
@@ -164,6 +171,13 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
+	if owner, ok := u.node.ParentWidget().(childHistory); ok && (u.kind == UndoNumber || u.kind == UndoText) {
+		u.t[slot], u.fromParent[slot] = owner.ChildUndoValue(u.node)
+		if u.fromParent[slot] {
+			return true
+		}
+	}
+
 	switch u.kind {
 	case UndoNumber:
 		value, ok := u.node.widget.(scalarValue)
@@ -210,6 +224,14 @@ func undoCapture(u *undoEntry, slot int) bool {
 
 func undoApply(u *undoEntry, slot int) {
 	n := u.node
+
+	if u.fromParent[slot] {
+		if owner, ok := n.ParentWidget().(childHistory); ok {
+			owner.RestoreChildUndo(n, u.t[slot])
+		}
+
+		return
+	}
 
 	switch u.kind {
 	case UndoNumber:

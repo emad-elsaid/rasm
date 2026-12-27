@@ -127,6 +127,37 @@ func (w *IDSelector) SetValueString(name string) {
 	}
 }
 
+// ChildUndoValue preserves picks by name and distinguishes an unlisted name from a rename.
+func (w *IDSelector) ChildUndoValue(child *rasm.Base) (string, bool) {
+	switch child {
+	case &w.Browse.Base:
+		return w.Name.Text, true
+	case &w.Name.Base:
+		return w.Name.Text, w.Browse.ItemText(int(w.Browse.Value)) == ""
+	}
+
+	return "", false
+}
+
+// RestoreChildUndo replays the child change against the current list of names.
+func (w *IDSelector) RestoreChildUndo(child *rasm.Base, name string) {
+	index := w.choiceIndex(name)
+
+	switch child {
+	case &w.Name.Base:
+		w.Browse.SetValueInitial(index)
+		w.Name.SetValueString(name)
+	case &w.Browse.Base:
+		if _, known := w.choiceName(index); known {
+			w.Browse.SetValue(index)
+		} else if name != w.Name.Text {
+			w.Browse.SetValueInitial(index)
+			rasm.Changed(&w.Browse)
+			w.SetValueString(name)
+		}
+	}
+}
+
 // Measure returns the preferred size of the controls.
 func (w *IDSelector) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
@@ -177,31 +208,27 @@ func (w *IDSelector) choiceIndex(name string) float64 {
 	return float64(len(w.Browse.Items) + scalar.Btoi(name != w.initial))
 }
 
+// Only a pick or reset supplies a name by index; history restores other names.
+func (w *IDSelector) choiceName(index float64) (string, bool) {
+	if i := int(index); i >= 0 && i < len(w.Browse.Items) {
+		return w.Browse.Items[i], true
+	}
+
+	return w.initial, index == w.Browse.Defval
+}
+
 func (w *IDSelector) bindChanges() {
-	undo := !w.Browse.NoUndo
 	browse := w.Browse.On
 
-	// Record names on the selector instead of mutable indices on the dropdown.
-	w.Browse.NoUndo = true
 	w.Browse.On = func(e rasm.Event) {
-		change, ok := e.(rasm.ChangeEvent)
-		if !ok {
-			browse(e)
-
-			return
-		}
-
-		name := w.Browse.ItemText(int(change.A))
-		if name == "" && change.A == w.Browse.Defval {
-			name = w.initial
-		}
-
-		if undo && name != w.Name.Text {
-			rasm.RecordUndo(w, rasm.UndoText)
-		}
+		change, changed := e.(rasm.ChangeEvent)
+		name, known := w.choiceName(change.A)
 
 		browse(e)
-		w.SetValueString(name)
+
+		if changed && known {
+			w.SetValueString(name)
+		}
 	}
 
 	rename := w.Name.On

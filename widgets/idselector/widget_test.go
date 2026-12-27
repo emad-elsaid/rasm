@@ -104,6 +104,139 @@ func pickChoice(s *coretest.Session, w *IDSelector, key string) {
 	s.Key("", "Return", 0)
 }
 
+func TestIDSelector_RestoreChildUndo(t *testing.T) {
+	for _, tc := range []struct {
+		name, initial, first, second, before, after string
+	}{
+		{"Successive picks", "", "Home", "End", "A", "B"},
+		{"Reset after pick", "A", "End", "BackSpace", "B", "A"},
+		{"Reselect after unlink", "A", "End", "Unlink", "", "B"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession(tc.initial)
+
+			defer s.Close()
+
+			s.Frame()
+			pickChoice(s, w, tc.first)
+
+			switch tc.second {
+			case "BackSpace":
+				s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+				s.Key("", "BackSpace", 0)
+			case "Unlink":
+				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+				require.Empty(t, Value(w))
+				pickChoice(s, w, "End")
+			default:
+				pickChoice(s, w, tc.second)
+			}
+
+			require.Equal(t, tc.after, Value(w))
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.before, Value(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.after, Value(w))
+		})
+	}
+
+	t.Run("Replay dispatches child before selector", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		SetIDSelectorItems(w, []string{"B", "A"})
+
+		var calls []string
+
+		w.Browse.OnChange = func(name string) { calls = append(calls, "browse:"+name) }
+		w.OnChange = func(name string) { calls = append(calls, "selector:"+name) }
+		rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, index, _ float64) {
+			calls = append(calls, "args:"+w.Browse.ItemText(int(index)))
+		}})
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"browse:A", "args:A", "selector:A", "browse:B", "args:B", "selector:B"}, calls)
+	})
+
+	t.Run("Replay unlisted names still runs the dropdown hook", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		SetIDSelectorItems(w, []string{"X"})
+
+		var calls []string
+
+		w.Browse.BeforeChange = func() { calls = append(calls, "before") }
+		w.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+		w.OnChange = func(name string) { calls = append(calls, name) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"before", "browse", "A", "before", "browse", "B"}, calls)
+	})
+}
+
+func TestIDSelector_ChildUndoValue(t *testing.T) {
+	t.Run("Disable undo after init", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Browse.NoUndo = true
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", Value(w))
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Enable undo after init", func(t *testing.T) {
+		w := rasm.Init(&IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B"}, NoUndo: true},
+			Name:   textfield.TextField{Text: "A"},
+		})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		w.Browse.NoUndo = false
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", Value(w))
+		SetIDSelectorItems(w, []string{"B", "A"})
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", Value(w))
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Detaching during replay drops the child history", func(t *testing.T) {
+		w := &IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
+		s := coretest.New(root, 320, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "Home")
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", Value(w))
+
+		w.Browse.OnChange = func(string) { root.Remove(w) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Nil(t, w.Ctx())
+		require.False(t, s.Ctx.History.Undo())
+		require.False(t, s.Ctx.History.Redo())
+	})
+}
+
 func TestIDSelector_SetEnabled(t *testing.T) {
 	t.Run("Disabled name rejects paste", func(t *testing.T) {
 		w := rasm.Init(&IDSelector{
@@ -207,6 +340,28 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("Undo paste of existing name after removal", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		SetIDSelectorItems(w, []string{"X"})
+
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.SetClipboard("X")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "X", Value(w))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", Value(w))
+		require.Equal(t, []string{"X"}, Items(w))
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "X", Value(w))
+		require.Equal(t, []string{"X"}, Items(w))
+	})
+
 	for _, tc := range []struct {
 		name, initial string
 		reorder, want []string
