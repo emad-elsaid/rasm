@@ -4,6 +4,8 @@
 package tabs
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -408,6 +410,7 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.Hot = -1
+	n.pageLimit = math.MaxInt
 }
 
 // ArrangePage shows only the selected page in the space beside the strip.
@@ -458,7 +461,7 @@ func (n *Strip) Leave() int {
 
 // SealPages fixes the page boundary before adding strip controls.
 func (n *Strip) SealPages() {
-	n.pageLimit = n.owner.ChildCount()
+	n.pageLimit = n.PageCount()
 }
 
 // Pages returns a snapshot excluding strip controls and the caption.
@@ -474,15 +477,11 @@ func (n *Strip) Pages() []*rasm.Base {
 // PageCount excludes strip controls and the caption.
 func (n *Strip) PageCount() int {
 	count := n.owner.ChildCount()
-	if n.pageLimit > 0 {
-		return min(count, n.pageLimit)
-	}
-
-	if n.caption != nil && n.caption.Parent() == n.owner {
+	if n.caption != nil && n.owner.ChildIndex(&n.caption.Base) >= 0 {
 		count--
 	}
 
-	return count
+	return min(count, n.pageLimit)
 }
 
 // CurrentPage returns the active page base.
@@ -739,7 +738,7 @@ func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
 			continue
 		}
 
-		if n.pageLimit > 0 && i >= n.pageLimit || !yield(i, page) {
+		if i >= n.pageLimit || !yield(i, page) {
 			return
 		}
 

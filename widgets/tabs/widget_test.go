@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -591,6 +592,41 @@ func TestNew(t *testing.T) {
 		tabs.Select(5) // out of range
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, current)
+	})
+}
+
+func TestStrip_PageCount(t *testing.T) {
+	t.Run("sealed caption", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n.SealPages()
+		n.Select(2)
+		require.Zero(t, n.Current)
+		require.Equal(t, 2, n.PageCount())
+
+		n.Add(labelNode("control"))
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+	})
+
+	t.Run("sealed without pages", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SealPages()
+		n.Add(labelNode("control"))
+		require.Zero(t, n.PageCount())
+		require.Empty(t, n.Pages())
+	})
+
+	t.Run("borrowed caption", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		panel := popoverpanel.New(&n.Base, &n.caption.Base)
+		s.Ctx.Popups.Open(panel, n, nil)
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
 	})
 }
 
