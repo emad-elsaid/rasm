@@ -539,10 +539,21 @@ func (n *Sidetabs) syncButtons() []string {
 		}
 	}
 
+	controls := n.Kids[len(pages):]
 	for i, b := range buttons {
-		if n.Kids[len(pages)+i] != b {
-			n.Move(b, len(pages)+i)
+		if controls[i] == b {
+			continue
 		}
+
+		if i+1 < len(controls) && controls[i+1] == b {
+			if j := slices.Index(buttons, controls[i]); j > i {
+				n.Move(controls[i], len(pages)+j)
+
+				continue
+			}
+		}
+
+		n.Move(b, len(pages)+i)
 	}
 
 	n.buttons, n.pending = buttons, nil
