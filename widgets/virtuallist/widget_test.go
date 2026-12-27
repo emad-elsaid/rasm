@@ -497,6 +497,69 @@ func TestVirtualList_Arrange(t *testing.T) {
 	}
 }
 
+func TestVirtualList_Destroy(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		clear, scroll bool
+	}{
+		{"Destroy on refresh", false, false},
+		{"Destroy on scroll", false, true},
+		{"ClearEdit on refresh", true, false},
+		{"ClearEdit on scroll", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var freed []int
+
+			built := 0
+			v := &VirtualList{Count: 2, Height: 100, Estimate: 100}
+
+			v.Build = func(int) rasm.Widget {
+				built++
+
+				id := built
+				row := &trackedRow{measures: new(int)}
+				row.Init()
+
+				row.height = 100
+				row.destroy = func() {
+					freed = append(freed, id)
+					if id == 1 && !tc.clear {
+						v.Free()
+					}
+				}
+
+				return row
+			}
+
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			require.Equal(t, 1, v.ChildCount())
+
+			if tc.clear {
+				row := rasm.As[*trackedRow](v.Child(0))
+
+				row.clear = v.Free
+				require.True(t, s.Ctx.TakeFocus(row))
+			}
+
+			if tc.scroll {
+				require.Equal(t, 1, s.ScrollPx(5, 5, 0, -100, 0))
+			} else {
+				v.Refresh(0)
+			}
+
+			require.NotPanics(t, func() { s.Frame() })
+			require.Nil(t, s.Ctx.Root)
+			require.Nil(t, s.Focus())
+			require.Zero(t, v.ChildCount())
+			require.Equal(t, 2, built)
+			require.Equal(t, []int{1, 2}, freed)
+		})
+	}
+}
+
 func TestVirtualList_Mount(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
