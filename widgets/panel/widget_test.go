@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
@@ -203,6 +204,27 @@ func TestPanel_Draw(t *testing.T) {
 }
 
 func TestPanel_Drag(t *testing.T) {
+	t.Run("PanelReorder", func(t *testing.T) {
+		movedFrom, movedTo := -1, -1
+		p1 := New("One", Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
+			text.New("a", text.Opt{}))
+		p2 := New("Two", Opt{}, text.New("b", text.Opt{}))
+		orderRoot := column.New(column.Opt{}, p1, p2)
+		s := coretest.New(orderRoot, 300, 300)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+
+		gx, gy := p1.X+p1.W-3, p1.Y+5
+		s.Press(gx, gy, 0)
+		s.Motion(gx, p2.Y+p2.H/2+2, 0)
+		s.Release(gx, p2.Y+p2.H/2+2, 0)
+		require.Equal(t, 0, movedFrom)
+		require.Equal(t, 1, movedTo)
+		require.Same(t, p2, orderRoot.Child(0))
+		require.Same(t, p1, orderRoot.Child(1))
+	})
 	t.Run("frame heading is excluded but content counts", func(t *testing.T) {
 		root := frame.New()
 		root.SetText("Settings")
@@ -1267,8 +1289,11 @@ func newParent(name string) *rasm.Base {
 }
 
 func TestNew(t *testing.T) {
-	p := New("Title", Opt{Collapsed: true, Pinned: true},
-		text.New("body", text.Opt{}))
+	empty := New("Closed", Opt{Collapsed: true, Pinned: true, Category: "Cat"})
+	require.Equal(t, "Cat", empty.Category)
+	require.Empty(t, empty.Body.Kids)
+
+	p := New("Title", Opt{Collapsed: true, Pinned: true}, text.New("body", text.Opt{}))
 	require.Equal(t, "Title", p.DisplayText())
 	require.True(t, p.Collapsed)
 	require.True(t, p.Pinned)
@@ -1300,4 +1325,36 @@ func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
 	}
 
 	return r.before(sibling)
+}
+
+func TestPanel_Press(t *testing.T) {
+	t.Run("PanelToggle", func(t *testing.T) {
+		opened := true
+		hdr := button.New("H", button.Opt{})
+		p := New(
+			"First",
+			Opt{Header: []rasm.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
+			text.New("inside", text.Opt{}),
+		)
+		require.Equal(t, "panel", p.Type())
+		require.Equal(t, "First", p.DisplayText())
+
+		body := p.Body
+
+		require.NotNil(t, body)
+		require.Len(t, body.Kids, 1)
+		require.Equal(t, "inside", rasm.As[*text.Text](body.Child(0)).Text)
+		require.Same(t, body, p.Child(0))
+		require.Same(t, hdr, p.Child(1))
+
+		root := column.New(column.Opt{}, p)
+		s := coretest.New(root, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Click(p.X+5, p.Y+5, 0)
+		require.False(t, opened)
+		require.True(t, p.Collapsed)
+	})
 }

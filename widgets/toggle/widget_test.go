@@ -81,3 +81,22 @@ func TestToggle_SetIconOn(t *testing.T) {
 	require.True(t, n.IconOn.IsZero())
 	require.Equal(t, icons.Add(), n.Icon)
 }
+
+func TestNew(t *testing.T) {
+	t.Run("ValueCallback", func(t *testing.T) {
+		var toggled bool
+
+		tg := New(
+			"Toggle",
+			false,
+			Opt{Icon: icons.Checkmark(), OnChange: func(v bool) { toggled = v }},
+		)
+		ctx := coretest.Bind(tg)
+
+		defer ctx.Free()
+
+		tg.SetValue(1)
+		require.True(t, toggled)
+		require.Equal(t, icons.Checkmark(), tg.Icon)
+	})
+}
