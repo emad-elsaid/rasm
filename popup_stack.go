@@ -21,11 +21,13 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 
-	if ctx == nil || ctx.closed || owner != nil && owner.Ctx() != ctx {
+	if popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
 		return
 	}
 
-	if popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
+	if ctx == nil || ctx.closed || owner != nil && owner.Ctx() != ctx {
+		returnPopupBody(popup, owner)
+
 		return
 	}
 
@@ -40,12 +42,13 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	s.CloseAfter(parentPopup)
 
 	if ctx.closed || owner != nil && owner.Ctx() != ctx {
+		returnPopupBody(popup, owner)
+
 		return
 	}
 
-	if owner != nil {
-		popup.Parent = owner
-	} else {
+	popup.Parent = owner
+	if owner == nil {
 		popup.Parent = ctx.Root
 	}
 
@@ -108,13 +111,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 			owner.Invalidate()
 		}
 
-		// Return the borrowed panel body to its owner before freeing the popup.
-		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
-			body := p.Kids[0]
-
-			p.Kids = nil
-			body.Parent = owner
-		}
+		returnPopupBody(p, owner)
 
 		p.Parent = nil
 		ctx.stopTreeMotions(p)
@@ -122,6 +119,20 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	}
 
 	ctx.Request()
+}
+
+func returnPopupBody(popup, owner *Base) {
+	if !popup.Has(CapBorrowedBody) || len(popup.Kids) == 0 {
+		return
+	}
+
+	body := popup.Kids[0]
+
+	popup.Kids = nil
+
+	if body.Parent == popup {
+		body.Parent = owner
+	}
 }
 
 // CloseAll closes the entire stack, topmost first.

@@ -5,7 +5,7 @@ package rasm
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
 	n := BaseOf(widget)
-	if !n.Visible() {
+	if !n.Visible() || rd.Ctx != nil && rd.Ctx.closed {
 		return
 	}
 
@@ -42,6 +42,10 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 	var deferred *Base
 
 	for _, k := range n.Kids {
+		if rd.Ctx != nil && rd.Ctx.closed {
+			return
+		}
+
 		if shown != nil && !shown(k) {
 			continue
 		}
@@ -85,7 +89,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 		rd.TextScale = scale
 		rd.painting = parent
 
-		if n.visuals != nil {
+		if n.visuals != nil && (rd.Ctx == nil || !rd.Ctx.closed) {
 			full := NodeRect(n).In(rd.Clip)
 			n.visuals.finish(full || rd.Ctx != nil && rd.Ctx.FullDirty)
 		}

@@ -645,16 +645,37 @@ func (n *closingFrame) Frame() {
 
 type closingDraw struct {
 	Base
-	close bool
+	draw func()
 }
 
-func (n *closingDraw) Draw(rd *Renderer) {
-	if n.close {
-		rd.Ctx.Free()
+func (n *closingDraw) Draw(*Renderer) {
+	if n.draw != nil {
+		n.draw()
 	}
 }
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("remount during draw skips children and siblings", func(t *testing.T) {
+		root := InitBase(&Base{})
+		ctx := NewContext(root)
+
+		var draws []string
+
+		first := InitBase(&closingDraw{draw: func() {
+			draws = append(draws, "first")
+
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}})
+		first.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "child") }}))
+		root.Add(first)
+		root.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "sibling") }}))
+
+		_, err := ctx.Render(gpu.NewRaster(100, 40), 100, 40, true)
+		require.NoError(t, err)
+		require.Equal(t, []string{"first"}, draws)
+	})
+
 	t.Run("close during first dirty region", func(t *testing.T) {
 		root := &closingDraw{}
 		ctx := NewContext(InitBase(root))
@@ -670,7 +691,7 @@ func TestContext_RenderFrame(t *testing.T) {
 		_, err := ctx.Render(r, 100, 40, true)
 		require.NoError(t, err)
 
-		root.close = true
+		root.draw = ctx.Free
 
 		ctx.DirtyRect(Pixels(0, 0, 10, 10))
 		ctx.DirtyRect(Pixels(80, 0, 10, 10))
