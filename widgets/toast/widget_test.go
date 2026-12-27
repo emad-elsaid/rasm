@@ -13,6 +13,18 @@ import (
 )
 
 func TestToast_Init(t *testing.T) {
+	t.Run("mounted button keeps its owner", func(t *testing.T) {
+		w := &Toast{}
+		button := w.Child(1)
+		s := coretest.New(button, 100, 50)
+
+		defer s.Close()
+
+		require.Panics(t, w.Init)
+		require.Same(t, s.Ctx, button.BaseWidget().Ctx())
+		require.Nil(t, button.BaseWidget().Parent())
+	})
+
 	t.Run("wrapping changes the control height", func(t *testing.T) {
 		w := &Toast{Message: text.Text{Text: "Saved", Wrap: true}}
 		s := coretest.New(w, 180, 160)
@@ -100,5 +112,44 @@ func TestToast_Init(t *testing.T) {
 		w.Show("Online")
 		s.Frame()
 		require.True(t, w.Visible())
+	})
+}
+
+func TestToast_Frame(t *testing.T) {
+	t.Run("redraw shortens the current lifetime", func(t *testing.T) {
+		w := &Toast{Duration: time.Minute}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Advance(time.Second)
+
+		w.Duration = 2 * time.Second
+		w.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
+	})
+
+	t.Run("enable a timer on a visible toast", func(t *testing.T) {
+		w := &Toast{Duration: -1}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Advance(time.Minute)
+
+		w.Duration = 0
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(5 * time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
 	})
 }

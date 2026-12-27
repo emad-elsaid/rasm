@@ -11,6 +11,10 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 | `InitialInterpolation` | `string` | Choose `"Linear"`, `"Ease"`, `"B-Spline"`, or `"Constant"`. The default is `"Linear"`. |
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
 
+Call `colorramp.SetColorRampInterpolation(ramp, name)` to switch modes.
+The setter ignores unknown names. `colorramp.Interpolation(ramp)` returns
+the current mode's name.
+
 ## Examples
 
 ### A three-stop linear ramp

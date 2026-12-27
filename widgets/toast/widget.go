@@ -4,6 +4,7 @@
 package toast
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -14,6 +15,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
+
+const defaultDuration = 5 * time.Second
 
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
@@ -32,20 +35,20 @@ func (w *Toast) Init() {
 		return
 	}
 
-	if w.Duration == 0 {
-		w.Duration = 5 * time.Second
-	}
+	w.layout.Bind(w, nil)
+
+	w.Duration = cmp.Or(w.Duration, defaultDuration)
 
 	if w.Message.Icon.IsZero() {
 		w.Message.Icon = icons.Info()
 	}
 
-	w.closeButton = button.Button{
-		Tooltip: tooltip.Text("Dismiss notification"), Disabled: w.Disabled,
-		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
-	}
+	w.closeButton.Tooltip = tooltip.Text("Dismiss notification")
+	w.closeButton.Disabled = w.Disabled
+	w.closeButton.Icon = icons.X()
+	w.closeButton.Flat = true
+	w.closeButton.OnClick = w.Dismiss
 
-	w.layout.Bind(w, nil)
 	w.layout.SetItem(&w.Message, flex.Portion(1))
 	w.layout.SetPaddingUnits(0.25)
 }
@@ -125,9 +128,16 @@ func (w *Toast) Dismiss() {
 	}
 }
 
+// InvalidateContent rechecks the lifetime on redraw, even at unchanged bounds.
+func (w *Toast) InvalidateContent() {
+	w.RequestFrame(0)
+}
+
 // Frame measures elapsed time on the owning context's clock from first display.
 func (w *Toast) Frame() {
 	if w.Duration < 0 || w.Ctx() == nil {
+		w.started = time.Time{}
+
 		return
 	}
 
@@ -136,7 +146,7 @@ func (w *Toast) Frame() {
 		w.started = now
 	}
 
-	remaining := w.Duration - now.Sub(w.started)
+	remaining := cmp.Or(w.Duration, defaultDuration) - now.Sub(w.started)
 	if remaining <= 0 {
 		w.Dismiss()
 

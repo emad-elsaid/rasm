@@ -13,6 +13,7 @@ when space runs out.
 | `OnChange` | `func([]string)` | Receives a copy of the tags after each successful addition or removal. |
 
 `Tags()` returns a copy. `AddTag` and `RemoveTag` report whether the list changed.
+Changing a chip's caption doesn't change its tag.
 
 ## Examples
 

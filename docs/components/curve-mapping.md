@@ -10,8 +10,12 @@ or `Delete` to remove a selected point.
 |---|---|---|
 | `Initial` | `[]curvemapping.CurvePoint` | Initial points with `X` and `Y` coordinates. Pass `nil` for the identity curve. |
 | `Channels` | `[]string` | Up to four channel tabs. Pass `nil` for `["C"]`. |
-| `HeightUnits` | `float32` | Widget height. Use zero for the default of 8 units. |
+| `HeightUnits` | `float32` | Graph height, excluding the toolbar. Use zero for the default of 8 units. |
 | `OnChange` | `func(string, []curvemapping.CurvePoint)` | Reports the active channel and points. |
+
+After editing `Channels`, call `Redraw()` to update the tabs. Each curve
+keeps its points by channel index. The tabs disappear for a single channel.
+Use `SetHeight(units)` to resize the graph.
 
 ## Examples
 

@@ -11,6 +11,9 @@ Click **×** or call `Dismiss()` to close it early.
 | `Duration` | `time.Duration` | Zero uses five seconds. A negative duration keeps the toast open until dismissed. |
 | `OnDismiss` | `func()` | Runs once after the toast closes, including on timeout. |
 
+Call `Redraw()` after changing `Duration`. A running timer counts the time
+that has already elapsed. Enabling a timer starts it on the next frame.
+
 ## Examples
 
 ### Confirm a save

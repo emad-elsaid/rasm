@@ -15,6 +15,12 @@ Use [Flex](/components/flex) to wrap children onto another line.
 | `Spacing` | `int` | Gap in pixels. Zero uses the default gap. Use `flex.NoGap` for no gap. |
 | `Padding` | `int` | Inner padding in pixels. |
 
+## Fixed children
+
+For permanent controls, call `toolbar.InitFixed(&save, &cancel)` instead of
+setting `Content` and calling `Init()`. The row keeps the controls in that
+order. Other containers can't move them into a different row.
+
 ## Examples
 
 ### Default horizontal row

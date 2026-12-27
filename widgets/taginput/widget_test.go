@@ -6,13 +6,27 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTagInput_Init(t *testing.T) {
+	t.Run("mounted editor keeps its owner", func(t *testing.T) {
+		w := &TagInput{}
+		editor := w.Child(0)
+		s := coretest.New(editor, 320, 80)
+
+		defer s.Close()
+
+		require.Panics(t, w.Init)
+		require.Same(t, s.Ctx, editor.BaseWidget().Ctx())
+		require.Nil(t, editor.BaseWidget().Parent())
+	})
+
 	t.Run("only chips change membership", func(t *testing.T) {
 		w := &TagInput{Initial: []string{"One", "Two"}}
 		s := coretest.New(w, 400, 120)
@@ -25,6 +39,11 @@ func TestTagInput_Init(t *testing.T) {
 		require.Same(t, &w.editor, editor)
 		require.Same(t, &w.field, editor.Child(0))
 		require.Same(t, &w.add, editor.Child(1))
+		require.False(t, w.editor.Move(&w.add, 0))
+
+		dest := rasm.Init(&column.Column{})
+		require.False(t, dest.Add(&w.field))
+		require.False(t, dest.Add(&w.add))
 
 		first, second := w.Child(0), w.Child(1)
 		w.field.Activate()
@@ -112,4 +131,54 @@ func TestTagInput_Init(t *testing.T) {
 		s.Frame()
 		require.Equal(t, w.ChildBase(0).Y, w.field.Y)
 	})
+}
+
+func TestTagInput_RemoveTag(t *testing.T) {
+	t.Run("changing a caption does not rename a tag", func(t *testing.T) {
+		w := &TagInput{Initial: []string{"One", "Two"}}
+		s := coretest.New(w, 420, 120)
+
+		defer s.Close()
+
+		chip := rasm.As[*button.Button](w.Child(0))
+		chip.SetText("Two")
+		s.Frame()
+		require.Equal(t, []string{"One", "Two"}, w.Tags())
+		require.False(t, w.AddTag("One"))
+		s.Click(chip.X+5, chip.Y+5, 0)
+		require.Equal(t, []string{"Two"}, w.Tags())
+	})
+
+	t.Run("animation cleanup adopts removed chip", func(t *testing.T) {
+		var changes [][]string
+
+		w := &TagInput{Initial: []string{"One", "Two"}, OnChange: func(tags []string) {
+			changes = append(changes, tags)
+		}}
+		dest := &column.Column{}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{w, dest}}, 420, 120)
+
+		defer s.Close()
+
+		s.Frame()
+
+		chip := w.ChildBase(0)
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() { require.True(t, dest.Add(chip)) }
+		anim.Setter(chip.SetHeight).From(1).To(2).Options(opts).Play(chip.AnimationPlayer()).Release()
+		require.True(t, w.RemoveTag("One"))
+		require.Same(t, dest, chip.ParentWidget())
+		require.Same(t, chip, rasm.InitWidget(chip))
+		rasm.Click(chip)
+		require.Equal(t, [][]string{{"Two"}}, changes)
+	})
+}
+
+func TestTagInput_Submit(t *testing.T) {
+	w := rasm.Init(&TagInput{})
+	w.field.SetTextValue(" Go ")
+	require.NotPanics(t, func() { rasm.Click(&w.add) })
+	require.Equal(t, []string{"Go"}, w.Tags())
+	require.Empty(t, w.field.Text)
 }

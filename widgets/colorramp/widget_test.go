@@ -110,6 +110,27 @@ func TestStops(t *testing.T) {
 }
 
 func TestAddStop(t *testing.T) {
+	t.Run("handler detaches editor", func(t *testing.T) {
+		w := &ColorRamp{}
+		root := &column.Column{Content: []rasm.Widget{w}}
+		s := coretest.New(root, 320, 140)
+
+		defer s.Close()
+
+		s.Frame()
+
+		var counts []int
+
+		w.OnChange = func(stops []ColorStop) {
+			counts = append(counts, len(stops))
+
+			root.Remove(w)
+		}
+		s.Click(w.add.X+5, w.add.Y+5, 0)
+		require.Nil(t, w.Parent())
+		require.Equal(t, []int{3}, counts)
+	})
+
 	t.Run("toolbar uses the current change handler", func(t *testing.T) {
 		w := &ColorRamp{}
 		s := coretest.New(w, 320, 140)
@@ -157,10 +178,39 @@ func TestAddStop(t *testing.T) {
 	})
 }
 
+func TestRemoveStop(t *testing.T) {
+	w := &ColorRamp{}
+	s := coretest.New(w, 320, 140)
+
+	defer s.Close()
+
+	s.Frame()
+
+	var counts []int
+
+	w.OnChange = func(stops []ColorStop) {
+		counts = append(counts, len(stops))
+		if len(stops) == 1 {
+			AddStop(w, 0.25)
+		}
+	}
+	s.Click(w.remove.X+5, w.remove.Y+5, 0)
+	require.Equal(t, []int{1, 2}, counts)
+	require.InDelta(t, 0.25, w.position.Value, 1e-6)
+}
+
 func TestInterpolation(t *testing.T) {
 	r := rasm.Init(&ColorRamp{InitialInterpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")
 	require.Equal(t, "Ease", Interpolation(r))
+
+	r.interpolation.SetItems([]string{"Custom", "Constant"})
+	require.Equal(t, "Ease", Interpolation(r))
+	SetColorRampInterpolation(r, "Custom")
+	require.Equal(t, "Ease", Interpolation(r))
+	SetColorRampInterpolation(r, "Constant")
+	require.Equal(t, "Constant", Interpolation(r))
+	require.InDelta(t, 0, Evaluate(r, 0.5)[0], 1e-6)
 }
 
 func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
@@ -235,6 +285,20 @@ func TestActive(t *testing.T) {
 }
 
 func TestColorRamp_Init(t *testing.T) {
+	t.Run("fixed toolbar and details", func(t *testing.T) {
+		w := rasm.Init(&ColorRamp{})
+		dest := rasm.Init(&column.Column{})
+
+		require.False(t, w.tools.Move(&w.add, 1))
+		require.False(t, w.details.Move(&w.swatch, 0))
+
+		for _, group := range []rasm.Widget{&w.tools, &w.details} {
+			for i := range group.ChildCount() {
+				require.False(t, dest.Add(group.Child(i)))
+			}
+		}
+	})
+
 	t.Run("TemplateOwners", func(t *testing.T) {
 		for _, widget := range []rasm.Widget{
 			rasm.Init(&idselector.IDSelector{}),
