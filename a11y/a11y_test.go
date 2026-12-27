@@ -1030,15 +1030,21 @@ func TestAction(t *testing.T) {
 		s.Frame()
 
 		first := clickItem(t, s, "Alpha")
-		s.Key("Beta", "", 0)
+		second := clickItem(t, s, "Beta")
+		s.Key("B", "", 0)
 		s.Frame()
 
-		second := clickItem(t, s, "Beta")
+		filtered := clickItem(t, s, "Beta")
+		s.Key("eta", "", 0)
+		s.Frame()
+
 		done := a11y.Action(s.Ctx, first)
 
 		require.Empty(t, calls)
 		require.False(t, done)
 
+		filtered.Action = a11y.Focus
+		require.True(t, a11y.Action(s.Ctx, filtered))
 		require.True(t, a11y.Action(s.Ctx, second))
 		require.Equal(t, []string{"Beta"}, calls)
 	})

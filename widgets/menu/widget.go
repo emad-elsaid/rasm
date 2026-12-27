@@ -43,6 +43,7 @@ type Menu struct {
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
 	filtered []rasm.MenuItem // search results (owned)
+	sources  []*rasm.MenuItem
 	title    string
 	current  string
 	query    string
@@ -272,9 +273,14 @@ func menuPick(n *Menu, row int) {
 	}
 }
 
+type menuLeaf struct {
+	rasm.MenuItem
+	source *rasm.MenuItem
+}
+
 // menuFilterWalk appends leaves with their full path and inherited enabled state.
-func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool) []rasm.MenuItem {
-	for _, it := range items {
+func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEnabled bool) []menuLeaf {
+	for i, it := range items {
 		if menuSpecIsSep(&it) {
 			continue
 		}
@@ -294,7 +300,7 @@ func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool)
 		}
 
 		it.Sub = nil
-		dst = append(dst, it)
+		dst = append(dst, menuLeaf{it, &items[i]})
 	}
 
 	return dst
@@ -305,22 +311,25 @@ func menuFilter(n *Menu) {
 	n.scroll, n.wheelRem = 0, 0
 
 	n.filtered = nil
+	n.sources = nil
+
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
-		search := newStringSearch[int](n.history.recent(), heuristicLastGroup)
+		search := newStringSearch[*menuLeaf](n.history.recent(), heuristicLastGroup)
 		for i := range all {
-			search.Add(all[i].Text, i+1, 0)
+			search.Add(all[i].Text, &all[i], 0)
 		}
 
 		found := search.Query(n.query)
 
 		n.filtered = make([]rasm.MenuItem, 0, len(found))
-		for _, id := range found[:min(len(found), len(all))] {
-			i := id - 1
+		n.sources = make([]*rasm.MenuItem, 0, len(found))
 
-			n.filtered = append(n.filtered, all[i])
+		for _, leaf := range found {
+			n.filtered = append(n.filtered, leaf.MenuItem)
+			n.sources = append(n.sources, leaf.source)
 		}
 	}
 
@@ -778,7 +787,12 @@ func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 		return true // generic: not shown
 	}
 
-	r.ID = a11y.ItemID(&items[0], i)
+	source := it
+	if n.query != "" {
+		source = n.sources[i]
+	}
+
+	r.ID = a11y.ItemID(source, 0)
 	r.Role = a11y.RoleMenuItem
 
 	if it.Checked >= 0 {
@@ -1294,7 +1308,13 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		return
 	}
 
-	commands := menuFilterWalk(nil, Spec(items), "", true)
+	leaves := menuFilterWalk(nil, Spec(items), "", true)
+	commands := make([]rasm.MenuItem, len(leaves))
+
+	for i := range leaves {
+		commands[i] = leaves[i].MenuItem
+	}
+
 	m := New(commands, Opt{Title: "Type a command…", History: history})
 
 	m.palette = true
