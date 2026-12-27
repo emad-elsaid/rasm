@@ -76,6 +76,36 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 }
 
 func TestColorPicker_Init(t *testing.T) {
+	t.Run("Only the picker can change its controls", func(t *testing.T) {
+		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+		root := column.New(column.Opt{}, sw)
+		s := coretest.New(root, 400, 460)
+
+		defer s.Close()
+
+		p := &colorpicker.ColorPicker{Swatch: sw}
+		s.Ctx.Popups.Open(p, sw, nil)
+		require.Same(t, &p.Base, s.Ctx.Popups.At(0))
+		require.Equal(t, 9, p.Base.ChildCount())
+
+		for i, child := range p.ChildBases() {
+			require.False(t, root.Add(child))
+			require.Nil(t, rasm.Replace(p, child, &column.Column{}))
+			require.Same(t, p, child.ParentWidget())
+			require.Same(t, child.Widget(), p.Child(i))
+		}
+
+		alpha := p.AlphaSlider
+
+		sw.SetAlpha(false)
+		p.Relayout()
+		s.Frame()
+		require.True(t, root.Add(alpha))
+		require.Same(t, p.Hex, p.Base.Child(6))
+		require.Same(t, &p.Dropper.Base, p.ChildBase(7))
+		require.Nil(t, p.Base.Child(8))
+	})
+
 	sw := swatch.New("", colors.Color{1, 0, 0, 0.4}, swatch.Opt{})
 	p := colorpicker.ColorPicker{Swatch: sw}
 	p.Init()
@@ -282,6 +312,10 @@ func TestColorPicker_Destroy(t *testing.T) {
 
 		return ref.Value() == nil
 	}, time.Second, 10*time.Millisecond)
+
+	state, changed := s.Ctx.IME.State()
+	require.True(t, changed)
+	require.Zero(t, state.Enabled)
 }
 
 func TestColorPicker_SetRGB(t *testing.T) {

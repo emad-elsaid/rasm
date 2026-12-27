@@ -32,10 +32,11 @@ type ColorPicker struct {
 	Hex         *textfield.TextField
 	Dropper     *button.Button
 
-	place   rasm.PopupPlacement
-	sampler *eyedropper.Eyedropper
-	hsv     [3]float32
-	alpha   float32
+	optional rasm.ChildList
+	place    rasm.PopupPlacement
+	sampler  *eyedropper.Eyedropper
+	hsv      [3]float32
+	alpha    float32
 }
 
 // New builds a popup initialized from the swatch color and display flags.
@@ -56,7 +57,6 @@ func (p *ColorPicker) Init() {
 		return
 	}
 
-	rasm.InitBase(p)
 	p.place.Reset()
 
 	color := p.Swatch.ColorValue()
@@ -64,16 +64,38 @@ func (p *ColorPicker) Init() {
 	p.alpha = color[3]
 	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 
+	p.Area.Picker, p.Strip.Picker = p, p
 	p.selectorModes()
+	p.initFields()
+	rasm.InitBase(p, &p.optional)
 
-	for _, control := range [...]*hsvcontrol.HSVControl{&p.Area, &p.Strip} {
-		control.Picker = p
-		control.Init()
-		p.Add(control)
+	p.updateAlpha()
+	p.sync()
+}
+
+// ChildCount includes the optional alpha slider only while it is attached.
+func (p *ColorPicker) ChildCount() int {
+	return 8 + p.optional.ChildCount()
+}
+
+// Child places the optional slider between the color channels and the footer.
+func (p *ColorPicker) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &p.Area
+	case 1:
+		return &p.Strip
+	case 2:
+		return p.Tabs
+	case 3, 4, 5:
+		return p.Sliders[i-3]
+	case p.ChildCount() - 2:
+		return p.Hex
+	case p.ChildCount() - 1:
+		return p.Dropper
 	}
 
-	p.addFields()
-	p.sync()
+	return p.optional.Child(i - 6)
 }
 
 // WidgetInfo marks the picker as an interactive popup dialog.
@@ -293,35 +315,27 @@ func (p *ColorPicker) sample() {
 	}
 }
 
-func (p *ColorPicker) addFields() {
+func (p *ColorPicker) initFields() {
 	p.Tabs = enum.New("", []string{"RGB", "HSV", "HSL"}, "HSV", enum.Opt{})
 	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
-	p.Add(p.Tabs)
 
 	p.Tabs.OnChange = p.sync
 
 	opt := slider.Opt{Step: new(0.01)}
 	for i := range p.Sliders {
 		s := slider.New("", 0, opt)
-		p.Add(s)
 
 		s.OnChange = p.sliderChanged
 		p.Sliders[i] = s
 	}
 
-	p.updateAlpha()
-
 	p.Hex = textfield.New("Hex", "", textfield.Opt{})
-	p.Add(p.Hex)
-
 	p.Hex.OnChange = p.hexChanged
 
 	p.Dropper = button.New(
 		"",
 		button.Opt{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")},
 	)
-	p.Add(p.Dropper)
-
 	p.Dropper.OnClick = p.sample
 }
 
@@ -332,7 +346,7 @@ func (p *ColorPicker) updateAlpha() {
 
 	if p.AlphaSlider != nil {
 		p.AlphaSlider.OnChange = nil
-		p.Remove(p.AlphaSlider)
+		p.optional.Remove(p.AlphaSlider)
 
 		p.AlphaSlider = nil
 
@@ -345,7 +359,7 @@ func (p *ColorPicker) updateAlpha() {
 		p.alpha = float32(p.AlphaSlider.Value)
 		p.apply()
 	}
-	p.AddAt(p.AlphaSlider, 3+len(p.Sliders))
+	p.optional.Add(p.AlphaSlider)
 }
 
 // Source supplies the color and display settings edited by a picker.

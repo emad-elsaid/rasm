@@ -83,7 +83,9 @@ func (w *Text) Init() {
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
 func (w *Text) InitCaption(owner *rasm.Base) {
-	w.Init()
+	if w.Widget() == nil {
+		w.Init()
+	}
 
 	if owner == nil {
 		return
@@ -91,7 +93,10 @@ func (w *Text) InitCaption(owner *rasm.Base) {
 
 	w.caption = true
 	w.Meta.A11yRole = a11y.RoleGeneric
-	owner.Add(w)
+
+	if w.Parent() != owner {
+		owner.Add(w)
+	}
 }
 
 // IsCaption reports whether the owner presents this text as a decorative child.

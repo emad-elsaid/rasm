@@ -19,6 +19,30 @@ import (
 )
 
 func TestButton_Init(t *testing.T) {
+	t.Run("Parent keeps the original caption and handler across remounts", func(t *testing.T) {
+		b := &Button{Caption: text.Text{Text: "Save"}}
+		root := column.New(column.Opt{}, b)
+		s := coretest.New(root, 160, 60)
+
+		defer s.Close()
+
+		require.Same(t, b, b.Caption.ParentWidget())
+		require.Same(t, &b.Caption, b.Base.Child(0))
+		require.False(t, root.Add(&b.Caption))
+		require.Nil(t, rasm.Replace(b, &b.Caption, &text.Text{}))
+		b.Caption.Free()
+		require.Same(t, b, b.Caption.ParentWidget())
+
+		calls := 0
+
+		rasm.On(b, rasm.Handlers{Click: func() { calls++ }})
+		root.Remove(b)
+		require.True(t, root.Add(b))
+		s.Frame()
+		s.Click(10, 10, 0)
+		require.Equal(t, 1, calls)
+	})
+
 	var clicks int
 
 	b := Button{Caption: text.Text{Text: "OK"}, OnClick: func() { clicks++ }}

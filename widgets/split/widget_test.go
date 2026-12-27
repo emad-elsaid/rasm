@@ -3,6 +3,7 @@
 package split
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -11,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -20,10 +22,17 @@ import (
 type editor struct {
 	Split
 	Left, Right button.Button
+	inits       int
 }
 
 func (e *editor) Init() {
+	e.inits++
+
 	e.InitFor(e, &e.Left, &e.Right)
+}
+
+func (*editor) Accept(child *rasm.Base) bool {
+	return child.Enabled()
 }
 
 func TestSplit_Init(t *testing.T) {
@@ -57,6 +66,8 @@ func TestSplit_Init(t *testing.T) {
 	t.Run("Resizable before adding panes", func(t *testing.T) {
 		w := Split{Resizable: true, Spacing: 12}
 		w.Init()
+
+		require.False(t, w.Add(w.Divider()))
 
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w.Add(left)
@@ -100,6 +111,48 @@ func TestSplit_Init(t *testing.T) {
 }
 
 func TestSplit_InitFor(t *testing.T) {
+	t.Run("Fixed panes stay owned as the divider comes and goes", func(t *testing.T) {
+		ui := &editor{}
+		root := column.New(column.Opt{}, ui)
+		s := coretest.New(root, 410, 100)
+
+		defer s.Close()
+
+		root.Remove(ui)
+		require.True(t, root.Add(ui))
+		require.Equal(t, 1, ui.inits)
+		require.Same(t, ui, ui.Widget())
+		require.Same(t, &ui.Left.Caption, ui.Left.Child(0))
+
+		require.False(t, root.Add(&ui.Left))
+		require.False(t, ui.Flex.AddAt(&text.Text{}, 1))
+		require.False(t, ui.Move(&ui.Right, 0))
+		ui.Remove(&ui.Left)
+		ui.Flex.Remove(&ui.Right)
+		require.Same(t, ui, ui.Left.ParentWidget())
+		require.Same(t, ui, ui.Right.ParentWidget())
+
+		ui.Resizable = true
+		ui.Relayout()
+		s.Frame()
+
+		grip := ui.Divider()
+		require.NotNil(t, grip)
+		require.Same(t, ui, grip.ParentWidget())
+		require.Equal(t, []rasm.Widget{&ui.Left, grip, &ui.Right}, slices.Collect(ui.Children()))
+		require.False(t, root.Add(grip))
+		require.Nil(t, rasm.Replace(ui, &ui.Right, &text.Text{}))
+		ui.Flex.Remove(grip)
+		require.Same(t, &grip.Base, ui.ChildBase(1))
+
+		ui.Resizable = false
+		ui.Relayout()
+		s.Frame()
+		require.Nil(t, grip.Parent())
+		require.Equal(t, []rasm.Widget{&ui.Left, &ui.Right}, slices.Collect(ui.Children()))
+		require.Same(t, &ui.Right, ui.Base.Child(1))
+	})
+
 	ui := editor{
 		InitialRatio: 0.6, Padding: 4,
 		Left:  button.Button{Caption: text.Text{Text: "Previous"}},
@@ -148,6 +201,20 @@ func TestSplit_InitFor(t *testing.T) {
 }
 
 func TestSplit_SetResizable(t *testing.T) {
+	t.Run("An owner can reject a disabled divider", func(t *testing.T) {
+		ui := &editor{}
+		s := coretest.New(ui, 410, 100)
+
+		defer s.Close()
+
+		ui.SetEnabled(false)
+		ui.SetResizable(true)
+		s.Frame()
+		require.Nil(t, ui.Divider())
+		require.Equal(t, 2, ui.ChildCount())
+		require.Equal(t, int(s.Ctx.RD.SpaceX()), ui.Right.X-ui.Left.X-ui.Left.W)
+	})
+
 	t.Run("Host removes the divider during drag cancellation", func(t *testing.T) {
 		w := New(text.New("A", text.Opt{}), text.New("B", text.Opt{}), Opt{Resizable: true, Factor: new(0.5)})
 		s := coretest.New(w, 1010, 100)
@@ -291,6 +358,57 @@ func TestSplit_Detach(t *testing.T) {
 }
 
 func TestSplit_ReplacePane(t *testing.T) {
+	t.Run("Replacing a sibling preserves a borrowed pane and its share", func(t *testing.T) {
+		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		w := New(left, right, Opt{Resizable: true})
+		w.SetItem(left, flex.Portion(3))
+		w.SetItem(right, flex.Portion(1))
+
+		s := coretest.New(w, 410, 100)
+		defer s.Close()
+
+		s.Ctx.Popups.Open(popoverpanel.New(&w.Base, &left.Base), w, nil)
+		s.Frame()
+
+		next := &text.Text{Text: "C"}
+		require.True(t, w.ReplacePane(right, next))
+		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
+		require.Same(t, next, w.Child(2))
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+		require.Equal(t, 100, next.W)
+	})
+
+	t.Run("The standalone owner replaces an unbound pane in its logical slot", func(t *testing.T) {
+		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		w := &Split{Left: left, Right: right, Resizable: true}
+		root := column.New(column.Opt{}, w)
+		s := coretest.New(root, 410, 100)
+
+		defer s.Close()
+
+		require.False(t, root.Add(left))
+		require.False(t, w.Flex.Add(&text.Text{}))
+		require.False(t, w.ReplacePane(&text.Text{}, &text.Text{}))
+
+		s.Ctx.Popups.Open(popoverpanel.New(&w.Base, &left.Base), w, nil)
+		s.Frame()
+		require.Same(t, left, w.Child(0))
+		require.Equal(t, []rasm.Widget{w.Divider(), right}, slices.Collect(w.Children()))
+		require.False(t, w.Add(&text.Text{}))
+
+		next := &button.Button{}
+		require.True(t, w.ReplacePane(left, next))
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Same(t, next, next.Caption.ParentWidget())
+		require.True(t, root.Add(left))
+		s.Frame()
+		require.Equal(t, []rasm.Widget{next, w.Divider(), right}, slices.Collect(w.Children()))
+		require.Same(t, &next.Base, w.ChildBase(0))
+		require.InDelta(t, 0.4, w.Factor(), 1e-6)
+	})
+
 	t.Run("Replace a focused pane", func(t *testing.T) {
 		left, right := textfield.New("", "Edit", textfield.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Spacing: new(10)})

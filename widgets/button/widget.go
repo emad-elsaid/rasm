@@ -57,6 +57,20 @@ func (b *Button) Init() {
 	}})
 }
 
+// ChildCount includes the caption even when an image covers it.
+func (*Button) ChildCount() int {
+	return 1
+}
+
+// Child returns the button's permanent caption at index zero.
+func (b *Button) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &b.Caption
+	}
+
+	return nil
+}
+
 // Embossed reports whether the button draws a raised background.
 func (b *Button) Embossed() bool {
 	return !b.Flat
