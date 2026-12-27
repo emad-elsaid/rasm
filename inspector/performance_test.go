@@ -54,7 +54,8 @@ func TestInspector_PerformancePage(t *testing.T) {
 			panel.Release(rows.X+40, rows.RowY(0)+6, 0)
 		}
 
-		require.Nil(t, rows.Edit)
+		_, editable := any(rows).(interface{ BeginRename(row int) })
+		require.False(t, editable)
 
 		require.Equal(t, 2, rows.Selected())
 	})

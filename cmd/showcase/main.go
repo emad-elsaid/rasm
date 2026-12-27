@@ -928,7 +928,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 		fixedRow(
 			rasm.Init(&button.Button{
 				Caption: text.Text{Text: "Hover me"},
-				Tooltip: tooltip.Text("A tooltip from button.Opt.Tooltip"),
+				Tooltip: tooltip.Text("A tooltip from button.Button.Tooltip"),
 			}),
 			rasm.Init(&button.Button{
 				Caption: text.Text{Text: "And me"},

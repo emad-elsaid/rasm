@@ -69,7 +69,7 @@ Application widgets and built-ins use the same extension model. Implement drawin
 
 ## Package map
 
-`TestFunctionLayout` restricts production structs that embed `rasm.Base` to `widgets/`, `docs/examples/` and `cmd/`. The kernel owns `Base`, `Binding` and the `Component` contract. `InitBase` calls `AttachTo` on each supplied component. Controls own their values, choices, scroll positions and active edit buffers. `widgets/textfield` handles single-line input, including keys and composition for inline renames. Trees and tables embed `list.List` for row layout, selection and scrolling, supplying their own row data and drawing.
+`TestFunctionLayout` restricts production structs that embed `rasm.Base` to `widgets/`, `docs/examples/` and `cmd/`. The kernel owns `Base`, `Binding` and the `Component` contract. `InitBase` calls `AttachTo` on each supplied component. Controls own their values, choices, scroll positions and active edit buffers. `widgets/textfield` handles single-line input, including keys and composition for inline renames. Lists, trees and tables share `internal/rows.Viewport` for row layout, selection and scrolling. Lists and trees embed `rows.Editable` to add renaming and marks. Each widget owns its data and row drawing.
 
 Mirrors each package's `doc.go`; `internal/architecture` enforces the import rules.
 
@@ -121,7 +121,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/wayland` | Pure-Go native Wayland window host with shared memory and optional DMA-BUF presentation. | gpu, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `widgets/*` | Concrete widgets, properties and behavior. | rasm, a11y, input, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widget packages; numeric inputs use internal/expr, text editors use text, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
-| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and widgets/list |
+| `internal/rows` | Shared viewport and editing components bound to the owning widget’s Base. | rasm, a11y, colors, icons, input, internal/scalar, text, theme, widgets/text and widgets/textfield |
+| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and internal/rows |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm, a11y |
 | `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, a11y, internal/scalar, gpu, gpu/imbuf and widgets/image |
 | `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm, a11y and internal/scalar |

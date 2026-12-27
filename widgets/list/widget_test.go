@@ -37,6 +37,21 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestList_Init(t *testing.T) {
+	t.Run("Icons", func(t *testing.T) {
+		w := rasm.Init(&List{})
+		items := []icons.Icon{icons.Add(), {}, icons.Remove()}
+		w.SetIcons(items)
+
+		items[0] = icons.Icon{}
+
+		require.Equal(t, icons.Add(), w.ItemIconAt(0))
+		require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+		for _, i := range []int{-1, 1, 3} {
+			require.True(t, w.ItemIconAt(i).IsZero())
+		}
+	})
+
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		l := rasm.Init(&List{})
@@ -277,7 +292,7 @@ func TestList_ClearSelection(t *testing.T) {
 	require.Equal(t, []int{2, -1, 2}, changes)
 }
 
-func TestList_ClearMarks(t *testing.T) {
+func TestModel_ResetMarks(t *testing.T) {
 	ctx, l := listRig(t, rasm.Init(&List{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
 	l.SetSelMode(1)
 
@@ -334,7 +349,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Renamed", text)
 }
 
-func TestList_SetMark(t *testing.T) {
+func TestModel_Mark(t *testing.T) {
 	_, l := listRig(t, rasm.Init(&List{}), []string{"one"}, 220, 180)
 
 	const last = math.MaxInt
@@ -360,59 +375,33 @@ func TestList_SetMark(t *testing.T) {
 	require.False(t, l.Marked(1<<20))
 }
 
-func TestList_SetIcons(t *testing.T) {
-	w := rasm.Init(&List{})
-	items := []icons.Icon{icons.Add(), {}, icons.Remove()}
-	w.SetIcons(items)
-
-	items[0] = icons.Icon{}
-
-	require.Equal(t, icons.Add(), w.ItemIconAt(0))
-	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
-
-	for _, i := range []int{-1, 1, 3} {
-		require.True(t, w.ItemIconAt(i).IsZero())
-	}
-}
-
-type indexedRows struct {
-	rowModel
-	labels []string
-}
-
-func (m indexedRows) Text(row int) string {
-	return m.labels[row]
-}
-
-func TestList_ConfigureModel(t *testing.T) {
-	w := rasm.Init(&List{Items: []string{"Alpha", "Beta"}, Value: 1})
-	w.ConfigureModel(indexedRows{model{w}, w.Items})
-
-	s := coretest.New(w, 320, 100)
-
-	defer s.Close()
-
-	a11y.Install(s.Ctx)
-	s.Frame()
-
-	nodes, _ := a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Alpha", nodes[2].Name)
-
-	click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
-
-	w.ConfigureModel(indexedRows{model{w}, []string{"Other", "New"}})
-	s.Frame()
-
-	require.False(t, a11y.Action(s.Ctx, &click))
-	require.Equal(t, 1, int(w.ScalarValue()))
-
-	nodes, _ = a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Other", nodes[2].Name)
-	require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
-	require.Zero(t, w.ScalarValue())
-}
-
 func TestList_SetItems(t *testing.T) {
+	t.Run("replacement retires accessibility IDs", func(t *testing.T) {
+		w := rasm.Init(&List{Items: []string{"Alpha", "Beta"}, Value: 1})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		a11y.Install(s.Ctx)
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Alpha", nodes[2].Name)
+
+		click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		require.False(t, a11y.Action(s.Ctx, &click))
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Other", nodes[2].Name)
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
+		require.Zero(t, w.ScalarValue())
+	})
+
 	t.Run("keeps focus after a completed rename", func(t *testing.T) {
 		var names []string
 
@@ -518,7 +507,7 @@ func TestList_SetItems(t *testing.T) {
 		w.SetItems(nil)
 		require.Empty(t, w.Items)
 		require.InDelta(t, -1, w.ScalarValue(), 0)
-		require.Equal(t, -1, w.model.Selected())
+		require.Equal(t, -1, model{w}.Selected())
 		w.SetItems([]string{"A"})
 		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})

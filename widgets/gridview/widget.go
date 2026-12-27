@@ -22,9 +22,8 @@ type Gridview struct {
 	Tiles      []GridItem
 	OnChange   func(index int)
 	OnActivate func(index int)
-	labels     []*text.Text
 	rasm.Base
-	children rasm.Container
+	labels rasm.ChildList
 	rasm.ChangeHook
 	Hot, Scroll int
 	Items       []string // Read-only while mounted; replace tiles with SetItems.
@@ -48,7 +47,7 @@ func (w *Gridview) Init() {
 		return
 	}
 
-	rasm.InitBase(w, w.children.Component())
+	rasm.InitBase(w, &w.labels)
 
 	w.Hot = -1
 	if w.Tile <= 0 {
@@ -391,7 +390,7 @@ func (w *Gridview) Arrange(rd *rasm.Renderer) {
 
 	count := (gridVisibleRows(w) + 1) * gridCols(w)
 
-	w.labels = text.Recycle(rd, &w.children, w.labels, min(len(w.Items), count))
+	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.
@@ -404,7 +403,7 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rd.Unit())
 
 	first, end := w.visibleTiles()
-	for i := first; i < min(end, first+len(w.labels)); i++ {
+	for i := first; i < min(end, first+w.labels.ChildCount()); i++ {
 		t := gridTile(w, i)
 		if t.Max.Y < w.Y || t.Min.Y > w.Y+w.H {
 			continue
@@ -448,7 +447,7 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 			col = rd.Theme.ListItem.TextSel
 		}
 
-		caption := w.labels[i-first]
+		caption := rasm.As[*text.Text](w.labels.Child(i - first))
 		caption.Plain(lr, w.Items[i], col, rasm.AlignCenter, rd.Pad())
 		rasm.DrawTree(caption, rd)
 	}

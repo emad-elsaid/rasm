@@ -94,27 +94,28 @@ func (w *Text) IsCaption() bool {
 }
 
 // Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, owner *rasm.Container, labels []*Text, count int) []*Text {
-	for len(labels) < count {
-		label := &Text{}
-		label.InitCaption(owner)
-
-		labels = append(labels, label)
+func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
+	for i := labels.ChildCount() - 1; i >= max(0, count); i-- {
+		child := labels.ChildBase(i)
+		if labels.Remove(child) {
+			child.Free()
+		}
 	}
 
-	for len(labels) > count {
-		i := len(labels) - 1
-		labels[i].Free()
+	for i := range count {
+		label := rasm.As[*Text](labels.Child(i))
+		if label == nil {
+			label = &Text{}
+			label.Init()
+			label.Decorate()
 
-		labels[i] = nil
-		labels = labels[:i]
+			if !labels.Add(label) {
+				return
+			}
+		}
+
+		label.Fit(rd)
 	}
-
-	for _, caption := range labels {
-		caption.Fit(rd)
-	}
-
-	return labels
 }
 
 // FontWidth measures a caption using an explicit face and size.
