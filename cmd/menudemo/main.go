@@ -64,9 +64,9 @@ func main() {
 		log.Print(err)
 	}
 
-	W, H := win.GetSize()
+	W, H := win.Size()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
+		demoutil.Handle(win), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	popup, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
 	checkMenu(win, popup, tip, beforeTip)
@@ -159,7 +159,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Me
 }
 
 func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, beforeTip uint32) {
-	W, H := win.GetSize()
+	W, H := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
@@ -204,7 +204,7 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 }
 
 func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
-	W, H := win.GetSize()
+	W, H := win.Size()
 	theme := win.Renderer().ThemeSnapshot()
 
 	ctx.Popups.CloseAll()

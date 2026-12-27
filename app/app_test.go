@@ -655,11 +655,45 @@ func (w *testHostWindow) Free() {
 }
 
 type loopWindow struct {
-	rasm.HostWindow
+	rasm.NoHost
+	*rasm.HeadlessSurface
+	ctx           *rasm.Context
+	duration      time.Duration
 	runErr        error
 	open, running bool
 	frees, quits  int
 	onRun         func()
+}
+
+func (w *loopWindow) Renderer() *rasm.Renderer {
+	return w.ctx.RD
+}
+
+func (*loopWindow) RendererName() string {
+	return "software"
+}
+
+func (w *loopWindow) RenderNow() error {
+	width, height := w.Size()
+	r := gpu.NewRaster(width, height)
+
+	if _, err := w.ctx.Render(r, width, height, true); err != nil {
+		return err
+	}
+
+	return w.Present(nil, r)
+}
+
+func (*loopWindow) RequestFrame(bool) {}
+
+func (*loopWindow) SetCallbacks(rasm.WindowCallbacks) {}
+
+func (w *loopWindow) Pump() int {
+	if w.open {
+		return 1
+	}
+
+	return 0
 }
 
 func (w *loopWindow) Show() {
@@ -694,14 +728,22 @@ func (w *loopWindow) Run() error {
 	return w.runErr
 }
 
-func (w *loopWindow) RunFor(time.Duration) error {
+func (w *loopWindow) RunFor(d time.Duration) error {
+	w.duration = d
+
 	return w.Run()
 }
 
 func newFakeWindow(w *loopWindow) *app.Window {
 	owner := app.New()
 
-	owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) { return w, nil }
+	owner.WindowFactory = func(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+		w.ctx = ctx
+		w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
+		ctx.SetHost(w)
+
+		return w, nil
+	}
 
 	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
 }
@@ -751,7 +793,15 @@ func TestApp_RunFor(t *testing.T) {
 	t.Run("RunForWithoutCloseKeepsWindow", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeWindow(w)
-		require.NoError(t, a.App().RunFor(time.Millisecond))
+		require.NoError(t, a.App().RunFor(time.Second))
+		require.Positive(t, w.duration)
+		require.LessOrEqual(t, w.duration, time.Second)
+
+		_, controls := a.Host.(rasm.WindowControls)
+		require.False(t, controls)
+		require.NoError(t, a.Host.RenderNow())
+		require.Equal(t, 1, a.Host.Frames())
+		require.Equal(t, 100, a.Host.Raster().Width())
 		require.Zero(t, w.frees)
 		require.NotNil(t, a.Ctx)
 
