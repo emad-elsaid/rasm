@@ -503,6 +503,7 @@ func (v *Player) decode(seek bool) (err error) {
 	}
 
 	start := time.Now()
+	reads := 0
 
 	if seek && (v.next == nil || !v.loaded && v.seekT > 0) {
 		v.seekT = min(v.seekT, v.duration)
@@ -516,16 +517,22 @@ func (v *Player) decode(seek bool) (err error) {
 		if err != nil {
 			return err
 		}
+
+		reads++
 	}
 
 	if v.next == nil {
 		return io.ErrUnexpectedEOF
 	}
 
-	var current *govid.Frame
+	for ; ; reads++ {
+		if seek && reads > 0 && (reads >= 8 || time.Since(start) >= 4*time.Millisecond) {
+			v.seeking = true
 
-	for i := 1; ; i++ {
-		current = v.next
+			return nil
+		}
+
+		current := v.next
 
 		v.next, err = v.read()
 		if err != nil {
@@ -533,18 +540,9 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 
 		if !seek || v.next == nil || v.next.Timestamp-v.origin > v.seekT {
-			break
-		}
-
-		// Resume from the lookahead on the next draw, even with animations off.
-		if i >= 8 || time.Since(start) >= 4*time.Millisecond {
-			v.seeking = true
-
-			return nil
+			return v.setFrame(current)
 		}
 	}
-
-	return v.setFrame(current)
 }
 
 func (v *Player) setFrame(current *govid.Frame) error {

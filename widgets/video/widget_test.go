@@ -167,21 +167,27 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, ctx.HitAt(15, 105))
 
-		player.Seek(player.Duration() / 2)
-		require.True(t, ctx.NeedsRender())
+		drawSeek := func(target time.Duration) {
+			player.Seek(target)
 
-		_, drawErr = ctx.Render(r, 240, 120, false)
-		require.NoError(t, drawErr)
+			for i := 0; player.seeking && i < 16; i++ {
+				require.True(t, ctx.NeedsRender())
+
+				_, drawErr = ctx.Render(r, 240, 120, false)
+				require.NoError(t, drawErr)
+			}
+
+			require.False(t, player.seeking)
+		}
+
+		drawSeek(player.Duration() / 2)
 		require.NotEqual(t, first, pixel(r, 100, 30))
 
 		later, err := src.Seek(0, io.SeekCurrent)
 		require.NoError(t, err)
 		require.Greater(t, later, pos)
 
-		player.Seek(0)
-
-		_, drawErr = ctx.Render(r, 240, 120, false)
-		require.NoError(t, drawErr)
+		drawSeek(0)
 		require.Equal(t, first, pixel(r, 100, 30))
 
 		rewound, err := src.Seek(0, io.SeekCurrent)
@@ -503,7 +509,41 @@ func TestPlayer_Time(t *testing.T) {
 	require.Equal(t, Ended, v.State())
 }
 
+type slowReader struct {
+	*bytes.Reader
+	delay time.Duration
+}
+
+func (r *slowReader) Read(p []byte) (int, error) {
+	time.Sleep(r.delay)
+
+	return r.Reader.Read(p)
+}
+
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("yield after a slow keyframe read", func(t *testing.T) {
+		src := &slowReader{Reader: bytes.NewReader(videoclip.Bytes())}
+		v := OpenReader(src)
+		v.prepare()
+		require.NoError(t, v.Err())
+
+		first := v.image.Frame
+
+		src.delay = 5 * time.Millisecond
+
+		v.Seek(0)
+		require.True(t, v.prepare())
+		require.Same(t, first, v.image.Frame)
+		require.NotNil(t, v.next)
+		require.Equal(t, v.origin, v.next.Timestamp)
+
+		src.delay = 0
+
+		finishSeek(t, v)
+		require.NotSame(t, first, v.image.Frame)
+		require.Zero(t, v.Time())
+	})
+
 	t.Run("suspend playback deadlines until the target is ready", func(t *testing.T) {
 		v := OpenReader(bytes.NewReader(videoclip.Bytes()))
 		v.prepare()
@@ -537,7 +577,7 @@ func TestPlayer_Seek(t *testing.T) {
 		require.Zero(t, pos)
 		require.Equal(t, Loading, v.State())
 
-		v.prepare()
+		finishSeek(t, v)
 		require.NoError(t, v.Err())
 		require.Equal(t, Paused, v.State())
 		require.Equal(t, time.Second, v.Time())
