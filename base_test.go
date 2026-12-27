@@ -283,6 +283,27 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	t.Run("Destroy requests a later sibling frame after remount", func(t *testing.T) {
+		parent := &detachFixture{detach: func(*Base) {}}
+		InitBase(parent)
+
+		later := InitBase(new(wakeProbe))
+		first := InitBase(&freeFixture{free: func() { later.RequestFrame(time.Hour) }})
+		subtree := newTestStack(first, later)
+		parent.Add(subtree)
+
+		remaining := InitBase(new(wakeProbe))
+		ctx := NewContext(newTestStack(parent, remaining))
+
+		defer ctx.Free()
+
+		parent.detached = func(n *Base) { require.True(t, ctx.Root.Add(n)) }
+
+		remaining.RequestFrame(2 * time.Hour)
+		subtree.Free()
+		require.Equal(t, remaining.frame.wakeAt, ctx.nextFrameWake())
+	})
+
 	for _, name := range []string{"same context", "other context", "other header"} {
 		t.Run("Detached reattaches to "+name, func(t *testing.T) {
 			parent := &detachFixture{detach: func(*Base) {}}

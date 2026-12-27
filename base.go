@@ -843,8 +843,12 @@ func (n *Base) freeContents(hooks *a11y.Hooks) {
 		owner.refreshFrameWake()
 	}
 
+	// A finalizer can request a frame on a later sibling.
 	for _, c := range kids {
-		c.Parent = nil // Clear the parent first to skip detach hooks.
+		c.Parent = nil
+	}
+
+	for _, c := range kids {
 		if c.Retained {
 			c.detachA11yLinks(c)
 
