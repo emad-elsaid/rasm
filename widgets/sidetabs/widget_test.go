@@ -81,6 +81,30 @@ func TestSidetabs_Reorder(t *testing.T) {
 	require.Same(t, b, n.CurrentPage())
 }
 
+func TestSidetabs_Detached(t *testing.T) {
+	n := New([]SideTab{{Title: "A"}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	for range 2 {
+		removed := n.buttons[0]
+		n.Remove(n.Pages()[0])
+		s.Frame()
+		require.Empty(t, n.buttons)
+		require.Nil(t, removed.Parent)
+
+		require.True(t, n.Add(removed))
+		require.Len(t, n.Pages(), 1)
+		s.Frame()
+		require.Same(t, removed, n.CurrentPage())
+		require.Len(t, n.buttons, 1)
+		require.NotSame(t, removed, n.buttons[0])
+	}
+}
+
 func TestSidetabs_SetIcons(t *testing.T) {
 	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
 	s := coretest.New(n, 320, 160)
