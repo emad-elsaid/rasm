@@ -59,9 +59,7 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 		{text: "### Offline chat\nSend a message for a sample Go response, or try `/table` or `/long`."},
 	}
 
-	c.history = virtuallist.New(len(c.blocks), build, virtuallist.Opt{
-		FollowEnd: true, Estimate: 80,
-	})
+	c.history = rasm.Init(&virtuallist.VirtualList{Count: len(c.blocks), Build: build, FollowEnd: true, Estimate: 80})
 	c.prompt = rasm.Init(&autocomplete.Autocomplete{Rows: 2, OnSubmit: c.send, Suggestions: suggest})
 	c.prompt.SetGrow(true)
 	c.prompt.SetMaxHeight(160)

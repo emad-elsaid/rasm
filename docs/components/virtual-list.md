@@ -1,31 +1,35 @@
 # Virtual list
 
-`virtuallist.VirtualList` mounts visible rows and caches their
-measured heights. Return a fresh, detached widget each time `build` runs.
+`virtuallist.VirtualList` mounts visible rows and caches their measured heights.
+Return a fresh, detached widget each time `Build` runs.
 
 ## Example
 
 ::: example virtual-list
 :::
 
-`Height` and `Estimate` are the preferred viewport height and estimated row
-height in pixels. `FollowEnd` starts at the bottom and follows new rows until
-the user scrolls away. `ScrollToEnd()` returns to the last row.
+`Height` and `Estimate` set the preferred viewport height and estimated row
+height in pixels. By default, the viewport spans eight layout units and each
+row starts with an estimate of one unit. Set `Rows` to change the viewport
+height in units. A positive `Height` overrides `Rows`.
 
-Keep the model outside the list. The builder runs on the UI goroutine
-and receives a zero-based index.
+Keep the model outside the list. Supply `Build` before the list needs its
+first row. The builder runs on the UI goroutine and receives a zero-based
+model index. If you return an uninitialized widget literal, the list calls
+its `Init()` once before measuring it.
 
 ```go
-list := rasm.Init(&virtuallist.VirtualList{
-	Count: len(messages),
-	Build: func(i int) rasm.Widget {
-		return messageRow(messages[i])
-	},
-	Height:    480,
-	Estimate:  72,
-	FollowEnd: true,
-})
+list := &virtuallist.VirtualList{
+    Count: len(messages), Height: 480, Estimate: 72, FollowEnd: true,
+    Build: func(i int) rasm.Widget { return messageRow(messages[i]) },
+}
+list.Init()
 ```
+
+`FollowEnd` starts at the bottom and follows new rows until the user scrolls
+away. `ScrollToEnd()` resumes following new rows.
+
+## Update the model
 
 Update the model first, then notify the list on the UI goroutine:
 
@@ -37,10 +41,17 @@ Update the model first, then notify the list on the UI goroutine:
 | Jump to a message | `list.ScrollToItem(index)` |
 | Jump to the last message | `list.ScrollToEnd()` |
 
-The list mounts only visible rows. Scrolling away frees their widgets, so
-store persistent state in the model. `Refresh` rebuilds a visible row.
-Prepending rebuilds visible rows with their new indices. The first visible
-row and its pixel inset anchor the viewport.
+`Measure` sizes the viewport without building rows. `Arrange` mounts only
+visible rows. Use `ChildCount()` and `Child(i)` to inspect them. Only the
+list can add, remove, or reorder rows. `Count` gives the model length.
+`Child(0)` returns the first mounted row or `nil` for an empty viewport.
+
+Rows that stay visible during scrolling keep their focus and edits.
+Scrolling a row out of view frees its widget, so store persistent state in
+the model. `SetCount(0)` releases all rows immediately, even if you refill
+the list before layout. `Prepend` releases the old rows and rebuilds them
+at their new indices. The first visible row and its pixel inset anchor
+the viewport.
 
 Rows use their natural height at the assigned width, with a one-pixel minimum.
 A reserved scrollbar lane keeps wrapping stable. Layout measures visible
@@ -48,5 +59,6 @@ rows again when their content changes. The list caches offscreen heights
 until a refresh or a change to width, scale, or font. It uses `Estimate`
 for unknown heights, so the scrollbar range adjusts as you scroll.
 
-`Refresh` takes effect at layout. Until then, wheel input uses the displayed
-scrollbar range, so a streamed edit can't cancel a scroll away from the end.
+`Refresh` rebuilds a visible row at the next layout. Until then, wheel
+input uses the displayed scrollbar range, so a streamed edit can't cancel
+a scroll away from the end.

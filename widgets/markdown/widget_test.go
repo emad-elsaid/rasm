@@ -87,11 +87,15 @@ func TestMarkdown_SetSource(t *testing.T) {
 func TestMarkdown_Arrange(t *testing.T) {
 	t.Run("Virtual reflow", func(t *testing.T) {
 		built := 0
-		list := virtuallist.New(10000, func(int) rasm.Widget {
-			built++
+		list := rasm.Init(&virtuallist.VirtualList{
+			Count: 10000,
+			Build: func(int) rasm.Widget {
+				built++
 
-			return rasm.Init(&Markdown{Source: "ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم"})
-		}, virtuallist.Opt{Height: 180})
+				return rasm.Init(&Markdown{Source: "ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم"})
+			},
+			Height: 180,
+		})
 		session := coretest.New(list, 520, 180)
 
 		defer session.Close()

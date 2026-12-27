@@ -214,11 +214,15 @@ func TestBase_Redraw(t *testing.T) {
 	t.Run("mounted rows at unchanged bounds", func(t *testing.T) {
 		var built int
 
-		list := virtuallist.New(1_000_000, func(int) rasm.Widget {
-			built++
+		list := rasm.Init(&virtuallist.VirtualList{
+			Count: 1_000_000,
+			Build: func(int) rasm.Widget {
+				built++
 
-			return rasm.InitBase(&redrawProbe{}).Widget()
-		}, virtuallist.Opt{Height: 80})
+				return rasm.InitBase(&redrawProbe{}).Widget()
+			},
+			Height: 80,
+		})
 		s := coretest.New(list, 160, 80)
 
 		defer s.Close()

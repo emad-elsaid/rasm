@@ -1155,7 +1155,7 @@ func (d *demo) typedEvents() rasm.Widget {
 		},
 	})
 
-	raw := section("Typed events", "Opt.Events turns on raw delivery; the handler receives typed Rasm events.", events)
+	raw := section("Typed events", "Set Events to receive typed Rasm events in the handler.", events)
 
 	return raw
 }

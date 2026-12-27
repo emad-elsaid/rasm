@@ -1072,7 +1072,7 @@ func sampleViews() []rasm.Widget {
 				rasm.DrawTree(preview, rd)
 			},
 		}),
-		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
+		rasm.Init(&virtuallist.VirtualList{Count: 1000, Build: func(int) rasm.Widget { return content() }}),
 		rasm.Init(&waveform.Waveform{Samples: []float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}}),
 		rasm.Init(&waveformmonitor.WaveformMonitor{Input: coretest.SampleFrame()}),
 		rasm.Init(&xypad.XYPad{Label: "Position", XValue: 0.4, YValue: 0.6}),
