@@ -85,8 +85,17 @@ func (l *ChildList) AddAt(w Widget, index int) bool {
 		return false
 	}
 
-	if source != nil && (!source.detach(child, n.Ctx()) || !l.canAdd(child)) {
-		return false
+	if source != nil {
+		next := n.Ctx()
+		owners, ok := source.detach(child, next)
+
+		if len(owners) != 0 {
+			defer next.stopDepartedMotions(owners)
+		}
+
+		if !ok || !l.canAdd(child) {
+			return false
+		}
 	}
 
 	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
@@ -104,8 +113,13 @@ func (l *ChildList) AddAt(w Widget, index int) bool {
 // Remove detaches a member after running its owner's cleanup hooks.
 func (l *ChildList) Remove(w Widget) bool {
 	child := BaseOf(w)
+	if child == nil || child.Detaching() {
+		return false
+	}
 
-	return child != nil && !child.Detaching() && l.detach(child, nil)
+	_, ok := l.detach(child, nil)
+
+	return ok
 }
 
 // Move reorders a member without detaching it or interrupting an edit.
@@ -187,9 +201,10 @@ func (l *ChildList) position(child *Base) int {
 	return slices.Index(l.nodes, child)
 }
 
-func (l *ChildList) detach(child *Base, next *Context) bool {
+// A same-context transfer must reconcile its original owners even if Detached redirects the child.
+func (l *ChildList) detach(child *Base, next *Context) ([]*Base, bool) {
 	if l.position(child) < 0 {
-		return false
+		return nil, false
 	}
 
 	p := l.owner
@@ -204,7 +219,7 @@ func (l *ChildList) detach(child *Base, next *Context) bool {
 	}
 
 	if child.parent != p {
-		return false
+		return nil, false
 	}
 
 	ctx := child.Ctx()
@@ -218,24 +233,28 @@ func (l *ChildList) detach(child *Base, next *Context) bool {
 
 	i := slices.Index(l.nodes, child)
 	if child.parent != p || i < 0 {
-		return false
+		return nil, false
 	}
 
 	l.nodes = slices.Delete(l.nodes, i, i+1)
 	child.parent = nil
 	child.layoutHidden = false
 
-	if ctx != next || next == nil {
-		child.detachA11yLinks(child)
-	}
+	var owners []*Base
 
-	if ctx != nil && ctx != next {
-		ctx.stopTreeMotions(child)
+	if ctx != nil && ctx == next {
+		owners = ctx.motionOwners(child)
+	} else {
+		child.detachA11yLinks(child)
+
+		if ctx != nil {
+			ctx.stopTreeMotions(child)
+		}
 	}
 
 	if c, ok := p.widget.(DetachObserver); ok {
 		c.Detached(child)
 	}
 
-	return child.parent == nil && child.ctxRoot == nil
+	return owners, child.parent == nil && child.ctxRoot == nil
 }
