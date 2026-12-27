@@ -529,45 +529,22 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
-}
-
 func TestPanel_A11yDo(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, &column.Column{})
+	defer ctx.Free()
+
 	p := rasm.Init(&Panel{})
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	an := a11yByRole(t, nodes, a11y.RoleGroup)
+	an := coretest.A11yByRole(t, nodes, a11y.RoleGroup)
 	require.NotZero(t, an.Flags&a11y.Expandable)
 	require.NotZero(t, an.Flags&a11y.Expanded)
 
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: an.ID, Action: a11y.Collapse}))
 
 	nodes, _ = a11y.Tree(ctx, "")
-	an = a11yByRole(t, nodes, a11y.RoleGroup)
+	an = coretest.A11yByRole(t, nodes, a11y.RoleGroup)
 	require.True(t, p.Collapsed)
 	require.Zero(t, an.Flags&a11y.Expanded)
 

@@ -272,93 +272,51 @@ func TestTabs_Measure(t *testing.T) {
 	require.GreaterOrEqual(t, w, tabsW)
 }
 
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) (int, a11y.Node) {
-	t.Helper()
-
-	for i, n := range nodes {
-		if n.Role == role {
-			return i, n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return -1, a11y.Node{}
-}
-
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
 func TestTabH(t *testing.T) {
-	rd := rasm.NewRenderer()
-	ctx, root := a11yRig()
-	tabs := rasm.Init(&Tabs{})
+	tabs := &Tabs{Tabs: []Tab{
+		{Title: "One", Page: labelNode("Page1")},
+		{Title: "Two", Page: labelNode("Page2")},
+	}}
+	s := coretest.New(&column.Column{Padding: 10, Content: []rasm.Widget{tabs}}, 320, 120)
 
-	tabs.Items = []string{"One", "Two"}
-	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
+	defer s.Close()
 
-	page1, page2 := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+	a11y.Install(s.Ctx)
+	s.Frame()
+	require.Positive(t, tabs.X)
+	require.Positive(t, tabs.Y)
 
-	l1, l2 := labelNode("Page1"), labelNode("Page2")
-	page1.Add(l1)
-	page2.Add(l2)
-	page2.SetLayoutVisible(false)
-	tabs.Add(page1)
-	tabs.Add(page2)
-	root.Add(tabs)
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	rd := rasm.RendererOf(tabs)
 
-	nodes, _ := a11y.Tree(ctx, "")
-	tli, _ := a11yByRole(t, nodes, a11y.RoleTabList)
-
-	for i, name := range tabs.Items {
-		tx, tw := tabGeom(rd, tabs, i)
-		item := a11yByName(t, nodes, name)
+	for i, name := range tabs.Titles() {
+		item := coretest.A11yByName(t, nodes, name)
 		require.Equal(t, uint16(a11y.RoleTab), item.Role)
+		require.Equal(t, uint16(a11y.RoleTabList), nodes[item.Parent].Role)
 		require.NotZero(t, item.Flags&a11y.Selectable)
-		require.Equal(t, tli, int(item.Parent))
-		require.InDelta(t, float32(tx), item.X, 0)
-		require.InDelta(t, float32(tabs.Y), item.Y, 0)
-		require.InDelta(t, float32(tw), item.W, 0)
-		require.InDelta(t, float32(tabH(tabs)), item.H, 0)
+		require.Equal(t, i == 0, item.Flags&a11y.Selected != 0)
 
-		if i == tabs.Current {
-			require.NotZero(t, item.Flags&a11y.Selected)
-		} else {
-			require.Zero(t, item.Flags&a11y.Selected)
-		}
+		x, y := int(item.X), int(item.Y)
+		right, bottom := x+int(item.W), y+int(item.H)
+		require.Equal(t, i, tabsTabAt(rd, tabs, x, y))
+		require.Equal(t, i, tabsTabAt(rd, tabs, right-1, bottom-1))
+		require.Equal(t, -1, tabsTabAt(rd, tabs, x-1, y))
+		require.Equal(t, -1, tabsTabAt(rd, tabs, x, y-1))
+		require.Equal(t, -1, tabsTabAt(rd, tabs, right, y))
+		require.Equal(t, -1, tabsTabAt(rd, tabs, x, bottom))
 	}
 
-	a11yByName(t, nodes, "Page1")
+	coretest.A11yByName(t, nodes, "Page1")
+	require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Page2"))
 
-	for _, n := range nodes {
-		require.NotEqual(t, "Page2", n.Name)
-	}
-
-	two := a11yByName(t, nodes, "Two")
-	require.True(t, a11y.Action(ctx, &a11y.Request{ID: two.ID, Action: a11y.Click}))
+	two := coretest.A11yByName(t, nodes, "Two")
+	require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: two.ID, Action: a11y.Click}))
+	s.Frame()
 	require.Equal(t, 1, tabs.Current)
+
+	nodes, _ = a11y.Tree(s.Ctx, "")
+	coretest.A11yByName(t, nodes, "Page2")
+	require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Page1"))
 }
 
 // shared: tab scenarios use a fixed sequence of labels to compare overflow.

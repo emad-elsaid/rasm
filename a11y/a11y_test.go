@@ -42,15 +42,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
+func a11yRig(t *testing.T) (*rasm.Context, *column.Column) {
+	t.Helper()
 
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
+	return coretest.A11yRig(t, &column.Column{})
 }
 
 func a11yByID(t *testing.T, nodes []a11y.Node, id a11y.ID) a11y.Node {
@@ -67,22 +62,9 @@ func a11yByID(t *testing.T, nodes []a11y.Node, id a11y.ID) a11y.Node {
 	return a11y.Node{}
 }
 
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
 func TestWanted(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := a11yRig(t)
+	defer ctx.Free()
 
 	require.True(t, a11y.Supported())
 	require.False(t, a11y.Wanted(root))
@@ -148,7 +130,7 @@ func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
 
 func TestTree(t *testing.T) {
 	t.Run("Disable during initial request", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		root.On = func(e rasm.Event) {
@@ -164,7 +146,7 @@ func TestTree(t *testing.T) {
 
 	for _, mode := range []string{"shrink", "disable"} {
 		t.Run(mode, func(t *testing.T) {
-			ctx, root := a11yRig()
+			ctx, root := a11yRig(t)
 			defer ctx.Free()
 
 			ref := func() weak.Pointer[rasm.Base] {
@@ -198,7 +180,7 @@ func TestTree(t *testing.T) {
 	}
 
 	t.Run("Tooltips supply descriptions and fallback names", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		save := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Write changes")})
@@ -207,17 +189,17 @@ func TestTree(t *testing.T) {
 		ctx.Layout()
 
 		nodes, _ := a11y.Tree(ctx, "Window")
-		require.Equal(t, "Write changes", a11yByName(t, nodes, "Save").Description)
-		require.Empty(t, a11yByName(t, nodes, "Close").Description)
+		require.Equal(t, "Write changes", coretest.A11yByName(t, nodes, "Save").Description)
+		require.Empty(t, coretest.A11yByName(t, nodes, "Close").Description)
 
 		save.SetTooltip(nil)
 
 		nodes, _ = a11y.Tree(ctx, "Window")
-		require.Empty(t, a11yByName(t, nodes, "Save").Description)
+		require.Empty(t, coretest.A11yByName(t, nodes, "Save").Description)
 	})
 
 	t.Run("LargeRowIndices", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		rows := rasm.InitBase(&sparseRows{})
@@ -241,7 +223,7 @@ func TestTree(t *testing.T) {
 		nodes, _ = a11y.Tree(ctx, "")
 		require.Equal(t, 1, a11yCountID(nodes, ids[1]))
 
-		next, dst := a11yRig()
+		next, dst := a11yRig(t)
 		defer next.Free()
 
 		other := rasm.InitBase(&sparseRows{})
@@ -263,7 +245,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yControls", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		buttonWidget := rasm.Init(&button.Button{Caption: text.Text{Text: "Confirm"}})
 		buttonWidget.SetLabel("OK")
 
@@ -295,7 +279,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yNumeric", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		numw := rasm.Init(&number.Number{})
 		numw.SetLabel("Count")
 		numw.SetRange(0, 10)
@@ -340,7 +326,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yText", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		txt := rasm.Init(&textfield.TextField{})
 
 		txt.Placeholder = "Type here"
@@ -388,7 +376,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yFocusForgetsRemovedNode", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		buttonWidget := rasm.Init(&button.Button{}).BaseWidget()
 		root.Add(buttonWidget)
 
@@ -409,7 +399,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yTreeDeterministic", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		root.Add(rasm.Init(&text.Text{Text: "Repeat"}))
 
 		first, focus1 := a11y.Tree(ctx, "T")
@@ -424,7 +416,9 @@ func TestTree(t *testing.T) {
 	})
 
 	t.Run("A11yBoundsAndVisibility", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		// a node outside the window keeps its laid-out bounds: the tree does not clip them
 		out := rasm.Init(&text.Text{Text: "Out"}).BaseWidget()
 
@@ -441,13 +435,13 @@ func TestTree(t *testing.T) {
 		require.InDelta(t, float32(310), o.Y, 0)
 		require.InDelta(t, float32(50), o.W, 0)
 		require.InDelta(t, float32(30), o.H, 0)
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Hidden"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Hidden"))
 	})
 }
 
 func TestSetSubtree(t *testing.T) {
 	t.Run("Typed nil leaves a host entry without a widget", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		var widget *rasm.Base
@@ -457,11 +451,11 @@ func TestSetSubtree(t *testing.T) {
 		}))
 
 		nodes, _ := a11y.Tree(ctx, "")
-		require.Equal(t, uint64(3), a11yByName(t, nodes, "Host").ID.Key)
+		require.Equal(t, uint64(3), coretest.A11yByName(t, nodes, "Host").ID.Key)
 	})
 
 	t.Run("DuplicateWidgetWithDistinctKeys", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Once"}}).BaseWidget()
@@ -481,7 +475,7 @@ func TestSetSubtree(t *testing.T) {
 	})
 
 	t.Run("SameKeyDifferentHolders", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		for _, name := range []string{"First", "Second"} {
@@ -493,17 +487,17 @@ func TestSetSubtree(t *testing.T) {
 		}
 
 		nodes, _ := a11y.Tree(ctx, "")
-		first := a11yByName(t, nodes, "First").ID
+		first := coretest.A11yByName(t, nodes, "First").ID
 		require.Equal(t, 1, a11yCountID(nodes, first))
 
 		nodes, _ = a11y.Tree(ctx, "")
 
-		sameFirst := first == a11yByName(t, nodes, "First").ID
+		sameFirst := first == coretest.A11yByName(t, nodes, "First").ID
 		require.True(t, sameFirst)
 	})
 
 	t.Run("retained siblings separate when their parent is freed", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		holder := rasm.Init(&box.Box{}).BaseWidget()
@@ -525,10 +519,10 @@ func TestSetSubtree(t *testing.T) {
 	})
 
 	t.Run("MoveAcrossContexts", func(t *testing.T) {
-		old, root := a11yRig()
+		old, root := a11yRig(t)
 		defer old.Free()
 
-		next, dst := a11yRig()
+		next, dst := a11yRig(t)
 		defer next.Free()
 
 		clicks := 0
@@ -542,7 +536,7 @@ func TestSetSubtree(t *testing.T) {
 		}))
 
 		nodes, _ := a11y.Tree(old, "")
-		id := a11yByName(t, nodes, "Linked").ID
+		id := coretest.A11yByName(t, nodes, "Linked").ID
 		require.True(t, dst.Add(group))
 
 		req := &a11y.Request{ID: id, Action: a11y.Click}
@@ -550,23 +544,23 @@ func TestSetSubtree(t *testing.T) {
 		require.Zero(t, clicks)
 
 		nodes, _ = a11y.Tree(old, "")
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Linked"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Linked"))
 		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
 		require.Nil(t, widget.Accessibility.Holder)
 
 		nodes, _ = a11y.Tree(next, "")
 
-		sameID := id == a11yByName(t, nodes, "Real").ID
+		sameID := id == coretest.A11yByName(t, nodes, "Real").ID
 		require.True(t, sameID)
 		require.True(t, a11y.Action(next, req))
 		require.Equal(t, 1, clicks)
 	})
 
 	t.Run("MoveHolderKeepsInternalLinks", func(t *testing.T) {
-		old, root := a11yRig()
+		old, root := a11yRig(t)
 		defer old.Free()
 
-		next, dst := a11yRig()
+		next, dst := a11yRig(t)
 		defer next.Free()
 
 		inside := rasm.Init(&button.Button{Caption: text.Text{Text: "Inside"}}).BaseWidget()
@@ -584,9 +578,9 @@ func TestSetSubtree(t *testing.T) {
 		require.Same(t, holder, inside.Accessibility.Holder)
 
 		nodes, _ := a11y.Tree(next, "")
-		require.Equal(t, -1, a11yIndexOfName(nodes, "External"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "External"))
 
-		sameChild := inside.Accessibility.ID(-1) == a11yByName(t, nodes, "Internal").ID
+		sameChild := inside.Accessibility.ID(-1) == coretest.A11yByName(t, nodes, "Internal").ID
 		require.True(t, sameChild)
 	})
 
@@ -603,7 +597,9 @@ func TestSetSubtree(t *testing.T) {
 	})
 
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		holder := rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Own"})}}).BaseWidget()
 		root.Add(holder)
 
@@ -619,22 +615,22 @@ func TestSetSubtree(t *testing.T) {
 		require.Equal(t, holder, widget.Accessibility.Holder)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		host := a11yByName(t, nodes, "Host")
+		host := coretest.A11yByName(t, nodes, "Host")
 		require.Equal(t, uint16(a11y.RoleGroup), host.Role)
 		require.Equal(t, int32(0), host.Parent) // the holder's children replace it
 
-		press := a11yByName(t, nodes, "Press")
+		press := coretest.A11yByName(t, nodes, "Press")
 		require.Equal(t, uint64(8), press.ID.Key)
 		require.Equal(t, a11yIndex(nodes, host.ID), int(press.Parent))
 		require.Equal(t, "v", press.Value)
 
-		named := a11yByName(t, nodes, "Named")
+		named := coretest.A11yByName(t, nodes, "Named")
 		sameWidget := widget.Accessibility.ID(-1) == named.ID
 		require.True(t, sameWidget)
 		require.Equal(t, uint16(a11y.RoleButton), named.Role)
 		require.Equal(t, "Named", named.Name) // the host's name replaces the widget's
 
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Own")) // the subtree replaces the holder's children
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Own")) // the subtree replaces the holder's children
 		require.Equal(t, 1, a11yCountID(nodes, widget.Accessibility.ID(-1)))
 
 		checkHostAction(t, ctx, press.ID)
@@ -653,13 +649,15 @@ func TestSetSubtree(t *testing.T) {
 		require.Nil(t, holder.Accessibility.Nodes)
 
 		nodes, _ = a11y.Tree(ctx, "")
-		require.NotZero(t, a11yIndexOfName(nodes, "Own"))
-		require.NotZero(t, a11yIndexOfName(nodes, "Real"))
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Host"))
+		require.NotZero(t, coretest.A11yIndexOfName(nodes, "Own"))
+		require.NotZero(t, coretest.A11yIndexOfName(nodes, "Real"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Host"))
 	})
 
 	t.Run("A11ySubtreeValidation", func(t *testing.T) {
-		_, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		kid := rasm.Init(&button.Button{}).BaseWidget()
 		holder := rasm.Init(&box.Box{Content: []rasm.Widget{kid}}).BaseWidget()
 		root.Add(holder)
@@ -701,15 +699,15 @@ func TestSetSubtree(t *testing.T) {
 
 func TestA11yCtxFree(t *testing.T) {
 	t.Run("Cleanup cannot retain reader state", func(t *testing.T) {
-		ctx, _ := a11yRig()
+		ctx, _ := a11yRig(t)
 		ctx.OnFree(func() { a11y.SetTitle(ctx, "Cleanup") })
 		ctx.Free()
 		require.Zero(t, ctx.A11y)
 	})
 
 	t.Run("FreeReleasesOnlyItsOwnTree", func(t *testing.T) {
-		a, _ := a11yRig()
-		b, _ := a11yRig()
+		a, _ := a11yRig(t)
+		b, _ := a11yRig(t)
 
 		defer b.Free()
 
@@ -801,7 +799,7 @@ func (f *nestedFrame) Frame() {
 
 func TestPublish(t *testing.T) {
 	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
 		root.Add(&button.Button{Caption: text.Text{Text: "Save"}})
@@ -815,14 +813,14 @@ func TestPublish(t *testing.T) {
 			require.Equal(t, "nested", nested[0].Name)
 			a11y.SetWanted(ctx, false)
 			require.Equal(t, "outer", nodes[0].Name)
-			require.NotZero(t, a11yByName(t, nodes, "Save").ID)
+			require.NotZero(t, coretest.A11yByName(t, nodes, "Save").ID)
 		}
 		a11y.Publish(ctx, "outer")
 		require.True(t, called)
 	})
 
 	t.Run("FreeDuringTreeRequest", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
 
 		root.On = func(e rasm.Event) {
 			if e.EventKind() == rasm.BuiltinKind(rasm.EvA11yTree) {
@@ -986,16 +984,6 @@ func a11yIndex(nodes []a11y.Node, id a11y.ID) int {
 	return -1
 }
 
-func a11yIndexOfName(nodes []a11y.Node, name string) int {
-	for i := range nodes {
-		if nodes[i].Name == name {
-			return i
-		}
-	}
-
-	return -1
-}
-
 func a11yCountID(nodes []a11y.Node, id a11y.ID) int {
 	count := 0
 
@@ -1024,7 +1012,7 @@ func clickItem(t *testing.T, s *coretest.Session, name string) *a11y.Request {
 
 	nodes, _ := a11y.Tree(s.Ctx, "")
 
-	return &a11y.Request{ID: a11yByName(t, nodes, name).ID, Action: a11y.Click}
+	return &a11y.Request{ID: coretest.A11yByName(t, nodes, name).ID, Action: a11y.Click}
 }
 
 func TestAction(t *testing.T) {
@@ -1232,7 +1220,9 @@ func TestAction(t *testing.T) {
 		require.Same(t, child, tree.Selected(other))
 	})
 	t.Run("A11yNumericActions", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		num := rasm.Init(&number.Number{})
 
 		num.Value, num.Step = 1, 1
@@ -1253,7 +1243,9 @@ func TestAction(t *testing.T) {
 	})
 
 	t.Run("A11yTextActions", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		ta := rasm.Init(&textarea.Textarea{})
 		ta.SetTextValue("start")
 		root.Add(ta)
@@ -1280,7 +1272,9 @@ func TestAction(t *testing.T) {
 	})
 
 	t.Run("A11yActionRespectsDisabledAndOff", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
 		holder := rasm.Init(&box.Box{}).BaseWidget()
 		root.Add(holder)
 		require.True(t, a11y.SetSubtree(holder, []a11y.Node{
@@ -1289,8 +1283,8 @@ func TestAction(t *testing.T) {
 		}))
 
 		nodes, _ := a11y.Tree(ctx, "")
-		off := a11yByName(t, nodes, "Off")
-		on := a11yByName(t, nodes, "On")
+		off := coretest.A11yByName(t, nodes, "Off")
+		on := coretest.A11yByName(t, nodes, "On")
 
 		heard := 0
 

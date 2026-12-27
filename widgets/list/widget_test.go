@@ -144,7 +144,9 @@ func TestList_Init(t *testing.T) {
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, &column.Column{})
+		defer ctx.Free()
+
 		list := rasm.Init(&List{Items: []string{"R0", "R1", "R2", "R3"}, Value: 1})
 
 		list.X, list.Y, list.W = 0, 0, 100
@@ -153,16 +155,16 @@ func TestList_Init(t *testing.T) {
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		row1 := a11yByName(t, nodes, "R1")
-		row2 := a11yByName(t, nodes, "R2")
+		row1 := coretest.A11yByName(t, nodes, "R1")
+		row2 := coretest.A11yByName(t, nodes, "R2")
 		require.InDelta(t, float32(list.RowY(1)), row1.Y, 0)
 		require.InDelta(t, float32(list.RowY(2)), row2.Y, 0)
 		require.GreaterOrEqual(t, row1.Y, float32(list.Y))
 
 		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
 		require.InDelta(t, float32(list.W-list.BarWidth()), row1.W, 0)
-		require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
-		require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R0"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R3"))
 	})
 }
 
@@ -595,7 +597,8 @@ func TestViewItems(t *testing.T) {
 	})
 
 	t.Run("A11yListAndTreeItems", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, &column.Column{})
+		defer ctx.Free()
 
 		list := rasm.Init(&List{Items: []string{"Alpha", "Beta", "Gamma"}, Value: 1})
 
@@ -604,7 +607,7 @@ func TestViewItems(t *testing.T) {
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		require.Equal(t, uint16(a11y.RoleListBox), a11yByRole(t, nodes, uint16(a11y.RoleListBox)).Role)
+		coretest.A11yByRole(t, nodes, a11y.RoleListBox)
 
 		// only the rows in view, with their row geometry
 		var rows []a11y.Node
@@ -618,7 +621,7 @@ func TestViewItems(t *testing.T) {
 		require.Len(t, rows, 2)
 
 		for i, name := range []string{"Alpha", "Beta"} {
-			item := a11yByName(t, nodes, name)
+			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(a11y.RoleListBoxOption), item.Role)
 			require.InDelta(t, float32(list.X), item.X, 0)
 			require.InDelta(t, float32(list.RowY(i)), item.Y, 0)
@@ -631,9 +634,9 @@ func TestViewItems(t *testing.T) {
 			}
 		}
 
-		require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Gamma")) // out of view
 
-		alpha := a11yByName(t, nodes, "Alpha")
+		alpha := coretest.A11yByName(t, nodes, "Alpha")
 		require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Click}))
 		require.InDelta(t, 0.0, list.ScalarValue(), 0)
 	})
@@ -697,53 +700,4 @@ func TestModel_DrawRow(t *testing.T) {
 
 		require.Greater(t, bright, 5, "the list draws its item labels")
 	})
-}
-
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
-func a11yIndexOfName(nodes []a11y.Node, name string) int {
-	for i := range nodes {
-		if nodes[i].Name == name {
-			return i
-		}
-	}
-
-	return -1
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
 }
