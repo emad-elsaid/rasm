@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/parity"
 	"github.com/stretchr/testify/require"
 )
 
 func TestBackend_DrawMesh(t *testing.T) {
-	v := []gpu.MeshVertex{{Col: 0xffffffff}, {X: 8, Col: 0xffffffff}, {Y: 8, Col: 0xffffffff}}
-	idx := []uint32{0, 1, 2}
+	v, idx := parity.Triangle()
 
 	t.Run("DrawTimeGeneration", func(t *testing.T) {
 		b := headlessBackend(t, Config{MaxTextures: 1})
@@ -68,10 +68,10 @@ func TestBackend_ImageSlot(t *testing.T) {
 }
 
 func TestBackend_UploadError(t *testing.T) {
-	b := headlessBackend(t, Config{Width: parityW, Height: parityH})
+	b := headlessBackend(t, Config{Width: parity.Width, Height: parity.Height})
 	defer b.Close()
 
-	parityScene(b.Sink())
+	require.NoError(t, parity.Scene(b.Sink()))
 
 	getError := b.gl.getError
 
@@ -83,9 +83,9 @@ func TestBackend_UploadError(t *testing.T) {
 
 	require.ErrorContains(t, err, "0x0502")
 
-	px := make([]uint32, parityW*parityH)
+	px := make([]uint32, parity.Width*parity.Height)
 	require.ErrorIs(t, b.ReadFrame(px), err)
 
-	parityScene(b.Sink())
+	require.NoError(t, parity.Scene(b.Sink()))
 	require.NoError(t, b.ReadFrame(px))
 }
