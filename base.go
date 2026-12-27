@@ -557,6 +557,10 @@ func (n *Base) Free() {
 		return
 	}
 
+	if p := n.parent; p.Has(CapBorrowedBody) && returnBody(p, n) == nil {
+		return
+	}
+
 	var hooks *a11y.Hooks
 
 	ctx := n.Ctx()

@@ -24,7 +24,12 @@ func (p *dismissPopup) Destroy() {
 
 type editBody struct {
 	rasm.Base
-	onClear func()
+	onClear   func()
+	destroyed int
+}
+
+func (b *editBody) Destroy() {
+	b.destroyed++
 }
 
 func (b *editBody) ClearEdit() {
@@ -170,6 +175,41 @@ func TestNew(t *testing.T) {
 		require.Zero(t, popup.ChildCount())
 		require.Same(t, child, source.Child(0))
 		require.Same(t, source, child.ParentWidget())
+	})
+
+	t.Run("free during focus cleanup cannot finalize a returning body", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child)
+
+		label := text.New("Keep", text.Opt{})
+		child.Add(label)
+
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		defer source.Free()
+
+		stack.Open(New(&source.Base, &child.Base), source, nil)
+		require.True(t, s.Ctx.TakeFocus(child))
+
+		child.onClear = child.Free
+
+		stack.CloseAll()
+		require.Nil(t, child.onClear)
+		require.Same(t, child, source.Child(0))
+		require.Same(t, source, child.ParentWidget())
+		require.Zero(t, child.destroyed)
+		require.Same(t, label, child.Child(0))
+
+		stack.Open(New(&source.Base, &child.Base), source, nil)
+		require.True(t, s.Ctx.TakeFocus(child))
+
+		child.onClear = child.Free
+		child.Free()
+		require.Zero(t, stack.Len())
+		require.Zero(t, source.ChildCount())
+		require.Equal(t, 1, child.destroyed)
+		require.Nil(t, label.Parent())
 	})
 
 	t.Run("same slot restores owner bounds", func(t *testing.T) {
