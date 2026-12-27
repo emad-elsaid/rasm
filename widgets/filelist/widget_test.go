@@ -1081,13 +1081,14 @@ func TestFBPlaces_Add(t *testing.T) {
 
 	t.Run("recent", func(t *testing.T) {
 		g := &filelist.FBPlaces{}
-		g.AddRecent(alpha)
+		g.AddRecent(filelist.PathSlashEnsure(alpha))
 		g.AddRecent(beta)
-		require.Equal(t, []string{beta, alpha}, []string{
-			g.At(filelist.FBCatRecent, 0).Path, g.At(filelist.FBCatRecent, 1).Path,
-		})
+		require.Equal(t, filelist.PathSlashEnsure(alpha), g.At(filelist.FBCatRecent, 1).Path)
+
 		g.AddRecent(alpha) // moves to the front
-		require.Equal(t, alpha, g.At(filelist.FBCatRecent, 0).Path)
+		require.Equal(t, 2, g.Len(filelist.FBCatRecent))
+		require.Equal(t, filelist.PathSlashEnsure(alpha), g.At(filelist.FBCatRecent, 0).Path)
+		require.Equal(t, filelist.PathSlashEnsure(beta), g.At(filelist.FBCatRecent, 1).Path)
 	})
 
 	t.Run("write and read", func(t *testing.T) {

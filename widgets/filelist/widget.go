@@ -1750,6 +1750,8 @@ func (f *Browser) SaveBookmarks() {
 
 // AddRecent moves the directory to the front and trims the list to its limit.
 func (f *FBPlaces) AddRecent(dir string) {
+	dir = PathSlashEnsure(dir)
+
 	if old := f.fbPlaceFind(FBCatRecent, dir); old >= 0 {
 		f.Remove(FBCatRecent, old)
 	}
