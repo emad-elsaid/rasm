@@ -182,6 +182,7 @@ func (s *contextAnimation) clear() {
 
 type contextDamage struct {
 	arrangeEpoch *LayoutEpoch
+	clips        map[*Base]image.Rectangle // explicit clips at the last layout
 	Dirty        []image.Rectangle
 	imageMu      sync.Mutex
 	pending      []image.Rectangle
@@ -386,10 +387,10 @@ func (ctx *Context) Free() {
 		header.ctxRoot = nil
 	}
 
-	ctx.Root = nil
+	ctx.Root, ctx.viewport.header = nil, nil
 	ctx.IME.last = imeCtxState{}
 	ctx.Clipboard.text = nil
-	ctx.viewport.header = nil
+	ctx.clips = nil
 	ctx.Popups.items = nil
 	ctx.clear()
 	ctx.local.Close()
@@ -1370,6 +1371,8 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(track, 0)
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
+
+	clear(ctx.clips)
 
 	window := Pixels(0, 0, w, h)
 
@@ -3324,7 +3327,14 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 		now = NodeRect(n)
 	}
 
-	clip = n.Geom.clip(clip)
+	if g := n.Geom; g != nil && g.HasClip {
+		if ctx.clips == nil {
+			ctx.clips = make(map[*Base]image.Rectangle)
+		}
+
+		ctx.clips[n] = g.Clip
+		clip = clip.Intersect(g.Clip)
+	}
 
 	if now != n.shown {
 		m := damageMargin(n, inPopup)
@@ -3339,15 +3349,15 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 
 	reach := damageMargin(n, popup)
 
-	drawer, drawsTree := n.Widget.(TreeDrawer)
-	if view, ok := drawer.(clippedViewport); ok {
+	view, viewport := n.Widget.(clippedViewport)
+	if viewport {
 		clip = clip.Intersect(now)
 		ctx.DirtyRect(view.ViewportDamage().Intersect(clip))
 	}
 
 	for _, k := range n.Kids {
 		r := ctx.damageMoved(k, shown, inPopup, clip)
-		if shown && k.Visible() && !drawsTree {
+		if shown && k.Visible() && !viewport {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
 		}
@@ -4212,7 +4222,12 @@ func nodeInPopup(n *Base) bool {
 func invalidateReach(w Widget) {
 	n := BaseOf(w)
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.DirtyRect(ctx.drawingReach(n))
+		r := ctx.drawingReach(n)
+		if old, ok := ctx.clips[n]; ok {
+			r = r.Intersect(old).Union(n.Geom.clip(r))
+		}
+
+		ctx.DirtyRect(r)
 	}
 }
 

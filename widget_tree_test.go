@@ -4,6 +4,7 @@ package rasm_test
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -12,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -190,31 +192,46 @@ func TestBase_Redraw(t *testing.T) {
 		sidebar.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: clip})
 
 		next := text.New("Unrelated", text.Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+		draw()
 
-		defer ctx.Free()
+		require.Equal(t, 90, next.Y)
 
-		r := gpu.NewRaster(200, 200)
-		_, err := ctx.Render(r, 200, 200, true)
-		require.NoError(t, err)
+		check := func() {
+			t.Helper()
 
-		var damage image.Rectangle
+			var (
+				damage   image.Rectangle
+				drewNext bool
+			)
 
-		ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+			ctx.Trace = &rasm.Trace{
+				Region: func(region image.Rectangle) { damage = damage.Union(region) },
+				Draw:   func(n *rasm.Base, _ image.Rectangle) { drewNext = drewNext || n == &next.Base },
+			}
+
+			partial := slices.Clone(draw())
+
+			require.False(t, damage.Empty())
+			require.True(t, damage.In(clip), "damage: %v", damage)
+			require.False(t, drewNext)
+
+			ctx.Trace = nil
+			ctx.Redraw()
+			require.True(t, slices.Equal(partial, draw()))
+		}
+
 		title.Text = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11"
 		title.Redraw()
+		check()
 
-		_, err = ctx.Render(r, 200, 200, false)
-		require.NoError(t, err)
-		require.Equal(t, 90, next.Y)
-		require.False(t, damage.Empty())
-		require.True(t, damage.In(clip), "damage: %v", damage)
+		sidebar.Padding = 4
+		sidebar.Redraw()
+		check()
 
-		partial := slices.Clone(r.Pixels())
-
-		_, err = ctx.Render(r, 200, 200, true)
-		require.NoError(t, err)
-		require.True(t, slices.Equal(partial, r.Pixels()))
+		sidebar.Geom.Clip.Max.Y = 25
+		sidebar.Redraw()
+		check()
 	})
 
 	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
@@ -274,6 +291,67 @@ func TestBase_Redraw(t *testing.T) {
 		require.Greater(t, first.measures, measures)
 		require.Greater(t, first.arrangements, arrangements)
 	})
+}
+
+func TestBase_SetGeometry(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		nested bool
+		child  bool
+	}{
+		{"clip overflowing disclosure", false, false},
+		{"clip column around overflowing disclosure", true, false},
+		{"clip overflowing disclosure and redraw text", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := text.New(strings.Repeat("Line\n", 9)+"Line", text.Opt{})
+			details := disclosure.New("Details", disclosure.Opt{}, title)
+			details.SetGeometry(rasm.Geom{Reqh: 60})
+
+			owner := &details.Base
+			if tc.nested {
+				owner = column.New(column.Opt{}, details).BaseWidget()
+			}
+
+			ctx, draw := redrawFrames(t, column.New(column.Opt{}, owner))
+			draw()
+			require.Equal(t, 60, owner.H)
+			require.Greater(t, title.Y+title.H, owner.H)
+
+			owner.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: rasm.NodeRect(owner)})
+
+			title.Text = "End"
+			if tc.child {
+				title.Redraw()
+			} else {
+				details.Redraw()
+			}
+
+			partial := slices.Clone(draw())
+
+			ctx.Redraw()
+			require.True(t, slices.Equal(partial, draw()))
+		})
+	}
+}
+
+func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint32) {
+	t.Helper()
+
+	ctx := rasm.NewContext(root)
+	t.Cleanup(ctx.Free)
+	ctx.SetAnimations(false)
+
+	r := gpu.NewRaster(200, 200)
+
+	return ctx, func() []uint32 {
+		t.Helper()
+
+		_, err := ctx.Render(r, 200, 200, false)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
 }
 
 func TestContext_Redraw(t *testing.T) {
