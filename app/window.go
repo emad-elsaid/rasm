@@ -19,7 +19,7 @@ type Window struct {
 	Ctx   *rasm.Context
 	Host  rasm.HostWindow
 
-	Raster *gpu.Raster // RenderRaster's kept frame buffer
+	Raster *gpu.Raster // Reused headless frame, nil after final close.
 	closed bool
 }
 
@@ -340,6 +340,7 @@ func (a *Window) finalizeClose() {
 	ctx := a.Ctx
 
 	a.Ctx = nil
+	a.Raster = nil
 	ctx.OnHostClosed = nil
 
 	if a.Host != nil {

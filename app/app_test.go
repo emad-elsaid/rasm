@@ -792,11 +792,19 @@ func TestWindow_Close(t *testing.T) {
 		win, err := a.Open()
 		require.NoError(t, err)
 
+		frame := a.Raster
+
+		frame.Pixels()[0] = 0xff123456
 		w.onRun = a.Close
 
 		require.NoError(t, win.Run())
+		require.Same(t, frame, a.Raster)
+
 		a.Close()
 		a.Close()
+		require.Nil(t, a.Raster)
+		require.Len(t, frame.Pixels(), 100*100)
+		require.Equal(t, uint32(0xff123456), frame.Pixels()[0])
 		require.Equal(t, 1, w.quits)
 		require.Equal(t, 1, w.frees)
 		require.Equal(t, 1, released)
