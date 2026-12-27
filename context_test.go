@@ -261,6 +261,49 @@ func TestContext_HitAt(t *testing.T) {
 	require.Equal(t, b, ctx.HitAt(20, 15))
 }
 
+type forwardingProbe struct {
+	Base
+	forward func() *Base
+}
+
+func (n *forwardingProbe) ForwardEvent(EventKind) *Base {
+	return n.forward()
+}
+
+func TestContext_Deliver(t *testing.T) {
+	for _, closer := range []string{"forwarder", "target"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			target := InitBase(&Base{})
+			probe := &forwardingProbe{}
+			source := InitBase(probe)
+			root := newTestStack(source, target)
+			ctx := NewContext(root)
+			t.Cleanup(ctx.Free)
+
+			remount := func() {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+
+			probe.forward = func() *Base {
+				if closer == "forwarder" {
+					remount()
+				}
+
+				return target
+			}
+			target.On = func(Event) {
+				require.Same(t, ctx, target.Ctx())
+				remount()
+			}
+			source.On = func(Event) { t.Fatal("stale event reached source") }
+
+			ctx.Deliver(source, ClickEvent{N: source})
+			require.NotSame(t, ctx, source.Ctx())
+		})
+	}
+}
+
 func TestContext_Emit(t *testing.T) {
 	t.Run("NodeOnReceivesTypedChange", func(t *testing.T) {
 		ctx, n := eventRig()

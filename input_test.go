@@ -543,6 +543,108 @@ func TestContext_CancelPress(t *testing.T) {
 	require.Zero(t, w.clicks)
 }
 
+type dropProbe struct {
+	Base
+	drop func()
+}
+
+func (n *dropProbe) DropFiles([]string) bool {
+	n.drop()
+
+	return false
+}
+
+func TestContext_DropFiles(t *testing.T) {
+	parent := InitBase(&dropProbe{drop: func() { t.Fatal("stale drop reached parent") }})
+	ctx := NewContext(parent)
+	t.Cleanup(ctx.Free)
+
+	child := InitBase(&dropProbe{drop: func() {
+		ctx.Free()
+		t.Cleanup(NewContext(parent).Free)
+	}})
+
+	parent.Add(child)
+	ctx.Configure(100, 100)
+
+	child.Meta.Flags = ClsInteractive
+	child.W, child.H = 40, 40
+
+	require.False(t, ctx.DropFiles(20, 20, []string{"file"}))
+	require.NotSame(t, ctx, child.Ctx())
+}
+
+type gestureProbe struct {
+	Base
+	handle func()
+}
+
+func (n *gestureProbe) Gesture(*input.Event, int, float32) int {
+	n.handle()
+
+	return 0
+}
+
+func TestContext_InGesture(t *testing.T) {
+	t.Run("remount on hover dismissal", func(t *testing.T) {
+		ctx, n := pointerRig(t)
+		root := ctx.Root
+		layer := &hoverFixture{}
+		InitBase(layer)
+
+		layer.Parent = &n.Base
+		layer.free = func() {
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}
+		ctx.hoverLayer = layer
+
+		ctx.Magnify(20, 20, 0.5, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Zero(t, n.magnify)
+	})
+
+	for _, closer := range []string{"raw", "handler", "pinch"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			ctx, parent := pointerRig(t)
+			root := ctx.Root
+			remount := func() {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+			probe := &gestureProbe{handle: remount}
+			child := InitBase(probe)
+
+			child.Meta.Flags = ClsInteractive
+			child.W, child.H = 90, 90
+			parent.Add(child)
+
+			if closer == "raw" {
+				child.SetEvents(true)
+				On(child, Handlers{Gesture: func(Widget, int, float64) { remount() }})
+
+				probe.handle = func() { t.Fatal("raw callback closed before gesture handler") }
+			}
+
+			switch closer {
+			case "raw":
+				ctx.Magnify(20, 20, 0.5, 0)
+			case "handler":
+				ctx.Rotate(20, 20, 30, 0)
+			case "pinch":
+				ctx.Touch(1, input.TouchDown, 30, 40, time.Second, 0)
+				ctx.Touch(2, input.TouchDown, 60, 40, time.Second, 0)
+				ctx.Touch(1, input.TouchMove, 20, 40, 1010*time.Millisecond, 0)
+				ctx.Touch(2, input.TouchMove, 70, 40, 1020*time.Millisecond, 0)
+			}
+
+			require.NotSame(t, ctx, child.Ctx())
+			require.Zero(t, parent.magnify)
+			require.Zero(t, parent.rotate)
+		})
+	}
+}
+
 func TestContext_Wheel(t *testing.T) {
 	for _, closer := range []string{"raw", "step", "precise"} {
 		t.Run("close from "+closer, func(t *testing.T) {

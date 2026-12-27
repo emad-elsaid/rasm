@@ -511,12 +511,12 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	if c, ok := n.Widget.(EventForwarder); ok {
-		if target := c.ForwardEvent(kind); target != nil && target.On != nil {
+		if target := c.ForwardEvent(kind); !ctx.closed && target != nil && target.On != nil {
 			target.On(e)
 		}
 	}
 
-	if n.On != nil {
+	if !ctx.closed && n.On != nil {
 		n.On(e)
 	}
 
@@ -718,7 +718,7 @@ func (ctx *Context) DropFiles(x, y int, paths []string) bool {
 	}
 
 	for n := range ctx.HitAt(x, y).Lineage() {
-		if !n.Enabled() {
+		if ctx.closed || !n.Enabled() {
 			return false
 		}
 
@@ -2251,6 +2251,10 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 
 	ctx.DismissHover()
 
+	if ctx.closed {
+		return 1
+	}
+
 	r := 0
 
 	for n := range target.Lineage() {
@@ -2262,14 +2266,16 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
 			Emit(n, EvGesture, ref, float64(amount), 0)
 
+			if ctx.closed {
+				return 1
+			}
+
 			r = 1
 		}
 
 		e := ctx.makeEvent(n, x, y, mods)
-		if c, ok := n.Widget.(GestureHandler); ok {
-			if c.Gesture(&e, kind, amount) != 0 {
-				return 1
-			}
+		if c, ok := n.Widget.(GestureHandler); ok && (c.Gesture(&e, kind, amount) != 0 || ctx.closed) {
+			return 1
 		}
 	}
 
