@@ -201,22 +201,18 @@ func (w *Hotkey) Key(e *input.Event) int {
 		return 0
 	}
 
-	ctx := w.Ctx()
-	if input.KeysymIs(e.Keysym, "Escape") {
-		if ctx != nil {
-			ctx.Focus = nil
-		}
+	if isModifier(e.Keysym) {
+		return 1
+	}
 
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	} else {
 		w.FinishEdit(false)
-	} else if !isModifier(e.Keysym) {
-		buf := keyLabel(e)
+	}
 
-		if ctx != nil {
-			ctx.Focus = nil
-		}
-
-		w.FinishEdit(false)
-		w.FromText(buf)
+	if !input.KeysymIs(e.Keysym, "Escape") {
+		w.FromText(keyLabel(e))
 	}
 
 	return 1

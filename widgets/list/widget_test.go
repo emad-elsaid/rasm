@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -310,6 +311,96 @@ func TestModel_Mark(t *testing.T) {
 }
 
 func TestList_SetItems(t *testing.T) {
+	t.Run("keeps focus after a completed rename", func(t *testing.T) {
+		var names []string
+
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{
+			OnRename: func(row int, name string) {
+				require.Equal(t, 1, row)
+
+				names = append(names, name)
+			},
+		})
+		s := coretest.New(w, 200, 100)
+
+		defer s.Close()
+
+		w.BeginRename(1)
+		s.Key("Renamed", "", 0)
+		s.Key("", "Return", 0)
+		require.False(t, Editing(w))
+		require.True(t, s.Ctx.TakeFocus(w))
+		w.SetItems([]string{"Other"})
+		require.Same(t, &w.Base, s.Ctx.Focus)
+		require.Equal(t, []string{"Renamed"}, names)
+	})
+
+	for _, tc := range []struct {
+		name  string
+		items []string
+		blur  bool
+		ime   bool
+	}{
+		{"same length", []string{"Other", "New"}, false, false},
+		{"shorter on blur", []string{"Other"}, true, false},
+		{"empty during composition", nil, false, true},
+		{"duplicate labels on blur", []string{"Alpha", "Alpha"}, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := New([]string{"Alpha", "Beta"}, 0, Opt{
+				OnRename: func(int, string) { t.Error("replacement reported a rename") },
+			})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			s.Ctx.Motion(100, 20, 0)
+			s.Key("", "F2", 0)
+			s.Key("Renamed", "", 0)
+			require.True(t, Editing(w))
+
+			if tc.ime {
+				s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+				s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "界"})
+				require.True(t, s.Ctx.IME.Composing())
+			}
+
+			w.SetItems(tc.items)
+			require.Nil(t, s.Ctx.Focus)
+			require.False(t, Editing(w))
+			require.False(t, s.Ctx.IME.Composing())
+
+			if tc.blur {
+				s.Ctx.FocusNode(nil)
+			} else {
+				s.Key("", "Return", 0)
+			}
+
+			require.Equal(t, tc.items, ViewItems(w))
+			require.Equal(t, -1, w.RenameRow)
+		})
+	}
+
+	t.Run("replacement during focus transfer", func(t *testing.T) {
+		w := New([]string{"Alpha", "Beta"}, 0, Opt{
+			OnRename: func(int, string) { t.Error("replacement reported a rename") },
+		})
+		items := []string{"Other", "New"}
+		field := textfield.New("", "", textfield.Opt{OnChange: func(string) { w.SetItems(items) }})
+		s := coretest.New(column.New(column.Opt{}, field, w), 240, 240)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+		w.BeginRename(0)
+		require.Nil(t, s.Ctx.Focus)
+		require.False(t, Editing(w))
+		s.Key("Renamed", "", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, items, ViewItems(w))
+	})
+
 	t.Run("silently clamps selection", func(t *testing.T) {
 		w := New([]string{"A", "B", "C"}, 2, Opt{
 			OnChange: func(int) { t.Error("SetItems notified a value change") },

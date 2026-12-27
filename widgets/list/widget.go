@@ -18,7 +18,7 @@ import (
 type List struct {
 	rasm.Base
 	rows.Editable
-	Items       []string
+	Items       []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo      bool
 	value       float64
 	Marks       []byte
@@ -67,10 +67,14 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
-// SetItems replaces the row labels and silently clamps the selected index.
+// SetItems cancels any rename, replaces the labels and silently clamps the selected index.
 func (w *List) SetItems(items []string) {
 	if w == nil {
 		return
+	}
+
+	if w.RenameRow >= 0 {
+		rows.CancelRename(&w.Editable)
 	}
 
 	w.Items = slices.Clone(items)

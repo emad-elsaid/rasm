@@ -21,6 +21,7 @@ type Editable struct {
 	SelMode   int
 	RenameRow int
 	actions   editableModel
+	canceled  bool
 }
 
 type editableModel interface {
@@ -134,6 +135,7 @@ func (w *Editable) BeginRename(row int) {
 	}
 
 	w.RenameRow = row
+	w.canceled = false
 
 	edit := textfield.BeginEdit(w.base, ops.RenameBegin(row), true)
 
@@ -143,6 +145,12 @@ func (w *Editable) BeginRename(row int) {
 
 			ops.RenameEnd()
 		}
+
+		return
+	}
+
+	if w.canceled {
+		CancelRename(w)
 
 		return
 	}
@@ -158,6 +166,17 @@ func (w *Editable) ActiveEdit() *text.Editor {
 // ClearEdit drops the rename buffer on completion or detachment.
 func (w *Editable) ClearEdit() {
 	w.Edit = nil
+	w.RenameRow = -1
+	w.canceled = true
+}
+
+// CancelRename discards the editor even during focus transfer.
+func CancelRename(w *Editable) {
+	if ctx := w.base.Ctx(); ctx != nil && ctx.Focus == w.base {
+		ctx.EndEdit(false)
+	}
+
+	w.ClearEdit()
 }
 
 // Ime exposes composition during a rename.

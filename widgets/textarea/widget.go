@@ -141,7 +141,7 @@ func (w *Textarea) TextValue() string {
 	return taSync(rasm.RendererOf(w), w).text
 }
 
-// SetTextValue replaces the buffer without notifying listeners.
+// SetTextValue silently replaces the buffer, rounding the retained byte offset down to a grapheme boundary.
 func (w *Textarea) SetTextValue(s string) {
 	w.Stale()
 	w.replaceText(s)
@@ -258,6 +258,9 @@ func (w *Textarea) HTMLMode() bool {
 }
 
 func taRefresh(rd *rasm.Renderer, n *Textarea) {
+	n.caret = n.editOffset(n.caret)
+	n.anchor = -1
+
 	if !taReflowEdit(rd, n) {
 		taReindex(rd, n)
 	}
@@ -278,11 +281,21 @@ func taChanged(rd *rasm.Renderer, n *Textarea) {
 	rasm.Emit(n, rasm.EvChange, nil, float64(t.caret), 0)
 }
 
+func (t *textareaData) editOffset(off int) int {
+	if off <= 0 || off >= t.len {
+		return scalar.Clamp(off, 0, t.len)
+	}
+
+	// Step back from the next byte so an existing boundary stays put.
+	start, _ := text.StrCursorStepPrevUTF8(t.text, off+1)
+
+	return start
+}
+
 // taInsertRaw keeps spans attached to their text.
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 
-	off = scalar.Clamp(off, 0, t.len)
 	t.prefix = min(t.prefix, off)
 	t.suffix = min(t.suffix, t.len-off)
 
@@ -303,8 +316,6 @@ func taInsertRaw(t *textareaData, off int, s string) {
 }
 
 func taDeleteRaw(t *textareaData, a, b int) {
-	a = scalar.Clamp(a, 0, t.len)
-	b = scalar.Clamp(b, a, t.len)
 	t.prefix = min(t.prefix, a)
 	t.suffix = min(t.suffix, t.len-b)
 
@@ -329,37 +340,33 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	}
 }
 
-// Insert inserts text at a byte offset.
+// Insert inserts text at a byte offset rounded down to a grapheme boundary.
 func Insert(n *Textarea, off int, s string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	off = scalar.Clamp(off, 0, t.len)
+	off = t.editOffset(off)
 	taInsertRaw(t, off, s)
 
 	if t.caret >= off {
 		t.caret += len(s)
 	}
 
-	t.anchor = -1
-
 	taRefresh(rd, n)
 }
 
-// Delete removes the text between two byte offsets.
+// Delete removes text between byte offsets rounded down to grapheme boundaries.
 func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	a = scalar.Clamp(a, 0, t.len)
-	b = scalar.Clamp(b, a, t.len) // a reversed range deletes nothing
+	a = t.editOffset(a)
+	b = max(a, t.editOffset(b))
 	taDeleteRaw(t, a, b)
 
 	if t.caret > a {
 		t.caret = max(a, t.caret-(b-a))
 	}
-
-	t.anchor = -1
 
 	taRefresh(rd, n)
 }
@@ -388,7 +395,7 @@ func Caret(n *Textarea) int {
 	return taSync(rasm.RendererOf(n), n).caret
 }
 
-// SetCaret moves the caret to a byte offset.
+// SetCaret moves the caret to a byte offset rounded down to a grapheme boundary.
 func SetCaret(n *Textarea, off int) {
 	t := taSync(rasm.RendererOf(n), n)
 
@@ -627,10 +634,7 @@ func (w *Textarea) Key(e *input.Event) int {
 
 	switch {
 	case input.KeysymIs(ks, "Escape"):
-		ctx.Focus = nil
-		t.anchor = -1
-
-		w.Invalidate()
+		ctx.EndEdit(false)
 
 		return 1
 	case ctrl && input.KeysymIs(ks, "a"):
@@ -663,7 +667,6 @@ func (w *Textarea) Key(e *input.Event) int {
 
 		taReplaceSelection(rd, w, ins)
 
-		t.anchor = -1
 		edited = true
 	}
 
@@ -744,7 +747,7 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	return text.Selection(t.anchor, t.caret)
 }
 
-// SetSelection selects text between two byte offsets.
+// SetSelection selects text between byte offsets rounded down to grapheme boundaries.
 func SetSelection(n *Textarea, a, b int) {
 	t := taSync(rasm.RendererOf(n), n)
 
@@ -797,9 +800,6 @@ func (w *Textarea) replaceText(s string) {
 	t.spans = nil
 	taInsertRaw(t, 0, s)
 
-	t.caret = min(t.caret, t.len)
-	t.anchor = -1
-
 	taRefresh(rd, w)
 }
 
@@ -813,7 +813,7 @@ func taMove(t *textareaData, to, line int, extend bool) {
 		t.anchor = -1
 	}
 
-	t.caret = scalar.Clamp(to, 0, t.len)
+	t.caret = t.editOffset(to)
 	t.upstream = line >= 0 && line+1 < t.nlines && t.lines[line+1] == t.caret
 }
 
@@ -829,7 +829,6 @@ func taDeleteSelection(rd *rasm.Renderer, n *Textarea) bool {
 	taDeleteRaw(t, a, b)
 
 	t.caret = a
-	t.anchor = -1
 
 	return true
 }
@@ -1095,7 +1094,7 @@ func taHorizontal(rd *rasm.Renderer, n *Textarea, right, ctrl, shift bool) {
 		return
 	}
 
-	next := start + layout.Move(t.caret-start, right)
+	next := t.editOffset(start + layout.Move(t.caret-start, right))
 	forward := right != (layout.Direction() == gpu.FontRTL)
 
 	switch {
@@ -1689,10 +1688,12 @@ func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) (offset, row int) {
 	t := taSync(rd, n)
 	line := scalar.Clamp((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
-	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3))), line
+	offset = taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
+
+	return t.editOffset(offset), line
 }
 
-// IndexAt maps window coordinates to a byte offset.
+// IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.
 func IndexAt(n *Textarea, x, y int) int {
 	offset, _ := taOffsetAt(rasm.RendererOf(n), n, x, y)
 
