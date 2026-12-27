@@ -26,14 +26,17 @@ type Codeview struct {
 	Scroll, ScrollX  int
 	Source, Language string
 	LineNumbers      bool
-	MaxLines         int
-	lines            [][]chroma.Token
-	widths           [][]float32
-	shaped           map[int]string
-	size             float32
-	mode             text.Mode
-	generation       *text.Generation
-	width, gutter    float32
+	MaxLines         int // Nonpositive values use twelve rows.
+
+	tokenSource   string
+	tokenLanguage string
+	lines         [][]chroma.Token
+	widths        [][]float32
+	shaped        map[int]string
+	size          float32
+	mode          text.Mode
+	generation    *text.Generation
+	width, gutter float32
 }
 
 // Init binds the codeview at its final address.
@@ -47,12 +50,8 @@ func (w *Codeview) Init() {
 	w.copyButton.OnClick = w.Copy
 	rasm.InitBase(w)
 
-	if w.MaxLines <= 0 {
-		w.MaxLines = 12
-	}
-
 	w.caption.Decorate()
-	w.SetSource(w.Source)
+	w.syncSource()
 }
 
 // ChildCount includes the copy button and the code caption.
@@ -98,55 +97,29 @@ func (w *Codeview) Copy() {
 	}
 }
 
-// SetSource highlights new source and returns to its first line.
+// SetSource resets both scroll offsets when the source changes.
 func (w *Codeview) SetSource(source string) {
-	if w.Source == source && w.lines != nil {
-		return
-	}
-
 	w.Source = source
-	w.Scroll, w.ScrollX = 0, 0
-	w.size = 0
-
-	normalized := strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\t", "    ")
-	tokens := highlight(w.Language, normalized)
-
-	if len(tokens) == 0 {
-		tokens = []chroma.Token{{Type: chroma.Text, Value: normalized}}
+	if source != w.tokenSource {
+		w.Scroll, w.ScrollX = 0, 0
 	}
 
-	w.lines = chroma.SplitTokensIntoLines(tokens)
-	w.shaped = nil
-
-	for i, line := range w.lines {
-		last := &line[len(line)-1]
-
-		last.Value = strings.TrimSuffix(last.Value, "\n")
-
-		if len(line) > 1 && needsContext(line) {
-			if w.shaped == nil {
-				w.shaped = make(map[int]string)
-			}
-
-			var b strings.Builder
-
-			for _, tok := range line {
-				b.WriteString(tok.Value)
-			}
-
-			w.shaped[i] = b.String()
-		}
+	if w.syncSource() {
+		w.Relayout()
+		w.Invalidate()
 	}
-
-	w.Relayout()
-	w.Invalidate()
 }
 
 // Measure reserves a toolbar and up to MaxLines rows.
 func (w *Codeview) Measure(rd *rasm.Renderer) (width, height float32) {
 	w.measureLines(rd)
 
-	rows := max(1, min(w.MaxLines, len(w.lines)))
+	limit := w.MaxLines
+	if limit <= 0 {
+		limit = 12
+	}
+
+	rows := max(1, min(limit, len(w.lines)))
 
 	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
 }
@@ -168,6 +141,8 @@ func (w *Codeview) Arrange(rd *rasm.Renderer) {
 // Wheel scrolls vertically, or horizontally with Shift, passing edge events to the parent.
 func (w *Codeview) Wheel(e *input.Event) int {
 	rd := rasm.RendererOf(w)
+	w.measureLines(rd)
+
 	delta := 3 * e.Delta * int(rd.LineHeight())
 
 	if e.WheelY != 0 {
@@ -301,7 +276,55 @@ func (w *Codeview) clamp(rd *rasm.Renderer) {
 	w.ScrollX = scalar.Clamp(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
 }
 
+func (w *Codeview) syncSource() bool {
+	if w.lines != nil && w.tokenSource == w.Source && w.tokenLanguage == w.Language {
+		return false
+	}
+
+	w.tokenSource, w.tokenLanguage = w.Source, w.Language
+	w.size = 0
+
+	normalized := strings.ReplaceAll(strings.ReplaceAll(w.Source, "\r\n", "\n"), "\t", "    ")
+	tokens := highlight(w.Language, normalized)
+
+	if len(tokens) == 0 {
+		tokens = []chroma.Token{{Type: chroma.Text, Value: normalized}}
+	}
+
+	w.lines = chroma.SplitTokensIntoLines(tokens)
+	w.shaped = nil
+
+	for i, line := range w.lines {
+		last := &line[len(line)-1]
+
+		last.Value = strings.TrimSuffix(last.Value, "\n")
+
+		if len(line) > 1 && needsContext(line) {
+			if w.shaped == nil {
+				w.shaped = make(map[int]string)
+			}
+
+			var b strings.Builder
+
+			for _, tok := range line {
+				b.WriteString(tok.Value)
+			}
+
+			w.shaped[i] = b.String()
+		}
+	}
+
+	return true
+}
+
 func (w *Codeview) measureLines(rd *rasm.Renderer) {
+	w.syncSource()
+
+	w.gutter = rd.LayoutPad()
+	if w.LineNumbers {
+		w.gutter += rd.LayoutPad() + monoWidth(rd, strconv.Itoa(len(w.lines)))
+	}
+
 	mode, gen := rd.TextMode(), rd.TextResources().TextGeneration()
 	if w.size == rd.FontSize() && w.mode == mode && w.generation == gen {
 		return
@@ -310,11 +333,6 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 	w.mode, w.generation = mode, gen
 	w.size = rd.FontSize()
 	w.width = 0
-	w.gutter = rd.LayoutPad()
-
-	if w.LineNumbers {
-		w.gutter += rd.LayoutPad() + monoWidth(rd, strconv.Itoa(len(w.lines)))
-	}
 
 	w.widths = make([][]float32, len(w.lines))
 	for i, line := range w.lines {
