@@ -482,6 +482,39 @@ func TestList_SetItems(t *testing.T) {
 		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})
 
+	t.Run("reuse rename index", func(t *testing.T) {
+		var rows []int
+
+		w := New([]string{"A", "B"}, 1, Opt{OnRename: func(row int, name string) {
+			require.Equal(t, "saved", name)
+
+			rows = append(rows, row)
+		}})
+		s := coretest.New(w, 120, 72)
+
+		defer s.Close()
+
+		for i, want := range [][]string{{"C"}, {"D", "E"}, {"F", "G", "H"}} {
+			w.BeginRename(0)
+			s.Key("discard", "", 0)
+			w.SetItems(want)
+			w.ClearSelection()
+			require.InDelta(t, -1, w.ScalarValue(), 0)
+			require.Equal(t, want, ViewItems(w))
+
+			w.BeginRename(i)
+			s.Key("saved", "", 0)
+			s.Key("", "Return", 0)
+
+			want[i] = "saved"
+			require.Equal(t, want, ViewItems(w))
+			require.Len(t, rows, i+1)
+			require.Equal(t, i, rows[i])
+		}
+
+		s.Frame()
+	})
+
 	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {
 		w := New(nil, 0, Opt{})
 		ctx := rasm.NewContext(column.New(column.Opt{}, w))

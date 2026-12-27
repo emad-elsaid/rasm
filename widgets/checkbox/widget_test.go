@@ -3,6 +3,7 @@
 package checkbox
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -75,6 +76,66 @@ func TestNew(t *testing.T) {
 		cb.Release(&input.Event{Inside: true})
 		require.InDelta(t, 1.0, cb.Value, 0)
 	})
+}
+
+func TestBoolean_Press(t *testing.T) {
+	for _, sequence := range []string{"click/undo/redo", "click/click/undo", "click/undo/click/redo", "undo/click/undo/undo"} {
+		t.Run(sequence, func(t *testing.T) {
+			var changes []bool
+
+			box := New("", false, Opt{OnChange: func(value bool) { changes = append(changes, value) }})
+			root := column.New(column.Opt{}, box)
+			old := coretest.New(root, 80, 40)
+
+			defer old.Close()
+
+			var depth, limit int
+
+			for op := range strings.SplitSeq(sequence, "/") {
+				before := depth
+
+				switch op {
+				case "click":
+					old.Click(box.X+2, box.Y+2, 0)
+
+					depth, limit = depth+1, depth+1
+				case "undo":
+					require.Equal(t, depth > 0, old.Ctx.History.Undo())
+
+					depth = max(0, depth-1)
+				case "redo":
+					require.Equal(t, depth < limit, old.Ctx.History.Redo())
+
+					depth = min(limit, depth+1)
+				}
+
+				require.Equal(t, depth%2 != 0, box.Value != 0)
+
+				if depth != before {
+					require.Equal(t, []bool{depth%2 != 0}, changes)
+				} else {
+					require.Empty(t, changes)
+				}
+
+				changes = nil
+			}
+
+			root.Remove(box)
+
+			next := coretest.New(box, 80, 40)
+			defer next.Close()
+
+			next.Click(2, 2, 0)
+			require.False(t, old.Ctx.History.Undo())
+			require.False(t, old.Ctx.History.Redo())
+			old.Click(2, 2, 0)
+			require.True(t, next.Ctx.History.Undo())
+			require.False(t, next.Ctx.History.Undo())
+			require.Equal(t, []bool{depth%2 == 0, depth%2 != 0}, changes)
+			require.Equal(t, depth%2 != 0, box.Value != 0)
+			next.Frame()
+		})
+	}
 }
 
 func TestBoolean_TrackPress(t *testing.T) {
