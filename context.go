@@ -2063,10 +2063,9 @@ func (ctx *Context) animStep() {
 	ctx.LayoutDirty = true
 }
 
-func (ctx *Context) stopTreeMotions(n *Base) {
-	player := ctx.Playback
-	if player == nil {
-		return
+func (ctx *Context) motionOwners(n *Base) []*Base {
+	if !ctx.Playback.HasOwnedMotions() {
+		return nil
 	}
 
 	// A cleanup can remove a row or rearrange the remaining subtree.
@@ -2082,8 +2081,22 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 	}
 	collect(n)
 
-	for _, target := range targets {
+	return targets
+}
+
+func (ctx *Context) stopTreeMotions(n *Base) {
+	player := ctx.Playback
+
+	for _, target := range ctx.motionOwners(n) {
 		player.CancelOwner(target)
+	}
+}
+
+func (ctx *Context) stopDepartedMotions(owners []*Base) {
+	for _, owner := range owners {
+		if owner.Ctx() != ctx {
+			ctx.Playback.CancelOwner(owner)
+		}
 	}
 }
 
