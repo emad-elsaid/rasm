@@ -151,6 +151,25 @@ func TestBase_RequestFrame(t *testing.T) {
 }
 
 func TestContext_ShowTouchOverlay(t *testing.T) {
+	t.Run("a literal layer mounts its fields once", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		layer := &fixedSidebar{}
+
+		owner.overlay = layer
+		ctx.Focus = &owner.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Same(t, ctx, layer.title.Ctx())
+		require.Equal(t, 1, layer.title.frames)
+
+		ctx.HideTouchOverlay()
+		require.Equal(t, 1, layer.title.destructions)
+		require.False(t, ctx.ShowTouchOverlay())
+		require.Equal(t, 1, layer.inits)
+	})
+
 	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
 		ctx, owner, _ := frameRig(t)
 		other, current := newFrameProbe(), newFrameProbe()
