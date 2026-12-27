@@ -3,7 +3,7 @@
 float boxCoverage(vec2 p, vec2 extent, float radius) {
     vec4 corners = u_box[1];
     vec2 row = p.y < 0.0 ? corners.xy : corners.wz;
-    float r = radius * (p.x < 0.0 ? row.x : row.y);
+    float r = mix(0.0, radius, p.x < 0.0 ? row.x : row.y);
     vec2 q = abs(p) - (extent - r);
     float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
     return clamp(0.5 - d, 0.0, 1.0);
@@ -11,8 +11,7 @@ float boxCoverage(vec2 p, vec2 extent, float radius) {
 
 vec4 layer(vec4 color, float coverage, vec4 below) {
     vec4 c = clamp(color, 0.0, 1.0);
-    float a = c.a * coverage;
-    return vec4(c.rgb * a, a) + below * (1.0 - a);
+    return mix(below, vec4(c.rgb, 1.0), c.a * coverage);
 }
 
 vec4 roundedBox(vec2 p, vec2 extent) {
