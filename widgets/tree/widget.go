@@ -1022,10 +1022,16 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
+	row, _ := m.SelectedRowAndCount()
+
+	return row
+}
+
+func (m model) SelectedRowAndCount() (row, count int) {
 	w := m.Tree
 	treeFlatten(w)
 
-	return slices.Index(w.data.rows, w.data.selected)
+	return slices.Index(w.data.rows, w.data.selected), len(w.data.rows)
 }
 
 func (m model) SelectRow(row int) {

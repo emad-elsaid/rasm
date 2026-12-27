@@ -921,6 +921,26 @@ func TestTree_Select(t *testing.T) {
 }
 
 func TestTree_Reveal(t *testing.T) {
+	t.Run("replacement fits viewport", func(t *testing.T) {
+		roots := []*Node{Item("a", NodeOpts{}), Item("b", NodeOpts{}), Item("c", NodeOpts{}), Item("d", NodeOpts{})}
+		tr := New(roots, Opt{Rows: 2})
+		s := coretest.New(tr, 200, 60)
+
+		defer s.Close()
+
+		s.Frame()
+
+		y := tr.RowY(0) + tr.RowHeight()/2
+		tr.Reveal(roots[3])
+		require.Equal(t, 2, tr.Scroll)
+
+		tr.SetRoots(roots[:2])
+		tr.Reveal(roots[1])
+		require.Same(t, roots[1], tr.Selected())
+		require.Zero(t, tr.Scroll)
+		require.Equal(t, 0, tr.RowAt(y))
+	})
+
 	t.Run("nil receiver", func(t *testing.T) {
 		require.NotPanics(t, func() { (*Tree)(nil).Reveal(nil) })
 	})
