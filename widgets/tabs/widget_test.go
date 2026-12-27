@@ -622,6 +622,29 @@ func TestTabs_A11yDo(t *testing.T) {
 }
 
 func TestStrip_SyncPages(t *testing.T) {
+	t.Run("replace all pages before layout", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
+			OnChange: func(int) { t.Fatal("replacement notified") },
+		})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.Pages()[0], n.Pages()[1]
+		n.Remove(a)
+		n.Remove(b)
+
+		x := labelNode("X")
+		n.Add(x)
+		n.Add(labelNode("Y"))
+		s.Frame()
+		require.Zero(t, n.Current)
+		require.Same(t, x, n.CurrentPage())
+		require.True(t, x.Visible())
+	})
+
 	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}}, Opt{
 		Current: 1, OnChange: func(int) { t.Fatal("removal notified") },
 	})
