@@ -6,8 +6,6 @@ package curvemapping
 import (
 	"slices"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -15,7 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // CurvePoint is one point of a curve channel.
@@ -25,13 +23,15 @@ type CurvePoint struct {
 
 // CurveMapping edits one channel at a time in a shared curve graph.
 type CurveMapping struct {
-	Initial []CurvePoint
-	rasm.Base
-	layout   flex.Layout
-	graph    *curve.Curve
-	selector *enum.Enum
+	Initial  []CurvePoint
 	Channels []string
 	OnChange func(string, []CurvePoint)
+	rasm.Base
+	layout   flex.Layout
+	tools    row.Row
+	selector enum.Enum
+	reset    button.Button
+	graph    curve.Curve
 }
 
 func fallbackCurvePoints() []CurvePoint {
@@ -47,60 +47,59 @@ func (w *CurveMapping) Init() {
 		return
 	}
 
-	points := w.Initial
-
-	w.Initial = nil
-
-	if points == nil {
-		points = fallbackCurvePoints()
-	}
-
-	channels := w.Channels
-	if len(channels) == 0 {
-		channels = []string{"C"}
-	}
-
-	if len(channels) > MaxCurveChannels {
-		channels = channels[:MaxCurveChannels]
-	}
-
-	graph := rasm.Init(&curve.Curve{})
-	if w.HeightUnits != 0 {
-		graph.SetHeight(w.HeightUnits)
-	}
-
-	graph.SetChannelCount(len(channels))
-
-	for ch := range channels {
-		writeCurveChannel(graph, ch, points)
-	}
-
-	w.graph, w.Channels = graph, slices.Clone(channels)
-
-	var first rasm.Widget
-
-	if len(channels) > 1 {
-		w.selector = rasm.Init(&enum.Enum{Items: channels, Initial: channels[0]})
-		first = w.selector
+	if len(w.Channels) == 0 {
+		w.Channels = []string{"C"}
 	} else {
-		first = rasm.Init(&separator.Separator{Factor: 1.0})
+		w.Channels = slices.Clone(w.Channels[:min(len(w.Channels), MaxCurveChannels)])
 	}
 
-	reset := rasm.Init(&button.Button{Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve")})
-	tools := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{first, reset}})
-	options := flex.Layout{Direction: flex.Column}
-
-	w.layout = options
-	w.layout.Bind(w, []rasm.Widget{tools, graph})
-
-	if selector := w.selector; selector != nil {
-		rasm.On(selector, rasm.Handlers{Change: func(rasm.Widget) {
-			graph.SetChannel(int(selector.Value))
-		}})
+	w.reset = button.Button{
+		Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve"),
+		OnClick: func() { CurveReset(w) },
 	}
 
-	rasm.On(reset, rasm.Handlers{Click: func() { CurveReset(w) }})
-	rasm.On(graph, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
+	if len(w.Channels) > 1 {
+		w.selector = enum.Enum{
+			Items:    w.Channels,
+			OnChange: func(string) { w.graph.SetChannel(int(w.selector.Value)) },
+		}
+		w.tools.Content = []rasm.Widget{&w.selector, &w.reset}
+	} else {
+		w.tools.Content = []rasm.Widget{&w.reset}
+	}
+
+	w.graph.HeightUnits = w.HeightUnits
+	w.layout.Direction = flex.Column
+	w.layout.Bind(w, nil)
+	w.tools.SetItem(&w.reset, flex.Item{AutoStart: true})
+	w.graph.SetChannelCount(len(w.Channels))
+
+	if w.Initial != nil {
+		for ch := range w.Channels {
+			writeCurveChannel(&w.graph, ch, w.Initial)
+		}
+
+		w.Initial = nil
+	}
+
+	rasm.On(&w.graph, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
+}
+
+// ChildCount includes the toolbar and the graph.
+func (*CurveMapping) ChildCount() int {
+	return 2
+}
+
+// Child returns the toolbar or the graph in display order.
+func (w *CurveMapping) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.tools
+	case 1:
+		return &w.graph
+	}
+
+	return nil
 }
 
 // Measure returns the preferred size of the controls.
@@ -156,30 +155,28 @@ func SetCurveChannel(n *CurveMapping, name string) {
 
 	n.graph.SetChannel(i)
 
-	if n.selector != nil {
+	if n.selector.Widget() != nil {
 		n.selector.SetValueInitial(float64(i))
 	}
 }
 
 // CurvePoints returns the current channel’s points in storage order.
 func CurvePoints(n *CurveMapping) []CurvePoint {
-	if n == nil || n.graph == nil {
+	if n == nil || n.Widget() == nil {
 		return nil
 	}
 
-	g := n.graph
-
-	return curvePointsAt(g, g.Channel())
+	return curvePointsAt(&n.graph, n.graph.Channel())
 }
 
 // CurvePointsFor returns channel's points, or nil for an unknown channel.
 func CurvePointsFor(n *CurveMapping, channel string) []CurvePoint {
-	if n == nil || n.graph == nil {
+	if n == nil || n.Widget() == nil {
 		return nil
 	}
 
 	if i := slices.Index(n.Channels, channel); i >= 0 {
-		return curvePointsAt(n.graph, i)
+		return curvePointsAt(&n.graph, i)
 	}
 
 	return nil
@@ -201,10 +198,6 @@ func curvePointsAt(g *curve.Curve, ch int) []CurvePoint {
 
 // writeCurveChannel writes one channel without notifying.
 func writeCurveChannel(g *curve.Curve, ch int, points []CurvePoint) {
-	if g == nil {
-		return
-	}
-
 	xy := make([][2]float32, len(points))
 	for i, p := range points {
 		xy[i] = [2]float32{float32(p.X), float32(p.Y)}
@@ -215,45 +208,42 @@ func writeCurveChannel(g *curve.Curve, ch int, points []CurvePoint) {
 
 // SetCurvePoints replaces the current channel's points and reports them.
 func SetCurvePoints(n *CurveMapping, points []CurvePoint) {
-	if n == nil || n.graph == nil {
+	if n == nil || n.Widget() == nil {
 		return
 	}
 
-	g := n.graph
-	writeCurveChannel(g, g.Channel(), points)
+	writeCurveChannel(&n.graph, n.graph.Channel(), points)
 	n.notify()
 }
 
 // SetCurvePointsFor replaces a named channel's points.
 func SetCurvePointsFor(n *CurveMapping, channel string, points []CurvePoint) {
-	if n == nil {
+	if n == nil || n.Widget() == nil {
 		return
 	}
 
 	if i := slices.Index(n.Channels, channel); i >= 0 {
-		writeCurveChannel(n.graph, i, points)
+		writeCurveChannel(&n.graph, i, points)
 	}
 }
 
 // CurveEvaluate samples the active channel at x.
 func CurveEvaluate(n *CurveMapping, x float64) float64 {
-	if n == nil || n.graph == nil {
+	if n == nil || n.Widget() == nil {
 		return 0
 	}
 
-	g := n.graph
-
-	return float64(curve.Evaluate(g, g.Channel(), float32(x)))
+	return float64(curve.Evaluate(&n.graph, n.graph.Channel(), float32(x)))
 }
 
 // CurveEvaluateChannel samples the named channel at x.
 func CurveEvaluateChannel(n *CurveMapping, channel string, x float64) float64 {
-	if n == nil || n.graph == nil {
+	if n == nil || n.Widget() == nil {
 		return 0
 	}
 
 	if i := slices.Index(n.Channels, channel); i >= 0 {
-		return float64(curve.Evaluate(n.graph, i, float32(x)))
+		return float64(curve.Evaluate(&n.graph, i, float32(x)))
 	}
 
 	return 0
@@ -267,18 +257,12 @@ func (w *CurveMapping) notify() {
 
 // CurveReset restores the active channel to the line from (0,0) to (1,1).
 func CurveReset(n *CurveMapping) {
-	if n == nil || n.graph == nil {
-		return
-	}
-
-	g := n.graph
-	writeCurveChannel(g, g.Channel(), fallbackCurvePoints())
-	n.notify()
+	SetCurvePoints(n, fallbackCurvePoints())
 }
 
 // CurveRemoveSelected removes the selected control point from the active channel.
 func CurveRemoveSelected(n *CurveMapping) {
-	if n != nil && n.graph != nil {
+	if n != nil && n.Widget() != nil {
 		n.graph.RemoveSelected()
 	}
 }

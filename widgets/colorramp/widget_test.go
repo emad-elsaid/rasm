@@ -59,7 +59,7 @@ func TestStops(t *testing.T) {
 	black := colors.Color{0, 0, 0, 1}
 	white := colors.Color{1, 1, 1, 1}
 	defaults := rasm.Init(&ColorRamp{})
-	requireStops(t, fallbackColorStops(), Stops(defaults))
+	requireStops(t, []ColorStop{{0, black}, {1, white}}, Stops(defaults))
 	require.InDelta(t, 0.5, Evaluate(defaults, 0.5)[0], 1e-6)
 
 	var got []ColorStop
@@ -110,6 +110,25 @@ func TestStops(t *testing.T) {
 }
 
 func TestAddStop(t *testing.T) {
+	t.Run("toolbar uses the current change handler", func(t *testing.T) {
+		w := &ColorRamp{}
+		s := coretest.New(w, 320, 140)
+
+		defer s.Close()
+
+		s.Frame()
+
+		var counts []int
+
+		w.OnChange = func(stops []ColorStop) { counts = append(counts, len(stops)) }
+		s.Click(w.add.X+5, w.add.Y+5, 0)
+		require.InDelta(t, 0.5, Active(w).Pos, 1e-6)
+		s.Click(w.remove.X+5, w.remove.Y+5, 0)
+		w.interpolation.SetValue(1)
+		require.Equal(t, "Ease", Interpolation(w))
+		require.Equal(t, []int{3, 2, 2}, counts)
+	})
+
 	t.Run("ColorRampAddStopAt", func(t *testing.T) {
 		n := rasm.Init(&ColorRamp{})
 		AddStop(n, 0.25)
@@ -164,8 +183,10 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 	require.Equal(t, "colorramp", editor.Type())
 	require.Equal(t, 3, editor.ChildCount())
 
-	band := editor.band
-	require.NotNil(t, band)
+	band := &editor.band
+	require.Same(t, &editor.tools, editor.Child(0))
+	require.Same(t, band, editor.Child(1))
+	require.Same(t, &editor.details, editor.Child(2))
 	require.Equal(t, "ramp", band.Type())
 	require.Equal(t, 3, band.Count())
 	require.Equal(t, 0, band.Active())
@@ -175,11 +196,11 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, SortedStops(editor))
 
 	// the active stop is mirrored into the Pos field and the swatch
-	pos := editor.position
-	sw := editor.swatch
+	pos := &editor.position
+	sw := &editor.swatch
 
-	require.NotNil(t, pos)
-	require.NotNil(t, sw)
+	require.Same(t, pos, editor.Child(2).Child(0))
+	require.Same(t, sw, editor.Child(2).Child(1))
 	require.InDelta(t, 0.8, pos.Value, 1e-6)
 	require.InDelta(t, 1, sw.Color[0], 1e-6)
 	require.InDelta(t, 0, sw.Color[1], 1e-6)
@@ -191,7 +212,7 @@ func TestActive(t *testing.T) {
 	var got []ColorStop
 
 	editor := rasm.Init(&ColorRamp{OnChange: func(stops []ColorStop) { got = stops }})
-	band, pos, sw := editor.band, editor.position, editor.swatch
+	band, pos, sw := &editor.band, &editor.position, &editor.swatch
 
 	// the band's own change reports and re-syncs the controls
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{editor}})

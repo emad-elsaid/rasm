@@ -13,6 +13,42 @@ import (
 )
 
 func TestTagInput_Init(t *testing.T) {
+	t.Run("only chips change membership", func(t *testing.T) {
+		w := &TagInput{Initial: []string{"One", "Two"}}
+		s := coretest.New(w, 400, 120)
+
+		defer s.Close()
+
+		s.Frame()
+
+		editor := w.Child(2)
+		require.Same(t, &w.editor, editor)
+		require.Same(t, &w.field, editor.Child(0))
+		require.Same(t, &w.add, editor.Child(1))
+
+		first, second := w.Child(0), w.Child(1)
+		w.field.Activate()
+		require.True(t, w.RemoveTag("One"))
+		require.Nil(t, first.BaseWidget().Parent())
+		require.Same(t, second, w.Child(0))
+		require.Same(t, editor, w.Child(1))
+		require.False(t, w.RemoveTag("One"))
+
+		require.True(t, w.AddTag("Three"))
+		require.False(t, w.AddTag(" Two "))
+		require.Same(t, editor, w.Child(2))
+		require.Same(t, &w.field.Base, s.Focus())
+		require.Equal(t, []string{"Two", "Three"}, w.Tags())
+		require.Nil(t, w.Child(-1))
+		require.Nil(t, w.Child(w.ChildCount()))
+
+		w.Placeholder = "Enter a label"
+		w.Redraw()
+		s.Frame()
+		require.Equal(t, w.Placeholder, w.field.Placeholder)
+		require.Same(t, &w.field.Base, s.Focus())
+	})
+
 	t.Run("keyboard", func(t *testing.T) {
 		var changes [][]string
 

@@ -68,14 +68,14 @@ func TestFallbackCurvePoints(t *testing.T) {
 
 	// reset restores the identity for the current channel
 	SetCurveChannel(curve, "G")
-	CurveReset(curve)
+	rasm.Click(curve.Child(0).Child(1))
 	requirePoints(t, fallbackCurvePoints(), CurvePointsFor(curve, "G"))
 	require.Equal(t, "G", gotChannel)
 
 	// a press on the graph adds a point and reports through the toolkit event
 	ctx.Configure(300, 400)
 
-	graph := curve.graph
+	graph := &curve.graph
 	before := calls
 
 	ctx.Press(graph.X+graph.W/2, graph.Y+graph.H/2, 0)
@@ -112,7 +112,10 @@ func TestCurveChannel(t *testing.T) {
 			require.Equal(t, want, CurveChannels(curve))
 
 			if n > 1 {
-				require.Equal(t, want, rasm.As[*enum.Enum](curve.ChildBase(0).Child(0)).Items)
+				require.Same(t, &curve.selector, curve.Child(0).Child(0))
+				require.Equal(t, want, curve.selector.Items)
+			} else {
+				require.Same(t, &curve.reset, curve.Child(0).Child(0))
 			}
 
 			for i, ch := range want {
@@ -137,8 +140,9 @@ func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	require.Equal(t, "curvemapping", curve.Type())
 	require.Equal(t, 2, curve.ChildCount())
 
-	graph := curve.graph
-	require.NotNil(t, graph)
+	graph := &curve.graph
+	require.Same(t, &curve.tools, curve.Child(0))
+	require.Same(t, graph, curve.Child(1))
 	require.Equal(t, "curve", graph.Type())
 	require.InDelta(t, 10, graph.HeightUnits, 1e-6)
 	require.Equal(t, []string{"C", "R", "G"}, CurveChannels(curve))

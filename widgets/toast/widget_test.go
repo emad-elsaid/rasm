@@ -13,6 +13,25 @@ import (
 )
 
 func TestToast_Init(t *testing.T) {
+	t.Run("wrapping changes the control height", func(t *testing.T) {
+		w := &Toast{Message: text.Text{Text: "Saved", Wrap: true}}
+		s := coretest.New(w, 180, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := w.Message.H
+		require.Equal(t, height, w.closeButton.H)
+
+		w.Message.Text = "The project has been saved in the selected directory."
+		w.Redraw()
+		s.Frame()
+		require.Greater(t, w.Message.H, height)
+		require.Equal(t, w.Message.H, w.closeButton.H)
+		require.Less(t, w.closeButton.H, w.H)
+	})
+
 	t.Run("default lifetime starts on display", func(t *testing.T) {
 		w := rasm.Init(&Toast{Message: text.Text{Text: "Saved"}})
 		s := coretest.New(w, 360, 100)
@@ -65,7 +84,14 @@ func TestToast_Init(t *testing.T) {
 		s.Frame()
 		require.True(t, w.Visible())
 
-		closeButton := w.ChildBase(0).ChildBase(1)
+		require.Same(t, &w.Message, w.Child(0))
+		require.Same(t, &w.closeButton, w.Child(1))
+
+		closeButton := w.ChildBase(1)
+		w.SetEnabled(false)
+		s.Click(closeButton.X+5, closeButton.Y+5, 0)
+		require.True(t, w.Visible())
+		w.SetEnabled(true)
 		s.Click(closeButton.X+5, closeButton.Y+5, 0)
 		s.Frame()
 		require.False(t, w.Visible())
