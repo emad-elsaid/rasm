@@ -330,6 +330,40 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.False(t, n.Pages()[2].Visible())
 	})
 
+	t.Run("commit starts another edit on the reselected page", func(t *testing.T) {
+		var (
+			n *Tabs
+			s *coretest.Session
+		)
+
+		next := textfield.New("", "B", textfield.Opt{})
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			n.Select(0)
+			s.Ctx.Layout()
+			s.Ctx.FocusNode(next)
+			s.Key("y", "y", 0)
+			require.Same(t, &next.Base, s.Focus())
+		}})
+		page := column.New(column.Opt{}, field, next)
+
+		n = New([]Tab{{Page: page}, {}}, Opt{})
+		s = coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+
+		require.Equal(t, "z", field.Text)
+		require.True(t, page.Visible())
+		require.Same(t, &next.Base, s.Focus())
+		require.NotNil(t, next.Edit)
+		require.Equal(t, "y", next.Edit.Text)
+	})
+
 	t.Run("commit removes and reuses pages", func(t *testing.T) {
 		var n *Tabs
 

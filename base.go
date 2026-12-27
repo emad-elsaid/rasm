@@ -93,7 +93,10 @@ func (n *Base) SetLayoutHidden(hidden bool) bool {
 			ctx.EndEdit(true)
 		}
 
-		ctx.forgetInput(n)
+		// A commit callback can restore the page during a nested layout.
+		if n.layoutHidden {
+			ctx.forgetInput(n)
+		}
 	}
 
 	return true
