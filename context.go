@@ -455,6 +455,10 @@ func (ctx *Context) SetHeader(w Widget) {
 	header := InitWidget(w)
 	old := ctx.Header()
 
+	if header == nil && BaseOf(w) != nil {
+		return
+	}
+
 	if header == old || (header != nil && (header.parent != nil || header.ctxRoot != nil)) {
 		return
 	}
