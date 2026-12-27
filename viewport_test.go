@@ -179,6 +179,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 		panel := frame.New(trigger)
 		panel.SetGeometry(rasm.Geom{Reqh: 100})
 		panel.SetChildLayout(trigger, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
 		root := flex.New(flex.Opt{Direction: flex.Column, Gap: new(int)}, panel, row, last)
 		s := coretest.New(root, 320, 180)
 		t.Cleanup(s.Close)
