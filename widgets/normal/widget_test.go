@@ -128,9 +128,18 @@ func TestNormal_Drag(t *testing.T) {
 
 		before := n.ColorValue()
 
+		var changes [][3]float64
+
+		n.OnChange = func(v [3]float64) {
+			require.Equal(t, n.Direction, v)
+
+			changes = append(changes, v)
+		}
+
 		s.Press(47, 47, 0)
 		s.Release(74, 11, 0)
 		require.Equal(t, before, n.ColorValue())
+		require.Equal(t, [][3]float64{center, direction}, changes)
 
 		undo, redo := s.Ctx.History.Depth()
 		require.Equal(t, [2]int{0, 1}, [2]int{undo, redo})

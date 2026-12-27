@@ -45,9 +45,7 @@ func (n *Normal) Init() {
 
 // ColorValue encodes the signed direction in the RGB channels for undo.
 func (n *Normal) ColorValue() colors.Color {
-	d := n.Direction
-
-	return colors.Color{float32(d[0]), float32(d[1]), float32(d[2]), n.alpha}
+	return colorSnapshot(n.Direction, n.alpha)
 }
 
 // SetColor stores finite signed components without normalization or notification.
@@ -210,7 +208,12 @@ func (n *Normal) store(c [4]float32, notify bool) {
 		rasm.RecordUndo(n, rasm.UndoColor)
 	}
 
-	n.Direction = [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
+	if n.dragging && c == colorSnapshot(n.start, n.startAlpha) {
+		n.Direction = n.start
+	} else {
+		n.Direction = [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
+	}
+
 	n.alpha = c[3]
 
 	if notify {
@@ -230,6 +233,10 @@ func (n *Normal) restoreStart() bool {
 	n.Direction, n.alpha = n.start, n.startAlpha
 
 	return end != n.ColorValue()
+}
+
+func colorSnapshot(d [3]float64, alpha float32) colors.Color {
+	return colors.Color{float32(d[0]), float32(d[1]), float32(d[2]), alpha}
 }
 
 func directionColor(value [3]float64) [4]float32 {
