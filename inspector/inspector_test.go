@@ -20,40 +20,55 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAttach(t *testing.T) {
-	clicks := 0
-	b := button.New("Pick", button.Opt{OnClick: func() { clicks++ }})
-	root := column.New(column.Opt{}, b)
-	ctx := coretest.Bind(root)
+func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
+	t.Helper()
+
+	b := button.New("Pick", button.Opt{OnClick: click})
+	ctx := coretest.Bind(column.New(column.Opt{}, b))
+	t.Cleanup(ctx.Free)
 	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
 
-	defer ctx.Free()
-
-	r, i := gpu.NewRaster(200, 100), Attach(ctx)
-
-	defer i.Close()
+	i := Attach(ctx)
+	t.Cleanup(i.Close)
 
 	i.Strict = true
 
-	_, renderErr := ctx.Render(r, 200, 100, true)
-	require.NoError(t, renderErr)
+	r := gpu.NewRaster(200, 100)
+	_, err := ctx.Render(r, 200, 100, true)
+	require.NoError(t, err)
+
+	return i, b, r
+}
+
+func bindPanel(t *testing.T, i *Inspector) (*rasm.Context, *gpu.Raster) {
+	t.Helper()
+
+	panel := coretest.Bind(i.Panel)
+	t.Cleanup(panel.Free)
+
+	dst := gpu.NewRaster(1040, 720)
+	_, err := panel.Render(dst, 1040, 720, true)
+	require.NoError(t, err)
+
+	return panel, dst
+}
+
+func TestAttach(t *testing.T) {
 	t.Run("initial frame metrics", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+
 		require.Equal(t, 20000, i.Last.Pixels)
 		require.Positive(t, i.Last.Layouts)
 		require.Positive(t, i.Last.Draws)
 	})
 
-	panel, dst := coretest.Bind(i.Panel), gpu.NewRaster(1040, 720)
-	defer panel.Free()
-
-	_, renderErr = panel.Render(dst, 1040, 720, true)
-	require.NoError(t, renderErr)
-
-	buttonX, buttonY, before := b.X+b.W/2, b.Y+b.H/2, slices.Clone(r.Pixels())
-
 	t.Run("undo follows edited target", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		root := rasm.As[*column.Column](i.ctx.Root)
+		panel, dst := bindPanel(t, i)
+
 		root.SetItem(b, flex.Item{Grow: 2})
-		defer root.SetItem(b, flex.Item{})
 
 		root.SetHeight(5)
 
@@ -86,9 +101,12 @@ func TestAttach(t *testing.T) {
 		require.InDelta(t, edited, root.Item(b).Grow, 0)
 		i.undoEdit()
 		require.InDelta(t, float32(2), root.Item(b).Grow, 0)
-		i.selectNode(nil)
 	})
+
 	t.Run("popup is a visual root", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+
 		pop := button.New("Menu", button.Opt{})
 		ctx.Popups.Open(pop, b, nil)
 
@@ -103,11 +121,14 @@ func TestAttach(t *testing.T) {
 		require.Same(t, &pop.Base, i.Selected)
 		require.Equal(t, rasm.NodeRect(&pop.Base), i.visibleBounds(&pop.Base))
 		require.NotContains(t, i.pathText(), "[-1]")
-		i.selectNode(nil)
 	})
+
 	t.Run("breadcrumb reveals parent and keeps the full copy path", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		panel, dst := bindPanel(t, i)
+
 		i.selectNode(&b.Base)
-		defer i.selectNode(nil)
 
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
@@ -124,9 +145,13 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
 		i.undoEdit()
 	})
+
 	t.Run("drag between event rows does not reveal release target", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		panel, dst := bindPanel(t, i)
+
 		i.tabs.Select(2)
-		defer i.tabs.Select(0)
 
 		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvPress})
 		i.event(&b.Base, rasm.PointerEvent{Kind: rasm.EvRelease})
@@ -146,12 +171,10 @@ func TestAttach(t *testing.T) {
 		i.Refresh()
 		panel.Release(l.X+10, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
-		i.selectNode(nil)
 	})
 
 	t.Run("search full labels and clear excluded selection", func(t *testing.T) {
-		defer i.filter("")
-		defer b.SetLabel("Pick")
+		i, b, _ := attachTarget(t, nil)
 
 		b.SetLabel(strings.Repeat("界", 60) + "suffix")
 		i.filter("suffix")
@@ -160,9 +183,13 @@ func TestAttach(t *testing.T) {
 		i.filter("absent")
 		require.Nil(t, i.Selected)
 	})
+
 	t.Run("one undo per drag and none for cancellation", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		root := rasm.As[*column.Column](i.ctx.Root)
+		panel, dst := bindPanel(t, i)
+
 		i.selectNode(&b.Base)
-		defer i.selectNode(nil)
 
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
@@ -192,9 +219,13 @@ func TestAttach(t *testing.T) {
 		require.NotEqual(t, before, root.Item(b).Grow)
 		i.undoEdit()
 	})
+
 	t.Run("multi drag replays both properties", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		panel, dst := bindPanel(t, i)
+
 		i.selectNode(ctx.Root)
-		defer i.selectNode(nil)
 
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
@@ -219,9 +250,10 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, spacing, guttersOf(ctx.Root).Spacing)
 	})
 
-	_, renderErr = panel.Render(dst, 1040, 720, true)
-	require.NoError(t, renderErr)
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+		panel, dst := bindPanel(t, i)
+
 		panes := i.tabs.ChildBase(0)
 		left, right := panes.ChildBase(0), panes.ChildBase(panes.ChildCount()-1)
 		start := left.W
@@ -251,6 +283,12 @@ func TestAttach(t *testing.T) {
 	})
 
 	t.Run("picker paints on target and consumes click", func(t *testing.T) {
+		clicks := 0
+		i, b, r := attachTarget(t, func() { clicks++ })
+		ctx := i.ctx
+		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+		before := slices.Clone(r.Pixels())
+
 		i.pick(true)
 		ctx.Motion(buttonX, buttonY, 0)
 		i.Refresh()
@@ -274,9 +312,15 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.True(t, slices.Equal(before, r.Pixels()))
 	})
+
 	t.Run("escape restores interaction and records events", func(t *testing.T) {
+		clicks := 0
+		i, b, _ := attachTarget(t, func() { clicks++ })
+		ctx := i.ctx
+		panel, dst := bindPanel(t, i)
+		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+
 		b.SetEvents(true)
-		defer b.SetEvents(false)
 
 		releases := 0
 
@@ -303,7 +347,11 @@ func TestAttach(t *testing.T) {
 		panel.Release(l.X+15, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
 	})
-	t.Run("all tools render and edits undo", func(t *testing.T) {
+
+	t.Run("all tools render", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+		panel, dst := bindPanel(t, i)
+
 		for j := range i.tabs.ChildCount() {
 			i.tabs.Select(j)
 			i.Refresh()
@@ -312,13 +360,24 @@ func TestAttach(t *testing.T) {
 			require.NoError(t, err)
 			require.Positive(t, regions)
 		}
+	})
 
-		i.tabs.Select(0)
+	t.Run("padding edits undo", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		bindPanel(t, i)
+
 		i.selectNode(ctx.Root)
 		i.padding.SetValue(12)
 		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
 		i.undoEdit()
 		require.Zero(t, guttersOf(ctx.Root).Padding)
+	})
+
+	t.Run("filter follows tooltip and expansion", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+
 		i.filter("missing")
 		require.Zero(t, tree.RowCount(i.tree))
 
@@ -345,9 +404,12 @@ func TestAttach(t *testing.T) {
 		i.filter("")
 		require.Equal(t, 1, tree.RowCount(i.tree))
 	})
+
 	t.Run("accessibility selection follows identity", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		panel, dst := bindPanel(t, i)
+
 		i.tabs.Select(6)
-		defer i.tabs.Select(0)
 
 		i.Refresh()
 
@@ -364,14 +426,14 @@ func TestAttach(t *testing.T) {
 
 		b.SetEnabled(false)
 
-		defer b.SetEnabled(true)
-
 		i.Refresh()
 
 		sameSelection := id == a.entries[int(a.rows.ScalarValue())].ID
 		require.True(t, sameSelection)
 	})
 	t.Run("console retains newest thousand lines", func(t *testing.T) {
+		i, _, _ := attachTarget(t, nil)
+
 		i.command("clear")
 		i.write(strings.Repeat("old\n", 1100) + "new")
 		require.Equal(t, 1000, i.log.Len())
@@ -379,12 +441,11 @@ func TestAttach(t *testing.T) {
 		last, _ := i.log.Line(999)
 		require.Equal(t, "new", last)
 	})
-	i.selectNode(nil)
-
-	_, renderErr = ctx.Render(r, 200, 100, true)
-	require.NoError(t, renderErr)
 
 	t.Run("paint flashes clear from idle frames", func(t *testing.T) {
+		i, _, r := attachTarget(t, nil)
+		ctx := i.ctx
+
 		original := slices.Clone(r.Pixels())
 
 		i.damage = true
@@ -404,7 +465,12 @@ func TestAttach(t *testing.T) {
 		require.True(t, slices.Equal(original, r.Pixels()))
 		require.True(t, i.flashUntil.IsZero())
 	})
+
 	t.Run("hover callback cancels pending pick", func(t *testing.T) {
+		i, b, r := attachTarget(t, nil)
+		ctx := i.ctx
+		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+
 		ctx.Motion(-1, -1, 0)
 		b.SetEvents(true)
 		rasm.On(b, rasm.Handlers{Enter: func(rasm.Widget, int) { i.pick(false) }})
@@ -416,7 +482,11 @@ func TestAttach(t *testing.T) {
 		_, drawErr := ctx.Render(r, 200, 100, true)
 		require.NoError(t, drawErr)
 	})
+
 	t.Run("idle frame and detach", func(t *testing.T) {
+		i, _, r := attachTarget(t, nil)
+		ctx := i.ctx
+
 		now := time.Unix(1, 0)
 
 		ctx.SetAnimationClock(func() time.Time { return now })

@@ -721,7 +721,14 @@ func TestNumber_Draw(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("IntegerOption", func(t *testing.T) {
-		n := New("Count", 5, Opt{Integer: true})
+		n := New("Count", 5, Opt{Integer: true, Min: new(0.0), Max: new(100.0)})
+		require.Equal(t, "Count", n.Label)
+		require.InDelta(t, 5, n.Defval, 1e-9)
+		require.True(t, n.HasMin)
+		require.True(t, n.HasMax)
+		require.InDelta(t, 0, n.Vmin, 1e-9)
+		require.InDelta(t, 100, n.Vmax, 1e-9)
+
 		require.Equal(t, "number", n.Type())
 		require.InDelta(t, 5, n.Value, 1e-9)
 		require.True(t, n.Integer)

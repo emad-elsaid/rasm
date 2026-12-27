@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -172,4 +174,50 @@ func TestSidebar_Wheel(t *testing.T) {
 	require.Equal(t, []float64{1, 0}, events)
 	require.Equal(t, 1, s.Wheel(&input.Event{Delta: -1, Mods: input.Ctrl}))
 	require.Equal(t, 1, s.Current)
+}
+
+func TestSidebar_Press(t *testing.T) {
+	t.Run("PanelPin", func(t *testing.T) {
+		pinned := false
+		pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
+			text.New("pin", text.Opt{}))
+		other := panel.New("Other", panel.Opt{Category: "Two"}, text.New("other", text.Opt{}))
+		pinSide := New(Opt{}, pinPanel, other)
+		s := coretest.New(pinSide, 240, 300)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Click(pinPanel.X+5, pinPanel.Y+5, input.Shift)
+
+		require.True(t, pinned)
+		require.True(t, pinPanel.Pinned)
+	})
+
+	t.Run("SidebarTabs", func(t *testing.T) {
+		sideChanged := -1
+		sb := New(Opt{Current: 1, OnChange: func(i int) { sideChanged = i }},
+			panel.New("A", panel.Opt{Category: "One"}, text.New("a", text.Opt{})),
+			panel.New("B", panel.Opt{Category: "Two"}, text.New("b", text.Opt{})),
+			panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
+		)
+		require.Equal(t, "sidebar", sb.Type())
+		require.Equal(t, 3, sb.ChildCount())
+		require.Equal(t, 1, sb.Current)
+		require.Equal(t, "One", rasm.As[*panel.Panel](sb.Child(0)).Category)
+		require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)
+		require.True(t, rasm.As[*panel.Panel](sb.Child(2)).Pinned)
+
+		sb.SetCurrent(0)
+		require.Equal(t, 0, sb.Current)
+		sb.SetCurrent(1) // restore for the tab click below
+
+		s := coretest.New(sb, 240, 300)
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Click(sb.X+sb.W-10, sb.Y+10, 0)
+		require.Equal(t, 0, sideChanged)
+		require.Equal(t, 0, sb.Current)
+	})
 }

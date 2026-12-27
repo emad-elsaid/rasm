@@ -170,7 +170,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 		a := owner.NewWindowWith("Parent", [2]int{}, app.Opts{}, column.New(column.Opt{}))
 
-		defer a.Close()
+		defer a.App().Close()
 
 		window, err := a.Ctx.NewWindow("Child", child, 80, 40)
 		require.NoError(t, err)
@@ -196,7 +196,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			Images: cache, Theme: &theme,
 		}, column.New(column.Opt{}))
 
-		defer a.Close()
+		defer a.App().Close()
 
 		regions, renderErr := a.Render(160, 80, true)
 		require.NoError(t, renderErr)
@@ -217,6 +217,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 		clicks := 0
 		btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 		a := app.New().NewWindowWith("Test", [2]int{320, 240}, app.Opts{}, btn)
+
+		defer a.App().Close()
+
 		require.Same(t, btn.BaseWidget(), a.Ctx.Root)
 		require.Nil(t, btn.Parent())
 		require.Equal(t, [2]int{320, 240}, a.Size)
@@ -254,6 +257,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
 		header := row.New(row.Opt{}, text.New("header", text.Opt{}))
 		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, column.New(column.Opt{}))
+
+		defer a.App().Close()
+
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
 
@@ -264,7 +270,6 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.NotZero(t, a.Ctx.HeaderHeight())
 		require.Equal(t, 0, header.Y)
 		require.GreaterOrEqual(t, a.Ctx.Root.Y, a.Ctx.HeaderHeight())
-		a.Close()
 	})
 
 	if coretest.Live {
@@ -277,7 +282,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 			a := app.New().NewWindowWith("Rasm ui full test", [2]int{240, 160}, app.Opts{}, btn)
 
-			defer a.Close()
+			defer a.App().Close()
 
 			win, err := a.Open()
 
@@ -301,148 +306,6 @@ func TestApp_NewWindowWith(t *testing.T) {
 		})
 	}
 
-	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
-		errFirst := errors.New("first host")
-		errSecond := errors.New("second host")
-		firstOwner := app.New()
-
-		firstOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-			require.Equal(t, "first", title)
-			require.NotNil(t, ctx)
-			require.Equal(t, [2]int{100, 200}, [2]int{w, h})
-
-			return nil, errFirst
-		}
-
-		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, column.New(column.Opt{}))
-
-		defer first.Close()
-
-		secondOwner := app.New()
-
-		secondOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-			require.Equal(t, "second", title)
-			require.NotNil(t, ctx)
-			require.Equal(t, [2]int{300, 400}, [2]int{w, h})
-
-			return nil, errSecond
-		}
-
-		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, column.New(column.Opt{}))
-
-		defer second.Close()
-
-		_, err := first.Open()
-		require.ErrorIs(t, err, errFirst)
-
-		_, err = second.Open()
-		require.ErrorIs(t, err, errSecond)
-	})
-
-	t.Run("EmptyTitleReachesWindowFactory", func(t *testing.T) {
-		got := "sentinel"
-		owner := app.New()
-
-		owner.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-			got = title
-
-			return nil, errors.New("stop")
-		}
-
-		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-
-		defer a.Close()
-
-		_, _ = a.Open()
-
-		require.Empty(t, got)
-	})
-
-	t.Run("FileDialogUsesAppWindowFactory", func(t *testing.T) {
-		errHost := errors.New("dialog host")
-		calls := 0
-		owner := app.New()
-
-		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			calls++
-
-			return nil, errHost
-		}
-
-		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-
-		defer a.Close()
-
-		_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
-		require.ErrorIs(t, err, errHost)
-		require.Equal(t, -1, count)
-		require.Equal(t, 1, calls)
-
-		a.App().WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			return nil, nil
-		}
-		_, err = a.Open()
-		require.ErrorIs(t, err, rasm.ErrNoHost)
-
-		_, count, err = filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
-
-		require.ErrorIs(t, err, rasm.ErrNoHost)
-		require.Equal(t, -1, count)
-	})
-
-	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
-		window := &testHostWindow{}
-		calls := 0
-		owner := app.New()
-
-		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			calls++
-
-			return window, nil
-		}
-
-		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-		opened, err := a.Open()
-		require.NoError(t, err)
-		require.Same(t, window, opened)
-		require.Equal(t, 1, window.shows)
-
-		opened, err = a.Open()
-
-		require.NoError(t, err)
-		require.Same(t, window, opened)
-		require.Equal(t, 1, calls)
-		a.Close()
-		require.Equal(t, 1, window.frees)
-		require.Nil(t, a.Host)
-	})
-
-	if coretest.Live {
-		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
-			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, column.New(column.Opt{}))
-			defer a.Close()
-
-			require.Nil(t, a.Host, "no window until Open")
-
-			regions, renderErr := a.Render(160, 120, true)
-			require.NoError(t, renderErr)
-			require.NotZero(t, regions, "headless render needs no window")
-
-			if !host.Supported() {
-				t.Fatal("no desktop display")
-			}
-
-			win, err := a.Open()
-			require.NoError(t, err)
-
-			host := win
-			require.True(t, host.IsOpen())
-			require.NoError(t, host.RenderNow())
-			require.NotZero(t, host.Frames())
-			require.Same(t, host, a.Host, "Window.Host is the open window")
-		})
-	}
-
 	t.Run("AppA11y", func(t *testing.T) {
 		a := app.New().NewWindowWith(
 			"Host",
@@ -450,7 +313,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			app.Opts{A11y: func([]a11y.Node, a11y.ID) {}},
 			column.New(column.Opt{}),
 		)
-		defer a.Close()
+		defer a.App().Close()
 
 		require.NotNil(t, a.Ctx.A11y.Publisher)
 	})
@@ -520,15 +383,15 @@ func TestApp_NewWindowWith(t *testing.T) {
 		for name, build := range builders {
 			t.Run(name, func(t *testing.T) {
 				w := build()
-				app := app.New().NewWindowWith(name, [2]int{480, 320}, app.Opts{}, w)
+				win := app.New().NewWindowWith(name, [2]int{480, 320}, app.Opts{}, w)
 
-				defer app.Close()
+				defer win.App().Close()
 
 				require.NotPanics(t, func() {
-					require.Same(t, w.BaseWidget(), app.Ctx.Root)
+					require.Same(t, w.BaseWidget(), win.Ctx.Root)
 					require.Nil(t, w.BaseWidget().Parent())
 
-					regions, renderErr := app.Render(480, 320, true)
+					regions, renderErr := win.Render(480, 320, true)
 					require.NoError(t, renderErr)
 					require.NotZero(t, regions)
 				})
@@ -1045,6 +908,149 @@ func TestWindow_Open(t *testing.T) {
 		require.Nil(t, a.Host)
 		require.Equal(t, 1, w.frees)
 	})
+
+	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
+		errFirst := errors.New("first host")
+		errSecond := errors.New("second host")
+		firstOwner := app.New()
+
+		firstOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+			require.Equal(t, "first", title)
+			require.NotNil(t, ctx)
+			require.Equal(t, [2]int{100, 200}, [2]int{w, h})
+
+			return nil, errFirst
+		}
+
+		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, column.New(column.Opt{}))
+
+		defer firstOwner.Close()
+
+		secondOwner := app.New()
+
+		secondOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+			require.Equal(t, "second", title)
+			require.NotNil(t, ctx)
+			require.Equal(t, [2]int{300, 400}, [2]int{w, h})
+
+			return nil, errSecond
+		}
+
+		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, column.New(column.Opt{}))
+
+		defer secondOwner.Close()
+
+		_, err := first.Open()
+		require.ErrorIs(t, err, errFirst)
+
+		_, err = second.Open()
+		require.ErrorIs(t, err, errSecond)
+	})
+
+	t.Run("EmptyTitleReachesWindowFactory", func(t *testing.T) {
+		got := "sentinel"
+		owner := app.New()
+
+		owner.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+			got = title
+
+			return nil, errors.New("stop")
+		}
+
+		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+
+		defer a.App().Close()
+
+		_, _ = a.Open()
+
+		require.Empty(t, got)
+	})
+
+	errDialog := errors.New("dialog host")
+	for _, tc := range []struct {
+		name             string
+		factoryErr, want error
+	}{
+		{"factory error", errDialog, errDialog},
+		{"missing host", nil, rasm.ErrNoHost},
+	} {
+		t.Run("FileDialogUsesAppWindowFactory/"+tc.name, func(t *testing.T) {
+			calls := 0
+			owner := app.New()
+
+			defer owner.Close()
+
+			owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+				calls++
+
+				return nil, tc.factoryErr
+			}
+
+			a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+			_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
+			require.ErrorIs(t, err, tc.want)
+			require.Equal(t, -1, count)
+			require.Equal(t, 1, calls)
+
+			_, err = a.Open()
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+
+	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
+		window := &testHostWindow{}
+		calls := 0
+		owner := app.New()
+
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			calls++
+
+			return window, nil
+		}
+
+		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+		defer owner.Close()
+
+		opened, err := a.Open()
+		require.NoError(t, err)
+		require.Same(t, window, opened)
+		require.Equal(t, 1, window.shows)
+
+		opened, err = a.Open()
+
+		require.NoError(t, err)
+		require.Same(t, window, opened)
+		require.Equal(t, 1, calls)
+		a.Close()
+		require.Equal(t, 1, window.frees)
+		require.Nil(t, a.Host)
+	})
+
+	if coretest.Live {
+		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
+			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, column.New(column.Opt{}))
+			defer a.App().Close()
+
+			require.Nil(t, a.Host, "no window until Open")
+
+			regions, renderErr := a.Render(160, 120, true)
+			require.NoError(t, renderErr)
+			require.NotZero(t, regions, "headless render needs no window")
+
+			if !host.Supported() {
+				t.Fatal("no desktop display")
+			}
+
+			win, err := a.Open()
+			require.NoError(t, err)
+
+			host := win
+			require.True(t, host.IsOpen())
+			require.NoError(t, host.RenderNow())
+			require.NotZero(t, host.Frames())
+			require.Same(t, host, a.Host, "Window.Host is the open window")
+		})
+	}
 
 	t.Run("DisableVSync", func(t *testing.T) {
 		window := &testHostWindow{}

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -16,26 +18,77 @@ import (
 )
 
 func TestNew(t *testing.T) {
-	w := New("Axes", []float64{1, 2}, Opt{})
-	s := coretest.New(w, 240, 100)
+	t.Run("VectorFieldOptions", func(t *testing.T) {
+		vec := []float64{1, 2, 3}
 
-	defer s.Close()
+		var gotVec []float64
 
-	s.Frame()
+		vf := New("Location", vec, Opt{
+			Tooltip: tooltip.Text("axis"), Disabled: true, Hidden: true,
+			Axes:     "XY",
+			Default:  new(9.0),
+			OnChange: func(v []float64) { gotVec = v },
+		})
+		require.Equal(t, "vectorfield", vf.Type())
+		require.Equal(t, 2, vf.ChildCount())
+		require.Equal(t, "Location", rasm.As[*text.Text](vf.Child(0)).Text)
 
-	title := w.ChildBase(0)
-	x, y := w.fields[0], w.fields[1]
-	w.SetTooltip(tooltip.Text("Position"))
-	require.Equal(t, "Position", x.TooltipText())
-	require.Equal(t, "Position", y.TooltipText())
-	require.Equal(t, 2, x.Y-title.Y-title.H)
-	require.Equal(t, x.Y+x.H, y.Y)
+		block := rasm.As[*column.Column](vf.Child(1))
+		require.True(t, block.Align)
+		require.Equal(t, 3, block.ChildCount())
 
-	s.Ctx.SetScale(2)
-	s.Resize(480, 200)
-	s.Frame()
-	require.Equal(t, 4, x.Y-title.Y-title.H)
-	require.Equal(t, x.Y+x.H, y.Y)
+		x, y, z := vf.fields[0], vf.fields[1], vf.fields[2]
+
+		require.Equal(t, "X", x.Label)
+		require.Equal(t, "Y", y.Label)
+		require.Equal(t, "2", z.Label)
+
+		require.Equal(t, "axis", x.TooltipText())
+		require.Zero(t, x.Enabled())
+		require.Zero(t, x.Visible())
+		require.InDelta(t, 9, x.Defval, 1e-9)
+		require.InDelta(t, 9, z.Defval, 1e-9)
+
+		require.Len(t, vf.Values(), 3)
+
+		require.Empty(t, tooltip.Of(vf))
+
+		ctx := coretest.Bind(vf)
+
+		defer ctx.Free()
+
+		x.SetValue(4)
+		require.Equal(t, []float64{4, 2, 3}, gotVec)
+	})
+	t.Run("DefaultAxes", func(t *testing.T) {
+		def := New("", []float64{0, 0, 0, 0, 0}, Opt{})
+		require.Equal(t, "X", def.fields[0].Label)
+		require.Equal(t, "W", def.fields[3].Label)
+		require.Equal(t, "4", def.fields[4].Label)
+	})
+
+	t.Run("ScaledLayout", func(t *testing.T) {
+		w := New("Axes", []float64{1, 2}, Opt{})
+		s := coretest.New(w, 240, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		title := w.ChildBase(0)
+		x, y := w.fields[0], w.fields[1]
+		w.SetTooltip(tooltip.Text("Position"))
+		require.Equal(t, "Position", x.TooltipText())
+		require.Equal(t, "Position", y.TooltipText())
+		require.Equal(t, 2, x.Y-title.Y-title.H)
+		require.Equal(t, x.Y+x.H, y.Y)
+
+		s.Ctx.SetScale(2)
+		s.Resize(480, 200)
+		s.Frame()
+		require.Equal(t, 4, x.Y-title.Y-title.H)
+		require.Equal(t, x.Y+x.H, y.Y)
+	})
 }
 
 func TestVectorField_SetTooltip(t *testing.T) {
