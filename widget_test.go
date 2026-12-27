@@ -540,6 +540,35 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		capture bool
+	}{
+		{"placement closes child", false},
+		{"capturing placement closes child", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(newDot(), parent, parent)
+			require.Equal(t, 2, s.Ctx.Popups.Len())
+
+			parent.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAfter(parent)
+
+				return &rasm.PopupPlacement{CaptureKeys: tc.capture}
+			}
+
+			s.Key("", "Escape", 0)
+			require.Same(t, &parent.Base, s.Ctx.Popups.At(0))
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+		})
+	}
+
 	t.Run("child declines Delete", func(t *testing.T) {
 		editor := textfield.New("", "draft", textfield.Opt{})
 		s := coretest.New(editor, 400, 300)

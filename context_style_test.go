@@ -72,9 +72,18 @@ func TestContext_InheritResources(t *testing.T) {
 type popupProbe struct {
 	rasm.Base
 	arrange, draw func()
+	placement     func() *rasm.PopupPlacement
 }
 
 func (*popupProbe) FullWindow() {}
+
+func (p *popupProbe) Placement() *rasm.PopupPlacement {
+	if p.placement == nil {
+		return nil
+	}
+
+	return p.placement()
+}
 
 func (p *popupProbe) Arrange(*rasm.Renderer) {
 	if p.arrange != nil {
@@ -89,6 +98,26 @@ func (p *popupProbe) Draw(*rasm.Renderer) {
 }
 
 func TestPopupStack_CloseAfter(t *testing.T) {
+	t.Run("close nested popup during damage request", func(t *testing.T) {
+		ctx := rasm.NewContext(column.New(column.Opt{}))
+		t.Cleanup(ctx.Free)
+		ctx.Configure(32, 24)
+
+		outer, inner := &popupProbe{}, &popupProbe{}
+		rasm.InitBase(outer)
+		rasm.InitBase(inner)
+		ctx.Popups.Open(outer, ctx.Root, nil)
+		ctx.Popups.Open(inner, outer, outer)
+		ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			ctx.SetHost(nil)
+			ctx.Popups.CloseAfter(outer)
+		}})
+
+		ctx.LayoutDirty = true
+		ctx.Layout()
+		require.Equal(t, 1, ctx.Popups.Len())
+	})
+
 	for _, phase := range []string{"Arrange", "Draw"} {
 		t.Run("close nested popup during "+phase, func(t *testing.T) {
 			ctx := rasm.NewContext(column.New(column.Opt{}))

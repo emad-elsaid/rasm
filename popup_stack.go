@@ -205,7 +205,12 @@ func (s *PopupStack) capturesKeys(through int) bool {
 		return true
 	}
 
-	for _, popup := range s.items[:through+1] {
+	for i := 0; i <= through; i++ {
+		popup := s.At(i)
+		if popup == nil {
+			return false
+		}
+
 		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys {
 			return true
 		}
@@ -221,7 +226,12 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 		return 0, false
 	}
 
-	if !s.capturesKeys(s.Len() - 1) {
+	capture := s.capturesKeys(s.Len() - 1)
+	if s.At(s.Len()-1) != top {
+		return 0, true
+	}
+
+	if !capture {
 		menu := s.contextMenu
 		if menu == nil {
 			return 0, false

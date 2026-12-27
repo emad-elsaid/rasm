@@ -1364,7 +1364,7 @@ func (ctx *Context) Layout() {
 		}
 	}
 
-	for _, p := range ctx.Popups.items {
+	for p := range ctx.Popups.active {
 		ctx.damageMoved(p, true, false)
 	}
 }
