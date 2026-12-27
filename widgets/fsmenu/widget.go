@@ -178,12 +178,11 @@ func (w *Fsmenu) Key(e *input.Event) int {
 		return 0
 	}
 
-	f.Remove(cat, hot)
-
-	if w.browser != nil {
-		w.browser.SaveBookmarks()
-	} else {
-		_ = f.WriteBookmarks()
+	if err := f.RemoveAndSave(cat, hot); err != nil && w.browser != nil {
+		w.browser.Err = "Could not save bookmarks"
+		if w.browser.List != nil {
+			w.browser.List.Invalidate()
+		}
 	}
 
 	return 1

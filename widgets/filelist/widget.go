@@ -1609,6 +1609,27 @@ func (f *FBPlaces) Remove(cat FBCategory, i int) {
 	f.placesChanged(cat)
 }
 
+// RemoveAndSave updates bound menus only after the bookmarks file is saved.
+func (f *FBPlaces) RemoveAndSave(cat FBCategory, i int) error {
+	if i < 0 || i >= len(f.items[cat]) {
+		return nil
+	}
+
+	place := f.items[cat][i]
+
+	f.items[cat] = slices.Delete(f.items[cat], i, i+1)
+
+	if err := f.WriteBookmarks(); err != nil {
+		f.items[cat] = slices.Insert(f.items[cat], i, place)
+
+		return err
+	}
+
+	f.placesChanged(cat)
+
+	return nil
+}
+
 // Add appends or inserts a place in sorted order, skipping duplicate paths.
 func (f *FBPlaces) Add(cat FBCategory, path, label string, icon icons.Icon, sorted bool) {
 	p := PathSlashEnsure(path)
