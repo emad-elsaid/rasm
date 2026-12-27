@@ -43,7 +43,7 @@ func BenchmarkWidget(b *testing.B) {
 		for i := range index {
 			path := "Scene > Objects > Add > Cube " + strconv.Itoa(i)
 
-			index[i] = indexLeaf(&menuLeaf{Text: path})
+			index[i] = indexLeaf(menuLeaf{path: path})
 			h.Add(path)
 		}
 

@@ -275,8 +275,17 @@ func menuPick(n *Menu, row int) {
 }
 
 type menuLeaf struct {
-	rasm.MenuItem
-	source *rasm.MenuItem
+	source  *rasm.MenuItem
+	path    string
+	enabled int
+}
+
+func (leaf menuLeaf) item() rasm.MenuItem {
+	it := *leaf.source
+
+	it.Text, it.Enabled, it.Sub = leaf.path, leaf.enabled, nil
+
+	return it
 }
 
 // menuFilterWalk appends leaves with their full path and inherited enabled state.
@@ -300,8 +309,7 @@ func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEn
 			continue
 		}
 
-		it.Sub = nil
-		dst = append(dst, menuLeaf{it, &items[i]})
+		dst = append(dst, menuLeaf{&items[i], it.Text, it.Enabled})
 	}
 
 	return dst
@@ -321,7 +329,7 @@ func menuFilter(n *Menu) {
 			n.index = make([]searchItem, len(leaves))
 
 			for i := range leaves {
-				n.index[i] = indexLeaf(&leaves[i])
+				n.index[i] = indexLeaf(leaves[i])
 			}
 		}
 
@@ -1307,7 +1315,7 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 	commands := make([]rasm.MenuItem, len(leaves))
 
 	for i := range leaves {
-		commands[i] = leaves[i].MenuItem
+		commands[i] = leaves[i].item()
 	}
 
 	m := New(commands, Opt{Title: "Type a command…", History: history})
@@ -1507,7 +1515,7 @@ func (h *RecentSearches) rank(indices []int, index []searchItem) {
 	}
 
 	for _, i := range indices {
-		t, ok := h.times[index[i].row.Text]
+		t, ok := h.times[index[i].leaf.path]
 		if !ok {
 			t = -1
 		}
@@ -1754,7 +1762,7 @@ func menuRowAt(n *Menu, y int) int {
 const menuArrowSep = "▸"
 
 type searchItem struct {
-	row          *menuLeaf
+	leaf         menuLeaf
 	words        []string
 	leafStart    int
 	leafLen      int
@@ -1762,8 +1770,8 @@ type searchItem struct {
 	isDeprecated bool
 }
 
-func indexLeaf(row *menuLeaf) searchItem {
-	words, start := extractNormalizedWords(row.Text)
+func indexLeaf(leaf menuLeaf) searchItem {
+	words, start := extractNormalizedWords(leaf.path)
 	length := 0
 
 	for _, word := range words[start:] {
@@ -1771,11 +1779,11 @@ func indexLeaf(row *menuLeaf) searchItem {
 	}
 
 	return searchItem{
-		row:          row,
+		leaf:         leaf,
 		words:        words,
 		leafStart:    start,
 		leafLen:      length,
-		isDeprecated: strings.Contains(row.Text, "eprecated"),
+		isDeprecated: strings.Contains(leaf.path, "eprecated"),
 	}
 }
 
@@ -2247,12 +2255,12 @@ func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
 
 	for rank, score := range foundScores {
 		indices := resultIndicesByScore[score]
-		if rank == 0 {
+		if rank == 0 && len(indices) > 1 {
 			slices.SortFunc(indices, func(a, b int) int {
 				ia, ib := &n.index[a], &n.index[b]
 
 				return cmp.Or(cmp.Compare(ia.leafLen, ib.leafLen),
-					cmp.Compare(len(ia.row.Text), len(ib.row.Text)), cmp.Compare(a, b))
+					cmp.Compare(len(ia.leaf.path), len(ib.leaf.path)), cmp.Compare(a, b))
 			})
 
 			if len(n.query) == 1 {
@@ -2261,9 +2269,9 @@ func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
 		}
 
 		for _, i := range indices {
-			leaf := n.index[i].row
+			leaf := n.index[i].leaf
 
-			results = append(results, leaf.MenuItem)
+			results = append(results, leaf.item())
 			sources = append(sources, leaf.source)
 		}
 	}

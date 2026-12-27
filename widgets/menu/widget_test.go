@@ -544,13 +544,13 @@ func TestMenuFilterWalk(t *testing.T) {
 	long := strings.Repeat("x", 400)
 	out := menuFilterWalk(nil, []rasm.MenuItem{{Text: long, Sub: []rasm.MenuItem{{Text: long}}}}, "", true)
 	require.Len(t, out, 1)
-	require.Equal(t, long+" ▸ "+long, out[0].Text)
+	require.Equal(t, long+" ▸ "+long, out[0].item().Text)
 
 	label := strings.Repeat("y", 510) + "é"
 
 	out = menuFilterWalk(nil, []rasm.MenuItem{{Text: label}}, "", true)
 	require.Len(t, out, 1)
-	require.Equal(t, label, out[0].Text)
+	require.Equal(t, label, out[0].item().Text)
 }
 
 func TestMenuSearchKey(t *testing.T) {
