@@ -168,9 +168,12 @@ window.Ctx.Release(x, y, 0)
 require.True(t, clicked)
 ```
 
-`Press`, `Release` and `Motion` take `(x, y, mods)`. For buttons other than the
-left button, call `ctx.Button(x, y, button, release, mods)`. `ctx.Key(text,
-keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
+`Press` and `Release` simulate the left button. For a right click, call
+`ctx.ContextMenu(x, y, mods)` on press and `ctx.Button(x, y, 3, true, mods)` on release.
+See [Headless input](/guide/events#headless-input) for all three button sequences.
+
+Use `ctx.Motion(x, y, mods)` to move the pointer, `ctx.Key(text, keysym, mods)`
+to press a key, and `ctx.Wheel(x, y, delta, mods)` to scroll.
 
 ## Run all local suites
 
