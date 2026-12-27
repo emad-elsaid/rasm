@@ -485,13 +485,25 @@ func TextureFits(w, h, limit int) bool {
 	return w <= limit && h <= limit && gpu.TextureBytes(w, h) != 0
 }
 
-// VisibleImage checks source dimensions, destination extent and opacity.
-func VisibleImage(img *gpu.Pixmap, w, h, alpha float32) bool {
+// ImageQuad returns clipped UVs and a straight tint for the builder to premultiply once.
+func ImageQuad(img *gpu.Pixmap, src *[4]float32, w, h, alpha float32) (uv, tint [4]float32, ok bool) {
 	if img == nil || img.W <= 0 || img.H <= 0 {
-		return false
+		return uv, tint, false
 	}
 
-	return alpha > 0 && w != 0 && h != 0
+	if alpha <= 0 || w == 0 || h == 0 {
+		return uv, tint, false
+	}
+
+	for _, v := range [...]float32{w, h, alpha} {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return uv, tint, false
+		}
+	}
+
+	uv, ok = ImageSourceUV(img.W, img.H, src)
+
+	return uv, [4]float32{1, 1, 1, alpha}, ok
 }
 
 // ImageSourceUV maps a source pixel rect of a w x h pixmap to normalized
@@ -522,7 +534,7 @@ func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
 
 // ImageUV maps a source pixel rect to normalized texture coordinates and
 // falls back to the whole image when the rect draws nothing. It remains for
-// callers that cannot skip a quad; presenters use ImageSourceUV.
+// callers that cannot skip a quad; presenters use ImageQuad.
 func ImageUV(w, h int, src *[4]float32) [4]float32 {
 	if uv, ok := ImageSourceUV(w, h, src); ok {
 		return uv
