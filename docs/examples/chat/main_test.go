@@ -109,9 +109,9 @@ func TestNewChat(t *testing.T) {
 		heading := rows[len(rows)-1].Kids[0]
 
 		x, y := heading.X+2, heading.Y+heading.H/2
-		c.app.Press(x, y, 0)
-		c.app.Release(x, y, 0)
-		c.app.Key("", "a", 0, input.Ctrl)
+		c.app.Ctx.Press(x, y, 0)
+		c.app.Ctx.Release(x, y, 0)
+		c.app.Ctx.Key("", "a", input.Ctrl)
 		require.Same(t, heading, c.app.Ctx.Focus)
 		time.Sleep(40 * time.Millisecond)
 		clock.Advance(time.Second)
@@ -119,9 +119,9 @@ func TestNewChat(t *testing.T) {
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 
-		c.app.Key("", "c", 0, input.Ctrl)
+		c.app.Ctx.Key("", "c", input.Ctrl)
 		require.Equal(t, "Assistant", clock.Clipboard())
-		c.app.Key("", "Escape", 0, 0)
+		c.app.Ctx.Key("", "Escape", 0)
 		clock.Advance(time.Second)
 		require.NotEqual(t, "### Assistant\n", c.blocks[2].text)
 	})
@@ -139,22 +139,22 @@ func TestNewChat(t *testing.T) {
 
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
-		c.app.Key("/ta", "", 0, 0)
+		c.app.Ctx.Key("/ta", "", 0)
 		require.Equal(t, 1, c.app.Ctx.Popups.Len())
-		c.app.Key("", "Tab", 0, 0)
+		c.app.Ctx.Key("", "Tab", 0)
 		require.Zero(t, c.app.Ctx.Popups.Len())
-		c.app.Key("", "Return", 0, input.Shift)
+		c.app.Ctx.Key("", "Return", input.Shift)
 		require.Equal(t, "/table \n", c.prompt.TextValue())
 
-		c.app.Key("", "Return", 0, 0)
+		c.app.Ctx.Key("", "Return", 0)
 		require.Empty(t, c.prompt.TextValue())
 		require.Len(t, c.blocks, 3)
 		require.NotNil(t, c.cancel)
 
-		c.app.Key("", "p", 0, input.Ctrl|input.Shift)
+		c.app.Ctx.Key("", "p", input.Ctrl|input.Shift)
 		require.Equal(t, 1, c.app.Ctx.Popups.Len())
-		c.app.Key("older", "", 0, 0)
-		c.app.Key("", "Return", 0, 0)
+		c.app.Ctx.Key("older", "", 0)
+		c.app.Ctx.Key("", "Return", 0)
 		require.Len(t, c.blocks, 10003)
 
 		_, drawErr = c.app.Render(640, 480, true)
