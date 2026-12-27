@@ -70,8 +70,13 @@ func (l *ChildList) Replace(previous, next Widget) bool {
 // Remove detaches a member after running its owner's cleanup hooks.
 func (l *ChildList) Remove(w Widget) bool {
 	child := BaseOf(w)
+	if child == nil || child.Detaching() {
+		return false
+	}
 
-	return child != nil && !child.Detaching() && l.detach(child, nil)
+	_, ok := l.detach(child, nil, nil)
+
+	return ok
 }
 
 // Move reorders a member without detaching it or interrupting an edit.
@@ -152,12 +157,23 @@ func (l *ChildList) insert(w Widget, index int, old *Base) bool {
 		return false
 	}
 
-	if source != nil && (!source.detach(child, n.Ctx()) || !l.canAdd(child)) {
-		return false
+	if source != nil {
+		next := n.Ctx()
+		owners, ok := source.detach(child, next, nil)
+
+		if len(owners) != 0 {
+			defer next.stopDepartedMotions(owners)
+		}
+
+		if !ok || !l.canAdd(child) {
+			return false
+		}
 	}
 
 	if old != nil {
-		return l.unlink(old, nil, child)
+		_, ok := l.detach(old, nil, child)
+
+		return ok
 	}
 
 	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
@@ -226,13 +242,10 @@ func (l *ChildList) position(child *Base) int {
 	return slices.Index(l.nodes, child)
 }
 
-func (l *ChildList) detach(child *Base, next *Context) bool {
-	return l.unlink(child, next, nil) && child.parent == nil && child.ctxRoot == nil
-}
-
-func (l *ChildList) unlink(child *Base, next *Context, replacement *Base) bool {
+// A same-context transfer must reconcile its original owners even if Detached redirects the child.
+func (l *ChildList) detach(child *Base, next *Context, replacement *Base) ([]*Base, bool) {
 	if l.position(child) < 0 {
-		return false
+		return nil, false
 	}
 
 	p := l.owner
@@ -247,7 +260,7 @@ func (l *ChildList) unlink(child *Base, next *Context, replacement *Base) bool {
 	}
 
 	if child.parent != p {
-		return false
+		return nil, false
 	}
 
 	ctx := child.Ctx()
@@ -260,22 +273,26 @@ func (l *ChildList) unlink(child *Base, next *Context, replacement *Base) bool {
 	p.Relayout()
 
 	if !l.vacate(child, replacement) {
-		return false
+		return nil, false
 	}
 
-	if ctx != next || next == nil {
+	var owners []*Base
+
+	if ctx != nil && ctx == next {
+		owners = ctx.motionOwners(child)
+	} else {
 		child.detachA11yLinks(child)
-	}
 
-	if ctx != nil && ctx != next {
-		ctx.stopTreeMotions(child)
+		if ctx != nil {
+			ctx.stopTreeMotions(child)
+		}
 	}
 
 	if c, ok := p.widget.(DetachObserver); ok {
 		c.Detached(child)
 	}
 
-	return true
+	return owners, replacement != nil || child.parent == nil && child.ctxRoot == nil
 }
 
 func (l *ChildList) vacate(child, replacement *Base) bool {
