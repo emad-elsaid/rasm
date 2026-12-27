@@ -529,9 +529,13 @@ func (n *Strip) Detach(*rasm.Base) {
 	n.Pages()
 }
 
-// Detached releases a strip control after it leaves the child list.
+// Detached releases strip controls and clears page order when the strip empties.
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
+
+	if len(n.owner.Kids) == n.controlCount() {
+		n.Pages()
+	}
 }
 
 // Pages excludes strip controls from selection regardless of child order.
