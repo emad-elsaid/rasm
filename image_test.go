@@ -132,7 +132,7 @@ func TestContext_ImageCache(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, want, w)
 
-				ib, _, _ := n.ref.drawFrame(n.Ctx(), Pixels(0, 0, 4, 4), imgFit(), false)
+				ib, _, _ := n.ref.drawFrame(n.Ctx(), imgFit(), false)
 				require.NotNil(t, ib)
 				require.Equal(t, want, ib.SrcX)
 			}
@@ -381,7 +381,7 @@ func TestImageCache_Clear(t *testing.T) {
 		require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
 
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
-		frame, _, _ := ref.drawFrame(ctx, Pixels(0, 0, 8, 8), imbuf.FitWithin(8, 8), false)
+		frame, _, _ := ref.drawFrame(ctx, imbuf.FitWithin(8, 8), false)
 		require.NotNil(t, frame)
 		require.Equal(t, image.Pt(10, 5), image.Pt(frame.SrcX, frame.SrcY))
 		require.Equal(t, image.Pt(8, 4), image.Pt(frame.X, frame.Y))
@@ -589,7 +589,7 @@ func TestImagePassBegin(t *testing.T) {
 
 		for i := range idleSourceLimit {
 			ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path+strconv.Itoa(i))}
-			ref.drawFrame(ctx, rect, imgFit(), true)
+			ref.drawFrame(ctx, imgFit(), true)
 		}
 
 		pass.endPass()
@@ -946,7 +946,7 @@ func TestImageCache_Scaled(t *testing.T) {
 			if read == "draw" {
 				ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 
-				frame, _, _ = ref.drawFrame(ctx, Pixels(0, 0, 4, 4), imgFit(), false)
+				frame, _, _ = ref.drawFrame(ctx, imgFit(), false)
 			} else {
 				require.Equal(t, idleSourceLimit+1, cache.Poll())
 
@@ -1371,11 +1371,11 @@ func TestImageCache_Tick(t *testing.T) {
 
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 		rect := Pixels(0, 0, 4, 4)
-		frame, _, _ := ref.drawFrame(ctx, rect, imgFit(), true)
+		frame, _, _ := ref.drawFrame(ctx, imgFit(), true)
 		require.Nil(t, frame)
 		require.NoError(t, os.Rename(path+".away", path))
 
-		frame, _, _ = ref.drawFrame(ctx, rect, imgFit(), true)
+		frame, _, _ = ref.drawFrame(ctx, imgFit(), true)
 		require.NotNil(t, frame)
 		imageNoteWaiter(ctx, path, rect, frame.Key)
 		require.NotZero(t, imageNextDue(ctx))
@@ -1396,7 +1396,7 @@ func TestImageCache_Tick(t *testing.T) {
 		}
 
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
-		frame, _, _ := ref.drawFrame(ctx, Pixels(0, 0, 4, 4), imgFit(), true)
+		frame, _, _ := ref.drawFrame(ctx, imgFit(), true)
 		require.NotNil(t, frame)
 		require.Equal(t, image.Pt(info.Width, info.Height), image.Pt(frame.X, frame.Y))
 	})
@@ -1414,7 +1414,7 @@ func TestImageCache_Tick(t *testing.T) {
 		path := writeGIF(t)
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 		bounds := Pixels(0, 0, 4, 4)
-		first, _, _ := ref.drawFrame(a, bounds, imgFit(), true)
+		first, _, _ := ref.drawFrame(a, imgFit(), true)
 		require.NotNil(t, first)
 
 		pixel := first.Rect[0]
@@ -1425,7 +1425,7 @@ func TestImageCache_Tick(t *testing.T) {
 		cache.source(path).animDue = time.Now().Add(-time.Second)
 		require.True(t, cache.Tick())
 
-		still, _, _ := ref.drawFrame(b, bounds, imgFit(), true)
+		still, _, _ := ref.drawFrame(b, imgFit(), true)
 		require.NotNil(t, still)
 		require.Equal(t, pixel, still.Rect[0])
 		require.Empty(t, b.pending)

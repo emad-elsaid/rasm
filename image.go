@@ -311,7 +311,6 @@ func samePixels(a, b []uint32) bool {
 
 func (r *imageRef) drawFrame(
 	ctx *Context,
-	bounds image.Rectangle,
 	target imbuf.ImageFit,
 	animate bool,
 ) (ib *imbuf.ImBuf, source string, cropped bool) {
@@ -325,12 +324,6 @@ func (r *imageRef) drawFrame(
 	case imageRefTimed:
 		if r.timed == nil {
 			return nil, "", false
-		}
-
-		imageNoteTimed(ctx, r.timed, bounds)
-
-		if r.timed.Prepare != nil {
-			r.timed.Prepare()
 		}
 
 		if frame := r.timed.Frame; frame != nil {
