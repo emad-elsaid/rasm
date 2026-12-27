@@ -3,7 +3,11 @@
 // Package parity supplies shared scenes and pixel measurements for backend tests.
 package parity
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"fmt"
+
+	"github.com/emad-elsaid/rasm/gpu"
+)
 
 // Width and Height are the parity frame dimensions in pixels.
 const (
@@ -139,7 +143,7 @@ func AtlasChurn(s gpu.Sink, frame int) error {
 	s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
 
 	for i := range 8 {
-		txt := string(rune('A'+i)) + string("abcdefgh"[frame])
+		txt := fmt.Sprintf("%c%c", 'A'+i, 'a'+frame)
 		s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
 	}
 

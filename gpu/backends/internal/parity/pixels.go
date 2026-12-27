@@ -138,9 +138,9 @@ func CountBright(px []uint32) int {
 	return n
 }
 
-// RGBDiff returns the largest channel difference and number of differing channels.
+// RGBDiff returns the largest channel difference and differing channel count over shared pixels.
 func RGBDiff(got, want []uint32) (worst, count int) {
-	for i := range got {
+	for i := range min(len(got), len(want)) {
 		for shift := 0; shift < 24; shift += 8 {
 			d := abs(int(got[i]>>shift&255) - int(want[i]>>shift&255))
 
