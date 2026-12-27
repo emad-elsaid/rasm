@@ -9,9 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -29,6 +26,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 const (
@@ -60,8 +58,6 @@ type Filebrowser struct {
 	OnChange                  func(directory string)
 	OnSubmit                  func(paths []string)
 	rasm.Base
-	children rasm.Container
-
 	state *dialog
 }
 
@@ -71,17 +67,16 @@ func (w *Filebrowser) Init() {
 		return
 	}
 
-	w.state = &dialog{Browser: rasm.Init(&filelist.Filelist{}).Browser()}
-	rasm.InitBase(w, w.children.Component())
+	w.state = &dialog{Self: w}
+	rasm.InitBase(w)
 
 	f := w.state
 
+	f.Browser = f.listing.Browser()
 	f.HistoryLimit, f.Places().RecentLimit = w.HistoryLimit, w.RecentLimit
-	f.Self = w
 
 	fbBuildHeader(f)
 	fbBuildSide(f)
-	w.children.Add(f.List)
 	fbBuildExec(f)
 
 	f.bind()
@@ -94,10 +89,6 @@ func (w *Filebrowser) Init() {
 
 	if len(w.Filters) > 0 {
 		w.SetFilters(w.Filters)
-	}
-
-	if w.Button != "" {
-		w.SetButton(w.Button)
 	}
 
 	parent, name := filepath.Split(w.Filename)
@@ -122,6 +113,56 @@ func (w *Filebrowser) Init() {
 	}
 
 	fbBindHandlers(w)
+}
+
+// ChildCount includes all permanent controls, even when hidden.
+func (w *Filebrowser) ChildCount() int {
+	if w.state == nil {
+		return 0
+	}
+
+	return 14
+}
+
+// Child returns a header, sidebar, listing or action control in tree order.
+func (w *Filebrowser) Child(i int) rasm.Widget {
+	f := w.state
+	if f == nil {
+		return nil
+	}
+
+	switch i {
+	case 0:
+		return &f.BPrev
+	case 1:
+		return &f.BNext
+	case 2:
+		return &f.BParent
+	case 3:
+		return &f.BRefresh
+	case 4:
+		return &f.BNewDir
+	case 5:
+		return &f.Path
+	case 6:
+		return &f.SearchF
+	case 7:
+		return &f.BHidden
+	case 8:
+		return &f.Side
+	case 9:
+		return &f.listing
+	case 10:
+		return &f.Fname
+	case 11:
+		return &f.FilterDD
+	case 12:
+		return &f.BCancel
+	case 13:
+		return &f.BExec
+	}
+
+	return nil
 }
 
 func fbBindHandlers(widget *Filebrowser) {
@@ -151,55 +192,34 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "filebrowser", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive}
 }
 
-func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.Button {
-	b := rasm.Init(&button.Button{Caption: text.Text{Text: label}})
-	f.Self.children.Add(b)
-
-	if !icon.IsZero() {
-		b.Icon = icon
-	}
-
-	b.SetTooltip(tooltip.Text(tip))
-
+func fbButton(b *button.Button, icon icons.Icon, tip string, cb func()) {
+	b.Icon = icon
+	b.Tooltip = tooltip.Text(tip)
 	b.OnClick = cb
-
-	return b
 }
 
 func fbBuildHeader(f *dialog) {
-	f.BPrev = fbButton(f, icons.Back(), "", "Move to previous folder", f.GoBack)
-	f.BNext = fbButton(f, icons.Forward(), "", "Move to next folder", f.GoForward)
-	f.BParent = fbButton(f, icons.FileParent(), "", "Move to parent directory", f.GoParent)
-	f.BRefresh = fbButton(f, icons.FileRefresh(), "", "Refresh the file list", f.Reload)
-	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", f.CreateFolder)
+	fbButton(&f.BPrev, icons.Back(), "Move to previous folder", f.GoBack)
+	fbButton(&f.BNext, icons.Forward(), "Move to next folder", f.GoForward)
+	fbButton(&f.BParent, icons.FileParent(), "Move to parent directory", f.GoParent)
+	fbButton(&f.BRefresh, icons.FileRefresh(), "Refresh the file list", f.Reload)
+	fbButton(&f.BNewDir, icons.Newfolder(), "Create a new folder", f.CreateFolder)
 
-	f.Path = rasm.Init(&textfield.TextField{})
-	f.Path.SetTooltip(tooltip.Text("Directory path"))
-
+	f.Path.Tooltip = tooltip.Text("Directory path")
 	f.Path.BeforeChange = func() { f.Navigate(f.Path.Text, true) }
-	f.Self.children.Add(f.Path)
 
-	f.SearchF = rasm.Init(&search.Search{})
 	f.SearchF.Placeholder = "Filter"
 	f.SearchF.BeforeChange = func() { f.SetSearch(f.SearchF.TextValue()) }
-	f.Self.children.Add(f.SearchF)
 
-	f.BHidden = rasm.Init(&toggle.Toggle{})
-	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
-
+	f.BHidden.Tooltip = tooltip.Text("Show hidden dot files (Ctrl+H)")
 	f.BHidden.BeforeChange = func() {
 		f.SetShowHidden(f.BHidden.Value != 0)
 	}
-	f.Self.children.Add(f.BHidden)
-
 	f.BHidden.Icon = icons.HideOn()
 	f.BHidden.IconOn = icons.HideOff()
 }
 
 func fbBuildSide(f *dialog) {
-	f.Side = rasm.Init(&column.Column{})
-	f.Self.children.Add(f.Side)
-
 	f.Side.SetPaddingUnits(fbMargin)
 	f.Side.SetSpacingUnits(0.2)
 
@@ -212,9 +232,7 @@ func fbBuildSide(f *dialog) {
 }
 
 func fbBuildExec(f *dialog) {
-	f.Fname = rasm.Init(&textfield.TextField{})
-	f.Fname.SetTooltip(tooltip.Text("File name"))
-
+	f.Fname.Tooltip = tooltip.Text("File name")
 	f.Fname.BeforeChange = func() {
 		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {
@@ -229,16 +247,12 @@ func fbBuildExec(f *dialog) {
 
 		f.UpdateExec()
 	}
-	f.Self.children.Add(f.Fname)
 
-	f.FilterDD = rasm.Init(&dropdown.Dropdown{})
 	f.FilterDD.BeforeChange = func() {
 		f.SetFilter(int(f.FilterDD.Value))
 	}
-	f.Self.children.Add(f.FilterDD)
 
-	f.BCancel = fbButton(f, icons.Icon{}, "Cancel", "", func() { f.Finish(FBStateCancelled) })
-	f.BExec = fbButton(f, icons.Icon{}, "", "", f.Submit)
+	f.BCancel.Caption.Text = "Cancel"
 	f.BExec.SetActiveDefault(true)
 }
 
@@ -251,8 +265,8 @@ func (w *Filebrowser) Destroy() {
 	f.Places().Clear()
 	f.HistoryFree()
 
+	f.List = nil
 	f.Result = nil
-	f.ExecLabel = ""
 	w.state = nil
 }
 
@@ -371,7 +385,7 @@ func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
 
 	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
 	if f.Side.Parent() == &w.Base {
-		fbArrangeShown(rd, f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
+		fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
 	}
 
 	mx, mw := r.Xmin+sideW, r.W()-sideW
@@ -379,8 +393,8 @@ func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
 
 	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
 
-	if f.List.Parent() == &w.Base {
-		rasm.Arrange(f.List, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
+	if f.listing.Parent() == &w.Base {
+		rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 	}
 }
 
@@ -563,26 +577,23 @@ func (w *Filebrowser) File() string {
 	return w.state.Fname.Text
 }
 
-// SetButton changes the execute button label.
-func (w *Filebrowser) SetButton(text string) {
-	w.Stale()
+// SetButton changes the execute label or restores the mode default for an empty label.
+func (w *Filebrowser) SetButton(label string) {
+	w.Button = label
+	w.InvalidateContent()
+}
 
-	w.state.ExecLabel = text
-	w.state.UpdateExec()
-	w.Relayout()
-	w.Invalidate()
+// InvalidateContent applies direct Button edits while preserving overwrite confirmation.
+func (w *Filebrowser) InvalidateContent() {
+	if w.state != nil {
+		w.state.UpdateExec()
+	}
 }
 
 // SetSearch updates the search field and filters the listing.
 func (w *Filebrowser) SetSearch(query string) {
-	w.Stale()
-
-	if field := w.state.SearchF; field != nil {
-		field.SetTextValue(query)
-		w.state.SetSearch(query)
-		field.Invalidate()
-	}
-
+	w.state.SearchF.SetTextValue(query)
+	w.state.SetSearch(query)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -642,10 +653,8 @@ func (w *Filebrowser) SetShowHidden(show bool) {
 
 	w.state.SetShowHidden(show)
 
-	if hidden := w.state.BHidden; hidden != nil {
-		hidden.Value = scalar.Btof(show)
-		hidden.Invalidate()
-	}
+	w.state.BHidden.Value = scalar.Btof(show)
+	w.state.BHidden.Invalidate()
 }
 
 // ShowHidden reports whether hidden entries are shown.
@@ -769,13 +778,13 @@ func (w *Filebrowser) DialogSize() (width, height int) {
 	return scalar.IRound(fbDialogW * unit), scalar.IRound(fbDialogH * unit)
 }
 
-// List returns the browser's file listing.
+// List returns the browser's fixed listing, or nil before initialization and after release.
 func (w *Filebrowser) List() *filelist.Filelist {
 	if w.state == nil {
 		return nil
 	}
 
-	return w.state.List
+	return &w.state.listing
 }
 
 // FBMode selects which paths the browser accepts.
@@ -804,21 +813,21 @@ const (
 
 type dialog struct {
 	*filelist.Browser
-	Self      *Filebrowser
-	Mode      FBMode
-	State     FBState
-	ExecLabel string
-	Result    []string
+	Self   *Filebrowser
+	Mode   FBMode
+	State  FBState
+	Result []string
 
 	// Dialog controls.
-	BPrev, BNext, BParent, BRefresh, BNewDir *button.Button
-	BCancel, BExec                           *button.Button
-	Path, Fname                              *textfield.TextField
-	SearchF                                  *search.Search
-	BHidden                                  *toggle.Toggle
-	Side                                     *column.Column
-
-	FilterDD *dropdown.Dropdown
+	BPrev, BNext, BParent, BRefresh, BNewDir button.Button
+	Path                                     textfield.TextField
+	SearchF                                  search.Search
+	BHidden                                  toggle.Toggle
+	Side                                     column.Column
+	listing                                  filelist.Filelist
+	Fname                                    textfield.TextField
+	FilterDD                                 dropdown.Dropdown
+	BCancel, BExec                           button.Button
 
 	// region rects, screen space
 	RSide, RHeader, RExec rasm.Rect
@@ -828,24 +837,22 @@ type dialog struct {
 
 // UpdateExec labels the action "Overwrite" when saving over an existing file.
 func (f *dialog) UpdateExec() {
-	labels := [...]string{"Open", "Save", "Accept"}
-	typed := f.Fname.Text
+	label := f.Self.Button
+	if label == "" {
+		label = [...]string{"Open", "Save", "Accept"}[f.Mode]
+	}
 
-	p := filelist.PathResolve(f.Dir(), typed)
-	overwrite := f.Mode == FBModeSave && typed != "" && filelist.PathExists(p) && !filelist.PathIsDir(p)
-	label := labels[f.Mode]
-
-	if overwrite {
-		label = "Overwrite"
-	} else if f.ExecLabel != "" {
-		label = f.ExecLabel
+	if f.Mode == FBModeSave && f.Fname.Text != "" {
+		p := filelist.PathResolve(f.Dir(), f.Fname.Text)
+		if filelist.PathExists(p) && !filelist.PathIsDir(p) {
+			label = "Overwrite"
+		}
 	}
 
 	if f.BExec.DisplayText() != label {
 		f.BExec.SetText(label)
+		f.BExec.Invalidate()
 	}
-
-	f.BExec.Invalidate()
 }
 
 // Finish records the dialog state, saves successful choices in recent places and emits a submit event.
@@ -893,7 +900,7 @@ func (f *dialog) Submit() {
 
 	if f.Mode == FBModeOpen && !filelist.PathExists(p) {
 		f.Err = "File not found: " + typed
-		f.List.Invalidate()
+		f.listing.Invalidate()
 
 		return
 	}
@@ -941,6 +948,9 @@ func (f *dialog) bind() {
 	f.OnNavigate = f.navigated
 	f.OnSubmit = f.Submit
 	f.OnCancel = func() { f.Finish(FBStateCancelled) }
+	f.BExec.OnClick = f.OnSubmit
+	f.BCancel.OnClick = f.OnCancel
+
 	f.OnHidden = func(hidden bool) {
 		f.BHidden.Value = scalar.Btof(hidden)
 		f.BHidden.Invalidate()
