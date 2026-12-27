@@ -17,7 +17,11 @@ if err != nil {
 	return err
 }
 defer file.Close()
-view := rasm.Init(&video.Video{Source: file, Repeat: true})
+view := rasm.Init(&video.Video{
+	Source:   file,
+	Repeat:   true,
+	ImageFit: rasm.FitContain,
+})
 a := app.New()
 a.NewWindow("Video", view)
 defer a.Close()
@@ -32,7 +36,10 @@ response body can't seek. The source limit is 256 MiB. Check
 `Init` passes `Source` to the player and clears the field.
 `Paused`, `Repeat`, and `PosterPath` configure that player when it opens.
 During playback, call `Play`, `Pause`, `SetLoop`, or `SetPoster` on the player.
-Change `FitMode` on the view to adjust how frames fit.
+
+The default stretches frames to fill the view.
+Set `view.ImageFit` to `rasm.FitContain` to preserve the aspect ratio without cropping.
+`SetVideo` and `SetTimedImage` also set `ImageFit`.
 
 The view reads `OnState` and `OnEnded` while it displays the player it opened.
 `OnState` can read `view.Video()` even during `Init`.
@@ -69,7 +76,7 @@ its format. For example, use `import _ "image/png"` for a `.png` poster.
 | `Paused` | `bool` | Start with playback paused. |
 | `Repeat` | `bool` | Start with looping enabled. |
 | `PosterPath` | `string` | Initial fallback image on disk. |
-| `FitMode` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
+| `ImageFit` | `int` | Zero means `rasm.FitFill`. Other choices are `rasm.FitContain`, `rasm.FitCover`, `rasm.FitNone`, and `rasm.FitScaleDown`. |
 | `OnState` | `func(int)` | Receives playback state changes. |
 | `OnEnded` | `func()` | Runs after `OnState` reports `video.Ended`. |
 

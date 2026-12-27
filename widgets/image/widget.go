@@ -16,7 +16,6 @@ type Image struct {
 	rasm.ImageData
 	Source string // Initial path, consumed by Init.
 	FS     fs.FS  // Initial filesystem, consumed by Init.
-	Fit    string
 }
 
 // Init binds the image at its final address.
@@ -26,7 +25,7 @@ func (n *Image) Init() {
 	}
 
 	rasm.InitBase(n, &n.ImageData)
-	n.SetImageSourceFS(n.FS, n.Source, ParseFit(n.Fit))
+	n.SetImageSourceFS(n.FS, n.Source, n.ImageFit)
 
 	n.Source, n.FS = "", nil
 	n.SetImageFrame(n.ImageFrame)
@@ -35,15 +34,7 @@ func (n *Image) Init() {
 // SetSource changes the path, keeping the filesystem and fit.
 func (n *Image) SetSource(src string) {
 	if n != nil {
-		n.SetImageSourceFS(n.ImageFS(), src, ParseFit(n.Fit))
-	}
-}
-
-// SetImageSourceFS replaces the filesystem, path and fit together.
-func (n *Image) SetImageSourceFS(fsys fs.FS, src string, fit int) {
-	if n != nil {
-		n.Fit = FitName(fit)
-		n.ImageData.SetImageSourceFS(fsys, src, fit)
+		n.SetImageSourceFS(n.ImageFS(), src, n.ImageFit)
 	}
 }
 
@@ -84,7 +75,7 @@ func (n *Image) Measure(rd *rasm.Renderer) (width, height float32) {
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.DrawNodeImageFit(&n.Base, ParseFit(n.Fit), n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
+	rd.DrawNodeImageFit(&n.Base, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 }
 
 // WidgetInfo exposes the image as noninteractive content.

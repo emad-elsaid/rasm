@@ -20,7 +20,7 @@ func TestNormalGeom(t *testing.T) {
 		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
 		require.Equal(t, "normal", n.Type())
-		require.InDelta(t, 4, n.HeightUnits, 0)
+		require.InDelta(t, 4, BallSize(n), 0)
 
 		n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 
@@ -110,6 +110,33 @@ func TestNormal_Drag(t *testing.T) {
 		s.Cancel(0)
 		require.Equal(t, direction, n.Direction)
 		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("returning to the same color preserves redo", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 94, 94)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(2, 47, 0)
+		require.True(t, s.Ctx.History.Undo())
+
+		direction := [3]float64{0.6, 0.8, 0}
+
+		n.Direction = direction
+
+		before := n.ColorValue()
+
+		s.Press(47, 47, 0)
+		s.Release(74, 11, 0)
+		require.Equal(t, before, n.ColorValue())
+
+		undo, redo := s.Ctx.History.Depth()
+		require.Equal(t, [2]int{0, 1}, [2]int{undo, redo})
+		require.Equal(t, direction, n.Direction)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, start, n.Direction)
 	})
 
 	t.Run("Empty disk", func(t *testing.T) {
@@ -280,6 +307,17 @@ func TestNormal_Measure(t *testing.T) {
 	w, h := rasm.Natural(normal, rd)
 	require.InDelta(t, 4*u, w, 0)
 	require.InDelta(t, 4*u, h, 0)
+
+	normal.HeightUnits = 7
+	w, h = normal.Measure(rd)
+	require.InDelta(t, 7*u, w, 0)
+	require.InDelta(t, 7*u, h, 0)
+
+	normal.HeightUnits = 0
+	w, h = normal.Measure(rd)
+	require.InDelta(t, 4*u, w, 0)
+	require.InDelta(t, 4*u, h, 0)
+	require.InDelta(t, 4, BallSize(normal), 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

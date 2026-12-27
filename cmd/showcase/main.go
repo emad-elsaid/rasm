@@ -734,7 +734,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 }
 
 func (d *demo) scopesPage() rasm.Widget {
-	preview := rasm.Init(&image.Image{})
+	preview := rasm.Init(&image.Image{ImageFit: rasm.FitContain})
 	view := rasm.Init(&zoomview.ZoomView{
 		Content: preview,
 		Rulers:  true,
@@ -2001,29 +2001,25 @@ func (d *demo) mediaPage() rasm.Widget {
 		return page("Media assets could not be generated: " + reason)
 	}
 
-	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
+	fits := []int{rasm.FitFill, rasm.FitContain, rasm.FitCover, rasm.FitNone, rasm.FitScaleDown}
 
 	cells := make([]rasm.Widget, 0, len(fits))
 	for _, fit := range fits {
-		img := rasm.Init(&image.Image{Source: d.assets.gradient, FS: d.assets.fs, Fit: fit})
+		label := &text.Text{Text: image.FitName(fit), Muted: true}
+		img := rasm.Init(&image.Image{Source: d.assets.gradient, FS: d.assets.fs, ImageFit: fit})
 		img.SetHeight(5)
 
-		cells = append(
-			cells,
-			rasm.Init(
-				&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: fit, Muted: true}), img}},
-			),
-		)
+		cells = append(cells, &column.Column{Spacing: 4, Content: []rasm.Widget{label, img}})
 	}
 
-	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
+	fitPanel := section("Object fit", "One gradient, five fit modes: fill, contain, cover, none and scale-down.",
 		rasm.Init(&grid.Grid{Spacing: 8, Columns: 2, Content: cells}),
 	)
 
-	still := rasm.Init(&image.Image{Source: d.assets.checker, FS: d.assets.fs, Fit: "contain"})
+	still := rasm.Init(&image.Image{Source: d.assets.checker, FS: d.assets.fs, ImageFit: rasm.FitContain})
 	still.SetHeight(5)
 
-	animated := rasm.Init(&image.Image{Source: d.assets.anim, FS: d.assets.fs, Fit: "contain"})
+	animated := rasm.Init(&image.Image{Source: d.assets.anim, FS: d.assets.fs, ImageFit: rasm.FitContain})
 	animated.SetHeight(7)
 
 	images := section("Still and animated", "Rasm decodes at the drawn size and keeps GIF frames moving.",
@@ -2036,9 +2032,12 @@ func (d *demo) mediaPage() rasm.Widget {
 }
 
 func (d *demo) videoSection() rasm.Widget {
-	videoWidget := rasm.Init(
-		&video.Video{Source: bytes.NewReader(d.assets.video), Paused: true, Repeat: true, FitMode: "cover"},
-	)
+	videoWidget := rasm.Init(&video.Video{
+		Source:   bytes.NewReader(d.assets.video),
+		Paused:   true,
+		Repeat:   true,
+		ImageFit: rasm.FitCover,
+	})
 	videoWidget.SetGeometry(rasm.Geom{Reqh: 7 * float32(rasm.Unit())})
 
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",

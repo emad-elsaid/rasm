@@ -5,8 +5,9 @@ Drag the lit sphere to aim it.
 The center points toward you along +Z. At the rim, Z is zero.
 The ball ignores input when its diameter is four pixels or less.
 
-Each drag that changes the direction adds one undo step on release.
-Canceling restores the starting direction and keeps your redo steps.
+History compares the starting and final directions at `float32` precision.
+A change adds one undo step on release.
+Canceling or dragging back to the starting direction restores the exact vector and keeps your redo steps.
 
 ## Attributes
 
@@ -14,7 +15,7 @@ Canceling restores the starting direction and keeps your redo steps.
 |---|---|---|
 | `Label` | `string` | Accessibility label. The widget hides it from view. |
 | `Direction` | `[3]float64` | Current direction. `Init` normalizes the initial vector. |
-| `HeightUnits` | `float32` | Widget size in units. The default is 4 for zero. |
+| `HeightUnits` | `float32` | Widget size in units. Use zero for the default of 4 units. |
 | `OnChange` | `func([3]float64)` | Receives the current direction. |
 
 ## Set a direction

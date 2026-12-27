@@ -88,13 +88,33 @@ func TestVideo_Poster(t *testing.T) {
 	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
 }
 
+func TestVideo_Draw(t *testing.T) {
+	view := rasm.Init(&Video{ImageFit: rasm.FitContain})
+	frame := imbuf.FromRGBA([]byte{255, 0, 0, 255}, 1, 1, 0)
+	view.SetTimedImage(&rasm.TimedImage{Frame: frame}, rasm.FitFill)
+
+	rd := rasm.NewRenderer()
+	r := coretest.Frame(rd, 12, 4)
+	rasm.Arrange(view, 0, 0, 12, 4, rd)
+	view.Draw(rd)
+	require.NotZero(t, r.Pixels()[0])
+	require.Equal(t, "fill", view.Fit())
+
+	view.ImageFit = rasm.FitContain
+
+	clear(r.Pixels())
+	view.Draw(rd)
+	require.Zero(t, r.Pixels()[0])
+	require.NotZero(t, r.Pixels()[6])
+}
+
 func TestVideo_SetVideo(t *testing.T) {
 	t.Run("the current fit applies to a borrowed player", func(t *testing.T) {
-		view := rasm.Init(&Video{FitMode: "none"})
+		view := rasm.Init(&Video{ImageFit: rasm.FitNone})
 		view.SetVideo(OpenReader(bytes.NewReader(videoclip.Bytes())), rasm.FitFill)
 		require.Equal(t, "fill", view.Fit())
 
-		view.FitMode = "cover"
+		view.ImageFit = rasm.FitCover
 		require.Equal(t, "cover", view.Fit())
 	})
 
@@ -223,7 +243,7 @@ func TestVideo_Init(t *testing.T) {
 		_, err := src.Seek(10, io.SeekStart)
 		require.NoError(t, err)
 
-		widget := rasm.Init(&Video{Source: src, Paused: true, FitMode: "fill"})
+		widget := rasm.Init(&Video{Source: src, Paused: true, ImageFit: rasm.FitFill})
 		player := widget.Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Paused, player.State())
@@ -313,7 +333,7 @@ func TestVideo_Init(t *testing.T) {
 			Source:     bytes.NewReader([]byte("invalid")),
 			Repeat:     true,
 			PosterPath: "poster.png",
-			FitMode:    "cover",
+			ImageFit:   rasm.FitCover,
 			Paused:     true,
 			OnState:    func(s int) { states = append(states, s) },
 			OnEnded:    func() { ended++ },
@@ -353,12 +373,12 @@ func TestVideo_Init(t *testing.T) {
 		require.Equal(t, "video", empty.Type())
 		require.Nil(t, empty.Video())
 		require.Equal(t, Error, empty.Video().State())
-		require.Equal(t, "contain", empty.Fit())
+		require.Equal(t, "fill", empty.Fit())
 		empty.Video().Play()
 		empty.Video().Pause()
 		empty.Video().Seek(time.Second)
 
-		require.Equal(t, "fill", rasm.Init(&Video{Source: bytes.NewReader(nil), FitMode: "fill"}).Fit())
+		require.Equal(t, "contain", rasm.Init(&Video{Source: bytes.NewReader(nil), ImageFit: rasm.FitContain}).Fit())
 		require.True(t, rasm.Init(&Video{Source: bytes.NewReader(nil)}).Autoplay())
 	})
 }

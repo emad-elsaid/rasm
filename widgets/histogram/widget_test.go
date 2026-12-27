@@ -17,7 +17,6 @@ func TestSet(t *testing.T) {
 	h := rasm.Init(&Histogram{})
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
-	require.InDelta(t, 5, h.HeightUnits, 0)
 
 	Set(h, []float32{0, 1, 0.5}, 3, 1)
 
@@ -38,9 +37,10 @@ func TestSet(t *testing.T) {
 
 func TestHistogram_Draw(t *testing.T) {
 	t.Run("live bins and channel count", func(t *testing.T) {
-		bins := []float64{0, 1, 0}
+		bins := []float64{0, 0, 0}
 		h := rasm.Init(&Histogram{Bins: bins})
-		clear(bins)
+
+		bins[1] = 1
 
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 100)
@@ -141,8 +141,11 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, int((red>>16)&0xff), int(red&0xff)+20)
 		require.Greater(t, int(blue&0xff), int((blue>>16)&0xff)+20)
 
-		SetHistogramBins(h, []float64{0, 0, 0}, 1)
-		SetHistogramBins(h, []float64{0, 1, 0}, 5)
+		bins := []float64{0, 1, 0}
+		SetHistogramBins(h, bins, 5)
+		clear(bins)
+		require.Equal(t, []float64{0, 1, 0}, h.Bins)
+		require.Equal(t, 3, h.Channels)
 	})
 }
 
@@ -158,6 +161,14 @@ func TestHistogram_Measure(t *testing.T) {
 
 	w, h := rasm.Natural(hist, rd)
 	require.InDelta(t, 6*u, w, 0)
+	require.InDelta(t, 5*u, h, 0)
+
+	hist.HeightUnits = 7
+	_, h = hist.Measure(rd)
+	require.InDelta(t, 7*u, h, 0)
+
+	hist.HeightUnits = 0
+	_, h = hist.Measure(rd)
 	require.InDelta(t, 5*u, h, 0)
 }
 

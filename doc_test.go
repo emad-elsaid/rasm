@@ -1093,14 +1093,14 @@ func sampleBrowser(dir string) rasm.Widget {
 }
 
 func sampleImage() rasm.Widget {
-	w := rasm.Init(&image.Image{})
+	w := rasm.Init(&image.Image{ImageFit: rasm.FitContain})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w
 }
 
 func sampleVideo() rasm.Widget {
-	w := rasm.Init(&video.Video{Source: bytes.NewReader(nil), Paused: true})
+	w := rasm.Init(&video.Video{Source: bytes.NewReader(nil), Paused: true, ImageFit: rasm.FitContain})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w

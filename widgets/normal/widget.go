@@ -4,6 +4,7 @@
 package normal
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/emad-elsaid/rasm"
@@ -33,10 +34,6 @@ func (n *Normal) Init() {
 	}
 
 	rasm.InitBase(n)
-
-	if n.HeightUnits == 0 {
-		n.HeightUnits = 4
-	}
 
 	n.SetColor(directionColor(n.Direction))
 	rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
@@ -145,9 +142,9 @@ func (n *Normal) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// Measure requests a square with sides of HeightUnits renderer units.
+// Measure requests a square that defaults to four layout units.
 func (n *Normal) Measure(rd *rasm.Renderer) (width, height float32) {
-	s := n.HeightUnits * rd.LayoutUnit()
+	s := float32(BallSize(n)) * rd.LayoutUnit()
 
 	return s, s
 }
@@ -224,13 +221,15 @@ func (n *Normal) store(c [4]float32, notify bool) {
 }
 
 func (n *Normal) restoreStart() bool {
-	if !n.dragging || n.Direction == n.start && n.alpha == n.startAlpha {
+	if !n.dragging {
 		return false
 	}
 
+	end := n.ColorValue()
+
 	n.Direction, n.alpha = n.start, n.startAlpha
 
-	return true
+	return end != n.ColorValue()
 }
 
 func directionColor(value [3]float64) [4]float32 {
@@ -277,5 +276,5 @@ func BallSize(n *Normal) float64 {
 		return 0
 	}
 
-	return float64(n.HeightUnits)
+	return float64(cmp.Or(n.HeightUnits, 4))
 }

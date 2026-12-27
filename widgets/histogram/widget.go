@@ -4,6 +4,7 @@
 package histogram
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
@@ -18,19 +19,9 @@ type Histogram struct {
 	Channels int
 }
 
-// Init binds the histogram at its final address.
+// Init binds the histogram without copying the live bins.
 func (n *Histogram) Init() {
-	if n.Widget() != nil {
-		return
-	}
-
 	rasm.InitBase(n)
-
-	if n.HeightUnits == 0 {
-		n.HeightUnits = 5
-	}
-
-	SetHistogramBins(n, n.Bins, n.Channels)
 }
 
 // WidgetInfo exposes the plot as a noninteractive image.
@@ -55,9 +46,9 @@ func Set(n *Histogram, bins []float32, count, channels int) {
 	n.Invalidate()
 }
 
-// Measure returns a six-unit width and the configured height in pixels.
+// Measure requests a six-unit width and defaults to five units of height.
 func (n *Histogram) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
+	return 6 * rd.LayoutUnit(), cmp.Or(n.HeightUnits, 5) * rd.LayoutUnit()
 }
 
 // Draw plots the channel bins over a quarter-interval grid.

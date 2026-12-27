@@ -11,13 +11,17 @@ in your app. The examples use `import _ "image/png"`.
 |---|---|---|
 | `Source` | `string` | Initial image path. |
 | `FS` | `fs.FS` | Initial filesystem. Nil reads from disk. |
-| `Fit` | `string` | Choose `fill`, `contain`, `cover`, `none`, or `scale-down`. The default is `contain`. |
+| `ImageFit` | `int` | Zero means `rasm.FitFill`. Other choices are `rasm.FitContain`, `rasm.FitCover`, `rasm.FitNone`, and `rasm.FitScaleDown`. |
 | `ImageFrame` | `int` | Use zero for playback or the frame index plus one to hold a frame. |
 
 `Init` transfers `Source` and `FS` to the image data and clears both fields.
 Use `picture.SetSource(path)` to keep the current filesystem and fit.
 Use `picture.SetImageSourceFS(files, path, rasm.FitCover)` to change all three.
-You can change `Fit` independently of the source.
+
+The default stretches the image to fill the rectangle.
+Use `rasm.FitContain` to preserve the aspect ratio without cropping.
+You can change `picture.ImageFit` independently of the source.
+`SetTimedImage` also sets `ImageFit`.
 
 ## Examples
 

@@ -33,7 +33,7 @@ func main() {
 	}
 
 	// #region zoomview
-	scene := rasm.Init(&image.Image{Source: "summit.svg", FS: assets})
+	scene := rasm.Init(&image.Image{Source: "summit.svg", FS: assets, ImageFit: rasm.FitContain})
 	status := rasm.Init(&text.Text{Text: "Alt: measure   Shift: box   Ctrl: lasso"})
 	view := rasm.Init(&zoomview.ZoomView{
 		Content: scene,

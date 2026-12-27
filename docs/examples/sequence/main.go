@@ -37,7 +37,7 @@ func main() {
 // #region sequence
 
 func pausedClip(data []byte, offset time.Duration) *video.Video {
-	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: true})
+	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: true, ImageFit: rasm.FitContain})
 	view.Video().Seek(offset)
 
 	return view
