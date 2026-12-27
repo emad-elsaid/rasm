@@ -3,13 +3,25 @@
 package popoverpanel
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/stretchr/testify/require"
 )
 
@@ -37,6 +49,79 @@ func (b *editBody) ClearEdit() {
 		b.onClear = nil
 
 		fn()
+	}
+}
+
+func TestPopoverPanel_BorrowedBody(t *testing.T) {
+	packed := rasm.Init(&frame.Frame{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}})
+	packed.SetChildLayout(packed.Child(0), frame.Item{Manager: frame.GeomPack})
+
+	tracks := rasm.Init(&timeline.Timeline{})
+	tracks.SetEvents([]timeline.Event{{Child: rasm.Init(&text.Text{Text: "Body"}), Duration: 1}})
+
+	node := rasm.Init(&graphnode.GraphNode{Label: "Node", Content: rasm.Init(&text.Text{Text: "Body"})})
+	node.SetGeometry(rasm.Geom{Reqh: 50})
+
+	region := rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body", Events: true})})
+
+	for name, widget := range map[string]rasm.Widget{
+		"area":       rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body"})}),
+		"frame":      packed,
+		"nodeeditor": rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node}}),
+		"screen":     rasm.Init(&screen.Screen{Areas: []*area.Area{region}}),
+		"scroll":     rasm.Init(&scroll.Scroll{Content: rasm.Init(&text.Text{Text: "Body"}), Height: 160}),
+		"sidebar":    rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}),
+		"timeline":   tracks,
+		"panel":      rasm.Init(&panel.Panel{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}),
+		"disclosure": rasm.Init(&disclosure.Disclosure{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}),
+		"codeview":   rasm.Init(&codeview.Codeview{Source: "value"}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := widget.BaseWidget()
+			body := owner.ChildBase(0)
+
+			if widget == tracks {
+				body = owner.ChildBase(1)
+			}
+
+			body.SetEvents(true)
+
+			s := coretest.New(owner, 480, 320)
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			popup := rasm.Init(&PopoverPanel{Owner: owner, Body: body})
+
+			popup.Placement().AtX, popup.Placement().AtY = 32, 48
+			s.Ctx.Popups.Open(popup, owner, nil)
+
+			bounds := body.LayoutRect
+			require.NotEqual(t, original, bounds)
+			require.False(t, rasm.Hit(owner, body.X+1, body.Y+1).IsWithin(body))
+
+			draws := make(map[*rasm.Base]int)
+
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+				if n.IsWithin(body) {
+					draws[n]++
+				}
+			}}
+
+			owner.Relayout()
+			s.Frame()
+			require.Equal(t, bounds, body.LayoutRect)
+			require.NotEmpty(t, draws)
+
+			for _, count := range draws {
+				require.Equal(t, 1, count)
+			}
+
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+			require.Equal(t, original, body.LayoutRect)
+		})
 	}
 }
 

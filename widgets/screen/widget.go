@@ -336,6 +336,10 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 
 	for i := screen.ChildCount() - 1; i >= 0; i-- {
 		v := screen.ChildBase(i)
+		if v.Parent() != &screen.Base {
+			continue
+		}
+
 		if f := rasm.Hit(v, x, y); f != nil {
 			return f
 		}

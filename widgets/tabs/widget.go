@@ -156,7 +156,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	var pw, ph, tabsW float32
 
-	for _, c := range n.eachPage { // the largest page: switching keeps the size
+	for _, c := range n.activePages { // the largest page: switching keeps the size
 		w, h := rasm.Natural(c, rd)
 
 		pw = max(pw, w)
@@ -354,7 +354,7 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 	th := tabH(n)
 	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
 
-	for _, c := range n.eachPage {
+	for _, c := range n.activePages {
 		rasm.DrawTree(c, rd)
 	}
 
@@ -423,7 +423,7 @@ func (n *Strip) Bind(owner *rasm.Base, reveal func(int)) {
 
 // ArrangePage shows only the selected page in the space beside the strip.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	for i, c := range n.eachPage {
+	for i, c := range n.activePages {
 		c.SetLayoutVisible(i == n.Current)
 	}
 
@@ -705,7 +705,7 @@ func (n *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (n *Strip) Page() rasm.Widget {
-	for i, page := range n.eachPage {
+	for i, page := range n.activePages {
 		if i == n.Current {
 			return page.Widget()
 		}
@@ -737,7 +737,8 @@ func (n *Strip) revealTab(i int) {
 func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
 	i := 0
 
-	for _, page := range n.owner.ChildBases() {
+	for slot := range n.owner.ChildCount() {
+		page := n.owner.ChildBase(slot)
 		if n.caption != nil && page == &n.caption.Base {
 			continue
 		}
@@ -747,5 +748,13 @@ func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
 		}
 
 		i++
+	}
+}
+
+func (n *Strip) activePages(yield func(int, *rasm.Base) bool) {
+	for i, page := range n.eachPage {
+		if page.Parent() == n.owner && !yield(i, page) {
+			return
+		}
 	}
 }

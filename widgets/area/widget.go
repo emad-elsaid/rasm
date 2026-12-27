@@ -288,7 +288,7 @@ func (area *Area) Hit(x, y int) *rasm.Base {
 	for pass := 1; pass >= 0; pass-- {
 		for i := area.ChildCount() - 1; i >= 0; i-- {
 			c := area.ChildBase(i)
-			if (regionProps(c) != nil) != (pass == 1) {
+			if c.Parent() != &area.Base || (regionProps(c) != nil) != (pass == 1) {
 				continue
 			}
 

@@ -174,7 +174,7 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 
 	for i := n.ChildCount() - 1; i >= 0; i-- {
 		v := n.ChildBase(i)
-		if n.caption != nil && v == &n.caption.Base {
+		if v.Parent() != &n.Base || n.caption != nil && v == &n.caption.Base {
 			continue
 		}
 

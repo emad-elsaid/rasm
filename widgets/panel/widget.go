@@ -253,7 +253,7 @@ func panelIsSub(n *Panel) bool {
 }
 
 func panelHeaderH(n *Panel) int {
-	if n.Body.LayoutRect != (rasm.Rect{}) {
+	if n.Body.Parent() == &n.Base && n.Body.LayoutRect != (rasm.Rect{}) {
 		return n.Body.Y - n.Y
 	}
 
@@ -270,8 +270,11 @@ func panelGripW(n *Panel) int {
 
 // Measure combines the header with the visible body height.
 func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
-	body := &n.Body.Base
-	bw, bh := rasm.Natural(body, rd)
+	var bw, bh float32
+
+	if n.Body.Parent() == &n.Base {
+		bw, bh = rasm.Natural(&n.Body, rd)
+	}
 
 	controls := panelHeaderWidgetsW(rd, n)
 	hw := text.PlainWidth(rd, n.Title) + 3*rd.LayoutUnit() + controls
@@ -321,6 +324,10 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
 
 	body := &n.Body.Base
+	if body.Parent() != &n.Base {
+		return
+	}
+
 	animating := false
 
 	if ctx := n.Ctx(); ctx != nil {
@@ -342,7 +349,7 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 	if y < n.Y+panelHeaderH(n) {
 		for i := n.ChildCount() - 1; i >= 0; i-- {
 			v := n.ChildBase(i)
-			if v == &n.Body.Base || v == &n.caption.Base {
+			if v.Parent() != &n.Base || v == &n.Body.Base || v == &n.caption.Base {
 				continue
 			}
 
@@ -354,7 +361,7 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 		return &n.Base
 	}
 
-	if n.Collapsed {
+	if n.Collapsed || n.Body.Parent() != &n.Base {
 		return nil
 	}
 

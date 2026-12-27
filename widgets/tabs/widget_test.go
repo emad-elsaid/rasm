@@ -73,6 +73,30 @@ func TestTabs_SetScrollX(t *testing.T) {
 }
 
 func TestTabs_Arrange(t *testing.T) {
+	t.Run("a borrowed page does not select its neighbor", func(t *testing.T) {
+		first, second := labelNode("First"), labelNode("Second")
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: first}, {Page: second}}})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: first}), n, nil)
+		s.Frame()
+		require.False(t, second.Visible())
+		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
+
+		n.Select(1)
+		s.Frame()
+		require.Same(t, second, n.CurrentPage())
+		require.True(t, second.Visible())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.False(t, first.Visible())
+		require.Same(t, second, n.CurrentPage())
+	})
+
 	t.Run("add page after first frame", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}}})
 		s := coretest.New(n, 320, 160)

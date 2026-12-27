@@ -95,7 +95,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
 	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.Title)
-	if w.IsCollapsed() {
+	if !w.showsBody() {
 		return headerWidth, rd.LayoutUnit()
 	}
 
@@ -108,7 +108,7 @@ func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
 func (w *Disclosure) Arrange(rd *rasm.Renderer) {
 	w.caption.Fit(rd)
 
-	if !w.IsCollapsed() {
+	if w.showsBody() {
 		r, u := w.LayoutRect, rd.LayoutUnit()
 		rasm.Arrange(&w.Body, r.Xmin, r.Ymin+u, r.W(), max(0, r.H()-u), rd)
 	}
@@ -118,6 +118,10 @@ func (w *Disclosure) Arrange(rd *rasm.Renderer) {
 func (w *Disclosure) Hit(x, y int) *rasm.Base {
 	if y < w.Y+rasm.RendererOf(w).Unit() {
 		return &w.Base
+	}
+
+	if !w.showsBody() {
+		return nil
 	}
 
 	return rasm.Hit(&w.Body, x, y)
@@ -195,5 +199,12 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
 	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title, col, false)
 	rd.ClipPop()
-	rasm.DrawTree(&w.Body, rd)
+
+	if w.showsBody() {
+		rasm.DrawTree(&w.Body, rd)
+	}
+}
+
+func (w *Disclosure) showsBody() bool {
+	return !w.Collapsed && w.Body.Parent() == &w.Base
 }
