@@ -148,6 +148,34 @@ func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
 
 func TestSidetabs_Arrange(t *testing.T) {
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" popup reselects the departing page", func(t *testing.T) {
+			strip, owner := grabStrip(name == "sidetabs", nil, nil)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+
+			page := strip.CurrentPage()
+			field := textfield.New("", "", textfield.Opt{})
+			popup := &cleanupPopup{close: func() {
+				strip.Select(0)
+				s.Ctx.Layout()
+				s.Ctx.Popups.Open(field, page, nil)
+				s.Ctx.FocusNode(field)
+				require.Same(t, &field.Base, s.Focus())
+			}}
+			s.Ctx.Popups.Open(rasm.InitBase(popup), page, nil)
+			strip.Select(1)
+			s.Ctx.Layout()
+
+			require.True(t, page.Visible())
+			require.Same(t, &field.Base, s.Ctx.Popups.At(0))
+			require.Same(t, &field.Base, s.Focus())
+			s.Key("y", "y", 0)
+			require.Equal(t, "y", field.Edit.Text)
+		})
+
 		t.Run(name+" external grab reselects the departing page", func(t *testing.T) {
 			field := textfield.New("", "A", textfield.Opt{})
 			grab := &externalGrab{}

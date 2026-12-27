@@ -73,53 +73,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 // CloseAfter closes everything above widget, or all popups if widget is absent.
 func (s *PopupStack) CloseAfter(widget Widget) {
-	ctx := s.ctx
-	if ctx == nil {
-		return
-	}
-
-	after := BaseOf(widget)
-	keep := 0
-
-	if after != nil {
-		keep = s.Index(after) + 1
-	}
-
-	for len(s.items) > keep {
-		p := s.items[len(s.items)-1]
-
-		s.items = s.items[:len(s.items)-1]
-		if p == s.contextMenu {
-			s.contextMenu = nil
-		}
-
-		p.Invalidate()
-		ctx.forget(p)
-
-		owner := p.Parent
-		if owner != nil {
-			owner.Invalidate()
-		}
-
-		// Return the borrowed panel body to its owner before freeing the popup.
-		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
-			body := p.Kids[0]
-
-			p.Kids = nil
-			body.Parent = owner
-		}
-
-		p.Parent = nil
-		ctx.stopTreeMotions(p)
-		p.Free()
-	}
-
-	ctx.Request()
+	s.closeTo(s.Index(widget)+1, nil)
 }
 
 // CloseAll closes the entire stack, topmost first.
 func (s *PopupStack) CloseAll() {
-	s.CloseAfter(nil)
+	s.closeTo(0, nil)
 }
 
 // Index returns the widget's stack index or -1 if absent.
@@ -157,16 +116,54 @@ func (s *PopupStack) Owner(i int) *Base {
 	return nil
 }
 
-func (s *PopupStack) forget(subtree *Base) {
+func (s *PopupStack) closeTo(keep int, suppressed *Base) {
+	ctx := s.ctx
+	if ctx == nil {
+		return
+	}
+
+	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
+		p := s.items[len(s.items)-1]
+
+		s.items = s.items[:len(s.items)-1]
+		if p == s.contextMenu {
+			s.contextMenu = nil
+		}
+
+		p.Invalidate()
+		ctx.forget(p)
+
+		owner := p.Parent
+		if owner != nil {
+			owner.Invalidate()
+		}
+
+		// Return the borrowed panel body to its owner before freeing the popup.
+		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
+			body := p.Kids[0]
+
+			p.Kids = nil
+			body.Parent = owner
+		}
+
+		p.Parent = nil
+		ctx.stopTreeMotions(p)
+		p.Free()
+	}
+
+	ctx.Request()
+}
+
+func (s *PopupStack) forget(subtree *Base, suppression bool) {
 	for i, popup := range s.items {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
-			var after *Base
+			var suppressed *Base
 
-			if i > 0 {
-				after = s.items[i-1]
+			if suppression {
+				suppressed = subtree
 			}
 
-			s.CloseAfter(after)
+			s.closeTo(i, suppressed)
 
 			break
 		}
