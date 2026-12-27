@@ -144,7 +144,6 @@ func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 }
 
 func TestContext_Press(t *testing.T) {
-	require.Equal(t, -1, timerFrame)
 	t.Run("PressReleaseClicks", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		require.Equal(t, 1, ctx.Press(20, 20, 0))

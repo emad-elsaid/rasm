@@ -1049,7 +1049,7 @@ func (r *Raster) DrawTarget(x, y, w, h float32, t Target, alpha float32) error {
 // TextResources returns the raster's fonts and caches, private by default.
 func (r *Raster) TextResources() *text.Resources {
 	if r.text == nil {
-		r.text = NewTextResources()
+		r.text = text.NewResources()
 	}
 
 	return r.text

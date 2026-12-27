@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm_test
+package coretest
 
 import (
 	"testing"
@@ -26,15 +26,15 @@ func TestFindWidget(t *testing.T) {
 	column.Add(deep)
 
 	root := rasm.InitBase(&findWidget{name: "column"})
-	root.Add(label)
 	root.Add(column)
+	root.Add(label)
 
 	isLabel := func(n *rasm.Base) bool { return n.Meta.Name == "label" }
 	isMissing := func(n *rasm.Base) bool { return n.Meta.Name == "missing" }
 
-	require.Nil(t, rasm.FindWidget(nil, isLabel))
-	require.Nil(t, rasm.FindWidget(label, isLabel), "the root itself is excluded")
-	require.Same(t, label, rasm.FindWidget(root, isLabel))
-	require.Same(t, deep, rasm.FindWidget(column, isLabel))
-	require.Nil(t, rasm.FindWidget(root, isMissing))
+	require.Nil(t, FindWidget(nil, isLabel))
+	require.Nil(t, FindWidget(label, isLabel), "the root itself is excluded")
+	require.Same(t, deep, FindWidget(root, isLabel))
+	require.Same(t, deep, FindWidget(column, isLabel))
+	require.Nil(t, FindWidget(root, isMissing))
 }

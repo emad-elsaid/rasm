@@ -164,9 +164,15 @@ func TestResources_AddFont(t *testing.T) {
 		// resolve the fallback first
 		_, _ = fonts.MeasureText("", 0, 19, "x")
 
-		require.NotEmpty(t, fonts.slotCount())
+		slotCount := func() int {
+			fonts.mu.RLock()
+			defer fonts.mu.RUnlock()
+
+			return len(fonts.slots.items)
+		}
+		require.Positive(t, slotCount())
 		require.NoError(t, fonts.AddFont("late-face", 0, inter))
-		require.Zero(t, fonts.slotCount(), "a new face invalidates resolved slots")
+		require.Zero(t, slotCount(), "a new face invalidates resolved slots")
 		require.Empty(t, fonts.runs.items, "a new face invalidates runs")
 	})
 
@@ -314,9 +320,9 @@ func TestResources_ResolveFonts(t *testing.T) {
 		slot := fonts.openSlot("Inter, FallbackFace", 0, 16)
 		require.NotNil(t, slot)
 		require.Len(t, slot.fallbacks, 1)
-		require.Same(t, slot.primary, slot.faceFor('A'), "the primary has ASCII")
+		require.Same(t, slot.primary, slot.pick('A', nil, false), "the primary has ASCII")
 		// a rune both faces lack still uses the primary's .notdef
-		require.Same(t, slot.primary, slot.faceFor(0x10FFFD))
+		require.Same(t, slot.primary, slot.pick(0x10FFFD, nil, false))
 
 		run, width := fonts.PrepareText("Inter, FallbackFace", 0, 16, "Hello")
 		require.NotNil(t, run)
@@ -342,7 +348,7 @@ func TestResources_OpenSlot(t *testing.T) {
 
 		for r := rune(0x100); r < 0xffff; r++ {
 			if !hasGlyph(s.primary, r) && hasGlyph(s.fallbacks[8], r) {
-				require.Same(t, s.fallbacks[8], s.faceFor(r))
+				require.Same(t, s.fallbacks[8], s.pick(r, nil, false))
 
 				return
 			}

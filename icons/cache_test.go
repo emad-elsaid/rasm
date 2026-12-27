@@ -25,6 +25,17 @@ func TestIcon_Name(t *testing.T) {
 	}
 }
 
+func TestIcon_Tint(t *testing.T) {
+	tint := SceneData().Tint()
+	require.NotNil(t, tint)
+
+	for _, channel := range tint[:3] {
+		require.InDelta(t, 0xcc/255.0, channel, 1e-6)
+	}
+
+	require.Nil(t, Trash().Tint())
+}
+
 func TestCache_Bitmap(t *testing.T) {
 	var a, b Cache
 
@@ -44,6 +55,30 @@ func TestCache_Bitmap(t *testing.T) {
 
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {
 	require.Len(t, allSVGs(), 779)
+
+	for _, tc := range []struct {
+		icon       Icon
+		size, w, h int
+	}{
+		{RightArrow(), 16, 7, 11},
+		{DownArrowHlt(), 16, 11, 7},
+		{RightArrow(), 17, 8, 12},
+		{Checkmark(), 16, 12, 9},
+		{CheckboxHlt(), 20, 15, 15},
+		{SceneData(), 55, 55, 55},
+	} {
+		t.Run(fmt.Sprintf("%s/%dpx", tc.icon.Name(), tc.size), func(t *testing.T) {
+			p := tc.icon.SVGBitmapWithBorder(tc.size, [4]float32{1, 1, 1, 1}, 0)
+			require.NotNil(t, p)
+			require.Equal(t, tc.w, p.W)
+			require.Equal(t, tc.h, p.H)
+			require.Len(t, p.PX, tc.w*tc.h)
+
+			if tc.icon == RightArrow() && tc.size == 17 {
+				require.NotZero(t, p.PX[11*8+1]>>24, "rounded width reaches the bottom row")
+			}
+		})
+	}
 
 	// Catalog dimensions and ARGB pixels in icon order.
 	for _, tc := range []struct {

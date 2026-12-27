@@ -639,13 +639,6 @@ func (s *fontSlot) addFallbacks(list []*fontSource, chosen *fontSource, style in
 	}
 }
 
-func (tr *Resources) slotCount() int {
-	tr.mu.RLock()
-	defer tr.mu.RUnlock()
-
-	return len(tr.slots.items)
-}
-
 // sourceFace caches faces by file, face index, style and pixel size.
 func (tr *Resources) sourceFace(src *fontSource, px, style int) *fontFace {
 	key := faceKey{fontKey: fontKey{src.reg, src.path, src.index}, px: px, style: style, have: src.flags}
@@ -863,11 +856,6 @@ func (s *fontSlot) fontsResident(tr *Resources) bool {
 	}
 
 	return true
-}
-
-// faceFor checks the primary face before list fallbacks without run-level script hints.
-func (s *fontSlot) faceFor(r rune) *fontFace {
-	return s.pick(r, nil, false)
 }
 
 // pick prefers emoji for U+FE0F and falls back through the list and system fonts to the primary missing glyph.
@@ -1133,25 +1121,6 @@ func (tr *Resources) groupSource(path string) *fontSource {
 	}
 
 	return &fontSource{path: path, flags: flags}
-}
-
-// groupFace loads candidate k at the requested size and synthesizes missing styles.
-func (tr *Resources) groupFace(g, bold, style, k, px int) *fontFace {
-	if k < 0 || g < 0 || g >= fallbackGroups {
-		return nil
-	}
-
-	names := strings.Split(fallbackFilesFor(g, bold), "|")
-	if k >= len(names) {
-		return nil
-	}
-
-	path := tr.findFontFile(names[k])
-	if path == "" {
-		return nil
-	}
-
-	return tr.sourceFace(tr.groupSource(path), px, style)
 }
 
 // groupFind selects the first face covering cp, trying bold before regular for bold text.

@@ -480,7 +480,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 func dialogMenus(w *Filebrowser) []*fsmenu.Fsmenu {
 	menus := make([]*fsmenu.Fsmenu, len(w.state.Side.Kids))
 	for i, panel := range w.state.Side.Kids {
-		menu := rasm.FindWidget(panel, func(n *rasm.Base) bool { return rasm.Is[*fsmenu.Fsmenu](n) })
+		menu := coretest.FindWidget(panel, func(n *rasm.Base) bool { return rasm.Is[*fsmenu.Fsmenu](n) })
 
 		menus[i] = rasm.As[*fsmenu.Fsmenu](menu)
 	}

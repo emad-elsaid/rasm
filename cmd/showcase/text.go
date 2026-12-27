@@ -33,7 +33,7 @@ type textComparison struct {
 }
 
 func textPage() rasm.Widget {
-	data, err := gpu.DefaultFont()
+	data, err := text.DefaultFont()
 	if err != nil {
 		return static.New(err.Error(), static.Opt{})
 	}

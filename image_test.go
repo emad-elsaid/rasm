@@ -372,7 +372,7 @@ func TestNodeImageRef(t *testing.T) {
 	require.Equal(t, 1, w)
 	require.Equal(t, 1, h)
 
-	n.SetImageSource("/tmp/nope.png", FitCover)
+	n.SetImageSourceFS(nil, "/tmp/nope.png", FitCover)
 
 	r = nodeImageRef(n.BaseWidget())
 	require.Equal(t, imageRefSource, r.kind)

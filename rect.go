@@ -101,16 +101,6 @@ func (r *Rect) Union(other Rect) {
 	r.Ymax = max(r.Ymax, other.Ymax)
 }
 
-// SizeX returns the horizontal extent, equivalent to W.
-func (r Rect) SizeX() float32 {
-	return r.W()
-}
-
-// SizeY returns the vertical extent, equivalent to H.
-func (r Rect) SizeY() float32 {
-	return r.H()
-}
-
 // Translate shifts both corners by the given offsets.
 func (r *Rect) Translate(x, y float32) {
 	r.Xmin += x

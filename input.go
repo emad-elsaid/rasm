@@ -13,8 +13,6 @@ import (
 const (
 	doubleClickInterval = 350 * time.Millisecond
 	doubleClickPx       = 4
-
-	timerFrame = -1 // widget frames
 )
 
 func keyModsMatch(mods int, k *keyBinding) bool {

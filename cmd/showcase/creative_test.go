@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/grapheditor"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
@@ -25,7 +26,7 @@ func TestDemo_CreativePage(t *testing.T) {
 	find := func(t *testing.T, name string) *rasm.Base {
 		t.Helper()
 
-		n := rasm.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
+		n := coretest.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
 		require.NotNil(t, n, name)
 		require.Positive(t, n.W, name)
 		require.Positive(t, n.H, name)
@@ -47,7 +48,7 @@ func TestDemo_CreativePage(t *testing.T) {
 		}
 
 		if i == 2 {
-			show := rasm.FindWidget(creative, func(n *rasm.Base) bool {
+			show := coretest.FindWidget(creative, func(n *rasm.Base) bool {
 				b, ok := n.Widget.(*button.Button)
 
 				return ok && b.DisplayText() == "Show notification"

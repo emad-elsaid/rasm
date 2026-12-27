@@ -69,11 +69,6 @@ func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 	n.owner.Invalidate()
 }
 
-// SetImageSource selects a file and fit mode, clearing the image if src is empty.
-func (n *ImageData) SetImageSource(src string, fit int) {
-	n.SetImageSourceFS(nil, src, fit)
-}
-
 // SetImageSourceFS reads src from fsys, or from disk if fsys is nil.
 func (n *ImageData) SetImageSourceFS(fsys fs.FS, src string, fit int) {
 	if n == nil {
