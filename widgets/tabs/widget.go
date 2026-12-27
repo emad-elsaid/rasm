@@ -399,7 +399,7 @@ type Strip struct {
 	Items   []string
 
 	pageLimit           int
-	sealed              bool
+	firstControl        *rasm.Base
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -471,16 +471,15 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
-// SealPages fixes the page boundary before adding strip controls.
+// SealPages marks where strip controls will be added before Configure.
 func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
-	n.sealed = true
 }
 
-// Detach keeps trailing controls outside the page range when a page leaves.
+// Detach advances the page boundary when the first strip control leaves.
 func (n *Strip) Detach(child *rasm.Base) {
-	if n.sealed && slices.Contains(n.Pages(), child) {
-		n.pageLimit--
+	if child == n.firstControl {
+		n.firstControl = rasm.BaseOf(n.owner.Child(slices.Index(n.owner.Kids, child) + 1))
 	}
 }
 
@@ -497,7 +496,11 @@ func (n *Strip) Pages() []*rasm.Base {
 		}
 	}
 
-	if n.sealed && n.pageLimit < len(kids) {
+	if n.firstControl != nil {
+		if i := slices.Index(kids, n.firstControl); i >= 0 {
+			return kids[:i]
+		}
+	} else if n.pageLimit > 0 && n.pageLimit < len(kids) {
 		return kids[:n.pageLimit]
 	}
 
@@ -703,6 +706,11 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 
 // Configure sets the initial page and change handler.
 func (n *Strip) Configure(current int, change func(int)) {
+	if n.pageLimit > 0 {
+		n.firstControl = rasm.BaseOf(n.owner.Child(n.pageLimit))
+		n.pageLimit = 0
+	}
+
 	if current != 0 {
 		n.SetCurrent(current)
 	}

@@ -98,6 +98,33 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("replace page after layout", func(t *testing.T) {
+		old := text.New("old", text.Opt{})
+		last := text.New("last", text.Opt{})
+		n := New([]SideTab{{Page: old}, {Page: last}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		n.Remove(old)
+		require.Equal(t, []*rasm.Base{&last.Base}, n.Pages())
+
+		replacement := text.New("replacement", text.Opt{})
+		require.True(t, n.AddAt(replacement, 0))
+		n.Select(1)
+		s.Frame()
+		require.Same(t, last, n.Page())
+		require.True(t, last.Visible())
+		require.False(t, replacement.Visible())
+
+		other := New(nil, Opt{})
+		require.True(t, other.Add(replacement))
+		require.Equal(t, []*rasm.Base{&last.Base}, n.Pages())
+		require.True(t, n.AddAt(replacement, 0))
+		require.Same(t, last, n.Page())
+	})
+
 	t.Run("remove page and control before first layout", func(t *testing.T) {
 		page := text.New("kept", text.Opt{})
 		removed := text.New("removed", text.Opt{})
