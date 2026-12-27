@@ -760,6 +760,25 @@ func TestStrip_SyncPages(t *testing.T) {
 }
 
 func TestStrip_SetItems(t *testing.T) {
+	t.Run("detach callback adds another page before insertion", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
+		parent := &movingParent{move: func() { n.Add(y) }}
+		rasm.InitBase(parent)
+		parent.Add(x)
+		n.Add(x)
+		n.AddAt(z, 0)
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
 	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
 		n := New(nil, Opt{})
 		n.SetItems([]string{"A", "B", "C"})

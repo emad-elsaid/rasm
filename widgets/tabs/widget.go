@@ -496,7 +496,9 @@ func (n *Strip) Accept(child *rasm.Base) bool {
 		n.order = append(n.order, last)
 		n.revealed = false
 		n.Hot = -1
-	} else {
+	}
+
+	if len(n.owner.Kids) != len(n.order)+n.controlCount() {
 		n.Pages()
 	}
 
@@ -533,11 +535,7 @@ func (n *Strip) Pages() []*rasm.Base {
 
 func stripChildren(n *Strip) []*rasm.Base {
 	kids := n.owner.Kids
-	count := len(n.controls)
-
-	if n.caption != nil && n.caption.Parent == n.owner {
-		count++
-	}
+	count := n.controlCount()
 
 	for count > 0 && len(kids) > 0 && n.isControl(kids[len(kids)-1]) {
 		kids = kids[:len(kids)-1]
@@ -816,6 +814,14 @@ func (n *Strip) Select(i int) {
 	n.SetCurrent(i)
 
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
+}
+
+func (n *Strip) controlCount() int {
+	if n.caption != nil && n.caption.Parent == n.owner {
+		return len(n.controls) + 1
+	}
+
+	return len(n.controls)
 }
 
 func (n *Strip) isControl(child *rasm.Base) bool {
