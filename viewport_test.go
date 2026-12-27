@@ -23,6 +23,24 @@ type viewportRow struct {
 	absolute, reflow   bool
 }
 
+type viewportLeaf struct {
+	rasm.Base
+	height   float32
+	measures int
+	reset    *viewportLeaf
+}
+
+func (w *viewportLeaf) Measure(*rasm.Renderer) (width, height float32) {
+	w.measures++
+
+	if w.reset != nil {
+		w.reset.height = 85
+		w.reset.ResetMeasurement()
+	}
+
+	return 100, w.height
+}
+
 func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 	root := flex.New(flex.Opt{Direction: flex.Column, Gap: new(int)})
 	rows := make([]*viewportRow, count)
@@ -148,6 +166,31 @@ func TestContext_ScrollViewport(t *testing.T) {
 		s.Frame()
 		require.Equal(t, -10, rows[0].Y)
 		require.Zero(t, rows[0].Kids[0].Y)
+	})
+
+	t.Run("placement cannot consume a pending measurement reset", func(t *testing.T) {
+		row := &viewportLeaf{height: 40}
+		last := &viewportLeaf{height: 150}
+		trigger := &viewportLeaf{reset: row}
+		rasm.InitBase(row)
+		rasm.InitBase(last)
+		rasm.InitBase(trigger)
+
+		panel := frame.New(trigger)
+		panel.SetGeometry(rasm.Geom{Reqh: 100})
+		panel.SetChildLayout(trigger, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+		root := flex.New(flex.Opt{Direction: flex.Column, Gap: new(int)}, panel, row, last)
+		s := coretest.New(root, 320, 180)
+		t.Cleanup(s.Close)
+		s.Frame()
+		require.Equal(t, 1, row.measures)
+		require.Equal(t, 40, row.H)
+
+		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
+		s.Ctx.Layout()
+		require.Equal(t, 2, row.measures)
+		require.Equal(t, 85, row.H)
+		require.Equal(t, 175, last.Y)
 	})
 
 	t.Run("resolver reads the new origin", func(t *testing.T) {

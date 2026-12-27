@@ -106,11 +106,11 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 }
 
 func canTranslate(n *Base, scale float32) bool {
-	if !n.translatable || n.arrange || !n.Visible() || n.layoutScale != scale {
+	if !n.translatable || n.arrange || n.measurePending || n.layoutScale != scale {
 		return false
 	}
 
-	if n.Geom != nil && n.Geom.HasClip || n.shown != NodeRect(n) {
+	if !n.Visible() || n.Geom != nil && n.Geom.HasClip || n.shown != NodeRect(n) {
 		return false
 	}
 

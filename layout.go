@@ -56,6 +56,7 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	n.natW, n.natH = w, h
 	n.natScale = scale
 	n.natGen = epoch
+	n.measurePending = false
 
 	return n.natW, n.natH
 }
