@@ -101,7 +101,9 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 
 // Accept allows a single widget tree for the node's controls.
 func (n *GraphNode) Accept(child *rasm.Base) bool {
-	return n.Caption == nil || n.Body() == nil
+	count := n.ChildCount()
+
+	return n.Caption == nil || count == 0 || count == 1 && n.ChildBase(0) == &n.Caption.Base
 }
 
 // Body returns the optional controls between the sockets.
