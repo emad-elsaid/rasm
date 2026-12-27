@@ -255,6 +255,26 @@ func (w *Tree) Select(item *Node) int {
 	return model{w}.Selected()
 }
 
+// Reveal silently selects an item, opens its ancestors and scrolls it into view.
+func (w *Tree) Reveal(item *Node) {
+	if item == nil {
+		w.ClearSelection()
+
+		return
+	}
+
+	if treeOwner(item) != w {
+		return
+	}
+
+	for parent := item.Parent(); parent != nil; parent = parent.Parent() {
+		parent.SetExpanded(true)
+	}
+
+	selectItem(w, item)
+	w.ScrollIntoView()
+}
+
 // Roots returns a shallow copy of the root list.
 func (w *Tree) Roots() []*Node {
 	if w == nil {

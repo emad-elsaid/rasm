@@ -25,8 +25,10 @@ Each row belongs to one tree. Adding a row to another tree moves it there.
 
 `view.Row(i)` returns a visible item. `view.Selected()` returns the current selection.
 `view.Select(item)` selects silently and returns the visible row index or `-1` for a hidden or missing item.
-Pass the index to `view.ScrollRowIntoView(i)` to reveal a visible row without expanding collapsed branches.
 Pass `nil` to clear the selection. To select a visible row and notify listeners, call `view.SetValue(i)`.
+
+Use `view.Reveal(item)` to select silently, open the item's ancestors, and scroll to it.
+`view.ScrollRowIntoView(i)` scrolls without changing selection and ignores out-of-range indices.
 
 ## Examples
 

@@ -889,6 +889,27 @@ func TestTree_Select(t *testing.T) {
 	require.Nil(t, tree.Selected())
 }
 
+func TestTree_Reveal(t *testing.T) {
+	child := Item("child", NodeOpts{})
+	root := Item("parent", NodeOpts{Expanded: new(false)}, child)
+	tree := New([]*Node{root}, Opt{Rows: 1, OnChange: func(*Node) { t.Error("Reveal notified listeners") }})
+	s := coretest.New(tree, 200, 30)
+
+	defer s.Close()
+
+	s.Frame()
+	tree.Reveal(child)
+	require.True(t, root.IsExpanded())
+	require.Same(t, child, tree.Selected())
+	require.Equal(t, 1, tree.Scroll)
+
+	tree.Reveal(Item("detached", NodeOpts{}))
+	require.Same(t, child, tree.Selected())
+	tree.Reveal(nil)
+	require.Nil(t, tree.Selected())
+	require.Equal(t, 1, tree.Scroll)
+}
+
 func a11yRig() (*rasm.Context, *column.Column) {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)

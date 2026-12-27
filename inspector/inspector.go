@@ -1020,16 +1020,7 @@ func (i *Inspector) selectNode(n *rasm.Base) {
 
 	i.Selected = n
 
-	item := i.items[n]
-
-	if item != nil {
-		for a := item.Parent(); a != nil; a = a.Parent() {
-			a.SetExpanded(true)
-		}
-	}
-
-	index := i.tree.Select(item)
-	i.tree.ScrollRowIntoView(index)
+	i.tree.Reveal(i.items[n])
 	i.updateProperties()
 	i.syncHighlight()
 

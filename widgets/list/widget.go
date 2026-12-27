@@ -744,23 +744,16 @@ func (w *List) BarWidth() int {
 
 // ScrollIntoView reveals the selected row.
 func (w *List) ScrollIntoView() {
-	w.ScrollRowIntoView(w.model.Selected())
+	if i := w.model.Selected(); i >= 0 {
+		w.scrollToRow(i)
+	}
 }
 
-// ScrollRowIntoView reveals a row without changing the selection and ignores negative indices.
+// ScrollRowIntoView reveals a row without changing the selection and ignores out-of-range indices.
 func (w *List) ScrollRowIntoView(i int) {
-	if i < 0 {
-		return
+	if i >= 0 && i < w.model.Count() {
+		w.scrollToRow(i)
 	}
-
-	vis := w.VisibleRows()
-	if i < w.Scroll {
-		w.Scroll = i
-	} else if i >= w.Scroll+vis {
-		w.Scroll = i - vis + 1
-	}
-
-	w.Invalidate()
 }
 
 // BeginRename opens a row editor unless the view disables renaming.
@@ -832,6 +825,17 @@ func (w *List) cancelRename() {
 	}
 
 	w.ClearEdit()
+}
+
+func (w *List) scrollToRow(i int) {
+	vis := w.VisibleRows()
+	if i < w.Scroll {
+		w.Scroll = i
+	} else if i >= w.Scroll+vis {
+		w.Scroll = i - vis + 1
+	}
+
+	w.Invalidate()
 }
 
 func (w *List) maxScroll() int {
