@@ -227,24 +227,32 @@ func TestContext_Press(t *testing.T) {
 	})
 }
 
-type closingHover struct {
+type hoverProviderFixture struct {
 	Base
-	layer HoverLayer
+	layer   HoverLayer
+	onHover func()
 }
 
-func (*closingHover) HasHoverOverlay() bool {
+func (*hoverProviderFixture) HasHoverOverlay() bool {
 	return true
 }
 
-func (n *closingHover) HoverOverlay(*Base, bool) HoverLayer {
-	n.Ctx().Free()
+func (n *hoverProviderFixture) HoverOverlay(*Base, bool) HoverLayer {
+	if n.onHover != nil {
+		n.onHover()
+	}
 
 	return n.layer
 }
 
-type hoverFixture struct{ freeFixture }
+type hoverFixture struct {
+	freeFixture
+	placed int
+}
 
-func (*hoverFixture) PlaceHover(*Renderer) {}
+func (n *hoverFixture) PlaceHover(*Renderer) {
+	n.placed++
+}
 
 type remountProbe struct {
 	Base
@@ -337,12 +345,15 @@ func TestContext_Motion(t *testing.T) {
 
 		layer.free = func() { freed++ }
 
-		root := InitBase(&closingHover{layer: layer})
+		provider := &hoverProviderFixture{layer: layer}
+		root := InitBase(provider)
 
 		root.Meta.Flags = ClsInteractive
 		root.W, root.H = 40, 40
 
 		ctx := NewContext(root)
+
+		provider.onHover = ctx.Free
 		ctx.Motion(20, 20, 0)
 		require.Nil(t, root.Ctx())
 		require.Nil(t, layer.Parent)

@@ -383,6 +383,60 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	for _, kind := range []string{"hover", "modal"} {
+		t.Run("close while mounting "+kind, func(t *testing.T) {
+			layer := &hoverFixture{}
+			InitBase(layer)
+
+			freed := 0
+
+			layer.free = func() { freed++ }
+
+			root := InitBase(&hoverProviderFixture{layer: layer})
+
+			root.Meta.Flags = ClsInteractive
+			root.W, root.H = 40, 40
+
+			ctx := NewContext(root)
+
+			var x int
+
+			v := anim.DefaultMotionVars()
+
+			v.Events = anim.EvMotionInterrupt
+			v.On = func(*anim.Motion, int) {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+			anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+			anim.Value(&x).To(2).Play(layer.AnimationPlayer()).Release()
+
+			if kind == "hover" {
+				ctx.Motion(20, 20, 0)
+			} else {
+				ctx.BeginModal(layer)
+			}
+
+			require.True(t, ctx.closed)
+			require.Zero(t, layer.placed)
+			require.Nil(t, ctx.Modal)
+			require.Nil(t, ctx.HoverLayer())
+			require.Nil(t, layer.Parent)
+			require.Equal(t, 1, freed)
+		})
+	}
+
+	t.Run("shortcut registered during cleanup", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+
+		var unbind func()
+
+		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root) })
+		ctx.Free()
+		require.Empty(t, ctx.keys)
+		unbind()
+	})
+
 	t.Run("popup replacement closes context", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)

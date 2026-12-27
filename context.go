@@ -921,6 +921,10 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 
 // Bind dispatches a call event for a shortcut and returns a function that removes this binding.
 func (ctx *Context) Bind(combo string, ref any) func() {
+	if ctx.closed {
+		return func() {}
+	}
+
 	mods, keysym := input.ParseCombo(combo)
 	key := &keyBinding{Mods: mods, Keysym: keysym, Ref: ref}
 
@@ -986,7 +990,7 @@ func (ctx *Context) StartHover(immediate bool) {
 	n.Parent = owner
 	ctx.mountTree(n)
 
-	if n.Visible() {
+	if ctx.HoverLayer() == n && n.Visible() {
 		layer.PlaceHover(CtxRenderer(ctx))
 	}
 }
@@ -1010,9 +1014,13 @@ func (ctx *Context) BeginModal(w Widget) {
 	}
 
 	tool.Parent = ctx.Root
+	ctx.Modal = tool
 	ctx.mountTree(tool)
 
-	ctx.Modal = tool
+	if ctx.Modal != tool {
+		return
+	}
+
 	ctx.updateCursor()
 	ctx.Request()
 }
