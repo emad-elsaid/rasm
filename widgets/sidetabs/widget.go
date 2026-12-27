@@ -532,10 +532,16 @@ func (n *Sidetabs) syncButtons() []string {
 		n.buttonItems = append(n.buttonItems, flex.Item{})
 	}
 
-	start := len(n.Kids) - len(buttons)
-	for i, b := range slices.Backward(buttons) {
-		if n.Kids[start+i] != b {
-			n.Move(b, start+i)
+	pages := n.Pages()
+	for i, page := range pages {
+		if n.Kids[i] != page {
+			n.Move(page, i)
+		}
+	}
+
+	for i, b := range buttons {
+		if n.Kids[len(pages)+i] != b {
+			n.Move(b, len(pages)+i)
 		}
 	}
 

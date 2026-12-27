@@ -51,6 +51,8 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		s.Frame()
 		n.SetItems([]string{"A", "B", "Reserved"})
 
+		first := n.buttons[0]
+
 		var during []string
 
 		popup := &removingPopup{remove: func() { during = n.Titles() }}
@@ -58,10 +60,14 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		n.Remove(n.Pages()[1])
 		s.Frame()
 
-		require.True(t, n.Add(text.New("new", text.Opt{})))
+		page := text.New("new", text.Opt{})
+		require.True(t, n.Add(page))
 		s.Frame()
 		require.Equal(t, []string{"A", "Reserved"}, n.Titles())
 		require.Equal(t, []string{"A"}, during)
+		require.Same(t, &page.Base, n.A11yChild(1))
+		require.Same(t, first, n.A11yChild(2))
+		require.Same(t, n.buttons[1], n.A11yChild(3))
 	})
 
 	t.Run("cleanup reuses an obsolete button as a page", func(t *testing.T) {
