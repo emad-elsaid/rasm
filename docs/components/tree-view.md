@@ -31,6 +31,12 @@ Pass `nil` to clear the selection. To select a visible row and notify listeners,
 Use `view.Reveal(item)` to select silently, open the item's ancestors, and scroll to it.
 `view.ScrollRowIntoView(i)` scrolls without changing selection and ignores out-of-range indices.
 
+## Accessibility
+
+Screen readers can expand and collapse branches. Each visible row reports its
+depth in `a11y.Node.Level`. Roots start at level 1. Children keep their level
+when their parents scroll out of view.
+
 ## Examples
 
 ### Outliner tree

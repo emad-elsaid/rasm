@@ -864,12 +864,7 @@ func (n *Canvas) Arrange(rd *rasm.Renderer) {
 			continue
 		}
 
-		if n.layout.Managed(c, frame.GeomPlace) {
-			n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-		} else {
-			c.LayoutRect = rasm.Rect{}
-			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
-		}
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 	}
 }
 

@@ -33,7 +33,7 @@ type Node struct {
 	Values      []string // extra columns
 	label       string
 	Icon        icons.Icon
-	Expanded    bool
+	expanded    bool
 	Marked      bool // multi-selection
 	Data        any
 	Toggles     map[string]bool
@@ -44,6 +44,7 @@ type Node struct {
 	kids   []*Node
 	ref    any
 	tree   *Tree
+	row    int // valid only when the projected row points back to this node
 
 	promoting bool // a root being detached in this pass
 	compacted bool // this parent's kids were already compacted
@@ -112,7 +113,7 @@ type NodeOpts struct {
 
 // Item builds a tree row and its children.
 func Item(label string, o NodeOpts, children ...*Node) *Node {
-	it := &Node{label: label, Icon: o.Icon, Expanded: true}
+	it := &Node{label: label, Icon: o.Icon, expanded: true}
 
 	it.Data = o.Data
 	it.Toggles = map[string]bool{}
@@ -136,6 +137,7 @@ func (it *Node) Add(children ...*Node) *Node {
 
 	var added *Node
 
+	changed := changedTrees{}
 	count := 0
 
 	for _, c := range children {
@@ -144,12 +146,14 @@ func (it *Node) Add(children ...*Node) *Node {
 				c.SetRef(c)
 			}
 
-			it.addChild(c)
+			it.addChild(c, changed)
 
 			added = c
 			count++
 		}
 	}
+
+	changed.refresh()
 
 	if count == 1 {
 		return added
@@ -160,15 +164,15 @@ func (it *Node) Add(children ...*Node) *Node {
 
 // SetExpanded folds or opens the row.
 func (it *Node) SetExpanded(v bool) {
-	if it != nil && it.Expanded != v {
-		it.Expanded = v
-		it.invalidate()
+	if it != nil && it.expanded != v {
+		it.expanded = v
+		it.rowsChanged()
 	}
 }
 
 // IsExpanded reports whether the item's children are expanded.
 func (it *Node) IsExpanded() bool {
-	return it != nil && it.Expanded
+	return it != nil && it.expanded
 }
 
 func treeToggleIcons(column string) (off, on icons.Icon) {
@@ -254,8 +258,17 @@ func (w *Tree) Reveal(item *Node) {
 		return
 	}
 
-	for parent := item.Parent(); parent != nil; parent = parent.Parent() {
-		parent.SetExpanded(true)
+	opened := false
+
+	for parent := item.parent; parent != nil; parent = parent.parent {
+		if !parent.expanded {
+			parent.expanded = true
+			opened = true
+		}
+	}
+
+	if opened {
+		w.rowsChanged()
 	}
 
 	w.ScrollIntoView()
@@ -316,6 +329,7 @@ func DestroyNode(it *Node) {
 	it.kids = nil
 	it.label = ""
 	it.Values = nil
+	it.rowsChanged()
 }
 
 // SetValues replaces the item's column values.
@@ -341,19 +355,30 @@ func (it *Node) Parent() *Node {
 	return it.parent
 }
 
+type changedTrees map[*Tree]struct{}
+
+func (changed changedTrees) add(tree *Tree) {
+	if tree != nil {
+		changed[tree] = struct{}{}
+	}
+}
+
+func (changed changedTrees) refresh() {
+	for tree := range changed {
+		tree.rowsChanged()
+	}
+}
+
 // treeItemUnlink takes an item out of its parent's kids or its tree's roots.
-func treeItemUnlink(it *Node) {
+func treeItemUnlink(it *Node, changed changedTrees) {
 	if p := it.parent; p != nil {
-		owner := treeOwner(it)
+		changed.add(treeOwner(p))
+
 		if i := slices.Index(p.kids, it); i >= 0 {
 			p.kids = slices.Delete(p.kids, i, i+1)
 		}
 
 		treeItemDetach(it)
-
-		if owner != nil {
-			owner.Invalidate()
-		}
 
 		return
 	}
@@ -363,13 +388,8 @@ func treeItemUnlink(it *Node) {
 
 		t.roots = slices.DeleteFunc(t.roots, func(r *Node) bool { return r == it })
 
-		if t.selected == it {
-			tree.data.selected = nil
-		}
-
-		treeFlatten(tree)
 		treeClearItems(it, tree)
-		tree.Invalidate()
+		changed.add(tree)
 	}
 }
 
@@ -405,7 +425,7 @@ func (it *Node) Clear() {
 	}
 
 	it.kids = nil
-	it.invalidate()
+	it.rowsChanged()
 }
 
 // SetToggle changes a column without emitting an event, even before the item has a tree.
@@ -478,18 +498,14 @@ func (it *Node) invalidate() {
 }
 
 // addChild moves a child here unless it would create a cycle.
-func (it *Node) addChild(child *Node) {
-	if child == nil {
-		return
-	}
-
+func (it *Node) addChild(child *Node, changed changedTrees) {
 	for a := it; a != nil; a = a.parent {
 		if a == child {
 			return
 		}
 	}
 
-	treeItemUnlink(child)
+	treeItemUnlink(child, changed)
 
 	if it.kids == nil {
 		it.kids = make([]*Node, 0, 4)
@@ -502,7 +518,7 @@ func (it *Node) addChild(child *Node) {
 		child.bindColumns(it.toggleNames)
 	}
 
-	it.invalidate()
+	changed.add(treeOwner(it))
 }
 
 func (it *Node) bindColumns(names []string) {
@@ -527,13 +543,20 @@ func (it *Node) bindColumns(names []string) {
 	}
 }
 
+func (it *Node) rowsChanged() {
+	if owner := treeOwner(it); owner != nil {
+		owner.rowsChanged()
+	}
+}
+
 func treeAddRows(tree *Tree, it *Node, depth int) {
 	t := &tree.data
 
+	it.row = len(t.rows)
 	t.rows = append(t.rows, it)
 	t.depth = append(t.depth, depth)
 
-	if it.Expanded {
+	if it.expanded {
 		for _, kid := range it.kids {
 			treeAddRows(tree, kid, depth+1)
 		}
@@ -542,20 +565,15 @@ func treeAddRows(tree *Tree, it *Node, depth int) {
 
 func treeFlatten(n *Tree) {
 	t := &n.data
-	clear(t.rows)
-
-	t.rows = t.rows[:0]
-	t.depth = t.depth[:0]
+	if len(t.rows) != 0 {
+		return
+	}
 
 	t.flat = true
 	for _, root := range t.roots {
 		treeAddRows(n, root, 0)
 
 		t.flat = t.flat && len(root.kids) == 0
-	}
-
-	if t.renameItem != nil {
-		n.RenameRow = slices.Index(t.rows, t.renameItem)
 	}
 }
 
@@ -586,6 +604,7 @@ func (w *Tree) SetRoots(roots []*Node) {
 	}
 
 	t := &w.data
+	changed := changedTrees{w: {}}
 	items := make([]*Node, 0, len(roots))
 
 	for _, root := range roots {
@@ -594,7 +613,7 @@ func (w *Tree) SetRoots(roots []*Node) {
 		}
 
 		if root.tree != nil && root.tree != w {
-			treeItemUnlink(root)
+			treeItemUnlink(root, changed)
 		}
 
 		root.promoting = true
@@ -608,8 +627,6 @@ func (w *Tree) SetRoots(roots []*Node) {
 	for _, root := range roots {
 		p := root.parent
 		if p != nil && !p.compacted {
-			p.invalidate()
-
 			p.compacted = true
 			parents = append(parents, p)
 		}
@@ -619,6 +636,7 @@ func (w *Tree) SetRoots(roots []*Node) {
 		treeItemCompact(p)
 
 		p.compacted = false
+		changed.add(treeOwner(p))
 	}
 
 	for _, root := range t.roots {
@@ -640,8 +658,7 @@ func (w *Tree) SetRoots(roots []*Node) {
 		}
 	}
 
-	treeFlatten(w)
-	w.Invalidate()
+	changed.refresh()
 }
 
 func treeIndent(n *Tree) int {
@@ -660,7 +677,7 @@ func treeColX(n *Tree, k int) int {
 }
 
 func treeSetExpanded(it *Node, expanded, recursive bool) {
-	it.Expanded = expanded
+	it.expanded = expanded
 	if recursive {
 		for _, kid := range it.kids {
 			treeSetExpanded(kid, expanded, true)
@@ -678,8 +695,9 @@ func treeSetToggle(n *Tree, it *Node, col, value int) {
 
 // treeOpen handles user expansion and collapse.
 func treeOpen(n *Tree, it *Node, expanded, recursive bool) {
-	was := it.Expanded
+	was := it.expanded
 	treeSetExpanded(it, expanded, recursive)
+	n.rowsChanged()
 
 	if was != expanded {
 		b := 0.0
@@ -800,7 +818,7 @@ func treeBranchKey(n *Tree, it *Node, e *input.Event) {
 	if input.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
 		treeOpen(n, it, true, e.Shift())
 	} else if input.KeysymIs(e.Keysym, "Left") {
-		if it.Expanded && len(it.kids) != 0 {
+		if it.expanded && len(it.kids) != 0 {
 			treeOpen(n, it, false, e.Shift())
 		} else if it.parent != nil {
 			parent := it.parent
@@ -957,6 +975,49 @@ func (w *Tree) RowText(row int) string {
 	return ""
 }
 
+// A11yItem identifies a visible node and reports its one-based depth and branch state.
+func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
+	if !w.List.A11yItem(i, r) {
+		return false
+	}
+
+	row := w.Scroll + i
+	it := w.data.rows[row]
+
+	r.ID = a11y.ItemID(it, 0)
+	r.Level = uint16(min(max(1, w.data.depth[row]+1), math.MaxUint16))
+
+	if len(it.kids) != 0 {
+		r.Flags |= a11y.Expandable
+		if it.IsExpanded() {
+			r.Flags |= a11y.Expanded
+		}
+	}
+
+	return true
+}
+
+// A11yDo selects a visible row or opens or closes a branch.
+func (w *Tree) A11yDo(item, action int) int {
+	if action != a11y.Expand && action != a11y.Collapse {
+		return w.List.A11yDo(item, action)
+	}
+
+	if item < 0 || item >= w.VisibleRows() {
+		return 0
+	}
+
+	it := w.Row(w.Scroll + item)
+	if it == nil || len(it.kids) == 0 {
+		return 0
+	}
+
+	treeOpen(w, it, action == a11y.Expand, false)
+	w.Invalidate()
+
+	return 1
+}
+
 // RowBounds returns the bounds of a flattened row.
 func (w *Tree) RowBounds(row int) image.Rectangle {
 	if w == nil {
@@ -1022,16 +1083,7 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
-	row, _ := m.SelectedRowAndCount()
-
-	return row
-}
-
-func (m model) SelectedRowAndCount() (row, count int) {
-	w := m.Tree
-	treeFlatten(w)
-
-	return slices.Index(w.data.rows, w.data.selected), len(w.data.rows)
+	return m.Tree.rowIndex(m.Tree.data.selected)
 }
 
 func (m model) SelectRow(row int) {
@@ -1097,8 +1149,6 @@ func (m model) Rename(row int, name string) bool {
 
 	it.SetLabel(name)
 
-	treeFlatten(w)
-
 	return w.RenameRow >= 0
 }
 
@@ -1116,8 +1166,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	ax := w.X + w.RowPad() + t.depth[row]*ind
 
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
-		treeOpen(w, it, !it.Expanded, e.Shift()) // Shift: recursively
-		w.Invalidate()
+		treeOpen(w, it, !it.expanded, e.Shift()) // Shift: recursively
 
 		return true
 	}
@@ -1196,15 +1245,39 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	w.drawRowToggles(rd, it, r)
 }
 
+func (w *Tree) rowsChanged() {
+	t := &w.data
+	clear(t.rows)
+
+	t.rows = t.rows[:0]
+	t.depth = t.depth[:0]
+
+	if t.renameItem != nil {
+		w.RenameRow = w.rowIndex(t.renameItem)
+	}
+
+	w.Invalidate()
+}
+
+func (w *Tree) rowIndex(it *Node) int {
+	treeFlatten(w)
+
+	if it != nil && it.row < len(w.data.rows) && w.data.rows[it.row] == it {
+		return it.row
+	}
+
+	return -1
+}
+
 func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, color [4]uint8) {
 	if w.data.rowIcon == nil {
-		rd.DisclosureArrow(it, it.Expanded, x, y, color, 1, 0)
+		rd.DisclosureArrow(it, it.expanded, x, y, color, 1, 0)
 
 		return
 	}
 
 	icon := icons.RightArrow()
-	if it.Expanded {
+	if it.expanded {
 		icon = icons.DownArrowHlt()
 	}
 
@@ -1221,7 +1294,6 @@ func drawGuides(rd *rasm.Renderer, r image.Rectangle, depth, ind int) {
 func (w *Tree) openSelected(open bool) {
 	if selected := w.data.selected; selected != nil {
 		treeOpen(w, selected, open, true)
-		w.Invalidate()
 	}
 }
 
