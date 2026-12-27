@@ -9,9 +9,11 @@ For a standalone split, set `s := split.Split{Left: &left, Right: &right, Resiza
 If your widget embeds `split.Split`, call `s.Split.InitFor(s, &s.Left, &s.Right)` instead.
 Both methods initialize the panes in place. Set `InitialRatio` to `0` for the default share of `0.4` or `split.CollapseLeft` to close the left pane.
 
-`Init()` reads and clears `Left`, `Right`, and `Resizable`. Use `Child(i)` to read the current children in display order.
-After initialization, call `SetResizable(true)` to insert the divider or `SetResizable(false)` to cancel a drag and remove it immediately.
-Redrawing doesn't apply changes to `Resizable`. Explicit spacing in pixels or layout units survives both operations.
+`Init()` reads and clears `Left` and `Right`. Use `Child(i)` to read the current children in display order.
+
+Assign `Resizable` and call `Relayout()` to apply the change during the next layout.
+To update `Resizable` and the divider immediately, call `SetResizable(true)` to insert the divider or `SetResizable(false)` to remove it.
+Removing the divider cancels an active drag. Explicit spacing in pixels or layout units survives both operations.
 
 Use `ReplacePane(old, next)` to swap a dynamic pane. Removing or replacing a pane during a drag restores the ratio from the start of the drag.
 With one pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.

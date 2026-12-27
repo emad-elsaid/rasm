@@ -37,7 +37,7 @@ func TestSplit_Init(t *testing.T) {
 
 		require.Nil(t, w.Left)
 		require.Nil(t, w.Right)
-		require.False(t, w.Resizable)
+		require.True(t, w.Resizable)
 		require.Same(t, &w, left.ParentWidget())
 		require.Same(t, &w, right.ParentWidget())
 
@@ -48,10 +48,7 @@ func TestSplit_Init(t *testing.T) {
 		require.Same(t, grip, w.Child(1))
 
 		w.SetResizable(false)
-
-		w.Resizable = true
-		w.Relayout()
-		s.Frame()
+		require.False(t, w.Resizable)
 		require.Nil(t, w.Divider())
 		require.Same(t, left, w.Child(0))
 		require.Same(t, right, w.Child(1))
@@ -124,6 +121,7 @@ func TestSplit_InitFor(t *testing.T) {
 	require.Equal(t, 4, ui.Left.X)
 
 	ui.SetResizable(true)
+	require.True(t, ui.Resizable)
 
 	grip := ui.Divider()
 	ui.Init()
@@ -150,6 +148,33 @@ func TestSplit_InitFor(t *testing.T) {
 }
 
 func TestSplit_SetResizable(t *testing.T) {
+	t.Run("Host removes the divider during drag cancellation", func(t *testing.T) {
+		w := New(text.New("A", text.Opt{}), text.New("B", text.Opt{}), Opt{Resizable: true, Factor: new(0.5)})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Press(505, 40, 0)
+		s.Motion(605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+
+		reentered := false
+
+		s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			if !reentered {
+				reentered = true
+
+				w.SetResizable(false)
+			}
+		}})
+
+		require.NotPanics(t, func() { w.SetResizable(false) })
+		require.True(t, reentered)
+		require.Nil(t, w.Divider())
+		require.Nil(t, s.Ctx.Grab)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+	})
+
 	t.Run("Explicit unit spacing survives toggling", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{})
@@ -296,6 +321,30 @@ func TestSplit_ReplacePane(t *testing.T) {
 }
 
 func TestSplit_Arrange(t *testing.T) {
+	t.Run("Resizable changes move the next flex child in the same frame", func(t *testing.T) {
+		w := New(text.New("A", text.Opt{}), text.New("B", text.Opt{}), Opt{})
+		next := text.New("C", text.Opt{})
+		s := coretest.New(flex.New(flex.Opt{}, w, next), 410, 100)
+
+		defer s.Close()
+
+		x := next.X
+
+		w.Resizable = true
+		w.Relayout()
+		s.Frame()
+		require.NotNil(t, w.Divider())
+		require.Equal(t, x+2, next.X)
+		require.False(t, s.Ctx.LayoutDirty)
+
+		w.Resizable = false
+		w.Relayout()
+		s.Frame()
+		require.Nil(t, w.Divider())
+		require.Equal(t, x, next.X)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
 	t.Run("Host removes the divider as the gap disappears", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Factor: new(0.5)})

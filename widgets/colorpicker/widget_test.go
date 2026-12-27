@@ -292,6 +292,26 @@ func TestColorPicker_SetRGB(t *testing.T) {
 }
 
 func TestColorPicker_Arrange(t *testing.T) {
+	t.Run("Removing the alpha slider closes its nested popup", func(t *testing.T) {
+		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
+
+		defer s.Close()
+
+		p := openPicker(t, s.Ctx, sw)
+		nested := colorpicker.New(sw)
+		s.Ctx.Popups.Open(nested, p.AlphaSlider, nil)
+		require.Equal(t, 2, s.Ctx.Popups.Len())
+
+		sw.SetAlpha(false)
+		p.Relayout()
+		require.NotPanics(t, func() { s.Frame() })
+		require.Nil(t, p.AlphaSlider)
+		require.Nil(t, nested.Ctx())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Same(t, &p.Base, s.Ctx.Popups.At(0))
+	})
+
 	t.Run("Removing a dragged alpha slider restores the cursor", func(t *testing.T) {
 		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
 		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)

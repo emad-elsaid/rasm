@@ -15,7 +15,7 @@ type Split struct {
 	Left, Right  rasm.Widget // Initial panes consumed by Init; Child reports live membership.
 	InitialRatio float32     // Zero uses 0.4; CollapseLeft starts with the left pane closed.
 	MinPaneUnits float32     // Minimum pane width during a drag, in layout units.
-	Resizable    bool        // Consumed by Init; use SetResizable and Divider after initialization.
+	Resizable    bool        // Applied at layout; SetResizable updates the divider immediately.
 	grip         *divider.Divider
 	pending      *float32
 }
@@ -64,9 +64,7 @@ func (w *Split) InitFor(owner, left, right rasm.Widget) {
 
 	w.Layout.InitFor(owner, layout, nil)
 
-	resizable := w.Resizable
-
-	w.Left, w.Right, w.Resizable = nil, nil, false
+	w.Left, w.Right = nil, nil
 
 	for _, pane := range [...]rasm.Widget{left, right} {
 		if child := rasm.BaseOf(pane); child != nil && child.Widget == nil {
@@ -77,7 +75,7 @@ func (w *Split) InitFor(owner, left, right rasm.Widget) {
 	}
 
 	w.reset()
-	w.SetResizable(resizable)
+	w.updateDivider()
 }
 
 // WidgetInfo identifies the layout container.
@@ -100,32 +98,8 @@ func (w *Split) SetEnabled(on bool) {
 
 // SetResizable installs the divider or cancels an active drag and removes it.
 func (w *Split) SetResizable(on bool) {
-	if w.Widget == nil {
-		w.Resizable = on
-
-		return
-	}
-
-	if on == (w.grip != nil) {
-		return
-	}
-
-	if !on {
-		w.Remove(w.grip)
-
-		return
-	}
-
-	var start float32
-
-	w.grip = divider.New(divider.Opt{
-		Disabled: !w.Enabled(),
-		OnPress:  func() { start = w.Factor() },
-		OnDrag:   func(dx int) { w.resize(start, dx) },
-		OnReset:  w.reset,
-	})
-	w.DefaultGapUnits = 0.5
-	w.Base.AddAt(w.grip, 1)
+	w.Resizable = on
+	w.updateDivider()
 }
 
 // Divider returns the resize handle, or nil for a fixed split.
@@ -178,15 +152,16 @@ func (w *Split) ReplacePane(old, next rasm.Widget) bool {
 
 // Detach cancels a departing divider or preserves the ratio while a pane is missing.
 func (w *Split) Detach(child *rasm.Base) {
-	if w.grip != nil {
-		w.grip.Cancel()
+	grip := w.grip
+	if grip != nil {
+		grip.Cancel()
 
-		if child != &w.grip.Base {
-			w.grip.SetLayoutHidden(true)
+		if grip == w.grip && child != &grip.Base {
+			grip.SetLayoutHidden(true)
 		}
 	}
 
-	if w.pending == nil && (w.grip == nil || child != &w.grip.Base) {
+	if w.pending == nil && (grip == nil || child != &grip.Base) {
 		w.pending = new(w.Factor())
 	}
 
@@ -218,6 +193,13 @@ func (w *Split) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the handle in the gap left by the two pane weights.
 func (w *Split) Arrange(rd *rasm.Renderer) {
+	grip := w.grip
+	w.updateDivider()
+
+	if w.grip != grip {
+		w.Reflow()
+	}
+
 	w.restore()
 	w.Flex.Arrange(rd)
 
@@ -273,6 +255,29 @@ func (w *Split) SetSplit(f float32) {
 	w.pending = nil
 	w.Flex.SetItem(left, flex.Portion(f))
 	w.Flex.SetItem(right, flex.Portion(1-f))
+}
+
+func (w *Split) updateDivider() {
+	if w.Widget == nil || w.Resizable == (w.grip != nil) {
+		return
+	}
+
+	if w.grip != nil {
+		w.Remove(w.grip)
+
+		return
+	}
+
+	var start float32
+
+	w.grip = divider.New(divider.Opt{
+		Disabled: !w.Enabled(),
+		OnPress:  func() { start = w.Factor() },
+		OnDrag:   func(dx int) { w.resize(start, dx) },
+		OnReset:  w.reset,
+	})
+	w.DefaultGapUnits = 0.5
+	w.Base.AddAt(w.grip, 1)
 }
 
 func (w *Split) reset() {
