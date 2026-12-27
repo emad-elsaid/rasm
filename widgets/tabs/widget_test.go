@@ -435,26 +435,32 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.True(t, outer.Pages()[1].Visible())
 	})
 
-	t.Run("commit resizes earlier sibling", func(t *testing.T) {
-		first := labelNode("first")
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
-			first.SetFontScale(2)
-		}})
-		n := New([]Tab{{Page: field}, {}}, Opt{})
-		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+	for i, name := range []string{"commit resizes earlier sibling", "layout-invisible field commits and resizes earlier sibling"} {
+		t.Run(name, func(t *testing.T) {
+			first := labelNode("first")
+			field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+				first.SetFontScale(2)
+			}})
+			n := New([]Tab{{Page: field}, {}}, Opt{})
+			s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
 
-		defer s.Close()
+			defer s.Close()
 
-		s.Frame()
+			s.Frame()
 
-		height := first.H
+			height := first.H
 
-		s.Ctx.FocusNode(field)
-		s.Key("z", "z", 0)
-		n.Select(1)
-		s.Ctx.Layout()
-		require.Greater(t, first.H, height)
-	})
+			s.Ctx.FocusNode(field)
+			s.Key("z", "z", 0)
+			field.SetLayoutVisible(i == 0)
+			require.Same(t, &field.Base, s.Focus())
+			n.Select(1)
+			s.Ctx.Layout()
+			require.Nil(t, s.Focus())
+			require.Equal(t, "z", field.Text)
+			require.Greater(t, first.H, height)
+		})
+	}
 
 	t.Run("cancel touch selection", func(t *testing.T) {
 		field := textfield.New("", "one two", textfield.Opt{Live: true})

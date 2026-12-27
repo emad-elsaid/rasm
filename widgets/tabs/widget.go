@@ -418,14 +418,8 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := slices.Clone(n.Pages())
 	current := n.Current
 
-	var cleanup bool
-
-	if ctx := n.owner.Ctx(); ctx != nil {
-		cleanup = ctx.Focus != nil || ctx.Grab != nil || ctx.Popups.Len() > 0 || ctx.HoverLayer() != nil
-	}
-
 	for i, c := range pages {
-		departing := cleanup && i != current && c.Visible()
+		departing := i != current && pageHasInput(c)
 		c.SetLayoutHidden(i != current)
 
 		// Cleanup can run a nested layout before resizing an earlier sibling.
@@ -445,6 +439,25 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 			n.owner.Reflow()
 		}
 	}
+}
+
+func pageHasInput(page *rasm.Base) bool {
+	ctx := page.Ctx()
+	if ctx == nil {
+		return false
+	}
+
+	if ctx.Focus.IsWithin(page) || ctx.Grab.IsWithin(page) || ctx.HoverLayer().IsWithin(page) {
+		return true
+	}
+
+	for i := range ctx.Popups.Len() {
+		if ctx.Popups.Owner(i).IsWithin(page) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // SetCurrent sets the active page index without notifying the change handler.
