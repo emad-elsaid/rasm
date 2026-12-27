@@ -742,9 +742,14 @@ func (w *List) BarWidth() int {
 	return 0
 }
 
-// ScrollIntoView reveals the selected row.
+// ScrollIntoView reveals the selected row if it exists.
 func (w *List) ScrollIntoView() {
-	if i := w.model.Selected(); i >= 0 {
+	i := w.model.Selected()
+	if _, flat := w.model.(model); flat && i >= len(w.Items) {
+		return
+	}
+
+	if i >= 0 {
 		w.scrollToRow(i)
 	}
 }
