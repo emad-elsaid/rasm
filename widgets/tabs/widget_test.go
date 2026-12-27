@@ -432,6 +432,17 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 }
 
 func TestMeasureTabs(t *testing.T) {
+	t.Run("reserved page followed by control", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A"})
+
+		rd := rasm.RendererOf(n)
+		require.Empty(t, measureTabs(rd, n).tabs)
+		n.Add(labelNode("page"))
+		n.AddControl(labelNode("control"))
+		require.Len(t, measureTabs(rd, n).tabs, 1)
+	})
+
 	t.Run("replacement backend", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
 		ctx := rasm.NewContext(n)
@@ -832,6 +843,21 @@ func TestTabs_A11yDo(t *testing.T) {
 }
 
 func TestStrip_SyncPages(t *testing.T) {
+	t.Run("move then remove selected page before layout", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{Current: 1})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+		require.True(t, n.Move(c, 0))
+		n.Remove(b)
+		s.Frame()
+		require.Equal(t, []string{"C", "A"}, n.Titles())
+		require.Equal(t, 1, n.Current)
+		require.Same(t, a, n.CurrentPage())
+	})
+
 	t.Run("replace all pages before layout", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
 			OnChange: func(int) { t.Fatal("replacement notified") },
@@ -874,6 +900,64 @@ func TestStrip_SyncPages(t *testing.T) {
 }
 
 func TestStrip_SetItems(t *testing.T) {
+	t.Run("detach callback adds another page before insertion", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
+		parent := &movingParent{move: func() { n.Add(y) }}
+		rasm.InitBase(parent)
+		parent.Add(x)
+		n.Add(x)
+		n.AddAt(z, 0)
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
+	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+		n.Add(labelNode("first"))
+		n.AddAt(labelNode("second"), 0)
+		n.AddControl(labelNode("control"))
+		n.Add(labelNode("third"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", "C"}, n.Titles())
+	})
+
+	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		a, b := labelNode("first"), labelNode("second")
+		n.Add(a)
+		n.Add(b)
+		n.Move(b, 0)
+		require.Equal(t, []string{"B", "A"}, n.Titles())
+
+		c := labelNode("third")
+		n.Add(c)
+		n.Remove(c)
+		n.Add(labelNode("fourth"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", ""}, n.Titles())
+	})
+
 	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
 		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },
 	})

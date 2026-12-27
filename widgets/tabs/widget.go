@@ -415,11 +415,12 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
-	owner   *rasm.Base
-	caption *text.Text
-	reveal  func(int)
-	order   []*rasm.Base
-	reorder func([]int)
+	owner    *rasm.Base
+	caption  *text.Text
+	reveal   func(int)
+	order    []*rasm.Base
+	incoming *rasm.Base
+	reorder  func([]int)
 
 	Current  int
 	Hot      int
@@ -499,6 +500,35 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
+// Accept binds reserved titles to earlier pages before another child joins.
+func (n *Strip) Accept(child *rasm.Base) bool {
+	if len(n.items) <= len(n.order) {
+		return true
+	}
+
+	last := n.incoming
+	if last != nil && last.Parent == n.owner && !n.isControl(last) {
+		n.order = append(n.order, last)
+		n.revision++
+
+		n.revealed = false
+		n.Hot = -1
+	}
+
+	if len(n.owner.Kids) != len(n.order)+n.controlCount() {
+		n.Pages()
+	}
+
+	n.incoming = child
+
+	return true
+}
+
+// Detach records the current page order before choosing a replacement.
+func (n *Strip) Detach(*rasm.Base) {
+	n.Pages()
+}
+
 // Detached releases a strip control after it leaves the child list.
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
@@ -506,6 +536,8 @@ func (n *Strip) Detached(child *rasm.Base) {
 
 // Pages excludes strip controls from selection regardless of child order.
 func (n *Strip) Pages() []*rasm.Base {
+	n.incoming = nil
+
 	pages := stripChildren(n)
 	if !slices.Equal(n.order, pages) {
 		n.syncPages(pages)
@@ -520,11 +552,7 @@ func (n *Strip) Pages() []*rasm.Base {
 
 func stripChildren(n *Strip) []*rasm.Base {
 	kids := n.owner.Kids
-	count := len(n.controls)
-
-	if n.caption != nil && n.caption.Parent == n.owner {
-		count++
-	}
+	count := n.controlCount()
 
 	for count > 0 && len(kids) > 0 && n.isControl(kids[len(kids)-1]) {
 		kids = kids[:len(kids)-1]
@@ -803,6 +831,14 @@ func (n *Strip) Select(i int) {
 	n.SetCurrent(i)
 
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
+}
+
+func (n *Strip) controlCount() int {
+	if n.caption != nil && n.caption.Parent == n.owner {
+		return len(n.controls) + 1
+	}
+
+	return len(n.controls)
 }
 
 func (n *Strip) isControl(child *rasm.Base) bool {

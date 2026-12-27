@@ -263,6 +263,27 @@ func TestSidetabs_Reorder(t *testing.T) {
 }
 
 func TestSidetabs_Detached(t *testing.T) {
+	t.Run("reserved titles before first layout", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		n.Add(a)
+		n.Add(b)
+		n.Remove(a)
+		require.Equal(t, []string{"B"}, n.Titles())
+
+		n.Add(column.New(column.Opt{}))
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+		require.Equal(t, "C", tooltip.Of(n.buttons[1]))
+	})
+
 	t.Run("removed selector before layout", func(t *testing.T) {
 		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
 		s := coretest.New(n, 320, 160)
