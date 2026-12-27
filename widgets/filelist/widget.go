@@ -1661,58 +1661,21 @@ func (f *FBPlaces) Add(cat FBCategory, path, label string, icon icons.Icon, sort
 	f.fbPlaceInsert(cat, at, p, label, icon)
 }
 
-// ReadBookmarks loads saved places from the bookmarks file.
+// ReadBookmarks treats a missing file as empty; other errors preserve entries and block saves.
 func (f *FBPlaces) ReadBookmarks() error {
-	f.bookmarksBad = false
-	for _, cat := range [...]FBCategory{FBCatBookmarks, FBCatRecent} {
-		f.clearPlaces(cat)
-	}
+	var next FBPlaces
 
-	if f.BookmarksPath == "" {
-		return nil
-	}
-
-	fp, err := os.Open(f.BookmarksPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-
-	if err != nil {
+	if err := next.loadBookmarkFile(f.BookmarksPath); err != nil {
 		f.bookmarksBad = true
 
 		return err
 	}
 
-	defer func() { _ = fp.Close() }()
+	f.bookmarksBad = false
 
-	sc := bufio.NewScanner(fp)
-	sc.Buffer(make([]byte, 4096), 1<<20)
-
-	cat := -1
-	label := ""
-
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case line == sectionName(FBCatBookmarks):
-			cat = int(FBCatBookmarks)
-		case line == sectionName(FBCatRecent):
-			cat = int(FBCatRecent)
-		case strings.HasPrefix(line, "!#!"): // the label of the next path
-			label = line[3:]
-		case cat >= 0 && line != "":
-			if PathIsDir(line) { // paths that are gone are skipped
-				f.Add(FBCategory(cat), line, label, sectionIcon(FBCategory(cat)), false)
-			}
-
-			label = ""
-		}
-	}
-
-	if err := sc.Err(); err != nil {
-		f.bookmarksBad = true // a save would drop the unread rest
-
-		return err
+	for _, cat := range [...]FBCategory{FBCatBookmarks, FBCatRecent} {
+		f.items[cat] = next.items[cat]
+		f.placesChanged(cat)
 	}
 
 	return nil
@@ -2733,6 +2696,49 @@ func (f *FBPlaces) readVolumes() bool {
 	}
 
 	return found
+}
+
+func (f *FBPlaces) loadBookmarkFile(path string) error {
+	if path == "" {
+		return nil
+	}
+
+	fp, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = fp.Close() }()
+
+	sc := bufio.NewScanner(fp)
+	sc.Buffer(make([]byte, 4096), 1<<20)
+
+	cat := -1
+	label := ""
+
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == sectionName(FBCatBookmarks):
+			cat = int(FBCatBookmarks)
+		case line == sectionName(FBCatRecent):
+			cat = int(FBCatRecent)
+		case strings.HasPrefix(line, "!#!"): // the label of the next path
+			label = line[3:]
+		case cat >= 0 && line != "":
+			if PathIsDir(line) { // paths that are gone are skipped
+				f.Add(FBCategory(cat), line, label, sectionIcon(FBCategory(cat)), false)
+			}
+
+			label = ""
+		}
+	}
+
+	return sc.Err()
 }
 
 func (f *FBPlaces) fbOSReadSystem() {

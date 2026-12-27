@@ -71,13 +71,24 @@ func TestFilelist_BeginRename(t *testing.T) {
 func TestBrowser_EntryDetails(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local)
-	now := time.Now()
-	yesterday := now.Add(-24 * time.Hour)
-	writeFile(t, filepath.Join(dir, "a.txt"), 1536, now)
-	writeFile(t, filepath.Join(dir, "b.bin"), 0, yesterday)
 	writeFile(t, filepath.Join(dir, "c.bin"), 0, old)
 
-	f := newBareBrowser(dir)
+	f := filelist.New().Browser()
+
+	var now, yesterday time.Time
+
+	for {
+		now = time.Now()
+		yesterday = now.Add(-24 * time.Hour)
+		writeFile(t, filepath.Join(dir, "a.txt"), 1536, now)
+		writeFile(t, filepath.Join(dir, "b.bin"), 0, yesterday)
+		f.Navigate(dir, false)
+
+		if time.Now().Day() == now.Day() {
+			break
+		}
+	}
+
 	s := coretest.New(f.List, 640, 320)
 
 	defer s.Close()
@@ -1116,6 +1127,33 @@ func TestFBPlaces_Add(t *testing.T) {
 		t.Setenv("XDG_CONFIG_HOME", dir)
 		require.Equal(t, filepath.Join(dir, "rasm", "bookmarks.txt"), filelist.OSBookmarksPath())
 	})
+}
+
+func TestFBPlaces_ReadBookmarks(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bookmarks.txt")
+	saved := "[Bookmarks]\n" + dir + "\n[Recent]\n" + dir + "\n"
+	require.NoError(t, os.WriteFile(path, []byte(saved), 0o600))
+
+	f := &filelist.FBPlaces{BookmarksPath: path}
+	require.NoError(t, f.ReadBookmarks())
+
+	partial := "[Bookmarks]\n" + t.TempDir() + "\n" + strings.Repeat("x", 2<<20)
+	require.NoError(t, os.WriteFile(path, []byte(partial), 0o600))
+	require.Error(t, f.Load())
+	require.Error(t, f.WriteBookmarks())
+
+	for _, cat := range []filelist.FBCategory{filelist.FBCatBookmarks, filelist.FBCatRecent} {
+		require.Equal(t, 1, f.Len(cat))
+		require.Equal(t, filelist.PathSlashEnsure(dir), f.At(cat, 0).Path)
+	}
+
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, f.ReadBookmarks())
+	require.Zero(t, f.Len(filelist.FBCatBookmarks))
+	require.Zero(t, f.Len(filelist.FBCatRecent))
+	require.NoError(t, f.WriteBookmarks())
+	require.FileExists(t, path)
 }
 
 func TestFBPlaces_WriteBookmarks(t *testing.T) {
