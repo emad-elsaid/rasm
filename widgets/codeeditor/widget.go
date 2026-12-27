@@ -355,20 +355,30 @@ func (w *CodeEditor) style() {
 	}
 
 	valid := spans[:0]
+	if w.end > 0 {
+		valid = make([]textarea.TextSpan, 0, len(spans))
+	}
+
 	for _, span := range spans {
 		if span.Start >= span.End || !boundary(s, span.Start) || !boundary(s, span.End) {
 			continue
 		}
 
 		if w.end > 0 && span.End > w.start {
-			if span.Start < w.end {
+			if span.Start < w.start {
+				prefix := span
+
+				prefix.End = w.start
+				valid = append(valid, prefix)
+			}
+
+			if span.End <= w.end {
 				continue
 			}
 
 			delta := w.end - w.start - len("…")
 
-			span.Start -= delta
-			span.End -= delta
+			span.Start, span.End = max(span.Start, w.end)-delta, span.End-delta
 		}
 
 		valid = append(valid, span)

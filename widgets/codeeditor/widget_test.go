@@ -225,6 +225,40 @@ func TestCodeEditor_Fold(t *testing.T) {
 	require.Equal(t, source+"!", w.Textarea.TextValue())
 }
 
+func TestCodeEditor_Style(t *testing.T) {
+	const source = "a\r\nlong line\r\nz"
+
+	w := New(source, Opt{
+		Highlight: func(string) []textarea.TextSpan {
+			return []textarea.TextSpan{{End: 2, HasFg: true, Fg: [4]float32{0, 1, 0, 1}}}
+		},
+		Diagnose: func(string) []Diagnostic {
+			return []Diagnostic{{End: len(source)}}
+		},
+	})
+	ctx := rasm.NewContext(w)
+
+	defer ctx.Free()
+
+	require.True(t, w.Fold(0, 1))
+
+	render := func() []uint32 {
+		r := gpu.NewRaster(240, 100)
+		_, err := ctx.Render(r, 240, 100, true)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
+	got := render()
+	bg := [4]float32{1, 0.1, 0.1, 0.4}
+	textarea.SetSpans(&w.Textarea, []textarea.TextSpan{
+		{End: 1, HasFg: true, Fg: [4]float32{0, 1, 0, 1}},
+		{End: 1, HasBg: true, Bg: bg},
+		{Start: len("a…"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
+	})
+	require.True(t, slices.Equal(render(), got))
+}
+
 func TestCodeEditor_Draw(t *testing.T) {
 	render := func(o Opt) []uint32 {
 		w := New("func f() {}", o)
