@@ -600,10 +600,10 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	doGrid(rd, w, x0, y0, width, height)
 
 	for _, c := range w.Kids {
-		switch {
+		switch manager := w.layout.items[c].Manager; {
 		case w.caption != nil && c == &w.caption.Base:
 			w.caption.Fit(rd)
-		case w.layout.Managed(c, GeomPlace), w.layout.items[c].Manager == GeomNone:
+		case manager == GeomPlace, manager == GeomNone:
 			w.layout.Place(rd, c, x0, y0, width, height)
 		}
 	}

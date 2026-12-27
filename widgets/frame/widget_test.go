@@ -92,6 +92,15 @@ func TestFrame_Arrange(t *testing.T) {
 		cw, ch := rasm.Natural(c, rd)
 		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.LayoutRect)
 
+		c.SetVisible(false)
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
+		require.Zero(t, c.LayoutRect)
+		require.Zero(t, rasm.Pixels(c.X, c.Y, c.W, c.H))
+
+		c.SetVisible(true)
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
+		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.LayoutRect)
+
 		f.SetChildLayout(c, Item{})
 		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
 		require.Zero(t, c.LayoutRect)
