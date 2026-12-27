@@ -153,13 +153,13 @@ func sideTabY(n *Sidetabs, i int) int {
 }
 
 func sideTotal(n *Sidetabs) int {
-	if len(n.buttons) == 0 {
-		return 0
+	for _, b := range slices.Backward(n.buttons) {
+		if b.Parent() == &n.Base {
+			return scalar.IRound(b.LayoutRect.Ymax - n.LayoutRect.Ymin + rasm.RendererOf(n).LayoutUnit()/2)
+		}
 	}
 
-	end := n.buttons[len(n.buttons)-1].LayoutRect.Ymax
-
-	return scalar.IRound(end - n.LayoutRect.Ymin + rasm.RendererOf(n).LayoutUnit()/2)
+	return 0
 }
 
 func sideOff(n *Sidetabs) int {
@@ -175,7 +175,7 @@ func sideChevronH(n *Sidetabs) int {
 }
 
 func sideReveal(n *Sidetabs, i int) {
-	if n.H <= 0 || i < 0 || i >= n.PageCount() {
+	if n.H <= 0 || i < 0 || i >= n.PageCount() || n.buttons[i].Parent() != &n.Base {
 		return
 	}
 
@@ -224,7 +224,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	unit := rd.LayoutUnit()
 	bw := 1.4 * unit
 
-	for i, child := range n.buttons {
+	for i, child := range n.activeButtons {
 		b := rasm.As[*button.Button](child)
 
 		b.Icon = n.ItemIcon(i)
@@ -250,7 +250,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 	if x < n.X+sideBarW(n) {
 		if sideChevron(n, x, y) == 0 {
-			for _, b := range n.buttons {
+			for _, b := range n.activeButtons {
 				if hit := rasm.Hit(b, x, y); hit != nil {
 					return hit
 				}
@@ -319,7 +319,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	n.positionButtons(off, total, false)
 	drawSideBackgrounds(rd, n, tx, tw, rad)
 
-	if n.Current >= 0 && n.Current < n.PageCount() {
+	if n.Current >= 0 && n.Current < n.PageCount() && n.buttons[n.Current].Parent() == &n.Base {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
@@ -332,7 +332,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 		)
 	}
 
-	for _, b := range n.buttons {
+	for _, b := range n.activeButtons {
 		rasm.DrawTree(b, rd)
 	}
 
@@ -347,6 +347,14 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
+func (n *Sidetabs) activeButtons(yield func(int, *rasm.Base) bool) {
+	for i, b := range n.buttons {
+		if b.Parent() == &n.Base && !yield(i, b) {
+			return
+		}
+	}
+}
+
 // Paint full buttons, then expose only the visible pixels for releases and tooltips.
 func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 	top, bottom := n.Y, n.Y+n.H
@@ -358,7 +366,7 @@ func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 		bottom -= sideChevronH(n)
 	}
 
-	for _, b := range n.buttons {
+	for _, b := range n.activeButtons {
 		bounds := b.LayoutRect.Snap()
 
 		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
@@ -371,7 +379,7 @@ func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 }
 
 func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32) {
-	for i, b := range n.buttons {
+	for i, b := range n.activeButtons {
 		ty, th := b.Y, b.H
 
 		first := i == 0 || sideGroupStart(n, i)

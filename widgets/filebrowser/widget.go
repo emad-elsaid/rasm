@@ -363,13 +363,18 @@ func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
 	}
 
 	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
-	fbArrangeShown(rd, f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
+	if f.Side.Parent() == &w.Base {
+		fbArrangeShown(rd, f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
+	}
 
 	mx, mw := r.Xmin+sideW, r.W()-sideW
 	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
 
 	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
-	rasm.Arrange(f.List, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
+
+	if f.List.Parent() == &w.Base {
+		rasm.Arrange(f.List, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
+	}
 }
 
 // Draw paints the region backgrounds outside the file list.

@@ -370,7 +370,7 @@ func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, b
 // Fit covers the parent so control-specific insets can vary with the painted state.
 func (w *Text) Fit(rd *rasm.Renderer) {
 	n := &w.Base
-	if p := n.Parent(); p != nil {
+	if p := n.Parent(); p != nil && !n.Borrowed() {
 		n.FontScale = p.FontScale
 		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
 	}

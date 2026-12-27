@@ -399,7 +399,14 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	ordered := false
 
 	count := len(kids)
-	child := func(i int) *rasm.Base { return kids[i] }
+	child := func(i int) *rasm.Base {
+		c := kids[i]
+		if c == nil || c.Borrowed() {
+			return nil
+		}
+
+		return c
+	}
 
 	if f.owner != nil {
 		count = f.owner.ChildCount()

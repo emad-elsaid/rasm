@@ -337,5 +337,8 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 		&p.Circle.Base,
 		&p.Tabs.Base,
 	)
-	rasm.Arrange(p.ValueStrip, r.Xmax-sw, r.Ymin, sw, h, rd)
+
+	if p.ValueStrip.Parent() == &p.Base {
+		rasm.Arrange(p.ValueStrip, r.Xmax-sw, r.Ymin, sw, h, rd)
+	}
 }

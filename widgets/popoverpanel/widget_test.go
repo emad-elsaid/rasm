@@ -7,19 +7,27 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
+	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/markdown"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
+	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -65,28 +73,42 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	node.SetGeometry(rasm.Geom{Reqh: 50})
 
 	region := area.New("Editor", text.New("Body", text.Opt{Events: true}), area.Opt{})
+	content := text.New("Preview", text.Opt{})
+	preview := New(nil, &content.Base)
+	preview.Add(content)
 
-	for name, widget := range map[string]rasm.Widget{
-		"area":       area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}),
-		"frame":      packed,
-		"nodeeditor": nodeeditor.New(nodeeditor.Opt{}, node),
-		"screen":     screen.New(screen.Opt{}, region),
-		"scroll":     scroll.New(text.New("Body", text.Opt{}), scroll.Opt{Height: 160}),
-		"sidebar":    sidebar.New(sidebar.Opt{}, text.New("Body", text.Opt{})),
-		"timeline":   tracks,
-		"panel":      panel.New("Title", panel.Opt{}, text.New("Body", text.Opt{})),
-		"disclosure": disclosure.New("Title", disclosure.Opt{}, text.New("Body", text.Opt{})),
-		"codeview":   codeview.New("value", codeview.Opt{}),
-		"tooltip":    tooltip.New(text.New("Body", text.Opt{})),
+	panes := split.New(text.New("Left", text.Opt{}), text.New("Right", text.Opt{}), split.Opt{Resizable: true})
+	strip := sidetabs.New([]sidetabs.SideTab{{Title: "Page"}}, sidetabs.Opt{})
+	picker := colorpicker.New(swatch.New("", colors.Color{}, swatch.Opt{}))
+	browser := filebrowser.New(t.TempDir(), filebrowser.Opt{})
+
+	defer browser.Free()
+
+	for name, body := range map[string]*rasm.Base{
+		"area":        area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}).ChildBase(0),
+		"button":      button.New("Go", button.Opt{}).ChildBase(0),
+		"picker":      &picker.Circle.Base,
+		"value strip": &picker.ValueStrip.Base,
+		"browser":     browser.ChildBase(0),
+		"file list":   &browser.List().Base,
+		"markdown":    markdown.New("Body", markdown.Opt{}).ChildBase(0),
+		"preview":     preview.ChildBase(0),
+		"split":       &panes.Divider().Base,
+		"sidetabs":    strip.ChildBase(1),
+		"frame":       packed.ChildBase(0),
+		"nodeeditor":  nodeeditor.New(nodeeditor.Opt{}, node).ChildBase(0),
+		"screen":      screen.New(screen.Opt{}, region).ChildBase(0),
+		"scroll":      scroll.New(text.New("Body", text.Opt{}), scroll.Opt{Height: 160}).ChildBase(0),
+		"sidebar":     sidebar.New(sidebar.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"timeline":    tracks.ChildBase(1),
+		"caption":     tracks.ChildBase(0),
+		"panel":       panel.New("Title", panel.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"disclosure":  disclosure.New("Title", disclosure.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"codeview":    codeview.New("value", codeview.Opt{}).ChildBase(0),
+		"tooltip":     tooltip.New(text.New("Body", text.Opt{})).ChildBase(0),
 	} {
 		t.Run(name, func(t *testing.T) {
-			owner := widget.BaseWidget()
-			body := owner.ChildBase(0)
-
-			if widget == tracks {
-				body = owner.ChildBase(1)
-			}
-
+			owner := body.Parent()
 			body.SetEvents(true)
 
 			s := coretest.New(owner, 480, 320)
@@ -99,16 +121,17 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			popup.Placement().AtX, popup.Placement().AtY = 32, 48
 			s.Ctx.Popups.Open(popup, owner, nil)
+			require.True(t, body.Borrowed())
 
 			bounds := body.LayoutRect
 			require.NotEqual(t, original, bounds)
 			require.False(t, rasm.Hit(owner, body.X+1, body.Y+1).IsWithin(body))
 
-			draws := make(map[*rasm.Base]int)
+			var frame, draws []*rasm.Base
 
 			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
 				if n.IsWithin(body) {
-					draws[n]++
+					draws = append(draws, n)
 				}
 			}}
 
@@ -117,12 +140,16 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 			require.Equal(t, bounds, body.LayoutRect)
 			require.NotEmpty(t, draws)
 
-			for _, count := range draws {
-				require.Equal(t, 1, count)
-			}
+			frame, draws = draws, nil
+
+			coretest.Frame(s.Ctx.RD, 480, 320)
+			rasm.DrawTree(popup, s.Ctx.RD)
+			s.Ctx.RD.EndFrame()
+			require.Equal(t, draws, frame)
 
 			s.Ctx.Popups.CloseAll()
 			s.Frame()
+			require.False(t, body.Borrowed())
 			require.Equal(t, original, body.LayoutRect)
 		})
 	}

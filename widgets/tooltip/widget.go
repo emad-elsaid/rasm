@@ -60,7 +60,7 @@ func (s *Support) AccessibleDescription() string {
 
 // SetTooltip borrows a detached widget for each hover. Pass nil to clear it.
 func (s *Support) SetTooltip(content rasm.Widget) {
-	next := rasm.BaseOf(content)
+	next := rasm.InitWidget(content)
 	w := s.active
 
 	if next != nil && !available(next) {
