@@ -767,6 +767,23 @@ func TestTextarea_Wheel(t *testing.T) {
 	require.Positive(t, w.scroll)
 }
 
+func TestIndexAt(t *testing.T) {
+	w := New("a\r\nb\r\n\r\né\nz", Opt{})
+	s := coretest.New(w, 200, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	x := w.X + w.W/2
+	for line, end := range []int{1, 4, 6, 10, 12} {
+		y := w.Y + taIns(w, 0) + line*taLineH(w) + taLineH(w)/2
+		s.Click(x, y, 0)
+		require.Equal(t, end, Caret(w))
+		require.Equal(t, end, IndexAt(w, x, y))
+	}
+}
+
 func TestTextarea_Press(t *testing.T) {
 	t.Run("Wrapped paragraph direction", func(t *testing.T) {
 		const (

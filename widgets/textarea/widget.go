@@ -1691,10 +1691,12 @@ func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) (offset, row int) {
 	t := taSync(rd, n)
 	line := scalar.Clamp((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
-	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3))), line
+	offset = taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
+
+	return t.editOffset(offset), line
 }
 
-// IndexAt maps window coordinates to a byte offset.
+// IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.
 func IndexAt(n *Textarea, x, y int) int {
 	offset, _ := taOffsetAt(rasm.RendererOf(n), n, x, y)
 
