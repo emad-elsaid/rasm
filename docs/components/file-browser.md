@@ -6,8 +6,8 @@ Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `directory` | `string` | Initial directory to browse. |
-| `File` | `string` | Initial filename. |
+| `directory` | `string` | Initial directory. The browser uses the working directory if this path is empty or invalid. |
+| `File` | `string` | Initial filename or path. A valid parent directory overrides `directory`. |
 | `Mode` | `filebrowser.FBMode` | `filebrowser.FBModeOpen`, `filebrowser.FBModeSave`, or `filebrowser.FBModeDirectory`. |
 | `Multiple` | `bool` | Enables selecting multiple entries. |
 | `Filters` | `[]string` | `"Label\tpattern ..."` filter entries. |

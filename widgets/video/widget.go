@@ -68,7 +68,7 @@ func New(src io.ReadSeeker, o Opt) *Video {
 
 func (meta *videoMeta) configure(player *Player, o Opt) {
 	if o.OnState != nil || o.OnEnded != nil {
-		player.SetListener(func(_ *Player, state int, _ any) {
+		player.SetListener(func(_ *Player, state int) {
 			if o.OnState != nil {
 				o.OnState(state)
 			}
@@ -76,7 +76,7 @@ func (meta *videoMeta) configure(player *Player, o Opt) {
 			if state == Ended && o.OnEnded != nil {
 				o.OnEnded()
 			}
-		}, nil)
+		})
 	}
 
 	if meta.autoplay {
@@ -262,8 +262,7 @@ type Player struct {
 	rate     float64
 
 	state    int
-	listener func(*Player, int, any)
-	data     any
+	listener func(*Player, int)
 }
 
 // Open starts in Loading and returns nil for an empty source.
@@ -429,10 +428,9 @@ func (v *Player) Size() (width, height int, ok bool) {
 }
 
 // SetListener registers a callback for playback state changes.
-func (v *Player) SetListener(fn func(*Player, int, any), data any) {
+func (v *Player) SetListener(fn func(*Player, int)) {
 	if v != nil {
 		v.listener = fn
-		v.data = data
 	}
 }
 
@@ -753,6 +751,6 @@ func (v *Player) setState(state int) {
 
 	v.state = state
 	if v.listener != nil {
-		v.listener(v, state, v.data)
+		v.listener(v, state)
 	}
 }

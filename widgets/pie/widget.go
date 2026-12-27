@@ -87,7 +87,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 
 	w.initX, w.initY = ctx.PointerX, ctx.PointerY
 	// If a key opened the menu, releasing it picks the item.
-	w.key = ctx.KeyHeld
+	w.key = ctx.HeldKey()
 	w.clickStyle = w.key == ""
 	w.opened = ctx.Now()
 	w.Anim = 0 // items grow out of the center (none with reduced motion)

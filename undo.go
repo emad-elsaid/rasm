@@ -208,10 +208,8 @@ func undoCapture(u *undoEntry, slot int) bool {
 	return true
 }
 
-func undoApply(h *History, u *undoEntry, slot int) {
+func undoApply(u *undoEntry, slot int) {
 	n := u.node
-
-	h.applying = true
 
 	switch u.kind {
 	case UndoNumber:
@@ -244,6 +242,4 @@ func undoApply(h *History, u *undoEntry, slot int) {
 			v.SetValueColor(u.c[slot])
 		}
 	}
-
-	h.applying = false
 }

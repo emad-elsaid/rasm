@@ -1139,38 +1139,40 @@ func TestPlayer_Timeline(t *testing.T) {
 		require.Equal(t, at+time.Second, tl.Label("after", label+"+=1"))
 	})
 
-	t.Run("ScaledChildCompletes", func(t *testing.T) {
-		player := testPlayer()
+	for _, tc := range []struct {
+		name     string
+		duration time.Duration
+		scale    float64
+	}{
+		{"ScaledChildCompletes", time.Second, 3},
+		{"LongScaledChild", (1<<53 + 1) * time.Nanosecond, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			player := testPlayer()
+			tl := player.Timeline(nil)
 
-		tl := player.Timeline(nil)
-		v := linearVars(time.Second)
+			defer tl.Release()
 
-		v.TimeScale = 3
+			v := linearVars(tc.duration)
 
-		completed := false
+			v.TimeScale = tc.scale
 
-		v.Events = EvMotionComplete
-		v.On = func(*Motion, int) { completed = true }
-		tl.Add(playTest(player, &testTarget{}, 1, v), "")
-		tl.Seek(tl.Duration())
+			completed := false
 
-		require.True(t, completed)
-		require.Equal(t, tl.Duration(), tl.Label("end", ">"))
-	})
+			v.Events = EvMotionComplete
+			v.On = func(*Motion, int) { completed = true }
 
-	t.Run("LongScaledChild", func(t *testing.T) {
-		player := testPlayer()
+			child := playTest(player, &testTarget{}, 1, v)
 
-		tl := player.Timeline(nil)
-		v := linearVars((1<<53 + 1) * time.Nanosecond)
+			defer child.Release()
 
-		v.TimeScale = 2
-
-		child := playTest(player, &testTarget{}, 1, v)
-		tl.Add(child, "")
-		tl.Seek(tl.Duration())
-		require.Equal(t, v.Duration, child.TotalTime())
-	})
+			tl.Add(child, "")
+			tl.Seek(tl.Duration())
+			require.True(t, completed)
+			require.Equal(t, tc.duration, child.TotalTime())
+			require.Equal(t, tl.Duration(), tl.Label("end", ">"))
+		})
+	}
 
 	t.Run("TimelinePlacement", func(t *testing.T) {
 		player := testPlayer()
@@ -1180,6 +1182,8 @@ func TestPlayer_Timeline(t *testing.T) {
 		tv.Paused = true
 
 		tl := player.Timeline(&tv)
+		t.Cleanup(tl.Release)
+
 		require.NotNil(t, tl)
 
 		mk := func(d time.Duration) *Motion {
@@ -1187,7 +1191,10 @@ func TestPlayer_Timeline(t *testing.T) {
 
 			v.Paused = true
 
-			return playTest(player, &testTarget{}, 1, v)
+			child := playTest(player, &testTarget{}, 1, v)
+			t.Cleanup(child.Release)
+
+			return child
 		}
 		c1 := mk(time.Second)
 		require.Equal(t, time.Duration(0), tl.Add(c1, ""))
@@ -1215,7 +1222,7 @@ func TestPlayer_Timeline(t *testing.T) {
 		require.Equal(t, time.Duration(-1), tl.Add(mk(500*time.Millisecond), "bad label"))
 	})
 
-	t.Run("TimelineLabelsAndCall", func(t *testing.T) {
+	t.Run("TimelineLabels", func(t *testing.T) {
 		player := testPlayer()
 
 		tv := DefaultMotionVars()
@@ -1223,52 +1230,28 @@ func TestPlayer_Timeline(t *testing.T) {
 		tv.Paused = true
 
 		tl := player.Timeline(&tv)
+		t.Cleanup(tl.Release)
+
 		require.Equal(t, time.Second, tl.Label("mid", "1"))
 		require.Equal(t, time.Second, tl.LabelTime("mid"))
 		require.Equal(t, time.Duration(-1), tl.LabelTime("none"))
 
-		v := linearVars(500 * time.Millisecond)
+		add := func(position string) time.Duration {
+			v := linearVars(500 * time.Millisecond)
 
-		v.Paused = true
+			v.Paused = true
 
-		c := playTest(player, &testTarget{}, 1, v)
-		require.Equal(t, time.Second, tl.Add(c, "mid"))
+			child := playTest(player, &testTarget{}, 1, v)
+			t.Cleanup(child.Release)
 
-		v = linearVars(500 * time.Millisecond)
-		v.Paused = true
-		c = playTest(player, &testTarget{}, 1, v)
-		require.Equal(t, 1500*time.Millisecond, tl.Add(c, "mid+=0.5"))
+			return tl.Add(child, position)
+		}
+		require.Equal(t, time.Second, add("mid"))
+		require.Equal(t, 1500*time.Millisecond, add("mid+=0.5"))
 
-		// a fresh label is made at the end when the whole position is valid
 		before := tl.Duration()
-
-		v = linearVars(500 * time.Millisecond)
-		v.Paused = true
-		c = playTest(player, &testTarget{}, 1, v)
-		require.Equal(t, before, tl.Add(c, "later"))
+		require.Equal(t, before, add("later"))
 		require.Equal(t, before, tl.LabelTime("later"))
-
-		// timelines tick their children and fire calls when the playhead crosses them
-		player = testPlayer()
-
-		tv = DefaultMotionVars()
-		tl = player.Timeline(&tv)
-		v = linearVars(time.Second)
-		v.Paused = true
-		c = playTest(player, &testTarget{V: [4]float32{0}}, 10, v)
-		require.Equal(t, time.Duration(0), tl.Add(c, "0"))
-
-		fired := 0
-
-		tl.Call(func(m *Motion, event int) { fired++ }, nil, "0.5")
-
-		player.Tick(tickTime(0))
-		player.Tick(tickTime(400 * time.Millisecond))
-		require.Zero(t, fired)
-		player.Tick(tickTime(600 * time.Millisecond))
-		require.Equal(t, 1, fired)
-		player.Tick(tickTime(700 * time.Millisecond))
-		require.Equal(t, 1, fired)
 	})
 }
 
@@ -2250,6 +2233,35 @@ func TestRenderObserved(t *testing.T) {
 }
 
 func TestMotion_Call(t *testing.T) {
+	t.Run("TimelineCrossesCall", func(t *testing.T) {
+		player := testPlayer()
+		tl := player.Timeline(nil)
+
+		defer tl.Release()
+
+		v := linearVars(time.Second)
+
+		v.Paused = true
+
+		c := playTest(player, &testTarget{}, 10, v)
+
+		defer c.Release()
+
+		require.Equal(t, time.Duration(0), tl.Add(c, "0"))
+
+		fired := 0
+
+		tl.Call(func(m *Motion, event int) { fired++ }, nil, "0.5")
+
+		player.Tick(tickTime(0))
+		player.Tick(tickTime(400 * time.Millisecond))
+		require.Zero(t, fired)
+		player.Tick(tickTime(600 * time.Millisecond))
+		require.Equal(t, 1, fired)
+		player.Tick(tickTime(700 * time.Millisecond))
+		require.Equal(t, 1, fired)
+	})
+
 	t.Run("ChainedExtension", func(t *testing.T) {
 		p := testPlayer()
 		v := DefaultMotionVars()
@@ -3430,6 +3442,61 @@ func TestMotion_Pause(t *testing.T) {
 }
 
 func TestMotion_Restart(t *testing.T) {
+	t.Run("SeekDuringReparentedChildReclaim", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+
+		var trace []string
+
+		v := linearVars(time.Second)
+
+		v.Overwrite = OverwriteAuto
+		v.Events = EvMotionStart | EvMotionComplete
+		v.On = func(_ *Motion, event int) {
+			if event == EvMotionStart {
+				trace = append(trace, "start")
+			} else {
+				trace = append(trace, "finish")
+			}
+		}
+
+		child := Value(&x).To(100).Options(v).Play(p)
+		defer child.Release()
+
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
+		require.False(t, p.Active())
+		require.Equal(t, []string{"start", "finish"}, trace)
+
+		tl := p.Timeline(nil)
+		defer tl.Release()
+
+		v.Events = EvMotionInterrupt
+		v.On = func(*Motion, int) {
+			trace = append(trace, "interrupt")
+
+			tl.Seek(time.Second / 4)
+		}
+		v.Cleanup = func() { trace = append(trace, "cleanup") }
+		Value(&x).To(200).Options(v).Play(p).Release()
+
+		tl.Add(child, "0")
+		require.Equal(t, []string{"start", "finish"}, trace)
+		tl.Seek(time.Second)
+		require.Equal(t, []string{"start", "finish", "interrupt", "start", "cleanup"}, trace)
+		require.Equal(t, time.Second/4, tl.TotalTime())
+		require.Equal(t, 25, x)
+
+		trace = nil
+
+		tl.Restart()
+		require.Zero(t, x)
+		p.Tick(tickTime(2 * time.Second))
+		require.Equal(t, []string{"start", "finish"}, trace)
+		require.Equal(t, 100, x)
+		require.False(t, p.Active())
+	})
+
 	t.Run("FirstTickCrossesRepeat", func(t *testing.T) {
 		p := testPlayer()
 		v := linearVars(100 * time.Millisecond)

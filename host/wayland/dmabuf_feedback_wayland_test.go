@@ -42,7 +42,7 @@ func TestNewDmabufFeedback(t *testing.T) {
 
 	tr := f.trancheList()
 	require.Len(t, tr, 2)
-	require.Equal(t, dmabufTranche{Device: 0xe280, Flags: 1, Formats: []dmabufFormat{
+	require.Equal(t, dmabufTranche{Device: 0xe280, Formats: []dmabufFormat{
 		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
 	}}, tr[0])
 	require.Equal(t, uint64(0xe281), tr[1].Device)

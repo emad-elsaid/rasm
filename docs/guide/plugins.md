@@ -213,8 +213,26 @@ to receive the tree and focused node ID after each rendered frame.
 `rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
 
 Treat `a11y.ID` values as opaque IDs local to the process. Compare them
-with `==` or use them as map keys. A widget keeps its ID and the ID for each
-item index when it moves between contexts.
+with `==` or use them as map keys. A widget keeps its ID when it moves
+between contexts. Copy IDs from the tree before the next call to `a11y.Tree`
+or `a11y.Action`. An action uses the item's current position and returns
+`false` if the item no longer appears in the tree.
+
+For fixed slots, `A11yItem` can leave `Node.ID` empty. For slots that can
+change targets, set `Node.ID` to `a11y.ItemID(item, 0)` with a stable pointer
+to a nonzero-sized object. You can also pass a collection pointer and a
+unique source index. The widget scopes each ID. `A11yDo` receives the current
+slot, not the source index.
+
+For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
+items. Treat `Items` as read-only while mounted. Replacing dropdown choices
+closes the old menu. A list rename preserves the row ID.
+
+Custom list models can supply `RowID(row int) a11y.ID` to track rows across
+index changes. Otherwise, keep row indices stable until the next `List.Init`.
+For tables, keep source indices stable until you call `SetData`.
+Sorting and filtering preserve the IDs of visible records. Tabs follow
+pages, and tree rows follow nodes within the same tree.
 
 If your bridge sends numeric IDs over the wire, assign those numbers in the
 bridge. Keep a mapping in both directions instead of serializing `a11y.ID`.

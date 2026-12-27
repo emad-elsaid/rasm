@@ -97,6 +97,26 @@ Numeric fields use `float64` even for integer input. `number.New` uses the
 starting value as the reset default unless you specify `number.Opt.Default`.
 Call `SetDefault` to change the reset value without changing the displayed value.
 
+### Changes to tabs, ID selectors, and directions
+
+Use `Select`, `SetIDSelectorValue`, or `SetNormalBallValue` to report a change.
+Tabs and side tabs share the same selection behavior.
+
+| Operation | What listeners receive |
+|---|---|
+| Set the initial value in `New` | No event |
+| Repeat the same index, name, or normalized direction | No event from the setter |
+| Call `SetCurrent`, `SetIDSelectorValueSilent`, or `SetColor` | No event |
+| Change the value with a notifying setter | One `ChangeEvent` from the control |
+| Select a different tab, rename an item, or drag the ball | One event from the control per change |
+| Change the value with a notifying setter before mounting or after removal | Only the control’s local handler receives the event |
+
+`ChangeEvent.Deliver` calls `Context.Deliver` for mounted controls.
+The context calls `Tap`, then any forwarding target, then the source handler.
+The source handler runs `OnChange`. A tab event carries the selected index in `A`.
+For composite controls, check `N` to distinguish the control’s event from its children’s events.
+Undoing a rename reports the restored name once. Calling a setter outside input creates no undo entry.
+
 ## Panels and tabs
 
 ```go
@@ -130,8 +150,15 @@ ctx.Key("a", "a", 0)
 ctx.Wheel(x, y, -1, 0)
 ```
 
-`Press` and `Release` default to the left button. Set `ctx.NextButton` before
-the call for another button. See [Headless Testing](/guide/testing).
+To simulate a click, follow the X11 and Wayland hosts:
+
+| Button | Press | Release |
+|---|---|---|
+| Left | `ctx.Press(x, y, mods)` | `ctx.Release(x, y, mods)` |
+| Middle | `ctx.Button(x, y, 2, false, mods)` | `ctx.Button(x, y, 2, true, mods)` |
+| Right | `ctx.ContextMenu(x, y, mods)` | `ctx.Button(x, y, 3, true, mods)` |
+
+See [Headless Testing](/guide/testing).
 
 ## Typed events
 
@@ -159,6 +186,12 @@ every event before dispatch.
 `unbind()` when the shortcut is no longer needed. If several bindings match,
 the first one still registered wins. `ctx.Bind` returns the same kind of
 cleanup function for shortcuts that dispatch a `rasm.CallEvent`.
+
+Use `+` between modifiers and the key name. Write `+` for the plus key
+alone or `Ctrl++` for Ctrl and the plus key. Modifier and key names ignore
+case for letters `A` through `Z`. The shortcut matches only the specified combination of `Ctrl`,
+`Shift`, and `Alt`. Unknown, repeated, or empty modifiers and missing keys
+make the shortcut invalid.
 
 `menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and

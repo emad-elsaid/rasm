@@ -48,7 +48,7 @@ func boundaries(p string) []string {
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf":
 		return []string{"gpu", "internal/scalar"}
-	case "icons":
+	case "icons", "gpu/backends/internal/parity":
 		return []string{"gpu"}
 	case "gpu/imbuf/all":
 		return []string{"gpu/imbuf", "gpu/imbuf/"}

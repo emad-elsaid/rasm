@@ -319,7 +319,6 @@ type fontFace struct {
 	data      []byte // the font bytes (OS/2 metrics)
 	path      string // the file of an installed face ("" for registered)
 	index     int    // face in a collection
-	have      int    // Intrinsic bold and italic styles.
 	kern      bool   // Whether the face has a legacy kern table.
 	synth     int    // Requested styles missing from the face.
 	embolden  float32
@@ -345,8 +344,6 @@ type fontSlot struct {
 	fallbacks []*fontFace // the rest of the CSS list, in order
 	ascent    int
 	height    int
-	synth     int // Styles missing from the primary face.
-	embolden  float32
 }
 
 type slotKey struct {
@@ -616,8 +613,6 @@ func (tr *Resources) loadSlot(key slotKey) *fontSlot {
 		flags:    flags,
 		px:       px,
 		primary:  primary,
-		synth:    primary.synth,
-		embolden: primary.embolden,
 	}
 
 	s.addFallbacks(list, chosen, style)
@@ -668,7 +663,6 @@ func (tr *Resources) sourceFace(src *fontSource, px, style int) *fontFace {
 		kern:  parsed.kern,
 		path:  key.path,
 		index: key.index,
-		have:  key.have,
 		synth: key.style &^ key.have,
 	}
 

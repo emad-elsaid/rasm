@@ -93,6 +93,40 @@ func TestOpt_Apply(t *testing.T) {
 		}
 	})
 
+	t.Run("BooleanOptions", func(t *testing.T) {
+		var changes []bool
+
+		change := func(v bool) { changes = append(changes, v) }
+		opts := rasm.Opt{Disabled: true}
+		key := decorator.New(false, decorator.Opt{
+			Opt: opts, Tooltip: tooltip.Text("Key"), Default: new(true), OnChange: change,
+		})
+		btn := toggle.New("Snap", true, toggle.Opt{
+			Opt: opts, Tooltip: tooltip.Text("Snap"), Default: new(false), OnChange: change,
+		})
+		check := checkbox.New("", true, checkbox.Opt{})
+
+		s := coretest.New(column.New(column.Opt{}, key, btn, check), 120, 100)
+		defer s.Close()
+
+		s.Frame()
+		require.Empty(t, changes)
+		require.False(t, key.Enabled())
+		require.False(t, btn.Enabled())
+		require.Equal(t, "Key", key.TooltipText())
+		require.Equal(t, "Snap", btn.TooltipText())
+		require.Zero(t, key.Value)
+		require.InDelta(t, 1, btn.Value, 0)
+
+		key.Reset()
+		btn.Reset()
+		require.Equal(t, []bool{true, false}, changes)
+
+		check.Activate()
+		check.Reset()
+		require.InDelta(t, 1, check.Value, 0)
+	})
+
 	t.Run("LeafOptionsValues", func(t *testing.T) {
 		n := number.New("n", 5, number.Opt{Default: new(0.0), Step: new(0.0)})
 		require.InDelta(t, 5.0, n.Value, 0)
@@ -679,6 +713,31 @@ func TestDispatch(t *testing.T) {
 		ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 1})
 
 		require.True(t, got)
+	})
+
+	t.Run("DispatchShortcut", func(t *testing.T) {
+		s := coretest.New(button.New("Save", button.Opt{}), 100, 40)
+		defer s.Close()
+
+		var calls []string
+
+		remove := s.Ctx.Bind("ctrol+s", func() { t.Fatal("invalid shortcut") })
+		first := s.Ctx.Bind("Ctrl+s", func() { calls = append(calls, "first") })
+		second := s.Ctx.Bind("ctrl+S", func() { calls = append(calls, "second") })
+
+		s.Key("s", "s", 0)
+		s.Key("", "", 0)
+		s.Key("", "s", input.Ctrl|input.Alt)
+		require.Empty(t, calls)
+		remove()
+
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, []string{"first"}, calls)
+		first()
+		s.Key("", "s", input.Ctrl)
+		second()
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, []string{"first", "second"}, calls)
 	})
 
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
