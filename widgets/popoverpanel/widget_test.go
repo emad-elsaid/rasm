@@ -110,6 +110,53 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 3, owner.Item(body).Grow, 0)
 	})
 
+	t.Run("owner operations on a borrowed slot", func(t *testing.T) {
+		for _, op := range []string{"Move", "AddAt", "Remove"} {
+			t.Run(op, func(t *testing.T) {
+				child := text.New("Body", text.Opt{})
+				other := text.New("Other", text.Opt{})
+				source := column.New(column.Opt{}, child, other)
+				root.Add(source)
+
+				defer source.Free()
+
+				source.SetItem(child, flex.Item{Grow: 3})
+
+				popup := New(&source.Base, &child.Base)
+				stack.Open(popup, source, nil)
+
+				defer stack.CloseAll()
+
+				require.Same(t, popup, child.ParentWidget())
+				require.False(t, root.Move(child, 0))
+				require.Equal(t, 1, stack.Len())
+
+				switch op {
+				case "Move":
+					require.True(t, source.Move(source.Child(0), 1))
+				case "AddAt":
+					require.True(t, source.AddAt(source.Child(0), 1))
+				case "Remove":
+					source.Remove(source.Child(0))
+				}
+
+				require.Zero(t, stack.Len())
+				require.Same(t, other, source.Child(0))
+
+				if op == "Remove" {
+					require.Nil(t, child.ParentWidget())
+					require.Equal(t, 1, source.ChildCount())
+
+					return
+				}
+
+				require.Same(t, source, child.ParentWidget())
+				require.Same(t, child, source.Child(1))
+				require.InDelta(t, 3, source.Item(child).Grow, 0)
+			})
+		}
+	})
+
 	t.Run("moving the borrowed child removes the original slot", func(t *testing.T) {
 		child := text.New("Move", text.Opt{})
 		source := column.New(column.Opt{}, child)

@@ -297,15 +297,12 @@ func (n *Base) AddAt(w Widget, index int) bool {
 		return false // under itself: the tree would be a cycle
 	}
 
-	if c, ok := n.widget.(ChildAcceptor); ok && child.parent != n && !c.Accept(child) {
-		return false
+	if n.ownsChild(child) {
+		return n.Move(child, index)
 	}
 
-	if child.parent == n {
-		// a reorder inside one parent never detaches
-		n.Move(child, index)
-
-		return true
+	if c, ok := n.widget.(ChildAcceptor); ok && !c.Accept(child) {
+		return false
 	}
 
 	if child.parent != nil {
@@ -343,7 +340,7 @@ func (n *Base) Remove(w Widget) {
 	}
 
 	child := BaseOf(w)
-	if child == nil || child.parent != n {
+	if child == nil || !n.ownsChild(child) {
 		return
 	}
 
@@ -351,14 +348,14 @@ func (n *Base) Remove(w Widget) {
 	nodeDetach(child, nil)
 }
 
-// Move reorders a child within its parent without interrupting focus or text editing.
+// Move reorders a child without detaching it, dismissing any popup borrowing it first.
 func (n *Base) Move(w Widget, index int) bool {
-	if w == nil {
+	child := BaseOf(w)
+	if n == nil || child == nil || !n.ownsChild(child) {
 		return false
 	}
 
-	child := BaseOf(w)
-	if n == nil || child == nil || child.parent != n {
+	if child.parent != n && returnBody(child.parent, child) != n {
 		return false
 	}
 
@@ -806,6 +803,12 @@ func (n *Base) Reflow() {
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.reflow = true
 	}
+}
+
+func (n *Base) ownsChild(child *Base) bool {
+	p := child.parent
+
+	return p == n || p.Has(CapBorrowedBody) && p.parent == n && n.ChildIndex(child) >= 0
 }
 
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
