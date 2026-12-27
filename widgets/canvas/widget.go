@@ -87,7 +87,21 @@ func (n *Canvas) Init() {
 	}
 
 	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
-	n.caption.InitCaption(&n.Container)
+	n.caption.Decorate()
+}
+
+// ChildCount includes the caption and the placed widgets.
+func (n *Canvas) ChildCount() int {
+	return 1 + n.Members().ChildCount()
+}
+
+// Child returns the caption first, followed by placed widgets.
+func (n *Canvas) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return n.Members().Child(i - 1)
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.
@@ -132,7 +146,7 @@ func (n *Canvas) SetChildLayout(child rasm.Widget, item frame.Item) bool {
 		return false
 	}
 
-	return n.layout.SetChildLayout(child, item)
+	return rasm.BaseOf(child) != &n.caption.Base && n.layout.SetChildLayout(child, item)
 }
 
 // Destroy discards the display list and picking state.

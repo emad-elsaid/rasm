@@ -23,6 +23,7 @@ type Tabs struct {
 	rasm.Container
 	Strip
 	ScrollX int
+	caption text.Text
 }
 
 // Tab is one Tabs page.
@@ -38,11 +39,12 @@ func (n *Tabs) Init() {
 	}
 
 	rasm.InitBase(n, n.Component())
+	n.caption.Decorate()
 
 	pages := n.Tabs
 
 	n.Tabs = nil
-	n.Bind(&n.Base, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) })
+	n.Bind(&n.Base, 1, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) })
 
 	titles := make([]string, len(pages))
 	for i, p := range pages {
@@ -59,9 +61,21 @@ func (n *Tabs) Init() {
 		}
 	}
 
-	n.caption = &text.Text{}
-	n.caption.InitCaption(&n.Container)
 	n.Configure()
+}
+
+// ChildCount includes the caption after the dynamic pages.
+func (n *Tabs) ChildCount() int {
+	return n.Members().ChildCount() + 1
+}
+
+// Child returns a page or the trailing caption.
+func (n *Tabs) Child(i int) rasm.Widget {
+	if i == n.Members().ChildCount() {
+		return &n.caption
+	}
+
+	return n.Members().Child(i)
 }
 
 // SetScrollX sets the horizontal strip offset in pixels.
@@ -173,11 +187,9 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
-	if n.ChildCount() > 0 && n.ChildBase(n.ChildCount()-1) != &n.caption.Base {
-		n.Move(n.caption, -1)
+	if n.caption.Parent() == &n.Base {
+		n.caption.Fit(rd)
 	}
-
-	n.caption.Fit(rd)
 
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()
@@ -400,7 +412,7 @@ func (n *Tabs) A11yDo(item, action int) int {
 type Strip struct {
 	OnChange func(index int)
 	owner    *rasm.Base
-	caption  *text.Text
+	trailing int
 	reveal   func(int)
 
 	Current int
@@ -414,9 +426,10 @@ type Strip struct {
 	shown, goal, paging int
 }
 
-// Bind attaches the strip to its owner and axis-specific page reveal operation.
-func (n *Strip) Bind(owner *rasm.Base, reveal func(int)) {
+// Bind attaches the strip, excluding trailing controls from the page order.
+func (n *Strip) Bind(owner *rasm.Base, trailing int, reveal func(int)) {
 	n.owner = owner
+	n.trailing = trailing
 	n.reveal = reveal
 	n.Hot = -1
 	n.pageLimit = math.MaxInt
@@ -485,12 +498,7 @@ func (n *Strip) Pages() []*rasm.Base {
 
 // PageCount excludes strip controls and the caption.
 func (n *Strip) PageCount() int {
-	count := n.owner.ChildCount()
-	if n.caption != nil && n.owner.ChildIndex(&n.caption.Base) >= 0 {
-		count--
-	}
-
-	return min(count, n.pageLimit)
+	return max(0, min(n.owner.ChildCount()-n.trailing, n.pageLimit))
 }
 
 // CurrentPage returns the active page base.
@@ -736,19 +744,10 @@ func (n *Strip) revealTab(i int) {
 }
 
 func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
-	i := 0
-
-	for slot := range n.owner.ChildCount() {
-		page := n.owner.ChildBase(slot)
-		if n.caption != nil && page == &n.caption.Base {
-			continue
-		}
-
-		if i >= n.pageLimit || !yield(i, page) {
+	for i := range n.PageCount() {
+		if !yield(i, n.owner.ChildBase(i)) {
 			return
 		}
-
-		i++
 	}
 }
 

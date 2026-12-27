@@ -216,7 +216,8 @@ func TestSidebar_Press(t *testing.T) {
 			},
 		})
 		require.Equal(t, "sidebar", sb.Type())
-		require.Equal(t, 3, sb.ChildCount())
+		require.Equal(t, 4, sb.ChildCount())
+		require.Same(t, &sb.caption, sb.Child(3))
 		require.Equal(t, 1, sb.Current)
 		require.Equal(t, "One", rasm.As[*panel.Panel](sb.Child(0)).Category)
 		require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)

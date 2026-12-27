@@ -22,6 +22,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
@@ -30,10 +31,14 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
@@ -434,6 +439,44 @@ func TestBase_ChildBases(t *testing.T) {
 }
 
 func TestContainer_Add(t *testing.T) {
+	t.Run("moving content cannot steal the owner's caption", func(t *testing.T) {
+		f := rasm.Init(&frame.Frame{})
+		f.SetText("Frame")
+
+		for _, owner := range []interface {
+			rasm.Widget
+			Add(rasm.Widget) bool
+			Move(rasm.Widget, int) bool
+			Remove(rasm.Widget)
+		}{f, &tabs.Tabs{}, &sidebar.Sidebar{}, &timeline.Timeline{}, &canvas.Canvas{}} {
+			n := rasm.InitWidget(owner)
+			t.Run(n.Type(), func(t *testing.T) {
+				rasm.Arrange(owner, 0, 0, 200, 80, rasm.NewRenderer())
+				require.Equal(t, 1, n.ChildCount())
+				caption := n.Child(0)
+				a, b := &column.Column{}, &column.Column{}
+				require.True(t, owner.Add(a))
+				require.False(t, b.Add(caption))
+				require.False(t, owner.Move(caption, 0))
+				require.Nil(t, rasm.Replace(owner, caption, b))
+				owner.Remove(caption)
+				caption.BaseWidget().Free()
+				require.Same(t, owner, caption.BaseWidget().ParentWidget())
+				require.Same(t, b, rasm.Replace(owner, a, b))
+				require.True(t, a.Add(b))
+				require.Equal(t, 1, owner.ChildCount())
+				require.Same(t, caption, owner.Child(0))
+			})
+		}
+	})
+
+	t.Run("side tab controls stay with their pages", func(t *testing.T) {
+		strip := rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Page"}}})
+		other := rasm.Init(&column.Column{})
+		require.False(t, other.Add(strip.Child(1)))
+		require.Equal(t, 1, strip.PageCount())
+	})
+
 	t.Run("TreeInsertion", func(t *testing.T) {
 		t.Run("TreeAddMoveRemove", func(t *testing.T) {
 			root := rasm.Init(&column.Column{})

@@ -24,7 +24,7 @@ type Sidebar struct {
 	rasm.Base
 	rasm.Container
 	Current int
-	caption *text.Text
+	caption text.Text
 }
 
 // Init binds the sidebar at its final address.
@@ -34,6 +34,7 @@ func (n *Sidebar) Init() {
 	}
 
 	rasm.InitBase(n, n.Component())
+	n.caption.Decorate()
 
 	for _, child := range n.Content {
 		n.Add(child)
@@ -45,6 +46,20 @@ func (n *Sidebar) Init() {
 			n.OnChange(n.Current)
 		}
 	}})
+}
+
+// ChildCount includes the category caption after the panels.
+func (n *Sidebar) ChildCount() int {
+	return n.Members().ChildCount() + 1
+}
+
+// Child returns a panel or the trailing category caption.
+func (n *Sidebar) Child(i int) rasm.Widget {
+	if i == n.Members().ChildCount() {
+		return &n.caption
+	}
+
+	return n.Members().Child(i)
 }
 
 // SetCurrent sets the active category index without notifying the change handler.
@@ -68,7 +83,7 @@ func sidebarCategories(n *Sidebar) []string {
 	seen := make(map[string]bool)
 
 	for _, c := range n.ChildBases() {
-		if n.caption != nil && c == &n.caption.Base {
+		if c == &n.caption.Base {
 			continue
 		}
 
@@ -118,12 +133,10 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
-	if n.caption == nil {
-		n.caption = &text.Text{}
-		n.caption.InitCaption(&n.Container)
+	if n.caption.Parent() == &n.Base {
+		n.caption.Fit(rd)
 	}
 
-	n.caption.Fit(rd)
 	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 
@@ -175,7 +188,7 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 
 	for i := n.ChildCount() - 1; i >= 0; i-- {
 		v := n.ChildBase(i)
-		if v.Parent() != &n.Base || n.caption != nil && v == &n.caption.Base {
+		if v.Parent() != &n.Base || v == &n.caption.Base {
 			continue
 		}
 
@@ -299,7 +312,7 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	var children []*rasm.Base
 
 	for _, c := range n.ChildBases() {
-		if n.caption != nil && c == &n.caption.Base {
+		if c == &n.caption.Base {
 			continue
 		}
 

@@ -22,6 +22,7 @@ func (l *ChildList) AttachTo(owner *Base) {
 
 	l.owner = owner
 	owner.list = l
+	owner.managed = true
 }
 
 // ChildCount returns the number of children in this list, excluding any fixed fields.

@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"image"
 	"iter"
+	"slices"
 	"time"
 
 	"github.com/emad-elsaid/rasm/a11y"
@@ -43,6 +44,7 @@ type Base struct {
 	arrange, configured bool
 	children            childMode
 	freed, fixed        bool
+	managed             bool
 
 	CursorOverride int
 	FontScale      float32
@@ -64,7 +66,6 @@ const (
 	initializing
 	attachingComponents
 	probingChildren
-	managedChildren
 	declaredChildren
 )
 
@@ -751,10 +752,6 @@ func (n *Base) initChildren() {
 			panic("rasm: use a named ChildList for dynamic children alongside fixed fields")
 		}
 
-		if n.list != nil {
-			n.children = managedChildren
-		}
-
 		return
 	}
 
@@ -801,7 +798,11 @@ func (n *Base) borrowedBody() *Base {
 
 func (n *Base) ordinaryList() *ChildList {
 	p := n.logicalParent()
-	if p == nil || p.children != ordinaryChildren || !p.list.bound() || p.ChildIndex(n) < 0 {
+	if p == nil || n.fixed || p.managed || !p.list.bound() {
+		return nil
+	}
+
+	if !slices.Contains(p.list.nodes, n) {
 		return nil
 	}
 

@@ -735,8 +735,9 @@ func TestStrip_Pages(t *testing.T) {
 
 	require.Same(t, a, n.Child(0))
 
-	n.Move(n.caption, 1)
-	require.Same(t, n.caption, n.Child(1))
+	require.False(t, n.Move(&n.caption, 1))
+	require.Same(t, b, n.Child(1))
+	require.Same(t, &n.caption, n.Child(2))
 	n.Select(1)
 	require.Same(t, b, n.Page())
 }

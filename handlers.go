@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"maps"
+	"slices"
 )
 
 // Handlers receives events on the concrete widget that owns each callback.
@@ -398,12 +399,12 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.parent != parent || parent.children != ordinaryChildren {
+	if old == replacement || old.parent != parent || old.ordinaryList() == nil {
 		return nil
 	}
 
-	index := parent.ChildIndex(old)
-	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+	index := slices.Index(parent.list.nodes, old)
+	if from := slices.Index(parent.list.nodes, replacement); from >= 0 && from < index {
 		index--
 	}
 

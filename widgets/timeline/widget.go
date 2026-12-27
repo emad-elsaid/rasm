@@ -61,13 +61,27 @@ func (w *Timeline) Init() {
 	}
 
 	rasm.InitBase(w, w.Component())
-	w.caption.InitCaption(&w.Container)
+	w.caption.Decorate()
 
 	w.Rows = max(1, w.Rows)
 	w.Tracks = slices.Clone(w.Tracks)
 	w.end = 1
 	w.selected = -1
 	w.trackCount = max(w.Rows, len(w.Tracks))
+}
+
+// ChildCount includes the caption and event widgets.
+func (w *Timeline) ChildCount() int {
+	return 1 + w.Members().ChildCount()
+}
+
+// Child returns the caption first, followed by event widgets.
+func (w *Timeline) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return w.Members().Child(i - 1)
 }
 
 // WidgetInfo enables pointer selection and scrubbing.

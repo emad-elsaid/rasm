@@ -23,7 +23,7 @@ import (
 type Sidetabs struct {
 	Tabs []SideTab
 	rasm.Base
-	children rasm.Container
+	pages rasm.ChildList
 	tabs.Strip
 	Scroll      int
 	ItemIcons   []icons.Icon
@@ -46,57 +46,65 @@ func (n *Sidetabs) Init() {
 		return
 	}
 
-	rasm.InitBase(n, n.children.Component())
-
 	pages := n.Tabs
 
 	n.Tabs = nil
-	n.Bind(&n.Base, func(i int) { sideReveal(n, i) })
-
-	items := make([]string, len(pages))
-	marks := make([]icons.Icon, len(pages))
-
-	groups := make([]string, len(pages))
-	for i, p := range pages {
-		items[i] = p.Title
-		marks[i] = p.Icon
-
-		if p.Group {
-			groups[i] = "1"
-		} else {
-			groups[i] = "0"
-		}
-	}
-
-	n.SetItems(items)
-	n.SetIcons(marks)
-	n.SetGroups(groups)
-
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			n.children.Add(p.Page)
-		} else {
-			n.children.Add(rasm.Init(&column.Column{}))
-		}
-	}
-
-	n.SealPages()
-
+	n.Items = make([]string, len(pages))
+	n.ItemIcons = make([]icons.Icon, len(pages))
+	n.Groups = make([]string, len(pages))
+	n.buttons = make([]*rasm.Base, len(pages))
 	n.buttonItems = make([]flex.Item, len(pages))
 
+	buttons := make([]button.Button, len(pages))
 	for i, p := range pages {
-		b := rasm.Init(&button.Button{
+		n.Items[i] = p.Title
+		n.ItemIcons[i] = p.Icon
+
+		if p.Group {
+			n.Groups[i] = "1"
+		} else {
+			n.Groups[i] = "0"
+		}
+
+		buttons[i] = button.Button{
 			Icon:    p.Icon,
 			Tooltip: tooltip.Text(p.Title),
 			Flat:    true,
 			OnClick: func() { n.SelectTab(i) },
-		})
-		n.children.Add(b)
+		}
+		n.buttons[i] = rasm.InitWidget(&buttons[i])
+	}
 
-		n.buttons = append(n.buttons, &b.Base)
+	rasm.InitBase(n, &n.pages)
+	n.Bind(&n.Base, len(n.buttons), func(i int) { sideReveal(n, i) })
+
+	for _, p := range pages {
+		if rasm.BaseOf(p.Page) != nil {
+			n.pages.Add(p.Page)
+		} else {
+			n.pages.Add(&column.Column{})
+		}
 	}
 
 	n.Configure()
+}
+
+// ChildCount includes each page and its strip control.
+func (n *Sidetabs) ChildCount() int {
+	return n.pages.ChildCount() + len(n.buttons)
+}
+
+// Child returns the pages first, followed by their fixed buttons.
+func (n *Sidetabs) Child(i int) rasm.Widget {
+	if i < n.pages.ChildCount() {
+		return n.pages.Child(i)
+	}
+
+	if i -= n.pages.ChildCount(); i < len(n.buttons) {
+		return n.buttons[i].Widget()
+	}
+
+	return nil
 }
 
 // SetScroll sets the vertical strip offset in pixels.
