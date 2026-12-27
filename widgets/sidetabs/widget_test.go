@@ -33,6 +33,67 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 }
 
 func TestSidetabs_Reorder(t *testing.T) {
+	t.Run("prepend while pressing B", func(t *testing.T) {
+		var changes []int
+
+		n := New([]SideTab{{Title: "A"}, {Title: "B", Icon: icons.Text(), Group: true}}, Opt{
+			OnChange: func(i int) { changes = append(changes, i) },
+		})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.buttons[0], n.buttons[1]
+		page := n.Pages()[1]
+
+		s.Press(8, b.Y+b.H/2, 0)
+		require.Same(t, b, s.Ctx.Grab)
+		require.True(t, n.AddAt(text.New("X", text.Opt{}), 0))
+		s.Frame()
+		require.Empty(t, changes)
+		require.Equal(t, []string{"", "A", "B"}, n.Titles())
+		require.Equal(t, icons.Text(), n.ItemIcon(2))
+		require.True(t, sideGroupStart(n, 2))
+		t.Run("identity", func(t *testing.T) {
+			require.Same(t, a, n.buttons[1])
+			require.Same(t, b, n.buttons[2])
+		})
+
+		s.Release(8, sideTabY(n, 2)+sideTabH(n)/2, 0)
+		require.Nil(t, s.Ctx.Grab)
+		require.Equal(t, []int{2}, changes)
+		require.Same(t, page, n.CurrentPage())
+	})
+
+	t.Run("replace pressed page before layout", func(t *testing.T) {
+		var changes []int
+
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{
+			OnChange: func(i int) { changes = append(changes, i) },
+		})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		b := n.buttons[1]
+		y := b.Y + b.H/2
+		s.Press(8, y, 0)
+		n.Remove(n.Pages()[1])
+		require.True(t, n.AddAt(text.New("X", text.Opt{}), 1))
+
+		s.Release(8, y, 0)
+		s.Frame()
+		require.Empty(t, changes)
+		require.NotSame(t, b, n.buttons[1])
+		require.Nil(t, s.Ctx.Grab)
+		s.Click(8, y, 0)
+		require.Equal(t, []int{1}, changes)
+	})
+
 	t.Run("replacement after removal frame", func(t *testing.T) {
 		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
 		s := coretest.New(n, 320, 160)
@@ -81,6 +142,30 @@ func TestSidetabs_Reorder(t *testing.T) {
 	require.Same(t, b, n.CurrentPage())
 }
 
+func TestSidetabs_Detached(t *testing.T) {
+	n := New([]SideTab{{Title: "A"}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	for range 2 {
+		removed := n.buttons[0]
+		n.Remove(n.Pages()[0])
+		s.Frame()
+		require.Empty(t, n.buttons)
+		require.Nil(t, removed.Parent)
+
+		require.True(t, n.Add(removed))
+		require.Len(t, n.Pages(), 1)
+		s.Frame()
+		require.Same(t, removed, n.CurrentPage())
+		require.Len(t, n.buttons, 1)
+		require.NotSame(t, removed, n.buttons[0])
+	}
+}
+
 func TestSidetabs_SetIcons(t *testing.T) {
 	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
 	s := coretest.New(n, 320, 160)
@@ -107,6 +192,42 @@ func TestSidetabs_SetGroups(t *testing.T) {
 	n.SetGroups([]string{"0", "1"})
 	s.Frame()
 	require.True(t, sideGroupStart(n, 1))
+}
+
+func TestSidetabs_Measure(t *testing.T) {
+	n := New(nil, Opt{})
+	s := coretest.New(n, 320, 240)
+
+	defer s.Close()
+
+	s.Frame()
+
+	rd := s.Ctx.RD
+
+	for range 4 {
+		n.Add(text.New("", text.Opt{}))
+	}
+
+	n.SetGroups([]string{"1", "0", "1", "0"})
+
+	_, height := rasm.Natural(n, rd)
+	require.InDelta(t, 7.1*rd.LayoutUnit(), height, 0.001)
+	require.Empty(t, n.buttons)
+	s.Frame()
+	require.Len(t, n.buttons, 4)
+
+	n.Remove(n.Pages()[2])
+
+	_, height = rasm.Natural(n, rd)
+	require.InDelta(t, 5.2*rd.LayoutUnit(), height, 0.001)
+	require.Len(t, n.buttons, 4)
+
+	for len(n.Pages()) > 0 {
+		n.Remove(n.Pages()[0])
+	}
+
+	_, height = rasm.Natural(n, rd)
+	require.Zero(t, height)
 }
 
 func TestSidetabs_SetScroll(t *testing.T) {
