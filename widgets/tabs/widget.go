@@ -399,7 +399,7 @@ type Strip struct {
 	Items   []string
 
 	pageLimit           int
-	firstControl        *rasm.Base
+	controls            map[*rasm.Base]bool
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -417,18 +417,17 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := n.Pages()
 	current := n.Current
-	count := len(n.owner.Kids)
-	end := n.owner.Child(len(pages))
+	ctx := n.owner.Ctx()
 
 	for i, c := range pages {
-		c.SetLayoutHidden(i != current)
-
-		if n.Current != current || len(n.owner.Kids) != count || n.owner.Child(len(pages)) != end ||
-			n.owner.Kids[i] != c {
+		if i != current && ctx != nil && ctx.Focus.IsWithin(c) {
 			n.owner.Reflow()
+			c.SetLayoutHidden(true)
 
 			return
 		}
+
+		c.SetLayoutHidden(i != current)
 	}
 
 	if current >= 0 && current < len(pages) {
@@ -476,14 +475,12 @@ func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
 }
 
-// Detach advances the page boundary when the first strip control leaves.
+// Detach releases a removed strip control.
 func (n *Strip) Detach(child *rasm.Base) {
-	if child == n.firstControl {
-		n.firstControl = rasm.BaseOf(n.owner.Child(slices.Index(n.owner.Kids, child) + 1))
-	}
+	delete(n.controls, child)
 }
 
-// Pages excludes trailing strip controls from selection.
+// Pages excludes strip controls from selection regardless of child order.
 func (n *Strip) Pages() []*rasm.Base {
 	kids := n.owner.Kids
 	if n.caption != nil {
@@ -496,12 +493,18 @@ func (n *Strip) Pages() []*rasm.Base {
 		}
 	}
 
-	if n.firstControl != nil {
-		if i := slices.Index(kids, n.firstControl); i >= 0 {
-			return kids[:i]
-		}
-	} else if n.pageLimit > 0 && n.pageLimit < len(kids) {
+	if n.pageLimit > 0 && n.pageLimit < len(kids) {
 		return kids[:n.pageLimit]
+	}
+
+	if len(n.controls) > 0 {
+		for len(kids) > 0 && n.controls[kids[len(kids)-1]] {
+			kids = kids[:len(kids)-1]
+		}
+
+		if len(kids)+len(n.controls) != len(n.owner.Kids) {
+			return slices.DeleteFunc(slices.Clone(kids), func(c *rasm.Base) bool { return n.controls[c] })
+		}
 	}
 
 	return kids
@@ -707,7 +710,11 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 // Configure sets the initial page and change handler.
 func (n *Strip) Configure(current int, change func(int)) {
 	if n.pageLimit > 0 {
-		n.firstControl = rasm.BaseOf(n.owner.Child(n.pageLimit))
+		n.controls = make(map[*rasm.Base]bool)
+		for _, c := range n.owner.Kids[n.pageLimit:] {
+			n.controls[c] = true
+		}
+
 		n.pageLimit = 0
 	}
 

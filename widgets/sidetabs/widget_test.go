@@ -3,6 +3,7 @@
 package sidetabs
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -98,6 +99,35 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("moving controls never creates pages", func(t *testing.T) {
+		n := New(make([]SideTab, 3), Opt{})
+		pages := slices.Clone(n.Pages())
+		require.True(t, n.Move(n.buttons[0], -1))
+		require.Equal(t, pages, n.Pages())
+		require.True(t, n.Move(n.buttons[1], 0))
+		require.True(t, n.Move(n.buttons[2], 2))
+		require.Equal(t, pages, n.Pages())
+
+		n.Remove(pages[1])
+		require.True(t, n.AddAt(pages[1], 2))
+		require.Equal(t, pages, n.Pages())
+		n.Select(3)
+		require.Zero(t, n.Current)
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		n.Select(2)
+		s.Frame()
+		require.Same(t, pages[2], n.CurrentPage())
+		require.Positive(t, pages[2].W)
+
+		for _, b := range n.buttons {
+			require.True(t, b.Visible())
+		}
+	})
+
 	t.Run("replace page after layout", func(t *testing.T) {
 		old := text.New("old", text.Opt{})
 		last := text.New("last", text.Opt{})

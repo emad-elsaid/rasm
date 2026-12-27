@@ -293,6 +293,74 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.True(t, n.caption.Visible())
 	})
 
+	t.Run("commit moves an earlier page", func(t *testing.T) {
+		var n *Tabs
+
+		a, b := labelNode("A"), labelNode("B")
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			n.Move(a, 1)
+		}})
+
+		n = New([]Tab{{Page: a}, {Page: b}, {Page: field}}, Opt{Current: 2})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Same(t, a, n.Pages()[1])
+		require.True(t, n.CurrentPage().Visible())
+		require.NotEqual(t, a.Visible(), b.Visible())
+	})
+
+	t.Run("nested commit redirects outer strip", func(t *testing.T) {
+		var outer *Tabs
+
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			outer.Select(1)
+		}})
+		inner := New([]Tab{{Page: field}, {}}, Opt{})
+
+		outer = New([]Tab{{Page: inner}, {}}, Opt{})
+
+		s := coretest.New(outer, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		inner.Select(1)
+		s.Ctx.Layout()
+		require.False(t, inner.Visible())
+		require.True(t, outer.Pages()[1].Visible())
+	})
+
+	t.Run("commit resizes earlier sibling", func(t *testing.T) {
+		first := labelNode("first")
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			first.SetFontScale(2)
+		}})
+		n := New([]Tab{{Page: field}, {}}, Opt{})
+		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := first.H
+
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Greater(t, first.H, height)
+	})
+
 	t.Run("cancel touch selection", func(t *testing.T) {
 		field := textfield.New("", "one two", textfield.Opt{Live: true})
 		page := column.New(column.Opt{Padding: 70}, field)
