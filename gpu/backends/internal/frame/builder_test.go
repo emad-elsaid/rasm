@@ -480,8 +480,16 @@ func TestImageQuad(t *testing.T) {
 	_, _, ok = ImageQuad(img, &[4]float32{8, 0, 1, 1}, 8, 4, 1)
 	require.False(t, ok)
 
-	_, _, ok = ImageQuad(img, nil, 8, 4, float32(math.NaN()))
-	require.False(t, ok)
+	for _, v := range []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		_, _, ok = ImageQuad(img, nil, v, 4, 1)
+		require.False(t, ok, "width %v", v)
+
+		_, _, ok = ImageQuad(img, nil, 8, v, 1)
+		require.False(t, ok, "height %v", v)
+
+		_, _, ok = ImageQuad(img, nil, 8, 4, v)
+		require.False(t, ok, "opacity %v", v)
+	}
 }
 
 func TestImageSourceUV(t *testing.T) {

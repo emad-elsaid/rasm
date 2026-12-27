@@ -491,8 +491,14 @@ func ImageQuad(img *gpu.Pixmap, src *[4]float32, w, h, alpha float32) (uv, tint 
 		return uv, tint, false
 	}
 
-	if !(alpha > 0) || w == 0 || h == 0 {
+	if alpha <= 0 || w == 0 || h == 0 {
 		return uv, tint, false
+	}
+
+	for _, v := range [...]float32{w, h, alpha} {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return uv, tint, false
+		}
 	}
 
 	uv, ok = ImageSourceUV(img.W, img.H, src)
