@@ -877,7 +877,70 @@ func TestNodeLinks(t *testing.T) {
 	_ = ctx
 }
 
+func managedNode(t *testing.T) *graphnode.GraphNode {
+	t.Helper()
+
+	owner := &struct {
+		rasm.Base
+		nodes rasm.ChildList
+	}{}
+	rasm.InitBase(owner, &owner.nodes)
+
+	node := &graphnode.GraphNode{Label: "Managed"}
+	require.True(t, owner.nodes.Add(node))
+
+	return node
+}
+
+func TestInsert(t *testing.T) {
+	node := managedNode(t)
+	source := node.Parent()
+	editor := rasm.Init(&NodeEditor{})
+
+	require.Nil(t, Insert(editor, 0, node))
+	require.Zero(t, editor.ChildCount())
+	require.Same(t, source, node.Parent())
+}
+
 func TestReplace(t *testing.T) {
+	t.Run("a managed replacement leaves the original and links intact", func(t *testing.T) {
+		node := managedNode(t)
+		source := node.Parent()
+		a, b := &graphnode.GraphNode{Label: "A"}, &graphnode.GraphNode{Label: "B"}
+		editor := &NodeEditor{Nodes: []*graphnode.GraphNode{a, b}, Links: []NodeLink{{From: a, To: b}}}
+		s := coretest.New(editor, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+
+		links := NodeLinks(editor)
+		require.Len(t, links, 1)
+		require.False(t, Replace(editor, a, node))
+		require.Same(t, source, node.Parent())
+		require.Same(t, a, editor.Child(0))
+		require.Equal(t, links, NodeLinks(editor))
+	})
+
+	t.Run("replacing an unrelated node does not notify link removal", func(t *testing.T) {
+		a, b := &graphnode.GraphNode{Label: "A"}, &graphnode.GraphNode{Label: "B"}
+		old := &graphnode.GraphNode{Label: "Old"}
+		changes := 0
+		editor := &NodeEditor{
+			Nodes:   []*graphnode.GraphNode{a, old, b},
+			Links:   []NodeLink{{From: a, To: b}},
+			OnLinks: func([]NodeLink) { changes++ },
+		}
+		s := coretest.New(editor, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, Replace(editor, old, &graphnode.GraphNode{Label: "New"}))
+		require.Zero(t, changes)
+		require.Same(t, b, NodeLinks(editor)[0].To)
+	})
+
 	t.Run("NodeEditorReplaceWithNewBeforeOld", func(t *testing.T) {
 		a := rasm.Init(&graphnode.GraphNode{Label: "A"})
 		b := rasm.Init(&graphnode.GraphNode{Label: "B"})

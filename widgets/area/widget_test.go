@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -151,6 +152,31 @@ func TestArea_Detached(t *testing.T) {
 }
 
 func TestArea_AddRegion(t *testing.T) {
+	t.Run("a borrowed view still occupies its assigned region", func(t *testing.T) {
+		body := &sidebar.Sidebar{}
+		a := rasm.Init(&Area{EditorName: "editor", Body: body})
+		footer := areaBody("footer")
+		require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
+
+		next := areaBody("next")
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
+		s := coretest.New(a, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &a.Base, Body: &body.Base}, a, nil)
+		require.True(t, body.Borrowed())
+		require.False(t, a.Add(next))
+		require.False(t, a.AddRegion(next, RegionOpts{Region: RegionWindow}))
+		require.False(t, RegionSetName(footer, RegionWindow))
+		require.Same(t, source, next.ParentWidget())
+
+		s.Ctx.Popups.CloseAll()
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Same(t, footer, a.Region(RgnFooter))
+	})
+
 	t.Run("literal main view", func(t *testing.T) {
 		body := &text.Text{Text: "Editor"}
 		a := rasm.Init(&Area{EditorName: "editor", Body: body})

@@ -623,6 +623,24 @@ func TestContext_BeginModal(t *testing.T) {
 }
 
 func TestContext_SetHeader(t *testing.T) {
+	t.Run("a freed replacement preserves the captured header", func(t *testing.T) {
+		s := coretest.New(newDot(), 300, 200)
+		defer s.Close()
+
+		header, freed := newCounterButton(), newCounterButton()
+		freed.Free()
+		s.Ctx.SetHeader(header)
+		s.Frame()
+		s.Press(5, 5, 0)
+		require.Same(t, &header.Base, s.Ctx.Grab)
+
+		s.Ctx.SetHeader(freed)
+		require.Same(t, &header.Base, s.Ctx.Header())
+		require.Same(t, &header.Base, s.Ctx.Grab)
+		s.Release(5, 5, 0)
+		require.Equal(t, 1, header.releases)
+	})
+
 	t.Run("ReplaceDuringPress", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		defer ctx.Free()

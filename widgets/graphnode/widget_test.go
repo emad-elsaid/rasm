@@ -8,8 +8,31 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestGraphNode_Add(t *testing.T) {
+	body, next := &text.Text{Text: "Body"}, &text.Text{Text: "Next"}
+	node := &GraphNode{Label: "Node", Content: body}
+	source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
+	s := coretest.New(node, 480, 320)
+
+	defer s.Close()
+
+	s.Frame()
+	s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &node.Base, Body: &body.Base}, node, nil)
+	require.True(t, body.Borrowed())
+	require.Nil(t, node.Body())
+	require.False(t, node.Add(next))
+	require.Same(t, source, next.ParentWidget())
+
+	s.Ctx.Popups.CloseAll()
+	require.Same(t, &body.Base, node.Body())
+	require.Equal(t, 2, node.ChildCount())
+}
 
 func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
