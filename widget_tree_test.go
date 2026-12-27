@@ -183,6 +183,40 @@ func TestBase_Redraw(t *testing.T) {
 		})
 	}
 
+	t.Run("growing text respects a column clip", func(t *testing.T) {
+		title := text.New("Line", text.Opt{})
+		sidebar := column.New(column.Opt{}, title)
+		clip := image.Rect(0, 0, 200, 60)
+		sidebar.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: clip})
+
+		next := text.New("Unrelated", text.Opt{})
+		ctx := rasm.NewContext(column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(200, 200)
+		_, err := ctx.Render(r, 200, 200, true)
+		require.NoError(t, err)
+
+		var damage image.Rectangle
+
+		ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+		title.Text = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11"
+		title.Redraw()
+
+		_, err = ctx.Render(r, 200, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, 90, next.Y)
+		require.False(t, damage.Empty())
+		require.True(t, damage.In(clip), "damage: %v", damage)
+
+		partial := slices.Clone(r.Pixels())
+
+		_, err = ctx.Render(r, 200, 200, true)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(partial, r.Pixels()))
+	})
+
 	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
 		title := text.New("Search", text.Opt{})
 		sidebar := column.New(column.Opt{}, title)

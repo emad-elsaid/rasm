@@ -18,6 +18,71 @@ import (
 )
 
 func TestScroll_Arrange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		lines  int
+		nested bool
+	}{
+		{"shrinking a clip clears the outer scrollbar", 20, true},
+		{"shrinking a clip at unchanged bounds clears the text", 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := text.New(strings.Repeat("Line\n", tc.lines-1)+"End", text.Opt{})
+
+			var content rasm.Widget = title
+
+			if tc.nested {
+				content = New(title, Opt{Height: 160})
+			}
+
+			view := New(content, Opt{Height: 60})
+			view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
+
+			ctx, draw := scrollFrames(t, column.New(column.Opt{}, view))
+			draw(true)
+
+			damage := traceDamage(ctx)
+			before := rasm.NodeRect(content)
+
+			view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
+
+			title.Text = "End"
+			title.Redraw()
+
+			partial := slices.Clone(draw(false))
+
+			require.Equal(t, before, rasm.NodeRect(content))
+			require.True(t, damage.In(rasm.NodeRect(view)), "damage: %v", damage)
+			require.True(t, slices.Equal(partial, draw(true)))
+		})
+	}
+
+	t.Run("fractional content height moves only the thumb", func(t *testing.T) {
+		title := text.New("Line", text.Opt{})
+		title.SetGeometry(rasm.Geom{Reqh: 125})
+
+		view := New(title, Opt{Height: 100})
+		ctx, draw := scrollFrames(t, column.New(column.Opt{}, view))
+		draw(true)
+
+		before := rasm.NodeRect(title)
+		_, height := view.thumb(ctx.RD)
+		require.Equal(t, 80, int(height))
+
+		damage := traceDamage(ctx)
+
+		title.SetGeometry(rasm.Geom{Reqh: 125.25})
+
+		partial := slices.Clone(draw(false))
+
+		_, height = view.thumb(ctx.RD)
+		require.Equal(t, 79, int(height))
+		require.Equal(t, before, rasm.NodeRect(title))
+		require.False(t, damage.Empty())
+		require.False(t, damage.Overlaps(before), "damage: %v", damage)
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
 	t.Run("shrinking a clip clears the previous child pixels", func(t *testing.T) {
 		title := text.New(strings.Repeat("Line\n", 9), text.Opt{})
 		view := New(title, Opt{Height: 60})
@@ -77,9 +142,7 @@ func TestScroll_Arrange(t *testing.T) {
 		ctx, draw := scrollFrames(t, column.New(column.Opt{Spacing: new(30)}, outer, next))
 		draw(true)
 
-		var damage image.Rectangle
-
-		ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+		damage := traceDamage(ctx)
 
 		inner.Relayout()
 		draw(false)
@@ -116,9 +179,7 @@ func TestScroll_Arrange(t *testing.T) {
 			ctx, draw := scrollFrames(t, column.New(column.Opt{Spacing: new(30)}, view, next))
 			draw(true)
 
-			var damage image.Rectangle
-
-			ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+			damage := traceDamage(ctx)
 
 			title.Text = strings.Repeat("Line\n", tc.lines-1) + "End"
 			title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
@@ -161,6 +222,14 @@ func TestScroll_Arrange(t *testing.T) {
 	ctx.Configure(100, 40)
 	require.Less(t, content.W, 100)
 	require.False(t, ctx.LayoutDirty)
+}
+
+func traceDamage(ctx *rasm.Context) *image.Rectangle {
+	var damage image.Rectangle
+
+	ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+	return &damage
 }
 
 func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []uint32) {

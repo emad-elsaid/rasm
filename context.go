@@ -3302,6 +3302,11 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 	return scalar.Btoi(consumed)
 }
 
+type clippedViewport interface {
+	TreeDrawer
+	ViewportDamage() image.Rectangle
+}
+
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
 func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectangle) int {
 	shown = shown && n.Visible()
@@ -3319,6 +3324,8 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 		now = NodeRect(n)
 	}
 
+	clip = n.Geom.clip(clip)
+
 	if now != n.shown {
 		m := damageMargin(n, inPopup)
 		for _, r := range [...]image.Rectangle{n.shown, now} {
@@ -3332,20 +3339,14 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 
 	reach := damageMargin(n, popup)
 
-	viewport := n.Meta.Flags&ClsViewport != 0
-	if viewport {
+	drawer, drawsTree := n.Widget.(TreeDrawer)
+	if view, ok := drawer.(clippedViewport); ok {
 		clip = clip.Intersect(now)
+		ctx.DirtyRect(view.ViewportDamage().Intersect(clip))
 	}
 
-	_, drawsTree := n.Widget.(TreeDrawer)
 	for _, k := range n.Kids {
-		previous := k.shown
 		r := ctx.damageMoved(k, shown, inPopup, clip)
-
-		if viewport && previous != k.shown {
-			ctx.DirtyRect(clip)
-		}
-
 		if shown && k.Visible() && !drawsTree {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
@@ -4210,14 +4211,16 @@ func nodeInPopup(n *Base) bool {
 // invalidateReach includes the widget's full drawing reach in the redraw.
 func invalidateReach(w Widget) {
 	n := BaseOf(w)
-	ctx := n.Ctx()
-
-	if ctx == nil {
-		return
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.DirtyRect(ctx.drawingReach(n))
 	}
+}
 
-	margin := max(damageMargin(n, nodeInPopup(n)), n.Reach)
-	r := NodeRect(n).Inset(-margin)
+func (ctx *Context) drawingReach(n *Base) image.Rectangle {
+	r := NodeRect(n)
+	if _, ok := n.Widget.(clippedViewport); !ok {
+		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))
+	}
 
 	for ; n.Parent != nil; n = n.Parent {
 		// Layers draw independently of their anchors' clips.
@@ -4225,16 +4228,14 @@ func invalidateReach(w Widget) {
 			break
 		}
 
-		if n.Parent.Meta.Flags&ClsViewport != 0 {
+		if _, ok := n.Parent.Widget.(clippedViewport); ok {
 			r = r.Intersect(NodeRect(n.Parent))
 		}
 
-		if g := n.Parent.Geom; g != nil && g.HasClip {
-			r = r.Intersect(g.Clip)
-		}
+		r = n.Parent.Geom.clip(r)
 	}
 
-	ctx.DirtyRect(r)
+	return r
 }
 
 // Hit returns the topmost interactive widget at (x, y), or nil if none matches.
