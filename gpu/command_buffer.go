@@ -193,10 +193,12 @@ func storeGeometry[T any](storage *[]T, values []T) []T {
 	// Earlier commands still own their ranges, so grow without copying them.
 	if len(values) > cap(*storage)-len(*storage) {
 		size := min(maxRetainedVertices, max(len(values), 2*cap(*storage)))
+
 		*storage = make([]T, 0, size)
 	}
 
 	start := len(*storage)
+
 	*storage = append(*storage, values...)
 
 	return slices.Clip((*storage)[start:])

@@ -5,32 +5,36 @@ package gpu
 import "testing"
 
 func BenchmarkCommandBuffer_Reset(b *testing.B) {
+	coords := make([][2]float32, 180)
+	colors := make([][4]float32, 180)
+	record := func(buffer *CommandBuffer, small bool) error {
+		buffer.Reset()
+		buffer.BeginFrame(1920, 1080)
+
+		// Match the dashboard's 898 commands and 114,648 vertices without tessellation.
+		quads, rounded := 268, 628
+		if small {
+			quads, rounded = 16, 8
+		}
+
+		for range quads {
+			buffer.Triangles(coords[:6], colors[:6])
+		}
+
+		for range rounded {
+			buffer.Triangles(coords, colors)
+		}
+
+		return buffer.EndFrame()
+	}
+
 	for _, name := range []string{"Small", "DashboardScale", "Alternating"} {
 		b.Run(name, func(b *testing.B) {
 			buffer := NewCommandBuffer()
-			coords := make([][2]float32, 180)
-			colors := make([][4]float32, 180)
 			small := name == "Small"
 
 			frame := func() {
-				buffer.Reset()
-				buffer.BeginFrame(1920, 1080)
-
-				// Match the dashboard's 898 commands and 114,648 vertices without tessellation.
-				quads, rounded := 268, 628
-				if small {
-					quads, rounded = 16, 8
-				}
-
-				for range quads {
-					buffer.Triangles(coords[:6], colors[:6])
-				}
-
-				for range rounded {
-					buffer.Triangles(coords, colors)
-				}
-
-				if err := buffer.EndFrame(); err != nil {
+				if err := record(buffer, small); err != nil {
 					b.Fatal(err)
 				}
 

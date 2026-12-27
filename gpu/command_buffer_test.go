@@ -19,12 +19,14 @@ func TestCommandBuffer_Replay(t *testing.T) {
 		buffer.Triangles(coords, colors)
 		buffer.Lines(coords[:2], colors[:2])
 		buffer.Points(coords[:1], colors[:1], 3)
+
 		snapshot := buffer.Commands()
 
 		stop := errors.New("stop replay")
 		calls := 0
 		err := buffer.Replay(commandFunc(func(cmd DrawingCommand) error {
 			calls++
+
 			cmd.Coords[0][0] = 99
 			cmd.Colors[0][0] = 0
 
@@ -34,6 +36,7 @@ func TestCommandBuffer_Replay(t *testing.T) {
 		require.Equal(t, 1, calls)
 
 		var replayed []DrawingCommand
+
 		require.NoError(t, buffer.Replay(commandFunc(func(cmd DrawingCommand) error {
 			replayed = append(replayed, cmd)
 
@@ -339,8 +342,10 @@ func TestCommandBuffer_Reset(t *testing.T) {
 		colors := make([][4]float32, len(coords))
 		large := func() {
 			buffer.Reset()
+
 			coords[0][0], colors[0][0] = 1, 1
 			buffer.Lines(coords, colors)
+
 			coords[0][0], colors[0][0] = 2, 0
 			buffer.Points(coords, colors, 3)
 
@@ -393,6 +398,7 @@ func TestCommandBuffer_Reset(t *testing.T) {
 		buffer := NewCommandBuffer()
 		coords := make([][2]float32, maxRetainedVertices+1)
 		colors := make([][4]float32, len(coords))
+
 		coords[maxRetainedVertices] = [2]float32{1, 2}
 		colors[maxRetainedVertices] = [4]float32{1}
 		buffer.Points(coords, colors, 2)
