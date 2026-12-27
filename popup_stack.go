@@ -170,7 +170,7 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 	}
 
 	anchor := cmp.Or(owner, s.ctx.Root)
-	if popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
+	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
 		return nil, false
 	}
 

@@ -476,15 +476,39 @@ func TestContainer_AddAt(t *testing.T) {
 		destroyed := 0
 		child := &freeFixture{free: func() { destroyed++ }}
 		InitBase(child, child.Component())
-		child.Add(newTestRow())
+
+		row := newTestRow()
+		child.Add(row)
 		from.Add(child)
 
 		target := newTestStack()
+		ctx := NewContext(newTestStack(from, target))
+
+		defer ctx.Free()
+
+		anim.Setter(child.SetHeight).To(3).Repeat(-1).Play(child.AnimationPlayer()).Release()
+		anim.Setter(row.SetHeight).To(3).Repeat(-1).Play(row.AnimationPlayer()).Release()
+		require.True(t, ctx.Playback.Active())
 
 		require.False(t, target.Add(child))
 		require.Equal(t, 1, destroyed)
 		require.Nil(t, child.Parent())
 		require.Zero(t, target.ChildCount())
+		require.False(t, ctx.Playback.Active())
+	})
+
+	t.Run("a successful transfer keeps playback in the same context", func(t *testing.T) {
+		child := newTestRow()
+		from, target := newTestStack(child), newTestStack()
+		ctx := NewContext(newTestStack(from, target))
+
+		defer ctx.Free()
+
+		anim.Setter(child.SetHeight).To(3).Repeat(-1).Play(child.AnimationPlayer()).Release()
+		require.True(t, target.Add(child))
+		require.True(t, ctx.Playback.Active())
+		target.Remove(child)
+		require.False(t, ctx.Playback.Active())
 	})
 
 	t.Run("DetachHookReparents", func(t *testing.T) {

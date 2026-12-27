@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/area"
@@ -63,6 +64,31 @@ func (b *editBody) ClearEdit() {
 }
 
 func TestPopoverPanel_BorrowedBody(t *testing.T) {
+	t.Run("motion cleanup cannot borrow during context shutdown", func(t *testing.T) {
+		body := text.New("Body", text.Opt{})
+		owner := column.New(column.Opt{}, body)
+		s := coretest.New(owner, 320, 200)
+		s.Frame()
+
+		popup := New(&owner.Base, &body.Base)
+		called := false
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() {
+			called = true
+
+			s.Ctx.Popups.Open(popup, owner, nil)
+		}
+		anim.Setter(body.SetHeight).To(3).Options(opts).Play(body.AnimationPlayer()).Release()
+		s.Close()
+
+		require.True(t, called)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Same(t, owner, body.ParentWidget())
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
+	})
+
 	packed := frame.New(text.New("Body", text.Opt{}))
 	packed.SetChildLayout(packed.Child(0), frame.Item{Manager: frame.GeomPack})
 
