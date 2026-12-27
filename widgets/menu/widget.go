@@ -777,6 +777,7 @@ func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 		return true // generic: not shown
 	}
 
+	r.ID = a11y.ItemID(&items[0], i)
 	r.Role = a11y.RoleMenuItem
 	if it.Checked >= 0 {
 		r.Role = a11y.RoleMenuItemCheckbox
@@ -995,7 +996,7 @@ type Choice struct {
 	rasm.ChangeHook
 	Label         string
 	IconOnly      bool
-	Items         []string
+	Items         []string // Edit labels in place; use SetItems to replace or reorder choices.
 	ItemIcons     []icons.Icon
 	Value, Defval float64
 	NoUndo        bool

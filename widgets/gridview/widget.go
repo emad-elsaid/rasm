@@ -23,7 +23,7 @@ type Gridview struct {
 	rasm.Base
 	rasm.ChangeHook
 	Hot, Scroll int
-	Items       []string
+	Items       []string // Edit labels in place; use SetItems to replace or reorder tiles.
 	ItemIcons   []icons.Icon
 	Value       float64
 	NoUndo      bool
@@ -494,6 +494,7 @@ func (w *Gridview) A11yItem(i int, node *a11y.Node) bool {
 	index := first + i
 	r := gridTile(w, index).Intersect(rasm.NodeRect(w))
 
+	node.ID = a11y.ItemID(&w.Items[0], index)
 	node.Role = a11y.RoleListBoxOption
 	node.Name = w.Items[index]
 	node.Flags = a11y.Selectable | a11y.Clickable

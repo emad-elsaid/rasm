@@ -24,7 +24,7 @@ import (
 type List struct {
 	rasm.Base
 	Edit   *editing.Editor
-	Items  []string
+	Items  []string // Edit labels in place; use SetItems to replace or reorder rows.
 	NoUndo bool
 
 	value  float64
@@ -214,7 +214,7 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
-// Init attaches a row model with no active rename.
+// Init attaches a model whose row indices are stable unless it supplies RowID(int) a11y.ID.
 func (w *List) Init(m rowModel) {
 	w.model, w.Hot, w.RenameRow = m, -1, -1
 	w.marker, _ = m.(marking)
@@ -646,6 +646,12 @@ func (w *List) A11yItem(i int, r *a11y.Node) bool {
 		r.Role = a11y.RoleListBoxOption
 	}
 
+	if ids, ok := ops.(interface{ RowID(int) a11y.ID }); ok {
+		r.ID = ids.RowID(row)
+	} else {
+		r.ID = a11y.ItemID(w, row)
+	}
+
 	r.Name = ops.Text(row)
 	r.Flags = a11y.Selectable | a11y.Clickable
 
@@ -959,6 +965,10 @@ func (m model) Count() int {
 	w := m.List
 
 	return len(w.Items)
+}
+
+func (m model) RowID(row int) a11y.ID {
+	return a11y.ItemID(&m.List.Items[0], row)
 }
 
 func (m model) Text(row int) string {

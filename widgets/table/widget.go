@@ -21,6 +21,7 @@ type Table[T any] struct {
 	list.List
 	columns               []Column[T]
 	data                  []T
+	dataID                *byte
 	order                 []int
 	filter                func(T) bool
 	selected, sortBy      int
@@ -78,6 +79,7 @@ func (w *Table[T]) SetData(data []T) {
 	w.Stale()
 
 	w.data = data
+	w.dataID = new(byte)
 	w.selected = -1
 	w.refresh()
 }
@@ -351,6 +353,10 @@ func (w *Table[T]) SetValueSilent(row int) {
 // ClearSelection deselects the active row.
 func (w *Table[T]) ClearSelection() {
 	w.Select(-1)
+}
+
+func (m model[T]) RowID(row int) a11y.ID {
+	return a11y.ItemID(m.table.dataID, m.table.order[row])
 }
 
 func (m model[T]) Text(row int) string {
