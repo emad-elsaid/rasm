@@ -1589,19 +1589,31 @@ func (f *Browser) Places() *FBPlaces {
 	return &f.places
 }
 
-// Len returns the number of shortcuts in a category.
+func (cat FBCategory) valid() bool {
+	return cat >= 0 && cat < FBCatNum
+}
+
+// Len returns the number of shortcuts, treating invalid categories as empty.
 func (f *FBPlaces) Len(cat FBCategory) int {
+	if !cat.valid() {
+		return 0
+	}
+
 	return len(f.items[cat])
 }
 
-// At returns a copy of the shortcut at index i.
+// At returns a copy of the shortcut or the zero value for an invalid category or index.
 func (f *FBPlaces) At(cat FBCategory, i int) FBPlace {
+	if i < 0 || i >= f.Len(cat) {
+		return FBPlace{}
+	}
+
 	return f.items[cat][i]
 }
 
 // Remove removes the indexed place from its category.
 func (f *FBPlaces) Remove(cat FBCategory, i int) {
-	if i < 0 || i >= len(f.items[cat]) {
+	if i < 0 || i >= f.Len(cat) {
 		return
 	}
 
@@ -1611,7 +1623,7 @@ func (f *FBPlaces) Remove(cat FBCategory, i int) {
 
 // RemoveAndSave updates bound menus only after the bookmarks file is saved.
 func (f *FBPlaces) RemoveAndSave(cat FBCategory, i int) error {
-	if i < 0 || i >= len(f.items[cat]) {
+	if i < 0 || i >= f.Len(cat) {
 		return nil
 	}
 
@@ -1632,6 +1644,10 @@ func (f *FBPlaces) RemoveAndSave(cat FBCategory, i int) error {
 
 // Add appends or inserts a place in sorted order, skipping duplicate paths.
 func (f *FBPlaces) Add(cat FBCategory, path, label string, icon icons.Icon, sorted bool) {
+	if !cat.valid() {
+		return
+	}
+
 	p := PathSlashEnsure(path)
 	if f.fbPlaceFind(cat, p) >= 0 {
 		return
@@ -1789,18 +1805,20 @@ func (f *FBPlaces) Clear() {
 	}
 }
 
-// Load loads system locations and saved bookmarks.
+// Load reads system locations and bookmarks, using DefaultBookmarksPath when BookmarksPath is empty.
 func (f *FBPlaces) Load() error {
 	f.fbOSReadSystem()
 
-	f.BookmarksPath = DefaultBookmarksPath()
+	if f.BookmarksPath == "" {
+		f.BookmarksPath = DefaultBookmarksPath()
+	}
 
 	return f.ReadBookmarks()
 }
 
 // Watch refreshes a view on category changes until it unsubscribes.
 func (f *FBPlaces) Watch(cat FBCategory, view *rasm.Base) func() {
-	if cat < 0 || cat >= FBCatNum || view == nil {
+	if !cat.valid() || view == nil {
 		return func() {}
 	}
 

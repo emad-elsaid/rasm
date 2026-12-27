@@ -1001,6 +1001,18 @@ func TestXdgUserDirs(t *testing.T) {
 	}, got)
 }
 
+func TestFBPlaces_Load(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "custom.txt")
+	t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "default.txt"))
+	require.NoError(t, os.WriteFile(path, []byte("[Bookmarks]\n"+dir+"\n"), 0o600))
+
+	f := &filelist.FBPlaces{BookmarksPath: path}
+	require.NoError(t, f.Load())
+	require.Equal(t, path, f.BookmarksPath)
+	require.Equal(t, filelist.PathSlashEnsure(dir), f.At(filelist.FBCatBookmarks, 0).Path)
+}
+
 func TestFBPlaces_Add(t *testing.T) {
 	dir := t.TempDir()
 	alpha := filepath.Join(dir, "alpha")
@@ -1015,6 +1027,19 @@ func TestFBPlaces_Add(t *testing.T) {
 	f.Add(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false) // no duplicate
 	require.Equal(t, 2, f.Len(filelist.FBCatBookmarks))
 	require.Equal(t, "beta", f.At(filelist.FBCatBookmarks, 0).Label)
+
+	t.Run("invalid categories", func(t *testing.T) {
+		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(dir, "invalid.txt")}
+		for _, cat := range []filelist.FBCategory{-1, filelist.FBCatNum} {
+			g.Add(cat, alpha, "", icons.Bookmarks(), false)
+			require.Zero(t, g.Len(cat))
+			require.Zero(t, g.At(cat, 0))
+			g.Remove(cat, 0)
+			require.NoError(t, g.RemoveAndSave(cat, 0))
+		}
+
+		require.NoFileExists(t, g.BookmarksPath)
+	})
 
 	t.Run("sorted", func(t *testing.T) {
 		g := &filelist.FBPlaces{}
