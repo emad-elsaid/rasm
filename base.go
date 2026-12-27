@@ -835,7 +835,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	}
 
 	if n.parent != nil && !n.fixed {
-		if !n.parent.list.detach(n, nil) {
+		if _, ok := n.parent.list.detach(n, nil); !ok {
 			return
 		}
 	} else if ctx != nil {
@@ -863,11 +863,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		}
 
 		n.ctxRoot = nil
-	}
-
-	// Detached can free a subtree whose transfer would have kept its playback.
-	if source := cmp.Or(ctx, n.detaching.Ctx()); source != nil {
-		source.stopTreeMotions(n)
+		ctx.stopTreeMotions(n)
 	}
 
 	if n.detached != nil {

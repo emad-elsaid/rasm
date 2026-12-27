@@ -342,6 +342,11 @@ func (p *Player) CancelOwner(owner any) {
 	p.cancelOwned(p.For(owner).owner, nil)
 }
 
+// HasOwnedMotions includes hidden, paused and retained motions that CancelOwner can stop.
+func (p *Player) HasOwnedMotions() bool {
+	return p != nil && len(p.objs) != 0
+}
+
 // SetReducedMotion requests reduced motion for this player's targets.
 func (p *Player) SetReducedMotion(on bool) {
 	p.reduced.Store(on)

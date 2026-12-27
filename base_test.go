@@ -469,31 +469,133 @@ func TestChildList_Detach(t *testing.T) {
 }
 
 func TestContainer_AddAt(t *testing.T) {
-	t.Run("Detached frees the pending child", func(t *testing.T) {
-		from := &detachFixture{detach: func(*Base) {}, detached: func(n *Base) { n.Free() }}
+	transfer := func(child Widget) (*detachFixture, *stackFixture, *Context) {
+		from := &detachFixture{detach: func(*Base) {}}
 		InitBase(from, from.Component())
+		from.Add(child)
 
+		target := newTestStack()
+
+		return from, target, NewContext(newTestStack(from, target))
+	}
+	play := func(n *Base, cleanup func()) {
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = cleanup
+		anim.Setter(n.SetHeight).To(3).Options(opts).Repeat(-1).Play(n.AnimationPlayer()).Release()
+	}
+
+	t.Run("Detached frees the pending child", func(t *testing.T) {
 		destroyed := 0
 		child := &freeFixture{free: func() { destroyed++ }}
 		InitBase(child, child.Component())
 
 		row := newTestRow()
 		child.Add(row)
-		from.Add(child)
 
-		target := newTestStack()
-		ctx := NewContext(newTestStack(from, target))
-
+		from, target, ctx := transfer(child)
 		defer ctx.Free()
 
-		anim.Setter(child.SetHeight).To(3).Repeat(-1).Play(child.AnimationPlayer()).Release()
-		anim.Setter(row.SetHeight).To(3).Repeat(-1).Play(row.AnimationPlayer()).Release()
+		from.detached = func(n *Base) { n.Free() }
+
+		play(&child.Base, nil)
+		play(&row.Base, nil)
 		require.True(t, ctx.Playback.Active())
 
 		require.False(t, target.Add(child))
 		require.Equal(t, 1, destroyed)
 		require.Nil(t, child.Parent())
 		require.Zero(t, target.ChildCount())
+		require.False(t, ctx.Playback.Active())
+	})
+
+	t.Run("Detached frees the source before the pending subtree", func(t *testing.T) {
+		row := newTestRow()
+		child := newTestStack(row)
+		from, target, ctx := transfer(child)
+
+		defer ctx.Free()
+
+		var order []string
+
+		from.detached = func(n *Base) {
+			from.Free()
+			n.Free()
+
+			order = append(order, "detached")
+		}
+
+		play(&row.Base, func() { order = append(order, "row") })
+		play(&child.Base, func() { order = append(order, "child") })
+
+		require.False(t, target.Add(child))
+		require.Equal(t, []string{"detached", "child", "row"}, order)
+		require.False(t, ctx.Playback.Active())
+	})
+
+	for _, name := range []string{"visible", "hidden"} {
+		t.Run("Detached frees only the "+name+" descendant", func(t *testing.T) {
+			row := newTestRow()
+			child := newTestStack(row)
+			from, target, ctx := transfer(child)
+
+			defer ctx.Free()
+
+			cleaned := 0
+
+			from.detached = func(*Base) { row.Free() }
+
+			row.SetVisible(name == "visible")
+			play(&row.Base, func() { cleaned++ })
+			require.Equal(t, row.Visible(), ctx.Playback.Active())
+
+			require.True(t, target.Add(child))
+			require.Same(t, target, child.ParentWidget())
+			require.Equal(t, 1, cleaned)
+			require.False(t, ctx.Playback.Active())
+		})
+	}
+
+	t.Run("Detached redirects the subtree to another context", func(t *testing.T) {
+		row := newTestRow()
+		child, other := newTestStack(row), newTestStack()
+		from, target, ctx := transfer(child)
+
+		defer ctx.Free()
+
+		next := NewContext(other)
+		defer next.Free()
+
+		cleaned := 0
+
+		play(&row.Base, func() { cleaned++ })
+
+		from.detached = func(n *Base) {
+			require.True(t, other.Add(n))
+			play(&row.Base, nil)
+		}
+
+		require.False(t, target.Add(child))
+		require.Same(t, other, child.ParentWidget())
+		require.Equal(t, 1, cleaned)
+		require.False(t, ctx.Playback.Active())
+		require.True(t, next.Playback.Active())
+	})
+
+	t.Run("Detached frees the destination before mount", func(t *testing.T) {
+		child := newTestRow()
+		from, target, ctx := transfer(child)
+
+		defer ctx.Free()
+
+		cleaned := 0
+
+		from.detach = func(n *Base) { play(n, func() { cleaned++ }) }
+		from.detached = func(*Base) { target.Free() }
+
+		require.False(t, target.Add(child))
+		require.Nil(t, child.Parent())
+		require.Equal(t, 1, cleaned)
 		require.False(t, ctx.Playback.Active())
 	})
 
@@ -592,7 +694,7 @@ func (w *clockFixture) AnimationOwner() any {
 	return w.clock
 }
 
-func TestBase_AnimationPlayer(t *testing.T) {
+func TestAnimationOwner(t *testing.T) {
 	t.Run("ExplicitPlayerKeepsConcreteOwner", func(t *testing.T) {
 		w := &clockFixture{clock: anim.NewPlayer()}
 		InitBase(w)
@@ -638,7 +740,9 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		ctx.Playback.CancelOwner(base)
 		require.Zero(t, w.refs)
 	})
+}
 
+func TestBase_AnimationPlayer(t *testing.T) {
 	t.Run("RemoveSiblingDuringAdoption", func(t *testing.T) {
 		first, second := newTestStack(), newTestStack()
 		parent := newTestStack(first, second)
@@ -785,7 +889,9 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		child.Free()
 		require.False(t, b.Playback.Active())
 	})
+}
 
+func TestBase_AnimationClock(t *testing.T) {
 	play := func(w Widget, v *anim.MotionVars) *anim.Motion {
 		n := BaseOf(w)
 		a := anim.Setter(n.SetHeight).From(1).To(3)
