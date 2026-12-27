@@ -890,6 +890,17 @@ func TestTree_Select(t *testing.T) {
 }
 
 func TestTree_Reveal(t *testing.T) {
+	t.Run("nil receiver", func(t *testing.T) {
+		require.NotPanics(t, func() { (*Tree)(nil).Reveal(nil) })
+	})
+	t.Run("nil receiver with detached child", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		root := Item("parent", NodeOpts{Expanded: new(false)}, child)
+
+		require.NotPanics(t, func() { (*Tree)(nil).Reveal(child) })
+		require.False(t, root.IsExpanded())
+	})
+
 	child := Item("child", NodeOpts{})
 	root := Item("parent", NodeOpts{Expanded: new(false)}, child)
 	tree := New([]*Node{root}, Opt{Rows: 1, OnChange: func(*Node) { t.Error("Reveal notified listeners") }})

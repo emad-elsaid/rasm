@@ -257,6 +257,10 @@ func (w *Tree) Select(item *Node) int {
 
 // Reveal silently selects an item, opens its ancestors and scrolls it into view.
 func (w *Tree) Reveal(item *Node) {
+	if w == nil {
+		return
+	}
+
 	if item == nil {
 		w.ClearSelection()
 
