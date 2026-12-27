@@ -4,7 +4,7 @@
 package tabs
 
 import (
-	"slices"
+	"math"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -32,7 +32,7 @@ type Tab struct {
 
 // Init binds the tabs at its final address.
 func (n *Tabs) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -156,7 +156,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	var pw, ph, tabsW float32
 
-	for _, c := range n.Pages() { // the largest page: switching keeps the size
+	for _, c := range n.eachPage { // the largest page: switching keeps the size
 		w, h := rasm.Natural(c, rd)
 
 		pw = max(pw, w)
@@ -172,7 +172,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
-	if len(n.Kids) > 0 && n.Kids[len(n.Kids)-1] != &n.caption.Base {
+	if n.ChildCount() > 0 && n.ChildBase(n.ChildCount()-1) != &n.caption.Base {
 		n.Move(n.caption, -1)
 	}
 
@@ -354,7 +354,7 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 	th := tabH(n)
 	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
 
-	for _, c := range n.Pages() {
+	for _, c := range n.eachPage {
 		rasm.DrawTree(c, rd)
 	}
 
@@ -418,17 +418,17 @@ func (n *Strip) Bind(owner *rasm.Base, reveal func(int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.Hot = -1
+	n.pageLimit = math.MaxInt
 }
 
 // ArrangePage shows only the selected page in the space beside the strip.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	pages := n.Pages()
-	for i, c := range pages {
+	for i, c := range n.eachPage {
 		c.SetLayoutVisible(i == n.Current)
 	}
 
-	if n.Current >= 0 && n.Current < len(pages) {
-		rasm.Arrange(pages[n.Current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	if page := n.CurrentPage(); page != nil {
+		rasm.Arrange(page, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
 }
 
@@ -469,27 +469,27 @@ func (n *Strip) Leave() int {
 
 // SealPages fixes the page boundary before adding strip controls.
 func (n *Strip) SealPages() {
-	n.pageLimit = len(n.owner.Kids)
+	n.pageLimit = n.PageCount()
 }
 
-// Pages excludes trailing strip controls from selection.
+// Pages returns a snapshot excluding strip controls and the caption.
 func (n *Strip) Pages() []*rasm.Base {
-	kids := n.owner.Kids
-	if n.caption != nil {
-		if len(kids) > 0 && kids[len(kids)-1] == &n.caption.Base {
-			return kids[:len(kids)-1]
-		}
-
-		if i := slices.Index(kids, &n.caption.Base); i >= 0 {
-			return slices.Concat(kids[:i], kids[i+1:])
-		}
+	pages := make([]*rasm.Base, 0, n.PageCount())
+	for _, page := range n.eachPage {
+		pages = append(pages, page)
 	}
 
-	if n.pageLimit > 0 && n.pageLimit < len(kids) {
-		return kids[:n.pageLimit]
+	return pages
+}
+
+// PageCount excludes strip controls and the caption.
+func (n *Strip) PageCount() int {
+	count := n.owner.ChildCount()
+	if n.caption != nil && n.owner.ChildIndex(&n.caption.Base) >= 0 {
+		count--
 	}
 
-	return kids
+	return min(count, n.pageLimit)
 }
 
 // CurrentPage returns the active page base.
@@ -499,7 +499,7 @@ func (n *Strip) CurrentPage() *rasm.Base {
 
 // SelectTab selects and reveals a page in response to input.
 func (n *Strip) SelectTab(i int) {
-	if i < 0 || i >= len(n.Pages()) {
+	if i < 0 || i >= n.PageCount() {
 		return
 	}
 
@@ -691,7 +691,7 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 
 // Configure routes selection changes to the current callback.
 func (n *Strip) Configure() {
-	rasm.On(n.owner.Widget, rasm.Handlers{Change: func(rasm.Widget) {
+	rasm.On(n.owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) {
 		if n.OnChange != nil {
 			n.OnChange(n.Current)
 		}
@@ -705,17 +705,18 @@ func (n *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (n *Strip) Page() rasm.Widget {
-	pages := n.Pages()
-	if n.Current < 0 || n.Current >= len(pages) {
-		return nil
+	for i, page := range n.eachPage {
+		if i == n.Current {
+			return page.Widget()
+		}
 	}
 
-	return pages[n.Current].Widget
+	return nil
 }
 
 // Select shows a different valid page and notifies its change handler.
 func (n *Strip) Select(i int) {
-	if i == n.Current || i < 0 || i >= len(n.Pages()) {
+	if i == n.Current || i < 0 || i >= n.PageCount() {
 		return
 	}
 
@@ -731,4 +732,20 @@ func (n *Strip) stripPeek() int {
 func (n *Strip) revealTab(i int) {
 	n.seen, n.revealed = i, true
 	n.reveal(i)
+}
+
+func (n *Strip) eachPage(yield func(int, *rasm.Base) bool) {
+	i := 0
+
+	for _, page := range n.owner.ChildBases() {
+		if n.caption != nil && page == &n.caption.Base {
+			continue
+		}
+
+		if i >= n.pageLimit || !yield(i, page) {
+			return
+		}
+
+		i++
+	}
 }

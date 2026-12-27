@@ -66,10 +66,10 @@ func TestPopover_Press(t *testing.T) {
 		p := rasm.Init(&Popover{})
 
 		p.SetText("Options")
-		require.Len(t, p.Kids, 2)
-		require.Same(t, p.caption.BaseWidget(), p.Kids[1])
+		require.Equal(t, 2, p.ChildCount())
+		require.Same(t, p.caption.BaseWidget(), p.ChildBase(1))
 
-		body := p.Kids[0]
+		body := p.ChildBase(0)
 		root.Add(p)
 		ctx.Layout()
 
@@ -84,7 +84,7 @@ func TestPopover_Press(t *testing.T) {
 		require.Equal(t, "popover_panel", pop.Meta.Name)
 		require.True(t, pop.Meta.Has(rasm.CapBorrowedBody))
 		require.Same(t, p.BaseWidget(), ctx.Popups.Owner(0))
-		require.Same(t, pop, body.Parent, "the body moves into the panel")
+		require.Same(t, pop, body.Parent(), "the body moves into the panel")
 		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
 
 		// the panel measures around the body with its padding
@@ -94,14 +94,14 @@ func TestPopover_Press(t *testing.T) {
 		// the panel's hit test finds the body, else itself
 		rasm.Arrange(pop, 0, 0, pw, rd.LayoutUnit()+2*float32(popoverPad()), rd)
 
-		tester, ok := pop.Widget.(rasm.HitTester)
+		tester, ok := pop.Widget().(rasm.HitTester)
 		require.True(t, ok)
 		require.NotNil(t, tester.Hit(2, 2))
 
 		// a second press closes it and returns the body to its owner
 		require.Equal(t, 1, p.Press(&input.Event{}))
 		require.Zero(t, ctx.Popups.Len())
-		require.Same(t, p.BaseWidget(), body.Parent)
+		require.Same(t, p.BaseWidget(), body.Parent())
 
 		// the popover draws its text over a menubut backdrop
 		r := coretest.Frame(rd, 160, 40)
@@ -147,7 +147,7 @@ func TestPopover_Press(t *testing.T) {
 
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 
-		drawer, ok := pp.Widget.(rasm.Drawer)
+		drawer, ok := pp.Widget().(rasm.Drawer)
 		require.True(t, ok)
 		drawer.Draw(rd)
 
@@ -176,8 +176,8 @@ func TestBody(t *testing.T) {
 
 		ctx.Popups.CloseAll()
 		require.Zero(t, ctx.Popups.Len())
-		require.Same(t, pop.BaseWidget(), body.Parent)
-		require.Contains(t, body.Kids, keep)
+		require.Same(t, pop.BaseWidget(), body.Parent())
+		require.Same(t, keep, body.ChildBase(0))
 	})
 
 	t.Run("PopoverButton", func(t *testing.T) {
@@ -190,8 +190,8 @@ func TestBody(t *testing.T) {
 		body := Body(pop)
 
 		require.NotNil(t, body)
-		require.Len(t, body.Kids, 1)
-		require.Same(t, label.BaseWidget(), body.Kids[0])
+		require.Equal(t, 1, body.ChildCount())
+		require.Same(t, label.BaseWidget(), body.ChildBase(0))
 		require.Nil(t, Body(nil))
 	})
 }

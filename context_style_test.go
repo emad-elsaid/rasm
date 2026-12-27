@@ -114,8 +114,8 @@ func TestContext_Render(t *testing.T) {
 		n := newDot()
 		require.NotNil(t, n)
 		require.Equal(t, "plugin-dot", n.Type())
-		require.Same(t, n, n.Widget)
-		require.Nil(t, n.Parent)
+		require.Same(t, n, n.Widget())
+		require.Nil(t, n.Parent())
 
 		root := rasm.Init(&column.Column{})
 		require.True(t, root.Add(n))

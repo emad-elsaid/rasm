@@ -29,7 +29,7 @@ type Disclosure struct {
 
 // Init binds the disclosure at its final address.
 func (w *Disclosure) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

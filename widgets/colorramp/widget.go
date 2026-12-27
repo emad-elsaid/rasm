@@ -54,7 +54,7 @@ func fallbackColorStops() []ColorStop {
 
 // Init binds the colorramp at its final address.
 func (w *ColorRamp) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

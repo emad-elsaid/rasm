@@ -15,7 +15,7 @@ type Row struct {
 
 // Init binds the row at its final address.
 func (w *Row) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

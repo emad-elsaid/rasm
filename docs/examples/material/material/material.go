@@ -24,7 +24,7 @@ type Palette [512]colors.Color
 
 // Init prepares the material at its final address.
 func (m *Material) Init() {
-	if m.Widget != nil {
+	if m.Widget() != nil {
 		return
 	}
 

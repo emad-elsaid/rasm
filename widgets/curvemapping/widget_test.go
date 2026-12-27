@@ -44,7 +44,7 @@ func TestFallbackCurvePoints(t *testing.T) {
 	checkCurveChannels(t, curve, peak)
 
 	// the channel enum switches the graph channel
-	selector := rasm.As[*enum.Enum](curve.Kids[0].Child(0))
+	selector := rasm.As[*enum.Enum](curve.ChildBase(0).Child(0))
 	require.Equal(t, "enum", selector.Type())
 	require.Equal(t, []string{"C", "R", "G"}, selector.Items)
 
@@ -112,7 +112,7 @@ func TestCurveChannel(t *testing.T) {
 			require.Equal(t, want, CurveChannels(curve))
 
 			if n > 1 {
-				require.Equal(t, want, rasm.As[*enum.Enum](curve.Kids[0].Child(0)).Items)
+				require.Equal(t, want, rasm.As[*enum.Enum](curve.ChildBase(0).Child(0)).Items)
 			}
 
 			for i, ch := range want {
@@ -135,7 +135,7 @@ func TestCurveChannel(t *testing.T) {
 func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	t.Helper()
 	require.Equal(t, "curvemapping", curve.Type())
-	require.Len(t, curve.Kids, 2)
+	require.Equal(t, 2, curve.ChildCount())
 
 	graph := curve.graph
 	require.NotNil(t, graph)

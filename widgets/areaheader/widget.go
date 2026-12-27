@@ -19,7 +19,7 @@ type Areaheader struct {
 
 // Init binds the areaheader at its final address.
 func (n *Areaheader) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

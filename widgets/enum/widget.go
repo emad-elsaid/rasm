@@ -28,7 +28,7 @@ type Enum struct {
 
 // Init binds the enum at its final address.
 func (n *Enum) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

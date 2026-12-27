@@ -45,7 +45,7 @@ type ZoomView struct {
 
 // Init binds the zoomview at its final address.
 func (v *ZoomView) Init() {
-	if v.Widget != nil {
+	if v.Widget() != nil {
 		return
 	}
 
@@ -375,7 +375,7 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 }
 
 func (v *ZoomView) contentChild() *rasm.Base {
-	for _, child := range v.Kids {
+	for _, child := range v.ChildBases() {
 		if child != &v.caption.Base {
 			return child
 		}

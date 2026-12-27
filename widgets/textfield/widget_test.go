@@ -23,7 +23,7 @@ func TestTextField_Init(t *testing.T) {
 	n := rasm.Init(&TextField{Label: "Old", Text: "value"})
 	n.SetTextValue("new")
 	n.Init()
-	require.Len(t, n.Kids, 1)
+	require.Equal(t, 1, n.ChildCount())
 	require.Equal(t, "Old", n.Label)
 	require.Equal(t, "new", n.Text)
 }
@@ -93,12 +93,12 @@ func TestTextField_WidgetInfo(t *testing.T) {
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
-		_, ok := field.Widget.(rasm.Editor)
+		_, ok := field.Widget().(rasm.Editor)
 
 		return ok
 	}())
 	require.True(t, func() bool {
-		_, ok := field.Widget.(rasm.TextParser)
+		_, ok := field.Widget().(rasm.TextParser)
 
 		return ok
 	}())
@@ -504,7 +504,7 @@ func TestTextField_Draw(t *testing.T) {
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
 		n := rasm.Init(&TextField{})
-		caption := rasm.As[*static.Text](n.Kids[0])
+		caption := rasm.As[*static.Text](n.Child(0))
 		rasm.Arrange(n, 0, 0, 100, 20, rd)
 
 		draw := func() []uint32 {

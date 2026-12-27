@@ -35,7 +35,7 @@ type Viewport struct {
 
 // Init binds the scroll at its final address.
 func (n *Scroll) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -102,8 +102,8 @@ func (n *Viewport) SetExtent(height float32) {
 func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 	var cw float32
 
-	if len(n.Kids) > 0 {
-		cw = rasm.NaturalW(n.Kids[0], rd)
+	if n.ChildCount() > 0 {
+		cw = rasm.NaturalW(n.ChildBase(0), rd)
 	}
 
 	h := float32(n.Height)
@@ -122,13 +122,13 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange positions the child at the current scroll offset.
 func (n *Scroll) Arrange(rd *rasm.Renderer) {
-	if len(n.Kids) == 0 {
+	if n.ChildCount() == 0 {
 		n.Scroll = 0
 
 		return
 	}
 
-	kid := n.Kids[0]
+	kid := n.ChildBase(0)
 	r := n.LayoutRect
 
 	// A second full-width probe at the same bounds would make wrapping
@@ -163,7 +163,7 @@ func (n *Viewport) Hit(x, y int) *rasm.Base {
 		return owner
 	}
 
-	for _, kid := range owner.Kids {
+	for _, kid := range owner.ChildBases() {
 		if hit := rasm.Hit(kid, x, y); hit != nil {
 			return hit
 		}
@@ -237,7 +237,7 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 
 	rd.ClipPush(owner.X, owner.Y, owner.W, owner.H)
 
-	for _, kid := range owner.Kids {
+	for _, kid := range owner.ChildBases() {
 		rasm.DrawTree(kid, rd)
 	}
 
@@ -257,11 +257,11 @@ func (n *Viewport) contentHeight(rd *rasm.Renderer) float32 {
 		return n.extent
 	}
 
-	if len(owner.Kids) == 0 {
+	if owner.ChildCount() == 0 {
 		return 0
 	}
 
-	_, h := rasm.Natural(owner.Kids[0], rd)
+	_, h := rasm.Natural(owner.ChildBase(0), rd)
 
 	return h
 }

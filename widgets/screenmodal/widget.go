@@ -23,7 +23,7 @@ type ScreenModal struct {
 
 // Init binds the screenmodal at its final address.
 func (w *ScreenModal) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

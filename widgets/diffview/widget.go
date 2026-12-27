@@ -41,7 +41,7 @@ type DiffView struct {
 
 // Init binds the diffview at its final address.
 func (w *DiffView) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

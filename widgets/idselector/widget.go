@@ -38,7 +38,7 @@ type IDSelector struct {
 
 // Init binds the idselector at its final address.
 func (w *IDSelector) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

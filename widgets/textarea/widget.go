@@ -94,7 +94,7 @@ func (w *Textarea) Init() {
 
 // InitFor binds the outer editor before initializing its editing state.
 func (w *Textarea) InitFor(owner rasm.Widget) {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

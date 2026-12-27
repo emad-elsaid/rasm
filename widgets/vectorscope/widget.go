@@ -25,7 +25,7 @@ type Vectorscope struct {
 
 // Init binds the vectorscope at its final address.
 func (w *Vectorscope) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

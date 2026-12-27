@@ -408,7 +408,7 @@ func TestBase_BaseWidget(t *testing.T) {
 
 			base := w.BaseWidget()
 			w.Init()
-			require.Same(t, w, base.Widget)
+			require.Same(t, w, base.Widget())
 			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
 			require.Nil(t, base.Child(-1))
@@ -417,7 +417,7 @@ func TestBase_BaseWidget(t *testing.T) {
 			for i := range base.ChildCount() {
 				child := base.Child(i)
 				require.NotNil(t, child)
-				require.Same(t, base, rasm.BaseOf(child).Parent)
+				require.Same(t, base, rasm.BaseOf(child).Parent())
 			}
 
 			samples[name] = true
@@ -975,6 +975,9 @@ func samplePanels() []rasm.Widget {
 		return rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()})
 	}
 	entry := func() *menubutton.Menubutton { return rasm.Init(&menubutton.Menubutton{Text: "File"}) }
+	body := content()
+	preview := rasm.Init(&popoverpanel.PopoverPanel{Body: &body.Base})
+	preview.Add(body)
 
 	return []rasm.Widget{
 		rasm.Init(&menu.Menu{Items: actions}),
@@ -990,7 +993,7 @@ func samplePanels() []rasm.Widget {
 		rasm.Init(&pathfield.PathField{Label: "File", Initial: "scene.png"}),
 		rasm.Init(&pie.Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions}),
 		rasm.Init(&popover.Popover{Text: "Options", Content: []rasm.Widget{content()}}),
-		rasm.Init(&popoverpanel.PopoverPanel{Owner: &content().Base, Body: &content().Base}),
+		preview,
 		rasm.Init(&progress.Progress{Factor: 0.6}),
 		rasm.Init(&propertyinspector.PropertyInspector{
 			Fields: []propertyinspector.Field{
@@ -1080,8 +1083,8 @@ func sampleBrowser(dir string) rasm.Widget {
 	w := rasm.Init(&filebrowser.Filebrowser{Directory: dir})
 	w.SetSearch("missing-asset")
 
-	for _, child := range w.Kids {
-		if field, ok := child.Widget.(*textfield.TextField); ok {
+	for child := range w.Children() {
+		if field, ok := child.(*textfield.TextField); ok {
 			field.Text = "Assets"
 		}
 	}

@@ -81,7 +81,7 @@ type Canvas struct {
 
 // Init binds the canvas at its final address.
 func (n *Canvas) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -856,7 +856,7 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 // Arrange places managed children at scrolled canvas coordinates.
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
 			n.caption.Fit(rd)
 

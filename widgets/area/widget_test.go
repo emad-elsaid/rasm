@@ -55,14 +55,14 @@ func TestArea_Editor(t *testing.T) {
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
 
-	require.Len(t, a.Kids, 4)
+	require.Equal(t, 4, a.ChildCount())
 
 	hdr := rasm.As[*areaheader.Areaheader](a.RegionByName(RegionHeader))
 	require.NotNil(t, hdr)
 	require.Equal(t, "areaheader", hdr.Type())
-	require.Same(t, header.BaseWidget(), hdr.Kids[0])
+	require.Same(t, header.BaseWidget(), hdr.ChildBase(0))
 
-	require.Same(t, body.Widget, a.RegionByName(RegionWindow))
+	require.Same(t, body.Widget(), a.RegionByName(RegionWindow))
 	require.Same(t, sideContent, a.RegionByName(RegionSidebar))
 
 	require.Equal(t, RegionSidebar, RegionName(sideContent))

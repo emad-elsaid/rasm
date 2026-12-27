@@ -140,6 +140,34 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
+	t.Run("rootless contexts reject unanchored popups", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		body := newTestRow()
+		popup := newTestStack(body)
+		ctx.Popups.Open(popup, nil, nil)
+		require.Zero(t, ctx.Popups.Len())
+
+		parent := newTestStack()
+		require.True(t, parent.Add(popup))
+		ctx.Popups.CloseAll()
+		require.Same(t, popup, parent.Child(0))
+		require.Same(t, body, popup.Child(0))
+	})
+
+	t.Run("dismissal clears the backing slot", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		ctx.Popups.Open(newTestStack(), nil, nil)
+
+		backing := ctx.Popups.items
+		require.Len(t, backing, 1)
+		ctx.Popups.CloseAll()
+		require.Nil(t, backing[0])
+	})
+
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()

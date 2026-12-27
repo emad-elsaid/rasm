@@ -48,7 +48,7 @@ func TestSelectionMenu_Init(t *testing.T) {
 			var target *rasm.Base
 
 			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
-				if b := rasm.As[*button.Button](n.Parent); b != nil && b.DisplayText() == action {
+				if b := rasm.As[*button.Button](n.ParentWidget()); b != nil && b.DisplayText() == action {
 					target = &b.Base
 				}
 			}}

@@ -43,7 +43,7 @@ const MaxCurveChannels = 4
 
 // Init binds the curvemapping at its final address.
 func (w *CurveMapping) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

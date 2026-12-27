@@ -40,7 +40,7 @@ type Richtext struct {
 
 // Init binds the richtext at its final address.
 func (w *Richtext) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -840,7 +840,7 @@ func (w *Richtext) blocks() ([]*Richtext, int) {
 }
 
 func (w *Richtext) siblings(includeInactive bool) ([]*Richtext, int) {
-	if w.Parent == nil {
+	if w.Parent() == nil {
 		return []*Richtext{w}, 0
 	}
 
@@ -848,9 +848,9 @@ func (w *Richtext) siblings(includeInactive bool) ([]*Richtext, int) {
 
 	index := -1
 
-	for _, kid := range w.Parent.Kids {
-		b, ok := kid.Widget.(*Richtext)
-		if !ok || !includeInactive && (!kid.Visible() || !kid.Enabled()) {
+	for kid := range w.Parent().Children() {
+		b, ok := kid.(*Richtext)
+		if !ok || !includeInactive && (!b.Visible() || !b.Enabled()) {
 			if index >= 0 {
 				break
 			}
@@ -920,11 +920,11 @@ func (w *Richtext) hasSelectionFocus() bool {
 		return true
 	}
 
-	if ctx.Focus == nil || ctx.Focus.Parent != w.Parent {
+	if ctx.Focus == nil || ctx.Focus.Parent() != w.Parent() {
 		return false
 	}
 
-	_, ok := ctx.Focus.Widget.(*Richtext)
+	_, ok := ctx.Focus.Widget().(*Richtext)
 
 	return ok
 }

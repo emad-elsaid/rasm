@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -663,4 +664,55 @@ func TestTabs_Init(t *testing.T) {
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, current)
 	})
+}
+
+func TestStrip_PageCount(t *testing.T) {
+	t.Run("sealed caption", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		n.SealPages()
+		n.Select(2)
+		require.Zero(t, n.Current)
+		require.Equal(t, 2, n.PageCount())
+
+		n.Add(labelNode("control"))
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+	})
+
+	t.Run("sealed without pages", func(t *testing.T) {
+		n := rasm.Init(&Tabs{})
+		n.SealPages()
+		n.Add(labelNode("control"))
+		require.Zero(t, n.PageCount())
+		require.Empty(t, n.Pages())
+	})
+
+	t.Run("borrowed caption", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &n.caption.Base})
+		s.Ctx.Popups.Open(panel, n, nil)
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+	})
+}
+
+func TestStrip_Pages(t *testing.T) {
+	a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+	n := rasm.Init(&Tabs{Tabs: []Tab{{Page: a}, {Page: b}}})
+	pages := n.Pages()
+	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
+
+	pages[0] = nil
+
+	require.Same(t, a, n.Child(0))
+
+	n.Move(n.caption, 1)
+	require.Same(t, n.caption, n.Child(1))
+	n.Select(1)
+	require.Same(t, b, n.Page())
 }

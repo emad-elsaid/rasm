@@ -165,8 +165,8 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 		ctx.Focus = &owner.Base
 		require.False(t, ctx.ShowTouchOverlay())
-		require.Nil(t, rasm.BaseOf(owner.overlay).Parent)
-		require.Same(t, &other.Base, current.Parent)
+		require.Nil(t, rasm.BaseOf(owner.overlay).Parent())
+		require.Same(t, &other.Base, current.Parent())
 		ctx.HideTouchOverlay()
 		require.Equal(t, 1, current.frees)
 	})

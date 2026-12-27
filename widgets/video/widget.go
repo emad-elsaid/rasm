@@ -41,7 +41,7 @@ type Video struct {
 
 // Init binds the video at its final address.
 func (v *Video) Init() {
-	if v.Widget != nil {
+	if v.Widget() != nil {
 		return
 	}
 

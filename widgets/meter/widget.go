@@ -26,7 +26,7 @@ type Meter struct {
 
 // Init binds the meter at its final address.
 func (w *Meter) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

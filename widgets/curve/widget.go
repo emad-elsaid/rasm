@@ -28,7 +28,7 @@ type Curve struct {
 
 // Init binds the curve at its final address.
 func (n *Curve) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

@@ -24,7 +24,7 @@ type Dropdown struct {
 
 // Init binds the dropdown at its final address.
 func (n *Dropdown) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

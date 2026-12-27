@@ -43,7 +43,7 @@ type GridItem struct {
 
 // Init binds the gridview at its final address.
 func (w *Gridview) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

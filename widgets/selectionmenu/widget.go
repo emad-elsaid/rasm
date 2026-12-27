@@ -23,7 +23,7 @@ type SelectionMenu struct {
 
 // Init binds the selectionmenu at its final address.
 func (w *SelectionMenu) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -59,12 +59,12 @@ func (*SelectionMenu) WidgetInfo() rasm.Metadata {
 
 // SetSelected makes cut and copy available only for a nonempty range.
 func (w *SelectionMenu) SetSelected(selected bool) {
-	if w.Kids[0].Visible() == selected {
+	if w.ChildBase(0).Visible() == selected {
 		return
 	}
 
-	w.Kids[0].SetLayoutVisible(selected)
-	w.Kids[1].SetLayoutVisible(selected)
+	w.ChildBase(0).SetLayoutVisible(selected)
+	w.ChildBase(1).SetLayoutVisible(selected)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -98,7 +98,7 @@ func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 		colors.RGBA(rd.Theme.MenuBack.Inner),
 	)
 
-	for _, child := range w.Kids {
+	for _, child := range w.ChildBases() {
 		if child.Visible() {
 			rasm.As[*button.Button](child).DrawCaption(rd, rd.Theme.MenuBack.Text)
 		}
@@ -122,7 +122,7 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	if ctx.Focus != n {
-		if p, ok := n.Widget.(rasm.Presser); ok {
+		if p, ok := n.Widget().(rasm.Presser); ok {
 			p.Press(
 				&input.Event{
 					X:      x,
@@ -148,12 +148,12 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	undo, redo := ctx.History.Depth()
-	if editor, ok := n.Widget.(interface{ EditDepth() (int, int) }); ok {
+	if editor, ok := n.Widget().(interface{ EditDepth() (int, int) }); ok {
 		undo, redo = editor.EditDepth()
 	}
 
 	selected := false
-	if editor, ok := n.Widget.(interface{ HasSelection() bool }); ok {
+	if editor, ok := n.Widget().(interface{ HasSelection() bool }); ok {
 		selected = editor.HasSelection()
 	}
 
@@ -186,7 +186,7 @@ func eligible(n *rasm.Base) bool {
 		return true
 	}
 
-	editor, ok := n.Widget.(interface{ ActiveEdit() *editing.Editor })
+	editor, ok := n.Widget().(interface{ ActiveEdit() *editing.Editor })
 
 	return ok && editor.ActiveEdit() != nil
 }

@@ -197,7 +197,7 @@ func TestLayout_Measure(t *testing.T) {
 			ctx.Configure(tc.width, 100)
 			ctx.Layout()
 			require.Equal(t, tc.height, f.H)
-			require.Equal(t, tc.height, root.Kids[1].Y)
+			require.Equal(t, tc.height, root.ChildBase(1).Y)
 		})
 	}
 }

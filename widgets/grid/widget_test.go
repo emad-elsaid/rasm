@@ -25,7 +25,7 @@ func TestGrid_Arrange(t *testing.T) {
 		w, h := rasm.Natural(g, rd)
 		rasm.Arrange(g, 0, 0, w, h, rd)
 
-		a, b := g.Kids[0], g.Kids[1]
+		a, b := g.ChildBase(0), g.ChildBase(1)
 		require.InDelta(t, rd.LayoutUnit()/4, w-b.LayoutRect.Xmax, 0.0001)
 		require.InDelta(t, rd.LayoutUnit()/4, h-a.LayoutRect.Ymax, 0.0001)
 		require.InDelta(t, rd.LayoutUnit()/8, b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.0001)
@@ -48,7 +48,7 @@ func TestGrid_Arrange(t *testing.T) {
 		rasm.Arrange(g, 0, 0, 103, 30, rasm.NewRenderer())
 
 		right := 0
-		for _, c := range g.Kids {
+		for _, c := range g.ChildBases() {
 			require.Equal(t, right, c.X)
 
 			right += c.W
@@ -66,7 +66,7 @@ func TestGrid_Arrange(t *testing.T) {
 		}
 
 		rasm.Arrange(g, 0, 0, 113.5, 30, rasm.NewRenderer())
-		require.Equal(t, g.W, g.Kids[6].X+g.Kids[6].W)
+		require.Equal(t, g.W, g.ChildBase(6).X+g.ChildBase(6).W)
 	})
 
 	rd := rasm.NewRenderer()

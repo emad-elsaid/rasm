@@ -46,7 +46,7 @@ type Filelist struct {
 
 // Init binds the filelist at its final address.
 func (w *Filelist) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

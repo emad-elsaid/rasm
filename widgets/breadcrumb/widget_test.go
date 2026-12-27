@@ -32,21 +32,21 @@ func TestBreadcrumb_Init(t *testing.T) {
 
 	s.Frame()
 
-	current := w.Kids[4]
+	current := w.ChildBase(4)
 	s.Click(current.X+2, current.Y+2, 0)
 	require.Empty(t, visits)
 
 	s.Resize(60, 90)
 	s.Frame()
-	require.False(t, w.Kids[0].Visible())
+	require.False(t, w.ChildBase(0).Visible())
 	require.True(t, current.Visible())
 
 	s.Resize(480, 90)
 	s.Frame()
 
-	parent := w.Kids[2]
+	parent := w.ChildBase(2)
 	s.Click(parent.X+2, parent.Y+2, 0)
 	s.Frame()
 	require.Equal(t, []int{1}, visits)
-	require.Len(t, w.Kids, 3)
+	require.Equal(t, 3, w.ChildCount())
 }

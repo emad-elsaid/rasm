@@ -35,7 +35,7 @@ type Toggle struct {
 
 // Init binds the toggle at its final address.
 func (b *Toggle) Init() {
-	if b.Widget != nil {
+	if b.Widget() != nil {
 		return
 	}
 

@@ -21,7 +21,7 @@ type Decorator struct {
 
 // Init binds the decorator at its final address.
 func (b *Decorator) Init() {
-	if b.Widget != nil {
+	if b.Widget() != nil {
 		return
 	}
 

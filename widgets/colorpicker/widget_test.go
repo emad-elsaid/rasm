@@ -78,7 +78,7 @@ func TestNew(t *testing.T) {
 
 		p := colorpicker.New(sw)
 		require.Equal(t, "colorpicker", p.Type())
-		require.Len(t, p.Kids, 9)
+		require.Equal(t, 9, p.ChildCount())
 
 		require.Equal(t, "#3366CC", p.Hex.Text)
 		require.NotNil(t, p.Circle)
@@ -102,7 +102,7 @@ func TestNew(t *testing.T) {
 			p.Circle, p.ValueStrip, p.Tabs, p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider, p.Hex, p.Dropper,
 		}
 		for i, part := range parts {
-			require.Same(t, part.BaseWidget(), p.Kids[i])
+			require.Same(t, part.BaseWidget(), p.ChildBase(i))
 		}
 	})
 

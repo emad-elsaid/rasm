@@ -278,8 +278,8 @@ func TestInit(t *testing.T) {
 			Content:  []rasm.Widget{a, b},
 		})
 		require.Equal(t, "column", col.Type())
-		require.Len(t, col.Kids, 2)
-		require.Same(t, a, col.Kids[0])
+		require.Equal(t, 2, col.ChildCount())
+		require.Same(t, a, col.ChildBase(0))
 
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())
@@ -320,7 +320,7 @@ func TestInit(t *testing.T) {
 		body := panel.Body
 
 		require.NotNil(t, body)
-		require.Same(t, child, body.Kids[0])
+		require.Same(t, child, body.ChildBase(0))
 
 		panel.Toggle()
 		require.False(t, panel.Collapsed)
@@ -372,7 +372,7 @@ func TestInit(t *testing.T) {
 			&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.ObjectData(), Title: "Object", Page: page}}},
 		)
 		require.Equal(t, "sidetabs", tabs.Type())
-		require.Same(t, page, tabs.Kids[0])
+		require.Same(t, page, tabs.ChildBase(0))
 
 		panel := rasm.Init(&panel.Panel{Title: "Tool", Category: "Tool"})
 		sidebar := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{panel}})
@@ -385,7 +385,7 @@ func TestInit(t *testing.T) {
 		view := rasm.Init(&scroll.Scroll{Content: child, HeightUnits: 3.0})
 		require.Equal(t, "scroll", view.Type())
 		require.InDelta(t, 3, view.HeightUnits, 0)
-		require.Same(t, child, view.Kids[0])
+		require.Same(t, child, view.ChildBase(0))
 
 		view.SetScroll(4)
 		require.Equal(t, 4, view.ScrollPos())
@@ -457,7 +457,7 @@ func TestBind(t *testing.T) {
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
-		require.Same(t, node, ctx.Popups.At(0).Parent)
+		require.Same(t, node, ctx.Popups.At(0).Parent())
 	})
 
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {

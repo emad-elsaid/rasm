@@ -26,7 +26,7 @@ type PathField struct {
 
 // Init binds the pathfield at its final address.
 func (w *PathField) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

@@ -43,7 +43,7 @@ type GraphEditor struct {
 
 // Init binds the grapheditor at its final address.
 func (w *GraphEditor) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

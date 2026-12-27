@@ -18,7 +18,7 @@ type Search struct {
 
 // Init binds the search at its final address.
 func (w *Search) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

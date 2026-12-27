@@ -36,7 +36,7 @@ type Fireball struct {
 
 // Init prepares the fireball at its final address.
 func (f *Fireball) Init() {
-	if f.Widget != nil {
+	if f.Widget() != nil {
 		return
 	}
 

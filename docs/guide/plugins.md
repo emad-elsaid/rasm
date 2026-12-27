@@ -81,7 +81,8 @@ example alongside an animated custom-rendered component.
 ## Initialize widget literals
 
 You can initialize `text.Text` and `column.Column` in place.
-Call `Init()` after the widget reaches its final address, then pass it by pointer.
+Pass the widget by pointer at its final address. Rasm calls `Init()` when
+mounting an unbound root or child. Call `Init()` yourself before adding children to a container.
 Don't copy an initialized widget or a struct that contains one.
 
 ```go
@@ -101,13 +102,25 @@ The promoted `Column.Init()` receives only the inner column, so it can't bind yo
 ```go
 type Sidebar struct {
     column.Column
+    Title text.Text
 }
 
 func (s *Sidebar) Init() {
     s.Column.InitFor(s)
 }
+
+func (*Sidebar) ChildCount() int { return 1 }
+
+func (s *Sidebar) Child(i int) rasm.Widget {
+    if i == 0 {
+        return &s.Title
+    }
+
+    return nil
+}
 ```
 
+`InitFor` binds `Sidebar` first. Rasm then initializes `Title` at its field address.
 If `Sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
 If you embed `rasm.Base` directly, call `rasm.InitBase(s, &s.ImageData)` in `Init()` instead.
 Only the first call binds the owner and attaches components.

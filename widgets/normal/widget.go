@@ -28,7 +28,7 @@ type Normal struct {
 
 // Init binds the normal at its final address.
 func (n *Normal) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

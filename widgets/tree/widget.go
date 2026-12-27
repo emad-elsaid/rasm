@@ -74,7 +74,7 @@ type treeData struct {
 
 // Init binds the tree at its final address.
 func (w *Tree) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -1030,7 +1030,7 @@ func ClearRowIcons(widget rasm.Widget) {
 		SetRowIcon(tree, nil)
 	}
 
-	for _, kid := range n.Kids {
+	for kid := range n.Children() {
 		ClearRowIcons(kid)
 	}
 }

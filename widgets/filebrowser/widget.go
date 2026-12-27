@@ -65,7 +65,7 @@ type Filebrowser struct {
 
 // Init binds the filebrowser at its final address.
 func (w *Filebrowser) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

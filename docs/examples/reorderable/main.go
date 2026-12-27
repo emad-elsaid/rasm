@@ -26,8 +26,8 @@ func main() {
 	update := func() {
 		x := 10.0
 
-		for _, child := range stack.Kids {
-			switch child.Widget {
+		for _, child := range stack.ChildBases() {
+			switch child.Widget() {
 			case scale:
 				x *= scale.Value
 			case offset:

@@ -41,7 +41,7 @@ func (w *TextField) Init() {
 
 // InitFor binds the outer editor before initializing its editing state.
 func (w *TextField) InitFor(owner rasm.Widget) {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -151,7 +151,7 @@ func BeginEdit(w rasm.Widget, value string, selectAll bool) *text.Editor {
 	}
 
 	edit := text.NewEditor(value, selectAll)
-	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+	if style, ok := n.Widget().(interface{ InputStyle() (string, rune) }); ok {
 		_, edit.Mask = style.InputStyle()
 	}
 

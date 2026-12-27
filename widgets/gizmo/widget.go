@@ -33,7 +33,7 @@ type handle struct {
 
 // Init binds the gizmo at its final address.
 func (g *Gizmo) Init() {
-	if g.Widget != nil {
+	if g.Widget() != nil {
 		return
 	}
 

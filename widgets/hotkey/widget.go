@@ -28,7 +28,7 @@ type Hotkey struct {
 
 // Init binds the hotkey at its final address.
 func (w *Hotkey) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

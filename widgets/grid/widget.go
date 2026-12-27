@@ -18,7 +18,7 @@ type Grid struct {
 
 // Init binds the grid at its final address.
 func (n *Grid) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -58,7 +58,7 @@ func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	k, rows := 0, 0
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if !c.Visible() {
 			continue
 		}
@@ -104,7 +104,7 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 	var rowh float32
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if !c.Visible() {
 			continue
 		}

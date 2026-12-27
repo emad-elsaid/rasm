@@ -24,7 +24,7 @@ type Ramp struct {
 
 // Init binds the ramp at its final address.
 func (n *Ramp) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

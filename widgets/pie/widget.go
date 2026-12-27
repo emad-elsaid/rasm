@@ -59,7 +59,7 @@ type Pie struct {
 
 // Init binds the pie at its final address.
 func (n *Pie) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

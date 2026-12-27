@@ -359,7 +359,7 @@ func TestTimeline_Init(t *testing.T) {
 		require.True(t, b.Visible())
 
 		w.SetEvents(nil)
-		require.Nil(t, b.Parent)
+		require.Nil(t, b.Parent())
 	})
 	t.Run("detached child no longer intercepts selection", func(t *testing.T) {
 		b := button.New("clip", button.Opt{})

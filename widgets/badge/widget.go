@@ -25,7 +25,7 @@ type Badge struct {
 
 // Init binds the badge at its final address.
 func (n *Badge) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

@@ -74,7 +74,7 @@ type marking interface {
 
 // Init binds the list at its final address.
 func (w *List) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

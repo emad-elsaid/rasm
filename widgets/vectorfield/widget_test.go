@@ -35,12 +35,12 @@ func TestVectorField_Init(t *testing.T) {
 			OnChange:   func(v []float64) { gotVec = v },
 		})
 		require.Equal(t, "vectorfield", vf.Type())
-		require.Len(t, vf.Kids, 2)
+		require.Equal(t, 2, vf.ChildCount())
 		require.Equal(t, "Location", rasm.As[*text.Text](vf.Child(0)).Text)
 
 		block := rasm.As[*column.Column](vf.Child(1))
 		require.True(t, block.Align)
-		require.Len(t, block.Kids, 3)
+		require.Equal(t, 3, block.ChildCount())
 
 		x, y, z := vf.fields[0], vf.fields[1], vf.fields[2]
 
@@ -80,7 +80,7 @@ func TestVectorField_Init(t *testing.T) {
 
 		s.Frame()
 
-		title := w.Kids[0]
+		title := w.ChildBase(0)
 		x, y := w.fields[0], w.fields[1]
 		w.SetTooltip(tooltip.Text("Position"))
 		require.Same(t, w.Tooltip, x.Tooltip)

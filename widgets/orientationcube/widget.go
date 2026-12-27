@@ -41,7 +41,7 @@ type OrientationCube struct {
 
 // Init binds the orientationcube at its final address.
 func (w *OrientationCube) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

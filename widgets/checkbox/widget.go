@@ -28,7 +28,7 @@ type Checkbox struct {
 
 // Init binds the checkbox at its final address.
 func (b *Checkbox) Init() {
-	if b.Widget != nil {
+	if b.Widget() != nil {
 		return
 	}
 
@@ -337,7 +337,7 @@ func (b *Boolean) TrackPress(x, y int) bool {
 	b.lastX, b.lastY = x, y
 
 	return Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
-		target, ok := n.Widget.(interface{ setBoolean(value float64) bool })
+		target, ok := n.Widget().(interface{ setBoolean(value float64) bool })
 
 		return ok && target.setBoolean(b.dragValue)
 	})

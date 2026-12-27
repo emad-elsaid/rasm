@@ -17,7 +17,7 @@ type PanelBody struct {
 
 // Init binds the panelbody at its final address.
 func (w *PanelBody) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -68,7 +68,7 @@ func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item)
 }
 
 func isSubpanel(n *rasm.Base) bool {
-	_, ok := n.Widget.(interface{ PanelBody() *PanelBody })
+	_, ok := n.Widget().(interface{ PanelBody() *PanelBody })
 
 	return ok
 }

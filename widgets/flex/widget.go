@@ -58,7 +58,7 @@ func (f *Flex) Init() {
 
 // InitFor binds the outer widget and its components before configuring its children.
 func (f *Flex) InitFor(owner rasm.Widget, parts ...rasm.Component) {
-	if f.Widget != nil {
+	if f.Widget() != nil {
 		return
 	}
 
@@ -85,7 +85,7 @@ func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height
 	f := o.flow
 
 	f.mask = rasm.CnrAll
-	f.collect(rd, children, o.Items, true)
+	f.collect(rd, children, o.Items)
 
 	return f.measure(f.axes(rd, rasm.Rect{}), false)
 }
@@ -96,7 +96,7 @@ func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Layout, children ...*rasm.Ba
 	f := o.flow
 
 	f.mask = rasm.CnrAll
-	f.collect(rd, children, o.Items, true)
+	f.collect(rd, children, o.Items)
 
 	a := f.axes(rd, bounds)
 	_, cross := f.breakLines(a, true)
@@ -138,7 +138,7 @@ type growthKey [2]*rasm.Base
 // AnimateGrow binds a numeric preset to a direct child's growth until detach.
 func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	c := rasm.BaseOf(w)
-	if c == nil || c.Parent != &f.Base || c.Detaching() {
+	if c == nil || c.Parent() != &f.Base || c.Detaching() {
 		return
 	}
 
@@ -149,7 +149,7 @@ func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	f.growing[c] = true
 
 	set := func(grow float32) {
-		if c.Parent != &f.Base {
+		if c.Parent() != &f.Base {
 			return
 		}
 
@@ -195,7 +195,7 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 // SetItem replaces a direct child's layout rules by value.
 func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent != f.owner {
+	if c == nil || f.owner == nil || c.Parent() != f.owner {
 		return
 	}
 
@@ -205,7 +205,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 // Item returns a copy of the child's layout rules.
 func (f *Layout) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent != f.owner {
+	if c == nil || f.owner == nil || c.Parent() != f.owner {
 		return Item{}
 	}
 
@@ -221,7 +221,7 @@ func (f *Layout) Detached(child *rasm.Base) {
 // Measure reports the preferred size, using the last assigned extent for line breaks.
 func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
 	a := f.axes(rd, f.owner.LayoutRect)
-	f.collect(rd, f.owner.Kids, nil, false)
+	f.collect(rd, nil, nil)
 
 	defer f.reset()
 
@@ -244,7 +244,7 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
-	f.collect(rd, f.owner.Kids, nil, false)
+	f.collect(rd, nil, nil)
 
 	defer f.reset()
 
@@ -370,9 +370,9 @@ type box struct {
 	intrinsicExtra                    float32
 }
 
-func nextVisible(children []*rasm.Base, explicit bool) *rasm.Base {
-	for _, c := range children {
-		if c != nil && (explicit || c.Visible()) {
+func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
+	for i := start; i < count; i++ {
+		if c := child(i); c != nil {
 			return c
 		}
 	}
@@ -380,15 +380,31 @@ func nextVisible(children []*rasm.Base, explicit bool) *rasm.Base {
 	return nil
 }
 
-func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, explicit bool) {
+func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	ordered := false
 
-	f.boxes = slices.Grow(f.boxes, len(kids))
+	count := len(kids)
+	child := func(i int) *rasm.Base { return kids[i] }
+
+	if f.owner != nil {
+		count = f.owner.ChildCount()
+		child = func(i int) *rasm.Base {
+			c := f.owner.ChildBase(i)
+			if c == nil || c.Parent() != f.owner || !c.Visible() {
+				return nil
+			}
+
+			return c
+		}
+	}
+
+	f.boxes = slices.Grow(f.boxes, count)
 
 	var prev *rasm.Base
 
-	for i, c := range kids {
-		if c == nil || !explicit && !c.Visible() {
+	for i := range count {
+		c := child(i)
+		if c == nil {
 			continue
 		}
 
@@ -398,7 +414,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, expli
 		}
 
 		if f.Resolve != nil {
-			item = f.Resolve(rd, prev, c, nextVisible(kids[i+1:], explicit), item)
+			item = f.Resolve(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
 		prev = c

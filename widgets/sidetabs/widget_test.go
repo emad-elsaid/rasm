@@ -133,7 +133,7 @@ func TestSidetabs_Hit(t *testing.T) {
 			s.Frame()
 
 			require.True(t, tooltip.Visible(s.Ctx))
-			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
+			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget())
 			require.Equal(t, page.Title, tooltip.Of(s.Ctx.Hover))
 
 			tip := tooltip.Rect(s.Ctx)
@@ -189,7 +189,7 @@ func TestSidetabs_Press(t *testing.T) {
 
 		y := n.Y + n.H - sideChevronH(n)
 		s.Press(n.X+8, y-1, 0)
-		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget)
+		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
 		s.Motion(n.X+8, y+1, 0)
 		n.Arrange(s.Ctx.RD)
 		s.Release(n.X+8, y+1, 0)

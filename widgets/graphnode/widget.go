@@ -37,7 +37,7 @@ type GraphNode struct {
 
 // Init binds the graphnode at its final address.
 func (n *GraphNode) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -107,7 +107,7 @@ func (n *GraphNode) Accept(child *rasm.Base) bool {
 
 // Body returns the optional controls between the sockets.
 func (n *GraphNode) Body() *rasm.Base {
-	for _, child := range n.Kids {
+	for _, child := range n.ChildBases() {
 		if n.Caption == nil || child != &n.Caption.Base {
 			return child
 		}
@@ -118,7 +118,7 @@ func (n *GraphNode) Body() *rasm.Base {
 
 // Arrange places the body after the output sockets and before the inputs.
 func (n *GraphNode) Arrange(rd *rasm.Renderer) {
-	editor := rasm.As[view](n.Parent)
+	editor := rasm.As[view](n.ParentWidget())
 	n.Caption.Fit(rd)
 
 	body := n.Body()
@@ -311,7 +311,7 @@ func (n *GraphNode) SocketX(input bool) float32 {
 
 // SocketPos is the screen position of a node's k-th socket.
 func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, ok bool) {
-	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
+	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
 		return 0, 0, false
 	}
 
@@ -326,7 +326,7 @@ func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, o
 
 // ScreenRect is where the editor draws a node's body, in screen pixels.
 func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
-	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
+	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
 		return 0, 0, 0, 0
 	}
 
@@ -555,7 +555,7 @@ func (n *GraphNode) SetSelected(on bool) {
 	n.Stale()
 
 	n.State.Selected = on
-	n.Parent.Invalidate()
+	n.Parent().Invalidate()
 }
 
 // Active reports whether the node is active.
@@ -572,7 +572,7 @@ func (n *GraphNode) SetActive(on bool) {
 	n.Stale()
 
 	n.State.Active = on
-	n.Parent.Invalidate()
+	n.Parent().Invalidate()
 }
 
 // LabelValue returns the control's label.
@@ -591,9 +591,9 @@ func (n *GraphNode) SetLabel(s string) {
 func (n *GraphNode) geometryChanged() {
 	n.Stale()
 
-	if n.Parent != nil {
-		n.Parent.Invalidate()
-		n.Parent.Relayout()
+	if n.Parent() != nil {
+		n.Parent().Invalidate()
+		n.Parent().Relayout()
 	}
 }
 

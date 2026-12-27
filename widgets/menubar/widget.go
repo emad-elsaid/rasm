@@ -20,7 +20,7 @@ type Menubar struct {
 
 // Init binds the menubar at its final address.
 func (n *Menubar) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -48,7 +48,7 @@ func (*Menubar) WidgetInfo() rasm.Metadata {
 }
 
 func firstTrailing(c *rasm.Base) bool {
-	for _, sibling := range c.Parent.Kids {
+	for _, sibling := range c.Parent().ChildBases() {
 		if sibling.Visible() && !rasm.Is[*menubutton.Menubutton](sibling) {
 			return sibling == c
 		}

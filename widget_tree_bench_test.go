@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -31,6 +32,51 @@ func benchTree() *rasm.Base {
 	}
 
 	return root
+}
+
+func BenchmarkBase_ChildBases(b *testing.B) {
+	fixed := &fixedSidebar{Spacing: flex.NoGap}
+	fixed.Init()
+
+	title, pair := &inlineButton{}, &overlappingButtons{}
+	title.Init()
+	pair.Init()
+
+	dynamic := rasm.Init(&column.Column{Spacing: flex.NoGap, Content: []rasm.Widget{title, pair}})
+
+	for _, root := range []*rasm.Base{&fixed.Base, &dynamic.Base} {
+		name := "fixed"
+		if root == &dynamic.Base {
+			name = "dynamic"
+		}
+
+		b.Run(name, func(b *testing.B) {
+			ctx := rasm.NewContext(root)
+			b.Cleanup(ctx.Free)
+			ctx.Configure(256, 192)
+			ctx.Layout()
+
+			b.Run("walk", func(b *testing.B) {
+				b.ReportAllocs()
+
+				for b.Loop() {
+					for i, child := range root.ChildBases() {
+						if child.Parent() != root || i > 1 {
+							b.Fatal("invalid child")
+						}
+					}
+				}
+			})
+			b.Run("layout", func(b *testing.B) {
+				b.ReportAllocs()
+
+				for b.Loop() {
+					root.Relayout()
+					ctx.Layout()
+				}
+			})
+		})
+	}
 }
 
 func BenchmarkLayout(b *testing.B) {

@@ -39,7 +39,7 @@ type row struct {
 
 // Init binds the markdown at its final address.
 func (w *Markdown) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -58,8 +58,8 @@ func (w *Markdown) SetSource(source string) {
 		return
 	}
 
-	for len(w.Kids) > 0 {
-		w.Kids[len(w.Kids)-1].Free()
+	for w.ChildCount() > 0 {
+		w.ChildBase(w.ChildCount() - 1).Free()
 	}
 
 	w.Source = source

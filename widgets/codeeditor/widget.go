@@ -34,7 +34,7 @@ type CodeEditor struct {
 
 // Init binds the codeeditor at its final address.
 func (w *CodeEditor) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

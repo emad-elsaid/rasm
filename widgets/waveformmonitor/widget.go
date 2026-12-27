@@ -25,7 +25,7 @@ type WaveformMonitor struct {
 
 // Init binds the monitor at its final address.
 func (w *WaveformMonitor) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

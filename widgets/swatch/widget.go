@@ -34,7 +34,7 @@ type Swatch struct {
 
 // Init binds the swatch at its final address.
 func (w *Swatch) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -234,7 +234,7 @@ func (w *Swatch) ownsPopup() bool {
 
 	for index := range ctx.Popups.Len() {
 		p := ctx.Popups.At(index)
-		if p.Parent == &w.Base {
+		if p.Parent() == &w.Base {
 			return true
 		}
 	}

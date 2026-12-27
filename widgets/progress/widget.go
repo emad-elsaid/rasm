@@ -25,7 +25,7 @@ type Progress struct {
 
 // Init binds the progress at its final address.
 func (w *Progress) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

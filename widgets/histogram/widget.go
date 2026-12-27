@@ -20,7 +20,7 @@ type Histogram struct {
 
 // Init binds the histogram at its final address.
 func (n *Histogram) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

@@ -776,7 +776,7 @@ func TestTree_Guides(t *testing.T) {
 
 func TestTree_ToggleColumns(t *testing.T) {
 	tr := rasm.Init(&Tree{})
-	require.Same(t, tr, tr.Widget)
+	require.Same(t, tr, tr.Widget())
 
 	tr.SetIcons([]icons.Icon{icons.Add(), icons.Add(), icons.Remove(), icons.Remove(), icons.Dot()})
 	require.Equal(t, 2, tr.toggleColumns())

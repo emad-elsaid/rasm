@@ -41,7 +41,7 @@ type SideTab struct {
 
 // Init binds the sidetabs at its final address.
 func (n *Sidetabs) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
@@ -178,7 +178,7 @@ func sideChevronH(n *Sidetabs) int {
 }
 
 func sideReveal(n *Sidetabs, i int) {
-	if n.H <= 0 || i < 0 || i >= len(n.Pages()) {
+	if n.H <= 0 || i < 0 || i >= n.PageCount() {
 		return
 	}
 
@@ -322,7 +322,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	n.positionButtons(off, total, false)
 	drawSideBackgrounds(rd, n, tx, tw, rad)
 
-	if n.Current >= 0 && n.Current < len(n.Pages()) {
+	if n.Current >= 0 && n.Current < n.PageCount() {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),

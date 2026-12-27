@@ -32,7 +32,7 @@ type VectorField struct {
 
 // Init binds the vectorfield at its final address.
 func (w *VectorField) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

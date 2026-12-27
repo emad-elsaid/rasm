@@ -35,7 +35,7 @@ type Table[T any] struct {
 
 // Init copies columns and borrows Data until SetData.
 func (w *Table[T]) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

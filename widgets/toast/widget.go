@@ -30,7 +30,7 @@ type Toast struct {
 
 // Init binds the toast at its final address.
 func (w *Toast) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

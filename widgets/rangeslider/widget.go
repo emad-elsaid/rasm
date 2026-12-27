@@ -33,7 +33,7 @@ type RangeSlider struct {
 
 // Init binds the rangeslider at its final address.
 func (w *RangeSlider) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

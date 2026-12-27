@@ -64,9 +64,9 @@ func TestSidebarCategories(t *testing.T) {
 	require.Equal(t, "Item", sidebarActive(s, cats))
 
 	active := sidebarActive(s, cats)
-	require.True(t, inSidebarActive(s.Kids[0], active))
-	require.False(t, inSidebarActive(s.Kids[1], active))
-	require.True(t, inSidebarActive(s.Kids[3], active)) // pinned shows under any tab
+	require.True(t, inSidebarActive(s.ChildBase(0), active))
+	require.False(t, inSidebarActive(s.ChildBase(1), active))
+	require.True(t, inSidebarActive(s.ChildBase(3), active)) // pinned shows under any tab
 }
 
 func TestSidebarTabsW(t *testing.T) {
@@ -216,7 +216,7 @@ func TestSidebar_Press(t *testing.T) {
 			},
 		})
 		require.Equal(t, "sidebar", sb.Type())
-		require.Len(t, sb.Kids, 3)
+		require.Equal(t, 3, sb.ChildCount())
 		require.Equal(t, 1, sb.Current)
 		require.Equal(t, "One", rasm.As[*panel.Panel](sb.Child(0)).Category)
 		require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)

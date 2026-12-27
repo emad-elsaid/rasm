@@ -27,7 +27,7 @@ type Scrollbar struct {
 
 // Init binds the scrollbar at its final address.
 func (w *Scrollbar) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

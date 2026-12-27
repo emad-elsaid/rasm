@@ -105,7 +105,7 @@ func TestMenubar_Init(t *testing.T) {
 			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Text: "Edit"})},
 		})
 		require.Equal(t, "menubar", bar.Type())
-		require.Len(t, bar.Kids, 3)
+		require.Equal(t, 3, bar.ChildCount())
 	})
 }
 

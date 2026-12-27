@@ -85,7 +85,7 @@ type dragField struct {
 
 // Init binds the number at its final address.
 func (w *Number) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

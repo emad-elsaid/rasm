@@ -24,7 +24,7 @@ type Radio struct {
 
 // Init binds the radio at its final address.
 func (b *Radio) Init() {
-	if b.Widget != nil {
+	if b.Widget() != nil {
 		return
 	}
 

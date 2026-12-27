@@ -39,7 +39,7 @@ type Dial struct {
 
 // Init binds the dial at its final address.
 func (w *Dial) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

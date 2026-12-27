@@ -30,7 +30,7 @@ type LogView struct {
 
 // Init binds the logview at its final address.
 func (w *LogView) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

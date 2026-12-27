@@ -21,7 +21,7 @@ type Image struct {
 
 // Init binds the image at its final address.
 func (n *Image) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

@@ -24,7 +24,7 @@ type Lamp struct {
 
 // Init prepares the lamp at its final address.
 func (l *Lamp) Init() {
-	if l.Widget != nil {
+	if l.Widget() != nil {
 		return
 	}
 

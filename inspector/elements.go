@@ -122,7 +122,7 @@ func nodeIcon(n *rasm.Base) icons.Icon {
 	switch {
 	case !n.Visible():
 		return icons.HideOn()
-	case len(n.Kids) > 0:
+	case n.ChildCount() > 0:
 		return icons.Group()
 	case n.Meta.A11yRole == a11y.RoleLabel:
 		return icons.Text()
@@ -139,11 +139,11 @@ type itemLayout interface {
 }
 
 func parentLayout(n *rasm.Base) itemLayout {
-	if n == nil || n.Parent == nil {
+	if n == nil || n.Parent() == nil {
 		return nil
 	}
 
-	p, _ := n.Parent.Widget.(itemLayout)
+	p, _ := n.ParentWidget().(itemLayout)
 
 	return p
 }
@@ -152,7 +152,7 @@ type guttersOwner interface{ ContainerGutters() *flex.Gutters }
 
 func guttersOf(n *rasm.Base) *flex.Gutters {
 	if n != nil {
-		if s, ok := n.Widget.(guttersOwner); ok {
+		if s, ok := n.Widget().(guttersOwner); ok {
 			return s.ContainerGutters()
 		}
 	}
@@ -162,12 +162,12 @@ func guttersOf(n *rasm.Base) *flex.Gutters {
 
 func nodeLabel(n *rasm.Base) string {
 	title := ""
-	if l, ok := n.Widget.(interface{ LabelValue() string }); ok {
+	if l, ok := n.Widget().(interface{ LabelValue() string }); ok {
 		title = l.LabelValue()
 	}
 
 	if title == "" && (n.Meta.A11yRole == a11y.RoleLabel || n.Meta.A11yRole == a11y.RoleButton) {
-		if c, ok := n.Widget.(interface{ DisplayText() string }); ok {
+		if c, ok := n.Widget().(interface{ DisplayText() string }); ok {
 			title = c.DisplayText()
 		}
 	}

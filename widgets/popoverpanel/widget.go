@@ -19,15 +19,26 @@ type PopoverPanel struct {
 
 // Init binds the popoverpanel at its final address.
 func (n *PopoverPanel) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 
 	rasm.InitBase(n)
 	n.place.Reset()
+}
 
-	n.Kids = []*rasm.Base{n.Body}
-	n.Body.Parent = &n.Base
+// BorrowedBody selects the body only for its intended anchor.
+func (n *PopoverPanel) BorrowedBody(anchor *rasm.Base) *rasm.Base {
+	if anchor != n.Owner {
+		return nil
+	}
+
+	return n.Body
+}
+
+// Accept reserves the panel's only child slot for its body.
+func (n *PopoverPanel) Accept(child *rasm.Base) bool {
+	return child == n.Body && n.ChildCount() == 0
 }
 
 // WidgetInfo identifies a popup dialog with a borrowed body.
@@ -49,8 +60,8 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 	var bw, bh float32
 
-	if len(n.Kids) > 0 {
-		bw, bh = rasm.Natural(n.Kids[0], rd)
+	if n.ChildCount() > 0 {
+		bw, bh = rasm.Natural(n.ChildBase(0), rd)
 	}
 
 	p := rd.LayoutPad()
@@ -62,16 +73,16 @@ func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 func (n *PopoverPanel) Arrange(rd *rasm.Renderer) {
 	p := rd.LayoutPad()
 
-	if len(n.Kids) > 0 {
+	if n.ChildCount() > 0 {
 		r := n.LayoutRect
-		rasm.Arrange(n.Kids[0], r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
+		rasm.Arrange(n.ChildBase(0), r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
 	}
 }
 
 // Hit targets the body first and falls back to the popup itself.
 func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
-	if len(n.Kids) > 0 {
-		if f := rasm.Hit(n.Kids[0], x, y); f != nil {
+	if n.ChildCount() > 0 {
+		if f := rasm.Hit(n.ChildBase(0), x, y); f != nil {
 			return f
 		}
 	}
@@ -82,11 +93,4 @@ func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
 // Draw paints a rounded menu background behind the body.
 func (n *PopoverPanel) Draw(rd *rasm.Renderer) {
 	menu.DrawBackground(rd, n, rasm.NodeRect(n))
-}
-
-// Destroy restores the borrowed body's original parent.
-func (n *PopoverPanel) Destroy() {
-	if n.Body != nil {
-		n.Body.Parent = n.Owner // the body belongs to its owner (already detached)
-	}
 }

@@ -23,7 +23,7 @@ type bounceState struct {
 }
 
 func (state *bounceState) Init() {
-	if state.Widget != nil {
+	if state.Widget() != nil {
 		return
 	}
 

@@ -160,7 +160,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 ) {
 	t.Helper()
 	require.Equal(t, "colorramp", editor.Type())
-	require.Len(t, editor.Kids, 3)
+	require.Equal(t, 3, editor.ChildCount())
 
 	band := editor.band
 	require.NotNil(t, band)
@@ -219,7 +219,7 @@ func TestColorRamp_Init(t *testing.T) {
 			rasm.Init(&ColorRamp{}),
 			rasm.Init(&curvemapping.CurveMapping{}),
 		} {
-			require.Same(t, widget, widget.BaseWidget().Widget)
+			require.Same(t, widget, widget.BaseWidget().Widget())
 		}
 	})
 

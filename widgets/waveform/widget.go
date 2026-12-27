@@ -31,7 +31,7 @@ type Waveform struct {
 
 // Init binds the waveform at its final address.
 func (w *Waveform) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

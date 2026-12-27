@@ -15,7 +15,7 @@ type Box struct {
 
 // Init binds the box at its final address.
 func (w *Box) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

@@ -38,7 +38,7 @@ type SelectionHandles struct {
 
 // Init binds the selectionhandles at its final address.
 func (w *SelectionHandles) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

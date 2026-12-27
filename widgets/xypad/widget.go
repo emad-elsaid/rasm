@@ -32,7 +32,7 @@ type XYPad struct {
 
 // Init binds the xypad at its final address.
 func (w *XYPad) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

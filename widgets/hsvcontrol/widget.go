@@ -28,7 +28,7 @@ type Picker interface {
 
 // Init binds the hsvcontrol at its final address.
 func (n *HSVControl) Init() {
-	if n.Widget != nil {
+	if n.Widget() != nil {
 		return
 	}
 

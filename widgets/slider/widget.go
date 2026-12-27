@@ -28,7 +28,7 @@ type Slider struct {
 
 // Init binds the slider at its final address.
 func (w *Slider) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

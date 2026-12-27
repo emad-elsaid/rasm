@@ -55,7 +55,7 @@ type Timeline struct {
 
 // Init binds the timeline at its final address.
 func (w *Timeline) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 
@@ -99,7 +99,8 @@ func (w *Timeline) SetEvents(events []Event) {
 		children[b] = true
 	}
 
-	for _, c := range slices.Backward(w.Kids) {
+	for i := w.ChildCount() - 1; i >= 0; i-- {
+		c := w.ChildBase(i)
 		if c != &w.caption.Base && !children[c] {
 			w.Remove(c)
 		}
@@ -181,7 +182,7 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 	}
 
 	for _, e := range w.events {
-		if e.Child == nil || rasm.BaseOf(e.Child).Parent != &w.Base {
+		if e.Child == nil || rasm.BaseOf(e.Child).Parent() != &w.Base {
 			continue
 		}
 
@@ -249,7 +250,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 		rd.Fill(float32(w.x(w.cursor)), float32(w.Y), 1, float32(w.H), rd.Theme.Text)
 	}
 
-	for _, c := range w.Kids {
+	for _, c := range w.ChildBases() {
 		if c != &w.caption.Base && c.Visible() {
 			rd.ClipPush(c.X, c.Y, c.W, c.H)
 			rasm.DrawTree(c, rd)
@@ -261,7 +262,8 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 // Hit keeps clipped children out of the fixed header.
 func (w *Timeline) Hit(x, y int) *rasm.Base {
 	if x >= w.X+w.headerWidth() {
-		for _, child := range slices.Backward(w.Kids) {
+		for i := w.ChildCount() - 1; i >= 0; i-- {
+			child := w.ChildBase(i)
 			if child == &w.caption.Base {
 				continue
 			}
@@ -419,7 +421,7 @@ func (w *Timeline) Cancel() {
 }
 
 func (w *Timeline) refresh() {
-	if len(w.Kids) > 1 {
+	if w.ChildCount() > 1 {
 		w.Relayout()
 	}
 
@@ -449,7 +451,7 @@ func (w *Timeline) layoutX(at float64) float32 {
 }
 
 func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
-	if e.Child != nil && rasm.BaseOf(e.Child).Parent != &w.Base {
+	if e.Child != nil && rasm.BaseOf(e.Child).Parent() != &w.Base {
 		return rasm.Rect{}
 	}
 

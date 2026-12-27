@@ -20,7 +20,7 @@ type Separator struct {
 
 // Init binds the separator at its final address.
 func (w *Separator) Init() {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

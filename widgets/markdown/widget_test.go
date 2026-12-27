@@ -33,9 +33,9 @@ func TestMarkdown_SetSource(t *testing.T) {
 			require.Equal(t, ref.Frame().Pixels(), s.Frame().Pixels())
 		}
 
-		require.Len(t, w.Kids, 6)
-		require.Equal(t, "ببب cafe\u0301", rasm.As[*richtext.Richtext](w.Kids[0]).DisplayText())
-		rasm.As[*codeview.Codeview](w.Kids[5]).Copy()
+		require.Equal(t, 6, w.ChildCount())
+		require.Equal(t, "ببب cafe\u0301", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+		rasm.As[*codeview.Codeview](w.Child(5)).Copy()
 		require.Equal(t, "var s = \"سلام\"\n", s.Clipboard())
 	})
 
@@ -49,8 +49,8 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 		w.SetSource(source)
 		s.Frame()
-		require.Len(t, w.Kids, 1)
-		require.Equal(t, source, rasm.As[*richtext.Richtext](w.Kids[0]).DisplayText())
+		require.Equal(t, 1, w.ChildCount())
+		require.Equal(t, source, rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
 	})
 
 	var target string
@@ -62,26 +62,26 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 	s.Frame()
 
-	link := w.Kids[0]
+	link := w.ChildBase(0)
 	s.Click(link.X+4, link.Y+link.H/2, 0)
 	require.Equal(t, "https://example.org", target)
 
 	w.SetSource("# Title\n\n3. *one* &amp; `&amp;`\n4. two\n\n```go\nvar a = 1\n```")
 	s.Frame()
-	require.Nil(t, link.Parent)
-	require.Len(t, w.Kids, 4)
-	require.Greater(t, w.Kids[0].H, w.Kids[1].H)
+	require.Nil(t, link.Parent())
+	require.Equal(t, 4, w.ChildCount())
+	require.Greater(t, w.ChildBase(0).H, w.ChildBase(1).H)
 
 	for i, want := range []string{"Title", "3. one & &amp;", "4. two"} {
-		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Kids[i]).DisplayText())
+		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Child(i)).DisplayText())
 	}
 
-	code := rasm.As[*codeview.Codeview](w.Kids[3])
+	code := rasm.As[*codeview.Codeview](w.Child(3))
 	code.Copy()
 	require.Equal(t, "var a = 1\n", s.Clipboard())
 	w.SetSource("")
 	s.Frame()
-	require.Empty(t, w.Kids)
+	require.Zero(t, w.ChildCount())
 }
 
 func TestMarkdown_Arrange(t *testing.T) {
@@ -102,12 +102,12 @@ func TestMarkdown_Arrange(t *testing.T) {
 		session.Frame()
 		require.Positive(t, list.ScrollPos())
 
-		row := list.Kids[0]
+		row := list.ChildBase(0)
 		wide := row.H
 
 		session.Resize(140, 180)
 		session.Frame()
-		require.Same(t, row, list.Kids[0])
+		require.Same(t, row, list.ChildBase(0))
 		require.Greater(t, row.H, wide)
 		require.Less(t, built, 50)
 	})
@@ -120,14 +120,14 @@ func TestMarkdown_Arrange(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	require.Len(t, w.Kids, 6)
+	require.Equal(t, 6, w.ChildCount())
 
-	before := w.Kids[3].H
+	before := w.ChildBase(3).H
 
 	s.Resize(200, 420)
 	s.Frame()
-	require.Greater(t, w.Kids[3].H, before)
-	require.Equal(t, w.Kids[2].H, w.Kids[3].H)
-	require.Equal(t, w.Kids[1].X, w.Kids[5].X)
-	require.GreaterOrEqual(t, w.Kids[4].Y, w.Kids[3].Y+w.Kids[3].H)
+	require.Greater(t, w.ChildBase(3).H, before)
+	require.Equal(t, w.ChildBase(2).H, w.ChildBase(3).H)
+	require.Equal(t, w.ChildBase(1).X, w.ChildBase(5).X)
+	require.GreaterOrEqual(t, w.ChildBase(4).Y, w.ChildBase(3).Y+w.ChildBase(3).H)
 }
