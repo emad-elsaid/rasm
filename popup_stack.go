@@ -110,7 +110,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 		}
 
 		p.Parent = nil
-		ctx.stopTreeMotions(p)
+		ctx.unmountTree(p, nil)
 		p.Free()
 	}
 

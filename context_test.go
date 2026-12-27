@@ -961,6 +961,34 @@ type wakeProbe struct{ Base }
 func (*wakeProbe) Frame() {}
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("same-context move redirected during Detached", func(t *testing.T) {
+		other := NewContext(newTestStack())
+		defer other.Free()
+
+		parent := &detachFixture{
+			detach: func(*Base) {},
+			detached: func(child *Base) {
+				require.True(t, other.Root.Add(child))
+			},
+		}
+		InitBase(parent)
+
+		child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
+		parent.Add(child)
+
+		ctx := NewContext(newTestStack(parent, sibling))
+		defer ctx.Free()
+
+		child.RequestFrame(time.Hour)
+		sibling.RequestFrame(2 * time.Hour)
+		require.False(t, ctx.Root.Add(child))
+		require.Equal(t, child.frame.wakeAt, other.nextFrameWake())
+
+		child.Free()
+		require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
+		require.Zero(t, other.nextFrameWake())
+	})
+
 	for _, tc := range []struct {
 		name   string
 		parent Widget

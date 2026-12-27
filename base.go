@@ -477,8 +477,8 @@ func nodeDetach(child *Base, next *Context) {
 		child.detachA11yLinks(child)
 	}
 
-	if ctx != nil && ctx != next {
-		ctx.stopTreeMotions(child)
+	if ctx != nil {
+		ctx.unmountTree(child, next)
 	}
 
 	if c, ok := p.Widget.(DetachObserver); ok {
@@ -819,7 +819,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		}
 
 		n.ctxRoot = nil
-		ctx.stopTreeMotions(n)
+		ctx.unmountTree(n, nil)
 	}
 
 	if n.detached != nil {

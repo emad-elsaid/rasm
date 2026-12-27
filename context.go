@@ -459,7 +459,7 @@ func (ctx *Context) SetHeader(w Widget) {
 		ctx.damageForget(old, false)
 
 		old.ctxRoot = nil
-		ctx.stopTreeMotions(old)
+		ctx.unmountTree(old, nil)
 	}
 
 	ctx.LayoutDirty = true
@@ -855,7 +855,7 @@ func (ctx *Context) HideTouchOverlay() {
 	ctx.forget(layer)
 
 	layer.Parent = nil
-	ctx.stopTreeMotions(layer)
+	ctx.unmountTree(layer, nil)
 	layer.Free()
 
 	ctx.FullDirty = true
@@ -1015,7 +1015,7 @@ func (ctx *Context) EndModal() {
 
 	if m != nil {
 		m.Parent = nil
-		ctx.stopTreeMotions(m)
+		ctx.unmountTree(m, nil)
 		m.Free()
 	}
 
@@ -1971,12 +1971,13 @@ func (ctx *Context) animStep() {
 	ctx.LayoutDirty = true
 }
 
-func (ctx *Context) stopTreeMotions(n *Base) {
+func (ctx *Context) unmountTree(n *Base, next *Context) {
+	// Detached can redirect even a planned move within this context.
 	if ctx.firstWake.IsWithin(n) {
 		ctx.refreshFrameWake()
 	}
 
-	if ctx.Playback != nil {
+	if ctx != next && ctx.Playback != nil {
 		ctx.cancelTreePlayback(n)
 	}
 }
@@ -2325,7 +2326,7 @@ func (ctx *Context) dropHover(popup bool) int {
 	ctx.forget(layer)
 
 	layer.Parent = nil
-	ctx.stopTreeMotions(layer)
+	ctx.unmountTree(layer, nil)
 
 	defer layer.Free()
 
