@@ -18,12 +18,13 @@ type key struct {
 
 type entry struct {
 	key
-	ib    *imbuf.ImBuf
-	used  uint64
-	bytes int64
-	prev  *entry
-	next  *entry
-	req   *Request
+	ib      *imbuf.ImBuf
+	used    uint64
+	bytes   int64
+	prev    *entry
+	next    *entry
+	req     *Request
+	cleared bool
 }
 
 type residentHeader struct {
@@ -197,8 +198,11 @@ func (c *Store) Poll() int {
 
 		c.touch(e)
 
-		if e.ib == nil {
+		if e.ib == nil || (e.cleared && !req.cleared) {
+			c.stats.Bytes -= e.bytes
+
 			e.ib = req.ib
+			e.cleared = req.cleared
 			e.bytes = int64(req.ib.Size)
 
 			c.stats.Bytes += e.bytes
@@ -213,8 +217,8 @@ func (c *Store) Poll() int {
 			header.info = req.info
 		} else if header.cleared || header.info.Width == 0 || header.info.Height == 0 {
 			header.info = imbuf.ImageInfo{
-				Format: e.ib.FType, Width: e.ib.SrcX, Height: e.ib.SrcY,
-				Frames: e.ib.Frames, Flags: e.ib.SrcFlags,
+				Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
+				Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
 			}
 		}
 

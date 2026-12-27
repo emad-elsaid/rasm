@@ -201,17 +201,33 @@ func imageNextDue(ctx *Context) time.Time {
 	return due
 }
 
-// imageNoteWaiter records that the context drew this source.
-func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
-	if ctx == nil || source == "" || rect.Empty() {
+type imageSubscription struct {
+	source string
+	epoch  imageEpoch
+}
+
+func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gpu.PixmapKey) {
+	if ctx == nil || sub.source == "" || rect.Empty() {
 		return
 	}
 
 	c := ctx.ImageCache()
 	c.mu.Lock()
+
+	if sub.epoch != c.epoch {
+		refresh := sub.epoch.lifetime == c.epoch.lifetime
+		c.mu.Unlock()
+
+		if refresh {
+			ctx.queueImageDamage(rect)
+		}
+
+		return
+	}
+
 	defer c.mu.Unlock()
 
-	s := c.pin(source)
+	s := c.pin(sub.source)
 	view := imageDamage{ctx, rect, key}
 
 	if !slices.Contains(s.waiters, view) {
@@ -239,7 +255,7 @@ func tickImages(ctx *Context) bool {
 type imageFile struct {
 	path string
 	fsys fs.FS
-	load func(*byte) (string, []byte)
+	load func(imageEpoch) (string, []byte)
 }
 
 func newImageFile(fsys fs.FS, path string) imageFile {
@@ -247,12 +263,12 @@ func newImageFile(fsys fs.FS, path string) imageFile {
 	if fsys != nil && path != "" {
 		var (
 			mu    sync.Mutex
-			epoch *byte
+			epoch imageEpoch
 			key   string
 			data  []byte
 		)
 
-		f.load = func(current *byte) (string, []byte) {
+		f.load = func(current imageEpoch) (string, []byte) {
 			mu.Lock()
 			defer mu.Unlock()
 
@@ -274,12 +290,32 @@ func newImageFile(fsys fs.FS, path string) imageFile {
 	return f
 }
 
-func (f imageFile) resolve(c *ImageCache) (string, []byte) {
+func (f imageFile) resolve(epoch imageEpoch) (string, []byte) {
 	if f.load != nil {
-		return f.load(c.currentEpoch())
+		return f.load(epoch)
 	}
 
 	return f.path, nil
+}
+
+func (f imageFile) info(c *ImageCache) (imbuf.ImageInfo, bool) {
+	epoch := c.currentEpoch()
+
+	for {
+		src, data := f.resolve(epoch)
+		info, ok := c.probeAt(src, data, epoch)
+		current := c.currentEpoch()
+
+		if epoch == current {
+			return info, ok
+		}
+
+		if current.lifetime != epoch.lifetime {
+			return imbuf.ImageInfo{}, false
+		}
+
+		epoch = current
+	}
 }
 
 const (
@@ -332,73 +368,74 @@ func (r *imageRef) drawFrame(
 	ctx *Context,
 	target imbuf.ImageFit,
 	animate bool,
-) (ib *imbuf.ImBuf, source string, cropped bool) {
+) (ib *imbuf.ImBuf, sub imageSubscription, cropped bool) {
 	var file imageFile
 
 	switch r.kind {
 	case imageRefOwned:
-		return r.owned, "", false
+		return r.owned, sub, false
 	case imageRefBorrowed:
-		return r.borrowed, "", false
+		return r.borrowed, sub, false
 	case imageRefTimed:
 		if r.timed == nil {
-			return nil, "", false
+			return nil, sub, false
 		}
 
 		if frame := r.timed.Frame; frame != nil {
-			return frame, "", false
+			return frame, sub, false
 		}
 
 		file = r.timed.fallback
 	case imageRefSource:
 		file = r.source
 	default:
-		return nil, "", false
+		return nil, sub, false
 	}
 
 	c := ctx.ImageCache()
-	source, data, frame := file.resolveFrame(ctx, c, r.kind == imageRefSource && animate)
+	sub, data, frame := file.resolveFrame(ctx, c, r.kind == imageRefSource && animate)
 
-	if frame != nil {
-		return frame, source, false
+	if frame != nil || sub.source == "" {
+		return frame, sub, false
 	}
 
-	ib, ok := c.loadWhole(source, data, target)
+	ib, ok := c.loadWhole(sub.source, data, target, sub.epoch)
 	if !ok {
-		return nil, source, false
+		return nil, sub, false
 	}
 
 	if ib == nil {
 		// Poll here because synchronous decoding does not wake the UI thread.
 		c.Poll()
 
-		ib = c.peekWhole(source, target)
+		ib = c.peekWhole(sub.source, target)
 	}
 
-	return ib, source, true
+	return ib, sub, true
 }
 
-func (f imageFile) resolveFrame(ctx *Context, c *ImageCache, animate bool) (string, []byte, *imbuf.ImBuf) {
-	if !animate || (ctx != nil && !ctx.AnimationsEnabled()) {
-		src, data := f.resolve(c)
-
-		return src, data, nil
-	}
+func (f imageFile) resolveFrame(ctx *Context, c *ImageCache, animate bool) (imageSubscription, []byte, *imbuf.ImBuf) {
+	epoch := c.currentEpoch()
 
 	for {
-		epoch := c.currentEpoch()
-		src := f.path
+		src, data := f.resolve(epoch)
 
-		var data []byte
+		var frame *imbuf.ImBuf
 
-		if f.load != nil {
-			src, data = f.load(epoch)
+		if animate && (ctx == nil || ctx.AnimationsEnabled()) {
+			frame = c.animFrameAt(ctx, src, data, epoch)
 		}
 
-		frame := c.animFrame(ctx, src, data)
-		if c.currentEpoch() == epoch {
-			return src, data, frame
+		current := c.currentEpoch()
+		if current == epoch {
+			return imageSubscription{src, epoch}, data, frame
 		}
+
+		if current.lifetime != epoch.lifetime {
+			return imageSubscription{}, nil, nil
+		}
+
+		epoch = current
 	}
 }
 
@@ -411,7 +448,7 @@ func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFi
 	}
 
 	cache := ctx.ImageCache()
-	info, ok := cache.probe(r.source.resolve(cache))
+	info, ok := r.source.info(cache)
 
 	if !ok || info.Flags&imbuf.ImageInfoVector == 0 {
 		return target

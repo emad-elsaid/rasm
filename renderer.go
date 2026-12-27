@@ -1078,7 +1078,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 
 	rd.prepareTimed(ctx, r.timed, bounds)
 
-	ib, imgSource, cropped := r.drawFrame(ctx, request, frame == 0)
+	ib, sub, cropped := r.drawFrame(ctx, request, frame == 0)
 	if ib == nil {
 		return
 	}
@@ -1103,7 +1103,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst), ib.Key)
+	sub.register(ctx, rd.imageBounds(dst), ib.Key)
 
 	pm := ib.Pixmap(max(0, min(target.Frame, ib.Frames)-1))
 	if pm == nil {

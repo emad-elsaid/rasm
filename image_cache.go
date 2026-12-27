@@ -17,12 +17,17 @@ import (
 
 const idleSourceLimit = 256
 
+type imageEpoch struct {
+	lifetime *byte
+	refresh  uint64
+}
+
 // ImageCache owns decoded images, animation playback and redraw subscriptions. Its zero value is ready to use.
 type ImageCache struct {
 	mu         sync.Mutex
 	store      imagecache.Store
 	decoders   imbuf.Decoders
-	epoch      *byte // Unique refresh token without retaining the cache in a widget.
+	epoch      imageEpoch
 	decode     func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
 	sources    map[string]*imageSource
 	idle       list.List
@@ -117,7 +122,7 @@ func (c *ImageCache) Get(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 
 // Scaled requests a whole-image fit and may return nil, true while pending.
 func (c *ImageCache) Scaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
-	return c.loadWhole(src, nil, want)
+	return c.loadWhole(src, nil, want, imageEpoch{})
 }
 
 // Prefetch requests a decode, preferring a reusable whole image.
@@ -131,7 +136,7 @@ func (c *ImageCache) Prefetch(src string, target imbuf.ImageFit) {
 func (c *ImageCache) Clear() {
 	c.mu.Lock()
 
-	c.epoch = new(byte)
+	c.epoch = imageEpoch{lifetime: c.epoch.lifetime, refresh: c.epoch.refresh + 1}
 	c.store.Clear()
 
 	var views []imageDamage
@@ -150,7 +155,7 @@ func (c *ImageCache) Exit() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	c.epoch = new(byte)
+	c.epoch = imageEpoch{lifetime: new(byte)}
 	c.store.Reset()
 
 	c.resetSources()
@@ -167,12 +172,12 @@ func (c *ImageCache) Tick() bool {
 	return c.tickVisible(nil)
 }
 
-func (c *ImageCache) currentEpoch() *byte {
+func (c *ImageCache) currentEpoch() imageEpoch {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.epoch == nil {
-		c.epoch = new(byte)
+	if c.epoch.lifetime == nil {
+		c.epoch.lifetime = new(byte)
 	}
 
 	return c.epoch
@@ -186,8 +191,14 @@ func (c *ImageCache) resetSources() {
 	c.idleBytes = 0
 }
 
-func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
+func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit, epoch imageEpoch) (*imbuf.ImBuf, bool) {
 	c.mu.Lock()
+
+	if epoch.lifetime != nil && epoch.lifetime != c.epoch.lifetime {
+		c.mu.Unlock()
+
+		return nil, false
+	}
 
 	info := c.headerLocked(src)
 	whole, ok := c.store.Whole(src, info, want)
@@ -342,11 +353,21 @@ func (c *ImageCache) headerLocked(src string) imbuf.ImageInfo {
 }
 
 func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
+	return c.probeAt(src, data, c.currentEpoch())
+}
+
+func (c *ImageCache) probeAt(src string, data []byte, epoch imageEpoch) (imbuf.ImageInfo, bool) {
 	if src == "" {
 		return imbuf.ImageInfo{}, false
 	}
 
 	c.mu.Lock()
+
+	if epoch != c.epoch {
+		c.mu.Unlock()
+
+		return imbuf.ImageInfo{}, false
+	}
 
 	if info := c.headerLocked(src); info.Width > 0 {
 		c.mu.Unlock()
@@ -354,7 +375,6 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 		return info, true
 	}
 
-	epoch := c.epoch
 	c.mu.Unlock()
 
 	var (
@@ -372,7 +392,7 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 	defer c.mu.Unlock()
 
 	if !ok || epoch != c.epoch {
-		return i, ok
+		return imbuf.ImageInfo{}, false
 	}
 
 	s := c.pin(src)
@@ -412,12 +432,14 @@ func (c *ImageCache) openAnim(src string, data []byte, w, h int) (*imbuf.Anim, b
 	return a, a != nil
 }
 
-func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImBuf {
-	if src == "" {
+func (c *ImageCache) animFrameAt(ctx *Context, src string, data []byte, epoch imageEpoch) *imbuf.ImBuf {
+	c.mu.Lock()
+
+	if src == "" || epoch != c.epoch {
+		c.mu.Unlock()
+
 		return nil
 	}
-
-	c.mu.Lock()
 
 	s := c.pin(src)
 	for !s.animChecked && s.animLoading != nil {
