@@ -103,6 +103,27 @@ func TestNew(t *testing.T) {
 		require.Zero(t, popup.ChildCount())
 	})
 
+	t.Run("an open panel cannot become an ordinary child", func(t *testing.T) {
+		other := column.New(column.Opt{})
+		root.Add(other)
+
+		defer other.Free()
+
+		popup := New(&owner.Base, &body.Base)
+		stack.Open(popup, owner, nil)
+
+		owner.Remove(popup)
+		require.Same(t, &owner.Base, stack.Owner(0))
+
+		require.False(t, other.Add(popup))
+		require.Same(t, &owner.Base, stack.Owner(0))
+		require.Zero(t, other.ChildCount())
+
+		stack.CloseAll()
+		require.Same(t, body, owner.Child(0))
+		require.Same(t, owner, body.ParentWidget())
+	})
+
 	t.Run("removing owner dismisses nested popups and preserves layout rules", func(t *testing.T) {
 		popup := New(&owner.Base, &body.Base)
 		stack.Open(popup, owner, nil)

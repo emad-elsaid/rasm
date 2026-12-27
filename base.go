@@ -301,6 +301,10 @@ func (n *Base) AddAt(w Widget, index int) bool {
 		return n.Move(child, index)
 	}
 
+	if child.anchored() {
+		return false
+	}
+
 	if c, ok := n.widget.(ChildAcceptor); ok && !c.Accept(child) {
 		return false
 	}
@@ -340,7 +344,7 @@ func (n *Base) Remove(w Widget) {
 	}
 
 	child := BaseOf(w)
-	if child == nil || !n.ownsChild(child) {
+	if child == nil || !n.ownsChild(child) || child.anchored() {
 		return
 	}
 
@@ -803,6 +807,10 @@ func (n *Base) Reflow() {
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.reflow = true
 	}
+}
+
+func (n *Base) anchored() bool {
+	return n.parent != nil && n.parent.ChildIndex(n) < 0
 }
 
 func (n *Base) ownsChild(child *Base) bool {
