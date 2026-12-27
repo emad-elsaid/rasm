@@ -3,6 +3,7 @@
 package menu
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -14,5 +15,22 @@ func BenchmarkWidget(b *testing.B) {
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New(actions, Opt{})
+	})
+
+	b.Run("Filter", func(b *testing.B) {
+		items := make([]rasm.MenuItem, 256)
+		for i := range items {
+			items[i] = rasm.MenuItem{Text: "Cube " + strconv.Itoa(i), Enabled: 1}
+		}
+
+		m := New([]rasm.MenuItem{{Text: "Add", Enabled: 1, Sub: items}}, Opt{})
+		for b.Loop() {
+			m.index = nil
+
+			for _, q := range []string{"c", "cu", "cub", "cube"} {
+				m.query = q
+				menuFilter(m)
+			}
+		}
 	})
 }
