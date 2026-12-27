@@ -65,7 +65,7 @@ func (h *virtualTimerHost) UIClock() time.Time {
 func TestContext_SetHost(t *testing.T) {
 	t.Run("superseded and queued wakes", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -94,7 +94,7 @@ func TestContext_SetHost(t *testing.T) {
 
 	t.Run("headless and virtual clocks", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -188,7 +188,7 @@ func TestBase_Stale(t *testing.T) {
 	}
 
 	node.Invalidate()
-	invalidateReach(node.Widget)
+	invalidateReach(node.widget)
 }
 
 func TestNewContext(t *testing.T) {
@@ -215,7 +215,7 @@ func TestContextInput_Forget(t *testing.T) {
 	field := newPropFixture()
 	node := field.BaseWidget()
 
-	node.Parent = parent
+	node.parent = parent
 	field.Edit = &text.Editor{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
@@ -235,7 +235,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	var ctx Context
 
 	parent := &Base{}
-	removed := &Base{Parent: parent}
+	removed := &Base{parent: parent}
 	kept := &Base{}
 
 	ctx.transitions = []*Base{removed, kept}

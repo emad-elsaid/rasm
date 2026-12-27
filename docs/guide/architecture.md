@@ -162,14 +162,55 @@ Mount a detached widget as a root or header. `NewContext` leaves the root
 empty if the widget is already mounted. `SetHeader` ignores mounted widgets
 and clears capture, focus and popups from the previous header when replacing
 it. `Add` and `AddAt` return false for live roots and headers. Ordinary
-children can move between containers. Use these operations rather than writing
-`Parent` or `Kids` directly.
+children can move between containers. Use `Move` to reorder children and `Remove`
+to detach one. For layout, `Parent()`, `ChildBase(i)` and `ChildBases()` expose
+nodes without copying the child list.
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods.
 In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
 pass their addresses after `w` to bind them to the widget for layout and redraw.
+
+### Choose how a widget owns its children
+
+For fixed children, implement `ChildCount() int` and `Child(i int) rasm.Widget`
+on the outer widget. Return the address of each field in drawing order,
+starting at index 0. Return `nil` for every other index. Leaves inherit
+`Base` methods that return 0 and `nil`.
+
+Call `rasm.InitBase(w)` once the widget has its final address. Rasm walks
+those fields, initializes each child once, and links it to its parent.
+Keep the widget and its fields at those addresses. Use `SetVisible` to
+hide a field. Its position and parent stay the same.
+
+For a collection that changes at runtime, keep a private `rows rasm.ChildList`
+field and bind it with `rasm.InitBase(w, &w.rows)`. The default child
+methods read that list. Call `w.rows.Add` or `w.rows.AddAt` to mount an
+initialized widget. `w.rows.Move` preserves focus and active edits.
+Call `w.rows.Remove` before moving a row to another owner or freeing it.
+
+To mix fixed fields and dynamic children, include both in the outer widget's
+child methods. For example, put a permanent heading before the rows:
+
+```go
+func (w *Results) ChildCount() int {
+    return 1 + w.rows.ChildCount()
+}
+
+func (w *Results) Child(i int) rasm.Widget {
+    if i == 0 {
+        return &w.heading
+    }
+
+    return w.rows.Child(i - 1)
+}
+```
+
+Keep both methods read-only. The first row has index 0 in `w.rows` and
+index 1 in `Results`. Only the list can add, remove, or reorder rows.
+
+### Change control values
 
 Controls such as buttons use a `text.Text` child for the caption.
 Call `DisplayText()` on the control to read its caption and `SetText` to change it.
@@ -282,8 +323,8 @@ Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Ba
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
 For [widget literals](/guide/plugins#initialize-widget-literals), implement `Init()` on the concrete pointer.
 The promoted `Base.Init()` panics if no constructor has bound the owner.
-The tree holds pointers to that embedded state. Each base stores its owner:
-its `Widget` field points back to the concrete instance for behavior dispatch.
+The tree holds pointers to that embedded state. Call `Widget()` on a base to
+get the concrete instance that handles the widget's behavior.
 `WidgetInfo()` supplies optional metadata defaults.
 
 ### Capabilities

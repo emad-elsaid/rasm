@@ -29,7 +29,7 @@ func (w *Column) Init() {
 
 // InitFor binds the vertical layout and any components to the widget embedding this column.
 func (w *Column) InitFor(owner rasm.Widget, parts ...rasm.Component) {
-	if w.Widget != nil {
+	if w.Widget() != nil {
 		return
 	}
 

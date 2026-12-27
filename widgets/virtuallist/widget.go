@@ -5,7 +5,6 @@ package virtuallist
 
 import (
 	"math"
-	"slices"
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
@@ -181,7 +180,7 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 		row := v.mounted[i]
 		slot := i - v.first
 
-		if slot >= len(v.Kids) || v.Kids[slot] != row {
+		if slot >= v.ChildCount() || v.ChildBase(slot) != row {
 			v.AddAt(row, slot)
 		}
 
@@ -287,7 +286,7 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
-	} else if row.Parent == nil {
+	} else if row.Parent() == nil {
 		return h
 	}
 
@@ -306,7 +305,8 @@ func (v *VirtualList) trim(first, last int) {
 		}
 	}
 
-	for i, row := range slices.Backward(v.Kids) {
+	for i := v.ChildCount() - 1; i >= 0; i-- {
+		row := v.ChildBase(i)
 		if v.mounted[v.start+i] != row {
 			row.Free()
 		}

@@ -99,7 +99,7 @@ func TestNew(t *testing.T) {
 	_, drawErr := ctx.Render(dst, 400, 160, true)
 	require.NoError(t, drawErr)
 	t.Run("shared rows retain table identity", func(t *testing.T) {
-		require.Same(t, w, w.Widget)
+		require.Same(t, w, w.Widget())
 		w.SetIcons([]icons.Icon{icons.Dot()})
 		require.Equal(t, icons.Dot(), w.ItemIconAt(0))
 		ctx.Clipboard.Set("retained")

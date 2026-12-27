@@ -4,7 +4,7 @@
 move it. The controls keep their state and handle their own input. Cancel the
 drag or release outside the rows to keep the original order.
 
-`Move(from, to)` and grip drops use zero-based indices in `Kids`, including
+`Move(from, to)` and grip drops use zero-based child indices, including
 hidden children. `OnMove` runs once after the order changes.
 
 ::: example reorderable

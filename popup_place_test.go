@@ -90,7 +90,7 @@ func TestPopupPlace(t *testing.T) {
 		require.Equal(t, 0, p.Y)
 
 		p, _, _ = placedPopup(base)
-		p.Parent.X, p.Parent.Y, p.Parent.H = 5, 3, 10
+		p.Parent().X, p.Parent().Y, p.Parent().H = 5, 3, 10
 		rasm.PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
 		require.Equal(t, 13, p.Y)
 	})

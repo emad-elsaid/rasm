@@ -55,8 +55,8 @@ func (w *Markdown) SetSource(source string) {
 		return
 	}
 
-	for len(w.Kids) > 0 {
-		w.Kids[len(w.Kids)-1].Free()
+	for w.ChildCount() > 0 {
+		w.ChildBase(w.ChildCount() - 1).Free()
 	}
 
 	w.source = source

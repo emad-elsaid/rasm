@@ -183,7 +183,7 @@ func menuChildRow(n *Menu) int {
 	}
 
 	k := ctx.Popups.Index(n)
-	if k >= 0 && k+1 < ctx.Popups.Len() && ctx.Popups.At(k+1).Parent == &n.Base {
+	if k >= 0 && k+1 < ctx.Popups.Len() && ctx.Popups.Owner(k+1) == &n.Base {
 		if m := rasm.As[*Menu](ctx.Popups.At(k + 1)); m != nil {
 			return m.fromRow
 		}
@@ -218,7 +218,7 @@ func menuOpenSub(n *Menu, row int) {
 
 func menuRoot(n *Menu) *Menu {
 	for {
-		parent := rasm.As[*Menu](n.Parent)
+		parent := rasm.As[*Menu](n.ParentWidget())
 		if parent == nil {
 			return n
 		}
@@ -249,7 +249,7 @@ func menuPick(n *Menu, row int) {
 	data, _ := ItemPayload(items[row])
 	ref := items[row].Ref
 	root := menuRoot(n)
-	owner := root.Parent
+	owner := root.Parent()
 
 	if root.query != "" {
 		root.history.Add(items[row].Text)
@@ -267,7 +267,7 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(interface{ PopupPick(value any) }); ok {
+		if picker, ok := owner.Widget().(interface{ PopupPick(value any) }); ok {
 			picker.PopupPick(data)
 		}
 	}
@@ -472,8 +472,8 @@ func (n *Menu) Key(e *input.Event) int {
 		return 1
 	}
 
-	if input.KeysymIs(e.Keysym, "Left") && n.Parent != nil && rasm.Is[*Menu](n.Parent) {
-		n.Ctx().Popups.CloseAfter(n.Parent)
+	if input.KeysymIs(e.Keysym, "Left") && n.Parent() != nil && rasm.Is[*Menu](n.ParentWidget()) {
+		n.Ctx().Popups.CloseAfter(n.Parent())
 
 		return 1
 	}
@@ -976,7 +976,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 
 		var title string
 
-		if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
+		if c, ok := n.Widget().(interface{ LabelValue() string }); ok {
 			title = c.LabelValue()
 		}
 
@@ -987,7 +987,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 }
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
-	if provider, ok := n.Widget.(interface{ ContextItems() []rasm.MenuItem }); ok {
+	if provider, ok := n.Widget().(interface{ ContextItems() []rasm.MenuItem }); ok {
 		if items := provider.ContextItems(); len(items) != 0 {
 			return items
 		}
@@ -1193,7 +1193,7 @@ func ownedPopup(n *rasm.Base) int {
 // Configure initializes the labels, selection and change callback.
 func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
 	owner := n.OwnerBase()
-	o.Apply(owner.Widget)
+	o.Apply(owner.Widget())
 
 	if label != "" {
 		n.SetLabel(label)
@@ -1216,7 +1216,7 @@ func (n *Choice) Configure(label string, items []string, value string, o ChoiceO
 	if o.OnChange != nil {
 		cb := o.OnChange
 
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
+		rasm.On(owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
 	}
 }
 
@@ -1666,7 +1666,7 @@ func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
 			}
 		case n.place.AtY != rasm.PlaceNone && r.Min.Y < n.place.AtY:
 			r.Min.Y += dy
-		case n.place.AtY == rasm.PlaceNone && n.Parent != nil && r.Max.Y <= n.Parent.Y:
+		case n.place.AtY == rasm.PlaceNone && n.Parent() != nil && r.Max.Y <= n.Parent().Y:
 			r.Min.Y += dy
 		default:
 			r.Max.Y -= dy

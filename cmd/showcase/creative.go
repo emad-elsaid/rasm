@@ -22,8 +22,8 @@ func modifierStack() rasm.Widget {
 	update := func() {
 		v := 10.0
 
-		for _, child := range stack.Kids {
-			if child.Widget == scale {
+		for child := range stack.Children() {
+			if child == scale {
 				v *= scale.Value
 			} else {
 				v += offset.Value

@@ -295,7 +295,7 @@ func (w *PropertyInspector) Cancel() {
 
 func (w *PropertyInspector) rowAt(e *input.Event) int {
 	for i, r := range w.rows {
-		if r.name.Parent.Contains(e.X, e.Y) {
+		if r.name.Parent().Contains(e.X, e.Y) {
 			return i
 		}
 	}

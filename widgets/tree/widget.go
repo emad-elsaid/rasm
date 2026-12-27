@@ -979,7 +979,7 @@ func ClearRowIcons(widget rasm.Widget) {
 		SetRowIcon(tree, nil)
 	}
 
-	for _, kid := range n.Kids {
+	for kid := range n.Children() {
 		ClearRowIcons(kid)
 	}
 }

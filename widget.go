@@ -29,6 +29,8 @@ type Widget interface {
 	Init()
 	BaseWidget() *Base
 	embeddedBase() *Base
+	ChildCount() int
+	Child(i int) Widget
 }
 
 // WidgetInfoProvider supplies defaults when a widget first enters the tree.

@@ -26,7 +26,7 @@ type Opt struct {
 // Configure applies the initial value and options to an initialized field or slider.
 func (o Opt) Configure(n *Field, label string, value float64) {
 	owner := n.OwnerBase()
-	o.Apply(owner.Widget)
+	o.Apply(owner.Widget())
 
 	n.units = maps.Clone(o.Units)
 	n.onScrubStart = o.OnScrubStart
@@ -80,6 +80,6 @@ func (o Opt) Configure(n *Field, label string, value float64) {
 	if o.OnChange != nil {
 		cb := o.OnChange
 
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value) }})
+		rasm.On(owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value) }})
 	}
 }
