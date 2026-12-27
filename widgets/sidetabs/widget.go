@@ -94,6 +94,8 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 // Detached releases a removed strip button and its layout slot.
 func (n *Sidetabs) Detached(child *rasm.Base) {
+	n.Strip.Detached(child)
+
 	if i := slices.Index(n.buttons, child); i >= 0 {
 		n.buttons = slices.Delete(n.buttons, i, i+1)
 		n.buttonItems = slices.Delete(n.buttonItems, i, i+1)

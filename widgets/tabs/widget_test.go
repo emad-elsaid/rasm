@@ -188,7 +188,50 @@ func TestTabs_Arrange(t *testing.T) {
 	})
 }
 
+type grabPage struct {
+	rasm.Base
+	onForget func()
+}
+
+func (*grabPage) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Flags: rasm.ClsInteractive}
+}
+
+func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
+	if subtree == &p.Base {
+		p.onForget()
+	}
+}
+
 func TestStrip_ArrangePage(t *testing.T) {
+	for want, name := range []string{"grab redirects selection", "grab redirects outer selection"} {
+		t.Run(name, func(t *testing.T) {
+			page := &grabPage{}
+			inner := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
+			root := inner
+
+			if want == 1 {
+				root = New([]Tab{{Page: inner}, {}}, Opt{})
+			}
+
+			page.onForget = func() { root.Select(want) }
+
+			s := coretest.New(root, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Press(page.X+5, page.Y+5, 0)
+			require.Same(t, &page.Base, s.Ctx.Grab)
+			inner.Select(1)
+			s.Ctx.Layout()
+			require.Nil(t, s.Ctx.Grab)
+			require.Equal(t, want, root.Current)
+			require.True(t, root.CurrentPage().Visible())
+			require.False(t, root.Pages()[1-root.Current].Visible())
+		})
+	}
+
 	for _, tc := range []struct {
 		name     string
 		switchTo func(*Strip, int)

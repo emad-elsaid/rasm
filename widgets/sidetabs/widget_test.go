@@ -98,7 +98,50 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
 }
 
+type cleanupPopup struct {
+	rasm.Base
+	close func()
+}
+
+func (p *cleanupPopup) Destroy() {
+	p.close()
+}
+
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("popup cleanup excludes departing button", func(t *testing.T) {
+		n := New(make([]SideTab, 2), Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		popup := &cleanupPopup{close: func() { n.Select(len(n.Pages()) - 1) }}
+		s.Ctx.Popups.Open(rasm.InitBase(popup), n.buttons[0], nil)
+		n.Remove(n.buttons[0])
+		s.Ctx.Layout()
+		require.Equal(t, 1, n.Current)
+		require.True(t, n.CurrentPage().Visible())
+	})
+
+	t.Run("popup cleanup reorders pages", func(t *testing.T) {
+		n := New(make([]SideTab, 3), Opt{Current: 2})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.Pages()[0], n.Pages()[1]
+		popup := &cleanupPopup{close: func() { n.Move(a, 1) }}
+		s.Ctx.Popups.Open(rasm.InitBase(popup), n.CurrentPage(), nil)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Same(t, a, n.Pages()[1])
+		require.True(t, n.CurrentPage().Visible())
+		require.NotEqual(t, a.Visible(), b.Visible())
+	})
+
 	t.Run("moving controls never creates pages", func(t *testing.T) {
 		n := New(make([]SideTab, 3), Opt{})
 		pages := slices.Clone(n.Pages())

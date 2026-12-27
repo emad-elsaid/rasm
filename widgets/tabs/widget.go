@@ -415,11 +415,17 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 
 // ArrangePage suppresses inactive pages and commits edits on the departing page.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	pages := n.Pages()
+	pages := slices.Clone(n.Pages())
 	current := n.Current
 	ctx := n.owner.Ctx()
 
 	for i, c := range pages {
+		if c.Parent != n.owner || n.Current != current {
+			n.owner.Reflow()
+
+			return
+		}
+
 		if i != current && ctx != nil && ctx.Focus.IsWithin(c) {
 			n.owner.Reflow()
 			c.SetLayoutHidden(true)
@@ -430,8 +436,18 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 		c.SetLayoutHidden(i != current)
 	}
 
+	if n.Current != current || !slices.Equal(pages, n.Pages()) {
+		n.owner.Reflow()
+
+		return
+	}
+
 	if current >= 0 && current < len(pages) {
 		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+
+		if n.Current != current || !slices.Equal(pages, n.Pages()) {
+			n.owner.Reflow()
+		}
 	}
 }
 
@@ -475,8 +491,8 @@ func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
 }
 
-// Detach releases a removed strip control.
-func (n *Strip) Detach(child *rasm.Base) {
+// Detached releases a strip control after it leaves the child list.
+func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
 }
 
