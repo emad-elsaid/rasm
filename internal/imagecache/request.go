@@ -13,6 +13,7 @@ type Request struct {
 	entry    *entry
 	target   imbuf.ImageFit
 	ib       *imbuf.ImBuf
+	info     imbuf.ImageInfo
 	duration time.Duration
 }
 
@@ -24,12 +25,12 @@ func (req *Request) Decode(
 
 	switch {
 	case data != nil:
-		req.ib, req.target = decodeBytes(set, data, req.target)
+		req.ib, req.target, req.info = decodeBytes(set, data, req.target)
 	case decode != nil:
 		req.ib, req.target = decode(req.entry.source, req.target)
 	default:
 		if encoded, err := imbuf.ReadFileLimit(nil, req.entry.source, 0); err == nil {
-			req.ib, req.target = decodeBytes(set, encoded, req.target)
+			req.ib, req.target, req.info = decodeBytes(set, encoded, req.target)
 		}
 	}
 

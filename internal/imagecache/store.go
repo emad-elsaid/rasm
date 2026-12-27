@@ -60,14 +60,16 @@ func (c *Store) Stats() Stats {
 	return st
 }
 
-// Info returns the header shared by a source's resident fits, or zero on a miss.
+// Info returns the header shared by pending and resident fits, or zero on a miss.
 func (c *Store) Info(src string) imbuf.ImageInfo {
 	return c.headers[src].info
 }
 
-// Peek returns a published result without starting another decode.
+// Peek refreshes a published result without starting another decode.
 func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
-	if e := c.entries[keyOf(src, target)]; e != nil {
+	if e := c.entries[keyOf(src, target)]; e != nil && e.ib != nil {
+		c.touch(e)
+
 		return e.ib
 	}
 
@@ -75,7 +77,7 @@ func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 }
 
 // Lookup returns an existing image or grants one caller a request to decode unlocked.
-func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Request) {
+func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) (*imbuf.ImBuf, *Request) {
 	if src == "" {
 		return nil, nil
 	}
@@ -87,7 +89,6 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 
 	cacheKey := keyOf(src, target)
 	if e, ok := c.entries[cacheKey]; ok {
-		e.used = c.gen
 		c.touch(e)
 
 		return e.ib, nil
@@ -97,6 +98,12 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 
 	c.entries[cacheKey] = e
 	c.front(e)
+
+	header := c.headers[src]
+	header.refs++
+
+	header.info = info
+	c.headers[src] = header
 
 	req := &Request{entry: e, target: target}
 
@@ -142,16 +149,13 @@ func (c *Store) Poll() int {
 
 			c.stats.Bytes += e.bytes
 
-			e.used = c.gen
+			c.touch(e)
+
 			c.stats.Decoded++
 
 			header := c.headers[e.source]
-			header.refs++
 
-			header.info = imbuf.ImageInfo{
-				Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
-				Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
-			}
+			header.info = req.info
 			c.headers[e.source] = header
 		} else {
 			c.stats.Failed++
@@ -248,6 +252,7 @@ func (c *Store) front(e *entry) {
 }
 
 func (c *Store) touch(e *entry) {
+	e.used = c.gen
 	if e != c.lruHead {
 		c.unlink(e)
 		c.front(e)
@@ -258,15 +263,13 @@ func (c *Store) free(e *entry) {
 	delete(c.entries, e.key)
 	c.unlink(e)
 
-	if e.ib != nil {
-		header := c.headers[e.source]
-		header.refs--
+	header := c.headers[e.source]
+	header.refs--
 
-		if header.refs == 0 {
-			delete(c.headers, e.source)
-		} else {
-			c.headers[e.source] = header
-		}
+	if header.refs == 0 {
+		delete(c.headers, e.source)
+	} else {
+		c.headers[e.source] = header
 	}
 
 	c.stats.Bytes -= e.bytes

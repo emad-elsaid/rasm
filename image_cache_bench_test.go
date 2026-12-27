@@ -16,9 +16,15 @@ func BenchmarkImageCache_Tick(b *testing.B) {
 			ctx := &Context{images: cache}
 			imageNoteWaiter(ctx, "visible", Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
+			retired := &Context{images: cache}
+
 			for i := range paths {
-				cache.Info("missing/" + strconv.Itoa(i))
+				path := "missing/" + strconv.Itoa(i)
+				cache.Info(path)
+				imageNoteWaiter(retired, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 			}
+
+			retired.SetImageCache(nil)
 
 			b.Run("Tick", func(b *testing.B) {
 				for b.Loop() {

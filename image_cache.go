@@ -24,7 +24,7 @@ type ImageCache struct {
 	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
 	sources   map[string]*imageSource
 	idle      list.List
-	active    map[*imageSource]struct{}
+	active    []*imageSource
 	timed     map[*TimedImage][]imageDamage
 	notify    func(any)
 	notifyArg any
@@ -99,7 +99,7 @@ func (c *ImageCache) Whole(src string, want imbuf.ImageFit) (imbuf.ImageFit, boo
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.wholeLocked(src, want)
+	return wholeFit(src, c.headerLocked(src), want)
 }
 
 // Get starts a synchronous decode on a miss and returns nil until Poll.
@@ -109,20 +109,7 @@ func (c *ImageCache) Get(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 
 // Scaled requests a whole-image fit and may return nil, true while pending.
 func (c *ImageCache) Scaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
-	c.mu.Lock()
-
-	whole, ok := c.wholeLocked(src, want)
-	if !ok {
-		c.mu.Unlock()
-
-		return nil, false
-	}
-
-	ib, req := c.store.Lookup(src, whole)
-	c.mu.Unlock()
-	c.run(req, nil)
-
-	return ib, true
+	return c.loadWhole(src, nil, want)
 }
 
 // Prefetch requests a decode, preferring a reusable whole image.
@@ -141,7 +128,7 @@ func (c *ImageCache) Clear() {
 
 	var views []imageDamage
 
-	for s := range c.active {
+	for _, s := range c.active {
 		views = append(views, s.waiters...)
 	}
 
@@ -178,10 +165,29 @@ func (c *ImageCache) resetSources() {
 	c.idle.Init()
 }
 
+func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
+	c.mu.Lock()
+
+	info := c.headerLocked(src)
+	whole, ok := wholeFit(src, info, want)
+
+	if !ok {
+		c.mu.Unlock()
+
+		return nil, false
+	}
+
+	ib, req := c.store.Lookup(src, whole, info)
+	c.mu.Unlock()
+	c.run(req, data)
+
+	return ib, true
+}
+
 func (c *ImageCache) cached(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 
-	ib, req := c.store.Lookup(src, target)
+	ib, req := c.store.Lookup(src, target, c.headerLocked(src))
 	c.mu.Unlock()
 	c.run(req, data)
 
@@ -221,7 +227,7 @@ func (c *ImageCache) newSource(src string) *imageSource {
 func (c *ImageCache) source(src string) *imageSource {
 	s := c.sources[src]
 	if s == nil {
-		s = c.newSource(src)
+		s = c.pin(src)
 		c.retainIdle(s)
 	} else if s.idle != nil {
 		c.idle.MoveToFront(s.idle)
@@ -243,11 +249,8 @@ func (c *ImageCache) pin(src string) *imageSource {
 		s.idle = nil
 	}
 
-	if c.active == nil {
-		c.active = make(map[*imageSource]struct{})
-	}
-
-	c.active[s] = struct{}{}
+	s.slot = len(c.active)
+	c.active = append(c.active, s)
 
 	return s
 }
@@ -261,7 +264,12 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 		return
 	}
 
-	delete(c.active, s)
+	last := len(c.active) - 1
+
+	c.active[s.slot] = c.active[last]
+	c.active[s.slot].slot = s.slot
+	c.active[last] = nil
+	c.active = c.active[:last]
 
 	s.idle = c.idle.PushFront(s)
 	if c.idle.Len() > idleSourceLimit {
@@ -324,7 +332,7 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	whole, ok := c.wholeLocked(src, want)
+	whole, ok := wholeFit(src, c.headerLocked(src), want)
 	if !ok {
 		return nil
 	}
@@ -332,12 +340,11 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	return c.store.Peek(src, whole)
 }
 
-func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
+func wholeFit(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
 	if src == "" {
 		return imbuf.ImageFit{}, false
 	}
 
-	info := c.headerLocked(src)
 	if info.Width == 0 {
 		w := want
 
@@ -415,7 +422,7 @@ func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
 		return view.ctx == ctx && (all || view.rect.In(rect))
 	}
 
-	for s := range c.active {
+	for _, s := range slices.Backward(c.active) {
 		before := len(s.waiters)
 
 		s.waiters = slices.DeleteFunc(s.waiters, covered)
@@ -510,7 +517,7 @@ func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Time) ([]*TimedImag
 
 	var due []*imageSource
 
-	for s := range c.active {
+	for _, s := range c.active {
 		if s.anim == nil || s.animFrame == nil || s.animStep {
 			continue
 		}

@@ -31,6 +31,7 @@ type imageSource struct {
 	idle  *list.Element
 	info  imbuf.ImageInfo
 	holds int
+	slot  int
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
@@ -153,7 +154,7 @@ func imageNextDue(ctx *Context) time.Time {
 		}
 	}
 
-	for s := range c.active {
+	for _, s := range c.active {
 		if s.anim != nil && s.animFrame != nil && imageVisibleIn(s.waiters, ctx) {
 			due = earlierDeadline(due, s.animDue)
 		}
@@ -343,12 +344,11 @@ func (r *imageRef) drawFrame(
 		}
 	}
 
-	whole, ok := c.Whole(source, target)
+	ib, ok := c.loadWhole(source, data, target)
 	if !ok {
 		return nil, source, false
 	}
 
-	ib = c.cached(source, data, whole)
 	if ib == nil {
 		// Poll here because synchronous decoding does not wake the UI thread.
 		c.Poll()

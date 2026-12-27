@@ -4,29 +4,43 @@ package imagecache
 
 import "github.com/emad-elsaid/rasm/gpu/imbuf"
 
-func decodeBytes(set *imbuf.Decoders, data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
-	if target.Fit < imbuf.FitWhole {
-		ib, _ := set.DecodeFit(data, target)
+func decodeBytes(
+	set *imbuf.Decoders,
+	data []byte,
+	target imbuf.ImageFit,
+) (*imbuf.ImBuf, imbuf.ImageFit, imbuf.ImageInfo) {
+	var info imbuf.ImageInfo
 
-		return ib, target
+	if target.Fit >= imbuf.FitWhole || target.Frame > 0 {
+		var ok bool
+
+		info, ok = set.Probe(data)
+
+		if !ok {
+			return nil, target, info
+		}
 	}
 
-	want := target
+	if target.Fit >= imbuf.FitWhole {
+		want := target
 
-	want.Fit -= imbuf.FitWhole
+		want.Fit -= imbuf.FitWhole
 
-	info, ok := set.Probe(data)
+		whole, ok := imbuf.WholeFit(info, want)
+		if !ok {
+			return nil, target, info
+		}
 
-	if !ok {
-		return nil, target
+		target = whole
 	}
 
-	whole, ok := imbuf.WholeFit(info, want)
-	if !ok {
-		return nil, target
+	ib, _ := set.DecodeFit(data, target)
+	if ib != nil && info.Width == 0 {
+		info = imbuf.ImageInfo{
+			Format: ib.FType, Width: ib.SrcX, Height: ib.SrcY,
+			Frames: ib.Frames, Flags: ib.SrcFlags,
+		}
 	}
 
-	ib, _ := set.DecodeFit(data, whole)
-
-	return ib, whole
+	return ib, target, info
 }

@@ -236,6 +236,28 @@ func TestContext_SetImageCache(t *testing.T) {
 }
 
 func TestImageCache_Info(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		t.Run("single frame with full fit "+strconv.FormatBool(full), func(t *testing.T) {
+			cache := NewImageCache(gifcodec.Decoder())
+			path := writeGIF(t)
+			fit := imgFit()
+
+			if full {
+				cache.Get(path, fit)
+				require.Equal(t, 1, cache.Poll())
+			}
+
+			fit.Frame = 1
+			cache.Get(path, fit)
+			require.Equal(t, 1, cache.Poll())
+			require.Equal(t, 1, cache.Get(path, fit).Frames)
+
+			info, ok := cache.Info(path)
+			require.True(t, ok)
+			require.Equal(t, 2, info.Frames)
+		})
+	}
+
 	t.Run("pinned draws preserve idle headers", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		ctx := &Context{images: cache}
@@ -630,6 +652,34 @@ func TestImageData_SetImageSourceFS(t *testing.T) {
 }
 
 func TestImageCache_Scaled(t *testing.T) {
+	for _, header := range []string{"idle", "resident"} {
+		t.Run("pending after eviction of "+header+" header", func(t *testing.T) {
+			cache := NewImageCache()
+			cache.SetBudget(0)
+
+			path := writeCachePNG(t, 8, 8)
+			if header == "idle" {
+				_, ok := cache.Info(path)
+				require.True(t, ok)
+			} else {
+				cache.Prefetch(path, imbuf.FitWithin(8, 8))
+				require.Equal(t, 1, cache.Poll())
+			}
+
+			cache.Scaled(path, imgFit())
+
+			for i := range idleSourceLimit {
+				cache.source(strconv.Itoa(i))
+			}
+
+			cache.FrameBegin()
+			cache.FrameBegin()
+			cache.Scaled(path, imgFit())
+			require.Equal(t, 1, cache.Stats().Pending)
+			require.Equal(t, 1, cache.Poll())
+		})
+	}
+
 	t.Run("pixel metadata follows the last resident fit", func(t *testing.T) {
 		cache := NewImageCache()
 		cache.SetBudget(0)
@@ -692,6 +742,30 @@ func TestImageCache_Scaled(t *testing.T) {
 }
 
 func TestImageCache_Poll(t *testing.T) {
+	t.Run("publication and readback refresh recency", func(t *testing.T) {
+		cache := NewImageCache()
+		cache.SetBudget(0)
+
+		path := writeCachePNG(t, 8, 8)
+		other := writeCachePNG(t, 8, 8)
+
+		cache.Prefetch(other, imgFit())
+		require.Equal(t, 1, cache.Poll())
+
+		cache.Prefetch(path, imgFit())
+		cache.Prefetch(other, imgFit())
+		cache.FrameBegin()
+		require.Equal(t, 1, cache.Poll())
+		require.NotNil(t, cache.peekWhole(path, imgFit()))
+		cache.FrameBegin()
+		require.Equal(t, 1, cache.Stats().Entries)
+
+		require.NotNil(t, cache.peekWhole(path, imgFit()))
+		cache.FrameBegin()
+		require.Equal(t, 1, cache.Stats().Entries)
+		require.NotNil(t, cache.peekWhole(path, imgFit()))
+	})
+
 	t.Run("ImageCachePollOrdering", func(t *testing.T) {
 		cache := NewImageCache()
 
