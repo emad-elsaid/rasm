@@ -85,7 +85,7 @@ func TestApp_NewWindow(t *testing.T) {
 		var observed rasm.Event
 
 		a.Ctx.On = func(e rasm.Event) { observed = e }
-		a.ContextMenu(value.X+5, value.Y+5, 0)
+		a.Ctx.ContextMenu(value.X+5, value.Y+5, 0)
 		require.Equal(t, 1, a.Ctx.Popups.Len())
 		require.Same(t, value.BaseWidget(), a.Ctx.Popups.At(0).Parent)
 
@@ -170,7 +170,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 		a := owner.NewWindowWith("Parent", [2]int{}, app.Opts{}, column.New(column.Opt{}))
 
-		defer a.Close()
+		defer a.App().Close()
 
 		window, err := a.Ctx.NewWindow("Child", child, 80, 40)
 		require.NoError(t, err)
@@ -196,7 +196,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			Images: cache, Theme: &theme,
 		}, column.New(column.Opt{}))
 
-		defer a.Close()
+		defer a.App().Close()
 
 		regions, renderErr := a.Render(160, 80, true)
 		require.NoError(t, renderErr)
@@ -217,6 +217,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 		clicks := 0
 		btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 		a := app.New().NewWindowWith("Test", [2]int{320, 240}, app.Opts{}, btn)
+
+		defer a.App().Close()
+
 		require.Same(t, btn.BaseWidget(), a.Ctx.Root)
 		require.Nil(t, btn.Parent)
 		require.Equal(t, [2]int{320, 240}, a.Size)
@@ -233,20 +236,18 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.Equal(t, [2]int{320, 240}, [2]int{btn.W, btn.H})
 
 		x, y := btn.X+btn.W/2, btn.Y+btn.H/2
-		a.Press(x, y, 0)
-		a.Release(x, y, 0)
+		a.Ctx.Press(x, y, 0)
+		a.Ctx.Release(x, y, 0)
 		require.Equal(t, 1, clicks)
 
 		hot := 0
 
 		a.Bind("ctrl+s", func() { hot++ })
-		require.Equal(t, 1, a.Key("", "s", 0, input.Ctrl))
+		require.Equal(t, 1, a.Ctx.Key("", "s", input.Ctrl))
 		require.Equal(t, 1, hot)
-		require.Zero(t, a.Key("", "s", 0, 0)) // no binding: the key goes nowhere
+		require.Zero(t, a.Ctx.Key("", "s", 0)) // no binding: the key goes nowhere
 		require.Equal(t, 1, hot)
-		a.KeyRelease("s", input.Ctrl)
-		a.Magnify(x, y, 1.1, 0)
-		a.Rotate(x, y, 10, 0)
+		a.Ctx.KeyRelease("s", input.Ctrl)
 
 		checkRasterAndClose(t, a)
 	})
@@ -254,6 +255,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
 		header := row.New(row.Opt{}, text.New("header", text.Opt{}))
 		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, column.New(column.Opt{}))
+
+		defer a.App().Close()
+
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
 
@@ -264,7 +268,6 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.NotZero(t, a.Ctx.HeaderHeight())
 		require.Equal(t, 0, header.Y)
 		require.GreaterOrEqual(t, a.Ctx.Root.Y, a.Ctx.HeaderHeight())
-		a.Close()
 	})
 
 	if coretest.Live {
@@ -277,7 +280,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 			a := app.New().NewWindowWith("Rasm ui full test", [2]int{240, 160}, app.Opts{}, btn)
 
-			defer a.Close()
+			defer a.App().Close()
 
 			win, err := a.Open()
 
@@ -288,8 +291,8 @@ func TestApp_NewWindowWith(t *testing.T) {
 			require.NotZero(t, win.Raster().Width())
 			require.NotZero(t, win.Raster().Height())
 
-			a.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
-			a.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+			a.Ctx.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+			a.Ctx.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
 			require.Equal(t, 1, clicks)
 
 			regions, renderErr := a.Render(0, 0, false)
@@ -301,148 +304,6 @@ func TestApp_NewWindowWith(t *testing.T) {
 		})
 	}
 
-	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
-		errFirst := errors.New("first host")
-		errSecond := errors.New("second host")
-		firstOwner := app.New()
-
-		firstOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-			require.Equal(t, "first", title)
-			require.NotNil(t, ctx)
-			require.Equal(t, [2]int{100, 200}, [2]int{w, h})
-
-			return nil, errFirst
-		}
-
-		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, column.New(column.Opt{}))
-
-		defer first.Close()
-
-		secondOwner := app.New()
-
-		secondOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-			require.Equal(t, "second", title)
-			require.NotNil(t, ctx)
-			require.Equal(t, [2]int{300, 400}, [2]int{w, h})
-
-			return nil, errSecond
-		}
-
-		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, column.New(column.Opt{}))
-
-		defer second.Close()
-
-		_, err := first.Open()
-		require.ErrorIs(t, err, errFirst)
-
-		_, err = second.Open()
-		require.ErrorIs(t, err, errSecond)
-	})
-
-	t.Run("EmptyTitleReachesWindowFactory", func(t *testing.T) {
-		got := "sentinel"
-		owner := app.New()
-
-		owner.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-			got = title
-
-			return nil, errors.New("stop")
-		}
-
-		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-
-		defer a.Close()
-
-		_, _ = a.Open()
-
-		require.Empty(t, got)
-	})
-
-	t.Run("FileDialogUsesAppWindowFactory", func(t *testing.T) {
-		errHost := errors.New("dialog host")
-		calls := 0
-		owner := app.New()
-
-		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			calls++
-
-			return nil, errHost
-		}
-
-		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-
-		defer a.Close()
-
-		_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
-		require.ErrorIs(t, err, errHost)
-		require.Equal(t, -1, count)
-		require.Equal(t, 1, calls)
-
-		a.App().WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			return nil, nil
-		}
-		_, err = a.Open()
-		require.ErrorIs(t, err, rasm.ErrNoHost)
-
-		_, count, err = filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
-
-		require.ErrorIs(t, err, rasm.ErrNoHost)
-		require.Equal(t, -1, count)
-	})
-
-	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
-		window := &testHostWindow{}
-		calls := 0
-		owner := app.New()
-
-		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-			calls++
-
-			return window, nil
-		}
-
-		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
-		opened, err := a.Open()
-		require.NoError(t, err)
-		require.Same(t, window, opened)
-		require.Equal(t, 1, window.shows)
-
-		opened, err = a.Open()
-
-		require.NoError(t, err)
-		require.Same(t, window, opened)
-		require.Equal(t, 1, calls)
-		a.Close()
-		require.Equal(t, 1, window.frees)
-		require.Nil(t, a.Host)
-	})
-
-	if coretest.Live {
-		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
-			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, column.New(column.Opt{}))
-			defer a.Close()
-
-			require.Nil(t, a.Host, "no window until Open")
-
-			regions, renderErr := a.Render(160, 120, true)
-			require.NoError(t, renderErr)
-			require.NotZero(t, regions, "headless render needs no window")
-
-			if !host.Supported() {
-				t.Fatal("no desktop display")
-			}
-
-			win, err := a.Open()
-			require.NoError(t, err)
-
-			host := win
-			require.True(t, host.IsOpen())
-			require.NoError(t, host.RenderNow())
-			require.NotZero(t, host.Frames())
-			require.Same(t, host, a.Host, "Window.Host is the open window")
-		})
-	}
-
 	t.Run("AppA11y", func(t *testing.T) {
 		a := app.New().NewWindowWith(
 			"Host",
@@ -450,7 +311,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			app.Opts{A11y: func([]a11y.Node, a11y.ID) {}},
 			column.New(column.Opt{}),
 		)
-		defer a.Close()
+		defer a.App().Close()
 
 		require.NotNil(t, a.Ctx.A11y.Publisher)
 	})
@@ -520,74 +381,20 @@ func TestApp_NewWindowWith(t *testing.T) {
 		for name, build := range builders {
 			t.Run(name, func(t *testing.T) {
 				w := build()
-				app := app.New().NewWindowWith(name, [2]int{480, 320}, app.Opts{}, w)
+				win := app.New().NewWindowWith(name, [2]int{480, 320}, app.Opts{}, w)
 
-				defer app.Close()
+				defer win.App().Close()
 
 				require.NotPanics(t, func() {
-					require.Same(t, w.BaseWidget(), app.Ctx.Root)
+					require.Same(t, w.BaseWidget(), win.Ctx.Root)
 					require.Nil(t, w.BaseWidget().Parent)
 
-					regions, renderErr := app.Render(480, 320, true)
+					regions, renderErr := win.Render(480, 320, true)
 					require.NoError(t, renderErr)
 					require.NotZero(t, regions)
 				})
 			})
 		}
-	})
-}
-
-func TestWindow_Press(t *testing.T) {
-	t.Run("NilAppSafe", func(t *testing.T) {
-		var a *app.Window
-
-		require.Zero(t, a.Press(1, 1, 0))
-		require.Zero(t, a.Release(1, 1, 0))
-		require.Zero(t, a.Motion(1, 1, 0))
-		require.Zero(t, a.ContextMenu(1, 1, 0))
-		require.Zero(t, a.Key("", "a", 0, 0))
-
-		require.Zero(t, a.KeyRelease("a", 0))
-		require.Zero(t, a.Wheel(1, 1, 1, 0))
-		require.Zero(t, a.Magnify(1, 1, 1, 0))
-		require.Zero(t, a.Rotate(1, 1, 1, 0))
-
-		regions, renderErr := a.Render(10, 10, true)
-
-		require.NoError(t, renderErr)
-		require.Zero(t, regions)
-		require.Nil(t, a.RenderRaster(10, 10, true))
-		require.Equal(t, input.CursorDefault, a.Cursor())
-
-		_, err := a.Open()
-		require.ErrorIs(t, err, app.ErrAppClosed)
-		a.Bind("ctrl+s", func() {})
-
-		require.ErrorIs(t, a.App().RunFor(0), app.ErrAppClosed)
-		require.ErrorIs(t, a.App().Run(), app.ErrAppClosed)
-		a.Close()
-	})
-
-	t.Run("NilAppIsInert", func(t *testing.T) {
-		var a *app.Window
-
-		require.Equal(t, input.CursorDefault, a.Cursor())
-
-		regions, renderErr := a.Render(1, 1, true)
-		require.NoError(t, renderErr)
-		require.Zero(t, regions)
-		require.Nil(t, a.RenderRaster(1, 1, true))
-		require.Zero(t, a.Press(0, 0, 0)+a.Release(0, 0, 0)+a.Motion(0, 0, 0)+a.ContextMenu(0, 0, 0))
-		require.Zero(
-			t,
-			a.Key("a", "a", 0, 0)+a.KeyRelease("a", 0)+a.Wheel(0, 0, 1, 0)+a.Magnify(0, 0, 1, 0)+a.Rotate(0, 0, 1, 0),
-		)
-
-		a.Bind("x", func() {})
-		a.Close()
-
-		_, err := a.Open()
-		require.ErrorIs(t, err, app.ErrAppClosed)
 	})
 }
 
@@ -602,17 +409,11 @@ func checkRasterAndClose(t *testing.T, a *app.Window) {
 	require.NotSame(t, r, small)
 	require.Equal(t, 100, small.Width())
 
-	require.Equal(t, input.CursorDefault, a.Cursor())
+	require.Equal(t, input.CursorDefault, a.Ctx.Cursor)
 	a.Close()
 	require.Nil(t, a.Ctx)
 	require.Nil(t, a.Host)
 	a.Close() // idempotent
-
-	require.Zero(t, a.Press(1, 1, 0))
-	require.Zero(t, a.Release(1, 1, 0))
-	require.Zero(t, a.Motion(1, 1, 0))
-	require.Zero(t, a.Wheel(1, 1, 1, 0))
-	require.Zero(t, a.ContextMenu(1, 1, 0))
 
 	_, err := a.Open()
 	require.ErrorIs(t, err, app.ErrAppClosed)
@@ -655,11 +456,45 @@ func (w *testHostWindow) Free() {
 }
 
 type loopWindow struct {
-	rasm.HostWindow
+	rasm.NoHost
+	*rasm.HeadlessSurface
+	ctx           *rasm.Context
+	duration      time.Duration
 	runErr        error
 	open, running bool
 	frees, quits  int
 	onRun         func()
+}
+
+func (w *loopWindow) Renderer() *rasm.Renderer {
+	return w.ctx.RD
+}
+
+func (*loopWindow) RendererName() string {
+	return "software"
+}
+
+func (w *loopWindow) RenderNow() error {
+	width, height := w.Size()
+	r := gpu.NewRaster(width, height)
+
+	if _, err := w.ctx.Render(r, width, height, true); err != nil {
+		return err
+	}
+
+	return w.Present(nil, r)
+}
+
+func (*loopWindow) RequestFrame(bool) {}
+
+func (*loopWindow) SetCallbacks(rasm.WindowCallbacks) {}
+
+func (w *loopWindow) Pump() int {
+	if w.open {
+		return 1
+	}
+
+	return 0
 }
 
 func (w *loopWindow) Show() {
@@ -694,19 +529,33 @@ func (w *loopWindow) Run() error {
 	return w.runErr
 }
 
-func (w *loopWindow) RunFor(time.Duration) error {
+func (w *loopWindow) RunFor(d time.Duration) error {
+	w.duration = d
+
 	return w.Run()
 }
 
 func newFakeWindow(w *loopWindow) *app.Window {
 	owner := app.New()
 
-	owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) { return w, nil }
+	owner.WindowFactory = func(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+		w.ctx = ctx
+		w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
+		ctx.SetHost(w)
+
+		return w, nil
+	}
 
 	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
 }
 
 func TestApp_RunFor(t *testing.T) {
+	t.Run("NilReceiver", func(t *testing.T) {
+		var a *app.App
+
+		require.ErrorIs(t, a.RunFor(0), app.ErrAppClosed)
+	})
+
 	if coretest.Live {
 		t.Run("secondary native close releases context before main loop exits", func(t *testing.T) {
 			a := app.New()
@@ -751,7 +600,15 @@ func TestApp_RunFor(t *testing.T) {
 	t.Run("RunForWithoutCloseKeepsWindow", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeWindow(w)
-		require.NoError(t, a.App().RunFor(time.Millisecond))
+		require.NoError(t, a.App().RunFor(time.Second))
+		require.Positive(t, w.duration)
+		require.LessOrEqual(t, w.duration, time.Second)
+
+		_, controls := a.Host.(rasm.WindowControls)
+		require.False(t, controls)
+		require.NoError(t, a.Host.RenderNow())
+		require.Equal(t, 1, a.Host.Frames())
+		require.Equal(t, 100, a.Host.Raster().Width())
 		require.Zero(t, w.frees)
 		require.NotNil(t, a.Ctx)
 
@@ -765,6 +622,12 @@ func TestApp_RunFor(t *testing.T) {
 }
 
 func TestWindow_Close(t *testing.T) {
+	t.Run("NilReceiver", func(t *testing.T) {
+		var w *app.Window
+
+		w.Close()
+	})
+
 	t.Run("AppCloseDuringCleanup", func(t *testing.T) {
 		owner := app.New()
 		sibling := owner.NewWindow("sibling", column.New(column.Opt{}))
@@ -792,11 +655,19 @@ func TestWindow_Close(t *testing.T) {
 		win, err := a.Open()
 		require.NoError(t, err)
 
+		frame := a.Raster
+
+		frame.Pixels()[0] = 0xff123456
 		w.onRun = a.Close
 
 		require.NoError(t, win.Run())
+		require.Same(t, frame, a.Raster)
+
 		a.Close()
 		a.Close()
+		require.Nil(t, a.Raster)
+		require.Len(t, frame.Pixels(), 100*100)
+		require.Equal(t, uint32(0xff123456), frame.Pixels()[0])
 		require.Equal(t, 1, w.quits)
 		require.Equal(t, 1, w.frees)
 		require.Equal(t, 1, released)
@@ -823,6 +694,12 @@ func TestWindow_Close(t *testing.T) {
 }
 
 func TestApp_Run(t *testing.T) {
+	t.Run("NilReceiver", func(t *testing.T) {
+		var a *app.App
+
+		require.ErrorIs(t, a.Run(), app.ErrAppClosed)
+	})
+
 	t.Run("factory closes earlier native host", func(t *testing.T) {
 		a := app.New()
 		defer a.Close()
@@ -1028,6 +905,13 @@ func TestApp_Run(t *testing.T) {
 }
 
 func TestWindow_Open(t *testing.T) {
+	t.Run("NilReceiver", func(t *testing.T) {
+		var w *app.Window
+
+		_, err := w.Open()
+		require.ErrorIs(t, err, app.ErrAppClosed)
+	})
+
 	t.Run("CloseDuringFallback", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeWindow(w)
@@ -1045,6 +929,149 @@ func TestWindow_Open(t *testing.T) {
 		require.Nil(t, a.Host)
 		require.Equal(t, 1, w.frees)
 	})
+
+	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
+		errFirst := errors.New("first host")
+		errSecond := errors.New("second host")
+		firstOwner := app.New()
+
+		firstOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+			require.Equal(t, "first", title)
+			require.NotNil(t, ctx)
+			require.Equal(t, [2]int{100, 200}, [2]int{w, h})
+
+			return nil, errFirst
+		}
+
+		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, column.New(column.Opt{}))
+
+		defer firstOwner.Close()
+
+		secondOwner := app.New()
+
+		secondOwner.WindowFactory = func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+			require.Equal(t, "second", title)
+			require.NotNil(t, ctx)
+			require.Equal(t, [2]int{300, 400}, [2]int{w, h})
+
+			return nil, errSecond
+		}
+
+		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, column.New(column.Opt{}))
+
+		defer secondOwner.Close()
+
+		_, err := first.Open()
+		require.ErrorIs(t, err, errFirst)
+
+		_, err = second.Open()
+		require.ErrorIs(t, err, errSecond)
+	})
+
+	t.Run("EmptyTitleReachesWindowFactory", func(t *testing.T) {
+		got := "sentinel"
+		owner := app.New()
+
+		owner.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+			got = title
+
+			return nil, errors.New("stop")
+		}
+
+		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+
+		defer a.App().Close()
+
+		_, _ = a.Open()
+
+		require.Empty(t, got)
+	})
+
+	errDialog := errors.New("dialog host")
+	for _, tc := range []struct {
+		name             string
+		factoryErr, want error
+	}{
+		{"factory error", errDialog, errDialog},
+		{"missing host", nil, rasm.ErrNoHost},
+	} {
+		t.Run("FileDialogUsesAppWindowFactory/"+tc.name, func(t *testing.T) {
+			calls := 0
+			owner := app.New()
+
+			defer owner.Close()
+
+			owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+				calls++
+
+				return nil, tc.factoryErr
+			}
+
+			a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+			_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
+			require.ErrorIs(t, err, tc.want)
+			require.Equal(t, -1, count)
+			require.Equal(t, 1, calls)
+
+			_, err = a.Open()
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+
+	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
+		window := &testHostWindow{}
+		calls := 0
+		owner := app.New()
+
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			calls++
+
+			return window, nil
+		}
+
+		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+		defer owner.Close()
+
+		opened, err := a.Open()
+		require.NoError(t, err)
+		require.Same(t, window, opened)
+		require.Equal(t, 1, window.shows)
+
+		opened, err = a.Open()
+
+		require.NoError(t, err)
+		require.Same(t, window, opened)
+		require.Equal(t, 1, calls)
+		a.Close()
+		require.Equal(t, 1, window.frees)
+		require.Nil(t, a.Host)
+	})
+
+	if coretest.Live {
+		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
+			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, column.New(column.Opt{}))
+			defer a.App().Close()
+
+			require.Nil(t, a.Host, "no window until Open")
+
+			regions, renderErr := a.Render(160, 120, true)
+			require.NoError(t, renderErr)
+			require.NotZero(t, regions, "headless render needs no window")
+
+			if !host.Supported() {
+				t.Fatal("no desktop display")
+			}
+
+			win, err := a.Open()
+			require.NoError(t, err)
+
+			host := win
+			require.True(t, host.IsOpen())
+			require.NoError(t, host.RenderNow())
+			require.NotZero(t, host.Frames())
+			require.Same(t, host, a.Host, "Window.Host is the open window")
+		})
+	}
 
 	t.Run("DisableVSync", func(t *testing.T) {
 		window := &testHostWindow{}
@@ -1100,16 +1127,21 @@ func TestWindow_Open(t *testing.T) {
 }
 
 func TestWindow_Render(t *testing.T) {
-	btn := column.New(column.Opt{}).BaseWidget()
-	a := app.New().NewWindow("headless", btn)
+	t.Run("NilReceiver", func(t *testing.T) {
+		var w *app.Window
+
+		regions, err := w.Render(10, 10, true)
+		require.NoError(t, err)
+		require.Zero(t, regions)
+		require.Nil(t, w.RenderRaster(10, 10, true))
+	})
+
+	root := column.New(column.Opt{}).BaseWidget()
+	a := app.New().NewWindow("headless", root)
 
 	defer a.Close()
 
-	pressed := 0
-
-	a.Bind("ctrl+s", func() { pressed++ })
-	a.Bind("ctrl+s", nil)
-	require.Equal(t, input.CursorDefault, a.Cursor())
+	require.Equal(t, input.CursorDefault, a.Ctx.Cursor)
 
 	regions, renderErr := a.Render(0, 0, true)
 	require.NoError(t, renderErr)
@@ -1120,13 +1152,22 @@ func TestWindow_Render(t *testing.T) {
 	require.Same(t, r, a.RenderRaster(0, 0, false), "same size keeps the raster")
 	require.NotSame(t, r, a.RenderRaster(50, 60, false))
 
-	a.Motion(5, 5, 0)
-	a.Press(5, 5, 0)
-	a.Release(5, 5, 0)
-	a.ContextMenu(5, 5, 0)
-	a.Key("a", "a", 0, 0)
-	a.KeyRelease("a", 0)
-	a.Wheel(5, 5, 1, 0)
-	a.Magnify(5, 5, 1, 0)
-	a.Rotate(5, 5, 1, 0)
+	root.SetEvents(true)
+
+	var observed rasm.Event
+
+	root.On = func(e rasm.Event) { observed = e }
+
+	a.Ctx.Motion(5, 5, 0)
+	require.Same(t, root, a.Ctx.Hover)
+	a.Ctx.Wheel(5, 5, 1, 0)
+
+	wheel, ok := observed.(rasm.WheelEvent)
+	require.True(t, ok)
+	require.InDelta(t, 1, wheel.Delta, 0)
+
+	a.Ctx.Magnify(5, 5, 0.5, 0)
+	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureMagnify, Amount: 0.5, X: 5, Y: 5}, observed)
+	a.Ctx.Rotate(5, 5, 15, 0)
+	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureRotate, Amount: 15, X: 5, Y: 5}, observed)
 }

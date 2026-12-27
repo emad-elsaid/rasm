@@ -179,39 +179,31 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 }
 
 func opNot(_ *exprFE, a, _, _ float64) float64 {
-	return b2f(a == 0)
-}
-
-func b2f(b bool) float64 {
-	if b {
-		return 1
-	}
-
-	return 0
+	return scalar.Btof(a == 0)
 }
 
 func opEq(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a == b)
+	return scalar.Btof(a == b)
 }
 
 func opNe(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a != b)
+	return scalar.Btof(a != b)
 }
 
 func opLt(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a < b)
+	return scalar.Btof(a < b)
 }
 
 func opLe(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a <= b)
+	return scalar.Btof(a <= b)
 }
 
 func opGt(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a > b)
+	return scalar.Btof(a > b)
 }
 
 func opGe(_ *exprFE, a, b, _ float64) float64 {
-	return b2f(a >= b)
+	return scalar.Btof(a >= b)
 }
 
 type exprFunc func(*exprFE, float64, float64, float64) float64

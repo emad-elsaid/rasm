@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/parity"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,8 +27,7 @@ func TestBackend_CompactTextures(t *testing.T) {
 }
 
 func TestBackend_DrawMesh(t *testing.T) {
-	v := []gpu.MeshVertex{{Col: 0xffffffff}, {X: 8, Col: 0xffffffff}, {Y: 8, Col: 0xffffffff}}
-	idx := []uint32{0, 1, 2}
+	v, idx := parity.Triangle()
 
 	t.Run("DrawTimeGeneration", func(t *testing.T) {
 		b := headlessBackend(t, Config{MaxTextures: 1})

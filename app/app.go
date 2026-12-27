@@ -18,7 +18,7 @@ type App struct {
 	gpu           gpu.Runtime
 	WindowFactory func(string, *rasm.Context, int, int) (rasm.HostWindow, error) // optional, set before opening windows
 	windows       []*Window
-	active        rasm.HostWindow
+	active        windowLoop
 	running       bool
 	closed        bool
 	finalizing    bool
@@ -156,7 +156,13 @@ func (a *App) openWindows() error {
 	return nil
 }
 
-func (a *App) dispatch(h rasm.HostWindow, d time.Duration) error {
+type windowLoop interface {
+	Run() error
+	RunFor(d time.Duration) error
+	Quit()
+}
+
+func (a *App) dispatch(h windowLoop, d time.Duration) error {
 	a.restart = false
 	a.active = h
 

@@ -172,15 +172,33 @@ func overBy(a, b []uint32, tol int) int {
 	return bad
 }
 
+func presentedBuffer(t testing.TB, win *Window) int {
+	t.Helper()
+
+	if win.GPUZeroCopy() {
+		return win.dma.last
+	}
+
+	idx := -1
+	for i := range win.bufs {
+		b := &win.bufs[i]
+		if b.valid && !b.missFull && len(b.miss) == 0 {
+			require.Equal(t, -1, idx, "only the presented buffer has no missed damage")
+			idx = i
+		}
+	}
+
+	require.NotEqual(t, -1, idx)
+
+	return idx
+}
+
 // checkDmabufContent reads the last presented dmabuf image and compares it with the software raster.
 func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	t.Helper()
 
 	win := s.win
-	win.mu.Lock()
-
-	idx := win.lastBuf
-	win.mu.Unlock()
+	idx := win.dma.last
 
 	be, ok := win.presenter().(*vulkan.Backend)
 	require.True(t, ok)
@@ -285,17 +303,18 @@ func checkRotatingFrames(t testing.TB, mode string) {
 		require.Equal(t, mode == "zero-copy", win.GPUZeroCopy())
 		require.Len(t, win.raster.Damage(), 1)
 
-		if seen[win.lastBuf] {
+		idx := presentedBuffer(t, win)
+		if seen[idx] {
 			require.Less(t, win.raster.Damage()[0][3], h)
 		}
 
-		seen[win.lastBuf] = true
+		seen[idx] = true
 		if win.GPUZeroCopy() {
 			back, ok := win.presenter().(*vulkan.Backend)
 			require.True(t, ok)
-			require.NoError(t, back.ReadDmabufImage(win.lastBuf, got))
+			require.NoError(t, back.ReadDmabufImage(idx, got))
 		} else {
-			copy(got, pixels(win.bufs[win.lastBuf].data))
+			copy(got, pixels(win.bufs[idx].data))
 		}
 
 		for k, red := range colors {
@@ -362,11 +381,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			require.True(t, s.win.GPU(), "the Vulkan presenter stays")
 
 			win := s.win
-			win.mu.Lock()
-
-			idx := win.lastBuf
-			win.mu.Unlock()
-			require.True(t, win.bufs[idx].valid)
+			idx := presentedBuffer(t, win)
 
 			w, h := win.raster.Width(), win.raster.Height()
 			bad := overBy(pixels(win.bufs[idx].data), s.software(t, w, h, false), 8)

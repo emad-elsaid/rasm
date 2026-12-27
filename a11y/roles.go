@@ -128,5 +128,5 @@ const (
 	ActionCount
 )
 
-// Publisher receives the accessibility tree and focused node ID after rendering.
+// Publisher borrows read-only nodes for the duration of the callback and receives the focused ID.
 type Publisher func(nodes []Node, focus ID)

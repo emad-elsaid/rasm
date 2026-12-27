@@ -29,32 +29,37 @@ type block struct {
 }
 
 type chat struct {
-	app     *app.Window
 	history *virtuallist.VirtualList
 	recent  menu.RecentSearches
 	prompt  *autocomplete.Autocomplete
 	action  *button.Button
 	latest  *markdown.Markdown
 	blocks  []block
+	produce func(string, chan<- string, <-chan struct{})
 	cancel  func()
 }
 
 func main() {
-	c := newChat()
-	defer c.app.App().Close()
+	c := &chat{produce: generate}
+	a := app.New()
+
+	defer a.Close()
 	defer c.stop()
 
-	if err := c.app.App().Run(); err != nil {
+	win := a.NewWindowWith("Chat", [2]int{780, 680}, app.Opts{}, c.view(c.message))
+	win.Ctx.FocusNode(c.prompt)
+
+	if err := a.Run(); err != nil {
 		log.Print(err)
 	}
 }
 
-func newChat() *chat {
-	c := &chat{blocks: []block{
+func (c *chat) view(build func(int) rasm.Widget) *column.Column {
+	c.blocks = []block{
 		{text: "### Offline chat\nSend a message for a sample Go response, or try `/table` or `/long`."},
-	}}
+	}
 
-	c.history = virtuallist.New(len(c.blocks), c.message, virtuallist.Opt{
+	c.history = virtuallist.New(len(c.blocks), build, virtuallist.Opt{
 		FollowEnd: true, Estimate: 80,
 	})
 	c.prompt = autocomplete.New("", autocomplete.Opt{Rows: 2, OnSubmit: c.send, Suggest: suggest})
@@ -83,17 +88,15 @@ func newChat() *chat {
 	layout := column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}
 	root := column.New(layout, header, c.history, c.prompt, footer)
 
-	c.app = app.New().NewWindowWith("Chat", [2]int{780, 680}, app.Opts{}, root)
 	root.SetEvents(true)
 	rasm.On(root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
 		if input.Matches("ctrl+shift+p", mods, key) {
-			c.app.Ctx.KeyTaken()
+			root.Ctx().KeyTaken()
 			c.commands()
 		}
 	}})
-	c.app.Ctx.FocusNode(c.prompt)
 
-	return c
+	return root
 }
 
 func (c *chat) message(i int) rasm.Widget {
@@ -113,7 +116,7 @@ func (c *chat) message(i int) rasm.Widget {
 }
 
 func (c *chat) commands() {
-	menu.OpenPalette(c.app.Ctx, []menu.Item{
+	menu.OpenPalette(c.history.Ctx(), []menu.Item{
 		{Text: "Jump to latest", OnClick: c.history.ScrollToEnd},
 		{Text: "Stop response", Disabled: c.cancel == nil, OnClick: c.stop},
 		{Text: "Load 10,000 older messages", OnClick: c.prepend},
@@ -151,7 +154,7 @@ func (c *chat) send(prompt string) {
 	c.action.SetText("Stop")
 
 	c.latest = nil
-	c.cancel = stream(c.app.Ctx.Host, reply(prompt), c.selecting, func(batch string, done bool) {
+	c.cancel = stream(c.history.Ctx().Host, reply(prompt), c.produce, c.selecting, func(batch string, done bool) {
 		if batch != "" {
 			c.appendBatch(batch)
 		}
@@ -164,7 +167,7 @@ func (c *chat) send(prompt string) {
 }
 
 func (c *chat) selecting() bool {
-	ctx := c.app.Ctx
+	ctx := c.history.Ctx()
 	if c.latest == nil || ctx.Focus == nil || !ctx.Focus.IsWithin(&c.latest.Base) {
 		return false
 	}

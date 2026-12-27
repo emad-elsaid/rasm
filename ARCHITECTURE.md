@@ -19,6 +19,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 - Applications: create one `app.App` per process. It owns the event loop, window factory, caches and GPU resources. Each `app.Window` mounts one caller-supplied root widget directly in its context. `App.Close` releases windows before caches and the GPU.
 - Caches: `rasm.Cache[T](ctx)` returns one zero-initialized `*T` per application on its UI goroutine. Standalone contexts have private storage. A nil context gets a temporary value. The defining package owns keys, bounds and invalidation. Closing a window drops its image subscriptions; `SetImageCache` borrows an explicit override.
+- Windows: `rasm.HostWindow` combines context services, presentation and event dispatch. `rasm.WindowControls` adds optional title and window manager operations. The shell checks for progress support independently.
 - Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `Context.ApplyTheme` takes a snapshot. Reloading a definition never wakes a window.
 - Geometry: `Measure` and `Natural` return `float32` sizes. `Arrange` stores exact `Rect` bounds in `Base.LayoutRect` for child placement. It snaps both edges to derive `X`, `Y`, `W` and `H` for drawing and hit testing. `image.Rectangle` describes those discrete bounds, clipping and damage.
@@ -64,7 +65,7 @@ Each context tracks the earliest delayed frame by reference. Requests can only a
 
 ## Package map
 
-`TestFunctionLayout` restricts production structs that embed `rasm.Base` to `widgets/`, `docs/examples/` and `cmd/`. The kernel owns `Base`, `Binding` and the `Component` contract. `InitBase` calls `AttachTo` on each supplied component. Controls own their values, choices, scroll positions and active edit buffers. `widgets/textfield` handles single-line input, including keys and composition for inline renames. Trees and tables embed `list.List` for row layout, selection and scrolling, supplying their own row data and drawing.
+`TestFunctionLayout` restricts production structs that embed `rasm.Base` to `widgets/`, `docs/examples/` and `cmd/`. The kernel owns `Base`, `Binding` and the `Component` contract. `InitBase` calls `AttachTo` on each supplied component. Controls own their values, choices, scroll positions and active edit buffers. `widgets/textfield` handles single-line input, including keys and composition for inline renames. Lists, trees and tables share `internal/rows.Viewport` for row layout, selection and scrolling. Lists and trees embed `rows.Editable` to add renaming and marks. Each widget owns its data and row drawing.
 
 Mirrors each package's `doc.go`; `internal/architecture` enforces the import rules.
 
@@ -84,6 +85,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
+| `gpu/backends/internal/parity` | Test-only scenes and pixel measurements for independent GL and Vulkan comparisons against software. | gpu |
 | `gpu/backends` | Built-in renderer discovery without device initialization. | gpu and concrete backend packages |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
 | `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |
@@ -115,7 +117,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/wayland` | Pure-Go native Wayland window host with shared memory and optional DMA-BUF presentation. | gpu, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, a11y, input, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield and other widget packages; numeric inputs use internal/expr, text editors use text, video scopes use internal/scope and screen uses internal/orderedjson; no app or host |
-| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and widgets/list |
+| `internal/rows` | Shared viewport and editing components bound to the owning widget’s Base. | rasm, a11y, colors, icons, input, internal/scalar, text, theme, widgets/text and widgets/textfield |
+| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, a11y, colors, input, internal/scalar and internal/rows |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm, a11y |
 | `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, a11y, internal/scalar, gpu, gpu/imbuf and widgets/image |
 | `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm, a11y and internal/scalar |

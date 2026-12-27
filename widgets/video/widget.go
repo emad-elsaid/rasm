@@ -68,7 +68,7 @@ func New(src io.ReadSeeker, o Opt) *Video {
 
 func (meta *videoMeta) configure(player *Player, o Opt) {
 	if o.OnState != nil || o.OnEnded != nil {
-		player.SetListener(func(_ *Player, state int, _ any) {
+		player.SetListener(func(_ *Player, state int) {
 			if o.OnState != nil {
 				o.OnState(state)
 			}
@@ -76,7 +76,7 @@ func (meta *videoMeta) configure(player *Player, o Opt) {
 			if state == Ended && o.OnEnded != nil {
 				o.OnEnded()
 			}
-		}, nil)
+		})
 	}
 
 	if meta.autoplay {
@@ -262,8 +262,7 @@ type Player struct {
 	rate     float64
 
 	state    int
-	listener func(*Player, int, any)
-	data     any
+	listener func(*Player, int)
 }
 
 // Open starts in Loading and returns nil for an empty source.
@@ -338,7 +337,7 @@ func (v *Player) Pause() {
 	v.changed()
 }
 
-// Seek requests a position, clamped to the duration when known.
+// Seek requests a position for the next draw, replacing any pending seek.
 func (v *Player) Seek(t time.Duration) {
 	if v == nil {
 		return
@@ -350,6 +349,8 @@ func (v *Player) Seek(t time.Duration) {
 
 	v.seekT = max(0, t)
 	v.seeking = true
+	v.next = nil
+	v.due = time.Time{}
 	v.finished = false
 	v.changed()
 }
@@ -427,10 +428,9 @@ func (v *Player) Size() (width, height int, ok bool) {
 }
 
 // SetListener registers a callback for playback state changes.
-func (v *Player) SetListener(fn func(*Player, int, any), data any) {
+func (v *Player) SetListener(fn func(*Player, int)) {
 	if v != nil {
 		v.listener = fn
-		v.data = data
 	}
 }
 
@@ -494,34 +494,41 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 	}()
 
+	start := time.Now()
+	reads := 0
+
 	if !v.loaded {
 		if openErr := v.openMovie(); openErr != nil {
 			return openErr
 		}
+
+		// Ordinary startup publishes the first frame synchronously.
+		seek = v.seeking
+		reads++
 	}
 
-	if seek && (v.loaded || v.seekT > 0) {
-		v.seekT = min(v.seekT, v.duration)
-		if seekErr := v.seek(v.seekT); seekErr != nil {
-			return seekErr
+	for ; ; reads++ {
+		if seek && reads > 0 && (reads >= 8 || time.Since(start) >= 4*time.Millisecond) {
+			v.seeking = true
+
+			return nil
 		}
 
-		v.codec.Flush()
+		if v.next == nil {
+			if seekErr := v.seek(v.seekT); seekErr != nil {
+				return seekErr
+			}
 
-		v.next, err = v.read()
-		if err != nil {
-			return err
+			v.codec.Flush()
+
+			if err = v.readKeyframe(); err != nil {
+				return err
+			}
+
+			continue
 		}
-	}
 
-	if v.next == nil {
-		return io.ErrUnexpectedEOF
-	}
-
-	var current *govid.Frame
-
-	for {
-		current = v.next
+		current := v.next
 
 		v.next, err = v.read()
 		if err != nil {
@@ -529,10 +536,17 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 
 		if !seek || v.next == nil || v.next.Timestamp-v.origin > v.seekT {
-			break
+			return v.setFrame(current)
 		}
 	}
+}
 
+func (v *Player) setFrame(current *govid.Frame) error {
+	if !v.frameFits(current.Width, current.Height) {
+		return ErrUnsupported
+	}
+
+	v.seeking = false
 	v.pts = current.Timestamp - v.origin
 	v.delay = v.duration - v.pts
 
@@ -541,14 +555,6 @@ func (v *Player) decode(seek bool) (err error) {
 	}
 
 	v.delay = max(time.Millisecond, v.delay)
-
-	return v.setFrame(current)
-}
-
-func (v *Player) setFrame(current *govid.Frame) error {
-	if !v.frameFits(current.Width, current.Height) {
-		return ErrUnsupported
-	}
 
 	v.rgba = current.ConvertRGBA(v.rgba[:0])
 
@@ -621,16 +627,31 @@ func (v *Player) openMovie() error {
 	v.demux, v.codec = d, h264.NewCodec()
 	v.duration = d.Duration()
 
-	v.next, err = v.read()
+	if err = v.readKeyframe(); err != nil {
+		return err
+	}
+
+	v.origin = v.next.Timestamp
+
+	v.seekT = min(v.seekT, v.duration)
+	if v.seekT > 0 {
+		v.next = nil
+	}
+
+	return nil
+}
+
+func (m *movie) readKeyframe() error {
+	frame, err := m.read()
 	if err != nil {
 		return err
 	}
 
-	if v.next == nil {
+	if frame == nil {
 		return io.ErrUnexpectedEOF
 	}
 
-	v.origin = v.next.Timestamp
+	m.next = frame
 
 	return nil
 }
@@ -658,7 +679,7 @@ func (v *Player) step(seek bool) {
 		return
 	}
 
-	v.loaded, v.seeking, v.seekT = true, false, 0
+	v.loaded = true
 	v.updateState()
 }
 
@@ -673,13 +694,17 @@ func (v *Player) updateState() {
 	}
 }
 
-func (v *Player) prepare() {
-	if v.state == Loading {
+func (v *Player) prepare() bool {
+	if v.state == Loading || v.seeking && !v.failed {
 		v.step(true)
+
+		if v.seeking {
+			return !v.failed
+		}
 	}
 
 	if v.state != Playing {
-		return
+		return false
 	}
 
 	if v.due.IsZero() {
@@ -687,6 +712,8 @@ func (v *Player) prepare() {
 	}
 
 	v.image.Deadline = v.due
+
+	return false
 }
 
 func (v *Player) frameInterval() time.Duration {
@@ -717,10 +744,10 @@ func (v *Player) changed() {
 		return
 	}
 
-	if !v.loaded || v.seeking {
-		v.step(true)
-	} else {
+	if v.loaded {
 		v.updateState()
+	} else if !v.seeking {
+		v.step(true)
 	}
 
 	if v.state != Playing || v.due.IsZero() {
@@ -737,6 +764,6 @@ func (v *Player) setState(state int) {
 
 	v.state = state
 	if v.listener != nil {
-		v.listener(v, state, v.data)
+		v.listener(v, state)
 	}
 }

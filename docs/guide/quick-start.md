@@ -34,7 +34,8 @@ _ = raster // inspect raster.Pixels() or encode raster.Image()
 
 `RenderRaster` keeps the frame buffer on the window, so later calls redraw only
 what changed when `full` is `false`. Pass `true` to force a full redraw. This is the
-basis of [headless testing](/guide/testing).
+basis of [headless testing](/guide/testing). When the window finishes closing,
+it clears `window.Raster`. You can still read the frame through `raster`.
 
 ## Manual version
 
