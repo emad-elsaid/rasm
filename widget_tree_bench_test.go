@@ -13,9 +13,9 @@ import (
 )
 
 func benchTree() *rasm.Base {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	for range 8 {
-		line := row.New(row.Opt{}).BaseWidget()
+		line := row.New(row.Opt{})
 
 		for range 4 {
 			l := text.New("", text.Opt{})
@@ -30,7 +30,7 @@ func benchTree() *rasm.Base {
 		root.Add(line)
 	}
 
-	return root
+	return &root.Base
 }
 
 func BenchmarkBase_ChildBases(b *testing.B) {

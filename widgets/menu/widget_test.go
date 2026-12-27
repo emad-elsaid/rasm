@@ -211,7 +211,7 @@ func TestOpenMenu(t *testing.T) {
 		ctx.Key("", "Down", 0)
 		ctx.Key("", "Return", 0)
 		require.Equal(t, ref, gotRef)
-		require.Equal(t, root, gotNode) // the owner is the root when none was given
+		require.Same(t, &root.Base, gotNode)
 
 		_ = menu
 	})
@@ -567,8 +567,9 @@ func TestMenuSearchKey(t *testing.T) {
 
 func TestMenuItems(t *testing.T) {
 	rd := rasm.NewRenderer()
-	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
-	a11y.Install(ctx)
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+
+	defer ctx.Free()
 
 	picked := 0
 	items := []rasm.MenuItem{
@@ -584,7 +585,7 @@ func TestMenuItems(t *testing.T) {
 	rasm.Arrange(menu, menu.LayoutRect.Xmin, menu.LayoutRect.Ymin, w, h, rd)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(a11y.RoleMenu)), 1)
+	coretest.A11yByRole(t, nodes, a11y.RoleMenu)
 
 	alpha := coretest.A11yByName(t, nodes, "Alpha")
 	require.Equal(t, uint16(a11y.RoleMenuItem), alpha.Role)
@@ -603,7 +604,7 @@ func TestMenuItems(t *testing.T) {
 
 	gamma := coretest.A11yByName(t, nodes, "Gamma")
 	require.NotZero(t, gamma.Flags&a11y.Disabled)
-	require.Equal(t, -1, a11yIndexOfName(nodes, "-")) // separators are looked through
+	require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "-")) // separators are looked through
 
 	// a reader focuses and then clicks a row
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Focus}))
@@ -611,28 +612,6 @@ func TestMenuItems(t *testing.T) {
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: alpha.ID, Action: a11y.Click}))
 	require.Equal(t, 1, picked)
 	require.Zero(t, ctx.Popups.Len())
-}
-
-func a11yRoleCount(nodes []a11y.Node, role uint16) int {
-	c := 0
-
-	for i := range nodes {
-		if nodes[i].Role == role {
-			c++
-		}
-	}
-
-	return c
-}
-
-func a11yIndexOfName(nodes []a11y.Node, name string) int {
-	for i := range nodes {
-		if nodes[i].Name == name {
-			return i
-		}
-	}
-
-	return -1
 }
 
 func TestRowText(t *testing.T) {

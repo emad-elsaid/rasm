@@ -393,7 +393,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 
 func TestScreen_Changed(t *testing.T) {
 	t.Run("AreaEventReachesScreenThenArea", func(t *testing.T) {
-		screen := testScreen().BaseWidget()
+		screen := testScreen()
 		area := newArea("Viewport").BaseWidget()
 		screen.Add(area)
 
@@ -1244,6 +1244,19 @@ func TestScreen_RestoreLayout(t *testing.T) {
 	}})
 	require.True(t, s.SetLayout(saved))
 	require.Equal(t, 1, s.ChildCount())
+}
+
+func TestParseLayout(t *testing.T) {
+	t.Run("Unordered rows with a shared left edge", func(t *testing.T) {
+		const prefix = `{"rasm_screen":1,"verts":[[0,0],[0,10],[0,20],[0,30],[10,30],[10,20],[20,10],[20,0],[10,10]],` +
+			`"areas":[{"v":[2,3,4,5]},{"v":[0,1,6,7]},`
+
+		_, ok := parseLayout(prefix + `{"v":[1,2,5,8]}]}`)
+		require.True(t, ok)
+
+		_, ok = parseLayout(prefix + `{"v":[1,3,4,8]}]}`)
+		require.False(t, ok)
+	})
 }
 
 func FuzzParseLayout(f *testing.F) {

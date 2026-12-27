@@ -12,6 +12,7 @@ import (
 
 type findWidget struct {
 	rasm.Base
+	rasm.Container
 	name string
 }
 
@@ -22,10 +23,12 @@ func (w *findWidget) WidgetInfo() rasm.Metadata {
 func TestFindWidget(t *testing.T) {
 	label := rasm.InitBase(&findWidget{name: "label"})
 	deep := rasm.InitBase(&findWidget{name: "label"})
-	column := rasm.InitBase(&findWidget{name: "column"})
+	column := &findWidget{name: "column"}
+	rasm.InitBase(column, column.Component())
 	column.Add(deep)
 
-	root := rasm.InitBase(&findWidget{name: "column"})
+	root := &findWidget{name: "column"}
+	rasm.InitBase(root, root.Component())
 	root.Add(column)
 	root.Add(label)
 

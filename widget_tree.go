@@ -5,7 +5,7 @@ package rasm
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
 	n := BaseOf(widget)
-	if !n.Visible() {
+	if !n.Visible() || rd.painting != nil && rd.painting != n.parent && n.Borrowed() {
 		return
 	}
 

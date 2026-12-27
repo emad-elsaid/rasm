@@ -13,13 +13,14 @@ import (
 // Menubar groups pulldowns on the left and other controls on the right.
 type Menubar struct {
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
 // New places pulldowns on the left and the Right group on the right.
 func New(opt Opt, items ...rasm.Widget) *Menubar {
 	n := &Menubar{}
-	n.layout.InitFor(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items)
+	n.layout.InitFor(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items, n.Component())
 	n.layout.SetPaddingUnits(0.2)
 
 	for _, w := range opt.Right {

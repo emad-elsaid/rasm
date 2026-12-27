@@ -72,6 +72,7 @@ type canvasData struct {
 type Canvas struct {
 	caption *text.Text
 	rasm.Base
+	rasm.Container
 	layout          frame.Layout
 	BG              [4]float32
 	HasBG           bool
@@ -82,9 +83,9 @@ type Canvas struct {
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n))
+	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
 	o.Apply(n)
 
 	return n

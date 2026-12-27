@@ -71,7 +71,7 @@ and check that the other keeps its state.
 :::
 
 Constructors return a pointer to the concrete widget. Pass constructed widgets directly to `Add`,
-`NewContext`, or `SetHeader`. These APIs don't initialize widgets.
+`NewContext`, or `SetHeader`. These APIs call `Init()` only on unbound widgets.
 Use `w.BaseWidget()` when an
 API requires `*rasm.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.
@@ -81,7 +81,7 @@ example alongside an animated custom-rendered component.
 
 ## Initialize widget literals
 
-You can initialize `text.Text` and `column.Column` in place.
+You can initialize `text.Text`, `button.Button`, and `column.Column` in place.
 Pass the widget by pointer at its final address. Rasm calls `Init()` when
 mounting an unbound root or child. Call `Init()` yourself before adding children to a container.
 Don't copy an initialized widget or a struct that contains one.
@@ -103,24 +103,28 @@ The promoted `Column.Init()` receives only the inner column, so it can't bind yo
 type Sidebar struct {
     column.Column
     Title text.Text
+    Apply button.Button
 }
 
 func (s *Sidebar) Init() {
     s.Column.InitFor(s)
 }
 
-func (*Sidebar) ChildCount() int { return 1 }
+func (*Sidebar) ChildCount() int { return 2 }
 
 func (s *Sidebar) Child(i int) rasm.Widget {
-    if i == 0 {
+    switch i {
+    case 0:
         return &s.Title
+    case 1:
+        return &s.Apply
     }
 
     return nil
 }
 ```
 
-`InitFor` binds `Sidebar` first. Rasm then initializes `Title` at its field address.
+`InitFor` binds `Sidebar` first. Rasm then initializes `Title` and `Apply` in place.
 If `Sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
 If you embed `rasm.Base` directly, call `rasm.InitBase(s, &s.ImageData)` in `Init()` instead.
 Only the first call binds the owner and attaches components.
@@ -252,6 +256,8 @@ returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
 and `*wasm.Window`. Set `App.WindowFactory` to supply the window factory for the app and its
 child dialogs. Set `app.Opts.A11y` or `ctx.A11y.Publisher`
 to receive the tree and focused node ID after each rendered frame.
+The publisher can read the nodes until the callback returns. Copy the nodes
+to keep a snapshot beyond the callback.
 
 `a11y` reads the tree through the `a11y.Context` and `a11y.Source` interfaces.
 `rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
@@ -272,8 +278,6 @@ For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
 items. Treat `Items` as read-only while mounted. Replacing dropdown choices
 closes the old menu. A list rename preserves the row ID.
 
-Custom list models can supply `RowID(row int) a11y.ID` to track rows across
-index changes. Otherwise, keep row indices stable until the next `List.ConfigureModel`.
 For tables, keep source indices stable until you call `SetData`.
 Sorting and filtering preserve the IDs of visible records. Tabs follow
 pages, and tree rows follow nodes within the same tree.

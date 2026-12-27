@@ -120,6 +120,30 @@ func TestText_Measure(t *testing.T) {
 	}
 }
 
+func TestText_Arrange(t *testing.T) {
+	title := New("Search results for the current project and its dependencies", Opt{Wrap: true})
+	sidebar := column.New(column.Opt{}, title)
+	s := coretest.New(sidebar, 200, 200)
+
+	defer s.Close()
+
+	s.Frame()
+
+	height := title.H
+
+	title.Wrap, sidebar.Padding = false, 50
+	sidebar.Redraw()
+	s.Frame()
+	require.Equal(t, 100, title.W)
+	require.Less(t, title.H, height)
+
+	title.Wrap, sidebar.Padding = true, 0
+	sidebar.Redraw()
+	s.Frame()
+	require.Equal(t, 200, title.W)
+	require.Equal(t, height, title.H)
+}
+
 func TestText_Draw(t *testing.T) {
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
 		rd := rasm.NewRenderer()

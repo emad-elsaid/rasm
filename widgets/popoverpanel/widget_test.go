@@ -3,13 +3,34 @@
 package popoverpanel
 
 import (
+	"image"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/codeview"
+	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/markdown"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
+	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,6 +45,7 @@ func (p *dismissPopup) Destroy() {
 
 type editBody struct {
 	rasm.Base
+	rasm.Container
 	onClear   func()
 	destroyed int
 }
@@ -37,6 +59,99 @@ func (b *editBody) ClearEdit() {
 		b.onClear = nil
 
 		fn()
+	}
+}
+
+func TestPopoverPanel_BorrowedBody(t *testing.T) {
+	packed := frame.New(text.New("Body", text.Opt{}))
+	packed.SetChildLayout(packed.Child(0), frame.Item{Manager: frame.GeomPack})
+
+	tracks := timeline.New(timeline.Opt{})
+	tracks.SetEvents([]timeline.Event{{Child: text.New("Body", text.Opt{}), Duration: 1}})
+
+	node := graphnode.New("Node", graphnode.Opt{Body: text.New("Body", text.Opt{})})
+	node.SetGeometry(rasm.Geom{Reqh: 50})
+
+	region := area.New("Editor", text.New("Body", text.Opt{Events: true}), area.Opt{})
+	content := text.New("Preview", text.Opt{})
+	preview := New(nil, &content.Base)
+	preview.Add(content)
+
+	panes := split.New(text.New("Left", text.Opt{}), text.New("Right", text.Opt{}), split.Opt{Resizable: true})
+	strip := sidetabs.New([]sidetabs.SideTab{{Title: "Page"}}, sidetabs.Opt{})
+	picker := colorpicker.New(swatch.New("", colors.Color{}, swatch.Opt{}))
+	browser := filebrowser.New(t.TempDir(), filebrowser.Opt{})
+
+	defer browser.Free()
+
+	for name, body := range map[string]*rasm.Base{
+		"area":        area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}).ChildBase(0),
+		"button":      button.New("Go", button.Opt{}).ChildBase(0),
+		"picker":      &picker.Area.Base,
+		"value strip": &picker.Strip.Base,
+		"browser":     browser.ChildBase(0),
+		"file list":   &browser.List().Base,
+		"markdown":    markdown.New("Body", markdown.Opt{}).ChildBase(0),
+		"preview":     preview.ChildBase(0),
+		"split":       &panes.Divider().Base,
+		"sidetabs":    strip.ChildBase(1),
+		"frame":       packed.ChildBase(0),
+		"nodeeditor":  nodeeditor.New(nodeeditor.Opt{}, node).ChildBase(0),
+		"screen":      screen.New(screen.Opt{}, region).ChildBase(0),
+		"scroll":      scroll.New(text.New("Body", text.Opt{}), scroll.Opt{Height: 160}).ChildBase(0),
+		"sidebar":     sidebar.New(sidebar.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"timeline":    tracks.ChildBase(1),
+		"caption":     tracks.ChildBase(0),
+		"panel":       panel.New("Title", panel.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"disclosure":  disclosure.New("Title", disclosure.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"codeview":    codeview.New("value", codeview.Opt{}).ChildBase(0),
+		"tooltip":     tooltip.New(text.New("Body", text.Opt{})).ChildBase(0),
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := body.Parent()
+			body.SetEvents(true)
+
+			s := coretest.New(owner, 480, 320)
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			popup := New(owner, body)
+
+			popup.Placement().AtX, popup.Placement().AtY = 32, 48
+			s.Ctx.Popups.Open(popup, owner, nil)
+			require.True(t, body.Borrowed())
+
+			bounds := body.LayoutRect
+			require.NotEqual(t, original, bounds)
+			require.False(t, rasm.Hit(owner, body.X+1, body.Y+1).IsWithin(body))
+
+			var frame, draws []*rasm.Base
+
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+				if n.IsWithin(body) {
+					draws = append(draws, n)
+				}
+			}}
+
+			owner.Relayout()
+			s.Frame()
+			require.Equal(t, bounds, body.LayoutRect)
+			require.NotEmpty(t, draws)
+
+			frame, draws = draws, nil
+
+			coretest.Frame(s.Ctx.RD, 480, 320)
+			rasm.DrawTree(popup, s.Ctx.RD)
+			s.Ctx.RD.EndFrame()
+			require.Equal(t, draws, frame)
+
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+			require.False(t, body.Borrowed())
+			require.Equal(t, original, body.LayoutRect)
+		})
 	}
 }
 
@@ -151,7 +266,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("removal during focus cleanup cannot split ownership", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		source := column.New(column.Opt{}, child)
 		root.Add(source)
@@ -179,7 +294,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("free during focus cleanup cannot finalize a returning body", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		label := text.New("Keep", text.Opt{})
 		child.Add(label)
@@ -214,7 +329,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("freeing the owner during focus cleanup leaves the body detached", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		source := column.New(column.Opt{}, child)
 		root.Add(source)

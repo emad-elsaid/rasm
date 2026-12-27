@@ -398,7 +398,7 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.parent != parent {
+	if old == replacement || old.parent != parent || parent.children != ordinaryChildren {
 		return nil
 	}
 
@@ -407,11 +407,11 @@ func Replace(p, previous, next Widget) Widget {
 		index--
 	}
 
-	if index < 0 || !parent.AddAt(next, index) {
+	if index < 0 || !parent.list.AddAt(next, index) {
 		return nil
 	}
 
-	parent.Remove(old)
+	parent.list.Remove(old)
 
 	return replacement.widget
 }

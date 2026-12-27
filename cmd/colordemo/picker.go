@@ -64,9 +64,9 @@ func picker(timeout time.Duration, dump string) {
 		log.Print(err)
 	}
 
-	W, H := win.GetSize()
+	W, H := win.Size()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
+		demoutil.Handle(win), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	picker := openPicker(ctx, sw)
 
@@ -101,7 +101,7 @@ func openPicker(ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
 }
 
 func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
-	W, H := win.GetSize()
+	W, H := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
@@ -187,7 +187,7 @@ func checkHex(hex *textfield.TextField, sw *swatch.Swatch) {
 }
 
 func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dropper *button.Button) {
-	W, _ := win.GetSize()
+	W, _ := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	regionBg := demoutil.ARGB(theme.RegionBg)

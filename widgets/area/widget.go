@@ -97,6 +97,7 @@ func EditorRadius(rd *rasm.Renderer) float32 {
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
 	rasm.Base
+	rasm.Container
 
 	editor string
 
@@ -115,7 +116,7 @@ type Area struct {
 // New builds an editor with an optional header and a main body. Use AddRegion for other regions.
 func New(editor string, body rasm.Widget, o Opt) *Area {
 	n := &Area{}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 
 	n.editor = editor
 	o.Apply(n)
@@ -284,7 +285,7 @@ func (area *Area) Hit(x, y int) *rasm.Base {
 	for pass := 1; pass >= 0; pass-- {
 		for i := area.ChildCount() - 1; i >= 0; i-- {
 			c := area.ChildBase(i)
-			if (regionProps(c) != nil) != (pass == 1) {
+			if c.Parent() != &area.Base || (regionProps(c) != nil) != (pass == 1) {
 				continue
 			}
 
@@ -987,7 +988,7 @@ type RegionOpts struct {
 
 // AddRegion attaches a child and assigns its region in this area.
 func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
-	node := rasm.BaseOf(child)
+	node := rasm.InitWidget(child)
 	if node == nil {
 		return false
 	}

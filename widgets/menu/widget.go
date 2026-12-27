@@ -38,7 +38,8 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *text.Text
 	rasm.Base
-	Hot int
+	children rasm.Container
+	Hot      int
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
@@ -64,9 +65,9 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 		w.history = &RecentSearches{}
 	}
 
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1

@@ -292,7 +292,7 @@ func TestBase_ChildBases(t *testing.T) {
 
 		require.Nil(t, ctx.Root)
 		require.Nil(t, w.Widget())
-		require.False(t, newDot().Add(w))
+		require.False(t, column.New(column.Opt{}).Add(w))
 
 		w.InitFor(w)
 		require.Same(t, w, w.Widget())
@@ -404,10 +404,9 @@ func TestBase_ChildBases(t *testing.T) {
 
 		require.False(t, w.Add(other))
 		require.False(t, w.AddAt(other, 0))
-		require.False(t, w.BaseWidget().Move(field, 1))
+		require.False(t, w.Move(field, 1))
 		require.Nil(t, rasm.Replace(w, field, other))
 		require.False(t, other.Add(&field.Base))
-		require.False(t, w.pair.bottom.Add(w))
 
 		w.Remove(field)
 		field.Free()
@@ -434,10 +433,10 @@ func TestBase_ChildBases(t *testing.T) {
 	})
 }
 
-func TestBase_Add(t *testing.T) {
+func TestContainer_Add(t *testing.T) {
 	t.Run("TreeInsertion", func(t *testing.T) {
 		t.Run("TreeAddMoveRemove", func(t *testing.T) {
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			a, b, c := column.New(column.Opt{}), row.New(row.Opt{}), column.New(column.Opt{})
 
 			require.True(t, root.Add(a))
@@ -459,7 +458,7 @@ func TestBase_Add(t *testing.T) {
 			// reparent: the child moves without being freed
 			require.True(t, b.Add(c))
 			require.True(t, root.Add(c))
-			require.Equal(t, root, c.Parent())
+			require.Same(t, root, c.ParentWidget())
 			require.Zero(t, b.ChildCount())
 
 			root.Remove(c)
@@ -518,6 +517,67 @@ func TestBase_Add(t *testing.T) {
 	})
 }
 
+type hoverProbe struct {
+	rasm.Base
+	hint *hoverProbe
+}
+
+func (w *hoverProbe) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *hoverProbe) HasHoverOverlay() bool {
+	return w.hint != nil
+}
+
+func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return w.hint
+}
+
+func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(w, 10, 10, 40, 20, rd)
+}
+
+func TestContext_StartHover(t *testing.T) {
+	owner := &hoverProbe{hint: &hoverProbe{}}
+	s := coretest.New(owner, 240, 100)
+
+	defer s.Close()
+
+	s.Motion(5, 5, 0)
+	s.Ctx.StartHover(true)
+	s.Frame()
+	require.Same(t, owner, owner.hint.ParentWidget())
+	require.Equal(t, 40, owner.hint.W)
+
+	s.Ctx.DismissHover()
+	s.Ctx.StartHover(true)
+	require.Nil(t, s.Ctx.HoverLayer())
+}
+
+func TestContext_BeginModal(t *testing.T) {
+	tool := &inlineButton{}
+	empty := rasm.NewContext(nil)
+	empty.BeginModal(tool)
+	require.Nil(t, empty.Modal)
+	require.Zero(t, tool.inits)
+	empty.Free()
+
+	s := coretest.New(newDot(), 240, 100)
+	defer s.Close()
+
+	s.Ctx.BeginModal(tool)
+	s.Frame()
+	s.Click(10, 10, 0)
+	require.Equal(t, 1, tool.clicks)
+
+	s.Ctx.EndModal()
+	require.Equal(t, 1, tool.destructions)
+	s.Ctx.BeginModal(tool)
+	require.Nil(t, s.Ctx.Modal)
+	require.Equal(t, 1, tool.inits)
+}
+
 func TestContext_SetHeader(t *testing.T) {
 	t.Run("ReplaceDuringPress", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
@@ -566,7 +626,8 @@ func TestContext_SetHeader(t *testing.T) {
 
 		defer a.Free()
 
-		b := rasm.NewContext(column.New(column.Opt{}))
+		destination := column.New(column.Opt{})
+		b := rasm.NewContext(destination)
 
 		defer b.Free()
 
@@ -584,14 +645,14 @@ func TestContext_SetHeader(t *testing.T) {
 			require.Same(t, a, mounted.BaseWidget().Ctx())
 		}
 
-		require.False(t, b.Root.Add(root))
-		require.False(t, b.Root.Add(header))
+		require.False(t, destination.Add(root))
+		require.False(t, destination.Add(header))
 		b.Popups.Open(header, b.Root, nil)
 		b.Popups.Open(newDot(), header, nil)
 		b.BeginModal(root)
 		require.Zero(t, b.Popups.Len())
 		require.Nil(t, b.Modal)
-		require.True(t, b.Root.Add(child))
+		require.True(t, destination.Add(child))
 		require.Same(t, b, child.Ctx())
 	})
 
@@ -662,8 +723,8 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
-func rig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func rig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300

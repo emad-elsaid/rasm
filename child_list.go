@@ -125,7 +125,7 @@ func (l *ChildList) insert(w Widget, index int, old *Base) bool {
 		return false
 	}
 
-	child := constructedBase(w)
+	child := InitWidget(w)
 	if !l.canAdd(child) {
 		return false
 	}

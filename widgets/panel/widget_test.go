@@ -76,7 +76,7 @@ func TestPanel_Toggle(t *testing.T) {
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	root.Add(p)
 
 	ctx := rasm.NewContext(root)
@@ -143,7 +143,7 @@ func TestPanel_Draw(t *testing.T) {
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(p)
 
 		ctx := rasm.NewContext(root)
@@ -168,7 +168,7 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
 			body := text.New(s+" body", text.Opt{})
@@ -341,7 +341,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragReorders", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		root.Add(a)
 		root.Add(b)
@@ -374,7 +374,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
-		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
+		outer, inner := column.New(column.Opt{}), column.New(column.Opt{})
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("content"))
 		inner.Add(a)
@@ -469,7 +469,7 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		parent := New("Parent", Opt{})
 		sub := New("Sub", Opt{})
 		sub.Body.Add(labelNode("sub body"))
@@ -516,45 +516,22 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
-}
-
 func TestPanel_A11yDo(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
 	p := New("", Opt{})
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	an := a11yByRole(t, nodes, a11y.RoleGroup)
+	an := coretest.A11yByRole(t, nodes, a11y.RoleGroup)
 	require.NotZero(t, an.Flags&a11y.Expandable)
 	require.NotZero(t, an.Flags&a11y.Expanded)
 
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: an.ID, Action: a11y.Collapse}))
 
 	nodes, _ = a11y.Tree(ctx, "")
-	an = a11yByRole(t, nodes, a11y.RoleGroup)
+	an = coretest.A11yByRole(t, nodes, a11y.RoleGroup)
 	require.True(t, p.Collapsed)
 	require.Zero(t, an.Flags&a11y.Expanded)
 
@@ -562,9 +539,16 @@ func TestPanel_A11yDo(t *testing.T) {
 	require.False(t, p.Collapsed)
 }
 
+type dragParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+	Remove(child rasm.Widget)
+	ChildBase(i int) *rasm.Base
+}
+
 type dragRig struct {
 	ctx        *rasm.Context
-	root       *rasm.Base
+	root       dragParent
 	a, b       *Panel
 	horizontal bool
 	gripX      int
@@ -834,8 +818,8 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
-		outer := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		outer := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -886,7 +870,7 @@ func TestPanelDragState(t *testing.T) {
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
 		parentFrame := frame.New()
-		top := column.New(column.Opt{}).BaseWidget()
+		top := column.New(column.Opt{})
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
 
@@ -896,7 +880,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame.Add(top)
 		parentFrame.Add(cover)
 
-		for _, c := range []*rasm.Base{top, cover} {
+		for _, c := range []*rasm.Base{&top.Base, cover} {
 			parentFrame.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
@@ -1103,6 +1087,21 @@ func TestPanelDragDamage(t *testing.T) {
 					check(fmt.Sprintf("motion %d", i))
 				}
 
+				label := rasm.As[*text.Text](r.a.Body.Child(0))
+
+				label.ColorText, label.HasColorText = [4]uint8{255, 0, 0, 255}, true
+				label.Redraw()
+				check("redraw while floating")
+
+				last.Y = 280
+				r.ctx.Motion(last.X, last.Y, 0)
+				check("drag beyond layout slot")
+
+				label.Text += "\nSecond line"
+
+				r.a.Redraw()
+				check("grow while floating")
+
 				r.ctx.Release(last.X, last.Y, 0)
 				check("release")
 			})
@@ -1110,8 +1109,8 @@ func TestPanelDragDamage(t *testing.T) {
 	})
 
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -1290,14 +1289,14 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string, a, b *Panel) *rasm.Base {
+func newParent(name string, a, b *Panel) dragParent {
 	switch name {
 	case "row":
-		return row.New(row.Opt{}, a, b).BaseWidget()
+		return row.New(row.Opt{}, a, b)
 	case "split":
-		return split.New(a, b, split.Opt{}).BaseWidget()
+		return split.New(a, b, split.Opt{})
 	case "column":
-		return column.New(column.Opt{}, a, b).BaseWidget()
+		return column.New(column.Opt{}, a, b)
 	}
 
 	panic("newParent: unknown " + name)

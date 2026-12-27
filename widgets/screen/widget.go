@@ -117,6 +117,7 @@ func edgeAlignTolerance(rd *rasm.Renderer) float32 {
 type Screen struct {
 	tiles map[*area.Area]*tile
 	rasm.Base
+	rasm.Container
 	rasm.AnimationProgress
 
 	verts      []*scrVert
@@ -143,11 +144,11 @@ type Screen struct {
 // New assembles areas in visual order, with Factor setting the first area’s share.
 func New(o Opt, areas ...*area.Area) *Screen {
 	s := &Screen{}
-	rasm.InitBase(s)
+	rasm.InitBase(s, s.Component())
 
 	s.dragTip = column.New(column.Opt{})
 	for range 2 {
-		text.New("", text.Opt{CaptionOf: &s.dragTip.Base})
+		text.New("", text.Opt{CaptionOf: &s.dragTip.Container})
 	}
 
 	o.Apply(s)
@@ -341,6 +342,10 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 
 	for i := screen.ChildCount() - 1; i >= 0; i-- {
 		v := screen.ChildBase(i)
+		if v.Parent() != &screen.Base {
+			continue
+		}
+
 		if f := rasm.Hit(v, x, y); f != nil {
 			return f
 		}
@@ -3891,6 +3896,19 @@ func (layout *savedLayout) overlaps() bool {
 	}
 
 	slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.X - b.Min.X })
+
+	// With a shared left edge, only adjacent Y intervals need checking.
+	if len(rects) > 1 && rects[0].Min.X == rects[len(rects)-1].Min.X {
+		slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.Y - b.Min.Y })
+
+		for i, r := range rects[1:] {
+			if r.Min.Y < rects[i].Max.Y {
+				return true
+			}
+		}
+
+		return false
+	}
 
 	for i, r := range rects {
 		for _, other := range rects[i+1:] {

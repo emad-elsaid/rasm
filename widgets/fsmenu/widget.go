@@ -19,6 +19,7 @@ type Fsmenu struct {
 	rasm.Base
 	layout   flex.Layout
 	browser  *filelist.Browser
+	places   *filelist.FBPlaces
 	category filelist.FBCategory
 	unwatch  func()
 }
@@ -35,25 +36,32 @@ func New() *Fsmenu {
 		},
 	}, nil)
 	w.layout.SetPaddingUnits(0.2)
-	w.BindPlaces(&filelist.Browser{Active: -1, Anchor: -1}, filelist.FBCatBookmarks)
+	w.BindPlaces(&filelist.FBPlaces{}, filelist.FBCatBookmarks)
 
 	return w
 }
 
-// BindPlaces displays a category and disconnects the previous one.
-func (w *Fsmenu) BindPlaces(f *filelist.Browser, cat filelist.FBCategory) {
+// BindBrowser connects the menu to the browser's navigation and places.
+func (w *Fsmenu) BindBrowser(f *filelist.Browser, cat filelist.FBCategory) {
 	if f == nil || cat < 0 || cat >= filelist.FBCatNum {
 		return
 	}
 
-	if w.browser == f && w.category == cat {
+	w.BindPlaces(f.Places(), cat)
+
+	w.browser = f
+}
+
+// BindPlaces displays a category and disconnects the previous one.
+func (w *Fsmenu) BindPlaces(f *filelist.FBPlaces, cat filelist.FBCategory) {
+	if f == nil || cat < 0 || cat >= filelist.FBCatNum {
 		return
 	}
 
 	w.Destroy()
 
-	w.browser, w.category = f, cat
-	w.unwatch = f.WatchPlaces(cat, &w.Base)
+	w.places, w.category = f, cat
+	w.unwatch = f.Watch(cat, &w.Base)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -67,11 +75,12 @@ func (w *Fsmenu) Destroy() {
 	}
 
 	w.browser = nil
+	w.places = nil
 }
 
-// Places returns the displayed directory state and category.
-func (w *Fsmenu) Places() (*filelist.Browser, filelist.FBCategory) {
-	return w.browser, w.category
+// Places returns the displayed store and category.
+func (w *Fsmenu) Places() (*filelist.FBPlaces, filelist.FBCategory) {
+	return w.places, w.category
 }
 
 // WidgetInfo registers the places menu as an interactive widget.
@@ -82,7 +91,7 @@ func (w *Fsmenu) WidgetInfo() rasm.Metadata {
 // Measure reserves six UI units of width and at least one padded row.
 func (w *Fsmenu) Measure(rd *rasm.Renderer) (width, height float32) {
 	f, cat := w.Places()
-	rows := max(1, len(f.Places[cat]))
+	rows := max(1, f.Len(cat))
 	u := rd.LayoutUnit()
 
 	return 6 * u, float32(rows)*u + 2*w.layout.Inset(rd)
@@ -91,18 +100,20 @@ func (w *Fsmenu) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange replaces changed rows so a pending click cannot navigate to a different path.
 func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 	f, cat := w.Places()
-	places := f.Places[cat]
+	count := f.Len(cat)
 
-	for w.ChildCount() > len(places) {
+	for w.ChildCount() > count {
 		w.ChildBase(w.ChildCount() - 1).Free()
 	}
 
-	if len(places) == 0 {
+	if count == 0 {
 		return
 	}
 
-	for i, pl := range places {
+	for i := range count {
+		pl := f.At(cat, i)
 		b := rasm.As[*button.Button](w.Child(i))
+
 		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
 			if b != nil {
 				b.Free()
@@ -113,7 +124,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 				OnClick: func() { w.navigate(i, pl.Path) },
 			})
 
-			w.AddAt(b, i)
+			w.layout.AddAt(b, i)
 		}
 	}
 
@@ -122,14 +133,18 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 
 // DrawTree uses the browser's list colors and left alignment for place buttons.
 func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
-	f, _ := w.Places()
+	dir := ""
+	if w.browser != nil {
+		dir = w.browser.Dir()
+	}
+
 	box := rd.Theme.Box
 	rd.Box(rasm.NodeRect(w), rasm.CnrAll, &box)
 
 	for i, kid := range w.ChildBases() {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
-		state := scalar.Btoi(b.TooltipText() == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
+		state := scalar.Btoi(b.TooltipText() == dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
 		col := list.DrawItem(rd, i, row, state)
 		b.DrawRow(rd, col)
 	}
@@ -138,7 +153,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 func fbPlacesHot(n *Fsmenu) int {
 	f, cat := n.Places()
 	for i, b := range n.ChildBases() {
-		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == tooltip.Of(b) {
+		if b.Hovered() && i < f.Len(cat) && f.At(cat, i).Path == tooltip.Of(b) {
 			return i
 		}
 	}
@@ -157,15 +172,19 @@ func (w *Fsmenu) Key(e *input.Event) int {
 		return 0
 	}
 
-	f.PlaceRemove(cat, hot)
-	f.SaveBookmarks()
+	if err := f.RemoveAndSave(cat, hot); err != nil && w.browser != nil {
+		w.browser.Err = "Could not save bookmarks"
+		if w.browser.List != nil {
+			w.browser.List.Invalidate()
+		}
+	}
 
 	return 1
 }
 
 func (w *Fsmenu) navigate(i int, path string) {
 	f, cat := w.Places()
-	if i < len(f.Places[cat]) && f.Places[cat][i].Path == path {
-		f.Navigate(path, true)
+	if w.browser != nil && i < f.Len(cat) && f.At(cat, i).Path == path {
+		w.browser.Navigate(path, true)
 	}
 }

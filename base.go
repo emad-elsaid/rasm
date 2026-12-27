@@ -133,7 +133,6 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
-
 )
 
 // Init rejects direct initialization without a concrete owner.
@@ -271,7 +270,8 @@ func BaseOf(w Widget) *Base {
 	return w.embeddedBase()
 }
 
-func constructedBase(w Widget) *Base {
+// InitWidget initializes an unbound widget in place and returns nil for a freed or mismatched owner.
+func InitWidget(w Widget) *Base {
 	n := BaseOf(w)
 	if n == nil || n.freed || n.children == initializing {
 		return nil
@@ -313,36 +313,6 @@ func (n *Base) Ctx() *Context {
 	return nil
 }
 
-// Add appends a child to an ordinary container, moving it from its previous parent if necessary.
-func (n *Base) Add(child Widget) bool {
-	return n.AddAt(child, -1)
-}
-
-// AddAt reparents an ordinary child at index, with -1 placing it last.
-func (n *Base) AddAt(w Widget, index int) bool {
-	if n == nil || n.widget == nil || n.children != ordinaryChildren {
-		return false
-	}
-
-	if n.list == nil {
-		n.list = &ChildList{owner: n}
-	}
-
-	return n.list.AddAt(w, index)
-}
-
-// Remove detaches w if it is an ordinary direct child.
-func (n *Base) Remove(w Widget) {
-	if n != nil && n.children == ordinaryChildren {
-		n.list.Remove(w)
-	}
-}
-
-// Move reorders an ordinary child without interrupting focus or text editing.
-func (n *Base) Move(w Widget, index int) bool {
-	return n != nil && n.children == ordinaryChildren && n.list.Move(w, index)
-}
-
 // Widget returns the concrete instance bound by InitBase, or nil for a missing node.
 func (n *Base) Widget() Widget {
 	if n == nil || n.children == initializing {
@@ -360,6 +330,11 @@ func (n *Base) Parent() *Base {
 // ParentWidget returns the owning parent, or nil at the root.
 func (n *Base) ParentWidget() Widget {
 	return n.parent.Widget()
+}
+
+// Borrowed reports whether a popup currently presents this child for its owner.
+func (n *Base) Borrowed() bool {
+	return n.parent != nil && n.parent.borrowedBody() == n
 }
 
 // ChildIndex returns the logical slot, including a borrowed child, or -1 if absent.
@@ -436,7 +411,7 @@ func (n *Base) Detaching() bool {
 	return n.parent != nil && n.detaching == n.parent
 }
 
-// Invalidate requests a redraw of the widget's bounds and overhang.
+// Invalidate requests paint for the widget's bounds and overhang without changing layout.
 func (n *Base) Invalidate() {
 	if n == nil {
 		return
@@ -452,6 +427,13 @@ func (n *Base) Invalidate() {
 
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
+}
+
+// Redraw requests fresh layout and paint for the widget and its descendants.
+func (n *Base) Redraw() {
+	n.redrawTree()
+	n.Relayout()
+	invalidateReach(n)
 }
 
 // Relayout invalidates measurements and requests a layout pass.
@@ -588,6 +570,15 @@ func (n *Base) Pressed() bool {
 func (n *Base) SetGeometry(g Geom) {
 	if n.Geom != nil && *n.Geom == g {
 		return
+	}
+
+	if ctx := n.Ctx(); ctx != nil && (g.HasClip || n.Geom != nil && n.Geom.HasClip) {
+		bounds := ctx.drawingReach(n)
+		old, next := n.Geom.clip(bounds), g.clip(bounds)
+
+		if old != next {
+			ctx.DirtyRect(old.Union(next))
+		}
 	}
 
 	n.Geom = &g
@@ -742,6 +733,23 @@ func (n *Base) Reflow() {
 	}
 }
 
+func (n *Base) redrawTree() {
+	if n == nil {
+		return
+	}
+
+	n.natGen = nil
+	n.arrange = true
+
+	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
+		cache.InvalidateContent()
+	}
+
+	for _, child := range n.ChildBases() {
+		child.redrawTree()
+	}
+}
+
 func (n *Base) initChildren() {
 	// Detect promoted Base readers once, before enabling dispatch to the owner.
 	n.children = probingChildren
@@ -787,14 +795,14 @@ func (n *Base) initChild(i int) {
 
 	child.parent, child.fixed = n, true
 
-	if constructedBase(w) != child || child.parent != n || n.widget.Child(i) != w {
+	if InitWidget(w) != child || child.parent != n || n.widget.Child(i) != w {
 		panic("rasm: initialize each declared child at its final address")
 	}
 }
 
 func (n *Base) logicalParent() *Base {
-	if p := n.parent; p != nil && p.borrowedBody() == n {
-		return p.parent
+	if n.Borrowed() {
+		return n.parent.parent
 	}
 
 	return n.parent

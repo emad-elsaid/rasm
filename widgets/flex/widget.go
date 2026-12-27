@@ -403,7 +403,14 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	ordered := false
 
 	count := len(kids)
-	child := func(i int) *rasm.Base { return kids[i] }
+	child := func(i int) *rasm.Base {
+		c := kids[i]
+		if c == nil || c.Borrowed() {
+			return nil
+		}
+
+		return c
+	}
 
 	if f.owner != nil {
 		count = f.owner.ChildCount()
@@ -785,6 +792,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 
 // Gutters controls child gaps and container insets.
 type Gutters struct {
+	rasm.Container
 	Align                      bool
 	DefaultGapUnits            float32 // Container fallback when neither pixel nor unit spacing is set.
 	owner                      *rasm.Base
@@ -795,11 +803,11 @@ type Gutters struct {
 // InitFor binds the gutters and components before attaching children.
 func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
-	rasm.InitBase(owner, parts...)
+	rasm.InitBase(owner, append(parts, s.Component())...)
 	o.Apply(s.owner)
 
 	for _, child := range children {
-		s.owner.Add(child)
+		s.Add(child)
 	}
 }
 
