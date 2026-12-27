@@ -228,7 +228,8 @@ func TestBackend_Sink(t *testing.T) {
 		require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
 
 		// The glyph run must actually land, and land where the software pen put it.
-		vkText, swText := brightRegion(got, parity.Width, 4, 52, 44, 64), brightRegion(want, parity.Width, 4, 52, 44, 64)
+		vkText := brightRegion(got, parity.Width, 4, 52, 44, 64)
+		swText := brightRegion(want, parity.Width, 4, 52, 44, 64)
 		t.Logf("text coverage vk=%d sw=%d", vkText, swText)
 		require.Greater(t, swText, 20, "software text reference coverage")
 		require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
