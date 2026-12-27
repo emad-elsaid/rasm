@@ -425,12 +425,13 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 			return
 		}
 
-		// Suppression callbacks can resize siblings already arranged this pass.
-		if i != current && c.Visible() {
+		departing := i != current && c.Visible()
+		c.SetLayoutHidden(i != current)
+
+		// Cleanup can run a nested layout before resizing an earlier sibling.
+		if departing {
 			n.owner.Reflow()
 		}
-
-		c.SetLayoutHidden(i != current)
 	}
 
 	if n.Current != current || !slices.Equal(pages, n.Pages()) {
