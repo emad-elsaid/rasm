@@ -125,7 +125,7 @@ func TestWindow_Input(t *testing.T) {
 	w.Pump()
 	require.NotNil(t, input.Edit)
 	require.Equal(t, "x", input.Edit.Text)
-	require.Empty(t, ctx.KeyHeld)
+	require.Empty(t, ctx.HeldKey())
 
 	_, _, _ = send.Call(w.hwnd, 0x102, 0xd83d, 1)
 	_, _, _ = send.Call(w.hwnd, 0x102, 0xde80, 1)
@@ -135,7 +135,7 @@ func TestWindow_Input(t *testing.T) {
 	_, _, _ = send.Call(w.hwnd, 0x102, '!', 0x20001)
 	_, _, _ = send.Call(w.hwnd, 0x101, '1', 0xc0020001)
 
-	require.Empty(t, ctx.KeyHeld)
+	require.Empty(t, ctx.HeldKey())
 }
 
 func TestWindow_Key(t *testing.T) {
@@ -171,11 +171,11 @@ func TestWindow_Key(t *testing.T) {
 
 	_, _, _ = send.Call(w.hwnd, 0x100, '1', 0x40020001)
 
-	require.Equal(t, "1", ctx.KeyHeld)
+	require.Equal(t, "1", ctx.HeldKey())
 
 	_, _, _ = send.Call(w.hwnd, 0x101, '1', 0xc0020001)
 
-	require.Empty(t, ctx.KeyHeld)
+	require.Empty(t, ctx.HeldKey())
 }
 
 func TestWindow_Present(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -91,6 +92,26 @@ func TestArea_Editor(t *testing.T) {
 
 	require.Empty(t, RegionName(nil))
 	require.Zero(t, RegionSize(nil))
+}
+
+func TestRegionSetHotkey(t *testing.T) {
+	a := New("editor", areaBody("body"), Opt{})
+	side := sidebar.New(sidebar.Opt{})
+	require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Hotkey: "Ctrl+n"}))
+
+	s := coretest.New(a, 600, 400)
+
+	defer s.Close()
+
+	require.False(t, RegionSetHotkey(side, "ctrol+n"))
+	require.Equal(t, "Ctrl+n", RegionHotkey(side))
+	s.Key("n", "n", 0)
+	require.False(t, RegionHidden(side))
+	s.Key("", "n", input.Ctrl)
+	require.True(t, RegionHidden(side))
+	require.True(t, RegionSetHotkey(side, ""))
+	s.Key("", "n", input.Ctrl)
+	require.True(t, RegionHidden(side))
 }
 
 func TestArea_MaxRegionSize(t *testing.T) {
