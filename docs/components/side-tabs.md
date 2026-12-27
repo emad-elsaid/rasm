@@ -6,7 +6,7 @@ Shows one page alongside a vertical, icon-oriented page selector.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `pages` | `[]sidetabs.SideTab` | Each page has an `Icon`, `Title`, and `Page`. `Group` starts a group. |
+| `Tabs` | `[]sidetabs.SideTab` | Each page has an `Icon`, `Title`, and `Page`. `Group` starts a group. |
 | `Current` | `int` | Initially selected page index. Defaults to `0`. |
 | `OnChange` | `func(int)` | Called with the new selected index. |
 

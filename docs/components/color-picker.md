@@ -10,13 +10,13 @@ The picker shares its color with two fixed controls, `Area` and `Strip`. The squ
 
 To link [color controls](/components/hsv-control), assign the same `hsvcontrol.Picker` to each control's `Picker` field. Use a `*colorpicker.ColorPicker` or implement `HSV() [3]float32` and `SetHSV(h, s, v float32)` on your own type.
 
-## Attributes
+## Swatch fields
 
 | Attribute | Type | Description |
 |---|---|---|
 | `Label` | `string` | Visible label. |
-| `Value` | `colors.Color` | Initial red, green, blue, and alpha values. Use `colors.Color3(r, g, b)` for an opaque color. |
-| `Picker` | `string` | `"circle"` by default or `"square"`. |
+| `Color` | `[4]float32` | Red, green, blue, and alpha values. Use `colors.Color3(r, g, b)` for an opaque color. |
+| `Square` | `bool` | Use a square picker instead of the wheel. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(colors.Color)` | Called when the color changes. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

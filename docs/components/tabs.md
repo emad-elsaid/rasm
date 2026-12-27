@@ -6,7 +6,7 @@ Shows one page at a time beneath a horizontal tab strip.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `pages` | `[]tabs.Tab` | Pages with `Title` and `Page`. A `nil` page shows no content. |
+| `Tabs` | `[]tabs.Tab` | Pages with `Title` and `Page`. A `nil` page shows no content. |
 | `Current` | `int` | Initially selected page index. Defaults to `0`. |
 | `OnChange` | `func(int)` | Called with the new selected index. |
 

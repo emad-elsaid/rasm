@@ -32,7 +32,7 @@ The panel displays its child labels in the body.
 
 ### Collapsed icon panel
 
-The options add an icon and start the panel collapsed.
+This panel starts collapsed and shows an icon.
 
 ::: example panel alternate
 :::

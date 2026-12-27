@@ -375,7 +375,8 @@ names a leaf widget type.
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
 For [widget literals](/guide/plugins#initialize-widget-literals), implement `Init()` on the concrete pointer.
-The promoted `Base.Init()` panics if no constructor has bound the owner.
+The promoted `Base.Init()` panics on an unbound widget. Call `rasm.InitBase(w)` in the concrete widget's `Init()` method.
+
 The tree holds pointers to that embedded state. Call `Widget()` on a base to
 get the concrete instance that handles the widget's behavior.
 `WidgetInfo()` supplies optional metadata defaults.

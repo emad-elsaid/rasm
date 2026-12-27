@@ -1,8 +1,7 @@
 # Editors and templates
 
-For the shared color picker and swatch options, including `Picker`,
-`NoAlpha`, and `OnChange`, see [Color picker](/components/color-picker) and
-[Color swatch](/components/color-swatch). Both use `swatch.Swatch`. Click either field to open the picker popup.
+Click a `swatch.Swatch` to open a color picker. Set `Square`, `NoAlpha`,
+and `OnChange` on the swatch to choose the controls and handle edits.
 
 - [Color picker](/components/color-picker)
 - [Color swatch](/components/color-swatch)

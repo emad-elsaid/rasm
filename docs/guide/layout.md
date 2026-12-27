@@ -57,7 +57,7 @@ rasm.Init(&row.Row{
 })
 ```
 
-`flex.Portion(n)` sets `Grow` to `n` and `Basis` to zero. To animate
+`flex.Portion(n)` sets `Grow` to `n` and `Basis` to `flex.ZeroBasis`. To animate
 growth, call `parent.AnimateGrow(child, anim.New[float32]().To(4))`.
 The animation starts at the current growth factor and stops when the child leaves the container.
 
@@ -88,8 +88,8 @@ Rasm uses Blender's theme unit to size widgets:
 unit := ctx.Unit() // 20 pixels at scale 1
 ```
 
-Most `Size`, `Rows`, and `Height` options use widget units rather than
-pixels. `ctx.SetScale` changes the unit and triggers a relayout.
+`HeightUnits` uses widget units. `Padding` and `Spacing` use pixels.
+`ctx.SetScale` changes the unit and triggers a relayout.
 
 ## Next
 

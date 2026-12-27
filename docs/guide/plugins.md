@@ -203,7 +203,7 @@ pixel without editing `rasm`.
 
 `widgets/badge` is a standalone widget that embeds `rasm.Base`.
 
-## Shared options and motion
+## Shared fields and motion
 
 To support [tooltips](/components/tooltip), embed `tooltip.Support` from `widgets/tooltip`.
 Set `Tooltip` on the widget. Call `tooltip.Of(w)`

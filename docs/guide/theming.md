@@ -76,9 +76,9 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is Blender's widget unit at the current DPI and scale. Most sizes in
-options are in units. Pixel values for `Padding`, `Spacing`, and `Size` are
-literal pixels. Changing the scale triggers a relayout.
+`Unit` is Blender's widget unit at the current DPI and scale.
+`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels.
+Changing the scale triggers a relayout.
 
 ## Fonts
 
@@ -137,7 +137,7 @@ a 160 ms ease-in-out transition. Set a duration to zero to snap that role.
 
 Paint transitions start on the first draw after a change and request frames
 only while visible and in progress. `ctx.Playback.SetReducedMotion(true)` snaps built-in transitions to their targets.
-See [plugin paint helpers](plugins.md#shared-options-and-motion).
+See [plugin paint helpers](plugins.md#shared-fields-and-motion).
 
 ```go
 ctx.SetAnimations(false)

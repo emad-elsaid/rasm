@@ -1,7 +1,7 @@
 # List view {#listview}
 
 `github.com/emad-elsaid/rasm/widgets/list` provides an indexed list view.
-`value` selects a row by index. Scroll with the wheel and select a row with the arrow keys.
+`Value` selects a row by index. Scroll with the wheel and select a row with the arrow keys.
 Double-click a row or press `F2` to rename it.
 
 Use `-1` for no active row. An empty list always has this value.
@@ -14,16 +14,15 @@ Use `-1` for no active row. An empty list always has this value.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Items` | `[]string` | Visible item labels. |
-| `Value` | `int` | Initially selected item index. |
+| `Value` | `float64` | Selected item index. |
 | `Rows` | `int` | Visible row count. The default is 5. |
-| `ItemIcons` | `[]icons.Icon` | Optional icons parallel to `items`. |
+| `ItemIcons` | `[]icons.Icon` | Optional icons parallel to `Items`. |
 | `OnChange` | `func(index int)` | Receives the active index or `-1` for no active row. |
 | `OnRename` | `func(index int, name string)` | Called after rename. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-`list.List` constructs the
-widget. Set `Rows`, `Icons`, or callbacks in its options.
+Set `Rows`, `ItemIcons`, and callbacks on `list.List`.
 Treat `view.Items` as read-only on a mounted list.
 Call `view.SetItems(items)` to replace the labels and keep the selection in range.
 This call cancels any pending rename without calling `OnRename`, even if the labels match.

@@ -1,8 +1,7 @@
 # Two-area screen
 
-`TwoAreaScreen` is a convenience wrapper around `Screen` for exactly
-two areas. The arguments are in visual order selected by the axis and
-factor.
+Set `Areas` on `screen.Screen` to two `*area.Area` widgets in visual order.
+Choose `Axis` for the split direction and `Factor` for the first area's share.
 
 ## Attributes
 
@@ -13,12 +12,9 @@ factor.
 | `Saved` | `string` | Optional serialized layout to restore. |
 | `EdgesOnly` | `bool` | Restrict operations to resizing edges. |
 | `HostContent` | `bool` | Let the host draw region contents. |
-| `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
-| `OnWindow` | `func(*screen.Area)` | Runs when the user drags an area out. |
+| `OnArea` | `func(*area.Area, int, int)` | Called for area events. |
+| `OnWindow` | `func(*area.Area)` | Runs when the user drags an area out. |
 | `OnChange` | `func(string)` | Called with updated layout JSON. |
-
-Pass these options in `screen.Screen`. `screen.Screen`
-uses the same layout and callbacks as `Screen`.
 
 ## Examples
 

@@ -94,7 +94,7 @@ func renderGL(draw func(fbo uint32, width, height int) error) gpu.RenderFunc {
 }
 ```
 
-Use `Render: renderGL(draw)` in the options. Resolve native functions with
+Set `Render: renderGL(draw)` on `viewport.Viewport`. Resolve native functions with
 `c.Device().(*gl.Device).ProcAddr` if needed. Set required graphics state on
 each call, attach your own depth buffer if needed, and write a complete
 premultiplied color image. Recheck size and attachment identity each frame.

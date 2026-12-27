@@ -6,7 +6,7 @@ Groups panels into category tabs in an editor sidebar.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `panels` | `...rasm.Widget` | Each panel's `Category` sets its tab. |
+| `Content` | `[]rasm.Widget` | Each panel's `Category` sets its tab. |
 | `Current` | `int` | Initial category index. Defaults to `0`. |
 | `OnChange` | `func(int)` | Called with the new category index. |
 

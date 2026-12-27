@@ -1,7 +1,7 @@
 # Gizmo
 
 `github.com/emad-elsaid/rasm/widgets/gizmo` edits a `Transform` with
-red X, green Y, and blue Z handles. `New(value, opt)` centers the origin in
+red X, green Y, and blue Z handles. `gizmo.Gizmo` centers the origin in
 the widget. The identity transform has zero translation, zero rotation, and unit scale.
 Nonpositive input scales default to one.
 

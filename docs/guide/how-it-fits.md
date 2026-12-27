@@ -20,12 +20,12 @@ your app
         host window
 ```
 
-The [to-do app](/guide/first-app) uses `(*app.App).NewWindow`, `row.Row`, and constructors
-from `widgets/button`. Those helpers create nodes and a context for you.
+The [to-do app](/guide/first-app) puts `button.Button` widgets in a `row.Row`.
+`(*app.App).NewWindowWith` creates a context and mounts the root widget.
 
 ## Choose a package {#which-package-should-i-use}
 
-| Task | Package or constructor |
+| Task | Package or type |
 |---|---|
 | Build an app window | `app` |
 | Add buttons, fields, labels, views, or editors | `widgets/button`, `widgets/list`, `widgets/colorramp`, and other `widgets/*` packages |
@@ -44,13 +44,13 @@ Browse the [component directory](/reference/components), or jump to
 1. The host receives platform input and passes it to the context.
 2. The context finds the node under the pointer and dispatches its event.
 3. The widget callback runs on the app's event-loop goroutine.
-4. Your callback can update Go state, change nodes through typed property
-   setters, or do both. Numeric `Base` values use `float64`, even for integer-mode fields.
+4. Your callback can update Go state and edit widget fields. After a batch
+   of edits, call `Redraw()` on the nearest common parent.
 5. The context lays out dirty nodes, draws damaged regions, and the host
    presents them.
 
-This is why callback code can update a label directly, and why setter methods
-such as `SetText` are the safe default for changes after construction.
+For example, set `label.Text` and `button.Disabled`, then call `row.Redraw()`.
+Use `SetEnabled(false)` to cancel an active interaction immediately.
 
 ## When to drop a layer
 

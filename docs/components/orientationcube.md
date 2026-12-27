@@ -8,7 +8,7 @@ origin, or drag to orbit. The empty corners pass input to the scene below.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `view` | `View` | Initial `Yaw` from +Z toward +X and `Pitch` toward +Y, in radians. |
+| `Orientation` | `View` | `Yaw` from +Z toward +X and `Pitch` toward +Y, in radians. |
 | `Snap` | `float64` | Orbit increment in radians. Zero allows continuous rotation. Hold Shift to bypass. |
 | `OnChange` | `func(View)` | Receives live camera changes and cancellation rollbacks. |
 
