@@ -4,6 +4,7 @@
 package curvemapping
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
@@ -47,33 +48,18 @@ func (w *CurveMapping) Init() {
 		return
 	}
 
-	if len(w.Channels) == 0 {
-		w.Channels = []string{"C"}
-	} else {
-		w.Channels = slices.Clone(w.Channels[:min(len(w.Channels), MaxCurveChannels)])
-	}
+	w.reset.Icon = icons.LoopBack()
+	w.reset.Tooltip = tooltip.Text("Reset the curve")
+	w.reset.OnClick = func() { CurveReset(w) }
+	w.selector.OnChange = func(string) { w.graph.SetChannel(int(w.selector.Value)) }
+	w.tools.InitFixed(&w.selector, &w.reset)
 
-	w.reset = button.Button{
-		Icon: icons.LoopBack(), Tooltip: tooltip.Text("Reset the curve"),
-		OnClick: func() { CurveReset(w) },
-	}
-
-	if len(w.Channels) > 1 {
-		w.selector = enum.Enum{
-			Items:    w.Channels,
-			OnChange: func(string) { w.graph.SetChannel(int(w.selector.Value)) },
-		}
-		w.tools.Content = []rasm.Widget{&w.selector, &w.reset}
-	} else {
-		w.tools.Content = []rasm.Widget{&w.reset}
-	}
-
-	w.graph.HeightUnits = w.HeightUnits
 	w.layout.Direction = flex.Column
 	w.layout.Bind(w, nil)
 	w.tools.SetItem(&w.reset, flex.Item{AutoStart: true})
-	w.graph.SetChannelCount(len(w.Channels))
+	w.InvalidateContent()
 
+	w.Channels = slices.Clone(w.Channels)
 	if w.Initial != nil {
 		for ch := range w.Channels {
 			writeCurveChannel(&w.graph, ch, w.Initial)
@@ -104,11 +90,14 @@ func (w *CurveMapping) Child(i int) rasm.Widget {
 
 // Measure returns the preferred size of the controls.
 func (w *CurveMapping) Measure(rd *rasm.Renderer) (width, height float32) {
+	w.syncHeight()
+
 	return w.layout.Measure(rd)
 }
 
 // Arrange places the controls in the assigned bounds.
 func (w *CurveMapping) Arrange(rd *rasm.Renderer) {
+	w.syncHeight()
 	w.layout.Arrange(rd)
 }
 
@@ -122,10 +111,41 @@ func (*CurveMapping) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "curvemapping"}
 }
 
+// InvalidateContent applies the graph height and channel names on redraw.
+func (w *CurveMapping) InvalidateContent() {
+	w.syncHeight()
+
+	if len(w.Channels) == 0 {
+		w.Channels = []string{"C"}
+	} else if len(w.Channels) > MaxCurveChannels {
+		w.Channels = w.Channels[:MaxCurveChannels]
+	}
+
+	if slices.Equal(w.selector.Items, w.Channels) {
+		return
+	}
+
+	count := len(w.Channels)
+	w.selector.SetItems(w.Channels)
+	w.selector.SetLayoutHidden(count == 1)
+	w.graph.SetChannelCount(count)
+
+	if w.graph.Channel() >= count {
+		w.graph.SetChannel(count - 1)
+	}
+}
+
+func (w *CurveMapping) syncHeight() {
+	if height := cmp.Or(w.HeightUnits, 8); height != w.graph.HeightUnits {
+		w.graph.HeightUnits = height
+		w.graph.ResetMeasurement()
+	}
+}
+
 // CurveChannels returns the channel names in tab order.
 func CurveChannels(n *CurveMapping) []string {
 	if n != nil && len(n.Channels) > 0 {
-		return append([]string(nil), n.Channels...)
+		return slices.Clone(n.Channels)
 	}
 
 	return []string{"C"}
@@ -144,7 +164,7 @@ func CurveChannel(n *CurveMapping) string {
 
 // SetCurveChannel shows a channel by name; an unknown name is a no-op.
 func SetCurveChannel(n *CurveMapping, name string) {
-	if n == nil {
+	if n == nil || n.Widget() == nil {
 		return
 	}
 
@@ -154,10 +174,7 @@ func SetCurveChannel(n *CurveMapping, name string) {
 	}
 
 	n.graph.SetChannel(i)
-
-	if n.selector.Widget() != nil {
-		n.selector.SetValueInitial(float64(i))
-	}
+	n.selector.SetValueInitial(float64(i))
 }
 
 // CurvePoints returns the current channel’s points in storage order.

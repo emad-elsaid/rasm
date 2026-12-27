@@ -80,3 +80,38 @@ func TestRow_Init(t *testing.T) {
 		require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 	})
 }
+
+func TestRow_InitFixed(t *testing.T) {
+	a, b := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+	children := []rasm.Widget{a, b}
+	w := &Row{Spacing: flex.NoGap}
+	w.InitFixed(children...)
+
+	children[0] = b
+	w.InitFixed(b)
+
+	rasm.Arrange(w, 0, 0, 100, 20, rasm.NewRenderer())
+	require.Equal(t, 50, a.W)
+	require.Equal(t, 50, b.X)
+	require.Equal(t, 2, w.Base.ChildCount())
+	require.Same(t, a, w.Base.Child(0))
+	require.Same(t, b, w.Child(1))
+	require.Nil(t, w.Child(-1))
+	require.Nil(t, w.Child(2))
+
+	require.False(t, w.Add(&text.Text{}))
+	require.False(t, w.Move(a, 1))
+	w.Remove(a)
+	a.Free()
+	require.Same(t, w, a.ParentWidget())
+
+	other := rasm.Init(&Row{})
+	other.InitFixed(a)
+	require.False(t, other.Add(a))
+	require.True(t, other.Add(&text.Text{}))
+	require.Equal(t, 1, other.ChildCount())
+
+	empty := &Row{}
+	empty.InitFixed()
+	require.False(t, empty.Add(&text.Text{}))
+}

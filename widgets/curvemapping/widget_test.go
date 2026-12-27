@@ -23,6 +23,89 @@ func requirePoints(t *testing.T, want, got []CurvePoint) {
 	}
 }
 
+func TestCurveMapping_Init(t *testing.T) {
+	t.Run("fixed toolbar", func(t *testing.T) {
+		w := rasm.Init(&CurveMapping{Channels: []string{"R", "G"}})
+		dest := rasm.Init(&column.Column{})
+
+		require.False(t, w.tools.Move(&w.reset, 0))
+		require.False(t, dest.Add(&w.reset))
+		require.False(t, dest.Add(&w.selector))
+	})
+
+	t.Run("mounted graph keeps its height", func(t *testing.T) {
+		w := &CurveMapping{HeightUnits: 4}
+		s := coretest.New(w.Child(1), 400, 320)
+
+		defer s.Close()
+
+		height := w.graph.HeightUnits
+		require.Panics(t, w.Init)
+		require.InDelta(t, height, w.graph.HeightUnits, 0)
+	})
+}
+
+func TestCurveMapping_InvalidateContent(t *testing.T) {
+	w := &CurveMapping{}
+	s := coretest.New(w, 400, 320)
+
+	defer s.Close()
+
+	s.Frame()
+
+	w.Channels = []string{"R", "G", "B", "A", "Extra"}
+	w.Redraw()
+	SetCurveChannel(w, "B")
+	s.Frame()
+	require.Equal(t, "B", CurveChannel(w))
+	require.Equal(t, []string{"R", "G", "B", "A"}, CurveChannels(w))
+	require.Equal(t, CurveChannels(w), w.selector.Items)
+	require.True(t, w.selector.Visible())
+
+	s.Click(w.selector.X+w.selector.W-5, w.selector.Y+5, 0)
+	require.Equal(t, "A", CurveChannel(w))
+	s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
+	require.Len(t, CurvePointsFor(w, "A"), 3)
+
+	w.Channels[3] = "Alpha"
+	w.Redraw()
+	s.Frame()
+	require.Equal(t, "Alpha", w.selector.ItemText(3))
+	require.Equal(t, "Alpha", CurveChannel(w))
+
+	w.Channels = nil
+
+	s.Ctx.Redraw()
+	requirePoints(t, fallbackCurvePoints(), CurvePoints(w))
+	s.Frame()
+	require.False(t, w.selector.Visible())
+	require.Equal(t, "C", CurveChannel(w))
+}
+
+func TestCurveMapping_Measure(t *testing.T) {
+	w := &CurveMapping{}
+	s := coretest.New(&column.Column{Content: []rasm.Widget{w}}, 320, 480)
+
+	defer s.Close()
+
+	s.Frame()
+
+	unit := s.Ctx.RD.LayoutUnit()
+
+	w.HeightUnits = 10
+	w.Redraw()
+	s.Frame()
+	require.InDelta(t, 10*unit, w.graph.LayoutRect.H(), 1e-6)
+
+	w.SetHeight(4)
+	s.Frame()
+	require.InDelta(t, 4*unit, w.graph.LayoutRect.H(), 1e-6)
+
+	w.SetHeight(0)
+	s.Frame()
+	require.InDelta(t, 8*unit, w.graph.LayoutRect.H(), 1e-6)
+}
+
 func TestFallbackCurvePoints(t *testing.T) {
 	peak := []CurvePoint{{X: 0, Y: 0}, {X: 0.5, Y: 1}, {X: 1, Y: 0}}
 
@@ -111,12 +194,10 @@ func TestCurveChannel(t *testing.T) {
 			curve := rasm.Init(&CurveMapping{Channels: names})
 			require.Equal(t, want, CurveChannels(curve))
 
-			if n > 1 {
-				require.Same(t, &curve.selector, curve.Child(0).Child(0))
-				require.Equal(t, want, curve.selector.Items)
-			} else {
-				require.Same(t, &curve.reset, curve.Child(0).Child(0))
-			}
+			require.Same(t, &curve.selector, curve.Child(0).Child(0))
+			require.Same(t, &curve.reset, curve.Child(0).Child(1))
+			require.Equal(t, n > 1, curve.selector.Visible())
+			require.Equal(t, want, curve.selector.Items)
 
 			for i, ch := range want {
 				pts := []CurvePoint{{X: 0, Y: float64(i) / 10}, {X: 1, Y: 1}}
