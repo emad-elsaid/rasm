@@ -4,8 +4,8 @@
 package virtuallist
 
 import (
+	"cmp"
 	"math"
-	"slices"
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
@@ -16,33 +16,51 @@ import (
 type VirtualList struct {
 	rasm.Base
 	scroll.Viewport
-	Rows                    int
-	build                   func(int) rasm.Widget
-	count, height, estimate int
-	width                   float32
-	epoch                   *rasm.LayoutEpoch
-	scale                   float32
-	heights                 heights
-	mounted                 map[int]*rasm.Base
-	pending                 map[int]bool
-	start                   int
-	first                   int
-	appliedScroll           int // Last input consumed by the row anchor.
-	inset                   float32
-	follow, pinned          bool
+	Count     int                         // Model length; use SetCount or Prepend after Init.
+	Build     func(index int) rasm.Widget // Return a fresh detached widget for each zero-based index.
+	Rows      int                         // Viewport height in layout units; zero uses eight.
+	Height    int                         // Preferred pixel height, overriding Rows when positive.
+	Estimate  int                         // Estimated row height in pixels; zero uses one layout unit.
+	FollowEnd bool                        // Start at the bottom and follow growth until the user scrolls away.
+
+	width         float32
+	epoch         *rasm.LayoutEpoch
+	scale         float32
+	heights       heights
+	pending       map[int]bool
+	adding        *rasm.Base
+	start         int // Model index of Child(0).
+	first         int // Scroll anchor for the next layout.
+	appliedScroll int // Last input consumed by the row anchor.
+	inset         float32
+	pinned        bool
 }
 
 // New builds rows on demand; build must return a fresh detached widget for each zero-based index.
 func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 	v := &VirtualList{
-		build: build, count: max(0, count), height: o.Height, estimate: o.Estimate,
-		follow: o.FollowEnd, pinned: o.FollowEnd, mounted: make(map[int]*rasm.Base),
-		pending: make(map[int]bool), Rows: 8,
+		Count: count, Build: build, Height: o.Height, Estimate: o.Estimate, FollowEnd: o.FollowEnd,
 	}
-	rasm.InitBase(v, &v.Viewport)
+	v.Init()
 	o.Apply(v)
 
 	return v
+}
+
+// Init binds the viewport once without building any rows.
+func (v *VirtualList) Init() {
+	if v.OwnerBase() != nil {
+		return
+	}
+
+	v.Count = max(0, v.Count)
+	v.pinned = v.FollowEnd
+	rasm.InitBase(v, &v.Viewport)
+}
+
+// Accept admits only the row being mounted by the list.
+func (v *VirtualList) Accept(child *rasm.Base) bool {
+	return child != nil && child == v.adding
 }
 
 // WidgetInfo identifies the interactive scrolling viewport.
@@ -59,29 +77,29 @@ func (v *VirtualList) SetRows(rows int) {
 // SetCount appends or removes rows at the end after the backing model changes.
 func (v *VirtualList) SetCount(total int) {
 	total = max(0, total)
-	if total == v.count {
+	if total == v.Count {
 		return
 	}
 
 	v.anchor()
 
 	if total == 0 {
-		clear(v.mounted)
+		clear(v.pending)
 		v.heights.reset(v.heights.estimate)
 
 		v.first, v.inset = 0, 0
-		v.pinned = v.follow
-	} else if total < v.count {
+		v.pinned = v.FollowEnd
+	} else if total < v.Count {
 		for key := range v.heights.rows {
 			i := key - v.heights.origin
 			if i >= total {
-				delete(v.mounted, i)
 				v.heights.set(i, 0)
 			}
 		}
 	}
 
-	v.count = total
+	v.Count = total
+	v.releaseFrom(max(0, total-v.start))
 	v.Relayout()
 }
 
@@ -92,23 +110,27 @@ func (v *VirtualList) Prepend(added int) {
 	}
 
 	v.anchor()
+	clear(v.pending)
 
-	if v.count > 0 {
+	if v.Count > 0 {
 		v.first += added
 
 		v.heights.origin -= added
 	}
 
-	v.count += added
-
-	clear(v.mounted)
+	v.Count += added
+	v.releaseFrom(0)
 	v.Relayout()
 }
 
 // Refresh invalidates one changed model row and rebuilds it when visible.
 func (v *VirtualList) Refresh(index int) {
-	if index < 0 || index >= v.count {
+	if index < 0 || index >= v.Count {
 		return
+	}
+
+	if v.pending == nil {
+		v.pending = make(map[int]bool)
 	}
 
 	v.pending[index] = true
@@ -117,7 +139,7 @@ func (v *VirtualList) Refresh(index int) {
 
 // ScrollToItem aligns index to the top where possible, ignoring invalid indices.
 func (v *VirtualList) ScrollToItem(index int) {
-	if index < 0 || index >= v.count {
+	if index < 0 || index >= v.Count {
 		return
 	}
 
@@ -136,9 +158,9 @@ func (v *VirtualList) ScrollToEnd() {
 
 // Measure reports the viewport size without constructing rows.
 func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
-	h := float32(v.height)
+	h := float32(v.Height)
 	if h <= 0 {
-		h = float32(v.Rows) * rd.LayoutUnit()
+		h = float32(cmp.Or(v.Rows, 8)) * rd.LayoutUnit()
 	}
 
 	return 12 * rd.LayoutUnit(), h
@@ -152,46 +174,35 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	r := v.LayoutRect
 	width := max(1, r.W()-scroll.BarWidth(rd))
 
-	if width != v.width || v.scale != rd.ViewScale || v.epoch != rd.LayoutEpoch() {
+	estimate := float32(v.Estimate)
+	if estimate <= 0 {
+		estimate = max(1, rd.LayoutUnit())
+	}
+
+	if width != v.width || v.scale != rd.ViewScale || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
 		v.width, v.scale, v.epoch = width, rd.ViewScale, rd.LayoutEpoch()
-
-		estimate := float32(v.estimate)
-
-		if estimate <= 0 {
-			estimate = max(1, rd.LayoutUnit())
-		}
-
 		v.heights.reset(estimate)
 	}
 
 	if r.H() <= 0 || r.W() <= 0 {
-		v.trim(0, 0)
+		clear(v.pending)
+		v.releaseFrom(0)
 
 		return
 	}
 
-	last := v.fill(rd)
-	v.trim(v.first, last)
-
-	v.start = v.first
+	v.mount(rd)
 
 	y := r.Ymin - v.inset
 
-	for i := v.first; i < last; i++ {
-		row := v.mounted[i]
-		slot := i - v.first
-
-		if slot >= len(v.Kids) || v.Kids[slot] != row {
-			v.AddAt(row, slot)
-		}
-
-		h := v.heights.rows[v.heights.origin+i]
-		rasm.Arrange(row, r.Xmin, y, width, h, rd)
+	for slot := range v.ChildCount() {
+		h := v.heights.rows[v.heights.origin+v.start+slot]
+		rasm.Arrange(v.Child(slot), r.Xmin, y, width, h, rd)
 
 		y += h
 	}
 
-	total := v.heights.top(v.count)
+	total := v.heights.top(v.Count)
 	v.SetExtent(float32(total))
 
 	v.appliedScroll = int(math.Round(v.heights.top(v.first) + float64(v.inset)))
@@ -200,19 +211,20 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	}
 
 	v.Scroll = v.appliedScroll
-	v.pinned = v.follow && v.appliedScroll >= int(math.Round(total-float64(r.H())))
+	v.pinned = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
 }
 
 func (v *VirtualList) anchor() {
 	// Interpret input against the same heights that set the scrollbar range.
 	v.applyScroll()
 
-	for i := range v.pending {
-		delete(v.mounted, i)
-		v.heights.set(i, 0)
+	if v.inset < -v.LayoutRect.H() {
+		v.seek(int(math.Round(v.heights.top(v.first) + float64(v.inset))))
 	}
 
-	clear(v.pending)
+	for i := range v.pending {
+		v.heights.set(i, 0)
+	}
 }
 
 func (v *VirtualList) applyScroll() {
@@ -224,7 +236,7 @@ func (v *VirtualList) applyScroll() {
 	delta := pos - v.appliedScroll
 
 	v.appliedScroll = pos
-	v.pinned = pos > 0 && pos >= int(math.Round(v.heights.top(v.count)-float64(v.LayoutRect.H())))
+	v.pinned = pos > 0 && pos >= int(math.Round(v.heights.top(v.Count)-float64(v.LayoutRect.H())))
 
 	if pos > 0 && delta < 0 && delta >= -v.H {
 		v.inset += float32(delta)
@@ -232,33 +244,102 @@ func (v *VirtualList) applyScroll() {
 		return
 	}
 
-	v.first = v.heights.at(max(0, pos), v.count)
+	v.seek(pos)
+}
+
+func (v *VirtualList) seek(pos int) {
+	v.first = v.heights.at(max(0, pos), v.Count)
 	v.inset = max(0, float32(float64(pos)-v.heights.top(v.first)))
 }
 
-func (v *VirtualList) fill(rd *rasm.Renderer) int {
-	if v.pinned || v.first >= v.count {
-		v.first, v.inset = v.count, 0
+func (v *VirtualList) mount(rd *rasm.Renderer) {
+	if v.pinned || v.first >= v.Count {
+		v.first, v.inset = v.Count, 0
 	}
+
+	refresh := v.pending
+
+	v.pending = nil
+
+	anchor, old := v.first, v.ChildCount()
+	last := v.fill(func(index int) float32 {
+		// Expanding left puts every new row after this index; expanding right puts them before it.
+		slot := min(max(0, index-v.start), old)
+		if index >= anchor {
+			slot += v.ChildCount() - old
+		}
+
+		if index >= v.start && index < v.start+old && !refresh[index] {
+			return v.rowHeight(rd, index, v.Child(slot).BaseWidget())
+		}
+
+		row := v.buildRow(index)
+		height := v.rowHeight(rd, index, row)
+		v.add(row, slot)
+
+		return height
+	})
+	v.trim(v.start+old, last, refresh)
+
+	v.start = v.first
+
+	if v.pending != nil {
+		v.Reflow()
+	} else {
+		clear(refresh)
+
+		v.pending = refresh
+	}
+}
+
+func (v *VirtualList) add(row *rasm.Base, slot int) {
+	v.adding = row
+
+	ok := v.AddAt(row, slot)
+
+	v.adding = nil
+
+	if !ok {
+		panic("virtuallist: cannot mount row")
+	}
+}
+
+func (v *VirtualList) buildRow(index int) *rasm.Base {
+	if v.Build == nil {
+		panic("virtuallist: non-empty list requires Build")
+	}
+
+	row := rasm.InitBase(v.Build(index))
+	if row == nil || row.ParentWidget() != nil || row.Ctx() != nil || v.IsWithin(row) {
+		panic("virtuallist: Build must return a fresh detached widget")
+	}
+
+	return row
+}
+
+func (v *VirtualList) fill(rowHeight func(int) float32) int {
+	last, bottom := v.first, -v.inset
 
 	for v.inset < 0 && v.first > 0 {
 		v.first--
 
-		v.inset += v.rowHeight(rd, v.first)
+		v.inset += rowHeight(v.first)
 	}
 
-	v.inset = max(0, v.inset)
-	if v.first < v.count {
-		if h := v.rowHeight(rd, v.first); v.inset >= h {
-			v.inset = h - 1
-		}
+	if v.inset < 0 {
+		bottom, v.inset = bottom+v.inset, 0
 	}
 
 	height := v.LayoutRect.H()
-	last, bottom := v.first, -v.inset
 
-	for last < v.count && bottom < height {
-		bottom += v.rowHeight(rd, last)
+	for last < v.Count && bottom < height {
+		h := rowHeight(last)
+		if last == v.first && v.inset >= h {
+			v.inset = h - 1
+			bottom = -v.inset
+		}
+
+		bottom += h
 		last++
 	}
 
@@ -267,7 +348,7 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 		for bottom < height && v.first > 0 {
 			v.first--
 
-			bottom += v.rowHeight(rd, v.first)
+			bottom += rowHeight(v.first)
 		}
 
 		v.inset = max(0, bottom-height)
@@ -276,18 +357,12 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 	return last
 }
 
-func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
-	row := v.mounted[index]
-	if row == nil {
-		row = rasm.BaseOf(v.build(index))
-		v.mounted[index] = row
-	}
-
+func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
 	if h := v.heights.rows[v.heights.origin+index]; h == 0 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
-	} else if row.Parent == nil {
+	} else if row.ParentWidget() == nil {
 		return h
 	}
 
@@ -299,17 +374,28 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
 	return height
 }
 
-func (v *VirtualList) trim(first, last int) {
-	for i := range v.mounted {
-		if i < first || i >= last {
-			delete(v.mounted, i)
-		}
-	}
+func (v *VirtualList) trim(oldEnd, last int, refresh map[int]bool) {
+	// Walk both ranges backwards; a replacement sits just before the old row at the same index.
+	for slot := v.ChildCount() - 1; oldEnd > v.start; slot-- {
+		if last > v.first && last > oldEnd {
+			last--
 
-	for i, row := range slices.Backward(v.Kids) {
-		if v.mounted[v.start+i] != row {
-			row.Free()
+			continue
 		}
+
+		if last > v.first && last == oldEnd && !refresh[last-1] {
+			last--
+		} else {
+			v.Child(slot).BaseWidget().Free()
+		}
+
+		oldEnd--
+	}
+}
+
+func (v *VirtualList) releaseFrom(slot int) {
+	for i := v.ChildCount() - 1; i >= slot; i-- {
+		v.Child(i).BaseWidget().Free()
 	}
 }
 

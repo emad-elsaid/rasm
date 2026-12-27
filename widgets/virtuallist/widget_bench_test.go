@@ -17,6 +17,49 @@ func BenchmarkWidget(b *testing.B) {
 	})
 }
 
+func BenchmarkVirtualList_Arrange(b *testing.B) {
+	for _, count := range []int{100, 1_000_000} {
+		for _, step := range []int{0, 1, count * 9 / 10} {
+			b.Run(fmt.Sprintf("rows=%d/step=%d", count, step), func(b *testing.B) {
+				var built, measured, visited int
+
+				v := New(count, rows(func(i int) int {
+					built++
+
+					return 20 + i%2*10
+				}, &measured), Opt{Estimate: 25})
+				rd := rasm.NewRenderer()
+				rasm.Arrange(v, 0, 0, 200, 100, rd)
+
+				built, measured = 0, 0
+
+				first := step
+
+				b.ReportAllocs()
+
+				for b.Loop() {
+					if step > 0 {
+						v.ScrollToItem(first)
+						rasm.Arrange(v, 0, 0, 200, 100, rd)
+
+						first = step - first
+					}
+
+					for i := range v.ChildCount() {
+						if v.Child(i) != nil {
+							visited++
+						}
+					}
+				}
+
+				b.ReportMetric(float64(built)/float64(b.N), "builds/op")
+				b.ReportMetric(float64(measured)/float64(b.N), "measures/op")
+				b.ReportMetric(float64(visited)/float64(b.N), "visits/op")
+			})
+		}
+	}
+}
+
 func BenchmarkVirtualList_Prepend(b *testing.B) {
 	for _, stride := range []int{1, 101} {
 		for _, size := range []int{64, 4096, 65536} {
