@@ -163,7 +163,7 @@ func TestVideo_SetVideo(t *testing.T) {
 		view.OnEnded = func() { t.Error("callback after Free") }
 
 		player.Seek(player.Duration())
-		player.prepare()
+		finishSeek(t, player)
 		player.advance(player.image.Deadline)
 		require.Nil(t, view.Video())
 		player.Play()
@@ -710,7 +710,7 @@ func TestPlayer_Seek(t *testing.T) {
 	})
 
 	t.Run("shared views prepare once and publish together", func(t *testing.T) {
-		a := rasm.Init(&Video{Source: bytes.NewReader(videoclip.Bytes()), Paused: true})
+		a := rasm.Init(&Video{Source: bytes.NewReader(videoclip.Bytes()), Paused: true, ImageFit: rasm.FitContain})
 		b := rasm.Init(&Video{})
 		v := a.Video()
 		b.SetVideo(v, rasm.FitContain)
