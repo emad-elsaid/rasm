@@ -54,6 +54,15 @@ func (c *Store) Stats() Stats {
 	return st
 }
 
+// Peek returns a published result without starting another decode.
+func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
+	if e := c.entries[keyOf(src, target)]; e != nil {
+		return e.ib
+	}
+
+	return nil
+}
+
 // Lookup returns an existing image or grants one caller a request to decode unlocked.
 func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Request) {
 	if src == "" {
@@ -130,6 +139,7 @@ func (c *Store) Poll(record func(string, imbuf.ImageInfo)) int {
 			})
 		} else {
 			c.stats.Failed++
+			c.free(e)
 		}
 	}
 

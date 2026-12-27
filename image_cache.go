@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"container/list"
 	"image"
 	"slices"
 	"sync"
@@ -12,6 +13,8 @@ import (
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
 
+const idleSourceLimit = 256
+
 // ImageCache owns decoded images, animation playback and redraw subscriptions. Its zero value is ready to use.
 type ImageCache struct {
 	mu        sync.Mutex
@@ -20,6 +23,9 @@ type ImageCache struct {
 	epoch     *byte // Unique refresh token without retaining the cache in a widget.
 	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
 	sources   map[string]*imageSource
+	idle      list.List
+	active    map[*imageSource]struct{}
+	painting  int
 	timed     map[*TimedImage][]imageDamage
 	notify    func(any)
 	notifyArg any
@@ -50,10 +56,16 @@ func (c *ImageCache) Stats() ImageCacheStats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return ImageCacheStats(c.store.Stats())
+	st := c.store.Stats()
+
+	return ImageCacheStats{
+		Bytes: st.Bytes, Budget: st.Budget, Entries: st.Entries, Sources: len(c.sources),
+		Pending: st.Pending, Decoded: st.Decoded, Failed: st.Failed, Cancelled: st.Cancelled,
+		Evicted: st.Evicted, DecodeTime: st.DecodeTime,
+	}
 }
 
-// Info probes the source on first use and caches its header.
+// Info caches successful headers and retries failed probes on the next call.
 func (c *ImageCache) Info(src string) (imbuf.ImageInfo, bool) {
 	return c.probe(src, nil)
 }
@@ -64,8 +76,8 @@ func (c *ImageCache) Poll() int {
 	defer c.mu.Unlock()
 
 	return c.store.Poll(func(path string, info imbuf.ImageInfo) {
-		if s := c.sourceLocked(path); s.state <= 0 {
-			s.info, s.state = info, 1
+		if s := c.source(path); s.info.Width == 0 {
+			s.info = info
 		}
 	})
 }
@@ -134,11 +146,11 @@ func (c *ImageCache) Clear() {
 
 	var views []imageDamage
 
-	for _, s := range c.sources {
+	for s := range c.active {
 		views = append(views, s.waiters...)
 	}
 
-	c.sources = nil
+	c.resetSources()
 	c.mu.Unlock()
 	queueImageViews(views)
 }
@@ -151,7 +163,7 @@ func (c *ImageCache) Exit() {
 	c.epoch = new(byte)
 	c.store.Reset()
 
-	c.sources = nil
+	c.resetSources()
 
 	for v := range c.timed {
 		v.forgetCache(c)
@@ -163,6 +175,12 @@ func (c *ImageCache) Exit() {
 // Tick advances visible animations and damages changed rectangles.
 func (c *ImageCache) Tick() bool {
 	return c.tickVisible(nil)
+}
+
+func (c *ImageCache) resetSources() {
+	c.sources = nil
+	c.active = nil
+	c.idle.Init()
 }
 
 func (c *ImageCache) cached(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
@@ -192,14 +210,8 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	}
 }
 
+// source finds or creates a record under c.mu.
 func (c *ImageCache) source(src string) *imageSource {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	return c.sourceLocked(src)
-}
-
-func (c *ImageCache) sourceLocked(src string) *imageSource {
 	if src == "" {
 		return nil
 	}
@@ -212,22 +224,73 @@ func (c *ImageCache) sourceLocked(src string) *imageSource {
 	if s == nil {
 		s = &imageSource{path: src}
 		c.sources[src] = s
+		c.retainIdle(s)
+	} else if s.idle != nil {
+		c.idle.MoveToFront(s.idle)
 	}
 
 	return s
 }
 
-// sourceInfo probes the header once; the file is read outside c.mu.
-func (c *ImageCache) sourceInfo(s *imageSource, data []byte) (imbuf.ImageInfo, bool) {
-	c.mu.Lock()
+func (c *ImageCache) pin(s *imageSource) {
+	if s.idle != nil {
+		c.idle.Remove(s.idle)
 
-	if s.state != 0 {
-		info, ok := s.info, s.state > 0
-		c.mu.Unlock()
-
-		return info, ok
+		s.idle = nil
 	}
 
+	if c.active == nil {
+		c.active = make(map[*imageSource]struct{})
+	}
+
+	c.active[s] = struct{}{}
+}
+
+func (c *ImageCache) retainIdle(s *imageSource) {
+	if c.sources[s.path] != s || s.animLoading != nil || s.animStep || len(s.waiters) > 0 {
+		return
+	}
+
+	if _, active := c.active[s]; c.painting > 0 && active {
+		return // A repaint replaces covered waiters before drawing their new frames.
+	}
+
+	delete(c.active, s)
+
+	s.idle = c.idle.PushFront(s)
+	if c.idle.Len() > idleSourceLimit {
+		old, _ := c.idle.Remove(c.idle.Back()).(*imageSource)
+		delete(c.sources, old.path)
+	}
+}
+
+func (c *ImageCache) endPass() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.painting--
+	if c.painting == 0 {
+		for s := range c.active {
+			c.retainIdle(s)
+		}
+	}
+}
+
+func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
+	if src == "" {
+		return imbuf.ImageInfo{}, false
+	}
+
+	c.mu.Lock()
+
+	if s := c.sources[src]; s != nil && s.info.Width > 0 {
+		info := c.source(src).info
+		c.mu.Unlock()
+
+		return info, true
+	}
+
+	epoch := c.epoch
 	c.mu.Unlock()
 
 	var (
@@ -238,31 +301,34 @@ func (c *ImageCache) sourceInfo(s *imageSource, data []byte) (imbuf.ImageInfo, b
 	if data != nil {
 		i, ok = c.decoders.Probe(data)
 	} else {
-		i, ok = c.decoders.ProbeFile(s.path)
+		i, ok = c.decoders.ProbeFile(src)
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if s.state == 0 {
-		if ok {
-			s.info = i
-			s.state = 1
-		} else {
-			s.state = -1
-		}
+	if !ok || epoch != c.epoch {
+		return i, ok
 	}
 
-	return s.info, s.state > 0
+	s := c.source(src)
+	if s.info.Width == 0 {
+		s.info = i
+	}
+
+	return s.info, true
 }
 
-func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
-	s := c.source(src)
-	if s == nil {
-		return imbuf.ImageInfo{}, false
+func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	whole, ok := c.wholeLocked(src, want)
+	if !ok {
+		return nil
 	}
 
-	return c.sourceInfo(s, data)
+	return c.store.Peek(src, whole)
 }
 
 func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
@@ -270,8 +336,7 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 		return imbuf.ImageFit{}, false
 	}
 
-	s := c.sourceLocked(src)
-	if s.state <= 0 {
+	if s := c.sources[src]; s == nil || s.info.Width == 0 {
 		w := want
 
 		w.Fit += imbuf.FitWhole
@@ -279,11 +344,18 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 		return w, true
 	}
 
-	return imbuf.WholeFit(s.info, want)
+	return imbuf.WholeFit(c.source(src).info, want)
 }
 
-func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
+func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
 	c.mu.Lock()
+
+	s := c.source(src)
+	if s == nil {
+		c.mu.Unlock()
+
+		return nil
+	}
 
 	for !s.animChecked && s.animLoading != nil {
 		ch := s.animLoading
@@ -292,39 +364,35 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 		c.mu.Lock()
 	}
 
-	if s.animChecked {
-		a := s.anim
+	if s.animChecked || c.sources[src] != s {
+		if c.painting > 0 && s.animFrame != nil && c.sources[src] == s {
+			c.pin(s)
+		}
+
+		frame := s.animFrame
 		c.mu.Unlock()
 
-		return a
+		return frame
 	}
+
+	c.pin(s)
 
 	s.animLoading = make(chan struct{})
 
 	w, h := max(1, s.info.Width), max(1, s.info.Height)
 	c.mu.Unlock()
 
-	var (
-		a     *imbuf.Anim
-		first *imbuf.ImBuf
-		delay time.Duration
-	)
-
 	if data == nil {
 		data, _ = imbuf.ReadFileLimit(nil, s.path, 0)
 	}
 
-	if data != nil {
-		if an, err := c.decoders.OpenAnim(data, w, h); err == nil {
-			a = an
-			first, delay = a.Next()
-		}
-	}
+	a, _ := c.decoders.OpenAnim(data, w, h)
+	first, delay := a.Next()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	s.animChecked = true
+	s.animChecked = a != nil || s.info.Width > 0
 	s.anim = a
 
 	if first != nil {
@@ -335,19 +403,7 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	close(s.animLoading)
 
 	s.animLoading = nil
-
-	return a
-}
-
-// animFrame reads the current animation frame under the lock shared with Tick.
-func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
-	s := c.source(src)
-	if s == nil || c.sourceAnim(s, data) == nil {
-		return nil
-	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.retainIdle(s)
 
 	return s.animFrame
 }
@@ -357,8 +413,11 @@ func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
 		return view.ctx == ctx && (all || view.rect.In(rect))
 	}
 
-	for _, s := range c.sources {
+	for s := range c.active {
 		s.waiters = slices.DeleteFunc(s.waiters, covered)
+		if len(s.waiters) == 0 {
+			c.retainIdle(s)
+		}
 	}
 
 	for v, views := range c.timed {
@@ -403,6 +462,8 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 			continue
 		}
 
+		c.retainIdle(s)
+
 		if ib != nil {
 			s.animFrame = ib
 			s.animDue = now.Add(animDelay(delay))
@@ -438,7 +499,7 @@ func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Time) ([]*TimedImag
 
 	var due []*imageSource
 
-	for _, s := range c.sources {
+	for s := range c.active {
 		if s.anim == nil || s.animFrame == nil || s.animStep {
 			continue
 		}

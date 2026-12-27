@@ -3449,7 +3449,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		}
 	}
 
-	imagePassBegin(ctx, rect)
+	defer imagePassBegin(ctx, rect).endPass()
 
 	w, h := frame.width, frame.height
 	rd := frame.renderer

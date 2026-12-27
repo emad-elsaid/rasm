@@ -9,6 +9,7 @@ type ImageCacheStats struct {
 	Bytes      int64
 	Budget     int64
 	Entries    int
+	Sources    int // Resident source records, including up to 256 idle records, separate from pixel bytes.
 	Pending    int
 	Decoded    int
 	Failed     int

@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -234,6 +235,93 @@ func TestContext_SetImageCache(t *testing.T) {
 	require.Empty(t, ctx.Dirty)
 }
 
+func TestImageCache_Info(t *testing.T) {
+	t.Run("retry after creation", func(t *testing.T) {
+		cache := NewImageCache()
+		path := filepath.Join(t.TempDir(), "missing.png")
+		_, ok := cache.Info(path)
+		require.False(t, ok)
+		require.Nil(t, cache.Get(path, imgFit()))
+		require.Equal(t, 1, cache.Poll())
+
+		require.NoError(t, os.Rename(writeCachePNG(t, 4, 4), path))
+
+		info, ok := cache.Info(path)
+		require.True(t, ok)
+		require.Equal(t, 4, info.Width)
+		require.Nil(t, cache.Get(path, imgFit()))
+		require.Equal(t, 1, cache.Poll())
+		require.NotNil(t, cache.Get(path, imgFit()))
+	})
+
+	t.Run("dead paths", func(t *testing.T) {
+		cache := NewImageCache()
+		for i := range 50000 {
+			cache.Info("missing/" + strconv.Itoa(i))
+		}
+
+		require.Zero(t, cache.Stats().Sources)
+	})
+
+	t.Run("concurrent successful probes", func(t *testing.T) {
+		cache := NewImageCache()
+		data, err := os.ReadFile(writeCachePNG(t, 4, 4))
+		require.NoError(t, err)
+
+		var wg sync.WaitGroup
+
+		for range 4 {
+			wg.Go(func() {
+				for i := range idleSourceLimit * 2 {
+					info, ok := cache.probe(strconv.Itoa(i), data)
+					if !ok || info.Width != 4 {
+						t.Errorf("unexpected probe %v, %v", info, ok)
+
+						return
+					}
+				}
+			})
+		}
+
+		wg.Wait()
+		require.Equal(t, idleSourceLimit, cache.Stats().Sources)
+		require.Zero(t, cache.Stats().Bytes)
+	})
+
+	for _, reset := range []string{"Clear", "Exit"} {
+		t.Run(reset+" during probe", func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			d := gifcodec.Decoder()
+			probe := d.Probe
+
+			d.Probe = func(data []byte) (imbuf.ImageInfo, bool) {
+				close(started)
+				<-release
+
+				return probe(data)
+			}
+
+			cache := NewImageCache(d)
+			path := writeGIF(t)
+
+			var wg sync.WaitGroup
+
+			wg.Go(func() { cache.Info(path) })
+			<-started
+
+			if reset == "Clear" {
+				cache.Clear()
+			} else {
+				cache.Exit()
+			}
+
+			close(release)
+			wg.Wait()
+			require.Zero(t, cache.Stats().Sources)
+		})
+	}
+}
+
 func TestImageCache_Clear(t *testing.T) {
 	c := NewImageCache(gifcodec.Decoder())
 	ctx := NewContext(nil)
@@ -273,6 +361,58 @@ func TestImageCache_Clear(t *testing.T) {
 }
 
 func TestImagePassBegin(t *testing.T) {
+	t.Run("playback survives source pressure between passes and windows", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		a, b := &Context{images: cache}, &Context{images: cache}
+		rect := Pixels(0, 0, 4, 4)
+		path := writeGIF(t)
+		frame := cache.animFrame(path, nil)
+		require.NotNil(t, frame)
+
+		imageNoteWaiter(a, path, rect, frame.Key)
+		imageNoteWaiter(b, path, rect, frame.Key)
+		cache.Get(path, imgFit())
+		cache.SetBudget(0)
+
+		data, err := os.ReadFile(writeCachePNG(t, 4, 4))
+		require.NoError(t, err)
+
+		for _, ctx := range []*Context{a, b} {
+			pass := imagePassBegin(ctx, rect)
+
+			for i := range idleSourceLimit + 1 {
+				cache.probe(strconv.Itoa(i), data)
+			}
+
+			if ctx == b {
+				require.Same(t, frame, cache.animFrame(path, nil))
+				imageNoteWaiter(b, path, rect, frame.Key)
+			}
+
+			pass.endPass()
+			require.Zero(t, imageNextDue(a))
+			require.NotZero(t, imageNextDue(b))
+			require.Equal(t, idleSourceLimit+1, cache.Stats().Sources)
+			cache.FrameBegin()
+		}
+
+		require.Equal(t, 1, cache.Poll())
+
+		still := cache.Get(path, imgFit())
+		require.NotNil(t, still)
+		imageNoteWaiter(b, path, Pixels(4, 0, 4, 4), still.Key)
+		cache.FrameBegin()
+		cache.FrameBegin()
+		require.Same(t, still, cache.Get(path, imgFit()))
+
+		cache.source(path).animDue = time.Now().Add(-time.Second)
+		require.True(t, cache.Tick())
+		require.Empty(t, a.pending)
+		require.NotEmpty(t, b.pending)
+		b.SetImageCache(nil)
+		require.Equal(t, idleSourceLimit, cache.Stats().Sources)
+	})
+
 	t.Run("Partly visible timed image", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
@@ -290,7 +430,7 @@ func TestImagePassBegin(t *testing.T) {
 
 		rd.imageRefDraw(ctx, &imageRef{kind: imageRefTimed, timed: v}, FitFill, 0, [4]float32{-5, 0, 10, 10}, 1)
 		require.Contains(t, c.timed, v)
-		imagePassBegin(ctx, Pixels(0, 0, 5, 10))
+		imagePassBegin(ctx, Pixels(0, 0, 5, 10)).endPass()
 		require.NotContains(t, c.timed, v)
 	})
 
@@ -322,9 +462,9 @@ func TestImagePassBegin(t *testing.T) {
 
 	require.Zero(t, imageNextDue(b))
 	require.NotZero(t, imageNextDue(a))
-	imagePassBegin(a, right)
+	imagePassBegin(a, right).endPass()
 	require.NotZero(t, imageNextDue(a))
-	imagePassBegin(a, left)
+	imagePassBegin(a, left).endPass()
 	require.Zero(t, imageNextDue(a))
 }
 
@@ -770,8 +910,9 @@ func TestImageNoteTimed(t *testing.T) {
 
 	require.NotZero(t, imageNextDue(ctx))
 
-	imagePassBegin(ctx, rect)
+	pass := imagePassBegin(ctx, rect)
 	imageNoteTimed(ctx, v, rect)
+	pass.endPass()
 	ctx.frameTimer()
 	ctx.flushImageDamage()
 	require.Contains(t, ctx.Dirty, rect)
@@ -873,9 +1014,9 @@ func TestImageCache_Tick(t *testing.T) {
 		ctx.SetImageCache(cache)
 
 		src := cache.source(path)
-		_, ok := cache.sourceInfo(src, nil)
+		_, ok := cache.Info(path)
 		require.True(t, ok)
-		require.NotNil(t, cache.sourceAnim(src, nil))
+		require.NotNil(t, cache.animFrame(path, nil))
 
 		ctx.FullDirty = false
 
@@ -912,10 +1053,10 @@ func TestImageCache_Source(t *testing.T) {
 	ctx.SetImageCache(cache)
 
 	src := cache.source(path)
-	_, ok := cache.sourceInfo(src, nil)
+	_, ok := cache.Info(path)
 	require.True(t, ok)
 
-	a := cache.sourceAnim(src, nil)
+	a := cache.animFrame(path, nil)
 	require.NotNil(t, a, "the GIF opens as an animation")
 	require.NotNil(t, src.animFrame)
 

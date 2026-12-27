@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"container/list"
 	"crypto/sha256"
 	"fmt"
 	"image"
@@ -26,9 +27,9 @@ const (
 )
 
 type imageSource struct {
-	path  string
-	state int // 0 unknown, 1 read, -1 not an image
-	info  imbuf.ImageInfo
+	path string
+	idle *list.Element
+	info imbuf.ImageInfo
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
@@ -73,12 +74,15 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 }
 
 // A redraw replaces the waiters it fully covers.
-func imagePassBegin(ctx *Context, rect image.Rectangle) {
+func imagePassBegin(ctx *Context, rect image.Rectangle) *ImageCache {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	c.painting++
 	c.dropViews(ctx, rect, ctx.FullDirty)
+
+	return c
 }
 
 func imageVisibleIn(views []imageDamage, ctx *Context) bool {
@@ -107,7 +111,7 @@ func imageNextDue(ctx *Context) time.Time {
 		}
 	}
 
-	for _, s := range c.sources {
+	for s := range c.active {
 		if s.anim != nil && s.animFrame != nil && imageVisibleIn(s.waiters, ctx) {
 			due = earlierDeadline(due, s.animDue)
 		}
@@ -126,7 +130,11 @@ func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	s := c.sourceLocked(source)
+	s := c.source(source)
+	if len(s.waiters) == 0 {
+		c.pin(s)
+	}
+
 	view := imageDamage{ctx, rect, key}
 
 	if !slices.Contains(s.waiters, view) {
@@ -307,9 +315,7 @@ func (r *imageRef) drawFrame(
 		// Poll here because synchronous decoding does not wake the UI thread.
 		c.Poll()
 
-		if whole, ok := c.Whole(source, target); ok {
-			ib = c.cached(source, data, whole)
-		}
+		ib = c.peekWhole(source, target)
 	}
 
 	return ib, source, true
