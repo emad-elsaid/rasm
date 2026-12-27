@@ -11,6 +11,7 @@ A button that stays pressed while its value is on.
 | `Icon` | `icons.Icon` | Optional icon. |
 | `IconOn` | `icons.Icon` | Optional icon while on. |
 | `Flat` | `bool` | Remove the emboss. |
+| `Switch` | `bool` | Show a sliding switch instead of the button and its icons. |
 | `Default` | `*bool` | Reset value. Use `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

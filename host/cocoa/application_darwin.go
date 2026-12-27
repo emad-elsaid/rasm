@@ -363,7 +363,7 @@ func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
 
 	active := sel == objc.RegisterName("windowDidBecomeKey:")
 	if !active {
-		w.ctx.KeyHeld = ""
+		w.ctx.CancelKeys()
 		w.controlClick = false
 		w.ctx.Cancel(0)
 	}

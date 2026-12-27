@@ -133,7 +133,7 @@ func TestResources_AddFont(t *testing.T) {
 		run, width := fonts.PrepareText("test-bold", FontBold, 16, "Hi")
 		require.NotNil(t, run)
 		require.Greater(t, width, float32(0))
-		require.Equal(t, 0, run.font.synth&FontBold)
+		require.Equal(t, 0, run.layout[0].face.synth&FontBold)
 	})
 
 	t.Run("SameFamilyStyleResolution", func(t *testing.T) {
@@ -143,7 +143,7 @@ func TestResources_AddFont(t *testing.T) {
 
 		s := fonts.fontGet("duo", FontBold, 16)
 		require.NotNil(t, s)
-		require.Zero(t, s.synth&FontBold)
+		require.Zero(t, s.pick('A', nil, false).synth&FontBold)
 
 		s = fonts.fontGet("duo", 0, 16)
 		require.NotNil(t, s)
@@ -197,17 +197,15 @@ func TestResources_FontGet(t *testing.T) {
 	fonts := NewResources()
 
 	t.Run("SyntheticBoldSmears", func(t *testing.T) {
-		// the default face has no bold: the slot synthesizes it
-		s := fonts.fontGet("", FontBold, 16)
-		require.NotNil(t, s)
-		require.NotZero(t, s.synth&FontBold)
-		require.Greater(t, s.embolden, float32(0))
-
 		plain, _ := fonts.PrepareText("", 0, 16, "bold")
 		bold, _ := fonts.PrepareText("", FontBold, 16, "bold")
 
 		require.NotNil(t, plain)
 		require.NotNil(t, bold)
+
+		face := bold.layout[0].face
+		require.NotZero(t, face.synth&FontBold)
+		require.Greater(t, face.embolden, float32(0))
 
 		// smeared bold covers at least as many pixels as the plain face
 		sum := func(run *Run) int {
@@ -222,10 +220,6 @@ func TestResources_FontGet(t *testing.T) {
 	})
 
 	t.Run("SyntheticItalicShears", func(t *testing.T) {
-		s := fonts.fontGet("", FontItalic, 16)
-		require.NotNil(t, s)
-		require.NotZero(t, s.synth&FontItalic)
-
 		// the same text, sheared vs not: the shear moves the upper half
 		// right of the unsheared upper half (letter shapes cancel out)
 		plain, _ := fonts.PrepareText("", 0, 16, "Kg")
@@ -233,6 +227,7 @@ func TestResources_FontGet(t *testing.T) {
 
 		require.NotNil(t, plain)
 		require.NotNil(t, ital)
+		require.NotZero(t, ital.layout[0].face.synth&FontItalic)
 
 		upper := func(run *Run) float64 {
 			sum, wsum := 0.0, 0.0
@@ -383,7 +378,7 @@ func TestResources_OpenSlot(t *testing.T) {
 
 		s := tr.openSlot("Style", FontBold, 16)
 		require.NotNil(t, s)
-		require.NotZero(t, s.primary.have&FontBold, "the OS/2 weight is the face's own bold")
+		require.NotZero(t, fontDataOS2Style(s.primary.data, s.primary.index)&FontBold)
 		require.Zero(t, s.primary.synth&FontBold)
 		require.Zero(t, s.primary.embolden)
 

@@ -24,13 +24,14 @@ import (
 type List struct {
 	rasm.Base
 	Edit   *editing.Editor
-	Items  []string
+	Items  []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo bool
 
-	value  float64
-	labels []*text.Text
-	model  rowModel
-	marker marking
+	value   float64
+	labels  []*text.Text
+	model   rowModel
+	marker  marking
+	modelID *byte
 
 	Rows        int
 	Hot         int
@@ -112,14 +113,18 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
-// SetItems replaces the row labels and silently clamps the selected index.
+// SetItems cancels any flat-list rename, replaces the labels and silently clamps the selected index.
 func (w *List) SetItems(items []string) {
 	if w == nil {
 		return
 	}
 
+	if _, flat := w.model.(model); flat && w.RenameRow >= 0 {
+		w.cancelRename()
+	}
+
 	w.Items = slices.Clone(items)
-	w.value = min(w.value, float64(max(0, len(items)-1)))
+	w.value = w.selection(w.value)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -133,19 +138,19 @@ func (w *List) ItemText(i int) string {
 	return w.Items[i]
 }
 
-// ScalarValue returns the selected index.
+// ScalarValue returns the active row index or -1 for no selection.
 func (w *List) ScalarValue() float64 {
 	return w.value
 }
 
 // SetValueSilent selects a row without notifying listeners.
 func (w *List) SetValueSilent(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), false, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), false, w.NoUndo)
 }
 
 // SetValue notifies listeners when the selected index changes.
 func (w *List) SetValue(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), true, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), true, w.NoUndo)
 }
 
 // ClearSelection silently removes the active row without changing multiple-selection marks.
@@ -214,10 +219,11 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
-// Init attaches a row model with no active rename.
+// Init attaches a model whose row indices stay stable until the next Init unless it supplies RowID(int) a11y.ID.
 func (w *List) Init(m rowModel) {
 	w.model, w.Hot, w.RenameRow = m, -1, -1
 	w.marker, _ = m.(marking)
+	w.modelID = nil
 }
 
 // RowPad returns the row inset in pixels at the current scale.
@@ -646,6 +652,16 @@ func (w *List) A11yItem(i int, r *a11y.Node) bool {
 		r.Role = a11y.RoleListBoxOption
 	}
 
+	if ids, ok := ops.(interface{ RowID(row int) a11y.ID }); ok {
+		r.ID = ids.RowID(row)
+	} else {
+		if w.modelID == nil {
+			w.modelID = new(byte)
+		}
+
+		r.ID = a11y.ItemID(w.modelID, row)
+	}
+
 	r.Name = ops.Text(row)
 	r.Flags = a11y.Selectable | a11y.Clickable
 
@@ -775,6 +791,12 @@ func (w *List) BeginRename(row int) {
 		return
 	}
 
+	if _, flat := ops.(model); flat && w.RenameRow < 0 {
+		w.cancelRename()
+
+		return
+	}
+
 	w.Edit = edit
 }
 
@@ -786,6 +808,10 @@ func (w *List) ActiveEdit() *editing.Editor {
 // ClearEdit drops the rename buffer on completion or detachment.
 func (w *List) ClearEdit() {
 	w.Edit = nil
+
+	if _, flat := w.model.(model); flat {
+		w.RenameRow = -1
+	}
 }
 
 // Ime exposes composition during a rename.
@@ -805,6 +831,14 @@ func (w *List) DeleteSelection() bool {
 // DeleteSurrounding removes text around the caret during a rename.
 func (w *List) DeleteSurrounding(before, after int) bool {
 	return textfield.DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
+func (w *List) cancelRename() {
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	}
+
+	w.ClearEdit()
 }
 
 func (w *List) maxScroll() int {
@@ -865,6 +899,14 @@ func (w *List) rowState(row, sel int) int {
 	}
 
 	return st
+}
+
+func (w *List) selection(value float64) float64 {
+	if math.IsNaN(value) {
+		return -1
+	}
+
+	return scalar.Clamp(math.Round(value), -1, float64(len(w.Items)-1))
 }
 
 func (w *List) selectedRow(row, sel int) bool {
@@ -961,6 +1003,10 @@ func (m model) Count() int {
 	return len(w.Items)
 }
 
+func (m model) RowID(row int) a11y.ID {
+	return a11y.ItemID(&m.List.Items[0], row)
+}
+
 func (m model) Text(row int) string {
 	w := m.List
 
@@ -968,12 +1014,7 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
-	w := m.List
-	if len(w.Items) != 0 {
-		return int(w.value)
-	}
-
-	return -1
+	return int(m.List.value)
 }
 
 func (m model) SelectRow(row int) {

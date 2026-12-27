@@ -3,6 +3,7 @@
 package table
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -16,4 +17,32 @@ func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New(columns, items, Opt{})
 	})
+}
+
+func BenchmarkTable_SortBy(b *testing.B) {
+	rows := make([]int, 4096)
+	names := make([]string, len(rows))
+
+	for i := range rows {
+		rows[i] = i * 1597 % len(rows)
+		names[i] = strconv.Itoa(i)
+	}
+
+	for _, tc := range []struct {
+		name string
+		text func(int) string
+	}{
+		{"Stored", func(i int) string { return names[i] }},
+		{"Formatted", strconv.Itoa},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := New([]Column[int]{{Text: tc.text}}, rows, Opt{})
+
+			b.ReportAllocs()
+
+			for b.Loop() {
+				w.SortBy(0, false)
+			}
+		})
+	}
 }

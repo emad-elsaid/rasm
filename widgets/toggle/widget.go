@@ -39,7 +39,7 @@ func New(title string, value bool, o Opt) *Toggle {
 
 	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
 	n.SetTooltip(o.Tooltip)
-	n.Configure(value, checkbox.Opt(o))
+	n.Configure(value, checkbox.Opt{Opt: o.Opt, Default: o.Default, OnChange: o.OnChange})
 
 	if title != "" {
 		n.SetLabel(title)
