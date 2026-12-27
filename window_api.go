@@ -17,7 +17,6 @@ type HostWindow interface {
 	Surface
 
 	Show()
-	Close()
 	Free()
 	IsOpen() bool
 	Run() error
@@ -26,25 +25,23 @@ type HostWindow interface {
 	Running() bool
 	Quit()
 
-	GetSize() (w, h int)
-	SetSize(width, height int)
-	SetTitle(title string)
-
 	Raster() *gpu.Raster
 	Renderer() *Renderer
 	RenderNow() error
 	RequestFrame(vsync bool)
 
 	SetCallbacks(cb WindowCallbacks)
-	Handle() uint32
 	Frames() int
 
 	// RendererName is the attached renderer, or software after a fallback.
 	RendererName() string
+}
 
+// WindowControls lets applications change the title and access host-specific window properties.
+type WindowControls interface {
+	SetTitle(title string)
 	WM(key string, a, b float64)
 	WMGet(key string) (a, b float64, ok bool)
-	SetProgress(state int, value float32) bool
 }
 
 // VSyncWindow optionally controls window frame pacing on the UI thread; compositors may still throttle presentation.

@@ -240,6 +240,8 @@ returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
 and `*wasm.Window`. Set `App.WindowFactory` to supply the window factory for the app and its
 child dialogs. Set `app.Opts.A11y` or `ctx.A11y.Publisher`
 to receive the tree and focused node ID after each rendered frame.
+The publisher can read the nodes until the callback returns. Copy the nodes
+to keep a snapshot beyond the callback.
 
 `a11y` reads the tree through the `a11y.Context` and `a11y.Source` interfaces.
 `rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
@@ -260,8 +262,6 @@ For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
 items. Treat `Items` as read-only while mounted. Replacing dropdown choices
 closes the old menu. A list rename preserves the row ID.
 
-Custom list models can supply `RowID(row int) a11y.ID` to track rows across
-index changes. Otherwise, keep row indices stable until the next `List.ConfigureModel`.
 For tables, keep source indices stable until you call `SetData`.
 Sorting and filtering preserve the IDs of visible records. Tabs follow
 pages, and tree rows follow nodes within the same tree.
