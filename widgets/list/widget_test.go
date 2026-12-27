@@ -311,6 +311,30 @@ func TestList_SetIcons(t *testing.T) {
 }
 
 func TestList_SetItems(t *testing.T) {
+	t.Run("keeps focus after a completed rename", func(t *testing.T) {
+		var names []string
+
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{
+			OnRename: func(row int, name string) {
+				require.Equal(t, 1, row)
+
+				names = append(names, name)
+			},
+		})
+		s := coretest.New(w, 200, 100)
+
+		defer s.Close()
+
+		w.BeginRename(1)
+		s.Key("Renamed", "", 0)
+		s.Key("", "Return", 0)
+		require.False(t, Editing(w))
+		require.True(t, s.Ctx.TakeFocus(w))
+		w.SetItems([]string{"Other"})
+		require.Same(t, &w.Base, s.Ctx.Focus)
+		require.Equal(t, []string{"Renamed"}, names)
+	})
+
 	for _, tc := range []struct {
 		name  string
 		items []string

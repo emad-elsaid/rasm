@@ -796,6 +796,10 @@ func (w *List) ActiveEdit() *editing.Editor {
 // ClearEdit drops the rename buffer on completion or detachment.
 func (w *List) ClearEdit() {
 	w.Edit = nil
+
+	if _, flat := w.model.(model); flat {
+		w.RenameRow = -1
+	}
 }
 
 // Ime exposes composition during a rename.
@@ -818,8 +822,6 @@ func (w *List) DeleteSurrounding(before, after int) bool {
 }
 
 func (w *List) cancelRename() {
-	w.RenameRow = -1
-
 	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
 		ctx.EndEdit(false)
 	}
