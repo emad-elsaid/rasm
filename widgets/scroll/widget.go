@@ -83,12 +83,9 @@ func (n *Viewport) SetScroll(px int) {
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
 func (n *Viewport) SetExtent(height float32) {
-	owner := n.OwnerBase()
 	if n.extent != height {
 		n.extent = height
-
-		owner.Relayout()
-		owner.Invalidate()
+		n.OwnerBase().Relayout()
 	}
 }
 
@@ -156,6 +153,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 func (n *Viewport) ViewportDamage() image.Rectangle {
 	owner := n.OwnerBase()
 	thumb := n.thumbBounds(rasm.RendererOf(owner))
+
 	if thumb == n.lastThumb {
 		return image.Rectangle{}
 	}

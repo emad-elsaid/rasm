@@ -274,6 +274,7 @@ func TestBase_Redraw(t *testing.T) {
 			list := virtuallist.New(1, func(int) rasm.Widget {
 				return text.New(strings.Repeat(label+"\n", 14)+label, text.Opt{})
 			}, virtuallist.Opt{Height: 60})
+
 			clip := image.Rect(0, 0, 200, 60)
 			if tc.clip != 0 {
 				clip.Max.Y = tc.clip
@@ -287,10 +288,14 @@ func TestBase_Redraw(t *testing.T) {
 			require.Greater(t, list.ChildBase(0).H, next.Y)
 
 			var damage image.Rectangle
+
 			ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
-			label = "B"
+			label = "B\nB"
+
 			list.Refresh(0)
+
 			partial := slices.Clone(draw())
+
 			require.False(t, damage.Empty())
 			require.True(t, damage.In(clip), "damage: %v", damage)
 
