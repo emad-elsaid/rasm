@@ -82,6 +82,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
+| `gpu/backends/internal/parity` | Test-only scenes and pixel measurements for independent GL and Vulkan comparisons against software. | gpu |
 | `gpu/backends` | Built-in renderer discovery without device initialization. | gpu and concrete backend packages |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
 | `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |

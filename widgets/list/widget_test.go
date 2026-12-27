@@ -22,6 +22,7 @@ func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *L
 	t.Helper()
 	require.NotNil(t, n)
 	n.SetItems(items)
+	n.SetValueSilent(0)
 
 	ctx := rasm.NewContext(n)
 
@@ -136,11 +137,10 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 4, list.RenameRow)
 	})
 
-	t.Run("ListKeepsValue", func(t *testing.T) {
-		// List and grid indices clamp at zero.
-		require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).ScalarValue()))
-		require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).ScalarValue()),
-			"the toolkit clamps on interaction, not in the constructor")
+	t.Run("bounded selection", func(t *testing.T) {
+		require.InDelta(t, -1, New(nil, 0, Opt{}).ScalarValue(), 0)
+		require.InDelta(t, -1, New([]string{"a", "b"}, -1, Opt{}).ScalarValue(), 0)
+		require.InDelta(t, 0, New([]string{"a"}, 7, Opt{}).ScalarValue(), 0)
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
@@ -225,6 +225,73 @@ func TestScroll(t *testing.T) {
 		def := New(nil, 0, Opt{})
 		require.Equal(t, 5, def.Rows)
 	})
+}
+
+func TestList_SetValue(t *testing.T) {
+	var changes []int
+
+	w := New([]string{"A", "B"}, 0, Opt{
+		OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(w, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	w.SetValueSilent(500)
+	require.InDelta(t, 1, w.ScalarValue(), 0)
+	w.SetValueSilent(-1)
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+	require.Empty(t, changes)
+
+	w.SetValue(500)
+	w.SetValue(2)
+	w.SetValue(-20)
+	w.SetValue(0.5)
+	w.SetValue(math.NaN())
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	w.SetItems(nil)
+	w.SetValue(0)
+	require.Zero(t, w.A11yDo(0, a11y.Click))
+	require.Equal(t, []int{1, -1, 1, -1}, changes)
+}
+
+func TestList_ClearSelection(t *testing.T) {
+	var changes []int
+
+	w := New([]string{"A", "B", "C"}, 0, Opt{
+		OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(w, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	w.SetMark(1, true)
+	w.ClearSelection()
+	require.True(t, w.Marked(1))
+	require.Empty(t, changes)
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	s.Click(w.X+20, w.RowY(2)+w.RowHeight()/2, 0)
+	require.InDelta(t, 2, w.ScalarValue(), 0)
+	require.True(t, s.Ctx.History.Undo())
+	require.InDelta(t, -1, w.ScalarValue(), 0)
+
+	for i := range w.Items {
+		var row a11y.Node
+
+		require.True(t, w.A11yItem(i, &row))
+		require.Zero(t, row.Flags&a11y.Selected)
+	}
+
+	require.True(t, s.Ctx.History.Redo())
+	require.InDelta(t, 2, w.ScalarValue(), 0)
+	require.True(t, w.Marked(1))
+	require.Equal(t, []int{2, -1, 2}, changes)
 }
 
 func TestModel_ResetMarks(t *testing.T) {
@@ -409,7 +476,10 @@ func TestList_SetItems(t *testing.T) {
 		require.InDelta(t, 1, w.ScalarValue(), 0)
 		w.SetItems(nil)
 		require.Empty(t, w.Items)
-		require.Zero(t, w.ScalarValue())
+		require.InDelta(t, -1, w.ScalarValue(), 0)
+		require.Equal(t, -1, model{w}.Selected())
+		w.SetItems([]string{"A"})
+		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})
 
 	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {
@@ -507,9 +577,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)
 
-		l := New(nil, 0, Opt{})
-
-		l.Items = []string{"Alpha", "Beta", "Gamma"}
+		l := New([]string{"Alpha", "Beta", "Gamma"}, 0, Opt{})
 
 		ctx := rasm.NewContext(l)
 
@@ -541,9 +609,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 120)
 
-		l := New(nil, 0, Opt{})
-
-		l.Items = []string{"MMMM"}
+		l := New([]string{"MMMM"}, 0, Opt{})
 
 		ctx := rasm.NewContext(l)
 

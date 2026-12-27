@@ -3430,6 +3430,61 @@ func TestMotion_Pause(t *testing.T) {
 }
 
 func TestMotion_Restart(t *testing.T) {
+	t.Run("SeekDuringReparentedChildReclaim", func(t *testing.T) {
+		p := testPlayer()
+		x := 0
+
+		var trace []string
+
+		v := linearVars(time.Second)
+
+		v.Overwrite = OverwriteAuto
+		v.Events = EvMotionStart | EvMotionComplete
+		v.On = func(_ *Motion, event int) {
+			if event == EvMotionStart {
+				trace = append(trace, "start")
+			} else {
+				trace = append(trace, "finish")
+			}
+		}
+
+		child := Value(&x).To(100).Options(v).Play(p)
+		defer child.Release()
+
+		p.Tick(tickTime(0))
+		p.Tick(tickTime(time.Second))
+		require.False(t, p.Active())
+		require.Equal(t, []string{"start", "finish"}, trace)
+
+		tl := p.Timeline(nil)
+		defer tl.Release()
+
+		v.Events = EvMotionInterrupt
+		v.On = func(*Motion, int) {
+			trace = append(trace, "interrupt")
+
+			tl.Seek(time.Second / 4)
+		}
+		v.Cleanup = func() { trace = append(trace, "cleanup") }
+		Value(&x).To(200).Options(v).Play(p).Release()
+
+		tl.Add(child, "0")
+		require.Equal(t, []string{"start", "finish"}, trace)
+		tl.Seek(time.Second)
+		require.Equal(t, []string{"start", "finish", "interrupt", "start", "cleanup"}, trace)
+		require.Equal(t, time.Second/4, tl.TotalTime())
+		require.Equal(t, 25, x)
+
+		trace = nil
+
+		tl.Restart()
+		require.Zero(t, x)
+		p.Tick(tickTime(2 * time.Second))
+		require.Equal(t, []string{"start", "finish"}, trace)
+		require.Equal(t, 100, x)
+		require.False(t, p.Active())
+	})
+
 	t.Run("FirstTickCrossesRepeat", func(t *testing.T) {
 		p := testPlayer()
 		v := linearVars(100 * time.Millisecond)

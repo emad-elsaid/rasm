@@ -4,6 +4,11 @@
 `value` selects a row by index. Scroll with the wheel and select a row with the arrow keys.
 Double-click a row or press `F2` to rename it.
 
+Use `-1` for no active row. An empty list always has this value.
+`SetValue` and `SetValueSilent` round the index to the nearest integer.
+The constructor and both setters limit the index to the range from `-1` through the last row.
+`ClearSelection` clears the active row silently and preserves row marks.
+
 ## Attributes
 
 | Attribute | Type | Description |
@@ -12,7 +17,7 @@ Double-click a row or press `F2` to rename it.
 | `value` | `int` | Initially selected item index. |
 | `Rows` | `int` | Visible row count. The default is 5. |
 | `Icons` | `[]icons.Icon` | Optional icons parallel to `items`. |
-| `OnChange` | `func(index int)` | Called with the selected index. |
+| `OnChange` | `func(index int)` | Receives the active index or `-1` for no active row. |
 | `OnRename` | `func(index int, name string)` | Called after rename. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |

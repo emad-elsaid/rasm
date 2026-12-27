@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rows"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -78,7 +79,7 @@ func (w *List) SetItems(items []string) {
 	}
 
 	w.Items = slices.Clone(items)
-	w.value = min(w.value, float64(max(0, len(items)-1)))
+	w.value = w.selection(w.value)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -92,19 +93,19 @@ func (w *List) ItemText(i int) string {
 	return w.Items[i]
 }
 
-// ScalarValue returns the selected index.
+// ScalarValue returns the active row index or -1 for no selection.
 func (w *List) ScalarValue() float64 {
 	return w.value
 }
 
 // SetValueSilent selects a row without notifying listeners.
 func (w *List) SetValueSilent(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), false, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), false, w.NoUndo)
 }
 
 // SetValue notifies listeners when the selected index changes.
 func (w *List) SetValue(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, math.Round(max(0, value)), true, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), true, w.NoUndo)
 }
 
 // ClearSelection silently removes the active row without changing multiple-selection marks.
@@ -150,6 +151,14 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
+func (w *List) selection(value float64) float64 {
+	if math.IsNaN(value) {
+		return -1
+	}
+
+	return scalar.Clamp(math.Round(value), -1, float64(len(w.Items)-1))
+}
+
 // Columns computes boundaries for up to 16 columns, giving the first extra width.
 func Columns(n, x0, w int) [17]int {
 	return rows.Columns(n, x0, w)
@@ -175,12 +184,7 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
-	w := m.List
-	if len(w.Items) != 0 {
-		return int(w.value)
-	}
-
-	return -1
+	return int(m.List.value)
 }
 
 func (m model) SelectRow(row int) {
