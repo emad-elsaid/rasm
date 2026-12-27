@@ -283,6 +283,54 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	t.Run("freeing the outgoing header preserves its replacement", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		old := InitBase(new(wakeProbe))
+		next := InitBase(new(wakeProbe))
+
+		ctx.SetHeader(old)
+
+		ctx.Grab = old
+		ctx.unlockPointer = func() bool {
+			old.Free()
+
+			return true
+		}
+
+		ctx.SetHeader(next)
+		require.Nil(t, old.frame)
+		require.Same(t, next, ctx.Header())
+		require.Same(t, ctx, next.Ctx())
+	})
+
+	for _, kind := range []string{"popup", "modal"} {
+		t.Run("Detached cannot open a "+kind+" during Free", func(t *testing.T) {
+			ctx := NewContext(nil)
+			defer ctx.Free()
+
+			parent := &detachFixture{detach: func(*Base) {}}
+			InitBase(parent)
+
+			parent.detached = func(n *Base) {
+				if kind == "popup" {
+					ctx.Popups.Open(n, ctx.Root, nil)
+				} else {
+					ctx.BeginModal(n)
+				}
+			}
+
+			destroyed := 0
+			child := InitBase(&freeFixture{free: func() { destroyed++ }})
+			parent.Add(child)
+			child.Free()
+			require.Equal(t, 1, destroyed)
+			require.Zero(t, ctx.Popups.Len())
+			require.Nil(t, ctx.Modal)
+		})
+	}
+
 	t.Run("Detached remounts a retained descendant across clocks", func(t *testing.T) {
 		parent := &detachFixture{detach: func(*Base) {}}
 		InitBase(parent)

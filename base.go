@@ -796,6 +796,10 @@ func (n *Base) mountable() bool {
 	return n != nil && n.Parent == nil && n.ctxRoot == nil && !n.finalizing
 }
 
+func (n *Base) mountableOverlay() bool {
+	return n.mountable() && !n.freeing
+}
+
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	if n.freeing {
 		return
@@ -826,7 +830,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	if ctx := n.ctxRoot; ctx != nil {
 		if ctx.Root == n {
 			ctx.Root = nil
-		} else {
+		} else if ctx.Header() == n {
 			ctx.viewport.header = nil
 		}
 

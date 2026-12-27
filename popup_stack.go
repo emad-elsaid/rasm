@@ -21,7 +21,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 
-	if ctx == nil || !popup.mountable() {
+	if ctx == nil || !popup.mountableOverlay() {
 		return
 	}
 
