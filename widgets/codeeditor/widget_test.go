@@ -153,6 +153,13 @@ func TestCodeEditor_IndexAt(t *testing.T) {
 		marker := strings.Index(w.Textarea.TextValue(), "…")
 		require.Equal(t, []int{1, len("a\r\nlong line")}, []int{hit(marker), hit(marker + len("…"))})
 		require.Equal(t, "a…\r\nz", w.Textarea.TextValue())
+
+		offset := hit(len("a…\r\n"))
+		require.Equal(t, len("a\r\nlong line\r\n"), offset)
+		textarea.SetCaret(&w.Textarea, 0)
+		w.Unfold()
+		textarea.SetCaret(&w.Textarea, offset)
+		require.Equal(t, offset, textarea.Caret(&w.Textarea))
 	})
 }
 

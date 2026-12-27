@@ -31,7 +31,7 @@ type Gridview struct {
 	colors      [][4]float32
 }
 
-// GridItem describes a preview tile where Color takes precedence over Icon.
+// GridItem shows Color when its alpha is positive and Icon otherwise.
 type GridItem struct {
 	Label string
 	Icon  icons.Icon

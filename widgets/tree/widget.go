@@ -243,7 +243,7 @@ func colName(columns []string, i int) string {
 	return strconv.Itoa(i)
 }
 
-// Select silently selects an owned node and returns its visible row, or -1 for a hidden, rejected or nil item.
+// Select silently selects and returns the row index, or -1 when selecting hidden nodes, clearing with nil or ignoring nonmembers.
 func (w *Tree) Select(item *Node) int {
 	if !selectItem(w, item) || item == nil {
 		return -1

@@ -17,7 +17,8 @@
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
 Construct with `gridview.New(items, value, gridview.Opt{...})`.
-A non-nil color takes precedence over its icon. Use `grid.Tiles()` and `grid.SetTiles(items)` to read or replace tiles.
+A tile shows its color only when the alpha value is greater than zero. Otherwise, it shows its icon.
+Use `grid.Tiles()` and `grid.SetTiles(items)` to read or replace tiles.
 `grid.TileRect(i)` returns the bounds of tile `i`. Edit the copy from `grid.Colors()` and call `grid.SetColors(palette)` to apply it.
 
 ## Examples
