@@ -43,6 +43,32 @@ func TestCurveMapping_Init(t *testing.T) {
 		require.Panics(t, w.Init)
 		require.InDelta(t, height, w.graph.HeightUnits, 0)
 	})
+
+	t.Run("adopt a graph with a channel selected", func(t *testing.T) {
+		w := &CurveMapping{Channels: []string{"R", "G", "B"}}
+		root := &column.Column{Content: []rasm.Widget{&w.graph}}
+		s := coretest.New(root, 400, 320)
+
+		defer s.Close()
+
+		s.Frame()
+		w.graph.SetChannelCount(3)
+		w.graph.SetChannel(2)
+		root.Remove(&w.graph)
+		require.True(t, root.Add(w))
+		s.Frame()
+		require.Equal(t, "B", CurveChannel(w))
+
+		s.Click(w.selector.X+5, w.selector.Y+5, 0)
+		s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
+		require.Len(t, CurvePointsFor(w, "R"), 3)
+		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(w, "B"))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", CurveChannel(w))
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "R", CurveChannel(w))
+	})
 }
 
 func TestCurveMapping_InvalidateContent(t *testing.T) {

@@ -218,6 +218,42 @@ func TestRemoveStop(t *testing.T) {
 	require.InDelta(t, 0.25, w.position.Value, 1e-6)
 }
 
+func TestColorRamp_InvalidateContent(t *testing.T) {
+	w := &ColorRamp{}
+	s := coretest.New(w, 320, 140)
+
+	defer s.Close()
+
+	s.Frame()
+
+	var order []string
+
+	w.OnChange = func([]ColorStop) { order = append(order, "editor") }
+	rasm.On(&w.band, rasm.Handlers{Change: func(rasm.Widget) { order = append(order, "band") }})
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if change, ok := e.(rasm.ChangeEvent); ok && change.N == &w.band.Base {
+			order = append(order, "tap")
+			if len(order) == 1 {
+				rasm.Unbind(s.Ctx)
+			}
+		}
+	}
+
+	s.Click(w.add.X+5, w.add.Y+5, 0)
+	require.False(t, s.Ctx.EventsEnabled())
+	rasm.Bind(s.Ctx)
+	w.Redraw()
+	s.Frame()
+	require.InDelta(t, 0.5, Active(w).Pos, 1e-6)
+	require.InDelta(t, Active(w).Pos, w.position.Value, 1e-6)
+	require.Equal(t, Active(w).Color, w.swatch.ColorValue())
+	require.Equal(t, []string{"tap"}, order)
+
+	s.Click(w.remove.X+5, w.remove.Y+5, 0)
+	require.Equal(t, []string{"tap", "tap", "editor", "band"}, order)
+}
+
 func TestInterpolation(t *testing.T) {
 	r := rasm.Init(&ColorRamp{InitialInterpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")

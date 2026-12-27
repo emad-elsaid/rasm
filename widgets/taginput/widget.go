@@ -124,13 +124,13 @@ func (w *TagInput) Tags() []string {
 func (w *TagInput) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 
-	for _, child := range w.ChildBases() {
-		child.SetEnabled(on)
+	for i := range w.chips.ChildCount() {
+		w.chips.ChildBase(i).SetEnabled(on)
 	}
 
-	for _, child := range w.editor.ChildBases() {
-		child.SetEnabled(on)
-	}
+	w.editor.SetEnabled(on)
+	w.field.SetEnabled(on)
+	w.add.SetEnabled(on)
 }
 
 // AddTag appends a trimmed, nonempty tag unless it already exists.
