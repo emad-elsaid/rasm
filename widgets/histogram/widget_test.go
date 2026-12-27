@@ -21,24 +21,42 @@ func TestSet(t *testing.T) {
 
 	Set(h, []float32{0, 1, 0.5}, 3, 1)
 
-	d := h.data
-	require.Equal(t, 3, d.n)
-	require.Equal(t, 1, d.channels)
-	require.Equal(t, []float32{0, 1, 0.5}, d.bins)
+	require.Equal(t, 1, h.Channels)
+	require.Equal(t, []float64{0, 1, 0.5}, h.Bins)
 
 	// channels clamp to 1..3
 	Set(h, []float32{0, 1, 0.5}, 3, 0)
-	require.Equal(t, 1, h.data.channels)
+	require.Equal(t, 1, h.Channels)
 	Set(h, []float32{0, 1, 0.5}, 3, 5)
-	require.Equal(t, 3, h.data.channels)
+	require.Equal(t, 3, h.Channels)
+	require.Equal(t, []float64{0, 1, 0.5, 0, 0, 0, 0, 0, 0}, h.Bins)
 
 	// a single bin still allocates one slot
 	Set(h, []float32{0.25}, 1, 1)
-	require.Equal(t, 1, h.data.n)
-	require.Len(t, h.data.bins, 1)
+	require.Equal(t, []float64{0.25}, h.Bins)
 }
 
 func TestHistogram_Draw(t *testing.T) {
+	t.Run("live bins and channel count", func(t *testing.T) {
+		bins := []float64{0, 1, 0}
+		h := rasm.Init(&Histogram{Bins: bins})
+		clear(bins)
+
+		rd := rasm.NewRenderer()
+		r := coretest.Frame(rd, 200, 100)
+		rasm.Arrange(h, 0, 0, 200, 100, rd)
+		h.Draw(rd)
+		require.Greater(t, lum(r, 100, 4), lum(r, 4, 4)+30)
+
+		h.Bins = []float64{1, 0, 0, 0, 0, 1}
+		h.Channels = 3
+		h.Draw(rd)
+
+		left, right := pixel(r, 4, 8), pixel(r, 195, 8)
+		require.Greater(t, left>>16&255, left&255+20)
+		require.Greater(t, right&255, right>>16&255+20)
+	})
+
 	t.Run("HistogramDraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)

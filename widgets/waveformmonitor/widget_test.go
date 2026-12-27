@@ -17,6 +17,8 @@ import (
 func TestWaveformMonitor_SetImage(t *testing.T) {
 	t.Run("uniform frame spans all columns", func(t *testing.T) {
 		w := rasm.Init(&waveformmonitor.WaveformMonitor{Input: image.NewUniform(color.White)})
+		require.Nil(t, w.Input)
+
 		rd := rasm.NewRenderer()
 		r := gpu.NewRaster(257, 63)
 		rd.BeginFrame(r, 257, 63)
@@ -38,7 +40,11 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 		{"parade", true, [][2]int{{64, 0}, {192, 256}, {321, 256}, {449, 0}, {578, 256}, {706, 256}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := rasm.Init(&waveformmonitor.WaveformMonitor{Parade: tc.parade})
+			w := rasm.Init(&waveformmonitor.WaveformMonitor{Parade: !tc.parade})
+
+			w.Parade = tc.parade
+			w.SetImage(nil)
+
 			rd := rasm.NewRenderer()
 			u := rd.Unit()
 			width := 257

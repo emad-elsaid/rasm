@@ -9,7 +9,7 @@ video and call `view.Video().Play()`, `Pause()` or `Seek(t)` from their callback
 Pass an `io.ReadSeeker` such as an open `*os.File`, a `*bytes.Reader`, or a
 seekable remote reader. The player checks the size with `Seek(0, io.SeekEnd)`,
 rewinds, and seeks to individual samples during playback. Give each player
-its own cursor. Keep the source open until playback ends and close it yourself.
+its own cursor. Keep the source open for the player's lifetime and close it yourself.
 
 ```go
 file, err := os.Open("movie.mp4")
@@ -29,6 +29,15 @@ displaying it or provide a cached reader that supports seeking. A plain HTTP
 response body can't seek. The source limit is 256 MiB. Check
 `view.Video().Err()` for load failures.
 
+`Init` passes `Source` to the player and clears the field.
+`Paused`, `Repeat`, and `PosterPath` configure that player when it opens.
+During playback, call `Play`, `Pause`, `SetLoop`, or `SetPoster` on the player.
+Change `FitMode` on the view to adjust how frames fit.
+
+The view reads `OnState` and `OnEnded` while it displays the player it opened.
+`OnState` can read `view.Video()` even during `Init`.
+Replacing the player or freeing the view stops these callbacks.
+
 ## Sharing a player
 
 `github.com/emad-elsaid/rasm/widgets/video` includes the MP4 decoder and
@@ -36,6 +45,7 @@ response body can't seek. The source limit is 256 MiB. Check
 `video.OpenFS(fsys, path)` for an `fs.FS`, or `video.OpenReader(src)`
 for a borrowed reader. Attach the same player to multiple views on one UI
 goroutine to share playback and seeking.
+Use `player.SetListener` for shared playback notifications. `SetVideo` preserves the player's listener.
 
 ```go
 player := video.OpenFS(files, "movie.mp4")
@@ -57,11 +67,11 @@ its format. For example, use `import _ "image/png"` for a `.png` poster.
 |---|---|---|
 | `Source` | `io.ReadSeeker` | Borrowed source. `nil` leaves the surface empty. |
 | `Paused` | `bool` | Start with playback paused. |
-| `Repeat` | `bool` | Configure looping. |
-| `PosterPath` | `string` | Optional fallback image on disk. |
+| `Repeat` | `bool` | Start with looping enabled. |
+| `PosterPath` | `string` | Initial fallback image on disk. |
 | `FitMode` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
-| `OnState` | `func(int)` | Called when player state changes. |
-| `OnEnded` | `func()` | Called when state reports ended. |
+| `OnState` | `func(int)` | Receives playback state changes. |
+| `OnEnded` | `func()` | Runs after `OnState` reports `video.Ended`. |
 
 ## Examples
 

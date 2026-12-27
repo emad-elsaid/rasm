@@ -29,6 +29,24 @@ func TestImage_Measure(t *testing.T) {
 }
 
 func TestImage_Draw(t *testing.T) {
+	t.Run("fit changes without replacing the pixels", func(t *testing.T) {
+		n := rasm.Init(&Image{Fit: "fill"})
+		n.SetImage([]byte{255, 0, 0, 255}, 1, 1)
+
+		rd := rasm.NewRenderer()
+		r := coretest.Frame(rd, 12, 4)
+		rasm.Arrange(n, 0, 0, 12, 4, rd)
+		n.Draw(rd)
+		require.NotZero(t, r.Pixels()[0])
+
+		n.Fit = ""
+
+		clear(r.Pixels())
+		n.Draw(rd)
+		require.Zero(t, r.Pixels()[0])
+		require.NotZero(t, r.Pixels()[6])
+	})
+
 	rd := rasm.NewRenderer()
 	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
 	n := rasm.Init(&Image{})
@@ -39,6 +57,7 @@ func TestImage_Draw(t *testing.T) {
 
 	ctx.ImageCache().SetBudget(1 << 20)
 	n.SetImageSourceFS(nil, path, rasm.FitFill)
+	require.Equal(t, "fill", n.Fit)
 
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 
@@ -125,6 +144,8 @@ func TestImage_SetSource(t *testing.T) {
 		}
 		red := rasm.Init(&Image{Source: "pixel.png", FS: files(color.RGBA{R: 255, A: 255})})
 		blue := rasm.Init(&Image{Source: "pixel.png", FS: files(color.RGBA{B: 255, A: 255})})
+		require.Empty(t, blue.Source)
+		require.Nil(t, blue.FS)
 		blue.SetSource("")
 		blue.SetSource("pixel.png")
 

@@ -69,6 +69,7 @@ func TestWaveform_Init(t *testing.T) {
 		samples[131], samples[138], samples[279] = 2, -0.5, -1
 
 		w := rasm.Init(&waveform.Waveform{Samples: samples, Color: [4]uint8{255, 255, 255, 255}})
+		require.Nil(t, w.Samples)
 		clear(samples)
 
 		rd := rasm.NewRenderer()
@@ -93,6 +94,10 @@ func TestWaveform_Init(t *testing.T) {
 		w.Draw(rd)
 		require.NotEqual(t, uint32(0xffffff), at(13, 0))
 		require.Equal(t, uint32(0xffffff), at(13, 20))
+
+		w.Color = [4]uint8{}
+		w.Draw(rd)
+		require.Equal(t, uint32(0x51d0ca), at(13, 20))
 	})
 	t.Run("scrub zoomed timeline child in clip coordinates", func(t *testing.T) {
 		var seeks []float64

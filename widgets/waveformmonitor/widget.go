@@ -15,14 +15,15 @@ import (
 
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
-	Parade  bool
-	Input   image.Image
-	caption text.Text
 	rasm.Base
-	traces []scope.Trace
+	Parade bool        // SetImage analyzes RGB instead of luma.
+	Input  image.Image // Init samples and releases this frame.
+
+	caption text.Text
+	traces  []scope.Trace
 }
 
-// Init binds the waveformmonitor at its final address.
+// Init binds the monitor at its final address.
 func (w *WaveformMonitor) Init() {
 	if w.Widget != nil {
 		return
@@ -30,12 +31,8 @@ func (w *WaveformMonitor) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
-	channels := 1
-	if w.Parade {
-		channels = 3
-	}
-	w.traces = make([]scope.Trace, channels)
 	w.SetImage(w.Input)
+
 	w.Input = nil
 }
 
@@ -46,12 +43,21 @@ func (*WaveformMonitor) WidgetInfo() rasm.Metadata {
 
 // SetImage replaces the level distribution without retaining the source.
 func (w *WaveformMonitor) SetImage(frame image.Image) {
+	channels := 1
+	if w.Parade {
+		channels = 3
+	}
+
+	if len(w.traces) != channels {
+		w.traces = make([]scope.Trace, channels)
+	}
+
 	for i := range w.traces {
 		w.traces[i].Reset()
 	}
 
 	scope.Scan(frame, func(x, r, g, b float64) {
-		if len(w.traces) == 1 {
+		if channels == 1 {
 			w.traces[0].Add(x, 1-scope.Luma(r, g, b))
 
 			return

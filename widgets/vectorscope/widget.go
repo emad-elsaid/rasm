@@ -15,11 +15,12 @@ import (
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
-	Input   image.Image
-	caption text.Text
 	rasm.Base
-	trace        scope.Trace
+	Input        image.Image // Init samples and releases this frame.
 	SkinToneLine bool
+
+	caption text.Text
+	trace   scope.Trace
 }
 
 // Init binds the vectorscope at its final address.
@@ -31,6 +32,7 @@ func (w *Vectorscope) Init() {
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
 	w.SetImage(w.Input)
+
 	w.Input = nil
 }
 

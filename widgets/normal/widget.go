@@ -15,37 +15,42 @@ import (
 
 // Normal stores a signed direction and maps pointer input to the front hemisphere.
 type Normal struct {
-	Direction [3]float64
-	OnChange  func([3]float64)
 	rasm.Base
 	rasm.ChangeHook
-	Label    string
-	Color    [4]float32
-	start    [4]float32
-	dragging bool
+	Label     string
+	Direction [3]float64
+	OnChange  func([3]float64)
+
+	start             [3]float64
+	alpha, startAlpha float32
+	dragging          bool
 }
 
 // Init binds the normal at its final address.
-func (w *Normal) Init() {
-	if w.Widget != nil {
+func (n *Normal) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	if w.HeightUnits == 0 {
-		w.HeightUnits = 4
+	rasm.InitBase(n)
+
+	if n.HeightUnits == 0 {
+		n.HeightUnits = 4
 	}
-	w.SetColor(directionColor(w.Direction))
-	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
-		if w.OnChange != nil {
-			w.OnChange(w.direction())
+
+	n.SetColor(directionColor(n.Direction))
+	rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.Direction)
 		}
 	}})
 }
 
-// ColorValue returns the direction stored in the RGB channels.
+// ColorValue encodes the signed direction in the RGB channels for undo.
 func (n *Normal) ColorValue() colors.Color {
-	return n.Color
+	d := n.Direction
+
+	return colors.Color{float32(d[0]), float32(d[1]), float32(d[2]), n.alpha}
 }
 
 // SetColor stores finite signed components without normalization or notification.
@@ -70,7 +75,7 @@ func (*Normal) WidgetInfo() rasm.Metadata {
 
 // Press sets the vector from the pointer, clamping to the rim.
 func (n *Normal) Press(e *input.Event) int {
-	n.start = n.Color
+	n.start, n.startAlpha = n.Direction, n.alpha
 	n.dragging = true
 
 	if n.Drag(e) == 0 {
@@ -111,14 +116,12 @@ func (n *Normal) Release(e *input.Event) int {
 
 	n.Drag(e)
 
-	if n.dragging && n.Color != n.start {
+	end, alpha := n.Direction, n.alpha
+	if n.restoreStart() {
 		// RecordUndo reads the pre-edit value synchronously through ColorValue.
-		end := n.Color
-
-		n.Color = n.start
 		rasm.RecordUndo(n, rasm.UndoColor)
 
-		n.Color = end
+		n.Direction, n.alpha = end, alpha
 	}
 
 	n.dragging = false
@@ -128,11 +131,11 @@ func (n *Normal) Release(e *input.Event) int {
 
 // Cancel restores the original direction without consuming redo history.
 func (n *Normal) Cancel() {
-	if n.dragging {
-		n.SetValueColor(n.start)
-
-		n.dragging = false
+	if n.restoreStart() {
+		rasm.Changed(n)
 	}
+
+	n.dragging = false
 }
 
 // ForgetDrag ends tracking when the widget loses its grab on detach.
@@ -165,7 +168,8 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 
 	base := [4]float32{0.75, 0.75, 0.75, 1}
 	dis := [4]float32{0.4, 0.4, 0.4, 1}
-	light := [3]float32{n.Color[0], n.Color[1], n.Color[2]}
+	c := n.ColorValue()
+	light := [3]float32(c[:3])
 	shade := base
 
 	if !n.Enabled() {
@@ -195,7 +199,7 @@ func (n *Normal) SetLabel(s string) {
 }
 
 func (n *Normal) store(c [4]float32, notify bool) {
-	if c == n.Color {
+	if c == n.ColorValue() {
 		return
 	}
 
@@ -209,12 +213,24 @@ func (n *Normal) store(c [4]float32, notify bool) {
 		rasm.RecordUndo(n, rasm.UndoColor)
 	}
 
-	n.Color = c
+	n.Direction = [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
+	n.alpha = c[3]
+
 	if notify {
 		rasm.Changed(n)
 	} else {
 		n.Invalidate()
 	}
+}
+
+func (n *Normal) restoreStart() bool {
+	if !n.dragging || n.Direction == n.start && n.alpha == n.startAlpha {
+		return false
+	}
+
+	n.Direction, n.alpha = n.start, n.startAlpha
+
+	return true
 }
 
 func directionColor(value [3]float64) [4]float32 {
@@ -238,25 +254,19 @@ func BallValue(n *Normal) [3]float64 {
 		return [3]float64{}
 	}
 
-	return n.direction()
-}
-
-func (n *Normal) direction() [3]float64 {
-	c := n.Color
-
-	return [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
+	return n.Direction
 }
 
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *Normal, value [3]float64) {
-	before := BallValue(n)
 	if n == nil {
 		return
 	}
 
+	before := n.Direction
 	n.SetColor(directionColor(value))
 
-	if before != n.direction() {
+	if before != n.Direction {
 		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }

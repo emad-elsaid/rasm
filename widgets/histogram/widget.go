@@ -4,6 +4,8 @@
 package histogram
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -11,25 +13,24 @@ import (
 
 // Histogram displays one to three channels of sampled bins.
 type Histogram struct {
+	rasm.Base
 	Bins     []float64
 	Channels int
-	rasm.Base
-
-	data histData
 }
 
 // Init binds the histogram at its final address.
-func (w *Histogram) Init() {
-	if w.Widget != nil {
+func (n *Histogram) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	if w.HeightUnits == 0 {
-		w.HeightUnits = 5
+	rasm.InitBase(n)
+
+	if n.HeightUnits == 0 {
+		n.HeightUnits = 5
 	}
-	SetHistogramBins(w, w.Bins, w.Channels)
-	w.Bins = nil
+
+	SetHistogramBins(n, n.Bins, n.Channels)
 }
 
 // WidgetInfo exposes the plot as a noninteractive image.
@@ -37,30 +38,19 @@ func (*Histogram) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "histogram", A11yRole: a11y.RoleImage}
 }
 
-type histData struct {
-	bins     []float32
-	n        int
-	channels int
-}
-
 // Destroy releases the bin data and clears the channel count.
 func (n *Histogram) Destroy() {
-	n.data = histData{}
+	n.Bins, n.Channels = nil, 0
 }
 
-// Set replaces the sample bins for the given channel count.
+// Set copies count bins, padding missing channel values with zero.
 func Set(n *Histogram, bins []float32, count, channels int) {
-	h := &n.data
+	n.Channels = scalar.Clamp(channels, 1, 3)
+	n.Bins = make([]float64, max(0, count)*n.Channels)
 
-	channels = max(1, min(channels, 3))
-
-	size := max(1, count*channels)
-
-	h.bins = make([]float32, size)
-	copy(h.bins, bins)
-
-	h.n = count
-	h.channels = channels
+	for i, v := range bins[:min(len(bins), len(n.Bins))] {
+		n.Bins[i] = float64(v)
+	}
 
 	n.Invalidate()
 }
@@ -72,7 +62,6 @@ func (n *Histogram) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Draw plots the channel bins over a quarter-interval grid.
 func (n *Histogram) Draw(rd *rasm.Renderer) {
-	h := &n.data
 	back := [4]float32{0.12, 0.12, 0.12, 1}
 	rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		rasm.WidgetRadius(&rd.Theme.Regular), rasm.CnrAll, back)
@@ -87,33 +76,35 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			float32(n.W), 1, g)
 	}
 
-	if h.n >= 2 {
-		pts := make([][2]float32, h.n+2)
-		for ch := range h.channels {
+	channels := scalar.Clamp(n.Channels, 1, 3)
+	if count := len(n.Bins) / channels; count >= 2 {
+		pts := make([][2]float32, count+2)
+
+		for ch := range channels {
 			var col [4]float32
 
-			if h.channels == 3 {
+			if channels == 3 {
 				col = Channel(ch + 1)
 			} else {
 				col = Channel(0)
 			}
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
-			for i := range h.n {
-				v := scalar.Clamp(h.bins[i*h.channels+ch], 0, 1)
+			for i := range count {
+				v := scalar.Clamp(float32(n.Bins[i*channels+ch]), 0, 1)
 
-				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
+				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(count-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
 			}
 
-			pts[h.n+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
+			pts[count+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 
 			fill := [4]float32{col[0], col[1], col[2], 0.35}
 			line := [4]float32{col[0], col[1], col[2], 0.9}
 
 			rd.R.Polygon(pts, fill)
 
-			for i := 1; i < h.n; i++ {
+			for i := 1; i < count; i++ {
 				rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], 1, line)
 			}
 		}
@@ -123,20 +114,15 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 	rd.OutlineRect(&n.Base)
 }
 
-// SetHistogramBins replaces the bins through Set.
+// SetHistogramBins copies the bins and sets the number of interleaved channels.
 func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 	if n == nil {
 		return
 	}
 
-	channels = scalar.Clamp(channels, 1, 3)
-
-	f := make([]float32, len(bins))
-	for i, b := range bins {
-		f[i] = float32(b)
-	}
-
-	Set(n, f, len(f)/channels, channels)
+	n.Channels = scalar.Clamp(channels, 1, 3)
+	n.Bins = slices.Clone(bins)
+	n.Invalidate()
 }
 
 // Channel returns the plot color for luma, red, green or blue.

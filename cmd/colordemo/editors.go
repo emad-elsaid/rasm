@@ -211,6 +211,6 @@ func exerciseEditors(rampWidget *ramp.Ramp, curveWidget *curve.Curve, normalWidg
 
 	normalWidget.Press(&input.Event{X: normalWidget.X + normalWidget.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
-		math.Abs(float64(normalWidget.Color[0])-1) < 1e-4 &&
-			math.Abs(float64(normalWidget.Color[2])) < 1e-4)
+		math.Abs(normalWidget.Direction[0]-1) < 1e-4 &&
+			math.Abs(normalWidget.Direction[2]) < 1e-4)
 }

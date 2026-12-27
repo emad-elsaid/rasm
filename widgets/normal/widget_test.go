@@ -28,48 +28,39 @@ func TestNormalGeom(t *testing.T) {
 
 		// center points at the viewer
 		require.Equal(t, 1, n.Press(&input.Event{X: int(cx), Y: int(cy)}))
-		require.InDelta(t, 0, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[1], 1e-6)
-		require.InDelta(t, 1, n.Color[2], 1e-6)
-		require.InDelta(t, 1, n.Color[3], 1e-6)
+		require.Equal(t, [3]float64{0, 0, 1}, n.Direction)
+		require.InDelta(t, 1, n.ColorValue()[3], 1e-6)
 
 		// right edge: +X, z = 0; top edge: +Y
 		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx + r), Y: int(cy)}))
-		require.InDelta(t, 1, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[1], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{1, 0, 0}, n.Direction)
 		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx), Y: int(cy - r)}))
-		require.InDelta(t, 0, n.Color[0], 1e-6)
-		require.InDelta(t, 1, n.Color[1], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{0, 1, 0}, n.Direction)
 
 		// outside the ball clamps to the rim
 		n.Press(&input.Event{X: int(cx + 2*r), Y: int(cy)})
-		require.InDelta(t, 1, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{1, 0, 0}, n.Direction)
 
 		// a direction round-trips through the draw-space mapping
 		const nx, ny = 0.25, 0.5
 
 		n.Press(&input.Event{X: int(cx + nx*r), Y: int(cy - ny*r)})
 
-		first := n.Color
+		first := n.ColorValue()
 		require.InDelta(t, nx, first[0], 1e-6)
 		require.InDelta(t, ny, first[1], 1e-6)
 		require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
 		n.Press(&input.Event{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
 
-		require.InDelta(t, first[0], n.Color[0], 1e-6)
-		require.InDelta(t, first[1], n.Color[1], 1e-6)
-		require.InDelta(t, first[2], n.Color[2], 1e-6)
+		require.Equal(t, first, n.ColorValue())
 	})
 
 	t.Run("NormalColorKeepsSigns", func(t *testing.T) {
 		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
-		n.SetColor([4]float32{-0.5, 1.5, 0.25, 1})
-		require.InDelta(t, -0.5, n.Color[0], 1e-6)
-		require.InDelta(t, 1.5, n.Color[1], 1e-6)
+		n.SetColor([4]float32{-0.5, 1.5, 0.25, 0.75})
+		require.Equal(t, [3]float64{-0.5, 1.5, 0.25}, n.Direction)
+		require.InDelta(t, 0.75, n.ColorValue()[3], 0)
 	})
 }
 
@@ -77,6 +68,49 @@ func TestNormal_Drag(t *testing.T) {
 	start := [3]float64{-1, 0, 0}
 	center := [3]float64{0, 0, 1}
 	bottom := [3]float64{0, -1, 0}
+
+	t.Run("edit and undo use the live direction and callback", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		n.Direction = start
+
+		var changes [][3]float64
+
+		n.OnChange = func(v [3]float64) {
+			require.Equal(t, v, n.Direction)
+
+			changes = append(changes, v)
+		}
+
+		s.Click(50, 50, 0)
+		require.Equal(t, center, n.Direction)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, start, n.Direction)
+		require.Equal(t, [][3]float64{center, start}, changes)
+	})
+
+	t.Run("cancel restores the exact assigned direction", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		direction := [3]float64{0.6, 0.8, 0}
+
+		n.Direction = direction
+
+		s.Press(50, 50, 0)
+		s.Cancel(0)
+		require.Equal(t, direction, n.Direction)
+		require.False(t, s.Ctx.History.Undo())
+	})
 
 	t.Run("Empty disk", func(t *testing.T) {
 		for _, size := range []int{4, 3} {
@@ -205,7 +239,7 @@ func TestBallValue(t *testing.T) {
 	require.InDelta(t, 0, v[0], 1e-6)
 	require.InDelta(t, -1, v[1], 1e-6)
 	require.InDelta(t, 0, v[2], 1e-6)
-	require.InDelta(t, -1, ball.Color[1], 1e-6, "the normal class keeps signed components")
+	require.InDelta(t, -1, ball.Direction[1], 1e-6, "the normal class keeps signed components")
 
 	SetNormalBallValue(ball, [3]float64{-1, 0, 0})
 	require.Equal(t, []string{"change"}, calls)

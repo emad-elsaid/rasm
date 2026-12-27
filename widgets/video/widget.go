@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"runtime"
 	"time"
 	"weak"
 
@@ -26,44 +27,63 @@ import (
 
 // Video displays frames without intercepting playback gestures.
 type Video struct {
-	Source              io.ReadSeeker
-	Paused, Repeat      bool
-	PosterPath, FitMode string
-	OnState             func(int)
-	OnEnded             func()
 	rasm.Base
 	rasm.ImageData
+	Source         io.ReadSeeker // Init passes the reader to the player and clears this field.
+	Paused, Repeat bool          // Initial playback settings for Source.
+	PosterPath     string        // Initial fallback image for Source.
+	FitMode        string
+	OnState        func(int)
+	OnEnded        func()
+
 	player weak.Pointer[Player]
 }
 
 // Init binds the video at its final address.
-func (w *Video) Init() {
-	if w.Widget != nil {
+func (v *Video) Init() {
+	if v.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.ImageData)
-	player := OpenReader(w.Source)
-	if player != nil {
-		player.SetListener(func(_ *Player, state int) {
-			if w.OnState != nil {
-				w.OnState(state)
-			}
-			if state == Ended && w.OnEnded != nil {
-				w.OnEnded()
-			}
-		})
-		if w.Paused {
-			player.Pause()
-		} else {
-			player.Play()
-		}
-		player.SetLoop(w.Repeat)
-		if w.PosterPath != "" {
-			player.SetPoster(w.PosterPath)
-		}
+	rasm.InitBase(v, &v.ImageData)
+
+	player := OpenReader(v.Source)
+
+	v.Source = nil
+	v.SetVideo(player, image.ParseFit(v.FitMode))
+
+	if player == nil {
+		return
 	}
-	w.SetVideo(player, image.ParseFit(w.FitMode))
+
+	player.paused, player.loop = v.Paused, v.Repeat
+	if v.PosterPath != "" {
+		player.SetPoster(v.PosterPath)
+	}
+
+	owner := weak.Make(v)
+
+	player.SetListener(func(p *Player, state int) {
+		view := owner.Value()
+		if view == nil || view.Video() != p {
+			return
+		}
+
+		if view.OnState != nil {
+			view.OnState(state)
+		}
+
+		if state == Ended && view.OnEnded != nil && view.Video() == p {
+			view.OnEnded()
+		}
+	})
+	player.changed()
+	runtime.KeepAlive(v)
+}
+
+// Destroy releases the displayed player without interrupting other views.
+func (v *Video) Destroy() {
+	v.SetVideo(nil, image.ParseFit(v.FitMode))
 }
 
 // SetVideo borrows a player and sets how its frames fit the widget.
@@ -72,6 +92,7 @@ func (v *Video) SetVideo(player *Player, fit int) {
 		return
 	}
 
+	v.FitMode = image.FitName(fit)
 	v.player = weak.Make(player)
 
 	var src *rasm.TimedImage
@@ -119,7 +140,7 @@ func (v *Video) Fit() string {
 		return "contain"
 	}
 
-	return image.FitName(v.ImageFit)
+	return image.FitName(image.ParseFit(v.FitMode))
 }
 
 // Autoplay reports whether playback was requested on open.
@@ -139,7 +160,7 @@ func (v *Video) Measure(rd *rasm.Renderer) (width, height float32) {
 // Draw paints only the current frame or poster inside the widget bounds.
 func (v *Video) Draw(rd *rasm.Renderer) {
 	box := [4]float32{float32(v.X), float32(v.Y), float32(v.W), float32(v.H)}
-	rd.DrawNodeImageFit(&v.Base, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
+	rd.DrawNodeImageFit(&v.Base, image.ParseFit(v.FitMode), 0, box, rasm.AlphaOr(v, 1, 0.5))
 }
 
 // WidgetInfo identifies a passive video surface.

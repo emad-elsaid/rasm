@@ -89,6 +89,81 @@ func TestVideo_Poster(t *testing.T) {
 }
 
 func TestVideo_SetVideo(t *testing.T) {
+	t.Run("the current fit applies to a borrowed player", func(t *testing.T) {
+		view := rasm.Init(&Video{FitMode: "none"})
+		view.SetVideo(OpenReader(bytes.NewReader(videoclip.Bytes())), rasm.FitFill)
+		require.Equal(t, "fill", view.Fit())
+
+		view.FitMode = "cover"
+		require.Equal(t, "cover", view.Fit())
+	})
+
+	t.Run("source callbacks follow the displayed player", func(t *testing.T) {
+		view := &Video{Source: bytes.NewReader(videoclip.Bytes())}
+
+		view.OnState = func(state int) {
+			require.NotNil(t, view.Video())
+			require.Equal(t, Playing, state)
+			require.Equal(t, state, view.Video().State())
+		}
+		view.Init()
+		require.Nil(t, view.Source)
+
+		player := view.Video()
+
+		var states []int
+
+		view.OnState = func(state int) { states = append(states, state) }
+
+		player.Pause()
+		require.Equal(t, []int{Paused}, states)
+
+		replacement := OpenReader(bytes.NewReader(videoclip.Bytes()))
+
+		var borrowed []int
+
+		replacement.SetListener(func(_ *Player, state int) { borrowed = append(borrowed, state) })
+		view.SetVideo(replacement, rasm.FitFill)
+		player.Play()
+		replacement.Pause()
+		require.Equal(t, []int{Paused}, states)
+		require.Equal(t, []int{Paused}, borrowed)
+	})
+
+	t.Run("freeing the view during the end notification stops delivery", func(t *testing.T) {
+		view := rasm.Init(&Video{Source: bytes.NewReader(videoclip.Bytes())})
+		player := view.Video()
+
+		view.OnState = func(state int) {
+			require.Equal(t, Ended, state)
+			view.Free()
+		}
+		view.OnEnded = func() { t.Error("callback after Free") }
+
+		player.Seek(player.Duration())
+		player.prepare()
+		player.advance(player.image.Deadline)
+		require.Nil(t, view.Video())
+		player.Play()
+		require.Equal(t, Playing, player.State())
+	})
+
+	t.Run("keeping the player does not retain the view", func(t *testing.T) {
+		player, ref := func() (*Player, weak.Pointer[Video]) {
+			view := rasm.Init(&Video{Source: bytes.NewReader(videoclip.Bytes())})
+
+			return view.Video(), weak.Make(view)
+		}()
+
+		require.Eventually(t, func() bool {
+			runtime.GC()
+
+			return ref.Value() == nil
+		}, 5*time.Second, 10*time.Millisecond)
+		player.Pause()
+		require.Equal(t, Paused, player.State())
+	})
+
 	t.Run("replacing the image releases the player", func(t *testing.T) {
 		view := rasm.Init(&Video{})
 		ref := func() weak.Pointer[Player] {
@@ -148,7 +223,7 @@ func TestVideo_Init(t *testing.T) {
 		_, err := src.Seek(10, io.SeekStart)
 		require.NoError(t, err)
 
-		widget := rasm.Init(&Video{Source: src, Paused: !false, FitMode: "fill"})
+		widget := rasm.Init(&Video{Source: src, Paused: true, FitMode: "fill"})
 		player := widget.Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Paused, player.State())
@@ -239,7 +314,7 @@ func TestVideo_Init(t *testing.T) {
 			Repeat:     true,
 			PosterPath: "poster.png",
 			FitMode:    "cover",
-			Paused:     !false,
+			Paused:     true,
 			OnState:    func(s int) { states = append(states, s) },
 			OnEnded:    func() { ended++ },
 		})
