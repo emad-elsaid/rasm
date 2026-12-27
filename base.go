@@ -486,7 +486,7 @@ func nodeDetach(child *Base, next *Context) {
 	}
 }
 
-// Invalidate requests a redraw of the widget's bounds and overhang.
+// Invalidate requests paint for the widget's bounds and overhang without changing layout.
 func (n *Base) Invalidate() {
 	if n == nil {
 		return
@@ -502,6 +502,13 @@ func (n *Base) Invalidate() {
 
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
+}
+
+// Redraw requests fresh layout and paint for the widget and its descendants.
+func (n *Base) Redraw() {
+	n.redrawTree()
+	n.Relayout()
+	invalidateReach(n)
 }
 
 // Relayout invalidates measurements and requests a layout pass.
@@ -777,6 +784,31 @@ func (n *Base) Reflow() {
 
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.reflow = true
+	}
+}
+
+func (n *Base) redrawTree() {
+	if n == nil {
+		return
+	}
+
+	n.natGen = nil
+	n.arrange = true
+
+	if cache, ok := n.Widget.(interface{ InvalidateContent() }); ok {
+		cache.InvalidateContent()
+	}
+
+	owner, ok := n.Widget.(interface {
+		ChildCount() int
+		Child(i int) Widget
+	})
+	if !ok {
+		return
+	}
+
+	for i := range owner.ChildCount() {
+		BaseOf(owner.Child(i)).redrawTree()
 	}
 }
 

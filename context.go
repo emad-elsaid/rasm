@@ -822,6 +822,19 @@ func (ctx *Context) MeasureReset() {
 	ctx.Request()
 }
 
+// Redraw requests fresh layout and paint for the entire window after property changes.
+func (ctx *Context) Redraw() {
+	for _, root := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer, ctx.HoverLayer()} {
+		root.redrawTree()
+	}
+
+	for _, popup := range ctx.Popups.items {
+		popup.redrawTree()
+	}
+
+	ctx.MeasureReset()
+}
+
 // ShowTouchOverlay mounts controls supplied by the focused widget without taking its focus.
 func (ctx *Context) ShowTouchOverlay() bool {
 	ctx.HideTouchOverlay()

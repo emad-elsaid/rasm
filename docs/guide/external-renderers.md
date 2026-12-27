@@ -59,8 +59,9 @@ view = viewport.New(viewport.Opt{
 ```
 
 Your app provides `scene`. `OnFrame` runs after first layout, resize,
-and explicit frame requests. Stop requesting frames when idle. `Redraw`
-invalidates the scene. Ordinary UI repaints reuse its previous texture.
+and explicit frame requests. Stop requesting frames when idle.
+Calling `Redraw()` on the viewport, an ancestor, or the context refreshes the
+scene. Ordinary UI repaints reuse its previous texture.
 
 `OnPress`, `OnMove`, and `OnRelease` receive widget-local `Lx` and `Ly`. A press
 focuses a viewport with `OnKey`. Return zero for unhandled input.

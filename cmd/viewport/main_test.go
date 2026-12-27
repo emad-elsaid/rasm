@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
@@ -114,28 +115,43 @@ func TestNewDemo(t *testing.T) {
 					v.close(d)
 				},
 			})
-			ctx := rasm.NewContext(view)
+			parent := column.New(column.Opt{}, view)
+			ctx := rasm.NewContext(parent)
 
 			defer ctx.Free()
 
-			draw := func(w int) {
-				_, drawErr := ctx.Render(r, w, 64, true)
+			draw := func(w int, full bool) {
+				regions, drawErr := ctx.Render(r, w, 64, full)
 				require.NoError(t, drawErr)
+				require.Positive(t, regions)
 
 				_, err := read(w * 64)
 				require.NoError(t, err)
 			}
-			draw(64)
-			draw(64)
-			draw(64)
-			view.Redraw()
-			draw(64)
-			draw(48)
+			draw(64, true)
+			draw(64, true)
+			draw(64, true)
+			view.Invalidate()
+			draw(64, false)
+			require.Len(t, sizes, 2)
+
+			for _, redraw := range []func(){view.Redraw, parent.Redraw, ctx.Redraw} {
+				before := len(sizes)
+
+				redraw()
+				require.True(t, ctx.LayoutDirty)
+				draw(64, false)
+				require.Len(t, sizes, before+1)
+				draw(64, true)
+				require.Len(t, sizes, before+1)
+			}
+
+			draw(48, true)
 			require.Equal(t, 1, failures)
 
 			h := view.H
 
-			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {48, h}}, sizes)
+			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {48, h}}, sizes)
 			view.Destroy()
 			view.Destroy()
 			require.Equal(t, 1, closed)

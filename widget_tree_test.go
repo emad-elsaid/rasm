@@ -2,14 +2,19 @@
 package rasm_test
 
 import (
+	"image"
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
-
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
-
+	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
 
@@ -66,4 +71,230 @@ func TestContext_Configure(t *testing.T) {
 	require.True(t, root.W >= 240 || ctx.LayoutDirty)
 
 	_ = r
+}
+
+type redrawProbe struct {
+	rasm.Base
+	measures, arrangements int
+}
+
+func (p *redrawProbe) Measure(*rasm.Renderer) (width, height float32) {
+	p.measures++
+
+	return 40, 20
+}
+
+func (p *redrawProbe) Arrange(*rasm.Renderer) {
+	p.arrangements++
+}
+
+func TestBase_Redraw(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		padding int
+		wrap    bool
+	}{
+		{"wrap", 4, true},
+		{"wrap at a new width", 16, true},
+		{"color", 4, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := text.New("Search", text.Opt{Wrap: true})
+			apply := button.New("Apply", button.Opt{})
+			sidebar := column.New(column.Opt{Padding: 4}, title, apply)
+			next := newDot()
+			left := column.New(column.Opt{Spacing: new(120)}, sidebar, next)
+			other := &redrawProbe{}
+			rasm.InitBase(other)
+
+			ctx := rasm.NewContext(row.New(row.Opt{Spacing: new(17)}, left, other))
+
+			defer ctx.Free()
+
+			ctx.SetAnimations(false)
+
+			const width, height = 342, 330
+
+			r := gpu.NewRaster(width, height)
+			draw := func() {
+				_, err := ctx.Render(r, width, height, false)
+				require.NoError(t, err)
+			}
+			geometry := func() [3]rasm.Rect {
+				return [3]rasm.Rect{title.LayoutRect, apply.LayoutRect, next.LayoutRect}
+			}
+
+			draw()
+
+			before, pixels := geometry(), slices.Clone(r.Pixels())
+			measures, arrangements := other.measures, other.arrangements
+
+			var regions []image.Rectangle
+
+			ctx.Trace = &rasm.Trace{Region: func(r image.Rectangle) { regions = append(regions, r) }}
+
+			if tc.wrap {
+				title.Text = "Search results for the current project and its dependencies"
+				title.Bold = true
+				sidebar.Padding = tc.padding
+			} else {
+				title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+			}
+
+			require.False(t, ctx.NeedsRender())
+			sidebar.Redraw()
+			draw()
+			require.Equal(t, measures, other.measures)
+			require.Equal(t, arrangements, other.arrangements)
+			require.False(t, slices.Equal(pixels, r.Pixels()))
+
+			after := geometry()
+
+			if tc.wrap {
+				require.Greater(t, title.H, before[0].Snap().Dy())
+				require.Greater(t, apply.Y, before[1].Snap().Min.Y)
+				require.Greater(t, next.Y, before[2].Snap().Min.Y)
+				require.Greater(t, rasm.NaturalW(title, ctx.RD), title.LayoutRect.W())
+			} else {
+				require.Equal(t, before, after)
+				require.Len(t, regions, 1)
+				require.False(t, regions[0].Overlaps(rasm.NodeRect(next)))
+			}
+
+			for i, w := range []rasm.Widget{title, apply, next} {
+				require.Equal(t, after[i].Snap(), rasm.NodeRect(w))
+
+				if i < 2 || tc.wrap {
+					require.True(t, slices.ContainsFunc(regions, before[i].Snap().In))
+					require.True(t, slices.ContainsFunc(regions, after[i].Snap().In))
+				}
+			}
+
+			for _, region := range regions {
+				require.False(t, region.Overlaps(rasm.NodeRect(other)))
+			}
+
+			copy(pixels, r.Pixels())
+			ctx.MeasureReset()
+			draw()
+			require.Equal(t, after, geometry())
+			require.True(t, slices.Equal(pixels, r.Pixels()))
+		})
+	}
+
+	t.Run("mounted rows at unchanged bounds", func(t *testing.T) {
+		var built int
+
+		list := virtuallist.New(1_000_000, func(int) rasm.Widget {
+			built++
+
+			return rasm.InitBase(&redrawProbe{}).Widget
+		}, virtuallist.Opt{Height: 80})
+		s := coretest.New(list, 160, 80)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, 4, list.ChildCount())
+
+		first := rasm.As[*redrawProbe](list.Child(0))
+		measures, arrangements := first.measures, first.arrangements
+
+		list.Invalidate()
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Frame()
+		require.Equal(t, measures, first.measures)
+		require.Equal(t, arrangements, first.arrangements)
+
+		list.Redraw()
+		s.Frame()
+		require.Equal(t, 4, built)
+		require.Greater(t, first.measures, measures)
+		require.Greater(t, first.arrangements, arrangements)
+	})
+}
+
+func TestContext_Redraw(t *testing.T) {
+	t.Run("changes in independent branches", func(t *testing.T) {
+		left := text.New("A", text.Opt{})
+		right := text.New("B", text.Opt{})
+		ctx := rasm.NewContext(row.New(row.Opt{}, left, right))
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(320, 100)
+		_, err := ctx.Render(r, 320, 100, false)
+		require.NoError(t, err)
+
+		left.Text, right.Text = "Search results", "Preferences"
+
+		ctx.Redraw()
+		require.True(t, ctx.LayoutDirty)
+		require.True(t, ctx.FullDirty)
+
+		var regions []image.Rectangle
+
+		ctx.Trace = &rasm.Trace{Region: func(r image.Rectangle) { regions = append(regions, r) }}
+		_, err = ctx.Render(r, 320, 100, false)
+		require.NoError(t, err)
+		require.Equal(t, []image.Rectangle{image.Rect(0, 0, 320, 100)}, regions)
+
+		for _, label := range []*text.Text{left, right} {
+			width, _ := label.CachedSize()
+			require.InDelta(t, label.Width(ctx.RD, label.Text), width, 0)
+		}
+	})
+
+	for _, scope := range []string{"widget", "window"} {
+		t.Run(scope+" preserves edit notifications and undo", func(t *testing.T) {
+			var calls, events int
+
+			check := checkbox.New("Enabled", false, checkbox.Opt{OnChange: func(bool) { calls++ }})
+			sidebar := column.New(column.Opt{}, check)
+			redraw := sidebar.Redraw
+			apply := button.New("Apply", button.Opt{OnClick: func() {
+				check.Value, sidebar.Padding = 1, 8
+
+				redraw()
+			}})
+			s := coretest.New(column.New(column.Opt{}, sidebar, apply), 160, 100)
+
+			defer s.Close()
+
+			if scope == "window" {
+				redraw = s.Ctx.Redraw
+			}
+
+			s.Ctx.Tap = func(e rasm.Event) {
+				if _, ok := e.(rasm.ChangeEvent); ok {
+					events++
+				}
+			}
+			s.Frame()
+
+			s.Click(apply.X+5, apply.Y+5, 0)
+			s.Frame()
+			require.InDelta(t, 1, check.Value, 0)
+			require.Zero(t, calls)
+			require.Zero(t, events)
+
+			undo, redo := s.Ctx.History.Depth()
+			require.Zero(t, undo)
+			require.Zero(t, redo)
+
+			s.Click(check.X+5, check.Y+5, 0)
+			require.Equal(t, 1, calls)
+			require.Equal(t, 1, events)
+			redraw()
+			s.Frame()
+			require.Equal(t, 1, calls)
+			require.Equal(t, 1, events)
+
+			undo, redo = s.Ctx.History.Depth()
+			require.Equal(t, 1, undo)
+			require.Zero(t, redo)
+			require.True(t, s.Ctx.History.Undo())
+			require.InDelta(t, 1, check.Value, 0)
+		})
+	}
 }
