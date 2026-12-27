@@ -849,6 +849,35 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	for _, tc := range []struct {
+		key      string
+		from, to int
+	}{
+		{"Right", 1, 3},
+		{"Left", 3, 1},
+	} {
+		t.Run("CRLF "+tc.key, func(t *testing.T) {
+			w := New("a\r\nb", Opt{})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			require.True(t, s.Ctx.TakeFocus(w))
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, 0)
+			require.Equal(t, tc.to, Caret(w))
+			require.False(t, w.HasSelection())
+
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, input.Shift)
+			require.Equal(t, tc.to, Caret(w))
+
+			a, b, ok := Selection(w)
+			require.True(t, ok)
+			require.Equal(t, "\r\n", w.TextValue()[a:b])
+		})
+	}
+
 	for _, data := range []string{"text", "image", "unavailable"} {
 		t.Run("aborted paste/"+data, func(t *testing.T) {
 			area := New("draft", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})

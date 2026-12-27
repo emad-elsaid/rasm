@@ -1097,7 +1097,7 @@ func taHorizontal(rd *rasm.Renderer, n *Textarea, right, ctrl, shift bool) {
 		return
 	}
 
-	next := start + layout.Move(t.caret-start, right)
+	next := t.editOffset(start + layout.Move(t.caret-start, right))
 	forward := right != (layout.Direction() == gpu.FontRTL)
 
 	switch {
