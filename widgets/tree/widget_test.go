@@ -946,6 +946,7 @@ func TestTree_A11yDo(t *testing.T) {
 
 		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+tr.RowHeight()
 		root.Add(tr)
+
 		nodes, _ := a11y.Tree(ctx, "")
 		id := a11yByName(t, nodes, "Alpha").ID
 
@@ -960,6 +961,7 @@ func TestTree_A11yDo(t *testing.T) {
 		alpha := Item("Alpha", NodeOpts{}, Item("a", NodeOpts{}))
 		beta := Item("Beta", NodeOpts{}, Item("b", NodeOpts{}))
 		tr := New([]*Node{alpha, beta}, Opt{})
+
 		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+4*tr.RowHeight()
 		root.Add(tr)
 
