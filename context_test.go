@@ -15,8 +15,141 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
+
+type timerWidget struct{ Base }
+
+func (*timerWidget) Frame() {}
+
+type testTimer struct {
+	delay time.Duration
+	fire  func()
+	stops int
+}
+
+func (t *testTimer) Stop() {
+	t.stops++
+}
+
+type timerHost struct {
+	NoHost
+	timers []*testTimer
+}
+
+func (*timerHost) CanSchedule() bool {
+	return true
+}
+
+func (h *timerHost) After(delay time.Duration, fire func()) Timer {
+	timer := &testTimer{delay: delay, fire: fire}
+
+	h.timers = append(h.timers, timer)
+
+	return timer
+}
+
+type virtualTimerHost struct {
+	timerHost
+	now   time.Time
+	reads int
+}
+
+func (h *virtualTimerHost) UIClock() time.Time {
+	h.reads++
+
+	return h.now
+}
+
+func TestContext_SetHost(t *testing.T) {
+	t.Run("superseded and queued wakes", func(t *testing.T) {
+		n := InitBase(&timerWidget{})
+		ctx := NewContext(n.Widget())
+
+		defer ctx.Free()
+
+		first, second := &timerHost{}, &timerHost{}
+		ctx.SetHost(first)
+
+		for i := 5; i > 0; i-- {
+			n.RequestFrame(time.Duration(i) * time.Hour)
+		}
+
+		ctx.SetHost(second)
+		n.RequestFrame(2 * time.Hour)
+		require.Len(t, first.timers, 5)
+		require.Len(t, second.timers, 1)
+		require.InDelta(t, time.Hour, second.timers[0].delay, float64(time.Second))
+
+		for _, timer := range first.timers {
+			require.Equal(t, 1, timer.stops)
+			timer.fire()
+		}
+
+		require.Len(t, second.timers, 1)
+		ctx.Free()
+		require.Equal(t, 1, second.timers[0].stops)
+	})
+
+	t.Run("headless and virtual clocks", func(t *testing.T) {
+		n := InitBase(&timerWidget{})
+		ctx := NewContext(n.Widget())
+
+		defer ctx.Free()
+
+		n.RequestFrame(time.Hour)
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(first)
+		require.Len(t, first.timers, 1)
+		require.InDelta(t, time.Hour, first.timers[0].delay, float64(time.Second))
+
+		ctx.Touch(1, input.TouchDown, 1, 1, 0, 0)
+		require.Len(t, first.timers, 2)
+		require.Equal(t, 1, first.timers[0].stops)
+		first.timers[0].fire()
+		require.Len(t, first.timers, 2)
+
+		first.now = first.now.Add(longPress / 2)
+
+		second := &virtualTimerHost{now: time.Unix(10000, 0)}
+		ctx.SetHost(second)
+		require.Len(t, second.timers, 1)
+		require.Equal(t, longPress/2, second.timers[0].delay)
+
+		second.now = second.now.Add(longPress / 2)
+		second.timers[0].fire()
+		require.Zero(t, ctx.touchDue())
+		require.Len(t, second.timers, 2)
+		require.Equal(t, first.timers[0].delay-longPress, second.timers[1].delay)
+
+		ctx.Free()
+
+		reads := second.reads
+		second.timers[1].fire()
+		require.Equal(t, reads, second.reads)
+	})
+
+	t.Run("media stays on real time", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		media := &TimedImage{Deadline: time.Now().Add(time.Hour), Advance: func(time.Time) {}}
+		imageNoteTimed(ctx, media, image.Rect(0, 0, 1, 1))
+
+		virtual := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(virtual)
+		require.Empty(t, virtual.timers)
+
+		realHost := &timerHost{}
+		ctx.SetHost(realHost)
+		require.Len(t, realHost.timers, 1)
+		require.InDelta(t, time.Hour, realHost.timers[0].delay, float64(time.Second))
+		ctx.SetAnimations(false)
+		require.Equal(t, 1, realHost.timers[0].stops)
+	})
+}
 
 func TestBase_Pressed(t *testing.T) {
 	ctx := &Context{}

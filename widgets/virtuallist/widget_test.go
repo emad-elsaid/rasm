@@ -3,6 +3,7 @@
 package virtuallist
 
 import (
+	"math"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -156,6 +157,104 @@ func TestVirtualList_Arrange(t *testing.T) {
 }
 
 func TestVirtualList_Prepend(t *testing.T) {
+	t.Run("cached heights follow model rows", func(t *testing.T) {
+		for _, origin := range []int{0, math.MinInt + 2} {
+			v := New(6, nil, Opt{})
+			v.heights.reset(10)
+
+			v.heights.origin = origin
+			v.heights.set(0, 15)
+			v.heights.set(5, 23)
+
+			v.Prepend(4)
+			v.heights.set(3, 7)
+			v.heights.set(0, 18)
+			v.Refresh(3)
+
+			v.Prepend(2)
+			v.heights.set(0, 11)
+			v.heights.set(1, 8)
+			v.SetCount(9)
+			v.SetCount(12)
+
+			top := 0
+			for i, height := range []int{11, 8, 18, 10, 10, 10, 15, 10, 10, 10, 10, 10} {
+				require.InDelta(t, top, v.heights.top(i), 0.001)
+				require.Equal(t, i, v.heights.at(top, v.count))
+
+				top += height
+				require.Equal(t, i, v.heights.at(top-1, v.count))
+			}
+
+			require.InDelta(t, top, v.heights.top(v.count), 0.001)
+		}
+	})
+
+	t.Run("focused row releases its old index", func(t *testing.T) {
+		clicked := -1
+		v := New(100, func(i int) rasm.Widget {
+			return button.New("row", button.Opt{OnClick: func() { clicked = i }})
+		}, Opt{Height: 100})
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		old := v.ChildBase(0)
+		require.True(t, s.Ctx.TakeFocus(old))
+		v.Prepend(3)
+		s.Frame()
+		require.Nil(t, old.Parent())
+		require.Nil(t, s.Focus())
+		s.Click(v.X+5, v.Y+5, 0)
+		require.Equal(t, 3, clicked)
+	})
+
+	t.Run("refresh shrink and layout resets keep the inset", func(t *testing.T) {
+		height := 30
+		v := New(100, rows(func(int) int { return height }, new(int)), Opt{Height: 100, Estimate: 20})
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.ScrollPx(v.X+5, v.Y+5, 0, -13, 0)
+
+		height = 40
+
+		v.Refresh(0)
+		v.Prepend(7)
+		v.SetCount(12)
+		s.Frame()
+		require.Equal(t, 40, v.ChildBase(0).H)
+		require.Equal(t, 153, v.ScrollPos())
+
+		s.Resize(90, 100)
+		s.Frame()
+		require.Equal(t, 80, v.ChildBase(0).H)
+		require.Equal(t, v.Y-13, v.ChildBase(0).Y)
+
+		v.Prepend(5)
+		s.Ctx.SetScale(1.25)
+		s.Frame()
+		require.Equal(t, 12, rasm.As[*testRow](v.Child(0)).index)
+		require.Equal(t, v.Y-13, v.ChildBase(0).Y)
+	})
+
+	t.Run("follow end", func(t *testing.T) {
+		v := New(20, rows(func(int) int { return 30 }, new(int)), Opt{Height: 100, FollowEnd: true})
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		v.Prepend(9)
+		s.Frame()
+		require.Equal(t, 25, rasm.As[*testRow](v.Child(0)).index)
+		require.Equal(t, v.Y-20, v.ChildBase(0).Y)
+	})
+
 	v := New(100, rows(func(int) int {
 		return 50
 	}, new(int)), Opt{Height: 100, Estimate: 20})

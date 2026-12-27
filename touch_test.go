@@ -182,7 +182,7 @@ func TestContext_Touch(t *testing.T) {
 		ctx.Touch(1, input.TouchMove, 30, 20, 0, 0)
 		ctx.CancelTouches()
 		require.Nil(t, ctx.Grab)
-		require.False(t, ctx.Dragging)
+		require.False(t, ctx.dragging)
 		require.Zero(t, target.log.release)
 	})
 

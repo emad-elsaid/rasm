@@ -139,12 +139,12 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Me
 	}, menu.Opt{Title: "File", Current: "Auto Save"})
 
 	menuWidget.Placement().AtX, menuWidget.Placement().AtY = 300, 90
+
+	ctx.Motion(file.X+file.W/2, file.Y+file.H/2, 0)
 	ctx.Popups.Open(menuWidget, file, nil)
 
 	menuWidget.Hot = 1 // Open... hovered; Auto Save stays the current item
 
-	ctx.Hover = file
-	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
 	tooltip.Show(ctx)
 
 	tip := tooltip.Rect(ctx)
@@ -208,10 +208,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	theme := win.Renderer().ThemeSnapshot()
 
 	ctx.Popups.CloseAll()
-	ctx.DismissHover()
-
-	ctx.Hover = nil
-	ctx.PointerX, ctx.PointerY = W/2, H/2
+	ctx.Motion(W/2, H/2, 0)
 
 	pieWidget := pie.New(ctx, []rasm.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},

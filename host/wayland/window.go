@@ -4538,7 +4538,7 @@ func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 
 func (h *hostState) focus(win *Window, active bool) {
 	if !active {
-		win.ctx.KeyHeld = ""
+		win.ctx.CancelKeys()
 		win.ctx.CancelTouches()
 
 		if win.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(win.ctx.Popups.At(win.ctx.Popups.Len()-1)) {

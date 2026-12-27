@@ -189,9 +189,11 @@ func panelLiftRect(n *Panel) image.Rectangle {
 
 // panelLift records the drawn rect the toolkit damages when the float drops.
 func panelLift(n *Panel) {
-	if ctx := n.Ctx(); ctx != nil && ctx.Overlay.Node == &n.Base {
-		ctx.Overlay.Bounds = panelLiftRect(n)
-		ctx.Overlay.X, ctx.Overlay.Y = n.drag.drawn.X, n.drag.drawn.Y
+	if ctx := n.Ctx(); ctx != nil && n.drag.active {
+		ctx.SetDragOverlay(rasm.DragOverlay{
+			Node: &n.Base, Bounds: panelLiftRect(n),
+			X: n.drag.drawn.X, Y: n.drag.drawn.Y,
+		})
 	}
 }
 
@@ -205,8 +207,8 @@ func panelEndDrag(n *Panel) {
 		drawn = st.drawn
 	}
 
-	if ctx := n.Ctx(); ctx != nil && ctx.Overlay.Node == &n.Base {
-		ctx.Overlay = rasm.DragOverlay{}
+	if ctx := n.Ctx(); ctx != nil && ctx.Overlay().Node == &n.Base {
+		ctx.SetDragOverlay(rasm.DragOverlay{})
 	}
 
 	if st != nil {
@@ -466,8 +468,6 @@ func panelTogglePin(n *Panel) {
 func (n *Panel) Press(e *input.Event) int {
 	n.sweeping = false
 
-	ctx := n.Ctx()
-
 	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&input.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
 		panelTogglePin(n)
@@ -491,10 +491,7 @@ func (n *Panel) Press(e *input.Event) int {
 			n.drag.order = panelOrder(&n.Base)
 		}
 
-		if ctx != nil {
-			ctx.Overlay.Node = &n.Base
-			panelLift(n)
-		}
+		panelLift(n)
 
 		return 1
 	}
@@ -751,7 +748,9 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 		defer n.ShiftTree(-dx, -dy)
 	}
 
-	panelLift(n) // Rasm damages this rect when the float drops mid-frame
+	if ctx := n.Ctx(); ctx != nil && ctx.Overlay().Node == &n.Base {
+		panelLift(n)
+	}
 
 	r := rasm.Pixels(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {

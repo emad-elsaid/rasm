@@ -26,7 +26,7 @@ func drawLift(rd *Renderer) *Base {
 		return nil
 	}
 
-	return rd.Ctx.Overlay.Node
+	return rd.Ctx.overlay.Node
 }
 
 // DrawKids is DrawTree over every child; a lifted node draws last.
