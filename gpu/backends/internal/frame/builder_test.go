@@ -470,6 +470,20 @@ func TestPremultiplyRGBA(t *testing.T) {
 	require.Equal(t, []byte{255, 128, 0, 255, 0, 0, 0, 0, 100, 50, 25, 128}, out)
 }
 
+func TestImageQuad(t *testing.T) {
+	img := &gpu.Pixmap{W: 8, H: 4}
+	uv, tint, ok := ImageQuad(img, &[4]float32{4, 1, 8, 4}, -8, 4, 0.5)
+	require.True(t, ok)
+	require.Equal(t, [4]float32{0.5, 0.25, 1, 1}, uv)
+	require.Equal(t, [4]float32{1, 1, 1, 0.5}, tint)
+
+	_, _, ok = ImageQuad(img, &[4]float32{8, 0, 1, 1}, 8, 4, 1)
+	require.False(t, ok)
+
+	_, _, ok = ImageQuad(img, nil, 8, 4, float32(math.NaN()))
+	require.False(t, ok)
+}
+
 func TestImageSourceUV(t *testing.T) {
 	uv, ok := ImageSourceUV(10, 10, nil)
 	require.True(t, ok)
