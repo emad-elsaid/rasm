@@ -122,8 +122,17 @@ func (g *externalGrab) ForgetDrag(page *rasm.Base) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
-	for _, name := range []string{"tabs", "sidetabs"} {
-		t.Run(name+" external grab reorders pages", func(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		side  bool
+		focus bool
+	}{
+		{"tabs", false, false},
+		{"sidetabs", true, false},
+		{"tabs with focus", false, true},
+		{"sidetabs with focus", true, true},
+	} {
+		t.Run(tc.name+" external grab reorders pages", func(t *testing.T) {
 			first := text.New("first", text.Opt{})
 			next := textfield.New("", "B", textfield.Opt{})
 			grab := &externalGrab{}
@@ -134,7 +143,7 @@ func TestSidetabs_Arrange(t *testing.T) {
 				owner *rasm.Base
 			)
 
-			if name == "tabs" {
+			if !tc.side {
 				n := tabs.New([]tabs.Tab{{}, {}, {Page: next}}, tabs.Opt{})
 
 				strip, owner = &n.Strip, &n.Base
@@ -145,13 +154,22 @@ func TestSidetabs_Arrange(t *testing.T) {
 			}
 
 			old := strip.CurrentPage()
+			forgotNext := false
 
 			grab.forget = func(page *rasm.Base) {
+				if page == &next.Base {
+					forgotNext = true
+				}
+
 				if page == old {
 					owner.Move(next, 1)
 					owner.Ctx().Layout()
-					owner.Ctx().FocusNode(next)
-					require.Same(t, &next.Base, owner.Ctx().Focus)
+
+					if tc.focus {
+						owner.Ctx().FocusNode(next)
+						require.Same(t, &next.Base, owner.Ctx().Focus)
+					}
+
 					first.SetFontScale(2)
 				}
 			}
@@ -168,7 +186,14 @@ func TestSidetabs_Arrange(t *testing.T) {
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			strip.Select(1)
 			s.Ctx.Layout()
-			require.Same(t, &next.Base, s.Focus())
+			require.False(t, forgotNext)
+			require.Same(t, &next.Base, strip.CurrentPage())
+			require.True(t, next.Visible())
+
+			if tc.focus {
+				require.Same(t, &next.Base, s.Focus())
+			}
+
 			require.Greater(t, first.H, height)
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			require.False(t, s.Ctx.LayoutDirty)

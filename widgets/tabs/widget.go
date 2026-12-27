@@ -417,35 +417,14 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := slices.Clone(n.Pages())
 	current := n.Current
-	retry := false
 
 	for i, c := range pages {
-		if c.Parent != n.owner || n.Current != current {
-			n.owner.Reflow()
-
-			return
+		cleanup := i != current && suppressionMayCallBack(c)
+		if !c.SetLayoutHidden(i != current) || !cleanup {
+			continue
 		}
 
-		// Earlier drag cleanup may have moved and focused the new selection.
-		ownsInput := i != current && pageHasInput(c)
-		if retry && ownsInput && !slices.Equal(pages, n.Pages()) {
-			n.owner.Reflow()
-
-			return
-		}
-
-		// A grab outside the page also receives ForgetDrag on suppression.
-		drag := false
-		if ctx := c.Ctx(); ctx != nil && ctx.Grab != nil {
-			_, drag = ctx.Grab.Widget.(rasm.DragForgetter)
-		}
-
-		if c.SetLayoutHidden(i != current) && i != current && (ownsInput || drag) {
-			retry = true
-		}
-	}
-
-	if retry {
+		// Cleanup can run a nested layout and change which page is selected.
 		n.owner.Reflow()
 
 		if n.Current != current || !slices.Equal(pages, n.Pages()) {
@@ -462,7 +441,7 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	}
 }
 
-func pageHasInput(page *rasm.Base) bool {
+func suppressionMayCallBack(page *rasm.Base) bool {
 	ctx := page.Ctx()
 	if ctx == nil {
 		return false
@@ -470,6 +449,13 @@ func pageHasInput(page *rasm.Base) bool {
 
 	if ctx.Focus.IsWithin(page) || ctx.Grab.IsWithin(page) || ctx.HoverLayer().IsWithin(page) {
 		return true
+	}
+
+	// External grabs also receive ForgetDrag for the suppressed subtree.
+	if ctx.Grab != nil {
+		if _, ok := ctx.Grab.Widget.(rasm.DragForgetter); ok {
+			return true
+		}
 	}
 
 	for i := range ctx.Popups.Len() {
