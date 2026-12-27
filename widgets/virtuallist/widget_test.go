@@ -200,10 +200,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 			v.ScrollToItem(0)
 			layout()
 
-			if !tc.bound {
-				layout() // Standalone placement must honor the wrapped child's reflow.
-			}
-
 			require.Equal(t, 3, built)
 			require.Greater(t, v.ChildBase(0).H, v.H)
 			require.Equal(t, v.ChildBase(0).H, v.ChildBase(0).ChildBase(0).H)
