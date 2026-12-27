@@ -31,34 +31,36 @@ type Tab struct {
 }
 
 // Init binds the tabs at its final address.
-func (w *Tabs) Init() {
-	if w.Widget != nil {
+func (n *Tabs) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	pages := w.Tabs
-	w.Tabs = nil
-	w.Strip.Bind(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
+	rasm.InitBase(n)
+
+	pages := n.Tabs
+
+	n.Tabs = nil
+	n.Bind(&n.Base, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) })
 
 	titles := make([]string, len(pages))
 	for i, p := range pages {
 		titles[i] = p.Title
 	}
 
-	w.SetItems(titles)
+	n.SetItems(titles)
 
 	for _, p := range pages {
 		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
+			n.Add(p.Page)
 		} else {
-			w.Add(rasm.Init(&column.Column{})) // keep title/page indices aligned
+			n.Add(rasm.Init(&column.Column{})) // keep title/page indices aligned
 		}
 	}
 
-	w.caption = &text.Text{}
-	w.caption.InitCaption(&w.Base)
-	w.Configure()
+	n.caption = &text.Text{}
+	n.caption.InitCaption(&n.Base)
+	n.Configure()
 }
 
 // SetScrollX sets the horizontal strip offset in pixels.

@@ -34,12 +34,8 @@ type Viewport struct {
 }
 
 // Init binds the viewport at its final address.
-func (w *Viewport) Init() {
-	if w.Widget != nil {
-		return
-	}
-
-	rasm.InitBase(w)
+func (v *Viewport) Init() {
+	rasm.InitBase(v)
 }
 
 // WidgetInfo requests captured pointer motion and precise wheel deltas.

@@ -23,6 +23,7 @@ func (w *PanelBody) Init() {
 
 	w.layout = flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
 	w.layout.Bind(w, w.Content)
+
 	w.Content = nil
 }
 

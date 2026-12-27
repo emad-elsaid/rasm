@@ -25,8 +25,9 @@ func (w *Search) Init() {
 	if w.Icon.IsZero() {
 		w.Icon = icons.Search()
 	}
+
 	w.Live = true
-	w.TextField.InitFor(w)
+	w.InitFor(w)
 }
 
 // WidgetInfo identifies a searchable text input with drag selection.

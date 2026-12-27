@@ -166,7 +166,13 @@ func TestTextField_Key(t *testing.T) {
 
 	for _, key := range []string{"Return", "Tab"} {
 		t.Run("RedirectFocusOn"+key, func(t *testing.T) {
-			a, b, c := rasm.Init(&TextField{Text: "a"}), rasm.Init(&TextField{Text: "b"}), rasm.Init(&TextField{Text: "c"})
+			a, b, c := rasm.Init(
+				&TextField{Text: "a"},
+			), rasm.Init(
+				&TextField{Text: "b"},
+			), rasm.Init(
+				&TextField{Text: "c"},
+			)
 			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c}}), 200, 150)
 
 			defer s.Close()

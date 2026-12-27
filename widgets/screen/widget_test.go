@@ -32,7 +32,11 @@ func areaBody(name string) *rasm.Base {
 func TestScreen_Layout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
 		body := rasm.Init(&text.Text{Text: "A paragraph across several lines", Wrap: true})
-		s := coretest.New(rasm.Init(&Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Scene", Body: body})}}), 120, 100)
+		s := coretest.New(
+			rasm.Init(&Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Scene", Body: body})}}),
+			120,
+			100,
+		)
 
 		defer s.Close()
 

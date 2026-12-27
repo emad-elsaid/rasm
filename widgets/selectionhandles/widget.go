@@ -46,7 +46,9 @@ func (w *SelectionHandles) Init() {
 	if w.editor == nil {
 		panic("selectionhandles: missing editor")
 	}
+
 	rasm.InitBase(w)
+
 	w.menu = rasm.Init(&selectionmenu.SelectionMenu{Editor: w.editor})
 	w.menu.SetLayoutVisible(false)
 	w.Add(w.menu)

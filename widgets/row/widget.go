@@ -20,7 +20,7 @@ func (w *Row) Init() {
 	}
 
 	w.DefaultItem = flex.Portion(1)
-	w.Flex.InitFor(w)
+	w.InitFor(w)
 }
 
 // WidgetInfo returns the row widget's class metadata.

@@ -38,8 +38,9 @@ func (w *CodeEditor) Init() {
 		return
 	}
 
-	w.Textarea.InitFor(w)
+	w.InitFor(w)
 	w.hint.InitCaption(&w.Base)
+
 	w.BeforeChange = w.refresh
 	w.refresh()
 }

@@ -141,7 +141,11 @@ func TestInit(t *testing.T) {
 		require.Zero(t, n.Step)
 		require.Zero(t, rasm.Init(&separator.Separator{Factor: separator.NoSpace}).Factor)
 		require.Zero(t, rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1, Defval: 0, DefaultSet: true}).Defval)
-		require.Equal(t, colors.Color{}, colors.Color(rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}).Color))
+		require.Equal(
+			t,
+			colors.Color{},
+			colors.Color(rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}).Color),
+		)
 		require.InDelta(t, 1.0, rasm.Init(&number.Number{Label: "x", Value: 2, Integer: true}).Step, 0)
 		require.InDelta(t, 0.1, rasm.Init(&number.Number{Label: "x", Value: 2}).Step, 0)
 
@@ -165,7 +169,7 @@ func TestInit(t *testing.T) {
 			Icon:         icons.Checkmark(),
 			Align:        rasm.AlignCenter,
 			HasColorText: true,
-			ColorText:    (col).Bytes(),
+			ColorText:    col.Bytes(),
 			Bold:         true,
 		})
 		require.Equal(t, "text", n.Type())
@@ -216,7 +220,7 @@ func TestInit(t *testing.T) {
 		sw := rasm.Init(&swatch.Swatch{
 			Label:    "Color",
 			Color:    colors.Color{2, -1, 0.5, 2},
-			Square:   "square" == "square",
+			Square:   true,
 			NoAlpha:  true,
 			OnChange: func(c colors.Color) { got = c },
 		})
@@ -364,7 +368,9 @@ func TestInit(t *testing.T) {
 
 	t.Run("SideTabsAndSidebar", func(t *testing.T) {
 		page := rasm.Init(&column.Column{}).BaseWidget()
-		tabs := rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.ObjectData(), Title: "Object", Page: page}}})
+		tabs := rasm.Init(
+			&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.ObjectData(), Title: "Object", Page: page}}},
+		)
 		require.Equal(t, "sidetabs", tabs.Type())
 		require.Same(t, page, tabs.Kids[0])
 

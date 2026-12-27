@@ -79,19 +79,26 @@ func (w *Tree) Init() {
 
 	w.data.guides = true
 	w.ConfigureModel(model{w})
+
 	w.Striped = true
 	rasm.InitBase(w)
+
 	if w.Rows <= 0 {
 		w.Rows = 8
 	}
+
 	marks := make([]icons.Icon, 0, 2*len(w.Columns))
 	for _, c := range w.Columns {
 		off, on := treeToggleIcons(c)
+
 		marks = append(marks, off, on)
 	}
+
 	w.SetIcons(marks)
+
 	w.data.names = append([]string{}, w.Columns...)
 	SetRoots(w, w.Roots)
+
 	w.Roots = nil
 	bindTree(w)
 }

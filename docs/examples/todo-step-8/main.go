@@ -72,9 +72,17 @@ func (list *taskList) addTask(title, description string) {
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&checkbox.Checkbox{Value: checkbox.State(item.done), OnChange: func(value bool) { item.done = value }}),
+					rasm.Init(
+						&checkbox.Checkbox{
+							Value:    checkbox.State(item.done),
+							OnChange: func(value bool) { item.done = value },
+						},
+					),
 					rasm.Init(&column.Column{
-						Content: []rasm.Widget{rasm.Init(&text.Text{Text: item.title, Bold: true}), rasm.Init(&text.Text{Text: item.description})},
+						Content: []rasm.Widget{
+							rasm.Init(&text.Text{Text: item.title, Bold: true}),
+							rasm.Init(&text.Text{Text: item.description}),
+						},
 					}),
 					button.New("Up", button.Opt{
 						OnClick: func() { list.moveTask(item, -1) },
@@ -101,7 +109,9 @@ func buildWindow(a *app.App) *app.Window {
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := rasm.Init(&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }})
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
+	)
 
 	root := rasm.Init(&column.Column{
 		Padding: 8,

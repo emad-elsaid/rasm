@@ -45,7 +45,9 @@ func TestReorderable_Init(t *testing.T) {
 }
 
 func TestReorderable_Detach(t *testing.T) {
-	w := rasm.Init(&Reorderable{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})}})
+	w := rasm.Init(
+		&Reorderable{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})}},
+	)
 	s := coretest.New(rasm.Init(&scroll.Scroll{Content: w}), 200, 16)
 
 	defer s.Close()

@@ -93,7 +93,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &list.muted
 	}
 
-	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: (*titleColor).Bytes(), Bold: true})
+	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: titleColor.Bytes(), Bold: true})
 	padding, spacing := 8, 6
 
 	return rasm.Init(&box.Box{
@@ -118,7 +118,20 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 							list.updateStatus()
 						},
 					}),
-					rasm.Init(&column.Column{Content: []rasm.Widget{title, rasm.Init(&text.Text{Text: item.description, HasColorText: true, ColorText: (list.muted).Bytes()})}}),
+					rasm.Init(
+						&column.Column{
+							Content: []rasm.Widget{
+								title,
+								rasm.Init(
+									&text.Text{
+										Text:         item.description,
+										HasColorText: true,
+										ColorText:    list.muted.Bytes(),
+									},
+								),
+							},
+						},
+					),
 					button.New("", button.Opt{
 						Icon: icons.TriaUp(), Flat: true,
 						Tooltip: tooltip.Text("Move task up"),
@@ -156,13 +169,15 @@ func (list *taskList) addPanel() *panel.Panel {
 		Placeholder: "What needs doing?",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := rasm.Init(&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }})
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
+	)
 
 	return rasm.Init(&panel.Panel{
 		Title: "Add a task",
 		Content: []rasm.Widget{
 			titleInput,
-			rasm.Init(&text.Text{Text: "Description (optional)", HasColorText: true, ColorText: (list.muted).Bytes()}),
+			rasm.Init(&text.Text{Text: "Description (optional)", HasColorText: true, ColorText: list.muted.Bytes()}),
 			descriptionInput,
 			button.New("Add task", button.Opt{
 				OnClick: func() {
@@ -190,7 +205,7 @@ func buildWindow(a *app.App) *app.Window {
 		muted:  colors.Color{0.58, 0.61, 0.66, 1},
 	}
 
-	list.status = rasm.Init(&text.Text{HasColorText: true, ColorText: (list.accent).Bytes(), Bold: true})
+	list.status = rasm.Init(&text.Text{HasColorText: true, ColorText: list.accent.Bytes(), Bold: true})
 
 	controls := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -212,7 +227,7 @@ func buildWindow(a *app.App) *app.Window {
 							rasm.Init(&text.Text{
 								Text:         "A calmer place for your next steps.",
 								HasColorText: true,
-								ColorText:    (list.muted).Bytes(),
+								ColorText:    list.muted.Bytes(),
 							}),
 						},
 					}),

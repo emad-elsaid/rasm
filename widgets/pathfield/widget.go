@@ -25,26 +25,28 @@ type PathField struct {
 }
 
 // Init binds the pathfield at its final address.
-func (root *PathField) Init() {
-	if root.Widget != nil {
+func (w *PathField) Init() {
+	if w.Widget != nil {
 		return
 	}
 
-	field := rasm.Init(&textfield.TextField{Label: root.Label, Text: root.Initial, OnChange: func(value string) {
-		if root.OnChange != nil {
-			root.OnChange(value)
+	field := rasm.Init(&textfield.TextField{Label: w.Label, Text: w.Initial, OnChange: func(value string) {
+		if w.OnChange != nil {
+			w.OnChange(value)
 		}
 	}})
 	browse := button.New("", button.Opt{
 		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
 	})
-	root.field = field
+
+	w.field = field
 
 	options := flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
-	root.layout = options
-	root.layout.Bind(root, []rasm.Widget{field, browse})
 
-	rasm.On(browse, rasm.Handlers{Click: func() { Browse(root) }})
+	w.layout = options
+	w.layout.Bind(w, []rasm.Widget{field, browse})
+
+	rasm.On(browse, rasm.Handlers{Click: func() { Browse(w) }})
 }
 
 // Measure returns the preferred size of the controls.

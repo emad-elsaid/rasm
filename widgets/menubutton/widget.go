@@ -4,6 +4,8 @@
 package menubutton
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -23,20 +25,18 @@ type Menubutton struct {
 	caption text.Text
 	Icon    icons.Icon
 
-	items   []rasm.MenuItem
 	history menu.RecentSearches
 }
 
 // Init binds the menubutton at its final address.
-func (w *Menubutton) Init() {
-	if w.Widget != nil {
+func (n *Menubutton) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-	w.SetMenuItems(w.Items)
-	w.Items = nil
+	rasm.InitBase(n)
+	n.caption.InitCaption(&n.Base)
+	n.SetMenuItems(n.Items)
 }
 
 // DisplayText returns the pulldown caption.
@@ -147,16 +147,28 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 // SetMenuItems replaces the owned menu specification with a copy.
 func (n *Menubutton) SetMenuItems(items []menu.Item) {
-	n.items = menu.Spec(items)
+	n.Items = copyItems(items)
 }
 
 // Destroy releases the copied menu items.
 func (n *Menubutton) Destroy() {
-	n.items = nil
+	n.Items = nil
 }
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		menu.OpenMenu(ctx, n, &menu.Menu{Items: n.items, History: &n.history}, 0, 0)
+		menu.OpenMenu(ctx, n, &menu.Menu{Items: menu.Spec(n.Items), History: &n.history}, 0, 0)
 	}
+}
+
+func copyItems(items []menu.Item) []menu.Item {
+	out := slices.Clone(items)
+	for i := range out {
+		out[i].Sub = copyItems(out[i].Sub)
+		if checked := out[i].Checked; checked != nil {
+			out[i].Checked = new(*checked)
+		}
+	}
+
+	return out
 }

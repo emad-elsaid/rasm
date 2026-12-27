@@ -54,8 +54,10 @@ func TestCodeview_DrawTree(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := tc.view
+
 			w.Source = source
 			w.Init()
+
 			view := coretest.New(w, 260, 120)
 
 			defer view.Close()

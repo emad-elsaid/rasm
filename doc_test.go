@@ -413,6 +413,7 @@ func TestBase_BaseWidget(t *testing.T) {
 
 			require.Nil(t, base.Child(-1))
 			require.Nil(t, base.Child(base.ChildCount()))
+
 			for i := range base.ChildCount() {
 				child := base.Child(i)
 				require.NotNil(t, child)
@@ -647,7 +648,12 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 	require.False(t, strings.HasPrefix(name, "New"), "%s: use widget fields for variants", name)
 
 	for result := range fn.Signature().Results().Variables() {
-		require.False(t, types.Identical(result.Type(), types.NewPointer(widget)), "%s: initialize the widget in place", name)
+		require.False(
+			t,
+			types.Identical(result.Type(), types.NewPointer(widget)),
+			"%s: initialize the widget in place",
+			name,
+		)
 	}
 }
 
@@ -658,22 +664,29 @@ func widgetType(t *testing.T, pkg *types.Package, widget *types.Interface) *type
 		if strings.ToLower(name) != pkg.Name() {
 			continue
 		}
+
 		obj, ok := pkg.Scope().Lookup(name).(*types.TypeName)
 		if !ok || !obj.Exported() {
 			continue
 		}
+
 		typ, ok := obj.Type().(*types.Named)
 		require.True(t, ok)
+
 		ptr := types.NewPointer(typ)
 		require.True(t, types.Implements(ptr, widget), "%s is not a widget", ptr)
+
 		method, indices, _ := types.LookupFieldOrMethod(ptr, false, nil, "Init")
 		require.Len(t, indices, 1, "%s must define its own Init", ptr)
+
 		fn, ok := method.(*types.Func)
 		require.True(t, ok)
 		require.Zero(t, fn.Signature().Params().Len())
 		require.Zero(t, fn.Signature().Results().Len())
+
 		receiver, ok := fn.Signature().Recv().Type().(*types.Pointer)
 		require.True(t, ok)
+
 		owner, ok := receiver.Elem().(*types.Named)
 		require.True(t, ok)
 		require.Same(t, typ, owner.Origin())
@@ -903,13 +916,8 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	picker := func() *colorpicker.ColorPicker {
 		return colorpicker.New(rasm.Init(&swatch.Swatch{Label: "Color", Color: color}))
 	}
-	region := func() *area.Area { return rasm.Init(&area.Area{EditorName: "Scene", Body: content()}) }
-	node := func() *graphnode.GraphNode {
-		return rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()})
-	}
-
 	return []rasm.Widget{
-		region(),
+		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
 		rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{content()}}),
 		rasm.Init(&autocomplete.Autocomplete{Text: "Cube"}),
 		rasm.Init(&badge.Badge{Text: "Ready"}),
@@ -944,7 +952,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&fsmenu.Fsmenu{}),
 		rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),
 		sampleGraph(),
-		node(),
+		rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()}),
 		rasm.Init(&grid.Grid{Content: []rasm.Widget{content(), content()}}),
 		rasm.Init(&gridview.Gridview{Tiles: []gridview.GridItem{{Label: "Scene", Color: &color}}}),
 		rasm.Init(&histogram.Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}}),
@@ -1015,7 +1023,11 @@ func sampleViews() []rasm.Widget {
 		sampleHandles(),
 		rasm.Init(&selectionmenu.SelectionMenu{Editor: rasm.Init(&textarea.Textarea{Text: "Scene"})}),
 		rasm.Init(&separator.Separator{Line: true}),
-		rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}})}}),
+		rasm.Init(
+			&sidebar.Sidebar{
+				Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}})},
+			},
+		),
 		rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Scene", Page: content()}}}),
 		rasm.Init(&slider.Slider{Label: "Mix", Value: 0.6}),
 		rasm.Init(&divider.Divider{}),
@@ -1031,7 +1043,7 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&textarea.Textarea{Text: "One\nTwo\nThree"}),
 		sampleTimeline(),
 		rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
-		rasm.Init(&toast.Toast{Message: "Saved", Duration: -1}),
+		rasm.Init(&toast.Toast{Message: text.Text{Text: "Saved"}, Duration: -1}),
 		rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
 		rasm.Init(&tree.Tree{Roots: []*tree.Node{tree.Item("Scene", tree.NodeOpts{})}}),
 		rasm.Init(&vectorfield.VectorField{Title: "XYZ", Initial: []float64{1, 2, 3}}),
@@ -1084,7 +1096,7 @@ func sampleImage() rasm.Widget {
 }
 
 func sampleVideo() rasm.Widget {
-	w := rasm.Init(&video.Video{Source: bytes.NewReader(nil), Paused: !false})
+	w := rasm.Init(&video.Video{Source: bytes.NewReader(nil), Paused: true})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w

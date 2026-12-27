@@ -34,23 +34,26 @@ type Viewport struct {
 }
 
 // Init binds the scroll at its final address.
-func (w *Scroll) Init() {
-	if w.Widget != nil {
+func (n *Scroll) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Viewport)
-	if w.Height <= 0 {
-		switch w.HeightUnits {
+	rasm.InitBase(n, &n.Viewport)
+
+	if n.Height <= 0 {
+		switch n.HeightUnits {
 		case 0:
-			w.HeightUnits = 8
+			n.HeightUnits = 8
 		case NaturalHeight:
-			w.HeightUnits = 0
+			n.HeightUnits = 0
 		}
 	}
-	if w.Content != nil {
-		w.Add(w.Content)
-		w.Content = nil
+
+	if n.Content != nil {
+		n.Add(n.Content)
+
+		n.Content = nil
 	}
 }
 

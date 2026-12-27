@@ -27,14 +27,15 @@ type Enum struct {
 }
 
 // Init binds the enum at its final address.
-func (w *Enum) Init() {
-	if w.Widget != nil {
+func (n *Enum) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Choice)
-	w.Hot = -1
-	w.Choice.Configure()
+	rasm.InitBase(n, &n.Choice)
+
+	n.Hot = -1
+	n.Configure()
 }
 
 // HoveredIndex returns the hovered segment or -1.

@@ -80,13 +80,13 @@ type Canvas struct {
 }
 
 // Init binds the canvas at its final address.
-func (w *Canvas) Init() {
-	if w.Widget != nil {
+func (n *Canvas) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	w.layout.InitLayout(rasm.InitBase(w))
-	w.caption.InitCaption(&w.Base)
+	n.layout.InitLayout(rasm.InitBase(n))
+	n.caption.InitCaption(&n.Base)
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.

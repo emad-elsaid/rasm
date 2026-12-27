@@ -83,7 +83,10 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 		},
 	})
 	footer := rasm.Init(&row.Row{
-		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Enter to send · Shift+Enter for a new line", Muted: true}), c.action},
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Enter to send · Shift+Enter for a new line", Muted: true}),
+			c.action,
+		},
 	})
 
 	root := rasm.Init(&column.Column{

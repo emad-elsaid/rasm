@@ -58,16 +58,17 @@ type Pie struct {
 }
 
 // Init binds the pie at its final address.
-func (w *Pie) Init() {
-	if w.Widget != nil {
+func (n *Pie) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	ctx := w.Context
+	ctx := n.Context
 	if ctx == nil {
 		panic("pie: missing Context")
 	}
-	items := w.Items
+
+	items := n.Items
 	if len(items) > pieMaxItems {
 		// The last slot opens the remaining entries under More.
 		level := make([]rasm.MenuItem, pieMaxItems)
@@ -80,29 +81,29 @@ func (w *Pie) Init() {
 		items = level
 	}
 
-	w.Hot = -1
-	rasm.InitBase(w)
+	n.Hot = -1
+	rasm.InitBase(n)
 
-	w.caption = &text.Text{}
-	w.caption.InitCaption(&w.Base)
-	w.place.Reset()
+	n.caption = &text.Text{}
+	n.caption.InitCaption(&n.Base)
+	n.place.Reset()
 
-	w.Items = rasm.MenuSpecCopy(items)
+	n.Items = rasm.MenuSpecCopy(items)
 
-	pieSetKeyaccels(w)
+	pieSetKeyaccels(n)
 
-	if w.At != nil {
-		w.atX, w.atY = w.At[0], w.At[1]
+	if n.At != nil {
+		n.atX, n.atY = n.At[0], n.At[1]
 	} else {
-		w.atX, w.atY = ctx.PointerX, ctx.PointerY
+		n.atX, n.atY = ctx.PointerX, ctx.PointerY
 	}
 
-	w.initX, w.initY = ctx.PointerX, ctx.PointerY
+	n.initX, n.initY = ctx.PointerX, ctx.PointerY
 	// If a key opened the menu, releasing it picks the item.
-	w.key = ctx.HeldKey()
-	w.clickStyle = w.key == ""
-	w.opened = ctx.Now()
-	w.Anim = 0 // items grow out of the center (none with reduced motion)
+	n.key = ctx.HeldKey()
+	n.clickStyle = n.key == ""
+	n.opened = ctx.Now()
+	n.Anim = 0 // items grow out of the center (none with reduced motion)
 }
 
 // OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.

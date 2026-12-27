@@ -30,6 +30,7 @@ func (w *SelectionMenu) Init() {
 	if rasm.BaseOf(w.Editor) == nil {
 		panic("selectionmenu: missing editor")
 	}
+
 	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
 	w.layout.Bind(w, nil)
 

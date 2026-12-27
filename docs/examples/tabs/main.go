@@ -23,11 +23,15 @@ func main() {
 		Tabs: []tabs.Tab{
 			{
 				Title: "General",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+				),
 			},
 			{
 				Title: "Advanced",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+				),
 			},
 		},
 	})
@@ -41,11 +45,15 @@ func alternate() {
 		Tabs: []tabs.Tab{
 			{
 				Title: "General",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+				),
 			},
 			{
 				Title: "Advanced",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+				),
 			},
 		},
 		Current: 1,

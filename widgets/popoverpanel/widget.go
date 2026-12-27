@@ -18,15 +18,16 @@ type PopoverPanel struct {
 }
 
 // Init binds the popoverpanel at its final address.
-func (w *PopoverPanel) Init() {
-	if w.Widget != nil {
+func (n *PopoverPanel) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.place.Reset()
-	w.Kids = []*rasm.Base{w.Body}
-	w.Body.Parent = &w.Base
+	rasm.InitBase(n)
+	n.place.Reset()
+
+	n.Kids = []*rasm.Base{n.Body}
+	n.Body.Parent = &n.Base
 }
 
 // WidgetInfo identifies a popup dialog with a borrowed body.

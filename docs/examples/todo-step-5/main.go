@@ -35,13 +35,18 @@ func main() {
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := rasm.Init(&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }})
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
+	)
 	addTask := func(title, description string) {
 		item := &todoTask{title: title, description: description}
 		tasks.Add(rasm.Init(&box.Box{
 			Content: []rasm.Widget{
 				rasm.Init(&column.Column{
-					Content: []rasm.Widget{rasm.Init(&text.Text{Text: item.title, Bold: true}), rasm.Init(&text.Text{Text: item.description})},
+					Content: []rasm.Widget{
+						rasm.Init(&text.Text{Text: item.title, Bold: true}),
+						rasm.Init(&text.Text{Text: item.description}),
+					},
 				}),
 			},
 		}))

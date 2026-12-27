@@ -53,13 +53,15 @@ func fallbackColorStops() []ColorStop {
 }
 
 // Init binds the colorramp at its final address.
-func (root *ColorRamp) Init() {
-	if root.Widget != nil {
+func (w *ColorRamp) Init() {
+	if w.Widget != nil {
 		return
 	}
 
-	stops := root.Initial
-	root.Initial = nil
+	stops := w.Initial
+
+	w.Initial = nil
+
 	if stops == nil {
 		stops = fallbackColorStops()
 	}
@@ -68,7 +70,7 @@ func (root *ColorRamp) Init() {
 	setRampStops(band, stops)
 
 	names := interpolationNames()
-	interp := max(0, slices.Index(names[:], root.InitialInterpolation))
+	interp := max(0, slices.Index(names[:], w.InitialInterpolation))
 
 	posField := rasm.Init(&number.Number{Label: "Pos", Vmin: 0.0, HasMin: true, Vmax: 1.0, HasMax: true, Step: 0.01})
 	preview := rasm.Init(&swatch.Swatch{Color: colors.Color{0, 0, 0, 1}})
@@ -82,30 +84,32 @@ func (root *ColorRamp) Init() {
 	gap := rasm.Init(&separator.Separator{Factor: 1.0})
 	tools := rasm.Init(&row.Row{Items: []flex.Item{{}, {}}, Content: []rasm.Widget{add, remove, gap, interpNode}})
 
-	root.band, root.position, root.swatch, root.interpolation = band, posField, preview, interpNode
-	options := flex.Layout{Direction: flex.Column}
-	root.layout = options
-	root.layout.Bind(root, []rasm.Widget{tools, band, rasm.Init(&row.Row{Content: []rasm.Widget{posField, preview}})})
+	w.band, w.position, w.swatch, w.interpolation = band, posField, preview, interpNode
 
-	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
+	options := flex.Layout{Direction: flex.Column}
+
+	w.layout = options
+	w.layout.Bind(w, []rasm.Widget{tools, band, rasm.Init(&row.Row{Content: []rasm.Widget{posField, preview}})})
+
+	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
 		band.SetActivePos(posField.Value)
-		root.notify()
+		w.notify()
 	}})
 	rasm.On(preview, rasm.Handlers{Change: func(rasm.Widget) {
 		c := preview.ColorValue()
 		band.SetActiveColor(c)
-		root.notify()
+		w.notify()
 	}})
 	rasm.On(interpNode, rasm.Handlers{Change: func(rasm.Widget) {
 		band.SetInterpolation(int(interpNode.Value))
-		root.notify()
+		w.notify()
 	}})
-	rasm.On(add, rasm.Handlers{Click: func() { AddStop(root) }})
-	rasm.On(remove, rasm.Handlers{Click: func() { RemoveStop(root) }})
+	rasm.On(add, rasm.Handlers{Click: func() { AddStop(w) }})
+	rasm.On(remove, rasm.Handlers{Click: func() { RemoveStop(w) }})
 
 	band.SetInterpolation(interp)
-	colorRampSync(root)
+	colorRampSync(w)
 }
 
 // Measure returns the preferred size of the controls.

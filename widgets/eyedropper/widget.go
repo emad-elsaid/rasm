@@ -16,10 +16,6 @@ type Eyedropper struct {
 
 // Init binds the eyedropper at its final address.
 func (w *Eyedropper) Init() {
-	if w.Widget != nil {
-		return
-	}
-
 	rasm.InitBase(w)
 }
 

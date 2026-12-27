@@ -36,7 +36,9 @@ func modifierStack() rasm.Widget {
 
 	scale = rasm.Init(&number.Number{Label: "Scale", Value: 2, OnChange: changed})
 	offset = rasm.Init(&number.Number{Label: "Offset", Value: 3, OnChange: changed})
-	stack = rasm.Init(&reorderable.Reorderable{OnMove: func(int, int) { update() }, Content: []rasm.Widget{scale, offset}})
+	stack = rasm.Init(
+		&reorderable.Reorderable{OnMove: func(int, int) { update() }, Content: []rasm.Widget{scale, offset}},
+	)
 
 	update()
 

@@ -847,7 +847,9 @@ func TestNodeLinks(t *testing.T) {
 
 	a := rasm.Init(&graphnode.GraphNode{Label: "N"})
 	b := rasm.Init(&graphnode.GraphNode{Label: "N"})
-	editor := rasm.Init(&NodeEditor{Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}}, Nodes: []*graphnode.GraphNode{a, b}})
+	editor := rasm.Init(
+		&NodeEditor{Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}}, Nodes: []*graphnode.GraphNode{a, b}},
+	)
 	root.Add(editor)
 
 	c := rasm.Init(&graphnode.GraphNode{Label: "N"})
@@ -1253,7 +1255,9 @@ func TestOutput(t *testing.T) {
 				}
 			})},
 		})
-		editor = rasm.Init(&NodeEditor{Links: []NodeLink{{From: src, To: dest}}, Nodes: []*graphnode.GraphNode{src, other, dest}})
+		editor = rasm.Init(
+			&NodeEditor{Links: []NodeLink{{From: src, To: dest}}, Nodes: []*graphnode.GraphNode{src, other, dest}},
+		)
 		RemoveNode(editor, src)
 
 		require.Equal(t, []int{1, 0, 2}, values)
@@ -1306,7 +1310,9 @@ func TestSocketType(t *testing.T) {
 				Input("Float", func(float64) { t.Fatal("different Go types must not link") }),
 			},
 		})
-		editor := rasm.Init(&NodeEditor{Links: []NodeLink{{To: dst}, {To: dst, In: 1}}, Nodes: []*graphnode.GraphNode{src, dst}})
+		editor := rasm.Init(
+			&NodeEditor{Links: []NodeLink{{To: dst}, {To: dst, In: 1}}, Nodes: []*graphnode.GraphNode{src, dst}},
+		)
 
 		defer editor.Free()
 
@@ -1390,7 +1396,9 @@ func TestInput(t *testing.T) {
 				out.Set(2)
 			}
 		}
-		dest := rasm.Init(&graphnode.GraphNode{Label: "Sink", Inputs: []graphnode.Socket{Input("A", receive), Input("B", receive)}})
+		dest := rasm.Init(
+			&graphnode.GraphNode{Label: "Sink", Inputs: []graphnode.Socket{Input("A", receive), Input("B", receive)}},
+		)
 		editor := rasm.Init(&NodeEditor{
 			Links: []NodeLink{{To: dest}, {To: dest, In: 1}},
 			Nodes: []*graphnode.GraphNode{src, dest},

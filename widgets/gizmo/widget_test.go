@@ -97,7 +97,9 @@ func TestGizmo_Drag(t *testing.T) {
 	})
 
 	t.Run("projected ellipse measures model angle", func(t *testing.T) {
-		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12})
+		g := rasm.Init(
+			&Gizmo{Value: Transform{}, Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12},
+		)
 		s := coretest.New(g, 200, 200)
 
 		defer s.Close()

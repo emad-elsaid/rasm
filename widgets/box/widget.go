@@ -20,7 +20,8 @@ func (w *Box) Init() {
 	}
 
 	w.Direction = flex.Column
-	w.Flex.InitFor(w)
+	w.InitFor(w)
+
 	if w.Padding == 0 {
 		w.SetPaddingUnits(0.3)
 	}

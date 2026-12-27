@@ -14,7 +14,9 @@ import (
 func TestGrid_Arrange(t *testing.T) {
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		g := rasm.Init(&Grid{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})}})
+		g := rasm.Init(
+			&Grid{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})}},
+		)
 		g.SetPaddingUnits(0.25)
 		g.SetSpacingUnits(0.125)
 

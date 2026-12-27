@@ -42,9 +42,11 @@ func (w *Codeview) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	if w.MaxLines <= 0 {
 		w.MaxLines = 12
 	}
+
 	w.Add(button.New("Copy", button.Opt{Flat: true, OnClick: w.Copy}))
 	w.caption.InitCaption(&w.Base)
 	w.SetSource(w.Source)

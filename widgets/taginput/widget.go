@@ -40,6 +40,7 @@ func (w *TagInput) Init() {
 	}
 
 	layout := flex.Layout{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+
 	w.layout = layout
 	w.layout.Bind(w, nil)
 
@@ -59,8 +60,9 @@ func (w *TagInput) Init() {
 	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
 	for _, tag := range w.Initial {
-		w.addTag(tag)
+		w.insertTag(tag)
 	}
+
 	w.Initial = nil
 }
 
@@ -104,14 +106,16 @@ func (w *TagInput) SetEnabled(on bool) {
 
 // AddTag appends a trimmed, nonempty tag unless it already exists.
 func (w *TagInput) AddTag(tag string) bool {
-	if !w.addTag(tag) {
+	if !w.insertTag(tag) {
 		return false
 	}
+
 	w.changed()
+
 	return true
 }
 
-func (w *TagInput) addTag(tag string) bool {
+func (w *TagInput) insertTag(tag string) bool {
 	tag = strings.TrimSpace(tag)
 	if tag == "" || slices.Contains(w.tags, tag) {
 		return false

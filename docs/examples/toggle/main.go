@@ -25,7 +25,9 @@ func main() {
 
 func alternate() {
 	// #region toggle-alternate
-	node := rasm.Init(&toggle.Toggle{Label: "Snap", Value: 1, Icon: icons.SnapOff(), IconOn: icons.SnapOn(), Flat: true})
+	node := rasm.Init(
+		&toggle.Toggle{Label: "Snap", Value: 1, Icon: icons.SnapOff(), IconOn: icons.SnapOn(), Flat: true},
+	)
 	// #endregion toggle-alternate
 	example.Show("toggle", 440, 100, node)
 }

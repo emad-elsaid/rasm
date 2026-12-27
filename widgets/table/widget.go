@@ -44,19 +44,24 @@ func (w *Table[T]) Init() {
 	w.edges = make([]int, len(w.Columns)+1)
 	w.ConfigureModel(model[T]{w})
 	rasm.InitBase(w)
+
 	w.Striped = true
 	if w.Rows <= 0 {
 		w.Rows = 8
 	}
+
 	for j, c := range w.Columns {
 		if c.Text == nil {
 			panic("table: missing column Text")
 		}
+
 		if c.Weight <= 0 {
 			w.Columns[j].Weight = 1
 		}
+
 		w.Headers = append(w.Headers, c.Title)
 	}
+
 	rasm.On(w, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, _ float64) {
 		if w.OnChange != nil {
 			w.OnChange(int(a))

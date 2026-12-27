@@ -18,7 +18,11 @@ func main() {
 	}
 
 	// #region column
-	root := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})}})
+	root := rasm.Init(
+		&column.Column{
+			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})},
+		},
+	)
 	// #endregion column
 	example.Show("column", 360, 160, root)
 }

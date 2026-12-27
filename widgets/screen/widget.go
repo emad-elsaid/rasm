@@ -148,35 +148,39 @@ type Screen struct {
 }
 
 // Init binds the screen at its final address.
-func (s *Screen) Init() {
-	if s.Widget != nil {
+func (screen *Screen) Init() {
+	if screen.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(s)
-	s.dragTip = rasm.Init(&column.Column{})
+	rasm.InitBase(screen)
+
+	screen.dragTip = rasm.Init(&column.Column{})
 	for range 2 {
-		(&text.Text{}).InitCaption(&s.dragTip.Base)
+		(&text.Text{}).InitCaption(&screen.dragTip.Base)
 	}
 
-	s.addAreas(s.Axis, s.Factor, s.Areas)
-	s.Areas = nil
-	if s.Saved != "" {
-		s.SetLayout(s.Saved)
+	screen.addAreas(screen.Axis, screen.Factor, screen.Areas)
+
+	screen.Areas = nil
+	if screen.Saved != "" {
+		screen.SetLayout(screen.Saved)
 	}
-	rasm.On(s, rasm.Handlers{
+
+	rasm.On(screen, rasm.Handlers{
 		Area: func(source rasm.Widget, index, kind int) {
 			region := eventArea(source, index)
-			if kind == AreaWindow && s.OnWindow != nil {
-				s.OnWindow(region)
+			if kind == AreaWindow && screen.OnWindow != nil {
+				screen.OnWindow(region)
 			}
-			if s.OnArea != nil {
-				s.OnArea(region, index, kind)
+
+			if screen.OnArea != nil {
+				screen.OnArea(region, index, kind)
 			}
 		},
 		Change: func(rasm.Widget) {
-			if s.OnChange != nil {
-				s.OnChange(s.Layout())
+			if screen.OnChange != nil {
+				screen.OnChange(screen.Layout())
 			}
 		},
 	})

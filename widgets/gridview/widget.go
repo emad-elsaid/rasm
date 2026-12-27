@@ -48,15 +48,19 @@ func (w *Gridview) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	w.Hot = -1
 	if w.Tile <= 0 {
 		w.Tile = 4
 	}
+
 	if w.HeightUnits <= 0 {
 		w.HeightUnits = 2
 	}
+
 	value := w.Value
 	SetGridViewItems(w, w.Tiles)
+
 	w.Tiles = nil
 	w.SetValueSilent(value)
 	rasm.On(w, rasm.Handlers{

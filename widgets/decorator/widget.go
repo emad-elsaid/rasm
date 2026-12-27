@@ -20,13 +20,13 @@ type Decorator struct {
 }
 
 // Init binds the decorator at its final address.
-func (w *Decorator) Init() {
-	if w.Widget != nil {
+func (b *Decorator) Init() {
+	if b.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Boolean)
-	w.Boolean.Configure()
+	rasm.InitBase(b, &b.Boolean)
+	b.Configure()
 }
 
 // Measure reserves a one-unit square for the keyframe icon.

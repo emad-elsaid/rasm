@@ -27,16 +27,16 @@ type Picker interface {
 }
 
 // Init binds the hsvcontrol at its final address.
-func (w *HSVControl) Init() {
-	if w.Widget != nil {
+func (n *HSVControl) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	if w.Picker == nil {
+	if n.Picker == nil {
 		panic("hsvcontrol: missing Picker")
 	}
 
-	rasm.InitBase(w)
+	rasm.InitBase(n)
 }
 
 // WidgetInfo requests a crosshair for color selection.

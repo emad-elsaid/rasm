@@ -22,6 +22,7 @@ func child() *text.Text {
 
 func TestLayout_Arrange(t *testing.T) {
 	const zero = ZeroBasis
+
 	tests := []struct {
 		name                string
 		opt                 Layout
@@ -144,7 +145,9 @@ func TestLayout_Arrange(t *testing.T) {
 
 func TestLayout_Measure(t *testing.T) {
 	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
-		left := rasm.Init(&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}})
+		left := rasm.Init(
+			&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}},
+		)
 		right := rasm.Init(&Flex{Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child(), child()}})
 		row := rasm.Init(&Flex{
 			Spacing: NoGap,
@@ -363,6 +366,7 @@ func TestLayout_SetItem(t *testing.T) {
 	f.SetItem(c, Item{Basis: basis})
 
 	copyItem := f.Item(c)
+
 	copyItem.Basis = 30
 	require.NotEqual(t, copyItem, f.Item(c))
 

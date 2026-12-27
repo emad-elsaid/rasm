@@ -24,10 +24,17 @@ func main() {
 		{Text: "Quit", Icon: icons.X(), OnClick: func() {}},
 	}
 	file := rasm.Init(&menubutton.Menubutton{Text: "File", Items: items})
-	bar := rasm.Init(&menubar.Menubar{Right: []rasm.Widget{rasm.Init(&text.Text{Text: "ready"})}, Content: []rasm.Widget{file}})
+	bar := rasm.Init(
+		&menubar.Menubar{Right: []rasm.Widget{rasm.Init(&text.Text{Text: "ready"})}, Content: []rasm.Widget{file}},
+	)
 
 	a := app.New()
-	window := a.NewWindowWith("Menu", [2]int{620, 260}, app.Opts{}, rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{bar}}))
+	window := a.NewWindowWith(
+		"Menu",
+		[2]int{620, 260},
+		app.Opts{},
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{bar}}),
+	)
 	menu.Show(window.Ctx, nil, items, menu.Opts{
 		Title: "File",
 		At:    &[2]int{16, 42},

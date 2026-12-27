@@ -21,8 +21,11 @@ func main() {
 	form := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
-				Items:   []flex.Item{{}},
-				Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&textfield.TextField{Text: "Cube"})},
+				Items: []flex.Item{{}},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&textfield.TextField{Text: "Cube"}),
+				},
 			}),
 			rasm.Init(&row.Row{Content: []rasm.Widget{button.New("Apply", button.Opt{OnClick: func() {}})}}),
 		},

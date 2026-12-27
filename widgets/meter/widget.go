@@ -31,9 +31,11 @@ func (w *Meter) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	if !w.HasMax && w.Vmax == 0 {
 		w.Vmax = 1
 	}
+
 	w.HasMin, w.HasMax = true, true
 	w.HasLow = w.HasLow || w.LowLimit != 0
 	w.HasHigh = w.HasHigh || w.HighLimit != 0

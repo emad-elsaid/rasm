@@ -28,19 +28,21 @@ type Sidebar struct {
 }
 
 // Init binds the sidebar at its final address.
-func (w *Sidebar) Init() {
-	if w.Widget != nil {
+func (n *Sidebar) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	for _, child := range w.Content {
-		w.Add(child)
+	rasm.InitBase(n)
+
+	for _, child := range n.Content {
+		n.Add(child)
 	}
-	w.Content = nil
-	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
-		if w.OnChange != nil {
-			w.OnChange(w.Current)
+
+	n.Content = nil
+	rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.Current)
 		}
 	}})
 }

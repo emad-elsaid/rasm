@@ -29,6 +29,7 @@ func (w *Breadcrumb) Init() {
 	w.layout = flex.Layout{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil)
 	w.SetPath(w.Path)
+
 	w.Path = nil
 }
 

@@ -27,18 +27,20 @@ type Curve struct {
 }
 
 // Init binds the curve at its final address.
-func (w *Curve) Init() {
-	if w.Widget != nil {
+func (n *Curve) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.data = curveData{nchannels: 1, selected: -1, drag: -1}
+	rasm.InitBase(n)
+
+	n.data = curveData{nchannels: 1, selected: -1, drag: -1}
 	for c := range 4 {
-		w.data.pts[c] = [][2]float32{{0, 0}, {1, 1}}
+		n.data.pts[c] = [][2]float32{{0, 0}, {1, 1}}
 	}
-	if w.HeightUnits == 0 {
-		w.HeightUnits = 8
+
+	if n.HeightUnits == 0 {
+		n.HeightUnits = 8
 	}
 }
 

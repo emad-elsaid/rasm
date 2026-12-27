@@ -80,9 +80,11 @@ func (w *List) Init() {
 
 	w.ConfigureModel(model{w})
 	rasm.InitBase(w)
+
 	if w.Rows <= 0 {
 		w.Rows = 5
 	}
+
 	value := w.Value
 	w.SetItems(w.Items)
 	w.SetIcons(w.ItemIcons)

@@ -39,11 +39,15 @@ func (w *XYPad) Init() {
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
 	w.valueCaption.InitCaption(&w.Base)
+
 	w.Horizontal = w.Horizontal.normalized()
 	w.Vertical = w.Vertical.normalized()
+
 	x, y := w.XValue, w.YValue
+
 	w.XValue, w.YValue = w.Horizontal.Min, w.Vertical.Min
 	w.SetValues(x, y)
+
 	w.initialX, w.initialY = w.Values()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {

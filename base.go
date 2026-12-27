@@ -725,6 +725,7 @@ func (n *Base) SetEvents(on bool) {
 // SetViewEvents requests notifications when the visible range changes.
 func (n *Base) SetViewEvents(on bool) {
 	n.Stale()
+
 	n.ViewEvents = on
 
 	if on == n.ViewEventsEnabled() {

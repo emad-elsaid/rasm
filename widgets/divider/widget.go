@@ -20,12 +20,8 @@ type Divider struct {
 }
 
 // Init binds the divider at its final address.
-func (w *Divider) Init() {
-	if w.Widget != nil {
-		return
-	}
-
-	rasm.InitBase(w)
+func (d *Divider) Init() {
+	rasm.InitBase(d)
 }
 
 // WidgetInfo reserves touch drags only over the handle.

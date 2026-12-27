@@ -25,6 +25,7 @@ func (w *Separator) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	switch w.Factor {
 	case 0:
 		w.Factor = 0.5

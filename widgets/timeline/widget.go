@@ -31,26 +31,26 @@ type Timeline struct {
 	caption text.Text
 	rasm.Base
 
-	Rows                    int // Visible tracks, default 1.
-	Tracks                  []Track
-	Step                    float64 // Positive values snap ruler ticks, scrubbing, range endpoints and edits.
-	Editable                bool
-	NoOverlap               bool // Reject edits that overlap other intervals on the same track.
-	Format                  func(float64) string
-	OnSelect                func(int) // Primary selection, or -1 when cleared.
-	OnSeek                  func(float64)
-	OnRange                 func(start, end float64)
-	OnEdit                  func([]Event) // Committed snapshot in original event order.
-	events                  []Event
-	start, end, cursor      float64
-	first, tracks, selected int
-	scrubbing, showCursor   bool
-	selection               []int
-	edit                    *edit
-	ranging                 bool
-	rangeAnchor, rangeEnd   float64
-	header                  float32
-	lastX, lastY            int
+	Rows                        int // Visible tracks, default 1.
+	Tracks                      []Track
+	Step                        float64 // Positive values snap ruler ticks, scrubbing, range endpoints and edits.
+	Editable                    bool
+	NoOverlap                   bool // Reject edits that overlap other intervals on the same track.
+	Format                      func(float64) string
+	OnSelect                    func(int) // Primary selection, or -1 when cleared.
+	OnSeek                      func(float64)
+	OnRange                     func(start, end float64)
+	OnEdit                      func([]Event) // Committed snapshot in original event order.
+	events                      []Event
+	start, end, cursor          float64
+	first, trackCount, selected int
+	scrubbing, showCursor       bool
+	selection                   []int
+	edit                        *edit
+	ranging                     bool
+	rangeAnchor, rangeEnd       float64
+	header                      float32
+	lastX, lastY                int
 }
 
 // Init binds the timeline at its final address.
@@ -61,11 +61,12 @@ func (w *Timeline) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
+
 	w.Rows = max(1, w.Rows)
 	w.Tracks = slices.Clone(w.Tracks)
 	w.end = 1
 	w.selected = -1
-	w.tracks = max(w.Rows, len(w.Tracks))
+	w.trackCount = max(w.Rows, len(w.Tracks))
 }
 
 // WidgetInfo enables pointer selection and scrubbing.
@@ -78,12 +79,12 @@ func (w *Timeline) SetEvents(events []Event) {
 	children := make(map[*rasm.Base]bool)
 
 	w.events = slices.Clone(events)
-	w.tracks = max(w.Rows, len(w.Tracks))
+	w.trackCount = max(w.Rows, len(w.Tracks))
 	w.edit = nil
 	w.selection = nil
 
 	for i, e := range w.events {
-		w.tracks = max(w.tracks, e.Track+1)
+		w.trackCount = max(w.trackCount, e.Track+1)
 		if e.Child == nil {
 			continue
 		}
@@ -104,7 +105,7 @@ func (w *Timeline) SetEvents(events []Event) {
 		}
 	}
 
-	w.first = min(w.first, max(0, w.tracks-w.Rows))
+	w.first = min(w.first, max(0, w.trackCount-w.Rows))
 	w.selected = -1
 	w.refresh()
 }
@@ -372,7 +373,7 @@ func (w *Timeline) Wheel(e *input.Event) int {
 		d := (w.end - w.start) * float64(e.Delta) / 10
 		w.SetView(w.start-d, w.end-d)
 	default:
-		first := max(0, min(w.first-e.Delta, w.tracks-w.Rows))
+		first := max(0, min(w.first-e.Delta, w.trackCount-w.Rows))
 		if first == w.first {
 			return 0
 		}
@@ -630,7 +631,7 @@ func (w *Timeline) preview(e *input.Event) {
 			return
 		}
 
-		if item.Track < 0 || item.Track >= w.tracks {
+		if item.Track < 0 || item.Track >= w.trackCount {
 			return
 		}
 	}

@@ -25,7 +25,9 @@ func main() {
 			{
 				Icon:  icons.ObjectDatamode(),
 				Title: "Object",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}},
+				),
 			},
 			{
 				Icon:  icons.Modifier(),
@@ -36,7 +38,9 @@ func main() {
 				Icon:  icons.Material(),
 				Title: "Material",
 				Group: true,
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}},
+				),
 			},
 		},
 	})
@@ -51,7 +55,9 @@ func alternate() {
 			{
 				Icon:  icons.ObjectDatamode(),
 				Title: "Object",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}},
+				),
 			},
 			{
 				Icon:  icons.Modifier(),
@@ -62,7 +68,9 @@ func alternate() {
 				Icon:  icons.Material(),
 				Title: "Material",
 				Group: true,
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}}),
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}},
+				),
 			},
 		},
 		Current: 2,

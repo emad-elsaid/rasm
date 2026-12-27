@@ -83,6 +83,7 @@ func TestVectorField_Init(t *testing.T) {
 		title := w.Kids[0]
 		x, y := w.fields[0], w.fields[1]
 		w.SetTooltip(tooltip.Text("Position"))
+		require.Same(t, w.Tooltip, x.Tooltip)
 		require.Equal(t, "Position", x.TooltipText())
 		require.Equal(t, "Position", y.TooltipText())
 		require.Equal(t, 2, x.Y-title.Y-title.H)

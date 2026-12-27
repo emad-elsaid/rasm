@@ -23,11 +23,12 @@ type Material struct {
 type Palette [512]colors.Color
 
 // Init prepares the material at its final address.
-func (w *Material) Init() {
-	if w.Widget != nil {
+func (m *Material) Init() {
+	if m.Widget != nil {
 		return
 	}
-	rasm.InitBase(w)
+
+	rasm.InitBase(m)
 }
 
 // SetPalette changes the color ramp and refreshes the preview.

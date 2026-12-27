@@ -55,34 +55,37 @@ type Panel struct {
 }
 
 // Init binds the panel at its final address.
-func (w *Panel) Init() {
-	if w.Widget != nil {
+func (n *Panel) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.Body = rasm.Init(&panelbody.PanelBody{Content: w.Content})
-	w.Content = nil
-	w.Add(w.Body)
-	for _, h := range w.Header {
-		w.Add(h)
+	rasm.InitBase(n)
+
+	n.Body = rasm.Init(&panelbody.PanelBody{Content: n.Content})
+	n.Content = nil
+	n.Add(n.Body)
+
+	for _, h := range n.Header {
+		n.Add(h)
 	}
-	w.Header = nil
-	w.caption.InitCaption(&w.Base)
-	rasm.On(w, rasm.Handlers{
+
+	n.Header = nil
+	n.caption.InitCaption(&n.Base)
+	rasm.On(n, rasm.Handlers{
 		Toggle: func(open bool) {
-			if w.OnToggle != nil {
-				w.OnToggle(open)
+			if n.OnToggle != nil {
+				n.OnToggle(open)
 			}
 		},
 		Pin: func(pin bool) {
-			if w.OnPin != nil {
-				w.OnPin(pin)
+			if n.OnPin != nil {
+				n.OnPin(pin)
 			}
 		},
 		Move: func(from, to int) {
-			if w.OnMove != nil {
-				w.OnMove(from, to)
+			if n.OnMove != nil {
+				n.OnMove(from, to)
 			}
 		},
 	})

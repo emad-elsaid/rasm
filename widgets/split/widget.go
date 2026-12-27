@@ -42,7 +42,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 	}
 
 	w.Layout = layout
-	w.Layout.Bind(w, children)
+	w.Bind(w, children)
 	o.Apply(w)
 
 	w.Spacing = o.Spacing

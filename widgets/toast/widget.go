@@ -19,11 +19,9 @@ import (
 
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
-	Message string
-	Icon    icons.Icon
+	Message text.Text
 	rasm.Base
 	layout      flex.Layout
-	message     *text.Text
 	closeButton *button.Button
 	Duration    time.Duration
 	started     time.Time
@@ -40,17 +38,19 @@ func (w *Toast) Init() {
 		w.Duration = 5 * time.Second
 	}
 
-	if w.Icon.IsZero() {
-		w.Icon = icons.Info()
+	if w.Message.Icon.IsZero() {
+		w.Message.Icon = icons.Info()
 	}
 
-	w.message = rasm.Init(&text.Text{Text: w.Message, Icon: w.Icon})
+	w.Message.Init()
 	w.closeButton = button.New("", button.Opt{
 		Tooltip: tooltip.Text("Dismiss notification"), Disabled: w.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 
-	content := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{w.message, w.closeButton}})
+	content := rasm.Init(
+		&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{&w.Message, w.closeButton}},
+	)
 
 	w.layout = flex.Layout{Direction: flex.Column}
 	w.layout.Bind(w, []rasm.Widget{content})
@@ -91,8 +91,7 @@ func (*Toast) WidgetInfo() rasm.Metadata {
 
 // Show replaces the message and restarts its lifetime on the next frame.
 func (w *Toast) Show(message string) {
-	w.Message = message
-	w.message.SetText(message)
+	w.Message.SetText(message)
 
 	w.started = time.Time{}
 	w.SetVisible(true)

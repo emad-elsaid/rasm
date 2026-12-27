@@ -20,7 +20,9 @@ import (
 )
 
 func page(intro string, content ...rasm.Widget) rasm.Widget {
-	col := rasm.Init(&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{Text: intro, Muted: true})}})
+	col := rasm.Init(
+		&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{Text: intro, Muted: true})}},
+	)
 	for _, c := range content {
 		col.Add(c)
 	}

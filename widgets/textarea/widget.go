@@ -99,9 +99,11 @@ func (w *Textarea) InitFor(owner rasm.Widget) {
 	}
 
 	rasm.InitBase(owner)
+
 	if w.Rows <= 0 {
 		w.Rows = 8
 	}
+
 	w.anchor = -1
 
 	w.newlines = strings.Count(w.Text, "\n")

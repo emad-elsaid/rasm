@@ -36,9 +36,11 @@ func (w *LogView) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
+
 	if w.Rows <= 0 {
 		w.Rows = 10
 	}
+
 	w.Filter = strings.ToLower(w.Filter)
 	w.follow = true
 }

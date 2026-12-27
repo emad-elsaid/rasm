@@ -45,7 +45,7 @@ func legend(title string, color colors.Color) rasm.Widget {
 		Text:         title,
 		Icon:         icons.Dot(),
 		HasColorText: true,
-		ColorText:    (color).Bytes(),
+		ColorText:    color.Bytes(),
 		Bold:         true,
 	})
 }

@@ -45,7 +45,14 @@ func main() {
 		Padding: 8,
 		Spacing: 8,
 		Content: []rasm.Widget{
-			section("Color Ramp", rasm.Init(&colorramp.ColorRamp{OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) }})),
+			section(
+				"Color Ramp",
+				rasm.Init(
+					&colorramp.ColorRamp{
+						OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) },
+					},
+				),
+			),
 			section("Curve Mapping", rasm.Init(&curvemapping.CurveMapping{
 				Channels: []string{"C", "R", "G", "B"},
 				OnChange: func(channel string, points []curvemapping.CurvePoint) {
@@ -71,10 +78,13 @@ func main() {
 	ctx := rasm.NewContext(root)
 	ctx.SetAnimations(false)
 	menu.Bind(ctx)
+	writeDemo(ctx, W, H)
+}
 
-	r := gpu.NewRaster(W, H)
+func writeDemo(ctx *rasm.Context, width, height int) {
+	r := gpu.NewRaster(width, height)
 
-	regions, err := ctx.Render(r, W, H, true)
+	regions, err := ctx.Render(r, width, height, true)
 	if err != nil {
 		panic(err)
 	}

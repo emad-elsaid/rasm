@@ -37,16 +37,18 @@ type IDSelector struct {
 }
 
 // Init binds the idselector at its final address.
-func (root *IDSelector) Init() {
-	if root.Widget != nil {
+func (w *IDSelector) Init() {
+	if w.Widget != nil {
 		return
 	}
 
-	items, value := root.InitialItems, root.Initial
-	root.InitialItems = nil
+	items, value := w.InitialItems, w.Initial
+
+	w.InitialItems = nil
+
 	items = append([]string(nil), items...)
 
-	icon := root.Icon
+	icon := w.Icon
 
 	marks := make([]icons.Icon, len(items))
 	for i := range marks {
@@ -62,7 +64,7 @@ func (root *IDSelector) Init() {
 	})
 	name := rasm.Init(&textfield.TextField{Text: value, Tooltip: tooltip.Text("Data-block name")})
 	fake := rasm.Init(&toggle.Toggle{
-		Value:   checkbox.State(root.InitialFakeUser),
+		Value:   checkbox.State(w.InitialFakeUser),
 		Tooltip: tooltip.Text("Save this data-block even if it has no users"),
 		Icon:    icons.FakeUserOff(),
 		IconOn:  icons.FakeUserOn(),
@@ -74,25 +76,26 @@ func (root *IDSelector) Init() {
 		Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block"),
 	})
 
-	root.browse, root.name, root.fake = browse, name, fake
+	w.browse, w.name, w.fake = browse, name, fake
 
 	options := flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
-	root.layout = options
-	root.layout.Bind(root, []rasm.Widget{browse, name, fake, dup, unlink})
 
-	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
-		if root.OnChange != nil {
-			root.OnChange(name.Text)
+	w.layout = options
+	w.layout.Bind(w, []rasm.Widget{browse, name, fake, dup, unlink})
+
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(name.Text)
 		}
 	}})
 	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
-		updateIDSelection(root, idBrowseValue(browse), true)
+		updateIDSelection(w, idBrowseValue(browse), true)
 	}})
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
-		idSelectorRenamed(root, name.Text)
+		idSelectorRenamed(w, name.Text)
 	}})
-	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(root) }})
-	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(root) }})
+	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(w) }})
+	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(w) }})
 }
 
 // Measure returns the preferred size of the controls.

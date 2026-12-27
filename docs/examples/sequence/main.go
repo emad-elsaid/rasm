@@ -34,18 +34,23 @@ func main() {
 	showSequence(videoclip.Bytes())
 }
 
-func showSequence(data []byte) {
-	// #region sequence
-	paused := func(offset time.Duration) *video.Video {
-		view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: !false})
-		view.Video().Seek(offset)
+// #region sequence
 
-		return view
-	}
-	clip := func(name string, offset time.Duration) *row.Row {
-		return rasm.Init(&row.Row{Content: []rasm.Widget{paused(offset), rasm.Init(&text.Text{Text: name, Bold: true})}})
-	}
-	preview := paused(0)
+func pausedClip(data []byte, offset time.Duration) *video.Video {
+	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: true})
+	view.Video().Seek(offset)
+
+	return view
+}
+
+func clip(data []byte, name string, offset time.Duration) *row.Row {
+	label := rasm.Init(&text.Text{Text: name, Bold: true})
+
+	return rasm.Init(&row.Row{Content: []rasm.Widget{pausedClip(data, offset), label}})
+}
+
+func showSequence(data []byte) {
+	preview := pausedClip(data, 0)
 	status := rasm.Init(&text.Text{Text: "Scrub the ruler to preview"})
 
 	var (
@@ -64,8 +69,8 @@ func showSequence(data []byte) {
 	})
 
 	clips = []timeline.Event{
-		{Duration: 2, Child: clip("Take A", 0)},
-		{Start: 2, Duration: 2, Child: clip("Take B", 2*time.Second)},
+		{Duration: 2, Child: clip(data, "Take A", 0)},
+		{Start: 2, Duration: 2, Child: clip(data, "Take B", 2*time.Second)},
 		{Track: 1, Duration: 4, Child: audio},
 	}
 	seek = func(at float64) {
@@ -101,6 +106,7 @@ func showSequence(data []byte) {
 	track.SetView(0, 5)
 	track.SetEvents(clips)
 	track.SetCursor(0)
-	// #endregion sequence
 	example.Show("sequence", 640, 330, preview, track, status)
 }
+
+// #endregion sequence

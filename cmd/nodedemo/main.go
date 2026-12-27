@@ -171,7 +171,9 @@ func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *g
 		"i|Value|float|1.250",
 	})
 	op := rasm.Init(&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.SetLabel})
-	math.Add(rasm.Init(&column.Column{Content: []rasm.Widget{op, rasm.Init(&checkbox.Checkbox{Label: "Clamp", Value: 1})}}))
+	math.Add(
+		rasm.Init(&column.Column{Content: []rasm.Widget{op, rasm.Init(&checkbox.Checkbox{Label: "Clamp", Value: 1})}}),
+	)
 
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",

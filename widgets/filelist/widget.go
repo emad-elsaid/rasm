@@ -52,6 +52,7 @@ func (w *Filelist) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
+
 	w.Hot, w.RenameRow = -1, -1
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 }

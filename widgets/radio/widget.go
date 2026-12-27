@@ -23,13 +23,13 @@ type Radio struct {
 }
 
 // Init binds the radio at its final address.
-func (w *Radio) Init() {
-	if w.Widget != nil {
+func (b *Radio) Init() {
+	if b.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(b)
+	b.caption.InitCaption(&b.Base)
 }
 
 // ScalarValue returns the current value, where zero means unselected.

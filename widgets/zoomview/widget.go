@@ -44,23 +44,27 @@ type ZoomView struct {
 }
 
 // Init binds the zoomview at its final address.
-func (w *ZoomView) Init() {
-	if w.Widget != nil {
+func (v *ZoomView) Init() {
+	if v.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.GuidesX = slices.Clone(w.GuidesX)
-	w.GuidesY = slices.Clone(w.GuidesY)
-	if w.Scale > 0 {
-		w.Scale = min(16, max(0.1, w.Scale))
+	rasm.InitBase(v)
+
+	v.GuidesX = slices.Clone(v.GuidesX)
+	v.GuidesY = slices.Clone(v.GuidesY)
+
+	if v.Scale > 0 {
+		v.Scale = min(16, max(0.1, v.Scale))
 	} else {
-		w.Scale = 1
+		v.Scale = 1
 	}
-	if w.Content != nil {
-		w.Add(w.Content)
+
+	if v.Content != nil {
+		v.Add(v.Content)
 	}
-	w.caption.InitCaption(&w.Base)
+
+	v.caption.InitCaption(&v.Base)
 }
 
 // WidgetInfo enables middle-button navigation over interactive descendants.

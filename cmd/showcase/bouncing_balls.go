@@ -22,14 +22,14 @@ type bounceState struct {
 	last  time.Time
 }
 
-func (s *bounceState) Init() {
-	if s.Widget != nil {
+func (state *bounceState) Init() {
+	if state.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(s)
+	rasm.InitBase(state)
 
-	s.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
+	state.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
 
 	colors := [][4]float32{
 		{0.95, 0.35, 0.45, 1},
@@ -38,13 +38,12 @@ func (s *bounceState) Init() {
 		{0.95, 0.75, 0.30, 1},
 	}
 	for i := range 4 {
-		s.balls = append(s.balls, ball{
+		state.balls = append(state.balls, ball{
 			x: 40 + float32(i)*90, y: 50 + float32(i%2)*40,
 			vx: float32(90 + i*23), vy: float32(70 + i*17),
 			r: float32(13 + i*3), c: colors[i],
 		})
 	}
-
 }
 
 func (*bounceState) Measure(*rasm.Renderer) (width, height float32) {

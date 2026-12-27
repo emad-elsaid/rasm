@@ -31,12 +31,12 @@ func TestDiffView_Init(t *testing.T) {
 			first, ok := w.Hunk(0)
 			require.True(t, ok)
 			require.Equal(t, "@@ -1,3 +1,2 @@", first.Header)
-			require.Len(t, w.rows, tc.count)
+			require.Len(t, w.lines, tc.count)
 
 			if tc.mode == SideBySide {
-				require.Equal(t, "+new", w.rows[1].right)
-				require.Empty(t, w.rows[2].right)
-				require.Equal(t, " same", w.rows[3].right)
+				require.Equal(t, "+new", w.lines[1].right)
+				require.Empty(t, w.lines[2].right)
+				require.Equal(t, " same", w.lines[3].right)
 
 				u := rasm.RendererOf(w).Unit()
 				require.NotEqual(t, before[(u+2)*360+1], before[(u+2)*360+181])
@@ -49,12 +49,12 @@ func TestDiffView_Init(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, Hunk{Header: "@@ -1,3 +1,2 @@", Collapsed: true}, h)
 			w.SetMode(SideBySide)
-			require.Len(t, w.rows, 3)
-			require.Equal(t, "+y", w.rows[2].right)
+			require.Len(t, w.lines, 3)
+			require.Equal(t, "+y", w.lines[2].right)
 			w.SetPatch("")
 
 			require.Zero(t, w.HunkCount())
-			require.Empty(t, w.rows)
+			require.Empty(t, w.lines)
 			s.Frame()
 		})
 	}
@@ -97,11 +97,11 @@ func TestDiffView_SetMode(t *testing.T) {
 			s.Frame()
 			w.SetMode(SideBySide)
 			s.Frame()
-			require.Len(t, w.rows, 3)
-			require.Equal(t, "-old", w.rows[1].left)
-			require.Equal(t, "+new", w.rows[1].right)
-			require.Equal(t, tc.left, w.rows[2].left)
-			require.Equal(t, tc.right, w.rows[2].right)
+			require.Len(t, w.lines, 3)
+			require.Equal(t, "-old", w.lines[1].left)
+			require.Equal(t, "+new", w.lines[1].right)
+			require.Equal(t, tc.left, w.lines[2].left)
+			require.Equal(t, tc.right, w.lines[2].right)
 		})
 	}
 }

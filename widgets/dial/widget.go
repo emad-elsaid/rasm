@@ -46,17 +46,22 @@ func (w *Dial) Init() {
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
 	w.valueCaption.InitCaption(&w.Base)
+
 	if span := w.Vmax - w.Vmin; !(span > 0 && span <= math.MaxFloat64) {
 		w.Vmin, w.Vmax = 0, 1
 	}
+
 	w.HasMin, w.HasMax = true, true
 	w.snap = w.Step > 0 && w.Step <= w.Vmax-w.Vmin
+
 	if !w.snap {
 		w.Step = (w.Vmax - w.Vmin) / 100
 	}
+
 	if math.IsNaN(w.Value) {
 		w.Value = w.Vmin
 	}
+
 	w.SetValueSilent(w.Value)
 	w.SetDefault(w.Value)
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {

@@ -124,9 +124,11 @@ func (w *Frame) Init() {
 	}
 
 	w.layout.InitLayout(rasm.InitBase(w))
+
 	for _, child := range w.Content {
 		w.Add(child)
 	}
+
 	w.Content = nil
 }
 

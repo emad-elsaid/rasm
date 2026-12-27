@@ -23,23 +23,28 @@ type Lamp struct {
 }
 
 // Init prepares the lamp at its final address.
-func (w *Lamp) Init() {
-	if w.Widget != nil {
+func (l *Lamp) Init() {
+	if l.Widget != nil {
 		return
 	}
-	if w.Size == 0 {
-		w.Size = 1
+
+	if l.Size == 0 {
+		l.Size = 1
 	}
-	if w.Height == 0 {
-		w.Height = 1
+
+	if l.Height == 0 {
+		l.Height = 1
 	}
-	if w.Glow == 0 {
-		w.Glow = 1
+
+	if l.Glow == 0 {
+		l.Glow = 1
 	}
-	if w.Hue == 0 {
-		w.Hue = 44
+
+	if l.Hue == 0 {
+		l.Hue = 44
 	}
-	rasm.InitBase(w)
+
+	rasm.InitBase(l)
 }
 
 // WidgetInfo marks the lamp as interactive.

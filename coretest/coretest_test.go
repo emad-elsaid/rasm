@@ -49,7 +49,9 @@ func TestBind(t *testing.T) {
 	t.Run("SwatchFacadeCallback", func(t *testing.T) {
 		var got colors.Color
 
-		sw := rasm.Init(&swatch.Swatch{Label: "colors.Color", Color: colors.Color{}, OnChange: func(c colors.Color) { got = c }})
+		sw := rasm.Init(
+			&swatch.Swatch{Label: "colors.Color", Color: colors.Color{}, OnChange: func(c colors.Color) { got = c }},
+		)
 		ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sw}}))
 
 		defer ctx.Free()

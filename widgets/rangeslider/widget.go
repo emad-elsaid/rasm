@@ -40,15 +40,20 @@ func (w *RangeSlider) Init() {
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
 	w.valueCaption.InitCaption(&w.Base)
+
 	if span := w.Max - w.Min; !(span > 0 && !math.IsInf(span, 0)) {
 		w.Min, w.Max = 0, 1
 	}
+
 	if !(w.Step > 0 && w.Step <= w.Max-w.Min) {
 		w.Step = 0
 	}
+
 	low, high := w.Low, w.High
+
 	w.Low, w.High = w.Min, w.Max
 	w.SetValues(low, high)
+
 	w.initialLow, w.initialHigh = w.Values()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {

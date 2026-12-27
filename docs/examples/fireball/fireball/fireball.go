@@ -35,13 +35,14 @@ type Fireball struct {
 }
 
 // Init prepares the fireball at its final address.
-func (w *Fireball) Init() {
-	if w.Widget != nil {
+func (f *Fireball) Init() {
+	if f.Widget != nil {
 		return
 	}
-	w.speed, w.heightScale, w.brightness, w.hue = 1, 1, 1, 30
-	rasm.InitBase(w)
-	w.message.InitCaption(&w.Base)
+
+	f.speed, f.heightScale, f.brightness, f.hue = 1, 1, 1, 30
+	rasm.InitBase(f)
+	f.message.InitCaption(&f.Base)
 }
 
 // WidgetInfo identifies the flame preview.
@@ -143,7 +144,11 @@ func (f *Fireball) Controls() *column.Column {
 				Content: []rasm.Widget{
 					control("Brightness", &f.brightness, .15, 2),
 					hue,
-					rasm.Init(&row.Row{Content: []rasm.Widget{preset("Amber", 30), preset("Blue", 215), preset("Green", 120)}}),
+					rasm.Init(
+						&row.Row{
+							Content: []rasm.Widget{preset("Amber", 30), preset("Blue", 215), preset("Green", 120)},
+						},
+					),
 				},
 			}),
 		},

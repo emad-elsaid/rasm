@@ -45,6 +45,7 @@ func (w *Richtext) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	w.start = -1
 	w.SetRuns(w.Runs)
 }

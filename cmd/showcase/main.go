@@ -651,13 +651,6 @@ func (d *demo) transformsPage() rasm.Widget {
 	}
 	cube := rasm.Init(&orientationcube.OrientationCube{Orientation: view, OnChange: syncView})
 
-	mode := func(name string, tool gizmo.Mode, step float64) rasm.Widget {
-		return button.New(name, button.Opt{OnClick: func() { g.SetMode(tool, step) }})
-	}
-	tools := drow(mode("Move", gizmo.Translate, 1), mode("Rotate", gizmo.Rotate, math.Pi/12),
-		mode("Scale", gizmo.Scale, 0.1), mode("Bounds", gizmo.Bounds, 1),
-		button.New("Reset", button.Opt{OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
-
 	axis := xypad.Axis{Min: -1, Max: 1}
 
 	pad = rasm.Init(&xypad.XYPad{
@@ -691,14 +684,19 @@ func (d *demo) transformsPage() rasm.Widget {
 
 	return page(
 		"Drag a handle, orbit the cube or click a face to align the axes.",
-		section(
-			"Transform",
-			"",
-			tools,
-			drow(g, cube),
-		),
+		section("Transform", "", transformTools(g), drow(g, cube)),
 		section("Camera presets", "Set the viewing angle with either control.", drow(pad, angle)),
 	)
+}
+
+func transformTools(g *gizmo.Gizmo) rasm.Widget {
+	mode := func(name string, tool gizmo.Mode, step float64) rasm.Widget {
+		return button.New(name, button.Opt{OnClick: func() { g.SetMode(tool, step) }})
+	}
+
+	return drow(mode("Move", gizmo.Translate, 1), mode("Rotate", gizmo.Rotate, math.Pi/12),
+		mode("Scale", gizmo.Scale, 0.1), mode("Bounds", gizmo.Bounds, 1),
+		button.New("Reset", button.Opt{OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
 }
 
 func (d *demo) propertiesPage() rasm.Widget {
@@ -719,7 +717,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 		Placeholder: "Add a project tag",
 		OnChange:    func(tags []string) { d.flashf("Tags · %s", strings.Join(tags, ", ")) },
 	})
-	notice := rasm.Init(&toast.Toast{Message: "Tags updated", Hidden: true})
+	notice := rasm.Init(&toast.Toast{Message: text.Text{Text: "Tags updated"}, Hidden: true})
 	save := button.New("Show notification", button.Opt{OnClick: func() { notice.Show("Project preview ready") }})
 
 	return page(
@@ -998,10 +996,14 @@ func (d *demo) clickCounter() rasm.Widget {
 }
 
 func (d *demo) inputsPage() rasm.Widget {
-	booleans := booleanInputs()
-	inputs := d.textInputs()
+	return page(
+		"Text, numbers, booleans and vectors. The footer reports the latest change.",
+		booleanInputs(), d.textInputs(), d.numberInputs(), d.vectorInputs(), d.typedEvents(),
+	)
+}
 
-	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
+func (d *demo) numberInputs() rasm.Widget {
+	return section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
 		drow(
 			rasm.Init(&number.Number{
 				Label:    "Count",
@@ -1037,7 +1039,10 @@ func (d *demo) inputsPage() rasm.Widget {
 		),
 	)
 
-	vectors := section(
+}
+
+func (d *demo) vectorInputs() rasm.Widget {
+	return section(
 		"Vectors and composite fields",
 		"VectorField groups N scrubbable numbers; the label/axis options are all optional.",
 		rasm.Init(&vectorfield.VectorField{
@@ -1058,16 +1063,6 @@ func (d *demo) inputsPage() rasm.Widget {
 		}),
 	)
 
-	raw := d.typedEvents()
-
-	return page(
-		"Text, numbers, booleans and vectors. The footer reports the latest change.",
-		booleans,
-		inputs,
-		numbers,
-		vectors,
-		raw,
-	)
 }
 
 func (d *demo) textInputs() rasm.Widget {
@@ -1200,8 +1195,13 @@ func (d *demo) choicesPage() rasm.Widget {
 		}),
 	)
 
+	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, d.colorInputs())
+}
+
+func (d *demo) colorInputs() rasm.Widget {
 	preview := rasm.Init(&swatch.Swatch{Label: "Preview", Color: colors.Color3(0.25, 0.55, 0.95)})
-	colorSection := section(
+
+	return section(
 		"Color",
 		"Swatches open the full picker on click; circle, square and no-alpha are options.",
 		fixedRow(
@@ -1213,7 +1213,9 @@ func (d *demo) choicesPage() rasm.Widget {
 					d.flashf("color → rgba(%.2f %.2f %.2f %.2f)", c[0], c[1], c[2], c[3])
 				},
 			}),
-			rasm.Init(&swatch.Swatch{Label: "Square", Color: colors.Color3(0.2, 0.8, 0.4), Square: "square" == "square"}),
+			rasm.Init(
+				&swatch.Swatch{Label: "Square", Color: colors.Color3(0.2, 0.8, 0.4), Square: true},
+			),
 			rasm.Init(&swatch.Swatch{Label: "No alpha", Color: colors.Color3(0.9, 0.75, 0.2), NoAlpha: true}),
 			rasm.Init(&swatch.Swatch{Label: "Picker", Color: colors.Color{0.4, 0.4, 0.95, 1}}),
 		),
@@ -1224,7 +1226,6 @@ func (d *demo) choicesPage() rasm.Widget {
 		}),
 	)
 
-	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, colorSection)
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
@@ -1248,40 +1249,21 @@ func (d *demo) feedbackPage() rasm.Widget {
 		ambient,
 	)
 
+	gauge := func(label string, value, target float64) rasm.Widget {
+		return rasm.Init(&row.Row{
+			Items:   []flex.Item{{}},
+			Spacing: 8,
+			Content: []rasm.Widget{
+				rasm.Init(&text.Text{Text: label, Muted: true}),
+				rasm.Init(&meter.Meter{
+					Value: value, LowLimit: 0.33, HighLimit: 0.66, Target: target,
+					HasLow: true, HasHigh: true, HasOptimum: true,
+				}),
+			},
+		})
+	}
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
-		rasm.Init(&row.Row{
-			Items:   []flex.Item{{}},
-			Spacing: 8,
-			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "low", Muted: true}),
-				rasm.Init(&meter.Meter{
-					Value:      0.22,
-					LowLimit:   0.33,
-					HasLow:     true,
-					HighLimit:  0.66,
-					HasHigh:    true,
-					Target:     1.0,
-					HasOptimum: true,
-				}),
-			},
-		}),
-		rasm.Init(&row.Row{
-			Items:   []flex.Item{{}},
-			Spacing: 8,
-			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "high", Muted: true}),
-				rasm.Init(&meter.Meter{
-					Value:      0.88,
-					LowLimit:   0.33,
-					HasLow:     true,
-					HighLimit:  0.66,
-					HasHigh:    true,
-					Target:     0.0,
-					HasOptimum: true,
-				}),
-			},
-		}),
-	)
+		gauge("low", 0.22, 1), gauge("high", 0.88, 0))
 
 	vs := rasm.Init(&scrollbar.Scrollbar{Value: 0.15, Factor: 0.55})
 	hs := rasm.Init(&scrollbar.Scrollbar{Horizontal: true, Value: 0.25, Factor: 0.75})
@@ -1527,7 +1509,9 @@ func (d *demo) nodeGraph() rasm.Widget {
 		Kind:     "converter",
 		Content: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply", "Subtract"}, Initial: "Add"}),
+				rasm.Init(
+					&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply", "Subtract"}, Initial: "Add"},
+				),
 				button.New("Evaluate", button.Opt{OnClick: func() { d.flashf("Evaluate clicked") }}),
 			},
 		}),
@@ -1689,8 +1673,12 @@ func (d *demo) layoutPage() rasm.Widget {
 		}),
 	)
 
-	splitLeft := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "left pane", Muted: true})}})
-	splitRight := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "right pane", Muted: true})}})
+	splitLeft := rasm.Init(
+		&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "left pane", Muted: true})}},
+	)
+	splitRight := rasm.Init(
+		&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "right pane", Muted: true})}},
+	)
 	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Resizable: true})
 	splitWidget.SetHeight(4)
 
@@ -1700,7 +1688,11 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	rows := rasm.Init(&column.Column{Spacing: 2})
 	for i := range 24 {
-		rows.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1), Muted: true}))
+		rows.Add(
+			rasm.Init(
+				&text.Text{Text: fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1), Muted: true},
+			),
+		)
 	}
 
 	scrollWidget := rasm.Init(&scroll.Scroll{Content: rows, Height: 120})
@@ -1711,8 +1703,10 @@ func (d *demo) layoutPage() rasm.Widget {
 	tabsPanel := d.nestedTabs()
 
 	open := rasm.Init(&panel.Panel{
-		Title:   "Open panel",
-		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "This body can be folded from the header arrow.", Muted: true})},
+		Title: "Open panel",
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "This body can be folded from the header arrow.", Muted: true}),
+		},
 	})
 	closed := rasm.Init(&panel.Panel{
 		Title:     "Collapsed panel",
@@ -1776,7 +1770,9 @@ func (d *demo) menusPage() rasm.Widget {
 		Content: []rasm.Widget{
 			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
 			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
-			rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Object", "Edit", "Sculpt"}, Initial: "Object"}),
+			rasm.Init(
+				&dropdown.Dropdown{Label: "Mode", Items: []string{"Object", "Edit", "Sculpt"}, Initial: "Object"},
+			),
 			rasm.Init(&text.Text{Text: "A popover body is a normal component tree.", Muted: true}),
 		},
 	})
@@ -2019,7 +2015,12 @@ func (d *demo) mediaPage() rasm.Widget {
 		img := rasm.Init(&image.Image{Source: d.assets.gradient, FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 
-		cells = append(cells, rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: fit, Muted: true}), img}}))
+		cells = append(
+			cells,
+			rasm.Init(
+				&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: fit, Muted: true}), img}},
+			),
+		)
 	}
 
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
@@ -2042,7 +2043,9 @@ func (d *demo) mediaPage() rasm.Widget {
 }
 
 func (d *demo) videoSection() rasm.Widget {
-	videoWidget := rasm.Init(&video.Video{Source: bytes.NewReader(d.assets.video), Paused: !false, Repeat: true, FitMode: "cover"})
+	videoWidget := rasm.Init(
+		&video.Video{Source: bytes.NewReader(d.assets.video), Paused: true, Repeat: true, FitMode: "cover"},
+	)
 	videoWidget.SetGeometry(rasm.Geom{Reqh: 7 * float32(rasm.Unit())})
 
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",

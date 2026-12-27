@@ -57,11 +57,14 @@ func TestGraphEditor_Drag(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var changes []grapheditor.Keyframe
 
-			w, ctx := mount(t, &grapheditor.GraphEditor{Snap: point(1, 0.5), OnChange: func(i int, k grapheditor.Keyframe) {
-				require.Equal(t, tc.index, i)
+			w, ctx := mount(
+				t,
+				&grapheditor.GraphEditor{Snap: point(1, 0.5), OnChange: func(i int, k grapheditor.Keyframe) {
+					require.Equal(t, tc.index, i)
 
-				changes = append(changes, k)
-			}})
+					changes = append(changes, k)
+				}},
+			)
 			before := w.Keys()
 			x, y := pixels(w, tc.from)
 			tx, ty := pixels(w, tc.to)

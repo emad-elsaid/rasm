@@ -35,11 +35,13 @@ func (w *Slider) Init() {
 	rasm.InitBase(w, &w.Field)
 	w.caption.InitCaption(&w.Base)
 	w.valueCaption.InitCaption(&w.Base)
+
 	if !w.HasMax && w.Vmax == 0 {
 		w.Vmax = 1
 	}
+
 	w.HasMin, w.HasMax = true, true
-	w.Field.Configure(0.01)
+	w.Configure(0.01)
 }
 
 // WidgetInfo exposes the numeric value as a slider.

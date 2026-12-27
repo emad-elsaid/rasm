@@ -19,7 +19,11 @@ func TestSplit_Arrange(t *testing.T) {
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
 		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
 		w := New(left, right, Opt{Resizable: true})
-		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{}), w, rasm.Init(&text.Text{})}}), 400, 200)
+		s := coretest.New(
+			rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{}), w, rasm.Init(&text.Text{})}}),
+			400,
+			200,
+		)
 
 		defer s.Close()
 

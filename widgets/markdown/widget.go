@@ -202,7 +202,11 @@ func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 	case *ast.ThematicBreak:
 		return rasm.Init(&separator.Separator{Line: true})
 	case *ast.FencedCodeBlock, *ast.CodeBlock:
-		o := &codeview.Codeview{Source: string(n.Lines().Value(data)), LineNumbers: w.LineNumbers, MaxLines: w.MaxCodeLines}
+		o := &codeview.Codeview{
+			Source:      string(n.Lines().Value(data)),
+			LineNumbers: w.LineNumbers,
+			MaxLines:    w.MaxCodeLines,
+		}
 		if fence, ok := n.(*ast.FencedCodeBlock); ok {
 			o.Language = string(fence.Language(data))
 		}

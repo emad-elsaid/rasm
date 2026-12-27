@@ -58,6 +58,7 @@ func (w *VectorField) Init() {
 		}
 
 		field := &number.Number{Label: name, Value: v, Tooltip: w.Tooltip, Integer: w.Integer, Suffix: w.Suffix}
+
 		field.HasMin, field.Vmin = w.HasMin, w.Min
 		field.HasMax, field.Vmax = w.HasMax, w.Max
 		field.Step, field.Precision = w.Step, w.Precision
@@ -83,6 +84,7 @@ func (w *VectorField) Init() {
 
 // SetTooltip updates the hint on every axis.
 func (w *VectorField) SetTooltip(content rasm.Widget) {
+	w.Tooltip = content
 	for _, field := range w.fields {
 		field.SetTooltip(content)
 	}

@@ -25,7 +25,9 @@ func TestTable_SortBy(t *testing.T) {
 
 		return strconv.Itoa(i % 11)
 	}
-	w := rasm.Init(&Table[int]{Columns: []Column[int]{{Text: text}, {Text: text, Compare: cmp.Compare[int]}}, Data: data})
+	w := rasm.Init(
+		&Table[int]{Columns: []Column[int]{{Text: text}, {Text: text, Compare: cmp.Compare[int]}}, Data: data},
+	)
 	w.SetFilter(func(i int) bool { return i > 0 })
 	w.Select(3)
 
@@ -90,7 +92,9 @@ func TestTable_Init(t *testing.T) {
 
 	var changes []int
 
-	w := rasm.Init(&Table[entry]{Columns: cols, Data: data, OnChange: func(index int) { changes = append(changes, index) }})
+	w := rasm.Init(
+		&Table[entry]{Columns: cols, Data: data, OnChange: func(index int) { changes = append(changes, index) }},
+	)
 	ctx := coretest.Bind(w)
 
 	defer ctx.Free()

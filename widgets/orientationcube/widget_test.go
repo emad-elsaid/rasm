@@ -52,7 +52,9 @@ func TestOrientationCube_Release(t *testing.T) {
 	t.Run("right face aligns the camera", func(t *testing.T) {
 		var got []View
 
-		w := rasm.Init(&OrientationCube{Orientation: View{Yaw: math.Pi / 4}, OnChange: func(v View) { got = append(got, v) }})
+		w := rasm.Init(
+			&OrientationCube{Orientation: View{Yaw: math.Pi / 4}, OnChange: func(v View) { got = append(got, v) }},
+		)
 		s := coretest.New(w, 200, 200)
 
 		defer s.Close()

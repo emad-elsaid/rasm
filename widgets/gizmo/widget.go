@@ -32,25 +32,29 @@ type handle struct {
 }
 
 // Init binds the gizmo at its final address.
-func (w *Gizmo) Init() {
-	if w.Widget != nil {
+func (g *Gizmo) Init() {
+	if g.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	if w.HeightUnits == 0 {
-		w.HeightUnits = 10
+	rasm.InitBase(g)
+
+	if g.HeightUnits == 0 {
+		g.HeightUnits = 10
 	}
-	w.SetAxes(w.Axes)
-	w.SetTransform(w.Value)
-	for i, length := range w.Size {
+
+	g.SetAxes(g.Axes)
+	g.SetTransform(g.Value)
+
+	for i, length := range g.Size {
 		if length <= 0 {
-			w.Size[i] = 80
+			g.Size[i] = 80
 		}
 	}
-	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
-		if w.OnChange != nil {
-			w.OnChange(w.Value)
+
+	rasm.On(g, rasm.Handlers{Change: func(rasm.Widget) {
+		if g.OnChange != nil {
+			g.OnChange(g.Value)
 		}
 	}})
 }

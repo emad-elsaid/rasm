@@ -222,9 +222,11 @@ func (w *Tooltip) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	w.Reach = 12
 	if w.Content != nil {
 		w.Add(w.Content)
+
 		w.Content = nil
 	}
 }

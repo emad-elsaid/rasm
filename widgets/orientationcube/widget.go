@@ -47,9 +47,11 @@ func (w *OrientationCube) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
+
 	if w.HeightUnits == 0 {
 		w.HeightUnits = 7
 	}
+
 	w.SetView(w.Orientation)
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {

@@ -27,7 +27,12 @@ func main() {
 		},
 	})
 	a := app.New()
-	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{}, rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{pop}}))
+	window := a.NewWindowWith(
+		"Popover",
+		[2]int{520, 260},
+		app.Opts{},
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{pop}}),
+	)
 	window.RenderRaster(520, 260, true)
 
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2

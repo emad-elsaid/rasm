@@ -308,7 +308,9 @@ func TestRichtext_Release(t *testing.T) {
 	t.Run("link inside a capturing popup", func(t *testing.T) {
 		var opened string
 
-		link := rasm.Init(&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(target string) { opened = target }})
+		link := rasm.Init(
+			&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(target string) { opened = target }},
+		)
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
 		panel := rasm.Init(&popover.Popover{Text: "Panel", Content: []rasm.Widget{link}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)

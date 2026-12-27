@@ -28,7 +28,7 @@ func alternate() {
 	node := rasm.Init(&swatch.Swatch{
 		Label:   "Accent",
 		Color:   colors.Color3(0.9, 0.2, 0.35),
-		Square:  "square" == "square",
+		Square:  true,
 		NoAlpha: true,
 	})
 	// #endregion color-swatch-alternate

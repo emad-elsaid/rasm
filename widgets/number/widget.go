@@ -92,8 +92,9 @@ func (w *Number) Init() {
 	rasm.InitBase(w, &w.Field)
 	w.caption.InitCaption(&w.Base)
 	w.valueCaption.InitCaption(&w.Base)
+
 	w.Hot = -1
-	w.Field.Configure(0.1)
+	w.Configure(0.1)
 }
 
 // Configure initializes the editing range, reset target and format.
@@ -101,12 +102,15 @@ func (w *Field) Configure(step float64) {
 	if w.Vmin != 0 {
 		w.HasMin = true
 	}
+
 	if w.Vmax != 0 {
 		w.HasMax = true
 	}
+
 	if !w.HasMin {
 		w.Vmin = -1e30
 	}
+
 	if !w.HasMax {
 		w.Vmax = 1e30
 	}
@@ -114,20 +118,12 @@ func (w *Field) Configure(step float64) {
 	if w.Integer {
 		step = 1
 	}
+
 	switch w.Step {
 	case 0:
 		w.Step = step
 	case NoStep:
 		w.Step = 0
-	}
-
-	switch w.Precision {
-	case 0:
-		if !w.Integer {
-			w.Precision = 3
-		}
-	case NoDecimals:
-		w.Precision = 0
 	}
 
 	w.Units = maps.Clone(w.Units)
@@ -186,7 +182,7 @@ func (w *Field) ScalarValue() float64 {
 
 // Bounds reports the limits, increment and which limits are active.
 func (w *Field) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
-	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
+	return w.Vmin, w.Vmax, max(0, w.Step), w.HasMin, w.HasMax
 }
 
 // ClampValue applies the field's bounds and rounding rules.
@@ -271,6 +267,14 @@ func (w *Field) FormatNumber(value float64) string {
 	}
 
 	prec := w.Precision
+	if prec == NoDecimals {
+		return strconv.FormatFloat(value, 'f', 0, 64)
+	}
+
+	if prec == 0 {
+		prec = 3
+	}
+
 	if prec <= 6 {
 		prec = calcFloatPrecision(prec, value)
 	}
@@ -281,7 +285,7 @@ func (w *Field) FormatNumber(value float64) string {
 // Display returns the formatted value including its unit suffix.
 func (w *Field) Display() string {
 	buf := w.FormatNumber(w.Value)
-	if w.Suffix != "" && !w.Integer {
+	if w.Suffix != "" && !w.Integer && w.Precision != NoDecimals {
 		// Keep up to five decimals and strip trailing zeros.
 		prec := max(w.Precision, 5)
 
@@ -340,7 +344,7 @@ func (w *Field) FromText(s string) bool {
 
 // StepBy advances by the field's configured step.
 func (w *Field) StepBy(dir int) {
-	w.SetValue(w.Value + float64(dir)*w.Step)
+	w.SetValue(w.Value + float64(dir)*max(0, w.Step))
 }
 
 // Reset restores the default value.

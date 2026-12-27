@@ -115,19 +115,23 @@ type Area struct {
 }
 
 // Init binds the area at its final address.
-func (w *Area) Init() {
-	if w.Widget != nil {
+func (area *Area) Init() {
+	if area.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	if w.Header != nil {
-		w.Add(rasm.Init(&areaheader.Areaheader{Content: w.Header}))
-		w.Header = nil
+	rasm.InitBase(area)
+
+	if area.Header != nil {
+		area.Add(rasm.Init(&areaheader.Areaheader{Content: area.Header}))
+
+		area.Header = nil
 	}
-	if w.Body != nil {
-		w.AddRegion(w.Body, RegionOpts{Region: RegionWindow})
-		w.Body = nil
+
+	if area.Body != nil {
+		area.AddRegion(area.Body, RegionOpts{Region: RegionWindow})
+
+		area.Body = nil
 	}
 }
 

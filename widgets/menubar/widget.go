@@ -19,19 +19,22 @@ type Menubar struct {
 }
 
 // Init binds the menubar at its final address.
-func (w *Menubar) Init() {
-	if w.Widget != nil {
+func (n *Menubar) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
-	w.layout.Bind(w, w.Content)
-	w.Content = nil
-	w.layout.SetPaddingUnits(0.2)
-	for _, child := range w.Right {
-		w.Add(child)
+	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
+	n.layout.Bind(n, n.Content)
+
+	n.Content = nil
+	n.layout.SetPaddingUnits(0.2)
+
+	for _, child := range n.Right {
+		n.Add(child)
 	}
-	w.Right = nil
+
+	n.Right = nil
 }
 
 // Detached clears the removed control's layout rules and cached size.

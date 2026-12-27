@@ -42,18 +42,20 @@ func fallbackCurvePoints() []CurvePoint {
 const MaxCurveChannels = 4
 
 // Init binds the curvemapping at its final address.
-func (root *CurveMapping) Init() {
-	if root.Widget != nil {
+func (w *CurveMapping) Init() {
+	if w.Widget != nil {
 		return
 	}
 
-	points := root.Initial
-	root.Initial = nil
+	points := w.Initial
+
+	w.Initial = nil
+
 	if points == nil {
 		points = fallbackCurvePoints()
 	}
 
-	channels := root.Channels
+	channels := w.Channels
 	if len(channels) == 0 {
 		channels = []string{"C"}
 	}
@@ -63,8 +65,8 @@ func (root *CurveMapping) Init() {
 	}
 
 	graph := rasm.Init(&curve.Curve{})
-	if root.HeightUnits != 0 {
-		graph.SetHeight(root.HeightUnits)
+	if w.HeightUnits != 0 {
+		graph.SetHeight(w.HeightUnits)
 	}
 
 	graph.SetChannelCount(len(channels))
@@ -73,13 +75,13 @@ func (root *CurveMapping) Init() {
 		writeCurveChannel(graph, ch, points)
 	}
 
-	root.graph, root.Channels = graph, slices.Clone(channels)
+	w.graph, w.Channels = graph, slices.Clone(channels)
 
 	var first rasm.Widget
 
 	if len(channels) > 1 {
-		root.selector = rasm.Init(&enum.Enum{Items: channels, Initial: channels[0]})
-		first = root.selector
+		w.selector = rasm.Init(&enum.Enum{Items: channels, Initial: channels[0]})
+		first = w.selector
 	} else {
 		first = rasm.Init(&separator.Separator{Factor: 1.0})
 	}
@@ -89,17 +91,18 @@ func (root *CurveMapping) Init() {
 	})
 	tools := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(1), {}}, Content: []rasm.Widget{first, reset}})
 	options := flex.Layout{Direction: flex.Column}
-	root.layout = options
-	root.layout.Bind(root, []rasm.Widget{tools, graph})
 
-	if selector := root.selector; selector != nil {
+	w.layout = options
+	w.layout.Bind(w, []rasm.Widget{tools, graph})
+
+	if selector := w.selector; selector != nil {
 		rasm.On(selector, rasm.Handlers{Change: func(rasm.Widget) {
 			graph.SetChannel(int(selector.Value))
 		}})
 	}
 
-	rasm.On(reset, rasm.Handlers{Click: func() { CurveReset(root) }})
-	rasm.On(graph, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
+	rasm.On(reset, rasm.Handlers{Click: func() { CurveReset(w) }})
+	rasm.On(graph, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
 }
 
 // Measure returns the preferred size of the controls.

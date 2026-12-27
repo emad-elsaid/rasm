@@ -54,7 +54,12 @@ func main() {
 		Nodes: []*graphnode.GraphNode{value, math, out},
 	})
 	a := app.New()
-	window := a.NewWindowWith("Node editor", [2]int{760, 340}, app.Opts{}, rasm.Init(&column.Column{Padding: 12, Content: []rasm.Widget{editor}}))
+	window := a.NewWindowWith(
+		"Node editor",
+		[2]int{760, 340},
+		app.Opts{},
+		rasm.Init(&column.Column{Padding: 12, Content: []rasm.Widget{editor}}),
+	)
 	// #endregion node-editor
 	example.Run(window)
 }

@@ -24,11 +24,7 @@ type Autocomplete struct {
 
 // Init binds the autocomplete at its final address.
 func (w *Autocomplete) Init() {
-	if w.Widget != nil {
-		return
-	}
-
-	w.Textarea.InitFor(w)
+	w.InitFor(w)
 }
 
 // WidgetInfo preserves multiline input and accessibility behavior.

@@ -52,6 +52,7 @@ func TestBadge_Draw(t *testing.T) {
 		require.Equal(t, "badge", b.Type())
 		require.Equal(t, "last build", b.TooltipText())
 		require.IsType(t, &text.Text{}, b.Child(0))
+
 		require.True(t, b.HasTextColor)
 		require.Equal(t, textColor, b.TextColor)
 		require.True(t, b.HasBG)

@@ -24,13 +24,13 @@ type Badge struct {
 }
 
 // Init binds the badge at its final address.
-func (w *Badge) Init() {
-	if w.Widget != nil {
+func (n *Badge) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(n)
+	n.caption.InitCaption(&n.Base)
 }
 
 // SetBG sets the pill fill, restoring the theme color for zero alpha.

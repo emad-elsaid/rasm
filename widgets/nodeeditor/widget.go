@@ -33,38 +33,41 @@ type NodeEditor struct {
 }
 
 // Init binds the nodeeditor at its final address.
-func (n *NodeEditor) Init() {
-	if n.Widget != nil {
+func (editor *NodeEditor) Init() {
+	if editor.Widget != nil {
 		return
 	}
 
-	n.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
-	rasm.InitBase(n)
-	for _, node := range n.Nodes {
+	editor.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
+	rasm.InitBase(editor)
+
+	for _, node := range editor.Nodes {
 		if node != nil {
-			n.Add(node)
+			editor.Add(node)
 		}
 	}
-	n.Nodes = nil
-	SetNodeEditorLinks(n, n.Links)
-	n.Links = nil
-	rasm.On(n, rasm.Handlers{
+
+	editor.Nodes = nil
+	SetNodeEditorLinks(editor, editor.Links)
+
+	editor.Links = nil
+	rasm.On(editor, rasm.Handlers{
 		ChangeArgs: func(_ rasm.Widget, a, b float64) {
 			switch int(a) {
 			case NodeEventLinks:
-				if n.OnLinks != nil {
-					n.OnLinks(NodeLinks(n))
+				if editor.OnLinks != nil {
+					editor.OnLinks(NodeLinks(editor))
 				}
 			case NodeEventDelete:
-				sel := Selected(n)
-				if n.OnDelete != nil {
-					n.OnDelete(sel)
+				sel := Selected(editor)
+				if editor.OnDelete != nil {
+					editor.OnDelete(sel)
 
 					return
 				}
 
 				for _, node := range sel {
-					RemoveNode(n, node)
+					RemoveNode(editor, node)
 				}
 			}
 		},

@@ -44,18 +44,24 @@ func (n *GraphNode) Init() {
 	rasm.InitBase(n)
 	n.SetColor(graphNodeColor(n))
 	n.SetPos(n.Location[0], n.Location[1])
+
 	if n.InitialWidth <= 0 {
 		n.InitialWidth = 140
 	}
+
 	n.SetWidth(n.InitialWidth)
+
 	n.Items = graphNodeItems(n)
 	n.State.Inputs = Ports(n.Inputs)
 	n.State.Outputs = Ports(n.Outputs)
 	n.Inputs, n.Outputs = nil, nil
+
 	if n.Content != nil {
 		n.Add(n.Content)
+
 		n.Content = nil
 	}
+
 	n.Caption = &text.Text{}
 	n.Caption.InitCaption(&n.Base)
 	rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
@@ -63,6 +69,7 @@ func (n *GraphNode) Init() {
 		if cb == nil {
 			return
 		}
+
 		switch int(a) {
 		case NodeEventMove:
 			x, y := n.Pos()

@@ -58,25 +58,29 @@ type Menu struct {
 }
 
 // Init binds the menu at its final address.
-func (w *Menu) Init() {
-	if w.Widget != nil {
+func (n *Menu) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	if w.History == nil {
-		w.History = &RecentSearches{}
+	if n.History == nil {
+		n.History = &RecentSearches{}
 	}
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-	w.Items = rasm.MenuSpecCopy(w.Items)
-	w.fromRow = -1
-	w.place.Reset()
-	w.place.FitWindow = true
-	w.Hot = -1
-	if w.Current != "" {
-		for i := range w.Items {
-			if !menuSpecIsSep(&w.Items[i]) && w.Items[i].Text == w.Current {
-				w.Hot = i
+
+	rasm.InitBase(n)
+	n.caption.InitCaption(&n.Base)
+
+	n.Items = rasm.MenuSpecCopy(n.Items)
+	n.fromRow = -1
+	n.place.Reset()
+
+	n.place.FitWindow = true
+	n.Hot = -1
+
+	if n.Current != "" {
+		for i := range n.Items {
+			if !menuSpecIsSep(&n.Items[i]) && n.Items[i].Text == n.Current {
+				n.Hot = i
 			}
 		}
 	}
@@ -1193,12 +1197,15 @@ func ownedPopup(n *rasm.Base) int {
 func (n *Choice) Configure() {
 	n.SetItems(n.Items)
 	n.SetIcons(n.ItemIcons)
+
 	if n.Initial != "" {
 		if i := slices.Index(n.Items, n.Initial); i >= 0 {
 			n.Value = float64(i)
 		}
+
 		n.Initial = ""
 	}
+
 	n.SetDefault(n.Value)
 	rasm.On(n.OwnerBase(), rasm.Handlers{Change: func(rasm.Widget) {
 		if n.OnChange != nil {

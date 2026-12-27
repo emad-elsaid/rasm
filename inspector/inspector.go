@@ -130,27 +130,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 		Padding: 6,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			rasm.Init(&box.Box{
-				Padding: 7,
-				Content: []rasm.Widget{
-					rasm.Init(&row.Row{
-						Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
-						Spacing: 12,
-						Content: []rasm.Widget{
-							i.picker,
-							i.selection,
-							i.target,
-							rasm.Init(&badge.Badge{
-								Text:         "Attached",
-								BG:           colors.Color{0.08, 0.38, 0.3, 1},
-								HasBG:        true,
-								TextColor:    colors.Color{1, 1, 1, 1},
-								HasTextColor: true,
-							}),
-						},
-					}),
-				},
-			}),
+			i.header(),
 			i.tabs,
 			rasm.Init(&row.Row{Padding: 3, Content: []rasm.Widget{i.status}}),
 		},
@@ -476,7 +456,9 @@ func (i *Inspector) describeAccessible(index int) {
 
 func (i *Inspector) consolePage() rasm.Widget {
 	i.log = rasm.Init(&logview.LogView{Rows: 5, Limit: 1000})
-	i.prompt = rasm.Init(&textfield.TextField{Label: "›", Placeholder: "Enter a command and press Return", Live: true, Events: true})
+	i.prompt = rasm.Init(
+		&textfield.TextField{Label: "›", Placeholder: "Enter a command and press Return", Live: true, Events: true},
+	)
 	rasm.On(i.prompt, rasm.Handlers{Submit: func(rasm.Widget, float64, float64) {
 		if edit := i.prompt.Edit; edit != nil {
 			line := edit.Text
@@ -617,7 +599,10 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		Spacing: 7,
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
-				Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Widget tree", Bold: true, Icon: icons.Outliner()}), i.count},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Widget tree", Bold: true, Icon: icons.Outliner()}),
+					i.count,
+				},
 			}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}, {}, {}},
@@ -724,8 +709,22 @@ func (i *Inspector) properties() rasm.Widget {
 	return i.propertyPane()
 }
 
-func (i *Inspector) propertyPane() rasm.Widget {
-	i.empty = rasm.Init(&column.Column{
+func (i *Inspector) header() rasm.Widget {
+	status := rasm.Init(&badge.Badge{
+		Text: "Attached", BG: colors.Color{0.08, 0.38, 0.3, 1}, HasBG: true,
+		TextColor: colors.Color{1, 1, 1, 1}, HasTextColor: true,
+	})
+	controls := rasm.Init(&row.Row{
+		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
+		Spacing: 12,
+		Content: []rasm.Widget{i.picker, i.selection, i.target, status},
+	})
+
+	return rasm.Init(&box.Box{Padding: 7, Content: []rasm.Widget{controls}})
+}
+
+func (i *Inspector) emptyPane() *column.Column {
+	return rasm.Init(&column.Column{
 		Padding: 8,
 		Spacing: 10,
 		Content: []rasm.Widget{
@@ -745,6 +744,10 @@ func (i *Inspector) propertyPane() rasm.Widget {
 			}),
 		},
 	})
+}
+
+func (i *Inspector) propertyPane() rasm.Widget {
+	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
 	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack(), OnClick: i.undoEdit})
 	i.detailsPane = rasm.Init(&column.Column{
@@ -1313,7 +1316,7 @@ func (i *Inspector) copyText(s string) {
 	}
 }
 
-func (i *Inspector) eventsPage() rasm.Widget {
+func (i *Inspector) eventRows() {
 	e := &i.events
 
 	e.changed = true
@@ -1340,6 +1343,12 @@ func (i *Inspector) eventsPage() rasm.Widget {
 		}
 	}})
 
+}
+
+func (i *Inspector) eventsPage() rasm.Widget {
+	i.eventRows()
+
+	e := &i.events
 	e.info = rasm.Init(&text.Text{Muted: true})
 
 	filter := rasm.Init(&textfield.TextField{
@@ -1440,7 +1449,9 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Go process    ·    sampled once per second", Bold: true, Icon: icons.Time()}),
+					rasm.Init(
+						&text.Text{Text: "Go process    ·    sampled once per second", Bold: true, Icon: icons.Time()},
+					),
 					m.heap,
 				},
 			}),
@@ -1536,7 +1547,7 @@ func (i *Inspector) sampleMemory() {
 	setRows(m.census, lines)
 }
 
-func (i *Inspector) networkPage() rasm.Widget {
+func (i *Inspector) networkRows() {
 	n := &i.network
 
 	n.changed = true
@@ -1557,7 +1568,12 @@ func (i *Inspector) networkPage() rasm.Widget {
 			n.rows.ScrollIntoView()
 		},
 	})
+}
 
+func (i *Inspector) networkPage() rasm.Widget {
+	i.networkRows()
+
+	n := &i.network
 	filter := rasm.Init(&textfield.TextField{
 		Live:        true,
 		Placeholder: "Filter URL, method or status",

@@ -34,6 +34,7 @@ func (w *Disclosure) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	w.Body = rasm.Init(&column.Column{Content: w.Content})
 	w.Content = nil
 	w.Add(w.Body)

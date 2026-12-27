@@ -343,7 +343,12 @@ func TestTree_Key(t *testing.T) {
 func TestNode_Toggle(t *testing.T) {
 	t.Run("FifthColumn", func(t *testing.T) {
 		row := Item("Object", NodeOpts{})
-		ctx, tr := listRig(t, rasm.Init(&Tree{Roots: []*Node{row}, Columns: []string{"hide", "select", "render", "lock", "custom"}}), 260, 200)
+		ctx, tr := listRig(
+			t,
+			rasm.Init(&Tree{Roots: []*Node{row}, Columns: []string{"hide", "select", "render", "lock", "custom"}}),
+			260,
+			200,
+		)
 		ctx.Layout()
 		tr.Press(&input.Event{X: treeColX(tr, 4) + rasm.Unit()/2, Y: tr.RowY(0) + tr.RowHeight()/2})
 		require.True(t, row.Toggles["custom"])
@@ -841,11 +846,13 @@ func TestSelected(t *testing.T) {
 	require.Same(t, top, Selected(tv))
 	require.Equal(t, -1, SelectTreeItem(nil, top))
 
-	ok := false
-	small := rasm.Init(&Tree{Columns: []string{"custom"}, OnChange: func(*Node) { ok = true }})
-	require.Equal(t, []icons.Icon{icons.Checkmark(), icons.X()}, small.ItemIcons)
-	ctx.Deliver(small, rasm.NewEvent(small, rasm.EvChange, nil, 0, 0))
-	require.True(t, ok)
+	t.Run("Custom columns", func(t *testing.T) {
+		ok := false
+		small := rasm.Init(&Tree{Columns: []string{"custom"}, OnChange: func(*Node) { ok = true }})
+		require.Equal(t, []icons.Icon{icons.Checkmark(), icons.X()}, small.ItemIcons)
+		ctx.Deliver(small, rasm.NewEvent(small, rasm.EvChange, nil, 0, 0))
+		require.True(t, ok)
+	})
 }
 
 func TestColName(t *testing.T) {

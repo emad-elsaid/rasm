@@ -91,6 +91,7 @@ func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*
 	for len(labels) < count {
 		label := &Text{}
 		label.InitCaption(owner)
+
 		labels = append(labels, label)
 	}
 

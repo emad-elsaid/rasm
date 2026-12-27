@@ -52,12 +52,8 @@ type flow struct {
 }
 
 // Init binds the flex at its final address.
-func (w *Flex) Init() {
-	if w.Widget != nil {
-		return
-	}
-
-	w.InitFor(w)
+func (f *Flex) Init() {
+	f.InitFor(f)
 }
 
 // InitFor binds the outer widget and its components before configuring its children.
@@ -65,24 +61,29 @@ func (f *Flex) InitFor(owner rasm.Widget, parts ...rasm.Component) {
 	if f.Widget != nil {
 		return
 	}
-	f.Layout.Bind(owner, f.Content, parts...)
+
+	f.Bind(owner, f.Content, parts...)
+
 	f.Content = nil
 }
 
 // Bind attaches a layout to its owner and associates rules with the initial children.
 func (f *Layout) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	f.Gutters.Bind(owner, children, parts...)
+
 	for i, item := range f.Items {
 		if i < f.owner.ChildCount() {
 			f.SetItem(f.owner.Child(i), item)
 		}
 	}
+
 	f.Items = nil
 }
 
 // Measure returns the intrinsic size of an explicit group without changing ownership.
 func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height float32) {
 	f := o.flow
+
 	f.mask = rasm.CnrAll
 	f.collect(rd, children, o.Items, true)
 
@@ -93,6 +94,7 @@ func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height
 // The caller selects the children and owns visibility and reflow.
 func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Layout, children ...*rasm.Base) {
 	f := o.flow
+
 	f.mask = rasm.CnrAll
 	f.collect(rd, children, o.Items, true)
 
@@ -758,6 +760,7 @@ type Gutters struct {
 func (s *Gutters) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
 	rasm.InitBase(owner, parts...)
+
 	for _, child := range children {
 		s.owner.Add(child)
 	}
@@ -809,6 +812,7 @@ func (s *Gutters) SetSpacingUnits(units float32) {
 	}
 
 	s.SetSpacing(0)
+
 	s.GapUnits = units
 }
 

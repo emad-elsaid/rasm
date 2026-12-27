@@ -197,6 +197,7 @@ func TestCodeEditor_Draw(t *testing.T) {
 	render := func(w *CodeEditor) []uint32 {
 		w.Text = "func f() {}"
 		w.Init()
+
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()

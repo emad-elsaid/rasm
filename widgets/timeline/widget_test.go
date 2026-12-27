@@ -142,7 +142,9 @@ func TestTimeline_Init(t *testing.T) {
 	t.Run("move selected events between tracks and snap as a group", func(t *testing.T) {
 		var saved []timeline.Event
 
-		w := rasm.Init(&timeline.Timeline{Rows: 2, Editable: true, Step: 1, OnEdit: func(es []timeline.Event) { saved = es }})
+		w := rasm.Init(
+			&timeline.Timeline{Rows: 2, Editable: true, Step: 1, OnEdit: func(es []timeline.Event) { saved = es }},
+		)
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40}})
 
@@ -167,7 +169,9 @@ func TestTimeline_Init(t *testing.T) {
 
 	t.Run("trim both ends and reject overlap", func(t *testing.T) {
 		commits := 0
-		w := rasm.Init(&timeline.Timeline{Editable: true, NoOverlap: true, Step: 1, OnEdit: func([]timeline.Event) { commits++ }})
+		w := rasm.Init(
+			&timeline.Timeline{Editable: true, NoOverlap: true, Step: 1, OnEdit: func([]timeline.Event) { commits++ }},
+		)
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40, Duration: 20}})
 
@@ -209,7 +213,9 @@ func TestTimeline_Init(t *testing.T) {
 	})
 	t.Run("fixed headers and full child width under clipping", func(t *testing.T) {
 		a, b := button.New("A", button.Opt{}), button.New("B", button.Opt{})
-		w := rasm.Init(&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}})
+		w := rasm.Init(
+			&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}},
+		)
 		w.SetEvents([]timeline.Event{{Duration: 1, Child: a}, {Duration: 1, Track: 1, Child: b}})
 
 		ctx := coretest.Bind(w)

@@ -27,14 +27,14 @@ type Checkbox struct {
 }
 
 // Init binds the checkbox at its final address.
-func (w *Checkbox) Init() {
-	if w.Widget != nil {
+func (b *Checkbox) Init() {
+	if b.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Boolean)
-	w.Boolean.Configure()
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(b, &b.Boolean)
+	b.Configure()
+	b.caption.InitCaption(&b.Base)
 }
 
 // Measure reserves 0.7 units for an unlabeled box.

@@ -19,7 +19,9 @@ func main() {
 	}
 
 	// #region row
-	root := rasm.Init(&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&text.Text{Text: "Value"})}})
+	root := rasm.Init(
+		&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&text.Text{Text: "Value"})}},
+	)
 	// #endregion row
 	example.Show("row", 420, 120, root)
 }

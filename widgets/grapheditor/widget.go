@@ -49,8 +49,10 @@ func (w *GraphEditor) Init() {
 
 	rasm.InitBase(w)
 	w.caption.InitCaption(&w.Base)
+
 	w.selected = -1
 	w.hi = Point{Time: 1, Value: 1}
+
 	if w.HeightUnits == 0 {
 		w.HeightUnits = 10
 	}

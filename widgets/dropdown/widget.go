@@ -23,14 +23,14 @@ type Dropdown struct {
 }
 
 // Init binds the dropdown at its final address.
-func (w *Dropdown) Init() {
-	if w.Widget != nil {
+func (n *Dropdown) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Choice)
-	w.caption.InitCaption(&w.Base)
-	w.Choice.Configure()
+	rasm.InitBase(n, &n.Choice)
+	n.caption.InitCaption(&n.Base)
+	n.Configure()
 }
 
 // WidgetInfo identifies an interactive combo box that owns a popup.

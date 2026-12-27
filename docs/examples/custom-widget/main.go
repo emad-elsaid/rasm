@@ -53,8 +53,11 @@ func lampInspector(light *lamp.Lamp) *column.Column {
 	return rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title:   "Shape",
-				Content: []rasm.Widget{control("Size", &light.Size, .5, 1.25), control("Height", &light.Height, .5, 1.8)},
+				Title: "Shape",
+				Content: []rasm.Widget{
+					control("Size", &light.Size, .5, 1.25),
+					control("Height", &light.Height, .5, 1.8),
+				},
 			}),
 			rasm.Init(&panel.Panel{
 				Title:   "Light",

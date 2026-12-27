@@ -902,7 +902,9 @@ func TestTextarea_Key(t *testing.T) {
 
 	for _, data := range []string{"text", "image", "unavailable"} {
 		t.Run("aborted paste/"+data, func(t *testing.T) {
-			area := rasm.Init(&Textarea{Text: "draft", OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
+			area := rasm.Init(
+				&Textarea{Text: "draft", OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }},
+			)
 			s := coretest.New(area, 320, 180)
 
 			defer s.Close()

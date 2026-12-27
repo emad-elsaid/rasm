@@ -174,15 +174,16 @@ func TestValue(t *testing.T) {
 	require.Equal(t, 1, unlinked)
 	require.Len(t, Items(sel), 4)
 
-	// An empty selection uses "Data" as the base name.
-	rasm.Click(dup)
-	require.Equal(t, "Data.001", Value(sel))
-	require.Contains(t, Items(sel), "Data.001")
-	require.Equal(t, "Data.001", created)
-	SetIDSelectorValueSilent(sel, "")
-	rasm.Click(dup)
-	require.Equal(t, "Data.002", Value(sel))
-	require.Equal(t, "Data.002", created)
+	t.Run("Empty selection uses Data as the base name", func(t *testing.T) {
+		rasm.Click(dup)
+		require.Equal(t, "Data.001", Value(sel))
+		require.Contains(t, Items(sel), "Data.001")
+		require.Equal(t, "Data.001", created)
+		SetIDSelectorValueSilent(sel, "")
+		rasm.Click(dup)
+		require.Equal(t, "Data.002", Value(sel))
+		require.Equal(t, "Data.002", created)
+	})
 }
 
 func checkSelectorControls(t *testing.T, sel *IDSelector) {

@@ -30,6 +30,7 @@ func (w *ScreenModal) Init() {
 	if w.Host == nil {
 		panic("screenmodal: missing Host")
 	}
+
 	rasm.InitBase(w)
 }
 
@@ -57,5 +58,6 @@ func (w *ScreenModal) Destroy() {
 	host := w.Host
 
 	w.Host = nil
+
 	host.Destroy()
 }

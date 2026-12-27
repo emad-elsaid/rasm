@@ -24,22 +24,25 @@ type Popover struct {
 }
 
 // Init binds the popover at its final address.
-func (w *Popover) Init() {
-	if w.Widget != nil {
+func (n *Popover) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
+	rasm.InitBase(n)
+
 	body := rasm.Init(&column.Column{})
 	body.SetSpacingUnits(0.2)
-	w.Add(body)
-	w.caption.InitCaption(&w.Base)
-	for _, c := range w.Content {
+	n.Add(body)
+	n.caption.InitCaption(&n.Base)
+
+	for _, c := range n.Content {
 		if c != nil {
 			body.Add(c)
 		}
 	}
-	w.Content = nil
+
+	n.Content = nil
 }
 
 // DisplayText returns the trigger caption.

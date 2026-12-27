@@ -11,7 +11,9 @@ import (
 
 func main() {
 	// #region vector-field
-	size := rasm.Init(&vectorfield.VectorField{Title: "Size", Initial: []float64{640, 480}, Axes: "WH", Integer: true, Suffix: " px"})
+	size := rasm.Init(
+		&vectorfield.VectorField{Title: "Size", Initial: []float64{640, 480}, Axes: "WH", Integer: true, Suffix: " px"},
+	)
 	// #endregion vector-field
 	example.Show("vector-field", 480, 300, size)
 }

@@ -17,16 +17,18 @@ type Grid struct {
 }
 
 // Init binds the grid at its final address.
-func (w *Grid) Init() {
-	if w.Widget != nil {
+func (n *Grid) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	if w.Columns == 0 {
-		w.Columns = 2
+	if n.Columns == 0 {
+		n.Columns = 2
 	}
-	w.Gutters.Bind(w, w.Content)
-	w.Content = nil
+
+	n.Bind(n, n.Content)
+
+	n.Content = nil
 }
 
 // WidgetInfo returns the grid widget's class metadata.

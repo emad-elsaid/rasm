@@ -25,7 +25,9 @@ func main() {
 
 func alternate() {
 	// #region text-field-alternate
-	node := rasm.Init(&textfield.TextField{Label: "Object name", Placeholder: "Type a name…", Icon: icons.ObjectData(), Live: true})
+	node := rasm.Init(
+		&textfield.TextField{Label: "Object name", Placeholder: "Type a name…", Icon: icons.ObjectData(), Live: true},
+	)
 	// #endregion text-field-alternate
 	example.Show("text-field", 440, 100, node)
 }

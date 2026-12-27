@@ -720,6 +720,19 @@ func TestNumber_Draw(t *testing.T) {
 }
 
 func TestNumber_Init(t *testing.T) {
+	t.Run("Default and zero decimal places", func(t *testing.T) {
+		n := rasm.Init(&Number{Value: 1.25, Precision: NoDecimals})
+		require.Equal(t, "1", n.Display())
+
+		n.Precision = 0
+		require.Equal(t, "1.250", n.Display())
+		n.Value = .25
+		n.Precision = NoDecimals
+		require.Equal(t, "0", n.Display())
+		n.Suffix = " m"
+		require.Equal(t, "0 m", n.Display())
+	})
+
 	t.Run("IntegerOption", func(t *testing.T) {
 		n := rasm.Init(&Number{
 			Label:   "Count",
@@ -754,7 +767,7 @@ func TestNumber_Init(t *testing.T) {
 		require.False(t, n.HasMin)
 		require.False(t, n.HasMax)
 		require.InDelta(t, 0.1, n.Step, 1e-9)
-		require.Equal(t, 3, n.Precision)
+		require.Equal(t, "0.400", n.Display())
 	})
 	t.Run("NumberModes", func(t *testing.T) {
 		integer := rasm.Init(&Number{Label: "Count", Value: 4, Integer: true})

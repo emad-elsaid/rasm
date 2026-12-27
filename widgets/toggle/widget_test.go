@@ -21,7 +21,9 @@ func TestToggle_Draw(t *testing.T) {
 			}
 
 			w.Init()
+
 			s := coretest.New(&w, 40, 30)
+
 			defer s.Close()
 
 			return s.Frame().Pixels()

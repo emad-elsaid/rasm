@@ -32,6 +32,7 @@ func (w *Scrollbar) Init() {
 	}
 
 	rasm.InitBase(w)
+
 	if w.Factor == 0 {
 		w.Factor = 1
 	}

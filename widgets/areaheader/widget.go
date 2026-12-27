@@ -18,14 +18,15 @@ type Areaheader struct {
 }
 
 // Init binds the areaheader at its final address.
-func (w *Areaheader) Init() {
-	if w.Widget != nil {
+func (n *Areaheader) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
-	w.layout.Bind(w, w.Content)
-	w.Content = nil
+	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
+	n.layout.Bind(n, n.Content)
+
+	n.Content = nil
 }
 
 // Detached clears the removed control's layout rules and cached size.

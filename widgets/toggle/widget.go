@@ -34,14 +34,14 @@ type Toggle struct {
 }
 
 // Init binds the toggle at its final address.
-func (w *Toggle) Init() {
-	if w.Widget != nil {
+func (b *Toggle) Init() {
+	if b.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w, &w.Boolean)
-	w.Boolean.Configure()
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(b, &b.Boolean)
+	b.Configure()
+	b.caption.InitCaption(&b.Base)
 }
 
 // Embossed reports whether the toggle draws a raised background.

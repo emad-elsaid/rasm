@@ -27,7 +27,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	mb.SetMenuItems(src)
 
 	src[0].Text = "Changed"
-	require.Equal(t, "Open", mb.items[0].Text, "items are copied")
+	require.Equal(t, "Open", mb.Items[0].Text, "items are copied")
 
 	require.Equal(t, 1, mb.Press(&input.Event{}))
 	require.Equal(t, 1, ctx.Popups.Len())
@@ -117,5 +117,5 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	require.NotNil(t, popup)
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Open a file", row.Description)
-	require.Equal(t, "Ctrl+O", button.items[0].Shortcut)
+	require.Equal(t, "Ctrl+O", button.Items[0].Shortcut)
 }

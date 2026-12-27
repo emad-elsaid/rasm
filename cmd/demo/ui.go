@@ -116,12 +116,7 @@ func buildUI() demoscene.Scene {
 		Title: "First Panel",
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "A label in the first panel"}),
-			tabView,
-			scroller,
-			leafRow,
-			progressWidget,
-			valueRow,
-			swatchRow,
+			tabView, scroller, leafRow, progressWidget, valueRow, swatchRow,
 		},
 	})
 

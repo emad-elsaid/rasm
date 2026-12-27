@@ -40,15 +40,17 @@ type SideTab struct {
 }
 
 // Init binds the sidetabs at its final address.
-func (w *Sidetabs) Init() {
-	if w.Widget != nil {
+func (n *Sidetabs) Init() {
+	if n.Widget != nil {
 		return
 	}
 
-	rasm.InitBase(w)
-	pages := w.Tabs
-	w.Tabs = nil
-	w.Strip.Bind(&w.Base, func(i int) { sideReveal(w, i) })
+	rasm.InitBase(n)
+
+	pages := n.Tabs
+
+	n.Tabs = nil
+	n.Bind(&n.Base, func(i int) { sideReveal(n, i) })
 
 	items := make([]string, len(pages))
 	marks := make([]icons.Icon, len(pages))
@@ -65,33 +67,33 @@ func (w *Sidetabs) Init() {
 		}
 	}
 
-	w.SetItems(items)
-	w.SetIcons(marks)
-	w.SetGroups(groups)
+	n.SetItems(items)
+	n.SetIcons(marks)
+	n.SetGroups(groups)
 
 	for _, p := range pages {
 		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
+			n.Add(p.Page)
 		} else {
-			w.Add(rasm.Init(&column.Column{}))
+			n.Add(rasm.Init(&column.Column{}))
 		}
 	}
 
-	w.SealPages()
+	n.SealPages()
 
-	w.buttonItems = make([]flex.Item, len(pages))
+	n.buttonItems = make([]flex.Item, len(pages))
 
 	for i, p := range pages {
 		b := button.New("", button.Opt{
 			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
-			OnClick: func() { w.SelectTab(i) },
+			OnClick: func() { n.SelectTab(i) },
 		})
-		w.Add(b)
+		n.Add(b)
 
-		w.buttons = append(w.buttons, &b.Base)
+		n.buttons = append(n.buttons, &b.Base)
 	}
 
-	w.Configure()
+	n.Configure()
 }
 
 // SetScroll sets the vertical strip offset in pixels.

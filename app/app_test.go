@@ -344,7 +344,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 			},
 			"menubar": func() rasm.Widget { return rasm.Init(&menubar.Menubar{}) },
 			"list": func() rasm.Widget {
-				return rasm.Init(&list.List{Items: []string{"a", "b"}, ItemIcons: []icons.Icon{icons.File(), icons.File()}})
+				return rasm.Init(
+					&list.List{Items: []string{"a", "b"}, ItemIcons: []icons.Icon{icons.File(), icons.File()}},
+				)
 			},
 			"tree": func() rasm.Widget {
 				root := tree.Item(
@@ -357,7 +359,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 			},
 			"menubar2": func() rasm.Widget {
 				return rasm.Init(&menubar.Menubar{
-					Content: []rasm.Widget{rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "x"}}})},
+					Content: []rasm.Widget{
+						rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "x"}}}),
+					},
 				})
 			},
 			"filebrowser": func() rasm.Widget { return rasm.Init(&filebrowser.Filebrowser{Directory: "/tmp"}) },
@@ -366,7 +370,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"panel":       func() rasm.Widget { return rasm.Init(&panel.Panel{Title: "p", Content: []rasm.Widget{body()}}) },
 			"tabs":        func() rasm.Widget { return rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Title: "a", Page: body()}}}) },
 			"sidetabs": func() rasm.Widget {
-				return rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}})
+				return rasm.Init(
+					&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}},
+				)
 			},
 
 			"image":      func() rasm.Widget { return rasm.Init(&image.Image{}) },
@@ -378,7 +384,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 				return rasm.Init(&normal.Normal{Label: "n", Direction: [3]float64{0, 0, 1}})
 			},
 			"screen": func() rasm.Widget {
-				return rasm.Init(&screen.Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Viewport", Body: body()})}})
+				return rasm.Init(
+					&screen.Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Viewport", Body: body()})}},
+				)
 			},
 		}
 		for name, build := range builders {
