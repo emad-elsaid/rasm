@@ -1004,11 +1004,27 @@ func TestXdgUserDirs(t *testing.T) {
 func TestFBPlaces_Load(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "custom.txt")
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "default.txt"))
 	require.NoError(t, os.WriteFile(path, []byte("[Bookmarks]\n"+dir+"\n"), 0o600))
 
 	f := &filelist.FBPlaces{BookmarksPath: path}
 	require.NoError(t, f.Load())
+	require.Equal(t, filelist.PathSlashEnsure(dir), f.At(filelist.FBCatSystem, 0).Path)
+
+	f.Add(filelist.FBCatVolumes, dir, "", icons.DiskDrive(), true)
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, f.Load())
+	require.Equal(t, 1, f.Len(filelist.FBCatSystem))
+	require.Equal(t, filelist.PathSlashEnsure(home), f.At(filelist.FBCatSystem, 0).Path)
+
+	for i := range f.Len(filelist.FBCatVolumes) {
+		require.NotEqual(t, filelist.PathSlashEnsure(dir), f.At(filelist.FBCatVolumes, i).Path)
+	}
+
 	require.Equal(t, path, f.BookmarksPath)
 	require.Equal(t, filelist.PathSlashEnsure(dir), f.At(filelist.FBCatBookmarks, 0).Path)
 }

@@ -2736,6 +2736,9 @@ func (f *FBPlaces) readVolumes() bool {
 }
 
 func (f *FBPlaces) fbOSReadSystem() {
+	f.clearPlaces(FBCatSystem)
+	f.clearPlaces(FBCatVolumes)
+
 	if home := os.Getenv("HOME"); home != "" {
 		f.readUserDirs(home)
 	}
