@@ -1570,6 +1570,7 @@ func taSpliceContext(t, part *textareaData, first, last int) {
 
 func taIndexed(t *textareaData) {
 	n := len(t.text)
+
 	t.indexedLen, t.prefix, t.suffix = n, n, n
 	t.upstream = t.upstream && taSoftBoundary(t, t.caret)
 	t.anchorUpstream = t.anchorUpstream && taSoftBoundary(t, t.anchor)

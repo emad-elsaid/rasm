@@ -359,6 +359,7 @@ func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 
 	for _, b := range n.buttons {
 		bounds := b.LayoutRect.Snap()
+
 		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
 
 		if clip {
