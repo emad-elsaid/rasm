@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -45,6 +46,30 @@ func TestCheckTimeout(t *testing.T) {
 	require.NoError(t, CheckTimeout(0))
 	require.NoError(t, CheckTimeout(time.Second))
 	require.Error(t, CheckTimeout(-time.Second))
+}
+
+type nativeHost struct {
+	rasm.NoHost
+}
+
+func (nativeHost) Handle() uint32 {
+	return 42
+}
+
+func TestHandle(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		host rasm.Host
+		want uint32
+	}{
+		{"nil", nil, 0},
+		{"unsupported", rasm.NoHost{}, 0},
+		{"native", nativeHost{}, 42},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, Handle(tc.host))
+		})
+	}
 }
 
 func TestDumpRaster(t *testing.T) {

@@ -347,7 +347,12 @@ func TestBase_BaseWidget(t *testing.T) {
 		"checkbox": {"SetIcon", "SetMin", "SetText"},
 		"textarea": {"SetMask", "SetPlaceholder", "SetLive", "SetIcon"},
 		"hotkey":   {"SetMask", "SetPlaceholder", "SetLive"},
-		"list":     {"SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"list":     {"Init", "SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"tree":     {"Init", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks"},
+		"table": {
+			"Init", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks",
+			"SetMark", "SetSelMode", "SetIcons", "BeginRename", "ActiveEdit",
+		},
 		"dropdown": {"SetInteger", "SetSuffix", "SetMax"},
 		"panel":    {"SetValue", "SetDefault", "SetRows"},
 		"meter":    {"SetPrecision", "SetSuffix", "SetInteger"},

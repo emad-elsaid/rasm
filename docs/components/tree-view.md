@@ -25,6 +25,12 @@ Each row belongs to one tree. Adding a row to another tree moves it there.
 `tree.Row` returns a visible item by index. `tree.Selected` returns the current
 selection, and `tree.SelectTreeItem` selects an item and returns its row index.
 
+## Accessibility
+
+Screen readers can expand and collapse branches. Each visible row reports its
+depth in `a11y.Node.Level`. Roots start at level 1. Children keep their level
+when their parents scroll out of view.
+
 ## Examples
 
 ### Outliner tree
