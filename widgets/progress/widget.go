@@ -69,6 +69,10 @@ func (*Progress) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange fits the caption to the control.
 func (w *Progress) Arrange(rd *rasm.Renderer) {
 	w.caption.Fit(rd)
+
+	if len(w.Kids) == 1 && w.Kids[0] == &w.caption.Base {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 // Draw fills the bar according to Factor and centers any text over it.
