@@ -63,19 +63,6 @@ type Text struct {
 	caption, positioned, mono bool
 }
 
-// New creates static text, optionally with an icon.
-func New(s string, o Opt) *Text {
-	n := &Text{Text: s, Icon: o.Icon, Align: o.Align, Bold: o.Bold, Muted: o.Muted, Wrap: o.Wrap}
-	n.InitCaption(o.CaptionOf)
-	o.Apply(n)
-
-	if o.Color != nil {
-		n.SetTextColorF(*o.Color)
-	}
-
-	return n
-}
-
 // Init binds the text and its image data in place.
 func (w *Text) Init() {
 	rasm.InitBase(w, &w.ImageData)
@@ -102,7 +89,9 @@ func (w *Text) IsCaption() bool {
 // Recycle fits a bounded set of caption children to the current viewport.
 func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*Text {
 	for len(labels) < count {
-		labels = append(labels, New("", Opt{CaptionOf: owner}))
+		label := &Text{}
+		label.InitCaption(owner)
+		labels = append(labels, label)
 	}
 
 	for len(labels) > count {

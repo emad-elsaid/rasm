@@ -37,7 +37,7 @@ func (item *todoTask) card() *box.Box {
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{Value: checkbox.State(item.done), OnChange: func(value bool) { item.done = value }}),
 					rasm.Init(&column.Column{
-						Content: []rasm.Widget{text.New(item.title, text.Opt{Bold: true}), text.New(item.description, text.Opt{})},
+						Content: []rasm.Widget{rasm.Init(&text.Text{Text: item.title, Bold: true}), rasm.Init(&text.Text{Text: item.description})},
 					}),
 				},
 			}),
@@ -63,7 +63,7 @@ func buildWindow(a *app.App) *app.Window {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			text.New("My tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
@@ -85,9 +85,9 @@ func buildWindow(a *app.App) *app.Window {
 					}),
 				},
 			}),
-			text.New("Description (optional)", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Description (optional)"}),
 			descriptionInput,
-			text.New("Your tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Your tasks"}),
 			rasm.Init(&scroll.Scroll{Content: tasks, Height: 200}),
 		},
 	})

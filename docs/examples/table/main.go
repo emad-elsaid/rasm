@@ -21,7 +21,7 @@ func main() {
 	}
 
 	files := []File{{"report.csv", 120}, {"notes.txt", 32}, {"photo.png", 2048}}
-	detail := text.New("Select a file", text.Opt{Muted: true})
+	detail := rasm.Init(&text.Text{Text: "Select a file", Muted: true})
 	view := rasm.Init(&table.Table[File]{
 		Columns: []table.Column[File]{
 			{Title: "Name", Weight: 2, Text: func(f File) string { return f.Name }},

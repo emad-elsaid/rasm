@@ -23,7 +23,7 @@ import (
 )
 
 func section(title string, child rasm.Widget) *column.Column {
-	return rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{text.New(title, text.Opt{}), child}})
+	return rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: title}), child}})
 }
 
 func histogramBins() []float64 {

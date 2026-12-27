@@ -28,7 +28,7 @@ func main() {
 
 func alternate() {
 	// #region search-field-alternate
-	results := text.New("", text.Opt{})
+	results := rasm.Init(&text.Text{})
 	filter := func(query string) {
 		var matches []string
 

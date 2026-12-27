@@ -62,7 +62,7 @@ func (*contextMenuTestWidget) ContextItems() []rasm.MenuItem {
 func TestInit(t *testing.T) {
 	t.Run("LeafDefaults", func(t *testing.T) {
 		for name, w := range map[string]rasm.Widget{
-			"text":      text.New("hi", text.Opt{}),
+			"text":      rasm.Init(&text.Text{Text: "hi"}),
 			"progress":  rasm.Init(&progress.Progress{Factor: 0.4}),
 			"button":    button.New("hi", button.Opt{}),
 			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1}),
@@ -160,11 +160,13 @@ func TestInit(t *testing.T) {
 
 	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
 		col := colors.Color{1, 0.5, 0.25, 1}
-		n := text.New("Hi", text.Opt{
-			Icon:  icons.Checkmark(),
-			Align: rasm.AlignCenter,
-			Color: &col,
-			Bold:  true,
+		n := rasm.Init(&text.Text{
+			Text:         "Hi",
+			Icon:         icons.Checkmark(),
+			Align:        rasm.AlignCenter,
+			HasColorText: true,
+			ColorText:    (col).Bytes(),
+			Bold:         true,
 		})
 		require.Equal(t, "text", n.Type())
 		require.Equal(t, "Hi", n.Text)
@@ -174,7 +176,7 @@ func TestInit(t *testing.T) {
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 		require.NotZero(t, n.Bold)
-		require.Zero(t, text.New("x", text.Opt{}).Align)
+		require.Zero(t, rasm.Init(&text.Text{Text: "x"}).Align)
 
 		tf := rasm.Init(&textfield.TextField{
 			Label:       "Name",
@@ -262,7 +264,7 @@ func TestInit(t *testing.T) {
 	})
 
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := text.New("", text.Opt{}).BaseWidget(), text.New("", text.Opt{}).BaseWidget()
+		a, b := rasm.Init(&text.Text{}).BaseWidget(), rasm.Init(&text.Text{}).BaseWidget()
 		col := rasm.Init(&column.Column{
 			Disabled: true,
 			Hidden:   true,
@@ -296,7 +298,7 @@ func TestInit(t *testing.T) {
 	})
 
 	t.Run("PanelMapping", func(t *testing.T) {
-		child := text.New("", text.Opt{}).BaseWidget()
+		child := rasm.Init(&text.Text{}).BaseWidget()
 		panel := rasm.Init(&panel.Panel{
 			Title:     "Body",
 			Icon:      icons.MeshData(),
@@ -502,7 +504,7 @@ func TestClick(t *testing.T) {
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
 	root := rasm.Init(&column.Column{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := text.New("", text.Opt{}).BaseWidget()
+	n := rasm.Init(&text.Text{}).BaseWidget()
 	root.Add(n)
 
 	return n, func(e rasm.Event) { ctx.Deliver(n, e) }
@@ -731,7 +733,7 @@ func TestDispatch(t *testing.T) {
 	t.Run("DispatchChangeTogglePanelShape", func(t *testing.T) {
 		root := rasm.Init(&column.Column{}).BaseWidget()
 		ctx := coretest.Bind(root)
-		n := text.New("", text.Opt{}).BaseWidget()
+		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)
 
 		got := false
@@ -772,7 +774,7 @@ func TestDispatch(t *testing.T) {
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
 		root := rasm.Init(&column.Column{}).BaseWidget()
 		ctx := coretest.Bind(root)
-		n := text.New("", text.Opt{}).BaseWidget()
+		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)
 		rasm.On(n, rasm.Handlers{Click: func() {}})
 
@@ -901,7 +903,7 @@ func TestUnbind(t *testing.T) {
 }
 
 func TestAttach(t *testing.T) {
-	n := text.New("", text.Opt{}).BaseWidget()
+	n := rasm.Init(&text.Text{}).BaseWidget()
 	raw, clicks, changes := 0, 0, 0
 
 	n.On = func(e rasm.Event) { raw++ }

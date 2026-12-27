@@ -50,11 +50,11 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(text.New("", text.Opt{Icon: icons.RightArrow(), Muted: true}))
+			w.Add(rasm.Init(&text.Text{Icon: icons.RightArrow(), Muted: true}))
 		}
 
 		if i == len(path)-1 {
-			w.Add(text.New(name, text.Opt{Bold: true}))
+			w.Add(rasm.Init(&text.Text{Text: name, Bold: true}))
 
 			break
 		}

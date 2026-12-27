@@ -58,7 +58,7 @@ func TestApp_NewWindow(t *testing.T) {
 		owner := app.New()
 		defer owner.Close()
 
-		child := text.New("child", text.Opt{})
+		child := rasm.Init(&text.Text{Text: "child"})
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		w := owner.NewWindow("first", root)
 
@@ -129,7 +129,7 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("NewAppUsesDefaults", func(t *testing.T) {
-		a := app.New().NewWindow("Defaults", text.New("hello", text.Opt{}))
+		a := app.New().NewWindow("Defaults", rasm.Init(&text.Text{Text: "hello"}))
 		defer a.Close()
 
 		require.Equal(t, "Defaults", a.Title)
@@ -139,7 +139,7 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("AppConstructors", func(t *testing.T) {
-		a := app.New().NewWindow("Default", text.New("hello", text.Opt{}))
+		a := app.New().NewWindow("Default", rasm.Init(&text.Text{Text: "hello"}))
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		a.Close()
 
@@ -153,7 +153,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	t.Run("ChildPublishesBeforeWindowFactoryReturns", func(t *testing.T) {
 		calls := 0
 
-		child := rasm.NewContext(text.New("Child", text.Opt{}))
+		child := rasm.NewContext(rasm.Init(&text.Text{Text: "Child"}))
 		defer child.Free()
 
 		child.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
@@ -255,7 +255,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
-		header := rasm.Init(&row.Row{Content: []rasm.Widget{text.New("header", text.Opt{})}})
+		header := rasm.Init(&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "header"})}})
 		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, rasm.Init(&column.Column{}))
 
 		defer a.App().Close()
@@ -319,7 +319,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {
-		body := func() rasm.Widget { return text.New("body", text.Opt{}) }
+		body := func() rasm.Widget { return rasm.Init(&text.Text{Text: "body"}) }
 
 		builders := map[string]func() rasm.Widget{
 			"button":    func() rasm.Widget { return button.New("b", button.Opt{}) },

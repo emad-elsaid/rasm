@@ -25,7 +25,7 @@ func main() {
 		Icon: icons.Preferences(),
 		Content: []rasm.Widget{
 			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
-			text.New("Viewport options", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Viewport options"}),
 		},
 	})
 	// #endregion popover

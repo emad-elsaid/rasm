@@ -72,7 +72,7 @@ func newEditor() *editor {
 		},
 		Areas: []*area.Area{first},
 	})
-	e.message = text.New("", text.Opt{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()})
+	e.message = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{1, .65, .3, 1}).Bytes(), Icon: icons.Error()})
 	e.discard = button.New("Discard all and quit", button.Opt{
 		OnClick: func() { e.app.Close() },
 	})
@@ -181,8 +181,8 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = text.New("", text.Opt{Color: &colors.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = text.New("", text.Opt{Color: &colors.Color{.72, .74, .79, 1}})
+	p.status = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.5, .76, 1, 1}).Bytes(), Bold: true})
+	p.info = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.72, .74, .79, 1}).Bytes()})
 
 	footer := rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{p.status, rasm.Init(&separator.Separator{Factor: 1.0}), p.info}})
 

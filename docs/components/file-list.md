@@ -3,7 +3,7 @@
 `filelist.Filelist` creates the row view used by [File Browser](/components/file-browser).
 Click a column heading to sort by name, modification date, or size.
 
-## Choosing a constructor
+## Choose a starting directory
 
 The standalone list starts empty and takes no directory argument.
 Use `filebrowser.Filebrowser` to load the current directory.

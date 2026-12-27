@@ -118,7 +118,9 @@ The light preset adds a one-pixel outline to automatically tinted SVG icons.
 and full-color artwork keep their original edges.
 
 ```go
-rasm.Init(&button.Button{Caption: text.Text{Text: "Mesh"}, Icon: icons.MeshData()})
+rasm.Init(&button.Button{
+    Caption: text.Text{Text: "Mesh"}, Icon: icons.MeshData(),
+})
 ```
 
 ## Animations

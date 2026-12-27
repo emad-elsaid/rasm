@@ -99,7 +99,7 @@ func TestMenubar_Init(t *testing.T) {
 		require.Equal(t, "File", mb.DisplayText())
 		require.Equal(t, icons.File(), mb.Icon)
 
-		right := text.New("right", text.Opt{})
+		right := rasm.Init(&text.Text{Text: "right"})
 		bar := rasm.Init(&Menubar{
 			Right:   []rasm.Widget{right},
 			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Text: "Edit"})},

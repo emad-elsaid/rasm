@@ -12,7 +12,7 @@ import (
 )
 
 func modifierStack() rasm.Widget {
-	result := text.New("", text.Opt{})
+	result := rasm.Init(&text.Text{})
 
 	var (
 		stack         *reorderable.Reorderable

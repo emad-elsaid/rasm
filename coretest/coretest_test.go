@@ -150,8 +150,8 @@ func TestBind(t *testing.T) {
 
 		defer ctx.Free()
 
-		n := text.New("raw", text.Opt{Events: true, ViewEvents: true})
-		plain := text.New("plain", text.Opt{})
+		n := rasm.Init(&text.Text{Text: "raw", Events: true, ViewEvents: true})
+		plain := rasm.Init(&text.Text{Text: "plain"})
 
 		root.Add(n)
 		root.Add(plain)

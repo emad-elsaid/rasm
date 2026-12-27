@@ -16,8 +16,8 @@ func main() {
 	// #region icons
 	content := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			text.New("Mesh", text.Opt{Icon: icons.MeshData()}),
-			text.New("Camera", text.Opt{Icon: icons.CameraData()}),
+			rasm.Init(&text.Text{Text: "Mesh", Icon: icons.MeshData()}),
+			rasm.Init(&text.Text{Text: "Camera", Icon: icons.CameraData()}),
 			button.New("Delete", button.Opt{Icon: icons.Trash(), OnClick: func() {}}),
 		},
 	})

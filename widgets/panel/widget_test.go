@@ -171,7 +171,7 @@ func TestPanel_Draw(t *testing.T) {
 		root := rasm.Init(&column.Column{}).BaseWidget()
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
-			body := text.New(s+" body", text.Opt{})
+			body := rasm.Init(&text.Text{Text: s + " body"})
 
 			body.Inset = 1
 			body.SetGeometry(rasm.Geom{Reqh: float32(rasm.Unit())})
@@ -209,9 +209,9 @@ func TestPanel_Drag(t *testing.T) {
 		p1 := rasm.Init(&Panel{
 			Title:   "One",
 			OnMove:  func(f, to int) { movedFrom, movedTo = f, to },
-			Content: []rasm.Widget{text.New("a", text.Opt{})},
+			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"})},
 		})
-		p2 := rasm.Init(&Panel{Title: "Two", Content: []rasm.Widget{text.New("b", text.Opt{})}})
+		p2 := rasm.Init(&Panel{Title: "Two", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "b"})}})
 		orderRoot := rasm.Init(&column.Column{Content: []rasm.Widget{p1, p2}})
 		s := coretest.New(orderRoot, 300, 300)
 
@@ -242,7 +242,7 @@ func TestPanel_Drag(t *testing.T) {
 		})
 		b := rasm.Init(&Panel{Title: "B"})
 
-		for _, child := range []rasm.Widget{text.New("Details", text.Opt{}), a, b} {
+		for _, child := range []rasm.Widget{rasm.Init(&text.Text{Text: "Details"}), a, b} {
 			root.Add(child)
 			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPack, Fill: 1})
 		}
@@ -522,7 +522,7 @@ func TestPanelHeaderH(t *testing.T) {
 }
 
 func labelNode(s string) *rasm.Base {
-	return text.New(s, text.Opt{}).BaseWidget()
+	return rasm.Init(&text.Text{Text: s}).BaseWidget()
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
@@ -1310,7 +1310,7 @@ func TestPanel_Init(t *testing.T) {
 		Title:     "Title",
 		Collapsed: true,
 		Pinned:    true,
-		Content:   []rasm.Widget{text.New("body", text.Opt{})},
+		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "body"})},
 	})
 	require.Equal(t, "Title", p.DisplayText())
 	require.True(t, p.Collapsed)
@@ -1353,7 +1353,7 @@ func TestPanel_Press(t *testing.T) {
 			Title:    "First",
 			Header:   []rasm.Widget{hdr},
 			OnToggle: func(open bool) { opened = open },
-			Content:  []rasm.Widget{text.New("inside", text.Opt{})},
+			Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "inside"})},
 		})
 		require.Equal(t, "panel", p.Type())
 		require.Equal(t, "First", p.DisplayText())

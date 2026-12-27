@@ -1,9 +1,9 @@
 # `split.Split`
 
-Places two children side by side. `Factor` sets the left child's share of
+Place two children side by side. `InitialRatio` sets the left child's starting share of
 the available width. Set `Resizable` to drag the gap between the panes.
 Double-click the [divider](/components/divider) to restore the initial ratio.
-At `0` the right pane takes the full width. At `1` the left pane does.
+Call `SetSplit(0)` to give the right pane the full width or `SetSplit(1)` for the left pane.
 
 When you remove a pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
 

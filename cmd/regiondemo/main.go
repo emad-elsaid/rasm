@@ -87,16 +87,16 @@ func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar.Current = 0
 
 	item := newPanel("Transform", "Item", false)
-	item.Body.Add(text.New("Location", text.Opt{}))
-	item.Body.Add(text.New("Rotation", text.Opt{}))
-	item.Body.Add(text.New("Scale", text.Opt{}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Location"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Rotation"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Scale"}))
 
 	tool := newPanel("Snap", "Tool", false)
-	tool.Body.Add(text.New("Increment", text.Opt{}))
-	tool.Body.Add(text.New("Absolute Grid", text.Opt{}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Increment"}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Absolute Grid"}))
 
 	pinned := newPanel("Pinned", "View", true)
-	pinned.Body.Add(text.New("Always visible", text.Opt{}))
+	pinned.Body.Add(rasm.Init(&text.Text{Text: "Always visible"}))
 
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)

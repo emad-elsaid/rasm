@@ -165,17 +165,19 @@ clicks its center, and checks that the callback ran:
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func TestAddButton(t *testing.T) {
 	added := false
-	button := rasm.Init(&button.Button{Caption: text.Text{Text: "Add"}, OnClick: func() { added = true }})
+	button := &button.Button{
+		Caption: text.Text{Text: "Add"},
+		OnClick: func() { added = true },
+	}
 	a := app.New()
 	window := a.NewWindowWith("To-do", [2]int{420, 320}, app.Opts{}, button)
 	defer a.Close()

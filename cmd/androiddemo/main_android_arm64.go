@@ -48,8 +48,8 @@ func main() {
 
 func run(activity *android.Activity, log func(string, ...any)) {
 	total := 0
-	title := text.New("Rasm   /   Android", text.Opt{Bold: true, Align: rasm.AlignCenter})
-	value := text.New("Taps: 0", text.Opt{Align: rasm.AlignCenter})
+	title := rasm.Init(&text.Text{Text: "Rasm   /   Android", Bold: true, Align: rasm.AlignCenter})
+	value := rasm.Init(&text.Text{Text: "Taps: 0", Align: rasm.AlignCenter})
 	add := button.New("Tap me", button.Opt{OnClick: func() {
 		total++
 		value.SetText(fmt.Sprintf("Taps: %d", total))

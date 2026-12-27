@@ -103,13 +103,14 @@ func Attach(ctx *rasm.Context) *Inspector {
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
-	i.target = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
-	i.status = text.New("", text.Opt{Muted: true, Icon: icons.Time()})
-	i.selection = text.New("", text.Opt{Bold: true})
-	i.tag = text.New("", text.Opt{
-		Align: rasm.AlignCenter,
-		Bold:  true,
-		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
+	i.target = rasm.Init(&text.Text{Muted: true, Align: rasm.AlignRight})
+	i.status = rasm.Init(&text.Text{Muted: true, Icon: icons.Time()})
+	i.selection = rasm.Init(&text.Text{Bold: true})
+	i.tag = rasm.Init(&text.Text{
+		Align:        rasm.AlignCenter,
+		Bold:         true,
+		HasColorText: true,
+		ColorText:    (colors.Color{228.0 / 255, 243.0 / 255, 1, 1}).Bytes(),
 	})
 	i.tabs = rasm.Init(&tabs.Tabs{
 		Tabs: []tabs.Tab{
@@ -343,8 +344,8 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 func (i *Inspector) accessibilityPage() rasm.Widget {
 	a := &i.accessibility
 
-	a.summary = text.New("", text.Opt{Bold: true})
-	a.detail = text.New("Select a row to inspect its accessible state", text.Opt{})
+	a.summary = rasm.Init(&text.Text{Bold: true})
+	a.detail = rasm.Init(&text.Text{Text: "Select a row to inspect its accessible state"})
 	a.rows = rasm.Init(&list.List{Value: -1, Rows: 5, OnChange: i.describeAccessible})
 	a.rows.NoRename = true
 	a.rows.NoUndo = true
@@ -608,7 +609,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		Placeholder: "Find by type, label or description    Ctrl+F",
 		OnChange:    i.filter,
 	})
-	i.count = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
+	i.count = rasm.Init(&text.Text{Muted: true, Align: rasm.AlignRight})
 
 	left := rasm.Init(&column.Column{
 		Items:   []flex.Item{{}, {}, {Grow: 1}},
@@ -616,7 +617,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		Spacing: 7,
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
-				Content: []rasm.Widget{text.New("Widget tree", text.Opt{Bold: true, Icon: icons.Outliner()}), i.count},
+				Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Widget tree", Bold: true, Icon: icons.Outliner()}), i.count},
 			}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}, {}, {}},
@@ -679,13 +680,13 @@ func (i *Inspector) itemFields() {
 
 func (i *Inspector) properties() rasm.Widget {
 	i.trail = rasm.Init(&breadcrumb.Breadcrumb{OnNavigate: i.navigate})
-	i.info = text.New("", text.Opt{Bold: true})
-	i.geometry = text.New("", text.Opt{})
-	i.natural = text.New("", text.Opt{})
-	i.state = text.New("", text.Opt{})
-	i.clip = text.New("", text.Opt{})
-	i.value = text.New("", text.Opt{})
-	i.description = text.New("", text.Opt{Muted: true})
+	i.info = rasm.Init(&text.Text{Bold: true})
+	i.geometry = rasm.Init(&text.Text{})
+	i.natural = rasm.Init(&text.Text{})
+	i.state = rasm.Init(&text.Text{})
+	i.clip = rasm.Init(&text.Text{})
+	i.value = rasm.Init(&text.Text{})
+	i.description = rasm.Init(&text.Text{Muted: true})
 
 	i.enabled = rasm.Init(&checkbox.Checkbox{
 		Label: "Enabled",
@@ -728,8 +729,8 @@ func (i *Inspector) propertyPane() rasm.Widget {
 		Padding: 8,
 		Spacing: 10,
 		Content: []rasm.Widget{
-			text.New("No widget selected", text.Opt{Bold: true}),
-			text.New("Select a tree row or pick a widget in the app.", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
+			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
 			button.New(
 				"Pick widget    Ctrl+Shift+C",
 				button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
@@ -794,7 +795,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
-					text.New("Properties", text.Opt{Bold: true, Icon: icons.Properties()}),
+					rasm.Init(&text.Text{Text: "Properties", Bold: true, Icon: icons.Properties()}),
 					button.New(
 						"Inspect focus",
 						button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
@@ -1339,7 +1340,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 		}
 	}})
 
-	e.info = text.New("", text.Opt{Muted: true})
+	e.info = rasm.Init(&text.Text{Muted: true})
 
 	filter := rasm.Init(&textfield.TextField{
 		Placeholder: "Filter events or targets",
@@ -1425,9 +1426,9 @@ func (i *Inspector) updateEvents() {
 func (i *Inspector) memoryPage() rasm.Widget {
 	m := &i.memory
 
-	m.heap = text.New("", text.Opt{})
-	m.cache = text.New("", text.Opt{})
-	m.decode = text.New("", text.Opt{})
+	m.heap = rasm.Init(&text.Text{})
+	m.cache = rasm.Init(&text.Text{})
+	m.decode = rasm.Init(&text.Text{})
 	m.census = rasm.Init(&list.List{Value: -1, Rows: 5})
 	m.census.NoRename = true
 
@@ -1439,14 +1440,14 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					text.New("Go process    ·    sampled once per second", text.Opt{Bold: true, Icon: icons.Time()}),
+					rasm.Init(&text.Text{Text: "Go process    ·    sampled once per second", Bold: true, Icon: icons.Time()}),
 					m.heap,
 				},
 			}),
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					text.New("Image cache", text.Opt{Bold: true, Icon: icons.ImageData()}),
+					rasm.Init(&text.Text{Text: "Image cache", Bold: true, Icon: icons.ImageData()}),
 					m.cache,
 					m.decode,
 				},
@@ -1454,7 +1455,7 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
-					text.New("Widget counts by type", text.Opt{Bold: true}),
+					rasm.Init(&text.Text{Text: "Widget counts by type", Bold: true}),
 					action("Set baseline", func() {
 						m.baseline = i.counts()
 						i.sampleMemory()
@@ -1540,8 +1541,8 @@ func (i *Inspector) networkPage() rasm.Widget {
 
 	n.changed = true
 	n.inbox = &inbox{pending: make(chan request, 256)}
-	n.info = text.New("", text.Opt{Muted: true})
-	n.detail = text.New("", text.Opt{})
+	n.info = rasm.Init(&text.Text{Muted: true})
+	n.detail = rasm.Init(&text.Text{})
 	n.rows = rasm.Init(&list.List{Value: -1, Rows: 5, OnChange: i.requestDetail})
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
@@ -1825,7 +1826,7 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {
-	i.paintInfo = text.New("", text.Opt{Bold: true})
+	i.paintInfo = rasm.Init(&text.Text{Bold: true})
 	i.regions = rasm.Init(&list.List{Value: -1, Rows: 5})
 	i.regions.NoRename = true
 
@@ -1834,7 +1835,7 @@ func (i *Inspector) renderingPage() rasm.Widget {
 		Padding: 10,
 		Spacing: 10,
 		Content: []rasm.Widget{
-			text.New("Application overlays", text.Opt{Bold: true}),
+			rasm.Init(&text.Text{Text: "Application overlays", Bold: true}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{
@@ -1863,10 +1864,10 @@ func (i *Inspector) renderingPage() rasm.Widget {
 					action("Repaint window", i.repaint),
 				},
 			}),
-			text.New(
-				"Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
-				text.Opt{Muted: true},
-			),
+			rasm.Init(&text.Text{
+				Text:  "Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
+				Muted: true,
+			}),
 			i.paintInfo,
 			i.regions,
 		},
@@ -1906,7 +1907,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
 	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
-	p.summary = text.New("", text.Opt{Bold: true})
+	p.summary = rasm.Init(&text.Text{Bold: true})
 	p.rows = rasm.Init(&table.Table[*frameSample]{
 		Columns: frameColumns(),
 		Rows:    4,
@@ -1945,7 +1946,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 					legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
 					legend("Submit", colors.Color{1, 0.66, 0.25, 1}),
 					legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
-					text.New("60 Hz budget  ·  16.67 ms", text.Opt{Muted: true, Align: rasm.AlignRight}),
+					rasm.Init(&text.Text{Text: "60 Hz budget  ·  16.67 ms", Muted: true, Align: rasm.AlignRight}),
 				},
 			}),
 			i.frameFilters(),

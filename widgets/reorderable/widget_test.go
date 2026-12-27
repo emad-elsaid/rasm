@@ -45,13 +45,13 @@ func TestReorderable_Init(t *testing.T) {
 }
 
 func TestReorderable_Detach(t *testing.T) {
-	w := rasm.Init(&Reorderable{Content: []rasm.Widget{text.New("A", text.Opt{}), text.New("B", text.Opt{})}})
+	w := rasm.Init(&Reorderable{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})}})
 	s := coretest.New(rasm.Init(&scroll.Scroll{Content: w}), 200, 16)
 
 	defer s.Close()
 
 	ref := func() weak.Pointer[rasm.Base] {
-		row := text.New("C", text.Opt{})
+		row := rasm.Init(&text.Text{Text: "C"})
 		w.Add(row)
 		s.Frame()
 		require.Greater(t, w.H, 16)
@@ -69,9 +69,9 @@ func TestReorderable_Detach(t *testing.T) {
 
 func TestReorderable_Move(t *testing.T) {
 	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
-		a := text.New("First", text.Opt{})
+		a := rasm.Init(&text.Text{Text: "First"})
 		row := rasm.Init(&column.Column{Content: []rasm.Widget{a}})
-		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row, text.New("Last", text.Opt{})}})
+		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row, rasm.Init(&text.Text{Text: "Last"})}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -113,10 +113,10 @@ func TestReorderable_Release(t *testing.T) {
 			var moves [][2]int
 
 			first := rasm.Init(&checkbox.Checkbox{Label: "Bevel", Value: 1})
-			last := text.New("Smooth", text.Opt{})
+			last := rasm.Init(&text.Text{Text: "Smooth"})
 			w := rasm.Init(&Reorderable{
 				OnMove:  func(from, to int) { moves = append(moves, [2]int{from, to}) },
-				Content: []rasm.Widget{first, text.New("Mirror", text.Opt{}), last},
+				Content: []rasm.Widget{first, rasm.Init(&text.Text{Text: "Mirror"}), last},
 			})
 			s := coretest.New(w, 320, 180)
 

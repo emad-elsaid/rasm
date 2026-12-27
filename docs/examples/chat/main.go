@@ -78,12 +78,12 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 
 	header := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			text.New("Simulated provider", text.Opt{Bold: true}),
+			rasm.Init(&text.Text{Text: "Simulated provider", Bold: true}),
 			button.New("Commands   Ctrl+Shift+P", button.Opt{OnClick: c.commands}),
 		},
 	})
 	footer := rasm.Init(&row.Row{
-		Content: []rasm.Widget{text.New("Enter to send · Shift+Enter for a new line", text.Opt{Muted: true}), c.action},
+		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Enter to send · Shift+Enter for a new line", Muted: true}), c.action},
 	})
 
 	root := rasm.Init(&column.Column{

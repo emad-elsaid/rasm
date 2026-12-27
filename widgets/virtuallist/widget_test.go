@@ -73,7 +73,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 			return rasm.Init(&disclosure.Disclosure{
 				Title:     "Heading",
 				Collapsed: true,
-				Content:   []rasm.Widget{text.New("Details", text.Opt{})},
+				Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Details"})},
 			})
 		}, Opt{Height: 100})
 		s := coretest.New(v, 200, 100)

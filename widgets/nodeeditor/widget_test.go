@@ -179,7 +179,7 @@ func TestNodeEditor_Node(t *testing.T) {
 			"i|B|int|3",
 		})
 		require.Equal(t, 2, editor.ChildCount())
-		require.False(t, editor.Add(text.New("not a graph node", text.Opt{})))
+		require.False(t, editor.Add(rasm.Init(&text.Text{Text: "not a graph node"})))
 		require.Equal(t, "Value", a.Label)
 
 		require.Equal(t, 1, a.SocketCount(false))

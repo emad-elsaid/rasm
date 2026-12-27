@@ -22,7 +22,7 @@ func main() {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			text.New("My tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{

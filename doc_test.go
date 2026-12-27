@@ -411,14 +411,12 @@ func TestBase_BaseWidget(t *testing.T) {
 			require.Same(t, w, base.Widget)
 			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
-			n := rasm.BaseOf(w)
-			require.Same(t, w, n.Widget)
-			require.Nil(t, n.Child(-1))
-			require.Nil(t, n.Child(n.ChildCount()))
-			for i := range n.ChildCount() {
-				child := n.Child(i)
+			require.Nil(t, base.Child(-1))
+			require.Nil(t, base.Child(base.ChildCount()))
+			for i := range base.ChildCount() {
+				child := base.Child(i)
 				require.NotNil(t, child)
-				require.Same(t, n, rasm.BaseOf(child).Parent)
+				require.Same(t, base, rasm.BaseOf(child).Parent)
 			}
 
 			samples[name] = true
@@ -674,7 +672,11 @@ func widgetType(t *testing.T, pkg *types.Package, widget *types.Interface) *type
 		require.True(t, ok)
 		require.Zero(t, fn.Signature().Params().Len())
 		require.Zero(t, fn.Signature().Results().Len())
-		require.True(t, types.Identical(fn.Signature().Recv().Type(), ptr))
+		receiver, ok := fn.Signature().Recv().Type().(*types.Pointer)
+		require.True(t, ok)
+		owner, ok := receiver.Elem().(*types.Named)
+		require.True(t, ok)
+		require.Same(t, typ, owner.Origin())
 
 		return typ
 	}
@@ -896,7 +898,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	tb.Helper()
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker {
 		return colorpicker.New(rasm.Init(&swatch.Swatch{Label: "Color", Color: color}))
@@ -959,7 +961,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 
 func samplePanels() []rasm.Widget {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	node := func() *graphnode.GraphNode {
 		return rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()})
 	}
@@ -997,10 +999,10 @@ func samplePanels() []rasm.Widget {
 }
 
 func sampleViews() []rasm.Widget {
-	preview := text.New("Preview", text.Opt{Align: rasm.AlignCenter})
+	preview := rasm.Init(&text.Text{Text: "Preview", Align: rasm.AlignCenter})
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
 	region := func() *area.Area { return rasm.Init(&area.Area{EditorName: "Scene", Body: content()}) }
 

@@ -14,7 +14,7 @@ import (
 func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 	t.Helper()
 
-	n := text.New("", text.Opt{})
+	n := rasm.Init(&text.Text{})
 	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
 
 	return n
@@ -83,7 +83,7 @@ func TestFrame_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 
 		f := rasm.Init(&Frame{})
-		c := text.New("", text.Opt{})
+		c := rasm.Init(&text.Text{})
 		f.Add(c)
 		f.SetChildLayout(c, Item{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 
@@ -117,7 +117,7 @@ func TestFrameHeaderH(t *testing.T) {
 
 	f.Padding = 5
 
-	c := text.New("", text.Opt{})
+	c := rasm.Init(&text.Text{})
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 	f.Add(c)
 	f.SetChildLayout(c, Item{Manager: GeomGrid})

@@ -132,7 +132,7 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "hello"})}})
+root := &column.Column{Content: []rasm.Widget{&text.Text{Text: "hello"}}}
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
@@ -151,7 +151,10 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 
 ```go
 clicked := false
-button := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicked = true }})
+button := &button.Button{
+    Caption: text.Text{Text: "Go"},
+    OnClick: func() { clicked = true },
+}
 a := app.New()
 window := a.NewWindowWith("test", [2]int{320, 200}, app.Opts{}, button)
 defer a.Close()
@@ -287,7 +290,7 @@ input, and `Frame` wherever the test needs a full raster:
 
 ```go
 field := rasm.Init(&textfield.TextField{})
-s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field}}), 320, 100)
+s := coretest.New(&column.Column{Content: []rasm.Widget{field}}, 320, 100)
 defer s.Close()
 s.Frame()
 s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
@@ -305,7 +308,7 @@ var trace coretest.Recording
 require.NoError(t, json.Unmarshal(data, &trace))
 
 fresh := rasm.Init(&textfield.TextField{})
-got, err := trace.Replay(rasm.Init(&column.Column{Content: []rasm.Widget{fresh}}))
+got, err := trace.Replay(&column.Column{Content: []rasm.Widget{fresh}})
 require.NoError(t, err)
 defer got.Close()
 require.Equal(t, "hello", fresh.Edit.Text)

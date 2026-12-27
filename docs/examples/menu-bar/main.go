@@ -21,7 +21,7 @@ func main() {
 
 	// #region menu-bar
 	file := rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "New"}, {Text: "Open"}}})
-	status := text.New("Ready", text.Opt{})
+	status := rasm.Init(&text.Text{Text: "Ready"})
 	bar := rasm.Init(&menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file}})
 	// #endregion menu-bar
 	example.Show("Menu bar", 620, 120, bar)
@@ -37,7 +37,7 @@ func alternate() {
 			OnClick: func() { println("Undo selected") },
 		}},
 	})
-	status := text.New("Unsaved changes", text.Opt{})
+	status := rasm.Init(&text.Text{Text: "Unsaved changes"})
 	bar := rasm.Init(&menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file, edit}})
 	// #endregion menu-bar-alternate
 	example.Show("Menu bar alternate", 620, 120, bar)

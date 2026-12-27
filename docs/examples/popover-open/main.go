@@ -23,7 +23,7 @@ func main() {
 		Content: []rasm.Widget{
 			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
 			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
-			text.New("Popover body", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Popover body"}),
 		},
 	})
 	a := app.New()

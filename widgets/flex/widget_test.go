@@ -14,7 +14,7 @@ import (
 )
 
 func child() *text.Text {
-	c := text.New("A", text.Opt{})
+	c := rasm.Init(&text.Text{Text: "A"})
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 
 	return c

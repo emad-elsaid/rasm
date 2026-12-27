@@ -20,10 +20,10 @@ func main() {
 	// #region grid
 	root := rasm.Init(&grid.Grid{
 		Content: []rasm.Widget{
-			text.New("One", text.Opt{}),
-			text.New("Two", text.Opt{}),
-			text.New("Three", text.Opt{}),
-			text.New("Four", text.Opt{}),
+			rasm.Init(&text.Text{Text: "One"}),
+			rasm.Init(&text.Text{Text: "Two"}),
+			rasm.Init(&text.Text{Text: "Three"}),
+			rasm.Init(&text.Text{Text: "Four"}),
 		},
 	})
 	// #endregion grid
@@ -37,12 +37,12 @@ func alternate() {
 		Spacing: 12,
 		Padding: 8,
 		Content: []rasm.Widget{
-			text.New("One", text.Opt{}),
-			text.New("Two", text.Opt{}),
-			text.New("Three", text.Opt{}),
-			text.New("Four", text.Opt{}),
-			text.New("Five", text.Opt{}),
-			text.New("Six", text.Opt{}),
+			rasm.Init(&text.Text{Text: "One"}),
+			rasm.Init(&text.Text{Text: "Two"}),
+			rasm.Init(&text.Text{Text: "Three"}),
+			rasm.Init(&text.Text{Text: "Four"}),
+			rasm.Init(&text.Text{Text: "Five"}),
+			rasm.Init(&text.Text{Text: "Six"}),
 		},
 	})
 	// #endregion grid-alternate

@@ -78,11 +78,16 @@ Attach the controls to a window before changing their values so the context can 
 This example prints `12` and `Draft` without opening the window:
 
 ```go
-amount := rasm.Init(&number.Number{Label: "Amount", Value: 10, OnChange: func(value float64) { fmt.Println(value) }})
-title := rasm.Init(&textfield.TextField{Label: "Title", OnChange: func(value string) { fmt.Println(value) }})
+amount := &number.Number{
+    Label: "Amount", Value: 10,
+    OnChange: func(value float64) { fmt.Println(value) },
+}
+title := &textfield.TextField{
+    Label: "Title", OnChange: func(value string) { fmt.Println(value) },
+}
 a := app.New()
 defer a.Close()
-a.NewWindow("Edit", rasm.Init(&column.Column{Content: []rasm.Widget{amount, title}}))
+a.NewWindow("Edit", &column.Column{Content: []rasm.Widget{amount, title}})
 
 amount.SetValue(12)
 amount.SetValueSilent(10)
@@ -124,7 +129,9 @@ settings := rasm.Init(&panel.Panel{
 	Content:  []rasm.Widget{body},
 })
 
-tabs := rasm.Init(&tabs.Tabs{Tabs: pages, OnChange: func(i int) { fmt.Println("tab", i) }})
+tabs := rasm.Init(&tabs.Tabs{
+    Tabs: pages, OnChange: func(i int) { fmt.Println("tab", i) },
+})
 ```
 
 If the labels don't fit, scroll the strip with the mouse wheel or the chevron

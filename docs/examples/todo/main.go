@@ -93,7 +93,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &list.muted
 	}
 
-	title := text.New(item.title, text.Opt{Color: titleColor, Bold: true})
+	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: (*titleColor).Bytes(), Bold: true})
 	padding, spacing := 8, 6
 
 	return rasm.Init(&box.Box{
@@ -118,7 +118,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 							list.updateStatus()
 						},
 					}),
-					rasm.Init(&column.Column{Content: []rasm.Widget{title, text.New(item.description, text.Opt{Color: &list.muted})}}),
+					rasm.Init(&column.Column{Content: []rasm.Widget{title, rasm.Init(&text.Text{Text: item.description, HasColorText: true, ColorText: (list.muted).Bytes()})}}),
 					button.New("", button.Opt{
 						Icon: icons.TriaUp(), Flat: true,
 						Tooltip: tooltip.Text("Move task up"),
@@ -162,7 +162,7 @@ func (list *taskList) addPanel() *panel.Panel {
 		Title: "Add a task",
 		Content: []rasm.Widget{
 			titleInput,
-			text.New("Description (optional)", text.Opt{Color: &list.muted}),
+			rasm.Init(&text.Text{Text: "Description (optional)", HasColorText: true, ColorText: (list.muted).Bytes()}),
 			descriptionInput,
 			button.New("Add task", button.Opt{
 				OnClick: func() {
@@ -190,7 +190,7 @@ func buildWindow(a *app.App) *app.Window {
 		muted:  colors.Color{0.58, 0.61, 0.66, 1},
 	}
 
-	list.status = text.New("", text.Opt{Color: &list.accent, Bold: true})
+	list.status = rasm.Init(&text.Text{HasColorText: true, ColorText: (list.accent).Bytes(), Bold: true})
 
 	controls := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -208,15 +208,19 @@ func buildWindow(a *app.App) *app.Window {
 				Content: []rasm.Widget{
 					rasm.Init(&column.Column{
 						Content: []rasm.Widget{
-							text.New("Daybook", text.Opt{Bold: true}),
-							text.New("A calmer place for your next steps.", text.Opt{Color: &list.muted}),
+							rasm.Init(&text.Text{Text: "Daybook", Bold: true}),
+							rasm.Init(&text.Text{
+								Text:         "A calmer place for your next steps.",
+								HasColorText: true,
+								ColorText:    (list.muted).Bytes(),
+							}),
 						},
 					}),
 					list.status,
 				},
 			}),
 			controls,
-			text.New("My tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "My tasks"}),
 			rasm.Init(&scroll.Scroll{Content: list.tasks, Height: 200}),
 		},
 	})

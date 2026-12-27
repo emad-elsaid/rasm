@@ -25,7 +25,7 @@ func main() {
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{},
-		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{text.New("Menu is open", text.Opt{})}}),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Menu is open"})}}),
 	)
 	menu.Show(
 		window.Ctx,
@@ -49,7 +49,7 @@ func main() {
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := text.New("Open commands", text.Opt{})
+	owner := rasm.Init(&text.Text{Text: "Open commands"})
 	a := app.New()
 	window := a.NewWindowWith(
 		"Anchored menu",

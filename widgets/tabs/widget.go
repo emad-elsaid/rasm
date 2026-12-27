@@ -56,7 +56,8 @@ func (w *Tabs) Init() {
 		}
 	}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = &text.Text{}
+	w.caption.InitCaption(&w.Base)
 	w.Configure()
 }
 

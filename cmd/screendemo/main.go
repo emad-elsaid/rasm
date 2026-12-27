@@ -88,12 +88,12 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = text.New("Status: ready", text.Opt{})
+	s.footer = rasm.Init(&text.Text{Text: "Status: ready"})
 	if !s.left.AddRegion(s.footer, area.RegionOpts{Region: area.RegionFooter, Side: "bottom", Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
 
-	s.mainL = text.New("3D Viewport", text.Opt{})
+	s.mainL = rasm.Init(&text.Text{Text: "3D Viewport"})
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -111,17 +111,17 @@ func (s *scene) addSidebar() {
 	}
 
 	item := newPanel("Transform", "Item")
-	item.Body.Add(text.New("Location", text.Opt{}))
-	item.Body.Add(text.New("Rotation", text.Opt{}))
-	item.Body.Add(text.New("Scale", text.Opt{}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Location"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Rotation"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Scale"}))
 
 	tool := newPanel("Snap", "Tool")
-	tool.Body.Add(text.New("Increment", text.Opt{}))
-	tool.Body.Add(text.New("Absolute Grid", text.Opt{}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Increment"}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Absolute Grid"}))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = text.New("Properties", text.Opt{})
+	s.mainR = rasm.Init(&text.Text{Text: "Properties"})
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}

@@ -30,7 +30,7 @@ func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
 	popup.Init()
 
 	p := popup.BaseWidget()
-	p.Add(text.New("some popup text", text.Opt{}))
+	p.Add(rasm.Init(&text.Text{Text: "some popup text"}))
 	owner.Add(p)
 
 	w, h := rasm.Natural(p, rasm.NewRenderer())

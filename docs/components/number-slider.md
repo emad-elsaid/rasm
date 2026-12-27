@@ -10,7 +10,7 @@ The default range runs from 0 to 1.
 | `Label` | `string` | Field label. |
 | `Value` | `float64` | Initial value. |
 | `Vmin`, `Vmax` | `float64` | Numeric bounds. Set `HasMin` or `HasMax` for a bound of zero. |
-| `Step` | `float64` | Keyboard increment. Use `number.NoStep` to disable stepping. |
+| `Step` | `float64` | Keyboard increment. Use `number.NoStep` to turn off stepping. |
 | `Precision` | `int` | Decimal places. Use `number.NoDecimals` to show none. |
 | `Integer` | `bool` | Use integer formatting and behavior. |
 | `Defval` | `float64` | Set `DefaultSet` to use this reset value. Otherwise, reset restores the initial value. |

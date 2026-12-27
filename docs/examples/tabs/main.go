@@ -23,11 +23,11 @@ func main() {
 		Tabs: []tabs.Tab{
 			{
 				Title: "General",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("General settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}}),
 			},
 			{
 				Title: "Advanced",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Advanced settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}}),
 			},
 		},
 	})
@@ -41,11 +41,11 @@ func alternate() {
 		Tabs: []tabs.Tab{
 			{
 				Title: "General",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("General settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}}),
 			},
 			{
 				Title: "Advanced",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Advanced settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}}),
 			},
 		},
 		Current: 1,

@@ -73,7 +73,7 @@ func (w *PropertyInspector) Init() {
 		r := &w.rows[i]
 
 		r.field, r.source = f, -1
-		r.name = text.New(f.Name, text.Opt{Icon: icons.Unlinked()})
+		r.name = rasm.Init(&text.Text{Text: f.Name, Icon: icons.Unlinked()})
 
 		var initial float64
 

@@ -115,7 +115,7 @@ func buildUI() demoscene.Scene {
 	firstPanel := rasm.Init(&panel.Panel{
 		Title: "First Panel",
 		Content: []rasm.Widget{
-			text.New("A label in the first panel", text.Opt{}),
+			rasm.Init(&text.Text{Text: "A label in the first panel"}),
 			tabView,
 			scroller,
 			leafRow,
@@ -128,7 +128,7 @@ func buildUI() demoscene.Scene {
 	collapsed := rasm.Init(&panel.Panel{
 		Title:     "Collapsed",
 		Collapsed: true,
-		Content:   []rasm.Widget{text.New("hidden body", text.Opt{})},
+		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "hidden body"})},
 	})
 
 	sb := rasm.Init(&scrollbar.Scrollbar{Value: 0.25, Factor: 0.5})
@@ -157,8 +157,8 @@ func buildUI() demoscene.Scene {
 }
 
 func buildTabs() *tabs.Tabs {
-	pageA := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("page A content", text.Opt{})}})
-	pageB := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("page B content", text.Opt{})}})
+	pageA := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "page A content"})}})
+	pageB := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "page B content"})}})
 
 	return rasm.Init(&tabs.Tabs{
 		Tabs: []tabs.Tab{
@@ -171,7 +171,7 @@ func buildTabs() *tabs.Tabs {
 func buildScroll() *scroll.Scroll {
 	rows := rasm.Init(&column.Column{})
 	for i := range 6 {
-		rows.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
+		rows.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %d", i+1)}))
 	}
 
 	return rasm.Init(&scroll.Scroll{Content: rows, HeightUnits: 3.0})

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -12,7 +13,7 @@ import (
 
 func main() {
 	// #region tour-button
-	label := text.New("Hello, Rasm", text.Opt{Bold: true})
+	label := rasm.Init(&text.Text{Text: "Hello, Rasm", Bold: true})
 	save := button.New("Save", button.Opt{
 		Icon:    icons.FileTick(),
 		OnClick: func() {},

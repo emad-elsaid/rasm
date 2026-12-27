@@ -28,7 +28,7 @@ func main() {
 		{Name: "Width", Values: []float64{4, 8}},
 		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
 	}
-	areas := text.New("", text.Opt{})
+	areas := rasm.Init(&text.Text{})
 	update := func(int) {
 		w, h := fields[0].Values, fields[1].Values
 		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
@@ -46,7 +46,7 @@ func animate() {
 	fields := []propertyinspector.Field{{Name: "Scale", Values: []float64{1}}}
 	keys := map[int]float64{10: 1, 50: 2}
 	frame := 10
-	status := text.New("", text.Opt{})
+	status := rasm.Init(&text.Text{})
 
 	var inspector *propertyinspector.PropertyInspector
 

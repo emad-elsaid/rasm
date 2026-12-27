@@ -25,14 +25,13 @@ func main() {
 				Title:    "Transform",
 				Category: "Item",
 				Content: []rasm.Widget{
-					text.New("Location: 0, 0, 0",
-						text.Opt{}),
+					rasm.Init(&text.Text{Text: "Location: 0, 0, 0"}),
 				},
 			}),
 			rasm.Init(&panel.Panel{
 				Title:    "Display",
 				Category: "View",
-				Content:  []rasm.Widget{text.New("Show overlays", text.Opt{})},
+				Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "Show overlays"})},
 			}),
 		},
 	})
@@ -49,14 +48,13 @@ func alternate() {
 				Title:    "Transform",
 				Category: "Item",
 				Content: []rasm.Widget{
-					text.New("Location: 0, 0, 0",
-						text.Opt{}),
+					rasm.Init(&text.Text{Text: "Location: 0, 0, 0"}),
 				},
 			}),
 			rasm.Init(&panel.Panel{
 				Title:    "Display",
 				Category: "View",
-				Content:  []rasm.Widget{text.New("Show overlays", text.Opt{})},
+				Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "Show overlays"})},
 			}),
 		},
 	})

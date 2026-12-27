@@ -46,7 +46,7 @@ func (w *VectorField) Init() {
 	w.layout.Bind(w, nil)
 
 	if w.Title != "" {
-		w.Add(text.New(w.Title, text.Opt{}))
+		w.Add(rasm.Init(&text.Text{Text: w.Title}))
 	}
 
 	block := rasm.Init(&column.Column{Align: true})

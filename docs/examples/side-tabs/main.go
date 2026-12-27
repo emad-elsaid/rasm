@@ -25,18 +25,18 @@ func main() {
 			{
 				Icon:  icons.ObjectDatamode(),
 				Title: "Object",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Object properties", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}}),
 			},
 			{
 				Icon:  icons.Modifier(),
 				Title: "Modifiers",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Modifier stack", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Modifier stack"})}}),
 			},
 			{
 				Icon:  icons.Material(),
 				Title: "Material",
 				Group: true,
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Material settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}}),
 			},
 		},
 	})
@@ -51,18 +51,18 @@ func alternate() {
 			{
 				Icon:  icons.ObjectDatamode(),
 				Title: "Object",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Object properties", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Object properties"})}}),
 			},
 			{
 				Icon:  icons.Modifier(),
 				Title: "Modifiers",
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Modifier stack", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Modifier stack"})}}),
 			},
 			{
 				Icon:  icons.Material(),
 				Title: "Material",
 				Group: true,
-				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Material settings", text.Opt{})}}),
+				Page:  rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Material settings"})}}),
 			},
 		},
 		Current: 2,

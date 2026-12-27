@@ -11,8 +11,8 @@ import (
 )
 
 func TestPopoverPanel_Destroy(t *testing.T) {
-	owner := text.New("Open", text.Opt{})
-	body := text.New("Value", text.Opt{})
+	owner := rasm.Init(&text.Text{Text: "Open"})
+	body := rasm.Init(&text.Text{Text: "Value"})
 	owner.Add(body)
 
 	popup := rasm.Init(&PopoverPanel{Owner: rasm.BaseOf(owner), Body: rasm.BaseOf(body)})

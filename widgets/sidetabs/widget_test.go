@@ -67,7 +67,7 @@ func TestSidetabs_Init(t *testing.T) {
 		var missing *text.Text
 
 		for _, side := range []bool{false, true} {
-			page := text.New("second", text.Opt{})
+			page := rasm.Init(&text.Text{Text: "second"})
 
 			var tabsWidget interface {
 				rasm.Widget

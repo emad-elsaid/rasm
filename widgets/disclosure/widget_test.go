@@ -16,7 +16,7 @@ func TestDisclosure_Init(t *testing.T) {
 	t.Run("heading controls body and reports only user changes", func(t *testing.T) {
 		var changes []bool
 
-		body := text.New("details", text.Opt{})
+		body := rasm.Init(&text.Text{Text: "details"})
 		w := rasm.Init(&Disclosure{
 			Title:     "More",
 			Collapsed: true,
@@ -50,7 +50,7 @@ func TestDisclosure_Init(t *testing.T) {
 }
 
 func TestDisclosure_Key(t *testing.T) {
-	body := text.New("details", text.Opt{})
+	body := rasm.Init(&text.Text{Text: "details"})
 	w := rasm.Init(&Disclosure{Title: "More", Content: []rasm.Widget{body}})
 	s := coretest.New(w, 200, 90)
 

@@ -108,7 +108,7 @@ func buildTextAreas() (context *rasm.Context, editor, selection *textarea.Textar
 
 	ctx := rasm.NewContext(root)
 
-	root.Add(text.New("Multi-line textarea (Blender text box look)", text.Opt{}))
+	root.Add(rasm.Init(&text.Text{Text: "Multi-line textarea (Blender text box look)"}))
 
 	code := `package main
 
@@ -125,7 +125,7 @@ func main() {
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
 
-	root.Add(text.New("Focused area: four leading spaces selected", text.Opt{}))
+	root.Add(rasm.Init(&text.Text{Text: "Focused area: four leading spaces selected"}))
 
 	second := "first line\n    selected text\nlast line"
 	ta2 := rasm.Init(&textarea.Textarea{Text: second, Rows: 4})

@@ -89,7 +89,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, body.Ctx())
 	})
 	t.Run("Visible content relayout", func(t *testing.T) {
-		body := text.New("Hi", text.Opt{})
+		body := rasm.Init(&text.Text{Text: "Hi"})
 		b := button.New("Save", button.Opt{Tooltip: body})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
@@ -119,7 +119,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 	})
 
 	t.Run("Content mounted after assignment stays in its tree", func(t *testing.T) {
-		content := text.New("Other", text.Opt{})
+		content := rasm.Init(&text.Text{Text: "Other"})
 		owner := button.New("Save", button.Opt{Tooltip: content})
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{owner, content}})
 		s := coretest.New(root, 400, 300)
@@ -157,7 +157,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Less(t, tooltip.Rect(s.Ctx).Dy(), narrow.Dy())
 	})
 	t.Run("Large content stays inside the viewport", func(t *testing.T) {
-		body := text.New("Preview", text.Opt{})
+		body := rasm.Init(&text.Text{Text: "Preview"})
 		body.SetGeometry(rasm.Geom{Reqw: 500, Reqh: 500})
 
 		s := coretest.New(button.New("Help", button.Opt{Tooltip: body}), 200, 100)
@@ -188,7 +188,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		}
 	})
 	t.Run("A mounted widget stays in its tree", func(t *testing.T) {
-		content := text.New("Other", text.Opt{})
+		content := rasm.Init(&text.Text{Text: "Other"})
 		owner := button.New("Save", button.Opt{})
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{owner, content}})
 		s := coretest.New(root, 400, 300)
@@ -361,8 +361,8 @@ func TestSupport_SetTooltip(t *testing.T) {
 
 	content := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Save the current document", text.Opt{Bold: true}),
-			text.New("Ctrl+S", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "Save the current document", Bold: true}),
+			rasm.Init(&text.Text{Text: "Ctrl+S", Muted: true}),
 		},
 	})
 	b.SetTooltip(content)

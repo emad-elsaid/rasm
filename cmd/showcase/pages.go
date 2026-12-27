@@ -20,7 +20,7 @@ import (
 )
 
 func page(intro string, content ...rasm.Widget) rasm.Widget {
-	col := rasm.Init(&column.Column{Spacing: 10, Content: []rasm.Widget{text.New(intro, text.Opt{Muted: true})}})
+	col := rasm.Init(&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{Text: intro, Muted: true})}})
 	for _, c := range content {
 		col.Add(c)
 	}
@@ -31,7 +31,7 @@ func page(intro string, content ...rasm.Widget) rasm.Widget {
 func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 	body := make([]rasm.Widget, 0, len(content)+1)
 	if blurb != "" {
-		body = append(body, text.New(blurb, text.Opt{Muted: true}))
+		body = append(body, rasm.Init(&text.Text{Text: blurb, Muted: true}))
 	}
 
 	body = append(body, content...)
@@ -65,10 +65,7 @@ func featureChips() rasm.Widget {
 
 	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
-		cells = append(cells, text.New(t, text.Opt{
-			Icon:  icons.Checkmark(),
-			Muted: true,
-		}))
+		cells = append(cells, rasm.Init(&text.Text{Text: t, Icon: icons.Checkmark(), Muted: true}))
 	}
 
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",

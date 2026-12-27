@@ -301,7 +301,7 @@ func TestTree(t *testing.T) {
 		pass.Mask = '*'
 		root.Add(pass)
 
-		title := text.New("Static", text.Opt{}).BaseWidget()
+		title := rasm.Init(&text.Text{Text: "Static"}).BaseWidget()
 		root.Add(title)
 
 		disabled := button.New("Off", button.Opt{}).BaseWidget()
@@ -357,7 +357,7 @@ func TestTree(t *testing.T) {
 
 	t.Run("A11yTreeDeterministic", func(t *testing.T) {
 		ctx, root := a11yRig()
-		root.Add(text.New("Repeat", text.Opt{}))
+		root.Add(rasm.Init(&text.Text{Text: "Repeat"}))
 
 		first, focus1 := a11y.Tree(ctx, "T")
 
@@ -373,12 +373,12 @@ func TestTree(t *testing.T) {
 	t.Run("A11yBoundsAndVisibility", func(t *testing.T) {
 		ctx, root := a11yRig()
 		// a node outside the window keeps its laid-out bounds: the tree does not clip them
-		out := text.New("Out", text.Opt{}).BaseWidget()
+		out := rasm.Init(&text.Text{Text: "Out"}).BaseWidget()
 
 		out.X, out.Y, out.W, out.H = -20, 310, 50, 30
 		root.Add(out)
 
-		hidden := text.New("Hidden", text.Opt{})
+		hidden := rasm.Init(&text.Text{Text: "Hidden"})
 		hidden.SetVisible(false)
 		root.Add(hidden)
 
@@ -555,7 +555,7 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig()
 		holder := rasm.Init(&box.Box{}).BaseWidget()
 		root.Add(holder)
-		holder.Add(text.New("Own", text.Opt{}))
+		holder.Add(rasm.Init(&text.Text{Text: "Own"}))
 
 		widget := button.New("Real", button.Opt{}).BaseWidget()
 		root.Add(widget)
@@ -835,7 +835,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("A11yPublishesOnRender", func(t *testing.T) {
 		root := rasm.Init(&column.Column{}).BaseWidget()
-		root.Add(text.New("live", text.Opt{}))
+		root.Add(rasm.Init(&text.Text{Text: "live"}))
 
 		ctx := rasm.NewContext(root)
 		a11y.Install(ctx)
@@ -873,7 +873,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("A11yPublishesFocus", func(t *testing.T) {
 		root := rasm.Init(&column.Column{}).BaseWidget()
-		root.Add(text.New("hello", text.Opt{}))
+		root.Add(rasm.Init(&text.Text{Text: "hello"}))
 
 		ctx := rasm.NewContext(root)
 

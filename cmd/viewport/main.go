@@ -83,7 +83,7 @@ func newDemo() (*app.Window, *demo) {
 		v.yaw, v.pitch, v.zoom = 0, 0, 1
 		v.view.Redraw()
 	}})
-	hint := text.New("Suzanne   /   Drag to orbit", text.Opt{})
+	hint := rasm.Init(&text.Text{Text: "Suzanne   /   Drag to orbit"})
 
 	bar := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(5)}, Content: []rasm.Widget{hint, v.play, reset}})
 

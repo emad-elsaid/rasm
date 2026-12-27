@@ -115,9 +115,9 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	section := rasm.Init(&panel.Panel{Title: "Menus and tooltips"})
 
 	body := section.Body
-	body.Add(text.New("The File menu is opened programmatically; Auto Save is the current item,", text.Opt{}))
-	body.Add(text.New("Up highlights Open... while the pointer stays over File.", text.Opt{}))
-	body.Add(text.New("A pie menu replaces the view for the second capture.", text.Opt{}))
+	body.Add(rasm.Init(&text.Text{Text: "The File menu is opened programmatically; Auto Save is the current item,"}))
+	body.Add(rasm.Init(&text.Text{Text: "Up highlights Open... while the pointer stays over File."}))
+	body.Add(rasm.Init(&text.Text{Text: "A pie menu replaces the view for the second capture."}))
 	root.Add(section)
 
 	return file

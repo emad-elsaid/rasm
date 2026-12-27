@@ -151,7 +151,8 @@ func (w *Frame) SetText(s string) {
 	if w.caption != nil {
 		w.caption.SetText(s)
 	} else if s != "" {
-		w.caption = text.New(s, text.Opt{CaptionOf: &w.Base})
+		w.caption = &text.Text{Text: s}
+		w.caption.InitCaption(&w.Base)
 		w.Invalidate()
 	}
 }

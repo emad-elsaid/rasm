@@ -26,19 +26,19 @@ func main() {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			text.New("My tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					rasm.Init(&textfield.TextField{Label: "Task", Placeholder: "Write a task"}),
 					button.New("Add", button.Opt{
 						OnClick: func() {
-							tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{text.New("New task", text.Opt{})}}))
+							tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "New task"})}}))
 						},
 					}),
 				},
 			}),
-			text.New("Your tasks", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Your tasks"}),
 			rasm.Init(&scroll.Scroll{Content: tasks, Height: 100}),
 		},
 	})

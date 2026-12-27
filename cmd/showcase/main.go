@@ -285,12 +285,8 @@ func (d *demo) inspectorButton(label string) *button.Button {
 }
 
 func (d *demo) buildHeader() rasm.Widget {
-	title := text.New("Rasm · Kitchen Sink", text.Opt{
-		Bold: true,
-	})
-	version := text.New("rasm "+rasm.Version, text.Opt{
-		Muted: true,
-	})
+	title := rasm.Init(&text.Text{Text: "Rasm · Kitchen Sink", Bold: true})
+	version := rasm.Init(&text.Text{Text: "rasm " + rasm.Version, Muted: true})
 	initial := "Dark"
 
 	if d.app.Ctx.ThemeIsLight() {
@@ -352,11 +348,12 @@ func (d *demo) buildHeader() rasm.Widget {
 }
 
 func (d *demo) buildFooter() rasm.Widget {
-	d.status = text.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		text.Opt{Muted: true})
+	d.status = rasm.Init(&text.Text{
+		Text:  "Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		Muted: true,
+	})
 
-	keys := text.New("drag splits · wheel scrolls · drag curves and ramp stops",
-		text.Opt{Muted: true})
+	keys := rasm.Init(&text.Text{Text: "drag splits · wheel scrolls · drag curves and ramp stops", Muted: true})
 
 	d.render = rasm.Init(&badge.Badge{BG: colors.Color{}, HasBG: true})
 
@@ -709,7 +706,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 		{Name: "Width", Values: []float64{4, 8}},
 		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
 	}
-	areas := text.New("", text.Opt{})
+	areas := rasm.Init(&text.Text{})
 	update := func(int) {
 		w, h := fields[0].Values, fields[1].Values
 		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
@@ -827,23 +824,23 @@ func (d *demo) buildPages() ([]string, *tabs.Tabs) {
 }
 
 func (d *demo) overviewHeader() rasm.Widget {
-	d.themeName = text.New("theme "+d.app.Ctx.ThemeName(), text.Opt{Muted: true})
+	d.themeName = rasm.Init(&text.Text{Text: "theme " + d.app.Ctx.ThemeName(), Muted: true})
 
 	return rasm.Init(&box.Box{
 		Spacing: 6,
 		Padding: 12,
 		Content: []rasm.Widget{
-			text.New("A working tour of Rasm", text.Opt{Bold: true}),
-			text.New(
-				"Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors "+
+			rasm.Init(&text.Text{Text: "A working tour of Rasm", Bold: true}),
+			rasm.Init(&text.Text{
+				Text: "Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors " +
 					"you would use in an addon or tool: no demo-only widgets.",
-				text.Opt{Muted: true},
-			),
+				Muted: true,
+			}),
 			rasm.Init(&row.Row{
 				Items:   []flex.Item{{}, {}},
 				Spacing: 8,
 				Align:   true,
-				Content: []rasm.Widget{text.New("rasm "+rasm.Version, text.Opt{Bold: true}), d.themeName},
+				Content: []rasm.Widget{rasm.Init(&text.Text{Text: "rasm " + rasm.Version, Bold: true}), d.themeName},
 			}),
 		},
 	})
@@ -928,8 +925,8 @@ func (d *demo) buttonsPage() rasm.Widget {
 			button.New("Hover me", button.Opt{Tooltip: tooltip.Text("A tooltip from button.Opt.Tooltip")}),
 			button.New("And me", button.Opt{Icon: icons.Info(), Tooltip: rasm.Init(&column.Column{
 				Content: []rasm.Widget{
-					text.New("Save document", text.Opt{Bold: true, Icon: icons.Info()}),
-					text.New("Ctrl+S", text.Opt{Muted: true}),
+					rasm.Init(&text.Text{Text: "Save document", Bold: true, Icon: icons.Info()}),
+					rasm.Init(&text.Text{Text: "Ctrl+S", Muted: true}),
 				},
 			})}),
 			rasm.Init(&checkbox.Checkbox{Label: "Toggle me", Tooltip: tooltip.Text("Booleans take tooltips too")}),
@@ -965,7 +962,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 }
 
 func (d *demo) clickCounter() rasm.Widget {
-	counter := text.New("0 clicks", text.Opt{Bold: true})
+	counter := rasm.Init(&text.Text{Text: "0 clicks", Bold: true})
 	add := func(n int) func() {
 		return func() { d.flashf("counter +%d", n) }
 	}
@@ -1074,7 +1071,7 @@ func (d *demo) inputsPage() rasm.Widget {
 }
 
 func (d *demo) textInputs() rasm.Widget {
-	echo := text.New("the live field echoes here", text.Opt{Muted: true})
+	echo := rasm.Init(&text.Text{Text: "the live field echoes here", Muted: true})
 	textSection := section("Text", "Touch and hold a word to select it. Drag the handles or tap an editing action.",
 		rasm.Init(&row.Row{
 			Items:   []flex.Item{flex.Portion(1), flex.Portion(2)},
@@ -1126,11 +1123,8 @@ func (d *demo) typedEvents() rasm.Widget {
 		Padding: 10,
 		Events:  true,
 		Content: []rasm.Widget{
-			text.New("Raw event inspector", text.Opt{Bold: true}),
-			text.New(
-				"Click, drag, wheel or press a key while this box has focus.",
-				text.Opt{Muted: true},
-			),
+			rasm.Init(&text.Text{Text: "Raw event inspector", Bold: true}),
+			rasm.Init(&text.Text{Text: "Click, drag, wheel or press a key while this box has focus.", Muted: true}),
 		},
 	})
 	rasm.On(events, rasm.Handlers{
@@ -1226,7 +1220,7 @@ func (d *demo) choicesPage() rasm.Widget {
 		rasm.Init(&row.Row{
 			Items:   []flex.Item{{}},
 			Spacing: 8,
-			Content: []rasm.Widget{text.New("preview →", text.Opt{Muted: true}), preview},
+			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "preview →", Muted: true}), preview},
 		}),
 	)
 
@@ -1259,7 +1253,7 @@ func (d *demo) feedbackPage() rasm.Widget {
 			Items:   []flex.Item{{}},
 			Spacing: 8,
 			Content: []rasm.Widget{
-				text.New("low", text.Opt{Muted: true}),
+				rasm.Init(&text.Text{Text: "low", Muted: true}),
 				rasm.Init(&meter.Meter{
 					Value:      0.22,
 					LowLimit:   0.33,
@@ -1275,7 +1269,7 @@ func (d *demo) feedbackPage() rasm.Widget {
 			Items:   []flex.Item{{}},
 			Spacing: 8,
 			Content: []rasm.Widget{
-				text.New("high", text.Opt{Muted: true}),
+				rasm.Init(&text.Text{Text: "high", Muted: true}),
 				rasm.Init(&meter.Meter{
 					Value:      0.88,
 					LowLimit:   0.33,
@@ -1298,15 +1292,15 @@ func (d *demo) feedbackPage() rasm.Widget {
 		rasm.Init(&row.Row{
 			Items:   []flex.Item{{}, {}, {}},
 			Spacing: 8,
-			Content: []rasm.Widget{text.New("vertical", text.Opt{Muted: true}), vs, tall},
+			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "vertical", Muted: true}), vs, tall},
 		}),
 		rasm.Init(&row.Row{
 			Items:   []flex.Item{{}},
 			Spacing: 8,
-			Content: []rasm.Widget{text.New("horizontal", text.Opt{Muted: true}), hs},
+			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "horizontal", Muted: true}), hs},
 		}),
 		rasm.Init(&separator.Separator{Line: true}),
-		text.New("a line separator above", text.Opt{Muted: true}),
+		rasm.Init(&text.Text{Text: "a line separator above", Muted: true}),
 	)
 
 	return page("Bars, gauges and the small feedback primitives.", progressWidget, meters, bars)
@@ -1681,9 +1675,9 @@ func (d *demo) motionControls() rasm.Widget {
 
 func (d *demo) layoutPage() rasm.Widget {
 	layout := layoutGrid()
-	left := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{text.New("left · weight 1", text.Opt{})}})
-	mid := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{text.New("middle · weight 2", text.Opt{})}})
-	right := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{text.New("right · weight 3", text.Opt{})}})
+	left := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "left · weight 1"})}})
+	mid := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "middle · weight 2"})}})
+	right := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "right · weight 3"})}})
 
 	weights := section(
 		"Weights",
@@ -1695,8 +1689,8 @@ func (d *demo) layoutPage() rasm.Widget {
 		}),
 	)
 
-	splitLeft := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{text.New("left pane", text.Opt{Muted: true})}})
-	splitRight := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{text.New("right pane", text.Opt{Muted: true})}})
+	splitLeft := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "left pane", Muted: true})}})
+	splitRight := rasm.Init(&box.Box{Padding: 8, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "right pane", Muted: true})}})
 	splitWidget := split.New(splitLeft, splitRight, split.Opt{Factor: new(0.3), Resizable: true})
 	splitWidget.SetHeight(4)
 
@@ -1706,8 +1700,7 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	rows := rasm.Init(&column.Column{Spacing: 2})
 	for i := range 24 {
-		rows.Add(text.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
-			text.Opt{Muted: true}))
+		rows.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1), Muted: true}))
 	}
 
 	scrollWidget := rasm.Init(&scroll.Scroll{Content: rows, Height: 120})
@@ -1719,17 +1712,17 @@ func (d *demo) layoutPage() rasm.Widget {
 
 	open := rasm.Init(&panel.Panel{
 		Title:   "Open panel",
-		Content: []rasm.Widget{text.New("This body can be folded from the header arrow.", text.Opt{Muted: true})},
+		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "This body can be folded from the header arrow.", Muted: true})},
 	})
 	closed := rasm.Init(&panel.Panel{
 		Title:     "Collapsed panel",
 		Collapsed: true,
-		Content:   []rasm.Widget{text.New("You should not see this until you expand it.", text.Opt{})},
+		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "You should not see this until you expand it."})},
 	})
 	pinned := rasm.Init(&panel.Panel{
 		Title:   "Pinned panel",
 		Pinned:  true,
-		Content: []rasm.Widget{text.New("Pinned panels stay visible in a sidebar.", text.Opt{Muted: true})},
+		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Pinned panels stay visible in a sidebar.", Muted: true})},
 	})
 	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
 		open, closed, pinned,
@@ -1742,19 +1735,19 @@ func (d *demo) layoutPage() rasm.Widget {
 func (d *demo) nestedTabs() rasm.Widget {
 	pageA := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Geometry page", text.Opt{Bold: true}),
+			rasm.Init(&text.Text{Text: "Geometry page", Bold: true}),
 			button.New("A button in a nested tab", button.Opt{}),
 		},
 	})
 	pageB := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Material page", text.Opt{Bold: true}),
+			rasm.Init(&text.Text{Text: "Material page", Bold: true}),
 			rasm.Init(&swatch.Swatch{Label: "Base color", Color: colors.Color3(0.9, 0.4, 0.2)}),
 		},
 	})
 	pageC := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Physics page", text.Opt{Bold: true}),
+			rasm.Init(&text.Text{Text: "Physics page", Bold: true}),
 			rasm.Init(&checkbox.Checkbox{Label: "Enabled", Value: 1}),
 		},
 	})
@@ -1784,7 +1777,7 @@ func (d *demo) menusPage() rasm.Widget {
 			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
 			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
 			rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Object", "Edit", "Sculpt"}, Initial: "Object"}),
-			text.New("A popover body is a normal component tree.", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "A popover body is a normal component tree.", Muted: true}),
 		},
 	})
 	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
@@ -1873,7 +1866,7 @@ func (d *demo) menuBar() rasm.Widget {
 
 	bar := rasm.Init(&menubar.Menubar{
 		Right: []rasm.Widget{
-			text.New("right side of the bar", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "right side of the bar", Muted: true}),
 		},
 		Content: []rasm.Widget{fileMenu, editMenu},
 	})
@@ -1892,8 +1885,8 @@ func (d *demo) contextMenu() rasm.Widget {
 		Padding: 10,
 		Events:  true,
 		Content: []rasm.Widget{
-			text.New("Right-click me", text.Opt{Bold: true}),
-			text.New("A context menu from a raw press event.", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "Right-click me", Bold: true}),
+			rasm.Init(&text.Text{Text: "A context menu from a raw press event.", Muted: true}),
 		},
 	})
 	rasm.On(ctxBox, rasm.Handlers{Press: func(_ rasm.Widget, mods, button, x, y int) {
@@ -1938,10 +1931,7 @@ func (d *demo) screenPage() rasm.Widget {
 					d.flashf("restored Properties")
 				}
 			}}),
-			text.New(
-				"layout: "+screenView.Layout(),
-				text.Opt{Muted: true},
-			),
+			rasm.Init(&text.Text{Text: "layout: " + screenView.Layout(), Muted: true}),
 		),
 	)
 
@@ -1956,8 +1946,8 @@ func (d *demo) splitScreen() *screen.Screen {
 	viewport := rasm.Init(&column.Column{
 		Spacing: 6,
 		Content: []rasm.Widget{
-			text.New("3D viewport content", text.Opt{Bold: true}),
-			text.New("(custom area body)", text.Opt{Muted: true}),
+			rasm.Init(&text.Text{Text: "3D viewport content", Bold: true}),
+			rasm.Init(&text.Text{Text: "(custom area body)", Muted: true}),
 			rasm.Init(&progress.Progress{Factor: 0.4, Text: "a widget in an area"}),
 		},
 	})
@@ -1985,7 +1975,7 @@ func (d *demo) splitScreen() *screen.Screen {
 		EditorName: "3D Viewport",
 		Body:       viewport,
 		Header: []rasm.Widget{
-			text.New("View", text.Opt{}),
+			rasm.Init(&text.Text{Text: "View"}),
 			button.New(
 				"Options",
 				button.Opt{Flat: true, OnClick: func() { d.flashf("area header → Options") }},
@@ -1996,7 +1986,7 @@ func (d *demo) splitScreen() *screen.Screen {
 		EditorName: "Properties",
 		Body:       sidebarWidget,
 		Header: []rasm.Widget{
-			text.New("Properties", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Properties"}),
 		},
 	})
 	workspace := rasm.Init(&screen.Screen{
@@ -2029,7 +2019,7 @@ func (d *demo) mediaPage() rasm.Widget {
 		img := rasm.Init(&image.Image{Source: d.assets.gradient, FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 
-		cells = append(cells, rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{text.New(fit, text.Opt{Muted: true}), img}}))
+		cells = append(cells, rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: fit, Muted: true}), img}}))
 	}
 
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
@@ -2097,10 +2087,7 @@ func (d *demo) customPage() rasm.Widget {
 
 	chips := make([]rasm.Widget, 0, len(marks))
 	for _, name := range marks {
-		chips = append(chips, text.New(name.Name(), text.Opt{
-			Icon:  name,
-			Muted: true,
-		}))
+		chips = append(chips, rasm.Init(&text.Text{Text: name.Name(), Icon: name, Muted: true}))
 	}
 
 	iconPanel := section("Icons", "Built-in icons in labels and buttons.",

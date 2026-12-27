@@ -38,7 +38,7 @@ func activityPage() rasm.Widget {
 		},
 	})
 	history := virtuallist.New(10000, func(i int) rasm.Widget {
-		return text.New(fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0]), text.Opt{})
+		return rasm.Init(&text.Text{Text: fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0])})
 	}, virtuallist.Opt{Height: 180, FollowEnd: true})
 
 	return page("Activity · Sort by a column or select a task to append a log entry.",
@@ -52,9 +52,11 @@ func previewPage() rasm.Widget {
 	amber.SetLabel("Amber")
 	blue.SetValueSilent(1)
 
-	preview := text.New("Software preview", text.Opt{
-		Align: rasm.AlignCenter,
-		Color: &colors.Color{1, 1, 1, 1},
+	preview := rasm.Init(&text.Text{
+		Text:         "Software preview",
+		Align:        rasm.AlignCenter,
+		HasColorText: true,
+		ColorText:    (colors.Color{1, 1, 1, 1}).Bytes(),
 	})
 
 	scene := rasm.Init(&viewport.Viewport{

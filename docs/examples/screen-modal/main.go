@@ -40,8 +40,8 @@ func (p *preview) Destroy() {
 }
 
 func main() {
-	left := text.New("Left pane", text.Opt{})
-	right := text.New("Right pane", text.Opt{})
+	left := rasm.Init(&text.Text{Text: "Left pane"})
+	right := rasm.Init(&text.Text{Text: "Right pane"})
 	panes := split.New(left, right, split.Opt{})
 	start := button.New("Move divider", button.Opt{OnClick: func() {
 		host := &preview{panes: panes, saved: panes.Factor()}

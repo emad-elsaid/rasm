@@ -117,7 +117,8 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
-		n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+		n.caption = &text.Text{}
+		n.caption.InitCaption(&n.Base)
 	}
 
 	n.caption.Fit(rd)

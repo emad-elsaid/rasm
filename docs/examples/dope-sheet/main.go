@@ -14,7 +14,7 @@ import (
 
 func main() {
 	// #region dope-sheet
-	state := text.New("Drag keys or Shift-drag a frame range", text.Opt{})
+	state := rasm.Init(&text.Text{Text: "Drag keys or Shift-drag a frame range"})
 	sheet := rasm.Init(&timeline.Timeline{
 		Rows:     3,
 		Step:     1,

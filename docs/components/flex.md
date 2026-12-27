@@ -45,7 +45,7 @@ one child to override `AlignItems`.
 
 Use `AlignContent` to position wrapped lines. `Spacing` sets the spacing in
 pixels between children and lines. Leave it unset for theme spacing or
-use `new(0)` to remove the gaps. `Padding` adds space inside the container.
+use `flex.NoGap` to remove the gaps. `Insets` adds space inside the container.
 
 See [Row](/components/row) for equal widths and [Column](/components/column)
 for a vertical stack with natural heights.

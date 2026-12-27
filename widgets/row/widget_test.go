@@ -31,7 +31,7 @@ func TestRow_Init(t *testing.T) {
 	t.Run("DynamicShare", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		row := rasm.Init(&Row{})
-		a, b := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+		a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
 
 		row.Add(a)
 		row.Add(b)
@@ -58,9 +58,9 @@ func TestRow_Init(t *testing.T) {
 		require.Equal(t, 25, b.W)
 	})
 	t.Run("Shares", func(t *testing.T) {
-		a := text.New("fixed", text.Opt{})
-		b := text.New("wide", text.Opt{})
-		c := text.New("narrow", text.Opt{})
+		a := rasm.Init(&text.Text{Text: "fixed"})
+		b := rasm.Init(&text.Text{Text: "wide"})
+		c := rasm.Init(&text.Text{Text: "narrow"})
 		row := rasm.Init(&Row{
 			Items:   []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
 			Spacing: 5,

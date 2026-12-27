@@ -70,7 +70,7 @@ func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
 
 func shortcut(title, key string) rasm.Widget {
 	return rasm.Init(&row.Row{
-		Content: []rasm.Widget{text.New(title, text.Opt{Muted: true}), text.New(key, text.Opt{Align: rasm.AlignRight})},
+		Content: []rasm.Widget{rasm.Init(&text.Text{Text: title, Muted: true}), rasm.Init(&text.Text{Text: key, Align: rasm.AlignRight})},
 	})
 }
 

@@ -15,8 +15,10 @@ Every concrete widget embeds `rasm.Base` and implements `rasm.Widget`.
 `rasm.Init` calls `Init()` and returns the same pointer:
 
 ```go
-button := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, OnClick: save})
-row := rasm.Init(&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Document"}), button}})
+button := &button.Button{Caption: text.Text{Text: "Save"}, OnClick: save}
+row := rasm.Init(&row.Row{
+    Content: []rasm.Widget{&text.Text{Text: "Document"}, button},
+})
 ```
 
 `row.Child(1)` returns the same button through the `rasm.Widget` interface.

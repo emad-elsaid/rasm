@@ -43,10 +43,10 @@ func showSequence(data []byte) {
 		return view
 	}
 	clip := func(name string, offset time.Duration) *row.Row {
-		return rasm.Init(&row.Row{Content: []rasm.Widget{paused(offset), text.New(name, text.Opt{Bold: true})}})
+		return rasm.Init(&row.Row{Content: []rasm.Widget{paused(offset), rasm.Init(&text.Text{Text: name, Bold: true})}})
 	}
 	preview := paused(0)
-	status := text.New("Scrub the ruler to preview", text.Opt{})
+	status := rasm.Init(&text.Text{Text: "Scrub the ruler to preview"})
 
 	var (
 		track *timeline.Timeline

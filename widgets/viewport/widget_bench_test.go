@@ -13,7 +13,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		preview := text.New("Preview", text.Opt{Align: rasm.AlignCenter})
+		preview := rasm.Init(&text.Text{Text: "Preview", Align: rasm.AlignCenter})
 
 		return rasm.Init(&Viewport{
 			Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {

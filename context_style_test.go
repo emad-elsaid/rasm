@@ -139,7 +139,7 @@ func TestContext_Render(t *testing.T) {
 	})
 
 	t.Run("ContextsRenderWithIndependentStyles", func(t *testing.T) {
-		aLabel, bLabel := text.New("Context style", text.Opt{}), text.New("Context style", text.Opt{})
+		aLabel, bLabel := rasm.Init(&text.Text{Text: "Context style"}), rasm.Init(&text.Text{Text: "Context style"})
 		a, b := rasm.NewContext(aLabel), rasm.NewContext(bLabel)
 		t.Cleanup(a.Free)
 		t.Cleanup(b.Free)
@@ -266,16 +266,16 @@ func TestContext_Render(t *testing.T) {
 		replayRaster := gpu.NewRaster(width, height)
 
 		directRoot := rasm.Init(&column.Column{}).BaseWidget()
-		directRoot.Add(text.New("Command replay", text.Opt{}))
-		directRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
+		directRoot.Add(rasm.Init(&text.Text{Text: "Command replay"}))
+		directRoot.Add(rasm.Init(&text.Text{Text: mixed, Wrap: true}))
 
 		directContext := rasm.NewContext(directRoot)
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
 
 		recordingRoot := rasm.Init(&column.Column{}).BaseWidget()
-		recordingRoot.Add(text.New("Command replay", text.Opt{}))
-		recordingRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
+		recordingRoot.Add(rasm.Init(&text.Text{Text: "Command replay"}))
+		recordingRoot.Add(rasm.Init(&text.Text{Text: mixed, Wrap: true}))
 
 		recordingContext := rasm.NewContext(recordingRoot)
 		commands := gpu.NewCommandBuffer()
@@ -311,7 +311,7 @@ func TestContext_Render(t *testing.T) {
 func concurrentTree(s string) *rasm.Base {
 	root := rasm.Init(&column.Column{}).BaseWidget()
 	for range 4 {
-		root.Add(text.New(s, text.Opt{}))
+		root.Add(rasm.Init(&text.Text{Text: s}))
 	}
 
 	return root

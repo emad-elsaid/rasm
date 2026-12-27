@@ -509,7 +509,7 @@ func TestMenu_Placement(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := text.New("Menu", text.Opt{}).BaseWidget()
+	owner := rasm.Init(&text.Text{Text: "Menu"}).BaseWidget()
 
 	root.Add(owner)
 	ctx.Layout()

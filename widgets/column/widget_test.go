@@ -93,7 +93,7 @@ func TestColumn_Init(t *testing.T) {
 		w.Init()
 		require.Same(t, &w, w.Widget)
 
-		a, b := text.New("First", text.Opt{}), text.New("Second", text.Opt{})
+		a, b := rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})
 		require.True(t, w.Add(a))
 		require.True(t, w.Add(b))
 
@@ -130,7 +130,7 @@ func TestColumn_Init(t *testing.T) {
 	t.Run("ColumnLayout", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		col := rasm.Init(&Column{})
-		a, b := text.New("AAAA", text.Opt{}), text.New("BB", text.Opt{})
+		a, b := rasm.Init(&text.Text{Text: "AAAA"}), rasm.Init(&text.Text{Text: "BB"})
 		col.Add(a)
 		col.Add(b)
 
@@ -162,7 +162,7 @@ func TestColumn_Init(t *testing.T) {
 		col := rasm.Init(&Column{})
 		filler := rasm.Init(&Column{})
 
-		plain := text.New("plain", text.Opt{})
+		plain := rasm.Init(&text.Text{Text: "plain"})
 
 		col.Add(filler)
 		col.SetItem(filler, flex.Item{Grow: 1})
@@ -187,8 +187,8 @@ func TestColumn_Init(t *testing.T) {
 		root := rasm.Init(&Column{})
 		root.SetPadding(8)
 
-		t1 := text.New("Hello rasm", text.Opt{})
-		t2 := text.New("from pure Go", text.Opt{})
+		t1 := rasm.Init(&text.Text{Text: "Hello rasm"})
+		t2 := rasm.Init(&text.Text{Text: "from pure Go"})
 
 		root.Add(t1)
 		root.Add(t2)
@@ -215,7 +215,7 @@ func TestColumn_Init(t *testing.T) {
 		root := rasm.Init(&Column{})
 		root.SetPadding(4)
 
-		lbl := text.New("hi", text.Opt{})
+		lbl := rasm.Init(&text.Text{Text: "hi"})
 		root.Add(lbl)
 
 		ctx := rasm.NewContext(root)
@@ -232,7 +232,7 @@ func TestColumn_Init(t *testing.T) {
 		require.Equal(t, placed, lbl.X)
 	})
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := text.New("a", text.Opt{}), text.New("b", text.Opt{})
+		a, b := rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})
 		col := rasm.Init(&Column{
 			Disabled: true,
 			Hidden:   true,
@@ -272,7 +272,7 @@ func TestColumn_Init(t *testing.T) {
 		require.Equal(t, 2, rasm.Init(&grid.Grid{Columns: 0}).Columns)
 		require.Equal(t, 1, rasm.Init(&grid.Grid{Columns: 1}).Columns)
 
-		left, right := text.New("l", text.Opt{}), text.New("r", text.Opt{})
+		left, right := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
 		panes := split.New(left, right, split.Opt{Factor: new(0.0)})
 		require.Zero(t, panes.Item(left).Grow)
 		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)

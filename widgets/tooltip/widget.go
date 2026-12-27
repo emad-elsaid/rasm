@@ -19,7 +19,7 @@ func Text(s string) rasm.Widget {
 		return nil
 	}
 
-	line := text.New(s, text.Opt{Wrap: true})
+	line := rasm.Init(&text.Text{Text: s, Wrap: true})
 
 	line.ParagraphStyle = paragraphStyle
 

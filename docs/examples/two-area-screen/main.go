@@ -22,11 +22,11 @@ func main() {
 	// #region two-area-screen
 	first := rasm.Init(&area.Area{
 		EditorName: "Timeline",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Frames 1–120", text.Opt{})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Frames 1–120"})}}),
 	})
 	second := rasm.Init(&area.Area{
 		EditorName: "Properties",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Transform", text.Opt{})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Transform"})}}),
 	})
 	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisH, Factor: 0.7, Areas: []*area.Area{first, second}})
 	// #endregion two-area-screen
@@ -37,11 +37,11 @@ func alternate() {
 	// #region two-area-screen-alternate
 	first := rasm.Init(&area.Area{
 		EditorName: "Timeline",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Frames 1–120", text.Opt{})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Frames 1–120"})}}),
 	})
 	second := rasm.Init(&area.Area{
 		EditorName: "Properties",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Transform", text.Opt{})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Transform"})}}),
 	})
 	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisV, Factor: 0.4, Areas: []*area.Area{first, second}})
 	// #endregion two-area-screen-alternate

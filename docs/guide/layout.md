@@ -23,7 +23,10 @@ its children. For example, let a field use the space after a label:
 ```go
 name := rasm.Init(&text.Text{Text: "File"})
 field := rasm.Init(&textfield.TextField{Text: "scene.blend"})
-form := rasm.Init(&flex.Flex{Spacing: 8, AlignItems: flex.Center, Content: []rasm.Widget{name, field}})
+form := rasm.Init(&flex.Flex{
+    Spacing: 8, AlignItems: flex.Center,
+    Content: []rasm.Widget{name, field},
+})
 form.SetItem(field, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 ```
 

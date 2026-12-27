@@ -17,7 +17,7 @@ func TestScroll_Arrange(t *testing.T) {
 	t.Run("narrower lines need less height", func(t *testing.T) {
 		content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, Spacing: flex.NoGap})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
-			c := text.New("line", text.Opt{})
+			c := rasm.Init(&text.Text{Text: "line"})
 			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
 			content.Add(c)
 		}
@@ -32,7 +32,7 @@ func TestScroll_Arrange(t *testing.T) {
 
 	content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: 60}})
 	for range 5 {
-		content.Add(text.New("Line", text.Opt{}))
+		content.Add(rasm.Init(&text.Text{Text: "Line"}))
 	}
 
 	ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 40}))

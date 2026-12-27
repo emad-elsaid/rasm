@@ -19,7 +19,7 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{text.New(name, text.Opt{})}}).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: name})}}).BaseWidget()
 }
 
 func TestArea_Editor(t *testing.T) {
@@ -33,12 +33,12 @@ func TestArea_Editor(t *testing.T) {
 		require.Equal(t, a.LayoutRect, body.LayoutRect)
 	})
 
-	header := text.New("header", text.Opt{})
+	header := rasm.Init(&text.Text{Text: "header"})
 	body := areaBody("body")
 	sideContent := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
 	resized := [2]int{}
 	a := rasm.Init(&Area{EditorName: "3D Viewport", Body: body, Header: []rasm.Widget{header}})
-	require.True(t, a.AddRegion(text.New("footer", text.Opt{}), RegionOpts{
+	require.True(t, a.AddRegion(rasm.Init(&text.Text{Text: "footer"}), RegionOpts{
 		Region: RegionFooter,
 		Hidden: true,
 	}))
@@ -114,7 +114,7 @@ func TestRegionSetHotkey(t *testing.T) {
 
 func TestArea_MaxRegionSize(t *testing.T) {
 	a := rasm.Init(&Area{EditorName: "editor"})
-	ch := text.New("", text.Opt{}).BaseWidget()
+	ch := rasm.Init(&text.Text{}).BaseWidget()
 	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))

@@ -89,7 +89,7 @@ show := func() {
 	}
 }
 window.Bind("f12", show)
-root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: show}))
+root.Add(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: show})
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -200,7 +200,7 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-To add selection handles to a custom editor, return `selectionhandles.SelectionHandles` from `TouchOverlay() rasm.Widget`.
+To add selection handles to a custom editor, return `rasm.Init(&selectionhandles.SelectionHandles{Owner: editor})` from `TouchOverlay() rasm.Widget`.
 Implement `rasm.IMEProvider`, `rasm.Dragger`, `rasm.DoublePresser`, `SelectingText() bool`, `ReverseSelection()`, and `CollapseSelection()`.
 Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns

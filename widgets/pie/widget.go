@@ -83,7 +83,8 @@ func (w *Pie) Init() {
 	w.Hot = -1
 	rasm.InitBase(w)
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = &text.Text{}
+	w.caption.InitCaption(&w.Base)
 	w.place.Reset()
 
 	w.Items = rasm.MenuSpecCopy(items)

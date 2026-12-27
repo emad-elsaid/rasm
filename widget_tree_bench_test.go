@@ -18,7 +18,7 @@ func benchTree() *rasm.Base {
 		line := rasm.Init(&row.Row{}).BaseWidget()
 
 		for range 4 {
-			l := text.New("", text.Opt{})
+			l := rasm.Init(&text.Text{})
 			l.SetText("Label text")
 			line.Add(l)
 

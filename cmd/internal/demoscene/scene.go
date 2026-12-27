@@ -53,17 +53,17 @@ func Build(root *column.Column) Scene {
 	p1 := rasm.Init(&panel.Panel{Title: "First Panel"})
 
 	body := p1.Body
-	body.Add(text.New("A label in the first panel", text.Opt{}))
+	body.Add(rasm.Init(&text.Text{Text: "A label in the first panel"}))
 
 	tabsWidget := rasm.Init(&tabs.Tabs{})
 
 	tabsWidget.Items = []string{"Tab A", "Tab B"}
 
 	pageA := rasm.Init(&column.Column{})
-	pageA.Add(text.New("page A content", text.Opt{}))
+	pageA.Add(rasm.Init(&text.Text{Text: "page A content"}))
 
 	pageB := rasm.Init(&column.Column{})
-	pageB.Add(text.New("page B content", text.Opt{}))
+	pageB.Add(rasm.Init(&text.Text{Text: "page B content"}))
 	tabsWidget.Add(pageA)
 	tabsWidget.Add(pageB)
 	body.Add(tabsWidget)
@@ -74,7 +74,7 @@ func Build(root *column.Column) Scene {
 
 	tall := rasm.Init(&column.Column{})
 	for i := range 6 {
-		tall.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
+		tall.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %d", i+1)}))
 	}
 
 	sc.Add(tall)
@@ -88,7 +88,7 @@ func Build(root *column.Column) Scene {
 	p2 := rasm.Init(&panel.Panel{Title: "Collapsed"})
 
 	p2.Collapsed = true
-	p2.Body.Add(text.New("hidden body", text.Opt{}))
+	p2.Body.Add(rasm.Init(&text.Text{Text: "hidden body"}))
 	root.Add(p2)
 
 	sb := rasm.Init(&scrollbar.Scrollbar{})

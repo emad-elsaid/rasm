@@ -56,7 +56,8 @@ func (n *GraphNode) Init() {
 		n.Add(n.Content)
 		n.Content = nil
 	}
-	n.Caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.Caption = &text.Text{}
+	n.Caption.InitCaption(&n.Base)
 	rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
 		cb := n.OnChange
 		if cb == nil {
@@ -94,7 +95,7 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 
 // Accept allows a single widget tree for the node's controls.
 func (n *GraphNode) Accept(child *rasm.Base) bool {
-	return n.Caption == nil || n.Body() == nil
+	return n.Caption != nil && child == &n.Caption.Base || n.Body() == nil
 }
 
 // Body returns the optional controls between the sockets.

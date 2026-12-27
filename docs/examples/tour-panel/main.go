@@ -22,7 +22,7 @@ func main() {
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
 				Items:   []flex.Item{{}},
-				Content: []rasm.Widget{text.New("Name", text.Opt{}), rasm.Init(&textfield.TextField{Text: "Cube"})},
+				Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&textfield.TextField{Text: "Cube"})},
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{

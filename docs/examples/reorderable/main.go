@@ -16,7 +16,7 @@ import (
 
 func main() {
 	// #region reorderable
-	result := text.New("", text.Opt{})
+	result := rasm.Init(&text.Text{})
 
 	var (
 		stack         *reorderable.Reorderable

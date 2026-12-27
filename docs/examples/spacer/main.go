@@ -23,9 +23,9 @@ func main() {
 	root := rasm.Init(&row.Row{
 		Items: []flex.Item{{}, flex.Portion(1), {}},
 		Content: []rasm.Widget{
-			text.New("Start", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Start"}),
 			rasm.Init(&separator.Separator{Factor: 1.0}),
-			text.New("End", text.Opt{}),
+			rasm.Init(&text.Text{Text: "End"}),
 		},
 	})
 	// #endregion spacer
@@ -37,9 +37,9 @@ func alternate() {
 	root := rasm.Init(&row.Row{
 		Items: []flex.Item{{}, flex.Portion(3), {}},
 		Content: []rasm.Widget{
-			text.New("Start", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Start"}),
 			rasm.Init(&separator.Separator{Factor: 1.0}),
-			text.New("End", text.Opt{}),
+			rasm.Init(&text.Text{Text: "End"}),
 		},
 	})
 	// #endregion spacer-alternate

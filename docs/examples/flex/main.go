@@ -20,7 +20,7 @@ func main() {
 			Padding: 12,
 			Spacing: 8,
 			Content: []rasm.Widget{
-				text.New(name, text.Opt{Bold: true}),
+				rasm.Init(&text.Text{Text: name, Bold: true}),
 				rasm.Init(&slider.Slider{Label: "Power", Value: power, Precision: 2}),
 				rasm.Init(&checkbox.Checkbox{Label: "Shadows", Value: checkbox.State(power > 0.5)}),
 			},

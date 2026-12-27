@@ -26,12 +26,12 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{text.New(name, text.Opt{})}}).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: name})}}).BaseWidget()
 }
 
 func TestScreen_Layout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
-		body := text.New("A paragraph across several lines", text.Opt{Wrap: true})
+		body := rasm.Init(&text.Text{Text: "A paragraph across several lines", Wrap: true})
 		s := coretest.New(rasm.Init(&Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Scene", Body: body})}}), 120, 100)
 
 		defer s.Close()
@@ -174,7 +174,7 @@ func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
 	hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 	require.True(t, region.Add(hdr))
 
-	main := text.New("main", text.Opt{}).BaseWidget()
+	main := rasm.Init(&text.Text{Text: "main"}).BaseWidget()
 	require.True(t, region.Add(main))
 
 	return hdr, main
@@ -1333,7 +1333,7 @@ func TestScreen_Arrange(t *testing.T) {
 			require.Equal(t, 0, sb.W)
 
 			// a non-overlapping side region takes its share of the width
-			ch := text.New("", text.Opt{}).BaseWidget()
+			ch := rasm.Init(&text.Text{}).BaseWidget()
 			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
 			require.True(t, area.RegionSetSide(ch, "left"))
 			r.layout()
@@ -1350,7 +1350,7 @@ func TestScreen_Arrange(t *testing.T) {
 			hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 			require.True(t, a.Add(hdr))
 
-			main := text.New("", text.Opt{}).BaseWidget()
+			main := rasm.Init(&text.Text{}).BaseWidget()
 			require.True(t, a.Add(main))
 
 			rasm.Arrange(a, 10, 20, 300, 200, ctx.RD)
@@ -1371,7 +1371,7 @@ func TestScreen_Arrange(t *testing.T) {
 
 			_, _ = headerOf(t, a)
 
-			ch := text.New("", text.Opt{}).BaseWidget()
+			ch := rasm.Init(&text.Text{}).BaseWidget()
 			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
 			require.True(t, area.RegionSetSize(ch, 5000)) // wider than the area
 			r.layout()
@@ -1415,7 +1415,7 @@ func TestScreen_Arrange(t *testing.T) {
 		checkHeaderProps(t, r, hdr)
 
 		// one region of each type: no second header in the same area
-		other := text.New("", text.Opt{}).BaseWidget()
+		other := rasm.Init(&text.Text{}).BaseWidget()
 		require.False(t, area.RegionSetName(other, "toolbar"))
 		require.True(t, a.AddRegion(other, area.RegionOpts{Region: "toolbar"}))
 		other.SetGeometry(rasm.Geom{Reqw: 3})
@@ -1429,7 +1429,7 @@ func TestScreen_Arrange(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
 		_, main := headerOf(t, a)
-		tb := text.New("tools", text.Opt{}).BaseWidget()
+		tb := rasm.Init(&text.Text{Text: "tools"}).BaseWidget()
 		require.True(t, a.AddRegion(tb, area.RegionOpts{Region: "toolbar"}))
 		r.layout()
 

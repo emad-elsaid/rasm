@@ -11,7 +11,7 @@ import (
 )
 
 func TestPanelBody_Init(t *testing.T) {
-	row := text.New("Value", text.Opt{})
+	row := rasm.Init(&text.Text{Text: "Value"})
 	body := rasm.Init(&PanelBody{Content: []rasm.Widget{row}})
 	rd := rasm.NewRenderer()
 	rasm.Arrange(body, 0, 0, 200, 100, rd)

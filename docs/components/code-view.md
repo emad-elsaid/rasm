@@ -13,7 +13,9 @@ text. `MaxLines` limits the preferred height, defaulting to twelve lines.
 `SetSource` replaces the snippet and `Copy()` copies the source.
 
 ```go
-listing := rasm.Init(&codeview.Codeview{Source: source, Language: "go", LineNumbers: true, MaxLines: 8})
+listing := rasm.Init(&codeview.Codeview{
+    Source: source, Language: "go", LineNumbers: true, MaxLines: 8,
+})
 listing.SetSource(updatedSource)
 ```
 

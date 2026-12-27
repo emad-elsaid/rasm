@@ -20,14 +20,14 @@ func main() {
 	}
 
 	// #region area
-	body := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Editor contents", text.Opt{})}})
+	body := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Editor contents"})}})
 	region := rasm.Init(&area.Area{
 		EditorName: "Image Editor",
 		Body:       body,
 		Header: []rasm.Widget{
-			text.New("View", text.Opt{}),
+			rasm.Init(&text.Text{Text: "View"}),
 			rasm.Init(&separator.Separator{}),
-			text.New("Image", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Image"}),
 		},
 	})
 	// #endregion area
@@ -36,14 +36,14 @@ func main() {
 
 func alternate() {
 	// #region area-alternate
-	body := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("Scene contents", text.Opt{})}})
+	body := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene contents"})}})
 	region := rasm.Init(&area.Area{
 		EditorName: "Scene Editor",
 		Body:       body,
 		Header: []rasm.Widget{
-			text.New("Scene", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Scene"}),
 			rasm.Init(&separator.Separator{}),
-			text.New("Objects", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Objects"}),
 		},
 	})
 	// #endregion area-alternate

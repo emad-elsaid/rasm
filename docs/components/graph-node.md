@@ -38,7 +38,7 @@ factor.Set(5)
 source := rasm.Init(&graphnode.GraphNode{
 	Label:   "Scale",
 	Outputs: []graphnode.Socket{factor.Socket},
-	Content: rasm.Init(&slider.Slider{Label: "Scale", Value: 5, OnChange: factor.Set}),
+	Content: &slider.Slider{Label: "Scale", Value: 5, OnChange: factor.Set},
 })
 label := rasm.Init(&text.Text{Text: "Disconnected"})
 display := rasm.Init(&graphnode.GraphNode{

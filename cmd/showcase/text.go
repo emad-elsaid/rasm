@@ -39,17 +39,17 @@ func (c *textComparison) Init() {
 func textPage() rasm.Widget {
 	data, err := text.DefaultFont()
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	inter, err := text.NewPixelFont(data)
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	hinted, err := text.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	rows := textComparisons()
@@ -143,7 +143,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		Items:   []flex.Item{{}},
 		Spacing: 8,
 		Content: []rasm.Widget{
-			static.New("Live UI", static.Opt{Bold: true}),
+			rasm.Init(&static.Text{Text: "Live UI", Bold: true}),
 			toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 			toggle("Gamma", gpu.TextLinearCoverage, true),
 			toggle("Pixel alignment", gpu.TextSnap, false),

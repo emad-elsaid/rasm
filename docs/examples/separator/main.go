@@ -21,9 +21,9 @@ func main() {
 	// #region separator
 	root := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Section one", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Section one"}),
 			rasm.Init(&separator.Separator{Line: true}),
-			text.New("Section two", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Section two"}),
 		},
 	})
 	// #endregion separator
@@ -35,9 +35,9 @@ func alternate() {
 	factor := 1.5
 	root := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			text.New("Section one", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Section one"}),
 			rasm.Init(&separator.Separator{Factor: factor}),
-			text.New("Section two", text.Opt{}),
+			rasm.Init(&text.Text{Text: "Section two"}),
 		},
 	})
 	// #endregion separator-alternate

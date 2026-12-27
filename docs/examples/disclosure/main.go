@@ -18,7 +18,7 @@ func main() {
 		Title:     "Build details",
 		Collapsed: true,
 		OnToggle:  func(open bool) { fmt.Println("Open:", open) },
-		Content:   []rasm.Widget{text.New("All checks passed", text.Opt{})},
+		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "All checks passed"})},
 	})
 	// #endregion disclosure
 	example.Show("disclosure", 480, 300, details)

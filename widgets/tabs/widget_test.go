@@ -18,7 +18,7 @@ import (
 )
 
 func labelNode(s string) *rasm.Base {
-	return text.New(s, text.Opt{}).BaseWidget()
+	return rasm.Init(&text.Text{Text: s}).BaseWidget()
 }
 
 func TestStrip_Select(t *testing.T) {
@@ -443,8 +443,8 @@ func TestTabGeom(t *testing.T) {
 func TestTabs_Press(t *testing.T) {
 	t.Run("SelectSecondPage", func(t *testing.T) {
 		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
-		pageA.Add(text.New("A", text.Opt{}))
-		pageB.Add(text.New("B", text.Opt{}))
+		pageA.Add(rasm.Init(&text.Text{Text: "A"}))
+		pageB.Add(rasm.Init(&text.Text{Text: "B"}))
 
 		changed := -1
 		tabsWidget := rasm.Init(&Tabs{

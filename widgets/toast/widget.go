@@ -44,7 +44,7 @@ func (w *Toast) Init() {
 		w.Icon = icons.Info()
 	}
 
-	w.message = text.New(w.Message, text.Opt{Icon: w.Icon})
+	w.message = rasm.Init(&text.Text{Text: w.Message, Icon: w.Icon})
 	w.closeButton = button.New("", button.Opt{
 		Tooltip: tooltip.Text("Dismiss notification"), Disabled: w.Disabled,
 		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,

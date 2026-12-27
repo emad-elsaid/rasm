@@ -35,7 +35,7 @@ func main() {
 		})
 	}
 
-	result := text.New("No pixel selected", text.Opt{})
+	result := rasm.Init(&text.Text{Text: "No pixel selected"})
 	pick := button.New("Pick a pixel", button.Opt{OnClick: func() {
 		palette.Ctx().BeginModal(rasm.Init(&eyedropper.Eyedropper{
 			Pick: func(rgb [3]float32) {

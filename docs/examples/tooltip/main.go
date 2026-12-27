@@ -18,8 +18,8 @@ func main() {
 	node := button.New("Save", button.Opt{
 		Tooltip: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				text.New("Save document", text.Opt{Bold: true, Icon: icons.Info()}),
-				text.New("Ctrl+S", text.Opt{Muted: true}),
+				rasm.Init(&text.Text{Text: "Save document", Bold: true, Icon: icons.Info()}),
+				rasm.Init(&text.Text{Text: "Ctrl+S", Muted: true}),
 			},
 		}),
 	})

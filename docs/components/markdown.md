@@ -16,7 +16,10 @@ See [Streaming chat](/guide/chat) for an example of updating a response as
 new text arrives.
 
 ```go
-doc := rasm.Init(&markdown.Markdown{Source: source, OnLink: showDestination, LineNumbers: true, MaxCodeLines: 8})
+doc := rasm.Init(&markdown.Markdown{
+    Source: source, OnLink: showDestination,
+    LineNumbers: true, MaxCodeLines: 8,
+})
 viewport := rasm.Init(&scroll.Scroll{Content: doc, Height: 320})
 ```
 

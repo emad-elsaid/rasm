@@ -135,7 +135,7 @@ func TestPopover_Press(t *testing.T) {
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := rasm.Init(&column.Column{}).BaseWidget()
-		body.Add(text.New("", text.Opt{}))
+		body.Add(rasm.Init(&text.Text{}))
 		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
@@ -165,7 +165,7 @@ func TestBody(t *testing.T) {
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := rasm.Init(&column.Column{}).BaseWidget()
-		keep := text.New("survives", text.Opt{}).BaseWidget()
+		keep := rasm.Init(&text.Text{Text: "survives"}).BaseWidget()
 		body.Add(keep)
 		pop.Add(body)
 		root.Add(pop)
@@ -181,7 +181,7 @@ func TestBody(t *testing.T) {
 	})
 
 	t.Run("PopoverButton", func(t *testing.T) {
-		label := text.New("inside", text.Opt{})
+		label := rasm.Init(&text.Text{Text: "inside"})
 		pop := rasm.Init(&Popover{Text: "Open", Icon: icons.File(), Content: []rasm.Widget{label}})
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.DisplayText())

@@ -31,7 +31,7 @@ func main() {
 	items := rasm.Init(&column.Column{})
 
 	for i := range lines {
-		lines[i] = text.New("", text.Opt{})
+		lines[i] = rasm.Init(&text.Text{})
 		items.Add(lines[i])
 	}
 

@@ -20,7 +20,7 @@ func main() {
 	}
 
 	// #region grapheditor
-	readout := text.New("Drag a square key or a round tangent", text.Opt{Muted: true})
+	readout := rasm.Init(&text.Text{Text: "Drag a square key or a round tangent", Muted: true})
 	graph := rasm.Init(&grapheditor.GraphEditor{
 		Snap: grapheditor.Point{Time: 1, Value: 0.05},
 		OnChange: func(i int, k grapheditor.Keyframe) {
@@ -43,7 +43,7 @@ func main() {
 		{Time: 95, Value: 0.3, In: grapheditor.Point{Time: -16, Value: 0.5}},
 	})
 	// #endregion grapheditor
-	example.Show("grapheditor", 633, 300, text.New("Opacity by frame", text.Opt{Bold: true}), graph, readout)
+	example.Show("grapheditor", 633, 300, rasm.Init(&text.Text{Text: "Opacity by frame", Bold: true}), graph, readout)
 }
 
 func path() {
@@ -56,6 +56,6 @@ func path() {
 		{Time: 4, Value: 3, In: grapheditor.Point{Time: 2, Value: 1}},
 	})
 	// #endregion grapheditor-alternate
-	example.Show("grapheditor", 633, 300, text.New("Motion path", text.Opt{Bold: true}), path,
-		text.New("Drag empty space to pan. Scroll to zoom.", text.Opt{Muted: true}))
+	example.Show("grapheditor", 633, 300, rasm.Init(&text.Text{Text: "Motion path", Bold: true}), path,
+		rasm.Init(&text.Text{Text: "Drag empty space to pan. Scroll to zoom.", Muted: true}))
 }

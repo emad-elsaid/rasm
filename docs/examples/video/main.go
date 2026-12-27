@@ -71,14 +71,14 @@ func alternate() {
 	data := download(url)
 
 	if len(data) == 0 {
-		example.ShowFilled("Remote video", 640, 400, text.New("Could not download the MDN clip.", text.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, rasm.Init(&text.Text{Text: "Could not download the MDN clip."}))
 
 		return
 	}
 
 	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Repeat: true})
 	if view.Video().Err() != nil {
-		example.ShowFilled("Remote video", 640, 400, text.New("Could not decode the MDN clip.", text.Opt{}))
+		example.ShowFilled("Remote video", 640, 400, rasm.Init(&text.Text{Text: "Could not decode the MDN clip."}))
 
 		return
 	}

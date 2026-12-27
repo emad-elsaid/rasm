@@ -63,7 +63,7 @@ func TestProgress_Init(t *testing.T) {
 	sp := rasm.Init(&separator.Separator{Factor: 1.0})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 
-	tall := rasm.Init(&column.Column{Content: []rasm.Widget{text.New("row", text.Opt{})}})
+	tall := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "row"})}})
 	sc := rasm.Init(&scroll.Scroll{Content: tall, HeightUnits: 4.0})
 	require.Equal(t, "scroll", sc.Type())
 	require.InDelta(t, 4, sc.HeightUnits, 0)

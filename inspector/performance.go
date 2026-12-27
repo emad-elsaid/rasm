@@ -41,7 +41,13 @@ type performance struct {
 }
 
 func legend(title string, color colors.Color) rasm.Widget {
-	return text.New(title, text.Opt{Icon: icons.Dot(), Color: &color, Bold: true})
+	return rasm.Init(&text.Text{
+		Text:         title,
+		Icon:         icons.Dot(),
+		HasColorText: true,
+		ColorText:    (color).Bytes(),
+		Bold:         true,
+	})
 }
 
 func frameColumns() []table.Column[*frameSample] {
