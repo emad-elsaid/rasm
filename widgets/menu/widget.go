@@ -2251,7 +2251,8 @@ func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
 			slices.SortFunc(indices, func(a, b int) int {
 				ia, ib := &n.index[a], &n.index[b]
 
-				return cmp.Or(cmp.Compare(ia.leafLen, ib.leafLen), cmp.Compare(len(ia.row.Text), len(ib.row.Text)))
+				return cmp.Or(cmp.Compare(ia.leafLen, ib.leafLen),
+					cmp.Compare(len(ia.row.Text), len(ib.row.Text)), cmp.Compare(a, b))
 			})
 
 			if len(n.query) == 1 {

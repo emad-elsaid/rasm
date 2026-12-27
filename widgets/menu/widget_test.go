@@ -1071,6 +1071,35 @@ func TestMenuSpecPick(t *testing.T) {
 }
 
 func TestOpenPalette(t *testing.T) {
+	t.Run("Enter breaks length ties by menu order unless history wins", func(t *testing.T) {
+		const labels = "ABCDEFGHIJKL"
+
+		s := menuSession(t, column.New(column.Opt{}))
+		picked := ""
+		items := make([]Item, 1+len(labels))
+
+		items[0].Text = "Cube collection"
+
+		for i, label := range labels {
+			name := "Cube " + string(label)
+
+			items[i+1] = Item{Text: name, OnClick: func() { picked = name }}
+		}
+
+		var history RecentSearches
+
+		for _, want := range []string{"Cube A", "Cube L"} {
+			if want == "Cube L" {
+				history.Add(want)
+			}
+
+			OpenPalette(s.Ctx, items, &history)
+			s.Key("c", "", 0)
+			s.Key("", "Return", 0)
+			require.Equal(t, want, picked)
+		}
+	})
+
 	t.Run("context click on root editor keeps palette capture", func(t *testing.T) {
 		field := textfield.New("", "draft", textfield.Opt{Live: true})
 		s := coretest.New(field, 640, 480)
