@@ -242,7 +242,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 
 	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
 
-	n.clipButtons(sideOff(n), sideTotal(n))
+	n.positionButtons(sideOff(n), sideTotal(n), true)
 }
 
 // Hit routes hits to the icon strip or current page.
@@ -315,14 +315,14 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 		rd.ClipPush(n.X, n.Y, bw, n.H)
 	}
 
-	top := n.Y - off
-	drawSideBackgrounds(rd, n, top, tx, tw, rad)
+	n.positionButtons(off, total, false)
+	drawSideBackgrounds(rd, n, tx, tw, rad)
 
 	if n.Current >= 0 && n.Current < n.PageCount() {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
-			float32(top)+activeY,
+			float32(n.Y-off)+activeY,
 			float32(tw),
 			float32(th-1),
 			rad,
@@ -336,7 +336,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if ov {
-		n.clipButtons(off, total)
+		n.positionButtons(off, total, true)
 		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
 	}
@@ -346,8 +346,8 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
-// Only the exposed part accepts a release or anchors a tooltip.
-func (n *Sidetabs) clipButtons(off, total int) {
+// Paint full buttons, then expose only the visible pixels for releases and tooltips.
+func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 	top, bottom := n.Y, n.Y+n.H
 	if off > 0 {
 		top += sideChevronH(n)
@@ -359,19 +359,19 @@ func (n *Sidetabs) clipButtons(off, total int) {
 
 	for _, b := range n.buttons {
 		bounds := b.LayoutRect.Snap()
-		end := min(bounds.Max.Y-off, bottom)
 
-		b.Y = max(bounds.Min.Y-off, top)
-		b.H = max(0, end-b.Y)
+		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
+
+		if clip {
+			b.Y = max(b.Y, top)
+			b.H = max(0, min(bounds.Max.Y-off, bottom)-b.Y)
+		}
 	}
 }
 
-func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw int, rad float32) {
+func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32) {
 	for i, b := range n.buttons {
-		bounds := b.LayoutRect.Snap()
-		ty, th := bounds.Min.Y+top-n.Y, bounds.Dy()
-
-		b.Y, b.H = ty, th
+		ty, th := b.Y, b.H
 
 		first := i == 0 || sideGroupStart(n, i)
 		last := i == len(n.buttons)-1 || sideGroupStart(n, i+1)

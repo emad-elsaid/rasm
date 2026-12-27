@@ -258,7 +258,7 @@ func (d *textInputDriver) enter(win *Window) {
 	d.sync(win)
 }
 
-// leave follows the compositor's text-input focus loss.
+// leave drops text-input focus on compositor leave or window close without sending requests.
 func (d *textInputDriver) leave(win *Window) {
 	if win != nil && d.win != nil && d.win != win {
 		return
@@ -294,20 +294,6 @@ func (d *textInputDriver) keyboardFocus(win *Window, active bool) {
 	if d.active && d.win == win {
 		d.sync(win)
 	}
-}
-
-// close drops a composition whose window is closing; no requests after the
-// surface is gone.
-func (d *textInputDriver) close(win *Window) {
-	if win != nil && d.win != nil && d.win != win {
-		return
-	}
-
-	if d.win != nil {
-		d.proto.cancel(contextImeApplier{ctx: d.win.ctx})
-	}
-
-	d.active, d.enabled, d.haveRect, d.win = false, false, false, nil
 }
 
 // done applies the double buffer and refreshes the compositor state.
