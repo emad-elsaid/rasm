@@ -16,19 +16,18 @@ func main() {
 	}
 
 	// #region meter
-	node := meter.New(72, meter.Opt{})
+	node := meter.New(0.72, meter.Opt{})
 	// #endregion meter
 	example.Show("meter", 440, 100, node)
 }
 
 func alternate() {
 	// #region meter-alternate
-	node := meter.New(0.72, meter.Opt{
-		Min:     new(0.0),
-		Max:     new(1.0),
-		Low:     new(0.2),
-		High:    new(0.9),
-		Optimum: new(0.85),
+	node := meter.New(72, meter.Opt{
+		Max:     new(100.0),
+		Low:     new(20.0),
+		High:    new(90.0),
+		Optimum: new(95.0),
 	})
 	// #endregion meter-alternate
 	example.Show("meter", 440, 100, node)

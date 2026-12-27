@@ -3,6 +3,7 @@
 package tree
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -476,6 +477,36 @@ func TestNode_Toggle(t *testing.T) {
 }
 
 func TestSetRowIcon(t *testing.T) {
+	t.Run("custom marks preserve scaled caption layout", func(t *testing.T) {
+		tr := New(nil, Opt{})
+		SetRoots(tr, []*Node{Item("Root", NodeOpts{Icon: icons.ObjectData()})})
+
+		ctx := rasm.NewContext(tr)
+
+		defer ctx.Free()
+
+		ctx.SetScale(2)
+		ctx.Configure(320, 160)
+
+		standard, custom := gpu.NewRaster(320, 160), gpu.NewRaster(320, 160)
+		_, err := ctx.Render(standard, 320, 160, true)
+		require.NoError(t, err)
+
+		rd := rasm.NewRenderer()
+
+		rd.ViewScale = ctx.Scale()
+
+		SetRowIcon(tr, func(_ any, mark *RowIcon) {
+			rd.R = mark.Raster
+			rd.Icon(mark.Icon, mark.CX, mark.CY, nil, 1, 0)
+		}, nil)
+
+		_, err = ctx.Render(custom, 320, 160, true)
+		require.NoError(t, err)
+		require.Same(t, custom, rd.R)
+		require.True(t, slices.Equal(standard.Pixels(), custom.Pixels()))
+	})
+
 	rd := rasm.NewRenderer()
 	coretest.Frame(rd, 240, 160)
 

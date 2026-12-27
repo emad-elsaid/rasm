@@ -419,13 +419,14 @@ func labelFrame(r *gpu.Raster) *rasm.Renderer {
 func TestText_DrawIcon(t *testing.T) {
 	r := gpu.NewRaster(120, 20)
 	rect := image.Rect(0, 0, 120, 20)
-	require.InDelta(t, float64(IconCX(rect, "")), float64(rect.Min.X)+60, 1e-6)
-	require.Less(t, IconCX(rect, "label"), IconCX(rect, ""))
+	rd := labelFrame(r)
+	require.InDelta(t, float64(IconCX(rd, rect, "")), float64(rect.Min.X)+60, 1e-6)
+	require.Less(t, IconCX(rd, rect, "label"), IconCX(rd, rect, ""))
 
 	var line Text
 
 	line.Present(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
-	line.DrawIcon(labelFrame(r), rect, line.ink, true)
+	line.DrawIcon(rd, rect, line.ink, true)
 
 	var icon, label int
 

@@ -221,7 +221,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	if !w.Icon.IsZero() {
 		x := float32(w.X) + w.Inset + float32(rd.IconSize())*0.5
 		if w.Text == "" {
-			x = IconCX(rect, "")
+			x = IconCX(rd, rect, "")
 		}
 
 		w.paintIcon(rd, rect, x, ink, rasm.AlphaOr(w, 1, 0.5))
@@ -628,22 +628,18 @@ func (w *Text) drawLine(
 	return tw
 }
 
-func textIconLeftCX(rd *rasm.Renderer, r image.Rectangle) float32 {
-	return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
-}
-
 // IconCX returns the icon center along the x-axis, centering unlabeled icons in r.
-func IconCX(r image.Rectangle, label string) float32 {
+func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
 	if label != "" {
-		return float32(r.Min.X) + 0.2*float32(rasm.Unit()) + float32(rasm.IconSize())*0.5
+		return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
 	}
 
 	return float32(r.Min.X) + float32(r.Dx())*0.5
 }
 
 // LabelX returns the left edge of the label after the icon and its padding.
-func LabelX(r image.Rectangle) int {
-	return r.Min.X + rasm.IconSize() + 2
+func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
+	return r.Min.X + rd.IconSize() + scalar.IRound(2*rd.Scale())
 }
 
 func (w *Text) drawCaption(rd *rasm.Renderer) {
@@ -699,15 +695,13 @@ func choiceAlpha(icon icons.Icon, state int) float32 {
 
 func (w *Text) textIconAlpha(rd *rasm.Renderer, r image.Rectangle, color [4]uint8, alpha float32) {
 	if !w.Icon.IsZero() {
-		if w.Text == "" {
-			w.paintIcon(rd, r, IconCX(r, ""), color, alpha)
+		w.paintIcon(rd, r, IconCX(rd, r, w.Text), color, alpha)
 
+		if w.Text == "" {
 			return
 		}
 
-		w.paintIcon(rd, r, textIconLeftCX(rd, r), color, alpha)
-
-		r.Min.X += rd.IconSize() + scalar.IRound(2*rd.Scale())
+		r.Min.X = LabelX(rd, r)
 	}
 
 	w.drawPadded(rd, r, color, rd.Pad())

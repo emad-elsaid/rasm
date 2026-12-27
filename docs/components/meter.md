@@ -1,6 +1,7 @@
 # Meter
 
 A gauge that colors a value according to low, high, and optimum thresholds.
+The preferred zone uses the theme's progress color. An adjacent zone uses amber, and the farthest zone uses red.
 
 ## Attributes
 
@@ -21,14 +22,14 @@ A gauge that colors a value according to low, high, and optimum thresholds.
 
 ### Default-scale gauge
 
-Show a value in a gauge with low, high, and optimum thresholds.
+Show a value in the default range from 0 to 1.
 
 ::: example meter
 :::
 
 ### Custom-scale gauge
 
-Use a smaller scale and place the preferred zone near its upper end.
+Set the preferred zone to 90–100 on a scale from 0 to 100.
 
 ::: example meter alternate
 :::

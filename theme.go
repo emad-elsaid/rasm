@@ -52,11 +52,6 @@ func Pad() int {
 	return int(scalar.FloorF(0.4*float32(Unit()) + 0.5))
 }
 
-// IconSize scales the 16-pixel icon slot independently of widget borders.
-func IconSize() int {
-	return 16
-}
-
 // Label alignment options.
 const (
 	AlignLeft   = 0
