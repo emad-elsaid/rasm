@@ -89,6 +89,7 @@ func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	p := &ctx.imagePass
 	if p.cache != nil {
 		outer := *p
+
 		*p = imagePass{outer: &outer}
 	}
 
