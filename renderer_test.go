@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/text"
@@ -23,6 +24,42 @@ func TestNewRenderer(t *testing.T) {
 }
 
 func TestRenderer_DrawNodeImageFit(t *testing.T) {
+	t.Run("exit during zoom probe cancels draw", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		d := gif.Decoder()
+		probe := d.Probe
+		calls := 0
+
+		d.Probe = func(data []byte) (imbuf.ImageInfo, bool) {
+			calls++
+			if calls == 1 {
+				ctx.ImageCache().Exit()
+			}
+
+			return probe(data)
+		}
+
+		cache := NewImageCache(d)
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeGIF(t), FitCover)
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+
+		rd.ViewScale = 2
+		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.Positive(t, calls)
+		require.Zero(t, cache.Stats().Sources)
+		require.Zero(t, cache.Stats().Entries)
+		require.Zero(t, imageNextDue(ctx))
+
+		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.NotZero(t, imageNextDue(ctx))
+	})
+
 	t.Run("switch cache during paint", func(t *testing.T) {
 		n := newTestImageWidget()
 		ctx := NewContext(n)

@@ -1067,18 +1067,13 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	request := target
-	if rd.ViewScale > 0 {
-		request = r.zoomRaster(ctx, target)
-	}
-
 	if ctx != nil && r.kind == imageRefSource && frame == 0 && ctx.imagePass.cache != ctx.ImageCache() {
 		defer ctx.imagePass.begin(ctx.ImageCache()).endPass()
 	}
 
 	rd.prepareTimed(ctx, r.timed, bounds)
 
-	ib, sub, cropped := r.drawFrame(ctx, request, frame == 0)
+	ib, sub, cropped := r.drawFrame(ctx, target, frame == 0, rd.ViewScale > 0)
 	if ib == nil {
 		return
 	}

@@ -299,8 +299,10 @@ func (f imageFile) resolve(epoch imageEpoch) (string, []byte) {
 }
 
 func (f imageFile) info(c *ImageCache) (imbuf.ImageInfo, bool) {
-	epoch := c.currentEpoch()
+	return f.infoAt(c, c.currentEpoch())
+}
 
+func (f imageFile) infoAt(c *ImageCache, epoch imageEpoch) (imbuf.ImageInfo, bool) {
 	for {
 		src, data := f.resolve(epoch)
 		info, ok := c.probeAt(src, data, epoch)
@@ -367,7 +369,7 @@ func samePixels(a, b []uint32) bool {
 func (r *imageRef) drawFrame(
 	ctx *Context,
 	target imbuf.ImageFit,
-	animate bool,
+	animate, zoom bool,
 ) (ib *imbuf.ImBuf, sub imageSubscription, cropped bool) {
 	var file imageFile
 
@@ -393,7 +395,20 @@ func (r *imageRef) drawFrame(
 	}
 
 	c := ctx.ImageCache()
-	sub, data, frame := file.resolveFrame(ctx, c, r.kind == imageRefSource && animate)
+	epoch := c.currentEpoch()
+
+	if zoom && r.kind == imageRefSource {
+		target = file.zoomRaster(c, epoch, target)
+
+		current := c.currentEpoch()
+		if current.lifetime != epoch.lifetime {
+			return nil, sub, false
+		}
+
+		epoch = current
+	}
+
+	sub, data, frame := file.resolveFrame(ctx, c, epoch, r.kind == imageRefSource && animate)
 
 	if frame != nil || sub.source == "" {
 		return frame, sub, false
@@ -414,9 +429,12 @@ func (r *imageRef) drawFrame(
 	return ib, sub, true
 }
 
-func (f imageFile) resolveFrame(ctx *Context, c *ImageCache, animate bool) (imageSubscription, []byte, *imbuf.ImBuf) {
-	epoch := c.currentEpoch()
-
+func (f imageFile) resolveFrame(
+	ctx *Context,
+	c *ImageCache,
+	epoch imageEpoch,
+	animate bool,
+) (imageSubscription, []byte, *imbuf.ImBuf) {
 	for {
 		src, data := f.resolve(epoch)
 
@@ -440,15 +458,14 @@ func (f imageFile) resolveFrame(ctx *Context, c *ImageCache, animate bool) (imag
 }
 
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
-func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFit {
+func (f imageFile) zoomRaster(c *ImageCache, epoch imageEpoch, target imbuf.ImageFit) imbuf.ImageFit {
 	const maxSide = 2048
 
-	if r.kind != imageRefSource || (target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide) {
+	if target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide {
 		return target
 	}
 
-	cache := ctx.ImageCache()
-	info, ok := r.source.info(cache)
+	info, ok := f.infoAt(c, epoch)
 
 	if !ok || info.Flags&imbuf.ImageInfoVector == 0 {
 		return target
