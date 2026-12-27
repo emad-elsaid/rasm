@@ -6,7 +6,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -16,7 +15,7 @@ type Window struct {
 	Title string
 	Size  [2]int // logical pixels
 	Opts  Opts
-	Ctx   *rasm.Context
+	Ctx   *rasm.Context // Routes input and holds the cursor shape; nil after final close.
 	Host  rasm.HostWindow
 
 	Raster *gpu.Raster // RenderRaster's kept frame buffer
@@ -78,15 +77,6 @@ func (a *Window) Bind(combo string, fn func()) func() {
 	return a.Ctx.Bind(combo, fn)
 }
 
-// Cursor is the pointer shape the toolkit asks for (an input.Cursor* id).
-func (a *Window) Cursor() int {
-	if a == nil || a.Ctx == nil {
-		return input.CursorDefault
-	}
-
-	return a.Ctx.Cursor
-}
-
 // Render returns the redrawn region count and submission error; w and h only size headless frames.
 func (a *Window) Render(w, h int, full bool) (int, error) {
 	if a == nil || a.Ctx == nil {
@@ -113,89 +103,6 @@ func (a *Window) RenderRaster(w, h int, full bool) *gpu.Raster {
 	r, _, _ := a.renderFrame(w, h, full)
 
 	return r
-}
-
-// Press sends a pointer press at window coordinates (x, y).
-func (a *Window) Press(x, y, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Press(x, y, mods)
-}
-
-// Release sends a pointer release at window coordinates (x, y).
-func (a *Window) Release(x, y, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Release(x, y, mods)
-}
-
-// Motion sends a pointer move to window coordinates (x, y).
-func (a *Window) Motion(x, y, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Motion(x, y, mods)
-}
-
-// ContextMenu requests a context menu at window coordinates (x, y).
-func (a *Window) ContextMenu(x, y, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.ContextMenu(x, y, mods)
-}
-
-// Key sends a key press using char, keysym and mods; keycode is ignored.
-func (a *Window) Key(char, keysym string, keycode, mods int) int {
-	_ = keycode
-
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Key(char, keysym, mods)
-}
-
-// KeyRelease sends a key release with the supplied modifiers.
-func (a *Window) KeyRelease(keysym string, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.KeyRelease(keysym, mods)
-}
-
-// Wheel sends a scroll delta at window coordinates (x, y).
-func (a *Window) Wheel(x, y, delta, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Wheel(x, y, delta, mods)
-}
-
-// Magnify sends a pinch gesture centered on (x, y).
-func (a *Window) Magnify(x, y int, delta float32, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Magnify(x, y, delta, mods)
-}
-
-// Rotate sends a rotation in degrees around (x, y).
-func (a *Window) Rotate(x, y int, degrees float32, mods int) int {
-	if a == nil || a.Ctx == nil {
-		return 0
-	}
-
-	return a.Ctx.Rotate(x, y, degrees, mods)
 }
 
 type sentinel string

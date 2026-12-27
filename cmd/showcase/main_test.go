@@ -202,8 +202,8 @@ func TestDemo_SetupTabs(t *testing.T) {
 	}
 
 	for _, want := range []*theme.Theme{&next, first} {
-		require.Equal(t, 1, d.app.Key("", "F12", 0, 0))
-		d.app.KeyRelease("F12", 0)
+		require.Equal(t, 1, d.app.Ctx.Key("", "F12", 0))
+		d.app.Ctx.KeyRelease("F12", 0)
 
 		r := d.app.RenderRaster(0, 0, false)
 		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
