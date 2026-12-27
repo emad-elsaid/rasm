@@ -493,7 +493,9 @@ func (n *Sidetabs) removeObsoleteButtons() bool {
 	}
 
 	for _, b := range obsolete {
-		n.Remove(b)
+		if slices.Contains(n.buttons, b) {
+			n.Remove(b)
+		}
 	}
 
 	return len(obsolete) > 0
