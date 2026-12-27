@@ -418,27 +418,24 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := slices.Clone(n.Pages())
 	current := n.Current
 
+	var cleanup bool
+
+	if ctx := n.owner.Ctx(); ctx != nil {
+		cleanup = ctx.Focus != nil || ctx.Grab != nil || ctx.Popups.Len() > 0 || ctx.HoverLayer() != nil
+	}
+
 	for i, c := range pages {
-		live := n.Pages()
-		if n.Current != current || len(live) != len(pages) || live[i] != c {
-			n.owner.Reflow()
-
-			return
-		}
-
-		departing := i != current && c.Visible()
+		departing := cleanup && i != current && c.Visible()
 		c.SetLayoutHidden(i != current)
 
 		// Cleanup can run a nested layout before resizing an earlier sibling.
 		if departing {
 			n.owner.Reflow()
+
+			if n.Current != current || !slices.Equal(pages, n.Pages()) {
+				return
+			}
 		}
-	}
-
-	if n.Current != current || !slices.Equal(pages, n.Pages()) {
-		n.owner.Reflow()
-
-		return
 	}
 
 	if current >= 0 && current < len(pages) {
