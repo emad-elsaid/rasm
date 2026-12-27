@@ -580,7 +580,6 @@ func newDragRig(t *testing.T) *dragRig {
 func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
 
-	root := newParent(parent)
 	a, b := New("A", Opt{}), New("B", Opt{})
 	a.Body.Add(labelNode("A body content"))
 
@@ -588,9 +587,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 		b.Body.Add(labelNode("B body content"))
 	}
 
-	root.Add(a)
-	root.Add(b)
-
+	root := newParent(parent, a, b)
 	ctx := rasm.NewContext(root)
 	ctx.SetAnimations(false)
 	t.Cleanup(ctx.Free)
@@ -1241,6 +1238,24 @@ func TestPanel_Release(t *testing.T) {
 }
 
 func TestPanel_Cancel(t *testing.T) {
+	t.Run("Cancel restores the split panes around the divider", func(t *testing.T) {
+		r := newDragRigIn(t, "split")
+		w := rasm.As[*split.Split](r.root)
+		w.SetResizable(true)
+		r.ctx.Layout()
+		r.press(t, r.a)
+
+		to := r.past(r.b)
+		r.ctx.Motion(to.X, to.Y, 0)
+		require.Same(t, r.b, w.Child(0))
+		require.Same(t, w.Divider(), w.Child(1))
+		r.ctx.CancelPress(0)
+		require.Same(t, r.a, w.Child(0))
+		require.Same(t, w.Divider(), w.Child(1))
+		require.Same(t, r.b, w.Child(2))
+		require.Nil(t, r.ctx.Overlay().Node)
+	})
+
 	cases := []struct {
 		name   string
 		cancel func(r *dragRig) int
@@ -1275,14 +1290,14 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string) *rasm.Base {
+func newParent(name string, a, b *Panel) *rasm.Base {
 	switch name {
 	case "row":
-		return row.New(row.Opt{}).BaseWidget()
+		return row.New(row.Opt{}, a, b).BaseWidget()
 	case "split":
-		return split.New(nil, nil, split.Opt{}).BaseWidget()
+		return split.New(a, b, split.Opt{}).BaseWidget()
 	case "column":
-		return column.New(column.Opt{}).BaseWidget()
+		return column.New(column.Opt{}, a, b).BaseWidget()
 	}
 
 	panic("newParent: unknown " + name)

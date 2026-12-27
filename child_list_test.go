@@ -200,6 +200,38 @@ func TestChildList_Add(t *testing.T) {
 	})
 }
 
+func TestChildList_Replace(t *testing.T) {
+	w := &paneOwner{}
+	w.Init()
+
+	old, next := textfield.New("", "draft", textfield.Opt{}), newDot()
+	source := column.New(column.Opt{}, next)
+
+	require.True(t, w.controls.Add(old))
+
+	s := coretest.New(column.New(column.Opt{}, w, source), 240, 100)
+	defer s.Close()
+
+	old.Activate()
+	next.SetEnabled(false)
+	require.False(t, w.controls.Replace(old, next))
+	require.Same(t, source, next.ParentWidget())
+	require.Same(t, &old.Base, s.Focus())
+	require.Same(t, old, w.Child(1))
+
+	next.SetEnabled(true)
+	require.False(t, w.controls.Replace(&w.left, next))
+	require.False(t, w.controls.Replace(old, &w.right))
+	require.True(t, w.controls.Replace(old, next))
+
+	require.Nil(t, s.Focus())
+	require.Nil(t, old.Parent())
+	require.Zero(t, source.ChildCount())
+	require.Same(t, w, next.ParentWidget())
+	require.Equal(t, []rasm.Widget{&w.left, next, &w.right}, slices.Collect(w.Children()))
+	require.Equal(t, []string{"accept", "accept", "accept", "detach while focused", "detached after cleanup"}, w.events)
+}
+
 func TestChildList_Move(t *testing.T) {
 	w := &paneOwner{}
 	w.Init()

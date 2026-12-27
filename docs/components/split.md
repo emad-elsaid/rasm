@@ -20,6 +20,9 @@ Use `ReplacePane(old, next)` to swap a dynamic pane. Call `s.Remove(pane)` befor
 Removing or replacing a pane during a drag restores the ratio from the start of the drag.
 With one pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
 
+Use `s.Move(pane, index)` to reorder dynamic panes without interrupting an edit. Each pane keeps its weight.
+The right pane has index `2` with a divider and `1` without one. The divider stays between the panes.
+
 For a resizable split, call `panes.Divider().SetTooltip(tooltip.Text("Drag to resize"))` to add a hint to the handle. `Divider()` returns `nil` for a fixed split.
 
 ## Attributes

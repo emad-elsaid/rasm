@@ -2819,7 +2819,11 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	ctx.History.interaction++
 
 	target.Invalidate()
-	ctx.dispatchPress(target, x, y, mods)
+
+	if ctx.Grab == target {
+		ctx.dispatchPress(target, x, y, mods)
+	}
+
 	ctx.updateCursor()
 
 	return 1

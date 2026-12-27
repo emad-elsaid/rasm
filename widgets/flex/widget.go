@@ -199,10 +199,10 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "flex"}
 }
 
-// SetItem replaces a direct child's layout rules and snapshots its basis.
+// SetItem stores a child's layout rules on its owner, even while a popup borrows it.
 func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent() != f.owner {
+	if !f.owns(c) {
 		return
 	}
 
@@ -212,7 +212,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 // Item returns a copy of the child's layout rules.
 func (f *Layout) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent() != f.owner {
+	if !f.owns(c) {
 		return Item{}
 	}
 
@@ -263,6 +263,10 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 
 	f.placeLines(rd, a, cross)
+}
+
+func (f *Layout) owns(c *rasm.Base) bool {
+	return c != nil && f.owner != nil && (c.Parent() == f.owner || f.owner.ChildIndex(c) >= 0)
 }
 
 func (f *Layout) storeItem(c *rasm.Base, item Item) {

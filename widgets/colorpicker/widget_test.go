@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/stretchr/testify/require"
@@ -225,6 +226,33 @@ func TestNew(t *testing.T) {
 }
 
 func TestColorPicker_Destroy(t *testing.T) {
+	t.Run("Host dismisses the picker during Hex press invalidation", func(t *testing.T) {
+		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
+
+		defer s.Close()
+
+		ref := func() weak.Pointer[colorpicker.ColorPicker] {
+			p := openPicker(t, s.Ctx, sw)
+			s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+				if s.Ctx.Grab != nil && s.Ctx.Popups.Len() != 0 {
+					s.Ctx.Popups.CloseAll()
+				}
+			}})
+			s.Click(p.Hex.X+5, p.Hex.Y+5, 0)
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Nil(t, s.Ctx.Grab)
+
+			return weak.Make(p)
+		}()
+
+		require.Eventually(t, func() bool {
+			runtime.GC()
+
+			return ref.Value() == nil
+		}, time.Second, 10*time.Millisecond)
+	})
+
 	t.Run("Dismissed controls cannot edit the swatch", func(t *testing.T) {
 		ctx, sw := colorRig(t)
 		defer ctx.Free()
@@ -327,6 +355,27 @@ func TestColorPicker_SetRGB(t *testing.T) {
 }
 
 func TestColorPicker_Arrange(t *testing.T) {
+	for i, name := range []string{"area", "strip", "tabs", "hue", "saturation", "value", "alpha", "hex", "dropper"} {
+		t.Run("Borrowed "+name+" keeps popup bounds", func(t *testing.T) {
+			sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
+			s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
+
+			defer s.Close()
+
+			p := openPicker(t, s.Ctx, sw)
+			child := p.ChildBase(i)
+			panel := popoverpanel.New(&p.Base, child)
+			s.Ctx.Popups.Open(panel, p, nil)
+			require.Same(t, panel, child.ParentWidget())
+
+			want := child.LayoutRect
+
+			p.Relayout()
+			s.Frame()
+			require.Equal(t, want, child.LayoutRect)
+		})
+	}
+
 	t.Run("Removing the alpha slider closes its nested popup", func(t *testing.T) {
 		sw := swatch.New("", colors.Color{1, 0, 0, 1}, swatch.Opt{})
 		s := coretest.New(column.New(column.Opt{}, sw), 400, 460)
