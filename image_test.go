@@ -131,7 +131,7 @@ func TestContext_ImageCache(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, want, w)
 
-				ib, _, _ := n.ref.drawFrame(n.Ctx(), Pixels(0, 0, 4, 4), imgFit(), false)
+				ib, _, _ := n.ref.drawFrame(n.Ctx(), imgFit(), false)
 				require.NotNil(t, ib)
 				require.Equal(t, want, ib.SrcX)
 			}
@@ -801,7 +801,7 @@ func TestImageCache_Tick(t *testing.T) {
 		path := writeGIF(t)
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 		bounds := Pixels(0, 0, 4, 4)
-		first, _, _ := ref.drawFrame(a, bounds, imgFit(), true)
+		first, _, _ := ref.drawFrame(a, imgFit(), true)
 		require.NotNil(t, first)
 
 		pixel := first.Rect[0]
@@ -812,7 +812,7 @@ func TestImageCache_Tick(t *testing.T) {
 		cache.source(path).animDue = time.Now().Add(-time.Second)
 		require.True(t, cache.Tick())
 
-		still, _, _ := ref.drawFrame(b, bounds, imgFit(), true)
+		still, _, _ := ref.drawFrame(b, imgFit(), true)
 		require.NotNil(t, still)
 		require.Equal(t, pixel, still.Rect[0])
 		require.Empty(t, b.pending)

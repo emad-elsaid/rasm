@@ -76,7 +76,7 @@ func (w *Filebrowser) Init() {
 
 	f := w.state
 
-	f.HistoryLimit, f.RecentLimit = w.HistoryLimit, w.RecentLimit
+	f.HistoryLimit, f.Places().RecentLimit = w.HistoryLimit, w.RecentLimit
 	f.Self = w
 
 	fbBuildHeader(f)
@@ -85,7 +85,6 @@ func (w *Filebrowser) Init() {
 	fbBuildExec(f)
 
 	f.bind()
-	f.PlacesRead()
 
 	w.SetMode(w.InitialMode)
 
@@ -106,16 +105,20 @@ func (w *Filebrowser) Init() {
 		f.Navigate(expandUser(parent), false)
 	}
 
-	if f.Dir == "" && w.Directory != "" {
+	if f.Dir() == "" && w.Directory != "" {
 		f.Navigate(expandUser(w.Directory), false)
 	}
 
-	if f.Dir == "" {
+	if f.Dir() == "" {
 		f.Navigate(".", false)
 	}
 
 	if name != "" {
 		f.setFilename(name)
+	}
+
+	if err := f.Places().Load(); err != nil {
+		f.Err = "Could not read bookmarks"
 	}
 
 	fbBindHandlers(w)
@@ -178,15 +181,14 @@ func fbBuildHeader(f *dialog) {
 
 	f.SearchF = rasm.Init(&search.Search{})
 	f.SearchF.Placeholder = "Filter"
-	f.SearchF.BeforeChange = func() { f.SearchSet(f.SearchF.TextValue()) }
+	f.SearchF.BeforeChange = func() { f.SetSearch(f.SearchF.TextValue()) }
 	f.Self.children.Add(f.SearchF)
 
 	f.BHidden = rasm.Init(&toggle.Toggle{})
 	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
 
 	f.BHidden.BeforeChange = func() {
-		f.Hidden = f.BHidden.Value != 0
-		f.FilterSort()
+		f.SetShowHidden(f.BHidden.Value != 0)
 	}
 	f.Self.children.Add(f.BHidden)
 
@@ -203,7 +205,7 @@ func fbBuildSide(f *dialog) {
 
 	for c, title := range [filelist.FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"} {
 		places := rasm.Init(&fsmenu.Fsmenu{})
-		places.BindPlaces(f.Browser, filelist.FBCategory(c))
+		places.BindBrowser(f.Browser, filelist.FBCategory(c))
 
 		f.Side.Add(rasm.Init(&panel.Panel{Title: title, Content: []rasm.Widget{places}}))
 	}
@@ -216,7 +218,7 @@ func fbBuildExec(f *dialog) {
 	f.Fname.BeforeChange = func() {
 		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {
-			p := filelist.PathResolve(f.Dir, f.Fname.Text)
+			p := filelist.PathResolve(f.Dir(), f.Fname.Text)
 			if filelist.PathIsDir(p) {
 				f.Fname.Text = ""
 				f.Navigate(p, true)
@@ -231,8 +233,7 @@ func fbBuildExec(f *dialog) {
 
 	f.FilterDD = rasm.Init(&dropdown.Dropdown{})
 	f.FilterDD.BeforeChange = func() {
-		f.Filter = int(f.FilterDD.Value)
-		f.FilterSort()
+		f.SetFilter(int(f.FilterDD.Value))
 	}
 	f.Self.children.Add(f.FilterDD)
 
@@ -246,10 +247,8 @@ func (w *Filebrowser) Destroy() {
 	f := w.state
 
 	f.OnNavigate, f.OnSelect, f.OnSubmit, f.OnCancel, f.OnHidden, f.FieldText = nil, nil, nil, nil, nil, nil
-	f.Confirm = ""
 	f.EntriesFree()
-	f.PlacesFree()
-	f.FiltersFree()
+	f.Places().Clear()
 	f.HistoryFree()
 
 	f.Result = nil
@@ -332,7 +331,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	o := flex.Layout{GapUnits: fbSpace, Justify: flex.End}
 
 	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
-	f.FilterDD.SetLayoutVisible(len(f.Filters) > 0)
+	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
 
 	if f.Fname.Visible() {
 		name := flex.Portion(1)
@@ -542,7 +541,7 @@ func (w *Filebrowser) SetDir(path string) {
 
 // Dir returns the current directory with its trailing separator.
 func (w *Filebrowser) Dir() string {
-	return w.state.Dir
+	return w.state.Dir()
 }
 
 // SetFile accepts a filename or a path whose parent becomes the current directory.
@@ -580,7 +579,7 @@ func (w *Filebrowser) SetSearch(query string) {
 
 	if field := w.state.SearchF; field != nil {
 		field.SetTextValue(query)
-		w.state.SearchSet(query)
+		w.state.SetSearch(query)
 		field.Invalidate()
 	}
 
@@ -590,38 +589,33 @@ func (w *Filebrowser) SetSearch(query string) {
 
 // Search returns the current search query.
 func (w *Filebrowser) Search() string {
-	return w.state.Search
+	return w.state.Search()
 }
 
 // SetBookmarksFile reads bookmarks from path.
 func (w *Filebrowser) SetBookmarksFile(path string) {
 	w.Stale()
 
-	w.state.BookmarksPath = path
-	_ = w.state.ReadBookmarks()
+	w.state.Places().BookmarksPath = path
+	if err := w.state.Places().ReadBookmarks(); err != nil {
+		w.state.Err = "Could not read bookmarks"
+	}
+
 	w.Relayout()
 	w.Invalidate()
 }
 
 // BookmarksFile returns the configured bookmarks path.
 func (w *Filebrowser) BookmarksFile() string {
-	return w.state.BookmarksPath
+	return w.state.Places().BookmarksPath
 }
 
 // SetFilters replaces the extension filters and reapplies them to the listing.
 func (w *Filebrowser) SetFilters(filters []string) {
 	w.Stale()
-	w.state.FiltersSet(filters)
-
-	labels := make([]string, len(filters))
-	for i, filter := range w.state.Filters {
-		labels[i] = filter.Label
-	}
-
-	w.state.FilterDD.SetItems(labels)
+	w.state.FilterDD.SetItems(w.state.SetFilters(filters))
 
 	w.state.FilterDD.Value = 0
-	w.state.FilterSort()
 	w.Relayout()
 	w.Invalidate()
 }
@@ -631,13 +625,10 @@ func (w *Filebrowser) SetFilter(index int) {
 	w.Stale()
 
 	f := w.state
-	if f.FilterDD != nil {
-		f.FilterDD.Value = float64(scalar.Clamp(index, 0, max(0, len(f.Filters)-1)))
-		f.Filter = int(f.FilterDD.Value)
-		f.FilterDD.Invalidate()
-	}
+	f.SetFilter(index)
 
-	f.FilterSort()
+	f.FilterDD.Value = float64(f.FilterIndex())
+	f.FilterDD.Invalidate()
 }
 
 // Filter returns the active filter index.
@@ -649,13 +640,12 @@ func (w *Filebrowser) Filter() int {
 func (w *Filebrowser) SetShowHidden(show bool) {
 	w.Stale()
 
-	w.state.Hidden = show
+	w.state.SetShowHidden(show)
+
 	if hidden := w.state.BHidden; hidden != nil {
 		hidden.Value = scalar.Btof(show)
 		hidden.Invalidate()
 	}
-
-	w.state.FilterSort()
 }
 
 // ShowHidden reports whether hidden entries are shown.
@@ -667,26 +657,24 @@ func (w *Filebrowser) ShowHidden() bool {
 func (w *Filebrowser) SetSort(order filelist.FBSort) {
 	w.Stale()
 
-	w.state.Sort = scalar.Clamp(order, filelist.FBSortAlpha, filelist.FBSortSize)
-	w.state.FilterSort()
+	w.state.SetSort(order)
 }
 
 // Sort returns the active sort column.
 func (w *Filebrowser) Sort() filelist.FBSort {
-	return w.state.Sort
+	return w.state.Sort()
 }
 
 // SetInvert switches between normal and reversed sorting.
 func (w *Filebrowser) SetInvert(on bool) {
 	w.Stale()
 
-	w.state.Invert = on
-	w.state.FilterSort()
+	w.state.SetInvert(on)
 }
 
 // Invert reports whether the sorting order is reversed.
 func (w *Filebrowser) Invert() bool {
-	return w.state.Invert
+	return w.state.Invert()
 }
 
 // SetMode updates the listing and action button for the requested dialog mode.
@@ -696,10 +684,9 @@ func (w *Filebrowser) SetMode(mode FBMode) {
 	f := w.state
 
 	f.Mode = scalar.Clamp(mode, FBModeOpen, FBModeDirectory)
-	f.DirectoriesOnly = f.Mode == FBModeDirectory
+	f.SetDirectoriesOnly(f.Mode == FBModeDirectory)
 	f.UpdateExec()
 	w.Relayout()
-	f.FilterSort()
 }
 
 // Mode returns the active dialog mode.
@@ -844,7 +831,7 @@ func (f *dialog) UpdateExec() {
 	labels := [...]string{"Open", "Save", "Accept"}
 	typed := f.Fname.Text
 
-	p := filelist.PathResolve(f.Dir, typed)
+	p := filelist.PathResolve(f.Dir(), typed)
 	overwrite := f.Mode == FBModeSave && typed != "" && filelist.PathExists(p) && !filelist.PathIsDir(p)
 	label := labels[f.Mode]
 
@@ -865,7 +852,7 @@ func (f *dialog) UpdateExec() {
 func (f *dialog) Finish(state FBState) {
 	f.State = state
 	if state == FBStateChosen {
-		f.AddRecent(f.Dir)
+		f.Places().AddRecent(f.Dir())
 		f.SaveBookmarks()
 	}
 
@@ -882,7 +869,7 @@ func (f *dialog) Submit() {
 	}
 
 	typed := f.Fname.Text
-	p := filelist.PathResolve(f.Dir, typed)
+	p := filelist.PathResolve(f.Dir(), typed)
 
 	if typed != "" && filelist.PathIsDir(p) { // a typed folder: go there
 		f.Fname.Text = ""
@@ -896,9 +883,9 @@ func (f *dialog) Submit() {
 	}
 
 	if typed == "" { // no name: a selected folder opens
-		a := f.VisEntry(f.Active)
+		a := f.VisEntry(f.Active())
 		if a != nil && a.Sel && a.Kind != filelist.FBKindFile {
-			f.OpenEntry(f.Active)
+			f.OpenEntry(f.Active())
 		}
 
 		return
@@ -921,9 +908,9 @@ func (f *dialog) fbChoose(paths []string) {
 
 // fbSubmitDirectory chooses the sole selected folder or defaults to the current directory.
 func (f *dialog) fbSubmitDirectory() {
-	p := f.Dir
+	p := f.Dir()
 	if count, last := f.CountSelected(false); count == 1 {
-		p = filelist.PathJoin(f.Dir, f.VisEntry(last).Name)
+		p = filelist.PathJoin(f.Dir(), f.VisEntry(last).Name)
 	}
 
 	f.fbChoose([]string{filelist.PathStripSlash(p)})
@@ -941,7 +928,7 @@ func (f *dialog) fbSubmitSelection() bool {
 	for i := range f.VisibleCount() {
 		e := f.VisEntry(i)
 		if e.Sel && e.Kind == filelist.FBKindFile {
-			v = append(v, filelist.PathJoin(f.Dir, e.Name))
+			v = append(v, filelist.PathJoin(f.Dir(), e.Name))
 		}
 	}
 
@@ -963,17 +950,17 @@ func (f *dialog) bind() {
 }
 
 func (f *dialog) navigated(valid bool) {
-	f.Path.Text = f.Dir
+	f.Path.Text = f.Dir()
 	f.Path.Invalidate()
 
 	if !valid {
 		return
 	}
 
-	f.BPrev.SetEnabled(len(f.Back) > 0)
-	f.BNext.SetEnabled(len(f.Fwd) > 0)
+	f.BPrev.SetEnabled(f.CanGoBack())
+	f.BNext.SetEnabled(f.CanGoForward())
 
-	_, ok := filelist.PathParent(f.Dir)
+	_, ok := filelist.PathParent(f.Dir())
 	f.BParent.SetEnabled(ok)
 
 	f.UpdateExec()

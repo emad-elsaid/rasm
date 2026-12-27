@@ -45,6 +45,12 @@ The view reads `OnState` and `OnEnded` while it displays the player it opened.
 `OnState` can read `view.Video()` even during `Init`.
 Replacing the player or freeing the view stops these callbacks.
 
+`Seek(t)` queues a position for the next draw. A new request
+replaces any pending seek. `Time()` reports the requested position while
+the player decodes from a keyframe across one or more draws. The previous
+frame stays visible until the target frame is ready. If you use `Texture`
+directly, keep calling it to advance the seek, even while paused.
+
 ## Sharing a player
 
 `github.com/emad-elsaid/rasm/widgets/video` includes the MP4 decoder and
