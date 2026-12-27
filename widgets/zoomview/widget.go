@@ -26,6 +26,7 @@ type Point struct {
 // ZoomView clips a child and keeps annotations in its local coordinate system.
 type ZoomView struct {
 	caption text.Text
+	scene   rasm.ChildList
 	rasm.Base
 
 	Content            rasm.Widget
@@ -49,7 +50,8 @@ func (v *ZoomView) Init() {
 		return
 	}
 
-	rasm.InitBase(v)
+	rasm.InitBase(v, &v.scene)
+	v.caption.Decorate()
 
 	v.GuidesX = slices.Clone(v.GuidesX)
 	v.GuidesY = slices.Clone(v.GuidesY)
@@ -62,9 +64,27 @@ func (v *ZoomView) Init() {
 
 	if v.Content != nil {
 		v.Add(v.Content)
+		v.Content = nil
+	}
+}
+
+// Add installs the scene in an empty viewport.
+func (v *ZoomView) Add(child rasm.Widget) bool {
+	return v.scene.ChildCount() == 0 && v.scene.Add(child)
+}
+
+// ChildCount includes the optional scene and the ruler caption.
+func (v *ZoomView) ChildCount() int {
+	return v.scene.ChildCount() + 1
+}
+
+// Child returns the scene followed by the ruler caption.
+func (v *ZoomView) Child(i int) rasm.Widget {
+	if i == v.scene.ChildCount() {
+		return &v.caption
 	}
 
-	v.caption.InitCaption(&v.Base)
+	return v.scene.Child(i)
 }
 
 // WidgetInfo enables middle-button navigation over interactive descendants.
@@ -375,10 +395,8 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 }
 
 func (v *ZoomView) contentChild() *rasm.Base {
-	for _, child := range v.ChildBases() {
-		if child != &v.caption.Base {
-			return child
-		}
+	if child := v.scene.ChildBase(0); child != nil && child.Parent() == &v.Base {
+		return child
 	}
 
 	return nil

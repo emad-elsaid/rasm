@@ -30,10 +30,24 @@ func (w *Vectorscope) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 	w.SetImage(w.Input)
 
 	w.Input = nil
+}
+
+// ChildCount reports the number of inline controls.
+func (*Vectorscope) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Vectorscope) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the plot as a read-only image.

@@ -39,6 +39,20 @@ func (w *TextField) Init() {
 	w.InitFor(w)
 }
 
+// ChildCount reports the number of inline controls.
+func (*TextField) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *TextField) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
+}
+
 // InitFor binds the outer editor before initializing its editing state.
 func (w *TextField) InitFor(owner rasm.Widget) {
 	if w.Widget() != nil {
@@ -46,7 +60,7 @@ func (w *TextField) InitFor(owner rasm.Widget) {
 	}
 
 	rasm.InitBase(owner)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Text)

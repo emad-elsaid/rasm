@@ -52,7 +52,7 @@ type Scene struct {
 func Build(root *column.Column) Scene {
 	p1 := rasm.Init(&panel.Panel{Title: "First Panel"})
 
-	body := p1.Body
+	body := &p1.Body
 	body.Add(rasm.Init(&text.Text{Text: "A label in the first panel"}))
 
 	tabsWidget := rasm.Init(&tabs.Tabs{})

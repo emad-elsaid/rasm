@@ -46,13 +46,27 @@ func (w *DiffView) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 
 	if w.Rows <= 0 {
 		w.Rows = 10
 	}
 
 	w.SetPatch(w.Patch)
+}
+
+// ChildCount reports the number of inline controls.
+func (*DiffView) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *DiffView) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the patch as a read-only document.

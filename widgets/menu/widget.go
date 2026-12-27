@@ -68,7 +68,7 @@ func (n *Menu) Init() {
 	}
 
 	rasm.InitBase(n)
-	n.caption.InitCaption(&n.Base)
+	n.caption.Decorate()
 
 	n.Items = rasm.MenuSpecCopy(n.Items)
 	n.fromRow = -1
@@ -84,6 +84,20 @@ func (n *Menu) Init() {
 			}
 		}
 	}
+}
+
+// ChildCount reports the number of inline controls.
+func (*Menu) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Menu) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // HoveredIndex returns the highlighted row or -1.

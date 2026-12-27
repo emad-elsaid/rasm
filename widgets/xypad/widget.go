@@ -37,8 +37,8 @@ func (w *XYPad) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-	w.valueCaption.InitCaption(&w.Base)
+	w.caption.Decorate()
+	w.valueCaption.Decorate()
 
 	w.Horizontal = w.Horizontal.normalized()
 	w.Vertical = w.Vertical.normalized()
@@ -54,6 +54,23 @@ func (w *XYPad) Init() {
 			w.OnChange(w.XValue, w.YValue)
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*XYPad) ChildCount() int {
+	return 2
+}
+
+// Child returns the inline control at index i.
+func (w *XYPad) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.caption
+	case 1:
+		return &w.valueCaption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes a focusable slider for the active axis.

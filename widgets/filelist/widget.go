@@ -51,10 +51,24 @@ func (w *Filelist) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 
 	w.Hot, w.RenameRow = -1, -1
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
+}
+
+// ChildCount reports the number of inline controls.
+func (*Filelist) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Filelist) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // HoveredIndex returns the hovered file row or -1.

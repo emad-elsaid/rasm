@@ -48,7 +48,7 @@ func (w *GraphEditor) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 
 	w.selected = -1
 	w.hi = Point{Time: 1, Value: 1}
@@ -56,6 +56,20 @@ func (w *GraphEditor) Init() {
 	if w.HeightUnits == 0 {
 		w.HeightUnits = 10
 	}
+}
+
+// ChildCount reports the number of inline controls.
+func (*GraphEditor) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *GraphEditor) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo enables pointer capture for edits and panning.

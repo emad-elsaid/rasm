@@ -44,8 +44,8 @@ func (w *Dial) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-	w.valueCaption.InitCaption(&w.Base)
+	w.caption.Decorate()
+	w.valueCaption.Decorate()
 
 	if span := w.Vmax - w.Vmin; !(span > 0 && span <= math.MaxFloat64) {
 		w.Vmin, w.Vmax = 0, 1
@@ -69,6 +69,23 @@ func (w *Dial) Init() {
 			w.OnChange(w.Value)
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*Dial) ChildCount() int {
+	return 2
+}
+
+// Child returns the inline control at index i.
+func (w *Dial) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.caption
+	case 1:
+		return &w.valueCaption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes a keyboard-focusable numeric slider.

@@ -35,7 +35,7 @@ func (w *LogView) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 
 	if w.Rows <= 0 {
 		w.Rows = 10
@@ -43,6 +43,20 @@ func (w *LogView) Init() {
 
 	w.Filter = strings.ToLower(w.Filter)
 	w.follow = true
+}
+
+// ChildCount reports the number of inline controls.
+func (*LogView) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *LogView) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes a scrollable log to accessibility clients.

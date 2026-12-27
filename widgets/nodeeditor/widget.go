@@ -1476,7 +1476,7 @@ func drawNodeSockets(
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := isInput && so.Value != "" && !linked[[2]int{index, k}]
-				drawSocketLabel(rd, node.Caption, isInput, field, so, row)
+				drawSocketLabel(rd, &node.Caption, isInput, field, so, row)
 			}
 
 			sx0 := x + w

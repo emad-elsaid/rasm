@@ -514,7 +514,7 @@ func liveScene() *rasm.Base {
 	root := rasm.Init(&column.Column{}).BaseWidget()
 	panel := rasm.Init(&panel.Panel{Title: "GL live"})
 
-	body := panel.Body
+	body := &panel.Body
 
 	for range 3 {
 		line := rasm.Init(&row.Row{})

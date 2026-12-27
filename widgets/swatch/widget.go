@@ -39,13 +39,27 @@ func (w *Swatch) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 	w.SetColor(w.Color)
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.ColorValue())
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*Swatch) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Swatch) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // ColorValue returns the current RGBA color.

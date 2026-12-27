@@ -29,8 +29,22 @@ func (n *Dropdown) Init() {
 	}
 
 	rasm.InitBase(n, &n.Choice)
-	n.caption.InitCaption(&n.Base)
+	n.caption.Decorate()
 	n.Configure()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Dropdown) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Dropdown) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies an interactive combo box that owns a popup.

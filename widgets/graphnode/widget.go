@@ -30,9 +30,10 @@ type GraphNode struct {
 	Unclamped bool
 	Collapsed bool
 
-	Items   []string
-	State   State
-	Caption *text.Text
+	Items    []string
+	State    State
+	Caption  text.Text
+	controls rasm.ChildList
 }
 
 // Init binds the graphnode at its final address.
@@ -41,7 +42,8 @@ func (n *GraphNode) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	rasm.InitBase(n, &n.controls)
+	n.Caption.Decorate()
 	n.SetColor(graphNodeColor(n))
 	n.SetPos(n.Location[0], n.Location[1])
 
@@ -62,8 +64,6 @@ func (n *GraphNode) Init() {
 		n.Content = nil
 	}
 
-	n.Caption = &text.Text{}
-	n.Caption.InitCaption(&n.Base)
 	rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
 		cb := n.OnChange
 		if cb == nil {
@@ -100,17 +100,29 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "graphnode", A11yRole: a11y.RoleGroup, Flags: rasm.ClsCollapsible}
 }
 
-// Accept allows a single widget tree for the node's controls.
-func (n *GraphNode) Accept(child *rasm.Base) bool {
-	return n.Caption != nil && child == &n.Caption.Base || n.Body() == nil
+// Add installs a control tree when the body is empty.
+func (n *GraphNode) Add(body rasm.Widget) bool {
+	return n.controls.ChildCount() == 0 && n.controls.Add(body)
+}
+
+// ChildCount includes the caption and optional controls.
+func (n *GraphNode) ChildCount() int {
+	return n.controls.ChildCount() + 1
+}
+
+// Child returns the optional body followed by the caption.
+func (n *GraphNode) Child(i int) rasm.Widget {
+	if i == n.controls.ChildCount() {
+		return &n.Caption
+	}
+
+	return n.controls.Child(i)
 }
 
 // Body returns the optional controls between the sockets.
 func (n *GraphNode) Body() *rasm.Base {
-	for _, child := range n.ChildBases() {
-		if n.Caption == nil || child != &n.Caption.Base {
-			return child
-		}
+	if body := n.controls.ChildBase(0); body != nil && body.Parent() == &n.Base {
+		return body
 	}
 
 	return nil

@@ -35,8 +35,22 @@ func (n *Menubutton) Init() {
 	}
 
 	rasm.InitBase(n)
-	n.caption.InitCaption(&n.Base)
+	n.caption.Decorate()
 	n.SetMenuItems(n.Items)
+}
+
+// ChildCount reports the number of inline controls.
+func (*Menubutton) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Menubutton) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // DisplayText returns the pulldown caption.

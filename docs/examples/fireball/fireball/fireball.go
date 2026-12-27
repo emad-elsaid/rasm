@@ -42,7 +42,21 @@ func (f *Fireball) Init() {
 
 	f.speed, f.heightScale, f.brightness, f.hue = 1, 1, 1, 30
 	rasm.InitBase(f)
-	f.message.InitCaption(&f.Base)
+	f.message.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Fireball) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (f *Fireball) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &f.message
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies the flame preview.

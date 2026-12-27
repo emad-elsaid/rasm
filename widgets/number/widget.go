@@ -90,11 +90,28 @@ func (w *Number) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.caption.InitCaption(&w.Base)
-	w.valueCaption.InitCaption(&w.Base)
+	w.caption.Decorate()
+	w.valueCaption.Decorate()
 
 	w.Hot = -1
 	w.Configure(0.1)
+}
+
+// ChildCount reports the number of inline controls.
+func (*Number) ChildCount() int {
+	return 2
+}
+
+// Child returns the inline control at index i.
+func (w *Number) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.caption
+	case 1:
+		return &w.valueCaption
+	}
+
+	return nil
 }
 
 // Configure initializes the editing range, reset target and format.

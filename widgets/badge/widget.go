@@ -30,7 +30,21 @@ func (n *Badge) Init() {
 	}
 
 	rasm.InitBase(n)
-	n.caption.InitCaption(&n.Base)
+	n.caption.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Badge) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Badge) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // SetBG sets the pill fill, restoring the theme color for zero alpha.

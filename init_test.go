@@ -317,7 +317,7 @@ func TestInit(t *testing.T) {
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
 
-		body := panel.Body
+		body := &panel.Body
 
 		require.NotNil(t, body)
 		require.Same(t, child, body.ChildBase(0))

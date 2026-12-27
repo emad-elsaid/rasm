@@ -39,10 +39,24 @@ func (w *CodeEditor) Init() {
 	}
 
 	w.InitFor(w)
-	w.hint.InitCaption(&w.Base)
+	w.hint.Decorate()
 
 	w.BeforeChange = w.refresh
 	w.refresh()
+}
+
+// ChildCount reports the number of inline controls.
+func (*CodeEditor) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *CodeEditor) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.hint
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the multiline editing capabilities under the codeeditor name.

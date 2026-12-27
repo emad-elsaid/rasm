@@ -23,7 +23,7 @@ type Disclosure struct {
 	OnToggle func(bool)
 	rasm.Base
 	Collapsed bool
-	Body      *column.Column
+	Body      column.Column
 	caption   text.Text
 }
 
@@ -33,18 +33,35 @@ func (w *Disclosure) Init() {
 		return
 	}
 
-	rasm.InitBase(w)
+	if w.Content != nil {
+		w.Body.Content, w.Content = w.Content, nil
+	}
 
-	w.Body = rasm.Init(&column.Column{Content: w.Content})
-	w.Content = nil
-	w.Add(w.Body)
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(w)
+	w.caption.Decorate()
 	w.SetCollapsed(w.Collapsed)
 	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
 		if w.OnToggle != nil {
 			w.OnToggle(open)
 		}
 	}})
+}
+
+// ChildCount includes the body even when collapsed.
+func (*Disclosure) ChildCount() int {
+	return 2
+}
+
+// Child returns the body followed by the heading.
+func (w *Disclosure) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.Body
+	case 1:
+		return &w.caption
+	}
+
+	return nil
 }
 
 // DisplayText returns the heading.
@@ -82,7 +99,7 @@ func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
 		return headerWidth, rd.LayoutUnit()
 	}
 
-	bw, bh := rasm.Natural(w.Body, rd)
+	bw, bh := rasm.Natural(&w.Body, rd)
 
 	return max(headerWidth, bw), rd.LayoutUnit() + bh
 }
@@ -93,7 +110,7 @@ func (w *Disclosure) Arrange(rd *rasm.Renderer) {
 
 	if !w.IsCollapsed() {
 		r, u := w.LayoutRect, rd.LayoutUnit()
-		rasm.Arrange(w.Body, r.Xmin, r.Ymin+u, r.W(), max(0, r.H()-u), rd)
+		rasm.Arrange(&w.Body, r.Xmin, r.Ymin+u, r.W(), max(0, r.H()-u), rd)
 	}
 }
 
@@ -103,7 +120,7 @@ func (w *Disclosure) Hit(x, y int) *rasm.Base {
 		return &w.Base
 	}
 
-	return rasm.Hit(w.Body, x, y)
+	return rasm.Hit(&w.Body, x, y)
 }
 
 // Press toggles the heading.
@@ -178,5 +195,5 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
 	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title, col, false)
 	rd.ClipPop()
-	rasm.DrawTree(w.Body, rd)
+	rasm.DrawTree(&w.Body, rd)
 }

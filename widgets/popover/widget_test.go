@@ -134,9 +134,7 @@ func TestPopover_Press(t *testing.T) {
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := rasm.Init(&column.Column{}).BaseWidget()
-		body.Add(rasm.Init(&text.Text{}))
-		pop.Add(body)
+		Body(pop).Add(rasm.Init(&text.Text{}))
 		root.Add(pop)
 		ctx.Layout()
 		require.Equal(t, 1, pop.Press(&input.Event{Inside: true}))
@@ -164,10 +162,9 @@ func TestBody(t *testing.T) {
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
-		body := rasm.Init(&column.Column{}).BaseWidget()
+		body := Body(pop)
 		keep := rasm.Init(&text.Text{Text: "survives"}).BaseWidget()
 		body.Add(keep)
-		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
 

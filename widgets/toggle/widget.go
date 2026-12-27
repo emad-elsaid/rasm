@@ -41,7 +41,21 @@ func (b *Toggle) Init() {
 
 	rasm.InitBase(b, &b.Boolean)
 	b.Configure()
-	b.caption.InitCaption(&b.Base)
+	b.caption.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Toggle) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (b *Toggle) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &b.caption
+	}
+
+	return nil
 }
 
 // Embossed reports whether the toggle draws a raised background.

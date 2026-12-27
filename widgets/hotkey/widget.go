@@ -33,12 +33,26 @@ func (w *Hotkey) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Text)
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*Hotkey) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Hotkey) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // Arrange fits the shortcut caption.

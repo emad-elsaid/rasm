@@ -46,7 +46,8 @@ type Panel struct {
 	Icon      icons.Icon
 	Pinned    bool
 
-	Body               *panelbody.PanelBody
+	Body               panelbody.PanelBody
+	headers            rasm.ChildList
 	Category           string
 	drag               dragState
 	dragOrig           int
@@ -59,18 +60,17 @@ func (n *Panel) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	if n.Content != nil {
+		n.Body.Content, n.Content = n.Content, nil
+	}
 
-	n.Body = rasm.Init(&panelbody.PanelBody{Content: n.Content})
-	n.Content = nil
-	n.Add(n.Body)
-
+	rasm.InitBase(n, &n.headers)
+	n.caption.Decorate()
 	for _, h := range n.Header {
-		n.Add(h)
+		n.headers.Add(h)
 	}
 
 	n.Header = nil
-	n.caption.InitCaption(&n.Base)
 	rasm.On(n, rasm.Handlers{
 		Toggle: func(open bool) {
 			if n.OnToggle != nil {
@@ -88,6 +88,23 @@ func (n *Panel) Init() {
 			}
 		},
 	})
+}
+
+// ChildCount includes the fixed body and caption around the header controls.
+func (n *Panel) ChildCount() int {
+	return 2 + n.headers.ChildCount()
+}
+
+// Child returns the body, a header control or the title in paint order.
+func (n *Panel) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &n.Body
+	case n.ChildCount() - 1:
+		return &n.caption
+	}
+
+	return n.headers.Child(i - 1)
 }
 
 // DisplayText returns the panel heading.
@@ -341,7 +358,7 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 		return nil
 	}
 
-	return rasm.Hit(n.Body, x, y)
+	return rasm.Hit(&n.Body, x, y)
 }
 
 func panelYInHeader(n *Panel, y int) bool {
@@ -523,7 +540,7 @@ func (n *Panel) Press(e *input.Event) int {
 
 // PanelBody returns the nested content container.
 func (n *Panel) PanelBody() *panelbody.PanelBody {
-	return n.Body
+	return &n.Body
 }
 
 // TrackPress sweeps headers vertically from the original press.

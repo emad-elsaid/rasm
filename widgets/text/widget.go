@@ -76,9 +76,14 @@ func (w *Text) InitCaption(owner *rasm.Base) {
 		return
 	}
 
+	w.Decorate()
+	owner.Add(w)
+}
+
+// Decorate makes the owner responsible for this caption's accessible name.
+func (w *Text) Decorate() {
 	w.caption = true
 	w.Meta.A11yRole = a11y.RoleGeneric
-	owner.Add(w)
 }
 
 // IsCaption reports whether the owner presents this text as a decorative child.

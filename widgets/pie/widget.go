@@ -36,7 +36,7 @@ const (
 type Pie struct {
 	Context *rasm.Context
 	At      *[2]int
-	caption *text.Text
+	caption text.Text
 	rasm.AnimationProgress
 	rasm.Base
 	Hot int
@@ -84,8 +84,7 @@ func (n *Pie) Init() {
 	n.Hot = -1
 	rasm.InitBase(n)
 
-	n.caption = &text.Text{}
-	n.caption.InitCaption(&n.Base)
+	n.caption.Decorate()
 	n.place.Reset()
 
 	n.Items = rasm.MenuSpecCopy(items)
@@ -104,6 +103,20 @@ func (n *Pie) Init() {
 	n.clickStyle = n.key == ""
 	n.opened = ctx.Now()
 	n.Anim = 0 // items grow out of the center (none with reduced motion)
+}
+
+// ChildCount reports the number of inline controls.
+func (*Pie) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Pie) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.
@@ -640,7 +653,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			n.caption.Present(r, it.Text, it.Icon, w.Text, rasm.AlignCenter)
 
 			n.caption.DimIcon = it.Enabled == 0
-			rasm.DrawTree(n.caption, rd)
+			rasm.DrawTree(&n.caption, rd)
 		}
 
 		n.caption.Underline, n.caption.UnderlineEnd = 0, 0

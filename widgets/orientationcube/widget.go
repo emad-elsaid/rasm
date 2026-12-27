@@ -46,7 +46,7 @@ func (w *OrientationCube) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
 
 	if w.HeightUnits == 0 {
 		w.HeightUnits = 7
@@ -58,6 +58,20 @@ func (w *OrientationCube) Init() {
 			w.OnChange(w.Orientation)
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*OrientationCube) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *OrientationCube) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo enables pointer capture while orbiting.

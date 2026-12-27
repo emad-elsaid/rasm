@@ -38,8 +38,8 @@ func (w *RangeSlider) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
-	w.valueCaption.InitCaption(&w.Base)
+	w.caption.Decorate()
+	w.valueCaption.Decorate()
 
 	if span := w.Max - w.Min; !(span > 0 && !math.IsInf(span, 0)) {
 		w.Min, w.Max = 0, 1
@@ -60,6 +60,23 @@ func (w *RangeSlider) Init() {
 			w.OnChange(w.Low, w.High)
 		}
 	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*RangeSlider) ChildCount() int {
+	return 2
+}
+
+// Child returns the inline control at index i.
+func (w *RangeSlider) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.caption
+	case 1:
+		return &w.valueCaption
+	}
+
+	return nil
 }
 
 // WidgetInfo makes the range a focusable slider.

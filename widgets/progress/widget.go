@@ -30,7 +30,21 @@ func (w *Progress) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	w.caption.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Progress) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Progress) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // DisplayText returns the caption over the bar.

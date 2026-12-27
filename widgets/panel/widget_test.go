@@ -44,7 +44,7 @@ func TestPanel_Measure(t *testing.T) {
 	p := rasm.Init(&Panel{})
 	require.NotNil(t, p)
 
-	body := p.Body
+	body := &p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent())
 
@@ -1358,7 +1358,7 @@ func TestPanel_Press(t *testing.T) {
 		require.Equal(t, "panel", p.Type())
 		require.Equal(t, "First", p.DisplayText())
 
-		body := p.Body
+		body := &p.Body
 
 		require.NotNil(t, body)
 		require.Equal(t, 1, body.ChildCount())

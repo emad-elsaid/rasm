@@ -20,6 +20,7 @@ type Popover struct {
 	Text    string
 	rasm.Base
 	Icon    icons.Icon
+	body    column.Column
 	caption text.Text
 }
 
@@ -29,20 +30,27 @@ func (n *Popover) Init() {
 		return
 	}
 
+	n.body.Content, n.Content = n.Content, nil
+	n.body.GapUnits = 0.2
 	rasm.InitBase(n)
+	n.caption.Decorate()
+}
 
-	body := rasm.Init(&column.Column{})
-	body.SetSpacingUnits(0.2)
-	n.Add(body)
-	n.caption.InitCaption(&n.Base)
+// ChildCount includes the popup body and trigger caption.
+func (*Popover) ChildCount() int {
+	return 2
+}
 
-	for _, c := range n.Content {
-		if c != nil {
-			body.Add(c)
-		}
+// Child returns the body or caption at its permanent address.
+func (n *Popover) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &n.body
+	case 1:
+		return &n.caption
 	}
 
-	n.Content = nil
+	return nil
 }
 
 // DisplayText returns the trigger caption.
@@ -66,11 +74,11 @@ func (n *Popover) SetIcon(icon icons.Icon) {
 
 // Body is the node that holds a popover's children.
 func Body(popover *Popover) *column.Column {
-	if popover == nil || popover.ChildCount() == 0 {
+	if popover == nil {
 		return nil
 	}
 
-	return rasm.As[*column.Column](popover.Child(0))
+	return &popover.body
 }
 
 // WidgetInfo marks the button as a popup owner.
@@ -104,8 +112,8 @@ func (n *Popover) Press(e *input.Event) int {
 
 	if menu.OwnsPopup(&n.Base) {
 		ctx.Popups.CloseAll()
-	} else if n.ChildCount() > 0 {
-		ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: n.ChildBase(0)}), n, nil)
+	} else {
+		ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &n.body.Base}, n, nil)
 	}
 
 	return 1
