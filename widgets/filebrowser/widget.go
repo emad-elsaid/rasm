@@ -72,7 +72,6 @@ func New(directory string, o Opt) *Filebrowser {
 
 	f.bind()
 	f.PlacesRead()
-	f.Navigate(".", false)
 
 	o.Apply(widget)
 	widget.SetMode(o.Mode)
@@ -89,12 +88,21 @@ func New(directory string, o Opt) *Filebrowser {
 		widget.SetButton(o.Button)
 	}
 
-	if directory != "" {
-		widget.SetDir(directory)
+	parent, name := filepath.Split(o.File)
+	if parent != "" {
+		f.Navigate(parent, false)
 	}
 
-	if o.File != "" {
-		widget.SetFile(o.File)
+	if f.Dir == "" && directory != "" {
+		f.Navigate(expandUser(directory), false)
+	}
+
+	if f.Dir == "" {
+		f.Navigate(".", false)
+	}
+
+	if name != "" {
+		f.setFilename(name)
 	}
 
 	if o.OnChange != nil || o.OnSubmit != nil {
