@@ -225,7 +225,7 @@ func TestTabs_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	tabs := New(nil, Opt{})
 
-	tabs.Items = []string{"A", "BB"}
+	tabs.SetItems([]string{"A", "BB"})
 
 	page := labelNode("wide page")
 	tabs.Add(page)
@@ -237,11 +237,11 @@ func TestTabs_Measure(t *testing.T) {
 
 	var tabsW float32
 
-	for _, s := range tabs.Items {
+	for _, s := range tabs.Titles() {
 		tabsW += rd.TextWidth(s, false) + 2*rd.LayoutUnit() + 2
 	}
 
-	require.GreaterOrEqual(t, w, tabsW)
+	require.InDelta(t, max(pw, tabsW), w, 0)
 }
 
 func TestTabH(t *testing.T) {
@@ -596,7 +596,288 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
+func TestTabs_A11yDo(t *testing.T) {
+	t.Run("strip controls are not pages", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}}, Opt{})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		control := labelNode("control")
+		n.AddControl(control)
+		s.Frame()
+		require.False(t, n.A11yItem(1, &a11y.Node{}))
+		n.SetCurrent(1)
+		require.Zero(t, n.Current)
+		require.True(t, n.Move(control, 0))
+		require.Zero(t, n.A11yDo(1, a11y.Click))
+		require.Equal(t, []string{"A"}, n.Titles())
+	})
+
+	var changes []int
+
+	n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
+		Current: 1, OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	a11y.Install(s.Ctx)
+	s.Frame()
+	n.SetItems([]string{"A", "B", "C"})
+	s.Frame()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	for _, node := range nodes {
+		if node.Name == "C" {
+			require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: node.ID, Action: a11y.Click}))
+			t.Fatal("published a tab without a page")
+		}
+	}
+
+	require.Zero(t, n.A11yDo(2, a11y.Click))
+	require.False(t, n.A11yItem(-1, &a11y.Node{}))
+	require.Equal(t, []string{"A", "B"}, n.Titles())
+	n.SetCurrent(2)
+	n.SetCurrent(-1)
+	require.Equal(t, 1, n.Current)
+	require.Empty(t, changes)
+
+	third := labelNode("third")
+	n.Add(third)
+	s.Frame()
+
+	nodes, _ = a11y.Tree(s.Ctx, "")
+
+	c := coretest.A11yByName(t, nodes, "C")
+	request := &a11y.Request{ID: c.ID, Action: a11y.Click}
+	require.True(t, a11y.Action(s.Ctx, request))
+	require.Same(t, third, n.CurrentPage())
+	n.Remove(third)
+	require.False(t, a11y.Action(s.Ctx, request))
+	require.Equal(t, 1, n.Current)
+	require.Equal(t, []int{2}, changes)
+}
+
+func TestStrip_SyncPages(t *testing.T) {
+	t.Run("replace last selected page before layout", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{Current: 1})
+		x := labelNode("X")
+
+		n.Remove(n.Pages()[1])
+		n.Add(x)
+		n.Add(labelNode("Y"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, x, n.CurrentPage())
+	})
+
+	for _, pages := range [][]Tab{nil, {{Title: "removed"}}} {
+		t.Run("move first untitled page before layout", func(t *testing.T) {
+			n := New(pages, Opt{})
+			if len(pages) > 0 {
+				n.Remove(n.CurrentPage())
+			}
+
+			a, b := labelNode("A"), labelNode("B")
+			n.Add(a)
+			n.Add(b)
+			require.True(t, n.Move(a, -1))
+			require.Same(t, a, n.CurrentPage())
+
+			s := coretest.New(n, 320, 120)
+
+			defer s.Close()
+
+			s.Frame()
+			require.True(t, a.Visible())
+			require.False(t, b.Visible())
+		})
+	}
+
+	t.Run("move then remove selected page before layout", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{Current: 1})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+		require.True(t, n.Move(c, 0))
+		n.Remove(b)
+		s.Frame()
+		require.Equal(t, []string{"C", "A"}, n.Titles())
+		require.Equal(t, 1, n.Current)
+		require.Same(t, a, n.CurrentPage())
+	})
+
+	t.Run("replace all pages before layout", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
+			OnChange: func(int) { t.Fatal("replacement notified") },
+		})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.Pages()[0], n.Pages()[1]
+		n.Remove(a)
+		n.Remove(b)
+
+		x := labelNode("X")
+		n.Add(x)
+		n.Add(labelNode("Y"))
+		s.Frame()
+		require.Zero(t, n.Current)
+		require.Same(t, x, n.CurrentPage())
+		require.True(t, x.Visible())
+	})
+
+	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}}, Opt{
+		Current: 1, OnChange: func(int) { t.Fatal("removal notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.Remove(a)
+	n.Remove(b)
+	s.Frame()
+	require.Equal(t, []string{"C", "D"}, n.Titles())
+	require.Same(t, c, n.CurrentPage())
+	require.True(t, c.Visible())
+}
+
+func TestStrip_SetItems(t *testing.T) {
+	t.Run("detach callback adds another page before insertion", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
+		parent := &movingParent{move: func() { n.Add(y) }}
+		rasm.InitBase(parent)
+		parent.Add(x)
+		n.Add(x)
+		n.AddAt(z, 0)
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
+	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+		n.Add(labelNode("first"))
+		n.AddAt(labelNode("second"), 0)
+		n.AddControl(labelNode("control"))
+		n.Add(labelNode("third"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", "C"}, n.Titles())
+	})
+
+	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		a, b := labelNode("first"), labelNode("second")
+		n.Add(a)
+		n.Add(b)
+		n.Move(b, 0)
+		require.Equal(t, []string{"B", "A"}, n.Titles())
+
+		c := labelNode("third")
+		n.Add(c)
+		n.Remove(c)
+		n.Add(labelNode("fourth"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", ""}, n.Titles())
+	})
+
+	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
+		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+	require.Zero(t, n.Current)
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.SetCurrent(1)
+	require.True(t, n.Move(a, -1))
+	require.Equal(t, []string{"B", "C", "A"}, n.Titles())
+	require.Same(t, b, n.CurrentPage())
+	s.Frame()
+	require.True(t, b.Visible())
+	require.Same(t, &n.caption.Base, n.Kids[3])
+
+	n.Remove(b)
+	s.Frame()
+	require.Same(t, c, n.CurrentPage())
+	require.Equal(t, []string{"C", "A"}, n.Titles())
+
+	n.SetItems([]string{"Renamed"})
+	require.Equal(t, []string{"Renamed", ""}, n.Titles())
+
+	n.Remove(c)
+	n.Remove(a)
+	s.Frame()
+	require.Empty(t, n.Titles())
+	require.Nil(t, n.CurrentPage())
+	require.Zero(t, n.A11yDo(0, a11y.Click))
+	require.True(t, n.caption.Visible())
+}
+
+type movingParent struct {
+	rasm.Base
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
 func TestNew(t *testing.T) {
+	t.Run("detach moves earlier page", func(t *testing.T) {
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		other := column.New(column.Opt{})
+		parent := &movingParent{move: func() { other.Add(a) }}
+		rasm.InitBase(parent)
+		parent.Add(b)
+
+		n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, b, n.Page())
+		require.Equal(t, []string{"B"}, n.Titles())
+	})
+
 	t.Run("TabsAccessors", func(t *testing.T) {
 		current := -1
 		a, b := column.New(column.Opt{}), column.New(column.Opt{})
