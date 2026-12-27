@@ -382,6 +382,31 @@ func TestContext_Emit(t *testing.T) {
 	})
 }
 
+func TestContext_OnFree(t *testing.T) {
+	ctx := NewContext(nil)
+	done := make(chan struct{})
+
+	var calls []string
+
+	ctx.OnFree(func() {
+		calls = append(calls, "first")
+
+		ctx.OnFree(func() { t.Fatal("registered during cleanup") })
+	})
+
+	go func() {
+		defer close(done)
+
+		ctx.OnFree(func() { calls = append(calls, "second") })
+	}()
+
+	ctx.Free()
+	<-done
+	ctx.Free()
+	require.Nil(t, ctx.cleanup)
+	require.Contains(t, [][]string{{"first"}, {"first", "second"}}, calls)
+}
+
 func TestContext_Free(t *testing.T) {
 	for _, kind := range []string{"hover", "modal"} {
 		t.Run("close while mounting "+kind, func(t *testing.T) {

@@ -316,8 +316,11 @@ func (ctx *Context) SetHost(host Host) {
 	ctx.imageMu.Unlock()
 }
 
-// OnFree registers a cleanup to run once when the context releases its tree.
+// OnFree registers cleanup for the owning goroutine until Free begins.
 func (ctx *Context) OnFree(cleanup func()) {
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
 	if cleanup != nil && !ctx.closed {
 		ctx.cleanup = append(ctx.cleanup, cleanup)
 	}
@@ -335,6 +338,10 @@ func (ctx *Context) Free() {
 
 	ctx.closed = true
 	ctx.pending = nil
+
+	cleanup := ctx.cleanup
+
+	ctx.cleanup = nil
 	ctx.imageMu.Unlock()
 
 	ctx.closeInput()
@@ -351,9 +358,6 @@ func (ctx *Context) Free() {
 		hooks.CtxFree(ctx)
 	}
 
-	cleanup := ctx.cleanup
-
-	ctx.cleanup = nil
 	for _, release := range cleanup {
 		release()
 	}
