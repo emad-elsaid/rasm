@@ -20,10 +20,9 @@ type Scroll struct {
 	rasm.Base
 	rasm.Container
 	Viewport
-	Height               int
-	probed               rasm.Rect
-	lane                 float32
-	thumbRect, lastThumb image.Rectangle
+	Height int
+	probed rasm.Rect
+	lane   float32
 }
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
@@ -33,6 +32,7 @@ type Viewport struct {
 	dragStart int
 	wheelRem  float32
 	extent    float32
+	lastThumb image.Rectangle
 }
 
 // Init binds the scroll at its final address.
@@ -126,7 +126,6 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 func (n *Scroll) Arrange(rd *rasm.Renderer) {
 	if n.ChildCount() == 0 {
 		n.Scroll = 0
-		n.thumbRect = image.Rectangle{}
 
 		return
 	}
@@ -159,20 +158,20 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 
 	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
-
-	n.thumbRect = n.thumbBounds(rd)
 }
 
 // ViewportDamage returns the changed scrollbar lane once layout has settled.
-func (n *Scroll) ViewportDamage() image.Rectangle {
-	if n.thumbRect == n.lastThumb {
+func (n *Viewport) ViewportDamage() image.Rectangle {
+	owner := n.OwnerBase()
+	thumb := n.thumbBounds(rasm.RendererOf(owner))
+	if thumb == n.lastThumb {
 		return image.Rectangle{}
 	}
 
-	lane := n.lastThumb.Union(n.thumbRect)
+	lane := n.lastThumb.Union(thumb)
 
-	n.lastThumb = n.thumbRect
-	lane.Min.Y, lane.Max.Y = n.Y, n.Y+n.H
+	n.lastThumb = thumb
+	lane.Min.Y, lane.Max.Y = owner.Y, owner.Y+owner.H
 
 	return lane
 }
