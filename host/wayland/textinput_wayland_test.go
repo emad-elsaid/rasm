@@ -208,7 +208,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	win.ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
-	n.Edit.Caret = n.Edit.Len
+	n.Edit.Caret = len(n.Edit.Text)
 
 	d.sync(win)
 	require.Equal(t, []string{"enable", "content", "rect", "commit"}, req.kind)
@@ -258,7 +258,7 @@ func TestContextImeApplier_Update(t *testing.T) {
 	win.ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
-	n.Edit.Caret = n.Edit.Len
+	n.Edit.Caret = len(n.Edit.Text)
 
 	a := contextImeApplier{ctx: win.ctx}
 	a.Start()
