@@ -33,7 +33,7 @@ func TestValue(t *testing.T) {
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	name := rasm.As[*textfield.TextField](sel.Child(1))
-	dup, unlink := sel.Kids[3], sel.Kids[4]
+	dup, unlink := sel.ChildBase(3), sel.ChildBase(4)
 
 	root := column.New(column.Opt{}, sel)
 	coretest.Bind(root)
@@ -80,11 +80,11 @@ func TestValue(t *testing.T) {
 func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
 	require.Equal(t, "idselector", sel.Type())
-	require.Len(t, sel.Kids, 5)
+	require.Equal(t, 5, sel.ChildCount())
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	fake := rasm.As[*toggle.Toggle](sel.Child(2))
-	name := sel.Kids[1]
+	name := sel.ChildBase(1)
 
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
@@ -109,16 +109,17 @@ func TestIDSelector_Arrange(t *testing.T) {
 	rd := rasm.NewRenderer()
 	rasm.Arrange(sel, 0, 0, 300, 20, rd)
 
-	name := sel.Kids[1]
+	name := sel.ChildBase(1)
 	width := name.W
 
 	rasm.Arrange(sel, 0, 0, 400, 20, rd)
 	require.Equal(t, width+100, name.W)
 	require.Zero(t, name.Corners)
-	require.Equal(t, 400, sel.Kids[4].X+sel.Kids[4].W)
+	require.Equal(t, 400, sel.ChildBase(4).X+sel.ChildBase(4).W)
 
-	for i, child := range sel.Kids[1:] {
-		prev := sel.Kids[i]
+	for i := range sel.ChildCount() - 1 {
+		child := sel.ChildBase(i + 1)
+		prev := sel.ChildBase(i)
 		require.Equal(t, prev.X+prev.W, child.X)
 	}
 }

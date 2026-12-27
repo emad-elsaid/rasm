@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/emad-elsaid/rasm/input"
@@ -21,7 +22,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 
-	if ctx == nil || popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
+	if ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
 		return
 	}
 
@@ -30,7 +31,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	if parentPopup == nil { // opened from inside a popup: nest under it
-		for nd := owner; nd != nil && parentPopup == nil; nd = nd.Parent {
+		for nd := owner; nd != nil && parentPopup == nil; nd = nd.parent {
 			if s.Index(nd) >= 0 {
 				parentPopup = nd
 			}
@@ -43,17 +44,20 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		s.CloseAll()
 	}
 
-	if owner != nil {
-		popup.Parent = owner
-	} else {
-		popup.Parent = ctx.Root
+	if owner != nil && owner.Ctx() != ctx {
+		return
 	}
 
+	if popup.Has(CapBorrowedBody) && !borrowBody(popup, owner) {
+		return
+	}
+
+	popup.parent = cmp.Or(owner, ctx.Root)
 	ctx.mountTree(popup)
 
 	s.items = append(s.items, popup)
 
-	if anchor := popup.Parent; s.contextMenu == nil && anchor == s.contextTarget &&
+	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
 		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
@@ -96,20 +100,20 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 		p.Invalidate()
 		ctx.forget(p)
 
-		owner := p.Parent
+		owner := p.parent
 		if owner != nil {
 			owner.Invalidate()
 		}
 
 		// Return the borrowed panel body to its owner before freeing the popup.
-		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
-			body := p.Kids[0]
+		if p.Has(CapBorrowedBody) && len(p.kids) > 0 {
+			body := p.kids[0]
 
-			p.Kids = nil
-			body.Parent = owner
+			p.kids = nil
+			body.parent = owner
 		}
 
-		p.Parent = nil
+		p.parent = nil
 		ctx.stopTreeMotions(p)
 		p.Free()
 	}
@@ -151,15 +155,56 @@ func (s *PopupStack) At(i int) *Base {
 // Owner returns the owner of popup i or nil if out of range.
 func (s *PopupStack) Owner(i int) *Base {
 	if i >= 0 && i < len(s.items) {
-		return s.items[i].Parent
+		return s.items[i].parent
 	}
 
 	return nil
 }
 
+func borrowBody(popup, owner *Base) bool {
+	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
+	if !ok || owner == nil || popup.ChildCount() != 0 {
+		return false
+	}
+
+	body := provider.BorrowedBody(owner)
+	if body == nil || body.parent != owner || owner.ChildIndex(body) < 0 {
+		return false
+	}
+
+	// Preserve the owner's slot and layout rules without running detach hooks.
+	popup.kids = []*Base{body}
+	body.parent = popup
+
+	return true
+}
+
+// Dismiss before detaching a borrowed child so the original owner runs its hooks.
+func returnBody(popup, child *Base) *Base {
+	ctx := popup.Ctx()
+	if ctx == nil {
+		return popup
+	}
+
+	i := ctx.Popups.Index(popup)
+	if i < 0 {
+		return popup
+	}
+
+	owner := popup.parent
+
+	ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+
+	if child.parent != owner {
+		return nil
+	}
+
+	return owner
+}
+
 func (s *PopupStack) forget(subtree *Base) {
 	for i, popup := range s.items {
-		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
+		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
 			var after *Base
 
 			if i > 0 {
@@ -215,7 +260,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 			return 0, false
 		}
 
-		if menu.Parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+		if menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
 			s.CloseAfter(s.At(s.Index(menu) - 1))
 
 			return 0, false
@@ -229,7 +274,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 
 func (s *PopupStack) key(e *input.Event) int {
 	top := s.items[len(s.items)-1]
-	if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(e) != 0 {
+	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
 		return 1
 	}
 

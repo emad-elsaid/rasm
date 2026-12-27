@@ -134,7 +134,7 @@ func TestWindow_Transport(t *testing.T) {
 		_, drawErr := p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
 		require.NoError(t, drawErr)
 
-		btn := tools.view.tabs.Kids[7].Kids[0].Kids[2]
+		btn := tools.view.tabs.ChildBase(7).ChildBase(0).ChildBase(2)
 		p.Press(btn.X+5, btn.Y+5, 0)
 		p.Release(btn.X+5, btn.Y+5, 0)
 

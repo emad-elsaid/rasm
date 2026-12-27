@@ -222,7 +222,7 @@ func TestInitBase(t *testing.T) {
 
 		hooked = &detachFixture{
 			Meta:     Metadata{Name: "hooked"},
-			detach:   func(c *Base) { require.Equal(t, hooked.BaseWidget(), c.Parent) },
+			detach:   func(c *Base) { require.Equal(t, hooked.BaseWidget(), c.parent) },
 			detached: func(c *Base) { detached = c },
 		}
 
@@ -231,7 +231,7 @@ func TestInitBase(t *testing.T) {
 		root.Add(child)
 		root.Remove(child)
 		require.Equal(t, child, detached)
-		require.Nil(t, child.Parent)
+		require.Nil(t, child.parent)
 	})
 }
 
@@ -304,7 +304,7 @@ func TestBase_Free(t *testing.T) {
 		parent2.Add(child2)
 		parent2.Free()
 		require.Zero(t, freed)
-		require.Nil(t, child2.Parent)
+		require.Nil(t, child2.parent)
 	})
 
 	t.Run("FreeChildSkipsDetachHooks", func(t *testing.T) {
@@ -339,9 +339,9 @@ func TestBase_Remove(t *testing.T) {
 	root.Add(b)
 	root.Add(c)
 
-	backing := root.Kids[:3:3]
+	backing := root.kids[:3:3]
 	root.Remove(a)
-	require.Equal(t, []*Base{b, c}, root.Kids)
+	require.Equal(t, []*Base{b, c}, root.kids)
 	require.Nil(t, backing[2], "the vacated slot must not retain the node")
 }
 
@@ -358,9 +358,9 @@ func TestBase_AddAt(t *testing.T) {
 		}
 		from.Add(child)
 		require.False(t, target.Add(child))
-		require.Same(t, other.BaseWidget(), child.Parent)
+		require.Same(t, other.BaseWidget(), child.parent)
 		require.Same(t, child, other.Child(0))
-		require.Empty(t, target.Kids)
+		require.Empty(t, target.kids)
 	})
 
 	calls := 0
@@ -378,8 +378,8 @@ func TestBase_AddAt(t *testing.T) {
 
 	require.True(t, to.Add(child))
 	require.Equal(t, 1, calls)
-	require.Equal(t, to, child.Parent)
-	require.Equal(t, []*Base{child}, to.Kids)
+	require.Equal(t, to, child.parent)
+	require.Equal(t, []*Base{child}, to.kids)
 	require.Zero(t, from.ChildCount())
 }
 
@@ -491,7 +491,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(2).Play(first.AnimationPlayer()).Release()
 		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
 		ctx.Root.Add(parent)
-		require.Nil(t, second.Parent)
+		require.Nil(t, second.parent)
 		require.False(t, second.AnimationPlayer().Player().Active())
 	})
 
@@ -535,7 +535,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(2).Play(child.AnimationPlayer()).Release()
 		anim.Setter(sibling.SetHeight).To(3).Play(sibling.AnimationPlayer()).Release()
 		ctx.Root.Add(parent)
-		require.Nil(t, child.Parent)
+		require.Nil(t, child.parent)
 		require.True(t, child.AnimationPlayer().Player().Active())
 		require.True(t, leaf.AnimationPlayer().Player().Active())
 

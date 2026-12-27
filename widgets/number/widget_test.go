@@ -537,7 +537,7 @@ func TestNumber_Drag(t *testing.T) {
 	t.Run("AltDragLinkedFields", func(t *testing.T) {
 		_, n := numberRig(t)
 		peer := New("", 0, Opt{})
-		n.Parent.Add(peer)
+		n.Parent().Add(peer)
 		LinkFields([]*Field{&n.Field, &peer.Field})
 		n.SetValue(3)
 		peer.SetValue(7)
@@ -575,7 +575,7 @@ func TestNumber_Drag(t *testing.T) {
 					owner.Drag(&input.Event{X: 10})
 				}
 
-				require.Nil(t, other.Parent)
+				require.Nil(t, other.Parent())
 				require.InDelta(t, 9.0, other.Value, 0)
 			})
 		}
@@ -639,7 +639,7 @@ func TestNumber_Cancel(t *testing.T) {
 	_, n := numberRig(t)
 	linked := New("", 0, Opt{})
 
-	n.Parent.Add(linked)
+	n.Parent().Add(linked)
 	LinkFields([]*Field{&n.Field, &linked.Field})
 	n.SetValue(3)
 	linked.SetValue(2)

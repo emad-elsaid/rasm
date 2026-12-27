@@ -593,3 +593,19 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, current)
 	})
 }
+
+func TestStrip_Pages(t *testing.T) {
+	a, b := column.New(column.Opt{}), column.New(column.Opt{})
+	n := New([]Tab{{Page: a}, {Page: b}}, Opt{})
+	pages := n.Pages()
+	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
+
+	pages[0] = nil
+
+	require.Same(t, a, n.Child(0))
+
+	n.Move(n.caption, 1)
+	require.Same(t, n.caption, n.Child(1))
+	n.Select(1)
+	require.Same(t, b, n.Page())
+}

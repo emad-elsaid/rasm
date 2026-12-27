@@ -29,10 +29,10 @@ func TestNewChat(t *testing.T) {
 		}
 
 		v := c.history
-		for steps := 0; len(v.Kids[0].Kids) < 3; steps++ {
+		for steps := 0; v.ChildBase(0).ChildCount() < 3; steps++ {
 			require.Less(t, steps, 100)
 
-			row := v.Kids[0]
+			row := v.ChildBase(0)
 			bottom := row.Y + row.H
 			c.app.Ctx.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
 
@@ -41,10 +41,10 @@ func TestNewChat(t *testing.T) {
 			require.Equal(t, bottom+24, row.Y+row.H)
 		}
 
-		table := c.history.Kids[0]
-		require.Greater(t, len(table.Kids), 2)
+		table := c.history.ChildBase(0)
+		require.Greater(t, table.ChildCount(), 2)
 
-		cell := table.Kids[len(table.Kids)-1]
+		cell := table.ChildBase(table.ChildCount() - 1)
 		x, y := cell.X+5, v.Y+20
 		c.app.Ctx.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
 
@@ -105,8 +105,7 @@ func TestNewChat(t *testing.T) {
 		_, drawErr = c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 
-		rows := c.history.Kids
-		heading := rows[len(rows)-1].Kids[0]
+		heading := c.history.ChildBase(c.history.ChildCount() - 1).ChildBase(0)
 
 		x, y := heading.X+2, heading.Y+heading.H/2
 		c.app.Press(x, y, 0)
@@ -159,7 +158,7 @@ func TestNewChat(t *testing.T) {
 
 		_, drawErr = c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
-		require.Less(t, len(c.history.Kids), 100)
+		require.Less(t, c.history.ChildCount(), 100)
 
 		deadline := time.Now().Add(5 * time.Second)
 		for c.cancel != nil && time.Now().Before(deadline) {

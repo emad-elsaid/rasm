@@ -5,18 +5,66 @@ package popoverpanel
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-func TestPopoverPanel_Destroy(t *testing.T) {
-	owner := text.New("Open", text.Opt{})
+func TestNew(t *testing.T) {
 	body := text.New("Value", text.Opt{})
-	owner.Add(body)
+	owner := column.New(column.Opt{}, body)
+	root := column.New(column.Opt{}, owner)
+	s := coretest.New(root, 480, 360)
 
-	popup := New(rasm.BaseOf(owner), rasm.BaseOf(body))
-	require.Same(t, rasm.BaseOf(popup), body.Parent)
-	popup.Destroy()
-	require.Same(t, rasm.BaseOf(owner), body.Parent)
+	defer s.Close()
+
+	owner.SetItem(body, flex.Item{Grow: 3})
+	s.Frame()
+
+	stack := &s.Ctx.Popups
+
+	t.Run("rejected anchor leaves body in place", func(t *testing.T) {
+		popup := New(&owner.Base, &body.Base)
+		stack.Open(popup, text.New("Detached", text.Opt{}), nil)
+		require.Zero(t, stack.Len())
+		require.Same(t, owner, body.ParentWidget())
+		require.Zero(t, popup.ChildCount())
+	})
+
+	t.Run("removing owner dismisses nested popups and preserves layout rules", func(t *testing.T) {
+		popup := New(&owner.Base, &body.Base)
+		stack.Open(popup, owner, nil)
+		require.Same(t, popup, body.ParentWidget())
+		require.Same(t, body, popup.Child(0))
+
+		nested := text.New("Nested", text.Opt{})
+		stack.Open(nested, body, nil)
+		s.Frame()
+		require.Equal(t, 2, stack.Len())
+
+		root.Remove(owner)
+		require.Zero(t, stack.Len())
+		require.Nil(t, nested.ParentWidget())
+		require.Zero(t, popup.ChildCount())
+		require.Same(t, owner, body.ParentWidget())
+		require.Same(t, body, owner.Child(0))
+		require.InDelta(t, 3, owner.Item(body).Grow, 0)
+	})
+
+	t.Run("moving the borrowed child removes the original slot", func(t *testing.T) {
+		child := text.New("Move", text.Opt{})
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		popup := New(&source.Base, &child.Base)
+		stack.Open(popup, source, nil)
+		require.Same(t, popup, child.ParentWidget())
+
+		require.True(t, root.Add(child))
+		require.Zero(t, source.ChildCount())
+		require.Zero(t, stack.Len())
+		require.Same(t, root, child.ParentWidget())
+	})
 }

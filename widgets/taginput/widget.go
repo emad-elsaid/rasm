@@ -88,11 +88,11 @@ func (w *TagInput) Tags() []string {
 func (w *TagInput) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 
-	for _, child := range w.Kids {
+	for _, child := range w.ChildBases() {
 		child.SetEnabled(on)
 	}
 
-	for _, child := range w.field.Parent.Kids {
+	for _, child := range w.field.Parent().ChildBases() {
 		child.SetEnabled(on)
 	}
 }
@@ -127,7 +127,7 @@ func (w *TagInput) RemoveTag(tag string) bool {
 		return false
 	}
 
-	w.Kids[i].Free()
+	w.ChildBase(i).Free()
 
 	w.tags = slices.Delete(w.tags, i, i+1)
 	w.changed()

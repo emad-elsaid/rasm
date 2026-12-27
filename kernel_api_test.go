@@ -19,8 +19,8 @@ func TestNextEditable(t *testing.T) {
 		root.Add(n)
 	}
 
-	require.Same(t, root.Kids[512], nextEditable(root.Kids[511], 1))
-	require.Same(t, root.Kids[512], nextEditable(root.Kids[0], -1))
+	require.Same(t, root.kids[512], nextEditable(root.kids[511], 1))
+	require.Same(t, root.kids[512], nextEditable(root.kids[0], -1))
 }
 
 func TestMetadata_Has(t *testing.T) {

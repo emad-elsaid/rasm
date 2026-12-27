@@ -84,8 +84,8 @@ func (n *Menubutton) PointerMove(e *input.Event) int {
 		return 0
 	}
 
-	owner := ctx.Popups.At(0).Parent
-	if owner != nil && rasm.Is[*Menubutton](owner) && owner.Parent == n.Parent {
+	owner := ctx.Popups.At(0).Parent()
+	if owner != nil && rasm.Is[*Menubutton](owner) && owner.Parent() == n.Parent() {
 		n.open()
 
 		return 1

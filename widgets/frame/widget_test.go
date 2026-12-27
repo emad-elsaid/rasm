@@ -66,7 +66,7 @@ func TestFrame_Arrange(t *testing.T) {
 		b := geomNode(t, 100, 30)
 
 		f := New(a, b)
-		for _, child := range f.Kids {
+		for _, child := range f.ChildBases() {
 			f.SetChildLayout(child, Item{Manager: GeomPack, Anchor: rasm.AnchorW})
 		}
 
@@ -141,7 +141,7 @@ func TestFrame_SetGridWeight(t *testing.T) {
 	f.Add(a)
 	f.Add(b)
 
-	for i, c := range f.Kids {
+	for i, c := range f.ChildBases() {
 		f.SetChildLayout(c, Item{Manager: GeomGrid, Column: i, Sticky: rasm.AnchorW | rasm.AnchorE})
 	}
 

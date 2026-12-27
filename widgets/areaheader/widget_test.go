@@ -57,7 +57,7 @@ func TestIsHeaderSpacer(t *testing.T) {
 		button.New("b", button.Opt{}),
 	)
 	require.Equal(t, "areaheader", hdr.Type())
-	require.False(t, isHeaderSpacer(hdr.Kids[0]))
-	require.True(t, isHeaderSpacer(hdr.Kids[1]))
-	require.False(t, isHeaderSpacer(hdr.Kids[2]))
+	require.False(t, isHeaderSpacer(hdr.ChildBase(0)))
+	require.True(t, isHeaderSpacer(hdr.ChildBase(1)))
+	require.False(t, isHeaderSpacer(hdr.ChildBase(2)))
 }

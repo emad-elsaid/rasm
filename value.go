@@ -10,7 +10,7 @@ import (
 
 // CopyValue writes a formatted value to the owning clipboard.
 func CopyValue(n *Base) {
-	if provider, ok := n.Widget.(TextProvider); ok {
+	if provider, ok := n.widget.(TextProvider); ok {
 		s, ok := provider.ToText()
 		if !ok {
 			return
@@ -25,7 +25,7 @@ func CopyValue(n *Base) {
 // PasteValue parses the trimmed clipboard contents into a widget.
 func PasteValue(n *Base) {
 	ctx := n.Ctx()
-	parser, ok := n.Widget.(TextParser)
+	parser, ok := n.widget.(TextParser)
 
 	if ctx == nil || !ok {
 		return
@@ -38,7 +38,7 @@ func PasteValue(n *Base) {
 // ValueKey handles shared value shortcuts and reports whether it consumed the key.
 func ValueKey(widget Widget, e *input.Event) bool {
 	n := BaseOf(widget)
-	c := n.Widget
+	c := n.widget
 
 	if e.Mods&input.Ctrl != 0 && e.Mods&input.Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
@@ -86,7 +86,7 @@ func ValueKey(widget Widget, e *input.Event) bool {
 // NodeKey dispatches to the widget's key handler or uses shared value shortcuts if absent.
 func NodeKey(widget Widget, e *input.Event) bool {
 	n := BaseOf(widget)
-	if handler, ok := n.Widget.(KeyHandler); ok {
+	if handler, ok := n.widget.(KeyHandler); ok {
 		return handler.Key(e) != 0
 	}
 
@@ -96,7 +96,7 @@ func NodeKey(widget Widget, e *input.Event) bool {
 // ValueWheel steps the value on Ctrl+wheel and returns one if handled.
 func ValueWheel(widget Widget, e *input.Event) int {
 	n := BaseOf(widget)
-	if stepper, ok := n.Widget.(Stepper); e.Mods&input.Ctrl != 0 && ok {
+	if stepper, ok := n.widget.(Stepper); e.Mods&input.Ctrl != 0 && ok {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
@@ -117,7 +117,7 @@ func ResetValue(w Widget) {
 		return
 	}
 
-	if resetter, ok := n.Widget.(Resetter); ok {
+	if resetter, ok := n.widget.(Resetter); ok {
 		resetter.Reset()
 	}
 }

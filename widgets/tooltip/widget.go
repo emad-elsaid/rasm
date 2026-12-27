@@ -87,7 +87,7 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 // HasHoverOverlay reports whether the hint is detached or already on this control.
 func (s *Support) HasHoverOverlay() bool {
 	return s.content != nil &&
-		(s.content.Parent == nil && s.content.Ctx() == nil || s.active != nil && s.content.Parent == &s.active.Base)
+		(s.content.Parent() == nil && s.content.Ctx() == nil || s.active != nil && s.content.Parent() == &s.active.Base)
 }
 
 // HoverOverlay starts the delay unless the host requests immediate display.
@@ -122,11 +122,11 @@ func available(n *rasm.Base) bool {
 		return false
 	}
 
-	if n.Parent == nil {
+	if n.Parent() == nil {
 		return n.Ctx() == nil
 	}
 
-	layer := rasm.As[*Tooltip](n.Parent)
+	layer := rasm.As[*Tooltip](n.ParentWidget())
 
 	return layer != nil && layer.borrowed == n
 }
@@ -136,19 +136,19 @@ func description(n *rasm.Base) string {
 		return ""
 	}
 
-	if l, ok := n.Widget.(interface{ LabelValue() string }); ok {
+	if l, ok := n.Widget().(interface{ LabelValue() string }); ok {
 		if label := l.LabelValue(); label != "" {
 			return label
 		}
 	}
 
-	if field, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+	if field, ok := n.Widget().(interface{ InputStyle() (string, rune) }); ok {
 		if placeholder, mask := field.InputStyle(); mask != 0 {
 			return placeholder
 		}
 	}
 
-	if t, ok := n.Widget.(interface{ DisplayText() string }); ok {
+	if t, ok := n.Widget().(interface{ DisplayText() string }); ok {
 		if label := t.DisplayText(); label != "" {
 			return label
 		}
@@ -156,7 +156,7 @@ func description(n *rasm.Base) string {
 
 	var parts []string
 
-	for _, child := range n.Kids {
+	for _, child := range n.ChildBases() {
 		if label := description(child); label != "" {
 			parts = append(parts, label)
 		}
@@ -168,7 +168,7 @@ func description(n *rasm.Base) string {
 // Of returns the readable hint text on a widget, or an empty string if unsupported.
 func Of(w rasm.Widget) string {
 	if n := rasm.BaseOf(w); n != nil {
-		if t, ok := n.Widget.(interface{ TooltipText() string }); ok {
+		if t, ok := n.Widget().(interface{ TooltipText() string }); ok {
 			return t.TooltipText()
 		}
 	}
@@ -179,7 +179,7 @@ func Of(w rasm.Widget) string {
 // Show displays the current hint immediately for a headless host.
 func Show(ctx *rasm.Context) {
 	if layer := ctx.HoverLayer(); layer != nil {
-		if w, ok := layer.Widget.(*Tooltip); ok && !w.Visible() {
+		if w, ok := layer.Widget().(*Tooltip); ok && !w.Visible() {
 			w.show()
 		}
 
@@ -245,12 +245,12 @@ func (w *Tooltip) Destroy() {
 
 // Measure reserves the child's natural size and the hint padding.
 func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
-	if len(w.Kids) == 0 {
+	if w.ChildCount() == 0 {
 		return 0, 0
 	}
 
 	h := rd.LineHeight()
-	contentW, contentH := rasm.Natural(w.Kids[0], rd)
+	contentW, contentH := rasm.Natural(w.ChildBase(0), rd)
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -263,14 +263,14 @@ func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the content inside the padded surface.
 func (w *Tooltip) Arrange(rd *rasm.Renderer) {
-	if len(w.Kids) == 0 {
+	if w.ChildCount() == 0 {
 		return
 	}
 
 	h := rd.LineHeight()
 	x, y := h*0.975, h*0.64
 	r := w.LayoutRect
-	rasm.Arrange(w.Kids[0], r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
+	rasm.Arrange(w.ChildBase(0), r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
 }
 
 // DrawBackground paints the shadow and flat surface shared by hover and drag hints.
@@ -345,13 +345,13 @@ func (w *Tooltip) release() {
 
 func (w *Tooltip) borrow() bool {
 	child := w.source.content
-	if child == w.borrowed && child != nil && child.Parent == &w.Base {
+	if child == w.borrowed && child != nil && child.Parent() == &w.Base {
 		return true
 	}
 
 	w.release()
 
-	if child == nil || child.Parent != nil || child.Ctx() != nil || !w.Add(child) {
+	if child == nil || child.Parent() != nil || child.Ctx() != nil || !w.Add(child) {
 		return false
 	}
 
@@ -367,7 +367,7 @@ func (w *Tooltip) show() {
 		return
 	}
 
-	if ctx.Grab != nil || ctx.HoverTarget() != w.Parent || !w.borrow() {
+	if ctx.Grab != nil || ctx.HoverTarget() != w.Parent() || !w.borrow() {
 		ctx.DismissHover()
 
 		return
@@ -392,13 +392,13 @@ func maxWidth(rd *rasm.Renderer) float32 {
 func resetMeasurements(n *rasm.Base) {
 	n.ResetMeasurement()
 
-	for _, child := range n.Kids {
+	for _, child := range n.ChildBases() {
 		resetMeasurements(child)
 	}
 }
 
 func (w *Tooltip) place(rd *rasm.Renderer, width, height float32) {
-	r := bounds(w.Ctx(), w.Parent, int(width+0.5), int(height+0.5))
+	r := bounds(w.Ctx(), w.Parent(), int(width+0.5), int(height+0.5))
 	rasm.Arrange(w, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 }
 

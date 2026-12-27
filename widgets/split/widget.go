@@ -175,7 +175,7 @@ func (w *Split) paneItem(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Ite
 func (w *Split) panes() (first, second *rasm.Base) {
 	var left *rasm.Base
 
-	for _, child := range w.Kids {
+	for _, child := range w.ChildBases() {
 		if w.grip != nil && child == &w.grip.Base {
 			continue
 		}

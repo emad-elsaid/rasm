@@ -145,7 +145,7 @@ func TestNew(t *testing.T) {
 			Padding: 4,
 		}, a, b)
 		require.Equal(t, "column", col.Type())
-		require.Len(t, col.Kids, 2)
+		require.Equal(t, 2, col.ChildCount())
 		require.Same(t, a, col.Child(0))
 		require.Same(t, b, col.Child(1))
 

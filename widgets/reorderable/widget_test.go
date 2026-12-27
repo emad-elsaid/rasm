@@ -139,7 +139,7 @@ func TestReorderable_Release(t *testing.T) {
 
 			require.NoError(t, err)
 			require.True(t, painted)
-			require.Same(t, &first.Base, w.Kids[0])
+			require.Same(t, &first.Base, w.ChildBase(0))
 			require.Empty(t, moves)
 
 			switch action {
@@ -150,7 +150,7 @@ func TestReorderable_Release(t *testing.T) {
 			case "drop":
 				s.Release(x, y, 0)
 				s.Frame()
-				require.Same(t, &first.Base, w.Kids[2])
+				require.Same(t, &first.Base, w.ChildBase(2))
 				require.Greater(t, first.Y, last.Y)
 				require.Equal(t, [][2]int{{0, 2}}, moves)
 				s.Click(first.X+5, first.Y+first.H/2, 0)
@@ -162,7 +162,7 @@ func TestReorderable_Release(t *testing.T) {
 			}
 
 			require.Empty(t, moves)
-			require.Same(t, &first.Base, w.Kids[0])
+			require.Same(t, &first.Base, w.ChildBase(0))
 		})
 	}
 }

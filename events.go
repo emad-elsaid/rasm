@@ -383,11 +383,11 @@ func eventText(n *Base, index int) string {
 		return ""
 	}
 
-	if c, ok := n.Widget.(RowTextProvider); ok {
+	if c, ok := n.widget.(RowTextProvider); ok {
 		return c.RowText(index)
 	}
 
-	if items, ok := n.Widget.(interface{ ItemText(index int) string }); ok {
+	if items, ok := n.widget.(interface{ ItemText(index int) string }); ok {
 		return items.ItemText(index)
 	}
 

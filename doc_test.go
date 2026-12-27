@@ -1081,8 +1081,8 @@ func sampleBrowser(dir string) rasm.Widget {
 	w := filebrowser.New(dir, filebrowser.Opt{})
 	w.SetSearch("missing-asset")
 
-	for _, child := range w.Kids {
-		if field, ok := child.Widget.(*textfield.TextField); ok {
+	for child := range w.Children() {
+		if field, ok := child.(*textfield.TextField); ok {
 			field.Text = "Assets"
 		}
 	}

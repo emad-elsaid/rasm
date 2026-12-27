@@ -16,10 +16,10 @@ import (
 
 // Base holds shared widget state. Do not copy it after initialization.
 type Base struct {
-	Widget Widget // owning instance, set by InitBase
+	widget Widget // owning instance, set by InitBase
 	Meta   Metadata
-	Parent *Base
-	Kids   []*Base
+	parent *Base
+	kids   []*Base
 
 	ctxRoot   *Context // set on a context's root
 	handler   *Handlers
@@ -105,7 +105,7 @@ func (n *Base) Enabled() bool {
 // Lineage yields the node and its parents up to the root.
 func (n *Base) Lineage() iter.Seq[*Base] {
 	return func(yield func(*Base) bool) {
-		for p := n; p != nil; p = p.Parent {
+		for p := n; p != nil; p = p.parent {
 			if !yield(p) {
 				return
 			}
@@ -140,16 +140,16 @@ func (n *Base) A11yLinks() *a11y.Links {
 
 // A11yParent returns the parent or nil at the root.
 func (n *Base) A11yParent() a11y.Source {
-	return accessible(n.Parent)
+	return accessible(n.parent)
 }
 
 // A11yChild returns a child in tree order or nil past the end.
 func (n *Base) A11yChild(i int) a11y.Source {
-	if i < 0 || i >= len(n.Kids) {
+	if i < 0 || i >= len(n.kids) {
 		return nil
 	}
 
-	return n.Kids[i]
+	return n.kids[i]
 }
 
 // A11yContext returns the window containing the widget.
@@ -175,7 +175,7 @@ func (n *Base) A11yInfo() a11y.Info {
 
 // A11yControl exposes the concrete widget's optional reader capabilities.
 func (n *Base) A11yControl() any {
-	return n.Widget
+	return n.widget
 }
 
 // A11yFocus gives keyboard focus to an editor requested by the reader.
@@ -212,11 +212,11 @@ func accessible(n *Base) a11y.Source {
 // InitBase initializes the widget and each supplied pointer to an embedded component.
 func InitBase(w Widget, parts ...Component) *Base {
 	n := BaseOf(w)
-	if n == nil || n.Widget != nil {
+	if n == nil || n.widget != nil {
 		return n
 	}
 
-	n.Widget = w
+	n.widget = w
 	if _, ok := w.(Framer); ok {
 		n.frame = &frameState{}
 	}
@@ -254,7 +254,7 @@ func BaseOf(w Widget) *Base {
 
 func constructedBase(w Widget) *Base {
 	n := BaseOf(w)
-	if n == nil || n.Widget == nil {
+	if n == nil || n.widget == nil {
 		return nil
 	}
 
@@ -268,7 +268,7 @@ func (n *Base) Type() string {
 
 // Ctx returns the context containing the widget, or nil if detached.
 func (n *Base) Ctx() *Context {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		if n.ctxRoot != nil {
 			return n.ctxRoot
 		}
@@ -284,7 +284,7 @@ func (n *Base) Add(child Widget) bool {
 
 // AddAt reparents a child at index, with -1 placing it last.
 func (n *Base) AddAt(w Widget, index int) bool {
-	if n == nil || n.Widget == nil {
+	if n == nil || n.widget == nil {
 		return false
 	}
 
@@ -293,39 +293,39 @@ func (n *Base) AddAt(w Widget, index int) bool {
 		return false
 	}
 
-	if n.Parent.IsWithin(child) {
+	if n.parent.IsWithin(child) {
 		return false // under itself: the tree would be a cycle
 	}
 
-	if c, ok := n.Widget.(ChildAcceptor); ok && child.Parent != n && !c.Accept(child) {
+	if c, ok := n.widget.(ChildAcceptor); ok && child.parent != n && !c.Accept(child) {
 		return false
 	}
 
-	if child.Parent == n {
+	if child.parent == n {
 		// a reorder inside one parent never detaches
 		n.Move(child, index)
 
 		return true
 	}
 
-	if child.Parent != nil {
+	if child.parent != nil {
 		// keep alive across the move
 		nodeDetach(child, n.Ctx())
 
-		if child.Parent != nil || child.ctxRoot != nil || n.IsWithin(child) {
+		if child.parent != nil || child.ctxRoot != nil || n.IsWithin(child) {
 			return false
 		}
 	}
 
-	if index < 0 || index > len(n.Kids) {
-		index = len(n.Kids)
+	if index < 0 || index > len(n.kids) {
+		index = len(n.kids)
 	}
 
-	n.Kids = append(n.Kids, nil)
-	copy(n.Kids[index+1:], n.Kids[index:])
+	n.kids = append(n.kids, nil)
+	copy(n.kids[index+1:], n.kids[index:])
 
-	n.Kids[index] = child
-	child.Parent = n
+	n.kids[index] = child
+	child.parent = n
 
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.mountTree(child)
@@ -343,7 +343,7 @@ func (n *Base) Remove(w Widget) {
 	}
 
 	child := BaseOf(w)
-	if child == nil || child.Parent != n {
+	if child == nil || child.parent != n {
 		return
 	}
 
@@ -358,21 +358,17 @@ func (n *Base) Move(w Widget, index int) bool {
 	}
 
 	child := BaseOf(w)
-	if n == nil || child == nil || child.Parent != n {
+	if n == nil || child == nil || child.parent != n {
 		return false
 	}
 
-	from := 0
-	for from < len(n.Kids) && n.Kids[from] != child {
-		from++
-	}
-
-	if from == len(n.Kids) {
+	from := n.ChildIndex(child)
+	if from < 0 {
 		return false
 	}
 
-	if index < 0 || index >= len(n.Kids) {
-		index = len(n.Kids) - 1
+	if index < 0 || index >= len(n.kids) {
+		index = len(n.kids) - 1
 	}
 
 	if from == index {
@@ -381,12 +377,12 @@ func (n *Base) Move(w Widget, index int) bool {
 
 	// shift the ones between, in place
 	if from < index {
-		copy(n.Kids[from:index], n.Kids[from+1:index+1])
+		copy(n.kids[from:index], n.kids[from+1:index+1])
 	} else {
-		copy(n.Kids[index+1:from+1], n.Kids[index:from])
+		copy(n.kids[index+1:from+1], n.kids[index:from])
 	}
 
-	n.Kids[index] = child
+	n.kids[index] = child
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
 	n.Relayout()
@@ -394,16 +390,49 @@ func (n *Base) Move(w Widget, index int) bool {
 	return true
 }
 
+// Widget returns the concrete instance bound by InitBase, or nil for a missing node.
+func (n *Base) Widget() Widget {
+	if n == nil {
+		return nil
+	}
+
+	return n.widget
+}
+
+// Parent returns the parent node, including a popup or hover anchor.
+func (n *Base) Parent() *Base {
+	return n.parent
+}
+
+// ChildIndex returns the direct child's position or -1 if absent.
+func (n *Base) ChildIndex(child *Base) int {
+	return slices.Index(n.kids, child)
+}
+
+// ChildBase returns the child node at i, or nil outside the child list.
+func (n *Base) ChildBase(i int) *Base {
+	if i < 0 || i >= len(n.kids) {
+		return nil
+	}
+
+	return n.kids[i]
+}
+
+// ChildBases visits child indices and nodes in tree order.
+func (n *Base) ChildBases() iter.Seq2[int, *Base] {
+	return slices.All(n.kids)
+}
+
 // ChildCount returns the number of direct children.
 func (n *Base) ChildCount() int {
-	return len(n.Kids)
+	return len(n.kids)
 }
 
 // Children visits the concrete children in tree order.
 func (n *Base) Children() iter.Seq[Widget] {
 	return func(yield func(Widget) bool) {
-		for _, child := range n.Kids {
-			if !yield(child.Widget) {
+		for _, child := range n.kids {
+			if !yield(child.widget) {
 				return
 			}
 		}
@@ -412,32 +441,31 @@ func (n *Base) Children() iter.Seq[Widget] {
 
 // ParentWidget returns the owning parent, or nil at the root.
 func (n *Base) ParentWidget() Widget {
-	if n.Parent == nil {
-		return nil
-	}
-
-	return n.Parent.Widget
+	return n.parent.Widget()
 }
 
 // Child returns the widget at index i, or nil outside the child list.
 func (n *Base) Child(i int) Widget {
-	if i >= 0 && i < len(n.Kids) {
-		return n.Kids[i].Widget
-	}
-
-	return nil
+	return n.ChildBase(i).Widget()
 }
 
 // Detaching reports whether the current parent is removing the widget.
 func (n *Base) Detaching() bool {
-	return n.Parent != nil && n.detaching == n.Parent
+	return n.parent != nil && n.detaching == n.parent
 }
 
 // Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
 func nodeDetach(child *Base, next *Context) {
-	p := child.Parent
+	p := child.parent
 	if p == nil {
 		return
+	}
+
+	if p.Has(CapBorrowedBody) {
+		p = returnBody(p, child)
+		if p == nil {
+			return
+		}
 	}
 
 	previous := child.detaching
@@ -446,11 +474,11 @@ func nodeDetach(child *Base, next *Context) {
 
 	defer func() { child.detaching = previous }()
 
-	if c, ok := p.Widget.(ChildDetacher); ok {
+	if c, ok := p.widget.(ChildDetacher); ok {
 		c.Detach(child)
 	}
 
-	if child.Parent != p {
+	if child.parent != p {
 		return
 	}
 
@@ -462,15 +490,15 @@ func nodeDetach(child *Base, next *Context) {
 		p.Relayout()
 	}
 
-	if child.Parent != p {
+	if child.parent != p {
 		return
 	}
 
-	if i := slices.Index(p.Kids, child); i >= 0 {
-		p.Kids = slices.Delete(p.Kids, i, i+1)
+	if i := p.ChildIndex(child); i >= 0 {
+		p.kids = slices.Delete(p.kids, i, i+1)
 	}
 
-	child.Parent = nil
+	child.parent = nil
 	child.layoutHidden = false
 
 	if ctx != next || next == nil {
@@ -481,7 +509,7 @@ func nodeDetach(child *Base, next *Context) {
 		ctx.stopTreeMotions(child)
 	}
 
-	if c, ok := p.Widget.(DetachObserver); ok {
+	if c, ok := p.widget.(DetachObserver); ok {
 		c.Detached(child)
 	}
 }
@@ -516,7 +544,7 @@ func (n *Base) Relayout() {
 
 // Stale invalidates cached measurements for the widget and its ancestors.
 func (n *Base) Stale() {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		n.natGen = nil
 		n.arrange = true
 	}
@@ -540,7 +568,7 @@ func (n *Base) Free() {
 
 // IsWithin reports whether the widget is subtree or one of its descendants.
 func (n *Base) IsWithin(subtree *Base) bool {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		if n == subtree {
 			return true
 		}
@@ -579,8 +607,8 @@ func (n *Base) AnimationClock() *anim.Player {
 }
 
 func animationOwner(owner any) any {
-	if n, ok := owner.(*Base); ok && n != nil && n.Widget != nil {
-		return n.Widget
+	if n, ok := owner.(*Base); ok && n != nil && n.widget != nil {
+		return n.widget
 	}
 
 	return owner
@@ -756,7 +784,7 @@ func (n *Base) ShiftTree(dx, dy int) {
 		g.Clip = g.Clip.Add(image.Pt(dx, dy))
 	}
 
-	for _, c := range n.Kids {
+	for _, c := range n.kids {
 		c.ShiftTree(dx, dy)
 	}
 }
@@ -787,7 +815,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		n.Accessibility.Release()
 	}
 
-	if n.Parent != nil {
+	if n.parent != nil {
 		nodeDetach(n, nil)
 	} else if ctx != nil {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
@@ -823,12 +851,12 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		n.detached = nil
 	}
 
-	kids := append([]*Base(nil), n.Kids...)
+	kids := append([]*Base(nil), n.kids...)
 
-	n.Kids = nil
+	n.kids = nil
 
 	for _, c := range kids {
-		c.Parent = nil // Clear the parent first to skip detach hooks.
+		c.parent = nil // Clear the parent first to skip detach hooks.
 		if c.Retained {
 			c.detachA11yLinks(c)
 
@@ -839,7 +867,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	}
 
 	n.frame = nil
-	if c, ok := n.Widget.(Finalizer); ok {
+	if c, ok := n.widget.(Finalizer); ok {
 		c.Destroy()
 	}
 }
@@ -848,18 +876,10 @@ func (n *Base) embeddedBase() *Base {
 	return n
 }
 
-func (n *Base) owner() Widget {
-	if n == nil {
-		return nil
-	}
-
-	return n.Widget
-}
-
 func (n *Base) detachA11yLinks(root *Base) {
 	n.Accessibility.Detach(root)
 
-	for _, child := range n.Kids {
+	for _, child := range n.kids {
 		child.detachA11yLinks(root)
 	}
 }
@@ -878,7 +898,7 @@ func (n *Base) setInteractive(field *bool, on, layout bool) {
 	}
 
 	if !on {
-		if w, ok := n.Widget.(interface{ CancelInteraction() }); ok {
+		if w, ok := n.widget.(interface{ CancelInteraction() }); ok {
 			w.CancelInteraction()
 		}
 

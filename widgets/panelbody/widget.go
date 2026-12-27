@@ -63,7 +63,7 @@ func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item)
 }
 
 func isSubpanel(n *rasm.Base) bool {
-	_, ok := n.Widget.(interface{ PanelBody() *PanelBody })
+	_, ok := n.Widget().(interface{ PanelBody() *PanelBody })
 
 	return ok
 }

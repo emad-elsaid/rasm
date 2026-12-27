@@ -975,7 +975,7 @@ func NodeClearMarks(widget rasm.Widget) {
 		t.rowIconUsr = nil
 	}
 
-	for _, kid := range n.Kids {
+	for kid := range n.Children() {
 		NodeClearMarks(kid)
 	}
 }

@@ -24,7 +24,7 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	}
 
 	w, h = 4*rd.LayoutUnit(), rd.LayoutUnit()
-	if c, ok := n.Widget.(Measurer); ok {
+	if c, ok := n.widget.(Measurer); ok {
 		ts := rd.TextScale
 
 		rd.TextScale = 1
@@ -87,7 +87,7 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 
 	n.X, n.Y, n.W, n.H = pixels.Min.X, pixels.Min.Y, pixels.Dx(), pixels.Dy()
 
-	if c, ok := n.Widget.(Arranger); ok {
+	if c, ok := n.widget.(Arranger); ok {
 		c.Arrange(rd)
 	}
 }

@@ -15,7 +15,7 @@ func Is[T Widget](w Widget) bool {
 		return false
 	}
 
-	_, ok := n.Widget.(T)
+	_, ok := n.widget.(T)
 
 	return ok
 }
@@ -25,7 +25,7 @@ func As[T Widget](w Widget) T {
 	var owner T
 
 	if n := BaseOf(w); n != nil {
-		owner, _ = n.Widget.(T)
+		owner, _ = n.widget.(T)
 	}
 
 	return owner
@@ -52,13 +52,13 @@ func Changed(w Widget) {
 
 	n.Invalidate()
 
-	if hook, ok := n.Widget.(interface{ beforeChange() }); ok {
+	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
 		hook.beforeChange()
 	}
 
 	var value float64
 
-	if s, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
+	if s, ok := n.widget.(interface{ ScalarValue() float64 }); ok {
 		value = s.ScalarValue()
 	}
 
@@ -103,22 +103,22 @@ func StateOf(w Widget) int {
 		st |= STHover
 	}
 
-	if c, ok := n.Widget.(interface{ Embossed() bool }); ok && !c.Embossed() {
+	if c, ok := n.widget.(interface{ Embossed() bool }); ok && !c.Embossed() {
 		st |= STNoEmboss
 	}
 
-	if selected, ok := n.Widget.(interface{ IsSelected() bool }); ok && selected.IsSelected() {
+	if selected, ok := n.widget.(interface{ IsSelected() bool }); ok && selected.IsSelected() {
 		st = (st &^ STHover) | STSelect // part of a multi-drag, or held
 	}
 
-	if button, ok := n.Widget.(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
+	if button, ok := n.widget.(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
 		st |= STActiveDefault
 	}
 
 	parent := As[interface {
 		Widget
 		ChildState(child *Base) int
-	}](n.Parent)
+	}](n.parent)
 	if parent != nil {
 		st |= parent.ChildState(n)
 	}
@@ -132,7 +132,7 @@ func isEditable(n *Base) bool {
 }
 
 func collectEditable(n *Base, out []*Base) []*Base {
-	if _, passive := n.Widget.(HoverLayer); passive || !n.Visible() || !n.Enabled() {
+	if _, passive := n.widget.(HoverLayer); passive || !n.Visible() || !n.Enabled() {
 		return out
 	}
 
@@ -144,7 +144,7 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		out = append(out, n)
 	}
 
-	for _, k := range n.Kids {
+	for _, k := range n.kids {
 		out = collectEditable(k, out)
 	}
 
@@ -153,8 +153,8 @@ func collectEditable(n *Base, out []*Base) []*Base {
 
 func nextEditable(from *Base, dir int) *Base {
 	top := from
-	for top.Parent != nil {
-		top = top.Parent
+	for top.parent != nil {
+		top = top.parent
 	}
 
 	list := collectEditable(top, nil)
@@ -177,7 +177,7 @@ func nextEditable(from *Base, dir int) *Base {
 func EditNext(widget Widget, dir int) {
 	from := BaseOf(widget)
 	if next := nextEditable(from, dir); next != nil {
-		if c, ok := next.Widget.(Activator); ok {
+		if c, ok := next.widget.(Activator); ok {
 			c.Activate()
 		}
 	}

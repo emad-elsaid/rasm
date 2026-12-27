@@ -223,7 +223,7 @@ func TestBind(t *testing.T) {
 			body := p.Body
 
 			require.NotNil(t, body)
-			require.Len(t, body.Kids, 1)
+			require.Equal(t, 1, body.ChildCount())
 			require.Equal(t, "inside", rasm.As[*text.Text](body.Child(0)).Text)
 			require.Same(t, body, p.Child(0))
 			require.Same(t, hdr, p.Child(1))
@@ -263,7 +263,7 @@ func TestBind(t *testing.T) {
 			require.True(t, cp.Collapsed)
 			require.True(t, cp.Pinned)
 			require.Equal(t, "Cat", cp.Category)
-			require.Empty(t, cp.Body.Kids)
+			require.Zero(t, cp.Body.ChildCount())
 		})
 
 		t.Run("PanelPin", func(t *testing.T) {
@@ -290,7 +290,7 @@ func TestBind(t *testing.T) {
 				panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
 			}...)
 			require.Equal(t, "sidebar", sb.Type())
-			require.Len(t, sb.Kids, 3)
+			require.Equal(t, 3, sb.ChildCount())
 			require.Equal(t, 1, sb.Current)
 			require.Equal(t, "One", rasm.As[*panel.Panel](sb.Child(0)).Category)
 			require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)
@@ -334,12 +334,12 @@ func TestBind(t *testing.T) {
 			OnChange: func(v []float64) { gotVec = v },
 		})
 		require.Equal(t, "vectorfield", vf.Type())
-		require.Len(t, vf.Kids, 2)
+		require.Equal(t, 2, vf.ChildCount())
 		require.Equal(t, "Location", rasm.As[*text.Text](vf.Child(0)).Text)
 
 		block := rasm.As[*column.Column](vf.Child(1))
 		require.True(t, block.Align)
-		require.Len(t, block.Kids, 3)
+		require.Equal(t, 3, block.ChildCount())
 
 		x := rasm.As[*number.Number](block.Child(0))
 		z := rasm.As[*number.Number](block.Child(2))
@@ -367,9 +367,9 @@ func TestBind(t *testing.T) {
 		require.Equal(t, []float64{4, 2, 3}, gotVec)
 
 		def := vectorfield.New("", []float64{0, 0, 0, 0, 0}, vectorfield.Opt{Axes: ""})
-		require.Equal(t, "X", rasm.As[*number.Number](def.Kids[0].Kids[0]).Label)
-		require.Equal(t, "W", rasm.As[*number.Number](def.Kids[0].Kids[3]).Label)
-		require.Equal(t, "4", rasm.As[*number.Number](def.Kids[0].Kids[4]).Label)
+		require.Equal(t, "X", rasm.As[*number.Number](def.ChildBase(0).Child(0)).Label)
+		require.Equal(t, "W", rasm.As[*number.Number](def.ChildBase(0).Child(3)).Label)
+		require.Equal(t, "4", rasm.As[*number.Number](def.ChildBase(0).Child(4)).Label)
 	})
 
 	t.Run("FeatureImportsOpenColorPicker", func(t *testing.T) {

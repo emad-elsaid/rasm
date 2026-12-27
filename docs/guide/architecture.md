@@ -162,8 +162,9 @@ Mount a detached widget as a root or header. `NewContext` leaves the root
 empty if the widget is already mounted. `SetHeader` ignores mounted widgets
 and clears capture, focus and popups from the previous header when replacing
 it. `Add` and `AddAt` return false for live roots and headers. Ordinary
-children can move between containers. Use these operations rather than writing
-`Parent` or `Kids` directly.
+children can move between containers. Use `Move` to reorder children and `Remove`
+to detach one. For layout, `Parent()`, `ChildBase(i)` and `ChildBases()` expose
+nodes without copying the child list.
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
@@ -280,8 +281,8 @@ names a leaf widget type.
 
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
-The tree holds pointers to that embedded state. Each base stores its owner:
-its `Widget` field points back to the concrete instance for behavior dispatch.
+The tree holds pointers to that embedded state. Call `Widget()` on a base to
+get the concrete instance that handles the widget's behavior.
 `WidgetInfo()` supplies optional metadata defaults.
 
 ### Capabilities

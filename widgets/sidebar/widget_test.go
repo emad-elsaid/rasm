@@ -62,9 +62,9 @@ func TestSidebarCategories(t *testing.T) {
 	require.Equal(t, "Item", sidebarActive(s, cats))
 
 	active := sidebarActive(s, cats)
-	require.True(t, inSidebarActive(s.Kids[0], active))
-	require.False(t, inSidebarActive(s.Kids[1], active))
-	require.True(t, inSidebarActive(s.Kids[3], active)) // pinned shows under any tab
+	require.True(t, inSidebarActive(s.ChildBase(0), active))
+	require.False(t, inSidebarActive(s.ChildBase(1), active))
+	require.True(t, inSidebarActive(s.ChildBase(3), active)) // pinned shows under any tab
 }
 
 func TestSidebarTabsW(t *testing.T) {

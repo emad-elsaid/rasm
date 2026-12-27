@@ -114,11 +114,11 @@ func TestBase_Add(t *testing.T) {
 			// reparent: the child moves without being freed
 			require.True(t, b.Add(c))
 			require.True(t, root.Add(c))
-			require.Equal(t, root, c.Parent)
+			require.Equal(t, root, c.Parent())
 			require.Zero(t, b.ChildCount())
 
 			root.Remove(c)
-			require.Nil(t, c.Parent)
+			require.Nil(t, c.Parent())
 			require.Equal(t, 2, root.ChildCount())
 		})
 
@@ -138,8 +138,8 @@ func TestBase_Add(t *testing.T) {
 		second := newCounterButton()
 
 		require.Equal(t, "counter", first.Type())
-		require.Nil(t, first.Parent)
-		require.Same(t, first, first.Widget)
+		require.Nil(t, first.Parent())
+		require.Same(t, first, first.Widget())
 
 		require.True(t, first.Visible() && first.Enabled())
 		require.Equal(t, 1, first.Press(nil))
@@ -152,7 +152,7 @@ func TestBase_Add(t *testing.T) {
 		require.True(t, root.Add(first))
 		root.SetItem(first, flex.Item{Grow: 2})
 		require.True(t, root.Add(second))
-		require.Same(t, &first.Base, root.Kids[0])
+		require.Same(t, &first.Base, root.ChildBase(0))
 		require.Same(t, first, root.Child(0))
 		require.InDelta(t, float32(2), root.Item(first).Grow, 0)
 		ctx.Configure(200, 100)
@@ -166,8 +166,8 @@ func TestBase_Add(t *testing.T) {
 		row := row.New(row.Opt{})
 		require.True(t, root.Add(row))
 		require.True(t, row.Add(first))
-		require.Same(t, row.BaseWidget(), first.Parent)
-		require.Same(t, row, first.Parent.Widget)
+		require.Same(t, row.BaseWidget(), first.Parent())
+		require.Same(t, row, first.ParentWidget())
 		require.Same(t, first, row.Child(0))
 		require.Equal(t, 2, first.clicks)
 	})
@@ -652,13 +652,13 @@ func TestContext_FocusNode(t *testing.T) {
 	txt.Text = "abc"
 	root.Add(txt)
 	ctx.FocusNode(txt)
-	require.Same(t, txt, ctx.Focus.Widget) // a single-line field opens its edit
+	require.Same(t, txt, ctx.Focus.Widget()) // a single-line field opens its edit
 	ctx.EndEdit(true)
 
 	num := number.New("", 0, number.Opt{})
 	root.Add(num)
 	ctx.FocusNode(num)
-	require.Same(t, num, ctx.Focus.Widget) // a number field opens its edit
+	require.Same(t, num, ctx.Focus.Widget()) // a number field opens its edit
 	ctx.EndEdit(true)
 
 	sl := slider.New("", 0, slider.Opt{})
@@ -715,11 +715,11 @@ func TestEditNext(t *testing.T) {
 	root.Add(b)
 
 	a.Activate()
-	require.Same(t, a, ctx.Focus.Widget)
+	require.Same(t, a, ctx.Focus.Widget())
 	require.NotNil(t, a.Edit)
 
 	rasm.EditNext(a, 1) // Tab: the next editable field activates
-	require.Same(t, b, ctx.Focus.Widget)
+	require.Same(t, b, ctx.Focus.Widget())
 	require.NotNil(t, b.Edit)
 
 	require.Equal(t, 1, b.Key(&input.Event{Keysym: "Return"}))

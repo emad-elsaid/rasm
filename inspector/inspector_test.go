@@ -113,7 +113,7 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.Contains(t, i.details(), " › ")
 
-		first := i.trail.Kids[0]
+		first := i.trail.ChildBase(0)
 		x, y := first.X+first.W/2, first.Y+first.H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
@@ -222,8 +222,8 @@ func TestAttach(t *testing.T) {
 	_, renderErr = panel.Render(dst, 1040, 720, true)
 	require.NoError(t, renderErr)
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
-		panes := i.tabs.Kids[0]
-		left, right := panes.Kids[0], panes.Kids[len(panes.Kids)-1]
+		panes := i.tabs.ChildBase(0)
+		left, right := panes.ChildBase(0), panes.ChildBase(panes.ChildCount()-1)
 		start := left.W
 		x, y := (left.X+left.W+right.X)/2, left.Y+100
 
@@ -263,8 +263,8 @@ func TestAttach(t *testing.T) {
 		i.Refresh()
 
 		require.Zero(t, clicks)
-		require.Same(t, b.Kids[0], i.Selected)
-		require.Same(t, &b.Base, i.Selected.Parent)
+		require.Same(t, b.ChildBase(0), i.Selected)
+		require.Same(t, &b.Base, i.Selected.Parent())
 		require.Same(t, i.Selected, tree.Selected(i.tree).Data)
 		require.Contains(t, i.clip.Text, "Draw clip")
 		i.selectNode(nil)
@@ -304,7 +304,7 @@ func TestAttach(t *testing.T) {
 		require.Same(t, &b.Base, i.Selected)
 	})
 	t.Run("all tools render and edits undo", func(t *testing.T) {
-		for j := range i.tabs.Kids {
+		for j := range i.tabs.ChildCount() {
 			i.tabs.Select(j)
 			i.Refresh()
 
