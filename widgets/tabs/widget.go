@@ -703,6 +703,8 @@ func (n *Strip) SyncReveal() {
 
 	if !n.revealed || n.seen != n.Current {
 		n.revealTab(n.Current)
+
+		n.revealed = true
 	}
 }
 
@@ -849,6 +851,6 @@ func (n *Strip) stripPeek() int {
 }
 
 func (n *Strip) revealTab(i int) {
-	n.seen, n.revealed = i, true
+	n.seen = i
 	n.reveal(i)
 }

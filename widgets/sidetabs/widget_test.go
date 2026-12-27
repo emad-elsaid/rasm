@@ -289,6 +289,29 @@ func TestSidetabs_Press(t *testing.T) {
 	require.Equal(t, shown, n.Scroll)
 }
 
+func TestSideReveal(t *testing.T) {
+	n := New(make([]SideTab, 12), Opt{})
+	s := coretest.New(n, 320, 100)
+
+	defer s.Close()
+
+	s.Frame()
+	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+	require.True(t, sideOverflow(n))
+
+	last := text.New("last", text.Opt{})
+	require.True(t, n.Add(last))
+	n.SelectTab(12)
+	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+
+	require.Same(t, last, n.Page())
+	requireSideVisible(t, n, 12)
+
+	b := n.buttons[12]
+	require.Positive(t, b.H)
+	require.Same(t, b, n.Hit(b.X+b.W/2, b.Y+b.H/2))
+}
+
 func TestSideBarW(t *testing.T) {
 	rd := rasm.NewRenderer()
 	n := overflowSide(rd, 100)
