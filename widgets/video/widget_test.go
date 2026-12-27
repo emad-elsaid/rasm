@@ -219,6 +219,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, file.Close())
 
 		player.Seek(time.Second)
+		player.prepare()
 		require.False(t, ended)
 		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
@@ -292,6 +293,21 @@ func advanceVideoTexture(v *Player, tex *gpu.Texture) {
 
 	v.image.Deadline = time.Now()
 	v.Texture(tex, 48, 48)
+}
+
+func finishSeek(t *testing.T, v *Player) {
+	t.Helper()
+
+	for range 16 {
+		if !v.seeking {
+			return
+		}
+
+		v.prepare()
+		require.NoError(t, v.Err())
+	}
+
+	t.Fatal("seek did not finish")
 }
 
 func TestOpen(t *testing.T) {
@@ -397,7 +413,7 @@ func TestOpen(t *testing.T) {
 		require.Equal(t, first[:4], string(rgba[:4]), "restore an externally modified frame")
 
 		v.Seek(1520 * time.Millisecond)
-		require.NoError(t, v.Err())
+		finishSeek(t, v)
 		require.Equal(t, 1500*time.Millisecond, v.Time())
 		require.Same(t, tex, v.Texture(tex, 48, 48))
 
@@ -405,6 +421,7 @@ func TestOpen(t *testing.T) {
 		require.NotEqual(t, first, string(rgba))
 
 		v.Seek(10 * time.Second)
+		finishSeek(t, v)
 		require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 		v.Play()
 		advanceVideoTexture(v, tex)
@@ -414,6 +431,7 @@ func TestOpen(t *testing.T) {
 		require.Zero(t, v.Time())
 		v.SetLoop(true)
 		v.Seek(4 * time.Second)
+		finishSeek(t, v)
 		advanceVideoTexture(v, tex)
 		require.Zero(t, v.Time())
 		require.Equal(t, []int{Paused, Playing, Ended, Playing}, states)
@@ -484,12 +502,53 @@ func TestPlayer_Time(t *testing.T) {
 }
 
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("supersede a pending seek while paused", func(t *testing.T) {
+		view := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
+		v := view.Video()
+		ctx := rasm.NewContext(view)
+		t.Cleanup(ctx.Free)
+		ctx.SetAnimations(false)
+
+		r := gpu.NewRaster(192, 96)
+		_, err := ctx.Render(r, 192, 96, true)
+		require.NoError(t, err)
+
+		first := v.image.Frame
+		v.Seek(3990 * time.Millisecond)
+		require.Same(t, first, v.image.Frame)
+		require.Equal(t, 3990*time.Millisecond, v.Time())
+
+		_, err = ctx.Render(r, 192, 96, false)
+		require.NoError(t, err)
+		require.Same(t, first, v.image.Frame)
+		require.True(t, ctx.NeedsRender())
+
+		v.Seek(1990 * time.Millisecond)
+		require.Same(t, first, v.image.Frame)
+
+		for range 16 {
+			require.True(t, ctx.NeedsRender())
+			_, err = ctx.Render(r, 192, 96, false)
+			require.NoError(t, err)
+
+			if v.image.Frame != first {
+				break
+			}
+		}
+
+		require.NoError(t, v.Err())
+		require.LessOrEqual(t, (v.Time() - 23*time.Second/12).Abs(), time.Microsecond)
+		require.Equal(t, Paused, v.State())
+		require.Zero(t, v.image.Deadline)
+	})
+
 	v := Open("../../internal/videoclip/sample.mp4")
+	v.SetRate(2)
 	v.Seek(3990 * time.Millisecond)
+	finishSeek(t, v)
 	require.NoError(t, v.Err())
 	require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 	v.SetLoop(true)
-	v.SetRate(2)
 	v.prepare()
 
 	due := v.due

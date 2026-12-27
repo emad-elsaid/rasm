@@ -338,7 +338,7 @@ func (v *Player) Pause() {
 	v.changed()
 }
 
-// Seek requests a position, clamped to the duration when known.
+// Seek requests a position for the next draw, replacing any pending seek.
 func (v *Player) Seek(t time.Duration) {
 	if v == nil {
 		return
@@ -350,6 +350,8 @@ func (v *Player) Seek(t time.Duration) {
 
 	v.seekT = max(0, t)
 	v.seeking = true
+	v.next = nil
+	v.due = time.Time{}
 	v.finished = false
 	v.changed()
 }
@@ -500,7 +502,9 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 	}
 
-	if seek && (v.loaded || v.seekT > 0) {
+	start := time.Now()
+
+	if seek && (v.next == nil || !v.loaded && v.seekT > 0) {
 		v.seekT = min(v.seekT, v.duration)
 		if seekErr := v.seek(v.seekT); seekErr != nil {
 			return seekErr
@@ -520,7 +524,7 @@ func (v *Player) decode(seek bool) (err error) {
 
 	var current *govid.Frame
 
-	for {
+	for i := 1; ; i++ {
 		current = v.next
 
 		v.next, err = v.read()
@@ -531,8 +535,16 @@ func (v *Player) decode(seek bool) (err error) {
 		if !seek || v.next == nil || v.next.Timestamp-v.origin > v.seekT {
 			break
 		}
+
+		// Resume from the lookahead on the next draw, even with animations off.
+		if i >= 8 || time.Since(start) >= 4*time.Millisecond {
+			v.seeking = true
+
+			return nil
+		}
 	}
 
+	v.seeking = false
 	v.pts = current.Timestamp - v.origin
 	v.delay = v.duration - v.pts
 
@@ -658,7 +670,7 @@ func (v *Player) step(seek bool) {
 		return
 	}
 
-	v.loaded, v.seeking, v.seekT = true, false, 0
+	v.loaded = true
 	v.updateState()
 }
 
@@ -674,8 +686,14 @@ func (v *Player) updateState() {
 }
 
 func (v *Player) prepare() {
-	if v.state == Loading {
+	if v.state == Loading || v.seeking && !v.failed {
 		v.step(true)
+
+		if v.seeking && !v.failed {
+			v.image.Invalidate()
+
+			return
+		}
 	}
 
 	if v.state != Playing {
@@ -717,7 +735,7 @@ func (v *Player) changed() {
 		return
 	}
 
-	if !v.loaded || v.seeking {
+	if !v.loaded {
 		v.step(true)
 	} else {
 		v.updateState()

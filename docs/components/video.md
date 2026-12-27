@@ -29,6 +29,12 @@ displaying it or provide a cached reader that supports seeking. A plain HTTP
 response body can't seek. The source limit is 256 MiB. Check
 `view.Video().Err()` for load failures.
 
+After loading, `Seek(t)` queues a position for the next draw. A new request
+replaces any pending seek. `Time()` reports the requested position while
+the player decodes from a keyframe across one or more draws. The previous
+frame stays visible until the target frame is ready. If you use `Texture`
+directly, keep calling it to advance the seek, even while paused.
+
 ## Sharing a player
 
 `github.com/emad-elsaid/rasm/widgets/video` includes the MP4 decoder and
