@@ -615,7 +615,7 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 
 	if h.textInput != nil {
-		h.textInput.close(win)
+		h.textInput.leave(win)
 	}
 
 	h.contactsCancel(win)

@@ -126,6 +126,7 @@ func TestImeProtocol_Cancel(t *testing.T) {
 	p.apply(r)
 	p.preeditString("b", 1, 1)
 	p.cancel(r)
+	p.cancel(r)
 	require.Equal(t, []string{"start", "update", "end"}, r.kinds())
 	require.False(t, p.composing)
 	require.Empty(t, p.preedit)
@@ -233,6 +234,40 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	require.False(t, d.enabled)
 }
 
+func TestTextInputDriver_Leave(t *testing.T) {
+	for _, first := range []string{"leave", "close"} {
+		t.Run(first, func(t *testing.T) {
+			win, n := imeTestWindow(t, "hello")
+			win.ctx.FocusNode(n)
+
+			req := &fakeImeRequests{}
+			d := &textInputDriver{ti: req}
+			h := &hostState{textInput: d, openCount: 1}
+			d.enter(win)
+			d.proto.preeditString("あ", 3, 3)
+			d.done()
+			require.True(t, win.ctx.IME.Composing())
+
+			req.kind = nil
+
+			if first == "leave" {
+				d.leave(win)
+			} else {
+				h.closeWindow(win)
+			}
+
+			require.False(t, win.ctx.IME.Composing())
+			require.False(t, d.proto.composing)
+			require.Nil(t, d.win)
+
+			d.leave(win)
+			h.closeWindow(win)
+			d.done()
+			require.Empty(t, req.kind)
+		})
+	}
+}
+
 func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 	win, n := imeTestWindow(t, "hello")
 	req := &fakeImeRequests{}
@@ -245,6 +280,9 @@ func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 	win.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 
 	d.keyboardFocus(win, false)
+	require.Equal(t, []string{"disable", "commit"}, req.kind)
+	require.True(t, d.active)
+	require.Same(t, win, d.win)
 	require.False(t, d.enabled)
 	require.False(t, d.proto.composing)
 	require.False(t, win.ctx.IME.Composing())
