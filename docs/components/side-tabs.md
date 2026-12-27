@@ -11,6 +11,11 @@ Shows one page alongside a vertical, icon-oriented page selector.
 | `sidetabs.Opt.OnChange` | `func(int)` | Called with the new selected index. |
 | `sidetabs.Opt.Opt` | `Opt` | Shared component options. |
 
+Use `SetItems` to rename pages in their current order. Only pages have selectable indexes.
+Moving a page moves its title, icon, and selection together.
+`SetCurrent` ignores invalid indexes and never calls `OnChange`.
+Use `Select` to notify the handler when the selection changes.
+
 ## Examples
 
 ### Basic side tabs
