@@ -130,6 +130,7 @@ func TestNew(t *testing.T) {
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
 		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
 		defer ctx.Free()
+
 		list := New([]string{"R0", "R1", "R2", "R3"}, 1, Opt{})
 
 		list.X, list.Y, list.W = 0, 0, 100

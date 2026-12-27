@@ -84,6 +84,7 @@ func TestPickerEnumSegment(t *testing.T) {
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+
 		defer ctx.Free()
 
 		enum := New("", nil, "", Opt{})

@@ -186,6 +186,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yControls", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		buttonWidget := button.New("Confirm", button.Opt{})
 		buttonWidget.SetLabel("OK")
 
@@ -219,6 +220,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yNumeric", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		numw := number.New("", 0, number.Opt{})
 		numw.SetLabel("Count")
 		numw.SetRange(0, 10)
@@ -265,6 +267,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yText", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		txt := textfield.New("", "", textfield.Opt{})
 
 		txt.Placeholder = "Type here"
@@ -314,6 +317,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yFocusForgetsRemovedNode", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		buttonWidget := button.New("", button.Opt{}).BaseWidget()
 		root.Add(buttonWidget)
 
@@ -336,6 +340,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yTreeDeterministic", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		root.Add(text.New("Repeat", text.Opt{}))
 
 		first, focus1 := a11y.Tree(ctx, "T")
@@ -352,6 +357,7 @@ func TestTree(t *testing.T) {
 	t.Run("A11yBoundsAndVisibility", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		// a node outside the window keeps its laid-out bounds: the tree does not clip them
 		out := text.New("Out", text.Opt{}).BaseWidget()
 
@@ -534,6 +540,7 @@ func TestSetSubtree(t *testing.T) {
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		holder := box.New(box.Opt{}).BaseWidget()
 		root.Add(holder)
 		holder.Add(text.New("Own", text.Opt{}))
@@ -592,6 +599,7 @@ func TestSetSubtree(t *testing.T) {
 	t.Run("A11ySubtreeValidation", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		holder := box.New(box.Opt{}).BaseWidget()
 		root.Add(holder)
 
@@ -915,6 +923,7 @@ func TestAction(t *testing.T) {
 	t.Run("A11yNumericActions", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		num := number.New("", 0, number.Opt{})
 
 		num.Value, num.Step = 1, 1
@@ -937,6 +946,7 @@ func TestAction(t *testing.T) {
 	t.Run("A11yTextActions", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		ta := textarea.New("", textarea.Opt{})
 		ta.SetTextValue("start")
 		root.Add(ta)
@@ -965,6 +975,7 @@ func TestAction(t *testing.T) {
 	t.Run("A11yActionRespectsDisabledAndOff", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
+
 		holder := box.New(box.Opt{}).BaseWidget()
 		root.Add(holder)
 		require.True(t, a11y.SetSubtree(holder, []a11y.Node{

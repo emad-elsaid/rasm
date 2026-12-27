@@ -216,6 +216,7 @@ func TestTabH(t *testing.T) {
 		{Title: "Two", Page: labelNode("Page2")},
 	}, Opt{})
 	s := coretest.New(tabs, 320, 120)
+
 	defer s.Close()
 
 	a11y.Install(s.Ctx)
@@ -223,6 +224,7 @@ func TestTabH(t *testing.T) {
 
 	nodes, _ := a11y.Tree(s.Ctx, "")
 	rd := rasm.RendererOf(tabs)
+
 	for i, name := range tabs.Titles() {
 		item := coretest.A11yByName(t, nodes, name)
 		require.Equal(t, uint16(a11y.RoleTab), item.Role)

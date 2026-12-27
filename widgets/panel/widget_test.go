@@ -497,6 +497,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func TestPanel_A11yDo(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
 	defer ctx.Free()
+
 	p := New("", Opt{})
 	root.Add(p)
 

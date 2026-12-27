@@ -848,6 +848,7 @@ func TestSelectTreeItem(t *testing.T) {
 func TestItem(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
 	defer ctx.Free()
+
 	tree := New(nil, Opt{})
 
 	tree.X, tree.Y, tree.W = 20, 140, 150

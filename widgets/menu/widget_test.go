@@ -568,6 +568,7 @@ func TestMenuSearchKey(t *testing.T) {
 func TestMenuItems(t *testing.T) {
 	rd := rasm.NewRenderer()
 	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+
 	defer ctx.Free()
 
 	picked := 0
