@@ -53,7 +53,24 @@ type trackedRow struct {
 }
 
 func (r *trackedRow) Destroy() {
-	r.destroy()
+	if r.destroy != nil {
+		r.destroy()
+	}
+}
+
+func trackedList(follow bool) *VirtualList {
+	return New(20, func(i int) rasm.Widget {
+		return &trackedRow{index: i, height: 25, measures: new(int)}
+	}, Opt{Height: 100, Estimate: 25, FollowEnd: follow})
+}
+
+func indices(v *VirtualList) []int {
+	result := make([]int, v.ChildCount())
+	for i := range result {
+		result[i] = rasm.As[*trackedRow](v.Child(i)).index
+	}
+
+	return result
 }
 
 func TestVirtualList_Init(t *testing.T) {
@@ -283,6 +300,141 @@ func TestVirtualList_Arrange(t *testing.T) {
 			require.Equal(t, 11, measured)
 		})
 	}
+}
+
+func TestVirtualList_Mount(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		follow bool
+		act    func(*VirtualList)
+	}{
+		{"truncate", false, func(v *VirtualList) { v.SetCount(2) }},
+		{"prepend", false, func(v *VirtualList) { v.Prepend(1) }},
+		{"jump back", true, func(v *VirtualList) { v.ScrollToItem(0) }},
+	} {
+		t.Run("clear during "+tc.name, func(t *testing.T) {
+			v := trackedList(tc.follow)
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.SetCount(0) }
+
+			require.NotPanics(t, func() {
+				tc.act(v)
+				s.Frame()
+			})
+			require.Zero(t, v.Count)
+			require.Zero(t, v.ChildCount())
+			require.Zero(t, v.ScrollPos())
+		})
+	}
+
+	t.Run("scroll from cleanup", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.ScrollToItem(10) }
+		v.Refresh(3)
+		s.Frame()
+		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
+		require.Equal(t, 250, v.ScrollPos())
+	})
+
+	t.Run("follow append from cleanup", func(t *testing.T) {
+		v := trackedList(true)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		var built []int
+
+		build := v.Build
+
+		v.Build = func(i int) rasm.Widget {
+			built = append(built, i)
+
+			return build(i)
+		}
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.SetCount(21) }
+		v.Refresh(19)
+		s.Frame()
+		require.Equal(t, []int{17, 18, 19, 20}, indices(v))
+		require.Equal(t, 425, v.ScrollPos())
+		require.Equal(t, []int{19, 20}, built)
+	})
+
+	t.Run("replacements stay detached until cleanup finishes", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		var building, destroying []int
+
+		build := v.Build
+
+		v.Build = func(i int) rasm.Widget {
+			if i == 3 {
+				building = indices(v)
+			}
+
+			return build(i)
+		}
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { destroying = indices(v) }
+		v.Refresh(1)
+		v.Refresh(3)
+		s.Frame()
+		require.Equal(t, []int{0, 1, 2, 3}, building)
+		require.Equal(t, []int{0, 1, 2}, destroying)
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+	})
+
+	t.Run("cached rows stay detached during cleanup", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		v.ScrollToEnd()
+		s.Frame()
+
+		var heights []int
+
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() {
+			for child := range v.Children() {
+				heights = append(heights, child.BaseWidget().H)
+			}
+		}
+		v.ScrollToItem(0)
+		s.Frame()
+		require.Equal(t, []int{25, 25, 25}, heights)
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+	})
+
+	t.Run("freeing a row preserves the other model indices", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		third := v.Child(2)
+		v.Child(1).BaseWidget().Free()
+		s.Frame()
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+		require.Same(t, third, v.Child(2))
+	})
+
+	t.Run("two new rows cannot share a widget", func(t *testing.T) {
+		row := &testRow{height: 25, measures: new(int)}
+		v := New(2, func(int) rasm.Widget { return row }, Opt{})
+
+		require.PanicsWithValue(t, "virtuallist: Build must return a fresh detached widget", func() {
+			rasm.Arrange(v, 0, 0, 200, 100, rasm.NewRenderer())
+		})
+	})
 }
 
 func TestVirtualList_Prepend(t *testing.T) {
