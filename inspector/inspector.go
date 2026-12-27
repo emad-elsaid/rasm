@@ -1028,8 +1028,8 @@ func (i *Inspector) selectNode(n *rasm.Base) {
 		}
 	}
 
-	i.tree.Select(item)
-	i.tree.ScrollIntoView()
+	index := i.tree.Select(item)
+	i.tree.ScrollRowIntoView(index)
 	i.updateProperties()
 	i.syncHighlight()
 

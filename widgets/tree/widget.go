@@ -248,6 +248,10 @@ func (w *Tree) Select(item *Node) int {
 
 	selectItem(w, item)
 
+	if item == nil {
+		return -1
+	}
+
 	return model{w}.Selected()
 }
 

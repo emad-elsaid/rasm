@@ -876,11 +876,15 @@ func TestNode_Ref(t *testing.T) {
 }
 
 func TestTree_Select(t *testing.T) {
-	row := Item("x", NodeOpts{})
-	tree := New([]*Node{row}, Opt{})
+	child := Item("child", NodeOpts{})
+	row := Item("parent", NodeOpts{Expanded: new(false)}, child)
+	tree := New([]*Node{row}, Opt{OnChange: func(*Node) { t.Error("Select notified listeners") }})
 	coretest.Bind(column.New(column.Opt{}, tree))
+
 	require.Equal(t, 0, tree.Select(row))
 	require.Same(t, row, tree.Selected())
+	require.Equal(t, -1, tree.Select(child))
+	require.Same(t, child, tree.Selected())
 	require.Equal(t, -1, tree.Select(nil))
 	require.Nil(t, tree.Selected())
 }

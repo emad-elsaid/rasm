@@ -744,11 +744,16 @@ func (w *List) BarWidth() int {
 
 // ScrollIntoView reveals the selected row.
 func (w *List) ScrollIntoView() {
-	i, vis := w.model.Selected(), w.VisibleRows()
+	w.ScrollRowIntoView(w.model.Selected())
+}
+
+// ScrollRowIntoView reveals a row without changing the selection and ignores negative indices.
+func (w *List) ScrollRowIntoView(i int) {
 	if i < 0 {
 		return
 	}
 
+	vis := w.VisibleRows()
 	if i < w.Scroll {
 		w.Scroll = i
 	} else if i >= w.Scroll+vis {
