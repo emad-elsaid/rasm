@@ -211,21 +211,30 @@ func sideChevron(n *Sidetabs, x, y int) int {
 	return tabs.Chevron(y-n.Y, off, total, n.H, sideChevronH(n))
 }
 
-// Measure combines the sidebar width with the current page size.
+func sideMetrics(rd *rasm.Renderer) (size, gap float32) {
+	return 1.4 * rd.LayoutUnit(), rd.LayoutUnit() / 2
+}
+
+// Measure combines the current page size with the full grouped strip.
 func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	var pw, ph float32
 
-	if page := n.CurrentPage(); page != nil {
-		pw, ph = rasm.Natural(page, rd)
+	pages := n.Pages()
+	if n.Current >= 0 && n.Current < len(pages) {
+		pw, ph = rasm.Natural(pages[n.Current], rd)
 	}
 
-	if len(n.buttons) > 0 {
-		_, stripHeight := flex.Measure(rd, n.stripLayout(rd), n.buttons...)
-
-		ph = max(ph, stripHeight)
+	size, gap := sideMetrics(rd)
+	if len(pages) > 0 {
+		height = 2*gap + float32(len(pages))*size
+		for i := range pages {
+			if sideGroupStart(n, i) {
+				height += gap
+			}
+		}
 	}
 
-	return 1.4*rd.LayoutUnit() + pw, ph
+	return size + pw, max(ph, height)
 }
 
 // Arrange places the current page to the right of the icon strip.
@@ -245,8 +254,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	}
 
 	r := n.LayoutRect
-	unit := rd.LayoutUnit()
-	bw := 1.4 * unit
+	bw, _ := sideMetrics(rd)
 
 	for i, child := range n.buttons {
 		b := rasm.As[*button.Button](child)
@@ -467,7 +475,7 @@ func (n *Sidetabs) reorder(order []int) {
 }
 
 func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
-	size, gap := 1.4*rd.LayoutUnit(), rd.LayoutUnit()/2
+	size, gap := sideMetrics(rd)
 
 	for i := range n.buttonItems {
 		n.buttonItems[i] = flex.Item{Basis: &size}

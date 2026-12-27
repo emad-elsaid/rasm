@@ -133,6 +133,42 @@ func TestSidetabs_SetGroups(t *testing.T) {
 	require.True(t, sideGroupStart(n, 1))
 }
 
+func TestSidetabs_Measure(t *testing.T) {
+	n := New(nil, Opt{})
+	s := coretest.New(n, 320, 240)
+
+	defer s.Close()
+
+	s.Frame()
+
+	rd := s.Ctx.RD
+
+	for range 4 {
+		n.Add(text.New("", text.Opt{}))
+	}
+
+	n.SetGroups([]string{"1", "0", "1", "0"})
+
+	_, height := rasm.Natural(n, rd)
+	require.InDelta(t, 7.1*rd.LayoutUnit(), height, 0.001)
+	require.Empty(t, n.buttons)
+	s.Frame()
+	require.Len(t, n.buttons, 4)
+
+	n.Remove(n.Pages()[2])
+
+	_, height = rasm.Natural(n, rd)
+	require.InDelta(t, 5.2*rd.LayoutUnit(), height, 0.001)
+	require.Len(t, n.buttons, 4)
+
+	for len(n.Pages()) > 0 {
+		n.Remove(n.Pages()[0])
+	}
+
+	_, height = rasm.Natural(n, rd)
+	require.Zero(t, height)
+}
+
 func TestSidetabs_SetScroll(t *testing.T) {
 	n := overflowSide(rasm.NewRenderer(), 100)
 	require.Equal(t, -1, n.HoveredIndex())
