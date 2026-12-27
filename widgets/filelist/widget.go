@@ -51,7 +51,7 @@ func New() *Filelist {
 	rasm.InitBase(w, w.children.Component())
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
+	w.browser = &Browser{List: w, active: -1, anchor: -1}
 
 	return w
 }
@@ -330,10 +330,10 @@ func fbDrawBackground(rd *rasm.Renderer, n *Filelist, l *fbLayout, first, rows i
 
 func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	f := n.browser
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 	t := fbTileRect(n, l, i)
 
-	f.entryDetails(e)
+	icon, date, size := f.EntryDetails(i)
 
 	renaming := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
@@ -349,7 +349,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		alpha = 0.5 // Hidden files use half opacity.
 	}
 
-	rd.Icon(e.Icon, float32(t.Min.X+padx)+float32(l.prvW)*0.5,
+	rd.Icon(icon, float32(t.Min.X+padx)+float32(l.prvW)*0.5,
 		float32(t.Min.Y)+float32(t.Dy())*0.5, nil, alpha, 0)
 
 	tr := t
@@ -374,11 +374,11 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	)
 
 	if e.Kind != FBKindParent {
-		details[fbColDate], shown[fbColDate] = e.Date, true
+		details[fbColDate], shown[fbColDate] = date, true
 	}
 
 	if e.Kind == FBKindFile {
-		details[fbColSize], shown[fbColSize] = e.SizeStr, true
+		details[fbColSize], shown[fbColSize] = size, true
 	}
 
 	for c := fbColDate; c < fbColNum; c++ {
@@ -407,7 +407,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		return
 	}
 
-	onlyParent := len(f.vis) == 1 && f.VisEntry(0).Kind == FBKindParent
+	onlyParent := len(f.vis) == 1 && f.entryAt(0).Kind == FBKindParent
 	if len(f.vis) > 0 && (!onlyParent || f.Err == "") {
 		return
 	}
@@ -415,14 +415,14 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	t := fbTileRect(n, l, len(f.vis))
 	c := rd.Theme.FileText
 
-	if f.Search == "" {
+	if f.search == "" {
 		c[3] /= 2
 	}
 
 	msg := "No items"
 	if f.Err != "" {
 		msg = f.Err
-	} else if f.Search != "" {
+	} else if f.search != "" {
 		msg = "No results match the search filter"
 	}
 
@@ -440,9 +440,9 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := range fbColNum {
 		sx := fbColumnX(n, l, c)
-		if f.Sort == columnInfo(c).sort { // the active sort triangle, 't' when inverted
+		if f.sort == columnInfo(c).sort { // the active sort triangle, 't' when inverted
 			dir := byte('v')
-			if f.Invert {
+			if f.invert {
 				dir = 't'
 			}
 
@@ -532,9 +532,9 @@ func fbPressHeader(n *Filelist, l *fbLayout, e *input.Event) int {
 	c := fbColumnAt(n, l, e.X)
 
 	if c >= 0 {
-		f.Invert = f.Sort == columnInfo(c).sort && !f.Invert
-		f.Sort = columnInfo(c).sort
-		f.FilterSort()
+		f.invert = f.sort == columnInfo(c).sort && !f.invert
+		f.sort = columnInfo(c).sort
+		f.filterSort()
 	}
 
 	return 1
@@ -564,7 +564,7 @@ func (w *Filelist) Press(e *input.Event) int {
 
 	f.SelectNone() // empty space deselects
 
-	f.Active = -1
+	f.active = -1
 
 	w.Invalidate()
 
@@ -585,7 +585,7 @@ func (w *Filelist) Dbl(e *input.Event) int {
 		return 1
 	}
 
-	if !f.VisEntry(i).Sel {
+	if !f.entryAt(i).Sel {
 		f.ClickSelect(i, 0)
 	}
 
@@ -841,10 +841,10 @@ type FBEntry struct {
 	Mtime  time.Time
 
 	// cached on first draw
-	HasDetails bool
-	Icon       icons.Icon
-	Date       string
-	SizeStr    string
+	hasDetails bool
+	icon       icons.Icon
+	date       string
+	sizeStr    string
 }
 
 // FBPlace describes a directory shortcut in the places menu.
@@ -862,47 +862,52 @@ type FBFilter struct {
 
 // Browser holds the directory and selection state shared by a browser and its file list.
 type Browser struct {
-	List                      *Filelist
-	DirectoriesOnly           bool
-	Hidden                    bool
-	Filter                    int
-	OnNavigate                func(valid bool)
-	OnSelect                  func(name string)
-	OnSubmit                  func()
-	OnCancel                  func()
-	OnHidden                  func(bool)
-	FieldText                 func() string
-	HistoryLimit, RecentLimit int
+	List            *Filelist
+	directoriesOnly bool
+	hidden          bool
+	filter          int
+	OnNavigate      func(valid bool)
+	OnSelect        func(name string)
+	OnSubmit        func()
+	OnCancel        func()
+	OnHidden        func(bool)
+	FieldText       func() string
+	HistoryLimit    int
 
 	Multiple bool
 
-	Dir string
+	dir string
 
 	Err       string
-	Confirm   string // Path armed for delete
+	confirm   string // Path armed for delete
 	armedName string // filename field text when armed
 
 	// Directory listing
 	all []FBEntry
 	vis []int // visible entries: filtered and sorted
 
-	Active      int // visible index, -1 none
-	Anchor      int
-	Sort        FBSort
-	Invert      bool
-	Search      string
-	Filters     []FBFilter
+	active      int // visible index, -1 none
+	anchor      int
+	sort        FBSort
+	invert      bool
+	search      string
+	filters     []FBFilter
 	scrollerHot bool
 	today       time.Time
 	yesterday   time.Time
 
-	Back []string
-	Fwd  []string
+	back []string
+	fwd  []string
 
-	// fsmenu
-	Places        [FBCatNum][]FBPlace
-	placeViews    [FBCatNum]map[*rasm.Base]struct{}
+	places FBPlaces
+}
+
+// FBPlaces stores directory shortcuts independently of a list or dialog.
+type FBPlaces struct {
+	items         [FBCatNum][]FBPlace
+	views         [FBCatNum]map[*rasm.Base]struct{}
 	BookmarksPath string
+	RecentLimit   int
 	bookmarksBad  bool
 }
 
@@ -930,7 +935,7 @@ func fbActForward(f *Browser, mods int) {
 
 // ActDelete requests deletion of the active entry.
 func ActDelete(f *Browser, mods int) {
-	f.Delete(f.Active)
+	f.Delete(f.active)
 }
 
 func fbActRefresh(f *Browser, mods int) {
@@ -942,7 +947,7 @@ func fbActNewFolder(f *Browser, mods int) {
 }
 
 func fbActRename(f *Browser, mods int) {
-	f.fbRenameBegin(f.Active)
+	f.fbRenameBegin(f.active)
 }
 
 func fbActActivate(f *Browser, mods int) {
@@ -954,18 +959,18 @@ func fbActBookmark(f *Browser, mods int) {
 }
 
 func fbActHidden(f *Browser, mods int) {
-	f.Hidden = !f.Hidden
+	f.hidden = !f.hidden
 	if f.OnHidden != nil {
-		f.OnHidden(f.Hidden)
+		f.OnHidden(f.hidden)
 	}
 
-	f.FilterSort()
+	f.filterSort()
 }
 
 func fbActUp(f *Browser, mods int) {
 	to := 0
-	if f.Active >= 0 {
-		to = f.Active - 1
+	if f.active >= 0 {
+		to = f.active - 1
 	}
 
 	f.Walk(to, mods)
@@ -973,8 +978,8 @@ func fbActUp(f *Browser, mods int) {
 
 func fbActDown(f *Browser, mods int) {
 	to := 0
-	if f.Active >= 0 {
-		to = f.Active + 1
+	if f.active >= 0 {
+		to = f.active + 1
 	}
 
 	f.Walk(to, mods)
@@ -989,22 +994,22 @@ func fbActEnd(f *Browser, mods int) {
 }
 
 func fbActPageUp(f *Browser, mods int) {
-	to := max(f.Active, 0)
+	to := max(f.active, 0)
 	f.Walk(to-f.fbPageRows(), mods)
 }
 
 func fbActPageDown(f *Browser, mods int) {
-	to := max(f.Active, 0)
+	to := max(f.active, 0)
 	f.Walk(to+f.fbPageRows(), mods)
 }
 
 // SelectAll selects or clears eligible entries, including folders in directory mode.
 func (f *Browser) SelectAll(on bool) {
 	for i := 0; f.Multiple && i < len(f.vis); i++ {
-		v := f.VisEntry(i)
+		v := f.entryAt(i)
 
 		v.Sel = on && v.Kind != FBKindParent &&
-			(f.DirectoriesOnly || v.Kind == FBKindFile)
+			(f.directoriesOnly || v.Kind == FBKindFile)
 	}
 
 	f.invalidateList()
@@ -1056,7 +1061,7 @@ func KeymapTable() []Shortcut {
 // Keymap dispatches a browser shortcut and returns 1 if handled.
 func (f *Browser) Keymap(e *input.Event) int {
 	mods := e.Mods & (input.Ctrl | input.Alt)
-	if f.Confirm != "" && (!input.KeysymIs(e.Keysym, "Delete") || f.fbFieldText() != f.armedName) {
+	if f.confirm != "" && (!input.KeysymIs(e.Keysym, "Delete") || f.fbFieldText() != f.armedName) {
 		f.fbConfirmCancel()
 
 		if input.KeysymIs(e.Keysym, "Escape") {
@@ -1088,20 +1093,35 @@ func fbHistoryPush(stack []string, dir string, limit int) []string {
 	return append(stack, dir)
 }
 
+// Dir returns the current directory with its trailing separator.
+func (f *Browser) Dir() string {
+	return f.dir
+}
+
+// CanGoBack reports whether there is an earlier directory.
+func (f *Browser) CanGoBack() bool {
+	return len(f.back) > 0
+}
+
+// CanGoForward reports whether there is a later directory.
+func (f *Browser) CanGoForward() bool {
+	return len(f.fwd) > 0
+}
+
 // HistoryFree clears both directory history stacks.
 func (f *Browser) HistoryFree() {
-	f.Back = nil
-	f.Fwd = nil
+	f.back = nil
+	f.fwd = nil
 }
 
 // GoBack visits the preceding directory in the history.
 func (f *Browser) GoBack() {
-	f.fbHistoryStep(&f.Back, &f.Fwd)
+	f.fbHistoryStep(&f.back, &f.fwd)
 }
 
 // GoForward revisits the next directory after going back.
 func (f *Browser) GoForward() {
-	f.fbHistoryStep(&f.Fwd, &f.Back)
+	f.fbHistoryStep(&f.fwd, &f.back)
 }
 
 // Navigate changes directories and optionally updates navigation history.
@@ -1112,7 +1132,7 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 	}
 
 	dir = PathNormalize(dir)
-	f.Confirm = ""
+	f.confirm = ""
 	dir = PathSlashEnsure(dir)
 
 	if !PathIsDir(dir) { // keep the current folder
@@ -1123,23 +1143,21 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 		return
 	}
 
-	if history && f.Dir != "" && dir != f.Dir {
-		f.Back = fbHistoryPush(f.Back, f.Dir, f.HistoryLimit)
-		f.Fwd = nil
+	if history && f.dir != "" && dir != f.dir {
+		f.back = fbHistoryPush(f.back, f.dir, f.HistoryLimit)
+		f.fwd = nil
 	}
 
-	f.Dir = dir
-	f.ReadDir()
+	f.dir = dir
+	f.readDir()
 
-	f.Active = -1
-	f.Anchor = -1
-	f.FilterSort()
+	f.filterSort()
 
 	if f.List != nil {
 		f.List.ResetView()
 	}
 
-	for _, views := range f.placeViews {
+	for _, views := range f.places.views {
 		for view := range views {
 			view.Invalidate()
 		}
@@ -1152,15 +1170,15 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 
 // GoParent visits the parent directory when one exists.
 func (f *Browser) GoParent() {
-	if p, ok := PathParent(f.Dir); ok {
+	if p, ok := PathParent(f.dir); ok {
 		f.Navigate(p, true)
 	}
 }
 
 // Reload rescans the current directory.
 func (f *Browser) Reload() {
-	active, anchor := f.fbRowName(f.Active), f.fbRowName(f.Anchor)
-	f.ReadDir()
+	active, anchor := f.fbRowName(f.active), f.fbRowName(f.anchor)
+	f.readDir()
 	f.fbFilterSortKeep(active, anchor)
 }
 
@@ -1170,10 +1188,10 @@ func (f *Browser) Reload() {
 func (f *Browser) CreateFolder() {
 	name := "untitled"
 
-	p := PathJoin(f.Dir, name)
+	p := PathJoin(f.dir, name)
 	for i := 1; PathExists(p) && i < 1000; i++ {
 		name = fmt.Sprintf("untitled.%03d", i)
-		p = PathJoin(f.Dir, name)
+		p = PathJoin(f.dir, name)
 	}
 
 	if !fbOSMkdir(p) {
@@ -1185,18 +1203,18 @@ func (f *Browser) CreateFolder() {
 
 	f.Reload()
 	f.fbSelectByName(name)
-	f.fbRenameBegin(f.Active)
+	f.fbRenameBegin(f.active)
 }
 
 // Rename rejects path separators and existing names.
 func (f *Browser) Rename(i int, name string) bool {
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 	if e == nil || name == e.Name {
 		return false
 	}
 
-	from := PathJoin(f.Dir, e.Name)
-	to := PathJoin(f.Dir, name)
+	from := PathJoin(f.dir, e.Name)
+	to := PathJoin(f.dir, name)
 	invalid := name == "." || !filepath.IsLocal(name) || filepath.Base(name) != name
 
 	if invalid || RenameTo(from, to) != nil {
@@ -1262,14 +1280,14 @@ func fbErrReason(err error) string {
 
 // Delete requires a second call on the same entry and removes symlinks without following them.
 func (f *Browser) Delete(i int) bool {
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 	if e == nil || e.Kind == FBKindParent {
 		return false
 	}
 
-	p := PathJoin(f.Dir, e.Name)
-	if f.Confirm != p {
-		f.Confirm = p
+	p := PathJoin(f.dir, e.Name)
+	if f.confirm != p {
+		f.confirm = p
 		f.armedName = f.fbFieldText()
 		f.Err = ""
 		f.invalidateList()
@@ -1277,7 +1295,7 @@ func (f *Browser) Delete(i int) bool {
 		return false
 	}
 
-	f.Confirm = ""
+	f.confirm = ""
 	if err := os.Remove(p); err != nil {
 		f.Err = fmt.Sprintf("Could not delete \"%s\": %s", e.Name, fbErrReason(err))
 		f.invalidateList()
@@ -1292,16 +1310,16 @@ func (f *Browser) Delete(i int) bool {
 
 // ConfirmText is the status line of an armed delete.
 func (f *Browser) ConfirmText() string {
-	if f.Confirm == "" {
+	if f.confirm == "" {
 		return ""
 	}
 
-	return fmt.Sprintf("Press Delete again to permanently delete \"%s\" (Esc cancels)", PathBasename(f.Confirm))
+	return fmt.Sprintf("Press Delete again to permanently delete \"%s\" (Esc cancels)", PathBasename(f.confirm))
 }
 
 // OpenEntry enters a folder or submits a file on double click.
 func (f *Browser) OpenEntry(i int) {
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 	if e == nil || e.Kind == FBKindFile {
 		if f.OnSubmit != nil {
 			f.OnSubmit()
@@ -1310,13 +1328,13 @@ func (f *Browser) OpenEntry(i int) {
 		return
 	}
 
-	p := f.Dir
+	p := f.dir
 	if e.Kind == FBKindParent {
 		if parent, ok := PathParent(p); ok {
 			p = parent
 		}
 	} else {
-		p = PathJoin(f.Dir, e.Name)
+		p = PathJoin(f.dir, e.Name)
 	}
 
 	f.Navigate(p, true)
@@ -1324,9 +1342,9 @@ func (f *Browser) OpenEntry(i int) {
 
 // fbActivate is Return: a selected folder opens, else execute.
 func fbActivate(f *Browser) {
-	a := f.VisEntry(f.Active)
-	if a != nil && a.Sel && a.Kind != FBKindFile && !f.DirectoriesOnly {
-		f.OpenEntry(f.Active)
+	a := f.entryAt(f.active)
+	if a != nil && a.Sel && a.Kind != FBKindFile && !f.directoriesOnly {
+		f.OpenEntry(f.active)
 	} else if f.OnSubmit != nil {
 		f.OnSubmit()
 	}
@@ -1345,45 +1363,119 @@ func (f *Browser) EntriesFree() {
 
 	f.all = nil
 	f.vis = nil
+	f.active, f.anchor = -1, -1
+	f.confirm = ""
 }
 
-// ReadDir loads entries from the current directory.
-func (f *Browser) ReadDir() {
-	f.EntriesFree()
-
-	f.Err = ""
-
-	now := time.Now()
-
-	f.today = now
-	f.yesterday = now.Add(-24 * time.Hour)
-
-	if !fbOSPathIsRoot(f.Dir) {
-		f.fbEntryAdd("..").Kind = FBKindParent
-	}
-
-	if !f.fbOSReadDir() {
-		f.Err = "Cannot open directory"
-	}
-}
-
-// VisEntry returns the entry at visible row i or nil if out of range.
+// VisEntry returns a snapshot of visible row i or nil if out of range.
 func (f *Browser) VisEntry(i int) *FBEntry {
-	if i >= 0 && i < len(f.vis) {
-		return &f.all[f.vis[i]]
+	e := f.entryAt(i)
+	if e == nil {
+		return nil
 	}
 
-	return nil
+	return new(*e)
+}
+
+// EntryDetails formats and caches the icon, date and size for visible row i.
+func (f *Browser) EntryDetails(i int) (icon icons.Icon, date, size string) {
+	e := f.entryAt(i)
+	if e == nil {
+		return icons.Icon{}, "", ""
+	}
+
+	if e.hasDetails {
+		return e.icon, e.date, e.sizeStr
+	}
+
+	switch {
+	case e.Kind == FBKindFile:
+		icon = FileIcon(e.Name)
+	case e.Kind == FBKindDir && e.Link:
+		icon = icons.FolderRedirect()
+	case e.Kind == FBKindParent:
+		icon = icons.FileParent()
+	default:
+		icon = icons.FileFolder()
+	}
+
+	e.icon = icon
+	if e.Kind != FBKindParent {
+		e.date = f.fbFormatDatetime(e.Mtime)
+	}
+
+	if e.Kind == FBKindFile {
+		e.sizeStr = StrFormatByteUnit(e.Size, true)
+	}
+
+	e.hasDetails = true
+
+	return e.icon, e.date, e.sizeStr
+}
+
+// Active returns the active row or -1 without a current entry.
+func (f *Browser) Active() int {
+	return f.active
+}
+
+// Anchor returns the start of the selection range or -1 without an anchor.
+func (f *Browser) Anchor() int {
+	return f.anchor
+}
+
+// Search returns the current search text.
+func (f *Browser) Search() string {
+	return f.search
+}
+
+// SetDirectoriesOnly limits the listing to folders when enabled.
+func (f *Browser) SetDirectoriesOnly(on bool) {
+	f.directoriesOnly = on
+	f.filterSort()
+}
+
+// SetShowHidden includes or excludes hidden entries.
+func (f *Browser) SetShowHidden(show bool) {
+	f.hidden = show
+	f.filterSort()
+}
+
+// Sort returns the current sort column.
+func (f *Browser) Sort() FBSort {
+	return f.sort
+}
+
+// SetSort orders the listing by the nearest supported column.
+func (f *Browser) SetSort(order FBSort) {
+	f.sort = scalar.Clamp(order, FBSortAlpha, FBSortSize)
+	f.filterSort()
+}
+
+// Invert reports whether the order is reversed.
+func (f *Browser) Invert() bool {
+	return f.invert
+}
+
+// SetInvert reverses the sort order when enabled.
+func (f *Browser) SetInvert(on bool) {
+	f.invert = on
+	f.filterSort()
+}
+
+// SetFilter selects the nearest available filter and updates the listing.
+func (f *Browser) SetFilter(index int) {
+	f.filter = scalar.Clamp(index, 0, max(0, len(f.filters)-1))
+	f.filterSort()
 }
 
 // ShowHidden reports whether the browser includes hidden entries.
 func (f *Browser) ShowHidden() bool {
-	return f.Hidden
+	return f.hidden
 }
 
 // FilterIndex returns the selected filter index or zero without a selector.
 func (f *Browser) FilterIndex() int {
-	return f.Filter
+	return f.filter
 }
 
 // CountSelected returns the selection count and last selected row, excluding ".." and optionally folders.
@@ -1391,7 +1483,7 @@ func (f *Browser) CountSelected(filesOnly bool) (count, last int) {
 	last = -1
 
 	for i := range len(f.vis) {
-		e := f.VisEntry(i)
+		e := f.entryAt(i)
 		if !e.Sel || e.Kind == FBKindParent || (filesOnly && e.Kind != FBKindFile) {
 			continue
 		}
@@ -1411,39 +1503,33 @@ func (f *Browser) SelectNone() {
 	}
 }
 
-// SearchSet stores the search text and refreshes the visible entries.
-func (f *Browser) SearchSet(v string) {
-	f.Search = v
-	f.FilterSort()
+// SetSearch stores the search text and refreshes the visible entries.
+func (f *Browser) SetSearch(v string) {
+	f.search = v
+	f.filterSort()
 }
 
-// FilterSort rebuilds the visible rows using the current filters and sort order.
-func (f *Browser) FilterSort() {
-	f.fbFilterSortKeep(f.fbRowName(f.Active), f.fbRowName(f.Anchor))
-}
+// SetFilters applies the first filter and returns the labels for a selector.
+func (f *Browser) SetFilters(v []string) []string {
+	f.filters = make([]FBFilter, len(v))
 
-// FiltersFree clears the browser's file filters.
-func (f *Browser) FiltersFree() {
-	f.Filters = nil
-}
-
-// FiltersSet replaces the browser's filters with parsed filter strings.
-func (f *Browser) FiltersSet(v []string) {
-	f.FiltersFree()
-
-	f.Filters = make([]FBFilter, len(v))
-	f.Filter = 0
+	labels := make([]string, len(v))
 
 	for i, s := range v {
-		f.Filters[i] = ParseFilter(s)
+		f.filters[i] = ParseFilter(s)
+		labels[i] = f.filters[i].Label
 	}
+
+	f.SetFilter(0)
+
+	return labels
 }
 
 // ClickSelect selects a row, toggles it with Ctrl or extends from the anchor with Shift.
 func (f *Browser) ClickSelect(i, mods int) {
-	f.Confirm = ""
+	f.confirm = ""
 
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 
 	if e == nil {
 		return
@@ -1452,7 +1538,7 @@ func (f *Browser) ClickSelect(i, mods int) {
 	multi := f.Multiple && e.Kind != FBKindParent
 
 	switch {
-	case multi && mods&input.Shift != 0 && f.Anchor >= 0:
+	case multi && mods&input.Shift != 0 && f.anchor >= 0:
 		if mods&input.Ctrl == 0 {
 			f.SelectNone()
 		}
@@ -1460,18 +1546,18 @@ func (f *Browser) ClickSelect(i, mods int) {
 		f.fbSelectRange(i)
 	case multi && mods&input.Ctrl != 0:
 		e.Sel = !e.Sel
-		f.Anchor = i
+		f.anchor = i
 	default:
 		f.SelectNone()
 
 		e.Sel = true
-		f.Anchor = i
+		f.anchor = i
 	}
 
-	f.Active = i
+	f.active = i
 	f.invalidateList()
 
-	if e.Sel && e.Kind == FBKindFile && !f.DirectoriesOnly && f.OnSelect != nil {
+	if e.Sel && e.Kind == FBKindFile && !f.directoriesOnly && f.OnSelect != nil {
 		f.OnSelect(e.Name)
 	}
 }
@@ -1486,8 +1572,8 @@ func (f *Browser) Walk(to, mods int) {
 
 	extend := f.Multiple && mods&input.Shift != 0
 
-	if extend && f.Anchor < 0 {
-		f.Anchor = max(f.Active, 0)
+	if extend && f.anchor < 0 {
+		f.anchor = max(f.active, 0)
 	}
 
 	m := 0
@@ -1499,85 +1585,105 @@ func (f *Browser) Walk(to, mods int) {
 	f.reveal(to)
 }
 
-// PlaceRemove removes the indexed place from its category.
-func (f *Browser) PlaceRemove(cat FBCategory, i int) {
-	if i < 0 || i >= len(f.Places[cat]) {
+// Places returns the shortcuts shared by this browser's menus.
+func (f *Browser) Places() *FBPlaces {
+	return &f.places
+}
+
+func (cat FBCategory) valid() bool {
+	return cat >= 0 && cat < FBCatNum
+}
+
+// Len returns the number of shortcuts, treating invalid categories as empty.
+func (f *FBPlaces) Len(cat FBCategory) int {
+	if !cat.valid() {
+		return 0
+	}
+
+	return len(f.items[cat])
+}
+
+// At returns a copy of the shortcut or the zero value for an invalid category or index.
+func (f *FBPlaces) At(cat FBCategory, i int) FBPlace {
+	if i < 0 || i >= f.Len(cat) {
+		return FBPlace{}
+	}
+
+	return f.items[cat][i]
+}
+
+// Remove removes the indexed place from its category.
+func (f *FBPlaces) Remove(cat FBCategory, i int) {
+	if i < 0 || i >= f.Len(cat) {
 		return
 	}
 
-	f.Places[cat] = slices.Delete(f.Places[cat], i, i+1)
+	f.items[cat] = slices.Delete(f.items[cat], i, i+1)
 	f.placesChanged(cat)
 }
 
-// PlaceAdd appends or inserts a place in sorted order, skipping duplicate paths.
-func (f *Browser) PlaceAdd(cat FBCategory, path, label string, icon icons.Icon, sorted bool) {
-	p := PathSlashEnsure(path)
+// RemoveAndSave updates bound menus only after the bookmarks file is saved.
+func (f *FBPlaces) RemoveAndSave(cat FBCategory, i int) error {
+	if i < 0 || i >= f.Len(cat) {
+		return nil
+	}
+
+	place := f.items[cat][i]
+
+	f.items[cat] = slices.Delete(f.items[cat], i, i+1)
+
+	if err := f.WriteBookmarks(); err != nil {
+		f.items[cat] = slices.Insert(f.items[cat], i, place)
+
+		return err
+	}
+
+	f.placesChanged(cat)
+
+	return nil
+}
+
+// Add appends or inserts a place in sorted order, skipping duplicate paths.
+func (f *FBPlaces) Add(cat FBCategory, path, label string, icon icons.Icon, sorted bool) {
+	if !cat.valid() {
+		return
+	}
+
+	p := fbPlacePath(path)
 	if f.fbPlaceFind(cat, p) >= 0 {
 		return
 	}
 
-	at := len(f.Places[cat])
-	for sorted && at > 0 && StrcasecmpNatural(f.Places[cat][at-1].Path, p) > 0 {
+	at := len(f.items[cat])
+	for sorted && at > 0 && StrcasecmpNatural(f.items[cat][at-1].Path, p) > 0 {
 		at--
 	}
 
 	f.fbPlaceInsert(cat, at, p, label, icon)
 }
 
-// ReadBookmarks loads saved places from the bookmarks file.
-func (f *Browser) ReadBookmarks() error {
-	f.bookmarksBad = false
-	for _, cat := range [...]FBCategory{FBCatBookmarks, FBCatRecent} {
-		f.clearPlaces(cat)
-	}
+// ReadBookmarks treats a missing file as empty; other errors preserve entries and block saves.
+func (f *FBPlaces) ReadBookmarks() error {
+	var next FBPlaces
 
-	if f.BookmarksPath == "" {
-		return nil
-	}
-
-	fp, err := os.Open(f.BookmarksPath)
-	if err != nil {
-		return nil
-	}
-
-	defer func() { _ = fp.Close() }()
-
-	sc := bufio.NewScanner(fp)
-	sc.Buffer(make([]byte, 4096), 1<<20)
-
-	cat := -1
-	label := ""
-
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case line == sectionName(FBCatBookmarks):
-			cat = int(FBCatBookmarks)
-		case line == sectionName(FBCatRecent):
-			cat = int(FBCatRecent)
-		case strings.HasPrefix(line, "!#!"): // the label of the next path
-			label = line[3:]
-		case cat >= 0 && line != "":
-			if PathIsDir(line) { // paths that are gone are skipped
-				f.PlaceAdd(FBCategory(cat), line, label, sectionIcon(FBCategory(cat)), false)
-			}
-
-			label = ""
-		}
-	}
-
-	if err := sc.Err(); err != nil {
-		f.bookmarksBad = true // a save would drop the unread rest
-		f.Err = "Could not read bookmarks"
+	if err := next.loadBookmarkFile(f.BookmarksPath); err != nil {
+		f.bookmarksBad = true
 
 		return err
+	}
+
+	f.bookmarksBad = false
+
+	for _, cat := range [...]FBCategory{FBCatBookmarks, FBCatRecent} {
+		f.items[cat] = next.items[cat]
+		f.placesChanged(cat)
 	}
 
 	return nil
 }
 
 // WriteBookmarks replaces the bookmarks file by renaming a temporary file.
-func (f *Browser) WriteBookmarks() error {
+func (f *FBPlaces) WriteBookmarks() error {
 	if f.BookmarksPath == "" {
 		return nil
 	}
@@ -1595,7 +1701,7 @@ func (f *Browser) WriteBookmarks() error {
 	for c := FBCatBookmarks; c <= FBCatRecent; c++ {
 		b.WriteString(sectionName(c) + "\n")
 
-		for _, p := range f.Places[c] {
+		for _, p := range f.items[c] {
 			if strings.ContainsAny(p.Path, "\r\n") {
 				continue
 			}
@@ -1637,53 +1743,91 @@ func (f *Browser) WriteBookmarks() error {
 
 // SaveBookmarks writes the file and reports a failure on the browser.
 func (f *Browser) SaveBookmarks() {
-	if f.WriteBookmarks() != nil {
+	if f.places.WriteBookmarks() != nil {
 		f.Err = "Could not save bookmarks"
 		f.invalidateList()
 	}
 }
 
 // AddRecent moves the directory to the front and trims the list to its limit.
-func (f *Browser) AddRecent(dir string) {
+func (f *FBPlaces) AddRecent(dir string) {
+	dir = fbPlacePath(dir)
+
 	if old := f.fbPlaceFind(FBCatRecent, dir); old >= 0 {
-		f.PlaceRemove(FBCatRecent, old)
+		f.Remove(FBCatRecent, old)
 	}
 
 	f.fbPlaceInsert(FBCatRecent, 0, dir, "", sectionIcon(FBCatRecent))
 
-	for f.RecentLimit > 0 && len(f.Places[FBCatRecent]) > f.RecentLimit {
-		f.PlaceRemove(FBCatRecent, len(f.Places[FBCatRecent])-1)
+	for f.RecentLimit > 0 && len(f.items[FBCatRecent]) > f.RecentLimit {
+		f.Remove(FBCatRecent, len(f.items[FBCatRecent])-1)
 	}
 }
 
-// PlacesFree clears the browser's places.
-func (f *Browser) PlacesFree() {
-	for c := range f.Places {
+// Clear clears all categories.
+func (f *FBPlaces) Clear() {
+	for c := range f.items {
 		f.clearPlaces(FBCategory(c))
 	}
 }
 
-// PlacesRead loads system locations and saved bookmarks.
-func (f *Browser) PlacesRead() {
+// Load reads system locations and bookmarks, using DefaultBookmarksPath when BookmarksPath is empty.
+func (f *FBPlaces) Load() error {
 	f.fbOSReadSystem()
 
-	f.BookmarksPath = DefaultBookmarksPath()
-	_ = f.ReadBookmarks()
+	if f.BookmarksPath == "" {
+		f.BookmarksPath = DefaultBookmarksPath()
+	}
+
+	return f.ReadBookmarks()
 }
 
-// WatchPlaces refreshes a view on navigation or category changes until it unsubscribes.
-func (f *Browser) WatchPlaces(cat FBCategory, view *rasm.Base) func() {
-	if cat < 0 || cat >= FBCatNum || view == nil {
+// Watch refreshes a view on category changes until it unsubscribes.
+func (f *FBPlaces) Watch(cat FBCategory, view *rasm.Base) func() {
+	if !cat.valid() || view == nil {
 		return func() {}
 	}
 
-	if f.placeViews[cat] == nil {
-		f.placeViews[cat] = make(map[*rasm.Base]struct{})
+	if f.views[cat] == nil {
+		f.views[cat] = make(map[*rasm.Base]struct{})
 	}
 
-	f.placeViews[cat][view] = struct{}{}
+	f.views[cat][view] = struct{}{}
 
-	return func() { delete(f.placeViews[cat], view) }
+	return func() { delete(f.views[cat], view) }
+}
+
+// readDir loads entries from the current directory.
+func (f *Browser) readDir() {
+	f.EntriesFree()
+
+	f.Err = ""
+
+	now := time.Now()
+
+	f.today = now
+	f.yesterday = now.Add(-24 * time.Hour)
+
+	if !fbOSPathIsRoot(f.dir) {
+		f.fbEntryAdd("..").Kind = FBKindParent
+	}
+
+	if !f.fbOSReadDir() {
+		f.Err = "Cannot open directory"
+	}
+}
+
+func (f *Browser) entryAt(i int) *FBEntry {
+	if i >= 0 && i < len(f.vis) {
+		return &f.all[f.vis[i]]
+	}
+
+	return nil
+}
+
+// filterSort rebuilds the visible rows using the current filters and sort order.
+func (f *Browser) filterSort() {
+	f.fbFilterSortKeep(f.fbRowName(f.active), f.fbRowName(f.anchor))
 }
 
 func (f *Browser) invalidateList() {
@@ -1708,7 +1852,7 @@ func (f *Browser) fbHistoryStep(from, to *[]string) {
 		return
 	}
 
-	*to = fbHistoryPush(*to, f.Dir, f.HistoryLimit)
+	*to = fbHistoryPush(*to, f.dir, f.HistoryLimit)
 
 	d := (*from)[len(*from)-1]
 
@@ -1720,7 +1864,7 @@ func (f *Browser) fbHistoryStep(from, to *[]string) {
 
 func (f *Browser) fbSelectByName(name string) {
 	for k := range len(f.vis) {
-		if f.VisEntry(k).Name == name {
+		if f.entryAt(k).Name == name {
 			f.ClickSelect(k, 0)
 			f.reveal(k)
 
@@ -1739,8 +1883,8 @@ func (f *Browser) fbFieldText() string {
 
 // fbConfirmCancel drops an armed delete.
 func (f *Browser) fbConfirmCancel() {
-	if f.Confirm != "" {
-		f.Confirm = ""
+	if f.confirm != "" {
+		f.confirm = ""
 		f.invalidateList()
 	}
 }
@@ -1841,15 +1985,15 @@ func (f *Browser) fbCmpEntries(ia, ib int) int {
 	var r int
 
 	switch {
-	case f.Sort == FBSortTime && !a.Mtime.Equal(b.Mtime):
+	case f.sort == FBSortTime && !a.Mtime.Equal(b.Mtime):
 		r = b.Mtime.Compare(a.Mtime)
-	case f.Sort == FBSortSize && a.Size != b.Size:
+	case f.sort == FBSortSize && a.Size != b.Size:
 		r = cmp.Compare(b.Size, a.Size)
 	default:
 		r = StrcasecmpNatural(a.Name, b.Name)
 	}
 
-	if f.Invert {
+	if f.invert {
 		return -r
 	}
 
@@ -1979,11 +2123,11 @@ func GlobMatch(p, s string) bool {
 
 func (f *Browser) fbMatchesFilter(e *FBEntry) bool {
 	fi := f.FilterIndex()
-	if e.Kind != FBKindFile || len(f.Filters) == 0 || fi < 0 || fi >= len(f.Filters) {
+	if e.Kind != FBKindFile || len(f.filters) == 0 || fi < 0 || fi >= len(f.filters) {
 		return true
 	}
 
-	flt := &f.Filters[fi]
+	flt := &f.filters[fi]
 
 	matched := len(flt.Pats) == 0
 	for i := 0; i < len(flt.Pats) && !matched; i++ {
@@ -1997,7 +2141,7 @@ func (f *Browser) fbMatchesFilter(e *FBEntry) bool {
 func (f *Browser) fbEntryVisible(e *FBEntry, pat string) bool {
 	return e.Kind == FBKindParent ||
 		((!e.Hidden || f.ShowHidden()) &&
-			(!f.DirectoriesOnly || e.Kind == FBKindDir) &&
+			(!f.directoriesOnly || e.Kind == FBKindDir) &&
 			(pat == "" || GlobMatch(pat, e.Name)) && f.fbMatchesFilter(e))
 }
 
@@ -2018,7 +2162,7 @@ func (f *Browser) fbRowName(i int) string {
 // fbRowOf is the visible row of the named entry, -1 when it is not shown.
 func (f *Browser) fbRowOf(name string) int {
 	for k := range len(f.vis) {
-		if name != "" && f.VisEntry(k).Name == name {
+		if name != "" && f.entryAt(k).Name == name {
 			return k
 		}
 	}
@@ -2035,8 +2179,8 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 	}
 
 	pat := ""
-	if f.Search != "" {
-		pat = SearchPattern(f.Search)
+	if f.search != "" {
+		pat = SearchPattern(f.search)
 	}
 
 	f.vis = make([]int, 0, len(f.all))
@@ -2053,8 +2197,8 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 
 	f.fbSortVisible()
 
-	f.Active = f.fbRowOf(active)
-	f.Anchor = f.fbRowOf(anchor)
+	f.active = f.fbRowOf(active)
+	f.anchor = f.fbRowOf(anchor)
 
 	if originalName != "" {
 		f.List.RenameRow = f.fbRowOf(originalName)
@@ -2110,7 +2254,7 @@ func ParseFilter(s string) FBFilter {
 }
 
 func (f *Browser) fbRenameBegin(i int) {
-	e := f.VisEntry(i)
+	e := f.entryAt(i)
 	if e == nil || e.Kind == FBKindParent || f.List == nil {
 		return
 	}
@@ -2131,45 +2275,14 @@ func fbRangeEnd(p string, q int) int {
 }
 
 func (f *Browser) fbSelectRange(i int) {
-	for k := min(f.Anchor, i); k <= max(f.Anchor, i); k++ {
-		v := f.VisEntry(k)
+	for k := min(f.anchor, i); k <= max(f.anchor, i); k++ {
+		v := f.entryAt(k)
 		if v == nil {
 			continue
 		}
 
 		v.Sel = v.Sel || v.Kind != FBKindParent
 	}
-}
-
-// entryDetails caches the icon and detail columns on first draw.
-func (f *Browser) entryDetails(e *FBEntry) {
-	kindIcons := [...]icons.Icon{{}, icons.FileFolder(), icons.FileParent()}
-
-	if e.HasDetails {
-		return
-	}
-
-	var icon icons.Icon
-
-	switch {
-	case e.Kind == FBKindFile:
-		icon = FileIcon(e.Name)
-	case e.Kind == FBKindDir && e.Link:
-		icon = icons.FolderRedirect()
-	default:
-		icon = kindIcons[e.Kind]
-	}
-
-	e.Icon = icon
-	if e.Kind != FBKindParent {
-		e.Date = f.fbFormatDatetime(e.Mtime)
-	}
-
-	if e.Kind == FBKindFile {
-		e.SizeStr = StrFormatByteUnit(e.Size, true)
-	}
-
-	e.HasDetails = true
 }
 
 func fbOSSep() byte {
@@ -2372,7 +2485,7 @@ func PathResolve(dir, typed string) string {
 
 // fbOSReadDir reads entries synchronously, following links for metadata but retaining link identity.
 func (f *Browser) fbOSReadDir() bool {
-	d, err := os.Open(f.Dir)
+	d, err := os.Open(f.dir)
 	if err != nil {
 		return false
 	}
@@ -2389,7 +2502,7 @@ func (f *Browser) fbOSReadDir() bool {
 			continue
 		}
 
-		full := PathJoin(f.Dir, name)
+		full := PathJoin(f.dir, name)
 		lst, lstErr := os.Lstat(full)
 		lok := lstErr == nil
 		st, ok := lst, lok
@@ -2486,9 +2599,9 @@ func XdgUserDirs(home string) map[string]string {
 	return dirs
 }
 
-func (f *Browser) readUserDirs(home string) {
+func (f *FBPlaces) readUserDirs(home string) {
 	xdg := XdgUserDirs(home)
-	f.PlaceAdd(FBCatSystem, home, "Home", icons.Home(), false)
+	f.Add(FBCatSystem, home, "Home", icons.Home(), false)
 
 	for _, d := range fbUserDirsForOS() {
 		p, ok := xdg[d.xdgKey]
@@ -2497,7 +2610,7 @@ func (f *Browser) readUserDirs(home string) {
 		}
 
 		if PathIsDir(p) {
-			f.PlaceAdd(FBCatSystem, p, d.name, d.icon, false)
+			f.Add(FBCatSystem, p, d.name, d.icon, false)
 		}
 	}
 }
@@ -2541,7 +2654,7 @@ func MountUnescape(s string) string {
 }
 
 // readVolumes lists device mounts excluding boot, EFI and snap loops, or /Volumes on macOS and / on other BSDs.
-func (f *Browser) readVolumes() bool {
+func (f *FBPlaces) readVolumes() bool {
 	found := false
 
 	switch runtime.GOOS {
@@ -2563,7 +2676,7 @@ func (f *Browser) readVolumes() bool {
 				continue
 			}
 
-			f.PlaceAdd(FBCatVolumes, dir, "", icons.DiskDrive(), true)
+			f.Add(FBCatVolumes, dir, "", icons.DiskDrive(), true)
 
 			found = true
 		}
@@ -2578,7 +2691,7 @@ func (f *Browser) readVolumes() bool {
 					continue
 				}
 
-				f.PlaceAdd(FBCatVolumes, PathJoin("/Volumes", name), name, icons.DiskDrive(), true)
+				f.Add(FBCatVolumes, PathJoin("/Volumes", name), name, icons.DiskDrive(), true)
 
 				found = true
 			}
@@ -2588,18 +2701,68 @@ func (f *Browser) readVolumes() bool {
 	return found
 }
 
-func (f *Browser) fbOSReadSystem() {
+func (f *FBPlaces) loadBookmarkFile(path string) error {
+	if path == "" {
+		return nil
+	}
+
+	fp, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = fp.Close() }()
+
+	sc := bufio.NewScanner(fp)
+	sc.Buffer(make([]byte, 4096), 1<<20)
+
+	cat := -1
+	label := ""
+
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == sectionName(FBCatBookmarks):
+			cat = int(FBCatBookmarks)
+		case line == sectionName(FBCatRecent):
+			cat = int(FBCatRecent)
+		case strings.HasPrefix(line, "!#!"): // the label of the next path
+			label = line[3:]
+		case cat >= 0 && line != "":
+			if PathIsDir(line) { // paths that are gone are skipped
+				f.Add(FBCategory(cat), line, label, sectionIcon(FBCategory(cat)), false)
+			}
+
+			label = ""
+		}
+	}
+
+	return sc.Err()
+}
+
+func (f *FBPlaces) fbOSReadSystem() {
+	f.clearPlaces(FBCatSystem)
+	f.clearPlaces(FBCatVolumes)
+
 	if home := os.Getenv("HOME"); home != "" {
 		f.readUserDirs(home)
 	}
 
 	if !f.readVolumes() {
-		f.PlaceAdd(FBCatVolumes, "/", "", icons.DiskDrive(), true)
+		f.Add(FBCatVolumes, "/", "", icons.DiskDrive(), true)
 	}
 }
 
-func (f *Browser) fbPlaceFind(cat FBCategory, path string) int {
-	return slices.IndexFunc(f.Places[cat], func(p FBPlace) bool { return p.Path == path })
+func (f *FBPlaces) fbPlaceFind(cat FBCategory, path string) int {
+	return slices.IndexFunc(f.items[cat], func(p FBPlace) bool { return p.Path == path })
+}
+
+func fbPlacePath(path string) string {
+	return PathSlashEnsure(PathStripSlash(filepath.FromSlash(path)))
 }
 
 func fbPlaceDefaultLabel(path string) string {
@@ -2610,27 +2773,27 @@ func fbPlaceDefaultLabel(path string) string {
 	return PathBasename(path)
 }
 
-func (f *Browser) clearPlaces(cat FBCategory) {
-	if len(f.Places[cat]) != 0 {
-		f.Places[cat] = nil
+func (f *FBPlaces) clearPlaces(cat FBCategory) {
+	if len(f.items[cat]) != 0 {
+		f.items[cat] = nil
 		f.placesChanged(cat)
 	}
 }
 
-func (f *Browser) placesChanged(cat FBCategory) {
-	for view := range f.placeViews[cat] {
+func (f *FBPlaces) placesChanged(cat FBCategory) {
+	for view := range f.views[cat] {
 		view.Relayout()
 		view.Invalidate()
 	}
 }
 
-func (f *Browser) fbPlaceInsert(cat FBCategory, at int, path, label string, icon icons.Icon) {
+func (f *FBPlaces) fbPlaceInsert(cat FBCategory, at int, path, label string, icon icons.Icon) {
 	pl := FBPlace{Path: path, Icon: icon, Label: label}
 	if label == "" {
 		pl.Label = fbPlaceDefaultLabel(path)
 	}
 
-	f.Places[cat] = slices.Insert(f.Places[cat], at, pl)
+	f.items[cat] = slices.Insert(f.items[cat], at, pl)
 	f.placesChanged(cat)
 }
 
@@ -2670,7 +2833,7 @@ func DefaultBookmarksPath() string {
 }
 
 func (f *Browser) fbBookmarkDir() {
-	f.PlaceAdd(FBCatBookmarks, f.Dir, "", sectionIcon(FBCatBookmarks), false)
+	f.places.Add(FBCatBookmarks, f.dir, "", sectionIcon(FBCatBookmarks), false)
 	f.SaveBookmarks()
 }
 
