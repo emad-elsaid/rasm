@@ -915,6 +915,55 @@ func TestItem(t *testing.T) {
 	require.Nil(t, Selected(tree))
 }
 
+func TestTree_A11yItem(t *testing.T) {
+	ctx, root := a11yRig()
+	parent := Item("parent", NodeOpts{}, Item("child", NodeOpts{}))
+	tr := New([]*Node{parent}, Opt{})
+	tr.W, tr.H = 150, 100
+	root.Add(tr)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	branch := a11yByName(t, nodes, "parent")
+	leaf := a11yByName(t, nodes, "child")
+	require.Equal(t, uint16(1), branch.Level)
+	require.Equal(t, uint16(2), leaf.Level)
+	require.Equal(t, uint32(a11y.Expandable|a11y.Expanded), branch.Flags&(a11y.Expandable|a11y.Expanded))
+	require.Zero(t, leaf.Flags&(a11y.Expandable|a11y.Expanded))
+	require.False(t, a11y.Action(ctx, &a11y.Request{ID: leaf.ID, Action: a11y.Collapse}))
+}
+
+func TestTree_A11yDo(t *testing.T) {
+	ctx, root := a11yRig()
+	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
+	parent := Item("parent", NodeOpts{}, child)
+	var toggles []bool
+
+	tr := New([]*Node{parent, Item("last", NodeOpts{})}, Opt{
+		OnToggle: func(node *Node, column string, expanded bool) {
+			require.Same(t, child, node)
+			require.Empty(t, column)
+			toggles = append(toggles, expanded)
+		},
+	})
+	tr.W, tr.H = 150, tr.Top()+tr.RowPad()+2*tr.RowHeight()
+	root.Add(tr)
+	tr.SetScroll(1)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	branch := a11yByName(t, nodes, "child")
+	require.Equal(t, uint16(2), branch.Level)
+	require.Equal(t, uint32(a11y.Expandable), branch.Flags&(a11y.Expandable|a11y.Expanded))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Expand}))
+
+	nodes, _ = a11y.Tree(ctx, "")
+	require.Equal(t, uint16(3), a11yByName(t, nodes, "leaf").Level)
+	branch = a11yByName(t, nodes, "child")
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Collapse}))
+	require.False(t, child.Expanded)
+	require.Nil(t, Selected(tr))
+	require.Equal(t, []bool{true, false}, toggles)
+}
+
 func brightPixels(r *gpu.Raster, bandX, ind, y0, y1 int) int {
 	n := 0
 

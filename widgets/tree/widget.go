@@ -942,6 +942,46 @@ func (w *Tree) RowText(row int) string {
 	return ""
 }
 
+// A11yItem adds one-based depth and branch state to a visible row.
+func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
+	if !w.List.A11yItem(i, r) {
+		return false
+	}
+
+	row := w.Scroll + i
+	r.Level = uint16(w.data.depth[row] + 1)
+
+	if it := w.data.rows[row]; len(it.kids) != 0 {
+		r.Flags |= a11y.Expandable
+		if it.Expanded {
+			r.Flags |= a11y.Expanded
+		}
+	}
+
+	return true
+}
+
+// A11yDo selects a visible row or opens or closes a branch.
+func (w *Tree) A11yDo(item, action int) int {
+	if action != a11y.Expand && action != a11y.Collapse {
+		return w.List.A11yDo(item, action)
+	}
+
+	if item < 0 || item >= w.VisibleRows() {
+		return 0
+	}
+
+	it := Row(w, w.Scroll+item)
+	if it == nil || len(it.kids) == 0 {
+		return 0
+	}
+
+	treeOpen(w, it, action == a11y.Expand, false)
+	w.Invalidate()
+
+	return 1
+}
+
 // RowRect returns the bounds of a flattened row.
 func RowRect(n *Tree, row int) image.Rectangle {
 	if n == nil {
