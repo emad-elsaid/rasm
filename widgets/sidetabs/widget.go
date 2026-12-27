@@ -109,6 +109,8 @@ func (n *Sidetabs) SetScroll(px int) {
 
 // SetIcons copies the icons in page order.
 func (n *Sidetabs) SetIcons(items []icons.Icon) {
+	n.Pages()
+
 	n.ItemIcons = slices.Clone(items)
 	n.Relayout()
 	n.Invalidate()
@@ -125,6 +127,7 @@ func (n *Sidetabs) ItemIcon(i int) icons.Icon {
 
 // SetGroups assigns a group label to each page.
 func (n *Sidetabs) SetGroups(groups []string) {
+	n.Pages()
 	n.Stale()
 
 	n.Groups = append([]string(nil), groups...)
@@ -230,6 +233,15 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	titles := n.Titles()
 	for len(n.buttons) > len(titles) {
 		n.Remove(n.buttons[len(n.buttons)-1])
+	}
+
+	for len(n.buttons) < len(titles) {
+		b := button.New("", button.Opt{Flat: true})
+		rasm.On(b, rasm.Handlers{Click: func() { n.SelectTab(slices.Index(n.buttons, &b.Base)) }})
+		n.AddControl(&b.Base)
+
+		n.buttons = append(n.buttons, &b.Base)
+		n.buttonItems = append(n.buttonItems, flex.Item{})
 	}
 
 	r := n.LayoutRect
