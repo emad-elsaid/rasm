@@ -130,7 +130,8 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	content := rasm.R(r.Xmin+pad, r.Ymin+pad, r.W()-2*pad, r.H()-2*pad)
 
 	p.selectorModes()
-	p.arrangeSelector(rd, content)
+
+	bottom := p.arrangeSelector(rd, content)
 	p.updateAlpha()
 
 	sliders := make([]*rasm.Base, 0, len(p.Sliders)+1)
@@ -142,15 +143,15 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 		sliders = append(sliders, &p.AlphaSlider.Base)
 	}
 
-	content.Ymin = p.Tabs.LayoutRect.Ymax + 0.2*u
-	flex.Arrange(
+	content.Ymin = bottom + 0.2*u
+	bottom = p.arrangeGroup(
 		rd,
 		content,
 		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
 		sliders...)
 
-	footer := rasm.R(content.Xmin, sliders[len(sliders)-1].LayoutRect.Ymax+0.2*u, content.W(), u)
-	flex.Arrange(
+	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
+	p.arrangeGroup(
 		rd,
 		footer,
 		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
@@ -361,13 +362,34 @@ func (p *ColorPicker) selectorModes() {
 	}
 }
 
-func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
+func (p *ColorPicker) arrangeGroup(rd *rasm.Renderer, r rasm.Rect, layout flex.Layout, controls ...*rasm.Base) float32 {
+	var last *rasm.Base
+
+	for i, child := range controls {
+		if child.Parent() != &p.Base {
+			controls[i] = nil
+		} else {
+			last = child
+		}
+	}
+
+	if last == nil {
+		return r.Ymin
+	}
+
+	flex.Arrange(rd, r, layout, controls...)
+
+	return last.LayoutRect.Ymax
+}
+
+func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 	u, h := rd.LayoutUnit(), pickerAreaH(rd)
 	tabs := flex.Item{Basis: u, Margin: flex.Insets{Top: 0.4 * u}}
 
 	if p.Area.Mode == hsvcontrol.Square {
 		hue := flex.Item{Basis: 0.8 * u, Margin: flex.Insets{Top: 0.3 * u}}
-		flex.Arrange(
+
+		return p.arrangeGroup(
 			rd,
 			r,
 			flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{{Basis: h}, hue, tabs}},
@@ -375,8 +397,6 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 			&p.Strip.Base,
 			&p.Tabs.Base,
 		)
-
-		return
 	}
 
 	sw := 0.9 * u
@@ -387,7 +407,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 		AlignSelf: flex.Center,
 		Margin:    flex.Insets{Right: sw + 0.5*u},
 	}
-	flex.Arrange(
+	bottom := p.arrangeGroup(
 		rd,
 		r,
 		flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{wheel, tabs}},
@@ -397,5 +417,9 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 
 	if p.Strip.Parent() == &p.Base {
 		rasm.Arrange(&p.Strip, r.Xmax-sw, r.Ymin, sw, h, rd)
+
+		bottom = max(bottom, p.Strip.LayoutRect.Ymax)
 	}
+
+	return bottom
 }

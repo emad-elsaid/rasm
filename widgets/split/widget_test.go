@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -33,6 +34,18 @@ func (e *editor) Init() {
 
 func (*editor) Accept(child *rasm.Base) bool {
 	return child.Enabled()
+}
+
+type resizingPane struct {
+	rasm.Base
+}
+
+func (p *resizingPane) Init() {
+	rasm.InitBase(p)
+
+	if owner, ok := p.ParentWidget().(interface{ SetResizable(on bool) }); ok {
+		owner.SetResizable(true)
+	}
 }
 
 func TestSplit_Init(t *testing.T) {
@@ -127,6 +140,24 @@ func TestSplit_Init(t *testing.T) {
 }
 
 func TestSplit_InitFor(t *testing.T) {
+	t.Run("Left pane requests a divider during initialization", func(t *testing.T) {
+		ui := &struct {
+			Split
+			left  resizingPane
+			right text.Text
+		}{}
+
+		require.NotPanics(t, func() { ui.InitFor(ui, &ui.left, &ui.right) })
+
+		s := coretest.New(ui, 410, 100)
+		defer s.Close()
+
+		s.Frame()
+		require.NotNil(t, ui.Divider())
+		require.Same(t, ui, ui.right.ParentWidget())
+		require.Equal(t, []rasm.Widget{&ui.left, ui.Divider(), &ui.right}, slices.Collect(ui.Children()))
+	})
+
 	t.Run("Fixed panes stay owned as the divider comes and goes", func(t *testing.T) {
 		ui := &editor{}
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{ui}})
@@ -217,6 +248,35 @@ func TestSplit_InitFor(t *testing.T) {
 }
 
 func TestSplit_SetResizable(t *testing.T) {
+	t.Run("Host cancels resize during the first pane update", func(t *testing.T) {
+		left, right := &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Press(505, 40, 0)
+
+		cancelled := false
+
+		s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			if !cancelled && w.Item(left).Grow > 0.5 {
+				cancelled = true
+
+				w.SetResizable(false)
+			}
+		}})
+		s.Motion(605, 40, 0)
+		s.Release(605, 40, 0)
+		s.Frame()
+
+		require.True(t, cancelled)
+		require.Nil(t, w.Divider())
+		require.Nil(t, s.Ctx.Grab)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		require.Equal(t, left.W, right.W)
+	})
+
 	t.Run("An owner can reject a disabled divider", func(t *testing.T) {
 		ui := &editor{}
 		s := coretest.New(ui, 410, 100)
@@ -357,7 +417,87 @@ func TestSplit_Add(t *testing.T) {
 	require.Equal(t, 3, w.ChildCount())
 }
 
+func TestSplit_Move(t *testing.T) {
+	t.Run("Changing the split while a pane is borrowed then moving its sibling", func(t *testing.T) {
+		left, right := &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true})
+		s := coretest.New(w, 410, 100)
+
+		defer s.Close()
+
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}, w, nil)
+		w.SetSplit(0.25)
+		require.True(t, w.Move(right, 0))
+		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Equal(t, 300, right.W)
+		require.Equal(t, 100, left.W)
+	})
+
+	t.Run("Move after adding the second pane before layout", func(t *testing.T) {
+		w := &Split{InitialRatio: 0.25}
+		s := coretest.New(w, 408, 100)
+
+		defer s.Close()
+
+		left, right := &text.Text{}, &text.Text{}
+		require.True(t, w.Add(left))
+		require.True(t, w.Add(right))
+		require.True(t, w.Move(right, 0))
+		s.Frame()
+		require.Equal(t, 300, right.W)
+		require.Equal(t, 100, left.W)
+	})
+
+	t.Run("Dynamic panes keep their weights and focus around the divider", func(t *testing.T) {
+		left, right := &textfield.TextField{Text: "Edit"}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.25})
+		s := coretest.New(w, 410, 100)
+
+		defer s.Close()
+
+		s.Click(10, 10, 0)
+
+		grip := w.Divider()
+		require.False(t, w.Move(grip, 0))
+		require.False(t, w.Move(left, 1))
+		require.True(t, w.Move(left, 2))
+		s.Frame()
+
+		require.Same(t, &left.Base, s.Focus())
+		require.Same(t, grip, w.Child(1))
+		require.Same(t, right, w.Child(0))
+		require.Equal(t, 100, left.W)
+		require.Equal(t, right.X+right.W, grip.X)
+
+		require.True(t, w.Move(left, 0))
+		require.Same(t, left, w.Child(0))
+		require.Same(t, grip, w.Child(1))
+		require.Same(t, right, w.Child(2))
+	})
+}
+
 func TestSplit_Detach(t *testing.T) {
+	t.Run("Remove a sibling while the other pane is borrowed", func(t *testing.T) {
+		left, right := &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true})
+		w.SetItem(left, flex.Portion(3))
+		w.SetItem(right, flex.Portion(1))
+
+		s := coretest.New(w, 410, 100)
+		defer s.Close()
+
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}, w, nil)
+		w.Remove(right)
+		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
+		s.Ctx.Popups.CloseAll()
+		require.True(t, w.Add(right))
+		s.Frame()
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+		require.Equal(t, 300, left.W)
+	})
+
 	for _, action := range []string{"remove", "replace"} {
 		t.Run(action+" while dragging", func(t *testing.T) {
 			left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
@@ -388,6 +528,103 @@ func TestSplit_Detach(t *testing.T) {
 }
 
 func TestSplit_ReplacePane(t *testing.T) {
+	for _, action := range []string{"set ratio", "enable divider", "reparent"} {
+		t.Run("Cleanup can "+action, func(t *testing.T) {
+			left, right, next := &text.Text{}, &text.Text{}, &text.Text{}
+			w := rasm.Init(&Split{Left: left, Right: right})
+			root := &column.Column{Content: []rasm.Widget{w}}
+			s := coretest.New(root, 410, 100)
+
+			defer s.Close()
+
+			old := left
+			if action == "enable divider" {
+				old = right
+			}
+
+			slot := w.ChildIndex(&old.Base)
+			opts := anim.DefaultMotionVars()
+
+			opts.Cleanup = func() {
+				require.Same(t, w, next.ParentWidget())
+				require.Same(t, next, w.Child(slot))
+
+				switch action {
+				case "set ratio":
+					w.SetSplit(0.2)
+				case "enable divider":
+					w.SetResizable(true)
+				case "reparent":
+					require.True(t, root.Add(old))
+				}
+			}
+			anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+			require.True(t, w.ReplacePane(old, next))
+			s.Frame()
+
+			switch action {
+			case "set ratio":
+				require.InDelta(t, 0.2, w.Factor(), 1e-6)
+				require.Equal(t, []rasm.Widget{next, right}, slices.Collect(w.Children()))
+			case "enable divider":
+				require.NotNil(t, w.Divider())
+				require.Same(t, w.Divider(), w.Child(1))
+				require.Same(t, next, w.Child(2))
+			case "reparent":
+				require.Same(t, root, old.ParentWidget())
+				require.Equal(t, []rasm.Widget{next, right}, slices.Collect(w.Children()))
+			}
+		})
+	}
+
+	t.Run("Host sees exactly two attached panes during replacement", func(t *testing.T) {
+		left, right, next := &text.Text{}, &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right})
+		s := coretest.New(w, 410, 100)
+
+		defer s.Close()
+
+		changed := false
+
+		s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			require.Equal(t, 2, w.ChildCount())
+			require.Same(t, right, w.Child(1))
+			require.NotEqual(t, left.Parent() == &w.Base, next.Parent() == &w.Base)
+
+			if left.Detaching() && !changed {
+				changed = true
+
+				w.SetSplit(0.2)
+			}
+		}})
+		require.True(t, w.ReplacePane(left, next))
+		s.Frame()
+		require.True(t, changed)
+		require.InDelta(t, 0.2, w.Factor(), 1e-6)
+	})
+
+	t.Run("Ctrl drag cancels while a popup borrows the other pane", func(t *testing.T) {
+		left, right := &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Press(505, 40, input.Ctrl)
+		s.Motion(605, 40, input.Ctrl)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}, w, nil)
+
+		next := &text.Text{}
+		require.True(t, w.ReplacePane(right, next))
+		s.Ctx.Popups.CloseAll()
+		s.Release(605, 40, input.Ctrl)
+		s.Frame()
+		require.Nil(t, s.Ctx.Grab)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		require.Equal(t, left.W, next.W)
+	})
+
 	t.Run("Replacing a sibling preserves a borrowed pane and its share", func(t *testing.T) {
 		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true})
@@ -406,7 +643,10 @@ func TestSplit_ReplacePane(t *testing.T) {
 		require.Same(t, next, w.Child(2))
 		s.Ctx.Popups.CloseAll()
 		s.Frame()
+
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+		require.Equal(t, flex.Portion(3), w.Item(left))
+		require.Equal(t, flex.Portion(1), w.Item(next))
 		require.Equal(t, 100, next.W)
 	})
 
@@ -645,7 +885,20 @@ func TestSplit_Resize(t *testing.T) {
 }
 
 func TestSplit_Factor(t *testing.T) {
-	left, right := rasm.Init(&text.Text{Text: "left"}), rasm.Init(&text.Text{Text: "right"})
+	t.Run("A popup borrows geometry but not the pane weight", func(t *testing.T) {
+		left, right := &text.Text{}, &text.Text{}
+		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.75})
+		s := coretest.New(w, 410, 100)
+
+		defer s.Close()
+
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}, w, nil)
+		s.Frame()
+		require.InDelta(t, 0.75, w.Item(left).Grow, 1e-6)
+		require.InDelta(t, 0.75, w.Factor(), 1e-6)
+	})
+
+	left, right := &text.Text{Text: "left"}, &text.Text{Text: "right"}
 	w := rasm.Init(&Split{Left: left, Right: right})
 	w.SetItem(left, flex.Portion(3))
 	w.SetItem(right, flex.Portion(1))
