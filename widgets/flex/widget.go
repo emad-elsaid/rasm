@@ -67,6 +67,7 @@ func (f *Layout) Init(owner rasm.Widget, o Opt, children []rasm.Widget) {
 
 func (f *flow) configure(o Opt) {
 	f.boxes = nil
+
 	f.resolveItem = o.Resolve
 	f.direction = o.Direction
 	f.wrap = o.Wrap
