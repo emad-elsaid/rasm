@@ -2,7 +2,7 @@
 
 package rasm
 
-// History groups edits by input interaction for undo and redo.
+// History groups edits by input interaction and rejects nested Undo and Redo calls with false.
 type History struct {
 	inInput     int
 	applying    bool
@@ -14,9 +14,12 @@ type History struct {
 
 // Undo reverses one interaction group and reports whether any changes were undone.
 func (h *History) Undo() bool {
-	if h.pos == 0 {
+	if h.applying || h.pos == 0 {
 		return false
 	}
+
+	h.applying = true
+	defer func() { h.applying = false }()
 
 	group := h.entries[h.pos-1].interaction
 	for h.pos > 0 && h.entries[h.pos-1].interaction == group {
@@ -24,7 +27,7 @@ func (h *History) Undo() bool {
 		h.pos--
 
 		undoCapture(u, 1)
-		undoApply(h, u, 0)
+		undoApply(u, 0)
 	}
 
 	return true
@@ -32,15 +35,19 @@ func (h *History) Undo() bool {
 
 // Redo reapplies one interaction group and reports whether any changes were redone.
 func (h *History) Redo() bool {
-	if h.pos >= len(h.entries) {
+	if h.applying || h.pos >= len(h.entries) {
 		return false
 	}
+
+	h.applying = true
+	defer func() { h.applying = false }()
 
 	group := h.entries[h.pos].interaction
 	for h.pos < len(h.entries) && h.entries[h.pos].interaction == group {
 		u := &h.entries[h.pos]
 		h.pos++
-		undoApply(h, u, 1)
+
+		undoApply(u, 1)
 	}
 
 	return true

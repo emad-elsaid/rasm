@@ -55,10 +55,9 @@ type treeData struct {
 	selected   *Node
 	renameItem *Node     // stable target while an edit is open
 	rowIcon    RowIconFn // the host's pen for a row's two marks
-	rowIconUsr any
-	rowH       int  // 0: the widget unit
-	indent     int  // 0 uses 0.7 widget units
-	guides     bool // the hierarchy lines under expanded parents
+	rowH       int       // 0: the widget unit
+	indent     int       // 0 uses 0.7 widget units
+	guides     bool      // the hierarchy lines under expanded parents
 
 	rows        []*Node // flattened rows, rebuilt on demand
 	depth       []int
@@ -240,15 +239,9 @@ func colName(columns []string, i int) string {
 	return strconv.Itoa(i)
 }
 
-// Select silently selects an item and returns its visible row, or -1.
+// Select silently selects an owned node and returns its visible row, or -1 for a hidden, rejected or nil item.
 func (w *Tree) Select(item *Node) int {
-	if w == nil {
-		return -1
-	}
-
-	selectItem(w, item)
-
-	if item == nil {
+	if !selectItem(w, item) || item == nil {
 		return -1
 	}
 
@@ -257,17 +250,7 @@ func (w *Tree) Select(item *Node) int {
 
 // Reveal silently selects an item, opens its ancestors and scrolls it into view.
 func (w *Tree) Reveal(item *Node) {
-	if w == nil {
-		return
-	}
-
-	if item == nil {
-		w.ClearSelection()
-
-		return
-	}
-
-	if treeOwner(item) != w {
+	if !selectItem(w, item) || item == nil {
 		return
 	}
 
@@ -275,7 +258,6 @@ func (w *Tree) Reveal(item *Node) {
 		parent.SetExpanded(true)
 	}
 
-	selectItem(w, item)
 	w.ScrollIntoView()
 }
 
@@ -727,8 +709,8 @@ type RowIcon struct {
 	Selected int
 }
 
-// RowIconFn draws a row mark using the supplied application data.
-type RowIconFn func(user any, mark *RowIcon)
+// RowIconFn draws a row mark for a tree node.
+type RowIconFn func(mark *RowIcon)
 
 // treeRowMark draws a mark with the host's callback or built-in icons.
 func treeRowMark(
@@ -768,7 +750,7 @@ func treeRowMark(
 		mark.Selected = 1
 	}
 
-	t.rowIcon(t.rowIconUsr, &mark)
+	t.rowIcon(&mark)
 }
 
 func treeUnmark(it *Node) {
@@ -930,9 +912,15 @@ func (w *Tree) Selected() *Node {
 	return w.data.selected
 }
 
-func selectItem(n *Tree, it *Node) {
+func selectItem(n *Tree, it *Node) bool {
+	if n == nil || it != nil && treeOwner(it) != n {
+		return false
+	}
+
 	n.data.selected = it
 	n.Invalidate()
+
+	return true
 }
 
 // RowCount returns the number of rows after expanding open branches.
@@ -979,19 +967,12 @@ func (w *Tree) RowBounds(row int) image.Rectangle {
 }
 
 // SetRowIcon installs a custom row icon painter or restores the default when draw is nil.
-func (w *Tree) SetRowIcon(draw RowIconFn, user any) {
-	t := &w.data
-	if draw == nil {
-		if t.rowIcon == nil {
-			return
-		}
-
-		user = nil
+func (w *Tree) SetRowIcon(draw RowIconFn) {
+	if draw == nil && w.data.rowIcon == nil {
+		return
 	}
 
-	t.rowIcon = draw
-	t.rowIconUsr = user
-
+	w.data.rowIcon = draw
 	w.Invalidate()
 }
 
@@ -1003,7 +984,7 @@ func ClearRowIcons(widget rasm.Widget) {
 	}
 
 	if tree := rasm.As[*Tree](n); tree != nil {
-		tree.SetRowIcon(nil, nil)
+		tree.SetRowIcon(nil)
 	}
 
 	for _, kid := range n.Kids {

@@ -286,9 +286,15 @@ func TestTree_Key(t *testing.T) {
 		ctx.Motion(100, 10, 0)
 		require.Equal(t, 1, ctx.Key("", "F2", 0))
 		ctx.Key("after", "", 0)
-		New([]*Node{item}, Opt{})
+
+		other := New([]*Node{item}, Opt{})
+		require.Equal(t, -1, tr.Select(item))
+		require.Nil(t, tr.Selected())
+		require.Equal(t, 0, other.Select(item))
+
 		ctx.Key("", "Return", 0)
 		require.Equal(t, "before", item.Label())
+		require.Same(t, item, other.Selected())
 	})
 
 	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
@@ -496,10 +502,10 @@ func TestTree_SetRowIcon(t *testing.T) {
 
 		rd.ViewScale = ctx.Scale()
 
-		tr.SetRowIcon(func(_ any, mark *RowIcon) {
+		tr.SetRowIcon(func(mark *RowIcon) {
 			rd.R = mark.Raster
 			rd.Icon(mark.Icon, mark.CX, mark.CY, nil, 1, 0)
-		}, nil)
+		})
 
 		_, err = ctx.Render(custom, 320, 160, true)
 		require.NoError(t, err)
@@ -526,9 +532,9 @@ func TestTree_SetRowIcon(t *testing.T) {
 
 	var marks []RowIcon
 
-	tr.SetRowIcon(func(user any, m *RowIcon) {
+	tr.SetRowIcon(func(m *RowIcon) {
 		marks = append(marks, *m)
-	}, nil)
+	})
 	rasm.DrawTree(tr, rd)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
@@ -565,7 +571,7 @@ func TestClearRowIcons(t *testing.T) {
 	tr := New([]*Node{parent}, Opt{Rows: 2})
 	other := New([]*Node{Item("Other", NodeOpts{})}, Opt{Rows: 2})
 	root := column.New(column.Opt{}, tr, other)
-	tr.SetRowIcon(func(any, *RowIcon) {}, nil)
+	tr.SetRowIcon(func(*RowIcon) {})
 
 	s := coretest.New(root, 200, 120)
 	defer s.Close()
@@ -876,6 +882,28 @@ func TestNode_Ref(t *testing.T) {
 }
 
 func TestTree_Select(t *testing.T) {
+	t.Run("Reject nonmembers", func(t *testing.T) {
+		current := Item("current", NodeOpts{})
+		tr := New([]*Node{current}, Opt{OnChange: func(*Node) { t.Fatal("unexpected change") }})
+		s := coretest.New(tr, 220, 180)
+
+		defer s.Close()
+
+		foreign := Item("outsider", NodeOpts{})
+		New([]*Node{foreign}, Opt{})
+		tr.Select(current)
+
+		for _, invalid := range []*Node{foreign, Item("detached", NodeOpts{})} {
+			require.Equal(t, -1, tr.Select(invalid))
+			require.Same(t, current, tr.Selected())
+			require.InDelta(t, 0, tr.ScalarValue(), 0)
+
+			text, ok := tr.ToText()
+			require.True(t, ok)
+			require.Equal(t, "current", text)
+		}
+	})
+
 	child := Item("child", NodeOpts{})
 	row := Item("parent", NodeOpts{Expanded: new(false)}, child)
 	tree := New([]*Node{row}, Opt{OnChange: func(*Node) { t.Error("Select notified listeners") }})
@@ -885,6 +913,9 @@ func TestTree_Select(t *testing.T) {
 	require.Same(t, row, tree.Selected())
 	require.Equal(t, -1, tree.Select(child))
 	require.Same(t, child, tree.Selected())
+
+	row.SetExpanded(true)
+	require.InDelta(t, 1, tree.ScalarValue(), 0)
 	require.Equal(t, -1, tree.Select(nil))
 	require.Nil(t, tree.Selected())
 }
