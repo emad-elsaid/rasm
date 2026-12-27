@@ -104,7 +104,7 @@ func recordEdit(u undoEntry) {
 	n, kind := u.node, u.kind
 	ctx := n.Ctx()
 
-	if ctx == nil || ctx.History.inInput == 0 || ctx.History.applying {
+	if ctx == nil || ctx.closed || ctx.History.inInput == 0 || ctx.History.applying {
 		return
 	}
 

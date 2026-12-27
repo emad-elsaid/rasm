@@ -176,8 +176,7 @@ func (s *contextAnimation) removeTransition(i int) {
 }
 
 func (s *contextAnimation) clear() {
-	s.painting = nil
-	s.transitions, s.animStart, s.animFrom = nil, nil, nil
+	*s = contextAnimation{}
 }
 
 type contextDamage struct {
@@ -310,13 +309,16 @@ func (ctx *Context) SetHost(host Host) {
 
 	ctx.imageMu.Lock()
 
-	ctx.Host = host
+	if !ctx.closed {
+		ctx.Host = host
+	}
+
 	ctx.imageMu.Unlock()
 }
 
 // OnFree registers a cleanup to run once when the context releases its tree.
 func (ctx *Context) OnFree(cleanup func()) {
-	if cleanup != nil {
+	if cleanup != nil && !ctx.closed {
 		ctx.cleanup = append(ctx.cleanup, cleanup)
 	}
 }
@@ -325,17 +327,17 @@ func (ctx *Context) OnFree(cleanup func()) {
 func (ctx *Context) Free() {
 	ctx.imageMu.Lock()
 
+	if ctx.closed {
+		ctx.imageMu.Unlock()
+
+		return
+	}
+
 	ctx.closed = true
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
 
-	ctx.HideTouchOverlay()
-	ctx.DismissHover()
-	ctx.Popups.CloseAll()
-
-	if ctx.Grab != nil {
-		ctx.contextInput.forget(ctx.Grab)
-	}
+	ctx.closeInput()
 
 	if ctx.RD != nil {
 		ctx.RD.closeShaders()
@@ -356,8 +358,9 @@ func (ctx *Context) Free() {
 		release()
 	}
 
+	ctx.a11yHooks.Store(nil)
+
 	ctx.A11y = a11y.State{}
-	ctx.keys = nil
 
 	if ctx.Playback != nil {
 		ctx.Playback.SetWake(nil)
@@ -365,23 +368,17 @@ func (ctx *Context) Free() {
 		ctx.Playback.Reset()
 	}
 
-	if ctx.Root != nil && ctx.Root.ctxRoot == ctx {
-		ctx.Root.ctxRoot = nil
-	}
-
-	if header := ctx.Header(); header != nil && header.ctxRoot == ctx {
-		header.ctxRoot = nil
-	}
-
-	ctx.Root = nil
-	ctx.IME.last = imeCtxState{}
-	ctx.Clipboard.text = nil
-	ctx.viewport.header = nil
-	ctx.Popups.items = nil
-	ctx.clear()
+	ctx.detachTrees()
 	ctx.local.Close()
 
 	ctx.shared = nil
+	ctx.Host = NoHost{}
+	ctx.Trace = nil
+	ctx.OnRenderError = nil
+	ctx.OnHostClosed = nil
+	ctx.NewWindow = nil
+	ctx.On = nil
+	ctx.Tap = nil
 }
 
 // HitAt returns the widget under a window point, checking popups first.
@@ -438,6 +435,10 @@ func (ctx *Context) HeaderHeight() int {
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
+	if ctx.closed {
+		return
+	}
+
 	header := constructedBase(w)
 	old := ctx.Header()
 
@@ -559,7 +560,7 @@ func (ctx *Context) EndEdit(confirm bool) {
 
 // Request asks the host for a frame unless the current callbacks can still damage it.
 func (ctx *Context) Request() {
-	if ctx.callbackDepth != 0 {
+	if ctx.closed || ctx.callbackDepth != 0 {
 		return // the frame callbacks' damage draws right after
 	}
 
@@ -992,8 +993,12 @@ func (ctx *Context) HoverTarget() *Base {
 
 // BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
+	if ctx == nil || ctx.closed {
+		return
+	}
+
 	tool := BaseOf(w)
-	if ctx == nil || tool == nil || tool.ctxRoot != nil || tool.Parent != nil {
+	if tool == nil || tool.ctxRoot != nil || tool.Parent != nil {
 		return
 	}
 
@@ -1165,6 +1170,10 @@ func (ctx *Context) TakeFocus(w Widget) bool {
 
 // FocusNode focuses a text area, activates a text field or ends editing if w is nil.
 func (ctx *Context) FocusNode(w Widget) {
+	if ctx.closed {
+		return
+	}
+
 	n := BaseOf(w)
 	if n == nil {
 		if ctx.Focus != nil {
@@ -1353,6 +1362,10 @@ func (ctx *Context) NeedsRender() bool {
 	ctx.imageMu.Lock()
 	defer ctx.imageMu.Unlock()
 
+	if ctx.closed {
+		return false
+	}
+
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0 || len(ctx.pending) > 0
 }
 
@@ -1365,6 +1378,10 @@ func (ctx *Context) ReportRenderError(err error) {
 
 // Render returns the region count and submission error, retrying failed frames in full on the next draw.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
+	if ctx.closed {
+		return 0, nil
+	}
+
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseFrame)()
 	}
@@ -1626,7 +1643,11 @@ func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 
 // Touch takes window pixels and elapsed device time, or zero to sample the UI clock.
 func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods int) int {
-	if ctx == nil || ctx.touch.cancelling || phase < input.TouchDown || phase > input.TouchCancel {
+	if ctx == nil || ctx.closed || ctx.touch.cancelling {
+		return 0
+	}
+
+	if phase < input.TouchDown || phase > input.TouchCancel {
 		return 0
 	}
 
@@ -1736,12 +1757,62 @@ func (ctx *Context) CancelPress(mods int) {
 	}
 }
 
+func (ctx *Context) closeInput() {
+	Unbind(ctx)
+
+	ctx.History = History{inInput: ctx.History.inInput}
+	ctx.HideTouchOverlay()
+	ctx.DismissHover()
+	ctx.Popups.CloseAll()
+
+	if ctx.Grab != nil {
+		ctx.contextInput.forget(ctx.Grab)
+	}
+
+	if ctx.Focus != nil {
+		clearEdit(ctx.Focus)
+	}
+
+	if ctx.Modal != nil {
+		ctx.EndModal()
+	}
+
+	ctx.releasePointer()
+
+	// A touch callback can close the context while dispatch still indexes its slots.
+	contacts := ctx.touch.C
+	clear(contacts)
+
+	ctx.contextInput = contextInput{WinW: ctx.WinW, WinH: ctx.WinH}
+	ctx.touch.C = contacts
+	ctx.Popups = PopupStack{}
+	ctx.IME.last = imeCtxState{}
+	ctx.Clipboard.text = nil
+}
+
+func (ctx *Context) detachTrees() {
+	for _, n := range ctx.frameNodes() {
+		*n.frame = frameState{}
+	}
+
+	for _, root := range []*Base{ctx.Root, ctx.Header()} {
+		if root != nil && root.ctxRoot == ctx {
+			root.ctxRoot = nil
+		}
+	}
+
+	ctx.Root = nil
+	ctx.viewport = rootViewport{}
+	ctx.timerDue = time.Time{}
+	ctx.clear()
+}
+
 func (ctx *Context) canFocus(n *Base) bool {
 	return ctx.canInteract(n) && !ctx.PreservesFocus(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
-	if n == nil || n.Ctx() != ctx {
+	if ctx.closed || n == nil || n.Ctx() != ctx {
 		return false
 	}
 
@@ -1983,6 +2054,10 @@ func (ctx *Context) themeText() *theme.Definition {
 
 // armTimer schedules the context's shared frame timer.
 func (ctx *Context) armTimer() {
+	if ctx.closed {
+		return
+	}
+
 	due := earlierDeadline(ctx.mediaDeadline(), ctx.nextFrameWake())
 
 	due = earlierDeadline(due, ctx.touchDue())
@@ -2020,6 +2095,10 @@ func (ctx *Context) mediaDeadline() time.Time {
 
 // frameTimer requests a redraw for widgets whose frame timer expired.
 func (ctx *Context) frameTimer() {
+	if ctx.closed {
+		return
+	}
+
 	ctx.timerDue = time.Time{}
 	ctx.touchTick()
 
@@ -2223,6 +2302,10 @@ func (ctx *Context) releaseImages() {
 
 // inputEntry marks the undo scope and notifies the host of changes after dispatch.
 func (ctx *Context) inputEntry(call func() int) int {
+	if ctx.closed {
+		return 0
+	}
+
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseInput)()
 	}
@@ -3060,7 +3143,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 
 	ctx.dispatchKeyBinding(start, &e, mods)
 
-	if ctx.keyTaken {
+	if ctx.closed || ctx.keyTaken {
 		ctx.keyTaken = false
 
 		return 1

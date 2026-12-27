@@ -340,6 +340,40 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("reentrant cleanup sees mounted trees once", func(t *testing.T) {
+		root, header := newTestStack(), newTestStack()
+		ctx := NewContext(root)
+		ctx.SetHeader(header)
+
+		var calls []string
+
+		require.True(t, ctx.SetA11yHooks(a11y.Hooks{
+			NodeFree: func(a11y.Source) { t.Fatal("destroyed borrowed tree") },
+			CtxFree: func(a11y.Context) {
+				calls = append(calls, "accessibility")
+
+				require.Same(t, ctx, header.Ctx())
+
+				if len(calls) == 1 {
+					ctx.Free()
+				}
+			},
+			Forget:  func(a11y.Context, a11y.Source) {},
+			Publish: func(a11y.Context, string) {},
+		}))
+		ctx.OnFree(func() {
+			calls = append(calls, "cleanup")
+
+			require.Same(t, ctx, root.Ctx())
+			ctx.Free()
+		})
+		ctx.Free()
+		ctx.Free()
+		require.Equal(t, []string{"accessibility", "cleanup"}, calls)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, header.Ctx())
+	})
+
 	t.Run("ContextFreeForgetsImageWaiters", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		cache := NewImageCache()
