@@ -160,6 +160,12 @@ every event before dispatch.
 the first one still registered wins. `ctx.Bind` returns the same kind of
 cleanup function for shortcuts that dispatch a `rasm.CallEvent`.
 
+Use `+` between modifiers and the key name. Write `+` for the plus key
+alone or `Ctrl++` for Ctrl and the plus key. Modifier and key names ignore
+case for letters `A` through `Z`. The shortcut matches only the specified combination of `Ctrl`,
+`Shift`, and `Alt`. Unknown, repeated, or empty modifiers and missing keys
+make the shortcut invalid.
+
 `menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and
 window coordinates. Widgets with explicit actions can send a `menu.Request`

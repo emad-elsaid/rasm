@@ -933,6 +933,10 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 // Bind dispatches a call event for a shortcut and returns a function that removes this binding.
 func (ctx *Context) Bind(combo string, ref any) func() {
 	mods, keysym := input.ParseCombo(combo)
+	if keysym == "" {
+		return func() {}
+	}
+
 	key := &keyBinding{Mods: mods, Keysym: keysym, Ref: ref}
 
 	ctx.keys = append(ctx.keys, key)
