@@ -964,7 +964,7 @@ func TestTree_A11yDo(t *testing.T) {
 
 	branch = a11yByName(t, nodes, "child")
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Collapse}))
-	require.False(t, child.Expanded)
+	require.False(t, child.IsExpanded())
 	require.Nil(t, Selected(tr))
 	require.Equal(t, []bool{true, false}, toggles)
 }

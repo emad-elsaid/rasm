@@ -954,7 +954,7 @@ func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
 
 	if it := w.data.rows[row]; len(it.kids) != 0 {
 		r.Flags |= a11y.Expandable
-		if it.Expanded {
+		if it.IsExpanded() {
 			r.Flags |= a11y.Expanded
 		}
 	}
