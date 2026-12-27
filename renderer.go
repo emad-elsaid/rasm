@@ -41,6 +41,7 @@ type Renderer struct {
 	stack      []image.Rectangle
 	clipPeak   int
 	frameStack []*Renderer
+	prepared   []*TimedImage
 	lastFrame  *gpu.Raster
 	shaders    *shaderState
 }
@@ -108,6 +109,7 @@ func (rd *Renderer) Sample(x, y int) (uint32, bool) {
 
 // BeginFrame attaches the raster and resets clipping to the frame bounds.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
+	rd.prepared = nil
 	rd.clipPeak = 0
 	rd.R = r
 
@@ -136,6 +138,7 @@ func (rd *Renderer) EndFrame() {
 	rd.closeShaders()
 
 	rd.R = nil
+	rd.prepared = nil
 	rd.stack = rd.stack[:0]
 
 	if rd.clipPeak != 0 && rd.clipPeak < cap(rd.stack)/4 {
@@ -1060,7 +1063,9 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		request = r.zoomRaster(ctx, target)
 	}
 
-	ib, imgSource, cropped := r.drawFrame(ctx, bounds, request, frame == 0)
+	rd.prepareTimed(ctx, r.timed, bounds)
+
+	ib, imgSource, cropped := r.drawFrame(ctx, request, frame == 0)
 	if ib == nil {
 		return
 	}
@@ -1098,6 +1103,21 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	}
 
 	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
+}
+
+func (rd *Renderer) prepareTimed(ctx *Context, v *TimedImage, bounds image.Rectangle) {
+	if v == nil {
+		return
+	}
+
+	imageNoteTimed(ctx, v, bounds)
+
+	if v.Prepare == nil || slices.Contains(rd.prepared, v) {
+		return
+	}
+
+	rd.prepared = append(rd.prepared, v)
+	v.Prepare()
 }
 
 func (rd *Renderer) closeShaders() {

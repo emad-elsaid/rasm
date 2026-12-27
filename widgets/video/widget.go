@@ -166,6 +166,10 @@ func (v *Video) Measure(rd *rasm.Renderer) (width, height float32) {
 func (v *Video) Draw(rd *rasm.Renderer) {
 	box := [4]float32{float32(v.X), float32(v.Y), float32(v.W), float32(v.H)}
 	rd.DrawNodeImageFit(&v.Base, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
+
+	if p := v.Video(); p != nil && p.seeking && !p.failed {
+		p.image.Invalidate()
+	}
 }
 
 // WidgetInfo identifies a passive video surface.
@@ -689,9 +693,7 @@ func (v *Player) prepare() {
 	if v.state == Loading || v.seeking && !v.failed {
 		v.step(true)
 
-		if v.seeking && !v.failed {
-			v.image.Invalidate()
-
+		if v.seeking {
 			return
 		}
 	}
@@ -735,10 +737,10 @@ func (v *Player) changed() {
 		return
 	}
 
-	if !v.loaded {
-		v.step(true)
-	} else {
+	if v.loaded {
 		v.updateState()
+	} else if !v.seeking {
+		v.step(true)
 	}
 
 	if v.state != Playing || v.due.IsZero() {

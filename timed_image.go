@@ -15,7 +15,7 @@ import (
 // TimedImage shares a changing frame and its redraw subscriptions across widgets on one UI goroutine.
 type TimedImage struct {
 	Frame    *imbuf.ImBuf    // Borrowed pixels, or nil to display the fallback.
-	Prepare  func()          // Called before drawing to load the frame and schedule its successor.
+	Prepare  func()          // Called once per renderer frame before drawing the first visible copy.
 	Deadline time.Time       // Next advance on the real clock, or zero to stop.
 	Advance  func(time.Time) // Updates the frame and calls Invalidate when due.
 

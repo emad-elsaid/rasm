@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/stretchr/testify/require"
 )
 
@@ -502,6 +503,78 @@ func TestPlayer_Time(t *testing.T) {
 }
 
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("coalesce before opening the reader", func(t *testing.T) {
+		src := bytes.NewReader(videoclip.Bytes())
+		v := OpenReader(src)
+		v.Seek(3990 * time.Millisecond)
+		v.Pause()
+		v.Seek(time.Second)
+
+		pos, err := src.Seek(0, io.SeekCurrent)
+		require.NoError(t, err)
+		require.Zero(t, pos)
+		require.Equal(t, Loading, v.State())
+
+		v.prepare()
+		require.NoError(t, v.Err())
+		require.Equal(t, Paused, v.State())
+		require.Equal(t, time.Second, v.Time())
+	})
+
+	t.Run("defer seek errors until drawing", func(t *testing.T) {
+		v := OpenReader(bytes.NewReader(nil))
+		v.Seek(time.Second)
+		require.NoError(t, v.Err())
+		v.prepare()
+		require.ErrorIs(t, v.Err(), ErrUnsupported)
+	})
+
+	t.Run("shared views prepare once and publish together", func(t *testing.T) {
+		a := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
+		b := New(nil, Opt{})
+		v := a.Video()
+		b.SetVideo(v, rasm.FitContain)
+
+		ctx := rasm.NewContext(row.New(row.Opt{}, a, b))
+		t.Cleanup(ctx.Free)
+
+		r := gpu.NewRaster(384, 96)
+		_, err := ctx.Render(r, 384, 96, true)
+		require.NoError(t, err)
+
+		calls := 0
+
+		v.image.Prepare = func() {
+			calls++
+
+			v.prepare()
+		}
+
+		first := v.image.Frame
+		v.Seek(3990 * time.Millisecond)
+
+		for i := range 16 {
+			require.True(t, ctx.NeedsRender())
+
+			_, err = ctx.Render(r, 384, 96, i == 0)
+			require.NoError(t, err)
+			require.Equal(t, i+1, calls)
+
+			if v.image.Frame != first {
+				break
+			}
+		}
+
+		require.False(t, v.seeking)
+
+		require.Equal(t, a.W, b.W)
+
+		for y := range 96 {
+			line := r.Pixels()[y*384 : (y+1)*384]
+			require.Equal(t, line[a.X:a.X+a.W], line[b.X:b.X+b.W])
+		}
+	})
+
 	t.Run("supersede a pending seek while paused", func(t *testing.T) {
 		view := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
 		v := view.Video()
