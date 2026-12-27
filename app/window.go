@@ -18,7 +18,7 @@ type Window struct {
 	Ctx   *rasm.Context // Routes input and holds the cursor shape; nil after final close.
 	Host  rasm.HostWindow
 
-	Raster *gpu.Raster // RenderRaster's kept frame buffer
+	Raster *gpu.Raster // Reused headless frame, nil after final close.
 	closed bool
 }
 
@@ -192,9 +192,10 @@ func (a *Window) renderFrame(w, h int, full bool) (*gpu.Raster, int, error) {
 		full = true
 	}
 
-	regions, err := a.Ctx.Render(a.Raster, w, h, full)
+	frame := a.Raster
+	regions, err := a.Ctx.Render(frame, w, h, full)
 
-	return a.Raster, regions, err
+	return frame, regions, err
 }
 
 func (a *Window) installA11y(ctx *rasm.Context) {
@@ -247,6 +248,7 @@ func (a *Window) finalizeClose() {
 	ctx := a.Ctx
 
 	a.Ctx = nil
+	a.Raster = nil
 	ctx.OnHostClosed = nil
 
 	if a.Host != nil {
