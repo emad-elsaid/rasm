@@ -19,6 +19,7 @@ import (
 type Fsmenu struct {
 	rasm.Base
 	layout   flex.Layout
+	buttons  rasm.ChildList
 	browser  *filelist.Browser
 	places   *filelist.FBPlaces
 	category filelist.FBCategory
@@ -39,7 +40,7 @@ func (w *Fsmenu) Init() {
 			return item
 		},
 	}
-	w.layout.Bind(w, nil)
+	w.layout.Bind(w, nil, &w.buttons)
 	w.layout.SetPaddingUnits(0.2)
 	w.BindPlaces(&filelist.FBPlaces{}, filelist.FBCatBookmarks)
 }
@@ -106,7 +107,12 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 	count := f.Len(cat)
 
 	for w.ChildCount() > count {
-		w.ChildBase(w.ChildCount() - 1).Free()
+		last := w.ChildBase(w.ChildCount() - 1)
+		if !w.buttons.Remove(last) {
+			return
+		}
+
+		last.Free()
 	}
 
 	if count == 0 {
@@ -118,19 +124,19 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 		b := rasm.As[*button.Button](w.Child(i))
 
 		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
-			if b != nil {
-				b.Free()
-			}
-
-			b = rasm.Init(&button.Button{
+			next := &button.Button{
 				Caption:   text.Text{Text: pl.Label},
 				Icon:      pl.Icon,
 				Tooltip:   tooltip.Text(pl.Path),
 				PassEnter: true,
 				OnClick:   func() { w.navigate(i, pl.Path) },
-			})
+			}
 
-			w.layout.AddAt(b, i)
+			if b == nil {
+				w.buttons.AddAt(next, i)
+			} else if w.buttons.Replace(b, next) {
+				b.Free()
+			}
 		}
 	}
 

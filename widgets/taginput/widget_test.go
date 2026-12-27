@@ -15,6 +15,16 @@ import (
 )
 
 func TestTagInput_Init(t *testing.T) {
+	t.Run("a detached dynamic row cannot replace the permanent editor", func(t *testing.T) {
+		w := &TagInput{}
+		editor := w.Child(0)
+		dest := rasm.Init(&column.Column{})
+		require.True(t, dest.Add(editor))
+		dest.Remove(editor)
+		require.Panics(t, w.Init)
+		require.Nil(t, editor.BaseWidget().Parent())
+	})
+
 	t.Run("mounted editor keeps its owner", func(t *testing.T) {
 		w := &TagInput{}
 		editor := w.Child(0)

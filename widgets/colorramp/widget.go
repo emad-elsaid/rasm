@@ -65,7 +65,9 @@ func (w *ColorRamp) Init() {
 	w.interpolation.Items = interpolationNames()
 	w.interpolation.Initial = w.InitialInterpolation
 	w.interpolation.OnChange = func(name string) { SetColorRampInterpolation(w, name) }
-	w.tools.InitFixed(&w.add, &w.remove, &w.gap, &w.interpolation)
+	w.tools.InitFixed(4, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.add, &w.remove, &w.gap, &w.interpolation}[i]
+	})
 
 	w.position.Label = "Pos"
 	w.position.HasMin = true
@@ -73,7 +75,9 @@ func (w *ColorRamp) Init() {
 	w.position.Step = 0.01
 	w.position.OnChange = func(pos float64) { SetColorRampActivePos(w, pos) }
 	w.swatch.OnChange = func(c colors.Color) { SetColorRampActiveColor(w, c) }
-	w.details.InitFixed(&w.position, &w.swatch)
+	w.details.InitFixed(2, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.position, &w.swatch}[i]
+	})
 
 	w.layout.Direction = flex.Column
 	w.layout.Bind(w, nil)

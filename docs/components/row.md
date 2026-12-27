@@ -17,9 +17,18 @@ Use [Flex](/components/flex) to wrap children onto another line.
 
 ## Fixed children
 
-For permanent controls, call `toolbar.InitFixed(&save, &cancel)` instead of
-setting `Content` and calling `Init()`. The row keeps the controls in that
-order. Other containers can't move them into a different row.
+Use `InitFixed` to group fields of an enclosing widget in a permanent row.
+The row calls the accessor only for valid indices. Return the same widget
+address for each index throughout the row's lifetime.
+
+```go
+w.toolbar.InitFixed(2, func(i int) rasm.Widget {
+    return [...]rasm.Widget{&w.save, &w.cancel}[i]
+})
+```
+
+Other containers can't move these controls. A dynamic row uses `Content`
+and `Init()` instead.
 
 ## Examples
 

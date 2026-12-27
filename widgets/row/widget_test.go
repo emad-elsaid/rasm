@@ -83,12 +83,11 @@ func TestRow_Init(t *testing.T) {
 
 func TestRow_InitFixed(t *testing.T) {
 	a, b := &text.Text{Text: "A"}, &text.Text{Text: "B"}
-	children := []rasm.Widget{a, b}
+	child := func(i int) rasm.Widget { return [...]rasm.Widget{a, b}[i] }
 	w := &Row{Spacing: flex.NoGap}
-	w.InitFixed(children...)
-
-	children[0] = b
-	w.InitFixed(b)
+	w.InitFixed(2, child)
+	w.InitFixed(2, child)
+	require.Panics(t, func() { w.InitFixed(2, func(int) rasm.Widget { return b }) })
 
 	rasm.Arrange(w, 0, 0, 100, 20, rasm.NewRenderer())
 	require.Equal(t, 50, a.W)
@@ -106,12 +105,13 @@ func TestRow_InitFixed(t *testing.T) {
 	require.Same(t, w, a.ParentWidget())
 
 	other := rasm.Init(&Row{})
-	other.InitFixed(a)
+
+	require.Panics(t, func() { other.InitFixed(2, child) })
 	require.False(t, other.Add(a))
 	require.True(t, other.Add(&text.Text{}))
 	require.Equal(t, 1, other.ChildCount())
 
 	empty := &Row{}
-	empty.InitFixed()
+	empty.InitFixed(0, child)
 	require.False(t, empty.Add(&text.Text{}))
 }

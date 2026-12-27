@@ -7,10 +7,26 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPropertyInspector_Init(t *testing.T) {
+	t.Run("the inspector owns each row and its editors", func(t *testing.T) {
+		w := rasm.Init(&PropertyInspector{Fields: []Field{{Name: "X"}, {Name: "Y"}}})
+		dest := rasm.Init(&column.Column{})
+
+		for i := range w.Fields {
+			group := w.Child(i)
+			require.False(t, dest.Add(group))
+			require.Equal(t, 3, group.ChildCount())
+
+			for j := range group.ChildCount() {
+				require.False(t, dest.Add(group.Child(j)))
+			}
+		}
+	})
+
 	for _, action := range []string{"cancel scrub", "confirm first value", "leave blank", "commit then cancel"} {
 		t.Run(action, func(t *testing.T) {
 			fields := []Field{{Name: "Width", Values: []float64{4, 8}}, {Name: "Height", Values: []float64{1, 2}}}
@@ -35,7 +51,7 @@ func TestPropertyInspector_Init(t *testing.T) {
 
 			s.Frame()
 
-			n := w.rows[0].editor
+			n := &w.rows[0].editor
 			x, y := n.X+n.W/2, n.Y+n.H/2
 
 			switch action {
@@ -131,7 +147,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 
 			s.Frame()
 
-			a, b := w.rows[0], w.rows[1]
+			a, b := &w.rows[0], &w.rows[1]
 			require.Equal(t, "Mixed", a.editor.Label)
 
 			x, y := b.editor.X+10, b.editor.Y+b.editor.H/2

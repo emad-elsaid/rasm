@@ -52,7 +52,9 @@ func (w *CurveMapping) Init() {
 	w.reset.Tooltip = tooltip.Text("Reset the curve")
 	w.reset.OnClick = func() { CurveReset(w) }
 	w.selector.OnChange = func(string) { w.graph.SetChannel(int(w.selector.Value)) }
-	w.tools.InitFixed(&w.selector, &w.reset)
+	w.tools.InitFixed(2, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.selector, &w.reset}[i]
+	})
 
 	w.layout.Direction = flex.Column
 	w.layout.Bind(w, nil)

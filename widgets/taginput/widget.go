@@ -49,7 +49,9 @@ func (w *TagInput) Init() {
 	w.add.Disabled = w.Disabled
 	w.add.Icon = icons.Add()
 	w.add.OnClick = w.submit
-	w.editor.InitFixed(&w.field, &w.add)
+	w.editor.InitFixed(2, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.field, &w.add}[i]
+	})
 
 	w.layout = flex.Layout{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil, &w.chips)

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/stretchr/testify/require"
 )
@@ -85,6 +86,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 		s.Frame()
 		s.Frame()
 		require.Equal(t, 1, menu.ChildCount())
+		require.False(t, rasm.Init(&column.Column{}).Add(menu.Child(0)))
 		f.Clear()
 		s.Frame()
 		require.Zero(t, menu.ChildCount())

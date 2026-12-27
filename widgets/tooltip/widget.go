@@ -209,7 +209,7 @@ func Visible(ctx *rasm.Context) bool {
 type Tooltip struct {
 	Content rasm.Widget
 	rasm.Base
-	children rasm.Container
+	children rasm.ChildList
 	source   *Support
 	timer    rasm.Timer
 	borrowed *rasm.Base
@@ -222,7 +222,7 @@ func (w *Tooltip) Init() {
 		return
 	}
 
-	rasm.InitBase(w, w.children.Component())
+	rasm.InitBase(w, &w.children)
 
 	w.Reach = 12
 	if w.Content != nil {

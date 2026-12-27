@@ -7,10 +7,39 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestBreadcrumb_Init(t *testing.T) {
+	t.Run("redraw updates the path without replacing unchanged buttons", func(t *testing.T) {
+		w := &Breadcrumb{Path: []string{"Home", "Work"}}
+		s := coretest.New(w, 360, 60)
+
+		defer s.Close()
+
+		s.Frame()
+
+		home := w.Child(0)
+		w.Redraw()
+		s.Frame()
+		require.Same(t, home, w.Child(0))
+		require.False(t, rasm.Init(&column.Column{}).Add(home))
+
+		w.Path = []string{"Home", "Work", "Reports"}
+		w.Redraw()
+		s.Frame()
+		require.Equal(t, 5, w.ChildCount())
+		require.Nil(t, home.BaseWidget().Parent())
+
+		w.Path[2] = "Notes"
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.Equal(t, "Notes", rasm.As[*text.Text](w.Child(4)).Text)
+	})
+
 	path := []string{"Home", "Work", "Reports"}
 
 	var (

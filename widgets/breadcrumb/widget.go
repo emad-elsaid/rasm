@@ -17,6 +17,7 @@ type Breadcrumb struct {
 	Path []string
 	rasm.Base
 	layout     flex.Layout
+	trail      rasm.ChildList
 	OnNavigate func(int)
 }
 
@@ -27,10 +28,8 @@ func (w *Breadcrumb) Init() {
 	}
 
 	w.layout = flex.Layout{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
-	w.layout.Bind(w, nil)
-	w.SetPath(w.Path)
-
-	w.Path = nil
+	w.layout.Bind(w, nil, &w.trail)
+	w.InvalidateContent()
 }
 
 // Detached clears the removed control's layout rules and cached size.
@@ -45,22 +44,37 @@ func (*Breadcrumb) WidgetInfo() rasm.Metadata {
 
 // SetPath replaces the displayed path without invoking OnNavigate.
 func (w *Breadcrumb) SetPath(path []string) {
-	for w.ChildCount() > 0 {
-		w.ChildBase(w.ChildCount() - 1).Free()
+	w.Path = path
+	w.InvalidateContent()
+}
+
+// InvalidateContent keeps the mounted trail while its labels match the current path.
+func (w *Breadcrumb) InvalidateContent() {
+	if w.matchesPath() {
+		return
 	}
 
-	for i, name := range path {
-		if i > 0 {
-			w.layout.Add(rasm.Init(&text.Text{Icon: icons.RightArrow(), Muted: true}))
+	for w.ChildCount() > 0 {
+		last := w.ChildBase(w.ChildCount() - 1)
+		if !w.trail.Remove(last) {
+			return
 		}
 
-		if i == len(path)-1 {
-			w.layout.Add(rasm.Init(&text.Text{Text: name, Bold: true}))
+		last.Free()
+	}
+
+	for i, name := range w.Path {
+		if i > 0 {
+			w.trail.Add(&text.Text{Icon: icons.RightArrow(), Muted: true})
+		}
+
+		if i == len(w.Path)-1 {
+			w.trail.Add(&text.Text{Text: name, Bold: true})
 
 			break
 		}
 
-		w.layout.Add(rasm.Init(&button.Button{
+		w.trail.Add(&button.Button{
 			Caption:  text.Text{Text: name},
 			Tooltip:  tooltip.Text("Go to " + name),
 			Disabled: !w.Enabled(),
@@ -70,7 +84,7 @@ func (w *Breadcrumb) SetPath(path []string) {
 					w.OnNavigate(i)
 				}
 			},
-		}))
+		})
 	}
 }
 
@@ -87,7 +101,9 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
 	for child := range w.Children() {
 		cw, ch := rasm.Natural(child, rd)
+
 		width += cw
+
 		height = max(height, ch)
 	}
 
@@ -121,4 +137,19 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 	}
 
 	w.layout.Arrange(rd)
+}
+
+func (w *Breadcrumb) matchesPath() bool {
+	if w.ChildCount() != max(0, 2*len(w.Path)-1) {
+		return false
+	}
+
+	for i, name := range w.Path {
+		label, ok := w.Child(i * 2).(interface{ DisplayText() string })
+		if !ok || label.DisplayText() != name {
+			return false
+		}
+	}
+
+	return true
 }

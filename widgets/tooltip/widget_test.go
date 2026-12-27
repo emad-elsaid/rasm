@@ -183,6 +183,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 			s.Advance(time.Second)
 			s.Frame()
 			require.Same(t, s.Ctx.HoverLayer(), content.Parent())
+			require.False(t, rasm.Init(&column.Column{}).Add(content))
 			require.Positive(t, content.W)
 			require.Same(t, &owner.Base, s.Ctx.HitAt(content.X+1, content.Y+1))
 			s.Ctx.DismissHover()

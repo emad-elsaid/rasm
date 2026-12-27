@@ -17,6 +17,7 @@ oldest ancestors first.
 
 Click an ancestor to make it the current location. Call `SetPath` after
 navigation succeeds to update the trail without firing another callback.
+For a batch of edits, update `Path` and call `Redraw()` once.
 
 ::: example breadcrumb
 :::
