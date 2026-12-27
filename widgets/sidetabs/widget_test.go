@@ -342,7 +342,12 @@ func TestSidetabs_Measure(t *testing.T) {
 
 	defer s.Close()
 
+	n.SetItems([]string{"future"})
+	n.SetScroll(8)
 	s.Frame()
+	require.Zero(t, n.Scroll)
+	require.False(t, sideOverflow(n))
+	require.Zero(t, sideExtent(n))
 
 	rd := s.Ctx.RD
 
@@ -357,6 +362,7 @@ func TestSidetabs_Measure(t *testing.T) {
 	require.Empty(t, n.buttons)
 	s.Frame()
 	require.Len(t, n.buttons, 4)
+	require.Equal(t, "future", tooltip.Of(n.buttons[0]))
 
 	n.Remove(n.Pages()[2])
 
@@ -507,7 +513,11 @@ func TestNew(t *testing.T) {
 }
 
 func sideExtent(n *Sidetabs) int {
-	return sideTabY(n, len(n.Items)-1) - n.Y + sideTabH(n) + sideGap(n)
+	if len(n.buttons) == 0 {
+		return 0
+	}
+
+	return sideTabY(n, len(n.buttons)-1) - n.Y + sideTabH(n) + sideGap(n)
 }
 
 func sideTabYS(n *Sidetabs, i int) int {
