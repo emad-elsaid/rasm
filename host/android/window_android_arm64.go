@@ -109,12 +109,6 @@ func (w *Window) GetSize() (width, height int) {
 // Resize is ignored because Android owns the surface dimensions.
 func (*Window) Resize(int, int) {}
 
-// SetSize is ignored because Android owns window placement.
-func (*Window) SetSize(int, int) {}
-
-// SetTitle leaves the manifest label in place.
-func (*Window) SetTitle(string) {}
-
 // Raster returns the current content raster, or nil before the first frame.
 func (w *Window) Raster() *gpu.Raster {
 	return w.raster
@@ -130,11 +124,6 @@ func (w *Window) SetCallbacks(cb rasm.WindowCallbacks) {
 	w.cb = cb
 }
 
-// Handle returns zero because the native window stays on the Activity thread.
-func (*Window) Handle() uint32 {
-	return 0
-}
-
 // Frames counts buffers successfully posted by Android.
 func (w *Window) Frames() int {
 	return w.frames
@@ -147,19 +136,6 @@ func (w *Window) RendererName() string {
 	}
 
 	return selection.Software
-}
-
-// WM ignores desktop window manager commands.
-func (*Window) WM(string, float64, float64) {}
-
-// WMGet reports desktop window manager properties as unavailable.
-func (*Window) WMGet(string) (a, b float64, ok bool) {
-	return 0, 0, false
-}
-
-// SetProgress reports that desktop progress indicators are unavailable.
-func (*Window) SetProgress(int, float32) bool {
-	return false
 }
 
 // Request coalesces redraws and wakes the owner even from image workers.

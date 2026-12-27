@@ -37,6 +37,21 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("Icons", func(t *testing.T) {
+		w := New(nil, 0, Opt{})
+		items := []icons.Icon{icons.Add(), {}, icons.Remove()}
+		w.SetIcons(items)
+
+		items[0] = icons.Icon{}
+
+		require.Equal(t, icons.Add(), w.ItemIconAt(0))
+		require.Equal(t, icons.Remove(), w.ItemIconAt(2))
+
+		for _, i := range []int{-1, 1, 3} {
+			require.True(t, w.ItemIconAt(i).IsZero())
+		}
+	})
+
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		l := New(nil, 0, Opt{})
@@ -151,24 +166,24 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func TestList_ScrollIntoView(t *testing.T) {
-	_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
-	y := l.RowY(0) + l.RowHeight()/2
-	l.SetValue(9)
-	l.ScrollIntoView()
-	require.Equal(t, 2, l.Scroll)
-	require.Equal(t, 2, l.RowAt(y))
-	require.InDelta(t, 3, l.ScalarValue(), 0)
+func TestScroll(t *testing.T) {
+	t.Run("ScrollIntoView after replacement", func(t *testing.T) {
+		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		y := l.RowY(0) + l.RowHeight()/2
+		l.SetValue(9)
+		l.ScrollIntoView()
+		require.Equal(t, 2, l.Scroll)
+		require.Equal(t, 2, l.RowAt(y))
+		require.InDelta(t, 3, l.ScalarValue(), 0)
 
-	l.SetItems([]string{"a", "b"})
-	l.ScrollIntoView()
-	require.Zero(t, l.Scroll)
-	require.Equal(t, 0, l.RowAt(y))
-	require.InDelta(t, 1, l.ScalarValue(), 0)
-}
+		l.SetItems([]string{"a", "b"})
+		l.ScrollIntoView()
+		require.Zero(t, l.Scroll)
+		require.Equal(t, 0, l.RowAt(y))
+		require.InDelta(t, 1, l.ScalarValue(), 0)
+	})
 
-func TestList_ScrollRowIntoView(t *testing.T) {
-	t.Run("replacement fits viewport", func(t *testing.T) {
+	t.Run("ScrollRowIntoView when replacement fits viewport", func(t *testing.T) {
 		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 		y := l.RowY(0) + l.RowHeight()/2
 		l.ScrollRowIntoView(3)
@@ -180,23 +195,23 @@ func TestList_ScrollRowIntoView(t *testing.T) {
 		require.Equal(t, 0, l.RowAt(y))
 	})
 
-	_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
-	l.SetValueSilent(0)
+	t.Run("ScrollRowIntoView preserves selection and ignores invalid rows", func(t *testing.T) {
+		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		l.SetValueSilent(0)
 
-	y := l.RowY(0) + l.RowHeight()/2
-	l.ScrollRowIntoView(9)
-	require.Equal(t, 0, l.RowAt(y))
-	require.Zero(t, l.Scroll)
+		y := l.RowY(0) + l.RowHeight()/2
+		l.ScrollRowIntoView(9)
+		require.Equal(t, 0, l.RowAt(y))
+		require.Zero(t, l.Scroll)
 
-	l.ScrollRowIntoView(3)
-	require.Equal(t, 2, l.Scroll)
-	l.ScrollRowIntoView(-1)
-	require.Equal(t, 2, l.Scroll)
-	l.ScrollIntoView()
-	require.Zero(t, l.Scroll)
-}
+		l.ScrollRowIntoView(3)
+		require.Equal(t, 2, l.Scroll)
+		l.ScrollRowIntoView(-1)
+		require.Equal(t, 2, l.Scroll)
+		l.ScrollIntoView()
+		require.Zero(t, l.Scroll)
+	})
 
-func TestScroll(t *testing.T) {
 	t.Run("ListScrollViewFractions", func(t *testing.T) {
 		_, l := listRig(
 			t,
@@ -324,7 +339,7 @@ func TestList_ClearSelection(t *testing.T) {
 	require.Equal(t, []int{2, -1, 2}, changes)
 }
 
-func TestList_ClearMarks(t *testing.T) {
+func TestModel_ResetMarks(t *testing.T) {
 	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
 	l.SetSelMode(1)
 
@@ -381,7 +396,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Renamed", text)
 }
 
-func TestList_SetMark(t *testing.T) {
+func TestModel_Mark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
 
 	const last = math.MaxInt
@@ -407,59 +422,33 @@ func TestList_SetMark(t *testing.T) {
 	require.False(t, l.Marked(1<<20))
 }
 
-func TestList_SetIcons(t *testing.T) {
-	w := New(nil, 0, Opt{})
-	items := []icons.Icon{icons.Add(), {}, icons.Remove()}
-	w.SetIcons(items)
-
-	items[0] = icons.Icon{}
-
-	require.Equal(t, icons.Add(), w.ItemIconAt(0))
-	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
-
-	for _, i := range []int{-1, 1, 3} {
-		require.True(t, w.ItemIconAt(i).IsZero())
-	}
-}
-
-type indexedRows struct {
-	rowModel
-	labels []string
-}
-
-func (m indexedRows) Text(row int) string {
-	return m.labels[row]
-}
-
-func TestList_Init(t *testing.T) {
-	w := New([]string{"Alpha", "Beta"}, 1, Opt{})
-	w.Init(indexedRows{model{w}, w.Items})
-
-	s := coretest.New(w, 320, 100)
-
-	defer s.Close()
-
-	a11y.Install(s.Ctx)
-	s.Frame()
-
-	nodes, _ := a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Alpha", nodes[2].Name)
-
-	click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
-
-	w.Init(indexedRows{model{w}, []string{"Other", "New"}})
-	s.Frame()
-
-	require.False(t, a11y.Action(s.Ctx, &click))
-	require.Equal(t, 1, int(w.ScalarValue()))
-
-	nodes, _ = a11y.Tree(s.Ctx, "")
-	require.Equal(t, "Other", nodes[2].Name)
-	require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
-	require.Zero(t, w.ScalarValue())
-}
-
 func TestList_SetItems(t *testing.T) {
+	t.Run("replacement retires accessibility IDs", func(t *testing.T) {
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		a11y.Install(s.Ctx)
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Alpha", nodes[2].Name)
+
+		click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		require.False(t, a11y.Action(s.Ctx, &click))
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Other", nodes[2].Name)
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
+		require.Zero(t, w.ScalarValue())
+	})
+
 	t.Run("keeps focus after a completed rename", func(t *testing.T) {
 		var names []string
 
@@ -559,7 +548,7 @@ func TestList_SetItems(t *testing.T) {
 		w.SetItems(nil)
 		require.Empty(t, w.Items)
 		require.InDelta(t, -1, w.ScalarValue(), 0)
-		require.Equal(t, -1, w.model.Selected())
+		require.Equal(t, -1, model{w}.Selected())
 		w.SetItems([]string{"A"})
 		require.InDelta(t, -1, w.ScalarValue(), 0)
 	})
