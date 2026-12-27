@@ -919,6 +919,7 @@ func TestTree_A11yItem(t *testing.T) {
 	ctx, root := a11yRig()
 	parent := Item("parent", NodeOpts{}, Item("child", NodeOpts{}))
 	tr := New([]*Node{parent}, Opt{})
+
 	tr.W, tr.H = 150, 100
 	root.Add(tr)
 
@@ -936,15 +937,18 @@ func TestTree_A11yDo(t *testing.T) {
 	ctx, root := a11yRig()
 	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
 	parent := Item("parent", NodeOpts{}, child)
+
 	var toggles []bool
 
 	tr := New([]*Node{parent, Item("last", NodeOpts{})}, Opt{
 		OnToggle: func(node *Node, column string, expanded bool) {
 			require.Same(t, child, node)
 			require.Empty(t, column)
+
 			toggles = append(toggles, expanded)
 		},
 	})
+
 	tr.W, tr.H = 150, tr.Top()+tr.RowPad()+2*tr.RowHeight()
 	root.Add(tr)
 	tr.SetScroll(1)
@@ -957,6 +961,7 @@ func TestTree_A11yDo(t *testing.T) {
 
 	nodes, _ = a11y.Tree(ctx, "")
 	require.Equal(t, uint16(3), a11yByName(t, nodes, "leaf").Level)
+
 	branch = a11yByName(t, nodes, "child")
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Collapse}))
 	require.False(t, child.Expanded)

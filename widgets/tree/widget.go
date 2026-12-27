@@ -949,7 +949,8 @@ func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
 	}
 
 	row := w.Scroll + i
-	r.Level = uint16(w.data.depth[row] + 1)
+
+	r.Level = uint16(min(max(1, w.data.depth[row]+1), math.MaxUint16))
 
 	if it := w.data.rows[row]; len(it.kids) != 0 {
 		r.Flags |= a11y.Expandable
