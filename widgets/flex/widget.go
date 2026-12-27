@@ -773,7 +773,8 @@ type Gutters struct {
 
 // InitFor binds the gutters and components before attaching children.
 func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
-	s.owner = rasm.InitBase(owner, parts...)
+	s.owner = rasm.BaseOf(owner)
+	rasm.InitBase(owner, parts...)
 	o.Apply(s.owner)
 
 	for _, child := range children {
