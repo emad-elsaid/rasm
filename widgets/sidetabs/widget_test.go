@@ -42,6 +42,28 @@ func (p *removingPopup) Destroy() {
 }
 
 func TestSidetabs_SyncButtons(t *testing.T) {
+	t.Run("popup cleanup preserves reserved titles", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		n.SetItems([]string{"A", "B", "Reserved"})
+
+		var during []string
+
+		popup := &removingPopup{remove: func() { during = n.Titles() }}
+		s.Ctx.Popups.Open(rasm.InitBase(popup), n.buttons[1], nil)
+		n.Remove(n.Pages()[1])
+		s.Frame()
+
+		require.True(t, n.Add(text.New("new", text.Opt{})))
+		s.Frame()
+		require.Equal(t, []string{"A", "Reserved"}, n.Titles())
+		require.Equal(t, []string{"A"}, during)
+	})
+
 	t.Run("cleanup reuses an obsolete button as a page", func(t *testing.T) {
 		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
 		s := coretest.New(n, 320, 160)
@@ -120,6 +142,9 @@ func TestSidetabs_Reorder(t *testing.T) {
 		t.Run("identity", func(t *testing.T) {
 			require.Same(t, a, n.buttons[1])
 			require.Same(t, b, n.buttons[2])
+			require.Same(t, n.buttons[0], n.A11yChild(3))
+			require.Same(t, a, n.A11yChild(4))
+			require.Same(t, b, n.A11yChild(5))
 		})
 
 		s.Release(8, sideTabY(n, 2)+sideTabH(n)/2, 0)
@@ -197,8 +222,11 @@ func TestSidetabs_Reorder(t *testing.T) {
 	require.Equal(t, []string{"Beta", "Alpha"}, n.Titles())
 	require.Same(t, a, n.CurrentPage())
 	require.Same(t, first, n.buttons[1])
+	require.Same(t, n.buttons[0], n.A11yChild(2))
+	require.Same(t, first, n.A11yChild(3))
 	require.Equal(t, icons.Text(), n.ItemIcon(1))
 	require.Equal(t, "Alpha", rasm.As[*button.Button](first).TooltipText())
+
 	s.Click(8, sideTabY(n, 0)+sideTabH(n)/2, 0)
 	require.Same(t, b, n.CurrentPage())
 }

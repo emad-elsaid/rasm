@@ -95,6 +95,8 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 // Detached releases a removed strip button and its layout slot.
 func (n *Sidetabs) Detached(child *rasm.Base) {
+	n.Strip.Detached(child)
+
 	if i := slices.Index(n.buttons, child); i >= 0 {
 		if n.pending == nil {
 			n.pending = slices.Clone(n.buttons)
@@ -528,6 +530,13 @@ func (n *Sidetabs) syncButtons() []string {
 		buttons[i] = &b.Base
 
 		n.buttonItems = append(n.buttonItems, flex.Item{})
+	}
+
+	start := len(n.Kids) - len(buttons)
+	for i, b := range slices.Backward(buttons) {
+		if n.Kids[start+i] != b {
+			n.Move(b, start+i)
+		}
 	}
 
 	n.buttons, n.pending = buttons, nil

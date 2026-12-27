@@ -478,8 +478,8 @@ func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
 }
 
-// Detach releases a removed strip control.
-func (n *Strip) Detach(child *rasm.Base) {
+// Detached releases a strip control after it leaves the child list.
+func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
 }
 
