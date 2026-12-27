@@ -28,7 +28,7 @@ Read the direction with `ball.Value()`.
 | Operation | Notification |
 |---|---|
 | `normal.New` or `SetColor` | None. |
-| `ball.SetValue` | Calls the change handler directly on every call, even when detached. Context observers receive no event. |
+| `ball.SetValue` | Reports a change in direction through the context. When detached, only the local handler receives the event. |
 | `SetValueColor`, pointer input, cancellation, undo, or redo | Sends a change event when the stored value changes and the widget has a context. |
 
 `SetColor` and `SetValueColor` store signed components without normalization.

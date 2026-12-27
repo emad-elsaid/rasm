@@ -212,16 +212,17 @@ func (n *Normal) Value() [3]float64 {
 	return [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
 }
 
-// SetValue aims the ball and reports the normalized value.
+// SetValue aims the ball and reports changes to the normalized direction.
 func (n *Normal) SetValue(value [3]float64) {
 	if n == nil {
 		return
 	}
 
+	before := n.Value()
 	n.SetColor(directionColor(value))
 
-	if h := rasm.Callbacks(n); h.Change != nil {
-		h.Change(n)
+	if before != n.Value() {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }
 

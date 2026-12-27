@@ -15,6 +15,107 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestIDSelector_SetValue(t *testing.T) {
+	var calls []string
+
+	root := column.New(column.Opt{})
+	n := New([]string{"A", "B"}, "", Opt{
+		OnChange: func(name string) { calls = append(calls, name) },
+		OnNew:    func(string) { calls = append(calls, "new") },
+	})
+	n.SetValue("A")
+	root.Add(n)
+
+	s := coretest.New(root, 320, 80)
+
+	defer s.Close()
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			calls = append(calls, "tap")
+		}
+	}
+
+	n.SetValue("B")
+	n.SetValue("B")
+	n.SetValueSilent("A")
+	require.Equal(t, []string{"A", "tap", "B"}, calls)
+
+	calls = nil
+
+	n.browse.SetValue(1)
+	n.name.SetValueString("C")
+	n.Duplicate()
+	require.Equal(t, []string{"tap", "B", "tap", "C", "tap", "C.001", "new"}, calls)
+
+	rasm.On(n, rasm.Handlers{Change: func(w rasm.Widget) { root.Remove(w) }})
+	n.SetValue("A")
+	require.Nil(t, n.Ctx())
+	require.Equal(t, "tap", calls[len(calls)-1])
+}
+
+func TestIDSelector_SetValueSilent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  func(*IDSelector, string)
+	}{
+		{"silent", (*IDSelector).SetValueSilent},
+		{"notifying", (*IDSelector).SetValue},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var changes []string
+
+			n := New([]string{"A"}, "A", Opt{
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
+			s := coretest.New(n, 320, 40)
+
+			defer s.Close()
+
+			s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+			s.Key("x", "x", 0)
+			require.Contains(t, n.name.Edit.Text, "x")
+			require.Equal(t, "A", n.Value())
+
+			tc.set(n, "A")
+			s.Key("", "Return", 0)
+			require.Equal(t, "A", n.Value())
+			require.Equal(t, []string{"A"}, n.Names())
+			require.Empty(t, changes)
+			require.False(t, s.Ctx.History.Undo())
+		})
+	}
+}
+
+func TestIdSelectorRenamed(t *testing.T) {
+	var changes []string
+
+	n := New([]string{"A"}, "A", Opt{
+		OnChange: func(name string) { changes = append(changes, name) },
+	})
+	s := coretest.New(n, 320, 40)
+
+	defer s.Close()
+
+	taps := 0
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			taps++
+		}
+	}
+	s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+	s.Key("x", "x", 0)
+	s.Key("", "Return", 0)
+	require.Equal(t, []string{n.Value()}, changes)
+	require.Contains(t, n.Value(), "x")
+
+	require.True(t, s.Ctx.History.Undo())
+	require.Equal(t, []string{"A"}, n.Names())
+	require.Equal(t, []string{"A"}, changes[1:])
+	require.Equal(t, 2, taps)
+}
+
 func TestIDSelector_Value(t *testing.T) {
 	var (
 		changed string

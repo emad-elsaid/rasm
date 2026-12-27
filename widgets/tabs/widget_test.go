@@ -21,6 +21,40 @@ func labelNode(s string) *rasm.Base {
 	return text.New(s, text.Opt{}).BaseWidget()
 }
 
+func TestStrip_Select(t *testing.T) {
+	var calls []string
+
+	n := New([]Tab{{Title: "One"}, {Title: "Two"}}, Opt{
+		OnChange: func(i int) {
+			require.Equal(t, 1, i)
+
+			calls = append(calls, "change")
+		},
+	})
+	root := column.New(column.Opt{}, n)
+	s := coretest.New(root, 320, 160)
+
+	defer s.Close()
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			require.InDelta(t, 1, c.A, 0)
+			require.Same(t, n.Pages()[1], n.CurrentPage())
+
+			calls = append(calls, "tap")
+		}
+	}
+
+	n.Select(1)
+	n.Select(1)
+	n.SetCurrent(0)
+	require.Equal(t, []string{"tap", "change"}, calls)
+
+	x, w := tabGeom(rasm.RendererOf(n), n, 1)
+	s.Click(x+w/2, n.Y+tabH(n)/2, 0)
+	require.Equal(t, []string{"tap", "change", "tap", "change"}, calls)
+}
+
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
