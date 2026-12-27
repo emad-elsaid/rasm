@@ -117,11 +117,59 @@ func TestCitemSame(t *testing.T) {
 	}
 	citemAssign(&ci, rgba)
 	require.False(t, citemSame(&ci, rgba))
+}
 
-	// effects and passes move every frame
-	eff := &Item{ID: 1, Type: ItemEffect, Coords: []float32{0, 0, 8, 8}}
-	citemAssign(&ci, eff)
-	require.False(t, citemSame(&ci, eff))
+func TestCanvas_PutItem(t *testing.T) {
+	c := New(rasm.Opt{})
+	c.SetBG([4]float32{0, 0, 0, 1})
+	c.SetEvents(true)
+	c.SetHitItems(true)
+
+	ctx := rasm.NewContext(c)
+
+	defer ctx.Free()
+
+	r := gpu.NewRaster(100, 100)
+	render := func() {
+		_, err := ctx.Render(r, 100, 100, false)
+		require.NoError(t, err)
+	}
+
+	it := &Item{
+		Type: ItemImage, Coords: []float32{10, 10, 20, 20},
+		ClipOn: 1, Clip: [4]float32{10, 10, 5, 10},
+		Pixmap: &gpu.Pixmap{W: 1, H: 1, Format: gpu.PixmapARGB, PX: []uint32{0xffff0000}},
+	}
+	c.PutItem(0, it)
+	render()
+	require.Equal(t, uint32(0xff0000), r.Pixels()[12*100+12])
+	require.Zero(t, r.Pixels()[12*100+15])
+	require.Same(t, &c.Base, c.Hit(12, 12))
+	require.Nil(t, c.Hit(15, 12))
+
+	c.PutItem(0, it)
+	require.False(t, ctx.NeedsRender())
+
+	it.Pixmap.PX[0] = 0xff00ff00
+	it.Frame++
+	c.PutItem(0, it)
+	require.True(t, ctx.NeedsRender())
+	render()
+	require.Equal(t, uint32(0x00ff00), r.Pixels()[12*100+12])
+
+	it.Coords[0], it.Coords[2] = 40, 50
+	it.ClipOn = 0
+	it.Pixmap = nil
+	it.RGBA, it.IW, it.IH = []byte{0, 0, 255, 128}, 1, 1
+	c.PutItem(0, it)
+
+	it.RGBA[2] = 0
+
+	render()
+	require.Zero(t, r.Pixels()[12*100+12])
+	require.Equal(t, uint32(0x000080), r.Pixels()[12*100+42])
+	c.PutItem(0, it)
+	require.True(t, ctx.NeedsRender())
 }
 
 func TestCanvasFind(t *testing.T) {
@@ -203,13 +251,13 @@ func TestCanvas_Delete(t *testing.T) {
 
 	d := &c.data
 	backing := d.items[:2:2]
-	require.NotNil(t, backing[0].coords)
+	require.NotNil(t, backing[0].it.Coords)
 	c.Delete(-1)
 
 	require.Zero(t, c.Count())
 
 	for _, it := range backing {
-		require.Nil(t, it.coords)
+		require.Nil(t, it.it.Coords)
 		require.Nil(t, it.img)
 	}
 }

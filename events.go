@@ -77,6 +77,15 @@ func (ChangeEvent) EventKind() EventKind {
 	return BuiltinKind(EvChange)
 }
 
+// Deliver routes the change through its source's context or directly to a detached source.
+func (e ChangeEvent) Deliver() {
+	if ctx := e.N.Ctx(); ctx != nil {
+		ctx.Deliver(e.N, e)
+	} else if e.N != nil && e.N.On != nil {
+		e.N.On(e)
+	}
+}
+
 // ClickEvent is EvClick: a button or row was clicked.
 type ClickEvent struct {
 	N     *Base

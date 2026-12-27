@@ -16,10 +16,9 @@ import (
 
 const dmabufMaxTable = 1 << 22
 
-// dmabufTranche is one tranche_done group: target device, flags, formats.
+// dmabufTranche is one tranche_done group: target device and formats.
 type dmabufTranche struct {
 	Device  uint64
-	Flags   uint32
 	Formats []dmabufFormat
 }
 
@@ -140,10 +139,8 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 			}
 		}
 
-	case 6: // tranche_flags(flags)
-		if len(data) >= 4 {
-			f.pending.Flags = client.Uint32(data)
-		}
+	case 6: // tranche_flags: scanout hints do not affect format selection.
+		return
 	}
 }
 

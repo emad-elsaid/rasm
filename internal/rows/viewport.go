@@ -34,6 +34,7 @@ type Viewport struct {
 // rowModel supplies the row data and widget-specific interactions.
 type rowModel interface {
 	Count() int
+	RowID(row int) a11y.ID
 	Text(row int) string
 	Selected() int
 	SelectRow(row int)
@@ -404,6 +405,7 @@ func (w *Viewport) A11yItem(i int, r *a11y.Node) bool {
 		r.Role = a11y.RoleListBoxOption
 	}
 
+	r.ID = ops.RowID(row)
 	r.Name = ops.Text(row)
 	r.Flags = a11y.Selectable | a11y.Clickable
 

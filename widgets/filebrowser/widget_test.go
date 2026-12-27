@@ -42,6 +42,42 @@ func TestFilebrowser_Arrange(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("Initial directory precedence", func(t *testing.T) {
+		cwd, home, target := t.TempDir(), t.TempDir(), t.TempDir()
+		t.Chdir(cwd)
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+
+		for _, name := range []string{"a.png", ".hidden.png", "b.txt"} {
+			require.NoError(t, os.WriteFile(filepath.Join(target, name), nil, 0o600))
+		}
+
+		for _, tc := range []struct{ name, dir, file, want string }{
+			{"filename", "~", "a.png", home},
+			{"tilde file path", target, "~/a.png", home},
+			{"file path", "~", filepath.Join(target, "a.png"), target},
+			{"invalid parent", "~", "missing/a.png", home},
+			{"invalid paths", "missing", "missing/a.png", cwd},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				w := New(tc.dir, Opt{
+					File:     tc.file,
+					Filters:  []string{"Images\t*.png"},
+					OnChange: func(string) { t.Fatal("change during construction") },
+				})
+				defer w.Free()
+
+				require.Equal(t, filelist.PathSlashEnsure(tc.want), w.Dir())
+				require.Equal(t, "a.png", w.File())
+
+				if tc.want == target {
+					require.Equal(t, 2, w.state.VisibleCount())
+					require.Equal(t, "a.png", w.state.VisEntry(1).Name)
+				}
+			})
+		}
+	})
+
 	t.Run("Reordering cannot redirect a rename", func(t *testing.T) {
 		dir := t.TempDir()
 		for _, name := range []string{"a", "b"} {

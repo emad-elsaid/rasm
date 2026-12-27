@@ -42,14 +42,10 @@ func TestHostState_Present(t *testing.T) {
 
 		child.SetText(text)
 		require.NoError(t, win.RenderNow())
+		require.True(t, win.bufs[buf].busy, "the two buffers alternate")
 		waitFrames(t, win, frame)
-
-		win.mu.Lock()
-
-		last := win.lastBuf
-		win.mu.Unlock()
-		require.Equal(t, buf, last, "the two buffers alternate")
-		checkPresented(t, win)
+		require.True(t, bytes.Equal(win.bufs[buf].data, rasterBytes(win.raster)),
+			"presented buffer %d differs from the raster", buf)
 	}
 	// the first two frames are full copies; the next two reuse each buffer
 	render("A", 1, 0)
@@ -242,16 +238,6 @@ func waitBufFree(t *testing.T, win *Window, i int) {
 		win.host.turnMu.Unlock()
 		time.Sleep(2 * time.Millisecond)
 	}
-}
-
-func checkPresented(t *testing.T, win *Window) {
-	t.Helper()
-	win.mu.Lock()
-
-	idx := win.lastBuf
-	win.mu.Unlock()
-	require.True(t, bytes.Equal(win.bufs[idx].data, rasterBytes(win.raster)),
-		"presented buffer %d differs from the raster", idx)
 }
 
 func rasterBytes(r *gpu.Raster) []byte {

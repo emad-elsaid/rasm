@@ -956,6 +956,43 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, len("abc\nسلا"), Caret(n))
 	})
 
+	for _, cluster := range []string{"é", "界", "e\u0301", "👩‍💻"} {
+		t.Run("edit after replacement/"+cluster, func(t *testing.T) {
+			w := New("", Opt{})
+			s := coretest.New(w, 120, 60)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(w)
+
+			check := func(left, right string) {
+				t.Helper()
+				require.True(t, utf8.ValidString(w.TextValue()))
+				require.Equal(t, left+right, w.TextValue())
+				require.Equal(t, len(left), Caret(w))
+			}
+
+			for _, prefix := range []string{"", "漢\n", "a🙂"} {
+				s.Key("", "a", input.Ctrl)
+				s.Key(prefix+"x", "", 0)
+				check(prefix+"x", "")
+				s.Key("", "Left", 0)
+				check(prefix, "x")
+
+				w.SetTextValue(prefix + cluster)
+				check(prefix, cluster)
+				s.Key(cluster, "", 0)
+				check(prefix+cluster, cluster)
+				s.Key("", "BackSpace", 0)
+				check(prefix, cluster)
+				s.Key("", "Delete", 0)
+				check(prefix, "")
+			}
+
+			s.Frame()
+		})
+	}
+
 	t.Run("Arrow crosses opposite direction wrap", func(t *testing.T) {
 		const prefix = "سلامسلام "
 

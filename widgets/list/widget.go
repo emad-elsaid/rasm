@@ -177,6 +177,10 @@ func (m model) Count() int {
 	return len(w.Items)
 }
 
+func (m model) RowID(row int) a11y.ID {
+	return a11y.ItemID(&m.List.Items[0], row)
+}
+
 func (m model) Text(row int) string {
 	w := m.List
 

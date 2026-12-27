@@ -13,17 +13,57 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func trackedGenerator(done chan<- struct{}) func(string, chan<- string, <-chan struct{}) {
+	return func(reply string, tokens chan<- string, stop <-chan struct{}) {
+		defer close(done)
+
+		generate(reply, tokens, stop)
+	}
+}
+
 func TestStream(t *testing.T) {
+	t.Run("deliver the complete generated reply once", func(t *testing.T) {
+		status := text.New("", text.Opt{})
+		s := coretest.New(status, 320, 80)
+
+		defer s.Close()
+
+		const reply = "Hello  world\nagain"
+
+		done := make(chan struct{})
+		updates := 0
+		stop := stream(s.Ctx.Host, reply, trackedGenerator(done), nil, func(batch string, finished bool) {
+			require.True(t, finished)
+			require.Equal(t, reply, batch)
+			status.SetText(batch)
+
+			updates++
+		})
+
+		defer stop()
+
+		<-done
+		require.Zero(t, updates)
+		s.Advance(time.Second / 60)
+		s.Frame()
+		require.Equal(t, 1, updates)
+		s.Advance(time.Second)
+		s.Frame()
+		require.Equal(t, 1, updates)
+	})
+
 	t.Run("cancel before the first UI tick", func(t *testing.T) {
 		status := text.New("", text.Opt{})
 		s := coretest.New(status, 320, 80)
 
 		defer s.Close()
 
-		stop := stream(s.Ctx.Host, strings.Repeat("word ", 1000), nil, func(string, bool) {
+		done := make(chan struct{})
+		stop := stream(s.Ctx.Host, strings.Repeat("word ", 1000), trackedGenerator(done), nil, func(string, bool) {
 			t.Fatal("cancelled update reached the UI")
 		})
 		stop()
+		<-done
 		s.Advance(time.Second)
 		require.NotNil(t, s.Frame())
 	})
@@ -38,7 +78,7 @@ func TestStream(t *testing.T) {
 
 			return rasm.NoHost{}.After(0, nil)
 		}}
-		stop := stream(host, "cancel", nil, func(string, bool) {
+		stop := stream(host, "cancel", generate, nil, func(string, bool) {
 			t.Fatal("queued callback completed a cancelled response")
 		})
 		stop()

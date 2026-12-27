@@ -24,7 +24,7 @@ func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
 	rasm.InitBase(n, &n.Boolean)
 	n.SetTooltip(o.Tooltip)
-	n.Configure(value, checkbox.Opt(o))
+	n.Configure(value, checkbox.Opt{Opt: o.Opt, Default: o.Default, OnChange: o.OnChange})
 
 	return n
 }

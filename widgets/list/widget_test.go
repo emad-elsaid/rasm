@@ -378,6 +378,32 @@ func TestModel_Mark(t *testing.T) {
 }
 
 func TestList_SetItems(t *testing.T) {
+	t.Run("replacement retires accessibility IDs", func(t *testing.T) {
+		w := New([]string{"Alpha", "Beta"}, 1, Opt{})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		a11y.Install(s.Ctx)
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Alpha", nodes[2].Name)
+
+		click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		require.False(t, a11y.Action(s.Ctx, &click))
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, "Other", nodes[2].Name)
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
+		require.Zero(t, w.ScalarValue())
+	})
+
 	t.Run("keeps focus after a completed rename", func(t *testing.T) {
 		var names []string
 
@@ -480,6 +506,39 @@ func TestList_SetItems(t *testing.T) {
 		require.Equal(t, -1, model{w}.Selected())
 		w.SetItems([]string{"A"})
 		require.InDelta(t, -1, w.ScalarValue(), 0)
+	})
+
+	t.Run("reuse rename index", func(t *testing.T) {
+		var rows []int
+
+		w := New([]string{"A", "B"}, 1, Opt{OnRename: func(row int, name string) {
+			require.Equal(t, "saved", name)
+
+			rows = append(rows, row)
+		}})
+		s := coretest.New(w, 120, 72)
+
+		defer s.Close()
+
+		for i, want := range [][]string{{"C"}, {"D", "E"}, {"F", "G", "H"}} {
+			w.BeginRename(0)
+			s.Key("discard", "", 0)
+			w.SetItems(want)
+			w.ClearSelection()
+			require.InDelta(t, -1, w.ScalarValue(), 0)
+			require.Equal(t, want, ViewItems(w))
+
+			w.BeginRename(i)
+			s.Key("saved", "", 0)
+			s.Key("", "Return", 0)
+
+			want[i] = "saved"
+			require.Equal(t, want, ViewItems(w))
+			require.Len(t, rows, i+1)
+			require.Equal(t, i, rows[i])
+		}
+
+		s.Frame()
 	})
 
 	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {

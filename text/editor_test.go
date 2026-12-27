@@ -15,6 +15,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type widthOnly struct {
+	text.Metrics
+}
+
+func (widthOnly) TextLayout(string, bool) *text.Run {
+	return nil
+}
+
+func TestEditor_IndexAt(t *testing.T) {
+	ed := text.NewEditor("e\u0301👩🏽‍💻a", false)
+	rd := rasm.NewContext(nil).RD
+
+	ed.Mask = '•'
+
+	for i, pos := range []int{0, len("e\u0301"), len("e\u0301👩🏽‍💻"), len(ed.Text)} {
+		x := rd.TextWidth("•••"[:i*len("•")], false)
+		require.Equal(t, pos, ed.IndexAt(widthOnly{rd}, x))
+		require.Equal(t, pos, ed.IndexAt(rd, x))
+	}
+}
+
 func TestEditor_Reset(t *testing.T) {
 	for _, value := range []string{"é", "e\u0301"} {
 		t.Run(value, func(t *testing.T) {
@@ -127,9 +148,9 @@ func TestEditor_Key(t *testing.T) {
 		require.Equal(t, 0, te.Caret)
 		te.Key(nil, nil, "", "Right", input.Ctrl) // next word boundary
 		require.Positive(t, te.Caret)
-		require.Less(t, te.Caret, te.Len)
+		require.Less(t, te.Caret, len(te.Text))
 		te.Key(nil, nil, "", "End", 0)
-		require.Equal(t, te.Len, te.Caret)
+		require.Equal(t, len(te.Text), te.Caret)
 	})
 }
 
