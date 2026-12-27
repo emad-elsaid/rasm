@@ -950,9 +950,16 @@ func (w *Tree) RowBounds(row int) image.Rectangle {
 	return rasm.Pixels(w.X+w.RowPad(), w.RowY(row), w.W-2*w.RowPad()-w.BarWidth(), w.RowHeight())
 }
 
-// SetRowIcon installs a custom row mark drawing callback.
+// SetRowIcon installs a custom row icon painter or restores the default when draw is nil.
 func (w *Tree) SetRowIcon(draw RowIconFn, user any) {
 	t := &w.data
+	if draw == nil {
+		if t.rowIcon == nil {
+			return
+		}
+
+		user = nil
+	}
 
 	t.rowIcon = draw
 	t.rowIconUsr = user
@@ -960,22 +967,19 @@ func (w *Tree) SetRowIcon(draw RowIconFn, user any) {
 	w.Invalidate()
 }
 
-// NodeClearMarks removes custom row mark callbacks throughout the widget subtree.
-func NodeClearMarks(widget rasm.Widget) {
+// ClearRowIcons restores the default row icon painter for every tree in the widget subtree.
+func ClearRowIcons(widget rasm.Widget) {
 	n := rasm.BaseOf(widget)
 	if n == nil {
 		return
 	}
 
 	if tree := rasm.As[*Tree](n); tree != nil {
-		t := &tree.data
-
-		t.rowIcon = nil
-		t.rowIconUsr = nil
+		tree.SetRowIcon(nil, nil)
 	}
 
 	for _, kid := range n.Kids {
-		NodeClearMarks(kid)
+		ClearRowIcons(kid)
 	}
 }
 
