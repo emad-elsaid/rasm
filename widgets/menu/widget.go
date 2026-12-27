@@ -1447,22 +1447,25 @@ func (h *RecentSearches) LoadLimit(path string, budget int) error {
 
 func (h *RecentSearches) rank(indices []int, index []searchItem) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	if h.disabled || len(h.times) == 0 {
+		h.mu.Unlock()
+
 		return
 	}
 
-	recent := func(i int) int {
-		if t, ok := h.times[index[i].row.Text]; ok {
-			return t
+	for _, i := range indices {
+		t, ok := h.times[index[i].row.Text]
+		if !ok {
+			t = -1
 		}
 
-		return -1
+		index[i].recent = t
 	}
 
+	h.mu.Unlock()
+
 	slices.SortStableFunc(indices, func(a, b int) int {
-		return cmp.Compare(recent(b), recent(a))
+		return cmp.Compare(index[b].recent, index[a].recent)
 	})
 }
 
@@ -1702,6 +1705,7 @@ type searchItem struct {
 	words        []string
 	leafStart    int
 	leafLen      int
+	recent       int
 	isDeprecated bool
 }
 

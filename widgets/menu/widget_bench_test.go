@@ -33,4 +33,25 @@ func BenchmarkWidget(b *testing.B) {
 			}
 		}
 	})
+
+	b.Run("History", func(b *testing.B) {
+		var h RecentSearches
+
+		index := make([]searchItem, 1024)
+		indices := make([]int, len(index))
+
+		for i := range index {
+			path := "Scene > Objects > Add > Cube " + strconv.Itoa(i)
+			index[i] = indexLeaf(&rasm.MenuItem{Text: path})
+			h.Add(path)
+		}
+
+		for b.Loop() {
+			for i := range indices {
+				indices[i] = i
+			}
+
+			h.rank(indices, index)
+		}
+	})
 }
