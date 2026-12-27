@@ -2598,9 +2598,16 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		return changed | ctx.grabMotion(x, y, mods)
 	}
 
+	return changed | ctx.hoverMotion(x, y, mods)
+}
+
+func (ctx *Context) hoverMotion(x, y, mods int) int {
+	changed := 0
+
 	under := ctx.HitAt(x, y)
 	if under != ctx.Hover {
 		ctx.setHover(under)
+
 		if ctx.closed {
 			return 1
 		}

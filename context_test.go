@@ -344,8 +344,10 @@ func TestContext_Free(t *testing.T) {
 		ctx := NewContext(nil)
 		check := func() {
 			Bind(ctx)
+
 			called := false
 			handled := ctx.Deliver(nil, CallEvent{Fn: func() { called = true }})
+
 			require.False(t, called)
 			require.False(t, handled)
 			require.False(t, ctx.EventsEnabled())

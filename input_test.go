@@ -250,6 +250,7 @@ func TestContext_Motion(t *testing.T) {
 	t.Run("enter remount stops motion", func(t *testing.T) {
 		ctx, n := pointerRig(t)
 		root := ctx.Root
+
 		n.SetEvents(true)
 		On(n, Handlers{Enter: func(Widget, int) {
 			ctx.Free()
@@ -264,8 +265,11 @@ func TestContext_Motion(t *testing.T) {
 		freed := 0
 		layer := &hoverFixture{}
 		InitBase(layer)
+
 		layer.free = func() { freed++ }
+
 		root := InitBase(&closingHover{layer: layer})
+
 		root.Meta.Flags = ClsInteractive
 		root.W, root.H = 40, 40
 
@@ -349,6 +353,7 @@ func TestContext_Key(t *testing.T) {
 	t.Run("closing child stops bubbling", func(t *testing.T) {
 		ctx, parent := pointerRig(t)
 		child := InitBase(&closingKey{})
+
 		child.Meta.Flags = ClsInteractive
 		child.W, child.H = 40, 40
 		parent.Add(child)
