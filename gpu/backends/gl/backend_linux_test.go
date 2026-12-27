@@ -17,6 +17,23 @@ import (
 )
 
 func TestBackend_Sink(t *testing.T) {
+	t.Run("LargeRoundedBoxEdge", func(t *testing.T) {
+		back := headlessBackend(t, Config{Width: 16, Height: 16})
+		defer back.Close()
+
+		r := gpu.NewRaster(16, 16)
+		r.AttachSink(back.Sink())
+		r.BeginFrame(16, 16)
+		r.Clear(0, 0, 16, 16)
+		r.RoundRect(3, 0, 1<<26, 16, 1, [4]float32{1, 1, 1, 1})
+		require.NoError(t, r.EndFrame())
+
+		got := make([]uint32, 16*16)
+		require.NoError(t, back.ReadFrame(got))
+		require.Zero(t, got[8*16+2])
+		require.Equal(t, uint32(0xffffff), got[8*16+3])
+	})
+
 	t.Run("RoundedBoxes", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parity.Width, Height: parity.Height})
 		defer back.Close()
@@ -25,15 +42,33 @@ func TestBackend_Sink(t *testing.T) {
 		src := gpu.NewRaster(parity.Width, parity.Height)
 		src.AttachSink(back.Sink())
 		require.NoError(t, parity.RoundedBoxes(ref))
-		require.NoError(t, parity.RoundedBoxes(src))
-		require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+
+		require.Equal(t, back.boxLoc >= 0, back.sink.RoundedRectFunc != nil)
 
 		got := make([]uint32, parity.Width*parity.Height)
+
+		if back.boxLoc >= 0 {
+			require.NoError(t, parity.RoundedBoxes(src))
+			require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+			require.NoError(t, back.ReadFrame(got))
+
+			worst, _ := parity.RGBDiff(got, ref.Pixels())
+			t.Logf("rounded box max RGB difference: %d", worst)
+			require.LessOrEqual(t, worst, 3)
+		}
+
+		back.sink.RoundedRectFunc = nil
+
+		require.NoError(t, parity.RoundedBoxes(src))
+		require.Greater(t, len(back.batch.Data())/frame.VertexBytes, 30)
 		require.NoError(t, back.ReadFrame(got))
 
-		worst, _ := parity.RGBDiff(got, ref.Pixels())
-		t.Logf("rounded box max RGB difference: %d", worst)
-		require.LessOrEqual(t, worst, 3)
+		center := 11*parity.Width + 52
+		diff, _ := parity.RGBDiff(got[center:center+1], ref.Pixels()[center:center+1])
+		require.LessOrEqual(t, diff, 1)
+		require.Zero(t, got[3*parity.Width+44], "rounded corner")
+		require.Zero(t, got[51*parity.Width+4], "scissor excludes the left edge")
+		require.NotZero(t, got[51*parity.Width+5], "gradient inside the clip")
 	})
 
 	// TestHeadlessParity renders one scene both ways and compares pixels.

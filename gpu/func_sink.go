@@ -30,7 +30,7 @@ type FuncSink struct {
 	SetAlphaFunc         func(bool)
 	// BorrowTriangles permits reusing generated vertex slices as soon as TrianglesFunc returns.
 	BorrowTriangles bool
-	// RoundedRectFunc receives clamped boxes without checkers; Pixelsize zero means an uninset fill.
+	// RoundedRectFunc receives clamped filled boxes without checkers; Pixelsize zero means an uninset fill.
 	RoundedRectFunc func(WidgetBase)
 }
 

@@ -116,6 +116,17 @@ func TestBuilder_RoundedRect(t *testing.T) {
 	require.NotEqual(t, draws[1].Rounded, draws[2].Rounded)
 	require.Equal(t, 6, draws[2].Count)
 	require.Zero(t, draws[3].Rounded, "checkerboard uses the triangle fallback")
+
+	for _, box := range []gpu.WidgetBase{{Outline: red}, {Emboss: red}} {
+		box.Rect = [4]float32{0.5, 0.5, 1919, 1079}
+		box.Rad, box.Radi, box.Corners = 6, 5, gpu.CornerAll
+
+		r.BeginFrame(1920, 1080)
+		r.WidgetBase(&box)
+		require.NoError(t, r.EndFrame())
+		require.Len(t, b.Draws(), 1)
+		require.Zero(t, b.Draws()[0].Rounded, "unfilled boxes draw only the edge geometry")
+	}
 }
 
 func TestBuilder_Begin(t *testing.T) {

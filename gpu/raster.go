@@ -2519,7 +2519,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
-	if r.emitRoundedRect(*p, rad, radi, px1) {
+	if hasInner && r.emitRoundedRect(*p, rad, radi, px1) {
 		return
 	}
 
@@ -2733,6 +2733,11 @@ func (r *Raster) streamFillRect(x, y, w, h float32, rgba [4]float32) {
 func (r *Raster) emitRoundedRect(p WidgetBase, rad, radi, inset float32) bool {
 	f := sinkFunc(r.sink)
 	if f == nil || f.RoundedRectFunc == nil || p.AlphaChecker {
+		return false
+	}
+
+	// Beyond 2^16 a float32 step exceeds one 8-bit coverage level at a box edge.
+	if max(absf(p.Rect[0]), absf(p.Rect[1]), p.Rect[2], p.Rect[3], inset) >= 1<<16 {
 		return false
 	}
 

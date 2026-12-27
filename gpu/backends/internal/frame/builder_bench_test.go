@@ -59,11 +59,19 @@ func BenchmarkBuilder_Sink(b *testing.B) {
 }
 
 func BenchmarkBuilder_RoundedRect(b *testing.B) {
-	for _, name := range []string{"Triangles", "Shader"} {
-		b.Run(name, func(b *testing.B) {
+	for _, tc := range []struct {
+		name                string
+		shader, alternating bool
+	}{
+		{"Steady/Triangles", false, false},
+		{"Steady/Shader", true, false},
+		{"Alternating/Triangles", false, true},
+		{"Alternating/Shader", true, true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
 			var builder Builder
 
-			if name == "Shader" {
+			if tc.shader {
 				builder.Sink().RoundedRectFunc = builder.RoundedRect
 			}
 
@@ -80,6 +88,7 @@ func BenchmarkBuilder_RoundedRect(b *testing.B) {
 
 				for i := range 400 {
 					box.Rect = [4]float32{float32(i%20) * 50, float32(i/20) * 36, 44, 30}
+					box.ShadeHorizontal = tc.alternating && i%2 != 0
 					r.WidgetBase(&box)
 				}
 
@@ -92,6 +101,7 @@ func BenchmarkBuilder_RoundedRect(b *testing.B) {
 			}
 
 			b.ReportMetric(float64(len(builder.Data())/VertexBytes), "vertices/op")
+			b.ReportMetric(float64(len(builder.Draws())), "draws/op")
 		})
 	}
 }
