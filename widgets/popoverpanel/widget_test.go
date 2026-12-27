@@ -13,6 +13,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type dismissPopup struct {
+	rasm.Base
+	onDestroy func()
+}
+
+func (p *dismissPopup) Destroy() {
+	p.onDestroy()
+}
+
 func TestNew(t *testing.T) {
 	body := text.New("Value", text.Opt{})
 	owner := column.New(column.Opt{}, body)
@@ -26,15 +35,39 @@ func TestNew(t *testing.T) {
 
 	stack := &s.Ctx.Popups
 
-	t.Run("failed open leaves a detached body intact", func(t *testing.T) {
+	t.Run("failed open preserves existing popups and detached body", func(t *testing.T) {
+		current := text.New("Current", text.Opt{})
+		stack.Open(current, owner, nil)
+
+		defer stack.CloseAll()
+
 		label := text.New("Keep", text.Opt{})
 		detached := column.New(column.Opt{}, label)
 		popup := New(&owner.Base, &detached.Base)
 		stack.Open(popup, owner, nil)
-		require.Zero(t, stack.Len())
+		require.Equal(t, 1, stack.Len())
+		require.Same(t, &current.Base, stack.At(0))
+
 		popup.Free()
 		require.Same(t, label, detached.Child(0))
 		require.Nil(t, detached.ParentWidget())
+
+		stack.Open(New(&owner.Base, &body.Base), root, nil)
+		require.Equal(t, 1, stack.Len())
+		require.Same(t, &current.Base, stack.At(0))
+		require.Same(t, owner, body.ParentWidget())
+	})
+
+	t.Run("dismissal callback can invalidate the pending borrow", func(t *testing.T) {
+		child := text.New("Removed", text.Opt{})
+		owner.Add(child)
+
+		current := &dismissPopup{onDestroy: func() { owner.Remove(child) }}
+		rasm.InitBase(current)
+		stack.Open(current, owner, nil)
+		stack.Open(New(&owner.Base, &child.Base), owner, nil)
+		require.Zero(t, stack.Len())
+		require.Nil(t, child.ParentWidget())
 	})
 
 	t.Run("opening invalidates the empty panel measurement", func(t *testing.T) {

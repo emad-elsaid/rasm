@@ -22,11 +22,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 
-	if ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
-		return
-	}
-
-	if owner != nil && owner.Ctx() != ctx {
+	body, ok := s.validateOpen(popup, owner)
+	if !ok {
 		return
 	}
 
@@ -38,18 +35,17 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		}
 	}
 
-	if parentPopup != nil && s.Index(parentPopup) >= 0 {
-		s.CloseAfter(parentPopup)
-	} else {
-		s.CloseAll()
-	}
+	s.CloseAfter(parentPopup)
 
-	if owner != nil && owner.Ctx() != ctx {
+	if current, valid := s.validateOpen(popup, owner); !valid || current != body {
 		return
 	}
 
-	if popup.Has(CapBorrowedBody) && !borrowBody(popup, owner) {
-		return
+	if body != nil {
+		// Preserve the owner's slot and layout rules without running detach hooks.
+		popup.kids = []*Base{body}
+		body.parent = popup
+		popup.ResetMeasurement()
 	}
 
 	popup.parent = cmp.Or(owner, ctx.Root)
@@ -163,23 +159,27 @@ func (s *PopupStack) Owner(i int) *Base {
 	return nil
 }
 
-func borrowBody(popup, owner *Base) bool {
+func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
+		return nil, false
+	}
+
+	if owner != nil && owner.Ctx() != s.ctx {
+		return nil, false
+	}
+
+	if !popup.Has(CapBorrowedBody) {
+		return nil, true
+	}
+
 	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
 	if !ok || owner == nil || owner.Has(CapBorrowedBody) || popup.ChildCount() != 0 {
-		return false
+		return nil, false
 	}
 
 	body := provider.BorrowedBody(owner)
-	if body == nil || body.parent != owner || owner.ChildIndex(body) < 0 {
-		return false
-	}
 
-	// Preserve the owner's slot and layout rules without running detach hooks.
-	popup.kids = []*Base{body}
-	body.parent = popup
-	popup.ResetMeasurement()
-
-	return true
+	return body, body != nil && body.parent == owner && owner.ChildIndex(body) >= 0
 }
 
 // Dismiss before detaching a borrowed child so the original owner runs its hooks.
