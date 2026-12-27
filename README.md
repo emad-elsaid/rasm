@@ -1,12 +1,12 @@
 # <img src="docs/public/rasm.svg" width="36" height="36" align="center" alt=""> Rasm
 
-Rasm is a **pure-Go UI toolkit** for building interactive tools like node editors, timelines and property panels.
-It brings Blender-style controls to Go without requiring cgo or a C build system.
-The same widget tree can run in a desktop window, in a browser or in a headless test that checks individual pixels.
+Rasm is a **cross-platform GUI toolkit written in pure Go**. Build desktop apps for Windows, macOS and Linux without cgo or a webview.
+Use the same widgets in a browser with WebAssembly or in a headless Go test that checks clicks and pixels.
+Rasm draws its own Blender-style controls, from forms and sortable tables to dockable panels, node editors and animation timelines.
 
 **Alpha:** The public API will change, including breaking changes. Pin a commit if you need a reproducible build.
 
-**[Interactive documentation](https://rasm.emadelsaid.com/)** · [First app](docs/guide/first-app.md) · [Visual tour](docs/guide/tour.md) · [Contributing](CONTRIBUTING.md)
+**[Interactive documentation](https://rasm.emadelsaid.com/)** · [Is Rasm a good fit?](https://rasm.emadelsaid.com/guide/introduction.html) · [First app](https://rasm.emadelsaid.com/guide/first-app.html) · [Visual tour](https://rasm.emadelsaid.com/guide/tour.html) · [Contributing](CONTRIBUTING.md)
 
 ![Rasm showcase with connected nodes, a color ramp, a curve editor, a normal ball and a histogram](docs/public/showcase.png)
 
@@ -18,26 +18,26 @@ and make its corresponding source available to recipients. See [third-party noti
 ## Quick start
 
 Use Go 1.27.5 or newer. In a Go module, run
-`go get github.com/emad-elsaid/rasm`, save this as `main.go`, then run `go run .`:
+`go get github.com/emad-elsaid/rasm` and save this as `main.go`:
 
 ```go
 package main
 
 import (
-	"fmt"
 	"log"
 
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	a := app.New()
+	status := badge.New("Ready", badge.Opt{})
 	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
-		text.New("Hello, Rasm", text.Opt{}),
-		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
+		status,
+		button.New("Click me", button.Opt{OnClick: func() { status.SetText("Hello, Rasm") }}),
 	)
 	a.NewWindow("Hello", root)
 	defer a.Close()
@@ -47,10 +47,18 @@ func main() {
 }
 ```
 
-The window shows a greeting and a button. Press **Click me** to print `clicked` in your terminal.
+```sh
+go mod tidy
+go run .
+```
+
+Press **Click me** to change the badge from **Ready** to **Hello, Rasm**.
 On macOS, open windows from `main`.
 
 ## Examples
+
+Try the [task list](https://rasm.emadelsaid.com/demo.html#todo) or [streaming chat](https://rasm.emadelsaid.com/demo.html#chat) in your browser.
+You can also [run the apps without cloning the repository](https://rasm.emadelsaid.com/guide/examples.html).
 
 Run these commands from the repository root. Follow the example names to read the Go source.
 
@@ -63,7 +71,9 @@ Run these commands from the repository root. Follow the example names to read th
 
 ## Documentation
 
-Start with [Build a to-do app](docs/guide/first-app.md). It takes you from an empty Go module
+[Go package reference](https://pkg.go.dev/github.com/emad-elsaid/rasm) · [Widget catalog](https://rasm.emadelsaid.com/reference/components.html) · [Plain-text documentation index](https://rasm.emadelsaid.com/llms.txt)
+
+Start with [Build a to-do app](https://rasm.emadelsaid.com/guide/first-app.html). It takes you from an empty Go module
 to a working task list, then shows how to test a button click without opening a window.
 
 - **Arrange controls:** [Layout](docs/guide/layout.md#sizing-rules) explains how to keep a button at its natural width while a text field fills the rest of a row.

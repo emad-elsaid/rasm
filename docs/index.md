@@ -1,7 +1,9 @@
 ---
 layout: page
 pageClass: landing
-description: Build desktop and web apps in pure Go. Rasm combines forms, tables and rich text with dockable editors, animation timelines and GPU viewports on Windows, macOS, Linux and WebAssembly.
+title: Rasm | Pure Go GUI toolkit for desktop and WebAssembly
+titleTemplate: false
+description: Build Windows, macOS and Linux apps in Go without cgo or a webview. Share widgets with WebAssembly and run headless UI tests without a display.
 ---
 
 <script setup>
@@ -21,46 +23,18 @@ const showcase = ref(false)
 
 ## Your UI is Go code
 
-This is a complete desktop app. The button’s click handler is an ordinary Go function. It can print a message, update a preview, or call your app’s code.
+Save this desktop app as `main.go` in a Go module. Run `go mod tidy` and `go run .` to open the window.
 
 When a panel is useful in two places, write a function that returns it. You get typed arguments, editor support and the same refactoring tools you use for the rest of your code.
 
-[Install Rasm →](/guide/installation) · [Build a to-do app →](/guide/first-app)
+[Check project requirements →](/guide/introduction) · [Build a to-do app →](/guide/first-app)
 
 </div>
 <div class="window">
 <div class="bar">main.go</div>
 <div class="vp-doc">
 
-```go
-package main
-
-import (
-	"fmt"
-	"log"
-
-	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
-)
-
-func main() {
-    a := app.New()
-    root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
-        text.New("Hello, Rasm", text.Opt{}),
-        button.New("Click me", button.Opt{
-            OnClick: func() { fmt.Println("clicked") },
-        }),
-    )
-    a.NewWindow("Hello", root)
-    defer a.Close()
-
-    if err := a.Run(); err != nil {
-        log.Print(err)
-    }
-}
-```
+<<< @/examples/hello/main.go#hello
 
 </div>
 </div>

@@ -4,6 +4,7 @@ import { examplesPlugin } from './plugins/examples.mjs'
 import { stagePublic } from './plugins/public.mjs'
 
 const repo = 'https://github.com/emad-elsaid/rasm'
+const homepage = 'https://rasm.emadelsaid.com/'
 const widgets = new URL('../../widgets/', import.meta.url)
 export const widgetPackages = readdirSync(widgets).filter(name => existsSync(new URL(`${name}/widget.go`, widgets)))
 
@@ -170,11 +171,29 @@ const componentSidebar = [
 
 export default defineConfig({
   title: 'Rasm',
+  titleTemplate: 'Rasm Go GUI toolkit',
   appearance: 'dark',
-  description: 'A cross-platform Go UI framework with built-in tools for creative applications.',
+  description: 'Rasm is a cross-platform Go GUI toolkit for desktop and WebAssembly apps with built-in editors and headless UI testing.',
   base: '/',
   head: [['link', { rel: 'icon', href: '/rasm.svg' }]],
   ignoreDeadLinks: false,
+  sitemap: {
+    hostname: homepage,
+    transformItems: items => items.filter(({ url }) => !url || /^(guide|components|reference)\//.test(url)),
+  },
+  transformHead({ pageData }) {
+    if (pageData.relativePath !== 'index.md') return
+    return [['script', { type: 'application/ld+json' }, JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareSourceCode',
+      name: 'Rasm',
+      description: pageData.description,
+      url: homepage,
+      codeRepository: repo,
+      programmingLanguage: 'Go',
+      license: 'https://spdx.org/licenses/GPL-3.0-or-later.html',
+    })]]
+  },
 
   vite: {
     build: { copyPublicDir: false },

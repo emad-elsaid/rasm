@@ -1,4 +1,29 @@
-# Examples tour
+---
+title: Example Go apps built with Rasm
+description: Run a task list, streaming chat or split-pane text editor in Go. Try the WebAssembly demos and inspect the source for each app.
+---
+
+# Run example apps
+
+Try a [task list](https://rasm.emadelsaid.com/demo.html#todo) or [streaming chat](https://rasm.emadelsaid.com/demo.html#chat) in your browser.
+To open the same apps on your desktop, run either command with Go 1.27.5 or later. You don't need a local clone.
+
+```sh
+go run github.com/emad-elsaid/rasm/docs/examples/todo@latest
+go run github.com/emad-elsaid/rasm/docs/examples/chat@latest
+```
+
+- [Task list source](https://github.com/emad-elsaid/rasm/tree/main/docs/examples/todo): add a task, move it up, and mark it complete. The count updates as you work.
+- [Chat source](https://github.com/emad-elsaid/rasm/tree/main/docs/examples/chat): send `/table` to stream a Markdown table. The app generates replies locally.
+
+To edit files side by side, pass two existing text files to the [text editor](https://github.com/emad-elsaid/rasm/tree/main/docs/examples/editor).
+Replace `README.md` and `go.mod` with your own paths:
+
+```sh
+go run github.com/emad-elsaid/rasm/docs/examples/editor@latest README.md go.mod
+```
+
+## Run from a clone
 
 Run these commands from the repository root. Windowed demos use the
 [selected host](/guide/hosts). On Linux, choose Wayland or X11.

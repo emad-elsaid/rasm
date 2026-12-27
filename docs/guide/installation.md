@@ -7,7 +7,7 @@ Check the requirements for your target platform, then add Rasm to your Go projec
 - Use Go 1.27.5 or newer, as specified in `go.mod`.
 - For native windows, use Win32 on [Windows](/guide/hosts#windows) or AppKit on [macOS](/guide/hosts#macos).
   On Linux, use Wayland, X11, or XWayland.
-- [Android ARM64](/guide/android) uses NativeActivity. Rasm tries Vulkan 1.3 or later and falls back to software rendering.
+- [Android ARM64](/guide/android) requires Go 1.27.5 and uses NativeActivity. Rasm tries Vulkan 1.3 or later and falls back to software rendering.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - You don't need a C compiler, CMake, or cgo.
 - Headless rendering works on any OS and uses only `gpu` and `rasm`.
@@ -23,11 +23,13 @@ Then import the app helpers and the widget packages you use:
 ```go
 import (
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/column"
 )
 ```
+
+Run `go mod tidy` after adding your imports.
 
 `app` uses `host` for the default window factory. Raw `rasm`
 applications must import `host` themselves to open

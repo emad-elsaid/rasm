@@ -1,45 +1,13 @@
 # Quick start
 
-Build an app with a window, a label, and a button.
+Build a Go app with a button that updates a badge. Try it in the browser,
+or [install the module](/guide/installation) and save the same code as `main.go`.
 
 ::: example hello
 :::
 
-The live example uses `example.Run` to connect to the page. For a native
-window, [install the module](/guide/installation), save this as `main.go`
-and run `go run .`:
-
-```go
-package main
-
-import (
-	"fmt"
-	"log"
-
-	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
-)
-
-func main() {
-	a := app.New()
-	root := column.New(column.Opt{Padding: 18, Spacing: new(12)},
-		text.New("Hello, Rasm", text.Opt{Bold: true}),
-		button.New("Click me", button.Opt{
-			OnClick: func() { fmt.Println("clicked") },
-		}),
-	)
-	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{}, root)
-	defer a.Close()
-	if err := a.Run(); err != nil {
-		log.Print(err)
-	}
-}
-```
-
-You should see a 380x170 window with a bold label and a Blender-style button.
-Clicking the button prints `clicked`.
+Run `go mod tidy` and `go run .`. In the 380x170 window, click the button
+to change the badge from **Ready** to **Hello, Rasm**.
 
 ## What `NewWindowWith` did
 
@@ -56,7 +24,7 @@ Use `RenderRaster` to draw a frame without a display:
 ```go
 a := app.New()
 window := a.NewWindowWith("Hello", [2]int{420, 320}, app.Opts{},
-	text.New("Hello, Rasm", text.Opt{}),
+	badge.New("Hello, Rasm", badge.Opt{}),
 )
 defer a.Close()
 
@@ -76,12 +44,12 @@ To manage the window yourself, use the host bundle directly:
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-root := column.New(column.Opt{}, text.New("Hello", text.Opt{}))
+root := column.New(column.Opt{}, badge.New("Hello", badge.Opt{}))
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)

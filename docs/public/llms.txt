@@ -1,0 +1,36 @@
+# Rasm: cross-platform Go GUI toolkit
+
+> Rasm builds desktop GUIs for Windows, macOS and Linux in pure Go without cgo or a webview. The same widgets run in a WebAssembly canvas, on Android ARM64 and in headless Go tests.
+
+Module: `github.com/emad-elsaid/rasm`. Go 1.27.5 or later for desktop and browser builds. GPL-3.0-or-later. Alpha API.
+Rasm draws its own widgets inside native desktop windows. It does not provide native OS controls or native accessibility adapters.
+
+## Choosing a Go GUI toolkit
+
+- [Project fit](https://rasm.emadelsaid.com/guide/introduction.html): Requirements, tradeoffs, licensing and examples by use case.
+- [Working Go apps](https://rasm.emadelsaid.com/guide/examples.html): Run the task list, streaming chat and split-pane text editor without cloning the repository.
+- [Platforms and rendering](https://rasm.emadelsaid.com/guide/hosts.html): Window systems, GPU backends, software rendering and desktop integration.
+- [Android ARM64](https://rasm.emadelsaid.com/guide/android.html): NativeActivity packaging requires Go 1.27.5.
+- [Tables](https://rasm.emadelsaid.com/components/table.html): Sort and filter typed Go records.
+- [Streaming chat](https://rasm.emadelsaid.com/guide/chat.html): Update a virtual list from a background worker.
+- [Dockable editors](https://rasm.emadelsaid.com/guide/screens.html): Split, dock and restore a workspace.
+- [Node editor](https://rasm.emadelsaid.com/components/node-editor.html): Connect nodes on a pan-and-zoom canvas.
+- [Timeline](https://rasm.emadelsaid.com/components/timeline.html): Display network requests or animation keyframes.
+- [Widget benchmarks](https://rasm.emadelsaid.com/guide/performance.html): Reproduce the software rendering measurements.
+
+## Build an app
+
+- [Source](https://github.com/emad-elsaid/rasm): Quick start, example programs and license.
+- [Installation](https://rasm.emadelsaid.com/guide/installation.html): Add the module and import widget packages.
+- [Minimal Go program](https://raw.githubusercontent.com/emad-elsaid/rasm/main/docs/examples/hello/main.go): Open a window and change a badge on click.
+- [Go API](https://pkg.go.dev/github.com/emad-elsaid/rasm/app): Create an app, mount a widget tree and run the event loop.
+- [First app](https://rasm.emadelsaid.com/guide/first-app.html): Build and test a task list.
+- [Component index](https://rasm.emadelsaid.com/reference/components.html): Find widget packages and constructors by task.
+- [Layout](https://rasm.emadelsaid.com/guide/layout.html): Size children in rows, columns and flexible layouts.
+- [Events and state](https://rasm.emadelsaid.com/guide/events.html): Typed callbacks, setters and UI goroutine ownership.
+- [Headless testing](https://rasm.emadelsaid.com/guide/testing.html#click-a-widget): Render a frame and simulate input.
+
+## Optional
+
+- [Custom components](https://rasm.emadelsaid.com/guide/custom-components.html): Extend the widget tree with custom drawing and input.
+- [External renderers](https://rasm.emadelsaid.com/guide/external-renderers.html): Embed a 3D viewport.
