@@ -33,6 +33,30 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 }
 
 func TestSidetabs_Reorder(t *testing.T) {
+	t.Run("replacement after removal frame", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		n.Remove(n.Pages()[1])
+		s.Frame()
+		require.Len(t, n.buttons, 1)
+
+		replacement := text.New("replacement", text.Opt{})
+		require.True(t, n.AddAt(replacement, 1))
+		n.SetItems([]string{"A", "C"})
+		s.Frame()
+		require.Len(t, n.buttons, 2)
+		require.Len(t, n.Pages(), 2)
+
+		s.Click(8, sideTabY(n, 1)+sideTabH(n)/2, 0)
+		s.Frame()
+		require.Same(t, replacement, n.Page())
+		require.True(t, replacement.Visible())
+	})
+
 	n := New([]SideTab{{Title: "A", Icon: icons.Text()}, {Title: "B", Icon: icons.ObjectData()}}, Opt{})
 	s := coretest.New(n, 320, 160)
 
@@ -55,6 +79,34 @@ func TestSidetabs_Reorder(t *testing.T) {
 	require.Equal(t, "Alpha", rasm.As[*button.Button](first).TooltipText())
 	s.Click(8, sideTabY(n, 0)+sideTabH(n)/2, 0)
 	require.Same(t, b, n.CurrentPage())
+}
+
+func TestSidetabs_SetIcons(t *testing.T) {
+	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+	require.True(t, n.Move(n.Pages()[0], 1))
+
+	marks := []icons.Icon{icons.ObjectData(), icons.Text()}
+	n.SetIcons(marks)
+	s.Frame()
+	require.Equal(t, marks, n.ItemIcons)
+}
+
+func TestSidetabs_SetGroups(t *testing.T) {
+	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+	require.True(t, n.Move(n.Pages()[0], 1))
+	n.SetGroups([]string{"0", "1"})
+	s.Frame()
+	require.True(t, sideGroupStart(n, 1))
 }
 
 func TestSidetabs_SetScroll(t *testing.T) {
@@ -235,6 +287,29 @@ func TestSidetabs_Press(t *testing.T) {
 
 	require.Equal(t, 3, n.Current)
 	require.Equal(t, shown, n.Scroll)
+}
+
+func TestSideReveal(t *testing.T) {
+	n := New(make([]SideTab, 12), Opt{})
+	s := coretest.New(n, 320, 100)
+
+	defer s.Close()
+
+	s.Frame()
+	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+	require.True(t, sideOverflow(n))
+
+	last := text.New("last", text.Opt{})
+	require.True(t, n.Add(last))
+	n.SelectTab(12)
+	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+
+	require.Same(t, last, n.Page())
+	requireSideVisible(t, n, 12)
+
+	b := n.buttons[12]
+	require.Positive(t, b.H)
+	require.Same(t, b, n.Hit(b.X+b.W/2, b.Y+b.H/2))
 }
 
 func TestSideBarW(t *testing.T) {

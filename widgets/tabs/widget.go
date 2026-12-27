@@ -420,6 +420,7 @@ type Strip struct {
 	revision uint64
 
 	pageLimit           int
+	controls            map[*rasm.Base]bool
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -492,12 +493,17 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
-// SealPages fixes the page boundary before adding strip controls.
+// SealPages marks where strip controls will be added before Configure.
 func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
 }
 
-// Pages excludes trailing strip controls from selection.
+// Detach releases a removed strip control.
+func (n *Strip) Detach(child *rasm.Base) {
+	delete(n.controls, child)
+}
+
+// Pages excludes strip controls from selection regardless of child order.
 func (n *Strip) Pages() []*rasm.Base {
 	pages := stripChildren(n)
 	if !slices.Equal(n.order, pages) {
@@ -527,7 +533,28 @@ func stripChildren(n *Strip) []*rasm.Base {
 		return kids[:n.pageLimit]
 	}
 
+	if len(n.controls) > 0 {
+		for len(kids) > 0 && n.controls[kids[len(kids)-1]] {
+			kids = kids[:len(kids)-1]
+		}
+
+		if len(kids)+len(n.controls) != len(n.owner.Kids) {
+			return slices.DeleteFunc(slices.Clone(kids), func(c *rasm.Base) bool { return n.controls[c] })
+		}
+	}
+
 	return kids
+}
+
+// AddControl attaches a strip control outside the page list.
+func (n *Strip) AddControl(control *rasm.Base) {
+	if n.controls == nil {
+		n.controls = make(map[*rasm.Base]bool)
+	}
+
+	if n.owner.Add(control) {
+		n.controls[control] = true
+	}
 }
 
 // CurrentPage returns the active page base.
@@ -696,6 +723,8 @@ func (n *Strip) SyncReveal() {
 
 	if !n.revealed || n.seen != n.Current {
 		n.revealTab(n.Current)
+
+		n.revealed = true
 	}
 }
 
@@ -733,6 +762,15 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 
 // Configure sets the initial page and change handler.
 func (n *Strip) Configure(current int, change func(int)) {
+	if n.pageLimit > 0 {
+		n.controls = make(map[*rasm.Base]bool)
+		for _, c := range n.owner.Kids[n.pageLimit:] {
+			n.controls[c] = true
+		}
+
+		n.pageLimit = 0
+	}
+
 	if current != 0 {
 		n.SetCurrent(current)
 	}
@@ -835,6 +873,6 @@ func (n *Strip) stripPeek() int {
 }
 
 func (n *Strip) revealTab(i int) {
-	n.seen, n.revealed = i, true
+	n.seen = i
 	n.reveal(i)
 }
