@@ -52,8 +52,7 @@ func TestFilelist_BeginRename(t *testing.T) {
 
 	f := newBareBrowser(dir)
 	field := textfield.New("", "", textfield.Opt{OnChange: func(string) {
-		f.Invert = true
-		f.FilterSort()
+		f.SetInvert(true)
 	}})
 	s := coretest.New(column.New(column.Opt{}, field, f.List), 480, 240)
 
@@ -72,42 +71,34 @@ func TestFilelist_BeginRename(t *testing.T) {
 func TestBrowser_EntryDetails(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local)
-	writeFile(t, filepath.Join(dir, "a.txt"), 1536, old)
-	writeFile(t, filepath.Join(dir, "b.bin"), 0, old)
+	now := time.Now()
+	yesterday := now.Add(-24 * time.Hour)
+	writeFile(t, filepath.Join(dir, "a.txt"), 1536, now)
+	writeFile(t, filepath.Join(dir, "b.bin"), 0, yesterday)
 	writeFile(t, filepath.Join(dir, "c.bin"), 0, old)
 
-	now := time.Now()
 	f := newBareBrowser(dir)
-
-	if now.Day() != time.Now().Day() {
-		now = time.Now()
-		f = newBareBrowser(dir)
-	}
-
-	e := f.VisEntry(visIndex(f, "a.txt"))
-	y := f.VisEntry(visIndex(f, "b.bin"))
-
-	e.Mtime = now
-	y.Mtime = now.Add(-24 * time.Hour)
-
-	require.False(t, e.HasDetails)
-
 	s := coretest.New(f.List, 640, 320)
+
 	defer s.Close()
 
 	s.Frame()
-	require.True(t, e.HasDetails)
-	require.Equal(t, "Today "+e.Mtime.Local().Format("15:04"), e.Date)
-	require.Equal(t, "2 KB", e.SizeStr)
-	require.NotZero(t, e.Icon)
 
-	require.Equal(t, "Yesterday "+y.Mtime.Local().Format("15:04"), y.Date)
-	require.Equal(t, "02 Jan 2020 03:04", f.VisEntry(visIndex(f, "c.bin")).Date)
+	icon, date, size := f.EntryDetails(visIndex(f, "a.txt"))
+	require.Equal(t, "Today "+now.Format("15:04"), date)
+	require.Equal(t, "2 KB", size)
+	require.NotZero(t, icon)
 
-	p := f.VisEntry(0)
-	require.Empty(t, p.Date)
-	require.Empty(t, p.SizeStr)
-	require.NotZero(t, p.Icon)
+	_, date, _ = f.EntryDetails(visIndex(f, "b.bin"))
+	require.Equal(t, "Yesterday "+yesterday.Format("15:04"), date)
+
+	_, date, _ = f.EntryDetails(visIndex(f, "c.bin"))
+	require.Equal(t, "02 Jan 2020 03:04", date)
+
+	icon, date, size = f.EntryDetails(0)
+	require.Empty(t, date)
+	require.Empty(t, size)
+	require.NotZero(t, icon)
 }
 
 func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filelist.Browser) {
@@ -118,7 +109,7 @@ func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *fileli
 
 	f := n.List().Browser()
 
-	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Places().BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	f.Navigate(dir, false)
 
 	return n, f
@@ -144,7 +135,7 @@ func TestBrowser_CreateFolder(t *testing.T) {
 		f.CreateFolder()
 		require.True(t, filelist.PathIsDir(filepath.Join(dir, "untitled")))
 
-		e := f.VisEntry(f.Active)
+		e := f.VisEntry(f.Active())
 		require.NotNil(t, e)
 		require.Equal(t, "untitled", e.Name)
 		require.True(t, e.Sel)
@@ -158,7 +149,7 @@ func TestBrowser_CreateFolder(t *testing.T) {
 		err := filelist.RenameTo(filepath.Join(probe, "a"), filepath.Join(probe, "b"))
 		if err != nil {
 			require.ErrorIs(t, err, syscall.ENOTSUP)
-			require.False(t, f.Rename(f.Active, "renamed"))
+			require.False(t, f.Rename(f.Active(), "renamed"))
 			require.Contains(t, f.Err, "Could not rename")
 			require.DirExists(t, filepath.Join(dir, "untitled"))
 			require.NoDirExists(t, filepath.Join(dir, "renamed"))
@@ -166,10 +157,10 @@ func TestBrowser_CreateFolder(t *testing.T) {
 			return
 		}
 
-		require.True(t, f.Rename(f.Active, "renamed"))
+		require.True(t, f.Rename(f.Active(), "renamed"))
 		require.False(t, filelist.PathExists(filepath.Join(dir, "untitled")))
 		require.True(t, filelist.PathIsDir(filepath.Join(dir, "renamed")))
-		require.Equal(t, "renamed", f.VisEntry(f.Active).Name)
+		require.Equal(t, "renamed", f.VisEntry(f.Active()).Name)
 	})
 
 	t.Run("new folder collision", func(t *testing.T) {
@@ -223,16 +214,16 @@ func TestBrowser_CreateFolder(t *testing.T) {
 
 		_, f := newTestBrowser(t, dir)
 		f.Navigate(sub, true)
-		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
-		require.Len(t, f.Back, 1)
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir())
+		require.True(t, f.CanGoBack())
 		f.GoBack()
 
-		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
-		require.Len(t, f.Fwd, 1)
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir())
+		require.True(t, f.CanGoForward())
 		f.GoForward()
-		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir())
 		f.GoParent()
-		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir())
 	})
 
 	t.Run("execute", func(t *testing.T) {
@@ -272,7 +263,7 @@ func TestBrowser_Keymap(t *testing.T) {
 		{"other key", func(f *filelist.Browser) { press(f, "Down") }},
 		{"escape", func(f *filelist.Browser) { press(f, "Escape") }},
 		{"selection change", func(f *filelist.Browser) { f.ClickSelect(visIndex(f, "b"), 0) }},
-		{"directory change", func(f *filelist.Browser) { f.Navigate(f.Dir, false) }},
+		{"directory change", func(f *filelist.Browser) { f.Navigate(f.Dir(), false) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -523,10 +514,7 @@ func newBareBrowser(dir string) *filelist.Browser {
 	list := filelist.New()
 	f := list.Browser()
 
-	f.Dir = dir
-
-	f.ReadDir()
-	f.FilterSort()
+	f.Navigate(dir, false)
 
 	return f
 }
@@ -607,6 +595,25 @@ func TestBrowser_ReadDir(t *testing.T) {
 	require.True(t, byName["dead"].Link)
 }
 
+func TestBrowser_Navigate(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
+
+	f := newBareBrowser(dir)
+	f.ClickSelect(1, 0)
+
+	row := f.VisEntry(1)
+
+	row.Name = "changed"
+	row.Sel = false
+
+	f.Navigate(filepath.Join(dir, "missing"), true)
+	require.Equal(t, filelist.PathSlashEnsure(dir), f.Dir())
+	require.False(t, f.CanGoBack())
+	require.Equal(t, "a.txt", f.VisEntry(f.Active()).Name)
+	requireSelection(t, f, 1, 1)
+}
+
 func TestBrowser_FilterSort(t *testing.T) {
 	t.Run("FBListingSort", func(t *testing.T) {
 		dir := t.TempDir()
@@ -623,57 +630,47 @@ func TestBrowser_FilterSort(t *testing.T) {
 		require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 		t.Run("hidden", func(t *testing.T) {
-			f.Hidden = true
-			f.FilterSort()
+			f.SetShowHidden(true)
 			require.Equal(t, 6, f.VisibleCount())
 			require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
 				visibleNames(f))
 
-			f.Hidden = false
-			f.FilterSort()
+			f.SetShowHidden(false)
 		})
 
 		t.Run("time", func(t *testing.T) {
-			f.Sort = filelist.FBSortTime
-			f.FilterSort()
+			f.SetSort(filelist.FBSortTime)
 			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
 
-			f.Sort = filelist.FBSortAlpha
+			f.SetSort(filelist.FBSortAlpha)
 		})
 
 		t.Run("size", func(t *testing.T) {
-			f.Sort = filelist.FBSortSize
-			f.FilterSort()
+			f.SetSort(filelist.FBSortSize)
 			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
 
-			f.Sort = filelist.FBSortAlpha
+			f.SetSort(filelist.FBSortAlpha)
 		})
 
 		t.Run("invert", func(t *testing.T) {
-			f.Invert = true
-			f.FilterSort()
+			f.SetInvert(true)
 			require.Equal(t, []string{"..", "Zdir", "b.txt", "a10.txt", "a2.txt"}, visibleNames(f))
 
-			f.Invert = false
-			f.FilterSort()
+			f.SetInvert(false)
 		})
 
 		t.Run("search", func(t *testing.T) {
-			f.Search = "a"
-			f.FilterSort()
+			f.SetSearch("a")
 			require.Equal(t, []string{"..", "a2.txt", "a10.txt"}, visibleNames(f))
 
-			f.Search = ""
-			f.FilterSort()
+			f.SetSearch("")
 		})
 
 		t.Run("directory mode", func(t *testing.T) {
-			f.DirectoriesOnly = true
-			f.FilterSort()
+			f.SetDirectoriesOnly(true)
 			require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
 
-			f.DirectoriesOnly = false
-			f.FilterSort()
+			f.SetDirectoriesOnly(false)
 		})
 
 		t.Run("same second mtime tie", func(t *testing.T) {
@@ -685,8 +682,7 @@ func TestBrowser_FilterSort(t *testing.T) {
 
 			g := newBareBrowser(d)
 
-			g.Sort = filelist.FBSortTime
-			g.FilterSort()
+			g.SetSort(filelist.FBSortTime)
 			// Modification times have whole-second precision; names break ties.
 			require.Equal(t, []string{"..", "alpha", "beta", "gamma"}, visibleNames(g))
 		})
@@ -704,9 +700,8 @@ func TestBrowser_FilterSort(t *testing.T) {
 			_, f := newTestBrowser(t, dir)
 			f.ClickSelect(visIndex(f, "a"), 0)
 
-			f.Invert = true
-			f.FilterSort()
-			require.Equal(t, "a", f.VisEntry(f.Active).Name)
+			f.SetInvert(true)
+			require.Equal(t, "a", f.VisEntry(f.Active()).Name)
 
 			return dir, f
 		}
@@ -720,14 +715,14 @@ func TestBrowser_FilterSort(t *testing.T) {
 		})
 		t.Run("rename", func(t *testing.T) {
 			dir, f := setup(t)
-			require.True(t, f.Rename(f.Active, "z"))
+			require.True(t, f.Rename(f.Active(), "z"))
 			require.FileExists(t, filepath.Join(dir, "z"))
 			require.NoFileExists(t, filepath.Join(dir, "a"))
 		})
 		t.Run("filtered out clears", func(t *testing.T) {
 			_, f := setup(t)
-			f.SearchSet("b")
-			require.Equal(t, -1, f.Active)
+			f.SetSearch("b")
+			require.Equal(t, -1, f.Active())
 		})
 	})
 }
@@ -783,9 +778,9 @@ func TestGlobMatch(t *testing.T) {
 	t.Run("full search pattern", func(t *testing.T) {
 		f := &filelist.Browser{}
 		query := strings.Repeat("x", 254) + "é" + strings.Repeat("y", 41) + "é"
-		f.SearchSet(query)
-		require.Equal(t, query, f.Search)
-		require.Equal(t, "*"+query+"*", filelist.SearchPattern(f.Search))
+		f.SetSearch(query)
+		require.Equal(t, query, f.Search())
+		require.Equal(t, "*"+query+"*", filelist.SearchPattern(f.Search()))
 	})
 
 	t.Run("filter selection", func(t *testing.T) {
@@ -796,15 +791,15 @@ func TestGlobMatch(t *testing.T) {
 
 		f := newBareBrowser(dir)
 
-		f.FiltersSet([]string{"Scripts\t.py", "Text\t.txt .md"})
-		require.Equal(t, []string{"Scripts", "Text"}, []string{f.Filters[0].Label, f.Filters[1].Label})
+		labels := f.SetFilters([]string{"Scripts\t.py", "Text\t.txt .md"})
+		require.Equal(t, []string{"Scripts", "Text"}, labels)
+		require.Equal(t, []string{"..", "b.py"}, visibleNames(f))
 
-		f.Filter = 1
-		f.FilterSort()
+		f.SetFilter(10)
+		require.Equal(t, 1, f.FilterIndex())
 		require.Equal(t, []string{"..", "a.txt"}, visibleNames(f))
 
-		f.Filter = 0
-		f.FilterSort()
+		f.SetFilter(0)
 		require.Equal(t, []string{"..", "b.py"}, visibleNames(f))
 	})
 }
@@ -824,13 +819,13 @@ func TestBrowser_ClickSelect(t *testing.T) {
 	f.ClickSelect(1, 0)
 	require.True(t, f.VisEntry(1).Sel)
 	require.False(t, f.VisEntry(2).Sel)
-	require.Equal(t, 1, f.Active)
-	require.Equal(t, 1, f.Anchor)
+	require.Equal(t, 1, f.Active())
+	require.Equal(t, 1, f.Anchor())
 
 	f.ClickSelect(2, input.Ctrl)
 	require.True(t, f.VisEntry(1).Sel)
 	require.True(t, f.VisEntry(2).Sel)
-	require.Equal(t, 2, f.Active)
+	require.Equal(t, 2, f.Active())
 
 	f.ClickSelect(3, input.Shift)
 	requireSelection(t, f, 2, 3) // Shift without Ctrl clears, then 2..3
@@ -842,7 +837,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 	require.True(t, f.VisEntry(3).Sel)
 
 	// Shift from the anchor fills a range and the parent never selects
-	f.Anchor = 1
+	f.ClickSelect(1, 0)
 	f.SelectNone()
 	f.ClickSelect(3, input.Shift)
 	requireSelection(t, f, 3, 3) // 1..3
@@ -863,22 +858,21 @@ func TestBrowser_ClickSelect(t *testing.T) {
 
 	t.Run("walk", func(t *testing.T) {
 		f.Multiple = true
-		f.Active, f.Anchor = -1, -1
-		f.SelectNone()
+		f.Navigate(dir, false)
 		f.Walk(2, input.Shift)
-		require.Equal(t, 2, f.Active)
+		require.Equal(t, 2, f.Active())
 		requireSelection(t, f, 2, 2) // 1..2
 		f.Walk(2, 0)
-		requireSelection(t, f, 1, f.Active)
+		requireSelection(t, f, 1, f.Active())
 	})
 
 	t.Run("stale anchor after filtering", func(t *testing.T) {
 		f.Multiple = true
-		f.Anchor = 99
-		f.FilterSort()
-		require.LessOrEqual(t, f.Anchor, f.VisibleCount()-1)
+		f.ClickSelect(4, 0)
+		f.SetSearch("a")
+		require.Equal(t, -1, f.Anchor())
 		f.ClickSelect(1, input.Shift) // must not index past the list
-		require.Equal(t, 1, f.Active)
+		require.Equal(t, 1, f.Active())
 	})
 
 	t.Run("search shrinks under the anchor, then shift-extend", func(t *testing.T) {
@@ -893,14 +887,14 @@ func TestBrowser_ClickSelect(t *testing.T) {
 
 		last := visIndex(g, "c")
 		g.ClickSelect(last, 0) // the anchor points at the last entry
-		require.Equal(t, last, g.Anchor)
+		require.Equal(t, last, g.Anchor())
 
-		g.SearchSet("b") // ".." and the three b files remain
+		g.SetSearch("b") // ".." and the three b files remain
 		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
-		require.Equal(t, -1, g.Anchor) // its entry is gone; a clamped row would be another entry
+		require.Equal(t, -1, g.Anchor()) // its entry is gone; a clamped row would be another entry
 
 		g.ClickSelect(1, input.Shift) // no Anchor: a plain select
-		require.Equal(t, 1, g.Active)
+		require.Equal(t, 1, g.Active())
 		requireSelection(t, g, 1, 1)
 	})
 }
@@ -1007,7 +1001,7 @@ func TestXdgUserDirs(t *testing.T) {
 	}, got)
 }
 
-func TestBrowser_PlaceAdd(t *testing.T) {
+func TestFBPlaces_Add(t *testing.T) {
 	dir := t.TempDir()
 	alpha := filepath.Join(dir, "alpha")
 	beta := filepath.Join(dir, "beta")
@@ -1015,38 +1009,38 @@ func TestBrowser_PlaceAdd(t *testing.T) {
 	require.NoError(t, os.Mkdir(alpha, 0o750))
 	require.NoError(t, os.Mkdir(beta, 0o750))
 
-	f := &filelist.Browser{}
-	f.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
-	f.PlaceAdd(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
-	f.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false) // no duplicate
-	require.Len(t, f.Places[filelist.FBCatBookmarks], 2)
-	require.Equal(t, "beta", f.Places[filelist.FBCatBookmarks][0].Label)
+	f := &filelist.FBPlaces{}
+	f.Add(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
+	f.Add(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
+	f.Add(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false) // no duplicate
+	require.Equal(t, 2, f.Len(filelist.FBCatBookmarks))
+	require.Equal(t, "beta", f.At(filelist.FBCatBookmarks, 0).Label)
 
 	t.Run("sorted", func(t *testing.T) {
-		g := &filelist.Browser{}
-		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/z"), "", icons.DiskDrive(), true)
-		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/a"), "", icons.DiskDrive(), true)
-		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/m"), "", icons.DiskDrive(), true)
+		g := &filelist.FBPlaces{}
+		g.Add(filelist.FBCatVolumes, nativePath("/z"), "", icons.DiskDrive(), true)
+		g.Add(filelist.FBCatVolumes, nativePath("/a"), "", icons.DiskDrive(), true)
+		g.Add(filelist.FBCatVolumes, nativePath("/m"), "", icons.DiskDrive(), true)
 		require.Equal(t, []string{nativePath("/a/"), nativePath("/m/"), nativePath("/z/")}, []string{
-			g.Places[filelist.FBCatVolumes][0].Path, g.Places[filelist.FBCatVolumes][1].Path,
-			g.Places[filelist.FBCatVolumes][2].Path,
+			g.At(filelist.FBCatVolumes, 0).Path, g.At(filelist.FBCatVolumes, 1).Path,
+			g.At(filelist.FBCatVolumes, 2).Path,
 		})
 	})
 
 	t.Run("recent", func(t *testing.T) {
-		g := &filelist.Browser{}
+		g := &filelist.FBPlaces{}
 		g.AddRecent(alpha)
 		g.AddRecent(beta)
 		require.Equal(t, []string{beta, alpha}, []string{
-			g.Places[filelist.FBCatRecent][0].Path, g.Places[filelist.FBCatRecent][1].Path,
+			g.At(filelist.FBCatRecent, 0).Path, g.At(filelist.FBCatRecent, 1).Path,
 		})
 		g.AddRecent(alpha) // moves to the front
-		require.Equal(t, alpha, g.Places[filelist.FBCatRecent][0].Path)
+		require.Equal(t, alpha, g.At(filelist.FBCatRecent, 0).Path)
 	})
 
 	t.Run("write and read", func(t *testing.T) {
-		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
-		g.PlaceAdd(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
+		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
+		g.Add(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
 		g.AddRecent(beta)
 		require.NoError(t, g.WriteBookmarks())
 
@@ -1058,10 +1052,10 @@ func TestBrowser_PlaceAdd(t *testing.T) {
 		require.Contains(t, text, alpha)
 		require.Contains(t, text, beta)
 
-		h := &filelist.Browser{BookmarksPath: g.BookmarksPath}
+		h := &filelist.FBPlaces{BookmarksPath: g.BookmarksPath}
 		require.NoError(t, h.ReadBookmarks())
-		require.Equal(t, alpha+string(os.PathSeparator), h.Places[filelist.FBCatBookmarks][0].Path)
-		require.Equal(t, beta+string(os.PathSeparator), h.Places[filelist.FBCatRecent][0].Path)
+		require.Equal(t, alpha+string(os.PathSeparator), h.At(filelist.FBCatBookmarks, 0).Path)
+		require.Equal(t, beta+string(os.PathSeparator), h.At(filelist.FBCatRecent, 0).Path)
 	})
 
 	t.Run("read skips labels and gone paths", func(t *testing.T) {
@@ -1069,10 +1063,10 @@ func TestBrowser_PlaceAdd(t *testing.T) {
 		content := "[Bookmarks]\n!#!My label\n" + filepath.Join(dir, "gone") + "\n" + alpha + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 
-		g := &filelist.Browser{BookmarksPath: path}
+		g := &filelist.FBPlaces{BookmarksPath: path}
 		require.NoError(t, g.ReadBookmarks())
-		require.Len(t, g.Places[filelist.FBCatBookmarks], 1)
-		require.Equal(t, alpha+string(os.PathSeparator), g.Places[filelist.FBCatBookmarks][0].Path)
+		require.Equal(t, 1, g.Len(filelist.FBCatBookmarks))
+		require.Equal(t, alpha+string(os.PathSeparator), g.At(filelist.FBCatBookmarks, 0).Path)
 	})
 
 	t.Run("default paths", func(t *testing.T) {
@@ -1083,7 +1077,7 @@ func TestBrowser_PlaceAdd(t *testing.T) {
 	})
 }
 
-func TestBrowser_WriteBookmarks(t *testing.T) {
+func TestFBPlaces_WriteBookmarks(t *testing.T) {
 	t.Run("BookmarksRoundTripKeepsLabels", func(t *testing.T) {
 		dir := t.TempDir()
 		alpha := filepath.Join(dir, "alpha")
@@ -1092,28 +1086,33 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 		require.NoError(t, os.Mkdir(alpha, 0o750))
 		require.NoError(t, os.Mkdir(beta, 0o750))
 
-		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
-		g.PlaceAdd(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
-		g.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
+		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
+		g.Add(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
+		g.Add(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
 		g.AddRecent(beta)
 		require.NoError(t, g.WriteBookmarks())
 
 		_, err := os.Stat(g.BookmarksPath + ".tmp")
 		require.True(t, os.IsNotExist(err))
 
-		h := &filelist.Browser{BookmarksPath: g.BookmarksPath}
+		h := &filelist.FBPlaces{BookmarksPath: g.BookmarksPath}
 		require.NoError(t, h.ReadBookmarks())
-		require.Equal(t, g.Places[filelist.FBCatBookmarks], h.Places[filelist.FBCatBookmarks])
-		require.Equal(t, "Mine", h.Places[filelist.FBCatBookmarks][0].Label)
-		require.Equal(t, "beta", h.Places[filelist.FBCatBookmarks][1].Label)
-		require.Equal(t, beta+string(os.PathSeparator), h.Places[filelist.FBCatRecent][0].Path)
+		require.Equal(t, g.Len(filelist.FBCatBookmarks), h.Len(filelist.FBCatBookmarks))
+
+		for i := range g.Len(filelist.FBCatBookmarks) {
+			require.Equal(t, g.At(filelist.FBCatBookmarks, i), h.At(filelist.FBCatBookmarks, i))
+		}
+
+		require.Equal(t, "Mine", h.At(filelist.FBCatBookmarks, 0).Label)
+		require.Equal(t, "beta", h.At(filelist.FBCatBookmarks, 1).Label)
+		require.Equal(t, beta+string(os.PathSeparator), h.At(filelist.FBCatRecent, 0).Path)
 	})
 
 	t.Run("BookmarksWriteSkipsNewlinePaths", func(t *testing.T) {
 		dir := t.TempDir()
-		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "b.txt")}
+		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(dir, "b.txt")}
 
-		g.Places[filelist.FBCatBookmarks] = []filelist.FBPlace{{Path: "/a\n/b", Label: "x"}}
+		g.Add(filelist.FBCatBookmarks, "/a\n/b", "x", icons.Bookmarks(), false)
 		require.NoError(t, g.WriteBookmarks())
 
 		data, err := os.ReadFile(g.BookmarksPath)
@@ -1126,12 +1125,14 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 		blocker := filepath.Join(dir, "file")
 		require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 
-		g := &filelist.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
+		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
 		require.Error(t, g.WriteBookmarks())
 
-		g.List = filelist.New()
-		g.SaveBookmarks()
-		require.Equal(t, "Could not save bookmarks", g.Err)
+		browser := filelist.New().Browser()
+
+		browser.Places().BookmarksPath = g.BookmarksPath
+		browser.SaveBookmarks()
+		require.Equal(t, "Could not save bookmarks", browser.Err)
 	})
 
 	t.Run("BookmarksConcurrentSaves", func(t *testing.T) {
@@ -1149,8 +1150,8 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 
 		for range writers {
 			wg.Go(func() {
-				g := &filelist.Browser{BookmarksPath: path}
-				g.PlaceAdd(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
+				g := &filelist.FBPlaces{BookmarksPath: path}
+				g.Add(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
 
 				for range saves {
 					if err := g.WriteBookmarks(); err != nil {
@@ -1171,9 +1172,9 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, ents, 1)
 
-		h := &filelist.Browser{BookmarksPath: path}
+		h := &filelist.FBPlaces{BookmarksPath: path}
 		require.NoError(t, h.ReadBookmarks())
-		require.Len(t, h.Places[filelist.FBCatBookmarks], 1)
+		require.Equal(t, 1, h.Len(filelist.FBCatBookmarks))
 	})
 
 	t.Run("BookmarksOversizedLine", func(t *testing.T) {
@@ -1182,9 +1183,8 @@ func TestBrowser_WriteBookmarks(t *testing.T) {
 		orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(orig), 0o600))
 
-		g := &filelist.Browser{BookmarksPath: path}
+		g := &filelist.FBPlaces{BookmarksPath: path}
 		require.Error(t, g.ReadBookmarks())
-		require.Equal(t, "Could not read bookmarks", g.Err)
 		require.Error(t, g.WriteBookmarks())
 
 		got, err := fs.ReadFile(os.DirFS(dir), "b.txt")

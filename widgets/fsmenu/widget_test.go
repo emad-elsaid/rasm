@@ -32,7 +32,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	t.Run("Bulk clear removes mounted places", func(t *testing.T) {
 		menu := New()
 		f, cat := menu.Places()
-		f.PlaceAdd(cat, "/tmp", "test", icons.Bookmarks(), false)
+		f.Add(cat, "/tmp", "test", icons.Bookmarks(), false)
 
 		s := coretest.New(menu, 300, 100)
 
@@ -41,13 +41,13 @@ func TestFsmenu_Arrange(t *testing.T) {
 		s.Frame()
 		s.Frame()
 		require.Len(t, menu.Kids, 1)
-		f.PlacesFree()
+		f.Clear()
 		s.Frame()
 		require.Empty(t, menu.Kids)
 	})
 
-	g := &filelist.Browser{}
-	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
+	g := &filelist.FBPlaces{}
+	g.Add(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 
 	menu := New()
 	menu.BindPlaces(g, filelist.FBCatBookmarks)
@@ -60,17 +60,29 @@ func TestFsmenu_Arrange(t *testing.T) {
 
 	other := New()
 	other.BindPlaces(menu.Places())
-	other.Free()
 
-	g.PlaceRemove(filelist.FBCatBookmarks, 0)
+	second := coretest.New(other, 320, 300)
+
+	defer second.Close()
+
+	second.Frame()
+	require.Len(t, other.Kids, 1)
+
+	detached := New()
+	detached.BindPlaces(menu.Places())
+	detached.Free()
+
+	g.Remove(filelist.FBCatBookmarks, 0)
+	second.Frame()
+	require.Empty(t, other.Kids)
 	s.Frame()
 	require.Empty(t, menu.Kids)
 }
 
 func TestFbPlacesHot(t *testing.T) {
-	g := &filelist.Browser{}
-	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
-	g.PlaceAdd(filelist.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
+	g := &filelist.FBPlaces{}
+	g.Add(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
+	g.Add(filelist.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
 
 	n := New()
 	n.BindPlaces(g, filelist.FBCatBookmarks)
@@ -91,6 +103,6 @@ func TestFbPlacesHot(t *testing.T) {
 
 	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)
 	require.Equal(t, 1, fbPlacesHot(n))
-	g.PlaceRemove(filelist.FBCatBookmarks, 0)
+	g.Remove(filelist.FBCatBookmarks, 0)
 	require.Equal(t, -1, fbPlacesHot(n))
 }

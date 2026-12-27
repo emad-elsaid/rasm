@@ -6,6 +6,10 @@ Click a column heading to sort by name, modification date, or size.
 ## Choosing a constructor
 
 The standalone list starts empty and takes no directory argument.
+Call `list.Browser().Navigate(dir, false)` to load a directory.
+Use `SetSearch`, `SetFilters`, and `SetFilter` on that browser to narrow the results.
+Read the current directory with `Dir()` and inspect a row with `VisEntry(i)`.
+
 Use `filebrowser.New(".", filebrowser.Opt{})` to load the current directory.
 Call `browser.List()` to access its rows.
 

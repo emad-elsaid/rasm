@@ -312,7 +312,7 @@ func TestNew(t *testing.T) {
 
 		for i, menu := range dialogMenus(w) {
 			model, category := menu.Places()
-			require.Same(t, f.Browser, model)
+			require.Same(t, f.Places(), model)
 			require.Equal(t, filelist.FBCategory(i), category)
 		}
 	})
@@ -407,7 +407,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	n := New("", Opt{})
 	f := n.state
 
-	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Places().BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	f.Navigate(dir, false)
 
 	w := n
@@ -422,9 +422,9 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	require.True(t, f.ShowHidden())
 	require.True(t, w.ShowHidden())
 	w.SetSort(filelist.FBSortTime)
-	require.Equal(t, filelist.FBSortTime, f.Sort)
+	require.Equal(t, filelist.FBSortTime, f.Sort())
 	w.SetInvert(true)
-	require.True(t, f.Invert)
+	require.True(t, f.Invert())
 
 	require.Equal(t, f.VisibleCount(), w.Count())
 
@@ -434,7 +434,6 @@ func TestFilebrowser_SetMode(t *testing.T) {
 
 	t.Run("filters", func(t *testing.T) {
 		w.SetFilters([]string{"Text\t.txt", "All\t*"})
-		require.Len(t, f.Filters, 2)
 		require.Equal(t, []string{"Text", "All"}, f.FilterDD.Items)
 		w.SetFilter(0)
 		require.Zero(t, w.Filter())
@@ -446,7 +445,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		p := filepath.Join(dir, "sub", "name.txt")
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
 		w.SetFile(p)
-		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir)
+		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir())
 		require.Equal(t, "name.txt", f.Fname.Text)
 		require.Equal(t, "name.txt", w.File())
 	})
@@ -462,7 +461,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	})
 
 	t.Run("getters", func(t *testing.T) {
-		require.Equal(t, f.Dir, w.Dir())
+		require.Equal(t, f.Dir(), w.Dir())
 		require.Equal(t, filelist.FBSortTime, w.Sort())
 		require.True(t, w.Invert())
 	})
