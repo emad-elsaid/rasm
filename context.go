@@ -2014,12 +2014,16 @@ func (ctx *Context) unmountTree(n *Base, next *Context) {
 		ctx.refreshFrameWake()
 	}
 
-	if ctx != next && ctx.Playback != nil {
+	if ctx != next {
 		ctx.cancelTreePlayback(n)
 	}
 }
 
 func (ctx *Context) cancelTreePlayback(n *Base) {
+	if ctx.Playback == nil {
+		return
+	}
+
 	ctx.Playback.CancelOwner(n)
 
 	for _, child := range n.Kids {

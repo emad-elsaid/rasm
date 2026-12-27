@@ -816,9 +816,10 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		if dirty {
 			ctx.LayoutDirty = true // its band no longer exists
 			ctx.Request()
+
+			n.ctxRoot = nil
 		}
 
-		n.ctxRoot = nil
 		ctx.unmountTree(n, nil)
 	}
 
@@ -828,9 +829,19 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		n.detached = nil
 	}
 
+	n.freeContents(hooks)
+}
+
+func (n *Base) freeContents(hooks *a11y.Hooks) {
 	kids := append([]*Base(nil), n.Kids...)
 
 	n.Kids = nil
+	n.frame = nil
+
+	// A detach callback may have mounted this subtree again.
+	if owner := n.Ctx(); owner != nil && owner.firstWake.IsWithin(n) {
+		owner.refreshFrameWake()
+	}
 
 	for _, c := range kids {
 		c.Parent = nil // Clear the parent first to skip detach hooks.
@@ -843,7 +854,6 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		c.freeTree(nil, hooks)
 	}
 
-	n.frame = nil
 	if c, ok := n.Widget.(Finalizer); ok {
 		c.Destroy()
 	}

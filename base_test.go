@@ -283,6 +283,38 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	for _, name := range []string{"same context", "other context", "other header"} {
+		t.Run("Detached reattaches to "+name, func(t *testing.T) {
+			parent := &detachFixture{detach: func(*Base) {}}
+			InitBase(parent)
+
+			child := InitBase(new(wakeProbe))
+			parent.Add(child)
+
+			ctx := NewContext(newTestStack(parent))
+
+			defer ctx.Free()
+
+			target := ctx
+			if name != "same context" {
+				target = NewContext(newTestStack())
+				defer target.Free()
+			}
+
+			parent.detached = func(n *Base) { require.True(t, target.Root.Add(n)) }
+			if name == "other header" {
+				parent.detached = func(n *Base) { target.SetHeader(n) }
+			}
+
+			sibling := InitBase(new(wakeProbe))
+			target.Root.Add(sibling)
+			sibling.RequestFrame(2 * time.Hour)
+			child.RequestFrame(time.Hour)
+			child.Free()
+			require.Equal(t, sibling.frame.wakeAt, target.nextFrameWake())
+		})
+	}
+
 	t.Run("FreeRecursesIntoRefLessChildren", func(t *testing.T) {
 		freed := 0
 		newFreeFixture := func() *freeFixture {
@@ -333,6 +365,20 @@ func (c *acceptingClass) Accept(child *Base) bool {
 }
 
 func TestBase_Remove(t *testing.T) {
+	t.Run("cleanup disables playback", func(t *testing.T) {
+		parent := newTestStack(newTestStack())
+		ctx := NewContext(newTestStack(parent))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() { ctx.Playback = nil }
+		anim.Setter(parent.SetHeight).To(3).Options(v).Play(parent.AnimationPlayer()).Release()
+		ctx.Root.Remove(parent)
+		require.Nil(t, ctx.Playback)
+	})
+
 	root := newTestStack().BaseWidget()
 	a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	root.Add(a)
