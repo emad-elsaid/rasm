@@ -39,6 +39,7 @@ func (c *ImageCache) SetBudget(bytes int64) {
 // SetNotify registers a callback that may call Poll when results are ready.
 func (c *ImageCache) SetNotify(fn func()) {
 	c.mu.Lock()
+
 	c.notify = fn
 	c.mu.Unlock()
 }

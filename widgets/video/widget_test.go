@@ -337,6 +337,7 @@ func TestOpen(t *testing.T) {
 
 		v.SetListener(func(player *Player, state int) {
 			require.Same(t, v, player)
+
 			states = append(states, state)
 		})
 
