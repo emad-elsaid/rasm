@@ -159,9 +159,27 @@ func TestList_ScrollIntoView(t *testing.T) {
 	require.Equal(t, 2, l.Scroll)
 	require.Equal(t, 2, l.RowAt(y))
 	require.InDelta(t, 3, l.ScalarValue(), 0)
+
+	l.SetItems([]string{"a", "b"})
+	l.ScrollIntoView()
+	require.Zero(t, l.Scroll)
+	require.Equal(t, 0, l.RowAt(y))
+	require.InDelta(t, 1, l.ScalarValue(), 0)
 }
 
 func TestList_ScrollRowIntoView(t *testing.T) {
+	t.Run("replacement fits viewport", func(t *testing.T) {
+		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		y := l.RowY(0) + l.RowHeight()/2
+		l.ScrollRowIntoView(3)
+		require.Equal(t, 2, l.Scroll)
+
+		l.SetItems([]string{"a", "b"})
+		l.ScrollRowIntoView(1)
+		require.Zero(t, l.Scroll)
+		require.Equal(t, 0, l.RowAt(y))
+	})
+
 	_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 	l.SetValueSilent(0)
 
