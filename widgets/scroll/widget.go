@@ -15,9 +15,10 @@ import (
 type Scroll struct {
 	rasm.Base
 	Viewport
-	height int
-	probed rasm.Rect
-	lane   float32
+	height   int
+	probed   rasm.Rect
+	lane     float32
+	autoClip *rasm.Geom
 }
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
@@ -121,7 +122,20 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 	}
 
 	kid := n.Kids[0]
+	previous := kid.LayoutRect
 	r := n.LayoutRect
+
+	if n.Geom == nil {
+		n.Geom = &rasm.Geom{}
+	}
+
+	// Follow the viewport until the caller supplies a clip.
+	if !n.Geom.HasClip || n.Geom == n.autoClip && n.Geom.Clip == n.probed.Snap() {
+		n.autoClip = n.Geom
+		n.Geom.HasClip, n.Geom.Clip = true, rasm.NodeRect(n)
+	} else {
+		n.autoClip = nil
+	}
 
 	// A second full-width probe at the same bounds would make wrapping
 	// children alternate between two widths on every reflow pass.
@@ -144,6 +158,10 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 
 	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
+
+	if ctx := n.Ctx(); ctx != nil && lane > 0 && previous != kid.LayoutRect {
+		ctx.DirtyRect(image.Rect(kid.X+kid.W, n.Y, n.X+n.W, n.Y+n.H))
+	}
 }
 
 // Hit routes pointer input to the scrollbar or the visible content.

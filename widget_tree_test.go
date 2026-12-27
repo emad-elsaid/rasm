@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
@@ -181,6 +182,33 @@ func TestBase_Redraw(t *testing.T) {
 			require.True(t, slices.Equal(pixels, r.Pixels()))
 		})
 	}
+
+	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
+		title := text.New("Search", text.Opt{})
+		sidebar := column.New(column.Opt{}, title)
+		ctx := rasm.NewContext(column.New(column.Opt{Items: []flex.Item{{Basis: new(float32)}}}, sidebar))
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(200, 80)
+		_, err := ctx.Render(r, 200, 80, true)
+		require.NoError(t, err)
+		require.Zero(t, sidebar.H)
+		require.Positive(t, title.H)
+
+		title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+
+		sidebar.Redraw()
+
+		_, err = ctx.Render(r, 200, 80, false)
+		require.NoError(t, err)
+
+		partial := slices.Clone(r.Pixels())
+
+		_, err = ctx.Render(r, 200, 80, true)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(partial, r.Pixels()))
+	})
 
 	t.Run("mounted rows at unchanged bounds", func(t *testing.T) {
 		var built int

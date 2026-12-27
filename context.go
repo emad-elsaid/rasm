@@ -1371,14 +1371,16 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
+	window := Pixels(0, 0, w, h)
+
 	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
 		if r != nil {
-			ctx.damageMoved(r, true, false)
+			ctx.damageMoved(r, true, false, window)
 		}
 	}
 
 	for _, p := range ctx.Popups.items {
-		ctx.damageMoved(p, true, false)
+		ctx.damageMoved(p, true, false, window)
 	}
 }
 
@@ -3301,7 +3303,7 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
-func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
+func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectangle) int {
 	shown = shown && n.Visible()
 	if ctx.overlay.Node == n && !shown {
 		ctx.dropLift(n)
@@ -3319,17 +3321,24 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 
 	if now != n.shown {
 		m := damageMargin(n, inPopup)
-		ctx.damageGrown(n.shown, m)
-		ctx.damageGrown(now, m)
+		for _, r := range [...]image.Rectangle{n.shown, now} {
+			if !r.Empty() {
+				ctx.DirtyRect(r.Inset(-m).Intersect(clip))
+			}
+		}
 
 		n.shown = now
 	}
 
 	reach := damageMargin(n, popup)
 
+	if g := n.Geom; g != nil && g.HasClip {
+		clip = clip.Intersect(g.Clip)
+	}
+
 	_, drawsTree := n.Widget.(TreeDrawer)
 	for _, k := range n.Kids {
-		r := ctx.damageMoved(k, shown, inPopup)
+		r := ctx.damageMoved(k, shown, inPopup, clip)
 		if shown && k.Visible() && !drawsTree {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
@@ -4194,9 +4203,27 @@ func nodeInPopup(n *Base) bool {
 // invalidateReach includes the widget's full drawing reach in the redraw.
 func invalidateReach(w Widget) {
 	n := BaseOf(w)
-	if ctx := n.Ctx(); ctx != nil {
-		ctx.damageGrown(NodeRect(n), max(damageMargin(n, nodeInPopup(n)), n.Reach))
+	ctx := n.Ctx()
+
+	if ctx == nil {
+		return
 	}
+
+	margin := max(damageMargin(n, nodeInPopup(n)), n.Reach)
+	r := NodeRect(n).Inset(-margin)
+
+	for ; n.Parent != nil; n = n.Parent {
+		// Layers draw independently of their anchors' clips.
+		if n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0 {
+			break
+		}
+
+		if g := n.Parent.Geom; g != nil && g.HasClip {
+			r = r.Intersect(g.Clip)
+		}
+	}
+
+	ctx.DirtyRect(r)
 }
 
 // Hit returns the topmost interactive widget at (x, y), or nil if none matches.

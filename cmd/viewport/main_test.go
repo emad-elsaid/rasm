@@ -135,6 +135,17 @@ func TestNewDemo(t *testing.T) {
 			draw(64, false)
 			require.Len(t, sizes, 2)
 
+			requests := 0
+
+			ctx.SetHost(rasm.HostFuncs{RequestFunc: func() { requests++ }})
+
+			v.view, v.spinning = view, true
+			v.frame()
+			require.Equal(t, 1, requests)
+			require.False(t, ctx.LayoutDirty)
+			draw(64, false)
+			require.Len(t, sizes, 3)
+
 			for _, redraw := range []func(){view.Redraw, parent.Redraw, ctx.Redraw} {
 				before := len(sizes)
 
@@ -151,7 +162,7 @@ func TestNewDemo(t *testing.T) {
 
 			h := view.H
 
-			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {48, h}}, sizes)
+			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {48, h}}, sizes)
 			view.Destroy()
 			view.Destroy()
 			require.Equal(t, 1, closed)

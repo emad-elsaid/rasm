@@ -3,17 +3,71 @@
 package scroll
 
 import (
+	"image"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestScroll_Arrange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		height int
+		lines  int
+	}{
+		{"refresh the thumb when content grows", 100, 17},
+		{"clip a tall child's repaint", 60, 9},
+		{"clear the track when content fits a requested height", 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := text.New(strings.Repeat("Line\n", 8)+"End", text.Opt{})
+			view := New(title, Opt{Height: tc.height})
+
+			if tc.height == 0 {
+				view.SetGeometry(rasm.Geom{Reqh: 60})
+			}
+
+			next := text.New("Unrelated", text.Opt{})
+			ctx := rasm.NewContext(column.New(column.Opt{Spacing: new(30)}, view, next))
+
+			defer ctx.Free()
+
+			r := gpu.NewRaster(200, 200)
+			_, err := ctx.Render(r, 200, 200, true)
+			require.NoError(t, err)
+
+			var damage image.Rectangle
+
+			ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+			title.Text = strings.Repeat("Line\n", tc.lines-1) + "End"
+			title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+
+			title.Redraw()
+
+			_, err = ctx.Render(r, 200, 200, false)
+			require.NoError(t, err)
+			require.False(t, damage.Empty())
+
+			partial := slices.Clone(r.Pixels())
+
+			ctx.Trace = nil
+			_, err = ctx.Render(r, 200, 200, true)
+			require.NoError(t, err)
+			require.True(t, slices.Equal(partial, r.Pixels()))
+			require.True(t, damage.In(rasm.NodeRect(view)), "damage: %v", damage)
+			require.False(t, damage.Overlaps(rasm.NodeRect(next)), "damage: %v", damage)
+		})
+	}
+
 	t.Run("narrower lines need less height", func(t *testing.T) {
 		content := flex.New(flex.Opt{Wrap: flex.Wrap, Gap: new(0)})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {

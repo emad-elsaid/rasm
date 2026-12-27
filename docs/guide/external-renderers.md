@@ -47,12 +47,14 @@ view = viewport.New(viewport.Opt{
     Close:  scene.Close,
     OnFrame: func() {
         scene.Advance()
-        view.Redraw()
+        view.InvalidateContent()
+        view.Invalidate()
         view.RequestFrame(time.Second / 60)
     },
     OnWheel: func(e *input.Event) int {
         scene.Zoom(e.WheelY)
-        view.Redraw()
+        view.InvalidateContent()
+        view.Invalidate()
         return 1
     },
 })
@@ -60,8 +62,10 @@ view = viewport.New(viewport.Opt{
 
 Your app provides `scene`. `OnFrame` runs after first layout, resize,
 and explicit frame requests. Stop requesting frames when idle.
-Calling `Redraw()` on the viewport, an ancestor, or the context refreshes the
-scene. Ordinary UI repaints reuse its previous texture.
+`InvalidateContent()` marks the scene for rendering. `Invalidate()` requests
+paint without layout and reuses the texture if the scene hasn't changed.
+Calling `Redraw()` on the viewport, an ancestor, or the context refreshes
+both the layout and the scene.
 
 `OnPress`, `OnMove`, and `OnRelease` receive widget-local `Lx` and `Ly`. A press
 focuses a viewport with `OnKey`. Return zero for unhandled input.
@@ -161,5 +165,5 @@ view := viewport.New(viewport.Opt{
 
 For `gpu.PixmapARGB`, supply premultiplied `0xAARRGGBB` pixels in `PX` and
 set `W`, `H` and `Format`. Publish a new immutable frame on the UI goroutine
-and call `view.Redraw()`. The same fallback can accompany a native renderer
+and call `view.Invalidate()`. The same fallback can accompany a native renderer
 when the host has no device or the renderer doesn't support the active backend.
