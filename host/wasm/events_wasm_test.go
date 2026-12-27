@@ -56,7 +56,7 @@ func TestWindow_OwnsInput(t *testing.T) {
 	key.Set("code", "KeyA")
 	w.canvas.Call("dispatchEvent", key)
 	w.dispatchEvents()
-	require.Equal(t, "a", w.ctx.KeyHeld)
+	require.Equal(t, "a", w.ctx.HeldKey())
 
 	root.Set("activeElement", js.Null())
 	require.False(t, w.ownsInput())
@@ -88,7 +88,7 @@ func TestWindow_OnWheel(t *testing.T) {
 	require.False(t, first.dragging())
 	require.True(t, second.ownsInput())
 	first.dispatchEvents()
-	require.Empty(t, first.ctx.KeyHeld)
+	require.Empty(t, first.ctx.HeldKey())
 	require.Zero(t, first.ctx.Touch(1, input.TouchUp, 0, 0, time.Second, 0))
 
 	paste := js.Global().Get("Event").New("paste", map[string]any{"cancelable": true})
@@ -100,9 +100,9 @@ func TestWindow_OnWheel(t *testing.T) {
 	second.canvas.Call("dispatchEvent", key)
 	require.Equal(t, evWheel, second.queue.evs[0].kind)
 	second.dispatchEvents()
-	require.Equal(t, "a", second.ctx.KeyHeld)
+	require.Equal(t, "a", second.ctx.HeldKey())
 	second.Close()
-	require.Empty(t, second.ctx.KeyHeld)
+	require.Empty(t, second.ctx.HeldKey())
 	second.canvas.Call("dispatchEvent", key)
 	require.Nil(t, second.queue)
 }

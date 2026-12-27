@@ -46,7 +46,6 @@ type ActionZone struct {
 	Edge   int // region edge for resize zones
 	Region *rasm.Base
 	Rect   image.Rectangle
-	Alpha  float32
 }
 
 type regionMoveData struct {
@@ -241,7 +240,7 @@ func (area *Area) DrawTree(rd *rasm.Renderer) {
 	var lifted *rasm.Base
 
 	if rd.Ctx != nil {
-		lifted = rd.Ctx.Overlay.Node
+		lifted = rd.Ctx.Overlay().Node
 	}
 
 	var deferred *rasm.Base

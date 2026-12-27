@@ -15,6 +15,7 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/parity"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,7 +35,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 	})
 
 	t.Run("Driver", func(t *testing.T) {
-		b, err := newBackend(Config{Runtime: gpu.NewRuntime(), Width: parityW, Height: parityH}, true)
+		b, err := newBackend(Config{Runtime: gpu.NewRuntime(), Width: parity.Width, Height: parity.Height}, true)
 		require.NoError(t, err, "OpenGL validation requires EGL and GLES")
 
 		defer b.Close()
@@ -69,7 +70,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		require.Equal(t, uint32(0x0500), b.gl.getError(), "expected invalid enum probe")
 		checkDebugLog(t, b.gl, messages, true)
 
-		parityScene(b.Sink())
+		require.NoError(t, parity.Scene(b.Sink()))
 		validate(b.prog)
 
 		var ok int32
@@ -83,7 +84,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		}
 
 		require.Equal(t, uint32(glNoError), b.gl.getError())
-		require.NoError(t, b.ReadFrame(make([]uint32, parityW*parityH)))
+		require.NoError(t, b.ReadFrame(make([]uint32, parity.Width*parity.Height)))
 		checkDebugLog(t, b.gl, messages, false)
 	})
 }

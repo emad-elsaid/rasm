@@ -9,10 +9,11 @@ type textUndoState struct {
 	text   string
 }
 
-// History stores text and cursor history for a single editing session.
+// History keeps up to 16 MiB of snapshot text per session, always retaining the last edit and its predecessor.
 type History struct {
 	states []textUndoState
 	pos    int // states up to the current one; 0: nothing pushed yet
+	bytes  int64
 }
 
 // NewHistory returns an empty edit history.
@@ -22,10 +23,24 @@ func NewHistory() *History {
 
 // Push discards redo history and records the new text and cursor.
 func (u *History) Push(text string, cursor int) {
-	clear(u.states[u.pos:]) // the discarded redo tail keeps no strings
+	for _, s := range u.states[u.pos:] {
+		u.bytes -= int64(len(s.text))
+	}
+
+	clear(u.states[u.pos:])
 
 	u.states = append(u.states[:u.pos], textUndoState{cursor: cursor, text: text})
-	u.pos++
+
+	u.bytes += int64(len(text))
+
+	for u.bytes > 16<<20 && len(u.states) > 2 {
+		u.bytes -= int64(len(u.states[0].text))
+
+		u.states[0] = textUndoState{}
+		u.states = u.states[1:]
+	}
+
+	u.pos = len(u.states)
 }
 
 // Undo steps back (-1) or forward (1) and returns false at the end of the history.

@@ -74,7 +74,7 @@ func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 			continue
 		}
 
-		if c == w.source || w.source == nil && rd.Ctx != nil && rd.Ctx.Overlay.Node.IsWithin(c) {
+		if c == w.source || w.source == nil && rd.Ctx != nil && rd.Ctx.Overlay().Node.IsWithin(c) {
 			front = c
 
 			continue

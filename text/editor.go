@@ -134,6 +134,19 @@ func (te *Editor) IndexAt(rd Metrics, px float32) int {
 
 	prev := float32(0)
 
+	if mask != "" {
+		for i := 0; i < len(content); i += len(mask) {
+			w := rd.TextWidth(content[:i+len(mask)], false)
+			if px < (prev+w)*0.5 {
+				return MaskOffset(te.Text, i/len(mask))
+			}
+
+			prev = w
+		}
+
+		return len(te.Text)
+	}
+
 	i := 0
 	for i < te.Len {
 		nx := Step(te.Text, i, true, false)

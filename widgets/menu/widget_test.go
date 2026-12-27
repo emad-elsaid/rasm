@@ -659,7 +659,17 @@ func (*contextProvider) ContextItems() []rasm.MenuItem {
 	return items
 }
 
-func TestBind(t *testing.T) {
+func menuSession(t *testing.T, root rasm.Widget) *coretest.Session {
+	t.Helper()
+
+	s := coretest.New(root, 480, 360)
+	t.Cleanup(s.Close)
+	Bind(s.Ctx)
+
+	return s
+}
+
+func TestOpenContextMenu(t *testing.T) {
 	t.Run("IME redirect cancels the context menu", func(t *testing.T) {
 		field := textfield.New("", "draft", textfield.Opt{Live: true})
 		other := textfield.New("", "", textfield.Opt{})
@@ -717,11 +727,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("value menu commits the slider before copying", func(t *testing.T) {
 		field := slider.New("Value", 0.5, slider.Opt{})
-		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}, field))
 		field.Activate()
 		s.Key("0.75", "", 0)
 		s.Ctx.ContextMenu(30, 10, 0)
@@ -734,11 +740,7 @@ func TestBind(t *testing.T) {
 	for _, when := range []string{"before", "after"} {
 		t.Run("composition starts "+when+" menu opens", func(t *testing.T) {
 			field := textarea.New("draft", textarea.Opt{})
-			s := coretest.New(field, 480, 360)
-
-			defer s.Close()
-
-			Bind(s.Ctx)
+			s := menuSession(t, field)
 			s.Ctx.FocusNode(field)
 
 			if when == "before" {
@@ -763,11 +765,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("opening a value menu stops shortcut recording", func(t *testing.T) {
 		field := hotkey.New("Shortcut", "F2", hotkey.Opt{})
-		s := coretest.New(field, 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, field)
 		s.Click(10, 10, 0)
 		require.True(t, hotkey.Capturing(field))
 		s.Ctx.ContextMenu(10, 10, 0)
@@ -777,10 +775,7 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("nested editor shortcuts close only the context menu", func(t *testing.T) {
-		s := coretest.New(column.New(column.Opt{}), 480, 360)
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}))
 
 		field := textfield.New("", "abc", textfield.Opt{Live: true})
 		panel := column.New(column.Opt{}, field)
@@ -811,11 +806,10 @@ func TestBind(t *testing.T) {
 		t.Run("paste/"+tc.name, func(t *testing.T) {
 			field := textfield.New("", "draft", textfield.Opt{Live: true})
 			other := textfield.New("", "other", textfield.Opt{Live: true})
-			s := coretest.New(column.New(column.Opt{}, field, other), 480, 360)
+			s := menuSession(t, column.New(column.Opt{}, field, other))
 
-			defer s.Close()
+			defer s.Ctx.SetHost(s.Ctx.Host)
 
-			Bind(s.Ctx)
 			s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
 				switch tc.name {
 				case "focus moved":
@@ -841,14 +835,12 @@ func TestBind(t *testing.T) {
 		var got rasm.ClipboardImage
 
 		area := textarea.New("draft", textarea.Opt{OnPasteImage: func(img rasm.ClipboardImage) { got = img }})
-		s := coretest.New(area, 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, area)
 		s.SetClipboard("old")
 
 		want := rasm.ClipboardImage{MIME: "image/png", Data: []byte{0, 255}}
+
+		defer s.Ctx.SetHost(s.Ctx.Host)
 
 		s.Ctx.SetHost(rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) { return want, true }})
 		s.Ctx.FocusNode(area)
@@ -861,13 +853,11 @@ func TestBind(t *testing.T) {
 
 	t.Run("paste takes one clipboard snapshot including leading line breaks", func(t *testing.T) {
 		area := textarea.New("replace", textarea.Opt{Rows: 3})
-		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}, area))
 
 		reads := 0
+
+		defer s.Ctx.SetHost(s.Ctx.Host)
 
 		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
 			reads++
@@ -890,11 +880,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("shortcuts and menu navigation share the search edit", func(t *testing.T) {
 		field := search.New("café", search.Opt{})
-		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}, field))
 		s.Frame()
 		s.Ctx.ContextMenu(80, 10, 0)
 		s.Frame()
@@ -918,11 +904,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("right click preserves the selection and edit history", func(t *testing.T) {
 		field := textfield.New("", "one two", textfield.Opt{Live: true})
-		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}, field))
 		s.Frame()
 
 		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
@@ -955,15 +937,12 @@ func TestBind(t *testing.T) {
 
 	t.Run("multiline menu dismisses without clearing focus", func(t *testing.T) {
 		area := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
-		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
-
-		defer s.Close()
-
-		Bind(s.Ctx)
+		s := menuSession(t, column.New(column.Opt{}, area))
 		s.Frame()
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Frame()
 		clickAction(t, s, "Select All")
+
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Key("", "Escape", 0)
 		require.Zero(t, s.Ctx.Popups.Len())
@@ -1016,7 +995,9 @@ func TestBind(t *testing.T) {
 		require.Equal(t, 1, ctx.Popups.Len())
 		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent)
 	})
+}
 
+func TestBind(t *testing.T) {
 	t.Run("BindPreservesCustomContextClick", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()

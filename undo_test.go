@@ -20,6 +20,31 @@ func inputEnd(ctx *Context) {
 }
 
 func TestHistory_Undo(t *testing.T) {
+	t.Run("Remove group during undo", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		group := newTestStack().BaseWidget()
+		root.Add(group)
+
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		a, b := newPropFixture(), newPropFixture()
+		group.Add(a)
+		group.Add(b)
+		inputBegin(ctx)
+		a.SetValue(1)
+		b.SetValue(2)
+		inputEnd(ctx)
+
+		b.OnChange = func() { root.Remove(group) }
+
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 1, a.Value, 0)
+		require.False(t, ctx.History.Undo())
+		require.False(t, ctx.History.Redo())
+	})
+
 	t.Run("Removal during redo", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)

@@ -42,7 +42,7 @@ func BenchmarkWidget(b *testing.B) {
 
 		for i := range index {
 			path := "Scene > Objects > Add > Cube " + strconv.Itoa(i)
-			index[i] = indexLeaf(&rasm.MenuItem{Text: path})
+			index[i] = indexLeaf(&menuLeaf{MenuItem: rasm.MenuItem{Text: path}})
 			h.Add(path)
 		}
 
