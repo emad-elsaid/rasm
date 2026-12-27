@@ -445,14 +445,15 @@ func TestContainer_Add(t *testing.T) {
 
 		for _, owner := range []interface {
 			rasm.Widget
-			Add(rasm.Widget) bool
-			Move(rasm.Widget, int) bool
-			Remove(rasm.Widget)
+			Add(child rasm.Widget) bool
+			Move(child rasm.Widget, index int) bool
+			Remove(child rasm.Widget)
 		}{f, &tabs.Tabs{}, &sidebar.Sidebar{}, &timeline.Timeline{}, &canvas.Canvas{}} {
 			n := rasm.InitWidget(owner)
 			t.Run(n.Type(), func(t *testing.T) {
 				rasm.Arrange(owner, 0, 0, 200, 80, rasm.NewRenderer())
 				require.Equal(t, 1, n.ChildCount())
+
 				caption := n.Child(0)
 				a, b := &column.Column{}, &column.Column{}
 				require.True(t, owner.Add(a))
