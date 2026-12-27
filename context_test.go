@@ -504,6 +504,39 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	for _, name := range []string{"root", "header"} {
+		t.Run("reuse virtual "+name, func(t *testing.T) {
+			child := InitBase(new(timerWidget))
+			tree := newTestStack(child)
+
+			var src *Context
+
+			if name == "header" {
+				src = NewContext(nil)
+				src.SetHeader(tree)
+			} else {
+				src = NewContext(tree)
+			}
+
+			clock := &virtualTimerHost{now: time.Unix(0, 0)}
+			src.SetHost(clock)
+			child.RequestFrame(time.Hour)
+
+			clock.now = clock.now.Add(time.Minute)
+
+			src.Free()
+
+			dst := NewContext(nil)
+			defer dst.Free()
+
+			host := &virtualTimerHost{now: time.Unix(7200, 0)}
+			dst.SetHost(host)
+			dst.SetHeader(tree)
+			require.Len(t, host.timers, 1)
+			require.Equal(t, 59*time.Minute, host.timers[0].delay)
+		})
+	}
+
 	t.Run("ContextFreeForgetsImageWaiters", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		cache := NewImageCache()

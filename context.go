@@ -379,12 +379,12 @@ func (ctx *Context) Free() {
 		ctx.Playback.Reset()
 	}
 
-	if ctx.Root != nil && ctx.Root.ctxRoot == ctx {
-		ctx.Root.ctxRoot = nil
-	}
+	for _, n := range []*Base{ctx.Root, ctx.Header()} {
+		if n != nil && n.ctxRoot == ctx {
+			ctx.pauseVirtualFrames(n)
 
-	if header := ctx.Header(); header != nil && header.ctxRoot == ctx {
-		header.ctxRoot = nil
+			n.ctxRoot = nil
+		}
 	}
 
 	ctx.Root = nil
@@ -2020,9 +2020,7 @@ func (ctx *Context) animStep() {
 }
 
 func (ctx *Context) unmountTree(n *Base, next *Context) {
-	if ctx.virtualTime() && ctx.hasFrameListeners {
-		pauseFrameWakes(n, ctx.Now())
-	}
+	ctx.pauseVirtualFrames(n)
 
 	// Detached can redirect even a planned move within this context.
 	if ctx.firstWake.IsWithin(n) {
@@ -2031,6 +2029,12 @@ func (ctx *Context) unmountTree(n *Base, next *Context) {
 
 	if ctx != next {
 		ctx.cancelTreePlayback(n)
+	}
+}
+
+func (ctx *Context) pauseVirtualFrames(n *Base) {
+	if ctx.virtualTime() && ctx.hasFrameListeners {
+		pauseFrameWakes(n, ctx.Now())
 	}
 }
 
