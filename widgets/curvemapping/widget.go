@@ -133,8 +133,10 @@ func (w *CurveMapping) InvalidateContent() {
 	w.graph.SetChannelCount(count)
 
 	if w.graph.Channel() >= count {
-		w.setChannel(count - 1)
+		w.graph.SetChannel(count - 1)
 	}
+
+	w.selector.SetValueInitial(float64(w.graph.Channel()))
 }
 
 func (w *CurveMapping) setChannel(i int) {

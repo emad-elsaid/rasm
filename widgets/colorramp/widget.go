@@ -104,7 +104,7 @@ func (w *ColorRamp) Init() {
 	}
 
 	w.band.SetInterpolation(int(w.interpolation.Value))
-	colorRampSync(w)
+	w.InvalidateContent()
 }
 
 // ChildCount includes the toolbar, gradient and active-stop controls.
@@ -146,6 +146,17 @@ func (*ColorRamp) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "colorramp"}
 }
 
+// InvalidateContent mirrors the band's active stop into the controls without notifying.
+func (w *ColorRamp) InvalidateContent() {
+	if w == nil || w.Widget() == nil {
+		return
+	}
+
+	pos, c, _ := ramp.Get(&w.band, w.band.Active())
+	w.position.SetValueInitial(float64(pos))
+	w.swatch.SetColor(c)
+}
+
 // setRampStops writes stops through Rasm's ramp API.
 func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	pos := make([]float32, len(stops))
@@ -159,17 +170,6 @@ func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	ramp.Set(band, pos, cols, len(stops))
 }
 
-// colorRampSync writes the active stop into the controls without notifying.
-func colorRampSync(n *ColorRamp) {
-	if n == nil || n.Widget() == nil {
-		return
-	}
-
-	pos, c, _ := ramp.Get(&n.band, n.band.Active())
-	n.position.SetValueInitial(float64(pos))
-	n.swatch.SetColor(c)
-}
-
 // uiDispatches reports whether the node carries callbacks to run.
 func uiDispatches(n *ramp.Ramp) bool {
 	ctx := n.Ctx()
@@ -178,7 +178,7 @@ func uiDispatches(n *ramp.Ramp) bool {
 }
 
 func (w *ColorRamp) notify() {
-	colorRampSync(w)
+	w.InvalidateContent()
 
 	if w != nil && w.OnChange != nil {
 		w.OnChange(SortedStops(w))
@@ -274,7 +274,7 @@ func SetColorRampInterpolation(n *ColorRamp, name string) {
 func SetColorRampActive(n *ColorRamp, i int) {
 	if n != nil {
 		n.band.SetActive(i)
-		colorRampSync(n)
+		n.InvalidateContent()
 	}
 }
 
