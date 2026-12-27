@@ -34,16 +34,39 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 
 type removingPopup struct {
 	rasm.Base
-	tabs *Sidetabs
+	remove func()
 }
 
 func (p *removingPopup) Destroy() {
-	p.tabs.Remove(p.tabs.Pages()[1])
-	p.tabs.Pages()
-	p.tabs.SetItems([]string{"Alpha"})
+	p.remove()
 }
 
 func TestSidetabs_SyncButtons(t *testing.T) {
+	t.Run("cleanup reuses an obsolete button as a page", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		b := n.buttons[1]
+		popup := &removingPopup{remove: func() {
+			n.Remove(b)
+			require.True(t, n.Add(b))
+		}}
+		s.Ctx.Popups.Open(rasm.InitBase(popup), n.buttons[2], nil)
+		n.Remove(n.Pages()[2])
+		n.Remove(n.Pages()[1])
+		s.Frame()
+		require.Len(t, n.Pages(), 2)
+		require.Same(t, b, n.Pages()[1])
+		require.NotSame(t, b, n.buttons[1])
+
+		s.Click(8, sideTabY(n, 1)+sideTabH(n)/2, 0)
+		require.Same(t, b, n.CurrentPage())
+	})
+
 	n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
 	s := coretest.New(n, 320, 160)
 
@@ -52,7 +75,11 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 	s.Frame()
 
 	a := n.buttons[0]
-	popup := &removingPopup{tabs: n}
+	popup := &removingPopup{remove: func() {
+		n.Remove(n.Pages()[1])
+		n.Pages()
+		n.SetItems([]string{"Alpha"})
+	}}
 	s.Ctx.Popups.Open(rasm.InitBase(popup), n.buttons[2], nil)
 	n.Remove(n.Pages()[2])
 	s.Frame()
