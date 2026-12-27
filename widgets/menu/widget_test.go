@@ -1560,6 +1560,34 @@ func TestMenuFilter(t *testing.T) {
 		})
 	}
 
+	t.Run("shorter path wins equal leaves", func(t *testing.T) {
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
+		a11y.Install(ctx)
+
+		var history RecentSearches
+
+		history.Add("Long Parent ▸ Cube")
+		OpenMenu(ctx, root, []rasm.MenuItem{
+			{Text: "Long Parent", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}},
+			{Text: "A", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}},
+		}, Opt{History: &history}, 20, 20)
+		ctx.Layout()
+		ctx.Key("c", "", 0)
+		ctx.Layout()
+
+		m := rasm.As[*Menu](ctx.Popups.At(0))
+		require.Equal(t, "Long Parent ▸ Cube", m.RowText(0))
+
+		nodes, _ := a11y.Tree(ctx, "")
+		first := coretest.A11yByName(t, nodes, "Long Parent ▸ Cube")
+
+		ctx.Key("ube", "", 0)
+		ctx.Layout()
+		require.Equal(t, "A ▸ Cube", m.RowText(0))
+		require.Equal(t, "Long Parent ▸ Cube", m.RowText(1))
+		require.True(t, a11y.Action(ctx, &a11y.Request{ID: first.ID, Action: a11y.Focus}))
+		require.Equal(t, 1, m.HoveredIndex())
+	})
 	t.Run("leaf before parent", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		OpenMenu(ctx, root, []rasm.MenuItem{

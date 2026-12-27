@@ -3343,7 +3343,7 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 		Arrange(layer, 0, 0, float32(w), float32(h), rd)
 	}
 
-	for _, p := range ctx.Popups.items {
+	for p := range ctx.Popups.active {
 		PopupPlace(p, w, h)
 	}
 
@@ -3526,7 +3526,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		DrawTree(layer, rd)
 	}
 
-	for _, p := range ctx.Popups.items {
+	for p := range ctx.Popups.active {
 		DrawTree(p, rd)
 	}
 

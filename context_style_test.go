@@ -69,6 +69,57 @@ func TestContext_InheritResources(t *testing.T) {
 	require.False(t, child.TextShadow())
 }
 
+type popupProbe struct {
+	rasm.Base
+	arrange, draw func()
+}
+
+func (*popupProbe) FullWindow() {}
+
+func (p *popupProbe) Arrange(*rasm.Renderer) {
+	if p.arrange != nil {
+		p.arrange()
+	}
+}
+
+func (p *popupProbe) Draw(*rasm.Renderer) {
+	if p.draw != nil {
+		p.draw()
+	}
+}
+
+func TestPopupStack_CloseAfter(t *testing.T) {
+	for _, phase := range []string{"Arrange", "Draw"} {
+		t.Run("close nested popup during "+phase, func(t *testing.T) {
+			ctx := rasm.NewContext(column.New(column.Opt{}))
+			t.Cleanup(ctx.Free)
+
+			outer, inner := &popupProbe{}, &popupProbe{}
+			rasm.InitBase(outer)
+			rasm.InitBase(inner)
+			ctx.Popups.Open(outer, ctx.Root, nil)
+			ctx.Popups.Open(inner, outer, outer)
+			require.Equal(t, 2, ctx.Popups.Len())
+
+			closeInner := func() { ctx.Popups.CloseAfter(outer) }
+			stale := func() { t.Fatal("visited closed popup") }
+
+			if phase == "Arrange" {
+				outer.arrange = closeInner
+				inner.arrange = stale
+			} else {
+				outer.draw = closeInner
+				inner.draw = stale
+			}
+
+			_, err := ctx.Render(gpu.NewRaster(32, 24), 32, 24, true)
+			require.NoError(t, err)
+			require.Equal(t, 1, ctx.Popups.Len())
+			require.Same(t, &outer.Base, ctx.Popups.At(0))
+		})
+	}
+}
+
 func TestContext_Render(t *testing.T) {
 	t.Run("theme selected during a frame wakes the next frame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)

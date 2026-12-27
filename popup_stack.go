@@ -86,9 +86,12 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	}
 
 	for len(s.items) > keep {
-		p := s.items[len(s.items)-1]
+		last := len(s.items) - 1
+		p := s.items[last]
 
-		s.items = s.items[:len(s.items)-1]
+		s.items[last] = nil
+		s.items = s.items[:last]
+
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -155,6 +158,15 @@ func (s *PopupStack) Owner(i int) *Base {
 	}
 
 	return nil
+}
+
+// Callbacks can close or replace later popups; visit live slots up to the initial depth.
+func (s *PopupStack) active(yield func(*Base) bool) {
+	for i := range s.Len() {
+		if p := s.At(i); p == nil || !yield(p) {
+			return
+		}
+	}
 }
 
 func (s *PopupStack) forget(subtree *Base) {
