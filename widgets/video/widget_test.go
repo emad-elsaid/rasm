@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
+	imagewidget "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/stretchr/testify/require"
 )
@@ -544,14 +545,18 @@ func TestPlayer_Seek(t *testing.T) {
 
 		calls := 0
 
-		v.image.Prepare = func() {
+		v.image.Prepare = func() bool {
 			calls++
 
-			v.prepare()
+			return v.prepare()
 		}
 
 		first := v.image.Frame
 		v.Seek(3990 * time.Millisecond)
+
+		requests := 0
+
+		ctx.Host = rasm.HostFuncs{RequestFunc: func() { requests++ }}
 
 		for i := range 16 {
 			require.True(t, ctx.NeedsRender())
@@ -559,6 +564,10 @@ func TestPlayer_Seek(t *testing.T) {
 			_, err = ctx.Render(r, 384, 96, i == 0)
 			require.NoError(t, err)
 			require.Equal(t, i+1, calls)
+
+			if i == 0 {
+				require.Equal(t, 2, requests, "one redraw per visible copy")
+			}
 
 			if v.image.Frame != first {
 				break
@@ -575,10 +584,13 @@ func TestPlayer_Seek(t *testing.T) {
 		}
 	})
 
-	t.Run("supersede a pending seek while paused", func(t *testing.T) {
+	t.Run("supersede a paused seek through a borrowed timed image", func(t *testing.T) {
 		view := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
 		v := view.Video()
-		ctx := rasm.NewContext(view)
+		borrower := imagewidget.New("", imagewidget.Opt{})
+		borrower.SetTimedImage(view.TimedImage(), rasm.FitContain)
+
+		ctx := rasm.NewContext(borrower)
 		t.Cleanup(ctx.Free)
 		ctx.SetAnimations(false)
 

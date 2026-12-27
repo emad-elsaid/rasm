@@ -41,7 +41,7 @@ type Renderer struct {
 	stack      []image.Rectangle
 	clipPeak   int
 	frameStack []*Renderer
-	prepared   []*TimedImage
+	prepared   map[*TimedImage]bool
 	lastFrame  *gpu.Raster
 	shaders    *shaderState
 }
@@ -138,11 +138,20 @@ func (rd *Renderer) EndFrame() {
 	rd.closeShaders()
 
 	rd.R = nil
-	rd.prepared = nil
 	rd.stack = rd.stack[:0]
 
 	if rd.clipPeak != 0 && rd.clipPeak < cap(rd.stack)/4 {
 		rd.stack = nil
+	}
+
+	prepared := rd.prepared
+
+	rd.prepared = nil
+
+	for v, redraw := range prepared {
+		if redraw {
+			v.Invalidate()
+		}
 	}
 }
 
@@ -1112,12 +1121,18 @@ func (rd *Renderer) prepareTimed(ctx *Context, v *TimedImage, bounds image.Recta
 
 	imageNoteTimed(ctx, v, bounds)
 
-	if v.Prepare == nil || slices.Contains(rd.prepared, v) {
+	if _, ok := rd.prepared[v]; ok || v.Prepare == nil {
 		return
 	}
 
-	rd.prepared = append(rd.prepared, v)
-	v.Prepare()
+	if rd.prepared == nil {
+		rd.prepared = make(map[*TimedImage]bool)
+	}
+
+	rd.prepared[v] = false
+	if v.Prepare() {
+		rd.prepared[v] = true
+	}
 }
 
 func (rd *Renderer) closeShaders() {
