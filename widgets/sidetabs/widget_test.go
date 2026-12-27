@@ -122,6 +122,29 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 }
 
 func TestSidetabs_Reorder(t *testing.T) {
+	t.Run("move across multiple selectors and back", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		page := n.Pages()[0]
+		a, b, c := n.buttons[0], n.buttons[1], n.buttons[2]
+		require.True(t, n.Move(page, 2))
+		s.Frame()
+		require.Same(t, b, n.A11yChild(3))
+		require.Same(t, c, n.A11yChild(4))
+		require.Same(t, a, n.A11yChild(5))
+
+		require.True(t, n.Move(page, 0))
+		s.Frame()
+		require.Same(t, a, n.A11yChild(3))
+		require.Same(t, b, n.A11yChild(4))
+		require.Same(t, c, n.A11yChild(5))
+	})
+
 	t.Run("prepend while pressing B", func(t *testing.T) {
 		var changes []int
 
