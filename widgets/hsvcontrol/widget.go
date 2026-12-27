@@ -29,10 +29,15 @@ type Picker interface {
 // New connects a control to the supplied picker.
 func New(picker Picker, o Opt) *HSVControl {
 	n := &HSVControl{Picker: picker, Mode: o.Mode}
-	rasm.InitBase(n)
+	n.Init()
 	o.Apply(n)
 
 	return n
+}
+
+// Init binds the control without making its shared color state a child.
+func (n *HSVControl) Init() {
+	rasm.InitBase(n)
 }
 
 // WidgetInfo requests a crosshair for color selection.

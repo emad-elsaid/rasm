@@ -19,51 +19,62 @@ import (
 type Button struct {
 	rasm.Base
 	tooltip.Support
-	caption text.Text
 	rasm.ImageData
-	Emboss        bool
+	Caption       text.Text
 	Label         string
 	Icon          icons.Icon
 	OnClick       func()
+	Flat          bool
+	PassEnter     bool
 	activeDefault bool
-	passEnter     bool
 }
 
 // New runs OnClick when released over the button.
 func New(title string, o Opt) *Button {
-	n := &Button{Icon: o.Icon, Emboss: !o.Flat, passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.ImageData)
-
-	n.caption.InitCaption(&n.Base)
-	n.SetText(title)
+	n := &Button{
+		Caption: text.Text{Text: title}, Icon: o.Icon,
+		Flat: o.Flat, PassEnter: o.PassEnter, OnClick: o.OnClick,
+	}
+	n.Init()
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
-
-	if o.OnClick != nil {
-		rasm.On(n, rasm.Handlers{Click: o.OnClick})
-	}
 
 	return n
 }
 
+// Init binds the button and its decorative caption at their final addresses.
+func (b *Button) Init() {
+	if b.Widget != nil {
+		return
+	}
+
+	rasm.InitBase(b, &b.ImageData)
+	b.Caption.InitCaption(&b.Base)
+	rasm.On(b, rasm.Handlers{Click: func() {
+		if b.OnClick != nil {
+			b.OnClick()
+		}
+	}})
+}
+
 // Embossed reports whether the button draws a raised background.
 func (b *Button) Embossed() bool {
-	return b.Emboss
+	return !b.Flat
 }
 
 // SetEmboss toggles the raised background.
 func (b *Button) SetEmboss(on bool) {
-	b.UpdateStyle(&b.Emboss, on, false)
+	b.UpdateStyle(&b.Flat, !on, false)
 }
 
 // DisplayText returns the button caption.
 func (b *Button) DisplayText() string {
-	return b.caption.Text
+	return b.Caption.Text
 }
 
 // SetText replaces the caption and requests layout.
 func (b *Button) SetText(s string) {
-	b.caption.SetText(s)
+	b.Caption.SetText(s)
 }
 
 // SetIcon selects the leading icon.
@@ -118,7 +129,7 @@ func (b *Button) Release(e *input.Event) int {
 
 // Key fires a click on Return or keypad Enter.
 func (b *Button) Key(e *input.Event) int {
-	if b.passEnter {
+	if b.PassEnter {
 		return 0
 	}
 
@@ -133,18 +144,18 @@ func (b *Button) Key(e *input.Event) int {
 
 // Arrange fits the caption to the control.
 func (b *Button) Arrange(rd *rasm.Renderer) {
-	b.caption.Fit(rd)
+	b.Caption.Fit(rd)
 }
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
-	b.caption.Present(rasm.NodeRect(b), b.caption.Text, b.Icon, ink, rasm.AlignLeft)
-	rasm.DrawTree(&b.caption, rd)
+	b.Caption.Present(rasm.NodeRect(b), b.Caption.Text, b.Icon, ink, rasm.AlignLeft)
+	rasm.DrawTree(&b.Caption, rd)
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
 func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
-	b.caption.Paint(rd, rasm.NodeRect(b), b.caption.Text, ink, rasm.AlignCenter, 0)
+	b.Caption.Paint(rd, rasm.NodeRect(b), b.Caption.Text, ink, rasm.AlignCenter, 0)
 }
 
 // Draw paints the button with an image in preference to text.
@@ -157,7 +168,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
-	if b.Emboss {
+	if b.Embossed() {
 		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
@@ -167,7 +178,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 		r = image.Rectangle{}
 	}
 
-	b.caption.Present(r, b.caption.Text, b.Icon, w.Text, rasm.AlignCenter)
+	b.Caption.Present(r, b.Caption.Text, b.Icon, w.Text, rasm.AlignCenter)
 }
 
 // WidgetInfo identifies a clickable button without a value.
@@ -181,15 +192,17 @@ func (b *Button) Measure(rd *rasm.Renderer) (width, height float32) {
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, b.caption.Text, b.Icon)
+	return Measure(rd, b.Caption.Text, b.Icon)
 }
 
 func (b *Button) click() {
-	if b.Enabled() {
-		if b.OnClick != nil {
-			b.OnClick()
-		}
+	if b.Ctx() == nil {
+		rasm.Click(b)
 
+		return
+	}
+
+	if b.Enabled() {
 		rasm.Emit(&b.Base, rasm.EvClick, nil, 0, 0)
 	}
 }

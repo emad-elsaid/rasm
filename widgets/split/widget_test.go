@@ -8,12 +8,187 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
+
+type editor struct {
+	Split
+	Left, Right button.Button
+}
+
+func (e *editor) Init() {
+	e.Left.Init()
+	e.Right.Init()
+	e.InitFor(e, &e.Left, &e.Right)
+}
+
+func TestSplit_Init(t *testing.T) {
+	t.Run("Resizable before adding panes", func(t *testing.T) {
+		w := Split{Resizable: true, Spacing: 12}
+		w.Init()
+
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+		w.Add(left)
+		w.Add(right)
+		require.Same(t, left, w.Child(0))
+		require.Same(t, w.Divider(), w.Child(1))
+		require.Same(t, right, w.Child(2))
+
+		s := coretest.New(&w, 412, 100)
+		defer s.Close()
+
+		require.Equal(t, 12, w.Divider().W)
+		w.SetResizable(false)
+		s.Frame()
+		require.Equal(t, 12, right.X-left.X-left.W)
+	})
+
+	for name, tc := range map[string]struct {
+		initial, factor float32
+	}{
+		"default":      {0, 0.4},
+		"left closed":  {CollapseLeft, 0},
+		"right closed": {1, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := Split{InitialRatio: tc.initial}
+			w.Init()
+			w.Add(text.New("A", text.Opt{}))
+			w.Add(text.New("B", text.Opt{}))
+			w.Init()
+
+			s := coretest.New(&w, 408, 100)
+
+			defer s.Close()
+
+			require.Same(t, &w, w.Widget)
+			require.InDelta(t, tc.factor, w.Factor(), 1e-6)
+			require.Equal(t, 2, w.ChildCount())
+		})
+	}
+}
+
+func TestSplit_InitFor(t *testing.T) {
+	ui := editor{
+		InitialRatio: 0.6, Padding: 4,
+		Left:  button.Button{Caption: text.Text{Text: "Previous"}},
+		Right: button.Button{Caption: text.Text{Text: "Next"}},
+	}
+	ui.Init()
+
+	s := coretest.New(&ui, 408, 100)
+	defer s.Close()
+
+	require.Same(t, &ui, ui.Widget)
+	require.Same(t, &ui, ui.Left.ParentWidget())
+	require.Same(t, &ui, ui.Right.ParentWidget())
+	require.Equal(t, "Previous", ui.Left.DisplayText())
+	require.Equal(t, "Next", ui.Right.DisplayText())
+	require.False(t, ui.ReplacePane(&ui.Left, text.New("Other", text.Opt{})))
+	require.Equal(t, 2, ui.ChildCount())
+	require.Nil(t, ui.Divider())
+	require.Equal(t, 4, ui.Left.X)
+
+	ui.SetResizable(true)
+
+	grip := ui.Divider()
+	ui.Init()
+	ui.SetResizable(true)
+	require.Same(t, grip, ui.Divider())
+	require.Equal(t, 3, ui.ChildCount())
+	require.Same(t, &ui.Left, ui.Child(0))
+	require.Same(t, grip, ui.Child(1))
+	require.Same(t, &ui.Right, ui.Child(2))
+	require.Nil(t, ui.Child(3))
+
+	s.Frame()
+	require.Equal(t, s.Ctx.Unit()/2, grip.W)
+	require.Equal(t, 234, ui.Left.W)
+	require.Same(t, &grip.Base, s.Ctx.HitAt(grip.X+1, 25))
+
+	ui.SetResizable(false)
+	require.Equal(t, 2, ui.ChildCount())
+	require.Same(t, &ui.Left, ui.Child(0))
+	require.Same(t, &ui.Right, ui.Child(1))
+	require.Nil(t, ui.Child(2))
+	s.Frame()
+	require.InDelta(t, s.Ctx.RD.SpaceX(), ui.Right.LayoutRect.Xmin-ui.Left.LayoutRect.Xmax, 0.001)
+}
+
+func TestSplit_SetResizable(t *testing.T) {
+	t.Run("Cancel the grabbed divider before removing it", func(t *testing.T) {
+		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
+		w := New(left, right, Opt{Resizable: true, Spacing: new(10)})
+		w.SetSplit(0.5)
+
+		s := coretest.New(w, 1010, 100)
+		defer s.Close()
+
+		frame := s.Frame()
+		grip := w.Divider()
+		pixel := coretest.Pixel(frame, 505, 40)
+
+		s.Press(505, 40, 0)
+		s.Motion(605, 40, 0)
+		require.Same(t, &grip.Base, s.Ctx.Grab)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+
+		w.SetResizable(false)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		require.Nil(t, grip.Parent)
+		require.Nil(t, s.Ctx.Grab)
+		require.Nil(t, w.Divider())
+		s.Release(605, 40, 0)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+
+		_, err := s.Ctx.Render(frame, 1010, 100, false)
+		require.NoError(t, err)
+		require.NotEqual(t, pixel, coretest.Pixel(frame, 505, 40))
+		require.Equal(t, s.Frame().Pixels(), frame.Pixels())
+
+		w.SetResizable(true)
+		s.Frame()
+		s.Click(505, 40, 0)
+		s.Click(505, 40, 0)
+		require.InDelta(t, 0.4, w.Factor(), 1e-6)
+	})
+}
+
+func TestSplit_ReplacePane(t *testing.T) {
+	t.Run("Replace a focused pane", func(t *testing.T) {
+		left, right := textfield.New("", "Edit", textfield.Opt{}), text.New("B", text.Opt{})
+		w := New(left, right, Opt{Resizable: true, Spacing: new(10)})
+		w.SetSplit(0.3)
+
+		s := coretest.New(w, 410, 100)
+		defer s.Close()
+
+		s.Click(10, 10, 0)
+		require.Same(t, &left.Base, s.Focus())
+
+		replacement := text.New("C", text.Opt{})
+		require.True(t, w.ReplacePane(left, replacement))
+		require.Nil(t, s.Focus())
+		require.Nil(t, left.Parent)
+		require.InDelta(t, 0.3, w.Factor(), 1e-6)
+		s.Frame()
+		require.Equal(t, 120, replacement.W)
+
+		require.False(t, w.ReplacePane(replacement, right))
+		require.False(t, w.ReplacePane(w.Divider(), left))
+		require.True(t, w.ReplacePane(right, left))
+		require.Same(t, replacement, w.Child(0))
+		require.Same(t, w.Divider(), w.Child(1))
+		require.Same(t, left, w.Child(2))
+		require.InDelta(t, 0.3, w.Factor(), 1e-6)
+	})
+}
 
 func TestSplit_Arrange(t *testing.T) {
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
@@ -33,6 +208,27 @@ func TestSplit_Arrange(t *testing.T) {
 }
 
 func TestSplit_Resize(t *testing.T) {
+	t.Run("Minimum width is live during drag", func(t *testing.T) {
+		w := &editor{Resizable: true, InitialRatio: 0.5}
+		w.Init()
+
+		s := coretest.New(w, 410, 100)
+		defer s.Close()
+
+		s.Press(205, 40, 0)
+
+		w.MinPaneUnits = 5
+
+		s.Motion(5, 40, 0)
+		require.InDelta(t, 0.25, w.Factor(), 1e-6)
+
+		w.MinPaneUnits = 0
+
+		s.Motion(0, 40, 0)
+		s.Release(0, 40, 0)
+		require.InDelta(t, 1.0/400, w.Factor(), 1e-6)
+	})
+
 	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {
 		left, right := text.New("A", text.Opt{}), text.New("B", text.Opt{})
 		w := New(left, right, Opt{Resizable: true, Disabled: true})

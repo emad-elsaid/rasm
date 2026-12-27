@@ -16,4 +16,9 @@ func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New(content(), content(), Opt{})
 	})
+	b.Run("resizable", func(b *testing.B) {
+		coretest.MeasureWidget(b, func() rasm.Widget {
+			return New(content(), content(), Opt{Resizable: true})
+		})
+	})
 }

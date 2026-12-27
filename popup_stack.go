@@ -88,7 +88,9 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	for len(s.items) > keep {
 		p := s.items[len(s.items)-1]
 
+		s.items[len(s.items)-1] = nil
 		s.items = s.items[:len(s.items)-1]
+
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}

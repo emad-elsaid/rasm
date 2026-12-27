@@ -7,16 +7,99 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
+func TestButton_Init(t *testing.T) {
+	var clicks int
+
+	b := Button{Caption: text.Text{Text: "OK"}, OnClick: func() { clicks++ }}
+	b.Init()
+	b.Init()
+
+	require.Same(t, &b, b.Widget)
+	require.Same(t, &b.Caption, b.Child(0))
+	require.True(t, b.Caption.IsCaption())
+	require.True(t, b.Embossed())
+	require.Equal(t, 1, b.ChildCount())
+	require.Nil(t, b.Child(-1))
+	require.Nil(t, b.Child(1))
+
+	s := coretest.New(&b, 260, 32)
+	defer s.Close()
+
+	a11y.Install(s.Ctx)
+
+	before := s.Frame()
+	width := rasm.NaturalW(&b, s.Ctx.RD)
+
+	b.Caption.Text = "Save all documents"
+	b.Relayout()
+	b.Invalidate()
+
+	after := s.Frame()
+	require.Greater(t, rasm.NaturalW(&b, s.Ctx.RD), width)
+	require.NotEqual(t, before.Pixels(), after.Pixels())
+
+	fresh := coretest.New(New("Save all documents", Opt{}), 260, 32)
+	defer fresh.Close()
+
+	require.Equal(t, fresh.Frame().Pixels(), after.Pixels())
+
+	nodes, _ := a11y.Tree(s.Ctx, "Window")
+	require.Len(t, nodes, 2)
+	require.Equal(t, "Save all documents", nodes[1].Name)
+	require.Zero(t, clicks)
+	s.Click(10, 10, 0)
+	require.Equal(t, 1, clicks)
+}
+
 func TestButton_Click(t *testing.T) {
+	t.Run("Changing the handler replaces the original", func(t *testing.T) {
+		var calls []string
+
+		button := New("Save", Opt{OnClick: func() { calls = append(calls, "old") }})
+		root := column.New(column.Opt{}, button)
+		s := coretest.New(root, 150, 32)
+
+		defer s.Close()
+
+		s.Ctx.Tap = func(e rasm.Event) {
+			if _, ok := e.(rasm.ClickEvent); ok {
+				calls = append(calls, "event")
+			}
+		}
+		button.OnClick = func() { calls = append(calls, "current") }
+
+		s.Click(10, 10, 0)
+		require.Equal(t, []string{"event", "current"}, calls)
+
+		root.Remove(button)
+		button.Key(&input.Event{Keysym: "Return"})
+		require.Equal(t, []string{"event", "current", "current"}, calls)
+
+		calls = nil
+
+		button.Init()
+		root.Add(button)
+		s.Frame()
+		s.Click(10, 10, 0)
+		require.Equal(t, []string{"event", "current"}, calls)
+
+		button.OnClick = nil
+
+		s.Click(10, 10, 0)
+		require.Equal(t, []string{"event", "current", "event"}, calls)
+	})
+
 	b := New("Run", Opt{})
 	ctx := rasm.NewContext(b)
 
@@ -86,8 +169,8 @@ func TestButton_Measure(t *testing.T) {
 func TestButton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	// a source that never decodes: the ref exists, the size does not
-	paint := func(text string) []uint32 {
-		n := New(text, Opt{})
+	paint := func(label string) []uint32 {
+		n := New(label, Opt{})
 
 		n.SetImageSourceFS(nil, "/nonexistent/button.png", rasm.FitContain)
 
@@ -95,7 +178,7 @@ func TestButton_Draw(t *testing.T) {
 
 		rasm.Arrange(n, 0, 0, 80, 24, rd)
 		rasm.DrawTree(n, rd)
-		require.Equal(t, text, n.DisplayText())
+		require.Equal(t, label, n.DisplayText())
 
 		return append([]uint32(nil), r.Pixels()...)
 	}
@@ -141,7 +224,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 2, clicks)
 
 		ib := New("", Opt{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
-		require.False(t, ib.Emboss)
+		require.False(t, ib.Embossed())
 		rasm.Click(ib)
 		require.Equal(t, 3, clicks)
 	})
