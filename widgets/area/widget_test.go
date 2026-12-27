@@ -98,7 +98,9 @@ func TestRegionSetHotkey(t *testing.T) {
 	a := New("editor", areaBody("body"), Opt{})
 	side := sidebar.New(sidebar.Opt{})
 	require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Hotkey: "Ctrl+n"}))
+
 	s := coretest.New(a, 600, 400)
+
 	defer s.Close()
 
 	require.False(t, RegionSetHotkey(side, "ctrol+n"))

@@ -119,6 +119,7 @@ func ParseCombo(combo string) (mods int, keysym string) {
 		}
 
 		var mod int
+
 		switch {
 		case KeysymIs(prefix, "ctrl"):
 			mod = Ctrl
@@ -135,6 +136,7 @@ func ParseCombo(combo string) (mods int, keysym string) {
 		}
 
 		mods |= mod
+
 		combo = rest
 	}
 

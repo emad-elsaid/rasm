@@ -686,6 +686,7 @@ func TestDispatch(t *testing.T) {
 		defer s.Close()
 
 		var calls []string
+
 		remove := s.Ctx.Bind("ctrol+s", func() { t.Fatal("invalid shortcut") })
 		first := s.Ctx.Bind("Ctrl+s", func() { calls = append(calls, "first") })
 		second := s.Ctx.Bind("ctrl+S", func() { calls = append(calls, "second") })
