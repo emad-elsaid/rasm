@@ -47,26 +47,38 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w.Init(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
 	o.Apply(w)
 
-	items := make([]string, 0, len(pages))
+	byPage := make(map[*rasm.Base]SideTab, len(pages))
 	for _, p := range pages {
 		page := rasm.BaseOf(p.Page)
 		if page == nil {
 			page = &column.New(column.Opt{}).Base
 		}
 
-		if page.Parent == &w.Base || !w.Add(page) {
+		if _, seen := byPage[page]; seen {
 			continue
 		}
 
-		items = append(items, p.Title)
-		w.ItemIcons = append(w.ItemIcons, p.Icon)
-
-		group := "0"
-		if p.Group {
-			group = "1"
+		byPage[page] = p
+		if page.Parent != &w.Base {
+			w.Add(page)
 		}
+	}
 
-		w.Groups = append(w.Groups, group)
+	attached := w.Pages()
+	items := make([]string, len(attached))
+
+	w.ItemIcons = make([]icons.Icon, len(attached))
+	w.Groups = make([]string, len(attached))
+
+	for i, page := range attached {
+		p := byPage[page]
+
+		items[i], w.ItemIcons[i] = p.Title, p.Icon
+		w.Groups[i] = "0"
+
+		if p.Group {
+			w.Groups[i] = "1"
+		}
 	}
 
 	w.SetItems(items)

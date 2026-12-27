@@ -38,16 +38,28 @@ func New(pages []Tab, o Opt) *Tabs {
 	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
 	o.Apply(w)
 
-	titles := make([]string, 0, len(pages))
+	byPage := make(map[*rasm.Base]string, len(pages))
 	for _, p := range pages {
 		page := rasm.BaseOf(p.Page)
 		if page == nil {
 			page = &column.New(column.Opt{}).Base
 		}
 
-		if page.Parent != &w.Base && w.Add(page) {
-			titles = append(titles, p.Title)
+		if _, seen := byPage[page]; seen {
+			continue
 		}
+
+		byPage[page] = p.Title
+		if page.Parent != &w.Base {
+			w.Add(page)
+		}
+	}
+
+	attached := w.Pages()
+	titles := make([]string, len(attached))
+
+	for i, page := range attached {
+		titles[i] = byPage[page]
 	}
 
 	w.SetItems(titles)

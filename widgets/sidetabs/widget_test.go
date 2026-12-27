@@ -363,7 +363,39 @@ func sideGap(n *Sidetabs) int {
 	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
+type movingParent struct {
+	rasm.Base
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
 func TestNew(t *testing.T) {
+	t.Run("detach moves earlier page", func(t *testing.T) {
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		other := column.New(column.Opt{})
+		parent := &movingParent{move: func() { other.Add(a) }}
+		rasm.InitBase(parent)
+		parent.Add(b)
+
+		n := New([]SideTab{{Title: "A", Page: a}, {
+			Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
+		}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, b, n.Page())
+		require.Equal(t, []string{"B"}, n.Titles())
+		require.Equal(t, []string{"1"}, n.Groups)
+		require.Equal(t, []icons.Icon{icons.Modifier()}, n.ItemIcons)
+		require.Len(t, n.buttons, 1)
+		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+	})
+
 	t.Run("one selector per attached page", func(t *testing.T) {
 		page := column.New(column.Opt{})
 		n := New([]SideTab{{Title: "A", Page: page}, {Title: "B", Page: page}}, Opt{})
