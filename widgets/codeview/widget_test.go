@@ -3,6 +3,7 @@
 package codeview
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,33 @@ import (
 )
 
 func TestCodeview_SetSource(t *testing.T) {
+	t.Run("scroll offsets in literals and batches", func(t *testing.T) {
+		long := strings.Repeat(strings.Repeat("x", 80)+"\n", 30)
+		w := rasm.Init(&Codeview{Source: long, Scroll: 15, ScrollX: 24})
+		s := coretest.New(w, 200, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, 15, w.Scroll)
+		require.Equal(t, 24, w.ScrollX)
+
+		w.Source, w.Scroll, w.ScrollX = "new\n"+long, 31, 47
+		w.Redraw()
+		s.Frame()
+		require.Equal(t, 31, w.Scroll)
+		require.Equal(t, 47, w.ScrollX)
+
+		w.SetSource(w.Source)
+		require.Equal(t, 31, w.Scroll)
+		require.Equal(t, 47, w.ScrollX)
+
+		w.Source = long
+		w.SetSource(w.Source)
+		require.Zero(t, w.Scroll)
+		require.Zero(t, w.ScrollX)
+	})
+
 	const source = "=begin pod\nunfinished\n"
 
 	w := rasm.Init(&Codeview{Source: "say 1;", Language: "raku"})
@@ -34,35 +62,55 @@ func TestCodeview_SetSource(t *testing.T) {
 	require.Equal(t, source, s.Clipboard())
 }
 
-func TestCodeview_DrawTree(t *testing.T) {
-	const source = "package main\nvar msg = \"hello\""
-
-	plain := rasm.Init(&Codeview{Source: source, Language: "unknown"})
-	s := coretest.New(plain, 260, 120)
+func TestCodeview_Measure(t *testing.T) {
+	w := rasm.Init(&Codeview{Source: strings.Repeat("var x = 1\n", 20), Language: "go", MaxLines: 2})
+	s := coretest.New(w, 260, 120)
 
 	defer s.Close()
 
-	frame := s.Frame()
-	start := 260 * (plain.Y + rasm.RendererOf(plain).Unit())
+	s.Frame()
+
+	first := &w.lines[0][0]
+
+	w.MaxLines, w.LineNumbers = 0, true
+
+	s.Ctx.Redraw()
+	s.Frame()
+
+	rd := rasm.RendererOf(w)
+	_, height := rasm.Natural(w, rd)
+	require.InDelta(t, rd.LayoutUnit()+12*rd.LineHeight(), height, 0.001)
+	require.Same(t, first, &w.lines[0][0])
+}
+
+func TestCodeview_DrawTree(t *testing.T) {
+	const source = "package main\nvar msg = \"hello\""
 
 	for _, tc := range []struct {
 		name string
 		view *Codeview
 	}{
-		{"highlight", &Codeview{Language: "go"}},
-		{"line numbers", &Codeview{LineNumbers: true}},
+		{"source", &Codeview{Source: "other\ttext\r\n", Language: "unknown"}},
+		{"highlight", &Codeview{Source: source, Language: "go"}},
+		{"line numbers", &Codeview{Source: source, Language: "unknown", LineNumbers: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := tc.view
+			w := rasm.Init(&Codeview{Source: source, Language: "unknown"})
+			s := coretest.New(w, 260, 120)
 
-			w.Source = source
-			w.Init()
+			defer s.Close()
 
-			view := coretest.New(w, 260, 120)
+			ref := coretest.New(rasm.Init(tc.view), 260, 120)
 
-			defer view.Close()
+			defer ref.Close()
 
-			require.NotEqual(t, frame.Pixels()[start:], view.Frame().Pixels()[start:])
+			want := ref.Frame().Pixels()
+			start := 260 * (w.Y + rasm.RendererOf(w).Unit())
+			require.NotEqual(t, s.Frame().Pixels()[start:], want[start:])
+
+			w.Source, w.Language, w.LineNumbers = tc.view.Source, tc.view.Language, tc.view.LineNumbers
+			w.Redraw()
+			require.True(t, slices.Equal(want, s.Frame().Pixels()))
 		})
 	}
 }
@@ -92,4 +140,13 @@ func TestCodeview_Wheel(t *testing.T) {
 	copyButton := w.ChildBase(0)
 	s.Click(copyButton.X+copyButton.W/2, copyButton.Y+copyButton.H/2, 0)
 	require.Equal(t, "\tnew\r\n", s.Clipboard())
+
+	w.Source = source
+
+	s.Ctx.Redraw()
+	require.Equal(t, 1, s.Wheel(x, y, -1, input.Shift))
+	require.Equal(t, 1, s.Wheel(x, y, -1, 0))
+	s.Frame()
+	require.Positive(t, w.ScrollX)
+	require.Positive(t, w.Scroll)
 }

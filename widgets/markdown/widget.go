@@ -23,17 +23,21 @@ import (
 // Markdown arranges selectable paragraphs, table cells and code listings at the available width.
 type Markdown struct {
 	rasm.Base
-	children rasm.Container
-	Source   string
-
+	Source       string
 	OnLink       func(string) // Receives the destination without opening it.
 	LineNumbers  bool
 	MaxCodeLines int // Zero uses codeview's default height limit.
-	rows         []row
+
+	children       rasm.ChildList
+	rows           []row
+	parsed         string
+	replacing      bool
+	appliedNumbers bool
+	appliedLimit   int
 }
 
 type row struct {
-	cells         []rasm.Widget
+	first, count  int
 	indent        int
 	table, header bool
 }
@@ -44,8 +48,8 @@ func (w *Markdown) Init() {
 		return
 	}
 
-	rasm.InitBase(w, w.children.Component())
-	w.SetSource(w.Source)
+	rasm.InitBase(w, &w.children)
+	w.InvalidateContent()
 }
 
 // WidgetInfo identifies the document container.
@@ -55,23 +59,25 @@ func (*Markdown) WidgetInfo() rasm.Metadata {
 
 // SetSource replaces the document and releases its previous child widgets.
 func (w *Markdown) SetSource(source string) {
-	if w.Source == source && w.rows != nil {
+	w.Source = source
+	if w.parsed != source {
+		w.Redraw()
+	}
+}
+
+// InvalidateContent applies source and code option changes on redraw.
+func (w *Markdown) InvalidateContent() {
+	if w.replacing {
 		return
 	}
 
-	for w.ChildCount() > 0 {
-		w.ChildBase(w.ChildCount() - 1).Free()
+	if w.Source != w.parsed {
+		w.rebuild()
+	} else {
+		w.updateCode()
 	}
 
-	w.Source = source
-	w.rows = nil
-
-	data := []byte(source)
-	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
-	root := parser.Parse(text.NewReader(data))
-	w.blocks(root, data, 0, "")
-	w.Relayout()
-	w.Invalidate()
+	w.appliedNumbers, w.appliedLimit = w.LineNumbers, w.MaxCodeLines
 }
 
 // Measure uses the placed width, falling back to the window width on first layout.
@@ -92,11 +98,16 @@ func (w *Markdown) Arrange(rd *rasm.Renderer) {
 // Draw shades table headers and separates rows.
 func (w *Markdown) Draw(rd *rasm.Renderer) {
 	for _, r := range w.rows {
-		if !r.table || r.cells[0].BaseWidget().Parent() != &w.Base {
+		if !r.table {
 			continue
 		}
 
-		first := r.cells[0].BaseWidget().LayoutRect
+		cell := w.ChildBase(r.first)
+		if cell.Parent() != &w.Base {
+			continue
+		}
+
+		first := cell.LayoutRect
 		x, y := first.Xmin-rd.LayoutPad(), first.Ymin-rd.LayoutPad()
 		width, height := w.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
 
@@ -126,11 +137,12 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 			pad = rd.LayoutPad()
 		}
 
-		col := max(1, (width-left)/float32(len(r.cells))-2*pad)
+		col := max(1, (width-left)/float32(r.count)-2*pad)
 
 		var cw, ch float32
 
-		for _, cell := range r.cells {
+		for j := range r.count {
+			cell := w.Child(r.first + j)
 			if cell.BaseWidget().Parent() != &w.Base {
 				continue
 			}
@@ -143,12 +155,12 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 			cw, ch = max(cw, x), max(ch, y)
 		}
 
-		natural = max(natural, left+(cw+2*pad)*float32(len(r.cells)))
+		natural = max(natural, left+(cw+2*pad)*float32(r.count))
 		if place {
 			x := bounds.Xmin + left + pad
 
-			for _, cell := range r.cells {
-				if cell.BaseWidget().Parent() == &w.Base {
+			for j := range r.count {
+				if cell := w.ChildBase(r.first + j); cell.Parent() == &w.Base {
 					rasm.Arrange(cell, x, bounds.Ymin+height+pad, col, ch, rd)
 				}
 
@@ -162,14 +174,45 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 	return natural, height
 }
 
-func (w *Markdown) appendRow(r row) {
-	if len(r.cells) == 0 {
+func (w *Markdown) rebuild() {
+	w.replacing = true
+	w.rows = w.rows[:0]
+
+	for i := w.ChildCount() - 1; i >= 0; i-- {
+		child := w.ChildBase(i)
+		if w.children.Remove(child) {
+			child.Free()
+		}
+	}
+
+	w.replacing = false
+	w.parsed = w.Source
+
+	data := []byte(w.Source)
+	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
+	root := parser.Parse(text.NewReader(data))
+	w.blocks(root, data, 0, "")
+}
+
+func (w *Markdown) updateCode() {
+	numbers, limit := w.LineNumbers != w.appliedNumbers, w.MaxCodeLines != w.appliedLimit
+	if !numbers && !limit {
 		return
 	}
 
-	w.rows = append(w.rows, r)
-	for _, cell := range r.cells {
-		w.children.Add(cell)
+	for i := range w.ChildCount() {
+		code, ok := w.Child(i).(*codeview.Codeview)
+		if !ok {
+			continue
+		}
+
+		if numbers {
+			code.LineNumbers = w.LineNumbers
+		}
+
+		if limit {
+			code.MaxLines = w.MaxCodeLines
+		}
 	}
 }
 
@@ -192,8 +235,9 @@ func (w *Markdown) blocks(parent ast.Node, data []byte, indent int, prefix strin
 		case *ext.Table:
 			w.table(b, data, indent)
 		default:
-			cell := w.block(n, data, prefix)
-			w.appendRow(row{cells: []rasm.Widget{cell}, indent: indent})
+			if w.children.Add(w.block(n, data, prefix)) {
+				w.rows = append(w.rows, row{first: w.ChildCount() - 1, count: 1, indent: indent})
+			}
 		}
 
 		prefix = ""
@@ -208,7 +252,7 @@ func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 		style.Bold = true
 		style.Scale = 1 + float32(7-b.Level)*0.12
 	case *ast.ThematicBreak:
-		return rasm.Init(&separator.Separator{Line: true})
+		return &separator.Separator{Line: true}
 	case *ast.FencedCodeBlock, *ast.CodeBlock:
 		o := &codeview.Codeview{
 			Source:      string(n.Lines().Value(data)),
@@ -219,14 +263,14 @@ func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 			o.Language = string(fence.Language(data))
 		}
 
-		return rasm.Init(o)
+		return o
 	case *ast.HTMLBlock:
 		style.Text = string(b.Lines().Value(data))
 		if b.HasClosure() {
 			style.Text += string(b.ClosureLine.Value(data))
 		}
 
-		return rasm.Init(&richtext.Richtext{Runs: []richtext.Run{style}, OnLink: w.OnLink})
+		return &richtext.Richtext{Runs: []richtext.Run{style}, OnLink: w.link}
 	}
 
 	return w.paragraph(n, data, prefix, style)
@@ -236,12 +280,15 @@ func (w *Markdown) table(t *ext.Table, data []byte, indent int) {
 	for n := t.FirstChild(); n != nil; n = n.NextSibling() {
 		_, header := n.(*ext.TableHeader)
 
-		r := row{table: true, header: header, indent: indent}
+		r := row{first: w.ChildCount(), table: true, header: header, indent: indent}
 		for cell := n.FirstChild(); cell != nil; cell = cell.NextSibling() {
-			r.cells = append(r.cells, w.paragraph(cell, data, "", richtext.Run{Bold: header}))
+			w.children.Add(w.paragraph(cell, data, "", richtext.Run{Bold: header}))
 		}
 
-		w.appendRow(r)
+		r.count = w.ChildCount() - r.first
+		if r.count > 0 {
+			w.rows = append(w.rows, r)
+		}
 	}
 }
 
@@ -254,7 +301,13 @@ func (w *Markdown) paragraph(n ast.Node, data []byte, prefix string, style richt
 
 	runs = inline(runs, n, data, style)
 
-	return rasm.Init(&richtext.Richtext{Runs: runs, OnLink: w.OnLink})
+	return &richtext.Richtext{Runs: runs, OnLink: w.link}
+}
+
+func (w *Markdown) link(target string) {
+	if w.OnLink != nil {
+		w.OnLink(target)
+	}
 }
 
 func inline(runs []richtext.Run, parent ast.Node, data []byte, style richtext.Run) []richtext.Run {
