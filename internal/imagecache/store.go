@@ -66,7 +66,7 @@ func (c *Store) Info(src string) imbuf.ImageInfo {
 	return c.headers[src].info
 }
 
-// CurrentInfo excludes pre-clear sizing metadata kept to match pending fits.
+// CurrentInfo excludes pre-clear sizing metadata kept to match retained fits.
 func (c *Store) CurrentInfo(src string) imbuf.ImageInfo {
 	header := c.headers[src]
 	if header.cleared {
@@ -170,21 +170,21 @@ func (c *Store) Poll() int {
 
 		c.stats.Decoded++
 
-		if req.cleared {
+		header := c.headers[e.source]
+		if req.cleared && header.info.Width > 0 {
 			continue
 		}
 
-		header := c.headers[e.source]
 		if req.info.Width > 0 && req.info.Height > 0 {
 			header.info = req.info
-		} else if header.info.Width == 0 || header.info.Height == 0 {
+		} else if header.cleared || header.info.Width == 0 || header.info.Height == 0 {
 			header.info = imbuf.ImageInfo{
 				Format: e.ib.FType, Width: e.ib.SrcX, Height: e.ib.SrcY,
 				Frames: e.ib.Frames, Flags: e.ib.SrcFlags,
 			}
 		}
 
-		header.cleared = false
+		header.cleared = req.cleared
 		c.headers[e.source] = header
 	}
 

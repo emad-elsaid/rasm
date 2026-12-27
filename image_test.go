@@ -370,6 +370,45 @@ func TestImageCache_Info(t *testing.T) {
 }
 
 func TestImageCache_Clear(t *testing.T) {
+	t.Run("cold prefetch retains its resolved fit", func(t *testing.T) {
+		cache := NewImageCache()
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+		cache.Clear()
+		require.Equal(t, 1, cache.Poll())
+
+		frame, ok := cache.Scaled(path, imgFit())
+		require.True(t, ok)
+		require.NotNil(t, frame)
+		require.Equal(t, 8, frame.SrcX)
+		require.Zero(t, cache.Stats().Pending)
+		require.Equal(t, 1, cache.Stats().Decoded)
+
+		require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
+
+		info, ok := cache.Info(path)
+		require.True(t, ok)
+		require.Equal(t, 10, info.Width)
+	})
+
+	t.Run("new ordinary fit replaces cleared dimensions", func(t *testing.T) {
+		cache := NewImageCache()
+		path := writeCachePNG(t, 8, 8)
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+		cache.Prefetch(path, imgFit())
+		cache.Clear()
+		require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
+
+		cache.Get(path, imbuf.FitWithin(7, 7))
+		require.Equal(t, 2, cache.Poll())
+		require.NoError(t, os.Remove(path))
+
+		info, ok := cache.Info(path)
+		require.True(t, ok)
+		require.Equal(t, image.Pt(10, 5), image.Pt(info.Width, info.Height))
+	})
+
 	t.Run("late old decode cannot replace current dimensions", func(t *testing.T) {
 		path := writeGIF(t)
 		started, release := make(chan struct{}), make(chan struct{})
