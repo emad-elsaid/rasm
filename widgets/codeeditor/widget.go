@@ -233,13 +233,6 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 func (w *CodeEditor) replace(s string) {
 	w.source, w.start, w.end = "", 0, 0
 	w.Textarea.SetTextValue(s)
-
-	caret := textarea.Caret(&w.Textarea)
-	for caret > 0 && !boundary(s, caret) {
-		caret--
-	}
-
-	textarea.SetCaret(&w.Textarea, caret)
 }
 
 func (w *CodeEditor) toggleFold() bool {
