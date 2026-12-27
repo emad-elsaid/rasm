@@ -60,7 +60,7 @@ func (w *Timeline) Init() {
 		return
 	}
 
-	rasm.InitBase(w, w.Component())
+	rasm.InitBase(w, w.Mixed())
 	w.caption.Decorate()
 
 	w.Rows = max(1, w.Rows)

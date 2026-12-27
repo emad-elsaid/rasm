@@ -229,8 +229,8 @@ Keep both methods read-only. The first row has index 0 in `w.rows` and
 index 1 in `Results`. Only the list can add, remove, or reorder rows.
 Rasm checks that the owner exposes a new row before detaching it from its previous parent.
 
-For movable content alongside fixed fields, embed `rasm.Container` instead
-of declaring a private list. Use `w.Members().ChildCount()` and
+For movable content alongside fixed fields, embed `rasm.Container` and
+call `rasm.InitBase(w, w.Container.Mixed())`. Use `w.Members().ChildCount()` and
 `w.Members().Child(i)` for the movable part of the order. The indices
 for `AddAt` and `Move` count only those members. For example, a tab strip
 can move a page without moving its caption.

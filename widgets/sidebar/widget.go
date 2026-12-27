@@ -33,7 +33,7 @@ func (n *Sidebar) Init() {
 		return
 	}
 
-	rasm.InitBase(n, n.Component())
+	rasm.InitBase(n, n.Mixed())
 	n.caption.Decorate()
 
 	for _, child := range n.Content {

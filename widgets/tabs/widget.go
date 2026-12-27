@@ -38,7 +38,7 @@ func (n *Tabs) Init() {
 		return
 	}
 
-	rasm.InitBase(n, n.Component())
+	rasm.InitBase(n, n.Mixed())
 	n.caption.Decorate()
 
 	pages := n.Tabs
@@ -46,18 +46,12 @@ func (n *Tabs) Init() {
 	n.Tabs = nil
 	n.Bind(&n.Base, 1, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) })
 
-	titles := make([]string, len(pages))
+	n.Items = make([]string, len(pages))
 	for i, p := range pages {
-		titles[i] = p.Title
-	}
+		n.Items[i] = p.Title
 
-	n.SetItems(titles)
-
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			n.Add(p.Page)
-		} else {
-			n.Add(rasm.Init(&column.Column{})) // keep title/page indices aligned
+		if c := rasm.BaseOf(p.Page); c == nil || c.Parent() == &n.Base || !n.Add(p.Page) {
+			n.Add(&column.Column{})
 		}
 	}
 

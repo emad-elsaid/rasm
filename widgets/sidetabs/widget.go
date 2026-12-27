@@ -79,9 +79,7 @@ func (n *Sidetabs) Init() {
 	n.Bind(&n.Base, len(n.buttons), func(i int) { sideReveal(n, i) })
 
 	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			n.pages.Add(p.Page)
-		} else {
+		if c := rasm.BaseOf(p.Page); c == nil || c.Parent() == &n.Base || !n.pages.Add(p.Page) {
 			n.pages.Add(&column.Column{})
 		}
 	}

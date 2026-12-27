@@ -124,7 +124,7 @@ func (w *Frame) Init() {
 		return
 	}
 
-	w.layout.InitLayout(rasm.InitBase(w, w.Component()))
+	w.layout.InitLayout(rasm.InitBase(w, w.Mixed()))
 	w.Caption.Decorate()
 
 	for _, child := range w.Content {

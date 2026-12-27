@@ -86,7 +86,7 @@ func (n *Canvas) Init() {
 		return
 	}
 
-	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
+	n.layout.InitLayout(rasm.InitBase(n, n.Mixed()))
 	n.caption.Decorate()
 }
 

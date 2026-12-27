@@ -3,11 +3,23 @@
 package rasm
 
 // Container grants an ordinary dynamic owner the ability to reparent and reorder children.
-type Container struct{ binding Binding }
+type Container struct {
+	binding Binding
+	mixed   bool
+}
 
 // Component supplies the binding for InitBase without making the widget itself a component.
 func (c *Container) Component() Component {
 	return &c.binding
+}
+
+// Mixed binds movable members alongside fixed fields in the owner's declared child order.
+func (c *Container) Mixed() Component {
+	if c.binding.owner == nil {
+		c.mixed = true
+	}
+
+	return c.Component()
 }
 
 // Members returns the ordinary children, excluding fixed fields and owner-managed lists.
@@ -27,7 +39,7 @@ func (c *Container) Add(child Widget) bool {
 // AddAt reparents a child at index, with -1 placing it last.
 func (c *Container) AddAt(w Widget, index int) bool {
 	n := c.binding.owner
-	if n == nil || n.managed || n.children != ordinaryChildren && n.children != declaredChildren {
+	if n == nil || n.managed || n.children == declaredChildren && !c.mixed {
 		return false
 	}
 

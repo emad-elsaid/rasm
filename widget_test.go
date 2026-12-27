@@ -439,6 +439,17 @@ func TestBase_ChildBases(t *testing.T) {
 }
 
 func TestContainer_Add(t *testing.T) {
+	t.Run("a fixed order rejects a candidate before initializing its content", func(t *testing.T) {
+		fixed := rasm.Init(&fixedSidebar{})
+		child := newDot()
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
+		candidate := &column.Column{Content: []rasm.Widget{child}}
+
+		require.False(t, fixed.Add(candidate))
+		require.Nil(t, candidate.Widget())
+		require.Same(t, source, child.ParentWidget())
+	})
+
 	t.Run("moving content cannot steal the owner's caption", func(t *testing.T) {
 		f := rasm.Init(&frame.Frame{})
 		f.SetText("Frame")
@@ -455,7 +466,7 @@ func TestContainer_Add(t *testing.T) {
 				require.Equal(t, 1, n.ChildCount())
 
 				caption := n.Child(0)
-				a, b := &column.Column{}, &column.Column{}
+				a, b := &column.Column{}, rasm.Init(&column.Column{})
 				require.True(t, owner.Add(a))
 				require.False(t, b.Add(caption))
 				require.False(t, owner.Move(caption, 0))
@@ -476,6 +487,26 @@ func TestContainer_Add(t *testing.T) {
 		other := rasm.Init(&column.Column{})
 		require.False(t, other.Add(strip.Child(1)))
 		require.Equal(t, 1, strip.PageCount())
+	})
+
+	t.Run("unavailable pages keep later tabs aligned", func(t *testing.T) {
+		fixed := rasm.Init(&fixedSidebar{})
+		for _, side := range []bool{false, true} {
+			page := &column.Column{}
+
+			var strip rasm.Widget
+			if side {
+				strip = &sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Page: &fixed.title}, {Page: page}, {Page: page}}}
+			} else {
+				strip = &tabs.Tabs{Tabs: []tabs.Tab{{Page: &fixed.title}, {Page: page}, {Page: page}}}
+			}
+
+			rasm.InitWidget(strip)
+			require.Same(t, fixed, fixed.title.ParentWidget())
+			require.Same(t, page, strip.Child(1))
+			require.NotSame(t, page, strip.Child(2))
+			require.IsType(t, &column.Column{}, strip.Child(2))
+		}
 	})
 
 	t.Run("TreeInsertion", func(t *testing.T) {
