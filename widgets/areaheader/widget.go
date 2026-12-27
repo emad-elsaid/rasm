@@ -6,7 +6,6 @@ package areaheader
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
@@ -35,15 +34,6 @@ func (*Areaheader) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "areaheader", A11yRole: a11y.RoleToolbar}
 }
 
-// HeaderH returns the default renderer’s scaled 26-pixel header height.
-func HeaderH() int {
-	return scalar.IRound(scaledHeaderHeight(rasm.RendererOf(nil)))
-}
-
-func scaledHeaderHeight(rd *rasm.Renderer) float32 {
-	return 26 * rd.Scale()
-}
-
 func isHeaderSpacer(c *rasm.Base) bool {
 	return rasm.Is[*separator.Separator](c)
 }
@@ -62,7 +52,7 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 func (n *Areaheader) Measure(rd *rasm.Renderer) (float32, float32) {
 	width, _ := n.layout.Measure(rd)
 
-	return width + 16*rd.Scale(), scaledHeaderHeight(rd)
+	return width + 16*rd.Scale(), 26 * rd.Scale()
 }
 
 // Arrange centers a single control band inside the header.

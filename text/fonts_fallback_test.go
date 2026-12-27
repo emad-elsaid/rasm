@@ -144,8 +144,7 @@ func TestResources_GroupFind(t *testing.T) {
 		require.Equal(t, filepath.Join(noSymbols, "DejaVuSans.ttf"), f.path)
 		require.True(t, hasGlyph(f, 'A'))
 
-		// past the list end
-		require.Nil(t, tr.groupFace(fallbackSymbols, 0, 0, 99, 16))
+		require.Nil(t, tr.groupFind(fallbackSymbols, 0, 0x10FFFD, 16, nil), "no candidate covers the rune")
 	})
 
 	t.Run("FallbackFaceOwnStyle", func(t *testing.T) {

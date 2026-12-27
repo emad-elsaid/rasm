@@ -75,7 +75,7 @@ case "${1:-}" in
       hardware='^TestBackend_(DmabufFormats|ReadDmabufImage|NewDmabufImages|UseDmabufImage|DrmDevices)$'
       if [[ $mode == virtual ]]; then
         : "${RASM_SWAY_TEST_SOCKET:?Run scripts/virtual-desktop to start a private compositor}"
-        hardware+='|^TestHostState_(DmabufFormats|DmabufCreate)$/^WaylandDmabuf(Discovery|Buffer)Live$'
+        hardware+='|^TestHostState_(DmabufFormats|DmabufCreateAsync)$/^WaylandDmabuf(Discovery|Buffer)Live$'
         hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopy(Alpha|ResizeLoop|ScaleChange|CloseCleansUp)?Live$'
         hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopyFallbacksLive$/^(probe_fails|first_modifier|Vulkan_)'
         echo "Virtual desktop: hardware DRM, DMA-BUF export and zero-copy paths are outside this run."
@@ -136,7 +136,7 @@ jq -sr --arg mode "$mode" '
   ] else [] end) + (if $mode == "live" then [
     "/vulkan/TestBackend_ReadDmabufImage", "/vulkan/TestBackend_DrmDevices",
     "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyLive",
-    "/wayland/TestHostState_DmabufCreate/WaylandDmabufBufferLive"
+    "/wayland/TestHostState_DmabufCreateAsync/WaylandDmabufBufferLive"
   ] else [] end) + ((env.RASM_REQUIRED_TESTS // "") | split(" "))) as $required |
   . as $events |
   [$required[] as $name | select($events | passed($name) | not) | $name] as $missing |

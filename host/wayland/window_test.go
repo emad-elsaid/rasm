@@ -598,7 +598,7 @@ func TestMain(m *testing.M) {
 func TestWindow_SetGPU(t *testing.T) {
 	w := &Window{host: &hostState{}}
 
-	t.Setenv(gpuEnv, "gl")
+	t.Setenv(selection.RendererEnv, "gl")
 	require.ErrorIs(t, w.SetGPU(true), selection.ErrRendererUnsupported)
 	require.False(t, w.gpu)
 	require.NoError(t, w.SetGPU(false))

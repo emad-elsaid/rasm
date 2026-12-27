@@ -371,6 +371,10 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 
 // SetChannelCount limits the number of channels to one through four.
 func (n *Curve) SetChannelCount(count int) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 
 	n.data.nchannels = max(1, min(count, len(n.data.pts)))
@@ -379,6 +383,10 @@ func (n *Curve) SetChannelCount(count int) {
 
 // SetChannel selects an available channel and clears the point selection.
 func (n *Curve) SetChannel(channel int) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 
 	n.data.channel = max(0, min(channel, n.data.nchannels-1))
@@ -389,6 +397,10 @@ func (n *Curve) SetChannel(channel int) {
 
 // Channel returns the active channel index.
 func (n *Curve) Channel() int {
+	if n == nil {
+		return 0
+	}
+
 	return n.data.channel
 }
 
@@ -399,6 +411,10 @@ func (n *Curve) Selected() int {
 
 // RemoveSelected deletes the selected point while retaining at least two points.
 func (n *Curve) RemoveSelected() {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 	removeCurvePoint(n)
 }
@@ -440,36 +456,6 @@ func Set(n *Curve, ch int, xy [][2]float32, count int) {
 // Evaluate samples channel ch at x.
 func Evaluate(n *Curve, ch int, x float32) float32 {
 	return newSpline(n.data.pts[max(0, min(ch, 3))]).eval(x)
-}
-
-// SetChannel selects the active channel.
-func SetChannel(curve *Curve, channel int) {
-	if curve != nil {
-		curve.SetChannel(channel)
-	}
-}
-
-// SetChannelCount sets how many channels there are.
-func SetChannelCount(curve *Curve, count int) {
-	if curve != nil {
-		curve.SetChannelCount(count)
-	}
-}
-
-// RemoveSelected deletes the selected point.
-func RemoveSelected(curve *Curve) {
-	if curve != nil {
-		curve.RemoveSelected()
-	}
-}
-
-// Channel is the curve editor's active channel.
-func Channel(curve *Curve) int {
-	if curve != nil {
-		return curve.Channel()
-	}
-
-	return 0
 }
 
 // Outline draws a rectangle border in the supplied color.

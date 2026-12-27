@@ -95,7 +95,7 @@ The channel order is alpha, red, green, and blue.
 
 `dmabuf_wayland.go` and `dmabuf_feedback_wayland.go` implement the Linux
 dmabuf protocol. The host requires version 2 or later and binds at most version 4.
-`dmabufMainDevice()` returns the main device's `dev_t`.
+`hostState.dmabufOffer()` includes the main device's `dev_t` when version 4 feedback supplies it.
 `hostState.dmabufFormats()` lists ARGB8888 and XRGB8888 modifiers by protocol version:
 
 | Version | Modifier source |
@@ -104,14 +104,11 @@ dmabuf protocol. The host requires version 2 or later and binds at most version 
 | 3 | `modifier` events |
 | 2 | The invalid modifier |
 
-`dmabufCreate` wraps planes in a `wl_buffer` through `create_immed`.
-The caller owns the file descriptors and sets the release handler.
-Rejection triggers a display error through `setErr`.
-
-Use `dmabufCreateAsync` to probe without risking a display error.
+The host uses `dmabufCreateAsync` to probe without risking a display error.
 It sends `params.create`. On `created(new_id)`, `hostState.srvBufs` tracks
 the server-allocated buffer by ID. On `failed`, the probe returns false.
-Live tests present a linear buffer from `/dev/udmabuf`.
+The caller owns the file descriptors and sets the release handler.
+The live test replaces this buffer with a `create_immed` buffer from `/dev/udmabuf` and checks the release.
 
 ### Negotiate and present a zero-copy frame
 

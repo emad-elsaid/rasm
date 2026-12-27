@@ -441,9 +441,9 @@ other constructors. `Config` has `CanvasID`, `Opaque`, `NoAntialias`,
 canvas backing size: `BeginFrame` sets `canvas.width`/`height` and the viewport,
 so nothing else may resize that canvas.
 
-The browser host owns this path when the plan selects WebGL: it builds the
-backend with `webgl.NewFromElement(canvas)` and attaches its sink to the window
-raster. The host uses the Canvas2D `ImageData` presenter if you set
+When the plan selects WebGL, the browser host calls `webgl.Driver.OpenCanvas` and attaches the sink to the window raster.
+The driver calls `NewFromElementWithConfig` with `PreserveDrawingBuffer: true` so partial repaints retain unchanged pixels.
+The host uses the Canvas2D `ImageData` presenter if you set
 `RASM_GPU=software` or if automatic selection fails to attach WebGL.
 
 WebGL draws triangles from one interleaved buffer with premultiplied source-over

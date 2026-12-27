@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/theme"
@@ -82,7 +83,7 @@ func TestDemo_BuildPages(t *testing.T) {
 }
 
 func showcaseClick(d *demo, root *rasm.Base, text string) {
-	n := rasm.FindWidget(root, func(n *rasm.Base) bool {
+	n := coretest.FindWidget(root, func(n *rasm.Base) bool {
 		b, ok := n.Widget.(*button.Button)
 
 		return ok && b.DisplayText() == text
@@ -108,14 +109,14 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 
 	switch title {
 	case "Inputs":
-		field := rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "textfield" })
+		field := coretest.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "textfield" })
 		ctx.FocusNode(field)
 		ctx.ShowTouchOverlay()
 		d.app.RenderRaster(0, 0, true)
 		ctx.EndEdit(false)
 	case "Choices":
 		for _, square := range []bool{true, false} {
-			n := rasm.FindWidget(root, func(n *rasm.Base) bool {
+			n := coretest.FindWidget(root, func(n *rasm.Base) bool {
 				w, ok := n.Widget.(*swatch.Swatch)
 
 				return ok && w.SquarePicker() == square
@@ -131,7 +132,7 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 			ctx.Popups.CloseAll()
 		}
 	case "Menus":
-		clickAndRender(d, rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))
+		clickAndRender(d, coretest.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))
 		ctx.Popups.CloseAll()
 		showcaseClick(d, root, "Open pie menu")
 		ctx.Popups.CloseAll()
@@ -146,7 +147,7 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 }
 
 func previewSplit(d *demo, root *rasm.Base) {
-	n := rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "screen" })
+	n := coretest.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "screen" })
 
 	view := rasm.As[*screen.Screen](n)
 	if view == nil {

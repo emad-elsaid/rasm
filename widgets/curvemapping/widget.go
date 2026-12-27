@@ -60,7 +60,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 		graph.SetHeight(float32(*o.Height))
 	}
 
-	curve.SetChannelCount(graph, len(channels))
+	graph.SetChannelCount(len(channels))
 
 	for ch := range channels {
 		writeCurveChannel(graph, ch, points)
@@ -86,7 +86,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 
 	if enum := root.selector; enum != nil {
 		rasm.On(enum, rasm.Handlers{Change: func(rasm.Widget) {
-			curve.SetChannel(graph, int(enum.Value))
+			graph.SetChannel(int(enum.Value))
 		}})
 	}
 
@@ -131,7 +131,7 @@ func CurveChannel(n *CurveMapping) string {
 		return "C"
 	}
 
-	i := curve.Channel(n.graph)
+	i := n.graph.Channel()
 
 	return n.channels[max(0, min(i, len(n.channels)-1))]
 }
@@ -147,7 +147,7 @@ func SetCurveChannel(n *CurveMapping, name string) {
 		return
 	}
 
-	curve.SetChannel(n.graph, i)
+	n.graph.SetChannel(i)
 
 	if n.selector != nil {
 		n.selector.SetValueInitial(float64(i))
@@ -162,7 +162,7 @@ func CurvePoints(n *CurveMapping) []CurvePoint {
 
 	g := n.graph
 
-	return curvePointsAt(g, curve.Channel(g))
+	return curvePointsAt(g, g.Channel())
 }
 
 // CurvePointsFor returns channel's points, or nil for an unknown channel.
@@ -213,7 +213,7 @@ func SetCurvePoints(n *CurveMapping, points []CurvePoint) {
 	}
 
 	g := n.graph
-	writeCurveChannel(g, curve.Channel(g), points)
+	writeCurveChannel(g, g.Channel(), points)
 	n.notify()
 }
 
@@ -236,7 +236,7 @@ func CurveEvaluate(n *CurveMapping, x float64) float64 {
 
 	g := n.graph
 
-	return float64(curve.Evaluate(g, curve.Channel(g), float32(x)))
+	return float64(curve.Evaluate(g, g.Channel(), float32(x)))
 }
 
 // CurveEvaluateChannel samples the named channel at x.
@@ -265,13 +265,13 @@ func CurveReset(n *CurveMapping) {
 	}
 
 	g := n.graph
-	writeCurveChannel(g, curve.Channel(g), fallbackCurvePoints())
+	writeCurveChannel(g, g.Channel(), fallbackCurvePoints())
 	n.notify()
 }
 
 // CurveRemoveSelected removes the selected control point from the active channel.
 func CurveRemoveSelected(n *CurveMapping) {
 	if n != nil && n.graph != nil {
-		curve.RemoveSelected(n.graph)
+		n.graph.RemoveSelected()
 	}
 }

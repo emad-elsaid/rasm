@@ -18,8 +18,9 @@ Double-click a row or press `F2` to rename it.
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
 `list.New(items, value, list.Opt{...})` constructs the
-widget. Set `Rows`, `Icons`, or callbacks in its options. Helpers:
-`list.ViewItems`, `SetListViewItems`, `list.Scroll`, and `list.Editing`.
+widget. Set `Rows`, `Icons`, or callbacks in its options.
+Call `view.SetItems(items)` to replace the labels and keep the selection in range.
+Read the current state with `list.ViewItems`, `list.Scroll`, and `list.Editing`.
 
 ## Examples
 

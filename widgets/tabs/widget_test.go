@@ -32,7 +32,7 @@ func TestTabs_SetScrollX(t *testing.T) {
 	n.SetCurrent(1)
 	n.SetScrollX(12)
 	require.Equal(t, 12, n.ScrollX)
-	require.Equal(t, 1, n.SelectedIndex())
+	require.Equal(t, 1, n.Current)
 	require.Same(t, n.Pages()[1], n.CurrentPage())
 }
 

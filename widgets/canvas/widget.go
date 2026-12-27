@@ -101,21 +101,11 @@ func New(o rasm.Opt) *Canvas {
 	return n
 }
 
-// BackgroundColor returns the canvas fill.
-func (n *Canvas) BackgroundColor() [4]float32 {
-	return n.BG
-}
-
 // SetBG sets the canvas fill, clearing it for zero alpha.
 func (n *Canvas) SetBG(c [4]float32) {
 	n.BG = c
 	n.HasBG = c[3] > 0
 	n.Invalidate()
-}
-
-// ScrollPos returns the vertical offset in pixels.
-func (n *Canvas) ScrollPos() int {
-	return n.Scroll
 }
 
 // SetScroll sets the vertical offset in pixels.

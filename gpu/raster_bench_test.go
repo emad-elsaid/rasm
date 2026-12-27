@@ -12,7 +12,7 @@ import (
 )
 
 func BenchmarkRaster_DrawTextRun(b *testing.B) {
-	fonts := NewTextResources()
+	fonts := text.NewResources()
 	data, err := os.ReadFile("../text/testdata/Bitmap.ttf")
 	require.NoError(b, err)
 	require.NoError(b, fonts.AddFont("Bitmap", 0, data))

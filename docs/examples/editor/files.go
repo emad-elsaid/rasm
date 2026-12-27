@@ -25,7 +25,7 @@ type document struct {
 }
 
 func (d *document) dirty() bool {
-	return textarea.Text(d.input) != d.saved
+	return d.input.TextValue() != d.saved
 }
 
 func (d *document) undo(direction int) {
@@ -38,7 +38,7 @@ func (d *document) undo(direction int) {
 }
 
 func (d *document) refresh() {
-	src := textarea.Text(d.input)
+	src := d.input.TextValue()
 	lang, spans := highlight(filepath.Ext(d.name), src)
 	textarea.SetSpans(d.input, spans)
 

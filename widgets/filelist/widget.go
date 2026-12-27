@@ -78,11 +78,6 @@ func (w *Filelist) SetScroll(px int) {
 	w.Invalidate()
 }
 
-// ScrollPos returns the vertical offset in pixels.
-func (w *Filelist) ScrollPos() int {
-	return w.Scroll
-}
-
 // ActiveEdit returns the current rename editor.
 func (w *Filelist) ActiveEdit() *editing.Editor {
 	return w.Edit

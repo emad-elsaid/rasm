@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/screen"
-	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -42,17 +41,17 @@ func TestNewEditor(t *testing.T) {
 			require.Same(t, first, e.active)
 			require.True(t, screen.CloseArea(second))
 			require.Len(t, e.panes, 1)
-			require.Equal(t, "α", textarea.Text(first.doc.input))
+			require.Equal(t, "α", first.doc.input.TextValue())
 
 			e.show(first, d)
 			e.app.Key("!", "exclam", 0, 0)
-			require.Equal(t, "β!", textarea.Text(d.input))
+			require.Equal(t, "β!", d.input.TextValue())
 
 			e.app.Key("", "z", 0, input.Ctrl)
 			e.app.Key("", "z", 0, input.Ctrl)
-			require.Empty(t, textarea.Text(d.input))
+			require.Empty(t, d.input.TextValue())
 			e.app.Key("", "z", 0, input.Ctrl|input.Shift)
-			require.Equal(t, "β", textarea.Text(d.input))
+			require.Equal(t, "β", d.input.TextValue())
 		})
 	}
 }
@@ -94,7 +93,7 @@ func TestMain(t *testing.T) {
 	e.app.Key("", "o", 0, input.Ctrl)
 
 	d := e.active.doc
-	require.Equal(t, "package main\n", textarea.Text(d.input))
+	require.Equal(t, "package main\n", d.input.TextValue())
 
 	e.app.Key("x\r\n", "x", 0, 0)
 	require.True(t, d.dirty())

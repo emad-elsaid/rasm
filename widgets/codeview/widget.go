@@ -58,11 +58,6 @@ func (*Codeview) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "codeview", Flags: rasm.ClsInteractive}
 }
 
-// ScrollPos returns the vertical offset in pixels.
-func (w *Codeview) ScrollPos() int {
-	return w.Scroll
-}
-
 // SetScroll sets the vertical offset in pixels.
 func (w *Codeview) SetScroll(px int) {
 	w.Scroll = px

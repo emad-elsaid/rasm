@@ -8,7 +8,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,7 +22,7 @@ func maskOf(w, h int, v byte) []byte {
 }
 
 func TestGlyphAtlas_Stale(t *testing.T) {
-	first, second := gpu.NewTextResources(), gpu.NewTextResources()
+	first, second := text.NewResources(), text.NewResources()
 	atlas := NewGlyphAtlas(128)
 	require.False(t, atlas.Stale(first))
 	require.False(t, atlas.Stale(first))

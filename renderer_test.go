@@ -8,9 +8,9 @@ import (
 	"image"
 	"testing"
 
-	"github.com/emad-elsaid/rasm/text"
-
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,6 +19,51 @@ func TestNewRenderer(t *testing.T) {
 	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
 	require.Nil(t, rd.R)
+}
+
+func TestRenderer_Icon(t *testing.T) {
+	t.Run("FolderOutlineFollowsWindowTheme", func(t *testing.T) {
+		rd := NewRenderer()
+		render := func(border uint8) []uint32 {
+			frame := gpu.NewRaster(24, 24)
+			rd.BeginFrame(frame, 24, 24)
+
+			palette := *rd.Theme
+
+			palette.IconBorder = border
+			rd.Theme = &palette
+			rd.Fill(0, 0, 24, 24, [4]uint8{153, 153, 153, 255})
+			rd.Icon(icons.FileFolder(), 12, 12, nil, 1, 16)
+
+			return frame.Pixels()
+		}
+		plain := render(0)
+		outlined := render(142)
+		require.Equal(t, plain[12*24+12], outlined[12*24+12])
+		require.NotEqual(t, plain, outlined)
+		require.Equal(t, plain, render(0))
+	})
+
+	for _, tc := range []struct {
+		icon icons.Icon
+		size float32
+	}{
+		{icons.Checkmark(), 0},
+		{icons.Minus(), 16},
+	} {
+		t.Run(tc.icon.Name(), func(t *testing.T) {
+			r := gpu.NewRaster(24, 24)
+			testFrame(r).Icon(tc.icon, 12, 12, nil, 1, tc.size)
+
+			for _, p := range r.Pixels() {
+				if p&0x00FFFFFF != 0 {
+					return
+				}
+			}
+
+			t.Fatal("icon painted no pixels")
+		})
+	}
 }
 
 func TestRenderer_SetTextResources(t *testing.T) {

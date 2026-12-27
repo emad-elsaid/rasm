@@ -6,13 +6,14 @@ import (
 	"os"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
 func TestRaster_DrawTextRun(t *testing.T) {
 	t.Run("contextual LCD coverage", func(t *testing.T) {
-		fonts := NewTextResources()
+		fonts := text.NewResources()
 		run := fonts.LayoutFragment("", FontRTL|int(TextLCD), 28, "ببب", 2, 4).Drawable()
 		require.True(t, run.Contextual())
 		require.NotEmpty(t, run.LCDMask())
@@ -52,7 +53,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	})
 
 	t.Run("immutable contextual images", func(t *testing.T) {
-		fonts := NewTextResources()
+		fonts := text.NewResources()
 		run := fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4)
 		r := NewRaster(64, 48)
 
@@ -75,7 +76,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	})
 
 	t.Run("Joined Arabic fragment", func(t *testing.T) {
-		fonts := NewTextResources()
+		fonts := text.NewResources()
 		joined := fonts.LayoutFragment("", FontRTL, 28, "ببب", 2, 4)
 		require.True(t, joined.Contextual())
 
@@ -90,7 +91,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 		require.Equal(t, ref.Pixels(), target.Pixels())
 	})
 
-	fonts := NewTextResources()
+	fonts := text.NewResources()
 	require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
 
 	const mode = int(TextSnap | TextLCD)
@@ -148,7 +149,7 @@ func TestRaster_MeasureText(t *testing.T) {
 }
 
 func TestRaster_DrawText(t *testing.T) {
-	fonts := NewTextResources()
+	fonts := text.NewResources()
 
 	t.Run("ASCII color font on sink", func(t *testing.T) {
 		data, err := os.ReadFile("../text/testdata/Coral.ttf")
@@ -183,7 +184,7 @@ func TestRaster_DrawText(t *testing.T) {
 	})
 
 	t.Run("MissingGlyphAdvancesAndDrawsTofu", func(t *testing.T) {
-		data, err := DefaultFont()
+		data, err := text.DefaultFont()
 		require.NoError(t, err)
 		require.NoError(t, fonts.AddFont("tofu-test", 0, data))
 

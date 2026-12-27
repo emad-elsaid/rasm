@@ -63,7 +63,7 @@ func (b *Builder) SetTextResources(text *text.Resources) {
 // TextResources returns the bound resources or private fonts for standalone batches.
 func (b *Builder) TextResources() *text.Resources {
 	if b.text == nil {
-		b.text = gpu.NewTextResources()
+		b.text = text.NewResources()
 	}
 
 	return b.text

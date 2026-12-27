@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -89,7 +90,7 @@ func TestTextarea_TextValue(t *testing.T) {
 		Delete(n, 0, 4)
 		require.Same(t, line, n.contextual[index])
 
-		data, err := gpu.DefaultFont()
+		data, err := text.DefaultFont()
 		require.NoError(t, err)
 		require.NoError(t, rd.TextResources().AddFont("extra", 0, data))
 		taSync(rd, n)
@@ -171,13 +172,12 @@ func TestTextarea_TextValue(t *testing.T) {
 
 	ta := textareaRig(t, 200, 100)
 	ta.SetTextValue("one\ntwo")
-	require.Equal(t, "one\ntwo", Text(ta))
 	require.Equal(t, "one\ntwo", ta.TextValue())
 
 	Insert(ta, 3, "!")
 	require.Equal(t, "one!\ntwo", ta.TextValue())
 	Delete(ta, 3, 4)
-	require.Equal(t, "one\ntwo", Text(ta))
+	require.Equal(t, "one\ntwo", ta.TextValue())
 }
 
 func TestTextarea_SetValueString(t *testing.T) {
@@ -200,7 +200,7 @@ func TestTextarea_SetValueString(t *testing.T) {
 	}
 	ctx.Key("", "k", input.Ctrl)
 
-	require.Equal(t, "two\nlines", Text(ta))
+	require.Equal(t, "two\nlines", ta.TextValue())
 	require.Equal(t, []string{"two\nlines"}, changes)
 
 	undo, _ := ctx.History.Depth()
@@ -343,7 +343,7 @@ func TestTextarea_Ime(t *testing.T) {
 		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
 			Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
 		}))
-		require.Equal(t, "hello世界", Text(n))
+		require.Equal(t, "hello世界", n.TextValue())
 
 		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionEnd, nil))
 		require.False(t, ctx.IME.Composing())
@@ -358,19 +358,19 @@ func TestTextarea_Ime(t *testing.T) {
 		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 		ctx.FocusNode(nil)
 		require.Nil(t, ctx.Focus)
-		require.Equal(t, "hiあ", Text(n))
+		require.Equal(t, "hiあ", n.TextValue())
 	})
 }
 
-func TestDeleteSurrounding(t *testing.T) {
+func TestTextarea_DeleteSurrounding(t *testing.T) {
 	t.Run("caret inside a grapheme", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "ae\u0301b")
 		ctx.FocusNode(n)
 		SetCaret(n, 2)
 		require.False(t, ctx.IME.DeleteSurrounding(1, 0))
-		require.Equal(t, "ae\u0301b", Text(n))
+		require.Equal(t, "ae\u0301b", n.TextValue())
 		require.True(t, ctx.IME.DeleteSurrounding(1, 2))
-		require.Equal(t, "ab", Text(n))
+		require.Equal(t, "ab", n.TextValue())
 	})
 
 	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
@@ -380,16 +380,16 @@ func TestDeleteSurrounding(t *testing.T) {
 			ctx.FocusNode(n)
 			SetCaret(n, 1+len(cluster))
 			require.False(t, ctx.IME.DeleteSurrounding(len(cluster)-1, 0))
-			require.Equal(t, value, Text(n))
+			require.Equal(t, value, n.TextValue())
 			require.True(t, ctx.IME.DeleteSurrounding(len(cluster), 0))
-			require.Equal(t, "ab", Text(n))
+			require.Equal(t, "ab", n.TextValue())
 
 			require.True(t, ctx.History.Undo())
-			require.Equal(t, value, Text(n))
+			require.Equal(t, value, n.TextValue())
 
 			SetCaret(n, 1)
 			require.True(t, ctx.IME.DeleteSurrounding(0, len(cluster)))
-			require.Equal(t, "ab", Text(n))
+			require.Equal(t, "ab", n.TextValue())
 		})
 	}
 
@@ -399,9 +399,9 @@ func TestDeleteSurrounding(t *testing.T) {
 
 		n.anchor = 0
 
-		require.False(t, DeleteSurrounding(n, 1, 0))
+		require.False(t, n.DeleteSurrounding(1, 0))
 		require.Equal(t, 0, n.anchor)
-		require.Equal(t, "abc", Text(n))
+		require.Equal(t, "abc", n.TextValue())
 	})
 
 	t.Run("ImeTextareaDeleteSurrounding", func(t *testing.T) {
@@ -409,10 +409,10 @@ func TestDeleteSurrounding(t *testing.T) {
 		ctx.FocusNode(n)
 		SetCaret(n, 4)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
-		require.Equal(t, "abf", Text(n))
+		require.Equal(t, "abf", n.TextValue())
 		require.Equal(t, 2, Caret(n))
 		require.True(t, ctx.History.Undo())
-		require.Equal(t, "abcdef", Text(n))
+		require.Equal(t, "abcdef", n.TextValue())
 	})
 
 	t.Run("ImeTextareaDeleteSurroundingIgnoresSelection", func(t *testing.T) {
@@ -423,7 +423,7 @@ func TestDeleteSurrounding(t *testing.T) {
 		n.anchor = 1 // selects "bc"
 
 		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
-		require.Equal(t, "aef", Text(n))
+		require.Equal(t, "aef", n.TextValue())
 		require.Equal(t, 1, Caret(n))
 		require.Equal(t, -1, n.anchor)
 	})
@@ -451,7 +451,7 @@ func TestSetCaret(t *testing.T) {
 	See(ta, 0)
 	require.Equal(t, 0, ta.scroll)
 
-	SetCaret(ta, len(Text(ta)))
+	SetCaret(ta, len(ta.TextValue()))
 	See(ta, Caret(ta))
 	require.Equal(t, ta.nlines-vis, ta.scroll)
 
@@ -549,7 +549,7 @@ func TestCaret(t *testing.T) {
 			SetText(ta, "abcdef")
 			SetCaret(ta, c.caret)
 			Delete(ta, c.a, c.b)
-			require.Equal(t, c.text, Text(ta))
+			require.Equal(t, c.text, ta.TextValue())
 			require.Equal(t, c.wantCaret, Caret(ta))
 		})
 	}
@@ -570,7 +570,7 @@ func TestCaret(t *testing.T) {
 			SetText(ta, "abcdef")
 			SetCaret(ta, c.caret)
 			Insert(ta, c.off, "XY")
-			require.Equal(t, c.text, Text(ta))
+			require.Equal(t, c.text, ta.TextValue())
 			require.Equal(t, c.wantCaret, Caret(ta))
 		})
 	}
@@ -761,13 +761,12 @@ func TestTextarea_Press(t *testing.T) {
 	require.Equal(t, 4, Caret(ta), "the offset at the start of line 2")
 
 	ctx.Key("X", "X", 0)
-	require.Equal(t, "abc\nXdef", Text(ta))
+	require.Equal(t, "abc\nXdef", ta.TextValue())
 	ctx.Key("", "Return", 0)
-	require.Equal(t, "abc\nX\ndef", Text(ta), "Return inserts a newline")
+	require.Equal(t, "abc\nX\ndef", ta.TextValue(), "Return inserts a newline")
 	require.Same(t, ta.BaseWidget(), ctx.Focus, "Return keeps the text area focused")
 	ctx.Key("\t", "Tab", 0)
-	require.Equal(t, "abc\nX\n    def", Text(ta), "Tab inserts four spaces")
-	require.Equal(t, "abc\nX\n    def", Text(ta))
+	require.Equal(t, "abc\nX\n    def", ta.TextValue(), "Tab inserts four spaces")
 }
 
 func TestTextarea_Key(t *testing.T) {
@@ -1064,14 +1063,14 @@ func TestTextarea_Key(t *testing.T) {
 
 		SetCaret(ta, 11)
 		ctx.Key("", "v", input.Ctrl)
-		require.Equal(t, "hello worldhello", Text(ta))
+		require.Equal(t, "hello worldhello", ta.TextValue())
 
 		SetSelection(ta, 0, 5)
 		ctx.Key("", "x", input.Ctrl)
-		require.Equal(t, " worldhello", Text(ta))
+		require.Equal(t, " worldhello", ta.TextValue())
 		require.Equal(t, "hello", ctx.Clipboard.Get())
 
-		require.False(t, DeleteSelection(ta), "the cut cleared the selection")
+		require.False(t, ta.DeleteSelection(), "the cut cleared the selection")
 	})
 
 	t.Run("TextareaEmptyPasteClearsSelection", func(t *testing.T) {
@@ -1082,13 +1081,13 @@ func TestTextarea_Key(t *testing.T) {
 		ctx.Clipboard.Set("")
 		SetSelection(ta, 0, 3)
 		require.Equal(t, 1, ctx.Key("", "v", input.Ctrl))
-		require.Empty(t, Text(ta), "an empty clipboard still deletes the selection")
+		require.Empty(t, ta.TextValue(), "an empty clipboard still deletes the selection")
 
 		u, _ := ctx.History.Depth()
 
 		require.Equal(t, 1, u, "the paste recorded undo")
 		require.True(t, ctx.History.Undo())
-		require.Equal(t, "abc", Text(ta))
+		require.Equal(t, "abc", ta.TextValue())
 	})
 
 	t.Run("TextareaUndoRedo", func(t *testing.T) {
@@ -1099,11 +1098,11 @@ func TestTextarea_Key(t *testing.T) {
 		SetCaret(ta, 3)
 
 		ctx.Key("d", "d", 0)
-		require.Equal(t, "abcd", Text(ta))
+		require.Equal(t, "abcd", ta.TextValue())
 		ctx.Key("", "z", input.Ctrl)
-		require.Equal(t, "abc", Text(ta))
+		require.Equal(t, "abc", ta.TextValue())
 		ctx.Key("", "y", input.Ctrl)
-		require.Equal(t, "abcd", Text(ta))
+		require.Equal(t, "abcd", ta.TextValue())
 
 		undo, redo := ctx.History.Depth()
 		require.Equal(t, 1, undo)

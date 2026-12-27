@@ -364,11 +364,6 @@ func Delete(n *Textarea, a, b int) {
 	taRefresh(rd, n)
 }
 
-// DeleteSurrounding deletes up to before and after bytes at rune boundaries, preserving undo and live updates.
-func DeleteSurrounding(n *Textarea, before, after int) bool {
-	return n.DeleteSurrounding(before, after)
-}
-
 // DeleteSurrounding deletes whole graphemes around the caret through the key path.
 func (w *Textarea) DeleteSurrounding(before, after int) bool {
 	ctx := w.Ctx()
@@ -400,11 +395,6 @@ func SetCaret(n *Textarea, off int) {
 	taMove(t, off, -1, false)
 
 	n.Invalidate()
-}
-
-// DeleteSelection removes the selection and reports whether text was deleted.
-func DeleteSelection(n *Textarea) bool {
-	return n.DeleteSelection()
 }
 
 // DeleteSelection reports whether it removed selected text.
@@ -811,11 +801,6 @@ func (w *Textarea) replaceText(s string) {
 	t.anchor = -1
 
 	taRefresh(rd, w)
-}
-
-// Text returns the current buffer contents.
-func Text(n *Textarea) string {
-	return n.TextValue()
 }
 
 func taMove(t *textareaData, to, line int, extend bool) {

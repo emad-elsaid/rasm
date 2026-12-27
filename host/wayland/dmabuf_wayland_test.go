@@ -34,6 +34,10 @@ func dmaWords(b []byte) []uint32 {
 	return out
 }
 
+func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
+	return encode(paramsID, 3, bufferID, coordinate(w), coordinate(h), fourcc, flags)
+}
+
 func TestEncodeDmabufCreateParams(t *testing.T) {
 	require.Equal(t, []uint32{5, 12<<16 | 1, 9}, dmaWords(encodeDmabufCreateParams(5, 9)))
 
@@ -129,8 +133,7 @@ func TestHostState_DmabufFormats(t *testing.T) {
 
 		require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{2}}}, h.dmabufFormats())
 
-		_, ok := h.dmabufMainDevice()
-		require.True(t, ok)
+		require.True(t, h.dmabufOffer().HasMain)
 		require.Nil(t, (&hostState{}).dmabufFormats())
 	})
 
@@ -174,8 +177,8 @@ func TestHostState_DmabufFormats(t *testing.T) {
 		}
 
 		fm := h.dmabufFormats()
-		devn, ok := h.dmabufMainDevice()
-		t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, devn, ok, fm)
+		offer := h.dmabufOffer()
+		t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, offer.Main, offer.HasMain, fm)
 		require.NotEmpty(t, fm)
 
 		for _, f := range fm {
@@ -183,8 +186,8 @@ func TestHostState_DmabufFormats(t *testing.T) {
 		}
 
 		if h.dmabuf.version >= 4 {
-			require.True(t, ok)
-			require.NotEmpty(t, h.dmabuf.feedback.trancheList())
+			require.True(t, offer.HasMain)
+			require.NotEmpty(t, offer.Tranches)
 		}
 
 		require.NoError(t, h.err())
@@ -228,19 +231,43 @@ func TestDmabufGlobal_Dispatch(t *testing.T) {
 	}
 }
 
-func TestHostState_DmabufCreate(t *testing.T) {
+func immediateBuffer(t *testing.T, h *hostState, w, height int, plane dmabufPlane) *client.Buffer {
+	t.Helper()
+
+	ctx := h.dmabuf.Context()
+	p := &dmabufParams{h: h}
+	ctx.Register(p)
+
+	defer func() {
+		_ = writeIDs(p, 0)
+		ctx.Unregister(p)
+	}()
+
+	require.NoError(t, ctx.WriteMsg(encodeDmabufCreateParams(h.dmabuf.ID(), p.ID()), nil))
+	require.NoError(t, ctx.WriteMsg(encodeDmabufAdd(p.ID(), 0, plane, drmModLinear), unix.UnixRights(plane.FD)))
+
+	buf := client.NewBuffer(ctx)
+	msg := encodeDmabufCreateImmed(p.ID(), buf.ID(), w, height, drmFormatXRGB8888, 0)
+	require.NoError(t, ctx.WriteMsg(msg, nil))
+
+	return buf
+}
+
+func TestHostState_DmabufCreateAsync(t *testing.T) {
 	t.Run("DmabufCreateNoGlobal", func(t *testing.T) {
+		probe := &dmabufSet{w: 8, h: 8}
+		planes := []dmabufPlane{{FD: 3}}
+
 		for _, modifier := range []uint64{drmModLinear, drmModInvalid} {
-			_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, modifier, []dmabufPlane{{FD: 3}})
+			err := (&hostState{}).dmabufCreateAsync(probe, drmFormatARGB8888, modifier, planes, nil)
 			require.Error(t, err)
 		}
 
 		h := &hostState{dmabuf: &dmabufGlobal{}}
-		_, err := h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
-		require.Error(t, err)
+		require.Error(t, h.dmabufCreateAsync(probe, drmFormatARGB8888, 0, nil, nil))
 
-		_, err = h.dmabufCreate(8, 8, drmFormatARGB8888, 0, nil)
-		require.Error(t, err)
+		probe.w = 0
+		require.Error(t, h.dmabufCreateAsync(probe, drmFormatARGB8888, 0, planes, nil))
 	})
 
 	if !coretest.Live {
@@ -259,22 +286,6 @@ func TestHostState_DmabufCreate(t *testing.T) {
 
 		const w, hgt = 64, 64
 
-		var (
-			bufs     [2]*client.Buffer
-			released [2]bool
-		)
-
-		for i := range bufs {
-			fd := udmabuf(t, w*hgt*4)
-			defer func() { _ = unix.Close(fd) }()
-
-			b, err := h.dmabufCreate(w, hgt, drmFormatXRGB8888, drmModLinear, []dmabufPlane{{FD: fd, Stride: w * 4}})
-			require.NoError(t, err)
-
-			bufs[i] = b
-			b.SetReleaseHandler(func(client.BufferReleaseEvent) { released[i] = true })
-		}
-
 		pump := func(what string, cond func() bool) {
 			t.Helper()
 
@@ -288,7 +299,33 @@ func TestHostState_DmabufCreate(t *testing.T) {
 			}
 		}
 
-		for i, b := range bufs {
+		plane := func() dmabufPlane {
+			fd := udmabuf(t, w*hgt*4)
+			t.Cleanup(func() { _ = unix.Close(fd) })
+
+			return dmabufPlane{FD: fd, Stride: w * 4}
+		}
+		probe := &dmabufSet{w: w, h: hgt}
+
+		var first *client.Buffer
+
+		created, accepted, released := false, false, false
+		done := func(b *client.Buffer, ok bool) {
+			first, accepted, created = b, ok, true
+		}
+		require.NoError(t, h.dmabufCreateAsync(probe, drmFormatXRGB8888, drmModLinear, []dmabufPlane{plane()}, done))
+		pump("buffer creation", func() bool { return created })
+		require.True(t, accepted)
+		require.NotNil(t, first)
+
+		defer h.dmabufBufDestroy(first)
+
+		first.SetReleaseHandler(func(client.BufferReleaseEvent) { released = true })
+
+		second := immediateBuffer(t, h, w, hgt, plane())
+		defer func() { _ = second.Destroy() }()
+
+		for _, b := range []*client.Buffer{first, second} {
 			framed := false
 			cb, err := win.surface.Frame()
 			require.NoError(t, err)
@@ -297,12 +334,9 @@ func TestHostState_DmabufCreate(t *testing.T) {
 			require.NoError(t, win.surface.DamageBuffer(0, 0, w, hgt))
 			require.NoError(t, win.surface.Commit())
 			pump("frame callback", func() bool { return framed })
-
-			if i == 1 {
-				pump("release of the replaced buffer", func() bool { return released[0] })
-			}
 		}
 
+		pump("release of the replaced buffer", func() bool { return released })
 		require.NoError(t, h.err())
 	})
 }

@@ -90,12 +90,12 @@ func TestStops(t *testing.T) {
 
 	// add halfway to the next stop; remove makes the first stop active
 	AddStop(editor)
-	require.Equal(t, 4, ramp.Count(band))
+	require.Equal(t, 4, band.Count())
 	require.InDelta(t, 0.25, Stops(editor)[3].Pos, 1e-6)
 	require.InDelta(t, 0.25, Active(editor).Pos, 1e-6)
 	require.Len(t, got, 4)
 	RemoveStop(editor)
-	require.Equal(t, 3, ramp.Count(band))
+	require.Equal(t, 3, band.Count())
 	require.InDelta(t, 0.1, Active(editor).Pos, 1e-6)
 	require.Len(t, got, 3)
 
@@ -164,8 +164,8 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 	band := editor.band
 	require.NotNil(t, band)
 	require.Equal(t, "ramp", band.Type())
-	require.Equal(t, 3, ramp.Count(band))
-	require.Equal(t, 0, ramp.Active(band))
+	require.Equal(t, 3, band.Count())
+	require.Equal(t, 0, band.Active())
 	require.Equal(t, "Ease", Interpolation(editor))
 
 	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, Stops(editor))
@@ -193,8 +193,8 @@ func TestActive(t *testing.T) {
 	// the band's own change reports and re-syncs the controls
 	root := column.New(column.Opt{}, editor)
 	coretest.Bind(root)
-	ramp.AddStopAt(band, 0.75)
-	require.Equal(t, 3, ramp.Count(band))
+	band.AddStopAt(0.75)
+	require.Equal(t, 3, band.Count())
 	require.InDelta(t, 0.75, editor.position.Value, 1e-6)
 	require.Len(t, got, 3)
 	require.InDelta(t, 0.75, got[1].Pos, 1e-6)

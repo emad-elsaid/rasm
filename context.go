@@ -386,7 +386,27 @@ func (ctx *Context) Free() {
 
 // HitAt returns the widget under a window point, checking popups first.
 func (ctx *Context) HitAt(x, y int) *Base {
-	return ctx.hitAll(x, y)
+	for _, p := range slices.Backward(ctx.Popups.items) {
+		if p.Contains(x, y) {
+			return Hit(p, x, y)
+		}
+	}
+
+	lift := ctx.Overlay
+	if lift.Node == nil || y < ctx.HeaderHeight() && !lift.Node.IsWithin(ctx.Header()) {
+		return ctx.viewport.hit(ctx.Root, x, y)
+	}
+
+	if hit := lift.hit(x, y); hit != nil {
+		return hit
+	}
+
+	under := ctx.viewport.hit(ctx.Root, x, y)
+	if under.IsWithin(lift.Node) {
+		return nil
+	}
+
+	return under
 }
 
 // GrabHitAt returns an enabled drag target within the captured layer.
@@ -396,7 +416,7 @@ func (ctx *Context) GrabHitAt(x, y int) *Base {
 	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
 		target = Hit(layer, x, y)
 	} else {
-		target = ctx.hitAll(x, y)
+		target = ctx.HitAt(x, y)
 	}
 
 	if !ctx.canInteract(target) {
@@ -1049,7 +1069,7 @@ func (ctx *Context) Cancel(mods int) int {
 	ctx.pickPressed = false
 
 	touched := ctx.touch.State != TouchIdle
-	ctx.touchCancelAll()
+	ctx.CancelTouches()
 
 	r := ctx.cancelPointer(mods)
 
@@ -1101,7 +1121,7 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 		return 1
 	}
 
-	under := ctx.hitAll(x, y)
+	under := ctx.HitAt(x, y)
 	if under == nil || !under.EventsEnabled() {
 		return 0
 	}
@@ -1653,7 +1673,46 @@ func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods in
 
 // CancelTouches cancels every active contact.
 func (ctx *Context) CancelTouches() {
-	ctx.touchCancelAll()
+	t := &ctx.touch
+	if t.cancelling {
+		return
+	}
+
+	t.cancelling = true
+
+	defer func() { t.cancelling = false }()
+
+	down := false
+
+	for i := range t.C {
+		c := &t.C[i]
+		switch {
+		case c.role == contactRaw:
+			ctx.touchRaw(i, c.raw, input.TouchCancel, 0)
+
+			c.role = contactIdle
+			c.raw = nil
+		case c.role == contactLead:
+			ctx.touchLeadEnd(c, input.TouchCancel, 0, 0)
+
+			c.role = contactIdle
+		case c.role == contactPair && t.State == TouchPinch:
+			ctx.touchPairEnd(i, input.TouchCancel, 0)
+
+			c.role = contactIdle
+		}
+
+		down = down || c.role != contactFree
+	}
+
+	ctx.HideTouchOverlay()
+
+	// the fingers still down are followed until they lift
+	if down {
+		t.State = TouchSpent
+	} else {
+		t.State = TouchIdle
+	}
 }
 
 // CancelPress prevents a click on release when the host takes over the pointer.
@@ -2177,31 +2236,6 @@ func (ctx *Context) inputEntry(call func() int) int {
 	return r
 }
 
-// hitAll checks popups from front to back, then the header and the root below it.
-func (ctx *Context) hitAll(x, y int) *Base {
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if p.Contains(x, y) {
-			return Hit(p, x, y)
-		}
-	}
-
-	lift := ctx.Overlay
-	if lift.Node == nil || y < ctx.HeaderHeight() && !lift.Node.IsWithin(ctx.Header()) {
-		return ctx.viewport.hit(ctx.Root, x, y)
-	}
-
-	if hit := lift.hit(x, y); hit != nil {
-		return hit
-	}
-
-	under := ctx.viewport.hit(ctx.Root, x, y)
-	if under.IsWithin(lift.Node) {
-		return nil
-	}
-
-	return under
-}
-
 func (ctx *Context) makeEvent(target *Base, x, y, mods int) input.Event {
 	e := input.Event{X: x, Y: y, Mods: mods}
 	if target != nil {
@@ -2379,7 +2413,7 @@ func (ctx *Context) wrapPointer(x, y int) {
 func (ctx *Context) pickMotion(x, y, mods int) {
 	ctx.trackPointer(x, y, mods)
 	ctx.DismissHover()
-	ctx.setHover(ctx.hitAll(x, y))
+	ctx.setHover(ctx.HitAt(x, y))
 	ctx.updateCursor()
 }
 
@@ -2478,7 +2512,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		return changed | ctx.grabMotion(x, y, mods)
 	}
 
-	under := ctx.hitAll(x, y)
+	under := ctx.HitAt(x, y)
 	if under != ctx.Hover {
 		ctx.setHover(under)
 
@@ -2820,7 +2854,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	ctx.PointerX, ctx.PointerY = x, y
 
 	if ctx.touch.State != TouchControl {
-		ctx.setHover(ctx.hitAll(x, y))
+		ctx.setHover(ctx.HitAt(x, y))
 	}
 
 	ctx.updateCursor()
@@ -2892,7 +2926,7 @@ func (ctx *Context) pressTarget(x, y, button int) *Base {
 		return ctx.buttonsTarget(x, y, true)
 	}
 
-	return ctx.hitAll(x, y)
+	return ctx.HitAt(x, y)
 }
 
 // Bubbling lets an editor handle button events over interactive descendants.
@@ -2901,7 +2935,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 		return nil
 	}
 
-	for n := range ctx.hitAll(x, y).Lineage() {
+	for n := range ctx.HitAt(x, y).Lineage() {
 		if n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
 			return n
 		}
@@ -2947,7 +2981,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		return 1
 	}
 
-	under := ctx.hitAll(x, y)
+	under := ctx.HitAt(x, y)
 	if ctx.PreservesFocus(under) {
 		return 1
 	}
@@ -2955,7 +2989,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || under != ctx.hitAll(x, y) {
+		if ctx.Focus != nil || under != ctx.HitAt(x, y) {
 			return 1
 		}
 	}
@@ -2966,7 +3000,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	inPopup := ctx.insidePopup(x, y)
-	target := ctx.hitAll(x, y)
+	target := ctx.HitAt(x, y)
 
 	if !inPopup {
 		ctx.Popups.CloseAll()
@@ -3102,7 +3136,7 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
-	target := ctx.hitAll(x, y)
+	target := ctx.HitAt(x, y)
 	if target == nil {
 		return ctx.viewport.deepest(ctx.Root, x, y)
 	}
@@ -3120,7 +3154,7 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 		return nil
 	}
 
-	return ctx.hitAll(x, y)
+	return ctx.HitAt(x, y)
 }
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
@@ -3584,7 +3618,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 		return 1
 	}
 
-	if ctx.touchPresses(ctx.hitAll(x, y), x) {
+	if ctx.touchPresses(ctx.HitAt(x, y), x) {
 		t.State = TouchPress
 
 		ctx.Motion(x, y, mods|input.FromTouch)
@@ -3904,7 +3938,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	}
 
 	if ctx.Modal == nil && len(ctx.Popups.items) == 0 { // menus and tools take every finger as the pointer's
-		hit := ctx.hitAll(scalar.IRound(x), scalar.IRound(y))
+		hit := ctx.HitAt(scalar.IRound(x), scalar.IRound(y))
 		if hit != nil && hit.Enabled() {
 			if _, ok := hit.Widget.(TouchHandler); ok {
 				c.role = contactRaw
@@ -3962,49 +3996,6 @@ func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int)
 		return 0
 	default:
 		return 0
-	}
-}
-
-func (ctx *Context) touchCancelAll() {
-	t := &ctx.touch
-	if t.cancelling {
-		return
-	}
-
-	t.cancelling = true
-
-	defer func() { t.cancelling = false }()
-
-	down := false
-
-	for i := range t.C {
-		c := &t.C[i]
-		switch {
-		case c.role == contactRaw:
-			ctx.touchRaw(i, c.raw, input.TouchCancel, 0)
-
-			c.role = contactIdle
-			c.raw = nil
-		case c.role == contactLead:
-			ctx.touchLeadEnd(c, input.TouchCancel, 0, 0)
-
-			c.role = contactIdle
-		case c.role == contactPair && t.State == TouchPinch:
-			ctx.touchPairEnd(i, input.TouchCancel, 0)
-
-			c.role = contactIdle
-		}
-
-		down = down || c.role != contactFree
-	}
-
-	ctx.HideTouchOverlay()
-
-	// the fingers still down are followed until they lift
-	if down {
-		t.State = TouchSpent
-	} else {
-		t.State = TouchIdle
 	}
 }
 

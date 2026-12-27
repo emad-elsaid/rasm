@@ -15,8 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-const gpuEnv = selection.RendererEnv
-
 type presenterError string
 
 func (e presenterError) Error() string {

@@ -69,6 +69,7 @@ func (w *Meter) SetMin(value float64) {
 	w.Stale()
 
 	w.Vmin, w.HasMin = value, true
+	w.Invalidate()
 }
 
 // SetMax sets the upper bound of the gauge.
@@ -76,6 +77,7 @@ func (w *Meter) SetMax(value float64) {
 	w.Stale()
 
 	w.Vmax, w.HasMax = value, true
+	w.Invalidate()
 }
 
 // ClampValue applies the meter's active limits.
@@ -198,7 +200,16 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 		st = rasm.STDisabled
 	}
 
-	col := rd.WidgetState(&rd.Theme.Progress, st)
+	palette := rd.Theme.Progress
+
+	switch meterRegion(w) {
+	case 1:
+		palette.Item = [4]uint8{230, 160, 40, 255}
+	case 2:
+		palette.Item = [4]uint8{210, 65, 55, 255}
+	}
+
+	col := rd.WidgetState(&palette, st)
 	span := w.Vmax - w.Vmin
 	f := float32(0)
 

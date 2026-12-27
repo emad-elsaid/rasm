@@ -4,11 +4,7 @@
 
 package wayland
 
-import (
-	"github.com/emad-elsaid/rasm/host/selection"
-)
-
-const gpuEnv = selection.RendererEnv
+import "github.com/emad-elsaid/rasm/host/selection"
 
 type sentinel string
 

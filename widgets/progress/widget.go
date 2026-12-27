@@ -44,11 +44,6 @@ func (w *Progress) SetText(s string) {
 	w.caption.SetText(s)
 }
 
-// FactorAmount returns the fraction before display clamping.
-func (w *Progress) FactorAmount() float64 {
-	return w.Factor
-}
-
 // SetFactor updates the completion fraction.
 func (w *Progress) SetFactor(f float64) {
 	w.Factor = f

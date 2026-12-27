@@ -157,7 +157,7 @@ func (b *CommandBuffer) lcdText(x, y float32, run *text.Run, rgba [4]float32) {
 
 func (b *CommandBuffer) textResources() *text.Resources {
 	if b.fonts == nil {
-		b.fonts = NewTextResources()
+		b.fonts = text.NewResources()
 	}
 
 	return b.fonts

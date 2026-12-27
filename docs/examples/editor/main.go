@@ -407,7 +407,7 @@ func (e *editor) write(d *document, path string) {
 		return
 	}
 
-	src := textarea.Text(d.input)
+	src := d.input.TextValue()
 	data := src
 
 	if d.crlf {

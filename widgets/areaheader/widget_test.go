@@ -13,12 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func regionSetup() {
-}
-
-func TestScaledHeaderHeight(t *testing.T) {
-	regionSetup()
-
+func TestAreaheader_Measure(t *testing.T) {
 	testRD := rasm.NewRenderer()
 	h := New(rasm.Opt{})
 	b1 := button.New("View", button.Opt{})
@@ -37,8 +32,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	w1, _ := rasm.Natural(b1, testRD)
 	w2, _ := rasm.Natural(b2, testRD)
 	require.InDelta(t, 16*testRD.Scale()+w1+w2+2*gap, w, 0)
-	require.InDelta(t, scaledHeaderHeight(testRD), hh, 0)
-	require.InDelta(t, 26*testRD.Scale(), scaledHeaderHeight(testRD), 0)
+	require.InDelta(t, 26*testRD.Scale(), hh, 0)
 
 	rasm.Arrange(h, 10, 5, 400, hh, testRD)
 

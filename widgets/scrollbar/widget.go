@@ -65,11 +65,6 @@ func (w *Scrollbar) SetValue(value float64) {
 	rasm.StoreScalar(&w.Base, &w.Value, value, true, w.NoUndo)
 }
 
-// FactorAmount returns the last visible fraction.
-func (w *Scrollbar) FactorAmount() float64 {
-	return w.Factor
-}
-
 // SetFactor updates the last visible fraction and requests layout.
 func (w *Scrollbar) SetFactor(value float64) {
 	w.Factor = value

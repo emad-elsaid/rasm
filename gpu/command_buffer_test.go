@@ -5,6 +5,7 @@ package gpu
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/font/gofont/goregular"
 )
@@ -14,7 +15,7 @@ func TestCommandBuffer_Replay(t *testing.T) {
 		target := NewRaster(80, 30)
 		backend := NewSoftwareBackend(target)
 		prior := NewCommandBuffer()
-		fonts := NewTextResources()
+		fonts := text.NewResources()
 		require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
 		prior.SetTextResources(fonts)
 		prior.BeginFrame(80, 30)
@@ -39,7 +40,7 @@ func TestCommandBuffer_Replay(t *testing.T) {
 	})
 
 	t.Run("text uses each recorded font registry", func(t *testing.T) {
-		fonts := NewTextResources()
+		fonts := text.NewResources()
 		require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
 
 		run, _ := fonts.PrepareText("", 0, 16, "Mixed")

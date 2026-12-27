@@ -213,7 +213,7 @@ func TestWindow_SyncGPUPlan(t *testing.T) {
 	require.False(t, src.closed)
 
 	t.Run("AutoKeepsEffectiveRenderer", func(t *testing.T) {
-		t.Setenv(gpuEnv, selection.Auto)
+		t.Setenv(selection.RendererEnv, selection.Auto)
 		require.NoError(t, w.SetRenderer(selection.Auto))
 
 		_, err := w.syncGPUPlan(cands)
@@ -221,7 +221,7 @@ func TestWindow_SyncGPUPlan(t *testing.T) {
 		require.False(t, src.closed)
 		require.Same(t, src, w.presenter())
 
-		t.Setenv(gpuEnv, selection.Software)
+		t.Setenv(selection.RendererEnv, selection.Software)
 		require.NoError(t, w.SetRenderer(selection.Auto))
 
 		_, err = w.syncGPUPlan(cands)
@@ -391,7 +391,7 @@ func TestWindow_Presenter(t *testing.T) {
 		t.Run("WaylandVulkanLive", func(t *testing.T) {
 			liveHost(t)
 			t.Setenv(dmabufEnv, "0")
-			t.Setenv(gpuEnv, "vulkan")
+			t.Setenv(selection.RendererEnv, "vulkan")
 			t.Setenv("RASM_UI_SCALE", "1")
 
 			root := column.New(column.Opt{}).BaseWidget()

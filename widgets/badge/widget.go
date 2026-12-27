@@ -36,11 +36,6 @@ func New(title string, o Opt) *Badge {
 	return w
 }
 
-// BackgroundColor returns the custom pill fill.
-func (n *Badge) BackgroundColor() [4]float32 {
-	return n.BG
-}
-
 // SetBG sets the pill fill, restoring the theme color for zero alpha.
 func (n *Badge) SetBG(c [4]float32) {
 	n.BG = c

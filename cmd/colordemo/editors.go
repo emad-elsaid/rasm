@@ -85,7 +85,7 @@ func addEditors(
 	ramp.Set(rampWidget, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
-	ramp.SetInterpolation(rampWidget, 1) // ease
+	rampWidget.SetInterpolation(1) // ease
 
 	curveWidget := curve.New()
 
@@ -189,7 +189,7 @@ func checkEditors(
 func checkEditorValues(rampWidget *ramp.Ramp, curveWidget *curve.Curve) {
 	c := ramp.Evaluate(rampWidget, 0.5)
 	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
-	demoutil.Check("ramp stop count round-trips", ramp.Count(rampWidget) == 3)
+	demoutil.Check("ramp stop count round-trips", rampWidget.Count() == 3)
 	demoutil.Check("curve evaluates its S-curve",
 		curve.Evaluate(curveWidget, 0, 0.5) > 0.4 && curve.Evaluate(curveWidget, 0, 0.5) < 0.6)
 	demoutil.Check("curve point count round-trips", curve.Count(curveWidget, 0) == 4)
@@ -197,9 +197,9 @@ func checkEditorValues(rampWidget *ramp.Ramp, curveWidget *curve.Curve) {
 
 func exerciseEditors(rampWidget *ramp.Ramp, curveWidget *curve.Curve, normalWidget *normal.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
-	before := ramp.Count(rampWidget)
+	before := rampWidget.Count()
 	rampWidget.Press(&input.Event{X: rampWidget.X + rampWidget.W/2, Mods: input.Ctrl})
-	demoutil.Check("Ctrl+click adds a ramp stop", ramp.Count(rampWidget) == before+1)
+	demoutil.Check("Ctrl+click adds a ramp stop", rampWidget.Count() == before+1)
 	rampWidget.Release(&input.Event{})
 
 	beforePts := curve.Count(curveWidget, 0)

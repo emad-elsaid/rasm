@@ -86,6 +86,35 @@ func TestMeterRegion(t *testing.T) {
 }
 
 func TestMeter_Draw(t *testing.T) {
+	t.Run("range changes repaint the fill", func(t *testing.T) {
+		m := New(0.5, Opt{})
+		ctx := rasm.NewContext(m)
+
+		defer ctx.Free()
+
+		ctx.SetAnimations(false)
+
+		r := gpu.NewRaster(100, 20)
+		_, err := ctx.Render(r, 100, 20, true)
+		require.NoError(t, err)
+		require.False(t, ctx.NeedsRender())
+
+		for _, change := range []func(){
+			func() { m.SetMax(2) },
+			func() { m.SetMin(-1) },
+		} {
+			before := pixelAtRow10(r, 40)
+
+			change()
+			require.True(t, ctx.NeedsRender())
+
+			regions, err := ctx.Render(r, 100, 20, false)
+			require.NoError(t, err)
+			require.Positive(t, regions)
+			require.NotEqual(t, before, pixelAtRow10(r, 40))
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 20)
 	m := New(0, Opt{})
@@ -99,4 +128,26 @@ func TestMeter_Draw(t *testing.T) {
 
 	track := colors.RGBA(rd.ThemeSnapshot().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixelAtRow10(r, 90)&0xFF)/255, 0.02)
+
+	t.Run("thresholds change only the fill", func(t *testing.T) {
+		m.SetValueSilent(0.1)
+		m.SetBounds(0.2, 0.8, 0.1)
+		m.Draw(rd)
+
+		best, background := pixelAtRow10(r, 5), pixelAtRow10(r, 90)
+
+		m.SetOptimum(0.5)
+		m.Draw(rd)
+
+		warning := pixelAtRow10(r, 5)
+		require.NotEqual(t, best, warning)
+
+		m.SetOptimum(0.9)
+		m.Draw(rd)
+
+		worst := pixelAtRow10(r, 5)
+		require.NotEqual(t, best, worst)
+		require.NotEqual(t, warning, worst)
+		require.Equal(t, background, pixelAtRow10(r, 90))
+	})
 }

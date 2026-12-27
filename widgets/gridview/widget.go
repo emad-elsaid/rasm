@@ -84,11 +84,6 @@ func (w *Gridview) HoveredIndex() int {
 	return w.Hot
 }
 
-// ScrollPos returns the first visible tile row.
-func (w *Gridview) ScrollPos() int {
-	return w.Scroll
-}
-
 // SetScroll sets the first visible tile row.
 func (w *Gridview) SetScroll(row int) {
 	w.Scroll = row

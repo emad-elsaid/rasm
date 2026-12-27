@@ -88,7 +88,7 @@ func TestButton_Draw(t *testing.T) {
 	paint := func(text string) []uint32 {
 		n := New(text, Opt{})
 
-		n.SetImageSource("/nonexistent/button.png", rasm.FitContain)
+		n.SetImageSourceFS(nil, "/nonexistent/button.png", rasm.FitContain)
 
 		r := coretest.Frame(rd, 80, 24)
 

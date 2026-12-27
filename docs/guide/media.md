@@ -47,7 +47,7 @@ data to an existing node.
 
 ## Built-in icons
 
-`rasm.IconImage(icons.Play(), size, tint)` rasterizes SVG artwork for drawing.
+`icons.Play().SVGBitmapWithBorder(size, tint, 0)` rasterizes SVG artwork without a border.
 Ordinary widgets accept `icons.Icon` directly.
 Built-in icons use precompiled vector paths, rasterized at the requested size.
 After editing the SVG catalog in `cmd/iconbuild/svg_data.go`, run `go generate ./icons`

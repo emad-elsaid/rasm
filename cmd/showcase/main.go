@@ -1207,7 +1207,7 @@ func (d *demo) listSection() rasm.Widget {
 			items := list.ViewItems(listWidget)
 			if i >= 0 && i < len(items) {
 				items[i] = name
-				list.SetListViewItems(listWidget, items)
+				listWidget.SetItems(items)
 			}
 
 			d.flashf("list renamed %d → %q", i, name)
@@ -1219,14 +1219,14 @@ func (d *demo) listSection() rasm.Widget {
 		fixedRow(
 			button.New("Add", button.Opt{OnClick: func() {
 				items := append(list.ViewItems(listWidget), fmt.Sprintf("Item %d", len(list.ViewItems(listWidget))+1))
-				list.SetListViewItems(listWidget, items)
+				listWidget.SetItems(items)
 				d.flashf("list now has %d items", len(items))
 			}}),
 			button.New("Remove", button.Opt{Flat: true, OnClick: func() {
 				items := list.ViewItems(listWidget)
 				if len(items) > 1 {
 					items = items[:len(items)-1]
-					list.SetListViewItems(listWidget, items)
+					listWidget.SetItems(items)
 					d.flashf("list now has %d items", len(items))
 				}
 			}}),

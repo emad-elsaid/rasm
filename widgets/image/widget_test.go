@@ -38,7 +38,7 @@ func TestImage_Draw(t *testing.T) {
 	defer ctx.Free()
 
 	ctx.ImageCache().SetBudget(1 << 20)
-	n.SetImageSource(path, rasm.FitFill)
+	n.SetImageSourceFS(nil, path, rasm.FitFill)
 
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 

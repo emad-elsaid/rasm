@@ -6,7 +6,6 @@ import "github.com/emad-elsaid/rasm/text"
 
 // Text flags select rasterization, font style and language.
 const (
-	TextMonochrome     = text.TextMonochrome
 	TextWholeAdvances  = text.TextWholeAdvances
 	TextLinearCoverage = text.TextLinearCoverage
 	TextSnap           = text.TextSnap
@@ -21,18 +20,7 @@ const (
 	FontHanKO          = text.FontHanKO
 	FontLTR            = text.FontLTR
 	FontRTL            = text.FontRTL
-	ErrBadFont         = text.ErrBadFont
 )
-
-// NewTextResources creates an independent font registry and caches.
-func NewTextResources() *text.Resources {
-	return text.NewResources()
-}
-
-// DefaultFont returns a copy of the bundled font.
-func DefaultFont() ([]byte, error) {
-	return text.DefaultFont()
-}
 
 func runPixmap(x, y float32, run *text.Run, ink uint32) (*Pixmap, float32, float32) {
 	pixels, id := run.ImagePixels(ink)

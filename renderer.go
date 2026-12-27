@@ -238,14 +238,14 @@ func (rd *Renderer) TextResources() *text.Resources {
 	if rd.text == nil && rd.Ctx != nil {
 		c := rd.Ctx.cacheOwner()
 		if c.fonts == nil {
-			c.fonts = gpu.NewTextResources()
+			c.fonts = text.NewResources()
 		}
 
 		return c.fonts
 	}
 
 	if rd.text == nil {
-		rd.text = gpu.NewTextResources()
+		rd.text = text.NewResources()
 	}
 
 	return rd.text
@@ -625,9 +625,29 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	rd.R.Polygon(p[:], c)
 }
 
-// DrawNodeImage draws the widget's image in r with the given opacity.
+// DrawNodeImage centers the widget's image at its intrinsic size in r.
 func (rd *Renderer) DrawNodeImage(n *Base, r image.Rectangle, alpha float32) {
-	rd.nodeImageDraw(n, r, alpha)
+	d := nodeImageData(n)
+	if d == nil {
+		return
+	}
+
+	w, h, ok := d.ImageSize()
+	if !ok {
+		return
+	}
+
+	box := [4]float32{
+		float32(r.Min.X + (r.Dx()-w)/2), float32(r.Min.Y + (r.Dy()-h)/2),
+		float32(w), float32(h),
+	}
+	ctx := rd.Ctx
+
+	if ctx == nil {
+		ctx = n.Ctx()
+	}
+
+	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }
 
 // DrawNodeImageFit draws a specific image frame with explicit fitting and destination bounds.
@@ -1078,31 +1098,6 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	}
 
 	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
-}
-
-// nodeImageDraw centers the image at its intrinsic size.
-func (rd *Renderer) nodeImageDraw(n *Base, r image.Rectangle, alpha float32) {
-	d := nodeImageData(n)
-	if d == nil {
-		return
-	}
-
-	w, h, ok := d.ImageSize()
-	if !ok {
-		return
-	}
-
-	box := [4]float32{
-		float32(r.Min.X + (r.Dx()-w)/2), float32(r.Min.Y + (r.Dy()-h)/2),
-		float32(w), float32(h),
-	}
-	ctx := rd.Ctx
-
-	if ctx == nil {
-		ctx = n.Ctx()
-	}
-
-	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }
 
 func (rd *Renderer) closeShaders() {

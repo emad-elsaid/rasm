@@ -716,7 +716,7 @@ func TestWindow_Dispatch(t *testing.T) {
 func TestWindow_GPU(t *testing.T) {
 	t.Run("GPUAutoUsesSoftwareWithoutDisplay", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
-		t.Setenv(gpuEnv, "")
+		t.Setenv(selection.RendererEnv, "")
 
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
@@ -730,7 +730,7 @@ func TestWindow_GPU(t *testing.T) {
 
 	t.Run("GPUUnavailableFallsBackToSoftware", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
-		t.Setenv(gpuEnv, "gl")
+		t.Setenv(selection.RendererEnv, "gl")
 
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
@@ -762,7 +762,7 @@ func TestWindow_SetRenderer(t *testing.T) {
 
 func TestWindow_SetGPU(t *testing.T) {
 	t.Setenv("DISPLAY", "")
-	t.Setenv(gpuEnv, "")
+	t.Setenv(selection.RendererEnv, "")
 
 	w := &Window{gpuWanted: true, gpuAPI: selection.Auto}
 	require.NoError(t, w.SetGPU(false))
@@ -770,7 +770,7 @@ func TestWindow_SetGPU(t *testing.T) {
 	require.Equal(t, selection.Software, w.gpuAPI)
 	require.Equal(t, selection.Software, w.RendererName())
 
-	t.Setenv(gpuEnv, "invalid")
+	t.Setenv(selection.RendererEnv, "invalid")
 	require.ErrorIs(t, w.SetGPU(true), selection.ErrUnknownRenderer)
 	require.False(t, w.gpuWanted)
 }

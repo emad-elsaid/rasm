@@ -9,5 +9,4 @@ type WindowCallbacks struct {
 	OnClose func(data any, win HostWindow) bool
 	OnFrame func(data any, win HostWindow)
 	OnFocus func(data any, win HostWindow, active bool)
-	HitTest func(data any, win HostWindow, x, y int)
 }
