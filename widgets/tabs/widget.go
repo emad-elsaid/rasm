@@ -93,7 +93,6 @@ type tabLayout struct {
 	generation  any
 	scale, size float32
 	direction   int
-	backend     bool
 	metrics     *byte
 }
 
@@ -102,12 +101,8 @@ func (g *tabLayout) valid(rd *rasm.Renderer, revision uint64) bool {
 		return false
 	}
 
-	if rd.R != nil && g.metrics != rd.R.TextMetricsID() {
-		return false
-	}
-
 	return g.scale == rd.Scale() && g.size == rd.FontSize() && g.direction == rd.TextDirection &&
-		g.backend == rd.UsesBackendMetrics()
+		g.metrics == rd.TextMetricsID()
 }
 
 func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
@@ -122,7 +117,7 @@ func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
 		tabs:     slices.Grow(g.tabs[:0], len(labels)),
 		revision: n.revision, epoch: rd.LayoutEpoch(), generation: rd.TextResources().TextGeneration(),
 		scale: rd.Scale(), size: rd.FontSize(), direction: rd.TextDirection,
-		backend: rd.UsesBackendMetrics(), metrics: rd.R.TextMetricsID(),
+		metrics: rd.TextMetricsID(),
 	}
 	for i, label := range labels {
 		if i > 0 {

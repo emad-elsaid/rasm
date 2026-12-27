@@ -399,21 +399,38 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 
 func TestMeasureTabs(t *testing.T) {
 	t.Run("replacement backend", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}}, Opt{})
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
 		ctx := rasm.NewContext(n)
 
 		defer ctx.Free()
 
 		rd := rasm.RendererOf(n)
 
-		for _, width := range []int{20, 40} {
+		rd.ViewScale = 1.125
+
+		for i, width := range []int{20, 40} {
+			calls := 0
 			r := gpu.NewRaster(160, 100)
 			r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+				calls++
+
 				return float32(width), true
 			}})
 			rd.BeginFrame(r, 160, 100)
-			require.Equal(t, width+2*rd.Unit(), measureTabs(rd, n).total)
+
+			if i == 0 {
+				measureTabs(rd, n)
+			}
+
 			rd.EndFrame()
+
+			var item a11y.Node
+
+			require.True(t, n.A11yItem(0, &item))
+			require.InDelta(t, width+2*rd.Unit(), item.W, 0)
+			require.True(t, n.A11yItem(1, &item))
+			require.InDelta(t, width+2*rd.Unit()+2, item.X, 0)
+			require.Equal(t, 2, calls)
 		}
 	})
 
