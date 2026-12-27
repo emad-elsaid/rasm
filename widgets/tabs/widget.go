@@ -412,15 +412,23 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 	n.Hot = -1
 }
 
-// ArrangePage shows only the selected page in the space beside the strip.
+// ArrangePage suppresses inactive pages and commits edits on the departing page.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := n.Pages()
+	current := n.Current
+
 	for i, c := range pages {
-		c.SetLayoutVisible(i == n.Current)
+		c.SetLayoutHidden(i != current)
+
+		if n.Current != current {
+			n.owner.Reflow()
+
+			return
+		}
 	}
 
-	if n.Current >= 0 && n.Current < len(pages) {
-		rasm.Arrange(pages[n.Current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	if current >= 0 && current < len(pages) {
+		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
 }
 

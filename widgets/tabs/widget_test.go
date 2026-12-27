@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -184,6 +185,106 @@ func TestTabs_Arrange(t *testing.T) {
 		n.W = 3000
 		n.Arrange(rd)
 		require.Zero(t, n.ScrollX)
+	})
+}
+
+func TestStrip_ArrangePage(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		switchTo func(*Strip, int)
+	}{
+		{"Select", (*Strip).Select},
+		{"SetCurrent", (*Strip).SetCurrent},
+		{"SelectTab", (*Strip).SelectTab},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			field := textfield.New("", "A", textfield.Opt{Live: true})
+			n := New([]Tab{{Page: field}, {}}, Opt{})
+			s := coretest.New(n, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			require.Same(t, &field.Base, s.Focus())
+			tc.switchTo(&n.Strip, 1)
+			s.Ctx.Layout()
+			s.Key("z", "z", 0)
+			require.False(t, field.Visible())
+			require.Equal(t, "A", field.Text)
+			require.Nil(t, s.Focus())
+
+			field.SetVisible(false)
+			n.Select(0)
+			s.Frame()
+			require.False(t, field.Visible())
+			field.SetVisible(true)
+			s.Frame()
+			require.True(t, field.Visible())
+			require.Nil(t, s.Focus())
+		})
+	}
+
+	t.Run("commit redirects selection", func(t *testing.T) {
+		var (
+			changes []string
+			n       *Tabs
+		)
+
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(value string) {
+			changes = append(changes, value)
+
+			n.Select(0)
+		}})
+		page := column.New(column.Opt{}, field)
+
+		n = New([]Tab{{}, {Page: page}, {}}, Opt{Current: 1})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		require.True(t, s.Ctx.IME.Composing())
+		require.Empty(t, changes)
+
+		n.Select(2)
+		s.Frame()
+		require.Equal(t, []string{"文"}, changes)
+		require.Nil(t, s.Focus())
+		require.False(t, s.Ctx.IME.Composing())
+		require.Zero(t, n.Current)
+		require.True(t, n.Pages()[0].Visible())
+		require.False(t, page.Visible())
+		require.False(t, n.Pages()[2].Visible())
+	})
+
+	t.Run("cancel touch selection", func(t *testing.T) {
+		field := textfield.New("", "one two", textfield.Opt{Live: true})
+		page := column.New(column.Opt{Padding: 70}, field)
+		n := New([]Tab{{Page: page}, {}}, Opt{})
+		s := coretest.New(n, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Frame()
+
+		x, y := float32(20), float32(field.Y-30)
+		s.Touch(1, input.TouchDown, x, y, 0)
+
+		hit := s.Ctx.Grab
+		require.True(t, hit.IsWithin(&field.Base))
+		n.Select(1)
+		s.Frame()
+		require.Nil(t, hit.Ctx())
+		s.Touch(1, input.TouchUp, x, y, 0)
+		require.Empty(t, s.Clipboard())
+		require.Equal(t, "one two", field.Text)
 	})
 }
 

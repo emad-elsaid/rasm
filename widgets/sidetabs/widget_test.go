@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -94,6 +95,28 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 	y := sideTabY(n, i) - n.Scroll
 	require.GreaterOrEqual(t, y, n.Y)
 	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
+}
+
+func TestSidetabs_Arrange(t *testing.T) {
+	field := textfield.New("", "A", textfield.Opt{Live: true})
+	n := New([]SideTab{{Page: field}, {}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+	s.Press(field.X+5, field.Y+5, 0)
+	require.Same(t, &field.Base, s.Ctx.Grab)
+	s.Ctx.Popups.Open(text.New("popup", text.Opt{}), field, nil)
+	require.Equal(t, 1, s.Ctx.Popups.Len())
+
+	n.Select(1)
+	s.Frame()
+	require.Nil(t, s.Ctx.Grab)
+	require.Nil(t, s.Focus())
+	require.Zero(t, s.Ctx.Popups.Len())
+	s.Release(field.X+5, field.Y+5, 0)
+	require.Nil(t, s.Focus())
 }
 
 func TestSidetabs_Hit(t *testing.T) {
