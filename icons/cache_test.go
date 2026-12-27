@@ -72,6 +72,31 @@ func TestCache_Bitmap(t *testing.T) {
 		require.NotSame(t, second, bitmap(1))
 	})
 
+	for _, tc := range []struct{ size, keys, maxMisses int }{
+		{40, 700, 0},
+		{12, svgCacheMax + 1, 2},
+		{80, svgCacheBytes/(80*80*4) + 1, 2},
+	} {
+		t.Run(fmt.Sprintf("%dpx/%d tints", tc.size, tc.keys), func(t *testing.T) {
+			var cache Cache
+
+			first := make([]*gpu.Pixmap, tc.keys)
+			for i := range first {
+				first[i] = cache.Bitmap(ObjectData(), tc.size, paletteTint(i), 0)
+			}
+
+			misses := 0
+
+			for i, p := range first {
+				if cache.Bitmap(ObjectData(), tc.size, paletteTint(i), 0) != p {
+					misses++
+				}
+			}
+
+			require.LessOrEqual(t, misses, tc.maxMisses)
+		})
+	}
+
 	t.Run("border and multicolor", func(t *testing.T) {
 		var cache Cache
 

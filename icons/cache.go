@@ -33,18 +33,19 @@ type cacheKey struct {
 
 const (
 	svgCacheMax   = 1024
-	svgCacheBytes = 4 << 20
+	svgCacheBytes = svgCacheMax * 64 * 64 * 4
 )
 
-// Cache reuses up to 1024 bitmaps and 4 MiB of pixels on one UI goroutine.
+// Cache reuses up to 1024 bitmaps and 16 MiB of pixels on one UI goroutine.
 type Cache struct {
 	*bitmapCache
 }
 
 type bitmapCache struct {
-	entries map[cacheKey]cacheEntry
-	order   list.List
-	bytes   int
+	entries   map[cacheKey]cacheEntry
+	order     list.List
+	bytes     int
+	probation bool
 }
 
 type cacheEntry struct {
@@ -154,6 +155,8 @@ func (cache *Cache) put(key cacheKey, p *gpu.Pixmap) {
 	}
 
 	bytes := len(p.PX) * 4
+	evicted := false
+
 	for len(cache.entries) >= svgCacheMax || cache.bytes+bytes > svgCacheBytes {
 		oldest, ok := cache.order.Remove(cache.order.Back()).(cacheKey)
 		if !ok {
@@ -162,9 +165,20 @@ func (cache *Cache) put(key cacheKey, p *gpu.Pixmap) {
 
 		cache.bytes -= cache.entries[oldest].bytes
 		delete(cache.entries, oldest)
+
+		evicted = true
 	}
 
-	cache.entries[key] = cacheEntry{p, cache.order.PushFront(key), bytes}
+	// Alternate insertion ends to break cyclic eviction chains while admitting new working sets.
+	recent := cache.order.PushFront(key)
+	if evicted {
+		cache.probation = !cache.probation
+		if cache.probation {
+			cache.order.MoveToBack(recent)
+		}
+	}
+
+	cache.entries[key] = cacheEntry{p, recent, bytes}
 
 	cache.bytes += bytes
 }
