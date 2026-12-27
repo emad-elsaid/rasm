@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -479,6 +480,54 @@ func ExampleContext() {
 	fmt.Println(ctx.Clipboard.Get())
 
 	// Output: hello
+}
+
+func ExampleContext_Bind() {
+	rows := list.New([]string{"Mail", "Notes"}, 0, list.Opt{})
+	root := column.New(column.Opt{}, rows)
+	s := coretest.New(root, 320, 160)
+	a11y.Install(s.Ctx)
+	s.Frame()
+
+	remove := s.Ctx.Bind("ctrl+n", func() { rows.SetValue(1) })
+	s.Key("", "n", input.Ctrl)
+
+	if selected := int(rows.ScalarValue()); selected >= 0 {
+		fmt.Print(rows.ItemText(selected), " ")
+	}
+
+	remove()
+	rows.ClearSelection()
+	s.Key("", "n", input.Ctrl)
+	fmt.Print(rows.ScalarValue(), " ")
+
+	var request a11y.Request
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	for _, node := range nodes {
+		if node.Name == "Notes" {
+			request = a11y.Request{ID: node.ID, Action: a11y.Click}
+
+			break
+		}
+	}
+
+	fmt.Print(a11y.Action(s.Ctx, &request), " ")
+	root.Remove(rows)
+	root.Add(list.New([]string{"Mail", "Notes"}, 0, list.Opt{}))
+	s.Frame()
+	a11y.Tree(s.Ctx, "")
+	fmt.Print(a11y.Action(s.Ctx, &request), " ")
+	s.Close()
+
+	next := coretest.New(root, 320, 160)
+
+	defer next.Close()
+
+	next.Frame()
+	fmt.Println(root.Ctx() == next.Ctx)
+
+	// Output: Notes -1 true false true
 }
 
 func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.Scope, methods []string) {
