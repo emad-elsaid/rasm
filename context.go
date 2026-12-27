@@ -1967,13 +1967,37 @@ func (ctx *Context) dropLift(subtree *Base) {
 
 // damageForget invalidates the subtree's previous bounds and clears shown from parent to children.
 func (ctx *Context) damageForget(n *Base, inPopup bool) {
+	clip := Pixels(0, 0, ctx.WinW, ctx.WinH)
+	for p := n; p.parent != nil && !ctx.layerRoot(p); p = p.parent {
+		clip = ctx.previousClip(p.parent, clip)
+	}
+
+	ctx.forgetShown(n, inPopup, clip)
+}
+
+func (ctx *Context) previousClip(n *Base, clip image.Rectangle) image.Rectangle {
+	if old, ok := ctx.clips[n]; ok {
+		clip = clip.Intersect(old)
+	}
+
+	if _, ok := n.widget.(clippedViewport); ok {
+		clip = clip.Intersect(n.shown)
+	}
+
+	return clip
+}
+
+func (ctx *Context) forgetShown(n *Base, inPopup bool, clip image.Rectangle) {
+	clip = ctx.previousClip(n, clip)
+	delete(ctx.clips, n)
+
 	if !n.shown.Empty() {
-		ctx.damageGrown(n.shown, damageMargin(n, inPopup))
+		ctx.DirtyRect(n.shown.Inset(-damageMargin(n, inPopup)).Intersect(clip))
 	}
 
 	n.shown = image.Rectangle{}
 	for _, k := range n.ChildBases() {
-		ctx.damageForget(k, inPopup || n.Meta.Flags&ClsPopup != 0)
+		ctx.forgetShown(k, inPopup || n.Meta.Flags&ClsPopup != 0, clip)
 	}
 }
 
@@ -4270,12 +4294,7 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))
 	}
 
-	for ; n.parent != nil; n = n.parent {
-		// Layers draw independently of their anchors' clips.
-		if n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0 {
-			break
-		}
-
+	for ; n.parent != nil && !ctx.layerRoot(n); n = n.parent {
 		if _, ok := n.parent.widget.(clippedViewport); ok {
 			r = r.Intersect(NodeRect(n.parent))
 		}
@@ -4284,6 +4303,11 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 	}
 
 	return r
+}
+
+// Layers draw independently of their anchors' clips.
+func (ctx *Context) layerRoot(n *Base) bool {
+	return n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0
 }
 
 // Hit returns the topmost interactive widget at (x, y), or nil if none matches.

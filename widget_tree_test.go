@@ -262,6 +262,44 @@ func TestBase_Redraw(t *testing.T) {
 		require.True(t, slices.Equal(partial, r.Pixels()))
 	})
 
+	for _, tc := range []struct {
+		name string
+		clip int
+	}{
+		{"viewport", 0},
+		{"explicit clip", 40},
+	} {
+		t.Run("replacing overflow with "+tc.name, func(t *testing.T) {
+			label := "A"
+			list := virtuallist.New(1, func(int) rasm.Widget {
+				return text.New(strings.Repeat(label+"\n", 14)+label, text.Opt{})
+			}, virtuallist.Opt{Height: 60})
+			clip := image.Rect(0, 0, 200, 60)
+			if tc.clip != 0 {
+				clip.Max.Y = tc.clip
+				list.SetGeometry(rasm.Geom{HasClip: true, Clip: clip})
+			}
+
+			next := text.New("Unrelated", text.Opt{})
+			ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, list, next))
+			draw()
+			require.Equal(t, 90, next.Y)
+			require.Greater(t, list.ChildBase(0).H, next.Y)
+
+			var damage image.Rectangle
+			ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+			label = "B"
+			list.Refresh(0)
+			partial := slices.Clone(draw())
+			require.False(t, damage.Empty())
+			require.True(t, damage.In(clip), "damage: %v", damage)
+
+			ctx.Trace = nil
+			ctx.Redraw()
+			require.True(t, slices.Equal(partial, draw()))
+		})
+	}
+
 	t.Run("mounted rows at unchanged bounds", func(t *testing.T) {
 		var built int
 
