@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
@@ -21,6 +22,31 @@ type rowOwner struct {
 
 func (w *rowOwner) Init() {
 	rasm.InitBase(w, &w.rows)
+}
+
+func (w *rowOwner) addRow(child rasm.Widget) bool {
+	return w.rows.Add(child)
+}
+
+type fixedRows struct {
+	rowOwner
+	title inlineButton
+}
+
+func (w *fixedRows) Init() {
+	rasm.InitBase(w, &w.rows)
+}
+
+func (*fixedRows) ChildCount() int {
+	return 1
+}
+
+func (w *fixedRows) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.title
+	}
+
+	return nil
 }
 
 type paneOwner struct {
@@ -56,18 +82,54 @@ func (w *paneOwner) Accept(child *rasm.Base) bool {
 }
 
 func (w *paneOwner) Detach(child *rasm.Base) {
-	if child.Detaching() && child.ParentWidget() == w && child.Ctx().Focus == child {
+	if w.Ctx() != nil && child.Detaching() && child.ParentWidget() == w && child.Ctx().Focus == child {
 		w.events = append(w.events, "detach while focused")
 	}
 }
 
 func (w *paneOwner) Detached(child *rasm.Base) {
-	if child.Parent() == nil && w.Ctx().Focus == nil && w.ChildIndex(child) < 0 {
+	if w.Ctx() != nil && child.Parent() == nil && w.Ctx().Focus == nil && w.ChildIndex(child) < 0 {
 		w.events = append(w.events, "detached after cleanup")
 	}
 }
 
 func TestChildList_Add(t *testing.T) {
+	t.Run("promoted insertion cannot detach an unrepresented child", func(t *testing.T) {
+		w := &fixedRows{}
+		w.Init()
+
+		field := textfield.New("", "draft", textfield.Opt{})
+		source := column.New(column.Opt{}, field)
+		s := coretest.New(column.New(column.Opt{}, source, w), 240, 100)
+
+		defer s.Close()
+
+		field.Activate()
+
+		edit := field.Edit
+		require.NotNil(t, edit)
+		require.False(t, w.addRow(field))
+		require.Same(t, source, field.ParentWidget())
+		require.Same(t, field, source.Child(0))
+		require.Same(t, &field.Base, s.Focus())
+		require.Same(t, edit, field.Edit)
+		require.Zero(t, w.rows.ChildCount())
+	})
+
+	t.Run("literal insertion and remount initialize once", func(t *testing.T) {
+		w := &rowOwner{}
+		w.Init()
+
+		child := &inlineButton{}
+		require.True(t, w.rows.Add(child))
+		require.Same(t, child, w.Child(0))
+		require.True(t, w.rows.Remove(child))
+
+		parent := column.New(column.Opt{}, child)
+		require.Same(t, parent, child.ParentWidget())
+		require.Equal(t, 1, child.inits)
+	})
+
 	t.Run("only the bound list can change membership", func(t *testing.T) {
 		w := &rowOwner{}
 		w.Init()
@@ -178,6 +240,32 @@ func TestChildList_Move(t *testing.T) {
 }
 
 func TestChildList_Remove(t *testing.T) {
+	t.Run("animation cleanup removing its row cannot skip the next row", func(t *testing.T) {
+		w := &paneOwner{}
+		w.Init()
+
+		first, second := newDot(), newDot()
+		require.True(t, w.controls.Add(first))
+		require.True(t, w.controls.Add(second))
+
+		root := column.New(column.Opt{}, w)
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() { w.controls.Remove(first) }
+		anim.Setter(first.SetHeight).To(3).Options(opts).Play(first.AnimationPlayer()).Release()
+		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
+		require.True(t, ctx.Playback.Active())
+
+		root.Remove(w)
+		require.Nil(t, first.Parent())
+		require.Same(t, second, w.controls.Child(0))
+		require.False(t, ctx.Playback.Active())
+	})
+
 	t.Run("borrowing preserves owner control", func(t *testing.T) {
 		w := &rowOwner{}
 		w.Init()

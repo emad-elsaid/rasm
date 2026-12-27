@@ -29,7 +29,12 @@ func deepest(n *Base, x, y int) *Base {
 	}
 
 	for i := n.ChildCount() - 1; i >= 0; i-- {
-		if f := deepest(n.ChildBase(i), x, y); f != nil {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := deepest(child, x, y); f != nil {
 			return f
 		}
 	}

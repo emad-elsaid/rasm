@@ -97,6 +97,7 @@ type inlineButton struct {
 	counterButton
 	name                        string
 	inits, frames, destructions int
+	animate                     bool
 }
 
 func (b *inlineButton) Init() {
@@ -117,6 +118,9 @@ func (b *inlineButton) Activate() {
 
 func (b *inlineButton) Frame() {
 	b.frames++
+	if b.animate {
+		b.RequestFrame(0)
+	}
 }
 
 func (b *inlineButton) Draw(rd *rasm.Renderer) {
@@ -166,10 +170,12 @@ type fixedSidebar struct {
 	column.Column
 	title inlineButton
 	pair  overlappingButtons
+	inits int
 }
 
 func (s *fixedSidebar) Init() {
-	s.Column.InitFor(s)
+	s.inits++
+	s.InitFor(s)
 }
 
 func (*fixedSidebar) ChildCount() int {
@@ -187,7 +193,103 @@ func (s *fixedSidebar) Child(i int) rasm.Widget {
 	return nil
 }
 
+func TestBase_Children(t *testing.T) {
+	for _, kind := range []string{"fixed", "dynamic"} {
+		t.Run("borrowed "+kind, func(t *testing.T) {
+			w := &fixedSidebar{}
+			w.Init()
+
+			owner, body, sibling := &w.Base, &w.title, &w.pair.top
+			if kind == "dynamic" {
+				body, sibling = &inlineButton{}, &inlineButton{}
+				body.Init()
+				sibling.Init()
+
+				owner = column.New(column.Opt{}, body, sibling).BaseWidget()
+			}
+
+			body.name, sibling.name = "Body", "After"
+
+			s := coretest.New(owner, 480, 320)
+
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			panel := popoverpanel.New(owner, &body.Base)
+
+			panel.Placement().AtX, panel.Placement().AtY = 36, 0
+			s.Ctx.Popups.Open(panel, owner, nil)
+
+			bounds := body.LayoutRect
+			require.NotEqual(t, original, bounds)
+			require.Same(t, body, owner.Child(0))
+			require.Equal(t, 0, owner.ChildIndex(&body.Base))
+			require.Equal(t, []rasm.Widget{owner.Child(1)}, slices.Collect(owner.Children()))
+
+			draws, before := 0, body.frames
+
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+				if n == &body.Base {
+					draws++
+				}
+			}}
+			body.animate = true
+			body.RequestFrame(0)
+			owner.Relayout()
+			s.Frame()
+
+			ids := 0
+			nodes, _ := a11y.Tree(s.Ctx, "Window")
+
+			for _, node := range nodes {
+				if node.ID == body.Accessibility.ID(-1) {
+					ids++
+				}
+			}
+
+			require.Equal(t, 1, draws)
+			require.Equal(t, 1, body.frames-before)
+			require.Equal(t, 1, ids)
+			require.Equal(t, bounds, body.LayoutRect)
+			require.Equal(t, sibling.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "After").ID)
+			require.NotSame(t, &body.Base, rasm.Hit(owner, body.X+2, body.Y+2))
+
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+			require.Equal(t, original, body.LayoutRect)
+			require.Same(t, owner, body.Parent())
+		})
+	}
+}
+
 func TestBase_ChildBases(t *testing.T) {
+	t.Run("literal roots and nested fields initialize once", func(t *testing.T) {
+		w := &fixedSidebar{}
+		for range 2 {
+			ctx := rasm.NewContext(w)
+			require.Same(t, &w.Base, ctx.Root)
+			require.Same(t, w, ctx.Root.Widget())
+			require.Equal(t, 1, w.inits)
+			require.Same(t, &w.pair, w.pair.top.ParentWidget())
+			require.Equal(t, 1, w.pair.top.inits)
+			ctx.Free()
+		}
+	})
+
+	t.Run("a promoted initializer cannot substitute the inner widget", func(t *testing.T) {
+		type missingInit struct{ column.Column }
+
+		w := &missingInit{}
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		require.Nil(t, ctx.Root)
+		require.False(t, newDot().Add(w))
+	})
+
 	t.Run("nested fields through base and owner", func(t *testing.T) {
 		w := &fixedSidebar{}
 		w.Init()

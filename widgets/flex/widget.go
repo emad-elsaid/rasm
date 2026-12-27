@@ -385,10 +385,9 @@ type box struct {
 	intrinsicExtra                    float32
 }
 
-func nextVisible(start, count int, child func(int) *rasm.Base, explicit bool) *rasm.Base {
+func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
 	for i := start; i < count; i++ {
-		c := child(i)
-		if c != nil && (explicit || c.Visible()) {
+		if c := child(i); c != nil {
 			return c
 		}
 	}
@@ -397,14 +396,21 @@ func nextVisible(start, count int, child func(int) *rasm.Base, explicit bool) *r
 }
 
 func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
-	explicit := f.owner == nil
 	ordered := false
 
 	count := len(kids)
 	child := func(i int) *rasm.Base { return kids[i] }
 
-	if !explicit {
-		count, child = f.owner.ChildCount(), f.owner.ChildBase
+	if f.owner != nil {
+		count = f.owner.ChildCount()
+		child = func(i int) *rasm.Base {
+			c := f.owner.ChildBase(i)
+			if c == nil || c.Parent() != f.owner || !c.Visible() {
+				return nil
+			}
+
+			return c
+		}
 	}
 
 	f.boxes = slices.Grow(f.boxes, count)
@@ -413,7 +419,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 
 	for i := range count {
 		c := child(i)
-		if c == nil || !explicit && !c.Visible() {
+		if c == nil {
 			continue
 		}
 
@@ -423,7 +429,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		}
 
 		if f.resolveItem != nil {
-			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child, explicit), item)
+			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
 		prev = c

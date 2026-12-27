@@ -244,7 +244,7 @@ type contextFrame struct {
 	hasFrameListeners bool
 }
 
-// NewContext binds a detached root; an already mounted widget leaves the context empty.
+// NewContext initializes and mounts a detached root, leaving the context empty on rejection.
 func NewContext(w Widget) *Context {
 	return NewContextWithGPU(w, nil)
 }
@@ -2014,14 +2014,26 @@ func (ctx *Context) animStep() {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
-	if ctx.Playback == nil {
+	player := ctx.Playback
+	if player == nil {
 		return
 	}
 
-	ctx.Playback.CancelOwner(n)
+	// A cleanup can remove a row or rearrange the remaining subtree.
+	targets := make([]*Base, 0, 16)
 
-	for _, child := range n.ChildBases() {
-		ctx.stopTreeMotions(child)
+	var collect func(*Base)
+
+	collect = func(node *Base) {
+		targets = append(targets, node)
+		for _, child := range node.ChildBases() {
+			collect(child)
+		}
+	}
+	collect(n)
+
+	for _, target := range targets {
+		player.CancelOwner(target)
 	}
 }
 
@@ -4211,7 +4223,12 @@ func Hit(widget Widget, x, y int) *Base {
 	}
 
 	for i := n.ChildCount() - 1; i >= 0; i-- {
-		if f := Hit(n.ChildBase(i), x, y); f != nil {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := Hit(child, x, y); f != nil {
 			return f
 		}
 	}

@@ -45,6 +45,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		// A borrowed slot is read-only and preserves the owner's layout rules.
 		popup.list = &ChildList{nodes: []*Base{body}}
 		body.parent = popup
+
+		owner.Relayout()
 		popup.ResetMeasurement()
 	}
 
@@ -91,7 +93,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	for len(s.items) > keep {
 		p := s.items[len(s.items)-1]
 
-		s.items = s.items[:len(s.items)-1]
+		s.items = slices.Delete(s.items, len(s.items)-1, len(s.items))
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -167,7 +169,8 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	if popup.freeing || owner != nil && owner.Ctx() != s.ctx {
+	anchor := cmp.Or(owner, s.ctx.Root)
+	if popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
 		return nil, false
 	}
 
@@ -181,7 +184,7 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 	}
 
 	body := provider.BorrowedBody(owner)
-	if body == nil || body.parent != owner || body.Detaching() || body.freeing {
+	if body == nil || body.parent != owner || body.Detaching() || body.freed {
 		return nil, false
 	}
 

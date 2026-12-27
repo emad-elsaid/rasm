@@ -457,6 +457,23 @@ func TestChildList_Detach(t *testing.T) {
 }
 
 func TestBase_AddAt(t *testing.T) {
+	t.Run("Detached frees the pending child", func(t *testing.T) {
+		from := &detachFixture{detach: func(*Base) {}, detached: func(n *Base) { n.Free() }}
+		InitBase(from)
+
+		destroyed := 0
+		child := InitBase(&freeFixture{free: func() { destroyed++ }})
+		child.Add(newTestRow())
+		from.Add(child)
+
+		target := newTestStack()
+
+		require.False(t, target.Add(child))
+		require.Equal(t, 1, destroyed)
+		require.Nil(t, child.Parent())
+		require.Zero(t, target.ChildCount())
+	})
+
 	t.Run("DetachHookReparents", func(t *testing.T) {
 		target, other, child := newTestStack(), newTestStack(), newTestStack()
 		from := &detachFixture{detached: func(*Base) {}}

@@ -41,7 +41,7 @@ type Base struct {
 	visible, enabled            bool
 	events, arrange, configured bool
 	children                    childMode
-	freeing, fixed              bool
+	freed, fixed                bool
 
 	CursorOverride int
 	FontScale      float32
@@ -60,6 +60,7 @@ type childMode uint8
 
 const (
 	ordinaryChildren childMode = iota
+	initializing
 	attachingComponents
 	probingChildren
 	managedChildren
@@ -135,9 +136,9 @@ const (
 
 )
 
-// Init panics on an unbound base because only the concrete widget can identify its owner.
+// Init rejects direct initialization without a concrete owner.
 func (n *Base) Init() {
-	if n.widget == nil {
+	if n.widget == nil && n.children != initializing {
 		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
 	}
 }
@@ -272,7 +273,23 @@ func BaseOf(w Widget) *Base {
 
 func constructedBase(w Widget) *Base {
 	n := BaseOf(w)
-	if n == nil || n.widget == nil || n.freeing || n.widget.embeddedBase() != n {
+	if n == nil || n.freed || n.children == initializing {
+		return nil
+	}
+
+	if n.widget == nil {
+		n.children = initializing
+
+		w.Init()
+
+		if n.widget == nil {
+			n.children = ordinaryChildren
+
+			return nil
+		}
+	}
+
+	if n.widget.embeddedBase() != n || w != n && w != n.widget {
 		return nil
 	}
 
@@ -344,10 +361,10 @@ func (n *Base) ParentWidget() Widget {
 	return n.parent.Widget()
 }
 
-// ChildIndex returns the direct child's position or -1 if absent.
+// ChildIndex returns the logical slot, including a borrowed child, or -1 if absent.
 func (n *Base) ChildIndex(child *Base) int {
-	for i, c := range n.ChildBases() {
-		if c == child {
+	for i := range n.ChildCount() {
+		if n.ChildBase(i) == child {
 			return i
 		}
 	}
@@ -364,11 +381,12 @@ func (n *Base) ChildBase(i int) *Base {
 	return n.list.ChildBase(i)
 }
 
-// ChildBases visits child indices and nodes in tree order.
+// ChildBases visits active children at their logical indices, skipping slots lent to popups.
 func (n *Base) ChildBases() iter.Seq2[int, *Base] {
 	return func(yield func(int, *Base) bool) {
 		for i := range n.ChildCount() {
-			if child := n.ChildBase(i); child == nil || !yield(i, child) {
+			child := n.ChildBase(i)
+			if child != nil && child.parent == n && !yield(i, child) {
 				return
 			}
 		}
@@ -401,11 +419,11 @@ func (n *Base) Child(i int) Widget {
 	return n.list.Child(i)
 }
 
-// Children visits the concrete children in tree order.
+// Children visits active children in tree order.
 func (n *Base) Children() iter.Seq[Widget] {
 	return func(yield func(Widget) bool) {
-		for i := range n.ChildCount() {
-			if child := n.Child(i); child == nil || !yield(child) {
+		for _, child := range n.ChildBases() {
+			if !yield(child.widget) {
 				return
 			}
 		}
@@ -455,7 +473,7 @@ func (n *Base) Stale() {
 
 // Free releases a tree; fixed fields and managed children can only be released by their owner.
 func (n *Base) Free() {
-	if n == nil || n.freeing || n.fixed {
+	if n == nil || n.freed || n.fixed {
 		return
 	}
 
@@ -762,18 +780,14 @@ func (n *Base) initChild(i int) {
 		panic("rasm: declared children must be distinct, detached widgets")
 	}
 
-	if child.freeing || child.widget != nil && child.widget != w {
+	if child.freed || child.widget != nil && child.widget != w {
 		panic("rasm: declared children must retain their concrete owner")
 	}
 
 	child.parent, child.fixed = n, true
 
 	if child.widget == nil {
-		if initializer, ok := w.(interface{ Init() }); ok {
-			initializer.Init()
-		} else {
-			InitBase(w)
-		}
+		w.Init()
 	}
 
 	if child.parent != n || child.widget != w || n.widget.Child(i) != w {
@@ -807,8 +821,7 @@ func (n *Base) ordinaryList() *ChildList {
 }
 
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
-	n.freeing = true
-	defer func() { n.freeing = false }()
+	n.freed = true
 
 	if hooks != nil {
 		hooks.NodeFree(n)
@@ -863,7 +876,8 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 }
 
 func (n *Base) freeChildren(hooks *a11y.Hooks) {
-	for _, c := range n.ChildBases() {
+	for i := range n.ChildCount() {
+		c := n.ChildBase(i)
 		if !c.fixed {
 			c.parent = nil
 			if c.Retained {

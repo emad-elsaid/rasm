@@ -54,6 +54,10 @@ func (l *ChildList) Add(child Widget) bool {
 
 // AddAt inserts a child at a list index or appends it for an out-of-range index.
 func (l *ChildList) AddAt(w Widget, index int) bool {
+	if !l.bound() {
+		return false
+	}
+
 	child := constructedBase(w)
 	if !l.canAdd(child) {
 		return false
@@ -69,6 +73,10 @@ func (l *ChildList) AddAt(w Widget, index int) bool {
 		return false
 	}
 
+	if n.children == declaredChildren && !l.exposes(child, index) {
+		return false
+	}
+
 	if c, ok := n.widget.(ChildAcceptor); ok && !c.Accept(child) {
 		return false
 	}
@@ -81,21 +89,8 @@ func (l *ChildList) AddAt(w Widget, index int) bool {
 		return false
 	}
 
-	if index < 0 || index > len(l.nodes) {
-		index = len(l.nodes)
-	}
-
-	count := n.ChildCount()
-
-	l.nodes = slices.Insert(l.nodes, index, child)
+	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
 	child.parent = n
-
-	if n.children == declaredChildren && (n.ChildCount() != count+1 || n.ChildIndex(child) < 0) {
-		l.nodes = slices.Delete(l.nodes, index, index+1)
-		child.parent = nil
-
-		return false
-	}
 
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.mountTree(child)
@@ -148,11 +143,34 @@ func (l *ChildList) bound() bool {
 		return false
 	}
 
-	return !l.owner.freeing && l.owner.children != attachingComponents && l.owner.children != probingChildren
+	return !l.owner.freed && l.owner.children != attachingComponents && l.owner.children != probingChildren
+}
+
+func (l *ChildList) insertionIndex(i int) int {
+	if i < 0 || i > len(l.nodes) {
+		return len(l.nodes)
+	}
+
+	return i
+}
+
+// Probe the mixed owner's read-only view before any mutation hooks or source cleanup.
+func (l *ChildList) exposes(child *Base, index int) bool {
+	n := l.owner
+	count := n.ChildCount()
+	i := l.insertionIndex(index)
+
+	l.nodes = slices.Insert(l.nodes, i, child)
+
+	visible := n.ChildCount() == count+1 && n.ChildIndex(child) >= 0
+
+	l.nodes = slices.Delete(l.nodes, i, i+1)
+
+	return visible
 }
 
 func (l *ChildList) canAdd(child *Base) bool {
-	return l.bound() && child != nil && !child.freeing && child.ctxRoot == nil && !l.owner.IsWithin(child)
+	return l.bound() && child != nil && !child.freed && child.ctxRoot == nil && !l.owner.IsWithin(child)
 }
 
 func (l *ChildList) position(child *Base) int {

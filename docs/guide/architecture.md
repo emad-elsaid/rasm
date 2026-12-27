@@ -158,13 +158,19 @@ accept `rasm.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
 
-Mount a detached widget as a root or header. `NewContext` leaves the root
+Mount a detached widget as a root or header. Rasm calls `Init()` on an
+unbound widget and checks that it bound the concrete owner. `NewContext` leaves the root
 empty if the widget is already mounted. `SetHeader` ignores mounted widgets
 and clears capture, focus and popups from the previous header when replacing
 it. `Add` and `AddAt` return false for live roots and headers. Ordinary
 children can move between containers. Use `Move` to reorder children and `Remove`
 to detach one. For layout, `Parent()`, `ChildBase(i)` and `ChildBases()` expose
 nodes without copying the child list.
+
+`ChildCount()`, `Child(i)`, `ChildBase(i)` and `ChildIndex` keep the logical
+order while a popup borrows a child. For drawing and layout, use `Children()`
+or `ChildBases()`. They skip borrowed slots, so only the popup visits the body.
+`ChildBases()` preserves the original indices of the other children.
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
@@ -179,16 +185,17 @@ on the outer widget. Return the address of each field in drawing order,
 starting at index 0. Return `nil` for every other index. Leaves inherit
 `Base` methods that return 0 and `nil`.
 
-Call `rasm.InitBase(w)` once the widget has its final address. Rasm walks
-those fields, initializes each child once, and links it to its parent.
+In `Init()`, call `rasm.InitBase(w)` or `w.Column.InitFor(w)` for an embedded column.
+Rasm calls each unbound child's `Init()` once and links it to its parent.
 Keep the widget and its fields at those addresses. Use `SetVisible` to
 hide a field. Its position and parent stay the same.
 
 For a collection that changes at runtime, keep a private `rows rasm.ChildList`
 field and bind it with `rasm.InitBase(w, &w.rows)`. The default child
-methods read that list. Call `w.rows.Add` or `w.rows.AddAt` to mount an
-initialized widget. `w.rows.Move` preserves focus and active edits.
+methods read that list. `w.rows.Add` and `w.rows.AddAt` initialize an unbound
+widget before mounting it. `w.rows.Move` preserves focus and active edits.
 Call `w.rows.Remove` before moving a row to another owner or freeing it.
+`Free()` ends the widget's lifetime. To reuse a widget, detach it instead.
 
 To mix fixed fields and dynamic children, include both in the outer widget's
 child methods. For example, put a permanent heading before the rows:
@@ -209,6 +216,7 @@ func (w *Results) Child(i int) rasm.Widget {
 
 Keep both methods read-only. The first row has index 0 in `w.rows` and
 index 1 in `Results`. Only the list can add, remove, or reorder rows.
+Rasm checks that the owner exposes a new row before detaching it from its previous parent.
 
 ### Change control values
 
