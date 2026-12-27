@@ -572,33 +572,60 @@ func (n *Sidetabs) syncButtons() []string {
 		n.buttonItems = append(n.buttonItems, flex.Item{})
 	}
 
+	n.buttons, n.pending = buttons, nil
+	if !n.orderChildren() {
+		n.pending = slices.Clone(buttons)
+	}
+
+	return titles
+}
+
+func (n *Sidetabs) orderChildren() bool {
 	pages := n.Pages()
 	for i, page := range pages {
-		if n.ChildBase(i) != page {
-			n.Move(page, i)
+		if n.ChildBase(i) != page && !n.placeChild(page, i) {
+			return false
 		}
 	}
 
-	for i, b := range buttons {
+	for i, b := range n.buttons {
 		current := n.ChildBase(len(pages) + i)
 		if current == b {
 			continue
 		}
 
-		if n.ChildBase(len(pages)+i+1) == b {
-			if j := slices.Index(buttons, current); j > i {
+		if n.ChildBase(len(pages)+i+1) == b && current.Parent() == &n.Base {
+			if j := slices.Index(n.buttons, current); j > i {
 				n.Move(current, len(pages)+j)
 
 				continue
 			}
 		}
 
-		n.Move(b, len(pages)+i)
+		if !n.placeChild(b, len(pages)+i) {
+			return false
+		}
 	}
 
-	n.buttons, n.pending = buttons, nil
+	return true
+}
 
-	return titles
+func (n *Sidetabs) placeChild(child *rasm.Base, slot int) bool {
+	if child.Parent() == &n.Base {
+		return n.Move(child, slot)
+	}
+
+	// Moving a borrowed child would dismiss its popup, so shift its siblings instead.
+	for i := n.ChildIndex(child); i > slot; i-- {
+		prev := n.ChildBase(i - 1)
+		if prev.Parent() != &n.Base {
+			return false
+		}
+
+		n.Move(prev, i)
+	}
+
+	return true
 }
 
 func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
