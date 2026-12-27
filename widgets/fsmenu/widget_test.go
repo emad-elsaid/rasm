@@ -40,10 +40,10 @@ func TestFsmenu_Arrange(t *testing.T) {
 
 		s.Frame()
 		s.Frame()
-		require.Len(t, menu.Kids, 1)
+		require.Equal(t, 1, menu.ChildCount())
 		f.PlacesFree()
 		s.Frame()
-		require.Empty(t, menu.Kids)
+		require.Zero(t, menu.ChildCount())
 	})
 
 	g := &filelist.Browser{}
@@ -56,7 +56,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	require.Len(t, menu.Kids, 1)
+	require.Equal(t, 1, menu.ChildCount())
 
 	other := New()
 	other.BindPlaces(menu.Places())
@@ -64,7 +64,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 
 	g.PlaceRemove(filelist.FBCatBookmarks, 0)
 	s.Frame()
-	require.Empty(t, menu.Kids)
+	require.Zero(t, menu.ChildCount())
 }
 
 func TestFbPlacesHot(t *testing.T) {
@@ -81,13 +81,13 @@ func TestFbPlacesHot(t *testing.T) {
 	s.Frame()
 
 	u := s.Ctx.RD.Unit()
-	pad := n.Kids[0].Y - n.Y
+	pad := n.ChildBase(0).Y - n.Y
 	s.Motion(n.X+u, n.Y+pad+u/2, 0)
 	s.Advance(time.Second)
 	s.Frame()
 	require.True(t, tooltip.Visible(s.Ctx))
 	require.Less(t, tooltip.Rect(s.Ctx).Min.Y, n.Y+pad+2*u)
-	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
+	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget())
 
 	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)
 	require.Equal(t, 1, fbPlacesHot(n))

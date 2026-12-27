@@ -69,7 +69,7 @@ func run(timeout time.Duration, dump string) int {
 		log.Print(err)
 	}
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
 		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
 

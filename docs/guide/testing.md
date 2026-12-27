@@ -231,7 +231,25 @@ display and excludes hardware-only cases.
 Default builds omit live tests.
 `--headless` also clears the display variables.
 Mixed tests register their subtests using `coretest.Live`.
-`TestGlobals` checks package variables on every run.
+
+Run `scripts/test --quick` for the architecture checks below and selected
+widget and history regressions. Run `scripts/test ./internal/architecture`
+for the full architecture suite.
+
+| Architecture test | Quick | Full |
+|---|---|---|
+| `TestGlobals` | Yes | Yes |
+| `TestIndependentType` | Yes | Yes |
+| `TestMatchingSourceFiles` | Yes | Yes |
+| `TestMatchingStructFiles` | Yes | Yes |
+| `TestMatchingTestFunctions` | Yes | Yes |
+| `TestFunctionLayout` | Yes | Yes |
+| `TestMethodFiles` | Yes | Yes |
+| `TestBoundaries` | No | Yes |
+
+`TestBoundaries` links the WebAssembly example and checks imports for the
+current platform, Android, WebAssembly, macOS, and Windows. CI runs this
+suite in both `scripts/test --headless ./...` and `scripts/test --headless -race ./...`.
 
 ## Linux GPU validation
 

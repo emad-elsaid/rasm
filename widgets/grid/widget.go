@@ -17,8 +17,12 @@ type Grid struct {
 
 // New creates a grid with options.
 func New(o Opt, children ...rasm.Widget) *Grid {
-	n := &Grid{Columns: 2}
-	n.Init(n, o.Opt, o.Align, o.Spacing, o.Padding, children)
+	n := &Grid{Columns: 2, Align: o.Align, Padding: o.Padding, Spacing: -1}
+	if o.Spacing != nil {
+		n.Spacing = *o.Spacing
+	}
+
+	n.InitFor(n, o.Opt, children)
 
 	if o.Columns != nil {
 		n.SetColumns(*o.Columns)
@@ -54,7 +58,7 @@ func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	k, rows := 0, 0
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if !c.Visible() {
 			continue
 		}
@@ -100,7 +104,7 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 	var rowh float32
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if !c.Visible() {
 			continue
 		}

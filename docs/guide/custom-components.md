@@ -40,8 +40,8 @@ but the settings and clock belong to the individual widget.
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
-`fireball.New` picks the starting values and calls `rasm.InitBase(f)` to bind
-the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
+`fireball.New` picks the starting values and calls `rasm.InitBase(f, f.children.Component())`
+to bind the widget and its private container. `WidgetInfo` names it for the UI.
 `Measure` requests 320 × 240 pixels. The parent sets the actual bounds.
 
 ### 2. Put the widget in a window

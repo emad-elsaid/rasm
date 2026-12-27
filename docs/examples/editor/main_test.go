@@ -21,7 +21,7 @@ func TestNewEditor(t *testing.T) {
 			defer e.app.Close()
 
 			first := e.active
-			e.app.Key("α", "a", 0, 0)
+			e.app.Ctx.Key("α", "a", 0)
 
 			second := screen.SplitArea(first.area, axis, .5)
 			require.NotNil(t, second)
@@ -33,24 +33,24 @@ func TestNewEditor(t *testing.T) {
 			d := e.active.doc
 			require.Greater(t, d.input.H, 250)
 			require.Greater(t, d.input.W, 450)
-			e.app.Key("β", "b", 0, 0)
+			e.app.Ctx.Key("β", "b", 0)
 
 			x, y := first.doc.input.X+30, first.doc.input.Y+25
-			e.app.Press(x, y, 0)
-			e.app.Release(x, y, 0)
+			e.app.Ctx.Press(x, y, 0)
+			e.app.Ctx.Release(x, y, 0)
 			require.Same(t, first, e.active)
 			require.True(t, screen.CloseArea(second))
 			require.Len(t, e.panes, 1)
 			require.Equal(t, "α", first.doc.input.TextValue())
 
 			e.show(first, d)
-			e.app.Key("!", "exclam", 0, 0)
+			e.app.Ctx.Key("!", "exclam", 0)
 			require.Equal(t, "β!", d.input.TextValue())
 
-			e.app.Key("", "z", 0, input.Ctrl)
-			e.app.Key("", "z", 0, input.Ctrl)
+			e.app.Ctx.Key("", "z", input.Ctrl)
+			e.app.Ctx.Key("", "z", input.Ctrl)
 			require.Empty(t, d.input.TextValue())
-			e.app.Key("", "z", 0, input.Ctrl|input.Shift)
+			e.app.Ctx.Key("", "z", input.Ctrl|input.Shift)
 			require.Equal(t, "β", d.input.TextValue())
 		})
 	}
@@ -90,23 +90,23 @@ func TestMain(t *testing.T) {
 
 	_, drawErr := e.app.Render(0, 0, true)
 	require.NoError(t, drawErr)
-	e.app.Key("", "o", 0, input.Ctrl)
+	e.app.Ctx.Key("", "o", input.Ctrl)
 
 	d := e.active.doc
 	require.Equal(t, "package main\n", d.input.TextValue())
 
-	e.app.Key("x\r\n", "x", 0, 0)
+	e.app.Ctx.Key("x\r\n", "x", 0)
 	require.True(t, d.dirty())
-	e.app.Key("", "s", 0, input.Ctrl)
+	e.app.Ctx.Key("", "s", input.Ctrl)
 	require.False(t, d.dirty())
 
 	data, err := os.ReadFile(filepath.Clean(path))
 	require.NoError(t, err)
 	require.Equal(t, "x\r\npackage main\r\n", string(data))
 
-	e.app.Key("", "s", 0, input.Ctrl|input.Shift)
+	e.app.Ctx.Key("", "s", input.Ctrl|input.Shift)
 	require.FileExists(t, path+".txt")
-	e.app.Key("y", "y", 0, 0)
+	e.app.Ctx.Key("y", "y", 0)
 	e.write(d, filepath.Dir(path))
 	require.True(t, d.dirty())
 	require.Equal(t, path+".txt", d.path)

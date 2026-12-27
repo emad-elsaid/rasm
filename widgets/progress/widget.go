@@ -17,6 +17,7 @@ import (
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption *text.Text
 	Factor  float64
@@ -25,9 +26,9 @@ type Progress struct {
 // New creates a bar whose drawing clamps value to 0..1.
 func New(value float64, o Opt) *Progress {
 	n := &Progress{Factor: value}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.children.Component())
 
-	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New(o.Text, text.Opt{CaptionOf: &n.children})
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
 

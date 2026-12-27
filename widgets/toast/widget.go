@@ -50,7 +50,7 @@ func New(message string, o Opt) *Toast {
 
 	content := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, w.message, w.closeButton)
 
-	w.layout.Init(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
+	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Direction: flex.Column}, []rasm.Widget{content})
 	w.layout.SetPaddingUnits(0.25)
 
 	return w

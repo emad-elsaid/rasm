@@ -37,7 +37,8 @@ type Pie struct {
 	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
-	Hot int
+	children rasm.Container
+	Hot      int
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem
@@ -70,9 +71,9 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	}
 
 	w := &Pie{Hot: -1}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)

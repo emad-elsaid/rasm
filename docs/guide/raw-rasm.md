@@ -16,7 +16,7 @@ root.Add(label)
 root.Add(button)
 ```
 
-`Add` attaches a constructed widget to the tree. It doesn't initialize the widget.
+`Add` calls `Init()` on an unbound widget before attaching it to the tree.
 Built-in constructors handle their own setup. For custom widgets, call
 `rasm.InitBase(w)` in the constructor to initialize the embedded base.
 

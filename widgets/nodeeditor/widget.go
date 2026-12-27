@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"slices"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
@@ -24,6 +23,7 @@ import (
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
 	rasm.Base
+	rasm.Container
 	Items []string
 	data  nodeEdit
 }
@@ -31,7 +31,7 @@ type NodeEditor struct {
 // New builds the canvas and deletes selected nodes by default when OnDelete is nil.
 func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 	o.Apply(n)
 
 	if o.Height != nil {
@@ -371,18 +371,18 @@ func (*NodeEditor) Accept(child *rasm.Base) bool {
 
 // Detach drops links to the departing node and shifts later child indices down.
 func (editor *NodeEditor) Detach(child *rasm.Base) {
-	editor.ForgetTween(child.Widget)
+	editor.ForgetTween(child.Widget())
 
 	d := &editor.data
-	if d.mode == modeLink || (d.mode == modeValue && d.hit == child.Widget) {
+	if d.mode == modeLink || (d.mode == modeValue && d.hit == child.Widget()) {
 		d.mode = modeNone
 	}
 
-	if d.hit == child.Widget {
+	if d.hit == child.Widget() {
 		d.hit = nil
 	}
 
-	idx := slices.Index(editor.Kids, child)
+	idx := editor.ChildIndex(child)
 	links := linksGet(editor)
 
 	if idx < 0 || len(links) == 0 {
@@ -456,6 +456,10 @@ func (editor *NodeEditor) Arrange(rd *rasm.Renderer) {
 	}
 
 	for _, kid := range editor.nodes {
+		if kid.Parent() != &editor.Base {
+			continue
+		}
+
 		x, y, w, h := graphnode.ScreenRect(editor, kid)
 		oldH := kid.LayoutRect.H()
 		rasm.Arrange(kid, x, y, w, h, rd)
@@ -546,11 +550,11 @@ func (editor *NodeEditor) ViewAll() {
 }
 
 func (editor *NodeEditor) node(i int) *graphnode.GraphNode {
-	return rasm.As[*graphnode.GraphNode](editor.Kids[i])
+	return rasm.As[*graphnode.GraphNode](editor.Child(i))
 }
 
 func (editor *NodeEditor) nodes(yield func(int, *graphnode.GraphNode) bool) {
-	for i := range editor.Kids {
+	for i := range editor.ChildCount() {
 		if !yield(i, editor.node(i)) {
 			return
 		}
@@ -694,7 +698,7 @@ func linksGet(editor *NodeEditor) []indexedLink {
 			continue
 		}
 
-		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
+		if min(l.From, l.To) < 0 || max(l.From, l.To) >= editor.ChildCount() {
 			continue
 		}
 
@@ -978,7 +982,7 @@ func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 	}
 
 	for i, kid := range editor.nodes {
-		if kid.Visible() {
+		if kid.Parent() == &editor.Base && kid.Visible() {
 			drawNode(rd, editor, kid, i, linked)
 		}
 	}
@@ -1030,9 +1034,9 @@ func nodeAt(editor *NodeEditor, x, y int) int {
 	gx := gxOf(editor, float32(x))
 
 	gy := gyOf(editor, float32(y))
-	for i := range slices.Backward(editor.Kids) {
+	for i := editor.ChildCount() - 1; i >= 0; i-- {
 		v := editor.node(i)
-		if !v.Visible() {
+		if v.Parent() != &editor.Base || !v.Visible() {
 			continue
 		}
 
@@ -1050,8 +1054,11 @@ func socketAt(editor *NodeEditor, x, y int) (node int, isInput bool, k int, ok b
 	reach := max(6, (nodeSockSize+4)*s)
 	best := reach * reach
 
-	for i := range slices.Backward(editor.Kids) {
+	for i := editor.ChildCount() - 1; i >= 0; i-- {
 		nd := editor.node(i)
+		if nd.Parent() != &editor.Base {
+			continue
+		}
 
 		for pass := range 2 {
 			in := pass == 1
@@ -1125,18 +1132,15 @@ func setActive(editor *NodeEditor, node *graphnode.GraphNode) {
 
 // raiseNode puts the active node on top and moves it last.
 func raiseNode(editor *NodeEditor, index int) {
-	if index < 0 || index == len(editor.Kids)-1 {
+	if index < 0 || index == editor.ChildCount()-1 {
 		return
 	}
 
-	base := editor.Kids[index]
-	kids := editor.Kids
-	copy(kids[index:], kids[index+1:])
+	editor.Move(editor.Child(index), -1)
 
-	kids[len(kids)-1] = base
 	// remap links: index -> last, the ones after it shift down
 	links := linksGet(editor)
-	last := len(editor.Kids) - 1
+	last := editor.ChildCount() - 1
 
 	for i := range links {
 		for _, end := range []*int{&links[i].From, &links[i].To} {
@@ -1157,7 +1161,7 @@ func raiseNode(editor *NodeEditor, index int) {
 
 func viewAll(editor *NodeEditor) {
 	d := &editor.data
-	if len(editor.Kids) == 0 {
+	if editor.ChildCount() == 0 {
 		d.zoom = 1
 		d.panx = editor.LayoutRect.W() * 0.5
 		d.pany = editor.LayoutRect.H() * 0.5
@@ -1286,7 +1290,7 @@ func setInputValue(node *graphnode.GraphNode, k int, v float64) {
 	}
 
 	node.Items[so.Item] = buf
-	node.Parent.Invalidate()
+	node.Parent().Invalidate()
 	rasm.Emit(node, rasm.EvChange, nil, NodeEventValue, float64(k))
 }
 
@@ -1336,6 +1340,10 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 	rd.ViewScale = s
 
 	for _, kid := range editor.nodes {
+		if kid.Parent() != &editor.Base {
+			continue
+		}
+
 		g := &kid.State
 
 		g.BodyHeight = 0
@@ -1669,11 +1677,11 @@ func (editor *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 	for _, l := range links {
 		f, t := l.FromIndex, l.ToIndex
 		if l.From != nil {
-			f = slices.Index(editor.Kids, &l.From.Base)
+			f = editor.ChildIndex(&l.From.Base)
 		}
 
 		if l.To != nil {
-			t = slices.Index(editor.Kids, &l.To.Base)
+			t = editor.ChildIndex(&l.To.Base)
 		}
 
 		indexed = append(indexed, indexedLink{f, l.Out, t, l.In})
@@ -1685,11 +1693,11 @@ func (editor *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 
 // Nodes returns a copy of the editor's node list.
 func Nodes(n *NodeEditor) []*graphnode.GraphNode {
-	if n == nil || len(n.Kids) == 0 {
+	if n == nil || n.ChildCount() == 0 {
 		return nil
 	}
 
-	nodes := make([]*graphnode.GraphNode, len(n.Kids))
+	nodes := make([]*graphnode.GraphNode, n.ChildCount())
 	for i, node := range n.nodes {
 		nodes[i] = node
 	}
@@ -1717,7 +1725,7 @@ func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.Grap
 
 // Replace substitutes a node while keeping the editor links.
 func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
-	if n == nil || old == nil || replacement == nil || old.Parent != &n.Base {
+	if n == nil || old == nil || replacement == nil || old.Parent() != &n.Base {
 		return false
 	}
 
@@ -1774,7 +1782,7 @@ func Clear(n *NodeEditor) {
 
 // RemoveNode removes a node, its links with it.
 func RemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
-	if n == nil || node == nil || node.Parent != &n.Base {
+	if n == nil || node == nil || node.Parent() != &n.Base {
 		return
 	}
 
@@ -1787,7 +1795,7 @@ func Selected(n *NodeEditor) []*graphnode.GraphNode {
 		return nil
 	}
 
-	out := make([]*graphnode.GraphNode, 0, len(n.Kids))
+	out := make([]*graphnode.GraphNode, 0, n.ChildCount())
 	for _, k := range n.nodes {
 		if k.IsSelected() {
 			out = append(out, k)
@@ -1819,7 +1827,7 @@ func validLinks(
 	var inputs []*graphnode.Port
 
 	for _, l := range links {
-		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
+		if min(l.From, l.To) < 0 || max(l.From, l.To) >= editor.ChildCount() {
 			continue
 		}
 

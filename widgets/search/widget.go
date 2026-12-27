@@ -19,7 +19,7 @@ type Search struct {
 // New creates a live search field with an optional placeholder.
 func New(value string, o Opt) *Search {
 	w := &Search{}
-	rasm.InitBase(w)
+	w.InitFor(w)
 
 	w.Icon = icons.Search()
 	w.Live = true

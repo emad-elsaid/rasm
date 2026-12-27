@@ -17,6 +17,7 @@ import (
 // Fsmenu displays one category of file browser places.
 type Fsmenu struct {
 	rasm.Base
+	layout   flex.Layout
 	browser  *filelist.Browser
 	category filelist.FBCategory
 	unwatch  func()
@@ -25,7 +26,15 @@ type Fsmenu struct {
 // New creates an independent bookmarks menu.
 func New() *Fsmenu {
 	w := &Fsmenu{}
-	rasm.InitBase(w)
+	w.layout.InitFor(w, flex.Opt{
+		Direction: flex.Column, Gap: new(0),
+		Resolve: func(rd *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
+			item.MinHeight, item.MaxHeight = rd.LayoutUnit(), rd.LayoutUnit()
+
+			return item
+		},
+	}, nil)
+	w.layout.SetPaddingUnits(0.2)
 	w.BindPlaces(&filelist.Browser{Active: -1, Anchor: -1}, filelist.FBCatBookmarks)
 
 	return w
@@ -70,17 +79,13 @@ func (w *Fsmenu) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
 }
 
-func fbPlacesPadPx(unit float32) float32 {
-	return 0.2 * unit
-}
-
 // Measure reserves six UI units of width and at least one padded row.
 func (w *Fsmenu) Measure(rd *rasm.Renderer) (width, height float32) {
 	f, cat := w.Places()
 	rows := max(1, len(f.Places[cat]))
 	u := rd.LayoutUnit()
 
-	return 6 * u, float32(rows)*u + 2*fbPlacesPadPx(u)
+	return 6 * u, float32(rows)*u + 2*w.layout.Inset(rd)
 }
 
 // Arrange replaces changed rows so a pending click cannot navigate to a different path.
@@ -88,8 +93,8 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 	f, cat := w.Places()
 	places := f.Places[cat]
 
-	for len(w.Kids) > len(places) {
-		w.Kids[len(w.Kids)-1].Free()
+	for w.ChildCount() > len(places) {
+		w.ChildBase(w.ChildCount() - 1).Free()
 	}
 
 	if len(places) == 0 {
@@ -108,22 +113,11 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 				OnClick: func() { w.navigate(i, pl.Path) },
 			})
 
-			w.AddAt(b, i)
+			w.layout.AddAt(b, i)
 		}
 	}
 
-	u := rd.LayoutUnit()
-	pad := fbPlacesPadPx(u)
-	flex.Arrange(
-		rd,
-		w.LayoutRect,
-		flex.Opt{
-			Direction:   flex.Column,
-			Gap:         new(0),
-			Padding:     flex.Insets{Top: pad, Left: pad, Right: pad, Bottom: pad},
-			DefaultItem: flex.Item{Basis: &u},
-		},
-		w.Kids...)
+	w.layout.Arrange(rd)
 }
 
 // DrawTree uses the browser's list colors and left alignment for place buttons.
@@ -132,7 +126,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	box := rd.Theme.Box
 	rd.Box(rasm.NodeRect(w), rasm.CnrAll, &box)
 
-	for i, kid := range w.Kids {
+	for i, kid := range w.ChildBases() {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
 		state := scalar.Btoi(b.TooltipText() == f.Dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
@@ -143,7 +137,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 
 func fbPlacesHot(n *Fsmenu) int {
 	f, cat := n.Places()
-	for i, b := range n.Kids {
+	for i, b := range n.ChildBases() {
 		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == tooltip.Of(b) {
 			return i
 		}

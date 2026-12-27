@@ -16,14 +16,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/rows"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
-	list.List
+	rasm.Base
+	rows.Editable
 	toggling *Node
 	data     treeData
 }
@@ -71,19 +72,17 @@ type treeData struct {
 func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
-	widget.Init(model{widget})
+	rows.BindEditable(&widget.Editable, widget, model{widget})
 
 	widget.Striped = true
-	rasm.InitBase(widget)
 
 	o.Apply(widget)
 
-	rows := o.Rows
-	if rows <= 0 {
-		rows = 8
+	if o.Rows <= 0 {
+		o.Rows = 8
 	}
 
-	widget.SetRows(rows)
+	widget.SetRows(o.Rows)
 
 	marks := make([]icons.Icon, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
@@ -789,7 +788,7 @@ func (w *Tree) Key(e *input.Event) int {
 		return 1
 	}
 
-	return w.List.Key(e)
+	return w.Viewport.Key(e)
 }
 
 func treeBranchKey(n *Tree, it *Node, e *input.Event) {
@@ -960,14 +959,13 @@ func (w *Tree) RowText(row int) string {
 
 // A11yItem identifies a visible node and reports its one-based depth and branch state.
 func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
-	if !w.List.A11yItem(i, r) {
+	if !w.Viewport.A11yItem(i, r) {
 		return false
 	}
 
 	row := w.Scroll + i
 	it := w.data.rows[row]
 
-	r.ID = a11y.ItemID(it, 0)
 	r.Level = uint16(min(max(1, w.data.depth[row]+1), math.MaxUint16))
 
 	if len(it.kids) != 0 {
@@ -983,7 +981,7 @@ func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
 // A11yDo selects a visible row or opens or closes a branch.
 func (w *Tree) A11yDo(item, action int) int {
 	if action != a11y.Expand && action != a11y.Collapse {
-		return w.List.A11yDo(item, action)
+		return w.Viewport.A11yDo(item, action)
 	}
 
 	if item < 0 || item >= w.VisibleRows() {
@@ -996,7 +994,6 @@ func (w *Tree) A11yDo(item, action int) int {
 	}
 
 	treeOpen(w, it, action == a11y.Expand, false)
-	w.Invalidate()
 
 	return 1
 }
@@ -1031,7 +1028,7 @@ func ClearRowIcons(widget rasm.Widget) {
 		SetRowIcon(tree, nil)
 	}
 
-	for _, kid := range n.Kids {
+	for kid := range n.Children() {
 		ClearRowIcons(kid)
 	}
 }
@@ -1191,7 +1188,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
-	xs := list.Columns(ncols, r.Min.X, right-r.Min.X)
+	xs := rows.Columns(ncols, r.Min.X, right-r.Min.X)
 	lrX := ax + ind - rasm.RendererOf(w).Pad()/2
 
 	if t.flat {

@@ -3,6 +3,9 @@
 Use `text.New` to display static text without padding. To add space around the text, set `Padding` on the parent [column](/components/column).
 For editable text, use a [text field](/components/text-field) or [text area](/components/text-area).
 
+You can also [initialize a `text.Text` literal](/guide/plugins#initialize-widget-literals) in place.
+Call `Init()` before adding its address to the tree.
+
 Call `node.SetText("Ready")` to change the caption and `node.DisplayText()` to read it.
 Use `SetIcon`, `SetTextAlign`, `SetTextColorF`, and `SetBold` to update its appearance.
 

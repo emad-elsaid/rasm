@@ -46,7 +46,7 @@ func TestPanel_Measure(t *testing.T) {
 
 	body := p.Body
 	require.NotNil(t, body)
-	require.Same(t, &p.Base, body.Parent)
+	require.Same(t, &p.Base, body.Parent())
 
 	p.SetText("Header")
 
@@ -76,7 +76,7 @@ func TestPanel_Toggle(t *testing.T) {
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	root.Add(p)
 
 	ctx := rasm.NewContext(root)
@@ -143,7 +143,7 @@ func TestPanel_Draw(t *testing.T) {
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(p)
 
 		ctx := rasm.NewContext(root)
@@ -168,7 +168,7 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
 			body := text.New(s+" body", text.Opt{})
@@ -341,7 +341,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragReorders", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		root.Add(a)
 		root.Add(b)
@@ -350,14 +350,14 @@ func TestPanel_Drag(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 200, 400
 		ctx.Layout()
-		require.Same(t, &a.Base, root.Kids[0])
+		require.Same(t, &a.Base, root.ChildBase(0))
 
 		a.DragMode = 1
 		a.dragOrig = 0
 		// drag A below B's middle
 		a.Drag(&input.Event{X: 10, Y: b.Y + b.H - 1})
-		require.Same(t, &b.Base, root.Kids[0])
-		require.Same(t, &a.Base, root.Kids[1])
+		require.Same(t, &b.Base, root.ChildBase(0))
+		require.Same(t, &a.Base, root.ChildBase(1))
 
 		from, to := -1, -1
 
@@ -374,7 +374,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
-		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
+		outer, inner := column.New(column.Opt{}), column.New(column.Opt{})
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("content"))
 		inner.Add(a)
@@ -411,14 +411,14 @@ func TestPanel_Drag(t *testing.T) {
 
 		y := r.b.Y + r.b.H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
-		require.Same(t, &r.b.Base, r.root.Kids[0])
+		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 		r.ctx.Key("", "Escape", 0)
 
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay().Node)
 		r.ctx.Release(r.gripX, y, 0)
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, moves, "a cancelled drag emits no EvMove")
 	})
 
@@ -435,10 +435,10 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Touch(1, input.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.ctx.Grab)
 		r.ctx.Touch(1, input.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
-		require.Same(t, &r.b.Base, r.root.Kids[0])
+		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 
 		r.ctx.Touch(2, input.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
-		require.Same(t, &r.a.Base, r.root.Kids[0], "the second finger cancels the drag")
+		require.Same(t, &r.a.Base, r.root.ChildBase(0), "the second finger cancels the drag")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay().Node)
 		require.Zero(t, moves)
@@ -469,7 +469,7 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		parent := New("Parent", Opt{})
 		sub := New("Sub", Opt{})
 		sub.Body.Add(labelNode("sub body"))
@@ -516,8 +516,8 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -562,9 +562,16 @@ func TestPanel_A11yDo(t *testing.T) {
 	require.False(t, p.Collapsed)
 }
 
+type dragParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+	Remove(child rasm.Widget)
+	ChildBase(i int) *rasm.Base
+}
+
 type dragRig struct {
 	ctx        *rasm.Context
-	root       *rasm.Base
+	root       dragParent
 	a, b       *Panel
 	horizontal bool
 	gripX      int
@@ -697,8 +704,8 @@ func TestPanelDragState(t *testing.T) {
 
 				// the sibling previews its new slot; the dragged slot moved too
 				r.ctx.Layout()
-				require.Same(t, &r.b.Base, r.root.Kids[0])
-				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
+				require.Same(t, &r.a.Base, r.root.ChildBase(1))
 				require.NotEqual(
 					t,
 					dragPoint{sibling.X, sibling.Y}, siblingOld,
@@ -729,7 +736,7 @@ func TestPanelDragState(t *testing.T) {
 		r := newDragRig(t)
 		r.press(t, r.a)
 		r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
-		require.Same(t, &r.a.Base, r.root.Kids[0], "no reorder yet")
+		require.Same(t, &r.a.Base, r.root.ChildBase(0), "no reorder yet")
 
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
@@ -837,8 +844,8 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
-		outer := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		outer := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -889,7 +896,7 @@ func TestPanelDragState(t *testing.T) {
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
 		parentFrame := frame.New()
-		top := column.New(column.Opt{}).BaseWidget()
+		top := column.New(column.Opt{})
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
 
@@ -899,7 +906,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame.Add(top)
 		parentFrame.Add(cover)
 
-		for _, c := range []*rasm.Base{top, cover} {
+		for _, c := range []*rasm.Base{&top.Base, cover} {
 			parentFrame.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
@@ -1001,13 +1008,13 @@ func TestPanelDragState(t *testing.T) {
 				require.NotNil(t, st)
 
 				if !tc.swaps {
-					require.Same(t, &r.a.Base, r.root.Kids[0], "the wrong axis does not reorder")
+					require.Same(t, &r.a.Base, r.root.ChildBase(0), "the wrong axis does not reorder")
 					require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
 
 					return
 				}
 
-				require.Same(t, &r.b.Base, r.root.Kids[0])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
 				require.Equal(t, dragDestination(st.origin, start, to, tc.axisX), st.drawn)
 			})
 		}
@@ -1024,7 +1031,7 @@ func TestPanelDragState(t *testing.T) {
 
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
-				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
+				require.Same(t, &r.b.Base, r.root.ChildBase(0), "a horizontal parent reorders on X")
 				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
 
 				const m = 6
@@ -1128,8 +1135,8 @@ func TestPanelDragDamage(t *testing.T) {
 	})
 
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		inner := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
+		inner := column.New(column.Opt{})
 		a, b := New("A", Opt{}), New("B", Opt{})
 		a.Body.Add(labelNode("A body content"))
 
@@ -1212,8 +1219,8 @@ func TestPanel_Release(t *testing.T) {
 				require.Len(t, moves, 1, "exactly one EvMove")
 				require.Equal(t, tc.from, moves[0].From)
 				require.Equal(t, tc.to, moves[0].To)
-				require.Same(t, &r.b.Base, r.root.Kids[0])
-				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.Same(t, &r.b.Base, r.root.ChildBase(0))
+				require.Same(t, &r.a.Base, r.root.ChildBase(1))
 
 				require.Zero(t, dragged.DragMode)
 				require.Nil(t, panelDragState(dragged))
@@ -1247,7 +1254,7 @@ func TestPanel_Release(t *testing.T) {
 		r.press(t, r.a)
 		r.ctx.Release(r.gripX, r.gripAY, 0)
 
-		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Same(t, &r.a.Base, r.root.ChildBase(0))
 		require.Zero(t, moves, "a press without motion is not a move")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, panelDragState(r.a))
@@ -1279,9 +1286,9 @@ func TestPanel_Cancel(t *testing.T) {
 			y := r.b.Y + r.b.H/2 + 2
 			r.ctx.Motion(r.gripX, y, 0)
 
-			require.Same(t, &r.b.Base, r.root.Kids[0])
+			require.Same(t, &r.b.Base, r.root.ChildBase(0))
 			require.Equal(t, 1, tc.cancel(r))
-			require.Same(t, &r.a.Base, r.root.Kids[0], "the cancel restores the order")
+			require.Same(t, &r.a.Base, r.root.ChildBase(0), "the cancel restores the order")
 			require.Zero(t, r.a.DragMode)
 			require.Nil(t, r.ctx.Overlay().Node)
 			r.ctx.Release(r.gripX, y, 0)
@@ -1290,14 +1297,14 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string) *rasm.Base {
+func newParent(name string) dragParent {
 	switch name {
 	case "row":
-		return row.New(row.Opt{}).BaseWidget()
+		return row.New(row.Opt{})
 	case "split":
-		return split.New(nil, nil, split.Opt{}).BaseWidget()
+		return split.New(nil, nil, split.Opt{})
 	case "column":
-		return column.New(column.Opt{}).BaseWidget()
+		return column.New(column.Opt{})
 	}
 
 	panic("newParent: unknown " + name)
@@ -1306,7 +1313,7 @@ func newParent(name string) *rasm.Base {
 func TestNew(t *testing.T) {
 	empty := New("Closed", Opt{Collapsed: true, Pinned: true, Category: "Cat"})
 	require.Equal(t, "Cat", empty.Category)
-	require.Empty(t, empty.Body.Kids)
+	require.Zero(t, empty.Body.ChildCount())
 
 	p := New("Title", Opt{Collapsed: true, Pinned: true}, text.New("body", text.Opt{}))
 	require.Equal(t, "Title", p.DisplayText())
@@ -1357,7 +1364,7 @@ func TestPanel_Press(t *testing.T) {
 		body := p.Body
 
 		require.NotNil(t, body)
-		require.Len(t, body.Kids, 1)
+		require.Equal(t, 1, body.ChildCount())
 		require.Equal(t, "inside", rasm.As[*text.Text](body.Child(0)).Text)
 		require.Same(t, body, p.Child(0))
 		require.Same(t, hdr, p.Child(1))
