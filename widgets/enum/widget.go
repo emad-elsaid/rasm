@@ -20,6 +20,7 @@ import (
 type Enum struct {
 	labels []*text.Text
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	menu.Choice
 	Hot      int
@@ -29,7 +30,7 @@ type Enum struct {
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{Hot: -1}
-	rasm.InitBase(n, &n.Choice)
+	rasm.InitBase(n, &n.Choice, n.children.Component())
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
@@ -133,7 +134,7 @@ func (n *Enum) Leave() int {
 
 // Arrange assigns a caption to the title and each segment.
 func (n *Enum) Arrange(rd *rasm.Renderer) {
-	n.labels = text.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+	n.labels = text.Recycle(rd, &n.children, n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.

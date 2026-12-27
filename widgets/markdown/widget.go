@@ -23,9 +23,10 @@ import (
 // Markdown arranges selectable paragraphs, table cells and code listings at the available width.
 type Markdown struct {
 	rasm.Base
-	source string
-	opt    Opt
-	rows   []row
+	children rasm.Container
+	source   string
+	opt      Opt
+	rows     []row
 }
 
 type row struct {
@@ -37,7 +38,7 @@ type row struct {
 // New parses source without fetching images or opening links.
 func New(source string, o Opt) *Markdown {
 	w := &Markdown{opt: o}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	o.Apply(w)
 	w.SetSource(source)
 
@@ -158,7 +159,7 @@ func (w *Markdown) appendRow(r row) {
 
 	w.rows = append(w.rows, r)
 	for _, cell := range r.cells {
-		w.Add(cell)
+		w.children.Add(cell)
 	}
 }
 

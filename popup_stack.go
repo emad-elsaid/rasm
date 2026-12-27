@@ -20,7 +20,7 @@ type PopupStack struct {
 // Open adds a detached popup above its parent using an anchor in this context.
 func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
-	popup, owner, parentPopup := constructedBase(w), BaseOf(anchor), BaseOf(parent)
+	popup, owner, parentPopup := InitWidget(w), BaseOf(anchor), BaseOf(parent)
 
 	body, ok := s.validateOpen(popup, owner)
 	if !ok {

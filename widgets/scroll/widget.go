@@ -14,6 +14,7 @@ import (
 // Scroll provides a vertical viewport for a single child.
 type Scroll struct {
 	rasm.Base
+	rasm.Container
 	Viewport
 	height int
 	probed rasm.Rect
@@ -32,7 +33,7 @@ type Viewport struct {
 // New is a fixed-height viewport over a taller child.
 func New(child rasm.Widget, o Opt) *Scroll {
 	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.Viewport)
+	rasm.InitBase(n, &n.Viewport, n.Component())
 	o.Apply(n)
 
 	if o.Height <= 0 {

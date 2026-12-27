@@ -103,7 +103,7 @@ func callbackFields(h Handlers) map[string]any {
 func TestReplace(t *testing.T) {
 	t.Run("RejectedReplacement", func(t *testing.T) {
 		parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
-		InitBase(parent)
+		InitBase(parent, parent.Component())
 
 		old, next := newTestRow(), newTestCaption("not a row")
 		other := newTestStack(next)
@@ -194,7 +194,7 @@ func TestOn(t *testing.T) {
 	})
 
 	t.Run("HandlerChaining", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		Bind(ctx)
 

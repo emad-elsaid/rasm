@@ -256,7 +256,7 @@ func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 
 // NewContextWithResources borrows application resources; nil caches select isolated storage.
 func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context {
-	root := constructedBase(w)
+	root := InitWidget(w)
 	if root != nil && (root.parent != nil || root.ctxRoot != nil) {
 		root = nil
 	}
@@ -451,7 +451,7 @@ func (ctx *Context) HeaderHeight() int {
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
-	header := constructedBase(w)
+	header := InitWidget(w)
 	old := ctx.Header()
 
 	if header == old || (header != nil && (header.parent != nil || header.ctxRoot != nil)) {

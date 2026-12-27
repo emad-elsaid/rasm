@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
@@ -204,7 +203,12 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
 		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		root := badge.New("Actions", badge.Opt{Tooltip: tooltip.Text("Actions")})
+		root := &struct {
+			column.Column
+			tooltip.Support
+		}{}
+		root.InitFor(root)
+		root.SetTooltip(tooltip.Text("Actions"))
 		root.Add(b)
 
 		s := coretest.New(root, 400, 300)

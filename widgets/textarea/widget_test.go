@@ -742,7 +742,7 @@ func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster
 
 	r := gpu.NewRaster(300, 200)
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200

@@ -113,7 +113,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 				OnClick: func() { w.navigate(i, pl.Path) },
 			})
 
-			w.AddAt(b, i)
+			w.layout.AddAt(b, i)
 		}
 	}
 

@@ -71,7 +71,7 @@ and check that the other keeps its state.
 :::
 
 Constructors return a pointer to the concrete widget. Pass constructed widgets directly to `Add`,
-`NewContext`, or `SetHeader`. These APIs don't initialize widgets.
+`NewContext`, or `SetHeader`. These APIs call `Init()` only on unbound widgets.
 Use `w.BaseWidget()` when an
 API requires `*rasm.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.

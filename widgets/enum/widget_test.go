@@ -149,8 +149,8 @@ func TestEnum_Press(t *testing.T) {
 	require.InDelta(t, 1.0, en.Value, 0)
 }
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300

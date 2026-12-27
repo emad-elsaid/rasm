@@ -164,16 +164,16 @@ leaves the root empty if the widget is already mounted. `SetHeader` ignores
 mounted widgets and clears capture, focus, and popups from the previous header
 when replacing it.
 
-Ordinary containers can move children between them. `Add` and `AddAt` return
-false for live roots and headers. Use `Move` to reorder children and `Remove`
-to detach one.
+Ordinary containers can move children between them. `Add` and `AddAt` initialize
+unbound children and return false for live roots and headers. Use `Move` to
+reorder children and `Remove` to detach one.
 
 `ChildCount()`, `Child(i)`, `ChildBase(i)` and `ChildIndex` keep the logical
 order while a popup borrows a child. For drawing and layout, use `Children()`
 or `ChildBases()`. They skip borrowed slots, so only the popup visits the body.
 `ChildBases()` preserves the original indices of the other children.
 
-`rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
+`rasm.Base` manages tree links, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods.
 In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
@@ -191,7 +191,13 @@ Rasm calls each unbound child's `Init()` once and links it to its parent.
 Keep the widget and its fields at those addresses. Use `SetVisible` to
 hide a field. Its position and parent stay the same.
 
-For a collection that changes at runtime, keep a private `rows rasm.ChildList`
+To expose `Add`, `AddAt`, `Move`, and `Remove`, embed `rasm.Container` alongside
+`rasm.Base` and call `rasm.InitBase(w, w.Container.Component())`.
+Use a private `children rasm.Container` field for internal controls and pass
+`w.children.Component()` instead. A column already provides these operations.
+They reject changes to a fixed order, even through an embedded column.
+
+To let only the owner change membership, keep a private `rows rasm.ChildList`
 field and bind it with `rasm.InitBase(w, &w.rows)`. The default child
 methods read that list. `w.rows.Add` and `w.rows.AddAt` initialize an unbound
 widget before mounting it. `w.rows.Move` preserves focus and active edits.
@@ -353,9 +359,10 @@ popup. Methods define how each instance responds.
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
 `rasm.InitBase(w, components...)` binds the concrete owner and attaches the supplied components only on the first call.
 Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
-APIs such as `Add`,
-`NewContext` and `SetHeader` accept constructed widgets without initializing
-them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
+
+`Add`, `NewContext`, and `SetHeader` call `Init()` only on unbound widgets.
+If you need to measure a literal before mounting it, call `rasm.InitWidget(w)` first.
+Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 

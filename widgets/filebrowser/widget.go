@@ -51,6 +51,7 @@ const (
 // Filebrowser combines directory navigation, file selection and dialog controls.
 type Filebrowser struct {
 	rasm.Base
+	children rasm.Container
 
 	state *dialog
 }
@@ -58,7 +59,7 @@ type Filebrowser struct {
 // New browses directory and submits the selected paths or an empty slice on cancellation.
 func New(directory string, o Opt) *Filebrowser {
 	widget := &Filebrowser{state: &dialog{Browser: filelist.New().Browser()}}
-	rasm.InitBase(widget)
+	rasm.InitBase(widget, widget.children.Component())
 
 	f := widget.state
 
@@ -67,7 +68,7 @@ func New(directory string, o Opt) *Filebrowser {
 
 	fbBuildHeader(f)
 	fbBuildSide(f)
-	widget.Add(f.List)
+	widget.children.Add(f.List)
 	fbBuildExec(f)
 
 	f.bind()
@@ -141,7 +142,7 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 
 func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.Button {
 	b := button.New(label, button.Opt{})
-	f.Self.BaseWidget().Add(b)
+	f.Self.children.Add(b)
 
 	if !icon.IsZero() {
 		b.Icon = icon
@@ -165,12 +166,12 @@ func fbBuildHeader(f *dialog) {
 	f.Path.SetTooltip(tooltip.Text("Directory path"))
 
 	f.Path.OnChange = func() { f.Navigate(f.Path.Text, true) }
-	f.Self.BaseWidget().Add(f.Path)
+	f.Self.children.Add(f.Path)
 
 	f.SearchF = search.New("", search.Opt{})
 	f.SearchF.Placeholder = "Filter"
 	f.SearchF.OnChange = func() { f.SearchSet(f.SearchF.TextValue()) }
-	f.Self.BaseWidget().Add(f.SearchF)
+	f.Self.children.Add(f.SearchF)
 
 	f.BHidden = toggle.New("", false, toggle.Opt{})
 	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
@@ -179,7 +180,7 @@ func fbBuildHeader(f *dialog) {
 		f.Hidden = f.BHidden.Value != 0
 		f.FilterSort()
 	}
-	f.Self.BaseWidget().Add(f.BHidden)
+	f.Self.children.Add(f.BHidden)
 
 	f.BHidden.Icon = icons.HideOn()
 	f.BHidden.IconOn = icons.HideOff()
@@ -187,7 +188,7 @@ func fbBuildHeader(f *dialog) {
 
 func fbBuildSide(f *dialog) {
 	f.Side = column.New(column.Opt{})
-	f.Self.BaseWidget().Add(f.Side)
+	f.Self.children.Add(f.Side)
 
 	f.Side.SetPaddingUnits(fbMargin)
 	f.Side.SetSpacingUnits(0.2)
@@ -218,14 +219,14 @@ func fbBuildExec(f *dialog) {
 
 		f.UpdateExec()
 	}
-	f.Self.BaseWidget().Add(f.Fname)
+	f.Self.children.Add(f.Fname)
 
 	f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
 	f.FilterDD.OnChange = func() {
 		f.Filter = int(f.FilterDD.Value)
 		f.FilterSort()
 	}
-	f.Self.BaseWidget().Add(f.FilterDD)
+	f.Self.children.Add(f.FilterDD)
 
 	f.BCancel = fbButton(f, icons.Icon{}, "Cancel", "", func() { f.Finish(FBStateCancelled) })
 	f.BExec = fbButton(f, icons.Icon{}, "", "", f.Submit)

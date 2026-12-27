@@ -298,7 +298,7 @@ func TestNewWindow(t *testing.T) {
 			t.Setenv("RASM_UI_SCALE", "1")
 
 			mk := func(title string) *Window {
-				root := column.New(column.Opt{}).BaseWidget()
+				root := column.New(column.Opt{})
 				root.Add(button.New(title, button.Opt{}))
 
 				w, err := NewWindow(title, rasm.NewContext(root), 48, 48)
@@ -638,7 +638,7 @@ func (c *touchbot) Press(*input.Event) int {
 func TestWindow_Touch(t *testing.T) {
 	pressed := 0
 	widget := &touchbot{pressed: &pressed}
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	n := rasm.InitBase(widget)
 	root.Add(n)
 

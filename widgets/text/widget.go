@@ -82,7 +82,7 @@ func (w *Text) Init() {
 }
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
-func (w *Text) InitCaption(owner *rasm.Base) {
+func (w *Text) InitCaption(owner *rasm.Container) {
 	w.Init()
 
 	if owner == nil {
@@ -100,7 +100,7 @@ func (w *Text) IsCaption() bool {
 }
 
 // Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*Text {
+func Recycle(rd *rasm.Renderer, owner *rasm.Container, labels []*Text, count int) []*Text {
 	for len(labels) < count {
 		labels = append(labels, New("", Opt{CaptionOf: owner}))
 	}

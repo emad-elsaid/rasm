@@ -271,7 +271,8 @@ func BaseOf(w Widget) *Base {
 	return w.embeddedBase()
 }
 
-func constructedBase(w Widget) *Base {
+// InitWidget initializes an unbound widget in place and returns nil for a freed or mismatched owner.
+func InitWidget(w Widget) *Base {
 	n := BaseOf(w)
 	if n == nil || n.freed || n.children == initializing {
 		return nil
@@ -311,36 +312,6 @@ func (n *Base) Ctx() *Context {
 	}
 
 	return nil
-}
-
-// Add appends a child to an ordinary container, moving it from its previous parent if necessary.
-func (n *Base) Add(child Widget) bool {
-	return n.AddAt(child, -1)
-}
-
-// AddAt reparents an ordinary child at index, with -1 placing it last.
-func (n *Base) AddAt(w Widget, index int) bool {
-	if n == nil || n.widget == nil || n.children != ordinaryChildren {
-		return false
-	}
-
-	if n.list == nil {
-		n.list = &ChildList{owner: n}
-	}
-
-	return n.list.AddAt(w, index)
-}
-
-// Remove detaches w if it is an ordinary direct child.
-func (n *Base) Remove(w Widget) {
-	if n != nil && n.children == ordinaryChildren {
-		n.list.Remove(w)
-	}
-}
-
-// Move reorders an ordinary child without interrupting focus or text editing.
-func (n *Base) Move(w Widget, index int) bool {
-	return n != nil && n.children == ordinaryChildren && n.list.Move(w, index)
 }
 
 // Widget returns the concrete instance bound by InitBase, or nil for a missing node.
@@ -787,7 +758,7 @@ func (n *Base) initChild(i int) {
 
 	child.parent, child.fixed = n, true
 
-	if constructedBase(w) != child || child.parent != n || n.widget.Child(i) != w {
+	if InitWidget(w) != child || child.parent != n || n.widget.Child(i) != w {
 		panic("rasm: initialize each declared child at its final address")
 	}
 }

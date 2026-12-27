@@ -146,7 +146,7 @@ func TestSidebar_Wheel(t *testing.T) {
 		s.Add(p)
 	}
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	root.Add(s)
 
 	ctx := rasm.NewContext(root)

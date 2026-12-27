@@ -73,7 +73,7 @@ func New(roots []*Node, o Opt) *Tree {
 	widget.ConfigureModel(model{widget})
 
 	widget.Striped = true
-	rasm.InitBase(widget)
+	widget.InitFor(widget)
 
 	o.Apply(widget)
 

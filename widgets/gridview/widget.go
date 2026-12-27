@@ -21,6 +21,7 @@ import (
 type Gridview struct {
 	labels []*text.Text
 	rasm.Base
+	children rasm.Container
 	rasm.ChangeHook
 	Hot, Scroll int
 	Items       []string // Read-only while mounted; replace tiles with SetItems.
@@ -41,7 +42,7 @@ type GridItem struct {
 // New builds a preview grid where double-click or Return activates a tile.
 func New(items []GridItem, value int, o Opt) *Gridview {
 	widget := &Gridview{Hot: -1}
-	rasm.InitBase(widget)
+	rasm.InitBase(widget, widget.children.Component())
 
 	o.Apply(widget)
 
@@ -392,7 +393,7 @@ func (w *Gridview) Arrange(rd *rasm.Renderer) {
 
 	count := (gridVisibleRows(w) + 1) * gridCols(w)
 
-	w.labels = text.Recycle(rd, &w.Base, w.labels, min(len(w.Items), count))
+	w.labels = text.Recycle(rd, &w.children, w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.

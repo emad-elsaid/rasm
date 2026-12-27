@@ -35,6 +35,7 @@ import (
 type Filelist struct {
 	caption *text.Text
 	rasm.Base
+	children  rasm.Container
 	Hot       int
 	Edit      *editing.Editor
 	Scroll    int
@@ -47,9 +48,9 @@ type Filelist struct {
 // New creates an independent file list with no selection.
 func New() *Filelist {
 	w := &Filelist{Hot: -1, RenameRow: -1}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	w.browser = &Browser{List: w, Active: -1, Anchor: -1}
 
 	return w

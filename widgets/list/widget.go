@@ -23,9 +23,10 @@ import (
 // List presents scrollable rows with optional selection marks.
 type List struct {
 	rasm.Base
-	Edit   *editing.Editor
-	Items  []string // Read-only while mounted; replace rows with SetItems.
-	NoUndo bool
+	children rasm.Container
+	Edit     *editing.Editor
+	Items    []string // Read-only while mounted; replace rows with SetItems.
+	NoUndo   bool
 
 	value   float64
 	labels  []*text.Text
@@ -75,7 +76,7 @@ func New(items []string, value int, o Opt) *List {
 	widget := &List{}
 
 	widget.ConfigureModel(model{widget})
-	rasm.InitBase(widget)
+	widget.InitFor(widget)
 
 	o.Apply(widget)
 
@@ -111,6 +112,11 @@ func New(items []string, value int, o Opt) *List {
 	}
 
 	return widget
+}
+
+// InitFor binds the list and its recycled captions to the concrete owner.
+func (w *List) InitFor(owner rasm.Widget) {
+	rasm.InitBase(owner, w.children.Component())
 }
 
 // SetItems cancels any flat-list rename, replaces the labels and silently clamps the selected index.
@@ -574,7 +580,7 @@ func (w *List) DrawTree(rd *rasm.Renderer) {
 func (w *List) Arrange(rd *rasm.Renderer) {
 	count := 2 + max(0, w.H)/w.RowHeight()
 
-	w.labels = text.Recycle(rd, &w.Base, w.labels, count)
+	w.labels = text.Recycle(rd, &w.children, w.labels, count)
 }
 
 // RowLabel returns the visible row's child, with -1 reserved for the header.

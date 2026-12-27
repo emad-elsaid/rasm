@@ -18,6 +18,7 @@ import (
 // Button fires a click on release inside its bounds or on Enter.
 type Button struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption text.Text
 	rasm.ImageData
@@ -32,9 +33,9 @@ type Button struct {
 // New runs OnClick when released over the button.
 func New(title string, o Opt) *Button {
 	n := &Button{Icon: o.Icon, Emboss: !o.Flat, passEnter: o.PassEnter}
-	rasm.InitBase(n, &n.ImageData)
+	rasm.InitBase(n, &n.ImageData, n.children.Component())
 
-	n.caption.InitCaption(&n.Base)
+	n.caption.InitCaption(&n.children)
 	n.SetText(title)
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)

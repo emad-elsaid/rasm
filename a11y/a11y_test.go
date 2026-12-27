@@ -39,8 +39,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -411,11 +411,9 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
 
-		holder := box.New(box.Opt{}).BaseWidget()
-		root.Add(holder)
-
 		widget := button.New("Once", button.Opt{}).BaseWidget()
-		holder.Add(widget)
+		holder := box.New(box.Opt{}, widget).BaseWidget()
+		root.Add(holder)
 
 		nodes := []a11y.Node{
 			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: widget},
@@ -553,9 +551,8 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
 		ctx, root := a11yRig()
-		holder := box.New(box.Opt{}).BaseWidget()
+		holder := box.New(box.Opt{}, text.New("Own", text.Opt{})).BaseWidget()
 		root.Add(holder)
-		holder.Add(text.New("Own", text.Opt{}))
 
 		widget := button.New("Real", button.Opt{}).BaseWidget()
 		root.Add(widget)
@@ -610,11 +607,9 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeValidation", func(t *testing.T) {
 		_, root := a11yRig()
-		holder := box.New(box.Opt{}).BaseWidget()
-		root.Add(holder)
-
 		kid := button.New("", button.Opt{}).BaseWidget()
-		holder.Add(kid)
+		holder := box.New(box.Opt{}, kid).BaseWidget()
+		root.Add(holder)
 
 		other := button.New("", button.Opt{}).BaseWidget()
 		root.Add(other)
@@ -640,7 +635,7 @@ func TestSetSubtree(t *testing.T) {
 
 		// a widget must be in the same tree, not the holder or around it
 		far := button.New("", button.Opt{}).BaseWidget()
-		otherRoot := column.New(column.Opt{}).BaseWidget()
+		otherRoot := column.New(column.Opt{})
 		rasm.NewContext(otherRoot)
 		otherRoot.Add(far)
 		require.False(t, a11y.SetSubtree(holder, []a11y.Node{{ID: a11y.ID{Key: 1}, Parent: -1, Widget: holder}}))
@@ -676,7 +671,7 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 
 	t.Run("A11yContextFreeClearsHoldersWithoutTree", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		ctx := rasm.NewContext(root)
 		a11y.Install(ctx)
 
@@ -694,7 +689,7 @@ func TestA11yCtxFree(t *testing.T) {
 		require.Nil(t, widget.Accessibility.Holder)
 		require.Nil(t, holder.Accessibility.Nodes)
 
-		root2 := column.New(column.Opt{}).BaseWidget()
+		root2 := column.New(column.Opt{})
 		ctx2 := rasm.NewContext(root2)
 		a11y.Install(ctx2)
 
@@ -717,7 +712,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 100, 100
 
-		header := row.New(row.Opt{}).BaseWidget()
+		header := row.New(row.Opt{})
 		header.Add(button.New("", button.Opt{}))
 		ctx.SetHeader(header)
 		ctx.Layout()
@@ -768,7 +763,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("RenderReentrantFromFrameCallback", func(t *testing.T) {
 		ra := gpu.NewRaster(60, 60)
-		rootA := column.New(column.Opt{}).BaseWidget()
+		rootA := column.New(column.Opt{})
 		ctxA := rasm.NewContext(rootA)
 
 		defer ctxA.Free()
@@ -779,7 +774,7 @@ func TestPublish(t *testing.T) {
 		rootA.Add(n)
 
 		rb := gpu.NewRaster(40, 40)
-		rootB := column.New(column.Opt{}).BaseWidget()
+		rootB := column.New(column.Opt{})
 		ctxB := rasm.NewContext(rootB)
 
 		defer ctxB.Free()
@@ -834,7 +829,7 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesOnRender", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(text.New("live", text.Opt{}))
 
 		ctx := rasm.NewContext(root)
@@ -872,7 +867,7 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesFocus", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(text.New("hello", text.Opt{}))
 
 		ctx := rasm.NewContext(root)

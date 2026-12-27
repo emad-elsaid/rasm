@@ -11,7 +11,7 @@ import (
 )
 
 func TestNextEditable(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	for range 513 {
 		n := newTestStack().BaseWidget()
 
@@ -63,8 +63,8 @@ func TestNodeRect(t *testing.T) {
 	require.Equal(t, Pixels(1, 2, 3, 4), ctx.Dirty[0])
 }
 
-func rig() (*Context, *Base) {
-	root := newTestStack().BaseWidget()
+func rig() (*Context, *stackFixture) {
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300

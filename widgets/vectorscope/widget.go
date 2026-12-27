@@ -17,16 +17,17 @@ import (
 type Vectorscope struct {
 	caption *text.Text
 	rasm.Base
-	trace scope.Trace
-	skin  bool
+	children rasm.Container
+	trace    scope.Trace
+	skin     bool
 }
 
 // New analyzes a frame or displays an empty graticule for nil.
 func New(frame image.Image, o Opt) *Vectorscope {
 	w := &Vectorscope{skin: o.SkinToneLine}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 	w.SetImage(frame)
 

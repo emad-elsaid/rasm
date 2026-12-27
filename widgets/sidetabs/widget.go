@@ -22,6 +22,7 @@ import (
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
 	rasm.Base
+	children rasm.Container
 	tabs.Strip
 	Scroll      int
 	ItemIcons   []icons.Icon
@@ -42,7 +43,7 @@ type SideTab struct {
 func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
 
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	w.InitFor(&w.Base, func(i int) { sideReveal(w, i) })
 	o.Apply(w)
 
@@ -67,9 +68,9 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	for _, p := range pages {
 		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
+			w.children.Add(p.Page)
 		} else {
-			w.Add(column.New(column.Opt{}))
+			w.children.Add(column.New(column.Opt{}))
 		}
 	}
 
@@ -82,7 +83,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
 			OnClick: func() { w.SelectTab(i) },
 		})
-		w.Add(b)
+		w.children.Add(b)
 
 		w.buttons = append(w.buttons, &b.Base)
 	}

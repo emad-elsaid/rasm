@@ -20,6 +20,7 @@ import (
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
+	rasm.Container
 	Current int
 	caption *text.Text
 }
@@ -27,7 +28,7 @@ type Sidebar struct {
 // New groups panels by category and selects the initial tab.
 func New(o Opt, children ...rasm.Widget) *Sidebar {
 	w := &Sidebar{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.Component())
 	o.Apply(w)
 
 	for _, p := range children {
@@ -119,7 +120,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
-		n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+		n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
 	}
 
 	n.caption.Fit(rd)

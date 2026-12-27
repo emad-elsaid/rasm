@@ -47,7 +47,7 @@ func New(tags []string, o Opt) *TagInput {
 		Icon: icons.Add(), OnClick: w.submit,
 	})
 	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
-	w.Add(editor)
+	w.layout.Add(editor)
 	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
 	for _, tag := range tags {
@@ -112,7 +112,7 @@ func (w *TagInput) AddTag(tag string) bool {
 			}
 		},
 	})
-	w.AddAt(chip, len(w.tags))
+	w.layout.AddAt(chip, len(w.tags))
 
 	w.tags = append(w.tags, tag)
 	w.changed()

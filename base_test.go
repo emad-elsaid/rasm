@@ -14,6 +14,7 @@ import (
 
 type acceptFixture struct {
 	Base
+	Container
 	accept func(*Base) bool
 }
 
@@ -23,6 +24,7 @@ func (c *acceptFixture) Accept(child *Base) bool {
 
 type detachFixture struct {
 	Base
+	Container
 	detach   func(*Base)
 	detached func(*Base)
 }
@@ -37,6 +39,7 @@ func (c *detachFixture) Detached(child *Base) {
 
 type propFixture struct {
 	Base
+	Container
 	ChangeHook
 	AnimationProgress
 	Edit      *text.Editor
@@ -47,7 +50,7 @@ type propFixture struct {
 
 func newPropFixture() *propFixture {
 	w := &propFixture{}
-	InitBase(w)
+	InitBase(w, w.Component())
 
 	return w
 }
@@ -92,6 +95,7 @@ func (w *propFixture) SetValueString(value string) {
 
 type freeFixture struct {
 	Base
+	Container
 	free func()
 }
 
@@ -107,6 +111,7 @@ func (*pressFixture) Press(*input.Event) int {
 
 type stackFixture struct {
 	Base
+	Container
 }
 
 func newTestStack(children ...Widget) *stackFixture {
@@ -114,7 +119,7 @@ func newTestStack(children ...Widget) *stackFixture {
 
 	w.Meta = Metadata{Name: "column"}
 
-	InitBase(w)
+	InitBase(w, w.Component())
 
 	for _, c := range children {
 		w.Add(c)
@@ -198,8 +203,11 @@ func TestBase_InitChildren(t *testing.T) {
 			require.Zero(t, n.ChildCount())
 			require.Nil(t, n.Child(0))
 			require.Nil(t, n.ChildBase(-1))
-			require.True(t, n.Add(newTestRow()))
-			require.Same(t, owner.Child(0), n.Child(0))
+
+			var foreign Container
+
+			foreign.Component().AttachTo(n)
+			require.False(t, foreign.Add(newTestRow()))
 		}
 	})
 
@@ -270,6 +278,7 @@ func TestInitBase(t *testing.T) {
 		methods := types.NewMethodSet(types.NewPointer(base))
 
 		for _, name := range []string{
+			"Add", "AddAt", "Remove", "Move",
 			"SetFlag", "SetRef", "SetNoPropagate", "SetCollapsed", "SetInteger", "SetVertical",
 			"Numeric", "Choices", "Field", "Links", "Offsets", "SetNum", "GetNum", "SetStr", "GetStr",
 			"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
@@ -299,9 +308,9 @@ func TestInitBase(t *testing.T) {
 			Meta:   Metadata{Name: "picky"},
 			accept: func(child *Base) bool { return child.Type() == "row" },
 		}
-		root := InitBase(picky)
-		require.False(t, root.Add(newTestStack()))
-		require.True(t, root.Add(newTestRow()))
+		InitBase(picky, picky.Component())
+		require.False(t, picky.Add(newTestStack()))
+		require.True(t, picky.Add(newTestRow()))
 	})
 
 	t.Run("DetachHooks", func(t *testing.T) {
@@ -316,17 +325,18 @@ func TestInitBase(t *testing.T) {
 			detached: func(c *Base) { detached = c },
 		}
 
-		root := InitBase(hooked)
+		InitBase(hooked, hooked.Component())
+
 		child := newTestStack().BaseWidget()
-		root.Add(child)
-		root.Remove(child)
+		hooked.Add(child)
+		hooked.Remove(child)
 		require.Equal(t, child, detached)
 		require.Nil(t, child.parent)
 	})
 }
 
 func TestBase_Ctx(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	require.Equal(t, ctx, root.Ctx())
 
@@ -336,7 +346,7 @@ func TestBase_Ctx(t *testing.T) {
 
 	// forget clears the interaction state of a leaving subtree
 	ctx.Hover = child
-	ctx.forget(root)
+	ctx.forget(&root.Base)
 	require.Nil(t, ctx.Hover)
 }
 
@@ -378,7 +388,7 @@ func TestBase_Free(t *testing.T) {
 		newFreeFixture := func() *freeFixture {
 			return &freeFixture{Meta: Metadata{Name: "free-child"}, free: func() { freed++ }}
 		}
-		parent := newTestStack().BaseWidget()
+		parent := newTestStack()
 		child := InitBase(newFreeFixture())
 		parent.Add(child)
 		parent.Free()
@@ -387,7 +397,7 @@ func TestBase_Free(t *testing.T) {
 		// host-owned children are detached, not freed
 		freed = 0
 
-		parent2 := newTestStack().BaseWidget()
+		parent2 := newTestStack()
 		child2 := InitBase(newFreeFixture())
 
 		child2.Retained = true
@@ -399,12 +409,13 @@ func TestBase_Free(t *testing.T) {
 
 	t.Run("FreeChildSkipsDetachHooks", func(t *testing.T) {
 		detached, detachedAfter := 0, 0
-		parentCls := &detachFixture{
+		parent := &detachFixture{
 			Meta:     Metadata{Name: "free-parent"},
 			detach:   func(*Base) { detached++ },
 			detached: func(*Base) { detachedAfter++ },
 		}
-		parent := InitBase(parentCls)
+		InitBase(parent, parent.Component())
+
 		child := newTestStack().BaseWidget()
 		parent.Add(child)
 		parent.Free()
@@ -415,6 +426,7 @@ func TestBase_Free(t *testing.T) {
 
 type acceptingClass struct {
 	Base
+	Container
 	accept func(child *Base) bool
 }
 
@@ -422,8 +434,8 @@ func (c *acceptingClass) Accept(child *Base) bool {
 	return c.accept(child)
 }
 
-func TestBase_Remove(t *testing.T) {
-	root := newTestStack().BaseWidget()
+func TestContainer_Remove(t *testing.T) {
+	root := newTestStack()
 	a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	root.Add(a)
 	root.Add(b)
@@ -456,13 +468,14 @@ func TestChildList_Detach(t *testing.T) {
 	require.Nil(t, row.Parent())
 }
 
-func TestBase_AddAt(t *testing.T) {
+func TestContainer_AddAt(t *testing.T) {
 	t.Run("Detached frees the pending child", func(t *testing.T) {
 		from := &detachFixture{detach: func(*Base) {}, detached: func(n *Base) { n.Free() }}
-		InitBase(from)
+		InitBase(from, from.Component())
 
 		destroyed := 0
-		child := InitBase(&freeFixture{free: func() { destroyed++ }})
+		child := &freeFixture{free: func() { destroyed++ }}
+		InitBase(child, child.Component())
 		child.Add(newTestRow())
 		from.Add(child)
 
@@ -477,7 +490,7 @@ func TestBase_AddAt(t *testing.T) {
 	t.Run("DetachHookReparents", func(t *testing.T) {
 		target, other, child := newTestStack(), newTestStack(), newTestStack()
 		from := &detachFixture{detached: func(*Base) {}}
-		InitBase(from)
+		InitBase(from, from.Component())
 
 		from.detach = func(n *Base) {
 			from.detach = func(*Base) { t.Fatal("called Detach twice") }
@@ -500,11 +513,12 @@ func TestBase_AddAt(t *testing.T) {
 			return calls == 1
 		},
 	}
-	from, to := newTestStack().BaseWidget(), InitBase(stateful)
+	from := newTestStack()
+	to := InitBase(stateful, stateful.Component())
 	child := newTestStack().BaseWidget()
 	from.Add(child)
 
-	require.True(t, to.Add(child))
+	require.True(t, stateful.Add(child))
 	require.Equal(t, 1, calls)
 	require.Equal(t, to, child.parent)
 	require.Same(t, child, to.ChildBase(0))
@@ -518,7 +532,7 @@ func TestBaseOf(t *testing.T) {
 		var widget *baseOfTestWidget
 
 		require.Nil(t, BaseOf(widget))
-		require.Nil(t, constructedBase(widget))
+		require.Nil(t, InitWidget(widget))
 		require.Nil(t, As[*baseOfTestWidget](widget))
 	})
 
@@ -604,7 +618,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 	t.Run("RemoveSiblingDuringAdoption", func(t *testing.T) {
 		first, second := newTestStack(), newTestStack()
 		parent := newTestStack(first, second)
-		ctx := NewContext(newTestStack())
+		root := newTestStack()
+		ctx := NewContext(root)
 
 		defer ctx.Free()
 		defer second.Free()
@@ -618,7 +633,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
 		anim.Value(&x).To(2).Play(first.AnimationPlayer()).Release()
 		anim.Setter(second.SetHeight).To(3).Repeat(-1).Play(second.AnimationPlayer()).Release()
-		ctx.Root.Add(parent)
+		root.Add(parent)
 		require.Nil(t, second.parent)
 		require.False(t, second.AnimationPlayer().Player().Active())
 	})
@@ -644,7 +659,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		child := newTestStack(leaf)
 		sibling := newTestStack()
 		parent := newTestStack(child, sibling)
-		ctx := NewContext(newTestStack())
+		root := newTestStack()
+		ctx := NewContext(root)
 
 		defer ctx.Free()
 		defer child.Free()
@@ -662,7 +678,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 		anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
 		anim.Value(&x).To(2).Play(child.AnimationPlayer()).Release()
 		anim.Setter(sibling.SetHeight).To(3).Play(sibling.AnimationPlayer()).Release()
-		ctx.Root.Add(parent)
+		root.Add(parent)
 		require.Nil(t, child.parent)
 		require.True(t, child.AnimationPlayer().Player().Active())
 		require.True(t, leaf.AnimationPlayer().Player().Active())
@@ -680,12 +696,13 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		defer a.Free()
 
-		b := NewContext(newTestStack())
+		root := newTestStack()
+		b := NewContext(root)
 
 		defer b.Free()
 
 		get := func() int {
-			b.Root.Add(w)
+			root.Add(w)
 
 			return 0
 		}
@@ -724,11 +741,12 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		mounted := child.AnimationPlayer()
 		saved := a.Playback.For(BaseOf(child))
-		b := NewContext(newTestStack())
+		root := newTestStack()
+		b := NewContext(root)
 
 		defer b.Free()
 
-		require.True(t, b.Root.Add(child))
+		require.True(t, root.Add(child))
 		require.Same(t, b.Playback, mounted.Player())
 		require.Same(t, a.Playback, saved.Player())
 
@@ -777,7 +795,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		defer a.Free()
 
-		b := NewContext(newTestStack())
+		root := newTestStack()
+		b := NewContext(root)
 
 		defer b.Free()
 
@@ -791,7 +810,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		v.Cleanup = middle.Cancel
 		play(child, &v).Release()
-		require.True(t, b.Root.Add(child))
+		require.True(t, root.Add(child))
 		require.False(t, a.Playback.Active())
 	})
 
@@ -801,7 +820,8 @@ func TestBase_AnimationPlayer(t *testing.T) {
 
 		defer a.Free()
 
-		b := NewContext(newTestStack())
+		root := newTestStack()
+		b := NewContext(root)
 
 		defer b.Free()
 
@@ -811,7 +831,7 @@ func TestBase_AnimationPlayer(t *testing.T) {
 			play(child, nil).Release()
 		}
 		play(child, &v).Release()
-		require.True(t, b.Root.Add(child))
+		require.True(t, root.Add(child))
 		require.False(t, a.Playback.Active())
 		require.True(t, b.Playback.Active())
 	})

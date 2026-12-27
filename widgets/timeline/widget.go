@@ -30,6 +30,7 @@ type Event struct {
 type Timeline struct {
 	caption *text.Text
 	rasm.Base
+	rasm.Container
 	opt                     Opt
 	events                  []Event
 	start, end, cursor      float64
@@ -49,9 +50,9 @@ func New(o Opt) *Timeline {
 	o.Tracks = slices.Clone(o.Tracks)
 
 	w := &Timeline{opt: o, end: 1, selected: -1, tracks: max(o.Rows, len(o.Tracks))}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Container})
 	o.Apply(w)
 
 	return w

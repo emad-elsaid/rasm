@@ -19,6 +19,7 @@ import (
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
 	rasm.Base
+	rasm.Container
 	Strip
 	ScrollX int
 }
@@ -33,7 +34,7 @@ type Tab struct {
 func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
 
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.Component())
 	w.InitFor(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 	o.Apply(w)
 
@@ -52,7 +53,7 @@ func New(pages []Tab, o Opt) *Tabs {
 		}
 	}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.Container})
 	w.Configure(o.Current, o.OnChange)
 
 	return w
