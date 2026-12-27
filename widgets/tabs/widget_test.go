@@ -222,6 +222,19 @@ func TestTabs_Arrange(t *testing.T) {
 }
 
 func TestTabs_Measure(t *testing.T) {
+	t.Run("strip width and cap after rename", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		n := New([]Tab{{Title: "Files", Page: labelNode("I")}}, Opt{})
+
+		w, _ := rasm.Natural(n, rd)
+		require.InDelta(t, rd.TextWidth("Files", false)+2*rd.LayoutUnit()+2, w, 0)
+
+		n.SetItems([]string{"A long tab title that exceeds the strip width limit"})
+
+		w, _ = rasm.Natural(n, rd)
+		require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
+	})
+
 	rd := rasm.NewRenderer()
 	tabs := New(nil, Opt{})
 
