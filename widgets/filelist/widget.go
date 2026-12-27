@@ -1648,7 +1648,7 @@ func (f *FBPlaces) Add(cat FBCategory, path, label string, icon icons.Icon, sort
 		return
 	}
 
-	p := PathSlashEnsure(path)
+	p := fbPlacePath(path)
 	if f.fbPlaceFind(cat, p) >= 0 {
 		return
 	}
@@ -1750,7 +1750,7 @@ func (f *Browser) SaveBookmarks() {
 
 // AddRecent moves the directory to the front and trims the list to its limit.
 func (f *FBPlaces) AddRecent(dir string) {
-	dir = PathSlashEnsure(dir)
+	dir = fbPlacePath(dir)
 
 	if old := f.fbPlaceFind(FBCatRecent, dir); old >= 0 {
 		f.Remove(FBCatRecent, old)
@@ -2758,6 +2758,10 @@ func (f *FBPlaces) fbOSReadSystem() {
 
 func (f *FBPlaces) fbPlaceFind(cat FBCategory, path string) int {
 	return slices.IndexFunc(f.items[cat], func(p FBPlace) bool { return p.Path == path })
+}
+
+func fbPlacePath(path string) string {
+	return PathSlashEnsure(PathStripSlash(path))
 }
 
 func fbPlaceDefaultLabel(path string) string {

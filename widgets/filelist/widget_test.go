@@ -1091,6 +1091,28 @@ func TestFBPlaces_Add(t *testing.T) {
 		require.Equal(t, filelist.PathSlashEnsure(beta), g.At(filelist.FBCatRecent, 1).Path)
 	})
 
+	t.Run("repeated separators preserve distinct recents", func(t *testing.T) {
+		root := nativePath("/")
+		g := &filelist.FBPlaces{RecentLimit: 3}
+		g.AddRecent(root)
+		g.AddRecent(filelist.PathSlashEnsure(alpha))
+		g.AddRecent(beta)
+		g.AddRecent(alpha + filepath.FromSlash("//"))
+		require.Equal(t, root, g.At(filelist.FBCatRecent, 2).Path)
+		require.Equal(t, filelist.PathSlashEnsure(alpha), g.At(filelist.FBCatRecent, 0).Path)
+	})
+
+	t.Run("loaded recents ignore repeated separators", func(t *testing.T) {
+		path := filepath.Join(dir, "recent.txt")
+		content := "[Recent]\n" + alpha + filepath.FromSlash("//") + "\n" + beta + "\n" + alpha + "\n"
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+		g := &filelist.FBPlaces{BookmarksPath: path}
+		require.NoError(t, g.ReadBookmarks())
+		require.Equal(t, 2, g.Len(filelist.FBCatRecent))
+		require.Equal(t, filelist.PathSlashEnsure(alpha), g.At(filelist.FBCatRecent, 0).Path)
+	})
+
 	t.Run("write and read", func(t *testing.T) {
 		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
 		g.Add(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
