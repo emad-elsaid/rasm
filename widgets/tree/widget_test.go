@@ -550,12 +550,52 @@ func TestSetRowIcon(t *testing.T) {
 	require.Len(t, marks, 2)
 	require.Equal(t, icons.RightArrow(), marks[0].Icon)
 
-	NodeClearMarks(tr)
+	ClearRowIcons(tr)
 
 	marks = nil
 
 	rasm.DrawTree(tr, rd)
 	require.Empty(t, marks)
+}
+
+func TestClearRowIcons(t *testing.T) {
+	parent := Item("Parent", NodeOpts{})
+	parent.Add(Item("Child", NodeOpts{}))
+
+	tr := New([]*Node{parent}, Opt{Rows: 2})
+	other := New([]*Node{Item("Other", NodeOpts{})}, Opt{Rows: 2})
+	root := column.New(column.Opt{}, tr, other)
+	SetRowIcon(tr, func(*RowIcon) {})
+
+	s := coretest.New(root, 200, 120)
+	defer s.Close()
+
+	r := gpu.NewRaster(200, 120)
+	render := func(full bool) int {
+		regions, err := s.Ctx.Render(r, 200, 120, full)
+		require.NoError(t, err)
+
+		return regions
+	}
+
+	require.Positive(t, render(true))
+	require.Zero(t, render(false))
+
+	before := slices.Clone(r.Pixels())
+
+	ClearRowIcons(root)
+	require.Len(t, s.Ctx.Dirty, 1)
+	require.False(t, s.Ctx.Dirty[0].Overlaps(RowRect(other, 1)))
+	require.Positive(t, render(false))
+
+	partial := slices.Clone(r.Pixels())
+	require.False(t, slices.Equal(before, partial))
+
+	require.Positive(t, render(true))
+	require.True(t, slices.Equal(partial, r.Pixels()))
+
+	ClearRowIcons(root)
+	require.Zero(t, render(false))
 }
 
 func TestTree_Guides(t *testing.T) {
