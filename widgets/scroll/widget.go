@@ -59,7 +59,7 @@ func (n *Scroll) Init() {
 
 // WidgetInfo returns the scroll widget's class metadata.
 func (*Scroll) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "scroll", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "scroll", Flags: rasm.ClsInteractive | rasm.ClsViewport}
 }
 
 // BarWidth returns the width in pixels to reserve for a vertical scrollbar.
@@ -240,12 +240,11 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPush(owner.X, owner.Y, owner.W, owner.H)
+	defer rd.ClipPop()
 
 	for _, kid := range owner.ChildBases() {
 		rasm.DrawTree(kid, rd)
 	}
-
-	rd.ClipPop()
 
 	if bw := n.laneWidth(rd); bw > 0 {
 		ty, th := n.thumb(rd)

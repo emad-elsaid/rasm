@@ -81,7 +81,7 @@ func newDemo() (*app.Window, *demo) {
 		v.spin(false)
 
 		v.yaw, v.pitch, v.zoom = 0, 0, 1
-		v.view.Redraw()
+		v.invalidateScene()
 	}})
 	hint := rasm.Init(&text.Text{Text: "Suzanne   /   Drag to orbit"})
 
@@ -99,6 +99,11 @@ func newDemo() (*app.Window, *demo) {
 	return a, v
 }
 
+func (v *demo) invalidateScene() {
+	v.view.InvalidateContent()
+	v.view.Invalidate()
+}
+
 func (v *demo) frame() {
 	if !v.spinning {
 		return
@@ -110,7 +115,7 @@ func (v *demo) frame() {
 	}
 
 	v.last = now
-	v.view.Redraw()
+	v.invalidateScene()
 	v.view.RequestFrame(time.Second / 60)
 }
 
@@ -133,14 +138,14 @@ func (v *demo) move(e *input.Event) int {
 
 	v.pitch = min(1.55, max(-1.55, v.pitch+(y-v.y)*0.01))
 	v.x, v.y = x, y
-	v.view.Redraw()
+	v.invalidateScene()
 
 	return 1
 }
 
 func (v *demo) wheel(e *input.Event) int {
 	v.zoom = min(3, max(0.35, v.zoom*float32(math.Exp(float64(e.WheelY)*0.1))))
-	v.view.Redraw()
+	v.invalidateScene()
 
 	return 1
 }

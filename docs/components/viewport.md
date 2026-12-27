@@ -1,7 +1,8 @@
 # Viewport
 
 `viewport.Viewport` embeds a scene rendered by a `gpu.RenderFunc`. The viewport
-retains its output between frames. Call `Redraw()` after changing the scene.
+retains its output between frames. When only the scene changes, call
+`InvalidateContent()` and then `Invalidate()` to repaint without layout.
 
 ```go
 func preview(render gpu.RenderFunc) *viewport.Viewport {

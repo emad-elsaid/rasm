@@ -57,10 +57,9 @@ func (*Viewport) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
-// Redraw marks scene pixels stale and requests a UI repaint.
-func (v *Viewport) Redraw() {
+// InvalidateContent marks the retained scene stale for the next draw.
+func (v *Viewport) InvalidateContent() {
 	v.dirty = true
-	v.Invalidate()
 }
 
 // Frame updates the scene on first layout, resize or RequestFrame.

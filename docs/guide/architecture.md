@@ -233,6 +233,34 @@ area.SetTextValue("Revised draft")
 `SetTextValue` replaces the buffer silently. `SetValueString` also records
 undo during input and notifies listeners when the value changes.
 
+### Redraw after changing properties
+
+Assign properties on the UI goroutine, then call `Redraw()` on the smallest
+widget that contains all your changes. Assignments take effect immediately,
+but they don't request a frame.
+
+For example, update a sidebar and its title in one callback:
+
+```go
+func showResults(sidebar *column.Column, title *text.Text) {
+    title.Text = "Search results"
+    title.Bold = true
+    sidebar.Padding = 20
+    sidebar.Redraw()
+}
+```
+
+The sidebar measures its children again and repaints even if its bounds
+stay the same. If only the title changes, call `title.Redraw()`.
+For changes across the window, call `ctx.Redraw()`. Neither call emits
+change events, invokes change callbacks, or records undo entries.
+
+Use `Invalidate()` for paint alone. `Relayout()` updates the widget and its
+ancestors but keeps child measurements.
+
+Use the widget's methods when an operation changes related state. For
+example, `list.SetItems(items)` cancels a rename and adjusts the selection.
+
 ### Text interaction
 
 Each context coordinates editor focus, gesture routing, and input method editor state. Clipboard operations use the current host

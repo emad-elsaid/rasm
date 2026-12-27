@@ -134,7 +134,7 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
-
+	ClsViewport    = 1 << 6 // clips child damage and repaints when a direct child moves or resizes
 )
 
 // Init rejects direct initialization without a concrete owner.
@@ -440,7 +440,7 @@ func (n *Base) Detaching() bool {
 	return n.parent != nil && n.detaching == n.parent
 }
 
-// Invalidate requests a redraw of the widget's bounds and overhang.
+// Invalidate requests paint for the widget's bounds and overhang without changing layout.
 func (n *Base) Invalidate() {
 	if n == nil {
 		return
@@ -456,6 +456,13 @@ func (n *Base) Invalidate() {
 
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
+}
+
+// Redraw requests fresh layout and paint for the widget and its descendants.
+func (n *Base) Redraw() {
+	n.redrawTree()
+	n.Relayout()
+	invalidateReach(n)
 }
 
 // Relayout invalidates measurements and requests a layout pass.
@@ -821,6 +828,23 @@ func (n *Base) ordinaryList() *ChildList {
 	}
 
 	return p.list
+}
+
+func (n *Base) redrawTree() {
+	if n == nil {
+		return
+	}
+
+	n.natGen = nil
+	n.arrange = true
+
+	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
+		cache.InvalidateContent()
+	}
+
+	for _, child := range n.ChildBases() {
+		child.redrawTree()
+	}
 }
 
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
