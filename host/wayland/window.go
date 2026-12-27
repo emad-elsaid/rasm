@@ -81,7 +81,6 @@ type Window struct {
 	w, h     int
 	designW  int
 	designH  int
-	vpW, vpH int
 
 	full           bool
 	renderPending  bool
@@ -97,7 +96,6 @@ type Window struct {
 	gpuDirty       bool
 	backend        gpu.Readback
 	rendererName   string
-	lastBuf        int
 	dma            *dmabufSet
 	rejectModifier func(uint64) bool
 	dmaOff         bool
@@ -615,7 +613,7 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 
 	if h.textInput != nil {
-		h.textInput.close(win)
+		h.textInput.leave(win)
 	}
 
 	h.contactsCancel(win)
@@ -2231,13 +2229,6 @@ func (w *Window) applyViewport() {
 
 	fracUsed, lw, lh := w.fracUsed, w.lw, w.lh
 	xs := w.xdgSurface
-
-	w.vpW, w.vpH = -1, -1
-
-	if fracUsed {
-		w.vpW, w.vpH = lw, lh
-	}
-
 	w.mu.Unlock()
 
 	if xs != nil {
@@ -2397,15 +2388,6 @@ func (w *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 			o.addMiss(rects)
 		}
 	}
-
-	w.mu.Lock()
-
-	w.lastBuf = 0
-	if &w.bufs[1] == b {
-		w.lastBuf = 1
-	}
-
-	w.mu.Unlock()
 }
 
 func (w *Window) localOfferText(text string) (string, bool) {
@@ -3823,10 +3805,6 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 
 	s.busy[i], s.last = true, i
 	s.recordDamage(i, changed)
-	win.mu.Lock()
-
-	win.lastBuf = i
-	win.mu.Unlock()
 
 	return nil
 }
@@ -4538,7 +4516,7 @@ func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 
 func (h *hostState) focus(win *Window, active bool) {
 	if !active {
-		win.ctx.KeyHeld = ""
+		win.ctx.CancelKeys()
 		win.ctx.CancelTouches()
 
 		if win.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(win.ctx.Popups.At(win.ctx.Popups.Len()-1)) {

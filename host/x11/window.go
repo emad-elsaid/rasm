@@ -766,7 +766,7 @@ func (w *Window) RunFor(d time.Duration) error {
 
 // PollPending services just this X11 connection from another window's UI loop without waiting.
 func (w *Window) PollPending() {
-	if w.isRunning() {
+	if w.Running() {
 		return
 	}
 
@@ -779,12 +779,12 @@ func (w *Window) Pump() int {
 		return 0
 	}
 
-	if !w.isRunning() {
+	if !w.Running() {
 		w.pumpOne()
 	}
 
 	for _, win := range w.runtime.snapshot() {
-		if win != w && !win.isRunning() {
+		if win != w && !win.Running() {
 			win.pumpOne()
 		}
 	}
@@ -1257,14 +1257,6 @@ func (w *Window) waitEvent(wait time.Duration) bool {
 	return true
 }
 
-// isRunning reports whether the window's own loop owns its state.
-func (w *Window) isRunning() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.running
-}
-
 func (w *Window) dispatchWindows() (time.Duration, error) {
 	if err := w.dispatchPending(); err != nil {
 		return 0, err
@@ -1272,7 +1264,7 @@ func (w *Window) dispatchWindows() (time.Duration, error) {
 
 	windows := w.runtime.snapshot()
 	for _, other := range windows {
-		if other == w || other.isRunning() || !other.IsOpen() {
+		if other == w || other.Running() || !other.IsOpen() {
 			continue
 		}
 
@@ -1283,7 +1275,7 @@ func (w *Window) dispatchWindows() (time.Duration, error) {
 
 	wait := w.waitDuration()
 	for _, other := range windows {
-		if other == w || other.isRunning() {
+		if other == w || other.Running() {
 			continue
 		}
 
@@ -1993,7 +1985,7 @@ func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
 
 func (w *Window) focus(active bool) {
 	if !active {
-		w.ctx.KeyHeld = ""
+		w.ctx.CancelKeys()
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
 
 		if w.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(w.ctx.Popups.At(w.ctx.Popups.Len()-1)) {

@@ -21,13 +21,21 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/stretchr/testify/require"
 )
 
@@ -919,7 +927,227 @@ func a11yCountID(nodes []a11y.Node, id a11y.ID) int {
 	return count
 }
 
+func actionSession(t *testing.T, w rasm.Widget, width, height int) *coretest.Session {
+	t.Helper()
+
+	s := coretest.New(w, width, height)
+	t.Cleanup(s.Close)
+	a11y.Install(s.Ctx)
+	s.Frame()
+
+	return s
+}
+
+func clickItem(t *testing.T, s *coretest.Session, name string) *a11y.Request {
+	t.Helper()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+
+	return &a11y.Request{ID: coretest.A11yByName(t, nodes, name).ID, Action: a11y.Click}
+}
+
 func TestAction(t *testing.T) {
+	t.Run("widget and item move between contexts", func(t *testing.T) {
+		w := list.New([]string{"A", "B"}, 1, list.Opt{})
+		src := actionSession(t, column.New(column.Opt{}, w), 320, 180)
+		root := column.New(column.Opt{})
+		dst := actionSession(t, root, 320, 180)
+		widget := w.Accessibility.ID(-1)
+		first := clickItem(t, src, "A")
+
+		require.True(t, root.Add(w))
+		dst.Frame()
+
+		nodes, _ := a11y.Tree(dst.Ctx, "")
+		require.Equal(t, 1, a11yCountID(nodes, widget))
+		require.False(t, a11y.Action(src.Ctx, first))
+		require.True(t, a11y.Action(dst.Ctx, first))
+		require.Zero(t, w.ScalarValue())
+	})
+	t.Run("list scroll and replacement", func(t *testing.T) {
+		w := list.New([]string{"A", "B", "B", "D", "E", "F", "G", "H"}, 2, list.Opt{})
+		s := actionSession(t, w, 320, 80)
+		first, second := clickItem(t, s, "A"), clickItem(t, s, "B")
+
+		w.SetScroll(1)
+		s.Frame()
+		a11y.Tree(s.Ctx, "")
+
+		require.False(t, a11y.Action(s.Ctx, first))
+		require.Equal(t, 2, int(w.ScalarValue()))
+		require.True(t, a11y.Action(s.Ctx, second))
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		w.Items = []string{"A", "B", "B"}
+
+		require.False(t, a11y.Action(s.Ctx, second))
+	})
+	t.Run("grid scroll and replacement", func(t *testing.T) {
+		const labels = "ABCDEFGHIJKLMNOPQRST"
+
+		tiles := make([]gridview.GridItem, len(labels))
+
+		for i, label := range labels {
+			tiles[i].Label = string(label)
+		}
+
+		w := gridview.New(tiles, 3, gridview.Opt{})
+		s := actionSession(t, w, 200, 100)
+		first := clickItem(t, s, "A")
+
+		w.SetScroll(1)
+		s.Frame()
+		require.False(t, a11y.Action(s.Ctx, first))
+		require.Equal(t, 3, int(w.ScalarValue()))
+
+		third := clickItem(t, s, "C")
+
+		gridview.SetGridViewItems(w, tiles)
+		require.False(t, a11y.Action(s.Ctx, third))
+	})
+	t.Run("menu filter", func(t *testing.T) {
+		w := button.New("Open", button.Opt{})
+		s := actionSession(t, w, 400, 300)
+
+		var calls []string
+
+		menu.OpenMenu(s.Ctx, w, []rasm.MenuItem{
+			{Text: "Alpha", Enabled: 1, Fn: func(any) { calls = append(calls, "Alpha") }},
+			{Text: "Beta", Enabled: 1, Fn: func(any) { calls = append(calls, "Beta") }},
+		}, menu.Opt{}, 20, 20)
+		s.Frame()
+
+		first := clickItem(t, s, "Alpha")
+		second := clickItem(t, s, "Beta")
+		s.Key("B", "", 0)
+		s.Frame()
+
+		filtered := clickItem(t, s, "Beta")
+		s.Key("eta", "", 0)
+		s.Frame()
+
+		done := a11y.Action(s.Ctx, first)
+
+		require.Empty(t, calls)
+		require.False(t, done)
+
+		filtered.Action = a11y.Focus
+		require.True(t, a11y.Action(s.Ctx, filtered))
+		require.True(t, a11y.Action(s.Ctx, second))
+		require.Equal(t, []string{"Beta"}, calls)
+	})
+
+	t.Run("dropdown replacement while open", func(t *testing.T) {
+		var calls []string
+
+		w := dropdown.New("", []string{"Alpha", "Beta"}, "Beta", dropdown.Opt{
+			OnChange: func(label string) { calls = append(calls, label) },
+		})
+		s := actionSession(t, column.New(column.Opt{}, w), 320, 180)
+		w.Activate()
+		s.Frame()
+
+		first := clickItem(t, s, "Alpha")
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		done := a11y.Action(s.Ctx, first)
+
+		require.Empty(t, calls)
+		require.False(t, done)
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		w.Activate()
+		s.Frame()
+		require.True(t, a11y.Action(s.Ctx, clickItem(t, s, "Other")))
+		require.Equal(t, []string{"Other"}, calls)
+	})
+	t.Run("unrelated menus survive choice replacement", func(t *testing.T) {
+		labels := []string{"Alpha", "Beta"}
+		for _, choice := range []*menu.Choice{
+			&dropdown.New("", labels, "Beta", dropdown.Opt{}).Choice,
+			&enum.New("", labels, "Beta", enum.Opt{}).Choice,
+		} {
+			owner := choice.OwnerBase()
+			t.Run(owner.Type(), func(t *testing.T) {
+				s := actionSession(t, column.New(column.Opt{}, owner), 320, 180)
+				called := false
+
+				menu.Show(s.Ctx, owner, []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}, menu.Opts{})
+				s.Frame()
+
+				inspect := clickItem(t, s, "Inspect")
+
+				choice.SetItems([]string{"Other", "New"})
+				s.Frame()
+				require.True(t, a11y.Action(s.Ctx, inspect))
+				require.True(t, called)
+			})
+		}
+	})
+	t.Run("enum replacement", func(t *testing.T) {
+		w := enum.New("", []string{"Alpha", "Beta"}, "Beta", enum.Opt{})
+		s := actionSession(t, w, 320, 80)
+		first := clickItem(t, s, "Alpha")
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+		require.False(t, a11y.Action(s.Ctx, first))
+		require.Equal(t, 1, int(w.ScalarValue()))
+	})
+	t.Run("tab page reorder", func(t *testing.T) {
+		page := column.New(column.Opt{})
+		w := tabs.New([]tabs.Tab{{Title: "A", Page: page}, {Title: "B"}}, tabs.Opt{})
+		s := actionSession(t, w, 320, 120)
+		first := clickItem(t, s, "A")
+
+		require.True(t, w.Move(page, 1))
+		w.SetItems([]string{"B", "Renamed"})
+		s.Frame()
+		require.True(t, a11y.Action(s.Ctx, first))
+		require.Same(t, &page.Base, w.CurrentPage())
+	})
+	t.Run("table sort filter and replacement", func(t *testing.T) {
+		cols := []table.Column[string]{{Title: "Name", Text: func(v string) string { return v }}}
+		data := []string{"B", "A", "C"}
+		w := table.New(cols, data, table.Opt{})
+		s := actionSession(t, w, 320, 180)
+		first := clickItem(t, s, "Name: B")
+
+		w.SortBy(0, false)
+		require.True(t, a11y.Action(s.Ctx, first))
+		require.Zero(t, w.Selected())
+
+		w.SetFilter(func(v string) bool { return v != "B" })
+		require.False(t, a11y.Action(s.Ctx, first))
+
+		second := clickItem(t, s, "Name: A")
+
+		w.SetData(data)
+		require.False(t, a11y.Action(s.Ctx, second))
+	})
+	t.Run("tree collapse and transfer", func(t *testing.T) {
+		child := tree.Item("Child", tree.NodeOpts{})
+		parent := tree.Item("Parent", tree.NodeOpts{}, child)
+		parent.SetExpanded(true)
+
+		w := tree.New([]*tree.Node{parent, tree.Item("Next", tree.NodeOpts{})}, tree.Opt{})
+		s := actionSession(t, w, 320, 180)
+		old := clickItem(t, s, "Child")
+
+		parent.SetExpanded(false)
+		require.False(t, a11y.Action(s.Ctx, old))
+
+		parent.SetExpanded(true)
+
+		other := tree.New([]*tree.Node{child}, tree.Opt{})
+		dst := actionSession(t, other, 320, 180)
+		require.False(t, a11y.Action(s.Ctx, old))
+		require.False(t, a11y.Action(dst.Ctx, old))
+		require.True(t, a11y.Action(dst.Ctx, clickItem(t, dst, "Child")))
+		require.Same(t, child, tree.Selected(other))
+	})
 	t.Run("A11yNumericActions", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()

@@ -13,18 +13,19 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-// Normal maps a point on a disk to a unit vector with nonnegative Z.
+// Normal stores a signed direction and maps pointer input to the front hemisphere.
 type Normal struct {
 	rasm.Base
 	rasm.ChangeHook
-	Label     string
-	Color     [4]float32
-	Unclamped bool
+	Label    string
+	Color    [4]float32
+	start    [4]float32
+	dragging bool
 }
 
 // New creates a draggable direction picker drawn as a lit sphere.
 func New(label string, value [3]float64, o Opt) *Normal {
-	n := &Normal{Unclamped: true}
+	n := &Normal{}
 	rasm.InitBase(n)
 
 	n.HeightUnits = 4
@@ -38,7 +39,7 @@ func New(label string, value [3]float64, o Opt) *Normal {
 		n.SetHeight(float32(*o.Size))
 	}
 
-	n.store(value)
+	n.SetColor(directionColor(value))
 
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -54,27 +55,14 @@ func (n *Normal) ColorValue() colors.Color {
 	return n.Color
 }
 
-// SetColor stores the vector without notifying listeners.
+// SetColor stores finite signed components without normalization or notification.
 func (n *Normal) SetColor(c [4]float32) {
-	if !n.Unclamped {
-		c = colors.Clamp(c)
-	}
-
-	n.Color = c
-	n.Invalidate()
+	n.store(c, false)
 }
 
-// SetValueColor clamps RGBA and notifies listeners on change.
+// SetValueColor restores signed components and notifies listeners on change.
 func (n *Normal) SetValueColor(c colors.Color) {
-	c = colors.Clamp(c)
-	if n.Color == c {
-		return
-	}
-
-	rasm.RecordUndo(n, rasm.UndoColor)
-
-	n.Color = c
-	rasm.Changed(n)
+	n.store(c, true)
 }
 
 // WidgetInfo requests a crosshair and unclamped dragging for the normal disk.
@@ -89,12 +77,76 @@ func (*Normal) WidgetInfo() rasm.Metadata {
 
 // Press sets the vector from the pointer, clamping to the rim.
 func (n *Normal) Press(e *input.Event) int {
-	return normalAim(n, e)
+	n.start = n.Color
+	n.dragging = true
+
+	if n.Drag(e) == 0 {
+		n.dragging = false
+
+		return 0
+	}
+
+	return 1
 }
 
-// Drag updates the vector and emits a change at each position.
+// Drag updates the vector when the pointer selects a new direction.
 func (n *Normal) Drag(e *input.Event) int {
-	return normalAim(n, e)
+	cx, cy, r := normalGeom(n)
+	if !n.dragging || r <= 0 {
+		return 0
+	}
+
+	nx := (float32(e.X) - cx) / r
+	ny := -(float32(e.Y) - cy) / r
+	d := float32(math.Hypot(float64(nx), float64(ny)))
+
+	if d > 1 {
+		nx /= d
+		ny /= d
+	}
+
+	n.SetValueColor([4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1})
+
+	return 1
+}
+
+// Release commits one history entry for the entire gesture.
+func (n *Normal) Release(e *input.Event) int {
+	if !n.dragging {
+		return 0
+	}
+
+	n.Drag(e)
+
+	if n.dragging && n.Color != n.start {
+		// RecordUndo reads the pre-edit value synchronously through ColorValue.
+		end := n.Color
+
+		n.Color = n.start
+		rasm.RecordUndo(n, rasm.UndoColor)
+
+		n.Color = end
+	}
+
+	n.dragging = false
+
+	return 1
+}
+
+// Cancel restores the original direction without consuming redo history.
+func (n *Normal) Cancel() {
+	if n.dragging {
+		n.SetValueColor(n.start)
+
+		n.dragging = false
+	}
+}
+
+// ForgetDrag ends tracking when the widget loses its grab on detach.
+func (n *Normal) ForgetDrag(subtree *rasm.Base) {
+	if n.IsWithin(subtree) {
+		n.dragging = false
+	}
 }
 
 // Measure requests a square with sides of HeightUnits renderer units.
@@ -110,24 +162,6 @@ func normalGeom(n *Normal) (cx, cy, r float32) {
 	cy = float32(n.Y) + float32(n.H)*0.5
 
 	return cx, cy, r
-}
-
-func normalAim(n *Normal, e *input.Event) int {
-	cx, cy, r := normalGeom(n)
-	nx := (float32(e.X) - cx) / r
-	ny := -(float32(e.Y) - cy) / r
-	d := float32(math.Hypot(float64(nx), float64(ny)))
-
-	if d > 1 {
-		nx /= d
-		ny /= d
-	}
-
-	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
-	n.Invalidate()
-	rasm.Emit(n, rasm.EvChange, nil, 0, 0)
-
-	return 1
 }
 
 // Draw shades a sphere using the current normal.
@@ -167,17 +201,42 @@ func (n *Normal) SetLabel(s string) {
 	n.Invalidate()
 }
 
-func (n *Normal) store(value [3]float64) {
-	x, y, z := value[0], value[1], value[2]
-	l := math.Sqrt(x*x + y*y + z*z)
-
-	if l == 0 {
-		l = 1
+func (n *Normal) store(c [4]float32, notify bool) {
+	if c == n.Color {
+		return
 	}
 
-	n.SetColor([4]float32{
-		float32(x / l), float32(y / l), float32(z / l), 1,
-	})
+	for _, v := range c {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return
+		}
+	}
+
+	if notify && !n.dragging {
+		rasm.RecordUndo(n, rasm.UndoColor)
+	}
+
+	n.Color = c
+	if notify {
+		rasm.Changed(n)
+	} else {
+		n.Invalidate()
+	}
+}
+
+func directionColor(value [3]float64) [4]float32 {
+	x, y, z := value[0], value[1], value[2]
+	scale := max(math.Abs(x), math.Abs(y), math.Abs(z))
+
+	if scale == 0 || math.IsInf(scale, 0) || math.IsNaN(scale) {
+		return [4]float32{0, 0, 1, 1}
+	}
+
+	x, y, z = x/scale, y/scale, z/scale
+
+	l := math.Sqrt(x*x + y*y + z*z)
+
+	return [4]float32{float32(x / l), float32(y / l), float32(z / l), 1}
 }
 
 // BallValue returns the selected direction as a three-component vector.
@@ -197,14 +256,15 @@ func (n *Normal) direction() [3]float64 {
 
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *Normal, value [3]float64) {
+	before := BallValue(n)
 	if n == nil {
 		return
 	}
 
-	n.store(value)
+	n.SetColor(directionColor(value))
 
-	if h := rasm.Callbacks(n); h.Change != nil {
-		h.Change(n)
+	if before != n.direction() {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }
 

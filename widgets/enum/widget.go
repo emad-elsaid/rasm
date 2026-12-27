@@ -225,6 +225,7 @@ func (n *Enum) A11yItem(i int, r *a11y.Node) bool {
 
 	s := pickerEnumSegment(rasm.RendererOf(n), n, i)
 
+	r.ID = a11y.ItemID(&labels[0], i)
 	r.Role = a11y.RoleRadio
 	r.Name = labels[i]
 	r.Flags = a11y.Checkable | a11y.Clickable

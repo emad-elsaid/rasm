@@ -98,7 +98,7 @@ func run(timeout time.Duration, dump string) int {
 }
 
 func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.List, grid *gridview.Gridview) {
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
 		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
 		grid.X, grid.Y, grid.W, grid.H)
@@ -138,10 +138,10 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	grid := gridview.New(nil, 0, gridview.Opt{})
 
-	grid.Items = []string{
+	grid.SetItems([]string{
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
-	}
+	})
 	grid.SetIcons([]icons.Icon{
 		icons.MeshCube(), icons.MeshUvsphere(), icons.MeshCone(),
 		icons.MeshTorus(), icons.MeshPlane(), icons.MeshCircle(), icons.MeshCylinder(), icons.MeshIcosphere(),
