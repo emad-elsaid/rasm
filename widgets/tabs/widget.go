@@ -419,7 +419,8 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	current := n.Current
 
 	for i, c := range pages {
-		if c.Parent != n.owner || n.Current != current {
+		live := n.Pages()
+		if n.Current != current || len(live) != len(pages) || live[i] != c {
 			n.owner.Reflow()
 
 			return

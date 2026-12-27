@@ -385,6 +385,33 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.NotEqual(t, a.Visible(), b.Visible())
 	})
 
+	t.Run("commit focuses a page moved into the selected slot", func(t *testing.T) {
+		var n *Tabs
+
+		next := textfield.New("", "B", textfield.Opt{})
+		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			n.Move(next, 1)
+			n.Ctx().Layout()
+			n.Ctx().FocusNode(next)
+			require.Same(t, &next.Base, n.Ctx().Focus)
+		}})
+
+		n = New([]Tab{{Page: field}, {}, {Page: next}}, Opt{})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Same(t, next, n.Page())
+		require.True(t, next.Visible())
+		require.Same(t, &next.Base, s.Focus())
+	})
+
 	t.Run("nested commit redirects outer strip", func(t *testing.T) {
 		var outer *Tabs
 
