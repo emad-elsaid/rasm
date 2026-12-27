@@ -760,6 +760,22 @@ func TestStrip_SyncPages(t *testing.T) {
 }
 
 func TestStrip_SetItems(t *testing.T) {
+	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+		n.Add(labelNode("first"))
+		n.AddAt(labelNode("second"), 0)
+		n.AddControl(labelNode("control"))
+		n.Add(labelNode("third"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", "C"}, n.Titles())
+	})
+
 	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
 		n := New(nil, Opt{})
 		n.SetItems([]string{"A", "B", "C"})

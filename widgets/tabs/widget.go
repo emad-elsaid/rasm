@@ -403,11 +403,12 @@ func (n *Tabs) A11yDo(item, action int) int {
 
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
-	owner   *rasm.Base
-	caption *text.Text
-	reveal  func(int)
-	order   []*rasm.Base
-	reorder func([]int)
+	owner    *rasm.Base
+	caption  *text.Text
+	reveal   func(int)
+	order    []*rasm.Base
+	incoming *rasm.Base
+	reorder  func([]int)
 
 	Current int
 	Hot     int
@@ -485,10 +486,21 @@ func (n *Strip) Leave() int {
 }
 
 // Accept binds reserved titles to earlier pages before another child joins.
-func (n *Strip) Accept(*rasm.Base) bool {
-	if len(n.Items) > len(n.order) {
+func (n *Strip) Accept(child *rasm.Base) bool {
+	if len(n.Items) <= len(n.order) {
+		return true
+	}
+
+	last := n.incoming
+	if last != nil && last.Parent == n.owner && !n.isControl(last) {
+		n.order = append(n.order, last)
+		n.revealed = false
+		n.Hot = -1
+	} else {
 		n.Pages()
 	}
+
+	n.incoming = child
 
 	return true
 }
@@ -505,6 +517,8 @@ func (n *Strip) Detached(child *rasm.Base) {
 
 // Pages excludes strip controls from selection regardless of child order.
 func (n *Strip) Pages() []*rasm.Base {
+	n.incoming = nil
+
 	pages := stripChildren(n)
 	if !slices.Equal(n.order, pages) {
 		n.syncPages(pages)
