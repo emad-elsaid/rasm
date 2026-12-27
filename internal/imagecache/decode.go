@@ -35,12 +35,6 @@ func decodeBytes(
 	}
 
 	ib, _ := set.DecodeFit(data, target)
-	if ib != nil && info.Width == 0 {
-		info = imbuf.ImageInfo{
-			Format: ib.FType, Width: ib.SrcX, Height: ib.SrcY,
-			Frames: ib.Frames, Flags: ib.SrcFlags,
-		}
-	}
 
 	return ib, target, info
 }

@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"container/list"
+	"errors"
 	"image"
 	"slices"
 	"sync"
@@ -222,13 +223,10 @@ func (c *ImageCache) newSource(src string) *imageSource {
 	return s
 }
 
-// source finds or admits an idle header under c.mu.
+// source refreshes the recency of an existing source under c.mu.
 func (c *ImageCache) source(src string) *imageSource {
 	s := c.sources[src]
-	if s == nil {
-		s = c.pin(src)
-		c.retainIdle(s)
-	} else if s.idle != nil {
+	if s != nil && s.idle != nil {
 		c.idle.MoveToFront(s.idle)
 	}
 
@@ -270,6 +268,12 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 	c.active[last] = nil
 	c.active = c.active[:last]
 
+	if s.info.Width == 0 && !s.animChecked {
+		delete(c.sources, s.path)
+
+		return
+	}
+
 	s.idle = c.idle.PushFront(s)
 	if c.idle.Len() > idleSourceLimit {
 		old, _ := c.idle.Remove(c.idle.Back()).(*imageSource)
@@ -278,8 +282,8 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 }
 
 func (c *ImageCache) headerLocked(src string) imbuf.ImageInfo {
-	if s := c.sources[src]; s != nil && s.info.Width > 0 {
-		return c.source(src).info
+	if s := c.source(src); s != nil && s.info.Width > 0 {
+		return s.info
 	}
 
 	return c.store.Info(src)
@@ -292,7 +296,14 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 
 	c.mu.Lock()
 
-	if info := c.headerLocked(src); info.Width > 0 {
+	if s := c.source(src); s != nil && s.info.Width > 0 {
+		info := s.info
+		c.mu.Unlock()
+
+		return info, true
+	}
+
+	if info := c.store.CurrentInfo(src); info.Width > 0 {
 		c.mu.Unlock()
 
 		return info, true
@@ -319,10 +330,12 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 		return i, ok
 	}
 
-	s := c.source(src)
+	s := c.pin(src)
 	if s.info.Width == 0 {
 		s.info = i
 	}
+
+	c.retainIdle(s)
 
 	return s.info, true
 }
@@ -353,6 +366,21 @@ func wholeFit(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (imbuf.Imag
 	}
 
 	return imbuf.WholeFit(info, want)
+}
+
+func (c *ImageCache) openAnim(src string, data []byte, w, h int) (*imbuf.Anim, bool) {
+	if data == nil {
+		data, _ = imbuf.ReadFileLimit(nil, src, 0)
+	}
+
+	a, err := c.decoders.OpenAnim(data, w, h)
+	if errors.Is(err, imbuf.ErrNotAnimation) {
+		_, still := c.decoders.Probe(data)
+
+		return nil, still
+	}
+
+	return a, a != nil
 }
 
 func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImBuf {
@@ -390,17 +418,13 @@ func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImB
 	w, h := s.info.Width, s.info.Height
 	c.mu.Unlock()
 
-	if data == nil {
-		data, _ = imbuf.ReadFileLimit(nil, s.path, 0)
-	}
-
-	a, _ := c.decoders.OpenAnim(data, w, h)
+	a, checked := c.openAnim(src, data, w, h)
 	first, delay := a.Next()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	s.animChecked = a != nil || s.info.Width > 0 || c.store.Info(src).Width > 0
+	s.animChecked = checked
 	s.anim = a
 
 	if first != nil {

@@ -27,8 +27,9 @@ type entry struct {
 }
 
 type residentHeader struct {
-	info imbuf.ImageInfo
-	refs int
+	info    imbuf.ImageInfo
+	refs    int
+	cleared bool
 }
 
 // Store keeps recently used images for at least two frames.
@@ -63,6 +64,16 @@ func (c *Store) Stats() Stats {
 // Info returns the header shared by pending and resident fits, or zero on a miss.
 func (c *Store) Info(src string) imbuf.ImageInfo {
 	return c.headers[src].info
+}
+
+// CurrentInfo excludes pre-clear sizing metadata kept to match pending fits.
+func (c *Store) CurrentInfo(src string) imbuf.ImageInfo {
+	header := c.headers[src]
+	if header.cleared {
+		return imbuf.ImageInfo{}
+	}
+
+	return header.info
 }
 
 // Peek refreshes a published result without starting another decode.
@@ -139,28 +150,38 @@ func (c *Store) Poll() int {
 		e.req = nil
 		c.stats.Pending--
 
-		if req.ib != nil {
-			if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
-				c.rekey(e, req.target)
-			}
-
-			e.ib = req.ib
-			e.bytes = int64(req.ib.Size)
-
-			c.stats.Bytes += e.bytes
-
-			c.touch(e)
-
-			c.stats.Decoded++
-
-			header := c.headers[e.source]
-
-			header.info = req.info
-			c.headers[e.source] = header
-		} else {
+		if req.ib == nil {
 			c.stats.Failed++
 			c.free(e)
+
+			continue
 		}
+
+		if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
+			c.rekey(e, req.target)
+		}
+
+		e.ib = req.ib
+		e.bytes = int64(req.ib.Size)
+
+		c.stats.Bytes += e.bytes
+
+		c.touch(e)
+
+		c.stats.Decoded++
+
+		header := c.headers[e.source]
+		if req.info.Width > 0 && req.info.Height > 0 {
+			header.info = req.info
+		} else if header.info.Width == 0 || header.info.Height == 0 {
+			header.info = imbuf.ImageInfo{
+				Format: e.ib.FType, Width: e.ib.SrcX, Height: e.ib.SrcY,
+				Frames: e.ib.Frames, Flags: e.ib.SrcFlags,
+			}
+		}
+
+		header.cleared = false
+		c.headers[e.source] = header
 	}
 
 	return len(done)
@@ -199,6 +220,11 @@ func (c *Store) Clear() {
 		prev := e.prev
 		if e.req == nil {
 			c.free(e)
+		} else {
+			header := c.headers[e.source]
+
+			header.cleared = true
+			c.headers[e.source] = header
 		}
 
 		e = prev

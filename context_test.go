@@ -478,9 +478,10 @@ func TestContext_Free(t *testing.T) {
 		cache := NewImageCache()
 		ctx.SetImageCache(cache)
 
+		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4), gpu.PixmapKey{})
+
 		src := cache.source("nowhere.png")
 		require.NotNil(t, src)
-		imageNoteWaiter(ctx, "nowhere.png", Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 		require.NotEmpty(t, src.waiters)
 
 		player := &TimedImage{}
@@ -489,7 +490,7 @@ func TestContext_Free(t *testing.T) {
 
 		require.Empty(t, src.waiters)
 		require.NotContains(t, cache.timed, player)
-		require.Same(t, src, cache.source("nowhere.png"))
+		require.Nil(t, cache.source("nowhere.png"))
 	})
 
 	t.Run("ContextFreeReleasesKeysAndPopups", func(t *testing.T) {
