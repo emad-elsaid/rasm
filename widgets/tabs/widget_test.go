@@ -621,6 +621,25 @@ func TestTabs_A11yDo(t *testing.T) {
 	require.Equal(t, []int{2}, changes)
 }
 
+func TestStrip_SyncPages(t *testing.T) {
+	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}}, Opt{
+		Current: 1, OnChange: func(int) { t.Fatal("removal notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.Remove(a)
+	n.Remove(b)
+	s.Frame()
+	require.Equal(t, []string{"C", "D"}, n.Titles())
+	require.Same(t, c, n.CurrentPage())
+	require.True(t, c.Visible())
+}
+
 func TestStrip_SetItems(t *testing.T) {
 	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
 		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },

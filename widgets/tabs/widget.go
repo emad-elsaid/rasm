@@ -812,7 +812,8 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		indices[page] = i
 	}
 
-	current := min(n.Current, max(0, len(pages)-1))
+	current, best := max(0, len(pages)-1), len(old)
+
 	pending := n.Items[min(len(old), len(n.Items)):]
 	titles := make([]string, len(pages)+len(pending))
 	order := make([]int, len(pages))
@@ -833,8 +834,8 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 			titles[i] = n.Items[j]
 		}
 
-		if j == n.Current {
-			current = i
+		if j >= n.Current && j < best {
+			current, best = i, j
 		}
 	}
 
