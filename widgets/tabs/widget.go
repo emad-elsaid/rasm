@@ -37,20 +37,31 @@ func New(pages []Tab, o Opt) *Tabs {
 	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
 	o.Apply(w)
 
-	titles := make([]string, len(pages))
-	for i, p := range pages {
-		titles[i] = p.Title
+	byPage := make(map[*rasm.Base]string, len(pages))
+	for _, p := range pages {
+		page := rasm.BaseOf(p.Page)
+		if page == nil {
+			page = &column.New(column.Opt{}).Base
+		}
+
+		if _, seen := byPage[page]; seen {
+			continue
+		}
+
+		byPage[page] = p.Title
+		if page.Parent != &w.Base {
+			w.Add(page)
+		}
+	}
+
+	attached := w.Pages()
+	titles := make([]string, len(attached))
+
+	for i, page := range attached {
+		titles[i] = byPage[page]
 	}
 
 	w.SetItems(titles)
-
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
-		} else {
-			w.Add(column.New(column.Opt{})) // keep title/page indices aligned
-		}
-	}
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.Configure(o.Current, o.OnChange)
@@ -402,7 +413,6 @@ type Strip struct {
 	Hot     int
 	Items   []string
 
-	pageLimit           int
 	controls            map[*rasm.Base]bool
 	seen                int
 	revealed            bool
@@ -474,11 +484,6 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
-// SealPages marks where strip controls will be added before Configure.
-func (n *Strip) SealPages() {
-	n.pageLimit = len(n.owner.Kids)
-}
-
 // Detached releases a strip control after it leaves the child list.
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
@@ -500,10 +505,6 @@ func (n *Strip) Pages() []*rasm.Base {
 
 func stripChildren(n *Strip) []*rasm.Base {
 	kids := n.owner.Kids
-	if n.pageLimit > 0 && n.pageLimit < len(kids) {
-		return kids[:n.pageLimit]
-	}
-
 	count := len(n.controls)
 
 	if n.caption != nil && n.caption.Parent == n.owner {
@@ -752,15 +753,6 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 
 // Configure sets the initial page and change handler.
 func (n *Strip) Configure(current int, change func(int)) {
-	if n.pageLimit > 0 {
-		n.controls = make(map[*rasm.Base]bool)
-		for _, c := range n.owner.Kids[n.pageLimit:] {
-			n.controls[c] = true
-		}
-
-		n.pageLimit = 0
-	}
-
 	if current != 0 {
 		n.SetCurrent(current)
 	}

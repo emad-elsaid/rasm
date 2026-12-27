@@ -781,7 +781,33 @@ func TestStrip_SetItems(t *testing.T) {
 	require.True(t, n.caption.Visible())
 }
 
+type movingParent struct {
+	rasm.Base
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
 func TestNew(t *testing.T) {
+	t.Run("detach moves earlier page", func(t *testing.T) {
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		other := column.New(column.Opt{})
+		parent := &movingParent{move: func() { other.Add(a) }}
+		rasm.InitBase(parent)
+		parent.Add(b)
+
+		n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, b, n.Page())
+		require.Equal(t, []string{"B"}, n.Titles())
+	})
+
 	t.Run("TabsAccessors", func(t *testing.T) {
 		current := -1
 		a, b := column.New(column.Opt{}), column.New(column.Opt{})

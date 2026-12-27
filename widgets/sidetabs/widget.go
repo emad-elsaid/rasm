@@ -47,43 +47,51 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w.Init(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
 	o.Apply(w)
 
-	items := make([]string, len(pages))
-	marks := make([]icons.Icon, len(pages))
+	byPage := make(map[*rasm.Base]SideTab, len(pages))
+	for _, p := range pages {
+		page := rasm.BaseOf(p.Page)
+		if page == nil {
+			page = &column.New(column.Opt{}).Base
+		}
 
-	groups := make([]string, len(pages))
-	for i, p := range pages {
-		items[i] = p.Title
-		marks[i] = p.Icon
+		if _, seen := byPage[page]; seen {
+			continue
+		}
+
+		byPage[page] = p
+		if page.Parent != &w.Base {
+			w.Add(page)
+		}
+	}
+
+	attached := w.Pages()
+	items := make([]string, len(attached))
+
+	w.ItemIcons = make([]icons.Icon, len(attached))
+	w.Groups = make([]string, len(attached))
+
+	for i, page := range attached {
+		p := byPage[page]
+
+		items[i], w.ItemIcons[i] = p.Title, p.Icon
+		w.Groups[i] = "0"
 
 		if p.Group {
-			groups[i] = "1"
-		} else {
-			groups[i] = "0"
+			w.Groups[i] = "1"
 		}
 	}
 
 	w.SetItems(items)
-	w.SetIcons(marks)
-	w.SetGroups(groups)
 
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
-		} else {
-			w.Add(column.New(column.Opt{}))
-		}
-	}
+	w.pending = nil
+	w.buttonItems = make([]flex.Item, len(items))
 
-	w.SealPages()
-
-	w.buttonItems = make([]flex.Item, len(pages))
-
-	for _, p := range pages {
+	for i, title := range items {
 		b := button.New("", button.Opt{
-			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
+			Icon: w.ItemIcons[i], Tooltip: tooltip.Text(title), Flat: true,
 		})
 		rasm.On(b, rasm.Handlers{Click: func() { w.clickButton(&b.Base) }})
-		w.Add(b)
+		w.AddControl(&b.Base)
 
 		w.buttons = append(w.buttons, &b.Base)
 	}
@@ -95,6 +103,10 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 // Detach hides a departing page's selector until layout reconciles the strip.
 func (n *Sidetabs) Detach(child *rasm.Base) {
+	if len(n.buttons) == 0 {
+		return
+	}
+
 	i := slices.Index(n.Pages(), child)
 	buttons := n.buttonOrder()
 

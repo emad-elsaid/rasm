@@ -386,7 +386,80 @@ func sideGap(n *Sidetabs) int {
 	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
+type movingParent struct {
+	rasm.Base
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
 func TestNew(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		inspect bool
+	}{
+		{"detach moves earlier page", false},
+		{"inspect before moving earlier page", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := column.New(column.Opt{}), column.New(column.Opt{})
+			other := column.New(column.Opt{})
+			parent := &movingParent{move: func() {
+				if tc.inspect {
+					require.Len(t, rasm.As[*Sidetabs](a.Parent).Pages(), 1)
+				}
+
+				other.Add(a)
+			}}
+			rasm.InitBase(parent)
+			parent.Add(b)
+
+			n := New([]SideTab{{Title: "A", Page: a}, {
+				Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
+			}}, Opt{})
+			require.Len(t, n.buttons, 1)
+
+			selector := n.buttons[0]
+			s := coretest.New(n, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			require.Same(t, b, n.Page())
+			require.Equal(t, []string{"B"}, n.Titles())
+			require.Equal(t, []string{"1"}, n.Groups)
+			require.Equal(t, []icons.Icon{icons.Modifier()}, n.ItemIcons)
+			require.Len(t, n.buttons, 1)
+			require.Same(t, selector, n.buttons[0])
+			require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+		})
+	}
+
+	t.Run("one selector per attached page", func(t *testing.T) {
+		page := column.New(column.Opt{})
+		n := New([]SideTab{{Title: "A", Page: page}, {Title: "B", Page: page}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Len(t, n.buttons, 1)
+		require.Same(t, page, n.Page())
+	})
+
+	t.Run("mounted page rejected", func(t *testing.T) {
+		page := column.New(column.Opt{})
+		s := coretest.New(page, 320, 160)
+
+		defer s.Close()
+
+		n := New([]SideTab{{Title: "A", Page: page}}, Opt{})
+		require.Empty(t, n.Pages())
+		require.Empty(t, n.buttons)
+	})
+
 	t.Run("GroupedPages", func(t *testing.T) {
 		st := New([]SideTab{
 			{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
