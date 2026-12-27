@@ -100,11 +100,27 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	return w
 }
 
+// Detach hides a departing page's selector until layout reconciles the strip.
+func (n *Sidetabs) Detach(child *rasm.Base) {
+	if len(n.buttons) == 0 {
+		return
+	}
+
+	i := slices.Index(n.Pages(), child)
+	buttons := n.buttonOrder()
+
+	if i >= 0 && i < len(buttons) && buttons[i] != nil {
+		buttons[i].SetLayoutVisible(false)
+	}
+}
+
 // Detached releases a removed strip button and its layout slot.
 func (n *Sidetabs) Detached(child *rasm.Base) {
 	n.Strip.Detached(child)
 
 	if i := slices.Index(n.buttons, child); i >= 0 {
+		child.SetLayoutVisible(true)
+
 		if n.pending == nil {
 			n.pending = slices.Clone(n.buttons)
 		}
@@ -263,6 +279,8 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	bw, _ := sideMetrics(rd)
 
 	for i, child := range n.buttons {
+		child.SetLayoutVisible(true)
+
 		b := rasm.As[*button.Button](child)
 
 		b.Icon = n.ItemIcon(i)

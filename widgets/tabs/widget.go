@@ -833,6 +833,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		indices[page] = i
 	}
 
+	// Clamp the old index if neither the selected page nor a successor survives.
 	current := scalar.Clamp(n.Current, 0, max(0, len(pages)-1))
 	best := len(old)
 

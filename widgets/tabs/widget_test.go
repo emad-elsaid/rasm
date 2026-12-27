@@ -683,15 +683,6 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
-func TestStrip_AddControl(t *testing.T) {
-	n := New([]Tab{{Title: "A"}}, Opt{})
-	control := labelNode("control")
-	n.AddControl(control)
-	require.False(t, n.A11yItem(1, &a11y.Node{}))
-	require.True(t, n.Move(control, 0))
-	require.Zero(t, n.A11yDo(1, a11y.Click))
-}
-
 func TestTabs_A11yItem(t *testing.T) {
 	t.Run("interleaved caption reuses page order", func(t *testing.T) {
 		n := New(make([]Tab, 64), Opt{})
@@ -775,6 +766,25 @@ func TestTabs_A11yItem(t *testing.T) {
 }
 
 func TestTabs_A11yDo(t *testing.T) {
+	t.Run("strip controls are not pages", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}}, Opt{})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		control := labelNode("control")
+		n.AddControl(control)
+		require.False(t, n.A11yItem(1, &a11y.Node{}))
+
+		s.Frame()
+		require.False(t, n.A11yItem(1, &a11y.Node{}))
+		n.SetCurrent(1)
+		require.Zero(t, n.Current)
+		require.True(t, n.Move(control, 0))
+		require.Zero(t, n.A11yDo(1, a11y.Click))
+		require.Equal(t, []string{"A"}, n.Titles())
+	})
+
 	var changes []int
 
 	n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{

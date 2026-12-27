@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -262,6 +263,28 @@ func TestSidetabs_Reorder(t *testing.T) {
 }
 
 func TestSidetabs_Detached(t *testing.T) {
+	t.Run("removed selector before layout", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		a11y.Install(s.Ctx)
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		id := coretest.A11yByName(t, nodes, "B").ID
+
+		n.Remove(n.Pages()[1])
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		for _, node := range nodes {
+			require.NotEqual(t, "B", node.Name)
+		}
+
+		require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: id, Action: a11y.Click}))
+	})
+
 	n := New([]SideTab{{Title: "A"}}, Opt{})
 	s := coretest.New(n, 320, 160)
 
@@ -383,6 +406,9 @@ func TestNew(t *testing.T) {
 		n := New([]SideTab{{Title: "A", Page: a}, {
 			Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
 		}}, Opt{})
+		require.Len(t, n.buttons, 1)
+
+		selector := n.buttons[0]
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -393,6 +419,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []string{"1"}, n.Groups)
 		require.Equal(t, []icons.Icon{icons.Modifier()}, n.ItemIcons)
 		require.Len(t, n.buttons, 1)
+		require.Same(t, selector, n.buttons[0])
 		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
 	})
 
