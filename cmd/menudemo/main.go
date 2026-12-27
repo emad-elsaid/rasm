@@ -116,7 +116,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 	body := section.Body
 	body.Add(text.New("The File menu is opened programmatically; Auto Save is the current item,", text.Opt{}))
-	body.Add(text.New("Open... is hovered. The tooltip is laid out by the timer path.", text.Opt{}))
+	body.Add(text.New("Up highlights Open... while the pointer stays over File.", text.Opt{}))
 	body.Add(text.New("A pie menu replaces the view for the second capture.", text.Opt{}))
 	root.Add(section)
 
@@ -139,12 +139,11 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Me
 	}, menu.Opt{Title: "File", Current: "Auto Save"})
 
 	menuWidget.Placement().AtX, menuWidget.Placement().AtY = 300, 90
+
+	ctx.Motion(file.X+file.W/2, file.Y+file.H/2, 0)
 	ctx.Popups.Open(menuWidget, file, nil)
+	ctx.Key("", "Up", 0)
 
-	menuWidget.Hot = 1 // Open... hovered; Auto Save stays the current item
-
-	ctx.Hover = file
-	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
 	tooltip.Show(ctx)
 
 	tip := tooltip.Rect(ctx)
@@ -188,7 +187,7 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 	hovPx := demoutil.Px(r, hov.Min.X+6, hov.Min.Y+hov.Dy()/2)
 
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
-	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
+	demoutil.Check("Up highlights Open...", menuWidget.HoveredIndex() == 1 && hovPx != gotBg)
 	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
 		menuWidget.X, menuWidget.Y, menuWidget.W, menuWidget.H, menu.RowCount(menuWidget), curPx, hovPx)
 
@@ -208,10 +207,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	theme := win.Renderer().ThemeSnapshot()
 
 	ctx.Popups.CloseAll()
-	ctx.DismissHover()
-
-	ctx.Hover = nil
-	ctx.PointerX, ctx.PointerY = W/2, H/2
+	ctx.Motion(W/2, H/2, 0)
 
 	pieWidget := pie.New(ctx, []rasm.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},

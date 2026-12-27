@@ -23,6 +23,7 @@ import (
 
 type inputRecorder struct {
 	move, press, release, wheel, key int
+	dragX                            int
 	text                             string
 	keysym                           string
 }
@@ -38,6 +39,12 @@ func (*inputRecorderWidget) WidgetInfo() rasm.Metadata {
 
 func (c *inputRecorderWidget) Press(*input.Event) int {
 	c.rec.press++
+
+	return 1
+}
+
+func (c *inputRecorderWidget) Drag(e *input.Event) int {
+	c.rec.dragX = e.X
 
 	return 1
 }
@@ -163,7 +170,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 	}
 
 	require.InDelta(t, 253.0, h.px, 0)
-	require.Zero(t, ctx.OffX)
+	require.Equal(t, 253, widget.rec.dragX)
 	require.Equal(t, 40, ctx.PointerX)
 	h.pointerButton(client.PointerButtonEvent{Button: evdevBtnLeft})
 	require.Positive(t, widget.rec.release)
@@ -171,6 +178,19 @@ func TestHostState_PointerMotion(t *testing.T) {
 	require.False(t, win.locked)
 	require.InDelta(t, 40.0, h.px, 0)
 	require.InDelta(t, 20.0, h.py, 0)
+}
+
+func TestHostState_Focus(t *testing.T) {
+	s := coretest.New(column.New(column.Opt{}), 100, 60)
+	defer s.Close()
+
+	h := &hostState{}
+	win := &Window{host: h, ctx: s.Ctx}
+	s.Key("a", "a", 0)
+	h.focus(win, true)
+	require.Equal(t, "a", s.Ctx.HeldKey())
+	h.focus(win, false)
+	require.Empty(t, s.Ctx.HeldKey())
 }
 
 func TestHostState_KeyboardKey(t *testing.T) {

@@ -947,7 +947,7 @@ func (i *Inspector) buildTreeRows(
 		collapsed := prev[n].collapsed
 
 		if old[n] != nil && !i.filtered {
-			collapsed = !old[n].Expanded
+			collapsed = !old[n].IsExpanded()
 		}
 
 		open := i.query != "" || !collapsed
@@ -1403,8 +1403,8 @@ func (i *Inspector) sampleMemory() {
 	c := i.ctx.ImageCache().Stats()
 	setLabel(m.cache, fmt.Sprintf("%.2f MiB used     %.2f MiB budget     %d entries     %d pending",
 		float64(c.Bytes)/mb, float64(c.Budget)/mb, c.Entries, c.Pending))
-	setLabel(m.decode, fmt.Sprintf("Decoded %d in %s     Failed %d     Cancelled %d     Evicted %d",
-		c.Decoded, c.DecodeTime.Round(time.Millisecond), c.Failed, c.Cancelled, c.Evicted))
+	setLabel(m.decode, fmt.Sprintf("Decoded %d in %s     Failed %d     Evicted %d",
+		c.Decoded, c.DecodeTime.Round(time.Millisecond), c.Failed, c.Evicted))
 
 	counts := i.counts()
 	for key := range m.baseline {

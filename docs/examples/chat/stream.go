@@ -10,11 +10,13 @@ import (
 )
 
 // stream batches a simulated token source on the UI loop and returns a stop function.
-func stream(host rasm.Host, reply string, paused func() bool, update func(string, bool)) func() {
+func stream(host rasm.Host, reply string, produce func(string, chan<- string, <-chan struct{}),
+	paused func() bool, update func(string, bool),
+) func() {
 	tokens := make(chan string, 32)
 	stop := make(chan struct{})
 
-	go generate(reply, tokens, stop)
+	go produce(reply, tokens, stop)
 
 	var (
 		timer rasm.Timer

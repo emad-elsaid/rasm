@@ -93,7 +93,7 @@ func TestIME_Event(t *testing.T) {
 		require.NotNil(t, te)
 
 		te.Anchor = -1 // no selection: the composition inserts at the caret
-		te.Caret = te.Len
+		te.Caret = len(te.Text)
 
 		requireInitialImeState(t, ctx, n)
 

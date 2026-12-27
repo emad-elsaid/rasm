@@ -377,6 +377,7 @@ func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
 	tab := g.tabs[i]
 	tx, tw := n.X-g.offset(n)+tab.x, tab.width
 
+	r.ID = a11y.ItemID(pages[i], 0)
 	r.Role = a11y.RoleTab
 	r.Name = n.items[i]
 	r.Flags = a11y.Selectable | a11y.Clickable
@@ -573,7 +574,7 @@ func (n *Strip) SelectTab(i int) {
 	n.revealTab(i)
 
 	if changed {
-		rasm.Emit(n.owner, rasm.EvChange, nil, float64(i), 0)
+		rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 	}
 }
 
@@ -800,9 +801,7 @@ func (n *Strip) Select(i int) {
 
 	n.SetCurrent(i)
 
-	if h := rasm.Callbacks(n.owner.Widget); h.Change != nil {
-		h.Change(n.owner.Widget)
-	}
+	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 }
 
 func (n *Strip) labels() []string {

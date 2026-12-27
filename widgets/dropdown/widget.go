@@ -50,22 +50,6 @@ func (*Dropdown) WidgetInfo() rasm.Metadata {
 
 // Activate opens the menu if the dropdown has choices and a context.
 func (n *Dropdown) Activate() {
-	labels := n.Items
-	ctx := n.Ctx()
-
-	if ctx == nil || len(labels) == 0 {
-		return
-	}
-
-	items := make([]rasm.MenuItem, len(labels))
-	for i := range items {
-		items[i].Text = labels[i]
-		items[i].Icon = n.ItemIcon(i)
-		items[i].Checked = -1
-		items[i].Enabled = 1
-		items[i].Data = i // picked index, the menu's fallback sets it
-	}
-
 	title := n.Label
 	current := n.ItemText(int(n.Value))
 
@@ -73,7 +57,7 @@ func (n *Dropdown) Activate() {
 		title, current = "", ""
 	}
 
-	menu.OpenMenu(ctx, n, items, menu.Opt{Title: title, Current: current, History: &n.history}, 0, 0)
+	n.OpenChoices(menu.Opt{Title: title, Current: current, History: &n.history})
 }
 
 // Press toggles the choice menu.

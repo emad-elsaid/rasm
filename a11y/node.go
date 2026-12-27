@@ -19,12 +19,12 @@ type Node struct {
 	Widget      Source // a widget shown in this subtree, named as given
 }
 
-// Items fills in accessibility data for individual items within a widget.
+// Items describes visible slots; set Node.ID with ItemID when a slot can change targets.
 type Items interface {
 	A11yItem(i int, r *Node) bool
 }
 
-// Actions performs accessibility actions on widget items.
+// Actions receives the current slot for a matched item, or -1 for the widget.
 type Actions interface {
 	A11yDo(item, action int) int
 }
