@@ -804,6 +804,10 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
 
+	if owner := n.Ctx(); owner != nil {
+		ctx = owner
+	}
+
 	if ctx != nil {
 		dirty := false
 

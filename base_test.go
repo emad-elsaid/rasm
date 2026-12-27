@@ -283,6 +283,41 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	t.Run("Detached remounts a retained descendant across clocks", func(t *testing.T) {
+		parent := &detachFixture{detach: func(*Base) {}}
+		InitBase(parent)
+
+		child := InitBase(new(wakeProbe))
+
+		child.Retained = true
+
+		subtree := newTestStack(child)
+		parent.Add(subtree)
+
+		sibling := InitBase(new(wakeProbe))
+		src := NewContext(newTestStack(parent, sibling))
+
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		src.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		dst.SetHost(&virtualTimerHost{now: time.Unix(7200, 0)})
+
+		parent.detached = func(n *Base) { require.True(t, dst.Root.Add(n)) }
+
+		sibling.RequestFrame(4 * time.Hour)
+		child.RequestFrame(time.Hour)
+		subtree.Free()
+		require.Nil(t, child.Parent)
+		require.Zero(t, dst.nextFrameWake())
+		require.Equal(t, sibling.frame.wakeAt, src.nextFrameWake())
+
+		require.True(t, src.Root.Add(child))
+		require.Equal(t, time.Hour, src.nextFrameWake().Sub(src.Now()))
+	})
+
 	t.Run("Destroy requests a later sibling frame after remount", func(t *testing.T) {
 		parent := &detachFixture{detach: func(*Base) {}}
 		InitBase(parent)
