@@ -215,12 +215,14 @@ func TestTabH(t *testing.T) {
 		{Title: "One", Page: labelNode("Page1")},
 		{Title: "Two", Page: labelNode("Page2")},
 	}, Opt{})
-	s := coretest.New(tabs, 320, 120)
+	s := coretest.New(column.New(column.Opt{Padding: 10}, tabs), 320, 120)
 
 	defer s.Close()
 
 	a11y.Install(s.Ctx)
 	s.Frame()
+	require.Positive(t, tabs.X)
+	require.Positive(t, tabs.Y)
 
 	nodes, _ := a11y.Tree(s.Ctx, "")
 	rd := rasm.RendererOf(tabs)
