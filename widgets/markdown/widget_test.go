@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
@@ -115,6 +116,40 @@ func TestMarkdown_SetSource(t *testing.T) {
 		require.Equal(t, "latest", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
 	})
 
+	t.Run("borrowed and adopted links", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&Markdown{Source: "[link](a)", OnLink: func(url string) { calls = append(calls, url) }})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
+		s := coretest.New(root, 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		link := w.ChildBase(0)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: link}, w, nil)
+		s.Frame()
+		require.True(t, link.Borrowed())
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		require.Equal(t, []string{"a"}, calls)
+		s.Ctx.Popups.CloseAll()
+
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() { require.True(t, root.Add(link)) }
+		anim.Setter(link.SetHeight).To(3).Options(opts).Play(link.AnimationPlayer()).Release()
+		w.SetSource("replacement")
+		s.Frame()
+		require.Same(t, root, link.ParentWidget())
+
+		w.OnLink = func(url string) { calls = append(calls, "new:"+url) }
+
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		require.Same(t, link, s.Focus())
+		require.Equal(t, []string{"a"}, calls)
+	})
+
 	t.Run("Streamed multilingual document", func(t *testing.T) {
 		w := rasm.Init(&Markdown{})
 		s := coretest.New(w, 240, 360)
@@ -186,6 +221,28 @@ func TestMarkdown_SetSource(t *testing.T) {
 }
 
 func TestMarkdown_Arrange(t *testing.T) {
+	t.Run("borrowed code follows the document line limit", func(t *testing.T) {
+		w := rasm.Init(&Markdown{Source: "```\n1\n2\n3\n4\n5\n```"})
+		s := coretest.New(w, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+
+		code := w.ChildBase(0)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: code}, w, nil)
+		s.Frame()
+
+		rd := rasm.RendererOf(w)
+		require.Equal(t, rd.Unit()+5*int(rd.LineHeight()), code.H)
+
+		w.MaxCodeLines = 1
+		w.Redraw()
+		s.Frame()
+		require.True(t, code.Borrowed())
+		require.Equal(t, rd.Unit()+int(rd.LineHeight()), code.H)
+	})
+
 	t.Run("code options preserve other child edits", func(t *testing.T) {
 		source := "text\n\n```go\n" + strings.Repeat("var x = 1\n", 20) + "```"
 		w := rasm.Init(&Markdown{Source: source, MaxCodeLines: 1})
