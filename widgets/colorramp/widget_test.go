@@ -139,12 +139,25 @@ func TestAddStop(t *testing.T) {
 
 		s.Frame()
 
-		var counts []int
+		var (
+			counts    []int
+			positions []float64
+		)
 
 		w.OnChange = func(stops []ColorStop) { counts = append(counts, len(stops)) }
+		rasm.On(&w.band, rasm.Handlers{Change: func(rasm.Widget) {
+			positions = append(positions, w.position.Value)
+		}})
+
 		s.Click(w.add.X+5, w.add.Y+5, 0)
 		require.InDelta(t, 0.5, Active(w).Pos, 1e-6)
+		require.Equal(t, Active(w).Color, w.swatch.ColorValue())
+
 		s.Click(w.remove.X+5, w.remove.Y+5, 0)
+		require.InDelta(t, 0, Active(w).Pos, 0)
+		require.Equal(t, Active(w).Color, w.swatch.ColorValue())
+		require.Equal(t, []float64{0.5, 0}, positions)
+
 		w.interpolation.SetValue(1)
 		require.Equal(t, "Ease", Interpolation(w))
 		require.Equal(t, []int{3, 2, 2}, counts)
@@ -186,7 +199,10 @@ func TestRemoveStop(t *testing.T) {
 
 	s.Frame()
 
-	var counts []int
+	var (
+		counts    []int
+		bandCalls int
+	)
 
 	w.OnChange = func(stops []ColorStop) {
 		counts = append(counts, len(stops))
@@ -194,8 +210,11 @@ func TestRemoveStop(t *testing.T) {
 			AddStop(w, 0.25)
 		}
 	}
+
+	rasm.On(&w.band, rasm.Handlers{Change: func(rasm.Widget) { bandCalls++ }})
 	s.Click(w.remove.X+5, w.remove.Y+5, 0)
 	require.Equal(t, []int{1, 2}, counts)
+	require.Equal(t, 2, bandCalls)
 	require.InDelta(t, 0.25, w.position.Value, 1e-6)
 }
 

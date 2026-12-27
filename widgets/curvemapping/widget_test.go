@@ -172,6 +172,42 @@ func TestFallbackCurvePoints(t *testing.T) {
 const maxChannels = 4 // the toolkit curve capacity
 
 func TestCurveChannel(t *testing.T) {
+	t.Run("undo a channel removed from the selector", func(t *testing.T) {
+		rgb := []string{"R", "G", "B"}
+		w := &CurveMapping{Channels: rgb}
+		s := coretest.New(w, 400, 320)
+
+		defer s.Close()
+
+		s.Frame()
+
+		selector := &w.selector
+		s.Click(selector.X+selector.W-5, selector.Y+5, 0)
+		require.Equal(t, "B", CurveChannel(w))
+		s.Click(selector.X+5, selector.Y+5, 0)
+		require.Equal(t, "R", CurveChannel(w))
+
+		w.Channels = rgb[:2]
+		w.Redraw()
+		s.Frame()
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "G", CurveChannel(w))
+		require.Equal(t, "G", selector.ItemText(int(selector.Value)))
+
+		w.Channels = rgb
+		w.Redraw()
+		s.Frame()
+		s.Click(selector.X+selector.W-5, selector.Y+5, 0)
+		s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
+		require.Len(t, CurvePointsFor(w, "B"), 3)
+		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(w, "G"))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "G", CurveChannel(w))
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", CurveChannel(w))
+	})
+
 	t.Run("large fourth channel", func(t *testing.T) {
 		c := rasm.Init(&CurveMapping{Channels: []string{"C", "R", "G", "B"}})
 

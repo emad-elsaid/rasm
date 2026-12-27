@@ -130,6 +130,10 @@ func (w *Toast) Dismiss() {
 
 // InvalidateContent rechecks the lifetime on redraw, even at unchanged bounds.
 func (w *Toast) InvalidateContent() {
+	if w.Duration < 0 {
+		w.started = time.Time{}
+	}
+
 	w.RequestFrame(0)
 }
 
