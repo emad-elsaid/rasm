@@ -41,7 +41,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 		children = []rasm.Widget{left, w.grip, right}
 	}
 
-	w.Init(w, layout, children)
+	w.InitFor(w, layout, children)
 
 	w.Padding = o.Padding
 	w.SetSplit(initial)
@@ -97,7 +97,7 @@ func (w *Split) Arrange(rd *rasm.Renderer) {
 	w.restore()
 	w.Flex.Arrange(rd)
 
-	if w.grip == nil {
+	if w.grip == nil || w.grip.Parent() != &w.Base {
 		return
 	}
 
@@ -175,7 +175,7 @@ func (w *Split) paneItem(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Ite
 func (w *Split) panes() (first, second *rasm.Base) {
 	var left *rasm.Base
 
-	for _, child := range w.Kids {
+	for _, child := range w.ChildBases() {
 		if w.grip != nil && child == &w.grip.Base {
 			continue
 		}

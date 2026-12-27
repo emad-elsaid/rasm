@@ -28,6 +28,7 @@ const (
 type GraphEditor struct {
 	caption *text.Text
 	rasm.Base
+	children       rasm.Container
 	opt            Opt
 	keys           []Keyframe
 	lo, hi         Point
@@ -42,9 +43,9 @@ type GraphEditor struct {
 // New creates an empty editor showing the unit square.
 func New(opt Opt) *GraphEditor {
 	w := &GraphEditor{opt: opt, selected: -1, hi: Point{Time: 1, Value: 1}}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 
 	w.HeightUnits = 10
 

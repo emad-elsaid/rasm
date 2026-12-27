@@ -55,8 +55,14 @@ func TestExpr_Eval(t *testing.T) {
 	})
 
 	t.Run("ExprLogic", func(t *testing.T) {
-		require.InDelta(t, 0, mustEval(t, "not 1"), 1e-12)
-		require.InDelta(t, 1, mustEval(t, "not 0"), 1e-12)
+		for _, expr := range []string{"not 1", "1 == 2", "1 != 1", "1 < 1", "2 <= 1", "1 > 1", "1 >= 2"} {
+			require.InDelta(t, 0, mustEval(t, expr), 0, expr)
+		}
+
+		for _, expr := range []string{"not 0", "1 == 1", "1 != 2", "1 < 2", "1 <= 1", "2 > 1", "1 >= 1"} {
+			require.InDelta(t, 1, mustEval(t, expr), 0, expr)
+		}
+
 		require.InDelta(t, 1, mustEval(t, "True and 1"), 1e-12)
 		require.InDelta(t, 0, mustEval(t, "False and 1"), 1e-12)
 		require.InDelta(t, 5, mustEval(t, "False or 5"), 1e-12)

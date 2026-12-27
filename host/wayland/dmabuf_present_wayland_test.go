@@ -49,8 +49,8 @@ func newZCSceneWithProbe(t testing.TB, w, h int, reject func(uint64) bool) *zcSc
 	t.Setenv(selection.RendererEnv, "vulkan")
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{}).BaseWidget()
-	s := &zcScene{root: root}
+	root := column.New(column.Opt{})
+	s := &zcScene{root: &root.Base}
 
 	for range 3 {
 		b := button.New("", button.Opt{})

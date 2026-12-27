@@ -158,18 +158,76 @@ accept `rasm.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
 
-Mount a detached widget as a root or header. `NewContext` leaves the root
-empty if the widget is already mounted. `SetHeader` ignores mounted widgets
-and clears capture, focus and popups from the previous header when replacing
-it. `Add` and `AddAt` return false for live roots and headers. Ordinary
-children can move between containers. Use these operations rather than writing
-`Parent` or `Kids` directly.
+Mount a detached widget as a root or header. Rasm calls `Init()` on an
+unbound widget and checks that it bound the concrete owner. `NewContext`
+leaves the root empty if the widget is already mounted. `SetHeader` ignores
+mounted widgets and clears capture, focus, and popups from the previous header
+when replacing it.
 
-`rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
+Ordinary containers can move children between them. `Add` and `AddAt` initialize
+unbound children and return false for live roots and headers. Use `Move` to
+reorder children and `Remove` to detach one.
+
+`ChildCount()`, `Child(i)`, `ChildBase(i)` and `ChildIndex` keep the logical
+order while a popup borrows a child. For drawing and layout, use `Children()`
+or `ChildBases()`. They skip borrowed slots, so only the popup visits the body.
+`ChildBases()` preserves the original indices of the other children.
+When using a saved child pointer, check `child.Parent() == &w.Base` before
+placing or drawing it. `child.Borrowed()` reports whether a popup has the child.
+
+`rasm.Base` manages tree links, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods.
 In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
 pass their addresses after `w` to bind them to the widget for layout and redraw.
+
+### Choose how a widget owns its children
+
+For fixed children, implement `ChildCount() int` and `Child(i int) rasm.Widget`
+on the outer widget. Return the address of each field in drawing order,
+starting at index 0. Return `nil` for every other index. Leaves inherit
+`Base` methods that return 0 and `nil`.
+
+In `Init()`, call `rasm.InitBase(w)` or `w.Column.InitFor(w)` for an embedded column.
+Rasm calls each unbound child's `Init()` once and links it to its parent.
+Keep the widget and its fields at those addresses. Use `SetVisible` to
+hide a field. Its position and parent stay the same.
+
+To expose `Add`, `AddAt`, `Move`, and `Remove`, embed `rasm.Container` alongside
+`rasm.Base` and call `rasm.InitBase(w, w.Container.Component())`.
+Use a private `children rasm.Container` field for internal controls and pass
+`w.children.Component()` instead. A column already provides these operations.
+They reject changes to a fixed order, even through an embedded column.
+
+To let only the owner change membership, keep a private `rows rasm.ChildList`
+field and bind it with `rasm.InitBase(w, &w.rows)`. The default child
+methods read that list. `w.rows.Add` and `w.rows.AddAt` initialize an unbound
+widget before mounting it. `w.rows.Move` preserves focus and active edits.
+Call `w.rows.Remove` before moving a row to another owner or freeing it.
+`Free()` ends the widget's lifetime. To reuse a widget, detach it instead.
+
+To mix fixed fields and dynamic children, include both in the outer widget's
+child methods. For example, put a permanent heading before the rows:
+
+```go
+func (w *Results) ChildCount() int {
+    return 1 + w.rows.ChildCount()
+}
+
+func (w *Results) Child(i int) rasm.Widget {
+    if i == 0 {
+        return &w.heading
+    }
+
+    return w.rows.Child(i - 1)
+}
+```
+
+Keep both methods read-only. The first row has index 0 in `w.rows` and
+index 1 in `Results`. Only the list can add, remove, or reorder rows.
+Rasm checks that the owner exposes a new row before detaching it from its previous parent.
+
+### Change control values
 
 Controls such as buttons use a `text.Text` child for the caption.
 Call `DisplayText()` on the control to read its caption and `SetText` to change it.
@@ -308,8 +366,10 @@ names a leaf widget type.
 
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
-The tree holds pointers to that embedded state. Each base stores its owner:
-its `Widget` field points back to the concrete instance for behavior dispatch.
+For [widget literals](/guide/plugins#initialize-widget-literals), implement `Init()` on the concrete pointer.
+The promoted `Base.Init()` panics if no constructor has bound the owner.
+The tree holds pointers to that embedded state. Call `Widget()` on a base to
+get the concrete instance that handles the widget's behavior.
 `WidgetInfo()` supplies optional metadata defaults.
 
 ### Capabilities
@@ -327,11 +387,12 @@ popup. Methods define how each instance responds.
 ### Typed constructors
 
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
-`rasm.InitBase(w, components...)` initializes the embedded base and binds
-the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
-APIs such as `Add`,
-`NewContext` and `SetHeader` accept constructed widgets without initializing
-them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
+`rasm.InitBase(w, components...)` binds the concrete owner and attaches the supplied components only on the first call.
+Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
+
+`Add`, `NewContext`, and `SetHeader` call `Init()` only on unbound widgets.
+If you need to measure a literal before mounting it, call `rasm.InitWidget(w)` first.
+Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 

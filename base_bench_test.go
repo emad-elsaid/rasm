@@ -9,7 +9,7 @@ import (
 )
 
 func BenchmarkBase_AnimationPlayer(b *testing.B) {
-	root, child := InitBase(new(Base)), InitBase(new(Base))
+	root, child := newTestStack(), InitBase(new(Base))
 	ctx := NewContext(root)
 
 	defer ctx.Free()

@@ -3,7 +3,7 @@
 // Package desktop shares progress states between the shell and native windows.
 package desktop
 
-// Progress states follow the HostWindow.SetProgress contract.
+// Progress states match shell.WindowSetProgress.
 const (
 	None = iota
 	Normal

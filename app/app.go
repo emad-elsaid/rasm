@@ -18,7 +18,7 @@ type App struct {
 	gpu           gpu.Runtime
 	WindowFactory func(string, *rasm.Context, int, int) (rasm.HostWindow, error) // optional, set before opening windows
 	windows       []*Window
-	active        rasm.HostWindow
+	active        windowLoop
 	running       bool
 	closed        bool
 	finalizing    bool
@@ -35,8 +35,7 @@ func (a *App) NewWindow(title string, root rasm.Widget) *Window {
 	return a.NewWindowWith(title, [2]int{}, Opts{}, root)
 }
 
-// NewWindowWith mounts root in a configured window. It returns nil after Close
-// or if root is missing, uninitialized or already attached.
+// NewWindowWith initializes and mounts a detached root, returning nil for a closed app or an invalid root.
 func (a *App) NewWindowWith(title string, size [2]int, opts Opts, root rasm.Widget) *Window {
 	if a.closed {
 		return nil
@@ -156,7 +155,13 @@ func (a *App) openWindows() error {
 	return nil
 }
 
-func (a *App) dispatch(h rasm.HostWindow, d time.Duration) error {
+type windowLoop interface {
+	Run() error
+	RunFor(d time.Duration) error
+	Quit()
+}
+
+func (a *App) dispatch(h windowLoop, d time.Duration) error {
 	a.restart = false
 	a.active = h
 

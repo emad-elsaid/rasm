@@ -5,7 +5,6 @@ package sidebar
 
 import (
 	"image"
-	"slices"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -21,6 +20,7 @@ import (
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
 	rasm.Base
+	rasm.Container
 	Current int
 	caption *text.Text
 }
@@ -28,7 +28,7 @@ type Sidebar struct {
 // New groups panels by category and selects the initial tab.
 func New(o Opt, children ...rasm.Widget) *Sidebar {
 	w := &Sidebar{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.Component())
 	o.Apply(w)
 
 	for _, p := range children {
@@ -68,7 +68,7 @@ func sidebarCategories(n *Sidebar) []string {
 
 	seen := make(map[string]bool)
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if n.caption != nil && c == &n.caption.Base {
 			continue
 		}
@@ -120,7 +120,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
-		n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+		n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
 	}
 
 	n.caption.Fit(rd)
@@ -173,8 +173,9 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 		return &n.Base
 	}
 
-	for _, v := range slices.Backward(n.Kids) {
-		if n.caption != nil && v == &n.caption.Base {
+	for i := n.ChildCount() - 1; i >= 0; i-- {
+		v := n.ChildBase(i)
+		if v.Parent() != &n.Base || n.caption != nil && v == &n.caption.Base {
 			continue
 		}
 
@@ -275,7 +276,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 }
 
 func sidebarCategory(w *rasm.Base) string {
-	if c, ok := w.Widget.(interface{ SidebarCategory() string }); ok {
+	if c, ok := w.Widget().(interface{ SidebarCategory() string }); ok {
 		return c.SidebarCategory()
 	}
 
@@ -283,11 +284,11 @@ func sidebarCategory(w *rasm.Base) string {
 }
 
 func regionOverlaps(n *rasm.Base) bool {
-	if n.Parent == nil {
+	if n.Parent() == nil {
 		return false
 	}
 
-	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(child *rasm.Base) bool })
+	a, ok := n.ParentWidget().(interface{ RegionOverlaps(child *rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)
 }
@@ -297,7 +298,7 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 
 	var children []*rasm.Base
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if n.caption != nil && c == &n.caption.Base {
 			continue
 		}

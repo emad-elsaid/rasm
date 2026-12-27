@@ -17,6 +17,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestText_Init(t *testing.T) {
+	ui := struct {
+		Root  column.Column
+		Title Text
+	}{Title: Text{Text: "Settings", Bold: true, HasColorText: true}}
+	title := &ui.Title
+	ui.Root.Init()
+	title.Init()
+	require.True(t, ui.Root.Add(title))
+	require.Same(t, &title.Base, title.OwnerBase())
+	require.Equal(t, title.WidgetInfo(), title.Meta)
+
+	require.Equal(t, "Settings", title.Text)
+	require.True(t, title.Bold)
+	require.True(t, title.HasColorText)
+	require.Zero(t, title.ColorText)
+
+	title.SetEnabled(false)
+	title.Init()
+	require.False(t, title.Enabled())
+
+	s := coretest.New(&ui.Root, 120, 40)
+	defer s.Close()
+
+	s.Frame()
+	require.Same(t, &ui.Root, s.Ctx.Root.Widget())
+	require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+}
+
 func TestText_SetText(t *testing.T) {
 	w := New("hello", Opt{})
 	ctx := rasm.NewContext(w)
