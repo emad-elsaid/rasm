@@ -43,9 +43,7 @@ func TestIDSelector_Init(t *testing.T) {
 
 			require.Empty(t, Value(w))
 
-			s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
-			s.Key("", tc.key, 0)
-			s.Key("", "Return", 0)
+			pickChoice(s, w, tc.key)
 			require.Zero(t, s.Ctx.Popups.Len())
 			require.Equal(t, tc.want, Value(w))
 			require.Equal(t, []string{tc.want}, changes)
@@ -54,6 +52,7 @@ func TestIDSelector_Init(t *testing.T) {
 			require.Empty(t, Value(w))
 			require.True(t, s.Ctx.History.Redo())
 			require.Equal(t, tc.want, Value(w))
+			require.Equal(t, []string{tc.want, "", tc.want}, changes)
 		})
 	}
 
@@ -79,9 +78,7 @@ func TestIDSelector_Init(t *testing.T) {
 		rasm.On(&w.Name, h)
 
 		s.Frame()
-		s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
-		s.Key("", "End", 0)
-		s.Key("", "Return", 0)
+		pickChoice(s, w, "End")
 		require.Equal(t, "B", Value(w))
 
 		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
@@ -90,6 +87,21 @@ func TestIDSelector_Init(t *testing.T) {
 		require.Equal(t, []string{"browse", "args", "B", "rename", "args", "Z"}, calls)
 		require.Equal(t, []string{"A", "Z"}, Items(w))
 	})
+}
+
+func selectorSession(initial string) (*IDSelector, *coretest.Session) {
+	w := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+		Name:   textfield.TextField{Text: initial},
+	})
+
+	return w, coretest.New(w, 320, 100)
+}
+
+func pickChoice(s *coretest.Session, w *IDSelector, key string) {
+	s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+	s.Key("", key, 0)
+	s.Key("", "Return", 0)
 }
 
 func TestIDSelector_SetEnabled(t *testing.T) {
@@ -201,6 +213,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 	}{
 		{"Name overrides initial choice", "A", nil, []string{"A", "Z"}},
 		{"Reordered choices", "", []string{"B", "A"}, []string{"Z", "A"}},
+		{"Removed choice", "", []string{"X"}, []string{"X"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := rasm.Init(&IDSelector{
@@ -220,9 +233,24 @@ func TestIdSelectorRenamed(t *testing.T) {
 			s.Key("", "a", input.Ctrl)
 			s.Key("Z", "Z", 0)
 			s.Key("", "Return", 0)
+			require.Equal(t, "Z", Value(w))
 			require.Equal(t, tc.want, Items(w))
 		})
 	}
+
+	t.Run("Rename callback reorders choices", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"B", "A"}) }
+
+		s.Frame()
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.SetClipboard("Z")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"Z", "A"}, Items(w))
+	})
 
 	var changes []string
 
@@ -382,6 +410,83 @@ func TestIDSelector_Arrange(t *testing.T) {
 }
 
 func TestSetIDSelectorItems(t *testing.T) {
+	t.Run("Pick after removal", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		SetIDSelectorItems(w, []string{"X"})
+		s.Frame()
+		pickChoice(s, w, "Home")
+		require.Equal(t, "X", Value(w))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", Value(w))
+		require.Equal(t, []string{"X"}, Items(w))
+	})
+
+	for _, handler := range []string{"OnChange", "ChangeArgs"} {
+		t.Run("Refresh during "+handler, func(t *testing.T) {
+			var calls []string
+
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			w.OnChange = func(name string) { calls = append(calls, "selector:"+name) }
+			w.Browse.OnChange = func(name string) {
+				calls = append(calls, "browse:"+name)
+
+				if handler == "OnChange" {
+					SetIDSelectorItems(w, Items(w))
+				}
+			}
+			rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+				calls = append(calls, "args")
+
+				if handler == "ChangeArgs" {
+					SetIDSelectorItems(w, []string{"B", "A"})
+				}
+			}})
+			s.Frame()
+			pickChoice(s, w, "Home")
+			require.Equal(t, []string{"browse:A", "args", "selector:A"}, calls)
+			require.Equal(t, "A", Value(w))
+			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+		})
+	}
+
+	for _, tc := range []struct {
+		name, initial, key, pick string
+		items                    []string
+	}{
+		{"Append after empty selection", "", "Home", "A", []string{"A", "B", "C"}},
+		{"Reorder after picking B", "A", "End", "B", []string{"B", "A"}},
+		{"Remove the initial choice", "B", "Home", "A", []string{"A", "C"}},
+		{"Remove both choices", "B", "Home", "A", []string{"X"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession(tc.initial)
+
+			defer s.Close()
+
+			s.Frame()
+			pickChoice(s, w, tc.key)
+			require.Equal(t, tc.pick, Value(w))
+			SetIDSelectorItems(w, tc.items)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.initial, Value(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.pick, Value(w))
+			require.Equal(t, tc.items, Items(w))
+
+			s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+			s.Key("", "BackSpace", 0)
+			require.Equal(t, tc.initial, Value(w))
+			require.Equal(t, tc.items, Items(w))
+		})
+	}
+
 	sel := rasm.Init(&IDSelector{
 		Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}},
 		Name:   textfield.TextField{Text: "Glass"},
@@ -396,13 +501,31 @@ func TestSetIDSelectorItems(t *testing.T) {
 	names := []string{"Wood"}
 	SetIDSelectorItems(sel, names)
 	require.Zero(t, s.Ctx.Popups.Len())
-	require.Zero(t, sel.Browse.Value)
+	require.Empty(t, sel.Browse.ItemText(int(sel.Browse.Value)))
+	require.Equal(t, "Glass", Value(sel))
 
 	names[0] = "Changed"
 
 	Items(sel)[0] = "Edited"
 
 	require.Equal(t, []string{"Wood"}, sel.Browse.Items)
+}
+
+func TestDuplicate(t *testing.T) {
+	t.Run("Reset to empty after adding an item", func(t *testing.T) {
+		w, s := selectorSession("")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(w.duplicate.X+2, w.duplicate.Y+2, 0)
+		require.Equal(t, "Data.001", Value(w))
+		s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+		s.Key("", "BackSpace", 0)
+		require.Empty(t, Value(w))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "Data.001", Value(w))
+	})
 }
 
 func TestItems(t *testing.T) {

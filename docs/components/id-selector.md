@@ -23,10 +23,15 @@ Duplicating a data-block selects the new name before `OnNew` runs.
 Unlinking clears the name and calls `OnUnlink` without removing the item.
 
 Use `idselector.SetIDSelectorItems` to replace the names and close an open menu.
-Reordering the list keeps the selection by name. Renaming the selection updates the matching entry.
+Reordering the list keeps the selection by name. If you remove the selected item, the editor keeps its name and the dropdown shows no selection.
+Renaming updates only a matching entry.
 New entries reuse the first icon. Call `Browse.SetIcons` to replace the icons.
 
 When you pick or rename an item, the child control's `OnChange` runs before the selector's `OnChange`.
+The child callback can refresh the list without changing which item you picked.
+
+Press **Backspace** over the dropdown to restore the initial name.
+Undo and redo restore names even if the list changes.
 
 ## Examples
 
