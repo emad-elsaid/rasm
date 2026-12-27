@@ -21,6 +21,8 @@ type Base struct {
 	Parent *Base
 	Kids   []*Base
 
+	childRevision uint64
+
 	ctxRoot   *Context // set on a context's root
 	handler   *Handlers
 	frame     *frameState
@@ -331,6 +333,7 @@ func (n *Base) AddAt(w Widget, index int) bool {
 
 	n.Kids[index] = child
 	child.Parent = n
+	n.childRevision++
 
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.mountTree(child)
@@ -392,11 +395,17 @@ func (n *Base) Move(w Widget, index int) bool {
 	}
 
 	n.Kids[index] = child
+	n.childRevision++
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
 	n.Relayout()
 
 	return true
+}
+
+// ChildRevision changes when tree operations add, remove or reorder direct children.
+func (n *Base) ChildRevision() uint64 {
+	return n.childRevision
 }
 
 // ChildCount returns the number of direct children.
@@ -473,6 +482,7 @@ func nodeDetach(child *Base, next *Context) {
 
 	if i := slices.Index(p.Kids, child); i >= 0 {
 		p.Kids = slices.Delete(p.Kids, i, i+1)
+		p.childRevision++
 	}
 
 	child.Parent = nil
@@ -831,6 +841,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	kids := append([]*Base(nil), n.Kids...)
 
 	n.Kids = nil
+	n.childRevision++
 
 	for _, c := range kids {
 		c.Parent = nil // Clear the parent first to skip detach hooks.

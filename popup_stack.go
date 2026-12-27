@@ -122,7 +122,11 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 		return
 	}
 
-	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
+	for len(s.items) > keep {
+		if suppressed != nil && (!suppressed.layoutHidden || !s.items[keep].Parent.IsWithin(suppressed)) {
+			break
+		}
+
 		p := s.items[len(s.items)-1]
 
 		s.items = s.items[:len(s.items)-1]

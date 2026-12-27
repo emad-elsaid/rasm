@@ -417,19 +417,23 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 
 // ArrangePage suppresses inactive pages and commits edits on the departing page.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	pages := slices.Clone(n.Pages())
+	pages := n.Pages()
+	revision := n.owner.ChildRevision()
 	current := n.Current
 
 	for i, c := range pages {
 		cleanup := i != current && suppressionMayCallBack(c)
-		if !c.SetLayoutHidden(i != current) || !cleanup {
+		if !c.SetLayoutHidden(i != current) {
 			continue
 		}
 
 		// Cleanup can run a nested layout and change which page is selected.
-		n.owner.Reflow()
+		changed := n.Current != current || n.owner.ChildRevision() != revision
+		if cleanup || changed {
+			n.owner.Reflow()
+		}
 
-		if n.Current != current || !slices.Equal(pages, n.Pages()) {
+		if changed {
 			return
 		}
 	}
@@ -437,7 +441,7 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	if current >= 0 && current < len(pages) {
 		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
 
-		if n.Current != current || !slices.Equal(pages, n.Pages()) {
+		if n.Current != current || n.owner.ChildRevision() != revision {
 			n.owner.Reflow()
 		}
 	}

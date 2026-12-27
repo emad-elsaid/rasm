@@ -147,25 +147,34 @@ func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
-	for _, name := range []string{"tabs", "sidetabs"} {
-		t.Run(name+" popup reselects the departing page", func(t *testing.T) {
-			strip, owner := grabStrip(name == "sidetabs", nil, nil)
+	for _, tc := range []struct {
+		name   string
+		side   bool
+		target int
+	}{
+		{"tabs popup reselects the departing page", false, 0},
+		{"sidetabs popup reselects the departing page", true, 0},
+		{"tabs popup redirects to another page", false, 2},
+		{"sidetabs popup redirects to another page", true, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			strip, owner := grabStrip(tc.side, nil, nil)
 			s := coretest.New(owner, 320, 160)
 
 			defer s.Close()
 
 			s.Frame()
 
-			page := strip.CurrentPage()
+			page := strip.Pages()[tc.target]
 			field := textfield.New("", "", textfield.Opt{})
 			popup := &cleanupPopup{close: func() {
-				strip.Select(0)
+				strip.Select(tc.target)
 				s.Ctx.Layout()
 				s.Ctx.Popups.Open(field, page, nil)
 				s.Ctx.FocusNode(field)
 				require.Same(t, &field.Base, s.Focus())
 			}}
-			s.Ctx.Popups.Open(rasm.InitBase(popup), page, nil)
+			s.Ctx.Popups.Open(rasm.InitBase(popup), strip.CurrentPage(), nil)
 			strip.Select(1)
 			s.Ctx.Layout()
 
@@ -175,7 +184,9 @@ func TestSidetabs_Arrange(t *testing.T) {
 			s.Key("y", "y", 0)
 			require.Equal(t, "y", field.Edit.Text)
 		})
+	}
 
+	for _, name := range []string{"tabs", "sidetabs"} {
 		t.Run(name+" external grab reselects the departing page", func(t *testing.T) {
 			field := textfield.New("", "A", textfield.Opt{})
 			grab := &externalGrab{}
