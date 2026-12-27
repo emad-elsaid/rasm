@@ -9,7 +9,9 @@
 package vulkan
 
 import (
+	"runtime"
 	"testing"
+	"weak"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
@@ -77,4 +79,47 @@ func TestBackend_ImageSlot(t *testing.T) {
 	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: gpu.NewPixmapKey()}
 	require.Equal(t, -1, back.imageSlot(img, 0))
 	require.NoError(t, back.err)
+
+	t.Run("VolatileStorage", func(t *testing.T) {
+		s := back.Sink()
+		s.BeginFrame(32, 16)
+
+		img := &gpu.Pixmap{W: 16, H: 16, PX: make([]uint32, 256)}
+		words := weak.Make(&img.PX[0])
+		s.Image(0, 0, 16, 16, img, nil, 1, 0)
+
+		*img = gpu.Pixmap{W: 16, H: 16, Format: gpu.PixmapNV12BT709, NV12: make([]byte, 384)}
+
+		video := weak.Make(&img.NV12[0])
+		s.Image(16, 0, 16, 16, img, nil, 1, 0)
+
+		img.NV12 = nil
+
+		runtime.GC()
+		require.NotNil(t, words.Value())
+		require.NotNil(t, video.Value())
+		require.NoError(t, s.EndFrame())
+		require.Empty(t, back.volatilePixels)
+	})
+
+	t.Run("ReleaseOnError", func(t *testing.T) {
+		s := back.Sink()
+		img := &gpu.Pixmap{W: 1, H: 1, PX: []uint32{0xffffffff}}
+
+		s.BeginFrame(1, 1)
+		s.Image(0, 0, 1, 1, img, nil, 1, 0)
+		require.NoError(t, s.EndFrame())
+
+		s.BeginFrame(1, 1)
+		s.Image(0, 0, 1, 1, img, nil, 1, 0)
+
+		held := back.volatilePixels
+		require.Len(t, held, 1)
+		require.Same(t, &img.PX[0], held[0])
+
+		back.err = ErrNoPresent
+		require.ErrorIs(t, s.EndFrame(), ErrNoPresent)
+		require.Nil(t, held[0])
+		require.Empty(t, back.volatilePixels)
+	})
 }
