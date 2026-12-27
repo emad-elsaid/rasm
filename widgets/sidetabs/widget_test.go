@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -107,7 +108,73 @@ func (p *cleanupPopup) Destroy() {
 	p.close()
 }
 
+type externalGrab struct {
+	rasm.Base
+	forget func(*rasm.Base)
+}
+
+func (*externalGrab) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Flags: rasm.ClsInteractive}
+}
+
+func (g *externalGrab) ForgetDrag(page *rasm.Base) {
+	g.forget(page)
+}
+
 func TestSidetabs_Arrange(t *testing.T) {
+	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" external grab reorders pages", func(t *testing.T) {
+			first := text.New("first", text.Opt{})
+			next := textfield.New("", "B", textfield.Opt{})
+			grab := &externalGrab{}
+			rasm.InitBase(grab)
+
+			var (
+				strip *tabs.Strip
+				owner *rasm.Base
+			)
+
+			if name == "tabs" {
+				n := tabs.New([]tabs.Tab{{}, {}, {Page: next}}, tabs.Opt{})
+
+				strip, owner = &n.Strip, &n.Base
+			} else {
+				n := New([]SideTab{{}, {}, {Page: next}}, Opt{})
+
+				strip, owner = &n.Strip, &n.Base
+			}
+
+			old := strip.CurrentPage()
+
+			grab.forget = func(page *rasm.Base) {
+				if page == old {
+					owner.Move(next, 1)
+					owner.Ctx().Layout()
+					owner.Ctx().FocusNode(next)
+					require.Same(t, &next.Base, owner.Ctx().Focus)
+					first.SetFontScale(2)
+				}
+			}
+
+			s := coretest.New(column.New(column.Opt{}, first, grab, owner), 320, 320)
+
+			defer s.Close()
+
+			s.Frame()
+
+			height := first.H
+
+			s.Press(grab.X+5, grab.Y+5, 0)
+			require.Same(t, &grab.Base, s.Ctx.Grab)
+			strip.Select(1)
+			s.Ctx.Layout()
+			require.Same(t, &next.Base, s.Focus())
+			require.Greater(t, first.H, height)
+			require.Same(t, &grab.Base, s.Ctx.Grab)
+			require.False(t, s.Ctx.LayoutDirty)
+		})
+	}
+
 	t.Run("popup cleanup excludes departing button", func(t *testing.T) {
 		n := New(make([]SideTab, 2), Opt{})
 		s := coretest.New(n, 320, 160)

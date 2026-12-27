@@ -417,18 +417,39 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := slices.Clone(n.Pages())
 	current := n.Current
+	retry := false
 
 	for i, c := range pages {
-		departing := i != current && pageHasInput(c)
-		c.SetLayoutHidden(i != current)
-
-		// Cleanup can run a nested layout before resizing an earlier sibling.
-		if departing {
+		if c.Parent != n.owner || n.Current != current {
 			n.owner.Reflow()
 
-			if n.Current != current || !slices.Equal(pages, n.Pages()) {
-				return
-			}
+			return
+		}
+
+		// Earlier drag cleanup may have moved and focused the new selection.
+		ownsInput := i != current && pageHasInput(c)
+		if retry && ownsInput && !slices.Equal(pages, n.Pages()) {
+			n.owner.Reflow()
+
+			return
+		}
+
+		// A grab outside the page also receives ForgetDrag on suppression.
+		drag := false
+		if ctx := c.Ctx(); ctx != nil && ctx.Grab != nil {
+			_, drag = ctx.Grab.Widget.(rasm.DragForgetter)
+		}
+
+		if c.SetLayoutHidden(i != current) && i != current && (ownsInput || drag) {
+			retry = true
+		}
+	}
+
+	if retry {
+		n.owner.Reflow()
+
+		if n.Current != current || !slices.Equal(pages, n.Pages()) {
+			return
 		}
 	}
 

@@ -81,10 +81,10 @@ func (n *Base) ViewEventsEnabled() bool {
 	return n.viewSeen != nil
 }
 
-// SetLayoutHidden lets a container suppress a child without changing its visibility setting.
-func (n *Base) SetLayoutHidden(hidden bool) {
+// SetLayoutHidden reports whether layout suppression changed, independently of widget visibility.
+func (n *Base) SetLayoutHidden(hidden bool) bool {
 	if n.layoutHidden == hidden {
-		return
+		return false
 	}
 
 	n.layoutHidden = hidden
@@ -95,6 +95,8 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 
 		ctx.forgetInput(n)
 	}
+
+	return true
 }
 
 // Enabled reports whether the widget is enabled for interaction.
