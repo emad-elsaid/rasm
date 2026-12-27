@@ -18,8 +18,8 @@ func TestEvaluate(t *testing.T) {
 	ramp := New()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
-	require.Equal(t, 2, Count(ramp))
-	require.Equal(t, 0, Active(ramp))
+	require.Equal(t, 2, ramp.Count())
+	require.Equal(t, 0, ramp.Active())
 
 	pos, c, ok := Get(ramp, 0)
 	require.True(t, ok)
@@ -34,7 +34,7 @@ func TestEvaluate(t *testing.T) {
 	_, _, ok = Get(ramp, -1)
 	require.False(t, ok)
 
-	_, _, ok = Get(ramp, Count(ramp))
+	_, _, ok = Get(ramp, ramp.Count())
 	require.False(t, ok)
 
 	out := Evaluate(ramp, 0)
@@ -80,8 +80,8 @@ func TestGet(t *testing.T) {
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
 	}
 	Set(ramp, pos, cols, 3)
-	require.Equal(t, 3, Count(ramp))
-	require.Equal(t, 0, Active(ramp))
+	require.Equal(t, 3, ramp.Count())
+	require.Equal(t, 0, ramp.Active())
 
 	// stored order is untouched; evaluation sorts
 	p, c, _ := Get(ramp, 0)
@@ -96,13 +96,13 @@ func TestGet(t *testing.T) {
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	// the active stop's color, clamped nowhere by the API
-	SetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
+	ramp.SetActiveColor([4]float32{0, 1, 0, 0.5})
 
 	_, c, _ = Get(ramp, 0)
 	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
 
 	ramp.SetActive(2)
-	require.Equal(t, 2, Active(ramp))
+	require.Equal(t, 2, ramp.Active())
 	ramp.SetActivePos(0.25)
 
 	p, _, _ = Get(ramp, 2)
@@ -113,9 +113,8 @@ func TestGet(t *testing.T) {
 	require.InDelta(t, 1, p, 1e-6)
 	ramp.AddStopAt(0.5)
 
-	require.Equal(t, 4, Count(ramp))
-	require.Equal(t, 3, ramp.Active())
 	require.Equal(t, 4, ramp.Count())
+	require.Equal(t, 3, ramp.Active())
 
 	checkRampRemoval(t, ramp)
 }
@@ -123,32 +122,32 @@ func TestGet(t *testing.T) {
 func checkRampRemoval(t *testing.T, ramp *Ramp) {
 	t.Helper()
 	ramp.RemoveActive()
-	require.Equal(t, 3, Count(ramp))
-	require.Equal(t, 1, Active(ramp)) // first after sorting (pos 0)
+	require.Equal(t, 3, ramp.Count())
+	require.Equal(t, 1, ramp.Active()) // first after sorting (pos 0)
 
 	// down to one stop; further removes are no-ops
 	ramp.RemoveActive()
 	ramp.RemoveActive()
-	require.Equal(t, 1, Count(ramp))
+	require.Equal(t, 1, ramp.Count())
 	ramp.RemoveActive()
-	require.Equal(t, 1, Count(ramp))
+	require.Equal(t, 1, ramp.Count())
 
 	// interpolation and active clamp
 	ramp.SetInterpolation(99)
 	require.Equal(t, interpConstant, ramp.Interpolation())
 	ramp.SetActive(99)
-	require.Equal(t, 0, Active(ramp))
+	require.Equal(t, 0, ramp.Active())
 }
 
-func TestCount(t *testing.T) {
+func TestRamp_Count(t *testing.T) {
 	ramp := New()
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
 	// input.Ctrl+click adds a stop at the pointer and starts dragging it
 	require.Equal(t, 1, ramp.Press(&input.Event{X: 110, Mods: input.Ctrl}))
-	require.Equal(t, 3, Count(ramp))
-	require.Equal(t, 2, Active(ramp))
+	require.Equal(t, 3, ramp.Count())
+	require.Equal(t, 2, ramp.Active())
 
 	p, c, _ := Get(ramp, 2)
 	require.InDelta(t, 0.5, p, 1e-6)
@@ -164,15 +163,15 @@ func TestCount(t *testing.T) {
 
 	// plain press selects the nearest stop and starts a drag
 	require.Equal(t, 1, ramp.Press(&input.Event{X: 12}))
-	require.Equal(t, 0, Active(ramp))
+	require.Equal(t, 0, ramp.Active())
 	require.Equal(t, 0, ramp.data.drag)
 
 	// Delete removes the active stop
 	require.Equal(t, 1, ramp.Key(&input.Event{Keysym: "Delete"}))
-	require.Equal(t, 2, Count(ramp))
+	require.Equal(t, 2, ramp.Count())
 	// input.Ctrl+Delete is not a removal
 	require.Zero(t, ramp.Key(&input.Event{Keysym: "Delete", Mods: input.Ctrl}))
-	require.Equal(t, 2, Count(ramp))
+	require.Equal(t, 2, ramp.Count())
 }
 
 func TestRamp_Press(t *testing.T) {

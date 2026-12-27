@@ -309,6 +309,10 @@ func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 
 // SetInterpolation clamps the interpolation mode to the supported range.
 func (n *Ramp) SetInterpolation(mode int) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 
 	n.data.interp = max(interpLinear, min(mode, interpConstant))
@@ -317,11 +321,19 @@ func (n *Ramp) SetInterpolation(mode int) {
 
 // Interpolation returns the current interpolation mode.
 func (n *Ramp) Interpolation() int {
+	if n == nil {
+		return 0
+	}
+
 	return n.data.interp
 }
 
 // SetActive selects a stop by storage index, clamping to the available stops.
 func (n *Ramp) SetActive(i int) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 
 	n.data.active = max(0, min(i, n.Count()-1))
@@ -340,6 +352,10 @@ func (n *Ramp) Count() int {
 
 // SetActivePos moves the active stop within [0, 1] if the ramp has stops.
 func (n *Ramp) SetActivePos(pos float64) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 
 	d := &n.data
@@ -354,32 +370,34 @@ func (n *Ramp) SetActivePos(pos float64) {
 
 // AddStopAt inserts and selects a stop with the interpolated color.
 func (n *Ramp) AddStopAt(pos float64) {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 	rampAdd(n, float32(pos), false)
 }
 
 // RemoveActive deletes the active stop unless it is the last one.
 func (n *Ramp) RemoveActive() {
+	if n == nil {
+		return
+	}
+
 	n.Stale()
 	rampRemove(n)
 }
 
-func rampColorSet(n *Ramp, c [4]float32) bool {
+// SetActiveColor changes the color of the active stop.
+func (n *Ramp) SetActiveColor(c [4]float32) {
 	d := &n.data
 	if len(d.pos) == 0 {
-		return false
+		return
 	}
 
 	d.col[d.active] = c
 
 	n.Invalidate()
-
-	return true
-}
-
-// Count returns the number of color stops.
-func Count(n *Ramp) int {
-	return n.Count()
 }
 
 // Get returns a stop's position and color and reports whether the index is valid.
@@ -408,58 +426,4 @@ func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d.drag = -1
 
 	n.Invalidate()
-}
-
-// Active returns the active stop index.
-func Active(n *Ramp) int {
-	return n.Active()
-}
-
-// SetActiveColor changes the color of the active stop.
-func SetActiveColor(n *Ramp, rgba [4]float32) {
-	rampColorSet(n, rgba)
-}
-
-// SetActive selects the active stop.
-func SetActive(ramp *Ramp, i int) {
-	if ramp != nil {
-		ramp.SetActive(i)
-	}
-}
-
-// SetActivePos moves the active stop.
-func SetActivePos(ramp *Ramp, pos float64) {
-	if ramp != nil {
-		ramp.SetActivePos(pos)
-	}
-}
-
-// AddStopAt inserts a stop at pos.
-func AddStopAt(ramp *Ramp, pos float64) {
-	if ramp != nil {
-		ramp.AddStopAt(pos)
-	}
-}
-
-// RemoveActive deletes the active stop.
-func RemoveActive(ramp *Ramp) {
-	if ramp != nil {
-		ramp.RemoveActive()
-	}
-}
-
-// SetInterpolation selects the interpolation mode.
-func SetInterpolation(ramp *Ramp, mode int) {
-	if ramp != nil {
-		ramp.SetInterpolation(mode)
-	}
-}
-
-// Interpolation is the band's interpolation mode.
-func Interpolation(ramp *Ramp) int {
-	if ramp != nil {
-		return ramp.Interpolation()
-	}
-
-	return 0
 }

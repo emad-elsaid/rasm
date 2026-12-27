@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
@@ -64,11 +63,6 @@ func (n *Tabs) SetScrollX(px int) {
 	n.ScrollX = px
 	n.Relayout()
 	n.Invalidate()
-}
-
-// ItemIcon returns the zero icon for text-only tabs.
-func (*Tabs) ItemIcon(int) icons.Icon {
-	return icons.Icon{}
 }
 
 // WidgetInfo exposes a tab list with a current page index.
@@ -435,11 +429,6 @@ func (n *Strip) SetCurrent(i int) {
 	n.Current = i
 	n.owner.Relayout()
 	n.owner.Invalidate()
-}
-
-// SelectedIndex returns the active page index.
-func (n *Strip) SelectedIndex() int {
-	return n.Current
 }
 
 // HoveredIndex returns the hovered tab or chevron, or -1 for neither.

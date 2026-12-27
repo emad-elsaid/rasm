@@ -99,11 +99,6 @@ func (s *Sidetabs) SetScroll(px int) {
 	s.Invalidate()
 }
 
-// ScrollPos returns the vertical strip offset in pixels.
-func (s *Sidetabs) ScrollPos() int {
-	return s.Scroll
-}
-
 // SetIcons copies the icons in page order.
 func (s *Sidetabs) SetIcons(items []icons.Icon) {
 	s.ItemIcons = slices.Clone(items)
@@ -118,11 +113,6 @@ func (s *Sidetabs) ItemIcon(i int) icons.Icon {
 	}
 
 	return s.ItemIcons[i]
-}
-
-// ItemIconAt returns the icon at the given page index.
-func (s *Sidetabs) ItemIconAt(i int) icons.Icon {
-	return s.ItemIcon(i)
 }
 
 // SetGroups assigns a group label to each page.
@@ -149,10 +139,6 @@ func sideBarW(n *Sidetabs) int {
 
 func sideTabH(n *Sidetabs) int {
 	return scalar.IRound(1.4 * rasm.RendererOf(n).LayoutUnit())
-}
-
-func sideGap(n *Sidetabs) int {
-	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
 func sideGroupStart(n *Sidetabs, i int) bool {

@@ -114,6 +114,10 @@ func New(items []string, value int, o Opt) *List {
 
 // SetItems replaces the row labels and silently clamps the selected index.
 func (w *List) SetItems(items []string) {
+	if w == nil {
+		return
+	}
+
 	w.Items = slices.Clone(items)
 	w.value = min(w.value, float64(max(0, len(items)-1)))
 	w.Relayout()
@@ -127,11 +131,6 @@ func (w *List) ItemText(i int) string {
 	}
 
 	return w.Items[i]
-}
-
-// ItemIcon returns the row icon or the zero icon when none is set.
-func (w *List) ItemIcon(i int) icons.Icon {
-	return w.ItemIconAt(i)
 }
 
 // ScalarValue returns the selected index.
@@ -166,13 +165,6 @@ func ViewItems(n *List) []string {
 	}
 
 	return append([]string(nil), n.Items...)
-}
-
-// SetListViewItems replaces the labels and clamps the selected index.
-func SetListViewItems(n *List, items []string) {
-	if n != nil {
-		n.SetItems(items)
-	}
 }
 
 // Scroll returns the vertical scroll offset in rows.
@@ -249,11 +241,6 @@ func (w *List) SetScroll(first int) {
 	w.Scroll = first
 	w.Relayout()
 	w.Invalidate()
-}
-
-// ScrollPos returns the vertical offset in rows.
-func (w *List) ScrollPos() int {
-	return w.Scroll
 }
 
 // ItemIconAt returns the zero icon for an invalid index.

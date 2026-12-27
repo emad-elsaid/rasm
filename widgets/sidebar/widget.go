@@ -55,11 +55,6 @@ func (n *Sidebar) SetCurrent(i int) {
 	n.Invalidate()
 }
 
-// SelectedIndex returns the active category index.
-func (n *Sidebar) SelectedIndex() int {
-	return n.Current
-}
-
 // WidgetInfo exposes a pane with a current category index.
 func (*Sidebar) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "sidebar", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}

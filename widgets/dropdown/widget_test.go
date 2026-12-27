@@ -28,7 +28,7 @@ func TestDropdown_Draw(t *testing.T) {
 	dd.Label = "Mode"
 
 	w, h := rasm.Natural(dd, rd)
-	widest := text.Width(rd, "Beta", dd.ItemIconAt(1))
+	widest := text.Width(rd, "Beta", dd.ItemIcon(1))
 	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)

@@ -31,7 +31,7 @@ func TestSidebarCategories(t *testing.T) {
 		}
 
 		s.SetCurrent(32)
-		require.Equal(t, 32, s.SelectedIndex())
+		require.Equal(t, 32, s.Current)
 		require.Equal(t, "Tab 32", sidebarActive(s, sidebarCategories(s)))
 	})
 

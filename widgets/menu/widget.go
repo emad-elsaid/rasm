@@ -1040,11 +1040,6 @@ func (n *Choice) ItemIcon(i int) icons.Icon {
 	return n.ItemIcons[i]
 }
 
-// ItemIconAt returns the icon for accessibility and inspection.
-func (n *Choice) ItemIconAt(i int) icons.Icon {
-	return n.ItemIcon(i)
-}
-
 // ScalarValue returns the selected index.
 func (n *Choice) ScalarValue() float64 {
 	return n.Value

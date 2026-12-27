@@ -301,7 +301,6 @@ func TestList_SetIcons(t *testing.T) {
 
 	items[0] = icons.Icon{}
 
-	require.Equal(t, icons.Add(), w.ItemIcon(0))
 	require.Equal(t, icons.Add(), w.ItemIconAt(0))
 	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
 
@@ -310,14 +309,14 @@ func TestList_SetIcons(t *testing.T) {
 	}
 }
 
-func TestSetListViewItems(t *testing.T) {
+func TestList_SetItems(t *testing.T) {
 	t.Run("silently clamps selection", func(t *testing.T) {
 		w := New([]string{"A", "B", "C"}, 2, Opt{
 			OnChange: func(int) { t.Error("SetItems notified a value change") },
 		})
-		SetListViewItems(w, []string{"A", "B"})
+		w.SetItems([]string{"A", "B"})
 		require.InDelta(t, 1, w.ScalarValue(), 0)
-		SetListViewItems(w, nil)
+		w.SetItems(nil)
 		require.Empty(t, w.Items)
 		require.Zero(t, w.ScalarValue())
 	})
@@ -332,7 +331,7 @@ func TestSetListViewItems(t *testing.T) {
 		require.False(t, ctx.LayoutDirty)
 
 		items := []string{"Open", "Save"}
-		SetListViewItems(w, items)
+		w.SetItems(items)
 
 		items[0] = ""
 

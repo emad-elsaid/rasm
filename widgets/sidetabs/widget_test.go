@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -37,8 +38,12 @@ func TestSidetabs_SetScroll(t *testing.T) {
 
 	n.SetScroll(8)
 	n.Arrange(rasm.RendererOf(n))
-	require.Equal(t, 8, n.ScrollPos())
-	require.Zero(t, n.SelectedIndex())
+	require.Equal(t, 8, n.Scroll)
+	require.Zero(t, n.Current)
+}
+
+func sideGap(n *Sidetabs) int {
+	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
 }
 
 func TestNew(t *testing.T) {

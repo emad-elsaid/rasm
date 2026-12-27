@@ -128,11 +128,6 @@ func New(children ...rasm.Widget) *Frame {
 	return w
 }
 
-// BackgroundColor returns the frame fill.
-func (w *Frame) BackgroundColor() [4]float32 {
-	return w.BG
-}
-
 // SetBG sets the frame fill, clearing it for zero alpha.
 func (w *Frame) SetBG(c [4]float32) {
 	w.BG = c

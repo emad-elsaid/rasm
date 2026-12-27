@@ -37,11 +37,6 @@ func (*Separator) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "separator"}
 }
 
-// FactorAmount returns the separator thickness in layout units.
-func (w *Separator) FactorAmount() float64 {
-	return w.Factor
-}
-
 // SetFactor sets the separator thickness in layout units.
 func (w *Separator) SetFactor(f float64) {
 	w.Factor = f
