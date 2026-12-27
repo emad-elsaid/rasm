@@ -528,6 +528,7 @@ func TestPlayer_Seek(t *testing.T) {
 
 		for range 16 {
 			require.True(t, ctx.NeedsRender())
+
 			_, err = ctx.Render(r, 192, 96, false)
 			require.NoError(t, err)
 

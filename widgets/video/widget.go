@@ -544,6 +544,14 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 	}
 
+	return v.setFrame(current)
+}
+
+func (v *Player) setFrame(current *govid.Frame) error {
+	if !v.frameFits(current.Width, current.Height) {
+		return ErrUnsupported
+	}
+
 	v.seeking = false
 	v.pts = current.Timestamp - v.origin
 	v.delay = v.duration - v.pts
@@ -553,14 +561,6 @@ func (v *Player) decode(seek bool) (err error) {
 	}
 
 	v.delay = max(time.Millisecond, v.delay)
-
-	return v.setFrame(current)
-}
-
-func (v *Player) setFrame(current *govid.Frame) error {
-	if !v.frameFits(current.Width, current.Height) {
-		return ErrUnsupported
-	}
 
 	v.rgba = current.ConvertRGBA(v.rgba[:0])
 
