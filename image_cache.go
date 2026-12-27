@@ -14,15 +14,14 @@ import (
 
 // ImageCache owns decoded images, animation playback and redraw subscriptions. Its zero value is ready to use.
 type ImageCache struct {
-	mu        sync.Mutex
-	store     imagecache.Store
-	decoders  imbuf.Decoders
-	epoch     *byte // Unique refresh token without retaining the cache in a widget.
-	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
-	sources   map[string]*imageSource
-	timed     map[*TimedImage][]imageDamage
-	notify    func(any)
-	notifyArg any
+	mu       sync.Mutex
+	store    imagecache.Store
+	decoders imbuf.Decoders
+	epoch    *byte // Unique refresh token without retaining the cache in a widget.
+	decode   func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
+	sources  map[string]*imageSource
+	timed    map[*TimedImage][]imageDamage
+	notify   func()
 }
 
 // NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
@@ -38,10 +37,9 @@ func (c *ImageCache) SetBudget(bytes int64) {
 }
 
 // SetNotify registers a callback that may call Poll when results are ready.
-func (c *ImageCache) SetNotify(fn func(any), data any) {
+func (c *ImageCache) SetNotify(fn func()) {
 	c.mu.Lock()
-
-	c.notify, c.notifyArg = fn, data
+	c.notify = fn
 	c.mu.Unlock()
 }
 
@@ -184,11 +182,11 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	c.mu.Lock()
 
 	ready := c.store.Complete(req)
-	fn, arg := c.notify, c.notifyArg
+	fn := c.notify
 	c.mu.Unlock()
 
 	if ready && fn != nil {
-		fn(arg)
+		fn()
 	}
 }
 

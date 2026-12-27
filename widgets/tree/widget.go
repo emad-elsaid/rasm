@@ -55,10 +55,9 @@ type treeData struct {
 	selected   *Node
 	renameItem *Node     // stable target while an edit is open
 	rowIcon    RowIconFn // the host's pen for a row's two marks
-	rowIconUsr any
-	rowH       int  // 0: the widget unit
-	indent     int  // 0 uses 0.7 widget units
-	guides     bool // the hierarchy lines under expanded parents
+	rowH       int       // 0: the widget unit
+	indent     int       // 0 uses 0.7 widget units
+	guides     bool      // the hierarchy lines under expanded parents
 
 	rows        []*Node // flattened rows, rebuilt on demand
 	depth       []int
@@ -699,8 +698,8 @@ type RowIcon struct {
 	Selected int
 }
 
-// RowIconFn draws a row mark using the supplied application data.
-type RowIconFn func(user any, mark *RowIcon)
+// RowIconFn draws a row mark for a tree node.
+type RowIconFn func(mark *RowIcon)
 
 // treeRowMark draws a mark with the host's callback or built-in icons.
 func treeRowMark(
@@ -740,7 +739,7 @@ func treeRowMark(
 		mark.Selected = 1
 	}
 
-	t.rowIcon(t.rowIconUsr, &mark)
+	t.rowIcon(&mark)
 }
 
 func treeUnmark(it *Node) {
@@ -952,12 +951,8 @@ func RowRect(n *Tree, row int) image.Rectangle {
 }
 
 // SetRowIcon installs a custom row mark drawing callback.
-func SetRowIcon(n *Tree, draw RowIconFn, user any) {
-	t := &n.data
-
-	t.rowIcon = draw
-	t.rowIconUsr = user
-
+func SetRowIcon(n *Tree, draw RowIconFn) {
+	n.data.rowIcon = draw
 	n.Invalidate()
 }
 
@@ -969,10 +964,7 @@ func NodeClearMarks(widget rasm.Widget) {
 	}
 
 	if tree := rasm.As[*Tree](n); tree != nil {
-		t := &tree.data
-
-		t.rowIcon = nil
-		t.rowIconUsr = nil
+		tree.data.rowIcon = nil
 	}
 
 	for _, kid := range n.Kids {

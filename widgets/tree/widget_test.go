@@ -496,10 +496,10 @@ func TestSetRowIcon(t *testing.T) {
 
 		rd.ViewScale = ctx.Scale()
 
-		SetRowIcon(tr, func(_ any, mark *RowIcon) {
+		SetRowIcon(tr, func(mark *RowIcon) {
 			rd.R = mark.Raster
 			rd.Icon(mark.Icon, mark.CX, mark.CY, nil, 1, 0)
-		}, nil)
+		})
 
 		_, err = ctx.Render(custom, 320, 160, true)
 		require.NoError(t, err)
@@ -526,9 +526,9 @@ func TestSetRowIcon(t *testing.T) {
 
 	var marks []RowIcon
 
-	SetRowIcon(tr, func(user any, m *RowIcon) {
+	SetRowIcon(tr, func(m *RowIcon) {
 		marks = append(marks, *m)
-	}, nil)
+	})
 	rasm.DrawTree(tr, rd)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
