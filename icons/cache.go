@@ -3,6 +3,7 @@
 package icons
 
 import (
+	"container/list"
 	"image"
 	"math"
 
@@ -30,11 +31,26 @@ type cacheKey struct {
 	color uint32
 }
 
-const svgCacheMax = 1024
+const (
+	svgCacheMax   = 1024
+	svgCacheBytes = 4 << 20
+)
 
-// Cache reuses rasterized artwork across renderers on one UI goroutine.
+// Cache reuses up to 1024 bitmaps and 4 MiB of pixels on one UI goroutine.
 type Cache struct {
-	entries map[cacheKey]*gpu.Pixmap
+	*bitmapCache
+}
+
+type bitmapCache struct {
+	entries map[cacheKey]cacheEntry
+	order   list.List
+	bytes   int
+}
+
+type cacheEntry struct {
+	pixmap *gpu.Pixmap
+	recent *list.Element
+	bytes  int
 }
 
 func rasterizeSVG(icon artwork, size int) *image.RGBA {
@@ -82,9 +98,11 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 
 	key := cacheKey{icon.name, size, rgb | uint32(border)<<24}
 
-	if cache != nil {
-		if p := cache.entries[key]; p != nil {
-			return p
+	if cache != nil && cache.bitmapCache != nil {
+		if entry, ok := cache.entries[key]; ok {
+			cache.order.MoveToFront(entry.recent)
+
+			return entry.pixmap
 		}
 	}
 
@@ -127,11 +145,28 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 }
 
 func (cache *Cache) put(key cacheKey, p *gpu.Pixmap) {
-	if cache.entries == nil || len(cache.entries) >= svgCacheMax*3/4 {
-		cache.entries = make(map[cacheKey]*gpu.Pixmap)
+	if len(p.PX) > svgCacheBytes/4 {
+		return
 	}
 
-	cache.entries[key] = p
+	if cache.bitmapCache == nil {
+		cache.bitmapCache = &bitmapCache{entries: make(map[cacheKey]cacheEntry)}
+	}
+
+	bytes := len(p.PX) * 4
+	for len(cache.entries) >= svgCacheMax || cache.bytes+bytes > svgCacheBytes {
+		oldest, ok := cache.order.Remove(cache.order.Back()).(cacheKey)
+		if !ok {
+			panic("invalid icon cache key")
+		}
+
+		cache.bytes -= cache.entries[oldest].bytes
+		delete(cache.entries, oldest)
+	}
+
+	cache.entries[key] = cacheEntry{p, cache.order.PushFront(key), bytes}
+
+	cache.bytes += bytes
 }
 
 func tintCoverage(r, g, b, a uint8) uint32 {

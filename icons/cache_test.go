@@ -10,6 +10,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -51,6 +52,55 @@ func TestCache_Bitmap(t *testing.T) {
 		require.Equal(t, 16, key.size)
 		require.Equal(t, uint32(0xffffff), key.color)
 	}
+
+	t.Run("recent tint survives eviction", func(t *testing.T) {
+		var cache Cache
+
+		bitmap := func(i int) *gpu.Pixmap {
+			return cache.Bitmap(ObjectData(), 12, paletteTint(i), 0)
+		}
+		first, second := bitmap(0), bitmap(1)
+
+		for i := 2; i < svgCacheMax; i++ {
+			bitmap(i)
+		}
+
+		require.Same(t, first, bitmap(0))
+		bitmap(svgCacheMax)
+		require.Len(t, cache.entries, svgCacheMax)
+		require.Same(t, first, bitmap(0))
+		require.NotSame(t, second, bitmap(1))
+	})
+
+	t.Run("border and multicolor", func(t *testing.T) {
+		var cache Cache
+
+		plain := cache.Bitmap(ObjectData(), 12, white, 0)
+		outlined := cache.Bitmap(ObjectData(), 12, white, 128)
+		require.Equal(t, plain.W+2, outlined.W)
+		require.Equal(t, 4*(len(plain.PX)+len(outlined.PX)), cache.bytes)
+
+		color := cache.Bitmap(RecordOn(), 12, white, 0)
+		require.Same(t, color, cache.Bitmap(RecordOn(), 12, paletteTint(0), 0))
+	})
+}
+
+func TestCache_Put(t *testing.T) {
+	var cache Cache
+
+	pixels := make([]uint32, svgCacheBytes/4+1)
+	for i := range 4 {
+		cache.put(cacheKey{size: i}, &gpu.Pixmap{PX: pixels[:svgCacheBytes/16]})
+	}
+
+	require.Equal(t, svgCacheBytes, cache.bytes)
+	cache.put(cacheKey{size: 4}, &gpu.Pixmap{PX: pixels})
+	require.Len(t, cache.entries, 4)
+
+	cache.put(cacheKey{size: 5}, &gpu.Pixmap{PX: pixels[:svgCacheBytes/8]})
+	require.Equal(t, svgCacheBytes, cache.bytes)
+	require.Len(t, cache.entries, 3)
+	require.Contains(t, cache.entries, cacheKey{size: 2})
 }
 
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {
