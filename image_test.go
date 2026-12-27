@@ -62,12 +62,12 @@ func TestNewImageCache(t *testing.T) {
 	info, ok := animated.Info(path)
 	require.True(t, ok)
 	require.Greater(t, info.Frames, 1)
-	require.NotNil(t, animated.animFrame(path, nil))
+	require.NotNil(t, animated.animFrame(nil, path, nil))
 
 	info, ok = still.Info(path)
 	require.True(t, ok)
 	require.Equal(t, 1, info.Frames)
-	require.Nil(t, still.animFrame(path, nil))
+	require.Nil(t, still.animFrame(nil, path, nil))
 }
 
 func TestContext_ImageCache(t *testing.T) {
@@ -156,7 +156,7 @@ func TestContext_ImageCache(t *testing.T) {
 
 			_, ok := ctx.ImageCache().Info(path)
 			require.True(t, ok)
-			require.NotNil(t, ctx.ImageCache().animFrame(path, nil))
+			require.NotNil(t, ctx.ImageCache().animFrame(ctx, path, nil))
 			imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
 			ctx.ImageCache().source(path).animDue = time.Now().Add(-time.Second)
@@ -209,7 +209,7 @@ func TestContext_SetImageCache(t *testing.T) {
 
 	_, ok := c.Info(path)
 	require.True(t, ok)
-	require.NotNil(t, c.animFrame(path, nil))
+	require.NotNil(t, c.animFrame(ctx, path, nil))
 
 	rect := Pixels(0, 0, 4, 4)
 	imageNoteWaiter(ctx, path, rect, gpu.PixmapKey{})
@@ -337,7 +337,7 @@ func TestImageCache_Clear(t *testing.T) {
 	info, ok := c.Info(path)
 	require.True(t, ok)
 	require.Equal(t, 4, info.Width)
-	require.NotNil(t, c.animFrame(path, nil))
+	require.NotNil(t, c.animFrame(ctx, path, nil))
 	imageNoteWaiter(ctx, path, Pixels(0, 0, 4, 4), gpu.PixmapKey{})
 
 	require.False(t, ctx.NeedsRender())
@@ -357,16 +357,46 @@ func TestImageCache_Clear(t *testing.T) {
 	info, ok = c.Info(path)
 	require.True(t, ok)
 	require.Equal(t, [2]int{9, 5}, [2]int{info.Width, info.Height})
-	require.Nil(t, c.animFrame(path, nil))
+	require.Nil(t, c.animFrame(ctx, path, nil))
 }
 
 func TestImagePassBegin(t *testing.T) {
+	t.Run("overlapping windows release their own playback", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		a, b := &Context{images: cache}, &Context{images: cache}
+		rect := Pixels(0, 0, 4, 4)
+		data, err := os.ReadFile(writeGIF(t))
+		require.NoError(t, err)
+
+		first := cache.animFrame(a, "first", data)
+		require.NotNil(t, first)
+		imageNoteWaiter(a, "first", rect, first.Key)
+		imageNoteWaiter(b, "first", rect, first.Key)
+
+		pass := imagePassBegin(a, rect)
+		defer pass.endPass()
+
+		imagePassBegin(a, rect).endPass()
+		imagePassBegin(b, rect).endPass()
+
+		for i := range idleSourceLimit * 2 {
+			path := strconv.Itoa(i)
+			frame := cache.animFrame(b, path, data)
+			require.NotNil(t, frame)
+			imageNoteWaiter(b, path, rect, frame.Key)
+			imagePassBegin(b, rect).endPass()
+		}
+
+		require.Equal(t, idleSourceLimit+1, cache.Stats().Sources)
+		require.Same(t, first, cache.animFrame(a, "first", data))
+	})
+
 	t.Run("playback survives source pressure between passes and windows", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		a, b := &Context{images: cache}, &Context{images: cache}
 		rect := Pixels(0, 0, 4, 4)
 		path := writeGIF(t)
-		frame := cache.animFrame(path, nil)
+		frame := cache.animFrame(a, path, nil)
 		require.NotNil(t, frame)
 
 		imageNoteWaiter(a, path, rect, frame.Key)
@@ -385,7 +415,7 @@ func TestImagePassBegin(t *testing.T) {
 			}
 
 			if ctx == b {
-				require.Same(t, frame, cache.animFrame(path, nil))
+				require.Same(t, frame, cache.animFrame(b, path, nil))
 				imageNoteWaiter(b, path, rect, frame.Key)
 			}
 
@@ -448,7 +478,7 @@ func TestImagePassBegin(t *testing.T) {
 	path := writeGIF(t)
 	_, ok := c.Info(path)
 	require.True(t, ok)
-	require.NotNil(t, c.animFrame(path, nil))
+	require.NotNil(t, c.animFrame(a, path, nil))
 
 	left, right := Pixels(0, 0, 4, 4), Pixels(8, 0, 4, 4)
 	imageNoteWaiter(a, path, left, gpu.PixmapKey{})
@@ -571,7 +601,7 @@ func TestImageData_SetImageSourceFS(t *testing.T) {
 
 		cache := ctx.ImageCache()
 		key, data := nodeImageRef(n.BaseWidget()).source.resolve(cache)
-		require.NotNil(t, cache.animFrame(key, data))
+		require.NotNil(t, cache.animFrame(ctx, key, data))
 	})
 }
 
@@ -1016,7 +1046,7 @@ func TestImageCache_Tick(t *testing.T) {
 		src := cache.source(path)
 		_, ok := cache.Info(path)
 		require.True(t, ok)
-		require.NotNil(t, cache.animFrame(path, nil))
+		require.NotNil(t, cache.animFrame(ctx, path, nil))
 
 		ctx.FullDirty = false
 
@@ -1056,7 +1086,7 @@ func TestImageCache_Source(t *testing.T) {
 	_, ok := cache.Info(path)
 	require.True(t, ok)
 
-	a := cache.animFrame(path, nil)
+	a := cache.animFrame(ctx, path, nil)
 	require.NotNil(t, a, "the GIF opens as an animation")
 	require.NotNil(t, src.animFrame)
 

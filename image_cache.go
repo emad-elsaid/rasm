@@ -25,7 +25,6 @@ type ImageCache struct {
 	sources   map[string]*imageSource
 	idle      list.List
 	active    map[*imageSource]struct{}
-	painting  int
 	timed     map[*TimedImage][]imageDamage
 	notify    func(any)
 	notifyArg any
@@ -251,8 +250,8 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 		return
 	}
 
-	if _, active := c.active[s]; c.painting > 0 && active {
-		return // A repaint replaces covered waiters before drawing their new frames.
+	if s.holds > 0 {
+		return
 	}
 
 	delete(c.active, s)
@@ -261,18 +260,6 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 	if c.idle.Len() > idleSourceLimit {
 		old, _ := c.idle.Remove(c.idle.Back()).(*imageSource)
 		delete(c.sources, old.path)
-	}
-}
-
-func (c *ImageCache) endPass() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	c.painting--
-	if c.painting == 0 {
-		for s := range c.active {
-			c.retainIdle(s)
-		}
 	}
 }
 
@@ -347,7 +334,7 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 	return imbuf.WholeFit(c.source(src).info, want)
 }
 
-func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
+func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImBuf {
 	c.mu.Lock()
 
 	s := c.source(src)
@@ -364,11 +351,12 @@ func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
 		c.mu.Lock()
 	}
 
-	if s.animChecked || c.sources[src] != s {
-		if c.painting > 0 && s.animFrame != nil && c.sources[src] == s {
-			c.pin(s)
-		}
+	if ctx != nil && ctx.imagePass.cache == c && c.sources[src] == s {
+		c.pin(s)
+		ctx.imagePass.hold(s)
+	}
 
+	if s.animChecked || c.sources[src] != s {
 		frame := s.animFrame
 		c.mu.Unlock()
 
@@ -414,8 +402,17 @@ func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
 	}
 
 	for s := range c.active {
+		before := len(s.waiters)
+
 		s.waiters = slices.DeleteFunc(s.waiters, covered)
-		if len(s.waiters) == 0 {
+
+		if before == len(s.waiters) {
+			continue
+		}
+
+		if ctx.imagePass.cache == c {
+			ctx.imagePass.hold(s)
+		} else {
 			c.retainIdle(s)
 		}
 	}

@@ -30,6 +30,7 @@ type Context struct {
 	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
+	imagePass     imagePass
 	shared        *Caches
 	local         Caches
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread

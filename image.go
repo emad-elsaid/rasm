@@ -27,9 +27,10 @@ const (
 )
 
 type imageSource struct {
-	path string
-	idle *list.Element
-	info imbuf.ImageInfo
+	path  string
+	idle  *list.Element
+	info  imbuf.ImageInfo
+	holds int
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
@@ -73,16 +74,56 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 	}
 }
 
+type imagePass struct {
+	cache *ImageCache
+	held  []*imageSource
+	outer *imagePass
+}
+
 // A redraw replaces the waiters it fully covers.
-func imagePassBegin(ctx *Context, rect image.Rectangle) *ImageCache {
+func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	c.painting++
+	p := &ctx.imagePass
+	if p.cache != nil {
+		outer := *p
+		*p = imagePass{outer: &outer}
+	}
+
+	p.cache = c
 	c.dropViews(ctx, rect, ctx.FullDirty)
 
-	return c
+	return p
+}
+
+func (p *imagePass) hold(s *imageSource) {
+	s.holds++
+
+	p.held = append(p.held, s)
+}
+
+func (p *imagePass) endPass() {
+	if len(p.held) > 0 {
+		c := p.cache
+		c.mu.Lock()
+
+		for _, s := range p.held {
+			s.holds--
+			c.retainIdle(s)
+		}
+
+		c.mu.Unlock()
+		clear(p.held)
+	}
+
+	if p.outer != nil {
+		*p = *p.outer
+	} else {
+		p.held = p.held[:0]
+		p.cache = nil
+	}
 }
 
 func imageVisibleIn(views []imageDamage, ctx *Context) bool {
@@ -300,7 +341,7 @@ func (r *imageRef) drawFrame(
 	source, data := file.resolve(c)
 
 	if r.kind == imageRefSource && animate && (ctx == nil || ctx.AnimationsEnabled()) {
-		if frame := c.animFrame(source, data); frame != nil {
+		if frame := c.animFrame(ctx, source, data); frame != nil {
 			return frame, source, false
 		}
 	}
