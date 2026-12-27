@@ -229,8 +229,9 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 		return
 	}
 
-	if t := n.name; t != nil {
-		t.SetTextValue(name)
+	changed := name != Value(n)
+	if changed && n.name != nil {
+		n.name.SetTextValue(name)
 	}
 
 	if b := n.browse; b != nil {
@@ -239,10 +240,8 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 		}
 	}
 
-	if notify {
-		if h := rasm.Callbacks(n); h.Change != nil {
-			h.Change(n)
-		}
+	if notify && changed {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }
 
@@ -258,7 +257,5 @@ func idSelectorRenamed(n *IDSelector, name string) {
 		updateIDSelection(n, name, false)
 	}
 
-	if h := rasm.Callbacks(n); h.Change != nil {
-		h.Change(n)
-	}
+	rasm.ChangeEvent{N: &n.Base}.Deliver()
 }

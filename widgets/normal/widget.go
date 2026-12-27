@@ -197,14 +197,15 @@ func (n *Normal) direction() [3]float64 {
 
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *Normal, value [3]float64) {
+	before := BallValue(n)
 	if n == nil {
 		return
 	}
 
 	n.store(value)
 
-	if h := rasm.Callbacks(n); h.Change != nil {
-		h.Change(n)
+	if before != n.direction() {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
 	}
 }
 

@@ -15,6 +15,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestSetNormalBallValue(t *testing.T) {
+	var calls []string
+
+	n := New("", [3]float64{0, 0, 1}, Opt{
+		OnChange: func([3]float64) { calls = append(calls, "change") },
+	})
+	SetNormalBallValue(n, [3]float64{0, -1, 0})
+	require.Equal(t, []string{"change"}, calls)
+
+	s := coretest.New(n, 100, 100)
+	defer s.Close()
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			calls = append(calls, "tap")
+		}
+	}
+
+	SetNormalBallValue(n, [3]float64{-1, 0, 0})
+	SetNormalBallValue(n, [3]float64{-2, 0, 0})
+	require.Equal(t, []string{"change", "tap", "change"}, calls)
+	require.False(t, s.Ctx.History.Undo())
+}
+
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
 		n := New("", [3]float64{0, 0, 1}, Opt{})
