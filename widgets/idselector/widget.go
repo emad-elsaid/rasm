@@ -230,7 +230,7 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 	}
 
 	changed := name != Value(n)
-	if changed && n.name != nil {
+	if n.name != nil {
 		n.name.SetTextValue(name)
 	}
 

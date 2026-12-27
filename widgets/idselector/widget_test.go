@@ -54,6 +54,39 @@ func TestSetIDSelectorValue(t *testing.T) {
 	require.Equal(t, "tap", calls[len(calls)-1])
 }
 
+func TestSetIDSelectorValueSilent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  func(*IDSelector, string)
+	}{
+		{"silent", SetIDSelectorValueSilent},
+		{"notifying", SetIDSelectorValue},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var changes []string
+
+			n := New([]string{"A"}, "A", Opt{
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
+			s := coretest.New(n, 320, 40)
+
+			defer s.Close()
+
+			s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+			s.Key("x", "x", 0)
+			require.Contains(t, n.name.Edit.Text, "x")
+			require.Equal(t, "A", Value(n))
+
+			tc.set(n, "A")
+			s.Key("", "Return", 0)
+			require.Equal(t, "A", Value(n))
+			require.Equal(t, []string{"A"}, Items(n))
+			require.Empty(t, changes)
+			require.False(t, s.Ctx.History.Undo())
+		})
+	}
+}
+
 func TestIdSelectorRenamed(t *testing.T) {
 	var changes []string
 
