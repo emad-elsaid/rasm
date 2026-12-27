@@ -47,36 +47,42 @@ type label struct {
 
 // Motion controls playback of a tween or timeline.
 type Motion struct {
-	player                                 *Player
-	timeline, call, paused, reversed, yoyo bool
-	rendered, started, killed              bool
-	olinked, open, rendering, dirty        bool
-	suspended, replay, sampling, fromEnd   bool
-	refs                                   int
-	stamp                                  uint32
-	edits                                  uint32
-	seeks                                  uint32
-	run                                    int
-	repeat, events                         int
-	iteration                              int64
-	anchorParent, anchorLocal              time.Duration
-	lastTick                               time.Duration
-	ts                                     float64
-	dur, rdelay                            time.Duration
-	t, itTime                              time.Duration
-	parent                                 *Motion
-	obj                                    any
-	key                                    any
-	track                                  sampler
-	ph                                     *physics
-	essential, snapped                     bool
-	on                                     MotionFn
+	player      *Player
+	refs        int
+	cleanup     func()
+	killed      bool
+	replay      bool // Finished motions reclaim their keys on the next render.
+	ownerLinked bool
 
-	oprev, onext *Motion
+	paused, suspended, reversed  bool
+	rendered, started, rendering bool
+	yoyo, fromEnd                bool
+	essential, snapped, sampling bool
+	timeline, open, dirty, call  bool
 
-	prev, next *Motion
-	cleanup    func()
+	stamp uint32 // Last traversal pass that visited this child.
+	edits uint32 // Child list changes restart traversal.
+	seeks uint32 // Reentrant seeks invalidate the outer render.
 
+	repeat                    int
+	iteration                 int64
+	anchorParent, anchorLocal time.Duration
+	lastTick                  time.Duration
+	timeScale                 float64
+	dur, rdelay               time.Duration
+	totalTime, cycleTime      time.Duration
+
+	events int
+	on     MotionFn
+
+	obj, key             any
+	ownerPrev, ownerNext *Motion
+
+	track   sampler
+	physics *physics
+
+	rootIndex           int
+	parent, prev, next  *Motion
 	first, last, recent *Motion
 	labels              []label
 	fn                  MotionFn
@@ -110,37 +116,37 @@ func dropDriver(m *Motion) {
 func objLink(m *Motion) {
 	head := m.player.objs[m.obj]
 
-	m.oprev = nil
-	m.onext = head
+	m.ownerPrev = nil
+	m.ownerNext = head
 
 	if head != nil {
-		head.oprev = m
+		head.ownerPrev = m
 	}
 
 	m.player.objs[m.obj] = m
-	m.olinked = true
+	m.ownerLinked = true
 }
 
 func objUnlink(m *Motion) {
-	if !m.olinked {
+	if !m.ownerLinked {
 		return
 	}
 
 	switch {
-	case m.oprev != nil:
-		m.oprev.onext = m.onext
-	case m.onext == nil:
+	case m.ownerPrev != nil:
+		m.ownerPrev.ownerNext = m.ownerNext
+	case m.ownerNext == nil:
 		delete(m.player.objs, m.obj)
 	default:
-		m.player.objs[m.obj] = m.onext
+		m.player.objs[m.obj] = m.ownerNext
 	}
 
-	if m.onext != nil {
-		m.onext.oprev = m.oprev
+	if m.ownerNext != nil {
+		m.ownerNext.ownerPrev = m.ownerPrev
 	}
 
-	m.oprev, m.onext = nil, nil
-	m.olinked = false
+	m.ownerPrev, m.ownerNext = nil, nil
+	m.ownerLinked = false
 }
 
 func scaleTime(d time.Duration, scale float64) time.Duration {
@@ -280,7 +286,7 @@ func startInParent(m *Motion) time.Duration {
 		offset = m.playbackSpan() - offset
 	}
 
-	return addTime(m.anchorParent, scaleTime(offset, -1/m.ts))
+	return addTime(m.anchorParent, scaleTime(offset, -1/m.timeScale))
 }
 
 func parentTime(m *Motion) time.Duration {
@@ -301,7 +307,7 @@ func localAt(m *Motion, pt time.Duration) time.Duration {
 	}
 
 	delta := addTime(pt, -max(m.anchorParent, -never))
-	if m.ts == 1 && !m.reversed {
+	if m.timeScale == 1 && !m.reversed {
 		return addTime(m.anchorLocal, delta)
 	}
 
@@ -310,8 +316,8 @@ func localAt(m *Motion, pt time.Duration) time.Duration {
 		dir = -1.0
 	}
 
-	local := addTime(m.anchorLocal, scaleTime(delta, dir*m.ts))
-	if local == 0 && float64(delta)*dir*m.ts < -float64(m.anchorLocal) {
+	local := addTime(m.anchorLocal, scaleTime(delta, dir*m.timeScale))
+	if local == 0 && float64(delta)*dir*m.timeScale < -float64(m.anchorLocal) {
 		return -1
 	}
 
@@ -322,7 +328,7 @@ func reanchor(m *Motion) {
 	pt := parentTime(m)
 
 	if m.rendering {
-		m.anchorLocal = m.t
+		m.anchorLocal = m.totalTime
 	} else {
 		m.anchorLocal = scalar.Clamp(localAt(m, pt), 0, m.TotalDuration())
 	}
@@ -368,7 +374,7 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 		return
 	}
 
-	if !force && (c.paused || !c.visible(nil) && !tl.atEnd(tl.t)) {
+	if !force && (c.paused || !c.visible(nil) && !tl.atEnd(tl.totalTime)) {
 		return
 	}
 
@@ -429,14 +435,14 @@ func renderPlaced(c *Motion, it, prevIt time.Duration, force bool) {
 
 // Rewind displayed children while keeping the playhead before the zero-time boundary.
 func rewind(m *Motion, force bool) bool {
-	prev, prevIt := m.t, m.itTime
+	prev, prevIt := m.totalTime, m.cycleTime
 	m.seeks++
 
 	parent, seeks := m.parent, m.seeks
 	rendering, paused, reversed := m.rendering, m.paused, m.reversed
 
 	m.rendering = true
-	m.t, m.itTime, m.iteration = 0, 0, 0
+	m.totalTime, m.cycleTime, m.iteration = 0, 0, 0
 	m.rendered = false
 
 	if m.timeline && prev == 0 {
@@ -575,8 +581,8 @@ func resetCalls(tl *Motion, pos time.Duration) {
 
 		local := localAt(c, scalar.Clamp(pos, 0, tl.dur))
 
-		c.t = scalar.Clamp(local, 0, c.TotalDuration())
-		c.itTime, c.iteration = c.iterationTime(c.t)
+		c.totalTime = scalar.Clamp(local, 0, c.TotalDuration())
+		c.cycleTime, c.iteration = c.iterationTime(c.totalTime)
 
 		if pos < 0 && c.reversed && startInParent(c) > 0 {
 			c.started = false
@@ -584,7 +590,7 @@ func resetCalls(tl *Motion, pos time.Duration) {
 			c.rendered = false
 		}
 
-		cursor := c.itTime
+		cursor := c.cycleTime
 		if pos < 0 || pos > tl.dur || local < 0 {
 			backward := (pos > tl.dur) != c.reversed
 
@@ -599,7 +605,7 @@ func resetCalls(tl *Motion, pos time.Duration) {
 }
 
 func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Duration) (time.Duration, bool) {
-	elapsed, it, iter := tl.t, tl.itTime, tl.iteration
+	elapsed, it, iter := tl.totalTime, tl.cycleTime, tl.iteration
 	step, edge := int64(1), tl.dur
 
 	if iter < prevIter {
@@ -626,7 +632,7 @@ func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Durati
 
 		dur := tl.dur
 
-		tl.t, tl.itTime, tl.iteration = tl.iterationPosition(i, edge), end, i
+		tl.totalTime, tl.cycleTime, tl.iteration = tl.iterationPosition(i, edge), end, i
 		renderTimeline(tl, end, prevIt, false)
 
 		if tl.seeks != seeks || tl.killed {
@@ -651,7 +657,7 @@ func renderRepeatCalls(tl *Motion, prevIter int64, prevIt, requested time.Durati
 		}
 	}
 
-	tl.t, tl.itTime, tl.iteration = elapsed, it, iter
+	tl.totalTime, tl.cycleTime, tl.iteration = elapsed, it, iter
 
 	return prevIt, true
 }
@@ -686,14 +692,14 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	elapsed = scalar.Clamp(elapsed, 0, total)
 
 	if force {
-		if m.rendering && elapsed == m.t {
+		if m.rendering && elapsed == m.totalTime {
 			return
 		}
 
 		m.seeks++
 	}
 
-	unchanged := m.rendered && elapsed == m.t && (m.started || m.t == 0)
+	unchanged := m.rendered && elapsed == m.totalTime && (m.started || m.totalTime == 0)
 	if !force && (unchanged || m.renderUnobserved(elapsed)) {
 		return
 	}
@@ -708,7 +714,8 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	// A crossed callback can extend a nested timeline within the same tick.
 	for m.timeline && requested > total && !m.killed && m.seeks == seeks {
 		extended := m.TotalDuration()
-		if extended <= total || m.t >= min(requested, extended) || m.paused || localAt(m, parentTime(m)) != requested {
+		if extended <= total || m.totalTime >= min(requested, extended) || m.paused ||
+			localAt(m, parentTime(m)) != requested {
 			break
 		}
 
@@ -720,15 +727,15 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 }
 
 func previousIteration(m *Motion) (time.Duration, int64) {
-	if !m.rendered && (m.itTime > 0 || m.iteration != 0) {
-		return m.itTime, m.iteration
+	if !m.rendered && (m.cycleTime > 0 || m.iteration != 0) {
+		return m.cycleTime, m.iteration
 	}
 
 	if !m.rendered || !m.started {
 		return -1, 0
 	}
 
-	return m.itTime, m.iteration
+	return m.cycleTime, m.iteration
 }
 
 func reverseEntry(m *Motion) (time.Duration, int64) {
@@ -746,13 +753,13 @@ func reverseEntry(m *Motion) (time.Duration, int64) {
 
 func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 	elapsed := scalar.Clamp(requested, 0, total)
-	seeks, prev := m.seeks, m.t
+	seeks, prev := m.seeks, m.totalTime
 	it, iter := m.iterationTime(elapsed)
 	prevIt, prevIter := previousIteration(m)
 	first := prevIt < 0
 	wasRunning := prev < total || first || !m.rendered && !m.started
 
-	m.t, m.itTime, m.iteration = elapsed, it, iter
+	m.totalTime, m.cycleTime, m.iteration = elapsed, it, iter
 
 	if !m.started && (elapsed > 0 || elapsed >= total) {
 		m.started = true
@@ -812,7 +819,7 @@ func renderObserved(m *Motion, requested, total time.Duration, force bool) {
 func linkChild(tl, c *Motion) {
 	if tl == tl.player.root {
 		c.parent = tl
-		c.run = len(tl.player.run)
+		c.rootIndex = len(tl.player.run)
 		tl.player.run = append(tl.player.run, c)
 
 		return
@@ -857,7 +864,7 @@ func detach(m *Motion) {
 	}
 
 	if p == m.player.root {
-		m.player.removeRoot(m.run)
+		m.player.removeRoot(m.rootIndex)
 
 		m.parent = nil
 		m.Release() // the root timeline's hold
@@ -1170,9 +1177,9 @@ func ensurePlaced(m *Motion) {
 		dir = -1.0
 	}
 
-	place(m.player.animRoot(), m, addTime(m.player.rootTime, scaleTime(m.t, -dir/m.ts)))
+	place(m.player.animRoot(), m, addTime(m.player.rootTime, scaleTime(m.totalTime, -dir/m.timeScale)))
 
-	m.anchorLocal = m.t
+	m.anchorLocal = m.totalTime
 	m.anchorParent = m.player.rootTime
 }
 
@@ -1255,7 +1262,7 @@ func (m *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
 	c.lastTick = -1
 
 	if m.rendered {
-		c.lastTick = m.itTime
+		c.lastTick = m.cycleTime
 	}
 
 	c.Release() // the timeline holds it
@@ -1326,7 +1333,7 @@ func (m *Motion) Restart() {
 		return
 	}
 
-	if !m.rendering || m.t != 0 {
+	if !m.rendering || m.totalTime != 0 {
 		resetPlayback(m, false)
 	} else {
 		m.started = false
@@ -1394,7 +1401,7 @@ func (m *Motion) SetTimeScale(scale float64) bool {
 	if m != nil && scale > 0.0 {
 		reanchor(m)
 
-		m.ts = scale
+		m.timeScale = scale
 		m.parent.invalidateSpan()
 	}
 
@@ -1461,7 +1468,7 @@ func (m *Motion) TotalTime() time.Duration {
 		return 0
 	}
 
-	return m.t
+	return m.totalTime
 }
 
 // Time returns the playhead position within the current iteration.
@@ -1474,7 +1481,7 @@ func (m *Motion) Time() time.Duration {
 		m.Duration()
 	}
 
-	return m.itTime
+	return m.cycleTime
 }
 
 // Progress returns the fraction of the current iteration, or one for zero duration.
@@ -1492,7 +1499,7 @@ func (m *Motion) TimeScale() float64 {
 		return 1.0
 	}
 
-	return m.ts
+	return m.timeScale
 }
 
 // Velocity returns units per second, limited to the float32 range.
@@ -1515,7 +1522,7 @@ func (m *Motion) activeAt(t time.Duration) bool {
 
 func (m *Motion) reentering() bool {
 	for c := m; c.parent != nil; c = c.parent {
-		if c.parent.itTime < startInParent(c) {
+		if c.parent.cycleTime < startInParent(c) {
 			return false
 		}
 
@@ -1539,12 +1546,12 @@ func (m *Motion) resetReverseEntry(prevIt time.Duration) bool {
 
 // Restore displayed values during a repeat delay without crossing event boundaries.
 func (m *Motion) restorePosition(at time.Duration) {
-	m.t = scalar.Clamp(at, 0, m.TotalDuration())
-	m.itTime, m.iteration = m.iterationTime(m.t)
+	m.totalTime = scalar.Clamp(at, 0, m.TotalDuration())
+	m.cycleTime, m.iteration = m.iterationTime(m.totalTime)
 	m.rendered, m.started = false, false
 
 	if m.track != nil {
-		renderTween(m, m.itTime, true, true)
+		renderTween(m, m.cycleTime, true, true)
 	}
 
 	edits, seeks := m.edits, m.seeks
@@ -1554,7 +1561,7 @@ func (m *Motion) restorePosition(at time.Duration) {
 		}
 
 		c.Retain()
-		c.restorePosition(localAt(c, m.itTime))
+		c.restorePosition(localAt(c, m.cycleTime))
 		c.Release()
 
 		if m.edits != edits || m.seeks != seeks || m.killed {
@@ -1568,7 +1575,7 @@ func (m *Motion) needsRewind(prevIt, local time.Duration) bool {
 		return false
 	}
 
-	if m.t != 0 || local < 0 {
+	if m.totalTime != 0 || local < 0 {
 		return false
 	}
 
@@ -1608,8 +1615,8 @@ func (m *Motion) playbackVelocity(timeScale float64) float64 {
 		speed /= timeScale
 	}
 
-	if m.ph != nil {
-		return m.ph.rate(it, speed)
+	if m.physics != nil {
+		return m.physics.rate(it, speed)
 	}
 
 	h := time.Second / 240
@@ -1642,7 +1649,7 @@ func (m *Motion) sampleTime(child *Motion) (time.Duration, float64) {
 	it, iter := t, int64(0)
 
 	if m.rendering {
-		t, it, iter = m.t, m.itTime, m.iteration
+		t, it, iter = m.totalTime, m.cycleTime, m.iteration
 	}
 
 	if t < 0 || t == 0 && (m.reversed != (speed < 0)) {
@@ -1667,7 +1674,7 @@ func (m *Motion) sampleTime(child *Motion) (time.Duration, float64) {
 		speed = -speed
 	}
 
-	return it, speed * m.ts
+	return it, speed * m.timeScale
 }
 
 func (m *Motion) inRepeatDelay(t time.Duration, iter int64) bool {
@@ -1814,8 +1821,8 @@ func (m *Motion) renderUnobserved(elapsed time.Duration) bool {
 
 	it, iter := m.iterationTime(elapsed)
 
-	m.t = elapsed
-	m.itTime = it
+	m.totalTime = elapsed
+	m.cycleTime = it
 	m.iteration = iter
 	renderTween(m, it, false, false)
 
@@ -1868,14 +1875,14 @@ func (m *Motion) playbackSpan() time.Duration {
 
 func (m *Motion) parentSpan() time.Duration {
 	span := m.playbackSpan()
-	if m.ts == 1 {
+	if m.timeScale == 1 {
 		return span
 	}
 
-	ns := math.Ceil(float64(span) / m.ts)
+	ns := math.Ceil(float64(span) / m.timeScale)
 	for ns < float64(never) {
 		d := time.Duration(ns)
-		if scaleTime(d, m.ts) >= span {
+		if scaleTime(d, m.timeScale) >= span {
 			return d
 		}
 
@@ -1900,20 +1907,20 @@ func (m *Motion) rebaseTimeline(old time.Duration) {
 		origin := reverseOrigin(old)
 
 		m.anchorLocal = min(m.dur, max(0, m.anchorLocal-origin))
-		m.t = min(m.dur, max(0, m.t-origin))
+		m.totalTime = min(m.dur, max(0, m.totalTime-origin))
 		m.fromEnd = false
 	} else if old == m.dur || !m.rendered || m.rendering {
 		return
 	}
 
-	prev := m.itTime
+	prev := m.cycleTime
 
-	m.itTime, m.iteration = m.iterationTime(m.t)
-	if m.itTime == prev {
+	m.cycleTime, m.iteration = m.iterationTime(m.totalTime)
+	if m.cycleTime == prev {
 		return
 	}
 
-	resetCalls(m, m.itTime)
+	resetCalls(m, m.cycleTime)
 }
 
 // Defer rescanning siblings until a timeline's duration is needed.

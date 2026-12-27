@@ -19,6 +19,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/parity"
 )
 
 const modLinear = 0
@@ -44,10 +45,10 @@ func hasMod(f gpu.DmabufFormat, m uint64) bool {
 	return slices.Contains(f.Modifiers, m)
 }
 
-func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
+func readbackScene(t *testing.T, b *Backend) []uint32 {
 	t.Helper()
 	require.NoError(t, b.UseDmabufImage(-1))
-	scene(b.Sink())
+	require.NoError(t, parity.Scene(b.Sink()))
 
 	w, h := b.FrameSize()
 	px := make([]uint32, w*h)
@@ -167,24 +168,24 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 
 	for name, mods := range lists {
 		t.Run(name, func(t *testing.T) {
-			imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, mods)
+			imgs, err := b.NewDmabufImages(parity.Width, parity.Height, 2, DRMFormatARGB8888, mods)
 			require.NoError(t, err)
 
 			defer freePlanes(imgs)
 			defer b.FreeDmabufImages()
 
-			want := readbackScene(t, b, parityScene)
+			want := readbackScene(t, b)
 
 			for round := range 4 {
 				i := round % 2
 				require.NoError(t, b.UseDmabufImage(i))
-				parityScene(b.Sink())
+				require.NoError(t, parity.Scene(b.Sink()))
 				require.ErrorIs(t, b.ReadFrame(want), ErrDmabufFrame)
 				require.NoError(t, b.UseDmabufImage(-1))
 
 				px, ok := b.sample(12, 10)
 				require.True(t, ok)
-				require.Equal(t, want[10*parityW+12], px)
+				require.Equal(t, want[10*parity.Width+12], px)
 
 				img := imgs[i]
 				t.Logf(
@@ -208,7 +209,7 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 				}
 
 				// a following readback frame still works
-				require.Equal(t, want, readbackScene(t, b, parityScene))
+				require.Equal(t, want, readbackScene(t, b))
 			}
 		})
 	}
@@ -217,27 +218,27 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 func TestBackend_NewDmabufImages(t *testing.T) {
 	b := dmabufBackend(t)
 	f := b.DmabufFormats()[0]
-	imgs, err := b.NewDmabufImages(parityW, parityH, 1, DRMFormatXRGB8888, f.Modifiers)
+	imgs, err := b.NewDmabufImages(parity.Width, parity.Height, 1, DRMFormatXRGB8888, f.Modifiers)
 	require.NoError(t, err)
 	require.Equal(t, uint32(DRMFormatXRGB8888), imgs[0].Fourcc)
 
-	want := readbackScene(t, b, parityScene)
+	want := readbackScene(t, b)
 
 	freePlanes(imgs)
 	require.NoError(t, b.UseDmabufImage(0))
-	parityScene(b.Sink())
+	require.NoError(t, parity.Scene(b.Sink()))
 
 	b.FreeDmabufImages()
 	b.FreeDmabufImages()
 	require.Error(t, b.UseDmabufImage(0))
-	require.Equal(t, want, readbackScene(t, b, parityScene))
+	require.Equal(t, want, readbackScene(t, b))
 
-	_, err = b.NewDmabufImages(parityW, parityH, 1, 0x1234, f.Modifiers)
+	_, err = b.NewDmabufImages(parity.Width, parity.Height, 1, 0x1234, f.Modifiers)
 	require.Error(t, err)
 
-	_, err = b.NewDmabufImages(parityW, parityH, 1, DRMFormatARGB8888, []uint64{0xdeadbeef})
+	_, err = b.NewDmabufImages(parity.Width, parity.Height, 1, DRMFormatARGB8888, []uint64{0xdeadbeef})
 	require.Error(t, err)
-	require.Equal(t, want, readbackScene(t, b, parityScene))
+	require.Equal(t, want, readbackScene(t, b))
 
 	imgs, err = b.NewDmabufImages(32, 32, 1, DRMFormatARGB8888, f.Modifiers)
 	require.NoError(t, err)
@@ -245,34 +246,34 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 	defer freePlanes(imgs)
 
 	require.NoError(t, b.UseDmabufImage(0))
-	parityScene(b.Sink())
+	require.ErrorIs(t, parity.Scene(b.Sink()), gpu.ErrDmabufSize)
 	require.ErrorIs(t, b.ReadFrame(want), gpu.ErrDmabufSize, "size mismatch surfaces as a frame error")
-	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on returning to readback")
+	require.Equal(t, want, readbackScene(t, b), "size error clears on returning to readback")
 	require.NoError(t, b.UseDmabufImage(0))
-	parityScene(b.Sink())
+	require.ErrorIs(t, parity.Scene(b.Sink()), gpu.ErrDmabufSize)
 	require.ErrorIs(t, b.ReadFrame(want), gpu.ErrDmabufSize)
 	b.FreeDmabufImages()
-	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on free")
+	require.Equal(t, want, readbackScene(t, b), "size error clears on free")
 }
 
 func TestBackend_UseDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
-	imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
+	imgs, err := b.NewDmabufImages(parity.Width, parity.Height, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
 	require.NoError(t, err)
 
 	defer freePlanes(imgs)
 
-	want := readbackScene(t, b, parityScene)
+	want := readbackScene(t, b)
 	require.Error(t, b.UseDmabufImage(-2))
 	require.Error(t, b.UseDmabufImage(len(imgs)))
 
 	for i := range imgs {
 		require.NoError(t, b.UseDmabufImage(i))
-		parityScene(b.Sink())
+		require.NoError(t, parity.Scene(b.Sink()))
 		require.ErrorIs(t, b.ReadFrame(want), ErrDmabufFrame)
 	}
 
-	require.Equal(t, want, readbackScene(t, b, parityScene))
+	require.Equal(t, want, readbackScene(t, b))
 }
 
 func TestBackend_DrmDevices(t *testing.T) {

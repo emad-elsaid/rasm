@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
@@ -47,6 +48,19 @@ func sideGap(n *Sidetabs) int {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("GroupedPages", func(t *testing.T) {
+		st := New([]SideTab{
+			{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
+			{Icon: icons.Modifier(), Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
+		}, Opt{})
+		require.Equal(t, []icons.Icon{icons.ObjectData(), icons.Modifier()}, st.ItemIcons)
+		require.Equal(t, []string{"Object", "Modifiers"}, st.Titles())
+		require.Equal(t, []string{"0", "1"}, st.Groups)
+		require.Equal(t, 0, st.Current)
+		st.SetCurrent(1)
+		require.Equal(t, 1, st.Current)
+	})
+
 	t.Run("TabPageIdentity", func(t *testing.T) {
 		var missing *text.Text
 

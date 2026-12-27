@@ -3,6 +3,7 @@
 package text
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -57,6 +58,42 @@ func TestHistory_Undo(t *testing.T) {
 }
 
 func TestHistory_Push(t *testing.T) {
+	t.Run("LargeSnapshots", func(t *testing.T) {
+		h := NewHistory()
+		value := strings.Repeat("a", 4<<20)
+
+		for i := range 5 {
+			h.Push(value, i)
+		}
+
+		undo, redo := h.Depth()
+		require.Equal(t, 3, undo)
+		require.Zero(t, redo)
+
+		_, cursor, ok := h.Undo(-1)
+		require.True(t, ok)
+		require.Equal(t, 3, cursor)
+		h.Push("b", 1)
+
+		undo, redo = h.Depth()
+		require.Equal(t, 3, undo)
+		require.Zero(t, redo)
+
+		h.Push(strings.Repeat("x", 16<<20), 8)
+
+		text, cursor, ok := h.Undo(-1)
+		require.True(t, ok)
+		require.Equal(t, "b", text)
+		require.Equal(t, 1, cursor)
+
+		_, _, ok = h.Undo(-1)
+		require.False(t, ok)
+
+		_, cursor, ok = h.Undo(1)
+		require.True(t, ok)
+		require.Equal(t, 8, cursor)
+	})
+
 	u := NewHistory()
 	u.Push("a", 0)
 	u.Push("ab", 0)

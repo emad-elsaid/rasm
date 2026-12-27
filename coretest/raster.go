@@ -31,10 +31,8 @@ func LayoutField[W rasm.Widget](t *testing.T, parent rasm.Widget, n W) (*rasm.Co
 	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
-	ctx.WinW, ctx.WinH = 240, 120
-
 	root.Add(n)
-	ctx.Layout()
+	ctx.Configure(240, 120)
 
 	return ctx, root, n
 }
@@ -71,8 +69,7 @@ func MenuRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
 	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
+	ctx.Configure(400, 300)
 
 	return ctx, root
 }
@@ -84,8 +81,7 @@ func PickerRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
 	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
-	ctx.WinW, ctx.WinH = 320, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
+	ctx.Configure(320, 200)
 
 	return ctx, root
 }

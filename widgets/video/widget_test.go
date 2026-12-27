@@ -333,22 +333,19 @@ func TestOpen(t *testing.T) {
 		_, _, ok := v.Size()
 		require.False(t, ok)
 
-		var (
-			states  []int
-			gotData any
-		)
+		var states []int
 
-		v.SetListener(func(_ *Player, state int, data any) {
+		v.SetListener(func(player *Player, state int) {
+			require.Same(t, v, player)
+
 			states = append(states, state)
-			gotData = data
-		}, "tag")
+		})
 
 		prev := gpu.NewTexture(1, 1, nil, 0)
 		require.Same(t, prev, v.Texture(prev, 100, 100))
 		require.Equal(t, Error, v.State())
 		require.ErrorIs(t, v.Err(), os.ErrNotExist)
 		require.Equal(t, []int{Error}, states)
-		require.Equal(t, "tag", gotData)
 
 		// The texture passed in comes back unchanged; no first frame is invented.
 		require.Same(t, prev, v.Texture(prev, 100, 100))
@@ -362,9 +359,9 @@ func TestOpen(t *testing.T) {
 
 		var states []int
 
-		v.SetListener(func(_ *Player, state int, _ any) {
+		v.SetListener(func(_ *Player, state int) {
 			states = append(states, state)
-		}, nil)
+		})
 
 		v.Pause()
 		require.NoError(t, v.Err())

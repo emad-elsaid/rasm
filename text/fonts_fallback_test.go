@@ -157,7 +157,7 @@ func TestResources_GroupFind(t *testing.T) {
 		// a fallback face's bold comes from its OS/2 weight, never its name
 		f := tr.groupFind(fallbackSymbols, FontBold, 0x2013, 16, nil)
 		require.NotNil(t, f)
-		require.Zero(t, f.have&FontBold)
+		require.Zero(t, fontDataOS2Style(f.data, f.index)&FontBold)
 		require.NotZero(t, f.synth&FontBold, "a regular fallback is smeared bold")
 		require.Greater(t, f.embolden, float32(0))
 
@@ -172,7 +172,7 @@ func TestResources_GroupFind(t *testing.T) {
 
 		f = tr.groupFind(fallbackSymbols, FontBold, 0x2013, 16, nil)
 		require.NotNil(t, f)
-		require.NotZero(t, f.have&FontBold)
+		require.NotZero(t, fontDataOS2Style(f.data, f.index)&FontBold)
 		require.Zero(t, f.synth&FontBold)
 		require.Zero(t, f.embolden)
 
