@@ -91,7 +91,7 @@ func (n *Base) EventsEnabled() bool {
 
 // ViewEventsEnabled reports whether this widget watches its visible range.
 func (n *Base) ViewEventsEnabled() bool {
-	return n.viewSeen != nil
+	return n.ViewEvents
 }
 
 // SetLayoutHidden lets a container suppress a child without changing its visibility setting.
@@ -244,10 +244,6 @@ func InitBase(w Widget, parts ...Component) *Base {
 	}
 
 	n.arrange = true
-	if n.ViewEvents {
-		n.viewSeen = new([4]float32)
-	}
-
 	n.Corners = cmp.Or(n.Corners, CnrAll)
 
 	for _, part := range parts {
@@ -686,25 +682,23 @@ func (n *Base) SetEvents(on bool) {
 
 // SetViewEvents requests notifications when the visible range changes.
 func (n *Base) SetViewEvents(on bool) {
-	n.Stale()
-
 	n.ViewEvents = on
+	n.watchView()
+	n.Invalidate()
+}
 
-	if on == n.ViewEventsEnabled() {
+func (n *Base) watchView() {
+	if !n.ViewEvents {
+		n.viewSeen = nil
+
 		return
 	}
 
-	if on {
+	if n.viewSeen == nil {
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.hasViewListeners = true
 		}
-
-		n.viewSeen = new([4]float32)
-	} else {
-		n.viewSeen = nil
 	}
-
-	n.Invalidate()
 }
 
 // ForgetTween releases a removed part's paint tracks even if the widget is clipped.
@@ -837,6 +831,7 @@ func (n *Base) redrawTree() {
 
 	n.natGen = nil
 	n.arrange = true
+	n.watchView()
 
 	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
 		cache.InvalidateContent()

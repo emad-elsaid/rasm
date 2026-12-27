@@ -511,12 +511,9 @@ func TestContext_Wheel(t *testing.T) {
 		}
 
 		viewer.SetViewEvents(true)
+		ctx.viewsCheck()
 
-		f0, l0 := ViewFractions(viewer, 0)
-
-		f1, l1 := ViewFractions(viewer, 1)
-
-		*viewer.viewSeen = [4]float32{f0, l0, f1, l1}
+		views = 0
 
 		require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
 		require.Positive(t, views, "a view change inside the handler reaches the host")
