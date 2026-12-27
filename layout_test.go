@@ -17,7 +17,7 @@ func TestContext_DamageMoved(t *testing.T) {
 
 	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
 
-	reach := ctx.damageMoved(&root.Base, true, false)
+	reach := ctx.damageMoved(&root.Base, true, false, NodeRect(root))
 	require.GreaterOrEqual(t, reach, 0)
 	require.Equal(t, Pixels(0, 0, 400, 300), root.shown)
 

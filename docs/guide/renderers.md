@@ -74,7 +74,8 @@ view := viewport.New(viewport.Opt{
 })
 ```
 
-On a camera or scene change, call `view.Redraw()`. For custom composition,
+When only the camera or scene changes, call `view.InvalidateContent()` and
+then `view.Invalidate()` to refresh the texture without layout. For custom composition,
 manage the target directly with `Device.NewTarget` and `rd.DrawTarget`.
 `DrawTargetAlpha(rect, target, opacity)` applies opacity without modifying the
 target. Both draw methods scale the entire image to the rectangle and respect
