@@ -485,11 +485,16 @@ func TestContainer_Add(t *testing.T) {
 		}
 	})
 
-	t.Run("side tab controls stay with their pages", func(t *testing.T) {
+	t.Run("a transferred side tab selector gets a replacement", func(t *testing.T) {
 		strip := rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Page"}}})
 		other := rasm.Init(&column.Column{})
-		require.False(t, other.Add(strip.Child(1)))
+		selector := strip.Child(1)
+		require.True(t, other.Add(selector))
+		rasm.Arrange(strip, 0, 0, 200, 80, rasm.NewRenderer())
 		require.Equal(t, 1, strip.PageCount())
+		require.NotNil(t, strip.Child(1))
+		require.NotSame(t, selector, strip.Child(1))
+		require.Same(t, other, selector.BaseWidget().ParentWidget())
 	})
 
 	t.Run("unavailable pages keep later tabs aligned", func(t *testing.T) {
@@ -498,19 +503,23 @@ func TestContainer_Add(t *testing.T) {
 		for _, side := range []bool{false, true} {
 			page := &column.Column{}
 
-			var strip rasm.Widget
+			var strip interface {
+				rasm.Widget
+				Titles() []string
+			}
 
 			if side {
-				strip = &sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Page: &fixed.title}, {Page: page}, {Page: page}}}
+				strip = &sidetabs.Sidetabs{
+					Tabs: []sidetabs.SideTab{{Page: &fixed.title}, {Page: page, Title: "Valid"}, {Page: page}},
+				}
 			} else {
-				strip = &tabs.Tabs{Tabs: []tabs.Tab{{Page: &fixed.title}, {Page: page}, {Page: page}}}
+				strip = &tabs.Tabs{Tabs: []tabs.Tab{{Page: &fixed.title}, {Page: page, Title: "Valid"}, {Page: page}}}
 			}
 
 			rasm.InitWidget(strip)
 			require.Same(t, fixed, fixed.title.ParentWidget())
-			require.Same(t, page, strip.Child(1))
-			require.NotSame(t, page, strip.Child(2))
-			require.IsType(t, &column.Column{}, strip.Child(2))
+			require.Same(t, page, strip.Child(0))
+			require.Equal(t, []string{"Valid"}, strip.Titles())
 		}
 	})
 

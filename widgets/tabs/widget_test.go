@@ -253,7 +253,7 @@ func TestTabs_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	tabs := rasm.Init(&Tabs{})
 
-	tabs.Items = []string{"A", "BB"}
+	tabs.SetItems([]string{"A", "BB"})
 
 	page := labelNode("wide page")
 	tabs.Add(page)
@@ -265,19 +265,21 @@ func TestTabs_Measure(t *testing.T) {
 
 	var tabsW float32
 
-	for _, s := range tabs.Items {
+	for _, s := range tabs.Titles() {
 		tabsW += rd.TextWidth(s, false) + 2*rd.LayoutUnit() + 2
 	}
 
-	require.GreaterOrEqual(t, w, tabsW)
+	require.InDelta(t, max(pw, tabsW), w, 0)
 }
 
 func TestTabH(t *testing.T) {
-	tabs := &Tabs{Tabs: []Tab{
-		{Title: "One", Page: labelNode("Page1")},
-		{Title: "Two", Page: labelNode("Page2")},
-	}}
-	s := coretest.New(&column.Column{Padding: 10, Content: []rasm.Widget{tabs}}, 320, 120)
+	tabs := rasm.Init(&Tabs{
+		Tabs: []Tab{
+			{Title: "One", Page: labelNode("Page1")},
+			{Title: "Two", Page: labelNode("Page2")},
+		},
+	})
+	s := coretest.New(rasm.Init(&column.Column{Padding: 10, Content: []rasm.Widget{tabs}}), 320, 120)
 
 	defer s.Close()
 
@@ -626,29 +628,326 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
-type pageSource struct {
-	column.Column
-	detached func()
+func TestTabs_A11yDo(t *testing.T) {
+	t.Run("strip controls are not pages", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}}})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		control := labelNode("control")
+		n.AddControl(control)
+		s.Frame()
+		require.False(t, n.A11yItem(1, &a11y.Node{}))
+		n.SetCurrent(1)
+		require.Zero(t, n.Current)
+		require.True(t, n.Move(control, 0))
+		require.Zero(t, n.A11yDo(1, a11y.Click))
+		require.Equal(t, []string{"A"}, n.Titles())
+	})
+
+	var changes []int
+
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}},
+		Current:  1,
+		OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	a11y.Install(s.Ctx)
+	s.Frame()
+	n.SetItems([]string{"A", "B", "C"})
+	s.Frame()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	for _, node := range nodes {
+		if node.Name == "C" {
+			require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: node.ID, Action: a11y.Click}))
+			t.Fatal("published a tab without a page")
+		}
+	}
+
+	require.Zero(t, n.A11yDo(2, a11y.Click))
+	require.False(t, n.A11yItem(-1, &a11y.Node{}))
+	require.Equal(t, []string{"A", "B"}, n.Titles())
+	n.SetCurrent(2)
+	n.SetCurrent(-1)
+	require.Equal(t, 1, n.Current)
+	require.Empty(t, changes)
+
+	third := labelNode("third")
+	n.Add(third)
+	s.Frame()
+
+	nodes, _ = a11y.Tree(s.Ctx, "")
+
+	c := coretest.A11yByName(t, nodes, "C")
+	request := &a11y.Request{ID: c.ID, Action: a11y.Click}
+	require.True(t, a11y.Action(s.Ctx, request))
+	require.Same(t, third, n.CurrentPage())
+	n.Remove(third)
+	require.False(t, a11y.Action(s.Ctx, request))
+	require.Equal(t, 1, n.Current)
+	require.Equal(t, []int{2}, changes)
 }
 
-func (s *pageSource) Detached(child *rasm.Base) {
-	s.Column.Detached(child)
-	s.detached()
+func TestStrip_SyncPages(t *testing.T) {
+	t.Run("replace last selected page before layout", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}, Current: 1})
+		x := labelNode("X")
+
+		n.Remove(n.Pages()[1])
+		n.Add(x)
+		n.Add(labelNode("Y"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, x, n.CurrentPage())
+	})
+
+	for _, pages := range [][]Tab{nil, {{Title: "removed"}}} {
+		t.Run("move first untitled page before layout", func(t *testing.T) {
+			n := rasm.Init(&Tabs{Tabs: pages})
+			if len(pages) > 0 {
+				n.Remove(n.CurrentPage())
+			}
+
+			a, b := labelNode("A"), labelNode("B")
+			n.Add(a)
+			n.Add(b)
+			require.True(t, n.Move(a, -1))
+			require.Same(t, a, n.CurrentPage())
+
+			s := coretest.New(n, 320, 120)
+
+			defer s.Close()
+
+			s.Frame()
+			require.True(t, a.Visible())
+			require.False(t, b.Visible())
+		})
+	}
+
+	t.Run("move then remove selected page before layout", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Current: 1})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+		require.True(t, n.Move(c, 0))
+		n.Remove(b)
+		s.Frame()
+		require.Equal(t, []string{"C", "A"}, n.Titles())
+		require.Equal(t, 1, n.Current)
+		require.Same(t, a, n.CurrentPage())
+	})
+
+	t.Run("replace all pages before layout", func(t *testing.T) {
+		n := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "A"}, {Title: "B"}},
+			OnChange: func(int) { t.Fatal("replacement notified") },
+		})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.Pages()[0], n.Pages()[1]
+		n.Remove(a)
+		n.Remove(b)
+
+		x := labelNode("X")
+		n.Add(x)
+		n.Add(labelNode("Y"))
+		s.Frame()
+		require.Zero(t, n.Current)
+		require.Same(t, x, n.CurrentPage())
+		require.True(t, x.Visible())
+	})
+
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}},
+		Current:  1,
+		OnChange: func(int) { t.Fatal("removal notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.Remove(a)
+	n.Remove(b)
+	s.Frame()
+	require.Equal(t, []string{"C", "D"}, n.Titles())
+	require.Same(t, c, n.CurrentPage())
+	require.True(t, c.Visible())
+}
+
+func TestStrip_SetItems(t *testing.T) {
+	t.Run("detach callback adds another page before insertion", func(t *testing.T) {
+		n := rasm.Init(&Tabs{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
+		parent := &movingParent{move: func() { n.Add(y) }}
+		rasm.InitBase(parent, parent.Component())
+		parent.Add(x)
+		n.Add(x)
+		n.AddAt(z, 0)
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
+	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
+		n := rasm.Init(&Tabs{})
+		n.SetItems([]string{"A", "B", "C"})
+		n.Add(labelNode("first"))
+		n.AddAt(labelNode("second"), 0)
+		n.AddControl(labelNode("control"))
+		n.Add(labelNode("third"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", "C"}, n.Titles())
+	})
+
+	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
+		n := rasm.Init(&Tabs{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		a, b := labelNode("first"), labelNode("second")
+		n.Add(a)
+		n.Add(b)
+		n.Move(b, 0)
+		require.Equal(t, []string{"B", "A"}, n.Titles())
+
+		c := labelNode("third")
+		n.Add(c)
+		n.Remove(c)
+		n.Add(labelNode("fourth"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", ""}, n.Titles())
+	})
+
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}},
+		Current:  7,
+		OnChange: func(int) { t.Fatal("configuration notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+	require.Zero(t, n.Current)
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.SetCurrent(1)
+	require.True(t, n.Move(a, -1))
+	require.Equal(t, []string{"B", "C", "A"}, n.Titles())
+	require.Same(t, b, n.CurrentPage())
+	s.Frame()
+	require.True(t, b.Visible())
+	require.Same(t, &n.caption.Base, n.ChildBase(3))
+
+	n.Remove(b)
+	s.Frame()
+	require.Same(t, c, n.CurrentPage())
+	require.Equal(t, []string{"C", "A"}, n.Titles())
+
+	n.SetItems([]string{"Renamed"})
+	require.Equal(t, []string{"Renamed", ""}, n.Titles())
+
+	n.Remove(c)
+	n.Remove(a)
+	s.Frame()
+	require.Empty(t, n.Titles())
+	require.Nil(t, n.CurrentPage())
+	require.Zero(t, n.A11yDo(0, a11y.Click))
+	require.True(t, n.caption.Visible())
+}
+
+type movingParent struct {
+	rasm.Base
+	rasm.Container
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
 }
 
 func TestTabs_Init(t *testing.T) {
-	t.Run("Titles are ready before the first page leaves its old parent", func(t *testing.T) {
-		page := &column.Column{}
+	t.Run("a page inserted during attachment does not take a declared title", func(t *testing.T) {
+		page, extra := &column.Column{}, &column.Column{}
 		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}
-		source := &pageSource{detached: func() {
-			require.Equal(t, []string{"One", "Two"}, n.Titles())
-			n.SetItems([]string{"Updated"})
-		}}
-		source.InitFor(source)
+		source := &movingParent{move: func() { n.Add(extra) }}
+		rasm.InitBase(source, source.Component())
 		require.True(t, source.Add(page))
 		n.Init()
-		require.Equal(t, []string{"Updated"}, n.Titles())
+		require.Equal(t, []string{"", "One", "Two"}, n.Titles())
+		require.Same(t, extra, n.Page())
+	})
+
+	t.Run("a title change during page attachment takes precedence", func(t *testing.T) {
+		page := &column.Column{}
+		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}
+		source := &movingParent{move: func() {
+			require.Equal(t, []string{"One", "Two"}, n.Items)
+			require.Empty(t, n.Titles())
+			n.SetItems([]string{"Updated"})
+		}}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(page))
+		n.Init()
+		require.Equal(t, []string{"Updated", ""}, n.Titles())
 		require.Same(t, n, page.ParentWidget())
+	})
+
+	t.Run("literal page keeps its concrete identity", func(t *testing.T) {
+		page := &text.Text{}
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: page}}})
+		require.Same(t, page, n.Page())
+	})
+
+	t.Run("detach moves earlier page", func(t *testing.T) {
+		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+		other := rasm.Init(&column.Column{})
+		parent := &movingParent{move: func() { other.Add(a) }}
+		rasm.InitBase(parent, parent.Component())
+		parent.Add(b)
+
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Same(t, b, n.Page())
+		require.Equal(t, []string{"B"}, n.Titles())
 	})
 
 	t.Run("TabsAccessors", func(t *testing.T) {
@@ -673,22 +972,20 @@ func TestTabs_Init(t *testing.T) {
 }
 
 func TestStrip_PageCount(t *testing.T) {
-	t.Run("sealed caption", func(t *testing.T) {
+	t.Run("caption and control", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
-		n.SealPages()
 		n.Select(2)
 		require.Zero(t, n.Current)
 		require.Equal(t, 2, n.PageCount())
 
-		n.Add(labelNode("control"))
+		n.AddControl(labelNode("control"))
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
 	})
 
-	t.Run("sealed without pages", func(t *testing.T) {
+	t.Run("control without pages", func(t *testing.T) {
 		n := rasm.Init(&Tabs{})
-		n.SealPages()
-		n.Add(labelNode("control"))
+		n.AddControl(labelNode("control"))
 		require.Zero(t, n.PageCount())
 		require.Empty(t, n.Pages())
 	})

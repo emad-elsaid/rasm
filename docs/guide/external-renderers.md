@@ -164,6 +164,7 @@ view := rasm.Init(&viewport.Viewport{
 ```
 
 For `gpu.PixmapARGB`, supply premultiplied `0xAARRGGBB` pixels in `PX` and
-set `W`, `H` and `Format`. Publish a new immutable frame on the UI goroutine
-and call `view.Invalidate()`. The same fallback can accompany a native renderer
-when the host has no device or the renderer doesn't support the active backend.
+set `W`, `H` and `Format`. Publish a new immutable frame on the UI goroutine.
+With only `Fallback`, call `view.Invalidate()`. Each paint reads the current frame.
+If `Render` also uses the frame, call `view.InvalidateContent()` before
+`view.Invalidate()` to refresh the retained texture.

@@ -10,6 +10,18 @@ Shows one page at a time beneath a horizontal tab strip.
 | `Current` | `int` | Initially selected page index. Defaults to `0`. |
 | `OnChange` | `func(int)` | Called with the new selected index. |
 
+## Update pages
+
+Use `SetItems` to rename pages in their current order. You can add a page before or after you supply its title.
+The strip reserves extra titles for future pages and uses an empty label for a page without a title.
+
+When you move a page, its title and selection follow it.
+If you remove the selected page, the strip selects the next surviving page in the original order.
+If none follows, the strip keeps the old index or selects the last page if that index exceeds the new range.
+
+`SetCurrent` ignores invalid indexes. These configuration changes don't call `OnChange`.
+Use `Select` to notify the handler when the selection changes.
+
 ## Examples
 
 ### Basic tabs
