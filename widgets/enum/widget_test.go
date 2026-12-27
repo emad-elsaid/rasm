@@ -83,8 +83,8 @@ func TestPickerEnumSegment(t *testing.T) {
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := a11yRig()
-		a11y.Install(ctx)
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
 
 		enum := New("", nil, "", Opt{})
 
@@ -95,20 +95,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		nodes, _ := a11y.Tree(ctx, "")
 
-		var group a11y.Node
-
-		found := false
-
-		for _, n := range nodes {
-			if n.Role == uint16(a11y.RoleRadioGroup) {
-				group, found = n, true
-
-				break
-			}
-		}
-
-		require.True(t, found)
-		require.Equal(t, uint16(a11y.RoleRadioGroup), group.Role)
+		coretest.A11yByRole(t, nodes, a11y.RoleRadioGroup)
 
 		for i, name := range enum.Items {
 			s := pickerEnumSegment(rd, enum, i)
@@ -147,16 +134,6 @@ func TestEnum_Press(t *testing.T) {
 	rasm.Arrange(en, 0, 0, w, h, rd)
 	require.Equal(t, 1, en.Press(&input.Event{Y: rasm.Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
-}
-
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
 }
 
 func TestNew(t *testing.T) {
