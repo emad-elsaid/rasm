@@ -83,6 +83,7 @@ func TestColumn_InitFor(t *testing.T) {
 		require.Same(t, ui, ui.Title.ParentWidget())
 		require.Equal(t, "sidebar", ui.Type())
 		require.Equal(t, 1, ui.action.attachments)
+
 		s.Click(5, 5, 0)
 		s.Close()
 	}

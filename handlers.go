@@ -402,21 +402,12 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	index, at := -1, 0
-
-	for _, c := range parent.ChildBases() {
-		if c == replacement {
-			continue
-		}
-
-		if c == old {
-			index = at
-		}
-
-		at++
+	index := parent.ChildIndex(old)
+	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+		index--
 	}
 
-	if index < 0 || !parent.AddAt(replacement, index) {
+	if index < 0 || !parent.AddAt(next, index) {
 		return nil
 	}
 

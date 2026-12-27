@@ -193,6 +193,12 @@ func (s *fixedSidebar) Child(i int) rasm.Widget {
 	return nil
 }
 
+type missingInit struct{ column.Column }
+
+func (*missingInit) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "outer"}
+}
+
 func TestBase_Children(t *testing.T) {
 	for _, kind := range []string{"fixed", "dynamic"} {
 		t.Run("borrowed "+kind, func(t *testing.T) {
@@ -279,15 +285,18 @@ func TestBase_ChildBases(t *testing.T) {
 	})
 
 	t.Run("a promoted initializer cannot substitute the inner widget", func(t *testing.T) {
-		type missingInit struct{ column.Column }
-
 		w := &missingInit{}
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
 
 		require.Nil(t, ctx.Root)
+		require.Nil(t, w.Widget())
 		require.False(t, newDot().Add(w))
+
+		w.InitFor(w)
+		require.Same(t, w, w.Widget())
+		require.Equal(t, "outer", w.Type())
 	})
 
 	t.Run("nested fields through base and owner", func(t *testing.T) {

@@ -262,6 +262,27 @@ func TestNew(t *testing.T) {
 		}
 	})
 
+	t.Run("replacing a sibling keeps the borrowed slot", func(t *testing.T) {
+		child := text.New("Body", text.Opt{})
+		old := text.New("Old", text.Opt{})
+		source := column.New(column.Opt{}, child, old)
+		root.Add(source)
+
+		defer source.Free()
+
+		stack.Open(New(&source.Base, &child.Base), source, nil)
+
+		next := &text.Text{Text: "Next"}
+		require.Same(t, next, rasm.Replace(source, old, next))
+		require.Same(t, child, source.Child(0))
+		require.Same(t, next, source.Child(1))
+		require.Same(t, &next.Base, next.OwnerBase())
+		require.Same(t, stack.At(0), child.Parent())
+
+		stack.CloseAll()
+		require.Same(t, source, child.ParentWidget())
+	})
+
 	t.Run("owner operations on a borrowed slot", func(t *testing.T) {
 		for _, op := range []string{"Move", "AddAt", "Remove"} {
 			t.Run(op, func(t *testing.T) {

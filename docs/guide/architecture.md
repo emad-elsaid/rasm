@@ -159,13 +159,14 @@ instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
 
 Mount a detached widget as a root or header. Rasm calls `Init()` on an
-unbound widget and checks that it bound the concrete owner. `NewContext` leaves the root
-empty if the widget is already mounted. `SetHeader` ignores mounted widgets
-and clears capture, focus and popups from the previous header when replacing
-it. `Add` and `AddAt` return false for live roots and headers. Ordinary
-children can move between containers. Use `Move` to reorder children and `Remove`
-to detach one. For layout, `Parent()`, `ChildBase(i)` and `ChildBases()` expose
-nodes without copying the child list.
+unbound widget and checks that it bound the concrete owner. `NewContext`
+leaves the root empty if the widget is already mounted. `SetHeader` ignores
+mounted widgets and clears capture, focus, and popups from the previous header
+when replacing it.
+
+Ordinary containers can move children between them. `Add` and `AddAt` return
+false for live roots and headers. Use `Move` to reorder children and `Remove`
+to detach one.
 
 `ChildCount()`, `Child(i)`, `ChildBase(i)` and `ChildIndex` keep the logical
 order while a popup borrows a child. For drawing and layout, use `Children()`

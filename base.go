@@ -138,7 +138,7 @@ const (
 
 // Init rejects direct initialization without a concrete owner.
 func (n *Base) Init() {
-	if n.widget == nil && n.children != initializing {
+	if n.widget == nil {
 		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
 	}
 }
@@ -227,7 +227,7 @@ func accessible(n *Base) a11y.Source {
 // InitBase binds components and initializes fixed children once; invalid child declarations panic.
 func InitBase(w Widget, parts ...Component) *Base {
 	n := BaseOf(w)
-	if n == nil || n.widget != nil {
+	if n == nil || n.widget != nil && (n.children != initializing || n.widget != w) {
 		return n
 	}
 
@@ -278,18 +278,19 @@ func constructedBase(w Widget) *Base {
 	}
 
 	if n.widget == nil {
-		n.children = initializing
+		// Reserve the caller's identity so a promoted Init cannot bind an inner widget.
+		n.widget, n.children = w, initializing
 
 		w.Init()
 
-		if n.widget == nil {
-			n.children = ordinaryChildren
+		if n.children == initializing {
+			n.widget, n.children = nil, ordinaryChildren
 
 			return nil
 		}
 	}
 
-	if n.widget.embeddedBase() != n || w != n && w != n.widget {
+	if n.freed || n.widget.embeddedBase() != n || w != n && w != n.widget {
 		return nil
 	}
 
@@ -344,7 +345,7 @@ func (n *Base) Move(w Widget, index int) bool {
 
 // Widget returns the concrete instance bound by InitBase, or nil for a missing node.
 func (n *Base) Widget() Widget {
-	if n == nil {
+	if n == nil || n.children == initializing {
 		return nil
 	}
 
@@ -786,11 +787,7 @@ func (n *Base) initChild(i int) {
 
 	child.parent, child.fixed = n, true
 
-	if child.widget == nil {
-		w.Init()
-	}
-
-	if child.parent != n || child.widget != w || n.widget.Child(i) != w {
+	if constructedBase(w) != child || child.parent != n || n.widget.Child(i) != w {
 		panic("rasm: initialize each declared child at its final address")
 	}
 }
