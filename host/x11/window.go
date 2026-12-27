@@ -1993,7 +1993,7 @@ func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
 
 func (w *Window) focus(active bool) {
 	if !active {
-		w.ctx.KeyHeld = ""
+		w.ctx.CancelKeys()
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
 
 		if w.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(w.ctx.Popups.At(w.ctx.Popups.Len()-1)) {

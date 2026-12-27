@@ -1093,7 +1093,7 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 		}
 	case 7, 8:
 		if id == 8 {
-			w.ctx.KeyHeld = ""
+			w.ctx.CancelKeys()
 			clear(w.keys)
 
 			w.surrogate = 0

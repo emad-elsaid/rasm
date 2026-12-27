@@ -130,8 +130,15 @@ ctx.Key("a", "a", 0)
 ctx.Wheel(x, y, -1, 0)
 ```
 
-`Press` and `Release` default to the left button. Set `ctx.NextButton` before
-the call for another button. See [Headless Testing](/guide/testing).
+To simulate a click, follow the X11 and Wayland hosts:
+
+| Button | Press | Release |
+|---|---|---|
+| Left | `ctx.Press(x, y, mods)` | `ctx.Release(x, y, mods)` |
+| Middle | `ctx.Button(x, y, 2, false, mods)` | `ctx.Button(x, y, 2, true, mods)` |
+| Right | `ctx.ContextMenu(x, y, mods)` | `ctx.Button(x, y, 3, true, mods)` |
+
+See [Headless Testing](/guide/testing).
 
 ## Typed events
 
