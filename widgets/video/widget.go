@@ -494,33 +494,17 @@ func (v *Player) decode(seek bool) (err error) {
 		}
 	}()
 
+	start := time.Now()
+	reads := 0
+
 	if !v.loaded {
 		if openErr := v.openMovie(); openErr != nil {
 			return openErr
 		}
-	}
 
-	start := time.Now()
-	reads := 0
-
-	if seek && (v.next == nil || !v.loaded && v.seekT > 0) {
-		v.seekT = min(v.seekT, v.duration)
-		if seekErr := v.seek(v.seekT); seekErr != nil {
-			return seekErr
-		}
-
-		v.codec.Flush()
-
-		v.next, err = v.read()
-		if err != nil {
-			return err
-		}
-
+		// Ordinary startup publishes the first frame synchronously.
+		seek = v.seeking
 		reads++
-	}
-
-	if v.next == nil {
-		return io.ErrUnexpectedEOF
 	}
 
 	for ; ; reads++ {
@@ -528,6 +512,20 @@ func (v *Player) decode(seek bool) (err error) {
 			v.seeking = true
 
 			return nil
+		}
+
+		if v.next == nil {
+			if seekErr := v.seek(v.seekT); seekErr != nil {
+				return seekErr
+			}
+
+			v.codec.Flush()
+
+			if err = v.readKeyframe(); err != nil {
+				return err
+			}
+
+			continue
 		}
 
 		current := v.next
@@ -629,16 +627,31 @@ func (v *Player) openMovie() error {
 	v.demux, v.codec = d, h264.NewCodec()
 	v.duration = d.Duration()
 
-	v.next, err = v.read()
+	if err = v.readKeyframe(); err != nil {
+		return err
+	}
+
+	v.origin = v.next.Timestamp
+
+	v.seekT = min(v.seekT, v.duration)
+	if v.seekT > 0 {
+		v.next = nil
+	}
+
+	return nil
+}
+
+func (m *movie) readKeyframe() error {
+	frame, err := m.read()
 	if err != nil {
 		return err
 	}
 
-	if v.next == nil {
+	if frame == nil {
 		return io.ErrUnexpectedEOF
 	}
 
-	v.origin = v.next.Timestamp
+	m.next = frame
 
 	return nil
 }

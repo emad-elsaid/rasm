@@ -509,15 +509,40 @@ func TestPlayer_Time(t *testing.T) {
 type slowReader struct {
 	*bytes.Reader
 	delay time.Duration
+	reads int
 }
 
 func (r *slowReader) Read(p []byte) (int, error) {
+	r.reads++
 	time.Sleep(r.delay)
 
 	return r.Reader.Read(p)
 }
 
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("opening read consumes the first draw budget", func(t *testing.T) {
+		want := &slowReader{Reader: bytes.NewReader(videoclip.Bytes())}
+		require.NoError(t, OpenReader(want).openMovie())
+
+		for _, target := range []time.Duration{0, 3990 * time.Millisecond} {
+			src := &slowReader{Reader: bytes.NewReader(videoclip.Bytes()), delay: 5 * time.Millisecond}
+			v := OpenReader(src)
+			v.Seek(target)
+
+			pending := v.prepare()
+			require.NoError(t, v.Err())
+			require.Equal(t, want.reads, src.reads)
+			require.True(t, pending)
+			require.Nil(t, v.image.Frame)
+
+			src.delay = 0
+
+			finishSeek(t, v)
+			require.NotNil(t, v.image.Frame)
+			require.Less(t, (target - v.Time()).Abs(), time.Second/12)
+		}
+	})
+
 	t.Run("yield after a slow keyframe read", func(t *testing.T) {
 		src := &slowReader{Reader: bytes.NewReader(videoclip.Bytes())}
 		v := OpenReader(src)
