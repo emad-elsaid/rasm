@@ -15,6 +15,7 @@ type Request struct {
 	ib       *imbuf.ImBuf
 	info     imbuf.ImageInfo
 	duration time.Duration
+	cleared  bool
 }
 
 // Decode reads the source outside the lock and prepares the result for Complete.

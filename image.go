@@ -43,6 +43,15 @@ type imageSource struct {
 	waiters []imageDamage
 }
 
+func (s *imageSource) playbackBytes() int64 {
+	size := int64(s.anim.Size())
+	if s.animFrame != nil {
+		size += int64(s.animFrame.Size)
+	}
+
+	return size
+}
+
 func animDelay(delay time.Duration) time.Duration {
 	if delay <= 0 {
 		return 100 * time.Millisecond // Keep animations moving even when a frame specifies no delay.

@@ -18,16 +18,17 @@ const idleSourceLimit = 256
 
 // ImageCache owns decoded images, animation playback and redraw subscriptions. Its zero value is ready to use.
 type ImageCache struct {
-	mu       sync.Mutex
-	store    imagecache.Store
-	decoders imbuf.Decoders
-	epoch    *byte // Unique refresh token without retaining the cache in a widget.
-	decode   func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
-	sources  map[string]*imageSource
-	idle     list.List
-	active   []*imageSource
-	timed    map[*TimedImage][]imageDamage
-	notify   func()
+	mu        sync.Mutex
+	store     imagecache.Store
+	decoders  imbuf.Decoders
+	epoch     *byte // Unique refresh token without retaining the cache in a widget.
+	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
+	sources   map[string]*imageSource
+	idle      list.List
+	idleBytes int64
+	active    []*imageSource
+	timed     map[*TimedImage][]imageDamage
+	notify    func()
 }
 
 // NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
@@ -39,6 +40,7 @@ func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {
 func (c *ImageCache) SetBudget(bytes int64) {
 	c.mu.Lock()
 	c.store.SetBudget(bytes)
+	c.trimPlayback()
 	c.mu.Unlock()
 }
 
@@ -58,7 +60,7 @@ func (c *ImageCache) Stats() ImageCacheStats {
 	st := c.store.Stats()
 
 	return ImageCacheStats{
-		Bytes: st.Bytes, Budget: st.Budget, Entries: st.Entries, Sources: len(c.sources),
+		Bytes: st.Bytes + c.idleBytes, Budget: st.Budget, Entries: st.Entries, Sources: len(c.sources),
 		Pending: st.Pending, Decoded: st.Decoded, Failed: st.Failed,
 		Evicted: st.Evicted, DecodeTime: st.DecodeTime,
 	}
@@ -74,7 +76,10 @@ func (c *ImageCache) Poll() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.store.Poll()
+	n := c.store.Poll()
+	c.trimPlayback()
+
+	return n
 }
 
 // FrameBegin advances the generation and evicts unused images over budget.
@@ -163,6 +168,8 @@ func (c *ImageCache) resetSources() {
 	c.sources = nil
 	c.active = nil
 	c.idle.Init()
+
+	c.idleBytes = 0
 }
 
 func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
@@ -243,6 +250,8 @@ func (c *ImageCache) pin(src string) *imageSource {
 	default:
 		c.idle.Remove(s.idle)
 
+		c.idleBytes -= s.playbackBytes()
+
 		s.idle = nil
 	}
 
@@ -275,9 +284,38 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 	}
 
 	s.idle = c.idle.PushFront(s)
+
+	c.idleBytes += s.playbackBytes()
+	c.trimPlayback()
+
 	if c.idle.Len() > idleSourceLimit {
 		old, _ := c.idle.Remove(c.idle.Back()).(*imageSource)
+
+		c.idleBytes -= old.playbackBytes()
 		delete(c.sources, old.path)
+	}
+}
+
+func (c *ImageCache) trimPlayback() {
+	st := c.store.Stats()
+	limit := max(0, st.Budget-st.Bytes)
+
+	for e := c.idle.Back(); e != nil && c.idleBytes > limit; {
+		prev := e.Prev()
+		s, _ := e.Value.(*imageSource)
+
+		if s.anim != nil {
+			c.idleBytes -= s.playbackBytes()
+
+			s.anim, s.animFrame, s.animChecked = nil, nil, false
+
+			if s.info.Width == 0 {
+				c.idle.Remove(e)
+				delete(c.sources, s.path)
+			}
+		}
+
+		e = prev
 	}
 }
 
@@ -437,7 +475,7 @@ func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImB
 	s.animLoading = nil
 	c.retainIdle(s)
 
-	return s.animFrame
+	return first
 }
 
 func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
@@ -503,8 +541,6 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 			continue
 		}
 
-		c.retainIdle(s)
-
 		if ib != nil {
 			s.animFrame = ib
 			s.animDue = now.Add(animDelay(delay))
@@ -514,6 +550,7 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 			s.animDue = now.Add(100 * time.Millisecond)
 		}
 
+		c.retainIdle(s)
 		c.mu.Unlock()
 	}
 

@@ -370,6 +370,51 @@ func TestImageCache_Info(t *testing.T) {
 }
 
 func TestImageCache_Clear(t *testing.T) {
+	t.Run("late old decode cannot replace current dimensions", func(t *testing.T) {
+		path := writeGIF(t)
+		started, release := make(chan struct{}), make(chan struct{})
+		d := gifcodec.Decoder()
+		decode := d.Decode
+
+		d.Decode = func(data []byte, plan imbuf.ImagePlan) (*imbuf.ImBuf, error) {
+			close(started)
+			<-release
+
+			return decode(data, plan)
+		}
+
+		cache := NewImageCache(d)
+		done := make(chan struct{})
+
+		go func() {
+			cache.Prefetch(path, imgFit())
+			close(done)
+		}()
+
+		<-started
+		cache.Clear()
+
+		data, err := os.ReadFile(writeCachePNG(t, 10, 5))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+		cache.Info(path)
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 1, cache.Poll())
+
+		close(release)
+		<-done
+		require.Equal(t, 1, cache.Poll())
+
+		for i := range idleSourceLimit {
+			cache.probe(strconv.Itoa(i), data)
+		}
+
+		frame, ok := cache.Scaled(path, imgFit())
+		require.True(t, ok)
+		require.NotNil(t, frame)
+		require.Equal(t, 10, frame.SrcX)
+	})
+
 	t.Run("replacement before pending publication", func(t *testing.T) {
 		cache := NewImageCache()
 		path := writeCachePNG(t, 8, 8)
@@ -424,6 +469,41 @@ func TestImageCache_Clear(t *testing.T) {
 }
 
 func TestImagePassBegin(t *testing.T) {
+	t.Run("idle animations share the byte budget", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		ctx := &Context{images: cache}
+		rect := Pixels(0, 0, 4, 4)
+		data, err := os.ReadFile(writeGIF(t))
+		require.NoError(t, err)
+
+		cache.SetBudget(512)
+
+		for _, path := range []string{"first", "second", "third"} {
+			pass := imagePassBegin(ctx, rect)
+			frame := cache.animFrame(ctx, path, data)
+			require.NotNil(t, frame)
+			imageNoteWaiter(ctx, path, rect, frame.Key)
+			pass.endPass()
+		}
+
+		require.Nil(t, cache.source("first"))
+		require.NotNil(t, cache.source("second").anim)
+		require.Positive(t, cache.Stats().Bytes)
+		require.LessOrEqual(t, cache.Stats().Bytes, cache.Stats().Budget)
+
+		pass := imagePassBegin(ctx, rect)
+
+		cache.SetBudget(0)
+		require.NotNil(t, cache.source("third").anim)
+		pass.endPass()
+		require.Zero(t, cache.Stats().Bytes)
+
+		for _, s := range cache.sources {
+			require.Nil(t, s.anim)
+			require.Nil(t, s.animFrame)
+		}
+	})
+
 	t.Run("missing draws preserve idle headers", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		ctx := &Context{images: cache}

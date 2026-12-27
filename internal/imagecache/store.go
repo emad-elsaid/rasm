@@ -170,6 +170,10 @@ func (c *Store) Poll() int {
 
 		c.stats.Decoded++
 
+		if req.cleared {
+			continue
+		}
+
 		header := c.headers[e.source]
 		if req.info.Width > 0 && req.info.Height > 0 {
 			header.info = req.info
@@ -221,6 +225,8 @@ func (c *Store) Clear() {
 		if e.req == nil {
 			c.free(e)
 		} else {
+			e.req.cleared = true
+
 			header := c.headers[e.source]
 
 			header.cleared = true
