@@ -5,6 +5,7 @@ package popoverpanel
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
@@ -24,6 +25,29 @@ func TestNew(t *testing.T) {
 	s.Frame()
 
 	stack := &s.Ctx.Popups
+
+	t.Run("failed open leaves a detached body intact", func(t *testing.T) {
+		label := text.New("Keep", text.Opt{})
+		detached := column.New(column.Opt{}, label)
+		popup := New(&owner.Base, &detached.Base)
+		stack.Open(popup, owner, nil)
+		require.Zero(t, stack.Len())
+		popup.Free()
+		require.Same(t, label, detached.Child(0))
+		require.Nil(t, detached.ParentWidget())
+	})
+
+	t.Run("opening invalidates the empty panel measurement", func(t *testing.T) {
+		popup := New(&owner.Base, &body.Base)
+		rd := rasm.RendererOf(owner)
+		_, empty := rasm.Natural(popup, rd)
+		stack.Open(popup, owner, nil)
+
+		defer stack.CloseAll()
+
+		_, height := rasm.Natural(popup, rd)
+		require.Greater(t, height, empty)
+	})
 
 	t.Run("rejected anchor leaves body in place", func(t *testing.T) {
 		popup := New(&owner.Base, &body.Base)
@@ -62,8 +86,12 @@ func TestNew(t *testing.T) {
 		stack.Open(popup, source, nil)
 		require.Same(t, popup, child.ParentWidget())
 
+		nested := New(&popup.Base, &child.Base)
+		stack.Open(nested, popup, nil)
+		require.Equal(t, 1, stack.Len())
 		require.True(t, root.Add(child))
 		require.Zero(t, source.ChildCount())
+		require.Zero(t, nested.ChildCount())
 		require.Zero(t, stack.Len())
 		require.Same(t, root, child.ParentWidget())
 	})

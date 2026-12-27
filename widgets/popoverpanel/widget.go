@@ -23,10 +23,6 @@ func New(owner *rasm.Base, body *rasm.Base) *PopoverPanel {
 	rasm.InitBase(p)
 	p.place.Reset()
 
-	if body != nil && body.Parent() == nil {
-		p.Add(body)
-	}
-
 	return p
 }
 

@@ -111,6 +111,8 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 
 			p.kids = nil
 			body.parent = owner
+
+			p.ResetMeasurement()
 		}
 
 		p.parent = nil
@@ -163,7 +165,7 @@ func (s *PopupStack) Owner(i int) *Base {
 
 func borrowBody(popup, owner *Base) bool {
 	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
-	if !ok || owner == nil || popup.ChildCount() != 0 {
+	if !ok || owner == nil || owner.Has(CapBorrowedBody) || popup.ChildCount() != 0 {
 		return false
 	}
 
@@ -175,6 +177,7 @@ func borrowBody(popup, owner *Base) bool {
 	// Preserve the owner's slot and layout rules without running detach hooks.
 	popup.kids = []*Base{body}
 	body.parent = popup
+	popup.ResetMeasurement()
 
 	return true
 }

@@ -980,6 +980,9 @@ func samplePanels() []rasm.Widget {
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
 	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
+	body := content()
+	preview := popoverpanel.New(nil, &body.Base)
+	preview.Add(body)
 
 	return []rasm.Widget{
 		menu.New(actions, menu.Opt{}),
@@ -995,7 +998,7 @@ func samplePanels() []rasm.Widget {
 		pathfield.New("File", "scene.png", pathfield.Opt{}),
 		pie.New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
 		popover.New("Options", popover.Opt{}, content()),
-		popoverpanel.New(&content().Base, &content().Base),
+		preview,
 		progress.New(0.6, progress.Opt{}),
 		propertyinspector.New(
 			[]propertyinspector.Field{
