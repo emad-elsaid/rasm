@@ -149,11 +149,9 @@ func (n *Sidetabs) SetIcons(items []icons.Icon) {
 
 // ItemIcon returns the page icon or the zero icon for an invalid index.
 func (n *Sidetabs) ItemIcon(i int) icons.Icon {
-	if i < 0 || i >= len(n.ItemIcons) {
-		return icons.Icon{}
-	}
+	n.Pages()
 
-	return n.ItemIcons[i]
+	return n.iconAt(i)
 }
 
 // SetGroups assigns a group label to each page.
@@ -280,7 +278,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 
 		b := rasm.As[*button.Button](child)
 
-		b.Icon = n.ItemIcon(i)
+		b.Icon = n.iconAt(i)
 		if title := titles[i]; b.TooltipText() != title {
 			b.SetTooltip(tooltip.Text(title))
 		}
@@ -469,6 +467,14 @@ func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 	}
 }
 
+func (n *Sidetabs) iconAt(i int) icons.Icon {
+	if i < 0 || i >= len(n.ItemIcons) {
+		return icons.Icon{}
+	}
+
+	return n.ItemIcons[i]
+}
+
 func (n *Sidetabs) buttonOrder() []*rasm.Base {
 	if n.pending != nil {
 		return n.pending
@@ -489,7 +495,7 @@ func (n *Sidetabs) reorder(order []int) {
 	old := n.buttonOrder()
 
 	for i, j := range order {
-		marks[i] = n.ItemIcon(j)
+		marks[i] = n.iconAt(j)
 		if j >= 0 && j < len(n.Groups) {
 			groups[i] = n.Groups[j]
 		}

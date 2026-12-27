@@ -248,7 +248,9 @@ func TestSidetabs_Reorder(t *testing.T) {
 	n.SetCurrent(2)
 	require.Zero(t, n.Current)
 
-	require.True(t, n.Move(a, 1))
+	require.True(t, n.Move(b, 0))
+	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
+
 	s.Frame()
 	require.Equal(t, []string{"Beta", "Alpha"}, n.Titles())
 	require.Same(t, a, n.CurrentPage())
