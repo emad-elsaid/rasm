@@ -20,10 +20,17 @@ func TestStream(t *testing.T) {
 
 		defer s.Close()
 
-		stop := stream(s.Ctx.Host, strings.Repeat("word ", 1000), nil, func(string, bool) {
+		done := make(chan struct{})
+		worker := func(reply string, tokens chan<- string, stop <-chan struct{}) {
+			defer close(done)
+
+			generate(reply, tokens, stop)
+		}
+		stop := stream(s.Ctx.Host, strings.Repeat("word ", 1000), worker, nil, func(string, bool) {
 			t.Fatal("cancelled update reached the UI")
 		})
 		stop()
+		<-done
 		s.Advance(time.Second)
 		require.NotNil(t, s.Frame())
 	})
@@ -38,7 +45,7 @@ func TestStream(t *testing.T) {
 
 			return rasm.NoHost{}.After(0, nil)
 		}}
-		stop := stream(host, "cancel", nil, func(string, bool) {
+		stop := stream(host, "cancel", generate, nil, func(string, bool) {
 			t.Fatal("queued callback completed a cancelled response")
 		})
 		stop()
