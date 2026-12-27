@@ -18,10 +18,11 @@ import (
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
 	rasm.Base
-	Title    text.Text
-	Fields   []number.Number // Keep the length, order and addresses fixed after Init.
-	OnChange func([]float64)
-	layout   flex.Layout
+	Title     text.Text
+	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
+	OnChange  func([]float64)
+	layout    flex.Layout
+	suspended []bool
 }
 
 // Init links the supplied fields and labels unnamed axes X, Y, Z, W, then by index.
@@ -36,7 +37,6 @@ func (w *VectorField) Init() {
 
 	w.layout.Bind(w, nil)
 
-	changed := rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) { w.notify() }}
 	linked := make([]*number.Field, len(w.Fields))
 
 	for i := range w.Fields {
@@ -49,7 +49,15 @@ func (w *VectorField) Init() {
 			}
 		}
 
-		rasm.On(field, changed)
+		dispatch := field.On
+
+		field.On = func(e rasm.Event) {
+			dispatch(e)
+
+			if _, ok := e.(rasm.ChangeEvent); ok {
+				w.notify()
+			}
+		}
 
 		linked[i] = &field.Field
 	}
@@ -62,14 +70,6 @@ func (w *VectorField) Init() {
 
 	if w.Hidden {
 		w.SetVisible(false)
-	}
-
-	if w.Events {
-		w.SetEvents(true)
-	}
-
-	if w.ViewEvents {
-		w.SetViewEvents(true)
 	}
 }
 
@@ -100,12 +100,19 @@ func (w *VectorField) ChildState(child *rasm.Base) int {
 	return 0
 }
 
-// SetEnabled toggles interaction on every axis.
+// SetEnabled suspends input without enabling axes disabled individually.
 func (w *VectorField) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 
-	for i := range w.Fields {
-		w.Fields[i].SetEnabled(on)
+	if !on && w.suspended == nil {
+		w.suspended = make([]bool, len(w.Fields))
+	}
+
+	for i := range w.suspended {
+		if !on && w.Fields[i].Enabled() || on && w.suspended[i] {
+			w.suspended[i] = !on
+			w.Fields[i].SetEnabled(on)
+		}
 	}
 }
 
@@ -115,24 +122,6 @@ func (w *VectorField) SetVisible(on bool) {
 
 	for i := range w.Fields {
 		w.Fields[i].SetLayoutHidden(!on)
-	}
-}
-
-// SetEvents toggles raw input and configuration events for the vector and its axes.
-func (w *VectorField) SetEvents(on bool) {
-	w.Base.SetEvents(on)
-
-	for i := range w.Fields {
-		w.Fields[i].SetEvents(on)
-	}
-}
-
-// SetViewEvents toggles visible-range notifications for the vector and its axes.
-func (w *VectorField) SetViewEvents(on bool) {
-	w.Base.SetViewEvents(on)
-
-	for i := range w.Fields {
-		w.Fields[i].SetViewEvents(on)
 	}
 }
 

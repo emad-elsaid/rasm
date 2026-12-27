@@ -8,12 +8,114 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
+
+func TestIDSelector_Init(t *testing.T) {
+	for _, tc := range []struct {
+		name, selected, key, want string
+	}{
+		{"First choice from empty", "", "Home", "A"},
+		{"Reselect after unlink", "B", "End", "B"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var changes []string
+
+			w := rasm.Init(&IDSelector{
+				Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:     textfield.TextField{Text: tc.selected},
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
+			s := coretest.New(w, 320, 100)
+
+			defer s.Close()
+
+			s.Frame()
+
+			if tc.selected != "" {
+				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+			}
+
+			require.Empty(t, Value(w))
+
+			s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+			s.Key("", tc.key, 0)
+			s.Key("", "Return", 0)
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Equal(t, tc.want, Value(w))
+			require.Equal(t, []string{tc.want}, changes)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Empty(t, Value(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.want, Value(w))
+		})
+	}
+
+	t.Run("Late child handlers", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&IDSelector{
+			Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
+			Name:     textfield.TextField{Text: "A"},
+			OnChange: func(name string) { calls = append(calls, name) },
+		})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		w.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+		w.Name.OnChange = func(string) { calls = append(calls, "rename") }
+
+		h := rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+			calls = append(calls, "args")
+		}}
+		rasm.On(&w.Browse, h)
+		rasm.On(&w.Name, h)
+
+		s.Frame()
+		s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+		s.Key("", "End", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "B", Value(w))
+
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.SetClipboard("Z")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"browse", "args", "B", "rename", "args", "Z"}, calls)
+		require.Equal(t, []string{"A", "Z"}, Items(w))
+	})
+}
+
+func TestIDSelector_SetEnabled(t *testing.T) {
+	t.Run("Disabled name rejects paste", func(t *testing.T) {
+		w := rasm.Init(&IDSelector{
+			Disabled: true,
+			Browse:   dropdown.Dropdown{Items: []string{"A"}, Disabled: true},
+			Name:     textfield.TextField{Text: "A"},
+		})
+		s := coretest.New(w, 320, 40)
+
+		defer s.Close()
+
+		s.Frame()
+		s.SetClipboard("Z")
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "A", Value(w))
+		require.False(t, s.Ctx.History.Undo())
+
+		w.SetEnabled(true)
+		require.False(t, w.Browse.Enabled())
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"Z"}, Items(w))
+	})
+}
 
 func TestSetIDSelectorValue(t *testing.T) {
 	var calls []string
@@ -93,6 +195,35 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	for _, tc := range []struct {
+		name, initial string
+		reorder, want []string
+	}{
+		{"Name overrides initial choice", "A", nil, []string{"A", "Z"}},
+		{"Reordered choices", "", []string{"B", "A"}, []string{"Z", "A"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := rasm.Init(&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}, Initial: tc.initial},
+				Name:   textfield.TextField{Text: "B"},
+			})
+			s := coretest.New(w, 320, 100)
+
+			defer s.Close()
+
+			if tc.reorder != nil {
+				SetIDSelectorItems(w, tc.reorder)
+			}
+
+			s.Frame()
+			s.Click(w.Name.X+2, w.Name.Y+2, 0)
+			s.Key("", "a", input.Ctrl)
+			s.Key("Z", "Z", 0)
+			s.Key("", "Return", 0)
+			require.Equal(t, tc.want, Items(w))
+		})
+	}
+
 	var changes []string
 
 	n := rasm.Init(&IDSelector{

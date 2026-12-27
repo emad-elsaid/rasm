@@ -21,6 +21,7 @@ type PathField struct {
 	OnBrowse  func() string
 	browse    button.Button
 	layout    flex.Layout
+	suspended [2]bool
 }
 
 // Init binds the path editor and its browse button in place.
@@ -35,6 +36,10 @@ func (w *PathField) Init() {
 
 	w.layout = flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
 	w.layout.Bind(w, nil)
+
+	if w.Disabled {
+		w.SetEnabled(false)
+	}
 }
 
 // ChildCount includes the editor and browse button even when hidden.
@@ -52,6 +57,18 @@ func (w *PathField) Child(i int) rasm.Widget {
 	}
 
 	return nil
+}
+
+// SetEnabled suspends input without enabling controls disabled individually.
+func (w *PathField) SetEnabled(on bool) {
+	w.Base.SetEnabled(on)
+
+	for i, child := range w.ChildBases() {
+		if !on && child.Enabled() || on && w.suspended[i] {
+			w.suspended[i] = !on
+			child.SetEnabled(on)
+		}
+	}
 }
 
 // Measure returns the preferred size of the controls.

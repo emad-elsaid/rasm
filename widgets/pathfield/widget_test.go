@@ -8,10 +8,32 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPathField_SetEnabled(t *testing.T) {
+	t.Run("Disabled editor rejects paste", func(t *testing.T) {
+		w := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
+		s := coretest.New(w, 320, 40)
+
+		defer s.Close()
+
+		s.Frame()
+		w.SetEnabled(false)
+		s.SetClipboard("/new")
+		s.Motion(w.Editor.X+2, w.Editor.Y+2, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "/old", Value(w))
+		require.False(t, s.Ctx.History.Undo())
+
+		w.SetEnabled(true)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "/new", Value(w))
+	})
+}
 
 func TestBrowse(t *testing.T) {
 	var changed []string

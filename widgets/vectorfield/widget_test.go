@@ -17,6 +17,20 @@ import (
 )
 
 func TestVectorField_Init(t *testing.T) {
+	t.Run("Axis events are independent", func(t *testing.T) {
+		w := rasm.Init(&VectorField{
+			Events:     true,
+			ViewEvents: true,
+			Fields:     []number.Number{{}, {Events: true, ViewEvents: true}},
+		})
+		require.False(t, w.Fields[0].EventsEnabled())
+		require.False(t, w.Fields[0].ViewEventsEnabled())
+		w.SetEvents(false)
+		w.SetViewEvents(false)
+		require.True(t, w.Fields[1].EventsEnabled())
+		require.True(t, w.Fields[1].ViewEventsEnabled())
+	})
+
 	t.Run("Inline controls", func(t *testing.T) {
 		var gotVec []float64
 
@@ -217,6 +231,67 @@ func TestParseVector(t *testing.T) {
 }
 
 func TestVectorField_Key(t *testing.T) {
+	t.Run("Late axis handler", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&VectorField{Fields: make([]number.Number, 2)})
+		s := coretest.New(w, 240, 100)
+
+		defer s.Close()
+
+		w.Fields[0].OnChange = func(float64) { calls = append(calls, "axis") }
+		w.OnChange = func(v []float64) {
+			require.Equal(t, []float64{7, 0}, v)
+
+			calls = append(calls, "vector")
+		}
+		rasm.On(&w.Fields[0], rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+			calls = append(calls, "args")
+		}})
+		s.Frame()
+		s.Motion(80, 10, 0)
+		s.SetClipboard("7")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"axis", "args", "vector"}, calls)
+	})
+
+	t.Run("Parent takes vector paste", func(t *testing.T) {
+		w := rasm.Init(&VectorField{Fields: make([]number.Number, 2)})
+		s := coretest.New(w, 240, 100)
+
+		defer s.Close()
+
+		w.SetEvents(true)
+		rasm.On(w, rasm.Handlers{Key: func(rasm.Widget, string, string, int) {
+			s.Ctx.KeyTaken()
+		}})
+		s.Frame()
+		s.Motion(80, 10, 0)
+		s.SetClipboard("[4, 5]")
+		require.Equal(t, 1, s.Key("", "v", input.Ctrl|input.Alt))
+		require.Equal(t, []float64{0, 0}, w.Values())
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Individually disabled axis stays disabled", func(t *testing.T) {
+		w := rasm.Init(&VectorField{Fields: []number.Number{{Disabled: true}, {}}})
+		s := coretest.New(w, 240, 100)
+
+		defer s.Close()
+
+		w.SetEnabled(false)
+		w.SetEnabled(false)
+		w.SetEnabled(true)
+
+		s.Frame()
+		s.SetClipboard("7")
+		s.Motion(80, 10, 0)
+		s.Key("", "v", input.Ctrl)
+		s.Motion(80, 30, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []float64{0, 7}, w.Values())
+	})
+
 	t.Run("Round trip finite values only", func(t *testing.T) {
 		values := []float64{0.123456789, 2}
 		w := rasm.Init(&VectorField{Fields: []number.Number{{Value: values[0]}, {Value: values[1]}}})

@@ -30,6 +30,7 @@ type IDSelector struct {
 	duplicate button.Button
 	unlink    button.Button
 	layout    flex.Layout
+	suspended [5]bool
 }
 
 // Init binds the controls and selects the name in the browser.
@@ -38,10 +39,7 @@ func (w *IDSelector) Init() {
 		return
 	}
 
-	if i := slices.Index(w.Browse.Items, w.Name.Text); w.Name.Text != "" && i >= 0 {
-		w.Browse.Value = float64(i)
-	}
-
+	w.Browse.Initial = ""
 	w.Browse.IconOnly = true
 	w.defaults()
 
@@ -55,18 +53,22 @@ func (w *IDSelector) Init() {
 
 	w.layout = flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	w.layout.Bind(w, nil)
+	w.syncBrowse()
+	w.Browse.SetDefault(w.Browse.Value)
+
+	if w.Disabled {
+		w.SetEnabled(false)
+	}
 
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Name.Text)
 		}
 	}})
-	rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+	afterChange(&w.Browse.Base, func() {
 		updateIDSelection(w, w.Browse.ItemText(int(w.Browse.Value)), true)
-	}})
-	rasm.On(&w.Name, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
-		idSelectorRenamed(w, w.Name.Text)
-	}})
+	})
+	afterChange(&w.Name.Base, func() { idSelectorRenamed(w, w.Name.Text) })
 }
 
 // ChildCount returns the number of controls in the selector.
@@ -90,6 +92,18 @@ func (w *IDSelector) Child(i int) rasm.Widget {
 	}
 
 	return nil
+}
+
+// SetEnabled suspends input without enabling controls disabled individually.
+func (w *IDSelector) SetEnabled(on bool) {
+	w.Base.SetEnabled(on)
+
+	for i, child := range w.ChildBases() {
+		if !on && child.Enabled() || on && w.suspended[i] {
+			w.suspended[i] = !on
+			child.SetEnabled(on)
+		}
+	}
 }
 
 // Measure returns the preferred size of the controls.
@@ -129,6 +143,28 @@ func (w *IDSelector) defaults() {
 	}
 }
 
+func (w *IDSelector) syncBrowse() {
+	if w.Name.Text == "" {
+		// An index past the last item lets any pick change the empty selection.
+		w.Browse.SetValueInitial(float64(len(w.Browse.Items)))
+	} else if i := slices.Index(w.Browse.Items, w.Name.Text); i >= 0 {
+		w.Browse.SetValueInitial(float64(i))
+	}
+}
+
+// Run after the child's callbacks without taking a replaceable handler slot.
+func afterChange(child *rasm.Base, changed func()) {
+	dispatch := child.On
+
+	child.On = func(e rasm.Event) {
+		dispatch(e)
+
+		if _, ok := e.(rasm.ChangeEvent); ok {
+			changed()
+		}
+	}
+}
+
 // Items returns the available names.
 func Items(n *IDSelector) []string {
 	if n == nil {
@@ -154,6 +190,7 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 	}
 
 	n.Browse.SetItems(items)
+	n.syncBrowse()
 }
 
 // Value returns the text in the name field.
@@ -223,7 +260,7 @@ func Unlink(n *IDSelector) {
 		return
 	}
 
-	n.Name.SetTextValue("")
+	SetIDSelectorValueSilent(n, "")
 
 	if n.OnUnlink != nil {
 		n.OnUnlink()
@@ -238,10 +275,7 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 
 	changed := name != n.Name.Text
 	n.Name.SetTextValue(name)
-
-	if i := slices.Index(n.Browse.Items, name); i >= 0 {
-		n.Browse.SetValueInitial(float64(i))
-	}
+	n.syncBrowse()
 
 	if notify && changed {
 		rasm.ChangeEvent{N: &n.Base}.Deliver()
@@ -251,13 +285,13 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
 	items := Items(n)
-	old := n.Browse.ItemText(int(n.Browse.Value))
-	oldIndex := slices.Index(items, old)
+	oldIndex := int(n.Browse.Value)
 
-	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
+	if oldIndex >= 0 && oldIndex < len(items) && name != "" && !slices.Contains(items, name) {
 		items[oldIndex] = name
 		SetIDSelectorItems(n, items)
-		updateIDSelection(n, name, false)
+	} else {
+		n.syncBrowse()
 	}
 
 	rasm.ChangeEvent{N: &n.Base}.Deliver()
