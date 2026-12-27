@@ -38,20 +38,19 @@ func New(pages []Tab, o Opt) *Tabs {
 	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
 	o.Apply(w)
 
-	titles := make([]string, len(pages))
-	for i, p := range pages {
-		titles[i] = p.Title
+	titles := make([]string, 0, len(pages))
+	for _, p := range pages {
+		page := rasm.BaseOf(p.Page)
+		if page == nil {
+			page = &column.New(column.Opt{}).Base
+		}
+
+		if page.Parent != &w.Base && w.Add(page) {
+			titles = append(titles, p.Title)
+		}
 	}
 
 	w.SetItems(titles)
-
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
-		} else {
-			w.Add(column.New(column.Opt{})) // keep title/page indices aligned
-		}
-	}
 
 	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
 	w.Configure(o.Current, o.OnChange)
@@ -415,7 +414,6 @@ type Strip struct {
 	items    []string
 	revision uint64
 
-	pageLimit           int
 	controls            map[*rasm.Base]bool
 	seen                int
 	revealed            bool
@@ -489,11 +487,6 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
-// SealPages marks where strip controls will be added before Configure.
-func (n *Strip) SealPages() {
-	n.pageLimit = len(n.owner.Kids)
-}
-
 // Detached releases a strip control after it leaves the child list.
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
@@ -515,31 +508,36 @@ func (n *Strip) Pages() []*rasm.Base {
 
 func stripChildren(n *Strip) []*rasm.Base {
 	kids := n.owner.Kids
-	if n.caption != nil {
-		if len(kids) > 0 && kids[len(kids)-1] == &n.caption.Base {
-			return kids[:len(kids)-1]
-		}
+	count := len(n.controls)
 
-		if i := slices.Index(kids, &n.caption.Base); i >= 0 {
-			return slices.Concat(kids[:i], kids[i+1:])
-		}
+	if n.caption != nil && n.caption.Parent == n.owner {
+		count++
 	}
 
-	if n.pageLimit > 0 && n.pageLimit < len(kids) {
-		return kids[:n.pageLimit]
+	for count > 0 && len(kids) > 0 && n.isControl(kids[len(kids)-1]) {
+		kids = kids[:len(kids)-1]
+		count--
 	}
 
-	if len(n.controls) > 0 {
-		for len(kids) > 0 && n.controls[kids[len(kids)-1]] {
-			kids = kids[:len(kids)-1]
-		}
-
-		if len(kids)+len(n.controls) != len(n.owner.Kids) {
-			return slices.DeleteFunc(slices.Clone(kids), func(c *rasm.Base) bool { return n.controls[c] })
-		}
+	if count == 0 {
+		return kids
 	}
 
-	return kids
+	i := 0
+
+	for _, child := range kids {
+		if n.isControl(child) {
+			continue
+		}
+
+		if i >= len(n.order) || n.order[i] != child {
+			return slices.DeleteFunc(slices.Clone(kids), n.isControl)
+		}
+
+		i++
+	}
+
+	return n.order[:i]
 }
 
 // AddControl attaches a strip control outside the page list.
@@ -758,15 +756,6 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 
 // Configure sets the initial page and change handler.
 func (n *Strip) Configure(current int, change func(int)) {
-	if n.pageLimit > 0 {
-		n.controls = make(map[*rasm.Base]bool)
-		for _, c := range n.owner.Kids[n.pageLimit:] {
-			n.controls[c] = true
-		}
-
-		n.pageLimit = 0
-	}
-
 	if current != 0 {
 		n.SetCurrent(current)
 	}
@@ -802,6 +791,10 @@ func (n *Strip) Select(i int) {
 	n.SetCurrent(i)
 
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
+}
+
+func (n *Strip) isControl(child *rasm.Base) bool {
+	return n.caption != nil && child == &n.caption.Base || n.controls[child]
 }
 
 func (n *Strip) labels() []string {

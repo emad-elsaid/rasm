@@ -47,43 +47,38 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w.Init(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
 	o.Apply(w)
 
-	items := make([]string, len(pages))
-	marks := make([]icons.Icon, len(pages))
-
-	groups := make([]string, len(pages))
-	for i, p := range pages {
-		items[i] = p.Title
-		marks[i] = p.Icon
-
-		if p.Group {
-			groups[i] = "1"
-		} else {
-			groups[i] = "0"
+	items := make([]string, 0, len(pages))
+	for _, p := range pages {
+		page := rasm.BaseOf(p.Page)
+		if page == nil {
+			page = &column.New(column.Opt{}).Base
 		}
+
+		if page.Parent == &w.Base || !w.Add(page) {
+			continue
+		}
+
+		items = append(items, p.Title)
+		w.ItemIcons = append(w.ItemIcons, p.Icon)
+
+		group := "0"
+		if p.Group {
+			group = "1"
+		}
+
+		w.Groups = append(w.Groups, group)
 	}
 
 	w.SetItems(items)
-	w.SetIcons(marks)
-	w.SetGroups(groups)
 
-	for _, p := range pages {
-		if rasm.BaseOf(p.Page) != nil {
-			w.Add(p.Page)
-		} else {
-			w.Add(column.New(column.Opt{}))
-		}
-	}
+	w.buttonItems = make([]flex.Item, len(items))
 
-	w.SealPages()
-
-	w.buttonItems = make([]flex.Item, len(pages))
-
-	for _, p := range pages {
+	for i, title := range items {
 		b := button.New("", button.Opt{
-			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
+			Icon: w.ItemIcons[i], Tooltip: tooltip.Text(title), Flat: true,
 		})
 		rasm.On(b, rasm.Handlers{Click: func() { w.clickButton(&b.Base) }})
-		w.Add(b)
+		w.AddControl(&b.Base)
 
 		w.buttons = append(w.buttons, &b.Base)
 	}

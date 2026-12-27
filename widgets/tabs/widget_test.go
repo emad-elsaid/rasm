@@ -683,7 +683,35 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
+func TestStrip_AddControl(t *testing.T) {
+	n := New([]Tab{{Title: "A"}}, Opt{})
+	control := labelNode("control")
+	n.AddControl(control)
+	require.False(t, n.A11yItem(1, &a11y.Node{}))
+	require.True(t, n.Move(control, 0))
+	require.Zero(t, n.A11yDo(1, a11y.Click))
+}
+
 func TestTabs_A11yItem(t *testing.T) {
+	t.Run("interleaved caption reuses page order", func(t *testing.T) {
+		n := New(make([]Tab, 64), Opt{})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		var item a11y.Node
+
+		walk := func() {
+			for i := range 64 {
+				n.A11yItem(i, &item)
+			}
+		}
+		baseline := testing.AllocsPerRun(5, walk)
+
+		require.True(t, n.Move(n.caption, 1))
+		require.LessOrEqual(t, testing.AllocsPerRun(5, walk), baseline)
+	})
+
 	const count = 64
 
 	pages := make([]Tab, count)

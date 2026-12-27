@@ -364,6 +364,29 @@ func sideGap(n *Sidetabs) int {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("one selector per attached page", func(t *testing.T) {
+		page := column.New(column.Opt{})
+		n := New([]SideTab{{Title: "A", Page: page}, {Title: "B", Page: page}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Len(t, n.buttons, 1)
+		require.Same(t, page, n.Page())
+	})
+
+	t.Run("mounted page rejected", func(t *testing.T) {
+		page := column.New(column.Opt{})
+		s := coretest.New(page, 320, 160)
+
+		defer s.Close()
+
+		n := New([]SideTab{{Title: "A", Page: page}}, Opt{})
+		require.Empty(t, n.Pages())
+		require.Empty(t, n.buttons)
+	})
+
 	t.Run("GroupedPages", func(t *testing.T) {
 		st := New([]SideTab{
 			{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
