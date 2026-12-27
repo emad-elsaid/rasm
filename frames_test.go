@@ -193,7 +193,9 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("adding a control damages the frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		layer := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "First"}})}})
+		layer := rasm.Init(
+			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "First"}})}},
+		)
 
 		owner.overlay = layer
 		ctx.Focus = &owner.Base

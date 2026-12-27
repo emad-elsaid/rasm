@@ -64,6 +64,7 @@ func (v *ZoomView) Init() {
 
 	if v.Content != nil {
 		v.Add(v.Content)
+
 		v.Content = nil
 	}
 }

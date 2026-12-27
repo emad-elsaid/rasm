@@ -260,7 +260,11 @@ func TestDrawTree(t *testing.T) {
 		"HueStrip":   hsvcontrol.HueStrip,
 		"ValueStrip": hsvcontrol.ValueStrip,
 	} {
-		picker := rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}})})
+		picker := rasm.Init(
+			&colorpicker.ColorPicker{
+				Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+			},
+		)
 		check("hsvcontrol/"+name, rasm.Init(&hsvcontrol.HSVControl{Picker: picker, Mode: mode}))
 	}
 

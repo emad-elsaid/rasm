@@ -75,7 +75,9 @@ func BenchmarkFrame(b *testing.B) {
 		})
 	})
 	b.Run("Move", func(b *testing.B) {
-		root := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "Move"}})}})
+		root := rasm.Init(
+			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "Move"}})}},
+		)
 		benchFrames(b, root, func(_ *rasm.Context, j int) { root.SetPadding(j%2 + 1) })
 	})
 	b.Run("Dashboard", benchDashboard)

@@ -90,7 +90,9 @@ func textPage() rasm.Widget {
 					refresh(px)
 				},
 			}),
-			rasm.Init(&button.Button{Caption: static.Text{Text: "Measure again"}, OnClick: func() { refresh(rows[0].px) }}),
+			rasm.Init(
+				&button.Button{Caption: static.Text{Text: "Measure again"}, OnClick: func() { refresh(rows[0].px) }},
+			),
 		},
 	})
 

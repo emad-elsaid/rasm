@@ -229,7 +229,10 @@ func TestIME_Commit(t *testing.T) {
 func TestIME_DeleteSurrounding(t *testing.T) {
 	t.Run("focus changes during live deletion", func(t *testing.T) {
 		next := rasm.Init(&textfield.TextField{Text: "safe"})
-		ctx, field, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}))
+		ctx, field, _ := imeRig(
+			t,
+			rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}),
+		)
 		rasm.As[*column.Column](ctx.Root).Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))

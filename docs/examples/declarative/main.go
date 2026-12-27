@@ -23,7 +23,7 @@ type sidebar struct {
 }
 
 func (s *sidebar) Init() {
-	s.Column.InitFor(s)
+	s.InitFor(s)
 }
 
 func (*sidebar) ChildCount() int {
@@ -56,7 +56,7 @@ type workspace struct {
 }
 
 func (w *workspace) Init() {
-	w.Split.InitFor(w, &w.Left, &w.Right)
+	w.InitFor(w, &w.Left, &w.Right)
 }
 
 func main() {
@@ -75,6 +75,7 @@ func main() {
 	w.Init()
 
 	s := &w.Left
+
 	s.Edit.OnClick = func() {
 		s.Title.Text = "New draft"
 		s.Title.Bold = true
@@ -89,8 +90,10 @@ func main() {
 		s.Title.Text = "Draft"
 		s.Title.Bold = false
 		s.Publish.Caption.Text = "Publish"
+
 		w.Ctx().Redraw()
 	}
+
 	example.ShowFilled("declarative", 560, 220, &w)
 }
 

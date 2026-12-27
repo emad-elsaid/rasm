@@ -67,7 +67,9 @@ func (list *taskList) addTask(title, description string) {
 							rasm.Init(&text.Text{Text: item.description}),
 						},
 					}),
-					rasm.Init(&button.Button{Caption: text.Text{Text: "Delete"}, OnClick: func() { list.removeTask(item) }}),
+					rasm.Init(
+						&button.Button{Caption: text.Text{Text: "Delete"}, OnClick: func() { list.removeTask(item) }},
+					),
 				},
 			}),
 		},

@@ -36,6 +36,7 @@ func (w *SelectionMenu) Init() {
 
 	for i, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
 		b := &w.buttons[i]
+
 		b.Caption.Text = string(action)
 		b.Flat = true
 

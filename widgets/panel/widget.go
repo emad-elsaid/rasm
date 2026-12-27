@@ -66,6 +66,7 @@ func (n *Panel) Init() {
 
 	rasm.InitBase(n, &n.headers)
 	n.caption.Decorate()
+
 	for _, h := range n.Header {
 		n.headers.Add(h)
 	}

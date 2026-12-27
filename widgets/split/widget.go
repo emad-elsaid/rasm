@@ -43,7 +43,7 @@ func (w *Split) InitFor(owner, left, right rasm.Widget) {
 	}
 
 	w.DefaultItem, w.Resolve = flex.Portion(1), w.paneItem
-	w.Layout.Bind(owner, nil, &w.dynamic)
+	w.Bind(owner, nil, &w.dynamic)
 
 	if owner == w {
 		w.Left, w.Right = nil, nil

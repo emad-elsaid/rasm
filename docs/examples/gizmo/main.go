@@ -40,12 +40,16 @@ func alternate() {
 	g := rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Axes: view.Axes(), Snap: 5})
 	tools := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Move"}, OnClick: func() { g.SetMode(gizmo.Translate, 5) }}),
+			rasm.Init(
+				&button.Button{Caption: text.Text{Text: "Move"}, OnClick: func() { g.SetMode(gizmo.Translate, 5) }},
+			),
 			rasm.Init(&button.Button{
 				Caption: text.Text{Text: "Rotate"},
 				OnClick: func() { g.SetMode(gizmo.Rotate, math.Pi/12) },
 			}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Scale"}, OnClick: func() { g.SetMode(gizmo.Scale, .1) }}),
+			rasm.Init(
+				&button.Button{Caption: text.Text{Text: "Scale"}, OnClick: func() { g.SetMode(gizmo.Scale, .1) }},
+			),
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Box"}, OnClick: func() { g.SetMode(gizmo.Bounds, 5) }}),
 		},
 	})

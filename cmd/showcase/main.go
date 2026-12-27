@@ -696,9 +696,15 @@ func transformTools(g *gizmo.Gizmo) rasm.Widget {
 		return rasm.Init(&button.Button{Caption: text.Text{Text: name}, OnClick: func() { g.SetMode(tool, step) }})
 	}
 
-	return drow(mode("Move", gizmo.Translate, 1), mode("Rotate", gizmo.Rotate, math.Pi/12),
-		mode("Scale", gizmo.Scale, 0.1), mode("Bounds", gizmo.Bounds, 1),
-		rasm.Init(&button.Button{Caption: text.Text{Text: "Reset"}, OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
+	return drow(
+		mode("Move", gizmo.Translate, 1),
+		mode("Rotate", gizmo.Rotate, math.Pi/12),
+		mode("Scale", gizmo.Scale, 0.1),
+		mode("Bounds", gizmo.Bounds, 1),
+		rasm.Init(
+			&button.Button{Caption: text.Text{Text: "Reset"}, OnClick: func() { g.SetTransform(gizmo.Transform{}) }},
+		),
+	)
 }
 
 func (d *demo) propertiesPage() rasm.Widget {
@@ -781,8 +787,11 @@ func (d *demo) scopesPage() rasm.Widget {
 
 	open("Gradient")
 
-	tools := drow(trail, rasm.Init(&button.Button{Caption: text.Text{Text: "Gradient"}, OnClick: func() { open("Gradient") }}),
-		rasm.Init(&button.Button{Caption: text.Text{Text: "Checker"}, OnClick: func() { open("Checker") }}))
+	tools := drow(
+		trail,
+		rasm.Init(&button.Button{Caption: text.Text{Text: "Gradient"}, OnClick: func() { open("Gradient") }}),
+		rasm.Init(&button.Button{Caption: text.Text{Text: "Checker"}, OnClick: func() { open("Checker") }}),
+	)
 
 	return page(
 		"Switch the source to update both scopes. Wheel to zoom and drag to pan.",
@@ -835,8 +844,7 @@ func (d *demo) overviewHeader() rasm.Widget {
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "A working tour of Rasm", Bold: true}),
 			rasm.Init(&text.Text{
-				Text: "Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors " +
-					"you would use in an addon or tool: no demo-only widgets.",
+				Text:  "Explore Rasm's Go widgets. The examples use the same fields and callbacks as an application.",
 				Muted: true,
 			}),
 			rasm.Init(&row.Row{
@@ -905,8 +913,8 @@ func (d *demo) overviewPage() rasm.Widget {
 	)
 }
 
-func (d *demo) buttonsPage() rasm.Widget {
-	variants := section("Variants", "Same constructor, different options: flat, icon, both, disabled and fixed width.",
+func buttonVariants() rasm.Widget {
+	return section("Variants", "Set button fields to change the icon, appearance or disabled state.",
 		fixedRow(
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Default"}}),
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Flat"}, Flat: true}),
@@ -921,9 +929,9 @@ func (d *demo) buttonsPage() rasm.Widget {
 			rasm.Init(&button.Button{Icon: icons.Question(), Flat: true, Tooltip: tooltip.Text("Another icon only")}),
 		),
 	)
+}
 
-	clicks := d.clickCounter()
-
+func (d *demo) buttonsPage() rasm.Widget {
 	tips := section("Tooltips", "Hover over a control to see its tooltip.",
 		fixedRow(
 			rasm.Init(&button.Button{
@@ -964,9 +972,9 @@ func (d *demo) buttonsPage() rasm.Widget {
 	)
 
 	return page(
-		"Buttons are the simplest interactive leaf. Notice the flat, icon and disabled states.",
-		variants,
-		clicks,
+		"Buttons pair a caption with an action. Try the controls below.",
+		buttonVariants(),
+		d.clickCounter(),
 		tips,
 		weights,
 	)
@@ -1377,7 +1385,10 @@ func (d *demo) listSection() rasm.Widget {
 			rasm.Init(&button.Button{
 				Caption: text.Text{Text: "Add"},
 				OnClick: func() {
-					items := append(list.ViewItems(listWidget), fmt.Sprintf("Item %d", len(list.ViewItems(listWidget))+1))
+					items := append(
+						list.ViewItems(listWidget),
+						fmt.Sprintf("Item %d", len(list.ViewItems(listWidget))+1),
+					)
 					listWidget.SetItems(items)
 					d.flashf("list now has %d items", len(items))
 				},
@@ -1539,7 +1550,12 @@ func (d *demo) nodeGraph() rasm.Widget {
 				rasm.Init(
 					&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply", "Subtract"}, Initial: "Add"},
 				),
-				rasm.Init(&button.Button{Caption: text.Text{Text: "Evaluate"}, OnClick: func() { d.flashf("Evaluate clicked") }}),
+				rasm.Init(
+					&button.Button{
+						Caption: text.Text{Text: "Evaluate"},
+						OnClick: func() { d.flashf("Evaluate clicked") },
+					},
+				),
 			},
 		}),
 		OnChange: func(n *graphnode.GraphNode, what string, v any) {
@@ -1796,8 +1812,17 @@ func (d *demo) nestedTabs() rasm.Widget {
 }
 
 func (d *demo) menusPage() rasm.Widget {
-	menusView := d.menuBar()
+	return page(
+		"Menus are ordinary context popups: pulldowns, pies and context menus.",
+		d.menuBar(),
+		d.popovers(),
+		d.pieMenu(),
+		d.codeMenu(),
+		d.contextMenu(),
+	)
+}
 
+func (d *demo) popovers() rasm.Widget {
 	popoverWidget := rasm.Init(&popover.Popover{
 		Text: "Settings",
 		Icon: icons.Preferences(),
@@ -1810,7 +1835,8 @@ func (d *demo) menusPage() rasm.Widget {
 			rasm.Init(&text.Text{Text: "A popover body is a normal component tree.", Muted: true}),
 		},
 	})
-	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
+
+	return section("Popovers", "The button opens a floating body; everything inside is a normal component.",
 		fixedRow(popoverWidget, rasm.Init(&button.Button{
 			Caption: text.Text{Text: "Another popover"},
 			Flat:    true,
@@ -1819,7 +1845,9 @@ func (d *demo) menusPage() rasm.Widget {
 			},
 		})),
 	)
+}
 
+func (d *demo) pieMenu() rasm.Widget {
 	pieItems := []menu.Item{
 		{Text: "Object", OnClick: func() { d.flashf("pie → Object") }},
 		{Text: "Edit", OnClick: func() { d.flashf("pie → Edit") }},
@@ -1828,7 +1856,8 @@ func (d *demo) menusPage() rasm.Widget {
 		{Text: "Weight", OnClick: func() { d.flashf("pie → Weight") }},
 		{Text: "Texture", OnClick: func() { d.flashf("pie → Texture") }},
 	}
-	pieSection := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
+
+	return section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
 		fixedRow(rasm.Init(&button.Button{
 			Caption: text.Text{Text: "Open pie menu"},
 			Icon:    icons.EditmodeHlt(),
@@ -1838,8 +1867,10 @@ func (d *demo) menusPage() rasm.Widget {
 			},
 		})),
 	)
+}
 
-	codeMenu := section("Menus from code", "MenuShow also works with no owner, at an explicit point.",
+func (d *demo) codeMenu() rasm.Widget {
+	return section("Menus from code", "Use menu.Show to open a menu at a point without an owner.",
 		fixedRow(rasm.Init(&button.Button{
 			Caption: text.Text{Text: "Open at 760, 480"},
 			OnClick: func() {
@@ -1851,17 +1882,6 @@ func (d *demo) menusPage() rasm.Widget {
 				d.flashf("code menu opened")
 			},
 		})),
-	)
-
-	context := d.contextMenu()
-
-	return page(
-		"Menus are ordinary context popups: pulldowns, pies and context menus.",
-		menusView,
-		pop,
-		pieSection,
-		codeMenu,
-		context,
 	)
 }
 
@@ -2008,8 +2028,12 @@ func (d *demo) splitScreen() *screen.Screen {
 				Title:    "Transform",
 				Category: "Item",
 				Content: []rasm.Widget{
-					rasm.Init(&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)}),
-					rasm.Init(&vectorfield.VectorField{Title: text.Text{Text: "Rotation"}, Fields: make([]number.Number, 3)}),
+					rasm.Init(
+						&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)},
+					),
+					rasm.Init(
+						&vectorfield.VectorField{Title: text.Text{Text: "Rotation"}, Fields: make([]number.Number, 3)},
+					),
 				},
 			}),
 			rasm.Init(&panel.Panel{

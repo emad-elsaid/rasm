@@ -238,7 +238,9 @@ func TestBase_Redraw(t *testing.T) {
 	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
 		title := rasm.Init(&text.Text{Text: "Search"})
 		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
-		ctx := rasm.NewContext(rasm.Init(&column.Column{Items: []flex.Item{{Basis: flex.ZeroBasis}}, Content: []rasm.Widget{sidebar}}))
+		ctx := rasm.NewContext(
+			rasm.Init(&column.Column{Items: []flex.Item{{Basis: flex.ZeroBasis}}, Content: []rasm.Widget{sidebar}}),
+		)
 
 		defer ctx.Free()
 

@@ -222,6 +222,7 @@ func TestAppendNotifications(t *testing.T) {
 		require.Equal(t, 1, changes)
 
 		view.ViewEvents = true
+
 		ctx.Redraw()
 		ctx.viewsCheck()
 		require.Equal(t, 2, changes)

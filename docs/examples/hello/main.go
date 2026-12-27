@@ -26,7 +26,9 @@ func main() {
 		Spacing: 12,
 		Content: []rasm.Widget{
 			status,
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Click me"}, OnClick: func() { status.SetText("Hello, Rasm") }}),
+			rasm.Init(
+				&button.Button{Caption: text.Text{Text: "Click me"}, OnClick: func() { status.SetText("Hello, Rasm") }},
+			),
 		},
 	})
 	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{}, root)
