@@ -14,6 +14,20 @@ import (
 )
 
 func TestToggle_Draw(t *testing.T) {
+	t.Run("flat toggle selects the active icon", func(t *testing.T) {
+		draw := func(on bool, o Opt) []uint32 {
+			s := coretest.New(New("", on, o), 40, 30)
+			defer s.Close()
+
+			return s.Frame().Pixels()
+		}
+		pair := Opt{Flat: true, Icon: icons.Add(), IconOn: icons.Remove()}
+		require.Equal(t, draw(false, Opt{Flat: true, Icon: icons.Add()}), draw(false, pair))
+		require.Equal(t, draw(true, Opt{Flat: true, Icon: icons.Remove()}), draw(true, pair))
+		require.NotEqual(t, draw(true, Opt{Flat: true, Icon: icons.Add()}), draw(true, pair))
+		require.NotEqual(t, draw(false, Opt{Icon: icons.Add()}), draw(false, pair))
+	})
+
 	t.Run("switch changes immediately and slides between frames", func(t *testing.T) {
 		calls := 0
 		sw := New("", false, Opt{Switch: true, OnChange: func(bool) { calls++ }})

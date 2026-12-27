@@ -130,7 +130,7 @@ func TestPie_Key(t *testing.T) {
 	require.Zero(t, ctx.Popups.Len())
 
 	// opened with a held key: a quick release turns it into a click pie
-	ctx.KeyHeld = "q"
+	ctx.Key("q", "q", 0)
 	OpenPie(ctx, items, "Title", rasm.PlaceNone, rasm.PlaceNone)
 
 	pie = rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))

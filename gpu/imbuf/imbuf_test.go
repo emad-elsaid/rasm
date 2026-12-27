@@ -22,8 +22,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func testPNG(t *testing.T, w, h int) []byte {
-	t.Helper()
+func testPNG(tb testing.TB, w, h int) []byte {
+	tb.Helper()
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -36,7 +36,7 @@ func testPNG(t *testing.T, w, h int) []byte {
 
 	var buf bytes.Buffer
 
-	require.NoError(t, png.Encode(&buf, img))
+	require.NoError(tb, png.Encode(&buf, img))
 
 	return buf.Bytes()
 }
@@ -59,8 +59,8 @@ func testJPEG(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func testGIF(t *testing.T) []byte {
-	t.Helper()
+func testGIF(tb testing.TB) []byte {
+	tb.Helper()
 
 	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}}
 	p0 := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
@@ -78,7 +78,7 @@ func testGIF(t *testing.T) []byte {
 
 	var buf bytes.Buffer
 
-	require.NoError(t, gif.EncodeAll(&buf, g))
+	require.NoError(tb, gif.EncodeAll(&buf, g))
 
 	return buf.Bytes()
 }
@@ -535,9 +535,16 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 }
 
 func FuzzDecode(f *testing.F) {
-	set := imbuf.NewDecoders(all.Decoders()...)
+	const fit = 64
 
-	// tiny valid files per format, plus noise
+	set := imbuf.NewDecoders(all.Decoders()...)
+	still := testPNG(f, 80, 40)
+
+	f.Add(still)
+	f.Add(still[:33]) // PNG signature and IHDR without pixel data.
+	f.Add(testGIF(f))
+	f.Add([]byte(`<svg width="12" height="8" xmlns="http://www.w3.org/2000/svg"><rect width="12" height="8"/></svg>`))
+
 	f.Add([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a})
 	f.Add([]byte("qoif\x00\x00\x00\x01\x00\x00\x00\x01\x04\x00\x00\x00\x00\x00\x00\x00\x00\x01"))
 	f.Add([]byte("P6\n1 1\n255\n\x00\x00\x00"))
@@ -546,9 +553,45 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte("GIF89a"))
 	f.Add(make([]byte, 0))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = set.Decode(data, 64, 64)
-		_, _ = set.DecodeFrame(data, 0, 64, 64)
-		_, _ = set.Probe(data)
+		info, ok := set.Probe(data)
+		if ok {
+			require.True(t, imbuf.ValidDimensions(info.Width, info.Height))
+			require.Positive(t, info.Frames)
+
+			if info.Frames > (1<<20)/(info.Width*info.Height) { // Bound source pixels before fitting.
+				return
+			}
+		}
+
+		ib, err := set.Decode(data, fit, fit)
+		first, frameErr := set.DecodeFrame(data, 0, fit, fit)
+
+		if err != nil {
+			require.Error(t, frameErr)
+
+			return
+		}
+
+		require.True(t, ok)
+		require.NoError(t, frameErr)
+
+		for _, buf := range []*imbuf.ImBuf{ib, first} {
+			require.NotNil(t, buf)
+			require.True(t, imbuf.ValidDimensions(buf.X, buf.Y))
+			require.LessOrEqual(t, max(buf.X, buf.Y), fit)
+			require.Positive(t, buf.Frames)
+			require.LessOrEqual(t, buf.Frames, len(buf.Rect)/(buf.X*buf.Y))
+
+			require.Equal(t, info.Format, buf.Format())
+			require.Equal(t, info.Width, buf.SrcX)
+			require.Equal(t, info.Height, buf.SrcY)
+		}
+
+		require.Equal(t, 1, first.Frames)
+		require.Equal(t, ib.X, first.X)
+		require.Equal(t, ib.Y, first.Y)
+		require.Len(t, ib.Pixels(0), ib.X*ib.Y)
+		require.Equal(t, ib.Pixels(0), first.Pixels(0))
 	})
 }
 

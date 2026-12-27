@@ -1,7 +1,13 @@
 # `canvas.New`
 
-Creates a retained display-list canvas. Add or update drawing items with
-`canvas.AddItem`.
+Creates a retained display-list canvas. Use `AddItem` to append an item,
+`SetItem` to replace it by ID, or `PutItem` to update it by index.
+
+For `canvas.ItemImage`, supply either a borrowed `Pixmap` or straight `RGBA`
+bytes with dimensions `IW` and `IH`. Canvas copies the coordinates and converts
+the bytes on each update. When you change a pixmap in place, increment `Frame`
+before calling `PutItem` to request a repaint. If the pixmap uses a nonzero
+`Key`, also assign a new key with `gpu.NewPixmapKey()` to refresh cached pixels.
 
 To place a child widget, call `view.Add(child)` and then
 `view.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, X: 8, Y: 12})`.
