@@ -13,7 +13,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
 - `events.go` defines the built-in event payloads and routing keys. For events sent to `Base.On` and `Context.On`, `N` is the source widget's base.
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
-- A composite can implement `ChildUndoValue` and `RestoreChildUndo` to save a model value for a child’s scalar or text edit. The child still owns the history entry and its grouping.
+- A composite can implement `ChildUndo` to capture a restore function for a child’s scalar or text edit. Returning `nil` uses the child’s own value. The child owns the history entry and its grouping, even when borrowed by a popup.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `PasteText` distinguishes an empty selection replacement from unavailable data and rejects reads that lose focus. `Context.Popups` owns popup lifetime and input capture. A capturing popup keeps the underlying focus and can dismiss itself without consuming a key.
 - `colors` converts and blends colors. `Renderer.Shape` builds a rounded `gpu.WidgetBase` from a palette. `Renderer.Box` draws it directly. Control-specific painting belongs to the widget that owns the style.
 - `widgets/menu` owns popup fades and anchor-based reveals. `widgets/tooltip` paints the background for hover and drag hints. Both compose `Renderer.ShadowRect` and `Renderer.Box`.
