@@ -940,6 +940,7 @@ func a11yCountID(nodes []a11y.Node, id a11y.ID) int {
 
 func actionSession(t *testing.T, w rasm.Widget, width, height int) *coretest.Session {
 	t.Helper()
+
 	s := coretest.New(w, width, height)
 	t.Cleanup(s.Close)
 	a11y.Install(s.Ctx)
@@ -950,6 +951,7 @@ func actionSession(t *testing.T, w rasm.Widget, width, height int) *coretest.Ses
 
 func clickItem(t *testing.T, s *coretest.Session, name string) *a11y.Request {
 	t.Helper()
+
 	nodes, _ := a11y.Tree(s.Ctx, "")
 
 	return &a11y.Request{ID: a11yByName(t, nodes, name).ID, Action: a11y.Click}
@@ -983,17 +985,21 @@ func TestAction(t *testing.T) {
 		a11y.Tree(s.Ctx, "")
 
 		require.False(t, a11y.Action(s.Ctx, first))
-		require.Equal(t, 2.0, w.ScalarValue())
+		require.Equal(t, 2, int(w.ScalarValue()))
 		require.True(t, a11y.Action(s.Ctx, second))
-		require.Equal(t, 1.0, w.ScalarValue())
+		require.Equal(t, 1, int(w.ScalarValue()))
 
 		w.Items = []string{"A", "B", "B"}
+
 		require.False(t, a11y.Action(s.Ctx, second))
 	})
 	t.Run("grid scroll and replacement", func(t *testing.T) {
-		var tiles []gridview.GridItem
-		for _, label := range "ABCDEFGHIJKLMNOPQRST" {
-			tiles = append(tiles, gridview.GridItem{Label: string(label)})
+		const labels = "ABCDEFGHIJKLMNOPQRST"
+
+		tiles := make([]gridview.GridItem, len(labels))
+
+		for i, label := range labels {
+			tiles[i].Label = string(label)
 		}
 
 		w := gridview.New(tiles, 3, gridview.Opt{})
@@ -1003,9 +1009,10 @@ func TestAction(t *testing.T) {
 		w.SetScroll(1)
 		s.Frame()
 		require.False(t, a11y.Action(s.Ctx, first))
-		require.Equal(t, 3.0, w.ScalarValue())
+		require.Equal(t, 3, int(w.ScalarValue()))
 
 		third := clickItem(t, s, "C")
+
 		gridview.SetGridViewItems(w, tiles)
 		require.False(t, a11y.Action(s.Ctx, third))
 	})
@@ -1027,6 +1034,7 @@ func TestAction(t *testing.T) {
 
 		second := clickItem(t, s, "Beta")
 		done := a11y.Action(s.Ctx, first)
+
 		require.Empty(t, calls)
 		require.False(t, done)
 
@@ -1041,7 +1049,7 @@ func TestAction(t *testing.T) {
 		w.SetItems([]string{"Other", "New"})
 		s.Frame()
 		require.False(t, a11y.Action(s.Ctx, first))
-		require.Equal(t, 1.0, w.ScalarValue())
+		require.Equal(t, 1, int(w.ScalarValue()))
 	})
 	t.Run("tab page reorder", func(t *testing.T) {
 		page := column.New(column.Opt{})
@@ -1070,6 +1078,7 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, first))
 
 		second := clickItem(t, s, "Name: A")
+
 		w.SetData(data)
 		require.False(t, a11y.Action(s.Ctx, second))
 	})
@@ -1077,6 +1086,7 @@ func TestAction(t *testing.T) {
 		child := tree.Item("Child", tree.NodeOpts{})
 		parent := tree.Item("Parent", tree.NodeOpts{}, child)
 		parent.SetExpanded(true)
+
 		w := tree.New([]*tree.Node{parent, tree.Item("Next", tree.NodeOpts{})}, tree.Opt{})
 		s := actionSession(t, w, 320, 180)
 		old := clickItem(t, s, "Child")
@@ -1085,6 +1095,7 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, old))
 
 		parent.SetExpanded(true)
+
 		other := tree.New([]*tree.Node{child}, tree.Opt{})
 		dst := actionSession(t, other, 320, 180)
 		require.False(t, a11y.Action(s.Ctx, old))

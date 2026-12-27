@@ -646,7 +646,7 @@ func (w *List) A11yItem(i int, r *a11y.Node) bool {
 		r.Role = a11y.RoleListBoxOption
 	}
 
-	if ids, ok := ops.(interface{ RowID(int) a11y.ID }); ok {
+	if ids, ok := ops.(interface{ RowID(row int) a11y.ID }); ok {
 		r.ID = ids.RowID(row)
 	} else {
 		r.ID = a11y.ItemID(w, row)

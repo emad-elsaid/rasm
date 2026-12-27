@@ -779,6 +779,7 @@ func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 
 	r.ID = a11y.ItemID(&items[0], i)
 	r.Role = a11y.RoleMenuItem
+
 	if it.Checked >= 0 {
 		r.Role = a11y.RoleMenuItemCheckbox
 	}
