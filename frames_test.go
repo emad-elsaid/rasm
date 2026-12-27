@@ -486,6 +486,50 @@ func TestContext_ForgetInput(t *testing.T) {
 	})
 }
 
+func TestContext_NextFrameWake(t *testing.T) {
+	ctx, first, r := frameRig(t)
+	other, _, _ := frameRig(t)
+	moving, last := newFrameProbe(), newFrameProbe()
+	ctx.Root.Add(moving)
+	ctx.Root.Add(last)
+
+	var source, target []time.Duration
+
+	record := func(delays *[]time.Duration) rasm.HostFuncs {
+		return rasm.HostFuncs{
+			CanSchedule_: true,
+			AfterFunc: func(delay time.Duration, _ func()) rasm.Timer {
+				*delays = append(*delays, delay)
+
+				return nil
+			},
+		}
+	}
+	ctx.SetHost(record(&source))
+	other.SetHost(record(&target))
+	moving.RequestFrame(4 * time.Hour)
+	last.RequestFrame(5 * time.Hour)
+
+	var order []string
+
+	first.onFrame = func() {
+		order = append(order, "first")
+
+		require.True(t, other.Root.Add(moving))
+		last.RequestFrame(2 * time.Hour)
+	}
+	last.onFrame = func() { order = append(order, "last") }
+
+	_, err := ctx.Render(r, 300, 200, true)
+	require.NoError(t, err)
+	require.Equal(t, []string{"first", "last"}, order)
+	require.Zero(t, moving.frames)
+	require.Len(t, target, 1)
+	require.InDelta(t, 4*time.Hour, target[0], float64(time.Second))
+	require.NotEmpty(t, source)
+	require.InDelta(t, 2*time.Hour, source[len(source)-1], float64(time.Second))
+}
+
 func TestContext_FrameNodes(t *testing.T) {
 	t.Run("touch overlay opened during frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)

@@ -240,6 +240,7 @@ type contextFrame struct {
 	configurePending  bool
 	hasViewListeners  bool
 	hasFrameListeners bool
+	firstWake         *frameState
 }
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
@@ -326,6 +327,7 @@ func (ctx *Context) Free() {
 	ctx.imageMu.Lock()
 
 	ctx.closed = true
+	ctx.firstWake = nil
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
 
@@ -1776,7 +1778,14 @@ func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
 }
 
 func (ctx *Context) mountTree(n *Base) {
-	if pending := ctx.mountNodes(n, nil); len(pending) > 0 {
+	first := ctx.firstWake
+	pending := ctx.mountNodes(n, nil)
+
+	if ctx.firstWake != first {
+		ctx.armTimer()
+	}
+
+	if len(pending) > 0 {
 		ctx.Playback.Adopt(pending...)
 	}
 }
@@ -1784,6 +1793,7 @@ func (ctx *Context) mountTree(n *Base) {
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 	if n.frame != nil {
 		ctx.hasFrameListeners = true
+		ctx.trackFrame(n)
 	}
 
 	if n.ViewEventsEnabled() {
@@ -1962,6 +1972,10 @@ func (ctx *Context) animStep() {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
+	if n.frame != nil && n.frame == ctx.firstWake {
+		ctx.refreshFrameWake()
+	}
+
 	if ctx.Playback == nil {
 		return
 	}
@@ -2073,28 +2087,60 @@ func (ctx *Context) frameNodes() []*Base {
 	return nodes
 }
 
-func (ctx *Context) nextFrameWake() time.Time {
-	var due time.Time
-
-	for _, n := range ctx.frameNodes() {
-		if n.Ctx() == ctx {
-			due = earlierDeadline(due, n.frame.wakeAt)
-		}
+func (ctx *Context) trackFrame(n *Base) bool {
+	c := n.frame
+	if ctx.closed || c.wakeAt.IsZero() || ctx.Modal != nil && n.IsWithin(ctx.Modal) {
+		return false
 	}
 
-	return due
+	if first := ctx.firstWake; first != nil && first != c && !c.wakeAt.Before(first.wakeAt) {
+		return false
+	}
+
+	ctx.firstWake = c
+
+	return true
+}
+
+func (ctx *Context) nextFrameWake() time.Time {
+	if ctx.firstWake == nil {
+		return time.Time{}
+	}
+
+	return ctx.firstWake.wakeAt
+}
+
+func (ctx *Context) refreshFrameWake() {
+	ctx.scanFrameWakes(time.Time{})
+	ctx.armTimer()
 }
 
 func (ctx *Context) wakeFrames() bool {
+	now := ctx.wakeLimit()
+	if ctx.firstWake == nil || ctx.firstWake.wakeAt.After(now) {
+		return false
+	}
+
+	return ctx.scanFrameWakes(now)
+}
+
+func (ctx *Context) scanFrameWakes(now time.Time) bool {
 	redraw := false
 
-	now := ctx.wakeLimit()
+	ctx.firstWake = nil
+
 	for _, n := range ctx.frameNodes() {
+		if n.Ctx() != ctx {
+			continue
+		}
+
 		c := n.frame
-		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) && n.Ctx() == ctx {
+		if !now.IsZero() && !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
 			c.wakeAt = time.Time{}
 			c.wantFrame = true
 			redraw = true
+		} else {
+			ctx.trackFrame(n)
 		}
 	}
 
@@ -2108,6 +2154,7 @@ func (ctx *Context) wakeLimit() time.Time {
 // updateFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) updateFrames() {
 	now := ctx.wakeLimit()
+	refresh := false
 
 	for _, n := range ctx.frameNodes() {
 		c := n.frame
@@ -2120,6 +2167,11 @@ func (ctx *Context) updateFrames() {
 		}
 
 		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
+			if c == ctx.firstWake {
+				ctx.firstWake = nil
+				refresh = true
+			}
+
 			c.wakeAt = time.Time{}
 			c.wantFrame = true
 		}
@@ -2134,6 +2186,10 @@ func (ctx *Context) updateFrames() {
 		if f, ok := n.Widget.(Framer); ok {
 			f.Frame()
 		}
+	}
+
+	if refresh {
+		ctx.refreshFrameWake()
 	}
 }
 
