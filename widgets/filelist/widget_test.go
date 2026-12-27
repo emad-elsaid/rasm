@@ -1091,6 +1091,20 @@ func TestFBPlaces_Add(t *testing.T) {
 		require.Equal(t, filelist.PathSlashEnsure(beta), g.At(filelist.FBCatRecent, 1).Path)
 	})
 
+	t.Run("native root separators", func(t *testing.T) {
+		g := &filelist.FBPlaces{}
+		g.AddRecent(`C:\`)
+		g.AddRecent("C:/")
+
+		if os.PathSeparator == '\\' {
+			require.Equal(t, 1, g.Len(filelist.FBCatRecent))
+			require.Equal(t, `C:\`, g.At(filelist.FBCatRecent, 0).Path)
+		} else {
+			require.Equal(t, 2, g.Len(filelist.FBCatRecent))
+			require.Equal(t, `C:\/`, g.At(filelist.FBCatRecent, 1).Path)
+		}
+	})
+
 	t.Run("repeated separators preserve distinct recents", func(t *testing.T) {
 		root := nativePath("/")
 		g := &filelist.FBPlaces{RecentLimit: 3}

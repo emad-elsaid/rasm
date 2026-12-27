@@ -2761,7 +2761,7 @@ func (f *FBPlaces) fbPlaceFind(cat FBCategory, path string) int {
 }
 
 func fbPlacePath(path string) string {
-	return PathSlashEnsure(PathStripSlash(path))
+	return PathSlashEnsure(PathStripSlash(filepath.FromSlash(path)))
 }
 
 func fbPlaceDefaultLabel(path string) string {
