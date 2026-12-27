@@ -3897,6 +3897,19 @@ func (layout *savedLayout) overlaps() bool {
 
 	slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.X - b.Min.X })
 
+	// With a shared left edge, only adjacent Y intervals need checking.
+	if len(rects) > 1 && rects[0].Min.X == rects[len(rects)-1].Min.X {
+		slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.Y - b.Min.Y })
+
+		for i, r := range rects[1:] {
+			if r.Min.Y < rects[i].Max.Y {
+				return true
+			}
+		}
+
+		return false
+	}
+
 	for i, r := range rects {
 		for _, other := range rects[i+1:] {
 			if other.Min.X >= r.Max.X {

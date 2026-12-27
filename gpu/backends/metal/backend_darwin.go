@@ -675,12 +675,8 @@ func (b *Backend) releaseTextures() {
 }
 
 func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, alpha float32, flags int) {
-	if !frame.VisibleImage(img, w, h, alpha) || !frame.TextureFits(img.W, img.H, b.maxTexDim) {
-		return
-	}
-
-	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
-	if !ok {
+	uv, tint, ok := frame.ImageQuad(img, src, w, h, alpha)
+	if !ok || !frame.TextureFits(img.W, img.H, b.maxTexDim) {
 		return
 	}
 
@@ -690,7 +686,7 @@ func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, al
 	}
 
 	slot := b.slot(id, flags&gpu.ImageNearest != 0)
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, [4]float32{1, 1, 1, alpha}, slot)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, tint, slot)
 }
 
 func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {

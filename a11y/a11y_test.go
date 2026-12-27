@@ -7,7 +7,10 @@ package a11y_test
 
 import (
 	"math"
+	"runtime"
 	"testing"
+	"time"
+	"weak"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
@@ -144,6 +147,56 @@ func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
 }
 
 func TestTree(t *testing.T) {
+	t.Run("Disable during initial request", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		root.On = func(e rasm.Event) {
+			if e.EventKind() == rasm.BuiltinKind(rasm.EvA11yTree) {
+				a11y.SetWanted(ctx, false)
+			}
+		}
+
+		nodes, focus := a11y.Tree(ctx, "")
+		require.Empty(t, nodes)
+		require.Zero(t, focus)
+	})
+
+	for _, mode := range []string{"shrink", "disable"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, root := a11yRig()
+			defer ctx.Free()
+
+			ref := func() weak.Pointer[rasm.Base] {
+				group := column.New(column.Opt{})
+				root.Add(group)
+
+				for range 64 {
+					group.Add(button.New("item", button.Opt{}))
+				}
+
+				nodes, _ := a11y.Tree(ctx, "")
+				require.Greater(t, len(nodes), 64)
+				root.Remove(group)
+
+				return weak.Make(group.BaseWidget())
+			}()
+
+			if mode == "disable" {
+				a11y.SetWanted(ctx, false)
+			} else {
+				nodes, _ := a11y.Tree(ctx, "small")
+				require.Equal(t, "small", nodes[0].Name)
+			}
+
+			require.Eventually(t, func() bool {
+				runtime.GC()
+
+				return ref.Value() == nil
+			}, 5*time.Second, 10*time.Millisecond)
+		})
+	}
+
 	t.Run("Tooltips supply descriptions and fallback names", func(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
@@ -747,6 +800,27 @@ func (f *nestedFrame) Frame() {
 }
 
 func TestPublish(t *testing.T) {
+	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		root.Add(button.New("Save", button.Opt{}))
+
+		called := false
+
+		ctx.A11y.Publisher = func(nodes []a11y.Node, _ a11y.ID) {
+			called = true
+
+			nested, _ := a11y.Tree(ctx, "nested")
+			require.Equal(t, "nested", nested[0].Name)
+			a11y.SetWanted(ctx, false)
+			require.Equal(t, "outer", nodes[0].Name)
+			require.NotZero(t, a11yByName(t, nodes, "Save").ID)
+		}
+		a11y.Publish(ctx, "outer")
+		require.True(t, called)
+	})
+
 	t.Run("FreeDuringTreeRequest", func(t *testing.T) {
 		ctx, root := a11yRig()
 
@@ -874,15 +948,15 @@ func TestPublish(t *testing.T) {
 
 		defer ctx.Free()
 
-		var got []a11y.Node
+		var got int
 
 		ctx.A11y.Publisher = func(nodes []a11y.Node, focus a11y.ID) {
-			got = nodes
+			got = len(nodes)
 
 			require.NotZero(t, focus)
 		}
 		a11y.Publish(ctx, "Window")
-		require.NotEmpty(t, got)
+		require.Positive(t, got)
 	})
 }
 

@@ -59,11 +59,14 @@ func (s *sidebar) Press(*input.Event) int {
 
 type sidebarAction struct {
 	attachments int
+	width       float32
 	click       func()
 }
 
 func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 	a.attachments++
+
+	a.width, _ = rasm.As[*sidebar](owner).Measure(rasm.NewRenderer())
 	rasm.On(owner, rasm.Handlers{Click: a.click})
 }
 
@@ -105,6 +108,7 @@ func TestColumn_InitFor(t *testing.T) {
 	require.Equal(t, []string{"Settings", "Help", "Settings"}, applied)
 	require.True(t, a.Title.Bold)
 	require.Equal(t, 12, a.Padding)
+	require.InDelta(t, 24, a.action.width, 0)
 	require.Zero(t, a.Spacing)
 	require.False(t, b.Title.Bold)
 	require.True(t, b.Align)

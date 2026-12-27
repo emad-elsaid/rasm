@@ -19,9 +19,8 @@ import (
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
-	labels []*text.Text
 	rasm.Base
-	children rasm.Container
+	labels rasm.ChildList
 	rasm.ChangeHook
 	Hot, Scroll int
 	Items       []string // Read-only while mounted; replace tiles with SetItems.
@@ -42,7 +41,7 @@ type GridItem struct {
 // New builds a preview grid where double-click or Return activates a tile.
 func New(items []GridItem, value int, o Opt) *Gridview {
 	widget := &Gridview{Hot: -1}
-	rasm.InitBase(widget, widget.children.Component())
+	rasm.InitBase(widget, &widget.labels)
 
 	o.Apply(widget)
 
@@ -393,7 +392,7 @@ func (w *Gridview) Arrange(rd *rasm.Renderer) {
 
 	count := (gridVisibleRows(w) + 1) * gridCols(w)
 
-	w.labels = text.Recycle(rd, &w.children, w.labels, min(len(w.Items), count))
+	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.
@@ -406,7 +405,7 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rd.Unit())
 
 	first, end := w.visibleTiles()
-	for i := first; i < min(end, first+len(w.labels)); i++ {
+	for i := first; i < min(end, first+w.labels.ChildCount()); i++ {
 		t := gridTile(w, i)
 		if t.Max.Y < w.Y || t.Min.Y > w.Y+w.H {
 			continue
@@ -450,7 +449,7 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 			col = rd.Theme.ListItem.TextSel
 		}
 
-		caption := w.labels[i-first]
+		caption := rasm.As[*text.Text](w.labels.Child(i - first))
 		caption.Plain(lr, w.Items[i], col, rasm.AlignCenter, rd.Pad())
 		rasm.DrawTree(caption, rd)
 	}

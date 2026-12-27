@@ -11,10 +11,10 @@
 | `opts` | `tree.NodeOpts` | Icon, data, toggles, expansion. |
 | `children` | `...*tree.Node` | Nested rows. |
 
-Use `tree.Item(label, opts, children...)`. Nil `Expanded` means
-default open. `Add` appends children and returns its sole child when one
+Use `tree.Item(label, opts, children...)`. Rows start open when `opts.Expanded` is nil.
+Use `SetExpanded` to open or close a branch and `IsExpanded` to read its state.
+`Add` appends children and returns its sole child when one
 exists. Otherwise, it returns the parent.
-`SetExpanded`, `IsExpanded`, `Data`, and `Toggles` are helpers.
 
 ## Examples
 

@@ -89,9 +89,14 @@ func (w *Text) InitCaption(owner *rasm.Container) {
 		return
 	}
 
+	w.Decorate()
+	owner.Add(w)
+}
+
+// Decorate makes the owner responsible for this caption's accessible name.
+func (w *Text) Decorate() {
 	w.caption = true
 	w.Meta.A11yRole = a11y.RoleGeneric
-	owner.Add(w)
 }
 
 // IsCaption reports whether the owner presents this text as a decorative child.
@@ -100,24 +105,28 @@ func (w *Text) IsCaption() bool {
 }
 
 // Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, owner *rasm.Container, labels []*Text, count int) []*Text {
-	for len(labels) < count {
-		labels = append(labels, New("", Opt{CaptionOf: owner}))
+func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
+	for i := labels.ChildCount() - 1; i >= max(0, count); i-- {
+		child := labels.ChildBase(i)
+		if labels.Remove(child) {
+			child.Free()
+		}
 	}
 
-	for len(labels) > count {
-		i := len(labels) - 1
-		labels[i].Free()
+	for i := range count {
+		label := rasm.As[*Text](labels.Child(i))
+		if label == nil {
+			label = &Text{}
+			label.Init()
+			label.Decorate()
 
-		labels[i] = nil
-		labels = labels[:i]
+			if !labels.Add(label) {
+				return
+			}
+		}
+
+		label.Fit(rd)
 	}
-
-	for _, caption := range labels {
-		caption.Fit(rd)
-	}
-
-	return labels
 }
 
 // FontWidth measures a caption using an explicit face and size.
