@@ -439,9 +439,9 @@ func (h *hostState) drawFrame(win *Window, w, hgt int, full bool, b *Buf, s *dma
 			return false, nil
 		}
 
-		requested, err := h.requestFrameCallback(win)
+		requested, requestErr := h.requestFrameCallback(win)
 		if !requested {
-			return false, err
+			return false, requestErr
 		}
 
 		return false, win.surface.Commit()
@@ -1364,7 +1364,7 @@ func (w *Window) SetSize(width, height int) {
 }
 
 // GetSize returns the dimensions in physical pixels, or two zeros if closed.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	if w == nil {
 		return 0, 0
 	}
@@ -1940,7 +1940,7 @@ func (w *Window) LockPointer(x, y int) func() bool {
 }
 
 // Size is the window size in device pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.GetSize()
 }
 
@@ -2065,7 +2065,7 @@ func (w *Window) WM(key string, a, b float64) {
 }
 
 // WMGet queries screen size, scale, surface-relative pointer position, layer or state.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
+func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	switch key {
 	case "screen":
 		if w == nil || w.host == nil || len(w.host.outputs) == 0 {
@@ -2332,11 +2332,11 @@ func (w *Window) configureSize(cw, ch int32) {
 	}
 }
 
-func (win *Window) configureSurface(xs *xdg_shell.Surface, serial uint32) {
-	win.mu.Lock()
+func (w *Window) configureSurface(xs *xdg_shell.Surface, serial uint32) {
+	w.mu.Lock()
 
-	current := win.open && win.xdgSurface == xs
-	win.mu.Unlock()
+	current := w.open && w.xdgSurface == xs
+	w.mu.Unlock()
 
 	if !current {
 		return // the role went before the configure arrived
@@ -2344,11 +2344,11 @@ func (win *Window) configureSurface(xs *xdg_shell.Surface, serial uint32) {
 
 	_ = xs.AckConfigure(serial)
 
-	win.mu.Lock()
+	w.mu.Lock()
 
-	win.configured = true
-	win.renderPending = true
-	win.mu.Unlock()
+	w.configured = true
+	w.renderPending = true
+	w.mu.Unlock()
 }
 
 // setFrame requests server-side decorations unless the window uses client-side framing.
@@ -2379,14 +2379,14 @@ func (w *Window) isRunning() bool {
 	return h.running
 }
 
-func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
+func (w *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 	b.resetMiss(false)
 
 	b.valid = true
 	b.busy = true
 
-	for i := range win.bufs {
-		o := &win.bufs[i]
+	for i := range w.bufs {
+		o := &w.bufs[i]
 		if o == b {
 			continue
 		}
@@ -2398,14 +2398,14 @@ func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 		}
 	}
 
-	win.mu.Lock()
+	w.mu.Lock()
 
-	win.lastBuf = 0
-	if &win.bufs[1] == b {
-		win.lastBuf = 1
+	w.lastBuf = 0
+	if &w.bufs[1] == b {
+		w.lastBuf = 1
 	}
 
-	win.mu.Unlock()
+	w.mu.Unlock()
 }
 
 func (w *Window) localOfferText(text string) (string, bool) {
@@ -3155,8 +3155,8 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 		}
 	}()
 
-	if err := unix.Ftruncate(fd, int64(size)); err != nil {
-		return Buf{}, err
+	if truncateErr := unix.Ftruncate(fd, int64(size)); truncateErr != nil {
+		return Buf{}, truncateErr
 	}
 
 	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
@@ -3252,8 +3252,6 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 
 	defer win.renderMu.Unlock()
 
-	n := len(rects)
-
 	if full {
 		if err := win.surface.DamageBuffer(0, 0, coordinate(w), coordinate(hgt)); err != nil {
 			h.setErr(err)
@@ -3262,14 +3260,11 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 		}
 	}
 
-	for i := 0; !full && i < n; i++ {
+	for i := 0; !full && i < len(rects); i++ {
 		r := rects[i]
-		if err := win.surface.DamageBuffer(
-			coordinate(r[0]),
-			coordinate(r[1]),
-			coordinate(r[2]),
-			coordinate(r[3]),
-		); err != nil {
+
+		err := win.surface.DamageBuffer(coordinate(r[0]), coordinate(r[1]), coordinate(r[2]), coordinate(r[3]))
+		if err != nil {
 			h.setErr(err)
 
 			return err
@@ -3423,25 +3418,25 @@ func (h *hostState) applyCursor(win *Window) {
 		return
 	}
 
-	image := cur.Images[0]
-	if image.Width > math.MaxInt32 || image.Height > math.MaxInt32 || image.HotspotX > math.MaxInt32 ||
-		image.HotspotY > math.MaxInt32 {
+	frame := cur.Images[0]
+	if frame.Width > math.MaxInt32 || frame.Height > math.MaxInt32 || frame.HotspotX > math.MaxInt32 ||
+		frame.HotspotY > math.MaxInt32 {
 		return
 	}
 
 	scale := coordinate(h.cursorScale)
 
-	buf, err := image.GetBuffer()
+	buf, err := frame.GetBuffer()
 	if err != nil {
 		return
 	}
 
 	_ = h.cursorSurface.SetBufferScale(scale)
 	_ = h.cursorSurface.Attach(buf, 0, 0)
-	_ = h.cursorSurface.DamageBuffer(0, 0, int32(image.Width), int32(image.Height))
+	_ = h.cursorSurface.DamageBuffer(0, 0, int32(frame.Width), int32(frame.Height))
 	_ = h.cursorSurface.Commit()
 	_ = h.pointer.SetCursor(h.pointerSerial, h.cursorSurface,
-		int32(image.HotspotX)/scale, int32(image.HotspotY)/scale)
+		int32(frame.HotspotX)/scale, int32(frame.HotspotY)/scale)
 }
 
 func (h *hostState) cursorThemeEnsure() bool {
@@ -3805,12 +3800,12 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 	}
 
 	changed := s.changed
-	if err := surface.DamageBuffer(
-		coordinate(changed.Min.X),
-		coordinate(changed.Min.Y),
-		coordinate(changed.Dx()),
-		coordinate(changed.Dy()),
-	); err != nil {
+
+	err := surface.DamageBuffer(
+		coordinate(changed.Min.X), coordinate(changed.Min.Y),
+		coordinate(changed.Dx()), coordinate(changed.Dy()),
+	)
+	if err != nil {
 		h.setErr(err)
 
 		return err

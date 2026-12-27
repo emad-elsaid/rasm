@@ -44,7 +44,7 @@ func (*Lamp) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves six by seven UI units.
-func (*Lamp) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Lamp) Measure(rd *rasm.Renderer) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	return 6 * unit, 7 * unit

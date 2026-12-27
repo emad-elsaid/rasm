@@ -151,8 +151,8 @@ func buildWasm(root string, progs []program, full bool) error {
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("wasm build failed: %w", err)
+	if runErr := cmd.Run(); runErr != nil {
+		return fmt.Errorf("wasm build failed: %w", runErr)
 	}
 
 	runtime, err := wasmExec(ctx)

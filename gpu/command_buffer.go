@@ -25,7 +25,7 @@ const (
 
 // CommandExecutor applies one recorded operation.
 type CommandExecutor interface {
-	ExecuteCommand(DrawingCommand) error
+	ExecuteCommand(cmd DrawingCommand) error
 }
 
 // CommandBuffer records Sink calls in order, copying all transient input.
@@ -112,8 +112,8 @@ func (b *CommandBuffer) Font(family string, flags int) {
 }
 
 // MeasureText measures immediately without recording a command.
-func (b *CommandBuffer) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
-	return b.textResources().MeasureText(family, flags, size, text)
+func (b *CommandBuffer) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
+	return b.textResources().MeasureText(family, flags, size, s)
 }
 
 // Image records a scaled pixmap draw.
@@ -125,9 +125,9 @@ func (b *CommandBuffer) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, 
 }
 
 // Text records a positioned text run.
-func (b *CommandBuffer) Text(x, y float32, text string, size float32, rgba [4]float32) {
+func (b *CommandBuffer) Text(x, y float32, s string, size float32, rgba [4]float32) {
 	b.record(DrawingCommand{
-		Kind: CommandText, X: x, Y: y, Text: text, Size: size, Color: rgba, Fonts: b.textResources(),
+		Kind: CommandText, X: x, Y: y, Text: s, Size: size, Color: rgba, Fonts: b.textResources(),
 	})
 }
 

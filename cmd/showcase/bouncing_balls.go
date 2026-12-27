@@ -45,7 +45,7 @@ func newBounceState() *bounceState {
 	return s
 }
 
-func (*bounceState) Measure(*rasm.Renderer) (float32, float32) {
+func (*bounceState) Measure(*rasm.Renderer) (width, height float32) {
 	return 600, 150
 }
 
@@ -103,20 +103,20 @@ func (state *bounceState) Wheel(e *input.Event) int {
 	return 1
 }
 
-func (s *bounceState) step(w, h float32) {
+func (state *bounceState) step(w, h float32) {
 	now := time.Now()
 	dt := float32(0.016)
 
-	if !s.last.IsZero() {
-		dt = float32(now.Sub(s.last).Seconds())
+	if !state.last.IsZero() {
+		dt = float32(now.Sub(state.last).Seconds())
 		if dt > 0.05 {
 			dt = 0.05
 		}
 	}
 
-	s.last = now
-	for i := range s.balls {
-		b := &s.balls[i]
+	state.last = now
+	for i := range state.balls {
+		b := &state.balls[i]
 
 		b.x += b.vx * dt
 		b.y += b.vy * dt

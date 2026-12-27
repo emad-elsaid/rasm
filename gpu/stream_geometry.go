@@ -119,7 +119,7 @@ func ellipseRing(cx, cy, rx, ry, half float32, n int) (outer, inner []vec2) {
 }
 
 // lineNormal is the unit normal of a segment.
-func lineNormal(ax, ay, bx, by float32) (float32, float32) {
+func lineNormal(ax, ay, bx, by float32) (nx, ny float32) {
 	vx, vy := bx-ax, by-ay
 	l := sqrtf(vx*vx + vy*vy)
 

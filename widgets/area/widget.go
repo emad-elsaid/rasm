@@ -133,28 +133,28 @@ func New(editor string, body rasm.Widget, o Opt) *Area {
 }
 
 // Detached forgets region settings when a child leaves the editor.
-func (a *Area) Detached(child *rasm.Base) {
-	if a.rmd.region == child {
-		a.rmd = regionMoveData{}
+func (area *Area) Detached(child *rasm.Base) {
+	if area.rmd.region == child {
+		area.rmd = regionMoveData{}
 	}
 
-	if a.menuRegion == child {
-		a.menuRegion = nil
+	if area.menuRegion == child {
+		area.menuRegion = nil
 	}
 
-	a.zones = slices.DeleteFunc(a.zones, func(zone ActionZone) bool { return zone.Region == child })
-	delete(a.regions, child)
-	a.Stale()
+	area.zones = slices.DeleteFunc(area.zones, func(zone ActionZone) bool { return zone.Region == child })
+	delete(area.regions, child)
+	area.Stale()
 }
 
 // MoveChildrenTo transfers editor contents and region settings together.
-func (a *Area) MoveChildrenTo(dst *Area) {
-	if dst == nil || a == dst {
+func (area *Area) MoveChildrenTo(dst *Area) {
+	if dst == nil || area == dst {
 		return
 	}
 
-	for _, child := range append([]*rasm.Base(nil), a.Kids...) {
-		dst.attach(child, a.regions[child])
+	for _, child := range append([]*rasm.Base(nil), area.Kids...) {
+		dst.attach(child, area.regions[child])
 	}
 }
 
@@ -165,7 +165,7 @@ func (area *Area) Destroy() {
 }
 
 // Measure combines the main view with visible nonoverlapping regions.
-func (area *Area) Measure(rd *rasm.Renderer) (float32, float32) {
+func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
 	// the main region's natural size plus the regions around it
 	var w, h, sideW, sideH float32
 
@@ -503,7 +503,7 @@ type host interface {
 	Transparent() bool
 	ResizeOnly() bool
 	ToggleArea(index, state int)
-	AreaMenu(int, []rasm.MenuItem, bool) []rasm.MenuItem
+	AreaMenu(index int, items []rasm.MenuItem, touch bool) []rasm.MenuItem
 }
 
 // ApplyMode updates the mode during screen layout changes.
@@ -536,13 +536,13 @@ func (area *Area) ApplyMode(mode int) {
 }
 
 // RegionByName is the area's child of a region type ("window" for main).
-func (a *Area) RegionByName(region string) rasm.Widget {
+func (area *Area) RegionByName(region string) rasm.Widget {
 	typ := regionTypeFromName(region)
-	if a == nil || typ < 0 {
+	if area == nil || typ < 0 {
 		return nil
 	}
 
-	if child := a.Region(typ); child != nil {
+	if child := area.Region(typ); child != nil {
 		return child.Widget
 	}
 
@@ -985,7 +985,7 @@ type RegionOpts struct {
 }
 
 // AddRegion attaches a child and assigns its region in this area.
-func (a *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
+func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
 	node := rasm.BaseOf(child)
 	if node == nil {
 		return false
@@ -1000,36 +1000,36 @@ func (a *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
 		return false
 	}
 
-	if prior := a.Region(typ); prior != nil && prior != node {
+	if prior := area.Region(typ); prior != nil && prior != node {
 		return false
 	}
 
-	if !a.attach(node, &Region{Type: typ, Alignment: regionTypeInfo(typ).Alignment}) {
+	if !area.attach(node, &Region{Type: typ, Alignment: regionTypeInfo(typ).Alignment}) {
 		return false
 	}
 
-	a.Relayout()
-	a.applyOptions(node, o)
+	area.Relayout()
+	area.applyOptions(node, o)
 
 	return true
 }
 
 // Register before Add so Accept can distinguish a named region from the main view.
-func (a *Area) attach(child *rasm.Base, r *Region) bool {
+func (area *Area) attach(child *rasm.Base, r *Region) bool {
 	if r != nil {
-		a.storeRegion(child, r)
+		area.storeRegion(child, r)
 	}
 
-	if child.Parent == &a.Base || a.Add(child) {
+	if child.Parent == &area.Base || area.Add(child) {
 		return true
 	}
 
-	delete(a.regions, child)
+	delete(area.regions, child)
 
 	return false
 }
 
-func (a *Area) applyOptions(node *rasm.Base, o RegionOpts) {
+func (area *Area) applyOptions(node *rasm.Base, o RegionOpts) {
 	if o.Side != "" {
 		RegionSetSide(node, o.Side)
 	}
@@ -1059,7 +1059,7 @@ func (a *Area) applyOptions(node *rasm.Base, o RegionOpts) {
 	}
 
 	if o.OnResize != nil {
-		a.regions[node].onResize = o.OnResize
+		area.regions[node].onResize = o.OnResize
 		rasm.On(node, rasm.Handlers{Resize: resizeRegion})
 	}
 }
@@ -1819,12 +1819,12 @@ func regionEnsure(n *rasm.Base) *Region {
 	return r
 }
 
-func (a *Area) storeRegion(n *rasm.Base, r *Region) {
-	if a.regions == nil {
-		a.regions = make(map[*rasm.Base]*Region)
+func (area *Area) storeRegion(n *rasm.Base, r *Region) {
+	if area.regions == nil {
+		area.regions = make(map[*rasm.Base]*Region)
 	}
 
-	a.regions[n] = r
+	area.regions[n] = r
 }
 
 // RegionOf returns a snapshot of an auxiliary region, or nil for the main view or a detached node.
@@ -1897,7 +1897,7 @@ func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, ali
 	}
 }
 
-func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, info regionTypeDef) (int, int) {
+func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, info regionTypeDef) (width, height int) {
 	alignment := region.Alignment
 
 	var naturalW, naturalH float32

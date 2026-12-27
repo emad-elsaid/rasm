@@ -85,7 +85,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *IDSelector) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *IDSelector) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 

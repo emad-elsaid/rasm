@@ -92,8 +92,8 @@ func New(title string, value float64, o Opt) *Number {
 }
 
 // EvalNumber evaluates a numeric expression and rejects nonfinite results.
-func EvalNumber(text string) (float64, bool) {
-	return expr.EvalNumber(text)
+func EvalNumber(expression string) (float64, bool) {
+	return expr.EvalNumber(expression)
 }
 
 // Clamp applies active bounds before rounding whole numbers toward the larger integer on ties.
@@ -137,7 +137,7 @@ func (w *Field) ScalarValue() float64 {
 }
 
 // Bounds reports the limits, increment and which limits are active.
-func (w *Field) Bounds() (float64, float64, float64, bool, bool) {
+func (w *Field) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
 }
 
@@ -307,12 +307,12 @@ func (w *Field) Negate() {
 
 // Activate opens the inline numeric editor.
 func (w *Field) Activate() {
-	text := ""
+	value := ""
 	if !w.Mixed {
-		text = w.FormatNumber(w.Value)
+		value = w.FormatNumber(w.Value)
 	}
 
-	if edit := textfield.BeginEdit(w.OwnerBase(), text, true); edit != nil {
+	if edit := textfield.BeginEdit(w.OwnerBase(), value, true); edit != nil {
 		w.Edit = edit
 	}
 }
@@ -339,7 +339,7 @@ func (w *Field) HasSelection() bool {
 }
 
 // EditDepth returns the active input's undo and redo counts.
-func (w *Field) EditDepth() (int, int) {
+func (w *Field) EditDepth() (undo, redo int) {
 	if w.Edit == nil {
 		return 0, 0
 	}
@@ -548,7 +548,7 @@ func (w *Number) Drag(e *input.Event) int {
 }
 
 // DragOrigin returns the horizontal anchor and value for the current precision.
-func (w *Field) DragOrigin() (float64, float64) {
+func (w *Field) DragOrigin() (x, value float64) {
 	return w.dragX0, w.dragStart
 }
 
@@ -657,7 +657,7 @@ func (w *Number) Leave() int {
 }
 
 // Measure includes the label and formatted value in the preferred width.
-func (w *Field) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	tw := text.PlainWidth(rd, w.Display())
 	if w.Label != "" {
 		tw += text.PlainWidth(rd, w.Label) + text.PlainWidth(rd, ": ")

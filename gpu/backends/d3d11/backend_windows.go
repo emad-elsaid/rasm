@@ -844,7 +844,7 @@ func (b *Backend) upload(w, h int, pixels []byte) *object {
 	return view
 }
 
-func (b *Backend) sampled(w, h int) (*object, *object) {
+func (b *Backend) sampled(w, h int) (texture, resourceView *object) {
 	d := surfaceDesc(w, h, rgba8)
 
 	d.bind = 8

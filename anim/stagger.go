@@ -20,7 +20,7 @@ type Stagger struct {
 	Ease      Ease
 }
 
-func (s *Stagger) origin(grid bool, cols, rows int) (float64, float64) {
+func (s *Stagger) origin(grid bool, cols, rows int) (x, y float64) {
 	from := s.From
 	if from == "" {
 		from = "start"

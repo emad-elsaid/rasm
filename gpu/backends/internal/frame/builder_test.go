@@ -478,8 +478,8 @@ func TestImageSourceUV(t *testing.T) {
 	for _, src := range [][4]float32{
 		{0, 0, 0, 5}, {0, 0, 5, 0}, {20, 0, 5, 5}, {0, 20, 5, 5}, {10, 10, 5, 5},
 	} {
-		_, ok := ImageSourceUV(10, 10, &src)
-		require.False(t, ok, "%v draws nothing on the CPU", src)
+		_, valid := ImageSourceUV(10, 10, &src)
+		require.False(t, valid, "%v draws nothing on the CPU", src)
 	}
 
 	// a negative origin clamps to the edge and keeps its size, as the CPU does

@@ -58,8 +58,8 @@ func (n *Image) SetHeldFrame(frame *int) {
 }
 
 // Measure uses the source size or one widget unit if unavailable.
-func (w *Image) Measure(rd *rasm.Renderer) (float32, float32) {
-	if w, h, ok := w.ImageSize(); ok {
+func (n *Image) Measure(rd *rasm.Renderer) (width, height float32) {
+	if w, h, ok := n.ImageSize(); ok {
 		return float32(w), float32(h)
 	}
 
@@ -67,9 +67,9 @@ func (w *Image) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Draw fits the current image frame to the widget bounds.
-func (w *Image) Draw(rd *rasm.Renderer) {
-	box := [4]float32{float32(w.X), float32(w.Y), float32(w.W), float32(w.H)}
-	rd.DrawNodeImageFit(&w.Base, w.ImageFit, w.ImageFrame, box, rasm.AlphaOr(w, 1, 0.5))
+func (n *Image) Draw(rd *rasm.Renderer) {
+	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
+	rd.DrawNodeImageFit(&n.Base, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 }
 
 // WidgetInfo exposes the image as noninteractive content.

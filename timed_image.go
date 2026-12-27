@@ -31,7 +31,7 @@ func (v *TimedImage) SetFallbackFS(fsys fs.FS, path string) {
 }
 
 // Size returns the current frame or fallback dimensions.
-func (v *TimedImage) Size() (int, int, bool) {
+func (v *TimedImage) Size() (width, height int, ok bool) {
 	return v.frameSize(nil)
 }
 
@@ -58,7 +58,7 @@ func (v *TimedImage) due(now time.Time) bool {
 	return v.Advance != nil && !v.Deadline.IsZero() && !now.Before(v.Deadline)
 }
 
-func (v *TimedImage) frameSize(ctx *Context) (int, int, bool) {
+func (v *TimedImage) frameSize(ctx *Context) (width, height int, ok bool) {
 	if v.Frame != nil {
 		return v.Frame.X, v.Frame.Y, true
 	}

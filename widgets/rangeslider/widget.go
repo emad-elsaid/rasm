@@ -107,8 +107,8 @@ func (w *RangeSlider) ScalarValue() float64 {
 }
 
 // Bounds limits the selected endpoint to its own side of the other handle.
-func (w *RangeSlider) Bounds() (float64, float64, float64, bool, bool) {
-	step := w.step
+func (w *RangeSlider) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
+	step = w.step
 	if step == 0 {
 		step = (w.max - w.min) / 100
 	}
@@ -260,7 +260,7 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 }
 
 // Measure reserves a caption row above the track.
-func (*RangeSlider) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*RangeSlider) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
@@ -334,7 +334,7 @@ func (w *RangeSlider) move(e *input.Event) int {
 	return 1
 }
 
-func (w *RangeSlider) track() (int, int) {
+func (w *RangeSlider) track() (inset, width int) {
 	pad := min(w.W/4, w.H/5, rasm.RendererOf(w).Unit()/3)
 
 	return pad, max(1, w.W-2*pad)

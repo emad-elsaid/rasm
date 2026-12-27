@@ -31,7 +31,7 @@ type Target interface {
 	Device() Device
 	Size() (width, height int)
 	Resize(width, height int) (bool, error)
-	Render(RenderFunc) error
+	Render(draw RenderFunc) error
 	Close()
 }
 

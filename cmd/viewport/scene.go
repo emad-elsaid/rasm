@@ -11,7 +11,7 @@ import (
 )
 
 type renderer interface {
-	draw(gpu.Context, camera) error
+	draw(ctx gpu.Context, cam camera) error
 	close()
 }
 

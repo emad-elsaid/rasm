@@ -8,7 +8,7 @@ import (
 
 const fireNoiseSize = 256
 
-func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (float64, float64, float64) {
+func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (r, g, b float64) {
 	// Warp advected noise into rising, curling sheets of flame.
 	wx := dx + (noiseAt(px*0.022, py*0.018+flowTime)-0.5)*0.78
 	wy := py + flowTime*radius
@@ -18,10 +18,10 @@ func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (flo
 	micro := noiseAt(wx*radius*0.19+8.1, (py+fineTime*radius*1.2)*0.19-42.3)
 	turbulence := 0.30*billow + 0.25*ribbons + 0.26*filaments + 0.19*micro
 
-	r := math.Sqrt(dx*dx + dy*dy)
+	distance := math.Sqrt(dx*dx + dy*dy)
 	sphereNoise := noiseAt(dx*12+seconds*0.17, dy*12+seconds*0.11)
 	sphereEdge := 1 + (sphereNoise-0.5)*0.10
-	sphere := clamp01((sphereEdge - r) * 9)
+	sphere := clamp01((sphereEdge - distance) * 9)
 
 	v := (-dy - 1) / 1.55
 	flame := flameEnvelope(v, dx, py, seconds, flowTime, turbulence)
@@ -34,9 +34,9 @@ func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (flo
 		0.42*clamp01(turbulence*1.5)
 	hot := clamp01((hotNoise-0.77)*5.5) * heat
 	surface := noiseAt(px*0.052+seconds*0.2, py*0.058+seconds*0.32)
-	core := clamp01((1.02-r)*1.55) * sphereHeat
+	core := clamp01((1.02-distance)*1.55) * sphereHeat
 	outer := clamp01((heat - 0.035) * 1.6)
-	bloom := clamp01((1.42-r)*1.8) * clamp01((r-0.94)*2) * 0.11
+	bloom := clamp01((1.42-distance)*1.8) * clamp01((distance-0.94)*2) * 0.11
 	front := clamp01((0.52-(0.6*micro+0.4*filaments))*7) * flame
 
 	red := 204*outer + 32*hot + 15*surface*core + 100*bloom + 30*front
@@ -90,7 +90,7 @@ func flameEnvelope(v, dx, py, seconds, flowTime, turbulence float64) float64 {
 	return flame
 }
 
-func shiftFireballColor(r, g, b, shift float64) (float64, float64, float64) {
+func shiftFireballColor(r, g, b, shift float64) (red, green, blue float64) {
 	maximum := math.Max(r, math.Max(g, b))
 	minimum := math.Min(r, math.Min(g, b))
 	delta := maximum - minimum

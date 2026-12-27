@@ -89,7 +89,7 @@ func (n *Dropdown) Press(e *input.Event) int {
 }
 
 // Measure reserves space for the widest choice unless only icons are shown.
-func (n *Dropdown) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Dropdown) Measure(rd *rasm.Renderer) (width, height float32) {
 	if n.IconOnly {
 		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
 	}

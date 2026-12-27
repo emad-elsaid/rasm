@@ -201,12 +201,12 @@ func (w *Window) Resize(width, height int) {
 }
 
 // Size returns the client dimensions in pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.GetSize()
 }
 
 // GetSize returns the last usable client size, or zero after close.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	if !w.IsOpen() {
 		return 0, 0
 	}
@@ -236,7 +236,7 @@ func (w *Window) WM(key string, a, _ float64) {
 }
 
 // WMGet reports the display scale, primary screen size or client pointer position.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
+func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	if !w.active() {
 		return 0, 0, false
 	}

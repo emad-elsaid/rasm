@@ -254,7 +254,7 @@ func faceVmetrics(f *fontFace) (ascent, height int) {
 	return a, a + ceil26(m.Descent)
 }
 
-func faceUnits(f *fontFace) (int, int, int, int) {
+func faceUnits(f *fontFace) (ascent, descent, lineGap, unitsPerEm int) {
 	if f.data == nil || f.sfnt == nil {
 		return 0, 0, 0, 0
 	}

@@ -71,7 +71,7 @@ func (*ZoomView) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves a viewport independent of the content extent.
-func (*ZoomView) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*ZoomView) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
@@ -130,7 +130,7 @@ func (v *ZoomView) World(x, y int) Point {
 }
 
 // Window rounds a content position to the nearest window pixel.
-func (v *ZoomView) Window(p Point) (int, int) {
+func (v *ZoomView) Window(p Point) (px, py int) {
 	x := float64(v.viewport.Xmin) + v.offset.X + p.X*v.zoom
 	y := float64(v.viewport.Ymin) + v.offset.Y + p.Y*v.zoom
 

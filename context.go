@@ -586,7 +586,7 @@ func (ctx *Context) A11yState() *a11y.State {
 }
 
 // A11yWindow returns the window size and its header and body.
-func (ctx *Context) A11yWindow() (int, int, a11y.Source, a11y.Source) {
+func (ctx *Context) A11yWindow() (width, height int, header, root a11y.Source) {
 	return ctx.WinW, ctx.WinH, accessible(ctx.Header()), accessible(ctx.Root)
 }
 
@@ -1201,7 +1201,7 @@ func (ctx *Context) ContextMenu(x, y, mods int) int {
 }
 
 // Key dispatches a key press with its typed text, key name and modifiers.
-func (ctx *Context) Key(text, keysym string, mods int) int {
+func (ctx *Context) Key(chars, keysym string, mods int) int {
 	if tr := ctx.Trace; tr != nil && tr.Pick != nil && input.KeysymIs(keysym, "Escape") {
 		ctx.pickEscape = true
 
@@ -1214,7 +1214,7 @@ func (ctx *Context) Key(text, keysym string, mods int) int {
 		ctx.pickEscape = false
 	}
 
-	return ctx.inputEntry(func() int { return ctx.inKey(text, keysym, mods, false) })
+	return ctx.inputEntry(func() int { return ctx.inKey(chars, keysym, mods, false) })
 }
 
 // KeyRelease clears a matching held key and dispatches the release to key handlers.
@@ -3031,11 +3031,11 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 	return 0
 }
 
-func (ctx *Context) inKey(text, keysym string, mods int, imeCommit bool) int {
+func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	ctx.dismissTouchForInput()
 	ctx.DismissHover()
 
-	if ctx.IME.Composing() && (text != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
+	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
 		return 1
 	}
 
@@ -3044,7 +3044,7 @@ func (ctx *Context) inKey(text, keysym string, mods int, imeCommit bool) int {
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
-	e.Text, e.Keysym = text, keysym
+	e.Text, e.Keysym = chars, keysym
 
 	if !imeCommit {
 		if result, captured := ctx.Popups.captureKey(&e); captured {
@@ -4270,10 +4270,11 @@ func (ctx *Context) touchHold() DoublePresser {
 		return nil
 	}
 
-	if editor, ok := n.Widget.(interface {
+	editor, ok := n.Widget.(interface {
 		DoublePresser
 		SelectingText() bool
-	}); ok && editor.SelectingText() {
+	})
+	if ok && editor.SelectingText() {
 		return editor
 	}
 

@@ -64,7 +64,7 @@ func (*Gizmo) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests a square ten units across by default.
-func (g *Gizmo) Measure(rd *rasm.Renderer) (float32, float32) {
+func (g *Gizmo) Measure(rd *rasm.Renderer) (width, height float32) {
 	s := g.HeightUnits * rd.LayoutUnit()
 
 	return s, s

@@ -144,12 +144,12 @@ func (w *Window) Resize(width, height int) {
 }
 
 // Size returns the drawable dimensions in pixels.
-func (w *Window) Size() (int, int) {
+func (w *Window) Size() (width, height int) {
 	return w.GetSize()
 }
 
 // GetSize returns zero dimensions for a closed window.
-func (w *Window) GetSize() (int, int) {
+func (w *Window) GetSize() (width, height int) {
 	if !w.IsOpen() {
 		return 0, 0
 	}
@@ -263,7 +263,7 @@ func (w *Window) WM(key string, a, b float64) {
 }
 
 // WMGet reads the display scale and current screen size.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
+func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	if !w.IsOpen() {
 		return 0, 0, false
 	}

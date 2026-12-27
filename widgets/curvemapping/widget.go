@@ -84,9 +84,9 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
 	root.layout.Init(root, options, []rasm.Widget{tools, graph})
 
-	if enum := root.selector; enum != nil {
-		rasm.On(enum, rasm.Handlers{Change: func(rasm.Widget) {
-			graph.SetChannel(int(enum.Value))
+	if selector := root.selector; selector != nil {
+		rasm.On(selector, rasm.Handlers{Change: func(rasm.Widget) {
+			graph.SetChannel(int(selector.Value))
 		}})
 	}
 
@@ -97,7 +97,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *CurveMapping) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *CurveMapping) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 
@@ -252,9 +252,9 @@ func CurveEvaluateChannel(n *CurveMapping, channel string, x float64) float64 {
 	return 0
 }
 
-func (n *CurveMapping) notify() {
-	if n != nil && n.onChange != nil {
-		n.onChange(CurveChannel(n), CurvePoints(n))
+func (w *CurveMapping) notify() {
+	if w != nil && w.onChange != nil {
+		w.onChange(CurveChannel(w), CurvePoints(w))
 	}
 }
 

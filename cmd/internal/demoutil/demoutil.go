@@ -27,7 +27,7 @@ func Px(r *gpu.Raster, x, y int) uint32 {
 }
 
 // RGB unpacks the color channels of an ARGB pixel.
-func RGB(px uint32) (int, int, int) {
+func RGB(px uint32) (r, g, b int) {
 	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
 }
 

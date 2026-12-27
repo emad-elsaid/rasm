@@ -21,9 +21,9 @@ func main() {
 		"Direction", [3]float64{-0.35, 0.45, 0.82},
 		normal.Opt{},
 	)
-	panel := panel.New("Normal Ball", panel.Opt{}, ball)
+	controls := panel.New("Normal Ball", panel.Opt{}, ball)
 	// #endregion editor-normal-ball
-	example.Show("editor-normal-ball", 300, 300, panel)
+	example.Show("editor-normal-ball", 300, 300, controls)
 }
 
 func alternate() {
@@ -32,7 +32,7 @@ func alternate() {
 		"Large direction", [3]float64{0.7, -0.2, 0.68},
 		normal.Opt{Size: new(6.0)},
 	)
-	panel := panel.New("Large Normal Ball", panel.Opt{}, ball)
+	controls := panel.New("Large Normal Ball", panel.Opt{}, ball)
 	// #endregion editor-normal-ball-alternate
-	example.Show("editor-normal-ball", 340, 340, panel)
+	example.Show("editor-normal-ball", 340, 340, controls)
 }

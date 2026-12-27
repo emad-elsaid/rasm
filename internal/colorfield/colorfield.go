@@ -27,14 +27,14 @@ func Hue(right, up float32) float32 {
 }
 
 // Offset returns the screen displacement for a wheel hue and radius.
-func Offset(hue, radius float32) (float32, float32) {
+func Offset(hue, radius float32) (dx, dy float32) {
 	a := 2*float32(math.Pi)*hue + float32(math.Pi/2)
 
 	return float32(math.Cos(float64(-a))) * radius, -float32(math.Sin(float64(-a))) * radius
 }
 
 // RGB converts HSV to RGB without wrapping the hue.
-func RGB(h, s, v float32) (float32, float32, float32) {
+func RGB(h, s, v float32) (red, green, blue float32) {
 	h = float32(h * 6)
 
 	r := float32(math.Abs(float64(h-3))) - 1

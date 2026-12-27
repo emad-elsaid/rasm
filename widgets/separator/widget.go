@@ -45,7 +45,7 @@ func (w *Separator) SetFactor(f float64) {
 }
 
 // Measure reserves thickness perpendicular to the divider.
-func (w *Separator) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Separator) Measure(rd *rasm.Renderer) (width, height float32) {
 	size := max(1, float32(w.Factor)*rd.LayoutUnit())
 	if w.Vertical {
 		return size, 0
@@ -72,7 +72,7 @@ func (w *Separator) Draw(rd *rasm.Renderer) {
 }
 
 // SetLine controls whether a separator draws a line or only adds space.
-func (v *Separator) SetLine(on bool) {
-	n := &v.Base
-	n.UpdateStyle(&v.Line, on, false)
+func (w *Separator) SetLine(on bool) {
+	n := &w.Base
+	n.UpdateStyle(&w.Line, on, false)
 }

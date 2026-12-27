@@ -30,8 +30,8 @@ func New(opt Opt, items ...rasm.Widget) *Menubar {
 }
 
 // Detached clears the removed control's layout rules and cached size.
-func (w *Menubar) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
+func (n *Menubar) Detached(child *rasm.Base) {
+	n.layout.Detached(child)
 }
 
 // WidgetInfo exposes the container as a menu bar.
@@ -63,8 +63,8 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 }
 
 // Measure reserves one control band plus the bar's padding.
-func (n *Menubar) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, _ := n.layout.Measure(rd)
+func (n *Menubar) Measure(rd *rasm.Renderer) (width, height float32) {
+	width, _ = n.layout.Measure(rd)
 
 	return width, rd.LayoutUnit() + 2*n.layout.Inset(rd)
 }

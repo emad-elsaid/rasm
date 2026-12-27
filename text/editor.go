@@ -12,13 +12,13 @@ import (
 // Clipboard exchanges plain text with an editor.
 type Clipboard interface {
 	PasteText() (string, bool)
-	Set(string)
+	Set(s string)
 }
 
 // Metrics maps edited text to visual positions.
 type Metrics interface {
-	TextLayout(string, bool) *Run
-	TextWidth(string, bool) float32
+	TextLayout(s string, bold bool) *Run
+	TextWidth(s string, bold bool) float32
 }
 
 // Editor holds text, selection, composition and undo state for an active edit.

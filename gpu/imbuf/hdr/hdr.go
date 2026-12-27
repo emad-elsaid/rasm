@@ -58,13 +58,8 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 
 	var hh, ww int
 
-	if n, err := fmt.Sscanf(
-		string(line),
-		"-Y %d +X %d",
-		&hh,
-		&ww,
-	); n != 2 || err != nil ||
-		!imbuf.ValidDimensions(ww, hh) {
+	n, err := fmt.Sscanf(string(line), "-Y %d +X %d", &hh, &ww)
+	if n != 2 || err != nil || !imbuf.ValidDimensions(ww, hh) {
 		return 0, 0, 0, false
 	}
 
@@ -226,7 +221,7 @@ func Decoder() imbuf.Decoder {
 	return codec.Still(imbuf.ImageHDR, isHDR, probe, decodeHDR)
 }
 
-func probe(data []byte) (int, int, bool) {
+func probe(data []byte) (width, height int, valid bool) {
 	w, h, _, ok := hdrHeader(data)
 
 	return w, h, ok

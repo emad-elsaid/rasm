@@ -22,20 +22,20 @@ func main() {
 	}
 
 	// #region image
-	image := image.New(
+	picture := image.New(
 		"sample.png",
 		image.Opt{FS: assets, Fit: "contain"},
 	)
 	// #endregion image
-	example.ShowFilled("Image", 420, 300, image)
+	example.ShowFilled("Image", 420, 300, picture)
 }
 
 func alternate() {
 	// #region image-alternate
-	image := image.New(
+	picture := image.New(
 		"sample.png",
 		image.Opt{FS: assets, Fit: "cover"},
 	)
 	// #endregion image-alternate
-	example.ShowFilled("Image alternate", 420, 300, image)
+	example.ShowFilled("Image alternate", 420, 300, picture)
 }

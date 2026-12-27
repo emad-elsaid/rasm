@@ -14,7 +14,7 @@ const TargetSlot = -3
 
 // Surface owns one native color attachment and its sampling view.
 type Surface interface {
-	Render(gpu.Target, gpu.RenderFunc) error
+	Render(target gpu.Target, draw gpu.RenderFunc) error
 	Release()
 }
 
@@ -185,7 +185,7 @@ func (t *target) Device() gpu.Device {
 	return t.owner.device
 }
 
-func (t *target) Size() (int, int) {
+func (t *target) Size() (width, height int) {
 	return t.width, t.height
 }
 

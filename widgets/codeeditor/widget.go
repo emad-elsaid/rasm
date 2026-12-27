@@ -288,10 +288,10 @@ func (w *CodeEditor) completionKey(key string) bool {
 	case "Escape":
 		w.choices = nil
 	case "Tab", "Return", "KP_Enter":
-		text := w.choices[w.choice]
+		choice := w.choices[w.choice]
 
 		w.choices = nil
-		w.accept(text)
+		w.accept(choice)
 	default:
 		w.choices = nil
 
@@ -301,7 +301,7 @@ func (w *CodeEditor) completionKey(key string) bool {
 	return true
 }
 
-func (w *CodeEditor) accept(text string) {
+func (w *CodeEditor) accept(choice string) {
 	if !w.HasSelection() {
 		s := w.TextValue()
 		end := textarea.Caret(&w.Textarea)
@@ -319,7 +319,7 @@ func (w *CodeEditor) accept(text string) {
 		textarea.SetSelection(&w.Textarea, start, end)
 	}
 
-	w.Textarea.Key(&input.Event{Keysym: "Paste", Text: text})
+	w.Textarea.Key(&input.Event{Keysym: "Paste", Text: choice})
 }
 
 func (w *CodeEditor) refresh() {

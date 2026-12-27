@@ -274,7 +274,7 @@ func (w *Table[T]) refresh() {
 	w.Invalidate()
 }
 
-func (w *Table[T]) headerAt(x int) (int, int) {
+func (w *Table[T]) headerAt(x int) (col, divider int) {
 	pad := w.RowPad()
 	w.layout()
 

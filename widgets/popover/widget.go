@@ -80,7 +80,7 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves at least two units of width for the button.
-func (n *Popover) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Popover) Measure(rd *rasm.Renderer) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	return max(text.Width(rd, n.caption.Text, n.Icon)+2*unit, 2*unit), unit

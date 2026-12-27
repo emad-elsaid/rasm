@@ -153,10 +153,11 @@ func (app *Application) NewWindowWithRenderer(
 
 func (app *Application) start() error {
 	if class("NSApplication") == 0 {
-		if _, err := purego.Dlopen(
+		_, err := purego.Dlopen(
 			"/System/Library/Frameworks/AppKit.framework/AppKit",
 			purego.RTLD_LAZY|purego.RTLD_GLOBAL,
-		); err != nil {
+		)
+		if err != nil {
 			return fmt.Errorf("cocoa: load AppKit: %w", err)
 		}
 	}

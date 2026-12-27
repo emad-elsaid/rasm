@@ -169,9 +169,9 @@ func (c *chat) selecting() bool {
 		return false
 	}
 
-	text, ok := ctx.Focus.Widget.(*richtext.Richtext)
+	selection, ok := ctx.Focus.Widget.(*richtext.Richtext)
 
-	return ctx.Grab != nil || ok && text.SelectedText() != ""
+	return ctx.Grab != nil || ok && selection.SelectedText() != ""
 }
 
 // The simulated provider uses blank lines only between independent Markdown blocks.

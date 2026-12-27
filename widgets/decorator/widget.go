@@ -30,7 +30,7 @@ func New(value bool, o Opt) *Decorator {
 }
 
 // Measure reserves a one-unit square for the keyframe icon.
-func (b *Decorator) Measure(rd *rasm.Renderer) (float32, float32) {
+func (b *Decorator) Measure(rd *rasm.Renderer) (width, height float32) {
 	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 

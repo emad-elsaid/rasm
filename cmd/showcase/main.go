@@ -153,13 +153,13 @@ func (d *demo) refreshRender() {
 		detail = strings.Join(missing, "; ")
 	}
 
-	text := rendererText(plan, actual, host.Name())
-	if text == d.shownText && detail == d.shownTitle {
+	description := rendererText(plan, actual, host.Name())
+	if description == d.shownText && detail == d.shownTitle {
 		return
 	}
 
-	d.shownText, d.shownTitle = text, detail
-	d.render.SetText(text)
+	d.shownText, d.shownTitle = description, detail
+	d.render.SetText(description)
 	d.render.SetTooltip(tooltip.Text(detail))
 }
 
@@ -277,8 +277,8 @@ func (d *demo) showInspector() {
 	}
 }
 
-func (d *demo) inspectorButton(text string) *button.Button {
-	return button.New(text, button.Opt{
+func (d *demo) inspectorButton(label string) *button.Button {
+	return button.New(label, button.Opt{
 		Disabled: d.tools == nil,
 		Tooltip:  tooltip.Text("Inspect this window (Ctrl+Shift+I)"), OnClick: d.showInspector,
 	})
@@ -442,16 +442,16 @@ func (d *demo) setupTabs(startTab int, size [2]int, opts app.Opts) {
 		d.app.Bind("ctrl+shift+i", d.showInspector)
 	}
 
-	pages, tabs := d.buildPages()
+	pages, tabBar := d.buildPages()
 
-	d.tabs = tabs
+	d.tabs = tabBar
 	root.Add(d.buildHeader())
-	root.Add(tabs)
-	root.SetItem(tabs, flex.Item{Grow: 1})
+	root.Add(tabBar)
+	root.SetItem(tabBar, flex.Item{Grow: 1})
 	root.Add(d.buildFooter())
 
 	if startTab > 0 && startTab < len(d.pages) {
-		tabs.Select(startTab)
+		tabBar.Select(startTab)
 	}
 
 	for i := 0; i < len(pages) && i < 10; i++ {
@@ -493,9 +493,9 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 	}
 
 	draw := func() error {
-		_, err := d.app.Render(w, h, true)
+		_, renderErr := d.app.Render(w, h, true)
 
-		return err
+		return renderErr
 	}
 
 	frames, elapsed, err := measureFrames(draw, duration, backend, pixels)
@@ -933,7 +933,7 @@ func (d *demo) clickCounter() rasm.Widget {
 
 func (d *demo) inputsPage() rasm.Widget {
 	booleans := booleanInputs()
-	text := d.textInputs()
+	inputs := d.textInputs()
 
 	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
 		drow(
@@ -975,7 +975,7 @@ func (d *demo) inputsPage() rasm.Widget {
 	return page(
 		"Text, numbers, booleans and vectors. The footer reports the latest change.",
 		booleans,
-		text,
+		inputs,
 		numbers,
 		vectors,
 		raw,
@@ -984,7 +984,7 @@ func (d *demo) inputsPage() rasm.Widget {
 
 func (d *demo) textInputs() rasm.Widget {
 	echo := text.New("the live field echoes here", text.Opt{Muted: true})
-	text := section("Text", "Touch and hold a word to select it. Drag the handles or tap an editing action.",
+	textSection := section("Text", "Touch and hold a word to select it. Drag the handles or tap an editing action.",
 		row.New(row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(2)}, Spacing: new(8)},
 			textfield.New("Name", "Cube", textfield.Opt{OnChange: func(v string) {
 				echo.SetText("name → " + v)
@@ -1008,7 +1008,7 @@ func (d *demo) textInputs() rasm.Widget {
 		}),
 	)
 
-	return text
+	return textSection
 }
 
 func (d *demo) typedEvents() rasm.Widget {
@@ -1073,7 +1073,7 @@ func (d *demo) choicesPage() rasm.Widget {
 	)
 
 	preview := swatch.New("Preview", colors.Color3(0.25, 0.55, 0.95), swatch.Opt{})
-	colors := section(
+	colorSection := section(
 		"Color",
 		"Swatches open the full picker on click; circle, square and no-alpha are options.",
 		fixedRow(
@@ -1096,7 +1096,7 @@ func (d *demo) choicesPage() rasm.Widget {
 		),
 	)
 
-	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, colors)
+	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, colorSection)
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
@@ -1383,7 +1383,7 @@ func (d *demo) nodeGraph() rasm.Widget {
 	return graph
 }
 
-func (d *demo) colorEditors() (rasm.Widget, rasm.Widget) {
+func (d *demo) colorEditors() (rampSection, curveSection rasm.Widget) {
 	ramp := colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: colors.Color3(0.05, 0.05, 0.12)},
 		{Pos: 0.45, Color: colors.Color3(0.1, 0.5, 0.95)},
@@ -1417,7 +1417,7 @@ func (d *demo) colorEditors() (rasm.Widget, rasm.Widget) {
 func (d *demo) motionPage() rasm.Widget {
 	easePanel := easingBars()
 
-	colors := make([]rasm.Widget, 0, 4)
+	swatches := make([]rasm.Widget, 0, 4)
 
 	pairs := [][2]string{
 		{"#ff5a5f", "#2ec4b6"},
@@ -1426,11 +1426,11 @@ func (d *demo) motionPage() rasm.Widget {
 		{"#8338ec", "#fb5607"},
 	}
 	for i, p := range pairs {
-		colors = append(colors, tweenColor(p[0], p[1], time.Duration(1200+250*i)*time.Millisecond, 0))
+		swatches = append(swatches, tweenColor(p[0], p[1], time.Duration(1200+250*i)*time.Millisecond, 0))
 	}
 
 	colorPanel := section("Animated color", "Animating the color property repaints the swatch each tick.",
-		drow(colors...),
+		drow(swatches...),
 	)
 
 	wave := make([]rasm.Widget, 0, 12)
@@ -1493,7 +1493,7 @@ func (d *demo) motionControls() rasm.Widget {
 }
 
 func (d *demo) layoutPage() rasm.Widget {
-	grid := layoutGrid()
+	layout := layoutGrid()
 	left := box.New(box.Opt{Padding: 8}, text.New("left · weight 1", text.Opt{}))
 	mid := box.New(box.Opt{Padding: 8}, text.New("middle · weight 2", text.Opt{}))
 	right := box.New(box.Opt{Padding: 8}, text.New("right · weight 3", text.Opt{}))
@@ -1550,7 +1550,7 @@ func (d *demo) layoutPage() rasm.Widget {
 	)
 
 	return page("Containers decide the geometry: grids, weights, splits, scroll viewports and panels.",
-		grid, weights, splitPanel, scrollPanel, tabsPanel, panels)
+		layout, weights, splitPanel, scrollPanel, tabsPanel, panels)
 }
 
 func (d *demo) nestedTabs() rasm.Widget {
@@ -1597,7 +1597,7 @@ func (d *demo) menusPage() rasm.Widget {
 		{Text: "Weight", OnClick: func() { d.flashf("pie → Weight") }},
 		{Text: "Texture", OnClick: func() { d.flashf("pie → Texture") }},
 	}
-	pie := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
+	pieSection := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
 		fixedRow(button.New("Open pie menu", button.Opt{Icon: icons.EditmodeHlt(), OnClick: func() {
 			pie.Show(d.app.Ctx, pieItems, "Mode", 700, 400)
 			d.flashf("pie menu opened")
@@ -1621,7 +1621,7 @@ func (d *demo) menusPage() rasm.Widget {
 		"Menus are ordinary context popups: pulldowns, pies and context menus.",
 		menusView,
 		pop,
-		pie,
+		pieSection,
 		codeMenu,
 		context,
 	)
@@ -1764,16 +1764,16 @@ func (d *demo) splitScreen() *screen.Screen {
 			text.New("Properties", text.Opt{}),
 		},
 	})
-	screen := screen.New(screen.Opt{
+	workspace := screen.New(screen.Opt{
 		Axis:   screen.AxisV,
 		Factor: 0.62,
 		OnChange: func(layout string) {
 			d.flashf("screen layout → %s", layout)
 		},
 	}, left, right)
-	screen.SetHeight(20)
+	workspace.SetHeight(20)
 
-	return screen
+	return workspace
 }
 
 func (d *demo) mediaPage() rasm.Widget {
@@ -1806,11 +1806,11 @@ func (d *demo) mediaPage() rasm.Widget {
 	still := image.New(d.assets.checker, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	still.SetHeight(5)
 
-	anim := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
-	anim.SetHeight(7)
+	animated := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
+	animated.SetHeight(7)
 
 	images := section("Still and animated", "Rasm decodes at the drawn size and keeps GIF frames moving.",
-		drow(still, anim),
+		drow(still, animated),
 	)
 
 	videoPanel := d.videoSection()

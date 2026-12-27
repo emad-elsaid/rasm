@@ -21,13 +21,13 @@ func main() {
 	}
 
 	// #region custom-widget
-	lamp := lamp.New()
+	light := lamp.New()
 
-	lamp.On = true
+	light.On = true
 
 	root := split.New(
-		lamp,
-		lampInspector(lamp),
+		light,
+		lampInspector(light),
 		split.Opt{Factor: new(.64)},
 	)
 
@@ -36,7 +36,7 @@ func main() {
 }
 
 // #region lamp-controls
-func lampInspector(lamp *lamp.Lamp) *column.Column {
+func lampInspector(light *lamp.Lamp) *column.Column {
 	control := func(label string, field *float32, low, high float64) *slider.Slider {
 		opts := slider.Opt{
 			Min:       &low,
@@ -46,7 +46,7 @@ func lampInspector(lamp *lamp.Lamp) *column.Column {
 			OnChange: func(v float64) {
 				*field = float32(v)
 
-				lamp.Invalidate()
+				light.Invalidate()
 			},
 		}
 
@@ -57,13 +57,13 @@ func lampInspector(lamp *lamp.Lamp) *column.Column {
 		column.Opt{},
 		panel.New("Shape",
 			panel.Opt{},
-			control("Size", &lamp.Size, .5, 1.25),
-			control("Height", &lamp.Height, .5, 1.8),
+			control("Size", &light.Size, .5, 1.25),
+			control("Height", &light.Height, .5, 1.8),
 		),
 		panel.New("Light",
 			panel.Opt{},
-			control("Glow", &lamp.Glow, 0, 2),
-			control("Hue", &lamp.Hue, 0, 360),
+			control("Glow", &light.Glow, 0, 2),
+			control("Hue", &light.Hue, 0, 360),
 		),
 	)
 }

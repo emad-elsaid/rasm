@@ -25,12 +25,12 @@ func main() {
 			Toggles: map[string]bool{"hide": true},
 		}),
 	)
-	tree := tree.New(
+	hierarchy := tree.New(
 		[]*tree.Node{root},
 		tree.Opt{Rows: 4},
 	)
 	// #endregion tree-item
-	example.Show("tree-item", 360, 220, tree)
+	example.Show("tree-item", 360, 220, hierarchy)
 }
 
 func alternate() {
@@ -48,10 +48,10 @@ func alternate() {
 	)
 	root.SetExpanded(true)
 
-	tree := tree.New(
+	hierarchy := tree.New(
 		[]*tree.Node{root},
 		tree.Opt{Rows: 5},
 	)
 	// #endregion tree-item-alternate
-	example.Show("tree-item-alternate", 360, 240, tree)
+	example.Show("tree-item-alternate", 360, 240, hierarchy)
 }

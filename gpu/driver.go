@@ -19,20 +19,20 @@ type Backend interface {
 // Offscreen copies a completed ARGB frame into caller-owned memory.
 type Offscreen interface {
 	Backend
-	ReadFrame([]uint32) error
+	ReadFrame(dst []uint32) error
 }
 
 // OffscreenDriver opens a renderer without a native window.
 type OffscreenDriver interface {
 	Driver
-	OpenOffscreen(*Runtime) (Offscreen, error)
+	OpenOffscreen(rt *Runtime) (Offscreen, error)
 }
 
 // Readback also copies damaged regions into a shared presentation buffer.
 type Readback interface {
 	Offscreen
 	FrameSize() (int, int)
-	ReadFrameRegions([]uint32, [][4]int) error
+	ReadFrameRegions(dst []uint32, regions [][4]int) error
 }
 
 // ReadbackDriver opens a shared-memory source at the initial frame size.
@@ -45,7 +45,7 @@ type ReadbackDriver interface {
 type X11Surface interface {
 	Backend
 	Present() error
-	SetVSync(bool) bool
+	SetVSync(on bool) bool
 }
 
 // X11Driver opens a surface on the host's display, which must outlive the backend.
@@ -85,7 +85,7 @@ type AndroidDriver interface {
 type CocoaSurface interface {
 	Backend
 	SetDrawableSize(width, height int)
-	SetDisplaySync(bool)
+	SetDisplaySync(on bool)
 	Presented() bool
 	Err() error
 }

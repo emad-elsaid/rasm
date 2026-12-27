@@ -88,17 +88,17 @@ func (*Normal) WidgetInfo() rasm.Metadata {
 }
 
 // Press sets the vector from the pointer, clamping to the rim.
-func (w *Normal) Press(e *input.Event) int {
-	return normalAim(w, e)
+func (n *Normal) Press(e *input.Event) int {
+	return normalAim(n, e)
 }
 
 // Drag updates the vector and emits a change at each position.
-func (w *Normal) Drag(e *input.Event) int {
-	return normalAim(w, e)
+func (n *Normal) Drag(e *input.Event) int {
+	return normalAim(n, e)
 }
 
 // Measure requests a square with sides of HeightUnits renderer units.
-func (n *Normal) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Normal) Measure(rd *rasm.Renderer) (width, height float32) {
 	s := n.HeightUnits * rd.LayoutUnit()
 
 	return s, s
@@ -155,16 +155,16 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 }
 
 // LabelValue returns the control's label.
-func (w *Normal) LabelValue() string {
-	return w.Label
+func (n *Normal) LabelValue() string {
+	return n.Label
 }
 
 // SetLabel sets the control's label.
-func (w *Normal) SetLabel(s string) {
-	w.Label = s
+func (n *Normal) SetLabel(s string) {
+	n.Label = s
 
-	w.Relayout()
-	w.Invalidate()
+	n.Relayout()
+	n.Invalidate()
 }
 
 func (n *Normal) store(value [3]float64) {

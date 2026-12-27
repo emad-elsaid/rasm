@@ -112,7 +112,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *PropertyInspector) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *PropertyInspector) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 

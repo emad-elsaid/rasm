@@ -101,7 +101,7 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func buildTextAreas() (*rasm.Context, *textarea.Textarea, *textarea.Textarea) {
+func buildTextAreas() (context *rasm.Context, editor, selection *textarea.Textarea) {
 	root := column.New(column.Opt{})
 
 	root.Padding = 14

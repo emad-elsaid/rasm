@@ -154,8 +154,8 @@ func (v *Video) Autoplay() bool {
 }
 
 // Measure uses the source size or 300 by 150 pixels if unavailable.
-func (w *Video) Measure(rd *rasm.Renderer) (float32, float32) {
-	if w, h, ok := w.ImageSize(); ok {
+func (v *Video) Measure(rd *rasm.Renderer) (width, height float32) {
+	if w, h, ok := v.ImageSize(); ok {
 		return float32(w), float32(h)
 	}
 
@@ -163,9 +163,9 @@ func (w *Video) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Draw paints only the current frame or poster inside the widget bounds.
-func (w *Video) Draw(rd *rasm.Renderer) {
-	box := [4]float32{float32(w.X), float32(w.Y), float32(w.W), float32(w.H)}
-	rd.DrawNodeImageFit(&w.Base, w.ImageFit, 0, box, rasm.AlphaOr(w, 1, 0.5))
+func (v *Video) Draw(rd *rasm.Renderer) {
+	box := [4]float32{float32(v.X), float32(v.Y), float32(v.W), float32(v.H)}
+	rd.DrawNodeImageFit(&v.Base, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
 }
 
 // WidgetInfo identifies a passive video surface.
@@ -216,6 +216,86 @@ func (m *movie) seek(target time.Duration) error {
 		}
 
 		target = max(0, target-(actual-target)-1)
+	}
+}
+
+// Playback states.
+const (
+	Loading = iota
+	Playing
+	Paused
+	Ended
+	Error
+)
+
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+// ErrUnsupported indicates a video the decoder cannot handle.
+const ErrUnsupported sentinel = "rasm: unsupported video"
+
+// Player decodes silent H.264 MP4 frames on the owning UI goroutine.
+type Player struct {
+	movie
+	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
+	texture     weak.Pointer[gpu.Texture]
+	texGen      uint32
+	texKey      gpu.PixmapKey
+	err         error
+	source      string
+	reader      io.ReadSeeker
+	fsys        fs.FS
+	image       rasm.TimedImage
+	loaded      bool
+	failed      bool
+	paused      bool
+	finished    bool
+	seeking     bool
+	loop        bool
+
+	pts      time.Duration
+	duration time.Duration
+	seekT    time.Duration
+	rate     float64
+
+	state    int
+	listener func(*Player, int, any)
+	data     any
+}
+
+// Open starts in Loading and returns nil for an empty source.
+func Open(src string) *Player {
+	return OpenFS(nil, src)
+}
+
+// OpenFS reads the video and its poster from fsys, or disk if nil.
+func OpenFS(fsys fs.FS, src string) *Player {
+	if src == "" {
+		return nil
+	}
+
+	return newPlayer(fsys, src, nil)
+}
+
+// OpenReader borrows a seekable MP4 source for the player's lifetime without closing it.
+func OpenReader(src io.ReadSeeker) *Player {
+	if src == nil {
+		return nil
+	}
+
+	return newPlayer(nil, "", src)
+}
+
+func newPlayer(fsys fs.FS, path string, reader io.ReadSeeker) *Player {
+	return &Player{
+		source: path,
+		fsys:   fsys,
+		reader: reader,
+		rate:   1,
+		state:  Loading,
 	}
 }
 
@@ -338,7 +418,7 @@ func (v *Player) Duration() time.Duration {
 }
 
 // Size returns the frame dimensions or the poster size before playback.
-func (v *Player) Size() (int, int, bool) {
+func (v *Player) Size() (width, height int, ok bool) {
 	if v == nil {
 		return 0, 0, false
 	}
@@ -415,15 +495,15 @@ func (v *Player) decode(seek bool) (err error) {
 	}()
 
 	if !v.loaded {
-		if err := v.openMovie(); err != nil {
-			return err
+		if openErr := v.openMovie(); openErr != nil {
+			return openErr
 		}
 	}
 
 	if seek && (v.loaded || v.seekT > 0) {
 		v.seekT = min(v.seekT, v.duration)
-		if err := v.seek(v.seekT); err != nil {
-			return err
+		if seekErr := v.seek(v.seekT); seekErr != nil {
+			return seekErr
 		}
 
 		v.codec.Flush()
@@ -630,86 +710,6 @@ func (v *Player) advance(now time.Time) {
 	}
 
 	v.image.Invalidate()
-}
-
-// Playback states.
-const (
-	Loading = iota
-	Playing
-	Paused
-	Ended
-	Error
-)
-
-type sentinel string
-
-func (e sentinel) Error() string {
-	return string(e)
-}
-
-// ErrUnsupported indicates a video the decoder cannot handle.
-const ErrUnsupported sentinel = "rasm: unsupported video"
-
-// Player decodes silent H.264 MP4 frames on the owning UI goroutine.
-type Player struct {
-	movie
-	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
-	texture     weak.Pointer[gpu.Texture]
-	texGen      uint32
-	texKey      gpu.PixmapKey
-	err         error
-	source      string
-	reader      io.ReadSeeker
-	fsys        fs.FS
-	image       rasm.TimedImage
-	loaded      bool
-	failed      bool
-	paused      bool
-	finished    bool
-	seeking     bool
-	loop        bool
-
-	pts      time.Duration
-	duration time.Duration
-	seekT    time.Duration
-	rate     float64
-
-	state    int
-	listener func(*Player, int, any)
-	data     any
-}
-
-// Open starts in Loading and returns nil for an empty source.
-func Open(src string) *Player {
-	return OpenFS(nil, src)
-}
-
-// OpenFS reads the video and its poster from fsys, or disk if nil.
-func OpenFS(fsys fs.FS, src string) *Player {
-	if src == "" {
-		return nil
-	}
-
-	return newPlayer(fsys, src, nil)
-}
-
-// OpenReader borrows a seekable MP4 source for the player's lifetime without closing it.
-func OpenReader(src io.ReadSeeker) *Player {
-	if src == nil {
-		return nil
-	}
-
-	return newPlayer(nil, "", src)
-}
-
-func newPlayer(fsys fs.FS, path string, reader io.ReadSeeker) *Player {
-	return &Player{
-		source: path,
-		fsys:   fsys,
-		reader: reader,
-		rate:   1,
-		state:  Loading,
-	}
 }
 
 func (v *Player) changed() {

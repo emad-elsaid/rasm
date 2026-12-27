@@ -58,7 +58,7 @@ func (z *glyphRaster) gray(w, h int) *image.Gray {
 	return &z.scratch
 }
 
-func (z *glyphRaster) verticalBounds(g runGlyph) (fixed.Int26_6, fixed.Int26_6) {
+func (z *glyphRaster) verticalBounds(g runGlyph) (minY, maxY fixed.Int26_6) {
 	var cached *[2]fixed.Int26_6
 
 	if g.shape == nil && g.r >= 0 && g.r < rune(len(g.face.vertical)) {
@@ -224,7 +224,7 @@ func (z *glyphRaster) rasterize(path *vector.Rasterizer, size image.Point) {
 	path.Draw(&z.mask, z.mask.Rect, image.Opaque, image.Point{})
 }
 
-func lcdCoverage(dst *image.Gray, mode Mode) ([]byte, []byte) {
+func lcdCoverage(dst *image.Gray, mode Mode) (grayscale, subpixel []byte) {
 	w := dst.Stride / 3
 	mask := make([]byte, len(dst.Pix)/3)
 	lcd := make([]byte, len(mask)*4)

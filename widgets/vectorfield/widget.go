@@ -82,7 +82,7 @@ func (w *VectorField) SetTooltip(content rasm.Widget) {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *VectorField) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *VectorField) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 

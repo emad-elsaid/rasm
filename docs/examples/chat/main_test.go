@@ -24,8 +24,8 @@ func TestNewChat(t *testing.T) {
 			c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
 			c.appendBatch(reply(prompt))
 
-			_, drawErr := c.app.Render(640, 480, false)
-			require.NoError(t, drawErr)
+			_, err := c.app.Render(640, 480, false)
+			require.NoError(t, err)
 		}
 
 		v := c.history
@@ -36,8 +36,8 @@ func TestNewChat(t *testing.T) {
 			bottom := row.Y + row.H
 			c.app.Ctx.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
 
-			_, drawErr := c.app.Render(640, 480, false)
-			require.NoError(t, drawErr)
+			_, err := c.app.Render(640, 480, false)
+			require.NoError(t, err)
 			require.Equal(t, bottom+24, row.Y+row.H)
 		}
 
@@ -166,8 +166,8 @@ func TestNewChat(t *testing.T) {
 			time.Sleep(time.Second / 60)
 			clock.Advance(time.Second / 60)
 
-			_, drawErr := c.app.Render(640, 480, false)
-			require.NoError(t, drawErr)
+			_, err := c.app.Render(640, 480, false)
+			require.NoError(t, err)
 		}
 
 		require.Nil(t, c.cancel)

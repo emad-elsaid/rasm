@@ -33,21 +33,20 @@ func (*Grid) WidgetInfo() rasm.Metadata {
 }
 
 // SetColumns sets the requested column count.
-func (v *Grid) SetColumns(c int) {
-	n := &v.Base
+func (n *Grid) SetColumns(c int) {
 	n.Stale()
 
-	v.Columns = c
+	n.Columns = c
 
 	n.Relayout()
 }
 
-func gridGaps(rd *rasm.Renderer, s *Grid) (float32, float32) {
+func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 	return s.Gap(rd, rd.SpaceX()), s.Gap(rd, rd.SpaceY())
 }
 
 // Measure uses the widest child for each column and the tallest in each row.
-func (n *Grid) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
 	cols := max(1, n.Columns)
 	gap, rowGap := gridGaps(rd, n)
 

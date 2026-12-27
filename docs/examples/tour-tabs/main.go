@@ -25,10 +25,10 @@ func main() {
 	preview := column.New(column.Opt{}, text.New("Preview", text.Opt{Bold: true}),
 		progress.New(0.65, progress.Opt{Text: "65%"}),
 	)
-	tabs := tabs.New([]tabs.Tab{
+	pages := tabs.New([]tabs.Tab{
 		{Title: "Object", Page: form},
 		{Title: "Preview", Page: preview},
 	}, tabs.Opt{})
 	// #endregion tour-tabs
-	example.Show("tour-tabs", 540, 300, tabs)
+	example.Show("tour-tabs", 540, 300, pages)
 }

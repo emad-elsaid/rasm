@@ -19,7 +19,7 @@ type testRow struct {
 	measures      *int
 }
 
-func (r *testRow) Measure(rd *rasm.Renderer) (float32, float32) {
+func (r *testRow) Measure(rd *rasm.Renderer) (width, height float32) {
 	*r.measures++
 
 	h := r.height

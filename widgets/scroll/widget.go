@@ -91,7 +91,7 @@ func (n *Viewport) SetExtent(height float32) {
 }
 
 // Measure reserves a scrollbar lane when the child exceeds the viewport.
-func (n *Scroll) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 	var cw float32
 
 	if len(n.Kids) > 0 {
@@ -274,7 +274,7 @@ func (n *Viewport) laneWidth(rd *rasm.Renderer) int {
 	return 0
 }
 
-func (n *Viewport) thumb(rd *rasm.Renderer) (float32, float32) {
+func (n *Viewport) thumb(rd *rasm.Renderer) (top, height float32) {
 	owner := n.OwnerBase()
 	ch := max(1, n.contentHeight(rd))
 	ms := n.maxScroll(rd)

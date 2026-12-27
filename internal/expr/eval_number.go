@@ -23,7 +23,7 @@ func EvalNumber(expr string) (float64, bool) {
 }
 
 // EvalPair evaluates two comma-separated numeric expressions.
-func EvalPair(s string) (float64, float64, bool) {
+func EvalPair(s string) (first, second float64, ok bool) {
 	a, b, ok := strings.Cut(s, ",")
 	if !ok {
 		return 0, 0, false

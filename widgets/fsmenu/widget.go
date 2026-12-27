@@ -75,7 +75,7 @@ func fbPlacesPadPx(unit float32) float32 {
 }
 
 // Measure reserves six UI units of width and at least one padded row.
-func (w *Fsmenu) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Fsmenu) Measure(rd *rasm.Renderer) (width, height float32) {
 	f, cat := w.Places()
 	rows := max(1, len(f.Places[cat]))
 	u := rd.LayoutUnit()

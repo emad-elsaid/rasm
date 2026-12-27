@@ -142,7 +142,7 @@ func (b *Backend) Sink() gpu.Sink {
 }
 
 // FrameSize returns the offscreen target size of the last frame.
-func (b *Backend) FrameSize() (int, int) {
+func (b *Backend) FrameSize() (width, height int) {
 	return b.fw, b.fh
 }
 

@@ -14,7 +14,7 @@ func main() {
 	// #region tour-split
 	left := panel.New("Left", panel.Opt{}, text.New("Left pane", text.Opt{}))
 	right := panel.New("Right", panel.Opt{}, text.New("Right pane", text.Opt{}))
-	split := split.New(left, right, split.Opt{Factor: new(0.4)})
+	panes := split.New(left, right, split.Opt{Factor: new(0.4)})
 	// #endregion tour-split
-	example.Show("tour-split", 700, 260, split)
+	example.Show("tour-split", 700, 260, panes)
 }

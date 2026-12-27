@@ -31,8 +31,8 @@ func New() *Material {
 }
 
 // SetPalette changes the color ramp and refreshes the preview.
-func (m *Material) SetPalette(colors *Palette) {
-	m.colors = colors
+func (m *Material) SetPalette(palette *Palette) {
+	m.colors = palette
 	m.update()
 }
 
@@ -48,7 +48,7 @@ func (*Material) WidgetInfo() rasm.Metadata {
 }
 
 // Measure reserves a square nine UI units across.
-func (*Material) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Material) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 9 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 

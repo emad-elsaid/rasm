@@ -23,7 +23,7 @@ func New(children ...rasm.Widget) *PanelBody {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *PanelBody) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *PanelBody) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 

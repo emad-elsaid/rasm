@@ -327,7 +327,7 @@ func Decoder() imbuf.Decoder {
 	return codec.Still(imbuf.ImageTGA, isTGA, probe, decodeTGA)
 }
 
-func probe(data []byte) (int, int, bool) {
+func probe(data []byte) (width, height int, valid bool) {
 	t, _, ok := tgaConfig(data)
 
 	return t.w, t.h, ok

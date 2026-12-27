@@ -120,7 +120,7 @@ func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hin
 	}
 }
 
-func displayInfo(key string) (float64, float64, bool) {
+func displayInfo(key string) (a, b float64, ok bool) {
 	if key != "screen" && key != "scale" {
 		return 0, 0, false
 	}

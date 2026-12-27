@@ -93,35 +93,35 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 }
 
 // SetScroll sets the vertical strip offset in pixels.
-func (s *Sidetabs) SetScroll(px int) {
-	s.Scroll = px
-	s.Relayout()
-	s.Invalidate()
+func (n *Sidetabs) SetScroll(px int) {
+	n.Scroll = px
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcons copies the icons in page order.
-func (s *Sidetabs) SetIcons(items []icons.Icon) {
-	s.ItemIcons = slices.Clone(items)
-	s.Relayout()
-	s.Invalidate()
+func (n *Sidetabs) SetIcons(items []icons.Icon) {
+	n.ItemIcons = slices.Clone(items)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // ItemIcon returns the page icon or the zero icon for an invalid index.
-func (s *Sidetabs) ItemIcon(i int) icons.Icon {
-	if i < 0 || i >= len(s.ItemIcons) {
+func (n *Sidetabs) ItemIcon(i int) icons.Icon {
+	if i < 0 || i >= len(n.ItemIcons) {
 		return icons.Icon{}
 	}
 
-	return s.ItemIcons[i]
+	return n.ItemIcons[i]
 }
 
 // SetGroups assigns a group label to each page.
-func (s *Sidetabs) SetGroups(groups []string) {
-	s.Stale()
+func (n *Sidetabs) SetGroups(groups []string) {
+	n.Stale()
 
-	s.Groups = append([]string(nil), groups...)
-	s.Invalidate()
-	s.Relayout()
+	n.Groups = append([]string(nil), groups...)
+	n.Invalidate()
+	n.Relayout()
 }
 
 // WidgetInfo exposes the sidebar as a tab list with a current page index.
@@ -201,7 +201,7 @@ func sideChevron(n *Sidetabs, x, y int) int {
 }
 
 // Measure combines the sidebar width with the current page size.
-func (n *Sidetabs) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	var pw, ph float32
 
 	if page := n.CurrentPage(); page != nil {
@@ -209,9 +209,9 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (float32, float32) {
 	}
 
 	if len(n.buttons) > 0 {
-		_, height := flex.Measure(rd, n.stripLayout(rd), n.buttons...)
+		_, stripHeight := flex.Measure(rd, n.stripLayout(rd), n.buttons...)
 
-		ph = max(ph, height)
+		ph = max(ph, stripHeight)
 	}
 
 	return 1.4*rd.LayoutUnit() + pw, ph

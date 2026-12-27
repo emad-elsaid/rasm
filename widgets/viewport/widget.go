@@ -48,7 +48,7 @@ func (v *Viewport) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests an eight-by-six unit drawing area.
-func (*Viewport) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Viewport) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 

@@ -658,7 +658,7 @@ func TestTextarea_Draw(t *testing.T) {
 	require.Positive(t, bright, "the text draws bright pixels")
 }
 
-func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
+func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster) {
 	t.Helper()
 
 	r := gpu.NewRaster(300, 200)
@@ -669,7 +669,7 @@ func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	n := New("", Opt{})
-	SetText(n, text)
+	SetText(n, initial)
 	root.Add(n)
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)

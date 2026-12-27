@@ -23,11 +23,11 @@ func main() {
 		}),
 		tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
 	)
-	tree := tree.New([]*tree.Node{root}, tree.Opt{
+	hierarchy := tree.New([]*tree.Node{root}, tree.Opt{
 		Rows:    5,
 		Columns: []string{"hide", "render"},
 	})
-	list := list.New([]string{"Cube", "Camera", "Light", "Mesh"}, 0, list.Opt{
+	objects := list.New([]string{"Cube", "Camera", "Light", "Mesh"}, 0, list.Opt{
 		Rows:  5,
 		Icons: []icons.Icon{icons.MeshCube(), icons.CameraData(), icons.Light(), icons.MeshData()},
 	})
@@ -36,10 +36,10 @@ func main() {
 		{Label: "Red", Color: &colors.Color{0.9, 0.2, 0.2, 1}},
 		{Label: "Green", Color: &colors.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})
-	row := row.New(row.Opt{}, panel.New("List", panel.Opt{}, list),
-		panel.New("Outliner", panel.Opt{}, tree),
+	views := row.New(row.Opt{}, panel.New("List", panel.Opt{}, objects),
+		panel.New("Outliner", panel.Opt{}, hierarchy),
 		panel.New("Tiles", panel.Opt{}, grid),
 	)
 	// #endregion tour-data
-	example.Show("tour-data", 900, 340, row)
+	example.Show("tour-data", 900, 340, views)
 }

@@ -25,8 +25,8 @@ func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
 }
 
 // Detached clears the removed control's layout rules and cached size.
-func (w *Areaheader) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
+func (n *Areaheader) Detached(child *rasm.Base) {
+	n.layout.Detached(child)
 }
 
 // WidgetInfo exposes the header as a toolbar.
@@ -49,8 +49,8 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 }
 
 // Measure adds the scaled toolbar border.
-func (n *Areaheader) Measure(rd *rasm.Renderer) (float32, float32) {
-	width, _ := n.layout.Measure(rd)
+func (n *Areaheader) Measure(rd *rasm.Renderer) (width, height float32) {
+	width, _ = n.layout.Measure(rd)
 
 	return width + 16*rd.Scale(), 26 * rd.Scale()
 }

@@ -228,10 +228,10 @@ func fbTileRect(n *Filelist, l *fbLayout, i int) image.Rectangle {
 }
 
 // RowRect returns the tile bounds for visible entry i in window coordinates.
-func (n *Filelist) RowRect(i int) image.Rectangle {
-	l := fbListLayout(rasm.RendererOf(n), n)
+func (w *Filelist) RowRect(i int) image.Rectangle {
+	l := fbListLayout(rasm.RendererOf(w), w)
 
-	return fbTileRect(n, &l, i)
+	return fbTileRect(w, &l, i)
 }
 
 func fbRowAt(n *Filelist, l *fbLayout, y int) int {
@@ -334,12 +334,12 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 	f.entryDetails(e)
 
-	editing := n.Edit != nil && i == n.RenameRow
+	renaming := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
 
 	var col [4]uint8
 
-	if !editing {
+	if !renaming {
 		col = fbDrawTileBackground(rd, t, i, e.Sel, n.Hovered() && i == n.Hot)
 	}
 
@@ -357,7 +357,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 	tr.Max.X = t.Min.X + l.colW[fbColName] - l.borderX
 
-	if editing {
+	if renaming {
 		const state = rasm.STSelect | rasm.STTextInput
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
@@ -502,19 +502,19 @@ func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 }
 
 // Reveal scrolls just enough to bring row i into view.
-func (n *Filelist) Reveal(i int) {
-	l := fbListLayout(rasm.RendererOf(n), n)
+func (w *Filelist) Reveal(i int) {
+	l := fbListLayout(rasm.RendererOf(w), w)
 	y := l.padTop + i*l.itemH
-	vh := fbViewH(n, &l)
+	vh := fbViewH(w, &l)
 
-	if y < n.Scroll {
-		n.Scroll = y
-	} else if y+l.itemH > n.Scroll+vh {
-		n.Scroll = y + l.itemH - vh
+	if y < w.Scroll {
+		w.Scroll = y
+	} else if y+l.itemH > w.Scroll+vh {
+		w.Scroll = y + l.itemH - vh
 	}
 
-	n.Scroll = scalar.Clamp(n.Scroll, 0, fbMaxScroll(n, &l))
-	n.Invalidate()
+	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
+	w.Invalidate()
 }
 
 // -- list input --------------------------------------------------------
@@ -733,7 +733,7 @@ func (w *Filelist) CursorAt(x, y int) int {
 }
 
 // Measure returns the pixel size of a 16 by 8 UI unit listing.
-func (w *Filelist) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Filelist) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
 }
 
@@ -1017,15 +1017,16 @@ func fbActDeselectAll(f *Browser, mods int) {
 	f.SelectAll(false)
 }
 
-type shortcut struct {
+// Shortcut identifies a key binding in the file browser.
+type Shortcut struct {
 	Keysym string
 	Mods   int
 	fn     fbAction
 }
 
 // KeymapTable matches Ctrl and Alt exactly; Shift passes through.
-func KeymapTable() []shortcut {
-	return []shortcut{
+func KeymapTable() []Shortcut {
+	return []Shortcut{
 		{"Escape", 0, fbActCancel},
 		{"BackSpace", 0, fbActParent},
 		{"Up", input.Alt, fbActParent},
@@ -2026,10 +2027,10 @@ func (f *Browser) fbRowOf(name string) int {
 
 // fbFilterSortKeep tracks the active row and anchor by name, clearing missing entries.
 func (f *Browser) fbFilterSortKeep(active, anchor string) {
-	var editing string
+	var originalName string
 
 	if f.List != nil {
-		editing = f.fbRowName(f.List.RenameRow)
+		originalName = f.fbRowName(f.List.RenameRow)
 	}
 
 	pat := ""
@@ -2054,8 +2055,8 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 	f.Active = f.fbRowOf(active)
 	f.Anchor = f.fbRowOf(anchor)
 
-	if editing != "" {
-		f.List.RenameRow = f.fbRowOf(editing)
+	if originalName != "" {
+		f.List.RenameRow = f.fbRowOf(originalName)
 		if f.List.RenameRow < 0 {
 			f.List.cancelRename()
 		}

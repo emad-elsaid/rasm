@@ -32,13 +32,13 @@ func main() {
 			tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
 		),
 	)
-	tree := tree.New(
+	hierarchy := tree.New(
 		[]*tree.Node{root}, tree.Opt{
 			Rows:    6,
 			Columns: []string{"hide", "render"},
 		})
 	// #endregion tree-basic
-	example.Show("tree-basic", 400, 300, tree)
+	example.Show("tree-basic", 400, 300, hierarchy)
 }
 
 func alternate() {
@@ -53,7 +53,7 @@ func alternate() {
 			Icon: icons.Action(),
 		}),
 	)
-	tree := tree.New(
+	hierarchy := tree.New(
 		[]*tree.Node{root},
 		tree.Opt{
 			Rows:    5,
@@ -61,5 +61,5 @@ func alternate() {
 		},
 	)
 	// #endregion tree-basic-alternate
-	example.Show("tree-basic-alternate", 400, 280, tree)
+	example.Show("tree-basic-alternate", 400, 280, hierarchy)
 }

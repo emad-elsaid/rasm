@@ -87,48 +87,48 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 }
 
 // DisplayText returns the panel heading.
-func (p *Panel) DisplayText() string {
-	return p.caption.Text
+func (n *Panel) DisplayText() string {
+	return n.caption.Text
 }
 
 // SetText replaces the heading and requests layout.
-func (p *Panel) SetText(s string) {
-	p.caption.SetText(s)
+func (n *Panel) SetText(s string) {
+	n.caption.SetText(s)
 }
 
 // SetIcon selects the icon before the heading.
-func (p *Panel) SetIcon(icon icons.Icon) {
-	p.Icon = icon
-	p.Relayout()
-	p.Invalidate()
+func (n *Panel) SetIcon(icon icons.Icon) {
+	n.Icon = icon
+	n.Relayout()
+	n.Invalidate()
 }
 
 // IsCollapsed reports whether the panel is folded.
-func (p *Panel) IsCollapsed() bool {
-	return p.Collapsed
+func (n *Panel) IsCollapsed() bool {
+	return n.Collapsed
 }
 
 // SetCollapsed folds or opens the panel without sending an input event.
-func (p *Panel) SetCollapsed(on bool) {
-	p.UpdateStyle(&p.Collapsed, on, true)
+func (n *Panel) SetCollapsed(on bool) {
+	n.UpdateStyle(&n.Collapsed, on, true)
 }
 
 // Toggle flips the panel without sending an input event.
-func (p *Panel) Toggle() {
-	p.SetCollapsed(!p.Collapsed)
+func (n *Panel) Toggle() {
+	n.SetCollapsed(!n.Collapsed)
 }
 
 // SetPinned keeps the panel open during group changes.
-func (p *Panel) SetPinned(on bool) {
-	p.Stale()
+func (n *Panel) SetPinned(on bool) {
+	n.Stale()
 
-	if p.Pinned == on {
+	if n.Pinned == on {
 		return
 	}
 
-	p.Pinned = on
-	p.Relayout()
-	p.Invalidate()
+	n.Pinned = on
+	n.Relayout()
+	n.Invalidate()
 }
 
 // WidgetInfo identifies a panel with interactive header controls.
@@ -244,7 +244,7 @@ func panelGripW(n *Panel) int {
 }
 
 // Measure combines the header with the visible body height.
-func (n *Panel) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
 	body := &n.Body.Base
 	bw, bh := rasm.Natural(body, rd)
 
@@ -392,8 +392,8 @@ func (n *Panel) ApplyDragToggle(open bool) bool {
 
 type itemOwner interface {
 	rasm.Widget
-	Item(rasm.Widget) flex.Item
-	SetItem(rasm.Widget, flex.Item)
+	Item(child rasm.Widget) flex.Item
+	SetItem(child rasm.Widget, item flex.Item)
 }
 
 func panelOrder(c *rasm.Base) int {
@@ -781,14 +781,14 @@ func (n *Panel) A11yDo(item, action int) int {
 }
 
 // SetCategory moves the panel to the named sidebar tab.
-func (p *Panel) SetCategory(name string) {
-	p.Category = name
-	p.Relayout()
+func (n *Panel) SetCategory(name string) {
+	n.Category = name
+	n.Relayout()
 }
 
 // SidebarCategory identifies the sidebar tab containing this panel.
-func (p *Panel) SidebarCategory() string {
-	return p.Category
+func (n *Panel) SidebarCategory() string {
+	return n.Category
 }
 
 // Compare the pointer to rendered midpoints, but use the current layout order

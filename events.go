@@ -21,7 +21,7 @@ const (
 	EvActivate               // grid view double-click / Return: a = index
 	EvToggle                 // tree toggle column: a = column, b = new value
 	reservedEvent            // Keep subsequent event IDs stable.
-	// raw events for nodes with "events"
+	// Raw events for nodes with event handlers.
 	EvPress
 	EvRelease
 	EvDouble
@@ -387,7 +387,7 @@ func eventText(n *Base, index int) string {
 		return c.RowText(index)
 	}
 
-	if items, ok := n.Widget.(interface{ ItemText(int) string }); ok {
+	if items, ok := n.Widget.(interface{ ItemText(index int) string }); ok {
 		return items.ItemText(index)
 	}
 
@@ -395,7 +395,7 @@ func eventText(n *Base, index int) string {
 }
 
 // splitRaw is the "text\tkeysym" raw-key ref.
-func splitRaw(ref any) (string, string) {
+func splitRaw(ref any) (chars, keysym string) {
 	s, _ := ref.(string)
 	if before, after, ok := strings.Cut(s, "\t"); ok {
 		return before, after

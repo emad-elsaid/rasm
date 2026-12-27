@@ -167,7 +167,7 @@ func (r *screenRig) render(w, h int) {
 }
 
 // headerOf adds an area header and a main label to an area.
-func headerOf(t *testing.T, region *area.Area) (*rasm.Base, *rasm.Base) {
+func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
 	t.Helper()
 
 	hdr := areaheader.New(rasm.Opt{}).BaseWidget()
@@ -539,9 +539,9 @@ func TestScreen_Detach(t *testing.T) {
 }
 
 func TestAreasByEditor(t *testing.T) {
-	area := newArea("Viewport")
+	region := newArea("Viewport")
 	scr := testScreen()
-	scr.Add(area)
+	scr.Add(region)
 
 	ctx := rasm.NewContext(scr)
 
@@ -559,7 +559,7 @@ func TestAreasByEditor(t *testing.T) {
 		require.Equal(t, name, nodes[i].Name)
 	}
 	checkName("Viewport")
-	area.SetEditor("Properties")
+	region.SetEditor("Properties")
 	checkName("Properties")
 }
 
@@ -600,7 +600,7 @@ func TestEdgeAlignTolerance(t *testing.T) {
 
 type areaShape [4]int
 
-func screenShapes(r *screenRig) ([]areaShape, int, int) {
+func screenShapes(r *screenRig) (shapes []areaShape, vertices, edges int) {
 	var out []areaShape
 
 	for _, a := range r.scr.areas {
@@ -675,7 +675,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 // rawOf maps a delivered event back to (node, kind, ref, a, b).
-func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
+func rawOf(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
 	switch ev := e.(type) {
 	case rasm.ChangeEvent:
 		return ev.N, rasm.EvChange, ev.Item, ev.A, ev.B
@@ -710,7 +710,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	return rawInput(e)
 }
 
-func rawInput(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
+func rawInput(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
 	switch ev := e.(type) {
 	case rasm.GestureEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)

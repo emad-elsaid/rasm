@@ -285,20 +285,20 @@ func a11yDescribe(ctx Context, n Source, r *Node) {
 	r.Min, r.Max = math.NaN(), math.NaN()
 	r.X, r.Y, r.W, r.H = float32(info.X), float32(info.Y), float32(info.W), float32(info.H)
 
-	var label, text string
+	var label, value string
 
 	if c, ok := n.A11yControl().(labelProvider); ok {
 		label = c.LabelValue()
 	}
 
 	if c, ok := n.A11yControl().(displayTextProvider); ok {
-		text = c.DisplayText()
+		value = c.DisplayText()
 	}
 
 	if a11yTextRole(role) {
-		setTextState(r, n, label, text)
+		setTextState(r, n, label, value)
 	} else {
-		r.Name = cmp.Or(label, text)
+		r.Name = cmp.Or(label, value)
 		r.Value = a11yValue(n, role)
 	}
 

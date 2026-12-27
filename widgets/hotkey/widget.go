@@ -223,7 +223,7 @@ func (w *Hotkey) Key(e *input.Event) int {
 }
 
 // Measure reserves six widget units by one.
-func (w *Hotkey) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Hotkey) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

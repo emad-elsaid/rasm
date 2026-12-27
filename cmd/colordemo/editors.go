@@ -42,7 +42,7 @@ func editors(timeout time.Duration, dump string) {
 
 	ctx.SetAnimations(false)
 
-	ramp, curve, normal, hist := addEditors(root)
+	rampEditor, curveEditor, normalEditor, hist := addEditors(root)
 
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
@@ -61,7 +61,7 @@ func editors(timeout time.Duration, dump string) {
 		log.Print(err)
 	}
 
-	checkEditors(win, ramp, curve, normal, hist, dump)
+	checkEditors(win, rampEditor, curveEditor, normalEditor, hist, dump)
 
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)

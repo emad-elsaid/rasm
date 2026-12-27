@@ -89,7 +89,7 @@ func pickerAreaH(rd *rasm.Renderer) float32 {
 }
 
 // Measure includes extra height for the optional alpha row and horizontal hue strip.
-func (p *ColorPicker) Measure(rd *rasm.Renderer) (float32, float32) {
+func (p *ColorPicker) Measure(rd *rasm.Renderer) (width, height float32) {
 	uu := rd.LayoutUnit()
 	pad := rd.LayoutPad()
 	rows := float32(5)
@@ -298,7 +298,7 @@ func (p *ColorPicker) addFields() {
 type Source interface {
 	rasm.Widget
 	ColorValue() colors.Color
-	SetValueColor(colors.Color)
+	SetValueColor(color colors.Color)
 	AlphaEnabled() bool
 	SquarePicker() bool
 }

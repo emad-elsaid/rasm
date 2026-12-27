@@ -65,7 +65,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	posField := number.New("Pos", 0, number.Opt{
 		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
-	swatch := swatch.New("", colors.Color{0, 0, 0, 1}, swatch.Opt{})
+	preview := swatch.New("", colors.Color{0, 0, 0, 1}, swatch.Opt{})
 	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
 	add := button.New("", button.Opt{
 		Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one"),
@@ -83,19 +83,19 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	)
 
 	root := &ColorRamp{
-		band: band, position: posField, swatch: swatch,
+		band: band, position: posField, swatch: preview,
 		interpolation: interpNode, onChange: o.OnChange,
 	}
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
-	root.layout.Init(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, swatch)})
+	root.layout.Init(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, preview)})
 
 	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
 		band.SetActivePos(posField.Value)
 		root.notify()
 	}})
-	rasm.On(swatch, rasm.Handlers{Change: func(rasm.Widget) {
-		c := swatch.ColorValue()
+	rasm.On(preview, rasm.Handlers{Change: func(rasm.Widget) {
+		c := preview.ColorValue()
 		band.SetActiveColor(c)
 		root.notify()
 	}})
@@ -113,7 +113,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 }
 
 // Measure returns the preferred size of the controls.
-func (w *ColorRamp) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *ColorRamp) Measure(rd *rasm.Renderer) (width, height float32) {
 	return w.layout.Measure(rd)
 }
 
@@ -174,11 +174,11 @@ func uiDispatches(n *ramp.Ramp) bool {
 	return ctx != nil && ctx.EventsEnabled() && n.On != nil
 }
 
-func (n *ColorRamp) notify() {
-	colorRampSync(n)
+func (w *ColorRamp) notify() {
+	colorRampSync(w)
 
-	if n != nil && n.onChange != nil {
-		n.onChange(SortedStops(n))
+	if w != nil && w.onChange != nil {
+		w.onChange(SortedStops(w))
 	}
 }
 

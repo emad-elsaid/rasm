@@ -55,7 +55,7 @@ func TestNew(t *testing.T) {
 
 			var tabsWidget interface {
 				rasm.Widget
-				Select(int)
+				Select(index int)
 				Page() rasm.Widget
 			}
 

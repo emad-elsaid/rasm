@@ -148,7 +148,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 }
 
 // Measure reserves space for the largest page to avoid resizing on selection.
-func (n *Tabs) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	var pw, ph, tabsW float32
 
 	for _, c := range n.Pages() { // the largest page: switching keeps the size
@@ -183,18 +183,6 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 	n.SyncReveal()
 
 	n.ArrangePage(rd, rasm.R(r.Xmin, r.Ymin+th, r.W(), max(0, r.H()-th)))
-}
-
-// ArrangePage shows only the selected page in the space beside the strip.
-func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	pages := n.Pages()
-	for i, c := range pages {
-		c.SetLayoutVisible(i == n.Current)
-	}
-
-	if n.Current >= 0 && n.Current < len(pages) {
-		rasm.Arrange(pages[n.Current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
-	}
 }
 
 func tabsTabAt(rd *rasm.Renderer, n *Tabs, x, y int) int {
@@ -422,6 +410,18 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.Hot = -1
+}
+
+// ArrangePage shows only the selected page in the space beside the strip.
+func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
+	pages := n.Pages()
+	for i, c := range pages {
+		c.SetLayoutVisible(i == n.Current)
+	}
+
+	if n.Current >= 0 && n.Current < len(pages) {
+		rasm.Arrange(pages[n.Current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	}
 }
 
 // SetCurrent sets the active page index without notifying the change handler.
@@ -693,30 +693,30 @@ func (n *Strip) Configure(current int, change func(int)) {
 }
 
 // Titles returns a copy of the page titles.
-func (tabs *Strip) Titles() []string {
-	return append([]string(nil), tabs.Items...)
+func (n *Strip) Titles() []string {
+	return append([]string(nil), n.Items...)
 }
 
 // Page returns the active page or nil if there is none.
-func (tabs *Strip) Page() rasm.Widget {
-	pages := tabs.Pages()
-	if tabs.Current < 0 || tabs.Current >= len(pages) {
+func (n *Strip) Page() rasm.Widget {
+	pages := n.Pages()
+	if n.Current < 0 || n.Current >= len(pages) {
 		return nil
 	}
 
-	return pages[tabs.Current].Widget
+	return pages[n.Current].Widget
 }
 
 // Select shows a different valid page and notifies its change handler.
-func (tabs *Strip) Select(i int) {
-	if i == tabs.Current || i < 0 || i >= len(tabs.Pages()) {
+func (n *Strip) Select(i int) {
+	if i == n.Current || i < 0 || i >= len(n.Pages()) {
 		return
 	}
 
-	tabs.SetCurrent(i)
+	n.SetCurrent(i)
 
-	if h := rasm.Callbacks(tabs.owner.Widget); h.Change != nil {
-		h.Change(tabs.owner.Widget)
+	if h := rasm.Callbacks(n.owner.Widget); h.Change != nil {
+		h.Change(n.owner.Widget)
 	}
 }
 

@@ -555,8 +555,8 @@ func TestHostState_WaitConfigure(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 
 	go func() {
-		c, err := ln.Accept()
-		if err == nil {
+		c, acceptErr := ln.Accept()
+		if acceptErr == nil {
 			defer func() { _ = c.Close() }()
 
 			_, _ = io.Copy(io.Discard, c)

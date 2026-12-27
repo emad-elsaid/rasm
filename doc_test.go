@@ -549,9 +549,9 @@ func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *type
 	archives := map[string]string{}
 
 	for line := range strings.Lines(string(out)) {
-		path, archive, _ := strings.Cut(strings.TrimSpace(line), " ")
+		pkgPath, archive, _ := strings.Cut(strings.TrimSpace(line), " ")
 
-		archives[path] = archive
+		archives[pkgPath] = archive
 	}
 
 	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(path string) (io.ReadCloser, error) {
@@ -812,19 +812,19 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 			continue
 		}
 
-		method, path, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "AttachTo")
+		method, indices, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "AttachTo")
 		if method != nil {
-			require.True(t, componentBound(field, path, attached), "pass &%s to InitBase", field.Name())
+			require.True(t, componentBound(field, indices, attached), "pass &%s to InitBase", field.Name())
 		}
 	}
 }
 
-func componentBound(field *types.Var, path []int, attached map[string]bool) bool {
+func componentBound(field *types.Var, indices []int, attached map[string]bool) bool {
 	if attached[field.Name()] {
 		return true
 	}
 
-	for _, index := range path[:len(path)-1] {
+	for _, index := range indices[:len(indices)-1] {
 		fields, ok := field.Type().Underlying().(*types.Struct)
 		if !ok {
 			return false
@@ -845,11 +845,11 @@ func renderSample(t *testing.T, ctx *rasm.Context, width, height int) *gpu.Raste
 
 	ctx.LayoutDirty = true
 
-	frame := gpu.NewRaster(width, height)
-	_, err := ctx.Render(frame, width, height, true)
+	raster := gpu.NewRaster(width, height)
+	_, err := ctx.Render(raster, width, height, true)
 	require.NoError(t, err)
 
-	return frame
+	return raster
 }
 
 func sampleRoot(w rasm.Widget) rasm.Widget {
@@ -865,7 +865,7 @@ func sampleRoot(w rasm.Widget) rasm.Widget {
 	return w
 }
 
-func checkModal(t *testing.T, w rasm.Widget, frame *gpu.Raster) {
+func checkModal(t *testing.T, w rasm.Widget, raster *gpu.Raster) {
 	t.Helper()
 
 	ctx := rasm.BaseOf(w).Ctx()
@@ -876,7 +876,7 @@ func checkModal(t *testing.T, w rasm.Widget, frame *gpu.Raster) {
 		ctx.BeginModal(eyedropper.New(func(rgb [3]float32) { picked = rgb }))
 		ctx.Press(10, 10, 0)
 
-		px := frame.Pixels()[10*widgetWidth+10]
+		px := raster.Pixels()[10*widgetWidth+10]
 		require.Equal(t, [3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255}, picked)
 		require.Nil(t, ctx.Modal)
 	case *screenmodal.ScreenModal:

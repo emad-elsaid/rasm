@@ -72,7 +72,7 @@ func renamedFont(t *testing.T, to string) []byte {
 	off := fontTableOffset(t, data, "name")
 	name := data[off:]
 	count := int(be16(name[2:]))
-	strings := int(be16(name[4:]))
+	stringOffset := int(be16(name[4:]))
 	patched := 0
 
 	for r := range count {
@@ -82,11 +82,11 @@ func renamedFont(t *testing.T, to string) []byte {
 		length := int(be16(rec[8:]))
 		soff := int(be16(rec[10:]))
 
-		if (id != 1 && id != 16) || strings+soff+length > len(name) {
+		if (id != 1 && id != 16) || stringOffset+soff+length > len(name) {
 			continue
 		}
 
-		s := name[strings+soff : strings+soff+length]
+		s := name[stringOffset+soff : stringOffset+soff+length]
 
 		switch plat {
 		case 1: // single-byte

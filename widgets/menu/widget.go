@@ -85,8 +85,8 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 }
 
 // HoveredIndex returns the highlighted row or -1.
-func (w *Menu) HoveredIndex() int {
-	return w.Hot
+func (n *Menu) HoveredIndex() int {
+	return n.Hot
 }
 
 // WidgetInfo marks the menu as an interactive popup.
@@ -95,8 +95,8 @@ func (*Menu) WidgetInfo() rasm.Metadata {
 }
 
 // Placement returns the mutable popup anchor settings.
-func (m *Menu) Placement() *rasm.PopupPlacement {
-	return &m.place
+func (n *Menu) Placement() *rasm.PopupPlacement {
+	return &n.place
 }
 
 func menuItems(n *Menu) []rasm.MenuItem {
@@ -122,7 +122,7 @@ func menuHasIcons(items []rasm.MenuItem) bool {
 }
 
 // Measure sizes the popup for its header and visible rows.
-func (n *Menu) Measure(rd *rasm.Renderer) (float32, float32) {
+func (n *Menu) Measure(rd *rasm.Renderer) (width, height float32) {
 	items := menuItems(n)
 	uu := rd.LayoutUnit()
 	textW, scW := float32(0), float32(0)
@@ -265,7 +265,7 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(interface{ PopupPick(any) }); ok {
+		if picker, ok := owner.Widget.(interface{ PopupPick(value any) }); ok {
 			picker.PopupPick(data)
 		}
 	}
@@ -634,7 +634,7 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current string) {
 	v := n.viewport()
 	mi := &rd.Theme.MenuItem
-	icons := menuHasIcons(items)
+	hasIcons := menuHasIcons(items)
 
 	openChild := menuChildRow(n)
 	for i := n.rowIndex(v.Min.Y); i < len(items); i++ {
@@ -684,7 +684,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 			rd.Box(wr, rasm.CnrAll, &w)
 		}
 
-		menuDrawContent(rd, n, row, it, w.Text, icons)
+		menuDrawContent(rd, n, row, it, w.Text, hasIcons)
 	}
 
 	if limit := n.scrollLimit(); limit > 0 {
@@ -848,8 +848,8 @@ func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt O
 type rowProvider interface {
 	rasm.Widget
 	RowCount() int
-	RowRect(int) image.Rectangle
-	RowText(int) string
+	RowRect(index int) image.Rectangle
+	RowText(index int) string
 }
 
 // RowCount returns the number of visible actions and separators.
@@ -1046,7 +1046,7 @@ func (n *Choice) ScalarValue() float64 {
 }
 
 // Bounds reports the zero lower bound and unit step of a selection.
-func (*Choice) Bounds() (float64, float64, float64, bool, bool) {
+func (*Choice) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return 0, 0, 1, true, false
 }
 
@@ -1289,7 +1289,7 @@ func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
 }
 
 // menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.
-func menuSpecPick(items []Item, onPick func(text string)) []rasm.MenuItem {
+func menuSpecPick(items []Item, onPick func(label string)) []rasm.MenuItem {
 	spec := Spec(items)
 	if onPick == nil {
 		return spec
@@ -1484,8 +1484,8 @@ func readRecentTail(path string, budget int) ([]byte, error) {
 
 	cut := st.Size() > int64(budget)
 	if cut { // one extra byte tells whether the tail starts on a line boundary
-		if _, err := fp.Seek(st.Size()-int64(budget)-1, io.SeekStart); err != nil {
-			return nil, err
+		if _, seekErr := fp.Seek(st.Size()-int64(budget)-1, io.SeekStart); seekErr != nil {
+			return nil, seekErr
 		}
 	}
 
@@ -2071,8 +2071,8 @@ func getWordIndexThatFuzzyMatches(query string, words []string, wordMatchMap []i
 			continue
 		}
 
-		if errors := getFuzzyMatchErrors(query, word); errors >= 0 {
-			return i, errors
+		if distance := getFuzzyMatchErrors(query, word); distance >= 0 {
+			return i, distance
 		}
 	}
 
@@ -2098,8 +2098,8 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 
 	for queryWordIndex, queryWord := range queryWords {
 		// any result word that begins with the query word
-		if wordIndex := getBestWordIndexThatStartsWith(queryWord, item, wordMatchMap,
-			queryWords[queryWordIndex+1:]); wordIndex >= 0 {
+		wordIndex := getBestWordIndexThatStartsWith(queryWord, item, wordMatchMap, queryWords[queryWordIndex+1:])
+		if wordIndex >= 0 {
 			// a match in the main group gets higher priority
 			if item.wordGroupIDs[wordIndex] == item.mainGroupID {
 				total += 10
@@ -2129,8 +2129,8 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 		}
 
 		// fuzzy match against words
-		if wordIndex, errors := getWordIndexThatFuzzyMatches(queryWord, item.words, wordMatchMap); wordIndex >= 0 {
-			total += float32(3 - errors)
+		if wordIndex, distance := getWordIndexThatFuzzyMatches(queryWord, item.words, wordMatchMap); wordIndex >= 0 {
+			total += float32(3 - distance)
 
 			wordMatchMap[wordIndex] = queryWordIndex
 
@@ -2373,14 +2373,14 @@ func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
 }
 
 // LabelValue returns the control's label.
-func (w *Choice) LabelValue() string {
-	return w.Label
+func (n *Choice) LabelValue() string {
+	return n.Label
 }
 
 // SetLabel sets the control's label.
-func (w *Choice) SetLabel(s string) {
-	w.Label = s
+func (n *Choice) SetLabel(s string) {
+	n.Label = s
 
-	w.OwnerBase().Relayout()
-	w.OwnerBase().Invalidate()
+	n.OwnerBase().Relayout()
+	n.OwnerBase().Invalidate()
 }

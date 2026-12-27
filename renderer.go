@@ -252,8 +252,8 @@ func (rd *Renderer) TextResources() *text.Resources {
 }
 
 // SetTextResources overrides the font registry; nil restores the default.
-func (rd *Renderer) SetTextResources(text *text.Resources) {
-	rd.text = text
+func (rd *Renderer) SetTextResources(resources *text.Resources) {
+	rd.text = resources
 	if rd.R != nil {
 		rd.R.SetTextResources(rd.TextResources())
 	}

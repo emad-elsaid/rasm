@@ -305,7 +305,7 @@ func isPasteChord(key string, mods int, shift bool) bool {
 }
 
 // canvasXY is a client coordinate in canvas device pixels.
-func canvasXY(clientX, clientY, left, top, rectW, rectH float64, bw, bh int) (int, int) {
+func canvasXY(clientX, clientY, left, top, rectW, rectH float64, bw, bh int) (x, y int) {
 	sx, sy := 1.0, 1.0
 	if rectW > 0 {
 		sx = float64(bw) / rectW

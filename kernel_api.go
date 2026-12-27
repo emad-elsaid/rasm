@@ -115,10 +115,11 @@ func StateOf(w Widget) int {
 		st |= STActiveDefault
 	}
 
-	if parent := As[interface {
+	parent := As[interface {
 		Widget
-		ChildState(*Base) int
-	}](n.Parent); parent != nil {
+		ChildState(child *Base) int
+	}](n.Parent)
+	if parent != nil {
 		st |= parent.ChildState(n)
 	}
 

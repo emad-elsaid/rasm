@@ -16,8 +16,8 @@ type Source interface {
 	A11yInfo() Info
 	A11yControl() any // concrete control providing optional capabilities
 	A11yFocus()
-	A11yKey(*input.Event) bool
-	A11yRequest(*Request) // nil requests the initial tree
+	A11yKey(e *input.Event) bool
+	A11yRequest(req *Request) // nil requests the initial tree
 	Visible() bool
 	Enabled() bool
 }
@@ -29,7 +29,7 @@ type Context interface {
 	A11yFocus() Source
 	A11yPopup(index int) Source // bottom to top, then nil
 	A11yClosePopups()
-	SetA11yHooks(Hooks) bool
+	SetA11yHooks(hooks Hooks) bool
 	Request()
 	EndEdit(confirm bool)
 	Press(x, y, mods int) int
@@ -44,16 +44,16 @@ type (
 	inputStyleProvider  interface{ InputStyle() (string, rune) }
 	activeEditor        interface{ ActiveEdit() *text.Editor }
 	textValueProvider   interface{ TextValue() string }
-	textValueSetter     interface{ SetTextValue(string) }
+	textValueSetter     interface{ SetTextValue(s string) }
 	textProvider        interface{ ToText() (string, bool) }
-	textParser          interface{ FromText(string) bool }
+	textParser          interface{ FromText(s string) bool }
 )
 
 type (
 	displayProvider interface{ Display() string }
 	scalarProvider  interface{ ScalarValue() float64 }
-	valueSetter     interface{ SetValue(float64) }
-	stepper         interface{ StepBy(int) }
+	valueSetter     interface{ SetValue(value float64) }
+	stepper         interface{ StepBy(dir int) }
 )
 
 type numericControl interface {

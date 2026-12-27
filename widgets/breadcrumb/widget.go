@@ -76,7 +76,7 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 }
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
-func (w *Breadcrumb) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
 	return flex.Measure(rd, flex.Opt{Gap: new(0)}, w.Kids...)
 }
 

@@ -125,7 +125,7 @@ func (w *Gridview) ItemText(i int) string {
 }
 
 // Bounds reports the zero lower bound and unit step of a tile selection.
-func (*Gridview) Bounds() (float64, float64, float64, bool, bool) {
+func (*Gridview) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return 0, 0, 1, true, false
 }
 
@@ -196,19 +196,19 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 	labels := make([]string, len(items))
 	marks := make([]icons.Icon, len(items))
 
-	colors := make([][4]float32, len(items))
+	palette := make([][4]float32, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
 		marks[i] = it.Icon
 
 		if it.Color != nil {
-			colors[i] = [4]float32(*it.Color)
+			palette[i] = [4]float32(*it.Color)
 		}
 	}
 
 	n.SetItems(labels)
 	n.SetIcons(marks)
-	SetColors(n, colors)
+	SetColors(n, palette)
 }
 
 // SetTile sets the tile size in renderer units and requests layout.
@@ -281,13 +281,13 @@ func Colors(n *Gridview) [][4]float32 {
 }
 
 // SetColors copies the tile colors and schedules a redraw.
-func SetColors(n *Gridview, colors [][4]float32) {
-	n.colors = slices.Clone(colors)
+func SetColors(n *Gridview, palette [][4]float32) {
+	n.colors = slices.Clone(palette)
 	n.Invalidate()
 }
 
 // Measure reserves two columns and HeightUnits padded rows.
-func (w *Gridview) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Gridview) Measure(rd *rasm.Renderer) (width, height float32) {
 	t, p := w.tileSize(rd), rd.LayoutPad()
 
 	return t*2 + 3*p, w.HeightUnits*(t+p) + p
@@ -387,57 +387,57 @@ func (w *Gridview) Key(e *input.Event) int {
 }
 
 // Arrange reserves captions for visible tiles including the partial row.
-func (grid *Gridview) Arrange(rd *rasm.Renderer) {
-	grid.Scroll = scalar.Clamp(grid.Scroll, 0, max(0, gridContentRows(grid)-gridVisibleRows(grid)))
+func (w *Gridview) Arrange(rd *rasm.Renderer) {
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 
-	count := (gridVisibleRows(grid) + 1) * gridCols(grid)
+	count := (gridVisibleRows(w) + 1) * gridCols(w)
 
-	grid.labels = text.Recycle(rd, &grid.Base, grid.labels, min(len(grid.Items), count))
+	w.labels = text.Recycle(rd, &w.Base, w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.
-func (grid *Gridview) DrawTree(rd *rasm.Renderer) {
-	r := rasm.NodeRect(grid)
+func (w *Gridview) DrawTree(rd *rasm.Renderer) {
+	r := rasm.NodeRect(w)
 	box := rd.Theme.Box
-	rd.Box(r, grid.Corners, &box)
-	rd.ClipPush(grid.X+1, grid.Y+1, grid.W-2, grid.H-2)
+	rd.Box(r, w.Corners, &box)
+	rd.ClipPush(w.X+1, w.Y+1, w.W-2, w.H-2)
 
 	uu := float32(rd.Unit())
 
-	first, end := grid.visibleTiles()
-	for i := first; i < min(end, first+len(grid.labels)); i++ {
-		t := gridTile(grid, i)
-		if t.Max.Y < grid.Y || t.Min.Y > grid.Y+grid.H {
+	first, end := w.visibleTiles()
+	for i := first; i < min(end, first+len(w.labels)); i++ {
+		t := gridTile(w, i)
+		if t.Max.Y < w.Y || t.Min.Y > w.Y+w.H {
 			continue
 		}
 
-		sel := i == int(grid.Value)
-		hot := i == grid.Hot && grid.Hovered()
+		sel := i == int(w.Value)
+		hot := i == w.Hot && w.Hovered()
 		st := scalar.Btoi(sel) * rasm.STSelect
 
-		w := rasm.WidgetState(&rd.Theme.ListItem, st)
+		style := rasm.WidgetState(&rd.Theme.ListItem, st)
 		if !sel {
-			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
+			style.Inner[0], style.Inner[1], style.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
 
 			if hot {
 				st |= rasm.STHover
 
-				w.Inner[3] = 28
+				style.Inner[3] = 28
 			} else {
-				w.Inner[3] = 11
+				style.Inner[3] = 11
 			}
 		}
 
-		w = rd.ItemState(i, w, st)
-		rd.Box(t, rasm.CnrAll, &w)
+		style = rd.ItemState(i, style, st)
+		rd.Box(t, rasm.CnrAll, &style)
 
 		pad := 0.35 * uu
 		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu
 
-		if i < len(grid.colors) && grid.colors[i][3] > 0 {
-			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, grid.colors[i])
+		if i < len(w.colors) && w.colors[i][3] > 0 {
+			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, w.colors[i])
 		} else {
-			icon := grid.ItemIconAt(i)
+			icon := w.ItemIconAt(i)
 			rd.Icon(icon, float32(t.Min.X)+float32(t.Dx())*0.5,
 				float32(t.Min.Y)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
 		}
@@ -449,8 +449,8 @@ func (grid *Gridview) DrawTree(rd *rasm.Renderer) {
 			col = rd.Theme.ListItem.TextSel
 		}
 
-		caption := grid.labels[i-first]
-		caption.Plain(lr, grid.Items[i], col, rasm.AlignCenter, rd.Pad())
+		caption := w.labels[i-first]
+		caption.Plain(lr, w.Items[i], col, rasm.AlignCenter, rd.Pad())
 		rasm.DrawTree(caption, rd)
 	}
 
@@ -520,7 +520,7 @@ func (w *Gridview) A11yDo(i, action int) int {
 	return 1
 }
 
-func (w *Gridview) visibleTiles() (int, int) {
+func (w *Gridview) visibleTiles() (start, end int) {
 	cols := gridCols(w)
 	first := max(0, w.Scroll*cols)
 	pad := rasm.RendererOf(w).Pad()

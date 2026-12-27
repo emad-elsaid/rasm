@@ -21,7 +21,7 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 	return &p.pl
 }
 
-func placedPopup(pl rasm.PopupPlacement) (*rasm.Base, int, int) {
+func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
 	owner := column.New(column.Opt{}).BaseWidget()
 	popup := &placedPopupWidget{pl: pl}
 	popup.Init(popup, flex.Opt{Direction: flex.Column}, nil)

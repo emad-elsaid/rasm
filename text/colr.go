@@ -20,7 +20,7 @@ type colorGlyph struct {
 	clipped, unbounded    bool
 }
 
-func transform(m tables.Affine2x3, x, y float32) (float32, float32) {
+func transform(m tables.Affine2x3, x, y float32) (tx, ty float32) {
 	return m.Xx*x + m.Xy*y + m.Dx, m.Yx*x + m.Yy*y + m.Dy
 }
 

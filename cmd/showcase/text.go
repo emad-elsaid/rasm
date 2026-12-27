@@ -51,23 +51,23 @@ func textPage() rasm.Widget {
 	rows := textComparisons()
 
 	nodes := make([]rasm.Widget, len(rows))
-	for i, row := range rows {
-		row.face = inter
-		if row.on&gpu.TextHint != 0 {
-			row.face = hinted
+	for i, sample := range rows {
+		sample.face = inter
+		if sample.on&gpu.TextHint != 0 {
+			sample.face = hinted
 		}
 
-		row.px = 14
-		rasm.InitBase(row)
+		sample.px = 14
+		rasm.InitBase(sample)
 
-		row.Meta.Name = "textComparison"
-		nodes[i] = row
+		sample.Meta.Name = "textComparison"
+		nodes[i] = sample
 	}
 
 	refresh := func(px int) {
-		for i, row := range rows {
-			row.px = px
-			row.samples = [2]*gpu.Pixmap{}
+		for i, sample := range rows {
+			sample.px = px
+			sample.samples = [2]*gpu.Pixmap{}
 
 			nodes[i].BaseWidget().Invalidate()
 		}
@@ -133,7 +133,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		toggle("LCD (RGB)", gpu.TextLCD, false))
 }
 
-func (*textComparison) Measure(*rasm.Renderer) (float32, float32) {
+func (*textComparison) Measure(*rasm.Renderer) (width, height float32) {
 	return 940, 90
 }
 

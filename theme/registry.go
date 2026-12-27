@@ -111,7 +111,7 @@ func (r *Registry) LoadFile(path string) error {
 
 	defer func() { _ = f.Close() }()
 
-	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > MaxJSON {
+	if st, statErr := f.Stat(); statErr == nil && st.Mode().IsRegular() && st.Size() > MaxJSON {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
 

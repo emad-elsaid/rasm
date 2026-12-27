@@ -33,9 +33,9 @@ type FuncSink struct {
 }
 
 // SetTextResources binds the font registry used for measurement and drawing.
-func (s *FuncSink) SetTextResources(text *text.Resources) {
+func (s *FuncSink) SetTextResources(resources *text.Resources) {
 	if s != nil && s.SetTextResourcesFunc != nil {
-		s.SetTextResourcesFunc(text)
+		s.SetTextResourcesFunc(resources)
 	}
 }
 
@@ -96,12 +96,12 @@ func (s *FuncSink) Font(f string, flags int) {
 }
 
 // MeasureText reports whether the backend supplied a width.
-func (s *FuncSink) MeasureText(f string, flags int, size float32, text string) (float32, bool) {
+func (s *FuncSink) MeasureText(f string, flags int, size float32, content string) (float32, bool) {
 	if s == nil || s.MeasureTextFunc == nil {
 		return 0, false
 	}
 
-	return s.MeasureTextFunc(f, flags, size, text)
+	return s.MeasureTextFunc(f, flags, size, content)
 }
 
 // Image forwards a scaled pixmap draw.
@@ -112,9 +112,9 @@ func (s *FuncSink) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha
 }
 
 // Text forwards a positioned text run.
-func (s *FuncSink) Text(x, y float32, text string, size float32, c [4]float32) {
+func (s *FuncSink) Text(x, y float32, content string, size float32, c [4]float32) {
 	if s != nil && s.TextFunc != nil {
-		s.TextFunc(x, y, text, size, c)
+		s.TextFunc(x, y, content, size, c)
 	}
 }
 

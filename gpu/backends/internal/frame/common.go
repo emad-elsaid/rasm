@@ -43,7 +43,7 @@ void main() {
 }`
 
 // MeshTexture resolves a live texture and checks its dimensions before upload.
-func MeshTexture(id *gpu.Texture, limit int) (int, int, []byte, uint32, error) {
+func MeshTexture(id *gpu.Texture, limit int) (width, height int, pixels []byte, generation uint32, err error) {
 	w, h, data, gen, ok := id.Data()
 	if !ok {
 		return 0, 0, nil, 0, fmt.Errorf("invalid mesh texture %p", id)

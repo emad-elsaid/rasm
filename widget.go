@@ -217,7 +217,7 @@ type DetachObserver interface {
 
 // EventForwarder identifies another node that can handle the widget's events.
 type EventForwarder interface {
-	ForwardEvent(EventKind) *Base
+	ForwardEvent(kind EventKind) *Base
 }
 
 // RowTextProvider returns the text associated with a row index.
@@ -239,7 +239,7 @@ type HoverProvider interface {
 // HoverLayer places itself relative to its parent without participating in input routing.
 type HoverLayer interface {
 	Widget
-	PlaceHover(*Renderer)
+	PlaceHover(rd *Renderer)
 }
 
 // TouchOverlayProvider supplies focus-preserving controls for touch input.

@@ -734,7 +734,7 @@ type nestedFrame struct {
 	run func()
 }
 
-func (*nestedFrame) Measure(*rasm.Renderer) (float32, float32) {
+func (*nestedFrame) Measure(*rasm.Renderer) (width, height float32) {
 	return 20, 20
 }
 

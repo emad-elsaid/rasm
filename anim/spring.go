@@ -113,7 +113,7 @@ func (s *Spring) Settle(from, to float32) time.Duration {
 	return s.settlingTime(float64(to)-float64(from), float64(s.Velocity))
 }
 
-func (s *Spring) evaluate(from, to, v0 float64, elapsed time.Duration, speed float64) (float64, float64) {
+func (s *Spring) evaluate(from, to, v0 float64, elapsed time.Duration, speed float64) (position, velocity float64) {
 	if elapsed == 0 {
 		return from, v0 * speed
 	}
@@ -512,7 +512,7 @@ func (ph *physics) bouncing(t time.Duration) bool {
 	return ph.switchT >= 0 && t >= ph.switchT
 }
 
-func (ph *physics) springAt(t time.Duration, speed float64) (float64, float64) {
+func (ph *physics) springAt(t time.Duration, speed float64) (position, velocity float64) {
 	if ph.bouncing(t) {
 		return ph.spring.evaluate(float64(ph.bound), float64(ph.bound), ph.velocity, t-ph.switchT, speed)
 	}

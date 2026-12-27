@@ -20,7 +20,7 @@ func newScrollTestWidget() *scrollTestWidget {
 	return w
 }
 
-func (w *scrollTestWidget) View(axis int) (int, int, int) {
+func (w *scrollTestWidget) View(axis int) (first, visible, total int) {
 	if axis == 1 {
 		return w.ScrollX, 2, 8
 	}

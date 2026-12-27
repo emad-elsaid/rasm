@@ -87,8 +87,8 @@ type visibility interface {
 }
 
 type sampler interface {
-	displacement(float64, float64) float64
-	write(*Motion, time.Duration, bool)
+	displacement(start, end float64) float64
+	write(motion *Motion, elapsed time.Duration, force bool)
 }
 
 func releaseDrivers(m *Motion) {
@@ -942,14 +942,14 @@ func startNow(m *Motion, delay time.Duration) {
 }
 
 // LabelTime returns the label's position or -1 if absent.
-func (tl *Motion) LabelTime(name string) time.Duration {
-	if tl == nil {
+func (m *Motion) LabelTime(name string) time.Duration {
+	if m == nil {
 		return -1
 	}
 
-	for i := range tl.labels {
-		if tl.labels[i].name == name {
-			return tl.labels[i].time
+	for i := range m.labels {
+		if m.labels[i].name == name {
+			return m.labels[i].time
 		}
 	}
 
@@ -1133,7 +1133,7 @@ func offsetPosition(base, duration time.Duration, off string, relative bool) (ti
 	return addTime(base, scaleTime(time.Second, amount)), ok
 }
 
-func splitLabel(pos string) (string, string) {
+func splitLabel(pos string) (label, offset string) {
 	op := 0
 	for op < len(pos) && ((pos[op] != '+' && pos[op] != '-') || op+1 >= len(pos) || pos[op+1] != '=') {
 		op++
@@ -1177,27 +1177,27 @@ func ensurePlaced(m *Motion) {
 }
 
 // Add places child on the timeline and returns its start time or -1 for a different player or invalid position.
-func (tl *Motion) Add(child *Motion, pos string) time.Duration {
-	if tl == nil || child == nil || !tl.timeline {
+func (m *Motion) Add(child *Motion, pos string) time.Duration {
+	if m == nil || child == nil || !m.timeline {
 		return 0
 	}
 
-	if tl.player != child.player {
+	if m.player != child.player {
 		return -1
 	}
 
-	if tl.killed || child.killed { // killed stays killed
+	if m.killed || child.killed { // killed stays killed
 		return 0
 	}
 
 	// a timeline can't be its own ancestor: it would recurse forever
-	for a := tl; a != nil; a = a.parent {
+	for a := m; a != nil; a = a.parent {
 		if a == child {
 			return 0
 		}
 	}
 
-	at := position(tl, pos)
+	at := position(m, pos)
 	if at < 0 {
 		return -1
 	}
@@ -1206,37 +1206,37 @@ func (tl *Motion) Add(child *Motion, pos string) time.Duration {
 		resetPlayback(child, false)
 	}
 
-	place(tl, child, at)
+	place(m, child, at)
 
 	// Adding a child restarts a finished or empty timeline.
-	if !tl.paused {
-		ensurePlaced(tl)
+	if !m.paused {
+		ensurePlaced(m)
 	}
 
-	if tl.reversed && !tl.rendered && !tl.rendering {
-		anchorEnd(tl)
+	if m.reversed && !m.rendered && !m.rendering {
+		anchorEnd(m)
 	}
 
 	return at
 }
 
 // Label names a timeline position and returns its time or -1 for an invalid position.
-func (tl *Motion) Label(name, pos string) time.Duration {
-	if tl == nil || name == "" || !tl.timeline {
+func (m *Motion) Label(name, pos string) time.Duration {
+	if m == nil || name == "" || !m.timeline {
 		return 0
 	}
 
-	at := position(tl, pos)
+	at := position(m, pos)
 	if at < 0 {
 		return -1
 	}
 
-	return labelAdd(tl, name, at)
+	return labelAdd(m, name, at)
 }
 
 // Call schedules fn when playback crosses pos in either direction.
-func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
-	if tl == nil || fn == nil {
+func (m *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
+	if m == nil || fn == nil {
 		if cleanup != nil {
 			cleanup()
 		}
@@ -1244,18 +1244,18 @@ func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
 		return 0
 	}
 
-	c := tl.player.newMotion(nil)
+	c := m.player.newMotion(nil)
 
 	c.call = true
 	c.fn = fn
 	c.cleanup = cleanup
 
-	at := tl.Add(c, pos)
+	at := m.Add(c, pos)
 
 	c.lastTick = -1
 
-	if tl.rendered {
-		c.lastTick = tl.itTime
+	if m.rendered {
+		c.lastTick = m.itTime
 	}
 
 	c.Release() // the timeline holds it
@@ -1889,44 +1889,44 @@ func (m *Motion) opensParent() bool {
 	return (!m.reversed || m.fromEnd) && m.endless()
 }
 
-func (tl *Motion) include(c *Motion) {
-	tl.open = tl.open || c.opensParent()
-	tl.dur = max(tl.dur, addTime(startInParent(c), c.parentSpan()))
+func (m *Motion) include(c *Motion) {
+	m.open = m.open || c.opensParent()
+	m.dur = max(m.dur, addTime(startInParent(c), c.parentSpan()))
 }
 
 // A duration edit changes the previous phase, not the distance traveled.
-func (tl *Motion) rebaseTimeline(old time.Duration) {
-	if tl.fromEnd && !tl.endless() {
+func (m *Motion) rebaseTimeline(old time.Duration) {
+	if m.fromEnd && !m.endless() {
 		origin := reverseOrigin(old)
 
-		tl.anchorLocal = min(tl.dur, max(0, tl.anchorLocal-origin))
-		tl.t = min(tl.dur, max(0, tl.t-origin))
-		tl.fromEnd = false
-	} else if old == tl.dur || !tl.rendered || tl.rendering {
+		m.anchorLocal = min(m.dur, max(0, m.anchorLocal-origin))
+		m.t = min(m.dur, max(0, m.t-origin))
+		m.fromEnd = false
+	} else if old == m.dur || !m.rendered || m.rendering {
 		return
 	}
 
-	prev := tl.itTime
+	prev := m.itTime
 
-	tl.itTime, tl.iteration = tl.iterationTime(tl.t)
-	if tl.itTime == prev {
+	m.itTime, m.iteration = m.iterationTime(m.t)
+	if m.itTime == prev {
 		return
 	}
 
-	resetCalls(tl, tl.itTime)
+	resetCalls(m, m.itTime)
 }
 
 // Defer rescanning siblings until a timeline's duration is needed.
-func (tl *Motion) invalidateSpan() {
-	for ; tl != nil && tl.timeline && !tl.dirty; tl = tl.parent {
-		tl.dirty = true
+func (m *Motion) invalidateSpan() {
+	for ; m != nil && m.timeline && !m.dirty; m = m.parent {
+		m.dirty = true
 	}
 }
 
-func (tl *Motion) recentSpan() (time.Duration, time.Duration) {
-	r := tl.recent
+func (m *Motion) recentSpan() (start, span time.Duration) {
+	r := m.recent
 	if r == nil {
-		return tl.dur, 0
+		return m.dur, 0
 	}
 
 	return startInParent(r), r.parentSpan()

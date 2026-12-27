@@ -161,11 +161,11 @@ func (c *textCache[K, V]) putLocked(key K, value V, cost int64) (result V, evict
 }
 
 func cacheableText(tr *Resources, value any) bool {
-	if v, ok := value.(interface{ fontsResident(*Resources) bool }); ok {
-		return v.fontsResident(tr)
-	}
+	v, ok := value.(interface {
+		fontsResident(resources *Resources) bool
+	})
 
-	return true
+	return !ok || v.fontsResident(tr)
 }
 
 func (c *textCache[K, V]) remove(el *list.Element) {

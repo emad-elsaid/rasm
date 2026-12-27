@@ -137,7 +137,7 @@ func checkWheel(
 	r *gpu.Raster,
 	area *hsvcontrol.HSVControl,
 	strip *hsvcontrol.HSVControl,
-) (uint32, uint32, uint32, uint32) {
+) (wheelCenter, wheelRight, stripTop, stripBottom uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1
 	cx, cy := area.X+area.W/2, area.Y+area.H/2
@@ -162,7 +162,7 @@ func checkWheel(
 	return center, rightPx, top, bot
 }
 
-func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32) {
+func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (alphaLeft, alphaRight uint32) {
 	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
 	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)

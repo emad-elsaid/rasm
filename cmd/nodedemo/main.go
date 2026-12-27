@@ -159,7 +159,7 @@ func checkZoom(win rasm.HostWindow, ctx *rasm.Context, editor *nodeeditor.NodeEd
 	}
 }
 
-func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode.GraphNode, *graphnode.GraphNode) {
+func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *graphnode.GraphNode) {
 	value := graphNode("Value", "#83314a", 10, 30, []string{
 		"o||float",
 	})

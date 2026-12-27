@@ -89,11 +89,11 @@ func (w *Codeview) SetSource(source string) {
 	w.Scroll, w.ScrollX = 0, 0
 	w.size = 0
 
-	text := strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\t", "    ")
-	tokens := highlight(w.language, text)
+	normalized := strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\t", "    ")
+	tokens := highlight(w.language, normalized)
 
 	if len(tokens) == 0 {
-		tokens = []chroma.Token{{Type: chroma.Text, Value: text}}
+		tokens = []chroma.Token{{Type: chroma.Text, Value: normalized}}
 	}
 
 	w.lines = chroma.SplitTokensIntoLines(tokens)
@@ -124,7 +124,7 @@ func (w *Codeview) SetSource(source string) {
 }
 
 // Measure reserves a toolbar and up to MaxLines rows.
-func (w *Codeview) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Codeview) Measure(rd *rasm.Renderer) (width, height float32) {
 	w.measureLines(rd)
 
 	rows := max(1, min(w.maxLines, len(w.lines)))
@@ -230,8 +230,8 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 
 func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base float32) {
 	x := w.LayoutRect.Xmin + w.gutter - float32(w.ScrollX)
-	if text, ok := w.shaped[i]; ok {
-		layout := rd.TextResources().Layout("monospace", int(rd.TextMode()), rd.FontSize(), text)
+	if run, ok := w.shaped[i]; ok {
+		layout := rd.TextResources().Layout("monospace", int(rd.TextMode()), rd.FontSize(), run)
 		start := 0
 
 		for _, tok := range w.lines[i] {
@@ -243,7 +243,7 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 				}
 
 				rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
-				w.caption.PaintAt(rd, x, base, text, rgb(style.Get(tok.Type).Colour), true)
+				w.caption.PaintAt(rd, x, base, run, rgb(style.Get(tok.Type).Colour), true)
 				rd.ClipPop()
 			}
 
@@ -292,8 +292,8 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 
 	w.widths = make([][]float32, len(w.lines))
 	for i, line := range w.lines {
-		if text, ok := w.shaped[i]; ok {
-			w.width = max(w.width, monoWidth(rd, text))
+		if run, ok := w.shaped[i]; ok {
+			w.width = max(w.width, monoWidth(rd, run))
 
 			continue
 		}
@@ -313,7 +313,7 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 	}
 }
 
-func highlight(language, text string) (tokens []chroma.Token) {
+func highlight(language, source string) (tokens []chroma.Token) {
 	if language == "" {
 		return nil
 	}
@@ -330,7 +330,7 @@ func highlight(language, text string) (tokens []chroma.Token) {
 		return nil
 	}
 
-	tokens, err := chroma.Tokenise(chroma.Coalesce(lexer), nil, text)
+	tokens, err := chroma.Tokenise(chroma.Coalesce(lexer), nil, source)
 	if err != nil {
 		return nil
 	}

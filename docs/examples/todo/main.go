@@ -184,7 +184,7 @@ func buildWindow(a *app.App) *app.Window {
 
 	list.status = text.New("", text.Opt{Color: &list.accent, Bold: true})
 
-	panel := list.addPanel()
+	controls := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
 	list.addTask("Send the project update", "Share progress and next steps with the team.", false)
 	list.addTask("Take a proper break", "Step away from the screen for a few minutes.", false)
@@ -199,7 +199,7 @@ func buildWindow(a *app.App) *app.Window {
 			),
 			list.status,
 		),
-		panel,
+		controls,
 		text.New("My tasks", text.Opt{}),
 		scroll.New(list.tasks, scroll.Opt{Height: 200}),
 	)

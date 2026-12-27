@@ -67,7 +67,7 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 }
 
 // Measure requests a square seven units across by default.
-func (w *OrientationCube) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *OrientationCube) Measure(rd *rasm.Renderer) (width, height float32) {
 	s := w.HeightUnits * rd.LayoutUnit()
 
 	return s, s

@@ -21,7 +21,7 @@ func main() {
 
 	// #region area
 	body := column.New(column.Opt{}, text.New("Editor contents", text.Opt{}))
-	area := area.New(
+	region := area.New(
 		"Image Editor",
 		body,
 		area.Opt{
@@ -33,7 +33,7 @@ func main() {
 		},
 	)
 	// #endregion area
-	example.ShowFilled("Area", 620, 300, area)
+	example.ShowFilled("Area", 620, 300, region)
 }
 
 func alternate() {
@@ -42,7 +42,7 @@ func alternate() {
 		column.Opt{},
 		text.New("Scene contents", text.Opt{}),
 	)
-	area := area.New(
+	region := area.New(
 		"Scene Editor",
 		body,
 		area.Opt{
@@ -54,5 +54,5 @@ func alternate() {
 		},
 	)
 	// #endregion area-alternate
-	example.ShowFilled("Area alternate", 620, 300, area)
+	example.ShowFilled("Area alternate", 620, 300, region)
 }

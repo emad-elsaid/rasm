@@ -24,9 +24,9 @@ func main() {
 			button.New("Cancel", button.Opt{OnClick: func() {}}),
 		),
 	)
-	panel := panel.New("Object", panel.Opt{}, form,
+	object := panel.New("Object", panel.Opt{}, form,
 		progress.New(0.6, progress.Opt{Text: "60%"}),
 	)
 	// #endregion tour-panel
-	example.Show("tour-panel", 520, 300, panel)
+	example.Show("tour-panel", 520, 300, object)
 }

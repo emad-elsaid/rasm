@@ -37,7 +37,7 @@ func mount(t *testing.T, opt grapheditor.Opt) (*grapheditor.GraphEditor, *rasm.C
 	return w, ctx
 }
 
-func pixels(w *grapheditor.GraphEditor, p grapheditor.Point) (int, int) {
+func pixels(w *grapheditor.GraphEditor, p grapheditor.Point) (px, py int) {
 	x, y := w.Position(p)
 
 	return int(math.Round(float64(x))), int(math.Round(float64(y)))

@@ -56,8 +56,8 @@ type Builder struct {
 }
 
 // SetTextResources binds the raster's fonts to this batch.
-func (b *Builder) SetTextResources(text *text.Resources) {
-	b.text = text
+func (b *Builder) SetTextResources(resources *text.Resources) {
+	b.text = resources
 }
 
 // TextResources returns the bound resources or private fonts for standalone batches.
@@ -123,8 +123,8 @@ func (b *Builder) FontFlags() int {
 }
 
 // TextKey captures the current font settings for a cached run.
-func (b *Builder) TextKey(text string, size float32) TextKey {
-	return TextKey{b.TextResources().TextGeneration(), b.family, b.flags, size, text}
+func (b *Builder) TextKey(s string, size float32) TextKey {
+	return TextKey{b.TextResources().TextGeneration(), b.family, b.flags, size, s}
 }
 
 // FontFlagMask is every semantic font flag gpu defines. The builder keeps

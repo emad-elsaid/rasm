@@ -40,38 +40,6 @@ func main() {
 	}
 }
 
-func (e *editor) run() error {
-	defer e.app.App().Close()
-
-	for i, path := range os.Args[1:] {
-		if i == 1 && e.active.doc.path != "" {
-			screen.SplitArea(e.active.area, screen.AxisV, .51)
-		}
-
-		e.open(e.active, path)
-	}
-
-	win, err := e.app.Open()
-	if err != nil {
-		return err
-	}
-
-	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool {
-		for _, d := range e.docs {
-			if d.dirty() {
-				e.show(e.active, d)
-				e.warn("Unsaved changes. Save each modified file before quitting.", true)
-
-				return false
-			}
-		}
-
-		return true
-	}})
-
-	return e.app.App().Run()
-}
-
 type editor struct {
 	app       *app.Window
 	screen    *screen.Screen
@@ -133,6 +101,38 @@ func newEditor() *editor {
 	}
 
 	return e
+}
+
+func (e *editor) run() error {
+	defer e.app.App().Close()
+
+	for i, path := range os.Args[1:] {
+		if i == 1 && e.active.doc.path != "" {
+			screen.SplitArea(e.active.area, screen.AxisV, .51)
+		}
+
+		e.open(e.active, path)
+	}
+
+	win, err := e.app.Open()
+	if err != nil {
+		return err
+	}
+
+	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool {
+		for _, d := range e.docs {
+			if d.dirty() {
+				e.show(e.active, d)
+				e.warn("Unsaved changes. Save each modified file before quitting.", true)
+
+				return false
+			}
+		}
+
+		return true
+	}})
+
+	return e.app.App().Run()
 }
 
 func (e *editor) warn(msg string, quit bool) {

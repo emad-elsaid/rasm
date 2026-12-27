@@ -529,7 +529,7 @@ func (op *exprOp) reduce(stack []float64, sp int) int {
 	return sp
 }
 
-func (op *exprOp) jump(fe *exprFE, stack []float64, sp int) (int, int) {
+func (op *exprOp) jump(fe *exprFE, stack []float64, sp int) (nextSP, jumpOffset int) {
 	offset := 0
 
 	switch op.opcode {

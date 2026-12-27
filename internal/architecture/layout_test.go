@@ -667,7 +667,7 @@ func rendererOnly(params *ast.FieldList) bool {
 		return false
 	}
 
-	if sel, ok := ptr.X.(*ast.SelectorExpr); ok {
+	if sel, selected := ptr.X.(*ast.SelectorExpr); selected {
 		return sel.Sel.Name == "Renderer"
 	}
 

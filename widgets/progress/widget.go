@@ -62,7 +62,7 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 }
 
 // Measure returns a six-unit width and one-unit height.
-func (*Progress) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*Progress) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

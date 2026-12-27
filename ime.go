@@ -75,11 +75,11 @@ func (m *IME) Commit() {
 		return
 	}
 
-	text := c.Text
+	value := c.Text
 
 	c.Composing = false
 	imeCompSet(c, nil)
-	ctx.inputEntry(func() int { return ctx.inKey(text, "", 0, true) })
+	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, true) })
 }
 
 // Composing reports whether the focused editor has an active composition.

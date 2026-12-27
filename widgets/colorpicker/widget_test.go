@@ -30,14 +30,14 @@ func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 	ctx.WinW, ctx.WinH = 400, 460
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
-	row := row.New(row.Opt{})
+	controls := row.New(row.Opt{})
 
 	sw := swatch.New("", colors.Color{1, 1, 1, 1}, swatch.Opt{})
 
 	sw.Color = [4]float32{1, 0, 0, 1}
-	row.Add(sw)
-	row.SetItem(sw, flex.Item{})
-	root.Add(row)
+	controls.Add(sw)
+	controls.SetItem(sw, flex.Item{})
+	root.Add(controls)
 	ctx.Layout()
 
 	return ctx, sw

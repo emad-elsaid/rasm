@@ -22,7 +22,7 @@ const (
 	FontRTL            = text.FontRTL
 )
 
-func runPixmap(x, y float32, run *text.Run, ink uint32) (*Pixmap, float32, float32) {
+func runPixmap(x, y float32, run *text.Run, ink uint32) (pixmap *Pixmap, left, top float32) {
 	pixels, id := run.ImagePixels(ink)
 	if pixels == nil {
 		return nil, 0, 0

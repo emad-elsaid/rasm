@@ -219,7 +219,7 @@ func (b *Backend) GPUInfo() string {
 }
 
 // FrameSize returns the offscreen target size of the last frame.
-func (b *Backend) FrameSize() (int, int) {
+func (b *Backend) FrameSize() (width, height int) {
 	return b.fw, b.fh
 }
 
@@ -939,8 +939,8 @@ func (b *Backend) newDmabufImage(w, h int, fc uint32, mods []uint64) (t *dmabufT
 		}
 	}()
 
-	if err := b.allocateDmabufImage(t, mods); err != nil {
-		return t, out, err
+	if allocErr := b.allocateDmabufImage(t, mods); allocErr != nil {
+		return t, out, allocErr
 	}
 
 	modifier, nplanes, err := b.dmabufModifier(t.image)
@@ -1019,14 +1019,14 @@ func (b *Backend) allocateDmabufImage(t *dmabufTarget, mods []uint64) error {
 	return b.bindDmabufMemory(t)
 }
 
-func (b *Backend) dmabufModifier(image uint64) (uint64, uint32, error) {
+func (b *Backend) dmabufModifier(handle uint64) (uint64, uint32, error) {
 	a := b.api
 
 	var mp imageDrmFormatModifierPropertiesEXT
 
 	mp.SType = stImageDrmModifierProperties
 
-	if res := a.getImageModifierProps(b.dev, image, &mp); res != 0 {
+	if res := a.getImageModifierProps(b.dev, handle, &mp); res != 0 {
 		return 0, 0, fmt.Errorf("vulkan: dmabuf modifier: %d", res)
 	}
 
@@ -1958,16 +1958,16 @@ func (b *Backend) init() error {
 		return err
 	}
 
-	if err := b.createPipeline(); err != nil {
-		return err
+	if pipelineErr := b.createPipeline(); pipelineErr != nil {
+		return pipelineErr
 	}
 
-	if err := b.initSamplers(); err != nil {
-		return err
+	if samplerErr := b.initSamplers(); samplerErr != nil {
+		return samplerErr
 	}
 
-	if err := b.initCommands(); err != nil {
-		return err
+	if commandErr := b.initCommands(); commandErr != nil {
+		return commandErr
 	}
 
 	b.onClose(b.destroySwapchain)
@@ -3001,14 +3001,14 @@ func (b *Backend) ensureStaging(size int) error {
 }
 
 // imageBarrier builds a layout transition with the coarse all-commands scope.
-func (b *Backend) imageBarrier(image uint64, from, to uint32) imageMemoryBarrier {
+func (b *Backend) imageBarrier(handle uint64, from, to uint32) imageMemoryBarrier {
 	return imageMemoryBarrier{
 		SType:         stImageMemoryBarrier,
 		SrcAccessMask: vkAccessMemoryWrite,
 		DstAccessMask: vkAccessMemoryRead | vkAccessMemoryWrite,
 		OldLayout:     from,
 		NewLayout:     to,
-		Image:         image,
+		Image:         handle,
 		SubresourceRange: imageSubresourceRange{
 			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
 		},
