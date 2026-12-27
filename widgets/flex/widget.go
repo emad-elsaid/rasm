@@ -227,10 +227,10 @@ func (f *Layout) Detached(child *rasm.Base) {
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
 func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
+	defer f.reset()
+
 	a := f.axes(rd, f.owner.LayoutRect)
 	f.collect(rd, f.owner.Kids, nil, false)
-
-	defer f.reset()
 
 	return f.measure(a, f.placed)
 }
@@ -248,12 +248,12 @@ func (f *Layout) Arrange(rd *rasm.Renderer) {
 
 // ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
 func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+	defer f.reset()
+
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
 	f.collect(rd, f.owner.Kids, nil, false)
-
-	defer f.reset()
 
 	_, cross := f.breakLines(a, true)
 	if f.wrap != NoWrap && (!f.placed || f.lastMain != a.size) {

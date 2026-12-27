@@ -76,6 +76,11 @@ func TestLayout_Arrange(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, want.Pixels(), got.Pixels(), step)
 
+			w, h := rasm.Natural(row, ctx.RD)
+			refW, refH := rasm.Natural(ref, full.RD)
+			require.InDelta(t, refW, w, 0, step)
+			require.InDelta(t, refH, h, 0, step)
+
 			for i, c := range row.Kids {
 				require.Equal(t, ref.Kids[i].LayoutRect, c.LayoutRect, step)
 				require.Equal(t, ref.Kids[i].Reach, c.Reach, step)
@@ -205,6 +210,26 @@ func TestLayout_Arrange(t *testing.T) {
 }
 
 func TestLayout_Measure(t *testing.T) {
+	t.Run("retry after interrupted child measurement", func(t *testing.T) {
+		c := child()
+		f := New(Opt{}, c)
+		rd := rasm.NewRenderer()
+		r := rasm.R(0, 0, 20, 10)
+
+		for _, run := range []func(){func() { f.Measure(rd) }, func() { f.ArrangeIn(rd, r) }} {
+			c.ResetMeasurement()
+
+			c.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) { panic("measure") }
+
+			require.PanicsWithValue(t, "measure", run)
+
+			c.ParagraphStyle = nil
+
+			f.ArrangeIn(rd, r)
+			require.Equal(t, r, c.LayoutRect)
+		}
+	})
+
 	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
 		left := New(Opt{Direction: Column, Wrap: Wrap, Gap: new(0)}, child(), child())
 		right := New(Opt{Wrap: Wrap, Gap: new(0)}, child(), child(), child())
