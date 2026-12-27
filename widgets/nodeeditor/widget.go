@@ -1717,7 +1717,10 @@ func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.Grap
 	}
 
 	links := NodeLinks(n)
-	n.AddAt(node, index)
+	if !n.AddAt(node, index) {
+		return nil
+	}
+
 	SetNodeEditorLinks(n, links)
 
 	return node
@@ -1725,32 +1728,18 @@ func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.Grap
 
 // Replace substitutes a node while keeping the editor links.
 func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
-	if n == nil || old == nil || replacement == nil || old.Parent() != &n.Base {
+	if n == nil || old == nil || old == replacement || old.Parent() != &n.Base {
+		return false
+	}
+
+	// Reindex links before Detach resolves the departing node's sockets.
+	index := n.ChildIndex(&old.Base)
+	if index < 0 || Insert(n, index, replacement) == nil {
 		return false
 	}
 
 	links := NodeLinks(n)
-	// Exclude the replacement when counting slots.
-	index, at := -1, 0
-
-	for _, k := range n.nodes {
-		if k == replacement {
-			continue
-		}
-
-		if k == old {
-			index = at
-		}
-
-		at++
-	}
-
-	if index < 0 {
-		return false
-	}
-
 	n.Remove(old)
-	n.AddAt(replacement, index)
 
 	for i := range links {
 		if links[i].From == old {
