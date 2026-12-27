@@ -285,9 +285,10 @@ func (a *Window) renderFrame(w, h int, full bool) (*gpu.Raster, int, error) {
 		full = true
 	}
 
-	regions, err := a.Ctx.Render(a.Raster, w, h, full)
+	frame := a.Raster
+	regions, err := a.Ctx.Render(frame, w, h, full)
 
-	return a.Raster, regions, err
+	return frame, regions, err
 }
 
 func (a *Window) installA11y(ctx *rasm.Context) {
