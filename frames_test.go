@@ -155,7 +155,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
 		ctx, owner, _ := frameRig(t)
 		other, current := newFrameProbe(), newFrameProbe()
-		ctx.Root.Add(other)
+		rasm.As[*column.Column](ctx.Root).Add(other)
 
 		owner.overlay = newFrameProbe()
 		other.overlay = current
@@ -295,7 +295,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
-		ctx.Root.Add(under)
+		rasm.As[*column.Column](ctx.Root).Add(under)
 
 		owner.overlay = rasm.Init(&button.Button{Caption: text.Text{Text: "Copy"}, OnClick: ctx.HideTouchOverlay})
 		ctx.Focus = &owner.Base
@@ -384,7 +384,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
-		ctx.Root.Add(under)
+		rasm.As[*column.Column](ctx.Root).Add(under)
 
 		layer := rasm.Init(&button.Button{Caption: text.Text{Text: "Disabled"}, OnClick: func() { clicks++ }})
 		layer.SetEnabled(false)
@@ -438,7 +438,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("sweep stays inside the overlay", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		under := rasm.Init(&checkbox.Checkbox{Label: "Under"})
-		ctx.Root.Add(under)
+		rasm.As[*column.Column](ctx.Root).Add(under)
 
 		first := rasm.Init(&checkbox.Checkbox{Label: "First"})
 		second := rasm.Init(&checkbox.Checkbox{Label: "Second"})
@@ -541,7 +541,7 @@ func TestContext_FrameNodes(t *testing.T) {
 	t.Run("FreeDuringFrame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()
-		ctx.Root.Add(other)
+		rasm.As[*column.Column](ctx.Root).Add(other)
 
 		n.onFrame = other.Free
 
@@ -558,7 +558,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		for g := range frames {
 			wg.Go(func() {
 				r := gpu.NewRaster(120, 80)
-				root := rasm.Init(&column.Column{}).BaseWidget()
+				root := rasm.Init(&column.Column{})
 				ctx := rasm.NewContext(root)
 
 				root.X, root.Y, root.W, root.H = 0, 0, 120, 80

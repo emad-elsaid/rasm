@@ -90,7 +90,7 @@ func (c *touchTestClass) Gesture(_ *input.Event, kind int, amount float32) int {
 func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	t.Helper()
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
@@ -145,7 +145,7 @@ func TestContext_Touch(t *testing.T) {
 		InitBase(under)
 
 		under.Meta.Flags = ClsInteractive
-		ctx.Root.Add(under)
+		As[*stackFixture](ctx.Root).Add(under)
 		Arrange(under, 0, 0, 120, 80, ctx.RD)
 		require.Same(t, &under.Base, ctx.HitAt(10, 10))
 

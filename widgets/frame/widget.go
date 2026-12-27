@@ -109,6 +109,7 @@ type Frame struct {
 	caption     *text.Text
 	NoPropagate bool
 	rasm.Base
+	rasm.Container
 	layout  Layout
 	BG      [4]float32
 	HasBG   bool
@@ -123,7 +124,7 @@ func (w *Frame) Init() {
 		return
 	}
 
-	w.layout.InitLayout(rasm.InitBase(w))
+	w.layout.InitLayout(rasm.InitBase(w, w.Component()))
 
 	for _, child := range w.Content {
 		w.Add(child)
@@ -154,7 +155,7 @@ func (w *Frame) SetText(s string) {
 		w.caption.SetText(s)
 	} else if s != "" {
 		w.caption = &text.Text{Text: s}
-		w.caption.InitCaption(&w.Base)
+		w.caption.InitCaption(&w.Container)
 		w.Invalidate()
 	}
 }

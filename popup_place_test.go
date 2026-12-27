@@ -25,19 +25,18 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 }
 
 func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
-	owner := rasm.Init(&column.Column{}).BaseWidget()
+	owner := rasm.Init(&column.Column{})
 	popup := &placedPopupWidget{pl: pl}
 	popup.Init()
 
-	p := popup.BaseWidget()
-	p.Add(rasm.Init(&text.Text{Text: "some popup text"}))
-	owner.Add(p)
+	popup.Add(rasm.Init(&text.Text{Text: "some popup text"}))
+	owner.Add(popup)
 
-	w, h := rasm.Natural(p, rasm.NewRenderer())
+	w, h := rasm.Natural(popup, rasm.NewRenderer())
 
 	bounds := rasm.R(0, 0, w, h).Snap()
 
-	return p, bounds.Dx(), bounds.Dy()
+	return &popup.Base, bounds.Dx(), bounds.Dy()
 }
 
 func TestPopupPlace(t *testing.T) {

@@ -27,6 +27,7 @@ type NodeEditor struct {
 	OnLinks  func([]NodeLink)
 	OnDelete func([]*graphnode.GraphNode)
 	rasm.Base
+	rasm.Container
 	Items []string
 	data  nodeEdit
 }
@@ -38,7 +39,7 @@ func (editor *NodeEditor) Init() {
 	}
 
 	editor.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
-	rasm.InitBase(editor)
+	rasm.InitBase(editor, editor.Component())
 
 	for _, node := range editor.Nodes {
 		if node != nil {

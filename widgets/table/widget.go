@@ -43,7 +43,7 @@ func (w *Table[T]) Init() {
 	w.sortBy, w.selected = -1, -1
 	w.edges = make([]int, len(w.Columns)+1)
 	w.ConfigureModel(model[T]{w})
-	rasm.InitBase(w)
+	w.InitFor(w)
 
 	w.Striped = true
 	if w.Rows <= 0 {

@@ -25,9 +25,10 @@ type List struct {
 	OnChange func(index int)
 	OnRename func(index int, name string)
 	rasm.Base
-	Edit   *editing.Editor
-	Items  []string // Read-only while mounted; replace rows with SetItems.
-	NoUndo bool
+	children rasm.Container
+	Edit     *editing.Editor
+	Items    []string // Read-only while mounted; replace rows with SetItems.
+	NoUndo   bool
 
 	Value   float64
 	labels  []*text.Text
@@ -79,7 +80,7 @@ func (w *List) Init() {
 	}
 
 	w.ConfigureModel(model{w})
-	rasm.InitBase(w)
+	w.InitFor(w)
 
 	if w.Rows <= 0 {
 		w.Rows = 5
@@ -101,6 +102,11 @@ func (w *List) Init() {
 			}
 		},
 	})
+}
+
+// InitFor binds the list and its recycled captions to the concrete owner.
+func (w *List) InitFor(owner rasm.Widget) {
+	rasm.InitBase(owner, w.children.Component())
 }
 
 // SetItems cancels any flat-list rename, replaces the labels and silently clamps the selected index.
@@ -564,7 +570,7 @@ func (w *List) DrawTree(rd *rasm.Renderer) {
 func (w *List) Arrange(rd *rasm.Renderer) {
 	count := 2 + max(0, w.H)/w.RowHeight()
 
-	w.labels = text.Recycle(rd, &w.Base, w.labels, count)
+	w.labels = text.Recycle(rd, &w.children, w.labels, count)
 }
 
 // RowLabel returns the visible row's child, with -1 reserved for the header.

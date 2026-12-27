@@ -12,6 +12,7 @@ import (
 type PanelBody struct {
 	Content []rasm.Widget
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
@@ -22,7 +23,7 @@ func (w *PanelBody) Init() {
 	}
 
 	w.layout = flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
-	w.layout.Bind(w, w.Content)
+	w.layout.Bind(w, w.Content, w.Component())
 
 	w.Content = nil
 }

@@ -413,7 +413,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
@@ -512,7 +512,7 @@ func TestWindow_SendSelection(t *testing.T) {
 
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
 func liveScene() *rasm.Base {
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	panel := rasm.Init(&panel.Panel{Title: "GL live"})
 
 	body := &panel.Body
@@ -528,7 +528,7 @@ func liveScene() *rasm.Base {
 
 	root.Add(panel)
 
-	return root
+	return &root.Base
 }
 
 // compareNonEdge returns the non-edge pixel count and worst channel difference.

@@ -22,6 +22,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,6 +37,7 @@ func (p *dismissPopup) Destroy() {
 
 type editBody struct {
 	rasm.Base
+	rasm.Container
 	onClear   func()
 	destroyed int
 }
@@ -75,6 +77,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 		"panel":      rasm.Init(&panel.Panel{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}),
 		"disclosure": rasm.Init(&disclosure.Disclosure{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}),
 		"codeview":   rasm.Init(&codeview.Codeview{Source: "value"}),
+		"tooltip":    rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&text.Text{Text: "Body"})}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := widget.BaseWidget()
@@ -236,7 +239,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 
 	t.Run("removal during focus cleanup cannot split ownership", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
@@ -264,7 +267,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 
 	t.Run("free during focus cleanup cannot finalize a returning body", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		label := rasm.Init(&text.Text{Text: "Keep"})
 		child.Add(label)
@@ -299,7 +302,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 
 	t.Run("freeing the owner during focus cleanup leaves the body detached", func(t *testing.T) {
 		child := &editBody{}
-		rasm.InitBase(child)
+		rasm.InitBase(child, child.Component())
 
 		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)

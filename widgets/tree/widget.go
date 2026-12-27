@@ -82,7 +82,7 @@ func (w *Tree) Init() {
 	w.ConfigureModel(model{w})
 
 	w.Striped = true
-	rasm.InitBase(w)
+	w.InitFor(w)
 
 	if w.Rows <= 0 {
 		w.Rows = 8

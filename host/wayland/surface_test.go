@@ -24,7 +24,7 @@ func TestHostState_Present(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
@@ -196,7 +196,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 

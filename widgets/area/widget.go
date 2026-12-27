@@ -99,6 +99,7 @@ type Area struct {
 	Body   rasm.Widget
 	Header []rasm.Widget
 	rasm.Base
+	rasm.Container
 
 	EditorName string
 
@@ -120,7 +121,7 @@ func (area *Area) Init() {
 		return
 	}
 
-	rasm.InitBase(area)
+	rasm.InitBase(area, area.Component())
 
 	if area.Header != nil {
 		area.Add(rasm.Init(&areaheader.Areaheader{Content: area.Header}))

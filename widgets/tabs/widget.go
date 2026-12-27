@@ -20,6 +20,7 @@ import (
 type Tabs struct {
 	Tabs []Tab
 	rasm.Base
+	rasm.Container
 	Strip
 	ScrollX int
 }
@@ -36,7 +37,7 @@ func (n *Tabs) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 
 	pages := n.Tabs
 
@@ -59,7 +60,7 @@ func (n *Tabs) Init() {
 	}
 
 	n.caption = &text.Text{}
-	n.caption.InitCaption(&n.Base)
+	n.caption.InitCaption(&n.Container)
 	n.Configure()
 }
 

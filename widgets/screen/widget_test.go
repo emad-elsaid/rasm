@@ -398,7 +398,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 
 func TestScreen_Changed(t *testing.T) {
 	t.Run("AreaEventReachesScreenThenArea", func(t *testing.T) {
-		screen := testScreen().BaseWidget()
+		screen := testScreen()
 		area := newArea("Viewport").BaseWidget()
 		screen.Add(area)
 

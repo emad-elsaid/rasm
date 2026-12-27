@@ -301,7 +301,7 @@ func TestTextField_Key(t *testing.T) {
 	t.Run("TextFieldWalkWraps", func(t *testing.T) {
 		a := rasm.Init(&TextField{})
 		b := rasm.Init(&TextField{})
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		root.Add(a)
 		root.Add(b)
 

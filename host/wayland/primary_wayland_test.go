@@ -74,7 +74,7 @@ func TestHostState_PrimarySet(t *testing.T) {
 }
 
 func TestHostState_PrimaryPaste(t *testing.T) {
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100

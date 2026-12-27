@@ -14,6 +14,7 @@ import (
 type Areaheader struct {
 	Content []rasm.Widget
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
@@ -24,7 +25,7 @@ func (n *Areaheader) Init() {
 	}
 
 	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
-	n.layout.Bind(n, n.Content)
+	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
 }

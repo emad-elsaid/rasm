@@ -272,8 +272,8 @@ func TestTabs_Measure(t *testing.T) {
 	require.GreaterOrEqual(t, w, tabsW)
 }
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := rasm.Init(&column.Column{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -319,7 +319,7 @@ func TestTabH(t *testing.T) {
 	tabs.Items = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
 
-	page1, page2 := rasm.Init(&column.Column{}).BaseWidget(), rasm.Init(&column.Column{}).BaseWidget()
+	page1, page2 := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)

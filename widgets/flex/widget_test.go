@@ -204,7 +204,7 @@ func TestLayout_Measure(t *testing.T) {
 
 func TestLayout_Detached(t *testing.T) {
 	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
-		c, dst, popup := child(), child(), child()
+		c, dst, popup := child(), rasm.Init(&Flex{}), child()
 		src := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 		ctx := rasm.NewContext(rasm.Init(&Flex{Content: []rasm.Widget{src, dst}}))
 

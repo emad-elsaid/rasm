@@ -15,6 +15,7 @@ type Menubar struct {
 	Right   []rasm.Widget
 	Content []rasm.Widget
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
@@ -25,7 +26,7 @@ func (n *Menubar) Init() {
 	}
 
 	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
-	n.layout.Bind(n, n.Content)
+	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
 	n.layout.SetPaddingUnits(0.2)

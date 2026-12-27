@@ -766,6 +766,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 
 // Gutters controls child gaps and container insets.
 type Gutters struct {
+	rasm.Container
 	Align                  bool
 	DefaultGapUnits        float32 // Container fallback when neither pixel nor unit spacing is set.
 	owner                  *rasm.Base
@@ -776,10 +777,10 @@ type Gutters struct {
 // Bind attaches a container and adds its dynamic children in order.
 func (s *Gutters) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
-	rasm.InitBase(owner, parts...)
+	rasm.InitBase(owner, append(parts, s.Component())...)
 
 	for _, child := range children {
-		s.owner.Add(child)
+		s.Add(child)
 	}
 }
 

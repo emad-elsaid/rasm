@@ -18,6 +18,7 @@ const NaturalHeight = -1
 type Scroll struct {
 	Content rasm.Widget
 	rasm.Base
+	rasm.Container
 	Viewport
 	Height int
 	probed rasm.Rect
@@ -39,7 +40,7 @@ func (n *Scroll) Init() {
 		return
 	}
 
-	rasm.InitBase(n, &n.Viewport)
+	rasm.InitBase(n, &n.Viewport, n.Component())
 
 	if n.Height <= 0 {
 		switch n.HeightUnits {

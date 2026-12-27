@@ -22,6 +22,7 @@ type Sidebar struct {
 	Content  []rasm.Widget
 	OnChange func(index int)
 	rasm.Base
+	rasm.Container
 	Current int
 	caption *text.Text
 }
@@ -32,7 +33,7 @@ func (n *Sidebar) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 
 	for _, child := range n.Content {
 		n.Add(child)
@@ -119,7 +120,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	if n.caption == nil {
 		n.caption = &text.Text{}
-		n.caption.InitCaption(&n.Base)
+		n.caption.InitCaption(&n.Container)
 	}
 
 	n.caption.Fit(rd)

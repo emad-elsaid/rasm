@@ -112,7 +112,7 @@ func (w *PropertyInspector) Init() {
 				w.changed(i)
 			},
 		})
-		w.Add(rasm.Init(&row.Row{
+		w.layout.Add(rasm.Init(&row.Row{
 			Items:   []flex.Item{flex.Portion(1), flex.Portion(1), {}},
 			Content: []rasm.Widget{r.name, r.editor, r.key},
 		}))

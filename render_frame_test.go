@@ -50,7 +50,7 @@ func TestNewRenderFrame(t *testing.T) {
 
 	for range 4 {
 		wg.Go(func() {
-			root := rasm.Init(&column.Column{}).BaseWidget()
+			root := rasm.Init(&column.Column{})
 			img := rasm.Init(&widgetimage.Image{})
 			img.SetImageSourceFS(nil, path, 0)
 

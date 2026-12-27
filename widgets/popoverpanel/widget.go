@@ -12,6 +12,7 @@ import (
 // PopoverPanel draws a popup around content borrowed from its owner.
 type PopoverPanel struct {
 	rasm.Base
+	rasm.Container
 	Owner *rasm.Base
 	Body  *rasm.Base
 	place rasm.PopupPlacement
@@ -23,7 +24,7 @@ func (n *PopoverPanel) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.Component())
 	n.place.Reset()
 }
 
@@ -38,7 +39,7 @@ func (n *PopoverPanel) BorrowedBody(anchor *rasm.Base) *rasm.Base {
 
 // Accept reserves the panel's only child slot for its body.
 func (n *PopoverPanel) Accept(child *rasm.Base) bool {
-	return child == n.Body && n.ChildCount() == 0
+	return n.Owner == nil && child == n.Body && child.Parent() == nil && n.ChildCount() == 0
 }
 
 // WidgetInfo identifies a popup dialog with a borrowed body.

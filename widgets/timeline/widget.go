@@ -30,6 +30,7 @@ type Event struct {
 type Timeline struct {
 	caption text.Text
 	rasm.Base
+	rasm.Container
 
 	Rows                        int // Visible tracks, default 1.
 	Tracks                      []Track
@@ -59,8 +60,8 @@ func (w *Timeline) Init() {
 		return
 	}
 
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(w, w.Component())
+	w.caption.InitCaption(&w.Container)
 
 	w.Rows = max(1, w.Rows)
 	w.Tracks = slices.Clone(w.Tracks)

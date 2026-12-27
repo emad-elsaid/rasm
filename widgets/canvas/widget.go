@@ -72,6 +72,7 @@ type canvasData struct {
 type Canvas struct {
 	caption text.Text
 	rasm.Base
+	rasm.Container
 	layout          frame.Layout
 	BG              [4]float32
 	HasBG           bool
@@ -85,8 +86,8 @@ func (n *Canvas) Init() {
 		return
 	}
 
-	n.layout.InitLayout(rasm.InitBase(n))
-	n.caption.InitCaption(&n.Base)
+	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
+	n.caption.InitCaption(&n.Container)
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.

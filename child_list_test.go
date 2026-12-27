@@ -17,11 +17,12 @@ import (
 
 type rowOwner struct {
 	rasm.Base
+	rasm.Container
 	rows rasm.ChildList
 }
 
 func (w *rowOwner) Init() {
-	rasm.InitBase(w, &w.rows)
+	rasm.InitBase(w, &w.rows, w.Component())
 }
 
 func (w *rowOwner) addRow(child rasm.Widget) bool {
@@ -157,7 +158,7 @@ func TestChildList_Add(t *testing.T) {
 		destination := &rowOwner{}
 		destination.Init()
 		require.False(t, destination.rows.Add(child))
-		require.False(t, other.Add(child))
+		require.False(t, rasm.Init(&column.Column{}).Add(child))
 
 		require.False(t, w.Add(other))
 		require.False(t, w.AddAt(other, 0))
@@ -224,7 +225,6 @@ func TestChildList_Move(t *testing.T) {
 	require.True(t, w.controls.Move(field, 0))
 	require.False(t, w.controls.Move(&w.right, 0))
 	require.False(t, w.controls.Remove(&w.left))
-	require.False(t, w.BaseWidget().Move(extra, 0))
 	require.Equal(t, []rasm.Widget{&w.left, field, extra, &w.right}, slices.Collect(w.Children()))
 
 	field.Free()
@@ -280,7 +280,7 @@ func TestChildList_Remove(t *testing.T) {
 		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &body.Base})
 		s.Ctx.Popups.Open(panel, w, nil)
 		require.Same(t, panel, body.ParentWidget())
-		require.False(t, newDot().Add(body))
+		require.False(t, rasm.Init(&column.Column{}).Add(body))
 		panel.Remove(body)
 		body.Free()
 		require.Same(t, body, panel.Child(0))

@@ -59,7 +59,7 @@ func (w *TagInput) Init() {
 		Align:   true,
 		Content: []rasm.Widget{w.field, add},
 	})
-	w.Add(editor)
+	w.layout.Add(editor)
 	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
 
 	for _, tag := range w.Initial {
@@ -150,7 +150,7 @@ func (w *TagInput) insertTag(tag string) bool {
 			}
 		},
 	})
-	w.AddAt(chip, len(w.tags))
+	w.layout.AddAt(chip, len(w.tags))
 
 	w.tags = append(w.tags, tag)
 

@@ -124,6 +124,7 @@ type Screen struct {
 	OnChange func(string)
 	tiles    map[*area.Area]*tile
 	rasm.Base
+	rasm.Container
 	rasm.AnimationProgress
 
 	verts      []*scrVert
@@ -153,11 +154,11 @@ func (screen *Screen) Init() {
 		return
 	}
 
-	rasm.InitBase(screen)
+	rasm.InitBase(screen, screen.Component())
 
 	screen.dragTip = rasm.Init(&column.Column{})
 	for range 2 {
-		(&text.Text{}).InitCaption(&screen.dragTip.Base)
+		(&text.Text{}).InitCaption(&screen.dragTip.Container)
 	}
 
 	screen.addAreas(screen.Axis, screen.Factor, screen.Areas)

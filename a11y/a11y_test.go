@@ -39,8 +39,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*rasm.Context, *rasm.Base) {
-	root := rasm.Init(&column.Column{}).BaseWidget()
+func a11yRig() (*rasm.Context, *column.Column) {
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	a11y.Install(ctx)
 
@@ -411,11 +411,9 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig()
 		defer ctx.Free()
 
-		holder := rasm.Init(&box.Box{}).BaseWidget()
-		root.Add(holder)
-
 		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Once"}}).BaseWidget()
-		holder.Add(widget)
+		holder := rasm.Init(&box.Box{Content: []rasm.Widget{widget}}).BaseWidget()
+		root.Add(holder)
 
 		nodes := []a11y.Node{
 			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: widget},
@@ -553,9 +551,8 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
 		ctx, root := a11yRig()
-		holder := rasm.Init(&box.Box{}).BaseWidget()
+		holder := rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Own"})}}).BaseWidget()
 		root.Add(holder)
-		holder.Add(rasm.Init(&text.Text{Text: "Own"}))
 
 		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}}).BaseWidget()
 		root.Add(widget)
@@ -610,11 +607,9 @@ func TestSetSubtree(t *testing.T) {
 
 	t.Run("A11ySubtreeValidation", func(t *testing.T) {
 		_, root := a11yRig()
-		holder := rasm.Init(&box.Box{}).BaseWidget()
-		root.Add(holder)
-
 		kid := rasm.Init(&button.Button{}).BaseWidget()
-		holder.Add(kid)
+		holder := rasm.Init(&box.Box{Content: []rasm.Widget{kid}}).BaseWidget()
+		root.Add(holder)
 
 		other := rasm.Init(&button.Button{}).BaseWidget()
 		root.Add(other)
@@ -640,7 +635,7 @@ func TestSetSubtree(t *testing.T) {
 
 		// a widget must be in the same tree, not the holder or around it
 		far := rasm.Init(&button.Button{}).BaseWidget()
-		otherRoot := rasm.Init(&column.Column{}).BaseWidget()
+		otherRoot := rasm.Init(&column.Column{})
 		rasm.NewContext(otherRoot)
 		otherRoot.Add(far)
 		require.False(t, a11y.SetSubtree(holder, []a11y.Node{{ID: a11y.ID{Key: 1}, Parent: -1, Widget: holder}}))
@@ -676,7 +671,7 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 
 	t.Run("A11yContextFreeClearsHoldersWithoutTree", func(t *testing.T) {
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		ctx := rasm.NewContext(root)
 		a11y.Install(ctx)
 
@@ -694,7 +689,7 @@ func TestA11yCtxFree(t *testing.T) {
 		require.Nil(t, widget.Accessibility.Holder)
 		require.Nil(t, holder.Accessibility.Nodes)
 
-		root2 := rasm.Init(&column.Column{}).BaseWidget()
+		root2 := rasm.Init(&column.Column{})
 		ctx2 := rasm.NewContext(root2)
 		a11y.Install(ctx2)
 
@@ -717,7 +712,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 100, 100
 
-		header := rasm.Init(&row.Row{}).BaseWidget()
+		header := rasm.Init(&row.Row{})
 		header.Add(rasm.Init(&button.Button{}))
 		ctx.SetHeader(header)
 		ctx.Layout()
@@ -768,7 +763,7 @@ func TestPublish(t *testing.T) {
 
 	t.Run("RenderReentrantFromFrameCallback", func(t *testing.T) {
 		ra := gpu.NewRaster(60, 60)
-		rootA := rasm.Init(&column.Column{}).BaseWidget()
+		rootA := rasm.Init(&column.Column{})
 		ctxA := rasm.NewContext(rootA)
 
 		defer ctxA.Free()
@@ -779,7 +774,7 @@ func TestPublish(t *testing.T) {
 		rootA.Add(n)
 
 		rb := gpu.NewRaster(40, 40)
-		rootB := rasm.Init(&column.Column{}).BaseWidget()
+		rootB := rasm.Init(&column.Column{})
 		ctxB := rasm.NewContext(rootB)
 
 		defer ctxB.Free()
@@ -834,7 +829,7 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesOnRender", func(t *testing.T) {
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		root.Add(rasm.Init(&text.Text{Text: "live"}))
 
 		ctx := rasm.NewContext(root)
@@ -872,7 +867,7 @@ func TestPublish(t *testing.T) {
 	})
 
 	t.Run("A11yPublishesFocus", func(t *testing.T) {
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		root.Add(rasm.Init(&text.Text{Text: "hello"}))
 
 		ctx := rasm.NewContext(root)

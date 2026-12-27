@@ -234,7 +234,7 @@ func TestInit(t *testing.T) {
 		require.NotZero(t, sw.Square)
 		require.False(t, sw.AlphaEnabled())
 
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		root.Add(sw)
 
 		_ = coretest.Bind(root)
@@ -454,7 +454,7 @@ func TestBind(t *testing.T) {
 		node := rasm.InitBase(&contextMenuTestWidget{})
 
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-		ctx.Root.Add(node)
+		rasm.As[*column.Column](ctx.Root).Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
 		require.Same(t, node, ctx.Popups.At(0).Parent())
@@ -508,7 +508,7 @@ func TestClick(t *testing.T) {
 }
 
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
 	n := rasm.Init(&text.Text{}).BaseWidget()
 	root.Add(n)
@@ -737,7 +737,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchChangeTogglePanelShape", func(t *testing.T) {
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)
@@ -778,7 +778,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
-		root := rasm.Init(&column.Column{}).BaseWidget()
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)

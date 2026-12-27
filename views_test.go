@@ -81,7 +81,7 @@ func TestViewFractions(t *testing.T) {
 	})
 
 	t.Run("ViewEventPayloadIsZero", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := InitBase(newScrollTestWidget())
 		root.Add(n)
@@ -117,7 +117,7 @@ func TestViewFractions(t *testing.T) {
 }
 
 func TestPopupStack_At(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
@@ -168,7 +168,7 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Nil(t, backing[0])
 	})
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
@@ -224,7 +224,7 @@ func TestAppendNotifications(t *testing.T) {
 		require.Equal(t, 2, changes)
 	})
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	for range 256 {
 		n := newTestStack().BaseWidget()
 		root.Add(n)
@@ -232,6 +232,6 @@ func TestAppendNotifications(t *testing.T) {
 		n.configured = true
 	}
 
-	require.Len(t, appendNotifications(nil, root), 256)
-	require.Empty(t, appendNotifications(nil, root))
+	require.Len(t, appendNotifications(nil, &root.Base), 256)
+	require.Empty(t, appendNotifications(nil, &root.Base))
 }

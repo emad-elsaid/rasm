@@ -60,6 +60,7 @@ type Filebrowser struct {
 	OnChange                  func(directory string)
 	OnSubmit                  func(paths []string)
 	rasm.Base
+	children rasm.Container
 
 	state *dialog
 }
@@ -71,7 +72,7 @@ func (w *Filebrowser) Init() {
 	}
 
 	w.state = &dialog{Browser: rasm.Init(&filelist.Filelist{}).Browser()}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
 	f := w.state
 
@@ -80,7 +81,7 @@ func (w *Filebrowser) Init() {
 
 	fbBuildHeader(f)
 	fbBuildSide(f)
-	w.Add(f.List)
+	w.children.Add(f.List)
 	fbBuildExec(f)
 
 	f.bind()
@@ -149,7 +150,7 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 
 func fbButton(f *dialog, icon icons.Icon, label, tip string, cb func()) *button.Button {
 	b := rasm.Init(&button.Button{Caption: text.Text{Text: label}})
-	f.Self.BaseWidget().Add(b)
+	f.Self.children.Add(b)
 
 	if !icon.IsZero() {
 		b.Icon = icon
@@ -173,12 +174,12 @@ func fbBuildHeader(f *dialog) {
 	f.Path.SetTooltip(tooltip.Text("Directory path"))
 
 	f.Path.BeforeChange = func() { f.Navigate(f.Path.Text, true) }
-	f.Self.BaseWidget().Add(f.Path)
+	f.Self.children.Add(f.Path)
 
 	f.SearchF = rasm.Init(&search.Search{})
 	f.SearchF.Placeholder = "Filter"
 	f.SearchF.BeforeChange = func() { f.SearchSet(f.SearchF.TextValue()) }
-	f.Self.BaseWidget().Add(f.SearchF)
+	f.Self.children.Add(f.SearchF)
 
 	f.BHidden = rasm.Init(&toggle.Toggle{})
 	f.BHidden.SetTooltip(tooltip.Text("Show hidden dot files (Ctrl+H)"))
@@ -187,7 +188,7 @@ func fbBuildHeader(f *dialog) {
 		f.Hidden = f.BHidden.Value != 0
 		f.FilterSort()
 	}
-	f.Self.BaseWidget().Add(f.BHidden)
+	f.Self.children.Add(f.BHidden)
 
 	f.BHidden.Icon = icons.HideOn()
 	f.BHidden.IconOn = icons.HideOff()
@@ -195,7 +196,7 @@ func fbBuildHeader(f *dialog) {
 
 func fbBuildSide(f *dialog) {
 	f.Side = rasm.Init(&column.Column{})
-	f.Self.BaseWidget().Add(f.Side)
+	f.Self.children.Add(f.Side)
 
 	f.Side.SetPaddingUnits(fbMargin)
 	f.Side.SetSpacingUnits(0.2)
@@ -226,14 +227,14 @@ func fbBuildExec(f *dialog) {
 
 		f.UpdateExec()
 	}
-	f.Self.BaseWidget().Add(f.Fname)
+	f.Self.children.Add(f.Fname)
 
 	f.FilterDD = rasm.Init(&dropdown.Dropdown{})
 	f.FilterDD.BeforeChange = func() {
 		f.Filter = int(f.FilterDD.Value)
 		f.FilterSort()
 	}
-	f.Self.BaseWidget().Add(f.FilterDD)
+	f.Self.children.Add(f.FilterDD)
 
 	f.BCancel = fbButton(f, icons.Icon{}, "Cancel", "", func() { f.Finish(FBStateCancelled) })
 	f.BExec = fbButton(f, icons.Icon{}, "", "", f.Submit)

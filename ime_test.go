@@ -20,7 +20,7 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 
 	r := gpu.NewRaster(300, 200)
 
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -194,7 +194,7 @@ func TestIME_State(t *testing.T) {
 		b := rasm.Init(&textfield.TextField{})
 
 		b.Text = "b"
-		ctx.Root.Add(b)
+		rasm.As[*column.Column](ctx.Root).Add(b)
 		ctx.Configure(300, 200)
 
 		ctx.FocusNode(a)
@@ -229,11 +229,8 @@ func TestIME_Commit(t *testing.T) {
 func TestIME_DeleteSurrounding(t *testing.T) {
 	t.Run("focus changes during live deletion", func(t *testing.T) {
 		next := rasm.Init(&textfield.TextField{Text: "safe"})
-		ctx, field, _ := imeRig(
-			t,
-			rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}),
-		)
-		ctx.Root.Add(next)
+		ctx, field, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}))
+		rasm.As[*column.Column](ctx.Root).Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
 		require.Equal(t, "a", field.Text)

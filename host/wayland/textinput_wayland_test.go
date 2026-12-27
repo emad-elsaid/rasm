@@ -184,7 +184,7 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField) {
 	t.Helper()
 
-	root := rasm.Init(&column.Column{}).BaseWidget()
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
@@ -220,7 +220,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	other := rasm.Init(&textfield.TextField{})
 
 	other.Text = "x"
-	win.ctx.Root.Add(other)
+	rasm.As[*column.Column](win.ctx.Root).Add(other)
 	win.ctx.Configure(200, 100)
 	win.ctx.FocusNode(other)
 	d.sync(win)

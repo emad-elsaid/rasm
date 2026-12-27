@@ -21,8 +21,8 @@ func inputEnd(ctx *Context) {
 
 func TestHistory_Undo(t *testing.T) {
 	t.Run("Remove group during undo", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
-		group := newTestStack().BaseWidget()
+		root := newTestStack()
+		group := newTestStack()
 		root.Add(group)
 
 		ctx := NewContext(root)
@@ -46,7 +46,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("Removal during redo", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 
 		defer ctx.Free()
@@ -70,7 +70,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("Evict complete interactions", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 
 		defer ctx.Free()
@@ -97,7 +97,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("UndoRecordAndStep", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := newPropFixture()
 		root.Add(n)
@@ -127,7 +127,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("UndoGroupsOneInteraction", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		a, b := newPropFixture(), newPropFixture()
 		root.Add(a)
@@ -161,7 +161,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("UndoTypingBurstIsOneStep", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := newPropFixture()
 		root.Add(n)
@@ -179,7 +179,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("UndoDropsRedoTail", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := newPropFixture()
 		root.Add(n)
@@ -203,7 +203,7 @@ func TestHistory_Undo(t *testing.T) {
 	})
 
 	t.Run("UndoCapDropsTheOldest", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := newPropFixture()
 		root.Add(n)
@@ -246,7 +246,7 @@ func TestHistory_Undo(t *testing.T) {
 }
 
 func TestHistory_Forget(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	child := newPropFixture()
 	root.Add(child)

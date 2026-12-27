@@ -215,7 +215,7 @@ func TestOpenMenu(t *testing.T) {
 		ctx.Key("", "Down", 0)
 		ctx.Key("", "Return", 0)
 		require.Equal(t, ref, gotRef)
-		require.Equal(t, root, gotNode) // the owner is the root when none was given
+		require.Same(t, &root.Base, gotNode)
 
 		_ = menu
 	})

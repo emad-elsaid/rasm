@@ -20,6 +20,7 @@ import (
 type Enum struct {
 	labels []*text.Text
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	menu.Choice
 	Hot      int
@@ -32,7 +33,7 @@ func (n *Enum) Init() {
 		return
 	}
 
-	rasm.InitBase(n, &n.Choice)
+	rasm.InitBase(n, &n.Choice, n.children.Component())
 
 	n.Hot = -1
 	n.Configure()
@@ -127,7 +128,7 @@ func (n *Enum) Leave() int {
 
 // Arrange assigns a caption to the title and each segment.
 func (n *Enum) Arrange(rd *rasm.Renderer) {
-	n.labels = text.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+	n.labels = text.Recycle(rd, &n.children, n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.

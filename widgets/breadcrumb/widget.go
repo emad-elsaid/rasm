@@ -51,16 +51,16 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(rasm.Init(&text.Text{Icon: icons.RightArrow(), Muted: true}))
+			w.layout.Add(rasm.Init(&text.Text{Icon: icons.RightArrow(), Muted: true}))
 		}
 
 		if i == len(path)-1 {
-			w.Add(rasm.Init(&text.Text{Text: name, Bold: true}))
+			w.layout.Add(rasm.Init(&text.Text{Text: name, Bold: true}))
 
 			break
 		}
 
-		w.Add(rasm.Init(&button.Button{
+		w.layout.Add(rasm.Init(&button.Button{
 			Caption:  text.Text{Text: name},
 			Tooltip:  tooltip.Text("Go to " + name),
 			Disabled: !w.Enabled(),

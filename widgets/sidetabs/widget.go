@@ -23,6 +23,7 @@ import (
 type Sidetabs struct {
 	Tabs []SideTab
 	rasm.Base
+	children rasm.Container
 	tabs.Strip
 	Scroll      int
 	ItemIcons   []icons.Icon
@@ -45,7 +46,7 @@ func (n *Sidetabs) Init() {
 		return
 	}
 
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.children.Component())
 
 	pages := n.Tabs
 
@@ -73,9 +74,9 @@ func (n *Sidetabs) Init() {
 
 	for _, p := range pages {
 		if rasm.BaseOf(p.Page) != nil {
-			n.Add(p.Page)
+			n.children.Add(p.Page)
 		} else {
-			n.Add(rasm.Init(&column.Column{}))
+			n.children.Add(rasm.Init(&column.Column{}))
 		}
 	}
 
@@ -90,7 +91,7 @@ func (n *Sidetabs) Init() {
 			Flat:    true,
 			OnClick: func() { n.SelectTab(i) },
 		})
-		n.Add(b)
+		n.children.Add(b)
 
 		n.buttons = append(n.buttons, &b.Base)
 	}
