@@ -136,7 +136,7 @@ func TestFbPlacesHot(t *testing.T) {
 	s.Frame()
 
 	u := s.Ctx.RD.Unit()
-	pad := n.Kids[0].Y - n.Y
+	pad := n.ChildBase(0).Y - n.Y
 	s.Motion(n.X+u, n.Y+pad+u/2, 0)
 	s.Advance(time.Second)
 	s.Frame()
