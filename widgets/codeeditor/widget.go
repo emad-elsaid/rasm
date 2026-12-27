@@ -115,6 +115,14 @@ func (w *CodeEditor) Fold(first, last int) bool {
 		w.end += len(line) + 1
 	}
 
+	if strings.HasSuffix(lines[first], "\r") {
+		w.start--
+	}
+
+	if last+1 < len(lines) && strings.HasSuffix(lines[last], "\r") {
+		w.end--
+	}
+
 	w.choices = nil
 	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
 	textarea.SetCaret(&w.Textarea, w.start)

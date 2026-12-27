@@ -4,6 +4,7 @@ package codeeditor
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -143,6 +144,16 @@ func TestCodeEditor_IndexAt(t *testing.T) {
 	require.Equal(t, len("a"), hit(len("a")))
 	require.Equal(t, len("a\nlong line"), hit(len("a…")))
 	require.Equal(t, "a…\nz", w.Textarea.TextValue())
+
+	t.Run("CRLF marker edges", func(t *testing.T) {
+		w.SetTextValue("a\r\nlong line\r\nz")
+		require.True(t, w.Fold(0, 1))
+		s.Frame()
+
+		marker := strings.Index(w.Textarea.TextValue(), "…")
+		require.Equal(t, []int{1, len("a\r\nlong line")}, []int{hit(marker), hit(marker + len("…"))})
+		require.Equal(t, "a…\r\nz", w.Textarea.TextValue())
+	})
 }
 
 func TestCodeEditor_Fold(t *testing.T) {
