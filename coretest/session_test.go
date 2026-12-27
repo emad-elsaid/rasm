@@ -10,11 +10,39 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSession_Close(t *testing.T) {
+	for _, mode := range []string{"activate", "press"} {
+		t.Run("cancel hotkey capture after "+mode, func(t *testing.T) {
+			w := hotkey.New("", "Ctrl A", hotkey.Opt{})
+			s := coretest.New(w, 150, 60)
+
+			if mode == "press" {
+				s.Press(w.X+w.W/2, w.Y+w.H/2, 0)
+				require.Same(t, &w.Base, s.Ctx.Grab)
+			} else {
+				w.Activate()
+			}
+
+			require.True(t, hotkey.Capturing(w))
+			s.Close()
+			require.False(t, hotkey.Capturing(w))
+			require.Equal(t, "Ctrl A", w.Text)
+
+			next := coretest.New(w, 150, 60)
+			defer next.Close()
+
+			next.Click(w.X+w.W/2, w.Y+w.H/2, 0)
+			require.Same(t, &w.Base, next.Focus())
+			next.Key("b", "b", input.Ctrl)
+			require.Equal(t, "Ctrl B", w.Text)
+		})
+	}
+
 	t.Run("old history cannot edit a remounted checkbox", func(t *testing.T) {
 		b := checkbox.New("value", false, checkbox.Opt{})
 		s := coretest.New(b, 150, 60)

@@ -1761,16 +1761,12 @@ func (ctx *Context) closeInput() {
 	Unbind(ctx)
 
 	ctx.History = History{inInput: ctx.History.inInput}
-	ctx.HideTouchOverlay()
+	ctx.EndEdit(false)
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
 
 	if ctx.Grab != nil {
 		ctx.contextInput.forget(ctx.Grab)
-	}
-
-	if ctx.Focus != nil {
-		clearEdit(ctx.Focus)
 	}
 
 	if ctx.Modal != nil {
