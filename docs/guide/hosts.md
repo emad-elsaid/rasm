@@ -486,7 +486,7 @@ through its private Sway socket. These synthetic routing tests pass headless:
   Use `wasm.NewWindowOnCanvas` to select a different DOM ID for each window.
 - **Injected canvas**: when the embedder sets `globalThis.__rasm_canvas` to an
   `HTMLCanvasElement`, each new window uses it unless you specify a canvas ID.
-- **Frames**: the host uses `webgl.NewFromElement` to draw the sink stream
+- **Frames**: the host uses `webgl.Driver.OpenCanvas` to draw the sink stream
   directly to the canvas with WebGL. If WebGL is unavailable or you set
   `RASM_GPU=software`, the host copies damaged raster rectangles into canvas
   `ImageData` rows at their stride offset. The host reports any error during
@@ -606,7 +606,6 @@ type WindowCallbacks struct {
 	OnClose func(data any, win HostWindow) bool
 	OnFrame func(data any, win HostWindow)
 	OnFocus func(data any, win HostWindow, active bool)
-	HitTest func(data any, win HostWindow, x, y int)
 }
 ```
 

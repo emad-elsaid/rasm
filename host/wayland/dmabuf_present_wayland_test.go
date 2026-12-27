@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
@@ -45,7 +46,7 @@ func newZCScene(t testing.TB, w, h int) *zcScene {
 func newZCSceneWithProbe(t testing.TB, w, h int, reject func(uint64) bool) *zcScene {
 	t.Helper()
 	liveHost(t)
-	t.Setenv(gpuEnv, "vulkan")
+	t.Setenv(selection.RendererEnv, "vulkan")
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := column.New(column.Opt{}).BaseWidget()
@@ -400,7 +401,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		})
 		t.Run("software unaffected", func(t *testing.T) {
 			liveHost(t)
-			t.Setenv(gpuEnv, "software")
+			t.Setenv(selection.RendererEnv, "software")
 
 			win, err := NewWindow("sw", rasm.NewContext(column.New(column.Opt{})), 64, 64)
 			require.NoError(t, err)

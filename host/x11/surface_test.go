@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/gl"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -39,7 +40,7 @@ func TestWindow_Present(t *testing.T) {
 		}
 
 		t.Setenv("RASM_UI_SCALE", "1")
-		t.Setenv(gpuEnv, "gl")
+		t.Setenv(selection.RendererEnv, "gl")
 
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)
@@ -105,7 +106,7 @@ func TestWindow_Present(t *testing.T) {
 		}
 
 		t.Setenv("RASM_UI_SCALE", "1")
-		t.Setenv(gpuEnv, "vulkan")
+		t.Setenv(selection.RendererEnv, "vulkan")
 
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)

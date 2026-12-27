@@ -2,10 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Hand-written zwp_linux_dmabuf_v1 / zwp_linux_buffer_params_v1 bindings:
-// the pinned client ships no linux-dmabuf protocol. Wire format follows
-// linux-dmabuf-v1 (version 4). Create goes through create_immed, so a bad
-// buffer comes back as a display error (setErr), never as a hang.
+// Hand-written linux-dmabuf-v1 bindings through version 4.
 
 package wayland
 
@@ -180,8 +177,4 @@ func encodeDmabufAdd(paramsID, plane uint32, p dmabufPlane, modifier uint64) []b
 
 func encodeDmabufCreate(paramsID uint32, w, h int, fourcc, flags uint32) []byte {
 	return encode(paramsID, 2, coordinate(w), coordinate(h), fourcc, flags)
-}
-
-func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
-	return encode(paramsID, 3, bufferID, coordinate(w), coordinate(h), fourcc, flags)
 }

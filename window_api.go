@@ -54,12 +54,3 @@ type VSyncWindow interface {
 	// VSync reports whether the host paces frames, including presenter fallback.
 	VSync() bool
 }
-
-// Window areas returned by HitTest.
-const (
-	WindowAreaClient = iota
-	WindowAreaDrag
-	WindowAreaMin
-	WindowAreaMax
-	WindowAreaClose
-)

@@ -3881,61 +3881,6 @@ func (h *hostState) dmabufFormats() []dmabufFormat {
 	return renderableDmabuf(d.formats)
 }
 
-// dmabufMainDevice is the compositor's main dev_t (v4 feedback only).
-func (h *hostState) dmabufMainDevice() (uint64, bool) {
-	if h.dmabuf == nil || h.dmabuf.feedback == nil {
-		return 0, false
-	}
-
-	return h.dmabuf.feedback.mainDevice()
-}
-
-// dmabufCreate wraps dmabuf planes into a wl_buffer; the fds stay the caller's and the caller sets the release handler.
-func (h *hostState) dmabufCreate(
-	w, hgt int,
-	fourcc uint32,
-	modifier uint64,
-	planes []dmabufPlane,
-) (*client.Buffer, error) {
-	d := h.dmabuf
-	switch {
-	case d == nil:
-		return nil, errors.New("wayland: no linux-dmabuf")
-	case w <= 0 || hgt <= 0 || w > math.MaxInt32 || hgt > math.MaxInt32:
-		return nil, fmt.Errorf("wayland: bad dmabuf size %dx%d", w, hgt)
-	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
-		return nil, fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))
-	}
-
-	ctx := d.Context()
-	p := &dmabufParams{h: h}
-	ctx.Register(p)
-
-	defer func() {
-		_ = writeIDs(p, 0) // destroy
-		ctx.Unregister(p)
-	}()
-
-	if err := ctx.WriteMsg(encodeDmabufCreateParams(d.ID(), p.ID()), nil); err != nil {
-		return nil, err
-	}
-
-	for i, pl := range planes {
-		if err := ctx.WriteMsg(encodeDmabufAdd(p.ID(), uint32(i), pl, modifier), unix.UnixRights(pl.FD)); err != nil {
-			return nil, err
-		}
-	}
-
-	buf := client.NewBuffer(ctx)
-	if err := ctx.WriteMsg(encodeDmabufCreateImmed(p.ID(), buf.ID(), w, hgt, fourcc, 0), nil); err != nil {
-		ctx.Unregister(buf)
-
-		return nil, err
-	}
-
-	return buf, nil
-}
-
 // dmabufCreateAsync is the non-fatal create: done gets the wl_buffer on created, or false on failed. The fds stay the caller's.
 func (h *hostState) dmabufCreateAsync(
 	probe *dmabufSet,
