@@ -399,7 +399,7 @@ type Strip struct {
 	Items   []string
 
 	pageLimit           int
-	firstControl        *rasm.Base
+	sealed              bool
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -474,7 +474,14 @@ func (n *Strip) Leave() int {
 // SealPages fixes the page boundary before adding strip controls.
 func (n *Strip) SealPages() {
 	n.pageLimit = len(n.owner.Kids)
-	n.firstControl = nil
+	n.sealed = true
+}
+
+// Detach keeps trailing controls outside the page range when a page leaves.
+func (n *Strip) Detach(child *rasm.Base) {
+	if n.sealed && slices.Contains(n.Pages(), child) {
+		n.pageLimit--
+	}
 }
 
 // Pages excludes trailing strip controls from selection.
@@ -490,15 +497,7 @@ func (n *Strip) Pages() []*rasm.Base {
 		}
 	}
 
-	if n.firstControl == nil && n.pageLimit > 0 && n.pageLimit < len(kids) {
-		n.firstControl = kids[n.pageLimit]
-	}
-
-	if n.firstControl != nil && (n.pageLimit < 0 || n.pageLimit >= len(kids) || kids[n.pageLimit] != n.firstControl) {
-		n.pageLimit = slices.Index(kids, n.firstControl)
-	}
-
-	if n.firstControl != nil && n.pageLimit >= 0 {
+	if n.sealed && n.pageLimit < len(kids) {
 		return kids[:n.pageLimit]
 	}
 

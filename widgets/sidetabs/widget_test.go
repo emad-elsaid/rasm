@@ -98,6 +98,31 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("remove page and control before first layout", func(t *testing.T) {
+		page := text.New("kept", text.Opt{})
+		removed := text.New("removed", text.Opt{})
+		next := text.New("next", text.Opt{})
+		n := New([]SideTab{{Page: page}, {Page: removed}, {Page: next}}, Opt{})
+		n.Remove(removed)
+		require.Equal(t, []*rasm.Base{&page.Base, &next.Base}, n.Pages())
+
+		button := n.buttons[0]
+		n.Remove(button)
+		require.Equal(t, []*rasm.Base{&page.Base, &next.Base}, n.Pages())
+		require.NotContains(t, n.buttons, button)
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Positive(t, page.W)
+		require.Zero(t, button.W)
+		require.True(t, n.buttons[0].Visible())
+		s.Click(8, sideTabY(n, 1)+sideTabH(n)/2, 0)
+		require.Same(t, next, n.Page())
+	})
+
 	t.Run("commit removes a page before the buttons", func(t *testing.T) {
 		var n *Sidetabs
 

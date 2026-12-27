@@ -77,11 +77,11 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	w.buttonItems = make([]flex.Item, len(pages))
 
-	for i, p := range pages {
+	for _, p := range pages {
 		b := button.New("", button.Opt{
 			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
-			OnClick: func() { w.SelectTab(i) },
 		})
+		rasm.On(b, rasm.Handlers{Click: func() { w.SelectTab(slices.Index(w.buttons, &b.Base)) }})
 		w.Add(b)
 
 		w.buttons = append(w.buttons, &b.Base)
@@ -90,6 +90,14 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w.Configure(o.Current, o.OnChange)
 
 	return w
+}
+
+// Detached releases a removed strip button and its layout slot.
+func (n *Sidetabs) Detached(child *rasm.Base) {
+	if i := slices.Index(n.buttons, child); i >= 0 {
+		n.buttons = slices.Delete(n.buttons, i, i+1)
+		n.buttonItems = slices.Delete(n.buttonItems, i, i+1)
+	}
 }
 
 // SetScroll sets the vertical strip offset in pixels.
@@ -174,7 +182,7 @@ func sideChevronH(n *Sidetabs) int {
 }
 
 func sideReveal(n *Sidetabs, i int) {
-	if n.H <= 0 || i < 0 || i >= len(n.Pages()) {
+	if n.H <= 0 || i < 0 || i >= len(n.buttons) || i >= len(n.Pages()) {
 		return
 	}
 
@@ -318,7 +326,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	top := n.Y - off
 	drawSideBackgrounds(rd, n, top, tx, tw, rad)
 
-	if n.Current >= 0 && n.Current < len(n.Pages()) {
+	if n.Current >= 0 && n.Current < len(n.buttons) && n.Current < len(n.Pages()) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
