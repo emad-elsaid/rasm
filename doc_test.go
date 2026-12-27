@@ -959,7 +959,9 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&histogram.Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}}),
 		rasm.Init(&hotkey.Hotkey{Label: "Save", Text: "Ctrl+S"}),
 		rasm.Init(&hsvcontrol.HSVControl{Picker: picker()}),
-		rasm.Init(&idselector.IDSelector{InitialItems: items, Initial: "Two"}),
+		rasm.Init(&idselector.IDSelector{
+			Browse: dropdown.Dropdown{Items: items}, Name: textfield.TextField{Text: "Two"},
+		}),
 		sampleImage(),
 		content(),
 		rasm.Init(&list.List{Items: items, Value: 1}),
@@ -990,7 +992,7 @@ func samplePanels() []rasm.Widget {
 		rasm.Init(&orientationcube.OrientationCube{Orientation: orientationcube.View{Yaw: 0.7, Pitch: 0.55}}),
 		rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}}),
 		rasm.Init(&panelbody.PanelBody{Content: []rasm.Widget{content()}}),
-		rasm.Init(&pathfield.PathField{Label: "File", Initial: "scene.png"}),
+		rasm.Init(&pathfield.PathField{Editor: textfield.TextField{Label: "File", Text: "scene.png"}}),
 		rasm.Init(&pie.Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions}),
 		rasm.Init(&popover.Popover{Text: "Options", Content: []rasm.Widget{content()}}),
 		preview,
@@ -1050,7 +1052,10 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&toast.Toast{Message: text.Text{Text: "Saved"}, Duration: -1}),
 		rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
 		rasm.Init(&tree.Tree{Roots: []*tree.Node{tree.Item("Scene", tree.NodeOpts{})}}),
-		rasm.Init(&vectorfield.VectorField{Title: "XYZ", Initial: []float64{1, 2, 3}}),
+		rasm.Init(&vectorfield.VectorField{
+			Title:  text.Text{Text: "XYZ"},
+			Fields: []number.Number{{Value: 1}, {Value: 2}, {Value: 3}},
+		}),
 		rasm.Init(&vectorscope.Vectorscope{Input: coretest.SampleFrame()}),
 		sampleVideo(),
 		rasm.Init(&viewport.Viewport{

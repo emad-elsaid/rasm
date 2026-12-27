@@ -20,9 +20,8 @@ func TestSetIDSelectorValue(t *testing.T) {
 
 	root := rasm.Init(&column.Column{})
 	n := rasm.Init(&IDSelector{
-		InitialItems: []string{"A", "B"},
-		OnChange:     func(name string) { calls = append(calls, name) },
-		OnNew:        func(string) { calls = append(calls, "new") },
+		Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
+		OnChange: func(name string) { calls = append(calls, name) },
 	})
 	SetIDSelectorValue(n, "A")
 	root.Add(n)
@@ -44,10 +43,13 @@ func TestSetIDSelectorValue(t *testing.T) {
 
 	calls = nil
 
-	n.browse.SetValue(1)
-	n.name.SetValueString("C")
+	n.OnNew = func(string) { calls = append(calls, "new") }
+	n.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+	n.Name.OnChange = func(string) { calls = append(calls, "rename") }
+	n.Browse.SetValue(1)
+	n.Name.SetValueString("C")
 	Duplicate(n)
-	require.Equal(t, []string{"tap", "B", "tap", "C", "tap", "C.001", "new"}, calls)
+	require.Equal(t, []string{"browse", "tap", "B", "rename", "tap", "C", "tap", "C.001", "new"}, calls)
 
 	rasm.On(n, rasm.Handlers{Change: func(w rasm.Widget) { root.Remove(w) }})
 	SetIDSelectorValue(n, "A")
@@ -67,17 +69,17 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 			var changes []string
 
 			n := rasm.Init(&IDSelector{
-				InitialItems: []string{"A"},
-				Initial:      "A",
-				OnChange:     func(name string) { changes = append(changes, name) },
+				Browse:   dropdown.Dropdown{Items: []string{"A"}},
+				Name:     textfield.TextField{Text: "A"},
+				OnChange: func(name string) { changes = append(changes, name) },
 			})
 			s := coretest.New(n, 320, 40)
 
 			defer s.Close()
 
-			s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+			s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 			s.Key("x", "x", 0)
-			require.Contains(t, n.name.Edit.Text, "x")
+			require.Contains(t, n.Name.Edit.Text, "x")
 			require.Equal(t, "A", Value(n))
 
 			tc.set(n, "A")
@@ -94,9 +96,9 @@ func TestIdSelectorRenamed(t *testing.T) {
 	var changes []string
 
 	n := rasm.Init(&IDSelector{
-		InitialItems: []string{"A"},
-		Initial:      "A",
-		OnChange:     func(name string) { changes = append(changes, name) },
+		Browse:   dropdown.Dropdown{Items: []string{"A"}},
+		Name:     textfield.TextField{Text: "A"},
+		OnChange: func(name string) { changes = append(changes, name) },
 	})
 	s := coretest.New(n, 320, 40)
 
@@ -109,7 +111,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 			taps++
 		}
 	}
-	s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+	s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 	s.Key("x", "x", 0)
 	s.Key("", "Return", 0)
 	require.Equal(t, []string{Value(n)}, changes)
@@ -129,22 +131,25 @@ func TestValue(t *testing.T) {
 
 	unlinked := 0
 	sel := rasm.Init(&IDSelector{
-		InitialItems:    []string{"Metal", "Glass"},
-		Initial:         "Metal",
-		Icon:            icons.Material(),
-		InitialFakeUser: true,
-		OnChange:        func(name string) { changed = name },
-		OnNew:           func(name string) { created = name },
-		OnUnlink:        func() { unlinked++ },
+		Browse: dropdown.Dropdown{
+			Items:     []string{"Metal", "Glass"},
+			ItemIcons: []icons.Icon{icons.Material(), icons.Material()},
+		},
+		Name:     textfield.TextField{Text: "Metal"},
+		FakeUser: toggle.Toggle{Value: 1},
+		OnChange: func(name string) { changed = name },
+		OnNew:    func(name string) { created = name },
+		OnUnlink: func() { unlinked++ },
 	})
 	checkSelectorControls(t, sel)
 
-	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
-	name := rasm.As[*textfield.TextField](sel.Child(1))
-	dup, unlink := sel.ChildBase(3), sel.ChildBase(4)
+	browse, name := &sel.Browse, &sel.Name
+	dup, unlink := sel.Child(3), sel.Child(4)
 
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{sel}})
-	coretest.Bind(root)
+	ctx := coretest.Bind(root)
+
+	defer ctx.Free()
 
 	// picking from the menu selects the name
 	browse.SetValue(1)
@@ -189,12 +194,8 @@ func TestValue(t *testing.T) {
 func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
 	require.Equal(t, "idselector", sel.Type())
-	require.Equal(t, 5, sel.ChildCount())
 
-	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
-	fake := rasm.As[*toggle.Toggle](sel.Child(2))
-	name := sel.ChildBase(1)
-
+	browse, fake, name := &sel.Browse, &sel.FakeUser, &sel.Name
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
 
@@ -203,9 +204,9 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "textfield", name.Type())
 	require.Equal(t, "Metal", Value(sel))
 
-	empty := rasm.Init(&IDSelector{InitialItems: []string{"Metal", "Glass"}})
+	empty := rasm.Init(&IDSelector{Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}}})
 
-	require.Empty(t, Value(empty), "\"\" is upstream's empty selection")
+	require.Empty(t, Value(empty))
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Embossed())
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
@@ -213,39 +214,83 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.True(t, FakeUser(sel))
 }
 
+func TestIDSelector_Child(t *testing.T) {
+	sel := rasm.Init(&IDSelector{})
+	sel.Init()
+	require.Equal(t, 5, sel.ChildCount())
+	require.Nil(t, sel.Child(-1))
+	require.Nil(t, sel.Child(5))
+
+	for i, child := range []rasm.Widget{&sel.Browse, &sel.Name, &sel.FakeUser, &sel.duplicate, &sel.unlink} {
+		require.Same(t, child, sel.Child(i))
+		require.Same(t, sel, child.BaseWidget().ParentWidget())
+	}
+}
+
 func TestIDSelector_Arrange(t *testing.T) {
-	sel := rasm.Init(&IDSelector{InitialItems: []string{"Metal"}, Initial: "Metal"})
+	sel := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"Metal"}},
+		Name:   textfield.TextField{Text: "Metal"},
+	})
 	rd := rasm.NewRenderer()
 	rasm.Arrange(sel, 0, 0, 300, 20, rd)
 
-	name := sel.ChildBase(1)
+	name := &sel.Name
 	width := name.W
 
 	rasm.Arrange(sel, 0, 0, 400, 20, rd)
 	require.Equal(t, width+100, name.W)
 	require.Zero(t, name.Corners)
-	require.Equal(t, 400, sel.ChildBase(4).X+sel.ChildBase(4).W)
+	require.Equal(t, 400, sel.unlink.X+sel.unlink.W)
 
-	for i := range sel.ChildCount() - 1 {
-		child := sel.ChildBase(i + 1)
-		prev := sel.ChildBase(i)
+	for i := 1; i < sel.ChildCount(); i++ {
+		child := sel.Child(i).BaseWidget()
+		prev := sel.Child(i - 1).BaseWidget()
 		require.Equal(t, prev.X+prev.W, child.X)
 	}
+}
+
+func TestSetIDSelectorItems(t *testing.T) {
+	sel := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}},
+		Name:   textfield.TextField{Text: "Glass"},
+	})
+	s := coretest.New(sel, 320, 100)
+
+	defer s.Close()
+
+	s.Click(sel.Browse.W/2, sel.Browse.H/2, 0)
+	require.Equal(t, 1, s.Ctx.Popups.Len())
+
+	names := []string{"Wood"}
+	SetIDSelectorItems(sel, names)
+	require.Zero(t, s.Ctx.Popups.Len())
+	require.Zero(t, sel.Browse.Value)
+
+	names[0] = "Changed"
+
+	Items(sel)[0] = "Edited"
+
+	require.Equal(t, []string{"Wood"}, sel.Browse.Items)
 }
 
 func TestItems(t *testing.T) {
 	var changed string
 
 	sel := rasm.Init(&IDSelector{
-		InitialItems:    []string{"Metal", "Plastic"},
-		Initial:         "Plastic",
-		Icon:            icons.Material(),
-		InitialFakeUser: true,
-		OnChange:        func(name string) { changed = name },
+		Browse:   dropdown.Dropdown{Items: []string{"Metal", "Plastic"}},
+		Name:     textfield.TextField{Text: "Plastic"},
+		FakeUser: toggle.Toggle{Value: 1},
 	})
-	coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sel}}))
+	ctx := coretest.Bind(sel)
 
-	browse := sel.browse
+	defer ctx.Free()
+
+	sel.OnChange = func(name string) { changed = name }
+
+	browse := &sel.Browse
+	browse.SetIcons([]icons.Icon{icons.Material(), icons.Material()})
+	require.Equal(t, 1, int(browse.Value))
 
 	// the value setter selects an item and reports, silent does not
 	SetIDSelectorValue(sel, "Metal")
@@ -257,6 +302,10 @@ func TestItems(t *testing.T) {
 	SetIDSelectorValueSilent(sel, "Plastic")
 	require.Empty(t, changed)
 	require.Equal(t, 1, int(browse.Value))
+	SetIDSelectorValueSilent(sel, "Metal")
+	browse.Reset()
+	require.Equal(t, "Plastic", Value(sel))
+	require.Equal(t, "Plastic", changed)
 
 	// external item replacement keeps an icon per item
 	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
@@ -265,4 +314,6 @@ func TestItems(t *testing.T) {
 
 	SetIDSelectorFakeUser(sel, false)
 	require.False(t, FakeUser(sel))
+	sel.FakeUser.Reset()
+	require.True(t, FakeUser(sel))
 }

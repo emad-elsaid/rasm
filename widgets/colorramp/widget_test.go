@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/normal"
@@ -19,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/ramp"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -224,8 +226,11 @@ func TestColorRamp_Init(t *testing.T) {
 	})
 
 	t.Run("TemplatesHeadlessRender", func(t *testing.T) {
-		id := rasm.Init(&idselector.IDSelector{InitialItems: []string{"Metal", "Glass"}, Initial: "Metal"})
-		path := rasm.Init(&pathfield.PathField{Label: "Path", Initial: "/tmp/file"})
+		id := rasm.Init(&idselector.IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}},
+			Name:   textfield.TextField{Text: "Metal"},
+		})
+		path := rasm.Init(&pathfield.PathField{Editor: textfield.TextField{Label: "Path", Text: "/tmp/file"}})
 		root := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{id, path}})
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 120)

@@ -7,10 +7,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&PathField{Label: "File", Initial: "scene.png"})
+		return rasm.Init(&PathField{Editor: textfield.TextField{Label: "File", Text: "scene.png"}})
 	})
 }

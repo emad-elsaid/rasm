@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -20,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func section(title string, child rasm.Widget) *column.Column {
@@ -67,11 +69,13 @@ func main() {
 				},
 			}),
 			section("ID Selector", rasm.Init(&idselector.IDSelector{
-				InitialItems: []string{"Cube", "Sphere", "Suzanne"},
-				Initial:      "Cube",
-				OnChange:     func(name string) { fmt.Println("id", name) },
+				Browse:   dropdown.Dropdown{Items: []string{"Cube", "Sphere", "Suzanne"}},
+				Name:     textfield.TextField{Text: "Cube"},
+				OnChange: func(name string) { fmt.Println("id", name) },
 			})),
-			section("Path Field", rasm.Init(&pathfield.PathField{Label: "File", Initial: "/home/emad/scene.blend"})),
+			section("Path Field", rasm.Init(&pathfield.PathField{
+				Editor: textfield.TextField{Label: "File", Text: "/home/emad/scene.blend"},
+			})),
 		},
 	})
 

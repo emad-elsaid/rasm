@@ -1066,22 +1066,19 @@ func (d *demo) numberInputs() rasm.Widget {
 func (d *demo) vectorInputs() rasm.Widget {
 	return section(
 		"Vectors and composite fields",
-		"VectorField groups N scrubbable numbers; the label/axis options are all optional.",
+		"VectorField groups scrubbable numbers with optional axis labels.",
 		rasm.Init(&vectorfield.VectorField{
-			Title:    "Location",
-			Initial:  []float64{0, 0, 0},
-			Axes:     "XYZ",
+			Title:    text.Text{Text: "Location"},
+			Fields:   make([]number.Number, 3),
 			OnChange: func(v []float64) { d.flashf("location → %.2f %.2f %.2f", v[0], v[1], v[2]) },
 		}),
 		rasm.Init(&vectorfield.VectorField{
-			Title:     "Color",
-			Initial:   []float64{0.8, 0.4, 0.1},
-			Axes:      "RGB",
-			Min:       0.0,
-			HasMin:    true,
-			Max:       1.0,
-			HasMax:    true,
-			Precision: 2,
+			Title: text.Text{Text: "Color"},
+			Fields: []number.Number{
+				{Label: "R", Value: 0.8, HasMin: true, Vmax: 1, Precision: 2},
+				{Label: "G", Value: 0.4, HasMin: true, Vmax: 1, Precision: 2},
+				{Label: "B", Value: 0.1, HasMin: true, Vmax: 1, Precision: 2},
+			},
 		}),
 	)
 }
@@ -1481,9 +1478,11 @@ func (d *demo) editorsPage() rasm.Widget {
 
 	templates := section("Templates", "IDSelector and PathField are composite property rows.",
 		rasm.Init(&idselector.IDSelector{
-			InitialItems: []string{"Cube", "Sphere", "Glass", "Metal"},
-			Initial:      "Cube",
-			Icon:         icons.MeshData(),
+			Browse: dropdown.Dropdown{
+				Items:     []string{"Cube", "Sphere", "Glass", "Metal"},
+				ItemIcons: []icons.Icon{icons.MeshData(), icons.MeshData(), icons.MeshData(), icons.MeshData()},
+			},
+			Name: textfield.TextField{Text: "Cube"},
 			OnChange: func(name string) {
 				d.flashf("id selector → %q", name)
 			},
@@ -1491,14 +1490,15 @@ func (d *demo) editorsPage() rasm.Widget {
 			OnUnlink: func() { d.flashf("id selector unlinked") },
 		}),
 		rasm.Init(&pathfield.PathField{
-			Label:   "Path",
-			Initial: "/tmp/scene.blend",
+			Editor: textfield.TextField{
+				Label: "Path", Text: "/tmp/scene.blend",
+				OnChange: func(p string) { d.flashf("path → %s", p) },
+			},
 			OnBrowse: func() string {
 				d.flashf("path field: host picker would open here")
 
 				return ""
 			},
-			OnChange: func(p string) { d.flashf("path → %s", p) },
 		}),
 	)
 
@@ -2008,8 +2008,8 @@ func (d *demo) splitScreen() *screen.Screen {
 				Title:    "Transform",
 				Category: "Item",
 				Content: []rasm.Widget{
-					rasm.Init(&vectorfield.VectorField{Title: "Location", Initial: []float64{0, 0, 0}, Axes: "XYZ"}),
-					rasm.Init(&vectorfield.VectorField{Title: "Rotation", Initial: []float64{0, 0, 0}, Axes: "XYZ"}),
+					rasm.Init(&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)}),
+					rasm.Init(&vectorfield.VectorField{Title: text.Text{Text: "Rotation"}, Fields: make([]number.Number, 3)}),
 				},
 			}),
 			rasm.Init(&panel.Panel{

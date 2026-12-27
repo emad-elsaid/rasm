@@ -15,36 +15,43 @@ import (
 
 // PathField pairs an editable path with a file or directory picker.
 type PathField struct {
-	Label, Initial string
-	OnChange       func(string)
 	rasm.Base
-	layout    flex.Layout
-	field     *textfield.TextField
+	Editor    textfield.TextField
 	Directory bool
 	OnBrowse  func() string
+	browse    button.Button
+	layout    flex.Layout
 }
 
-// Init binds the pathfield at its final address.
+// Init binds the path editor and its browse button in place.
 func (w *PathField) Init() {
 	if w.Widget() != nil {
 		return
 	}
 
-	field := rasm.Init(&textfield.TextField{Label: w.Label, Text: w.Initial, OnChange: func(value string) {
-		if w.OnChange != nil {
-			w.OnChange(value)
-		}
-	}})
-	browse := rasm.Init(&button.Button{Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser")})
+	w.browse.Icon = icons.FileFolder()
+	w.browse.Tooltip = tooltip.Text("Open the file browser")
+	w.browse.OnClick = func() { Browse(w) }
 
-	w.field = field
+	w.layout = flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
+	w.layout.Bind(w, nil)
+}
 
-	options := flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
+// ChildCount includes the editor and browse button even when hidden.
+func (*PathField) ChildCount() int {
+	return 2
+}
 
-	w.layout = options
-	w.layout.Bind(w, []rasm.Widget{field, browse})
+// Child returns a control in display order or nil outside the row.
+func (w *PathField) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.Editor
+	case 1:
+		return &w.browse
+	}
 
-	rasm.On(browse, rasm.Handlers{Click: func() { Browse(w) }})
+	return nil
 }
 
 // Measure returns the preferred size of the controls.
@@ -57,11 +64,6 @@ func (w *PathField) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
 }
 
-// Detached clears the removed control's layout rules and cached size.
-func (w *PathField) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
-}
-
 // WidgetInfo identifies the pathfield composite.
 func (*PathField) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "pathfield"}
@@ -69,8 +71,8 @@ func (*PathField) WidgetInfo() rasm.Metadata {
 
 // Value returns the text in the path field.
 func Value(n *PathField) string {
-	if n != nil && n.field != nil {
-		return n.field.Text
+	if n != nil {
+		return n.Editor.Text
 	}
 
 	return ""
@@ -78,15 +80,15 @@ func Value(n *PathField) string {
 
 // SetPathFieldValue sets the path and reports it.
 func SetPathFieldValue(n *PathField, path string) {
-	if n != nil && n.field != nil {
-		n.field.SetValueString(path)
+	if n != nil {
+		n.Editor.SetValueString(path)
 	}
 }
 
 // SetPathFieldValueSilent sets the path without notifying.
 func SetPathFieldValueSilent(n *PathField, path string) {
-	if n != nil && n.field != nil {
-		n.field.SetTextValue(path)
+	if n != nil {
+		n.Editor.SetTextValue(path)
 	}
 }
 

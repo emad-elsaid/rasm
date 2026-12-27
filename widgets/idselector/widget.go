@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -18,80 +15,81 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
-	InitialItems    []string
-	Initial         string
-	InitialFakeUser bool
-	OnChange        func(string)
 	rasm.Base
-	layout   flex.Layout
-	browse   *dropdown.Dropdown
-	name     *textfield.TextField
-	fake     *toggle.Toggle
-	Icon     icons.Icon
-	OnNew    func(string)
-	OnUnlink func()
+	Browse    dropdown.Dropdown
+	Name      textfield.TextField
+	FakeUser  toggle.Toggle
+	OnChange  func(string)
+	OnNew     func(string)
+	OnUnlink  func()
+	duplicate button.Button
+	unlink    button.Button
+	layout    flex.Layout
 }
 
-// Init binds the idselector at its final address.
+// Init binds the controls and selects the name in the browser.
 func (w *IDSelector) Init() {
 	if w.Widget() != nil {
 		return
 	}
 
-	items, value := w.InitialItems, w.Initial
-
-	w.InitialItems = nil
-
-	items = append([]string(nil), items...)
-
-	icon := w.Icon
-
-	marks := make([]icons.Icon, len(items))
-	for i := range marks {
-		marks[i] = icon
+	if i := slices.Index(w.Browse.Items, w.Name.Text); w.Name.Text != "" && i >= 0 {
+		w.Browse.Value = float64(i)
 	}
 
-	browse := rasm.Init(&dropdown.Dropdown{
-		Items:     items,
-		Initial:   value,
-		Tooltip:   tooltip.Text("Browse data-blocks"),
-		ItemIcons: marks,
-		IconOnly:  true,
-	})
-	name := rasm.Init(&textfield.TextField{Text: value, Tooltip: tooltip.Text("Data-block name")})
-	fake := rasm.Init(&toggle.Toggle{
-		Value:   checkbox.State(w.InitialFakeUser),
-		Tooltip: tooltip.Text("Save this data-block even if it has no users"),
-		Icon:    icons.FakeUserOff(),
-		IconOn:  icons.FakeUserOn(),
-	})
-	dup := rasm.Init(&button.Button{Icon: icons.Duplicate(), Tooltip: tooltip.Text("Duplicate the data-block")})
-	unlink := rasm.Init(&button.Button{Icon: icons.X(), Tooltip: tooltip.Text("Unlink the data-block")})
+	w.Browse.IconOnly = true
+	w.defaults()
 
-	w.browse, w.name, w.fake = browse, name, fake
+	w.duplicate.Icon = icons.Duplicate()
+	w.duplicate.Tooltip = tooltip.Text("Duplicate the data-block")
+	w.duplicate.OnClick = func() { Duplicate(w) }
 
-	options := flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	w.unlink.Icon = icons.X()
+	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
+	w.unlink.OnClick = func() { Unlink(w) }
 
-	w.layout = options
-	w.layout.Bind(w, []rasm.Widget{browse, name, fake, dup, unlink})
+	w.layout = flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	w.layout.Bind(w, nil)
 
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
-			w.OnChange(name.Text)
+			w.OnChange(w.Name.Text)
 		}
 	}})
-	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
-		updateIDSelection(w, idBrowseValue(browse), true)
+	rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+		updateIDSelection(w, w.Browse.ItemText(int(w.Browse.Value)), true)
 	}})
-	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
-		idSelectorRenamed(w, name.Text)
+	rasm.On(&w.Name, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+		idSelectorRenamed(w, w.Name.Text)
 	}})
-	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(w) }})
-	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(w) }})
+}
+
+// ChildCount returns the number of controls in the selector.
+func (*IDSelector) ChildCount() int {
+	return 5
+}
+
+// Child returns a control in display order or nil outside the row.
+func (w *IDSelector) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.Browse
+	case 1:
+		return &w.Name
+	case 2:
+		return &w.FakeUser
+	case 3:
+		return &w.duplicate
+	case 4:
+		return &w.unlink
+	}
+
+	return nil
 }
 
 // Measure returns the preferred size of the controls.
@@ -104,37 +102,67 @@ func (w *IDSelector) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
 }
 
-// Detached clears the removed control's layout rules and cached size.
-func (w *IDSelector) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
-}
-
 // WidgetInfo identifies the idselector composite.
 func (*IDSelector) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "idselector"}
 }
 
+func (w *IDSelector) defaults() {
+	if w.Browse.Tooltip == nil {
+		w.Browse.Tooltip = tooltip.Text("Browse data-blocks")
+	}
+
+	if w.Name.Tooltip == nil {
+		w.Name.Tooltip = tooltip.Text("Data-block name")
+	}
+
+	if w.FakeUser.Tooltip == nil {
+		w.FakeUser.Tooltip = tooltip.Text("Save this data-block even if it has no users")
+	}
+
+	if w.FakeUser.Icon.IsZero() {
+		w.FakeUser.Icon = icons.FakeUserOff()
+	}
+
+	if w.FakeUser.IconOn.IsZero() {
+		w.FakeUser.IconOn = icons.FakeUserOn()
+	}
+}
+
 // Items returns the available names.
 func Items(n *IDSelector) []string {
-	if n == nil || n.browse == nil {
+	if n == nil {
 		return nil
 	}
 
-	return append([]string(nil), n.browse.Items...)
+	return slices.Clone(n.Browse.Items)
 }
 
-// SetIDSelectorItems replaces the data-block names.
+// SetIDSelectorItems replaces the names and extends the first data-block icon to new entries.
 func SetIDSelectorItems(n *IDSelector, items []string) {
-	setIDItems(n, append([]string(nil), items...))
+	if n == nil {
+		return
+	}
+
+	marks := n.Browse.ItemIcons
+	if len(marks) > 0 {
+		for len(marks) < len(items) {
+			marks = append(marks, marks[0])
+		}
+
+		n.Browse.ItemIcons = marks[:len(items)]
+	}
+
+	n.Browse.SetItems(items)
 }
 
 // Value returns the text in the name field.
 func Value(n *IDSelector) string {
-	if n == nil || n.name == nil {
+	if n == nil {
 		return ""
 	}
 
-	return n.name.Text
+	return n.Name.Text
 }
 
 // SetIDSelectorValue sets the name and selection and reports the change.
@@ -149,13 +177,13 @@ func SetIDSelectorValueSilent(n *IDSelector, name string) {
 
 // FakeUser is the fake-user toggle's state.
 func FakeUser(n *IDSelector) bool {
-	return n != nil && n.fake != nil && n.fake.Value != 0
+	return n != nil && n.FakeUser.Value != 0
 }
 
 // SetIDSelectorFakeUser presses or releases the fake-user toggle.
 func SetIDSelectorFakeUser(n *IDSelector, v bool) {
-	if n != nil && n.fake != nil {
-		n.fake.SetValueInitial(scalar.Btof(v))
+	if n != nil {
+		n.FakeUser.SetValueInitial(scalar.Btof(v))
 	}
 }
 
@@ -170,7 +198,7 @@ func Duplicate(n *IDSelector) {
 		base = "Data"
 	}
 
-	items := Items(n)
+	items := n.Browse.Items
 
 	var name string
 
@@ -181,7 +209,7 @@ func Duplicate(n *IDSelector) {
 		}
 	}
 
-	setIDItems(n, append(items, name))
+	SetIDSelectorItems(n, append(slices.Clip(items), name))
 	SetIDSelectorValue(n, name)
 
 	if n.OnNew != nil {
@@ -195,42 +223,11 @@ func Unlink(n *IDSelector) {
 		return
 	}
 
-	if t := n.name; t != nil {
-		t.SetTextValue("")
-	}
+	n.Name.SetTextValue("")
 
 	if n.OnUnlink != nil {
 		n.OnUnlink()
 	}
-}
-
-// idBrowseValue is the selected item's text, or "".
-func idBrowseValue(b *dropdown.Dropdown) string {
-	if b == nil {
-		return ""
-	}
-
-	i := int(b.Value)
-	if i >= 0 && i < len(b.Items) {
-		return b.Items[i]
-	}
-
-	return ""
-}
-
-// setIDItems writes the names and the data-block icons.
-func setIDItems(n *IDSelector, items []string) {
-	if n == nil || n.browse == nil {
-		return
-	}
-
-	marks := make([]icons.Icon, len(items))
-	for i := range marks {
-		marks[i] = n.Icon
-	}
-
-	n.browse.SetItems(items)
-	n.browse.SetIcons(marks)
 }
 
 // updateIDSelection writes the name and selection, optionally notifying.
@@ -239,15 +236,11 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 		return
 	}
 
-	changed := name != Value(n)
-	if n.name != nil {
-		n.name.SetTextValue(name)
-	}
+	changed := name != n.Name.Text
+	n.Name.SetTextValue(name)
 
-	if b := n.browse; b != nil {
-		if i := slices.Index(b.Items, name); i >= 0 {
-			b.SetValueInitial(float64(i))
-		}
+	if i := slices.Index(n.Browse.Items, name); i >= 0 {
+		n.Browse.SetValueInitial(float64(i))
 	}
 
 	if notify && changed {
@@ -258,12 +251,12 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
 	items := Items(n)
-	old := idBrowseValue(n.browse)
+	old := n.Browse.ItemText(int(n.Browse.Value))
 	oldIndex := slices.Index(items, old)
 
 	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
 		items[oldIndex] = name
-		setIDItems(n, items)
+		SetIDSelectorItems(n, items)
 		updateIDSelection(n, name, false)
 	}
 

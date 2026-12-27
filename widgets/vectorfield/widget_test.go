@@ -7,42 +7,43 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
 func TestVectorField_Init(t *testing.T) {
-	t.Run("VectorFieldOptions", func(t *testing.T) {
-		vec := []float64{1, 2, 3}
-
+	t.Run("Inline controls", func(t *testing.T) {
 		var gotVec []float64
 
 		vf := rasm.Init(&VectorField{
-			Title:      "Location",
-			Initial:    vec,
-			Tooltip:    tooltip.Text("axis"),
-			Disabled:   true,
-			Hidden:     true,
-			Axes:       "XY",
-			Default:    9.0,
-			DefaultSet: true,
-			OnChange:   func(v []float64) { gotVec = v },
+			Title: text.Text{Text: "Location"},
+			Fields: []number.Number{
+				{Value: 1, Tooltip: tooltip.Text("axis"), Defval: 9, DefaultSet: true},
+				{Value: 2},
+				{Value: 3, Label: "2", Defval: 9, DefaultSet: true},
+			},
+			Disabled: true,
+			Hidden:   true,
+			OnChange: func(v []float64) { gotVec = v },
 		})
+		vf.Init()
 		require.Equal(t, "vectorfield", vf.Type())
-		require.Equal(t, 2, vf.ChildCount())
-		require.Equal(t, "Location", rasm.As[*text.Text](vf.Child(0)).Text)
+		require.Equal(t, 4, vf.ChildCount())
+		require.Nil(t, vf.Child(-1))
+		require.Nil(t, vf.Child(4))
+		require.Same(t, &vf.Title, vf.Child(0))
 
-		block := rasm.As[*column.Column](vf.Child(1))
-		require.True(t, block.Align)
-		require.Equal(t, 3, block.ChildCount())
+		for i := range vf.Fields {
+			require.Same(t, &vf.Fields[i], vf.Child(i+1))
+			require.Same(t, vf, vf.Fields[i].ParentWidget())
+		}
 
-		x, y, z := vf.fields[0], vf.fields[1], vf.fields[2]
+		x, y, z := &vf.Fields[0], &vf.Fields[1], &vf.Fields[2]
 
 		require.Equal(t, "X", x.Label)
 		require.Equal(t, "Y", y.Label)
@@ -64,26 +65,56 @@ func TestVectorField_Init(t *testing.T) {
 
 		x.SetValue(4)
 		require.Equal(t, []float64{4, 2, 3}, gotVec)
+		x.Reset()
+		require.Equal(t, []float64{9, 2, 3}, gotVec)
 	})
 	t.Run("DefaultAxes", func(t *testing.T) {
-		def := rasm.Init(&VectorField{Initial: []float64{0, 0, 0, 0, 0}})
-		require.Equal(t, "X", def.fields[0].Label)
-		require.Equal(t, "W", def.fields[3].Label)
-		require.Equal(t, "4", def.fields[4].Label)
+		def := rasm.Init(&VectorField{Fields: make([]number.Number, 5)})
+		require.Equal(t, "X", def.Fields[0].Label)
+		require.Equal(t, "W", def.Fields[3].Label)
+		require.Equal(t, "4", def.Fields[4].Label)
+	})
+
+	t.Run("Linked drag uses current limits and callbacks", func(t *testing.T) {
+		w := rasm.Init(&VectorField{Fields: []number.Number{{Value: 10}, {Value: 20}}})
+		s := coretest.New(w, 300, 100)
+
+		defer s.Close()
+
+		var (
+			changes [][]float64
+			axis    []float64
+		)
+
+		w.OnChange = func(values []float64) { changes = append(changes, values) }
+		w.Fields[1].OnChange = func(value float64) { axis = append(axis, value) }
+		w.Fields[1].SetMax(20.1)
+		s.Press(150, 10, input.Alt)
+		s.Motion(190, 10, input.Alt)
+
+		x := w.Fields[0].Value
+		require.Greater(t, x, 10.1)
+		require.Equal(t, [][]float64{{x, 20}, {x, 20.1}}, changes)
+		require.Equal(t, []float64{20.1}, axis)
+
+		s.Cancel(0)
+		require.Equal(t, []float64{10, 20}, w.Values())
+		require.Equal(t, []float64{20.1, 20}, axis)
 	})
 
 	t.Run("ScaledLayout", func(t *testing.T) {
-		w := rasm.Init(&VectorField{Title: "Axes", Initial: []float64{1, 2}})
+		w := rasm.Init(&VectorField{Title: text.Text{Text: "Axes"}, Fields: []number.Number{{Value: 1}, {Value: 2}}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
 
 		s.Frame()
 
-		title := w.ChildBase(0)
-		x, y := w.fields[0], w.fields[1]
-		w.SetTooltip(tooltip.Text("Position"))
-		require.Same(t, w.Tooltip, x.Tooltip)
+		title := &w.Title
+		x, y := &w.Fields[0], &w.Fields[1]
+		hint := tooltip.Text("Position")
+		w.SetTooltip(hint)
+		require.Same(t, hint, x.Tooltip)
 		require.Equal(t, "Position", x.TooltipText())
 		require.Equal(t, "Position", y.TooltipText())
 		require.Equal(t, 2, x.Y-title.Y-title.H)
@@ -94,11 +125,22 @@ func TestVectorField_Init(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 4, x.Y-title.Y-title.H)
 		require.Equal(t, x.Y+x.H, y.Y)
+
+		title.SetText("")
+		s.Frame()
+		require.Zero(t, x.Y)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
+		title.SetText("Position")
+		s.Frame()
+		require.Equal(t, 4, x.Y-title.Y-title.H)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
 	})
 }
 
 func TestVectorField_SetTooltip(t *testing.T) {
-	w := rasm.Init(&VectorField{Initial: []float64{1, 2, 3}, Tooltip: tooltip.Text("Original")})
+	w := rasm.Init(&VectorField{Fields: make([]number.Number, 3)})
+	w.SetTooltip(tooltip.Text("Original"))
+
 	s := coretest.New(w, 400, 300)
 
 	defer s.Close()
@@ -107,19 +149,20 @@ func TestVectorField_SetTooltip(t *testing.T) {
 	s.Advance(time.Second)
 	require.True(t, tooltip.Visible(s.Ctx))
 
-	for _, field := range w.fields {
-		require.Equal(t, "Original", field.AccessibleDescription())
+	for i := range w.Fields {
+		require.Equal(t, "Original", w.Fields[i].AccessibleDescription())
 	}
 
 	w.SetTooltip(tooltip.Text("Updated"))
 
-	for _, field := range w.fields {
-		require.Equal(t, "Updated", field.TooltipText())
+	for i := range w.Fields {
+		require.Equal(t, "Updated", w.Fields[i].TooltipText())
 	}
 
 	s.Ctx.DismissHover()
 
-	for _, field := range w.fields {
+	for i := range w.Fields {
+		field := &w.Fields[i]
 		s.Motion(field.X+2, field.Y+2, 0)
 		s.Advance(time.Second)
 		require.True(t, tooltip.Visible(s.Ctx))
@@ -131,9 +174,8 @@ func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
 
 	w := rasm.Init(&VectorField{
-		Title:    "Position",
-		Initial:  []float64{1, 2},
-		OnChange: func(v []float64) { changes = append(changes, v) },
+		Title:  text.Text{Text: "Position"},
+		Fields: []number.Number{{Value: 1}, {Value: 2}},
 	})
 	ctx := rasm.NewContext(w)
 
@@ -141,13 +183,17 @@ func TestVectorField_Values(t *testing.T) {
 
 	rasm.Bind(ctx)
 
+	w.OnChange = func(v []float64) { changes = append(changes, v) }
 	w.SetValuesSilent([]float64{3})
 	require.Empty(t, changes)
 	require.Equal(t, []float64{3, 2}, w.Values())
 
 	w.SetValues([]float64{4, 5})
-	w.fields[1].SetValue(6)
+	w.Fields[1].SetValue(6)
 	require.Equal(t, [][]float64{{4, 5}, {4, 6}}, changes)
+
+	w.Fields[0].Reset()
+	require.Equal(t, []float64{1, 6}, w.Values())
 }
 
 func TestParseVector(t *testing.T) {
@@ -173,7 +219,7 @@ func TestParseVector(t *testing.T) {
 func TestVectorField_Key(t *testing.T) {
 	t.Run("Round trip finite values only", func(t *testing.T) {
 		values := []float64{0.123456789, 2}
-		w := rasm.Init(&VectorField{Initial: values})
+		w := rasm.Init(&VectorField{Fields: []number.Number{{Value: values[0]}, {Value: values[1]}}})
 		s := coretest.New(w, 300, 100)
 
 		defer s.Close()
@@ -194,7 +240,11 @@ func TestVectorField_Key(t *testing.T) {
 	})
 
 	t.Run("Disabled", func(t *testing.T) {
-		root := rasm.Init(&VectorField{Title: "Axes", Initial: []float64{1, 2}, Disabled: true})
+		root := rasm.Init(&VectorField{
+			Title:    text.Text{Text: "Axes"},
+			Fields:   []number.Number{{Value: 1}, {Value: 2}},
+			Disabled: true,
+		})
 		s := coretest.New(root, 240, 100)
 
 		defer s.Close()
@@ -204,10 +254,15 @@ func TestVectorField_Key(t *testing.T) {
 		s.SetClipboard("[4, 5]")
 		s.Key("", "v", input.Ctrl|input.Alt)
 		require.Equal(t, []float64{1, 2}, root.Values())
+
+		root.SetEnabled(true)
+		s.Motion(80, 30, 0)
+		s.Key("", "v", input.Ctrl|input.Alt)
+		require.Equal(t, []float64{4, 5}, root.Values())
 	})
 
 	t.Run("PasteFullVectorOnly", func(t *testing.T) {
-		root := rasm.Init(&VectorField{Initial: make([]float64, 16)})
+		root := rasm.Init(&VectorField{Fields: make([]number.Number, 16)})
 		s := coretest.New(root, 240, 340)
 
 		defer s.Close()
@@ -216,17 +271,17 @@ func TestVectorField_Key(t *testing.T) {
 		s.Motion(80, 10, 0)
 		s.SetClipboard("[" + strings.Repeat("1,", 16) + "42]")
 		s.Key("", "v", input.Ctrl|input.Alt)
-		require.Zero(t, root.fields[0].Value)
+		require.Zero(t, root.Fields[0].Value)
 		s.SetClipboard("[" + strings.Repeat("1,", 15) + "42]")
 		s.Key("", "v", input.Ctrl|input.Alt)
-		require.InDelta(t, 42, root.fields[15].Value, 0)
+		require.InDelta(t, 42, root.Fields[15].Value, 0)
 	})
 
 	var changes [][]float64
 
 	root := rasm.Init(&VectorField{
-		Title:    "Axes",
-		Initial:  []float64{1, 2},
+		Title:    text.Text{Text: "Axes"},
+		Fields:   []number.Number{{Value: 1}, {Value: 2}},
 		OnChange: func(v []float64) { changes = append(changes, v) },
 	})
 	s := coretest.New(root, 240, 100)
@@ -235,7 +290,7 @@ func TestVectorField_Key(t *testing.T) {
 
 	s.Frame()
 
-	y := root.fields[1]
+	y := &root.Fields[1]
 	s.Motion(y.X+y.W/2, y.Y+y.H/2, 0)
 	require.Same(t, &y.Base, s.Ctx.Hover)
 	require.Equal(t, 1, s.Key("", "c", input.Ctrl|input.Alt))

@@ -1,17 +1,19 @@
 # `PathField`
 
-`github.com/emad-elsaid/rasm/widgets/pathfield` provides a path text field with
-a folder button. By default, the field opens the host's native chooser.
+Use `pathfield.PathField` to type a path or choose one with the folder button.
+By default, the button opens the Rasm file browser in a separate window.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Label` | `string` | Text field label. |
-| `Initial` | `string` | Initial path. |
+| `Editor` | `textfield.TextField` | Set `Label` and `Text` on the editor to display a label and a path. |
 | `Directory` | `bool` | Choose folders instead of files. |
 | `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
-| `OnChange` | `func(string)` | Runs when the user edits the path. |
+| `Editor.OnChange` | `func(string)` | Runs when the user commits a different path or chooses one in the browser. |
+
+Use `Editor.SetValueString` to replace the path and notify listeners when it changes.
+Use `Editor.SetTextValue` to replace the path and any active draft silently.
 
 ## Examples
 

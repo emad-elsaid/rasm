@@ -8,13 +8,22 @@ buttons. An empty value indicates no selection.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `InitialItems` | `[]string` | Available data-block names. |
-| `Initial` | `string` | Selected name or an empty string for no selection. |
-| `Icon` | `icons.Icon` | Data-block icon shown in the browse menu. |
-| `InitialFakeUser` | `bool` | Initial fake-user toggle state. |
+| `Browse` | `dropdown.Dropdown` | Set `Items` to the available names and `ItemIcons` to the icons in the same order. |
+| `Name` | `textfield.TextField` | Set `Text` to the selected name. Leave it empty for no selection. |
+| `FakeUser` | `toggle.Toggle` | Set `Value` to `1` to keep the data-block even when nothing uses it. |
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
+
+## Update the selection
+
+Call `idselector.SetIDSelectorValue` to select a name and replace any draft in the editor.
+Use `idselector.SetIDSelectorValueSilent` to do the same without calling `OnChange`.
+Duplicating a data-block selects the new name before `OnNew` runs.
+Unlinking clears the name and calls `OnUnlink` without removing the item.
+
+Use `idselector.SetIDSelectorItems` to replace the names and close an open menu.
+New entries reuse the first icon. Call `Browse.SetIcons` to replace the icons.
 
 ## Examples
 
