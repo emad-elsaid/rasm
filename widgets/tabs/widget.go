@@ -179,11 +179,13 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
-	if n.ChildCount() > 0 && n.ChildBase(n.ChildCount()-1) != &n.caption.Base {
-		n.Move(n.caption, -1)
-	}
+	if n.caption.Parent() == &n.Base {
+		if n.ChildBase(n.ChildCount()-1) != &n.caption.Base {
+			n.Move(n.caption, -1)
+		}
 
-	n.caption.Fit(rd)
+		n.caption.Fit(rd)
+	}
 
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()
@@ -538,7 +540,7 @@ func (n *Strip) AddControl(control *rasm.Base) {
 		n.controls = make(map[*rasm.Base]bool)
 	}
 
-	if n.Add(control) {
+	if n.Add(control) && !n.isControl(control) {
 		n.controls[control] = true
 	}
 }
@@ -787,7 +789,7 @@ func (n *Strip) Select(i int) {
 }
 
 func (n *Strip) controlCount() int {
-	if n.caption != nil && (n.caption.Parent() == n.owner || n.caption.Borrowed()) {
+	if c := n.caption; c != nil && (c.Parent() == n.owner || n.owner.ChildIndex(&c.Base) >= 0) {
 		return len(n.controls) + 1
 	}
 
@@ -811,13 +813,15 @@ func (n *Strip) pageOrder() []*rasm.Base {
 
 	for page := range n.eachPage {
 		if matched >= len(n.order) || n.order[matched] != page {
+			matched = -1
+
 			break
 		}
 
 		matched++
 	}
 
-	if matched != len(n.order) || matched+n.controlCount() != n.owner.ChildCount() {
+	if matched != len(n.order) {
 		pages := make([]*rasm.Base, 0, n.owner.ChildCount())
 		for page := range n.eachPage {
 			pages = append(pages, page)

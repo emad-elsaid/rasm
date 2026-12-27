@@ -82,6 +82,8 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Frame()
 		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, first), n, nil)
 		s.Frame()
+		require.True(t, first.Borrowed())
+		require.Nil(t, n.CurrentPage())
 		require.False(t, second.Visible())
 		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
 
@@ -939,6 +941,10 @@ func TestStrip_PageCount(t *testing.T) {
 		n.AddControl(labelNode("control"))
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
+
+		n.AddControl(&n.caption.Base)
+		require.True(t, n.Add(labelNode("C")))
+		require.Equal(t, 3, n.PageCount())
 	})
 
 	t.Run("control without pages", func(t *testing.T) {
@@ -959,18 +965,44 @@ func TestStrip_PageCount(t *testing.T) {
 		require.Same(t, panel, n.caption.ParentWidget())
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
+
+		require.True(t, n.Add(labelNode("C")))
+		s.Frame()
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 3, n.PageCount())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Same(t, n.caption, n.Child(3))
+	})
+
+	t.Run("caption borrowed from another owner", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		other := column.New(column.Opt{}, n.caption)
+		s := coretest.New(column.New(column.Opt{}, n, other), 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(popoverpanel.New(&other.Base, &n.caption.Base), other, nil)
+		require.True(t, n.caption.Borrowed())
+		require.True(t, n.Add(labelNode("C")))
+		s.Frame()
+		require.Equal(t, 3, n.PageCount())
 	})
 }
 
 func TestStrip_Pages(t *testing.T) {
 	a, b := column.New(column.Opt{}), column.New(column.Opt{})
-	n := New([]Tab{{Page: a}, {Page: b}}, Opt{})
+	n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
 	pages := n.Pages()
 	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
 
 	pages[0] = nil
 
 	require.Same(t, a, n.Child(0))
+	require.Same(t, a, n.Page())
+	require.Equal(t, []string{"A", "B"}, n.Titles())
 
 	n.Move(n.caption, 1)
 	require.Same(t, n.caption, n.Child(1))
