@@ -143,7 +143,7 @@ func TestBind(t *testing.T) {
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 
 		require.NotNil(t, picker)
-		require.NotNil(t, picker.Hex)
+		require.Same(t, picker, picker.Hex.ParentWidget())
 	})
 
 	t.Run("EventsEnableRawDelivery", func(t *testing.T) {

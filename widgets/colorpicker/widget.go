@@ -26,16 +26,17 @@ type ColorPicker struct {
 	rasm.Base
 	Swatch      Source
 	Area, Strip hsvcontrol.HSVControl
-	Tabs        *enum.Enum
-	Sliders     [3]*slider.Slider
+	Tabs        enum.Enum
+	Sliders     [3]slider.Slider
 	AlphaSlider *slider.Slider // nil when the swatch hides alpha
-	Hex         *textfield.TextField
-	Dropper     *button.Button
+	Hex         textfield.TextField
+	Dropper     button.Button
 
-	place   rasm.PopupPlacement
-	sampler *eyedropper.Eyedropper
-	hsv     [3]float32
-	alpha   float32
+	optional rasm.ChildList
+	place    rasm.PopupPlacement
+	sampler  *eyedropper.Eyedropper
+	hsv      [3]float32
+	alpha    float32
 }
 
 // Init connects the picker to its swatch and initializes its controls once.
@@ -44,7 +45,6 @@ func (p *ColorPicker) Init() {
 		return
 	}
 
-	rasm.InitBase(p)
 	p.place.Reset()
 
 	color := p.Swatch.ColorValue()
@@ -52,16 +52,39 @@ func (p *ColorPicker) Init() {
 	p.alpha = color[3]
 	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 
+	p.Area.Picker, p.Strip.Picker = p, p
 	p.selectorModes()
+	p.initFields()
+	rasm.InitBase(p, &p.optional)
+	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
 
-	for _, control := range [...]*hsvcontrol.HSVControl{&p.Area, &p.Strip} {
-		control.Picker = p
-		control.Init()
-		p.Add(control)
+	p.updateAlpha()
+	p.sync()
+}
+
+// ChildCount includes the optional alpha slider only while it is attached.
+func (p *ColorPicker) ChildCount() int {
+	return 8 + p.optional.ChildCount()
+}
+
+// Child places the optional slider between the color channels and the footer.
+func (p *ColorPicker) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &p.Area
+	case 1:
+		return &p.Strip
+	case 2:
+		return &p.Tabs
+	case 3, 4, 5:
+		return &p.Sliders[i-3]
+	case p.ChildCount() - 2:
+		return &p.Hex
+	case p.ChildCount() - 1:
+		return &p.Dropper
 	}
 
-	p.addFields()
-	p.sync()
+	return p.optional.Child(i - 6)
 }
 
 // WidgetInfo marks the picker as an interactive popup dialog.
@@ -111,8 +134,8 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	p.updateAlpha()
 
 	sliders := make([]*rasm.Base, 0, len(p.Sliders)+1)
-	for _, s := range p.Sliders {
-		sliders = append(sliders, &s.Base)
+	for i := range p.Sliders {
+		sliders = append(sliders, &p.Sliders[i].Base)
 	}
 
 	if p.AlphaSlider != nil {
@@ -147,8 +170,8 @@ func (p *ColorPicker) Destroy() {
 	p.Area.Picker, p.Strip.Picker = nil, nil
 	p.Hex.BeforeChange, p.Tabs.BeforeChange, p.Dropper.OnClick = nil, nil, nil
 
-	for _, s := range p.Sliders {
-		s.BeforeChange = nil
+	for i := range p.Sliders {
+		p.Sliders[i].BeforeChange = nil
 	}
 
 	if p.AlphaSlider != nil {
@@ -281,31 +304,20 @@ func (p *ColorPicker) sample() {
 	}
 }
 
-func (p *ColorPicker) addFields() {
-	p.Tabs = rasm.Init(&enum.Enum{Items: []string{"RGB", "HSV", "HSL"}, Initial: "HSV"})
-	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
-	p.Add(p.Tabs)
-
+func (p *ColorPicker) initFields() {
+	p.Tabs.Items = []string{"RGB", "HSV", "HSL"}
+	p.Tabs.Initial = "HSV"
 	p.Tabs.BeforeChange = p.sync
 
 	for i := range p.Sliders {
-		s := rasm.Init(&slider.Slider{})
-		p.Add(s)
-
-		s.BeforeChange = p.sliderChanged
-		p.Sliders[i] = s
+		p.Sliders[i].BeforeChange = p.sliderChanged
 	}
 
-	p.updateAlpha()
-
-	p.Hex = rasm.Init(&textfield.TextField{Label: "Hex"})
-	p.Add(p.Hex)
-
+	p.Hex.Label = "Hex"
 	p.Hex.BeforeChange = p.hexChanged
 
-	p.Dropper = rasm.Init(&button.Button{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")})
-	p.Add(p.Dropper)
-
+	p.Dropper.Icon = icons.Eyedropper()
+	p.Dropper.Tooltip = tooltip.Text("Sample a color from the window")
 	p.Dropper.OnClick = p.sample
 }
 
@@ -316,7 +328,7 @@ func (p *ColorPicker) updateAlpha() {
 
 	if p.AlphaSlider != nil {
 		p.AlphaSlider.BeforeChange = nil
-		p.Remove(p.AlphaSlider)
+		p.optional.Remove(p.AlphaSlider)
 
 		p.AlphaSlider = nil
 
@@ -329,7 +341,7 @@ func (p *ColorPicker) updateAlpha() {
 		p.alpha = float32(p.AlphaSlider.Value)
 		p.apply()
 	}
-	p.AddAt(p.AlphaSlider, 3+len(p.Sliders))
+	p.optional.Add(p.AlphaSlider)
 }
 
 // Source supplies the color and display settings edited by a picker.

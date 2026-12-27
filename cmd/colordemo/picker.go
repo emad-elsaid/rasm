@@ -80,7 +80,7 @@ func picker(timeout time.Duration, dump string) {
 		demoutil.DumpPNG(win, dump)
 	}
 
-	checkDropper(win, ctx, sw, picker.Dropper)
+	checkDropper(win, ctx, sw, &picker.Dropper)
 
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
@@ -107,12 +107,12 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
 	area, strip := &picker.Area, &picker.Strip
-	sl0, sl1 := picker.Sliders[0], picker.Sliders[1]
-	alpha, hex := picker.AlphaSlider, picker.Hex
+	sl0, sl1 := &picker.Sliders[0], &picker.Sliders[1]
+	alpha, hex := picker.AlphaSlider, &picker.Hex
 
 	demoutil.Check("all picker parts exist",
-		area.Mode == hsvcontrol.Circle && strip.Mode == hsvcontrol.ValueStrip && sl0 != nil && sl1 != nil &&
-			alpha != nil && hex != nil && picker.Dropper != nil)
+		area.Mode == hsvcontrol.Circle && strip.Mode == hsvcontrol.ValueStrip &&
+			alpha != nil && picker.Child(7) == hex && picker.Child(8) == &picker.Dropper)
 	demoutil.Check("picker is inside the window",
 		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
 	demoutil.Check("alpha slider is included and visible",

@@ -1923,6 +1923,11 @@ func (ctx *Context) forgetInput(subtree *Base) {
 
 	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
 	ctx.contextInput.forget(subtree)
+
+	if ctx.IME.last.node.IsWithin(subtree) {
+		ctx.IME.last.node = nil
+	}
+
 	ctx.Popups.forget(subtree)
 
 	if hover != ctx.Hover || grab != ctx.Grab || modal != ctx.Modal {

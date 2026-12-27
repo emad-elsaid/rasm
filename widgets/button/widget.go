@@ -49,7 +49,7 @@ func (*Button) ChildCount() int {
 	return 1
 }
 
-// Child returns the caption at index zero.
+// Child returns the button's permanent caption at index zero.
 func (b *Button) Child(i int) rasm.Widget {
 	if i == 0 {
 		return &b.Caption

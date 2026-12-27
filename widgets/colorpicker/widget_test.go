@@ -76,6 +76,36 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 }
 
 func TestColorPicker_Init(t *testing.T) {
+	t.Run("Only the picker can change its controls", func(t *testing.T) {
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{sw}})
+		s := coretest.New(root, 400, 460)
+
+		defer s.Close()
+
+		p := &colorpicker.ColorPicker{Swatch: sw}
+		s.Ctx.Popups.Open(p, sw, nil)
+		require.Same(t, &p.Base, s.Ctx.Popups.At(0))
+		require.Equal(t, 9, p.Base.ChildCount())
+
+		for i, child := range p.ChildBases() {
+			require.False(t, root.Add(child))
+			require.Nil(t, rasm.Replace(p, child, &column.Column{}))
+			require.Same(t, p, child.ParentWidget())
+			require.Same(t, child.Widget(), p.Child(i))
+		}
+
+		alpha := p.AlphaSlider
+
+		sw.SetAlpha(false)
+		p.Relayout()
+		s.Frame()
+		require.True(t, root.Add(alpha))
+		require.Same(t, &p.Hex, p.Base.Child(6))
+		require.Same(t, &p.Dropper.Base, p.ChildBase(7))
+		require.Nil(t, p.Base.Child(8))
+	})
+
 	t.Run("literal", func(t *testing.T) {
 		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 0.4}})
 		p := colorpicker.ColorPicker{Swatch: sw}
@@ -104,8 +134,8 @@ func TestColorPicker_Init(t *testing.T) {
 		require.Nil(t, alpha.Parent())
 		require.Nil(t, s.Ctx.Grab)
 		require.Equal(t, 8, p.ChildCount())
-		require.Same(t, p.Hex, p.Child(6))
-		require.Same(t, p.Dropper, p.Child(7))
+		require.Same(t, &p.Hex, p.Child(6))
+		require.Same(t, &p.Dropper, p.Child(7))
 
 		require.Same(t, area, p.Child(0))
 		require.Same(t, strip, p.Child(1))
@@ -153,7 +183,7 @@ func TestColorPicker_Init(t *testing.T) {
 		require.Equal(t, "A", p.AlphaSlider.Label)
 
 		parts := []rasm.Widget{
-			&p.Area, &p.Strip, p.Tabs, p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider, p.Hex, p.Dropper,
+			&p.Area, &p.Strip, &p.Tabs, &p.Sliders[0], &p.Sliders[1], &p.Sliders[2], p.AlphaSlider, &p.Hex, &p.Dropper,
 		}
 		for i, part := range parts {
 			require.Same(t, part, p.Child(i))
@@ -208,7 +238,7 @@ func TestColorPicker_Destroy(t *testing.T) {
 			p.Sliders[0].SetValue(0.4)
 			p.AlphaSlider.SetValue(0.5)
 			p.Tabs.Reset()
-			rasm.Click(p.Dropper)
+			rasm.Click(&p.Dropper)
 		})
 		require.Equal(t, before, sw.Color)
 		require.Nil(t, ctx.Modal)
@@ -282,6 +312,10 @@ func TestColorPicker_Destroy(t *testing.T) {
 
 		return ref.Value() == nil
 	}, time.Second, 10*time.Millisecond)
+
+	state, changed := s.Ctx.IME.State()
+	require.True(t, changed)
+	require.Zero(t, state.Enabled)
 }
 
 func TestColorPicker_SetRGB(t *testing.T) {
@@ -359,7 +393,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	rasm.Arrange(plain, 0, 0, w2, h2, rd)
 	require.Nil(t, plain.AlphaSlider)
 	require.Equal(t, 8, plain.ChildCount())
-	require.Same(t, plain.Hex, plain.Child(6))
+	require.Same(t, &plain.Hex, plain.Child(6))
 	require.InDelta(t, rd.LayoutUnit(), alphaH-h2, 0.0001)
 
 	// Square mode replaces the wheel and value strip.
@@ -518,7 +552,7 @@ func TestColorPicker_HSV(t *testing.T) {
 			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
 
 		// click the RGB tab (the first segment)
-		rgbSeg := enumSegmentOf(t, p.Tabs, 0)
+		rgbSeg := enumSegmentOf(t, &p.Tabs, 0)
 		ctx.Press(rgbSeg.Min.X+2, rgbSeg.Min.Y+2, 0)
 		ctx.Release(rgbSeg.Min.X+2, rgbSeg.Min.Y+2, 0)
 		require.InDelta(t, 0, p.Tabs.Value, 0)
@@ -528,7 +562,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		require.InDelta(t, 0, p.Sliders[1].Value, 1e-6)
 
 		// drag G past the right edge: clamped to 1, the swatch turns yellow
-		g := p.Sliders[1]
+		g := &p.Sliders[1]
 		y := g.Y + g.H/2
 		ctx.Press(g.X+5, y, 0)
 		ctx.Motion(g.X+g.W+30, y, 0)
@@ -539,7 +573,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		require.InDelta(t, 0, sw.Color[2], 1e-5)
 
 		// the HSV tab brings back the HSV labels and values
-		hsvSeg := enumSegmentOf(t, p.Tabs, 1)
+		hsvSeg := enumSegmentOf(t, &p.Tabs, 1)
 		ctx.Press(hsvSeg.Min.X+2, hsvSeg.Min.Y+2, 0)
 		ctx.Release(hsvSeg.Min.X+2, hsvSeg.Min.Y+2, 0)
 		require.InDelta(t, 1, p.Tabs.Value, 0)
@@ -549,7 +583,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
 
 		// HSL tab: the labels switch too, and the values round trip
-		hslSeg := enumSegmentOf(t, p.Tabs, 2)
+		hslSeg := enumSegmentOf(t, &p.Tabs, 2)
 		ctx.Press(hslSeg.Min.X+2, hslSeg.Min.Y+2, 0)
 		ctx.Release(hslSeg.Min.X+2, hslSeg.Min.Y+2, 0)
 		require.InDelta(t, 2, p.Tabs.Value, 0)
@@ -653,7 +687,7 @@ func TestColorPicker_Sample(t *testing.T) {
 		_, drawErr := ctx.Render(r, ctx.WinW, ctx.WinH, true)
 		require.NoError(t, drawErr)
 
-		d := p.Dropper
+		d := &p.Dropper
 		x, y := d.X+d.W/2, d.Y+d.H/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)

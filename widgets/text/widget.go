@@ -70,7 +70,9 @@ func (w *Text) Init() {
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
 func (w *Text) InitCaption(owner *rasm.Container) {
-	w.Init()
+	if w.Widget() == nil {
+		w.Init()
+	}
 
 	if owner == nil {
 		return

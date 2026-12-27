@@ -295,15 +295,15 @@ func TestColorRamp_Init(t *testing.T) {
 		require.NotNil(t, picker)
 		require.Same(t, &picker.Area, picker.Child(0))
 		require.Same(t, &picker.Strip, picker.Child(1))
-		require.NotNil(t, picker.Tabs)
+		require.Same(t, &picker.Tabs, picker.Child(2))
 
-		for _, slider := range picker.Sliders {
-			require.NotNil(t, slider)
+		for i := range picker.Sliders {
+			require.Same(t, &picker.Sliders[i], picker.Child(i+3))
 		}
 
 		require.NotNil(t, picker.AlphaSlider)
-		require.NotNil(t, picker.Hex)
-		require.NotNil(t, picker.Dropper)
+		require.Same(t, &picker.Hex, picker.Child(7))
+		require.Same(t, &picker.Dropper, picker.Child(8))
 	})
 }
 
