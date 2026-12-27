@@ -32,6 +32,31 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	return n
 }
 
+func TestSidetabs_Reorder(t *testing.T) {
+	n := New([]SideTab{{Title: "A", Icon: icons.Text()}, {Title: "B", Icon: icons.ObjectData()}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	a, b := n.Pages()[0], n.Pages()[1]
+	first := n.buttons[0]
+	n.SetItems([]string{"Alpha", "Beta", "Extra"})
+	n.SetCurrent(2)
+	require.Zero(t, n.Current)
+
+	require.True(t, n.Move(a, 1))
+	s.Frame()
+	require.Equal(t, []string{"Beta", "Alpha"}, n.Titles())
+	require.Same(t, a, n.CurrentPage())
+	require.Same(t, first, n.buttons[1])
+	require.Equal(t, icons.Text(), n.ItemIcon(1))
+	require.Equal(t, "Alpha", rasm.As[*button.Button](first).TooltipText())
+	s.Click(8, sideTabY(n, 0)+sideTabH(n)/2, 0)
+	require.Same(t, b, n.CurrentPage())
+}
+
 func TestSidetabs_SetScroll(t *testing.T) {
 	n := overflowSide(rasm.NewRenderer(), 100)
 	require.Equal(t, -1, n.HoveredIndex())

@@ -43,7 +43,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
 
 	rasm.InitBase(w)
-	w.Init(&w.Base, func(i int) { sideReveal(w, i) })
+	w.Init(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
 	o.Apply(w)
 
 	items := make([]string, len(pages))
@@ -77,11 +77,11 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 
 	w.buttonItems = make([]flex.Item, len(pages))
 
-	for i, p := range pages {
+	for _, p := range pages {
 		b := button.New("", button.Opt{
 			Icon: p.Icon, Tooltip: tooltip.Text(p.Title), Flat: true,
-			OnClick: func() { w.SelectTab(i) },
 		})
+		rasm.On(b, rasm.Handlers{Click: func() { w.SelectTab(slices.Index(w.buttons, &b.Base)) }})
 		w.Add(b)
 
 		w.buttons = append(w.buttons, &b.Base)
@@ -90,6 +90,14 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w.Configure(o.Current, o.OnChange)
 
 	return w
+}
+
+// Detached releases a removed strip button and its layout slot.
+func (n *Sidetabs) Detached(child *rasm.Base) {
+	if i := slices.Index(n.buttons, child); i >= 0 {
+		n.buttons = slices.Delete(n.buttons, i, i+1)
+		n.buttonItems = slices.Delete(n.buttonItems, i, i+1)
+	}
 }
 
 // SetScroll sets the vertical strip offset in pixels.
@@ -174,7 +182,7 @@ func sideChevronH(n *Sidetabs) int {
 }
 
 func sideReveal(n *Sidetabs, i int) {
-	if n.H <= 0 || i < 0 || i >= len(n.Pages()) {
+	if n.H <= 0 || i < 0 || i >= len(n.buttons) || i >= len(n.Pages()) {
 		return
 	}
 
@@ -219,6 +227,11 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the current page to the right of the icon strip.
 func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
+	titles := n.Titles()
+	for len(n.buttons) > len(titles) {
+		n.Remove(n.buttons[len(n.buttons)-1])
+	}
+
 	r := n.LayoutRect
 	unit := rd.LayoutUnit()
 	bw := 1.4 * unit
@@ -227,7 +240,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 		b := rasm.As[*button.Button](child)
 
 		b.Icon = n.ItemIcon(i)
-		if title := n.ItemText(i); b.TooltipText() != title {
+		if title := titles[i]; b.TooltipText() != title {
 			b.SetTooltip(tooltip.Text(title))
 		}
 	}
@@ -318,7 +331,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	top := n.Y - off
 	drawSideBackgrounds(rd, n, top, tx, tw, rad)
 
-	if n.Current >= 0 && n.Current < len(n.Pages()) {
+	if n.Current >= 0 && n.Current < len(n.buttons) && n.Current < len(n.Pages()) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
@@ -413,6 +426,32 @@ func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 	if off < mx {
 		tabs.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabs.Next)
 	}
+}
+
+func (n *Sidetabs) reorder(order []int) {
+	marks := make([]icons.Icon, len(order))
+	groups := make([]string, len(order))
+	buttons := make([]*rasm.Base, len(n.buttons))
+
+	for i, j := range order {
+		marks[i] = n.ItemIcon(j)
+		if j >= 0 && j < len(n.Groups) {
+			groups[i] = n.Groups[j]
+		}
+
+		if i < len(buttons) && j >= 0 && j < len(n.buttons) {
+			buttons[i], n.buttons[j] = n.buttons[j], nil
+		}
+	}
+
+	free := slices.DeleteFunc(n.buttons, func(b *rasm.Base) bool { return b == nil })
+	for i, b := range buttons {
+		if b == nil {
+			buttons[i], free = free[0], free[1:]
+		}
+	}
+
+	n.buttons, n.ItemIcons, n.Groups = buttons, marks, groups
 }
 
 func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {

@@ -191,7 +191,7 @@ func TestTabs_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	tabs := New(nil, Opt{})
 
-	tabs.Items = []string{"A", "BB"}
+	tabs.SetItems([]string{"A", "BB"})
 
 	page := labelNode("wide page")
 	tabs.Add(page)
@@ -203,11 +203,11 @@ func TestTabs_Measure(t *testing.T) {
 
 	var tabsW float32
 
-	for _, s := range tabs.Items {
+	for _, s := range tabs.Titles() {
 		tabsW += rd.TextWidth(s, false) + 2*rd.LayoutUnit() + 2
 	}
 
-	require.GreaterOrEqual(t, w, tabsW)
+	require.InDelta(t, max(pw, tabsW), w, 0)
 }
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
@@ -572,6 +572,90 @@ func TestTabs_Draw(t *testing.T) {
 		require.NotEqual(t, wideL, le, "left chevron at the end")
 		require.NotEqual(t, r0, rEnd, "right chevron hidden at the end")
 	})
+}
+
+func TestTabs_A11yDo(t *testing.T) {
+	var changes []int
+
+	n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
+		Current: 1, OnChange: func(i int) { changes = append(changes, i) },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	a11y.Install(s.Ctx)
+	s.Frame()
+	n.SetItems([]string{"A", "B", "C"})
+	s.Frame()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	for _, node := range nodes {
+		if node.Name == "C" {
+			require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: node.ID, Action: a11y.Click}))
+			t.Fatal("published a tab without a page")
+		}
+	}
+
+	require.Zero(t, n.A11yDo(2, a11y.Click))
+	require.False(t, n.A11yItem(-1, &a11y.Node{}))
+	require.Equal(t, []string{"A", "B"}, n.Titles())
+	n.SetCurrent(2)
+	n.SetCurrent(-1)
+	require.Equal(t, 1, n.Current)
+	require.Empty(t, changes)
+
+	third := labelNode("third")
+	n.Add(third)
+	s.Frame()
+
+	nodes, _ = a11y.Tree(s.Ctx, "")
+
+	c := coretest.A11yByName(t, nodes, "C")
+	request := &a11y.Request{ID: c.ID, Action: a11y.Click}
+	require.True(t, a11y.Action(s.Ctx, request))
+	require.Same(t, third, n.CurrentPage())
+	n.Remove(third)
+	require.False(t, a11y.Action(s.Ctx, request))
+	require.Equal(t, 1, n.Current)
+	require.Equal(t, []int{2}, changes)
+}
+
+func TestStrip_SetItems(t *testing.T) {
+	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
+		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },
+	})
+	s := coretest.New(n, 320, 120)
+
+	defer s.Close()
+
+	s.Frame()
+	require.Zero(t, n.Current)
+
+	a, b, c := n.Pages()[0], n.Pages()[1], n.Pages()[2]
+	n.SetCurrent(1)
+	require.True(t, n.Move(a, -1))
+	require.Equal(t, []string{"B", "C", "A"}, n.Titles())
+	require.Same(t, b, n.CurrentPage())
+	s.Frame()
+	require.True(t, b.Visible())
+	require.Same(t, &n.caption.Base, n.Kids[3])
+
+	n.Remove(b)
+	s.Frame()
+	require.Same(t, c, n.CurrentPage())
+	require.Equal(t, []string{"C", "A"}, n.Titles())
+
+	n.SetItems([]string{"Renamed"})
+	require.Equal(t, []string{"Renamed", ""}, n.Titles())
+
+	n.Remove(c)
+	n.Remove(a)
+	s.Frame()
+	require.Empty(t, n.Titles())
+	require.Nil(t, n.CurrentPage())
+	require.Zero(t, n.A11yDo(0, a11y.Click))
+	require.True(t, n.caption.Visible())
 }
 
 func TestNew(t *testing.T) {
