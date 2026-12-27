@@ -500,31 +500,40 @@ func (n *Strip) Pages() []*rasm.Base {
 
 func stripChildren(n *Strip) []*rasm.Base {
 	kids := n.owner.Kids
-	if n.caption != nil {
-		if len(kids) > 0 && kids[len(kids)-1] == &n.caption.Base {
-			return kids[:len(kids)-1]
-		}
-
-		if i := slices.Index(kids, &n.caption.Base); i >= 0 {
-			return slices.Concat(kids[:i], kids[i+1:])
-		}
-	}
-
 	if n.pageLimit > 0 && n.pageLimit < len(kids) {
 		return kids[:n.pageLimit]
 	}
 
-	if len(n.controls) > 0 {
-		for len(kids) > 0 && n.controls[kids[len(kids)-1]] {
-			kids = kids[:len(kids)-1]
-		}
+	count := len(n.controls)
 
-		if len(kids)+len(n.controls) != len(n.owner.Kids) {
-			return slices.DeleteFunc(slices.Clone(kids), func(c *rasm.Base) bool { return n.controls[c] })
-		}
+	if n.caption != nil && n.caption.Parent == n.owner {
+		count++
 	}
 
-	return kids
+	for count > 0 && len(kids) > 0 && n.isControl(kids[len(kids)-1]) {
+		kids = kids[:len(kids)-1]
+		count--
+	}
+
+	if count == 0 {
+		return kids
+	}
+
+	i := 0
+
+	for _, child := range kids {
+		if n.isControl(child) {
+			continue
+		}
+
+		if i >= len(n.order) || n.order[i] != child {
+			return slices.DeleteFunc(slices.Clone(kids), n.isControl)
+		}
+
+		i++
+	}
+
+	return n.order[:i]
 }
 
 // AddControl attaches a strip control outside the page list.
@@ -789,6 +798,10 @@ func (n *Strip) Select(i int) {
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 }
 
+func (n *Strip) isControl(child *rasm.Base) bool {
+	return n.caption != nil && child == &n.caption.Base || n.controls[child]
+}
+
 func (n *Strip) labels() []string {
 	pages := n.Pages()
 
@@ -811,6 +824,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		indices[page] = i
 	}
 
+	// Clamp the old index if neither the selected page nor a successor survives.
 	current := scalar.Clamp(n.Current, 0, max(0, len(pages)-1))
 	best := len(old)
 
