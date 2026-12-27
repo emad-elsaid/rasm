@@ -438,6 +438,36 @@ func TestTabGeom(t *testing.T) {
 }
 
 func TestTabs_Press(t *testing.T) {
+	t.Run("SelectSecondPage", func(t *testing.T) {
+		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+		pageA.Add(text.New("A", text.Opt{}))
+		pageB.Add(text.New("B", text.Opt{}))
+
+		changed := -1
+		tabsWidget := New([]Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+			Opt{Current: 0, OnChange: func(i int) { changed = i }})
+
+		require.Equal(t, "tabs", tabsWidget.Type())
+		require.Equal(t, []string{"One", "Two"}, tabsWidget.Titles())
+		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
+		require.Equal(t, 0, tabsWidget.Current)
+
+		root := column.New(column.Opt{}, tabsWidget)
+		s := coretest.New(root, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+
+		x, width := tabGeom(s.Ctx.RD, tabsWidget, 1)
+		s.Click(x+width/2, tabsWidget.Y+3, 0)
+		require.Equal(t, 1, changed)
+		require.Equal(t, 1, tabsWidget.Current)
+
+		tabsWidget.SetCurrent(0)
+		require.Equal(t, 0, tabsWidget.Current)
+	})
+
 	t.Run("page from displayed position and interrupt with wheel", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 190)

@@ -15,6 +15,24 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Run("ValueCallback", func(t *testing.T) {
+		checked := true
+
+		cb := New("Check", true, Opt{
+			Default:  new(false),
+			OnChange: func(v bool) { checked = v },
+		})
+		ctx := coretest.Bind(cb)
+
+		defer ctx.Free()
+
+		require.Equal(t, "checkbox", cb.Type())
+		require.InDelta(t, 1, cb.Value, 1e-9)
+		require.InDelta(t, 0, cb.Defval, 1e-9)
+		cb.SetValue(0)
+		require.False(t, checked)
+	})
+
 	t.Run("CheckboxToggleAndValueText", func(t *testing.T) {
 		cb := New("Option", false, Opt{})
 		ctx := rasm.NewContext(cb)
