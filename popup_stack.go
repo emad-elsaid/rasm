@@ -107,6 +107,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 
 			p.kids = nil
 			body.parent = owner
+			body.Relayout()
 
 			p.ResetMeasurement()
 		}
@@ -184,17 +185,20 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 
 // Dismiss before detaching a borrowed child so the original owner runs its hooks.
 func returnBody(popup, child *Base) *Base {
+	owner := popup.parent
+	if owner == nil || owner.ChildIndex(child) < 0 {
+		return popup
+	}
+
 	ctx := popup.Ctx()
 	if ctx == nil {
-		return popup
+		return nil
 	}
 
 	i := ctx.Popups.Index(popup)
 	if i < 0 {
-		return popup
+		return nil // CloseAfter is already returning this body.
 	}
-
-	owner := popup.parent
 
 	ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
 

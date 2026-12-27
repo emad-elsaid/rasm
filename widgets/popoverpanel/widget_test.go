@@ -22,6 +22,19 @@ func (p *dismissPopup) Destroy() {
 	p.onDestroy()
 }
 
+type editBody struct {
+	rasm.Base
+	onClear func()
+}
+
+func (b *editBody) ClearEdit() {
+	if fn := b.onClear; fn != nil {
+		b.onClear = nil
+
+		fn()
+	}
+}
+
 func TestNew(t *testing.T) {
 	body := text.New("Value", text.Opt{})
 	owner := column.New(column.Opt{}, body)
@@ -108,6 +121,64 @@ func TestNew(t *testing.T) {
 		require.Same(t, owner, body.ParentWidget())
 		require.Same(t, body, owner.Child(0))
 		require.InDelta(t, 3, owner.Item(body).Grow, 0)
+	})
+
+	t.Run("removal during focus cleanup cannot split ownership", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child)
+
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		defer source.Free()
+
+		popup := New(&source.Base, &child.Base)
+		stack.Open(popup, source, nil)
+		require.True(t, s.Ctx.TakeFocus(child))
+
+		called := false
+
+		child.onClear = func() {
+			called = true
+
+			source.Remove(child)
+		}
+
+		stack.CloseAll()
+		require.True(t, called)
+		require.Zero(t, popup.ChildCount())
+		require.Same(t, child, source.Child(0))
+		require.Same(t, source, child.ParentWidget())
+	})
+
+	t.Run("same slot restores owner bounds", func(t *testing.T) {
+		child := text.New("Body", text.Opt{})
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		defer source.Free()
+
+		s.Frame()
+
+		want := child.LayoutRect
+
+		for _, op := range []string{"Move", "AddAt"} {
+			t.Run(op, func(t *testing.T) {
+				stack.Open(New(&source.Base, &child.Base), source, nil)
+				s.Frame()
+				require.NotEqual(t, want, child.LayoutRect)
+
+				if op == "Move" {
+					require.True(t, source.Move(child, 0))
+				} else {
+					require.True(t, source.AddAt(child, 0))
+				}
+
+				require.Zero(t, stack.Len())
+				s.Frame()
+				require.Equal(t, want, child.LayoutRect)
+			})
+		}
 	})
 
 	t.Run("owner operations on a borrowed slot", func(t *testing.T) {
