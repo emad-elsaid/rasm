@@ -340,6 +340,28 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("root grab with active modal", func(t *testing.T) {
+		root := InitBase(&pressFixture{})
+
+		root.Meta.Flags = ClsInteractive
+		root.W, root.H = 40, 40
+
+		ctx := NewContext(root)
+		ctx.Press(20, 20, 0)
+		require.Same(t, root, ctx.Grab)
+
+		freed := 0
+		tool := InitBase(&freeFixture{free: func() { freed++ }})
+		ctx.BeginModal(tool)
+		require.Same(t, root, tool.Parent)
+
+		ctx.Free()
+		ctx.Free()
+		require.Equal(t, 1, freed)
+		require.Nil(t, tool.Parent)
+		require.Nil(t, ctx.Grab)
+	})
+
 	t.Run("reentrant cleanup sees mounted trees once", func(t *testing.T) {
 		root, header := newTestStack(), newTestStack()
 		ctx := NewContext(root)
@@ -752,6 +774,25 @@ func TestContext_SetAnimations(t *testing.T) {
 }
 
 func TestContext_SetA11yHooks(t *testing.T) {
+	t.Run("installation racing close is released or rejected", func(t *testing.T) {
+		ctx := NewContext(nil)
+		freed := false
+		hooks := a11y.Hooks{
+			NodeFree: func(a11y.Source) {},
+			CtxFree:  func(a11y.Context) { freed = true },
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(a11y.Context, string) {},
+		}
+		installed := make(chan bool)
+
+		go func() { installed <- ctx.SetA11yHooks(hooks) }()
+
+		ctx.Free()
+		require.Equal(t, <-installed, freed)
+		require.False(t, ctx.SetA11yHooks(hooks))
+		require.Nil(t, ctx.a11yHooks.Load())
+	})
+
 	t.Run("RecursiveFreeUsesOwningHooks", func(t *testing.T) {
 		child := newTestStack()
 		root := newTestStack(child)

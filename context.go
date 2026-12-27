@@ -606,15 +606,16 @@ func (ctx *Context) A11yClosePopups() {
 	ctx.Popups.CloseAll()
 }
 
-// SetA11yHooks installs the first complete callback set for this context.
+// SetA11yHooks installs the first complete callback set while this context is open.
 func (ctx *Context) SetA11yHooks(hooks a11y.Hooks) bool {
 	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
 		return false
 	}
 
-	installed := hooks
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
 
-	return ctx.a11yHooks.CompareAndSwap(nil, &installed)
+	return !ctx.closed && ctx.a11yHooks.CompareAndSwap(nil, &hooks)
 }
 
 // SetAnimations toggles transitions and animated images for this context.
@@ -1765,12 +1766,12 @@ func (ctx *Context) closeInput() {
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
 
-	if ctx.Grab != nil {
-		ctx.contextInput.forget(ctx.Grab)
-	}
-
 	if ctx.Modal != nil {
 		ctx.EndModal()
+	}
+
+	if ctx.Grab != nil {
+		ctx.contextInput.forget(ctx.Grab)
 	}
 
 	ctx.releasePointer()
