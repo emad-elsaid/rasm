@@ -134,7 +134,61 @@ func (g *externalGrab) ForgetDrag(page *rasm.Base) {
 	g.forget(page)
 }
 
+func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
+	if side {
+		n := New([]SideTab{{Page: first}, {}, {Page: last}}, Opt{})
+
+		return &n.Strip, &n.Base
+	}
+
+	n := tabs.New([]tabs.Tab{{Page: first}, {}, {Page: last}}, tabs.Opt{})
+
+	return &n.Strip, &n.Base
+}
+
 func TestSidetabs_Arrange(t *testing.T) {
+	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" external grab reselects the departing page", func(t *testing.T) {
+			field := textfield.New("", "A", textfield.Opt{})
+			grab := &externalGrab{}
+			rasm.InitBase(grab)
+
+			strip, owner := grabStrip(name == "sidetabs", field, nil)
+			s := coretest.New(column.New(column.Opt{}, grab, owner), 320, 320)
+
+			defer s.Close()
+
+			calls := 0
+
+			grab.forget = func(page *rasm.Base) {
+				if page != &field.Base {
+					return
+				}
+
+				calls++
+				require.Equal(t, 1, calls)
+				strip.Select(0)
+				s.Ctx.Layout()
+				s.Ctx.FocusNode(field)
+				s.Key("y", "y", 0)
+				require.Same(t, &field.Base, s.Focus())
+			}
+
+			s.Frame()
+			s.Press(grab.X+5, grab.Y+5, 0)
+			require.Same(t, &grab.Base, s.Ctx.Grab)
+			strip.Select(1)
+			s.Ctx.Layout()
+
+			require.Equal(t, 1, calls)
+			require.True(t, field.Visible())
+			require.Same(t, &field.Base, s.Focus())
+			require.NotNil(t, field.Edit)
+			require.Equal(t, "y", field.Edit.Text)
+			require.False(t, s.Ctx.LayoutDirty)
+		})
+	}
+
 	for _, tc := range []struct {
 		name  string
 		side  bool
@@ -151,21 +205,7 @@ func TestSidetabs_Arrange(t *testing.T) {
 			grab := &externalGrab{}
 			rasm.InitBase(grab)
 
-			var (
-				strip *tabs.Strip
-				owner *rasm.Base
-			)
-
-			if !tc.side {
-				n := tabs.New([]tabs.Tab{{}, {}, {Page: next}}, tabs.Opt{})
-
-				strip, owner = &n.Strip, &n.Base
-			} else {
-				n := New([]SideTab{{}, {}, {Page: next}}, Opt{})
-
-				strip, owner = &n.Strip, &n.Base
-			}
-
+			strip, owner := grabStrip(tc.side, nil, next)
 			old := strip.CurrentPage()
 			forgotNext := false
 

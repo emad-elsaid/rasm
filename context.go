@@ -95,7 +95,7 @@ type contextInput struct {
 	touch touch
 }
 
-func (s *contextInput) forget(subtree *Base) {
+func (s *contextInput) forget(subtree *Base, suppression bool) {
 	if s.Hover != nil && s.Hover.IsWithin(subtree) {
 		s.Hover = nil
 	}
@@ -103,18 +103,30 @@ func (s *contextInput) forget(subtree *Base) {
 	if s.Grab != nil {
 		if drag, ok := s.Grab.Widget.(DragForgetter); ok {
 			drag.ForgetDrag(subtree)
+
+			if suppression && !subtree.layoutHidden {
+				return
+			}
+		}
+	}
+
+	if s.Grab.IsWithin(subtree) {
+		s.releasePointer()
+
+		if suppression && !subtree.layoutHidden {
+			return
 		}
 
-		if s.Grab.IsWithin(subtree) {
-			s.releasePointer()
-
-			s.Grab = nil
-			s.dragging = false
-		}
+		s.Grab = nil
+		s.dragging = false
 	}
 
 	if s.Focus != nil && s.Focus.IsWithin(subtree) {
 		clearEdit(s.Focus)
+
+		if suppression && !subtree.layoutHidden {
+			return
+		}
 
 		s.Focus = nil
 	}
@@ -347,7 +359,7 @@ func (ctx *Context) Free() {
 	ctx.Popups.CloseAll()
 
 	if ctx.Grab != nil {
-		ctx.contextInput.forget(ctx.Grab)
+		ctx.contextInput.forget(ctx.Grab, false)
 	}
 
 	if ctx.RD != nil {
@@ -1884,17 +1896,28 @@ func (ctx *Context) forgetHover(subtree *Base) {
 	}
 }
 
-func (ctx *Context) forgetInput(subtree *Base) {
+func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 	ctx.forgetHover(subtree)
+
+	if suppression && !subtree.layoutHidden {
+		return
+	}
 
 	if layer := ctx.touch.layer; layer == subtree && subtree.Detaching() {
 		ctx.touch.layer = nil
 	} else if layer != nil && layer.Parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
+
+		if suppression && !subtree.layoutHidden {
+			return
+		}
 	}
 
-	ctx.contextInput.forget(subtree)
-	ctx.Popups.forget(subtree)
+	ctx.contextInput.forget(subtree, suppression)
+
+	if !suppression || subtree.layoutHidden {
+		ctx.Popups.forget(subtree)
+	}
 }
 
 // forget clears interaction state for a departing subtree.
@@ -1903,7 +1926,7 @@ func (ctx *Context) forget(subtree *Base) {
 		hooks.Forget(ctx, subtree)
 	}
 
-	ctx.forgetInput(subtree)
+	ctx.forgetInput(subtree, false)
 	ctx.contextAnimation.forget(subtree)
 	ctx.History.forget(subtree)
 }

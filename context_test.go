@@ -220,7 +220,7 @@ func TestContextInput_Forget(t *testing.T) {
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
 
-	ctx.contextInput.forget(parent)
+	ctx.contextInput.forget(parent, false)
 
 	if ctx.Hover != nil || ctx.Grab != nil || ctx.Focus != nil || ctx.Modal != nil {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
