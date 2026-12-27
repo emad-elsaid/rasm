@@ -21,10 +21,9 @@ type Metrics interface {
 	TextWidth(s string, bold bool) float32
 }
 
-// Editor holds text, selection, composition and undo state for an active edit.
+// Editor tracks an active edit with caret and selection offsets in bytes of Text.
 type Editor struct {
 	Text   string
-	Len    int
 	Caret  int
 	Anchor int
 	Mask   rune
@@ -84,8 +83,7 @@ func (te *Editor) Key(clip Clipboard, rd Metrics, text, ks string, mods int) int
 
 		if s, pos, ok := te.Undo.Undo(dir); ok {
 			te.Text = s
-			te.Len = len(s)
-			te.Caret = scalar.Clamp(pos, 0, te.Len)
+			te.Caret = scalar.Clamp(pos, 0, len(te.Text))
 			te.Anchor = -1
 		}
 
@@ -104,9 +102,9 @@ func (te *Editor) Key(clip Clipboard, rd Metrics, text, ks string, mods int) int
 
 // SelectWord selects the word at the given byte index.
 func (te *Editor) SelectWord(index int) {
-	a, b := StrCursorStepBoundsUTF8(te.Text, scalar.Clamp(index, 0, te.Len))
+	a, b := StrCursorStepBoundsUTF8(te.Text, scalar.Clamp(index, 0, len(te.Text)))
 	if a == b {
-		te.Anchor, te.Caret = 0, te.Len
+		te.Anchor, te.Caret = 0, len(te.Text)
 	} else {
 		te.Anchor, te.Caret = a, b
 	}
@@ -120,7 +118,7 @@ func (te *Editor) IndexAt(rd Metrics, px float32) int {
 	content := te.Text
 
 	if mask != "" {
-		content = Mask(te.Text, te.Len, mask)
+		content = Mask(te.Text, len(te.Text), mask)
 	}
 
 	if line := rd.TextLayout(content, false); line != nil {
@@ -135,7 +133,7 @@ func (te *Editor) IndexAt(rd Metrics, px float32) int {
 	prev := float32(0)
 
 	i := 0
-	for i < te.Len {
+	for i < len(te.Text) {
 		nx := Step(te.Text, i, true, false)
 		w := te.MaskedWidth(rd, nx, mask)
 
@@ -147,7 +145,7 @@ func (te *Editor) IndexAt(rd Metrics, px float32) int {
 		i = nx
 	}
 
-	return te.Len
+	return len(te.Text)
 }
 
 // PlaceCaret positions the caret at px, optionally extending the selection.
@@ -183,13 +181,12 @@ func (te *Editor) MaskString() string {
 }
 
 func (te *Editor) initHistory(value string, caret int) {
-	*te = Editor{Text: value, Len: len(value), Caret: caret, Anchor: -1, Mask: te.Mask, Undo: NewHistory()}
+	*te = Editor{Text: value, Caret: caret, Anchor: -1, Mask: te.Mask, Undo: NewHistory()}
 	te.Undo.Push(value, caret)
 }
 
 func (te *Editor) deleteRange(a, b int) {
 	te.Text = te.Text[:a] + te.Text[b:]
-	te.Len = len(te.Text)
 	te.Caret = a
 	te.Anchor = -1
 }
@@ -200,7 +197,6 @@ func (te *Editor) insert(s string) {
 	// no line breaks in single-line fields
 	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
 	te.Text = te.Text[:te.Caret] + s + te.Text[te.Caret:]
-	te.Len = len(te.Text)
 
 	te.Caret += len(s)
 
@@ -216,13 +212,13 @@ func (te *Editor) moveTo(to int, extend bool) {
 		te.Anchor = -1
 	}
 
-	te.Caret = scalar.Clamp(to, 0, te.Len)
+	te.Caret = scalar.Clamp(to, 0, len(te.Text))
 }
 
 func (te *Editor) selectionShortcut(clip Clipboard, ks string) bool {
 	switch {
 	case input.KeysymIs(ks, "a"):
-		te.Anchor, te.Caret = 0, te.Len
+		te.Anchor, te.Caret = 0, len(te.Text)
 	case input.KeysymIs(ks, "c"), input.KeysymIs(ks, "x"):
 		a, b, selected := te.Selection()
 		if !selected {
@@ -282,14 +278,14 @@ func applyTextKey(te *Editor, clip Clipboard, rd Metrics, text, ks string, mods 
 	case input.KeysymIs(ks, "Home"), input.KeysymIs(ks, "Up"):
 		te.moveTo(0, shift)
 	case input.KeysymIs(ks, "End"), input.KeysymIs(ks, "Down"):
-		te.moveTo(te.Len, shift)
+		te.moveTo(len(te.Text), shift)
 
 	case input.KeysymIs(ks, "BackSpace"):
 		if !te.DeleteSelection() && te.Caret > 0 {
 			te.deleteRange(Step(te.Text, te.Caret, false, ctrl), te.Caret)
 		}
 	case input.KeysymIs(ks, "Delete"):
-		if !te.DeleteSelection() && te.Caret < te.Len {
+		if !te.DeleteSelection() && te.Caret < len(te.Text) {
 			c := te.Caret
 			te.deleteRange(c, Step(te.Text, c, true, ctrl))
 		}
