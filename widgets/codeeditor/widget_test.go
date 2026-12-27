@@ -124,6 +124,7 @@ func TestCodeEditor_Fold(t *testing.T) {
 	t.Run("edit inside visible grapheme", func(t *testing.T) {
 		w := New("a\nhidden\ne\u0301", Opt{})
 		ctx := rasm.NewContext(w)
+
 		defer ctx.Free()
 
 		require.True(t, ctx.TakeFocus(w))

@@ -197,10 +197,12 @@ func TestTextarea_SetTextValue(t *testing.T) {
 	} {
 		t.Run(tc.value, func(t *testing.T) {
 			var changes []string
+
 			w := New(strings.Repeat("a", tc.offset), Opt{OnChange: func(value string) {
 				changes = append(changes, value)
 			}})
 			s := coretest.New(w, 200, 100)
+
 			defer s.Close()
 
 			require.True(t, s.Ctx.TakeFocus(w))
@@ -584,6 +586,7 @@ func TestCaret(t *testing.T) {
 	t.Run("interior byte offsets", func(t *testing.T) {
 		n := New("é👩‍💻z", Opt{})
 		SetSelection(n, len("é👩"), 1)
+
 		a, b, ok := Selection(n)
 		require.True(t, ok)
 		require.Equal(t, 0, a)
