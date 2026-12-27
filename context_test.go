@@ -340,6 +340,21 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("event dispatch stays disabled", func(t *testing.T) {
+		ctx := NewContext(nil)
+		check := func() {
+			Bind(ctx)
+			called := false
+			handled := ctx.Deliver(nil, CallEvent{Fn: func() { called = true }})
+			require.False(t, called)
+			require.False(t, handled)
+			require.False(t, ctx.EventsEnabled())
+		}
+		ctx.OnFree(check)
+		ctx.Free()
+		check()
+	})
+
 	t.Run("root grab with active modal", func(t *testing.T) {
 		root := InitBase(&pressFixture{})
 

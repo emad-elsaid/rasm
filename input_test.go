@@ -227,7 +227,56 @@ func TestContext_Press(t *testing.T) {
 	})
 }
 
+type closingHover struct {
+	Base
+	layer HoverLayer
+}
+
+func (*closingHover) HasHoverOverlay() bool {
+	return true
+}
+
+func (n *closingHover) HoverOverlay(*Base, bool) HoverLayer {
+	n.Ctx().Free()
+
+	return n.layer
+}
+
+type hoverFixture struct{ freeFixture }
+
+func (*hoverFixture) PlaceHover(*Renderer) {}
+
 func TestContext_Motion(t *testing.T) {
+	t.Run("enter remount stops motion", func(t *testing.T) {
+		ctx, n := pointerRig(t)
+		root := ctx.Root
+		n.SetEvents(true)
+		On(n, Handlers{Enter: func(Widget, int) {
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}})
+		ctx.Motion(20, 20, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Empty(t, n.moves)
+	})
+
+	t.Run("closing provider releases returned layer", func(t *testing.T) {
+		freed := 0
+		layer := &hoverFixture{}
+		InitBase(layer)
+		layer.free = func() { freed++ }
+		root := InitBase(&closingHover{layer: layer})
+		root.Meta.Flags = ClsInteractive
+		root.W, root.H = 40, 40
+
+		ctx := NewContext(root)
+		ctx.Motion(20, 20, 0)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, layer.Parent)
+		require.Nil(t, ctx.hoverLayer)
+		require.Equal(t, 1, freed)
+	})
+
 	t.Run("HoverEnterLeave", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Motion(20, 20, 0)
@@ -288,7 +337,30 @@ func TestContext_Motion(t *testing.T) {
 	})
 }
 
+type closingKey struct{ Base }
+
+func (n *closingKey) Key(*input.Event) int {
+	n.Ctx().Free()
+
+	return 0
+}
+
 func TestContext_Key(t *testing.T) {
+	t.Run("closing child stops bubbling", func(t *testing.T) {
+		ctx, parent := pointerRig(t)
+		child := InitBase(&closingKey{})
+		child.Meta.Flags = ClsInteractive
+		child.W, child.H = 40, 40
+		parent.Add(child)
+
+		ctx.Motion(20, 20, 0)
+		require.Same(t, child, ctx.Hover)
+
+		ctx.Key("a", "a", 0)
+		require.Nil(t, child.Ctx())
+		require.Empty(t, parent.keys)
+	})
+
 	t.Run("EscapeCancelsDrag", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Press(20, 20, 0)

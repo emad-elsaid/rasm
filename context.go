@@ -471,7 +471,7 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	n := BaseOf(widget)
 	handlers := ctx.handlers.Load()
 
-	if handlers == nil {
+	if handlers == nil || ctx.closed {
 		return false
 	}
 
@@ -960,12 +960,12 @@ func (ctx *Context) DismissHover() int {
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	if ctx.hoverLayer != nil || ctx.Grab != nil {
+	if ctx.closed || ctx.hoverLayer != nil || ctx.Grab != nil {
 		return
 	}
 
 	owner, provider := ctx.hoverTargetAt(ctx.Hover)
-	if owner == nil {
+	if owner == nil || ctx.closed {
 		return
 	}
 
@@ -973,6 +973,12 @@ func (ctx *Context) StartHover(immediate bool) {
 	n := BaseOf(layer)
 
 	if n == nil || n.Parent != nil || n.ctxRoot != nil {
+		return
+	}
+
+	if ctx.closed {
+		n.Free()
+
 		return
 	}
 
@@ -2595,6 +2601,9 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	under := ctx.HitAt(x, y)
 	if under != ctx.Hover {
 		ctx.setHover(under)
+		if ctx.closed {
+			return 1
+		}
 
 		changed = 1
 	}
@@ -3198,7 +3207,7 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 		e.Lx = e.X - n.X
 		e.Ly = e.Y - n.Y
 
-		if n.nodeKey(e) {
+		if n.nodeKey(e) || ctx.closed {
 			return 1
 		}
 	}

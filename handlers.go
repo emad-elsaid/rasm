@@ -201,9 +201,16 @@ func Bind(ctx *Context) {
 	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
 }
 
-// BindEvent enables dispatch and installs the first context handler for kind until Unbind.
+// BindEvent installs the first handler for kind until Unbind and ignores closed contexts.
 func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
 	if ctx == nil || kind == (EventKind{}) || handle == nil {
+		return
+	}
+
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	if ctx.closed {
 		return
 	}
 
