@@ -23,7 +23,7 @@ type Gridview struct {
 	rasm.Base
 	rasm.ChangeHook
 	Hot, Scroll int
-	Items       []string // Edit labels in place; use SetItems to replace or reorder tiles.
+	Items       []string // Read-only while mounted; replace tiles with SetItems.
 	ItemIcons   []icons.Icon
 	Value       float64
 	NoUndo      bool

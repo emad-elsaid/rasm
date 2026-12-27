@@ -309,6 +309,43 @@ func TestList_SetIcons(t *testing.T) {
 	}
 }
 
+type indexedRows struct {
+	rowModel
+	labels []string
+}
+
+func (m indexedRows) Text(row int) string {
+	return m.labels[row]
+}
+
+func TestList_Init(t *testing.T) {
+	w := New([]string{"Alpha", "Beta"}, 1, Opt{})
+	w.Init(indexedRows{model{w}, w.Items})
+
+	s := coretest.New(w, 320, 100)
+
+	defer s.Close()
+
+	a11y.Install(s.Ctx)
+	s.Frame()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	require.Equal(t, "Alpha", nodes[2].Name)
+
+	click := a11y.Request{ID: nodes[2].ID, Action: a11y.Click}
+
+	w.Init(indexedRows{model{w}, []string{"Other", "New"}})
+	s.Frame()
+
+	require.False(t, a11y.Action(s.Ctx, &click))
+	require.Equal(t, 1, int(w.ScalarValue()))
+
+	nodes, _ = a11y.Tree(s.Ctx, "")
+	require.Equal(t, "Other", nodes[2].Name)
+	require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: nodes[2].ID, Action: a11y.Click}))
+	require.Zero(t, w.ScalarValue())
+}
+
 func TestList_SetItems(t *testing.T) {
 	t.Run("silently clamps selection", func(t *testing.T) {
 		w := New([]string{"A", "B", "C"}, 2, Opt{

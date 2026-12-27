@@ -24,13 +24,14 @@ import (
 type List struct {
 	rasm.Base
 	Edit   *editing.Editor
-	Items  []string // Edit labels in place; use SetItems to replace or reorder rows.
+	Items  []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo bool
 
-	value  float64
-	labels []*text.Text
-	model  rowModel
-	marker marking
+	value   float64
+	labels  []*text.Text
+	model   rowModel
+	marker  marking
+	modelID *byte
 
 	Rows        int
 	Hot         int
@@ -214,10 +215,11 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
-// Init attaches a model whose row indices are stable unless it supplies RowID(int) a11y.ID.
+// Init attaches a model whose row indices stay stable until the next Init unless it supplies RowID(int) a11y.ID.
 func (w *List) Init(m rowModel) {
 	w.model, w.Hot, w.RenameRow = m, -1, -1
 	w.marker, _ = m.(marking)
+	w.modelID = nil
 }
 
 // RowPad returns the row inset in pixels at the current scale.
@@ -649,7 +651,11 @@ func (w *List) A11yItem(i int, r *a11y.Node) bool {
 	if ids, ok := ops.(interface{ RowID(row int) a11y.ID }); ok {
 		r.ID = ids.RowID(row)
 	} else {
-		r.ID = a11y.ItemID(w, row)
+		if w.modelID == nil {
+			w.modelID = new(byte)
+		}
+
+		r.ID = a11y.ItemID(w.modelID, row)
 	}
 
 	r.Name = ops.Text(row)

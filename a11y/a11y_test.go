@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/list"
@@ -1040,6 +1041,33 @@ func TestAction(t *testing.T) {
 
 		require.True(t, a11y.Action(s.Ctx, second))
 		require.Equal(t, []string{"Beta"}, calls)
+	})
+
+	t.Run("dropdown replacement while open", func(t *testing.T) {
+		var calls []string
+
+		w := dropdown.New("", []string{"Alpha", "Beta"}, "Beta", dropdown.Opt{
+			OnChange: func(label string) { calls = append(calls, label) },
+		})
+		s := actionSession(t, column.New(column.Opt{}, w), 320, 180)
+		w.Activate()
+		s.Frame()
+
+		first := clickItem(t, s, "Alpha")
+
+		w.SetItems([]string{"Other", "New"})
+		s.Frame()
+
+		done := a11y.Action(s.Ctx, first)
+
+		require.Empty(t, calls)
+		require.False(t, done)
+		require.Equal(t, 1, int(w.ScalarValue()))
+
+		w.Activate()
+		s.Frame()
+		require.True(t, a11y.Action(s.Ctx, clickItem(t, s, "Other")))
+		require.Equal(t, []string{"Other"}, calls)
 	})
 	t.Run("enum replacement", func(t *testing.T) {
 		w := enum.New("", []string{"Alpha", "Beta"}, "Beta", enum.Opt{})

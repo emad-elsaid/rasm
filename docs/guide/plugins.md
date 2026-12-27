@@ -224,9 +224,13 @@ to a nonzero-sized object. You can also pass a collection pointer and a
 unique source index. The widget scopes each ID. `A11yDo` receives the current
 slot, not the source index.
 
-For lists, grids, and enums, use `SetItems` to replace or reorder items.
-Editing labels in place preserves identity. A new backing array creates new
-IDs. For tables, keep source indices stable until you call `SetData`.
+For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
+items. Treat `Items` as read-only while mounted. Replacing dropdown choices
+closes the old menu. A list rename preserves the row ID.
+
+Custom list models can supply `RowID(row int) a11y.ID` to track rows across
+index changes. Otherwise, keep row indices stable until the next `List.Init`.
+For tables, keep source indices stable until you call `SetData`.
 Sorting and filtering preserve the IDs of visible records. Tabs follow
 pages, and tree rows follow nodes within the same tree.
 

@@ -997,13 +997,13 @@ type Choice struct {
 	rasm.ChangeHook
 	Label         string
 	IconOnly      bool
-	Items         []string // Edit labels in place; use SetItems to replace or reorder choices.
+	Items         []string // Read-only while mounted; replace choices with SetItems.
 	ItemIcons     []icons.Icon
 	Value, Defval float64
 	NoUndo        bool
 }
 
-// SetItems replaces the choices and silently clamps the selected index.
+// SetItems replaces the choices, silently clamps the selected index and dismisses the old choice menu.
 func (n *Choice) SetItems(items []string) {
 	owner := n.OwnerBase()
 
@@ -1012,6 +1012,11 @@ func (n *Choice) SetItems(items []string) {
 
 	owner.Relayout()
 	owner.Invalidate()
+
+	if i := ownedPopup(owner); i >= 0 {
+		stack := &owner.Ctx().Popups
+		stack.CloseAfter(stack.At(i - 1))
+	}
 }
 
 // ItemText returns the label or an empty string outside the choice list.
@@ -1130,19 +1135,22 @@ func (n *Choice) SetIconOnly(on bool) {
 
 // OwnsPopup reports whether the node is the parent of an open popup.
 func OwnsPopup(n *rasm.Base) bool {
+	return ownedPopup(n) >= 0
+}
+
+func ownedPopup(n *rasm.Base) int {
 	ctx := n.Ctx()
 	if ctx == nil {
-		return false
+		return -1
 	}
 
 	for index := range ctx.Popups.Len() {
-		p := ctx.Popups.At(index)
-		if p.Parent == n {
-			return true
+		if ctx.Popups.Owner(index) == n {
+			return index
 		}
 	}
 
-	return false
+	return -1
 }
 
 // Configure initializes the labels, selection and change callback.
