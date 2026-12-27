@@ -2405,7 +2405,8 @@ func (r *Raster) emitRawBatch(b *streamBatch) {
 
 	state := r.stream
 	f := sinkFunc(r.sink)
-	borrow := f != nil && f.BorrowTriangles
+	_, recording := r.sink.(*CommandBuffer)
+	borrow := recording || f != nil && f.BorrowTriangles
 
 	r.sink.Triangles(b.co, b.col)
 

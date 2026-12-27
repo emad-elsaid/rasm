@@ -11,6 +11,30 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
+func BenchmarkRaster_EmitRawBatch(b *testing.B) {
+	r := NewRaster(480, 400)
+	commands := NewCommandBuffer()
+	r.AttachSink(commands)
+	streamScene(r)
+	b.ReportAllocs()
+
+	for b.Loop() {
+		commands.Reset()
+		streamScene(r)
+	}
+
+	frame := commands.Commands()
+	vertices := 0
+	for _, cmd := range frame {
+		if cmd.Kind == CommandTriangles {
+			vertices += len(cmd.Coords)
+		}
+	}
+
+	b.ReportMetric(float64(len(frame)), "commands/op")
+	b.ReportMetric(float64(vertices), "triangle-vertices/op")
+}
+
 func BenchmarkRaster_DrawTextRun(b *testing.B) {
 	fonts := text.NewResources()
 	data, err := os.ReadFile("../text/testdata/Bitmap.ttf")
