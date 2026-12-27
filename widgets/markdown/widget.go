@@ -213,6 +213,10 @@ func (w *Markdown) updateCode() {
 		if limit {
 			code.MaxLines = w.MaxCodeLines
 		}
+
+		if code.Borrowed() {
+			code.Redraw()
+		}
 	}
 }
 
@@ -270,7 +274,7 @@ func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 			style.Text += string(b.ClosureLine.Value(data))
 		}
 
-		return &richtext.Richtext{Runs: []richtext.Run{style}, OnLink: w.link}
+		return w.linkedText([]richtext.Run{style})
 	}
 
 	return w.paragraph(n, data, prefix, style)
@@ -299,15 +303,19 @@ func (w *Markdown) paragraph(n ast.Node, data []byte, prefix string, style richt
 		runs = append(runs, richtext.Run{Text: prefix})
 	}
 
-	runs = inline(runs, n, data, style)
-
-	return &richtext.Richtext{Runs: runs, OnLink: w.link}
+	return w.linkedText(inline(runs, n, data, style))
 }
 
-func (w *Markdown) link(target string) {
-	if w.OnLink != nil {
-		w.OnLink(target)
+func (w *Markdown) linkedText(runs []richtext.Run) *richtext.Richtext {
+	p := &richtext.Richtext{Runs: runs}
+
+	p.OnLink = func(target string) {
+		if w.OnLink != nil && w.ChildIndex(&p.Base) >= 0 {
+			w.OnLink(target)
+		}
 	}
+
+	return p
 }
 
 func inline(runs []richtext.Run, parent ast.Node, data []byte, style richtext.Run) []richtext.Run {

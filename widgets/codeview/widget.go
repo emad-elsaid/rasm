@@ -142,6 +142,7 @@ func (w *Codeview) Arrange(rd *rasm.Renderer) {
 func (w *Codeview) Wheel(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	w.measureLines(rd)
+	w.clamp(rd)
 
 	delta := 3 * e.Delta * int(rd.LineHeight())
 

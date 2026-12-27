@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
 
@@ -117,6 +118,28 @@ func TestCodeview_DrawTree(t *testing.T) {
 
 func TestCodeview_Wheel(t *testing.T) {
 	source := strings.Repeat(strings.Repeat("long", 30)+"\n", 30)
+
+	t.Run("shrinking before layout passes the wheel to the parent", func(t *testing.T) {
+		w := rasm.Init(&Codeview{Source: source})
+		w.SetGeometry(rasm.Geom{Reqh: 240})
+
+		parent := rasm.Init(&scroll.Scroll{Content: w, Height: 120})
+		s := coretest.New(parent, 220, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Wheel(20, 40, -1, 0)
+		require.Positive(t, w.Scroll)
+		require.Zero(t, parent.ScrollPos())
+
+		w.Source = "short"
+		w.Redraw()
+		s.Wheel(20, 40, -1, 0)
+		require.Zero(t, w.Scroll)
+		require.Positive(t, parent.ScrollPos())
+	})
+
 	w := rasm.Init(&Codeview{Source: source, MaxLines: 3, LineNumbers: true})
 	s := coretest.New(w, 220, 120)
 
