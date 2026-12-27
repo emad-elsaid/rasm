@@ -193,23 +193,24 @@ func returnBody(popup, child *Base) *Base {
 		return popup
 	}
 
-	ctx := popup.Ctx()
-	if ctx == nil {
-		return nil
-	}
-
-	i := ctx.Popups.Index(popup)
-	if i < 0 {
-		return nil // CloseAfter is already returning this body.
-	}
-
-	ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+	dismissPanel(popup)
 
 	if child.parent != owner {
 		return nil
 	}
 
 	return owner
+}
+
+func dismissPanel(popup *Base) {
+	ctx := popup.Ctx()
+	if ctx == nil {
+		return
+	}
+
+	if i := ctx.Popups.Index(popup); i >= 0 {
+		ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+	}
 }
 
 func (s *PopupStack) forget(subtree *Base) {
