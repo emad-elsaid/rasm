@@ -86,6 +86,25 @@ func TestBackend_SetAndroidWindow(t *testing.T) {
 }
 
 func TestBackend_Sink(t *testing.T) {
+	t.Run("RoundedBoxes", func(t *testing.T) {
+		back := headlessBackend(t, Config{Validation: true})
+		defer back.Close()
+
+		ref := gpu.NewRaster(parity.Width, parity.Height)
+		src := gpu.NewRaster(parity.Width, parity.Height)
+		src.AttachSink(back.Sink())
+		require.NoError(t, parity.RoundedBoxes(ref))
+		require.NoError(t, parity.RoundedBoxes(src))
+		require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+
+		got := make([]uint32, parity.Width*parity.Height)
+		require.NoError(t, back.ReadFrame(got))
+
+		worst, _, _ := rgbaDiff(got, ref.Pixels())
+		t.Logf("rounded box max RGBA difference: %d", worst)
+		require.LessOrEqual(t, worst, 3)
+	})
+
 	t.Run("DisjointClipsSpanTarget", func(t *testing.T) {
 		back := headlessBackend(t, Config{Validation: true})
 		defer back.Close()

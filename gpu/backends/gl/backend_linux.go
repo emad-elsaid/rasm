@@ -33,6 +33,7 @@ type Backend struct {
 	vbo       uint32
 	blank     uint32
 	viewLoc   int32
+	boxLoc    int32
 	maxTexDim int
 
 	fb      uint32
@@ -438,6 +439,7 @@ func (b *Backend) init() error {
 	gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0)
 
 	b.viewLoc = gl.getUniformLocation(prog, "u_view")
+	b.boxLoc = gl.getUniformLocation(prog, "u_box[0]")
 	gl.activeTexture(glTexture0)
 
 	gl.genBuffers(1, &b.vbo)
@@ -497,6 +499,10 @@ func (b *Backend) initSink() {
 		SampleFunc:           b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
+
+	if b.boxLoc >= 0 {
+		b.sink.RoundedRectFunc = b.batch.RoundedRect
+	}
 
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
@@ -628,6 +634,10 @@ func (b *Backend) endFrame() error {
 			b.gl.clearColor(d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.clear(glColorBufferBit)
 		case frame.DrawTriangles, frame.DrawLCD:
+			if d.Rounded != 0 {
+				b.gl.uniform4fv(b.boxLoc, frame.RoundedVectors, &b.batch.RoundedStyle(d.Rounded)[0][0])
+			}
+
 			if d.Kind == frame.DrawLCD {
 				b.gl.blendColor(d.Color[0], d.Color[1], d.Color[2], 1)
 				b.gl.blendFuncSeparate(glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)

@@ -94,6 +94,7 @@ type glAPI struct {
 	getUniformLocation func(uint32, string) int32
 	uniform1i          func(int32, int32)
 	uniform2f          func(int32, float32, float32)
+	uniform4fv         func(int32, int32, *float32)
 
 	genBuffers              func(int32, *uint32)
 	bindBuffer              func(uint32, uint32)
@@ -212,6 +213,7 @@ func (g *glAPI) bindStateAndShaders(bind func(string, any)) {
 		{"glGetUniformLocation", &g.getUniformLocation},
 		{"glUniform1i", &g.uniform1i},
 		{"glUniform2f", &g.uniform2f},
+		{"glUniform4fv", &g.uniform4fv},
 	} {
 		bind(item.name, item.dst)
 	}
@@ -290,7 +292,7 @@ func (g *glAPI) buildProgram() (uint32, error) {
 		return 0, err
 	}
 
-	fs, err := g.compileStage(glFragmentShader, frame.FragmentShaderES)
+	fs, err := g.compileStage(glFragmentShader, frame.RoundedFragmentShaderES)
 	if err != nil {
 		g.deleteShader(vs)
 

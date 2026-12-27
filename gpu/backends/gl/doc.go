@@ -67,6 +67,7 @@
 //	Scissor     GL scissor, translated to bottom-left origin
 //	ClearRect   scissored glClear with the premultiplied clear color
 //	Triangles   one interleaved VBO, premultiplied vertex colors
+//	RoundedRect analytic fill, outline and emboss on high-precision fragment shaders
 //	Lines       each 1px segment expanded to a quad, as WebGL does
 //	Points      12..64-gon fans, radius max(size/2, 0.5), like Raster.Points
 //	Font        family and the full semantic flag set (bold, italic,

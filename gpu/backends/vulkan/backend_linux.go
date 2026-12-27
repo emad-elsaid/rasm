@@ -28,8 +28,12 @@ import (
 // fenceTimeout bounds GPU waits so a hung device fails over.
 const fenceTimeout = 2 * time.Second
 
-// pushBytes is the vertex shader's push constant: the viewport size.
-const pushBytes = 8
+const (
+	pushStages = vkShaderStageVertex | vkShaderStageFragment
+	boxOffset  = 16 // The viewport precedes the vec4-aligned box style.
+	boxBytes   = frame.RoundedVectors * 16
+	pushBytes  = boxOffset + boxBytes
+)
 
 // Subpass dependency constants for the single color attachment.
 const (
@@ -724,6 +728,7 @@ func (b *Backend) initSink() {
 		ScissorFunc:          b.batch.Scissor,
 		ClearRectFunc:        b.batch.Clear,
 		TrianglesFunc:        b.batch.Triangles,
+		RoundedRectFunc:      b.batch.RoundedRect,
 		BorrowTriangles:      true,
 		LinesFunc:            b.batch.Lines,
 		PointsFunc:           b.batch.Points,
@@ -1288,8 +1293,8 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 		off := uint64(0)
 		b.api.cmdBindVertexBuffers(b.cmd, 0, 1, &b.vbo.handle, &off)
 
-		size := [2]float32{float32(b.fw), float32(b.fh)}
-		b.api.cmdPushConstants(b.cmd, b.layout, vkShaderStageVertex, 0, pushBytes, &size)
+		initial := [pushBytes / 4]float32{float32(b.fw), float32(b.fh)}
+		b.api.cmdPushConstants(b.cmd, b.layout, pushStages, 0, pushBytes, &initial[0])
 	}
 
 	b.recordDraws(draws)
@@ -1343,9 +1348,9 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 			bindKey = key
 		}
 
-		if d.Kind == frame.DrawLCD {
+		if d.Kind == frame.DrawLCD || d.Rounded != 0 {
 			flush()
-			b.drawLCD(d)
+			b.drawStyled(d)
 
 			continue
 		}
@@ -1376,7 +1381,15 @@ func (b *Backend) drawTexture(slot int) (*texture, int) {
 	return b.blank, frame.BlankTexture
 }
 
-func (b *Backend) drawLCD(d frame.Draw) {
+func (b *Backend) drawStyled(d frame.Draw) {
+	if d.Rounded != 0 {
+		style := b.batch.RoundedStyle(d.Rounded)
+		b.api.cmdPushConstants(b.cmd, b.layout, pushStages, boxOffset, boxBytes, &style[0][0])
+		b.api.cmdDraw(b.cmd, frame.Uint32(d.Count), 1, frame.Uint32(d.First), 0)
+
+		return
+	}
+
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.lcdPipeline)
 	b.api.cmdSetBlendConstants(b.cmd, &d.Color)
 	b.api.cmdDraw(b.cmd, frame.Uint32(d.Count), 1, frame.Uint32(d.First), 0)
@@ -2067,7 +2080,7 @@ func (b *Backend) createPipelineLayout() error {
 	b.onClose(func() { a.destroyDescSetLayout(b.dev, b.descLayout, nil) })
 
 	pr := pushConstantRange{
-		StageFlags: vkShaderStageVertex, Offset: 0, Size: pushBytes,
+		StageFlags: pushStages, Offset: 0, Size: pushBytes,
 	}
 	pl := pipelineLayoutCreateInfo{
 		SType: stPipelineLayoutCreateInfo, SetLayoutCount: 1, PSetLayouts: &b.descLayout,

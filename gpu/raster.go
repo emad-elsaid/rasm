@@ -2519,6 +2519,10 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
+	if r.emitRoundedRect(*p, rad, radi, px1) {
+		return
+	}
+
 	arcs := r.geometryCache().corners(arcSegs(max(rad, radi)))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, arcs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, arcs)
@@ -2726,6 +2730,22 @@ func (r *Raster) streamFillRect(x, y, w, h float32, rgba [4]float32) {
 	r.emitBatch(&b)
 }
 
+func (r *Raster) emitRoundedRect(p WidgetBase, rad, radi, inset float32) bool {
+	f := sinkFunc(r.sink)
+	if f == nil || f.RoundedRectFunc == nil || p.AlphaChecker {
+		return false
+	}
+
+	draw := f.RoundedRectFunc
+
+	if r.emitClip() {
+		p.Rad, p.Radi, p.Pixelsize = rad, radi, inset
+		draw(p)
+	}
+
+	return true
+}
+
 func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 	if w <= 0 || h <= 0 {
 		return
@@ -2743,6 +2763,11 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 	}
 
 	if !(rgba[3] > 0) {
+		return
+	}
+
+	box := WidgetBase{Rect: [4]float32{x, y, w, h}, Corners: CornerAll, Inner1: rgba, Inner2: rgba}
+	if r.emitRoundedRect(box, rad, rad, 0) {
 		return
 	}
 

@@ -21,10 +21,14 @@ import (
 
 func TestGlAPI_BuildProgram(t *testing.T) {
 	t.Run("GLSL", func(t *testing.T) {
+		box, err := os.ReadFile("../internal/frame/rounded.glsl")
+		require.NoError(t, err)
+		require.Contains(t, frame.RoundedFragmentShaderES, string(box), "run go generate ./gpu/backends/internal/frame")
+
 		dir := t.TempDir()
 		vert, frag := filepath.Join(dir, "sink.vert"), filepath.Join(dir, "sink.frag")
 		require.NoError(t, os.WriteFile(vert, []byte(frame.VertexShaderES), 0o600))
-		require.NoError(t, os.WriteFile(frag, []byte(frame.FragmentShaderES), 0o600))
+		require.NoError(t, os.WriteFile(frag, []byte(frame.RoundedFragmentShaderES), 0o600))
 
 		cmd := exec.CommandContext(t.Context(), "glslangValidator", "-l", "sink.vert", "sink.frag")
 

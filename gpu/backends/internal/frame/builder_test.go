@@ -88,6 +88,36 @@ func TestBuilder_Sink(t *testing.T) {
 	})
 }
 
+func TestBuilder_RoundedRect(t *testing.T) {
+	var b Builder
+
+	b.Sink().RoundedRectFunc = b.RoundedRect
+
+	r := gpu.NewRaster(96, 48)
+	r.AttachSink(b.Sink())
+	r.BeginFrame(96, 48)
+
+	red := [4]float32{1, 0, 0, 0.5}
+	r.RoundRect(0, 0, 40, 20, 6, red)
+	r.RoundRect(50, 0, 44, 24, 6, red)
+	r.SetClip(0, 25, 96, 23)
+	r.RoundRect(0, 0, 40, 20, 6, red)
+	r.RoundRect(0, 25, 40, 20, 6, red)
+	r.RoundRect(50, 25, 44, 20, 8, red)
+	r.WidgetBase(&gpu.WidgetBase{Rect: [4]float32{0, 25, 40, 20}, AlphaChecker: true})
+	require.NoError(t, r.EndFrame())
+
+	draws := b.Draws()
+	require.Len(t, draws, 4)
+	require.Equal(t, 12, draws[0].Count)
+	require.Equal(t, 6, draws[1].Count)
+	require.Equal(t, [4]int{0, 25, 96, 23}, draws[1].Scissor)
+	require.Equal(t, draws[0].Rounded, draws[1].Rounded)
+	require.NotEqual(t, draws[1].Rounded, draws[2].Rounded)
+	require.Equal(t, 6, draws[2].Count)
+	require.Zero(t, draws[3].Rounded, "checkerboard uses the triangle fallback")
+}
+
 func TestBuilder_Begin(t *testing.T) {
 	t.Run("AlternatingThenSmall", func(t *testing.T) {
 		var b Builder

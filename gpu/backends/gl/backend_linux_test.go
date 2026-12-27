@@ -17,6 +17,25 @@ import (
 )
 
 func TestBackend_Sink(t *testing.T) {
+	t.Run("RoundedBoxes", func(t *testing.T) {
+		back := headlessBackend(t, Config{Width: parity.Width, Height: parity.Height})
+		defer back.Close()
+
+		ref := gpu.NewRaster(parity.Width, parity.Height)
+		src := gpu.NewRaster(parity.Width, parity.Height)
+		src.AttachSink(back.Sink())
+		require.NoError(t, parity.RoundedBoxes(ref))
+		require.NoError(t, parity.RoundedBoxes(src))
+		require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+
+		got := make([]uint32, parity.Width*parity.Height)
+		require.NoError(t, back.ReadFrame(got))
+
+		worst, _ := parity.RGBDiff(got, ref.Pixels())
+		t.Logf("rounded box max RGB difference: %d", worst)
+		require.LessOrEqual(t, worst, 3)
+	})
+
 	// TestHeadlessParity renders one scene both ways and compares pixels.
 	t.Run("HeadlessParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parity.Width, Height: parity.Height})

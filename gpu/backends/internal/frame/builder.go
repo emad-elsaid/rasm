@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Vertices store pixel x and y (downward), premultiplied RGBA and normalized UV coordinates.
+// Vertices store pixel positions and either premultiplied color and UVs or rounded box extents and local coordinates.
 
 package frame
 
@@ -24,9 +24,11 @@ const (
 	// UVOffset locates the texture coordinates in bytes.
 	UVOffset = 24
 
-	// BlankTexture is Draw.Texture for the 1x1 white texture: solid
-	// triangles still sample, so the fragment shader has no branch.
+	// BlankTexture selects the 1x1 white texture for untextured draws.
 	BlankTexture = -1
+
+	// RoundedVectors is the number of vec4 uniforms per rounded box style.
+	RoundedVectors = 6
 )
 
 // DrawKind is the operation of a Draw range.
@@ -47,6 +49,7 @@ type Builder struct {
 	data     []byte
 	previous [2]int
 	draws    []Draw
+	rounded  [][RoundedVectors][4]float32
 	scissor  [4]int
 	clipped  bool
 	family   string
@@ -83,6 +86,7 @@ func (b *Builder) Begin(w, h int) {
 
 	b.data = b.data[:0]
 	b.draws = b.draws[:0]
+	b.rounded = b.rounded[:0]
 	b.scissor, b.clipped = [4]int{}, false
 }
 
@@ -181,12 +185,56 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 
 	b.reserve(n)
 
-	d := b.draw(BlankTexture)
+	d := b.draw(BlankTexture, 0)
 	for i, pos := range co[:n] {
 		b.vertex(pos[0], pos[1], 0, 0, colors[i])
 	}
 
 	d.Count += n
+}
+
+// RoundedRect emits a single padded quad, sharing style uniforms across adjacent boxes.
+func (b *Builder) RoundedRect(p gpu.WidgetBase) {
+	style := [RoundedVectors][4]float32{
+		{p.Rad, p.Radi, p.Pixelsize, 0}, {}, p.Inner1, p.Inner2, p.Outline, p.Emboss,
+	}
+	if p.ShadeHorizontal {
+		style[0][3] = 1
+	}
+
+	for i := range 4 {
+		if p.Corners&(1<<i) != 0 {
+			style[1][i] = 1
+		}
+	}
+
+	if n := len(b.rounded); n == 0 || b.rounded[n-1] != style {
+		b.rounded = append(b.rounded, style)
+	}
+
+	d := b.draw(BlankTexture, len(b.rounded))
+	hw, hh := p.Rect[2]*0.5, p.Rect[3]*0.5
+	cx, cy := p.Rect[0]+hw, p.Rect[1]+hh
+	left, top := -hw-0.5, -hh-0.5
+	right, bottom := hw+0.5, hh+0.5
+
+	if p.Emboss[3] > 0 {
+		bottom += p.Pixelsize
+	}
+
+	// Negative alpha distinguishes box extents from ordinary premultiplied colors.
+	for _, q := range [6][2]float32{
+		{left, top}, {right, top}, {right, bottom}, {left, top}, {right, bottom}, {left, bottom},
+	} {
+		b.packVertex([vertexFloats]float32{cx + q[0], cy + q[1], hw, hh, 0, -1, q[0], q[1]})
+	}
+
+	d.Count += 6
+}
+
+// RoundedStyle returns the fragment uniforms for a rounded draw until the next Begin.
+func (b *Builder) RoundedStyle(index int) *[RoundedVectors][4]float32 {
+	return &b.rounded[index-1]
 }
 
 // Mesh appends an indexed triangle list with per-vertex UVs and colors.
@@ -199,7 +247,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 		return
 	}
 
-	d := b.draw(tex)
+	d := b.draw(tex, 0)
 	added := 0
 
 	for i := 0; i+2 < n; i += 3 {
@@ -285,7 +333,7 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
-	d := b.draw(BlankTexture)
+	d := b.draw(BlankTexture, 0)
 
 	for i, pos := range co[:n] {
 		cx, cy := pos[0], pos[1]
@@ -352,7 +400,7 @@ func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int,
 		d = &b.draws[len(b.draws)-1]
 		color = [4]float32{1, 1, 1, color[3]}
 	} else {
-		d = b.draw(tex)
+		d = b.draw(tex, 0)
 	}
 
 	b.vertex(x, y, u0, v0, color)
@@ -376,7 +424,7 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 
 	nx := float32(-dy / l * lineHalf)
 	ny := float32(dx / l * lineHalf)
-	d := b.draw(BlankTexture)
+	d := b.draw(BlankTexture, 0)
 	a := [2]float32{p[0] - nx, p[1] - ny}
 	bv := [2]float32{q[0] - nx, q[1] - ny}
 	cv := [2]float32{q[0] + nx, q[1] + ny}
@@ -391,10 +439,10 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 
 // draw returns the range new geometry extends: the last one when the state
 // matches, so consecutive sink calls share a draw.
-func (b *Builder) draw(tex int) *Draw {
+func (b *Builder) draw(tex, rounded int) *Draw {
 	if n := len(b.draws); n > 0 {
 		d := &b.draws[n-1]
-		if d.Kind == DrawTriangles && d.Texture == tex &&
+		if d.Kind == DrawTriangles && d.Texture == tex && d.Rounded == rounded &&
 			d.Scissor == b.scissor {
 			return d
 		}
@@ -402,7 +450,7 @@ func (b *Builder) draw(tex int) *Draw {
 
 	b.draws = append(b.draws, Draw{
 		Kind: DrawTriangles, First: len(b.data) / VertexBytes,
-		Texture: tex, Scissor: b.scissor,
+		Texture: tex, Scissor: b.scissor, Rounded: rounded,
 	})
 
 	return &b.draws[len(b.draws)-1]
@@ -427,8 +475,10 @@ func (b *Builder) reserve(vertices int) {
 
 func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
 	p := premul(c)
-	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
+	b.packVertex([vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v})
+}
 
+func (b *Builder) packVertex(vals [vertexFloats]float32) {
 	var raw [VertexBytes]byte
 
 	for i := range vals {
