@@ -240,13 +240,11 @@ func colName(columns []string, i int) string {
 	return strconv.Itoa(i)
 }
 
-// SelectTreeItem selects an item and returns the row index, or -1.
+// SelectTreeItem applies Select and returns the visible row, or -1 for a hidden, rejected or nil item.
 func SelectTreeItem(n *Tree, item *Node) int {
-	if n == nil {
+	if !selectItem(n, item) {
 		return -1
 	}
-
-	Select(n, item)
 
 	return model{n}.Selected()
 }
@@ -902,10 +900,20 @@ func Selected(n *Tree) *Node {
 	return n.data.selected
 }
 
-// Select sets the selected item.
+// Select selects an owned node even when hidden, clears selection on nil and ignores nonmembers.
 func Select(n *Tree, it *Node) {
+	selectItem(n, it)
+}
+
+func selectItem(n *Tree, it *Node) bool {
+	if n == nil || it != nil && treeOwner(it) != n {
+		return false
+	}
+
 	n.data.selected = it
 	n.Invalidate()
+
+	return true
 }
 
 // RowCount returns the number of rows after expanding open branches.
