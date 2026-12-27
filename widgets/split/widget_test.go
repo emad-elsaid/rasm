@@ -560,6 +560,28 @@ func TestSplit_Detach(t *testing.T) {
 }
 
 func TestSplit_ReplacePane(t *testing.T) {
+	t.Run("Failed same-context replacement releases incoming playback", func(t *testing.T) {
+		old, next := &text.Text{}, &text.Text{}
+		w := &Split{Left: &text.Text{}, Right: old}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{w, next}}, 410, 100)
+
+		defer s.Close()
+
+		anim.Setter(next.SetHeight).To(3).Repeat(-1).Play(next.AnimationPlayer()).Release()
+		require.True(t, s.Ctx.Playback.Active())
+
+		s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			if next.Detaching() && !old.Detaching() && old.Parent() == &w.Base {
+				w.Remove(old)
+			}
+		}})
+		require.False(t, w.ReplacePane(old, next))
+		require.Nil(t, old.Parent())
+		require.Nil(t, next.Parent())
+		next.Free()
+		require.False(t, s.Ctx.Playback.Active())
+	})
+
 	for _, action := range []string{"set ratio", "enable divider", "reparent"} {
 		t.Run("Cleanup can "+action, func(t *testing.T) {
 			left, right, next := &text.Text{}, &text.Text{}, &text.Text{}
