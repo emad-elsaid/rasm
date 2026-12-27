@@ -1072,9 +1072,8 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		request = r.zoomRaster(ctx, target)
 	}
 
-	if ctx != nil && ctx.imagePass.cache == nil && r.kind == imageRefSource && frame == 0 {
-		ctx.imagePass.cache = ctx.ImageCache()
-		defer ctx.imagePass.endPass()
+	if ctx != nil && r.kind == imageRefSource && frame == 0 && ctx.imagePass.cache != ctx.ImageCache() {
+		defer ctx.imagePass.begin(ctx.ImageCache()).endPass()
 	}
 
 	rd.prepareTimed(ctx, r.timed, bounds)

@@ -182,23 +182,27 @@ func (c *Store) Poll() int {
 
 		if req.ib == nil {
 			c.stats.Failed++
-			c.free(e)
+			if e.ib == nil {
+				c.free(e)
+			}
 
 			continue
 		}
 
+		c.stats.Decoded++
+
 		if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
-			c.rekey(e, req.target)
+			e = c.rekey(e, req.target)
 		}
-
-		e.ib = req.ib
-		e.bytes = int64(req.ib.Size)
-
-		c.stats.Bytes += e.bytes
 
 		c.touch(e)
 
-		c.stats.Decoded++
+		if e.ib == nil {
+			e.ib = req.ib
+			e.bytes = int64(req.ib.Size)
+
+			c.stats.Bytes += e.bytes
+		}
 
 		header := c.headers[e.source]
 		if req.cleared && header.info.Width > 0 {
@@ -250,6 +254,9 @@ func (c *Store) Clear() {
 		if e.req == nil {
 			c.free(e)
 		} else {
+			c.stats.Bytes -= e.bytes
+
+			e.ib, e.bytes = nil, 0
 			e.req.cleared = true
 
 			header := c.headers[e.source]
@@ -332,13 +339,17 @@ func (c *Store) free(e *entry) {
 	c.stats.Bytes -= e.bytes
 }
 
-func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
-	if _, ok := c.entries[keyOf(e.source, target)]; ok {
-		return
+func (c *Store) rekey(e *entry, target imbuf.ImageFit) *entry {
+	if existing := c.entries[keyOf(e.source, target)]; existing != nil {
+		c.free(e)
+
+		return existing
 	}
 
 	delete(c.entries, e.key)
 
 	e.target = target
 	c.entries[e.key] = e
+
+	return e
 }

@@ -23,6 +23,30 @@ func TestNewRenderer(t *testing.T) {
 }
 
 func TestRenderer_DrawNodeImageFit(t *testing.T) {
+	t.Run("switch cache during paint", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		outer := NewImageCache()
+		ctx.SetImageCache(outer)
+
+		pass := imagePassBegin(ctx, Pixels(0, 0, 4, 4))
+
+		defer pass.endPass()
+
+		cache := NewImageCache(gif.Decoder())
+		cache.SetBudget(0)
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeGIF(t), FitContain)
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.NotZero(t, imageNextDue(ctx))
+		require.Same(t, outer, ctx.imagePass.cache)
+	})
+
 	n := newTestImageWidget()
 	ctx := NewContext(n)
 

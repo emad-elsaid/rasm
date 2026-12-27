@@ -87,6 +87,7 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 type imagePass struct {
 	cache *ImageCache
 	held  []*imageSource
+	keys  []gpu.PixmapKey
 	outer *imagePass
 }
 
@@ -96,7 +97,13 @@ func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	p := &ctx.imagePass
+	p := ctx.imagePass.begin(c)
+	c.dropViews(ctx, rect, ctx.FullDirty)
+
+	return p
+}
+
+func (p *imagePass) begin(c *ImageCache) *imagePass {
 	if p.cache != nil {
 		outer := *p
 
@@ -104,7 +111,6 @@ func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	}
 
 	p.cache = c
-	c.dropViews(ctx, rect, ctx.FullDirty)
 
 	return p
 }
@@ -115,10 +121,31 @@ func (p *imagePass) hold(s *imageSource) {
 	p.held = append(p.held, s)
 }
 
+func (p *imagePass) holdPixels(key gpu.PixmapKey) {
+	if key == (gpu.PixmapKey{}) {
+		return
+	}
+
+	if p.cache.heldPixels == nil {
+		p.cache.heldPixels = make(map[gpu.PixmapKey]int)
+	}
+
+	p.cache.heldPixels[key]++
+
+	p.keys = append(p.keys, key)
+}
+
 func (p *imagePass) endPass() {
 	if len(p.held) > 0 {
 		c := p.cache
 		c.mu.Lock()
+
+		for _, key := range p.keys {
+			c.heldPixels[key]--
+			if c.heldPixels[key] == 0 {
+				delete(c.heldPixels, key)
+			}
+		}
 
 		for _, s := range p.held {
 			s.holds--
@@ -127,12 +154,14 @@ func (p *imagePass) endPass() {
 
 		c.mu.Unlock()
 		clear(p.held)
+		clear(p.keys)
 	}
 
 	if p.outer != nil {
 		*p = *p.outer
 	} else {
 		p.held = p.held[:0]
+		p.keys = p.keys[:0]
 		p.cache = nil
 	}
 }
@@ -247,17 +276,7 @@ func newImageFile(fsys fs.FS, path string) imageFile {
 
 func (f imageFile) resolve(c *ImageCache) (string, []byte) {
 	if f.load != nil {
-		c.mu.Lock()
-
-		epoch := c.epoch
-		if epoch == nil {
-			epoch = new(byte)
-			c.epoch = epoch
-		}
-
-		c.mu.Unlock()
-
-		return f.load(epoch)
+		return f.load(c.currentEpoch())
 	}
 
 	return f.path, nil
@@ -338,12 +357,10 @@ func (r *imageRef) drawFrame(
 	}
 
 	c := ctx.ImageCache()
-	source, data := file.resolve(c)
+	source, data, frame := file.resolveFrame(ctx, c, r.kind == imageRefSource && animate)
 
-	if r.kind == imageRefSource && animate && (ctx == nil || ctx.AnimationsEnabled()) {
-		if frame := c.animFrame(ctx, source, data); frame != nil {
-			return frame, source, false
-		}
+	if frame != nil {
+		return frame, source, false
 	}
 
 	ib, ok := c.loadWhole(source, data, target)
@@ -359,6 +376,30 @@ func (r *imageRef) drawFrame(
 	}
 
 	return ib, source, true
+}
+
+func (f imageFile) resolveFrame(ctx *Context, c *ImageCache, animate bool) (string, []byte, *imbuf.ImBuf) {
+	if !animate || (ctx != nil && !ctx.AnimationsEnabled()) {
+		src, data := f.resolve(c)
+
+		return src, data, nil
+	}
+
+	for {
+		epoch := c.currentEpoch()
+		src := f.path
+
+		var data []byte
+
+		if f.load != nil {
+			src, data = f.load(epoch)
+		}
+
+		frame := c.animFrame(ctx, src, data)
+		if c.currentEpoch() == epoch {
+			return src, data, frame
+		}
+	}
 }
 
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.

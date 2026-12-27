@@ -370,6 +370,68 @@ func TestImageCache_Info(t *testing.T) {
 }
 
 func TestImageCache_Clear(t *testing.T) {
+	t.Run("animation loader and waiter resolve replacement bytes", func(t *testing.T) {
+		old, err := os.ReadFile(writeGIF(t))
+		require.NoError(t, err)
+
+		next, err := gif.DecodeAll(bytes.NewReader(old))
+		require.NoError(t, err)
+
+		next.Image[0], next.Image[1] = next.Image[1], next.Image[0]
+
+		var replacement bytes.Buffer
+
+		require.NoError(t, gif.EncodeAll(&replacement, next))
+
+		files := fstest.MapFS{"picture": {Data: old}}
+		ref := imageRef{kind: imageRefSource, source: newImageFile(files, "picture")}
+		started, release := make(chan struct{}), make(chan struct{})
+		d := gifcodec.Decoder()
+		decode := d.Decode
+
+		block := sync.OnceFunc(func() {
+			close(started)
+			<-release
+		})
+
+		d.Decode = func(data []byte, plan imbuf.ImagePlan) (*imbuf.ImBuf, error) {
+			block()
+
+			return decode(data, plan)
+		}
+
+		cache := NewImageCache(d)
+		key, _ := ref.source.resolve(cache)
+		frames := make(chan *imbuf.ImBuf, 2)
+		draw := func() {
+			frame, _, _ := ref.drawFrame(&Context{images: cache}, imgFit(), true)
+			frames <- frame
+		}
+
+		go draw()
+
+		<-started
+
+		go draw()
+
+		require.Eventually(t, func() bool {
+			cache.mu.Lock()
+			defer cache.mu.Unlock()
+
+			return cache.sources[key].holds > 0
+		}, time.Second, time.Millisecond)
+
+		files["picture"] = &fstest.MapFile{Data: replacement.Bytes()}
+
+		cache.Clear()
+		close(release)
+
+		frame := <-frames
+		require.NotNil(t, frame)
+		require.Equal(t, uint32(0xff0000ff), frame.Rect[0])
+		require.Same(t, frame, <-frames)
+	})
+
 	t.Run("different box after replacement defers sizing", func(t *testing.T) {
 		cache := NewImageCache()
 		ctx := &Context{images: cache}
@@ -526,6 +588,36 @@ func TestImageCache_Clear(t *testing.T) {
 }
 
 func TestImagePassBegin(t *testing.T) {
+	t.Run("covered pixels survive another window frame", func(t *testing.T) {
+		cache := NewImageCache()
+		cache.SetBudget(0)
+
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		rect := Pixels(0, 0, 4, 4)
+
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 1, cache.Poll())
+
+		frame, _ := cache.Scaled(path, imgFit())
+		require.NotNil(t, frame)
+		imageNoteWaiter(ctx, path, rect, frame.Key)
+		require.NoError(t, os.Remove(path))
+
+		pass := imagePassBegin(ctx, rect)
+
+		cache.FrameBegin()
+		cache.FrameBegin()
+
+		hit, _ := cache.Scaled(path, imgFit())
+
+		pass.endPass()
+		require.Same(t, frame, hit)
+		cache.FrameBegin()
+		cache.FrameBegin()
+		require.Zero(t, cache.Stats().Entries)
+	})
+
 	t.Run("idle playback leaves room for fit metadata", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		path := writeCachePNG(t, 8, 8)
@@ -963,6 +1055,51 @@ func TestImageCache_Scaled(t *testing.T) {
 }
 
 func TestImageCache_Poll(t *testing.T) {
+	t.Run("resolved request keeps the first published pixels", func(t *testing.T) {
+		cache := NewImageCache()
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+
+		var first *imbuf.ImBuf
+
+		cache.decode = func(_ string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+			require.Equal(t, 1, cache.Poll())
+
+			first = cache.peekWhole(path, imgFit())
+			require.NotNil(t, first)
+
+			return imbuf.NewImBuf(4, 4, 1), target
+		}
+
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 1, cache.Poll())
+		require.Same(t, first, cache.peekWhole(path, imgFit()))
+		require.Equal(t, 1, cache.Stats().Entries)
+		require.Equal(t, int64(first.Size), cache.Stats().Bytes)
+	})
+
+	t.Run("deferred success survives resolved failure", func(t *testing.T) {
+		cache := NewImageCache()
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+		require.NoError(t, os.Remove(path))
+
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 2, cache.Poll())
+
+		frame, ok := cache.Scaled(path, imgFit())
+		require.True(t, ok)
+		require.NotNil(t, frame)
+		require.Equal(t, 1, cache.Stats().Entries)
+		require.Zero(t, cache.Stats().Pending)
+	})
+
 	t.Run("callback preserves the source frame count", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		path := writeGIF(t)

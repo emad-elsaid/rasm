@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
@@ -18,17 +19,18 @@ const idleSourceLimit = 256
 
 // ImageCache owns decoded images, animation playback and redraw subscriptions. Its zero value is ready to use.
 type ImageCache struct {
-	mu        sync.Mutex
-	store     imagecache.Store
-	decoders  imbuf.Decoders
-	epoch     *byte // Unique refresh token without retaining the cache in a widget.
-	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
-	sources   map[string]*imageSource
-	idle      list.List
-	idleBytes int64
-	active    []*imageSource
-	timed     map[*TimedImage][]imageDamage
-	notify    func()
+	mu         sync.Mutex
+	store      imagecache.Store
+	decoders   imbuf.Decoders
+	epoch      *byte // Unique refresh token without retaining the cache in a widget.
+	decode     func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
+	sources    map[string]*imageSource
+	idle       list.List
+	idleBytes  int64
+	active     []*imageSource
+	heldPixels map[gpu.PixmapKey]int
+	timed      map[*TimedImage][]imageDamage
+	notify     func()
 }
 
 // NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
@@ -93,7 +95,7 @@ func (c *ImageCache) FrameBegin() {
 			return false
 		}
 
-		return slices.ContainsFunc(s.waiters, func(view imageDamage) bool {
+		return c.heldPixels[ib.Key] > 0 || slices.ContainsFunc(s.waiters, func(view imageDamage) bool {
 			return view.key == ib.Key
 		})
 	})
@@ -163,6 +165,17 @@ func (c *ImageCache) Exit() {
 // Tick advances visible animations and damages changed rectangles.
 func (c *ImageCache) Tick() bool {
 	return c.tickVisible(nil)
+}
+
+func (c *ImageCache) currentEpoch() *byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.epoch == nil {
+		c.epoch = new(byte)
+	}
+
+	return c.epoch
 }
 
 func (c *ImageCache) resetSources() {
@@ -440,6 +453,13 @@ func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImB
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	close(s.animLoading)
+
+	s.animLoading = nil
+	if c.sources[src] != s {
+		return nil
+	}
+
 	s.animChecked = checked
 	s.anim = a
 
@@ -448,9 +468,6 @@ func (c *ImageCache) animFrame(ctx *Context, src string, data []byte) *imbuf.ImB
 		s.animDue = time.Now().Add(animDelay(delay))
 	}
 
-	close(s.animLoading)
-
-	s.animLoading = nil
 	c.retainIdle(s)
 
 	return first
@@ -464,7 +481,17 @@ func (c *ImageCache) dropViews(ctx *Context, rect image.Rectangle, all bool) {
 	for _, s := range slices.Backward(c.active) {
 		before := len(s.waiters)
 
-		s.waiters = slices.DeleteFunc(s.waiters, covered)
+		s.waiters = slices.DeleteFunc(s.waiters, func(view imageDamage) bool {
+			if !covered(view) {
+				return false
+			}
+
+			if ctx.imagePass.cache == c {
+				ctx.imagePass.holdPixels(view.key)
+			}
+
+			return true
+		})
 
 		if before == len(s.waiters) {
 			continue
