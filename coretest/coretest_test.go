@@ -189,7 +189,7 @@ func TestBind(t *testing.T) {
 			tabs.Opt{Current: 0, OnChange: func(i int) { changed = i }})
 
 		require.Equal(t, "tabs", tabsWidget.Type())
-		require.Equal(t, []string{"One", "Two"}, tabsWidget.Items)
+		require.Equal(t, []string{"One", "Two"}, tabsWidget.Titles())
 		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
 		require.Equal(t, 0, tabsWidget.Current)
 		require.Equal(t, 0, tabsWidget.Current)
@@ -314,7 +314,7 @@ func TestBind(t *testing.T) {
 				{Icon: icons.Modifier(), Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
 			}, sidetabs.Opt{})
 			require.Equal(t, []icons.Icon{icons.ObjectData(), icons.Modifier()}, st.ItemIcons)
-			require.Equal(t, []string{"Object", "Modifiers"}, st.Items)
+			require.Equal(t, []string{"Object", "Modifiers"}, st.Titles())
 			require.Equal(t, []string{"0", "1"}, st.Groups)
 			require.Equal(t, 0, st.Current)
 			st.SetCurrent(1)

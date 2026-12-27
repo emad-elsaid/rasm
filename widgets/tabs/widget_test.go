@@ -110,7 +110,7 @@ func TestTabs_Arrange(t *testing.T) {
 		tabs := New(nil, Opt{})
 		require.NotNil(t, tabs)
 
-		tabs.Items = []string{"One", "Two"}
+		tabs.SetItems([]string{"One", "Two"})
 
 		p1, p2 := labelNode("page one"), labelNode("page two")
 		tabs.Add(p1)
@@ -254,7 +254,8 @@ func TestTabH(t *testing.T) {
 	ctx, root := a11yRig()
 	tabs := New(nil, Opt{})
 
-	tabs.Items = []string{"One", "Two"}
+	tabs.SetItems([]string{"One", "Two"})
+
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
 
 	page1, page2 := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
@@ -270,7 +271,7 @@ func TestTabH(t *testing.T) {
 	nodes, _ := a11y.Tree(ctx, "")
 	tli, _ := a11yByRole(t, nodes, a11y.RoleTabList)
 
-	for i, name := range tabs.Items {
+	for i, name := range tabs.Titles() {
 		tx, tw := tabGeom(rd, tabs, i)
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(a11y.RoleTab), item.Role)
@@ -305,7 +306,8 @@ var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"
 func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
 	t := New(nil, Opt{})
 
-	t.Items = append([]string(nil), tabLabels...)
+	t.SetItems(tabLabels)
+
 	for range tabLabels {
 		t.Add(labelNode("page"))
 	}
@@ -321,7 +323,7 @@ func tabsExtent(rd *rasm.Renderer, t *Tabs) int {
 
 	t.ScrollX = 0
 
-	x, w := tabGeom(rd, t, len(t.Items)-1)
+	x, w := tabGeom(rd, t, len(t.Pages())-1)
 
 	t.ScrollX = off
 
@@ -388,7 +390,33 @@ func TestTabs_Wheel(t *testing.T) {
 	})
 }
 
-func TestTabGeom(t *testing.T) {
+func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
+	g := measureTabs(rd, n)
+	tab := g.tabs[i]
+
+	return n.X - g.offset(n) + tab.x, tab.width
+}
+
+func TestMeasureTabs(t *testing.T) {
+	t.Run("replacement backend", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}}, Opt{})
+		ctx := rasm.NewContext(n)
+
+		defer ctx.Free()
+
+		rd := rasm.RendererOf(n)
+
+		for _, width := range []int{20, 40} {
+			r := gpu.NewRaster(160, 100)
+			r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+				return float32(width), true
+			}})
+			rd.BeginFrame(r, 160, 100)
+			require.Equal(t, width+2*rd.Unit(), measureTabs(rd, n).total)
+			rd.EndFrame()
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	n := overflowTabs(rd, 150)
 	tx, tw := tabGeom(rd, n, 3)
@@ -572,6 +600,69 @@ func TestTabs_Draw(t *testing.T) {
 		require.NotEqual(t, wideL, le, "left chevron at the end")
 		require.NotEqual(t, r0, rEnd, "right chevron hidden at the end")
 	})
+}
+
+func TestTabs_A11yItem(t *testing.T) {
+	const count = 64
+
+	pages := make([]Tab, count)
+	for i := range pages {
+		pages[i].Title = "Tab"
+	}
+
+	n := New(pages, Opt{})
+	ctx := rasm.NewContext(n)
+
+	defer ctx.Free()
+
+	rd := rasm.RendererOf(n)
+
+	rd.ViewScale = 1.125
+
+	calls := 0
+	r := gpu.NewRaster(160, 100)
+	r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+		calls++
+
+		return float32(len(s)) + 0.75, true
+	}})
+	rd.BeginFrame(r, 160, 100)
+
+	defer rd.EndFrame()
+
+	var item a11y.Node
+
+	width := 3 + 2*rd.Unit()
+
+	for i := range pages {
+		require.True(t, n.A11yItem(i, &item))
+		require.InDelta(t, i*(width+2), item.X, 0)
+		require.InDelta(t, width, item.W, 0)
+	}
+
+	require.Equal(t, count, calls)
+	rasm.Arrange(n, 0, 0, 160, 100, rd)
+	require.Equal(t, 1, n.A11yDo(count-1, a11y.Click))
+	require.True(t, n.A11yItem(count-1, &item))
+	require.InDelta(t, 160, item.X+item.W, 0)
+	require.Equal(t, count-1, tabsTabAt(rd, n, 159, 5))
+	require.Equal(t, count, calls)
+
+	titles := n.Titles()
+
+	titles[0] = "Longer"
+	n.SetItems(titles)
+	require.True(t, n.A11yItem(0, &item))
+	require.InDelta(t, width+3, item.W, 0)
+	require.Equal(t, 2*count, calls)
+
+	rd.ViewScale = 1.5
+
+	require.True(t, n.A11yItem(0, &item))
+	require.InDelta(t, 6+2*rd.Unit(), item.W, 0)
+	ctx.MeasureReset()
+	require.True(t, n.A11yItem(0, &item))
+	require.Equal(t, 4*count, calls)
 }
 
 func TestTabs_A11yDo(t *testing.T) {

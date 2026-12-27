@@ -20,7 +20,8 @@ import (
 type Tabs struct {
 	rasm.Base
 	Strip
-	ScrollX int
+	ScrollX  int
+	geometry tabLayout
 }
 
 // Tab is one Tabs page.
@@ -78,78 +79,89 @@ func tabChevronW(n *Tabs) int {
 	return tabH(n)
 }
 
-func tabWidth(rd *rasm.Renderer, title string) int {
-	return int(text.PlainWidth(rd, title)) + 2*rd.Unit()
+type tabBounds struct {
+	x, width int
 }
 
-func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
-	total := 0
+type tabLayout struct {
+	tabs    []tabBounds
+	total   int
+	natural float32
 
-	for k, s := range n.labels() {
-		if k > 0 {
-			total += 2
-		}
+	revision    uint64
+	epoch       *rasm.LayoutEpoch
+	generation  any
+	scale, size float32
+	direction   int
+	backend     bool
+	metrics     *byte
+}
 
-		total += tabWidth(rd, s)
+func (g *tabLayout) valid(rd *rasm.Renderer, revision uint64) bool {
+	if g.revision != revision || g.epoch != rd.LayoutEpoch() || g.generation != rd.TextResources().TextGeneration() {
+		return false
 	}
 
-	return total
+	if rd.R != nil && g.metrics != rd.R.TextMetricsID() {
+		return false
+	}
+
+	return g.scale == rd.Scale() && g.size == rd.FontSize() && g.direction == rd.TextDirection &&
+		g.backend == rd.UsesBackendMetrics()
 }
 
-func tabsOff(rd *rasm.Renderer, n *Tabs) int {
-	return Offset(n.DisplayOffset(n.ScrollX), tabsTotal(rd, n), n.W)
+func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
+	labels := n.labels()
+	g := &n.geometry
+
+	if g.valid(rd, n.revision) {
+		return g
+	}
+
+	*g = tabLayout{
+		tabs:     slices.Grow(g.tabs[:0], len(labels)),
+		revision: n.revision, epoch: rd.LayoutEpoch(), generation: rd.TextResources().TextGeneration(),
+		scale: rd.Scale(), size: rd.FontSize(), direction: rd.TextDirection,
+		backend: rd.UsesBackendMetrics(), metrics: rd.R.TextMetricsID(),
+	}
+	for i, label := range labels {
+		if i > 0 {
+			g.total += 2
+		}
+
+		w := text.PlainWidth(rd, label)
+		width := int(w) + 2*rd.Unit()
+
+		g.tabs = append(g.tabs, tabBounds{g.total, width})
+
+		g.total += width
+		g.natural += w + 2*rd.LayoutUnit() + 2
+	}
+
+	return g
 }
 
-func tabsOverflow(rd *rasm.Renderer, n *Tabs) bool {
-	return tabsTotal(rd, n) > n.W
+func (g *tabLayout) offset(n *Tabs) int {
+	return Offset(n.DisplayOffset(n.ScrollX), g.total, n.W)
 }
 
 func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
-	if n.W <= 0 || i < 0 || i >= len(n.labels()) {
+	if n.W <= 0 || i < 0 {
 		return
 	}
 
-	total := tabsTotal(rd, n)
-	x, w := tabGeom(rd, n, i)
-	p := x + tabsOff(rd, n) - n.X
-	n.SetStrip(&n.ScrollX, n.StripReveal(tabsOff(rd, n), total, n.W, p, w, tabChevronW(n)))
-}
-
-func tabsScrollBy(rd *rasm.Renderer, n *Tabs, d int) {
-	n.SetStrip(&n.ScrollX, Offset(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
-}
-
-// tabsChevron is Prev/Next when (x, y) is on a visible chevron, else 0.
-func tabsChevron(rd *rasm.Renderer, n *Tabs, x, y int) int {
-	if y < n.Y || y >= n.Y+tabH(n) {
-		return 0
+	g := measureTabs(rd, n)
+	if i >= len(g.tabs) {
+		return
 	}
 
-	total := tabsTotal(rd, n)
-	off := Offset(n.DisplayOffset(n.ScrollX), total, n.W)
-
-	return Chevron(x-n.X, off, total, n.W, tabChevronW(n))
-}
-
-func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
-	labels := n.labels()
-	xx := n.X - tabsOff(rd, n)
-
-	for k, label := range labels {
-		tw := tabWidth(rd, label)
-		if k == i {
-			return xx, tw
-		}
-
-		xx += tw + 2
-	}
-
-	return xx, 0
+	tab := g.tabs[i]
+	n.SetStrip(&n.ScrollX, n.StripReveal(g.offset(n), g.total, n.W, tab.x, tab.width, tabChevronW(n)))
 }
 
 // Measure reserves space for the largest page to avoid resizing on selection.
 func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
-	var pw, ph, tabsW float32
+	var pw, ph float32
 
 	for _, c := range n.Pages() { // the largest page: switching keeps the size
 		w, h := rasm.Natural(c, rd)
@@ -158,9 +170,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 		ph = max(ph, h)
 	}
 
-	for _, s := range n.labels() {
-		tabsW += text.PlainWidth(rd, s) + 2*rd.LayoutUnit() + 2
-	}
+	tabsW := measureTabs(rd, n).natural
 
 	return max(min(tabsW, 12*rd.LayoutUnit()), pw), 1.25*rd.LayoutUnit() + ph
 }
@@ -176,7 +186,7 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()
 
-	if off := Offset(n.ScrollX, tabsTotal(rd, n), n.W); off != n.ScrollX {
+	if off := Offset(n.ScrollX, measureTabs(rd, n).total, n.W); off != n.ScrollX {
 		n.SetStrip(&n.ScrollX, off)
 	}
 
@@ -190,18 +200,18 @@ func tabsTabAt(rd *rasm.Renderer, n *Tabs, x, y int) int {
 		return -1
 	}
 
-	if arrow := tabsChevron(rd, n, x, y); arrow != 0 {
+	g := measureTabs(rd, n)
+	off := g.offset(n)
+
+	if arrow := Chevron(x-n.X, off, g.total, n.W, tabChevronW(n)); arrow != 0 {
 		return arrow
 	}
 
-	tx := n.X - tabsOff(rd, n)
-	for i, label := range n.labels() {
-		tw := tabWidth(rd, label)
-		if x >= tx && x < tx+tw {
+	pos := x - n.X + off
+	for i, tab := range g.tabs {
+		if pos >= tab.x && pos < tab.x+tab.width {
 			return i
 		}
-
-		tx += tw + 2
 	}
 
 	return -1
@@ -225,7 +235,7 @@ func (n *Tabs) Press(e *input.Event) int {
 	rd := rasm.RendererOf(n)
 	switch hot := tabsTabAt(rd, n, e.X, e.Y); hot {
 	case Prev, Next:
-		n.PageStrip(&n.ScrollX, hot, tabsTotal(rd, n), n.W, tabChevronW(n))
+		n.PageStrip(&n.ScrollX, hot, measureTabs(rd, n).total, n.W, tabChevronW(n))
 	default:
 		n.SelectTab(hot)
 	}
@@ -244,21 +254,25 @@ func (n *Tabs) Wheel(e *input.Event) int {
 		return n.Cycle(e.Delta)
 	}
 
-	rd := rasm.RendererOf(n)
-	if e.Y < n.Y+tabH(n) && tabsOverflow(rd, n) {
-		tabsScrollBy(rd, n, -n.StripWheelStep(e))
-
-		return 1
+	if e.Y >= n.Y+tabH(n) {
+		return 0
 	}
 
-	return 0
+	g := measureTabs(rasm.RendererOf(n), n)
+	if g.total <= n.W {
+		return 0
+	}
+
+	n.SetStrip(&n.ScrollX, Offset(g.offset(n)-n.StripWheelStep(e), g.total, n.W))
+
+	return 1
 }
 
 // Draw paints tab labels and available scroll chevrons.
 func (n *Tabs) Draw(rd *rasm.Renderer) {
 	th := tabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
-	total := tabsTotal(rd, n)
+	total := measureTabs(rd, n).total
 	off := n.PaintOffset(rd, Offset(n.ScrollX, total, n.W))
 	ov := total > n.W
 
@@ -289,15 +303,21 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 	const corners = rasm.CnrTL | rasm.CnrTR
 
 	left := n.X - off
-	tx, tw := tabGeom(rd, n, n.Current)
-	x := rd.Tween("active", float32(tx-left), rd.Theme.Motion.Selection)
-	width := rd.Tween("width", float32(tw), rd.Theme.Motion.Selection)
-	y := float32(n.Y + 2)
-	pos := left
+	tabs := n.geometry.tabs
 
-	for i, s := range n.labels() {
-		w := tabWidth(rd, s)
-		if i != n.Current || float32(pos-left) != x || float32(w) != width {
+	var active tabBounds
+
+	if n.Current >= 0 && n.Current < len(tabs) {
+		active = tabs[n.Current]
+	}
+
+	x := rd.Tween("active", float32(active.x), rd.Theme.Motion.Selection)
+	width := rd.Tween("width", float32(active.width), rd.Theme.Motion.Selection)
+	y := float32(n.Y + 2)
+
+	for i, tab := range tabs {
+		pos, w := left+tab.x, tab.width
+		if i != n.Current || float32(tab.x) != x || float32(w) != width {
 			style := rd.Theme.Tab
 			hot := i == n.Hot && i != n.Current
 
@@ -308,18 +328,14 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 			style = rd.ItemState(i, style, scalar.Btoi(hot)*rasm.STHover)
 			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, colors.RGBA(style.Inner))
 		}
-
-		pos += w + 2
 	}
 
 	if width > 0 {
 		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, colors.RGBA(rd.Theme.PanelBack))
 	}
 
-	pos = left
-
-	for i, s := range n.labels() {
-		w := tabWidth(rd, s)
+	for i, tab := range tabs {
+		pos, w := left+tab.x, tab.width
 		style := rd.Theme.Tab
 
 		if i == n.Current {
@@ -327,9 +343,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		}
 
 		style = rd.ItemState(-1-i, style, scalar.Btoi(i == n.Current)*rasm.STSelect)
-		n.caption.Paint(rd, rasm.Pixels(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, rd.Pad())
-
-		pos += w + 2
+		n.caption.Paint(rd, rasm.Pixels(pos, n.Y+2, w, th-2), n.items[i], style.Text, rasm.AlignCenter, rd.Pad())
 	}
 }
 
@@ -358,15 +372,18 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 
 // A11yItem reports a tab label, selection state and bounds.
 func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
-	pages := n.Pages()
-	if i < 0 || i >= len(n.Items) || i >= len(pages) {
+	g := measureTabs(rasm.RendererOf(n), n)
+	pages := n.order
+
+	if i < 0 || i >= len(pages) {
 		return false
 	}
 
-	tx, tw := tabGeom(rasm.RendererOf(n), n, i)
+	tab := g.tabs[i]
+	tx, tw := n.X-g.offset(n)+tab.x, tab.width
 
 	r.Role = a11y.RoleTab
-	r.Name = n.Items[i]
+	r.Name = n.items[i]
 	r.Flags = a11y.Selectable | a11y.Clickable
 
 	if i == n.Current {
@@ -397,9 +414,10 @@ type Strip struct {
 	order   []*rasm.Base
 	reorder func([]int)
 
-	Current int
-	Hot     int
-	Items   []string
+	Current  int
+	Hot      int
+	items    []string
+	revision uint64
 
 	pageLimit           int
 	seen                int
@@ -448,8 +466,10 @@ func (n *Strip) HoveredIndex() int {
 func (n *Strip) SetItems(titles []string) {
 	pages := n.Pages()
 
-	n.Items = make([]string, max(len(pages), len(titles)))
-	copy(n.Items, titles)
+	n.items = make([]string, max(len(pages), len(titles)))
+	copy(n.items, titles)
+
+	n.revision++
 
 	n.revealed = false
 	n.owner.Relayout()
@@ -462,7 +482,7 @@ func (n *Strip) ItemText(i int) string {
 		return ""
 	}
 
-	return n.Items[i]
+	return n.items[i]
 }
 
 // Leave clears the hovered tab or chevron.
@@ -484,8 +504,8 @@ func (n *Strip) Pages() []*rasm.Base {
 		n.syncPages(pages)
 	}
 
-	for len(n.Items) < len(pages) {
-		n.Items = append(n.Items, "")
+	for len(n.items) < len(pages) {
+		n.items = append(n.items, "")
 	}
 
 	return pages
@@ -755,13 +775,15 @@ func (n *Strip) Select(i int) {
 func (n *Strip) labels() []string {
 	pages := n.Pages()
 
-	return n.Items[:len(pages)]
+	return n.items[:len(pages)]
 }
 
 func (n *Strip) syncPages(pages []*rasm.Base) {
 	old := n.order
 
 	n.order = slices.Clone(pages)
+	n.revision++
+
 	n.revealed = false
 	n.Hot = -1
 
@@ -775,7 +797,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 	}
 
 	current := min(n.Current, max(0, len(pages)-1))
-	pending := n.Items[min(len(old), len(n.Items)):]
+	pending := n.items[min(len(old), len(n.items)):]
 	titles := make([]string, len(pages)+len(pending))
 	order := make([]int, len(pages))
 
@@ -791,8 +813,8 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		}
 
 		order[i] = j
-		if j < len(n.Items) {
-			titles[i] = n.Items[j]
+		if j < len(n.items) {
+			titles[i] = n.items[j]
 		}
 
 		if j == n.Current {
@@ -802,7 +824,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 
 	copy(titles[len(pages):], pending)
 
-	n.Items, n.Current = titles[:len(pages)+len(pending)], current
+	n.items, n.Current = titles[:len(pages)+len(pending)], current
 	if n.reorder != nil {
 		n.reorder(order)
 	}

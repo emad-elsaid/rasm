@@ -106,7 +106,7 @@ func TestNew(t *testing.T) {
 }
 
 func sideExtent(n *Sidetabs) int {
-	return sideTabY(n, len(n.Items)-1) - n.Y + sideTabH(n) + sideGap(n)
+	return sideTabY(n, len(n.Pages())-1) - n.Y + sideTabH(n) + sideGap(n)
 }
 
 func sideTabYS(n *Sidetabs, i int) int {
