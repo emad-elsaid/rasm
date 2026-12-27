@@ -350,6 +350,26 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
+	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
+		hint := &text.Text{Text: "Save file"}
+		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: hint})
+		s := coretest.New(owner, 240, 120)
+
+		defer s.Close()
+
+		s.Motion(10, 10, 0)
+
+		for range 2 {
+			tooltip.Show(s.Ctx)
+			s.Frame()
+			require.Same(t, s.Ctx, hint.Ctx())
+			require.Same(t, hint, s.Ctx.HoverLayer().Child(0))
+			require.Equal(t, "Save file", owner.AccessibleDescription())
+			s.Ctx.DismissHover()
+			require.Nil(t, hint.Parent())
+		}
+	})
+
 	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
 	s := coretest.New(b, 400, 300)
 

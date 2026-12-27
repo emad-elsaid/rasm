@@ -222,7 +222,7 @@ func (w *Split) Arrange(rd *rasm.Renderer) {
 	w.restore()
 	w.Flex.Arrange(rd)
 
-	if w.grip == nil {
+	if w.grip == nil || w.grip.Parent() != &w.Base {
 		return
 	}
 

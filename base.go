@@ -333,6 +333,11 @@ func (n *Base) ParentWidget() Widget {
 	return n.parent.Widget()
 }
 
+// Borrowed reports whether a popup currently presents this child for its owner.
+func (n *Base) Borrowed() bool {
+	return n.parent != nil && n.parent.borrowedBody() == n
+}
+
 // ChildIndex returns the logical slot, including a borrowed child, or -1 if absent.
 func (n *Base) ChildIndex(child *Base) int {
 	for i := range n.ChildCount() {
@@ -771,8 +776,8 @@ func (n *Base) initChild(i int) {
 }
 
 func (n *Base) logicalParent() *Base {
-	if p := n.parent; p != nil && p.borrowedBody() == n {
-		return p.parent
+	if n.Borrowed() {
+		return n.parent.parent
 	}
 
 	return n.parent

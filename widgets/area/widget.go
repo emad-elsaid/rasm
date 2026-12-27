@@ -992,7 +992,7 @@ type RegionOpts struct {
 
 // AddRegion attaches a child and assigns its region in this area.
 func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
-	node := rasm.BaseOf(child)
+	node := rasm.InitWidget(child)
 	if node == nil {
 		return false
 	}

@@ -151,6 +151,14 @@ func TestArea_Detached(t *testing.T) {
 }
 
 func TestArea_AddRegion(t *testing.T) {
+	t.Run("literal main view", func(t *testing.T) {
+		body := &text.Text{Text: "Editor"}
+		a := rasm.Init(&Area{EditorName: "editor", Body: body})
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Same(t, a, body.ParentWidget())
+		require.Same(t, &body.Base, body.OwnerBase())
+	})
+
 	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("main")})
 	footer := areaBody("footer")
 	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
