@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
@@ -180,6 +181,46 @@ func TestTextarea_TextValue(t *testing.T) {
 	require.Equal(t, "one\ntwo", ta.TextValue())
 }
 
+func TestTextarea_SetTextValue(t *testing.T) {
+	for _, tc := range []struct {
+		value  string
+		offset int
+		want   string
+	}{
+		{"é", 1, "xé"},
+		{"😊", 1, "x😊"},
+		{"a\u0301", 1, "xa\u0301"},
+		{"👩‍💻", 4, "x👩‍💻"},
+		{"a\r\nb", 2, "ax\r\nb"},
+		{"é\nb", 3, "é\nxb"},
+		{"é", 4, "éx"},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			var changes []string
+
+			w := New(strings.Repeat("a", tc.offset), Opt{OnChange: func(value string) {
+				changes = append(changes, value)
+			}})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			require.True(t, s.Ctx.TakeFocus(w))
+			SetCaret(w, tc.offset)
+			w.SetTextValue(tc.value)
+			s.Key("x", "x", 0)
+			require.True(t, utf8.ValidString(w.TextValue()), "%q", w.TextValue())
+			require.Equal(t, tc.want, w.TextValue())
+			require.Equal(t, []string{tc.want}, changes)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.value, w.TextValue())
+			s.Key("x", "x", 0)
+			require.True(t, utf8.ValidString(w.TextValue()))
+		})
+	}
+}
+
 func TestTextarea_SetValueString(t *testing.T) {
 	var changes []string
 
@@ -320,6 +361,16 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 }
 
 func TestTextarea_Ime(t *testing.T) {
+	t.Run("commit after replacement", func(t *testing.T) {
+		ctx, n, _ := imeRig(t, "a")
+		ctx.FocusNode(n)
+		SetCaret(n, 1)
+		ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		n.SetTextValue("é")
+		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "字"})
+		require.Equal(t, "字é", n.TextValue())
+	})
+
 	t.Run("ImeTextareaComposition", func(t *testing.T) {
 		ctx, n, r := imeRig(t, "hello")
 		ctx.FocusNode(n)
@@ -367,9 +418,10 @@ func TestTextarea_DeleteSurrounding(t *testing.T) {
 		ctx, n, _ := imeRig(t, "ae\u0301b")
 		ctx.FocusNode(n)
 		SetCaret(n, 2)
-		require.False(t, ctx.IME.DeleteSurrounding(1, 0))
+		require.Equal(t, 1, Caret(n))
+		require.False(t, ctx.IME.DeleteSurrounding(0, 2))
 		require.Equal(t, "ae\u0301b", n.TextValue())
-		require.True(t, ctx.IME.DeleteSurrounding(1, 2))
+		require.True(t, ctx.IME.DeleteSurrounding(0, 3))
 		require.Equal(t, "ab", n.TextValue())
 	})
 
@@ -531,6 +583,33 @@ func TestSetSpans(t *testing.T) {
 }
 
 func TestCaret(t *testing.T) {
+	t.Run("interior byte offsets", func(t *testing.T) {
+		n := New("é👩‍💻z", Opt{})
+		SetSelection(n, len("é👩"), 1)
+
+		a, b, ok := Selection(n)
+		require.True(t, ok)
+		require.Equal(t, 0, a)
+		require.Equal(t, len("é"), b)
+		require.True(t, n.DeleteSelection())
+		require.Equal(t, "👩‍💻z", n.TextValue())
+
+		Insert(n, 2, "é")
+		require.Equal(t, "é👩‍💻z", n.TextValue())
+		Delete(n, 1, len("é👩"))
+		require.Equal(t, "👩‍💻z", n.TextValue())
+	})
+
+	t.Run("edit joins graphemes", func(t *testing.T) {
+		n := New("a\n\u0301", Opt{})
+		SetCaret(n, 1)
+		Delete(n, 1, 2)
+		require.Zero(t, Caret(n))
+		n.SetTextValue("\u0301")
+		Insert(n, 0, "a")
+		require.Zero(t, Caret(n))
+	})
+
 	del := []struct {
 		name        string
 		caret, a, b int
@@ -688,6 +767,23 @@ func TestTextarea_Wheel(t *testing.T) {
 	require.Positive(t, w.scroll)
 }
 
+func TestIndexAt(t *testing.T) {
+	w := New("a\r\nb\r\n\r\né\nz", Opt{})
+	s := coretest.New(w, 200, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	x := w.X + w.W/2
+	for line, end := range []int{1, 4, 6, 10, 12} {
+		y := w.Y + taIns(w, 0) + line*taLineH(w) + taLineH(w)/2
+		s.Click(x, y, 0)
+		require.Equal(t, end, Caret(w))
+		require.Equal(t, end, IndexAt(w, x, y))
+	}
+}
+
 func TestTextarea_Press(t *testing.T) {
 	t.Run("Wrapped paragraph direction", func(t *testing.T) {
 		const (
@@ -770,6 +866,35 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	for _, tc := range []struct {
+		key      string
+		from, to int
+	}{
+		{"Right", 1, 3},
+		{"Left", 3, 1},
+	} {
+		t.Run("CRLF "+tc.key, func(t *testing.T) {
+			w := New("a\r\nb", Opt{})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			require.True(t, s.Ctx.TakeFocus(w))
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, 0)
+			require.Equal(t, tc.to, Caret(w))
+			require.False(t, w.HasSelection())
+
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, input.Shift)
+			require.Equal(t, tc.to, Caret(w))
+
+			a, b, ok := Selection(w)
+			require.True(t, ok)
+			require.Equal(t, "\r\n", w.TextValue()[a:b])
+		})
+	}
+
 	for _, data := range []string{"text", "image", "unavailable"} {
 		t.Run("aborted paste/"+data, func(t *testing.T) {
 			area := New("draft", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
@@ -801,6 +926,23 @@ func TestTextarea_Key(t *testing.T) {
 			require.Equal(t, "draft", area.TextValue())
 		})
 	}
+
+	t.Run("Escape clears touch selection and keeps edits", func(t *testing.T) {
+		area := New("", Opt{})
+		s := coretest.New(area, 320, 180)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(area)
+		s.Key("a", "a", 0)
+		s.Key("", "a", input.Ctrl)
+		require.True(t, area.HasSelection())
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Key("", "Escape", 0)
+		require.Nil(t, s.Ctx.Focus)
+		require.False(t, area.HasSelection())
+		require.Equal(t, "a", area.TextValue())
+	})
 
 	t.Run("Arrow crosses opposite direction newline", func(t *testing.T) {
 		n := textareaRig(t, 120, 160)
@@ -845,6 +987,8 @@ func TestTextarea_Key(t *testing.T) {
 
 		before := n.CaretRect()
 
+		n.SetTextValue("alpha beta gamma delta\nchanged")
+		require.Equal(t, before, n.CaretRect())
 		ctx.Configure(68, 180)
 		require.Equal(t, before, n.CaretRect())
 		Insert(n, len(n.text), "!")
