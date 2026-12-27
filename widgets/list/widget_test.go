@@ -164,6 +164,7 @@ func TestList_ScrollIntoView(t *testing.T) {
 func TestList_ScrollRowIntoView(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 	l.SetValueSilent(0)
+
 	y := l.RowY(0) + l.RowHeight()/2
 	l.ScrollRowIntoView(9)
 	require.Equal(t, 0, l.RowAt(y))
