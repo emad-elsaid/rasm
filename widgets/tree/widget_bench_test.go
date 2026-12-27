@@ -42,3 +42,51 @@ func BenchmarkTreeFlatten(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkNode_Add(b *testing.B) {
+	for _, count := range []int{256, 1024, 4096} {
+		b.Run(strconv.Itoa(count), func(b *testing.B) {
+			children := make([]*Node, count)
+			for i := range children {
+				children[i] = Item("child", NodeOpts{})
+			}
+
+			root := Item("root", NodeOpts{})
+			view := New([]*Node{root, Item("target", NodeOpts{})}, Opt{})
+			model{view}.RenameBegin(1)
+
+			for b.Loop() {
+				root.Add(children...)
+				root.Clear()
+			}
+		})
+	}
+}
+
+func BenchmarkSetRoots(b *testing.B) {
+	for _, count := range []int{256, 1024, 4096} {
+		b.Run(strconv.Itoa(count), func(b *testing.B) {
+			parents := make([]*Node, count)
+			children := make([]*Node, count)
+
+			for i := range parents {
+				parents[i] = Item("parent", NodeOpts{})
+				children[i] = Item("child", NodeOpts{})
+			}
+
+			view := New(parents, Opt{})
+			model{view}.RenameBegin(count - 1)
+
+			for b.Loop() {
+				SetRoots(view, nil)
+
+				for i, parent := range parents {
+					parent.Add(children[i])
+				}
+
+				SetRoots(view, parents)
+				SetRoots(view, children)
+			}
+		})
+	}
+}

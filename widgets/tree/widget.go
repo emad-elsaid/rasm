@@ -138,6 +138,7 @@ func (it *Node) Add(children ...*Node) *Node {
 
 	var added *Node
 
+	changed := changedTrees{}
 	count := 0
 
 	for _, c := range children {
@@ -146,12 +147,14 @@ func (it *Node) Add(children ...*Node) *Node {
 				c.SetRef(c)
 			}
 
-			it.addChild(c)
+			it.addChild(c, changed)
 
 			added = c
 			count++
 		}
 	}
+
+	changed.refresh()
 
 	if count == 1 {
 		return added
@@ -333,19 +336,30 @@ func (it *Node) Parent() *Node {
 	return it.parent
 }
 
+type changedTrees map[*Tree]struct{}
+
+func (changed changedTrees) add(tree *Tree) {
+	if tree != nil {
+		changed[tree] = struct{}{}
+	}
+}
+
+func (changed changedTrees) refresh() {
+	for tree := range changed {
+		tree.rowsChanged()
+	}
+}
+
 // treeItemUnlink takes an item out of its parent's kids or its tree's roots.
-func treeItemUnlink(it *Node) {
+func treeItemUnlink(it *Node, changed changedTrees) {
 	if p := it.parent; p != nil {
-		owner := treeOwner(it)
+		changed.add(treeOwner(p))
+
 		if i := slices.Index(p.kids, it); i >= 0 {
 			p.kids = slices.Delete(p.kids, i, i+1)
 		}
 
 		treeItemDetach(it)
-
-		if owner != nil {
-			owner.rowsChanged()
-		}
 
 		return
 	}
@@ -356,7 +370,7 @@ func treeItemUnlink(it *Node) {
 		t.roots = slices.DeleteFunc(t.roots, func(r *Node) bool { return r == it })
 
 		treeClearItems(it, tree)
-		tree.rowsChanged()
+		changed.add(tree)
 	}
 }
 
@@ -465,18 +479,14 @@ func (it *Node) invalidate() {
 }
 
 // addChild moves a child here unless it would create a cycle.
-func (it *Node) addChild(child *Node) {
-	if child == nil {
-		return
-	}
-
+func (it *Node) addChild(child *Node, changed changedTrees) {
 	for a := it; a != nil; a = a.parent {
 		if a == child {
 			return
 		}
 	}
 
-	treeItemUnlink(child)
+	treeItemUnlink(child, changed)
 
 	if it.kids == nil {
 		it.kids = make([]*Node, 0, 4)
@@ -489,7 +499,7 @@ func (it *Node) addChild(child *Node) {
 		child.bindColumns(it.toggleNames)
 	}
 
-	it.rowsChanged()
+	changed.add(treeOwner(it))
 }
 
 func (it *Node) bindColumns(names []string) {
@@ -575,6 +585,7 @@ func SetRoots(n *Tree, roots []*Node) {
 	}
 
 	t := &n.data
+	changed := changedTrees{n: {}}
 	items := make([]*Node, 0, len(roots))
 
 	for _, root := range roots {
@@ -583,7 +594,7 @@ func SetRoots(n *Tree, roots []*Node) {
 		}
 
 		if root.tree != nil && root.tree != n {
-			treeItemUnlink(root)
+			treeItemUnlink(root, changed)
 		}
 
 		root.promoting = true
@@ -606,7 +617,7 @@ func SetRoots(n *Tree, roots []*Node) {
 		treeItemCompact(p)
 
 		p.compacted = false
-		p.rowsChanged()
+		changed.add(treeOwner(p))
 	}
 
 	for _, root := range t.roots {
@@ -628,7 +639,7 @@ func SetRoots(n *Tree, roots []*Node) {
 		}
 	}
 
-	n.rowsChanged()
+	changed.refresh()
 }
 
 func treeIndent(n *Tree) int {

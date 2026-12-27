@@ -182,6 +182,36 @@ func TestTreeFlatten(t *testing.T) {
 }
 
 func TestSetRoots(t *testing.T) {
+	t.Run("Batch moves update both rename positions before returning", func(t *testing.T) {
+		a, b := Item("a", NodeOpts{}), Item("b", NodeOpts{})
+		last := Item("last", NodeOpts{})
+		from := New([]*Node{Item("one", NodeOpts{}, a), Item("two", NodeOpts{}, b), last}, Opt{})
+		dest, target := Item("dest", NodeOpts{}), Item("target", NodeOpts{})
+		to := New([]*Node{dest, target}, Opt{})
+		s, d := coretest.New(from, 220, 180), coretest.New(to, 220, 180)
+
+		defer s.Close()
+		defer d.Close()
+
+		from.BeginRename(4)
+		to.BeginRename(1)
+		SetRoots(to, []*Node{dest, a, b, target})
+		require.Equal(t, 2, from.RenameRow)
+		require.Equal(t, 3, to.RenameRow)
+
+		fromRoot := Row(from, 0)
+		fromRoot.Add(a, b)
+		require.Equal(t, 4, from.RenameRow)
+		require.Equal(t, 1, to.RenameRow)
+
+		s.Key("source", "", 0)
+		s.Key("", "Return", 0)
+		d.Key("destination", "", 0)
+		d.Key("", "Return", 0)
+		require.Equal(t, "source", last.Label())
+		require.Equal(t, "destination", target.Label())
+	})
+
 	t.Run("Reading a row cannot change who owns it", func(t *testing.T) {
 		item := Item("root", NodeOpts{})
 		first := New([]*Node{item}, Opt{})
