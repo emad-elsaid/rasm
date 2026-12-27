@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -113,6 +114,44 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		estimate int
+		nested   bool
+	}{
+		{"configure on remount", 25, false},
+		{"configure with an exact estimate", 100, false},
+		{"configure within a row", 25, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var configured []int
+
+			build := rows(func(int) int { return 100 }, new(int))
+			v := New(20, func(i int) rasm.Widget {
+				row := build(i)
+				rasm.On(row, rasm.Handlers{
+					Configure: func(rasm.Widget, int, int) { configured = append(configured, i) },
+				})
+
+				if tc.nested {
+					return column.New(column.Opt{}, row)
+				}
+
+				return row
+			}, Opt{Height: 100, Estimate: tc.estimate})
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			s.Frame()
+			v.ScrollToItem(10)
+			s.Frame()
+			v.ScrollToItem(0)
+			s.Frame()
+			require.Equal(t, []int{0, 10, 0}, configured)
+		})
+	}
+
 	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
 		v := New(100, rows(func(int) int { return 20 }, new(int)), Opt{Height: 40, Estimate: 20})
 		s := coretest.New(v, 200, 100)
@@ -341,6 +380,38 @@ func TestVirtualList_Mount(t *testing.T) {
 		s.Frame()
 		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
 		require.Equal(t, 250, v.ScrollPos())
+	})
+
+	t.Run("layout from cleanup cannot reenter the mounted range", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		rasm.As[*trackedRow](v.Child(1)).destroy = func() {
+			v.ScrollToItem(10)
+			s.Ctx.Layout()
+		}
+		v.Refresh(1)
+		s.Frame()
+		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
+		require.Equal(t, 250, v.ScrollPos())
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
+	t.Run("shrink during refresh preserves the gap until reflow", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		third := v.Child(2)
+
+		rasm.As[*trackedRow](v.Child(1)).destroy = func() { v.SetCount(19) }
+		v.Refresh(1)
+		s.Frame()
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+		require.Same(t, third, v.Child(2))
 	})
 
 	t.Run("follow append from cleanup", func(t *testing.T) {

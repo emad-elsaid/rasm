@@ -36,6 +36,7 @@ type VirtualList struct {
 	appliedScroll int   // Last input consumed by the row anchor.
 	inset         float32
 	pinned        bool
+	arranging     bool
 	changed       bool // A callback requested another layout.
 	discard       bool // Truncation or prepend invalidated staged rows.
 }
@@ -204,6 +205,13 @@ func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.
 func (v *VirtualList) Arrange(rd *rasm.Renderer) {
+	if v.arranging {
+		return
+	}
+
+	v.arranging = true
+	defer func() { v.arranging = false }()
+
 	v.changed, v.discard = false, false
 	v.anchor()
 	rasm.Natural(v, rd)
@@ -441,12 +449,16 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
 	if h := v.heights.rows[v.heights.origin+index]; h == 0 {
-		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
+		if row.ParentWidget() == nil {
+			// Supply the measurement width without consuming configure events before mount.
+			row.LayoutRect = rasm.R(v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, 0)
+			row.W = row.LayoutRect.Snap().Dx()
+		} else {
+			rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
+		}
 
 		row.ResetMeasurement()
 	} else if row.ParentWidget() == nil {
-		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, h, rd)
-
 		return h
 	}
 
