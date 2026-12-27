@@ -124,6 +124,23 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 }
 
 func TestSidetabs_Reorder(t *testing.T) {
+	t.Run("move first untitled page before layout", func(t *testing.T) {
+		n := New(nil, Opt{})
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		n.Add(a)
+		n.Add(b)
+		require.True(t, n.Move(a, -1))
+		require.Same(t, &a.Base, n.CurrentPage())
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, a.Visible())
+		require.False(t, b.Visible())
+	})
+
 	t.Run("move across multiple selectors and back", func(t *testing.T) {
 		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
 		s := coretest.New(n, 320, 160)

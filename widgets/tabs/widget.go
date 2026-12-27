@@ -485,9 +485,9 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
-// Accept binds reserved titles to earlier pages before another child joins.
+// Accept records the initial selection and reserved titles before another child joins.
 func (n *Strip) Accept(child *rasm.Base) bool {
-	if len(n.Items) <= len(n.order) {
+	if len(n.order) > 0 && len(n.Items) <= len(n.order) {
 		return true
 	}
 
