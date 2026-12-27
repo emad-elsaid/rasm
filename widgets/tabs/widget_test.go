@@ -204,6 +204,28 @@ func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
 }
 
 func TestStrip_ArrangePage(t *testing.T) {
+	t.Run("grab cleanup resizes earlier sibling", func(t *testing.T) {
+		first := labelNode("first")
+		page := &grabPage{onForget: func() { first.SetFontScale(2) }}
+		n := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
+		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := first.H
+
+		s.Press(page.X+5, page.Y+5, 0)
+		require.Same(t, &page.Base, s.Ctx.Grab)
+		require.Nil(t, s.Focus())
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Nil(t, s.Ctx.Grab)
+		require.Greater(t, first.H, height)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
 	for want, name := range []string{"grab redirects selection", "grab redirects outer selection"} {
 		t.Run(name, func(t *testing.T) {
 			page := &grabPage{}

@@ -417,7 +417,6 @@ func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := slices.Clone(n.Pages())
 	current := n.Current
-	ctx := n.owner.Ctx()
 
 	for i, c := range pages {
 		if c.Parent != n.owner || n.Current != current {
@@ -426,11 +425,9 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 			return
 		}
 
-		if i != current && ctx != nil && ctx.Focus.IsWithin(c) {
+		// Suppression callbacks can resize siblings already arranged this pass.
+		if i != current && c.Visible() {
 			n.owner.Reflow()
-			c.SetLayoutHidden(true)
-
-			return
 		}
 
 		c.SetLayoutHidden(i != current)
