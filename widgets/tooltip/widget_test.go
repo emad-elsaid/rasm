@@ -357,6 +357,7 @@ func TestSupport_SetTooltip(t *testing.T) {
 
 		defer s.Close()
 
+		require.Equal(t, "Save file", owner.AccessibleDescription())
 		s.Motion(10, 10, 0)
 
 		for range 2 {

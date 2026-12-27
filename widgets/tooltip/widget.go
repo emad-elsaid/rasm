@@ -46,7 +46,7 @@ type Support struct {
 
 // TooltipText returns the readable text of the configured hint.
 func (s *Support) TooltipText() string {
-	n := rasm.BaseOf(s.Tooltip)
+	n := rasm.InitWidget(s.Tooltip)
 	if !available(n) {
 		return ""
 	}
@@ -355,7 +355,7 @@ func (w *Tooltip) release() {
 }
 
 func (w *Tooltip) borrow() bool {
-	child := rasm.BaseOf(w.source.Tooltip)
+	child := rasm.InitWidget(w.source.Tooltip)
 	if child == w.borrowed && child != nil && child.Parent() == &w.Base {
 		return true
 	}
