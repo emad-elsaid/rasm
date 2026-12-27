@@ -531,6 +531,34 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("input-only modal deadlines", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		tool := newFrameProbe()
+		timers := 0
+
+		ctx.SetHost(rasm.HostFuncs{
+			CanSchedule_: true,
+			AfterFunc: func(time.Duration, func()) rasm.Timer {
+				timers++
+
+				return nil
+			},
+		})
+		tool.RequestFrame(time.Hour)
+		ctx.BeginModal(tool)
+		tool.RequestFrame(time.Minute)
+		require.Zero(t, timers)
+
+		owner.RequestFrame(2 * time.Hour)
+		require.Equal(t, 1, timers)
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Zero(t, tool.frames)
+		require.Equal(t, 1, owner.frames)
+		ctx.EndModal()
+	})
+
 	t.Run("touch overlay opened during frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		layer := newFrameProbe()
