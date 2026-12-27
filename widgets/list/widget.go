@@ -24,7 +24,7 @@ import (
 type List struct {
 	rasm.Base
 	Edit   *editing.Editor
-	Items  []string
+	Items  []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo bool
 
 	value  float64
@@ -112,10 +112,14 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
-// SetItems replaces the row labels and silently clamps the selected index.
+// SetItems cancels any flat-list rename, replaces the labels and silently clamps the selected index.
 func (w *List) SetItems(items []string) {
 	if w == nil {
 		return
+	}
+
+	if _, flat := w.model.(model); flat && w.RenameRow >= 0 {
+		w.cancelRename()
 	}
 
 	w.Items = slices.Clone(items)
@@ -775,6 +779,12 @@ func (w *List) BeginRename(row int) {
 		return
 	}
 
+	if _, flat := ops.(model); flat && w.RenameRow < 0 {
+		w.cancelRename()
+
+		return
+	}
+
 	w.Edit = edit
 }
 
@@ -805,6 +815,16 @@ func (w *List) DeleteSelection() bool {
 // DeleteSurrounding removes text around the caret during a rename.
 func (w *List) DeleteSurrounding(before, after int) bool {
 	return textfield.DeleteSurrounding(&w.Base, w.Edit, before, after)
+}
+
+func (w *List) cancelRename() {
+	w.RenameRow = -1
+
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	}
+
+	w.ClearEdit()
 }
 
 func (w *List) maxScroll() int {

@@ -19,7 +19,9 @@ Double-click a row or press `F2` to rename it.
 
 `list.New(items, value, list.Opt{...})` constructs the
 widget. Set `Rows`, `Icons`, or callbacks in its options.
+Treat `view.Items` as read-only on a mounted list.
 Call `view.SetItems(items)` to replace the labels and keep the selection in range.
+This call cancels any pending rename without calling `OnRename`, even if the labels match.
 Read the current state with `list.ViewItems`, `list.Scroll`, and `list.Editing`.
 
 ## Examples
