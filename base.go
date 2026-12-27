@@ -134,7 +134,6 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
-	ClsViewport    = 1 << 6 // clips child damage and repaints when a direct child moves or resizes
 )
 
 // Init rejects direct initialization without a concrete owner.
@@ -571,6 +570,15 @@ func (n *Base) Pressed() bool {
 func (n *Base) SetGeometry(g Geom) {
 	if n.Geom != nil && *n.Geom == g {
 		return
+	}
+
+	if ctx := n.Ctx(); ctx != nil && (g.HasClip || n.Geom != nil && n.Geom.HasClip) {
+		bounds := ctx.drawingReach(n)
+		old, next := n.Geom.clip(bounds), g.clip(bounds)
+
+		if old != next {
+			ctx.DirtyRect(old.Union(next))
+		}
 	}
 
 	n.Geom = &g
