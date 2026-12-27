@@ -484,7 +484,13 @@ func a11yAddKit(a *a11yCtx, ctx Context, n Source, parent int, name string, name
 			continue
 		}
 
-		it.ID = n.A11yLinks().ID(i)
+		if it.ID.scope == nil {
+			it.ID = n.A11yLinks().ID(i)
+		} else {
+			it.ID.token = r.ID.token
+			it.ID.Key = 0
+		}
+
 		it.Parent = parentIndex(at)
 
 		if !n.Enabled() {
