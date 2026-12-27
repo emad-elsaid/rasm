@@ -233,6 +233,8 @@ func (s *contextDamage) compact() {
 
 type contextFrame struct {
 	callbackDepth     int
+	timer             Timer
+	timerID           uint64
 	timerDue          time.Time
 	arrangeAll        bool
 	reflow            bool
@@ -308,10 +310,20 @@ func (ctx *Context) SetHost(host Host) {
 		host = NoHost{}
 	}
 
+	ctx.stopTimer()
+
+	oldNow, virtual := ctx.Now(), ctx.virtualTime()
+
 	ctx.imageMu.Lock()
 
 	ctx.Host = host
 	ctx.imageMu.Unlock()
+
+	if virtual || ctx.virtualTime() {
+		ctx.rebaseDeadlines(oldNow, ctx.Now())
+	}
+
+	ctx.armTimer()
 }
 
 // OnFree registers a cleanup to run once when the context releases its tree.
@@ -328,6 +340,7 @@ func (ctx *Context) Free() {
 	ctx.closed = true
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
+	ctx.stopTimer()
 
 	ctx.HideTouchOverlay()
 	ctx.DismissHover()
@@ -1981,25 +1994,60 @@ func (ctx *Context) themeText() *theme.Definition {
 	return ctx.style.text
 }
 
+func (ctx *Context) rebaseDeadlines(from, to time.Time) {
+	if due := ctx.touchDue(); !due.IsZero() {
+		ctx.touch.LongPressAt = to.Add(max(due.Sub(from), 0))
+	}
+
+	for _, n := range ctx.frameNodes() {
+		if due := n.frame.wakeAt; !due.IsZero() && n.Ctx() == ctx {
+			n.frame.wakeAt = to.Add(max(due.Sub(from), 0))
+		}
+	}
+}
+
+func (ctx *Context) stopTimer() {
+	ctx.timerID++
+
+	ctx.timerDue = time.Time{}
+
+	if timer := ctx.timer; timer != nil {
+		ctx.timer = nil
+		timer.Stop()
+	}
+}
+
 // armTimer schedules the context's shared frame timer.
 func (ctx *Context) armTimer() {
+	if ctx.closed {
+		return
+	}
+
 	due := earlierDeadline(ctx.mediaDeadline(), ctx.nextFrameWake())
 
 	due = earlierDeadline(due, ctx.touchDue())
 
-	if due.IsZero() || !ctx.Host.CanSchedule() {
-		ctx.timerDue = due
-
+	if due.Equal(ctx.timerDue) {
 		return
 	}
 
-	now := ctx.Now()
-	if !ctx.timerDue.After(due) && ctx.timerDue.After(now) {
-		return
-	}
+	ctx.stopTimer()
 
 	ctx.timerDue = due
-	ctx.Host.After(max(due.Sub(now), 0), ctx.frameTimer)
+
+	if due.IsZero() || !ctx.Host.CanSchedule() {
+		return
+	}
+
+	id := ctx.timerID
+
+	ctx.timer = ctx.Host.After(max(due.Sub(ctx.Now()), 0), func() {
+		if id == ctx.timerID {
+			ctx.timer = nil
+			ctx.timerID++
+			ctx.frameTimer()
+		}
+	})
 }
 
 func earlierDeadline(a, b time.Time) time.Time {
