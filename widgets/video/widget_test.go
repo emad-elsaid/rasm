@@ -504,6 +504,26 @@ func TestPlayer_Time(t *testing.T) {
 }
 
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("suspend playback deadlines until the target is ready", func(t *testing.T) {
+		v := OpenReader(bytes.NewReader(videoclip.Bytes()))
+		v.prepare()
+		deadline := v.image.Deadline
+		require.NotZero(t, deadline)
+
+		v.Seek(3990 * time.Millisecond)
+		require.Zero(t, v.image.Deadline)
+		require.True(t, v.prepare())
+		require.Zero(t, v.image.Deadline)
+
+		first := v.image.Frame
+		v.advance(deadline)
+		require.Same(t, first, v.image.Frame)
+		require.Equal(t, Playing, v.State())
+		finishSeek(t, v)
+		require.NotSame(t, first, v.image.Frame)
+		require.NotZero(t, v.image.Deadline)
+	})
+
 	t.Run("coalesce before opening the reader", func(t *testing.T) {
 		src := bytes.NewReader(videoclip.Bytes())
 		v := OpenReader(src)
