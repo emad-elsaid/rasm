@@ -64,6 +64,11 @@ func (w *CodeEditor) TextValue() string {
 	return w.Textarea.TextValue()
 }
 
+// IndexAt maps window coordinates to a byte offset in the full source.
+func (w *CodeEditor) IndexAt(x, y int) int {
+	return w.sourceOffset(w.Textarea.IndexAt(x, y))
+}
+
 // SetTextValue replaces the document silently and removes any fold.
 func (w *CodeEditor) SetTextValue(s string) {
 	w.replace(s)
@@ -124,17 +129,10 @@ func (w *CodeEditor) Unfold() {
 		return
 	}
 
-	restore := func(i int) int {
-		if i <= w.start {
-			return i
-		}
-
-		return w.end + max(0, i-w.start-len("…"))
-	}
 	a, b, selected := textarea.Selection(&w.Textarea)
-	caret := restore(textarea.Caret(&w.Textarea))
+	caret := w.sourceOffset(textarea.Caret(&w.Textarea))
 
-	a, b = restore(a), restore(b)
+	a, b = w.sourceOffset(a), w.sourceOffset(b)
 
 	w.SetTextValue(w.source)
 
@@ -228,6 +226,14 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
 	w.hint.Plain(line, msg, [4]uint8{255, 255, 255, 255}, rasm.AlignLeft, 4)
 	rd.ClipPop()
+}
+
+func (w *CodeEditor) sourceOffset(i int) int {
+	if w.end == 0 || i <= w.start {
+		return i
+	}
+
+	return w.end + max(0, i-w.start-len("…"))
 }
 
 func (w *CodeEditor) replace(s string) {

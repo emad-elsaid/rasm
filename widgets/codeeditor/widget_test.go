@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -116,6 +117,32 @@ func TestCodeEditor_Key(t *testing.T) {
 	require.True(t, ctx.History.Undo())
 	require.Equal(t, "pr", w.TextValue())
 	require.Len(t, w.Diagnostics(), 1)
+}
+
+func TestCodeEditor_IndexAt(t *testing.T) {
+	const source = "a\nlong line\nz"
+
+	w := New(source, Opt{})
+	s := coretest.New(w, 240, 100)
+
+	defer s.Close()
+
+	s.Frame()
+
+	hit := func(offset int) int {
+		textarea.SetCaret(&w.Textarea, offset)
+
+		r := w.CaretRect()
+
+		return w.IndexAt(r.Min.X, r.Min.Y+r.Dy()/2)
+	}
+	require.Equal(t, len(source), hit(len(source)))
+	require.True(t, w.Fold(0, 1))
+	s.Frame()
+	require.Equal(t, len(source), hit(len("a…\nz")))
+	require.Equal(t, len("a"), hit(len("a")))
+	require.Equal(t, len("a\nlong line"), hit(len("a…")))
+	require.Equal(t, "a…\nz", w.Textarea.TextValue())
 }
 
 func TestCodeEditor_Fold(t *testing.T) {

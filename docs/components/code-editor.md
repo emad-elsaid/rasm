@@ -19,6 +19,7 @@ default. For read-only snippets, use [Code View](/components/code-view).
 These callbacks run synchronously. `Diagnostics()` returns the current
 diagnostics. `Fold(first, last)` uses zero-based line indices. `Unfold()`
 restores the hidden lines. `TextValue()` returns the full source.
+`IndexAt(x, y)` maps window coordinates to a byte offset in the full source without opening the fold.
 
 ```go
 editor := codeeditor.New("package main\n", codeeditor.Opt{
