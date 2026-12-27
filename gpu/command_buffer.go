@@ -2,7 +2,13 @@
 
 package gpu
 
-import "github.com/emad-elsaid/rasm/text"
+import (
+	"slices"
+
+	"github.com/emad-elsaid/rasm/text"
+)
+
+const maxRetainedVertices = 1 << 17 // 3 MiB of coordinates and colors.
 
 // CommandKind identifies one operation in a recorded drawing stream.
 type CommandKind uint8
@@ -31,6 +37,8 @@ type CommandExecutor interface {
 // CommandBuffer records Sink calls in order, copying all transient input.
 type CommandBuffer struct {
 	commands []DrawingCommand
+	coords   [][2]float32
+	colors   [][4]float32
 	fonts    *text.Resources
 }
 
@@ -49,11 +57,13 @@ func (b *CommandBuffer) Commands() []DrawingCommand {
 	return out
 }
 
-// Reset discards all recorded operations.
+// Reset discards all recorded operations and keeps bounded geometry storage for reuse.
 func (b *CommandBuffer) Reset() {
 	clear(b.commands)
 
 	b.commands = b.commands[:0]
+	b.coords = b.coords[:0]
+	b.colors = b.colors[:0]
 }
 
 // Replay executes the stream in its original order.
@@ -164,7 +174,32 @@ func (b *CommandBuffer) textResources() *text.Resources {
 }
 
 func (b *CommandBuffer) record(command DrawingCommand) {
-	b.commands = append(b.commands, command.Clone())
+	switch command.Kind {
+	case CommandTriangles, CommandLines, CommandPoints:
+		command.Coords = storeGeometry(&b.coords, command.Coords)
+		command.Colors = storeGeometry(&b.colors, command.Colors)
+	default:
+		command = command.Clone()
+	}
+
+	b.commands = append(b.commands, command)
+}
+
+func storeGeometry[T any](storage *[]T, values []T) []T {
+	if len(values) == 0 || len(values) > maxRetainedVertices-len(*storage) {
+		return slices.Clone(values)
+	}
+
+	// Earlier commands still own their ranges, so grow without copying them.
+	if len(values) > cap(*storage)-len(*storage) {
+		size := min(maxRetainedVertices, max(len(values), 2*cap(*storage)))
+		*storage = make([]T, 0, size)
+	}
+
+	start := len(*storage)
+	*storage = append(*storage, values...)
+
+	return slices.Clip((*storage)[start:])
 }
 
 var (

@@ -3,6 +3,7 @@
 package gpu
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/text"
@@ -11,6 +12,49 @@ import (
 )
 
 func TestCommandBuffer_Replay(t *testing.T) {
+	t.Run("geometry survives executor mutation and early exit", func(t *testing.T) {
+		buffer := NewCommandBuffer()
+		coords := [][2]float32{{1, 2}, {3, 4}, {5, 6}}
+		colors := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
+		buffer.Triangles(coords, colors)
+		buffer.Lines(coords[:2], colors[:2])
+		buffer.Points(coords[:1], colors[:1], 3)
+		snapshot := buffer.Commands()
+
+		stop := errors.New("stop replay")
+		calls := 0
+		err := buffer.Replay(commandFunc(func(cmd DrawingCommand) error {
+			calls++
+			cmd.Coords[0][0] = 99
+			cmd.Colors[0][0] = 0
+
+			return stop
+		}))
+		require.ErrorIs(t, err, stop)
+		require.Equal(t, 1, calls)
+
+		var replayed []DrawingCommand
+		require.NoError(t, buffer.Replay(commandFunc(func(cmd DrawingCommand) error {
+			replayed = append(replayed, cmd)
+
+			return nil
+		})))
+		require.Equal(t, snapshot, replayed)
+
+		clear(coords)
+		clear(colors)
+
+		for range 2 {
+			buffer.Reset()
+			buffer.Triangles(coords, colors)
+			buffer.Triangles(coords, colors)
+		}
+
+		require.Equal(t, [2]float32{1, 2}, snapshot[2].Coords[0])
+		require.Equal(t, [4]float32{1, 0, 0, 1}, snapshot[2].Colors[0])
+		require.Equal(t, snapshot, replayed)
+	})
+
 	t.Run("standalone buffers replace previous fonts", func(t *testing.T) {
 		target := NewRaster(80, 30)
 		backend := NewSoftwareBackend(target)
@@ -286,6 +330,81 @@ func TestCommandBuffer_BeginFrame(t *testing.T) {
 	require.Equal(t, FontBold, ops[10].FontFlags)
 
 	require.Equal(t, [4]int{}, ops[11].Rect)
+}
+
+func TestCommandBuffer_Reset(t *testing.T) {
+	t.Run("growth preserves batches and reuses storage after small frames", func(t *testing.T) {
+		buffer := NewCommandBuffer()
+		coords := make([][2]float32, 65536)
+		colors := make([][4]float32, len(coords))
+		large := func() {
+			buffer.Reset()
+			coords[0][0], colors[0][0] = 1, 1
+			buffer.Lines(coords, colors)
+			coords[0][0], colors[0][0] = 2, 0
+			buffer.Points(coords, colors, 3)
+
+			// Match the workspace's 5,541 commands.
+			for i := range 5541 - 2 {
+				buffer.Scissor(i, 0, 1, 1)
+			}
+		}
+		large()
+		require.Equal(t, [2]float32{1, 0}, buffer.commands[0].Coords[0])
+		require.Equal(t, [4]float32{1}, buffer.commands[0].Colors[0])
+		require.Equal(t, [2]float32{2, 0}, buffer.commands[1].Coords[0])
+		require.Equal(t, [4]float32{}, buffer.commands[1].Colors[0])
+
+		allocs := testing.AllocsPerRun(3, func() {
+			buffer.Reset()
+			buffer.Triangles(coords[:6], colors[:6])
+			large()
+		})
+		require.Zero(t, allocs)
+	})
+
+	t.Run("nil and empty slices stay distinct", func(t *testing.T) {
+		buffer := NewCommandBuffer()
+		buffer.Points([][2]float32{{1, 2}}, [][4]float32{{1}}, 1)
+		buffer.Reset()
+		buffer.Lines(nil, [][4]float32{})
+		buffer.Points([][2]float32{}, nil, 2)
+
+		require.Equal(t, []DrawingCommand{
+			{Kind: CommandLines, Colors: [][4]float32{}},
+			{Kind: CommandPoints, Coords: [][2]float32{}, Size: 2},
+		}, buffer.Commands())
+	})
+
+	t.Run("clears command references", func(t *testing.T) {
+		buffer := NewCommandBuffer()
+		buffer.Text(0, 0, "title", 12, [4]float32{})
+		buffer.Mesh([]MeshVertex{{}}, []uint32{0}, &Texture{}, 0, 0, 0)
+		buffer.Image(0, 0, 1, 1, &Pixmap{PX: []uint32{1}}, &[4]float32{}, 1, 0)
+		buffer.Points([][2]float32{{1, 2}}, [][4]float32{{1}}, 1)
+		buffer.Reset()
+
+		for _, cmd := range buffer.commands[:cap(buffer.commands)] {
+			require.Zero(t, cmd)
+		}
+	})
+
+	t.Run("oversized frames record in full without unbounded retention", func(t *testing.T) {
+		buffer := NewCommandBuffer()
+		coords := make([][2]float32, maxRetainedVertices+1)
+		colors := make([][4]float32, len(coords))
+		coords[maxRetainedVertices] = [2]float32{1, 2}
+		colors[maxRetainedVertices] = [4]float32{1}
+		buffer.Points(coords, colors, 2)
+		clear(coords)
+		clear(colors)
+
+		require.Equal(t, [2]float32{1, 2}, buffer.commands[0].Coords[maxRetainedVertices])
+		require.Equal(t, [4]float32{1}, buffer.commands[0].Colors[maxRetainedVertices])
+		buffer.Reset()
+		require.LessOrEqual(t, cap(buffer.coords), maxRetainedVertices)
+		require.LessOrEqual(t, cap(buffer.colors), maxRetainedVertices)
+	})
 }
 
 func TestCommandBuffer_Commands(t *testing.T) {
