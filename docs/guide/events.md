@@ -97,6 +97,26 @@ Numeric fields use `float64` even for integer input. `number.New` uses the
 starting value as the reset default unless you specify `number.Opt.Default`.
 Call `SetDefault` to change the reset value without changing the displayed value.
 
+### Changes to tabs, ID selectors, and directions
+
+Use `Select`, `SetIDSelectorValue`, or `SetNormalBallValue` to report a change.
+Tabs and side tabs share the same selection behavior.
+
+| Operation | What listeners receive |
+|---|---|
+| Set the initial value in `New` | No event |
+| Repeat the same index, name, or normalized direction | No event from the setter |
+| Call `SetCurrent`, `SetIDSelectorValueSilent`, or `SetColor` | No event |
+| Change the value with a notifying setter | One `ChangeEvent` from the control |
+| Select a different tab, rename an item, or drag the ball | One event from the control per change |
+| Change the value with a notifying setter before mounting or after removal | Only the control’s local handler receives the event |
+
+`ChangeEvent.Deliver` calls `Context.Deliver` for mounted controls.
+The context calls `Tap`, then any forwarding target, then the source handler.
+The source handler runs `OnChange`. A tab event carries the selected index in `A`.
+For composite controls, check `N` to distinguish the control’s event from its children’s events.
+Undoing a rename reports the restored name once. Calling a setter outside input creates no undo entry.
+
 ## Panels and tabs
 
 ```go
