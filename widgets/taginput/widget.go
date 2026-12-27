@@ -35,7 +35,7 @@ func New(tags []string, o Opt) *TagInput {
 
 	w := &TagInput{}
 	layout := flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
-	w.layout.Init(w, layout, nil)
+	w.layout.InitFor(w, layout, nil)
 
 	w.field = textfield.New("", "", textfield.Opt{
 		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,

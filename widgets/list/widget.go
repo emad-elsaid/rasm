@@ -74,7 +74,7 @@ type marking interface {
 func New(items []string, value int, o Opt) *List {
 	widget := &List{}
 
-	widget.Init(model{widget})
+	widget.ConfigureModel(model{widget})
 	rasm.InitBase(widget)
 
 	o.Apply(widget)
@@ -219,8 +219,8 @@ func (w *List) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 
-// Init attaches a model whose row indices stay stable until the next Init unless it supplies RowID(int) a11y.ID.
-func (w *List) Init(m rowModel) {
+// ConfigureModel binds a model with stable indices or explicit RowID(int) a11y.ID identities.
+func (w *List) ConfigureModel(m rowModel) {
 	w.model, w.Hot, w.RenameRow = m, -1, -1
 	w.marker, _ = m.(marking)
 	w.modelID = nil

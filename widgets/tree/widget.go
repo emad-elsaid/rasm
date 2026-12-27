@@ -70,7 +70,7 @@ type treeData struct {
 func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
-	widget.Init(model{widget})
+	widget.ConfigureModel(model{widget})
 
 	widget.Striped = true
 	rasm.InitBase(widget)

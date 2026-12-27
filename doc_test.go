@@ -405,11 +405,15 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate sample for %s", name)
-			require.Equal(t, name, strings.ReplaceAll(rasm.BaseOf(w).Type(), "_", ""), "widget identity: %T", w)
+
+			base := w.BaseWidget()
+			w.Init()
+			require.Same(t, w, base.Widget)
+			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
 			samples[name] = true
 
-			rasm.BaseOf(w).Free()
+			base.Free()
 		}
 
 		for _, dir := range dirs {

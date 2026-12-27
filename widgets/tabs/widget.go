@@ -34,7 +34,7 @@ func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
 
 	rasm.InitBase(w)
-	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
+	w.InitFor(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 	o.Apply(w)
 
 	titles := make([]string, len(pages))
@@ -407,8 +407,8 @@ type Strip struct {
 	shown, goal, paging int
 }
 
-// Init binds the strip to its owner and axis-specific page reveal operation.
-func (n *Strip) Init(owner *rasm.Base, reveal func(int)) {
+// InitFor binds the strip to its owner and axis-specific page reveal operation.
+func (n *Strip) InitFor(owner *rasm.Base, reveal func(int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.Hot = -1

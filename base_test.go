@@ -152,6 +152,19 @@ func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 
+func TestBase_Init(t *testing.T) {
+	w := &captionFixture{Text: "Title"}
+
+	var widget Widget = w
+
+	require.Panics(t, widget.Init)
+	require.Nil(t, w.Widget)
+
+	InitBase(w)
+	widget.Init()
+	require.Same(t, w, w.Widget)
+}
+
 func TestInitBase(t *testing.T) {
 	t.Run("Base state stays generic", func(t *testing.T) {
 		pkg := kernelTypes(t)

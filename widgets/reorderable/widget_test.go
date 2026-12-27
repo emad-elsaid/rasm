@@ -36,6 +36,14 @@ func TestNew(t *testing.T) {
 	require.False(t, tooltip.Visible(s.Ctx))
 }
 
+func TestReorderable_Init(t *testing.T) {
+	var w Reorderable
+
+	w.Init()
+	require.Same(t, &w, w.Widget)
+	require.Equal(t, "reorderable", w.Type())
+}
+
 func TestReorderable_Detach(t *testing.T) {
 	w := New(Opt{}, text.New("A", text.Opt{}), text.New("B", text.Opt{}))
 	s := coretest.New(scroll.New(w, scroll.Opt{}), 200, 16)

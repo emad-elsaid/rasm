@@ -6,7 +6,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/stretchr/testify/require"
@@ -17,6 +16,10 @@ type placedPopupWidget struct {
 	pl rasm.PopupPlacement
 }
 
+func (p *placedPopupWidget) Init() {
+	p.InitFor(p)
+}
+
 func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 	return &p.pl
 }
@@ -24,7 +27,7 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
 	owner := column.New(column.Opt{}).BaseWidget()
 	popup := &placedPopupWidget{pl: pl}
-	popup.Init(popup, flex.Opt{Direction: flex.Column}, nil)
+	popup.Init()
 
 	p := popup.BaseWidget()
 	p.Add(text.New("some popup text", text.Opt{}))
