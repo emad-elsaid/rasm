@@ -318,6 +318,12 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 		return
 	}
 
+	if !w.borrow() {
+		ctx.DismissHover()
+
+		return
+	}
+
 	old := rasm.NodeRect(w)
 
 	if w.borrowed.W > 0 && !ctx.Reflowing() {

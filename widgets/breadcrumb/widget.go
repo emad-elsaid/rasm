@@ -51,6 +51,8 @@ func (w *Breadcrumb) SetPath(path []string) {
 // InvalidateContent keeps the mounted trail while its labels match the current path.
 func (w *Breadcrumb) InvalidateContent() {
 	if w.matchesPath() {
+		w.syncButtons()
+
 		return
 	}
 
@@ -91,10 +93,7 @@ func (w *Breadcrumb) InvalidateContent() {
 // SetEnabled toggles navigation for every ancestor.
 func (w *Breadcrumb) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
-
-	for _, child := range w.ChildBases() {
-		child.SetEnabled(on)
-	}
+	w.syncButtons()
 }
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
@@ -152,4 +151,12 @@ func (w *Breadcrumb) matchesPath() bool {
 	}
 
 	return true
+}
+
+func (w *Breadcrumb) syncButtons() {
+	for i := 0; i+1 < w.ChildCount(); i += 2 {
+		if b := w.ChildBase(i); b.Disabled != w.Disabled {
+			b.SetEnabled(w.Enabled())
+		}
+	}
 }

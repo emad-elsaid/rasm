@@ -8,11 +8,44 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestBreadcrumb_Init(t *testing.T) {
+	t.Run("retained buttons follow navigation state", func(t *testing.T) {
+		var visits []int
+
+		w := &Breadcrumb{
+			Disabled:   true,
+			Path:       []string{"Root", "Leaf"},
+			OnNavigate: func(i int) { visits = append(visits, i) },
+		}
+		s := coretest.New(w, 360, 60)
+
+		defer s.Close()
+
+		home := w.ChildBase(0)
+
+		w.Disabled = false
+		w.Redraw()
+		s.Frame()
+		s.Click(home.X+2, home.Y+2, 0)
+		require.Equal(t, []int{0}, visits)
+
+		w.SetEnabled(false)
+
+		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: home}
+		s.Ctx.Popups.Open(panel, w, nil)
+		require.Same(t, panel, home.ParentWidget())
+		w.SetEnabled(true)
+		require.True(t, home.Enabled())
+		s.Ctx.Popups.CloseAll()
+		w.SetPath(w.Path)
+		require.Same(t, home, w.ChildBase(0))
+	})
+
 	t.Run("redraw updates the path without replacing unchanged buttons", func(t *testing.T) {
 		w := &Breadcrumb{Path: []string{"Home", "Work"}}
 		s := coretest.New(w, 360, 60)

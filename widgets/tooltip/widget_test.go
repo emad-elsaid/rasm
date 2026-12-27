@@ -65,6 +65,30 @@ func TestTooltip_Hit(t *testing.T) {
 }
 
 func TestSupport_HoverOverlay(t *testing.T) {
+	t.Run("live hint replacement during hover", func(t *testing.T) {
+		previous := tooltip.Text("Previous")
+		owner := &button.Button{Tooltip: previous}
+		s := coretest.New(owner, 240, 100)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		s.Advance(time.Second)
+		require.True(t, tooltip.Visible(s.Ctx))
+
+		owner.Tooltip = &text.Text{Text: "Current"}
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.Same(t, owner.Tooltip, s.Ctx.HoverLayer().Child(0))
+		require.Nil(t, previous.BaseWidget().Parent())
+
+		owner.Tooltip = nil
+		owner.Redraw()
+		s.Frame()
+		require.Nil(t, s.Ctx.HoverLayer())
+	})
+
 	t.Run("Window image codecs", func(t *testing.T) {
 		const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="50" viewBox="0 0 80 50"><rect width="80" height="50" fill="#ff0000"/></svg>`
 
