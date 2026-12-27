@@ -505,7 +505,7 @@ func (n *Strip) SelectTab(i int) {
 	n.revealTab(i)
 
 	if changed {
-		rasm.Emit(n.owner, rasm.EvChange, nil, float64(i), 0)
+		rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 	}
 }
 
@@ -716,9 +716,7 @@ func (n *Strip) Select(i int) {
 
 	n.SetCurrent(i)
 
-	if h := rasm.Callbacks(n.owner.Widget()); h.Change != nil {
-		h.Change(n.owner.Widget())
-	}
+	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 }
 
 func (n *Strip) stripPeek() int {

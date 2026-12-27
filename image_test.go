@@ -82,7 +82,7 @@ func TestContext_ImageCache(t *testing.T) {
 		path := writeCachePNG(t, 4, 4)
 
 		a.SetBudget(0)
-		a.SetNotify(func(any) { require.Equal(t, 1, a.Poll()) }, nil)
+		a.SetNotify(func() { require.Equal(t, 1, a.Poll()) })
 
 		require.Nil(t, b.Get(path, imgFit()))
 		require.Nil(t, a.Get(path, imgFit()))
@@ -568,11 +568,11 @@ func TestImageCache_SetNotify(t *testing.T) {
 	path := writeCachePNG(t, 2, 2)
 	calls := 0
 
-	cache.SetNotify(func(any) {
+	cache.SetNotify(func() {
 		calls++
 
 		require.Equal(t, 1, cache.Poll())
-	}, nil)
+	})
 	cache.Prefetch(path, imbuf.ImageFit{Fit: FitFill, BoxW: 2, BoxH: 2, PosX: 0.5, PosY: 0.5})
 	require.Equal(t, 1, calls)
 	require.Equal(t, 1, cache.Stats().Decoded)

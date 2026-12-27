@@ -16,6 +16,53 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTable_SortBy(t *testing.T) {
+	data := []int{2, 0, 10, 13}
+	calls := map[int]int{}
+
+	text := func(i int) string {
+		calls[i]++
+
+		return strconv.Itoa(i % 11)
+	}
+	w := New([]Column[int]{{Text: text}, {Text: text, Compare: cmp.Compare[int]}}, data, Opt{})
+	w.SetFilter(func(i int) bool { return i > 0 })
+	w.Select(3)
+
+	for _, tc := range []struct {
+		name       string
+		column     int
+		descending bool
+		order      []int
+	}{
+		{"lexical", 0, false, []int{2, 0, 3}},
+		{"descending", 0, true, []int{0, 3, 2}},
+		{"numeric", 1, false, []int{0, 2, 3}},
+		{"source", -1, false, []int{0, 2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clear(calls)
+			w.SortBy(tc.column, tc.descending)
+			require.Equal(t, tc.order, w.order)
+			require.Equal(t, 3, w.Selected())
+			require.Equal(t, []int{2, 0, 10, 13}, data)
+
+			want := map[int]int{}
+			if tc.column == 0 {
+				want = map[int]int{2: 1, 10: 1, 13: 1}
+			}
+
+			require.Equal(t, want, calls)
+		})
+	}
+
+	clear(calls)
+	w.SortBy(-1, false)
+	w.SetFilter(func(i int) bool { return i == 2 })
+	w.SortBy(0, false)
+	require.Empty(t, calls)
+}
+
 func TestNew(t *testing.T) {
 	type entry struct {
 		name  string
