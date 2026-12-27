@@ -291,7 +291,9 @@ func TestBase_Free(t *testing.T) {
 
 		child.Retained = true
 
-		subtree := newTestStack(child)
+		destroyed := 0
+		subtree := InitBase(&freeFixture{free: func() { destroyed++ }})
+		subtree.Add(child)
 		parent.Add(subtree)
 
 		sibling := InitBase(new(wakeProbe))
@@ -310,12 +312,45 @@ func TestBase_Free(t *testing.T) {
 		sibling.RequestFrame(4 * time.Hour)
 		child.RequestFrame(time.Hour)
 		subtree.Free()
+		require.Equal(t, 1, destroyed)
+		require.Nil(t, subtree.Parent)
+		require.Empty(t, dst.Root.Kids)
 		require.Nil(t, child.Parent)
 		require.Zero(t, dst.nextFrameWake())
 		require.Equal(t, sibling.frame.wakeAt, src.nextFrameWake())
 
 		require.True(t, src.Root.Add(child))
 		require.Equal(t, time.Hour, src.nextFrameWake().Sub(src.Now()))
+	})
+
+	t.Run("destination callbacks cannot restart destruction", func(t *testing.T) {
+		var calls []string
+
+		src := &detachFixture{detach: func(*Base) {}}
+		dst := &detachFixture{
+			detach: func(n *Base) {
+				calls = append(calls, "detach")
+
+				n.Free()
+			},
+			detached: func(n *Base) {
+				calls = append(calls, "detached")
+
+				require.False(t, src.Add(n))
+			},
+		}
+
+		InitBase(src)
+		InitBase(dst)
+
+		src.detached = func(n *Base) { require.True(t, dst.Add(n)) }
+
+		child := InitBase(&freeFixture{free: func() { calls = append(calls, "destroy") }})
+		src.Add(child)
+		child.Free()
+		require.Equal(t, []string{"detach", "detached", "destroy"}, calls)
+		require.Nil(t, child.Parent)
+		require.Empty(t, dst.Kids)
 	})
 
 	t.Run("Destroy requests a later sibling frame after remount", func(t *testing.T) {

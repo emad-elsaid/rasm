@@ -258,7 +258,7 @@ func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 // NewContextWithResources borrows application resources; nil caches select isolated storage.
 func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context {
 	root := constructedBase(w)
-	if root != nil && (root.Parent != nil || root.ctxRoot != nil) {
+	if !root.mountable() {
 		root = nil
 	}
 
@@ -455,7 +455,7 @@ func (ctx *Context) SetHeader(w Widget) {
 	header := constructedBase(w)
 	old := ctx.Header()
 
-	if header == old || (header != nil && (header.Parent != nil || header.ctxRoot != nil)) {
+	if header == old || header != nil && !header.mountable() {
 		return
 	}
 
@@ -838,7 +838,7 @@ func (ctx *Context) ShowTouchOverlay() bool {
 	}
 
 	layer := BaseOf(provider.TouchOverlay())
-	if layer == nil || layer.Parent != nil || layer.ctxRoot != nil {
+	if !layer.mountable() {
 		return false
 	}
 
@@ -988,7 +988,7 @@ func (ctx *Context) StartHover(immediate bool) {
 	layer := provider.HoverOverlay(owner, immediate)
 	n := BaseOf(layer)
 
-	if n == nil || n.Parent != nil || n.ctxRoot != nil {
+	if !n.mountable() {
 		return
 	}
 
@@ -1011,7 +1011,7 @@ func (ctx *Context) HoverTarget() *Base {
 // BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
 	tool := BaseOf(w)
-	if ctx == nil || tool == nil || tool.ctxRoot != nil || tool.Parent != nil {
+	if ctx == nil || !tool.mountable() {
 		return
 	}
 

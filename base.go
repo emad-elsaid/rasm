@@ -38,6 +38,7 @@ type Base struct {
 	layoutScale                 float32
 	Corners                     int
 	layoutHidden                bool
+	freeing, finalizing         bool
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
 	events, arrange, configured bool
@@ -289,7 +290,7 @@ func (n *Base) AddAt(w Widget, index int) bool {
 	}
 
 	child := constructedBase(w)
-	if child == nil || child == n || child.ctxRoot != nil {
+	if child == nil || child == n || child.ctxRoot != nil || child.finalizing {
 		return false
 	}
 
@@ -791,7 +792,18 @@ func (n *Base) Reflow() {
 	}
 }
 
+func (n *Base) mountable() bool {
+	return n != nil && n.Parent == nil && n.ctxRoot == nil && !n.finalizing
+}
+
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
+	if n.freeing {
+		return
+	}
+
+	n.freeing = true
+	defer func() { n.freeing, n.finalizing = false, false }()
+
 	if hooks != nil {
 		hooks.NodeFree(n)
 	} else {
@@ -804,32 +816,26 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
 
-	if owner := n.Ctx(); owner != nil {
-		ctx = owner
+	// Detached may have remounted the widget. Reject further mounts during cleanup.
+	n.finalizing = true
+
+	if n.Parent != nil {
+		nodeDetach(n, nil)
 	}
 
-	if ctx != nil {
-		dirty := false
-
+	if ctx := n.ctxRoot; ctx != nil {
 		if ctx.Root == n {
 			ctx.Root = nil
-			dirty = true
-		}
-
-		if ctx.Header() == n {
+		} else {
 			ctx.viewport.header = nil
-			dirty = true
 		}
 
-		ctx.dropLift(n) // a root freed without a detach still drops its float
+		ctx.dropLift(n)
 
-		if dirty {
-			ctx.LayoutDirty = true // its band no longer exists
-			ctx.Request()
+		ctx.LayoutDirty = true
+		ctx.Request()
 
-			n.ctxRoot = nil
-		}
-
+		n.ctxRoot = nil
 		ctx.unmountTree(n, nil)
 	}
 
@@ -847,11 +853,6 @@ func (n *Base) freeContents(hooks *a11y.Hooks) {
 
 	n.Kids = nil
 	n.frame = nil
-
-	// A detach callback may have mounted this subtree again.
-	if owner := n.Ctx(); owner != nil && owner.firstWake.IsWithin(n) {
-		owner.refreshFrameWake()
-	}
 
 	// A finalizer can request a frame on a later sibling.
 	for _, c := range kids {
