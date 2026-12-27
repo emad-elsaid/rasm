@@ -38,7 +38,7 @@ type VirtualList struct {
 	pinned        bool
 	arranging     bool
 	changed       bool // A callback requested another layout.
-	discard       bool // Truncation or prepend invalidated staged rows.
+	discard       bool // A callback invalidated staged rows.
 }
 
 type incoming struct {
@@ -232,6 +232,11 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 
 	v.Scroll = v.appliedScroll
 	v.pinned = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
+}
+
+// Destroy tells an in-progress mount to free its staged rows instead of inserting them.
+func (v *VirtualList) Destroy() {
+	v.discard = true
 }
 
 func (v *VirtualList) requestLayout() {
@@ -431,6 +436,7 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) fl
 
 	if h == 0 || row.Parent() == nil {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, cmp.Or(h, v.heights.estimate), rd)
+
 		if h != 0 {
 			return h
 		}
