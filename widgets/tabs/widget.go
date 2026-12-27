@@ -484,6 +484,18 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
+// Accept binds reserved titles to earlier pages before another child joins.
+func (n *Strip) Accept(*rasm.Base) bool {
+	n.bindReserved()
+
+	return true
+}
+
+// Detach binds reserved titles before a departing page loses its position.
+func (n *Strip) Detach(*rasm.Base) {
+	n.bindReserved()
+}
+
 // Detached releases a strip control after it leaves the child list.
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
@@ -788,6 +800,12 @@ func (n *Strip) Select(i int) {
 	n.SetCurrent(i)
 
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
+}
+
+func (n *Strip) bindReserved() {
+	if len(n.Items) > len(n.order) {
+		n.Pages()
+	}
 }
 
 func (n *Strip) isControl(child *rasm.Base) bool {

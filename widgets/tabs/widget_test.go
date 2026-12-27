@@ -745,6 +745,29 @@ func TestStrip_SyncPages(t *testing.T) {
 }
 
 func TestStrip_SetItems(t *testing.T) {
+	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A", "B", "C"})
+
+		a, b := labelNode("first"), labelNode("second")
+		n.Add(a)
+		n.Add(b)
+		n.Move(b, 0)
+		require.Equal(t, []string{"B", "A"}, n.Titles())
+
+		c := labelNode("third")
+		n.Add(c)
+		n.Remove(c)
+		n.Add(labelNode("fourth"))
+
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, []string{"B", "A", ""}, n.Titles())
+	})
+
 	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
 		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },
 	})

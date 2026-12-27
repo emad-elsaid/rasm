@@ -104,6 +104,8 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 // Detach hides a departing page's selector until layout reconciles the strip.
 func (n *Sidetabs) Detach(child *rasm.Base) {
 	if len(n.buttons) == 0 {
+		n.Strip.Detach(child)
+
 		return
 	}
 
