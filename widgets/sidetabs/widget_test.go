@@ -32,6 +32,40 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	return n
 }
 
+type removingPopup struct {
+	rasm.Base
+	tabs *Sidetabs
+}
+
+func (p *removingPopup) Destroy() {
+	p.tabs.Remove(p.tabs.Pages()[1])
+	p.tabs.Pages()
+	p.tabs.SetItems([]string{"Alpha"})
+}
+
+func TestSidetabs_SyncButtons(t *testing.T) {
+	n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+	s := coretest.New(n, 320, 160)
+
+	defer s.Close()
+
+	s.Frame()
+
+	a := n.buttons[0]
+	popup := &removingPopup{tabs: n}
+	s.Ctx.Popups.Open(rasm.InitBase(popup), n.buttons[2], nil)
+	n.Remove(n.Pages()[2])
+	s.Frame()
+	require.Equal(t, []string{"Alpha"}, n.Titles())
+	require.Len(t, n.buttons, 1)
+	require.Same(t, a, n.buttons[0])
+	require.Equal(t, "Alpha", tooltip.Of(a))
+
+	n.Relayout()
+	s.Frame()
+	require.Same(t, a, n.buttons[0])
+}
+
 func TestSidetabs_Reorder(t *testing.T) {
 	t.Run("prepend while pressing B", func(t *testing.T) {
 		var changes []int

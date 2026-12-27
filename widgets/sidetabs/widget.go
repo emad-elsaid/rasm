@@ -248,8 +248,7 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the current page to the right of the icon strip.
 func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
-	titles := n.Titles()
-	n.syncButtons(len(titles))
+	titles := n.syncButtons()
 
 	r := n.LayoutRect
 	bw, _ := sideMetrics(rd)
@@ -479,26 +478,39 @@ func (n *Sidetabs) reorder(order []int) {
 	n.pending, n.ItemIcons, n.Groups = buttons, marks, groups
 }
 
-func (n *Sidetabs) syncButtons(count int) {
-	if n.pending == nil && len(n.buttons) == count {
-		return
+func (n *Sidetabs) removeObsoleteButtons() bool {
+	kept := make(map[*rasm.Base]bool, len(n.pending))
+	for _, b := range n.pending {
+		kept[b] = true
+	}
+
+	var obsolete []*rasm.Base
+
+	for _, b := range slices.Backward(n.buttons) {
+		if !kept[b] {
+			obsolete = append(obsolete, b)
+		}
+	}
+
+	for _, b := range obsolete {
+		n.Remove(b)
+	}
+
+	return len(obsolete) > 0
+}
+
+func (n *Sidetabs) syncButtons() []string {
+	titles := n.Titles()
+	if n.pending == nil && len(n.buttons) == len(titles) {
+		return titles
+	}
+
+	for n.pending != nil && n.removeObsoleteButtons() {
+		titles = n.Titles()
 	}
 
 	buttons := n.buttonOrder()
-	if n.pending != nil {
-		kept := make(map[*rasm.Base]bool, len(n.pending))
-		for _, b := range n.pending {
-			kept[b] = true
-		}
-
-		for _, b := range slices.Backward(n.buttons) {
-			if !kept[b] {
-				n.Remove(b)
-			}
-		}
-	}
-
-	for len(buttons) < count {
+	for len(buttons) < len(titles) {
 		buttons = append(buttons, nil)
 	}
 
@@ -517,6 +529,8 @@ func (n *Sidetabs) syncButtons(count int) {
 	}
 
 	n.buttons, n.pending = buttons, nil
+
+	return titles
 }
 
 func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
