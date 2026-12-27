@@ -30,6 +30,7 @@ type IDSelector struct {
 	duplicate button.Button
 	unlink    button.Button
 	layout    flex.Layout
+	initial   string
 	suspended [5]bool
 }
 
@@ -53,6 +54,8 @@ func (w *IDSelector) Init() {
 
 	w.layout = flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	w.layout.Bind(w, nil)
+
+	w.initial = w.Name.Text
 	w.syncBrowse()
 	w.Browse.SetDefault(w.Browse.Value)
 
@@ -65,10 +68,7 @@ func (w *IDSelector) Init() {
 			w.OnChange(w.Name.Text)
 		}
 	}})
-	afterChange(&w.Browse.Base, func() {
-		updateIDSelection(w, w.Browse.ItemText(int(w.Browse.Value)), true)
-	})
-	afterChange(&w.Name.Base, func() { idSelectorRenamed(w, w.Name.Text) })
+	w.bindChanges()
 }
 
 // ChildCount returns the number of controls in the selector.
@@ -103,6 +103,27 @@ func (w *IDSelector) SetEnabled(on bool) {
 			w.suspended[i] = !on
 			child.SetEnabled(on)
 		}
+	}
+}
+
+// TextValue returns the selected name, even if it is absent from the menu.
+func (w *IDSelector) TextValue() string {
+	return w.Name.Text
+}
+
+// SetTextValue replaces the selection and any draft without notifying listeners.
+func (w *IDSelector) SetTextValue(name string) {
+	w.Name.SetTextValue(name)
+	w.syncBrowse()
+}
+
+// SetValueString selects a name without renaming any item and reports changes.
+func (w *IDSelector) SetValueString(name string) {
+	changed := name != w.Name.Text
+	w.SetTextValue(name)
+
+	if changed {
+		rasm.ChangeEvent{N: &w.Base}.Deliver()
 	}
 }
 
@@ -144,23 +165,54 @@ func (w *IDSelector) defaults() {
 }
 
 func (w *IDSelector) syncBrowse() {
-	if w.Name.Text == "" {
-		// An index past the last item lets any pick change the empty selection.
-		w.Browse.SetValueInitial(float64(len(w.Browse.Items)))
-	} else if i := slices.Index(w.Browse.Items, w.Name.Text); i >= 0 {
-		w.Browse.SetValueInitial(float64(i))
-	}
+	w.Browse.SetValueInitial(w.choiceIndex(w.Name.Text))
 }
 
-// Run after the child's callbacks without taking a replaceable handler slot.
-func afterChange(child *rasm.Base, changed func()) {
-	dispatch := child.On
+func (w *IDSelector) choiceIndex(name string) float64 {
+	if i := slices.Index(w.Browse.Items, name); name != "" && i >= 0 {
+		return float64(i)
+	}
 
-	child.On = func(e rasm.Event) {
-		dispatch(e)
+	// Reset must still change the dropdown when both names are missing.
+	return float64(len(w.Browse.Items) + scalar.Btoi(name != w.initial))
+}
+
+func (w *IDSelector) bindChanges() {
+	undo := !w.Browse.NoUndo
+	browse := w.Browse.On
+
+	// Record names on the selector instead of mutable indices on the dropdown.
+	w.Browse.NoUndo = true
+	w.Browse.On = func(e rasm.Event) {
+		change, ok := e.(rasm.ChangeEvent)
+		if !ok {
+			browse(e)
+
+			return
+		}
+
+		name := w.Browse.ItemText(int(change.A))
+		if name == "" && change.A == w.Browse.Defval {
+			name = w.initial
+		}
+
+		if undo && name != w.Name.Text {
+			rasm.RecordUndo(w, rasm.UndoText)
+		}
+
+		browse(e)
+		w.SetValueString(name)
+	}
+
+	rename := w.Name.On
+
+	w.Name.On = func(e rasm.Event) {
+		previous := w.Browse.ItemText(int(w.Browse.Value))
+
+		rename(e)
 
 		if _, ok := e.(rasm.ChangeEvent); ok {
-			changed()
+			idSelectorRenamed(w, previous)
 		}
 	}
 }
@@ -191,6 +243,7 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 
 	n.Browse.SetItems(items)
 	n.syncBrowse()
+	n.Browse.SetDefault(n.choiceIndex(n.initial))
 }
 
 // Value returns the text in the name field.
@@ -199,17 +252,21 @@ func Value(n *IDSelector) string {
 		return ""
 	}
 
-	return n.Name.Text
+	return n.TextValue()
 }
 
 // SetIDSelectorValue sets the name and selection and reports the change.
 func SetIDSelectorValue(n *IDSelector, name string) {
-	updateIDSelection(n, name, true)
+	if n != nil {
+		n.SetValueString(name)
+	}
 }
 
 // SetIDSelectorValueSilent sets the name and selection without notifying.
 func SetIDSelectorValueSilent(n *IDSelector, name string) {
-	updateIDSelection(n, name, false)
+	if n != nil {
+		n.SetTextValue(name)
+	}
 }
 
 // FakeUser is the fake-user toggle's state.
@@ -267,27 +324,14 @@ func Unlink(n *IDSelector) {
 	}
 }
 
-// updateIDSelection writes the name and selection, optionally notifying.
-func updateIDSelection(n *IDSelector, name string, notify bool) {
-	if n == nil {
-		return
-	}
-
-	changed := name != n.Name.Text
-	n.Name.SetTextValue(name)
-	n.syncBrowse()
-
-	if notify && changed {
-		rasm.ChangeEvent{N: &n.Base}.Deliver()
-	}
-}
-
 // idSelectorRenamed renames the selected item in place when the name is unused.
-func idSelectorRenamed(n *IDSelector, name string) {
-	items := Items(n)
-	oldIndex := int(n.Browse.Value)
+func idSelectorRenamed(n *IDSelector, previous string) {
+	name := n.Name.Text
+	oldIndex := slices.Index(n.Browse.Items, previous)
 
-	if oldIndex >= 0 && oldIndex < len(items) && name != "" && !slices.Contains(items, name) {
+	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(n.Browse.Items, name) {
+		items := Items(n)
+
 		items[oldIndex] = name
 		SetIDSelectorItems(n, items)
 	} else {
