@@ -243,6 +243,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		commands := NewCommandBuffer()
 		r.AttachSink(commands)
 		r.FillRect(1, 2, 8, 8, [4]float32{1, 0, 0, 1})
+
 		first := commands.Commands()
 		spare := r.stream.spare
 		require.NotNil(t, spare.co)
@@ -251,6 +252,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.FillRect(9, 10, 8, 8, [4]float32{0, 0, 1, 1})
 		require.Same(t, &spare.co[:1][0], &r.stream.spare.co[:1][0])
 		require.Same(t, &spare.col[:1][0], &r.stream.spare.col[:1][0])
+
 		got := commands.Commands()
 		require.Len(t, got, len(first)+1)
 		require.Equal(t, first, got[:len(first)])

@@ -25,6 +25,7 @@ func BenchmarkRaster_EmitRawBatch(b *testing.B) {
 
 	frame := commands.Commands()
 	vertices := 0
+
 	for _, cmd := range frame {
 		if cmd.Kind == CommandTriangles {
 			vertices += len(cmd.Coords)
