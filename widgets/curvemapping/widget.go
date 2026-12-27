@@ -51,7 +51,7 @@ func (w *CurveMapping) Init() {
 	w.reset.Icon = icons.LoopBack()
 	w.reset.Tooltip = tooltip.Text("Reset the curve")
 	w.reset.OnClick = func() { CurveReset(w) }
-	w.selector.OnChange = func(string) { w.graph.SetChannel(int(w.selector.Value)) }
+	w.selector.BeforeChange = func() { w.setChannel(int(w.selector.Value)) }
 	w.tools.InitFixed(&w.selector, &w.reset)
 
 	w.layout.Direction = flex.Column
@@ -131,8 +131,13 @@ func (w *CurveMapping) InvalidateContent() {
 	w.graph.SetChannelCount(count)
 
 	if w.graph.Channel() >= count {
-		w.graph.SetChannel(count - 1)
+		w.setChannel(count - 1)
 	}
+}
+
+func (w *CurveMapping) setChannel(i int) {
+	w.graph.SetChannel(i)
+	w.selector.SetValueInitial(float64(w.graph.Channel()))
 }
 
 func (w *CurveMapping) syncHeight() {
@@ -168,13 +173,9 @@ func SetCurveChannel(n *CurveMapping, name string) {
 		return
 	}
 
-	i := slices.Index(n.Channels, name)
-	if i < 0 {
-		return
+	if i := slices.Index(n.Channels, name); i >= 0 {
+		n.setChannel(i)
 	}
-
-	n.graph.SetChannel(i)
-	n.selector.SetValueInitial(float64(i))
 }
 
 // CurvePoints returns the current channel’s points in storage order.

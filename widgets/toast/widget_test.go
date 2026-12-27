@@ -116,6 +116,30 @@ func TestToast_Init(t *testing.T) {
 }
 
 func TestToast_Frame(t *testing.T) {
+	t.Run("disable the timer while hidden", func(t *testing.T) {
+		w := &Toast{Duration: time.Second}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		w.SetVisible(false)
+
+		w.Duration = -1
+		w.Redraw()
+		s.Advance(2 * time.Second)
+		s.Frame()
+
+		w.Duration = time.Second
+		w.SetVisible(true)
+		w.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
+	})
+
 	t.Run("redraw shortens the current lifetime", func(t *testing.T) {
 		w := &Toast{Duration: time.Minute}
 		s := coretest.New(w, 360, 100)

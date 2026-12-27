@@ -79,7 +79,19 @@ func (w *ColorRamp) Init() {
 	w.layout.Bind(w, nil)
 	w.tools.SetItem(&w.add, flex.Item{})
 	w.tools.SetItem(&w.remove, flex.Item{})
-	rasm.On(&w.band, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
+
+	// Sync the editor before band callbacks registered through rasm.On.
+	rasm.On(&w.band, rasm.Handlers{})
+
+	dispatch := w.band.On
+
+	w.band.On = func(e rasm.Event) {
+		if _, ok := e.(rasm.ChangeEvent); ok {
+			w.notify()
+		}
+
+		dispatch(e)
+	}
 
 	if w.Initial != nil {
 		setRampStops(&w.band, w.Initial)
