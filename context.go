@@ -3484,16 +3484,17 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	ctx.ImageCache().FrameBegin()
 	r.BeginFrame(w, h)
 
+	if ctx.closed {
+		return 0, r.EndFrame()
+	}
+
 	var bounds image.Rectangle
 
 	full := ctx.FullDirty
-
-	var regions int
+	regions := 1
 
 	if full {
 		ctx.drawRegion(frame, Pixels(0, 0, w, h))
-
-		regions = 1
 	} else {
 		ctx.compact()
 

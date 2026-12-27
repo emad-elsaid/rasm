@@ -540,6 +540,33 @@ func (n *closingFrame) Frame() {
 }
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("close when sink begins", func(t *testing.T) {
+		ctx := NewContext(nil)
+		r := gpu.NewRaster(32, 24)
+
+		var calls []string
+
+		r.AttachSink(&gpu.FuncSink{
+			BeginFrameFunc: func(int, int) {
+				calls = append(calls, "begin")
+
+				ctx.Free()
+			},
+			EndFrameFunc: func() error {
+				calls = append(calls, "end")
+
+				return nil
+			},
+		})
+
+		regions, err := ctx.Render(r, 32, 24, true)
+		require.NoError(t, err)
+		require.Equal(t, []string{"begin", "end"}, calls)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Nil(t, ctx.RD.lastFrame)
+		require.Zero(t, regions)
+	})
+
 	t.Run("close during submission", func(t *testing.T) {
 		ctx := NewContext(nil)
 		r := gpu.NewRaster(32, 24)
