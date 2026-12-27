@@ -1060,6 +1060,11 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		request = r.zoomRaster(ctx, target)
 	}
 
+	if ctx != nil && ctx.imagePass.cache == nil && r.kind == imageRefSource && frame == 0 {
+		ctx.imagePass.cache = ctx.ImageCache()
+		defer ctx.imagePass.endPass()
+	}
+
 	ib, imgSource, cropped := r.drawFrame(ctx, bounds, request, frame == 0)
 	if ib == nil {
 		return
@@ -1087,12 +1092,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 
 	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst), ib.Key)
 
-	fi := 0
-	if ib.Frames > 1 && frame > 0 {
-		fi = min(frame-1, ib.Frames-1)
-	}
-
-	pm := ib.Pixmap(fi)
+	pm := ib.Pixmap(max(0, min(target.Frame, ib.Frames)-1))
 	if pm == nil {
 		return
 	}

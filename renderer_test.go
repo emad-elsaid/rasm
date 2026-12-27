@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	gifcodec "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
@@ -19,6 +20,24 @@ func TestNewRenderer(t *testing.T) {
 	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
 	require.Nil(t, rd.R)
+}
+
+func TestRenderer_DrawNodeImageFit(t *testing.T) {
+	n := newTestImageWidget()
+	ctx := NewContext(n)
+
+	defer ctx.Free()
+
+	cache := NewImageCache(gifcodec.Decoder())
+	cache.SetBudget(0)
+	ctx.SetImageCache(cache)
+	n.SetImageSourceFS(nil, writeGIF(t), FitContain)
+
+	rd := testFrame(gpu.NewRaster(4, 4))
+	rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+	require.NotZero(t, imageNextDue(ctx))
+	ctx.SetImageCache(nil)
+	require.Zero(t, cache.Stats().Sources)
 }
 
 func TestRenderer_Icon(t *testing.T) {

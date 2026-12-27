@@ -97,6 +97,7 @@ func (c *ImageCache) FrameBegin() {
 			return view.key == ib.Key
 		})
 	})
+	c.trimPlayback()
 }
 
 // Whole computes the whole-image target, deferring sizing until the header is available.
@@ -104,7 +105,7 @@ func (c *ImageCache) Whole(src string, want imbuf.ImageFit) (imbuf.ImageFit, boo
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return wholeFit(src, c.headerLocked(src), want)
+	return c.store.Whole(src, c.headerLocked(src), want)
 }
 
 // Get starts a synchronous decode on a miss and returns nil until Poll.
@@ -176,7 +177,7 @@ func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit) (*i
 	c.mu.Lock()
 
 	info := c.headerLocked(src)
-	whole, ok := wholeFit(src, info, want)
+	whole, ok := c.store.Whole(src, info, want)
 
 	if !ok {
 		c.mu.Unlock()
@@ -298,7 +299,7 @@ func (c *ImageCache) retainIdle(s *imageSource) {
 
 func (c *ImageCache) trimPlayback() {
 	st := c.store.Stats()
-	limit := max(0, st.Budget-st.Bytes)
+	limit := max(0, st.Budget-c.store.ChargedBytes())
 
 	for e := c.idle.Back(); e != nil && c.idleBytes > limit; {
 		prev := e.Prev()
@@ -324,7 +325,7 @@ func (c *ImageCache) headerLocked(src string) imbuf.ImageInfo {
 		return s.info
 	}
 
-	return c.store.Info(src)
+	return c.store.CurrentInfo(src)
 }
 
 func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
@@ -334,14 +335,7 @@ func (c *ImageCache) probe(src string, data []byte) (imbuf.ImageInfo, bool) {
 
 	c.mu.Lock()
 
-	if s := c.source(src); s != nil && s.info.Width > 0 {
-		info := s.info
-		c.mu.Unlock()
-
-		return info, true
-	}
-
-	if info := c.store.CurrentInfo(src); info.Width > 0 {
+	if info := c.headerLocked(src); info.Width > 0 {
 		c.mu.Unlock()
 
 		return info, true
@@ -382,28 +376,12 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	whole, ok := wholeFit(src, c.headerLocked(src), want)
+	whole, ok := c.store.Whole(src, c.headerLocked(src), want)
 	if !ok {
 		return nil
 	}
 
 	return c.store.Peek(src, whole)
-}
-
-func wholeFit(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
-	if src == "" {
-		return imbuf.ImageFit{}, false
-	}
-
-	if info.Width == 0 {
-		w := want
-
-		w.Fit += imbuf.FitWhole
-
-		return w, true
-	}
-
-	return imbuf.WholeFit(info, want)
 }
 
 func (c *ImageCache) openAnim(src string, data []byte, w, h int) (*imbuf.Anim, bool) {

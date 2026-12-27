@@ -370,6 +370,24 @@ func TestImageCache_Info(t *testing.T) {
 }
 
 func TestImageCache_Clear(t *testing.T) {
+	t.Run("different box after replacement defers sizing", func(t *testing.T) {
+		cache := NewImageCache()
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+		cache.Prefetch(path, imgFit())
+		cache.Clear()
+		require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
+
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+		frame, _, _ := ref.drawFrame(ctx, Pixels(0, 0, 8, 8), imbuf.FitWithin(8, 8), false)
+		require.NotNil(t, frame)
+		require.Equal(t, image.Pt(10, 5), image.Pt(frame.SrcX, frame.SrcY))
+		require.Equal(t, image.Pt(8, 4), image.Pt(frame.X, frame.Y))
+		require.Equal(t, 2, cache.Stats().Decoded)
+	})
+
 	t.Run("cold prefetch retains its resolved fit", func(t *testing.T) {
 		cache := NewImageCache()
 		path := writeCachePNG(t, 8, 8)
@@ -508,6 +526,21 @@ func TestImageCache_Clear(t *testing.T) {
 }
 
 func TestImagePassBegin(t *testing.T) {
+	t.Run("idle playback leaves room for fit metadata", func(t *testing.T) {
+		cache := NewImageCache(gifcodec.Decoder())
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+		require.Equal(t, 1, cache.Poll())
+
+		gifPath := writeGIF(t)
+		require.NotNil(t, cache.animFrame(nil, gifPath, nil))
+		cache.SetBudget(cache.Stats().Bytes)
+		cache.FrameBegin()
+		cache.FrameBegin()
+		require.Equal(t, 1, cache.Stats().Entries)
+		require.Nil(t, cache.source(gifPath))
+	})
+
 	t.Run("idle animations share the byte budget", func(t *testing.T) {
 		cache := NewImageCache(gifcodec.Decoder())
 		ctx := &Context{images: cache}

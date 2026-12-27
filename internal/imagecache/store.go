@@ -61,9 +61,14 @@ func (c *Store) Stats() Stats {
 	return st
 }
 
-// Info returns the header shared by pending and resident fits, or zero on a miss.
-func (c *Store) Info(src string) imbuf.ImageInfo {
-	return c.headers[src].info
+// ChargedBytes includes decoded pixels, entries and the source header index.
+func (c *Store) ChargedBytes() int64 {
+	const (
+		entryBytes  = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
+		headerBytes = int64(unsafe.Sizeof("") + unsafe.Sizeof(residentHeader{}))
+	)
+
+	return c.stats.Bytes + int64(len(c.entries))*entryBytes + int64(len(c.headers))*headerBytes
 }
 
 // CurrentInfo excludes pre-clear sizing metadata kept to match retained fits.
@@ -74,6 +79,28 @@ func (c *Store) CurrentInfo(src string) imbuf.ImageInfo {
 	}
 
 	return header.info
+}
+
+// Whole uses cleared dimensions only to recover an existing fit.
+func (c *Store) Whole(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
+	if src == "" {
+		return imbuf.ImageFit{}, false
+	}
+
+	if info.Width > 0 {
+		return imbuf.WholeFit(info, want)
+	}
+
+	if header := c.headers[src]; header.cleared && header.info.Width > 0 {
+		fit, ok := imbuf.WholeFit(header.info, want)
+		if ok && c.entries[keyOf(src, fit)] != nil {
+			return fit, true
+		}
+	}
+
+	want.Fit += imbuf.FitWhole
+
+	return want, true
 }
 
 // Peek refreshes a published result without starting another decode.
@@ -113,7 +140,10 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) 
 	header := c.headers[src]
 	header.refs++
 
-	header.info = info
+	if info.Width > 0 {
+		header.info = info
+	}
+
 	c.headers[src] = header
 
 	req := &Request{entry: e, target: target}
@@ -197,12 +227,7 @@ func (c *Store) FrameBegin(visible func(string, *imbuf.ImBuf) bool) {
 
 	e := c.lruTail
 
-	const (
-		entryBytes  = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
-		headerBytes = int64(unsafe.Sizeof("") + unsafe.Sizeof(residentHeader{}))
-	)
-
-	for e != nil && c.stats.Bytes+int64(len(c.entries))*entryBytes+int64(len(c.headers))*headerBytes > c.limit() {
+	for e != nil && c.ChargedBytes() > c.limit() {
 		prev := e.prev
 		if c.gen-e.used <= 1 {
 			break // LRU order: everything before it is newer
