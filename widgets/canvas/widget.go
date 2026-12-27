@@ -193,6 +193,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 // citemAssign copies the item while reusing the coordinate buffer.
 func citemAssign(c *cItem, item *Item) {
 	coords := c.it.Coords[:0]
+
 	coords = append(coords, item.Coords...)
 
 	c.it = *item
