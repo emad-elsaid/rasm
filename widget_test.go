@@ -389,6 +389,26 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
+	t.Run("placement dismisses focus target", func(t *testing.T) {
+		s := coretest.New(newDot(), 400, 300)
+		defer s.Close()
+
+		target := &popupProbe{}
+		rasm.InitBase(target)
+		s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+
+		target.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.CloseAll()
+
+			return nil
+		}
+
+		taken := s.Ctx.TakeFocus(target)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.False(t, taken)
+		require.Nil(t, s.Focus())
+	})
+
 	t.Run("context click respects redirected focus", func(t *testing.T) {
 		a := textfield.New("", "", textfield.Opt{})
 		b := textfield.New("", "", textfield.Opt{})
@@ -540,6 +560,45 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("replacement misses declined key", func(t *testing.T) {
+		s := coretest.New(newDot(), 400, 300)
+		defer s.Close()
+
+		var keys []string
+
+		replacement := viewport.New(viewport.Opt{OnKey: func(e *input.Event) int {
+			keys = append(keys, e.Keysym)
+
+			return 1
+		}})
+		parent := &popupProbe{}
+		rasm.InitBase(parent)
+
+		parent.placement = func() *rasm.PopupPlacement {
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}
+
+		child := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+			s.Ctx.Popups.CloseAfter(parent)
+
+			parent.placement = func() *rasm.PopupPlacement {
+				parent.placement = nil
+				s.Ctx.Popups.Open(replacement, parent, parent)
+
+				return nil
+			}
+
+			return 0
+		}})
+
+		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(child, parent, parent)
+		s.Key("", "Down", 0)
+		require.Same(t, &replacement.Base, s.Ctx.Popups.At(1))
+		s.Key("", "Up", 0)
+		require.Equal(t, []string{"Up"}, keys)
+	})
+
 	for _, tc := range []struct {
 		name    string
 		capture bool

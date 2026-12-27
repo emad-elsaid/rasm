@@ -245,8 +245,9 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 	}
 
 	result := s.key(e)
+	next := s.At(s.Len() - 1)
 
-	return result, result != 0 || s.Index(top) >= 0 || s.captures(s.At(s.Len()-1))
+	return result, result != 0 || s.Index(top) >= 0 || s.captures(next) || s.At(s.Len()-1) != next
 }
 
 func (s *PopupStack) key(e *input.Event) int {

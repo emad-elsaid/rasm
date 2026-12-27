@@ -1776,7 +1776,7 @@ func (ctx *Context) CancelPress(mods int) {
 }
 
 func (ctx *Context) canFocus(n *Base) bool {
-	return ctx.canInteract(n) && !ctx.PreservesFocus(n)
+	return !ctx.PreservesFocus(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
