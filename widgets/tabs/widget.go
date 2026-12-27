@@ -829,7 +829,8 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		indices[page] = i
 	}
 
-	current, best := max(0, len(pages)-1), len(old)
+	current := scalar.Clamp(n.Current, 0, max(0, len(pages)-1))
+	best := len(old)
 
 	pending := n.items[min(len(old), len(n.items)):]
 	titles := make([]string, len(pages)+len(pending))
