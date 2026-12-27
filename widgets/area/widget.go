@@ -372,14 +372,7 @@ func (area *Area) FullMode() int {
 
 // Accept permits auxiliary regions and at most one main view.
 func (area *Area) Accept(child *rasm.Base) bool {
-	typ := regionImplicitType(child)
-	if r := area.regions[child]; r != nil {
-		typ = r.Type
-	}
-
-	prior := area.Region(typ)
-
-	return prior == nil || prior == child
+	return area.canAssign(child, area.regionType(child))
 }
 
 // WidgetInfo exposes the area as an interactive pane.
@@ -483,7 +476,7 @@ func RegionSetName(w rasm.Widget, v string) bool {
 		return false
 	}
 
-	if other := area.Region(typ); other != nil && other != n {
+	if !area.canAssign(n, typ) {
 		return false
 	}
 
@@ -998,11 +991,7 @@ func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
 		typ = regionTypeFromName(o.Region)
 	}
 
-	if typ < 0 {
-		return false
-	}
-
-	if prior := area.Region(typ); prior != nil && prior != node {
+	if typ < 0 || !area.canAssign(node, typ) {
 		return false
 	}
 
@@ -1012,6 +1001,24 @@ func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
 
 	area.Relayout()
 	area.applyOptions(node, o)
+
+	return true
+}
+
+func (area *Area) regionType(child *rasm.Base) int {
+	if r := area.regions[child]; r != nil {
+		return r.Type
+	}
+
+	return regionImplicitType(child)
+}
+
+func (area *Area) canAssign(child *rasm.Base, typ int) bool {
+	for i := range area.ChildCount() {
+		if c := area.ChildBase(i); c != child && area.regionType(c) == typ {
+			return false
+		}
+	}
 
 	return true
 }
