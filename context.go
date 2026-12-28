@@ -1336,6 +1336,10 @@ func (ctx *Context) Layout() {
 		defer ctx.Trace.enter(PhaseLayout)()
 	}
 
+	if ctx.viewport.translate(ctx, rd) {
+		return
+	}
+
 	// A wrapped child can change a sibling's available width on a later pass.
 	// Bound work per frame and carry any outstanding measurement into the next.
 	thumbMoved := false
@@ -1378,6 +1382,7 @@ func (ctx *Context) Reflowing() bool {
 func (ctx *Context) Configure(w, h int) bool {
 	changed := w != ctx.WinW || h != ctx.WinH
 	if changed {
+		ctx.viewport.pendingY = 0
 		ctx.WinW = w
 		ctx.WinH = h
 		ctx.LayoutDirty = true
@@ -3278,8 +3283,14 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 		dy = 0
 	}
 
+	old := ctx.viewport.scrollY
 	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, ctx.Unit(), dy)
+
 	if moved {
+		if !ctx.LayoutDirty || ctx.viewport.pendingY != 0 {
+			ctx.viewport.pendingY += old - ctx.viewport.scrollY
+		}
+
 		ctx.LayoutDirty = true
 		ctx.Request()
 	}

@@ -23,7 +23,9 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 		return n.natW, n.natH
 	}
 
+	n.translatable = false
 	w, h = 4*rd.LayoutUnit(), rd.LayoutUnit()
+
 	if c, ok := n.widget.(Measurer); ok {
 		ts := rd.TextScale
 
@@ -54,6 +56,7 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	n.natW, n.natH = w, h
 	n.natScale = scale
 	n.natGen = epoch
+	n.measurePending = false
 
 	return n.natW, n.natH
 }
@@ -71,6 +74,7 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 	}
 
 	n.arrange = false
+	n.translatable = false
 	n.layoutScale = rd.ViewScale
 
 	if n.EventsEnabled() && changed {
@@ -89,5 +93,15 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 
 	if c, ok := n.widget.(Arranger); ok {
 		c.Arrange(rd)
+	} else {
+		n.translatable = len(n.kids) == 0
+	}
+}
+
+// AllowScrollTranslation lets Arrange opt in when vertical scrolling only translates every child's bounds.
+func AllowScrollTranslation(w Widget) {
+	n := w.BaseWidget()
+	if n.widget == w {
+		n.translatable = true
 	}
 }
