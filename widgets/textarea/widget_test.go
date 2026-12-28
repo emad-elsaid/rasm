@@ -3,6 +3,7 @@
 package textarea
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 	"testing"
@@ -684,6 +685,128 @@ func TestTextarea_CaretRect(t *testing.T) {
 	require.Greater(t, composing.Min.X, last.Min.X)
 	s.Frame()
 	require.Equal(t, composing, rasm.Pixels(w.ime.CaretX, w.ime.CaretY, w.ime.CaretW, w.ime.CaretH))
+}
+
+func TestTaDrawLineSpans(t *testing.T) {
+	red := [4]float32{1, 0.1, 0.2, 0.75}
+	blue := [4]float32{0.1, 0.3, 1, 1}
+
+	for _, tc := range []struct {
+		name   string
+		mode   text.Mode
+		shadow int
+		hash   string
+	}{
+		{"snapped", text.TextSnap, 0, "3435c45fbf63b3edcb080e3977c85317bb469eef55c06da8b5e1c7eab15d0206"},
+		{"fractional shadow", 0, 3, "0931d850f96d24667c9ffa964d5a46632e7fc32bb4a2cfe0c316a9280f71840c"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := textareaRig(t, 123, 32)
+			ctx := w.Ctx()
+
+			defer ctx.Free()
+
+			ctx.SetFontSize(15)
+			ctx.SetTextMode(tc.mode)
+			ctx.SetTextShadow(tc.shadow != 0)
+			ctx.SetTextShadowStyle(tc.shadow)
+			w.SetTextValue("    pub fn\tAVATAR(value)")
+			SetSpans(w, []TextSpan{
+				{Start: 4, End: 7, HasFg: true, Fg: red},
+				{Start: 8, End: 10, HasFg: true, Fg: red},
+				{Start: 10, End: 11, HasBg: true, Bg: blue},
+				{Start: 11, End: 24, HasFg: true, Fg: blue},
+			})
+			ctx.FocusNode(w)
+			SetSelection(w, 6, 12)
+
+			r := gpu.NewRaster(123, 32)
+			_, err := ctx.Render(r, 123, 32, true)
+			require.NoError(t, err)
+			require.Equal(t, tc.hash, fmt.Sprintf("%x", sha256.Sum256(r.Image().Pix)))
+		})
+	}
+
+	for _, tc := range []struct {
+		name, s     string
+		split, next int
+		want        []string
+	}{
+		{"blank gaps", "  pub fn", 5, 6, []string{"pub", "fn"}},
+		{"joined clips", "  élan", 4, 4, []string{"  élan", "  élan"}},
+		{"overlapping cluster", "  e\u0301lan", 3, 3, []string{"  e\u0301lan", "  e\u0301lan", "  e\u0301lan"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := textareaRig(t, 160, 32)
+			ctx := w.Ctx()
+
+			defer ctx.Free()
+
+			ctx.SetTextShadow(false)
+			w.SetTextValue(tc.s)
+			SetSpans(w, []TextSpan{
+				{Start: 2, End: tc.split, HasFg: true, Fg: red},
+				{Start: tc.next, End: len(tc.s), HasFg: true, Fg: red},
+			})
+
+			r := gpu.NewRaster(160, 32)
+			buf := gpu.NewCommandBuffer()
+			r.AttachSink(buf)
+
+			_, err := ctx.Render(r, 160, 32, true)
+			require.NoError(t, err)
+
+			require.Equal(t, tc.want, textCommands(buf))
+		})
+	}
+
+	t.Run("adjacent visual slices", func(t *testing.T) {
+		const s = "x سلام e\u0301 office אבג y"
+
+		w := textareaRig(t, 186, 36)
+		ctx := w.Ctx()
+
+		defer ctx.Free()
+
+		ctx.SetTextShadow(false)
+		w.SetTextValue(s)
+		ctx.FocusNode(w)
+		SetSelection(w, 2, len("x سلام e\u0301"))
+
+		spans := [...]TextSpan{
+			{Start: 0, End: len(s), HasFg: true, Fg: blue},
+			{Start: 2, End: len(s) - 2, HasFg: true, Fg: red},
+			{Start: 2, End: len("x س"), HasFg: true, Fg: red},
+			{Start: len("x س"), End: len("x سلام e\u0301"), HasFg: true, Fg: red},
+			{Start: len("x سلام e\u0301"), End: len("x سلام e\u0301 of"), HasFg: true, Fg: red},
+			{Start: len("x سلام e\u0301 of"), End: len(s) - len("ג y"), HasFg: true, Fg: red},
+		}
+		SetSpans(w, spans[:2])
+
+		want := coretest.Frame(ctx.RD, 186, 36)
+		w.Draw(ctx.RD)
+
+		caret := w.CaretRect()
+
+		SetSpans(w, spans[:])
+
+		got := coretest.Frame(ctx.RD, 186, 36)
+		w.Draw(ctx.RD)
+		require.Equal(t, caret, w.CaretRect())
+		require.Equal(t, want.Pixels(), got.Pixels())
+	})
+}
+
+func textCommands(buf *gpu.CommandBuffer) []string {
+	var drawn []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			drawn = append(drawn, cmd.Text)
+		}
+	}
+
+	return drawn
 }
 
 func TestTextarea_Draw(t *testing.T) {

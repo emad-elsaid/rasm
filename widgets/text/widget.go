@@ -205,6 +205,10 @@ func (w *Text) Arrange(*rasm.Renderer) {
 	}
 
 	w.wrapWidth = width
+
+	if w.ChildCount() == 0 {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 // Draw paints the content at reduced opacity when disabled.

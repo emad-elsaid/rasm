@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -22,6 +23,85 @@ func child() *text.Text {
 
 func TestLayout_Arrange(t *testing.T) {
 	const zero = ZeroBasis
+
+	t.Run("retained edits match full layout and repaint", func(t *testing.T) {
+		build := func(resolve ResolveItem) *Flex {
+			return rasm.Init(&Flex{DefaultItem: Portion(1), Resolve: resolve, Content: []rasm.Widget{
+				&text.Text{Text: "Order"}, &text.Text{Text: "Pending", Wrap: true}, &text.Text{Text: "Total"},
+			}})
+		}
+		row := build(nil)
+		ref := build(func(_ *rasm.Renderer, _, _, _ *rasm.Base, item Item) Item { return item })
+		ctx, full := rasm.NewContext(row), rasm.NewContext(ref)
+
+		defer ctx.Free()
+		defer full.Free()
+
+		width := 240
+		got, want := gpu.NewRaster(width, 100), gpu.NewRaster(width, 100)
+
+		steps := []string{
+			"initial", "edit", "override", "resize", "hide", "move", "replace", "theme", "scale", "reset",
+			"defaults", "align", "direction",
+		}
+		for _, step := range steps {
+			if step == "resize" {
+				width = 300
+				got, want = gpu.NewRaster(width, 100), gpu.NewRaster(width, 100)
+			}
+
+			for _, f := range []*Flex{row, ref} {
+				switch step {
+				case "edit":
+					rasm.As[*text.Text](f.Child(1)).SetText("Awaiting payment confirmation")
+				case "override":
+					f.SetItem(f.Child(0), Item{Basis: 48, Order: 1})
+				case "hide":
+					f.ChildBase(0).SetVisible(false)
+				case "move":
+					f.Move(f.Child(2), 1)
+				case "replace":
+					f.ChildBase(1).Free()
+					f.AddAt(&text.Text{Text: "Paid"}, 1)
+				case "theme":
+					f.Ctx().SetTheme("light")
+				case "scale":
+					f.Ctx().SetScale(1.25)
+				case "defaults":
+					f.DefaultItem = Item{Basis: 64}
+					f.Relayout()
+				case "align":
+					f.AlignItems = Center
+					f.Relayout()
+				case "direction":
+					f.Direction = Column
+					f.Relayout()
+				case "reset":
+					rasm.As[*text.Text](f.Child(1)).Text = "Returned"
+					f.Ctx().MeasureReset()
+				}
+			}
+
+			full.MeasureReset()
+
+			_, err := ctx.Render(got, width, 100, false)
+			require.NoError(t, err)
+
+			_, err = full.Render(want, width, 100, true)
+			require.NoError(t, err)
+			require.Equal(t, want.Pixels(), got.Pixels(), step)
+
+			w, h := rasm.Natural(row, ctx.RD)
+			refW, refH := rasm.Natural(ref, full.RD)
+			require.InDelta(t, refW, w, 0, step)
+			require.InDelta(t, refH, h, 0, step)
+
+			for i, c := range row.ChildBases() {
+				require.Equal(t, ref.ChildBase(i).LayoutRect, c.LayoutRect, step)
+				require.Equal(t, ref.ChildBase(i).Reach, c.Reach, step)
+			}
+		}
+	})
 
 	tests := []struct {
 		name                string
@@ -144,6 +224,26 @@ func TestLayout_Arrange(t *testing.T) {
 }
 
 func TestLayout_Measure(t *testing.T) {
+	t.Run("retry after interrupted child measurement", func(t *testing.T) {
+		c := child()
+		f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
+		rd := rasm.NewRenderer()
+		r := rasm.R(0, 0, 20, 10)
+
+		for _, run := range []func(){func() { f.Measure(rd) }, func() { f.ArrangeIn(rd, r) }} {
+			c.ResetMeasurement()
+
+			c.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) { panic("measure") }
+
+			require.PanicsWithValue(t, "measure", run)
+
+			c.ParagraphStyle = nil
+
+			f.ArrangeIn(rd, r)
+			require.Equal(t, r, c.LayoutRect)
+		}
+	})
+
 	t.Run("nested wrapping changes the remaining width twice", func(t *testing.T) {
 		left := rasm.Init(
 			&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}},

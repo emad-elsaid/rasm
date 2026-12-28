@@ -47,8 +47,11 @@ type flow struct {
 	items                             map[*rasm.Base]Item
 	DefaultItem                       Item
 
-	boxes []box
-	lines []line
+	boxItem      Item
+	boxDirection Direction
+	boxAlign     Alignment
+	boxes        []box
+	lines        []line
 }
 
 // Init binds the flex at its final address.
@@ -220,10 +223,10 @@ func (f *Layout) Detached(child *rasm.Base) {
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
 func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
+	defer f.reset()
+
 	a := f.axes(rd, f.owner.LayoutRect)
 	f.collect(rd, nil, nil)
-
-	defer f.reset()
 
 	return f.measure(a, f.placed)
 }
@@ -241,12 +244,12 @@ func (f *Layout) Arrange(rd *rasm.Renderer) {
 
 // ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
 func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+	defer f.reset()
+
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
 	f.collect(rd, nil, nil)
-
-	defer f.reset()
 
 	_, cross := f.breakLines(a, true)
 	if f.Wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
@@ -256,6 +259,10 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 
 	f.placeLines(rd, a, cross)
+
+	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(a) {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 func (f *Layout) owns(c *rasm.Base) bool {
@@ -271,6 +278,51 @@ func (f *Layout) storeItem(c *rasm.Base, item Item) {
 	f.owner.Relayout()
 }
 
+// Restrict vertical additions to exact pixel steps; centering may add a half pixel.
+func (f *Layout) canTranslate(a axes) bool {
+	if f.Resolve != nil || f.Wrap != NoWrap || a.reverse {
+		return false
+	}
+
+	if f.vertical() {
+		if f.Justify != Auto && f.Justify != Start || !pixelStep(a.main.before) || !pixelStep(a.gap) {
+			return false
+		}
+
+		for _, b := range f.boxes {
+			if b.autoStart || !pixelStep(b.size) || !pixelStep(b.margin.before) || !pixelStep(b.margin.after) {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	if !pixelStep(a.cross.before) || !pixelStep(a.height) {
+		return false
+	}
+
+	for _, b := range f.boxes {
+		if !pixelStep(b.inset.before) || !pixelStep(b.inset.after) {
+			return false
+		}
+
+		if b.align == Stretch {
+			b.height = b.cross.clamp(a.height - b.inset.total())
+		}
+
+		if !pixelStep(b.height) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func pixelStep(v float32) bool {
+	return v >= 0 && v <= 1<<21 && v == float32(int(v))
+}
+
 func (f *Flex) flexAxis() (horizontal, reverse bool) {
 	return !f.vertical(), f.reversed()
 }
@@ -284,7 +336,9 @@ func (f *flow) rules(c *rasm.Base) Item {
 }
 
 func (f *flow) reset() {
-	clear(f.boxes)
+	for i := range f.boxes {
+		f.boxes[i].child = nil
+	}
 
 	f.boxes = f.boxes[:0]
 	f.lines = f.lines[:0]
@@ -367,11 +421,12 @@ type box struct {
 	margin, inset                     edges
 	main, cross                       limits
 	basis, size, height, grow, shrink float32
+	autoStart, collapsed, defaults    bool
 	order                             int
-	autoStart, collapsed              bool
 	align                             Alignment
 	factorValue, violation            float32
 	intrinsicExtra                    float32
+	naturalW, naturalH                float32
 }
 
 func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
@@ -382,6 +437,15 @@ func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
 	}
 
 	return nil
+}
+
+func (f *flow) reserveBoxes(count int) {
+	if f.boxItem != f.DefaultItem || f.boxDirection != f.Direction || f.boxAlign != f.AlignItems {
+		f.boxes = nil
+		f.boxItem, f.boxDirection, f.boxAlign = f.DefaultItem, f.Direction, f.AlignItems
+	}
+
+	f.boxes = slices.Grow(f.boxes, count)
 }
 
 func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
@@ -409,7 +473,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		}
 	}
 
-	f.boxes = slices.Grow(f.boxes, count)
+	f.reserveBoxes(count)
 
 	var prev *rasm.Base
 
@@ -419,21 +483,26 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 			continue
 		}
 
-		item := f.rules(c)
+		item, override := f.items[c]
 		if i < len(items) {
 			item = items[i]
+		} else if !override {
+			item = f.DefaultItem
 		}
 
 		if f.Resolve != nil {
 			item = f.Resolve(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
+		n := len(f.boxes)
+
+		f.boxes = f.boxes[:n+1]
+
+		b := &f.boxes[n]
+		f.prepareBox(b, rd, c, item, !override && f.owner != nil && f.Resolve == nil)
+
 		prev = c
-
-		b := f.makeBox(rd, c, item)
-
 		ordered = ordered || b.order != 0
-		f.boxes = append(f.boxes, b)
 	}
 
 	if ordered {
@@ -441,14 +510,27 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	}
 }
 
-func (f *flow) makeBox(rd *rasm.Renderer, c *rasm.Base, item Item) box {
+func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, defaults bool) {
 	if item.Collapsed {
-		return box{child: c, collapsed: true, order: item.Order}
+		*b = box{child: c, collapsed: true, order: item.Order}
+
+		return
 	}
 
 	w, h := rasm.Natural(c, rd)
-	b := box{
+
+	if defaults && b.defaults && b.naturalW == w && b.naturalH == h {
+		b.child = c
+		b.size = b.main.clamp(b.basis)
+
+		return
+	}
+
+	*b = box{
 		child:     c,
+		defaults:  defaults,
+		naturalW:  w,
+		naturalH:  h,
 		autoStart: item.AutoStart,
 		grow:      item.Grow,
 		shrink:    item.Shrink,
@@ -473,8 +555,6 @@ func (f *flow) makeBox(rd *rasm.Renderer, c *rasm.Base, item Item) box {
 
 	b.size = b.main.clamp(b.basis)
 	b.height = b.cross.clamp(b.height)
-
-	return b
 }
 
 type line struct {

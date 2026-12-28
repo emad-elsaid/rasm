@@ -57,7 +57,7 @@ func Build(root *column.Column) Scene {
 
 	tabsWidget := rasm.Init(&tabs.Tabs{})
 
-	tabsWidget.Items = []string{"Tab A", "Tab B"}
+	tabsWidget.SetItems([]string{"Tab A", "Tab B"})
 
 	pageA := rasm.Init(&column.Column{})
 	pageA.Add(rasm.Init(&text.Text{Text: "page A content"}))

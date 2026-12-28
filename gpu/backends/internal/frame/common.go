@@ -28,8 +28,9 @@ void main() {
 		1.0 - a_pos.y / u_view.y * 2.0, 0.0, 1.0);
 }`
 
-// FragmentShaderES combines sampled texture and vertex color.
-const FragmentShaderES = `
+//go:generate go run ../../../../scripts/asset.go -- rounded.go roundedGLSL=rounded.glsl roundedVertexGLSL=rounded_vertex.glsl
+
+const fragmentInputsES = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -38,8 +39,48 @@ precision mediump float;
 uniform sampler2D u_tex;
 varying vec4 v_col;
 varying vec2 v_uv;
+`
+
+// FragmentShaderES combines sampled texture and vertex color.
+const FragmentShaderES = fragmentInputsES + `
 void main() {
 	gl_FragColor = v_col * texture2D(u_tex, v_uv);
+}`
+
+// RoundedFragmentShaderES enables non-instanced boxes on high-precision GLES2 devices.
+const RoundedFragmentShaderES = "#version 100\n" + fragmentInputsES + `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+uniform vec4 u_box[6];
+` + roundedGLSL + `
+#endif
+void main() {
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+	if (v_col.a < -0.5) {
+		gl_FragColor = roundedBox(v_uv, v_col.xy);
+		return;
+	}
+#endif
+	gl_FragColor = v_col * texture2D(u_tex, v_uv);
+}`
+
+// InstanceVertexShaderES expands a rounded instance into a four-vertex strip.
+const InstanceVertexShaderES = `#version 300 es
+#define vertexID gl_VertexID
+const float ySign = -1.0;
+uniform vec2 u_view;
+out vec4 local;
+flat out vec4 u_box[6];
+` + roundedVertexGLSL
+
+// InstanceFragmentShaderES shades each box with its own flat style attributes.
+const InstanceFragmentShaderES = `#version 300 es
+precision highp float;
+in vec4 local;
+flat in vec4 u_box[6];
+out vec4 color;
+` + roundedGLSL + `
+void main() {
+	color = roundedBox(local.xy, local.zw);
 }`
 
 // MeshTexture resolves a live texture and checks its dimensions before upload.

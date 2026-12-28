@@ -46,6 +46,8 @@ type Base struct {
 	children            childMode
 	freed, fixed        bool
 	managed             bool
+	translatable        bool
+	measurePending      bool
 
 	CursorOverride int
 	FontScale      float32
@@ -715,6 +717,7 @@ func (n *Base) CachedSize() (width, height float32) {
 // ResetMeasurement forces the next Natural call to measure this node at its new width.
 func (n *Base) ResetMeasurement() {
 	n.natGen = nil
+	n.measurePending = true
 }
 
 // Reflow requests one more measurement during layout when placement changes the natural size.

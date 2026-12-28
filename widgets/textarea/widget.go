@@ -890,16 +890,57 @@ func taDrawLineSpans(
 
 	taBackgrounds(rd, s, spans, offset, x, line, layout)
 
+	if layout != nil {
+		taDrawClipped(rd, layout, s, spans, offset, x, base, def)
+
+		return
+	}
+
+	var blank string
+
 	for pos := offset; pos < offset+len(s); {
 		next, ink := taForeground(spans, pos, offset+len(s))
+		start := pos - offset
+		part := s[start : next-offset]
 
-		if layout == nil {
-			taPaintLine(rd, x+rd.TextWidth(s[:pos-offset], false), base, s[pos-offset:next-offset], ink, def, nil)
+		pos = next
 
-			pos = next
+		if part == blank {
+			continue
+		}
+
+		if taBlank(rd, part) {
+			blank = part
 
 			continue
 		}
+
+		taPaintLine(rd, x+rd.TextWidth(s[:start], false), base, part, ink, def, nil)
+	}
+}
+
+func taDrawClipped(
+	rd *rasm.Renderer,
+	layout *text.Run,
+	s string,
+	spans []TextSpan,
+	offset int,
+	x, base float32,
+	def [4]uint8,
+) {
+	var pending *[4]float32
+
+	left, right := 0, 0
+	flush := func() {
+		if left < right {
+			rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
+			taPaintLine(rd, x, base, s, pending, def, layout)
+			rd.ClipPop()
+		}
+	}
+
+	for pos := offset; pos < offset+len(s); {
+		next, ink := taForeground(spans, pos, offset+len(s))
 
 		if pos == offset && next == offset+len(s) {
 			taPaintLine(rd, x, base, s, ink, def, layout)
@@ -908,18 +949,51 @@ func taDrawLineSpans(
 		}
 
 		for l, r := range layout.Selection(pos-offset, next-offset) {
-			left, right := scalar.IRound(x+l), scalar.IRound(x+r)
-			if right <= rd.Clip.Min.X || left >= rd.Clip.Max.X {
+			a, b := scalar.IRound(x+l), scalar.IRound(x+r)
+			if b <= rd.Clip.Min.X || a >= rd.Clip.Max.X || a >= b {
 				continue
 			}
 
-			rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
-			taPaintLine(rd, x, base, s, ink, def, layout)
-			rd.ClipPop()
+			// Join touching clips in either direction, preserving overlapping grapheme draws.
+			if (a == right || b == left) && taSameInk(ink, pending) {
+				left, right = min(a, left), max(b, right)
+
+				continue
+			}
+
+			flush()
+
+			left, right, pending = a, b, ink
 		}
 
 		pos = next
 	}
+
+	flush()
+}
+
+func taSameInk(a, b *[4]float32) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
+func taBlank(rd *rasm.Renderer, s string) bool {
+	if strings.Trim(s, " \t") != "" || rd.UsesBackendMetrics() || rd.R.Alpha() && rd.TextMode()&text.TextLCD != 0 {
+		return false
+	}
+
+	// A custom face may have visible space glyphs.
+	run := rd.TextLayout(s, false)
+	if _, _, _, _, _, ok := run.Mask(); ok || run == nil {
+		return false
+	}
+
+	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+		_, _, _, _, _, ok := run.Shadow().Mask()
+
+		return !ok
+	}
+
+	return true
 }
 
 func taForeground(spans []TextSpan, pos, end int) (int, *[4]float32) {

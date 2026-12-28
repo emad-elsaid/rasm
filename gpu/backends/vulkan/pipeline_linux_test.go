@@ -22,7 +22,10 @@ func TestBackend_ShaderModule(t *testing.T) {
 		}
 	})
 
-	for stage, code := range map[string]string{"vertex": vertSPV, "fragment": fragSPV} {
+	for stage, code := range map[string]string{
+		"vertex": vertSPV, "fragment": fragSPV,
+		"roundedVertex": roundedVertSPV, "roundedFragment": roundedFragSPV,
+	} {
 		t.Run(stage, func(t *testing.T) {
 			cmd := exec.CommandContext(t.Context(), "spirv-val", "--target-env", "vulkan1.1")
 
