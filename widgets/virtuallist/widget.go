@@ -19,8 +19,6 @@ type VirtualList struct {
 	scroll.Viewport
 	Count     int                         // Model length; use SetCount or Prepend after Init.
 	Build     func(index int) rasm.Widget // Return a fresh detached widget for each zero-based index.
-	Rows      int                         // Viewport height in layout units; zero uses eight.
-	Height    int                         // Preferred pixel height, overriding Rows when positive.
 	Estimate  int                         // Estimated row height in pixels; zero uses one layout unit.
 	FollowEnd bool                        // Start at the bottom and follow growth until the user scrolls away.
 
@@ -49,7 +47,7 @@ type incoming struct {
 // New builds rows on demand; build must return a fresh detached widget for each zero-based index.
 func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 	v := &VirtualList{
-		Count: count, Build: build, Height: o.Height, Estimate: o.Estimate, FollowEnd: o.FollowEnd,
+		Count: count, Build: build, Estimate: o.Estimate, FollowEnd: o.FollowEnd,
 	}
 	v.Init()
 	o.Apply(v)
@@ -71,12 +69,6 @@ func (v *VirtualList) Init() {
 // WidgetInfo identifies the interactive scrolling viewport.
 func (*VirtualList) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "virtuallist", Flags: rasm.ClsInteractive}
-}
-
-// SetRows sets the viewport height in rows when no pixel height is configured.
-func (v *VirtualList) SetRows(rows int) {
-	v.Rows = rows
-	v.requestLayout()
 }
 
 // SetCount appends or removes rows at the end after the backing model changes.
@@ -172,12 +164,12 @@ func (v *VirtualList) ScrollToEnd() {
 
 // Measure reports the viewport size without constructing rows.
 func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
-	h := float32(v.Height)
-	if h <= 0 {
-		h = float32(cmp.Or(v.Rows, 8)) * rd.LayoutUnit()
+	unit := rd.LayoutUnit()
+	if rd.Ctx != nil && rd.Ctx.Root == &v.Base {
+		return 12 * unit, 0
 	}
 
-	return 12 * rd.LayoutUnit(), h
+	return 12 * unit, 8 * unit
 }
 
 // Arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.

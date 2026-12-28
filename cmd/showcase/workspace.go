@@ -34,7 +34,7 @@ func activityPage() rasm.Widget {
 	}})
 	history := virtuallist.New(10000, func(i int) rasm.Widget {
 		return text.New(fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0]), text.Opt{})
-	}, virtuallist.Opt{Height: 180, FollowEnd: true})
+	}, virtuallist.Opt{FollowEnd: true})
 
 	return page("Activity · Sort by a column or select a task to append a log entry.",
 		drow(section("Build tasks", "", results), section("Log", "", logs)),

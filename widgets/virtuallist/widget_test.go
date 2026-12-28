@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -79,7 +80,7 @@ func (r *trackedRow) Destroy() {
 func trackedList(follow bool) *VirtualList {
 	return New(20, func(i int) rasm.Widget {
 		return &trackedRow{index: i, measures: new(int)}
-	}, Opt{Height: 100, Estimate: 25, FollowEnd: follow})
+	}, Opt{Estimate: 25, FollowEnd: follow})
 }
 
 func indices(v *VirtualList) []int {
@@ -112,7 +113,7 @@ func TestVirtualList_Init(t *testing.T) {
 
 	t.Run("literal rows are ready before measurement", func(t *testing.T) {
 		measured := 0
-		v := VirtualList{Count: 20, Height: 100, FollowEnd: true, Build: func(i int) rasm.Widget {
+		v := VirtualList{Count: 20, FollowEnd: true, Build: func(i int) rasm.Widget {
 			row := &trackedRow{index: i, measures: &measured}
 			if i%2 == 0 {
 				row.Init()
@@ -143,6 +144,21 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("fills the space assigned by a column", func(t *testing.T) {
+		v := trackedList(false)
+		parent := column.New(column.Opt{Items: []flex.Item{flex.Portion(1)}}, v)
+		s := coretest.New(parent, 240, 200)
+
+		defer s.Close()
+
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 8, v.ChildCount())
+		s.Resize(320, 250)
+		s.Frame()
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 10, v.ChildCount())
+	})
+
 	t.Run("a literal row binds before measurement", func(t *testing.T) {
 		row := &text.Text{Text: "first"}
 		v := New(1, func(int) rasm.Widget { return row }, Opt{})
@@ -167,7 +183,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 				built++
 
 				return column.New(column.Opt{}, text.New(content, text.Opt{Wrap: true}))
-			}, Opt{Height: 100})
+			}, Opt{})
 
 			rd := rasm.NewRenderer()
 			layout := func() { rasm.Arrange(v, 0, 0, 200, 100, rd) }
@@ -220,7 +236,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 				}
 
 				return row
-			}, Opt{Height: 100, Estimate: tc.estimate})
+			}, Opt{Estimate: tc.estimate})
 			s := coretest.New(v, 200, 100)
 
 			defer s.Close()
@@ -235,7 +251,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 	}
 
 	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
-		v := New(100, rows(func(int) int { return 20 }, new(int)), Opt{Height: 40, Estimate: 20})
+		v := New(100, rows(func(int) int { return 20 }, new(int)), Opt{Estimate: 20})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -299,7 +315,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 	t.Run("overlap preserves the active edit in both directions", func(t *testing.T) {
 		v := New(100, func(int) rasm.Widget {
 			return textfield.New("", "old", textfield.Opt{})
-		}, Opt{Height: 100})
+		}, Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -350,7 +366,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
 		v := New(10, func(int) rasm.Widget {
 			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, text.New("Details", text.Opt{}))
-		}, Opt{Height: 100})
+		}, Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -370,7 +386,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 	t.Run("font size invalidates mounted and offscreen heights", func(t *testing.T) {
 		v := New(100, rows(func(int) int {
 			return 0
-		}, new(int)), Opt{Height: 100})
+		}, new(int)), Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -404,9 +420,10 @@ func TestVirtualList_Arrange(t *testing.T) {
 				built++
 
 				return 20 + i%2*10
-			}, &measured), Opt{Height: 100, Estimate: tc.estimate})
-			_, h := v.Measure(rasm.NewRenderer())
-			require.InDelta(t, 100, h, 0)
+			}, &measured), Opt{Estimate: tc.estimate})
+			rd := rasm.NewRenderer()
+			_, h := v.Measure(rd)
+			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 			require.Zero(t, built)
 			require.Zero(t, v.ChildCount())
 
@@ -471,7 +488,7 @@ func TestVirtualList_Destroy(t *testing.T) {
 			var freed []int
 
 			built := 0
-			v := &VirtualList{Count: 2, Height: 100, Estimate: 100}
+			v := &VirtualList{Count: 2, Estimate: 100}
 
 			v.Build = func(int) rasm.Widget {
 				built++
@@ -781,7 +798,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 		clicked := -1
 		v := New(100, func(i int) rasm.Widget {
 			return button.New("row", button.Opt{OnClick: func() { clicked = i }})
-		}, Opt{Height: 100})
+		}, Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -800,7 +817,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 
 	t.Run("refresh shrink and layout resets keep the inset", func(t *testing.T) {
 		height := 30
-		v := New(100, rows(func(int) int { return height }, new(int)), Opt{Height: 100, Estimate: 20})
+		v := New(100, rows(func(int) int { return height }, new(int)), Opt{Estimate: 20})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -830,7 +847,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 	})
 
 	t.Run("follow end", func(t *testing.T) {
-		v := New(20, rows(func(int) int { return 30 }, new(int)), Opt{Height: 100, FollowEnd: true})
+		v := New(20, rows(func(int) int { return 30 }, new(int)), Opt{FollowEnd: true})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -844,7 +861,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 
 	v := New(100, rows(func(int) int {
 		return 50
-	}, new(int)), Opt{Height: 100, Estimate: 20})
+	}, new(int)), Opt{Estimate: 20})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -868,7 +885,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	t.Run("a cleanup callback can request another refresh", func(t *testing.T) {
 		var freed []int
 
-		v := &VirtualList{Count: 20, Height: 100}
+		v := &VirtualList{Count: 20}
 
 		v.Build = func(i int) rasm.Widget {
 			return &trackedRow{measures: new(int), destroy: func() {
@@ -905,7 +922,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 			}
 
 			return row
-		}, Opt{Height: 100})
+		}, Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -932,7 +949,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	t.Run("wheel after refresh before layout", func(t *testing.T) {
 		v := New(20, rows(func(int) int {
 			return 150
-		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+		}, new(int)), Opt{Estimate: 25, FollowEnd: true})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -954,7 +971,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 		}
 
 		return 25
-	}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+	}, new(int)), Opt{Estimate: 25, FollowEnd: true})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -996,7 +1013,7 @@ func TestVirtualList_SetCount(t *testing.T) {
 		height := 25
 		v := New(10, rows(func(int) int {
 			return height
-		}, new(int)), Opt{Height: 100})
+		}, new(int)), Opt{})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -1024,7 +1041,7 @@ func TestVirtualList_SetCount(t *testing.T) {
 	t.Run("scroll away during streamed edit", func(t *testing.T) {
 		v := New(20, rows(func(int) int {
 			return 150
-		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+		}, new(int)), Opt{Estimate: 25, FollowEnd: true})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
