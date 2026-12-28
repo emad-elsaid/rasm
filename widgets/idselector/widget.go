@@ -63,6 +63,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		browse: browse, name: name, fake: fake,
 		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
+	root.syncBrowse()
 
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	root.layout.Init(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
@@ -185,9 +186,7 @@ func (w *IDSelector) Unlink() {
 		return
 	}
 
-	if t := w.name; t != nil {
-		t.SetTextValue("")
-	}
+	w.SetValueSilent("")
 
 	if w.onUnlink != nil {
 		w.onUnlink()
@@ -221,6 +220,24 @@ func setIDItems(n *IDSelector, items []string) {
 
 	n.browse.SetItems(items)
 	n.browse.SetIcons(marks)
+	n.syncBrowse()
+}
+
+func (w *IDSelector) syncBrowse() {
+	b := w.browse
+	if b == nil {
+		return
+	}
+
+	name := w.Value()
+	i := slices.Index(b.Items, name)
+
+	if i < 0 || name == "" {
+		// Choice clamps negative indices to zero, so use the first index past the list.
+		i = len(b.Items)
+	}
+
+	b.SetValueInitial(float64(i))
 }
 
 // updateIDSelection writes the name and selection, optionally notifying.
@@ -234,11 +251,7 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 		n.name.SetTextValue(name)
 	}
 
-	if b := n.browse; b != nil {
-		if i := slices.Index(b.Items, name); i >= 0 {
-			b.SetValueInitial(float64(i))
-		}
-	}
+	n.syncBrowse()
 
 	if notify && changed {
 		rasm.ChangeEvent{N: &n.Base}.Deliver()
@@ -248,13 +261,13 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
 	items := n.Names()
-	old := idBrowseValue(n.browse)
-	oldIndex := slices.Index(items, old)
+	oldIndex := int(n.browse.Value)
 
-	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
+	if oldIndex >= 0 && oldIndex < len(items) && name != "" && !slices.Contains(items, name) {
 		items[oldIndex] = name
 		setIDItems(n, items)
-		updateIDSelection(n, name, false)
+	} else {
+		n.syncBrowse()
 	}
 
 	rasm.ChangeEvent{N: &n.Base}.Deliver()

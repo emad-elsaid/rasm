@@ -88,6 +88,23 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("unmatched name leaves previous item alone", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "B", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		n.SetValueSilent("missing")
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("x", "x", 0)
+		s.Key("", "Return", 0)
+		require.Contains(t, n.Value(), "x")
+		require.Equal(t, []string{"A", "B"}, n.Names())
+
+		n.browse.SetValue(1)
+		require.Equal(t, "B", n.Value())
+	})
+
 	var changes []string
 
 	n := New([]string{"A"}, "A", Opt{
@@ -164,6 +181,7 @@ func TestIDSelector_Value(t *testing.T) {
 	// unlink clears the name but keeps the items
 	rasm.Click(unlink)
 	require.Empty(t, sel.Value())
+	require.Empty(t, idBrowseValue(browse))
 	require.Equal(t, 1, unlinked)
 	require.Len(t, sel.Names(), 4)
 
@@ -198,6 +216,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
 
 	require.Empty(t, empty.Value(), "\"\" is upstream's empty selection")
+	require.Empty(t, idBrowseValue(empty.browse))
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Emboss)
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
@@ -247,8 +266,14 @@ func TestIDSelector_Names(t *testing.T) {
 
 	// external item replacement keeps an icon per item
 	sel.SetNames([]string{"Wood", "Stone", "Air"})
+	require.Equal(t, "Plastic", sel.Value())
+	require.Empty(t, idBrowseValue(browse))
 	require.Equal(t, []string{"Wood", "Stone", "Air"}, sel.Names())
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material(), icons.Material()}, browse.ItemIcons)
+
+	sel.SetNames([]string{"Plastic", "Wood"})
+	require.Equal(t, "Plastic", idBrowseValue(browse))
+	require.Empty(t, changed)
 
 	sel.SetFakeUser(false)
 	require.False(t, sel.FakeUser())

@@ -20,6 +20,9 @@ buttons. An empty value indicates no selection.
 Use `selector.Names()` to copy the available names and `selector.SetNames(names)` to replace them.
 Read the name with `selector.Value()`. Call `selector.SetValue(name)` to notify listeners or `selector.SetValueSilent(name)` to update the selection silently.
 
+An empty or unmatched name leaves the dropdown without a selection.
+The field keeps the text, and editing it leaves the available names unchanged.
+
 ## Examples
 
 ### A material selector
