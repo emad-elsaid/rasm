@@ -129,6 +129,22 @@ func TestNew(t *testing.T) {
 		require.Same(t, owner, body.ParentWidget())
 	})
 
+	t.Run("freeing a modal panel releases capture and its own child", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child)
+
+		panel := New(&root.Base, &child.Base)
+		require.True(t, panel.Add(child))
+		s.Ctx.BeginModal(panel)
+		require.Same(t, &panel.Base, s.Ctx.Modal)
+		require.Zero(t, stack.Len())
+
+		panel.Free()
+		require.Nil(t, s.Ctx.Modal)
+		require.Nil(t, panel.Parent())
+		require.Equal(t, 1, child.destroyed)
+	})
+
 	t.Run("freeing an open panel returns its retained body", func(t *testing.T) {
 		child := &editBody{}
 		rasm.InitBase(child)

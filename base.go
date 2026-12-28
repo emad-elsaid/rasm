@@ -559,7 +559,7 @@ func (n *Base) Free() {
 		return
 	}
 
-	if n.Has(CapBorrowedBody) && n.anchored() {
+	if n.Has(CapBorrowedBody) && n.parent != nil && n.parent.ChildIndex(n.ChildBase(0)) >= 0 {
 		dismissPanel(n)
 
 		return
