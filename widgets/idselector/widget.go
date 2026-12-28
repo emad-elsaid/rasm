@@ -22,13 +22,14 @@ import (
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
 	rasm.Base
-	layout   flex.Layout
-	browse   *dropdown.Dropdown
-	name     *textfield.TextField
-	fake     *toggle.Toggle
-	icon     icons.Icon
-	onNew    func(string)
-	onUnlink func()
+	layout    flex.Layout
+	browse    *dropdown.Dropdown
+	name      *textfield.TextField
+	unmatched string
+	fake      *toggle.Toggle
+	icon      icons.Icon
+	onNew     func(string)
+	onUnlink  func()
 }
 
 // New combines browsing, renaming, fake-user, duplicate and unlink controls.
@@ -74,7 +75,12 @@ func New(items []string, value string, o Opt) *IDSelector {
 		}
 	}})
 	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
-		updateIDSelection(root, idBrowseValue(browse), true)
+		value := idBrowseValue(browse)
+		if int(browse.Value) == len(browse.Items) {
+			value = root.unmatched
+		}
+
+		updateIDSelection(root, value, true)
 	}})
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
 		idSelectorRenamed(root, name.Text)
@@ -235,6 +241,7 @@ func (w *IDSelector) syncBrowse() {
 	if i < 0 || name == "" {
 		// Choice clamps negative indices to zero, so use the first index past the list.
 		i = len(b.Items)
+		w.unmatched = name
 	}
 
 	b.SetValueInitial(float64(i))
@@ -267,6 +274,11 @@ func idSelectorRenamed(n *IDSelector, name string) {
 		items[oldIndex] = name
 		setIDItems(n, items)
 	} else {
+		// Undo must clear the selection before restoring unmatched text.
+		if oldIndex == len(items) && name != "" && slices.Contains(items, name) {
+			rasm.RecordUndo(n.browse, rasm.UndoNumber)
+		}
+
 		n.syncBrowse()
 	}
 

@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -16,6 +17,21 @@ import (
 )
 
 func TestIDSelector_SetValue(t *testing.T) {
+	t.Run("undo browsing from an empty name", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "", Opt{})
+		s := coretest.New(n, 320, 100)
+
+		defer s.Close()
+
+		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Frame()
+		s.Key("", "Down", 0)
+		s.Key("", "Return", 0)
+		require.NotEmpty(t, n.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, n.Value())
+	})
+
 	var calls []string
 
 	root := column.New(column.Opt{})
@@ -88,6 +104,35 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("undo matching an existing name", func(t *testing.T) {
+		var changes []string
+
+		n := New([]string{"A", "B"}, "missing", Opt{
+			OnChange: func(name string) { changes = append(changes, name) },
+		})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("B", "B", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "B", n.Value())
+		require.Equal(t, "B", idBrowseValue(n.browse))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing", n.Value())
+		require.Equal(t, []string{"A", "B"}, n.Names())
+		require.Empty(t, idBrowseValue(n.browse))
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, []string{"A", "B"}, n.Names())
+		require.Equal(t, []string{"B", "missing", "B"}, changes)
+	})
+
 	t.Run("unmatched name leaves previous item alone", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "B", Opt{})
 		s := coretest.New(n, 320, 40)
@@ -131,6 +176,11 @@ func TestIdSelectorRenamed(t *testing.T) {
 	require.Equal(t, []string{"A"}, n.Names())
 	require.Equal(t, []string{"A"}, changes[1:])
 	require.Equal(t, 2, taps)
+
+	require.True(t, s.Ctx.History.Redo())
+	require.Equal(t, []string{changes[0]}, n.Names())
+	require.Equal(t, changes[0], n.Value())
+	require.Equal(t, 3, taps)
 }
 
 func TestIDSelector_Value(t *testing.T) {
