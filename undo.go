@@ -23,6 +23,7 @@ type undoEntry struct {
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
+	mergeTyping bool
 }
 
 type stringValue interface {
@@ -130,26 +131,13 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
+	u.mergeTyping = kind == UndoText && ctx.History.pos == len(ctx.History.entries)
+
 	// drop the redo tail
 	clear(ctx.History.entries[ctx.History.pos:])
 
 	ctx.History.entries = ctx.History.entries[:ctx.History.pos]
 	ctx.History.entries = append(ctx.History.entries, u)
-
-	if limit := ctx.History.Limit; limit > 0 && len(ctx.History.entries) > limit {
-		drop := len(ctx.History.entries) - limit
-		for drop > 0 && ctx.History.entries[drop-1].interaction == u.interaction {
-			drop--
-		}
-
-		for drop > 0 && ctx.History.entries[drop].interaction == ctx.History.entries[drop-1].interaction {
-			drop++
-		}
-
-		clear(ctx.History.entries[:drop])
-
-		ctx.History.entries = ctx.History.entries[drop:]
-	}
 
 	ctx.History.pos = len(ctx.History.entries)
 }
@@ -158,8 +146,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 	for i := ctx.History.pos - 1; i >= 0; i-- {
 		entry := &ctx.History.entries[i]
 		if entry.interaction != ctx.History.interaction {
-			return kind == UndoText && entry.kind == kind && entry.node == n &&
-				i == ctx.History.pos-1 && ctx.History.pos == len(ctx.History.entries) && ctx.History.interaction-entry.interaction <= 24
+			break
 		}
 
 		if entry.node != n {

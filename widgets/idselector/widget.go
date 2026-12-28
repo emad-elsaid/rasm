@@ -28,7 +28,6 @@ type IDSelector struct {
 	initial  string
 	value    string // Last synchronized name, before either child's next change.
 	fake     *toggle.Toggle
-	icon     icons.Icon
 	onNew    func(string)
 	onUnlink func()
 }
@@ -63,10 +62,11 @@ func New(items []string, value string, o Opt) *IDSelector {
 
 	root := &IDSelector{
 		browse: browse, name: name, fake: fake, initial: value,
-		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
+		onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
 
 	browse.NoUndo = true
+	browse.FallbackIcon = icon
 
 	root.syncBrowse()
 	root.setBrowseDefault()
@@ -128,11 +128,11 @@ func (w *IDSelector) SetNames(items []string) {
 
 // Value returns the text in the name field.
 func (w *IDSelector) Value() string {
-	if w == nil {
+	if w == nil || w.name == nil {
 		return ""
 	}
 
-	return w.value
+	return w.name.Text
 }
 
 // SetValue sets the name and selection and reports the change.
@@ -222,7 +222,7 @@ func setIDItems(n *IDSelector, items []string) {
 
 	marks := make([]icons.Icon, len(items))
 	for i := range marks {
-		marks[i] = n.icon
+		marks[i] = n.browse.FallbackIcon
 	}
 
 	n.browse.SetItems(items)
@@ -289,7 +289,11 @@ func idSelectorRenamed(n *IDSelector, name string) {
 		items[oldIndex] = name
 		setIDItems(n, items)
 	} else {
+		// RecordUndo reads the pre-edit name synchronously through Value.
+		n.name.Text = n.value
 		rasm.RecordUndo(n, rasm.UndoString)
+
+		n.name.Text = name
 		n.syncBrowse()
 	}
 

@@ -15,7 +15,7 @@ func inputBegin(ctx *Context) {
 }
 
 func inputEnd(ctx *Context) {
-	ctx.History.inInput--
+	ctx.History.endInput()
 	ctx.viewsCheck()
 }
 

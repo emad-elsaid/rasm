@@ -6,6 +6,7 @@ package dropdown
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -19,8 +20,9 @@ type Dropdown struct {
 	tooltip.Support
 	caption text.Text
 	menu.Choice
-	HTML    bool
-	history menu.RecentSearches
+	FallbackIcon icons.Icon // Shown on an icon-only button without a selection.
+	HTML         bool
+	history      menu.RecentSearches
 }
 
 // New creates an enum menu button; value is the selected item text.
@@ -112,8 +114,14 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	i := int(n.Value)
 	if n.IconOnly {
 		n.caption.Clear()
+
+		icon := n.ItemIcon(i)
+		if i < 0 || i >= len(n.Items) {
+			icon = n.FallbackIcon
+		}
+
 		rd.Icon(
-			n.ItemIcon(i),
+			icon,
 			float32(n.X)+0.6*float32(rasm.RendererOf(n).Unit()),
 			float32(n.Y)+float32(n.H)*0.5,
 			nil,

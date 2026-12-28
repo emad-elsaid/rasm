@@ -310,6 +310,37 @@ func TestIdSelectorRenamed(t *testing.T) {
 }
 
 func TestIDSelector_Value(t *testing.T) {
+	t.Run("detached child update", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "A", Opt{})
+		n.name.SetValueString("B")
+		require.Equal(t, "B", n.Value())
+		n.Duplicate()
+		require.Equal(t, "B.001", n.Value())
+	})
+
+	t.Run("browse icon without selection", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "A", Opt{Icon: icons.Material()})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		b := n.browse
+		selected := s.Frame()
+
+		for _, name := range []string{"", "missing"} {
+			n.SetValueSilent(name)
+			require.Empty(t, idBrowseValue(b))
+
+			frame := s.Frame()
+
+			for y := b.Y; y < b.Y+b.H; y++ {
+				for x := b.X; x < b.X+b.W; x++ {
+					require.Equal(t, coretest.Pixel(selected, x, y), coretest.Pixel(frame, x, y), name)
+				}
+			}
+		}
+	})
+
 	var (
 		changed string
 		created string

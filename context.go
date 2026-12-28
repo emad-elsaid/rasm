@@ -2355,7 +2355,8 @@ func (ctx *Context) inputEntry(call func() int) int {
 	ctx.History.inInput++
 
 	r := call()
-	ctx.History.inInput--
+
+	ctx.History.endInput()
 	ctx.viewsCheck()
 
 	return r
@@ -2572,7 +2573,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 		ctx.inPress(x, y, button, mods|bit)
 
 		ctx.pressButton = button
-		ctx.History.inInput--
+		ctx.History.endInput()
 		ctx.viewsCheck()
 
 		return true
@@ -2584,7 +2585,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 		ctx.inRelease(x, y, button, mods|bit)
 
 		ctx.pressButton = 0
-		ctx.History.inInput--
+		ctx.History.endInput()
 		ctx.viewsCheck()
 
 		return true

@@ -147,6 +147,40 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("replacement during grouped live typing", func(t *testing.T) {
+		var (
+			changes []string
+			field   *TextField
+		)
+
+		field = New("", "", Opt{Live: true, OnChange: func(value string) {
+			changes = append(changes, value)
+			if value == "ab" {
+				field.FromText("AB")
+			}
+		}})
+
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "AB", field.Text)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"a", "ab", "AB", "a"}, changes)
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "AB", field.Text)
+	})
+
 	t.Run("live typing undoes as one group", func(t *testing.T) {
 		field := New("", "", Opt{Live: true})
 		s := coretest.New(field, 200, 40)

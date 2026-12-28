@@ -91,3 +91,45 @@ func (h *History) forget(subtree *Base) {
 	h.entries = h.entries[:w]
 	h.pos = min(newPos, w)
 }
+
+func (h *History) endInput() {
+	h.inInput--
+	if h.pos == 0 || h.pos != len(h.entries) {
+		return
+	}
+
+	last := &h.entries[h.pos-1]
+	if last.interaction != h.interaction {
+		return
+	}
+
+	// A change callback can promote the last keystroke to a replacement.
+	if last.mergeTyping && last.kind == UndoText && h.pos > 1 {
+		prev := &h.entries[h.pos-2]
+		if prev.kind == UndoText && prev.node == last.node && h.interaction-prev.interaction <= 24 {
+			*last = undoEntry{}
+			h.pos--
+
+			h.entries = h.entries[:h.pos]
+
+			return
+		}
+	}
+
+	if limit := h.Limit; limit > 0 && len(h.entries) > limit {
+		drop := len(h.entries) - limit
+		for drop > 0 && h.entries[drop-1].interaction == h.interaction {
+			drop--
+		}
+
+		for drop > 0 && h.entries[drop].interaction == h.entries[drop-1].interaction {
+			drop++
+		}
+
+		clear(h.entries[:drop])
+
+		h.entries = h.entries[drop:]
+
+		h.pos -= drop
+	}
+}
