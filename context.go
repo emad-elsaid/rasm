@@ -572,16 +572,16 @@ func (ctx *Context) EndEdit(confirm bool) {
 	ctx.Focus = nil
 	ctx.HideTouchOverlay()
 
-	if f == nil || f.Ctx() != ctx {
+	if f == nil {
 		return
 	}
 
-	if editor, ok := f.widget.(Editor); ok {
+	if editor, ok := f.widget.(Editor); ok && f.Ctx() == ctx {
 		editor.FinishEdit(confirm)
+	}
 
-		if f.Ctx() != ctx {
-			return
-		}
+	if owner := f.Ctx(); f.freed || owner != nil && owner != ctx {
+		return
 	}
 
 	if ctx.Focus != f {

@@ -1126,6 +1126,29 @@ func (w *remountEditor) FinishEdit(bool) {
 
 func TestContext_EndEdit(t *testing.T) {
 	for _, during := range []string{"overlay destruction", "finish edit"} {
+		t.Run("detach during "+during, func(t *testing.T) {
+			field := &remountEditor{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+			require.True(t, ctx.TakeFocus(field))
+
+			field.Edit = &text.Editor{}
+			field.finish = func() { root.Remove(field) }
+
+			if during == "overlay destruction" {
+				field.overlay = InitBase(&freeFixture{free: field.finish})
+				field.finish = func() { t.Error("finished the detached edit") }
+
+				require.True(t, ctx.ShowTouchOverlay())
+			}
+
+			ctx.Free()
+			require.Nil(t, field.Parent())
+			require.Nil(t, field.ActiveEdit())
+		})
+
 		t.Run("remount during "+during, func(t *testing.T) {
 			field := &remountEditor{}
 			InitBase(field, field.Component())
