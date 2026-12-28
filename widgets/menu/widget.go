@@ -334,6 +334,10 @@ func menuFilter(n *Menu) {
 	if n.query != "" {
 		n.index = menuIndex(n.Items, n.index)
 		n.filtered, n.sources = n.search()
+	} else {
+		for i := range n.index {
+			n.index[i].leaf.source = nil
+		}
 	}
 
 	n.Hot = -1

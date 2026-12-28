@@ -1509,6 +1509,24 @@ func TestGetFuzzyMatchErrors(t *testing.T) {
 }
 
 func TestMenuFilter(t *testing.T) {
+	t.Run("clearing search releases sources and reuses words", func(t *testing.T) {
+		ctx, root := coretest.MenuRig(t, &column.Column{})
+		m := &Menu{Items: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}}
+		OpenMenu(ctx, root, m, 20, 20)
+		ctx.Key("c", "", 0)
+		require.Same(t, &m.Items[0], m.index[0].leaf.source)
+
+		words := m.index[0].words
+
+		ctx.Key("", "Escape", 0)
+
+		m.Items = rasm.MenuSpecCopy(m.Items)
+		require.Nil(t, m.index[0].leaf.source)
+		ctx.Key("c", "", 0)
+		require.Same(t, &words[0], &m.index[0].words[0])
+		require.Same(t, &m.Items[0], m.sources[0])
+	})
+
 	for _, edit := range []string{"rename", "disable parent", "replace items"} {
 		t.Run(edit+" between keystrokes", func(t *testing.T) {
 			ctx, root := coretest.MenuRig(t, &column.Column{})

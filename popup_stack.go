@@ -337,6 +337,19 @@ func (s *PopupStack) capturesKeys(popups []*Base) bool {
 	return false
 }
 
+// Placement, dismissal and key callbacks can free the context or open a modal.
+func (s *PopupStack) interceptKey(keysym string) (int, bool) {
+	if s.ctx == nil || s.ctx.closed {
+		return 0, true
+	}
+
+	if s.ctx.Modal != nil {
+		return s.ctx.modalKey(keysym), true
+	}
+
+	return 0, false
+}
+
 // A popup can dismiss itself and decline the key to let the focused widget handle it.
 func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, captured, skipPopup bool) {
 	top := s.At(s.Len() - 1)
@@ -349,46 +362,42 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	menu := s.contextMenu
 
 	capture := s.capturesKeys(original)
-	if s.ctx == nil || s.ctx.closed {
-		return 0, true, false
-	}
-
-	if s.ctx.Modal != nil {
-		return s.ctx.modalKey(e.Keysym), true, false
+	if code, stop := s.interceptKey(e.Keysym); stop {
+		return code, true, false
 	}
 
 	changed := s.At(s.Len()-1) != top
 
-	if !capture {
-		if menu == nil || menu != s.contextMenu {
-			return 0, false, changed
+	if !capture && (menu == nil || menu != s.contextMenu) {
+		return 0, false, changed
+	}
+
+	if !capture && menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+		s.CloseAfter(s.At(s.Index(menu) - 1))
+
+		if code, stop := s.interceptKey(e.Keysym); stop {
+			return code, true, false
 		}
 
-		if menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
-			s.CloseAfter(s.At(s.Index(menu) - 1))
+		next := s.At(s.Len() - 1)
 
-			next := s.At(s.Len() - 1)
-
-			return 0, false, changed || next != nil && !slices.Contains(original, next)
-		}
+		return 0, false, changed || next != nil && !slices.Contains(original, next)
 	}
 
 	if changed {
 		return 0, true, true
 	}
 
-	result = s.key(e)
-
-	next := s.At(s.Len() - 1)
-
-	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
-
-	if s.ctx == nil || s.ctx.closed {
+	if result = s.key(e); result != 0 {
 		return result, true, false
 	}
 
-	if result == 0 && s.ctx.Modal != nil {
-		return s.ctx.modalKey(e.Keysym), true, false
+	next := s.At(s.Len() - 1)
+
+	captured = s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
+
+	if code, stop := s.interceptKey(e.Keysym); stop {
+		return code, true, false
 	}
 
 	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
@@ -398,6 +407,10 @@ func (s *PopupStack) key(e *input.Event) int {
 	top := s.items[len(s.items)-1]
 	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
 		return 1
+	}
+
+	if result, stop := s.interceptKey(e.Keysym); stop {
+		return result
 	}
 
 	if input.KeysymIs(e.Keysym, "Escape") && s.At(s.Len()-1) == top {

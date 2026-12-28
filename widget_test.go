@@ -1653,7 +1653,116 @@ func TestContext_InKey(t *testing.T) {
 	}
 }
 
+func TestContext_DispatchKeyBinding(t *testing.T) {
+	for _, action := range []string{"opens modal", "closes context"} {
+		t.Run("menu dismissal "+action, func(t *testing.T) {
+			editor := rasm.Init(&textfield.TextField{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+
+			menu := newDot()
+
+			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+				s.Ctx.Popups.Open(menu, editor, nil)
+			})
+			s.Ctx.ContextMenu(10, 10, 0)
+			require.Same(t, &menu.Base, s.Ctx.Popups.At(0))
+
+			editor.SetEvents(true)
+
+			s.Ctx.Tap = func(e rasm.Event) {
+				if key, ok := e.(rasm.KeyEvent); ok && key.N == &editor.Base {
+					t.Fatal("dismissal shortcut reached the editor")
+				}
+			}
+
+			tool := newDot()
+			host := s.Ctx.Host
+			s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+				if menu.Parent() != nil {
+					return
+				}
+
+				s.Ctx.SetHost(host)
+
+				if action == "closes context" {
+					s.Close()
+
+					return
+				}
+
+				s.Ctx.BeginModal(tool)
+			}})
+			s.Key("", "s", input.Ctrl)
+			require.Zero(t, s.Ctx.Popups.Len())
+
+			if action == "closes context" {
+				require.Nil(t, s.Ctx.Root)
+			} else {
+				require.Same(t, &tool.Base, s.Ctx.Modal)
+				require.Same(t, &editor.Base, s.Focus())
+			}
+		})
+	}
+}
+
 func TestContext_ModalKey(t *testing.T) {
+	for _, action := range []string{"stays open", "closes itself", "closes context"} {
+		t.Run("declining child "+action, func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+
+			tool := &inlineButton{}
+
+			parent.placement = func() *rasm.PopupPlacement {
+				return &rasm.PopupPlacement{CaptureKeys: true}
+			}
+
+			child := &viewport.Viewport{OnKey: func(*input.Event) int {
+				if action == "closes context" {
+					s.Close()
+
+					return 0
+				}
+
+				if action == "closes itself" {
+					s.Ctx.Popups.CloseAfter(parent)
+				}
+
+				s.Ctx.BeginModal(tool)
+
+				parent.placement = func() *rasm.PopupPlacement {
+					t.Fatal("rechecked placement behind the modal")
+
+					return nil
+				}
+
+				return 0
+			}}
+			s.Ctx.Popups.Open(child, parent, parent)
+
+			handled := s.Key("", "Escape", 0)
+			if action == "closes context" {
+				require.Nil(t, s.Ctx.Root)
+
+				return
+			}
+
+			require.Equal(t, 1, handled)
+			require.Nil(t, s.Ctx.Modal)
+			require.Equal(t, 1, tool.destructions)
+			require.Same(t, &parent.Base, s.Ctx.Popups.At(0))
+			require.Equal(t, action == "stays open", s.Ctx.Popups.At(1) == &child.Base)
+		})
+	}
+
 	for _, action := range []string{"declines", "handles", "closes context on recheck"} {
 		t.Run("child "+action+" Escape before modal", func(t *testing.T) {
 			s := coretest.New(newDot(), 400, 300)
