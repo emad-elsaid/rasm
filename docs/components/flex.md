@@ -15,9 +15,14 @@ the same line share the remaining width. Resize the window to see them wrap.
 
 ## Size individual children
 
-The parent stores each child's `flex.Item`. Pass `Items` in child order
-or call `SetItem` after adding the child. `DefaultItem` applies to children
-without an explicit rule. Removing a child clears its rule.
+Set `Widget` on each `flex.Item` to declare children and their layout rules
+together. Leave `Content` empty in this case. Each item supplies its own
+rules, even when all its sizing fields are zero.
+
+You can also list children in `Content` and pass rules in the same order
+in `Items` without setting `Widget`. Children without a rule use `DefaultItem`.
+Call `SetItem` to change a rule. Moving a child preserves its rule.
+Removing a child clears it.
 
 | Setting | Effect |
 |---|---|

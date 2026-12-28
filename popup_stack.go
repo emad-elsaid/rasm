@@ -125,6 +125,15 @@ func (s *PopupStack) Owner(i int) *Base {
 	return nil
 }
 
+// Callbacks can close or replace later popups; visit live slots up to the initial depth.
+func (s *PopupStack) active(yield func(*Base) bool) {
+	for i := range s.Len() {
+		if p := s.At(i); p == nil || !yield(p) {
+			return
+		}
+	}
+}
+
 func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
 		return nil, false
@@ -269,24 +278,60 @@ func (s *PopupStack) touchOwned() bool {
 	return len(s.items) > 0 && s.ctx.touch.layer != nil && s.items[0].IsWithin(s.ctx.touch.layer)
 }
 
-func (s *PopupStack) captures(target *Base) bool {
-	// Explicitly nested popups can share an anchor instead of a widget lineage.
+func (s *PopupStack) containing(target *Base) *Base {
+	return s.At(s.containingIndex(target))
+}
+
+func (s *PopupStack) containingIndex(target *Base) int {
 	for i, popup := range slices.Backward(s.items) {
 		if target.IsWithin(popup) {
-			return s.capturesKeys(i) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+			return i
 		}
 	}
 
-	return false
+	return -1
 }
 
-func (s *PopupStack) capturesKeys(through int) bool {
-	if s.touchOwned() {
-		return true
+func (s *PopupStack) captures(target *Base) bool {
+	// Placement can move a borrowed target. Recheck once, then preserve focus if still unstable.
+	i := s.containingIndex(target)
+	for range 2 {
+		if i < 0 {
+			return false
+		}
+
+		path := slices.Clone(s.items[:i+1])
+		captured := s.capturesKeys(path)
+		next := s.containingIndex(target)
+
+		if next == i && s.At(i) == path[i] {
+			return captured || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+		}
+
+		i = next
 	}
 
-	for _, popup := range s.items[:through+1] {
-		if p := PopupPlaceOf(popup); p != nil && p.CaptureKeys {
+	return i >= 0
+}
+
+func (s *PopupStack) capturesKeys(popups []*Base) bool {
+	for i, popup := range popups {
+		if s.At(i) != popup {
+			return false
+		}
+
+		if i == 0 && s.touchOwned() {
+			return true
+		}
+
+		modal := s.ctx.Modal
+		p := PopupPlaceOf(popup)
+
+		if s.At(i) != popup || s.ctx == nil || s.ctx.closed || s.ctx.Modal != modal {
+			return false
+		}
+
+		if p != nil && p.CaptureKeys {
 			return true
 		}
 	}
@@ -294,35 +339,80 @@ func (s *PopupStack) capturesKeys(through int) bool {
 	return false
 }
 
+// Placement, dismissal and key callbacks can free the context or open a modal.
+func (s *PopupStack) interceptKey(keysym string) (int, bool) {
+	if s.ctx == nil || s.ctx.closed {
+		return 0, true
+	}
+
+	if s.ctx.Modal != nil {
+		return s.ctx.modalKey(keysym), true
+	}
+
+	return 0, false
+}
+
 // A popup can dismiss itself and decline the key to let the focused widget handle it.
-func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
+func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, captured, skipPopup bool) {
 	top := s.At(s.Len() - 1)
-	if top == nil || s.ctx.Modal != nil {
-		return 0, false
+	if imeCommit || top == nil || s.ctx.Modal != nil {
+		return 0, false, false
 	}
 
-	if !s.capturesKeys(s.Len() - 1) {
-		menu := s.contextMenu
-		if menu == nil {
-			return 0, false
-		}
+	// Replacements opened by Placement or Key must wait for the next key.
+	original := slices.Clone(s.items)
+	menu := s.contextMenu
 
-		if menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
-			s.CloseAfter(s.At(s.Index(menu) - 1))
-
-			return 0, false
-		}
+	capture := s.capturesKeys(original)
+	if code, stop := s.interceptKey(e.Keysym); stop {
+		return code, true, false
 	}
 
-	result := s.key(e)
+	changed := s.At(s.Len()-1) != top
 
-	return result, result != 0 || s.Index(top) >= 0 || s.captures(s.At(s.Len()-1))
+	if !capture && (menu == nil || menu != s.contextMenu) {
+		return 0, false, changed
+	}
+
+	if !capture && menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+		s.CloseAfter(s.At(s.Index(menu) - 1))
+
+		if code, stop := s.interceptKey(e.Keysym); stop {
+			return code, true, false
+		}
+
+		next := s.At(s.Len() - 1)
+
+		return 0, false, changed || next != nil && !slices.Contains(original, next)
+	}
+
+	if changed {
+		return 0, true, true
+	}
+
+	if result = s.key(e); result != 0 {
+		return result, true, false
+	}
+
+	next := s.At(s.Len() - 1)
+
+	captured = s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
+
+	if code, stop := s.interceptKey(e.Keysym); stop {
+		return code, true, false
+	}
+
+	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
 
 func (s *PopupStack) key(e *input.Event) int {
 	top := s.items[len(s.items)-1]
 	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
 		return 1
+	}
+
+	if result, stop := s.interceptKey(e.Keysym); stop {
+		return result
 	}
 
 	if input.KeysymIs(e.Keysym, "Escape") && s.At(s.Len()-1) == top {

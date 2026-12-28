@@ -103,7 +103,13 @@ func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	defer c.mu.Unlock()
 
 	p := ctx.imagePass.begin(c)
-	c.dropViews(ctx, rect, ctx.FullDirty)
+
+	full := ctx.FullDirty
+	if frame := ctx.RD.currentFrame(); frame != nil {
+		full = frame.full
+	}
+
+	c.dropViews(ctx, rect, full)
 
 	return p
 }

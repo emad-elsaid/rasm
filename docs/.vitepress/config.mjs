@@ -141,7 +141,7 @@ const componentSidebar = [
     items: [
       { text: 'Menu Bar', link: '/components/menu-bar' },
       { text: 'Menu Button', link: '/components/menu-button' },
-      { text: 'Menu Show', link: '/components/menu-show' },
+      { text: 'Popup menu', link: '/components/menu-show' },
       { text: 'Pie Menu Show', link: '/components/pie-menu-show' },
       { text: 'Popover', link: '/components/popover' },
       { text: 'Popover Panel', link: '/components/popover-panel' },

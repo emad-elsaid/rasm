@@ -1,4 +1,4 @@
-# `tree.Item`
+# `tree.Node`
 
 `github.com/emad-elsaid/rasm/widgets/tree` represents each tree row as a
 `tree.Node`. Each row can carry a payload and named toggle state.
@@ -7,14 +7,17 @@
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `label` | `string` | Text displayed for the row. |
-| `opts` | `tree.NodeOpts` | Icon, data, toggles, expansion. |
-| `children` | `...*tree.Node` | Nested rows. |
+| `Label` | `string` | Row text. |
+| `Children` | `[]*tree.Node` | Nested rows in display order. |
+| `Collapsed` | `bool` | Hide the children. Rows start open by default. |
+| `Icon` | `icons.Icon` | Icon beside the label. |
+| `Values` | `[]string` | Text for extra columns. |
+| `Data` | `any` | App data for this row. |
+| `Toggles` | `map[string]bool` | Toggle states by column name. |
 
-Use `tree.Item(label, opts, children...)`. Rows start open when `opts.Expanded` is nil.
 Use `SetExpanded` to open or close a branch and `IsExpanded` to read its state.
-`Add` appends children and returns its sole child when one
-exists. Otherwise, it returns the parent.
+Use `Add` to move children into a branch and `Clear` to detach them.
+After editing fields directly, call `Redraw` on the tree to refresh the visible rows.
 
 ## Examples
 
@@ -27,7 +30,7 @@ Builds a root with an icon and a child carrying data and toggle state.
 
 ### Collapsible asset item
 
-Shows an explicit expansion option and a different child payload.
+Opens a collapsed branch with `SetExpanded`.
 
 ::: example tree-item alternate
 :::

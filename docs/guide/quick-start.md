@@ -13,7 +13,8 @@ to change the badge from **Ready** to **Hello, Rasm**.
 
 `a.NewWindowWith` is a shortcut for the common case:
 
-1. Creates a `rasm.Context` with the widget you supplied as its root.
+1. Creates a `rasm.Context` and initializes the root widget. Each container
+   initializes its children as it attaches them.
 2. Calls `menu.Bind` to route menu actions and hotkeys to their callbacks.
 3. Returns an `*app.Window` that can open a native window or render headlessly.
 
@@ -24,7 +25,7 @@ Use `RenderRaster` to draw a frame without a display:
 ```go
 a := app.New()
 window := a.NewWindowWith("Hello", [2]int{420, 320}, app.Opts{},
-	rasm.Init(&badge.Badge{Text: "Hello, Rasm"}),
+	&badge.Badge{Text: "Hello, Rasm"},
 )
 defer a.Close()
 

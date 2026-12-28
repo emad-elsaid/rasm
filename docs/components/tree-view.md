@@ -16,6 +16,7 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 | `Disabled`, `Hidden` | `bool` | turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
+Declare each row as a [`tree.Node`](./tree-item) and nest its children in `Children`.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
 

@@ -347,11 +347,12 @@ func TestApp_NewWindowWith(t *testing.T) {
 				)
 			},
 			"tree": func() rasm.Widget {
-				root := tree.Item(
-					"r",
-					tree.NodeOpts{Icon: icons.File()},
-					tree.Item("c", tree.NodeOpts{Icon: icons.File()}),
-				)
+				root := &tree.Node{
+					Label: "r", Icon: icons.File(),
+					Children: []*tree.Node{
+						{Label: "c", Icon: icons.File()},
+					},
+				}
 
 				return rasm.Init(&tree.Tree{Roots: []*tree.Node{root}})
 			},

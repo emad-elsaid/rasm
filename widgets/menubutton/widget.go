@@ -4,8 +4,6 @@
 package menubutton
 
 import (
-	"slices"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -161,7 +159,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 // SetMenuItems replaces the owned menu specification with a copy.
 func (n *Menubutton) SetMenuItems(items []menu.Item) {
-	n.Items = copyItems(items)
+	n.Items = menu.CloneItems(items)
 }
 
 // Destroy releases the copied menu items.
@@ -171,18 +169,7 @@ func (n *Menubutton) Destroy() {
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		menu.OpenMenu(ctx, n, &menu.Menu{Items: menu.Spec(n.Items), History: &n.history}, 0, 0)
+		popup := menu.Menu{Items: n.Items, History: &n.history}
+		popup.Open(ctx, n)
 	}
-}
-
-func copyItems(items []menu.Item) []menu.Item {
-	out := slices.Clone(items)
-	for i := range out {
-		out[i].Sub = copyItems(out[i].Sub)
-		if checked := out[i].Checked; checked != nil {
-			out[i].Checked = new(*checked)
-		}
-	}
-
-	return out
 }

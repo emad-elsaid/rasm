@@ -25,55 +25,48 @@ func main() {
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{},
-		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Menu is open"})}}),
+		&column.Column{Padding: 16, Content: []rasm.Widget{&text.Text{Text: "Menu is open"}}},
 	)
-	menu.Show(
-		window.Ctx,
-		nil,
-		[]menu.Item{
+	popup := menu.Menu{
+		Title: "Actions",
+		Items: []menu.Item{
 			{Text: "First"},
 			menu.Separator(),
 			{Text: "Second"},
 		},
-		menu.Opts{
-			Title: "Actions",
-			At:    &[2]int{20, 48},
-			OnPick: func(text string) {
-				println("Selected:", text)
-			},
+		OnPick: func(text string) {
+			println("Selected:", text)
 		},
-	)
+	}
+	popup.OpenAt(window.Ctx, nil, 20, 48)
 	// #endregion menu-show
 	example.Run(window)
 }
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := rasm.Init(&text.Text{Text: "Open commands"})
+	owner := &text.Text{Text: "Open commands"}
 	a := app.New()
 	window := a.NewWindowWith(
 		"Anchored menu",
 		[2]int{520, 260},
 		app.Opts{},
-		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{owner}}),
+		&column.Column{Padding: 16, Content: []rasm.Widget{owner}},
 	)
-	menu.Show(
-		window.Ctx,
-		owner,
-		[]menu.Item{{
+	popup := menu.Menu{
+		Title: "Document",
+		Items: []menu.Item{{
 			Text: "Share",
 			Sub: []menu.Item{
 				{Text: "Copy link"},
 				{Text: "Send by email"},
 			},
 		}},
-		menu.Opts{
-			Title: "Document",
-			OnPick: func(text string) {
-				println("Selected:", text)
-			},
+		OnPick: func(text string) {
+			println("Selected:", text)
 		},
-	)
+	}
+	popup.Open(window.Ctx, owner)
 	// #endregion menu-show-alternate
 	example.Run(window)
 }

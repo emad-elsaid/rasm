@@ -17,13 +17,13 @@ import (
 
 func main() {
 	// #region tour-data
-	root := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData()},
-		tree.Item("Cube", tree.NodeOpts{
-			Icon:    icons.MeshCube(),
-			Toggles: map[string]bool{"hide": true},
-		}),
-		tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
-	)
+	root := &tree.Node{
+		Label: "Scene", Icon: icons.SceneData(),
+		Children: []*tree.Node{
+			{Label: "Cube", Icon: icons.MeshCube(), Toggles: map[string]bool{"hide": true}},
+			{Label: "Camera", Icon: icons.CameraData()},
+		},
+	}
 	hierarchy := rasm.Init(&tree.Tree{Roots: []*tree.Node{root}, Rows: 5, Columns: []string{"hide", "render"}})
 	objects := rasm.Init(&list.List{
 		Items:     []string{"Cube", "Camera", "Light", "Mesh"},

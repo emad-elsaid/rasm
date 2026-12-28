@@ -13,6 +13,9 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&area.Area{EditorName: "Scene", Body: rasm.Init(&text.Text{Text: "Scene"})})
+		return rasm.Init(&area.Area{
+			EditorName: "Scene", Body: &text.Text{Text: "Scene"},
+			Regions: []*area.Region{{Content: &text.Text{Text: "Tools"}, Type: area.RgnUI, Size: 180}},
+		})
 	})
 }

@@ -163,24 +163,21 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 }
 
 func populateTree(treeWidget *tree.Tree) {
-	scene := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData()})
-	camera := tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()})
-	cube := tree.Item("Cube", tree.NodeOpts{Icon: icons.MeshCube()})
-	mesh := tree.Item("Mesh", tree.NodeOpts{Icon: icons.MeshData()})
-	material := tree.Item("Material", tree.NodeOpts{Icon: icons.Material()})
-	light := tree.Item("Light", tree.NodeOpts{Icon: icons.Light()})
-
-	scene.Add(camera)
-	scene.Add(cube)
-	cube.Add(mesh)
-	cube.Add(material)
-	scene.Add(light)
-
-	cube.SetValues([]string{"Mesh"})
-	mesh.SetValues([]string{"Mesh"})
-	material.SetValues([]string{"Material"})
-	camera.SetValues([]string{"Object"})
-	light.SetValues([]string{"Object"})
+	cube := &tree.Node{
+		Label: "Cube", Icon: icons.MeshCube(), Values: []string{"Mesh"},
+		Children: []*tree.Node{
+			{Label: "Mesh", Icon: icons.MeshData(), Values: []string{"Mesh"}},
+			{Label: "Material", Icon: icons.Material(), Values: []string{"Material"}},
+		},
+	}
+	scene := &tree.Node{
+		Label: "Scene", Icon: icons.SceneData(),
+		Children: []*tree.Node{
+			{Label: "Camera", Icon: icons.CameraData(), Values: []string{"Object"}},
+			cube,
+			{Label: "Light", Icon: icons.Light(), Values: []string{"Object"}},
+		},
+	}
 
 	cube.SetToggle(0, true)
 	treeWidget.SetRoots([]*tree.Node{scene})

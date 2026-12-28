@@ -20,53 +20,45 @@ func main() {
 	}
 
 	// #region region
-	sidebar := rasm.Init(&column.Column{
+	sidebar := &column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Tool settings"}),
-			rasm.Init(&separator.Separator{Line: true}),
-			rasm.Init(&text.Text{Text: "Options"}),
+			&text.Text{Text: "Tool settings"},
+			&separator.Separator{Line: true},
+			&text.Text{Text: "Options"},
 		},
-	})
-	view := rasm.Init(&area.Area{
+	}
+	view := &area.Area{
 		EditorName: "Viewport",
-		Body: rasm.Init(&column.Column{
+		Body: &column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "Main window region"}),
+				&text.Text{Text: "Main window region"},
 			},
-		}),
-	})
-	view.AddRegion(sidebar, area.RegionOpts{
-		Region:    "sidebar",
-		Side:      "right",
-		Size:      new(180),
-		Resizable: new(true),
-	})
+		},
+		Regions: []*area.Region{{Content: sidebar, Type: area.RgnUI, Size: 180}},
+	}
 	// #endregion region
 	example.ShowFilled("Region", 680, 360, view)
 }
 
 func alternate() {
 	// #region region-alternate
-	sidebar := rasm.Init(&column.Column{
+	sidebar := &column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Tool settings"}),
-			rasm.Init(&separator.Separator{Line: true}),
-			rasm.Init(&text.Text{Text: "Options"}),
+			&text.Text{Text: "Tool settings"},
+			&separator.Separator{Line: true},
+			&text.Text{Text: "Options"},
 		},
-	})
+	}
 	view := rasm.Init(&area.Area{
 		EditorName: "Viewport",
-		Body: rasm.Init(&column.Column{
+		Body: &column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "Main window region"}),
+				&text.Text{Text: "Main window region"},
 			},
-		}),
+		},
 	})
-	view.AddRegion(sidebar, area.RegionOpts{
-		Region:    "sidebar",
-		Side:      "left",
-		Size:      new(240),
-		Resizable: new(true),
+	view.AddRegion(&area.Region{
+		Content: sidebar, Type: area.RgnUI, Alignment: area.RgnAlignLeft, Size: 240,
 	})
 	// #endregion region-alternate
 	example.ShowFilled("Region alternate", 680, 360, view)

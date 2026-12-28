@@ -1,22 +1,26 @@
-# `menu.Show`
+# `menu.Menu`
 
-Opens a popup menu in a context. A non-nil owner anchors it below that node. `At` supplies an explicit screen position.
+Create a `menu.Menu` for each popup. Call `Open` to anchor it below a widget or
+`OpenAt` to choose a point in the window. Both methods ignore a `nil` context.
+The popup stack frees the menu when it closes.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `menu.Show(ctx, owner, items, opts)` | `*rasm.Context, rasm.Widget, []menu.Item, menu.Opts` | Opens a popup. Does nothing for a `nil` context. |
+| `Open(ctx, owner)` | `*rasm.Context, rasm.Widget` | Opens below the owner and flips to the other side if space is tight. |
+| `OpenAt(ctx, owner, x, y)` | `*rasm.Context, rasm.Widget, int, int` | Opens at window coordinates. Use `(0, 0)` for the top left. |
+| `Items` | `[]menu.Item` | Actions, separators, and submenus. |
 | `Title` | `string` | Popup title. |
-| `At` | `*[2]int` | Optional screen position. Pass `nil` to open below the owner. |
-| `OnPick` | `func(text string)` | Called for plain items. Items with callbacks or payloads keep their own dispatch. |
-| `menu.Item` | `menu.Item` | Items support `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`, `OnClick`, `Sub`, `Data`, and `Ref`. |
+| `Current` | `string` | Label of the row to highlight when the menu opens. |
+| `History` | `*menu.RecentSearches` | Share recent choices across menus or pass `nil` for private history. |
+| `OnPick` | `func(text string)` | Receives the leaf label after the menu closes if the item has no `OnClick`, `Ref`, or `Data`. |
 
 ## Examples
 
 ### Positioned actions menu
 
-Opens a titled menu at a screen position and handles plain selections.
+Opens a titled menu at a point in the window and handles plain selections.
 
 ::: example menu-show
 :::
