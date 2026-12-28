@@ -1237,23 +1237,42 @@ func TestPanel_Release(t *testing.T) {
 }
 
 func TestPanel_Cancel(t *testing.T) {
-	t.Run("Cancel restores the split panes around the divider", func(t *testing.T) {
-		r := newDragRigIn(t, "split")
-		w := rasm.As[*split.Split](r.root)
-		w.SetResizable(true)
-		r.ctx.Layout()
-		r.press(t, r.a)
+	for _, tc := range []struct {
+		name          string
+		from          int
+		start, finish bool
+	}{
+		{"keep divider", 0, true, true},
+		{"enable resize dragging right pane", 1, false, true},
+		{"enable resize dragging left pane", 0, false, true},
+		{"disable resize dragging right pane", 1, true, false},
+		{"disable resize dragging left pane", 0, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newDragRigIn(t, "split")
+			w := rasm.As[*split.Split](r.root)
+			w.SetResizable(tc.start)
+			r.ctx.Layout()
 
-		to := r.past(r.b)
-		r.ctx.Motion(to.X, to.Y, 0)
-		require.Same(t, r.b, w.Child(0))
-		require.Same(t, w.Divider(), w.Child(1))
-		r.ctx.CancelPress(0)
-		require.Same(t, r.a, w.Child(0))
-		require.Same(t, w.Divider(), w.Child(1))
-		require.Same(t, r.b, w.Child(2))
-		require.Nil(t, r.ctx.Overlay().Node)
-	})
+			panes := [2]*Panel{r.a, r.b}
+			r.press(t, panes[tc.from])
+
+			to := r.cross(panes[1-tc.from], tc.from)
+			r.ctx.Motion(to.X, to.Y, 0)
+			require.Same(t, r.b, w.Child(0))
+			w.SetResizable(tc.finish)
+			r.ctx.CancelPress(0)
+			require.Same(t, r.a, w.Child(0))
+			require.Same(t, r.b, w.Child(w.ChildCount()-1))
+			require.Nil(t, r.ctx.Overlay().Node)
+
+			if tc.finish {
+				require.Same(t, w.Divider(), w.Child(1))
+			} else {
+				require.Equal(t, 2, w.ChildCount())
+			}
+		})
+	}
 
 	cases := []struct {
 		name   string
