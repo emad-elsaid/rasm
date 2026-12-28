@@ -270,6 +270,63 @@ func TestNew(t *testing.T) {
 		require.Same(t, owner, body.ParentWidget())
 	})
 
+	t.Run("freeing a modal panel releases capture and its own child", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child, child.Component())
+
+		panel := New(nil, &child.Base)
+		require.True(t, panel.Add(child))
+		s.Ctx.BeginModal(panel)
+		require.Same(t, &panel.Base, s.Ctx.Modal)
+		require.Zero(t, stack.Len())
+
+		panel.Free()
+		require.Nil(t, s.Ctx.Modal)
+		require.Nil(t, panel.Parent())
+		require.Equal(t, 1, child.destroyed)
+	})
+
+	t.Run("freeing an open panel returns its retained body", func(t *testing.T) {
+		child := &editBody{}
+		rasm.InitBase(child, child.Component())
+
+		child.Retained = true
+
+		source := column.New(column.Opt{}, child)
+		root.Add(source)
+
+		defer source.Free()
+		defer child.Free()
+		defer stack.CloseAll()
+
+		outer := text.New("Outer", text.Opt{})
+		stack.Open(outer, root, nil)
+
+		panel := New(&source.Base, &child.Base)
+		stack.Open(panel, source, outer)
+		stack.Open(text.New("Nested", text.Opt{}), child, nil)
+		require.Equal(t, 3, stack.Len())
+
+		panel.Free()
+		require.Same(t, source, child.ParentWidget())
+		require.Equal(t, 1, stack.Len())
+		require.Same(t, &outer.Base, stack.At(0))
+		require.Nil(t, panel.Parent())
+		require.Zero(t, panel.ChildCount())
+		require.Same(t, child, source.Child(0))
+		require.Zero(t, child.destroyed)
+
+		closing := New(&source.Base, &child.Base)
+		stack.Open(closing, source, outer)
+		require.True(t, s.Ctx.TakeFocus(child))
+
+		child.onClear = closing.Free
+
+		stack.CloseAfter(outer)
+		require.Nil(t, child.onClear)
+		require.Same(t, source, child.ParentWidget())
+	})
+
 	t.Run("removing owner dismisses nested popups and preserves layout rules", func(t *testing.T) {
 		popup := New(&owner.Base, &body.Base)
 		stack.Open(popup, owner, nil)
