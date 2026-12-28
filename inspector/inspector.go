@@ -548,9 +548,9 @@ func (i *Inspector) querySelection(cmd string) {
 		i.updateProperties()
 		i.write(i.details())
 	case "children":
-		i.write(fmt.Sprintf("%d children", len(n.Kids)))
+		i.write(fmt.Sprintf("%d children", n.ChildCount()))
 
-		for j, k := range n.Kids {
+		for j, k := range n.ChildBases() {
 			i.write(fmt.Sprintf("[%d]  %s", j, caption(k)))
 		}
 	}
@@ -821,8 +821,8 @@ func (i *Inspector) current() *rasm.Base {
 }
 
 func (i *Inspector) parentNode() {
-	if n := i.current(); n != nil && n.Parent != nil {
-		i.reveal(n.Parent)
+	if n := i.current(); n != nil && n.Parent() != nil {
+		i.reveal(n.Parent())
 	}
 }
 
@@ -868,7 +868,7 @@ func (i *Inspector) syncTree() {
 			i.syncItem(n)
 		}
 
-		for _, child := range n.Kids {
+		for _, child := range n.ChildBases() {
 			scan(child)
 		}
 	}
@@ -887,7 +887,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	label := nodeLabel(n)
 	filterChanged := i.query != "" && (prev.desc != tooltip.Of(n) || prev.label != label)
 
-	if item == nil || prev.parent != n.Parent || filterChanged {
+	if item == nil || prev.parent != n.Parent() || filterChanged {
 		i.rebuild = true
 
 		return
@@ -956,14 +956,14 @@ func (i *Inspector) buildTreeRows(
 		i.items[n] = item
 
 		snapshot := treeSnapshot{
-			parent:    n.Parent,
+			parent:    n.Parent(),
 			desc:      tooltip.Of(n),
 			collapsed: collapsed,
 			label:     nodeLabel(n),
 			name:      name(n),
 		}
 
-		for _, child := range n.Kids {
+		for _, child := range n.ChildBases() {
 			if k := build(child); k != nil {
 				item.Add(k)
 			}
@@ -1080,16 +1080,16 @@ func (i *Inspector) updateProperties() {
 	}
 
 	i.setPath(n)
-	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
+	setLabel(i.info, fmt.Sprintf("%T", n.Widget()))
 	setLabel(i.description, tooltip.Of(n))
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 
 	nw, nh := n.CachedSize()
-	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", nw, nh, len(n.Kids)))
+	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", nw, nh, n.ChildCount()))
 	setLabel(i.state, i.widgetState(n))
 
 	value := caption(n)
-	if v, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
+	if v, ok := n.Widget().(interface{ ScalarValue() float64 }); ok {
 		value = fmt.Sprintf("Value    %g", v.ScalarValue())
 	}
 
@@ -1178,7 +1178,7 @@ func (i *Inspector) pathText() string {
 func (i *Inspector) navigate(index int) {
 	n := i.current()
 	for depth := len(i.path) - 1; depth > index && n != nil; depth-- {
-		n = n.Parent
+		n = n.Parent()
 	}
 
 	i.reveal(n)
@@ -1195,8 +1195,8 @@ func (i *Inspector) setPath(n *rasm.Base) {
 			break
 		}
 
-		if a.Parent != nil {
-			part += fmt.Sprintf("[%d]", slices.Index(a.Parent.Kids, a))
+		if a.Parent() != nil {
+			part += fmt.Sprintf("[%d]", a.Parent().ChildIndex(a))
 		}
 
 		parts = append(parts, part)
@@ -1952,7 +1952,7 @@ func name(n *rasm.Base) string {
 	}
 
 	if n.Meta.Name == "" {
-		return fmt.Sprintf("%T", n.Widget)
+		return fmt.Sprintf("%T", n.Widget())
 	}
 
 	return n.Meta.Name

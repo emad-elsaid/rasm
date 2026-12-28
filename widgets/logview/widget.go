@@ -19,6 +19,7 @@ import (
 type LogView struct {
 	caption *text.Text
 	rasm.Base
+	children      rasm.Container
 	lines         []line
 	matches       []int
 	filter        string
@@ -35,9 +36,9 @@ func New(o Opt) *LogView {
 	}
 
 	w := &LogView{filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit, preferredRows: o.Rows}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 
 	return w

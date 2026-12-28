@@ -17,7 +17,8 @@ import (
 type WaveformMonitor struct {
 	caption *text.Text
 	rasm.Base
-	traces []scope.Trace
+	children rasm.Container
+	traces   []scope.Trace
 }
 
 // New analyzes a frame or displays an empty graticule for nil.
@@ -28,9 +29,9 @@ func New(frame image.Image, o Opt) *WaveformMonitor {
 	}
 
 	w := &WaveformMonitor{traces: make([]scope.Trace, channels)}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 	w.SetImage(frame)
 

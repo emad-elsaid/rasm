@@ -68,7 +68,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 	root.setBrowseDefault()
 
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
-	root.layout.Init(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
+	root.layout.InitFor(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
 
 	rasm.On(root, rasm.Handlers{Change: func(rasm.Widget) {
 		if o.OnChange != nil {

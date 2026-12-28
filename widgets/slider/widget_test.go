@@ -121,11 +121,11 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("SliderVerticalStartOnlyEditsSlider", func(t *testing.T) {
-		ctx, angle := numberRig(t)
+		ctx, root, angle := numberRig(t)
 		defer ctx.Free()
 
 		slider := New("", 0, Opt{})
-		ctx.Root.Add(slider)
+		root.Add(slider)
 
 		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
@@ -152,11 +152,11 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("NumberScrubsAfterVerticalStart", func(t *testing.T) {
-		ctx, angle := numberRig(t)
+		ctx, root, angle := numberRig(t)
 		defer ctx.Free()
 
 		slider := New("", 0, Opt{})
-		ctx.Root.Add(slider)
+		root.Add(slider)
 
 		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
@@ -202,10 +202,10 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func numberRig(t *testing.T) (*rasm.Context, *number.Number) {
+func numberRig(t *testing.T) (*rasm.Context, *column.Column, *number.Number) {
 	t.Helper()
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
@@ -215,5 +215,5 @@ func numberRig(t *testing.T) (*rasm.Context, *number.Number) {
 	root.Add(n)
 	ctx.Layout()
 
-	return ctx, n
+	return ctx, root, n
 }

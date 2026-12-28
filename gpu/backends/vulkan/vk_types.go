@@ -109,6 +109,7 @@ const (
 
 	vkPipelineBindPointGraphics = 0
 	vkPrimitiveTriangleList     = 3
+	vkPrimitiveTriangleStrip    = 4
 	vkPolygonModeFill           = 0
 	vkCullModeNone              = 0
 	vkFrontFaceCCW              = 0

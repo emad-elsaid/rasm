@@ -27,6 +27,7 @@ type editor interface {
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
 	rasm.Base
+	children           rasm.Container
 	editor             editor
 	menu               *selectionmenu.SelectionMenu
 	bounds             [2]image.Rectangle
@@ -43,9 +44,9 @@ func New(owner rasm.Widget) *SelectionHandles {
 	}
 
 	w := &SelectionHandles{editor: target, menu: selectionmenu.New(target)}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	w.menu.SetLayoutVisible(false)
-	w.Add(w.menu)
+	w.children.Add(w.menu)
 
 	return w
 }

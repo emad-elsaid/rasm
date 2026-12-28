@@ -172,7 +172,7 @@ func (c *chat) selecting() bool {
 		return false
 	}
 
-	selection, ok := ctx.Focus.Widget.(*richtext.Richtext)
+	selection, ok := ctx.Focus.Widget().(*richtext.Richtext)
 
 	return ctx.Grab != nil || ok && selection.SelectedText() != ""
 }

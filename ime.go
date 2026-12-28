@@ -37,7 +37,7 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 		imeCompSet(c, nil)
 
 		// the composition replaces the selection
-		if c, ok := f.Widget.(SelectionDeleter); ok {
+		if c, ok := f.widget.(SelectionDeleter); ok {
 			c.DeleteSelection()
 		}
 	case ImeComposition:
@@ -103,7 +103,7 @@ func (m *IME) DeleteSurrounding(before, after int) bool {
 		return false
 	}
 
-	c, ok := f.Widget.(SurroundingDeleter)
+	c, ok := f.widget.(SurroundingDeleter)
 
 	return ok && c.DeleteSurrounding(before, after)
 }
@@ -148,7 +148,7 @@ func imeComp(n *Base) *text.Composition {
 		return nil
 	}
 
-	if c, ok := n.Widget.(IMEProvider); ok && !n.Has(CapNoIme) {
+	if c, ok := n.widget.(IMEProvider); ok && !n.Has(CapNoIme) {
 		return c.Ime()
 	}
 

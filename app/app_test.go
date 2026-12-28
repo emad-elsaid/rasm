@@ -87,7 +87,7 @@ func TestApp_NewWindow(t *testing.T) {
 		a.Ctx.On = func(e rasm.Event) { observed = e }
 		a.Ctx.ContextMenu(value.X+5, value.Y+5, 0)
 		require.Equal(t, 1, a.Ctx.Popups.Len())
-		require.Same(t, value.BaseWidget(), a.Ctx.Popups.At(0).Parent)
+		require.Same(t, value.BaseWidget(), a.Ctx.Popups.At(0).Parent())
 
 		contextClick := observed.EventKind() == rasm.BuiltinKind(rasm.EvContextClick)
 		require.True(t, contextClick)
@@ -221,7 +221,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		defer a.App().Close()
 
 		require.Same(t, btn.BaseWidget(), a.Ctx.Root)
-		require.Nil(t, btn.Parent)
+		require.Nil(t, btn.Parent())
 		require.Equal(t, [2]int{320, 240}, a.Size)
 		require.Equal(t, "Test", a.Title)
 		require.Nil(t, a.Host, "no window until Open")
@@ -261,7 +261,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
 
-		require.Same(t, header, a.Ctx.Header().Widget)
+		require.Same(t, header, a.Ctx.Header().Widget())
 
 		_, drawErr := a.Render(320, 240, true)
 		require.NoError(t, drawErr)
@@ -387,7 +387,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 				require.NotPanics(t, func() {
 					require.Same(t, w.BaseWidget(), win.Ctx.Root)
-					require.Nil(t, w.BaseWidget().Parent)
+					require.Nil(t, w.BaseWidget().Parent())
 
 					regions, renderErr := win.Render(480, 320, true)
 					require.NoError(t, renderErr)

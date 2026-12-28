@@ -24,7 +24,7 @@ func TestPathField_Browse(t *testing.T) {
 		OnChange:  func(path string) { changed = append(changed, path) },
 	})
 	require.Equal(t, "pathfield", field.Type())
-	require.Len(t, field.Kids, 2)
+	require.Equal(t, 2, field.ChildCount())
 
 	text := rasm.As[*textfield.TextField](field.Child(0))
 	browse := rasm.As[*button.Button](field.Child(1))
@@ -68,7 +68,7 @@ func TestPathField_Browse(t *testing.T) {
 
 func TestPathField_Arrange(t *testing.T) {
 	field := New("Path", "/tmp", Opt{})
-	editor, browse := field.Kids[0], field.Kids[1]
+	editor, browse := field.ChildBase(0), field.ChildBase(1)
 	rd := rasm.NewRenderer()
 
 	field.Corners = rasm.CnrTL | rasm.CnrTR
@@ -89,11 +89,11 @@ func TestPathField_Arrange(t *testing.T) {
 
 func TestPathField_Detached(t *testing.T) {
 	field := New("Path", "/tmp", Opt{})
-	editor, browse := field.Kids[0], field.Kids[1]
+	editor, browse := field.ChildBase(0), field.ChildBase(1)
 	rd := rasm.NewRenderer()
 	width := rasm.NaturalW(field, rd)
 
-	field.Remove(editor)
+	field.layout.Remove(editor)
 
 	require.Less(t, rasm.NaturalW(field, rd), width)
 	require.InDelta(t, rasm.NaturalW(browse, rd), rasm.NaturalW(field, rd), 0)

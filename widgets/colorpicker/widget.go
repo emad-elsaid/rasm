@@ -24,10 +24,11 @@ import (
 // ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
 type ColorPicker struct {
 	rasm.Base
-	place  rasm.PopupPlacement
-	swatch Source
-	hsv    [3]float32
-	alpha  float32
+	children rasm.Container
+	place    rasm.PopupPlacement
+	swatch   Source
+	hsv      [3]float32
+	alpha    float32
 
 	Circle      *hsvcontrol.HSVControl // paired with ValueStrip in wheel mode
 	ValueStrip  *hsvcontrol.HSVControl
@@ -48,20 +49,20 @@ func New(swatch Source) *ColorPicker {
 
 	color := swatch.ColorValue()
 	p := &ColorPicker{swatch: swatch, alpha: color[3]}
-	rasm.InitBase(p)
+	rasm.InitBase(p, p.children.Component())
 	p.place.Reset()
 
 	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
 		p.Square = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Square})
 		p.HueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.HueStrip})
-		p.Add(p.Square)
-		p.Add(p.HueStrip)
+		p.children.Add(p.Square)
+		p.children.Add(p.HueStrip)
 	} else {
 		p.Circle = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.Circle})
 		p.ValueStrip = hsvcontrol.New(p, hsvcontrol.Opt{Mode: hsvcontrol.ValueStrip})
-		p.Add(p.Circle)
-		p.Add(p.ValueStrip)
+		p.children.Add(p.Circle)
+		p.children.Add(p.ValueStrip)
 	}
 
 	p.addFields()
@@ -259,21 +260,21 @@ func (p *ColorPicker) sample() {
 func (p *ColorPicker) addFields() {
 	p.Tabs = enum.New("", []string{"RGB", "HSV", "HSL"}, "HSV", enum.Opt{})
 	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
-	p.Add(p.Tabs)
+	p.children.Add(p.Tabs)
 
 	p.Tabs.OnChange = p.sync
 
 	opt := slider.Opt{Step: new(0.01)}
 	for i := range p.Sliders {
 		s := slider.New("", 0, opt)
-		p.Add(s)
+		p.children.Add(s)
 
 		s.OnChange = p.sliderChanged
 		p.Sliders[i] = s
 	}
 
 	p.AlphaSlider = slider.New("A", 0, opt)
-	p.Add(p.AlphaSlider)
+	p.children.Add(p.AlphaSlider)
 
 	p.AlphaSlider.OnChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)
@@ -281,7 +282,7 @@ func (p *ColorPicker) addFields() {
 	}
 
 	p.Hex = textfield.New("Hex", "", textfield.Opt{})
-	p.Add(p.Hex)
+	p.children.Add(p.Hex)
 
 	p.Hex.OnChange = p.hexChanged
 
@@ -289,7 +290,7 @@ func (p *ColorPicker) addFields() {
 		"",
 		button.Opt{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")},
 	)
-	p.Add(p.Dropper)
+	p.children.Add(p.Dropper)
 
 	p.Dropper.OnClick = p.sample
 }
@@ -336,5 +337,8 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) {
 		&p.Circle.Base,
 		&p.Tabs.Base,
 	)
-	rasm.Arrange(p.ValueStrip, r.Xmax-sw, r.Ymin, sw, h, rd)
+
+	if p.ValueStrip.Parent() == &p.Base {
+		rasm.Arrange(p.ValueStrip, r.Xmax-sw, r.Ymin, sw, h, rd)
+	}
 }

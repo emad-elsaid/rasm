@@ -87,7 +87,7 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 		interpolation: interpNode, onChange: o.OnChange,
 	}
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
-	root.layout.Init(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, preview)})
+	root.layout.InitFor(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, preview)})
 
 	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {

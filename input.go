@@ -3,7 +3,6 @@
 package rasm
 
 import (
-	"slices"
 	"strconv"
 	"time"
 
@@ -25,12 +24,17 @@ func deepest(n *Base, x, y int) *Base {
 		return nil
 	}
 
-	if _, passive := n.Widget.(HoverLayer); passive {
+	if _, passive := n.widget.(HoverLayer); passive {
 		return n
 	}
 
-	for _, v := range slices.Backward(n.Kids) {
-		if f := deepest(v, x, y); f != nil {
+	for i := n.ChildCount() - 1; i >= 0; i-- {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := deepest(child, x, y); f != nil {
 			return f
 		}
 	}
@@ -109,7 +113,7 @@ func wheelStart(target *Base, x, y int) *Base {
 				break
 			}
 
-			if _, ok := n.Widget.(WheelHandler); ok && n.Enabled() {
+			if _, ok := n.widget.(WheelHandler); ok && n.Enabled() {
 				return n
 			}
 		}
@@ -146,7 +150,7 @@ func offerWheel(n, target *Base, e input.Event) bool {
 		nodeEvent(target, EvWheel, raw.Mods, &raw)
 	}
 
-	if handler, ok := n.Widget.(WheelHandler); ok {
+	if handler, ok := n.widget.(WheelHandler); ok {
 		return handler.Wheel(&e) != 0
 	}
 
