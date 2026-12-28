@@ -11,7 +11,7 @@ import (
 func inputBegin(ctx *Context) {
 	ctx.History.inInput++
 
-	ctx.History.interaction++
+	ctx.History.beginInteraction()
 }
 
 func inputEnd(ctx *Context) {

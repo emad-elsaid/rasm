@@ -2833,7 +2833,7 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	}
 
 	ctx.Grab = target
-	ctx.History.interaction++
+	ctx.History.beginInteraction()
 
 	target.Invalidate()
 	ctx.dispatchPress(target, x, y, mods)
@@ -3150,7 +3150,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	ctx.heldKey, ctx.keyTaken = keysym, false
-	ctx.History.interaction++
+	ctx.History.beginInteraction()
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
@@ -4348,7 +4348,7 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 
 			if ctx.Grab == target {
 				ctx.lastClickNode = nil // Each handle press starts a new drag.
-				ctx.History.interaction++
+				ctx.History.beginInteraction()
 				ctx.dispatchPress(target, x, y, mods|input.Button1)
 			}
 		case input.TouchMove:

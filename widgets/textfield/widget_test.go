@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	static "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -147,6 +148,65 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("button click commits within history limit", func(t *testing.T) {
+		field := New("", "", Opt{})
+		btn := button.New("Apply", button.Opt{})
+		s := coretest.New(column.New(column.Opt{}, field, btn), 200, 80)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 1
+		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "a", field.Text)
+
+		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Key("", "End", 0)
+		s.Key("b", "b", 0)
+		s.Click(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+		require.Equal(t, "ab", field.Text)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("nested navigation preserves live typing group", func(t *testing.T) {
+		field := New("", "", Opt{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		field.OnChange = func() { s.Ctx.Key("", "Left", 0) }
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "ba", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+	})
+
+	t.Run("nested navigation preserves commit limit", func(t *testing.T) {
+		field := New("", "", Opt{})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 1
+		field.OnChange = func() { s.Ctx.Key("", "Left", 0) }
+
+		for _, key := range []string{"a", "b"} {
+			s.Click(field.W/2, field.H/2, 0)
+			s.Key(key, key, 0)
+			s.Key("", "Return", 0)
+		}
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.False(t, s.Ctx.History.Undo())
+	})
+
 	t.Run("replacement during grouped live typing", func(t *testing.T) {
 		var (
 			changes []string

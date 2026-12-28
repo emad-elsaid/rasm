@@ -92,9 +92,22 @@ func (h *History) forget(subtree *Base) {
 	h.pos = min(newPos, w)
 }
 
+func (h *History) beginInteraction() {
+	// A focus commit or nested input can leave edits before the counter advances.
+	h.finishInteraction()
+
+	h.interaction++
+}
+
 func (h *History) endInput() {
 	h.inInput--
-	if h.inInput != 0 || h.pos == 0 || h.pos != len(h.entries) {
+	if h.inInput == 0 {
+		h.finishInteraction()
+	}
+}
+
+func (h *History) finishInteraction() {
+	if h.pos == 0 || h.pos != len(h.entries) {
 		return
 	}
 
