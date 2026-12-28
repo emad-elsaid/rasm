@@ -149,7 +149,7 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 | [Screen Modal](/components/screen-modal) | `screenmodal.ScreenModal` | Interactive split or join preview |
 | [Area](/components/area) | `area.Area` | One editor area |
 | [Area Header](/components/area-header) | `areaheader.Areaheader` | Editor toolbar |
-| [Region](/components/region) | `view.AddRegion(node, options)` | Named area region |
+| [Region](/components/region) | `view.AddRegion(region)` | Named area region |
 | [Two Area Screen](/components/two-area-screen) | `screen.Screen` | Common two-pane screen |
 
 ## Media

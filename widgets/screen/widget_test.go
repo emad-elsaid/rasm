@@ -977,15 +977,15 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, ScreenFull, r.scr.state)
 
 		region := area.RegionOf(hdr)
-		require.Equal(t, area.RgnFlagHidden, region.Flag&area.RgnFlagHidden)
-		require.Equal(t, 0, region.FlagFullscreen&area.RgnFlagHidden) // the state to come back to
+		require.True(t, region.Hidden)
+		require.Zero(t, slices.Collect(r.scr.area(0).SavedRegions)[0].Hidden)
 		require.False(t, r.scr.area(1).Visible())
 
 		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, area.RgnFlagHidden, region.Flag&area.RgnFlagHidden)
-		require.Equal(t, 0, area.RegionOf(hdr).Flag&area.RgnFlagHidden)
+		require.True(t, region.Hidden)
+		require.False(t, area.RegionHidden(hdr))
 
 		first := r.scr.area(0)
 		require.True(t, first.SetFullMode(ScreenFull))
@@ -994,7 +994,7 @@ func TestAreaFull(t *testing.T) {
 		require.True(t, first.SetFullMode(ScreenNormal))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
-		require.Equal(t, 0, area.RegionOf(hdr).Flag&area.RgnFlagHidden)
+		require.False(t, area.RegionHidden(hdr))
 	})
 
 	a := rasm.Init(&area.Area{EditorName: "Viewport", Body: areaBody("v")})
@@ -1351,7 +1351,7 @@ func TestScreen_Arrange(t *testing.T) {
 
 			// a non-overlapping side region takes its share of the width
 			ch := rasm.Init(&text.Text{}).BaseWidget()
-			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
+			require.True(t, a.AddRegion(&area.Region{Content: ch, Type: area.RgnChannels}))
 			require.True(t, area.RegionSetSide(ch, "left"))
 			r.layout()
 			require.Equal(t, 200, ch.W)
@@ -1389,7 +1389,7 @@ func TestScreen_Arrange(t *testing.T) {
 			_, _ = headerOf(t, a)
 
 			ch := rasm.Init(&text.Text{}).BaseWidget()
-			require.True(t, a.AddRegion(ch, area.RegionOpts{Region: "channels"}))
+			require.True(t, a.AddRegion(&area.Region{Content: ch, Type: area.RgnChannels}))
 			require.True(t, area.RegionSetSize(ch, 5000)) // wider than the area
 			r.layout()
 
@@ -1434,7 +1434,7 @@ func TestScreen_Arrange(t *testing.T) {
 		// one region of each type: no second header in the same area
 		other := rasm.Init(&text.Text{}).BaseWidget()
 		require.False(t, area.RegionSetName(other, "toolbar"))
-		require.True(t, a.AddRegion(other, area.RegionOpts{Region: "toolbar"}))
+		require.True(t, a.AddRegion(&area.Region{Content: other, Type: area.RgnTools}))
 		other.SetGeometry(rasm.Geom{Reqw: 3})
 		require.Equal(t, "toolbar", area.RegionName(other))
 		require.False(t, area.RegionSetName(other, "header"))
@@ -1447,7 +1447,7 @@ func TestScreen_Arrange(t *testing.T) {
 		a := r.scr.area(0)
 		_, main := headerOf(t, a)
 		tb := rasm.Init(&text.Text{Text: "tools"}).BaseWidget()
-		require.True(t, a.AddRegion(tb, area.RegionOpts{Region: "toolbar"}))
+		require.True(t, a.AddRegion(&area.Region{Content: tb, Type: area.RgnTools}))
 		r.layout()
 
 		require.True(t, area.RegionOf(tb).Overlap)

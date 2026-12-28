@@ -58,22 +58,28 @@ type regionMoveData struct {
 	hiddenStart bool // pressed on a hidden region: its saved size resets once a drag starts
 }
 
-// Region stores the layout and visibility of a screen area's child.
+// Region stores a child's layout and visibility. Content and Type identify its slot while attached.
 type Region struct {
-	onResize         func(int, bool)
-	Type             int
-	Alignment        int
-	Flag             int
-	FlagFullscreen   int
-	SizeX, SizeY     int // unscaled; 1 or less: the type's preferred size
-	MaxSize          int // unscaled; 0: none
-	Overlap          bool
-	OverlapOff       bool // the "overlap" property turned it off
+	Content   rasm.Widget
+	Hotkey    string
+	OnResize  func(size int, hidden bool)
+	Type      int // RgnAuto infers the type from Content.
+	Alignment int // Zero uses the type's default side.
+	Size      int // Unscaled thickness; 1 or less uses the preferred size.
+	MaxSize   int // Unscaled resize limit; zero means unlimited.
+	Hidden    bool
+	Fixed     bool
+	NoOverlap bool
+
+	hiddenBeforeFull bool
+	Overlap          bool // Effective overlap at the last layout.
 	Visible          bool
+	child            *rasm.Base
+	slot             int
+	Flag             int
 	WinRct           image.Rectangle
 	WinX, WinY       int
-	OffsetX, OffsetY int    // floating regions: moved by the user
-	Key              string // toggle hotkey ("n", "t", "ctrl+]"), "" none
+	OffsetX, OffsetY int // floating regions: moved by the user
 }
 
 // RegionRecord holds saved state until the corresponding region exists.
@@ -96,8 +102,9 @@ func EditorRadius(rd *rasm.Renderer) float32 {
 
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
-	Body   rasm.Widget
-	Header []rasm.Widget
+	Body    rasm.Widget
+	Header  []rasm.Widget
+	Regions []*Region // Initial regions, consumed by Init.
 	rasm.Base
 	rasm.Container
 
@@ -112,7 +119,7 @@ type Area struct {
 	menuRegion *rasm.Base
 
 	pendingRegions []RegionRecord
-	regions        map[*rasm.Base]*Region
+	byChild        map[*rasm.Base]*Region
 }
 
 // Init binds the area at its final address.
@@ -130,10 +137,16 @@ func (area *Area) Init() {
 	}
 
 	if area.Body != nil {
-		area.AddRegion(area.Body, RegionOpts{Region: RegionWindow})
+		area.AddRegion(&Region{Content: area.Body, Type: RgnWindow})
 
 		area.Body = nil
 	}
+
+	for _, r := range area.Regions {
+		area.AddRegion(r)
+	}
+
+	area.Regions = nil
 }
 
 // Detached forgets region settings when a child leaves the editor.
@@ -147,7 +160,11 @@ func (area *Area) Detached(child *rasm.Base) {
 	}
 
 	area.zones = slices.DeleteFunc(area.zones, func(zone ActionZone) bool { return zone.Region == child })
-	delete(area.regions, child)
+	if r := area.byChild[child]; r != nil {
+		area.releaseRegion(r)
+	}
+
+	delete(area.byChild, child)
 	area.Stale()
 }
 
@@ -159,13 +176,17 @@ func (area *Area) MoveChildrenTo(dst *Area) {
 
 	for _, child := range slices.Collect(area.Children()) {
 		base := child.BaseWidget()
-		dst.attach(base, area.regions[base])
+		dst.attach(base, rgnOf(base))
 	}
 }
 
 // Destroy releases the editor's region settings.
 func (area *Area) Destroy() {
-	area.regions = nil
+	for _, r := range area.byChild {
+		area.releaseRegion(r)
+	}
+
+	area.byChild = nil
 	area.ClearPendingRegions()
 }
 
@@ -185,18 +206,19 @@ func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
 			continue
 		}
 
-		if regionIsHidden(r) || r.Overlap || r.Alignment == RgnAlignFloat {
+		info := regionTypeInfo(r.Type)
+		if r.Hidden || info.Overlap && !r.NoOverlap || r.Alignment == RgnAlignFloat {
 			continue
 		}
 
 		switch {
 		case r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight:
-			if r.SizeX > 1 {
-				sideW += float32(r.SizeX) * rd.Scale()
+			if r.Size > 1 {
+				sideW += float32(r.Size) * rd.Scale()
 			} else {
-				sideW += float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale()
+				sideW += float32(info.PrefSizeX) * rd.Scale()
 			}
-		case regionTypeInfo(r.Type).FixedHeight:
+		case info.FixedHeight:
 			sideH += headerHeight(rd)
 		default:
 			sideH += ch
@@ -423,8 +445,12 @@ func regionPropsChanged(n *rasm.Base) {
 	}
 }
 
-func regionAxisX(r *Region) bool {
-	return r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight
+func (r *Region) thickness() int {
+	if r.Alignment == RgnAlignTop || r.Alignment == RgnAlignBottom {
+		return r.WinY
+	}
+
+	return r.WinX
 }
 
 func sideFromName(v string) int {
@@ -489,6 +515,7 @@ func RegionSetName(w rasm.Widget, v string) bool {
 	r := regionEnsure(n)
 	if r.Type != typ {
 		r.Type = typ
+		r.slot = typ
 		r.Alignment = regionTypeInfo(typ).Alignment
 	}
 
@@ -519,15 +546,12 @@ func (area *Area) ApplyMode(mode int) {
 			}
 
 			if mode != ScreenFull {
-				r.Flag = r.FlagFullscreen
+				r.Hidden = r.hiddenBeforeFull
 
 				continue
 			}
 
-			r.FlagFullscreen = r.Flag
-			if hiddenInFocus(r.Type) {
-				r.Flag |= RgnFlagHidden
-			}
+			r.enterFullscreen()
 		}
 	}
 
@@ -555,7 +579,7 @@ func (area *Area) HeaderCorner(x, y int) bool {
 	}
 
 	header := area.Region(RgnHeader)
-	if header == nil || rgnOf(header).Flag&RgnFlagHidden != 0 {
+	if header == nil || rgnOf(header).Hidden {
 		return false
 	}
 
@@ -655,23 +679,13 @@ func (area *Area) Press(e *input.Event) int {
 	area.rmd.origXY[0] = x
 	area.rmd.origXY[1] = y
 	area.rmd.maxSize = area.maxRegionSize(az.Region, area.rmd.edge)
-	// if not set we do now, otherwise it uses type
-	if region.SizeX == 0 {
-		region.SizeX = int(float32(region.WinX) / rasm.RendererOf(area).Scale())
+
+	if region.Size == 0 {
+		region.Size = int(float32(region.thickness()) / rasm.RendererOf(area).Scale())
 	}
 
-	if region.SizeY == 0 {
-		region.SizeY = int(float32(region.WinY) / rasm.RendererOf(area).Scale())
-	}
-
-	// A hidden region's saved size resets only once the user drags.
-	area.rmd.hiddenStart = region.Flag&RgnFlagHidden != 0
-	if edgeIsX(area.rmd.edge) {
-		area.rmd.origval = region.SizeX
-	} else {
-		area.rmd.origval = region.SizeY
-	}
-
+	area.rmd.hiddenStart = region.Hidden
+	area.rmd.origval = region.Size
 	area.rmd.maxSize = scalar.Clamp(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	area.Invalidate()
@@ -689,18 +703,13 @@ func (area *Area) Drag(e *input.Event) int {
 	info := regionTypeInfo(region.Type)
 	delta, xAxis := area.regionDragDelta(e)
 
-	size := &region.SizeY
-	if xAxis {
-		size = &region.SizeX
-	}
-
 	if area.rmd.hiddenStart {
-		area.resetHiddenRegion(region, size, xAxis)
+		area.resetHiddenRegion(region, xAxis)
 	}
 
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = scalar.Clamp(sizeNoSnap, 0, area.rmd.maxSize)
+	region.Size = scalar.Clamp(sizeNoSnap, 0, area.rmd.maxSize)
 
 	snapSizeThreshold := rasm.RendererOf(area).Unit() * 2
 
@@ -710,9 +719,9 @@ func (area *Area) Drag(e *input.Event) int {
 			axis = 0
 		}
 
-		test := info.SnapSize(region, *size, axis)
-		if scalar.AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
-			*size = test
+		test := info.SnapSize(region, region.Size, axis)
+		if scalar.AbsInt(region.Size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
+			region.Size = test
 		}
 	}
 
@@ -723,17 +732,17 @@ func (area *Area) Drag(e *input.Event) int {
 	}
 
 	if sizeNoSnap < hideBelow {
-		*size = area.rmd.origval
-		if region.Flag&RgnFlagHidden == 0 {
+		region.Size = area.rmd.origval
+		if !region.Hidden {
 			area.regionScaleToggleHidden()
 		}
-	} else if region.Flag&RgnFlagHidden != 0 {
+	} else if region.Hidden {
 		area.regionScaleToggleHidden()
 	}
 
 	// Hiding/unhiding is handled above, but still fix the size as requested.
-	if region.Flag&RgnFlagNoUserResize != 0 || info.FixedHeight {
-		*size = area.rmd.origval
+	if region.Fixed || info.FixedHeight {
+		region.Size = area.rmd.origval
 	}
 
 	area.Relayout()
@@ -753,7 +762,7 @@ func (area *Area) Release(e *input.Event) int {
 	region := rgnOf(area.rmd.region)
 
 	if !e.Dragged {
-		if region.Flag&RgnFlagHidden != 0 {
+		if region.Hidden {
 			area.regionScaleToggleHidden() // a click on the tab shows it
 		} else if region.Flag&RgnFlagTooSmall != 0 {
 			area.regionScaleValidateSize()
@@ -788,7 +797,7 @@ func (area *Area) CursorAt(wxp, wyp int) int {
 	az := area.ActionZoneAt(x, y)
 
 	if az != nil && az.Type == azoneRegion {
-		if rgnOf(az.Region).Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0 {
+		if r := rgnOf(az.Region); r.Hidden || r.Flag&RgnFlagTooSmall != 0 {
 			return input.CursorDefault // a tab: click to show
 		}
 
@@ -825,7 +834,7 @@ func (area *Area) Key(e *input.Event) int {
 
 	for _, c := range area.ChildBases() {
 		r := regionProps(c)
-		if r != nil && r.Key != "" && input.Matches(r.Key, e.Mods, e.Keysym) {
+		if r != nil && r.Hotkey != "" && input.Matches(r.Hotkey, e.Mods, e.Keysym) {
 			area.regionToggleHidden(c)
 
 			return 1
@@ -884,26 +893,12 @@ func (area *Area) SavedRegions(yield func(RegionRecord) bool) {
 		}
 
 		// Focus mode hides panels temporarily: save the state to come back to.
-		flag := r.Flag
+		hidden := r.Hidden
 		if area.full == ScreenFull {
-			flag = r.FlagFullscreen
+			hidden = r.hiddenBeforeFull
 		}
 
-		cur := RegionRecord{
-			Type:   r.Type,
-			Hidden: 0,
-		}
-		if r.Alignment == RgnAlignTop || r.Alignment == RgnAlignBottom {
-			cur.Size = r.SizeY
-		} else {
-			cur.Size = r.SizeX
-		}
-
-		if flag&RgnFlagHidden != 0 {
-			cur.Hidden = 1
-		}
-
-		cur.Side = sideName(r.Alignment)
+		cur := RegionRecord{Type: r.Type, Size: r.Size, Hidden: scalar.Btoi(hidden), Side: sideName(r.Alignment)}
 		if !yield(cur) {
 			return
 		}
@@ -970,56 +965,93 @@ const (
 	RegionWindow  = "window"
 )
 
-// RegionOpts configures a child of an editor area.
-type RegionOpts struct {
-	Region    string // header, toolbar, sidebar, footer, window, ...
-	Side      string // top, bottom, left, right, float
-	Size      *int
-	Hidden    bool
-	Overlap   *bool
-	Hotkey    string
-	Resizable *bool
-	MaxSize   *int
-	OnResize  func(size int, hidden bool)
-}
+// AddRegion attaches r.Content and keeps r at its supplied address.
+func (area *Area) AddRegion(r *Region) bool {
+	if r == nil || !r.validIdentity() || r.Type < RgnAuto || r.Type >= RgnNum {
+		return false
+	}
 
-// AddRegion attaches a child and assigns its region in this area.
-func (area *Area) AddRegion(child rasm.Widget, o RegionOpts) bool {
-	node := rasm.InitWidget(child)
+	node := rasm.InitWidget(r.Content)
 	if node == nil {
 		return false
 	}
 
-	typ := regionImplicitType(node)
-	if o.Region != "" {
-		typ = regionTypeFromName(o.Region)
+	if node.Parent() == &area.Base && area.byChild[node] == r {
+		return true
 	}
 
-	if typ < 0 || !area.canAssign(node, typ) {
+	typ := r.Type
+	if typ == RgnAuto {
+		typ = regionImplicitType(node)
+	}
+
+	if !area.canAssign(node, typ) {
 		return false
 	}
 
-	if !area.attach(node, &Region{Type: typ, Alignment: regionTypeInfo(typ).Alignment}) {
+	info := regionTypeInfo(typ)
+	if r.Alignment < 0 || info.AlignMask&(1<<r.Alignment) == 0 {
+		r.Alignment = info.Alignment
+	}
+
+	r.Type = typ
+	if !validSize(r.Size) || info.FixedHeight || r.Alignment == RgnAlignFloat {
+		r.Size = 0
+	}
+
+	if !validSize(r.MaxSize) {
+		r.MaxSize = 0
+	}
+
+	if !r.setHotkey(r.Hotkey) {
+		r.Hotkey = ""
+	}
+
+	if !area.attach(node, r) {
 		return false
+	}
+
+	if node.On == nil {
+		node.On = regionEvent
+	} else if r.OnResize != nil || rasm.Callbacks(node).Resize == nil {
+		rasm.On(node, rasm.Handlers{Resize: resizeRegion})
 	}
 
 	area.Relayout()
-	area.applyOptions(node, o)
 
 	return true
 }
 
+func (r *Region) validIdentity() bool {
+	if r.child == nil || r.Type == r.slot && (r.Content == r.child || r.Content == r.child.Widget()) {
+		return true
+	}
+
+	r.Content = r.child.Widget()
+	r.Type = r.slot
+
+	return false
+}
+
 func (area *Area) regionType(child *rasm.Base) int {
-	if r := area.regions[child]; r != nil {
-		return r.Type
+	if r := area.byChild[child]; r != nil {
+		return r.slot
 	}
 
 	return regionImplicitType(child)
 }
 
 func (area *Area) canAssign(child *rasm.Base, typ int) bool {
+	// Include reservations made before the previous parent runs detach callbacks.
+	for c, r := range area.byChild {
+		if c != child && r.slot == typ {
+			return false
+		}
+	}
+
 	for i := range area.ChildCount() {
-		if c := area.ChildBase(i); c != child && area.regionType(c) == typ {
+		c := area.ChildBase(i)
+		if c != child && area.byChild[c] == nil && regionImplicitType(c) == typ {
 			return false
 		}
 	}
@@ -1029,57 +1061,59 @@ func (area *Area) canAssign(child *rasm.Base, typ int) bool {
 
 // Register before Add so Accept can distinguish a named region from the main view.
 func (area *Area) attach(child *rasm.Base, r *Region) bool {
+	previous := area.byChild[child]
 	if r != nil {
 		area.storeRegion(child, r)
 	}
 
-	if child.Parent() == &area.Base || area.Add(child) {
-		return true
+	if child.Parent() != &area.Base && !area.Add(child) {
+		if child.Parent() != &area.Base && area.byChild[child] == r {
+			delete(area.byChild, child)
+
+			if r != nil && rgnOf(child) != r {
+				r.child = nil
+			}
+		}
+
+		return false
 	}
 
-	delete(area.regions, child)
+	if area.byChild[child] != r || child.Parent() != &area.Base {
+		return false
+	}
 
-	return false
+	if previous != nil && previous != r {
+		area.releaseRegion(previous)
+	}
+
+	if r != nil {
+		r.child = child
+		if area.full == ScreenFull && r.Type != RgnWindow {
+			r.enterFullscreen()
+		}
+	}
+
+	return true
 }
 
-func (area *Area) applyOptions(node *rasm.Base, o RegionOpts) {
-	if o.Side != "" {
-		RegionSetSide(node, o.Side)
+func (area *Area) releaseRegion(r *Region) {
+	if area.full == ScreenFull && r.slot != RgnWindow {
+		r.Hidden = r.hiddenBeforeFull
 	}
 
-	if o.Size != nil {
-		RegionSetSize(node, *o.Size)
-	}
+	r.child = nil
+}
 
-	if o.Hidden {
-		RegionSetHidden(node, true)
-	}
-
-	if o.Overlap != nil {
-		RegionSetOverlap(node, *o.Overlap)
-	}
-
-	if o.Hotkey != "" {
-		RegionSetHotkey(node, o.Hotkey)
-	}
-
-	if o.Resizable != nil {
-		RegionSetResizable(node, *o.Resizable)
-	}
-
-	if o.MaxSize != nil {
-		RegionSetMaxSize(node, *o.MaxSize)
-	}
-
-	if o.OnResize != nil {
-		area.regions[node].onResize = o.OnResize
-		rasm.On(node, rasm.Handlers{Resize: resizeRegion})
+// A later typed resize binding takes precedence over this allocation-free default.
+func regionEvent(e rasm.Event) {
+	if ev, ok := e.(rasm.ResizeEvent); ok && rasm.Callbacks(ev.N).Resize == nil {
+		resizeRegion(ev.N, ev.Side, ev.Active)
 	}
 }
 
 func resizeRegion(w rasm.Widget, size int, hidden bool) {
-	if r := rgnOf(rasm.BaseOf(w)); r != nil && r.onResize != nil {
-		r.onResize(size, hidden)
+	if r := rgnOf(rasm.BaseOf(w)); r != nil && r.OnResize != nil {
+		r.OnResize(size, hidden)
 	}
 }
 
@@ -1228,7 +1262,7 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space image.Rectangle) {
 		if az.Type == azoneRegion {
 			region := rgnOf(az.Region)
 			// only display tab or icons when the region is hidden
-			if region.Flag&(RgnFlagHidden|RgnFlagTooSmall) == 0 {
+			if !region.Hidden && region.Flag&RgnFlagTooSmall == 0 {
 				continue
 			}
 
@@ -1309,21 +1343,19 @@ func edgeIsX(edge int) bool {
 
 func (area *Area) regionScaleValidateSize() {
 	region := rgnOf(area.rmd.region)
-	if region.Flag&RgnFlagHidden == 0 {
-		size := &region.SizeY
-		if edgeIsX(area.rmd.edge) {
-			size = &region.SizeX
-		}
-
+	if !region.Hidden {
 		maxsize := area.rmd.maxSize - int(float32(rasm.RendererOf(area).Unit())/rasm.RendererOf(area).Scale())
-		if *size > maxsize && maxsize > 0 {
-			*size = maxsize
+		if region.Size > maxsize && maxsize > 0 {
+			region.Size = maxsize
 		}
 	}
 }
 
 func (area *Area) regionScaleToggleHidden() {
-	rgnOf(area.rmd.region).Flag ^= RgnFlagHidden
+	r := rgnOf(area.rmd.region)
+
+	r.Hidden = !r.Hidden
+
 	area.regionScaleValidateSize()
 }
 
@@ -1342,7 +1374,7 @@ func regionHideLabel(typ int) string {
 	}
 }
 
-func (area *Area) resetHiddenRegion(region *Region, size *int, xAxis bool) {
+func (area *Area) resetHiddenRegion(region *Region, xAxis bool) {
 	area.rmd.hiddenStart = false
 
 	if xAxis {
@@ -1351,7 +1383,7 @@ func (area *Area) resetHiddenRegion(region *Region, size *int, xAxis bool) {
 		region.WinY = 0
 	}
 
-	*size = 0
+	region.Size = 0
 	area.rmd.origval = 0
 }
 
@@ -1403,11 +1435,13 @@ func (area *Area) regionRecordApplyIn(node *rasm.Base, rec *RegionRecord) {
 	regionRecordApply(node, rec)
 
 	if area.full == ScreenFull {
-		rgnOf(node).FlagFullscreen = rgnOf(node).Flag
-		if hiddenInFocus(rgnOf(node).Type) {
-			rgnOf(node).Flag |= RgnFlagHidden
-		}
+		rgnOf(node).enterFullscreen()
 	}
+}
+
+func (r *Region) enterFullscreen() {
+	r.hiddenBeforeFull = r.Hidden
+	r.Hidden = r.Hidden || hiddenInFocus(r.Type)
 }
 
 // restoreRegions applies and discards saved records for regions that now exist.
@@ -1476,13 +1510,21 @@ func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
 		return false
 	}
 
+	if !r.setHotkey(hotkey) {
+		return false
+	}
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+func (r *Region) setHotkey(hotkey string) bool {
 	if _, keysym := input.ParseCombo(hotkey); hotkey != "" && keysym == "" {
 		return false
 	}
 
-	r.Key = hotkey[:min(len(hotkey), 23)]
-
-	regionPropsChanged(n)
+	r.Hotkey = hotkey[:min(len(hotkey), 23)]
 
 	return true
 }
@@ -1490,23 +1532,25 @@ func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
 // RegionHotkey returns the region's toggle shortcut.
 func RegionHotkey(w rasm.Widget) string {
 	if r := regionProps(rasm.BaseOf(w)); r != nil {
-		return r.Key
+		return r.Hotkey
 	}
 
 	return ""
 }
 
+func validSize(px int) bool {
+	return px >= 0 && px <= 10000
+}
+
 // RegionSetSize sets the region's thickness in pixels, respecting fixed heights.
 func RegionSetSize(w rasm.Widget, px int) bool {
 	n, r := regionForUpdate(w)
-	if r == nil || px < 0 || px > 10000 || r.Alignment == RgnAlignFloat {
+	if r == nil || !validSize(px) || r.Alignment == RgnAlignFloat {
 		return false
 	}
 
-	if regionAxisX(r) {
-		r.SizeX = px
-	} else if !regionTypeInfo(r.Type).FixedHeight {
-		r.SizeY = px
+	if !regionTypeInfo(r.Type).FixedHeight {
+		r.Size = px
 	}
 
 	regionPropsChanged(n)
@@ -1521,17 +1565,13 @@ func RegionSize(w rasm.Widget) int {
 		return 0
 	}
 
-	if regionAxisX(r) {
-		return r.SizeX
-	}
-
-	return r.SizeY
+	return r.Size
 }
 
 // RegionSetMaxSize caps a region's size in pixels.
 func RegionSetMaxSize(w rasm.Widget, px int) bool {
 	n, r := regionForUpdate(w)
-	if r == nil || px < 0 || px > 10000 {
+	if r == nil || !validSize(px) {
 		return false
 	}
 
@@ -1558,11 +1598,7 @@ func RegionSetHidden(w rasm.Widget, hidden bool) bool {
 		return false
 	}
 
-	if hidden {
-		r.Flag |= RgnFlagHidden
-	} else {
-		r.Flag &^= RgnFlagHidden
-	}
+	r.Hidden = hidden
 
 	regionPropsChanged(n)
 
@@ -1573,7 +1609,7 @@ func RegionSetHidden(w rasm.Widget, hidden bool) bool {
 func RegionHidden(w rasm.Widget) bool {
 	r := regionProps(rasm.BaseOf(w))
 
-	return r != nil && regionIsHidden(r)
+	return r != nil && r.Hidden
 }
 
 // RegionSetOverlap enables overlap only for region types that support it.
@@ -1583,7 +1619,7 @@ func RegionSetOverlap(w rasm.Widget, on bool) bool {
 		return false
 	}
 
-	r.OverlapOff = !on
+	r.NoOverlap = !on
 
 	regionPropsChanged(n)
 
@@ -1594,7 +1630,7 @@ func RegionSetOverlap(w rasm.Widget, on bool) bool {
 func RegionOverlap(w rasm.Widget) bool {
 	r := regionProps(rasm.BaseOf(w))
 
-	return r != nil && regionTypeInfo(r.Type).Overlap && !r.OverlapOff
+	return r != nil && regionTypeInfo(r.Type).Overlap && !r.NoOverlap
 }
 
 // RegionSetResizable allows or prevents user resizing.
@@ -1604,11 +1640,7 @@ func RegionSetResizable(w rasm.Widget, on bool) bool {
 		return false
 	}
 
-	if on {
-		r.Flag &^= RgnFlagNoUserResize
-	} else {
-		r.Flag |= RgnFlagNoUserResize
-	}
+	r.Fixed = !on
 
 	regionPropsChanged(n)
 
@@ -1619,7 +1651,7 @@ func RegionSetResizable(w rasm.Widget, on bool) bool {
 func RegionResizable(w rasm.Widget) bool {
 	r := regionProps(rasm.BaseOf(w))
 
-	return r != nil && r.Flag&RgnFlagNoUserResize == 0
+	return r != nil && !r.Fixed
 }
 
 // Screen axes and unscaled editor dimensions.
@@ -1647,7 +1679,8 @@ const (
 
 // Region types in layout order.
 const (
-	RgnHeader = iota
+	RgnAuto = iota
+	RgnHeader
 	RgnToolHeader
 	RgnFooter
 	RgnAssetShelf
@@ -1673,11 +1706,9 @@ const (
 
 // Region flags.
 const (
-	RgnFlagHidden       = 1 << 0
-	RgnFlagTooSmall     = 1 << 1
-	RgnFlagNoUserResize = 1 << 4
-	RgnFlagSizeClampX   = 1 << 5
-	RgnFlagSizeClampY   = 1 << 6
+	RgnFlagTooSmall   = 1 << 1
+	RgnFlagSizeClampX = 1 << 5
+	RgnFlagSizeClampY = 1 << 6
 )
 
 // regionTypeDef defines the layout rules for a region type.
@@ -1732,7 +1763,7 @@ const (
 )
 
 func regionTypeInfo(typ int) regionTypeDef {
-	switch scalar.Clamp(typ, 0, RgnNum-1) {
+	switch typ {
 	case RgnHeader:
 		return regionTypeDef{
 			Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
@@ -1788,7 +1819,7 @@ func regionTypeInfo(typ int) regionTypeDef {
 }
 
 func regionTypeFromName(name string) int {
-	for i := range RgnNum {
+	for i := RgnHeader; i < RgnNum; i++ {
 		if regionTypeInfo(i).Name == name {
 			return i
 		}
@@ -1823,7 +1854,7 @@ func regionEnsure(n *rasm.Base) *Region {
 		return nil
 	}
 
-	r := &Region{Type: regionImplicitType(n)}
+	r := &Region{Content: n.Widget(), Type: regionImplicitType(n)}
 
 	r.Alignment = regionTypeInfo(r.Type).Alignment
 
@@ -1833,11 +1864,12 @@ func regionEnsure(n *rasm.Base) *Region {
 }
 
 func (area *Area) storeRegion(n *rasm.Base, r *Region) {
-	if area.regions == nil {
-		area.regions = make(map[*rasm.Base]*Region)
+	if area.byChild == nil {
+		area.byChild = make(map[*rasm.Base]*Region)
 	}
 
-	area.regions[n] = r
+	r.child, r.slot = n, r.Type
+	area.byChild[n] = r
 }
 
 // RegionOf returns a snapshot of an auxiliary region, or nil for the main view or a detached node.
@@ -1849,7 +1881,8 @@ func RegionOf(n *rasm.Base) *Region {
 
 	snapshot := *r
 
-	snapshot.onResize = nil
+	snapshot.child = nil
+	snapshot.OnResize = nil
 
 	return &snapshot
 }
@@ -1865,10 +1898,6 @@ func ToWindow(space image.Rectangle, r *image.Rectangle) image.Rectangle {
 		Min: image.Pt(space.Min.X+r.Min.X, space.Max.Y-1-r.Max.Y),
 		Max: image.Pt(space.Min.X+r.Max.X+1, space.Max.Y-r.Min.Y),
 	}
-}
-
-func regionIsHidden(region *Region) bool {
-	return region.Flag&RgnFlagHidden != 0
 }
 
 // Overlapping regions float above the remaining space instead of consuming it.
@@ -1896,7 +1925,7 @@ func rctFits(rect *image.Rectangle, dirAxis int, size int) int {
 func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, align int) {
 	for iter := index - 1; iter >= 0; iter-- {
 		ri := regionProps(regions[iter])
-		if ri == nil || regionIsHidden(ri) || !ri.Overlap || ri.Alignment == RgnAlignFloat {
+		if ri == nil || ri.Hidden || !ri.Overlap || ri.Alignment == RgnAlignFloat {
 			continue
 		}
 
@@ -1924,8 +1953,8 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 	switch {
 	case alignment == RgnAlignFloat:
 		prefSizeX = scalar.IRound(naturalW)
-	case region.SizeX > 1:
-		prefSizeX = int(rd.Scale() * (float32(region.SizeX) + 0.5))
+	case region.Size > 1:
+		prefSizeX = int(rd.Scale() * (float32(region.Size) + 0.5))
 	default:
 		prefSizeX = int(rd.Scale() * float32(info.PrefSizeX))
 	}
@@ -1937,8 +1966,8 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 		prefSizeY = HeaderSize(rd)
 	case alignment == RgnAlignFloat:
 		prefSizeY = scalar.IRound(naturalH)
-	case region.SizeY > 1:
-		prefSizeY = int(rd.Scale() * (float32(region.SizeY) + 0.5))
+	case region.Size > 1:
+		prefSizeY = int(rd.Scale() * (float32(region.Size) + 0.5))
 	default:
 		prefSizeY = int(rd.Scale() * float32(info.PrefSizeY))
 	}
@@ -2092,12 +2121,8 @@ func regionStoreSize(rd *rasm.Renderer, region *Region, isHidden bool) {
 	}
 
 	// If the region opened normally, store this for hide/reveal usage.
-	if region.WinX > 1 {
-		region.SizeX = int((float32(region.WinX) + 0.5) / rd.Scale())
-	}
-
-	if region.WinY > 1 {
-		region.SizeY = int((float32(region.WinY) + 0.5) / rd.Scale())
+	if pixels := region.thickness(); pixels > 1 {
+		region.Size = int((float32(pixels) + 0.5) / rd.Scale())
 	}
 }
 
@@ -2124,7 +2149,12 @@ func boolFloat(v bool) float64 {
 func rgnOf(n *rasm.Base) *Region {
 	if n != nil {
 		if a := rasm.As[*Area](n.ParentWidget()); a != nil {
-			return a.regions[n]
+			r := a.byChild[n]
+			if r != nil {
+				r.validIdentity()
+			}
+
+			return r
 		}
 	}
 
@@ -2176,8 +2206,8 @@ func (area *Area) space() image.Rectangle {
 
 // orderedRegions returns regions in layout order with the main view last.
 func (area *Area) orderedRegions(limit int) []*rasm.Base {
-	out := make([]*rasm.Base, 0, limit)
-	for typ := 0; typ < RgnNum && len(out) < limit; typ++ {
+	out := make([]*rasm.Base, 0, min(limit, area.ChildCount()))
+	for typ := RgnHeader; typ < RgnNum && len(out) < limit; typ++ {
 		for _, c := range area.ChildBases() {
 			if len(out) >= limit {
 				break
@@ -2210,7 +2240,7 @@ func (area *Area) regionOverlapFix(regions []*rasm.Base, index int) {
 
 	for ; iter >= 0; iter-- {
 		ri := regionProps(regions[iter])
-		if ri == nil || regionIsHidden(ri) || !ri.Overlap || ri.Alignment == RgnAlignFloat {
+		if ri == nil || ri.Hidden || !ri.Overlap || ri.Alignment == RgnAlignFloat {
 			continue
 		}
 
@@ -2265,9 +2295,9 @@ func (area *Area) regionRectCalc(rd *rasm.Renderer, regions []*rasm.Base, index 
 
 	info := regionTypeInfo(region.Type)
 	alignment := region.Alignment
-	isHidden := regionIsHidden(region)
+	isHidden := region.Hidden
 
-	region.Overlap = info.Overlap && !region.OverlapOff
+	region.Overlap = info.Overlap && !region.NoOverlap
 	region.WinRct = image.Rectangle{}
 
 	region.Flag &^= RgnFlagTooSmall | RgnFlagSizeClampX | RgnFlagSizeClampY
@@ -2308,7 +2338,7 @@ func (area *Area) regionRectCalc(rd *rasm.Renderer, regions []*rasm.Base, index 
 		*overlapRemainder = *remainder
 	}
 
-	region.Visible = region.Flag&(RgnFlagHidden|RgnFlagTooSmall) == 0
+	region.Visible = !region.Hidden && region.Flag&RgnFlagTooSmall == 0
 
 	return image.Rectangle{}, false
 }
@@ -2433,7 +2463,7 @@ func (area *Area) regionAzoneEdgePoll(region *Region, isFullscreen bool) bool {
 		return false
 	}
 
-	isHidden := region.Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0
+	isHidden := region.Hidden || region.Flag&RgnFlagTooSmall != 0
 	if isHidden && isFullscreen {
 		return false
 	}
@@ -2476,7 +2506,7 @@ func (area *Area) addRegionZones(screen host, node *rasm.Base, region *Region) {
 	az.Region = node
 	az.Edge = edge
 
-	if region.Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0 {
+	if region.Hidden || region.Flag&RgnFlagTooSmall != 0 {
 		area.regionAzoneTabPlus(az, region)
 	} else {
 		area.regionAzoneEdge(az, region)
@@ -2610,14 +2640,9 @@ func (area *Area) regionChanged(regionNode *rasm.Base) {
 	area.Relayout()
 	area.Invalidate()
 
-	size := region.SizeY
-	if region.Alignment == RgnAlignLeft || region.Alignment == RgnAlignRight {
-		size = region.SizeX
-	}
-
 	screen := area.screen() // first: a resize handler may close the area
 
-	rasm.Emit(regionNode, rasm.EvResize, nil, float64(size), boolFloat(regionIsHidden(region)))
+	rasm.Emit(regionNode, rasm.EvResize, nil, float64(region.Size), boolFloat(region.Hidden))
 
 	if screen != nil {
 		rasm.Emit(screen, rasm.EvChange, nil, 0, 0)
@@ -2627,7 +2652,7 @@ func (area *Area) regionChanged(regionNode *rasm.Base) {
 func (area *Area) regionToggleHidden(regionNode *rasm.Base) {
 	region := rgnOf(regionNode)
 
-	region.Flag ^= RgnFlagHidden
+	region.Hidden = !region.Hidden
 
 	area.regionChanged(regionNode)
 }
