@@ -953,6 +953,7 @@ func TestContext_PreservesFocus(t *testing.T) {
 		{"TakeFocus", "opens modal", "Placement"},
 		{"press", "opens modal", "OnChange"},
 		{"context menu", "opens modal", "OnChange"},
+		{"TakeFocus", "opens modal", "OnChange"},
 	} {
 		t.Run(tc.action+" "+tc.effect+" during "+tc.phase, func(t *testing.T) {
 			editor := rasm.Init(&textfield.TextField{})

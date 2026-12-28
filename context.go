@@ -1281,11 +1281,11 @@ func (ctx *Context) TakeFocus(w Widget) bool {
 	}
 
 	if ctx.Focus != nil && ctx.Focus != n {
-		popup := ctx.Popups.containing(n)
+		modal, popup := ctx.Modal, ctx.Popups.containing(n)
 
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || popup != ctx.Popups.containing(n) || !ctx.canFocus(n) {
+		if ctx.Focus != nil || ctx.Modal != modal || popup != ctx.Popups.containing(n) || !ctx.canFocus(n) {
 			return false
 		}
 	}
