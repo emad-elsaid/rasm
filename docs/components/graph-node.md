@@ -37,15 +37,15 @@ The receiving node only needs an input callback.
 factor := nodeeditor.Output[float64]("Factor")
 factor.Set(5)
 source := rasm.Init(&graphnode.GraphNode{
-	Label:   text.Text{Text: "Scale"},
+	Label:   text.Text{String: "Scale"},
 	Outputs: []graphnode.Socket{factor.Socket},
 	Content: &slider.Slider{
-		Label: text.Text{Text: "Scale"}, Value: 5, OnChange: factor.Set,
+		Label: text.Text{String: "Scale"}, Value: 5, OnChange: factor.Set,
 	},
 })
-label := rasm.Init(&text.Text{Text: "Disconnected"})
+label := rasm.Init(&text.Text{String: "Disconnected"})
 display := rasm.Init(&graphnode.GraphNode{
-	Label:    text.Text{Text: "Result"},
+	Label:    text.Text{String: "Result"},
 	Location: [2]float64{220, 0},
 	Inputs: []graphnode.Socket{
 		nodeeditor.Input("Factor", func(v float64) {

@@ -25,7 +25,7 @@ func main() {
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{},
-		&column.Column{Padding: 16, Content: []rasm.Widget{&text.Text{Text: "Menu is open"}}},
+		&column.Column{Padding: 16, Content: []rasm.Widget{&text.Text{String: "Menu is open"}}},
 	)
 	popup := menu.Menu{
 		Title: "Actions",
@@ -45,7 +45,7 @@ func main() {
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := &text.Text{Text: "Open commands"}
+	owner := &text.Text{String: "Open commands"}
 	a := app.New()
 	window := a.NewWindowWith(
 		"Anchored menu",

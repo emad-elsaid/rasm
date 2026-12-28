@@ -650,7 +650,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
 			n.caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		} else {
-			n.caption.Text, n.caption.Icon = it.Text, it.Icon
+			n.caption.String, n.caption.Icon = it.Text, it.Icon
 			n.caption.DimIcon = it.Enabled == 0
 			n.caption.Present(r, w.Text, rasm.AlignCenter)
 			rasm.DrawTree(&n.caption, rd)

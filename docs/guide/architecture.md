@@ -89,7 +89,7 @@ show := func() {
 	}
 }
 window.Bind("f12", show)
-root.Add(&button.Button{Text: text.Text{Text: "Inspect"}, OnClick: show})
+root.Add(&button.Button{String: "Inspect", OnClick: show})
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -259,7 +259,7 @@ For example, update a sidebar and its title in one callback:
 
 ```go
 func showResults(sidebar *column.Column, title *text.Text) {
-    title.Text = "Search results"
+    title.String = "Search results"
     title.Bold = true
     sidebar.Padding = 20
     sidebar.Redraw()
@@ -326,9 +326,9 @@ the same pointer. A container initializes fresh children before it mounts them.
 rasm.Init(&column.Column{
 	Padding: 12,
 	Content: []rasm.Widget{
-		&text.Text{Text: "Name", Bold: true},
+		&text.Text{String: "Name", Bold: true},
 		&textfield.TextField{Text: "Cube"},
-		&button.Button{Text: text.Text{Text: "Save"}, OnClick: save},
+		&button.Button{String: "Save", OnClick: save},
 	},
 })
 ```

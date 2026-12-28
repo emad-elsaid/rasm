@@ -43,8 +43,8 @@ func (item *todoTask) card() *box.Box {
 					),
 					rasm.Init(&column.Column{
 						Content: []rasm.Widget{
-							rasm.Init(&text.Text{Text: item.title, Bold: true}),
-							rasm.Init(&text.Text{Text: item.description}),
+							rasm.Init(&text.Text{String: item.title, Bold: true}),
+							rasm.Init(&text.Text{String: item.description}),
 						},
 					}),
 				},
@@ -73,13 +73,13 @@ func buildWindow(a *app.App) *app.Window {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&text.Text{String: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					titleInput,
 					rasm.Init(&button.Button{
-						Text: text.Text{Text: "Add"},
+						String: "Add",
 						OnClick: func() {
 							title := strings.TrimSpace(draftTitle)
 							if title == "" {
@@ -96,9 +96,9 @@ func buildWindow(a *app.App) *app.Window {
 					}),
 				},
 			}),
-			rasm.Init(&text.Text{Text: "Description (optional)"}),
+			rasm.Init(&text.Text{String: "Description (optional)"}),
 			descriptionInput,
-			rasm.Init(&text.Text{Text: "Your tasks"}),
+			rasm.Init(&text.Text{String: "Your tasks"}),
 			rasm.Init(&scroll.Scroll{Content: tasks, Height: 200}),
 		},
 	})

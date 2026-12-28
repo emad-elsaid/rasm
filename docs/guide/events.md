@@ -6,10 +6,10 @@ Assign callbacks directly to widget fields. Use `rasm.On` for other events.
 
 ```go
 count := 0
-label := rasm.Init(&text.Text{Text: "0"})
+label := rasm.Init(&text.Text{String: "0"})
 
 button := rasm.Init(&button.Button{
-	Text:    text.Text{Text: "+1"},
+	String:  "+1",
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))
@@ -78,7 +78,7 @@ This example prints `12` and `Draft` without opening the window:
 
 ```go
 amount := &number.Number{
-    Label: text.Text{Text: "Amount"}, Value: 10,
+    Label: text.Text{String: "Amount"}, Value: 10,
     OnChange: func(value float64) { fmt.Println(value) },
 }
 title := &textfield.TextField{
@@ -122,7 +122,7 @@ Undoing a rename reports the restored name once. Calling a setter outside input 
 
 ```go
 settings := rasm.Init(&panel.Panel{
-	Title:    text.Text{Text: "Settings"},
+	Title:    text.Text{String: "Settings"},
 	OnToggle: func(open bool) { fmt.Println("open", open) },
 	OnPin:    func(pinned bool) { fmt.Println("pinned", pinned) },
 	Content:  []rasm.Widget{body},

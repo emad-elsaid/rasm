@@ -13,15 +13,8 @@ import (
 
 func main() {
 	// #region tour-split
-	left := rasm.Init(
-		&panel.Panel{Title: text.Text{Text: "Left"}, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Left pane"})}},
-	)
-	right := rasm.Init(
-		&panel.Panel{
-			Title:   text.Text{Text: "Right"},
-			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Right pane"})},
-		},
-	)
+	left := &panel.Panel{Title: text.Text{String: "Left"}, Content: []rasm.Widget{&text.Text{String: "Left pane"}}}
+	right := &panel.Panel{Title: text.Text{String: "Right"}, Content: []rasm.Widget{&text.Text{String: "Right pane"}}}
 	panes := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: 0.4})
 	// #endregion tour-split
 	example.Show("tour-split", 700, 260, panes)

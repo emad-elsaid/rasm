@@ -145,7 +145,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 		s = n.Label + ": " + s
 	}
 
-	n.caption.Text, n.caption.Icon = s, n.ItemIcon(i)
+	n.caption.String, n.caption.Icon = s, n.ItemIcon(i)
 	n.caption.Present(r, w.Text, rasm.AlignLeft)
 }
 

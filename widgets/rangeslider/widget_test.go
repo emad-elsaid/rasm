@@ -112,7 +112,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 		var changes [][2]float64
 
 		w := rasm.Init(&RangeSlider{
-			Label:    text.Text{Text: "Frames"},
+			Label:    text.Text{String: "Frames"},
 			Low:      8,
 			High:     2,
 			Max:      10,

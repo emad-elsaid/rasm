@@ -76,7 +76,7 @@ func newEditor() *editor {
 		&text.Text{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()},
 	)
 	e.discard = rasm.Init(
-		&button.Button{Text: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
+		&button.Button{String: "Discard all and quit", OnClick: func() { e.app.Close() }},
 	)
 	e.notice = rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -206,7 +206,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		}
 	}
 	file := rasm.Init(&menubutton.Menubutton{
-		Text: text.Text{Text: "File", Icon: icons.Text()}, Items: []menu.Item{
+		String: "File", Icon: icons.Text(), Items: []menu.Item{
 			{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
 			{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
 			menu.Separator(),

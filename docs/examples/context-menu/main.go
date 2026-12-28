@@ -24,7 +24,7 @@ func main() {
 
 func object() *app.Window {
 	// #region context-menu
-	target := &text.Text{Text: "Right-click here", Events: true}
+	target := &text.Text{String: "Right-click here", Events: true}
 	window := app.New().NewWindowWith(
 		"Context menu",
 		[2]int{520, 220},
@@ -53,7 +53,7 @@ func object() *app.Window {
 
 func alternate() *app.Window {
 	// #region context-menu-alternate
-	target := &text.Text{Text: "Right-click canvas", Events: true}
+	target := &text.Text{String: "Right-click canvas", Events: true}
 	window := app.New().NewWindowWith(
 		"Canvas context menu",
 		[2]int{520, 220},

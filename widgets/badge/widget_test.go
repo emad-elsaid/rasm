@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -49,7 +48,7 @@ func TestBadge_Draw(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		textColor := colors.Color{0.9, 0.9, 0.85, 1}
 		b := rasm.Init(&badge.Badge{
-			Text:    text.Text{Text: "ready", Color: &textColor},
+			String: "ready", Color: &textColor,
 			Tooltip: tooltip.Text("last build"),
 			BG:      &accent,
 		})
@@ -101,7 +100,7 @@ func TestBadge_Draw(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		render := func(disabled bool) (uint32, uint32, uint32) {
 			b := rasm.Init(&badge.Badge{
-				Text:     text.Text{Text: "ready", Color: &colors.Color{1, 0, 0, 1}},
+				String: "ready", Color: &colors.Color{1, 0, 0, 1},
 				Disabled: disabled,
 				BG:       &accent,
 			})

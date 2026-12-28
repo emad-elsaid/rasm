@@ -24,13 +24,13 @@ func main() {
 	// #region node-editor
 	in := 0.5
 	value := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{Text: "Value"},
+		Label:    text.Text{String: "Value"},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-220, 40},
 		Kind:     "input",
 	})
 	math := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{Text: "Math"},
+		Label: text.Text{String: "Math"},
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
@@ -41,7 +41,7 @@ func main() {
 		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
 	out := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{Text: "Output"},
+		Label:    text.Text{String: "Output"},
 		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{220, 40},
 		Kind:     "output",
@@ -69,7 +69,7 @@ func alternate() {
 	// #region node-editor-alternate
 	value := 1.0
 	source := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{Text: "Constant"},
+		Label: text.Text{String: "Constant"},
 		Outputs: []graphnode.Socket{
 			{Name: "Value", Type: "float"},
 		},
@@ -78,7 +78,7 @@ func alternate() {
 		InitialWidth: 160,
 	})
 	result := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{Text: "Result"},
+		Label: text.Text{String: "Result"},
 		Inputs: []graphnode.Socket{
 			{Name: "Input", Type: "float", Value: &value},
 		},

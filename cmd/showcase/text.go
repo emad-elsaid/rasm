@@ -41,17 +41,17 @@ func (c *textComparison) Init() {
 func textPage() rasm.Widget {
 	data, err := text.DefaultFont()
 	if err != nil {
-		return rasm.Init(&static.Text{Text: err.Error()})
+		return rasm.Init(&static.Text{String: err.Error()})
 	}
 
 	inter, err := text.NewPixelFont(data)
 	if err != nil {
-		return rasm.Init(&static.Text{Text: err.Error()})
+		return rasm.Init(&static.Text{String: err.Error()})
 	}
 
 	hinted, err := text.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return rasm.Init(&static.Text{Text: err.Error()})
+		return rasm.Init(&static.Text{String: err.Error()})
 	}
 
 	rows := textComparisons()
@@ -90,7 +90,7 @@ func textPage() rasm.Widget {
 				},
 			}),
 			rasm.Init(
-				&button.Button{Text: static.Text{Text: "Measure again"}, OnClick: func() { refresh(rows[0].px) }},
+				&button.Button{String: "Measure again", OnClick: func() { refresh(rows[0].px) }},
 			),
 		},
 	})
@@ -123,7 +123,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
 		return rasm.Init(&checkbox.Checkbox{
-			Label: static.Text{Text: title},
+			Label: static.Text{String: title},
 			Value: checkbox.State(checked),
 			OnChange: func(on bool) {
 				ctx := sample.Ctx()
@@ -144,7 +144,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		Items:   []flex.Item{{}},
 		Spacing: 8,
 		Content: []rasm.Widget{
-			rasm.Init(&static.Text{Text: "Live UI", Bold: true}),
+			rasm.Init(&static.Text{String: "Live UI", Bold: true}),
 			toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 			toggle("Gamma", gpu.TextLinearCoverage, true),
 			toggle("Pixel alignment", gpu.TextSnap, false),

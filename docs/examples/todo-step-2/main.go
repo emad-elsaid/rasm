@@ -22,12 +22,12 @@ func main() {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&text.Text{String: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					rasm.Init(&textfield.TextField{Label: "Task", Placeholder: "Write a task"}),
-					rasm.Init(&button.Button{Text: text.Text{Text: "Add"}}),
+					rasm.Init(&button.Button{String: "Add"}),
 				},
 			}),
 		},

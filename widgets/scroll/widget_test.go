@@ -28,7 +28,7 @@ func TestScroll_Arrange(t *testing.T) {
 		{"shrinking a clip at unchanged bounds clears the text", 3, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", tc.lines-1) + "End"})
+			title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", tc.lines-1) + "End"})
 
 			var content rasm.Widget = title
 
@@ -47,7 +47,7 @@ func TestScroll_Arrange(t *testing.T) {
 
 			view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
 
-			title.Text = "End"
+			title.String = "End"
 			title.Redraw()
 
 			partial := slices.Clone(draw(false))
@@ -59,7 +59,7 @@ func TestScroll_Arrange(t *testing.T) {
 	}
 
 	t.Run("fractional content height moves only the thumb", func(t *testing.T) {
-		title := rasm.Init(&text.Text{Text: "Line"})
+		title := rasm.Init(&text.Text{String: "Line"})
 		title.SetGeometry(rasm.Geom{Reqh: 125})
 
 		view := rasm.Init(&Scroll{Content: title, Height: 100})
@@ -85,7 +85,7 @@ func TestScroll_Arrange(t *testing.T) {
 	})
 
 	t.Run("shrinking a clip clears the previous child pixels", func(t *testing.T) {
-		title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9)})
+		title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", 9)})
 		view := rasm.Init(&Scroll{Content: title, Height: 60})
 		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
 
@@ -93,7 +93,7 @@ func TestScroll_Arrange(t *testing.T) {
 		draw(true)
 		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
 
-		title.Text = "End"
+		title.String = "End"
 		title.Relayout()
 
 		partial := slices.Clone(draw(false))
@@ -108,7 +108,7 @@ func TestScroll_Arrange(t *testing.T) {
 		{"explicit clip equal to previous bounds", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9), Events: true})
+			title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", 9), Events: true})
 			view := rasm.Init(&Scroll{Content: title})
 			view.SetGeometry(rasm.Geom{Reqh: 60})
 
@@ -136,10 +136,10 @@ func TestScroll_Arrange(t *testing.T) {
 	}
 
 	t.Run("nested lane probes do not repaint a sibling", func(t *testing.T) {
-		title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 16)})
+		title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", 16)})
 		inner := rasm.Init(&Scroll{Content: title, Height: 160})
 		outer := rasm.Init(&Scroll{Content: inner, Height: 60})
-		next := rasm.Init(&text.Text{Text: "Unrelated"})
+		next := rasm.Init(&text.Text{String: "Unrelated"})
 		ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Spacing: 30, Content: []rasm.Widget{outer, next}}))
 		draw(true)
 
@@ -149,7 +149,7 @@ func TestScroll_Arrange(t *testing.T) {
 		draw(false)
 		require.True(t, damage.Empty(), "damage: %v", damage)
 
-		title.Text += strings.Repeat("More\n", 24)
+		title.String += strings.Repeat("More\n", 24)
 		title.Redraw()
 
 		partial := slices.Clone(draw(false))
@@ -169,20 +169,20 @@ func TestScroll_Arrange(t *testing.T) {
 		{"clear the track when content fits a requested height", 0, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 8) + "End"})
+			title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", 8) + "End"})
 			view := rasm.Init(&Scroll{Content: title, Height: tc.height})
 
 			if tc.height == 0 {
 				view.SetGeometry(rasm.Geom{Reqh: 60})
 			}
 
-			next := rasm.Init(&text.Text{Text: "Unrelated"})
+			next := rasm.Init(&text.Text{String: "Unrelated"})
 			ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Spacing: 30, Content: []rasm.Widget{view, next}}))
 			draw(true)
 
 			damage := traceDamage(ctx)
 
-			title.Text = strings.Repeat("Line\n", tc.lines-1) + "End"
+			title.String = strings.Repeat("Line\n", tc.lines-1) + "End"
 			title.Color = &colors.Color{1, 0, 0, 1}
 
 			title.Redraw()
@@ -199,7 +199,7 @@ func TestScroll_Arrange(t *testing.T) {
 	t.Run("narrower lines need less height", func(t *testing.T) {
 		content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, Spacing: flex.NoGap})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
-			c := rasm.Init(&text.Text{Text: "line"})
+			c := rasm.Init(&text.Text{String: "line"})
 			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
 			content.Add(c)
 		}
@@ -214,7 +214,7 @@ func TestScroll_Arrange(t *testing.T) {
 
 	content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: 60}})
 	for range 5 {
-		content.Add(rasm.Init(&text.Text{Text: "Line"}))
+		content.Add(rasm.Init(&text.Text{String: "Line"}))
 	}
 
 	ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 40}))

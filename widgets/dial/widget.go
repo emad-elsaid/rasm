@@ -334,7 +334,7 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 
 // LabelValue returns the control's label.
 func (w *Dial) LabelValue() string {
-	return w.Label.Text
+	return w.Label.String
 }
 
 func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {

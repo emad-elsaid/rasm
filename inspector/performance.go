@@ -42,10 +42,10 @@ type performance struct {
 
 func legend(title string, color colors.Color) rasm.Widget {
 	return rasm.Init(&text.Text{
-		Text:  title,
-		Icon:  icons.Dot(),
-		Color: &color,
-		Bold:  true,
+		String: title,
+		Icon:   icons.Dot(),
+		Color:  &color,
+		Bold:   true,
 	})
 }
 

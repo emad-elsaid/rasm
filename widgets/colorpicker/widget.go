@@ -235,7 +235,7 @@ func (p *ColorPicker) sync() {
 	}
 
 	for i := range 3 {
-		p.Sliders[i].Label.Text = names[mode][i]
+		p.Sliders[i].Label.String = names[mode][i]
 		p.Sliders[i].Value = float64(vals[i])
 		p.Sliders[i].Invalidate()
 	}
@@ -337,7 +337,7 @@ func (p *ColorPicker) updateAlpha() {
 		return
 	}
 
-	p.AlphaSlider = rasm.Init(&slider.Slider{Label: text.Text{Text: "A"}})
+	p.AlphaSlider = rasm.Init(&slider.Slider{Label: text.Text{String: "A"}})
 	p.AlphaSlider.Value = float64(p.alpha)
 	p.AlphaSlider.BeforeChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)

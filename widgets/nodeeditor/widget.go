@@ -929,7 +929,7 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 
 	if s > 0.3 {
 		tr := rasm.Pixels(scalar.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
-		node.Label.Paint(rd, tr, node.Label.Text, tc, rasm.AlignLeft, 0)
+		node.Label.Paint(rd, tr, node.Label.String, tc, rasm.AlignLeft, 0)
 	}
 
 	drawNodeSockets(rd, editor, node, index, linked, x, w, hh, s)

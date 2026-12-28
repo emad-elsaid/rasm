@@ -108,7 +108,7 @@ func (n *Panel) Child(i int) rasm.Widget {
 
 // DisplayText returns the panel heading.
 func (n *Panel) DisplayText() string {
-	return n.Title.Text
+	return n.Title.String
 }
 
 // IsCollapsed reports whether the panel is folded.
@@ -712,7 +712,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	n.Title.Paint(rd, tr, n.Title.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	n.Title.Paint(rd, tr, n.Title.String, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 

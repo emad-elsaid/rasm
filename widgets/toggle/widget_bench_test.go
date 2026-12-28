@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Toggle{Label: text.Text{Text: "Enabled"}, Value: 1})
+		return rasm.Init(&Toggle{Label: text.Text{String: "Enabled"}, Value: 1})
 	})
 }

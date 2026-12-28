@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region tour-label
-	label := rasm.Init(&text.Text{Text: "Hello, Rasm", Bold: true})
+	label := rasm.Init(&text.Text{String: "Hello, Rasm", Bold: true})
 	// #endregion tour-label
 	example.Show("tour-label", 360, 90, label)
 }

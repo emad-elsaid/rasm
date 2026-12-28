@@ -8,7 +8,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -20,7 +19,7 @@ func main() {
 
 	// #region menu-button
 	button := &menubutton.Menubutton{
-		Text: text.Text{Text: "Edit", Icon: icons.MenuPanel()},
+		String: "Edit", Icon: icons.MenuPanel(),
 		Items: []menu.Item{
 			{
 				Text:     "Undo",
@@ -37,7 +36,7 @@ func main() {
 func alternate() {
 	// #region menu-button-alternate
 	button := &menubutton.Menubutton{
-		Text: text.Text{Text: "File", Icon: icons.File()},
+		String: "File", Icon: icons.File(),
 		Items: []menu.Item{
 			{Text: "Open", Shortcut: "Ctrl O"},
 			{

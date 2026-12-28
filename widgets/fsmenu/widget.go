@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -125,7 +124,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 
 		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
 			next := &button.Button{
-				Text: text.Text{Text: pl.Label, Icon: pl.Icon},
+				String: pl.Label, Icon: pl.Icon,
 
 				Tooltip:   tooltip.Text(pl.Path),
 				PassEnter: true,

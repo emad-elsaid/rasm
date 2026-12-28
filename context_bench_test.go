@@ -190,7 +190,7 @@ func benchDashboardTable(b *testing.B, backend string, count int, action string)
 
 	header := benchPanel(
 		0xf1f5f9,
-		&text.Text{Text: "Order    Customer    Status    Progress    Amount", Color: new(benchColor(0x111827))},
+		&text.Text{String: "Order    Customer    Status    Progress    Amount", Color: new(benchColor(0x111827))},
 	)
 	table := rasm.Init(&flex.Flex{
 		Direction: flex.Column, Spacing: flex.NoGap, DefaultItem: flex.Item{Basis: 44},
@@ -246,28 +246,28 @@ func benchOrder(i int) *frame.Frame {
 	row := &flex.Flex{
 		Spacing: flex.NoGap, AlignItems: flex.Center, Insets: flex.Insets{Left: 16, Right: 16},
 		Items: []flex.Item{
-			{Widget: &text.Text{Text: "#" + strconv.Itoa(10000+i), Color: new(benchColor(0x777777))}, Basis: 120},
+			{Widget: &text.Text{String: "#" + strconv.Itoa(10000+i), Color: new(benchColor(0x777777))}, Basis: 120},
 			{
 				Widget: &badge.Badge{
-					BG:   new(benchColor(avatar)),
-					Text: text.Text{Text: initials, Color: new(benchColor(0xffffff))},
+					BG:     new(benchColor(avatar)),
+					String: initials, Color: new(benchColor(0xffffff)),
 				},
 				Basis:     28,
 				MinHeight: 28,
 				MaxHeight: 28,
 			},
-			{Widget: &text.Text{Text: name, Color: ink}, Basis: 222, Margin: flex.Insets{Left: 10}},
+			{Widget: &text.Text{String: name, Color: ink}, Basis: 222, Margin: flex.Insets{Left: 10}},
 			{
 				Widget: &badge.Badge{
-					BG:   new(benchColor(0xe0f2fe)),
-					Text: text.Text{Text: status, Color: new(benchColor(0x0369a1))},
+					BG:     new(benchColor(0xe0f2fe)),
+					String: status, Color: new(benchColor(0x0369a1)),
 				},
 				Basis:     100,
 				MaxHeight: 22,
 				Margin:    flex.Insets{Right: 40},
 			},
 			{Widget: &progress.Progress{Factor: float64(i*13%100) / 100}, Basis: 160, MaxHeight: 6},
-			{Widget: &text.Text{Text: amount, Color: ink}, AutoStart: true},
+			{Widget: &text.Text{String: amount, Color: ink}, AutoStart: true},
 		},
 	}
 	panel := benchPanel(0xffffff, row)
@@ -296,19 +296,19 @@ func newBenchWorkspace() *benchWorkspace {
 		ws.spans[i] = benchHighlights(ws.source[i])
 	}
 
-	ws.status = &text.Text{Text: "Ln 141, Col 17"}
+	ws.status = &text.Text{String: "Ln 141, Col 17"}
 
 	title := &flex.Flex{Spacing: 8, AlignItems: flex.Center, Items: []flex.Item{
 		{Widget: &badge.Badge{BG: new(benchColor(0xff5f57))}},
 		{Widget: &badge.Badge{BG: new(benchColor(0xfebc2e))}},
 		{Widget: &badge.Badge{BG: new(benchColor(0x28c840))}},
-		{Widget: &text.Text{Text: "rasm"}},
-		{Widget: &text.Text{Text: "main"}},
-		{Widget: &text.Text{Text: "Share", Icon: icons.File()}, AutoStart: true},
+		{Widget: &text.Text{String: "rasm"}},
+		{Widget: &text.Text{String: "main"}},
+		{Widget: &text.Text{String: "Share", Icon: icons.File()}, AutoStart: true},
 	}}
 	status := &flex.Flex{Spacing: 16, Content: []rasm.Widget{
-		&text.Text{Text: "main"}, &text.Text{Text: "0 errors"}, ws.status,
-		&text.Text{Text: "Rust"}, &text.Text{Text: "UTF-8"}, &text.Text{Text: "15px"},
+		&text.Text{String: "main"}, &text.Text{String: "0 errors"}, ws.status,
+		&text.Text{String: "Rust"}, &text.Text{String: "UTF-8"}, &text.Text{String: "15px"},
 	}}
 	body := &flex.Flex{
 		Spacing: flex.NoGap,
@@ -384,7 +384,7 @@ func (ws *benchWorkspace) editor(pane int) *frame.Frame {
 	tabs := rasm.Init(&flex.Flex{Spacing: 6, DefaultItem: flex.Item{Basis: 148}})
 
 	for i := range 7 {
-		title := &text.Text{Text: fmt.Sprintf("element_%d_%d.rs", pane, i), Icon: icons.File()}
+		title := &text.Text{String: fmt.Sprintf("element_%d_%d.rs", pane, i), Icon: icons.File()}
 		tabs.Add(benchPanel(0x152036, title))
 	}
 
@@ -445,14 +445,14 @@ func benchChat() *frame.Frame {
 
 		content := &flex.Flex{
 			Direction: flex.Column, Spacing: 4, Insets: flex.Insets{Left: 8, Right: 8, Top: 8},
-			Content: []rasm.Widget{&text.Text{Text: author, Muted: true}, &text.Text{Text: body, Wrap: true}},
+			Content: []rasm.Widget{&text.Text{String: author, Muted: true}, &text.Text{String: body, Wrap: true}},
 		}
 		thread.Add(benchPanel(fill, content))
 	}
 
 	return benchPanel(0x131c2e, &flex.Flex{
 		Direction: flex.Column, Spacing: 8, Items: []flex.Item{{Basis: 28}, flex.Portion(1)},
-		Content: []rasm.Widget{&text.Text{Text: "Agent", Icon: icons.File()}, benchPanel(0x131c2e, thread)},
+		Content: []rasm.Widget{&text.Text{String: "Agent", Icon: icons.File()}, benchPanel(0x131c2e, thread)},
 	})
 }
 
@@ -460,8 +460,8 @@ func (ws *benchWorkspace) completions() *frame.Frame {
 	menu := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap, DefaultItem: flex.Item{Basis: 22}})
 	for i := range ws.choices {
 		item := &flex.Flex{Spacing: 6, Content: []rasm.Widget{
-			&text.Text{Text: "complete_item_" + strconv.Itoa(i), Icon: icons.File()},
-			&text.Text{Text: "fn(u64) -> u64", Muted: true},
+			&text.Text{String: "complete_item_" + strconv.Itoa(i), Icon: icons.File()},
+			&text.Text{String: "fn(u64) -> u64", Muted: true},
 		}}
 
 		ws.choices[i] = benchPanel(0x22314d, item)

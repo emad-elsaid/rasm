@@ -18,7 +18,7 @@ func main() {
 		"Row 1", "Row 2", "Row 3", "Row 4", "Row 5",
 		"Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
 	} {
-		rows.Add(rasm.Init(&text.Text{Text: name}))
+		rows.Add(rasm.Init(&text.Text{String: name}))
 	}
 
 	scroller := rasm.Init(&scroll.Scroll{Content: rows, HeightUnits: 4.0})

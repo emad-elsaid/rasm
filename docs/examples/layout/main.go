@@ -22,7 +22,7 @@ func main() {
 	fields := &flex.Flex{
 		AlignItems: flex.Center,
 		Items: []flex.Item{
-			{Widget: &text.Text{Text: "Name"}},
+			{Widget: &text.Text{String: "Name"}},
 			{Widget: name, Grow: 1, Shrink: 1, MinWidth: 80},
 		},
 	}
@@ -32,8 +32,8 @@ func main() {
 			fields,
 			&row.Row{
 				Content: []rasm.Widget{
-					&button.Button{Text: text.Text{Text: "OK"}},
-					&button.Button{Text: text.Text{Text: "Cancel"}},
+					&button.Button{String: "OK"},
+					&button.Button{String: "Cancel"},
 				},
 			},
 		},
@@ -42,7 +42,7 @@ func main() {
 	root := &column.Column{
 		Padding: 16,
 		Content: []rasm.Widget{
-			&panel.Panel{Title: text.Text{Text: "Settings"}, Content: []rasm.Widget{form}},
+			&panel.Panel{Title: text.Text{String: "Settings"}, Content: []rasm.Widget{form}},
 		},
 	}
 

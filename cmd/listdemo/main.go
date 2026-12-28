@@ -115,7 +115,7 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	root.Add(rasm.Init(&text.Text{Text: "Data views: tree, list, grid view"}))
+	root.Add(rasm.Init(&text.Text{String: "Data views: tree, list, grid view"}))
 
 	views := rasm.Init(&row.Row{})
 	treeWidget := rasm.Init(&tree.Tree{})
@@ -131,7 +131,7 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 	views.Add(treeWidget)
 	views.Add(listWidget)
 	root.Add(views)
-	root.Add(rasm.Init(&text.Text{Text: "Grid view: preview tiles (one selected, one colored)"}))
+	root.Add(rasm.Init(&text.Text{String: "Grid view: preview tiles (one selected, one colored)"}))
 	populateTree(treeWidget)
 
 	listWidget.SetHeaders([]string{"Widget", "Kind"})

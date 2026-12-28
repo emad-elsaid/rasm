@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region number-field
-	node := &number.Number{Label: text.Text{Text: "Scale"}, Value: 1.25}
+	node := &number.Number{Label: text.Text{String: "Scale"}, Value: 1.25}
 	// #endregion number-field
 	example.Show("number-field", 440, 100, node)
 }
@@ -25,7 +25,7 @@ func main() {
 func alternate() {
 	// #region number-field-alternate
 	node := &number.Number{
-		Label:     text.Text{Text: "Length"},
+		Label:     text.Text{String: "Length"},
 		Value:     1.25,
 		Vmin:      0.0,
 		HasMin:    true,

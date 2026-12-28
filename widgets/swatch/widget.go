@@ -170,8 +170,8 @@ func (w *Swatch) Press(e *input.Event) int {
 func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
 	var lw float32
 
-	if w.Label.Visible() && w.Label.Text != "" {
-		lw = w.Label.Width(rd, w.Label.Text) + 2*rd.LayoutPad()
+	if w.Label.Visible() && w.Label.String != "" {
+		lw = w.Label.Width(rd, w.Label.String) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
@@ -185,8 +185,8 @@ func (w *Swatch) Arrange(rd *rasm.Renderer) {
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *rasm.Renderer) {
 	lw := 0
-	if w.Label.Visible() && w.Label.Text != "" {
-		lw = int(w.Label.Width(rd, w.Label.Text)) + 2*rd.Pad()
+	if w.Label.Visible() && w.Label.String != "" {
+		lw = int(w.Label.Width(rd, w.Label.String)) + 2*rd.Pad()
 		w.Label.PresentPadded(rasm.Pixels(w.X, w.Y, lw, w.H), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
@@ -224,7 +224,7 @@ func (w *Swatch) SetAlpha(on bool) {
 
 // LabelValue returns the control's label.
 func (w *Swatch) LabelValue() string {
-	return w.Label.Text
+	return w.Label.String
 }
 
 func (w *Swatch) ownsPopup() bool {

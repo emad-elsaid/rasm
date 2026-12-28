@@ -86,7 +86,7 @@ mounting an unbound root or child. Call `Init()` yourself before adding children
 Don't copy an initialized widget or a struct that contains one.
 
 ```go
-title := text.Text{Text: "Settings", Bold: true}
+title := text.Text{String: "Settings", Bold: true}
 title.Init()
 root := column.Column{Padding: 12}
 root.Init()

@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region num
-	node := &number.Number{Label: text.Text{Text: "Samples"}, Value: 8.0}
+	node := &number.Number{Label: text.Text{String: "Samples"}, Value: 8.0}
 	// #endregion num
 	example.Show("num", 440, 100, node)
 }
@@ -25,7 +25,7 @@ func main() {
 func alternate() {
 	// #region num-alternate
 	node := &number.Number{
-		Label:   text.Text{Text: "Samples"},
+		Label:   text.Text{String: "Samples"},
 		Value:   8,
 		Integer: true,
 		Vmin:    1.0,

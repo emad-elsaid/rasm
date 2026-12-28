@@ -59,7 +59,7 @@ func (b *Radio) SetValue(value float64) {
 
 // Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *rasm.Renderer) (width, height float32) {
-	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.Text) + rd.LayoutPad(), rd.LayoutUnit()
+	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Arrange fits the caption to the control.
@@ -131,5 +131,5 @@ func (b *Radio) ToText() (string, bool) {
 
 // LabelValue returns the control's label.
 func (b *Radio) LabelValue() string {
-	return b.Label.Text
+	return b.Label.String
 }

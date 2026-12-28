@@ -73,13 +73,13 @@ func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 func TestColumn_InitFor(t *testing.T) {
 	var clicks, applied []string
 
-	a := sidebar{Padding: 12, Title: text.Text{Text: "Settings", Bold: true}}
-	b := sidebar{Spacing: 7, Align: true, Title: text.Text{Text: "Help"}}
+	a := sidebar{Padding: 12, Title: text.Text{String: "Settings", Bold: true}}
+	b := sidebar{Spacing: 7, Align: true, Title: text.Text{String: "Help"}}
 
-	a.action.click = func() { clicks = append(clicks, a.Title.Text) }
-	b.action.click = func() { clicks = append(clicks, b.Title.Text) }
-	a.Apply.OnClick = func() { applied = append(applied, a.Title.Text) }
-	b.Apply.OnClick = func() { applied = append(applied, b.Title.Text) }
+	a.action.click = func() { clicks = append(clicks, a.Title.String) }
+	b.action.click = func() { clicks = append(clicks, b.Title.String) }
+	a.Apply.OnClick = func() { applied = append(applied, a.Title.String) }
+	b.Apply.OnClick = func() { applied = append(applied, b.Title.String) }
 
 	for _, ui := range []*sidebar{&a, &b, &a} {
 		var root rasm.Widget = ui
@@ -121,7 +121,7 @@ func TestColumn_Init(t *testing.T) {
 		w.Init()
 		require.Same(t, &w, w.Widget())
 
-		a, b := rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})
+		a, b := rasm.Init(&text.Text{String: "First"}), rasm.Init(&text.Text{String: "Second"})
 		require.True(t, w.Add(a))
 		require.True(t, w.Add(b))
 
@@ -158,7 +158,7 @@ func TestColumn_Init(t *testing.T) {
 	t.Run("ColumnLayout", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		col := rasm.Init(&Column{})
-		a, b := rasm.Init(&text.Text{Text: "AAAA"}), rasm.Init(&text.Text{Text: "BB"})
+		a, b := rasm.Init(&text.Text{String: "AAAA"}), rasm.Init(&text.Text{String: "BB"})
 		col.Add(a)
 		col.Add(b)
 
@@ -190,7 +190,7 @@ func TestColumn_Init(t *testing.T) {
 		col := rasm.Init(&Column{})
 		filler := rasm.Init(&Column{})
 
-		plain := rasm.Init(&text.Text{Text: "plain"})
+		plain := rasm.Init(&text.Text{String: "plain"})
 
 		col.Add(filler)
 		col.SetItem(filler, flex.Item{Grow: 1})
@@ -215,8 +215,8 @@ func TestColumn_Init(t *testing.T) {
 		root := rasm.Init(&Column{})
 		root.SetPadding(8)
 
-		t1 := rasm.Init(&text.Text{Text: "Hello rasm"})
-		t2 := rasm.Init(&text.Text{Text: "from pure Go"})
+		t1 := rasm.Init(&text.Text{String: "Hello rasm"})
+		t2 := rasm.Init(&text.Text{String: "from pure Go"})
 
 		root.Add(t1)
 		root.Add(t2)
@@ -243,7 +243,7 @@ func TestColumn_Init(t *testing.T) {
 		root := rasm.Init(&Column{})
 		root.SetPadding(4)
 
-		lbl := rasm.Init(&text.Text{Text: "hi"})
+		lbl := rasm.Init(&text.Text{String: "hi"})
 		root.Add(lbl)
 
 		ctx := rasm.NewContext(root)
@@ -260,7 +260,7 @@ func TestColumn_Init(t *testing.T) {
 		require.Equal(t, placed, lbl.X)
 	})
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})
+		a, b := rasm.Init(&text.Text{String: "a"}), rasm.Init(&text.Text{String: "b"})
 		col := rasm.Init(&Column{
 			Disabled: true,
 			Hidden:   true,
@@ -300,7 +300,7 @@ func TestColumn_Init(t *testing.T) {
 		require.Equal(t, 2, rasm.Init(&grid.Grid{Columns: 0}).Columns)
 		require.Equal(t, 1, rasm.Init(&grid.Grid{Columns: 1}).Columns)
 
-		left, right := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
+		left, right := rasm.Init(&text.Text{String: "l"}), rasm.Init(&text.Text{String: "r"})
 		panes := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: split.CollapseLeft})
 		require.Zero(t, panes.Item(left).Grow)
 		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)

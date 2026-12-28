@@ -67,7 +67,7 @@ func main() {
 	defer a.Close()
 
 	a.NewWindowWith("Hello", [2]int{}, app.Opts{},
-		rasm.Init(&text.Text{Text: "Hello, Android!"}),
+		rasm.Init(&text.Text{String: "Hello, Android!"}),
 	)
 
 	if err := a.Run(); err != nil {

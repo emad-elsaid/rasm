@@ -17,7 +17,7 @@ func main() {
 	}
 
 	// #region number-slider
-	node := &slider.Slider{Label: text.Text{Text: "Opacity"}, Value: 0.72}
+	node := &slider.Slider{Label: text.Text{String: "Opacity"}, Value: 0.72}
 	// #endregion number-slider
 	example.Show("number-slider", 440, 100, node)
 }
@@ -25,7 +25,7 @@ func main() {
 func alternate() {
 	// #region number-slider-alternate
 	node := &slider.Slider{
-		Label:  text.Text{Text: "Angle"},
+		Label:  text.Text{String: "Angle"},
 		Value:  -15,
 		Vmin:   -180.0,
 		HasMin: true,

@@ -15,13 +15,13 @@ import (
 func main() {
 	// #region tour-editor
 	value := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{Text: "Value"},
+		Label:    text.Text{String: "Value"},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-180, 30},
 		Kind:     "input",
 	})
 	node := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{Text: "Math"},
+		Label: text.Text{String: "Math"},
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float"},
 			{Name: "B", Type: "float"},

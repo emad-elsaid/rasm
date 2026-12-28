@@ -13,8 +13,8 @@ import (
 
 func main() {
 	// #region tour-button
-	label := rasm.Init(&text.Text{Text: "Hello, Rasm", Bold: true})
-	save := rasm.Init(&button.Button{Text: text.Text{Text: "Save", Icon: icons.FileTick()}, OnClick: func() {}})
+	label := rasm.Init(&text.Text{String: "Hello, Rasm", Bold: true})
+	save := rasm.Init(&button.Button{String: "Save", Icon: icons.FileTick(), OnClick: func() {}})
 	// #endregion tour-button
 	example.Show("tour-button", 360, 140, label, save)
 }

@@ -106,7 +106,7 @@ import (
 
 func main() {
 	// #region name
-	label := rasm.Init(&text.Text{Text: "Hello"})
+	label := rasm.Init(&text.Text{String: "Hello"})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

@@ -48,7 +48,7 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 
 	for i := range rows {
 		line := &flex.Flex{AlignItems: flex.Center, Spacing: flex.NoGap, Content: []rasm.Widget{
-			&text.Text{Text: "Order"}, &badge.Badge{Text: text.Text{Text: "Paid"}},
+			&text.Text{String: "Order"}, &badge.Badge{String: "Paid"},
 			&progress.Progress{Factor: float64(i%10) / 10},
 		}}
 		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{line}})
@@ -94,7 +94,7 @@ func (r *viewportRow) Arrange(rd *rasm.Renderer) {
 func TestContext_ScrollViewport(t *testing.T) {
 	t.Run("coalesced pixel and wheel input match a full layout", func(t *testing.T) {
 		root, rows := newViewportTable(24)
-		header := rasm.Init(&text.Text{Text: "Fixed"})
+		header := rasm.Init(&text.Text{String: "Fixed"})
 		header.SetGeometry(rasm.Geom{Reqh: 25})
 		header.SetEvents(true)
 
@@ -243,14 +243,14 @@ func TestContext_ScrollViewport(t *testing.T) {
 			case "clip":
 				row.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 60, 200, 80)})
 			case "zoom":
-				root.Add(&zoomview.ZoomView{Content: &text.Text{Text: "Scaled"}, Scale: 1.5})
+				root.Add(&zoomview.ZoomView{Content: &text.Text{String: "Scaled"}, Scale: 1.5})
 			}
 
 			s := coretest.New(root, 320, 180)
 			t.Cleanup(s.Close)
 
 			if change == "header" {
-				s.Ctx.SetHeader(&text.Text{Text: "Fixed"})
+				s.Ctx.SetHeader(&text.Text{String: "Fixed"})
 			}
 
 			s.Frame()

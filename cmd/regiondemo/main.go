@@ -37,7 +37,7 @@ type scene struct {
 }
 
 func newPanel(name, category string, pinned bool) *panel.Panel {
-	p := rasm.Init(&panel.Panel{Title: text.Text{Text: name}})
+	p := rasm.Init(&panel.Panel{Title: text.Text{String: name}})
 
 	p.Category = category
 
@@ -55,11 +55,11 @@ func buildScene() *scene {
 
 	s.header = rasm.Init(&areaheader.Areaheader{})
 
-	view := rasm.Init(&button.Button{Text: text.Text{Text: "View"}})
+	view := rasm.Init(&button.Button{String: "View"})
 
 	sep := rasm.Init(&separator.Separator{})
 
-	opts := rasm.Init(&button.Button{Text: text.Text{Text: "Options"}})
+	opts := rasm.Init(&button.Button{String: "Options"})
 
 	s.header.Add(view)
 	s.header.Add(sep)
@@ -87,16 +87,16 @@ func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar.Current = 0
 
 	item := newPanel("Transform", "Item", false)
-	item.Body.Add(rasm.Init(&text.Text{Text: "Location"}))
-	item.Body.Add(rasm.Init(&text.Text{Text: "Rotation"}))
-	item.Body.Add(rasm.Init(&text.Text{Text: "Scale"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Location"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Rotation"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Scale"}))
 
 	tool := newPanel("Snap", "Tool", false)
-	tool.Body.Add(rasm.Init(&text.Text{Text: "Increment"}))
-	tool.Body.Add(rasm.Init(&text.Text{Text: "Absolute Grid"}))
+	tool.Body.Add(rasm.Init(&text.Text{String: "Increment"}))
+	tool.Body.Add(rasm.Init(&text.Text{String: "Absolute Grid"}))
 
 	pinned := newPanel("Pinned", "View", true)
-	pinned.Body.Add(rasm.Init(&text.Text{Text: "Always visible"}))
+	pinned.Body.Add(rasm.Init(&text.Text{String: "Always visible"}))
 
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
@@ -106,14 +106,14 @@ func (s *scene) addSidebar(body *row.Row) {
 }
 
 func (s *scene) addFrame(body *row.Row) {
-	s.frame = &frame.Frame{Text: text.Text{Text: "Editor Frame"}, Padding: 8}
+	s.frame = &frame.Frame{String: "Editor Frame", Padding: 8}
 
 	body.Add(s.frame)
 
 	radioRow := rasm.Init(&row.Row{})
 
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := &radio.Radio{Label: text.Text{Text: name}}
+		r := &radio.Radio{Label: text.Text{String: name}}
 
 		if i == 0 {
 			r.Value = 1

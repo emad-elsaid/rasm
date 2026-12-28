@@ -35,11 +35,11 @@ func TestVectorField_Init(t *testing.T) {
 		var gotVec []float64
 
 		vf := rasm.Init(&VectorField{
-			Title: text.Text{Text: "Location"},
+			Title: text.Text{String: "Location"},
 			Fields: []number.Number{
 				{Value: 1, Tooltip: tooltip.Text("axis"), Defval: 9, DefaultSet: true},
 				{Value: 2},
-				{Value: 3, Label: text.Text{Text: "2"}, Defval: 9, DefaultSet: true},
+				{Value: 3, Label: text.Text{String: "2"}, Defval: 9, DefaultSet: true},
 			},
 			Disabled: true,
 			Hidden:   true,
@@ -59,9 +59,9 @@ func TestVectorField_Init(t *testing.T) {
 
 		x, y, z := &vf.Fields[0], &vf.Fields[1], &vf.Fields[2]
 
-		require.Equal(t, "X", x.Label.Text)
-		require.Equal(t, "Y", y.Label.Text)
-		require.Equal(t, "2", z.Label.Text)
+		require.Equal(t, "X", x.Label.String)
+		require.Equal(t, "Y", y.Label.String)
+		require.Equal(t, "2", z.Label.String)
 
 		require.Equal(t, "axis", x.TooltipText())
 		require.Zero(t, x.Enabled())
@@ -84,9 +84,9 @@ func TestVectorField_Init(t *testing.T) {
 	})
 	t.Run("DefaultAxes", func(t *testing.T) {
 		def := rasm.Init(&VectorField{Fields: make([]number.Number, 5)})
-		require.Equal(t, "X", def.Fields[0].Label.Text)
-		require.Equal(t, "W", def.Fields[3].Label.Text)
-		require.Equal(t, "4", def.Fields[4].Label.Text)
+		require.Equal(t, "X", def.Fields[0].Label.String)
+		require.Equal(t, "W", def.Fields[3].Label.String)
+		require.Equal(t, "4", def.Fields[4].Label.String)
 	})
 
 	t.Run("Linked drag uses current limits and callbacks", func(t *testing.T) {
@@ -117,7 +117,7 @@ func TestVectorField_Init(t *testing.T) {
 	})
 
 	t.Run("ScaledLayout", func(t *testing.T) {
-		w := rasm.Init(&VectorField{Title: text.Text{Text: "Axes"}, Fields: []number.Number{{Value: 1}, {Value: 2}}})
+		w := rasm.Init(&VectorField{Title: text.Text{String: "Axes"}, Fields: []number.Number{{Value: 1}, {Value: 2}}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -188,7 +188,7 @@ func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
 
 	w := rasm.Init(&VectorField{
-		Title:  text.Text{Text: "Position"},
+		Title:  text.Text{String: "Position"},
 		Fields: []number.Number{{Value: 1}, {Value: 2}},
 	})
 	ctx := rasm.NewContext(w)
@@ -316,7 +316,7 @@ func TestVectorField_Key(t *testing.T) {
 
 	t.Run("Disabled", func(t *testing.T) {
 		root := rasm.Init(&VectorField{
-			Title:    text.Text{Text: "Axes"},
+			Title:    text.Text{String: "Axes"},
 			Fields:   []number.Number{{Value: 1}, {Value: 2}},
 			Disabled: true,
 		})
@@ -355,7 +355,7 @@ func TestVectorField_Key(t *testing.T) {
 	var changes [][]float64
 
 	root := rasm.Init(&VectorField{
-		Title:    text.Text{Text: "Axes"},
+		Title:    text.Text{String: "Axes"},
 		Fields:   []number.Number{{Value: 1}, {Value: 2}},
 		OnChange: func(v []float64) { changes = append(changes, v) },
 	})

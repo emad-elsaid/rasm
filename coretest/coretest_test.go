@@ -51,7 +51,7 @@ func TestBind(t *testing.T) {
 
 		sw := rasm.Init(
 			&swatch.Swatch{
-				Label:    text.Text{Text: "colors.Color"},
+				Label:    text.Text{String: "colors.Color"},
 				Color:    colors.Color{},
 				OnChange: func(c colors.Color) { got = c },
 			},
@@ -98,7 +98,7 @@ func TestBind(t *testing.T) {
 
 		numberEvents, lastNumber := 0, -1.0
 		num := rasm.Init(&number.Number{
-			Label:   text.Text{Text: "Count"},
+			Label:   text.Text{String: "Count"},
 			Value:   5,
 			Vmin:    0.0,
 			HasMin:  true,
@@ -137,7 +137,7 @@ func TestBind(t *testing.T) {
 
 		defer ctx.Free()
 
-		cp := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "c"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
+		cp := rasm.Init(&swatch.Swatch{Label: text.Text{String: "c"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		ctx.Configure(300, 200)
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
@@ -156,8 +156,8 @@ func TestBind(t *testing.T) {
 
 		defer ctx.Free()
 
-		n := rasm.Init(&text.Text{Text: "raw", Events: true, ViewEvents: true})
-		plain := rasm.Init(&text.Text{Text: "plain"})
+		n := rasm.Init(&text.Text{String: "raw", Events: true, ViewEvents: true})
+		plain := rasm.Init(&text.Text{String: "plain"})
 
 		root.Add(n)
 		root.Add(plain)

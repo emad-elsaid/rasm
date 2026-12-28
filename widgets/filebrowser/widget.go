@@ -228,7 +228,7 @@ func fbBuildSide(f *dialog) {
 		places := rasm.Init(&fsmenu.Fsmenu{})
 		places.BindBrowser(f.Browser, filelist.FBCategory(c))
 
-		f.Side.Add(rasm.Init(&panel.Panel{Title: text.Text{Text: title}, Content: []rasm.Widget{places}}))
+		f.Side.Add(rasm.Init(&panel.Panel{Title: text.Text{String: title}, Content: []rasm.Widget{places}}))
 	}
 }
 
@@ -253,7 +253,7 @@ func fbBuildExec(f *dialog) {
 		f.SetFilter(int(f.FilterDD.Value))
 	}
 
-	f.BCancel.Text.Text = "Cancel"
+	f.BCancel.String = "Cancel"
 	f.BExec.SetActiveDefault(true)
 }
 

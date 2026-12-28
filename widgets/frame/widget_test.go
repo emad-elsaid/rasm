@@ -16,7 +16,7 @@ import (
 
 func TestFrame_DrawTree(t *testing.T) {
 	build := func(cached bool) (*Frame, *text.Text) {
-		child := &text.Text{Text: "before"}
+		child := &text.Text{String: "before"}
 		panel := rasm.Init(&Frame{Content: []rasm.Widget{child}, CachePaint: cached})
 		panel.SetChildLayout(child, Item{Manager: GeomPlace, Relwidth: 1, Relheight: 1})
 
@@ -43,11 +43,11 @@ func TestFrame_DrawTree(t *testing.T) {
 			case "edit":
 				child.SetText("changed")
 			case "redraw":
-				child.Text = "redrawn"
+				child.String = "redrawn"
 
 				root.Redraw()
 			case "damage":
-				child.Text = "external"
+				child.String = "external"
 
 				ctx.DirtyRect(image.Rect(0, 0, width, 40))
 			case "resize":

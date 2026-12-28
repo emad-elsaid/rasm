@@ -7,7 +7,7 @@ you share a widget with other code.
 ```go
 name := &textfield.TextField{Text: "Cube"}
 form := row.Row{
-    Content: []rasm.Widget{&text.Text{Text: "Name"}, name},
+    Content: []rasm.Widget{&text.Text{String: "Name"}, name},
 }
 form.Init()
 ```
@@ -25,7 +25,7 @@ For a group that grows, add pointers to the container.
 
 Use `text.Text` for static text and inline captions. Buttons, badges, progress bars, menu buttons, popovers, and frames embed `text.Text` as a child. Panels and disclosures use `Title`. Checkboxes and numeric controls use `Label`.
 
-Call `status.SetText("Ready")` to update a badge and request layout. The parent initializes the caption when it joins the widget tree.
+Set the embedded child's fields directly, as in `button.Button{String: "Save", Bold: true}`. The parent initializes the caption when it joins the widget tree. Call `status.SetText("Ready")` to update a badge and request layout.
 
 - [Documents and developer tools](/reference/components#documents-and-developer-tools)
 - [Streaming chat](/guide/chat)

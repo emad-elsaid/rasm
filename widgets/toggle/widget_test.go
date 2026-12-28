@@ -66,7 +66,7 @@ func TestToggle_Draw(t *testing.T) {
 		require.Equal(t, 1, calls)
 	})
 
-	tg := rasm.Init(&Toggle{Label: text.Text{Text: "Bold"}, Value: 1})
+	tg := rasm.Init(&Toggle{Label: text.Text{String: "Bold"}, Value: 1})
 	ctx := rasm.NewContext(tg)
 
 	var now time.Time
@@ -108,7 +108,10 @@ func TestToggle_Init(t *testing.T) {
 		var toggled bool
 
 		tg := rasm.Init(
-			&Toggle{Label: text.Text{Text: "Toggle", Icon: icons.Checkmark()}, OnChange: func(v bool) { toggled = v }},
+			&Toggle{
+				Label:    text.Text{String: "Toggle", Icon: icons.Checkmark()},
+				OnChange: func(v bool) { toggled = v },
+			},
 		)
 		ctx := coretest.Bind(tg)
 

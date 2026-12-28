@@ -14,7 +14,7 @@ import (
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return rasm.Init(&VectorField{
-			Title:  text.Text{Text: "XYZ"},
+			Title:  text.Text{String: "XYZ"},
 			Fields: []number.Number{{Value: 1}, {Value: 2}, {Value: 3}},
 		})
 	})

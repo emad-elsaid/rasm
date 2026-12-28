@@ -25,7 +25,7 @@ func TestSlider_Init(t *testing.T) {
 		var sliderValue float64
 
 		sl := rasm.Init(&Slider{
-			Label:    text.Text{Text: "Amount"},
+			Label:    text.Text{String: "Amount"},
 			Value:    2,
 			Vmin:     -5.0,
 			HasMin:   true,

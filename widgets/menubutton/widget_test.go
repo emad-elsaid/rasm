@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -94,7 +93,7 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	menu.Bind(ctx)
 
 	button := rasm.Init(
-		&Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New", Description: "Create a file"}}},
+		&Menubutton{String: "File", Items: []menu.Item{{Text: "New", Description: "Create a file"}}},
 	)
 	root.Add(button)
 	ctx.Layout()

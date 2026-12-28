@@ -22,13 +22,13 @@ func main() {
 	// #region graph-node
 	value := 0.5
 	node := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{Text: "Value"},
+		Label:    text.Text{String: "Value"},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "input",
 	})
 	math := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{Text: "Math"},
+		Label:    text.Text{String: "Math"},
 		Inputs:   []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{180, 0},
@@ -44,7 +44,7 @@ func alternate() {
 	// #region graph-node-alternate
 	amount := 0.25
 	node := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{Text: "Tint"},
+		Label: text.Text{String: "Tint"},
 		Inputs: []graphnode.Socket{
 			{Name: "Amount", Type: "float", Value: &amount},
 		},

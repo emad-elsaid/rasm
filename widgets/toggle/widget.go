@@ -110,7 +110,7 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (width, height float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.Text), rd.LayoutUnit()
+		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
 	}
 
 	return button.Measure(rd, &b.Label)
@@ -124,7 +124,7 @@ func (b *Toggle) SetIconOn(id icons.Icon) {
 
 // LabelValue returns the control's label.
 func (b *Toggle) LabelValue() string {
-	return b.Label.Text
+	return b.Label.String
 }
 
 func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, on bool) {

@@ -20,7 +20,7 @@ import (
 )
 
 func labelNode(s string) *rasm.Base {
-	return rasm.Init(&text.Text{Text: s}).BaseWidget()
+	return rasm.Init(&text.Text{String: s}).BaseWidget()
 }
 
 func TestStrip_Select(t *testing.T) {
@@ -891,8 +891,8 @@ func TestMeasureTabs(t *testing.T) {
 func TestTabs_Press(t *testing.T) {
 	t.Run("SelectSecondPage", func(t *testing.T) {
 		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
-		pageA.Add(rasm.Init(&text.Text{Text: "A"}))
-		pageB.Add(rasm.Init(&text.Text{Text: "B"}))
+		pageA.Add(rasm.Init(&text.Text{String: "A"}))
+		pageB.Add(rasm.Init(&text.Text{String: "B"}))
 
 		changed := -1
 		tabsWidget := rasm.Init(&Tabs{

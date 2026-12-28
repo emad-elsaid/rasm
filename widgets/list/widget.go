@@ -201,7 +201,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	w := m.List
 	caption := w.RowLabel(row)
 
-	caption.Text, caption.Icon = w.Items[row], w.ItemIconAt(row)
+	caption.String, caption.Icon = w.Items[row], w.ItemIconAt(row)
 	caption.Present(r, color, rasm.AlignLeft)
 	rasm.DrawTree(caption, rd)
 }

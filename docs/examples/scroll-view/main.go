@@ -22,12 +22,12 @@ func main() {
 	root := rasm.Init(&scroll.Scroll{
 		Content: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "Scrollable list", Bold: true}),
-				rasm.Init(&text.Text{Text: "Item 1"}),
-				rasm.Init(&text.Text{Text: "Item 2"}),
-				rasm.Init(&text.Text{Text: "Item 3"}),
-				rasm.Init(&text.Text{Text: "Item 4"}),
-				rasm.Init(&text.Text{Text: "Item 5"}),
+				rasm.Init(&text.Text{String: "Scrollable list", Bold: true}),
+				rasm.Init(&text.Text{String: "Item 1"}),
+				rasm.Init(&text.Text{String: "Item 2"}),
+				rasm.Init(&text.Text{String: "Item 3"}),
+				rasm.Init(&text.Text{String: "Item 4"}),
+				rasm.Init(&text.Text{String: "Item 5"}),
 			},
 		}),
 	})
@@ -40,14 +40,14 @@ func alternate() {
 	root := rasm.Init(&scroll.Scroll{
 		Content: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&text.Text{Text: "Scrollable list", Bold: true}),
-				rasm.Init(&text.Text{Text: "Item 1"}),
-				rasm.Init(&text.Text{Text: "Item 2"}),
-				rasm.Init(&text.Text{Text: "Item 3"}),
-				rasm.Init(&text.Text{Text: "Item 4"}),
-				rasm.Init(&text.Text{Text: "Item 5"}),
-				rasm.Init(&text.Text{Text: "Item 6"}),
-				rasm.Init(&text.Text{Text: "Item 7"}),
+				rasm.Init(&text.Text{String: "Scrollable list", Bold: true}),
+				rasm.Init(&text.Text{String: "Item 1"}),
+				rasm.Init(&text.Text{String: "Item 2"}),
+				rasm.Init(&text.Text{String: "Item 3"}),
+				rasm.Init(&text.Text{String: "Item 4"}),
+				rasm.Init(&text.Text{String: "Item 5"}),
+				rasm.Init(&text.Text{String: "Item 6"}),
+				rasm.Init(&text.Text{String: "Item 7"}),
 			},
 		}),
 		HeightUnits: 3.0,

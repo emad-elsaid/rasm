@@ -6,7 +6,6 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/progress"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -24,7 +23,7 @@ func main() {
 
 func alternate() {
 	// #region progress-alternate
-	node := &progress.Progress{Factor: 1, Text: text.Text{Text: "Complete"}}
+	node := &progress.Progress{Factor: 1, String: "Complete"}
 	// #endregion progress-alternate
 	example.Show("progress", 440, 100, node)
 }

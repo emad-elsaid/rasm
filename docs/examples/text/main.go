@@ -18,7 +18,7 @@ func main() {
 	}
 
 	// #region text
-	node := rasm.Init(&text.Text{Text: "Render complete", Icon: icons.Checkmark(), Bold: true})
+	node := rasm.Init(&text.Text{String: "Render complete", Icon: icons.Checkmark(), Bold: true})
 	// #endregion text
 	example.Show("text", 440, 100, node)
 }
@@ -26,8 +26,8 @@ func main() {
 func alternate() {
 	// #region text-alternate
 	node := rasm.Init(&text.Text{
-		Text: "Choose a folder for the rendered frames, then select Render to start the animation.",
-		Wrap: true,
+		String: "Choose a folder for the rendered frames, then select Render to start the animation.",
+		Wrap:   true,
 	})
 	// #endregion text-alternate
 	example.Show("text", 360, 120, node)

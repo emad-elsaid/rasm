@@ -14,7 +14,7 @@ import (
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return rasm.Init(
-			&VirtualList{Count: 1000, Build: func(int) rasm.Widget { return rasm.Init(&text.Text{Text: "Scene"}) }},
+			&VirtualList{Count: 1000, Build: func(int) rasm.Widget { return rasm.Init(&text.Text{String: "Scene"}) }},
 		)
 	})
 }

@@ -53,8 +53,8 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 // Measure reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
-	if b.Label.Visible() && b.Label.Text != "" {
-		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.Text) + rd.LayoutPad()
+	if b.Label.Visible() && b.Label.String != "" {
+		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
@@ -396,5 +396,5 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 
 // LabelValue returns the control's label.
 func (b *Checkbox) LabelValue() string {
-	return b.Label.Text
+	return b.Label.String
 }

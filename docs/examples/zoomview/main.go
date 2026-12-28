@@ -34,7 +34,7 @@ func main() {
 
 	// #region zoomview
 	scene := rasm.Init(&image.Image{Source: "summit.svg", FS: assets, ImageFit: rasm.FitContain})
-	status := rasm.Init(&text.Text{Text: "Alt: measure   Shift: box   Ctrl: lasso"})
+	status := rasm.Init(&text.Text{String: "Alt: measure   Shift: box   Ctrl: lasso"})
 	view := rasm.Init(&zoomview.ZoomView{
 		Content: scene,
 		Scale:   4,
@@ -48,7 +48,7 @@ func main() {
 			status.SetText(fmt.Sprintf("Peak selected: %t", s.Contains(zoomview.Point{X: 72, Y: 14})))
 		},
 	})
-	reset := &button.Button{Text: text.Text{Text: "Reset view"}, OnClick: func() { view.SetView(0, 0, 4) }}
+	reset := &button.Button{String: "Reset view", OnClick: func() { view.SetView(0, 0, 4) }}
 	root := rasm.Init(&column.Column{
 		Items:   []flex.Item{{}, {Grow: 1}},
 		Content: []rasm.Widget{rasm.Init(&row.Row{Content: []rasm.Widget{status, reset}}), view},
@@ -74,7 +74,7 @@ func alternate() {
 		rasm.On(thumb, rasm.Handlers{Press: func(rasm.Widget, int, int, int, int) { open() }})
 		shelf.Add(
 			&column.Column{
-				Content: []rasm.Widget{thumb, &button.Button{Text: text.Text{Text: name}, OnClick: open}},
+				Content: []rasm.Widget{thumb, &button.Button{String: name, OnClick: open}},
 			},
 		)
 	}

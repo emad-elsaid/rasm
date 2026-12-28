@@ -183,7 +183,7 @@ func (b *Button) click() {
 // Measure sizes a button or toggle to its label and icon.
 func Measure(rd *rasm.Renderer, caption *text.Text) (width, height float32) {
 	w := rd.LayoutUnit()
-	if caption.Visible() && caption.Text != "" {
+	if caption.Visible() && caption.String != "" {
 		w = max(caption.CaptionWidth(rd)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 

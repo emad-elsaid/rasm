@@ -23,17 +23,17 @@ func main() {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&text.Text{String: "Name"}),
 					rasm.Init(&textfield.TextField{Text: "Cube"}),
 				},
 			}),
-			&row.Row{Content: []rasm.Widget{&button.Button{Text: text.Text{Text: "Apply"}}}},
+			&row.Row{Content: []rasm.Widget{&button.Button{String: "Apply"}}},
 		},
 	})
 	preview := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Preview", Bold: true}),
-			rasm.Init(&progress.Progress{Factor: 0.65, Text: text.Text{Text: "65%"}}),
+			rasm.Init(&text.Text{String: "Preview", Bold: true}),
+			rasm.Init(&progress.Progress{Factor: 0.65, String: "65%"}),
 		},
 	})
 	pages := rasm.Init(&tabs.Tabs{

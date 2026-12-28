@@ -414,7 +414,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{String: "A"})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -513,13 +513,13 @@ func TestWindow_SendSelection(t *testing.T) {
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
 func liveScene() *rasm.Base {
 	root := rasm.Init(&column.Column{})
-	panel := rasm.Init(&panel.Panel{Title: text.Text{Text: "GL live"}})
+	panel := rasm.Init(&panel.Panel{Title: text.Text{String: "GL live"}})
 
 	body := &panel.Body
 
 	for range 3 {
 		line := rasm.Init(&row.Row{})
-		m := &progress.Progress{Factor: 0.7, Text: text.Text{Text: "70%"}}
+		m := &progress.Progress{Factor: 0.7, String: "70%"}
 
 		line.Add(m)
 		line.SetItem(m, flex.Item{})

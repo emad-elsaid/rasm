@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region dial
-	node := &dial.Dial{Label: text.Text{Text: "Rotation"}, Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"}
+	node := &dial.Dial{Label: text.Text{String: "Rotation"}, Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"}
 	// #endregion dial
 	example.Show("dial", 240, 200, node)
 }

@@ -30,8 +30,8 @@ func TestMenubar_Init(t *testing.T) {
 		bar := rasm.Init(&Menubar{})
 		root.Add(bar)
 
-		a := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}})
-		b := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}})
+		a := rasm.Init(&menubutton.Menubutton{String: "File"})
+		b := rasm.Init(&menubutton.Menubutton{String: "Edit"})
 
 		bar.Add(a)
 
@@ -94,15 +94,15 @@ func TestMenubar_Init(t *testing.T) {
 		require.Equal(t, 1, topClicks)
 		require.Equal(t, 1, subClicks)
 
-		mb := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File", Icon: icons.File()}, Items: items})
+		mb := rasm.Init(&menubutton.Menubutton{String: "File", Icon: icons.File(), Items: items})
 		require.Equal(t, "menubutton", mb.Type())
 		require.Equal(t, "File", mb.DisplayText())
 		require.Equal(t, icons.File(), mb.Icon)
 
-		right := rasm.Init(&text.Text{Text: "right"})
+		right := rasm.Init(&text.Text{String: "right"})
 		bar := rasm.Init(&Menubar{
 			Right:   []rasm.Widget{right},
-			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}})},
+			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{String: "Edit"})},
 		})
 		require.Equal(t, "menubar", bar.Type())
 		require.Equal(t, 3, bar.ChildCount())
@@ -112,10 +112,10 @@ func TestMenubar_Init(t *testing.T) {
 func TestMenubar_Arrange(t *testing.T) {
 	t.Run("interleaved controls stay together", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		a := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
-		b := rasm.Init(&button.Button{Text: text.Text{Text: "B"}})
+		a := rasm.Init(&button.Button{String: "A"})
+		b := rasm.Init(&button.Button{String: "B"})
 		bar := rasm.Init(
-			&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}}), b}},
+			&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{String: "File"}), b}},
 		)
 		rasm.Arrange(bar, 0, 0, 400, 40, rd)
 		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)
@@ -126,10 +126,10 @@ func TestMenubar_Arrange(t *testing.T) {
 	bar := rasm.Init(&Menubar{})
 	root.Add(bar)
 
-	file := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}})
-	edit := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}})
+	file := rasm.Init(&menubutton.Menubutton{String: "File"})
+	edit := rasm.Init(&menubutton.Menubutton{String: "Edit"})
 
-	right := rasm.Init(&button.Button{Text: text.Text{Text: "Go"}})
+	right := rasm.Init(&button.Button{String: "Go"})
 
 	bar.Add(file)
 	bar.Add(edit)

@@ -17,7 +17,7 @@ func main() {
 	history := rasm.Init(&virtuallist.VirtualList{
 		Count: 10000,
 		Build: func(i int) rasm.Widget {
-			return rasm.Init(&text.Text{Text: fmt.Sprintf("Record %d", i+1)})
+			return rasm.Init(&text.Text{String: fmt.Sprintf("Record %d", i+1)})
 		},
 		Estimate:  24,
 		FollowEnd: true,

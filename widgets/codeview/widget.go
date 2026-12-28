@@ -45,7 +45,7 @@ func (w *Codeview) Init() {
 		return
 	}
 
-	w.copyButton.Text.Text = "Copy"
+	w.copyButton.String = "Copy"
 	w.copyButton.Flat = true
 	w.copyButton.OnClick = w.Copy
 	rasm.InitBase(w)

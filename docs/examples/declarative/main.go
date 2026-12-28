@@ -65,31 +65,31 @@ func main() {
 		InitialRatio: 0.55,
 		Left: sidebar{
 			Padding: 10,
-			Title:   text.Text{Text: "Draft"},
-			Edit:    button.Button{Text: text.Text{Text: "Edit title"}},
-			Resize:  button.Button{Text: text.Text{Text: "Toggle divider"}},
-			Publish: button.Button{Text: text.Text{Text: "Publish"}},
+			Title:   text.Text{String: "Draft"},
+			Edit:    button.Button{String: "Edit title"},
+			Resize:  button.Button{String: "Toggle divider"},
+			Publish: button.Button{String: "Publish"},
 		},
-		Right: text.Text{Text: "Preview"},
+		Right: text.Text{String: "Preview"},
 	}
 	w.Init()
 
 	s := &w.Left
 
 	s.Edit.OnClick = func() {
-		s.Title.Text = "New draft"
+		s.Title.String = "New draft"
 		s.Title.Bold = true
-		s.Publish.Text.Text = "Publish changes"
+		s.Publish.String = "Publish changes"
 		s.Redraw()
 	}
 	s.Resize.OnClick = func() {
 		w.SetResizable(!w.Resizable)
 	}
 	s.Publish.OnClick = func() {
-		w.Right.Text = s.Title.Text
-		s.Title.Text = "Draft"
+		w.Right.String = s.Title.String
+		s.Title.String = "Draft"
 		s.Title.Bold = false
-		s.Publish.Text.Text = "Publish"
+		s.Publish.String = "Publish"
 
 		w.Ctx().Redraw()
 	}

@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region radio
-	option := &radio.Radio{Label: text.Text{Text: "Use system settings"}}
+	option := &radio.Radio{Label: text.Text{String: "Use system settings"}}
 	// #endregion radio
 	example.Show("radio", 480, 300, option)
 }

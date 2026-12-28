@@ -13,7 +13,7 @@ Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Ic
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Text` | `string` | Text to display. |
+| `String` | `string` | Text to display. |
 | `Wrap` | `bool` | Break long lines to fit the available width. |
 | `Icon` | `icons.Icon` | Optional built-in icon. |
 | `ImageData` | `rasm.ImageData` | Image behind standalone text. Use `node.ImageData.SetImage` to supply pixels. |

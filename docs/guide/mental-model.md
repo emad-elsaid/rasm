@@ -15,9 +15,9 @@ Every concrete widget embeds `rasm.Base` and implements `rasm.Widget`.
 `rasm.Init` calls `Init()` and returns the same pointer:
 
 ```go
-button := &button.Button{Text: text.Text{Text: "Save"}, OnClick: save}
+button := &button.Button{String: "Save", OnClick: save}
 row := rasm.Init(&row.Row{
-    Content: []rasm.Widget{&text.Text{Text: "Document"}, button},
+    Content: []rasm.Widget{&text.Text{String: "Document"}, button},
 })
 ```
 
@@ -28,7 +28,7 @@ arrange their children. Leaf widgets draw themselves and handle input.
 Assign related properties together and request one redraw from the parent:
 
 ```go
-button.Text.Text = "Saved"
+button.String = "Saved"
 button.Flat = true
 row.Redraw()
 ```

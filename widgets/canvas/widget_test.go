@@ -39,7 +39,7 @@ func TestCanvas_SetScrollX(t *testing.T) {
 
 func TestCanvas_SetChildLayout(t *testing.T) {
 	c := rasm.Init(&Canvas{})
-	child := rasm.Init(&text.Text{Text: "Note"})
+	child := rasm.Init(&text.Text{String: "Note"})
 	c.Add(child)
 
 	item := frame.Item{Manager: frame.GeomPlace, X: 5, Y: 7, Width: 60, Height: 20}

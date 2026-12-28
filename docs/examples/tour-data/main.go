@@ -42,9 +42,9 @@ func main() {
 	})
 	views := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			rasm.Init(&panel.Panel{Title: text.Text{Text: "List"}, Content: []rasm.Widget{objects}}),
-			rasm.Init(&panel.Panel{Title: text.Text{Text: "Outliner"}, Content: []rasm.Widget{hierarchy}}),
-			rasm.Init(&panel.Panel{Title: text.Text{Text: "Tiles"}, Content: []rasm.Widget{grid}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "List"}, Content: []rasm.Widget{objects}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "Outliner"}, Content: []rasm.Widget{hierarchy}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "Tiles"}, Content: []rasm.Widget{grid}}),
 		},
 	})
 	// #endregion tour-data

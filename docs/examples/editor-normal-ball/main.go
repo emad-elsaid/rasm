@@ -20,7 +20,7 @@ func main() {
 
 	// #region editor-normal-ball
 	ball := rasm.Init(&normal.Normal{Label: "Direction", Direction: [3]float64{-0.35, 0.45, 0.82}})
-	controls := rasm.Init(&panel.Panel{Title: text.Text{Text: "Normal Ball"}, Content: []rasm.Widget{ball}})
+	controls := rasm.Init(&panel.Panel{Title: text.Text{String: "Normal Ball"}, Content: []rasm.Widget{ball}})
 	// #endregion editor-normal-ball
 	example.Show("editor-normal-ball", 300, 300, controls)
 }
@@ -30,7 +30,7 @@ func alternate() {
 	ball := rasm.Init(
 		&normal.Normal{Label: "Large direction", Direction: [3]float64{0.7, -0.2, 0.68}, HeightUnits: 6.0},
 	)
-	controls := rasm.Init(&panel.Panel{Title: text.Text{Text: "Large Normal Ball"}, Content: []rasm.Widget{ball}})
+	controls := rasm.Init(&panel.Panel{Title: text.Text{String: "Large Normal Ball"}, Content: []rasm.Widget{ball}})
 	// #endregion editor-normal-ball-alternate
 	example.Show("editor-normal-ball", 340, 340, controls)
 }

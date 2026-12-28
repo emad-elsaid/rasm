@@ -26,12 +26,12 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: name})}}).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
 }
 
 func TestScreen_Layout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
-		body := rasm.Init(&text.Text{Text: "A paragraph across several lines", Wrap: true})
+		body := rasm.Init(&text.Text{String: "A paragraph across several lines", Wrap: true})
 		s := coretest.New(
 			rasm.Init(&Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Scene", Body: body})}}),
 			120,
@@ -178,7 +178,7 @@ func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
 	hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
 	require.True(t, region.Add(hdr))
 
-	main := rasm.Init(&text.Text{Text: "main"}).BaseWidget()
+	main := rasm.Init(&text.Text{String: "main"}).BaseWidget()
 	require.True(t, region.Add(main))
 
 	return hdr, main
@@ -1446,7 +1446,7 @@ func TestScreen_Arrange(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
 		_, main := headerOf(t, a)
-		tb := rasm.Init(&text.Text{Text: "tools"}).BaseWidget()
+		tb := rasm.Init(&text.Text{String: "tools"}).BaseWidget()
 		require.True(t, a.AddRegion(&area.Region{Content: tb, Type: area.RgnTools}))
 		r.layout()
 

@@ -61,12 +61,10 @@ func easingBars() rasm.Widget {
 			Play(bar.AnimationPlayer()).
 			Release()
 
-		bars = append(
-			bars,
-			rasm.Init(
-				&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: name, Muted: true}), bar}},
-			),
-		)
+		bars = append(bars, &column.Column{
+			Spacing: 4,
+			Content: []rasm.Widget{&text.Text{String: name, Muted: true}, bar},
+		})
 	}
 
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
@@ -81,7 +79,7 @@ func layoutGrid() rasm.Widget {
 	for i := range 6 {
 		cells = append(cells, rasm.Init(&box.Box{
 			Padding: 8,
-			Content: []rasm.Widget{rasm.Init(&text.Text{Text: fmt.Sprintf("cell %d", i+1), Muted: true})},
+			Content: []rasm.Widget{rasm.Init(&text.Text{String: fmt.Sprintf("cell %d", i+1), Muted: true})},
 		}))
 	}
 

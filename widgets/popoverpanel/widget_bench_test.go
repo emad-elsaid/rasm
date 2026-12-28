@@ -12,7 +12,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		body := rasm.Init(&text.Text{Text: "Scene"})
+		body := rasm.Init(&text.Text{String: "Scene"})
 		panel := rasm.Init(&PopoverPanel{Body: &body.Base})
 		panel.Add(body)
 

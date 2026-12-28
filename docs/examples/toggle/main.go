@@ -18,7 +18,7 @@ func main() {
 	}
 
 	// #region toggle
-	node := &toggle.Toggle{Label: text.Text{Text: "Snap", Icon: icons.SnapOn()}}
+	node := &toggle.Toggle{Label: text.Text{String: "Snap", Icon: icons.SnapOn()}}
 	// #endregion toggle
 	example.Show("toggle", 440, 100, node)
 }
@@ -26,7 +26,7 @@ func main() {
 func alternate() {
 	// #region toggle-alternate
 	node := &toggle.Toggle{
-		Label:  text.Text{Text: "Snap", Icon: icons.SnapOff()},
+		Label:  text.Text{String: "Snap", Icon: icons.SnapOff()},
 		Value:  1,
 		IconOn: icons.SnapOn(),
 		Flat:   true,

@@ -16,7 +16,7 @@ func TestDial_Drag(t *testing.T) {
 		var changes []float64
 
 		w := rasm.Init(&Dial{
-			Label:    text.Text{Text: "Pan"},
+			Label:    text.Text{String: "Pan"},
 			Value:    -30,
 			Vmin:     -90,
 			Vmax:     90,
@@ -40,7 +40,7 @@ func TestDial_Drag(t *testing.T) {
 		var changes []float64
 
 		w := rasm.Init(&Dial{
-			Label:    text.Text{Text: "Pan"},
+			Label:    text.Text{String: "Pan"},
 			Value:    -30,
 			Vmin:     -90,
 			Vmax:     90,

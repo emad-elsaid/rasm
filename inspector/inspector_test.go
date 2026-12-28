@@ -16,7 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -24,7 +23,7 @@ import (
 func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
 	t.Helper()
 
-	b := rasm.Init(&button.Button{Text: text.Text{Text: "Pick"}, OnClick: click})
+	b := rasm.Init(&button.Button{String: "Pick", OnClick: click})
 	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 	t.Cleanup(ctx.Free)
 	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
@@ -108,7 +107,7 @@ func TestAttach(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
 
-		pop := rasm.Init(&button.Button{Text: text.Text{Text: "Menu"}})
+		pop := rasm.Init(&button.Button{String: "Menu"})
 		ctx.Popups.Open(pop, b, nil)
 
 		defer ctx.Popups.CloseAll()
@@ -305,7 +304,7 @@ func TestAttach(t *testing.T) {
 		require.Same(t, b.ChildBase(0), i.Selected)
 		require.Same(t, &b.Base, i.Selected.Parent())
 		require.Same(t, i.Selected, i.tree.Selected().Data)
-		require.Contains(t, i.clip.Text, "Draw clip")
+		require.Contains(t, i.clip.String, "Draw clip")
 		i.selectNode(nil)
 		ctx.Motion(-1, -1, 0)
 

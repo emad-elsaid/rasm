@@ -20,8 +20,8 @@ func main() {
 
 	// #region panel
 	root := &panel.Panel{
-		Title:   text.Text{Text: "Appearance"},
-		Content: []rasm.Widget{&text.Text{Text: "Theme: Dark"}, &text.Text{Text: "Scale: 1.0"}},
+		Title:   text.Text{String: "Appearance"},
+		Content: []rasm.Widget{&text.Text{String: "Theme: Dark"}, &text.Text{String: "Scale: 1.0"}},
 	}
 	// #endregion panel
 	example.Show("panel", 380, 200, root)
@@ -30,9 +30,9 @@ func main() {
 func alternate() {
 	// #region panel-alternate
 	root := &panel.Panel{
-		Title:     text.Text{Text: "Appearance", Icon: icons.Preferences()},
+		Title:     text.Text{String: "Appearance", Icon: icons.Preferences()},
 		Collapsed: true,
-		Content:   []rasm.Widget{&text.Text{Text: "Theme: Dark"}, &text.Text{Text: "Scale: 1.0"}},
+		Content:   []rasm.Widget{&text.Text{String: "Theme: Dark"}, &text.Text{String: "Scale: 1.0"}},
 	}
 	// #endregion panel-alternate
 	example.Show("panel", 380, 200, root)

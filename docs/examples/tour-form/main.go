@@ -23,20 +23,20 @@ func main() {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&text.Text{String: "Name"}),
 					rasm.Init(&textfield.TextField{Text: "Cube"}),
 				},
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&number.Number{Label: text.Text{Text: "Count"}, Value: 42, Integer: true}),
+					rasm.Init(&number.Number{Label: text.Text{String: "Count"}, Value: 42, Integer: true}),
 					rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 				},
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&button.Button{Text: text.Text{Text: "OK"}, OnClick: func() {}}),
-					rasm.Init(&button.Button{Text: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{String: "OK", OnClick: func() {}}),
+					rasm.Init(&button.Button{String: "Cancel", OnClick: func() {}}),
 				},
 			}),
 		},

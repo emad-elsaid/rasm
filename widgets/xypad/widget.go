@@ -301,7 +301,7 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 
 // LabelValue returns the control's label.
 func (w *XYPad) LabelValue() string {
-	return w.Label.Text
+	return w.Label.String
 }
 
 func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {

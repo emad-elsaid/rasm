@@ -16,18 +16,17 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/meter"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 func BenchmarkFrame(b *testing.B) {
 	b.Run("Idle", func(b *testing.B) {
-		benchFrames(b, rasm.Init(&button.Button{Text: text.Text{Text: "Idle"}}), nil)
+		benchFrames(b, rasm.Init(&button.Button{String: "Idle"}), nil)
 	})
 	b.Run("Buttons1000", func(b *testing.B) {
 		root := rasm.Init(&column.Column{})
 		for range 1000 {
-			root.Add(rasm.Init(&button.Button{Text: text.Text{Text: "Item"}}))
+			root.Add(rasm.Init(&button.Button{String: "Item"}))
 		}
 
 		benchFrames(b, root, func(ctx *rasm.Context, _ int) {
@@ -37,7 +36,7 @@ func BenchmarkFrame(b *testing.B) {
 		})
 	})
 	b.Run("Depth64", func(b *testing.B) {
-		leaf := rasm.Init(&button.Button{Text: text.Text{Text: "Depth"}})
+		leaf := rasm.Init(&button.Button{String: "Depth"})
 
 		var root rasm.Widget = leaf
 
@@ -76,7 +75,7 @@ func BenchmarkFrame(b *testing.B) {
 	})
 	b.Run("Move", func(b *testing.B) {
 		root := rasm.Init(
-			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Text: text.Text{Text: "Move"}})}},
+			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{String: "Move"})}},
 		)
 		benchFrames(b, root, func(_ *rasm.Context, j int) { root.SetPadding(j%2 + 1) })
 	})

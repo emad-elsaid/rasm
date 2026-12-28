@@ -31,7 +31,7 @@ func TestRow_Init(t *testing.T) {
 	t.Run("DynamicShare", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		row := rasm.Init(&Row{})
-		a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		a, b := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 
 		row.Add(a)
 		row.Add(b)
@@ -58,9 +58,9 @@ func TestRow_Init(t *testing.T) {
 		require.Equal(t, 25, b.W)
 	})
 	t.Run("Shares", func(t *testing.T) {
-		a := rasm.Init(&text.Text{Text: "fixed"})
-		b := rasm.Init(&text.Text{Text: "wide"})
-		c := rasm.Init(&text.Text{Text: "narrow"})
+		a := rasm.Init(&text.Text{String: "fixed"})
+		b := rasm.Init(&text.Text{String: "wide"})
+		c := rasm.Init(&text.Text{String: "narrow"})
 		row := rasm.Init(&Row{
 			Items:   []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
 			Spacing: 5,
@@ -82,7 +82,7 @@ func TestRow_Init(t *testing.T) {
 }
 
 func TestRow_InitFixed(t *testing.T) {
-	a, b := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+	a, b := &text.Text{String: "A"}, &text.Text{String: "B"}
 	child := func(i int) rasm.Widget { return [...]rasm.Widget{a, b}[i] }
 	w := &Row{Spacing: flex.NoGap}
 	w.InitFixed(2, child)

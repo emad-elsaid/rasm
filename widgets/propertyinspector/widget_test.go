@@ -67,7 +67,7 @@ func TestPropertyInspector_Init(t *testing.T) {
 				s.Cancel(0)
 
 				require.Equal(t, []float64{4, 8}, fields[0].Values)
-				require.Equal(t, "Mixed", w.rows[1].editor.Label.Text)
+				require.Equal(t, "Mixed", w.rows[1].editor.Label.String)
 				require.Equal(t, [][2]float64{{4, 8}}, changes[before:])
 			case "commit then cancel":
 				s.Press(x, y, 0)
@@ -92,7 +92,7 @@ func TestPropertyInspector_Init(t *testing.T) {
 				s.Key("4", "4", 0)
 				s.Key("", "Return", 0)
 				require.Equal(t, []float64{4, 4}, fields[0].Values)
-				require.Empty(t, w.rows[1].editor.Label.Text)
+				require.Empty(t, w.rows[1].editor.Label.String)
 				require.Equal(t, [][2]float64{{4, 4}}, changes)
 			}
 
@@ -148,7 +148,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 			s.Frame()
 
 			a, b := &w.rows[0], &w.rows[1]
-			require.Equal(t, "Mixed", a.editor.Label.Text)
+			require.Equal(t, "Mixed", a.editor.Label.String)
 
 			x, y := b.editor.X+10, b.editor.Y+b.editor.H/2
 			s.Press(a.name.X+5, a.name.Y+a.name.H/2, 0)
@@ -175,7 +175,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 			require.False(t, fields[0].Mixed())
 			require.Greater(t, fields[0].Values[0], 1.0)
 			require.Equal(t, fields[0].Values, fields[1].Values)
-			require.Empty(t, b.editor.Label.Text)
+			require.Empty(t, b.editor.Label.String)
 			s.Click(b.key.X+b.key.W/2, b.key.Y+b.key.H/2, 0)
 			require.True(t, fields[1].Keyed)
 			s.Click(b.name.X+5, y, 0)

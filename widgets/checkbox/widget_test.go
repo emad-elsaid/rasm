@@ -20,7 +20,7 @@ func TestCheckbox_Init(t *testing.T) {
 		checked := true
 
 		cb := rasm.Init(&Checkbox{
-			Label:      text.Text{Text: "Check"},
+			Label:      text.Text{String: "Check"},
 			Value:      1,
 			Defval:     0,
 			DefaultSet: true,
@@ -38,7 +38,7 @@ func TestCheckbox_Init(t *testing.T) {
 	})
 
 	t.Run("CheckboxToggleAndValueText", func(t *testing.T) {
-		cb := rasm.Init(&Checkbox{Label: text.Text{Text: "Option"}})
+		cb := rasm.Init(&Checkbox{Label: text.Text{String: "Option"}})
 		ctx := rasm.NewContext(cb)
 		ctx.SetAnimations(false)
 
@@ -82,7 +82,7 @@ func TestCheckbox_Init(t *testing.T) {
 	})
 
 	t.Run("HTMLCheckboxTogglesOnlyOnReleaseInside", func(t *testing.T) {
-		cb := rasm.Init(&Checkbox{Label: text.Text{Text: "Option"}})
+		cb := rasm.Init(&Checkbox{Label: text.Text{String: "Option"}})
 		cb.SetHTML(true)
 
 		ctx := rasm.NewContext(cb)
@@ -162,12 +162,12 @@ func TestBoolean_Press(t *testing.T) {
 
 func TestBoolean_TrackPress(t *testing.T) {
 	t.Run("motion during activation", func(t *testing.T) {
-		b := rasm.Init(&Checkbox{Label: text.Text{Text: "B"}, Value: 1})
+		b := rasm.Init(&Checkbox{Label: text.Text{String: "B"}, Value: 1})
 
 		var ctx *rasm.Context
 
 		a := rasm.Init(&Checkbox{
-			Label: text.Text{Text: "A"},
+			Label: text.Text{String: "A"},
 			OnChange: func(bool) {
 				ctx.Motion(ctx.PointerX, ctx.PointerY, 0)
 			},
@@ -183,8 +183,8 @@ func TestBoolean_TrackPress(t *testing.T) {
 	})
 
 	t.Run("motion during release", func(t *testing.T) {
-		a := rasm.Init(&Checkbox{Label: text.Text{Text: "A"}})
-		b := rasm.Init(&Checkbox{Label: text.Text{Text: "B"}})
+		a := rasm.Init(&Checkbox{Label: text.Text{String: "A"}})
+		b := rasm.Init(&Checkbox{Label: text.Text{String: "B"}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 240, 100)
 
 		defer s.Close()
@@ -199,8 +199,8 @@ func TestBoolean_TrackPress(t *testing.T) {
 	})
 
 	t.Run("ModeChangeDuringPress", func(t *testing.T) {
-		a := rasm.Init(&Checkbox{Label: text.Text{Text: "A"}})
-		b := rasm.Init(&Checkbox{Label: text.Text{Text: "B"}, Value: 1})
+		a := rasm.Init(&Checkbox{Label: text.Text{String: "A"}})
+		b := rasm.Init(&Checkbox{Label: text.Text{String: "B"}, Value: 1})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 240, 100)
 
 		defer s.Close()
@@ -222,12 +222,12 @@ func TestBoolean_TrackPress(t *testing.T) {
 
 	for _, html := range []bool{false, true} {
 		t.Run(map[bool]string{false: "Sweep", true: "HTML"}[html], func(t *testing.T) {
-			a := rasm.Init(&Checkbox{Label: text.Text{Text: "A"}})
+			a := rasm.Init(&Checkbox{Label: text.Text{String: "A"}})
 			a.SetHTML(html)
 
-			b := rasm.Init(&Checkbox{Label: text.Text{Text: "B"}})
-			c := rasm.Init(&Checkbox{Label: text.Text{Text: "C"}, Disabled: true})
-			d := rasm.Init(&Checkbox{Label: text.Text{Text: "D"}})
+			b := rasm.Init(&Checkbox{Label: text.Text{String: "B"}})
+			c := rasm.Init(&Checkbox{Label: text.Text{String: "C"}, Disabled: true})
+			d := rasm.Init(&Checkbox{Label: text.Text{String: "D"}})
 			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b, c, d}}), 240, 140)
 
 			defer s.Close()

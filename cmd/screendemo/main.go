@@ -41,11 +41,11 @@ type scene struct {
 
 func header(name string) *areaheader.Areaheader {
 	h := rasm.Init(&areaheader.Areaheader{})
-	b := rasm.Init(&button.Button{Text: text.Text{Text: name}})
+	b := rasm.Init(&button.Button{String: name})
 
 	sep := rasm.Init(&separator.Separator{})
 
-	o := rasm.Init(&button.Button{Text: text.Text{Text: "Options"}})
+	o := rasm.Init(&button.Button{String: "Options"})
 
 	h.Add(b)
 	h.Add(sep)
@@ -55,7 +55,7 @@ func header(name string) *areaheader.Areaheader {
 }
 
 func newPanel(name, category string) *panel.Panel {
-	p := rasm.Init(&panel.Panel{Title: text.Text{Text: name}})
+	p := rasm.Init(&panel.Panel{Title: text.Text{String: name}})
 
 	p.Category = category
 
@@ -88,12 +88,12 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = rasm.Init(&text.Text{Text: "Status: ready"})
+	s.footer = rasm.Init(&text.Text{String: "Status: ready"})
 	if !s.left.AddRegion(&area.Region{Content: s.footer, Type: area.RgnFooter, Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
 
-	s.mainL = rasm.Init(&text.Text{Text: "3D Viewport"})
+	s.mainL = rasm.Init(&text.Text{String: "3D Viewport"})
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -111,17 +111,17 @@ func (s *scene) addSidebar() {
 	}
 
 	item := newPanel("Transform", "Item")
-	item.Body.Add(rasm.Init(&text.Text{Text: "Location"}))
-	item.Body.Add(rasm.Init(&text.Text{Text: "Rotation"}))
-	item.Body.Add(rasm.Init(&text.Text{Text: "Scale"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Location"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Rotation"}))
+	item.Body.Add(rasm.Init(&text.Text{String: "Scale"}))
 
 	tool := newPanel("Snap", "Tool")
-	tool.Body.Add(rasm.Init(&text.Text{Text: "Increment"}))
-	tool.Body.Add(rasm.Init(&text.Text{Text: "Absolute Grid"}))
+	tool.Body.Add(rasm.Init(&text.Text{String: "Increment"}))
+	tool.Body.Add(rasm.Init(&text.Text{String: "Absolute Grid"}))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = rasm.Init(&text.Text{Text: "Properties"})
+	s.mainR = rasm.Init(&text.Text{String: "Properties"})
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}

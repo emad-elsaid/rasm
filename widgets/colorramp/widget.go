@@ -69,7 +69,7 @@ func (w *ColorRamp) Init() {
 		return [...]rasm.Widget{&w.add, &w.remove, &w.gap, &w.interpolation}[i]
 	})
 
-	w.position.Label.Text = "Pos"
+	w.position.Label.String = "Pos"
 	w.position.HasMin = true
 	w.position.Vmax = 1
 	w.position.Step = 0.01

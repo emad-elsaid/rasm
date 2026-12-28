@@ -626,7 +626,7 @@ func TestMenu_Placement(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := rasm.Init(&text.Text{Text: "Menu"}).BaseWidget()
+	owner := rasm.Init(&text.Text{String: "Menu"}).BaseWidget()
 
 	root.Add(owner)
 	ctx.Layout()
@@ -825,7 +825,7 @@ func TestOpenContextMenu(t *testing.T) {
 	})
 
 	t.Run("value menu commits the slider before copying", func(t *testing.T) {
-		field := rasm.Init(&slider.Slider{Label: text.Text{Text: "Value"}, Value: 0.5})
+		field := rasm.Init(&slider.Slider{Label: text.Text{String: "Value"}, Value: 0.5})
 		s := menuSession(t, rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 		field.Activate()
 		s.Key("0.75", "", 0)
@@ -1073,7 +1073,7 @@ func TestOpenContextMenu(t *testing.T) {
 	})
 
 	t.Run("StandaloneValueMenu", func(t *testing.T) {
-		value := rasm.Init(&slider.Slider{Label: text.Text{Text: "Value"}, Value: 0.5})
+		value := rasm.Init(&slider.Slider{Label: text.Text{String: "Value"}, Value: 0.5})
 		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{value}}))
 
 		defer ctx.Free()
@@ -1779,7 +1779,7 @@ func TestItemColors(t *testing.T) {
 }
 
 func TestValueContextItems(t *testing.T) {
-	n := rasm.Init(&slider.Slider{Label: text.Text{Text: "Value"}, Value: 0.5, Defval: 0.25, DefaultSet: true})
+	n := rasm.Init(&slider.Slider{Label: text.Text{String: "Value"}, Value: 0.5, Defval: 0.25, DefaultSet: true})
 	items := ValueContextItems(n)
 	require.Len(t, items, 4)
 	require.Equal(t, "Copy Value", items[0].Text)

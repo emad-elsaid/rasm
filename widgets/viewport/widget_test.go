@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/popover"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -57,7 +56,7 @@ func TestViewport_Press(t *testing.T) {
 			OnRelease: record("release"),
 		})
 		field := rasm.Init(&textfield.TextField{})
-		panel := rasm.Init(&popover.Popover{Text: text.Text{Text: "Scene"}, Content: []rasm.Widget{v}})
+		panel := rasm.Init(&popover.Popover{String: "Scene", Content: []rasm.Widget{v}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()

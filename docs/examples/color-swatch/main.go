@@ -18,7 +18,7 @@ func main() {
 	}
 
 	// #region color-swatch
-	node := &swatch.Swatch{Label: text.Text{Text: "Tint"}, Color: colors.Color3(0.2, 0.6, 0.9)}
+	node := &swatch.Swatch{Label: text.Text{String: "Tint"}, Color: colors.Color3(0.2, 0.6, 0.9)}
 	// #endregion color-swatch
 	example.Show("color-swatch", 440, 100, node)
 }
@@ -26,7 +26,7 @@ func main() {
 func alternate() {
 	// #region color-swatch-alternate
 	node := &swatch.Swatch{
-		Label:   text.Text{Text: "Accent"},
+		Label:   text.Text{String: "Accent"},
 		Color:   colors.Color3(0.9, 0.2, 0.35),
 		Square:  true,
 		NoAlpha: true,

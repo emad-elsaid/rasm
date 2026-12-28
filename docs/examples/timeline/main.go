@@ -32,7 +32,7 @@ func main() {
 		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, Color: blue},
 		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
 	}
-	detail := rasm.Init(&text.Text{Text: "Select a request to inspect its timing", Muted: true})
+	detail := rasm.Init(&text.Text{String: "Select a request to inspect its timing", Muted: true})
 	chart := rasm.Init(&timeline.Timeline{
 		Rows:   5,
 		Format: func(ms float64) string { return fmt.Sprintf("%.0f ms", ms) },
@@ -46,12 +46,12 @@ func main() {
 	chart.SetView(0, 600)
 	chart.SetEvents(requests)
 	// #endregion timeline
-	example.Show("timeline", 633, 212, rasm.Init(&text.Text{Text: "Network requests", Bold: true}), chart, detail)
+	example.Show("timeline", 633, 212, rasm.Init(&text.Text{String: "Network requests", Bold: true}), chart, detail)
 }
 
 func animation() {
 	// #region timeline-alternate
-	frame := rasm.Init(&text.Text{Text: "Frame 48", Muted: true})
+	frame := rasm.Init(&text.Text{String: "Frame 48", Muted: true})
 	track := rasm.Init(&timeline.Timeline{
 		Rows:   4,
 		Step:   1,
@@ -74,7 +74,7 @@ func animation() {
 		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", Color: purple},
 		{Track: 2, Start: 8, Duration: 104, Label: "Audio", Color: green},
 		{Track: 3, Start: 40, Duration: 44, Child: rasm.Init(&button.Button{
-			Text: text.Text{Text: "Jump to pan"},
+			String: "Jump to pan",
 			OnClick: func() {
 				track.SetCursor(40)
 				frame.SetText("Frame 40")
@@ -83,5 +83,5 @@ func animation() {
 	})
 	track.SetCursor(48)
 	// #endregion timeline-alternate
-	example.Show("timeline", 633, 192, rasm.Init(&text.Text{Text: "Camera animation", Bold: true}), track, frame)
+	example.Show("timeline", 633, 192, rasm.Init(&text.Text{String: "Camera animation", Bold: true}), track, frame)
 }

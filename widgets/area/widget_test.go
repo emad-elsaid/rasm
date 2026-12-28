@@ -20,7 +20,7 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: name})}}).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
 }
 
 func TestArea_Editor(t *testing.T) {
@@ -34,10 +34,10 @@ func TestArea_Editor(t *testing.T) {
 		require.Equal(t, a.LayoutRect, body.LayoutRect)
 	})
 
-	header := rasm.Init(&text.Text{Text: "header"})
+	header := rasm.Init(&text.Text{String: "header"})
 	body := areaBody("body")
 	sideContent := rasm.Init(
-		&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{Text: "Tools"}})}},
+		&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{String: "Tools"}})}},
 	)
 	resized := [2]int{}
 	side := &Region{
@@ -51,7 +51,7 @@ func TestArea_Editor(t *testing.T) {
 	}
 	a := rasm.Init(&Area{
 		EditorName: "3D Viewport", Body: body, Header: []rasm.Widget{header},
-		Regions: []*Region{{Content: &text.Text{Text: "footer"}, Type: RgnFooter, Hidden: true}, side},
+		Regions: []*Region{{Content: &text.Text{String: "footer"}, Type: RgnFooter, Hidden: true}, side},
 	})
 	require.Same(t, side, rgnOf(&sideContent.Base))
 	require.Equal(t, "area", a.Type())
@@ -126,7 +126,7 @@ func TestArea_Detached(t *testing.T) {
 	t.Run("remove during resize", func(t *testing.T) {
 		a := rasm.Init(&Area{EditorName: "Editor", Body: areaBody("body")})
 		side := rasm.Init(
-			&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{Text: "Tools"}})}},
+			&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{String: "Tools"}})}},
 		)
 		require.True(t, a.AddRegion(&Region{Content: side, Type: RgnUI, Size: 220}))
 
@@ -446,7 +446,7 @@ func TestArea_AddRegion(t *testing.T) {
 	})
 
 	t.Run("literal main view", func(t *testing.T) {
-		body := &text.Text{Text: "Editor"}
+		body := &text.Text{String: "Editor"}
 		a := rasm.Init(&Area{EditorName: "editor", Body: body})
 		require.Same(t, body, a.RegionByName(RegionWindow))
 		require.Same(t, a, body.ParentWidget())

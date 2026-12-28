@@ -50,7 +50,7 @@ func TestProgress_Draw(t *testing.T) {
 }
 
 func TestProgress_Init(t *testing.T) {
-	pr := rasm.Init(&Progress{Factor: 0.6, Text: text.Text{Text: "60%"}})
+	pr := rasm.Init(&Progress{Factor: 0.6, String: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
 	require.Equal(t, "60%", pr.DisplayText())
@@ -63,7 +63,7 @@ func TestProgress_Init(t *testing.T) {
 	sp := rasm.Init(&separator.Separator{Factor: 1.0})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 
-	tall := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "row"})}})
+	tall := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "row"})}})
 	sc := rasm.Init(&scroll.Scroll{Content: tall, HeightUnits: 4.0})
 	require.Equal(t, "scroll", sc.Type())
 	require.InDelta(t, 4, sc.HeightUnits, 0)

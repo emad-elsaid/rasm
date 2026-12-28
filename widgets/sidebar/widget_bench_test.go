@@ -18,8 +18,8 @@ func BenchmarkWidget(b *testing.B) {
 				Content: []rasm.Widget{
 					rasm.Init(
 						&panel.Panel{
-							Title:   text.Text{Text: "Scene"},
-							Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene"})},
+							Title:   text.Text{String: "Scene"},
+							Content: []rasm.Widget{rasm.Init(&text.Text{String: "Scene"})},
 						},
 					),
 				},

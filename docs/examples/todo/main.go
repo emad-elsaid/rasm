@@ -93,8 +93,8 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &list.muted
 	}
 
-	title := rasm.Init(&text.Text{Text: item.title, Color: titleColor, Bold: true})
-	description := rasm.Init(&text.Text{Text: item.description, Color: &list.muted})
+	title := rasm.Init(&text.Text{String: item.title, Color: titleColor, Bold: true})
+	description := rasm.Init(&text.Text{String: item.description, Color: &list.muted})
 
 	return rasm.Init(&box.Box{
 		Padding: 8,
@@ -104,7 +104,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 				Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}},
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{
-						Label:   text.Text{Text: " "},
+						Label:   text.Text{String: " "},
 						Value:   checkbox.State(item.done),
 						Tooltip: tooltip.Text("Mark task complete"),
 						OnChange: func(value bool) {
@@ -164,13 +164,13 @@ func (list *taskList) addPanel() *panel.Panel {
 	)
 
 	return rasm.Init(&panel.Panel{
-		Title: text.Text{Text: "Add a task"},
+		Title: text.Text{String: "Add a task"},
 		Content: []rasm.Widget{
 			titleInput,
-			rasm.Init(&text.Text{Text: "Description (optional)", Color: &list.muted}),
+			rasm.Init(&text.Text{String: "Description (optional)", Color: &list.muted}),
 			descriptionInput,
 			rasm.Init(&button.Button{
-				Text: text.Text{Text: "Add task"},
+				String: "Add task",
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
 					if title == "" {
@@ -214,10 +214,10 @@ func buildWindow(a *app.App) *app.Window {
 				Content: []rasm.Widget{
 					rasm.Init(&column.Column{
 						Content: []rasm.Widget{
-							rasm.Init(&text.Text{Text: "Daybook", Bold: true}),
+							rasm.Init(&text.Text{String: "Daybook", Bold: true}),
 							rasm.Init(&text.Text{
-								Text:  "A calmer place for your next steps.",
-								Color: &list.muted,
+								String: "A calmer place for your next steps.",
+								Color:  &list.muted,
 							}),
 						},
 					}),
@@ -225,7 +225,7 @@ func buildWindow(a *app.App) *app.Window {
 				},
 			}),
 			controls,
-			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&text.Text{String: "My tasks"}),
 			rasm.Init(&scroll.Scroll{Content: list.tasks, Height: 200}),
 		},
 	})

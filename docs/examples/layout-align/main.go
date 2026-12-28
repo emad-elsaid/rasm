@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -17,8 +16,8 @@ func main() {
 	controls := rasm.Init(&column.Column{
 		Align: true,
 		Content: []rasm.Widget{
-			rasm.Init(&button.Button{Text: text.Text{Text: "One"}, OnClick: func() {}}),
-			rasm.Init(&button.Button{Text: text.Text{Text: "Two"}, OnClick: func() {}}),
+			rasm.Init(&button.Button{String: "One", OnClick: func() {}}),
+			rasm.Init(&button.Button{String: "Two", OnClick: func() {}}),
 		},
 	})
 	group := rasm.Init(&box.Box{Content: []rasm.Widget{controls}})

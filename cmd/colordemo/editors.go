@@ -78,7 +78,7 @@ func editors(timeout time.Duration, dump string) {
 func addEditors(
 	root *column.Column,
 ) (*ramp.Ramp, *curve.Curve, *normal.Normal, *histogram.Histogram) {
-	root.Add(rasm.Init(&text.Text{Text: "Color editors: ramp, curve, normal ball, histogram"}))
+	root.Add(rasm.Init(&text.Text{String: "Color editors: ramp, curve, normal ball, histogram"}))
 
 	line := rasm.Init(&row.Row{})
 	rampWidget := rasm.Init(&ramp.Ramp{})

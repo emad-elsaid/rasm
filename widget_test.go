@@ -35,7 +35,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
-	static "github.com/emad-elsaid/rasm/widgets/text"
 
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -455,7 +454,7 @@ func TestContainer_Add(t *testing.T) {
 	})
 
 	t.Run("moving content cannot steal the owner's caption", func(t *testing.T) {
-		f := rasm.Init(&frame.Frame{Text: static.Text{Text: "Frame"}})
+		f := rasm.Init(&frame.Frame{String: "Frame"})
 
 		for _, owner := range []interface {
 			rasm.Widget
@@ -1367,7 +1366,7 @@ func TestContext_TakeFocus(t *testing.T) {
 	t.Run("rejected textarea press cannot start a selection", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{})
 		area := rasm.Init(&textarea.Textarea{Text: "one two three"})
-		panel := rasm.Init(&popover.Popover{Text: static.Text{Text: "Edit"}, Content: []rasm.Widget{area}})
+		panel := rasm.Init(&popover.Popover{String: "Edit", Content: []rasm.Widget{area}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()
@@ -1461,8 +1460,8 @@ func TestContext_TakeFocus(t *testing.T) {
 			capture := name == "capturing"
 			editor := rasm.Init(&textfield.TextField{})
 			field := rasm.Init(&textfield.TextField{})
-			inner := rasm.Init(&popover.Popover{Text: static.Text{Text: "Inner"}, Content: []rasm.Widget{field}})
-			outer := rasm.Init(&popover.Popover{Text: static.Text{Text: "Outer"}, Content: []rasm.Widget{inner}})
+			inner := rasm.Init(&popover.Popover{String: "Inner", Content: []rasm.Widget{field}})
+			outer := rasm.Init(&popover.Popover{String: "Outer", Content: []rasm.Widget{inner}})
 			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{editor, outer}}), 400, 300)
 
 			defer s.Close()

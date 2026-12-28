@@ -65,7 +65,7 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 	c.prompt.SetMaxHeight(160)
 
 	c.action = rasm.Init(&button.Button{
-		Text: text.Text{Text: "Send"},
+		String: "Send",
 		OnClick: func() {
 			if c.cancel != nil {
 				c.stop()
@@ -79,13 +79,13 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 
 	header := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Simulated provider", Bold: true}),
-			rasm.Init(&button.Button{Text: text.Text{Text: "Commands   Ctrl+Shift+P"}, OnClick: c.commands}),
+			rasm.Init(&text.Text{String: "Simulated provider", Bold: true}),
+			rasm.Init(&button.Button{String: "Commands   Ctrl+Shift+P", OnClick: c.commands}),
 		},
 	})
 	footer := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Enter to send · Shift+Enter for a new line", Muted: true}),
+			rasm.Init(&text.Text{String: "Enter to send · Shift+Enter for a new line", Muted: true}),
 			c.action,
 		},
 	})

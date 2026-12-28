@@ -21,7 +21,7 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 	v := rasm.Init(&virtuallist.VirtualList{
 		Count: 50,
 		Build: func(int) rasm.Widget {
-			return rasm.Init(&text.Text{Text: "row"})
+			return rasm.Init(&text.Text{String: "row"})
 		},
 	})
 	s := coretest.New(v, 200, 100)

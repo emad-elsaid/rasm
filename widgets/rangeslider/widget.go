@@ -328,7 +328,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 
 // LabelValue returns the control's label.
 func (w *RangeSlider) LabelValue() string {
-	return w.Label.Text
+	return w.Label.String
 }
 
 func (w *RangeSlider) move(e *input.Event) int {

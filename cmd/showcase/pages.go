@@ -21,7 +21,7 @@ import (
 
 func page(intro string, content ...rasm.Widget) rasm.Widget {
 	col := rasm.Init(
-		&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{Text: intro, Muted: true})}},
+		&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{String: intro, Muted: true})}},
 	)
 	for _, c := range content {
 		col.Add(c)
@@ -33,12 +33,12 @@ func page(intro string, content ...rasm.Widget) rasm.Widget {
 func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 	body := make([]rasm.Widget, 0, len(content)+1)
 	if blurb != "" {
-		body = append(body, rasm.Init(&text.Text{Text: blurb, Muted: true}))
+		body = append(body, rasm.Init(&text.Text{String: blurb, Muted: true}))
 	}
 
 	body = append(body, content...)
 
-	return rasm.Init(&panel.Panel{Title: text.Text{Text: title}, Content: body})
+	return rasm.Init(&panel.Panel{Title: text.Text{String: title}, Content: body})
 }
 
 func fixedRow(children ...rasm.Widget) rasm.Widget {
@@ -67,7 +67,7 @@ func featureChips() rasm.Widget {
 
 	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
-		cells = append(cells, rasm.Init(&text.Text{Text: t, Icon: icons.Checkmark(), Muted: true}))
+		cells = append(cells, rasm.Init(&text.Text{String: t, Icon: icons.Checkmark(), Muted: true}))
 	}
 
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
@@ -79,14 +79,14 @@ func featureChips() rasm.Widget {
 func booleanInputs() rasm.Widget {
 	return section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
 		fixedRow(
-			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Checkbox"}, Value: 1}),
-			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Off"}}),
-			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Disabled"}, Value: 1, Disabled: true}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Checkbox"}, Value: 1}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Off"}}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Disabled"}, Value: 1, Disabled: true}),
 		),
 		fixedRow(
-			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Toggle"}, Value: 1}),
-			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Icon", Icon: icons.Locked()}, IconOn: icons.Unlocked()}),
-			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Flat"}, Value: 1, Flat: true}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Toggle"}, Value: 1}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Icon", Icon: icons.Locked()}, IconOn: icons.Unlocked()}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Flat"}, Value: 1, Flat: true}),
 			rasm.Init(&decorator.Decorator{Value: 1}),
 			rasm.Init(&decorator.Decorator{}),
 		),

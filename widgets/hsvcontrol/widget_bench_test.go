@@ -17,7 +17,7 @@ import (
 func BenchmarkWidget(b *testing.B) {
 	picker := rasm.Init(
 		&colorpicker.ColorPicker{
-			Swatch: rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+			Swatch: rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}}),
 		},
 	)
 

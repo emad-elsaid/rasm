@@ -6,7 +6,8 @@ Button that opens a panel containing ordinary child components.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Text` | `text.Text` | Button label and optional `Icon`. |
+| `String` | `string` | Button label. |
+| `Icon` | `icons.Icon` | Optional icon beside the label. |
 | `Content` | `[]rasm.Widget` | Widgets in the panel body. |
 | `popover.Body(popover)` | `*column.Column` | Returns the body node, or nil if unavailable. |
 

@@ -1,6 +1,6 @@
 # IconButton
 
-Set `Icon` in `button.Button` and omit `Text`.
+Set `Icon` in `button.Button` and omit `String`.
 
 ## Attributes
 

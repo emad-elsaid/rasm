@@ -20,9 +20,9 @@ func main() {
 	}
 
 	// #region menu-bar
-	file := &menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
+	file := &menubutton.Menubutton{String: "File", Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
 
-	status := &text.Text{Text: "Ready"}
+	status := &text.Text{String: "Ready"}
 	bar := &menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file}}
 	// #endregion menu-bar
 	example.Show("Menu bar", 620, 120, bar)
@@ -30,16 +30,16 @@ func main() {
 
 func alternate() {
 	// #region menu-bar-alternate
-	file := &menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
+	file := &menubutton.Menubutton{String: "File", Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
 
 	edit := &menubutton.Menubutton{
-		Text: text.Text{Text: "Edit"},
+		String: "Edit",
 		Items: []menu.Item{{
 			Text:    "Undo",
 			OnClick: func() { println("Undo selected") },
 		}},
 	}
-	status := &text.Text{Text: "Unsaved changes"}
+	status := &text.Text{String: "Unsaved changes"}
 	bar := &menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file, edit}}
 	// #endregion menu-bar-alternate
 	example.Show("Menu bar alternate", 620, 120, bar)

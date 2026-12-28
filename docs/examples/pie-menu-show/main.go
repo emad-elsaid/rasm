@@ -26,7 +26,7 @@ func main() {
 		"Pie menu",
 		[2]int{520, 320},
 		app.Opts{},
-		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Radial mode menu"})}}),
+		&column.Column{Padding: 16, Content: []rasm.Widget{&text.Text{String: "Radial mode menu"}}},
 	)
 	pie.Show(
 		window.Ctx,
@@ -51,9 +51,7 @@ func alternate() {
 		"Selection pie",
 		[2]int{520, 320},
 		app.Opts{},
-		rasm.Init(
-			&column.Column{Padding: 16, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Choose a selection mode"})}},
-		),
+		&column.Column{Padding: 16, Content: []rasm.Widget{&text.Text{String: "Choose a selection mode"}}},
 	)
 	pie.Show(
 		window.Ctx,

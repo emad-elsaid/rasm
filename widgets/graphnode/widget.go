@@ -593,7 +593,7 @@ func (n *GraphNode) SetActive(on bool) {
 
 // LabelValue returns the control's label.
 func (n *GraphNode) LabelValue() string {
-	return n.Label.Text
+	return n.Label.String
 }
 
 func (n *GraphNode) geometryChanged() {

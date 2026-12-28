@@ -18,8 +18,8 @@ func BenchmarkWidget(b *testing.B) {
 			Nodes: []*graphnode.GraphNode{
 				rasm.Init(
 					&graphnode.GraphNode{
-						Label:   text.Text{Text: "Source"},
-						Content: rasm.Init(&text.Text{Text: "Scene"}),
+						Label:   text.Text{String: "Source"},
+						Content: rasm.Init(&text.Text{String: "Scene"}),
 					},
 				),
 			},

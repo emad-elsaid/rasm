@@ -71,13 +71,13 @@ func (w *Breadcrumb) InvalidateContent() {
 		}
 
 		if i == len(w.Path)-1 {
-			w.trail.Add(&text.Text{Text: name, Bold: true})
+			w.trail.Add(&text.Text{String: name, Bold: true})
 
 			break
 		}
 
 		w.trail.Add(&button.Button{
-			Text:     text.Text{Text: name},
+			String:   name,
 			Tooltip:  tooltip.Text("Go to " + name),
 			Disabled: !w.Enabled(),
 			Flat:     true,

@@ -12,7 +12,7 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{String: "Scene"}) }
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return rasm.Init(&Flex{Content: []rasm.Widget{content(), content()}})
@@ -23,7 +23,7 @@ func BenchmarkLayout_SetItem(b *testing.B) {
 	f := rasm.Init(&Flex{Direction: Column, Spacing: NoGap})
 
 	for range 3000 {
-		f.Add(&text.Text{Text: "Row"})
+		f.Add(&text.Text{String: "Row"})
 	}
 
 	ctx := rasm.NewContext(f)
@@ -50,10 +50,10 @@ func BenchmarkLayout_Arrange(b *testing.B) {
 			table.Add(&Flex{
 				Spacing: NoGap,
 				Items: []Item{
-					{Widget: &text.Text{Text: "Order"}, Basis: 120},
-					{Widget: &text.Text{Text: "Customer"}, Grow: 1},
-					{Widget: &text.Text{Text: "Paid"}, Basis: 100},
-					{Widget: &text.Text{Text: "$42.50"}, AutoStart: true},
+					{Widget: &text.Text{String: "Order"}, Basis: 120},
+					{Widget: &text.Text{String: "Customer"}, Grow: 1},
+					{Widget: &text.Text{String: "Paid"}, Basis: 100},
+					{Widget: &text.Text{String: "$42.50"}, AutoStart: true},
 				},
 			})
 		}
@@ -76,16 +76,16 @@ func BenchmarkLayout_Measure(b *testing.B) {
 		b.Run("status_edit/rows="+strconv.Itoa(rows), func(b *testing.B) {
 			table := rasm.Init(&Flex{
 				Direction: Column, Spacing: NoGap, DefaultItem: Item{Basis: 44},
-				Items: []Item{{Basis: 40}}, Content: []rasm.Widget{&text.Text{Text: "Orders"}},
+				Items: []Item{{Basis: 40}}, Content: []rasm.Widget{&text.Text{String: "Orders"}},
 			})
 
 			var status *text.Text
 
 			for i := range rows {
-				label := &text.Text{Text: "Pending"}
+				label := &text.Text{String: "Pending"}
 				table.Add(&Flex{AlignItems: Center, Content: []rasm.Widget{
-					&text.Text{Text: "#" + strconv.Itoa(10000+i)},
-					&text.Text{Text: "Ada Lovelace"}, label, &text.Text{Text: "$42.50"},
+					&text.Text{String: "#" + strconv.Itoa(10000+i)},
+					&text.Text{String: "Ada Lovelace"}, label, &text.Text{String: "$42.50"},
 				}})
 
 				if i == 5 {

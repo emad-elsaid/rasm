@@ -197,7 +197,11 @@ func TestField_Display(t *testing.T) {
 func TestField_FromText(t *testing.T) {
 	t.Run("input units convert to the displayed unit", func(t *testing.T) {
 		w := rasm.Init(
-			&Number{Label: text.Text{Text: "Length"}, Suffix: " m", Units: map[string]float64{"cm": 0.01, "mm": 0.001}},
+			&Number{
+				Label:  text.Text{String: "Length"},
+				Suffix: " m",
+				Units:  map[string]float64{"cm": 0.01, "mm": 0.001},
+			},
 		)
 		ctx := rasm.NewContext(w)
 
@@ -596,8 +600,8 @@ func TestNumber_Drag(t *testing.T) {
 
 		root := rasm.Init(&column.Column{})
 
-		a.Label.Text = "A"
-		b.Label.Text = "B"
+		a.Label.String = "A"
+		b.Label.String = "B"
 
 		root.Add(a)
 		root.Add(b)
@@ -711,7 +715,7 @@ func TestNumber_MultiDrag(t *testing.T) {
 
 func TestNumber_Draw(t *testing.T) {
 	t.Run("Label survives editing", func(t *testing.T) {
-		w := rasm.Init(&Number{Label: text.Text{Text: "Count"}, Value: 3, Integer: true})
+		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3, Integer: true})
 		s := coretest.New(w, 200, 32)
 
 		defer s.Close()
@@ -725,8 +729,8 @@ func TestNumber_Draw(t *testing.T) {
 		s.Key("5", "5", 0)
 		s.Key("", "Return", 0)
 		s.Frame()
-		require.Equal(t, "Count", w.Label.Text)
-		require.Equal(t, "5", w.valueCaption.Text)
+		require.Equal(t, "Count", w.Label.String)
+		require.Equal(t, "5", w.valueCaption.String)
 
 		w.Label.SetVisible(false)
 		s.Frame()
@@ -763,7 +767,7 @@ func TestNumber_Init(t *testing.T) {
 
 	t.Run("IntegerOption", func(t *testing.T) {
 		n := rasm.Init(&Number{
-			Label:   text.Text{Text: "Count"},
+			Label:   text.Text{String: "Count"},
 			Value:   5,
 			Integer: true,
 			Vmin:    0.0,
@@ -771,7 +775,7 @@ func TestNumber_Init(t *testing.T) {
 			Vmax:    100.0,
 			HasMax:  true,
 		})
-		require.Equal(t, "Count", n.Label.Text)
+		require.Equal(t, "Count", n.Label.String)
 		require.InDelta(t, 5, n.Defval, 1e-9)
 		require.True(t, n.HasMin)
 		require.True(t, n.HasMax)
@@ -785,12 +789,12 @@ func TestNumber_Init(t *testing.T) {
 		require.Equal(t, 0, n.Precision)
 
 		// explicit options still win
-		n = rasm.Init(&Number{Label: text.Text{Text: "Count"}, Value: 2, Integer: true, Precision: 2, Step: 0.5})
+		n = rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 2, Integer: true, Precision: 2, Step: 0.5})
 		require.InDelta(t, 0.5, n.Step, 1e-9)
 		require.Equal(t, 2, n.Precision)
 		require.True(t, n.Integer)
 
-		n = rasm.Init(&Number{Label: text.Text{Text: "Amount"}, Value: 0.4})
+		n = rasm.Init(&Number{Label: text.Text{String: "Amount"}, Value: 0.4})
 		require.False(t, n.Integer)
 		require.False(t, n.HasMin)
 		require.False(t, n.HasMax)
@@ -798,12 +802,12 @@ func TestNumber_Init(t *testing.T) {
 		require.Equal(t, "0.400", n.Display())
 	})
 	t.Run("NumberModes", func(t *testing.T) {
-		integer := rasm.Init(&Number{Label: text.Text{Text: "Count"}, Value: 4, Integer: true})
+		integer := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 4, Integer: true})
 		require.True(t, integer.Integer)
 		require.InDelta(t, 4.0, integer.Value, 0)
 		require.InDelta(t, 1.0, integer.Step, 0)
 
-		decimal := rasm.Init(&Number{Label: text.Text{Text: "Amount"}, Value: 0.4})
+		decimal := rasm.Init(&Number{Label: text.Text{String: "Amount"}, Value: 0.4})
 		require.False(t, decimal.Integer)
 		require.InDelta(t, 0.4, decimal.Value, 0)
 		require.InDelta(t, 0.1, decimal.Step, 0)

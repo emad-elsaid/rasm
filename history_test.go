@@ -18,7 +18,7 @@ func TestHistory_Redo(t *testing.T) {
 	var changes []bool
 
 	box := rasm.Init(&checkbox.Checkbox{
-		Label: text.Text{Text: "Option"},
+		Label: text.Text{String: "Option"},
 		OnChange: func(checked bool) {
 			changes = append(changes, checked)
 			if len(changes) == 1 || len(changes) >= 5 {

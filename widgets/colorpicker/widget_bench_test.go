@@ -14,7 +14,7 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	source := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}})
+	source := rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}})
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return rasm.Init(&colorpicker.ColorPicker{Swatch: source})

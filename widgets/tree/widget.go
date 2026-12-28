@@ -1276,7 +1276,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 
 		caption.Plain(tr, it.Label, color, rasm.AlignLeft, rd.Pad())
 	} else {
-		caption.Text, caption.Icon = it.Label, it.Icon
+		caption.String, caption.Icon = it.Label, it.Icon
 		caption.Present(lr, color, rasm.AlignLeft)
 	}
 

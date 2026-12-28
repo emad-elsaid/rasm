@@ -729,8 +729,8 @@ func (w *Number) Leave() int {
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	tw := text.PlainWidth(rd, w.Display())
-	if w.Label.Visible() && w.Label.Text != "" {
-		tw += w.Label.Width(rd, w.Label.Text) + text.PlainWidth(rd, ": ")
+	if w.Label.Visible() && w.Label.String != "" {
+		tw += w.Label.Width(rd, w.Label.String) + text.PlainWidth(rd, ": ")
 	}
 
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
@@ -981,7 +981,7 @@ func (w *Number) endMulti(restore bool) {
 
 // LabelValue returns the control's label.
 func (w *Field) LabelValue() string {
-	return w.Label.Text
+	return w.Label.String
 }
 
 // updateOrigin restarts the drag when precision changes.

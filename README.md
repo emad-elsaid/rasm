@@ -31,19 +31,18 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	a := app.New()
-	status := &badge.Badge{Text: text.Text{Text: "Ready"}}
+	status := &badge.Badge{String: "Ready"}
 	root := &column.Column{
 		Padding: 18,
 		Spacing: 12,
 		Content: []rasm.Widget{
 			status,
 			&button.Button{
-				Text:    text.Text{Text: "Click me"},
+				String:  "Click me",
 				OnClick: func() { status.SetText("Hello, Rasm") },
 			},
 		},

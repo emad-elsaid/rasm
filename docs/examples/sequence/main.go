@@ -44,14 +44,14 @@ func pausedClip(data []byte, offset time.Duration) *video.Video {
 }
 
 func clip(data []byte, name string, offset time.Duration) *row.Row {
-	label := rasm.Init(&text.Text{Text: name, Bold: true})
+	label := rasm.Init(&text.Text{String: name, Bold: true})
 
 	return rasm.Init(&row.Row{Content: []rasm.Widget{pausedClip(data, offset), label}})
 }
 
 func showSequence(data []byte) {
 	preview := pausedClip(data, 0)
-	status := rasm.Init(&text.Text{Text: "Scrub the ruler to preview"})
+	status := rasm.Init(&text.Text{String: "Scrub the ruler to preview"})
 
 	var (
 		track *timeline.Timeline

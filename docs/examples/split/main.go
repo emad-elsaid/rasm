@@ -21,14 +21,14 @@ func main() {
 	// #region split
 	left := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Left pane", Bold: true}),
-			rasm.Init(&text.Text{Text: "40% of available width"}),
+			rasm.Init(&text.Text{String: "Left pane", Bold: true}),
+			rasm.Init(&text.Text{String: "40% of available width"}),
 		},
 	})
 	right := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Right pane", Bold: true}),
-			rasm.Init(&text.Text{Text: "60% of available width"}),
+			rasm.Init(&text.Text{String: "Right pane", Bold: true}),
+			rasm.Init(&text.Text{String: "60% of available width"}),
 		},
 	})
 	root := rasm.Init(&split.Split{Left: left, Right: right})
@@ -40,14 +40,14 @@ func alternate() {
 	// #region split-alternate
 	left := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Wide left pane", Bold: true}),
-			rasm.Init(&text.Text{Text: "Drag the divider"}),
+			rasm.Init(&text.Text{String: "Wide left pane", Bold: true}),
+			rasm.Init(&text.Text{String: "Drag the divider"}),
 		},
 	})
 	right := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Right pane", Bold: true}),
-			rasm.Init(&text.Text{Text: "Double-click to reset"}),
+			rasm.Init(&text.Text{String: "Right pane", Bold: true}),
+			rasm.Init(&text.Text{String: "Double-click to reset"}),
 		},
 	})
 	root := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: 0.65, Resizable: true})

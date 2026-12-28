@@ -18,14 +18,14 @@ func main() {
 	}
 
 	// #region checkbox
-	node := &checkbox.Checkbox{Label: text.Text{Text: "Enable shadows"}, Value: 1}
+	node := &checkbox.Checkbox{Label: text.Text{String: "Enable shadows"}, Value: 1}
 	// #endregion checkbox
 	example.Show("checkbox", 440, 100, node)
 }
 
 func alternate() {
 	// #region checkbox-alternate
-	node := &checkbox.Checkbox{Label: text.Text{Text: "Enable shadows"}, Tooltip: tooltip.Text("Use soft shadows")}
+	node := &checkbox.Checkbox{Label: text.Text{String: "Enable shadows"}, Tooltip: tooltip.Text("Use soft shadows")}
 	// #endregion checkbox-alternate
 	example.Show("checkbox", 440, 100, node)
 }

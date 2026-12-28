@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -25,7 +24,7 @@ func TestHostState_Present(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{String: "A"})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -197,7 +196,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{String: "A"})
 	root.Add(child)
 
 	win, err := NewWindow("stall test", rasm.NewContext(root), 64, 64)

@@ -174,7 +174,7 @@ func (w *PropertyInspector) Refresh() {
 			copy(r.field.Values, w.rows[root].field.Values)
 		}
 
-		if r.name.Text != r.field.Name {
+		if r.name.String != r.field.Name {
 			r.name.SetText(r.field.Name)
 		}
 
@@ -199,7 +199,7 @@ func (w *PropertyInspector) Refresh() {
 			caption = "Mixed"
 		}
 
-		if r.editor.Label.Text != caption {
+		if r.editor.Label.String != caption {
 			r.editor.Label.SetText(caption)
 		}
 	}
@@ -290,7 +290,7 @@ func (r *fieldRow) init(w *PropertyInspector, i int) {
 	f := &w.Fields[i]
 
 	r.field, r.source = f, -1
-	r.name.Text, r.name.Icon = f.Name, icons.Unlinked()
+	r.name.String, r.name.Icon = f.Name, icons.Unlinked()
 
 	if len(f.Values) > 0 {
 		r.editor.Value = f.Values[0]

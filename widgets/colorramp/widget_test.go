@@ -424,7 +424,7 @@ func TestColorRamp_Init(t *testing.T) {
 	t.Run("ColorPicker", func(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		cp := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
+		cp := rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		require.Equal(t, "swatch", cp.Type())
 		ctx.Configure(300, 200)

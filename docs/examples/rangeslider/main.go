@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region rangeslider
-	node := &rangeslider.RangeSlider{Label: text.Text{Text: "Playback"}, Low: 24, High: 96, Max: 120, Step: 1}
+	node := &rangeslider.RangeSlider{Label: text.Text{String: "Playback"}, Low: 24, High: 96, Max: 120, Step: 1}
 	// #endregion rangeslider
 	example.Show("rangeslider", 440, 110, node)
 }

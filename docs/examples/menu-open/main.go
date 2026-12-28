@@ -23,8 +23,8 @@ func main() {
 		menu.Separator(),
 		{Text: "Quit", Icon: icons.X(), OnClick: func() {}},
 	}
-	file := &menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: items}
-	bar := &menubar.Menubar{Right: []rasm.Widget{&text.Text{Text: "ready"}}, Content: []rasm.Widget{file}}
+	file := &menubutton.Menubutton{String: "File", Items: items}
+	bar := &menubar.Menubar{Right: []rasm.Widget{&text.Text{String: "ready"}}, Content: []rasm.Widget{file}}
 
 	a := app.New()
 	window := a.NewWindowWith(

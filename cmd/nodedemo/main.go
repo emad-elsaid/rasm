@@ -27,7 +27,7 @@ import (
 
 func graphNode(title string, color colors.Color, x, y float64, items []string) *graphnode.GraphNode {
 	n := rasm.Init(&graphnode.GraphNode{
-		Label:        text.Text{Text: title},
+		Label:        text.Text{String: title},
 		Color:        color,
 		Location:     [2]float64{x, y},
 		InitialWidth: 150,
@@ -141,7 +141,7 @@ func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *g
 	})
 	math.Add(&column.Column{Content: []rasm.Widget{
 		&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.Label.SetText},
-		&checkbox.Checkbox{Label: text.Text{Text: "Clamp"}, Value: 1},
+		&checkbox.Checkbox{Label: text.Text{String: "Clamp"}, Value: 1},
 	}})
 
 	rgb := graphNode("Color", colors.ARGB(0xff83314a), 40, 200, []string{

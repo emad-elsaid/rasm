@@ -91,7 +91,7 @@ func main() {
 
 func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	bar := rasm.Init(&menubar.Menubar{})
-	file := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}})
+	file := rasm.Init(&menubutton.Menubutton{String: "File"})
 
 	file.SetTooltip(tooltip.Text("Open the File menu\nCtrl+O"))
 	file.SetMenuItems([]menu.Item{
@@ -99,7 +99,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}})
+	edit := rasm.Init(&menubutton.Menubutton{String: "Edit"})
 
 	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
@@ -112,12 +112,12 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	section := rasm.Init(&panel.Panel{Title: text.Text{Text: "Menus and tooltips"}})
+	section := rasm.Init(&panel.Panel{Title: text.Text{String: "Menus and tooltips"}})
 
 	body := &section.Body
-	body.Add(rasm.Init(&text.Text{Text: "The File menu is opened programmatically; Auto Save is the current item,"}))
-	body.Add(rasm.Init(&text.Text{Text: "Up highlights Open... while the pointer stays over File."}))
-	body.Add(rasm.Init(&text.Text{Text: "A pie menu replaces the view for the second capture."}))
+	body.Add(rasm.Init(&text.Text{String: "The File menu is opened programmatically; Auto Save is the current item,"}))
+	body.Add(rasm.Init(&text.Text{String: "Up highlights Open... while the pointer stays over File."}))
+	body.Add(rasm.Init(&text.Text{String: "A pie menu replaces the view for the second capture."}))
 	root.Add(section)
 
 	return file

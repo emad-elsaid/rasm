@@ -65,7 +65,7 @@ func (w *Disclosure) Child(i int) rasm.Widget {
 
 // DisplayText returns the heading.
 func (w *Disclosure) DisplayText() string {
-	return w.Title.Text
+	return w.Title.String
 }
 
 // WidgetInfo exposes the heading as a collapsible group.
@@ -86,7 +86,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
-	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.Text)
+	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
 	if !w.showsBody() {
 		return headerWidth, rd.LayoutUnit()
 	}
@@ -189,7 +189,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	}
 
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	w.Title.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title.Text, col, false)
+	w.Title.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title.String, col, false)
 	rd.ClipPop()
 
 	if w.showsBody() {

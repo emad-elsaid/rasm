@@ -7,7 +7,6 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -20,7 +19,7 @@ func main() {
 
 	// #region button
 	node := &button.Button{
-		Text:    text.Text{Text: "Run", Icon: icons.Play()},
+		String: "Run", Icon: icons.Play(),
 		Tooltip: tooltip.Text("Run the current task"),
 	}
 	// #endregion button
@@ -29,7 +28,7 @@ func main() {
 
 func alternate() {
 	// #region button-alternate
-	node := &button.Button{Text: text.Text{Text: "Stop", Icon: icons.Pause()}, Flat: true}
+	node := &button.Button{String: "Stop", Icon: icons.Pause(), Flat: true}
 	// #endregion button-alternate
 	example.Show("button", 440, 100, node)
 }

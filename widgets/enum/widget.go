@@ -185,7 +185,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 
 		caption := rasm.As[*text.Text](n.labels.Child(i + 1))
 
-		caption.Text, caption.Icon = label, n.ItemIcon(i)
+		caption.String, caption.Icon = label, n.ItemIcon(i)
 		caption.Choice(s, nil, w.Text, align, st)
 	}
 }

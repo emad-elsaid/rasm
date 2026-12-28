@@ -34,8 +34,8 @@ func (p *replacedPopup) Destroy() {
 func TestPopover_Press(t *testing.T) {
 	for _, action := range []string{"close", "detach"} {
 		t.Run(action+" while replacing popup", func(t *testing.T) {
-			field := &text.Text{Text: "Value"}
-			owner := &Popover{Text: text.Text{Text: "Open"}, Content: []rasm.Widget{field}}
+			field := &text.Text{String: "Value"}
+			owner := &Popover{String: "Open", Content: []rasm.Widget{field}}
 			root := &column.Column{Content: []rasm.Widget{owner}}
 			ctx := rasm.NewContext(root)
 
@@ -59,7 +59,7 @@ func TestPopover_Press(t *testing.T) {
 
 	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
-		panel := rasm.Init(&Popover{Text: text.Text{Text: "Edit"}, Content: []rasm.Widget{field}})
+		panel := rasm.Init(&Popover{String: "Edit", Content: []rasm.Widget{field}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panel}}), 480, 360)
 
 		defer s.Close()
@@ -197,7 +197,7 @@ func TestBody(t *testing.T) {
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := Body(pop)
-		keep := rasm.Init(&text.Text{Text: "survives"}).BaseWidget()
+		keep := rasm.Init(&text.Text{String: "survives"}).BaseWidget()
 		body.Add(keep)
 		root.Add(pop)
 		ctx.Layout()
@@ -212,8 +212,8 @@ func TestBody(t *testing.T) {
 	})
 
 	t.Run("PopoverButton", func(t *testing.T) {
-		label := rasm.Init(&text.Text{Text: "inside"})
-		pop := rasm.Init(&Popover{Text: text.Text{Text: "Open", Icon: icons.File()}, Content: []rasm.Widget{label}})
+		label := rasm.Init(&text.Text{String: "inside"})
+		pop := rasm.Init(&Popover{String: "Open", Icon: icons.File(), Content: []rasm.Widget{label}})
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.DisplayText())
 		require.Equal(t, icons.File(), pop.Icon)
