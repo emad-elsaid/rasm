@@ -309,6 +309,9 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 
 	if ctx := n.Ctx(); ctx != nil {
 		animating = ctx.AnimRunning(n)
+		if lift := ctx.Overlay(); lift.Node == &n.Base {
+			ctx.DirtyRect(lift.Bounds.Union(panelLiftRect(n)))
+		}
 	}
 
 	if n.Collapsed && !animating {

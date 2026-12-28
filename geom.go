@@ -10,3 +10,11 @@ type Geom struct {
 	HasClip    bool
 	Clip       image.Rectangle
 }
+
+func (g *Geom) clip(r image.Rectangle) image.Rectangle {
+	if g != nil && g.HasClip {
+		return r.Intersect(g.Clip)
+	}
+
+	return r
+}
