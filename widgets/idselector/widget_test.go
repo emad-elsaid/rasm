@@ -495,6 +495,81 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildRedo(t *testing.T) {
+	t.Run("nested paste during child callback", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) {
+			w.Name.OnChange = nil
+			pasteName(s, w, "Y")
+		}
+
+		pasteName(s, w, "X")
+
+		check := func(name string) {
+			t.Helper()
+			require.Equal(t, name, w.Value())
+			require.Equal(t, []string{name, "B"}, w.Names())
+			require.Equal(t, 0, int(w.Browse.Value))
+		}
+
+		check("Y")
+		require.True(t, s.Ctx.History.Undo())
+		check("X")
+		require.True(t, s.Ctx.History.Undo())
+		check("A")
+
+		require.True(t, s.Ctx.History.Redo())
+		check("X")
+		require.True(t, s.Ctx.History.Redo())
+		check("Y")
+	})
+
+	t.Run("selection follows renamed original item", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "B")
+		w.SetValueSilent("A")
+		w.Name.SetValueString("X")
+		require.Equal(t, []string{"X", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "X", w.Value())
+		require.Equal(t, 0, int(w.Browse.Value))
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, 1, int(w.Browse.Value))
+	})
+
+	t.Run("selection preserves the preceding rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "X")
+		pasteName(s, w, "B")
+		w.SetValueSilent("X")
+		w.Name.SetValueString("Z")
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "Z", w.Value())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+	})
+
 	t.Run("child callback rewrites pending rename", func(t *testing.T) {
 		w, s := selectorSession("A")
 

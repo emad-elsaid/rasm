@@ -34,13 +34,20 @@ type IDSelector struct {
 	committed string // Name before either child runs BeforeChange.
 	unlisted  string // Browser value when its index has no matching item.
 	items     map[string]*selectorItem
-	editing   *selectorItem
+	editing   *nameEdit
 	suspended [5]bool
 }
 
 type selectorItem struct {
 	name string
 	redo *string
+}
+
+type nameEdit struct {
+	item     *selectorItem
+	original string
+	previous *string
+	renamed  bool
 }
 
 // Init binds the controls and selects the name in the browser.
@@ -129,7 +136,7 @@ func (w *IDSelector) InvalidateContent() {
 
 // CoalesceChildText keeps rewrites and drag steps on the same item together.
 func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
-	return child == &w.Name.Base && w.editing != nil && w.editing.name == w.editTarget()
+	return child == &w.Name.Base && w.editing != nil && w.editing.item.name == w.editTarget()
 }
 
 // ChildUndo records the original name before an edit, or the item before a pick.
@@ -138,19 +145,28 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 		return nil
 	}
 
-	item := w.item(w.Name.Text)
 	if child == &w.Browse.Base {
+		item := w.item(w.Name.Text)
+
 		return func() { w.restoreChildUndo(child, item.name, item) }
 	}
 
-	w.editing = item
-	item.redo = nil
+	item := w.item(w.editTarget())
+	edit := &nameEdit{item: item, original: item.name, previous: item.redo}
+	draft := w.Name.Text
 
-	name := item.name
+	item.redo = nil
+	w.editing = edit
 
 	return func() {
+		if !edit.renamed {
+			w.restoreChildUndo(child, item.name, item)
+
+			return
+		}
+
 		item.redo = nil
-		w.restoreChildUndo(child, name, item)
+		w.restoreChildUndo(child, draft, item)
 	}
 }
 
@@ -160,7 +176,8 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 		return w.ChildUndo(child)
 	}
 
-	item := w.editing
+	edit := w.editing
+	item := edit.item
 	name := item.name
 	selection := item
 
@@ -168,6 +185,13 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 		name = w.Name.Text
 	} else {
 		selection = w.item(w.Name.Text)
+	}
+
+	edit.renamed = name != edit.original
+	if !edit.renamed {
+		item.redo = edit.previous
+
+		return func() { w.restoreChildUndo(child, selection.name, selection) }
 	}
 
 	item.redo = &name
