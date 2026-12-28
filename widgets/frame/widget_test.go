@@ -3,13 +3,70 @@
 package frame
 
 import (
+	"image"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestFrame_DrawTree(t *testing.T) {
+	build := func(cached bool) (*Frame, *text.Text) {
+		child := &text.Text{Text: "before"}
+		panel := rasm.Init(&Frame{Content: []rasm.Widget{child}, CachePaint: cached})
+		panel.SetChildLayout(child, Item{Manager: GeomPlace, Relwidth: 1, Relheight: 1})
+
+		root := rasm.Init(&Frame{Content: []rasm.Widget{panel}})
+		root.SetChildLayout(panel, Item{Manager: GeomPlace, Relwidth: 1, Relheight: 1})
+
+		return root, child
+	}
+
+	var want [][]uint32
+
+	for _, cached := range []bool{false, true} {
+		root, child := build(cached)
+		ctx := rasm.NewContext(root)
+		r := gpu.NewRaster(180, 40)
+		width := 180
+
+		for i, step := range []string{"initial", "repaint", "edit", "redraw", "damage", "repaint", "resize", "theme"} {
+			switch step {
+			case "repaint":
+				root.Invalidate()
+			case "edit":
+				child.SetText("changed")
+			case "redraw":
+				child.Text = "redrawn"
+
+				root.Redraw()
+			case "damage":
+				child.Text = "external"
+
+				ctx.DirtyRect(image.Rect(0, 0, width, 40))
+			case "resize":
+				width = 140
+			case "theme":
+				ctx.SetTheme("light")
+			}
+
+			_, err := ctx.Render(r, width, 40, false)
+			require.NoError(t, err)
+
+			if cached {
+				require.Equal(t, want[i], r.Pixels(), step)
+			} else {
+				want = append(want, slices.Clone(r.Pixels()))
+			}
+		}
+
+		ctx.Free()
+	}
+}
 
 func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 	t.Helper()

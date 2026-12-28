@@ -8,3 +8,15 @@ geometry, `SetGridWeight` assigns extra space and a minimum size to a track.
 
 Pass `1` for columns or `0` for rows as the first argument. This example
 gives the first column a minimum width of 120 pixels.
+
+## Static panels
+
+Set `CachePaint: true` on a frame with static content to reuse its drawing
+when another widget triggers a repaint. Rasm can skip drawing callbacks for
+the frame's children. Keep animations, live images, and callbacks with side effects
+outside cached frames. Call `Redraw()` on the frame after editing fields
+directly.
+
+Software rendering stores the pixels before and after drawing. Native
+renderers can replay drawing commands. If the clip changes or the renderer
+can't reuse the drawing, the frame draws its children as usual.
