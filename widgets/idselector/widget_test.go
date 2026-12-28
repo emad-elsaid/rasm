@@ -719,6 +719,38 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("redo rename after a one-time silent redirect", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(name string) {
+			if name == "X" {
+				w.OnChange = nil
+				w.SetValueSilent("B")
+			}
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+
+		pasteName(s, w, "Y")
+		require.Equal(t, []string{"X", "Y"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "Y"}, w.Names())
+	})
+
 	t.Run("undo rename after restoring only the field", func(t *testing.T) {
 		w, s := selectorSession("A")
 

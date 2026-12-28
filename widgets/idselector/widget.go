@@ -128,6 +128,20 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 		return nil
 	}
 
+	// A rename callback can select a different item before the redo snapshot.
+	if child == &w.Name.Base && w.selection != nil && *w.selection != w.Name.Text {
+		item, renamed := w.selection, *w.selection
+		name, selection := w.Name.Text, new(w.Name.Text)
+
+		w.selection = selection
+
+		return func() {
+			w.selection = item
+			w.renameItem(*item, renamed)
+			w.restoreChildUndo(child, name, selection)
+		}
+	}
+
 	if w.selection == nil {
 		w.selection = new(w.Name.Text)
 	}
@@ -211,7 +225,7 @@ func (w *IDSelector) SetValueSilent(name string) {
 		return
 	}
 
-	if w.Name.Text != name {
+	if w.Name.Text != name && !w.Name.Changing() {
 		w.selection = nil
 	}
 
@@ -348,6 +362,8 @@ func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *
 
 	if w.Name.Text == name {
 		w.selection = selection
+	} else {
+		w.selection = nil
 	}
 }
 
@@ -384,24 +400,26 @@ func (w *IDSelector) bindChanges() {
 	}
 }
 
-// idSelectorRenamed renames the selected item in place when the name is unused.
-func idSelectorRenamed(n *IDSelector, previous string) {
-	name := n.Name.Text
-	oldIndex := slices.Index(n.Browse.Items, previous)
+func (w *IDSelector) renameItem(previous, name string) {
+	oldIndex := slices.Index(w.Browse.Items, previous)
 
-	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(n.Browse.Items, name) {
-		items := n.Names()
+	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(w.Browse.Items, name) {
+		items := w.Names()
 
 		items[oldIndex] = name
-		if n.selection != nil {
-			*n.selection = name
+		if w.selection != nil {
+			*w.selection = name
 		}
 
-		n.SetNames(items)
+		w.SetNames(items)
 	} else {
-		n.selection = nil
+		w.selection = nil
 	}
+}
 
+// idSelectorRenamed renames the selected item in place when the name is unused.
+func idSelectorRenamed(n *IDSelector, previous string) {
+	n.renameItem(previous, n.Name.Text)
 	n.syncBrowse()
 	rasm.ChangeEvent{N: &n.Base}.Deliver()
 }
