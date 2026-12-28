@@ -132,7 +132,7 @@ func recordEdit(u undoEntry) {
 
 	owner := n.logicalParent()
 	captureChildren := func(child *Base) bool {
-		return ctx.History.captureChildren(owner, child) && !ctx.closed && n.Ctx() == ctx
+		return ctx.History.captureChildren(owner, child) && !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
 	}
 
 	// Finish the same child's previous snapshot before its next capture consumes a redirect.

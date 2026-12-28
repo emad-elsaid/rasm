@@ -33,34 +33,47 @@ func (w *childCaptureFixture) ChildUndo(*Base) func() {
 }
 
 func TestHistory_Undo(t *testing.T) {
-	t.Run("sibling snapshot remounts the incoming child", func(t *testing.T) {
-		root := &childCaptureFixture{}
-		InitBase(root, root.Component())
+	for _, action := range []string{"remounts", "reparents"} {
+		t.Run("sibling snapshot "+action+" the incoming child", func(t *testing.T) {
+			root := &childCaptureFixture{}
+			InitBase(root, root.Component())
 
-		first, next := newPropFixture(), newPropFixture()
-		root.Add(first)
-		root.Add(next)
+			first, next := newPropFixture(), newPropFixture()
+			root.Add(first)
+			root.Add(next)
 
-		ctx := NewContext(root)
-		defer ctx.Free()
+			other := newTestStack()
+			ctx := NewContext(newTestStack(root, other))
 
-		inputBegin(ctx)
-		first.SetValue(1)
+			defer ctx.Free()
 
-		root.capture = func() {
-			root.capture = func() {
-				root.Remove(next)
-				t.Cleanup(NewContext(next).Free)
+			inputBegin(ctx)
+			first.SetValue(1)
+
+			move := func() { other.Add(next) }
+			if action == "remounts" {
+				move = func() {
+					root.Remove(next)
+					t.Cleanup(NewContext(next).Free)
+				}
 			}
-		}
 
-		RecordUndo(next, UndoNumber)
-		inputEnd(ctx)
-		require.NotSame(t, ctx, next.Ctx())
+			root.capture = func() { root.capture = move }
 
-		depth, _ := ctx.History.Depth()
-		require.Equal(t, 1, depth)
-	})
+			RecordUndo(next, UndoNumber)
+			inputEnd(ctx)
+
+			if action == "reparents" {
+				require.Same(t, ctx, next.Ctx())
+				require.Same(t, other, next.ParentWidget())
+			} else {
+				require.NotSame(t, ctx, next.Ctx())
+			}
+
+			depth, _ := ctx.History.Depth()
+			require.Equal(t, 1, depth)
+		})
+	}
 
 	t.Run("replacement at the same position during child capture", func(t *testing.T) {
 		root := &childCaptureFixture{}
