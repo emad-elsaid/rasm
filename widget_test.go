@@ -1055,6 +1055,29 @@ func TestContext_PreservesFocus(t *testing.T) {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
+	t.Run("committing the edit returns the borrowed field", func(t *testing.T) {
+		editor := rasm.Init(&textfield.TextField{})
+		field := rasm.Init(&textfield.TextField{})
+		owner := rasm.Init(&column.Column{Content: []rasm.Widget{editor, field}})
+		s := coretest.New(owner, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+		s.Key("x", "x", 0)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &field.Base}, owner, nil)
+		require.Same(t, s.Ctx.Popups.At(0), field.Parent())
+
+		editor.OnChange = func(string) { s.Ctx.Popups.CloseAll() }
+
+		taken := s.Ctx.TakeFocus(field)
+
+		require.Equal(t, "x", editor.Text)
+		require.Same(t, &owner.Base, field.Parent())
+		require.False(t, taken)
+		require.Nil(t, s.Focus())
+	})
+
 	t.Run("placement opens first capturing child", func(t *testing.T) {
 		editor := rasm.Init(&textfield.TextField{})
 		s := coretest.New(editor, 400, 300)

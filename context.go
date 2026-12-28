@@ -1203,9 +1203,11 @@ func (ctx *Context) TakeFocus(w Widget) bool {
 	}
 
 	if ctx.Focus != nil && ctx.Focus != n {
+		popup := ctx.Popups.containing(n)
+
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || !ctx.canFocus(n) {
+		if ctx.Focus != nil || popup != ctx.Popups.containing(n) || !ctx.canFocus(n) {
 			return false
 		}
 	}
@@ -3878,7 +3880,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 // With RASM_CHECK_DAMAGE=1, a full redraw reveals pixels missed by the partial frame.
 func (ctx *Context) checkDamage(frame *renderFrame) {
 	on := os.Getenv("RASM_CHECK_DAMAGE")
-	if on != "1" {
+	if on != "1" || ctx.NeedsRender() {
 		return
 	}
 

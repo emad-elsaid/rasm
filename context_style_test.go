@@ -107,6 +107,8 @@ func (p *popupProbe) Draw(*rasm.Renderer) {
 
 func TestPopupStack_CloseAfter(t *testing.T) {
 	t.Run("partial repaint keeps damage from child dismissal", func(t *testing.T) {
+		t.Setenv("RASM_CHECK_DAMAGE", "1")
+
 		ctx := rasm.NewContext(newDot())
 		t.Cleanup(ctx.Free)
 
@@ -140,6 +142,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 1, ctx.Popups.Len())
 		require.True(t, ctx.NeedsRender())
+		require.Equal(t, childPixel, r.Pixels()[outside])
 		require.NotEqual(t, childPixel, r.Pixels()[0])
 
 		regions, err := ctx.Render(r, 64, 48, false)
@@ -147,6 +150,16 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 		require.Positive(t, regions)
 		require.Equal(t, r.Pixels()[0], r.Pixels()[outside])
 		require.False(t, ctx.NeedsRender())
+
+		draws := 0
+
+		outer.draw = func() { draws++ }
+
+		ctx.DirtyRect(rasm.Pixels(0, 0, 8, 8))
+
+		_, err = ctx.Render(r, 64, 48, false)
+		require.NoError(t, err)
+		require.Equal(t, 2, draws, "stable partial frames still get a diagnostic redraw")
 	})
 
 	t.Run("close nested popup during damage request", func(t *testing.T) {
