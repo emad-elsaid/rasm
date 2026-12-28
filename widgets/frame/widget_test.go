@@ -34,10 +34,12 @@ func TestFrame_DrawTree(t *testing.T) {
 		r := gpu.NewRaster(180, 40)
 		width := 180
 
-		for i, step := range []string{"initial", "repaint", "edit", "redraw", "damage", "repaint", "resize", "theme"} {
+		for i, step := range []string{"initial", "repaint", "shadow", "edit", "redraw", "damage", "repaint", "resize", "theme"} {
 			switch step {
 			case "repaint":
 				root.Invalidate()
+			case "shadow":
+				ctx.SetTextShadow(!ctx.TextShadow())
 			case "edit":
 				child.SetText("changed")
 			case "redraw":

@@ -11,6 +11,27 @@ import (
 func TestPaintCache_Draw(t *testing.T) {
 	red := [4]float32{1, 0, 0, 1}
 
+	t.Run("detach during replay stops the old stream", func(t *testing.T) {
+		r := NewRaster(20, 20)
+		calls := 0
+		s := &FuncSink{BorrowTriangles: true, TrianglesFunc: func(_ [][2]float32, _ [][4]float32) {
+			calls++
+			if calls == 3 {
+				r.DetachSink()
+			}
+		}}
+		r.AttachSink(s)
+
+		var cache PaintCache
+
+		cache.Draw(r, func() {
+			r.FillRect(0, 0, 10, 10, red)
+			r.FillRect(10, 10, 10, 10, red)
+		})
+		cache.Draw(r, func() { t.Fatal("unexpected redraw") })
+		require.Equal(t, 3, calls)
+	})
+
 	t.Run("software requires matching backdrop", func(t *testing.T) {
 		r := NewRaster(20, 20)
 		calls := 0

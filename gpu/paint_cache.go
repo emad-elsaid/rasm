@@ -52,6 +52,10 @@ func (c *PaintCache) replay(r *Raster) bool {
 
 		for _, op := range c.ops {
 			op(s)
+
+			if r.stream != c.stream {
+				return true // The old target is gone; don't redraw into its replacement.
+			}
 		}
 
 		r.stream.valid = false

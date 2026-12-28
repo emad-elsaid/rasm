@@ -136,6 +136,7 @@ type panelPaint struct {
 	theme             *theme.Theme
 	scale, fontScale  float32
 	shadow, direction int
+	textShadow        bool
 }
 
 func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
@@ -143,7 +144,7 @@ func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
 		return false
 	}
 
-	if p.theme != rd.ThemeSnapshot() {
+	if p.theme != rd.ThemeSnapshot() || p.textShadow != rd.TextShadow() {
 		return false
 	}
 
@@ -716,7 +717,7 @@ func (w *Frame) DrawTree(rd *rasm.Renderer) {
 		w.paint = &panelPaint{
 			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
 			scale: rd.Scale(), fontScale: rd.TextScale,
-			shadow: rd.Shadow, direction: rd.TextDirection,
+			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
 		}
 	}
 
