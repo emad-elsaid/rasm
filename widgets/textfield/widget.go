@@ -111,7 +111,7 @@ func (w *TextField) SetTextValue(s string) {
 
 // SetValueString synchronizes the active buffer and notifies listeners on change.
 func (w *TextField) SetValueString(s string) {
-	if w.Text == s || !w.prepareChange(rasm.UndoText) {
+	if w.Text == s || !w.prepareChange(rasm.UndoTextReplace) {
 		return
 	}
 

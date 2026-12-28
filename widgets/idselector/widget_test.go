@@ -587,6 +587,56 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 	})
 }
 
+func TestIDSelector_RenameSnapshot(t *testing.T) {
+	t.Run("browse during child change discards draft", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) {
+			w.Name.OnChange = nil
+			w.Browse.SetValue(1)
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+	})
+
+	t.Run("clear undone in child callback stays independent of rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) {
+			w.Name.OnChange = nil
+
+			require.True(t, s.Ctx.History.Undo())
+		}
+
+		pasteName(s, w, "")
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Empty(t, w.Value())
+
+		w.SetValueSilent("A")
+		w.Name.SetValueString("Z")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "Z", w.Value())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Empty(t, w.Value())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+	})
+}
+
 func TestIDSelector_ChildRedo(t *testing.T) {
 	for _, tc := range []struct {
 		draft, first string

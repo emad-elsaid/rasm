@@ -256,8 +256,8 @@ func coalesceChild(owner *Base, entry *undoEntry, kind int) bool {
 	return entry.pending && previous == UndoText && kind == UndoText
 }
 
-func childSnapshot(owner childHistory, child *Base, slot int) func() {
-	if redo, ok := owner.(interface{ ChildRedo(child *Base) func() }); ok && slot == 1 {
+func childSnapshot(owner childHistory, child *Base, modelRedo bool) func() {
+	if redo, ok := owner.(interface{ ChildRedo(child *Base) func() }); ok && modelRedo {
 		return redo.ChildRedo(child)
 	}
 
@@ -269,7 +269,7 @@ func undoCapture(u *undoEntry, slot int) bool {
 		(u.kind == UndoNumber || u.kind == UndoText || u.kind == UndoTextReplace) {
 		ctx := u.node.Ctx()
 
-		u.restore[slot] = childSnapshot(owner, u.node, slot)
+		u.restore[slot] = childSnapshot(owner, u.node, slot == 1 && u.restore[0] != nil)
 		if u.restore[slot] != nil {
 			return true
 		}

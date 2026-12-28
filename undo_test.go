@@ -109,6 +109,10 @@ func (w *childUndoFixture) ChildUndo(*Base) func() {
 	return nil
 }
 
+func (*childUndoFixture) ChildRedo(*Base) func() {
+	return func() {}
+}
+
 type childCaptureFixture struct {
 	stackFixture
 	capture  func()
@@ -631,6 +635,26 @@ func TestHistory_CaptureChildren(t *testing.T) {
 }
 
 func TestUndoCapture(t *testing.T) {
+	t.Run("plain child keeps its own redo value", func(t *testing.T) {
+		root := &childUndoFixture{}
+		InitBase(root, root.Component())
+
+		field := newPropFixture()
+		root.Add(field)
+
+		ctx := NewContext(root)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		field.SetValue(1)
+		inputEnd(ctx)
+
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, field.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 1, field.Value, 0)
+	})
+
 	for _, action := range []string{"close", "detach"} {
 		t.Run(action+" before child undo fallback", func(t *testing.T) {
 			root := &childUndoFixture{}

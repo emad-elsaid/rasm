@@ -45,10 +45,11 @@ type selectorItem struct {
 }
 
 type nameEdit struct {
-	item     *selectorItem
-	original string
-	previous *string
-	renamed  bool
+	item      *selectorItem
+	original  string
+	previous  *string
+	renamed   bool
+	discarded bool
 }
 
 // Init binds the controls and selects the name in the browser.
@@ -147,7 +148,10 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 	}
 
 	if child == &w.Browse.Base {
-		item := w.item(w.Name.Text)
+		item := w.item(w.editTarget())
+		if w.Name.Text != item.name && w.editing != nil {
+			w.editing.discarded = true
+		}
 
 		return func() { w.restoreChildUndo(child, item.name, item) }
 	}
@@ -179,7 +183,11 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 
 	edit := w.editing
 	item := edit.item
-	name, selection := w.renameSnapshot(item)
+
+	name, selection := item.name, item
+	if !edit.discarded {
+		name, selection = w.renameSnapshot(item)
+	}
 
 	edit.renamed = name != edit.original
 	if !edit.renamed {
@@ -426,7 +434,7 @@ func (w *IDSelector) editTarget() string {
 
 func (w *IDSelector) renameSnapshot(item *selectorItem) (string, *selectorItem) {
 	draft := w.Name.Text
-	if draft == item.name || w.editTarget() == item.name && !slices.Contains(w.Browse.Items, draft) {
+	if draft == item.name || draft != "" && w.items[w.editTarget()] == item && !slices.Contains(w.Browse.Items, draft) {
 		return draft, item
 	}
 
