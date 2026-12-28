@@ -22,14 +22,14 @@ import (
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
 	rasm.Base
-	layout    flex.Layout
-	browse    *dropdown.Dropdown
-	name      *textfield.TextField
-	unmatched string
-	fake      *toggle.Toggle
-	icon      icons.Icon
-	onNew     func(string)
-	onUnlink  func()
+	layout   flex.Layout
+	browse   *dropdown.Dropdown
+	name     *textfield.TextField
+	initial  string
+	fake     *toggle.Toggle
+	icon     icons.Icon
+	onNew    func(string)
+	onUnlink func()
 }
 
 // New combines browsing, renaming, fake-user, duplicate and unlink controls.
@@ -61,10 +61,11 @@ func New(items []string, value string, o Opt) *IDSelector {
 	})
 
 	root := &IDSelector{
-		browse: browse, name: name, fake: fake,
+		browse: browse, name: name, fake: fake, initial: value,
 		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
 	root.syncBrowse()
+	root.setBrowseDefault()
 
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	root.layout.Init(root, options, []rasm.Widget{browse, name, fake, dup, unlink})
@@ -75,12 +76,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		}
 	}})
 	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
-		value := idBrowseValue(browse)
-		if int(browse.Value) == len(browse.Items) {
-			value = root.unmatched
-		}
-
-		updateIDSelection(root, value, true)
+		root.browseChanged()
 	}})
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
 		idSelectorRenamed(root, name.Text)
@@ -227,6 +223,36 @@ func setIDItems(n *IDSelector, items []string) {
 	n.browse.SetItems(items)
 	n.browse.SetIcons(marks)
 	n.syncBrowse()
+	n.setBrowseDefault()
+}
+
+func (w *IDSelector) browseChanged() {
+	b := w.browse
+	if int(b.Value) > len(b.Items) {
+		// Undo restores the unmatched text from the field's entry.
+		return
+	}
+
+	value := idBrowseValue(b)
+	if b.NoUndo {
+		// Save the text and the prior selection in the same interaction.
+		rasm.RecordUndo(w.name, rasm.UndoText)
+		w.syncBrowse()
+		rasm.RecordUndo(b, rasm.UndoNumber)
+	}
+
+	w.SetValue(value)
+}
+
+func (w *IDSelector) setBrowseDefault() {
+	b := w.browse
+	i := slices.Index(b.Items, w.initial)
+
+	if i < 0 || w.initial == "" {
+		i = len(b.Items)
+	}
+
+	b.SetDefault(float64(i))
 }
 
 func (w *IDSelector) syncBrowse() {
@@ -238,12 +264,14 @@ func (w *IDSelector) syncBrowse() {
 	name := w.Value()
 	i := slices.Index(b.Items, name)
 
-	if i < 0 || name == "" {
-		// Choice clamps negative indices to zero, so use the first index past the list.
+	// Reserve separate indices for an empty field and unmatched text.
+	if name == "" {
 		i = len(b.Items)
-		w.unmatched = name
+	} else if i < 0 {
+		i = len(b.Items) + 1
 	}
 
+	b.NoUndo = i > len(b.Items)
 	b.SetValueInitial(float64(i))
 }
 
@@ -275,7 +303,7 @@ func idSelectorRenamed(n *IDSelector, name string) {
 		setIDItems(n, items)
 	} else {
 		// Undo must clear the selection before restoring unmatched text.
-		if oldIndex == len(items) && name != "" && slices.Contains(items, name) {
+		if oldIndex > len(items) && name != "" && slices.Contains(items, name) {
 			rasm.RecordUndo(n.browse, rasm.UndoNumber)
 		}
 

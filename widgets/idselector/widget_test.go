@@ -17,6 +17,38 @@ import (
 )
 
 func TestIDSelector_SetValue(t *testing.T) {
+	t.Run("undo clearing after browsing from an unmatched name", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "missing", Opt{})
+		s := coretest.New(n, 320, 100)
+
+		defer s.Close()
+
+		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Frame()
+		s.Key("", "Down", 0)
+		s.Key("", "Down", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "B", n.Value())
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("", "BackSpace", 0)
+		s.Key("", "Return", 0)
+		require.Empty(t, n.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", n.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing", n.Value())
+		require.Empty(t, idBrowseValue(n.browse))
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Empty(t, n.Value())
+		require.Equal(t, []string{"A", "B"}, n.Names())
+	})
+
 	t.Run("undo browsing from an empty name", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "", Opt{})
 		s := coretest.New(n, 320, 100)
@@ -294,6 +326,39 @@ func TestIDSelector_Arrange(t *testing.T) {
 }
 
 func TestIDSelector_Names(t *testing.T) {
+	t.Run("empty default", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		n.browse.Reset()
+		require.Empty(t, n.Value())
+		require.Empty(t, idBrowseValue(n.browse))
+	})
+
+	t.Run("reset after replacement", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "B", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		n.SetNames([]string{"B", "A"})
+		n.SetValueSilent("A")
+		n.browse.Reset()
+		require.Equal(t, "B", n.Value())
+
+		n.SetNames([]string{"A"})
+		n.SetValueSilent("A")
+		n.browse.Reset()
+		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Value())
+
+		n.SetNames([]string{"A", "B"})
+		n.browse.Reset()
+		require.Equal(t, "B", n.Value())
+	})
+
 	var changed string
 
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{

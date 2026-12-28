@@ -22,6 +22,8 @@ Read the name with `selector.Value()`. Call `selector.SetValue(name)` to notify 
 
 An empty or unmatched name leaves the dropdown without a selection.
 The field keeps the text, and editing it leaves the available names unchanged.
+Resetting the dropdown selects the initial name, even after you reorder the list.
+If the initial name is empty or missing from the list, reset clears the field.
 
 ## Examples
 
