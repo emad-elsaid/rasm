@@ -114,6 +114,29 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 }
 
 func TestIDSelector_CoalesceChildText(t *testing.T) {
+	t.Run("replacement with the same name owns its rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			w.SetNames([]string{"B"})
+			w.SetNames([]string{"X", "B"})
+			w.Name.SetValueString("Y")
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, []string{"Y", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Y", "B"}, w.Names())
+		require.Equal(t, "Y", w.Value())
+	})
+
 	for _, tc := range []struct {
 		name, initial  string
 		paste, replace bool
@@ -716,6 +739,26 @@ func TestIDSelector_ChildRedo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("undo reconnects the preceding rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "X")
+		pasteName(s, w, "Y")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		w.Name.SetValueString("Z")
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.Equal(t, "Z", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Y", "B"}, w.Names())
+	})
+
 	t.Run("redo selection follows programmatic rename", func(t *testing.T) {
 		w, s := selectorSession("A")
 
@@ -1393,6 +1436,28 @@ func TestIDSelector_RenameItem(t *testing.T) {
 			require.Equal(t, "X", w.Value())
 		})
 	}
+}
+
+func TestIDSelector_RestoreRename(t *testing.T) {
+	t.Run("duplicate blocks list-only undo without notifying", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "X")
+		w.SetNames([]string{"X", "B", "A"})
+		w.SetValueSilent("A")
+
+		var changes []string
+
+		w.OnChange = func(name string) { changes = append(changes, name) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B", "A"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, 2, int(w.Browse.Value))
+		require.Empty(t, changes)
+	})
 }
 
 func TestIdSelectorRenamed(t *testing.T) {

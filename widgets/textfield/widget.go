@@ -346,8 +346,15 @@ func (w *TextField) Key(e *input.Event) int {
 		return 1
 	}
 
-	if w.Live && res == text.Changed && before != te.Text && !w.commit(te.Text, rasm.UndoText) {
-		return 1
+	if w.Live && res == text.Changed && before != te.Text {
+		kind := rasm.UndoText
+		if e.Ctrl() && input.KeysymIs(e.Keysym, "v") || input.KeysymIs(e.Keysym, "Paste") {
+			kind = rasm.UndoTextReplace
+		}
+
+		if !w.commit(te.Text, kind) {
+			return 1
+		}
 	}
 
 	if res == text.Confirm && w.EventsEnabled() {

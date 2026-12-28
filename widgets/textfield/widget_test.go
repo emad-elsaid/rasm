@@ -239,6 +239,30 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("focused live paste ends typing burst after confirmation", func(t *testing.T) {
+		field := rasm.Init(&TextField{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.SetClipboard("b")
+		s.Key("", "v", input.Ctrl)
+		s.Key("", "Return", 0)
+		require.Nil(t, field.Edit)
+		require.Equal(t, "ab", field.Text)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "ab", field.Text)
+	})
+
 	t.Run("undo typing burst inside change callback", func(t *testing.T) {
 		field := rasm.Init(&TextField{Live: true})
 		s := coretest.New(field, 200, 40)

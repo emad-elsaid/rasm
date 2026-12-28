@@ -137,7 +137,7 @@ func (w *IDSelector) InvalidateContent() {
 
 // CoalesceChildText keeps rewrites and drag steps on the same item together.
 func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
-	return child == &w.Name.Base && w.editing != nil && w.editing.item.name == w.editTarget()
+	return child == &w.Name.Base && w.editing != nil && w.items[w.editTarget()] == w.editing.item
 }
 
 // ChildUndo records the original name before an edit, or the item before a pick.
@@ -168,6 +168,8 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 
 		item.redo = nil
 		w.restoreRename(item, name, selection)
+
+		item.redo = edit.previous
 	}
 }
 
@@ -456,7 +458,12 @@ func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, item *selec
 	switch child {
 	case &w.Name.Base:
 		if name == w.Name.Text && name != item.name {
-			idSelectorRenamed(w, item)
+			renamed := w.renameItem(item, name)
+			w.syncBrowse()
+
+			if renamed {
+				rasm.ChangeEvent{N: &w.Base}.Deliver()
+			}
 
 			return
 		}
