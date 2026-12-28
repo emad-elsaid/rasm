@@ -57,8 +57,9 @@ func (*Viewport) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
-// InvalidateContent marks the retained scene stale for the next draw.
+// InvalidateContent refreshes touch drag handling and marks the scene stale.
 func (v *Viewport) InvalidateContent() {
+	v.Meta.Flags = v.Meta.Flags&^rasm.ClsDrags | v.WidgetInfo().Flags&rasm.ClsDrags
 	v.dirty = true
 }
 
