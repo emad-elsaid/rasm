@@ -543,17 +543,17 @@ func TestMenuFitPath(t *testing.T) {
 	require.Equal(t, "Target", menuFitPath(rd, path, 10))
 }
 
-func TestMenuFilterWalk(t *testing.T) {
+func TestMenuIndex(t *testing.T) {
 	long := strings.Repeat("x", 400)
-	out := menuFilterWalk(nil, []rasm.MenuItem{{Text: long, Sub: []rasm.MenuItem{{Text: long}}}}, "", true)
+	out := menuIndex([]rasm.MenuItem{{Text: long, Sub: []rasm.MenuItem{{Text: long}}}}, nil)
 	require.Len(t, out, 1)
-	require.Equal(t, long+" ▸ "+long, out[0].item().Text)
+	require.Equal(t, long+" ▸ "+long, out[0].leaf.item().Text)
 
 	label := strings.Repeat("y", 510) + "é"
 
-	out = menuFilterWalk(nil, []rasm.MenuItem{{Text: label}}, "", true)
+	out = menuIndex([]rasm.MenuItem{{Text: label}}, out)
 	require.Len(t, out, 1)
-	require.Equal(t, label, out[0].item().Text)
+	require.Equal(t, label, out[0].leaf.item().Text)
 }
 
 func TestMenuSearchKey(t *testing.T) {
@@ -1509,6 +1509,42 @@ func TestGetFuzzyMatchErrors(t *testing.T) {
 }
 
 func TestMenuFilter(t *testing.T) {
+	for _, edit := range []string{"rename", "disable parent", "replace items"} {
+		t.Run(edit+" between keystrokes", func(t *testing.T) {
+			ctx, root := coretest.MenuRig(t, &column.Column{})
+			m := &Menu{Items: []rasm.MenuItem{{
+				Text: "Add", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}},
+			}}}
+			OpenMenu(ctx, root, m, 20, 20)
+			ctx.Key("c", "", 0)
+			require.Equal(t, "Add ▸ Cube", m.RowText(0))
+
+			switch edit {
+			case "rename":
+				m.Items[0].Text = "Create"
+				m.Items[0].Sub[0].Text = "Curve"
+
+				ctx.Key("u", "", 0)
+				require.Equal(t, "Create ▸ Curve", m.RowText(0))
+			case "disable parent":
+				m.Items[0].Enabled = 0
+
+				ctx.Key("u", "", 0)
+				ctx.Key("", "Return", 0)
+				require.Equal(t, 1, ctx.Popups.Len())
+			case "replace items":
+				m.Items = rasm.MenuSpecCopy(m.Items)
+
+				ctx.Key("u", "", 0)
+
+				var row a11y.Node
+
+				require.True(t, m.A11yItem(0, &row))
+				require.Equal(t, a11y.ItemID(&m.Items[0].Sub[0], 0), row.ID)
+			}
+		})
+	}
+
 	for _, tc := range []struct {
 		name, query  string
 		labels, want []string

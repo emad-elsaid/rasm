@@ -302,31 +302,26 @@ func (leaf menuLeaf) item() rasm.MenuItem {
 	return it
 }
 
-// menuFilterWalk appends leaves with their full path and inherited enabled state.
-func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEnabled bool) []menuLeaf {
-	for i, it := range items {
-		if menuSpecIsSep(&it) {
+func menuFilterWalk(items []rasm.MenuItem, prefix string, parentEnabled bool, visit func(*rasm.MenuItem, string, int)) {
+	for i := range items {
+		it := &items[i]
+		if menuSpecIsSep(it) {
 			continue
 		}
 
-		if path != "" {
-			it.Text = path + pathSeparator + it.Text
-		}
-
+		enabled := it.Enabled
 		if !parentEnabled {
-			it.Enabled = 0
+			enabled = 0
 		}
 
 		if len(it.Sub) > 0 {
-			dst = menuFilterWalk(dst, it.Sub, it.Text, it.Enabled != 0)
+			menuFilterWalk(it.Sub, prefix+it.Text+pathSeparator, enabled != 0, visit)
 
 			continue
 		}
 
-		dst = append(dst, menuLeaf{&items[i], it.Text, it.Enabled})
+		visit(it, prefix, enabled)
 	}
-
-	return dst
 }
 
 func menuFilter(n *Menu) {
@@ -337,16 +332,7 @@ func menuFilter(n *Menu) {
 	n.sources = nil
 
 	if n.query != "" {
-		if n.index == nil {
-			leaves := menuFilterWalk(nil, n.Items, "", true)
-
-			n.index = make([]searchItem, len(leaves))
-
-			for i := range leaves {
-				n.index[i] = indexLeaf(leaves[i])
-			}
-		}
-
+		n.index = menuIndex(n.Items, n.index)
 		n.filtered, n.sources = n.search()
 	}
 
@@ -1319,12 +1305,13 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		return
 	}
 
-	leaves := menuFilterWalk(nil, Spec(items), "", true)
-	commands := make([]rasm.MenuItem, len(leaves))
+	var commands []rasm.MenuItem
 
-	for i := range leaves {
-		commands[i] = leaves[i].item()
-	}
+	menuFilterWalk(Spec(items), "", true, func(it *rasm.MenuItem, prefix string, enabled int) {
+		leaf := menuLeaf{it, prefix + it.Text, enabled}
+
+		commands = append(commands, leaf.item())
+	})
 
 	m := rasm.Init(&Menu{Items: commands, Title: "Type a command…", History: history})
 
@@ -2240,6 +2227,28 @@ func wordOrderPenalty(wordMatchMap []int) float32 {
 	}
 
 	return penalty
+}
+
+// Reuse normalized paths while refreshing mutable Items and their inherited state.
+func menuIndex(items []rasm.MenuItem, index []searchItem) []searchItem {
+	i := 0
+
+	menuFilterWalk(items, "", true, func(it *rasm.MenuItem, prefix string, enabled int) {
+		if i == len(index) {
+			index = append(index, searchItem{})
+		}
+
+		leaf := &index[i].leaf
+		if label, ok := strings.CutPrefix(leaf.path, prefix); ok && label == it.Text {
+			leaf.source, leaf.enabled = it, enabled
+		} else {
+			index[i] = indexLeaf(menuLeaf{it, prefix + it.Text, enabled})
+		}
+
+		i++
+	})
+
+	return slices.Delete(index, i, len(index))
 }
 
 func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
