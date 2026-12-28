@@ -275,7 +275,41 @@ func (n *remountProbe) Leave() int {
 	return 0
 }
 
+type remountHit struct {
+	pointerProbe
+	remount func()
+}
+
+func (n *remountHit) Hit(int, int) *Base {
+	n.remount()
+
+	return &n.Base
+}
+
+func hitRemountRig(t *testing.T) (*Context, *remountHit) {
+	t.Helper()
+
+	n := &remountHit{}
+	ctx := NewContext(InitBase(n))
+	ctx.Configure(100, 100)
+
+	n.remount = func() {
+		ctx.Free()
+		t.Cleanup(NewContext(n).Free)
+	}
+
+	return ctx, n
+}
+
 func TestContext_Motion(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Motion(10, 10, 0)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.Hover)
+		require.Empty(t, n.moves)
+	})
+
 	for _, closer := range []string{"move", "leave", "raw leave"} {
 		t.Run("remount from "+closer, func(t *testing.T) {
 			probe := &remountProbe{}
@@ -668,6 +702,13 @@ func TestContext_InGesture(t *testing.T) {
 }
 
 func TestContext_Wheel(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Wheel(10, 10, 1, 0)
+		require.True(t, ctx.closed)
+		require.Empty(t, n.wheels)
+	})
+
 	t.Run("remount on hover dismissal", func(t *testing.T) {
 		ctx, n := remountOnHoverDismissal(t)
 		handled := ctx.Wheel(20, 20, 1, 0)

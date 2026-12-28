@@ -698,7 +698,7 @@ func TestBase_RedrawTree(t *testing.T) {
 	}
 }
 
-func TestContext_Free(t *testing.T) {
+func TestContext_PauseVirtualFrames(t *testing.T) {
 	for _, name := range []string{"root", "header", "modal", "borrowed modal"} {
 		t.Run("reuse virtual "+name, func(t *testing.T) {
 			child := InitBase(new(timerWidget))
@@ -747,7 +747,9 @@ func TestContext_Free(t *testing.T) {
 			require.Equal(t, 59*time.Minute, host.timers[0].delay)
 		})
 	}
+}
 
+func TestContext_Free(t *testing.T) {
 	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
 		view := &closingViewport{}
 		InitBase(view, view.Component())
@@ -1058,7 +1060,58 @@ func TestDamageMargin(t *testing.T) {
 		int(float32(DefaultTheme().MenuShadowWidth)*float32(1))+6)
 }
 
+type remountEditor struct {
+	propFixture
+	overlay Widget
+	finish  func()
+}
+
+func (w *remountEditor) TouchOverlay() Widget {
+	return w.overlay
+}
+
+func (w *remountEditor) FinishEdit(bool) {
+	w.finish()
+}
+
 func TestContext_EndEdit(t *testing.T) {
+	for _, during := range []string{"overlay destruction", "finish edit"} {
+		t.Run("remount during "+during, func(t *testing.T) {
+			field := &remountEditor{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+			require.True(t, ctx.TakeFocus(field))
+
+			edit := &text.Editor{}
+			remount := func() {
+				root.Remove(field)
+
+				next := NewContext(field)
+				t.Cleanup(next.Free)
+				require.True(t, next.TakeFocus(field))
+
+				field.Edit = edit
+			}
+
+			field.finish = remount
+			if during == "overlay destruction" {
+				field.overlay = InitBase(&freeFixture{free: remount})
+				field.finish = func() { t.Error("finished the remounted edit") }
+
+				require.True(t, ctx.ShowTouchOverlay())
+			}
+
+			ctx.Free()
+
+			field.finish = func() {}
+
+			require.Same(t, &field.Base, field.Ctx().Focus)
+			require.Same(t, edit, field.Edit)
+		})
+	}
+
 	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()

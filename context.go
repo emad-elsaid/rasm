@@ -571,12 +571,16 @@ func (ctx *Context) EndEdit(confirm bool) {
 	ctx.Focus = nil
 	ctx.HideTouchOverlay()
 
-	if f == nil {
+	if f == nil || f.Ctx() != ctx {
 		return
 	}
 
 	if editor, ok := f.widget.(Editor); ok {
 		editor.FinishEdit(confirm)
+
+		if f.Ctx() != ctx {
+			return
+		}
 	}
 
 	if ctx.Focus != f {
@@ -2944,6 +2948,10 @@ func (ctx *Context) hoverMotion(x, y, mods int) int {
 	changed := 0
 
 	under := ctx.HitAt(x, y)
+	if ctx.closed {
+		return 1
+	}
+
 	if under != ctx.Hover {
 		ctx.setHover(under)
 
@@ -3605,6 +3613,9 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 	}
 
 	start, target := ctx.wheelRoute(x, y)
+	if ctx.closed {
+		return 1
+	}
 
 	var handled int
 
