@@ -40,8 +40,8 @@ func main() {
 
 	changed := func(float64) { update() }
 
-	scale = rasm.Init(&number.Number{Label: "Scale", Value: 2, OnChange: changed})
-	offset = rasm.Init(&number.Number{Label: "Offset", Value: 3, OnChange: changed})
+	scale = rasm.Init(&number.Number{Label: text.Text{Text: "Scale"}, Value: 2, OnChange: changed})
+	offset = rasm.Init(&number.Number{Label: text.Text{Text: "Offset"}, Value: 3, OnChange: changed})
 	stack = rasm.Init(
 		&reorderable.Reorderable{OnMove: func(int, int) { update() }, Content: []rasm.Widget{scale, offset}},
 	)

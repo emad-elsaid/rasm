@@ -18,33 +18,34 @@ import (
 
 func main() {
 	// #region layout
-	name := rasm.Init(&textfield.TextField{Text: "Cube"})
-	fields := rasm.Init(&flex.Flex{
+	name := &textfield.TextField{Text: "Cube"}
+	fields := &flex.Flex{
 		AlignItems: flex.Center,
 		Items: []flex.Item{
 			{Widget: &text.Text{Text: "Name"}},
 			{Widget: name, Grow: 1, Shrink: 1, MinWidth: 80},
 		},
-	})
+	}
 
-	form := rasm.Init(&column.Column{
+	form := &column.Column{
 		Content: []rasm.Widget{
 			fields,
-			rasm.Init(&row.Row{
+			&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
-					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+					&button.Button{Caption: text.Text{Text: "OK"}},
+					&button.Button{Caption: text.Text{Text: "Cancel"}},
 				},
-			}),
+			},
 		},
-	})
+	}
 	a := app.New()
-	root := rasm.Init(
-		&column.Column{
-			Padding: 16,
-			Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Settings", Content: []rasm.Widget{form}})},
+	root := &column.Column{
+		Padding: 16,
+		Content: []rasm.Widget{
+			&panel.Panel{Title: text.Text{Text: "Settings"}, Content: []rasm.Widget{form}},
 		},
-	)
+	}
+
 	window := a.NewWindowWith("Layout", [2]int{480, 250}, app.Opts{}, root)
 	// #endregion layout
 	example.Run(window)

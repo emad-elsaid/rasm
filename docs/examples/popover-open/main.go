@@ -18,11 +18,10 @@ import (
 func main() {
 	// #region popover-open
 	pop := rasm.Init(&popover.Popover{
-		Text: "Settings",
-		Icon: icons.Preferences(),
+		Caption: text.Text{Text: "Settings", Icon: icons.Preferences()},
 		Content: []rasm.Widget{
-			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
-			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Wireframe"}, Value: 1}),
+			rasm.Init(&slider.Slider{Label: text.Text{Text: "Size"}, Value: 0.5}),
 			rasm.Init(&text.Text{Text: "Popover body"}),
 		},
 	})

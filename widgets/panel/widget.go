@@ -35,15 +35,13 @@ type Panel struct {
 	Header   []rasm.Widget
 	OnPin    func(bool)
 	OnMove   func(int, int)
-	Title    string
+	Title    text.Text
 	Content  []rasm.Widget
 	OnToggle func(bool)
-	caption  text.Text
 	rasm.AnimationProgress
 	DragMode int
 	rasm.Base
 	Collapsed bool
-	Icon      icons.Icon
 	Pinned    bool
 
 	Body               panelbody.PanelBody
@@ -65,7 +63,7 @@ func (n *Panel) Init() {
 	}
 
 	rasm.InitBase(n, &n.headers)
-	n.caption.Decorate()
+	n.Title.Decorate()
 
 	for _, h := range n.Header {
 		n.headers.Add(h)
@@ -102,7 +100,7 @@ func (n *Panel) Child(i int) rasm.Widget {
 	case 0:
 		return &n.Body
 	case n.ChildCount() - 1:
-		return &n.caption
+		return &n.Title
 	}
 
 	return n.headers.Child(i - 1)
@@ -110,21 +108,7 @@ func (n *Panel) Child(i int) rasm.Widget {
 
 // DisplayText returns the panel heading.
 func (n *Panel) DisplayText() string {
-	return n.Title
-}
-
-// SetText replaces the heading and requests layout.
-func (n *Panel) SetText(s string) {
-	n.Title = s
-	n.Relayout()
-	n.Invalidate()
-}
-
-// SetIcon selects the icon before the heading.
-func (n *Panel) SetIcon(icon icons.Icon) {
-	n.Icon = icon
-	n.Relayout()
-	n.Invalidate()
+	return n.Title.Text
 }
 
 // IsCollapsed reports whether the panel is folded.
@@ -278,7 +262,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	controls := panelHeaderWidgetsW(rd, n)
-	hw := text.PlainWidth(rd, n.Title) + 3*rd.LayoutUnit() + controls
+	hw := n.Title.CaptionWidth(rd) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -310,7 +294,7 @@ func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
 
 // Arrange positions the header controls and body within the panel.
 func (n *Panel) Arrange(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
+	n.Title.Fit(rd)
 
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
@@ -353,7 +337,7 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 	if y < n.Y+panelHeaderH(n) {
 		for i := n.ChildCount() - 1; i >= 0; i-- {
 			v := n.ChildBase(i)
-			if v.Parent() != &n.Base || v == &n.Body.Base || v == &n.caption.Base {
+			if v.Parent() != &n.Base || v == &n.Body.Base || v == &n.Title.Base {
 				continue
 			}
 
@@ -707,8 +691,8 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, icy, rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
-	if !n.Icon.IsZero() {
-		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
+	if n.Title.Visible() && !n.Title.Icon.IsZero() {
+		rd.Icon(n.Title.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 
 		tx += isz + 0.25*uu
 	}
@@ -728,7 +712,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 		rd.Shadow = 3
 	}
 
-	n.caption.Paint(rd, tr, n.Title, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	n.Title.Paint(rd, tr, n.Title.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 
 	rd.Shadow = old
 
@@ -787,7 +771,7 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 
 	n.Draw(rd)
 	rd.ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
-	rasm.DrawFilteredKids(&n.Base, rd, func(c *rasm.Base) bool { return c != &n.caption.Base })
+	rasm.DrawFilteredKids(&n.Base, rd, func(c *rasm.Base) bool { return c != &n.Title.Base })
 	rd.ClipPop()
 }
 
@@ -899,7 +883,7 @@ func (n *Panel) headerChildren() []*rasm.Base {
 	var controls []*rasm.Base
 
 	for _, c := range n.ChildBases() {
-		if c != &n.Body.Base && c != &n.caption.Base {
+		if c != &n.Body.Base && c != &n.Title.Base {
 			controls = append(controls, c)
 		}
 	}

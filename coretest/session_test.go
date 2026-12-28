@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -45,7 +46,7 @@ func TestSession_Close(t *testing.T) {
 	}
 
 	t.Run("old history cannot edit a remounted checkbox", func(t *testing.T) {
-		b := &checkbox.Checkbox{Label: "value"}
+		b := &checkbox.Checkbox{Label: text.Text{Text: "value"}}
 		s := coretest.New(b, 150, 60)
 		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
 
@@ -83,7 +84,7 @@ func TestSession_Close(t *testing.T) {
 	})
 
 	t.Run("close during undo discards redo", func(t *testing.T) {
-		b := &checkbox.Checkbox{Label: "value"}
+		b := &checkbox.Checkbox{Label: text.Text{Text: "value"}}
 		s := coretest.New(b, 150, 60)
 		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
 
@@ -96,7 +97,7 @@ func TestSession_Close(t *testing.T) {
 	})
 
 	t.Run("close during tap", func(t *testing.T) {
-		b := &checkbox.Checkbox{Label: "value"}
+		b := &checkbox.Checkbox{Label: text.Text{Text: "value"}}
 		s := coretest.New(b, 150, 60)
 
 		var events []rasm.Event

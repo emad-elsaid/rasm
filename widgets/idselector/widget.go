@@ -67,11 +67,11 @@ func (w *IDSelector) Init() {
 
 	w.defaults()
 
-	w.duplicate.Icon = icons.Duplicate()
+	w.duplicate.Caption.Icon = icons.Duplicate()
 	w.duplicate.Tooltip = tooltip.Text("Duplicate the data-block")
 	w.duplicate.OnClick = w.Duplicate
 
-	w.unlink.Icon = icons.X()
+	w.unlink.Caption.Icon = icons.X()
 	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
 	w.unlink.OnClick = w.Unlink
 
@@ -355,8 +355,8 @@ func (w *IDSelector) defaults() {
 		w.FakeUser.Tooltip = tooltip.Text("Save this data-block even if it has no users")
 	}
 
-	if w.FakeUser.Icon.IsZero() {
-		w.FakeUser.Icon = icons.FakeUserOff()
+	if w.FakeUser.Label.Icon.IsZero() {
+		w.FakeUser.Label.Icon = icons.FakeUserOff()
 	}
 
 	if w.FakeUser.IconOn.IsZero() {

@@ -36,8 +36,8 @@ func main() {
 		},
 	})
 	object := rasm.Init(&panel.Panel{
-		Title:   "Object",
-		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})},
+		Title:   text.Text{Text: "Object"},
+		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Caption: text.Text{Text: "60%"}})},
 	})
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, object)

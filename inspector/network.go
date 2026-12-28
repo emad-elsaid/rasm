@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
@@ -128,7 +129,7 @@ func (n *network) updateChart() {
 			Label:    r.method + " " + r.url,
 		}
 		if r.status == 0 || r.status >= 400 {
-			e.Color = [4]uint8{184, 65, 52, 255}
+			e.Color = colors.RGBA([4]uint8{184, 65, 52, 255})
 		}
 
 		events[j] = e

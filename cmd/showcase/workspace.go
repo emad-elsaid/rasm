@@ -51,16 +51,13 @@ func activityPage() rasm.Widget {
 }
 
 func previewPage() rasm.Widget {
-	blue, amber := rasm.Init(&radio.Radio{}), rasm.Init(&radio.Radio{})
-	blue.SetLabel("Blue")
-	amber.SetLabel("Amber")
-	blue.SetValueSilent(1)
+	blue := rasm.Init(&radio.Radio{Label: text.Text{Text: "Blue"}, Value: 1})
+	amber := rasm.Init(&radio.Radio{Label: text.Text{Text: "Amber"}})
 
 	preview := rasm.Init(&text.Text{
-		Text:         "Software preview",
-		Align:        rasm.AlignCenter,
-		HasColorText: true,
-		ColorText:    (colors.Color{1, 1, 1, 1}).Bytes(),
+		Text:  "Software preview",
+		Align: rasm.AlignCenter,
+		Color: &colors.Color{1, 1, 1, 1},
 	})
 
 	scene := rasm.Init(&viewport.Viewport{
@@ -90,9 +87,8 @@ func previewPage() rasm.Widget {
 	}
 
 	options := fixedRow(blue, amber)
-	form := rasm.Init(&frame.Frame{Content: []rasm.Widget{options}})
+	form := rasm.Init(&frame.Frame{Caption: text.Text{Text: "Background"}, Content: []rasm.Widget{options}})
 	form.SetChildLayout(options, frame.Item{Manager: frame.GeomGrid, Sticky: rasm.AnchorW})
-	form.SetText("Background")
 
 	return page(
 		"Viewport · Change the color of the embedded preview.",

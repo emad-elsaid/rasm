@@ -199,9 +199,10 @@ func (m model) Rename(row int, name string) bool {
 
 func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
 	w := m.List
-	icon := w.ItemIconAt(row)
 	caption := w.RowLabel(row)
-	caption.Present(r, w.Items[row], icon, color, rasm.AlignLeft)
+
+	caption.Text, caption.Icon = w.Items[row], w.ItemIconAt(row)
+	caption.Present(r, color, rasm.AlignLeft)
 	rasm.DrawTree(caption, rd)
 }
 

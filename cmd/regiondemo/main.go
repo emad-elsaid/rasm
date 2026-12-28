@@ -37,7 +37,7 @@ type scene struct {
 }
 
 func newPanel(name, category string, pinned bool) *panel.Panel {
-	p := rasm.Init(&panel.Panel{Title: name})
+	p := rasm.Init(&panel.Panel{Title: text.Text{Text: name}})
 
 	p.Category = category
 
@@ -106,19 +106,14 @@ func (s *scene) addSidebar(body *row.Row) {
 }
 
 func (s *scene) addFrame(body *row.Row) {
-	s.frame = rasm.Init(&frame.Frame{})
-	s.frame.SetText("Editor Frame")
-
-	s.frame.Padding = 8
+	s.frame = &frame.Frame{Caption: text.Text{Text: "Editor Frame"}, Padding: 8}
 
 	body.Add(s.frame)
 
 	radioRow := rasm.Init(&row.Row{})
 
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := rasm.Init(&radio.Radio{})
-
-		r.SetLabel(name)
+		r := &radio.Radio{Label: text.Text{Text: name}}
 
 		if i == 0 {
 			r.Value = 1

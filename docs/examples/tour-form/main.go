@@ -29,7 +29,7 @@ func main() {
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&number.Number{Label: "Count", Value: 42, Integer: true}),
+					rasm.Init(&number.Number{Label: text.Text{Text: "Count"}, Value: 42, Integer: true}),
 					rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 				},
 			}),

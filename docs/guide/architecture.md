@@ -238,7 +238,7 @@ can move a page without moving its caption.
 ### Change control values
 
 Controls such as buttons use a `text.Text` child for the caption.
-Call `DisplayText()` on the control to read its caption and `SetText` to change it.
+Call `button.DisplayText()` to read the caption and `button.Caption.SetText("Save")` to change it.
 
 ```go
 area := rasm.Init(&textarea.Textarea{Text: "Draft", Rows: 8})

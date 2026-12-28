@@ -93,8 +93,8 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &list.muted
 	}
 
-	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: titleColor.Bytes(), Bold: true})
-	description := rasm.Init(&text.Text{Text: item.description, HasColorText: true, ColorText: list.muted.Bytes()})
+	title := rasm.Init(&text.Text{Text: item.title, Color: titleColor, Bold: true})
+	description := rasm.Init(&text.Text{Text: item.description, Color: &list.muted})
 
 	return rasm.Init(&box.Box{
 		Padding: 8,
@@ -104,15 +104,15 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 				Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}},
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{
-						Label:   " ",
+						Label:   text.Text{Text: " "},
 						Value:   checkbox.State(item.done),
 						Tooltip: tooltip.Text("Mark task complete"),
 						OnChange: func(value bool) {
 							item.done = value
 							if value {
-								title.SetTextColorF(list.muted)
+								title.SetColor(list.muted)
 							} else {
-								title.SetTextColorF(list.accent)
+								title.SetColor(list.accent)
 							}
 
 							list.updateStatus()
@@ -120,19 +120,19 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 					}),
 					rasm.Init(&column.Column{Content: []rasm.Widget{title, description}}),
 					rasm.Init(&button.Button{
-						Icon:    icons.TriaUp(),
+						Caption: text.Text{Icon: icons.TriaUp()},
 						Flat:    true,
 						Tooltip: tooltip.Text("Move task up"),
 						OnClick: func() { list.moveTask(item, -1) },
 					}),
 					rasm.Init(&button.Button{
-						Icon:    icons.TriaDown(),
+						Caption: text.Text{Icon: icons.TriaDown()},
 						Flat:    true,
 						Tooltip: tooltip.Text("Move task down"),
 						OnClick: func() { list.moveTask(item, 1) },
 					}),
 					rasm.Init(&button.Button{
-						Icon:    icons.X(),
+						Caption: text.Text{Icon: icons.X()},
 						Flat:    true,
 						Tooltip: tooltip.Text("Delete task"),
 						OnClick: func() { list.removeTask(item) },
@@ -164,10 +164,10 @@ func (list *taskList) addPanel() *panel.Panel {
 	)
 
 	return rasm.Init(&panel.Panel{
-		Title: "Add a task",
+		Title: text.Text{Text: "Add a task"},
 		Content: []rasm.Widget{
 			titleInput,
-			rasm.Init(&text.Text{Text: "Description (optional)", HasColorText: true, ColorText: list.muted.Bytes()}),
+			rasm.Init(&text.Text{Text: "Description (optional)", Color: &list.muted}),
 			descriptionInput,
 			rasm.Init(&button.Button{
 				Caption: text.Text{Text: "Add task"},
@@ -196,7 +196,7 @@ func buildWindow(a *app.App) *app.Window {
 		muted:  colors.Color{0.58, 0.61, 0.66, 1},
 	}
 
-	list.status = rasm.Init(&text.Text{HasColorText: true, ColorText: list.accent.Bytes(), Bold: true})
+	list.status = rasm.Init(&text.Text{Color: &list.accent, Bold: true})
 
 	controls := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -216,9 +216,8 @@ func buildWindow(a *app.App) *app.Window {
 						Content: []rasm.Widget{
 							rasm.Init(&text.Text{Text: "Daybook", Bold: true}),
 							rasm.Init(&text.Text{
-								Text:         "A calmer place for your next steps.",
-								HasColorText: true,
-								ColorText:    list.muted.Bytes(),
+								Text:  "A calmer place for your next steps.",
+								Color: &list.muted,
 							}),
 						},
 					}),

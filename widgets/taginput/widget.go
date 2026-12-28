@@ -47,7 +47,7 @@ func (w *TagInput) Init() {
 
 	w.add.Tooltip = tooltip.Text("Add tag")
 	w.add.Disabled = w.Disabled
-	w.add.Icon = icons.Add()
+	w.add.Caption.Icon = icons.Add()
 	w.add.OnClick = w.submit
 	w.editor.InitFixed(2, func(i int) rasm.Widget {
 		return [...]rasm.Widget{&w.field, &w.add}[i]
@@ -182,7 +182,7 @@ func (w *TagInput) insertTag(tag string) bool {
 	}
 
 	chip := &button.Button{
-		Caption: text.Text{Text: tag}, Icon: icons.X(),
+		Caption: text.Text{Text: tag, Icon: icons.X()},
 		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
 	}
 

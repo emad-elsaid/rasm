@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -545,7 +546,7 @@ func TestSetSpans(t *testing.T) {
 	t.Run("Arabic background follows composition", func(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		SetText(ta, "سلام")
-		SetSpans(ta, []TextSpan{{Start: 0, End: len("س"), Bg: [4]float32{1, 0, 0, 1}, HasBg: true}})
+		SetSpans(ta, []TextSpan{{Start: 0, End: len("س"), Bg: colors.Color{1, 0, 0, 1}, HasBg: true}})
 
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
@@ -592,7 +593,7 @@ func TestSetSpans(t *testing.T) {
 	// a background span paints an opaque block behind the text
 	SetText(ta, "   ")
 	SetSpans(ta, []TextSpan{{
-		Start: 0, End: 3, Bg: [4]float32{1, 0, 0, 1}, HasBg: true,
+		Start: 0, End: 3, Bg: colors.Color{1, 0, 0, 1}, HasBg: true,
 	}})
 
 	ctx := ta.Ctx()
@@ -706,8 +707,8 @@ func TestTextarea_CaretRect(t *testing.T) {
 }
 
 func TestTaDrawLineSpans(t *testing.T) {
-	red := [4]float32{1, 0.1, 0.2, 0.75}
-	blue := [4]float32{0.1, 0.3, 1, 1}
+	red := colors.Color{1, 0.1, 0.2, 0.75}
+	blue := colors.Color{0.1, 0.3, 1, 1}
 
 	for _, tc := range []struct {
 		name   string

@@ -262,7 +262,9 @@ func TestDrawTree(t *testing.T) {
 	} {
 		picker := rasm.Init(
 			&colorpicker.ColorPicker{
-				Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+				Swatch: rasm.Init(
+					&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}},
+				),
 			},
 		)
 		check("hsvcontrol/"+name, rasm.Init(&hsvcontrol.HSVControl{Picker: picker, Mode: mode}))
@@ -856,8 +858,6 @@ func sampleRoot(w rasm.Widget) rasm.Widget {
 	switch v := w.(type) {
 	case *graphnode.GraphNode:
 		return rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{v}})
-	case *frame.Frame:
-		v.SetText("Scene")
 	case *pie.Pie:
 		v.Anim = 1
 	}
@@ -922,23 +922,20 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	items := []string{"One", "Two", "Three"}
 	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
-	picker := func() *colorpicker.ColorPicker {
-		return rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: color})})
-	}
 
 	return []rasm.Widget{
 		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
 		rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{content()}}),
 		rasm.Init(&autocomplete.Autocomplete{Text: "Cube"}),
-		rasm.Init(&badge.Badge{Text: "Ready"}),
+		rasm.Init(&badge.Badge{Caption: text.Text{Text: "Ready"}}),
 		rasm.Init(&box.Box{Content: []rasm.Widget{content()}}),
 		rasm.Init(&breadcrumb.Breadcrumb{Path: items}),
 		rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}}),
 		sampleCanvas(),
-		rasm.Init(&checkbox.Checkbox{Label: "Visible", Value: 1}),
+		rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Visible"}, Value: 1}),
 		rasm.Init(&codeeditor.CodeEditor{Text: "package main"}),
 		rasm.Init(&codeview.Codeview{Source: "package main"}),
-		picker(),
+		samplePicker(color),
 		rasm.Init(&colorramp.ColorRamp{
 			Initial: []colorramp.ColorStop{
 				{Color: color},
@@ -949,25 +946,27 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&curve.Curve{}),
 		rasm.Init(&curvemapping.CurveMapping{Initial: []curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}}),
 		rasm.Init(&decorator.Decorator{Value: 1}),
-		rasm.Init(&dial.Dial{Label: "Rotation", Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"}),
+		rasm.Init(
+			&dial.Dial{Label: text.Text{Text: "Rotation"}, Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"},
+		),
 		rasm.Init(&diffview.DiffView{Patch: "@@ -1 +1 @@\n-old\n+new"}),
-		rasm.Init(&disclosure.Disclosure{Title: "Scene", Content: []rasm.Widget{content()}}),
+		rasm.Init(&disclosure.Disclosure{Title: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}}),
 		rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: items, Initial: "Two"}),
 		rasm.Init(&enum.Enum{Items: items, Initial: "Two"}),
 		rasm.Init(&eyedropper.Eyedropper{}),
 		sampleBrowser(tb.TempDir()),
 		rasm.Init(&filelist.Filelist{}),
 		rasm.Init(&flex.Flex{Content: []rasm.Widget{content(), content()}}),
-		rasm.Init(&frame.Frame{Content: []rasm.Widget{content()}}),
+		rasm.Init(&frame.Frame{Caption: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}}),
 		rasm.Init(&fsmenu.Fsmenu{}),
 		rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),
 		sampleGraph(),
-		rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()}),
+		rasm.Init(&graphnode.GraphNode{Label: text.Text{Text: "Source"}, Content: content()}),
 		rasm.Init(&grid.Grid{Content: []rasm.Widget{content(), content()}}),
 		rasm.Init(&gridview.Gridview{Tiles: []gridview.GridItem{{Label: "Scene", Color: &color}}}),
 		rasm.Init(&histogram.Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}}),
 		rasm.Init(&hotkey.Hotkey{Label: "Save", Text: "Ctrl+S"}),
-		rasm.Init(&hsvcontrol.HSVControl{Picker: picker()}),
+		rasm.Init(&hsvcontrol.HSVControl{Picker: samplePicker(color)}),
 		rasm.Init(&idselector.IDSelector{
 			Browse: dropdown.Dropdown{Items: items}, Name: textfield.TextField{Text: "Two"},
 		}),
@@ -983,9 +982,11 @@ func samplePanels() []rasm.Widget {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	node := func() *graphnode.GraphNode {
-		return rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()})
+		return rasm.Init(&graphnode.GraphNode{Label: text.Text{Text: "Source"}, Content: content()})
 	}
-	entry := func() *menubutton.Menubutton { return rasm.Init(&menubutton.Menubutton{Text: "File"}) }
+	entry := func() *menubutton.Menubutton {
+		return rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}})
+	}
 	body := content()
 	preview := rasm.Init(&popoverpanel.PopoverPanel{Body: &body.Base})
 	preview.Add(body)
@@ -997,13 +998,13 @@ func samplePanels() []rasm.Widget {
 		rasm.Init(&meter.Meter{Value: 0.6}),
 		rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node()}}),
 		rasm.Init(&normal.Normal{Label: "Normal", Direction: [3]float64{0, 0, 1}}),
-		rasm.Init(&number.Number{Label: "Size", Value: 42}),
+		rasm.Init(&number.Number{Label: text.Text{Text: "Size"}, Value: 42}),
 		rasm.Init(&orientationcube.OrientationCube{Orientation: orientationcube.View{Yaw: 0.7, Pitch: 0.55}}),
-		rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}}),
+		rasm.Init(&panel.Panel{Title: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}}),
 		rasm.Init(&panelbody.PanelBody{Content: []rasm.Widget{content()}}),
 		rasm.Init(&pathfield.PathField{Editor: textfield.TextField{Label: "File", Text: "scene.png"}}),
 		rasm.Init(&pie.Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions}),
-		rasm.Init(&popover.Popover{Text: "Options", Content: []rasm.Widget{content()}}),
+		rasm.Init(&popover.Popover{Caption: text.Text{Text: "Options"}, Content: []rasm.Widget{content()}}),
 		preview,
 		rasm.Init(&progress.Progress{Factor: 0.6}),
 		rasm.Init(&propertyinspector.PropertyInspector{
@@ -1014,7 +1015,7 @@ func samplePanels() []rasm.Widget {
 		}),
 		rasm.Init(&radio.Radio{}),
 		rasm.Init(&ramp.Ramp{}),
-		rasm.Init(&rangeslider.RangeSlider{Label: "Playback", Low: 24, High: 96, Max: 120, Step: 1}),
+		rasm.Init(&rangeslider.RangeSlider{Label: text.Text{Text: "Playback"}, Low: 24, High: 96, Max: 120, Step: 1}),
 		rasm.Init(&reorderable.Reorderable{Content: []rasm.Widget{content(), content()}}),
 		rasm.Init(&richtext.Richtext{Runs: []richtext.Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}}),
 		rasm.Init(&row.Row{Content: []rasm.Widget{content(), content()}}),
@@ -1028,6 +1029,7 @@ func sampleViews() []rasm.Widget {
 	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
 	region := func() *area.Area { return rasm.Init(&area.Area{EditorName: "Scene", Body: content()}) }
+	tools := rasm.Init(&panel.Panel{Title: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}})
 
 	return []rasm.Widget{
 		rasm.Init(&screen.Screen{Areas: []*area.Area{region()}}),
@@ -1038,16 +1040,12 @@ func sampleViews() []rasm.Widget {
 		sampleHandles(),
 		rasm.Init(&selectionmenu.SelectionMenu{Editor: rasm.Init(&textarea.Textarea{Text: "Scene"})}),
 		rasm.Init(&separator.Separator{Line: true}),
-		rasm.Init(
-			&sidebar.Sidebar{
-				Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}})},
-			},
-		),
+		rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{tools}}),
 		rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Scene", Page: content()}}}),
-		rasm.Init(&slider.Slider{Label: "Mix", Value: 0.6}),
+		rasm.Init(&slider.Slider{Label: text.Text{Text: "Mix"}, Value: 0.6}),
 		rasm.Init(&divider.Divider{}),
 		rasm.Init(&split.Split{Left: content(), Right: content()}),
-		rasm.Init(&swatch.Swatch{Label: "Color", Color: color}),
+		rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: color}),
 		rasm.Init(&table.Table[string]{
 			Columns: []table.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},
 			Data:    items,
@@ -1059,7 +1057,7 @@ func sampleViews() []rasm.Widget {
 		sampleTimeline(),
 		rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
 		rasm.Init(&toast.Toast{Message: text.Text{Text: "Saved"}, Duration: -1}),
-		rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
+		rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Enabled"}, Value: 1}),
 		rasm.Init(&tree.Tree{Roots: []*tree.Node{{Label: "Scene"}}}),
 		rasm.Init(&vectorfield.VectorField{
 			Title:  text.Text{Text: "XYZ"},
@@ -1079,9 +1077,15 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&virtuallist.VirtualList{Count: 1000, Build: func(int) rasm.Widget { return content() }}),
 		rasm.Init(&waveform.Waveform{Samples: []float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}}),
 		rasm.Init(&waveformmonitor.WaveformMonitor{Input: coretest.SampleFrame()}),
-		rasm.Init(&xypad.XYPad{Label: "Position", XValue: 0.4, YValue: 0.6}),
+		rasm.Init(&xypad.XYPad{Label: text.Text{Text: "Position"}, XValue: 0.4, YValue: 0.6}),
 		rasm.Init(&zoomview.ZoomView{Content: sampleImage()}),
 	}
+}
+
+func samplePicker(color colors.Color) *colorpicker.ColorPicker {
+	s := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: color})
+
+	return rasm.Init(&colorpicker.ColorPicker{Swatch: s})
 }
 
 func sampleGraph() rasm.Widget {

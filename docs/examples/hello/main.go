@@ -20,7 +20,7 @@ func main() {
 	a := app.New()
 	defer a.Close()
 
-	status := &badge.Badge{Text: "Ready"}
+	status := &badge.Badge{Caption: text.Text{Text: "Ready"}}
 	root := &column.Column{
 		Padding: 18,
 		Spacing: 12,
@@ -28,7 +28,7 @@ func main() {
 			status,
 			&button.Button{
 				Caption: text.Text{Text: "Click me"},
-				OnClick: func() { status.SetText("Hello, Rasm") },
+				OnClick: func() { status.Caption.SetText("Hello, Rasm") },
 			},
 		},
 	}

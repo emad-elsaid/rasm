@@ -180,13 +180,17 @@ func TestSidebar_Press(t *testing.T) {
 	t.Run("PanelPin", func(t *testing.T) {
 		pinned := false
 		pinPanel := rasm.Init(&panel.Panel{
-			Title:    "Pin",
+			Title:    text.Text{Text: "Pin"},
 			Category: "One",
 			OnPin:    func(v bool) { pinned = v },
 			Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "pin"})},
 		})
 		other := rasm.Init(
-			&panel.Panel{Title: "Other", Category: "Two", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "other"})}},
+			&panel.Panel{
+				Title:    text.Text{Text: "Other"},
+				Category: "Two",
+				Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "other"})},
+			},
 		)
 		pinSide := rasm.Init(&Sidebar{Content: []rasm.Widget{pinPanel, other}})
 		s := coretest.New(pinSide, 240, 300)
@@ -207,12 +211,20 @@ func TestSidebar_Press(t *testing.T) {
 			OnChange: func(i int) { sideChanged = i },
 			Content: []rasm.Widget{
 				rasm.Init(
-					&panel.Panel{Title: "A", Category: "One", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"})}},
+					&panel.Panel{
+						Title:    text.Text{Text: "A"},
+						Category: "One",
+						Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "a"})},
+					},
 				),
 				rasm.Init(
-					&panel.Panel{Title: "B", Category: "Two", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "b"})}},
+					&panel.Panel{
+						Title:    text.Text{Text: "B"},
+						Category: "Two",
+						Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "b"})},
+					},
 				),
-				rasm.Init(&panel.Panel{Title: "C", Category: "Two", Pinned: true}),
+				rasm.Init(&panel.Panel{Title: text.Text{Text: "C"}, Category: "Two", Pinned: true}),
 			},
 		})
 		require.Equal(t, "sidebar", sb.Type())

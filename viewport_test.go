@@ -48,7 +48,7 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 
 	for i := range rows {
 		line := &flex.Flex{AlignItems: flex.Center, Spacing: flex.NoGap, Content: []rasm.Widget{
-			&text.Text{Text: "Order"}, &badge.Badge{Text: "Paid"},
+			&text.Text{Text: "Order"}, &badge.Badge{Caption: text.Text{Text: "Paid"}},
 			&progress.Progress{Factor: float64(i%10) / 10},
 		}}
 		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{line}})

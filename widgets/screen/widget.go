@@ -157,8 +157,11 @@ func (screen *Screen) Init() {
 	rasm.InitBase(screen, screen.Component())
 
 	screen.dragTip = rasm.Init(&column.Column{})
+
 	for range 2 {
-		(&text.Text{}).InitCaption(&screen.dragTip.Container)
+		label := &text.Text{}
+		screen.dragTip.Add(label)
+		label.Decorate()
 	}
 
 	screen.addAreas(screen.Axis, screen.Factor, screen.Areas)

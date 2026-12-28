@@ -7,7 +7,7 @@
 | Attribute | Type | Description |
 |---|---|---|
 | `Content` | `[]rasm.Widget` | Children in display order. |
-| `Icon` | `icons.Icon` | Icon for the panel header. |
+| `Title` | `text.Text` | Header text and optional `Title.Icon`. |
 | `Collapsed` | `bool` | Starts the panel collapsed. |
 | `Category` | `string` | Sidebar tab where the panel appears. |
 | `Pinned` | `bool` | Shows the panel under every sidebar tab. |

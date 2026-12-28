@@ -22,14 +22,14 @@ func main() {
 	root := rasm.Init(&sidebar.Sidebar{
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title:    "Transform",
+				Title:    text.Text{Text: "Transform"},
 				Category: "Item",
 				Content: []rasm.Widget{
 					rasm.Init(&text.Text{Text: "Location: 0, 0, 0"}),
 				},
 			}),
 			rasm.Init(&panel.Panel{
-				Title:    "Display",
+				Title:    text.Text{Text: "Display"},
 				Category: "View",
 				Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "Show overlays"})},
 			}),
@@ -45,14 +45,14 @@ func alternate() {
 		Current: 1,
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title:    "Transform",
+				Title:    text.Text{Text: "Transform"},
 				Category: "Item",
 				Content: []rasm.Widget{
 					rasm.Init(&text.Text{Text: "Location: 0, 0, 0"}),
 				},
 			}),
 			rasm.Init(&panel.Panel{
-				Title:    "Display",
+				Title:    text.Text{Text: "Display"},
 				Category: "View",
 				Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "Show overlays"})},
 			}),

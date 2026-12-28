@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -312,7 +313,7 @@ func TestRichtext_Release(t *testing.T) {
 			&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(target string) { opened = target }},
 		)
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
-		panel := rasm.Init(&popover.Popover{Text: "Panel", Content: []rasm.Widget{link}})
+		panel := rasm.Init(&popover.Popover{Caption: text.Text{Text: "Panel"}, Content: []rasm.Widget{link}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()

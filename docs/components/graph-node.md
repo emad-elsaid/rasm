@@ -7,7 +7,8 @@ optional change callbacks.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Label` | `string` | Node header text. |
+| `Label` | `text.Text` | Node header text. |
+| `SocketLabel` | `text.Text` | The editor reuses this widget for socket names and values. |
 | `Inputs` | `[]graphnode.Socket` | Name, type, optional input value. |
 | `Outputs` | `[]graphnode.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
@@ -36,13 +37,15 @@ The receiving node only needs an input callback.
 factor := nodeeditor.Output[float64]("Factor")
 factor.Set(5)
 source := rasm.Init(&graphnode.GraphNode{
-	Label:   "Scale",
+	Label:   text.Text{Text: "Scale"},
 	Outputs: []graphnode.Socket{factor.Socket},
-	Content: &slider.Slider{Label: "Scale", Value: 5, OnChange: factor.Set},
+	Content: &slider.Slider{
+		Label: text.Text{Text: "Scale"}, Value: 5, OnChange: factor.Set,
+	},
 })
 label := rasm.Init(&text.Text{Text: "Disconnected"})
 display := rasm.Init(&graphnode.GraphNode{
-	Label:    "Result",
+	Label:    text.Text{Text: "Result"},
 	Location: [2]float64{220, 0},
 	Inputs: []graphnode.Socket{
 		nodeeditor.Input("Factor", func(v float64) {

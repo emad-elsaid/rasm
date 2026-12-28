@@ -16,8 +16,8 @@ func main() {
 	size := rasm.Init(&vectorfield.VectorField{
 		Title: text.Text{Text: "Size"},
 		Fields: []number.Number{
-			{Label: "W", Value: 640, Integer: true, Suffix: " px"},
-			{Label: "H", Value: 480, Integer: true, Suffix: " px"},
+			{Label: text.Text{Text: "W"}, Value: 640, Integer: true, Suffix: " px"},
+			{Label: text.Text{Text: "H"}, Value: 480, Integer: true, Suffix: " px"},
 		},
 	})
 	// #endregion vector-field

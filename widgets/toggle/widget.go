@@ -6,28 +6,24 @@ package toggle
 import (
 	"image"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
-	"github.com/emad-elsaid/rasm/theme"
-	"github.com/emad-elsaid/rasm/widgets/text"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
-	Label string
 	rasm.Base
 	tooltip.Support
-	caption text.Text
 	checkbox.Boolean
-	Icon   icons.Icon
+	Label  text.Text
 	Flat   bool
 	IconOn icons.Icon
 	Switch bool
@@ -41,7 +37,7 @@ func (b *Toggle) Init() {
 
 	rasm.InitBase(b, &b.Boolean)
 	b.Configure()
-	b.caption.Decorate()
+	b.Label.Decorate()
 }
 
 // ChildCount reports the number of inline controls.
@@ -52,7 +48,7 @@ func (*Toggle) ChildCount() int {
 // Child returns the inline control at index i.
 func (b *Toggle) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &b.caption
+		return &b.Label
 	}
 
 	return nil
@@ -70,7 +66,7 @@ func (b *Toggle) SetEmboss(on bool) {
 
 // Arrange fits the caption to the control.
 func (b *Toggle) Arrange(rd *rasm.Renderer) {
-	b.caption.Fit(rd)
+	b.Label.Fit(rd)
 }
 
 // Draw uses the alternate icon when on and dims only the icon when idle.
@@ -94,12 +90,12 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
-	icon := b.Icon
+	icon := &b.Label.Icon
 	if on && !b.IconOn.IsZero() {
-		icon = b.IconOn
+		icon = &b.IconOn
 	}
 
-	b.caption.Choice(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
+	b.Label.Choice(r, icon, w.Text, rasm.AlignCenter, st)
 }
 
 // WidgetInfo exposes a value button in the toggle drag group.
@@ -114,12 +110,10 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (width, height float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + text.PlainWidth(rd, b.Label), rd.LayoutUnit()
+		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.Text), rd.LayoutUnit()
 	}
 
-	b.caption.Text = b.Label
-
-	return button.Measure(rd, &b.caption, b.Icon)
+	return button.Measure(rd, &b.Label)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.
@@ -130,22 +124,7 @@ func (b *Toggle) SetIconOn(id icons.Icon) {
 
 // LabelValue returns the control's label.
 func (b *Toggle) LabelValue() string {
-	return b.Label
-}
-
-// SetLabel sets the control's label.
-func (b *Toggle) SetLabel(s string) {
-	b.Label = s
-	b.Relayout()
-	b.Invalidate()
-}
-
-// SetIcon selects the leading icon.
-func (b *Toggle) SetIcon(icon icons.Icon) {
-	b.Icon = icon
-
-	b.Relayout()
-	b.Invalidate()
+	return b.Label.Text
 }
 
 func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, on bool) {
@@ -157,5 +136,5 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
-	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, rd.Pad())
+	b.Label.Place(r, w.Text, rasm.AlignLeft, rd.Pad())
 }

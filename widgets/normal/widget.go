@@ -49,7 +49,7 @@ func (n *Normal) ColorValue() colors.Color {
 }
 
 // SetColor stores finite signed components without normalization or notification.
-func (n *Normal) SetColor(c [4]float32) {
+func (n *Normal) SetColor(c colors.Color) {
 	n.store(c, false)
 }
 
@@ -98,7 +98,7 @@ func (n *Normal) Drag(e *input.Event) int {
 		ny /= d
 	}
 
-	n.SetValueColor([4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1})
+	n.SetValueColor(colors.Color{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1})
 
 	return 1
 }
@@ -225,7 +225,7 @@ func (n *Normal) Size() float64 {
 	return float64(cmp.Or(n.HeightUnits, 4))
 }
 
-func (n *Normal) store(c [4]float32, notify bool) {
+func (n *Normal) store(c colors.Color, notify bool) {
 	if c == n.ColorValue() {
 		return
 	}
@@ -271,17 +271,17 @@ func colorSnapshot(d [3]float64, alpha float32) colors.Color {
 	return colors.Color{float32(d[0]), float32(d[1]), float32(d[2]), alpha}
 }
 
-func directionColor(value [3]float64) [4]float32 {
+func directionColor(value [3]float64) colors.Color {
 	x, y, z := value[0], value[1], value[2]
 	scale := max(math.Abs(x), math.Abs(y), math.Abs(z))
 
 	if scale == 0 || math.IsInf(scale, 0) || math.IsNaN(scale) {
-		return [4]float32{0, 0, 1, 1}
+		return colors.Color{0, 0, 1, 1}
 	}
 
 	x, y, z = x/scale, y/scale, z/scale
 
 	l := math.Sqrt(x*x + y*y + z*z)
 
-	return [4]float32{float32(x / l), float32(y / l), float32(z / l), 1}
+	return colors.Color{float32(x / l), float32(y / l), float32(z / l), 1}
 }

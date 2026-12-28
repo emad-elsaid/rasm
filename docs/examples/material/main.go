@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -37,7 +38,7 @@ func noiseNode() *graphnode.GraphNode {
 
 	control := func(label string, value *float64, high float64, digits int) *slider.Slider {
 		return rasm.Init(&slider.Slider{
-			Label:     label,
+			Label:     text.Text{Text: label},
 			Value:     *value,
 			Vmin:      0.0,
 			HasMin:    true,
@@ -53,7 +54,7 @@ func noiseNode() *graphnode.GraphNode {
 	}
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        "Noise Texture",
+		Label:        text.Text{Text: "Noise Texture"},
 		InitialWidth: 204,
 		Color:        colors.Color{.4, .32, .55, 1},
 		Outputs:      []graphnode.Socket{factor.Socket},
@@ -97,7 +98,7 @@ func rampNode() *graphnode.GraphNode {
 	publish(nil)
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        "Color Ramp",
+		Label:        text.Text{Text: "Color Ramp"},
 		InitialWidth: 224,
 		Location:     [2]float64{14, 200},
 		Color:        colors.Color{.65, .33, .17, 1},
@@ -117,7 +118,7 @@ func previewNode() *graphnode.GraphNode {
 	factor.Type = "float"
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        "Material Preview",
+		Label:        text.Text{Text: "Material Preview"},
 		InitialWidth: 218,
 		Location:     [2]float64{306, 42},
 		Color:        colors.Color{.21, .42, .36, 1},

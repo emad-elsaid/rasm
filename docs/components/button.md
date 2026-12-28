@@ -13,7 +13,7 @@ An explicit `rasm.Handlers.Click` overrides this action.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Caption` | `text.Text` | The inline label. Set `Caption.Text` to change it. |
-| `Icon` | `icons.Icon` | Optional built-in icon. |
+| `Caption.Icon` | `icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Draw the button without a raised edge. |
 | `OnClick` | `rasm.ClickAction` | Assign a `func()` to run when the user activates the button. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

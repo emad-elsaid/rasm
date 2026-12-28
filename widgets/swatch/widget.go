@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -20,13 +19,12 @@ import (
 
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
-	OnChange func(colors.Color)
-	Label    string
 	rasm.Base
 	rasm.ChangeHook
 	tooltip.Support
-	caption           text.Text
-	Color             [4]float32
+	Label             text.Text
+	Color             colors.Color
+	OnChange          func(colors.Color)
 	Unclamped         bool
 	NoAlpha, Square   bool
 	ColorPickerOpener func(*rasm.Base) *rasm.Base
@@ -39,8 +37,12 @@ func (w *Swatch) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
-	w.SetColor(w.Color)
+	w.Label.Decorate()
+
+	if !w.Unclamped {
+		w.Color = colors.Clamp(w.Color)
+	}
+
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.ColorValue())
@@ -56,7 +58,7 @@ func (*Swatch) ChildCount() int {
 // Child returns the inline control at index i.
 func (w *Swatch) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &w.caption
+		return &w.Label
 	}
 
 	return nil
@@ -68,7 +70,7 @@ func (w *Swatch) ColorValue() colors.Color {
 }
 
 // SetColor updates the preview without notifying listeners.
-func (w *Swatch) SetColor(c [4]float32) {
+func (w *Swatch) SetColor(c colors.Color) {
 	if !w.Unclamped {
 		c = colors.Clamp(c)
 	}
@@ -111,13 +113,7 @@ func (*Swatch) WidgetInfo() rasm.Metadata {
 
 // ToText formats the four channels as lowercase #rrggbbaa.
 func (w *Swatch) ToText() (string, bool) {
-	return fmt.Sprintf(
-		"#%02x%02x%02x%02x",
-		scalar.IRound(w.Color[0]*255),
-		scalar.IRound(w.Color[1]*255),
-		scalar.IRound(w.Color[2]*255),
-		scalar.IRound(w.Color[3]*255),
-	), true
+	return fmt.Sprintf("#%x", w.Color.Bytes()), true
 }
 
 // FromText accepts hex colors and uses the current alpha when omitted.
@@ -134,7 +130,7 @@ func (w *Swatch) FromText(s string) bool {
 
 // Reset sets the color to opaque black.
 func (w *Swatch) Reset() {
-	w.SetValueColor([4]float32{0, 0, 0, 1})
+	w.SetValueColor(colors.Color{0, 0, 0, 1})
 }
 
 // Activate opens the custom or default picker when attached to a context.
@@ -174,32 +170,30 @@ func (w *Swatch) Press(e *input.Event) int {
 func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
 	var lw float32
 
-	if w.Label != "" {
-		lw = text.PlainWidth(rd, w.Label) + 2*rd.LayoutPad()
+	if w.Label.Visible() && w.Label.Text != "" {
+		lw = w.Label.Width(rd, w.Label.Text) + 2*rd.LayoutPad()
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
 }
 
-// Arrange fits the captions to the control.
+// Arrange fits the label to the control.
 func (w *Swatch) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Label.Fit(rd)
 }
 
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *rasm.Renderer) {
 	lw := 0
-	if w.Label != "" {
-		lw = int(text.PlainWidth(rd, w.Label)) + 2*rd.Pad()
-		w.caption.Plain(rasm.Pixels(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	if w.Label.Visible() && w.Label.Text != "" {
+		lw = int(w.Label.Width(rd, w.Label.Text)) + 2*rd.Pad()
+		w.Label.Place(rasm.Pixels(w.X, w.Y, lw, w.H), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
 	st := rasm.StateOf(w)
 	col := rd.WidgetState(&rd.Theme.Regular, st)
-	// Show opaque color on the left and apply alpha on the right.
-	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
-	drawColor(rd, &col, r, st, w.Corners, opaque)
+	drawColor(rd, &col, r, st, w.Corners, w.Color.WithAlpha(1))
 
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
@@ -230,14 +224,7 @@ func (w *Swatch) SetAlpha(on bool) {
 
 // LabelValue returns the control's label.
 func (w *Swatch) LabelValue() string {
-	return w.Label
-}
-
-// SetLabel sets the control's label.
-func (w *Swatch) SetLabel(s string) {
-	w.Label = s
-	w.Relayout()
-	w.Invalidate()
+	return w.Label.Text
 }
 
 func (w *Swatch) ownsPopup() bool {
@@ -256,7 +243,7 @@ func (w *Swatch) ownsPopup() bool {
 	return false
 }
 
-func drawColor(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int, col [4]float32) {
+func drawColor(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int, col colors.Color) {
 	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
 
 	p.AlphaChecker = col[3] < 1

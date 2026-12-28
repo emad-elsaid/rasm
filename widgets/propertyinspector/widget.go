@@ -199,8 +199,8 @@ func (w *PropertyInspector) Refresh() {
 			caption = "Mixed"
 		}
 
-		if r.editor.Label != caption {
-			r.editor.SetLabel(caption)
+		if r.editor.Label.Text != caption {
+			r.editor.Label.SetText(caption)
 		}
 	}
 }

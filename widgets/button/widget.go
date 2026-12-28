@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -22,7 +21,6 @@ type Button struct {
 	rasm.ImageData
 	Caption       text.Text
 	Label         string
-	Icon          icons.Icon
 	OnClick       rasm.ClickAction
 	Flat          bool
 	PassEnter     bool
@@ -31,10 +29,6 @@ type Button struct {
 
 // Init binds the button and its decorative caption at their final addresses.
 func (b *Button) Init() {
-	if b.Widget() != nil {
-		return
-	}
-
 	rasm.InitBase(b, &b.ImageData, &b.OnClick)
 	b.Caption.Decorate()
 }
@@ -66,18 +60,6 @@ func (b *Button) SetEmboss(on bool) {
 // DisplayText returns the button caption.
 func (b *Button) DisplayText() string {
 	return b.Caption.Text
-}
-
-// SetText replaces the caption and requests layout.
-func (b *Button) SetText(s string) {
-	b.Caption.SetText(s)
-}
-
-// SetIcon selects the leading icon.
-func (b *Button) SetIcon(icon icons.Icon) {
-	b.Icon = icon
-	b.Relayout()
-	b.Invalidate()
 }
 
 // LabelValue returns the accessible label separate from the caption.
@@ -145,7 +127,7 @@ func (b *Button) Arrange(rd *rasm.Renderer) {
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
-	b.Caption.Present(rasm.NodeRect(b), b.Caption.Text, b.Icon, ink, rasm.AlignLeft)
+	b.Caption.Present(rasm.NodeRect(b), ink, rasm.AlignLeft)
 	rasm.DrawTree(&b.Caption, rd)
 }
 
@@ -174,7 +156,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 		r = image.Rectangle{}
 	}
 
-	b.Caption.Present(r, b.Caption.Text, b.Icon, w.Text, rasm.AlignCenter)
+	b.Caption.Present(r, w.Text, rasm.AlignCenter)
 }
 
 // WidgetInfo identifies a clickable button without a value.
@@ -188,7 +170,7 @@ func (b *Button) Measure(rd *rasm.Renderer) (width, height float32) {
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, &b.Caption, b.Icon)
+	return Measure(rd, &b.Caption)
 }
 
 func (b *Button) click() {
@@ -204,10 +186,10 @@ func (b *Button) click() {
 }
 
 // Measure sizes a button or toggle to its label and icon.
-func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
+func Measure(rd *rasm.Renderer, caption *text.Text) (width, height float32) {
 	w := rd.LayoutUnit()
-	if caption.Text != "" {
-		w = max(caption.CaptionWidth(rd, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+	if caption.Visible() && caption.Text != "" {
+		w = max(caption.CaptionWidth(rd)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()

@@ -7,10 +7,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Slider{Label: "Mix", Value: 0.6})
+		return rasm.Init(&Slider{Label: text.Text{Text: "Mix"}, Value: 0.6})
 	})
 }

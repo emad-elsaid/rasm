@@ -41,11 +41,11 @@ func (w *VectorField) Init() {
 
 	for i := range w.Fields {
 		field := &w.Fields[i]
-		if field.Label == "" {
+		if field.Label.Text == "" {
 			if i < len(axes) {
-				field.Label = axes[i : i+1]
+				field.Label.Text = axes[i : i+1]
 			} else {
-				field.Label = strconv.Itoa(i)
+				field.Label.Text = strconv.Itoa(i)
 			}
 		}
 

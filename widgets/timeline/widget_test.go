@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -242,7 +243,7 @@ func TestTimeline_Init(t *testing.T) {
 	})
 	t.Run("horizontal scroll repaints without a full frame", func(t *testing.T) {
 		w := rasm.Init(&timeline.Timeline{})
-		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, Color: [4]uint8{200, 20, 20, 255}}})
+		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, Color: colors.ARGB(0xffc81414)}})
 
 		ctx := coretest.Bind(w)
 

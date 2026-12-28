@@ -7,10 +7,11 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Checkbox{Label: "Visible", Value: 1})
+		return rasm.Init(&Checkbox{Label: text.Text{Text: "Visible"}, Value: 1})
 	})
 }

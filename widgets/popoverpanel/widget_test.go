@@ -94,7 +94,9 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	tracks := rasm.Init(&timeline.Timeline{})
 	tracks.SetEvents([]timeline.Event{{Child: rasm.Init(&text.Text{Text: "Body"}), Duration: 1}})
 
-	node := rasm.Init(&graphnode.GraphNode{Label: "Node", Content: rasm.Init(&text.Text{Text: "Body"})})
+	node := rasm.Init(
+		&graphnode.GraphNode{Label: text.Text{Text: "Node"}, Content: rasm.Init(&text.Text{Text: "Body"})},
+	)
 	node.SetGeometry(rasm.Geom{Reqh: 50})
 
 	region := rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body", Events: true})})
@@ -131,8 +133,8 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 		"sidebar":     rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
 		"timeline":    tracks.ChildBase(1),
 		"caption":     tracks.ChildBase(0),
-		"panel":       rasm.Init(&panel.Panel{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
-		"disclosure":  rasm.Init(&disclosure.Disclosure{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
+		"panel":       rasm.Init(&panel.Panel{Title: text.Text{Text: "Title"}, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
+		"disclosure":  rasm.Init(&disclosure.Disclosure{Title: text.Text{Text: "Title"}, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
 		"codeview":    rasm.Init(&codeview.Codeview{Source: "value"}).ChildBase(0),
 		"tooltip":     rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&text.Text{Text: "Body"})}).ChildBase(0),
 	} {

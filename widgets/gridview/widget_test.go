@@ -173,7 +173,7 @@ func TestGridview_DrawTree(t *testing.T) {
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
-	g.SetColors([][4]float32{{1, 0, 0, 1}})
+	g.SetColors([]colors.Color{{1, 0, 0, 1}})
 	rasm.DrawTree(g, rd)
 
 	preview := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+30)
@@ -185,18 +185,18 @@ func TestGridview_Colors(t *testing.T) {
 
 	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "Red"}}})
 
-	red := [4]float32{1, 0, 0, 1}
-	palette := [][4]float32{red}
+	red := colors.Color{1, 0, 0, 1}
+	palette := []colors.Color{red}
 	grid.SetColors(palette)
 
-	palette[0] = [4]float32{}
+	palette[0] = colors.Color{}
 
 	snapshot := grid.Colors()
-	require.Equal(t, [][4]float32{red}, snapshot)
+	require.Equal(t, []colors.Color{red}, snapshot)
 
-	snapshot[0] = [4]float32{}
+	snapshot[0] = colors.Color{}
 
-	require.Equal(t, [][4]float32{red}, grid.Colors())
+	require.Equal(t, []colors.Color{red}, grid.Colors())
 }
 
 func TestGridview_SetTile(t *testing.T) {

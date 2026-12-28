@@ -283,7 +283,9 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 			owner.overlay = target
 			if control == "field in popover" {
 				owner.overlay = rasm.Init(&column.Column{
-					Content: []rasm.Widget{rasm.Init(&popover.Popover{Text: "Edit", Content: []rasm.Widget{target}})},
+					Content: []rasm.Widget{
+						rasm.Init(&popover.Popover{Caption: text.Text{Text: "Edit"}, Content: []rasm.Widget{target}}),
+					},
 				})
 			}
 
@@ -458,12 +460,12 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 
 	t.Run("sweep stays inside the overlay", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		under := rasm.Init(&checkbox.Checkbox{Label: "Under"})
+		under := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Under"}})
 		rasm.As[*column.Column](ctx.Root).Add(under)
 
-		first := rasm.Init(&checkbox.Checkbox{Label: "First"})
-		second := rasm.Init(&checkbox.Checkbox{Label: "Second"})
-		blocked := rasm.Init(&checkbox.Checkbox{Label: "Blocked"})
+		first := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "First"}})
+		second := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Second"}})
+		blocked := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Blocked"}})
 		group := rasm.Init(&column.Column{Content: []rasm.Widget{blocked}})
 		group.SetEnabled(false)
 

@@ -108,11 +108,11 @@ func TestButton_Init(t *testing.T) {
 		defer ctx.Free()
 
 		clicks := 0
-		btn := rasm.Init(&Button{Caption: text.Text{Text: "Run"}, Icon: icons.Play(), OnClick: func() { clicks++ }})
+		btn := rasm.Init(&Button{Caption: text.Text{Text: "Run", Icon: icons.Play()}, OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
 		require.Equal(t, "Run", btn.DisplayText())
-		require.Equal(t, icons.Play(), btn.Icon)
+		require.Equal(t, icons.Play(), btn.Caption.Icon)
 
 		rasm.Click(btn)
 		require.Equal(t, 1, clicks)
@@ -126,7 +126,7 @@ func TestButton_Init(t *testing.T) {
 		rasm.NodeKey(off, &input.Event{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
-		ib := rasm.Init(&Button{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
+		ib := rasm.Init(&Button{Caption: text.Text{Icon: icons.Add()}, Flat: true, OnClick: func() { clicks++ }})
 		require.False(t, ib.Embossed())
 		rasm.Click(ib)
 		require.Equal(t, 3, clicks)
@@ -337,9 +337,9 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	b.SetActiveDefault(false)
 	require.Zero(t, rasm.StateOf(b)&rasm.STActiveDefault)
 
-	icon := rasm.Init(&Button{Flat: true, Icon: icons.File()})
+	icon := rasm.Init(&Button{Flat: true, Caption: text.Text{Icon: icons.File()}})
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
-	require.NotZero(t, icon.Icon)
+	require.NotZero(t, icon.Caption.Icon)
 
 	w, h := rasm.Natural(icon, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
@@ -348,7 +348,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 
 func TestButton_Measure(t *testing.T) {
 	t.Run("Caption weight affects the measured width", func(t *testing.T) {
-		b := rasm.Init(&Button{Caption: text.Text{Text: "Save all open documents"}, Icon: icons.Play()})
+		b := rasm.Init(&Button{Caption: text.Text{Text: "Save all open documents", Icon: icons.Play()}})
 		s := coretest.New(b, 400, 32)
 
 		defer s.Close()
@@ -374,7 +374,7 @@ func TestButton_Measure(t *testing.T) {
 	w, _ = rasm.Natural(empty, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
 	empty.SetLabel("Accessible name")
-	empty.SetText("Save changes")
+	empty.Caption.SetText("Save changes")
 	require.Greater(t, rasm.NaturalW(empty, rd), w)
 	require.Equal(t, "Accessible name", empty.LabelValue())
 	require.Equal(t, "Save changes", empty.DisplayText())

@@ -4,10 +4,10 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -18,19 +18,19 @@ func main() {
 	}
 
 	// #region color-swatch
-	node := rasm.Init(&swatch.Swatch{Label: "Tint", Color: colors.Color3(0.2, 0.6, 0.9)})
+	node := &swatch.Swatch{Label: text.Text{Text: "Tint"}, Color: colors.Color3(0.2, 0.6, 0.9)}
 	// #endregion color-swatch
 	example.Show("color-swatch", 440, 100, node)
 }
 
 func alternate() {
 	// #region color-swatch-alternate
-	node := rasm.Init(&swatch.Swatch{
-		Label:   "Accent",
+	node := &swatch.Swatch{
+		Label:   text.Text{Text: "Accent"},
 		Color:   colors.Color3(0.9, 0.2, 0.35),
 		Square:  true,
 		NoAlpha: true,
-	})
+	}
 	// #endregion color-swatch-alternate
 	example.Show("color-swatch", 440, 100, node)
 }

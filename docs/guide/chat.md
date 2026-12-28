@@ -78,7 +78,8 @@ output.Append("Checking workspace", "\x1b[32mReady\x1b[0m")
 patch := "--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-var n = 1\n+var n = 2\n"
 review := rasm.Init(&diffview.DiffView{Patch: patch, Mode: diffview.SideBySide})
 details := rasm.Init(&disclosure.Disclosure{
-    Title: "Proposed edit", Content: []rasm.Widget{output, review},
+    Title:   text.Text{Text: "Proposed edit"},
+    Content: []rasm.Widget{output, review},
 })
 ```
 

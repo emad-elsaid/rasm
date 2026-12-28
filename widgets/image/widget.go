@@ -25,10 +25,14 @@ func (n *Image) Init() {
 	}
 
 	rasm.InitBase(n, &n.ImageData)
-	n.SetImageSourceFS(n.FS, n.Source, n.ImageFit)
 
-	n.Source, n.FS = "", nil
-	n.SetImageFrame(n.ImageFrame)
+	if n.Source != "" || n.FS != nil {
+		n.SetImageSourceFS(n.FS, n.Source, n.ImageFit)
+
+		n.Source, n.FS = "", nil
+	}
+
+	n.ImageFrame = max(0, n.ImageFrame)
 }
 
 // SetSource changes the path, keeping the filesystem and fit.

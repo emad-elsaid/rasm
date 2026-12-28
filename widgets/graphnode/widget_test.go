@@ -16,7 +16,7 @@ import (
 
 func TestGraphNode_Add(t *testing.T) {
 	body, next := &text.Text{Text: "Body"}, &text.Text{Text: "Next"}
-	node := &GraphNode{Label: "Node", Content: body}
+	node := &GraphNode{Label: text.Text{Text: "Node"}, Content: body}
 	source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
 	s := coretest.New(node, 480, 320)
 
@@ -31,27 +31,27 @@ func TestGraphNode_Add(t *testing.T) {
 
 	s.Ctx.Popups.CloseAll()
 	require.Same(t, &body.Base, node.Body())
-	require.Equal(t, 2, node.ChildCount())
+	require.Equal(t, 3, node.ChildCount())
 }
 
 func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
 		a := rasm.Init(&GraphNode{
-			Label:    "Value",
+			Label:    text.Text{Text: "Value"},
 			Outputs:  []Socket{{Name: "Value", Type: "float"}},
 			Location: [2]float64{-200, 0},
 			Kind:     "input",
 		})
 		v := 0.5
 		b := rasm.Init(&GraphNode{
-			Label:   "Math",
+			Label:   text.Text{Text: "Math"},
 			Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
 			Outputs: []Socket{{Name: "Value", Type: "float"}},
 			Kind:    "converter",
 		})
 
 		require.Equal(t, "graphnode", a.Type())
-		require.Equal(t, "Value", a.Label)
+		require.Equal(t, "Value", a.Label.Text)
 
 		posX, _ := a.Pos()
 		require.InDelta(t, -200.0, posX, 0)
@@ -81,7 +81,7 @@ func TestGraphNode_Init(t *testing.T) {
 
 		v := 0.5
 		b := rasm.Init(&GraphNode{
-			Label:  "Math",
+			Label:  text.Text{Text: "Math"},
 			Inputs: []Socket{{Name: "Value", Type: "float", Value: &v}},
 			OnChange: func(_ *GraphNode, kind string, payload any) {
 				what, value = kind, payload

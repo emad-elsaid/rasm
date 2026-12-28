@@ -78,7 +78,7 @@ This example prints `12` and `Draft` without opening the window:
 
 ```go
 amount := &number.Number{
-    Label: "Amount", Value: 10,
+    Label: text.Text{Text: "Amount"}, Value: 10,
     OnChange: func(value float64) { fmt.Println(value) },
 }
 title := &textfield.TextField{
@@ -122,7 +122,7 @@ Undoing a rename reports the restored name once. Calling a setter outside input 
 
 ```go
 settings := rasm.Init(&panel.Panel{
-	Title:    "Settings",
+	Title:    text.Text{Text: "Settings"},
 	OnToggle: func(open bool) { fmt.Println("open", open) },
 	OnPin:    func(pinned bool) { fmt.Println("pinned", pinned) },
 	Content:  []rasm.Widget{body},

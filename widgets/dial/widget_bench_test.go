@@ -7,10 +7,13 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Dial{Label: "Rotation", Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"})
+		return rasm.Init(
+			&Dial{Label: text.Text{Text: "Rotation"}, Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"},
+		)
 	})
 }

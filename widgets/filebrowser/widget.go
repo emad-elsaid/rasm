@@ -24,6 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -193,7 +194,7 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 }
 
 func fbButton(b *button.Button, icon icons.Icon, tip string, cb func()) {
-	b.Icon = icon
+	b.Caption.Icon = icon
 	b.Tooltip = tooltip.Text(tip)
 	b.OnClick = cb
 }
@@ -215,7 +216,7 @@ func fbBuildHeader(f *dialog) {
 	f.BHidden.BeforeChange = func() {
 		f.SetShowHidden(f.BHidden.Value != 0)
 	}
-	f.BHidden.Icon = icons.HideOn()
+	f.BHidden.Label.Icon = icons.HideOn()
 	f.BHidden.IconOn = icons.HideOff()
 }
 
@@ -227,7 +228,7 @@ func fbBuildSide(f *dialog) {
 		places := rasm.Init(&fsmenu.Fsmenu{})
 		places.BindBrowser(f.Browser, filelist.FBCategory(c))
 
-		f.Side.Add(rasm.Init(&panel.Panel{Title: title, Content: []rasm.Widget{places}}))
+		f.Side.Add(rasm.Init(&panel.Panel{Title: text.Text{Text: title}, Content: []rasm.Widget{places}}))
 	}
 }
 
@@ -850,7 +851,7 @@ func (f *dialog) UpdateExec() {
 	}
 
 	if f.BExec.DisplayText() != label {
-		f.BExec.SetText(label)
+		f.BExec.Caption.SetText(label)
 		f.BExec.Invalidate()
 	}
 }

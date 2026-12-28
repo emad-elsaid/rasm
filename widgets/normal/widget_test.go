@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -58,7 +59,7 @@ func TestNormalGeom(t *testing.T) {
 	t.Run("NormalColorKeepsSigns", func(t *testing.T) {
 		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
-		n.SetColor([4]float32{-0.5, 1.5, 0.25, 0.75})
+		n.SetColor(colors.Color{-0.5, 1.5, 0.25, 0.75})
 		require.Equal(t, [3]float64{-0.5, 1.5, 0.25}, n.Direction)
 		require.InDelta(t, 0.75, n.ColorValue()[3], 0)
 	})
@@ -226,7 +227,7 @@ func TestNormal_SetValue(t *testing.T) {
 	require.True(t, s.Ctx.History.Undo())
 	require.Equal(t, start, n.Value())
 
-	n.SetValueColor([4]float32{float32(math.Inf(1)), 0, 0, 1})
+	n.SetValueColor(colors.Color{float32(math.Inf(1)), 0, 0, 1})
 	require.Equal(t, start, n.Value())
 	n.SetValue([3]float64{math.NaN(), 0, 0})
 	require.Equal(t, [3]float64{0, 0, 1}, n.Value())

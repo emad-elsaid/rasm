@@ -255,7 +255,7 @@ func TestTree(t *testing.T) {
 		buttonWidget.SetActiveDefault(true)
 		root.Add(buttonWidget)
 
-		checkboxWidget := rasm.Init(&checkbox.Checkbox{Label: "Toggle", Value: 1})
+		checkboxWidget := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Toggle"}, Value: 1})
 		root.Add(checkboxWidget)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -283,7 +283,7 @@ func TestTree(t *testing.T) {
 		defer ctx.Free()
 
 		numw := rasm.Init(&number.Number{})
-		numw.SetLabel("Count")
+		numw.Label.SetText("Count")
 		numw.SetRange(0, 10)
 
 		numw.Value, numw.Step = 3, 0.5

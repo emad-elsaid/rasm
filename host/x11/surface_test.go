@@ -442,7 +442,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	compare()
 
 	// a partial redraw must not leave stale pixels
-	child.SetText("B")
+	child.Caption.SetText("B")
 	require.NoError(t, win.RenderNow())
 	compare()
 }
@@ -513,13 +513,13 @@ func TestWindow_SendSelection(t *testing.T) {
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
 func liveScene() *rasm.Base {
 	root := rasm.Init(&column.Column{})
-	panel := rasm.Init(&panel.Panel{Title: "GL live"})
+	panel := rasm.Init(&panel.Panel{Title: text.Text{Text: "GL live"}})
 
 	body := &panel.Body
 
 	for range 3 {
 		line := rasm.Init(&row.Row{})
-		m := rasm.Init(&progress.Progress{Factor: 0.7, Text: "70%"})
+		m := &progress.Progress{Factor: 0.7, Caption: text.Text{Text: "70%"}}
 
 		line.Add(m)
 		line.SetItem(m, flex.Item{})

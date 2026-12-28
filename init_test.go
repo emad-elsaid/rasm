@@ -65,18 +65,18 @@ func TestInit(t *testing.T) {
 			"text":      rasm.Init(&text.Text{Text: "hi"}),
 			"progress":  rasm.Init(&progress.Progress{Factor: 0.4}),
 			"button":    rasm.Init(&button.Button{Caption: text.Text{Text: "hi"}}),
-			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1}),
-			"toggle":    rasm.Init(&toggle.Toggle{Label: "x", Value: 1}),
+			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "x"}, Value: 1}),
+			"toggle":    rasm.Init(&toggle.Toggle{Label: text.Text{Text: "x"}, Value: 1}),
 			"decorator": rasm.Init(&decorator.Decorator{Value: 1}),
-			"number":    rasm.Init(&number.Number{Label: "x", Value: 2}),
-			"slider":    rasm.Init(&slider.Slider{Label: "x", Value: 0.4}),
+			"number":    rasm.Init(&number.Number{Label: text.Text{Text: "x"}, Value: 2}),
+			"slider":    rasm.Init(&slider.Slider{Label: text.Text{Text: "x"}, Value: 0.4}),
 			"textfield": rasm.Init(&textfield.TextField{Label: "x", Text: "value"}),
 			"search":    rasm.Init(&search.Search{Text: "value"}),
 			"hotkey":    rasm.Init(&hotkey.Hotkey{Label: "x", Text: "value"}),
 			"textarea":  rasm.Init(&textarea.Textarea{Text: "value"}),
 			"dropdown":  rasm.Init(&dropdown.Dropdown{Label: "x", Items: []string{"a", "b"}, Initial: "b"}),
 			"enum":      rasm.Init(&enum.Enum{Label: "x", Items: []string{"a", "b"}, Initial: "b"}),
-			"swatch":    rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}),
+			"swatch":    rasm.Init(&swatch.Swatch{Label: text.Text{Text: "x"}, Color: colors.Color{}}),
 			"meter":     rasm.Init(&meter.Meter{Value: 0.4}),
 			"separator": rasm.Init(&separator.Separator{}),
 			"scrollbar": rasm.Init(&scrollbar.Scrollbar{}),
@@ -103,7 +103,7 @@ func TestInit(t *testing.T) {
 			OnChange:   change,
 		})
 		btn := rasm.Init(&toggle.Toggle{
-			Label:      "Snap",
+			Label:      text.Text{Text: "Snap"},
 			Value:      1,
 			Disabled:   true,
 			Tooltip:    tooltip.Text("Snap"),
@@ -135,23 +135,28 @@ func TestInit(t *testing.T) {
 	})
 
 	t.Run("LeafOptionsValues", func(t *testing.T) {
-		n := rasm.Init(&number.Number{Label: "n", Value: 5, Defval: 0.0, DefaultSet: true, Step: number.NoStep})
+		n := rasm.Init(
+			&number.Number{Label: text.Text{Text: "n"}, Value: 5, Defval: 0.0, DefaultSet: true, Step: number.NoStep},
+		)
 		require.InDelta(t, 5.0, n.Value, 0)
 		require.Zero(t, n.Defval)
 		require.Zero(t, n.Step)
 		require.Zero(t, rasm.Init(&separator.Separator{Factor: separator.NoSpace}).Factor)
-		require.Zero(t, rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1, Defval: 0, DefaultSet: true}).Defval)
+		require.Zero(
+			t,
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "x"}, Value: 1, Defval: 0, DefaultSet: true}).Defval,
+		)
 		require.Equal(
 			t,
 			colors.Color{},
-			colors.Color(rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}).Color),
+			rasm.Init(&swatch.Swatch{Label: text.Text{Text: "x"}, Color: colors.Color{}}).Color,
 		)
-		require.InDelta(t, 1.0, rasm.Init(&number.Number{Label: "x", Value: 2, Integer: true}).Step, 0)
-		require.InDelta(t, 0.1, rasm.Init(&number.Number{Label: "x", Value: 2}).Step, 0)
+		require.InDelta(t, 1.0, rasm.Init(&number.Number{Label: text.Text{Text: "x"}, Value: 2, Integer: true}).Step, 0)
+		require.InDelta(t, 0.1, rasm.Init(&number.Number{Label: text.Text{Text: "x"}, Value: 2}).Step, 0)
 
 		var got float64
 
-		n = rasm.Init(&number.Number{Label: "n", Value: 5, OnChange: func(v float64) { got = v }})
+		n = rasm.Init(&number.Number{Label: text.Text{Text: "n"}, Value: 5, OnChange: func(v float64) { got = v }})
 		n.Value = 7
 		rasm.Callbacks(n).Change(n.BaseWidget())
 		require.InDelta(t, 7.0, got, 0)
@@ -165,20 +170,18 @@ func TestInit(t *testing.T) {
 	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
 		col := colors.Color{1, 0.5, 0.25, 1}
 		n := rasm.Init(&text.Text{
-			Text:         "Hi",
-			Icon:         icons.Checkmark(),
-			Align:        rasm.AlignCenter,
-			HasColorText: true,
-			ColorText:    col.Bytes(),
-			Bold:         true,
+			Text:  "Hi",
+			Icon:  icons.Checkmark(),
+			Align: rasm.AlignCenter,
+			Color: &col,
+			Bold:  true,
 		})
 		require.Equal(t, "text", n.Type())
 		require.Equal(t, "Hi", n.Text)
 		require.Equal(t, icons.Checkmark(), n.Icon)
 		require.Equal(t, rasm.AlignCenter, n.Align)
 
-		require.True(t, n.HasColorText)
-		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
+		require.Equal(t, &col, n.Color)
 		require.NotZero(t, n.Bold)
 		require.Zero(t, rasm.Init(&text.Text{Text: "x"}).Align)
 
@@ -218,7 +221,7 @@ func TestInit(t *testing.T) {
 		var got colors.Color
 
 		sw := rasm.Init(&swatch.Swatch{
-			Label:    "Color",
+			Label:    text.Text{Text: "Color"},
 			Color:    colors.Color{2, -1, 0.5, 2},
 			Square:   true,
 			NoAlpha:  true,
@@ -304,8 +307,7 @@ func TestInit(t *testing.T) {
 	t.Run("PanelMapping", func(t *testing.T) {
 		child := rasm.Init(&text.Text{}).BaseWidget()
 		panel := rasm.Init(&panel.Panel{
-			Title:     "Body",
-			Icon:      icons.MeshData(),
+			Title:     text.Text{Text: "Body", Icon: icons.MeshData()},
 			Collapsed: true,
 			Category:  "Object",
 			Pinned:    true,
@@ -357,7 +359,7 @@ func TestInit(t *testing.T) {
 			"row":        rasm.Init(&row.Row{}),
 			"box":        rasm.Init(&box.Box{}),
 			"grid":       rasm.Init(&grid.Grid{}),
-			"panel":      rasm.Init(&panel.Panel{Title: "P"}),
+			"panel":      rasm.Init(&panel.Panel{Title: text.Text{Text: "P"}}),
 			"sidebar":    rasm.Init(&sidebar.Sidebar{}),
 			"scrollview": rasm.Init(&scroll.Scroll{}),
 			"split":      rasm.Init(&split.Split{}),
@@ -374,7 +376,7 @@ func TestInit(t *testing.T) {
 		require.Equal(t, "sidetabs", tabs.Type())
 		require.Same(t, page, tabs.ChildBase(0))
 
-		panel := rasm.Init(&panel.Panel{Title: "Tool", Category: "Tool"})
+		panel := rasm.Init(&panel.Panel{Title: text.Text{Text: "Tool"}, Category: "Tool"})
 		sidebar := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{panel}})
 		require.Equal(t, "sidebar", sidebar.Type())
 		require.Same(t, panel, sidebar.Child(0))

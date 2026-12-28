@@ -17,19 +17,15 @@ import (
 type Radio struct {
 	rasm.Base
 	rasm.ChangeHook
-	caption text.Text
-	Value   float64
-	NoUndo  bool
+	Label  text.Text
+	Value  float64
+	NoUndo bool
 }
 
 // Init binds the radio at its final address.
 func (b *Radio) Init() {
-	if b.Widget() != nil {
-		return
-	}
-
 	rasm.InitBase(b)
-	b.caption.Decorate()
+	b.Label.Decorate()
 }
 
 // ChildCount reports the number of inline controls.
@@ -40,7 +36,7 @@ func (*Radio) ChildCount() int {
 // Child returns the inline control at index i.
 func (b *Radio) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &b.caption
+		return &b.Label
 	}
 
 	return nil
@@ -63,12 +59,12 @@ func (b *Radio) SetValue(value float64) {
 
 // Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *rasm.Renderer) (width, height float32) {
-	return rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad(), rd.LayoutUnit()
+	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.Text) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Arrange fits the caption to the control.
 func (b *Radio) Arrange(rd *rasm.Renderer) {
-	b.caption.Fit(rd)
+	b.Label.Fit(rd)
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
@@ -107,7 +103,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	}
 
 	box.Min.X -= rd.Pad() / 2
-	b.caption.Plain(box, b.caption.Text, tc, rasm.AlignLeft, rd.Pad())
+	b.Label.Place(box, tc, rasm.AlignLeft, rd.Pad())
 }
 
 // WidgetInfo identifies an interactive radio option.
@@ -135,10 +131,5 @@ func (b *Radio) ToText() (string, bool) {
 
 // LabelValue returns the control's label.
 func (b *Radio) LabelValue() string {
-	return b.caption.Text
-}
-
-// SetLabel sets the control's label.
-func (b *Radio) SetLabel(s string) {
-	b.caption.SetText(s)
+	return b.Label.Text
 }

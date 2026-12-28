@@ -55,7 +55,7 @@ func header(name string) *areaheader.Areaheader {
 }
 
 func newPanel(name, category string) *panel.Panel {
-	p := rasm.Init(&panel.Panel{Title: name})
+	p := rasm.Init(&panel.Panel{Title: text.Text{Text: name}})
 
 	p.Category = category
 

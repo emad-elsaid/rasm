@@ -96,12 +96,12 @@ func buildUI() demoscene.Scene {
 	scroller := buildScroll()
 
 	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
-	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
-	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
+	cb := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Check"}, Value: 1})
+	tg := rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Toggle"}, Value: 1})
 	dec := rasm.Init(&decorator.Decorator{Value: 1})
 	leafRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{btn, cb, tg, dec}})
 
-	progressWidget := rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})
+	progressWidget := rasm.Init(&progress.Progress{Factor: 0.6, Caption: text.Text{Text: "60%"}})
 
 	num := rasm.Init(&number.Number{Value: 42, Vmin: 0.0, HasMin: true, Vmax: 100.0, HasMax: true})
 	sliderWidget := rasm.Init(&slider.Slider{Value: 0.4})
@@ -109,11 +109,11 @@ func buildUI() demoscene.Scene {
 	dropdownWidget := rasm.Init(&dropdown.Dropdown{Items: []string{"Choice"}, Initial: "Choice"})
 	valueRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{num, sliderWidget, field, dropdownWidget}})
 
-	swatchWidget := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.9, 0.6}})
+	swatchWidget := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.5, 0.9, 0.6}})
 	swatchRow := rasm.Init(&flex.Flex{Content: []rasm.Widget{swatchWidget}})
 
 	firstPanel := rasm.Init(&panel.Panel{
-		Title: "First Panel",
+		Title: text.Text{Text: "First Panel"},
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "A label in the first panel"}),
 			tabView, scroller, leafRow, progressWidget, valueRow, swatchRow,
@@ -121,7 +121,7 @@ func buildUI() demoscene.Scene {
 	})
 
 	collapsed := rasm.Init(&panel.Panel{
-		Title:     "Collapsed",
+		Title:     text.Text{Text: "Collapsed"},
 		Collapsed: true,
 		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "hidden body"})},
 	})

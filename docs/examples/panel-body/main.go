@@ -16,7 +16,7 @@ func main() {
 	body := rasm.Init(&panelbody.PanelBody{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Output settings"}),
-			rasm.Init(&checkbox.Checkbox{Label: "Transparent"}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Transparent"}}),
 		},
 	})
 	// #endregion panel-body

@@ -11,12 +11,13 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	picker := rasm.Init(
 		&colorpicker.ColorPicker{
-			Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+			Swatch: rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.5, 0.8, 1}}),
 		},
 	)
 

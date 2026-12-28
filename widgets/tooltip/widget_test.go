@@ -30,7 +30,7 @@ import (
 
 func TestTooltip_Hit(t *testing.T) {
 	t.Run("Wheel skips preview fields", func(t *testing.T) {
-		body := rasm.Init(&number.Number{Label: "Value", Value: 1})
+		body := rasm.Init(&number.Number{Label: text.Text{Text: "Value"}, Value: 1})
 		s := coretest.New(rasm.Init(&tooltip.Tooltip{Content: body}), 240, 120)
 
 		defer s.Close()

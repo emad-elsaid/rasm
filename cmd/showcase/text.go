@@ -123,7 +123,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
 		return rasm.Init(&checkbox.Checkbox{
-			Label: title,
+			Label: static.Text{Text: title},
 			Value: checkbox.State(checked),
 			OnChange: func(on bool) {
 				ctx := sample.Ctx()

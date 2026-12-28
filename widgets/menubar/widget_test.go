@@ -30,8 +30,8 @@ func TestMenubar_Init(t *testing.T) {
 		bar := rasm.Init(&Menubar{})
 		root.Add(bar)
 
-		a := rasm.Init(&menubutton.Menubutton{Text: "File"})
-		b := rasm.Init(&menubutton.Menubutton{Text: "Edit"})
+		a := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}})
+		b := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "Edit"}})
 
 		bar.Add(a)
 
@@ -94,15 +94,15 @@ func TestMenubar_Init(t *testing.T) {
 		require.Equal(t, 1, topClicks)
 		require.Equal(t, 1, subClicks)
 
-		mb := rasm.Init(&menubutton.Menubutton{Text: "File", Items: items, Icon: icons.File()})
+		mb := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File", Icon: icons.File()}, Items: items})
 		require.Equal(t, "menubutton", mb.Type())
 		require.Equal(t, "File", mb.DisplayText())
-		require.Equal(t, icons.File(), mb.Icon)
+		require.Equal(t, icons.File(), mb.Caption.Icon)
 
 		right := rasm.Init(&text.Text{Text: "right"})
 		bar := rasm.Init(&Menubar{
 			Right:   []rasm.Widget{right},
-			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Text: "Edit"})},
+			Content: []rasm.Widget{mb, rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "Edit"}})},
 		})
 		require.Equal(t, "menubar", bar.Type())
 		require.Equal(t, 3, bar.ChildCount())
@@ -114,7 +114,9 @@ func TestMenubar_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 		b := rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
-		bar := rasm.Init(&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{Text: "File"}), b}})
+		bar := rasm.Init(
+			&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}}), b}},
+		)
 		rasm.Arrange(bar, 0, 0, 400, 40, rd)
 		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)
 	})
@@ -124,8 +126,8 @@ func TestMenubar_Arrange(t *testing.T) {
 	bar := rasm.Init(&Menubar{})
 	root.Add(bar)
 
-	file := rasm.Init(&menubutton.Menubutton{Text: "File"})
-	edit := rasm.Init(&menubutton.Menubutton{Text: "Edit"})
+	file := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}})
+	edit := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "Edit"}})
 
 	right := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}})
 

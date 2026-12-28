@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,7 +20,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 	mb := rasm.Init(&Menubutton{})
 
-	mb.SetText("File")
+	mb.Caption.SetText("File")
 	root.Add(mb)
 	ctx.Layout()
 
@@ -76,7 +77,7 @@ func TestMenubutton_Key(t *testing.T) {
 	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 	mb := rasm.Init(&Menubutton{})
 
-	mb.SetText("File")
+	mb.Caption.SetText("File")
 	root.Add(mb)
 	ctx.Layout()
 	mb.SetMenuItems([]menu.Item{{Text: "Open"}, {Text: "Quit"}})
@@ -92,7 +93,9 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)
 
-	button := rasm.Init(&Menubutton{Text: "File", Items: []menu.Item{{Text: "New", Description: "Create a file"}}})
+	button := rasm.Init(
+		&Menubutton{Caption: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New", Description: "Create a file"}}},
+	)
 	root.Add(button)
 	ctx.Layout()
 	button.Press(&input.Event{})

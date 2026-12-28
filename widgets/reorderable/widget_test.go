@@ -23,7 +23,7 @@ import (
 
 func TestReorderable_Init(t *testing.T) {
 	t.Run("Layout", func(t *testing.T) {
-		row := rasm.Init(&badge.Badge{Text: "A", Tooltip: tooltip.Text("Row A")})
+		row := rasm.Init(&badge.Badge{Caption: text.Text{Text: "A"}, Tooltip: tooltip.Text("Row A")})
 		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row}})
 		s := coretest.New(w, 240, 100)
 
@@ -114,7 +114,7 @@ func TestReorderable_Release(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			var moves [][2]int
 
-			first := rasm.Init(&checkbox.Checkbox{Label: "Bevel", Value: 1})
+			first := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Bevel"}, Value: 1})
 			last := rasm.Init(&text.Text{Text: "Smooth"})
 			w := rasm.Init(&Reorderable{
 				OnMove:  func(from, to int) { moves = append(moves, [2]int{from, to}) },

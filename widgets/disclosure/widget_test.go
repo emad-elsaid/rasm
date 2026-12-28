@@ -18,7 +18,7 @@ func TestDisclosure_Init(t *testing.T) {
 
 		body := rasm.Init(&text.Text{Text: "details"})
 		w := rasm.Init(&Disclosure{
-			Title:     "More",
+			Title:     text.Text{Text: "More"},
 			Collapsed: true,
 			OnToggle:  func(open bool) { changes = append(changes, open) },
 			Content:   []rasm.Widget{body},
@@ -29,6 +29,7 @@ func TestDisclosure_Init(t *testing.T) {
 
 		closed := s.Frame().Pixels()
 
+		require.Equal(t, "More", w.DisplayText())
 		require.False(t, w.Body.Visible())
 		s.Click(10, 10, 0)
 		require.NotEqual(t, closed, s.Frame().Pixels())
@@ -51,7 +52,7 @@ func TestDisclosure_Init(t *testing.T) {
 
 func TestDisclosure_Key(t *testing.T) {
 	body := rasm.Init(&text.Text{Text: "details"})
-	w := rasm.Init(&Disclosure{Title: "More", Content: []rasm.Widget{body}})
+	w := rasm.Init(&Disclosure{Title: text.Text{Text: "More"}, Content: []rasm.Widget{body}})
 	s := coretest.New(w, 200, 90)
 
 	defer s.Close()

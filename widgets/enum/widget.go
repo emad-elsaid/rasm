@@ -132,24 +132,24 @@ func (n *Enum) Arrange(rd *rasm.Renderer) {
 
 // Draw highlights the selected segment and any other hovered segment.
 func (n *Enum) Draw(rd *rasm.Renderer) {
-	labels := n.Items
-	rasm.As[*text.Text](n.labels.Child(0)).Clear()
-
 	if n.Label != "" {
 		pickerEnumDrawLabel(rd, n)
+	} else {
+		rasm.As[*text.Text](n.labels.Child(0)).Clear()
 	}
 
-	vertical := n.Vertical
+	align := rasm.AlignCenter
 	firstC := n.Corners & (rasm.CnrTL | rasm.CnrBL)
 	lastC := n.Corners & (rasm.CnrTR | rasm.CnrBR)
 
-	if vertical {
+	if n.Vertical {
+		align = rasm.AlignLeft
 		firstC = rasm.CnrTL | rasm.CnrTR
 		lastC = rasm.CnrBL | rasm.CnrBR
 	}
 
-	last := len(labels) - 1
-	for i := range labels {
+	last := len(n.Items) - 1
+	for i, label := range n.Items {
 		s := pickerEnumSegment(rd, n, i)
 		corners := 0
 
@@ -172,24 +172,21 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 			st |= rasm.STHover
 		}
 
-		if vertical && i != last {
+		if n.Vertical && i != last {
 			st |= rasm.STAlignDown
 		}
 
 		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
 		button.DrawBackground(rd, &w, s, st, corners)
 
-		label := labels[i]
 		if n.IconOnly {
 			label = ""
 		}
 
-		align := rasm.AlignCenter
-		if vertical {
-			align = rasm.AlignLeft
-		}
+		caption := rasm.As[*text.Text](n.labels.Child(i + 1))
 
-		rasm.As[*text.Text](n.labels.Child(i+1)).Choice(s, label, n.ItemIcon(i), w.Text, align, st)
+		caption.Text, caption.Icon = label, n.ItemIcon(i)
+		caption.Choice(s, nil, w.Text, align, st)
 	}
 }
 

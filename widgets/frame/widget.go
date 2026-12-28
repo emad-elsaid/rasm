@@ -120,8 +120,7 @@ type Frame struct {
 	rasm.Base
 	rasm.Container
 	layout  Layout
-	BG      [4]float32
-	HasBG   bool
+	BG      colors.Color
 	Padding int
 
 	columns, rows map[uint]track
@@ -183,21 +182,14 @@ func (w *Frame) Child(i int) rasm.Widget {
 }
 
 // SetBG sets the frame fill, clearing it for zero alpha.
-func (w *Frame) SetBG(c [4]float32) {
+func (w *Frame) SetBG(c colors.Color) {
 	w.BG = c
-	w.HasBG = c[3] > 0
 	w.Invalidate()
 }
 
 // DisplayText returns the optional frame heading.
 func (w *Frame) DisplayText() string {
 	return w.Caption.Text
-}
-
-// SetText sets the frame heading, hiding it when empty.
-func (w *Frame) SetText(s string) {
-	w.Caption.SetText(s)
-	w.Invalidate()
 }
 
 // WidgetInfo returns the frame widget's class metadata.
@@ -248,7 +240,7 @@ func (w *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
-	if n.DisplayText() != "" {
+	if n.Caption.Visible() && n.DisplayText() != "" {
 		return 1.25 * rd.LayoutUnit()
 	}
 
@@ -617,7 +609,7 @@ func (w *Frame) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	width, height = max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, w) != 0 {
-		width = max(width, text.PlainWidth(rd, w.Caption.Text)+2*rd.LayoutUnit())
+		width = max(width, w.Caption.Width(rd, w.Caption.Text)+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -675,7 +667,7 @@ func (w *Frame) Draw(rd *rasm.Renderer) {
 
 		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
 		w.Caption.Paint(rd, tr, w.Caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
-	} else if w.HasBG {
+	} else if w.BG[3] > 0 {
 		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BG)
 	}
 }

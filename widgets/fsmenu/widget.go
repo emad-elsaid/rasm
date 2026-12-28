@@ -123,10 +123,10 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 		pl := f.At(cat, i)
 		b := rasm.As[*button.Button](w.Child(i))
 
-		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
+		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Caption.Icon != pl.Icon {
 			next := &button.Button{
-				Caption:   text.Text{Text: pl.Label},
-				Icon:      pl.Icon,
+				Caption: text.Text{Text: pl.Label, Icon: pl.Icon},
+
 				Tooltip:   tooltip.Text(pl.Path),
 				PassEnter: true,
 				OnClick:   func() { w.navigate(i, pl.Path) },

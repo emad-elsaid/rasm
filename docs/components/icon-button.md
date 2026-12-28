@@ -1,12 +1,12 @@
 # IconButton
 
-Pass an empty caption and set `Icon` in `button.Button`.
+Set `Caption.Icon` in `button.Button` and leave `Caption.Text` empty.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Icon` | `icons.Icon` | Built-in icon, such as `icons.Trash()`. |
+| `Caption.Icon` | `icons.Icon` | Built-in icon, such as `icons.Trash()`. |
 | `Flat` | `bool` | Hide the default embossing. |
 | `OnClick` | `func()` | Callback invoked on activation. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

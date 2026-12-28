@@ -41,7 +41,7 @@ func TestHostState_Present(t *testing.T) {
 	render := func(text string, frame int, buf int) {
 		waitBufFree(t, win, buf)
 
-		child.SetText(text)
+		child.Caption.SetText(text)
 		require.NoError(t, win.RenderNow())
 		require.True(t, win.bufs[buf].busy, "the two buffers alternate")
 		waitFrames(t, win, frame)
@@ -213,7 +213,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	before := win.Frames()
 
-	child.SetText("B")
+	child.Caption.SetText("B")
 	require.NoError(t, win.RenderNow())
 	require.Equal(t, before, win.Frames())
 

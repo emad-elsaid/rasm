@@ -19,7 +19,7 @@ import (
 type Waveform struct {
 	rasm.Base
 	Samples []float32 // Init copies and clears this input. Use SetSamples to replace the channel.
-	Color   [4]uint8
+	Color   colors.Color
 	OnSeek  func(float64)
 
 	channel      []float32
@@ -151,17 +151,17 @@ func (w *Waveform) trace(rd *rasm.Renderer) {
 		return float32(w.Y + int((1-v)*float32(w.H-1)/2+0.5))
 	}
 
-	tint := cmp.Or(w.Color, [4]uint8{81, 208, 202, 255})
+	tint := cmp.Or(w.Color, colors.ARGB(0xff51d0ca))
 
 	var prev float32
 
 	for i, p := range w.peaks {
 		x := float32(w.X + first + i)
 		top, bottom := row(p[1]), row(p[0])
-		rd.Fill(x, top, 1, bottom-top+1, tint)
+		rd.FillF(x, top, 1, bottom-top+1, tint)
 
 		if i > 0 && len(w.channel) <= w.W && prev != top {
-			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, colors.RGBA(tint))
+			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, tint)
 		}
 
 		prev = bottom

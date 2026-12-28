@@ -9,18 +9,19 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region tour-editor
 	value := rasm.Init(&graphnode.GraphNode{
-		Label:    "Value",
+		Label:    text.Text{Text: "Value"},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-180, 30},
 		Kind:     "input",
 	})
 	node := rasm.Init(&graphnode.GraphNode{
-		Label: "Math",
+		Label: text.Text{Text: "Math"},
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float"},
 			{Name: "B", Type: "float"},

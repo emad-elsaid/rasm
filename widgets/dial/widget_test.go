@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,7 +16,7 @@ func TestDial_Drag(t *testing.T) {
 		var changes []float64
 
 		w := rasm.Init(&Dial{
-			Label:    "Pan",
+			Label:    text.Text{Text: "Pan"},
 			Value:    -30,
 			Vmin:     -90,
 			Vmax:     90,
@@ -39,7 +40,7 @@ func TestDial_Drag(t *testing.T) {
 		var changes []float64
 
 		w := rasm.Init(&Dial{
-			Label:    "Pan",
+			Label:    text.Text{Text: "Pan"},
 			Value:    -30,
 			Vmin:     -90,
 			Vmax:     90,

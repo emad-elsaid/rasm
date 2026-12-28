@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/icons"
@@ -152,11 +153,11 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	grid.Value = 3
 
-	colors := make([][4]float32, len(grid.Items))
+	palette := make([]colors.Color, len(grid.Items))
 
-	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
-	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
-	grid.SetColors(colors)
+	palette[0] = colors.Color3(0.85, 0.25, 0.20)
+	palette[1] = colors.Color3(0.25, 0.65, 0.35)
+	grid.SetColors(palette)
 	root.Add(grid)
 
 	return ctx, treeWidget, listWidget, grid

@@ -124,7 +124,7 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 func (f *Fireball) Controls() *column.Column {
 	control := func(label string, value *float64, low, high float64) *slider.Slider {
 		return rasm.Init(&slider.Slider{
-			Label:      label,
+			Label:      text.Text{Text: label},
 			Value:      *value,
 			Vmin:       low,
 			HasMin:     true,
@@ -148,11 +148,11 @@ func (f *Fireball) Controls() *column.Column {
 	return rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title:   "Flame",
+				Title:   text.Text{Text: "Flame"},
 				Content: []rasm.Widget{control("Height", &f.heightScale, .25, 1.4), control("Speed", &f.speed, 0, 2)},
 			}),
 			rasm.Init(&panel.Panel{
-				Title: "Light",
+				Title: text.Text{Text: "Light"},
 				Content: []rasm.Widget{
 					control("Brightness", &f.brightness, .15, 2),
 					hue,

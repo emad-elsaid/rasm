@@ -25,7 +25,7 @@ Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
 
 ```go
 label.SetText("Saved")
-button.SetText("Save again")
+button.Caption.SetText("Save again")
 root.SetItem(button, flex.Item{Grow: 1})
 panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})

@@ -98,8 +98,8 @@ func Attach(ctx *rasm.Context) *Inspector {
 
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = rasm.Init(&toggle.Toggle{
-		Label:    "Pick widget",
-		Icon:     icons.Eyedropper(),
+		Label: text.Text{Text: "Pick widget", Icon: icons.Eyedropper()},
+
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
@@ -107,10 +107,9 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.status = rasm.Init(&text.Text{Muted: true, Icon: icons.Time()})
 	i.selection = rasm.Init(&text.Text{Bold: true})
 	i.tag = rasm.Init(&text.Text{
-		Align:        rasm.AlignCenter,
-		Bold:         true,
-		HasColorText: true,
-		ColorText:    (colors.Color{228.0 / 255, 243.0 / 255, 1, 1}).Bytes(),
+		Align: rasm.AlignCenter,
+		Bold:  true,
+		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
 	})
 	i.tabs = rasm.Init(&tabs.Tabs{
 		Tabs: []tabs.Tab{
@@ -350,7 +349,7 @@ func (i *Inspector) accessibilityPage() rasm.Widget {
 				Content: []rasm.Widget{
 					filter,
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Missing names",
+						Label: text.Text{Text: "Missing names"},
 						OnChange: func(on bool) {
 							a.issues = on
 
@@ -630,7 +629,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 
 func (i *Inspector) itemFields() {
 	i.shrink = rasm.Init(&checkbox.Checkbox{
-		Label: "Shrink",
+		Label: text.Text{Text: "Shrink"},
 		OnChange: func(on bool) {
 			n := i.current()
 			if p := parentLayout(n); p != nil {
@@ -674,7 +673,7 @@ func (i *Inspector) properties() rasm.Widget {
 	i.description = rasm.Init(&text.Text{Muted: true})
 
 	i.enabled = rasm.Init(&checkbox.Checkbox{
-		Label: "Enabled",
+		Label: text.Text{Text: "Enabled"},
 		OnChange: func(on bool) {
 			if n := i.current(); n != nil {
 				change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
@@ -711,8 +710,8 @@ func (i *Inspector) properties() rasm.Widget {
 
 func (i *Inspector) header() rasm.Widget {
 	status := rasm.Init(&badge.Badge{
-		Text: "Attached", BG: colors.Color{0.08, 0.38, 0.3, 1}, HasBG: true,
-		TextColor: colors.Color{1, 1, 1, 1}, HasTextColor: true,
+		Caption: text.Text{Text: "Attached", Color: &colors.Color{1, 1, 1, 1}},
+		BG:      &colors.Color{0.08, 0.38, 0.3, 1},
 	})
 	controls := rasm.Init(&row.Row{
 		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
@@ -731,12 +730,12 @@ func (i *Inspector) emptyPane() *column.Column {
 			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
 			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C"},
-				Icon:    icons.Eyedropper(),
+				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C", Icon: icons.Eyedropper()},
+
 				OnClick: func() { i.pick(true) },
 			}),
 			rasm.Init(&panel.Panel{
-				Title: "Shortcuts",
+				Title: text.Text{Text: "Shortcuts"},
 				Content: []rasm.Widget{
 					shortcut("Find widgets", "Ctrl+F"),
 					shortcut("Cancel picker", "Esc"),
@@ -751,7 +750,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
 	i.undoButton = rasm.Init(
-		&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit},
+		&button.Button{Caption: text.Text{Text: "Undo edit", Icon: icons.LoopBack()}, OnClick: i.undoEdit},
 	)
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
@@ -772,11 +771,12 @@ func (i *Inspector) propertyPane() rasm.Widget {
 					i.trail, i.description,
 				},
 			}),
-			rasm.Init(&panel.Panel{Title: "Layout", Content: []rasm.Widget{i.geometry, i.natural, i.clip}}),
-			rasm.Init(&panel.Panel{Title: "State", Content: []rasm.Widget{i.value, i.state}}),
+			rasm.Init(
+				&panel.Panel{Title: text.Text{Text: "Layout"}, Content: []rasm.Widget{i.geometry, i.natural, i.clip}},
+			),
+			rasm.Init(&panel.Panel{Title: text.Text{Text: "State"}, Content: []rasm.Widget{i.value, i.state}}),
 			rasm.Init(&panel.Panel{
-				Title: "Live properties",
-				Icon:  icons.Preferences(),
+				Title: text.Text{Text: "Live properties", Icon: icons.Preferences()},
 				Content: []rasm.Widget{
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.enabled, i.shrink}}),
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.grow, i.height}}),
@@ -825,7 +825,7 @@ func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, flo
 	}
 
 	return rasm.Init(&number.Number{
-		Label:   title,
+		Label:   text.Text{Text: title},
 		Integer: integer,
 		Units:   units,
 		Vmin:    0.0,
@@ -1366,7 +1366,9 @@ func (i *Inspector) eventsPage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}, {}, flex.Portion(1), {}, {}},
 				Content: []rasm.Widget{
-					rasm.Init(&toggle.Toggle{Label: "Pause", OnChange: func(on bool) { e.paused = on }}),
+					rasm.Init(
+						&toggle.Toggle{Label: text.Text{Text: "Pause"}, OnChange: func(on bool) { e.paused = on }},
+					),
 					action("Clear", func() {
 						e.records = nil
 
@@ -1374,7 +1376,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 					}),
 					filter,
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Selection only",
+						Label: text.Text{Text: "Selection only"},
 						OnChange: func(on bool) {
 							e.selectedOnly = on
 
@@ -1581,7 +1583,7 @@ func (i *Inspector) networkPage() rasm.Widget {
 		},
 	})
 	failures := rasm.Init(&checkbox.Checkbox{
-		Label: "Errors only",
+		Label: text.Text{Text: "Errors only"},
 		OnChange: func(on bool) {
 			n.errorsOnly = on
 
@@ -1852,7 +1854,7 @@ func (i *Inspector) renderingPage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Highlight selection",
+						Label: text.Text{Text: "Highlight selection"},
 						Value: 1,
 						OnChange: func(on bool) {
 							i.hideSelection = !on
@@ -1860,14 +1862,14 @@ func (i *Inspector) renderingPage() rasm.Widget {
 						},
 					}),
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Widget boundaries",
+						Label: text.Text{Text: "Widget boundaries"},
 						OnChange: func(on bool) {
 							i.outlines = on
 							i.repaint()
 						},
 					}),
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Flash paint borders",
+						Label: text.Text{Text: "Flash paint borders"},
 						OnChange: func(on bool) {
 							i.damage = on
 							i.flashUntil = time.Time{}
@@ -1940,7 +1942,12 @@ func (i *Inspector) performancePage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}, {}, {}, flex.Portion(1)},
 				Content: []rasm.Widget{
-					rasm.Init(&toggle.Toggle{Label: "Pause recording", OnChange: func(on bool) { p.paused = on }}),
+					rasm.Init(
+						&toggle.Toggle{
+							Label:    text.Text{Text: "Pause recording"},
+							OnChange: func(on bool) { p.paused = on },
+						},
+					),
 					action("Clear", func() {
 						p.recording = nil
 
@@ -1979,7 +1986,7 @@ func (i *Inspector) frameFilters() rasm.Widget {
 		OnChange: func(string) { i.updatePerformance() },
 	})
 	p.minimum = rasm.Init(&number.Number{
-		Label:     "Minimum",
+		Label:     text.Text{Text: "Minimum"},
 		Vmin:      0.0,
 		HasMin:    true,
 		Precision: 3,
@@ -1987,7 +1994,7 @@ func (i *Inspector) frameFilters() rasm.Widget {
 	})
 
 	slow := rasm.Init(&checkbox.Checkbox{
-		Label: "Over budget only",
+		Label: text.Text{Text: "Over budget only"},
 		OnChange: func(on bool) {
 			p.slowOnly = on
 
@@ -2152,5 +2159,5 @@ func action(title string, fn func()) *button.Button {
 		icon = icons.Play()
 	}
 
-	return rasm.Init(&button.Button{Caption: text.Text{Text: title}, Icon: icon, OnClick: fn})
+	return rasm.Init(&button.Button{Caption: text.Text{Text: title, Icon: icon}, OnClick: fn})
 }

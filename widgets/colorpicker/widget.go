@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcontrol"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -205,10 +206,10 @@ func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.apply()
 }
 
-func (p *ColorPicker) rgba() [4]float32 {
+func (p *ColorPicker) rgba() colors.Color {
 	r, g, b := colorfield.RGB(p.hsv[0], p.hsv[1], p.hsv[2])
 
-	return [4]float32{r, g, b, p.alpha}
+	return colors.Color{r, g, b, p.alpha}
 }
 
 func (p *ColorPicker) sync() {
@@ -234,7 +235,7 @@ func (p *ColorPicker) sync() {
 	}
 
 	for i := range 3 {
-		p.Sliders[i].Label = names[mode][i]
+		p.Sliders[i].Label.Text = names[mode][i]
 		p.Sliders[i].Value = float64(vals[i])
 		p.Sliders[i].Invalidate()
 	}
@@ -317,7 +318,7 @@ func (p *ColorPicker) initFields() {
 	p.Hex.Label = "Hex"
 	p.Hex.BeforeChange = p.hexChanged
 
-	p.Dropper.Icon = icons.Eyedropper()
+	p.Dropper.Caption.Icon = icons.Eyedropper()
 	p.Dropper.Tooltip = tooltip.Text("Sample a color from the window")
 	p.Dropper.OnClick = p.sample
 }
@@ -336,7 +337,7 @@ func (p *ColorPicker) updateAlpha() {
 		return
 	}
 
-	p.AlphaSlider = rasm.Init(&slider.Slider{Label: "A"})
+	p.AlphaSlider = rasm.Init(&slider.Slider{Label: text.Text{Text: "A"}})
 	p.AlphaSlider.Value = float64(p.alpha)
 	p.AlphaSlider.BeforeChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)

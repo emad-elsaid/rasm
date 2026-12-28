@@ -36,7 +36,9 @@ func TestArea_Editor(t *testing.T) {
 
 	header := rasm.Init(&text.Text{Text: "header"})
 	body := areaBody("body")
-	sideContent := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
+	sideContent := rasm.Init(
+		&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{Text: "Tools"}})}},
+	)
 	resized := [2]int{}
 	side := &Region{
 		Content:   sideContent,
@@ -123,7 +125,9 @@ func TestArea_MaxRegionSize(t *testing.T) {
 func TestArea_Detached(t *testing.T) {
 	t.Run("remove during resize", func(t *testing.T) {
 		a := rasm.Init(&Area{EditorName: "Editor", Body: areaBody("body")})
-		side := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
+		side := rasm.Init(
+			&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: text.Text{Text: "Tools"}})}},
+		)
 		require.True(t, a.AddRegion(&Region{Content: side, Type: RgnUI, Size: 220}))
 
 		s := coretest.New(a, 800, 600)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -24,12 +25,12 @@ func TestEvaluate(t *testing.T) {
 	pos, c, ok := Get(ramp, 0)
 	require.True(t, ok)
 	require.InDelta(t, 0, pos, 0)
-	require.Equal(t, [4]float32{0, 0, 0, 1}, c)
+	require.Equal(t, colors.Color{0, 0, 0, 1}, c)
 
 	pos, c, ok = Get(ramp, 1)
 	require.True(t, ok)
 	require.InDelta(t, 1, pos, 0)
-	require.Equal(t, [4]float32{1, 1, 1, 1}, c)
+	require.Equal(t, colors.Color{1, 1, 1, 1}, c)
 
 	_, _, ok = Get(ramp, -1)
 	require.False(t, ok)
@@ -38,21 +39,21 @@ func TestEvaluate(t *testing.T) {
 	require.False(t, ok)
 
 	out := Evaluate(ramp, 0)
-	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	require.Equal(t, colors.Color{0, 0, 0, 1}, out)
 
 	out = Evaluate(ramp, 0.5)
 	require.InDelta(t, 0.5, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	out = Evaluate(ramp, 1)
-	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+	require.Equal(t, colors.Color{1, 1, 1, 1}, out)
 
 	// before the first and after the last stop: clamped
 	out = Evaluate(ramp, -2)
-	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	require.Equal(t, colors.Color{0, 0, 0, 1}, out)
 
 	out = Evaluate(ramp, 3)
-	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+	require.Equal(t, colors.Color{1, 1, 1, 1}, out)
 
 	// ease (smoothstep): x=0.25 -> 0.15625
 	ramp.SetInterpolation(interpEase)
@@ -63,20 +64,20 @@ func TestEvaluate(t *testing.T) {
 	ramp.SetInterpolation(interpConstant)
 
 	out = Evaluate(ramp, 0.99)
-	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	require.Equal(t, colors.Color{0, 0, 0, 1}, out)
 
 	out = Evaluate(ramp, 1)
-	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	require.Equal(t, colors.Color{0, 0, 0, 1}, out)
 
 	out = Evaluate(ramp, 1.01)
-	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+	require.Equal(t, colors.Color{1, 1, 1, 1}, out)
 	require.Equal(t, interpConstant, ramp.Interpolation())
 }
 
 func TestGet(t *testing.T) {
 	ramp := rasm.Init(&Ramp{})
 	pos := []float32{0.8, 0, 0.4}
-	cols := [][4]float32{
+	cols := []colors.Color{
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
 	}
 	Set(ramp, pos, cols, 3)
@@ -86,7 +87,7 @@ func TestGet(t *testing.T) {
 	// stored order is untouched; evaluation sorts
 	p, c, _ := Get(ramp, 0)
 	require.InDelta(t, 0.8, p, 1e-6)
-	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
+	require.Equal(t, colors.Color{1, 0, 0, 1}, c)
 
 	out := Evaluate(ramp, 0.2) // black -> white at 0.4, halfway
 	require.InDelta(t, 0.5, out[0], 1e-6)
@@ -96,10 +97,10 @@ func TestGet(t *testing.T) {
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	// the active stop's color, clamped nowhere by the API
-	ramp.SetActiveColor([4]float32{0, 1, 0, 0.5})
+	ramp.SetActiveColor(colors.Color{0, 1, 0, 0.5})
 
 	_, c, _ = Get(ramp, 0)
-	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
+	require.Equal(t, colors.Color{0, 1, 0, 0.5}, c)
 
 	ramp.SetActive(2)
 	require.Equal(t, 2, ramp.Active())
@@ -178,7 +179,7 @@ func TestRamp_Press(t *testing.T) {
 	t.Run("insert past 32 stops", func(t *testing.T) {
 		r := rasm.Init(&Ramp{})
 		pos := make([]float32, 32)
-		cols := make([][4]float32, 32)
+		cols := make([]colors.Color, 32)
 
 		for i := range pos {
 			pos[i] = float32(i) / 31

@@ -74,7 +74,7 @@ func TestApp_NewWindow(t *testing.T) {
 		require.Same(t, root.BaseWidget(), w.Ctx.Root)
 	})
 	t.Run("ContextClickWithEventObserver", func(t *testing.T) {
-		value := rasm.Init(&number.Number{Label: "Size", Value: 1})
+		value := rasm.Init(&number.Number{Label: text.Text{Text: "Size"}, Value: 1})
 		a := app.New().NewWindow("test", value)
 
 		defer a.Close()
@@ -322,23 +322,25 @@ func TestApp_NewWindowWith(t *testing.T) {
 		builders := map[string]func() rasm.Widget{
 			"button":    func() rasm.Widget { return rasm.Init(&button.Button{Caption: text.Text{Text: "b"}}) },
 			"text":      body,
-			"number":    func() rasm.Widget { return rasm.Init(&number.Number{Label: "n", Value: 1}) },
+			"number":    func() rasm.Widget { return rasm.Init(&number.Number{Label: text.Text{Text: "n"}, Value: 1}) },
 			"textfield": func() rasm.Widget { return rasm.Init(&textfield.TextField{Label: "t", Text: "v"}) },
 			"textarea":  func() rasm.Widget { return rasm.Init(&textarea.Textarea{Text: "v"}) },
-			"checkbox":  func() rasm.Widget { return rasm.Init(&checkbox.Checkbox{Label: "c", Value: 1}) },
+			"checkbox":  func() rasm.Widget { return rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "c"}, Value: 1}) },
 			"dropdown": func() rasm.Widget {
 				return rasm.Init(&dropdown.Dropdown{Label: "d", Items: []string{"a", "b"}, Initial: "a"})
 			},
 			"progress": func() rasm.Widget { return rasm.Init(&progress.Progress{Factor: 0.5}) },
-			"toggle":   func() rasm.Widget { return rasm.Init(&toggle.Toggle{Label: "t", Value: 1}) },
+			"toggle":   func() rasm.Widget { return rasm.Init(&toggle.Toggle{Label: text.Text{Text: "t"}, Value: 1}) },
 			"search":   func() rasm.Widget { return rasm.Init(&search.Search{}) },
 			"hotkey":   func() rasm.Widget { return rasm.Init(&hotkey.Hotkey{Label: "h"}) },
 			"enum":     func() rasm.Widget { return rasm.Init(&enum.Enum{Label: "e", Items: []string{"a", "b"}, Initial: "a"}) },
-			"swatch":   func() rasm.Widget { return rasm.Init(&swatch.Swatch{Label: "c", Color: colors.Color{}}) },
-			"meter":    func() rasm.Widget { return rasm.Init(&meter.Meter{Value: 0.5}) },
+			"swatch": func() rasm.Widget {
+				return rasm.Init(&swatch.Swatch{Label: text.Text{Text: "c"}, Color: colors.Color{}})
+			},
+			"meter": func() rasm.Widget { return rasm.Init(&meter.Meter{Value: 0.5}) },
 
 			"menubutton": func() rasm.Widget {
-				return rasm.Init(&menubutton.Menubutton{Text: "m", Items: []menu.Item{{Text: "x"}}})
+				return rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "m"}, Items: []menu.Item{{Text: "x"}}})
 			},
 			"menubar": func() rasm.Widget { return rasm.Init(&menubar.Menubar{}) },
 			"list": func() rasm.Widget {
@@ -359,15 +361,23 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"menubar2": func() rasm.Widget {
 				return rasm.Init(&menubar.Menubar{
 					Content: []rasm.Widget{
-						rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "x"}}}),
+						rasm.Init(
+							&menubutton.Menubutton{Caption: text.Text{Text: "File"}, Items: []menu.Item{{Text: "x"}}},
+						),
 					},
 				})
 			},
 			"filebrowser": func() rasm.Widget { return rasm.Init(&filebrowser.Filebrowser{Directory: "/tmp"}) },
-			"colorpicker": func() rasm.Widget { return rasm.Init(&swatch.Swatch{Label: "c", Color: colors.Color{}}) },
-			"popover":     func() rasm.Widget { return rasm.Init(&popover.Popover{Text: "p", Content: []rasm.Widget{body()}}) },
-			"panel":       func() rasm.Widget { return rasm.Init(&panel.Panel{Title: "p", Content: []rasm.Widget{body()}}) },
-			"tabs":        func() rasm.Widget { return rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Title: "a", Page: body()}}}) },
+			"colorpicker": func() rasm.Widget {
+				return rasm.Init(&swatch.Swatch{Label: text.Text{Text: "c"}, Color: colors.Color{}})
+			},
+			"popover": func() rasm.Widget {
+				return rasm.Init(&popover.Popover{Caption: text.Text{Text: "p"}, Content: []rasm.Widget{body()}})
+			},
+			"panel": func() rasm.Widget {
+				return rasm.Init(&panel.Panel{Title: text.Text{Text: "p"}, Content: []rasm.Widget{body()}})
+			},
+			"tabs": func() rasm.Widget { return rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Title: "a", Page: body()}}}) },
 			"sidetabs": func() rasm.Widget {
 				return rasm.Init(
 					&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}},

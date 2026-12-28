@@ -180,10 +180,10 @@ func (v *demo) spin(on bool) {
 	v.last = time.Time{}
 
 	if on {
-		v.play.SetText("Pause")
+		v.play.Caption.SetText("Pause")
 		v.view.RequestFrame(0)
 	} else {
-		v.play.SetText("Spin")
+		v.play.Caption.SetText("Spin")
 	}
 }
 

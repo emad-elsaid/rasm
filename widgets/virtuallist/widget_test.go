@@ -391,7 +391,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 			Count: 10,
 			Build: func(int) rasm.Widget {
 				return rasm.Init(&disclosure.Disclosure{
-					Title:     "Heading",
+					Title:     text.Text{Text: "Heading"},
 					Collapsed: true,
 					Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Details"})},
 				})

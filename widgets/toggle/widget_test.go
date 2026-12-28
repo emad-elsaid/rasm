@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -28,11 +29,11 @@ func TestToggle_Draw(t *testing.T) {
 
 			return s.Frame().Pixels()
 		}
-		pair := Toggle{Flat: true, Icon: icons.Add(), IconOn: icons.Remove()}
-		require.Equal(t, draw(false, Toggle{Flat: true, Icon: icons.Add()}), draw(false, pair))
-		require.Equal(t, draw(true, Toggle{Flat: true, Icon: icons.Remove()}), draw(true, pair))
-		require.NotEqual(t, draw(true, Toggle{Flat: true, Icon: icons.Add()}), draw(true, pair))
-		require.NotEqual(t, draw(false, Toggle{Icon: icons.Add()}), draw(false, pair))
+		pair := Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}, IconOn: icons.Remove()}
+		require.Equal(t, draw(false, Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}}), draw(false, pair))
+		require.Equal(t, draw(true, Toggle{Flat: true, Label: text.Text{Icon: icons.Remove()}}), draw(true, pair))
+		require.NotEqual(t, draw(true, Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}}), draw(true, pair))
+		require.NotEqual(t, draw(false, Toggle{Label: text.Text{Icon: icons.Add()}}), draw(false, pair))
 	})
 
 	t.Run("switch changes immediately and slides between frames", func(t *testing.T) {
@@ -65,7 +66,7 @@ func TestToggle_Draw(t *testing.T) {
 		require.Equal(t, 1, calls)
 	})
 
-	tg := rasm.Init(&Toggle{Label: "Bold", Value: 1})
+	tg := rasm.Init(&Toggle{Label: text.Text{Text: "Bold"}, Value: 1})
 	ctx := rasm.NewContext(tg)
 
 	var now time.Time
@@ -95,25 +96,27 @@ func TestToggle_Draw(t *testing.T) {
 
 func TestToggle_SetIconOn(t *testing.T) {
 	n := rasm.Init(&Toggle{})
-	n.SetIcon(icons.Add())
+	n.Label.SetIcon(icons.Add())
 	n.SetIconOn(icons.Remove())
 	require.Equal(t, icons.Remove(), n.IconOn)
 	n.SetIconOn(icons.Icon{})
 	require.True(t, n.IconOn.IsZero())
-	require.Equal(t, icons.Add(), n.Icon)
+	require.Equal(t, icons.Add(), n.Label.Icon)
 }
 
 func TestToggle_Init(t *testing.T) {
 	t.Run("ValueCallback", func(t *testing.T) {
 		var toggled bool
 
-		tg := rasm.Init(&Toggle{Label: "Toggle", Icon: icons.Checkmark(), OnChange: func(v bool) { toggled = v }})
+		tg := rasm.Init(
+			&Toggle{Label: text.Text{Text: "Toggle", Icon: icons.Checkmark()}, OnChange: func(v bool) { toggled = v }},
+		)
 		ctx := coretest.Bind(tg)
 
 		defer ctx.Free()
 
 		tg.SetValue(1)
 		require.True(t, toggled)
-		require.Equal(t, icons.Checkmark(), tg.Icon)
+		require.Equal(t, icons.Checkmark(), tg.Label.Icon)
 	})
 }

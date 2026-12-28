@@ -33,7 +33,7 @@ func main() {
 	preview := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Preview", Bold: true}),
-			rasm.Init(&progress.Progress{Factor: 0.65, Text: "65%"}),
+			rasm.Init(&progress.Progress{Factor: 0.65, Caption: text.Text{Text: "65%"}}),
 		},
 	})
 	pages := rasm.Init(&tabs.Tabs{

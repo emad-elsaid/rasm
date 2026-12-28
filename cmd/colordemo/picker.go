@@ -39,9 +39,7 @@ func picker(timeout time.Duration, dump string) {
 	root.Add(rasm.Init(&text.Text{Text: "Color picker: click the swatch to open the HSV wheel popup"}))
 
 	line := rasm.Init(&row.Row{})
-	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{}})
-
-	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
+	sw := &swatch.Swatch{Color: colors.Color{0.9, 0.35, 0.1, 0.65}}
 	line.Add(sw)
 	line.SetItem(sw, flex.Item{})
 	line.Add(rasm.Init(&text.Text{Text: "swatch with alpha 0.65"}))

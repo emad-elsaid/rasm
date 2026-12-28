@@ -39,7 +39,7 @@ func TestVectorField_Init(t *testing.T) {
 			Fields: []number.Number{
 				{Value: 1, Tooltip: tooltip.Text("axis"), Defval: 9, DefaultSet: true},
 				{Value: 2},
-				{Value: 3, Label: "2", Defval: 9, DefaultSet: true},
+				{Value: 3, Label: text.Text{Text: "2"}, Defval: 9, DefaultSet: true},
 			},
 			Disabled: true,
 			Hidden:   true,
@@ -59,9 +59,9 @@ func TestVectorField_Init(t *testing.T) {
 
 		x, y, z := &vf.Fields[0], &vf.Fields[1], &vf.Fields[2]
 
-		require.Equal(t, "X", x.Label)
-		require.Equal(t, "Y", y.Label)
-		require.Equal(t, "2", z.Label)
+		require.Equal(t, "X", x.Label.Text)
+		require.Equal(t, "Y", y.Label.Text)
+		require.Equal(t, "2", z.Label.Text)
 
 		require.Equal(t, "axis", x.TooltipText())
 		require.Zero(t, x.Enabled())
@@ -84,9 +84,9 @@ func TestVectorField_Init(t *testing.T) {
 	})
 	t.Run("DefaultAxes", func(t *testing.T) {
 		def := rasm.Init(&VectorField{Fields: make([]number.Number, 5)})
-		require.Equal(t, "X", def.Fields[0].Label)
-		require.Equal(t, "W", def.Fields[3].Label)
-		require.Equal(t, "4", def.Fields[4].Label)
+		require.Equal(t, "X", def.Fields[0].Label.Text)
+		require.Equal(t, "W", def.Fields[3].Label.Text)
+		require.Equal(t, "4", def.Fields[4].Label.Text)
 	})
 
 	t.Run("Linked drag uses current limits and callbacks", func(t *testing.T) {

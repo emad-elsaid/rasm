@@ -160,7 +160,7 @@ func (c *chat) send(prompt string) {
 	c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
 	c.history.SetCount(len(c.blocks))
 	c.history.ScrollToEnd()
-	c.action.SetText("Stop")
+	c.action.Caption.SetText("Stop")
 
 	c.latest = nil
 	c.cancel = stream(c.history.Ctx().Host, reply(prompt), c.produce, c.selecting, func(batch string, done bool) {
@@ -170,7 +170,7 @@ func (c *chat) send(prompt string) {
 
 		if done {
 			c.cancel = nil
-			c.action.SetText("Send")
+			c.action.Caption.SetText("Send")
 		}
 	})
 }
@@ -206,7 +206,7 @@ func (c *chat) stop() {
 		c.cancel()
 
 		c.cancel = nil
-		c.action.SetText("Send")
+		c.action.Caption.SetText("Send")
 	}
 }
 

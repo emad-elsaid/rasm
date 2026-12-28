@@ -24,7 +24,7 @@ func benchTree() *rasm.Base {
 			line.Add(l)
 
 			btn := rasm.Init(&button.Button{})
-			btn.SetText("Button")
+			btn.Caption.SetText("Button")
 			line.Add(btn)
 		}
 

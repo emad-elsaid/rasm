@@ -159,7 +159,7 @@ func (d *demo) refreshRender() {
 	}
 
 	d.shownText, d.shownTitle = description, detail
-	d.render.SetText(description)
+	d.render.Caption.SetText(description)
 	d.render.SetTooltip(tooltip.Text(detail))
 }
 
@@ -188,7 +188,7 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 		// At low rates, wait for a sample free of the label's own redraw.
 		changed = text != d.fps.DisplayText() && (!changed || delta > 2)
 		if changed {
-			d.fps.SetText(text)
+			d.fps.Caption.SetText(text)
 		}
 
 		if name := w.RendererName(); name != renderer {
@@ -311,7 +311,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
 
 	motion := rasm.Init(&checkbox.Checkbox{
-		Label:   "Transitions",
+		Label:   text.Text{Text: "Transitions"},
 		Value:   checkbox.State(d.app.Ctx.AnimationsEnabled()),
 		Tooltip: tooltip.Text("Enable new layout transitions; running loops and color animations continue"),
 		OnChange: func(on bool) {
@@ -321,15 +321,14 @@ func (d *demo) buildHeader() rasm.Widget {
 	})
 
 	d.vsync = rasm.Init(&checkbox.Checkbox{
-		Label:    "VSync",
+		Label:    text.Text{Text: "VSync"},
 		Value:    1,
 		Tooltip:  tooltip.Text("Pace animation frames with the display where supported"),
 		OnChange: d.setVSync,
 	})
 	d.fps = rasm.Init(&badge.Badge{
-		Text:    "— FPS",
-		BG:      colors.Color{},
-		HasBG:   true,
+		Caption: text.Text{Text: "— FPS"},
+		BG:      &colors.Color{},
 		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
@@ -357,7 +356,7 @@ func (d *demo) buildFooter() rasm.Widget {
 
 	keys := rasm.Init(&text.Text{Text: "drag splits · wheel scrolls · drag curves and ramp stops", Muted: true})
 
-	d.render = rasm.Init(&badge.Badge{BG: colors.Color{}, HasBG: true})
+	d.render = &badge.Badge{BG: &colors.Color{}}
 
 	return rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -406,7 +405,7 @@ func run() error {
 
 	if *dumpTabs != "" || *dump != "" {
 		// the dump rasterizes on the CPU, whatever the host would pick
-		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
+		d.render.Caption.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
 		d.render.SetTooltip(tooltip.Text("headless raster dump"))
 	}
 
@@ -491,7 +490,7 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 	}
 
 	w, h := d.app.Size[0], d.app.Size[1]
-	d.render.SetText(rendererText(mode, mode, selection.Headless))
+	d.render.Caption.SetText(rendererText(mode, mode, selection.Headless))
 
 	d.app.Raster = gpu.NewRaster(w, h)
 
@@ -560,7 +559,15 @@ func (d *demo) animationPage() rasm.Widget {
 	}
 	view(0, 120)
 
-	span := rasm.Init(&rangeslider.RangeSlider{Label: "Visible frames", High: 120, Max: 120, Step: 1, OnChange: view})
+	span := rasm.Init(
+		&rangeslider.RangeSlider{
+			Label:    text.Text{Text: "Visible frames"},
+			High:     120,
+			Max:      120,
+			Step:     1,
+			OnChange: view,
+		},
+	)
 
 	return page("Adjust the visible frame range for both editors.",
 		span,
@@ -621,7 +628,7 @@ func (d *demo) clipTrack() *timeline.Timeline {
 		{Start: 8},
 		{Start: 48},
 		{Start: 108},
-		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", Color: [4]uint8{101, 76, 156, 255}},
+		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", Color: colors.RGBA([4]uint8{101, 76, 156, 255})},
 		{Track: 1, Start: 48, Duration: 60, Label: "Pan"},
 	})
 	track.SetCursor(cursor)
@@ -656,7 +663,7 @@ func (d *demo) transformsPage() rasm.Widget {
 	axis := xypad.Axis{Min: -1, Max: 1}
 
 	pad = rasm.Init(&xypad.XYPad{
-		Label:      "Orbit",
+		Label:      text.Text{Text: "Orbit"},
 		XValue:     0.25,
 		YValue:     1.0 / 3,
 		Horizontal: axis,
@@ -671,7 +678,7 @@ func (d *demo) transformsPage() rasm.Widget {
 		},
 	})
 	angle = rasm.Init(&dial.Dial{
-		Label:  "Yaw",
+		Label:  text.Text{Text: "Yaw"},
 		Value:  45,
 		Vmin:   -180,
 		Vmax:   180,
@@ -885,9 +892,9 @@ func (d *demo) overviewPage() rasm.Widget {
 			Items:   []flex.Item{{}, flex.Portion(2)},
 			Spacing: 8,
 			Content: []rasm.Widget{
-				rasm.Init(&checkbox.Checkbox{Label: "Enabled", Value: 1}),
+				rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Enabled"}, Value: 1}),
 				rasm.Init(&slider.Slider{
-					Label: "Amount",
+					Label: text.Text{Text: "Amount"},
 					Value: 0.65,
 					OnChange: func(v float64) {
 						d.flashf("slider → %.2f", v)
@@ -899,7 +906,7 @@ func (d *demo) overviewPage() rasm.Widget {
 				}),
 			},
 		}),
-		rasm.Init(&progress.Progress{Factor: 0.65, Text: "65% · plain progress"}),
+		rasm.Init(&progress.Progress{Factor: 0.65, Caption: text.Text{Text: "65% · plain progress"}}),
 	)
 
 	chips := featureChips()
@@ -918,15 +925,32 @@ func buttonVariants() rasm.Widget {
 		fixedRow(
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Default"}}),
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Flat"}, Flat: true}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Icon: icons.FileTick()}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Play"}, Icon: icons.Play(), Flat: true}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Save", Icon: icons.FileTick()}}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Play", Icon: icons.Play()}, Flat: true}),
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Disabled"}, Disabled: true}),
 			rasm.Init(&button.Button{Caption: text.Text{Text: "Fixed"}}),
 		),
 		drow(
-			rasm.Init(&button.Button{Icon: icons.TriaRight(), Flat: true, Tooltip: tooltip.Text("Flat icon button")}),
-			rasm.Init(&button.Button{Icon: icons.TriaLeft(), Tooltip: tooltip.Text("Embossed icon button")}),
-			rasm.Init(&button.Button{Icon: icons.Question(), Flat: true, Tooltip: tooltip.Text("Another icon only")}),
+			rasm.Init(
+				&button.Button{
+					Caption: text.Text{Icon: icons.TriaRight()},
+					Flat:    true,
+					Tooltip: tooltip.Text("Flat icon button"),
+				},
+			),
+			rasm.Init(
+				&button.Button{
+					Caption: text.Text{Icon: icons.TriaLeft()},
+					Tooltip: tooltip.Text("Embossed icon button"),
+				},
+			),
+			rasm.Init(
+				&button.Button{
+					Caption: text.Text{Icon: icons.Question()},
+					Flat:    true,
+					Tooltip: tooltip.Text("Another icon only"),
+				},
+			),
 		),
 	)
 }
@@ -939,8 +963,8 @@ func (d *demo) buttonsPage() rasm.Widget {
 				Tooltip: tooltip.Text("A tooltip from button.Button.Tooltip"),
 			}),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "And me"},
-				Icon:    icons.Info(),
+				Caption: text.Text{Text: "And me", Icon: icons.Info()},
+
 				Tooltip: rasm.Init(&column.Column{
 					Content: []rasm.Widget{
 						rasm.Init(&text.Text{Text: "Save document", Bold: true, Icon: icons.Info()}),
@@ -948,7 +972,12 @@ func (d *demo) buttonsPage() rasm.Widget {
 					},
 				}),
 			}),
-			rasm.Init(&checkbox.Checkbox{Label: "Toggle me", Tooltip: tooltip.Text("Booleans take tooltips too")}),
+			rasm.Init(
+				&checkbox.Checkbox{
+					Label:   text.Text{Text: "Toggle me"},
+					Tooltip: tooltip.Text("Booleans take tooltips too"),
+				},
+			),
 			rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
 		),
 	)
@@ -1037,20 +1066,20 @@ func (d *demo) numberInputs() rasm.Widget {
 	return section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
 		drow(
 			rasm.Init(&number.Number{
-				Label:    "Count",
+				Label:    text.Text{Text: "Count"},
 				Value:    5,
 				Integer:  true,
 				OnChange: func(v float64) { d.flashf("int → %.0f", v) },
 			}),
 			rasm.Init(&number.Number{
-				Label:     "Size",
+				Label:     text.Text{Text: "Size"},
 				Value:     1.25,
 				Suffix:    " m",
 				Precision: 2,
 				OnChange:  func(v float64) { d.flashf("size → %.2f m", v) },
 			}),
 			rasm.Init(&number.Number{
-				Label:  "Angle",
+				Label:  text.Text{Text: "Angle"},
 				Value:  45,
 				Suffix: "°",
 				Vmin:   0.0,
@@ -1062,11 +1091,20 @@ func (d *demo) numberInputs() rasm.Widget {
 		),
 		drow(
 			rasm.Init(&slider.Slider{
-				Label:    "Factor",
+				Label:    text.Text{Text: "Factor"},
 				Value:    0.35,
 				OnChange: func(v float64) { d.flashf("factor → %.2f", v) },
 			}),
-			rasm.Init(&slider.Slider{Label: "Range", Vmin: -1.0, HasMin: true, Vmax: 1.0, HasMax: true, Step: 0.05}),
+			rasm.Init(
+				&slider.Slider{
+					Label:  text.Text{Text: "Range"},
+					Vmin:   -1.0,
+					HasMin: true,
+					Vmax:   1.0,
+					HasMax: true,
+					Step:   0.05,
+				},
+			),
 		),
 	)
 }
@@ -1083,9 +1121,9 @@ func (d *demo) vectorInputs() rasm.Widget {
 		rasm.Init(&vectorfield.VectorField{
 			Title: text.Text{Text: "Color"},
 			Fields: []number.Number{
-				{Label: "R", Value: 0.8, HasMin: true, Vmax: 1, Precision: 2},
-				{Label: "G", Value: 0.4, HasMin: true, Vmax: 1, Precision: 2},
-				{Label: "B", Value: 0.1, HasMin: true, Vmax: 1, Precision: 2},
+				{Label: text.Text{Text: "R"}, Value: 0.8, HasMin: true, Vmax: 1, Precision: 2},
+				{Label: text.Text{Text: "G"}, Value: 0.4, HasMin: true, Vmax: 1, Precision: 2},
+				{Label: text.Text{Text: "B"}, Value: 0.1, HasMin: true, Vmax: 1, Precision: 2},
 			},
 		}),
 	)
@@ -1225,25 +1263,27 @@ func (d *demo) choicesPage() rasm.Widget {
 }
 
 func (d *demo) colorInputs() rasm.Widget {
-	preview := rasm.Init(&swatch.Swatch{Label: "Preview", Color: colors.Color3(0.25, 0.55, 0.95)})
+	preview := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Preview"}, Color: colors.Color3(0.25, 0.55, 0.95)})
 
 	return section(
 		"Color",
 		"Swatches open the full picker on click; circle, square and no-alpha are options.",
 		fixedRow(
 			rasm.Init(&swatch.Swatch{
-				Label: "Circle",
+				Label: text.Text{Text: "Circle"},
 				Color: colors.Color3(0.9, 0.35, 0.2),
 				OnChange: func(c colors.Color) {
-					preview.SetColor([4]float32(c))
+					preview.SetColor(c)
 					d.flashf("color → rgba(%.2f %.2f %.2f %.2f)", c[0], c[1], c[2], c[3])
 				},
 			}),
 			rasm.Init(
-				&swatch.Swatch{Label: "Square", Color: colors.Color3(0.2, 0.8, 0.4), Square: true},
+				&swatch.Swatch{Label: text.Text{Text: "Square"}, Color: colors.Color3(0.2, 0.8, 0.4), Square: true},
 			),
-			rasm.Init(&swatch.Swatch{Label: "No alpha", Color: colors.Color3(0.9, 0.75, 0.2), NoAlpha: true}),
-			rasm.Init(&swatch.Swatch{Label: "Picker", Color: colors.Color{0.4, 0.4, 0.95, 1}}),
+			rasm.Init(
+				&swatch.Swatch{Label: text.Text{Text: "No alpha"}, Color: colors.Color3(0.9, 0.75, 0.2), NoAlpha: true},
+			),
+			rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Picker"}, Color: colors.Color{0.4, 0.4, 0.95, 1}}),
 		),
 		rasm.Init(&row.Row{
 			Items:   []flex.Item{{}},
@@ -1254,7 +1294,7 @@ func (d *demo) colorInputs() rasm.Widget {
 }
 
 func (d *demo) feedbackPage() rasm.Widget {
-	ambient := rasm.Init(&progress.Progress{Text: "ambient progress · yoyo"})
+	ambient := rasm.Init(&progress.Progress{Caption: text.Text{Text: "ambient progress · yoyo"}})
 	curve, _ := anim.ParseEase("easeInOut")
 	anim.Setter(ambient.SetFactor).
 		To(1).
@@ -1268,9 +1308,9 @@ func (d *demo) feedbackPage() rasm.Widget {
 	progressWidget := section(
 		"Progress",
 		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
-		rasm.Init(&progress.Progress{Factor: 0.28, Text: "28%"}),
-		rasm.Init(&progress.Progress{Factor: 0.62, Text: "62%"}),
-		rasm.Init(&progress.Progress{Factor: 0.94, Text: "94% · almost there"}),
+		rasm.Init(&progress.Progress{Factor: 0.28, Caption: text.Text{Text: "28%"}}),
+		rasm.Init(&progress.Progress{Factor: 0.62, Caption: text.Text{Text: "62%"}}),
+		rasm.Init(&progress.Progress{Factor: 0.94, Caption: text.Text{Text: "94% · almost there"}}),
 		ambient,
 	)
 
@@ -1530,20 +1570,20 @@ func (d *demo) editorsPage() rasm.Widget {
 
 func (d *demo) nodeGraph() rasm.Widget {
 	tools := rasm.Init(&graphnode.GraphNode{
-		Label:    "Inspector",
+		Label:    text.Text{Text: "Inspector"},
 		Location: [2]float64{-460, 20},
 		Content:  d.inspectorButton("Open inspector"),
 	})
 	in := 0.5
 	value := rasm.Init(&graphnode.GraphNode{
-		Label:    "Value",
+		Label:    text.Text{Text: "Value"},
 		Outputs:  []graphnode.Socket{{Type: "float"}},
 		Content:  rasm.Init(&number.Number{Precision: 3}),
 		Location: [2]float64{-260, 20},
 		Kind:     "input",
 	})
 	mathNode := rasm.Init(&graphnode.GraphNode{
-		Label: "Math",
+		Label: text.Text{Text: "Math"},
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
@@ -1565,11 +1605,11 @@ func (d *demo) nodeGraph() rasm.Widget {
 			},
 		}),
 		OnChange: func(n *graphnode.GraphNode, what string, v any) {
-			d.flashf("node %q %s → %v", n.Label, what, v)
+			d.flashf("node %q %s → %v", n.Label.Text, what, v)
 		},
 	})
 	out := rasm.Init(&graphnode.GraphNode{
-		Label:    "Output",
+		Label:    text.Text{Text: "Output"},
 		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{240, 20},
 		Kind:     "output",
@@ -1660,15 +1700,15 @@ func (d *demo) motionPage() rasm.Widget {
 }
 
 func (d *demo) motionControls() rasm.Widget {
-	pulse := rasm.Init(&progress.Progress{Text: "press replay"})
+	pulse := rasm.Init(&progress.Progress{Caption: text.Text{Text: "press replay"}})
 	replay := anim.Setter(pulse.SetFactor).Key(pulse).From(0).To(1).Duration(900 * time.Millisecond)
 	curve, _ := anim.ParseEase("easeOut")
 	spring := anim.DefaultSpring()
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
 		fixedRow(
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Replay"},
-				Icon:    icons.Play(),
+				Caption: text.Text{Text: "Replay", Icon: icons.Play()},
+
 				OnClick: func() {
 					replay.Ease(curve).Play(pulse.AnimationPlayer()).Release()
 					d.flashf("one-shot tween · easeOut")
@@ -1744,18 +1784,18 @@ func (d *demo) layoutPage() rasm.Widget {
 	)
 
 	open := rasm.Init(&panel.Panel{
-		Title: "Open panel",
+		Title: text.Text{Text: "Open panel"},
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "This body can be folded from the header arrow.", Muted: true}),
 		},
 	})
 	closed := rasm.Init(&panel.Panel{
-		Title:     "Collapsed panel",
+		Title:     text.Text{Text: "Collapsed panel"},
 		Collapsed: true,
 		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "You should not see this until you expand it."})},
 	})
 	pinned := rasm.Init(&panel.Panel{
-		Title:   "Pinned panel",
+		Title:   text.Text{Text: "Pinned panel"},
 		Pinned:  true,
 		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Pinned panels stay visible in a sidebar.", Muted: true})},
 	})
@@ -1789,13 +1829,13 @@ func (d *demo) nestedTabs() rasm.Widget {
 	pageB := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Material page", Bold: true}),
-			rasm.Init(&swatch.Swatch{Label: "Base color", Color: colors.Color3(0.9, 0.4, 0.2)}),
+			rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Base color"}, Color: colors.Color3(0.9, 0.4, 0.2)}),
 		},
 	})
 	pageC := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Physics page", Bold: true}),
-			rasm.Init(&checkbox.Checkbox{Label: "Enabled", Value: 1}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Enabled"}, Value: 1}),
 		},
 	})
 	nested := rasm.Init(&tabs.Tabs{
@@ -1827,11 +1867,10 @@ func (d *demo) menusPage() rasm.Widget {
 
 func (d *demo) popovers() rasm.Widget {
 	popoverWidget := rasm.Init(&popover.Popover{
-		Text: "Settings",
-		Icon: icons.Preferences(),
+		Caption: text.Text{Text: "Settings", Icon: icons.Preferences()},
 		Content: []rasm.Widget{
-			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
-			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Wireframe"}, Value: 1}),
+			rasm.Init(&slider.Slider{Label: text.Text{Text: "Size"}, Value: 0.5}),
 			rasm.Init(
 				&dropdown.Dropdown{Label: "Mode", Items: []string{"Object", "Edit", "Sculpt"}, Initial: "Object"},
 			),
@@ -1862,8 +1901,8 @@ func (d *demo) pieMenu() rasm.Widget {
 
 	return section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
 		fixedRow(rasm.Init(&button.Button{
-			Caption: text.Text{Text: "Open pie menu"},
-			Icon:    icons.EditmodeHlt(),
+			Caption: text.Text{Text: "Open pie menu", Icon: icons.EditmodeHlt()},
+
 			OnClick: func() {
 				pie.Show(d.app.Ctx, pieItems, "Mode", 700, 400)
 				d.flashf("pie menu opened")
@@ -1891,7 +1930,7 @@ func (d *demo) codeMenu() rasm.Widget {
 
 func (d *demo) menuBar() rasm.Widget {
 	fileMenu := rasm.Init(&menubutton.Menubutton{
-		Text: "File",
+		Caption: text.Text{Text: "File"},
 		Items: []menu.Item{
 			{
 				Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", Description: "New file",
@@ -1916,7 +1955,7 @@ func (d *demo) menuBar() rasm.Widget {
 	})
 
 	editMenu := rasm.Init(&menubutton.Menubutton{
-		Text: "Edit",
+		Caption: text.Text{Text: "Edit"},
 		Items: []menu.Item{
 			{Text: "Undo", Shortcut: "Ctrl Z", OnClick: func() { d.flashf("menu → Undo") }},
 			{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flashf("menu → Redo") }},
@@ -2025,13 +2064,13 @@ func (d *demo) splitScreen() *screen.Screen {
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "3D viewport content", Bold: true}),
 			rasm.Init(&text.Text{Text: "(custom area body)", Muted: true}),
-			rasm.Init(&progress.Progress{Factor: 0.4, Text: "a widget in an area"}),
+			rasm.Init(&progress.Progress{Factor: 0.4, Caption: text.Text{Text: "a widget in an area"}}),
 		},
 	})
 	sidebarWidget := rasm.Init(&sidebar.Sidebar{
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title:    "Transform",
+				Title:    text.Text{Text: "Transform"},
 				Category: "Item",
 				Content: []rasm.Widget{
 					&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)},
@@ -2039,11 +2078,11 @@ func (d *demo) splitScreen() *screen.Screen {
 				},
 			}),
 			rasm.Init(&panel.Panel{
-				Title:    "Snap",
+				Title:    text.Text{Text: "Snap"},
 				Category: "Tool",
 				Content: []rasm.Widget{
-					rasm.Init(&checkbox.Checkbox{Label: "Absolute Grid"}),
-					rasm.Init(&number.Number{Label: "Increment", Value: 1}),
+					rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Absolute Grid"}}),
+					rasm.Init(&number.Number{Label: text.Text{Text: "Increment"}, Value: 1}),
 				},
 			}),
 		},
@@ -2133,17 +2172,17 @@ func (d *demo) videoSection() rasm.Widget {
 		videoWidget,
 		fixedRow(
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Play"},
-				Icon:    icons.Play(),
+				Caption: text.Text{Text: "Play", Icon: icons.Play()},
+
 				OnClick: func() {
 					videoWidget.Video().Play()
 					d.flashf("video state → %d", videoWidget.Video().State())
 				},
 			}),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Pause"},
-				Icon:    icons.Pause(),
-				Flat:    true,
+				Caption: text.Text{Text: "Pause", Icon: icons.Pause()},
+
+				Flat: true,
 				OnClick: func() {
 					videoWidget.Video().Pause()
 					d.flashf("video state → %d", videoWidget.Video().State())
@@ -2195,8 +2234,8 @@ func (d *demo) customPage() rasm.Widget {
 	amber := colors.Color3(0.85, 0.55, 0.15)
 	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
 		fixedRow(
-			rasm.Init(&badge.Badge{Text: "ready", BG: green, HasBG: true}),
-			rasm.Init(&badge.Badge{Text: "build 42", BG: amber, HasBG: true}),
+			&badge.Badge{Caption: text.Text{Text: "ready"}, BG: &green},
+			&badge.Badge{Caption: text.Text{Text: "build 42"}, BG: &amber},
 		),
 	)
 
@@ -2259,7 +2298,7 @@ func (d *demo) reviewPage() rasm.Widget {
 
 	return page("Code review · Use the icons on the left for activity and viewport examples.",
 		status, drow(section("Go editor", "", editor), section("Live preview", "", preview)),
-		rasm.Init(&disclosure.Disclosure{Title: "Original patch", Content: []rasm.Widget{diff}}),
+		rasm.Init(&disclosure.Disclosure{Title: text.Text{Text: "Original patch"}, Content: []rasm.Widget{diff}}),
 		section("Comment", "Type @ to mention a team.", comment))
 }
 

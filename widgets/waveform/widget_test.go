@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
@@ -68,7 +69,7 @@ func TestWaveform_Init(t *testing.T) {
 
 		samples[131], samples[138], samples[279] = 2, -0.5, -1
 
-		w := rasm.Init(&waveform.Waveform{Samples: samples, Color: [4]uint8{255, 255, 255, 255}})
+		w := rasm.Init(&waveform.Waveform{Samples: samples, Color: colors.Color{1, 1, 1, 1}})
 		require.Nil(t, w.Samples)
 		clear(samples)
 
@@ -95,7 +96,7 @@ func TestWaveform_Init(t *testing.T) {
 		require.NotEqual(t, uint32(0xffffff), at(13, 0))
 		require.Equal(t, uint32(0xffffff), at(13, 20))
 
-		w.Color = [4]uint8{}
+		w.Color = colors.Color{}
 		w.Draw(rd)
 		require.Equal(t, uint32(0x51d0ca), at(13, 20))
 	})

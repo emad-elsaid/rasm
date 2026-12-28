@@ -50,7 +50,7 @@ func TestPathField_Browse(t *testing.T) {
 	require.Equal(t, "textfield", text.Type())
 	require.Equal(t, "Path", text.Label)
 	require.Equal(t, "button", browse.Type())
-	require.Equal(t, icons.FileFolder(), browse.Icon)
+	require.Equal(t, icons.FileFolder(), browse.Caption.Icon)
 	require.True(t, field.IsDirectory())
 	require.Equal(t, "/tmp/start", field.Value())
 

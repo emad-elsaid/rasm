@@ -54,10 +54,10 @@ func (w *ColorRamp) Init() {
 		return
 	}
 
-	w.add.Icon = icons.Add()
+	w.add.Caption.Icon = icons.Add()
 	w.add.Tooltip = tooltip.Text("Add a stop after the active one")
 	w.add.OnClick = func() { w.AddStop() }
-	w.remove.Icon = icons.Remove()
+	w.remove.Caption.Icon = icons.Remove()
 	w.remove.Tooltip = tooltip.Text("Delete the active stop")
 	w.remove.OnClick = w.RemoveStop
 	w.gap.Factor = 1
@@ -69,7 +69,7 @@ func (w *ColorRamp) Init() {
 		return [...]rasm.Widget{&w.add, &w.remove, &w.gap, &w.interpolation}[i]
 	})
 
-	w.position.Label = "Pos"
+	w.position.Label.Text = "Pos"
 	w.position.HasMin = true
 	w.position.Vmax = 1
 	w.position.Step = 0.01
@@ -161,10 +161,10 @@ func (w *ColorRamp) InvalidateContent() {
 func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	pos := make([]float32, len(stops))
 
-	cols := make([][4]float32, len(stops))
+	cols := make([]colors.Color, len(stops))
 	for i, s := range stops {
 		pos[i] = float32(s.Pos)
-		cols[i] = [4]float32(s.Color)
+		cols[i] = s.Color
 	}
 
 	ramp.Set(band, pos, cols, len(stops))
@@ -187,7 +187,7 @@ func (w *ColorRamp) Stops() []ColorStop {
 	for i := range out {
 		pos, c, _ := ramp.Get(&w.band, i)
 
-		out[i] = ColorStop{Pos: float64(pos), Color: colors.Color(c)}
+		out[i] = ColorStop{Pos: float64(pos), Color: c}
 	}
 
 	return out
@@ -209,7 +209,7 @@ func (w *ColorRamp) Active() ColorStop {
 
 	pos, c, _ := ramp.Get(&w.band, w.band.Active())
 
-	return ColorStop{Pos: float64(pos), Color: colors.Color(c)}
+	return ColorStop{Pos: float64(pos), Color: c}
 }
 
 // Interpolation returns the name of the interpolation mode.
@@ -227,7 +227,7 @@ func (w *ColorRamp) Evaluate(t float64) colors.Color {
 		return colors.Color{}
 	}
 
-	return colors.Color(ramp.Evaluate(&w.band, float32(t)))
+	return ramp.Evaluate(&w.band, float32(t))
 }
 
 // SetStops replaces the stops and reports the sorted stops.
@@ -282,7 +282,7 @@ func (w *ColorRamp) SetActivePos(pos float64) {
 // SetActiveColor sets the active stop's color.
 func (w *ColorRamp) SetActiveColor(c colors.Color) {
 	if w != nil {
-		w.band.SetActiveColor([4]float32(c))
+		w.band.SetActiveColor(c)
 	}
 
 	w.notify()

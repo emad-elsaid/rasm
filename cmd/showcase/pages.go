@@ -38,7 +38,7 @@ func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 
 	body = append(body, content...)
 
-	return rasm.Init(&panel.Panel{Title: title, Content: body})
+	return rasm.Init(&panel.Panel{Title: text.Text{Text: title}, Content: body})
 }
 
 func fixedRow(children ...rasm.Widget) rasm.Widget {
@@ -79,14 +79,14 @@ func featureChips() rasm.Widget {
 func booleanInputs() rasm.Widget {
 	return section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
 		fixedRow(
-			rasm.Init(&checkbox.Checkbox{Label: "Checkbox", Value: 1}),
-			rasm.Init(&checkbox.Checkbox{Label: "Off"}),
-			rasm.Init(&checkbox.Checkbox{Label: "Disabled", Value: 1, Disabled: true}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Checkbox"}, Value: 1}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Off"}}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Disabled"}, Value: 1, Disabled: true}),
 		),
 		fixedRow(
-			rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1}),
-			rasm.Init(&toggle.Toggle{Label: "Icon", Icon: icons.Locked(), IconOn: icons.Unlocked()}),
-			rasm.Init(&toggle.Toggle{Label: "Flat", Value: 1, Flat: true}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Toggle"}, Value: 1}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Icon", Icon: icons.Locked()}, IconOn: icons.Unlocked()}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Flat"}, Value: 1, Flat: true}),
 			rasm.Init(&decorator.Decorator{Value: 1}),
 			rasm.Init(&decorator.Decorator{}),
 		),

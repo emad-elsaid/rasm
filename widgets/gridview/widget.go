@@ -31,7 +31,7 @@ type Gridview struct {
 	Value       float64
 	NoUndo      bool
 	Tile        float32
-	colors      [][4]float32
+	colors      []colors.Color
 }
 
 // GridItem shows Color when its alpha is positive and Icon otherwise.
@@ -177,8 +177,8 @@ func (w *Gridview) TileItems() []GridItem {
 			out[i].Icon = marks[i]
 		}
 
-		if i < len(w.colors) && w.colors[i] != [4]float32{} {
-			out[i].Color = new(colors.Color(w.colors[i]))
+		if i < len(w.colors) && w.colors[i] != (colors.Color{}) {
+			out[i].Color = new(w.colors[i])
 		}
 	}
 
@@ -194,19 +194,18 @@ func (w *Gridview) SetTiles(items []GridItem) {
 	labels := make([]string, len(items))
 	marks := make([]icons.Icon, len(items))
 
-	palette := make([][4]float32, len(items))
+	w.colors = make([]colors.Color, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
 		marks[i] = it.Icon
 
 		if it.Color != nil {
-			palette[i] = [4]float32(*it.Color)
+			w.colors[i] = *it.Color
 		}
 	}
 
 	w.SetItems(labels)
 	w.SetIcons(marks)
-	w.SetColors(palette)
 }
 
 // SetTile sets the tile size in renderer units and requests layout.
@@ -267,19 +266,19 @@ func (w *Gridview) Destroy() {
 }
 
 // Colors returns a copy of the tile colors.
-func (w *Gridview) Colors() [][4]float32 {
+func (w *Gridview) Colors() []colors.Color {
 	if w == nil {
 		return nil
 	}
 
-	out := make([][4]float32, len(w.colors))
+	out := make([]colors.Color, len(w.colors))
 	copy(out, w.colors)
 
 	return out
 }
 
 // SetColors copies the tile colors and schedules a redraw.
-func (w *Gridview) SetColors(palette [][4]float32) {
+func (w *Gridview) SetColors(palette []colors.Color) {
 	w.colors = slices.Clone(palette)
 	w.Invalidate()
 }

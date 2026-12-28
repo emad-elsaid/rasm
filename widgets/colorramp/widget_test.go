@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/ramp"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -334,7 +335,7 @@ func TestColorRamp_Active(t *testing.T) {
 	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
 
 	// the swatch recolors and reports the active stop
-	sw.SetValueColor([4]float32{0, 1, 0, 1})
+	sw.SetValueColor(colors.Color{0, 1, 0, 1})
 	require.InDelta(t, 1, editor.Active().Color[1], 1e-6)
 	require.InDelta(t, 1, got[1].Color[1], 1e-6)
 }
@@ -423,7 +424,7 @@ func TestColorRamp_Init(t *testing.T) {
 	t.Run("ColorPicker", func(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		cp := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.4, 0.6, 1}})
+		cp := rasm.Init(&swatch.Swatch{Label: text.Text{Text: "Color"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		require.Equal(t, "swatch", cp.Type())
 		ctx.Configure(300, 200)

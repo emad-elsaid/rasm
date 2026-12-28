@@ -30,7 +30,7 @@ func (w *PathField) Init() {
 		return
 	}
 
-	w.browse.Icon = icons.FileFolder()
+	w.browse.Caption.Icon = icons.FileFolder()
 	w.browse.Tooltip = tooltip.Text("Open the file browser")
 	w.browse.OnClick = w.Browse
 

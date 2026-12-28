@@ -197,7 +197,7 @@ func TestFrameHeaderH(t *testing.T) {
 
 	f := rasm.Init(&Frame{})
 
-	f.SetText("F")
+	f.Caption.SetText("F")
 
 	f.Padding = 5
 
@@ -218,11 +218,11 @@ func TestFrameHeaderH(t *testing.T) {
 	rasm.Arrange(f, 0, 0, 120, h, rd)
 	require.Equal(t, rasm.R(l, top, 20, 10), c.LayoutRect)
 
-	f.SetText("")
+	f.Caption.SetText("")
 
 	_, without := rasm.Natural(f, rd)
 	require.InDelta(t, 20, without, 0)
-	f.SetText("Scene")
+	f.Caption.SetText("Scene")
 
 	_, restored := rasm.Natural(f, rd)
 	require.InDelta(t, h, restored, 0)

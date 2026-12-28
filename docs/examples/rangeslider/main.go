@@ -4,14 +4,14 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/rangeslider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region rangeslider
-	node := rasm.Init(&rangeslider.RangeSlider{Label: "Playback", Low: 24, High: 96, Max: 120, Step: 1})
+	node := &rangeslider.RangeSlider{Label: text.Text{Text: "Playback"}, Low: 24, High: 96, Max: 120, Step: 1}
 	// #endregion rangeslider
 	example.Show("rangeslider", 440, 110, node)
 }

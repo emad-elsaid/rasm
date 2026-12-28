@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/curve"
@@ -32,7 +33,7 @@ func (n *Ramp) Init() {
 
 	n.data = rampData{
 		pos:  []float32{0, 1},
-		col:  [][4]float32{{0, 0, 0, 1}, {1, 1, 1, 1}},
+		col:  []colors.Color{{0, 0, 0, 1}, {1, 1, 1, 1}},
 		drag: -1,
 	}
 }
@@ -53,7 +54,7 @@ const (
 
 type rampData struct {
 	pos    []float32
-	col    [][4]float32
+	col    []colors.Color
 	active int
 	interp int
 	drag   int
@@ -73,9 +74,9 @@ func rampSorted(d *rampData) []int {
 	return order
 }
 
-func rampEval(d *rampData, order []int, t float32) [4]float32 {
+func rampEval(d *rampData, order []int, t float32) colors.Color {
 	if len(order) == 0 {
-		return [4]float32{0, 0, 0, 1}
+		return colors.Color{0, 0, 0, 1}
 	}
 
 	i := sort.Search(len(order), func(i int) bool {
@@ -96,7 +97,7 @@ func rampEval(d *rampData, order []int, t float32) [4]float32 {
 		f = f * f * (3 - 2*f)
 	}
 
-	var out [4]float32
+	var out colors.Color
 
 	for k := range 4 {
 		out[k] = d.col[a][k] + float32((d.col[b][k]-d.col[a][k])*f)
@@ -106,7 +107,7 @@ func rampEval(d *rampData, order []int, t float32) [4]float32 {
 }
 
 // Evaluate samples the gradient at position t.
-func Evaluate(n *Ramp, t float32) [4]float32 {
+func Evaluate(n *Ramp, t float32) colors.Color {
 	return rampEval(&n.data, rampSorted(&n.data), t)
 }
 
@@ -304,10 +305,9 @@ func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 		{sx - ts, ty + ts*1.6}, {sx + ts, ty + ts*1.6}, {sx, ty},
 	}, frame)
 
-	innerCol := [4]float32{d.col[i][0], d.col[i][1], d.col[i][2], 1}
 	rd.R.Polygon([][2]float32{
 		{sx - ts*0.55, ty + ts*1.35}, {sx + ts*0.55, ty + ts*1.35}, {sx, ty + ts*0.5},
-	}, innerCol)
+	}, d.col[i].WithAlpha(1))
 }
 
 // SetInterpolation clamps the interpolation mode to the supported range.
@@ -392,7 +392,7 @@ func (n *Ramp) RemoveActive() {
 }
 
 // SetActiveColor changes the color of the active stop.
-func (n *Ramp) SetActiveColor(c [4]float32) {
+func (n *Ramp) SetActiveColor(c colors.Color) {
 	d := &n.data
 	if len(d.pos) == 0 {
 		return
@@ -404,17 +404,17 @@ func (n *Ramp) SetActiveColor(c [4]float32) {
 }
 
 // Get returns a stop's position and color and reports whether the index is valid.
-func Get(n *Ramp, i int) (float32, [4]float32, bool) {
+func Get(n *Ramp, i int) (float32, colors.Color, bool) {
 	d := &n.data
 	if i < 0 || i >= len(d.pos) {
-		return 0, [4]float32{}, false
+		return 0, colors.Color{}, false
 	}
 
 	return d.pos[i], d.col[i], true
 }
 
 // Set replaces the gradient stops with the supplied positions and colors.
-func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
+func Set(n *Ramp, pos []float32, rgba []colors.Color, count int) {
 	d := &n.data
 
 	count = max(0, min(count, len(pos), len(rgba)))

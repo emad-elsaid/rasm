@@ -45,7 +45,7 @@ func (w *Toast) Init() {
 
 	w.closeButton.Tooltip = tooltip.Text("Dismiss notification")
 	w.closeButton.Disabled = w.Disabled
-	w.closeButton.Icon = icons.X()
+	w.closeButton.Caption.Icon = icons.X()
 	w.closeButton.Flat = true
 	w.closeButton.OnClick = w.Dismiss
 

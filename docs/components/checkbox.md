@@ -6,7 +6,7 @@ An option box that stores an on/off value.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Label` | `string` | Text beside the checkbox. |
+| `Label` | `text.Text` | Text beside the checkbox. |
 | `Value` | `float64` | Zero means off. Use `1` for on or `checkbox.State(checked)` for a boolean. |
 | `Defval` | `float64` | Set `DefaultSet` to use this reset value. Otherwise, reset restores the initial value. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |

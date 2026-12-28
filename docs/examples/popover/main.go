@@ -20,28 +20,26 @@ func main() {
 	}
 
 	// #region popover
-	settings := rasm.Init(&popover.Popover{
-		Text: "Settings",
-		Icon: icons.Preferences(),
+	settings := &popover.Popover{
+		Caption: text.Text{Text: "Settings", Icon: icons.Preferences()},
 		Content: []rasm.Widget{
-			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
-			rasm.Init(&text.Text{Text: "Viewport options"}),
+			&checkbox.Checkbox{Label: text.Text{Text: "Wireframe"}, Value: 1},
+			&text.Text{Text: "Viewport options"},
 		},
-	})
+	}
 	// #endregion popover
 	example.Show("Popover", 520, 180, settings)
 }
 
 func alternate() {
 	// #region popover-alternate
-	display := rasm.Init(&popover.Popover{
-		Text: "Display",
-		Icon: icons.HideOff(),
+	display := &popover.Popover{
+		Caption: text.Text{Text: "Display", Icon: icons.HideOff()},
 		Content: []rasm.Widget{
-			rasm.Init(&checkbox.Checkbox{Label: "Show overlays"}),
-			rasm.Init(&checkbox.Checkbox{Label: "Show grid", Value: 1}),
+			&checkbox.Checkbox{Label: text.Text{Text: "Show overlays"}},
+			&checkbox.Checkbox{Label: text.Text{Text: "Show grid"}, Value: 1},
 		},
-	})
+	}
 	// #endregion popover-alternate
 	example.Show("Display popover", 520, 180, display)
 }

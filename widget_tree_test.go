@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -119,7 +120,7 @@ func TestBase_Redraw(t *testing.T) {
 		r := s.Frame()
 		require.Same(t, &stack.Base, s.Ctx.Grab)
 
-		first.ColorText, first.HasColorText = [4]uint8{255, 0, 0, 255}, true
+		first.Color = &colors.Color{1, 0, 0, 1}
 		first.Redraw()
 
 		_, err := s.Ctx.Render(r, 200, 200, false)
@@ -220,7 +221,7 @@ func TestBase_Redraw(t *testing.T) {
 				title.Bold = true
 				sidebar.Padding = tc.padding
 			} else {
-				title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+				title.Color = &colors.Color{1, 0, 0, 1}
 			}
 
 			require.False(t, ctx.NeedsRender())
@@ -328,7 +329,7 @@ func TestBase_Redraw(t *testing.T) {
 		require.Zero(t, sidebar.H)
 		require.Positive(t, title.H)
 
-		title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+		title.Color = &colors.Color{1, 0, 0, 1}
 
 		sidebar.Redraw()
 
@@ -437,7 +438,9 @@ func TestBase_SetGeometry(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9) + "Line"})
-			details := rasm.Init(&disclosure.Disclosure{Title: "Details", Content: []rasm.Widget{title}})
+			details := rasm.Init(
+				&disclosure.Disclosure{Title: text.Text{Text: "Details"}, Content: []rasm.Widget{title}},
+			)
 			details.SetGeometry(rasm.Geom{Reqh: 60})
 
 			owner := &details.Base
@@ -521,7 +524,7 @@ func TestContext_Redraw(t *testing.T) {
 		t.Run(scope+" preserves edit notifications and undo", func(t *testing.T) {
 			var calls, events int
 
-			check := rasm.Init(&checkbox.Checkbox{Label: "Enabled", OnChange: func(bool) { calls++ }})
+			check := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Enabled"}, OnChange: func(bool) { calls++ }})
 			sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{check}})
 			redraw := sidebar.Redraw
 			apply := rasm.Init(&button.Button{

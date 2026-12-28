@@ -174,14 +174,14 @@ func TestColorPicker_Init(t *testing.T) {
 
 		require.InDelta(t, 1, p.Tabs.Value, 0) // HSV
 		require.Equal(t, "Hex", p.Hex.Label)
-		require.NotZero(t, p.Dropper.Icon)
+		require.NotZero(t, p.Dropper.Caption.Icon)
 		require.Equal(t, "Sample a color from the window", p.Dropper.TooltipText())
 
 		for i := range 3 {
 			require.InDelta(t, 0.01, p.Sliders[i].Step, 0)
 		}
 
-		require.Equal(t, "A", p.AlphaSlider.Label)
+		require.Equal(t, "A", p.AlphaSlider.Label.Text)
 
 		parts := []rasm.Widget{
 			&p.Area, &p.Strip, &p.Tabs, &p.Sliders[0], &p.Sliders[1], &p.Sliders[2], p.AlphaSlider, &p.Hex, &p.Dropper,
@@ -350,7 +350,7 @@ func TestColorPicker_SetRGB(t *testing.T) {
 	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
 	p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 	p.Tabs.Reset()
-	require.Equal(t, "R", p.Sliders[0].Label)
+	require.Equal(t, "R", p.Sliders[0].Label.Text)
 	require.InDelta(t, float64(1), p.Sliders[0].Value, 0)
 }
 
@@ -598,7 +598,7 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// default HSV tabs read H/S/V
 		require.Equal(t, []string{"H", "S", "V"},
-			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+			[]string{p.Sliders[0].Label.Text, p.Sliders[1].Label.Text, p.Sliders[2].Label.Text})
 
 		// click the RGB tab (the first segment)
 		rgbSeg := enumSegmentOf(t, &p.Tabs, 0)
@@ -606,7 +606,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		ctx.Release(rgbSeg.Min.X+2, rgbSeg.Min.Y+2, 0)
 		require.InDelta(t, 0, p.Tabs.Value, 0)
 		require.Equal(t, []string{"R", "G", "B"},
-			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+			[]string{p.Sliders[0].Label.Text, p.Sliders[1].Label.Text, p.Sliders[2].Label.Text})
 		require.InDelta(t, 1, p.Sliders[0].Value, 1e-6) // red
 		require.InDelta(t, 0, p.Sliders[1].Value, 1e-6)
 
@@ -627,7 +627,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		ctx.Release(hsvSeg.Min.X+2, hsvSeg.Min.Y+2, 0)
 		require.InDelta(t, 1, p.Tabs.Value, 0)
 		require.Equal(t, []string{"H", "S", "V"},
-			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+			[]string{p.Sliders[0].Label.Text, p.Sliders[1].Label.Text, p.Sliders[2].Label.Text})
 		require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-6) // yellow hue 1/6
 		require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
 
@@ -637,7 +637,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		ctx.Release(hslSeg.Min.X+2, hslSeg.Min.Y+2, 0)
 		require.InDelta(t, 2, p.Tabs.Value, 0)
 		require.Equal(t, []string{"H", "S", "L"},
-			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+			[]string{p.Sliders[0].Label.Text, p.Sliders[1].Label.Text, p.Sliders[2].Label.Text})
 		require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-5) // yellow hue 1/6 in HSL
 		require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
 		require.InDelta(t, 0.5, p.Sliders[2].Value, 1e-6)

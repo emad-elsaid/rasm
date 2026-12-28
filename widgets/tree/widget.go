@@ -773,7 +773,7 @@ type RowIcon struct {
 	Icon     icons.Icon
 	CX, CY   float32
 	Size     float32
-	Color    [4]uint8
+	Color    colors.Color
 	Selected int
 }
 
@@ -805,10 +805,8 @@ func treeRowMark(
 
 	mark := RowIcon{
 		Item: it, Raster: rd.R, Part: part, Icon: icon,
-		CX: cx, CY: cy, Size: float32(rd.IconSize()), Color: color,
+		CX: cx, CY: cy, Size: float32(rd.IconSize()), Color: colors.RGBAAlpha(color, alpha),
 	}
-
-	mark.Color[3] = uint8(math.Round(float64(mark.Color[3]) * float64(alpha)))
 
 	if n.SelMode != 0 {
 		if it.Marked {
@@ -1278,7 +1276,8 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 
 		caption.Plain(tr, it.Label, color, rasm.AlignLeft, rd.Pad())
 	} else {
-		caption.Present(lr, it.Label, it.Icon, color, rasm.AlignLeft)
+		caption.Text, caption.Icon = it.Label, it.Icon
+		caption.Present(lr, color, rasm.AlignLeft)
 	}
 
 	rasm.DrawTree(caption, rd)

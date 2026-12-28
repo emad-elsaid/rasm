@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -21,7 +22,7 @@ func TestText_Init(t *testing.T) {
 	ui := struct {
 		Root  column.Column
 		Title Text
-	}{Title: Text{Text: "Settings", Bold: true, HasColorText: true}}
+	}{Title: Text{Text: "Settings", Bold: true, Color: &colors.Color{}}}
 	title := &ui.Title
 	ui.Root.Init()
 	title.Init()
@@ -31,8 +32,7 @@ func TestText_Init(t *testing.T) {
 
 	require.Equal(t, "Settings", title.Text)
 	require.True(t, title.Bold)
-	require.True(t, title.HasColorText)
-	require.Zero(t, title.ColorText)
+	require.Equal(t, &colors.Color{}, title.Color)
 
 	title.SetEnabled(false)
 	title.Init()
@@ -482,9 +482,8 @@ func TestText_DrawIcon(t *testing.T) {
 	require.InDelta(t, float64(IconCX(rd, rect, "")), float64(rect.Min.X)+60, 1e-6)
 	require.Less(t, IconCX(rd, rect, "label"), IconCX(rd, rect, ""))
 
-	var line Text
-
-	line.Present(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
+	line := Text{Text: "label", Icon: icons.Checkmark()}
+	line.Present(rect, [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
 	line.DrawIcon(rd, rect, line.ink, true)
 
 	var icon, label int
@@ -537,6 +536,29 @@ func TestText_UnderlineText(t *testing.T) {
 }
 
 func TestText_DrawPadded(t *testing.T) {
+	t.Run("Wrapped caption stays inside its assigned row", func(t *testing.T) {
+		r := gpu.NewRaster(160, 100)
+		rd := labelFrame(r)
+		caption := rasm.Init(&Text{Text: "First\nSecond\nThird", Wrap: true})
+		caption.Decorate()
+		rasm.Arrange(caption, 0, 0, 160, 100, rd)
+
+		row := image.Rect(10, 40, 150, 60)
+		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, 0)
+
+		count := 0
+
+		for i, px := range r.Pixels() {
+			if px != 0 {
+				require.True(t, image.Pt(i%160, i/160).In(row))
+
+				count++
+			}
+		}
+
+		require.Positive(t, count)
+	})
+
 	t.Run("Logical alignment", func(t *testing.T) {
 		r := gpu.NewRaster(200, 40)
 		rd := labelFrame(r)

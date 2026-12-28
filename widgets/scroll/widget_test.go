@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -182,7 +183,7 @@ func TestScroll_Arrange(t *testing.T) {
 			damage := traceDamage(ctx)
 
 			title.Text = strings.Repeat("Line\n", tc.lines-1) + "End"
-			title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+			title.Color = &colors.Color{1, 0, 0, 1}
 
 			title.Redraw()
 
