@@ -1866,7 +1866,7 @@ func (ctx *Context) CancelTouches() {
 
 // CancelPress prevents a click on release when the host takes over the pointer.
 func (ctx *Context) CancelPress(mods int) {
-	if ctx == nil {
+	if ctx == nil || ctx.closed {
 		return
 	}
 

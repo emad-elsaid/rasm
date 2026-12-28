@@ -1084,7 +1084,7 @@ type pointerProbe struct {
 	Base
 	Container
 	presses, releases, moves, keys, ups, wheels []input.Event
-	double, blurred                             bool
+	double, blurred, cancelled                  bool
 	finish                                      func()
 	magnify, rotate                             float32
 }
@@ -1107,6 +1107,10 @@ func (n *pointerProbe) FinishEdit(bool) {
 	if n.finish != nil {
 		n.finish()
 	}
+}
+
+func (n *pointerProbe) Cancel() {
+	n.cancelled = true
 }
 
 func (n *pointerProbe) Release(e *input.Event) int {
@@ -1176,10 +1180,13 @@ func TestContext_CloseInput(t *testing.T) {
 	n.finish = func() {
 		ctx.KeyRelease("a", 0)
 		ctx.Button(10, 10, 3, false, 0)
+		ctx.CancelPress(0)
 	}
 
 	ctx.Free()
 	require.True(t, n.blurred)
+	require.False(t, n.cancelled)
+	require.Nil(t, ctx.Grab)
 	require.Len(t, n.presses, 1)
 	require.Empty(t, n.ups)
 }
