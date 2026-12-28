@@ -1400,6 +1400,71 @@ func (w *touchEditor) TouchOverlay() rasm.Widget {
 }
 
 func TestContext_InKey(t *testing.T) {
+	for _, key := range []string{"Ctrl+S", "Escape"} {
+		t.Run("placement opens a modal and moves focus "+key, func(t *testing.T) {
+			editor := rasm.Init(&textfield.TextField{Text: "keep"})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			popup := &popupProbe{}
+			rasm.InitBase(popup)
+			s.Ctx.Popups.Open(popup, editor, nil)
+
+			tool := newDot()
+			saved := false
+
+			s.Ctx.Bind("ctrl+s", func() { saved = true })
+
+			popup.placement = func() *rasm.PopupPlacement {
+				s.Ctx.BeginModal(tool)
+				s.Ctx.FocusNode(editor)
+
+				return nil
+			}
+
+			mods, sym := input.ParseCombo(key)
+			handled := s.Key("", sym, mods)
+			require.Same(t, &editor.Base, s.Focus())
+			require.False(t, saved)
+			require.Equal(t, key == "Escape", s.Ctx.Modal == nil)
+			require.Equal(t, 1, handled)
+		})
+	}
+
+	for _, key := range []string{"Ctrl+X", "Delete"} {
+		t.Run("placement returns and refocuses the borrowed editor "+key, func(t *testing.T) {
+			editor := rasm.Init(&textfield.TextField{Text: "keep"})
+			owner := rasm.Init(&column.Column{Content: []rasm.Widget{editor}})
+			s := coretest.New(owner, 400, 300)
+
+			defer s.Close()
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, owner, nil)
+			s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &editor.Base}, owner, parent)
+			s.Ctx.FocusNode(editor)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Same(t, s.Ctx.Popups.At(1), editor.Parent())
+
+			parent.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAll()
+				s.Ctx.FocusNode(editor)
+
+				return nil
+			}
+
+			mods, sym := input.ParseCombo(key)
+			s.Key("", sym, mods)
+			require.Same(t, &owner.Base, editor.Parent())
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "keep", editor.Edit.Text)
+			s.Key("", sym, mods)
+			require.Empty(t, editor.Edit.Text)
+		})
+	}
+
 	for _, tc := range []struct{ target, key, afterRepeat string }{
 		{"popup", "Ctrl+X", ""},
 		{"popup", "Delete", ""},

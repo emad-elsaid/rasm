@@ -3359,7 +3359,11 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	switch {
 	case captured:
 		return result
-	case ctx.Focus != nil && ctx.Focus != focus:
+	case ctx.Focus != nil && (ctx.Focus != focus || ctx.Popups.containing(focus) != focusPopup):
+		if ctx.Modal != nil {
+			return ctx.modalKey(e.Keysym)
+		}
+
 		return ctx.bubbleKey(nil, &e, mods)
 	}
 
@@ -3375,11 +3379,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	if ctx.Modal != nil {
-		if input.KeysymIs(e.Keysym, "Escape") {
-			ctx.EndModal()
-		}
-
-		return 1
+		return ctx.modalKey(e.Keysym)
 	}
 
 	if input.KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
@@ -3399,6 +3399,14 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	return ctx.bubbleKey(ctx.keyTarget(start, skipPopup, nil, nil), &e, mods)
+}
+
+func (ctx *Context) modalKey(keysym string) int {
+	if input.KeysymIs(keysym, "Escape") {
+		ctx.EndModal()
+	}
+
+	return 1
 }
 
 func (ctx *Context) keyTarget(n *Base, skipPopup bool, focus, focusPopup *Base) *Base {
