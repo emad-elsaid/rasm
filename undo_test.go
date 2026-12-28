@@ -96,7 +96,51 @@ func TestUndoApply(t *testing.T) {
 	require.Equal(t, "edited", field.Text)
 }
 
+type childUndoFixture struct {
+	stackFixture
+	capture func()
+}
+
+func (w *childUndoFixture) ChildUndo(*Base) func() {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return nil
+}
+
 func TestHistory_Undo(t *testing.T) {
+	for _, action := range []string{"close", "detach"} {
+		t.Run(action+" before child undo fallback", func(t *testing.T) {
+			root := &childUndoFixture{}
+			InitBase(root, root.Component())
+
+			field := &captureFixture{}
+			InitBase(field, field.Component())
+			root.Add(field)
+
+			ctx := NewContext(root)
+			defer ctx.Free()
+
+			inputBegin(ctx)
+			field.SetValue(1)
+			inputEnd(ctx)
+
+			root.capture = func() {
+				if action == "close" {
+					ctx.Free()
+				} else {
+					root.Remove(field)
+				}
+			}
+			field.capture = func() { t.Error("fallback getter ran after teardown") }
+
+			require.False(t, ctx.History.Undo())
+			require.Nil(t, field.Ctx())
+			require.InDelta(t, 1, field.Value, 0)
+		})
+	}
+
 	t.Run("getter remounts during undo", func(t *testing.T) {
 		field := &captureFixture{}
 		InitBase(field, field.Component())

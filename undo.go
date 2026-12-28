@@ -182,9 +182,15 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 
 func undoCapture(u *undoEntry, slot int) bool {
 	if owner, ok := u.node.logicalParent().Widget().(childHistory); ok && (u.kind == UndoNumber || u.kind == UndoText) {
+		ctx := u.node.Ctx()
+
 		u.restore[slot] = owner.ChildUndo(u.node)
 		if u.restore[slot] != nil {
 			return true
+		}
+
+		if ctx == nil || ctx.closed || u.node.Ctx() != ctx {
+			return false
 		}
 	}
 
