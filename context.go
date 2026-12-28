@@ -4246,7 +4246,9 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 		t.AnchorX, t.AnchorY = scalar.IRound(cx), scalar.IRound(cy)
 	}
 
-	t.PinchTarget = ctx.gestureTarget(scalar.IRound(cx), scalar.IRound(cy))
+	if target := ctx.gestureTarget(scalar.IRound(cx), scalar.IRound(cy)); !ctx.closed {
+		t.PinchTarget = target
+	}
 
 	return r | 1
 }

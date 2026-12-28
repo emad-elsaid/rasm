@@ -139,6 +139,20 @@ func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
 }
 
 func TestContext_Touch(t *testing.T) {
+	t.Run("close during pinch midpoint hit", func(t *testing.T) {
+		target := &remountHit{}
+		ctx := NewContext(newTestStack(InitBase(target)))
+		ctx.Configure(100, 100)
+		Arrange(target, 40, 40, 20, 20, ctx.RD)
+
+		target.remount = ctx.Free
+
+		ctx.Touch(1, input.TouchDown, 20, 50, time.Second, 0)
+		ctx.Touch(2, input.TouchDown, 80, 50, time.Second, 0)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.touch.PinchTarget)
+	})
+
 	t.Run("a second finger cannot reach through a captured overlay", func(t *testing.T) {
 		ctx, target := touchOverlayRig(t)
 		under := &contactProbe{}
