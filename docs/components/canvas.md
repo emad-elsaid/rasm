@@ -18,6 +18,7 @@ the placement. Canvas rejects pack and grid rules.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
+| `canvas.Canvas.BackgroundColor` | `colors.Color` | Fill behind the items. Zero alpha leaves the canvas transparent. |
 | `canvas.Item.ID` | `int` | Item identifier used to update or remove the item. |
 | `canvas.Item.Type` | `int` | Item kind, such as `canvas.ItemRect`, `canvas.ItemText`, or `canvas.ItemRoundrect`. |
 | `canvas.Item.Coords` | `[]float32` | Item coordinates in canvas units. |

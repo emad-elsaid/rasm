@@ -14,18 +14,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCanvas_SetBG(t *testing.T) {
-	c := &Canvas{BG: colors.Color{1, 0, 0, 1}}
-	root := rasm.Init(&frame.Frame{BG: colors.Color{0, 1, 0, 1}, Content: []rasm.Widget{c}})
+func TestCanvas_SetBackgroundColor(t *testing.T) {
+	c := &Canvas{BackgroundColor: colors.Color{1, 0, 0, 1}}
+	root := rasm.Init(&frame.Frame{BackgroundColor: colors.Color{0, 1, 0, 1}, Content: []rasm.Widget{c}})
 	root.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 	s := coretest.New(root, 16, 16)
 	defer s.Close()
 
 	require.Equal(t, uint32(0xff0000), s.Frame().Pixels()[0])
-	c.SetBG(c.BG.WithAlpha(0))
+	c.SetBackgroundColor(c.BackgroundColor.WithAlpha(0))
 	require.Equal(t, uint32(0x00ff00), s.Frame().Pixels()[0])
-	root.SetBG(colors.Color{0, 0, 1, 1})
+	root.SetBackgroundColor(colors.Color{0, 0, 1, 1})
 	require.Equal(t, uint32(0x0000ff), s.Frame().Pixels()[0])
 }
 
@@ -137,7 +137,7 @@ func TestCitemSame(t *testing.T) {
 }
 
 func TestCanvas_PutItem(t *testing.T) {
-	c := rasm.Init(&Canvas{BG: colors.Color{0, 0, 0, 1}})
+	c := rasm.Init(&Canvas{BackgroundColor: colors.Color{0, 0, 0, 1}})
 	c.SetEvents(true)
 	c.SetHitItems(true)
 

@@ -26,7 +26,7 @@ type GraphNode struct {
 	rasm.Base
 	rasm.ChangeHook
 	Label, SocketLabel text.Text
-	Color              colors.Color
+	BackgroundColor    colors.Color // Init uses Kind for a zero header fill.
 	Unclamped          bool
 	Collapsed          bool
 
@@ -44,7 +44,7 @@ func (n *GraphNode) Init() {
 	rasm.InitBase(n, &n.controls)
 	n.Label.Decorate()
 	n.SocketLabel.Decorate()
-	n.SetColor(graphNodeColor(n))
+	n.SetBackgroundColor(graphNodeColor(n))
 	n.SetPos(n.Location[0], n.Location[1])
 
 	if n.InitialWidth <= 0 {
@@ -517,31 +517,31 @@ func (n *GraphNode) SetWidth(width float64) {
 	n.geometryChanged()
 }
 
-// ColorValue returns the node's RGBA color.
+// ColorValue returns the header background for undo.
 func (n *GraphNode) ColorValue() colors.Color {
-	return n.Color
+	return n.BackgroundColor
 }
 
-// SetColor updates the node color without notifying listeners.
-func (n *GraphNode) SetColor(c colors.Color) {
+// SetBackgroundColor updates the header fill without notifying listeners.
+func (n *GraphNode) SetBackgroundColor(c colors.Color) {
 	if !n.Unclamped {
 		c = colors.Clamp(c)
 	}
 
-	n.Color = c
+	n.BackgroundColor = c
 	n.Invalidate()
 }
 
 // SetValueColor clamps RGBA and notifies listeners on change.
 func (n *GraphNode) SetValueColor(c colors.Color) {
 	c = colors.Clamp(c)
-	if n.Color == c {
+	if n.BackgroundColor == c {
 		return
 	}
 
 	rasm.RecordUndo(n, rasm.UndoColor)
 
-	n.Color = c
+	n.BackgroundColor = c
 	rasm.Changed(n)
 }
 
@@ -679,8 +679,8 @@ type NodeValue struct {
 }
 
 func graphNodeColor(o *GraphNode) colors.Color {
-	if o.Color != (colors.Color{}) {
-		return o.Color
+	if o.BackgroundColor != (colors.Color{}) {
+		return o.BackgroundColor
 	}
 
 	c, ok := colors.ParseHex(nodeClassColor(o.Kind), 1)

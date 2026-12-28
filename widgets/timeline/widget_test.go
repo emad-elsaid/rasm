@@ -242,7 +242,7 @@ func TestTimeline_Init(t *testing.T) {
 	})
 	t.Run("horizontal scroll repaints without a full frame", func(t *testing.T) {
 		w := rasm.Init(&timeline.Timeline{})
-		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, Color: colors.ARGB(0xffc81414)}})
+		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, BackgroundColor: colors.ARGB(0xffc81414)}})
 
 		ctx := coretest.Bind(w)
 

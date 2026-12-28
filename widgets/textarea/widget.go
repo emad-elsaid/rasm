@@ -26,10 +26,9 @@ import (
 
 // TextSpan styles a byte range of text.
 type TextSpan struct {
-	Start, End int
-	Fg, Bg     colors.Color
-	HasFg      bool
-	HasBg      bool
+	Start, End                   int
+	Color, BackgroundColor       colors.Color
+	HasColor, HasBackgroundColor bool
 }
 
 type textareaData struct {
@@ -1021,14 +1020,14 @@ func taForeground(spans []TextSpan, pos, end int) (int, *colors.Color) {
 
 	for i := range spans {
 		span := &spans[i]
-		if !span.HasFg {
+		if !span.HasColor {
 			continue
 		}
 
 		if span.Start > pos {
 			end = min(end, span.Start)
 		} else if span.End > pos {
-			ink = &span.Fg
+			ink = &span.Color
 			end = min(end, span.End)
 		}
 	}
@@ -1049,18 +1048,18 @@ func taBackgrounds(
 
 	for _, span := range spans {
 		start, end := max(0, span.Start-offset), min(len(s), span.End-offset)
-		if !span.HasBg || start >= end {
+		if !span.HasBackgroundColor || start >= end {
 			continue
 		}
 
 		if layout == nil {
-			rd.FillF(x+rd.TextWidth(s[:start], false), y, rd.TextWidth(s[start:end], false), h, span.Bg)
+			rd.FillF(x+rd.TextWidth(s[:start], false), y, rd.TextWidth(s[start:end], false), h, span.BackgroundColor)
 
 			continue
 		}
 
 		for l, r := range layout.Selection(start, end) {
-			rd.FillF(x+l, y, r-l, h, span.Bg)
+			rd.FillF(x+l, y, r-l, h, span.BackgroundColor)
 		}
 	}
 }

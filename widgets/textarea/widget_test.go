@@ -530,7 +530,7 @@ func TestSetSpans(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		ta.SetTextValue("abc")
 
-		spans := []TextSpan{{Start: 1, End: 3, HasFg: true}}
+		spans := []TextSpan{{Start: 1, End: 3, HasColor: true}}
 		SetSpans(ta, spans)
 		Insert(ta, 0, "x")
 		require.Equal(t, 1, spans[0].Start)
@@ -546,7 +546,9 @@ func TestSetSpans(t *testing.T) {
 	t.Run("Arabic background follows composition", func(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		SetText(ta, "سلام")
-		SetSpans(ta, []TextSpan{{Start: 0, End: len("س"), Bg: colors.Color{1, 0, 0, 1}, HasBg: true}})
+		SetSpans(ta, []TextSpan{{
+			Start: 0, End: len("س"), BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
+		}})
 
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
@@ -593,7 +595,7 @@ func TestSetSpans(t *testing.T) {
 	// a background span paints an opaque block behind the text
 	SetText(ta, "   ")
 	SetSpans(ta, []TextSpan{{
-		Start: 0, End: 3, Bg: colors.Color{1, 0, 0, 1}, HasBg: true,
+		Start: 0, End: 3, BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
 	}})
 
 	ctx := ta.Ctx()
@@ -731,10 +733,10 @@ func TestTaDrawLineSpans(t *testing.T) {
 			ctx.SetTextShadowStyle(tc.shadow)
 			w.SetTextValue("    pub fn\tAVATAR(value)")
 			SetSpans(w, []TextSpan{
-				{Start: 4, End: 7, HasFg: true, Fg: red},
-				{Start: 8, End: 10, HasFg: true, Fg: red},
-				{Start: 10, End: 11, HasBg: true, Bg: blue},
-				{Start: 11, End: 24, HasFg: true, Fg: blue},
+				{Start: 4, End: 7, HasColor: true, Color: red},
+				{Start: 8, End: 10, HasColor: true, Color: red},
+				{Start: 10, End: 11, HasBackgroundColor: true, BackgroundColor: blue},
+				{Start: 11, End: 24, HasColor: true, Color: blue},
 			})
 			ctx.FocusNode(w)
 			SetSelection(w, 6, 12)
@@ -764,8 +766,8 @@ func TestTaDrawLineSpans(t *testing.T) {
 			ctx.SetTextShadow(false)
 			w.SetTextValue(tc.s)
 			SetSpans(w, []TextSpan{
-				{Start: 2, End: tc.split, HasFg: true, Fg: red},
-				{Start: tc.next, End: len(tc.s), HasFg: true, Fg: red},
+				{Start: 2, End: tc.split, HasColor: true, Color: red},
+				{Start: tc.next, End: len(tc.s), HasColor: true, Color: red},
 			})
 
 			r := gpu.NewRaster(160, 32)
@@ -793,12 +795,12 @@ func TestTaDrawLineSpans(t *testing.T) {
 		SetSelection(w, 2, len("x سلام e\u0301"))
 
 		spans := [...]TextSpan{
-			{Start: 0, End: len(s), HasFg: true, Fg: blue},
-			{Start: 2, End: len(s) - 2, HasFg: true, Fg: red},
-			{Start: 2, End: len("x س"), HasFg: true, Fg: red},
-			{Start: len("x س"), End: len("x سلام e\u0301"), HasFg: true, Fg: red},
-			{Start: len("x سلام e\u0301"), End: len("x سلام e\u0301 of"), HasFg: true, Fg: red},
-			{Start: len("x سلام e\u0301 of"), End: len(s) - len("ג y"), HasFg: true, Fg: red},
+			{Start: 0, End: len(s), HasColor: true, Color: blue},
+			{Start: 2, End: len(s) - 2, HasColor: true, Color: red},
+			{Start: 2, End: len("x س"), HasColor: true, Color: red},
+			{Start: len("x س"), End: len("x سلام e\u0301"), HasColor: true, Color: red},
+			{Start: len("x سلام e\u0301"), End: len("x سلام e\u0301 of"), HasColor: true, Color: red},
+			{Start: len("x سلام e\u0301 of"), End: len(s) - len("ג y"), HasColor: true, Color: red},
 		}
 		SetSpans(w, spans[:2])
 

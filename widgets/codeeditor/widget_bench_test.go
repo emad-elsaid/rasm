@@ -20,7 +20,7 @@ func BenchmarkWidget(b *testing.B) {
 func BenchmarkCodeEditor_Style(b *testing.B) {
 	spans := make([]textarea.TextSpan, 10000)
 	for i := range spans {
-		spans[i] = textarea.TextSpan{Start: 3 * i, End: 3*i + 1, HasFg: true}
+		spans[i] = textarea.TextSpan{Start: 3 * i, End: 3*i + 1, HasColor: true}
 	}
 
 	w := rasm.Init(&CodeEditor{

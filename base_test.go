@@ -296,7 +296,7 @@ func TestInitBase(t *testing.T) {
 			"OnClick", "OnChange", "Opaque", "Desc", "Tooltip",
 			"extras", "Text", "Label", "Icon", "IconOn", "Value", "Defval", "Color",
 			"Spacing", "Padding", "Rows", "Columns", "Current", "Items", "Mask", "Factor", "ScrollX",
-			"BG", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
+			"BackgroundColor", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
 		} {
 			obj, _, _ := types.LookupFieldOrMethod(base, false, pkg, name)
 			_, found := obj.(*types.Var)
@@ -312,7 +312,7 @@ func TestInitBase(t *testing.T) {
 			"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
 			"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIcons",
 			"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
-			"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon", "SetDescription", "SetTooltip",
+			"SetBackgroundColor", "SetImage", "SetVideo", "ItemText", "ItemIcon", "SetDescription", "SetTooltip",
 		} {
 			require.Nil(t, methods.Lookup(pkg, name), "Base method %s", name)
 		}

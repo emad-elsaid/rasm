@@ -16,7 +16,7 @@ type Badge struct {
 	rasm.Base
 	tooltip.Support
 	text.Text
-	BG *colors.Color // Nil uses the theme fill.
+	BackgroundColor *colors.Color // Nil uses the theme fill.
 }
 
 // Init binds the badge at its final address.
@@ -39,9 +39,9 @@ func (n *Badge) Child(i int) rasm.Widget {
 	return nil
 }
 
-// SetBG overrides the pill fill or restores the theme with nil.
-func (n *Badge) SetBG(c *colors.Color) {
-	n.BG = c
+// SetBackgroundColor overrides the pill fill or restores the theme with nil.
+func (n *Badge) SetBackgroundColor(c *colors.Color) {
+	n.BackgroundColor = c
 	n.Invalidate()
 }
 
@@ -77,8 +77,8 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	}
 
 	bg := colors.RGBA(rd.Theme.Progress.Item)
-	if n.BG != nil {
-		bg = *n.BG
+	if n.BackgroundColor != nil {
+		bg = *n.BackgroundColor
 	}
 
 	ink := rd.Theme.Text

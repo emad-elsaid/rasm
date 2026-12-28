@@ -266,7 +266,7 @@ func TestCodeEditor_Style(t *testing.T) {
 	w := rasm.Init(&CodeEditor{
 		Text: source,
 		Highlight: func(string) []textarea.TextSpan {
-			return []textarea.TextSpan{{End: 2, HasFg: true, Fg: [4]float32{0, 1, 0, 1}}}
+			return []textarea.TextSpan{{End: 2, HasColor: true, Color: [4]float32{0, 1, 0, 1}}}
 		},
 		Diagnose: func(string) []Diagnostic {
 			return []Diagnostic{{End: len(source)}, {Start: len(source) - 1, End: len(source)}}
@@ -288,10 +288,10 @@ func TestCodeEditor_Style(t *testing.T) {
 	got := render()
 	bg := [4]float32{1, 0.1, 0.1, 0.4}
 	textarea.SetSpans(&w.Textarea, []textarea.TextSpan{
-		{End: 1, HasFg: true, Fg: [4]float32{0, 1, 0, 1}},
-		{End: 1, HasBg: true, Bg: bg},
-		{Start: len("a…"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
-		{Start: len("a…\r\n"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
+		{End: 1, HasColor: true, Color: [4]float32{0, 1, 0, 1}},
+		{End: 1, HasBackgroundColor: true, BackgroundColor: bg},
+		{Start: len("a…"), End: len("a…\r\nz"), HasBackgroundColor: true, BackgroundColor: bg},
+		{Start: len("a…\r\n"), End: len("a…\r\nz"), HasBackgroundColor: true, BackgroundColor: bg},
 	})
 	require.True(t, slices.Equal(render(), got))
 }

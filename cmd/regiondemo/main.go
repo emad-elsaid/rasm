@@ -129,7 +129,7 @@ func (s *scene) addFrame(body *row.Row) {
 	s.frame.SetChildLayout(radioRow, frame.Item{Manager: frame.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 
 	s.canvas = rasm.Init(&canvas.Canvas{})
-	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
+	s.canvas.SetBackgroundColor([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)
 	s.frame.SetChildLayout(s.canvas, frame.Item{Manager: frame.GeomPack, Expand: 1, Fill: 3})

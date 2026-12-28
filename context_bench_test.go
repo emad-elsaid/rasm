@@ -173,7 +173,7 @@ func benchColor(rgb uint32) colors.Color {
 }
 
 func benchPanel(rgb uint32, content rasm.Widget) *frame.Frame {
-	panel := rasm.Init(&frame.Frame{BG: benchColor(rgb), Content: []rasm.Widget{content}})
+	panel := rasm.Init(&frame.Frame{BackgroundColor: benchColor(rgb), Content: []rasm.Widget{content}})
 	panel.SetChildLayout(content, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 	return panel
@@ -182,8 +182,8 @@ func benchPanel(rgb uint32, content rasm.Widget) *frame.Frame {
 func benchHover(panel *frame.Frame, normal, hover uint32) {
 	panel.SetEvents(true)
 	rasm.On(panel, rasm.Handlers{
-		Enter: func(rasm.Widget, int) { panel.SetBG(benchColor(hover)) },
-		Leave: func(rasm.Widget, int) { panel.SetBG(benchColor(normal)) },
+		Enter: func(rasm.Widget, int) { panel.SetBackgroundColor(benchColor(hover)) },
+		Leave: func(rasm.Widget, int) { panel.SetBackgroundColor(benchColor(normal)) },
 	})
 }
 
@@ -251,8 +251,8 @@ func benchOrder(i int) *frame.Frame {
 			{Widget: &text.Text{String: "#" + strconv.Itoa(10000+i), Color: new(benchColor(0x777777))}, Basis: 120},
 			{
 				Widget: &badge.Badge{
-					BG:     new(benchColor(avatar)),
-					String: initials, Color: new(benchColor(0xffffff)),
+					BackgroundColor: new(benchColor(avatar)),
+					String:          initials, Color: new(benchColor(0xffffff)),
 				},
 				Basis:     28,
 				MinHeight: 28,
@@ -261,8 +261,8 @@ func benchOrder(i int) *frame.Frame {
 			{Widget: &text.Text{String: name, Color: ink}, Basis: 222, Margin: flex.Insets{Left: 10}},
 			{
 				Widget: &badge.Badge{
-					BG:     new(benchColor(0xe0f2fe)),
-					String: status, Color: new(benchColor(0x0369a1)),
+					BackgroundColor: new(benchColor(0xe0f2fe)),
+					String:          status, Color: new(benchColor(0x0369a1)),
 				},
 				Basis:     100,
 				MaxHeight: 22,
@@ -301,9 +301,9 @@ func newBenchWorkspace() *benchWorkspace {
 	ws.status = &text.Text{String: "Ln 141, Col 17"}
 
 	title := &flex.Flex{Spacing: 8, AlignItems: flex.Center, Items: []flex.Item{
-		{Widget: &badge.Badge{BG: new(benchColor(0xff5f57))}},
-		{Widget: &badge.Badge{BG: new(benchColor(0xfebc2e))}},
-		{Widget: &badge.Badge{BG: new(benchColor(0x28c840))}},
+		{Widget: &badge.Badge{BackgroundColor: new(benchColor(0xff5f57))}},
+		{Widget: &badge.Badge{BackgroundColor: new(benchColor(0xfebc2e))}},
+		{Widget: &badge.Badge{BackgroundColor: new(benchColor(0x28c840))}},
 		{Widget: &text.Text{String: "rasm"}},
 		{Widget: &text.Text{String: "main"}},
 		{Widget: &text.Text{String: "Share", Icon: icons.File()}, AutoStart: true},
@@ -324,7 +324,7 @@ func newBenchWorkspace() *benchWorkspace {
 	}
 
 	ws.root = benchPanel(0x111a2c, window)
-	ws.cursor = &frame.Frame{BG: benchColor(0x82aaff)}
+	ws.cursor = &frame.Frame{BackgroundColor: benchColor(0x82aaff)}
 	ws.root.Add(ws.cursor)
 
 	ws.menu = ws.completions()
@@ -375,9 +375,9 @@ func (ws *benchWorkspace) selectFile(selected int) {
 		}
 
 		if index == selected {
-			row.SetBG(benchColor(0x2b4a7a))
+			row.SetBackgroundColor(benchColor(0x2b4a7a))
 		} else if index == selected-1 || selected == 0 {
-			row.SetBG(benchColor(0x152036))
+			row.SetBackgroundColor(benchColor(0x152036))
 		}
 	}
 }
@@ -496,8 +496,8 @@ func (ws *benchWorkspace) typeChar(tick int) {
 	ws.status.SetText(fmt.Sprintf("Ln %d, Col %d", ws.line+1, ws.col+1))
 	ws.placeCursor()
 
-	ws.choices[(tick-1)%8].SetBG(benchColor(0x22314d))
-	ws.choices[tick%8].SetBG(benchColor(0x2b4a7a))
+	ws.choices[(tick-1)%8].SetBackgroundColor(benchColor(0x22314d))
+	ws.choices[tick%8].SetBackgroundColor(benchColor(0x2b4a7a))
 
 	pos := ws.root.ChildLayout(ws.cursor)
 
@@ -583,7 +583,7 @@ func benchHighlights(s string) []textarea.TextSpan {
 			color = 0x82aaff
 		}
 
-		spans = append(spans, textarea.TextSpan{Start: start, End: offset, HasFg: true, Fg: benchColor(color)})
+		spans = append(spans, textarea.TextSpan{Start: start, End: offset, HasColor: true, Color: benchColor(color)})
 	}
 
 	return spans

@@ -711,7 +711,7 @@ func (i *Inspector) properties() rasm.Widget {
 func (i *Inspector) header() rasm.Widget {
 	status := rasm.Init(&badge.Badge{
 		String: "Attached", Color: &colors.Color{1, 1, 1, 1},
-		BG: &colors.Color{0.08, 0.38, 0.3, 1},
+		BackgroundColor: &colors.Color{0.08, 0.38, 0.3, 1},
 	})
 	controls := rasm.Init(&row.Row{
 		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
