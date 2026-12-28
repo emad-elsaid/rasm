@@ -310,7 +310,34 @@ func TestScrollTake(t *testing.T) {
 	require.False(t, ScrollAtEnd(5, 10, -1))
 }
 
+type redirectEditor struct {
+	Base
+	next *Base
+}
+
+func (e *redirectEditor) ClearEdit() {
+	if ctx := e.Ctx(); ctx.Focus == &e.Base {
+		ctx.TakeFocus(e.next)
+	}
+}
+
 func TestContext_Forget(t *testing.T) {
+	t.Run("hiding an editor preserves focus transferred by ClearEdit", func(t *testing.T) {
+		root := newTestStack()
+		next := newTestStack().BaseWidget()
+		editor := InitBase(&redirectEditor{next: next})
+		root.Add(editor)
+		root.Add(next)
+
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		require.True(t, ctx.TakeFocus(editor))
+		editor.SetVisible(false)
+		require.Same(t, next, ctx.Focus)
+	})
+
 	t.Run("FlagForgetOnHide", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)

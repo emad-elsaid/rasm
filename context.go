@@ -121,14 +121,16 @@ func (s *contextInput) forget(subtree *Base, suppression bool) {
 		s.dragging = false
 	}
 
-	if s.Focus != nil && s.Focus.IsWithin(subtree) {
+	if s.Focus.IsWithin(subtree) {
 		clearEdit(s.Focus)
 
 		if suppression && !subtree.layoutHidden {
 			return
 		}
 
-		s.Focus = nil
+		if s.Focus.IsWithin(subtree) {
+			s.Focus = nil
+		}
 	}
 
 	if s.Modal != nil && s.Modal.IsWithin(subtree) {
