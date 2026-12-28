@@ -1006,6 +1006,29 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("focused replacement starts on the next key", func(t *testing.T) {
+		s := coretest.New(newDot(), 400, 300)
+		defer s.Close()
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+
+		editor := textfield.New("", "", textfield.Opt{})
+
+		popup.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.Open(column.New(column.Opt{}, editor), s.Ctx.Root, nil)
+			s.Ctx.FocusNode(editor)
+
+			return nil
+		}
+
+		s.Key("x", "x", 0)
+		require.Same(t, &editor.Base, s.Ctx.Focus)
+		s.Key("y", "y", 0)
+		require.Equal(t, "y", editor.Edit.Text)
+	})
+
 	t.Run("replacement capture starts on the next key", func(t *testing.T) {
 		editor := textfield.New("", "", textfield.Opt{})
 		s := coretest.New(editor, 400, 300)
@@ -1065,7 +1088,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		require.Equal(t, 1, replacement.keys)
 	})
 
-	t.Run("dismissal restores hovered root", func(t *testing.T) {
+	t.Run("replacement and dismissal preserve hovered root", func(t *testing.T) {
 		root := &popupProbe{}
 		rasm.InitBase(root)
 
@@ -1080,7 +1103,21 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		s.Ctx.Popups.Open(popup, root, nil)
 		require.Same(t, &root.Base, s.Ctx.Hover)
 
+		replacement := &popupProbe{}
+		rasm.InitBase(replacement)
+
 		popup.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.Open(replacement, root, nil)
+
+			return nil
+		}
+
+		s.Key("", "Down", 0)
+		require.Same(t, &replacement.Base, s.Ctx.Popups.At(0))
+		require.Zero(t, replacement.keys)
+		require.Equal(t, 1, root.keys)
+
+		replacement.placement = func() *rasm.PopupPlacement {
 			s.Ctx.Popups.CloseAll()
 
 			return nil
@@ -1088,7 +1125,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 
 		s.Key("", "Down", 0)
 		require.Zero(t, s.Ctx.Popups.Len())
-		require.Equal(t, 1, root.keys)
+		require.Equal(t, 2, root.keys)
 	})
 
 	t.Run("dismissed popup cannot capture", func(t *testing.T) {
@@ -1166,8 +1203,20 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 			return nil
 		}
 
+		parent.SetEvents(true)
+
+		taken := false
+
+		s.Ctx.Tap = func(e rasm.Event) {
+			if key, ok := e.(rasm.KeyEvent); ok && key.N == &parent.Base {
+				taken = true
+
+				s.Ctx.KeyTaken()
+			}
+		}
 		s.Ctx.Bind("ctrl+s", "save")
 		require.Equal(t, 1, s.Key("", "s", input.Ctrl))
+		require.False(t, taken)
 		require.Equal(t, 1, s.Ctx.Popups.Len())
 		require.Zero(t, parent.keys)
 	})

@@ -3195,7 +3195,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 		start = ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
 	}
 
-	ctx.dispatchKeyBinding(start, &e, mods)
+	ctx.dispatchKeyBinding(start, &e, mods, skipPopup)
 
 	if ctx.keyTaken {
 		ctx.keyTaken = false
@@ -3215,7 +3215,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 		return 1
 	}
 
-	if f := ctx.Focus; f != nil {
+	if f := ctx.keyTarget(ctx.Focus, skipPopup); f != nil {
 		if handler, ok := f.widget.(KeyHandler); ok && handler.Key(&e) != 0 {
 			return 1
 		}
@@ -3223,19 +3223,29 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 		return ctx.undoKey(e.Keysym, mods)
 	}
 
-	if skipPopup && (ctx.Popups.Len() > 0 || start.Ctx() != ctx) {
-		start = nil
-	} else if len(ctx.Popups.items) > 0 {
+	if !skipPopup && ctx.Popups.Len() > 0 {
 		return ctx.Popups.key(&e)
 	}
 
-	return ctx.bubbleKey(start, &e, mods)
+	return ctx.bubbleKey(ctx.keyTarget(start, skipPopup), &e, mods)
 }
 
-func (ctx *Context) dispatchKeyBinding(start *Base, e *input.Event, mods int) {
-	first := ctx.Focus
+func (ctx *Context) keyTarget(n *Base, skipPopup bool) *Base {
+	if !skipPopup {
+		return n
+	}
+
+	if n.Ctx() != ctx || slices.ContainsFunc(ctx.Popups.items, n.IsWithin) {
+		return nil
+	}
+
+	return n
+}
+
+func (ctx *Context) dispatchKeyBinding(start *Base, e *input.Event, mods int, skipPopup bool) {
+	first := ctx.keyTarget(ctx.Focus, skipPopup)
 	if first == nil {
-		first = start
+		first = ctx.keyTarget(start, skipPopup)
 	}
 
 	for n := range first.Lineage() {
