@@ -6,10 +6,11 @@ import "github.com/emad-elsaid/rasm/colors"
 
 // Undo kinds select the value captured for one edit.
 const (
-	UndoNumber  = 0
-	UndoText    = 1
-	UndoColor   = 2
-	UndoNumbers = 3
+	UndoNumber      = 0
+	UndoText        = 1
+	UndoColor       = 2
+	UndoNumbers     = 3
+	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -187,7 +188,7 @@ func undoCapture(u *undoEntry, slot int) bool {
 		default:
 			return false
 		}
-	case UndoText:
+	case UndoText, UndoTextReplace:
 		field, ok := u.node.widget.(undoTextField)
 		if !ok {
 			return false
@@ -225,7 +226,7 @@ func undoApply(u *undoEntry, slot int) {
 		case numericPair:
 			v.SetValues(values[0], values[1])
 		}
-	case UndoText:
+	case UndoText, UndoTextReplace:
 		field, ok := n.widget.(undoTextField)
 		if !ok {
 			break

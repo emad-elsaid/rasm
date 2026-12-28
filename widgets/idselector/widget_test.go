@@ -17,6 +17,39 @@ import (
 )
 
 func TestIDSelector_SetValue(t *testing.T) {
+	t.Run("browse after editing an unmatched name", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "missing", Opt{})
+		s := coretest.New(n, 320, 100)
+
+		defer s.Close()
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "End", 0)
+		s.Key("2", "2", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "missing2", n.Value())
+
+		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Frame()
+		s.Key("", "Down", 0)
+		s.Key("", "Down", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "B", n.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing2", n.Value())
+		require.Empty(t, idBrowseValue(n.browse))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing", n.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "missing2", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, []string{"A", "B"}, n.Names())
+	})
+
 	t.Run("undo clearing after browsing from an unmatched name", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "missing", Opt{})
 		s := coretest.New(n, 320, 100)

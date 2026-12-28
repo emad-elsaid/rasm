@@ -236,7 +236,7 @@ func (w *IDSelector) browseChanged() {
 	value := idBrowseValue(b)
 	if b.NoUndo {
 		// Save the text and the prior selection in the same interaction.
-		rasm.RecordUndo(w.name, rasm.UndoText)
+		rasm.RecordUndo(w.name, rasm.UndoTextReplace)
 		w.syncBrowse()
 		rasm.RecordUndo(b, rasm.UndoNumber)
 	}
