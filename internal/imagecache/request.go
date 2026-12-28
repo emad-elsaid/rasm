@@ -13,25 +13,32 @@ type Request struct {
 	entry    *entry
 	target   imbuf.ImageFit
 	ib       *imbuf.ImBuf
+	info     imbuf.ImageInfo
 	duration time.Duration
+	refresh  uint64
 }
 
-// Decode reads the source outside the lock and prepares the result for Complete.
+// Decode prepares the result outside the lock and reports whether it produced pixels.
 func (req *Request) Decode(
 	set *imbuf.Decoders, data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit),
-) {
+) bool {
 	start := time.Now()
 
-	switch {
-	case data != nil:
-		req.ib, req.target = decodeBytes(set, data, req.target)
-	case decode != nil:
+	if data == nil && decode != nil {
 		req.ib, req.target = decode(req.entry.source, req.target)
-	default:
-		if encoded, err := imbuf.ReadFileLimit(nil, req.entry.source, 0); err == nil {
-			req.ib, req.target = decodeBytes(set, encoded, req.target)
+	} else {
+		var err error
+
+		if data == nil {
+			data, err = imbuf.ReadFileLimit(nil, req.entry.source, 0)
+		}
+
+		if err == nil {
+			req.ib, req.target, req.info, _ = set.DecodeFitInfo(data, req.target)
 		}
 	}
 
 	req.duration = time.Since(start).Truncate(time.Microsecond)
+
+	return req.ib != nil
 }

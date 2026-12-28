@@ -55,61 +55,17 @@ func (l *ChildList) Add(child Widget) bool {
 
 // AddAt inserts a child at a list index or appends it for an out-of-range index.
 func (l *ChildList) AddAt(w Widget, index int) bool {
-	if !l.bound() {
+	return l.insert(w, index, nil)
+}
+
+// Replace installs a new child in a member's slot before the departing child's motion cleanup.
+func (l *ChildList) Replace(previous, next Widget) bool {
+	old := BaseOf(previous)
+	if !l.bound() || old == nil || old.Detaching() || !slices.Contains(l.nodes, old) {
 		return false
 	}
 
-	child := InitWidget(w)
-	if !l.canAdd(child) {
-		return false
-	}
-
-	n := l.owner
-	if child.logicalParent() == n {
-		return l.Move(child, index)
-	}
-
-	previous, source := child.parent, child.ordinaryList()
-	if previous != nil && source == nil {
-		return false
-	}
-
-	if n.children == declaredChildren && !l.exposes(child, index) {
-		return false
-	}
-
-	if c, ok := n.widget.(ChildAcceptor); ok && !c.Accept(child) {
-		return false
-	}
-
-	if child.parent != previous || !l.canAdd(child) {
-		return false
-	}
-
-	if source != nil {
-		next := n.Ctx()
-		owners, ok := source.detach(child, next)
-
-		if len(owners) != 0 {
-			defer next.stopDepartedMotions(owners)
-		}
-
-		if !ok || !l.canAdd(child) {
-			return false
-		}
-	}
-
-	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
-	child.parent = n
-	l.revision++
-
-	if ctx := n.Ctx(); ctx != nil {
-		ctx.mountTree(child)
-	}
-
-	n.Relayout()
-
-	return true
+	return l.insert(next, -1, old)
 }
 
 // Remove detaches a member after running its owner's cleanup hooks.
@@ -119,7 +75,7 @@ func (l *ChildList) Remove(w Widget) bool {
 		return false
 	}
 
-	_, ok := l.detach(child, nil)
+	_, ok := l.detach(child, nil, nil)
 
 	return ok
 }
@@ -172,10 +128,95 @@ func (l *ChildList) insertionIndex(i int) int {
 	return i
 }
 
+func (l *ChildList) insert(w Widget, index int, old *Base) bool {
+	if !l.bound() {
+		return false
+	}
+
+	child := InitWidget(w)
+	if !l.canAdd(child) {
+		return false
+	}
+
+	n := l.owner
+	if child.logicalParent() == n {
+		return old == nil && l.Move(child, index)
+	}
+
+	previous, source := child.parent, child.ordinaryList()
+	if previous != nil && source == nil {
+		return false
+	}
+
+	if n.children == declaredChildren && !l.exposes(child, index, old) {
+		return false
+	}
+
+	if c, ok := n.widget.(ChildAcceptor); ok && !c.Accept(child) {
+		return false
+	}
+
+	if child.parent != previous || !l.canAdd(child) {
+		return false
+	}
+
+	if source != nil {
+		next := n.Ctx()
+		owners, ok := source.detach(child, next, nil)
+
+		if len(owners) != 0 {
+			defer next.stopDepartedMotions(owners)
+		}
+
+		if !ok || !l.canAdd(child) {
+			return false
+		}
+	}
+
+	if old != nil {
+		_, ok := l.detach(old, nil, child)
+
+		return ok
+	}
+
+	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
+	l.revision++
+	l.mount(child)
+	n.Relayout()
+
+	return true
+}
+
+func (l *ChildList) mount(child *Base) {
+	child.parent = l.owner
+
+	if ctx := l.owner.Ctx(); ctx != nil {
+		ctx.mountTree(child)
+	}
+}
+
 // Probe the mixed owner's read-only view before any mutation hooks or source cleanup.
-func (l *ChildList) exposes(child *Base, index int) bool {
+func (l *ChildList) exposes(child *Base, index int, old *Base) bool {
 	n := l.owner
 	count := n.ChildCount()
+
+	if old != nil {
+		i := slices.Index(l.nodes, old)
+		if i < 0 {
+			return false
+		}
+
+		slot := n.ChildIndex(old)
+
+		l.nodes[i] = child
+
+		visible := n.ChildCount() == count && n.ChildBase(slot) == child
+
+		l.nodes[i] = old
+
+		return visible
+	}
+
 	i := l.insertionIndex(index)
 
 	l.nodes = slices.Insert(l.nodes, i, child)
@@ -206,7 +247,7 @@ func (l *ChildList) position(child *Base) int {
 }
 
 // A same-context transfer must reconcile its original owners even if Detached redirects the child.
-func (l *ChildList) detach(child *Base, next *Context) ([]*Base, bool) {
+func (l *ChildList) detach(child *Base, next *Context, replacement *Base) ([]*Base, bool) {
 	if l.position(child) < 0 {
 		return nil, false
 	}
@@ -235,15 +276,9 @@ func (l *ChildList) detach(child *Base, next *Context) ([]*Base, bool) {
 
 	p.Relayout()
 
-	i := slices.Index(l.nodes, child)
-	if child.parent != p || i < 0 {
+	if !l.vacate(child, replacement) {
 		return nil, false
 	}
-
-	l.nodes = slices.Delete(l.nodes, i, i+1)
-	child.parent = nil
-	child.layoutHidden = false
-	l.revision++
 
 	var owners []*Base
 
@@ -261,5 +296,29 @@ func (l *ChildList) detach(child *Base, next *Context) ([]*Base, bool) {
 		c.Detached(child)
 	}
 
-	return owners, child.parent == nil && child.ctxRoot == nil
+	return owners, replacement != nil || child.parent == nil && child.ctxRoot == nil
+}
+
+func (l *ChildList) vacate(child, replacement *Base) bool {
+	i := slices.Index(l.nodes, child)
+	if child.parent != l.owner || i < 0 {
+		return false
+	}
+
+	if replacement != nil && (replacement.parent != nil || !l.canAdd(replacement)) {
+		return false
+	}
+
+	child.parent = nil
+	child.layoutHidden = false
+	l.revision++
+
+	if replacement == nil {
+		l.nodes = slices.Delete(l.nodes, i, i+1)
+	} else {
+		l.nodes[i] = replacement
+		l.mount(replacement)
+	}
+
+	return true
 }

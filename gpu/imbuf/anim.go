@@ -14,6 +14,15 @@ type Anim struct {
 	frames int
 }
 
+// Size returns the decoded buffer size in bytes, excluding frames returned by Next.
+func (a *Anim) Size() int {
+	if a == nil || a.ib == nil {
+		return 0
+	}
+
+	return a.ib.Size
+}
+
 // Next returns a caller-owned frame and its delay, wrapping after the last frame.
 func (a *Anim) Next() (*ImBuf, time.Duration) {
 	if a == nil || a.ib == nil || a.ib.Frames == 0 {

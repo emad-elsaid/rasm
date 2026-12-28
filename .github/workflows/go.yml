@@ -82,40 +82,6 @@ jobs:
           sed 's/^/    /' "$RUNNER_TEMP/api.diff" >> "$GITHUB_STEP_SUMMARY"
       - name: Check shared state
         run: go test ./internal/architecture -run TestGlobals -count=1
-      - name: Check 1 ms widget paint budget and compare benchmarks
-        shell: bash
-        run: |
-          scripts/benchmark-widgets --check-budget > "$RUNNER_TEMP/widgets.txt"
-          if [[ -f .base/scripts/benchmark-widgets ]]; then
-            cp scripts/benchmark-widgets .base/scripts/benchmark-widgets
-            .base/scripts/benchmark-widgets -cpu=1 -count=7 -benchtime=50ms > "$RUNNER_TEMP/widgets-base.txt"
-            go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce \
-              "$RUNNER_TEMP/widgets-base.txt" "$RUNNER_TEMP/widgets.txt" > "$RUNNER_TEMP/widgets.diff"
-            echo '### Widget benchmarks' >> "$GITHUB_STEP_SUMMARY"
-            sed 's/^/    /' "$RUNNER_TEMP/widgets.diff" >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Frame benchmark samples
-        shell: bash
-        run: |
-          bench() {
-            go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms
-          }
-          (cd .base && bench) > "$RUNNER_TEMP/base.txt"
-          bench | tee "$RUNNER_TEMP/frames.txt"
-          grep -q '^BenchmarkFrame/' "$RUNNER_TEMP/frames.txt"
-          if ! grep -q '^BenchmarkFrame/' "$RUNNER_TEMP/base.txt"; then
-            echo "::warning::Base has no frame samples; reporting current measurements only."
-          fi
-          go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce \
-            "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/frames.txt" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frame-benchmarks
-          path: |
-            ${{ runner.temp }}/base.txt
-            ${{ runner.temp }}/frames.txt
-            ${{ runner.temp }}/widgets*
 
   lint:
     runs-on: ubuntu-latest

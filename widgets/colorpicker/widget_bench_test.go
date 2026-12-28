@@ -18,4 +18,11 @@ func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return colorpicker.New(source)
 	})
+	b.Run("square", func(b *testing.B) {
+		source.SetSquare(true)
+		source.SetAlpha(false)
+		coretest.MeasureWidget(b, func() rasm.Widget {
+			return colorpicker.New(source)
+		})
+	})
 }

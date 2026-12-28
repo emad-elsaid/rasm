@@ -30,6 +30,7 @@ type Context struct {
 	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
+	imagePass     imagePass
 	shared        *Caches
 	local         Caches
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
@@ -1946,12 +1947,21 @@ func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 		}
 	}
 
+	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
 	ctx.contextInput.forget(subtree, suppression)
+
+	if (!suppression || subtree.layoutHidden) && ctx.IME.last.node.IsWithin(subtree) {
+		ctx.IME.last.node = nil
+	}
 
 	if suppression {
 		ctx.Popups.forgetOwned(subtree, subtree)
 	} else {
 		ctx.Popups.forget(subtree)
+	}
+
+	if hover != ctx.Hover || grab != ctx.Grab || modal != ctx.Modal {
+		ctx.updateCursor()
 	}
 }
 
@@ -2891,7 +2901,11 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	ctx.History.interaction++
 
 	target.Invalidate()
-	ctx.dispatchPress(target, x, y, mods)
+
+	if ctx.Grab == target {
+		ctx.dispatchPress(target, x, y, mods)
+	}
+
 	ctx.updateCursor()
 
 	return 1
@@ -3510,8 +3524,11 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 		Arrange(layer, 0, 0, float32(w), float32(h), rd)
 	}
 
-	for _, p := range ctx.Popups.items {
-		PopupPlace(p, w, h)
+	// Placing a parent can close popups anchored to its children.
+	for i := range ctx.Popups.Len() {
+		if p := ctx.Popups.At(i); p != nil {
+			PopupPlace(p, w, h)
+		}
 	}
 
 	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() {
@@ -3674,7 +3691,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		}
 	}
 
-	imagePassBegin(ctx, rect)
+	defer imagePassBegin(ctx, rect).endPass()
 
 	w, h := frame.width, frame.height
 	rd := frame.renderer

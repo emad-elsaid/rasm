@@ -203,6 +203,8 @@ To let only the owner change membership, keep a private `rows rasm.ChildList`
 field and bind it with `rasm.InitBase(w, &w.rows)`. The default child
 methods read that list. `w.rows.Add` and `w.rows.AddAt` initialize an unbound
 widget before mounting it. `w.rows.Move` preserves focus and active edits.
+
+`w.rows.Replace(old, next)` installs `next` in the same slot before the old row's animation cleanup runs.
 Call `w.rows.Remove` before moving a row to another owner or freeing it.
 `Free()` ends the widget's lifetime. To reuse a widget, detach it instead.
 
