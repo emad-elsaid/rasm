@@ -61,6 +61,7 @@ type Backend struct {
 	cmdPool uint64
 	cmd     uint64
 	fence   uint64
+	scissor rect2D
 
 	surface    uint64
 	swap       uint64
@@ -1301,8 +1302,6 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 }
 
 func (b *Backend) recordDraws(draws []frame.Draw) {
-	b.setScissor([4]int{})
-
 	curScissor := [4]int{}
 	bindKey := -2
 
@@ -1326,7 +1325,7 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 			next = b.lcdPipeline
 		}
 
-		if d.Scissor != curScissor {
+		if pipeline == 0 || d.Scissor != curScissor {
 			b.setScissor(d.Scissor)
 
 			curScissor = d.Scissor
@@ -1491,8 +1490,8 @@ func (b *Backend) drawRect(s [4]int) rect2D {
 
 // setScissor applies a draw's clip; w/h <= 0 is the whole target.
 func (b *Backend) setScissor(s [4]int) {
-	r := b.drawRect(s)
-	b.api.cmdSetScissor(b.cmd, 0, 1, &r)
+	b.scissor = b.drawRect(s)
+	b.api.cmdSetScissor(b.cmd, 0, 1, &b.scissor)
 }
 
 // recordClear records one replace-style rectangle clear.

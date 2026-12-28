@@ -34,6 +34,46 @@ func TestGlyphAtlas_Stale(t *testing.T) {
 	require.True(t, atlas.Stale(second))
 }
 
+func TestGlyphAtlas_DrawGlyphs(t *testing.T) {
+	b := &Builder{}
+	a := NewGlyphAtlas(256)
+	a.Stale(b.TextResources())
+
+	slot := 3
+	draw := func(x float32) bool {
+		return a.DrawGlyphs(b, x, 28, "Order", 16, [4]float32{1, 1, 1, 1},
+			func(_ int, _ *AtlasPage) int { return slot })
+	}
+
+	b.Begin(200, 80)
+	require.True(t, draw(10))
+	require.NotEmpty(t, b.Data())
+
+	original := append([]byte(nil), b.Data()...)
+
+	b.Begin(200, 80)
+	b.Scissor(120, 0, 80, 80)
+	require.True(t, draw(10))
+	require.Empty(t, b.Data())
+
+	slot = -1
+
+	require.False(t, draw(125))
+	require.Empty(t, b.Data())
+
+	slot = 5
+
+	require.True(t, draw(125))
+	require.NotEqual(t, original, b.Data())
+	require.Equal(t, slot, b.Draws()[0].Texture)
+
+	a.Reset()
+	b.Begin(200, 80)
+	require.True(t, draw(10))
+	require.Equal(t, original, b.Data())
+	require.Positive(t, a.Len())
+}
+
 func TestNewGlyphAtlas(t *testing.T) {
 	// TestAtlasPacksGlyphs checks shelf placement, mask bytes, UVs and caching.
 	t.Run("AtlasPacksGlyphs", func(t *testing.T) {

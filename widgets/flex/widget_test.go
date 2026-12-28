@@ -487,6 +487,27 @@ func TestLayout_Bind(t *testing.T) {
 }
 
 func TestLayout_SetItem(t *testing.T) {
+	t.Run("same natural size with changing rules", func(t *testing.T) {
+		a, b := child(), child()
+		f := rasm.Init(&Flex{Spacing: NoGap, Items: []Item{{Widget: a, Basis: 14}, {Widget: b, Basis: 22}}})
+		rd := rasm.NewRenderer()
+
+		rasm.Natural(f, rd)
+		a.SetVisible(false)
+		rasm.Arrange(f, 0, 0, 100, 24, rd)
+		require.Equal(t, 22, b.W)
+
+		f.SetItem(b, Item{Basis: 35})
+		rasm.Arrange(f, 0, 0, 100, 24, rd)
+		require.Equal(t, 35, b.W)
+
+		a.SetVisible(true)
+		f.Move(b, 0)
+		rasm.Arrange(f, 0, 0, 100, 24, rd)
+		require.Equal(t, 35, b.W)
+		require.Equal(t, 14, a.W)
+	})
+
 	t.Run("bulk updates follow reordered children", func(t *testing.T) {
 		f := rasm.Init(&Flex{Spacing: NoGap})
 		rd := rasm.NewRenderer()

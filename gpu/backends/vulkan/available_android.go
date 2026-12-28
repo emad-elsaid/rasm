@@ -23,6 +23,10 @@ func registerFunc(any, uintptr) {
 	panic(ErrNoVulkan)
 }
 
+func registerCommand(_ *api, dst any, p uintptr) {
+	registerFunc(dst, p)
+}
+
 func debugCallbackAddress(any) uintptr {
 	return 0
 }

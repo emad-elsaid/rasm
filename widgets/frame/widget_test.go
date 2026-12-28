@@ -21,6 +21,31 @@ func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 }
 
 func TestFrame_Arrange(t *testing.T) {
+	t.Run("switch geometry managers", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		c := geomNode(t, 12, 14)
+		f := rasm.Init(&Frame{Content: []rasm.Widget{c}})
+
+		for _, manager := range []int{GeomPlace, GeomGrid, GeomNone, GeomPack, GeomPlace} {
+			require.True(t, f.SetChildLayout(c, Item{Manager: manager, Width: 32, Height: 20}))
+
+			width, _ := rasm.Natural(f, rd)
+			rasm.Arrange(f, 0, 0, 90, 50, rd)
+
+			switch manager {
+			case GeomPlace:
+				require.Zero(t, width)
+				require.Equal(t, 32, c.W)
+			case GeomNone:
+				require.Zero(t, width)
+				require.Zero(t, c.W)
+			default:
+				require.InDelta(t, 12, width, 0)
+				require.Equal(t, 12, c.W)
+			}
+		}
+	})
+
 	t.Run("SparseGrid", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a := geomNode(t, 10, 10)

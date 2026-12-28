@@ -50,8 +50,9 @@ type Item struct {
 
 // Layout owns child geometry shared by Frame and Canvas.
 type Layout struct {
-	owner *rasm.Base
-	items map[*rasm.Base]Item
+	owner   *rasm.Base
+	items   map[*rasm.Base]Item
+	managed [GeomGrid + 1]int
 }
 
 // InitLayout binds geometry to its owning container.
@@ -69,6 +70,9 @@ func (l *Layout) SetChildLayout(child rasm.Widget, item Item) bool {
 	if item.Manager < GeomNone || item.Manager > GeomPlace {
 		return false
 	}
+
+	l.count(l.items[c].Manager, -1)
+	l.count(item.Manager, 1)
 
 	if item.Manager == GeomNone {
 		delete(l.items, c)
@@ -94,6 +98,7 @@ func (l *Layout) ChildLayout(child rasm.Widget) Item {
 
 // Detached forgets a removed child's geometry.
 func (l *Layout) Detached(c *rasm.Base) {
+	l.count(l.items[c].Manager, -1)
 	delete(l.items, c)
 	l.owner.Stale()
 }
@@ -101,6 +106,7 @@ func (l *Layout) Detached(c *rasm.Base) {
 // Destroy releases all child references.
 func (l *Layout) Destroy() {
 	l.items = nil
+	clear(l.managed[:])
 }
 
 // Frame lays out children using pack, grid, or place.
@@ -563,8 +569,11 @@ func (w *Frame) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	var pw, ph, gw, gh float32
 
-	if !w.NoPropagate {
+	if !w.NoPropagate && w.layout.managed[GeomPack] != 0 {
 		pw, ph = packRequest(rd, w)
+	}
+
+	if !w.NoPropagate && w.layout.managed[GeomGrid] != 0 {
 		gw, gh = gridRequest(rd, w)
 	}
 
@@ -583,8 +592,14 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
 	width := max(0, bounds.W()-l-r)
 	height := max(0, bounds.H()-t-b)
-	doPack(rd, w, x0, y0, width, height)
-	doGrid(rd, w, x0, y0, width, height)
+
+	if w.layout.managed[GeomPack] != 0 {
+		doPack(rd, w, x0, y0, width, height)
+	}
+
+	if w.layout.managed[GeomGrid] != 0 {
+		doGrid(rd, w, x0, y0, width, height)
+	}
 
 	translate := t == 0
 
@@ -747,6 +762,12 @@ func (l *Layout) HitManaged(x, y int) *rasm.Base {
 	}
 
 	return nil
+}
+
+func (l *Layout) count(manager, delta int) {
+	if manager == GeomPack || manager == GeomGrid {
+		l.managed[manager] += delta
+	}
 }
 
 // childSize measures a child including internal padding.

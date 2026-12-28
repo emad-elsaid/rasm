@@ -525,6 +525,23 @@ func TestSetCaret(t *testing.T) {
 }
 
 func TestSetSpans(t *testing.T) {
+	t.Run("replacement preserves caller spans and clears old styling", func(t *testing.T) {
+		ta := textareaRig(t, 200, 100)
+		ta.SetTextValue("abc")
+
+		spans := []TextSpan{{Start: 1, End: 3, HasFg: true}}
+		SetSpans(ta, spans)
+		Insert(ta, 0, "x")
+		require.Equal(t, 1, spans[0].Start)
+
+		ta.SetTextValue("def")
+		require.Empty(t, ta.spans)
+		SetSpans(ta, spans)
+
+		spans[0].Start = 0
+		require.Equal(t, 1, ta.spans[0].Start)
+	})
+
 	t.Run("Arabic background follows composition", func(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		SetText(ta, "سلام")

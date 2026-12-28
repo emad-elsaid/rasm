@@ -8,6 +8,8 @@ package frame
 
 import (
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/text"
@@ -26,7 +28,15 @@ type GlyphAtlas struct {
 	MaxPages int
 	Pages    []*AtlasPage
 	entries  map[GlyphKey]AtlasEntry
+	runs     *Cache[TextKey, []atlasGlyph]
+	scratch  []atlasGlyph
+	slots    []int
 	gen      *text.Generation
+}
+
+type atlasGlyph struct {
+	x, y  float32
+	entry AtlasEntry
 }
 
 // NewGlyphAtlas budgets 8 MiB of pages, or one larger explicitly requested texture.
@@ -173,6 +183,8 @@ func (a *GlyphAtlas) Reset() {
 
 	a.Pages = a.Pages[:0]
 	clear(a.entries)
+
+	a.runs = nil
 }
 
 // Stale reports whether the font generation changed since the last call.
@@ -194,57 +206,92 @@ func (a *GlyphAtlas) Stale(resources *text.Resources) bool {
 func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32,
 	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
 ) bool {
-	family, flags := b.FontFamily(), b.FontFlags()
-	if flags&int(gpu.TextModeMask&^gpu.TextSnap) != 0 || a.gen != b.TextResources().TextGeneration() {
+	key := b.TextKey(s, size)
+	if key.Flags&int(gpu.TextModeMask&^gpu.TextSnap) != 0 || a.gen != key.Generation {
 		return false
 	}
 
-	run, _ := b.TextResources().PrepareText(family, flags, size, s)
-	if run == nil {
-		return false
+	glyphs, ok := a.runs.Get(key)
+	if !ok {
+		glyphs = a.prepare(b.TextResources(), key)
 	}
 
-	glyphs := run.Glyphs()
 	if len(glyphs) == 0 {
 		return false
 	}
 
-	entries := make([]AtlasEntry, len(glyphs))
+	a.slots = slices.Grow(a.slots[:0], len(a.Pages))[:len(a.Pages)]
+	for i, p := range a.Pages {
+		if a.slots[i] = pageSlot(i, p); a.slots[i] < 0 {
+			return false
+		}
+	}
+
+	qx := float32(math.Floor(float64(x) + 0.5))
+	qy := float32(math.Floor(float64(y) + 0.5))
+
+	for _, g := range glyphs {
+		left, top := qx+g.x, qy+g.y
+		w, h := float32(g.entry.W), float32(g.entry.H)
+
+		if b.clipped {
+			c := b.scissor
+			if left >= float32(c[0]+c[2]) || top >= float32(c[1]+c[3]) ||
+				left+w <= float32(c[0]) || top+h <= float32(c[1]) {
+				continue
+			}
+		}
+
+		b.TexturedQuad([4]float32{left, top, w, h}, a.UV(g.entry), rgba, a.slots[g.entry.Page])
+	}
+
+	return true
+}
+
+func (a *GlyphAtlas) prepare(resources *text.Resources, key TextKey) []atlasGlyph {
+	run, _ := resources.PrepareText(key.Family, key.Flags, key.Size, key.Text)
+	glyphs := run.Glyphs()
+
+	if len(glyphs) == 0 {
+		return nil
+	}
+
+	ox, oy := run.Origin()
+	entries := slices.Grow(a.scratch, len(glyphs))[:len(glyphs)]
+
+	if cap(entries) <= 4096 {
+		a.scratch = entries[:0]
+	}
+
 	for i, g := range glyphs {
-		k := GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
+		k := GlyphKey{Family: key.Family, Flags: key.Flags, Size: key.Size, R: g.R, Phase: g.Phase}
 		if g.Joined != "" {
 			k = GlyphKey{Joined: g.Joined, Width: g.W}
 		} else if g.Face != nil {
-			k = GlyphKey{Face: g.Face, ID: g.ID, Phase: g.Phase, PhaseY: g.PhaseY, Flags: flags}
+			k = GlyphKey{Face: g.Face, ID: g.ID, Phase: g.Phase, PhaseY: g.PhaseY, Flags: key.Flags}
 		}
 
 		e, ok := a.Lookup(k)
 
 		if !ok {
 			if e, ok = a.Add(k, g.Mask, g.W, g.H); !ok {
-				return false
+				return nil
 			}
 		}
 
-		entries[i] = e
+		entries[i] = atlasGlyph{float32(g.X - ox), float32(g.Y - oy), e}
 	}
 
-	slots := make([]int, len(a.Pages))
-	for i, p := range a.Pages {
-		if slots[i] = pageSlot(i, p); slots[i] < 0 {
-			return false
-		}
+	if len(entries) > 32 || len(key.Text)+len(key.Family) > 256 {
+		return entries
 	}
 
-	ox, oy := run.Origin()
-	qx := float32(math.Floor(float64(x)+0.5)) - float32(ox)
-
-	qy := float32(math.Floor(float64(y)+0.5)) - float32(oy)
-	for i, g := range glyphs {
-		b.TexturedQuad(
-			[4]float32{qx + float32(g.X), qy + float32(g.Y), float32(g.W), float32(g.H)},
-			a.UV(entries[i]), rgba, slots[entries[i].Page])
+	if a.runs == nil {
+		a.runs = NewCache[TextKey, []atlasGlyph](512)
 	}
 
-	return true
+	key.Text, key.Family = strings.Clone(key.Text), strings.Clone(key.Family)
+	a.runs.Put(key, slices.Clone(entries))
+
+	return entries
 }

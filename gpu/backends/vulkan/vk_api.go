@@ -252,7 +252,7 @@ func (a *api) bindDevice(dev uint64) error {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
 			}
 
-			registerFunc(f.dst, p)
+			registerCommand(a, f.dst, p)
 		}
 	}
 
