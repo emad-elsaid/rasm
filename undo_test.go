@@ -21,7 +21,8 @@ func inputEnd(ctx *Context) {
 
 type childCaptureFixture struct {
 	stackFixture
-	capture func()
+	capture  func()
+	fallback bool
 }
 
 func (w *childCaptureFixture) ChildUndo(child *Base) func() {
@@ -36,10 +37,48 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 		w.capture()
 	}
 
+	if w.fallback {
+		return nil
+	}
+
 	return func() { field.Value = value }
 }
 
 func TestRecordEdit(t *testing.T) {
+	for _, action := range []string{"detach", "reparent"} {
+		t.Run(action+" during initial fallback snapshot", func(t *testing.T) {
+			owner := &childCaptureFixture{fallback: true}
+			InitBase(owner, owner.Component())
+
+			field := newPropFixture()
+			owner.Add(field)
+
+			other := newTestStack()
+			ctx := NewContext(newTestStack(owner, other))
+
+			defer ctx.Free()
+
+			owner.capture = func() { owner.Remove(field) }
+			if action == "reparent" {
+				owner.capture = func() { other.Add(field) }
+			}
+
+			inputBegin(ctx)
+			field.SetValue(1)
+			inputEnd(ctx)
+
+			if action == "reparent" {
+				require.Same(t, ctx, field.Ctx())
+				require.Same(t, other, field.ParentWidget())
+			} else {
+				require.Nil(t, field.Ctx())
+			}
+
+			require.False(t, ctx.History.Undo())
+			require.InDelta(t, 1, field.Value, 0)
+		})
+	}
+
 	t.Run("sibling removes itself before incoming edit", func(t *testing.T) {
 		owner := &childCaptureFixture{}
 		InitBase(owner, owner.Component())

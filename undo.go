@@ -133,23 +133,25 @@ func recordEdit(u undoEntry) {
 
 	interaction := ctx.History.interaction
 	owner := n.logicalParent()
-	captureChildren := func(child *Base) bool {
-		complete := ctx.History.captureChildren(owner, child)
-
-		return (child == nil || complete) && !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
+	stillOwned := func() bool {
+		return !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
 	}
 
 	// Finish the same child's previous snapshot before its next capture consumes a redirect.
-	if _, ok := owner.Widget().(childHistory); ok && !captureChildren(n) {
+	if _, ok := owner.Widget().(childHistory); ok && (!ctx.History.captureChildren(owner, n) || !stillOwned()) {
 		return
 	}
 
-	if u.numbers == nil && !undoCapture(&u, 0) {
+	if u.numbers == nil && (!undoCapture(&u, 0) || !stillOwned()) {
 		return
 	}
 
-	if u.restore[0] != nil && !captureChildren(nil) {
-		return
+	if u.restore[0] != nil {
+		ctx.History.captureChildren(owner, nil)
+
+		if !stillOwned() {
+			return
+		}
 	}
 
 	// Resume after any nested interaction started by a snapshot callback.
