@@ -413,7 +413,7 @@ func (w *IDSelector) renameItem(previous, name string) {
 		items := w.Names()
 
 		items[oldIndex] = name
-		if w.selection != nil {
+		if w.selection != nil && *w.selection == previous {
 			*w.selection = name
 		}
 

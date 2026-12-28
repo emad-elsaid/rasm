@@ -1017,6 +1017,33 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 	}
 }
 
+func TestIDSelector_RenameItem(t *testing.T) {
+	for _, method := range []string{"SetValueString", "FromText"} {
+		t.Run("rename another item after paste via "+method, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			pasteName(s, w, "X")
+
+			if method == "FromText" {
+				require.True(t, w.Name.FromText("B"))
+			} else {
+				w.Name.SetValueString("B")
+			}
+
+			w.Name.SetValueString("Y")
+			require.Equal(t, []string{"X", "Y"}, w.Names())
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"A", "Y"}, w.Names())
+			require.Equal(t, "A", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, []string{"X", "Y"}, w.Names())
+			require.Equal(t, "X", w.Value())
+		})
+	}
+}
+
 func TestIdSelectorRenamed(t *testing.T) {
 	t.Run("redo rename after a one-time silent redirect", func(t *testing.T) {
 		w, s := selectorSession("A")
