@@ -22,7 +22,7 @@ type Base struct {
 	list   *ChildList
 
 	ctxRoot   *Context // set on a context's root
-	handler   *Handlers
+	handler   *handlerBinding
 	click     *ClickAction
 	frame     *frameState
 	detached  *anim.Player
@@ -645,6 +645,10 @@ func (n *Base) MoveHandlers(from Widget) {
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
 	n.click, src.click = src.click, nil
+
+	if n.handler != nil {
+		n.handler.owner = n
+	}
 }
 
 // SetHeight sets the requested height in widget units.

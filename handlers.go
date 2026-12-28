@@ -36,6 +36,11 @@ type Handlers struct {
 	KeyRelease func(Widget, string, int)         // EvKeyRelease: keysym, mods
 }
 
+type handlerBinding struct {
+	Handlers
+	owner *Base
+}
+
 // On merges non-nil callbacks without displacing the widget's raw event handler.
 func On(w Widget, h Handlers) {
 	attach(BaseOf(w), &h)
@@ -64,7 +69,7 @@ func (a *ClickAction) AttachTo(n *Base) {
 	a.bind(n.handler)
 }
 
-func (a *ClickAction) bind(h *Handlers) {
+func (a *ClickAction) bind(h *handlerBinding) {
 	if a != nil && h != nil && h.Click == nil {
 		h.Click = a.invoke
 	}
@@ -82,29 +87,31 @@ func attach(n *Base, h *Handlers) {
 		return
 	}
 
-	if old := n.handler; old != nil && old != h {
-		mergeHandler(old, h)
+	if n.handler != nil {
+		mergeHandler(&n.handler.Handlers, h)
 
 		return
 	}
 
+	binding := &handlerBinding{Handlers: *h, owner: n}
+	n.click.bind(binding)
+
+	n.handler = binding
+
 	prev := n.On
-
-	n.click.bind(h)
-
-	n.handler = h
 	if prev == nil {
-		n.On = func(e Event) { dispatch(h, e) }
+		n.On = func(e Event) { dispatch(&binding.Handlers, e) }
 
 		return
 	}
 
 	n.On = func(e Event) {
-		ctx := n.Ctx()
+		owner := binding.owner
+		ctx := owner.Ctx()
 
-		dispatch(h, e)
+		dispatch(&binding.Handlers, e)
 
-		if ctx == nil || !ctx.closed && n.Ctx() == ctx {
+		if ctx == nil || !ctx.closed && owner.Ctx() == ctx {
 			prev(e)
 		}
 	}
@@ -228,7 +235,7 @@ func callbackState(w Widget) (Handlers, *ClickAction) {
 	}
 
 	if n.handler != nil {
-		return *n.handler, nil
+		return n.handler.Handlers, nil
 	}
 
 	return Handlers{}, n.click
