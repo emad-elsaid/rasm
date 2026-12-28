@@ -166,10 +166,8 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 			return
 		}
 
-		item.redo = nil
-		w.restoreRename(item, name, selection)
-
 		item.redo = edit.previous
+		w.restoreRename(item, name, selection)
 	}
 }
 
@@ -193,10 +191,8 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 	item.redo = &name
 
 	return func() {
-		item.redo = nil
-		w.restoreRename(item, name, selection)
-
 		item.redo = &name
+		w.restoreRename(item, name, selection)
 	}
 }
 
@@ -507,15 +503,16 @@ func (w *IDSelector) bindChanges() {
 		}
 
 		previous := w.replaying
+		replay := previous != nil
 
 		w.replaying = nil
 
-		if previous == nil && !slices.Contains(w.Browse.Items, w.Name.Text) {
+		if !replay && !slices.Contains(w.Browse.Items, w.Name.Text) {
 			previous = w.item(w.Browse.ItemText(int(w.Browse.Value)))
 		}
 
 		rename(e)
-		idSelectorRenamed(w, previous)
+		idSelectorRenamed(w, previous, replay)
 	}
 }
 
@@ -541,18 +538,17 @@ func (w *IDSelector) renameItem(item *selectorItem, name string) bool {
 	w.items[name] = item
 	item.name = name
 
-	if item.redo != nil {
-		*item.redo = name
-	}
-
 	w.replaceNames(items)
 
 	return true
 }
 
 // idSelectorRenamed renames the selected item in place when the name is unused.
-func idSelectorRenamed(n *IDSelector, previous *selectorItem) {
-	n.renameItem(previous, n.Name.Text)
+func idSelectorRenamed(n *IDSelector, previous *selectorItem, replay bool) {
+	if n.renameItem(previous, n.Name.Text) && !replay && previous.redo != nil {
+		*previous.redo = previous.name
+	}
+
 	n.syncBrowse()
 	rasm.ChangeEvent{N: &n.Base}.Deliver()
 }

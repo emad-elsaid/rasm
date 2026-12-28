@@ -739,6 +739,38 @@ func TestIDSelector_ChildRedo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("undo callback rewrites the preceding rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "X")
+		pasteName(s, w, "Y")
+
+		w.OnChange = func(name string) {
+			w.OnChange = nil
+
+			require.Equal(t, "X", name)
+			w.Name.SetValueString("Z")
+		}
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.Equal(t, "Z", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Y", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+	})
+
 	t.Run("undo reconnects the preceding rename", func(t *testing.T) {
 		w, s := selectorSession("A")
 
