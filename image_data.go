@@ -156,7 +156,7 @@ func (n *ImageData) ImageSize() (w, h int, ok bool) {
 		}
 	case imageRefSource:
 		c := n.owner.Ctx().ImageCache()
-		if info, ok := c.probe(r.source.resolve(c)); ok {
+		if info, ok := r.source.info(c); ok {
 			return info.Width, info.Height, true
 		}
 	case imageRefTimed:
