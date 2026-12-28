@@ -363,6 +363,40 @@ func TestBackend_Sink(t *testing.T) {
 		require.Greater(t, parity.CountBright(got), 40, "text drew")
 	})
 
+	t.Run("SnappedTextReusesGlyphs", func(t *testing.T) {
+		back := headlessBackend(t, Config{MaxTextures: 1})
+		defer back.Close()
+
+		draw := func(s gpu.Sink) {
+			s.BeginFrame(192, 64)
+			s.ClearRect(0, 0, 192, 64, [4]float32{0, 0, 0, 1})
+			s.Font("", int(gpu.TextSnap))
+
+			for i, label := range []string{"Hello", "Hello World", "World"} {
+				s.Text(3.75, float32(17+i*20), label, 16, [4]float32{1, 1, 1, 1})
+			}
+
+			require.NoError(t, s.EndFrame())
+		}
+		ref := gpu.NewRaster(192, 64)
+		draw(gpu.NewSoftwareBackend(ref).Sink())
+
+		draw(back.Sink())
+		require.Len(t, back.atlasPages, 1)
+		page := back.atlasPages[0]
+
+		draw(back.Sink())
+		require.Zero(t, back.texts.Len())
+		require.Same(t, page.tex, back.atlasPages[0].tex)
+		require.Equal(t, page.gen, back.atlasPages[0].gen)
+
+		got := make([]uint32, 192*64)
+		require.NoError(t, back.ReadFrame(got))
+
+		diff, _ := parity.RGBDiff(got, ref.Pixels())
+		require.LessOrEqual(t, diff, 1)
+	})
+
 	t.Run("GlyphAtlasParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()

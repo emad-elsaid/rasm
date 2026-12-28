@@ -536,7 +536,12 @@ func (e *Run) Glyphs() []Glyph {
 		return nil
 	}
 
-	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(ModeMask)) != 0 {
+	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(ModeMask&^TextSnap)) != 0 {
+		return nil
+	}
+
+	// Splitting scans a run-sized scratch mask for each snapped glyph.
+	if e.font.flags&int(TextSnap) != 0 && !textAreaFits(len(e.layout), len(e.mask)) {
 		return nil
 	}
 
@@ -876,7 +881,7 @@ func (e *Run) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
 
 	for _, g := range e.layout {
 		if g.shape != nil && g.face.shape.bitmap {
-			box := bitmapBounds(g, g.dot(0, 0))
+			box := bitmapBounds(g, g.dot(0, 0, 0))
 
 			pad = max(pad, -box.Min.X)
 			right = max(right, box.Max.X)
@@ -939,10 +944,7 @@ func (e *Run) build() {
 	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
 
 	for _, g := range e.layout {
-		dot := g.dot(pad, above)
-		if mode&TextSnap != 0 {
-			dot.X = fixed.I(dot.X.Round())
-		}
+		dot := g.dot(pad, above, mode)
 
 		if g.shape != nil && colors.draw(raster, g, dot, mw, mh) {
 			continue
@@ -966,10 +968,8 @@ func (e *Run) finishMask(dst *image.Gray, pad, above, mw, mh int, mode Mode) {
 
 	if mode&TextLCD != 0 {
 		mask, e.lcd = lcdCoverage(dst, mode)
-	} else if mode != 0 {
-		for i, v := range mask {
-			mask[i] = correctedCoverage(v, mode)
-		}
+	} else {
+		correctMask(mask, mode)
 	}
 
 	if s.flags&FontUnderline != 0 {
@@ -1016,6 +1016,16 @@ func (e *Run) finishMask(dst *image.Gray, pad, above, mw, mh int, mode Mode) {
 	}
 }
 
+func correctMask(mask []byte, mode Mode) {
+	if mode == 0 {
+		return
+	}
+
+	for i, v := range mask {
+		mask[i] = correctedCoverage(v, mode)
+	}
+}
+
 func (e *Run) rasterizeGlyphs() []Glyph {
 	e.font.owner.glyphMu.Lock()
 	defer e.font.owner.glyphMu.Unlock()
@@ -1028,11 +1038,13 @@ func (e *Run) rasterizeGlyphs() []Glyph {
 	pixels := 0
 
 	s := e.font
+	mode := Mode(s.flags) & ModeMask
+
 	for _, g := range e.layout {
 		clear(scratch.Pix)
 
-		dot := g.dot(e.ox, e.oy)
-		if !raster.draw(scratch, g, dot, 0, 1) {
+		dot := g.dot(e.ox, e.oy, mode)
+		if !raster.draw(scratch, g, dot, mode, 1) {
 			s.notdefBox(scratch, dot.X, dot.Y, g.adv)
 		}
 
@@ -1053,9 +1065,11 @@ func (e *Run) rasterizeGlyphs() []Glyph {
 			copy(mask[(y-y0)*(x1-x0):], scratch.Pix[y*scratch.Stride+x0:y*scratch.Stride+x1])
 		}
 
+		correctMask(mask, mode)
+
 		e.glyphs = append(e.glyphs, Glyph{
 			R: g.r, X: x0, Y: y0, W: x1 - x0, H: y1 - y0,
-			Phase: int(g.pen) & 63, Mask: mask,
+			Phase: int(dot.X) & 63, Mask: mask,
 		})
 	}
 
@@ -1347,7 +1361,7 @@ func flt26(v fixed.Int26_6) float32 {
 	return float32(v) / 64
 }
 
-func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
+func (g runGlyph) dot(pad, above int, mode Mode) fixed.Point26_6 {
 	x := int64(pad)*64 + g.pen
 	y := fixed.I(above)
 
@@ -1356,7 +1370,12 @@ func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
 		y += g.shape.offset.Y
 	}
 
-	return fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: y}
+	dot := fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: y}
+	if mode&TextSnap != 0 {
+		dot.X = fixed.I(dot.X.Round())
+	}
+
+	return dot
 }
 
 func (g runGlyph) hintedFont(mode Mode) *PixelFont {

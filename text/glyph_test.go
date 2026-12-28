@@ -7,6 +7,7 @@ package text
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -223,9 +224,19 @@ func TestRun_Glyphs(t *testing.T) {
 	// TestGlyphsReconstructMask checks the per-glyph masks compose back to
 	// the whole-run coverage mask, so an atlas path stays pixel-faithful.
 	t.Run("GlyphsReconstructMask", func(t *testing.T) {
-		for _, text := range []string{"Hello", "Ag j", "WAVE", "fi"} {
-			t.Run(text, func(t *testing.T) {
-				run, width := fonts.PrepareText("", 0, 16, text)
+		for _, tc := range []struct {
+			text  string
+			flags int
+		}{
+			{"Hello", 0},
+			{"Ag j", 0},
+			{"WAVE", 0},
+			{"fi", 0},
+			{"Hello World", int(TextSnap)},
+			{"i j k", int(TextSnap) | FontItalic},
+		} {
+			t.Run(tc.text, func(t *testing.T) {
+				run, width := fonts.PrepareText("", tc.flags, 16, tc.text)
 				require.NotNil(t, run)
 				require.Positive(t, width)
 
@@ -257,6 +268,10 @@ func TestRun_Glyphs(t *testing.T) {
 
 				require.Equal(t, mask, got)
 				require.NotEmpty(t, phases)
+
+				if tc.flags&int(TextSnap) != 0 {
+					require.Equal(t, map[int]bool{0: true}, phases)
+				}
 			})
 		}
 	})
@@ -269,6 +284,10 @@ func TestRun_Glyphs(t *testing.T) {
 		require.NotNil(t, run)
 		require.Nil(t, run.Glyphs(), "overlapping ink falls back")
 		require.Nil(t, run.Glyphs(), "the fallback is cached")
+
+		run, _ = fonts.PrepareText("", FontBold|int(TextSnap), 10, "ffi")
+		require.NotNil(t, run)
+		require.Nil(t, run.Glyphs(), "snapped glyphs still overlap")
 
 		run, _ = fonts.PrepareText("", 0, 13, "Agy")
 		require.NotNil(t, run)
@@ -290,6 +309,14 @@ func TestRun_Glyphs(t *testing.T) {
 		run, _ = fonts.PrepareText("", FontUnderline, 14, "under")
 		require.NotNil(t, run)
 		require.Nil(t, run.Glyphs(), "the underline is a run-level stroke")
+
+		run, _ = fonts.PrepareText("", int(TextSnap|TextLCD), 14, "Hello")
+		require.NotNil(t, run)
+		require.Nil(t, run.Glyphs(), "LCD coverage needs a whole run")
+
+		run, _ = fonts.PrepareText("", int(TextSnap), 16, strings.Repeat("A", 512))
+		require.NotNil(t, run)
+		require.Nil(t, run.Glyphs(), "long snapped runs bound scratch scanning")
 
 		var empty *Run
 
