@@ -1006,6 +1006,64 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	for _, tc := range []struct {
+		phase, key, chars string
+	}{
+		{"placement", "x", "x"},
+		{"placement", "Ctrl+X", ""},
+		{"placement", "Delete", ""},
+		{"decline", "x", "x"},
+	} {
+		t.Run("replacement context menu during "+tc.phase+" "+tc.key, func(t *testing.T) {
+			editor := textfield.New("", "draft", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+
+			parent, menu := &popupProbe{}, &popupProbe{}
+			rasm.InitBase(parent)
+			rasm.InitBase(menu)
+			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+				s.Ctx.Popups.Open(menu, editor, nil)
+			})
+
+			replace := func() {
+				s.Ctx.Popups.CloseAll()
+				s.Ctx.ContextMenu(10, 10, 0)
+			}
+
+			s.Ctx.Popups.Open(parent, editor, nil)
+
+			if tc.phase == "decline" {
+				parent.placement = func() *rasm.PopupPlacement {
+					return &rasm.PopupPlacement{CaptureKeys: true}
+				}
+
+				child := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+					replace()
+
+					return 0
+				}})
+				s.Ctx.Popups.Open(child, parent, parent)
+			} else {
+				parent.placement = func() *rasm.PopupPlacement {
+					replace()
+
+					return nil
+				}
+			}
+
+			mods, sym := input.ParseCombo(tc.key)
+			s.Key(tc.chars, sym, mods)
+			require.Same(t, &menu.Base, s.Ctx.Popups.At(0))
+			require.Equal(t, tc.chars, editor.Edit.Text)
+			s.Key("", "a", input.Ctrl)
+			require.Zero(t, s.Ctx.Popups.Len())
+		})
+	}
+
 	t.Run("focused replacement starts on the next key", func(t *testing.T) {
 		s := coretest.New(newDot(), 400, 300)
 		defer s.Close()

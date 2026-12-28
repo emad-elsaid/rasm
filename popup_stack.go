@@ -285,12 +285,12 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 
 	// Replacements opened by Placement or Key must wait for the next key.
 	original := slices.Clone(s.items)
+	menu := s.contextMenu
 	capture := s.capturesKeys(original)
 	changed := s.At(s.Len()-1) != top
 
 	if !capture {
-		menu := s.contextMenu
-		if menu == nil {
+		if menu == nil || menu != s.contextMenu {
 			return 0, false, changed
 		}
 
@@ -309,7 +309,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 
 	next := s.At(s.Len() - 1)
 
-	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || s.contextMenu != nil
+	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
 
 	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
