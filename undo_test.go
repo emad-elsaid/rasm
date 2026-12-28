@@ -40,6 +40,37 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 }
 
 func TestRecordEdit(t *testing.T) {
+	t.Run("sibling removes itself before incoming edit", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		first, next := newPropFixture(), newPropFixture()
+		owner.Add(first)
+		owner.Add(next)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		first.SetValue(1)
+
+		owner.capture = func() {
+			owner.capture = func() {
+				owner.capture = nil
+
+				owner.Remove(first)
+			}
+		}
+
+		next.SetValue(2)
+		inputEnd(ctx)
+		require.Nil(t, first.Ctx())
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, next.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 2, next.Value, 0)
+	})
+
 	for _, tc := range []struct {
 		name    string
 		sibling bool
@@ -197,6 +228,48 @@ func TestHistory_CaptureChildren(t *testing.T) {
 }
 
 func TestHistory_Undo(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		same bool
+		want float64
+	}{
+		{"same gesture", true, 0},
+		{"earlier gesture", false, 1},
+	} {
+		t.Run("synchronous undo after removal with surviving "+tc.name, func(t *testing.T) {
+			older := &childCaptureFixture{}
+			InitBase(older, older.Component())
+
+			owner := &childCaptureFixture{}
+			InitBase(owner, owner.Component())
+
+			first, last := newPropFixture(), newPropFixture()
+			older.Add(first)
+			owner.Add(last)
+
+			ctx := NewContext(newTestStack(older, owner))
+			defer ctx.Free()
+
+			inputBegin(ctx)
+			first.SetValue(1)
+
+			if !tc.same {
+				inputEnd(ctx)
+				inputBegin(ctx)
+			}
+
+			last.SetValue(2)
+
+			owner.capture = func() { owner.Remove(last) }
+
+			undone := ctx.History.Undo()
+			inputEnd(ctx)
+
+			require.Equal(t, tc.same, undone)
+			require.InDelta(t, tc.want, first.Value, 0)
+		})
+	}
+
 	for _, action := range []string{"remounts", "reparents"} {
 		t.Run("sibling snapshot "+action+" the incoming child", func(t *testing.T) {
 			root := &childCaptureFixture{}

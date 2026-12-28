@@ -122,6 +122,11 @@ func (w *IDSelector) InvalidateContent() {
 	}
 }
 
+// CoalesceChildText keeps a rewrite with the item being renamed until selection changes.
+func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
+	return child == &w.Name.Base && w.selection != nil && *w.selection == w.Name.Text
+}
+
 // ChildUndo captures the selected name and identity for browser and name edits.
 func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 	if child != &w.Browse.Base && child != &w.Name.Base {

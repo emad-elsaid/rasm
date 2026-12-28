@@ -24,7 +24,10 @@ func (h *History) Undo() bool {
 	h.applying = true
 	defer func() { h.applying = false }()
 
-	if !h.captureChildren(nil, nil) {
+	requested := h.entries[h.pos-1].interaction
+	h.captureChildren(nil, nil)
+
+	if h.pos == 0 || h.entries[h.pos-1].interaction != requested {
 		return false
 	}
 

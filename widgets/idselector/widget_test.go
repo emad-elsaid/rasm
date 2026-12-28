@@ -112,6 +112,64 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 	s.Key("", "v", input.Ctrl)
 }
 
+func TestIDSelector_CoalesceChildText(t *testing.T) {
+	for _, tc := range []struct {
+		name, initial  string
+		paste, replace bool
+	}{
+		{"type then rewrite same item", "Z", false, true},
+		{"paste then rewrite same item", "Z", true, false},
+		{"type then rename switched item", "B", false, false},
+		{"paste then rename switched item", "B", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			var changes []string
+
+			w.OnChange = func(name string) {
+				changes = append(changes, name)
+				if len(changes) == 1 {
+					if tc.replace {
+						w.Name.FromText("X")
+					} else {
+						w.Name.SetValueString("X")
+					}
+				}
+			}
+
+			if tc.paste {
+				pasteName(s, w, tc.initial)
+			} else {
+				w.Name.Live = true
+
+				s.Click(w.Name.X+2, w.Name.Y+2, 0)
+				s.Key("", "a", input.Ctrl)
+				s.Key(tc.initial, tc.initial, 0)
+			}
+
+			want := []string{"X", "B"}
+			if tc.initial == "B" {
+				want = []string{"A", "X"}
+			}
+
+			require.Equal(t, want, w.Names())
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"A", "B"}, w.Names())
+			require.Equal(t, "A", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, want, w.Names())
+			require.Equal(t, "X", w.Value())
+
+			if tc.initial != "B" {
+				require.Equal(t, []string{"Z", "X", "A", "X"}, changes)
+			}
+		})
+	}
+}
+
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
 	for _, tc := range []struct {
 		paste, target string

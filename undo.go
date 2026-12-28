@@ -134,7 +134,9 @@ func recordEdit(u undoEntry) {
 	interaction := ctx.History.interaction
 	owner := n.logicalParent()
 	captureChildren := func(child *Base) bool {
-		return ctx.History.captureChildren(owner, child) && !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
+		complete := ctx.History.captureChildren(owner, child)
+
+		return (child == nil || complete) && !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
 	}
 
 	// Finish the same child's previous snapshot before its next capture consumes a redirect.
@@ -187,7 +189,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 			}
 
 			if kind != UndoNumber || entry.kind != kind {
-				return entry.pending && kind == UndoText && entry.kind == UndoText
+				return entry.pending && coalesceChildText(owner, n, entry.kind, kind)
 			}
 
 			entry.revision = 0
@@ -208,6 +210,18 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 	}
 
 	return false
+}
+
+func coalesceChildText(owner, child *Base, previous, kind int) bool {
+	if previous != UndoText && previous != UndoTextReplace || kind != UndoText && kind != UndoTextReplace {
+		return false
+	}
+
+	if w, ok := owner.Widget().(interface{ CoalesceChildText(child *Base) bool }); ok {
+		return w.CoalesceChildText(child)
+	}
+
+	return previous == UndoText && kind == UndoText
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
