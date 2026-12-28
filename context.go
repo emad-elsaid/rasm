@@ -195,12 +195,13 @@ func (s *contextAnimation) clear() {
 }
 
 type contextDamage struct {
-	arrangeEpoch *LayoutEpoch
-	clips        map[*Base]image.Rectangle // explicit clips at the last layout
-	Dirty        []image.Rectangle
-	imageMu      sync.Mutex
-	pending      []image.Rectangle
-	closed       bool
+	externalPaint uint64
+	arrangeEpoch  *LayoutEpoch
+	clips         map[*Base]image.Rectangle // explicit clips at the last layout
+	Dirty         []image.Rectangle
+	imageMu       sync.Mutex
+	pending       []image.Rectangle
+	closed        bool
 }
 
 func (s *contextDamage) add(ctx *Context, r image.Rectangle) {
@@ -630,6 +631,7 @@ func (ctx *Context) DirtyRect(r image.Rectangle) {
 		return
 	}
 
+	ctx.externalPaint++
 	ctx.Request()
 	ctx.add(ctx, r)
 }
@@ -2084,6 +2086,7 @@ func (ctx *Context) flushImageDamage() {
 	defer ctx.imageMu.Unlock()
 
 	for _, r := range ctx.pending {
+		ctx.externalPaint++
 		ctx.add(ctx, r)
 	}
 
@@ -2167,7 +2170,8 @@ func (ctx *Context) damageGrown(r image.Rectangle, m int) {
 		return
 	}
 
-	ctx.DirtyRect(r.Inset(-m))
+	ctx.Request()
+	ctx.add(ctx, r.Inset(-m))
 }
 
 // dropLift forgets the drag when its floating node leaves with subtree.
@@ -2202,6 +2206,8 @@ func (ctx *Context) previousClip(n *Base, clip image.Rectangle) image.Rectangle 
 }
 
 func (ctx *Context) forgetShown(n *Base, inPopup bool, clip image.Rectangle) {
+	n.staleDamage()
+
 	clip = ctx.previousClip(n, clip)
 	delete(ctx.clips, n)
 
@@ -3859,6 +3865,11 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
 func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip image.Rectangle) int {
 	shown = shown && n.Visible()
+
+	if ctx.reuseReach(n, shown) {
+		return n.Reach
+	}
+
 	if ctx.overlay.Node == n && !shown {
 		ctx.dropLift(n)
 	}
@@ -3875,18 +3886,7 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	previous = ctx.previousClip(n, previous)
 	clip = ctx.recordClip(n, clip)
 
-	if now != n.shown {
-		m := damageMargin(n, inPopup)
-		if !n.shown.Empty() {
-			ctx.DirtyRect(n.shown.Inset(-m).Intersect(previous))
-		}
-
-		if !now.Empty() {
-			ctx.DirtyRect(now.Inset(-m).Intersect(clip))
-		}
-
-		n.shown = now
-	}
+	ctx.damageBounds(n, inPopup, now, previous, clip)
 
 	view, viewport := n.widget.(clippedViewport)
 	if viewport {
@@ -3901,8 +3901,13 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	}
 
 	reach := damageMargin(n, popup)
+	ready := !viewport
+
 	for _, k := range n.ChildBases() {
 		r := ctx.damageMoved(k, shown, inPopup, previous, clip)
+
+		ready = ready && k.damageReady
+
 		if ctx.closed {
 			return 0
 		}
@@ -3916,8 +3921,34 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	}
 
 	n.Reach = reach
+	n.damageReady = ready && shown
 
 	return reach
+}
+
+func (ctx *Context) reuseReach(n *Base, shown bool) bool {
+	unchanged := n.reuseDamage && n.damageReady && shown
+
+	n.reuseDamage = false
+
+	return unchanged && n.shown == NodeRect(n) && ctx.overlay.Node == nil
+}
+
+func (ctx *Context) damageBounds(n *Base, inPopup bool, now, previous, clip image.Rectangle) {
+	if now == n.shown {
+		return
+	}
+
+	m := damageMargin(n, inPopup)
+	if !n.shown.Empty() {
+		ctx.DirtyRect(n.shown.Inset(-m).Intersect(previous))
+	}
+
+	if !now.Empty() {
+		ctx.DirtyRect(now.Inset(-m).Intersect(clip))
+	}
+
+	n.shown = now
 }
 
 func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {

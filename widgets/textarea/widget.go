@@ -138,7 +138,10 @@ func (w *Textarea) TextValue() string {
 
 // SetTextValue silently replaces the buffer, rounding the retained byte offset down to a grapheme boundary.
 func (w *Textarea) SetTextValue(s string) {
-	w.Stale()
+	if w.Widget() != w {
+		w.Stale()
+	}
+
 	w.replaceText(s)
 }
 
@@ -761,7 +764,9 @@ func SetSelection(n *Textarea, a, b int) {
 func SetSpans(n *Textarea, spans []TextSpan) {
 	t := taSync(rasm.RendererOf(n), n)
 
-	t.spans = append([]TextSpan(nil), spans...)
+	t.clearSpans()
+
+	t.spans = append(t.spans, spans...)
 
 	n.Invalidate()
 }
@@ -795,12 +800,20 @@ func SetText(n *Textarea, s string) bool {
 func (w *Textarea) replaceText(s string) {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
-	taDeleteRaw(t, 0, len(t.Text))
 
-	t.spans = nil
+	t.clearSpans()
+	taDeleteRaw(t, 0, len(t.Text))
 	taInsertRaw(t, 0, s)
 
 	taRefresh(rd, w)
+}
+
+func (t *textareaData) clearSpans() {
+	if cap(t.spans) > 256 {
+		t.spans = nil
+	} else {
+		t.spans = t.spans[:0]
+	}
 }
 
 func taMove(t *textareaData, to, line int, extend bool) {

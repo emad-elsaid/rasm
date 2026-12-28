@@ -29,25 +29,27 @@ type Base struct {
 	detaching *Base
 	visuals   *paintTracks
 
-	LayoutRect          Rect            // exact bounds for child placement
-	X, Y, W, H          int             // snapped edges for painting and input
-	shown               image.Rectangle // where the last layout put it (empty: not shown)
-	Reach               int             // how far past its rect it and its kids draw
-	natW, natH          float32
-	natGen              *LayoutEpoch
-	natScale            float32
-	layoutScale         float32
-	Corners             int
-	layoutHidden        bool
-	Retained            bool // the host owns the widget after its parent is freed
-	Hidden, Disabled    bool // Use SetVisible and SetEnabled after Init to end active interactions.
-	Events, ViewEvents  bool // Forward input and view changes.
-	arrange, configured bool
-	children            childMode
-	freed, fixed        bool
-	managed             bool
-	translatable        bool
-	measurePending      bool
+	LayoutRect               Rect            // exact bounds for child placement
+	X, Y, W, H               int             // snapped edges for painting and input
+	shown                    image.Rectangle // where the last layout put it (empty: not shown)
+	Reach                    int             // how far past its rect it and its kids draw
+	natW, natH               float32
+	natGen                   *LayoutEpoch
+	paintRevision            uint64
+	natScale                 float32
+	layoutScale              float32
+	Corners                  int
+	layoutHidden             bool
+	Retained                 bool // the host owns the widget after its parent is freed
+	Hidden, Disabled         bool // Use SetVisible and SetEnabled after Init to end active interactions.
+	Events, ViewEvents       bool // Forward input and view changes.
+	arrange, configured      bool
+	children                 childMode
+	freed, fixed             bool
+	managed                  bool
+	translatable             bool
+	measurePending           bool
+	damageReady, reuseDamage bool
 
 	CursorOverride int
 	FontScale      float32
@@ -79,6 +81,10 @@ func (n *Base) Visible() bool {
 
 // SetLayoutVisible updates visibility during arrangement without scheduling a second layout.
 func (n *Base) SetLayoutVisible(on bool) {
+	if n.Hidden == on {
+		n.staleDamage()
+	}
+
 	if !n.Hidden && !on {
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.forgetHover(n)
@@ -105,6 +111,7 @@ func (n *Base) SetLayoutHidden(hidden bool) bool {
 	}
 
 	n.layoutHidden = hidden
+	n.staleDamage()
 
 	ctx := n.Ctx()
 	if !hidden || ctx == nil {
@@ -436,7 +443,18 @@ func (n *Base) Invalidate() {
 		return
 	}
 
-	if ctx := n.Ctx(); ctx != nil {
+	var ctx *Context
+
+	for p := n; p != nil; p = p.parent {
+		p.paintRevision++
+		if p.ctxRoot != nil {
+			ctx = p.ctxRoot
+
+			break
+		}
+	}
+
+	if ctx != nil {
 		if ctx.dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
 			n = ctx.Grab
 			if ctx.overlay.Node == n {
@@ -473,11 +491,36 @@ func (n *Base) Relayout() {
 	}
 }
 
-// Stale invalidates cached measurements for the widget and its ancestors.
+// PaintRevision includes descendant invalidations and damage without a known widget.
+func (n *Base) PaintRevision() uint64 {
+	if ctx := n.Ctx(); ctx != nil {
+		return n.paintRevision + ctx.externalPaint
+	}
+
+	return n.paintRevision
+}
+
+// Stale propagates placement to the root and measurement up to an independent size boundary.
 func (n *Base) Stale() {
+	var child *Base
+
+	measure := true
 	for ; n != nil; n = n.parent {
-		n.natGen = nil
+		if measure && child != nil && n.natGen != nil {
+			if owner, ok := n.widget.(interface{ IndependentSize(child *Base) bool }); ok {
+				measure = !owner.IndependentSize(child)
+			}
+		}
+
+		if measure {
+			n.natGen = nil
+		}
+
 		n.arrange = true
+		n.damageReady = false
+		n.paintRevision++
+
+		child = n
 	}
 }
 
@@ -864,6 +907,12 @@ func (n *Base) ordinaryList() *ChildList {
 	return p.list
 }
 
+func (n *Base) staleDamage() {
+	for ; n != nil && n.damageReady; n = n.parent {
+		n.damageReady = false
+	}
+}
+
 func (n *Base) redrawTree(ctx *Context) bool {
 	if ctx != nil && ctx.closed {
 		return false
@@ -875,6 +924,7 @@ func (n *Base) redrawTree(ctx *Context) bool {
 
 	n.natGen = nil
 	n.arrange = true
+	n.paintRevision++
 	n.watchView()
 
 	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {

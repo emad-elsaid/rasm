@@ -52,6 +52,7 @@ type flow struct {
 	boxItem      Item
 	boxDirection Direction
 	boxAlign     Alignment
+	ruleRevision uint64
 	boxes        []box
 	lines        []line
 }
@@ -295,7 +296,10 @@ func (f *Layout) owns(c *rasm.Base) bool {
 }
 
 func (f *Layout) storeItem(c *rasm.Base, item Item) {
+	f.ruleRevision++
+
 	item.Widget = c
+
 	if i := f.itemIndex(c); i >= 0 {
 		f.items[i] = item
 	} else {
@@ -386,7 +390,10 @@ func (f *flow) itemIndex(c *rasm.Base) int {
 }
 
 func (f *flow) swapItems(i, j int) {
+	f.ruleRevision++
+
 	f.items[i], f.items[j] = f.items[j], f.items[i]
+
 	if f.index != nil {
 		f.index[rasm.BaseOf(f.items[i].Widget)] = i
 		f.index[rasm.BaseOf(f.items[j].Widget)] = j
@@ -522,7 +529,9 @@ type box struct {
 	margin, inset                     edges
 	main, cross                       limits
 	basis, size, height, grow, shrink float32
-	autoStart, collapsed, defaults    bool
+	autoStart, collapsed              bool
+	rule                              int
+	revision                          uint64
 	order                             int
 	align                             Alignment
 	factorValue, violation            float32
@@ -576,8 +585,10 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	for i := range count {
 		c := child(i)
 		item := &f.DefaultItem
+		rule := 1
 
 		if len(items) != 0 && (f.owner == nil || items[0].Widget == c) {
+			rule = len(items) + 1
 			item = &items[0]
 			items = items[1:]
 		}
@@ -599,7 +610,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		f.boxes = f.boxes[:n+1]
 
 		b := &f.boxes[n]
-		f.prepareBox(b, rd, c, item, item == &f.DefaultItem && f.owner != nil)
+		f.prepareBox(b, rd, c, item, rule)
 
 		prev = c
 		ordered = ordered || b.order != 0
@@ -610,7 +621,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	}
 }
 
-func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, defaults bool) {
+func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, rule int) {
 	if item.Collapsed {
 		*b = box{child: c, collapsed: true, order: item.Order}
 
@@ -619,7 +630,10 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, d
 
 	w, h := rasm.Natural(c, rd)
 
-	if defaults && b.defaults && b.naturalW == w && b.naturalH == h {
+	current := rule == 1 || b.revision == f.ruleRevision
+	if f.owner == nil || f.Resolve != nil {
+		rule = 0
+	} else if current && b.rule == rule && b.naturalW == w && b.naturalH == h {
 		b.child = c
 		b.size = b.main.clamp(b.basis)
 
@@ -628,7 +642,8 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, d
 
 	*b = box{
 		child:     c,
-		defaults:  defaults,
+		rule:      rule,
+		revision:  f.ruleRevision,
 		naturalW:  w,
 		naturalH:  h,
 		autoStart: item.AutoStart,

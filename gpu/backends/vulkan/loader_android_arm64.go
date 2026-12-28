@@ -69,6 +69,10 @@ func closeLoader(lib uintptr) {
 	callNative(closeAddress(), lib)
 }
 
+func registerCommand(_ *api, dst any, p uintptr) {
+	registerFunc(dst, p)
+}
+
 // Native threads cannot call back into the cgo-free Android runtime.
 func debugCallbackAddress(any) uintptr {
 	return 0

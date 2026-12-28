@@ -3,13 +3,72 @@
 package frame
 
 import (
+	"image"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestFrame_DrawTree(t *testing.T) {
+	build := func(cached bool) (*Frame, *text.Text) {
+		child := &text.Text{Text: "before"}
+		panel := rasm.Init(&Frame{Content: []rasm.Widget{child}, CachePaint: cached})
+		panel.SetChildLayout(child, Item{Manager: GeomPlace, Relwidth: 1, Relheight: 1})
+
+		root := rasm.Init(&Frame{Content: []rasm.Widget{panel}})
+		root.SetChildLayout(panel, Item{Manager: GeomPlace, Relwidth: 1, Relheight: 1})
+
+		return root, child
+	}
+
+	var want [][]uint32
+
+	for _, cached := range []bool{false, true} {
+		root, child := build(cached)
+		ctx := rasm.NewContext(root)
+		r := gpu.NewRaster(180, 40)
+		width := 180
+
+		for i, step := range []string{"initial", "repaint", "shadow", "edit", "redraw", "damage", "repaint", "resize", "theme"} {
+			switch step {
+			case "repaint":
+				root.Invalidate()
+			case "shadow":
+				ctx.SetTextShadow(!ctx.TextShadow())
+			case "edit":
+				child.SetText("changed")
+			case "redraw":
+				child.Text = "redrawn"
+
+				root.Redraw()
+			case "damage":
+				child.Text = "external"
+
+				ctx.DirtyRect(image.Rect(0, 0, width, 40))
+			case "resize":
+				width = 140
+			case "theme":
+				ctx.SetTheme("light")
+			}
+
+			_, err := ctx.Render(r, width, 40, false)
+			require.NoError(t, err)
+
+			if cached {
+				require.Equal(t, want[i], r.Pixels(), step)
+			} else {
+				want = append(want, slices.Clone(r.Pixels()))
+			}
+		}
+
+		ctx.Free()
+	}
+}
 
 func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 	t.Helper()
@@ -21,6 +80,31 @@ func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 }
 
 func TestFrame_Arrange(t *testing.T) {
+	t.Run("switch geometry managers", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		c := geomNode(t, 12, 14)
+		f := rasm.Init(&Frame{Content: []rasm.Widget{c}})
+
+		for _, manager := range []int{GeomPlace, GeomGrid, GeomNone, GeomPack, GeomPlace} {
+			require.True(t, f.SetChildLayout(c, Item{Manager: manager, Width: 32, Height: 20}))
+
+			width, _ := rasm.Natural(f, rd)
+			rasm.Arrange(f, 0, 0, 90, 50, rd)
+
+			switch manager {
+			case GeomPlace:
+				require.Zero(t, width)
+				require.Equal(t, 32, c.W)
+			case GeomNone:
+				require.Zero(t, width)
+				require.Zero(t, c.W)
+			default:
+				require.InDelta(t, 12, width, 0)
+				require.Equal(t, 12, c.W)
+			}
+		}
+	})
+
 	t.Run("SparseGrid", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a := geomNode(t, 10, 10)

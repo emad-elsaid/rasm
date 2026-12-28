@@ -8,7 +8,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -50,8 +52,9 @@ type Item struct {
 
 // Layout owns child geometry shared by Frame and Canvas.
 type Layout struct {
-	owner *rasm.Base
-	items map[*rasm.Base]Item
+	owner   *rasm.Base
+	items   map[*rasm.Base]Item
+	managed [GeomGrid + 1]int
 }
 
 // InitLayout binds geometry to its owning container.
@@ -69,6 +72,9 @@ func (l *Layout) SetChildLayout(child rasm.Widget, item Item) bool {
 	if item.Manager < GeomNone || item.Manager > GeomPlace {
 		return false
 	}
+
+	l.count(l.items[c].Manager, -1)
+	l.count(item.Manager, 1)
 
 	if item.Manager == GeomNone {
 		delete(l.items, c)
@@ -94,6 +100,7 @@ func (l *Layout) ChildLayout(child rasm.Widget) Item {
 
 // Detached forgets a removed child's geometry.
 func (l *Layout) Detached(c *rasm.Base) {
+	l.count(l.items[c].Manager, -1)
 	delete(l.items, c)
 	l.owner.Stale()
 }
@@ -101,12 +108,14 @@ func (l *Layout) Detached(c *rasm.Base) {
 // Destroy releases all child references.
 func (l *Layout) Destroy() {
 	l.items = nil
+	clear(l.managed[:])
 }
 
 // Frame lays out children using pack, grid, or place.
 type Frame struct {
 	Content     []rasm.Widget
 	Caption     text.Text
+	CachePaint  bool // Only for static content whose draw callbacks may be skipped.
 	NoPropagate bool
 	rasm.Base
 	rasm.Container
@@ -116,6 +125,31 @@ type Frame struct {
 	Padding int
 
 	columns, rows map[uint]track
+	paint         *panelPaint
+}
+
+type panelPaint struct {
+	cache             gpu.PaintCache
+	revision          uint64
+	rect              rasm.Rect
+	epoch             *rasm.LayoutEpoch
+	theme             *theme.Theme
+	scale, fontScale  float32
+	shadow, direction int
+	textShadow        bool
+}
+
+func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
+	if p == nil || p.revision != w.PaintRevision() || p.rect != w.LayoutRect || p.epoch != rd.LayoutEpoch() {
+		return false
+	}
+
+	if p.theme != rd.ThemeSnapshot() || p.textShadow != rd.TextShadow() {
+		return false
+	}
+
+	return p.scale == rd.Scale() && p.fontScale == rd.TextScale && p.shadow == rd.Shadow &&
+		p.direction == rd.TextDirection
 }
 
 // Init binds the frame at its final address.
@@ -188,6 +222,7 @@ func (w *Frame) SetChildLayout(child rasm.Widget, item Item) bool {
 
 // Destroy clears grid weights and minimum sizes.
 func (w *Frame) Destroy() {
+	w.paint = nil
 	w.columns, w.rows = nil, nil
 	w.layout.Destroy()
 }
@@ -557,14 +592,26 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 	}
 }
 
+// IndependentSize reports whether a child's size can change without affecting the frame request.
+func (w *Frame) IndependentSize(child *rasm.Base) bool {
+	if w.Widget() != w || child == &w.Caption.Base {
+		return false
+	}
+
+	return w.NoPropagate || w.layout.items[child].Manager == GeomPlace
+}
+
 // Measure accounts for the header, padding, and propagated child sizes.
 func (w *Frame) Measure(rd *rasm.Renderer) (width, height float32) {
 	l, t, r, b := frameInsets(rd, w)
 
 	var pw, ph, gw, gh float32
 
-	if !w.NoPropagate {
+	if !w.NoPropagate && w.layout.managed[GeomPack] != 0 {
 		pw, ph = packRequest(rd, w)
+	}
+
+	if !w.NoPropagate && w.layout.managed[GeomGrid] != 0 {
 		gw, gh = gridRequest(rd, w)
 	}
 
@@ -583,8 +630,14 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
 	width := max(0, bounds.W()-l-r)
 	height := max(0, bounds.H()-t-b)
-	doPack(rd, w, x0, y0, width, height)
-	doGrid(rd, w, x0, y0, width, height)
+
+	if w.layout.managed[GeomPack] != 0 {
+		doPack(rd, w, x0, y0, width, height)
+	}
+
+	if w.layout.managed[GeomGrid] != 0 {
+		doGrid(rd, w, x0, y0, width, height)
+	}
 
 	translate := t == 0
 
@@ -643,7 +696,32 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *rasm.Renderer) {
-	w.layout.DrawManaged(rd)
+	if !w.CachePaint || w.Widget() != w || rd.Ctx == nil || rd.Ctx.Trace != nil {
+		w.paint = nil
+		w.layout.DrawManaged(rd)
+
+		return
+	}
+
+	if !w.layout.drawContainer(rd) {
+		return
+	}
+
+	defer rd.ClipPop()
+
+	if rd.Clip.Empty() {
+		return
+	}
+
+	if !w.paint.valid(w, rd) {
+		w.paint = &panelPaint{
+			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
+			scale: rd.Scale(), fontScale: rd.TextScale,
+			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
+		}
+	}
+
+	w.paint.cache.Draw(rd.R, func() { rasm.DrawFilteredKids(&w.Base, rd, w.layout.geomShown) })
 }
 
 // SetPadding sets the inset between the frame and its children in pixels.
@@ -715,23 +793,10 @@ func (l *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) 
 
 // DrawManaged paints a container and clips its managed children.
 func (l *Layout) DrawManaged(rd *rasm.Renderer) {
-	n := l.owner
-	if !n.Visible() {
-		return
+	if l.drawContainer(rd) {
+		rasm.DrawFilteredKids(l.owner, rd, l.geomShown)
+		rd.ClipPop()
 	}
-
-	r := rasm.Pixels(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !rd.ClipVisible(r) {
-		return
-	}
-
-	if c, ok := n.Widget().(rasm.Drawer); ok {
-		c.Draw(rd)
-	}
-
-	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
-	rasm.DrawFilteredKids(n, rd, l.geomShown)
-	rd.ClipPop()
 }
 
 // HitManaged checks managed children in reverse paint order.
@@ -747,6 +812,32 @@ func (l *Layout) HitManaged(x, y int) *rasm.Base {
 	}
 
 	return nil
+}
+
+func (l *Layout) drawContainer(rd *rasm.Renderer) bool {
+	n := l.owner
+	if !n.Visible() {
+		return false
+	}
+
+	r := rasm.Pixels(n.X-3, n.Y-3, n.W+6, n.H+6)
+	if !rd.ClipVisible(r) {
+		return false
+	}
+
+	if c, ok := n.Widget().(rasm.Drawer); ok {
+		c.Draw(rd)
+	}
+
+	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
+
+	return true
+}
+
+func (l *Layout) count(manager, delta int) {
+	if manager == GeomPack || manager == GeomGrid {
+		l.managed[manager] += delta
+	}
 }
 
 // childSize measures a child including internal padding.

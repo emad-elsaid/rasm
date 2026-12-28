@@ -82,8 +82,12 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 	changed := n.LayoutRect != bounds
 
 	if !all && !n.arrange && !changed && n.layoutScale == rd.ViewScale {
+		n.reuseDamage = n.damageReady
+
 		return // nothing it places from changed
 	}
+
+	n.staleDamage()
 
 	n.arrange = false
 	n.translatable = false
