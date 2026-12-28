@@ -160,6 +160,34 @@ func TestHistory_Undo(t *testing.T) {
 		require.InDelta(t, 1.0, a.Value, 0)
 	})
 
+	t.Run("replacement ends a typing burst", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		n := newPropFixture()
+		root.Add(n)
+		inputBegin(ctx)
+		n.SetValueString("typed")
+		RecordUndo(n, UndoTextReplace)
+		n.SetTextValue("replacement")
+		inputEnd(ctx)
+
+		depth, _ := ctx.History.Depth()
+		require.Equal(t, 1, depth)
+
+		inputBegin(ctx)
+		n.SetValueString("next")
+		inputEnd(ctx)
+
+		require.True(t, ctx.History.Undo())
+		require.Equal(t, "replacement", n.Text)
+		require.True(t, ctx.History.Undo())
+		require.Empty(t, n.Text)
+		require.False(t, ctx.History.Undo())
+	})
+
 	t.Run("UndoTypingBurstIsOneStep", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)

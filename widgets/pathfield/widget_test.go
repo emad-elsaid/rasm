@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -100,6 +101,37 @@ func TestPathField_Detached(t *testing.T) {
 }
 
 func TestPathField_Value(t *testing.T) {
+	t.Run("undo normalized commit", func(t *testing.T) {
+		var (
+			changes []string
+			field   *PathField
+		)
+
+		field = New("", "/start", Opt{OnChange: func(path string) {
+			changes = append(changes, path)
+			if path == "b" {
+				field.SetValue("/b")
+			}
+		}})
+
+		s := coretest.New(field, 320, 40)
+
+		defer s.Close()
+
+		s.Click(field.field.X+10, field.field.Y+field.field.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("b", "b", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "/b", field.Value())
+
+		require.Equal(t, []string{"b", "/b"}, changes)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"b", "/b", "/start"}, changes)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"b", "/b", "/start", "/b"}, changes)
+	})
+
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
 			field := New("Path", "/old", Opt{Directory: directory})

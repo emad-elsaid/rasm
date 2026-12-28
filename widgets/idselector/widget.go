@@ -5,6 +5,7 @@ package idselector
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -17,6 +18,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+)
+
+// History replays these states even after the list changes size.
+const (
+	emptyName     = math.MaxInt32 - 1
+	unmatchedName = math.MaxInt32
 )
 
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
@@ -228,7 +235,7 @@ func setIDItems(n *IDSelector, items []string) {
 
 func (w *IDSelector) browseChanged() {
 	b := w.browse
-	if int(b.Value) > len(b.Items) {
+	if b.Value == unmatchedName {
 		// Undo restores the unmatched text from the field's entry.
 		return
 	}
@@ -249,7 +256,7 @@ func (w *IDSelector) setBrowseDefault() {
 	i := slices.Index(b.Items, w.initial)
 
 	if i < 0 || w.initial == "" {
-		i = len(b.Items)
+		i = emptyName
 	}
 
 	b.SetDefault(float64(i))
@@ -264,14 +271,13 @@ func (w *IDSelector) syncBrowse() {
 	name := w.Value()
 	i := slices.Index(b.Items, name)
 
-	// Reserve separate indices for an empty field and unmatched text.
 	if name == "" {
-		i = len(b.Items)
+		i = emptyName
 	} else if i < 0 {
-		i = len(b.Items) + 1
+		i = unmatchedName
 	}
 
-	b.NoUndo = i > len(b.Items)
+	b.NoUndo = i == unmatchedName
 	b.SetValueInitial(float64(i))
 }
 
@@ -303,7 +309,7 @@ func idSelectorRenamed(n *IDSelector, name string) {
 		setIDItems(n, items)
 	} else {
 		// Undo must clear the selection before restoring unmatched text.
-		if oldIndex > len(items) && name != "" && slices.Contains(items, name) {
+		if oldIndex == unmatchedName && name != "" && slices.Contains(items, name) {
 			rasm.RecordUndo(n.browse, rasm.UndoNumber)
 		}
 

@@ -156,7 +156,17 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 				i == ctx.History.pos-1 && ctx.History.pos == len(ctx.History.entries) && ctx.History.interaction-entry.interaction <= 24
 		}
 
-		if entry.node == n && entry.kind == kind {
+		if entry.node != n {
+			continue
+		}
+
+		if entry.kind == kind || entry.kind == UndoTextReplace && kind == UndoText {
+			return true
+		}
+
+		if entry.kind == UndoText && kind == UndoTextReplace {
+			entry.kind = UndoTextReplace
+
 			return true
 		}
 	}

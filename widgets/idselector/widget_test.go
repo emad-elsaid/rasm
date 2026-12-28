@@ -392,6 +392,40 @@ func TestIDSelector_Arrange(t *testing.T) {
 }
 
 func TestIDSelector_Names(t *testing.T) {
+	for _, action := range []string{"browse", "type"} {
+		t.Run(action+" then extend names", func(t *testing.T) {
+			n := New([]string{"A", "B"}, "missing", Opt{})
+			s := coretest.New(n, 320, 100)
+
+			defer s.Close()
+
+			if action == "browse" {
+				s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+				s.Frame()
+				s.Key("", "Down", 0)
+				s.Key("", "Down", 0)
+			} else {
+				s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+				s.Key("", "a", input.Ctrl)
+				s.Key("B", "B", 0)
+			}
+
+			s.Key("", "Return", 0)
+			require.Equal(t, "B", n.Value())
+
+			names := []string{"A", "B", "C", "D"}
+			n.SetNames(names)
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "missing", n.Value())
+			require.Equal(t, names, n.Names())
+			require.Empty(t, idBrowseValue(n.browse))
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "B", idBrowseValue(n.browse))
+			require.Equal(t, names, n.Names())
+		})
+	}
+
 	t.Run("empty default", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "", Opt{})
 		s := coretest.New(n, 320, 40)
