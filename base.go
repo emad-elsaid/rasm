@@ -434,6 +434,10 @@ func (n *Base) Redraw() {
 	n.redrawTree()
 	n.Relayout()
 	invalidateReach(n)
+
+	if ctx := n.Ctx(); ctx != nil && ctx.dragging && n.IsWithin(ctx.Grab) {
+		ctx.Grab.Invalidate()
+	}
 }
 
 // Relayout invalidates measurements and requests a layout pass.
