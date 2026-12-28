@@ -17,7 +17,7 @@ Each area accepts only one region of each type.
 | `Hotkey` | `string` | Keyboard shortcut to show or hide the region. |
 | `Fixed` | `bool` | Prevent users from resizing the region. |
 | `MaxSize` | `int` | Resize limit in unscaled pixels. Zero means no limit. |
-| `OnResize` | `func(int, bool)` | Receive the size and hidden state after a change. |
+| `OnResize` | `func(int, bool)` | Receive the size and hidden state after a change. If the child has a `rasm.Handlers.Resize` callback, it runs instead. |
 
 Set `Area.Regions` before initialization or call `view.AddRegion(region)` later.
 The area keeps the supplied pointer and updates the region as users resize it.

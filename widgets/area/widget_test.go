@@ -160,7 +160,53 @@ func (p *movingParent) Detached(*rasm.Base) {
 	p.move()
 }
 
+type initializingChild struct {
+	rasm.Base
+	duringInit func()
+}
+
+func (c *initializingChild) Init() {
+	rasm.InitBase(c)
+	c.duringInit()
+}
+
 func TestArea_AddRegion(t *testing.T) {
+	t.Run("child initialization commits the region elsewhere", func(t *testing.T) {
+		a, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+		next := &text.Text{}
+		r := &Region{Type: RgnTools}
+		child := &initializingChild{duringInit: func() {
+			r.Content = next
+			require.True(t, dst.AddRegion(r))
+		}}
+
+		r.Content = child
+		require.False(t, a.AddRegion(r))
+		require.Nil(t, child.Parent())
+		require.Zero(t, a.ChildCount())
+		require.Same(t, next, r.Content)
+		require.Same(t, r, rgnOf(&next.Base))
+	})
+
+	t.Run("child initialization changes the requested type", func(t *testing.T) {
+		a := rasm.Init(&Area{})
+		r := &Region{Type: RgnTools}
+
+		r.Content = &initializingChild{duringInit: func() { r.Type = RgnNum }}
+		require.False(t, a.AddRegion(r))
+		require.Zero(t, a.ChildCount())
+	})
+
+	t.Run("child initialization transfers the original content", func(t *testing.T) {
+		a, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+		r := &Region{Type: RgnTools}
+
+		r.Content = &initializingChild{duringInit: func() { require.True(t, dst.AddRegion(r)) }}
+		require.False(t, a.AddRegion(r))
+		require.Same(t, r.Content, dst.RegionByName(RegionToolbar))
+		require.Zero(t, a.ChildCount())
+	})
+
 	t.Run("detach callback commits the same region", func(t *testing.T) {
 		a := rasm.Init(&Area{})
 		child := &text.Text{}
@@ -242,6 +288,48 @@ func TestArea_AddRegion(t *testing.T) {
 		s.Key("n", "n", 0)
 		require.Len(t, calls, 1)
 	})
+
+	for _, when := range []string{"before attachment", "after attachment"} {
+		t.Run("explicit resize "+when+" survives transfer", func(t *testing.T) {
+			src, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+			child := &sidebar.Sidebar{}
+			r := &Region{Content: child, Hotkey: "n"}
+
+			var calls []string
+
+			child.On = func(e rasm.Event) {
+				if _, ok := e.(rasm.ResizeEvent); ok {
+					calls = append(calls, "raw")
+				}
+			}
+
+			handlers := rasm.Handlers{Resize: func(rasm.Widget, int, bool) { calls = append(calls, "typed") }}
+
+			if when == "before attachment" {
+				rasm.On(child, handlers)
+			}
+
+			require.True(t, src.AddRegion(r))
+
+			if when == "after attachment" {
+				rasm.On(child, handlers)
+			}
+
+			r.OnResize = func(int, bool) { calls = append(calls, "region") }
+			require.True(t, dst.AddRegion(r))
+
+			s := coretest.New(dst, 600, 400)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Key("n", "n", 0)
+			require.Equal(t, []string{"typed", "raw"}, calls)
+			dst.Remove(child)
+			s.Ctx.Deliver(child, rasm.NewEvent(&child.Base, rasm.EvResize, nil, 240, 0))
+			require.Equal(t, []string{"typed", "raw", "typed", "raw"}, calls)
+		})
+	}
 
 	t.Run("late callback receives explicit resize once after transfer", func(t *testing.T) {
 		child := &text.Text{}

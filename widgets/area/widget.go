@@ -62,11 +62,11 @@ type regionMoveData struct {
 type Region struct {
 	Content   rasm.Widget
 	Hotkey    string
-	OnResize  func(size int, hidden bool)
-	Type      int // RgnAuto infers the type from Content.
-	Alignment int // Zero uses the type's default side.
-	Size      int // Unscaled thickness; 1 or less uses the preferred size.
-	MaxSize   int // Unscaled resize limit; zero means unlimited.
+	OnResize  func(size int, hidden bool) // An explicit rasm.Handlers.Resize on Content takes precedence.
+	Type      int                         // RgnAuto infers the type from Content.
+	Alignment int                         // Zero uses the type's default side.
+	Size      int                         // Unscaled thickness; 1 or less uses the preferred size.
+	MaxSize   int                         // Unscaled resize limit; zero means unlimited.
 	Hidden    bool
 	Fixed     bool
 	NoOverlap bool
@@ -971,8 +971,10 @@ func (area *Area) AddRegion(r *Region) bool {
 		return false
 	}
 
-	node := rasm.InitWidget(r.Content)
-	if node == nil {
+	content, typ, child := r.Content, r.Type, r.child
+	node := rasm.InitWidget(content)
+
+	if node == nil || r.child != child || r.Content != content || r.Type != typ {
 		return false
 	}
 
@@ -980,7 +982,6 @@ func (area *Area) AddRegion(r *Region) bool {
 		return true
 	}
 
-	typ := r.Type
 	if typ == RgnAuto {
 		typ = regionImplicitType(node)
 	}
@@ -1013,7 +1014,7 @@ func (area *Area) AddRegion(r *Region) bool {
 
 	if node.On == nil {
 		node.On = regionEvent
-	} else if r.OnResize != nil || rasm.Callbacks(node).Resize == nil {
+	} else if rasm.Callbacks(node).Resize == nil {
 		rasm.On(node, rasm.Handlers{Resize: resizeRegion})
 	}
 
