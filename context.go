@@ -1223,7 +1223,7 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	if under == nil || !under.EventsEnabled() {
+	if ctx.closed || under == nil || !under.EventsEnabled() {
 		return 0
 	}
 
@@ -2742,7 +2742,7 @@ func (ctx *Context) hoverTargetAt(target *Base) (*Base, HoverProvider) {
 
 // setHover dispatches leave and enter events and requests redraws.
 func (ctx *Context) setHover(n *Base) {
-	if n == ctx.Hover {
+	if ctx.closed || n == ctx.Hover {
 		return
 	}
 

@@ -145,6 +145,14 @@ func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
 }
 
 func TestContext_Press(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Press(10, 10, 0)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.Hover)
+		require.Empty(t, n.presses)
+	})
+
 	t.Run("PressReleaseClicks", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		require.Equal(t, 1, ctx.Press(20, 20, 0))
@@ -295,10 +303,26 @@ func hitRemountRig(t *testing.T) (*Context, *remountHit) {
 
 	n.remount = func() {
 		ctx.Free()
-		t.Cleanup(NewContext(n).Free)
+
+		next := NewContext(n)
+		t.Cleanup(next.Free)
+		Bind(next)
 	}
 
 	return ctx, n
+}
+
+func TestContext_Button(t *testing.T) {
+	ctx, n := hitRemountRig(t)
+	n.SetEvents(true)
+
+	var events []Event
+
+	n.On = func(e Event) { events = append(events, e) }
+
+	ctx.Button(10, 10, 4, false, 0)
+	require.True(t, ctx.closed)
+	require.Empty(t, events)
 }
 
 func TestContext_Motion(t *testing.T) {
