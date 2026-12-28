@@ -1965,9 +1965,9 @@ func (ctx *Context) canFocus(n *Base) bool {
 		return false
 	}
 
-	popup := ctx.Popups.containing(n)
+	focus, popup := ctx.Focus, ctx.Popups.containing(n)
 
-	return !ctx.PreservesFocus(n) && popup == ctx.Popups.containing(n) && ctx.canInteract(n)
+	return !ctx.PreservesFocus(n) && ctx.Focus == focus && popup == ctx.Popups.containing(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
@@ -3253,10 +3253,15 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 
 	ctx.EndEdit(true)
 
-	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
+	return !ctx.closed && ctx.Modal == nil && ctx.Focus == nil &&
+		target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
 }
 
 func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
+	if ctx.closed || ctx.Modal != nil {
+		return true
+	}
+
 	return popup != nil && (target != ctx.HitAt(x, y) || ctx.closed || popup != ctx.Popups.containing(target))
 }
 
@@ -3481,16 +3486,8 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 func (ctx *Context) inContextMenu(x, y, mods int) int {
 	ctx.dismissTouchForInput()
 
-	if ctx.extraButton(x, y, 3, false, mods|input.Button3) {
+	if ctx.extraButton(x, y, 3, false, mods|input.Button3) || ctx.cancelDrag() {
 		return 1
-	}
-
-	if ctx.Grab != nil && ctx.dragging {
-		if c, ok := ctx.Grab.widget.(Canceler); ok {
-			c.Cancel() // the right button cancels a drag
-
-			return 1
-		}
 	}
 
 	if ctx.buttonsTarget(x, y, mods&input.Ctrl != 0) != nil && ctx.Grab == nil {
@@ -3519,7 +3516,11 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || under != ctx.HitAt(x, y) || ctx.closed || popup != ctx.Popups.containing(under) {
+		if ctx.closed || ctx.Modal != nil || ctx.Focus != nil {
+			return 1
+		}
+
+		if under != ctx.HitAt(x, y) || ctx.closed || popup != ctx.Popups.containing(under) {
 			return 1
 		}
 	}
@@ -4059,12 +4060,12 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		bounds = ctx.drawDirty(frame, dirty)
 	}
 
-	if ctx.closed {
-		return 0, r.EndFrame()
+	if !ctx.closed && !full && !r.SinkAttached() {
+		ctx.checkDamage(frame)
 	}
 
-	if !full && !r.SinkAttached() {
-		ctx.checkDamage(frame)
+	if ctx.closed {
+		return 0, r.EndFrame()
 	}
 
 	if err := ctx.finishFrame(r, bounds, full); err != nil {
@@ -4191,7 +4192,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 
 	ctx.drawRegion(frame, Pixels(0, 0, frame.width, frame.height))
 
-	if ctx.NeedsRender() {
+	if ctx.closed || ctx.NeedsRender() {
 		return
 	}
 

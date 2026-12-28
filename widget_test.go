@@ -942,14 +942,18 @@ func (w *hitCounter) Hit(_, _ int) *rasm.Base {
 }
 
 func TestContext_PreservesFocus(t *testing.T) {
-	for _, tc := range []struct{ action, phase string }{
-		{"press", "Placement"},
-		{"context menu", "Placement"},
-		{"TakeFocus", "Placement"},
-		{"press", "OnChange"},
-		{"context menu", "OnChange"},
+	for _, tc := range []struct{ action, effect, phase string }{
+		{"press", "returns borrowed target", "Placement"},
+		{"context menu", "returns borrowed target", "Placement"},
+		{"TakeFocus", "returns borrowed target", "Placement"},
+		{"press", "returns borrowed target", "OnChange"},
+		{"context menu", "returns borrowed target", "OnChange"},
+		{"press", "opens modal", "Placement"},
+		{"context menu", "opens modal", "Placement"},
+		{"press", "opens modal", "OnChange"},
+		{"context menu", "opens modal", "OnChange"},
 	} {
-		t.Run(tc.action+" returns borrowed target during "+tc.phase, func(t *testing.T) {
+		t.Run(tc.action+" "+tc.effect+" during "+tc.phase, func(t *testing.T) {
 			editor := rasm.Init(&textfield.TextField{})
 			button := newCounterButton()
 			owner := rasm.Init(&column.Column{Content: []rasm.Widget{editor, button}})
@@ -973,11 +977,19 @@ func TestContext_PreservesFocus(t *testing.T) {
 			x, y := button.X+button.W/2, button.Y+button.H/2
 			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
 
+			trigger := s.Ctx.Popups.CloseAll
+			expectedParent := &owner.Base
+
+			if tc.effect == "opens modal" {
+				trigger = func() { s.Ctx.BeginModal(newDot()) }
+				expectedParent = &panel.Base
+			}
+
 			if tc.phase == "OnChange" {
-				editor.OnChange = func(string) { s.Ctx.Popups.CloseAll() }
+				editor.OnChange = func(string) { trigger() }
 			} else {
 				parent.placement = func() *rasm.PopupPlacement {
-					s.Ctx.Popups.CloseAll()
+					trigger()
 
 					return nil
 				}
@@ -996,7 +1008,8 @@ func TestContext_PreservesFocus(t *testing.T) {
 				require.Equal(t, 1, s.Press(x, y, 0))
 			}
 
-			require.Same(t, &owner.Base, button.Parent())
+			require.Equal(t, tc.effect == "opens modal", s.Ctx.Modal != nil)
+			require.Same(t, expectedParent, button.Parent())
 			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
 			require.Zero(t, button.clicks)
 			require.Nil(t, s.Ctx.Grab)
@@ -1083,6 +1096,34 @@ func TestContext_PreservesFocus(t *testing.T) {
 }
 
 func TestContext_CanFocus(t *testing.T) {
+	t.Run("placement redirects focus after commit", func(t *testing.T) {
+		editor := rasm.Init(&textfield.TextField{})
+		redirect := rasm.Init(&textfield.TextField{Text: "keep"})
+		s := coretest.New(&column.Column{Content: []rasm.Widget{editor, redirect}}, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+		s.Key("x", "x", 0)
+
+		target := &popupProbe{}
+		rasm.InitBase(target)
+		s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+
+		editor.OnChange = func(string) {
+			target.placement = func() *rasm.PopupPlacement {
+				s.Ctx.FocusNode(redirect)
+
+				return nil
+			}
+		}
+
+		require.False(t, s.Ctx.TakeFocus(target))
+		require.Equal(t, "x", editor.Text)
+		require.Same(t, &redirect.Base, s.Focus())
+		require.Equal(t, "keep", redirect.Edit.Text)
+	})
+
 	for _, tc := range []struct {
 		scope                 string
 		captures, afterCommit bool
@@ -1816,6 +1857,51 @@ func TestContext_ModalKey(t *testing.T) {
 			require.Equal(t, 1, tool.inits)
 			require.Equal(t, action == "handles", s.Ctx.Modal == &tool.Base)
 			require.Equal(t, 1, handled)
+		})
+	}
+}
+
+func TestPopupStack_CapturesKeys(t *testing.T) {
+	for _, phase := range []string{"initial scan", "after decline"} {
+		t.Run("modal stops "+phase, func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			parent, child := &popupProbe{}, &popupProbe{}
+			rasm.InitBase(parent)
+			rasm.InitBase(child)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(child, parent, parent)
+
+			tool := &inlineButton{}
+
+			parent.placement = func() *rasm.PopupPlacement {
+				if s.Ctx.Popups.Len() == 3 {
+					return &rasm.PopupPlacement{CaptureKeys: true}
+				}
+
+				s.Ctx.BeginModal(tool)
+
+				return nil
+			}
+			child.placement = func() *rasm.PopupPlacement {
+				t.Fatal("child placement ran behind the modal")
+
+				return nil
+			}
+
+			if phase == "after decline" {
+				s.Ctx.Popups.Open(&viewport.Viewport{OnKey: func(*input.Event) int {
+					s.Ctx.Popups.CloseAfter(child)
+
+					return 0
+				}}, child, child)
+			}
+
+			require.Equal(t, 1, s.Key("", "Escape", 0))
+			require.Equal(t, 1, tool.destructions)
+			require.Nil(t, s.Ctx.Modal)
+			require.Same(t, &child.Base, s.Ctx.Popups.At(1))
 		})
 	}
 }
