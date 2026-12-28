@@ -553,7 +553,7 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
-	for _, name := range []string{"root", "header", "modal"} {
+	for _, name := range []string{"root", "header", "modal", "borrowed modal"} {
 		t.Run("reuse virtual "+name, func(t *testing.T) {
 			child := InitBase(new(timerWidget))
 			tree := newTestStack(child)
@@ -564,7 +564,7 @@ func TestContext_Free(t *testing.T) {
 			case "header":
 				src = NewContext(nil)
 				src.SetHeader(tree)
-			case "modal":
+			case "modal", "borrowed modal":
 				src = NewContext(newTestStack())
 				src.BeginModal(tree)
 			default:
@@ -573,6 +573,12 @@ func TestContext_Free(t *testing.T) {
 
 			clock := &virtualTimerHost{now: time.Unix(0, 0)}
 			src.SetHost(clock)
+
+			if name == "borrowed modal" {
+				src.Popups.Open(newBorrowedPanel(), src.Modal, nil)
+				require.True(t, child.Borrowed())
+			}
+
 			child.RequestFrame(time.Hour)
 
 			clock.now = clock.now.Add(time.Minute)
@@ -585,7 +591,7 @@ func TestContext_Free(t *testing.T) {
 			host := &virtualTimerHost{now: time.Unix(7200, 0)}
 			dst.SetHost(host)
 
-			if name == "modal" {
+			if name == "modal" || name == "borrowed modal" {
 				tree = newTestStack(child)
 			}
 
