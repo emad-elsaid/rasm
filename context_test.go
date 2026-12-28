@@ -553,17 +553,21 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
-	for _, name := range []string{"root", "header"} {
+	for _, name := range []string{"root", "header", "modal"} {
 		t.Run("reuse virtual "+name, func(t *testing.T) {
 			child := InitBase(new(timerWidget))
 			tree := newTestStack(child)
 
 			var src *Context
 
-			if name == "header" {
+			switch name {
+			case "header":
 				src = NewContext(nil)
 				src.SetHeader(tree)
-			} else {
+			case "modal":
+				src = NewContext(newTestStack())
+				src.BeginModal(tree)
+			default:
 				src = NewContext(tree)
 			}
 
@@ -580,6 +584,11 @@ func TestContext_Free(t *testing.T) {
 
 			host := &virtualTimerHost{now: time.Unix(7200, 0)}
 			dst.SetHost(host)
+
+			if name == "modal" {
+				tree = newTestStack(child)
+			}
+
 			dst.SetHeader(tree)
 			require.Len(t, host.timers, 1)
 			require.Equal(t, 59*time.Minute, host.timers[0].delay)

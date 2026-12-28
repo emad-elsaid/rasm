@@ -342,7 +342,7 @@ func (ctx *Context) Free() {
 	ctx.firstWake, ctx.pending = nil, nil
 	ctx.imageMu.Unlock()
 	ctx.stopTimer()
-
+	ctx.pauseVirtualFrames(ctx.Modal)
 	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
