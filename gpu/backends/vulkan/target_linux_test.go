@@ -47,7 +47,7 @@ func TestDevice_NewTarget(t *testing.T) {
 
 	for i := range 3 {
 		r.BeginFrame(16, 16)
-		r.FillRect(0, 0, 16, 16, [4]float32{0, 0, 1, 1})
+		r.RoundRect(0, 0, 16, 16, 2, [4]float32{0, 0, 1, 1})
 
 		if i != 1 {
 			require.NoError(t, target.Render(render))
@@ -56,7 +56,7 @@ func TestDevice_NewTarget(t *testing.T) {
 		r.SetClip(4, 4, 5, 5)
 		require.NoError(t, r.DrawTarget(2, 2, 8, 8, target, 1))
 		require.ErrorIs(t, target.Render(render), gpu.ErrTarget)
-		r.FillRect(6, 6, 1, 1, [4]float32{0, 1, 0, 1})
+		r.RoundRect(5, 5, 4, 4, 1, [4]float32{0, 1, 0, 1})
 
 		if i == 2 {
 			target.Close()

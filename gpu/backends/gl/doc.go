@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package gl renders gpu.Sink primitives with OpenGL ES 2.0 on Linux for offscreen readback or X11 presentation.
+// Package gl renders gpu.Sink primitives with OpenGL ES on Linux for offscreen readback or X11 presentation.
 //
 // There is no cgo: libEGL, libGBM and libGLESv2 are loaded at run time with
 // github.com/ebitengine/purego, and every entry point comes from dlsym or
@@ -49,9 +49,8 @@
 // then a GBM display on /dev/dri/renderD*, then
 // eglGetDisplay(EGL_DEFAULT_DISPLAY). With a display, EGL_PLATFORM_X11_KHR
 // comes first. eglMakeCurrent uses a surfaceless context, falling back to a
-// 1x1 pbuffer. A GLES2 client context is requested; Mesa may return a newer
-// GLES version whose GLSL 100 compatibility keeps the WebGL shader pair
-// valid.
+// 1x1 pbuffer. A GLES2 client context is requested. GLES3 contexts with
+// instancing draw adjacent rounded boxes as one strip per instance in a shared draw.
 //
 // # Coordinate and blending contract
 //
@@ -67,7 +66,7 @@
 //	Scissor     GL scissor, translated to bottom-left origin
 //	ClearRect   scissored glClear with the premultiplied clear color
 //	Triangles   one interleaved VBO, premultiplied vertex colors
-//	RoundedRect analytic fill, outline and emboss on high-precision fragment shaders
+//	RoundedRect instanced on GLES3, analytic quads on high-precision GLES2
 //	Lines       each 1px segment expanded to a quad, as WebGL does
 //	Points      12..64-gon fans, radius max(size/2, 0.5), like Raster.Points
 //	Font        family and the full semantic flag set (bold, italic,

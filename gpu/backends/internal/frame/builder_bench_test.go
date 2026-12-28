@@ -100,7 +100,19 @@ func BenchmarkBuilder_RoundedRect(b *testing.B) {
 				draw()
 			}
 
-			b.ReportMetric(float64(len(builder.Data())/VertexBytes), "vertices/op")
+			var vertices, instances int
+
+			for _, d := range builder.Draws() {
+				if d.Kind == DrawRounded {
+					instances += d.Count
+				} else {
+					vertices += d.Count
+				}
+			}
+
+			b.ReportMetric(float64(vertices), "vertices/op")
+			b.ReportMetric(float64(instances), "instances/op")
+			b.ReportMetric(float64(len(builder.Data())), "upload-B/op")
 			b.ReportMetric(float64(len(builder.Draws())), "draws/op")
 		})
 	}

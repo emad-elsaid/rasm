@@ -2,13 +2,14 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// GLES2 entry points, loaded with purego from libGLESv2 or eglGetProcAddress.
+// GLES entry points, loaded with purego from libGLESv2 or eglGetProcAddress.
 
 package gl
 
 import (
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/ebitengine/purego"
 
@@ -46,6 +47,7 @@ const (
 	glArrayBuffer        = 0x8892
 	glDynamicDraw        = 0x88E8
 	glTriangles          = 0x0004
+	glTriangleStrip      = 0x0005
 	glFloat              = 0x1406
 	glFramebuffer        = 0x8D40
 	glColorAttachment0   = 0x8CE0
@@ -58,9 +60,10 @@ const (
 	glShaderInfoLogLimit = 4096
 )
 
-// glAPI is the dynamically bound GLES2 surface.
+// glAPI is the dynamically bound GLES surface.
 type glAPI struct {
-	lib uintptr
+	lib  uintptr
+	args [6]uintptr
 
 	getString         func(uint32) *byte
 	getError          func() uint32
@@ -89,7 +92,7 @@ type glAPI struct {
 	getProgramiv       func(uint32, uint32, *int32)
 	getProgramInfoLog  func(uint32, int32, *int32, []byte)
 	deleteProgram      func(uint32)
-	useProgram         func(uint32)
+	useProgramAddr     uintptr
 	getAttribLocation  func(uint32, string) int32
 	getUniformLocation func(uint32, string) int32
 	uniform1i          func(int32, int32)
@@ -101,8 +104,13 @@ type glAPI struct {
 	bufferData              func(uint32, uintptr, []byte, uint32)
 	deleteBuffers           func(int32, *uint32)
 	enableVertexAttribArray func(uint32)
-	vertexAttribPointer     func(uint32, int32, uint32, uint8, int32, uintptr)
+	vertexAttribPointerAddr uintptr
 	drawArrays              func(uint32, int32, int32)
+	drawArraysInstanced     uintptr
+	vertexAttribDivisor     func(uint32, uint32)
+	genVertexArrays         func(int32, *uint32)
+	bindVertexArrayAddr     uintptr
+	deleteVertexArrays      func(int32, *uint32)
 
 	genTextures    func(int32, *uint32)
 	bindTexture    func(uint32, uint32)
@@ -129,28 +137,24 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		return nil, fmt.Errorf("%w: %w", ErrNoGL, err)
 	}
 
-	sym := func(name string) uintptr {
-		if p, err := purego.Dlsym(lib, name); err == nil && p != 0 {
-			return p
-		}
-
-		if proc != nil {
-			if p := proc(name); p != 0 {
-				return p
-			}
-		}
-
-		return 0
-	}
-
 	g := &glAPI{lib: lib}
 
 	var missing []string
 
 	bind := func(name string, dst any) {
-		p := sym(name)
+		p, _ := purego.Dlsym(lib, name)
+		if p == 0 && proc != nil {
+			p = proc(name)
+		}
+
 		if p == 0 {
 			missing = append(missing, name)
+
+			return
+		}
+
+		if addr, ok := dst.(*uintptr); ok {
+			*addr = p
 
 			return
 		}
@@ -165,6 +169,18 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		_ = purego.Dlclose(lib)
 
 		return nil, fmt.Errorf("%w: missing %v", ErrNoGL, missing)
+	}
+
+	if strings.HasPrefix(g.glString(glVersionString), "OpenGL ES 3.") {
+		bind("glDrawArraysInstanced", &g.drawArraysInstanced)
+		bind("glVertexAttribDivisor", &g.vertexAttribDivisor)
+		bind("glGenVertexArrays", &g.genVertexArrays)
+		bind("glBindVertexArray", &g.bindVertexArrayAddr)
+		bind("glDeleteVertexArrays", &g.deleteVertexArrays)
+
+		if len(missing) != 0 {
+			g.drawArraysInstanced = 0
+		}
 	}
 
 	g.pixelStorei(glUnpackAlignment, 1)
@@ -207,7 +223,7 @@ func (g *glAPI) bindStateAndShaders(bind func(string, any)) {
 		{"glGetProgramiv", &g.getProgramiv},
 		{"glGetProgramInfoLog", &g.getProgramInfoLog},
 		{"glDeleteProgram", &g.deleteProgram},
-		{"glUseProgram", &g.useProgram},
+		{"glUseProgram", &g.useProgramAddr},
 
 		{"glGetAttribLocation", &g.getAttribLocation},
 		{"glGetUniformLocation", &g.getUniformLocation},
@@ -229,7 +245,7 @@ func (g *glAPI) bindDrawing(bind func(string, any)) {
 		{"glBufferData", &g.bufferData},
 		{"glDeleteBuffers", &g.deleteBuffers},
 		{"glEnableVertexAttribArray", &g.enableVertexAttribArray},
-		{"glVertexAttribPointer", &g.vertexAttribPointer},
+		{"glVertexAttribPointer", &g.vertexAttribPointerAddr},
 		{"glDrawArrays", &g.drawArrays},
 
 		{"glGenTextures", &g.genTextures},
@@ -251,6 +267,37 @@ func (g *glAPI) bindDrawing(bind func(string, any)) {
 	} {
 		bind(item.name, item.dst)
 	}
+}
+
+// Direct integer calls avoid reflection allocations for every mixed-geometry batch.
+func (g *glAPI) useProgram(prog uint32) {
+	g.args[0] = uintptr(prog)
+	_, _, _ = purego.SyscallN(g.useProgramAddr, g.args[:1]...)
+}
+
+func (g *glAPI) bindVertexArray(vao uint32) {
+	g.args[0] = uintptr(vao)
+	_, _, _ = purego.SyscallN(g.bindVertexArrayAddr, g.args[:1]...)
+}
+
+func (g *glAPI) floatAttribute(index uint32, size, stride, offset uintptr) {
+	g.args = [6]uintptr{uintptr(index), size, glFloat, 0, stride, offset}
+	_, _, _ = purego.SyscallN(g.vertexAttribPointerAddr, g.args[:]...)
+}
+
+func (g *glAPI) drawBoxes(prog, vao uint32, d frame.Draw, restore uint32) {
+	g.useProgram(prog)
+	g.bindVertexArray(vao)
+
+	base := uintptr(d.First * frame.RoundedBytes)
+	for i := range uint32(frame.RoundedVectors) {
+		g.floatAttribute(i, 4, frame.RoundedBytes, base+uintptr(i)*16)
+	}
+
+	g.args = [6]uintptr{glTriangleStrip, 0, 4, uintptr(frame.Uint32(d.Count))}
+	_, _, _ = purego.SyscallN(g.drawArraysInstanced, g.args[:4]...)
+	g.bindVertexArray(0)
+	g.useProgram(restore)
 }
 
 func (g *glAPI) close() {
@@ -285,14 +332,13 @@ func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 	return sh, nil
 }
 
-// buildProgram links the GLSL 100 pair.
-func (g *glAPI) buildProgram() (uint32, error) {
-	vs, err := g.compileStage(glVertexShader, frame.VertexShaderES)
+func (g *glAPI) buildProgram(vertex, fragment string) (uint32, error) {
+	vs, err := g.compileStage(glVertexShader, vertex)
 	if err != nil {
 		return 0, err
 	}
 
-	fs, err := g.compileStage(glFragmentShader, frame.RoundedFragmentShaderES)
+	fs, err := g.compileStage(glFragmentShader, fragment)
 	if err != nil {
 		g.deleteShader(vs)
 

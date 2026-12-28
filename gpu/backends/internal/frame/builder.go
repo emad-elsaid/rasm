@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Vertices store pixel positions and either premultiplied color and UVs or rounded box extents and local coordinates.
+// Each triangle or rounded instance occupies three vertex slots in the same upload.
 
 package frame
 
@@ -27,8 +27,10 @@ const (
 	// BlankTexture selects the 1x1 white texture for untextured draws.
 	BlankTexture = -1
 
-	// RoundedVectors is the number of vec4 uniforms per rounded box style.
+	// RoundedVectors counts vec4 attributes per instance or style uniforms on GLES2.
 	RoundedVectors = 6
+	// RoundedBytes is the stride of an instanced box.
+	RoundedBytes = RoundedVectors * 16
 )
 
 // DrawKind is the operation of a Draw range.
@@ -41,6 +43,8 @@ const (
 	DrawClear
 	// DrawLCD blends each color channel against its own coverage.
 	DrawLCD
+	// DrawRounded expands Count box instances into triangle strips.
+	DrawRounded
 )
 
 // Builder accumulates the primitive stream of one frame.
@@ -100,8 +104,7 @@ func (b *Builder) Height() int {
 	return b.h
 }
 
-// Data returns the interleaved vertex bytes of the frame. The slice is only
-// valid until the next Begin; the presenter uploads it in place.
+// Data holds vertices and rounded instances in draw order until the next Begin.
 func (b *Builder) Data() []byte {
 	return b.data
 }
@@ -185,7 +188,7 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 
 	b.reserve(n)
 
-	d := b.draw(BlankTexture, 0)
+	d := b.draw(DrawTriangles, BlankTexture, 0)
 	for i, pos := range co[:n] {
 		b.vertex(pos[0], pos[1], 0, 0, colors[i])
 	}
@@ -193,8 +196,33 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	d.Count += n
 }
 
-// RoundedRect emits a single padded quad, sharing style uniforms across adjacent boxes.
+// RoundedRect packs one box, including its style, into six vec4 attributes.
 func (b *Builder) RoundedRect(p gpu.WidgetBase) {
+	flags := p.Corners & gpu.CornerAll
+	if p.ShadeHorizontal {
+		flags |= 1 << 4
+	}
+
+	d := b.draw(DrawRounded, BlankTexture, 0)
+	d.Count++
+
+	box := [RoundedVectors][4]float32{
+		p.Rect, {p.Rad, p.Radi, p.Pixelsize, float32(flags)}, p.Inner1, p.Inner2, p.Outline, p.Emboss,
+	}
+
+	var raw [RoundedBytes]byte
+
+	for i, v := range box {
+		for j, f := range v {
+			binary.LittleEndian.PutUint32(raw[i*16+j*4:], math.Float32bits(f))
+		}
+	}
+
+	b.data = append(b.data, raw[:]...)
+}
+
+// RoundedQuad emits the non-instanced GLES2 fallback with shared style uniforms.
+func (b *Builder) RoundedQuad(p gpu.WidgetBase) {
 	style := [RoundedVectors][4]float32{
 		{p.Rad, p.Radi, p.Pixelsize, 0}, {}, p.Inner1, p.Inner2, p.Outline, p.Emboss,
 	}
@@ -212,7 +240,7 @@ func (b *Builder) RoundedRect(p gpu.WidgetBase) {
 		b.rounded = append(b.rounded, style)
 	}
 
-	d := b.draw(BlankTexture, len(b.rounded))
+	d := b.draw(DrawTriangles, BlankTexture, len(b.rounded))
 	hw, hh := p.Rect[2]*0.5, p.Rect[3]*0.5
 	cx, cy := p.Rect[0]+hw, p.Rect[1]+hh
 	left, top := -hw-0.5, -hh-0.5
@@ -247,7 +275,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 		return
 	}
 
-	d := b.draw(tex, 0)
+	d := b.draw(DrawTriangles, tex, 0)
 	added := 0
 
 	for i := 0; i+2 < n; i += 3 {
@@ -333,7 +361,7 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
-	d := b.draw(BlankTexture, 0)
+	d := b.draw(DrawTriangles, BlankTexture, 0)
 
 	for i, pos := range co[:n] {
 		cx, cy := pos[0], pos[1]
@@ -400,7 +428,7 @@ func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int,
 		d = &b.draws[len(b.draws)-1]
 		color = [4]float32{1, 1, 1, color[3]}
 	} else {
-		d = b.draw(tex, 0)
+		d = b.draw(DrawTriangles, tex, 0)
 	}
 
 	b.vertex(x, y, u0, v0, color)
@@ -424,7 +452,7 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 
 	nx := float32(-dy / l * lineHalf)
 	ny := float32(dx / l * lineHalf)
-	d := b.draw(BlankTexture, 0)
+	d := b.draw(DrawTriangles, BlankTexture, 0)
 	a := [2]float32{p[0] - nx, p[1] - ny}
 	bv := [2]float32{q[0] - nx, q[1] - ny}
 	cv := [2]float32{q[0] + nx, q[1] + ny}
@@ -439,17 +467,22 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 
 // draw returns the range new geometry extends: the last one when the state
 // matches, so consecutive sink calls share a draw.
-func (b *Builder) draw(tex, rounded int) *Draw {
+func (b *Builder) draw(kind DrawKind, tex, rounded int) *Draw {
 	if n := len(b.draws); n > 0 {
 		d := &b.draws[n-1]
-		if d.Kind == DrawTriangles && d.Texture == tex && d.Rounded == rounded &&
+		if d.Kind == kind && d.Texture == tex && d.Rounded == rounded &&
 			d.Scissor == b.scissor {
 			return d
 		}
 	}
 
+	stride := VertexBytes
+	if kind == DrawRounded {
+		stride = RoundedBytes
+	}
+
 	b.draws = append(b.draws, Draw{
-		Kind: DrawTriangles, First: len(b.data) / VertexBytes,
+		Kind: kind, First: len(b.data) / stride,
 		Texture: tex, Scissor: b.scissor, Rounded: rounded,
 	})
 

@@ -35,7 +35,7 @@ func TestBackend_Sink(t *testing.T) {
 	})
 
 	t.Run("RoundedBoxes", func(t *testing.T) {
-		back := headlessBackend(t, Config{Width: parity.Width, Height: parity.Height})
+		back := headlessBackend(t, Config{Width: 16, Height: 32})
 		defer back.Close()
 
 		ref := gpu.NewRaster(parity.Width, parity.Height)
@@ -43,13 +43,24 @@ func TestBackend_Sink(t *testing.T) {
 		src.AttachSink(back.Sink())
 		require.NoError(t, parity.RoundedBoxes(ref))
 
-		require.Equal(t, back.boxLoc >= 0, back.sink.RoundedRectFunc != nil)
+		instanced := back.gl.drawArraysInstanced != 0
+		require.Equal(t, instanced, back.boxProg != 0)
+		require.Equal(t, instanced || back.boxLoc >= 0, back.sink.RoundedRectFunc != nil)
 
 		got := make([]uint32, parity.Width*parity.Height)
 
-		if back.boxLoc >= 0 {
+		if back.sink.RoundedRectFunc != nil {
 			require.NoError(t, parity.RoundedBoxes(src))
-			require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+
+			if instanced {
+				require.Len(t, back.batch.Data(), 4*frame.RoundedBytes+6*frame.VertexBytes)
+				require.Len(t, back.batch.Draws(), 4)
+				require.Equal(t, frame.DrawRounded, back.batch.Draws()[1].Kind)
+				require.Equal(t, 3, back.batch.Draws()[1].Count)
+			} else {
+				require.Len(t, back.batch.Data(), 30*frame.VertexBytes)
+			}
+
 			require.NoError(t, back.ReadFrame(got))
 
 			worst, _ := parity.RGBDiff(got, ref.Pixels())

@@ -24,18 +24,35 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		box, err := os.ReadFile("../internal/frame/rounded.glsl")
 		require.NoError(t, err)
 		require.Contains(t, frame.RoundedFragmentShaderES, string(box), "run go generate ./gpu/backends/internal/frame")
+		require.Contains(t, frame.InstanceFragmentShaderES, string(box))
+
+		vertex, err := os.ReadFile("../internal/frame/rounded_vertex.glsl")
+		require.NoError(t, err)
+		require.Contains(
+			t,
+			frame.InstanceVertexShaderES,
+			string(vertex),
+			"run go generate ./gpu/backends/internal/frame",
+		)
 
 		dir := t.TempDir()
 		vert, frag := filepath.Join(dir, "sink.vert"), filepath.Join(dir, "sink.frag")
-		require.NoError(t, os.WriteFile(vert, []byte(frame.VertexShaderES), 0o600))
-		require.NoError(t, os.WriteFile(frag, []byte(frame.RoundedFragmentShaderES), 0o600))
 
-		cmd := exec.CommandContext(t.Context(), "glslangValidator", "-l", "sink.vert", "sink.frag")
+		for _, pair := range [][2]string{
+			{frame.VertexShaderES, frame.FragmentShaderES},
+			{frame.VertexShaderES, frame.RoundedFragmentShaderES},
+			{frame.InstanceVertexShaderES, frame.InstanceFragmentShaderES},
+		} {
+			require.NoError(t, os.WriteFile(vert, []byte(pair[0]), 0o600))
+			require.NoError(t, os.WriteFile(frag, []byte(pair[1]), 0o600))
 
-		cmd.Dir = dir
+			cmd := exec.CommandContext(t.Context(), "glslangValidator", "-l", "sink.vert", "sink.frag")
 
-		out, err := cmd.CombinedOutput()
-		require.NoError(t, err, "%s", out)
+			cmd.Dir = dir
+
+			out, err := cmd.CombinedOutput()
+			require.NoError(t, err, "%s", out)
+		}
 	})
 
 	t.Run("Driver", func(t *testing.T) {
@@ -53,6 +70,10 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 
 		require.True(t, slices.Contains(strings.Fields(b.gl.glString(extensions)), "GL_KHR_debug"),
 			"OpenGL validation requires GL_KHR_debug")
+
+		if strings.HasPrefix(b.Info().GLVersion, "OpenGL ES 3.") {
+			require.NotZero(t, b.boxProg, "GLES 3 validation requires instanced rounded boxes")
+		}
 
 		var (
 			validate func(uint32)
@@ -75,16 +96,27 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		checkDebugLog(t, b.gl, messages, true)
 
 		require.NoError(t, parity.Scene(b.Sink()))
-		validate(b.prog)
 
-		var ok int32
+		r := gpu.NewRaster(parity.Width, parity.Height)
+		r.AttachSink(b.Sink())
+		require.NoError(t, parity.RoundedBoxes(r))
 
-		b.gl.getProgramiv(b.prog, validateStatus, &ok)
+		for _, prog := range []uint32{b.prog, b.boxProg} {
+			if prog == 0 {
+				continue
+			}
 
-		if ok == 0 {
-			t.Error(b.gl.infoLog(func(buf []byte, n *int32) {
-				b.gl.getProgramInfoLog(b.prog, glShaderInfoLogLimit, n, buf)
-			}))
+			validate(prog)
+
+			var ok int32
+
+			b.gl.getProgramiv(prog, validateStatus, &ok)
+
+			if ok == 0 {
+				t.Error(b.gl.infoLog(func(buf []byte, n *int32) {
+					b.gl.getProgramInfoLog(prog, glShaderInfoLogLimit, n, buf)
+				}))
+			}
 		}
 
 		require.Equal(t, uint32(glNoError), b.gl.getError())

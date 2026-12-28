@@ -95,7 +95,10 @@ func TestBackend_Sink(t *testing.T) {
 		src.AttachSink(back.Sink())
 		require.NoError(t, parity.RoundedBoxes(ref))
 		require.NoError(t, parity.RoundedBoxes(src))
-		require.Equal(t, 30, len(back.batch.Data())/frame.VertexBytes)
+		require.Len(t, back.batch.Data(), 4*frame.RoundedBytes+6*frame.VertexBytes)
+		require.Len(t, back.batch.Draws(), 4)
+		require.Equal(t, frame.DrawRounded, back.batch.Draws()[1].Kind)
+		require.Equal(t, 3, back.batch.Draws()[1].Count)
 
 		got := make([]uint32, parity.Width*parity.Height)
 		require.NoError(t, back.ReadFrame(got))
@@ -154,7 +157,7 @@ func TestBackend_Sink(t *testing.T) {
 		require.NoError(t, r.EndFrame())
 		r.BeginFrame(13, 9)
 		r.SetClip(3, 2, 5, 4)
-		r.FillRect(0, 0, 13, 9, [4]float32{0, 1, 0, 1})
+		r.RoundRect(0, 0, 13, 9, 3, [4]float32{0, 1, 0, 1})
 		require.NoError(t, r.EndFrameRegion(3, 2, 5, 4))
 
 		r.BeginFrame(13, 9)
@@ -772,6 +775,8 @@ func TestBackend_InitSink(t *testing.T) {
 	}{
 		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
 		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.vert"), roundedVertSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.frag"), roundedFragSPV},
 	} {
 		var log bytes.Buffer
 
