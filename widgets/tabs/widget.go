@@ -434,57 +434,30 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	pages := n.Pages()
 	revision := n.owner.ChildRevision()
 	current := n.Current
+	hidPage := false
 
 	for i, c := range pages {
-		cleanup := i != current && suppressionMayCallBack(c)
-		if !c.SetLayoutHidden(i != current) {
+		if !c.SetLayoutHidden(i != current) || i == current {
 			continue
 		}
 
-		// Cleanup can run a nested layout and change which page is selected.
-		changed := n.Current != current || n.owner.ChildRevision() != revision
-		if cleanup || changed {
-			n.owner.Reflow()
-		}
+		hidPage = true
 
-		if changed {
+		if n.Current != current || n.owner.ChildRevision() != revision {
+			n.owner.Reflow()
+
 			return
 		}
 	}
 
 	if current >= 0 && current < len(pages) {
 		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
-
-		if n.Current != current || n.owner.ChildRevision() != revision {
-			n.owner.Reflow()
-		}
-	}
-}
-
-func suppressionMayCallBack(page *rasm.Base) bool {
-	ctx := page.Ctx()
-	if ctx == nil {
-		return false
 	}
 
-	if ctx.Focus.IsWithin(page) || ctx.Grab.IsWithin(page) || ctx.HoverLayer().IsWithin(page) {
-		return true
+	// Suppression callbacks can invalidate already arranged siblings during nested layout.
+	if hidPage || n.Current != current || n.owner.ChildRevision() != revision {
+		n.owner.Reflow()
 	}
-
-	// External grabs also receive ForgetDrag for the suppressed subtree.
-	if ctx.Grab != nil {
-		if _, ok := ctx.Grab.Widget.(rasm.DragForgetter); ok {
-			return true
-		}
-	}
-
-	for i := range ctx.Popups.Len() {
-		if ctx.Popups.Owner(i).IsWithin(page) {
-			return true
-		}
-	}
-
-	return false
 }
 
 // SetCurrent selects an existing page without notifying the change handler.

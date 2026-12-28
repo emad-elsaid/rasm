@@ -237,7 +237,49 @@ func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
+type touchPage struct {
+	rasm.Base
+	layer rasm.Widget
+}
+
+func (p *touchPage) TouchOverlay() rasm.Widget {
+	return p.layer
+}
+
+type resizeLayer struct {
+	rasm.Base
+	first *rasm.Base
+}
+
+func (l *resizeLayer) Destroy() {
+	l.first.Ctx().Layout()
+	l.first.SetFontScale(2)
+}
+
 func TestStrip_ArrangePage(t *testing.T) {
+	t.Run("touch cleanup resizes earlier sibling after focus clears", func(t *testing.T) {
+		first := labelNode("first")
+		page := &touchPage{layer: rasm.InitBase(&resizeLayer{first: first})}
+		n := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
+		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := first.H
+
+		require.True(t, s.Ctx.TakeFocus(page))
+		require.True(t, s.Ctx.ShowTouchOverlay())
+
+		s.Ctx.Focus = nil
+
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Greater(t, first.H, height)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
 	t.Run("grab cleanup resizes earlier sibling", func(t *testing.T) {
 		first := labelNode("first")
 		page := &grabPage{onForget: func() {
