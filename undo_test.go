@@ -39,6 +39,31 @@ func (w *captureFixture) SetTextValue(value string) {
 	}
 }
 
+func TestStoreScalar(t *testing.T) {
+	field := &captureFixture{}
+	InitBase(field, field.Component())
+
+	ctx := NewContext(field)
+	changes := 0
+
+	field.OnChange = func() { changes++ }
+	field.capture = func() {
+		field.capture = nil
+
+		ctx.Free()
+		t.Cleanup(NewContext(field).Free)
+
+		field.Value = 7
+	}
+
+	inputBegin(ctx)
+	StoreScalar(&field.Base, &field.Value, 1, true, false)
+	inputEnd(ctx)
+	require.True(t, ctx.closed)
+	require.InDelta(t, 7, field.Value, 0)
+	require.Zero(t, changes)
+}
+
 func TestUndoApply(t *testing.T) {
 	field := &captureFixture{}
 	InitBase(field, field.Component())

@@ -56,7 +56,13 @@ func StoreScalar(owner *Base, dst *float64, value float64, notify, noUndo bool) 
 	}
 
 	if notify && !noUndo {
+		ctx := owner.Ctx()
+
 		RecordUndo(owner, UndoNumber)
+
+		if ctx != nil && ctx.closed || owner.Ctx() != ctx {
+			return
+		}
 	}
 
 	*dst = value

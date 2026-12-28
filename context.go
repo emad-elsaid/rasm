@@ -1206,6 +1206,10 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 
 // Button dispatches raw button events and routes middle and right clicks to editors.
 func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
+	if ctx.closed {
+		return 0
+	}
+
 	if (button == 2 || button == 3) && ctx.handleExtraButton(x, y, button, release, mods) {
 		return 1
 	}
@@ -1323,6 +1327,10 @@ func (ctx *Context) CancelKeys() {
 
 // KeyRelease clears a matching held key and dispatches the release to key handlers.
 func (ctx *Context) KeyRelease(keysym string, mods int) int {
+	if ctx.closed {
+		return 0
+	}
+
 	if ctx.pickEscape && input.KeysymIs(keysym, "Escape") {
 		ctx.pickEscape = false
 

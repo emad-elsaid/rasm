@@ -1009,6 +1009,7 @@ type pointerProbe struct {
 	Container
 	presses, releases, moves, keys, ups, wheels []input.Event
 	double, blurred                             bool
+	finish                                      func()
 	magnify, rotate                             float32
 }
 
@@ -1027,6 +1028,9 @@ func (n *pointerProbe) Dbl(e *input.Event) int {
 
 func (n *pointerProbe) FinishEdit(bool) {
 	n.blurred = true
+	if n.finish != nil {
+		n.finish()
+	}
 }
 
 func (n *pointerProbe) Release(e *input.Event) int {
@@ -1084,6 +1088,24 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
 
 	return ctx, n
+}
+
+func TestContext_CloseInput(t *testing.T) {
+	ctx, n := pointerRig(t)
+	ctx.Motion(10, 10, 0)
+	ctx.Press(10, 10, 0)
+	require.Same(t, &n.Base, ctx.Grab)
+	require.Same(t, &n.Base, ctx.Hover)
+
+	n.finish = func() {
+		ctx.KeyRelease("a", 0)
+		ctx.Button(10, 10, 3, false, 0)
+	}
+
+	ctx.Free()
+	require.True(t, n.blurred)
+	require.Len(t, n.presses, 1)
+	require.Empty(t, n.ups)
 }
 
 func TestContext_ExtraButton(t *testing.T) {
