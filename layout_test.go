@@ -31,8 +31,9 @@ func TestContext_DamageMoved(t *testing.T) {
 
 type layoutRendererProbe struct {
 	Base
-	measured, arranged *Renderer
-	reflows            int
+	measured, arranged   *Renderer
+	onMeasure, onArrange func(*Renderer)
+	reflows              int
 }
 
 func newLayoutRendererProbe() *layoutRendererProbe {
@@ -48,12 +49,19 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 
 func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
 	w.measured = rd
+	if w.onMeasure != nil {
+		w.onMeasure(rd)
+	}
 
 	return 20, 10
 }
 
 func (w *layoutRendererProbe) Arrange(rd *Renderer) {
 	w.arranged = rd
+	if w.onArrange != nil {
+		w.onArrange(rd)
+	}
+
 	if w.reflows > 0 {
 		w.reflows--
 		w.Reflow()
@@ -90,6 +98,56 @@ func TestArrange(t *testing.T) {
 }
 
 func TestContext_Layout(t *testing.T) {
+	t.Run("header measurement remounts both trees", func(t *testing.T) {
+		root, header := newLayoutRendererProbe(), newLayoutRendererProbe()
+		ctx := NewContext(root)
+		ctx.SetHeader(header)
+
+		header.onMeasure = func(*Renderer) {
+			header.onMeasure = nil
+
+			ctx.Free()
+
+			next := NewContext(root)
+			t.Cleanup(next.Free)
+			next.SetHeader(header)
+			next.Configure(200, 80)
+		}
+
+		_, err := ctx.Render(gpu.NewRaster(100, 50), 100, 50, true)
+		require.NoError(t, err)
+		require.True(t, ctx.closed)
+		require.Same(t, root.Ctx().RD, root.measured)
+		require.Same(t, header.Ctx().measureEpoch, header.natGen)
+		require.Zero(t, ctx.HeaderHeight())
+	})
+
+	t.Run("arrangement remounts before next child", func(t *testing.T) {
+		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
+		root.Add(child)
+
+		ctx := NewContext(root)
+
+		root.onArrange = func(rd *Renderer) {
+			width := root.LayoutRect.W()
+
+			if rd.Ctx == ctx {
+				ctx.Free()
+
+				next := NewContext(root)
+				t.Cleanup(next.Free)
+				next.Configure(200, 80)
+			}
+
+			Arrange(child, 0, 0, width, 20, rd)
+		}
+
+		ctx.Configure(100, 50)
+		require.True(t, ctx.closed)
+		require.Equal(t, 200, child.W)
+		require.Same(t, child.Ctx().RD, child.arranged)
+	})
+
 	t.Run("unfinished reflow resumes on the next layout", func(t *testing.T) {
 		probe := newLayoutRendererProbe()
 		ctx := NewContext(probe)

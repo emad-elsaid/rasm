@@ -1313,6 +1313,10 @@ func (ctx *Context) SetScrollPhase(phase int) {
 
 // Layout updates dirty geometry and tracks damage from moved nodes.
 func (ctx *Context) Layout() {
+	if ctx.closed {
+		return
+	}
+
 	rd := ctx.RD
 	if rd != nil {
 		if frame := rd.currentFrame(); frame != nil {
@@ -1343,12 +1347,16 @@ func (ctx *Context) Layout() {
 		ctx.reflow = false
 		thumbMoved = ctx.layoutViewport(w, h, rd) || thumbMoved
 
-		if !ctx.reflow {
+		if ctx.closed || !ctx.reflow {
 			break
 		}
 	}
 
 	ctx.retryingLayout = false
+	if ctx.closed {
+		return
+	}
+
 	ctx.LayoutDirty = ctx.reflow
 
 	if thumbMoved {
@@ -3423,6 +3431,10 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 
 func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	thumbMoved := ctx.measureViewport(h, rd)
+	if ctx.closed {
+		return false
+	}
+
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseArrange)()
 	}
@@ -3437,6 +3449,10 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	}
 
 	for _, p := range ctx.Popups.items {
+		if ctx.closed {
+			break
+		}
+
 		PopupPlace(p, w, h)
 	}
 
