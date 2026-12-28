@@ -62,9 +62,16 @@ func (h *virtualTimerHost) UIClock() time.Time {
 	return h.now
 }
 
-type borrowedPanel struct{ Base }
+type borrowedPanel struct {
+	Base
+	onBorrow func()
+}
 
-func (*borrowedPanel) BorrowedBody(anchor *Base) *Base {
+func (p *borrowedPanel) BorrowedBody(anchor *Base) *Base {
+	if p.onBorrow != nil {
+		p.onBorrow()
+	}
+
 	return anchor.ChildBase(0)
 }
 

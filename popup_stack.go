@@ -187,7 +187,13 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
+	ctx := s.ctx
 	body := provider.BorrowedBody(owner)
+
+	if ctx.closed || owner.Ctx() != ctx {
+		return nil, false
+	}
+
 	if body == nil || body.parent != owner || body.Detaching() || body.freed {
 		return nil, false
 	}
