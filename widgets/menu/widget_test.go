@@ -1522,10 +1522,10 @@ func TestMenuFilter(t *testing.T) {
 			switch edit {
 			case "rename":
 				m.Items[0].Text = "Create"
-				m.Items[0].Sub[0].Text = "Curve"
+				m.Items[0].Sub[0].Text = "Cylinder"
 
-				ctx.Key("u", "", 0)
-				require.Equal(t, "Create ▸ Curve", m.RowText(0))
+				ctx.Key("ylinder", "", 0)
+				require.Equal(t, "Create ▸ Cylinder", m.RowText(0))
 			case "disable parent":
 				m.Items[0].Enabled = 0
 
