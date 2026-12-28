@@ -494,6 +494,70 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 	})
 }
 
+func TestIDSelector_ChildRedo(t *testing.T) {
+	t.Run("child callback rewrites pending rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) {
+			w.Name.OnChange = nil
+			w.Name.SetValueString("X")
+		}
+
+		pasteName(s, w, "x")
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 1, depth)
+	})
+
+	t.Run("dropdown follows programmatic rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+		w.Name.SetValueString("Y")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "Y", w.Value())
+		require.Equal(t, 1, int(w.Browse.Value))
+		require.Equal(t, []string{"A", "Y"}, w.Names())
+	})
+
+	t.Run("reselect and rename after silent redirect", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			w.SetValueSilent("B")
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, "B", w.Value())
+		w.SetValueSilent("X")
+		w.Name.SetValueString("Z")
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+	})
+}
+
 func TestIDSelector_ChildUndo(t *testing.T) {
 	t.Run("redo selection follows programmatic rename", func(t *testing.T) {
 		w, s := selectorSession("A")

@@ -31,12 +31,16 @@ type IDSelector struct {
 	unlink    button.Button
 	layout    flex.Layout
 	initial   string
-	committed string  // Name before either child runs BeforeChange.
-	unlisted  string  // Browser value when its index has no matching item.
-	selection *string // Current name of the item shared by its rename snapshots.
-	redoName  *string // Latest recorded name for programmatic renames of the same item.
-	renamed   bool    // The last name edit renamed this item rather than selecting another.
+	committed string // Name before either child runs BeforeChange.
+	unlisted  string // Browser value when its index has no matching item.
+	items     map[string]*selectorItem
+	editing   *selectorItem
 	suspended [5]bool
+}
+
+type selectorItem struct {
+	name string
+	redo *string
 }
 
 // Init binds the controls and selects the name in the browser.
@@ -119,73 +123,69 @@ func (w *IDSelector) SetEnabled(on bool) {
 // InvalidateContent selects a directly edited name on redraw.
 func (w *IDSelector) InvalidateContent() {
 	if w.Name.Text != w.committed && !w.Name.Changing() {
-		w.selection = nil
 		w.syncBrowse()
 	}
 }
 
-// CoalesceChildText keeps a rewrite with the item being renamed until selection changes.
+// CoalesceChildText keeps rewrites and drag steps on the same item together.
 func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
-	return child == &w.Name.Base && w.renamed && w.selection != nil && *w.selection == w.Name.Text
+	return child == &w.Name.Base && w.editing != nil && w.editing.name == w.editTarget()
 }
 
-// ChildUndo captures the selected name and identity for browser and name edits.
+// ChildUndo records the original name before an edit, or the item before a pick.
 func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
-	if child != &w.Browse.Base && child != &w.Name.Base {
+	if child != &w.Name.Base && child != &w.Browse.Base {
 		return nil
 	}
 
-	w.redoName = nil
-
-	if w.selection == nil || child == &w.Name.Base && *w.selection != w.Name.Text {
-		w.selection = new(w.Name.Text)
-		w.renamed = false
+	item := w.item(w.Name.Text)
+	if child == &w.Browse.Base {
+		return func() { w.restoreChildUndo(child, item.name, item) }
 	}
 
-	name, selection := w.Name.Text, w.selection
+	w.editing = item
+	item.redo = nil
 
-	return func() { w.restoreChildUndo(child, name, selection) }
+	name := item.name
+
+	return func() {
+		item.redo = nil
+		w.restoreChildUndo(child, name, item)
+	}
 }
 
-// ChildRedo follows a selected item but replays a rename on its original item.
+// ChildRedo follows the selected item independently of the item being renamed.
 func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
-	if child != &w.Name.Base || w.selection == nil {
+	if child != &w.Name.Base || w.editing == nil {
 		return w.ChildUndo(child)
 	}
 
-	// During Name.OnChange the text can be ahead of the item's rename.
-	pending := w.Name.Changing() && w.committed != w.Name.Text && !slices.Contains(w.Browse.Items, w.Name.Text)
-	if *w.selection != w.Name.Text && !pending {
-		item, renamed := w.selection, *w.selection
-		selection := new(w.Name.Text)
+	item := w.editing
+	name := item.name
+	selection := item
 
-		w.redoName = nil
-		w.selection = selection
-		w.renamed = false
+	if w.editTarget() == item.name {
+		name = w.Name.Text
+	} else {
+		selection = w.item(w.Name.Text)
+	}
 
-		return func() {
-			w.redoName = nil
-			w.selection = item
+	item.redo = &name
 
-			notify := w.renameItem(*item, renamed) && w.Name.Text == *selection
-			w.restoreChildUndo(child, *selection, selection)
+	return func() {
+		item.redo = nil
+		if item == selection {
+			w.restoreChildUndo(child, name, item)
+		} else {
+			notify := w.renameItem(item.name, name) && w.Name.Text == selection.name
+			w.restoreChildUndo(child, selection.name, selection)
 
 			if notify {
 				rasm.ChangeEvent{N: &w.Base}.Deliver()
 			}
 		}
-	}
 
-	name, selection := w.Name.Text, w.selection
-
-	w.redoName = &name
-
-	return func() {
-		w.restoreChildUndo(child, name, selection)
-
-		if w.selection == selection {
-			w.redoName = &name
-		}
+		item.redo = &name
 	}
 }
 
@@ -219,6 +219,18 @@ func (w *IDSelector) SetNames(items []string) {
 		return
 	}
 
+	if len(w.items) != 0 {
+		kept := make(map[string]*selectorItem)
+
+		for _, name := range items {
+			if item := w.items[name]; item != nil {
+				kept[name] = item
+			}
+		}
+
+		w.items = kept
+	}
+
 	marks := w.Browse.ItemIcons
 	if len(marks) > 0 {
 		for len(marks) < len(items) {
@@ -228,14 +240,7 @@ func (w *IDSelector) SetNames(items []string) {
 		w.Browse.ItemIcons = marks[:len(items)]
 	}
 
-	selected := w.choiceName(w.Browse.Value)
-	if w.Name.Text != w.committed && slices.Contains(w.Browse.Items, w.Name.Text) {
-		selected = w.Name.Text
-	}
-
-	w.Browse.SetItems(items)
-	w.setBrowseName(selected)
-	w.Browse.SetDefault(w.choiceIndex(w.initial))
+	w.replaceNames(items)
 }
 
 // Value returns the text in the name field.
@@ -261,11 +266,6 @@ func (w *IDSelector) SetValue(name string) {
 func (w *IDSelector) SetValueSilent(name string) {
 	if w == nil {
 		return
-	}
-
-	// A mismatched item still belongs to the rename awaiting its redo snapshot.
-	if !w.renamed && w.Name.Text != name && !w.Name.Changing() {
-		w.selection = nil
 	}
 
 	w.Name.SetTextValue(name)
@@ -380,33 +380,61 @@ func (w *IDSelector) choiceName(index float64) string {
 	return w.unlisted
 }
 
-func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *string) {
-	w.redoName = nil
+func (w *IDSelector) replaceNames(items []string) {
+	selected := w.choiceName(w.Browse.Value)
+	if w.Name.Text != w.committed && slices.Contains(w.Browse.Items, w.Name.Text) {
+		selected = w.Name.Text
+	}
 
-	defer func() { w.renamed = false }()
+	w.Browse.SetItems(items)
+	w.setBrowseName(selected)
+	w.Browse.SetDefault(w.choiceIndex(w.initial))
+}
+
+func (w *IDSelector) item(name string) *selectorItem {
+	if item := w.items[name]; item != nil {
+		return item
+	}
+
+	item := &selectorItem{name: name}
+	if slices.Contains(w.Browse.Items, name) {
+		if w.items == nil {
+			w.items = make(map[string]*selectorItem)
+		}
+
+		w.items[name] = item
+	}
+
+	return item
+}
+
+// The child dispatches its new text before the selector renames the item.
+func (w *IDSelector) editTarget() string {
+	if w.Name.Changing() && w.committed != w.Name.Text && !slices.Contains(w.Browse.Items, w.Name.Text) {
+		return w.committed
+	}
+
+	return w.Name.Text
+}
+
+func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, item *selectorItem) {
+	w.editing = nil
 
 	switch child {
 	case &w.Name.Base:
-		w.selection = selection
-		if name == w.Name.Text && name != *selection {
-			idSelectorRenamed(w, *selection)
+		if name == w.Name.Text && name != item.name {
+			idSelectorRenamed(w, item.name)
 
 			return
 		}
 
-		w.setBrowseName(*selection)
+		w.setBrowseName(item.name)
 		w.Name.SetValueString(name)
 	case &w.Browse.Base:
 		if name != w.Name.Text {
 			w.setBrowseName(name)
 			rasm.Changed(&w.Browse)
 		}
-	}
-
-	if w.Name.Text == name {
-		w.selection = selection
-	} else {
-		w.selection = nil
 	}
 }
 
@@ -450,16 +478,18 @@ func (w *IDSelector) renameItem(previous, name string) bool {
 		items := w.Names()
 
 		items[oldIndex] = name
-		if w.selection != nil && *w.selection == previous {
-			*w.selection = name
-			w.renamed = true
+		if item := w.items[previous]; item != nil {
+			delete(w.items, previous)
 
-			if w.redoName != nil {
-				*w.redoName = name
+			w.items[name] = item
+			item.name = name
+
+			if item.redo != nil {
+				*item.redo = name
 			}
 		}
 
-		w.SetNames(items)
+		w.replaceNames(items)
 
 		return true
 	}
