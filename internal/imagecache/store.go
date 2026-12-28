@@ -118,7 +118,7 @@ func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	return nil
 }
 
-// Lookup returns an existing image or grants one caller a request to decode unlocked.
+// Lookup may return retained pixels alongside a request to replace them.
 func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) (*imbuf.ImBuf, *Request) {
 	if src == "" {
 		return nil, nil
@@ -164,7 +164,7 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) 
 
 	c.stats.Pending++
 
-	return nil, req
+	return e.ib, req
 }
 
 // Complete queues the result unless Reset discarded the request during decoding.
@@ -182,7 +182,7 @@ func (c *Store) Complete(req *Request) bool {
 }
 
 // Poll publishes decoded pixels and indexes their source dimensions.
-func (c *Store) Poll() int {
+func (c *Store) Poll(replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) int {
 	done := c.done
 
 	c.done = nil
@@ -194,17 +194,24 @@ func (c *Store) Poll() int {
 
 		c.stats.Pending--
 
-		if req.ib == nil {
-			c.stats.Failed++
-			if e.ib == nil && e.pending == 0 {
-				c.free(e)
-			}
+		if req.ib != nil {
+			c.stats.Decoded++
+			c.publish(req, replaced)
 
 			continue
 		}
 
-		c.stats.Decoded++
-		c.publish(req)
+		c.stats.Failed++
+		if e.ib == nil && e.pending == 0 {
+			c.free(e)
+		} else if req.refresh == e.requested {
+			e.requested = e.refresh
+			e.width, e.height = 0, 0
+
+			if e.ib != nil {
+				e.width, e.height = e.ib.SrcX, e.ib.SrcY
+			}
+		}
 	}
 
 	return len(done)
@@ -255,7 +262,7 @@ func (c *Store) Reset() {
 	*c = Store{budget: c.budget, configured: c.configured}
 }
 
-func (c *Store) publish(req *Request) {
+func (c *Store) publish(req *Request, replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) {
 	e := req.entry
 	if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
 		e = c.rekey(e, req.target)
@@ -265,6 +272,10 @@ func (c *Store) publish(req *Request) {
 
 	if e.ib != nil && e.refresh >= req.refresh {
 		return
+	}
+
+	if e.ib != nil && e.ib.Key != req.ib.Key {
+		replaced(e.source, e.ib, req.ib)
 	}
 
 	c.stats.Bytes -= e.bytes

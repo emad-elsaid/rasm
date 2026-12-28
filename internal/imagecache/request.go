@@ -18,10 +18,10 @@ type Request struct {
 	refresh  uint64
 }
 
-// Decode reads the source outside the lock and prepares the result for Complete.
+// Decode prepares the result outside the lock and reports whether it produced pixels.
 func (req *Request) Decode(
 	set *imbuf.Decoders, data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit),
-) {
+) bool {
 	start := time.Now()
 
 	if data == nil && decode != nil {
@@ -39,4 +39,6 @@ func (req *Request) Decode(
 	}
 
 	req.duration = time.Since(start).Truncate(time.Microsecond)
+
+	return req.ib != nil
 }

@@ -376,7 +376,7 @@ func testAnimFrame(c *ImageCache, ctx *Context, src string, data []byte) *imbuf.
 }
 
 func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
-	imageSubscription{source, ctx.ImageCache().currentEpoch()}.register(ctx, rect, key)
+	imageSubscription{source: source, epoch: ctx.ImageCache().currentEpoch()}.register(ctx, rect, key)
 }
 
 func TestImageCache_Clear(t *testing.T) {
@@ -387,11 +387,11 @@ func TestImageCache_Clear(t *testing.T) {
 
 		file := newImageFile(fstest.MapFS{"picture": {Data: data}}, "picture")
 		epoch := cache.currentEpoch()
-		key, data := file.resolve(epoch)
+		key, _ := file.resolve(epoch)
 
 		cache.Clear()
 
-		_, ok := cache.loadWhole(key, data, imgFit(), epoch)
+		_, _, ok := cache.lookupWhole(key, imgFit(), epoch)
 		require.False(t, ok)
 		require.Zero(t, cache.Stats().Pending)
 	})
@@ -458,12 +458,24 @@ func TestImageCache_Clear(t *testing.T) {
 
 			require.Equal(t, 2, cache.Poll())
 
-			frame, _ := cache.Scaled(path, imgFit())
+			frame := cache.peekWhole(path, imgFit())
 			require.NotNil(t, frame)
 			require.Equal(t, want, frame.SrcX)
 			require.Equal(t, 1, cache.Stats().Entries)
 			require.Equal(t, int64(frame.Size), cache.Stats().Bytes)
 			require.Zero(t, cache.Stats().Pending)
+
+			if mode == "failed replacement" {
+				require.NoError(t, os.Rename(writeCachePNG(t, 16, 16), path))
+
+				retained, _ := cache.Scaled(path, imgFit())
+				require.Same(t, frame, retained)
+				require.Equal(t, 1, cache.Poll())
+
+				replacement, _ := cache.Scaled(path, imgFit())
+				require.NotNil(t, replacement)
+				require.Equal(t, 16, replacement.SrcX)
+			}
 		})
 	}
 
@@ -1137,6 +1149,36 @@ func TestImageData_ImageSize(t *testing.T) {
 }
 
 func TestImageData_SetImageSourceFS(t *testing.T) {
+	for _, mode := range []string{"draw only", "timed fallback"} {
+		t.Run(mode+" retries incomplete bytes", func(t *testing.T) {
+			data, err := os.ReadFile(writeCachePNG(t, 9, 5))
+			require.NoError(t, err)
+
+			files := fstest.MapFS{"picture": {Data: data[:8]}}
+			ctx := &Context{images: NewImageCache()}
+			ref := imageRef{kind: imageRefSource, source: newImageFile(files, "picture")}
+
+			if mode == "timed fallback" {
+				ref = imageRef{kind: imageRefTimed, timed: &TimedImage{fallback: ref.source}}
+				files["picture"] = &fstest.MapFile{Data: data[:33]}
+			}
+
+			frame, _, _ := ref.drawFrame(ctx, imgFit(), true, false)
+			require.Nil(t, frame)
+
+			files["picture"] = &fstest.MapFile{Data: data}
+			frame, _, _ = ref.drawFrame(ctx, imgFit(), true, false)
+			require.NotNil(t, frame)
+			require.Equal(t, 9, frame.SrcX)
+
+			delete(files, "picture")
+
+			frame, _, _ = ref.drawFrame(ctx, imbuf.FitWithin(9, 5), true, false)
+			require.NotNil(t, frame)
+			require.Equal(t, 9, frame.X)
+		})
+	}
+
 	t.Run("ImageFSRefresh", func(t *testing.T) {
 		files := fstest.MapFS{}
 		n := newTestImageWidget()
@@ -1303,6 +1345,60 @@ func TestImageCache_Scaled(t *testing.T) {
 }
 
 func TestImageCache_Poll(t *testing.T) {
+	t.Run("replacement repaints and protects visible fit", func(t *testing.T) {
+		cache := NewImageCache()
+		cache.SetBudget(0)
+
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		cache.Prefetch(path, imgFit())
+		cache.Clear()
+		require.NoError(t, os.Rename(writeCachePNG(t, 16, 16), path))
+
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+
+		rect := Pixels(0, 0, 4, 4)
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+
+		var (
+			late imageSubscription
+			key  gpu.PixmapKey
+		)
+
+		cache.decode = func(_ string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+			require.Equal(t, 1, cache.Poll())
+
+			old, sub, _ := ref.drawFrame(ctx, imgFit(), false, false)
+			require.NotNil(t, old)
+			require.Equal(t, 8, old.SrcX)
+			sub.register(ctx, rect, old.Key)
+
+			late, key = sub, old.Key
+
+			frame := imbuf.NewImBuf(4, 4, 1)
+
+			frame.SrcX, frame.SrcY = 16, 16
+
+			return frame, target
+		}
+
+		cache.Prefetch(path, imgFit())
+		require.Empty(t, ctx.pending)
+		require.Equal(t, 1, cache.Poll())
+		require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+		cache.FrameBegin()
+		cache.FrameBegin()
+
+		frame := cache.peekWhole(path, imgFit())
+		require.NotNil(t, frame)
+		require.Equal(t, 16, frame.SrcX)
+
+		other := &Context{images: cache}
+		late.register(other, rect, key)
+		require.Equal(t, []image.Rectangle{rect}, other.pending)
+	})
+
 	t.Run("explicit GIF frame probes once", func(t *testing.T) {
 		d := gifcodec.Decoder()
 		probe := d.Probe

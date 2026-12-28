@@ -80,11 +80,27 @@ func (c *ImageCache) Info(src string) (imbuf.ImageInfo, bool) {
 
 // Poll publishes completed requests and returns their count.
 func (c *ImageCache) Poll() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	var damage []imageDamage
 
-	n := c.store.Poll()
+	c.mu.Lock()
+
+	n := c.store.Poll(func(src string, old, next *imbuf.ImBuf) {
+		s := c.sources[src]
+		if s == nil {
+			return
+		}
+
+		for i, view := range s.waiters {
+			if view.key == old.Key {
+				s.waiters[i].key = next.Key
+
+				damage = append(damage, view)
+			}
+		}
+	})
 	c.trimPlayback()
+	c.mu.Unlock()
+	queueImageViews(damage)
 
 	return n
 }
@@ -122,7 +138,10 @@ func (c *ImageCache) Get(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 
 // Scaled requests a whole-image fit and may return nil, true while pending.
 func (c *ImageCache) Scaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
-	return c.loadWhole(src, nil, want, imageEpoch{})
+	ib, req, ok := c.lookupWhole(src, want, imageEpoch{})
+	c.run(req, nil)
+
+	return ib, ok
 }
 
 // Prefetch requests a decode, preferring a reusable whole image.
@@ -191,29 +210,28 @@ func (c *ImageCache) resetSources() {
 	c.idleBytes = 0
 }
 
-func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit, epoch imageEpoch) (*imbuf.ImBuf, bool) {
+func (c *ImageCache) lookupWhole(
+	src string,
+	want imbuf.ImageFit,
+	epoch imageEpoch,
+) (*imbuf.ImBuf, *imagecache.Request, bool) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	if epoch.lifetime != nil && epoch != c.epoch {
-		c.mu.Unlock()
-
-		return nil, false
+		return nil, nil, false
 	}
 
 	info := c.headerLocked(src)
 	whole, ok := c.store.Whole(src, info, want)
 
 	if !ok {
-		c.mu.Unlock()
-
-		return nil, false
+		return nil, nil, false
 	}
 
 	ib, req := c.store.Lookup(src, whole, info)
-	c.mu.Unlock()
-	c.run(req, data)
 
-	return ib, true
+	return ib, req, true
 }
 
 func (c *ImageCache) cached(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
@@ -226,12 +244,12 @@ func (c *ImageCache) cached(src string, data []byte, target imbuf.ImageFit) *imb
 	return ib
 }
 
-func (c *ImageCache) run(req *imagecache.Request, data []byte) {
+func (c *ImageCache) run(req *imagecache.Request, data []byte) bool {
 	if req == nil {
-		return
+		return true
 	}
 
-	req.Decode(&c.decoders, data, c.decode)
+	decoded := req.Decode(&c.decoders, data, c.decode)
 	c.mu.Lock()
 
 	ready := c.store.Complete(req)
@@ -241,6 +259,8 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	if ready && fn != nil {
 		fn()
 	}
+
+	return decoded
 }
 
 func (c *ImageCache) newSource(src string) *imageSource {
@@ -409,6 +429,10 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	return c.peekWholeLocked(src, want)
+}
+
+func (c *ImageCache) peekWholeLocked(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	whole, ok := c.store.Whole(src, c.headerLocked(src), want)
 	if !ok {
 		return nil

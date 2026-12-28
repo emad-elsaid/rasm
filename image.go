@@ -204,6 +204,7 @@ func imageNextDue(ctx *Context) time.Time {
 type imageSubscription struct {
 	source string
 	epoch  imageEpoch
+	want   imbuf.ImageFit
 }
 
 func (sub imageSubscription) repaintIfCleared(ctx *Context, rect image.Rectangle) {
@@ -232,13 +233,23 @@ func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gp
 		return
 	}
 
-	defer c.mu.Unlock()
-
 	s := c.pin(sub.source)
 	view := imageDamage{ctx, rect, key}
 
+	if sub.want.BoxW > 0 {
+		if current := c.peekWholeLocked(sub.source, sub.want); current != nil {
+			view.key = current.Key
+		}
+	}
+
 	if !slices.Contains(s.waiters, view) {
 		s.waiters = append(s.waiters, view)
+	}
+
+	c.mu.Unlock()
+
+	if view.key != key {
+		ctx.queueImageDamage(rect)
 	}
 }
 
@@ -306,17 +317,24 @@ func (f imageFile) resolve(epoch imageEpoch) (string, []byte) {
 
 func (f imageFile) probe(c *ImageCache, src string, data []byte, epoch imageEpoch) (imbuf.ImageInfo, bool) {
 	info, ok := c.probeAt(src, data, epoch)
-	if s := f.snapshot; !ok && s != nil && len(data) > 0 {
-		s.mu.Lock()
-
-		if len(s.data) > 0 && &s.data[0] == &data[0] {
-			s.key, s.data = "", nil
-		}
-
-		s.mu.Unlock()
+	if !ok {
+		f.snapshot.discard(data)
 	}
 
 	return info, ok
+}
+
+func (s *imageSnapshot) discard(data []byte) {
+	if s == nil || len(data) == 0 {
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.data) > 0 && &s.data[0] == &data[0] {
+		s.key, s.data = "", nil
+	}
 }
 
 func (f imageFile) info(c *ImageCache) (imbuf.ImageInfo, bool) {
@@ -426,7 +444,7 @@ func (f imageFile) resolveFrame(
 
 	for {
 		src, data := f.resolve(epoch)
-		sub := imageSubscription{src, epoch}
+		sub := imageSubscription{source: src, epoch: epoch}
 		target := box
 
 		if zoom {
@@ -440,15 +458,10 @@ func (f imageFile) resolveFrame(
 		}
 
 		if frame == nil && src != "" {
-			ib, ok := c.loadWhole(src, data, target, epoch)
+			sub.want = target
+
+			ib, ok := f.drawWhole(c, sub, data)
 			if ok {
-				if ib == nil {
-					// Poll here because synchronous decoding does not wake the UI thread.
-					c.Poll()
-
-					ib = c.peekWhole(src, target)
-				}
-
 				return ib, sub, true
 			}
 		}
@@ -464,6 +477,22 @@ func (f imageFile) resolveFrame(
 
 		epoch = current
 	}
+}
+
+func (f imageFile) drawWhole(c *ImageCache, sub imageSubscription, data []byte) (*imbuf.ImBuf, bool) {
+	ib, req, ok := c.lookupWhole(sub.source, sub.want, sub.epoch)
+	if !ok || (ib != nil && req == nil) {
+		return ib, ok
+	}
+
+	if !c.run(req, data) {
+		f.snapshot.discard(data)
+	}
+
+	// Poll here because synchronous decoding does not wake the UI thread.
+	c.Poll()
+
+	return c.peekWhole(sub.source, sub.want), true
 }
 
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
