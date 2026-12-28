@@ -933,6 +933,51 @@ func TestTree_Init(t *testing.T) {
 }
 
 func TestNode_Add(t *testing.T) {
+	t.Run("Batch moves existing siblings and ignores cycles", func(t *testing.T) {
+		parent, sibling, leaf := &Node{}, &Node{}, &Node{}
+		parent.Add(sibling)
+
+		branch := &Node{Children: []*Node{sibling}}
+		parent.Add(leaf, branch, parent, nil, leaf)
+		require.Len(t, parent.Children, 2)
+		require.Same(t, branch, parent.Child(0))
+		require.Same(t, leaf, parent.Child(1))
+		require.Same(t, branch, sibling.Parent())
+		require.Nil(t, parent.Parent())
+	})
+
+	for _, order := range []string{"leaf first", "branch first"} {
+		t.Run("Batch claims direct children "+order, func(t *testing.T) {
+			parent, leaf := &Node{}, &Node{}
+			branch := &Node{Children: []*Node{leaf}}
+			first, second := leaf, branch
+
+			if order == "branch first" {
+				first, second = branch, leaf
+			}
+
+			parent.Add(first, second)
+			require.Len(t, parent.Children, 2)
+			require.Same(t, first, parent.Child(0))
+			require.Same(t, second, parent.Child(1))
+			require.Same(t, parent, leaf.Parent())
+			require.Empty(t, branch.Children)
+		})
+	}
+
+	t.Run("Appending beside an aliased slice", func(t *testing.T) {
+		original, added := &Node{}, &Node{}
+		shared := []*Node{original}
+		left, right := &Node{Children: shared}, &Node{Children: shared[:0]}
+		tr := rasm.Init(&Tree{Roots: []*Node{left, right}})
+
+		right.Add(added)
+		require.Same(t, original, left.Child(0))
+		require.Same(t, added, right.Child(0))
+		require.Same(t, original, Row(tr, 1))
+		require.Same(t, added, Row(tr, 3))
+	})
+
 	t.Run("Move the source child slice", func(t *testing.T) {
 		a, b, c := &Node{}, &Node{}, &Node{}
 		src, dest := &Node{Children: []*Node{a, b, c}}, &Node{}

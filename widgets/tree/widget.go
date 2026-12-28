@@ -110,7 +110,7 @@ func (it *Node) Add(children ...*Node) *Node {
 	var added *Node
 
 	changed := changedTrees{}
-	count := 0
+	count, claimed := 0, 0
 
 	if !it.adopted {
 		it.adopt(changed)
@@ -131,12 +131,20 @@ func (it *Node) Add(children ...*Node) *Node {
 	}
 
 	for _, c := range children {
-		if c != nil {
-			it.addChild(c, changed)
-
-			added = c
-			count++
+		if c == nil {
+			continue
 		}
+
+		if it.claimChild(c, changed) {
+			claimed++
+		}
+
+		added = c
+		count++
+	}
+
+	if claimed != 0 {
+		it.adoptBatch(claimed, changed)
 	}
 
 	for a := it; a != nil; a = a.parent {
@@ -476,20 +484,38 @@ func (it *Node) invalidate() {
 	}
 }
 
-// addChild moves a child here unless it would create a cycle.
-func (it *Node) addChild(child *Node, changed changedTrees) {
-	if child.adopting || len(child.Children) != 0 && treeOwner(it) == nil && child.contains(it) {
-		return
+// claimChild keeps repeated arguments at their last position without counting them twice.
+func (it *Node) claimChild(child *Node, changed changedTrees) bool {
+	if child.adopting && child.parent != it {
+		return false
+	}
+
+	if len(child.Children) != 0 && treeOwner(it) == nil && child.contains(it) {
+		return false
 	}
 
 	treeItemUnlink(child, changed)
 
+	first := !child.adopting
+
+	child.adopting = true
 	child.slot = len(it.Children)
 	it.Children = append(it.Children, child)
 	child.parent = it
 
-	child.adopt(changed)
-	child.bindColumns(it.toggleNames)
+	return first
+}
+
+func (it *Node) adoptBatch(count int, changed changedTrees) {
+	// Adopting a descendant can remove an earlier sibling and shift the batch.
+	for remaining := count; remaining > 0; remaining-- {
+		it.Children[len(it.Children)-remaining].adopt(changed)
+	}
+
+	for _, child := range it.Children[len(it.Children)-count:] {
+		child.bindColumns(it.toggleNames)
+	}
+
 	changed.add(treeOwner(it))
 }
 
@@ -547,7 +573,7 @@ func (it *Node) adopt(changed changedTrees) {
 
 	clear(children[kept:])
 
-	it.Children = children[:kept]
+	it.Children = children[:kept:kept]
 }
 
 func (it *Node) bindColumns(names []string) {
@@ -1279,7 +1305,7 @@ func (w *Tree) adoptRoots(roots []*Node) {
 		}
 	}
 
-	w.Roots = roots
+	w.Roots = slices.Clip(roots)
 	for i, root := range roots {
 		root.slot = i
 		root.parent = nil
