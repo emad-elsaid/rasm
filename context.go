@@ -1504,6 +1504,12 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
 	}
 
 	frame := newRenderFrame(ctx, r, w, h)
+	if ctx.closed {
+		frame.renderer.EndFrame()
+
+		return 0, nil
+	}
+
 	if ctx.RD.metricsID != frame.renderer.metricsID {
 		ctx.RD.metricsID = frame.renderer.metricsID
 		ctx.RD.measureText = frame.renderer.measureText

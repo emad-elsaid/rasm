@@ -750,6 +750,25 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("font callback closes during frame setup", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		r := gpu.NewRaster(100, 40)
+		sink := &gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+			return 42, true
+		}}
+		r.AttachSink(sink)
+
+		sink.FontFunc = func(string, int) { ctx.Free() }
+
+		regions, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.Zero(t, regions)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.RD.currentFrame())
+		require.False(t, ctx.RD.UsesBackendMetrics())
+		require.Nil(t, ctx.RD.TextMetricsID())
+	})
+
 	t.Run("release backend text metrics", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		r := gpu.NewRaster(100, 40)
