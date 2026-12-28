@@ -38,8 +38,14 @@ type Handlers struct {
 
 type handlerBinding struct {
 	Handlers
+
 	owner *Base
 }
+
+// ClickAction binds a live action without allocating a table of event handlers.
+type ClickAction func()
+
+type eventHandlers map[EventKind]func(Event)
 
 // On merges non-nil callbacks without displacing the widget's raw event handler.
 func On(w Widget, h Handlers) {
@@ -55,9 +61,6 @@ func Callbacks(w Widget) Handlers {
 
 	return h
 }
-
-// ClickAction binds a live action without allocating a table of event handlers.
-type ClickAction func()
 
 // AttachTo connects the action during InitBase, preserving explicit click overrides.
 func (a *ClickAction) AttachTo(n *Base) {
@@ -78,6 +81,87 @@ func (a *ClickAction) bind(h *handlerBinding) {
 func (a *ClickAction) invoke() {
 	if *a != nil {
 		(*a)()
+	}
+}
+
+// Bind enables delivery and dispatches callables before the context's On callback.
+func Bind(ctx *Context) {
+	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
+}
+
+// BindEvent installs the first handler for kind until Unbind and ignores closed contexts.
+func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
+	if ctx == nil || kind == (EventKind{}) || handle == nil {
+		return
+	}
+
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	if ctx.closed {
+		return
+	}
+
+	for {
+		old := ctx.handlers.Load()
+		next := eventHandlers{BuiltinKind(EvCall): dispatchContext}
+
+		if old != nil {
+			if (*old)[kind] != nil {
+				return
+			}
+
+			maps.Copy(next, *old)
+		}
+
+		next[kind] = handle
+		if ctx.handlers.CompareAndSwap(old, &next) {
+			return
+		}
+	}
+}
+
+// Unbind disables delivery and clears registered handlers without changing ctx.On.
+func Unbind(ctx *Context) {
+	if ctx != nil {
+		ctx.handlers.Store(nil)
+	}
+}
+
+// Replace swaps old for replacement and returns the inserted node, or nil on failure.
+func Replace(p, previous, next Widget) Widget {
+	parent, old, replacement := BaseOf(p), BaseOf(previous), BaseOf(next)
+	if parent == nil || old == nil || replacement == nil {
+		return nil
+	}
+
+	if old == replacement || old.parent != parent || old.ordinaryList() == nil {
+		return nil
+	}
+
+	index := slices.Index(parent.list.nodes, old)
+	if from := slices.Index(parent.list.nodes, replacement); from >= 0 && from < index {
+		index--
+	}
+
+	if index < 0 || !parent.list.AddAt(next, index) {
+		return nil
+	}
+
+	parent.list.Remove(old)
+
+	return replacement.widget
+}
+
+// Click invokes the click handler if the widget is enabled.
+func Click(w Widget) {
+	n := BaseOf(w)
+	if n == nil || !n.Enabled() {
+		return
+	}
+
+	if click := Callbacks(n).Click; click != nil {
+		click()
 	}
 }
 
@@ -243,52 +327,6 @@ func callbackState(w Widget) (Handlers, *ClickAction) {
 	return Handlers{}, n.click
 }
 
-type eventHandlers map[EventKind]func(Event)
-
-// Bind enables delivery and dispatches callables before the context's On callback.
-func Bind(ctx *Context) {
-	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
-}
-
-// BindEvent installs the first handler for kind until Unbind and ignores closed contexts.
-func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
-	if ctx == nil || kind == (EventKind{}) || handle == nil {
-		return
-	}
-
-	ctx.imageMu.Lock()
-	defer ctx.imageMu.Unlock()
-
-	if ctx.closed {
-		return
-	}
-
-	for {
-		old := ctx.handlers.Load()
-		next := eventHandlers{BuiltinKind(EvCall): dispatchContext}
-
-		if old != nil {
-			if (*old)[kind] != nil {
-				return
-			}
-
-			maps.Copy(next, *old)
-		}
-
-		next[kind] = handle
-		if ctx.handlers.CompareAndSwap(old, &next) {
-			return
-		}
-	}
-}
-
-// Unbind disables delivery and clears registered handlers without changing ctx.On.
-func Unbind(ctx *Context) {
-	if ctx != nil {
-		ctx.handlers.Store(nil)
-	}
-}
-
 // dispatchContext handles the events that carry no node: a menu item or
 // a hotkey invoking a callable.
 func dispatchContext(e Event) {
@@ -440,42 +478,5 @@ func (h *Handlers) dispatchPointer(ev PointerEvent) {
 		if h.Leave != nil {
 			h.Leave(ev.N.Widget(), ev.Mods)
 		}
-	}
-}
-
-// Replace swaps old for replacement and returns the inserted node, or nil on failure.
-func Replace(p, previous, next Widget) Widget {
-	parent, old, replacement := BaseOf(p), BaseOf(previous), BaseOf(next)
-	if parent == nil || old == nil || replacement == nil {
-		return nil
-	}
-
-	if old == replacement || old.parent != parent || old.ordinaryList() == nil {
-		return nil
-	}
-
-	index := slices.Index(parent.list.nodes, old)
-	if from := slices.Index(parent.list.nodes, replacement); from >= 0 && from < index {
-		index--
-	}
-
-	if index < 0 || !parent.list.AddAt(next, index) {
-		return nil
-	}
-
-	parent.list.Remove(old)
-
-	return replacement.widget
-}
-
-// Click invokes the click handler if the widget is enabled.
-func Click(w Widget) {
-	n := BaseOf(w)
-	if n == nil || !n.Enabled() {
-		return
-	}
-
-	if click := Callbacks(n).Click; click != nil {
-		click()
 	}
 }

@@ -64,6 +64,13 @@ type elements struct {
 	stackFields                                                     *row.Row
 }
 
+type itemLayout interface {
+	Item(child rasm.Widget) flex.Item
+	SetItem(child rasm.Widget, item flex.Item)
+}
+
+type guttersOwner interface{ ContainerGutters() *flex.Gutters }
+
 func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
 	return rasm.Init(
 		&button.Button{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click},
@@ -135,11 +142,6 @@ func nodeIcon(n *rasm.Base) icons.Icon {
 	}
 }
 
-type itemLayout interface {
-	Item(child rasm.Widget) flex.Item
-	SetItem(child rasm.Widget, item flex.Item)
-}
-
 func parentLayout(n *rasm.Base) itemLayout {
 	if n == nil || n.Parent() == nil {
 		return nil
@@ -149,8 +151,6 @@ func parentLayout(n *rasm.Base) itemLayout {
 
 	return p
 }
-
-type guttersOwner interface{ ContainerGutters() *flex.Gutters }
 
 func guttersOf(n *rasm.Base) *flex.Gutters {
 	if n != nil {

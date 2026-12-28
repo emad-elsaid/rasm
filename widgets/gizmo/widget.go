@@ -14,8 +14,9 @@ import (
 
 // Gizmo edits a transform relative to the center of its allocated rectangle.
 type Gizmo struct {
-	OnChange func(Transform)
 	rasm.Base
+
+	OnChange       func(Transform)
 	Value, initial Transform
 	Axes           [3]complex128
 	Size           [3]float64
@@ -30,6 +31,22 @@ type handle struct {
 	axis int // 1..3, 4 for center, 5 for corners
 	side [3]float64
 }
+
+// Mode selects the handles shown around the pivot.
+type Mode uint8
+
+// Transform stores axis offsets, angles in radians and positive scale factors.
+type Transform struct {
+	Translation, Rotation, Scale [3]float64
+}
+
+// Transform tools use world axes; Bounds resizes around the opposite side.
+const (
+	Translate Mode = iota
+	Rotate
+	Scale
+	Bounds
+)
 
 // Init binds the gizmo at its final address.
 func (g *Gizmo) Init() {
@@ -506,20 +523,4 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 			visit(h, p, p)
 		}
 	}
-}
-
-// Mode selects the handles shown around the pivot.
-type Mode uint8
-
-// Transform tools use world axes; Bounds resizes around the opposite side.
-const (
-	Translate Mode = iota
-	Rotate
-	Scale
-	Bounds
-)
-
-// Transform stores axis offsets, angles in radians and positive scale factors.
-type Transform struct {
-	Translation, Rotation, Scale [3]float64
 }

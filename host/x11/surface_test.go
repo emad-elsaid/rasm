@@ -167,64 +167,6 @@ func TestWindow_Present(t *testing.T) {
 	})
 }
 
-// serveTestSelection owns CLIPBOARD on its own connection and answers requests.
-func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto.Window) {
-	t.Helper()
-
-	conn, err := xgb.NewConn()
-	require.NoError(t, err)
-	t.Cleanup(func() { conn.Close() })
-
-	screen := xproto.Setup(conn).DefaultScreen(conn)
-	xid, err := xproto.NewWindowId(conn)
-	require.NoError(t, err)
-	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
-		xproto.WindowClassInputOutput, 0, 0, nil)
-
-	clipboard, err := internAtom(conn, "CLIPBOARD")
-
-	require.NoError(t, err)
-
-	utf8, err := internAtom(conn, "UTF8_STRING")
-	require.NoError(t, err)
-	xproto.SetSelectionOwner(conn, xid, clipboard, xproto.TimeCurrentTime)
-	conn.Sync()
-
-	go func() {
-		for {
-			ev, err := conn.WaitForEvent()
-			if ev == nil || err != nil {
-				return
-			}
-
-			rq, ok := ev.(xproto.SelectionRequestEvent)
-			if !ok {
-				continue
-			}
-
-			notify := xproto.SelectionNotifyEvent{
-				Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
-				Target: rq.Target, Property: rq.Property,
-			}
-			if rq.Target == utf8 || rq.Target == xproto.AtomString {
-				if none {
-					notify.Property = xproto.AtomNone
-				} else {
-					xproto.ChangeProperty(conn, xproto.PropModeReplace, rq.Requestor, rq.Property,
-						rq.Target, 8, uint32(len(text)), []byte(text))
-				}
-			} else {
-				notify.Property = xproto.AtomNone
-			}
-
-			xproto.SendEvent(conn, false, rq.Requestor, 0, string(notify.Bytes()))
-			conn.Sync()
-		}
-	}()
-
-	return conn, xid
-}
-
 func TestWindow_ClipGet(t *testing.T) {
 	t.Run("X11IncrementalLive", func(t *testing.T) {
 		owner := newCursorWindow(t)
@@ -447,23 +389,6 @@ func TestWindow_RenderNow(t *testing.T) {
 	compare()
 }
 
-func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
-	t.Helper()
-
-	reply, err := xproto.GetImage(win.conn, xproto.ImageFormatZPixmap, xproto.Drawable(win.xid),
-		0, 0, uint16(width), uint16(height), ^uint32(0)).Reply()
-	require.NoError(t, err)
-	require.NotNil(t, reply)
-	require.GreaterOrEqual(t, len(reply.Data), width*height*4)
-
-	out := make([]uint32, width*height)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
-	}
-
-	return out
-}
-
 func TestWindow_WatchOutputs(t *testing.T) {
 	events, failures := len(xgb.NewEventFuncs), len(xgb.NewErrorFuncs)
 	w := newCursorWindow(t)
@@ -508,6 +433,114 @@ func TestWindow_SendSelection(t *testing.T) {
 
 	rq.Property = reader.atoms.targets
 	require.True(t, owner.sendSelection(rq))
+}
+
+func TestWindow_SetCursor(t *testing.T) {
+	t.Run("SetCursorAfterFreeDoesNotPanic", func(t *testing.T) {
+		win := newCursorWindow(t)
+		win.Free()
+		require.NotPanics(t, func() {
+			win.mu.Lock()
+
+			win.xid = 1 // a SetCursor that passed the open check before Free ran
+			win.mu.Unlock()
+			win.applyCursor(input.CursorProgress)
+		})
+		require.Empty(t, win.cursors)
+		require.Zero(t, win.cursorFont)
+	})
+
+	t.Run("SetCursorConcurrentWithFree", func(t *testing.T) {
+		win := newCursorWindow(t)
+
+		var wg sync.WaitGroup
+
+		for range 4 {
+			wg.Go(func() {
+				for i := range 50 {
+					win.SetCursor(i % (input.CursorProgress + 1))
+				}
+			})
+		}
+
+		win.Free()
+		wg.Wait()
+	})
+}
+
+// serveTestSelection owns CLIPBOARD on its own connection and answers requests.
+func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto.Window) {
+	t.Helper()
+
+	conn, err := xgb.NewConn()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+
+	screen := xproto.Setup(conn).DefaultScreen(conn)
+	xid, err := xproto.NewWindowId(conn)
+	require.NoError(t, err)
+	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
+		xproto.WindowClassInputOutput, 0, 0, nil)
+
+	clipboard, err := internAtom(conn, "CLIPBOARD")
+
+	require.NoError(t, err)
+
+	utf8, err := internAtom(conn, "UTF8_STRING")
+	require.NoError(t, err)
+	xproto.SetSelectionOwner(conn, xid, clipboard, xproto.TimeCurrentTime)
+	conn.Sync()
+
+	go func() {
+		for {
+			ev, err := conn.WaitForEvent()
+			if ev == nil || err != nil {
+				return
+			}
+
+			rq, ok := ev.(xproto.SelectionRequestEvent)
+			if !ok {
+				continue
+			}
+
+			notify := xproto.SelectionNotifyEvent{
+				Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
+				Target: rq.Target, Property: rq.Property,
+			}
+			if rq.Target == utf8 || rq.Target == xproto.AtomString {
+				if none {
+					notify.Property = xproto.AtomNone
+				} else {
+					xproto.ChangeProperty(conn, xproto.PropModeReplace, rq.Requestor, rq.Property,
+						rq.Target, 8, uint32(len(text)), []byte(text))
+				}
+			} else {
+				notify.Property = xproto.AtomNone
+			}
+
+			xproto.SendEvent(conn, false, rq.Requestor, 0, string(notify.Bytes()))
+			conn.Sync()
+		}
+	}()
+
+	return conn, xid
+}
+
+func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
+	t.Helper()
+
+	reply, err := xproto.GetImage(win.conn, xproto.ImageFormatZPixmap, xproto.Drawable(win.xid),
+		0, 0, uint16(width), uint16(height), ^uint32(0)).Reply()
+	require.NoError(t, err)
+	require.NotNil(t, reply)
+	require.GreaterOrEqual(t, len(reply.Data), width*height*4)
+
+	out := make([]uint32, width*height)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
+	}
+
+	return out
 }
 
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
@@ -739,37 +772,4 @@ func newCursorWindow(t *testing.T) *Window {
 	require.NoError(t, err)
 
 	return win
-}
-
-func TestWindow_SetCursor(t *testing.T) {
-	t.Run("SetCursorAfterFreeDoesNotPanic", func(t *testing.T) {
-		win := newCursorWindow(t)
-		win.Free()
-		require.NotPanics(t, func() {
-			win.mu.Lock()
-
-			win.xid = 1 // a SetCursor that passed the open check before Free ran
-			win.mu.Unlock()
-			win.applyCursor(input.CursorProgress)
-		})
-		require.Empty(t, win.cursors)
-		require.Zero(t, win.cursorFont)
-	})
-
-	t.Run("SetCursorConcurrentWithFree", func(t *testing.T) {
-		win := newCursorWindow(t)
-
-		var wg sync.WaitGroup
-
-		for range 4 {
-			wg.Go(func() {
-				for i := range 50 {
-					win.SetCursor(i % (input.CursorProgress + 1))
-				}
-			})
-		}
-
-		win.Free()
-		wg.Wait()
-	})
 }

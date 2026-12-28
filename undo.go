@@ -4,15 +4,6 @@ package rasm
 
 import "github.com/emad-elsaid/rasm/colors"
 
-// Undo kinds select the value captured for one edit.
-const (
-	UndoNumber      = 0
-	UndoText        = 1
-	UndoColor       = 2
-	UndoNumbers     = 3
-	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
-)
-
 // undoEntry stores one widget's state before and after an edit.
 type undoEntry struct {
 	node        *Base
@@ -59,6 +50,15 @@ type undoTextField interface {
 	SetValueString(s string)
 }
 
+// Undo kinds select the value captured for one edit.
+const (
+	UndoNumber      = 0
+	UndoText        = 1
+	UndoColor       = 2
+	UndoNumbers     = 3
+	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
+)
+
 // StoreScalar applies a constrained value and records undo only for notifying edits that allow it.
 func StoreScalar(owner *Base, dst *float64, value float64, notify, noUndo bool) {
 	if value == *dst {
@@ -93,11 +93,6 @@ func RecordUndo(w Widget, kind int) {
 	}
 }
 
-// recordUndoImpl captures the pre-edit state, grouping typing within 24 interactions.
-func recordUndoImpl(n *Base, kind int) {
-	recordEdit(undoEntry{node: n, kind: kind})
-}
-
 // RecordUndoPair commits a completed two-value gesture with its original values.
 func RecordUndoPair(w Widget, a, b float64) {
 	n := BaseOf(w)
@@ -114,6 +109,11 @@ func RecordUndoPair(w Widget, a, b float64) {
 	if x != a || y != b {
 		recordEdit(undoEntry{node: n, kind: UndoNumbers, numbers: &[2][]float64{{a, b}, nil}})
 	}
+}
+
+// recordUndoImpl captures the pre-edit state, grouping typing within 24 interactions.
+func recordUndoImpl(n *Base, kind int) {
+	recordEdit(undoEntry{node: n, kind: kind})
 }
 
 func recordEdit(u undoEntry) {

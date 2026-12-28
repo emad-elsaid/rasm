@@ -15,6 +15,7 @@ import (
 // Editable adds row renaming, icons and multiple selection to a viewport.
 type Editable struct {
 	Viewport
+
 	Edit      *text.Editor
 	ItemIcons []icons.Icon
 	NoRename  bool

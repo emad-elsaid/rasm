@@ -16,10 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestSlider_Init(t *testing.T) {
 	t.Run("ValueCallback", func(t *testing.T) {
 		var sliderValue float64
@@ -206,6 +202,10 @@ func TestSlider_Init(t *testing.T) {
 		sl.Draw(rd)
 		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
 	})
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }
 
 func numberRig(t *testing.T) (*rasm.Context, *column.Column, *number.Number) {

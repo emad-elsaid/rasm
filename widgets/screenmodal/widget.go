@@ -18,6 +18,7 @@ type Host interface {
 // ScreenModal tracks a menu-initiated split or join until confirmation.
 type ScreenModal struct {
 	rasm.Base
+
 	Host Host
 }
 

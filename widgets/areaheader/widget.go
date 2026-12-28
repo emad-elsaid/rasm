@@ -12,10 +12,11 @@ import (
 
 // Areaheader lays out a toolbar with flexible spacers in an area header.
 type Areaheader struct {
-	Content []rasm.Widget
 	rasm.Base
 	rasm.Container
-	layout flex.Layout
+
+	Content []rasm.Widget
+	layout  flex.Layout
 }
 
 // Init binds the areaheader at its final address.

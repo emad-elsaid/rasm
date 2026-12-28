@@ -14,8 +14,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const dmabufMaxTable = 1 << 22
-
 // dmabufTranche is one tranche_done group: target device and formats.
 type dmabufTranche struct {
 	Device  uint64
@@ -29,6 +27,7 @@ type dmabufTableEntry struct {
 
 type dmabufFeedback struct {
 	client.BaseProxy
+
 	h        *hostState
 	mu       sync.Mutex
 	table    []dmabufTableEntry
@@ -39,6 +38,8 @@ type dmabufFeedback struct {
 	tranches []dmabufTranche
 	ready    bool
 }
+
+const dmabufMaxTable = 1 << 22
 
 func newDmabufFeedback(h *hostState) *dmabufFeedback {
 	return &dmabufFeedback{h: h}

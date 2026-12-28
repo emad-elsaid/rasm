@@ -28,28 +28,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
+type slowReader struct {
+	*bytes.Reader
 
-func writeCachePNG(t *testing.T, w, h int) string {
-	t.Helper()
-
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			img.SetNRGBA(x, y, color.NRGBA{R: uint8(16 * x), G: uint8(16 * y), B: 64, A: 255})
-		}
-	}
-
-	var buf bytes.Buffer
-
-	require.NoError(t, png.Encode(&buf, img))
-
-	path := filepath.Join(t.TempDir(), "cache.png")
-	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
-
-	return path
+	delay time.Duration
+	reads int
 }
 
 func TestVideo_Measure(t *testing.T) {
@@ -392,28 +375,6 @@ func TestVideo_Init(t *testing.T) {
 	})
 }
 
-func advanceVideoTexture(v *Player, tex *gpu.Texture) {
-	v.Texture(tex, 48, 48)
-
-	v.image.Deadline = time.Now()
-	v.Texture(tex, 48, 48)
-}
-
-func finishSeek(t *testing.T, v *Player) {
-	t.Helper()
-
-	for range 16 {
-		if !v.seeking {
-			return
-		}
-
-		v.prepare()
-		require.NoError(t, v.Err())
-	}
-
-	t.Fatal("seek did not finish")
-}
-
 func TestOpen(t *testing.T) {
 	t.Run("NilVideo", func(t *testing.T) {
 		require.Nil(t, Open(""))
@@ -548,33 +509,6 @@ func TestOpen(t *testing.T) {
 	})
 }
 
-func checkErrorControls(t *testing.T, v *Player) {
-	t.Helper()
-
-	v.Pause()
-	v.Play()
-	require.Equal(t, Error, v.State())
-
-	v.SetRate(1.0 / 1000.0)
-	require.InDelta(t, 1.0/16.0, v.rate, 0)
-	v.SetRate(99)
-	require.InDelta(t, 16.0, v.rate, 0)
-	v.SetRate(0)
-	v.SetRate(math.NaN())
-	require.InDelta(t, 16.0, v.rate, 0)
-
-	v.SetLoop(true)
-	require.True(t, v.loop)
-	v.SetPoster("poster.png")
-
-	// Seek clamps to [0, duration] with duration unknown; time shows the seek.
-	v.Seek(2500 * time.Millisecond)
-	require.Equal(t, 2500*time.Millisecond, v.Time())
-	v.Seek(-3 * time.Second)
-	require.Zero(t, v.Time())
-	require.Zero(t, v.Duration())
-}
-
 func TestOpenFS(t *testing.T) {
 	path := writeCachePNG(t, 4, 3)
 	v := OpenFS(os.DirFS(filepath.Dir(path)), "missing.mp4")
@@ -600,19 +534,6 @@ func TestPlayer_Time(t *testing.T) {
 	}
 
 	require.Equal(t, Ended, v.State())
-}
-
-type slowReader struct {
-	*bytes.Reader
-	delay time.Duration
-	reads int
-}
-
-func (r *slowReader) Read(p []byte) (int, error) {
-	r.reads++
-	time.Sleep(r.delay)
-
-	return r.Reader.Read(p)
 }
 
 func TestPlayer_Seek(t *testing.T) {
@@ -825,4 +746,84 @@ func TestPlayer_Seek(t *testing.T) {
 	require.LessOrEqual(t, (v.due.Sub(due) - time.Second/24).Abs(), time.Microsecond)
 	v.advance(due.Add(time.Second))
 	require.Zero(t, v.Time(), "wait for the new frame to be drawn")
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func writeCachePNG(t *testing.T, w, h int) string {
+	t.Helper()
+
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(16 * x), G: uint8(16 * y), B: 64, A: 255})
+		}
+	}
+
+	var buf bytes.Buffer
+
+	require.NoError(t, png.Encode(&buf, img))
+
+	path := filepath.Join(t.TempDir(), "cache.png")
+	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
+
+	return path
+}
+
+func advanceVideoTexture(v *Player, tex *gpu.Texture) {
+	v.Texture(tex, 48, 48)
+
+	v.image.Deadline = time.Now()
+	v.Texture(tex, 48, 48)
+}
+
+func finishSeek(t *testing.T, v *Player) {
+	t.Helper()
+
+	for range 16 {
+		if !v.seeking {
+			return
+		}
+
+		v.prepare()
+		require.NoError(t, v.Err())
+	}
+
+	t.Fatal("seek did not finish")
+}
+
+func checkErrorControls(t *testing.T, v *Player) {
+	t.Helper()
+
+	v.Pause()
+	v.Play()
+	require.Equal(t, Error, v.State())
+
+	v.SetRate(1.0 / 1000.0)
+	require.InDelta(t, 1.0/16.0, v.rate, 0)
+	v.SetRate(99)
+	require.InDelta(t, 16.0, v.rate, 0)
+	v.SetRate(0)
+	v.SetRate(math.NaN())
+	require.InDelta(t, 16.0, v.rate, 0)
+
+	v.SetLoop(true)
+	require.True(t, v.loop)
+	v.SetPoster("poster.png")
+
+	// Seek clamps to [0, duration] with duration unknown; time shows the seek.
+	v.Seek(2500 * time.Millisecond)
+	require.Equal(t, 2500*time.Millisecond, v.Time())
+	v.Seek(-3 * time.Second)
+	require.Zero(t, v.Time())
+	require.Zero(t, v.Duration())
+}
+
+func (r *slowReader) Read(p []byte) (int, error) {
+	r.reads++
+	time.Sleep(r.delay)
+
+	return r.Reader.Read(p)
 }

@@ -18,24 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *List) {
-	t.Helper()
-	require.NotNil(t, n)
-	n.SetItems(items)
-	n.SetValueSilent(0)
-
-	ctx := rasm.NewContext(n)
-
-	ctx.WinW, ctx.WinH = w, h
-	ctx.Layout()
-
-	return ctx, n
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestList_Init(t *testing.T) {
 	t.Run("Icons", func(t *testing.T) {
 		w := rasm.Init(&List{})
@@ -745,4 +727,22 @@ func TestModel_DrawRow(t *testing.T) {
 
 		require.Greater(t, bright, 5, "the list draws its item labels")
 	})
+}
+
+func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *List) {
+	t.Helper()
+	require.NotNil(t, n)
+	n.SetItems(items)
+	n.SetValueSilent(0)
+
+	ctx := rasm.NewContext(n)
+
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+
+	return ctx, n
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }

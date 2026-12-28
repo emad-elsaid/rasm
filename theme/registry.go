@@ -13,19 +13,19 @@ import (
 
 type sentinel string
 
-func (e sentinel) Error() string {
-	return string(e)
-}
-
-// ErrBadTheme identifies invalid theme input.
-const ErrBadTheme sentinel = "bad theme"
-
 // Registry holds an independent set of named themes; the zero value is empty.
 type Registry struct {
 	mu             sync.Mutex
 	values         []*Definition
 	index          map[string]int
 	added, ignored int
+}
+
+// ErrBadTheme identifies invalid theme input.
+const ErrBadTheme sentinel = "bad theme"
+
+func (e sentinel) Error() string {
+	return string(e)
 }
 
 // NewRegistry creates an empty registry for application-local themes.

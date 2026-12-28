@@ -20,20 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func textareaRig(t *testing.T, w, h int) *Textarea {
-	t.Helper()
-
-	ta := rasm.Init(&Textarea{})
-	require.NotNil(t, ta)
-
-	ctx := rasm.NewContext(ta)
-
-	ctx.WinW, ctx.WinH = w, h
-	ctx.Layout()
-
-	return ta
-}
-
 func TestTaReflowWords(t *testing.T) {
 	w := textareaRig(t, 160, 120)
 	defer w.Ctx().Free()
@@ -349,22 +335,6 @@ func TestTextarea_SetMaxHeight(t *testing.T) {
 
 	_, restored := rasm.Natural(ta, rd)
 	require.InDelta(t, narrow, restored, 0.001)
-}
-
-// blendBytes is the raster's blend(s, d, 256 * alpha).
-func blendBytes(d, s [4]uint8) [4]uint8 {
-	f := int(float32(s[3])/255*256 + 0.5)
-	nf := 256 - f
-
-	var o [4]uint8
-
-	for i := range 3 {
-		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8 & 0xff)
-	}
-
-	o[3] = 255
-
-	return o
 }
 
 func TestTextarea_Ime(t *testing.T) {
@@ -818,18 +788,6 @@ func TestTaDrawLineSpans(t *testing.T) {
 	})
 }
 
-func textCommands(buf *gpu.CommandBuffer) []string {
-	var drawn []string
-
-	for _, cmd := range buf.Commands() {
-		if cmd.Kind == gpu.CommandText {
-			drawn = append(drawn, cmd.Text)
-		}
-	}
-
-	return drawn
-}
-
 func TestTextarea_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
@@ -884,25 +842,6 @@ func TestTextarea_Draw(t *testing.T) {
 	}
 
 	require.Positive(t, bright, "the text draws bright pixels")
-}
-
-func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster) {
-	t.Helper()
-
-	r := gpu.NewRaster(300, 200)
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-
-	n := rasm.Init(&Textarea{})
-	SetText(n, initial)
-	root.Add(n)
-	ctx.Configure(300, 200)
-	t.Cleanup(n.Free)
-
-	return ctx, n, r
 }
 
 func TestTextarea_Wheel(t *testing.T) {
@@ -1441,4 +1380,65 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, 1, undo)
 		require.Equal(t, 0, redo)
 	})
+}
+
+func textareaRig(t *testing.T, w, h int) *Textarea {
+	t.Helper()
+
+	ta := rasm.Init(&Textarea{})
+	require.NotNil(t, ta)
+
+	ctx := rasm.NewContext(ta)
+
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+
+	return ta
+}
+
+// blendBytes is the raster's blend(s, d, 256 * alpha).
+func blendBytes(d, s [4]uint8) [4]uint8 {
+	f := int(float32(s[3])/255*256 + 0.5)
+	nf := 256 - f
+
+	var o [4]uint8
+
+	for i := range 3 {
+		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8 & 0xff)
+	}
+
+	o[3] = 255
+
+	return o
+}
+
+func textCommands(buf *gpu.CommandBuffer) []string {
+	var drawn []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			drawn = append(drawn, cmd.Text)
+		}
+	}
+
+	return drawn
+}
+
+func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster) {
+	t.Helper()
+
+	r := gpu.NewRaster(300, 200)
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
+	n := rasm.Init(&Textarea{})
+	SetText(n, initial)
+	root.Add(n)
+	ctx.Configure(300, 200)
+	t.Cleanup(n.Free)
+
+	return ctx, n, r
 }

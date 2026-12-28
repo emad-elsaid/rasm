@@ -11,6 +11,7 @@ import (
 // Eyedropper captures the next window press to sample a color.
 type Eyedropper struct {
 	rasm.Base
+
 	Pick func([3]float32)
 }
 

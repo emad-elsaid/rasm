@@ -2,6 +2,9 @@
 
 package a11y
 
+// Publisher borrows read-only nodes for the duration of the callback and receives the focused ID.
+type Publisher func(nodes []Node, focus ID)
+
 // Accessibility roles describe what a node represents.
 const (
 	RoleGeneric = iota
@@ -127,6 +130,3 @@ const (
 	ContextMenuShow
 	ActionCount
 )
-
-// Publisher borrows read-only nodes for the duration of the callback and receives the focused ID.
-type Publisher func(nodes []Node, focus ID)

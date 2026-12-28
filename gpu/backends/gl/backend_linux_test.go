@@ -329,32 +329,6 @@ func TestBackend_Sink(t *testing.T) {
 	})
 }
 
-func checkParityProbes(t *testing.T, got, want []uint32) {
-	t.Helper()
-
-	for _, p := range parity.Probes() {
-		gotRGB := got[p.Y*parity.Width+p.X] & 0xFFFFFF
-		wantRGB := want[p.Y*parity.Width+p.X] & 0xFFFFFF
-		what := fmt.Sprintf("%s at (%d,%d): gl=#%06X sw=#%06X", p.Name, p.X, p.Y, gotRGB, wantRGB)
-		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
-		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
-		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
-	}
-}
-
-// countGreen counts the covered line pixels in either coverage convention.
-func countGreen(px []uint32) int {
-	n := 0
-
-	for _, v := range px {
-		if v>>8&0xFF > 100 && v>>16&0xFF < 40 && v&0xFF < 40 {
-			n++
-		}
-	}
-
-	return n
-}
-
 func TestNewWithConfig(t *testing.T) {
 	t.Run("requires display owner", func(t *testing.T) {
 		_, err := NewWithConfig(Config{})
@@ -546,6 +520,32 @@ func TestBackend_AttachWindow(t *testing.T) {
 
 	require.ErrorIs(t, back.AttachWindow(0, 1, 16, 16), ErrNoWindowSurface)
 	require.False(t, back.SurfaceAttached())
+}
+
+func checkParityProbes(t *testing.T, got, want []uint32) {
+	t.Helper()
+
+	for _, p := range parity.Probes() {
+		gotRGB := got[p.Y*parity.Width+p.X] & 0xFFFFFF
+		wantRGB := want[p.Y*parity.Width+p.X] & 0xFFFFFF
+		what := fmt.Sprintf("%s at (%d,%d): gl=#%06X sw=#%06X", p.Name, p.X, p.Y, gotRGB, wantRGB)
+		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
+		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
+		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
+	}
+}
+
+// countGreen counts the covered line pixels in either coverage convention.
+func countGreen(px []uint32) int {
+	n := 0
+
+	for _, v := range px {
+		if v>>8&0xFF > 100 && v>>16&0xFF < 40 && v&0xFF < 40 {
+			n++
+		}
+	}
+
+	return n
 }
 
 func headlessBackend(t *testing.T, cfg Config) *Backend {

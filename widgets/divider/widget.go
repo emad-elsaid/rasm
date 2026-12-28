@@ -14,6 +14,7 @@ import (
 type Divider struct {
 	rasm.Base
 	tooltip.Support
+
 	OnPress, OnReset func()
 	OnDrag           func(int)
 	active           bool

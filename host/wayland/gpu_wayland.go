@@ -8,12 +8,12 @@ import "github.com/emad-elsaid/rasm/host/selection"
 
 type sentinel string
 
+// ErrNoPresenter means the requested presenter cannot supply a frame.
+const ErrNoPresenter sentinel = "wayland: GPU presenter unavailable"
+
 func (e sentinel) Error() string {
 	return string(e)
 }
-
-// ErrNoPresenter means the requested presenter cannot supply a frame.
-const ErrNoPresenter sentinel = "wayland: GPU presenter unavailable"
 
 // RendererCandidates lists the Wayland renderers in priority order.
 func RendererCandidates() []selection.RendererOption {

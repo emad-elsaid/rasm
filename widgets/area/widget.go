@@ -17,29 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 )
 
-// Screen display modes.
-const (
-	ScreenNormal    = 0
-	ScreenMaximized = 1
-	ScreenFull      = 2
-)
-
-// Action zone types.
-const (
-	ZoneCorner = 1 + iota
-	azoneRegion
-	azoneFullscreen
-	azoneRegionQuad
-)
-
-// Region edges with action zones.
-const (
-	aeRightToTopLeft = iota
-	aeLeftToTopRight
-	aeTopToBottomRight
-	aeBottomToTopLeft
-)
-
 // ActionZone marks a draggable corner or a region control.
 type ActionZone struct {
 	Type   int
@@ -90,23 +67,14 @@ type RegionRecord struct {
 	Side   string
 }
 
-// uiHeaderOffset reserves eight scaled pixels.
-func uiHeaderOffset(rd *rasm.Renderer) float32 {
-	return 8 * rd.Scale()
-}
-
-// EditorRadius returns the scaled corner radius of an editor.
-func EditorRadius(rd *rasm.Renderer) float32 {
-	return 6 * rd.Scale()
-}
-
 // Area hosts one main view and auxiliary editor regions.
 type Area struct {
+	rasm.Base
+	rasm.Container
+
 	Body    rasm.Widget
 	Header  []rasm.Widget
 	Regions []*Region // Initial regions, consumed by Init.
-	rasm.Base
-	rasm.Container
 
 	EditorName string
 
@@ -120,6 +88,407 @@ type Area struct {
 
 	pendingRegions []RegionRecord
 	byChild        map[*rasm.Base]*Region
+}
+
+type host interface {
+	rasm.Widget
+	Transparent() bool
+	ResizeOnly() bool
+	ToggleArea(index, state int)
+	AreaMenu(index int, items []rasm.MenuItem, touch bool) []rasm.MenuItem
+}
+
+// regionTypeDef defines the layout rules for a region type.
+type regionTypeDef struct {
+	Name         string // the "region" property value
+	Alignment    int    // default side
+	AlignMask    int    // sides it may take (1 << RgnAlign*)
+	PrefSizeX    int
+	PrefSizeY    int
+	Overlap      bool // allows overlap with the main view
+	CategoryTabs bool // displays category tabs
+	FixedHeight  bool // headers and footers: their height is the header size
+	SnapSize     func(region *Region, size, axis int) int
+}
+
+// Screen display modes.
+const (
+	ScreenNormal    = 0
+	ScreenMaximized = 1
+	ScreenFull      = 2
+)
+
+// Action zone types.
+const (
+	ZoneCorner = 1 + iota
+	azoneRegion
+	azoneFullscreen
+	azoneRegionQuad
+)
+
+// Region edges with action zones.
+const (
+	aeRightToTopLeft = iota
+	aeLeftToTopRight
+	aeTopToBottomRight
+	aeBottomToTopLeft
+)
+
+// Region names identify the parts of an editor area.
+const (
+	RegionHeader  = "header"
+	RegionToolbar = "toolbar"
+	RegionSidebar = "sidebar"
+	RegionFooter  = "footer"
+	RegionWindow  = "window"
+)
+
+// Screen axes and unscaled editor dimensions.
+const (
+	AxisH          int = 'h'
+	AxisV          int = 'v'
+	GridSize           = 1
+	MinWidth           = 29
+	headerPaddingY     = 6
+	HeaderHeight       = 20 + headerPaddingY
+	BorderWidth        = 2
+)
+
+// Unscaled screen metrics.
+const (
+	iconDefaultHeightToolbar = 32
+	uiToolbarColumn          = 1.25 * iconDefaultHeightToolbar
+	uiToolbarMargin          = 0.5 * iconDefaultHeightToolbar
+	uiToolbarWidth           = uiToolbarMargin + uiToolbarColumn
+	uiSidebarPanelWidth      = 280
+	uiNavigationRegionWidth  = 160
+	uiPanelCategoryMinWidth  = 26
+	uiPanelCategoryMinSnap   = 90
+)
+
+// Region types in layout order.
+const (
+	RgnAuto = iota
+	RgnHeader
+	RgnToolHeader
+	RgnFooter
+	RgnAssetShelf
+	RgnChannels
+	RgnNavBar
+	RgnTools
+	RgnUI
+	RgnExecute
+	RgnHUD
+	RgnWindow
+	RgnNum
+)
+
+// Region alignments.
+const (
+	RgnAlignNone   = 0
+	RgnAlignTop    = 1
+	RgnAlignBottom = 2
+	RgnAlignLeft   = 3
+	RgnAlignRight  = 4
+	RgnAlignFloat  = 7
+)
+
+// Region flags.
+const (
+	RgnFlagTooSmall   = 1 << 1
+	RgnFlagSizeClampX = 1 << 5
+	RgnFlagSizeClampY = 1 << 6
+)
+
+const (
+	sidesTB = (1 << RgnAlignTop) | (1 << RgnAlignBottom)
+	sidesLR = (1 << RgnAlignLeft) | (1 << RgnAlignRight)
+)
+
+// EditorRadius returns the scaled corner radius of an editor.
+func EditorRadius(rd *rasm.Renderer) float32 {
+	return 6 * rd.Scale()
+}
+
+// RegionSetName assigns a region type unless the area already has one of that type.
+func RegionSetName(w rasm.Widget, v string) bool {
+	n := rasm.BaseOf(w)
+	typ := regionTypeFromName(v)
+
+	if n == nil || typ < 0 {
+		return false
+	}
+
+	area := rasm.As[*Area](n.ParentWidget())
+	if area == nil {
+		return false
+	}
+
+	if !area.canAssign(n, typ) {
+		return false
+	}
+
+	n.Stale()
+
+	r := regionEnsure(n)
+	if r.Type != typ {
+		r.Type = typ
+		r.slot = typ
+		r.Alignment = regionTypeInfo(typ).Alignment
+	}
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// FloatRect includes the final pixel of each axis.
+func FloatRect(src *image.Rectangle) rasm.Rect {
+	return rasm.Rect{
+		Xmin: float32(src.Min.X),
+		Xmax: float32(src.Max.X) + 1,
+		Ymin: float32(src.Min.Y),
+		Ymax: float32(src.Max.Y) + 1,
+	}
+}
+
+// RoundBox accepts nil for either the fill or the outline.
+func RoundBox(rd *rasm.Renderer, space image.Rectangle, r *rasm.Rect, inner, outline *[4]float32,
+	outlineWidth, rad float32, corners int,
+) {
+	w, h := r.W(), r.H()
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	wb := gpu.WidgetBase{}
+
+	wb.Rect = [4]float32{wx(space, r.Xmin), wy(space, r.Ymax), w, h}
+	wb.Rad = min(rad, 0.5*min(w, h))
+	wb.Radi = max(0, wb.Rad-outlineWidth)
+	wb.Corners = corners
+
+	if inner != nil {
+		wb.Inner1 = *inner
+		wb.Inner2 = *inner
+	}
+
+	if outline != nil {
+		wb.Outline = *outline
+	}
+
+	wb.Pixelsize = outlineWidth
+	rd.R.WidgetBase(&wb)
+}
+
+// RegionName returns the node's region type, or an empty string for a non-region.
+func RegionName(w rasm.Widget) string {
+	n := rasm.BaseOf(w)
+	if r := regionProps(n); r != nil {
+		return regionTypeInfo(r.Type).Name
+	}
+
+	return ""
+}
+
+// RegionSetSide aligns a region to a side supported by its type.
+func RegionSetSide(w rasm.Widget, side string) bool {
+	n, r := regionForUpdate(w)
+	alignment := sideFromName(side)
+
+	if r == nil || alignment < 0 || regionTypeInfo(r.Type).AlignMask&(1<<alignment) == 0 {
+		return false
+	}
+
+	r.Alignment = alignment
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionSide returns the region's alignment name.
+func RegionSide(w rasm.Widget) string {
+	if r := regionProps(rasm.BaseOf(w)); r != nil {
+		return sideName(r.Alignment)
+	}
+
+	return ""
+}
+
+// RegionSetHotkey binds a toggle shortcut or clears it with an empty string.
+func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
+		return false
+	}
+
+	if !r.setHotkey(hotkey) {
+		return false
+	}
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionHotkey returns the region's toggle shortcut.
+func RegionHotkey(w rasm.Widget) string {
+	if r := regionProps(rasm.BaseOf(w)); r != nil {
+		return r.Hotkey
+	}
+
+	return ""
+}
+
+// RegionSetSize sets the region's thickness in pixels, respecting fixed heights.
+func RegionSetSize(w rasm.Widget, px int) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || !validSize(px) || r.Alignment == RgnAlignFloat {
+		return false
+	}
+
+	if !regionTypeInfo(r.Type).FixedHeight {
+		r.Size = px
+	}
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionSize returns the region's current thickness in pixels.
+func RegionSize(w rasm.Widget) int {
+	r := regionProps(rasm.BaseOf(w))
+	if r == nil {
+		return 0
+	}
+
+	return r.Size
+}
+
+// RegionSetMaxSize caps a region's size in pixels.
+func RegionSetMaxSize(w rasm.Widget, px int) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || !validSize(px) {
+		return false
+	}
+
+	r.MaxSize = px
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionMaxSize returns the region's resize limit in pixels.
+func RegionMaxSize(w rasm.Widget) int {
+	if r := regionProps(rasm.BaseOf(w)); r != nil {
+		return r.MaxSize
+	}
+
+	return 0
+}
+
+// RegionSetHidden hides or shows a region.
+func RegionSetHidden(w rasm.Widget, hidden bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
+		return false
+	}
+
+	r.Hidden = hidden
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionHidden reports whether a region is hidden.
+func RegionHidden(w rasm.Widget) bool {
+	r := regionProps(rasm.BaseOf(w))
+
+	return r != nil && r.Hidden
+}
+
+// RegionSetOverlap enables overlap only for region types that support it.
+func RegionSetOverlap(w rasm.Widget, on bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || on && !regionTypeInfo(r.Type).Overlap {
+		return false
+	}
+
+	r.NoOverlap = !on
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionOverlap reports whether the region is configured to overlap the window.
+func RegionOverlap(w rasm.Widget) bool {
+	r := regionProps(rasm.BaseOf(w))
+
+	return r != nil && regionTypeInfo(r.Type).Overlap && !r.NoOverlap
+}
+
+// RegionSetResizable allows or prevents user resizing.
+func RegionSetResizable(w rasm.Widget, on bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
+		return false
+	}
+
+	r.Fixed = !on
+
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionResizable reports whether the user can resize the region.
+func RegionResizable(w rasm.Widget) bool {
+	r := regionProps(rasm.BaseOf(w))
+
+	return r != nil && !r.Fixed
+}
+
+// RegionOf returns a snapshot of an auxiliary region, or nil for the main view or a detached node.
+func RegionOf(n *rasm.Base) *Region {
+	r := regionProps(n)
+	if r == nil {
+		return nil
+	}
+
+	snapshot := *r
+
+	snapshot.child = nil
+	snapshot.OnResize = nil
+
+	return &snapshot
+}
+
+// FromWindow maps a pointer into bottom-up screen coordinates.
+func FromWindow(space image.Rectangle, wx, wy int) (x, y int) {
+	return wx - space.Min.X, space.Dy() - 1 - (wy - space.Min.Y)
+}
+
+// ToWindow converts a y-up screen rectangle to window coordinates.
+func ToWindow(space image.Rectangle, r *image.Rectangle) image.Rectangle {
+	return image.Rectangle{
+		Min: image.Pt(space.Min.X+r.Min.X, space.Max.Y-1-r.Max.Y),
+		Max: image.Pt(space.Min.X+r.Max.X+1, space.Max.Y-r.Min.Y),
+	}
+}
+
+// HeaderSize returns the height of a header in whole pixels.
+func HeaderSize(rd *rasm.Renderer) int {
+	return scalar.IRound(headerHeight(rd))
+}
+
+// uiHeaderOffset reserves eight scaled pixels.
+func uiHeaderOffset(rd *rasm.Renderer) float32 {
+	return 8 * rd.Scale()
 }
 
 // Init binds the area at its final address.
@@ -490,46 +859,6 @@ func (*Area) RegionOverlaps(n *rasm.Base) bool {
 	r := regionProps(n)
 
 	return r != nil && r.Overlap
-}
-
-// RegionSetName assigns a region type unless the area already has one of that type.
-func RegionSetName(w rasm.Widget, v string) bool {
-	n := rasm.BaseOf(w)
-	typ := regionTypeFromName(v)
-
-	if n == nil || typ < 0 {
-		return false
-	}
-
-	area := rasm.As[*Area](n.ParentWidget())
-	if area == nil {
-		return false
-	}
-
-	if !area.canAssign(n, typ) {
-		return false
-	}
-
-	n.Stale()
-
-	r := regionEnsure(n)
-	if r.Type != typ {
-		r.Type = typ
-		r.slot = typ
-		r.Alignment = regionTypeInfo(typ).Alignment
-	}
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-type host interface {
-	rasm.Widget
-	Transparent() bool
-	ResizeOnly() bool
-	ToggleArea(index, state int)
-	AreaMenu(index int, items []rasm.MenuItem, touch bool) []rasm.MenuItem
 }
 
 // ApplyMode updates the mode during screen layout changes.
@@ -956,15 +1285,6 @@ func (area *Area) ActionZoneAt(x, y int) *ActionZone {
 	return nil
 }
 
-// Region names identify the parts of an editor area.
-const (
-	RegionHeader  = "header"
-	RegionToolbar = "toolbar"
-	RegionSidebar = "sidebar"
-	RegionFooter  = "footer"
-	RegionWindow  = "window"
-)
-
 // AddRegion attaches r.Content and keeps r at its supplied address.
 func (area *Area) AddRegion(r *Region) bool {
 	if r == nil || !r.validIdentity() || r.Type < RgnAuto || r.Type >= RgnNum {
@@ -1118,51 +1438,12 @@ func resizeRegion(w rasm.Widget, size int, hidden bool) {
 	}
 }
 
-// FloatRect includes the final pixel of each axis.
-func FloatRect(src *image.Rectangle) rasm.Rect {
-	return rasm.Rect{
-		Xmin: float32(src.Min.X),
-		Xmax: float32(src.Max.X) + 1,
-		Ymin: float32(src.Min.Y),
-		Ymax: float32(src.Max.Y) + 1,
-	}
-}
-
 func wx(space image.Rectangle, x float32) float32 {
 	return float32(space.Min.X) + x
 }
 
 func wy(space image.Rectangle, y float32) float32 {
 	return float32(space.Max.Y) - y
-}
-
-// RoundBox accepts nil for either the fill or the outline.
-func RoundBox(rd *rasm.Renderer, space image.Rectangle, r *rasm.Rect, inner, outline *[4]float32,
-	outlineWidth, rad float32, corners int,
-) {
-	w, h := r.W(), r.H()
-	if w <= 0 || h <= 0 {
-		return
-	}
-
-	wb := gpu.WidgetBase{}
-
-	wb.Rect = [4]float32{wx(space, r.Xmin), wy(space, r.Ymax), w, h}
-	wb.Rad = min(rad, 0.5*min(w, h))
-	wb.Radi = max(0, wb.Rad-outlineWidth)
-	wb.Corners = corners
-
-	if inner != nil {
-		wb.Inner1 = *inner
-		wb.Inner2 = *inner
-	}
-
-	if outline != nil {
-		wb.Outline = *outline
-	}
-
-	wb.Pixelsize = outlineWidth
-	rd.R.WidgetBase(&wb)
 }
 
 func screenDrawRegionScaleHighlight(rd *rasm.Renderer, space image.Rectangle, region *Region) {
@@ -1469,57 +1750,6 @@ func regionForUpdate(w rasm.Widget) (*rasm.Base, *Region) {
 	return n, regionProps(n)
 }
 
-// RegionName returns the node's region type, or an empty string for a non-region.
-func RegionName(w rasm.Widget) string {
-	n := rasm.BaseOf(w)
-	if r := regionProps(n); r != nil {
-		return regionTypeInfo(r.Type).Name
-	}
-
-	return ""
-}
-
-// RegionSetSide aligns a region to a side supported by its type.
-func RegionSetSide(w rasm.Widget, side string) bool {
-	n, r := regionForUpdate(w)
-	alignment := sideFromName(side)
-
-	if r == nil || alignment < 0 || regionTypeInfo(r.Type).AlignMask&(1<<alignment) == 0 {
-		return false
-	}
-
-	r.Alignment = alignment
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionSide returns the region's alignment name.
-func RegionSide(w rasm.Widget) string {
-	if r := regionProps(rasm.BaseOf(w)); r != nil {
-		return sideName(r.Alignment)
-	}
-
-	return ""
-}
-
-// RegionSetHotkey binds a toggle shortcut or clears it with an empty string.
-func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
-	n, r := regionForUpdate(w)
-	if r == nil {
-		return false
-	}
-
-	if !r.setHotkey(hotkey) {
-		return false
-	}
-
-	regionPropsChanged(n)
-
-	return true
-}
-
 func (r *Region) setHotkey(hotkey string) bool {
 	if _, keysym := input.ParseCombo(hotkey); hotkey != "" && keysym == "" {
 		return false
@@ -1530,199 +1760,8 @@ func (r *Region) setHotkey(hotkey string) bool {
 	return true
 }
 
-// RegionHotkey returns the region's toggle shortcut.
-func RegionHotkey(w rasm.Widget) string {
-	if r := regionProps(rasm.BaseOf(w)); r != nil {
-		return r.Hotkey
-	}
-
-	return ""
-}
-
 func validSize(px int) bool {
 	return px >= 0 && px <= 10000
-}
-
-// RegionSetSize sets the region's thickness in pixels, respecting fixed heights.
-func RegionSetSize(w rasm.Widget, px int) bool {
-	n, r := regionForUpdate(w)
-	if r == nil || !validSize(px) || r.Alignment == RgnAlignFloat {
-		return false
-	}
-
-	if !regionTypeInfo(r.Type).FixedHeight {
-		r.Size = px
-	}
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionSize returns the region's current thickness in pixels.
-func RegionSize(w rasm.Widget) int {
-	r := regionProps(rasm.BaseOf(w))
-	if r == nil {
-		return 0
-	}
-
-	return r.Size
-}
-
-// RegionSetMaxSize caps a region's size in pixels.
-func RegionSetMaxSize(w rasm.Widget, px int) bool {
-	n, r := regionForUpdate(w)
-	if r == nil || !validSize(px) {
-		return false
-	}
-
-	r.MaxSize = px
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionMaxSize returns the region's resize limit in pixels.
-func RegionMaxSize(w rasm.Widget) int {
-	if r := regionProps(rasm.BaseOf(w)); r != nil {
-		return r.MaxSize
-	}
-
-	return 0
-}
-
-// RegionSetHidden hides or shows a region.
-func RegionSetHidden(w rasm.Widget, hidden bool) bool {
-	n, r := regionForUpdate(w)
-	if r == nil {
-		return false
-	}
-
-	r.Hidden = hidden
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionHidden reports whether a region is hidden.
-func RegionHidden(w rasm.Widget) bool {
-	r := regionProps(rasm.BaseOf(w))
-
-	return r != nil && r.Hidden
-}
-
-// RegionSetOverlap enables overlap only for region types that support it.
-func RegionSetOverlap(w rasm.Widget, on bool) bool {
-	n, r := regionForUpdate(w)
-	if r == nil || on && !regionTypeInfo(r.Type).Overlap {
-		return false
-	}
-
-	r.NoOverlap = !on
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionOverlap reports whether the region is configured to overlap the window.
-func RegionOverlap(w rasm.Widget) bool {
-	r := regionProps(rasm.BaseOf(w))
-
-	return r != nil && regionTypeInfo(r.Type).Overlap && !r.NoOverlap
-}
-
-// RegionSetResizable allows or prevents user resizing.
-func RegionSetResizable(w rasm.Widget, on bool) bool {
-	n, r := regionForUpdate(w)
-	if r == nil {
-		return false
-	}
-
-	r.Fixed = !on
-
-	regionPropsChanged(n)
-
-	return true
-}
-
-// RegionResizable reports whether the user can resize the region.
-func RegionResizable(w rasm.Widget) bool {
-	r := regionProps(rasm.BaseOf(w))
-
-	return r != nil && !r.Fixed
-}
-
-// Screen axes and unscaled editor dimensions.
-const (
-	AxisH          int = 'h'
-	AxisV          int = 'v'
-	GridSize           = 1
-	MinWidth           = 29
-	headerPaddingY     = 6
-	HeaderHeight       = 20 + headerPaddingY
-	BorderWidth        = 2
-)
-
-// Unscaled screen metrics.
-const (
-	iconDefaultHeightToolbar = 32
-	uiToolbarColumn          = 1.25 * iconDefaultHeightToolbar
-	uiToolbarMargin          = 0.5 * iconDefaultHeightToolbar
-	uiToolbarWidth           = uiToolbarMargin + uiToolbarColumn
-	uiSidebarPanelWidth      = 280
-	uiNavigationRegionWidth  = 160
-	uiPanelCategoryMinWidth  = 26
-	uiPanelCategoryMinSnap   = 90
-)
-
-// Region types in layout order.
-const (
-	RgnAuto = iota
-	RgnHeader
-	RgnToolHeader
-	RgnFooter
-	RgnAssetShelf
-	RgnChannels
-	RgnNavBar
-	RgnTools
-	RgnUI
-	RgnExecute
-	RgnHUD
-	RgnWindow
-	RgnNum
-)
-
-// Region alignments.
-const (
-	RgnAlignNone   = 0
-	RgnAlignTop    = 1
-	RgnAlignBottom = 2
-	RgnAlignLeft   = 3
-	RgnAlignRight  = 4
-	RgnAlignFloat  = 7
-)
-
-// Region flags.
-const (
-	RgnFlagTooSmall   = 1 << 1
-	RgnFlagSizeClampX = 1 << 5
-	RgnFlagSizeClampY = 1 << 6
-)
-
-// regionTypeDef defines the layout rules for a region type.
-type regionTypeDef struct {
-	Name         string // the "region" property value
-	Alignment    int    // default side
-	AlignMask    int    // sides it may take (1 << RgnAlign*)
-	PrefSizeX    int
-	PrefSizeY    int
-	Overlap      bool // allows overlap with the main view
-	CategoryTabs bool // displays category tabs
-	FixedHeight  bool // headers and footers: their height is the header size
-	SnapSize     func(region *Region, size, axis int) int
 }
 
 func toolsSnapSize(region *Region, size, axis int) int {
@@ -1757,11 +1796,6 @@ func panelSnapSize(region *Region, size, axis int) int {
 
 	return size
 }
-
-const (
-	sidesTB = (1 << RgnAlignTop) | (1 << RgnAlignBottom)
-	sidesLR = (1 << RgnAlignLeft) | (1 << RgnAlignRight)
-)
 
 func regionTypeInfo(typ int) regionTypeDef {
 	switch typ {
@@ -1871,34 +1905,6 @@ func (area *Area) storeRegion(n *rasm.Base, r *Region) {
 
 	r.child, r.slot = n, r.Type
 	area.byChild[n] = r
-}
-
-// RegionOf returns a snapshot of an auxiliary region, or nil for the main view or a detached node.
-func RegionOf(n *rasm.Base) *Region {
-	r := regionProps(n)
-	if r == nil {
-		return nil
-	}
-
-	snapshot := *r
-
-	snapshot.child = nil
-	snapshot.OnResize = nil
-
-	return &snapshot
-}
-
-// FromWindow maps a pointer into bottom-up screen coordinates.
-func FromWindow(space image.Rectangle, wx, wy int) (x, y int) {
-	return wx - space.Min.X, space.Dy() - 1 - (wy - space.Min.Y)
-}
-
-// ToWindow converts a y-up screen rectangle to window coordinates.
-func ToWindow(space image.Rectangle, r *image.Rectangle) image.Rectangle {
-	return image.Rectangle{
-		Min: image.Pt(space.Min.X+r.Min.X, space.Max.Y-1-r.Max.Y),
-		Max: image.Pt(space.Min.X+r.Max.X+1, space.Max.Y-r.Min.Y),
-	}
 }
 
 // Overlapping regions float above the remaining space instead of consuming it.
@@ -2179,11 +2185,6 @@ func regionActionEdge(region *Region, winrct *image.Rectangle, alignment int) {
 	}
 
 	region.WinRct = region.WinRct.Canon()
-}
-
-// HeaderSize returns the height of a header in whole pixels.
-func HeaderSize(rd *rasm.Renderer) int {
-	return scalar.IRound(headerHeight(rd))
 }
 
 func headerHeight(rd *rasm.Renderer) float32 {

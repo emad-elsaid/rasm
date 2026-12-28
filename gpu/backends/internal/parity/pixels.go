@@ -27,27 +27,6 @@ func CompareNonEdge(a, b []uint32) (count, worst int) {
 	return count, worst
 }
 
-func edge(px []uint32, x, y, h int) bool {
-	w := Width
-
-	i := y*w + x
-	for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= w || ny >= h {
-			continue
-		}
-
-		j := ny*w + nx
-		for s := 0; s < 24; s += 8 {
-			if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
-				return true
-			}
-		}
-	}
-
-	return false
-}
-
 // LineCentroid returns the green band's vertical center of mass in Scene.
 func LineCentroid(px []uint32) (float64, int) {
 	var sum float64
@@ -117,14 +96,6 @@ func CountNear(px []uint32, rgb uint32, tol int) int {
 	return n
 }
 
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-
-	return v
-}
-
 // CountBright counts pixels with all three channels above 64.
 func CountBright(px []uint32) int {
 	n := 0
@@ -153,4 +124,33 @@ func RGBDiff(got, want []uint32) (worst, count int) {
 	}
 
 	return worst, count
+}
+
+func edge(px []uint32, x, y, h int) bool {
+	w := Width
+
+	i := y*w + x
+	for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= w || ny >= h {
+			continue
+		}
+
+		j := ny*w + nx
+		for s := 0; s < 24; s += 8 {
+			if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+
+	return v
 }

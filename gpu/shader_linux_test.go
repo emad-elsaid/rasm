@@ -16,19 +16,6 @@ precision highp float;
 out vec4 color;
 `
 
-func newTestShaderDriver(t *testing.T, rt *Runtime) shaderDriver {
-	t.Helper()
-
-	driver, err := openShaderDriver(rt)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(driver.close)
-
-	return driver
-}
-
 func TestShaderContext_Resize(t *testing.T) {
 	driver := newTestShaderDriver(t, NewRuntime())
 	source := shaderTestHeader + `uniform float uValue;
@@ -149,4 +136,17 @@ func TestOpenShaderDriver(t *testing.T) {
 		require.NoError(t, second.draw(dst, 2, 1, source, nil))
 		require.Equal(t, []byte{0, 255, 0, 255, 0, 255, 0, 255}, dst)
 	})
+}
+
+func newTestShaderDriver(t *testing.T, rt *Runtime) shaderDriver {
+	t.Helper()
+
+	driver, err := openShaderDriver(rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(driver.close)
+
+	return driver
 }

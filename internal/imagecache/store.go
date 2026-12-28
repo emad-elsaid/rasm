@@ -9,8 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 )
 
-const defaultBudget = 256 << 20
-
 type key struct {
 	source string
 	target imbuf.ImageFit
@@ -18,6 +16,7 @@ type key struct {
 
 type entry struct {
 	key
+
 	ib            *imbuf.ImBuf
 	used          uint64
 	bytes         int64
@@ -48,6 +47,8 @@ type Store struct {
 	done       []*Request
 	configured bool
 }
+
+const defaultBudget = 256 << 20
 
 // SetBudget sets the eviction threshold in bytes.
 func (c *Store) SetBudget(bytes int64) {

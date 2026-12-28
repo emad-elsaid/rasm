@@ -17,6 +17,7 @@ type ball struct {
 
 type bounceState struct {
 	rasm.Base
+
 	demo  *demo
 	balls []ball
 	last  time.Time

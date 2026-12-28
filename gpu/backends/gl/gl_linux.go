@@ -16,50 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
-// OpenGL ES 2.0 and extension constants.
-const (
-	glDepthTest          = 0x0B71
-	glCullFace           = 0x0B44
-	glBlend              = 0x0BE2
-	glOne                = 0x0001
-	glOneMinusSrcAlpha   = 0x0303
-	glConstantColor      = 0x8001
-	glOneMinusSrcColor   = 0x0301
-	glBlendFuncAdd       = 0x8006
-	glScissorTest        = 0x0C11
-	glColorBufferBit     = 0x4000
-	glTexture2D          = 0x0DE1
-	glTexture0           = 0x84C0
-	glRGBA               = 0x1908
-	glUnsignedByte       = 0x1401
-	glTextureMinFilter   = 0x2801
-	glTextureMagFilter   = 0x2800
-	glTextureWrapS       = 0x2802
-	glTextureWrapT       = 0x2803
-	glLinear             = 0x2601
-	glNearest            = 0x2600
-	glClampToEdge        = 0x812F
-	glMaxTextureSize     = 0x0D33
-	glVertexShader       = 0x8B31
-	glFragmentShader     = 0x8B30
-	glCompileStatus      = 0x8B81
-	glLinkStatus         = 0x8B82
-	glArrayBuffer        = 0x8892
-	glDynamicDraw        = 0x88E8
-	glTriangles          = 0x0004
-	glTriangleStrip      = 0x0005
-	glFloat              = 0x1406
-	glFramebuffer        = 0x8D40
-	glColorAttachment0   = 0x8CE0
-	glFramebufferDone    = 0x8CD5
-	glUnpackAlignment    = 0x0CF5
-	glPackAlignment      = 0x0D05
-	glNoError            = 0
-	glVersionString      = 0x1F02
-	glRendererString     = 0x1F01
-	glShaderInfoLogLimit = 4096
-)
-
 // glAPI is the dynamically bound GLES surface.
 type glAPI struct {
 	lib  uintptr
@@ -129,6 +85,50 @@ type glAPI struct {
 	flush                  func()
 	finish                 func()
 }
+
+// OpenGL ES 2.0 and extension constants.
+const (
+	glDepthTest          = 0x0B71
+	glCullFace           = 0x0B44
+	glBlend              = 0x0BE2
+	glOne                = 0x0001
+	glOneMinusSrcAlpha   = 0x0303
+	glConstantColor      = 0x8001
+	glOneMinusSrcColor   = 0x0301
+	glBlendFuncAdd       = 0x8006
+	glScissorTest        = 0x0C11
+	glColorBufferBit     = 0x4000
+	glTexture2D          = 0x0DE1
+	glTexture0           = 0x84C0
+	glRGBA               = 0x1908
+	glUnsignedByte       = 0x1401
+	glTextureMinFilter   = 0x2801
+	glTextureMagFilter   = 0x2800
+	glTextureWrapS       = 0x2802
+	glTextureWrapT       = 0x2803
+	glLinear             = 0x2601
+	glNearest            = 0x2600
+	glClampToEdge        = 0x812F
+	glMaxTextureSize     = 0x0D33
+	glVertexShader       = 0x8B31
+	glFragmentShader     = 0x8B30
+	glCompileStatus      = 0x8B81
+	glLinkStatus         = 0x8B82
+	glArrayBuffer        = 0x8892
+	glDynamicDraw        = 0x88E8
+	glTriangles          = 0x0004
+	glTriangleStrip      = 0x0005
+	glFloat              = 0x1406
+	glFramebuffer        = 0x8D40
+	glColorAttachment0   = 0x8CE0
+	glFramebufferDone    = 0x8CD5
+	glUnpackAlignment    = 0x0CF5
+	glPackAlignment      = 0x0D05
+	glNoError            = 0
+	glVersionString      = 0x1F02
+	glRendererString     = 0x1F01
+	glShaderInfoLogLimit = 4096
+)
 
 // loadGL binds libGLESv2.so.2, falling back to eglGetProcAddress.
 func loadGL(proc func(string) uintptr) (*glAPI, error) {

@@ -14,10 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestClamp(t *testing.T) {
 	require.InDelta(t, -1, Clamp(-4, -1.5, 0, true, false, true), 0)
 	require.InDelta(t, 3, Clamp(6, 0, 2.5, false, true, true), 0)
@@ -150,22 +146,6 @@ func TestNumber_SetStep(t *testing.T) {
 	nilNumber.SetRange(0, 1)
 	nilNumber.SetStep(1)
 	nilNumber.SetPrecision(0)
-}
-
-func numberRig(t *testing.T) (*rasm.Context, *Number) {
-	t.Helper()
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 160, 40
-	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
-
-	n := rasm.Init(&Number{})
-	root.Add(n)
-	ctx.Layout()
-
-	return ctx, n
 }
 
 func TestField_Display(t *testing.T) {
@@ -832,4 +812,24 @@ func TestEvalNumber(t *testing.T) {
 
 	_, ok = EvalNumber("sqrt(-1)")
 	require.False(t, ok)
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func numberRig(t *testing.T) (*rasm.Context, *Number) {
+	t.Helper()
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	ctx.WinW, ctx.WinH = 160, 40
+	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
+
+	n := rasm.Init(&Number{})
+	root.Add(n)
+	ctx.Layout()
+
+	return ctx, n
 }

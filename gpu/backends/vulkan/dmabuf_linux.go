@@ -19,45 +19,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
-// DRM fourcc codes of the little-endian BGRA byte order the target renders.
-const (
-	DRMFormatARGB8888 = 0x34325241
-	DRMFormatXRGB8888 = 0x34325258
-)
-
-const drmFormatModifier = "VK_EXT_image_drm_format_modifier"
-
-const (
-	stFormatProperties2                 = 1000059002
-	stPhysicalDeviceProperties2         = 1000059001
-	stPhysicalDeviceDrmProperties       = 1000353000
-	stImageFormatProperties2            = 1000059003
-	stPhysicalDeviceImageFormatInfo2    = 1000059004
-	stPhysicalDeviceExternalImageFormat = 1000071000
-	stExternalImageFormatProperties     = 1000071001
-	stExternalMemoryImageCreateInfo     = 1000072001
-	stExportMemoryAllocateInfo          = 1000072002
-	stMemoryDedicatedAllocateInfo       = 1000127001
-	stImportMemoryFdInfoKHR             = 1000074000
-	stMemoryGetFdInfoKHR                = 1000074002
-	stDrmModifierPropertiesList         = 1000158000
-	stPhysicalDeviceImageDrmModifier    = 1000158002
-	stImageDrmModifierListCreateInfo    = 1000158003
-	stImageDrmModifierExplicitCreate    = 1000158004
-	stImageDrmModifierProperties        = 1000158005
-
-	vkImageTilingDrmModifier   = 1000158000
-	vkHandleTypeDmabuf         = 0x200
-	vkExternalFeatureExport    = 0x2
-	vkFormatFeatureColorAttach = 0x80
-	vkFormatFeatureTransferSrc = 0x4000
-	vkMemoryPlane0Aspect       = 0x80
-)
-
-// dmabufImageUsage is the image usage of an exported target: rendered into
-// by the frame, and read back by ReadDmabufImage (a transfer source).
-const dmabufImageUsage = vkImageUsageColorAttachment | vkImageUsageTransferSrc
-
 type formatProperties2 struct {
 	SType                                                       uint32
 	PNext                                                       unsafe.Pointer
@@ -205,6 +166,45 @@ type dmabufState struct {
 	sel      int // selected target index + 1; 0 means the readback target
 	last     int // target of the last submitted frame, using the same encoding
 }
+
+// DRM fourcc codes of the little-endian BGRA byte order the target renders.
+const (
+	DRMFormatARGB8888 = 0x34325241
+	DRMFormatXRGB8888 = 0x34325258
+)
+
+const drmFormatModifier = "VK_EXT_image_drm_format_modifier"
+
+const (
+	stFormatProperties2                 = 1000059002
+	stPhysicalDeviceProperties2         = 1000059001
+	stPhysicalDeviceDrmProperties       = 1000353000
+	stImageFormatProperties2            = 1000059003
+	stPhysicalDeviceImageFormatInfo2    = 1000059004
+	stPhysicalDeviceExternalImageFormat = 1000071000
+	stExternalImageFormatProperties     = 1000071001
+	stExternalMemoryImageCreateInfo     = 1000072001
+	stExportMemoryAllocateInfo          = 1000072002
+	stMemoryDedicatedAllocateInfo       = 1000127001
+	stImportMemoryFdInfoKHR             = 1000074000
+	stMemoryGetFdInfoKHR                = 1000074002
+	stDrmModifierPropertiesList         = 1000158000
+	stPhysicalDeviceImageDrmModifier    = 1000158002
+	stImageDrmModifierListCreateInfo    = 1000158003
+	stImageDrmModifierExplicitCreate    = 1000158004
+	stImageDrmModifierProperties        = 1000158005
+
+	vkImageTilingDrmModifier   = 1000158000
+	vkHandleTypeDmabuf         = 0x200
+	vkExternalFeatureExport    = 0x2
+	vkFormatFeatureColorAttach = 0x80
+	vkFormatFeatureTransferSrc = 0x4000
+	vkMemoryPlane0Aspect       = 0x80
+)
+
+// dmabufImageUsage is the image usage of an exported target: rendered into
+// by the frame, and read back by ReadDmabufImage (a transfer source).
+const dmabufImageUsage = vkImageUsageColorAttachment | vkImageUsageTransferSrc
 
 func mkdev(major, minor int64) uint64 {
 	if major < 0 || major > math.MaxUint32 || minor < 0 || minor > math.MaxUint32 {

@@ -16,6 +16,7 @@ import (
 // Reorderable preserves child identity and commits a move only on drop.
 type Reorderable struct {
 	column.Column
+
 	source, target *rasm.Base
 	dragY, grabY   int
 	OnMove         func(int, int)

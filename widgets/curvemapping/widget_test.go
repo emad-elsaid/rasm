@@ -13,15 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func requirePoints(t *testing.T, want, got []CurvePoint) {
-	t.Helper()
-	require.Len(t, got, len(want))
-
-	for i := range want {
-		require.InDelta(t, want[i].X, got[i].X, 1e-6)
-		require.InDelta(t, want[i].Y, got[i].Y, 1e-6)
-	}
-}
+const maxChannels = 4 // the toolkit curve capacity
 
 func TestCurveMapping_Init(t *testing.T) {
 	t.Run("fixed toolbar", func(t *testing.T) {
@@ -195,8 +187,6 @@ func TestFallbackCurvePoints(t *testing.T) {
 	require.Greater(t, calls, before)
 }
 
-const maxChannels = 4 // the toolkit curve capacity
-
 func TestCurveChannel(t *testing.T) {
 	t.Run("undo a channel removed from the selector", func(t *testing.T) {
 		rgb := []string{"R", "G", "B"}
@@ -275,6 +265,16 @@ func TestCurveChannel(t *testing.T) {
 				require.Nil(t, CurvePointsFor(curve, names[n-1]))
 			}
 		})
+	}
+}
+
+func requirePoints(t *testing.T, want, got []CurvePoint) {
+	t.Helper()
+	require.Len(t, got, len(want))
+
+	for i := range want {
+		require.InDelta(t, want[i].X, got[i].X, 1e-6)
+		require.InDelta(t, want[i].Y, got[i].Y, 1e-6)
 	}
 }
 

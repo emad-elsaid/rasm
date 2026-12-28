@@ -42,6 +42,7 @@ type rotationCache map[rotKey]*rotEntry
 // Text displays text, an icon, or an image.
 type Text struct {
 	rasm.Base
+
 	ImageData               rasm.ImageData
 	String                  string
 	Icon                    icons.Icon
@@ -131,22 +132,6 @@ func (w *Text) CaptionWidth(rd *rasm.Renderer) float32 {
 	return captionWidth(rd, w.String, w.Icon, w.Bold)
 }
 
-func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float32 {
-	w := float32(0)
-	if s != "" {
-		w = rd.TextWidth(s, bold)
-	}
-
-	if !icon.IsZero() {
-		w += 16 * rd.Scale()
-		if s != "" {
-			w += 0.25 * rd.LayoutUnit()
-		}
-	}
-
-	return w
-}
-
 // Pair aligns a caption and value on opposite sides, centering a lone string.
 func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink [4]uint8) {
 	if !name.Visible() || name.String == "" {
@@ -168,6 +153,54 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 	left.Max.X = int(float32(r.Max.X) - PlainWidth(rd, s) - float32(rd.Pad()))
 	name.PresentPadded(left, ink, rasm.AlignLeft, rd.Pad())
 	value.Plain(r, s, ink, rasm.AlignRight, rd.Pad())
+}
+
+// Underline marks the visual intervals of a preedit range in its full line.
+func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, color [4]uint8) {
+	layout := rd.TextLayout(line, false)
+	if layout == nil {
+		return
+	}
+
+	for left, right := range layout.Selection(at, at+len(c.Text)) {
+		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
+	}
+
+	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
+		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
+			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
+		}
+	}
+}
+
+// IconCX returns the icon center along the x-axis, centering unlabeled icons in r.
+func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
+	if label != "" {
+		return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
+	}
+
+	return float32(r.Min.X) + float32(r.Dx())*0.5
+}
+
+// LabelX returns the left edge of the label after the icon and its padding.
+func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
+	return r.Min.X + rd.IconSize() + scalar.IRound(2*rd.Scale())
+}
+
+func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float32 {
+	w := float32(0)
+	if s != "" {
+		w = rd.TextWidth(s, bold)
+	}
+
+	if !icon.IsZero() {
+		w += 16 * rd.Scale()
+		if s != "" {
+			w += 0.25 * rd.LayoutUnit()
+		}
+	}
+
+	return w
 }
 
 // WidgetInfo identifies static text as an accessible label.
@@ -343,24 +376,6 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 	}
 
 	(*c)[key] = entry
-}
-
-// Underline marks the visual intervals of a preedit range in its full line.
-func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, color [4]uint8) {
-	layout := rd.TextLayout(line, false)
-	if layout == nil {
-		return
-	}
-
-	for left, right := range layout.Selection(at, at+len(c.Text)) {
-		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
-	}
-
-	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
-		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
-			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
-		}
-	}
 }
 
 // Fit covers the parent so control-specific insets can vary with the painted state.
@@ -656,20 +671,6 @@ func (w *Text) drawLine(
 	rd.ClipPop()
 
 	return tw
-}
-
-// IconCX returns the icon center along the x-axis, centering unlabeled icons in r.
-func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
-	if label != "" {
-		return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
-	}
-
-	return float32(r.Min.X) + float32(r.Dx())*0.5
-}
-
-// LabelX returns the left edge of the label after the icon and its padding.
-func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
-	return r.Min.X + rd.IconSize() + scalar.IRound(2*rd.Scale())
 }
 
 func (w *Text) drawCaption(rd *rasm.Renderer) {

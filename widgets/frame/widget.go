@@ -26,14 +26,6 @@ type gridAxis struct {
 	total   float32
 }
 
-// Geometry managers.
-const (
-	GeomNone = iota
-	GeomPack
-	GeomGrid
-	GeomPlace
-)
-
 // Item configures a direct child's pack, grid or place manager.
 type Item struct {
 	Manager                    int
@@ -56,6 +48,42 @@ type Layout struct {
 	items   map[*rasm.Base]Item
 	managed [GeomGrid + 1]int
 }
+
+// Frame lays out children using pack, grid, or place.
+type Frame struct {
+	text.Text
+	rasm.Base
+	rasm.Container
+
+	Content         []rasm.Widget
+	CachePaint      bool // Only for static content whose draw callbacks may be skipped.
+	NoPropagate     bool
+	layout          Layout
+	BackgroundColor colors.Color
+	Padding         int
+
+	columns, rows map[uint]track
+	paint         *panelPaint
+}
+
+type panelPaint struct {
+	cache             gpu.PaintCache
+	revision          uint64
+	rect              rasm.Rect
+	epoch             *rasm.LayoutEpoch
+	theme             *theme.Theme
+	scale, fontScale  float32
+	shadow, direction int
+	textShadow        bool
+}
+
+// Geometry managers.
+const (
+	GeomNone = iota
+	GeomPack
+	GeomGrid
+	GeomPlace
+)
 
 // InitLayout binds geometry to its owning container.
 func (l *Layout) InitLayout(owner *rasm.Base) {
@@ -109,33 +137,6 @@ func (l *Layout) Detached(c *rasm.Base) {
 func (l *Layout) Destroy() {
 	l.items = nil
 	clear(l.managed[:])
-}
-
-// Frame lays out children using pack, grid, or place.
-type Frame struct {
-	Content []rasm.Widget
-	text.Text
-	CachePaint  bool // Only for static content whose draw callbacks may be skipped.
-	NoPropagate bool
-	rasm.Base
-	rasm.Container
-	layout          Layout
-	BackgroundColor colors.Color
-	Padding         int
-
-	columns, rows map[uint]track
-	paint         *panelPaint
-}
-
-type panelPaint struct {
-	cache             gpu.PaintCache
-	revision          uint64
-	rect              rasm.Rect
-	epoch             *rasm.LayoutEpoch
-	theme             *theme.Theme
-	scale, fontScale  float32
-	shadow, direction int
-	textShadow        bool
 }
 
 func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
@@ -232,6 +233,20 @@ func (w *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 	(*tracks)[uint(index)] = track{float32(weight), minsize}
 
 	w.Relayout()
+}
+
+// AnchorOffset offsets an anchored child within spare space.
+func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
+	lo, hi := anchor&loBit != 0, anchor&hiBit != 0
+	if lo && !hi {
+		return 0
+	}
+
+	if hi && !lo {
+		return extra
+	}
+
+	return extra / 2
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
@@ -722,20 +737,6 @@ func (w *Frame) SetPadding(px int) {
 // SetNoPropagate prevents child sizes from determining the frame's natural size.
 func (w *Frame) SetNoPropagate(on bool) {
 	w.UpdateStyle(&w.NoPropagate, on, true)
-}
-
-// AnchorOffset offsets an anchored child within spare space.
-func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
-	lo, hi := anchor&loBit != 0, anchor&hiBit != 0
-	if lo && !hi {
-		return 0
-	}
-
-	if hi && !lo {
-		return extra
-	}
-
-	return extra / 2
 }
 
 // Managed reports whether a visible child uses the manager.

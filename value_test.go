@@ -16,6 +16,12 @@ type valueTestWidget struct {
 	propFixture
 }
 
+type pasteTestClass struct {
+	Base
+
+	got *string
+}
+
 func (w *valueTestWidget) ToText() (string, bool) {
 	return "v=" + strconv.Itoa(int(w.Value)), true
 }
@@ -42,22 +48,10 @@ func (w *valueTestWidget) Activate() {
 	w.SetValue(w.Value + 100)
 }
 
-type pasteTestClass struct {
-	Base
-	got *string
-}
-
 func (c *pasteTestClass) FromText(s string) bool {
 	*c.got = s
 
 	return true
-}
-
-func valueNode() *valueTestWidget {
-	w := &valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}}
-	InitBase(w)
-
-	return w
 }
 
 func TestValueKey(t *testing.T) {
@@ -97,6 +91,23 @@ func TestValueWheel(t *testing.T) {
 	require.Zero(t, ValueWheel(n, &input.Event{Delta: 1})) // no Ctrl: the wheel scrolls
 }
 
+func TestPasteValue(t *testing.T) {
+	n := newTestStack().BaseWidget()
+	ctx := NewContext(n)
+	ctx.Clipboard.Set(" \t42 \t")
+	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
+
+	ctx.Clipboard.Set("\u00a042\u00a0")
+	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
+}
+
+func valueNode() *valueTestWidget {
+	w := &valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}}
+	InitBase(w)
+
+	return w
+}
+
 // pasteInto runs the value paste path and returns the parsed text.
 func pasteInto(n *Base) string {
 	var got string
@@ -112,14 +123,4 @@ func pasteInto(n *Base) string {
 	PasteValue(pasteNode)
 
 	return got
-}
-
-func TestPasteValue(t *testing.T) {
-	n := newTestStack().BaseWidget()
-	ctx := NewContext(n)
-	ctx.Clipboard.Set(" \t42 \t")
-	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
-
-	ctx.Clipboard.Set("\u00a042\u00a0")
-	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
 }

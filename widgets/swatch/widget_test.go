@@ -16,18 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
-	t.Helper()
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 320, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
-
-	return ctx, root
-}
-
 func TestSwatch_ColorValue(t *testing.T) {
 	w := rasm.Init(&Swatch{})
 
@@ -182,6 +170,18 @@ func TestSwatch_Press(t *testing.T) {
 		require.Same(t, custom, ctx.Popups.At(0))
 		require.Same(t, sw.BaseWidget(), ctx.Popups.Owner(0))
 	})
+}
+
+func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
+	t.Helper()
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	ctx.WinW, ctx.WinH = 320, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
+
+	return ctx, root
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

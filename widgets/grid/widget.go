@@ -12,9 +12,10 @@ import (
 
 // Grid lays out children in equal-width columns.
 type Grid struct {
-	Content []rasm.Widget
 	rasm.Base
 	flex.Gutters
+
+	Content []rasm.Widget
 	Columns int
 }
 

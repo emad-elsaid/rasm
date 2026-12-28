@@ -12,6 +12,28 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+// ImBuf stores frames consecutively as top-down rows of premultiplied 0xAARRGGBB pixels.
+type ImBuf struct {
+	X, Y   int
+	Frames int
+	FType  int
+	// PixmapFormat identifies the pixel layout, currently always ARGB.
+	PixmapFormat gpu.PixmapFormat
+	Stream       uint64
+	SrcX, SrcY   int
+	SrcFlags     int
+	Crop         [4]float32
+	Loops        int
+	Key          gpu.PixmapKey
+	Size         int
+	Delays       []time.Duration
+	Rect         []uint32
+}
+
+type sentinel string
+
+type decodeBudgetError string
+
 // Decode limits bound each side and the combined pixel count.
 const (
 	ImBufMaxSide   = 1 << 24 // Largest consecutive integer coordinate in a float32 crop.
@@ -60,23 +82,32 @@ const (
 // FitWhole marks cache keys whose dimensions come from decoding the whole image.
 const FitWhole = 0x100
 
-// ImBuf stores frames consecutively as top-down rows of premultiplied 0xAARRGGBB pixels.
-type ImBuf struct {
-	X, Y   int
-	Frames int
-	FType  int
-	// PixmapFormat identifies the pixel layout, currently always ARGB.
-	PixmapFormat gpu.PixmapFormat
-	Stream       uint64
-	SrcX, SrcY   int
-	SrcFlags     int
-	Crop         [4]float32
-	Loops        int
-	Key          gpu.PixmapKey
-	Size         int
-	Delays       []time.Duration
-	Rect         []uint32
-}
+const (
+	// ErrDecode is a corrupt or unsupported image payload.
+	ErrDecode sentinel = "decode failed"
+	// ErrUnsupportedFormat is data whose format could not be recognized.
+	ErrUnsupportedFormat sentinel = "unsupported image format"
+	// ErrBadDimensions is an unusable fit/size request.
+	ErrBadDimensions sentinel = "bad image dimensions"
+	// ErrNoFrame is a frame index outside an animation.
+	ErrNoFrame sentinel = "frame out of range"
+	// ErrNotAnimation is a still image passed to OpenAnim.
+	ErrNotAnimation sentinel = "not an animation"
+	// ErrDecodeBudget reports an animation exceeding the cumulative pixel budget.
+	ErrDecodeBudget decodeBudgetError = decodeBudgetError(ErrDecode) + ": image decode budget exceeded"
+)
+
+// ImBufMaxFileBytes is the default ceiling for LoadFile and ProbeFile
+// (256 MiB). Larger files are rejected with ErrFileTooLarge without
+// reading them; use LoadFileLimit for another ceiling.
+const ImBufMaxFileBytes = 256 << 20
+
+// ImBufMaxProbeBytes bounds ProbeFile's fallback read when the first
+// 64 KiB is not enough for the header (a JPEG's EXIF can sit farther in).
+const ImBufMaxProbeBytes = 8 << 20
+
+// ErrFileTooLarge is a file past the loader's byte ceiling.
+const ErrFileTooLarge sentinel = "image file too large"
 
 // ValidDimensions reports whether a single frame fits the decode limits.
 func ValidDimensions(w, h int) bool {
@@ -111,6 +142,114 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	}
 
 	return ib
+}
+
+// Premultiply converts n straight RGBA pixels to premultiplied 0xAARRGGBB words in dst.
+func Premultiply(dst []uint32, rgba []byte, n int) {
+	for i := range n {
+		p := rgba[i*4:]
+		a := uint32(p[3])
+
+		if a == 255 {
+			dst[i] = 0xFF000000 | uint32(p[0])<<16 | uint32(p[1])<<8 | uint32(p[2])
+		} else {
+			r := uint32(p[0])*a + 128
+			g := uint32(p[1])*a + 128
+			b := uint32(p[2])*a + 128
+
+			r = (r + (r >> 8)) >> 8
+			g = (g + (g >> 8)) >> 8
+			b = (b + (b >> 8)) >> 8
+			dst[i] = a<<24 | r<<16 | g<<8 | b
+		}
+	}
+}
+
+// FromRGBA creates a single-frame image from straight RGBA rows with a byte stride.
+func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
+	if rgba == nil || w <= 0 || h <= 0 {
+		return nil
+	}
+
+	if stride <= 0 {
+		stride = w * 4
+	}
+
+	if int64(stride) < int64(w)*4 ||
+		int64(len(rgba)) < int64(h-1)*int64(stride)+int64(w)*4 {
+		return nil
+	}
+
+	ib := NewImBuf(w, h, 1)
+	if ib == nil {
+		return nil
+	}
+
+	for y := range h {
+		Premultiply(ib.Rect[y*w:(y+1)*w], rgba[y*stride:], w)
+	}
+
+	return ib
+}
+
+// FromARGB creates a single-frame image from premultiplied 0xAARRGGBB words.
+func FromARGB(argb []uint32, w, h int) *ImBuf {
+	if argb == nil || w <= 0 || h <= 0 || int64(len(argb)) < int64(w)*int64(h) {
+		return nil
+	}
+
+	ib := NewImBuf(w, h, 1)
+	if ib == nil {
+		return nil
+	}
+
+	copy(ib.Rect, argb[:w*h])
+
+	return ib
+}
+
+// ReadFileLimit reads encoded media from fsys or disk, defaulting to ImBufMaxFileBytes.
+func ReadFileLimit(fsys fs.FS, path string, maxBytes int) ([]byte, error) {
+	if maxBytes <= 0 {
+		maxBytes = ImBufMaxFileBytes
+	}
+
+	var (
+		f   fs.File
+		err error
+	)
+
+	if fsys == nil {
+		f, err = os.Open(path)
+	} else {
+		f, err = fsys.Open(path)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = f.Close() }()
+
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+
+	if st.Size() > int64(maxBytes) {
+		return nil, ErrFileTooLarge
+	}
+
+	data, err := io.ReadAll(io.LimitReader(f, min(int64(maxBytes), math.MaxInt64-1)+1))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(data) > maxBytes {
+		return nil, ErrFileTooLarge
+	}
+
+	return data, nil
 }
 
 // Count the 96-byte header, delay table padded to 16 bytes and pixel storage.
@@ -220,27 +359,6 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	}
 }
 
-// Premultiply converts n straight RGBA pixels to premultiplied 0xAARRGGBB words in dst.
-func Premultiply(dst []uint32, rgba []byte, n int) {
-	for i := range n {
-		p := rgba[i*4:]
-		a := uint32(p[3])
-
-		if a == 255 {
-			dst[i] = 0xFF000000 | uint32(p[0])<<16 | uint32(p[1])<<8 | uint32(p[2])
-		} else {
-			r := uint32(p[0])*a + 128
-			g := uint32(p[1])*a + 128
-			b := uint32(p[2])*a + 128
-
-			r = (r + (r >> 8)) >> 8
-			g = (g + (g >> 8)) >> 8
-			b = (b + (b >> 8)) >> 8
-			dst[i] = a<<24 | r<<16 | g<<8 | b
-		}
-	}
-}
-
 // unpremultiply converts packed ARGB pixels to straight RGBA bytes.
 func unpremultiply(rgba []byte, src []uint32, n int) {
 	for i := range n {
@@ -263,49 +381,6 @@ func unpremultiply(rgba []byte, src []uint32, n int) {
 		p[2] = uint8(b)
 		p[3] = uint8(a)
 	}
-}
-
-// FromRGBA creates a single-frame image from straight RGBA rows with a byte stride.
-func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
-	if rgba == nil || w <= 0 || h <= 0 {
-		return nil
-	}
-
-	if stride <= 0 {
-		stride = w * 4
-	}
-
-	if int64(stride) < int64(w)*4 ||
-		int64(len(rgba)) < int64(h-1)*int64(stride)+int64(w)*4 {
-		return nil
-	}
-
-	ib := NewImBuf(w, h, 1)
-	if ib == nil {
-		return nil
-	}
-
-	for y := range h {
-		Premultiply(ib.Rect[y*w:(y+1)*w], rgba[y*stride:], w)
-	}
-
-	return ib
-}
-
-// FromARGB creates a single-frame image from premultiplied 0xAARRGGBB words.
-func FromARGB(argb []uint32, w, h int) *ImBuf {
-	if argb == nil || w <= 0 || h <= 0 || int64(len(argb)) < int64(w)*int64(h) {
-		return nil
-	}
-
-	ib := NewImBuf(w, h, 1)
-	if ib == nil {
-		return nil
-	}
-
-	copy(ib.Rect, argb[:w*h])
-
-	return ib
 }
 
 // Texture creates an RGBA texture for a frame or returns nil if unavailable.
@@ -349,13 +424,9 @@ func (ib *ImBuf) frameSlice(frame int) []uint32 {
 	return ib.Rect[frame*n : (frame+1)*n]
 }
 
-type sentinel string
-
 func (e sentinel) Error() string {
 	return string(e)
 }
-
-type decodeBudgetError string
 
 func (e decodeBudgetError) Error() string {
 	return string(e)
@@ -367,75 +438,4 @@ func (decodeBudgetError) Is(target error) bool {
 
 func (decodeBudgetError) Unwrap() error {
 	return ErrDecode
-}
-
-const (
-	// ErrDecode is a corrupt or unsupported image payload.
-	ErrDecode sentinel = "decode failed"
-	// ErrUnsupportedFormat is data whose format could not be recognized.
-	ErrUnsupportedFormat sentinel = "unsupported image format"
-	// ErrBadDimensions is an unusable fit/size request.
-	ErrBadDimensions sentinel = "bad image dimensions"
-	// ErrNoFrame is a frame index outside an animation.
-	ErrNoFrame sentinel = "frame out of range"
-	// ErrNotAnimation is a still image passed to OpenAnim.
-	ErrNotAnimation sentinel = "not an animation"
-	// ErrDecodeBudget reports an animation exceeding the cumulative pixel budget.
-	ErrDecodeBudget decodeBudgetError = decodeBudgetError(ErrDecode) + ": image decode budget exceeded"
-)
-
-// ImBufMaxFileBytes is the default ceiling for LoadFile and ProbeFile
-// (256 MiB). Larger files are rejected with ErrFileTooLarge without
-// reading them; use LoadFileLimit for another ceiling.
-const ImBufMaxFileBytes = 256 << 20
-
-// ImBufMaxProbeBytes bounds ProbeFile's fallback read when the first
-// 64 KiB is not enough for the header (a JPEG's EXIF can sit farther in).
-const ImBufMaxProbeBytes = 8 << 20
-
-// ErrFileTooLarge is a file past the loader's byte ceiling.
-const ErrFileTooLarge sentinel = "image file too large"
-
-// ReadFileLimit reads encoded media from fsys or disk, defaulting to ImBufMaxFileBytes.
-func ReadFileLimit(fsys fs.FS, path string, maxBytes int) ([]byte, error) {
-	if maxBytes <= 0 {
-		maxBytes = ImBufMaxFileBytes
-	}
-
-	var (
-		f   fs.File
-		err error
-	)
-
-	if fsys == nil {
-		f, err = os.Open(path)
-	} else {
-		f, err = fsys.Open(path)
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	defer func() { _ = f.Close() }()
-
-	st, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-
-	if st.Size() > int64(maxBytes) {
-		return nil, ErrFileTooLarge
-	}
-
-	data, err := io.ReadAll(io.LimitReader(f, min(int64(maxBytes), math.MaxInt64-1)+1))
-	if err != nil {
-		return nil, err
-	}
-
-	if len(data) > maxBytes {
-		return nil, ErrFileTooLarge
-	}
-
-	return data, nil
 }

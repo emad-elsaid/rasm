@@ -15,24 +15,6 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-func mustPrepare(t *testing.T, fonts *Resources, text string, size float32) *Run {
-	t.Helper()
-
-	run, _ := fonts.PrepareText("", 0, size, text)
-	require.NotNil(t, run, "prepare %q", text)
-
-	return run
-}
-
-func mustFontBytes(t *testing.T) []byte {
-	t.Helper()
-
-	data, err := DefaultFont()
-	require.NoError(t, err)
-
-	return data
-}
-
 func TestResources_LayoutFragment(t *testing.T) {
 	fonts := fontsIn(t.TempDir())
 	line := fonts.Layout("", FontRTL, 24, "ببب")
@@ -249,14 +231,6 @@ func TestResources_FontGet(t *testing.T) {
 		}
 		require.Greater(t, upper(ital), upper(plain)+1.0)
 	})
-}
-
-func absInt(v int) int {
-	if v < 0 {
-		return -v
-	}
-
-	return v
 }
 
 func TestResources_ResolveFonts(t *testing.T) {
@@ -579,4 +553,30 @@ func TestDefaultFont(t *testing.T) {
 		require.NotEmpty(t, list)
 		require.Equal(t, path, list[0].path, "face_lookup step 2")
 	})
+}
+
+func mustPrepare(t *testing.T, fonts *Resources, text string, size float32) *Run {
+	t.Helper()
+
+	run, _ := fonts.PrepareText("", 0, size, text)
+	require.NotNil(t, run, "prepare %q", text)
+
+	return run
+}
+
+func mustFontBytes(t *testing.T) []byte {
+	t.Helper()
+
+	data, err := DefaultFont()
+	require.NoError(t, err)
+
+	return data
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+
+	return v
 }

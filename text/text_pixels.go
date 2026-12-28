@@ -9,10 +9,6 @@ type Mode uint
 
 const textPixelBudget = 1 << 24
 
-func textAreaFits(width, height int) bool {
-	return width > 0 && height > 0 && width <= textPixelBudget/height
-}
-
 // Paragraph rendering flags can be combined; zero uses fractional grayscale with gamma correction.
 const (
 	TextMonochrome     Mode = 1 << (16 + iota) // Threshold coverage instead of smoothing edges.
@@ -23,6 +19,10 @@ const (
 	TextLCD                                    // Filter horizontal RGB stripes; display at 1:1 on an RGB panel.
 	ModeMask           = TextMonochrome | TextWholeAdvances | TextLinearCoverage | TextSnap | TextHint | TextLCD
 )
+
+func textAreaFits(width, height int) bool {
+	return width > 0 && height > 0 && width <= textPixelBudget/height
+}
 
 func textPalette(fg, bg uint32, mode Mode) [256]uint32 {
 	var palette [256]uint32

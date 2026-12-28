@@ -13,6 +13,7 @@ import (
 type PopoverPanel struct {
 	rasm.Base
 	rasm.Container
+
 	Owner *rasm.Base
 	Body  *rasm.Base
 	place rasm.PopupPlacement

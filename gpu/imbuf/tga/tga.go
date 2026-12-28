@@ -23,6 +23,11 @@ type tgaHeader struct {
 	desc   int
 }
 
+// Decoder returns the TGA codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageTGA, isTGA, probe, decodeTGA)
+}
+
 // Check TGA last because it has no signature beyond a plausible header.
 func isTGA(d []byte) bool {
 	if len(d) < 18 {
@@ -320,11 +325,6 @@ func tgaPackets(d []byte, t tgaHeader, pal []uint32, p int, put func(int, uint32
 	}
 
 	return true
-}
-
-// Decoder returns the TGA codec.
-func Decoder() imbuf.Decoder {
-	return codec.Still(imbuf.ImageTGA, isTGA, probe, decodeTGA)
 }
 
 func probe(data []byte) (width, height int, valid bool) {

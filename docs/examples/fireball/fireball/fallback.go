@@ -8,6 +8,22 @@ import (
 
 const fireNoiseSize = 256
 
+// shared: all software frames sample the same noise texture.
+var fireNoise = func() [fireNoiseSize * fireNoiseSize]float32 {
+	var noise [fireNoiseSize * fireNoiseSize]float32
+
+	state := uint32(0x6d2b79f5)
+	for i := range noise {
+		state ^= state << 13
+		state ^= state >> 17
+		state ^= state << 5
+
+		noise[i] = float32(state>>8) / float32(1<<24)
+	}
+
+	return noise
+}()
+
 func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (r, g, b float64) {
 	// Warp advected noise into rising, curling sheets of flame.
 	wx := dx + (noiseAt(px*0.022, py*0.018+flowTime)-0.5)*0.78
@@ -136,22 +152,6 @@ func shiftFireballColor(r, g, b, shift float64) (red, green, blue float64) {
 		return chroma + m, m, x + m
 	}
 }
-
-// shared: all software frames sample the same noise texture.
-var fireNoise = func() [fireNoiseSize * fireNoiseSize]float32 {
-	var noise [fireNoiseSize * fireNoiseSize]float32
-
-	state := uint32(0x6d2b79f5)
-	for i := range noise {
-		state ^= state << 13
-		state ^= state >> 17
-		state ^= state << 5
-
-		noise[i] = float32(state>>8) / float32(1<<24)
-	}
-
-	return noise
-}()
 
 func noiseAt(x, y float64) float64 {
 	x0 := int(math.Floor(x))

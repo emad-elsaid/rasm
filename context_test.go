@@ -21,21 +21,80 @@ import (
 
 type timerWidget struct{ Base }
 
-func (*timerWidget) Frame() {}
-
 type testTimer struct {
 	delay time.Duration
 	fire  func()
 	stops int
 }
 
-func (t *testTimer) Stop() {
-	t.stops++
-}
-
 type timerHost struct {
 	NoHost
+
 	timers []*testTimer
+}
+
+type virtualTimerHost struct {
+	timerHost
+
+	now   time.Time
+	reads int
+}
+
+type borrowedPanel struct {
+	Base
+
+	onBorrow func()
+}
+
+type redirectEditor struct {
+	Base
+
+	next *Base
+}
+
+type forwardingProbe struct {
+	Base
+
+	forward func() *Base
+}
+
+type redrawProbe struct {
+	stackFixture
+
+	invalidate func()
+}
+
+type closingViewport struct{ stackFixture }
+
+type remountEditor struct {
+	propFixture
+
+	overlay Widget
+	finish  func()
+}
+
+type closingFrame struct{ Base }
+
+type modalFrame struct{ touchTestClass }
+
+type closingDraw struct {
+	Base
+	Container
+
+	draw func()
+}
+
+type wakeProbe struct {
+	Base
+	Container
+
+	frames int
+}
+
+func (*timerWidget) Frame() {}
+
+func (t *testTimer) Stop() {
+	t.stops++
 }
 
 func (*timerHost) CanSchedule() bool {
@@ -50,21 +109,10 @@ func (h *timerHost) After(delay time.Duration, fire func()) Timer {
 	return timer
 }
 
-type virtualTimerHost struct {
-	timerHost
-	now   time.Time
-	reads int
-}
-
 func (h *virtualTimerHost) UIClock() time.Time {
 	h.reads++
 
 	return h.now
-}
-
-type borrowedPanel struct {
-	Base
-	onBorrow func()
 }
 
 func (p *borrowedPanel) BorrowedBody(anchor *Base) *Base {
@@ -73,14 +121,6 @@ func (p *borrowedPanel) BorrowedBody(anchor *Base) *Base {
 	}
 
 	return anchor.ChildBase(0)
-}
-
-func newBorrowedPanel() *Base {
-	panel := InitBase(new(borrowedPanel))
-
-	panel.Meta.Caps |= CapBorrowedBody
-
-	return panel
 }
 
 func TestContext_SetHost(t *testing.T) {
@@ -397,17 +437,6 @@ func TestScrollTake(t *testing.T) {
 	require.False(t, ScrollAtEnd(5, 10, -1))
 }
 
-type redirectEditor struct {
-	Base
-	next *Base
-}
-
-func (e *redirectEditor) ClearEdit() {
-	if ctx := e.Ctx(); ctx.Focus == &e.Base {
-		ctx.TakeFocus(e.next)
-	}
-}
-
 func TestContext_Forget(t *testing.T) {
 	t.Run("hiding an editor preserves focus transferred by ClearEdit", func(t *testing.T) {
 		root := newTestStack()
@@ -506,15 +535,6 @@ func TestContext_HitAt(t *testing.T) {
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
-}
-
-type forwardingProbe struct {
-	Base
-	forward func() *Base
-}
-
-func (n *forwardingProbe) ForwardEvent(EventKind) *Base {
-	return n.forward()
 }
 
 func TestContext_Deliver(t *testing.T) {
@@ -684,25 +704,6 @@ func TestContext_OnFree(t *testing.T) {
 	ctx.Free()
 	require.Nil(t, ctx.cleanup)
 	require.Contains(t, [][]string{{"first"}, {"first", "second"}}, calls)
-}
-
-type redrawProbe struct {
-	stackFixture
-	invalidate func()
-}
-
-func (w *redrawProbe) InvalidateContent() {
-	w.invalidate()
-}
-
-type closingViewport struct{ stackFixture }
-
-func (*closingViewport) DrawTree(*Renderer) {}
-
-func (w *closingViewport) ViewportDamage() image.Rectangle {
-	w.Ctx().Free()
-
-	return NodeRect(w)
 }
 
 func TestBase_RedrawTree(t *testing.T) {
@@ -1137,20 +1138,6 @@ func TestDamageMargin(t *testing.T) {
 		int(float32(DefaultTheme().MenuShadowWidth)*float32(1))+6)
 }
 
-type remountEditor struct {
-	propFixture
-	overlay Widget
-	finish  func()
-}
-
-func (w *remountEditor) TouchOverlay() Widget {
-	return w.overlay
-}
-
-func (w *remountEditor) FinishEdit(bool) {
-	w.finish()
-}
-
 func TestContext_EndEdit(t *testing.T) {
 	for _, during := range []string{"overlay destruction", "finish edit"} {
 		t.Run("detach during "+during, func(t *testing.T) {
@@ -1244,30 +1231,6 @@ func TestContext_EndEdit(t *testing.T) {
 	ctx.EndEdit(false)
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, n.Edit)
-}
-
-type closingFrame struct{ Base }
-
-func (n *closingFrame) Frame() {
-	n.Ctx().Free()
-}
-
-type modalFrame struct{ touchTestClass }
-
-func (n *modalFrame) Frame() {
-	n.Ctx().BeginModal(InitBase(&Base{}))
-}
-
-type closingDraw struct {
-	Base
-	Container
-	draw func()
-}
-
-func (n *closingDraw) Draw(*Renderer) {
-	if n.draw != nil {
-		n.draw()
-	}
 }
 
 func TestContext_RenderFrame(t *testing.T) {
@@ -1909,16 +1872,6 @@ func TestContext_Now(t *testing.T) {
 	require.False(t, now.After(time.Now()))
 }
 
-type wakeProbe struct {
-	Base
-	Container
-	frames int
-}
-
-func (n *wakeProbe) Frame() {
-	n.frames++
-}
-
 func TestContext_RefreshFrameWake(t *testing.T) {
 	t.Run("input-only modal child moves between clocks", func(t *testing.T) {
 		src := NewContext(newTestStack())
@@ -2157,4 +2110,60 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
 		})
 	}
+}
+
+func newBorrowedPanel() *Base {
+	panel := InitBase(new(borrowedPanel))
+
+	panel.Meta.Caps |= CapBorrowedBody
+
+	return panel
+}
+
+func (e *redirectEditor) ClearEdit() {
+	if ctx := e.Ctx(); ctx.Focus == &e.Base {
+		ctx.TakeFocus(e.next)
+	}
+}
+
+func (n *forwardingProbe) ForwardEvent(EventKind) *Base {
+	return n.forward()
+}
+
+func (w *redrawProbe) InvalidateContent() {
+	w.invalidate()
+}
+
+func (*closingViewport) DrawTree(*Renderer) {}
+
+func (w *closingViewport) ViewportDamage() image.Rectangle {
+	w.Ctx().Free()
+
+	return NodeRect(w)
+}
+
+func (w *remountEditor) TouchOverlay() Widget {
+	return w.overlay
+}
+
+func (w *remountEditor) FinishEdit(bool) {
+	w.finish()
+}
+
+func (n *closingFrame) Frame() {
+	n.Ctx().Free()
+}
+
+func (n *modalFrame) Frame() {
+	n.Ctx().BeginModal(InitBase(&Base{}))
+}
+
+func (n *closingDraw) Draw(*Renderer) {
+	if n.draw != nil {
+		n.draw()
+	}
+}
+
+func (n *wakeProbe) Frame() {
+	n.frames++
 }

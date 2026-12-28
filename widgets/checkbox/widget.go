@@ -22,8 +22,27 @@ type Checkbox struct {
 	rasm.Base
 	tooltip.Support
 	Boolean
+
 	Label text.Text
 }
+
+// Boolean shares value and input behavior between boolean controls.
+type Boolean struct {
+	rasm.Binding
+	rasm.ChangeHook
+
+	OnChange      func(bool)
+	Value, Defval float64
+	NoUndo        bool
+	DefaultSet    bool
+	HTML          bool
+	sweeping      bool
+	lastX, lastY  int
+	dragValue     float64
+}
+
+// Indeterminate draws a dash instead of the checkmark.
+const Indeterminate = 1 << 8
 
 // Init binds the checkbox at its final address.
 func (b *Checkbox) Init() {
@@ -88,20 +107,6 @@ func (*Checkbox) WidgetInfo() rasm.Metadata {
 		A11yRole: a11y.RoleCheckbox,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue,
 	}
-}
-
-// Boolean shares value and input behavior between boolean controls.
-type Boolean struct {
-	OnChange func(bool)
-	rasm.Binding
-	rasm.ChangeHook
-	Value, Defval float64
-	NoUndo        bool
-	DefaultSet    bool
-	HTML          bool
-	sweeping      bool
-	lastX, lastY  int
-	dragValue     float64
 }
 
 // ScalarValue returns the current value, where zero means unchecked.
@@ -250,9 +255,6 @@ func (b *Boolean) Activate() {
 	b.SetValue(scalar.Btof(b.Value == 0))
 }
 
-// Indeterminate draws a dash instead of the checkmark.
-const Indeterminate = 1 << 8
-
 // DrawOption paints an option indicator and advances the caption bounds.
 func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state int, check float32) {
 	rt, textX := optionRect(rd, *rect)
@@ -271,6 +273,34 @@ func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state i
 	}
 
 	rect.Min.X = textX
+}
+
+// Sweep samples a stroke at two-pixel intervals, skipping the owner and disabled controls.
+func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool {
+	ctx := owner.Ctx()
+	if ctx == nil {
+		return false
+	}
+
+	dx, dy := float64(x-x0), float64(y-y0)
+	steps := max(int(math.Hypot(dx, dy)/2), 1)
+	changed := false
+
+	for i := 0; i <= steps; i++ {
+		sx := x0 + int(math.Round(dx*float64(i)/float64(steps)))
+		sy := y0 + int(math.Round(dy*float64(i)/float64(steps)))
+		target := ctx.GrabHitAt(sx, sy)
+
+		if target != nil && target != owner && apply(target) {
+			changed = true
+
+			if ctx.Grab != owner {
+				break
+			}
+		}
+	}
+
+	return changed
 }
 
 func optionRect(rd *rasm.Renderer, rect image.Rectangle) (image.Rectangle, int) {
@@ -364,34 +394,6 @@ func (b *Boolean) setBoolean(value float64) bool {
 	b.SetValue(value)
 
 	return true
-}
-
-// Sweep samples a stroke at two-pixel intervals, skipping the owner and disabled controls.
-func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool {
-	ctx := owner.Ctx()
-	if ctx == nil {
-		return false
-	}
-
-	dx, dy := float64(x-x0), float64(y-y0)
-	steps := max(int(math.Hypot(dx, dy)/2), 1)
-	changed := false
-
-	for i := 0; i <= steps; i++ {
-		sx := x0 + int(math.Round(dx*float64(i)/float64(steps)))
-		sy := y0 + int(math.Round(dy*float64(i)/float64(steps)))
-		target := ctx.GrabHitAt(sx, sy)
-
-		if target != nil && target != owner && apply(target) {
-			changed = true
-
-			if ctx.Grab != owner {
-				break
-			}
-		}
-	}
-
-	return changed
 }
 
 // LabelValue returns the control's label.

@@ -25,22 +25,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
-// fenceTimeout bounds GPU waits so a hung device fails over.
-const fenceTimeout = 2 * time.Second
-
-const pushBytes = 8 // viewport width and height
-
-// Subpass dependency constants for the single color attachment.
-const (
-	vkSubpassExternal            = 0xFFFFFFFF
-	vkPipelineStageColorOutput   = 0x00000400
-	vkPipelineStageTransfer      = 0x00001000
-	vkAccessColorAttachmentRead  = 0x00000080
-	vkAccessColorAttachmentWrite = 0x00000100
-	vkAccessTransferRead         = 0x00000800
-	vkDescriptorPoolFreeSet      = 0x0001
-)
-
 // Backend is the headless Vulkan presenter of a gpu.Sink stream.
 type Backend struct {
 	frameOpen                bool
@@ -136,6 +120,22 @@ type Backend struct {
 	dmabufExts bool
 	dma        dmabufState
 }
+
+// fenceTimeout bounds GPU waits so a hung device fails over.
+const fenceTimeout = 2 * time.Second
+
+const pushBytes = 8 // viewport width and height
+
+// Subpass dependency constants for the single color attachment.
+const (
+	vkSubpassExternal            = 0xFFFFFFFF
+	vkPipelineStageColorOutput   = 0x00000400
+	vkPipelineStageTransfer      = 0x00001000
+	vkAccessColorAttachmentRead  = 0x00000080
+	vkAccessColorAttachmentWrite = 0x00000100
+	vkAccessTransferRead         = 0x00000800
+	vkDescriptorPoolFreeSet      = 0x0001
+)
 
 // New creates a headless Vulkan backend with the default config.
 func New() (*Backend, error) {

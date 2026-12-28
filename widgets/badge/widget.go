@@ -16,6 +16,7 @@ type Badge struct {
 	rasm.Base
 	tooltip.Support
 	text.Text
+
 	BackgroundColor *colors.Color // Nil uses the theme fill.
 }
 

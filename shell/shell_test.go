@@ -13,6 +13,7 @@ import (
 
 type progressHost struct {
 	rasm.NoHost
+
 	state int
 	value float32
 }

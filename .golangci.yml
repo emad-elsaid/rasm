@@ -9,10 +9,12 @@ linters:
     - containedctx
     - contextcheck
     - copyloopvar
+    - decorder
     - depguard
     - dupl
     - dupword
     - durationcheck
+    - embeddedstructfieldcheck
     - errchkjson
     - errname
     - errorlint
@@ -31,6 +33,7 @@ linters:
     - gomoddirectives
     - goprintffuncname
     - gosec
+    - grouper
     - iface
     - inamedparam
     - intrange
@@ -45,6 +48,7 @@ linters:
     - nilerr
     - nilnesserr
     - noctx
+    - nlreturn
     - nolintlint
     - perfsprint
     - prealloc
@@ -52,6 +56,7 @@ linters:
     - reassign
     - recvcheck
     - revive
+    - tagalign
     - testableexamples
     - testifylint
     - thelper
@@ -65,12 +70,16 @@ linters:
   settings:
     unused:
       field-writes-are-uses: false
+    decorder:
+      disable-dec-order-check: false
     depguard:
       rules:
         all:
           deny:
             - pkg: reflect$
               desc: Use a type switch or generic assertion instead.
+    embeddedstructfieldcheck:
+      forbid-mutex: true
     exhaustive:
       default-signifies-exhaustive: true
     forbidigo:
@@ -78,6 +87,8 @@ linters:
       forbid:
         - pattern: '^reflect\.'
           msg: Use a type switch or generic assertion instead.
+    funcorder:
+      function: true
     funlen:
       lines: 60
       statements: 40
@@ -91,6 +102,8 @@ linters:
       excludes: [G304, G703]
     govet:
       enable: [nilness, shadow, unusedwrite]
+    grouper:
+      import-require-single-import: true
     nakedret:
       max-func-lines: 5
     nestif:
@@ -106,7 +119,9 @@ linters:
         - name: import-shadowing
         - name: indent-error-flow
         - name: multiline-if-init
+        - name: nested-structs
         - name: receiver-naming
+        - name: struct-tag
         - name: superfluous-else
         - name: unexported-return
         - name: unnecessary-if

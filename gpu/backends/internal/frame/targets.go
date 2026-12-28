@@ -9,9 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
-// TargetSlot starts the descending range below blank (-1) and unbound (-2) textures.
-const TargetSlot = -3
-
 // Surface owns one native color attachment and its sampling view.
 type Surface interface {
 	Render(target gpu.Target, draw gpu.RenderFunc) error
@@ -39,6 +36,9 @@ type target struct {
 	width, height int
 	ready, queued bool
 }
+
+// TargetSlot starts the descending range below blank (-1) and unbound (-2) textures.
+const TargetSlot = -3
 
 // Bind connects one presenter's allocator and draw stream to its borrowed device.
 func (s *Targets) Bind(

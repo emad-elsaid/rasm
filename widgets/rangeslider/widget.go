@@ -19,8 +19,9 @@ import (
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
-	OnChange func(low, high float64)
 	rasm.Base
+
+	OnChange                    func(low, high float64)
 	Label, valueCaption         text.Text
 	Min, Max, Step              float64
 	Low, High                   float64

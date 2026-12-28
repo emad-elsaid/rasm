@@ -109,6 +109,26 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 	require.Equal(t, "ab日本", n.Edit.Text, "an empty primary selection inserts nothing")
 }
 
+func TestHostState_PrimarySendHandler(t *testing.T) {
+	big := strings.Repeat("x", 1<<20)
+
+	t.Run("primary", func(t *testing.T) {
+		h := &hostState{primaryText: big}
+		fd := stalledPipe(t)
+		returnsPromptly(
+			t,
+			func() {
+				h.primarySendHandler(primary_selection.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"})
+			},
+		)
+	})
+	t.Run("drag", func(t *testing.T) {
+		h := &hostState{dragText: big}
+		fd := stalledPipe(t)
+		returnsPromptly(t, func() { h.dragSendHandler(client.DataSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
+	})
+}
+
 // stalledPipe returns a write end whose reader never drains it.
 func stalledPipe(t *testing.T) int {
 	t.Helper()
@@ -136,24 +156,4 @@ func returnsPromptly(t *testing.T, fn func()) {
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("send handler blocked on a reader that never drains")
 	}
-}
-
-func TestHostState_PrimarySendHandler(t *testing.T) {
-	big := strings.Repeat("x", 1<<20)
-
-	t.Run("primary", func(t *testing.T) {
-		h := &hostState{primaryText: big}
-		fd := stalledPipe(t)
-		returnsPromptly(
-			t,
-			func() {
-				h.primarySendHandler(primary_selection.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"})
-			},
-		)
-	})
-	t.Run("drag", func(t *testing.T) {
-		h := &hostState{dragText: big}
-		fd := stalledPipe(t)
-		returnsPromptly(t, func() { h.dragSendHandler(client.DataSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
-	})
 }

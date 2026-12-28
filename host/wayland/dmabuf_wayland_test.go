@@ -25,18 +25,21 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func dmaWords(b []byte) []uint32 {
-	out := make([]uint32, len(b)/4)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(b[i*4:])
-	}
-
-	return out
+type udmabufCreate struct {
+	memfd, flags uint32
+	offset, size uint64
 }
 
-func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
-	return encode(paramsID, 3, bufferID, coordinate(w), coordinate(h), fourcc, flags)
+// dmaFake is a presenter with dmabuf methods that fail on demand.
+type dmaFake struct {
+	fakeSource
+
+	err error
 }
+
+const udmabufCreateIoctl = 0x40187542
+
+const modXTiled = 0x100000000000001
 
 func TestEncodeDmabufCreateParams(t *testing.T) {
 	require.Equal(t, []uint32{5, 12<<16 | 1, 9}, dmaWords(encodeDmabufCreateParams(5, 9)))
@@ -47,77 +50,6 @@ func TestEncodeDmabufCreateParams(t *testing.T) {
 
 	imm := encodeDmabufCreateImmed(9, 11, 64, 48, drmFormatARGB8888, 0)
 	require.Equal(t, []uint32{9, 28<<16 | 3, 11, 64, 48, 0x34325241, 0}, dmaWords(imm))
-}
-
-func dmaArr(b []byte) []byte {
-	n := len(b)
-	if n > math.MaxUint16 {
-		panic("oversized Wayland array")
-	}
-
-	out := make([]byte, 4, 4+len(b)+3)
-	binary.LittleEndian.PutUint32(out, uint32(n))
-
-	out = append(out, b...)
-	for len(out)%4 != 0 {
-		out = append(out, 0)
-	}
-
-	return out
-}
-
-func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint32) {
-	t.Helper()
-
-	fd, err := unix.MemfdCreate("table", unix.MFD_CLOEXEC)
-	require.NoError(t, err)
-
-	b := make([]byte, len(entries)*16)
-	for i, e := range entries {
-		binary.NativeEndian.PutUint32(b[i*16:], e.Fourcc)
-		binary.NativeEndian.PutUint64(b[i*16+8:], e.Modifier)
-	}
-
-	n := len(b)
-	if int64(n) > math.MaxUint32 {
-		t.Fatal("oversized DMA table")
-
-		return -1, 0
-	}
-
-	size := uint32(n)
-
-	if trunc >= 0 {
-		b = b[:trunc]
-	}
-
-	_, err = unix.Write(fd, b)
-	require.NoError(t, err)
-
-	return fd, size
-}
-
-func dmaFdClosed(fd int) bool {
-	_, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0)
-
-	return err == unix.EBADF
-}
-
-func dmaU32(v uint32) []byte {
-	return binary.LittleEndian.AppendUint32(nil, v)
-}
-
-func dmaIdx(i ...uint16) []byte {
-	b := make([]byte, 2*len(i))
-	for k, v := range i {
-		binary.NativeEndian.PutUint16(b[k*2:], v)
-	}
-
-	return dmaArr(b)
-}
-
-func dmaDev(v uint64) []byte {
-	return dmaArr(binary.NativeEndian.AppendUint64(nil, v))
 }
 
 func TestHostState_DmabufFormats(t *testing.T) {
@@ -231,28 +163,6 @@ func TestDmabufGlobal_Dispatch(t *testing.T) {
 	}
 }
 
-func immediateBuffer(t *testing.T, h *hostState, w, height int, plane dmabufPlane) *client.Buffer {
-	t.Helper()
-
-	ctx := h.dmabuf.Context()
-	p := &dmabufParams{h: h}
-	ctx.Register(p)
-
-	defer func() {
-		_ = writeIDs(p, 0)
-		ctx.Unregister(p)
-	}()
-
-	require.NoError(t, ctx.WriteMsg(encodeDmabufCreateParams(h.dmabuf.ID(), p.ID()), nil))
-	require.NoError(t, ctx.WriteMsg(encodeDmabufAdd(p.ID(), 0, plane, drmModLinear), unix.UnixRights(plane.FD)))
-
-	buf := client.NewBuffer(ctx)
-	msg := encodeDmabufCreateImmed(p.ID(), buf.ID(), w, height, drmFormatXRGB8888, 0)
-	require.NoError(t, ctx.WriteMsg(msg, nil))
-
-	return buf
-}
-
 func TestHostState_DmabufCreateAsync(t *testing.T) {
 	t.Run("DmabufCreateNoGlobal", func(t *testing.T) {
 		probe := &dmabufSet{w: 8, h: 8}
@@ -341,63 +251,6 @@ func TestHostState_DmabufCreateAsync(t *testing.T) {
 	})
 }
 
-type udmabufCreate struct {
-	memfd, flags uint32
-	offset, size uint64
-}
-
-const udmabufCreateIoctl = 0x40187542
-
-// udmabuf makes a linear DMA-BUF using /dev/udmabuf.
-func udmabuf(t *testing.T, size int) int {
-	t.Helper()
-
-	dfd, err := unix.Open("/dev/udmabuf", unix.O_RDWR|unix.O_CLOEXEC, 0)
-	if err != nil {
-		t.Fatalf("udmabuf unusable: %v", err)
-	}
-
-	defer func() { _ = unix.Close(dfd) }()
-
-	mfd, err := unix.MemfdCreate("udma", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
-	require.NoError(t, err)
-
-	defer func() { _ = unix.Close(mfd) }()
-
-	require.NoError(t, unix.Ftruncate(mfd, int64(size)))
-
-	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
-	require.NoError(t, err)
-
-	if mfd < 0 || mfd > math.MaxInt32 || size <= 0 {
-		t.Fatal("invalid udmabuf parameters")
-
-		return -1
-	}
-
-	c := udmabufCreate{memfd: uint32(mfd), size: uint64(size)}
-	r, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(dfd), udmabufCreateIoctl, uintptr(unsafe.Pointer(&c)))
-
-	if e != 0 {
-		t.Fatalf("UDMABUF_CREATE: %v", e)
-	}
-
-	return int(r)
-}
-
-func liveDmabufWindow(t *testing.T) *Window {
-	t.Helper()
-	t.Setenv("RASM_UI_SCALE", "1")
-
-	win, err := NewWindow("dmabuf test", rasm.NewContext(rasm.Init(&column.Column{})), 64, 64)
-	require.NoError(t, err)
-	t.Cleanup(win.Free)
-	win.Show()
-	require.NoError(t, win.RenderNow())
-
-	return win
-}
-
 func TestDmabufParams_Dispatch(t *testing.T) {
 	h := &hostState{}
 
@@ -439,16 +292,6 @@ func TestEncodeDmabufCreate(t *testing.T) {
 		[]uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0},
 		dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)),
 	)
-}
-
-const modXTiled = 0x100000000000001
-
-func dmaFmts(mods ...uint64) []dmabufFormat {
-	return []dmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
-}
-
-func vkFmts(mods ...uint64) []gpu.DmabufFormat {
-	return []gpu.DmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
 }
 
 func TestDmabufNegotiate(t *testing.T) {
@@ -622,34 +465,6 @@ func TestDmabufSet_Acquire(t *testing.T) {
 	require.Equal(t, 1, s.acquire())
 }
 
-// dmaFake is a presenter with dmabuf methods that fail on demand.
-type dmaFake struct {
-	fakeSource
-	err error
-}
-
-func (f *dmaFake) DrmDevices() (primary, render uint64, ok bool) {
-	return 0, 0, false
-}
-
-func (f *dmaFake) DmabufFormats() []gpu.DmabufFormat {
-	return vkFmts(drmModLinear)
-}
-
-func (f *dmaFake) FreeDmabufImages() {}
-
-func (f *dmaFake) UseDmabufImage(int) error {
-	return f.err
-}
-
-func (f *dmaFake) Err() error {
-	return f.err
-}
-
-func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]gpu.DmabufImage, error) {
-	return nil, errors.New("no images")
-}
-
 func TestHostState_DmaEnsure(t *testing.T) {
 	t.Run("SinkWithoutDamageHookUsesReadback", func(t *testing.T) {
 		h := &hostState{dmabuf: &dmabufGlobal{}}
@@ -767,4 +582,190 @@ func TestHostState_PresentDmabuf(t *testing.T) {
 
 		wg.Wait()
 	})
+}
+
+func dmaWords(b []byte) []uint32 {
+	out := make([]uint32, len(b)/4)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(b[i*4:])
+	}
+
+	return out
+}
+
+func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
+	return encode(paramsID, 3, bufferID, coordinate(w), coordinate(h), fourcc, flags)
+}
+
+func dmaArr(b []byte) []byte {
+	n := len(b)
+	if n > math.MaxUint16 {
+		panic("oversized Wayland array")
+	}
+
+	out := make([]byte, 4, 4+len(b)+3)
+	binary.LittleEndian.PutUint32(out, uint32(n))
+
+	out = append(out, b...)
+	for len(out)%4 != 0 {
+		out = append(out, 0)
+	}
+
+	return out
+}
+
+func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint32) {
+	t.Helper()
+
+	fd, err := unix.MemfdCreate("table", unix.MFD_CLOEXEC)
+	require.NoError(t, err)
+
+	b := make([]byte, len(entries)*16)
+	for i, e := range entries {
+		binary.NativeEndian.PutUint32(b[i*16:], e.Fourcc)
+		binary.NativeEndian.PutUint64(b[i*16+8:], e.Modifier)
+	}
+
+	n := len(b)
+	if int64(n) > math.MaxUint32 {
+		t.Fatal("oversized DMA table")
+
+		return -1, 0
+	}
+
+	size := uint32(n)
+
+	if trunc >= 0 {
+		b = b[:trunc]
+	}
+
+	_, err = unix.Write(fd, b)
+	require.NoError(t, err)
+
+	return fd, size
+}
+
+func dmaFdClosed(fd int) bool {
+	_, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0)
+
+	return err == unix.EBADF
+}
+
+func dmaU32(v uint32) []byte {
+	return binary.LittleEndian.AppendUint32(nil, v)
+}
+
+func dmaIdx(i ...uint16) []byte {
+	b := make([]byte, 2*len(i))
+	for k, v := range i {
+		binary.NativeEndian.PutUint16(b[k*2:], v)
+	}
+
+	return dmaArr(b)
+}
+
+func dmaDev(v uint64) []byte {
+	return dmaArr(binary.NativeEndian.AppendUint64(nil, v))
+}
+
+func immediateBuffer(t *testing.T, h *hostState, w, height int, plane dmabufPlane) *client.Buffer {
+	t.Helper()
+
+	ctx := h.dmabuf.Context()
+	p := &dmabufParams{h: h}
+	ctx.Register(p)
+
+	defer func() {
+		_ = writeIDs(p, 0)
+		ctx.Unregister(p)
+	}()
+
+	require.NoError(t, ctx.WriteMsg(encodeDmabufCreateParams(h.dmabuf.ID(), p.ID()), nil))
+	require.NoError(t, ctx.WriteMsg(encodeDmabufAdd(p.ID(), 0, plane, drmModLinear), unix.UnixRights(plane.FD)))
+
+	buf := client.NewBuffer(ctx)
+	msg := encodeDmabufCreateImmed(p.ID(), buf.ID(), w, height, drmFormatXRGB8888, 0)
+	require.NoError(t, ctx.WriteMsg(msg, nil))
+
+	return buf
+}
+
+// udmabuf makes a linear DMA-BUF using /dev/udmabuf.
+func udmabuf(t *testing.T, size int) int {
+	t.Helper()
+
+	dfd, err := unix.Open("/dev/udmabuf", unix.O_RDWR|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatalf("udmabuf unusable: %v", err)
+	}
+
+	defer func() { _ = unix.Close(dfd) }()
+
+	mfd, err := unix.MemfdCreate("udma", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
+	require.NoError(t, err)
+
+	defer func() { _ = unix.Close(mfd) }()
+
+	require.NoError(t, unix.Ftruncate(mfd, int64(size)))
+
+	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
+	require.NoError(t, err)
+
+	if mfd < 0 || mfd > math.MaxInt32 || size <= 0 {
+		t.Fatal("invalid udmabuf parameters")
+
+		return -1
+	}
+
+	c := udmabufCreate{memfd: uint32(mfd), size: uint64(size)}
+	r, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(dfd), udmabufCreateIoctl, uintptr(unsafe.Pointer(&c)))
+
+	if e != 0 {
+		t.Fatalf("UDMABUF_CREATE: %v", e)
+	}
+
+	return int(r)
+}
+
+func liveDmabufWindow(t *testing.T) *Window {
+	t.Helper()
+	t.Setenv("RASM_UI_SCALE", "1")
+
+	win, err := NewWindow("dmabuf test", rasm.NewContext(rasm.Init(&column.Column{})), 64, 64)
+	require.NoError(t, err)
+	t.Cleanup(win.Free)
+	win.Show()
+	require.NoError(t, win.RenderNow())
+
+	return win
+}
+
+func dmaFmts(mods ...uint64) []dmabufFormat {
+	return []dmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
+}
+
+func vkFmts(mods ...uint64) []gpu.DmabufFormat {
+	return []gpu.DmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
+}
+
+func (f *dmaFake) DrmDevices() (primary, render uint64, ok bool) {
+	return 0, 0, false
+}
+
+func (f *dmaFake) DmabufFormats() []gpu.DmabufFormat {
+	return vkFmts(drmModLinear)
+}
+
+func (f *dmaFake) FreeDmabufImages() {}
+
+func (f *dmaFake) UseDmabufImage(int) error {
+	return f.err
+}
+
+func (f *dmaFake) Err() error {
+	return f.err
+}
+
+func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]gpu.DmabufImage, error) {
+	return nil, errors.New("no images")
 }

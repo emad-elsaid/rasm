@@ -17,10 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func rgb(c [4]uint8) uint32 {
-	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
-}
-
 func TestBadge_SetBackgroundColor(t *testing.T) {
 	b := rasm.Init(&badge.Badge{})
 	bg := &colors.Color{2, 0, 0, 1}
@@ -155,4 +151,8 @@ func TestBadge_Init(t *testing.T) {
 
 		require.InDelta(t, 0.5, animated.HeightUnits, 1e-4)
 	})
+}
+
+func rgb(c [4]uint8) uint32 {
+	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 }

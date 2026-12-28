@@ -14,6 +14,7 @@ import (
 type Image struct {
 	rasm.Base
 	rasm.ImageData
+
 	Source string // Initial path, consumed by Init.
 	FS     fs.FS  // Initial filesystem, consumed by Init.
 }

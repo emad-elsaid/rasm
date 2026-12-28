@@ -10,24 +10,8 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scrollphysics"
 )
 
-const (
-	touchSlopDP     = 8.0
-	longPress       = 500 * time.Millisecond
-	touchOff        = -100000
-	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
-	touchMinDegrees = 0.01
-)
-
 // Contact roles.
 type contactRole int
-
-const (
-	contactFree contactRole = iota
-	contactLead
-	contactPair
-	contactRaw
-	contactIdle
-)
 
 type touchContact struct {
 	id   int
@@ -38,17 +22,6 @@ type touchContact struct {
 
 // TouchState tracks the gesture shared by non-raw contacts.
 type TouchState int
-
-// Gesture states from first contact until all fingers lift.
-const (
-	TouchIdle TouchState = iota
-	TouchTap
-	TouchPress
-	TouchScroll
-	TouchPinch
-	TouchSpent
-	TouchControl
-)
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
@@ -75,6 +48,38 @@ type touch struct {
 	FlingDoneX, FlingDoneY float32
 	FlingT0                time.Time // Zero when no fling is active.
 }
+
+// TouchHandler receives individual contacts instead of synthesized pointer gestures.
+type TouchHandler interface {
+	Touch(e *input.Event, id, phase int) int
+}
+
+const (
+	touchSlopDP     = 8.0
+	longPress       = 500 * time.Millisecond
+	touchOff        = -100000
+	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
+	touchMinDegrees = 0.01
+)
+
+const (
+	contactFree contactRole = iota
+	contactLead
+	contactPair
+	contactRaw
+	contactIdle
+)
+
+// Gesture states from first contact until all fingers lift.
+const (
+	TouchIdle TouchState = iota
+	TouchTap
+	TouchPress
+	TouchScroll
+	TouchPinch
+	TouchSpent
+	TouchControl
+)
 
 func touchInit(t *touch) {
 	*t = touch{}
@@ -106,11 +111,6 @@ func (t *touch) find(id int) int {
 	}
 
 	return -1
-}
-
-// TouchHandler receives individual contacts instead of synthesized pointer gestures.
-type TouchHandler interface {
-	Touch(e *input.Event, id, phase int) int
 }
 
 func touchPairMetrics(t *touch) (cx, cy, dist, angle float32) {

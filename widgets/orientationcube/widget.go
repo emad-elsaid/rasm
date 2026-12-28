@@ -19,24 +19,25 @@ type View struct {
 	Yaw, Pitch float64
 }
 
+// OrientationCube selects an axis view on click or orbits on drag.
+type OrientationCube struct {
+	rasm.Base
+
+	OnChange             func(View)
+	caption              text.Text
+	Orientation, initial View
+	Snap                 float64
+	start                complex128
+	pressed, hot         int
+	dragging             bool
+}
+
 // Axes returns orthographic unit vectors with real right and imaginary down.
 func (v View) Axes() [3]complex128 {
 	s, c := math.Sincos(v.Yaw)
 	t, u := math.Sincos(v.Pitch)
 
 	return [3]complex128{complex(c, s*t), complex(0, -u), complex(-s, c*t)}
-}
-
-// OrientationCube selects an axis view on click or orbits on drag.
-type OrientationCube struct {
-	OnChange func(View)
-	caption  text.Text
-	rasm.Base
-	Orientation, initial View
-	Snap                 float64
-	start                complex128
-	pressed, hot         int
-	dragging             bool
 }
 
 // Init binds the orientationcube at its final address.

@@ -22,6 +22,17 @@ type Session struct {
 	timers    []*timer
 }
 
+type sessionHost struct {
+	rasm.HostFuncs
+
+	session *Session
+}
+
+type timer struct {
+	due  time.Duration
+	fire func()
+}
+
 // New binds root and lays it out at the given positive pixel dimensions.
 func New(root rasm.Widget, width, height int) *Session {
 	if !validSize(width, height) {
@@ -30,12 +41,13 @@ func New(root rasm.Widget, width, height int) *Session {
 
 	s := &Session{Ctx: Bind(root)}
 
-	s.Ctx.SetHost(sessionHost{s, rasm.HostFuncs{
+	s.Ctx.SetHost(sessionHost{
+		session:      s,
 		ClipGetFunc:  func() (string, bool) { return s.clipboard, true },
 		ClipSetFunc:  func(text string) { s.clipboard = text },
 		CanSchedule_: true,
 		AfterFunc:    s.after,
-	}})
+	})
 	s.Resize(width, height)
 
 	return s
@@ -46,11 +58,6 @@ func (s *Session) Close() {
 	s.Ctx.Free()
 
 	s.timers = nil
-}
-
-type sessionHost struct {
-	session *Session
-	rasm.HostFuncs
 }
 
 func (h sessionHost) UIClock() time.Time {
@@ -253,11 +260,6 @@ func (s *Session) after(delay time.Duration, fire func()) rasm.Timer {
 	s.timers = slices.Insert(s.timers, i, t)
 
 	return t
-}
-
-type timer struct {
-	due  time.Duration
-	fire func()
 }
 
 // Stop prevents the pending callback from firing.

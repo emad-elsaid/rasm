@@ -19,6 +19,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type debugMessages func(uint32, int32, uintptr, *uint32, uintptr, *uint32, uintptr, []byte) uint32
+
 func TestGlAPI_BuildProgram(t *testing.T) {
 	t.Run("GLSL", func(t *testing.T) {
 		box, err := os.ReadFile("../internal/frame/rounded.glsl")
@@ -124,8 +126,6 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		checkDebugLog(t, b.gl, messages, false)
 	})
 }
-
-type debugMessages func(uint32, int32, uintptr, *uint32, uintptr, *uint32, uintptr, []byte) uint32
 
 func checkDebugLog(t *testing.T, gl *glAPI, messages debugMessages, probe bool) {
 	t.Helper()

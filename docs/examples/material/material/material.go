@@ -14,6 +14,7 @@ import (
 // Material displays a textured sphere.
 type Material struct {
 	rasm.Base
+
 	factor func(float64, float64) float64
 	colors *Palette
 	sphere gpu.Pixmap

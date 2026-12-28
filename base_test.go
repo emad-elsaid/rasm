@@ -15,18 +15,83 @@ import (
 type acceptFixture struct {
 	Base
 	Container
-	accept func(*Base) bool
-}
 
-func (c *acceptFixture) Accept(child *Base) bool {
-	return c.accept(child)
+	accept func(*Base) bool
 }
 
 type detachFixture struct {
 	Base
 	Container
+
 	detach   func(*Base)
 	detached func(*Base)
+}
+
+type propFixture struct {
+	Base
+	Container
+	ChangeHook
+	AnimationProgress
+
+	Edit      *text.Editor
+	Collapsed bool
+	Value     float64
+	Text      string
+}
+
+type freeFixture struct {
+	Base
+	Container
+
+	free func()
+}
+
+type pressFixture struct{ Base }
+
+type stackFixture struct {
+	Base
+	Container
+}
+
+type rowFixture struct{ Base }
+
+type captionFixture struct {
+	Base
+
+	Text string
+}
+
+type declaredChildrenFixture struct {
+	Base
+
+	first, second Widget
+}
+
+type incompleteFixture struct{ Base }
+
+type acceptingClass struct {
+	Base
+	Container
+
+	accept func(child *Base) bool
+}
+
+type baseOfTestWidget struct{ Base }
+
+type animationFixture struct {
+	Base
+
+	refs int
+}
+
+type clockFixture struct {
+	animationFixture
+
+	clock *anim.Player
+}
+
+func (c *acceptFixture) Accept(child *Base) bool {
+	return c.accept(child)
 }
 
 func (c *detachFixture) Detach(child *Base) {
@@ -65,126 +130,6 @@ func TestBase_MoveHandlers(t *testing.T) {
 	require.Empty(t, calls)
 }
 
-type propFixture struct {
-	Base
-	Container
-	ChangeHook
-	AnimationProgress
-	Edit      *text.Editor
-	Collapsed bool
-	Value     float64
-	Text      string
-}
-
-func newPropFixture() *propFixture {
-	w := &propFixture{}
-	InitBase(w, w.Component())
-
-	return w
-}
-
-func (w *propFixture) ActiveEdit() *text.Editor {
-	return w.Edit
-}
-
-func (w *propFixture) ClearEdit() {
-	w.Edit = nil
-}
-
-func (w *propFixture) IsCollapsed() bool {
-	return w.Collapsed
-}
-
-func (w *propFixture) ScalarValue() float64 {
-	return w.Value
-}
-
-func (w *propFixture) SetValue(value float64) {
-	RecordUndo(w, UndoNumber)
-
-	w.Value = value
-	Changed(w)
-}
-
-func (w *propFixture) TextValue() string {
-	return w.Text
-}
-
-func (w *propFixture) SetTextValue(value string) {
-	w.Text = value
-}
-
-func (w *propFixture) SetValueString(value string) {
-	RecordUndo(w, UndoText)
-
-	w.Text = value
-	Changed(w)
-}
-
-type freeFixture struct {
-	Base
-	Container
-	free func()
-}
-
-func (c *freeFixture) Destroy() {
-	c.free()
-}
-
-type pressFixture struct{ Base }
-
-func (*pressFixture) Press(*input.Event) int {
-	return 1
-}
-
-type stackFixture struct {
-	Base
-	Container
-}
-
-func newTestStack(children ...Widget) *stackFixture {
-	w := &stackFixture{}
-
-	w.Meta = Metadata{Name: "column"}
-
-	InitBase(w, w.Component())
-
-	for _, c := range children {
-		w.Add(c)
-	}
-
-	return w
-}
-
-type rowFixture struct{ Base }
-
-func newTestRow() *rowFixture {
-	w := &rowFixture{}
-	InitBase(w)
-
-	w.Meta.Name = "row"
-
-	return w
-}
-
-type captionFixture struct {
-	Base
-	Text string
-}
-
-func newTestCaption(label string) *captionFixture {
-	w := &captionFixture{}
-	InitBase(w)
-
-	w.Text = label
-
-	return w
-}
-
-func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
-	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
-}
-
 func TestBase_Init(t *testing.T) {
 	w := &captionFixture{Text: "Title"}
 
@@ -196,32 +141,6 @@ func TestBase_Init(t *testing.T) {
 	InitBase(w)
 	widget.Init()
 	require.Same(t, w, w.Widget())
-}
-
-type declaredChildrenFixture struct {
-	Base
-	first, second Widget
-}
-
-func (*declaredChildrenFixture) ChildCount() int {
-	return 2
-}
-
-func (w *declaredChildrenFixture) Child(i int) Widget {
-	switch i {
-	case 0:
-		return w.first
-	case 1:
-		return w.second
-	}
-
-	return nil
-}
-
-type incompleteFixture struct{ Base }
-
-func (*incompleteFixture) ChildCount() int {
-	return 1
 }
 
 func TestBase_InitChildren(t *testing.T) {
@@ -622,16 +541,6 @@ func TestBase_Free(t *testing.T) {
 	})
 }
 
-type acceptingClass struct {
-	Base
-	Container
-	accept func(child *Base) bool
-}
-
-func (c *acceptingClass) Accept(child *Base) bool {
-	return c.accept(child)
-}
-
 func TestContainer_Remove(t *testing.T) {
 	t.Run("cleanup disables playback", func(t *testing.T) {
 		parent := newTestStack(newTestStack())
@@ -863,8 +772,6 @@ func TestContainer_AddAt(t *testing.T) {
 	require.Zero(t, from.ChildCount())
 }
 
-type baseOfTestWidget struct{ Base }
-
 func TestBaseOf(t *testing.T) {
 	t.Run("BaseOfNilWidget", func(t *testing.T) {
 		var widget *baseOfTestWidget
@@ -878,32 +785,6 @@ func TestBaseOf(t *testing.T) {
 		widget := &baseOfTestWidget{}
 		require.Same(t, &widget.Base, BaseOf(widget))
 	})
-}
-
-type animationFixture struct {
-	Base
-	refs int
-}
-
-func (w *animationFixture) RetainAnimation() {
-	w.refs++
-}
-
-func (w *animationFixture) ReleaseAnimation() {
-	w.refs--
-}
-
-type clockFixture struct {
-	animationFixture
-	clock *anim.Player
-}
-
-func (w *clockFixture) AnimationClock() *anim.Player {
-	return w.clock
-}
-
-func (w *clockFixture) AnimationOwner() any {
-	return w.clock
 }
 
 func TestAnimationOwner(t *testing.T) {
@@ -1250,4 +1131,132 @@ func TestBase_AnimationClock(t *testing.T) {
 		w.Free()
 		require.False(t, w.AnimationPlayer().Player().Active())
 	})
+}
+
+func newPropFixture() *propFixture {
+	w := &propFixture{}
+	InitBase(w, w.Component())
+
+	return w
+}
+
+func (w *propFixture) ActiveEdit() *text.Editor {
+	return w.Edit
+}
+
+func (w *propFixture) ClearEdit() {
+	w.Edit = nil
+}
+
+func (w *propFixture) IsCollapsed() bool {
+	return w.Collapsed
+}
+
+func (w *propFixture) ScalarValue() float64 {
+	return w.Value
+}
+
+func (w *propFixture) SetValue(value float64) {
+	RecordUndo(w, UndoNumber)
+
+	w.Value = value
+	Changed(w)
+}
+
+func (w *propFixture) TextValue() string {
+	return w.Text
+}
+
+func (w *propFixture) SetTextValue(value string) {
+	w.Text = value
+}
+
+func (w *propFixture) SetValueString(value string) {
+	RecordUndo(w, UndoText)
+
+	w.Text = value
+	Changed(w)
+}
+
+func (c *freeFixture) Destroy() {
+	c.free()
+}
+
+func (*pressFixture) Press(*input.Event) int {
+	return 1
+}
+
+func newTestStack(children ...Widget) *stackFixture {
+	w := &stackFixture{}
+
+	w.Meta = Metadata{Name: "column"}
+
+	InitBase(w, w.Component())
+
+	for _, c := range children {
+		w.Add(c)
+	}
+
+	return w
+}
+
+func newTestRow() *rowFixture {
+	w := &rowFixture{}
+	InitBase(w)
+
+	w.Meta.Name = "row"
+
+	return w
+}
+
+func newTestCaption(label string) *captionFixture {
+	w := &captionFixture{}
+	InitBase(w)
+
+	w.Text = label
+
+	return w
+}
+
+func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
+	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
+}
+
+func (*declaredChildrenFixture) ChildCount() int {
+	return 2
+}
+
+func (w *declaredChildrenFixture) Child(i int) Widget {
+	switch i {
+	case 0:
+		return w.first
+	case 1:
+		return w.second
+	}
+
+	return nil
+}
+
+func (*incompleteFixture) ChildCount() int {
+	return 1
+}
+
+func (c *acceptingClass) Accept(child *Base) bool {
+	return c.accept(child)
+}
+
+func (w *animationFixture) RetainAnimation() {
+	w.refs++
+}
+
+func (w *animationFixture) ReleaseAnimation() {
+	w.refs--
+}
+
+func (w *clockFixture) AnimationClock() *anim.Player {
+	return w.clock
+}
+
+func (w *clockFixture) AnimationOwner() any {
+	return w.clock
 }

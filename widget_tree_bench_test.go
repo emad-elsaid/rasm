@@ -13,27 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-func benchTree() *rasm.Base {
-	root := rasm.Init(&column.Column{})
-	for range 8 {
-		line := rasm.Init(&row.Row{})
-
-		for range 4 {
-			l := rasm.Init(&text.Text{})
-			l.SetText("Label text")
-			line.Add(l)
-
-			btn := rasm.Init(&button.Button{})
-			btn.SetText("Button")
-			line.Add(btn)
-		}
-
-		root.Add(line)
-	}
-
-	return &root.Base
-}
-
 func BenchmarkBase_ChildBases(b *testing.B) {
 	fixed := &fixedSidebar{Spacing: flex.NoGap}
 	fixed.Init()
@@ -155,4 +134,25 @@ func BenchmarkParallelDraw(b *testing.B) {
 			_, _ = rg.ctx.Render(rg.r, 800, 600, true)
 		}
 	})
+}
+
+func benchTree() *rasm.Base {
+	root := rasm.Init(&column.Column{})
+	for range 8 {
+		line := rasm.Init(&row.Row{})
+
+		for range 4 {
+			l := rasm.Init(&text.Text{})
+			l.SetText("Label text")
+			line.Add(l)
+
+			btn := rasm.Init(&button.Button{})
+			btn.SetText("Button")
+			line.Add(btn)
+		}
+
+		root.Add(line)
+	}
+
+	return &root.Base
 }

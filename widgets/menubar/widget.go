@@ -12,11 +12,12 @@ import (
 
 // Menubar groups pulldowns on the left and other controls on the right.
 type Menubar struct {
-	Right   []rasm.Widget
-	Content []rasm.Widget
 	rasm.Base
 	rasm.Container
-	layout flex.Layout
+
+	Right   []rasm.Widget
+	Content []rasm.Widget
+	layout  flex.Layout
 }
 
 // Init binds the menubar at its final address.

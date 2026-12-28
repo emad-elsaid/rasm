@@ -13,15 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func hdrBuild(res string, scanlines ...[]byte) []byte {
-	d := []byte("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + res + "\n")
-	for _, s := range scanlines {
-		d = append(d, s...)
-	}
-
-	return d
-}
-
 func TestDecodeHDR(t *testing.T) {
 	set := imbuf.NewDecoders(Decoder())
 
@@ -113,4 +104,13 @@ func TestImbSRGBTable(t *testing.T) {
 	require.Equal(t, byte(188), lut[2048], "0.5 linear is sRGB 188")
 	require.Equal(t, uint32(0), imbSRGB(&lut, -1))
 	require.Equal(t, uint32(255), imbSRGB(&lut, 2))
+}
+
+func hdrBuild(res string, scanlines ...[]byte) []byte {
+	d := []byte("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + res + "\n")
+	for _, s := range scanlines {
+		d = append(d, s...)
+	}
+
+	return d
 }

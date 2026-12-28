@@ -19,6 +19,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type dialogWindow struct {
+	rasm.HostWindow
+
+	open   bool
+	shown  int
+	pumped int
+	closed int
+	freed  int
+}
+
 func TestFilebrowser_Arrange(t *testing.T) {
 	fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 	defer fb.Free()
@@ -431,15 +441,6 @@ func TestFileDialog(t *testing.T) {
 		require.Equal(t, 1, window.closed)
 		require.Equal(t, 1, window.freed)
 	})
-}
-
-type dialogWindow struct {
-	rasm.HostWindow
-	open   bool
-	shown  int
-	pumped int
-	closed int
-	freed  int
 }
 
 func (w *dialogWindow) Show() {

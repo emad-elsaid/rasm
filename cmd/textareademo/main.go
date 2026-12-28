@@ -19,6 +19,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
+const W, H = 720, 480
+
 // blend is the raster's src-over blend at the source's alpha.
 func blend(d, s [4]uint8) [4]uint8 {
 	f := uint16(float32(s[3])/255*256 + 0.5)
@@ -34,8 +36,6 @@ func blend(d, s [4]uint8) [4]uint8 {
 
 	return o
 }
-
-const W, H = 720, 480
 
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")

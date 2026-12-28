@@ -17,6 +17,13 @@ const (
 	hdrMaxELen = 0x7fff
 )
 
+const imbSRGBSteps = 4096
+
+// Decoder returns the HDR codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageHDR, isHDR, probe, decodeHDR)
+}
+
 // isHDR recognizes the #?RADIANCE and #?RGBE signatures.
 func isHDR(d []byte) bool {
 	return len(d) >= 11 && d[0] == '#' && d[1] == '?' &&
@@ -137,8 +144,6 @@ func hdrChannel(d, scan []byte, w, c, p int) int {
 	return p
 }
 
-const imbSRGBSteps = 4096
-
 // imbSRGBTable maps clipped linear intensity to 8-bit sRGB.
 func imbSRGBTable() [imbSRGBSteps + 1]byte {
 	var lut [imbSRGBSteps + 1]byte
@@ -214,11 +219,6 @@ func decodeHDR(d []byte) *imbuf.ImBuf {
 	}
 
 	return ib
-}
-
-// Decoder returns the HDR codec.
-func Decoder() imbuf.Decoder {
-	return codec.Still(imbuf.ImageHDR, isHDR, probe, decodeHDR)
 }
 
 func probe(data []byte) (width, height int, valid bool) {

@@ -70,15 +70,6 @@ func TestFrame_DrawTree(t *testing.T) {
 	}
 }
 
-func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
-	t.Helper()
-
-	n := rasm.Init(&text.Text{})
-	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
-
-	return n
-}
-
 func TestFrame_Arrange(t *testing.T) {
 	t.Run("switch geometry managers", func(t *testing.T) {
 		rd := rasm.NewRenderer()
@@ -292,4 +283,13 @@ func TestDistribute(t *testing.T) {
 	sizes := []float32{0, 0}
 	distribute(sizes, w[:], 10.5)
 	require.Equal(t, []float32{5.25, 5.25}, sizes)
+}
+
+func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
+	t.Helper()
+
+	n := rasm.Init(&text.Text{})
+	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
+
+	return n
 }

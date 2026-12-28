@@ -22,6 +22,11 @@ type Window struct {
 	closed bool
 }
 
+type sentinel string
+
+// ErrAppClosed is returned by Open once the app is closed or has no context.
+const ErrAppClosed sentinel = "app is closed"
+
 // App returns the application that owns this window.
 func (a *Window) App() *App {
 	if a == nil {
@@ -105,14 +110,9 @@ func (a *Window) RenderRaster(w, h int, full bool) *gpu.Raster {
 	return r
 }
 
-type sentinel string
-
 func (e sentinel) Error() string {
 	return string(e)
 }
-
-// ErrAppClosed is returned by Open once the app is closed or has no context.
-const ErrAppClosed sentinel = "app is closed"
 
 // Open shows or reuses the native window without running its event loop.
 func (a *Window) Open() (rasm.HostWindow, error) {

@@ -23,6 +23,7 @@ import (
 // Markdown arranges selectable paragraphs, table cells and code listings at the available width.
 type Markdown struct {
 	rasm.Base
+
 	Source       string
 	OnLink       func(string) // Receives the destination without opening it.
 	LineNumbers  bool

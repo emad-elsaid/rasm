@@ -23,6 +23,7 @@ type Toggle struct {
 	rasm.Base
 	tooltip.Support
 	checkbox.Boolean
+
 	Label  text.Text
 	Flat   bool
 	IconOn icons.Icon

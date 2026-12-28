@@ -16,6 +16,7 @@ import (
 
 type measuredRow struct {
 	flex.Flex
+
 	measures *int
 }
 

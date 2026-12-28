@@ -22,6 +22,7 @@ type Swatch struct {
 	rasm.Base
 	rasm.ChangeHook
 	tooltip.Support
+
 	Label             text.Text
 	Color             colors.Color
 	OnChange          func(colors.Color)

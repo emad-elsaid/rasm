@@ -25,14 +25,6 @@ func DrawTree(widget Widget, rd *Renderer) {
 	drawTreeIn(n, rd)
 }
 
-func drawLift(rd *Renderer) *Base {
-	if rd.Ctx == nil {
-		return nil
-	}
-
-	return rd.Ctx.overlay.Node
-}
-
 // DrawKids is DrawTree over every child; a lifted node draws last.
 func DrawKids(widget Widget, rd *Renderer) {
 	n := BaseOf(widget)
@@ -66,6 +58,14 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 	if deferred != nil {
 		DrawTree(deferred, rd)
 	}
+}
+
+func drawLift(rd *Renderer) *Base {
+	if rd.Ctx == nil {
+		return nil
+	}
+
+	return rd.Ctx.overlay.Node
 }
 
 func drawTreeIn(n *Base, rd *Renderer) {

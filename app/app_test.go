@@ -53,6 +53,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type testHostWindow struct {
+	rasm.HostWindow
+
+	unpaced bool
+	open    bool
+	shows   int
+	frees   int
+}
+
+type loopWindow struct {
+	rasm.NoHost
+	*rasm.HeadlessSurface
+
+	ctx           *rasm.Context
+	duration      time.Duration
+	runErr        error
+	open, running bool
+	frees, quits  int
+	onRun         func()
+}
+
 func TestApp_NewWindow(t *testing.T) {
 	t.Run("RejectUnavailableRoot", func(t *testing.T) {
 		owner := app.New()
@@ -416,157 +437,6 @@ func TestApp_NewWindowWith(t *testing.T) {
 			})
 		}
 	})
-}
-
-func checkRasterAndClose(t *testing.T, a *app.Window) {
-	t.Helper()
-
-	// the kept raster is reused frame to frame
-	r := a.RenderRaster(320, 240, false)
-	require.Same(t, a.Raster, r)
-
-	small := a.RenderRaster(100, 80, false)
-	require.NotSame(t, r, small)
-	require.Equal(t, 100, small.Width())
-
-	require.Equal(t, input.CursorDefault, a.Ctx.Cursor)
-	a.Close()
-	require.Nil(t, a.Ctx)
-	require.Nil(t, a.Host)
-	a.Close() // idempotent
-
-	_, err := a.Open()
-	require.ErrorIs(t, err, app.ErrAppClosed)
-}
-
-type testHostWindow struct {
-	rasm.HostWindow
-	unpaced bool
-	open    bool
-	shows   int
-	frees   int
-}
-
-func (w *testHostWindow) SetVSync(on bool) bool {
-	w.unpaced = !on
-
-	return true
-}
-
-func (w *testHostWindow) VSync() bool {
-	return !w.unpaced
-}
-
-func (w *testHostWindow) Show() {
-	w.open = true
-	w.shows++
-}
-
-func (w *testHostWindow) IsOpen() bool {
-	return w.open
-}
-
-func (w *testHostWindow) Running() bool {
-	return false
-}
-
-func (w *testHostWindow) Free() {
-	w.open = false
-	w.frees++
-}
-
-type loopWindow struct {
-	rasm.NoHost
-	*rasm.HeadlessSurface
-	ctx           *rasm.Context
-	duration      time.Duration
-	runErr        error
-	open, running bool
-	frees, quits  int
-	onRun         func()
-}
-
-func (w *loopWindow) Renderer() *rasm.Renderer {
-	return w.ctx.RD
-}
-
-func (*loopWindow) RendererName() string {
-	return "software"
-}
-
-func (w *loopWindow) RenderNow() error {
-	width, height := w.Size()
-	r := gpu.NewRaster(width, height)
-
-	if _, err := w.ctx.Render(r, width, height, true); err != nil {
-		return err
-	}
-
-	return w.Present(nil, r)
-}
-
-func (*loopWindow) RequestFrame(bool) {}
-
-func (*loopWindow) SetCallbacks(rasm.WindowCallbacks) {}
-
-func (w *loopWindow) Pump() int {
-	if w.open {
-		return 1
-	}
-
-	return 0
-}
-
-func (w *loopWindow) Show() {
-	w.open = true
-}
-
-func (w *loopWindow) IsOpen() bool {
-	return w.open
-}
-
-func (w *loopWindow) Running() bool {
-	return w.running
-}
-
-func (w *loopWindow) Free() {
-	w.open = false
-	w.frees++
-}
-
-func (w *loopWindow) Quit() {
-	w.quits++
-}
-
-func (w *loopWindow) Run() error {
-	w.running = true
-	defer func() { w.running = false }()
-
-	if w.onRun != nil {
-		w.onRun()
-	}
-
-	return w.runErr
-}
-
-func (w *loopWindow) RunFor(d time.Duration) error {
-	w.duration = d
-
-	return w.Run()
-}
-
-func newFakeWindow(w *loopWindow) *app.Window {
-	owner := app.New()
-
-	owner.WindowFactory = func(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-		w.ctx = ctx
-		w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
-		ctx.SetHost(w)
-
-		return w, nil
-	}
-
-	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 }
 
 func TestApp_RunFor(t *testing.T) {
@@ -1190,4 +1060,136 @@ func TestWindow_Render(t *testing.T) {
 	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureMagnify, Amount: 0.5, X: 5, Y: 5}, observed)
 	a.Ctx.Rotate(5, 5, 15, 0)
 	require.Equal(t, rasm.GestureEvent{N: root, Kind: input.GestureRotate, Amount: 15, X: 5, Y: 5}, observed)
+}
+
+func checkRasterAndClose(t *testing.T, a *app.Window) {
+	t.Helper()
+
+	// the kept raster is reused frame to frame
+	r := a.RenderRaster(320, 240, false)
+	require.Same(t, a.Raster, r)
+
+	small := a.RenderRaster(100, 80, false)
+	require.NotSame(t, r, small)
+	require.Equal(t, 100, small.Width())
+
+	require.Equal(t, input.CursorDefault, a.Ctx.Cursor)
+	a.Close()
+	require.Nil(t, a.Ctx)
+	require.Nil(t, a.Host)
+	a.Close() // idempotent
+
+	_, err := a.Open()
+	require.ErrorIs(t, err, app.ErrAppClosed)
+}
+
+func (w *testHostWindow) SetVSync(on bool) bool {
+	w.unpaced = !on
+
+	return true
+}
+
+func (w *testHostWindow) VSync() bool {
+	return !w.unpaced
+}
+
+func (w *testHostWindow) Show() {
+	w.open = true
+	w.shows++
+}
+
+func (w *testHostWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *testHostWindow) Running() bool {
+	return false
+}
+
+func (w *testHostWindow) Free() {
+	w.open = false
+	w.frees++
+}
+
+func (w *loopWindow) Renderer() *rasm.Renderer {
+	return w.ctx.RD
+}
+
+func (*loopWindow) RendererName() string {
+	return "software"
+}
+
+func (w *loopWindow) RenderNow() error {
+	width, height := w.Size()
+	r := gpu.NewRaster(width, height)
+
+	if _, err := w.ctx.Render(r, width, height, true); err != nil {
+		return err
+	}
+
+	return w.Present(nil, r)
+}
+
+func (*loopWindow) RequestFrame(bool) {}
+
+func (*loopWindow) SetCallbacks(rasm.WindowCallbacks) {}
+
+func (w *loopWindow) Pump() int {
+	if w.open {
+		return 1
+	}
+
+	return 0
+}
+
+func (w *loopWindow) Show() {
+	w.open = true
+}
+
+func (w *loopWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *loopWindow) Running() bool {
+	return w.running
+}
+
+func (w *loopWindow) Free() {
+	w.open = false
+	w.frees++
+}
+
+func (w *loopWindow) Quit() {
+	w.quits++
+}
+
+func (w *loopWindow) Run() error {
+	w.running = true
+	defer func() { w.running = false }()
+
+	if w.onRun != nil {
+		w.onRun()
+	}
+
+	return w.runErr
+}
+
+func (w *loopWindow) RunFor(d time.Duration) error {
+	w.duration = d
+
+	return w.Run()
+}
+
+func newFakeWindow(w *loopWindow) *app.Window {
+	owner := app.New()
+
+	owner.WindowFactory = func(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+		w.ctx = ctx
+		w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
+		ctx.SetHost(w)
+
+		return w, nil
+	}
+
+	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 }

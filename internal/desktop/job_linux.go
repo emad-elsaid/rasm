@@ -11,6 +11,12 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
+// Job owns a window's current job view on the UI loop.
+type Job struct {
+	view dbus.BusObject
+	busy bool
+}
+
 // Call bounds synchronous desktop service calls on the UI thread.
 func Call(obj dbus.BusObject, method string, args ...any) *dbus.Call {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -37,12 +43,6 @@ func JobServer(bus *dbus.Conn) string {
 	}
 
 	return ""
-}
-
-// Job owns a window's current job view on the UI loop.
-type Job struct {
-	view dbus.BusObject
-	busy bool
 }
 
 // Set updates progress, recreating the view when switching to indeterminate mode.

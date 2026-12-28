@@ -16,6 +16,7 @@ type Meter struct {
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
+
 	Value                       float64
 	Vmin, Vmax                  float64
 	HasMin, HasMax              bool

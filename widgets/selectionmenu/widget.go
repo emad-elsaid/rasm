@@ -16,8 +16,9 @@ import (
 
 // SelectionMenu displays actions for the focused editor without taking focus.
 type SelectionMenu struct {
-	Editor rasm.Widget
 	rasm.Base
+
+	Editor  rasm.Widget
 	layout  flex.Layout
 	buttons [4]button.Button
 }
@@ -117,15 +118,6 @@ func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
-func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-	caption := rasm.As[*button.Button](child).DisplayText()
-	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
-
-	item.Basis = float32(width)
-
-	return item
-}
-
 // Items returns nil for non-editors and an empty menu if focus transfer cancels the request.
 func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 	ctx := n.Ctx()
@@ -187,6 +179,15 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 		{Text: "-"},
 		item(editing.SelectAll, true),
 	}
+}
+
+func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
+	caption := rasm.As[*button.Button](child).DisplayText()
+	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
+
+	item.Basis = float32(width)
+
+	return item
 }
 
 func eligible(n *rasm.Base) bool {

@@ -13,6 +13,7 @@ import (
 type findWidget struct {
 	rasm.Base
 	rasm.Container
+
 	name string
 }
 

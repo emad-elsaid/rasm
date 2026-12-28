@@ -19,14 +19,20 @@ import (
 
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
-	OnChange func(x, y float64)
 	rasm.Base
+
+	OnChange             func(x, y float64)
 	Label, valueCaption  text.Text
 	Horizontal, Vertical Axis
 	XValue, YValue       float64
 	initialX, initialY   float64
 	startX, startY       float64
 	yActive, dragging    bool
+}
+
+// Axis defines one coordinate range and an optional pointer snap interval.
+type Axis struct {
+	Min, Max, Step float64
 }
 
 // Init binds the xypad at its final address.
@@ -315,11 +321,6 @@ func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
 	r.Min.Y, r.Max.Y = r.Min.Y+pad, r.Max.Y-pad
 
 	return r
-}
-
-// Axis defines one coordinate range and an optional pointer snap interval.
-type Axis struct {
-	Min, Max, Step float64
 }
 
 func (a Axis) normalized() Axis {

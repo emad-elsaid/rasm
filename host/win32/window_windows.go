@@ -27,13 +27,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const style = 0xcf0000 // WS_OVERLAPPEDWINDOW
-
-// intArg packs a signed Win32 INT into the low 32 bits of a syscall argument.
-func intArg(v int32) uintptr {
-	return uintptr(int64(v) & math.MaxUint32)
-}
-
 type rect struct{ left, top, right, bottom int32 }
 
 type classDescriptor struct {
@@ -46,6 +39,7 @@ type classDescriptor struct {
 
 type windowClass struct {
 	classDescriptor
+
 	runtime                                                             *Runtime
 	subclass, removeSubclass, defaultSubclass                           *windows.LazyProc
 	getSubclass                                                         *windows.LazyProc
@@ -60,9 +54,10 @@ type windowClass struct {
 
 // Window owns one HWND, its presentation resources and its pending callbacks.
 type Window struct {
+	hostutil.ClipboardPolicy
+
 	class    *windowClass
 	detached chan struct{}
-	hostutil.ClipboardPolicy
 
 	taskbarReady  bool
 	progressState int
@@ -87,6 +82,17 @@ type Window struct {
 	timers                                                 []*timer
 }
 
+type uiThread struct {
+	class          *windowClass
+	failLoop       func(error)
+	id             uint32
+	taskbarCreated uintptr
+	refs           int
+	windows        map[uintptr]*Window
+}
+
+const style = 0xcf0000 // WS_OVERLAPPEDWINDOW
+
 // Available reports whether Windows provides the required per-monitor DPI functions.
 func Available() bool {
 	user := windows.NewLazySystemDLL("user32.dll")
@@ -99,15 +105,20 @@ func Available() bool {
 	return supportsDPI(user)
 }
 
+// NewWindow pins the caller to its UI thread until Free, initially hiding the window.
+func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewRuntime().NewWindow(title, ctx, width, height)
+}
+
+// intArg packs a signed Win32 INT into the low 32 bits of a syscall argument.
+func intArg(v int32) uintptr {
+	return uintptr(int64(v) & math.MaxUint32)
+}
+
 func supportsDPI(user *windows.LazyDLL) bool {
 	return user.NewProc("SetThreadDpiAwarenessContext").Find() == nil &&
 		user.NewProc("AdjustWindowRectExForDpi").Find() == nil &&
 		user.NewProc("GetDpiForWindow").Find() == nil
-}
-
-// NewWindow pins the caller to its UI thread until Free, initially hiding the window.
-func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	return NewRuntime().NewWindow(title, ctx, width, height)
 }
 
 // Show makes the window visible and schedules its first paint.
@@ -1312,15 +1323,6 @@ func (w *Window) render(full bool) error {
 	}
 
 	return err
-}
-
-type uiThread struct {
-	class          *windowClass
-	failLoop       func(error)
-	id             uint32
-	taskbarCreated uintptr
-	refs           int
-	windows        map[uintptr]*Window
 }
 
 func (c *windowClass) perMonitor() func() {

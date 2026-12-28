@@ -115,33 +115,6 @@ func TestBrowser_EntryDetails(t *testing.T) {
 	require.NotZero(t, icon)
 }
 
-func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filelist.Browser) {
-	t.Helper()
-
-	n := rasm.Init(&filebrowser.Filebrowser{})
-	require.NotNil(t, n)
-
-	f := n.List().Browser()
-
-	f.Places().BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
-	f.Navigate(dir, false)
-
-	return n, f
-}
-
-func press(f *filelist.Browser, key string) {
-	f.Keymap(&input.Event{Keysym: key})
-}
-
-func requireDeleteError(t *testing.T, dir, message string) {
-	t.Helper()
-
-	var err *os.PathError
-
-	require.ErrorAs(t, os.Remove(dir), &err)
-	require.Equal(t, `Could not delete "`+filepath.Base(dir)+`": `+err.Err.Error(), message)
-}
-
 func TestBrowser_CreateFolder(t *testing.T) {
 	t.Run("new folder and rename", func(t *testing.T) {
 		dir := t.TempDir()
@@ -524,48 +497,6 @@ func TestBrowser_Delete(t *testing.T) {
 	requireDeleteError(t, sub, f.Err)
 }
 
-func newBareBrowser(dir string) *filelist.Browser {
-	list := rasm.Init(&filelist.Filelist{})
-	f := list.Browser()
-
-	f.Navigate(dir, false)
-
-	return f
-}
-
-func writeFile(t *testing.T, path string, size int, mtime time.Time) {
-	t.Helper()
-	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
-	require.NoError(t, os.Chtimes(path, mtime, mtime))
-}
-
-func visIndex(f *filelist.Browser, name string) int {
-	for i := range f.VisibleCount() {
-		if f.VisEntry(i).Name == name {
-			return i
-		}
-	}
-
-	return -1
-}
-
-func visibleNames(f *filelist.Browser) []string {
-	names := make([]string, f.VisibleCount())
-	for i := range f.VisibleCount() {
-		names[i] = f.VisEntry(i).Name
-	}
-
-	return names
-}
-
-func requireSelection(t *testing.T, f *filelist.Browser, count, last int) {
-	t.Helper()
-
-	gotCount, gotLast := f.CountSelected(false)
-	require.Equal(t, count, gotCount)
-	require.Equal(t, last, gotLast)
-}
-
 func TestFileIcon(t *testing.T) {
 	cases := []struct{ name, want string }{
 		{"README", "FILE_BLANK"},
@@ -911,10 +842,6 @@ func TestBrowser_ClickSelect(t *testing.T) {
 		require.Equal(t, 1, g.Active())
 		requireSelection(t, g, 1, 1)
 	})
-}
-
-func nativePath(path string) string {
-	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(path)
 }
 
 func TestPathJoin(t *testing.T) {
@@ -1345,4 +1272,77 @@ func TestStrFormatByteUnit(t *testing.T) {
 	require.Equal(t, "1.0 TiB", filelist.StrFormatByteUnit(1024*1024*1024*1024, false))
 	require.Equal(t, "-1.0 MiB", filelist.StrFormatByteUnit(-1024*1024, false))
 	require.Equal(t, "-1 KiB", filelist.StrFormatByteUnit(-1024, false))
+}
+
+func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filelist.Browser) {
+	t.Helper()
+
+	n := rasm.Init(&filebrowser.Filebrowser{})
+	require.NotNil(t, n)
+
+	f := n.List().Browser()
+
+	f.Places().BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Navigate(dir, false)
+
+	return n, f
+}
+
+func press(f *filelist.Browser, key string) {
+	f.Keymap(&input.Event{Keysym: key})
+}
+
+func requireDeleteError(t *testing.T, dir, message string) {
+	t.Helper()
+
+	var err *os.PathError
+
+	require.ErrorAs(t, os.Remove(dir), &err)
+	require.Equal(t, `Could not delete "`+filepath.Base(dir)+`": `+err.Err.Error(), message)
+}
+
+func newBareBrowser(dir string) *filelist.Browser {
+	list := rasm.Init(&filelist.Filelist{})
+	f := list.Browser()
+
+	f.Navigate(dir, false)
+
+	return f
+}
+
+func writeFile(t *testing.T, path string, size int, mtime time.Time) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
+	require.NoError(t, os.Chtimes(path, mtime, mtime))
+}
+
+func visIndex(f *filelist.Browser, name string) int {
+	for i := range f.VisibleCount() {
+		if f.VisEntry(i).Name == name {
+			return i
+		}
+	}
+
+	return -1
+}
+
+func visibleNames(f *filelist.Browser) []string {
+	names := make([]string, f.VisibleCount())
+	for i := range f.VisibleCount() {
+		names[i] = f.VisEntry(i).Name
+	}
+
+	return names
+}
+
+func requireSelection(t *testing.T, f *filelist.Browser, count, last int) {
+	t.Helper()
+
+	gotCount, gotLast := f.CountSelected(false)
+	require.Equal(t, count, gotCount)
+	require.Equal(t, last, gotLast)
+}
+
+func nativePath(path string) string {
+	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(path)
 }

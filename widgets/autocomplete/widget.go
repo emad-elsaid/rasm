@@ -17,6 +17,7 @@ import (
 // Autocomplete edits multiline text with a keyboard- and pointer-selectable suggestion popup.
 type Autocomplete struct {
 	textarea.Textarea
+
 	Suggestions func(rune, string) []string
 	OnPick      func(rune, string)
 	popup       *menu.Menu

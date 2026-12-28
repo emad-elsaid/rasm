@@ -514,15 +514,6 @@ func TestClick(t *testing.T) {
 	rasm.Click(nil)
 }
 
-func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
-	root := rasm.Init(&column.Column{})
-	ctx := coretest.Bind(root)
-	n := rasm.Init(&text.Text{}).BaseWidget()
-	root.Add(n)
-
-	return n, func(e rasm.Event) { ctx.Deliver(n, e) }
-}
-
 func TestDispatch(t *testing.T) {
 	t.Run("DispatchEveryKind", func(t *testing.T) {
 		t.Run("change", func(t *testing.T) {
@@ -931,4 +922,13 @@ func TestAttach(t *testing.T) {
 	n.On(rasm.ChangeEvent{N: n})
 	require.Equal(t, 2, raw)
 	require.Equal(t, 1, changes)
+}
+
+func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
+	root := rasm.Init(&column.Column{})
+	ctx := coretest.Bind(root)
+	n := rasm.Init(&text.Text{}).BaseWidget()
+	root.Add(n)
+
+	return n, func(e rasm.Event) { ctx.Deliver(n, e) }
 }

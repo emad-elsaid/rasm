@@ -12,10 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func px(r *Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestBlend(t *testing.T) {
 	// 60% black over white yields 102.
 	require.Equal(t, uint32(0x00666666), blend(0x00FFFFFF, 0x00000000, 154, false))
@@ -474,15 +470,6 @@ func TestRaster_Image(t *testing.T) {
 	})
 }
 
-func uint32Bytes(px []uint32) []byte {
-	b := make([]byte, 4*len(px))
-	for i, v := range px {
-		binary.LittleEndian.PutUint32(b[4*i:], v)
-	}
-
-	return b
-}
-
 func TestRaster_Ellipse(t *testing.T) {
 	t.Run("EllipseCoverage", func(t *testing.T) {
 		r := NewRaster(20, 16)
@@ -662,29 +649,6 @@ func TestRaster_Sphere(t *testing.T) {
 	require.Greater(t, lum(left, 4, 12), lum(left, 20, 12)) // the lit side lights up
 }
 
-func frameHash(r *Raster) string {
-	sum := sha256.Sum256(uint32Bytes(r.Pixels()))
-
-	return hex.EncodeToString(sum[:])
-}
-
-func checkColorFrames(check func(string, *Raster)) {
-	gradient := NewRaster(64, 48)
-	gradient.Gradient(4, 4, 56, 40,
-		[4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1},
-		[4]float32{0, 0, 1, 1}, [4]float32{1, 1, 0, 1})
-	check("gradient", gradient)
-
-	hsv := NewRaster(64, 48)
-	hsv.HSVCircle(32, 24, 20, 0.9)
-	check("hsv", hsv)
-
-	sphere := NewRaster(64, 48)
-	sphere.Sphere(20, 24, 14, [3]float32{-0.4, 0.6, 0.7}, [4]float32{0.95, 0.45, 0.1, 1})
-	sphere.Sphere(46, 24, 10, [3]float32{0, 0, 1}, [4]float32{0.2, 0.5, 0.9, 1})
-	check("sphere", sphere)
-}
-
 func TestRaster_EndFrameRegion(t *testing.T) {
 	t.Run("SaturatingEdges", func(t *testing.T) {
 		r := NewRaster(8, 8)
@@ -712,4 +676,40 @@ func TestRaster_EndFrameRegion(t *testing.T) {
 	require.Empty(t, r.Damage())
 	require.NoError(t, r.EndFrame()) // the full diff still finds it
 	require.Equal(t, [][4]int{{192, 192, 64, 32}}, r.Damage())
+}
+
+func px(r *Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func uint32Bytes(px []uint32) []byte {
+	b := make([]byte, 4*len(px))
+	for i, v := range px {
+		binary.LittleEndian.PutUint32(b[4*i:], v)
+	}
+
+	return b
+}
+
+func frameHash(r *Raster) string {
+	sum := sha256.Sum256(uint32Bytes(r.Pixels()))
+
+	return hex.EncodeToString(sum[:])
+}
+
+func checkColorFrames(check func(string, *Raster)) {
+	gradient := NewRaster(64, 48)
+	gradient.Gradient(4, 4, 56, 40,
+		[4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1},
+		[4]float32{0, 0, 1, 1}, [4]float32{1, 1, 0, 1})
+	check("gradient", gradient)
+
+	hsv := NewRaster(64, 48)
+	hsv.HSVCircle(32, 24, 20, 0.9)
+	check("hsv", hsv)
+
+	sphere := NewRaster(64, 48)
+	sphere.Sphere(20, 24, 14, [3]float32{-0.4, 0.6, 0.7}, [4]float32{0.95, 0.45, 0.1, 1})
+	sphere.Sphere(46, 24, 10, [3]float32{0, 0, 1}, [4]float32{0.2, 0.5, 0.9, 1})
+	check("sphere", sphere)
 }

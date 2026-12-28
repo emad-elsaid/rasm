@@ -10,6 +10,8 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
+type commandFunc func(DrawingCommand) error
+
 func TestCommandBuffer_Replay(t *testing.T) {
 	t.Run("standalone buffers replace previous fonts", func(t *testing.T) {
 		target := NewRaster(80, 30)
@@ -225,8 +227,6 @@ func TestNewCommandBuffer(t *testing.T) {
 		require.Equal(t, byte(16), buffer.Commands()[1].Pixmap.NV12[0])
 	})
 }
-
-type commandFunc func(DrawingCommand) error
 
 func (f commandFunc) ExecuteCommand(command DrawingCommand) error {
 	return f(command)

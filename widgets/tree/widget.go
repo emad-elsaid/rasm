@@ -22,13 +22,14 @@ import (
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
+	rasm.Base
+	rows.Editable
+
 	Roots    []*Node
 	Columns  []string
 	OnChange func(item *Node)
 	OnToggle func(item *Node, column string, value bool)
 	OnRename func(item *Node, name string)
-	rasm.Base
-	rows.Editable
 	toggling *Node
 	data     treeData
 }
@@ -71,6 +72,34 @@ type treeData struct {
 	toggleCol   int
 	toggleValue int
 }
+
+type changedTrees map[*Tree]struct{}
+
+// RowIcon describes a row mark for the host to draw.
+type RowIcon struct {
+	Item     *Node
+	Raster   *gpu.Raster
+	Part     int
+	Icon     icons.Icon
+	CX, CY   float32
+	Size     float32
+	Color    colors.Color
+	Selected int
+}
+
+// RowIconFn draws a row mark for a tree node.
+type RowIconFn func(mark *RowIcon)
+
+type model struct{ Tree *Tree }
+
+// Row icon parts.
+const (
+	RowIconDisclosure = 0
+	RowIconItem       = 1
+)
+
+// A 16-bit limit keeps row arithmetic within an int.
+const treeMaxMetric = 1 << 16
 
 // Init binds the tree at its final address.
 func (w *Tree) Init() {
@@ -171,6 +200,47 @@ func (it *Node) SetExpanded(v bool) {
 // IsExpanded reports whether the item's children are expanded.
 func (it *Node) IsExpanded() bool {
 	return it != nil && !it.Collapsed
+}
+
+// DestroyNode detaches children and recursively destroys those without external references.
+func DestroyNode(it *Node) {
+	if it == nil {
+		return
+	}
+
+	tree := treeOwner(it)
+	for _, kid := range it.Children {
+		if kid == nil || kid.parent != it {
+			continue
+		}
+
+		treeItemDetach(kid, tree)
+
+		if kid.ref == nil {
+			DestroyNode(kid)
+		}
+	}
+
+	it.Children = nil
+	it.Label = ""
+	it.Values = nil
+	it.rowsChanged()
+}
+
+// ClearRowIcons restores the default row icon painter for every tree in the widget subtree.
+func ClearRowIcons(widget rasm.Widget) {
+	n := rasm.BaseOf(widget)
+	if n == nil {
+		return
+	}
+
+	if tree := rasm.As[*Tree](n); tree != nil {
+		tree.SetRowIcon(nil)
+	}
+
+	for kid := range n.Children() {
+		ClearRowIcons(kid)
+	}
 }
 
 func treeToggleIcons(column string) (off, on icons.Icon) {
@@ -310,31 +380,6 @@ func treeClearItems(it *Node, tree *Tree) {
 	}
 }
 
-// DestroyNode detaches children and recursively destroys those without external references.
-func DestroyNode(it *Node) {
-	if it == nil {
-		return
-	}
-
-	tree := treeOwner(it)
-	for _, kid := range it.Children {
-		if kid == nil || kid.parent != it {
-			continue
-		}
-
-		treeItemDetach(kid, tree)
-
-		if kid.ref == nil {
-			DestroyNode(kid)
-		}
-	}
-
-	it.Children = nil
-	it.Label = ""
-	it.Values = nil
-	it.rowsChanged()
-}
-
 // SetValues replaces the item's column values.
 func (it *Node) SetValues(values []string) {
 	if !slices.Equal(it.Values, values) {
@@ -361,8 +406,6 @@ func (it *Node) Parent() *Node {
 
 	return it.parent
 }
-
-type changedTrees map[*Tree]struct{}
 
 func (changed changedTrees) add(tree *Tree) {
 	if tree != nil {
@@ -759,27 +802,6 @@ func treeOpen(n *Tree, it *Node, expanded, recursive bool) {
 	}
 }
 
-// Row icon parts.
-const (
-	RowIconDisclosure = 0
-	RowIconItem       = 1
-)
-
-// RowIcon describes a row mark for the host to draw.
-type RowIcon struct {
-	Item     *Node
-	Raster   *gpu.Raster
-	Part     int
-	Icon     icons.Icon
-	CX, CY   float32
-	Size     float32
-	Color    colors.Color
-	Selected int
-}
-
-// RowIconFn draws a row mark for a tree node.
-type RowIconFn func(mark *RowIcon)
-
 // treeRowMark draws a mark with the host's callback or built-in icons.
 func treeRowMark(
 	rd *rasm.Renderer,
@@ -900,9 +922,6 @@ func (w *Tree) ContextItems() []rasm.MenuItem {
 
 	return items
 }
-
-// A 16-bit limit keeps row arithmetic within an int.
-const treeMaxMetric = 1 << 16
 
 func treeMetric(v float64) int {
 	if !(v > 0) {
@@ -1083,28 +1102,10 @@ func (w *Tree) SetRowIcon(draw RowIconFn) {
 	w.Invalidate()
 }
 
-// ClearRowIcons restores the default row icon painter for every tree in the widget subtree.
-func ClearRowIcons(widget rasm.Widget) {
-	n := rasm.BaseOf(widget)
-	if n == nil {
-		return
-	}
-
-	if tree := rasm.As[*Tree](n); tree != nil {
-		tree.SetRowIcon(nil)
-	}
-
-	for kid := range n.Children() {
-		ClearRowIcons(kid)
-	}
-}
-
 // WidgetInfo exposes hierarchical rows as a selectable tree.
 func (w *Tree) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "tree", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleTree}
 }
-
-type model struct{ Tree *Tree }
 
 func (m model) Count() int {
 	w := m.Tree

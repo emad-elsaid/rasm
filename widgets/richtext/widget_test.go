@@ -16,19 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func render(t *testing.T, w *Richtext, width int) (*rasm.Context, *gpu.Raster) {
-	t.Helper()
-
-	ctx := rasm.NewContext(w)
-	t.Cleanup(ctx.Free)
-
-	r := gpu.NewRaster(width, 160)
-	_, drawErr := ctx.Render(r, width, 160, true)
-	require.NoError(t, drawErr)
-
-	return ctx, r
-}
-
 func TestRichtext_HeightForWidth(t *testing.T) {
 	t.Run("RTL tab", func(t *testing.T) {
 		w := rasm.Init(&Richtext{Runs: []Run{{Text: "اب\tجد"}}})
@@ -456,4 +443,17 @@ func TestRichtext_Draw(t *testing.T) {
 			require.False(t, slices.Equal(before, r.Pixels()))
 		})
 	}
+}
+
+func render(t *testing.T, w *Richtext, width int) (*rasm.Context, *gpu.Raster) {
+	t.Helper()
+
+	ctx := rasm.NewContext(w)
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(width, 160)
+	_, drawErr := ctx.Render(r, width, 160, true)
+	require.NoError(t, drawErr)
+
+	return ctx, r
 }

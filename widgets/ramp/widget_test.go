@@ -120,26 +120,6 @@ func TestGet(t *testing.T) {
 	checkRampRemoval(t, ramp)
 }
 
-func checkRampRemoval(t *testing.T, ramp *Ramp) {
-	t.Helper()
-	ramp.RemoveActive()
-	require.Equal(t, 3, ramp.Count())
-	require.Equal(t, 1, ramp.Active()) // first after sorting (pos 0)
-
-	// down to one stop; further removes are no-ops
-	ramp.RemoveActive()
-	ramp.RemoveActive()
-	require.Equal(t, 1, ramp.Count())
-	ramp.RemoveActive()
-	require.Equal(t, 1, ramp.Count())
-
-	// interpolation and active clamp
-	ramp.SetInterpolation(99)
-	require.Equal(t, interpConstant, ramp.Interpolation())
-	ramp.SetActive(99)
-	require.Equal(t, 0, ramp.Active())
-}
-
 func TestRamp_Count(t *testing.T) {
 	ramp := rasm.Init(&Ramp{})
 
@@ -332,6 +312,26 @@ func TestRamp_Measure(t *testing.T) {
 	w, h := rasm.Natural(ramp, rd)
 	require.InDelta(t, 6*u, w, 0)
 	require.InDelta(t, 1.6*float32(u), h, 0)
+}
+
+func checkRampRemoval(t *testing.T, ramp *Ramp) {
+	t.Helper()
+	ramp.RemoveActive()
+	require.Equal(t, 3, ramp.Count())
+	require.Equal(t, 1, ramp.Active()) // first after sorting (pos 0)
+
+	// down to one stop; further removes are no-ops
+	ramp.RemoveActive()
+	ramp.RemoveActive()
+	require.Equal(t, 1, ramp.Count())
+	ramp.RemoveActive()
+	require.Equal(t, 1, ramp.Count())
+
+	// interpolation and active clamp
+	ramp.SetInterpolation(99)
+	require.Equal(t, interpConstant, ramp.Interpolation())
+	ramp.SetActive(99)
+	require.Equal(t, 0, ramp.Active())
 }
 
 func lum(r *gpu.Raster, x, y int) int {

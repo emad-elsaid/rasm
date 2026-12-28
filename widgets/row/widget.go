@@ -11,6 +11,7 @@ import (
 // Row arranges visible children horizontally by width and weight.
 type Row struct {
 	flex.Flex
+
 	fixed func(int) rasm.Widget
 	count int
 }

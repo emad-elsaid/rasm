@@ -28,9 +28,10 @@ type Event struct {
 
 // Timeline displays events in caller-defined units such as frames or seconds.
 type Timeline struct {
-	caption text.Text
 	rasm.Base
 	rasm.Container
+
+	caption text.Text
 
 	Rows                        int // Visible tracks, default 1.
 	Tracks                      []Track
@@ -52,6 +53,20 @@ type Timeline struct {
 	rangeAnchor, rangeEnd       float64
 	header                      float32
 	lastX, lastY                int
+}
+
+type edit struct {
+	before  []Event
+	preview []Event
+	indices []int
+	anchor  float64
+	edge    int
+}
+
+// Track sets a fixed header label and a relative height in row units (default one).
+type Track struct {
+	Label  string
+	Height int
 }
 
 // Init binds the timeline at its final address.
@@ -537,14 +552,6 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 	}
 }
 
-type edit struct {
-	before  []Event
-	preview []Event
-	indices []int
-	anchor  float64
-	edge    int
-}
-
 func (w *Timeline) snap(at float64) float64 {
 	return max(w.start, min(w.end, w.round(at)))
 }
@@ -753,10 +760,4 @@ func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
 			rd.Pad(),
 		)
 	}
-}
-
-// Track sets a fixed header label and a relative height in row units (default one).
-type Track struct {
-	Label  string
-	Height int
 }

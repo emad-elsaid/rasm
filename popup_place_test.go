@@ -13,6 +13,7 @@ import (
 
 type placedPopupWidget struct {
 	column.Column
+
 	pl rasm.PopupPlacement
 }
 
@@ -22,21 +23,6 @@ func (p *placedPopupWidget) Init() {
 
 func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 	return &p.pl
-}
-
-func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
-	owner := rasm.Init(&column.Column{})
-	popup := &placedPopupWidget{pl: pl}
-	popup.Init()
-
-	popup.Add(rasm.Init(&text.Text{String: "some popup text"}))
-	owner.Add(popup)
-
-	w, h := rasm.Natural(popup, rasm.NewRenderer())
-
-	bounds := rasm.R(0, 0, w, h).Snap()
-
-	return &popup.Base, bounds.Dx(), bounds.Dy()
 }
 
 func TestPopupPlace(t *testing.T) {
@@ -93,4 +79,19 @@ func TestPopupPlace(t *testing.T) {
 		rasm.PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
 		require.Equal(t, 13, p.Y)
 	})
+}
+
+func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
+	owner := rasm.Init(&column.Column{})
+	popup := &placedPopupWidget{pl: pl}
+	popup.Init()
+
+	popup.Add(rasm.Init(&text.Text{String: "some popup text"}))
+	owner.Add(popup)
+
+	w, h := rasm.Natural(popup, rasm.NewRenderer())
+
+	bounds := rasm.R(0, 0, w, h).Snap()
+
+	return &popup.Base, bounds.Dx(), bounds.Dy()
 }

@@ -23,30 +23,26 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
-// NoDecimals formats non-integer fields with zero decimal places.
-const NoDecimals = -1
-
-// NoStep disables the default keyboard increment.
-const NoStep = -1
-
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	rasm.Base
 	tooltip.Support
-	valueCaption text.Text
 	Field
-	Hot      int
-	Selected bool
-	multi    []dragField
-	multiX0  int
+
+	valueCaption text.Text
+	Hot          int
+	Selected     bool
+	multi        []dragField
+	multiX0      int
 }
 
 // Field holds numeric text editing, range and linked drag state.
 type Field struct {
-	OnChange func(value float64)
-	Edit     *editing.Editor
 	rasm.Binding
 	rasm.ChangeHook
+
+	OnChange       func(value float64)
+	Edit           *editing.Editor
 	Label          text.Text
 	Suffix         string
 	Value, Defval  float64
@@ -83,6 +79,23 @@ type dragField struct {
 	node  *Number
 	start float64
 }
+
+// NoDecimals formats non-integer fields with zero decimal places.
+const NoDecimals = -1
+
+// NoStep disables the default keyboard increment.
+const NoStep = -1
+
+var (
+	_ rasm.Presser      = (*Number)(nil)
+	_ rasm.Dragger      = (*Number)(nil)
+	_ rasm.Releaser     = (*Number)(nil)
+	_ rasm.Canceler     = (*Number)(nil)
+	_ rasm.Mover        = (*Number)(nil)
+	_ rasm.Leaver       = (*Number)(nil)
+	_ rasm.TextProvider = (*Number)(nil)
+	_ rasm.TextParser   = (*Number)(nil)
+)
 
 // Init binds the number at its final address.
 func (w *Number) Init() {
@@ -800,17 +813,6 @@ func (w *Number) SetRange(lo, hi float64) {
 	w.SetMax(hi)
 }
 
-var (
-	_ rasm.Presser      = (*Number)(nil)
-	_ rasm.Dragger      = (*Number)(nil)
-	_ rasm.Releaser     = (*Number)(nil)
-	_ rasm.Canceler     = (*Number)(nil)
-	_ rasm.Mover        = (*Number)(nil)
-	_ rasm.Leaver       = (*Number)(nil)
-	_ rasm.TextProvider = (*Number)(nil)
-	_ rasm.TextParser   = (*Number)(nil)
-)
-
 // WidgetInfo identifies an interactive numeric value field.
 func (*Number) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
@@ -1090,40 +1092,6 @@ func (w *Field) restoreScrub(value float64) {
 	w.SetValue(value)
 }
 
-// Small values can use up to three more digits after the leading nonzero digit.
-func calcFloatPrecision(prec int, value float64) int {
-	const (
-		maxPrecision = 6
-		scale        = 1e7
-	)
-
-	prec = scalar.Clamp(prec, 0, maxPrecision)
-	value = math.Abs(value)
-
-	if !(value < math.Pow10(-prec) && value > 1/scale) {
-		return prec
-	}
-
-	digits := int(math.Round(value * scale))
-	first := -1
-
-	var nonzero uint
-
-	for i := maxPrecision; i > 0 && digits != 0; i-- {
-		if digits%10 != 0 {
-			nonzero |= 1 << i
-
-			first = i
-		}
-
-		digits /= 10
-	}
-
-	extra := bits.Len((nonzero >> (first + 1)) & 0b111)
-
-	return scalar.Clamp(prec, first+extra, maxPrecision)
-}
-
 // ScrubStep returns the value change per pixel for a numeric drag.
 func ScrubStep(integer bool, span, step float64, mods int) float64 {
 	if integer {
@@ -1173,6 +1141,40 @@ func Inset(r *image.Rectangle) {
 	r.Min.X += pad
 
 	r.Max.X -= pad
+}
+
+// Small values can use up to three more digits after the leading nonzero digit.
+func calcFloatPrecision(prec int, value float64) int {
+	const (
+		maxPrecision = 6
+		scale        = 1e7
+	)
+
+	prec = scalar.Clamp(prec, 0, maxPrecision)
+	value = math.Abs(value)
+
+	if !(value < math.Pow10(-prec) && value > 1/scale) {
+		return prec
+	}
+
+	digits := int(math.Round(value * scale))
+	first := -1
+
+	var nonzero uint
+
+	for i := maxPrecision; i > 0 && digits != 0; i-- {
+		if digits%10 != 0 {
+			nonzero |= 1 << i
+
+			first = i
+		}
+
+		digits /= 10
+	}
+
+	extra := bits.Len((nonzero >> (first + 1)) & 0b111)
+
+	return scalar.Clamp(prec, first+extra, maxPrecision)
 }
 
 func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8) {

@@ -11,12 +11,17 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
 )
 
-// qoiEnd is the spec's end marker: seven zero bytes and a one.
-const qoiEnd = "\x00\x00\x00\x00\x00\x00\x00\x01"
-
 type qoiHeader struct {
 	w, h     int
 	channels int
+}
+
+// qoiEnd is the spec's end marker: seven zero bytes and a one.
+const qoiEnd = "\x00\x00\x00\x00\x00\x00\x00\x01"
+
+// Decoder returns the QOI codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageQOI, isQOI, probe, decodeQOI)
 }
 
 // isQOI checks for a complete header starting with qoif.
@@ -158,11 +163,6 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) (pixel [4]byte, ne
 	}
 
 	return c, p, run, true
-}
-
-// Decoder returns the QOI codec.
-func Decoder() imbuf.Decoder {
-	return codec.Still(imbuf.ImageQOI, isQOI, probe, decodeQOI)
 }
 
 func probe(data []byte) (width, height int, valid bool) {

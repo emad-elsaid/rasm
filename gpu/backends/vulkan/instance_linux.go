@@ -16,6 +16,20 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
+// instanceResult is what newInstance reports about the created instance.
+type instanceResult struct {
+	extensions []string
+	inst       uint64
+	headless   bool
+	validated  bool
+	debug      bool
+}
+
+const (
+	vk13 uint32 = 1<<22 | 3<<12
+	vk14 uint32 = 1<<22 | 4<<12
+)
+
 // newInstance creates the instance. wantSurface enables VK_KHR_surface and
 // VK_KHR_xlib_surface, failing with ErrNoSurface when the loader lacks them.
 // Without it the loader's VK_EXT_headless_surface is probed, but the frame
@@ -102,15 +116,6 @@ func instanceApplicationInfo(a *api) applicationInfo {
 	}
 }
 
-// instanceResult is what newInstance reports about the created instance.
-type instanceResult struct {
-	extensions []string
-	inst       uint64
-	headless   bool
-	validated  bool
-	debug      bool
-}
-
 // hasLayer reports whether the loader advertises an instance layer.
 func hasLayer(a *api, name string) bool {
 	if a.enumInstLayers == nil {
@@ -180,11 +185,6 @@ func createXlibSurface(a *api, inst uint64, dpy, window uintptr) (uint64, error)
 
 	return surface, nil
 }
-
-const (
-	vk13 uint32 = 1<<22 | 3<<12
-	vk14 uint32 = 1<<22 | 4<<12
-)
 
 // pickDevice returns the first physical device with a graphics queue and,
 // when a surface is attached, a queue family that can present to it.

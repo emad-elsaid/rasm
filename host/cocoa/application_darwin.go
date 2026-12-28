@@ -24,10 +24,6 @@ type (
 	rect  struct{ X, Y, W, H float64 }
 )
 
-func viewClass() string {
-	return fmt.Sprintf("RasmContentView_%p", methods)
-}
-
 // Application owns related windows and their main-thread event loop.
 type Application struct {
 	mu         sync.Mutex
@@ -38,6 +34,15 @@ type Application struct {
 	waiting    atomic.Bool
 	windows    map[objc.ID]*Window
 	cg         graphics
+}
+
+// NewApplication creates a loop owner; the first window initializes AppKit.
+func NewApplication() *Application {
+	return new(Application)
+}
+
+func viewClass() string {
+	return fmt.Sprintf("RasmContentView_%p", methods)
 }
 
 func init() {
@@ -74,11 +79,6 @@ func pool() func() {
 	return func() {
 		send(p, "drain")
 	}
-}
-
-// NewApplication creates a loop owner; the first window initializes AppKit.
-func NewApplication() *Application {
-	return new(Application)
 }
 
 // Close releases idle application resources after the last window and loop exit.

@@ -16,13 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
-const (
-	// DefaultAtlasSize is the page side in pixels for UI text.
-	DefaultAtlasSize = 512
-	atlasBytes       = 8 << 20
-	minPageCost      = 64 << 10 // Reserve space for per-texture GPU allocation overhead.
-)
-
 // GlyphAtlas shelf-packs glyph masks into pages.
 type GlyphAtlas struct {
 	Size     int
@@ -45,6 +38,13 @@ type atlasGlyph struct {
 	x, y  float32
 	entry AtlasEntry
 }
+
+const (
+	// DefaultAtlasSize is the page side in pixels for UI text.
+	DefaultAtlasSize = 512
+	atlasBytes       = 8 << 20
+	minPageCost      = 64 << 10 // Reserve space for per-texture GPU allocation overhead.
+)
 
 // NewGlyphAtlas budgets 8 MiB of pages, or one larger explicitly requested texture.
 func NewGlyphAtlas(size int) *GlyphAtlas {

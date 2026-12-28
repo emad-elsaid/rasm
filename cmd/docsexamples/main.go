@@ -21,6 +21,12 @@ import (
 	"strings"
 )
 
+// program is one wasm build: the output name and the package to compile.
+type program struct {
+	name string
+	pkg  string
+}
+
 func main() {
 	only := flag.String("only", "", "build one example by name")
 
@@ -42,12 +48,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "docsexamples:", err)
 		os.Exit(1)
 	}
-}
-
-// program is one wasm build: the output name and the package to compile.
-type program struct {
-	name string
-	pkg  string
 }
 
 // programs lists every wasm build, filtered by only (empty: all). A name that

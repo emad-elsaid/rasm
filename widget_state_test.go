@@ -15,25 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func kernelTypes(t *testing.T) *types.Package {
-	t.Helper()
-
-	cmd := exec.CommandContext(t.Context(), "go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".")
-	out, err := cmd.Output()
-	require.NoError(t, err)
-
-	path, archive, ok := strings.Cut(strings.TrimSpace(string(out)), " ")
-	require.True(t, ok)
-
-	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(string) (io.ReadCloser, error) {
-		return os.Open(filepath.Clean(archive))
-	})
-	pkg, err := imp.Import(path)
-	require.NoError(t, err)
-
-	return pkg
-}
-
 func TestBase_SetViewEvents(t *testing.T) {
 	root := newTestStack()
 	ctx := NewContext(root)
@@ -70,4 +51,23 @@ func TestBase_SetViewEvents(t *testing.T) {
 	require.Equal(t, 2, configure)
 	ctx.viewsCheck() // no change: no event
 	require.Equal(t, 2, configure)
+}
+
+func kernelTypes(t *testing.T) *types.Package {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".")
+	out, err := cmd.Output()
+	require.NoError(t, err)
+
+	path, archive, ok := strings.Cut(strings.TrimSpace(string(out)), " ")
+	require.True(t, ok)
+
+	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(string) (io.ReadCloser, error) {
+		return os.Open(filepath.Clean(archive))
+	})
+	pkg, err := imp.Import(path)
+	require.NoError(t, err)
+
+	return pkg
 }

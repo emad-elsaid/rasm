@@ -298,13 +298,6 @@ func TestRenderer_TextWidth(t *testing.T) {
 	require.Equal(t, 1, calls)
 }
 
-func testFrame(r *gpu.Raster) *Renderer {
-	rd := NewRenderer()
-	rd.BeginFrame(r, r.Width(), r.Height())
-
-	return rd
-}
-
 // ImeCompOf exposes the widget's composition state to external tests.
 func ImeCompOf(n *Base) *text.Composition {
 	return imeComp(n)
@@ -348,4 +341,11 @@ func TestRenderer_ClipPush(t *testing.T) {
 	rd.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 	require.NotZero(t, pxAt(r, 12, 12))
 	require.Zero(t, pxAt(r, 0, 0))
+}
+
+func testFrame(r *gpu.Raster) *Renderer {
+	rd := NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+
+	return rd
 }

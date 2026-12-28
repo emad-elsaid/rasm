@@ -99,7 +99,7 @@ Calling `Init()` again preserves the widget's state and handlers.
 If you embed a column, define `Init()` on the outer widget.
 The promoted `Column.Init()` receives only the inner column, so it can't bind your widget's methods.
 
-<<< @/examples/declarative/main.go#sidebar
+<<< @/examples/declarative/sidebar.go#sidebar
 
 `InitFor` binds `sidebar` first. Rasm then initializes each child at its field address.
 If `sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.

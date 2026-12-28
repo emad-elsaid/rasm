@@ -19,33 +19,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/internal/egl"
 )
 
-// EGL 1.5 and extension constants.
-const (
-	eglContextLost       = 0x300E
-	eglNone              = 0x3038
-	eglSuccess           = 0x3000
-	eglWidth             = 0x3057
-	eglHeight            = 0x3056
-	eglSurfaceType       = 0x3033
-	eglPbufferBit        = 0x0001
-	eglRenderableType    = 0x3040
-	eglOpenGLES2Bit      = 0x0004
-	eglRedSize           = 0x3024
-	eglGreenSize         = 0x3023
-	eglBlueSize          = 0x3022
-	eglAlphaSize         = 0x3021
-	eglContextClientVer  = 0x3098
-	eglOpenGLESAPI       = 0x30A0
-	eglPlatformGBMKHR    = 0x31D7
-	eglPlatformSurflMesa = 0x31DD
-	eglPlatformX11KHR    = 0x31D5
-	eglVendor            = 0x3053
-	eglVersion           = 0x3054
-	eglClientAPIs        = 0x308D
-	eglWindowBit         = 0x0004
-	eglNativeVisualID    = 0x302E
-)
-
 // eglAPI is the dynamically bound EGL surface.
 type eglAPI struct {
 	getProcAddress        func(string) uintptr
@@ -97,6 +70,33 @@ type eglState struct {
 	gbmFile   *os.File
 	gbmClose  func(uintptr)
 }
+
+// EGL 1.5 and extension constants.
+const (
+	eglContextLost       = 0x300E
+	eglNone              = 0x3038
+	eglSuccess           = 0x3000
+	eglWidth             = 0x3057
+	eglHeight            = 0x3056
+	eglSurfaceType       = 0x3033
+	eglPbufferBit        = 0x0001
+	eglRenderableType    = 0x3040
+	eglOpenGLES2Bit      = 0x0004
+	eglRedSize           = 0x3024
+	eglGreenSize         = 0x3023
+	eglBlueSize          = 0x3022
+	eglAlphaSize         = 0x3021
+	eglContextClientVer  = 0x3098
+	eglOpenGLESAPI       = 0x30A0
+	eglPlatformGBMKHR    = 0x31D7
+	eglPlatformSurflMesa = 0x31DD
+	eglPlatformX11KHR    = 0x31D5
+	eglVendor            = 0x3053
+	eglVersion           = 0x3054
+	eglClientAPIs        = 0x308D
+	eglWindowBit         = 0x0004
+	eglNativeVisualID    = 0x302E
+)
 
 // newEGLState loads libEGL and creates a current GLES2 context. A non-zero
 // nativeDisplay opens EGL on the X11 platform; zero is headless.

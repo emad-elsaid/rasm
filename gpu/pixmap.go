@@ -7,18 +7,6 @@ import "github.com/emad-elsaid/rasm/internal/scalar"
 // PixmapFormat selects the storage of a Pixmap.
 type PixmapFormat int
 
-// Pixmap storage formats and video color spaces.
-const (
-	PixmapARGB      PixmapFormat = iota // premultiplied 0xAARRGGBB, stride W
-	PixmapNV12BT601                     // YCbCr 4:2:0, BT.601 (SD video)
-	PixmapNV12BT709                     // YCbCr 4:2:0, BT.709 (HD video)
-)
-
-// Image flags.
-const (
-	ImageNearest = 1 << 0 // nearest texel (CSS image-rendering: pixelated); else bilinear
-)
-
 // Pixmap is an image to draw: premultiplied ARGB words, or a video frame
 // in NV12 (W*H luma then W*H/2 interleaved chroma, limited range,
 // opaque). Key names the pixels for the GPU atlas: nonzero and unique
@@ -32,27 +20,37 @@ type Pixmap struct {
 	Stream uint64 // 0: a still image
 }
 
-func yuvCoefficients(format PixmapFormat) [5]int {
-	if format == PixmapNV12BT709 {
-		return [5]int{76309, 117489, 13975, 34925, 138438}
-	}
-
-	return [5]int{76309, 104597, 25675, 53279, 132201}
+// imageMapping maps clipped destination pixels to source texels.
+type imageMapping struct {
+	x, y, w, h     float32
+	sx, sy, sw, sh float32
+	x0, y0, x1, y1 int
 }
 
-// yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
-func yuvArgb(k *[5]int, y, u, v int) uint32 {
-	c := (y-16)*k[0] + 32768
-
-	u -= 128
-	v -= 128
-
-	r := scalar.ClampByte((c + k[1]*v) >> 16)
-	g := scalar.ClampByte((c - k[2]*u - k[3]*v) >> 16)
-	b := scalar.ClampByte((c + k[4]*u) >> 16)
-
-	return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+type scaledImage struct {
+	key     PixmapKey
+	mapping imageMapping
+	pixels  []uint32
 }
+
+// nv12Scanline interpolates between adjacent luma and chroma rows.
+type nv12Scanline struct {
+	ya, yb, ca, cb []byte
+	fy, fcy        int
+	ix0, ix1       int
+}
+
+// Pixmap storage formats and video color spaces.
+const (
+	PixmapARGB      PixmapFormat = iota // premultiplied 0xAARRGGBB, stride W
+	PixmapNV12BT601                     // YCbCr 4:2:0, BT.601 (SD video)
+	PixmapNV12BT709                     // YCbCr 4:2:0, BT.709 (HD video)
+)
+
+// Image flags.
+const (
+	ImageNearest = 1 << 0 // nearest texel (CSS image-rendering: pixelated); else bilinear
+)
 
 // PixmapRead copies rows y0 .. y0+rows of img as premultiplied
 // 0xAARRGGBB into dst (img.W entries per row): a copy, or NV12 converted
@@ -87,6 +85,28 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 			di++
 		}
 	}
+}
+
+func yuvCoefficients(format PixmapFormat) [5]int {
+	if format == PixmapNV12BT709 {
+		return [5]int{76309, 117489, 13975, 34925, 138438}
+	}
+
+	return [5]int{76309, 104597, 25675, 53279, 132201}
+}
+
+// yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
+func yuvArgb(k *[5]int, y, u, v int) uint32 {
+	c := (y-16)*k[0] + 32768
+
+	u -= 128
+	v -= 128
+
+	r := scalar.ClampByte((c + k[1]*v) >> 16)
+	g := scalar.ClampByte((c - k[2]*u - k[3]*v) >> 16)
+	b := scalar.ClampByte((c + k[4]*u) >> 16)
+
+	return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 }
 
 // premulOver composites a premultiplied pixel over the frame, /255 rounded.
@@ -173,19 +193,6 @@ func pixmapStorageOK(img *Pixmap) bool {
 	return (img.W|img.H)&1 == 0 && rows-img.H >= img.H/2
 }
 
-// imageMapping maps clipped destination pixels to source texels.
-type imageMapping struct {
-	x, y, w, h     float32
-	sx, sy, sw, sh float32
-	x0, y0, x1, y1 int
-}
-
-type scaledImage struct {
-	key     PixmapKey
-	mapping imageMapping
-	pixels  []uint32
-}
-
 func (m imageMapping) aligned() bool {
 	return m.w == m.sw && m.h == m.sh && pixelAligned(m.x, m.y) && pixelAligned(m.sx, m.sy)
 }
@@ -227,13 +234,6 @@ func opaqueNV12(row []uint32, img *Pixmap, k *[5]int, x0, x1, ox, yOff, uvOff in
 			px++
 		}
 	}
-}
-
-// nv12Scanline interpolates between adjacent luma and chroma rows.
-type nv12Scanline struct {
-	ya, yb, ca, cb []byte
-	fy, fcy        int
-	ix0, ix1       int
 }
 
 func (s *nv12Scanline) blend(row []uint32, k *[5]int, u, du, ub int64, ga uint32, keep bool) {

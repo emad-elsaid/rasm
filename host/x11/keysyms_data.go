@@ -6,103 +6,6 @@ package x11
 
 import "github.com/jezek/xgb/xproto"
 
-func keysymRow(ks xproto.Keysym) string {
-	switch ks >> 8 {
-	case 0x0:
-		return pageRow(keysyms00, ks-0x20)
-	case 0x1:
-		return pageRow(keysyms01, ks-0x1a1)
-	case 0x2:
-		return pageRow(keysyms02, ks-0x2a1)
-	case 0x3:
-		return pageRow(keysyms03, ks-0x3a2)
-	case 0x4:
-		return pageRow(keysyms04, ks-0x47e)
-	case 0x5:
-		return pageRow(keysyms05, ks-0x5ac)
-	case 0x6:
-		return pageRow(keysyms06, ks-0x6a1)
-	case 0x7:
-		return pageRow(keysyms07, ks-0x7a1)
-	case 0x8:
-		return pageRow(keysyms08, ks-0x8a1)
-	case 0x9:
-		return pageRow(keysyms09, ks-0x9df)
-	case 0xa:
-		return pageRow(keysyms0A, ks-0xaa1)
-	case 0xb:
-		return pageRow(keysyms0B, ks-0xba3)
-	case 0xc:
-		return pageRow(keysyms0C, ks-0xcdf)
-	case 0xd:
-		return pageRow(keysyms0D, ks-0xda1)
-	case 0xe:
-		return pageRow(keysyms0E, ks-0xea1)
-	case 0x13:
-		return pageRow(keysyms13, ks-0x13bc)
-	case 0x20:
-		return pageRow(keysyms20, ks-0x20ac)
-	}
-
-	page, first := extendedKeysymPage(ks >> 8)
-
-	return pageRow(page, ks-first)
-}
-
-func extendedKeysymPage(page xproto.Keysym) (string, xproto.Keysym) {
-	switch page {
-	case 0xfd:
-		return keysymsFD, 0xfd01
-	case 0xfe:
-		return keysymsFE, 0xfe01
-	case 0xff:
-		return keysymsFF, 0xff08
-	case 0xffff:
-		return keysymsFFFF, 0xffffff
-	case 0x10001:
-		return keysyms10001, 0x100012c
-	case 0x10002:
-		return keysyms10002, 0x1000259
-	case 0x10003:
-		return keysyms10003, 0x1000300
-	case 0x10004:
-		return keysyms10004, 0x1000492
-	case 0x10005:
-		return keysyms10005, 0x1000531
-	case 0x10006:
-		return keysyms10006, 0x1000653
-	case 0x1000d:
-		return keysyms1000D, 0x1000d82
-	case 0x10010:
-		return keysyms10010, 0x10010d0
-	case 0x1001e:
-		return keysyms1001E, 0x1001e02
-	case 0x10020:
-		return keysyms10020, 0x1002039
-	case 0x10022:
-		return keysyms10022, 0x1002202
-	case 0x10028:
-		return keysyms10028, 0x1002800
-	case 0x1008ff:
-		return keysyms1008FF, 0x1008ff02
-	}
-
-	return "", 0
-}
-
-// Each page has one fixed-width row per keysym, including gaps.
-func pageRow(page string, index xproto.Keysym) string {
-	const width = len("00000020 space                       0020\n")
-
-	if uint(index) >= uint(len(page)/width) {
-		return ""
-	}
-
-	start := int(index) * width
-
-	return page[start : start+width]
-}
-
 const keysyms00 = `00000020 space                       0020
 00000021 exclam                      0021
 00000022 quotedbl                    0022
@@ -3708,3 +3611,100 @@ const keysyms1008FF = `1008ff02 XF86MonBrightnessUp         0000
 1008ff7a                             0000
 1008ff7b XF86Send                    0000
 `
+
+func keysymRow(ks xproto.Keysym) string {
+	switch ks >> 8 {
+	case 0x0:
+		return pageRow(keysyms00, ks-0x20)
+	case 0x1:
+		return pageRow(keysyms01, ks-0x1a1)
+	case 0x2:
+		return pageRow(keysyms02, ks-0x2a1)
+	case 0x3:
+		return pageRow(keysyms03, ks-0x3a2)
+	case 0x4:
+		return pageRow(keysyms04, ks-0x47e)
+	case 0x5:
+		return pageRow(keysyms05, ks-0x5ac)
+	case 0x6:
+		return pageRow(keysyms06, ks-0x6a1)
+	case 0x7:
+		return pageRow(keysyms07, ks-0x7a1)
+	case 0x8:
+		return pageRow(keysyms08, ks-0x8a1)
+	case 0x9:
+		return pageRow(keysyms09, ks-0x9df)
+	case 0xa:
+		return pageRow(keysyms0A, ks-0xaa1)
+	case 0xb:
+		return pageRow(keysyms0B, ks-0xba3)
+	case 0xc:
+		return pageRow(keysyms0C, ks-0xcdf)
+	case 0xd:
+		return pageRow(keysyms0D, ks-0xda1)
+	case 0xe:
+		return pageRow(keysyms0E, ks-0xea1)
+	case 0x13:
+		return pageRow(keysyms13, ks-0x13bc)
+	case 0x20:
+		return pageRow(keysyms20, ks-0x20ac)
+	}
+
+	page, first := extendedKeysymPage(ks >> 8)
+
+	return pageRow(page, ks-first)
+}
+
+func extendedKeysymPage(page xproto.Keysym) (string, xproto.Keysym) {
+	switch page {
+	case 0xfd:
+		return keysymsFD, 0xfd01
+	case 0xfe:
+		return keysymsFE, 0xfe01
+	case 0xff:
+		return keysymsFF, 0xff08
+	case 0xffff:
+		return keysymsFFFF, 0xffffff
+	case 0x10001:
+		return keysyms10001, 0x100012c
+	case 0x10002:
+		return keysyms10002, 0x1000259
+	case 0x10003:
+		return keysyms10003, 0x1000300
+	case 0x10004:
+		return keysyms10004, 0x1000492
+	case 0x10005:
+		return keysyms10005, 0x1000531
+	case 0x10006:
+		return keysyms10006, 0x1000653
+	case 0x1000d:
+		return keysyms1000D, 0x1000d82
+	case 0x10010:
+		return keysyms10010, 0x10010d0
+	case 0x1001e:
+		return keysyms1001E, 0x1001e02
+	case 0x10020:
+		return keysyms10020, 0x1002039
+	case 0x10022:
+		return keysyms10022, 0x1002202
+	case 0x10028:
+		return keysyms10028, 0x1002800
+	case 0x1008ff:
+		return keysyms1008FF, 0x1008ff02
+	}
+
+	return "", 0
+}
+
+// Each page has one fixed-width row per keysym, including gaps.
+func pageRow(page string, index xproto.Keysym) string {
+	const width = len("00000020 space                       0020\n")
+
+	if uint(index) >= uint(len(page)/width) {
+		return ""
+	}
+
+	start := int(index) * width
+
+	return page[start : start+width]
+}

@@ -122,7 +122,9 @@ The `unused` linter treats exported fields as public API. Run
 - Use the field type directly instead of a single-field struct unless the struct defines methods or directly embeds `rasm.Base`.
 - Use type switches or generic assertions instead of reflection, including in tests.
 - Document packages and exported APIs with one useful sentence about behavior, units, or edge cases.
-- Put constructors before methods and exported methods before private methods for each type.
+- Use one import block per file. Declare types, constants, variables, and functions in that order.
+- Put exported functions before private functions. For each type, put constructors before methods and exported methods before private methods.
+- Put embedded fields first, then leave a blank line before named fields. Give mutexes a field name.
 - Prefer guard clauses and explicit returns. Keep functions within 40 statements and cognitive complexity 25.
 - Limit functions to 60 lines. Longer tests must contain inline subtests.
 - Use at most 12 parameters and 6 results. Prefer domain types when they clarify the operation.

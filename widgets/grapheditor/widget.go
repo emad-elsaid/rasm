@@ -18,16 +18,11 @@ import (
 
 type part int
 
-const (
-	anchor part = iota
-	incoming
-	outgoing
-)
-
 // GraphEditor edits one curve with an independent time/value viewport.
 type GraphEditor struct {
-	caption text.Text
 	rasm.Base
+
+	caption        text.Text
 	Path           bool
 	Snap           Point
 	OnChange       func(int, Keyframe)
@@ -40,6 +35,24 @@ type GraphEditor struct {
 	lastX, lastY   int
 	start          Point
 }
+
+// Point uses time to the right and value upward, in application units.
+type Point struct {
+	Time, Value float64
+}
+
+// Keyframe stores an anchor and relative incoming and outgoing Bézier handles.
+type Keyframe struct {
+	Point
+
+	In, Out Point
+}
+
+const (
+	anchor part = iota
+	incoming
+	outgoing
+)
 
 // Init binds the grapheditor at its final address.
 func (w *GraphEditor) Init() {
@@ -460,17 +473,6 @@ func ticks(lo, hi float64, count int, draw func(float64, string)) {
 			draw(v, strconv.FormatFloat(v, 'g', 6, 64))
 		}
 	}
-}
-
-// Point uses time to the right and value upward, in application units.
-type Point struct {
-	Time, Value float64
-}
-
-// Keyframe stores an anchor and relative incoming and outgoing Bézier handles.
-type Keyframe struct {
-	Point
-	In, Out Point
 }
 
 func (p Point) add(q Point) Point {

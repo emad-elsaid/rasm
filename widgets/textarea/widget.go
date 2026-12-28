@@ -64,12 +64,12 @@ type textareaData struct {
 
 // Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
 type Textarea struct {
-	OnChange func(string)
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
-
 	textareaData
+
+	OnChange     func(string)
 	Rows         int
 	HTML         bool
 	OnSubmit     func(string)
@@ -254,6 +254,89 @@ func (w *Textarea) HTMLMode() bool {
 	return w.HTML
 }
 
+// Insert inserts text at a byte offset rounded down to a grapheme boundary.
+func Insert(n *Textarea, off int, s string) {
+	rd := rasm.RendererOf(n)
+	t := taSync(rd, n)
+
+	off = t.editOffset(off)
+	taInsertRaw(t, off, s)
+
+	if t.caret >= off {
+		t.caret += len(s)
+	}
+
+	taRefresh(rd, n)
+}
+
+// Delete removes text between byte offsets rounded down to grapheme boundaries.
+func Delete(n *Textarea, a, b int) {
+	rd := rasm.RendererOf(n)
+	t := taSync(rd, n)
+
+	a = t.editOffset(a)
+	b = max(a, t.editOffset(b))
+	taDeleteRaw(t, a, b)
+
+	if t.caret > a {
+		t.caret = max(a, t.caret-(b-a))
+	}
+
+	taRefresh(rd, n)
+}
+
+// Caret returns the caret's byte offset.
+func Caret(n *Textarea) int {
+	return taSync(rasm.RendererOf(n), n).caret
+}
+
+// SetCaret moves the caret to a byte offset rounded down to a grapheme boundary.
+func SetCaret(n *Textarea, off int) {
+	t := taSync(rasm.RendererOf(n), n)
+
+	taMove(t, off, -1, false)
+
+	n.Invalidate()
+}
+
+// Selection returns the selected byte range and whether a selection exists.
+func Selection(n *Textarea) (start, end int, ok bool) {
+	return n.selection()
+}
+
+// SetSelection selects text between byte offsets rounded down to grapheme boundaries.
+func SetSelection(n *Textarea, a, b int) {
+	t := taSync(rasm.RendererOf(n), n)
+
+	taMove(t, a, -1, false)
+	taMove(t, b, -1, true)
+
+	n.Invalidate()
+}
+
+// SetSpans replaces the styling for byte ranges in the text.
+func SetSpans(n *Textarea, spans []TextSpan) {
+	t := taSync(rasm.RendererOf(n), n)
+
+	t.clearSpans()
+
+	t.spans = append(t.spans, spans...)
+
+	n.Invalidate()
+}
+
+// See scrolls the given byte offset into view.
+func See(n *Textarea, off int) {
+	n.see(off)
+}
+
+// SetText replaces the entire buffer and clears its styling.
+func SetText(n *Textarea, s string) bool {
+	n.replaceText(s)
+
+	return true
+}
+
 func taRefresh(rd *rasm.Renderer, n *Textarea) {
 	n.caret = n.editOffset(n.caret)
 	n.anchor = -1
@@ -335,37 +418,6 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	}
 }
 
-// Insert inserts text at a byte offset rounded down to a grapheme boundary.
-func Insert(n *Textarea, off int, s string) {
-	rd := rasm.RendererOf(n)
-	t := taSync(rd, n)
-
-	off = t.editOffset(off)
-	taInsertRaw(t, off, s)
-
-	if t.caret >= off {
-		t.caret += len(s)
-	}
-
-	taRefresh(rd, n)
-}
-
-// Delete removes text between byte offsets rounded down to grapheme boundaries.
-func Delete(n *Textarea, a, b int) {
-	rd := rasm.RendererOf(n)
-	t := taSync(rd, n)
-
-	a = t.editOffset(a)
-	b = max(a, t.editOffset(b))
-	taDeleteRaw(t, a, b)
-
-	if t.caret > a {
-		t.caret = max(a, t.caret-(b-a))
-	}
-
-	taRefresh(rd, n)
-}
-
 // DeleteSurrounding deletes whole graphemes around the caret through the key path.
 func (w *Textarea) DeleteSurrounding(before, after int) bool {
 	ctx := w.Ctx()
@@ -385,20 +437,6 @@ func (w *Textarea) DeleteSurrounding(before, after int) bool {
 	return ctx.Key("", "Delete", 0) != 0
 }
 
-// Caret returns the caret's byte offset.
-func Caret(n *Textarea) int {
-	return taSync(rasm.RendererOf(n), n).caret
-}
-
-// SetCaret moves the caret to a byte offset rounded down to a grapheme boundary.
-func SetCaret(n *Textarea, off int) {
-	t := taSync(rasm.RendererOf(n), n)
-
-	taMove(t, off, -1, false)
-
-	n.Invalidate()
-}
-
 // DeleteSelection reports whether it removed selected text.
 func (w *Textarea) DeleteSelection() bool {
 	rd := rasm.RendererOf(w)
@@ -409,11 +447,6 @@ func (w *Textarea) DeleteSelection() bool {
 	}
 
 	return false
-}
-
-// Selection returns the selected byte range and whether a selection exists.
-func Selection(n *Textarea) (start, end int, ok bool) {
-	return n.selection()
 }
 
 // HasSelection reports whether the editor has a nonempty selection.
@@ -749,32 +782,6 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	return text.Selection(t.anchor, t.caret)
 }
 
-// SetSelection selects text between byte offsets rounded down to grapheme boundaries.
-func SetSelection(n *Textarea, a, b int) {
-	t := taSync(rasm.RendererOf(n), n)
-
-	taMove(t, a, -1, false)
-	taMove(t, b, -1, true)
-
-	n.Invalidate()
-}
-
-// SetSpans replaces the styling for byte ranges in the text.
-func SetSpans(n *Textarea, spans []TextSpan) {
-	t := taSync(rasm.RendererOf(n), n)
-
-	t.clearSpans()
-
-	t.spans = append(t.spans, spans...)
-
-	n.Invalidate()
-}
-
-// See scrolls the given byte offset into view.
-func See(n *Textarea, off int) {
-	n.see(off)
-}
-
 func (w *Textarea) see(off int) {
 	t := taSync(rasm.RendererOf(w), w)
 	line := taLineOf(t, scalar.Clamp(off, 0, len(t.Text)))
@@ -787,13 +794,6 @@ func (w *Textarea) see(off int) {
 	}
 
 	w.Invalidate()
-}
-
-// SetText replaces the entire buffer and clears its styling.
-func SetText(n *Textarea, s string) bool {
-	n.replaceText(s)
-
-	return true
 }
 
 func (w *Textarea) replaceText(s string) {

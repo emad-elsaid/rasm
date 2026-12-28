@@ -18,7 +18,24 @@ import (
 type rowOwner struct {
 	rasm.Base
 	rasm.Container
+
 	rows rasm.ChildList
+}
+
+type insertDuringBinding struct{ owner *rowOwner }
+
+type fixedRows struct {
+	rowOwner
+
+	title inlineButton
+}
+
+type paneOwner struct {
+	rasm.Base
+
+	left, right inlineButton
+	controls    rasm.ChildList
+	events      []string
 }
 
 func (w *rowOwner) Init() {
@@ -29,15 +46,8 @@ func (w *rowOwner) addRow(child rasm.Widget) bool {
 	return w.rows.Add(child)
 }
 
-type insertDuringBinding struct{ owner *rowOwner }
-
 func (part insertDuringBinding) AttachTo(*rasm.Base) {
 	part.owner.Add(&inlineButton{})
-}
-
-type fixedRows struct {
-	rowOwner
-	title inlineButton
 }
 
 func (w *fixedRows) Init() {
@@ -54,13 +64,6 @@ func (w *fixedRows) Child(i int) rasm.Widget {
 	}
 
 	return nil
-}
-
-type paneOwner struct {
-	rasm.Base
-	left, right inlineButton
-	controls    rasm.ChildList
-	events      []string
 }
 
 func (w *paneOwner) Init() {

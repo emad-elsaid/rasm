@@ -20,16 +20,16 @@ type sinkState struct {
 	peak      int
 }
 
-func sinkFunc(s Sink) *FuncSink {
-	f, _ := s.(*FuncSink)
-
-	return f
-}
-
 // streamBatch builds one sink primitive list.
 type streamBatch struct {
 	co  [][2]float32
 	col [][4]float32
+}
+
+func sinkFunc(s Sink) *FuncSink {
+	f, _ := s.(*FuncSink)
+
+	return f
 }
 
 func (b *streamBatch) reserve(vertices int) {

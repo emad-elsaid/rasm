@@ -27,6 +27,11 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
+	contextInput
+	contextAnimation
+	contextDamage
+	contextFrame
+
 	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
@@ -47,15 +52,11 @@ type Context struct {
 	a11yHooks     atomic.Pointer[a11y.Hooks]
 	A11y          a11y.State
 	cleanup       []func()
-	contextInput
-	Popups     PopupStack
-	hoverLayer HoverLayer
-	contextAnimation
-	contextDamage
-	contextFrame
-	History   History
-	Clipboard Clipboard
-	IME       IME
+	Popups        PopupStack
+	hoverLayer    HoverLayer
+	History       History
+	Clipboard     Clipboard
+	IME           IME
 
 	RD           *Renderer    // frame state for this context
 	Theme        *theme.Theme // nil uses the startup preset
@@ -94,6 +95,44 @@ type contextInput struct {
 	scrollPhase              int
 
 	touch touch
+}
+
+type contextAnimation struct {
+	painting    map[*Base]image.Rectangle
+	paintTime   time.Time
+	transitions []*Base
+	animStart   []time.Time
+	animFrom    []float32
+	clock       func() time.Time
+}
+
+type contextDamage struct {
+	externalPaint uint64
+	arrangeEpoch  *LayoutEpoch
+	clips         map[*Base]image.Rectangle // explicit clips at the last layout
+	Dirty         []image.Rectangle
+	imageMu       sync.Mutex
+	pending       []image.Rectangle
+	closed        bool
+}
+
+type contextFrame struct {
+	callbackDepth     int
+	timer             Timer
+	timerID           uint64
+	timerDue          time.Time
+	arrangeAll        bool
+	reflow            bool
+	retryingLayout    bool
+	configurePending  bool
+	hasViewListeners  bool
+	hasFrameListeners bool
+	firstWake         *Base
+}
+
+type clippedViewport interface {
+	TreeDrawer
+	ViewportDamage() image.Rectangle
 }
 
 func (s *contextInput) forget(subtree *Base, suppression bool) {
@@ -155,15 +194,6 @@ func (s *contextInput) releasePointer() bool {
 	return false
 }
 
-type contextAnimation struct {
-	painting    map[*Base]image.Rectangle
-	paintTime   time.Time
-	transitions []*Base
-	animStart   []time.Time
-	animFrom    []float32
-	clock       func() time.Time
-}
-
 func (s *contextAnimation) forget(subtree *Base) {
 	for n := range s.painting {
 		if n.IsWithin(subtree) {
@@ -192,16 +222,6 @@ func (s *contextAnimation) removeTransition(i int) {
 
 func (s *contextAnimation) clear() {
 	*s = contextAnimation{}
-}
-
-type contextDamage struct {
-	externalPaint uint64
-	arrangeEpoch  *LayoutEpoch
-	clips         map[*Base]image.Rectangle // explicit clips at the last layout
-	Dirty         []image.Rectangle
-	imageMu       sync.Mutex
-	pending       []image.Rectangle
-	closed        bool
 }
 
 func (s *contextDamage) add(ctx *Context, r image.Rectangle) {
@@ -245,20 +265,6 @@ func (s *contextDamage) compact() {
 	}
 
 	s.Dirty = out
-}
-
-type contextFrame struct {
-	callbackDepth     int
-	timer             Timer
-	timerID           uint64
-	timerDue          time.Time
-	arrangeAll        bool
-	reflow            bool
-	retryingLayout    bool
-	configurePending  bool
-	hasViewListeners  bool
-	hasFrameListeners bool
-	firstWake         *Base
 }
 
 // NewContext initializes and mounts a detached root, leaving the context empty on rejection.
@@ -2302,6 +2308,51 @@ func (ctx *Context) pauseVirtualFrames(n *Base) {
 	})
 }
 
+// Hit returns the topmost interactive widget at (x, y), or nil if none matches.
+func Hit(widget Widget, x, y int) *Base {
+	n := BaseOf(widget)
+	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
+		return nil
+	}
+
+	if c, ok := n.widget.(HitTester); ok {
+		return c.Hit(x, y)
+	}
+
+	for i := n.ChildCount() - 1; i >= 0; i-- {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := Hit(child, x, y); f != nil {
+			return f
+		}
+	}
+
+	if n.Meta.Flags&ClsInteractive != 0 || n.EventsEnabled() {
+		return n
+	}
+
+	return nil
+}
+
+// ScrollTake returns whole pixels and keeps the fractional remainder in rem for the next event.
+func ScrollTake(rem *float32, px float32) int {
+	*rem += px
+
+	whole := int(*rem) // truncate toward zero
+
+	*rem -= float32(whole)
+
+	return whole
+}
+
+// ScrollAtEnd reports whether scrolling by px would push past an endpoint already reached.
+func ScrollAtEnd(pos, limit int, px float32) bool {
+	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
+}
+
 func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 	if n == nil {
 		return
@@ -3819,11 +3870,6 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 	return scalar.Btoi(consumed)
 }
 
-type clippedViewport interface {
-	TreeDrawer
-	ViewportDamage() image.Rectangle
-}
-
 func (ctx *Context) recordClip(n *Base, clip image.Rectangle) image.Rectangle {
 	if g := n.Geom; g != nil && g.HasClip {
 		if ctx.clips == nil {
@@ -4896,51 +4942,6 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 // Layers draw independently of their anchors' clips.
 func (ctx *Context) layerRoot(n *Base) bool {
 	return n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0
-}
-
-// Hit returns the topmost interactive widget at (x, y), or nil if none matches.
-func Hit(widget Widget, x, y int) *Base {
-	n := BaseOf(widget)
-	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
-		return nil
-	}
-
-	if c, ok := n.widget.(HitTester); ok {
-		return c.Hit(x, y)
-	}
-
-	for i := n.ChildCount() - 1; i >= 0; i-- {
-		child := n.ChildBase(i)
-		if child.parent != n {
-			continue
-		}
-
-		if f := Hit(child, x, y); f != nil {
-			return f
-		}
-	}
-
-	if n.Meta.Flags&ClsInteractive != 0 || n.EventsEnabled() {
-		return n
-	}
-
-	return nil
-}
-
-// ScrollTake returns whole pixels and keeps the fractional remainder in rem for the next event.
-func ScrollTake(rem *float32, px float32) int {
-	*rem += px
-
-	whole := int(*rem) // truncate toward zero
-
-	*rem -= float32(whole)
-
-	return whole
-}
-
-// ScrollAtEnd reports whether scrolling by px would push past an endpoint already reached.
-func ScrollAtEnd(pos, limit int, px float32) bool {
-	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }
 
 func (ctx *Context) dismissTouchForInput() {

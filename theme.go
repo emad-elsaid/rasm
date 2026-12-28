@@ -10,11 +10,38 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 )
 
+// DefaultTextMode aligns glyphs to pixels with grayscale coverage.
+const DefaultTextMode = gpu.TextSnap
+
+// Label alignment options.
+const (
+	AlignLeft   = 0
+	AlignCenter = 1
+	AlignRight  = 2
+	AlignStart  = 3
+	AlignEnd    = 4
+)
+
 // DefaultTheme returns a private copy of the dark preset.
 func DefaultTheme() *theme.Theme {
 	t := theme.DarkTheme()
 
 	return &t
+}
+
+// Px returns the default stroke width in pixels.
+func Px() float32 {
+	return 1
+}
+
+// Unit returns the default widget height in pixels.
+func Unit() int {
+	return 20
+}
+
+// Pad returns the horizontal text margin in pixels.
+func Pad() int {
+	return int(scalar.FloorF(0.4*float32(Unit()) + 0.5))
 }
 
 // themeFromName accepts case-insensitive dark and light names with an optional Blender prefix.
@@ -33,30 +60,3 @@ func themeFromName(name string) int {
 
 	return -1
 }
-
-// DefaultTextMode aligns glyphs to pixels with grayscale coverage.
-const DefaultTextMode = gpu.TextSnap
-
-// Px returns the default stroke width in pixels.
-func Px() float32 {
-	return 1
-}
-
-// Unit returns the default widget height in pixels.
-func Unit() int {
-	return 20
-}
-
-// Pad returns the horizontal text margin in pixels.
-func Pad() int {
-	return int(scalar.FloorF(0.4*float32(Unit()) + 0.5))
-}
-
-// Label alignment options.
-const (
-	AlignLeft   = 0
-	AlignCenter = 1
-	AlignRight  = 2
-	AlignStart  = 3
-	AlignEnd    = 4
-)

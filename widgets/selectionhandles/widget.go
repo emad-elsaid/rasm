@@ -26,8 +26,9 @@ type editor interface {
 
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
-	Owner rasm.Widget
 	rasm.Base
+
+	Owner              rasm.Widget
 	editor             editor
 	menu               selectionmenu.SelectionMenu
 	bounds             [2]image.Rectangle

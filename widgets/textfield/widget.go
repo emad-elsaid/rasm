@@ -21,10 +21,11 @@ import (
 
 // TextField edits a single line with optional masking and live updates.
 type TextField struct {
-	OnChange func(string)
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
+
+	OnChange    func(string)
 	caption     static.Text
 	Label, Text string
 	Edit        *text.Editor
@@ -378,6 +379,74 @@ func (w *TextField) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
+// DrawEdit draws the field's visible text, selection, IME composition and caret.
+func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [4]uint8) {
+	p := rd.Pad()
+	inner := max(1, float32(rect.Dx()-2*p))
+	mask := te.MaskString()
+	ime := &te.Ime
+	textPx := te.MaskedWidth(rd, te.Caret, mask)
+	caretPx := textPx
+	content := te.Text
+	caret := scalar.Clamp(te.Caret, 0, len(content))
+
+	if mask != "" {
+		caret = len(text.Mask(content, caret, mask))
+		content = text.Mask(content, len(content), mask)
+	}
+
+	if ime.Text != "" {
+		var cursor int
+
+		content, cursor = ime.Compose(content, caret)
+
+		if line := rd.TextLayout(content, false); line != nil {
+			caretPx = line.Caret(cursor)
+		}
+	}
+
+	if caretPx-te.Scroll > inner {
+		te.Scroll = caretPx - inner
+	} else if caretPx-te.Scroll < 0 {
+		te.Scroll = caretPx
+	}
+
+	tx := float32(rect.Min.X+p) - te.Scroll
+	h := float32(rect.Dy())
+	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
+	ime.SetAnchor(image.Rectangle{})
+
+	drawSelection(te, rd, rect, tx, textPx, mask)
+
+	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, color, false)
+
+	if ime.Text != "" {
+		static.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), color)
+	}
+
+	m := 0.2 * h
+	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
+		h-2*m, rd.Theme.Cursor)
+	rd.ClipPop()
+	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
+	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
+		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
+}
+
+// DrawBackground paints the shared editor surface.
+func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int) {
+	if state&rasm.STSelect != 0 {
+		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
+	}
+
+	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
+	if state&rasm.STAlignDown != 0 {
+		p.Emboss = [4]float32{}
+	}
+
+	rd.R.WidgetBase(&p)
+}
+
 // nodeMaskString returns an empty string when masking is disabled.
 func nodeMaskString(m rune) string {
 	if m == 0 {
@@ -578,60 +647,6 @@ func (w *TextField) textX(rd *rasm.Renderer, e *input.Event) float32 {
 	return float32(e.Lx - rd.Pad() - w.inset(rd))
 }
 
-// DrawEdit draws the field's visible text, selection, IME composition and caret.
-func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [4]uint8) {
-	p := rd.Pad()
-	inner := max(1, float32(rect.Dx()-2*p))
-	mask := te.MaskString()
-	ime := &te.Ime
-	textPx := te.MaskedWidth(rd, te.Caret, mask)
-	caretPx := textPx
-	content := te.Text
-	caret := scalar.Clamp(te.Caret, 0, len(content))
-
-	if mask != "" {
-		caret = len(text.Mask(content, caret, mask))
-		content = text.Mask(content, len(content), mask)
-	}
-
-	if ime.Text != "" {
-		var cursor int
-
-		content, cursor = ime.Compose(content, caret)
-
-		if line := rd.TextLayout(content, false); line != nil {
-			caretPx = line.Caret(cursor)
-		}
-	}
-
-	if caretPx-te.Scroll > inner {
-		te.Scroll = caretPx - inner
-	} else if caretPx-te.Scroll < 0 {
-		te.Scroll = caretPx
-	}
-
-	tx := float32(rect.Min.X+p) - te.Scroll
-	h := float32(rect.Dy())
-	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
-	ime.SetAnchor(image.Rectangle{})
-
-	drawSelection(te, rd, rect, tx, textPx, mask)
-
-	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, color, false)
-
-	if ime.Text != "" {
-		static.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), color)
-	}
-
-	m := 0.2 * h
-	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
-		h-2*m, rd.Theme.Cursor)
-	rd.ClipPop()
-	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
-		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
-}
-
 func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx, textPx float32, mask string) {
 	a, b, ok := te.Selection()
 	if !ok {
@@ -655,18 +670,4 @@ func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx
 	}
 
 	rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
-}
-
-// DrawBackground paints the shared editor surface.
-func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, corners int) {
-	if state&rasm.STSelect != 0 {
-		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
-	}
-
-	p := rd.Shape(rect, corners, rd.WidgetRadius(w), w)
-	if state&rasm.STAlignDown != 0 {
-		p.Emboss = [4]float32{}
-	}
-
-	rd.R.WidgetBase(&p)
 }

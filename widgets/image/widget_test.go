@@ -73,25 +73,6 @@ func TestImage_Draw(t *testing.T) {
 	require.Equal(t, 1, ctx.ImageCache().Stats().Decoded)
 }
 
-func writeTestPNG(t *testing.T, c color.RGBA) string {
-	t.Helper()
-
-	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
-
-	for y := range 2 {
-		for x := range 2 {
-			img.SetRGBA(x, y, c)
-		}
-	}
-
-	f, err := os.CreateTemp(t.TempDir(), "pixel-*.png")
-	require.NoError(t, err)
-	require.NoError(t, png.Encode(f, img))
-	require.NoError(t, f.Close())
-
-	return f.Name()
-}
-
 func TestImage_SetHeldFrame(t *testing.T) {
 	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
 
@@ -178,4 +159,23 @@ func TestImage_SetSource(t *testing.T) {
 		img.SetHeldFrame(new(1))
 		require.Nil(t, img.HeldFrame())
 	})
+}
+
+func writeTestPNG(t *testing.T, c color.RGBA) string {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+
+	for y := range 2 {
+		for x := range 2 {
+			img.SetRGBA(x, y, c)
+		}
+	}
+
+	f, err := os.CreateTemp(t.TempDir(), "pixel-*.png")
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, img))
+	require.NoError(t, f.Close())
+
+	return f.Name()
 }

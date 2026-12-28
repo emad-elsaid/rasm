@@ -16,31 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func openDemo(t *testing.T, driver string) (*app.Window, *demo, func(int, int) []uint32) {
-	t.Helper()
-
-	a, v := newDemo()
-	t.Cleanup(a.Close)
-	t.Cleanup(func() {
-		require.Nil(t, v.scene)
-	})
-
-	sink, read := openBackend(t, driver)
-	r := gpu.NewRaster(800, 600)
-	r.AttachSink(sink)
-
-	return a, v, func(w, h int) []uint32 {
-		_, drawErr := a.Ctx.Render(r, w, h, true)
-		require.NoError(t, drawErr)
-		require.NoError(t, v.err)
-
-		pixels, err := read(w * h)
-		require.NoError(t, err)
-
-		return pixels
-	}
-}
-
 func TestNewDemo(t *testing.T) {
 	for _, driver := range drivers() {
 		t.Run(driver, func(t *testing.T) {
@@ -168,5 +143,30 @@ func TestNewDemo(t *testing.T) {
 			require.Equal(t, 1, closed)
 			require.Nil(t, v.scene)
 		})
+	}
+}
+
+func openDemo(t *testing.T, driver string) (*app.Window, *demo, func(int, int) []uint32) {
+	t.Helper()
+
+	a, v := newDemo()
+	t.Cleanup(a.Close)
+	t.Cleanup(func() {
+		require.Nil(t, v.scene)
+	})
+
+	sink, read := openBackend(t, driver)
+	r := gpu.NewRaster(800, 600)
+	r.AttachSink(sink)
+
+	return a, v, func(w, h int) []uint32 {
+		_, drawErr := a.Ctx.Render(r, w, h, true)
+		require.NoError(t, drawErr)
+		require.NoError(t, v.err)
+
+		pixels, err := read(w * h)
+		require.NoError(t, err)
+
+		return pixels
 	}
 }

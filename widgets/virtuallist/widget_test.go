@@ -22,8 +22,16 @@ import (
 
 type testRow struct {
 	rasm.Base
+
 	index, height int
 	measures      *int
+}
+
+type trackedRow struct {
+	testRow
+
+	inits          int
+	clear, destroy func()
 }
 
 func (r *testRow) Measure(rd *rasm.Renderer) (width, height float32) {
@@ -40,61 +48,6 @@ func (r *testRow) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return r.LayoutRect.W(), float32(h)
-}
-
-func rows(height func(int) int, measures *int) func(int) rasm.Widget {
-	return func(i int) rasm.Widget {
-		r := &testRow{index: i, height: height(i), measures: measures}
-		rasm.InitBase(r)
-		r.SetEvents(true)
-
-		return r
-	}
-}
-
-type trackedRow struct {
-	testRow
-	inits          int
-	clear, destroy func()
-}
-
-func (r *trackedRow) Init() {
-	r.inits++
-
-	r.height = 25
-	rasm.InitBase(r)
-}
-
-func (r *trackedRow) ClearEdit() {
-	if r.clear != nil {
-		r.clear()
-	}
-}
-
-func (r *trackedRow) Destroy() {
-	if r.destroy != nil {
-		r.destroy()
-	}
-}
-
-func trackedList(follow bool) *VirtualList {
-	return rasm.Init(&VirtualList{
-		Count: 20,
-		Build: func(i int) rasm.Widget {
-			return &trackedRow{index: i, measures: new(int)}
-		},
-		Estimate:  25,
-		FollowEnd: follow,
-	})
-}
-
-func indices(v *VirtualList) []int {
-	result := make([]int, v.ChildCount())
-	for i := range result {
-		result[i] = rasm.As[*trackedRow](v.Child(i)).index
-	}
-
-	return result
 }
 
 func TestVirtualList_Init(t *testing.T) {
@@ -1159,4 +1112,53 @@ func TestVirtualList_SetCount(t *testing.T) {
 		s.Frame()
 		require.Equal(t, v.Y-40, v.ChildBase(0).Y)
 	})
+}
+
+func rows(height func(int) int, measures *int) func(int) rasm.Widget {
+	return func(i int) rasm.Widget {
+		r := &testRow{index: i, height: height(i), measures: measures}
+		rasm.InitBase(r)
+		r.SetEvents(true)
+
+		return r
+	}
+}
+
+func (r *trackedRow) Init() {
+	r.inits++
+
+	r.height = 25
+	rasm.InitBase(r)
+}
+
+func (r *trackedRow) ClearEdit() {
+	if r.clear != nil {
+		r.clear()
+	}
+}
+
+func (r *trackedRow) Destroy() {
+	if r.destroy != nil {
+		r.destroy()
+	}
+}
+
+func trackedList(follow bool) *VirtualList {
+	return rasm.Init(&VirtualList{
+		Count: 20,
+		Build: func(i int) rasm.Widget {
+			return &trackedRow{index: i, measures: new(int)}
+		},
+		Estimate:  25,
+		FollowEnd: follow,
+	})
+}
+
+func indices(v *VirtualList) []int {
+	result := make([]int, v.ChildCount())
+	for i := range result {
+		result[i] = rasm.As[*trackedRow](v.Child(i)).index
+	}
+
+	return result
 }

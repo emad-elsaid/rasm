@@ -17,11 +17,18 @@ import (
 
 type testWindow struct {
 	rasm.HostWindow
+
 	raster  *gpu.Raster
 	cb      rasm.WindowCallbacks
 	next    func()
 	open    bool
 	noTimer bool
+}
+
+type pollingWindow struct {
+	*testWindow
+
+	poll func()
 }
 
 func (w *testWindow) Show() {
@@ -66,11 +73,6 @@ func (w *testWindow) After(_ time.Duration, f func()) rasm.Timer {
 
 func (w *testWindow) Stop() {
 	w.next = nil
-}
-
-type pollingWindow struct {
-	*testWindow
-	poll func()
 }
 
 func (w *pollingWindow) PollPending() {

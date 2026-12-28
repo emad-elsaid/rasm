@@ -15,13 +15,6 @@ import (
 	"github.com/jezek/xgb/xproto"
 )
 
-// xgb counts the 32-byte reply and its padded payload in a uint32.
-func clipBudget(bytes int) int {
-	const maxReply = min(int64(math.MaxInt), int64(math.MaxUint32))
-
-	return int(min(int64(max(0, bytes)), (maxReply-32)&^3))
-}
-
 // clipRequest is one in-flight ConvertSelection owned by its waiters.
 type clipRequest struct {
 	target      xproto.Atom
@@ -34,6 +27,24 @@ type clipRequest struct {
 	data        []byte
 	deadline    time.Time
 	budget      int
+}
+
+type selectionProperty struct {
+	window xproto.Window
+	atom   xproto.Atom
+}
+
+type clipTransfer struct {
+	target xproto.Atom
+	text   string
+	expiry *time.Timer
+}
+
+// xgb counts the 32-byte reply and its padded payload in a uint32.
+func clipBudget(bytes int) int {
+	const maxReply = min(int64(math.MaxInt), int64(math.MaxUint32))
+
+	return int(min(int64(max(0, bytes)), (maxReply-32)&^3))
 }
 
 // clipReply is the text of a converted selection property, or false for INCR, oversize and non-text replies.
@@ -96,15 +107,4 @@ func (req *clipRequest) accept(r *xproto.GetPropertyReply, incr xproto.Atom) boo
 	req.data = append(req.data, r.Value...)
 
 	return true
-}
-
-type selectionProperty struct {
-	window xproto.Window
-	atom   xproto.Atom
-}
-
-type clipTransfer struct {
-	target xproto.Atom
-	text   string
-	expiry *time.Timer
 }

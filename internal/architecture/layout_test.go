@@ -148,6 +148,138 @@ func TestMatchingTestFunctions(t *testing.T) {
 	}
 }
 
+func TestIndependentType(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		want         bool
+	}{
+		{"alias", "type X = int", false},
+		{"local", "type X Y", false},
+		{"qualified", "type X (pkg.Y)", false},
+		{"generic", "type X Y[int]", false},
+		{"multiple arguments", "type X pkg.Y[int, string]", false},
+		{"generic alias", "type X[T any] = []T", false},
+		{"local group", "func f() {\n type (X = struct{})\n}", false},
+		{"local group definition", "func f() {\n type (X struct{})\n}", true},
+		{"shadowed primitive", "type int struct{}\ntype X int", false},
+		{"enum", "type X byte", true},
+		{"foreign base", "type X struct { pkg.Base }", false},
+		{"kernel base", "type X struct { Base }", true},
+		{"shadowed base", "func f() {\n type Base struct { a, b int }\n type X struct { Base }\n}", false},
+		{"base before shadow", "func f() {\n type X struct { Base }\n type Base struct { a, b int }\n}", true},
+		{"widget", `import ui "github.com/emad-elsaid/rasm"; type X struct { ui.Base }`, true},
+		{"named base", `import "github.com/emad-elsaid/rasm"; type X struct { b rasm.Base }`, false},
+		{"value method", "type X struct { n int }\nfunc (X) Value() {}", true},
+		{"generic pointer method", "type X[T any] struct { n T }\nfunc (*X[T]) Reset() {}", true},
+		{"method on another type", "type X struct { n int }\nfunc (*Y) Reset() {}", false},
+		{"local shadow", "type X struct{}\nfunc (*X) Reset() {}\nfunc f() {\n type X struct { n int }\n}", false},
+		{"anonymous", "var x struct { n int }", false},
+		{"one field", "type X struct { n int }", false},
+		{"grouped fields", "type X struct { a,b int }", true},
+		{"empty", "type X struct{}", true},
+		{"array", "type X [2]float32", true},
+		{"function", "type X func(pkg.Y)", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := token.NewFileSet()
+			path := "fixture_test.go"
+			file, err := parser.ParseFile(files, path, "package rasm\n"+tc.source, parser.ParseComments)
+			require.NoError(t, err)
+
+			var reports int
+
+			functionLayout(files, file, func(string, ...any) { reports++ })
+			require.Equal(t, tc.want, reports == 0)
+		})
+	}
+}
+
+func TestFunctionLayout(t *testing.T) {
+	t.Chdir("../..")
+
+	t.Run("BaseOwnership", func(t *testing.T) {
+		const (
+			imported = `package other; import ui "github.com/emad-elsaid/rasm"; `
+			widget   = imported + `type X struct { ui.Base; n int }`
+		)
+
+		for _, tc := range []struct {
+			path, source string
+			reject       bool
+		}{
+			{"root.go", `package rasm; type X struct { Base }`, true},
+			{"overlay.go", "package rasm\n\nfunc f() {\n _ = struct { *Base; n int }{}\n}", true},
+			{"other/widget.go", widget, true},
+			{"other/pointer.go", imported + `type X struct { *ui.Base; n int }`, true},
+			{"other/dot.go", `package other; import . "github.com/emad-elsaid/rasm"; type X struct { Base; n int }`, true},
+			{"other/local.go", `package other
+import . "github.com/emad-elsaid/rasm"
+
+func f() {
+	type Base struct{}
+	type X struct { Base; n int }
+}`, false},
+			{"other/named.go", imported + `type X struct { owner ui.Base; n int }`, false},
+			{"other/foreign.go", `package other; type X struct { Base; n int }`, false},
+			{"widgets/x/widget.go", widget, false},
+			{"docs/examples/x/main.go", widget, false},
+			{"cmd/showcase/x.go", widget, false},
+			{"root_test.go", `package rasm; type X struct { Base }`, false},
+		} {
+			t.Run(tc.path, func(t *testing.T) {
+				files := token.NewFileSet()
+				file, err := parser.ParseFile(files, tc.path, tc.source, parser.ParseComments)
+				require.NoError(t, err)
+
+				var reports []string
+
+				functionLayout(files, file, func(msg string, _ ...any) {
+					reports = append(reports, msg)
+				})
+
+				if tc.reject {
+					require.Len(t, reports, 1)
+					require.Contains(t, reports[0], "embed rasm.Base only")
+				} else {
+					require.Empty(t, reports)
+				}
+			})
+		}
+	})
+
+	names := make(map[string]string)
+
+	t.Run("NoNewCustomAdapters", func(t *testing.T) {
+		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
+		walkGoFiles(t, func(path string) {
+			files := token.NewFileSet()
+			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+			require.NoError(t, err)
+			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
+			checkImportNames(t, files, file, names)
+
+			if strings.HasPrefix(filepath.ToSlash(path), "widgets/") && !strings.HasSuffix(path, "_test.go") {
+				checkTextOwnership(t, files, file)
+			}
+
+			for _, imp := range file.Imports {
+				pkg, err := strconv.Unquote(imp.Path.Value)
+				require.NoError(t, err)
+				require.NotEqual(t, module+"/widgets/custom", pkg, "%s: embed rasm.Base", path)
+			}
+		})
+	})
+
+	walkGoFiles(t, func(path string) {
+		files := token.NewFileSet()
+		file, err := parser.ParseFile(files, path, nil, parser.ParseComments)
+		require.NoError(t, err)
+
+		functionLayout(files, file, t.Errorf)
+		checkRectangles(t, files, file)
+	})
+}
+
 func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
 	t.Helper()
 
@@ -306,138 +438,6 @@ func walkGoFiles(t *testing.T, visit func(string)) {
 		return nil
 	})
 	require.NoError(t, err)
-}
-
-func TestIndependentType(t *testing.T) {
-	for _, tc := range []struct {
-		name, source string
-		want         bool
-	}{
-		{"alias", "type X = int", false},
-		{"local", "type X Y", false},
-		{"qualified", "type X (pkg.Y)", false},
-		{"generic", "type X Y[int]", false},
-		{"multiple arguments", "type X pkg.Y[int, string]", false},
-		{"generic alias", "type X[T any] = []T", false},
-		{"local group", "func f() {\n type (X = struct{})\n}", false},
-		{"local group definition", "func f() {\n type (X struct{})\n}", true},
-		{"shadowed primitive", "type int struct{}\ntype X int", false},
-		{"enum", "type X byte", true},
-		{"foreign base", "type X struct { pkg.Base }", false},
-		{"kernel base", "type X struct { Base }", true},
-		{"shadowed base", "func f() {\n type Base struct { a, b int }\n type X struct { Base }\n}", false},
-		{"base before shadow", "func f() {\n type X struct { Base }\n type Base struct { a, b int }\n}", true},
-		{"widget", `import ui "github.com/emad-elsaid/rasm"; type X struct { ui.Base }`, true},
-		{"named base", `import "github.com/emad-elsaid/rasm"; type X struct { b rasm.Base }`, false},
-		{"value method", "type X struct { n int }\nfunc (X) Value() {}", true},
-		{"generic pointer method", "type X[T any] struct { n T }\nfunc (*X[T]) Reset() {}", true},
-		{"method on another type", "type X struct { n int }\nfunc (*Y) Reset() {}", false},
-		{"local shadow", "type X struct{}\nfunc (*X) Reset() {}\nfunc f() {\n type X struct { n int }\n}", false},
-		{"anonymous", "var x struct { n int }", false},
-		{"one field", "type X struct { n int }", false},
-		{"grouped fields", "type X struct { a,b int }", true},
-		{"empty", "type X struct{}", true},
-		{"array", "type X [2]float32", true},
-		{"function", "type X func(pkg.Y)", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			files := token.NewFileSet()
-			path := "fixture_test.go"
-			file, err := parser.ParseFile(files, path, "package rasm\n"+tc.source, parser.ParseComments)
-			require.NoError(t, err)
-
-			var reports int
-
-			functionLayout(files, file, func(string, ...any) { reports++ })
-			require.Equal(t, tc.want, reports == 0)
-		})
-	}
-}
-
-func TestFunctionLayout(t *testing.T) {
-	t.Chdir("../..")
-
-	t.Run("BaseOwnership", func(t *testing.T) {
-		const (
-			imported = `package other; import ui "github.com/emad-elsaid/rasm"; `
-			widget   = imported + `type X struct { ui.Base; n int }`
-		)
-
-		for _, tc := range []struct {
-			path, source string
-			reject       bool
-		}{
-			{"root.go", `package rasm; type X struct { Base }`, true},
-			{"overlay.go", "package rasm\n\nfunc f() {\n _ = struct { *Base; n int }{}\n}", true},
-			{"other/widget.go", widget, true},
-			{"other/pointer.go", imported + `type X struct { *ui.Base; n int }`, true},
-			{"other/dot.go", `package other; import . "github.com/emad-elsaid/rasm"; type X struct { Base; n int }`, true},
-			{"other/local.go", `package other
-import . "github.com/emad-elsaid/rasm"
-
-func f() {
-	type Base struct{}
-	type X struct { Base; n int }
-}`, false},
-			{"other/named.go", imported + `type X struct { owner ui.Base; n int }`, false},
-			{"other/foreign.go", `package other; type X struct { Base; n int }`, false},
-			{"widgets/x/widget.go", widget, false},
-			{"docs/examples/x/main.go", widget, false},
-			{"cmd/showcase/x.go", widget, false},
-			{"root_test.go", `package rasm; type X struct { Base }`, false},
-		} {
-			t.Run(tc.path, func(t *testing.T) {
-				files := token.NewFileSet()
-				file, err := parser.ParseFile(files, tc.path, tc.source, parser.ParseComments)
-				require.NoError(t, err)
-
-				var reports []string
-
-				functionLayout(files, file, func(msg string, _ ...any) {
-					reports = append(reports, msg)
-				})
-
-				if tc.reject {
-					require.Len(t, reports, 1)
-					require.Contains(t, reports[0], "embed rasm.Base only")
-				} else {
-					require.Empty(t, reports)
-				}
-			})
-		}
-	})
-
-	names := make(map[string]string)
-
-	t.Run("NoNewCustomAdapters", func(t *testing.T) {
-		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
-		walkGoFiles(t, func(path string) {
-			files := token.NewFileSet()
-			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
-			require.NoError(t, err)
-			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
-			checkImportNames(t, files, file, names)
-
-			if strings.HasPrefix(filepath.ToSlash(path), "widgets/") && !strings.HasSuffix(path, "_test.go") {
-				checkTextOwnership(t, files, file)
-			}
-
-			for _, imp := range file.Imports {
-				pkg, err := strconv.Unquote(imp.Path.Value)
-				require.NoError(t, err)
-				require.NotEqual(t, module+"/widgets/custom", pkg, "%s: embed rasm.Base", path)
-			}
-		})
-	})
-
-	walkGoFiles(t, func(path string) {
-		files := token.NewFileSet()
-		file, err := parser.ParseFile(files, path, nil, parser.ParseComments)
-		require.NoError(t, err)
-
-		functionLayout(files, file, t.Errorf)
-		checkRectangles(t, files, file)
-	})
 }
 
 func packageNames(t *testing.T, names map[string]string, imports []*ast.ImportSpec) {

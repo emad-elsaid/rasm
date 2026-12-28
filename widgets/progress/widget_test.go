@@ -20,10 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixelAtRow10(r *gpu.Raster, x int) uint32 {
-	return r.Pixels()[10*r.Width()+x]
-}
-
 func TestProgress_SetFactor(t *testing.T) {
 	p := rasm.Init(&Progress{})
 	p.SetFactor(0.25)
@@ -98,4 +94,8 @@ func TestDrawBar(t *testing.T) {
 	require.Equal(t, uint32(0x00C86432), coretest.Pixel(r, 10, 10))
 	// the rest stays the inner color
 	require.Equal(t, uint32(0x000A141E), coretest.Pixel(r, 50, 10))
+}
+
+func pixelAtRow10(r *gpu.Raster, x int) uint32 {
+	return r.Pixels()[10*r.Width()+x]
 }

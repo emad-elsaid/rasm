@@ -127,6 +127,8 @@ import (
 	"golang.org/x/image/font/gofont/gomono"
 )
 
+type splitPreview struct{ x int }
+
 const module = "github.com/emad-elsaid/rasm"
 
 const widgetWidth, widgetHeight = 256, 192
@@ -271,68 +273,6 @@ func TestDrawTree(t *testing.T) {
 	}
 
 	require.Empty(t, golden)
-}
-
-func checkLayoutOwnership(tb testing.TB, kernel *types.Scope) {
-	tb.Helper()
-
-	require.Nil(tb, kernel.Lookup("Motion"))
-
-	for _, typ := range []string{"Base", "Geom"} {
-		target := types.NewPointer(kernel.Lookup(typ).Type())
-		for _, name := range []string{"Weight", "weight", "Fixed", "Fill", "SetWeight", "SetFill", "SetShare", "Grow", "Shrink", "Basis"} {
-			obj, _, _ := types.LookupFieldOrMethod(target, false, kernel.Lookup(typ).Pkg(), name)
-			require.Nil(tb, obj, "%s exposes layout property %s", typ, name)
-		}
-	}
-
-	geom, ok := kernel.Lookup("Geom").Type().Underlying().(*types.Struct)
-	require.True(tb, ok)
-
-	for field := range geom.Fields() {
-		require.Contains(
-			tb,
-			[]string{"Reqw", "Reqh", "Clip", "HasClip"},
-			field.Name(),
-			"child layout belongs to the parent",
-		)
-	}
-
-	for _, name := range []string{"CapRow", "CapColumn", "IsHorizontalStack", "StackLayout", "StackOpt", "InitStack", "PropWeight", "PropGrow", "animatedShare", "joinedGroup", "Region", "GeomPack", "GeomGrid", "GeomPlace", "GeomNone"} {
-		require.Nil(tb, kernel.Lookup(name), "%s belongs to a layout widget", name)
-	}
-}
-
-// Repeated placement belongs to Flex unless the widget owns a specialized
-// coordinate system, grid, viewport or page selection.
-func checkPlacementLoops(t *testing.T, file *ast.File) {
-	t.Helper()
-
-	switch file.Name.Name {
-	case "flex", "area", "frame", "grid", "markdown", "nodeeditor", "screen", "virtuallist", "timeline":
-		return
-	}
-
-	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
-		sel, ok := node.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "Arrange" {
-			return true
-		}
-
-		id, ok := sel.X.(*ast.Ident)
-		if !ok || id.Name != "rasm" {
-			return true
-		}
-
-		for _, parent := range parents {
-			switch parent.(type) {
-			case *ast.ForStmt, *ast.RangeStmt:
-				t.Fatal("use Flex to place a sequence of children")
-			}
-		}
-
-		return true
-	})
 }
 
 func TestBase_BaseWidget(t *testing.T) {
@@ -540,6 +480,68 @@ func ExampleContext_Bind() {
 	fmt.Println(root.Ctx() == next.Ctx)
 
 	// Output: Notes -1 true false true
+}
+
+func checkLayoutOwnership(tb testing.TB, kernel *types.Scope) {
+	tb.Helper()
+
+	require.Nil(tb, kernel.Lookup("Motion"))
+
+	for _, typ := range []string{"Base", "Geom"} {
+		target := types.NewPointer(kernel.Lookup(typ).Type())
+		for _, name := range []string{"Weight", "weight", "Fixed", "Fill", "SetWeight", "SetFill", "SetShare", "Grow", "Shrink", "Basis"} {
+			obj, _, _ := types.LookupFieldOrMethod(target, false, kernel.Lookup(typ).Pkg(), name)
+			require.Nil(tb, obj, "%s exposes layout property %s", typ, name)
+		}
+	}
+
+	geom, ok := kernel.Lookup("Geom").Type().Underlying().(*types.Struct)
+	require.True(tb, ok)
+
+	for field := range geom.Fields() {
+		require.Contains(
+			tb,
+			[]string{"Reqw", "Reqh", "Clip", "HasClip"},
+			field.Name(),
+			"child layout belongs to the parent",
+		)
+	}
+
+	for _, name := range []string{"CapRow", "CapColumn", "IsHorizontalStack", "StackLayout", "StackOpt", "InitStack", "PropWeight", "PropGrow", "animatedShare", "joinedGroup", "Region", "GeomPack", "GeomGrid", "GeomPlace", "GeomNone"} {
+		require.Nil(tb, kernel.Lookup(name), "%s belongs to a layout widget", name)
+	}
+}
+
+// Repeated placement belongs to Flex unless the widget owns a specialized
+// coordinate system, grid, viewport or page selection.
+func checkPlacementLoops(t *testing.T, file *ast.File) {
+	t.Helper()
+
+	switch file.Name.Name {
+	case "flex", "area", "frame", "grid", "markdown", "nodeeditor", "screen", "virtuallist", "timeline":
+		return
+	}
+
+	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
+		sel, ok := node.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Arrange" {
+			return true
+		}
+
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != "rasm" {
+			return true
+		}
+
+		for _, parent := range parents {
+			switch parent.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				t.Fatal("use Flex to place a sequence of children")
+			}
+		}
+
+		return true
+	})
 }
 
 func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, methods []string) {
@@ -887,8 +889,6 @@ func checkModal(t *testing.T, w rasm.Widget, raster *gpu.Raster) {
 		ctx.EndModal()
 	}
 }
-
-type splitPreview struct{ x int }
 
 func (p *splitPreview) PointerMove(e *input.Event) int {
 	p.x = e.X

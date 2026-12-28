@@ -17,15 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 )
 
-// Image fit modes.
-const (
-	FitFill = iota
-	FitContain
-	FitCover
-	FitNone
-	FitScaleDown
-)
-
 type imageSource struct {
 	path  string
 	idle  *list.Element
@@ -42,6 +33,70 @@ type imageSource struct {
 
 	waiters []imageDamage
 }
+
+type imageHold struct {
+	key  gpu.PixmapKey
+	refs int
+}
+
+type imagePass struct {
+	cache  *ImageCache
+	held   []*imageSource
+	pixels []*imageHold
+	outer  *imagePass
+}
+
+type imageSubscription struct {
+	source string
+	epoch  imageEpoch
+	want   imbuf.ImageFit
+	fit    imbuf.ImageFit
+}
+
+type imageDamage struct {
+	ctx     *Context
+	rect    image.Rectangle
+	key     gpu.PixmapKey
+	pending imbuf.ImageFit
+}
+
+type imageFile struct {
+	path     string
+	fsys     fs.FS
+	snapshot *imageSnapshot
+}
+
+type imageSnapshot struct {
+	mu    sync.Mutex
+	epoch imageEpoch
+	key   string
+	data  []byte
+}
+
+type imageRef struct {
+	kind     int
+	owned    *imbuf.ImBuf
+	borrowed *imbuf.ImBuf
+	source   imageFile
+	timed    *TimedImage
+}
+
+// Image fit modes.
+const (
+	FitFill = iota
+	FitContain
+	FitCover
+	FitNone
+	FitScaleDown
+)
+
+const (
+	_ = iota
+	imageRefOwned
+	imageRefBorrowed
+	imageRefSource
+	imageRefTimed
+)
 
 func (s *imageSource) playbackBytes() int64 {
 	size := int64(s.anim.Size())
@@ -82,18 +137,6 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 	if !slices.Contains(views, view) {
 		c.timed[v] = append(views, view)
 	}
-}
-
-type imageHold struct {
-	key  gpu.PixmapKey
-	refs int
-}
-
-type imagePass struct {
-	cache  *ImageCache
-	held   []*imageSource
-	pixels []*imageHold
-	outer  *imagePass
 }
 
 // A redraw replaces the waiters it fully covers.
@@ -218,13 +261,6 @@ func imageNextDue(ctx *Context) time.Time {
 	return due
 }
 
-type imageSubscription struct {
-	source string
-	epoch  imageEpoch
-	want   imbuf.ImageFit
-	fit    imbuf.ImageFit
-}
-
 func (sub imageSubscription) repaintIfCleared(ctx *Context, rect image.Rectangle) {
 	if ctx == nil || sub.source == "" {
 		return
@@ -284,13 +320,6 @@ func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gp
 	}
 }
 
-type imageDamage struct {
-	ctx     *Context
-	rect    image.Rectangle
-	key     gpu.PixmapKey
-	pending imbuf.ImageFit
-}
-
 // queueImageViews runs unlocked because host wakeups can reenter the cache.
 func queueImageViews(views []imageDamage) {
 	for _, view := range views {
@@ -300,19 +329,6 @@ func queueImageViews(views []imageDamage) {
 
 func tickImages(ctx *Context) bool {
 	return ctx.ImageCache().tickVisible(ctx)
-}
-
-type imageFile struct {
-	path     string
-	fsys     fs.FS
-	snapshot *imageSnapshot
-}
-
-type imageSnapshot struct {
-	mu    sync.Mutex
-	epoch imageEpoch
-	key   string
-	data  []byte
 }
 
 func newImageFile(fsys fs.FS, path string) imageFile {
@@ -387,22 +403,6 @@ func (f imageFile) info(c *ImageCache) (imbuf.ImageInfo, bool) {
 
 		epoch = current
 	}
-}
-
-const (
-	_ = iota
-	imageRefOwned
-	imageRefBorrowed
-	imageRefSource
-	imageRefTimed
-)
-
-type imageRef struct {
-	kind     int
-	owned    *imbuf.ImBuf
-	borrowed *imbuf.ImBuf
-	source   imageFile
-	timed    *TimedImage
 }
 
 func samePixels(a, b []uint32) bool {

@@ -16,6 +16,11 @@ import (
 // Kind identifies the active field of a JSON value.
 type Kind uint8
 
+type parser struct {
+	dec   *json.Decoder
+	nodes int
+}
+
 // JSON kinds cover scalars and the two container types.
 const (
 	Null Kind = iota
@@ -31,11 +36,6 @@ const (
 	maxValues = 200000
 	maxDepth  = 32
 )
-
-type parser struct {
-	dec   *json.Decoder
-	nodes int
-}
 
 // Parse decodes one JSON value subject to size and nesting limits.
 func Parse(data []byte) (*Value, error) {

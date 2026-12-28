@@ -13,14 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func trackedGenerator(done chan<- struct{}) func(string, chan<- string, <-chan struct{}) {
-	return func(reply string, tokens chan<- string, stop <-chan struct{}) {
-		defer close(done)
-
-		generate(reply, tokens, stop)
-	}
-}
-
 func TestStream(t *testing.T) {
 	t.Run("deliver the complete generated reply once", func(t *testing.T) {
 		status := rasm.Init(&text.Text{})
@@ -85,4 +77,12 @@ func TestStream(t *testing.T) {
 		queued()
 		s.Frame()
 	})
+}
+
+func trackedGenerator(done chan<- struct{}) func(string, chan<- string, <-chan struct{}) {
+	return func(reply string, tokens chan<- string, stop <-chan struct{}) {
+		defer close(done)
+
+		generate(reply, tokens, stop)
+	}
 }

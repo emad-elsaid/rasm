@@ -23,11 +23,6 @@ type Icon struct {
 	}
 }
 
-// IsZero reports whether the handle has no artwork.
-func (icon Icon) IsZero() bool {
-	return icon.name == ""
-}
-
 type artwork struct {
 	width, height float64
 	draw          func(*rasterx.Dasher, rasterx.Matrix2D)
@@ -46,6 +41,24 @@ type stroke struct {
 	ink          color.NRGBA
 	width, limit fixed.Int26_6
 	join         rasterx.JoinMode
+}
+
+type iconFill struct {
+	*rasterx.Filler
+
+	matrix       rasterx.Matrix2D
+	start, point fixed.Point26_6
+}
+
+type outlineScanner struct {
+	rasterx.Scanner
+
+	matrix rasterx.Matrix2D
+}
+
+// IsZero reports whether the handle has no artwork.
+func (icon Icon) IsZero() bool {
+	return icon.name == ""
 }
 
 // Name returns the original Blender name, or an empty string for the zero value.
@@ -225,12 +238,6 @@ func roundCap(p rasterx.Adder, center, normal fixed.Point26_6) {
 	p.Line(center.Sub(normal))
 }
 
-type iconFill struct {
-	*rasterx.Filler
-	matrix       rasterx.Matrix2D
-	start, point fixed.Point26_6
-}
-
 func (f *iconFill) Start(p fixed.Point26_6) {
 	f.start = f.transform(p)
 	f.point = f.start
@@ -299,11 +306,6 @@ func (f *iconFill) transform(p fixed.Point26_6) fixed.Point26_6 {
 		X: fixed.Int26_6(float64(x*m.A) + float64(y*m.C) + m.E*64),
 		Y: fixed.Int26_6(float64(x*m.B) + float64(y*m.D) + m.F*64),
 	}
-}
-
-type outlineScanner struct {
-	rasterx.Scanner
-	matrix rasterx.Matrix2D
 }
 
 func (s outlineScanner) Start(p fixed.Point26_6) {

@@ -35,6 +35,8 @@ type inkCheck struct {
 	need int
 }
 
+const W, H = 1000, 620
+
 func inkCount(r *gpu.Raster, rect image.Rectangle, ink [4]uint8) int {
 	count := 0
 
@@ -144,8 +146,6 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 
 	return showBrowser(timeout, dump, dir, sample)
 }
-
-const W, H = 1000, 620
 
 func newBrowser(dir string) *filebrowser.Filebrowser {
 	fb := rasm.Init(&filebrowser.Filebrowser{})

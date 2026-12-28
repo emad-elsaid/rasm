@@ -10,10 +10,11 @@ import (
 
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
-	Content []rasm.Widget
 	rasm.Base
 	rasm.Container
-	layout flex.Layout
+
+	Content []rasm.Widget
+	layout  flex.Layout
 }
 
 // Init binds the panelbody at its final address.

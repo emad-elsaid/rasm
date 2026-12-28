@@ -9,17 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func sphereReference(lighting *sphereLighting, x, y float32) [4]float32 {
-	nx, ny := (x-79.5)/73, (81-y)/73
-	d2 := nx*nx + ny*ny
-
-	if d2 > 1 {
-		return [4]float32{}
-	}
-
-	return lighting.shade(nx, ny, d2)
-}
-
 func TestRaster_StreamSphere(t *testing.T) {
 	t.Run("ClipDoesNotMoveHighlights", func(t *testing.T) {
 		const side = 128
@@ -87,4 +76,15 @@ func TestRaster_StreamSphere(t *testing.T) {
 			require.LessOrEqual(t, worst, 2)
 		})
 	}
+}
+
+func sphereReference(lighting *sphereLighting, x, y float32) [4]float32 {
+	nx, ny := (x-79.5)/73, (81-y)/73
+	d2 := nx*nx + ny*ny
+
+	if d2 > 1 {
+		return [4]float32{}
+	}
+
+	return lighting.shade(nx, ny, d2)
 }

@@ -20,6 +20,7 @@ type Button struct {
 	tooltip.Support
 	rasm.ImageData
 	text.Text
+
 	Label         string
 	OnClick       rasm.ClickAction
 	Flat          bool

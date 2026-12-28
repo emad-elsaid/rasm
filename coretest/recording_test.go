@@ -25,6 +25,7 @@ type eventLog struct {
 
 type recorder struct {
 	rasm.Base
+
 	log *eventLog
 }
 
@@ -65,15 +66,6 @@ func (n *recorder) Wheel(e *input.Event) int {
 	n.log.wheels = append(n.log.wheels, *e)
 
 	return 1
-}
-
-func recordingTree(log *eventLog) rasm.Widget {
-	n := &recorder{log: log}
-	rasm.InitBase(n)
-
-	n.Meta = rasm.Metadata{Flags: rasm.ClsInteractive | rasm.ClsButtons, Caps: rasm.CapPreciseWheel}
-
-	return rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 }
 
 func TestRecording_Replay(t *testing.T) {
@@ -225,4 +217,13 @@ func TestRecording_Replay(t *testing.T) {
 			require.Nil(t, s)
 		})
 	}
+}
+
+func recordingTree(log *eventLog) rasm.Widget {
+	n := &recorder{log: log}
+	rasm.InitBase(n)
+
+	n.Meta = rasm.Metadata{Flags: rasm.ClsInteractive | rasm.ClsButtons, Caps: rasm.CapPreciseWheel}
+
+	return rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 }

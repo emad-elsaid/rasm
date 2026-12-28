@@ -15,6 +15,7 @@ import (
 // Lamp holds the shape and lighting of a single bulb.
 type Lamp struct {
 	rasm.Base
+
 	On     bool
 	Size   float32
 	Height float32

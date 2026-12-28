@@ -31,6 +31,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type pickOwner struct {
+	rasm.Base
+
+	picked any
+}
+
+type contextProvider struct{ rasm.Base }
+
 func TestMenu_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
@@ -345,11 +353,6 @@ func TestMenu_OpenAt(t *testing.T) {
 
 		_ = menu
 	})
-}
-
-type pickOwner struct {
-	rasm.Base
-	picked any
 }
 
 func (w *pickOwner) PopupPick(data any) {
@@ -745,8 +748,6 @@ func TestRowText(t *testing.T) {
 	require.Equal(t, "A", RowText(menu, 0))
 }
 
-type contextProvider struct{ rasm.Base }
-
 func (*contextProvider) ContextItems() []rasm.MenuItem {
 	items := make([]rasm.MenuItem, 17)
 	for i := range items {
@@ -756,16 +757,6 @@ func (*contextProvider) ContextItems() []rasm.MenuItem {
 	items[16].Text = "Last"
 
 	return items
-}
-
-func menuSession(t *testing.T, root rasm.Widget) *coretest.Session {
-	t.Helper()
-
-	s := coretest.New(root, 480, 360)
-	t.Cleanup(s.Close)
-	Bind(s.Ctx)
-
-	return s
 }
 
 func TestOpenContextMenu(t *testing.T) {
@@ -1129,27 +1120,6 @@ func TestBind(t *testing.T) {
 		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
 		require.Equal(t, 2, calls)
 	})
-}
-
-func clickAction(t *testing.T, s *coretest.Session, action string) {
-	t.Helper()
-	require.Equal(t, 1, s.Ctx.Popups.Len())
-
-	m := rasm.As[*Menu](s.Ctx.Popups.At(0))
-	for i := range m.RowCount() {
-		if m.RowText(i) != action {
-			continue
-		}
-
-		r := m.RowRect(i)
-		s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
-		s.Frame()
-		require.Zero(t, s.Ctx.Popups.Len(), action)
-
-		return
-	}
-
-	t.Fatalf("missing action %q", action)
 }
 
 func TestOpenPalette(t *testing.T) {
@@ -1548,16 +1518,6 @@ func TestRecentSearches_Load(t *testing.T) {
 	})
 }
 
-func numberedLines(n int) string {
-	var b strings.Builder
-
-	for i := range n {
-		b.WriteString(strconv.Itoa(i) + "\n")
-	}
-
-	return b.String()
-}
-
 func TestExtractNormalizedWords(t *testing.T) {
 	words, start := extractNormalizedWords("Add Cube")
 	require.Equal(t, []string{"add", "cube"}, words)
@@ -1787,4 +1747,45 @@ func TestValueContextItems(t *testing.T) {
 	require.NotNil(t, items[3].Fn)
 	items[3].Fn(nil) // reset to default
 	require.InDelta(t, 0.25, n.Value, 0)
+}
+
+func menuSession(t *testing.T, root rasm.Widget) *coretest.Session {
+	t.Helper()
+
+	s := coretest.New(root, 480, 360)
+	t.Cleanup(s.Close)
+	Bind(s.Ctx)
+
+	return s
+}
+
+func clickAction(t *testing.T, s *coretest.Session, action string) {
+	t.Helper()
+	require.Equal(t, 1, s.Ctx.Popups.Len())
+
+	m := rasm.As[*Menu](s.Ctx.Popups.At(0))
+	for i := range m.RowCount() {
+		if m.RowText(i) != action {
+			continue
+		}
+
+		r := m.RowRect(i)
+		s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
+		s.Frame()
+		require.Zero(t, s.Ctx.Popups.Len(), action)
+
+		return
+	}
+
+	t.Fatalf("missing action %q", action)
+}
+
+func numberedLines(n int) string {
+	var b strings.Builder
+
+	for i := range n {
+		b.WriteString(strconv.Itoa(i) + "\n")
+	}
+
+	return b.String()
 }

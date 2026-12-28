@@ -8,6 +8,11 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 )
 
+// animMaxDecodedBytes bounds everything one animation decode may hold: the
+// composited canvas of every frame plus the decoder's own frame images, at
+// 4 bytes per pixel each.
+const animMaxDecodedBytes = 256 << 20
+
 // ClearRect clears the disposed frame's visible pixels.
 func ClearRect(canvas []uint32, w int, x, y, rw, rh int) {
 	for yy := y; yy < y+rh; yy++ {
@@ -37,11 +42,6 @@ func Delay(delay time.Duration) time.Duration {
 func MaxFrames(w, h int) int {
 	return max(1, (1<<25)/(w*h))
 }
-
-// animMaxDecodedBytes bounds everything one animation decode may hold: the
-// composited canvas of every frame plus the decoder's own frame images, at
-// 4 bytes per pixel each.
-const animMaxDecodedBytes = 256 << 20
 
 // BudgetOK bounds a decoder before it allocates frame pixels. pixels is
 // the sum of the frames' declared areas; the canvas and the frames together

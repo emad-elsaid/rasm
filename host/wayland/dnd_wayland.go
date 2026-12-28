@@ -16,14 +16,6 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-// Drag phases follow the Wayland data device events.
-const (
-	DragEnter  = rasm.DragEnter
-	DragMotion = rasm.DragMotion
-	DragLeave  = rasm.DragLeave
-	DragDrop   = rasm.DragDrop
-)
-
 // dragState is the drag currently over one of our windows.
 type dragState struct {
 	win   *Window
@@ -31,6 +23,14 @@ type dragState struct {
 	mime  string
 	x, y  float64
 }
+
+// Drag phases follow the Wayland data device events.
+const (
+	DragEnter  = rasm.DragEnter
+	DragMotion = rasm.DragMotion
+	DragLeave  = rasm.DragLeave
+	DragDrop   = rasm.DragDrop
+)
 
 // dragMime picks what the destination asks for: URI lists first, then text.
 func dragMime(mimes []string) string {

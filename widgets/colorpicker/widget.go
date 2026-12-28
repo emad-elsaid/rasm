@@ -25,6 +25,7 @@ import (
 // ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
 type ColorPicker struct {
 	rasm.Base
+
 	Swatch      Source
 	Area, Strip hsvcontrol.HSVControl
 	Tabs        enum.Enum
@@ -38,6 +39,15 @@ type ColorPicker struct {
 	sampler  *eyedropper.Eyedropper
 	hsv      [3]float32
 	alpha    float32
+}
+
+// Source supplies the color and display settings edited by a picker.
+type Source interface {
+	rasm.Widget
+	ColorValue() colors.Color
+	SetValueColor(color colors.Color)
+	AlphaEnabled() bool
+	SquarePicker() bool
 }
 
 // Init connects the picker to its swatch and initializes its controls once.
@@ -344,15 +354,6 @@ func (p *ColorPicker) updateAlpha() {
 		p.apply()
 	}
 	p.optional.Add(p.AlphaSlider)
-}
-
-// Source supplies the color and display settings edited by a picker.
-type Source interface {
-	rasm.Widget
-	ColorValue() colors.Color
-	SetValueColor(color colors.Color)
-	AlphaEnabled() bool
-	SquarePicker() bool
 }
 
 func (p *ColorPicker) selectorModes() {

@@ -13,6 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type nativeHost struct {
+	rasm.NoHost
+}
+
 func TestRGB(t *testing.T) {
 	c := [4]uint8{10, 20, 30, 255}
 	px := ARGB(c)
@@ -46,10 +50,6 @@ func TestCheckTimeout(t *testing.T) {
 	require.NoError(t, CheckTimeout(0))
 	require.NoError(t, CheckTimeout(time.Second))
 	require.Error(t, CheckTimeout(-time.Second))
-}
-
-type nativeHost struct {
-	rasm.NoHost
 }
 
 func (nativeHost) Handle() uint32 {

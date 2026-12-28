@@ -12,6 +12,24 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
+// DrawKind is the operation of a Draw range.
+type DrawKind uint8
+
+// Builder accumulates the primitive stream of one frame.
+type Builder struct {
+	w, h     int
+	data     []byte
+	previous [2]int
+	draws    []Draw
+	rounded  [][RoundedVectors][4]float32
+	scissor  [4]int
+	clipped  bool
+	family   string
+	text     *text.Resources
+	flags    int
+	sink     *gpu.FuncSink
+}
+
 const (
 	vertexFloats = 8
 	// VertexBytes is the stride of packed vertices.
@@ -33,9 +51,6 @@ const (
 	RoundedBytes = RoundedVectors * 16
 )
 
-// DrawKind is the operation of a Draw range.
-type DrawKind uint8
-
 const (
 	// DrawTriangles draws Count vertices from the frame buffer.
 	DrawTriangles DrawKind = iota + 1
@@ -47,20 +62,14 @@ const (
 	DrawRounded
 )
 
-// Builder accumulates the primitive stream of one frame.
-type Builder struct {
-	w, h     int
-	data     []byte
-	previous [2]int
-	draws    []Draw
-	rounded  [][RoundedVectors][4]float32
-	scissor  [4]int
-	clipped  bool
-	family   string
-	text     *text.Resources
-	flags    int
-	sink     *gpu.FuncSink
-}
+// FontFlagMask is every semantic font flag gpu defines. The builder keeps
+// all of them: a presenter that cannot draw one (WebGL has no underline
+// glyphs) must document the gap, not lose it in shared state.
+const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline | gpu.FontShadow |
+	gpu.FontHanJA | gpu.FontHanKO | int(gpu.TextModeMask)
+
+// lineHalf is half a pixel: the quad is one pixel wide.
+const lineHalf = 0.5
 
 // SetTextResources binds the raster's fonts to this batch.
 func (b *Builder) SetTextResources(resources *text.Resources) {
@@ -133,12 +142,6 @@ func (b *Builder) FontFlags() int {
 func (b *Builder) TextKey(s string, size float32) TextKey {
 	return TextKey{b.TextResources().TextGeneration(), b.family, b.flags, size, s}
 }
-
-// FontFlagMask is every semantic font flag gpu defines. The builder keeps
-// all of them: a presenter that cannot draw one (WebGL has no underline
-// glyphs) must document the gap, not lose it in shared state.
-const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline | gpu.FontShadow |
-	gpu.FontHanJA | gpu.FontHanKO | int(gpu.TextModeMask)
 
 // SetFont records the sink's Font state. Text drawing reads it.
 func (b *Builder) SetFont(family string, flags int) {
@@ -305,6 +308,119 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	d.Count += added
 }
 
+// PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in
+// premultiplied form, what the presenters' blend equation expects. Mesh
+// textures are authored straight like the software raster samples them.
+func PremultiplyRGBA(src []byte) []byte {
+	out := make([]byte, len(src)/4*4)
+	for i := 0; i+3 < len(src); i += 4 {
+		a := src[i+3]
+
+		out[i+0] = premulChannel(src[i+0], a)
+		out[i+1] = premulChannel(src[i+1], a)
+		out[i+2] = premulChannel(src[i+2], a)
+		out[i+3] = a
+	}
+
+	return out
+}
+
+// TextureFits checks the backend dimensions and RGBA8 allocation budget.
+func TextureFits(w, h, limit int) bool {
+	return w <= limit && h <= limit && gpu.TextureBytes(w, h) != 0
+}
+
+// ImageQuad returns clipped UVs and a straight tint for the builder to premultiply once.
+func ImageQuad(img *gpu.Pixmap, src *[4]float32, w, h, alpha float32) (uv, tint [4]float32, ok bool) {
+	if img == nil || img.W <= 0 || img.H <= 0 {
+		return uv, tint, false
+	}
+
+	if alpha <= 0 || w == 0 || h == 0 {
+		return uv, tint, false
+	}
+
+	for _, v := range [...]float32{w, h, alpha} {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return uv, tint, false
+		}
+	}
+
+	uv, ok = ImageSourceUV(img.W, img.H, src)
+
+	return uv, [4]float32{1, 1, 1, alpha}, ok
+}
+
+// ImageSourceUV maps a source pixel rect of a w x h pixmap to normalized
+// texture coordinates. A nil src is the whole image and reports ok. ok is
+// false when src is empty, has a non-positive extent, or lies entirely
+// outside the pixmap: the CPU image path draws nothing then, so presenters
+// must skip the quad instead of showing the whole image.
+func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
+	whole := [4]float32{0, 0, 1, 1}
+	if src == nil || w <= 0 || h <= 0 {
+		return whole, true
+	}
+
+	sx := min(max(src[0], 0), float32(w))
+	sy := min(max(src[1], 0), float32(h))
+	sw := min(max(src[2], 0), float32(w)-sx)
+	sh := min(max(src[3], 0), float32(h)-sy)
+
+	if !(sw > 0) || !(sh > 0) {
+		return [4]float32{}, false
+	}
+
+	return [4]float32{
+		sx / float32(w), sy / float32(h),
+		(sx + sw) / float32(w), (sy + sh) / float32(h),
+	}, true
+}
+
+// ImageUV maps a source pixel rect to normalized texture coordinates and
+// falls back to the whole image when the rect draws nothing. It remains for
+// callers that cannot skip a quad; presenters use ImageQuad.
+func ImageUV(w, h int, src *[4]float32) [4]float32 {
+	if uv, ok := ImageSourceUV(w, h, src); ok {
+		return uv
+	}
+
+	return [4]float32{0, 0, 1, 1}
+}
+
+// PixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
+// converting NV12 on the CPU exactly as drawing does. Nil means the pixmap
+// has no usable pixels.
+func PixmapRGBA(img *gpu.Pixmap) []byte {
+	if img == nil || gpu.TextureBytes(img.W, img.H) == 0 {
+		return nil
+	}
+
+	n := img.W * img.H
+	words := img.PX
+
+	if img.Format != gpu.PixmapARGB {
+		if (img.W|img.H)&1 != 0 || len(img.NV12) < n*3/2 {
+			return nil
+		}
+
+		words = make([]uint32, n)
+		gpu.PixmapRead(img, 0, img.H, words)
+	} else if len(words) < n {
+		return nil
+	}
+
+	out := make([]byte, n*4)
+	for i, v := range words[:n] {
+		out[4*i+0] = byte(v >> 16 & 0xff)
+		out[4*i+1] = byte(v >> 8 & 0xff)
+		out[4*i+2] = byte(v & 0xff)
+		out[4*i+3] = byte(v >> 24)
+	}
+
+	return out
+}
+
 // meshIndex range-checks an unsigned index before narrowing it, so a high
 // bit (0x80000000 and up) can never become a negative int on 32-bit.
 func meshIndex(v uint32, n int) (int, bool) {
@@ -333,9 +449,6 @@ func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
 		b.line(co[i], co[i+1], colors[i])
 	}
 }
-
-// lineHalf is half a pixel: the quad is one pixel wide.
-const lineHalf = 0.5
 
 // pointSegs targets 1/32 px chord error within a MiB of vertices per disc.
 func pointSegs(rad float32) int {
@@ -530,23 +643,6 @@ func premul(c [4]float32) [4]float32 {
 	return [4]float32{c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]}
 }
 
-// PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in
-// premultiplied form, what the presenters' blend equation expects. Mesh
-// textures are authored straight like the software raster samples them.
-func PremultiplyRGBA(src []byte) []byte {
-	out := make([]byte, len(src)/4*4)
-	for i := 0; i+3 < len(src); i += 4 {
-		a := src[i+3]
-
-		out[i+0] = premulChannel(src[i+0], a)
-		out[i+1] = premulChannel(src[i+1], a)
-		out[i+2] = premulChannel(src[i+2], a)
-		out[i+3] = a
-	}
-
-	return out
-}
-
 // premulChannel rounds c*a/255 to the nearest byte.
 func premulChannel(c, a byte) byte {
 	v := uint16(c)*uint16(a) + 128
@@ -561,100 +657,4 @@ func intersect(a, c [4]int) [4]int {
 	y1 := min(a[1]+a[3], c[1]+c[3])
 
 	return [4]int{x0, y0, max(0, x1-x0), max(0, y1-y0)}
-}
-
-// TextureFits checks the backend dimensions and RGBA8 allocation budget.
-func TextureFits(w, h, limit int) bool {
-	return w <= limit && h <= limit && gpu.TextureBytes(w, h) != 0
-}
-
-// ImageQuad returns clipped UVs and a straight tint for the builder to premultiply once.
-func ImageQuad(img *gpu.Pixmap, src *[4]float32, w, h, alpha float32) (uv, tint [4]float32, ok bool) {
-	if img == nil || img.W <= 0 || img.H <= 0 {
-		return uv, tint, false
-	}
-
-	if alpha <= 0 || w == 0 || h == 0 {
-		return uv, tint, false
-	}
-
-	for _, v := range [...]float32{w, h, alpha} {
-		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-			return uv, tint, false
-		}
-	}
-
-	uv, ok = ImageSourceUV(img.W, img.H, src)
-
-	return uv, [4]float32{1, 1, 1, alpha}, ok
-}
-
-// ImageSourceUV maps a source pixel rect of a w x h pixmap to normalized
-// texture coordinates. A nil src is the whole image and reports ok. ok is
-// false when src is empty, has a non-positive extent, or lies entirely
-// outside the pixmap: the CPU image path draws nothing then, so presenters
-// must skip the quad instead of showing the whole image.
-func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
-	whole := [4]float32{0, 0, 1, 1}
-	if src == nil || w <= 0 || h <= 0 {
-		return whole, true
-	}
-
-	sx := min(max(src[0], 0), float32(w))
-	sy := min(max(src[1], 0), float32(h))
-	sw := min(max(src[2], 0), float32(w)-sx)
-	sh := min(max(src[3], 0), float32(h)-sy)
-
-	if !(sw > 0) || !(sh > 0) {
-		return [4]float32{}, false
-	}
-
-	return [4]float32{
-		sx / float32(w), sy / float32(h),
-		(sx + sw) / float32(w), (sy + sh) / float32(h),
-	}, true
-}
-
-// ImageUV maps a source pixel rect to normalized texture coordinates and
-// falls back to the whole image when the rect draws nothing. It remains for
-// callers that cannot skip a quad; presenters use ImageQuad.
-func ImageUV(w, h int, src *[4]float32) [4]float32 {
-	if uv, ok := ImageSourceUV(w, h, src); ok {
-		return uv
-	}
-
-	return [4]float32{0, 0, 1, 1}
-}
-
-// PixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
-// converting NV12 on the CPU exactly as drawing does. Nil means the pixmap
-// has no usable pixels.
-func PixmapRGBA(img *gpu.Pixmap) []byte {
-	if img == nil || gpu.TextureBytes(img.W, img.H) == 0 {
-		return nil
-	}
-
-	n := img.W * img.H
-	words := img.PX
-
-	if img.Format != gpu.PixmapARGB {
-		if (img.W|img.H)&1 != 0 || len(img.NV12) < n*3/2 {
-			return nil
-		}
-
-		words = make([]uint32, n)
-		gpu.PixmapRead(img, 0, img.H, words)
-	} else if len(words) < n {
-		return nil
-	}
-
-	out := make([]byte, n*4)
-	for i, v := range words[:n] {
-		out[4*i+0] = byte(v >> 16 & 0xff)
-		out[4*i+1] = byte(v >> 8 & 0xff)
-		out[4*i+2] = byte(v & 0xff)
-		out[4*i+3] = byte(v >> 24)
-	}
-
-	return out
 }

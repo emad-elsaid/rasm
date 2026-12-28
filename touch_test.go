@@ -19,15 +19,18 @@ type touchLog struct {
 	destroy                   int
 	cancelled                 bool
 	wheels                    []input.Event
-	gestures                  []struct {
-		kind   int
-		amount float32
-	}
-	items []MenuItem
+	gestures                  []touchGesture
+	items                     []MenuItem
+}
+
+type touchGesture struct {
+	kind   int
+	amount float32
 }
 
 type touchTestClass struct {
 	Base
+
 	log     *touchLog
 	overlay Widget
 }
@@ -79,63 +82,9 @@ func (c *touchTestClass) ContextItems() []MenuItem {
 }
 
 func (c *touchTestClass) Gesture(_ *input.Event, kind int, amount float32) int {
-	c.log.gestures = append(c.log.gestures, struct {
-		kind   int
-		amount float32
-	}{kind, amount})
+	c.log.gestures = append(c.log.gestures, touchGesture{kind, amount})
 
 	return 1
-}
-
-func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
-	t.Helper()
-
-	root := newTestStack()
-	ctx := NewContext(root)
-
-	ctx.WinW, ctx.WinH = 300, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-
-	log := &touchLog{}
-
-	cls := &touchTestClass{
-		Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags},
-		log:  log,
-	}
-	n := InitBase(cls)
-
-	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
-	root.Add(n)
-	t.Cleanup(n.Free)
-
-	return ctx, log
-}
-
-func lastWheel(log *touchLog) *input.Event {
-	if len(log.wheels) == 0 {
-		return nil
-	}
-
-	return &log.wheels[len(log.wheels)-1]
-}
-
-func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
-	t.Helper()
-
-	ctx, _ := newTouchRig(t, ClsInteractive)
-	owner := As[*touchTestClass](ctx.Root.ChildBase(0))
-	target := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
-	InitBase(target)
-
-	owner.overlay = newTestStack(target)
-	ctx.Focus = &owner.Base
-	require.True(t, ctx.ShowTouchOverlay())
-
-	Arrange(owner.overlay, 0, 0, 120, 80, ctx.RD)
-	Arrange(target, 0, 0, 120, 80, ctx.RD)
-	target.SetEvents(true)
-
-	return ctx, target
 }
 
 func TestContext_Touch(t *testing.T) {
@@ -385,10 +334,7 @@ func TestContext_Touch(t *testing.T) {
 		ctx.Touch(2, input.TouchMove, 120, 160, 1030*time.Millisecond, 0)
 		ctx.Touch(1, input.TouchMove, 120, 40, 1040*time.Millisecond, 0)
 
-		var rot *struct {
-			kind   int
-			amount float32
-		}
+		var rot *touchGesture
 
 		for i := range log.gestures {
 			if log.gestures[i].kind == input.GestureRotate {
@@ -474,4 +420,55 @@ func TestContext_Touch(t *testing.T) {
 			require.NotEqual(t, contactRaw, ctx.touch.C[i].role)
 		}
 	})
+}
+
+func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
+	t.Helper()
+
+	root := newTestStack()
+	ctx := NewContext(root)
+
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
+	log := &touchLog{}
+
+	cls := &touchTestClass{
+		Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags},
+		log:  log,
+	}
+	n := InitBase(cls)
+
+	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
+	root.Add(n)
+	t.Cleanup(n.Free)
+
+	return ctx, log
+}
+
+func lastWheel(log *touchLog) *input.Event {
+	if len(log.wheels) == 0 {
+		return nil
+	}
+
+	return &log.wheels[len(log.wheels)-1]
+}
+
+func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
+	t.Helper()
+
+	ctx, _ := newTouchRig(t, ClsInteractive)
+	owner := As[*touchTestClass](ctx.Root.ChildBase(0))
+	target := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
+	InitBase(target)
+
+	owner.overlay = newTestStack(target)
+	ctx.Focus = &owner.Base
+	require.True(t, ctx.ShowTouchOverlay())
+
+	Arrange(owner.overlay, 0, 0, 120, 80, ctx.RD)
+	Arrange(target, 0, 0, 120, 80, ctx.RD)
+	target.SetEvents(true)
+
+	return ctx, target
 }

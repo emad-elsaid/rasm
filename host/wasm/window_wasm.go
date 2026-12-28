@@ -23,30 +23,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-func injectedCanvas() js.Value {
-	v := js.Global().Get("__rasm_canvas")
-	if v.Type() != js.TypeObject {
-		return js.Undefined()
-	}
-
-	if ctor := js.Global().Get("HTMLCanvasElement"); ctor.Truthy() {
-		if !v.InstanceOf(ctor) {
-			return js.Undefined()
-		}
-	} else if v.Get("getContext").Type() != js.TypeFunction {
-		return js.Undefined()
-	}
-
-	return v
-}
-
-// Supported reports whether there is a document to draw into.
-func Supported() bool {
-	doc := js.Global().Get("document")
-
-	return doc.Truthy()
-}
-
 // Window is one canvas toplevel and its frame loop.
 type Window struct {
 	ctx      *rasm.Context
@@ -115,6 +91,28 @@ type listener struct {
 	fn     js.Func
 }
 
+type wasmTimer struct {
+	w    *Window
+	f    func()
+	cb   js.Func
+	id   js.Value
+	mu   sync.Mutex
+	done bool
+}
+
+var (
+	_ rasm.HostWindow = (*Window)(nil)
+	_ rasm.Surface    = (*Window)(nil)
+	_ rasm.Host       = (*Window)(nil)
+)
+
+// Supported reports whether there is a document to draw into.
+func Supported() bool {
+	doc := js.Global().Get("document")
+
+	return doc.Truthy()
+}
+
 // NewWindow finds or creates a canvas and installs it as the context host.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
 	return NewWindowOnCanvas(title, ctx, width, height, "", "")
@@ -174,6 +172,23 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 	ctx.ReportRenderError(cause)
 
 	return w, nil
+}
+
+func injectedCanvas() js.Value {
+	v := js.Global().Get("__rasm_canvas")
+	if v.Type() != js.TypeObject {
+		return js.Undefined()
+	}
+
+	if ctor := js.Global().Get("HTMLCanvasElement"); ctor.Truthy() {
+		if !v.InstanceOf(ctor) {
+			return js.Undefined()
+		}
+	} else if v.Get("getContext").Type() != js.TypeFunction {
+		return js.Undefined()
+	}
+
+	return v
 }
 
 func canvasContext(canvas js.Value, created bool) (canvasElement, context js.Value, initErr error) {
@@ -330,15 +345,6 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 	w.mu.Unlock()
 
 	return t
-}
-
-type wasmTimer struct {
-	w    *Window
-	f    func()
-	cb   js.Func
-	id   js.Value
-	mu   sync.Mutex
-	done bool
 }
 
 // Stop cancels the timeout unless it has already fired.
@@ -2035,9 +2041,3 @@ func dpr() float32 {
 
 	return float32(f)
 }
-
-var (
-	_ rasm.HostWindow = (*Window)(nil)
-	_ rasm.Surface    = (*Window)(nil)
-	_ rasm.Host       = (*Window)(nil)
-)

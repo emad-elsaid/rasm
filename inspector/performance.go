@@ -22,6 +22,7 @@ import (
 
 type frameSample struct {
 	Stats
+
 	id      int64
 	visible bool
 }

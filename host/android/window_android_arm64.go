@@ -22,6 +22,7 @@ import (
 type Window struct {
 	rasm.NoHost
 	*Activity
+
 	trace                          func(string)
 	ctx                            *rasm.Context
 	prev                           rasm.Host

@@ -64,10 +64,9 @@ type runGlyph struct {
 	shape *position
 }
 
-const defaultRunBudget = 64 << 20
-
 type layoutKey struct {
 	runKey
+
 	context *Run
 }
 
@@ -75,6 +74,21 @@ type runKey struct {
 	slot *fontSlot
 	text string
 }
+
+type cell struct {
+	start, end   int
+	startX, endX float32
+	breakAfter   bool
+	level        bidi.Level
+}
+
+// ASCII metrics in font units are shared by all sizes of one parsed face.
+type asciiMetrics [utf8.RuneSelf]struct {
+	id      sfnt.GlyphIndex
+	advance fixed.Int26_6
+}
+
+const defaultRunBudget = 64 << 20
 
 func runGet(s *fontSlot, text string) *Run {
 	if e, ok := s.owner.runs.get(layoutKey{runKey: runKey{s, text}}); ok {
@@ -578,13 +592,6 @@ func (e *Run) maskBytes() int64 {
 	}
 
 	return int64(n)
-}
-
-type cell struct {
-	start, end   int
-	startX, endX float32
-	breakAfter   bool
-	level        bidi.Level
 }
 
 func (e *Run) lineEnd(start int, width float32) int {
@@ -1137,12 +1144,6 @@ func (e *Run) joinInk(glyphs []Glyph) []Glyph {
 	clear(out[len(out):cap(out)])
 
 	return out
-}
-
-// ASCII metrics in font units are shared by all sizes of one parsed face.
-type asciiMetrics [utf8.RuneSelf]struct {
-	id      sfnt.GlyphIndex
-	advance fixed.Int26_6
 }
 
 func (m *asciiMetrics) load(f *sfnt.Font) {

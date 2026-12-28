@@ -18,6 +18,7 @@ type Menubutton struct {
 	rasm.Base
 	tooltip.Support
 	text.Text
+
 	Items []menu.Item
 
 	history menu.RecentSearches

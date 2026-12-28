@@ -5,11 +5,11 @@ package rasm
 // AnimationProgress stores the eased fraction of a widget transition.
 type AnimationProgress struct{ Anim float32 }
 
+type transitioning interface{ progress() *float32 }
+
 func (a *AnimationProgress) progress() *float32 {
 	return &a.Anim
 }
-
-type transitioning interface{ progress() *float32 }
 
 func animTarget(n *Base) float32 {
 	if c, ok := n.widget.(Animator); ok {

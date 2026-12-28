@@ -26,6 +26,19 @@ type Curve struct {
 	data curveData
 }
 
+type curveData struct {
+	pts       [4][][2]float32
+	nchannels int
+	channel   int
+	selected  int
+	drag      int
+}
+
+type spline struct {
+	points   [][2]float32
+	tangents []float32
+}
+
 // Init binds the curve at its final address.
 func (n *Curve) Init() {
 	if n.Widget() != nil {
@@ -49,17 +62,54 @@ func (*Curve) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "curve", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-type curveData struct {
-	pts       [4][][2]float32
-	nchannels int
-	channel   int
-	selected  int
-	drag      int
+// Count returns the number of control points in channel ch.
+func Count(n *Curve, ch int) int {
+	return len(n.data.pts[max(0, min(ch, 3))])
 }
 
-type spline struct {
-	points   [][2]float32
-	tangents []float32
+// Get returns a control point and reports whether it exists.
+func Get(n *Curve, ch, i int) ([2]float32, bool) {
+	d := &n.data
+
+	ch = max(0, min(ch, 3))
+
+	if i < 0 || i >= len(d.pts[ch]) {
+		return [2]float32{}, false
+	}
+
+	return d.pts[ch][i], true
+}
+
+// Set replaces the control points in channel ch.
+func Set(n *Curve, ch int, xy [][2]float32, count int) {
+	d := &n.data
+
+	ch = max(0, min(ch, 3))
+	count = max(0, min(count, len(xy)))
+	d.pts[ch] = slices.Clone(xy[:count])
+	d.selected = -1
+
+	if ch == d.channel {
+		d.drag = -1
+	}
+
+	n.Invalidate()
+}
+
+// Evaluate samples channel ch at x.
+func Evaluate(n *Curve, ch int, x float32) float32 {
+	return newSpline(n.data.pts[max(0, min(ch, 3))]).eval(x)
+}
+
+// Outline draws a rectangle border in the supplied color.
+func Outline(rd *rasm.Renderer, r image.Rectangle, c [4]uint8) {
+	wb := gpu.WidgetBase{
+		Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
+		Corners:   rasm.CnrAll,
+		Outline:   colors.RGBA(c),
+		Pixelsize: 1,
+	}
+	rd.R.WidgetBase(&wb)
 }
 
 // newSpline uses Fritsch-Carlson tangents to preserve monotonicity.
@@ -421,54 +471,4 @@ func (n *Curve) RemoveSelected() {
 
 	n.Stale()
 	removeCurvePoint(n)
-}
-
-// Count returns the number of control points in channel ch.
-func Count(n *Curve, ch int) int {
-	return len(n.data.pts[max(0, min(ch, 3))])
-}
-
-// Get returns a control point and reports whether it exists.
-func Get(n *Curve, ch, i int) ([2]float32, bool) {
-	d := &n.data
-
-	ch = max(0, min(ch, 3))
-
-	if i < 0 || i >= len(d.pts[ch]) {
-		return [2]float32{}, false
-	}
-
-	return d.pts[ch][i], true
-}
-
-// Set replaces the control points in channel ch.
-func Set(n *Curve, ch int, xy [][2]float32, count int) {
-	d := &n.data
-
-	ch = max(0, min(ch, 3))
-	count = max(0, min(count, len(xy)))
-	d.pts[ch] = slices.Clone(xy[:count])
-	d.selected = -1
-
-	if ch == d.channel {
-		d.drag = -1
-	}
-
-	n.Invalidate()
-}
-
-// Evaluate samples channel ch at x.
-func Evaluate(n *Curve, ch int, x float32) float32 {
-	return newSpline(n.data.pts[max(0, min(ch, 3))]).eval(x)
-}
-
-// Outline draws a rectangle border in the supplied color.
-func Outline(rd *rasm.Renderer, r image.Rectangle, c [4]uint8) {
-	wb := gpu.WidgetBase{
-		Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
-		Corners:   rasm.CnrAll,
-		Outline:   colors.RGBA(c),
-		Pixelsize: 1,
-	}
-	rd.R.WidgetBase(&wb)
 }

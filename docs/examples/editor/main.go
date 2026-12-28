@@ -34,12 +34,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
-func main() {
-	if err := newEditor().run(); err != nil {
-		log.Fatal(err)
-	}
-}
-
 type editor struct {
 	app       *app.Window
 	screen    *screen.Screen
@@ -58,6 +52,12 @@ type pane struct {
 	info, status *text.Text
 	title        *button.Button
 	doc          *document
+}
+
+func main() {
+	if err := newEditor().run(); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func newEditor() *editor {

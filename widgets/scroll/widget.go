@@ -11,29 +11,31 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-// NaturalHeight lets the content determine the initial height.
-const NaturalHeight = -1
-
 // Scroll provides a vertical viewport for a single child.
 type Scroll struct {
-	Content rasm.Widget
 	rasm.Base
 	rasm.Container
 	Viewport
-	Height int
-	probed rasm.Rect
-	lane   float32
+
+	Content rasm.Widget
+	Height  int
+	probed  rasm.Rect
+	lane    float32
 }
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
 type Viewport struct {
 	rasm.Binding
+
 	Scroll    int
 	dragStart int
 	wheelRem  float32
 	extent    float32
 	lastThumb image.Rectangle
 }
+
+// NaturalHeight lets the content determine the initial height.
+const NaturalHeight = -1
 
 // Init binds the scroll at its final address.
 func (n *Scroll) Init() {

@@ -6,152 +6,6 @@ package vulkan
 
 import "unsafe"
 
-// VkStructureType values, in header order.
-const (
-	stApplicationInfo                  = 0
-	stInstanceCreateInfo               = 1
-	stDeviceQueueCreateInfo            = 2
-	stDeviceCreateInfo                 = 3
-	stSubmitInfo                       = 4
-	stMemoryAllocateInfo               = 5
-	stFenceCreateInfo                  = 8
-	stBufferCreateInfo                 = 12
-	stImageCreateInfo                  = 14
-	stImageViewCreateInfo              = 15
-	stShaderModuleCreateInfo           = 16
-	stPipelineShaderStageCreateInfo    = 18
-	stPipelineVertexInputState         = 19
-	stPipelineInputAssemblyState       = 20
-	stPipelineViewportState            = 22
-	stPipelineRasterizationState       = 23
-	stPipelineMultisampleState         = 24
-	stPipelineColorBlendState          = 26
-	stPipelineDynamicState             = 27
-	stGraphicsPipelineCreateInfo       = 28
-	stPipelineLayoutCreateInfo         = 30
-	stSamplerCreateInfo                = 31
-	stDescriptorSetLayoutCreateInfo    = 32
-	stDescriptorPoolCreateInfo         = 33
-	stDescriptorSetAllocateInfo        = 34
-	stWriteDescriptorSet               = 35
-	stFramebufferCreateInfo            = 37
-	stRenderPassCreateInfo             = 38
-	stCommandPoolCreateInfo            = 39
-	stCommandBufferAllocateInfo        = 40
-	stCommandBufferBeginInfo           = 42
-	stRenderPassBeginInfo              = 43
-	stImageMemoryBarrier               = 45
-	stHeadlessSurfaceCreateInfoEXT     = 1000256000
-	stCopyImageToBufferInfo2           = 1000337003
-	stCopyBufferToImageInfo2           = 1000337002
-	stBufferImageCopy2                 = 1000337009
-	stCopyImageInfo2                   = 1000337001
-	stBlitImageInfo2                   = 1000337004
-	stImageCopy2                       = 1000337007
-	stImageBlit2                       = 1000337008
-	stXlibSurfaceCreateInfoKHR         = 1000004000
-	stAndroidSurfaceCreateInfoKHR      = 1000008000
-	stSwapchainCreateInfoKHR           = 1000001000
-	stPresentInfoKHR                   = 1000001001
-	stSemaphoreCreateInfo              = 9
-	stDebugUtilsMessengerCreateInfoEXT = 1000128004
-)
-
-// Formats, layouts and flags.
-const (
-	vkFormatRGBA8UNorm = 37
-	vkFormatBGRA8UNorm = 44
-
-	vkImageTilingOptimal    = 0
-	vkImageType2D           = 1
-	vkImageViewType2D       = 1
-	vkSharingModeExclusive  = 0
-	vkSharingModeConcurrent = 1
-
-	vkImageUsageTransferSrc     = 0x0001
-	vkImageUsageTransferDst     = 0x0002
-	vkImageUsageSampled         = 0x0004
-	vkImageUsageColorAttachment = 0x0010
-
-	vkImageLayoutUndefined       = 0
-	vkImageLayoutGeneral         = 1
-	vkImageLayoutColorAttachment = 2
-	vkImageLayoutShaderReadOnly  = 5
-	vkImageLayoutTransferSrc     = 6
-	vkImageLayoutTransferDst     = 7
-	vkImageLayoutPresentSrc      = 1000001002
-
-	vkCompositeAlphaOpaque    = 0x00000001
-	vkCompositeAlphaInherit   = 0x00000008
-	vkPresentModeImmediate    = 0
-	vkPresentModeFifo         = 2
-	vkColorSpaceSRGBNonlinear = 0
-
-	vkImageAspectColor     = 0x0001
-	vkSampleCount1         = 0x0001
-	vkAttachmentLoadLoad   = 0
-	vkAttachmentLoadClear  = 1
-	vkAttachmentStoreStore = 0
-
-	vkBufferUsageTransferSrc = 0x0001
-	vkBufferUsageTransferDst = 0x0002
-	vkBufferUsageVertex      = 0x0080
-
-	vkMemoryPropertyDeviceLocal  = 0x0001
-	vkMemoryPropertyHostVisible  = 0x0002
-	vkMemoryPropertyHostCoherent = 0x0004
-	vkMemoryPropertyHostCached   = 0x0008
-
-	vkQueueGraphics        = 0x0001
-	vkCommandPoolReset     = 0x0002
-	vkCommandBufferPrimary = 0
-	vkCommandBufferOneTime = 0x0001
-
-	vkPipelineBindPointGraphics = 0
-	vkPrimitiveTriangleList     = 3
-	vkPrimitiveTriangleStrip    = 4
-	vkPolygonModeFill           = 0
-	vkCullModeNone              = 0
-	vkFrontFaceCCW              = 0
-
-	vkDynamicViewport       = 0
-	vkDynamicScissor        = 1
-	vkDynamicBlendConstants = 4
-
-	vkBlendFactorOne              = 1
-	vkBlendFactorOneMinusSrcColor = 3
-	vkBlendFactorConstantColor    = 10
-	vkBlendFactorOneMinusSrcAlpha = 7
-	vkBlendOpAdd                  = 0
-	vkColorComponentRGBA          = 0x0000000F
-
-	vkShaderStageVertex   = 0x0001
-	vkShaderStageFragment = 0x0010
-
-	vkDescriptorTypeCombinedImageSampler = 1
-	vkFilterNearest                      = 0
-	vkFilterLinear                       = 1
-	vkSamplerMipmapNearest               = 0
-	vkSamplerAddressClampToEdge          = 2
-
-	vkPipelineStageAllCommands  = 0x00010000
-	vkPipelineStageBottomOfPipe = 0x00002000
-	vkAccessMemoryRead          = 0x00008000
-	vkAccessMemoryWrite         = 0x00010000
-	vkAccessTransferWrite       = 0x00001000
-
-	vkSuccess           = 0
-	vkSuboptimal        = 1000001003
-	vkErrorOutOfDate    = -1000001004
-	vkQueueFamilyIgnore = 0xFFFFFFFF
-
-	debugSeverityError   = 0x00001000
-	debugSeverityWarning = 0x00000100
-	debugTypeGeneral     = 0x00000001
-	debugTypeValidation  = 0x00000002
-	debugTypePerformance = 0x00000004
-)
-
 type applicationInfo struct {
 	SType              uint32
 	PNext              unsafe.Pointer
@@ -908,3 +762,149 @@ type blitImageInfo2 struct {
 	PRegions       *imageBlit2
 	Filter         uint32
 }
+
+// VkStructureType values, in header order.
+const (
+	stApplicationInfo                  = 0
+	stInstanceCreateInfo               = 1
+	stDeviceQueueCreateInfo            = 2
+	stDeviceCreateInfo                 = 3
+	stSubmitInfo                       = 4
+	stMemoryAllocateInfo               = 5
+	stFenceCreateInfo                  = 8
+	stBufferCreateInfo                 = 12
+	stImageCreateInfo                  = 14
+	stImageViewCreateInfo              = 15
+	stShaderModuleCreateInfo           = 16
+	stPipelineShaderStageCreateInfo    = 18
+	stPipelineVertexInputState         = 19
+	stPipelineInputAssemblyState       = 20
+	stPipelineViewportState            = 22
+	stPipelineRasterizationState       = 23
+	stPipelineMultisampleState         = 24
+	stPipelineColorBlendState          = 26
+	stPipelineDynamicState             = 27
+	stGraphicsPipelineCreateInfo       = 28
+	stPipelineLayoutCreateInfo         = 30
+	stSamplerCreateInfo                = 31
+	stDescriptorSetLayoutCreateInfo    = 32
+	stDescriptorPoolCreateInfo         = 33
+	stDescriptorSetAllocateInfo        = 34
+	stWriteDescriptorSet               = 35
+	stFramebufferCreateInfo            = 37
+	stRenderPassCreateInfo             = 38
+	stCommandPoolCreateInfo            = 39
+	stCommandBufferAllocateInfo        = 40
+	stCommandBufferBeginInfo           = 42
+	stRenderPassBeginInfo              = 43
+	stImageMemoryBarrier               = 45
+	stHeadlessSurfaceCreateInfoEXT     = 1000256000
+	stCopyImageToBufferInfo2           = 1000337003
+	stCopyBufferToImageInfo2           = 1000337002
+	stBufferImageCopy2                 = 1000337009
+	stCopyImageInfo2                   = 1000337001
+	stBlitImageInfo2                   = 1000337004
+	stImageCopy2                       = 1000337007
+	stImageBlit2                       = 1000337008
+	stXlibSurfaceCreateInfoKHR         = 1000004000
+	stAndroidSurfaceCreateInfoKHR      = 1000008000
+	stSwapchainCreateInfoKHR           = 1000001000
+	stPresentInfoKHR                   = 1000001001
+	stSemaphoreCreateInfo              = 9
+	stDebugUtilsMessengerCreateInfoEXT = 1000128004
+)
+
+// Formats, layouts and flags.
+const (
+	vkFormatRGBA8UNorm = 37
+	vkFormatBGRA8UNorm = 44
+
+	vkImageTilingOptimal    = 0
+	vkImageType2D           = 1
+	vkImageViewType2D       = 1
+	vkSharingModeExclusive  = 0
+	vkSharingModeConcurrent = 1
+
+	vkImageUsageTransferSrc     = 0x0001
+	vkImageUsageTransferDst     = 0x0002
+	vkImageUsageSampled         = 0x0004
+	vkImageUsageColorAttachment = 0x0010
+
+	vkImageLayoutUndefined       = 0
+	vkImageLayoutGeneral         = 1
+	vkImageLayoutColorAttachment = 2
+	vkImageLayoutShaderReadOnly  = 5
+	vkImageLayoutTransferSrc     = 6
+	vkImageLayoutTransferDst     = 7
+	vkImageLayoutPresentSrc      = 1000001002
+
+	vkCompositeAlphaOpaque    = 0x00000001
+	vkCompositeAlphaInherit   = 0x00000008
+	vkPresentModeImmediate    = 0
+	vkPresentModeFifo         = 2
+	vkColorSpaceSRGBNonlinear = 0
+
+	vkImageAspectColor     = 0x0001
+	vkSampleCount1         = 0x0001
+	vkAttachmentLoadLoad   = 0
+	vkAttachmentLoadClear  = 1
+	vkAttachmentStoreStore = 0
+
+	vkBufferUsageTransferSrc = 0x0001
+	vkBufferUsageTransferDst = 0x0002
+	vkBufferUsageVertex      = 0x0080
+
+	vkMemoryPropertyDeviceLocal  = 0x0001
+	vkMemoryPropertyHostVisible  = 0x0002
+	vkMemoryPropertyHostCoherent = 0x0004
+	vkMemoryPropertyHostCached   = 0x0008
+
+	vkQueueGraphics        = 0x0001
+	vkCommandPoolReset     = 0x0002
+	vkCommandBufferPrimary = 0
+	vkCommandBufferOneTime = 0x0001
+
+	vkPipelineBindPointGraphics = 0
+	vkPrimitiveTriangleList     = 3
+	vkPrimitiveTriangleStrip    = 4
+	vkPolygonModeFill           = 0
+	vkCullModeNone              = 0
+	vkFrontFaceCCW              = 0
+
+	vkDynamicViewport       = 0
+	vkDynamicScissor        = 1
+	vkDynamicBlendConstants = 4
+
+	vkBlendFactorOne              = 1
+	vkBlendFactorOneMinusSrcColor = 3
+	vkBlendFactorConstantColor    = 10
+	vkBlendFactorOneMinusSrcAlpha = 7
+	vkBlendOpAdd                  = 0
+	vkColorComponentRGBA          = 0x0000000F
+
+	vkShaderStageVertex   = 0x0001
+	vkShaderStageFragment = 0x0010
+
+	vkDescriptorTypeCombinedImageSampler = 1
+	vkFilterNearest                      = 0
+	vkFilterLinear                       = 1
+	vkSamplerMipmapNearest               = 0
+	vkSamplerAddressClampToEdge          = 2
+
+	vkPipelineStageAllCommands  = 0x00010000
+	vkPipelineStageBottomOfPipe = 0x00002000
+	vkAccessMemoryRead          = 0x00008000
+	vkAccessMemoryWrite         = 0x00010000
+	vkAccessTransferWrite       = 0x00001000
+
+	vkSuccess           = 0
+	vkSuboptimal        = 1000001003
+	vkErrorOutOfDate    = -1000001004
+	vkQueueFamilyIgnore = 0xFFFFFFFF
+
+	debugSeverityError   = 0x00001000
+	debugSeverityWarning = 0x00000100
+	debugTypeGeneral     = 0x00000001
+	debugTypeValidation  = 0x00000002
+	debugTypePerformance = 0x00000004
+)

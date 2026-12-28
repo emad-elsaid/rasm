@@ -7,6 +7,17 @@ import "github.com/emad-elsaid/rasm/text"
 // CommandKind identifies one operation in a recorded drawing stream.
 type CommandKind uint8
 
+// CommandExecutor applies one recorded operation.
+type CommandExecutor interface {
+	ExecuteCommand(cmd DrawingCommand) error
+}
+
+// CommandBuffer records Sink calls in order, copying all transient input.
+type CommandBuffer struct {
+	commands []DrawingCommand
+	fonts    *text.Resources
+}
+
 // Recorded operations in the drawing stream.
 const (
 	CommandBeginFrame CommandKind = iota + 1
@@ -23,16 +34,11 @@ const (
 	CommandSetAlpha
 )
 
-// CommandExecutor applies one recorded operation.
-type CommandExecutor interface {
-	ExecuteCommand(cmd DrawingCommand) error
-}
-
-// CommandBuffer records Sink calls in order, copying all transient input.
-type CommandBuffer struct {
-	commands []DrawingCommand
-	fonts    *text.Resources
-}
+var (
+	_ Sink            = (*CommandBuffer)(nil)
+	_ CommandExecutor = (*FuncSink)(nil)
+	_ CommandExecutor = (*SoftwareBackend)(nil)
+)
 
 // NewCommandBuffer creates an empty drawing stream.
 func NewCommandBuffer() *CommandBuffer {
@@ -166,9 +172,3 @@ func (b *CommandBuffer) textResources() *text.Resources {
 func (b *CommandBuffer) record(command DrawingCommand) {
 	b.commands = append(b.commands, command.Clone())
 }
-
-var (
-	_ Sink            = (*CommandBuffer)(nil)
-	_ CommandExecutor = (*FuncSink)(nil)
-	_ CommandExecutor = (*SoftwareBackend)(nil)
-)

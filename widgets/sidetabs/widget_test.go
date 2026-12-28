@@ -25,25 +25,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
-func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
-	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
-
-	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
-
-	return n
-}
-
 type removingPopup struct {
 	rasm.Base
+
 	remove func()
 }
 
-func (p *removingPopup) Destroy() {
-	p.remove()
+type movingParent struct {
+	rasm.Base
+	rasm.Container
+
+	move func()
+}
+
+type cleanupPopup struct {
+	rasm.Base
+
+	close func()
+}
+
+type touchField struct {
+	textfield.TextField
+
+	layer cleanupPopup
+}
+
+type externalGrab struct {
+	rasm.Base
+
+	forget func(*rasm.Base)
 }
 
 func TestSidetabs_SyncButtons(t *testing.T) {
@@ -516,20 +526,6 @@ func TestSidetabs_SetScroll(t *testing.T) {
 	require.Zero(t, n.Current)
 }
 
-func sideGap(n *Sidetabs) int {
-	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
-}
-
-type movingParent struct {
-	rasm.Base
-	rasm.Container
-	move func()
-}
-
-func (p *movingParent) Detached(*rasm.Base) {
-	p.move()
-}
-
 func TestSidetabs_Init(t *testing.T) {
 	t.Run("initial index after removal", func(t *testing.T) {
 		a, b, c := &column.Column{}, &column.Column{}, &column.Column{}
@@ -670,96 +666,6 @@ func TestSidetabs_Init(t *testing.T) {
 	n.SetIcons([]icons.Icon{icons.ObjectData()})
 	require.Len(t, n.ItemIcons, 1)
 	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
-}
-
-func sideExtent(n *Sidetabs) int {
-	if len(n.buttons) == 0 {
-		return 0
-	}
-
-	return sideTabY(n, len(n.buttons)-1) - n.Y + sideTabH(n) + sideGap(n)
-}
-
-func sideTabYS(n *Sidetabs, i int) int {
-	return sideTabY(n, i) - sideOff(n)
-}
-
-func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
-	t.Helper()
-
-	y := sideTabY(n, i) - n.Scroll
-	require.GreaterOrEqual(t, y, n.Y)
-	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
-}
-
-type cleanupPopup struct {
-	rasm.Base
-	close func()
-}
-
-func (p *cleanupPopup) Destroy() {
-	p.close()
-}
-
-func (*cleanupPopup) PlaceHover(*rasm.Renderer) {}
-
-type touchField struct {
-	textfield.TextField
-	layer cleanupPopup
-}
-
-func (f *touchField) Init() {
-	f.InitFor(f)
-}
-
-func (f *touchField) TouchOverlay() rasm.Widget {
-	return rasm.InitBase(&f.layer)
-}
-
-func (*touchField) HasHoverOverlay() bool {
-	return true
-}
-
-func (f *touchField) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
-	rasm.InitBase(&f.layer)
-
-	return &f.layer
-}
-
-func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
-	if !hover {
-		return s.Ctx.ShowTouchOverlay()
-	}
-
-	s.Motion(f.X+5, f.Y+5, 0)
-	s.Ctx.StartHover(true)
-
-	return s.Ctx.HoverLayer() == &f.layer.Base
-}
-
-type externalGrab struct {
-	rasm.Base
-	forget func(*rasm.Base)
-}
-
-func (*externalGrab) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Flags: rasm.ClsInteractive}
-}
-
-func (g *externalGrab) ForgetDrag(page *rasm.Base) {
-	g.forget(page)
-}
-
-func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
-	if side {
-		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: first}, {}, {Page: last}}})
-
-		return &n.Strip, &n.Base
-	}
-
-	n := rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Page: first}, {}, {Page: last}}})
-
-	return &n.Strip, &n.Base
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
@@ -1561,10 +1467,6 @@ func TestSideBarW(t *testing.T) {
 	require.Zero(t, n.Scroll)
 }
 
-func fillSentinel(r *gpu.Raster, w, h int) {
-	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
-}
-
 func TestSidetabs_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 300, 300)
@@ -1581,4 +1483,107 @@ func TestSidetabs_DrawTree(t *testing.T) {
 			require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
 		}
 	}
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
+	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+
+	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
+
+	return n
+}
+
+func (p *removingPopup) Destroy() {
+	p.remove()
+}
+
+func sideGap(n *Sidetabs) int {
+	return scalar.IRound(0.5 * rasm.RendererOf(n).LayoutUnit())
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
+func sideExtent(n *Sidetabs) int {
+	if len(n.buttons) == 0 {
+		return 0
+	}
+
+	return sideTabY(n, len(n.buttons)-1) - n.Y + sideTabH(n) + sideGap(n)
+}
+
+func sideTabYS(n *Sidetabs, i int) int {
+	return sideTabY(n, i) - sideOff(n)
+}
+
+func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
+	t.Helper()
+
+	y := sideTabY(n, i) - n.Scroll
+	require.GreaterOrEqual(t, y, n.Y)
+	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
+}
+
+func (p *cleanupPopup) Destroy() {
+	p.close()
+}
+
+func (*cleanupPopup) PlaceHover(*rasm.Renderer) {}
+
+func (f *touchField) Init() {
+	f.InitFor(f)
+}
+
+func (f *touchField) TouchOverlay() rasm.Widget {
+	return rasm.InitBase(&f.layer)
+}
+
+func (*touchField) HasHoverOverlay() bool {
+	return true
+}
+
+func (f *touchField) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	rasm.InitBase(&f.layer)
+
+	return &f.layer
+}
+
+func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
+	if !hover {
+		return s.Ctx.ShowTouchOverlay()
+	}
+
+	s.Motion(f.X+5, f.Y+5, 0)
+	s.Ctx.StartHover(true)
+
+	return s.Ctx.HoverLayer() == &f.layer.Base
+}
+
+func (*externalGrab) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Flags: rasm.ClsInteractive}
+}
+
+func (g *externalGrab) ForgetDrag(page *rasm.Base) {
+	g.forget(page)
+}
+
+func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
+	if side {
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: first}, {}, {Page: last}}})
+
+		return &n.Strip, &n.Base
+	}
+
+	n := rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Page: first}, {}, {Page: last}}})
+
+	return &n.Strip, &n.Base
+}
+
+func fillSentinel(r *gpu.Raster, w, h int) {
+	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }

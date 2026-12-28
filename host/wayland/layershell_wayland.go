@@ -15,6 +15,21 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// layerShell is zwlr_layer_shell_v1; it has no events.
+type layerShell struct {
+	client.BaseProxy
+
+	h *hostState
+}
+
+// layerSurface is zwlr_layer_surface_v1. configure/closed arrive by id.
+type layerSurface struct {
+	client.BaseProxy
+
+	h   *hostState
+	win *Window
+}
+
 // Layer values from zwlr_layer_shell_v1.layer.
 const (
 	layerBackground uint32 = 0
@@ -31,20 +46,7 @@ const (
 	layerAnchorRight  = 8
 )
 
-// layerShell is zwlr_layer_shell_v1; it has no events.
-type layerShell struct {
-	client.BaseProxy
-	h *hostState
-}
-
 func (s *layerShell) Dispatch(uint32, int, []byte) {}
-
-// layerSurface is zwlr_layer_surface_v1. configure/closed arrive by id.
-type layerSurface struct {
-	client.BaseProxy
-	h   *hostState
-	win *Window
-}
 
 // encodeLayerSurface is get_layer_surface: id, surface, output(NULL), layer,
 // namespace.

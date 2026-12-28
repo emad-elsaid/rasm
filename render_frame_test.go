@@ -21,28 +21,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func writeTestGIF(t *testing.T) string {
-	t.Helper()
-
-	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
-	frame := func(idx uint8) *image.Paletted {
-		img := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
-		for i := range img.Pix {
-			img.Pix[i] = idx
-		}
-
-		return img
-	}
-	g := &gif.GIF{Image: []*image.Paletted{frame(0), frame(1)}, Delay: []int{5, 5}}
-	path := filepath.Join(t.TempDir(), "anim.gif")
-	f, err := os.Create(filepath.Clean(path))
-	require.NoError(t, err)
-	require.NoError(t, gif.EncodeAll(f, g))
-	require.NoError(t, f.Close())
-
-	return path
-}
-
 func TestNewRenderFrame(t *testing.T) {
 	path := writeTestGIF(t)
 
@@ -76,4 +54,26 @@ func TestNewRenderFrame(t *testing.T) {
 	}
 
 	wg.Wait()
+}
+
+func writeTestGIF(t *testing.T) string {
+	t.Helper()
+
+	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
+	frame := func(idx uint8) *image.Paletted {
+		img := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
+		for i := range img.Pix {
+			img.Pix[i] = idx
+		}
+
+		return img
+	}
+	g := &gif.GIF{Image: []*image.Paletted{frame(0), frame(1)}, Delay: []int{5, 5}}
+	path := filepath.Join(t.TempDir(), "anim.gif")
+	f, err := os.Create(filepath.Clean(path))
+	require.NoError(t, err)
+	require.NoError(t, gif.EncodeAll(f, g))
+	require.NoError(t, f.Close())
+
+	return path
 }

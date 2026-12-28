@@ -23,9 +23,16 @@ import (
 
 type sidebar struct {
 	Column
+
 	Title  text.Text
 	Apply  button.Button
 	action sidebarAction
+}
+
+type sidebarAction struct {
+	attachments int
+	width       float32
+	click       func()
 }
 
 func (s *sidebar) Init() {
@@ -55,12 +62,6 @@ func (s *sidebar) Press(*input.Event) int {
 	rasm.Emit(s, rasm.EvClick, nil, 0, 0)
 
 	return 1
-}
-
-type sidebarAction struct {
-	attachments int
-	width       float32
-	click       func()
 }
 
 func (a *sidebarAction) AttachTo(owner *rasm.Base) {

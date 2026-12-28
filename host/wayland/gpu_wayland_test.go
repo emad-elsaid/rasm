@@ -27,6 +27,16 @@ type fakeDriver struct {
 	opens  int
 }
 
+type fakeSource struct {
+	fw, fh  int
+	px      []uint32
+	err     error
+	closed  bool
+	onClose func()
+	sink    gpu.Sink
+	reads   int
+}
+
 func (d *fakeDriver) Name() string {
 	return d.name
 }
@@ -50,16 +60,6 @@ func (d *fakeDriver) OpenReadback(rt *gpu.Runtime, w, h int) (gpu.Readback, erro
 
 func (d *fakeDriver) option() selection.RendererOption {
 	return selection.RendererOption{Name: d.Name(), Available: true, Driver: d}
-}
-
-type fakeSource struct {
-	fw, fh  int
-	px      []uint32
-	err     error
-	closed  bool
-	onClose func()
-	sink    gpu.Sink
-	reads   int
 }
 
 func (f *fakeSource) Sink() gpu.Sink {

@@ -117,6 +117,14 @@ type Window struct {
 	queued           xgb.Event
 }
 
+const xkbGroupShift = 13 // group bits 13-14 in the core state
+
+const (
+	revertToParent = 2 // RevertToParent for XSetInputFocus
+	notifyGrab     = 1 // FocusIn/Out mode NotifyGrab
+	notifyUngrab   = 2 // FocusIn/Out mode NotifyUngrab
+)
+
 // Supported reports whether an X11 display can be opened.
 func Supported() bool {
 	if os.Getenv("DISPLAY") == "" {
@@ -131,6 +139,16 @@ func Supported() bool {
 	conn.Close()
 
 	return true
+}
+
+// NewWindow creates an X11 top-level window and installs it as the context host.
+func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer creates a standalone window with the requested renderer.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
+	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
 }
 
 // displayScale uses RASM_UI_SCALE or falls back to Xft.dpi divided by 96.
@@ -260,16 +278,6 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 	}
 
 	return a, nil
-}
-
-// NewWindow creates an X11 top-level window and installs it as the context host.
-func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	return NewWindowWithRenderer(title, ctx, width, height, "")
-}
-
-// NewWindowWithRenderer creates a standalone window with the requested renderer.
-func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
-	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
 }
 
 func initWindow(
@@ -1706,8 +1714,6 @@ func modsOf(state uint16) int {
 	return m
 }
 
-const xkbGroupShift = 13 // group bits 13-14 in the core state
-
 func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	per := int(w.keysymsPer)
 	if per == 0 {
@@ -1917,12 +1923,6 @@ func (w *Window) peekEvent() (xgb.Event, bool) {
 		return nil, false
 	}
 }
-
-const (
-	revertToParent = 2 // RevertToParent for XSetInputFocus
-	notifyGrab     = 1 // FocusIn/Out mode NotifyGrab
-	notifyUngrab   = 2 // FocusIn/Out mode NotifyUngrab
-)
 
 func (w *Window) handleButtonPress(e *xproto.ButtonPressEvent) {
 	mods := modsOf(e.State)

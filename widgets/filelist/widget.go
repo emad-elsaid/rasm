@@ -33,8 +33,9 @@ import (
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
-	caption text.Text
 	rasm.Base
+
+	caption   text.Text
 	Hot       int
 	Edit      *editing.Editor
 	Scroll    int
@@ -43,6 +44,165 @@ type Filelist struct {
 	dragOrig  int
 	RenameRow int
 }
+
+type fbColumn struct {
+	name  string
+	sort  FBSort
+	align int
+}
+
+type fbLayout struct {
+	borderX, borderY, padTop, tileW, tileH, headerH, itemH, prvW, colPad int
+	colW                                                                 [fbColNum]int
+}
+
+// FBKind distinguishes files, directories and the parent entry.
+type FBKind int
+
+// FBSort selects the name, modification time or size column for sorting.
+type FBSort int
+
+// FBCategory identifies a places panel in display order.
+type FBCategory int
+
+// FBEntry describes one file, directory or parent row.
+type FBEntry struct {
+	Name   string
+	Kind   FBKind
+	Hidden bool
+	Link   bool
+	Sel    bool
+	Size   int64
+	Mtime  time.Time
+
+	// cached on first draw
+	hasDetails bool
+	icon       icons.Icon
+	date       string
+	sizeStr    string
+}
+
+// FBPlace describes a directory shortcut in the places menu.
+type FBPlace struct {
+	Path  string
+	Label string
+	Icon  icons.Icon
+}
+
+// FBFilter is one dropdown entry.
+type FBFilter struct {
+	Label string
+	Pats  []string
+}
+
+// Browser holds the directory and selection state shared by a browser and its file list.
+type Browser struct {
+	List            *Filelist
+	directoriesOnly bool
+	hidden          bool
+	filter          int
+	OnNavigate      func(valid bool)
+	OnSelect        func(name string)
+	OnSubmit        func()
+	OnCancel        func()
+	OnHidden        func(bool)
+	FieldText       func() string
+	HistoryLimit    int
+
+	Multiple bool
+
+	dir string
+
+	Err       string
+	confirm   string // Path armed for delete
+	armedName string // filename field text when armed
+
+	// Directory listing
+	all []FBEntry
+	vis []int // visible entries: filtered and sorted
+
+	active      int // visible index, -1 none
+	anchor      int
+	sort        FBSort
+	invert      bool
+	search      string
+	filters     []FBFilter
+	scrollerHot bool
+	today       time.Time
+	yesterday   time.Time
+
+	back []string
+	fwd  []string
+
+	places FBPlaces
+}
+
+// FBPlaces stores directory shortcuts independently of a list or dialog.
+type FBPlaces struct {
+	items         [FBCatNum][]FBPlace
+	views         [FBCatNum]map[*rasm.Base]struct{}
+	BookmarksPath string
+	RecentLimit   int
+	bookmarksBad  bool
+}
+
+// -- keymap ------------------------------------------------------------
+
+type fbAction func(f *Browser, mods int)
+
+// Shortcut identifies a key binding in the file browser.
+type Shortcut struct {
+	Keysym string
+	Mods   int
+	fn     fbAction
+}
+
+// fbUserDir is one of the six user folders, by its name in $HOME.
+type fbUserDir struct {
+	xdgKey, name string
+	icon         icons.Icon
+}
+
+const fbWheelRows = 2
+
+const (
+	fbColName = 0
+	fbColDate = 1
+	fbColSize = 2
+	fbColNum  = 3
+)
+
+const (
+	// FBKindFile marks a file subject to filename filters.
+	FBKindFile FBKind = iota
+	// FBKindDir marks a directory the user can enter.
+	FBKindDir
+	// FBKindParent navigates up one directory and bypasses filtering.
+	FBKindParent
+)
+
+const (
+	// FBSortAlpha orders entries by name.
+	FBSortAlpha FBSort = iota
+	// FBSortTime orders entries by modification time.
+	FBSortTime
+	// FBSortSize orders entries by byte count.
+	FBSortSize
+)
+
+const (
+	// FBCatVolumes lists drives and mount points.
+	FBCatVolumes FBCategory = iota
+	// FBCatSystem lists home and standard user directories.
+	FBCatSystem
+	// FBCatBookmarks lists user-saved directories.
+	FBCatBookmarks
+	// FBCatRecent lists recent directories, newest first.
+	FBCatRecent
+)
+
+// FBCatNum counts the places panels.
+const FBCatNum = 4
 
 // Init binds the filelist at its final address.
 func (w *Filelist) Init() {
@@ -147,19 +307,482 @@ func (w *Filelist) BeginRename(i int, name string) {
 	w.Reveal(w.RenameRow)
 }
 
-const fbWheelRows = 2
+// ActDelete requests deletion of the active entry.
+func ActDelete(f *Browser, mods int) {
+	f.Delete(f.active)
+}
 
-const (
-	fbColName = 0
-	fbColDate = 1
-	fbColSize = 2
-	fbColNum  = 3
-)
+// KeymapTable matches Ctrl and Alt exactly; Shift passes through.
+func KeymapTable() []Shortcut {
+	return []Shortcut{
+		{"Escape", 0, fbActCancel},
+		{"BackSpace", 0, fbActParent},
+		{"Up", input.Alt, fbActParent},
+		{"Left", input.Alt, fbActBack},
+		{"Right", input.Alt, fbActForward},
+		{"h", input.Ctrl, fbActHidden},
+		{"b", input.Ctrl, fbActBookmark},
+		{"r", 0, fbActRefresh},
+		{"i", 0, fbActNewFolder},
+		{"Delete", 0, ActDelete},
+		{"F2", 0, fbActRename},
+		{"Return", input.Ctrl, fbActRename},
+		{"Return", 0, fbActActivate},
+		{"KP_Enter", 0, fbActActivate},
+		{"Up", 0, fbActUp},
+		{"Down", 0, fbActDown},
+		{"Home", 0, fbActHome},
+		{"End", 0, fbActEnd},
+		{"Prior", 0, fbActPageUp},
+		{"Next", 0, fbActPageDown},
+		{"a", 0, fbActSelectAll},
+		{"a", input.Alt, fbActDeselectAll},
+	}
+}
 
-type fbColumn struct {
-	name  string
-	sort  FBSort
-	align int
+// RenameTo renames without replacing; only a case-only rename of one entry may target an existing name.
+func RenameTo(from, to string) error {
+	if fbCaseOnlyRename(from, to) {
+		return os.Rename(from, to)
+	}
+
+	return rename.NoReplace(from, to)
+}
+
+// FileIcon chooses an icon from the filename extension.
+func FileIcon(name string) icons.Icon {
+	dot := strings.LastIndexByte(name, '.')
+	if dot < 0 {
+		return icons.FileBlank()
+	}
+
+	suffix := name[dot:]
+	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
+		return icons.FileBackup() // Numbered backups start with .blend1.
+	}
+
+	var folded [len(".fountain")]byte
+
+	if len(suffix) > len(folded) {
+		return icons.FileBlank()
+	}
+
+	for i := range len(suffix) {
+		folded[i] = fbFold(suffix[i])
+	}
+
+	switch string(folded[:len(suffix)]) {
+	case ".blend":
+		return icons.FileBlend()
+	case ".py":
+		return icons.FileScript()
+	case ".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain",
+		".toml", ".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs",
+		".js", ".ts", ".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log",
+		".cfg":
+		return icons.FileText()
+	case ".ttf", ".pfb", ".otf", ".woff", ".woff2":
+		return icons.FileFont()
+	case ".vdb":
+		return icons.FileVolume()
+	case ".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst":
+		return icons.FileArchive()
+	case ".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl", ".3ds", ".fbx",
+		".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl":
+		return icons.File3d()
+	case ".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif",
+		".tiff", ".tx", ".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr",
+		".psd", ".pdd", ".psb", ".webp", ".avif", ".gif":
+		return icons.FileImage()
+	case ".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts",
+		".mts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg",
+		".mpg", ".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm":
+		return icons.FileMovie()
+	case ".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma", ".eac3", ".aif",
+		".aiff", ".m4a", ".mka", ".opus":
+		return icons.FileSound()
+	}
+
+	return icons.FileBlank()
+}
+
+// GlobMatch matches case-insensitive patterns with *, ?, character classes and backslash escapes.
+func GlobMatch(p, s string) bool {
+	plain := !strings.ContainsAny(p, "[\\")
+	star, retry := -1, 0
+
+	pi, si := 0, 0
+	for si < len(s) {
+		cp, cs := byte(0), fbFold(s[si])
+		if pi < len(p) {
+			cp = fbFold(p[pi])
+		}
+
+		k, special := 0, false
+		if !plain && pi < len(p) && (p[pi] == '[' || p[pi] == '\\') {
+			k = fbSpecialMatch(p[pi:], cs)
+			special = k&1 != 0
+		}
+
+		switch {
+		case pi < len(p) && p[pi] == '*':
+			star = pi
+			pi++
+
+			retry = si
+		case pi < len(p) && (p[pi] == '?' || cp == cs) && (plain || (p[pi] != '[' && p[pi] != '\\')):
+			pi++
+
+			si++
+		case special:
+			pi += k >> 1
+			si++
+		case star >= 0:
+			pi = star + 1
+			retry++
+
+			si = retry
+		default:
+			return false
+		}
+	}
+
+	for pi < len(p) && p[pi] == '*' {
+		pi++
+	}
+
+	return pi == len(p)
+}
+
+// SearchPattern surrounds the search text with wildcards.
+func SearchPattern(search string) string {
+	return "*" + search + "*"
+}
+
+// ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.
+func ParseFilter(s string) FBFilter {
+	label, rest := s, s
+	if before, after, ok := strings.Cut(s, "\t"); ok {
+		label = before
+		rest = after
+	}
+
+	flt := FBFilter{Label: label}
+
+	for rest != "" {
+		rest = strings.TrimLeft(rest, " ;,")
+
+		n := strings.IndexAny(rest, " ;,")
+
+		if n < 0 {
+			n = len(rest)
+		}
+
+		if n > 0 {
+			pat := rest[:n]
+			if pat[0] == '.' {
+				pat = "*" + pat
+			}
+
+			flt.Pats = append(flt.Pats, pat)
+		}
+
+		rest = rest[n:]
+	}
+
+	return flt
+}
+
+// OSBookmarksPath locates bookmarks.txt under the user's configuration directory.
+func OSBookmarksPath() string {
+	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
+		return PathJoin(PathJoin(xch, "rasm"), "bookmarks.txt")
+	}
+
+	if home := os.Getenv("HOME"); home != "" {
+		return home + "/.config/rasm/bookmarks.txt"
+	}
+
+	return ""
+}
+
+// PathSlashEnsure adds a trailing path separator if needed.
+func PathSlashEnsure(p string) string {
+	if p == "" || !fbOSIsSep(p[len(p)-1]) {
+		return p + string(fbOSSep())
+	}
+
+	return p
+}
+
+// PathStripSlash removes trailing separators while preserving roots.
+func PathStripSlash(p string) string {
+	for len(p) > 1 && fbOSIsSep(p[len(p)-1]) && !fbOSPathIsRoot(p) {
+		p = p[:len(p)-1]
+	}
+
+	return p
+}
+
+// PathParent returns the parent directory and reports whether one exists.
+func PathParent(p string) (string, bool) {
+	if fbOSPathIsRoot(p) {
+		return p, false
+	}
+
+	i := len(p)
+	for i > 0 && fbOSIsSep(p[i-1]) {
+		i--
+	}
+
+	for i > 0 && !fbOSIsSep(p[i-1]) {
+		i--
+	}
+
+	if i == 0 {
+		return p, false
+	}
+
+	return p[:i], true
+}
+
+// PathJoin joins a directory and filename with a path separator.
+func PathJoin(dir, file string) string {
+	if len(dir) > 0 && !fbOSIsSep(dir[len(dir)-1]) {
+		return dir + string(fbOSSep()) + file
+	}
+
+	return dir + file
+}
+
+// PathIsDir reports whether the path names a directory.
+func PathIsDir(p string) bool {
+	st, err := os.Stat(p)
+
+	return err == nil && st.IsDir()
+}
+
+// PathExists reports whether the path resolves to an existing entry.
+func PathExists(p string) bool {
+	_, err := os.Stat(p)
+
+	return err == nil
+}
+
+// PathBasename returns the last component, ignoring trailing separators.
+func PathBasename(p string) string {
+	n := len(p)
+	for n > 1 && fbOSIsSep(p[n-1]) {
+		n--
+	}
+
+	s := n
+	for s > 0 && !fbOSIsSep(p[s-1]) {
+		s--
+	}
+
+	return p[s:n]
+}
+
+// PathCollapse simplifies separators, dot and parent components while preserving the root.
+func PathCollapse(p string) string {
+	root := fbOSRootLen(p)
+	out := p[:root]
+
+	i := root
+	for i < len(p) {
+		for i < len(p) && fbOSIsSep(p[i]) {
+			i++
+		}
+
+		j := i
+		for j < len(p) && !fbOSIsSep(p[j]) {
+			j++
+		}
+
+		n := j - i
+		if n == 2 && p[i] == '.' && p[i+1] == '.' {
+			for len(out) > root && !fbOSIsSep(out[len(out)-1]) {
+				out = out[:len(out)-1]
+			}
+
+			if len(out) > root+1 {
+				out = out[:len(out)-1]
+			} else {
+				out = out[:root]
+			}
+		} else if n > 0 && (n != 1 || p[i] != '.') {
+			out += string(fbOSSep()) + p[i:j]
+		}
+
+		i = j
+	}
+
+	if len(out) == root {
+		out += string(fbOSSep())
+	}
+
+	return out
+}
+
+// PathNormalize returns a simplified absolute path.
+func PathNormalize(p string) string {
+	return PathCollapse(fbPathAbsolute(p))
+}
+
+// PathResolve resolves a typed name or path relative to dir.
+func PathResolve(dir, typed string) string {
+	out := typed
+	if !fbOSPathIsAbsolute(typed) && (len(typed) == 0 || typed[0] != '~') {
+		out = PathJoin(dir, typed)
+	}
+
+	return PathNormalize(out)
+}
+
+// XdgUserDirs reads user-dirs.dirs and expands $HOME/ in directory values.
+func XdgUserDirs(home string) map[string]string {
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		dir = home + "/.config"
+	}
+
+	fp, err := os.DirFS(dir).Open("user-dirs.dirs")
+	if err != nil {
+		return nil
+	}
+
+	defer func() { _ = fp.Close() }()
+
+	dirs := map[string]string{}
+
+	sc := bufio.NewScanner(fp)
+	for sc.Scan() {
+		key, v, ok := strings.Cut(sc.Text(), "=")
+		if !ok || len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
+			continue
+		}
+
+		v = v[1 : len(v)-1]
+		if strings.HasPrefix(v, "$HOME/") {
+			v = home + "/" + v[6:]
+		}
+
+		if _, dup := dirs[key]; !dup {
+			dirs[key] = v
+		}
+	}
+
+	return dirs
+}
+
+// MountUnescape decodes the octal escapes /proc/mounts uses.
+func MountUnescape(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+
+	var b strings.Builder
+
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+3 < len(s) && mountOctal(s[i+1:i+4]) {
+			b.WriteByte((s[i+1]-'0')<<6 | (s[i+2]-'0')<<3 | (s[i+3] - '0'))
+
+			i += 3
+
+			continue
+		}
+
+		b.WriteByte(s[i])
+	}
+
+	return b.String()
+}
+
+// DefaultBookmarksPath uses $RASM_BOOKMARKS or the user's configuration directory.
+func DefaultBookmarksPath() string {
+	if env := os.Getenv("RASM_BOOKMARKS"); env != "" {
+		return env
+	}
+
+	return OSBookmarksPath()
+}
+
+// StrcasecmpNatural compares digit runs numerically and sorts periods before spaces.
+func StrcasecmpNatural(s1, s2 string) int {
+	lower1, lower2 := strings.ToLower(s1), strings.ToLower(s2)
+	tiebreaker := 0
+
+	for lower1 != "" && lower2 != "" {
+		c1, c2 := lower1[0], lower2[0]
+		if isASCIIDigit(c1) && isASCIIDigit(c2) {
+			a, width1 := digitRun(lower1)
+			b, width2 := digitRun(lower2)
+
+			if c := cmp.Compare(len(a), len(b)); c != 0 {
+				return c
+			}
+
+			if c := strings.Compare(a, b); c != 0 {
+				return c
+			}
+
+			// Equal numbers differ in width only by leading zeros.
+			tiebreaker = cmp.Or(tiebreaker, cmp.Compare(width1, width2))
+			lower1, lower2 = lower1[width1:], lower2[width2:]
+
+			continue
+		}
+
+		switch {
+		case c1 == c2:
+			lower1, lower2 = lower1[1:], lower2[1:]
+		case c1 == '.': // "foo.bar" comes before "foo 1.bar"
+			return -1
+		case c2 == '.':
+			return 1
+		default:
+			return cmp.Compare(c1, c2)
+		}
+	}
+
+	if tiebreaker != 0 {
+		return tiebreaker
+	}
+
+	// still unequal only by case
+	return strings.Compare(s1, s2)
+}
+
+// StrFormatByteUnit formats bytes in binary or decimal units, keeping at least one decimal place from MiB or MB upward.
+func StrFormatByteUnit(bytes int64, base10 bool) string {
+	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
+	base := 1024.0
+
+	if base10 {
+		units = []string{"B", "KB", "MB", "GB", "TB", "PB"}
+		base = 1000
+	}
+
+	converted := float64(bytes)
+
+	order := 0
+	for math.Abs(converted) >= base && order+1 < len(units) {
+		converted /= base
+		order++
+	}
+
+	decimals := max(order-1, 0)
+	s := strconv.FormatFloat(converted, 'f', decimals, 64)
+
+	if dot := strings.IndexByte(s, '.'); dot >= 0 {
+		s = strings.TrimRight(s, "0")
+		if len(s) == dot+1 {
+			s += "0"
+		}
+	}
+
+	return s + " " + units[order]
 }
 
 func columnInfo(c int) fbColumn {
@@ -171,11 +794,6 @@ func columnInfo(c int) fbColumn {
 	}
 
 	return fbColumn{"Name", FBSortAlpha, rasm.AlignLeft}
-}
-
-type fbLayout struct {
-	borderX, borderY, padTop, tileW, tileH, headerH, itemH, prvW, colPad int
-	colW                                                                 [fbColNum]int
 }
 
 func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
@@ -804,132 +1422,6 @@ func (w *Filelist) pressScroller(l *fbLayout, e *input.Event) int {
 	return 1
 }
 
-// FBKind distinguishes files, directories and the parent entry.
-type FBKind int
-
-const (
-	// FBKindFile marks a file subject to filename filters.
-	FBKindFile FBKind = iota
-	// FBKindDir marks a directory the user can enter.
-	FBKindDir
-	// FBKindParent navigates up one directory and bypasses filtering.
-	FBKindParent
-)
-
-// FBSort selects the name, modification time or size column for sorting.
-type FBSort int
-
-const (
-	// FBSortAlpha orders entries by name.
-	FBSortAlpha FBSort = iota
-	// FBSortTime orders entries by modification time.
-	FBSortTime
-	// FBSortSize orders entries by byte count.
-	FBSortSize
-)
-
-// FBCategory identifies a places panel in display order.
-type FBCategory int
-
-const (
-	// FBCatVolumes lists drives and mount points.
-	FBCatVolumes FBCategory = iota
-	// FBCatSystem lists home and standard user directories.
-	FBCatSystem
-	// FBCatBookmarks lists user-saved directories.
-	FBCatBookmarks
-	// FBCatRecent lists recent directories, newest first.
-	FBCatRecent
-)
-
-// FBCatNum counts the places panels.
-const FBCatNum = 4
-
-// FBEntry describes one file, directory or parent row.
-type FBEntry struct {
-	Name   string
-	Kind   FBKind
-	Hidden bool
-	Link   bool
-	Sel    bool
-	Size   int64
-	Mtime  time.Time
-
-	// cached on first draw
-	hasDetails bool
-	icon       icons.Icon
-	date       string
-	sizeStr    string
-}
-
-// FBPlace describes a directory shortcut in the places menu.
-type FBPlace struct {
-	Path  string
-	Label string
-	Icon  icons.Icon
-}
-
-// FBFilter is one dropdown entry.
-type FBFilter struct {
-	Label string
-	Pats  []string
-}
-
-// Browser holds the directory and selection state shared by a browser and its file list.
-type Browser struct {
-	List            *Filelist
-	directoriesOnly bool
-	hidden          bool
-	filter          int
-	OnNavigate      func(valid bool)
-	OnSelect        func(name string)
-	OnSubmit        func()
-	OnCancel        func()
-	OnHidden        func(bool)
-	FieldText       func() string
-	HistoryLimit    int
-
-	Multiple bool
-
-	dir string
-
-	Err       string
-	confirm   string // Path armed for delete
-	armedName string // filename field text when armed
-
-	// Directory listing
-	all []FBEntry
-	vis []int // visible entries: filtered and sorted
-
-	active      int // visible index, -1 none
-	anchor      int
-	sort        FBSort
-	invert      bool
-	search      string
-	filters     []FBFilter
-	scrollerHot bool
-	today       time.Time
-	yesterday   time.Time
-
-	back []string
-	fwd  []string
-
-	places FBPlaces
-}
-
-// FBPlaces stores directory shortcuts independently of a list or dialog.
-type FBPlaces struct {
-	items         [FBCatNum][]FBPlace
-	views         [FBCatNum]map[*rasm.Base]struct{}
-	BookmarksPath string
-	RecentLimit   int
-	bookmarksBad  bool
-}
-
-// -- keymap ------------------------------------------------------------
-
-type fbAction func(f *Browser, mods int)
-
 func fbActCancel(f *Browser, mods int) {
 	if f.OnCancel != nil {
 		f.OnCancel()
@@ -946,11 +1438,6 @@ func fbActBack(f *Browser, mods int) {
 
 func fbActForward(f *Browser, mods int) {
 	f.GoForward()
-}
-
-// ActDelete requests deletion of the active entry.
-func ActDelete(f *Browser, mods int) {
-	f.Delete(f.active)
 }
 
 func fbActRefresh(f *Browser, mods int) {
@@ -1036,41 +1523,6 @@ func fbActSelectAll(f *Browser, mods int) {
 
 func fbActDeselectAll(f *Browser, mods int) {
 	f.SelectAll(false)
-}
-
-// Shortcut identifies a key binding in the file browser.
-type Shortcut struct {
-	Keysym string
-	Mods   int
-	fn     fbAction
-}
-
-// KeymapTable matches Ctrl and Alt exactly; Shift passes through.
-func KeymapTable() []Shortcut {
-	return []Shortcut{
-		{"Escape", 0, fbActCancel},
-		{"BackSpace", 0, fbActParent},
-		{"Up", input.Alt, fbActParent},
-		{"Left", input.Alt, fbActBack},
-		{"Right", input.Alt, fbActForward},
-		{"h", input.Ctrl, fbActHidden},
-		{"b", input.Ctrl, fbActBookmark},
-		{"r", 0, fbActRefresh},
-		{"i", 0, fbActNewFolder},
-		{"Delete", 0, ActDelete},
-		{"F2", 0, fbActRename},
-		{"Return", input.Ctrl, fbActRename},
-		{"Return", 0, fbActActivate},
-		{"KP_Enter", 0, fbActActivate},
-		{"Up", 0, fbActUp},
-		{"Down", 0, fbActDown},
-		{"Home", 0, fbActHome},
-		{"End", 0, fbActEnd},
-		{"Prior", 0, fbActPageUp},
-		{"Next", 0, fbActPageDown},
-		{"a", 0, fbActSelectAll},
-		{"a", input.Alt, fbActDeselectAll},
-	}
 }
 
 // Keymap dispatches a browser shortcut and returns 1 if handled.
@@ -1243,15 +1695,6 @@ func (f *Browser) Rename(i int, name string) bool {
 	f.fbSelectByName(name)
 
 	return true
-}
-
-// RenameTo renames without replacing; only a case-only rename of one entry may target an existing name.
-func RenameTo(from, to string) error {
-	if fbCaseOnlyRename(from, to) {
-		return os.Rename(from, to)
-	}
-
-	return rename.NoReplace(from, to)
 }
 
 // fbCaseOnlyRename is whether to names the same directory entry as from, differing only in case.
@@ -1904,63 +2347,6 @@ func (f *Browser) fbConfirmCancel() {
 	}
 }
 
-// FileIcon chooses an icon from the filename extension.
-func FileIcon(name string) icons.Icon {
-	dot := strings.LastIndexByte(name, '.')
-	if dot < 0 {
-		return icons.FileBlank()
-	}
-
-	suffix := name[dot:]
-	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
-		return icons.FileBackup() // Numbered backups start with .blend1.
-	}
-
-	var folded [len(".fountain")]byte
-
-	if len(suffix) > len(folded) {
-		return icons.FileBlank()
-	}
-
-	for i := range len(suffix) {
-		folded[i] = fbFold(suffix[i])
-	}
-
-	switch string(folded[:len(suffix)]) {
-	case ".blend":
-		return icons.FileBlend()
-	case ".py":
-		return icons.FileScript()
-	case ".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain",
-		".toml", ".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs",
-		".js", ".ts", ".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log",
-		".cfg":
-		return icons.FileText()
-	case ".ttf", ".pfb", ".otf", ".woff", ".woff2":
-		return icons.FileFont()
-	case ".vdb":
-		return icons.FileVolume()
-	case ".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst":
-		return icons.FileArchive()
-	case ".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl", ".3ds", ".fbx",
-		".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl":
-		return icons.File3d()
-	case ".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif",
-		".tiff", ".tx", ".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr",
-		".psd", ".pdd", ".psb", ".webp", ".avif", ".gif":
-		return icons.FileImage()
-	case ".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts",
-		".mts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg",
-		".mpg", ".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm":
-		return icons.FileMovie()
-	case ".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma", ".eac3", ".aif",
-		".aiff", ".m4a", ".mka", ".opus":
-		return icons.FileSound()
-	}
-
-	return icons.FileBlank()
-}
-
 // -- entries -----------------------------------------------------------
 
 func fbSameDay(a, b time.Time) bool {
@@ -2088,54 +2474,6 @@ func fbSpecialMatch(p string, c byte) int {
 	return 2
 }
 
-// GlobMatch matches case-insensitive patterns with *, ?, character classes and backslash escapes.
-func GlobMatch(p, s string) bool {
-	plain := !strings.ContainsAny(p, "[\\")
-	star, retry := -1, 0
-
-	pi, si := 0, 0
-	for si < len(s) {
-		cp, cs := byte(0), fbFold(s[si])
-		if pi < len(p) {
-			cp = fbFold(p[pi])
-		}
-
-		k, special := 0, false
-		if !plain && pi < len(p) && (p[pi] == '[' || p[pi] == '\\') {
-			k = fbSpecialMatch(p[pi:], cs)
-			special = k&1 != 0
-		}
-
-		switch {
-		case pi < len(p) && p[pi] == '*':
-			star = pi
-			pi++
-
-			retry = si
-		case pi < len(p) && (p[pi] == '?' || cp == cs) && (plain || (p[pi] != '[' && p[pi] != '\\')):
-			pi++
-
-			si++
-		case special:
-			pi += k >> 1
-			si++
-		case star >= 0:
-			pi = star + 1
-			retry++
-
-			si = retry
-		default:
-			return false
-		}
-	}
-
-	for pi < len(p) && p[pi] == '*' {
-		pi++
-	}
-
-	return pi == len(p)
-}
-
 func (f *Browser) fbMatchesFilter(e *FBEntry) bool {
 	fi := f.FilterIndex()
 	if e.Kind != FBKindFile || len(f.filters) == 0 || fi < 0 || fi >= len(f.filters) {
@@ -2158,11 +2496,6 @@ func (f *Browser) fbEntryVisible(e *FBEntry, pat string) bool {
 		((!e.Hidden || f.ShowHidden()) &&
 			(!f.directoriesOnly || e.Kind == FBKindDir) &&
 			(pat == "" || GlobMatch(pat, e.Name)) && f.fbMatchesFilter(e))
-}
-
-// SearchPattern surrounds the search text with wildcards.
-func SearchPattern(search string) string {
-	return "*" + search + "*"
 }
 
 // fbRowName is the name of the entry at visible row i, "" without one.
@@ -2234,40 +2567,6 @@ func (w *Filelist) cancelRename() {
 	w.ClearEdit()
 }
 
-// ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.
-func ParseFilter(s string) FBFilter {
-	label, rest := s, s
-	if before, after, ok := strings.Cut(s, "\t"); ok {
-		label = before
-		rest = after
-	}
-
-	flt := FBFilter{Label: label}
-
-	for rest != "" {
-		rest = strings.TrimLeft(rest, " ;,")
-
-		n := strings.IndexAny(rest, " ;,")
-
-		if n < 0 {
-			n = len(rest)
-		}
-
-		if n > 0 {
-			pat := rest[:n]
-			if pat[0] == '.' {
-				pat = "*" + pat
-			}
-
-			flt.Pats = append(flt.Pats, pat)
-		}
-
-		rest = rest[n:]
-	}
-
-	return flt
-}
-
 func (f *Browser) fbRenameBegin(i int) {
 	e := f.entryAt(i)
 	if e == nil || e.Kind == FBKindParent || f.List == nil {
@@ -2334,97 +2633,6 @@ func fbOSMkdir(p string) bool {
 	return os.Mkdir(p, 0o750) == nil
 }
 
-// OSBookmarksPath locates bookmarks.txt under the user's configuration directory.
-func OSBookmarksPath() string {
-	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
-		return PathJoin(PathJoin(xch, "rasm"), "bookmarks.txt")
-	}
-
-	if home := os.Getenv("HOME"); home != "" {
-		return home + "/.config/rasm/bookmarks.txt"
-	}
-
-	return ""
-}
-
-// PathSlashEnsure adds a trailing path separator if needed.
-func PathSlashEnsure(p string) string {
-	if p == "" || !fbOSIsSep(p[len(p)-1]) {
-		return p + string(fbOSSep())
-	}
-
-	return p
-}
-
-// PathStripSlash removes trailing separators while preserving roots.
-func PathStripSlash(p string) string {
-	for len(p) > 1 && fbOSIsSep(p[len(p)-1]) && !fbOSPathIsRoot(p) {
-		p = p[:len(p)-1]
-	}
-
-	return p
-}
-
-// PathParent returns the parent directory and reports whether one exists.
-func PathParent(p string) (string, bool) {
-	if fbOSPathIsRoot(p) {
-		return p, false
-	}
-
-	i := len(p)
-	for i > 0 && fbOSIsSep(p[i-1]) {
-		i--
-	}
-
-	for i > 0 && !fbOSIsSep(p[i-1]) {
-		i--
-	}
-
-	if i == 0 {
-		return p, false
-	}
-
-	return p[:i], true
-}
-
-// PathJoin joins a directory and filename with a path separator.
-func PathJoin(dir, file string) string {
-	if len(dir) > 0 && !fbOSIsSep(dir[len(dir)-1]) {
-		return dir + string(fbOSSep()) + file
-	}
-
-	return dir + file
-}
-
-// PathIsDir reports whether the path names a directory.
-func PathIsDir(p string) bool {
-	st, err := os.Stat(p)
-
-	return err == nil && st.IsDir()
-}
-
-// PathExists reports whether the path resolves to an existing entry.
-func PathExists(p string) bool {
-	_, err := os.Stat(p)
-
-	return err == nil
-}
-
-// PathBasename returns the last component, ignoring trailing separators.
-func PathBasename(p string) string {
-	n := len(p)
-	for n > 1 && fbOSIsSep(p[n-1]) {
-		n--
-	}
-
-	s := n
-	for s > 0 && !fbOSIsSep(p[s-1]) {
-		s--
-	}
-
-	return p[s:n]
-}
-
 // fbPathAbsolute expands the home directory and resolves relative paths.
 func fbPathAbsolute(p string) string {
 	if len(p) > 0 && p[0] == '~' && (len(p) == 1 || fbOSIsSep(p[1])) {
@@ -2440,62 +2648,6 @@ func fbPathAbsolute(p string) string {
 	}
 
 	return p
-}
-
-// PathCollapse simplifies separators, dot and parent components while preserving the root.
-func PathCollapse(p string) string {
-	root := fbOSRootLen(p)
-	out := p[:root]
-
-	i := root
-	for i < len(p) {
-		for i < len(p) && fbOSIsSep(p[i]) {
-			i++
-		}
-
-		j := i
-		for j < len(p) && !fbOSIsSep(p[j]) {
-			j++
-		}
-
-		n := j - i
-		if n == 2 && p[i] == '.' && p[i+1] == '.' {
-			for len(out) > root && !fbOSIsSep(out[len(out)-1]) {
-				out = out[:len(out)-1]
-			}
-
-			if len(out) > root+1 {
-				out = out[:len(out)-1]
-			} else {
-				out = out[:root]
-			}
-		} else if n > 0 && (n != 1 || p[i] != '.') {
-			out += string(fbOSSep()) + p[i:j]
-		}
-
-		i = j
-	}
-
-	if len(out) == root {
-		out += string(fbOSSep())
-	}
-
-	return out
-}
-
-// PathNormalize returns a simplified absolute path.
-func PathNormalize(p string) string {
-	return PathCollapse(fbPathAbsolute(p))
-}
-
-// PathResolve resolves a typed name or path relative to dir.
-func PathResolve(dir, typed string) string {
-	out := typed
-	if !fbOSPathIsAbsolute(typed) && (len(typed) == 0 || typed[0] != '~') {
-		out = PathJoin(dir, typed)
-	}
-
-	return PathNormalize(out)
 }
 
 // fbOSReadDir reads entries synchronously, following links for metadata but retaining link identity.
@@ -2556,12 +2708,6 @@ func (f *Browser) fbOSReadDir() bool {
 	return true
 }
 
-// fbUserDir is one of the six user folders, by its name in $HOME.
-type fbUserDir struct {
-	xdgKey, name string
-	icon         icons.Icon
-}
-
 func fbUserDirsForOS() []fbUserDir {
 	dirs := []fbUserDir{
 		{"XDG_DESKTOP_DIR", "Desktop", icons.Desktop()},
@@ -2573,42 +2719,6 @@ func fbUserDirsForOS() []fbUserDir {
 	}
 	if runtime.GOOS == "darwin" {
 		dirs[3] = fbUserDir{"", "Movies", icons.FileMovie()}
-	}
-
-	return dirs
-}
-
-// XdgUserDirs reads user-dirs.dirs and expands $HOME/ in directory values.
-func XdgUserDirs(home string) map[string]string {
-	dir := os.Getenv("XDG_CONFIG_HOME")
-	if dir == "" {
-		dir = home + "/.config"
-	}
-
-	fp, err := os.DirFS(dir).Open("user-dirs.dirs")
-	if err != nil {
-		return nil
-	}
-
-	defer func() { _ = fp.Close() }()
-
-	dirs := map[string]string{}
-
-	sc := bufio.NewScanner(fp)
-	for sc.Scan() {
-		key, v, ok := strings.Cut(sc.Text(), "=")
-		if !ok || len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
-			continue
-		}
-
-		v = v[1 : len(v)-1]
-		if strings.HasPrefix(v, "$HOME/") {
-			v = home + "/" + v[6:]
-		}
-
-		if _, dup := dirs[key]; !dup {
-			dirs[key] = v
-		}
 	}
 
 	return dirs
@@ -2643,29 +2753,6 @@ func mountOctal(s string) bool {
 	}
 
 	return true
-}
-
-// MountUnescape decodes the octal escapes /proc/mounts uses.
-func MountUnescape(s string) string {
-	if !strings.Contains(s, `\`) {
-		return s
-	}
-
-	var b strings.Builder
-
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+3 < len(s) && mountOctal(s[i+1:i+4]) {
-			b.WriteByte((s[i+1]-'0')<<6 | (s[i+2]-'0')<<3 | (s[i+3] - '0'))
-
-			i += 3
-
-			continue
-		}
-
-		b.WriteByte(s[i])
-	}
-
-	return b.String()
 }
 
 // readVolumes lists device mounts excluding boot, EFI and snap loops, or /Volumes on macOS and / on other BSDs.
@@ -2838,15 +2925,6 @@ func sectionIcon(c FBCategory) icons.Icon {
 	return icons.Icon{}
 }
 
-// DefaultBookmarksPath uses $RASM_BOOKMARKS or the user's configuration directory.
-func DefaultBookmarksPath() string {
-	if env := os.Getenv("RASM_BOOKMARKS"); env != "" {
-		return env
-	}
-
-	return OSBookmarksPath()
-}
-
 func (f *Browser) fbBookmarkDir() {
 	f.places.Add(FBCatBookmarks, f.dir, "", sectionIcon(FBCatBookmarks), false)
 	f.SaveBookmarks()
@@ -2868,81 +2946,4 @@ func digitRun(s string) (digits string, width int) {
 	}
 
 	return strings.TrimLeft(s[:width], "0"), width
-}
-
-// StrcasecmpNatural compares digit runs numerically and sorts periods before spaces.
-func StrcasecmpNatural(s1, s2 string) int {
-	lower1, lower2 := strings.ToLower(s1), strings.ToLower(s2)
-	tiebreaker := 0
-
-	for lower1 != "" && lower2 != "" {
-		c1, c2 := lower1[0], lower2[0]
-		if isASCIIDigit(c1) && isASCIIDigit(c2) {
-			a, width1 := digitRun(lower1)
-			b, width2 := digitRun(lower2)
-
-			if c := cmp.Compare(len(a), len(b)); c != 0 {
-				return c
-			}
-
-			if c := strings.Compare(a, b); c != 0 {
-				return c
-			}
-
-			// Equal numbers differ in width only by leading zeros.
-			tiebreaker = cmp.Or(tiebreaker, cmp.Compare(width1, width2))
-			lower1, lower2 = lower1[width1:], lower2[width2:]
-
-			continue
-		}
-
-		switch {
-		case c1 == c2:
-			lower1, lower2 = lower1[1:], lower2[1:]
-		case c1 == '.': // "foo.bar" comes before "foo 1.bar"
-			return -1
-		case c2 == '.':
-			return 1
-		default:
-			return cmp.Compare(c1, c2)
-		}
-	}
-
-	if tiebreaker != 0 {
-		return tiebreaker
-	}
-
-	// still unequal only by case
-	return strings.Compare(s1, s2)
-}
-
-// StrFormatByteUnit formats bytes in binary or decimal units, keeping at least one decimal place from MiB or MB upward.
-func StrFormatByteUnit(bytes int64, base10 bool) string {
-	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
-	base := 1024.0
-
-	if base10 {
-		units = []string{"B", "KB", "MB", "GB", "TB", "PB"}
-		base = 1000
-	}
-
-	converted := float64(bytes)
-
-	order := 0
-	for math.Abs(converted) >= base && order+1 < len(units) {
-		converted /= base
-		order++
-	}
-
-	decimals := max(order-1, 0)
-	s := strconv.FormatFloat(converted, 'f', decimals, 64)
-
-	if dot := strings.IndexByte(s, '.'); dot >= 0 {
-		s = strings.TrimRight(s, "0")
-		if len(s) == dot+1 {
-			s += "0"
-		}
-	}
-
-	return s + " " + units[order]
 }

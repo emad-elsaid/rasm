@@ -25,19 +25,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func requireStops(t *testing.T, want, got []ColorStop) {
-	t.Helper()
-	require.Len(t, got, len(want))
-
-	for i := range want {
-		require.InDelta(t, want[i].Pos, got[i].Pos, 1e-6)
-
-		for c := range want[i].Color {
-			require.InDelta(t, want[i].Color[c], got[i].Color[c], 1e-6)
-		}
-	}
-}
-
 func TestColorRamp_Stops(t *testing.T) {
 	t.Run("replace and extend large gradient", func(t *testing.T) {
 		stops := make([]ColorStop, 33)
@@ -269,51 +256,6 @@ func TestColorRamp_Interpolation(t *testing.T) {
 	require.InDelta(t, 0, r.Evaluate(0.5)[0], 1e-6)
 }
 
-func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
-	t.Helper()
-
-	// alternative interpolation evaluates as Rasm's ease curve
-	out := editor.Evaluate(0.2)
-	require.InDelta(t, 0.5, out[0], 1e-6)
-	editor.SetInterpolation("Constant")
-	require.Equal(t, "Constant", editor.Interpolation())
-	require.InDelta(t, 0, editor.Evaluate(0.2)[0], 1e-6)
-	require.InDelta(t, 1, editor.Evaluate(0.5)[0], 1e-6)
-	editor.SetInterpolation("Linear")
-}
-
-func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors.Color) (
-	*ramp.Ramp, *number.Number, *swatch.Swatch,
-) {
-	t.Helper()
-	require.Equal(t, "colorramp", editor.Type())
-	require.Equal(t, 3, editor.ChildCount())
-
-	band := &editor.band
-	require.Same(t, &editor.tools, editor.Child(0))
-	require.Same(t, band, editor.Child(1))
-	require.Same(t, &editor.details, editor.Child(2))
-	require.Equal(t, "ramp", band.Type())
-	require.Equal(t, 3, band.Count())
-	require.Equal(t, 0, band.Active())
-	require.Equal(t, "Ease", editor.Interpolation())
-
-	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, editor.Stops())
-	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, editor.SortedStops())
-
-	// the active stop is mirrored into the Pos field and the swatch
-	pos := &editor.position
-	sw := &editor.swatch
-
-	require.Same(t, pos, editor.Child(2).Child(0))
-	require.Same(t, sw, editor.Child(2).Child(1))
-	require.InDelta(t, 0.8, pos.Value, 1e-6)
-	require.InDelta(t, 1, sw.Color[0], 1e-6)
-	require.InDelta(t, 0, sw.Color[1], 1e-6)
-
-	return band, pos, sw
-}
-
 func TestColorRamp_Active(t *testing.T) {
 	var got []ColorStop
 
@@ -446,6 +388,64 @@ func TestColorRamp_Init(t *testing.T) {
 		require.Same(t, &picker.Hex, picker.Child(7))
 		require.Same(t, &picker.Dropper, picker.Child(8))
 	})
+}
+
+func requireStops(t *testing.T, want, got []ColorStop) {
+	t.Helper()
+	require.Len(t, got, len(want))
+
+	for i := range want {
+		require.InDelta(t, want[i].Pos, got[i].Pos, 1e-6)
+
+		for c := range want[i].Color {
+			require.InDelta(t, want[i].Color[c], got[i].Color[c], 1e-6)
+		}
+	}
+}
+
+func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
+	t.Helper()
+
+	// alternative interpolation evaluates as Rasm's ease curve
+	out := editor.Evaluate(0.2)
+	require.InDelta(t, 0.5, out[0], 1e-6)
+	editor.SetInterpolation("Constant")
+	require.Equal(t, "Constant", editor.Interpolation())
+	require.InDelta(t, 0, editor.Evaluate(0.2)[0], 1e-6)
+	require.InDelta(t, 1, editor.Evaluate(0.5)[0], 1e-6)
+	editor.SetInterpolation("Linear")
+}
+
+func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors.Color) (
+	*ramp.Ramp, *number.Number, *swatch.Swatch,
+) {
+	t.Helper()
+	require.Equal(t, "colorramp", editor.Type())
+	require.Equal(t, 3, editor.ChildCount())
+
+	band := &editor.band
+	require.Same(t, &editor.tools, editor.Child(0))
+	require.Same(t, band, editor.Child(1))
+	require.Same(t, &editor.details, editor.Child(2))
+	require.Equal(t, "ramp", band.Type())
+	require.Equal(t, 3, band.Count())
+	require.Equal(t, 0, band.Active())
+	require.Equal(t, "Ease", editor.Interpolation())
+
+	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, editor.Stops())
+	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, editor.SortedStops())
+
+	// the active stop is mirrored into the Pos field and the swatch
+	pos := &editor.position
+	sw := &editor.swatch
+
+	require.Same(t, pos, editor.Child(2).Child(0))
+	require.Same(t, sw, editor.Child(2).Child(1))
+	require.InDelta(t, 0.8, pos.Value, 1e-6)
+	require.InDelta(t, 1, sw.Color[0], 1e-6)
+	require.InDelta(t, 0, sw.Color[1], 1e-6)
+
+	return band, pos, sw
 }
 
 func rectNonZero(r *gpu.Raster, n *rasm.Base) int {

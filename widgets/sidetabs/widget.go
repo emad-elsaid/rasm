@@ -21,9 +21,10 @@ import (
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
-	Tabs []SideTab
 	rasm.Base
 	tabs.Strip
+
+	Tabs        []SideTab
 	Scroll      int
 	ItemIcons   []icons.Icon
 	Groups      []string

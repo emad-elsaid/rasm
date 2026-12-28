@@ -14,6 +14,11 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 )
 
+type scene struct {
+	device, pipeline, vertices, depthState, depth objc.ID
+	width, height                                 int
+}
+
 const msl = `#include <metal_stdlib>
 using namespace metal;
 ` + clay + `
@@ -31,11 +36,6 @@ fragment float4 shade(Varying v [[stage_in]]) { return lightClay(v.normal); }
 `
 
 const depth32 = 252
-
-type scene struct {
-	device, pipeline, vertices, depthState, depth objc.ID
-	width, height                                 int
-}
 
 func send(id objc.ID, name string, args ...any) objc.ID {
 	return id.Send(objc.RegisterName(name), args...)

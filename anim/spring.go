@@ -9,8 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-const piD = 3.14159265358979323846
-
 // Spring describes a damped spring and its settling thresholds.
 type Spring struct {
 	Stiffness float32 // 100
@@ -21,6 +19,37 @@ type Spring struct {
 	RestDelta float32
 	RestSpeed float32
 }
+
+type response struct {
+	kind int
+	a, w float64
+	p, q float64
+}
+
+// A single spring or inertia track.
+
+type physics struct {
+	kind         int // MotionSpringKind / MotionInertiaKind
+	spring       Spring
+	decaySeconds float64
+	to           float64 // displacement from the typed origin
+	velocity     float64
+	bound        float32
+	switchT      time.Duration // inertia: when it reaches the bound (< 0: never)
+	duration     time.Duration // until it settles
+}
+
+const piD = 3.14159265358979323846
+
+// Settling.
+
+const settleMax = 20.0
+
+const (
+	respUnder = iota
+	respCrit
+	respOver
+)
 
 // DefaultSpring returns a unit-mass spring with stiffness 100 and damping 10.
 func DefaultSpring() Spring {
@@ -36,10 +65,6 @@ func SpringBounce(bounce float32, visualDuration time.Duration) Spring {
 	s.Damping = float32(2.0 * scalar.Clamp(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
 
 	return s
-}
-
-func angular(f, ratio float64) float64 {
-	return f * math.Sqrt(1.0-ratio*ratio)
 }
 
 // SpringDuration fits a spring to a settling time and a bounce factor.
@@ -99,6 +124,24 @@ func SpringDuration(duration time.Duration, bounce, velocity, mass float32) Spri
 	s.Velocity = velocity
 
 	return s
+}
+
+// DefaultInertia returns unbounded inertia with the given initial velocity in units per second.
+func DefaultInertia(velocity float32) Inertia {
+	return Inertia{
+		Velocity:        velocity,
+		Power:           1,
+		TimeConstant:    325 * time.Millisecond,
+		Min:             1.0,
+		Max:             -1.0,
+		BounceStiffness: 500.0,
+		BounceDamping:   10.0,
+		RestDelta:       0.5,
+	}
+}
+
+func angular(f, ratio float64) float64 {
+	return f * math.Sqrt(1.0-ratio*ratio)
 }
 
 // Eval returns position and velocity after elapsed time.
@@ -165,22 +208,6 @@ func springScale(span, velocity float64) float64 {
 	}
 
 	return 1
-}
-
-// Settling.
-
-const settleMax = 20.0
-
-const (
-	respUnder = iota
-	respCrit
-	respOver
-)
-
-type response struct {
-	kind int
-	a, w float64
-	p, q float64
 }
 
 func responseAt(f *response, t float64) float64 {
@@ -421,33 +448,6 @@ func (s *Spring) rest(span float64) (delta, speed float64) {
 	}
 
 	return delta, speed
-}
-
-// DefaultInertia returns unbounded inertia with the given initial velocity in units per second.
-func DefaultInertia(velocity float32) Inertia {
-	return Inertia{
-		Velocity:        velocity,
-		Power:           1,
-		TimeConstant:    325 * time.Millisecond,
-		Min:             1.0,
-		Max:             -1.0,
-		BounceStiffness: 500.0,
-		BounceDamping:   10.0,
-		RestDelta:       0.5,
-	}
-}
-
-// A single spring or inertia track.
-
-type physics struct {
-	kind         int // MotionSpringKind / MotionInertiaKind
-	spring       Spring
-	decaySeconds float64
-	to           float64 // displacement from the typed origin
-	velocity     float64
-	bound        float32
-	switchT      time.Duration // inertia: when it reaches the bound (< 0: never)
-	duration     time.Duration // until it settles
 }
 
 func newPhysics(v *MotionVars, origin, span, velocity float64) physics {

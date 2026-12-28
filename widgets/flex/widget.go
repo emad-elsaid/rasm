@@ -12,25 +12,21 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 )
 
-// NoGap places adjacent children together without joining their corners.
-const NoGap = -1
-
-// ZeroBasis starts a child at zero pixels instead of its natural size.
-const ZeroBasis = -1
-
 // Flex owns layout rules for its direct children, independent of tree order.
 type Flex struct {
-	Content []rasm.Widget
 	rasm.Base
 	Layout
+
+	Content []rasm.Widget
 	growing map[*rasm.Base]bool
 }
 
 // Layout runs Flex on the direct children of a widget. Keep it in a private
 // field when the widget owns the controls and their sizing rules.
 type Layout struct {
-	Items []Item
 	flow
+
+	Items    []Item
 	placed   bool
 	lastMain float32
 }
@@ -38,6 +34,7 @@ type Layout struct {
 // flow is shared by containers and explicit groups of existing children.
 type flow struct {
 	Gutters
+
 	mask                              int
 	Resolve                           ResolveItem
 	Direction                         Direction
@@ -56,6 +53,117 @@ type flow struct {
 	boxes        []box
 	lines        []line
 }
+
+type axisOwner interface {
+	rasm.Widget
+	flexAxis() (bool, bool)
+}
+
+type growthKey [2]*rasm.Base
+
+type edges struct{ before, after float32 }
+
+type axes struct {
+	main, cross                            edges
+	start, top, size, height, gap, lineGap float32
+	reverse                                bool
+}
+
+type limits struct{ low, high float32 }
+
+type box struct {
+	child                             *rasm.Base
+	margin, inset                     edges
+	main, cross                       limits
+	basis, size, height, grow, shrink float32
+	autoStart, collapsed              bool
+	rule                              int
+	revision                          uint64
+	order                             int
+	align                             Alignment
+	factorValue, violation            float32
+	intrinsicExtra                    float32
+	naturalW, naturalH                float32
+}
+
+type line struct {
+	start, end, count, auto int
+	size, height            float32
+	grow, shrink            bool
+}
+
+// Gutters controls child gaps and container insets.
+type Gutters struct {
+	rasm.Container
+
+	Align                  bool
+	DefaultGapUnits        float32 // Container fallback when neither pixel nor unit spacing is set.
+	owner                  *rasm.Base
+	Spacing, Padding       int
+	GapUnits, paddingUnits float32
+}
+
+// Direction selects the main axis and its starting edge.
+type Direction int
+
+// Wrapping controls line breaks and the cross-axis starting edge.
+type Wrapping int
+
+// Alignment positions items or distributes spare space between them.
+type Alignment int
+
+// Insets describes physical edge distances in pixels.
+type Insets struct{ Top, Right, Bottom, Left float32 }
+
+// ResolveItem adjusts a child’s rules for the current renderer and visible neighbors.
+// The resolver must not mutate the tree or the supplied basis.
+type ResolveItem func(rd *rasm.Renderer, prev, child, next *rasm.Base, item Item) Item
+
+// Item describes a direct child. Zero grow and shrink keep its preferred size.
+type Item struct {
+	Widget                                   rasm.Widget // Declare a child alongside its rules in Layout.Items.
+	Grow, Shrink                             float32
+	Basis                                    float32 // Zero uses the natural size; ZeroBasis starts at zero pixels.
+	MinWidth, MaxWidth, MinHeight, MaxHeight float32 // Zero maximum means unlimited.
+	Margin                                   Insets
+	AlignSelf                                Alignment
+	Collapsed                                bool // Remove the item from sizing and leave an empty rectangle at its position.
+	AutoStart                                bool // Absorb spare space before this item.
+	Order                                    int
+}
+
+// NoGap places adjacent children together without joining their corners.
+const NoGap = -1
+
+// ZeroBasis starts a child at zero pixels instead of its natural size.
+const ZeroBasis = -1
+
+// Rows use the horizontal axis and columns use the vertical axis.
+const (
+	Row Direction = iota
+	Column
+	RowReverse
+	ColumnReverse
+)
+
+// WrapReverse starts lines at the opposite cross edge.
+const (
+	NoWrap Wrapping = iota
+	Wrap
+	WrapReverse
+)
+
+// Auto inherits the container alignment, which defaults to stretch for children.
+const (
+	Auto Alignment = iota
+	Start
+	End
+	Center
+	Stretch
+	SpaceBetween
+	SpaceAround
+	SpaceEvenly
+)
 
 // Init binds the flex at its final address.
 func (f *Flex) Init() {
@@ -127,11 +235,6 @@ func Portion(grow float32) Item {
 	return Item{Grow: grow, Basis: ZeroBasis}
 }
 
-type axisOwner interface {
-	rasm.Widget
-	flexAxis() (bool, bool)
-}
-
 // Axis reports whether the main axis runs horizontally and whether it is reversed.
 func Axis(w rasm.Widget) (horizontal, reverse bool) {
 	owner := rasm.As[axisOwner](w)
@@ -151,8 +254,6 @@ func (f *Flex) ChildState(c *rasm.Base) int {
 
 	return 0
 }
-
-type growthKey [2]*rasm.Base
 
 // AnimateGrow binds a numeric preset to a direct child's growth until detach.
 func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
@@ -468,8 +569,6 @@ func (f *flow) xy(x, y float32) (main, cross float32) {
 	return x, y
 }
 
-type edges struct{ before, after float32 }
-
 func (e edges) total() float32 {
 	return e.before + e.after
 }
@@ -481,12 +580,6 @@ func (f *flow) edges(p Insets) (main, cross edges) {
 	}
 
 	return x, y
-}
-
-type axes struct {
-	main, cross                            edges
-	start, top, size, height, gap, lineGap float32
-	reverse                                bool
 }
 
 func (f *flow) axes(rd *rasm.Renderer, r rasm.Rect) axes {
@@ -514,29 +607,12 @@ func (f *flow) axes(rd *rasm.Renderer, r rasm.Rect) axes {
 	}
 }
 
-type limits struct{ low, high float32 }
-
 func (l limits) clamp(v float32) float32 {
 	if l.high > 0 {
 		v = min(v, l.high)
 	}
 
 	return max(0, l.low, v)
-}
-
-type box struct {
-	child                             *rasm.Base
-	margin, inset                     edges
-	main, cross                       limits
-	basis, size, height, grow, shrink float32
-	autoStart, collapsed              bool
-	rule                              int
-	revision                          uint64
-	order                             int
-	align                             Alignment
-	factorValue, violation            float32
-	intrinsicExtra                    float32
-	naturalW, naturalH                float32
 }
 
 func (f *flow) active(c *rasm.Base) bool {
@@ -670,12 +746,6 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, r
 
 	b.size = b.main.clamp(b.basis)
 	b.height = b.cross.clamp(b.height)
-}
-
-type line struct {
-	start, end, count, auto int
-	size, height            float32
-	grow, shrink            bool
 }
 
 func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
@@ -967,16 +1037,6 @@ func (f *flow) place(rd *rasm.Renderer, b *box, x, top, height float32) {
 	rasm.Arrange(b.child, x, y, w, h, rd)
 }
 
-// Gutters controls child gaps and container insets.
-type Gutters struct {
-	rasm.Container
-	Align                  bool
-	DefaultGapUnits        float32 // Container fallback when neither pixel nor unit spacing is set.
-	owner                  *rasm.Base
-	Spacing, Padding       int
-	GapUnits, paddingUnits float32
-}
-
 // Bind attaches a container and adds its dynamic children in order.
 func (s *Gutters) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
@@ -1066,60 +1126,4 @@ func (s *Gutters) SetPadding(px int) {
 func (s *Gutters) SetAlign(on bool) {
 	n := s.owner
 	n.UpdateStyle(&s.Align, on, true)
-}
-
-// Direction selects the main axis and its starting edge.
-type Direction int
-
-// Rows use the horizontal axis and columns use the vertical axis.
-const (
-	Row Direction = iota
-	Column
-	RowReverse
-	ColumnReverse
-)
-
-// Wrapping controls line breaks and the cross-axis starting edge.
-type Wrapping int
-
-// WrapReverse starts lines at the opposite cross edge.
-const (
-	NoWrap Wrapping = iota
-	Wrap
-	WrapReverse
-)
-
-// Alignment positions items or distributes spare space between them.
-type Alignment int
-
-// Auto inherits the container alignment, which defaults to stretch for children.
-const (
-	Auto Alignment = iota
-	Start
-	End
-	Center
-	Stretch
-	SpaceBetween
-	SpaceAround
-	SpaceEvenly
-)
-
-// Insets describes physical edge distances in pixels.
-type Insets struct{ Top, Right, Bottom, Left float32 }
-
-// ResolveItem adjusts a child’s rules for the current renderer and visible neighbors.
-// The resolver must not mutate the tree or the supplied basis.
-type ResolveItem func(rd *rasm.Renderer, prev, child, next *rasm.Base, item Item) Item
-
-// Item describes a direct child. Zero grow and shrink keep its preferred size.
-type Item struct {
-	Widget                                   rasm.Widget // Declare a child alongside its rules in Layout.Items.
-	Grow, Shrink                             float32
-	Basis                                    float32 // Zero uses the natural size; ZeroBasis starts at zero pixels.
-	MinWidth, MaxWidth, MinHeight, MaxHeight float32 // Zero maximum means unlimited.
-	Margin                                   Insets
-	AlignSelf                                Alignment
-	Collapsed                                bool // Remove the item from sizing and leave an empty rectangle at its position.
-	AutoStart                                bool // Absorb spare space before this item.
-	Order                                    int
 }

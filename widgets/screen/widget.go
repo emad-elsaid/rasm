@@ -26,12 +26,107 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
-func eventArea(w rasm.Widget, index int) *area.Area {
-	if screen := rasm.As[*Screen](w); screen != nil {
-		return rasm.As[*area.Area](screen.Child(index))
-	}
+type screenMoveData struct {
+	bigger, smaller, origval int
+	dirAxis                  int
+	snapType                 int
+	canExtend, extending     bool
+	x, y                     int
+}
 
-	return rasm.As[*area.Area](w)
+type screenJoinData struct {
+	sa1, sa2           *area.Area
+	modifier           int
+	dir                int
+	splitDir           int
+	dockTarget         int
+	factor, splitFac   float32
+	currentX, currentY int
+	startX, startY     int
+	outside            bool
+}
+
+// Screen tiles editor areas with shared, draggable edges.
+type Screen struct {
+	rasm.Base
+	rasm.Container
+	rasm.AnimationProgress
+
+	Areas    []*area.Area
+	Axis     int
+	Factor   float32
+	Saved    string
+	OnArea   func(*area.Area, int, int)
+	OnWindow func(*area.Area)
+	OnChange func(string)
+	tiles    map[*area.Area]*tile
+
+	verts      []*scrVert
+	edges      []*scrEdge
+	nextVertex int
+	nextArea   uint32
+
+	state       int
+	EdgesOnly   bool
+	HostContent bool
+	geomSig     uint64
+	active      *area.Area
+	fadeAxis    int
+
+	op      int
+	md      screenMoveData
+	jd      screenJoinData
+	dragTip *column.Column
+
+	menuX, menuY     int
+	menuSA1, menuSA2 *area.Area
+}
+
+// -- area -------------------------------------------------------------
+
+type areaGeometry struct {
+	v1, v2, v3, v4 *scrVert
+}
+
+type tile struct {
+	areaGeometry
+
+	id                  uint32
+	newPending, closing bool
+}
+
+// scrVert represents a corner shared by areas.
+type scrVert struct {
+	// Vertex IDs give the endpoints a stable order.
+	id       int
+	x, y     int
+	flag     bool
+	editflag bool
+	newv     *scrVert
+}
+
+type scrEdge struct {
+	v1, v2 *scrVert
+	flag   bool
+}
+
+type modalHost struct{ *Screen }
+
+type savedLayout struct {
+	vertices []image.Point
+	areas    []savedArea
+}
+
+type savedArea struct {
+	vertices [4]int
+	editor   *string
+	full     int
+	regions  []savedRegion
+}
+
+type savedRegion struct {
+	name, side   string
+	size, hidden int
 }
 
 // Screen directions.
@@ -85,24 +180,220 @@ const (
 	snapBiggerSmallerOnly
 )
 
-type screenMoveData struct {
-	bigger, smaller, origval int
-	dirAxis                  int
-	snapType                 int
-	canExtend, extending     bool
-	x, y                     int
+// Screen display modes.
+const (
+	ScreenNormal    = area.ScreenNormal
+	ScreenMaximized = area.ScreenMaximized
+	ScreenFull      = area.ScreenFull
+)
+
+// SplitArea splits an area at factor and returns the new area.
+func SplitArea(region *area.Area, axis int, factor float32) *area.Area {
+	rd := rasm.RendererOf(region)
+	screen := editableScreen(region, rd)
+	validAxis := axis == AxisH || axis == AxisV
+
+	if screen == nil || !validAxis || !(factor > 0 && factor < 1) {
+		return nil
+	}
+
+	newa := screen.splitArea(region, axis, factor)
+	if newa == nil {
+		return nil
+	}
+
+	screen.finishEdit()
+
+	if screen.areaIndex(newa) < 0 {
+		return nil
+	}
+
+	return newa
 }
 
-type screenJoinData struct {
-	sa1, sa2           *area.Area
-	modifier           int
-	dir                int
-	splitDir           int
-	dockTarget         int
-	factor, splitFac   float32
-	currentX, currentY int
-	startX, startY     int
-	outside            bool
+// JoinArea merges gone into keep along their shared edge.
+func JoinArea(keep, gone *area.Area) bool {
+	rd := rasm.RendererOf(keep)
+	screen := editableScreen(keep, rd)
+
+	if screen == nil || editableScreen(gone, rd) != screen || keep == gone ||
+		screen.orientationTo(keep, gone) == dirNone {
+		return false
+	}
+
+	if !screen.joinAreas(keep, gone) {
+		return false
+	}
+
+	screen.finishEdit()
+
+	return true
+}
+
+// DockArea moves area beside target at the given split factor or replaces it for DockCenter.
+func DockArea(region, target *area.Area, where int, factor float32) bool {
+	rd := rasm.RendererOf(region)
+	screen := editableScreen(region, rd)
+
+	if screen == nil || editableScreen(target, rd) != screen || region == target {
+		return false
+	}
+
+	if where < DockLeft || where > DockCenter || !(factor > 0 && factor < 1) {
+		return false
+	}
+
+	if !screen.areaDockingApply(region, target, where, factor) {
+		return false
+	}
+
+	screen.finishEdit()
+
+	return true
+}
+
+// SwapArea exchanges the positions of two areas.
+func SwapArea(a, b *area.Area) bool {
+	rd := rasm.RendererOf(a)
+	screen := editableScreen(a, rd)
+
+	if screen == nil || editableScreen(b, rd) != screen || a == b {
+		return false
+	}
+
+	screen.swapAreas(a, b)
+	screen.changed()
+
+	return true
+}
+
+// CloseArea lets a neighbor take the area's place and returns false if none exists.
+func CloseArea(region *area.Area) bool {
+	rd := rasm.RendererOf(region)
+	screen := editableScreen(region, rd)
+
+	if screen == nil || !screen.closeArea(region, nil) {
+		return false
+	}
+
+	screen.finishEdit()
+
+	return true
+}
+
+// CreateArea makes an area showing editor: the first area on an empty screen, else a split of the last one.
+func CreateArea(s *Screen, editor string, axis int, factor float32) *area.Area {
+	if s == nil {
+		return nil
+	}
+
+	if s.ChildCount() == 0 {
+		a := newArea(editor)
+		s.Add(a)
+
+		return a
+	}
+
+	a := SplitArea(s.area(s.ChildCount()-1), axis, factor)
+	if a != nil {
+		a.SetEditor(editor)
+	}
+
+	return a
+}
+
+// AreaFull is "", "maximized" or "focus".
+func AreaFull(a *area.Area) string {
+	if a != nil {
+		switch a.FullMode() {
+		case ScreenMaximized:
+			return "maximized"
+		case ScreenFull:
+			return "focus"
+		}
+	}
+
+	return ""
+}
+
+// Areas returns the areas in screen order.
+func Areas(s *Screen) []*area.Area {
+	if s == nil {
+		return nil
+	}
+
+	var areas []*area.Area
+
+	for _, child := range s.ChildBases() {
+		a := rasm.As[*area.Area](child)
+
+		areas = append(areas, a)
+	}
+
+	return areas
+}
+
+// AreaByEditor is the first area showing editor, or nil.
+func AreaByEditor(s *Screen, editor string) *area.Area {
+	if s == nil {
+		return nil
+	}
+
+	for _, child := range s.ChildBases() {
+		a := rasm.As[*area.Area](child)
+		if a.Editor() == editor {
+			return a
+		}
+	}
+
+	return nil
+}
+
+// AreasByEditor is every area showing editor.
+func AreasByEditor(s *Screen, editor string) []*area.Area {
+	if s == nil {
+		return nil
+	}
+
+	var out []*area.Area
+
+	for _, child := range s.ChildBases() {
+		a := rasm.As[*area.Area](child)
+		if a.Editor() == editor {
+			out = append(out, a)
+		}
+	}
+
+	return out
+}
+
+// MaximizeArea enters Ctrl+Space maximized mode.
+func MaximizeArea(a *area.Area) {
+	if a != nil {
+		a.SetFullMode(ScreenMaximized)
+	}
+}
+
+// FocusArea enters Ctrl+Alt+Space focus mode.
+func FocusArea(a *area.Area) {
+	if a != nil {
+		a.SetFullMode(ScreenFull)
+	}
+}
+
+// RestoreArea leaves maximized/focus mode.
+func RestoreArea(a *area.Area) {
+	if a != nil {
+		a.SetFullMode(ScreenNormal)
+	}
+}
+
+func eventArea(w rasm.Widget, index int) *area.Area {
+	if screen := rasm.As[*Screen](w); screen != nil {
+		return rasm.As[*area.Area](screen.Child(index))
+	}
+
+	return rasm.As[*area.Area](w)
 }
 
 func borderPadding(rd *rasm.Renderer) float32 {
@@ -111,41 +402,6 @@ func borderPadding(rd *rasm.Renderer) float32 {
 
 func edgeAlignTolerance(rd *rasm.Renderer) float32 {
 	return 7 * rd.Scale()
-}
-
-// Screen tiles editor areas with shared, draggable edges.
-type Screen struct {
-	Areas    []*area.Area
-	Axis     int
-	Factor   float32
-	Saved    string
-	OnArea   func(*area.Area, int, int)
-	OnWindow func(*area.Area)
-	OnChange func(string)
-	tiles    map[*area.Area]*tile
-	rasm.Base
-	rasm.Container
-	rasm.AnimationProgress
-
-	verts      []*scrVert
-	edges      []*scrEdge
-	nextVertex int
-	nextArea   uint32
-
-	state       int
-	EdgesOnly   bool
-	HostContent bool
-	geomSig     uint64
-	active      *area.Area
-	fadeAxis    int
-
-	op      int
-	md      screenMoveData
-	jd      screenJoinData
-	dragTip *column.Column
-
-	menuX, menuY     int
-	menuSA1, menuSA2 *area.Area
 }
 
 // Init binds the screen at its final address.
@@ -812,12 +1068,6 @@ func (screen *Screen) closing() bool {
 	return false
 }
 
-// -- area -------------------------------------------------------------
-
-type areaGeometry struct {
-	v1, v2, v3, v4 *scrVert
-}
-
 func editableScreen(region *area.Area, rd *rasm.Renderer) *Screen {
 	screen := areaScreen(region)
 	if screen == nil {
@@ -844,100 +1094,6 @@ func (screen *Screen) finishEdit() {
 	screen.changed()
 }
 
-// SplitArea splits an area at factor and returns the new area.
-func SplitArea(region *area.Area, axis int, factor float32) *area.Area {
-	rd := rasm.RendererOf(region)
-	screen := editableScreen(region, rd)
-	validAxis := axis == AxisH || axis == AxisV
-
-	if screen == nil || !validAxis || !(factor > 0 && factor < 1) {
-		return nil
-	}
-
-	newa := screen.splitArea(region, axis, factor)
-	if newa == nil {
-		return nil
-	}
-
-	screen.finishEdit()
-
-	if screen.areaIndex(newa) < 0 {
-		return nil
-	}
-
-	return newa
-}
-
-// JoinArea merges gone into keep along their shared edge.
-func JoinArea(keep, gone *area.Area) bool {
-	rd := rasm.RendererOf(keep)
-	screen := editableScreen(keep, rd)
-
-	if screen == nil || editableScreen(gone, rd) != screen || keep == gone ||
-		screen.orientationTo(keep, gone) == dirNone {
-		return false
-	}
-
-	if !screen.joinAreas(keep, gone) {
-		return false
-	}
-
-	screen.finishEdit()
-
-	return true
-}
-
-// DockArea moves area beside target at the given split factor or replaces it for DockCenter.
-func DockArea(region, target *area.Area, where int, factor float32) bool {
-	rd := rasm.RendererOf(region)
-	screen := editableScreen(region, rd)
-
-	if screen == nil || editableScreen(target, rd) != screen || region == target {
-		return false
-	}
-
-	if where < DockLeft || where > DockCenter || !(factor > 0 && factor < 1) {
-		return false
-	}
-
-	if !screen.areaDockingApply(region, target, where, factor) {
-		return false
-	}
-
-	screen.finishEdit()
-
-	return true
-}
-
-// SwapArea exchanges the positions of two areas.
-func SwapArea(a, b *area.Area) bool {
-	rd := rasm.RendererOf(a)
-	screen := editableScreen(a, rd)
-
-	if screen == nil || editableScreen(b, rd) != screen || a == b {
-		return false
-	}
-
-	screen.swapAreas(a, b)
-	screen.changed()
-
-	return true
-}
-
-// CloseArea lets a neighbor take the area's place and returns false if none exists.
-func CloseArea(region *area.Area) bool {
-	rd := rasm.RendererOf(region)
-	screen := editableScreen(region, rd)
-
-	if screen == nil || !screen.closeArea(region, nil) {
-		return false
-	}
-
-	screen.finishEdit()
-
-	return true
-}
-
 func (screen *Screen) area(i int) *area.Area {
 	return rasm.As[*area.Area](screen.Child(i))
 }
@@ -948,12 +1104,6 @@ func (screen *Screen) areas(yield func(int, *area.Area) bool) {
 			return
 		}
 	}
-}
-
-type tile struct {
-	areaGeometry
-	id                  uint32
-	newPending, closing bool
 }
 
 func newArea(editor string) *area.Area {
@@ -1013,27 +1163,6 @@ func (screen *Screen) addAreas(axis int, factor float32, areas []*area.Area) {
 	}
 }
 
-// CreateArea makes an area showing editor: the first area on an empty screen, else a split of the last one.
-func CreateArea(s *Screen, editor string, axis int, factor float32) *area.Area {
-	if s == nil {
-		return nil
-	}
-
-	if s.ChildCount() == 0 {
-		a := newArea(editor)
-		s.Add(a)
-
-		return a
-	}
-
-	a := SplitArea(s.area(s.ChildCount()-1), axis, factor)
-	if a != nil {
-		a.SetEditor(editor)
-	}
-
-	return a
-}
-
 // moveArea hands a template's editor and children to an area node.
 func moveArea(tpl, dst *area.Area) {
 	if tpl == nil || dst == nil || tpl == dst {
@@ -1051,20 +1180,6 @@ func moveArea(tpl, dst *area.Area) {
 	dst.MoveHandlers(tpl)
 
 	tpl.MoveChildrenTo(dst)
-}
-
-// AreaFull is "", "maximized" or "focus".
-func AreaFull(a *area.Area) string {
-	if a != nil {
-		switch a.FullMode() {
-		case ScreenMaximized:
-			return "maximized"
-		case ScreenFull:
-			return "focus"
-		}
-	}
-
-	return ""
 }
 
 // -- primitives in screen space ----------------------------------------
@@ -2207,21 +2322,6 @@ func (screen *Screen) setAreaFullState(region *area.Area, state int) {
 	screen.state = state
 }
 
-// scrVert represents a corner shared by areas.
-type scrVert struct {
-	// Vertex IDs give the endpoints a stable order.
-	id       int
-	x, y     int
-	flag     bool
-	editflag bool
-	newv     *scrVert
-}
-
-type scrEdge struct {
-	v1, v2 *scrVert
-	flag   bool
-}
-
 func (g *areaGeometry) geometryHeight() int {
 	return g.v2.y - g.v1.y + 1
 }
@@ -2762,57 +2862,6 @@ func padAreaRect(region *area.Area, windowRect *image.Rectangle, px, pxEdge int)
 	}
 }
 
-// Areas returns the areas in screen order.
-func Areas(s *Screen) []*area.Area {
-	if s == nil {
-		return nil
-	}
-
-	var areas []*area.Area
-
-	for _, child := range s.ChildBases() {
-		a := rasm.As[*area.Area](child)
-
-		areas = append(areas, a)
-	}
-
-	return areas
-}
-
-// AreaByEditor is the first area showing editor, or nil.
-func AreaByEditor(s *Screen, editor string) *area.Area {
-	if s == nil {
-		return nil
-	}
-
-	for _, child := range s.ChildBases() {
-		a := rasm.As[*area.Area](child)
-		if a.Editor() == editor {
-			return a
-		}
-	}
-
-	return nil
-}
-
-// AreasByEditor is every area showing editor.
-func AreasByEditor(s *Screen, editor string) []*area.Area {
-	if s == nil {
-		return nil
-	}
-
-	var out []*area.Area
-
-	for _, child := range s.ChildBases() {
-		a := rasm.As[*area.Area](child)
-		if a.Editor() == editor {
-			out = append(out, a)
-		}
-	}
-
-	return out
-}
-
 func areaScreen(a *area.Area) *Screen {
 	if a == nil {
 		return nil
@@ -2820,34 +2869,6 @@ func areaScreen(a *area.Area) *Screen {
 
 	return rasm.As[*Screen](a.ParentWidget())
 }
-
-// MaximizeArea enters Ctrl+Space maximized mode.
-func MaximizeArea(a *area.Area) {
-	if a != nil {
-		a.SetFullMode(ScreenMaximized)
-	}
-}
-
-// FocusArea enters Ctrl+Alt+Space focus mode.
-func FocusArea(a *area.Area) {
-	if a != nil {
-		a.SetFullMode(ScreenFull)
-	}
-}
-
-// RestoreArea leaves maximized/focus mode.
-func RestoreArea(a *area.Area) {
-	if a != nil {
-		a.SetFullMode(ScreenNormal)
-	}
-}
-
-// Screen display modes.
-const (
-	ScreenNormal    = area.ScreenNormal
-	ScreenMaximized = area.ScreenMaximized
-	ScreenFull      = area.ScreenFull
-)
 
 func eventSpace(space image.Rectangle, e *input.Event) (x, y int) {
 	return area.FromWindow(space, e.X, e.Y)
@@ -3479,8 +3500,6 @@ func cornerModifier(e *input.Event) int {
 	return 0
 }
 
-type modalHost struct{ *Screen }
-
 // PointerMove updates the split or join preview under the pointer.
 func (screen modalHost) PointerMove(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
@@ -3827,23 +3846,6 @@ func jsonFlag(v *orderedjson.Value, fallback int) int {
 func jsonCoordOK(v *orderedjson.Value) bool {
 	return v != nil && v.Kind == orderedjson.Number && v.Num >= math.MinInt16 && v.Num <= math.MaxInt16 &&
 		v.Num == math.Floor(v.Num)
-}
-
-type savedLayout struct {
-	vertices []image.Point
-	areas    []savedArea
-}
-
-type savedArea struct {
-	vertices [4]int
-	editor   *string
-	full     int
-	regions  []savedRegion
-}
-
-type savedRegion struct {
-	name, side   string
-	size, hidden int
 }
 
 func jsonArray(v *orderedjson.Value) []orderedjson.Value {

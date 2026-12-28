@@ -16,10 +16,69 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
+// Backend owns a Metal command queue, pipelines and textures on the rendering thread.
+type Backend struct {
+	framework                    uintptr
+	targets                      frame.Targets
+	presented                    bool
+	maxTexDim                    int
+	device, queue, layer, target objc.ID
+	pipelines                    [4]objc.ID
+	nearest, linear, white       objc.ID
+	batch                        frame.Builder
+	sink                         gpu.FuncSink
+	atlas                        *frame.GlyphAtlas
+	pages                        []objc.ID
+	pageSlots                    []int
+	textures                     []texture
+	images                       *frame.Cache[frame.ImageKey, objc.ID]
+	err                          error
+}
+
 const (
 	rgba8 = 70
 	bgra8 = 80
 )
+
+// Available reports whether the system exposes a default Metal device.
+func Available() bool {
+	lib, err := loadMetal()
+	if err != nil {
+		return false
+	}
+
+	defer func() { _ = purego.Dlclose(lib) }()
+	defer pool()()
+
+	device := defaultDevice(lib)
+	send(device, "release")
+
+	return device != 0
+}
+
+// New creates a backend with a retained offscreen render target.
+func New() (*Backend, error) {
+	return NewWithConfig(Config{})
+}
+
+// NewWithConfig creates a Metal backend with the requested cache budgets.
+func NewWithConfig(cfg Config) (*Backend, error) {
+	lib, err := loadMetal()
+	if err != nil {
+		return nil, err
+	}
+
+	b, err := newBackend(lib, cfg)
+	if err != nil {
+		_ = purego.Dlclose(lib)
+
+		return nil, err
+	}
+
+	b.framework = lib
+
+	return b, nil
+}
 
 func loadMetal() (uintptr, error) {
 	lib, err := purego.Dlopen("/System/Library/Frameworks/Metal.framework/Metal", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
@@ -69,65 +128,6 @@ func pool() func() {
 		send(p, "drain")
 		runtime.UnlockOSThread()
 	}
-}
-
-// Available reports whether the system exposes a default Metal device.
-func Available() bool {
-	lib, err := loadMetal()
-	if err != nil {
-		return false
-	}
-
-	defer func() { _ = purego.Dlclose(lib) }()
-	defer pool()()
-
-	device := defaultDevice(lib)
-	send(device, "release")
-
-	return device != 0
-}
-
-// Backend owns a Metal command queue, pipelines and textures on the rendering thread.
-type Backend struct {
-	framework                    uintptr
-	targets                      frame.Targets
-	presented                    bool
-	maxTexDim                    int
-	device, queue, layer, target objc.ID
-	pipelines                    [4]objc.ID
-	nearest, linear, white       objc.ID
-	batch                        frame.Builder
-	sink                         gpu.FuncSink
-	atlas                        *frame.GlyphAtlas
-	pages                        []objc.ID
-	pageSlots                    []int
-	textures                     []texture
-	images                       *frame.Cache[frame.ImageKey, objc.ID]
-	err                          error
-}
-
-// New creates a backend with a retained offscreen render target.
-func New() (*Backend, error) {
-	return NewWithConfig(Config{})
-}
-
-// NewWithConfig creates a Metal backend with the requested cache budgets.
-func NewWithConfig(cfg Config) (*Backend, error) {
-	lib, err := loadMetal()
-	if err != nil {
-		return nil, err
-	}
-
-	b, err := newBackend(lib, cfg)
-	if err != nil {
-		_ = purego.Dlclose(lib)
-
-		return nil, err
-	}
-
-	b.framework = lib
-
-	return b, nil
 }
 
 func newBackend(lib uintptr, cfg Config) (*Backend, error) {

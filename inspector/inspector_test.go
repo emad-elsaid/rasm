@@ -20,39 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
-	t.Helper()
-
-	b := rasm.Init(&button.Button{String: "Pick", OnClick: click})
-	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
-	t.Cleanup(ctx.Free)
-	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
-
-	i := Attach(ctx)
-	t.Cleanup(i.Close)
-
-	i.Strict = true
-
-	r := gpu.NewRaster(200, 100)
-	_, err := ctx.Render(r, 200, 100, true)
-	require.NoError(t, err)
-
-	return i, b, r
-}
-
-func bindPanel(t *testing.T, i *Inspector) (*rasm.Context, *gpu.Raster) {
-	t.Helper()
-
-	panel := coretest.Bind(i.Panel)
-	t.Cleanup(panel.Free)
-
-	dst := gpu.NewRaster(1040, 720)
-	_, err := panel.Render(dst, 1040, 720, true)
-	require.NoError(t, err)
-
-	return panel, dst
-}
-
 func TestAttach(t *testing.T) {
 	t.Run("initial frame metrics", func(t *testing.T) {
 		i, _, _ := attachTarget(t, nil)
@@ -530,4 +497,37 @@ func TestAttach(t *testing.T) {
 		i.Close()
 		require.Nil(t, ctx.Trace)
 	})
+}
+
+func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
+	t.Helper()
+
+	b := rasm.Init(&button.Button{String: "Pick", OnClick: click})
+	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
+	t.Cleanup(ctx.Free)
+	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
+
+	i := Attach(ctx)
+	t.Cleanup(i.Close)
+
+	i.Strict = true
+
+	r := gpu.NewRaster(200, 100)
+	_, err := ctx.Render(r, 200, 100, true)
+	require.NoError(t, err)
+
+	return i, b, r
+}
+
+func bindPanel(t *testing.T, i *Inspector) (*rasm.Context, *gpu.Raster) {
+	t.Helper()
+
+	panel := coretest.Bind(i.Panel)
+	t.Cleanup(panel.Free)
+
+	dst := gpu.NewRaster(1040, 720)
+	_, err := panel.Render(dst, 1040, 720, true)
+	require.NoError(t, err)
+
+	return panel, dst
 }

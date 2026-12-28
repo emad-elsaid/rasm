@@ -17,6 +17,56 @@ import (
 // EvalStatus describes the outcome of evaluating an expression.
 type EvalStatus int
 
+// exprFE tracks arithmetic faults, excluding overflow from the reported status.
+type exprFE struct{ flags int }
+
+type exprFunc func(*exprFE, float64, float64, float64) float64
+
+type builtinOp struct {
+	arity int
+	fn    exprFunc
+}
+
+// opCode is one compiled instruction kind.
+type opCode int
+
+type exprOp struct {
+	opcode    opCode
+	jmpOffset int
+	ival      int
+	dval      float64
+	fn        exprFunc
+}
+
+type sentinel string
+
+// Expr is a compiled expression whose nil value evaluates to EvalInvalid.
+type Expr struct {
+	ops      []exprOp
+	maxStack int
+}
+
+// Tokens: simple ones are their own character, specials are packed.
+type exprToken int
+
+type exprParseState struct {
+	paramNames []string
+
+	expr string
+	cur  int
+
+	token     exprToken
+	tokenName string
+	tokenval  float64
+
+	lastJmp int
+	ops     []exprOp
+
+	stackPtr int
+	maxStack int
+	depth    int
+}
+
 // Evaluation statuses distinguish invalid input, arithmetic faults and machine errors.
 const (
 	EvalSuccess    EvalStatus = iota
@@ -26,14 +76,50 @@ const (
 	EvalFatalError            // internal sanity failure; result is 0
 )
 
-// exprFE tracks arithmetic faults, excluding overflow from the reported status.
-type exprFE struct{ flags int }
-
 const (
 	feDivByZero = 1
 	feInvalid   = 2
 	feOverflow  = 4
 	feAllExcept = feDivByZero | feInvalid
+)
+
+const (
+	opConst     opCode = iota // push dval
+	opFunc1                   // func1(a)
+	opFunc2                   // func2(a, b)
+	opFunc3                   // func3(a, b, c)
+	opParameter               // push params[ival]
+	opMin                     // ival inputs -> min
+	opMax                     // ival inputs -> max
+	opJmp                     // pc += jmpOffset
+	opJmpElse                 // pop; jump if zero
+	opJmpOr                   // jump if nonzero, or pop
+	opJmpAnd                  // jump if zero, or pop
+	opCmpChain                // comparison chaining
+)
+
+// ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
+const ErrInvalidExpression sentinel = "invalid expression"
+
+const (
+	tokenID       exprToken = 'I'<<8 | 'D'
+	tokenNumber   exprToken = '0'<<8 | '0'
+	tokenGE       exprToken = '>'<<8 | '='
+	tokenLE       exprToken = '<'<<8 | '='
+	tokenNE       exprToken = '!'<<8 | '='
+	tokenEQ       exprToken = '='<<8 | '='
+	tokenAND      exprToken = 'A'<<8 | 'N'
+	tokenOR       exprToken = 'O'<<8 | 'R'
+	tokenNOT      exprToken = 'N'<<8 | 'O'
+	tokenIF       exprToken = 'I'<<8 | 'F'
+	tokenELSE     exprToken = 'E'<<8 | 'L'
+	tokenPow      exprToken = '*'<<8 | '*'
+	tokenFloorDiv exprToken = '/'<<8 | '/'
+)
+
+const (
+	tokenEqCharacters = "!=><"
+	tokenCharacters   = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
 )
 
 func (fe *exprFE) clear() {
@@ -61,6 +147,24 @@ func (fe *exprFE) note(result float64, args ...float64) {
 
 		fe.flags |= feOverflow // Linux hardware flags report overflow, not divzero
 	}
+}
+
+// ParseExpr compiles an expression using the last index of each parameter name or returns nil and a *ParseError.
+func ParseExpr(expression string, paramNames []string) (*Expr, error) {
+	s := &exprParseState{
+		expr:       expression,
+		paramNames: paramNames,
+	}
+	expr := &Expr{}
+
+	if s.nextToken() && s.parseExpr() && s.token == 0 && s.maxStack <= 1000 {
+		expr.maxStack = s.maxStack
+		expr.ops = s.ops
+
+		return expr, nil
+	}
+
+	return nil, &ParseError{Input: expression, Offset: s.cur}
 }
 
 func opNegate(_ *exprFE, arg, _, _ float64) float64 {
@@ -206,13 +310,6 @@ func opGe(_ *exprFE, a, b, _ float64) float64 {
 	return scalar.Btof(a >= b)
 }
 
-type exprFunc func(*exprFE, float64, float64, float64) float64
-
-type builtinOp struct {
-	arity int
-	fn    exprFunc
-}
-
 func builtinConstant(name string) (float64, bool) {
 	switch name {
 	case "pi":
@@ -307,45 +404,8 @@ func cmpFunc(token exprToken) exprFunc {
 	}
 }
 
-// opCode is one compiled instruction kind.
-type opCode int
-
-const (
-	opConst     opCode = iota // push dval
-	opFunc1                   // func1(a)
-	opFunc2                   // func2(a, b)
-	opFunc3                   // func3(a, b, c)
-	opParameter               // push params[ival]
-	opMin                     // ival inputs -> min
-	opMax                     // ival inputs -> max
-	opJmp                     // pc += jmpOffset
-	opJmpElse                 // pop; jump if zero
-	opJmpOr                   // jump if nonzero, or pop
-	opJmpAnd                  // jump if zero, or pop
-	opCmpChain                // comparison chaining
-)
-
-type exprOp struct {
-	opcode    opCode
-	jmpOffset int
-	ival      int
-	dval      float64
-	fn        exprFunc
-}
-
-type sentinel string
-
 func (e sentinel) Error() string {
 	return string(e)
-}
-
-// ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
-const ErrInvalidExpression sentinel = "invalid expression"
-
-// Expr is a compiled expression whose nil value evaluates to EvalInvalid.
-type Expr struct {
-	ops      []exprOp
-	maxStack int
 }
 
 // IsValid reports a parse worth evaluating.
@@ -571,30 +631,6 @@ func (op *exprOp) jump(fe *exprFE, stack []float64, sp int) (nextSP, jumpOffset 
 	return sp, offset
 }
 
-// Tokens: simple ones are their own character, specials are packed.
-type exprToken int
-
-const (
-	tokenID       exprToken = 'I'<<8 | 'D'
-	tokenNumber   exprToken = '0'<<8 | '0'
-	tokenGE       exprToken = '>'<<8 | '='
-	tokenLE       exprToken = '<'<<8 | '='
-	tokenNE       exprToken = '!'<<8 | '='
-	tokenEQ       exprToken = '='<<8 | '='
-	tokenAND      exprToken = 'A'<<8 | 'N'
-	tokenOR       exprToken = 'O'<<8 | 'R'
-	tokenNOT      exprToken = 'N'<<8 | 'O'
-	tokenIF       exprToken = 'I'<<8 | 'F'
-	tokenELSE     exprToken = 'E'<<8 | 'L'
-	tokenPow      exprToken = '*'<<8 | '*'
-	tokenFloorDiv exprToken = '/'<<8 | '/'
-)
-
-const (
-	tokenEqCharacters = "!=><"
-	tokenCharacters   = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
-)
-
 func identifierToken(name string) exprToken {
 	switch name {
 	case "and":
@@ -610,24 +646,6 @@ func identifierToken(name string) exprToken {
 	}
 
 	return tokenID
-}
-
-type exprParseState struct {
-	paramNames []string
-
-	expr string
-	cur  int
-
-	token     exprToken
-	tokenName string
-	tokenval  float64
-
-	lastJmp int
-	ops     []exprOp
-
-	stackPtr int
-	maxStack int
-	depth    int
 }
 
 func (s *exprParseState) peek(off int) byte {
@@ -1216,22 +1234,4 @@ func (s *exprParseState) parseExpr() bool {
 	}
 
 	return true
-}
-
-// ParseExpr compiles an expression using the last index of each parameter name or returns nil and a *ParseError.
-func ParseExpr(expression string, paramNames []string) (*Expr, error) {
-	s := &exprParseState{
-		expr:       expression,
-		paramNames: paramNames,
-	}
-	expr := &Expr{}
-
-	if s.nextToken() && s.parseExpr() && s.token == 0 && s.maxStack <= 1000 {
-		expr.maxStack = s.maxStack
-		expr.ops = s.ops
-
-		return expr, nil
-	}
-
-	return nil, &ParseError{Input: expression, Offset: s.cur}
 }

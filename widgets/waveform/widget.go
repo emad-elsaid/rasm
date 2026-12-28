@@ -18,6 +18,7 @@ import (
 // Waveform displays one audio channel with an optional playhead.
 type Waveform struct {
 	rasm.Base
+
 	Samples []float32 // Init copies and clears this input. Use SetSamples to replace the channel.
 	Color   colors.Color
 	OnSeek  func(float64)

@@ -16,23 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*rasm.Context, *Gridview) {
-	t.Helper()
-	require.NotNil(t, n)
-	n.SetItems(items)
-
-	ctx := rasm.NewContext(n)
-
-	ctx.WinW, ctx.WinH = w, h
-	ctx.Layout()
-
-	return ctx, n
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestGridview_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	g := rasm.Init(&Gridview{})
@@ -291,4 +274,21 @@ func TestGridview_TileItems(t *testing.T) {
 	require.Equal(t, palette, grid.Colors())
 
 	_ = ctx
+}
+
+func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*rasm.Context, *Gridview) {
+	t.Helper()
+	require.NotNil(t, n)
+	n.SetItems(items)
+
+	ctx := rasm.NewContext(n)
+
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+
+	return ctx, n
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }

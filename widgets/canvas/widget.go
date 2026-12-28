@@ -16,21 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-// Canvas item types.
-const (
-	ItemRect = iota
-	ItemOval
-	ItemLine
-	ItemPolygon
-	ItemText
-	ItemArc
-	ItemImage
-	ItemRoundrect
-	_
-	_
-	ItemShadow
-)
-
 // Item describes a drawable shape, text run or pixmap in canvas coordinates.
 type Item struct {
 	ID                  int
@@ -71,14 +56,30 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
-	caption text.Text
 	rasm.Base
 	rasm.Container
+
+	caption         text.Text
 	layout          frame.Layout
 	BackgroundColor colors.Color
 	Scroll, ScrollX int
 	data            canvasData
 }
+
+// Canvas item types.
+const (
+	ItemRect = iota
+	ItemOval
+	ItemLine
+	ItemPolygon
+	ItemText
+	ItemArc
+	ItemImage
+	ItemRoundrect
+	_
+	_
+	ItemShadow
+)
 
 // Init binds the canvas at its final address.
 func (n *Canvas) Init() {

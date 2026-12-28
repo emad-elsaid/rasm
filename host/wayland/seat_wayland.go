@@ -13,6 +13,7 @@ import (
 
 type pointerProxy struct {
 	client.BaseProxy
+
 	h      *hostState
 	framed bool
 	source client.PointerAxisSource
@@ -21,11 +22,13 @@ type pointerProxy struct {
 
 type keyboardProxy struct {
 	client.BaseProxy
+
 	h *hostState
 }
 
 type touchProxy struct {
 	client.BaseProxy
+
 	h *hostState
 }
 

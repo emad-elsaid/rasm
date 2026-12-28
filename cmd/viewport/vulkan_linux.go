@@ -15,16 +15,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 )
 
-//go:embed clay.vert.spv
-var vertSPV string // shared: immutable SPIR-V for the mesh vertex stage.
-
-//go:embed clay.frag.spv
-var fragSPV string // shared: immutable SPIR-V for the clay material.
-
-const depthFormat = 124 // VK_FORMAT_D16_UNORM
-
 type vkScene struct {
 	vkAPI
+
 	device                         *vulkan.Device
 	dev                            uint64
 	props                          physicalDeviceMemoryProperties
@@ -33,6 +26,14 @@ type vkScene struct {
 	depth, attachment, storage, fb uint64
 	view                           uint64
 }
+
+const depthFormat = 124 // VK_FORMAT_D16_UNORM
+
+//go:embed clay.vert.spv
+var vertSPV string // shared: immutable SPIR-V for the mesh vertex stage.
+
+//go:embed clay.frag.spv
+var fragSPV string // shared: immutable SPIR-V for the clay material.
 
 func newVulkan(d *vulkan.Device) (*vkScene, error) {
 	s := &vkScene{device: d, dev: d.Handle()}

@@ -19,9 +19,10 @@ import (
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
 	rasm.Base
-	labels rasm.ChildList
 	tooltip.Support
 	menu.Choice
+
+	labels   rasm.ChildList
 	Hot      int
 	Vertical bool
 }

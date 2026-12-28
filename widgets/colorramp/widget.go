@@ -29,19 +29,20 @@ type ColorStop struct {
 
 // ColorRamp edits a gradient through its band and active-stop controls.
 type ColorRamp struct {
+	rasm.Base
+
 	Initial              []ColorStop
 	InitialInterpolation string
 	OnChange             func([]ColorStop)
-	rasm.Base
-	layout        flex.Layout
-	tools         row.Row
-	add, remove   button.Button
-	gap           separator.Separator
-	interpolation dropdown.Dropdown
-	band          ramp.Ramp
-	details       row.Row
-	position      number.Number
-	swatch        swatch.Swatch
+	layout               flex.Layout
+	tools                row.Row
+	add, remove          button.Button
+	gap                  separator.Separator
+	interpolation        dropdown.Dropdown
+	band                 ramp.Ramp
+	details              row.Row
+	position             number.Number
+	swatch               swatch.Swatch
 }
 
 func interpolationNames() []string {

@@ -17,8 +17,9 @@ import (
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
-	caption text.Text
 	rasm.Base
+
+	caption text.Text
 	lines   []line
 	matches []int
 	Filter  string
@@ -26,6 +27,17 @@ type LogView struct {
 	Rows    int
 	follow  bool
 	Limit   int
+}
+
+type line struct {
+	text  string
+	spans []span
+}
+
+type span struct {
+	start int
+	color [4]uint8
+	bold  bool
 }
 
 // Init binds the logview at its final address.
@@ -191,17 +203,6 @@ func (w *LogView) position(rd *rasm.Renderer) int {
 	}
 
 	return end
-}
-
-type line struct {
-	text  string
-	spans []span
-}
-
-type span struct {
-	start int
-	color [4]uint8
-	bold  bool
 }
 
 func parseLine(s string) line {

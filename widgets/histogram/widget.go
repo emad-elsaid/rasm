@@ -15,6 +15,7 @@ import (
 // Histogram displays one to three channels of sampled bins.
 type Histogram struct {
 	rasm.Base
+
 	Bins     []float64
 	Channels int
 }

@@ -16,29 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func privateBus(t *testing.T) *dbus.Conn {
-	t.Helper()
-
-	cmd := exec.CommandContext(t.Context(), "dbus-daemon", "--session", "--nofork", "--print-address=1")
-	out, err := cmd.StdoutPipe()
-	require.NoError(t, err)
-	require.NoError(t, cmd.Start())
-	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	})
-
-	scanner := bufio.NewScanner(out)
-	require.True(t, scanner.Scan())
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", scanner.Text())
-
-	bus, err := dbus.ConnectSessionBus()
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = bus.Close() })
-
-	return bus
-}
-
 func TestDesktopFeatures(t *testing.T) {
 	var s Session
 
@@ -212,6 +189,29 @@ func TestDesktopFeatures(t *testing.T) {
 		receive(t, queue)()
 		require.False(t, TraySetIcon(tray, "closed"))
 	})
+}
+
+func privateBus(t *testing.T) *dbus.Conn {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), "dbus-daemon", "--session", "--nofork", "--print-address=1")
+	out, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+
+	scanner := bufio.NewScanner(out)
+	require.True(t, scanner.Scan())
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", scanner.Text())
+
+	bus, err := dbus.ConnectSessionBus()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bus.Close() })
+
+	return bus
 }
 
 func receive[T any](t *testing.T, ch <-chan T) T {

@@ -9,14 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func hosts(list ...HostOption) []HostOption {
-	return list
-}
-
-func renderers(list ...RendererOption) []RendererOption {
-	return list
-}
-
 func TestNormalizeHost(t *testing.T) {
 	cases := map[string]string{
 		"":         Auto,
@@ -348,6 +340,14 @@ func TestResolveHost(t *testing.T) {
 		cands[0].Name = "changed"
 		require.Equal(t, Headless, hi.Candidates[0].Name)
 	})
+}
+
+func hosts(list ...HostOption) []HostOption {
+	return list
+}
+
+func renderers(list ...RendererOption) []RendererOption {
+	return list
 }
 
 func names(opts []HostOption) []string {

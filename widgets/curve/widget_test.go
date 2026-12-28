@@ -65,21 +65,6 @@ func TestEvaluate(t *testing.T) {
 	checkCurveChannels(t, curve)
 }
 
-func checkCurveChannels(t *testing.T, curve *Curve) {
-	t.Helper()
-	curve.SetChannelCount(3)
-	curve.SetChannel(99)
-	require.Equal(t, 2, curve.Channel())
-	Set(curve, 2, [][2]float32{{0, 1}, {1, 0}}, 2)
-	require.Equal(t, 2, Count(curve, 2))
-	require.InDelta(t, 0, Evaluate(curve, 2, 1), 1e-6)
-
-	xy, _ := Get(curve, 2, 0)
-	require.Equal(t, [2]float32{0, 1}, xy)
-	// out-of-range channels clamp to 3
-	require.Equal(t, Count(curve, 3), Count(curve, 7))
-}
-
 func TestCount(t *testing.T) {
 	t.Run("insert past 64 points", func(t *testing.T) {
 		rd := rasm.NewRenderer()
@@ -226,6 +211,21 @@ func TestCurve_Measure(t *testing.T) {
 	w, h := rasm.Natural(curve, rd)
 	require.InDelta(t, 6*u, w, 0)
 	require.InDelta(t, 8*u, h, 0)
+}
+
+func checkCurveChannels(t *testing.T, curve *Curve) {
+	t.Helper()
+	curve.SetChannelCount(3)
+	curve.SetChannel(99)
+	require.Equal(t, 2, curve.Channel())
+	Set(curve, 2, [][2]float32{{0, 1}, {1, 0}}, 2)
+	require.Equal(t, 2, Count(curve, 2))
+	require.InDelta(t, 0, Evaluate(curve, 2, 1), 1e-6)
+
+	xy, _ := Get(curve, 2, 0)
+	require.Equal(t, [2]float32{0, 1}, xy)
+	// out-of-range channels clamp to 3
+	require.Equal(t, Count(curve, 3), Count(curve, 7))
 }
 
 func lum(r *gpu.Raster, x, y int) int {

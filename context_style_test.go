@@ -18,6 +18,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type popupProbe struct {
+	rasm.Base
+
+	arrange, draw func()
+	placement     func() *rasm.PopupPlacement
+	keys          int
+}
+
 func TestContext_Scale(t *testing.T) {
 	a := rasm.NewContext(rasm.Init(&column.Column{}))
 	b := rasm.NewContext(rasm.Init(&column.Column{}))
@@ -68,13 +76,6 @@ func TestContext_InheritResources(t *testing.T) {
 	child.Theme = nil
 	require.Equal(t, "light", child.ThemeMode())
 	require.False(t, child.TextShadow())
-}
-
-type popupProbe struct {
-	rasm.Base
-	arrange, draw func()
-	placement     func() *rasm.PopupPlacement
-	keys          int
 }
 
 func (*popupProbe) FullWindow() {}

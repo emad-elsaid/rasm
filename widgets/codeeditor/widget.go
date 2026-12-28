@@ -21,6 +21,7 @@ import (
 // CodeEditor shares textarea editing, selection, undo and IME behavior.
 type CodeEditor struct {
 	textarea.Textarea
+
 	hint        text.Text
 	Highlight   func(string) []textarea.TextSpan
 	Diagnose    func(string) []Diagnostic
@@ -31,6 +32,12 @@ type CodeEditor struct {
 	source      string
 	start, end  int
 	markerEnd   int
+}
+
+// Diagnostic marks a half-open byte range and explains the problem.
+type Diagnostic struct {
+	Start, End int
+	Message    string
 }
 
 // Init binds the codeeditor at its final address.
@@ -452,10 +459,4 @@ func goSpans(s string) []textarea.TextSpan {
 
 		spans = append(spans, span)
 	}
-}
-
-// Diagnostic marks a half-open byte range and explains the problem.
-type Diagnostic struct {
-	Start, End int
-	Message    string
 }

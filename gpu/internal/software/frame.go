@@ -5,16 +5,16 @@ package software
 
 import "slices"
 
-const (
-	tileW = 64
-	tileH = 32
-)
-
 // Frame shares lazy software pixels between a raster and its clipped views.
 type Frame struct {
 	w, h      int
 	pix, prev []uint32
 }
+
+const (
+	tileW = 64
+	tileH = 32
+)
 
 // New creates an empty frame, reusing suitably sized buffers from the previous frame.
 func New(w, h int, old *Frame) *Frame {

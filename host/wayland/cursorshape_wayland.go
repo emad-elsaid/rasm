@@ -14,6 +14,16 @@ import (
 // cursorShape is wp_cursor_shape_device_v1.shape.
 type cursorShape uint32
 
+// cursorShapeManager is wp_cursor_shape_manager_v1; it has no events.
+type cursorShapeManager struct {
+	client.BaseProxy
+}
+
+// cursorShapeDevice is wp_cursor_shape_device_v1; it has no events.
+type cursorShapeDevice struct {
+	client.BaseProxy
+}
+
 const (
 	shapeDefault    cursorShape = 1
 	shapePointer    cursorShape = 4
@@ -68,17 +78,7 @@ func cursorShapeFor(c int) uint32 {
 	return uint32(shape)
 }
 
-// cursorShapeManager is wp_cursor_shape_manager_v1; it has no events.
-type cursorShapeManager struct {
-	client.BaseProxy
-}
-
 func (m *cursorShapeManager) Dispatch(uint32, int, []byte) {}
-
-// cursorShapeDevice is wp_cursor_shape_device_v1; it has no events.
-type cursorShapeDevice struct {
-	client.BaseProxy
-}
 
 func (d *cursorShapeDevice) Dispatch(uint32, int, []byte) {}
 

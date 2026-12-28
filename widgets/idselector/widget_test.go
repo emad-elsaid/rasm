@@ -92,27 +92,6 @@ func TestIDSelector_Init(t *testing.T) {
 	})
 }
 
-func selectorSession(initial string) (*IDSelector, *coretest.Session) {
-	w := rasm.Init(&IDSelector{
-		Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
-		Name:   textfield.TextField{Text: initial},
-	})
-
-	return w, coretest.New(w, 320, 100)
-}
-
-func pickChoice(s *coretest.Session, w *IDSelector, key string) {
-	s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
-	s.Key("", key, 0)
-	s.Key("", "Return", 0)
-}
-
-func pasteName(s *coretest.Session, w *IDSelector, name string) {
-	s.Motion(w.Name.X+2, w.Name.Y+2, 0)
-	s.SetClipboard(name)
-	s.Key("", "v", input.Ctrl)
-}
-
 func TestIDSelector_CoalesceChildText(t *testing.T) {
 	t.Run("replacement with the same name owns its rename", func(t *testing.T) {
 		w, s := selectorSession("A")
@@ -2138,29 +2117,6 @@ func TestIDSelector_Value(t *testing.T) {
 	})
 }
 
-func checkSelectorControls(t *testing.T, sel *IDSelector) {
-	t.Helper()
-	require.Equal(t, "idselector", sel.Type())
-
-	browse, fake, name := &sel.Browse, &sel.FakeUser, &sel.Name
-	require.Equal(t, "dropdown", browse.Type())
-	require.True(t, browse.IconOnly)
-
-	require.Equal(t, []string{"Metal", "Glass"}, sel.Names())
-	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
-	require.Equal(t, "textfield", name.Type())
-	require.Equal(t, "Metal", sel.Value())
-
-	empty := rasm.Init(&IDSelector{Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}}})
-
-	require.Empty(t, empty.Value())
-	require.Equal(t, "toggle", fake.Type())
-	require.True(t, fake.Embossed())
-	require.Equal(t, icons.FakeUserOff(), fake.Label.Icon)
-	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
-	require.True(t, sel.IsFakeUser())
-}
-
 func TestIDSelector_Child(t *testing.T) {
 	sel := rasm.Init(&IDSelector{})
 	sel.Init()
@@ -2512,5 +2468,49 @@ func TestIDSelector_Names(t *testing.T) {
 	sel.SetFakeUser(false)
 	require.False(t, sel.IsFakeUser())
 	sel.FakeUser.Reset()
+	require.True(t, sel.IsFakeUser())
+}
+
+func selectorSession(initial string) (*IDSelector, *coretest.Session) {
+	w := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+		Name:   textfield.TextField{Text: initial},
+	})
+
+	return w, coretest.New(w, 320, 100)
+}
+
+func pickChoice(s *coretest.Session, w *IDSelector, key string) {
+	s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+	s.Key("", key, 0)
+	s.Key("", "Return", 0)
+}
+
+func pasteName(s *coretest.Session, w *IDSelector, name string) {
+	s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+	s.SetClipboard(name)
+	s.Key("", "v", input.Ctrl)
+}
+
+func checkSelectorControls(t *testing.T, sel *IDSelector) {
+	t.Helper()
+	require.Equal(t, "idselector", sel.Type())
+
+	browse, fake, name := &sel.Browse, &sel.FakeUser, &sel.Name
+	require.Equal(t, "dropdown", browse.Type())
+	require.True(t, browse.IconOnly)
+
+	require.Equal(t, []string{"Metal", "Glass"}, sel.Names())
+	require.Equal(t, []icons.Icon{icons.Material(), icons.Material()}, browse.ItemIcons, "one icon per item")
+	require.Equal(t, "textfield", name.Type())
+	require.Equal(t, "Metal", sel.Value())
+
+	empty := rasm.Init(&IDSelector{Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}}})
+
+	require.Empty(t, empty.Value())
+	require.Equal(t, "toggle", fake.Type())
+	require.True(t, fake.Embossed())
+	require.Equal(t, icons.FakeUserOff(), fake.Label.Icon)
+	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, sel.IsFakeUser())
 }

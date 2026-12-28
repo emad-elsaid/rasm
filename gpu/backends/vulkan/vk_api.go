@@ -137,6 +137,11 @@ type api struct {
 	getImageSubresourceLayout func(uint64, uint64, *imageSubresource, *subresourceLayout)
 }
 
+type deviceEntry struct {
+	name string
+	dst  any
+}
+
 // loadVulkan opens the loader and binds the entry points it exports.
 func loadVulkan() (*api, uintptr, error) {
 	lib, err := openLoader()
@@ -275,11 +280,6 @@ func (a *api) bindDevice(dev uint64) error {
 	a.deviceReady = true
 
 	return nil
-}
-
-type deviceEntry struct {
-	name string
-	dst  any
 }
 
 func (a *api) resourceEntries() []deviceEntry {

@@ -29,6 +29,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// liveWait is generous: the compositor can stall while other packages render.
+const liveWait = 10 * time.Second
+
 func TestSupported(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", "")
 	require.False(t, Supported())
@@ -222,15 +225,6 @@ func TestWindow_IsOpen(t *testing.T) {
 	require.Zero(t, h)
 }
 
-func pixels(data []byte) []uint32 {
-	out := make([]uint32, len(data)/4)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(data[i*4:])
-	}
-
-	return out
-}
-
 func TestWindow_ConfigureSize(t *testing.T) {
 	t.Run("ConfigureSize", func(t *testing.T) {
 		t.Run("integer scale", func(t *testing.T) {
@@ -394,34 +388,6 @@ func TestWindow_ApplyScale(t *testing.T) {
 	})
 }
 
-// liveHost requires a working Wayland compositor.
-func liveHost(tb testing.TB) {
-	tb.Helper()
-
-	if os.Getenv("WAYLAND_DISPLAY") == "" {
-		tb.Fatal("no Wayland display")
-	}
-
-	require.True(tb, Supported(), "the compositor must accept a toplevel")
-}
-
-// liveWait is generous: the compositor can stall while other packages render.
-const liveWait = 10 * time.Second
-
-func waitFrames(t *testing.T, win *Window, n int) {
-	t.Helper()
-
-	deadline := time.Now().Add(liveWait)
-	for win.Frames() < n {
-		if time.Now().After(deadline) {
-			t.Fatalf("frame %d never presented (frames=%d)", n, win.Frames())
-		}
-
-		win.Pump()
-		time.Sleep(2 * time.Millisecond)
-	}
-}
-
 func TestSafeDispatch(t *testing.T) {
 	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
 
@@ -473,59 +439,6 @@ func TestHostState_ProcessQueue(t *testing.T) {
 	h.post(func() { order = append(order, 1) })
 	h.processQueue()
 	require.Equal(t, []int{1, 2, 3, 4}, order)
-}
-
-func displayPeer(t *testing.T) (*client.Display, net.Conn) {
-	t.Helper()
-
-	path := filepath.Join(t.TempDir(), "wl")
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
-	require.NoError(t, err)
-
-	defer func() { _ = listener.Close() }()
-
-	display, err := client.Connect(path)
-	require.NoError(t, err)
-
-	peer, err := listener.Accept()
-	require.NoError(t, err)
-
-	t.Cleanup(func() { _ = peer.Close() })
-
-	return display, peer
-}
-
-func surfacePeer(t *testing.T, win *Window) net.Conn {
-	t.Helper()
-
-	display, peer := displayPeer(t)
-	ctx := display.Context()
-
-	t.Cleanup(func() { _ = ctx.Close() })
-
-	win.surface = client.NewSurface(ctx)
-	win.viewport = viewporter.NewViewport(ctx)
-
-	return peer
-}
-
-func checkRequest(t *testing.T, peer net.Conn, proxy client.Proxy, opcode uint32, args ...uint32) {
-	t.Helper()
-
-	got := make([]uint32, 2+len(args))
-
-	require.NoError(t, peer.SetReadDeadline(time.Now().Add(time.Second)))
-	require.NoError(t, binary.Read(peer, binary.NativeEndian, got))
-	require.Equal(t, proxy.ID(), got[0])
-	require.Equal(t, opcode, got[1]&0xffff)
-	require.Equal(t, 4*len(got), int(got[1]>>16))
-	require.Equal(t, append([]uint32{}, args...), got[2:])
-}
-
-func checkDestination(t *testing.T, peer net.Conn, win *Window, width, height uint32) {
-	t.Helper()
-	checkRequest(t, peer, win.surface, 8, 1)
-	checkRequest(t, peer, win.viewport, 2, width, height)
 }
 
 func TestHostState_Commit(t *testing.T) {
@@ -725,4 +638,91 @@ func TestWindow_SetRenderer(t *testing.T) {
 	require.False(t, w.gpu)
 	require.True(t, w.gpuForced)
 	require.Equal(t, selection.Software, w.RendererName())
+}
+
+func pixels(data []byte) []uint32 {
+	out := make([]uint32, len(data)/4)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(data[i*4:])
+	}
+
+	return out
+}
+
+// liveHost requires a working Wayland compositor.
+func liveHost(tb testing.TB) {
+	tb.Helper()
+
+	if os.Getenv("WAYLAND_DISPLAY") == "" {
+		tb.Fatal("no Wayland display")
+	}
+
+	require.True(tb, Supported(), "the compositor must accept a toplevel")
+}
+
+func waitFrames(t *testing.T, win *Window, n int) {
+	t.Helper()
+
+	deadline := time.Now().Add(liveWait)
+	for win.Frames() < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("frame %d never presented (frames=%d)", n, win.Frames())
+		}
+
+		win.Pump()
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func displayPeer(t *testing.T) (*client.Display, net.Conn) {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "wl")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
+	require.NoError(t, err)
+
+	defer func() { _ = listener.Close() }()
+
+	display, err := client.Connect(path)
+	require.NoError(t, err)
+
+	peer, err := listener.Accept()
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = peer.Close() })
+
+	return display, peer
+}
+
+func surfacePeer(t *testing.T, win *Window) net.Conn {
+	t.Helper()
+
+	display, peer := displayPeer(t)
+	ctx := display.Context()
+
+	t.Cleanup(func() { _ = ctx.Close() })
+
+	win.surface = client.NewSurface(ctx)
+	win.viewport = viewporter.NewViewport(ctx)
+
+	return peer
+}
+
+func checkRequest(t *testing.T, peer net.Conn, proxy client.Proxy, opcode uint32, args ...uint32) {
+	t.Helper()
+
+	got := make([]uint32, 2+len(args))
+
+	require.NoError(t, peer.SetReadDeadline(time.Now().Add(time.Second)))
+	require.NoError(t, binary.Read(peer, binary.NativeEndian, got))
+	require.Equal(t, proxy.ID(), got[0])
+	require.Equal(t, opcode, got[1]&0xffff)
+	require.Equal(t, 4*len(got), int(got[1]>>16))
+	require.Equal(t, append([]uint32{}, args...), got[2:])
+}
+
+func checkDestination(t *testing.T, peer net.Conn, win *Window, width, height uint32) {
+	t.Helper()
+	checkRequest(t, peer, win.surface, 8, 1)
+	checkRequest(t, peer, win.viewport, 2, width, height)
 }

@@ -14,33 +14,6 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-const (
-	shaderEGLEmpty          = 0x3038
-	shaderEGLPbuffer        = 0x0001
-	shaderEGLOpenGLES       = 0x0004
-	shaderEGLSurfaceType    = 0x3033
-	shaderEGLRenderableType = 0x3040
-	shaderEGLRedSize        = 0x3024
-	shaderEGLGreenSize      = 0x3023
-	shaderEGLBlueSize       = 0x3022
-	shaderEGLAlphaSize      = 0x3021
-	shaderEGLContextVersion = 0x3098
-	shaderEGLOpenGLESAPI    = 0x30A0
-	shaderEGLWidth          = 0x3057
-	shaderEGLHeight         = 0x3056
-	shaderEGLSurfaceless    = 0x31DD
-	shaderEGLES3            = 0x0040
-	shaderGLVertex          = 0x8B31
-	shaderGLFragment        = 0x8B30
-	shaderGLCompileStatus   = 0x8B81
-	shaderGLLinkStatus      = 0x8B82
-	shaderGLInfoLogLength   = 0x8B84
-	shaderGLTriangles       = 0x0004
-	shaderGLRGBA            = 0x1908
-	shaderGLUnsignedByte    = 0x1401
-	shaderGLPackAlignment   = 0x0D05
-)
-
 type shaderEGL struct {
 	getProc     func(string) uintptr
 	getDisplay  func(uintptr) uintptr
@@ -103,6 +76,46 @@ type shaderDriverLinux struct {
 	mu       sync.Mutex
 	closed   bool
 }
+
+type shaderContext struct {
+	runtime                           *Runtime
+	e                                 shaderEGL
+	gl                                shaderGL
+	eglLib, glLib                     uintptr
+	display, config, surface, context uintptr
+	acquired                          bool
+	vao                               uint32
+	programs                          map[string]*shaderProgram
+	width, height                     int32
+	bottomUp                          []byte
+}
+
+const (
+	shaderEGLEmpty          = 0x3038
+	shaderEGLPbuffer        = 0x0001
+	shaderEGLOpenGLES       = 0x0004
+	shaderEGLSurfaceType    = 0x3033
+	shaderEGLRenderableType = 0x3040
+	shaderEGLRedSize        = 0x3024
+	shaderEGLGreenSize      = 0x3023
+	shaderEGLBlueSize       = 0x3022
+	shaderEGLAlphaSize      = 0x3021
+	shaderEGLContextVersion = 0x3098
+	shaderEGLOpenGLESAPI    = 0x30A0
+	shaderEGLWidth          = 0x3057
+	shaderEGLHeight         = 0x3056
+	shaderEGLSurfaceless    = 0x31DD
+	shaderEGLES3            = 0x0040
+	shaderGLVertex          = 0x8B31
+	shaderGLFragment        = 0x8B30
+	shaderGLCompileStatus   = 0x8B81
+	shaderGLLinkStatus      = 0x8B82
+	shaderGLInfoLogLength   = 0x8B84
+	shaderGLTriangles       = 0x0004
+	shaderGLRGBA            = 0x1908
+	shaderGLUnsignedByte    = 0x1401
+	shaderGLPackAlignment   = 0x0D05
+)
 
 func openShaderDriver(rt *Runtime) (shaderDriver, error) {
 	if rt == nil {
@@ -196,19 +209,6 @@ func (d *shaderDriverLinux) run(rt *Runtime) {
 
 		d.results <- nil
 	}
-}
-
-type shaderContext struct {
-	runtime                           *Runtime
-	e                                 shaderEGL
-	gl                                shaderGL
-	eglLib, glLib                     uintptr
-	display, config, surface, context uintptr
-	acquired                          bool
-	vao                               uint32
-	programs                          map[string]*shaderProgram
-	width, height                     int32
-	bottomUp                          []byte
 }
 
 func newShaderGL(rt *Runtime) (*shaderContext, error) {

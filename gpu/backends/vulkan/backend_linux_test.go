@@ -532,39 +532,6 @@ func TestBackend_Sink(t *testing.T) {
 	})
 }
 
-func checkParityProbes(t *testing.T, got, want []uint32) {
-	t.Helper()
-
-	for y := 51; y < 64; y++ {
-		for x := 23; x < 48; x++ {
-			i := y*parity.Width + x
-			for shift := 0; shift < 24; shift += 8 {
-				require.InDelta(t, (want[i]>>shift)&255, (got[i]>>shift)&255, 2, "text at %d,%d", x, y)
-			}
-		}
-	}
-
-	for _, p := range parity.Probes() {
-		gotRGB := got[p.Y*parity.Width+p.X] & 0xFFFFFF
-		wantRGB := want[p.Y*parity.Width+p.X] & 0xFFFFFF
-		what := fmt.Sprintf("%s at (%d,%d): vk=#%06X sw=#%06X", p.Name, p.X, p.Y, gotRGB, wantRGB)
-		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
-		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
-		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
-	}
-}
-
-func descriptorPoolScene(s gpu.Sink, width int) {
-	s.BeginFrame(width, 1)
-
-	for i := range width {
-		img := &gpu.Pixmap{W: 1, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff000000 | uint32(i+1)}}
-		s.Image(float32(i), 0, 1, 1, img, nil, 1, gpu.ImageNearest)
-	}
-
-	_ = s.EndFrame()
-}
-
 func TestNewWithConfig(t *testing.T) {
 	t.Run("ValidationOptIn", func(t *testing.T) {
 		back, err := NewWithConfig(Config{Validation: true})
@@ -789,6 +756,65 @@ func TestBackend_OpenDevice(t *testing.T) {
 	}
 }
 
+func TestBackend_InitSink(t *testing.T) {
+	for _, shader := range []struct {
+		command  *exec.Cmd
+		embedded string
+	}{
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.vert"), roundedVertSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.frag"), roundedFragSPV},
+	} {
+		var log bytes.Buffer
+
+		shader.command.Stderr = &log
+
+		out, err := shader.command.Output()
+		require.NoError(t, err, "%s", log.String())
+		require.Equal(t, shaderAssembly(t, []byte(shader.embedded)), shaderAssembly(t, out), shader.command.String())
+	}
+}
+
+func TestDmabufImageInfo(t *testing.T) {
+	ci := dmabufImageInfo(4, 4, nil)
+	require.NotZero(t, ci.Usage&vkImageUsageTransferSrc, "ReadDmabufImage copies the image out")
+	require.NotZero(t, ci.Usage&vkImageUsageColorAttachment)
+}
+
+func checkParityProbes(t *testing.T, got, want []uint32) {
+	t.Helper()
+
+	for y := 51; y < 64; y++ {
+		for x := 23; x < 48; x++ {
+			i := y*parity.Width + x
+			for shift := 0; shift < 24; shift += 8 {
+				require.InDelta(t, (want[i]>>shift)&255, (got[i]>>shift)&255, 2, "text at %d,%d", x, y)
+			}
+		}
+	}
+
+	for _, p := range parity.Probes() {
+		gotRGB := got[p.Y*parity.Width+p.X] & 0xFFFFFF
+		wantRGB := want[p.Y*parity.Width+p.X] & 0xFFFFFF
+		what := fmt.Sprintf("%s at (%d,%d): vk=#%06X sw=#%06X", p.Name, p.X, p.Y, gotRGB, wantRGB)
+		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
+		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
+		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
+	}
+}
+
+func descriptorPoolScene(s gpu.Sink, width int) {
+	s.BeginFrame(width, 1)
+
+	for i := range width {
+		img := &gpu.Pixmap{W: 1, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff000000 | uint32(i+1)}}
+		s.Image(float32(i), 0, 1, 1, img, nil, 1, gpu.ImageNearest)
+	}
+
+	_ = s.EndFrame()
+}
+
 func brightRegion(px []uint32, w, x0, y0, x1, y1 int) int {
 	n := 0
 	for y := y0; y < y1; y++ {
@@ -836,26 +862,6 @@ func alphaScene(s gpu.Sink) {
 	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
 
 	_ = s.EndFrame()
-}
-
-func TestBackend_InitSink(t *testing.T) {
-	for _, shader := range []struct {
-		command  *exec.Cmd
-		embedded string
-	}{
-		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
-		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
-		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.vert"), roundedVertSPV},
-		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/rounded.frag"), roundedFragSPV},
-	} {
-		var log bytes.Buffer
-
-		shader.command.Stderr = &log
-
-		out, err := shader.command.Output()
-		require.NoError(t, err, "%s", log.String())
-		require.Equal(t, shaderAssembly(t, []byte(shader.embedded)), shaderAssembly(t, out), shader.command.String())
-	}
 }
 
 func shaderAssembly(t *testing.T, code []byte) []string {
@@ -916,10 +922,4 @@ func rgbaDiff(got, want []uint32) (worst, bad, transparent int) {
 	}
 
 	return worst, bad, transparent
-}
-
-func TestDmabufImageInfo(t *testing.T) {
-	ci := dmabufImageInfo(4, 4, nil)
-	require.NotZero(t, ci.Usage&vkImageUsageTransferSrc, "ReadDmabufImage copies the image out")
-	require.NotZero(t, ci.Usage&vkImageUsageColorAttachment)
 }

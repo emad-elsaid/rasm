@@ -15,31 +15,23 @@ type testTarget struct {
 	V [4]float32
 }
 
-func (o *testTarget) set(v float32) {
-	o.V[0] = v
-}
-
 type testSetter interface{ set(value float32) }
-
-func playTest(p *Player, o testSetter, to float32, v MotionVars) *Motion {
-	return Setter(o.set).To(to).Key(o).Options(v).Play(p.For(o))
-}
 
 type managedTarget struct {
 	testTarget
+
 	events   []string
 	onRetain func()
 }
 
-func (o *managedTarget) RetainAnimation() {
-	o.events = append(o.events, "retain")
-	if o.onRetain != nil {
-		o.onRetain()
-	}
+type reentrantTarget struct {
+	testTarget
+
+	player *Player
 }
 
-func (o *managedTarget) ReleaseAnimation() {
-	o.events = append(o.events, "release")
+func (o *testTarget) set(v float32) {
+	o.V[0] = v
 }
 
 func TestAnimation_Play(t *testing.T) {
@@ -220,27 +212,6 @@ func TestAnimation_Play(t *testing.T) {
 		require.True(t, interrupted, "the new motion interrupts the old one")
 		require.InDelta(t, 10, o.V[0], 1e-6, "the newer motion drives the property")
 	})
-}
-
-func tickTime(elapsed time.Duration) time.Time {
-	return time.Time{}.Add(elapsed)
-}
-
-func testPlayer() *Player {
-	p := NewPlayer()
-	p.SetLagSmoothing(0, 0)
-
-	return p
-}
-
-func linearVars(duration time.Duration) MotionVars {
-	v := DefaultMotionVars()
-
-	v.Duration = duration
-	v.Overwrite = OverwriteNone
-	v.Ease, _ = ParseEase("linear")
-
-	return v
 }
 
 func TestClampRepeat(t *testing.T) {
@@ -2949,33 +2920,6 @@ func TestMotion_Duration(t *testing.T) {
 	require.False(t, player.Active())
 }
 
-func runWithTimeout(t *testing.T, f func()) {
-	t.Helper()
-
-	done := make(chan struct{})
-
-	go func() {
-		f()
-		close(done)
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("Tick deadlocked on reentry")
-	}
-}
-
-type reentrantTarget struct {
-	testTarget
-	player *Player
-}
-
-func (o *reentrantTarget) set(v float32) {
-	o.testTarget.set(v)
-	o.player.Tick(tickTime(500 * time.Millisecond))
-}
-
 func TestMotion_Progress(t *testing.T) {
 	t.Run("ReversedEndlessTotalProgress", func(t *testing.T) {
 		p := testPlayer()
@@ -4116,4 +4060,62 @@ func TestMotion_Complete(t *testing.T) {
 	m.Seek(750 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6, "a killed motion stays killed")
 	require.False(t, player.Active())
+}
+
+func playTest(p *Player, o testSetter, to float32, v MotionVars) *Motion {
+	return Setter(o.set).To(to).Key(o).Options(v).Play(p.For(o))
+}
+
+func (o *managedTarget) RetainAnimation() {
+	o.events = append(o.events, "retain")
+	if o.onRetain != nil {
+		o.onRetain()
+	}
+}
+
+func (o *managedTarget) ReleaseAnimation() {
+	o.events = append(o.events, "release")
+}
+
+func tickTime(elapsed time.Duration) time.Time {
+	return time.Time{}.Add(elapsed)
+}
+
+func testPlayer() *Player {
+	p := NewPlayer()
+	p.SetLagSmoothing(0, 0)
+
+	return p
+}
+
+func linearVars(duration time.Duration) MotionVars {
+	v := DefaultMotionVars()
+
+	v.Duration = duration
+	v.Overwrite = OverwriteNone
+	v.Ease, _ = ParseEase("linear")
+
+	return v
+}
+
+func runWithTimeout(t *testing.T, f func()) {
+	t.Helper()
+
+	done := make(chan struct{})
+
+	go func() {
+		f()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Tick deadlocked on reentry")
+	}
+}
+
+func (o *reentrantTarget) set(v float32) {
+	o.testTarget.set(v)
+	o.player.Tick(tickTime(500 * time.Millisecond))
 }

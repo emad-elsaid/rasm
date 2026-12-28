@@ -17,6 +17,7 @@ import (
 type Radio struct {
 	rasm.Base
 	rasm.ChangeHook
+
 	Label  text.Text
 	Value  float64
 	NoUndo bool

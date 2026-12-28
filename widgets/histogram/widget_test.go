@@ -149,10 +149,6 @@ func TestHistogram_Draw(t *testing.T) {
 	})
 }
 
-func pixelLum(p uint32) int {
-	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
-}
-
 func TestHistogram_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
@@ -170,6 +166,10 @@ func TestHistogram_Measure(t *testing.T) {
 	hist.HeightUnits = 0
 	_, h = hist.Measure(rd)
 	require.InDelta(t, 5*u, h, 0)
+}
+
+func pixelLum(p uint32) int {
+	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

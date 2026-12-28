@@ -16,6 +16,7 @@ import (
 // PathField pairs an editable path with a file or directory picker.
 type PathField struct {
 	rasm.Base
+
 	Editor    textfield.TextField
 	Directory bool
 	OnBrowse  func() string

@@ -19,8 +19,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
+type movingParent struct {
+	rasm.Base
+	rasm.Container
+
+	move func()
+}
+
+type initializingChild struct {
+	rasm.Base
+
+	duringInit func()
 }
 
 func TestArea_Editor(t *testing.T) {
@@ -152,26 +161,6 @@ func TestArea_Detached(t *testing.T) {
 	src.Add(child)
 	require.Nil(t, RegionOf(child))
 	require.Nil(t, dst.Region(RgnFooter))
-}
-
-type movingParent struct {
-	rasm.Base
-	rasm.Container
-	move func()
-}
-
-func (p *movingParent) Detached(*rasm.Base) {
-	p.move()
-}
-
-type initializingChild struct {
-	rasm.Base
-	duringInit func()
-}
-
-func (c *initializingChild) Init() {
-	rasm.InitBase(c)
-	c.duringInit()
 }
 
 func TestArea_AddRegion(t *testing.T) {
@@ -488,4 +477,17 @@ func TestArea_ActionZoneAt(t *testing.T) {
 
 		require.NotNil(t, a.ActionZoneAt(24, 0))
 	})
+}
+
+func areaBody(name string) *rasm.Base {
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
+func (c *initializingChild) Init() {
+	rasm.InitBase(c)
+	c.duringInit()
 }

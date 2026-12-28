@@ -47,17 +47,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
-const (
-	elementsTab = iota
-	consoleTab
-	eventsTab
-	performanceTab
-	memoryTab
-	renderingTab
-	accessibilityTab
-	networkTab
-)
-
 type span struct {
 	phase rasm.Phase
 	start time.Time
@@ -65,6 +54,13 @@ type span struct {
 
 // Inspector owns a tools panel mounted separately from its observed context.
 type Inspector struct {
+	elements
+	overlay
+	performance
+	memory
+	accessibility
+	console
+
 	Panel                     *column.Column
 	Selected                  *rasm.Base
 	Last                      Stats
@@ -78,15 +74,20 @@ type Inspector struct {
 	tabs                      *tabs.Tabs
 	picker                    *toggle.Toggle
 	target, status, selection *text.Text
-	elements
-	overlay
-	events events
-	performance
-	memory
-	accessibility
-	console
-	network network
+	events                    events
+	network                   network
 }
+
+const (
+	elementsTab = iota
+	consoleTab
+	eventsTab
+	performanceTab
+	memoryTab
+	renderingTab
+	accessibilityTab
+	networkTab
+)
 
 // Attach reserves the target trace slot; mount Panel separately and call Refresh on the UI goroutine.
 func Attach(ctx *rasm.Context) *Inspector {
