@@ -102,7 +102,8 @@ type Backend struct {
 	vboMin   int
 	vboRetry time.Time
 
-	staging mappedBuffer
+	staging        mappedBuffer
+	volatilePixels []any
 
 	maxTexDim  int
 	textures   []*texture
@@ -775,6 +776,7 @@ func (b *Backend) dispose() {
 	b.cleanup = nil
 	b.dev, b.inst, b.surface = 0, 0, 0
 	b.textures = nil
+	b.volatilePixels = nil
 	b.images = nil
 	b.meshes = nil
 	b.texts = nil
@@ -1177,6 +1179,11 @@ func (b *Backend) endFrame() error {
 
 	b.frameOpen = false
 
+	defer func() {
+		clear(b.volatilePixels)
+
+		b.volatilePixels = b.volatilePixels[:0]
+	}()
 	defer b.targets.End()
 
 	if b.closed || b.err != nil {
@@ -3272,6 +3279,15 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
 	k := frame.ImageKeyOf(img, nearest)
+
+	// Keep uintptr cache keys from aliasing recycled storage before submission.
+	if volatile {
+		if len(img.PX) > 0 {
+			b.volatilePixels = append(b.volatilePixels, &img.PX[0])
+		} else if len(img.NV12) > 0 {
+			b.volatilePixels = append(b.volatilePixels, &img.NV12[0])
+		}
+	}
 
 	if e, ok := b.images.Get(k); ok {
 		t := b.textures[e.slot]
