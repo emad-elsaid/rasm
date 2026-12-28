@@ -495,6 +495,40 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("redo selection follows programmatic rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "B")
+		w.Name.SetValueString("Y")
+		require.Equal(t, []string{"A", "Y"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"A", "Y"}, w.Names())
+		require.Equal(t, "Y", w.Value())
+	})
+
+	t.Run("undo in name callback before rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Name.OnChange = func(string) {
+			w.Name.OnChange = nil
+
+			require.True(t, s.Ctx.History.Undo())
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "X", w.Value())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+	})
+
 	t.Run("nested fake user toggle before redirect", func(t *testing.T) {
 		w, s := selectorSession("A")
 

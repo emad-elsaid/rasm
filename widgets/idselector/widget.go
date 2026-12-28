@@ -137,29 +137,9 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 
 	w.redoName = nil
 
-	// A rename callback can select a different item before the redo snapshot.
-	if child == &w.Name.Base && w.selection != nil && *w.selection != w.Name.Text {
-		item, renamed := w.selection, *w.selection
-		name, selection := w.Name.Text, new(w.Name.Text)
-
-		w.selection = selection
-		w.renamed = false
-
-		return func() {
-			w.redoName = nil
-			w.selection = item
-
-			notify := w.renameItem(*item, renamed) && w.Name.Text == name && name == *selection
-			w.restoreChildUndo(child, name, selection)
-
-			if notify {
-				rasm.ChangeEvent{N: &w.Base}.Deliver()
-			}
-		}
-	}
-
-	if w.selection == nil {
+	if w.selection == nil || child == &w.Name.Base && *w.selection != w.Name.Text {
 		w.selection = new(w.Name.Text)
+		w.renamed = false
 	}
 
 	name, selection := w.Name.Text, w.selection
@@ -167,10 +147,33 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 	return func() { w.restoreChildUndo(child, name, selection) }
 }
 
-// ChildRedo keeps a completed rename current until the next recorded edit.
+// ChildRedo follows a selected item but replays a rename on its original item.
 func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
-	if !w.CoalesceChildText(child) {
+	if child != &w.Name.Base || w.selection == nil {
 		return w.ChildUndo(child)
+	}
+
+	// During Name.OnChange the text can be ahead of the item's rename.
+	pending := w.Name.Changing() && w.committed != w.Name.Text && !slices.Contains(w.Browse.Items, w.Name.Text)
+	if *w.selection != w.Name.Text && !pending {
+		item, renamed := w.selection, *w.selection
+		selection := new(w.Name.Text)
+
+		w.redoName = nil
+		w.selection = selection
+		w.renamed = false
+
+		return func() {
+			w.redoName = nil
+			w.selection = item
+
+			notify := w.renameItem(*item, renamed) && w.Name.Text == *selection
+			w.restoreChildUndo(child, *selection, selection)
+
+			if notify {
+				rasm.ChangeEvent{N: &w.Base}.Deliver()
+			}
+		}
 	}
 
 	name, selection := w.Name.Text, w.selection
