@@ -7,6 +7,7 @@
 package frame
 
 import (
+	"hash/maphash"
 	"math"
 	"slices"
 	"strings"
@@ -28,10 +29,16 @@ type GlyphAtlas struct {
 	MaxPages int
 	Pages    []*AtlasPage
 	entries  map[GlyphKey]AtlasEntry
-	runs     *Cache[TextKey, []atlasGlyph]
+	runs     []atlasRun
+	seed     maphash.Seed
 	scratch  []atlasGlyph
 	slots    []int
 	gen      *text.Generation
+}
+
+type atlasRun struct {
+	key    TextKey
+	glyphs []atlasGlyph
 }
 
 type atlasGlyph struct {
@@ -184,7 +191,7 @@ func (a *GlyphAtlas) Reset() {
 	a.Pages = a.Pages[:0]
 	clear(a.entries)
 
-	a.runs = nil
+	clear(a.runs)
 }
 
 // Stale reports whether the font generation changed since the last call.
@@ -211,11 +218,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32
 		return false
 	}
 
-	glyphs, ok := a.runs.Get(key)
-	if !ok {
-		glyphs = a.prepare(b.TextResources(), key)
-	}
-
+	glyphs := a.positioned(b.TextResources(), key)
 	if len(glyphs) == 0 {
 		return false
 	}
@@ -246,6 +249,34 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32
 	}
 
 	return true
+}
+
+func (a *GlyphAtlas) positioned(resources *text.Resources, key TextKey) []atlasGlyph {
+	if len(key.Text)+len(key.Family) > 256 {
+		return a.prepare(resources, key)
+	}
+
+	if a.runs == nil {
+		a.runs = make([]atlasRun, 512)
+		a.seed = maphash.MakeSeed()
+	}
+
+	// A scan larger than the cache only displaces runs in colliding slots.
+	slot := &a.runs[maphash.Comparable(a.seed, key)%uint64(len(a.runs))]
+	if slot.key == key {
+		return slot.glyphs
+	}
+
+	entries := a.prepare(resources, key)
+	if len(entries) == 0 || len(entries) > 32 {
+		return entries
+	}
+
+	key.Text, key.Family = strings.Clone(key.Text), strings.Clone(key.Family)
+	slot.key = key
+	slot.glyphs = append(slot.glyphs[:0], entries...)
+
+	return slot.glyphs
 }
 
 func (a *GlyphAtlas) prepare(resources *text.Resources, key TextKey) []atlasGlyph {
@@ -281,17 +312,6 @@ func (a *GlyphAtlas) prepare(resources *text.Resources, key TextKey) []atlasGlyp
 
 		entries[i] = atlasGlyph{float32(g.X - ox), float32(g.Y - oy), e}
 	}
-
-	if len(entries) > 32 || len(key.Text)+len(key.Family) > 256 {
-		return entries
-	}
-
-	if a.runs == nil {
-		a.runs = NewCache[TextKey, []atlasGlyph](512)
-	}
-
-	key.Text, key.Family = strings.Clone(key.Text), strings.Clone(key.Family)
-	a.runs.Put(key, slices.Clone(entries))
 
 	return entries
 }
