@@ -112,6 +112,60 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 }
 
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second     string
+		firstItems, secondItems []string
+		live                    bool
+	}{
+		{"Pick then rename", "B", "Z", []string{"A", "B"}, []string{"A", "Z"}, false},
+		{"Rename then pick", "Z", "B", []string{"Z", "B"}, []string{"Z", "B"}, false},
+		{"Live pick then rename", "B", "Bx", []string{"A", "B"}, []string{"A", "Bx"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			s.Frame()
+
+			if tc.live {
+				w.Name.Live = true
+
+				s.Click(w.Name.X+2, w.Name.Y+2, 0)
+				s.Key("", "a", input.Ctrl)
+				s.Key("B", "B", 0)
+				s.Key("x", "x", 0)
+				s.Key("", "Return", 0)
+			} else {
+				pasteName(s, w, tc.first)
+				pasteName(s, w, tc.second)
+			}
+
+			require.Equal(t, tc.second, Value(w))
+			require.Equal(t, tc.secondItems, Items(w))
+
+			var calls []string
+
+			w.Name.OnChange = func(string) { calls = append(calls, "name") }
+			w.OnChange = func(name string) { calls = append(calls, name) }
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.first, Value(w))
+			require.Equal(t, tc.firstItems, Items(w))
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "A", Value(w))
+			require.Equal(t, []string{"A", "B"}, Items(w))
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.first, Value(w))
+			require.Equal(t, tc.firstItems, Items(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.second, Value(w))
+			require.Equal(t, tc.secondItems, Items(w))
+			require.Equal(t, []string{"name", tc.first, "name", "A", "name", tc.first, "name", tc.second}, calls)
+		})
+	}
+
 	t.Run("Borrowed dropdown keeps selector history", func(t *testing.T) {
 		w, s := selectorSession("A")
 
@@ -201,7 +255,11 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 
 		var calls []string
 
-		w.Browse.BeforeChange = func() { calls = append(calls, "before") }
+		w.Browse.BeforeChange = func() {
+			calls = append(calls, "before")
+
+			SetIDSelectorItems(w, Items(w))
+		}
 		w.Browse.OnChange = func(string) { calls = append(calls, "browse") }
 		w.OnChange = func(name string) { calls = append(calls, name) }
 
@@ -212,6 +270,48 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("Ctrl wheel on borrowed dropdown", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
+		s.Frame()
+		s.Wheel(w.Browse.X+2, w.Browse.Y+2, -1, input.Ctrl)
+		require.True(t, w.Browse.Borrowed())
+		require.Equal(t, "B", Value(w))
+		s.Ctx.Popups.CloseAll()
+
+		SetIDSelectorItems(w, []string{"B", "A"})
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", Value(w))
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", Value(w))
+	})
+
+	t.Run("Commit borrowed name", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Name.Base}, w, nil)
+		s.Frame()
+		s.Click(w.Name.X+2, w.Name.Y+2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("Z", "Z", 0)
+		s.Key("", "Return", 0)
+		require.True(t, w.Name.Borrowed())
+		require.Equal(t, []string{"Z", "B"}, Items(w))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, Items(w))
+		s.Ctx.Popups.CloseAll()
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, Items(w))
+	})
+
 	t.Run("Disable undo after init", func(t *testing.T) {
 		w, s := selectorSession("A")
 
@@ -406,10 +506,12 @@ func TestIdSelectorRenamed(t *testing.T) {
 		s.Frame()
 		pasteName(s, w, "Z")
 		require.Equal(t, []string{"Z", "B"}, Items(w))
+
 		SetIDSelectorItems(w, []string{"Z", "B", "A"})
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "A", Value(w))
 		require.Equal(t, []string{"Z", "B", "A"}, Items(w))
+
 		SetIDSelectorItems(w, []string{"B", "A"})
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "Z", Value(w))
@@ -431,18 +533,24 @@ func TestIdSelectorRenamed(t *testing.T) {
 		require.Equal(t, []string{"A", "X"}, Items(w))
 	})
 
-	t.Run("Callback removes existing destination", func(t *testing.T) {
-		w, s := selectorSession("A")
+	for _, handler := range []string{"BeforeChange", "OnChange"} {
+		t.Run("Remove existing destination during "+handler, func(t *testing.T) {
+			w, s := selectorSession("A")
 
-		defer s.Close()
+			defer s.Close()
 
-		w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"X", "A"}) }
+			if handler == "BeforeChange" {
+				w.Name.BeforeChange = func() { SetIDSelectorItems(w, []string{"X", "A"}) }
+			} else {
+				w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"X", "A"}) }
+			}
 
-		s.Frame()
-		pasteName(s, w, "B")
-		require.Equal(t, "B", Value(w))
-		require.Equal(t, []string{"X", "A"}, Items(w))
-	})
+			s.Frame()
+			pasteName(s, w, "B")
+			require.Equal(t, "B", Value(w))
+			require.Equal(t, []string{"X", "A"}, Items(w))
+		})
+	}
 
 	t.Run("Callback refresh during undo", func(t *testing.T) {
 		w, s := selectorSession("A")
@@ -512,27 +620,31 @@ func TestIdSelectorRenamed(t *testing.T) {
 		})
 	}
 
-	t.Run("Rename callback reorders choices", func(t *testing.T) {
-		w, s := selectorSession("B")
+	for _, handler := range []string{"BeforeChange", "OnChange"} {
+		t.Run("Rename reorders choices during "+handler, func(t *testing.T) {
+			w, s := selectorSession("B")
 
-		defer s.Close()
+			defer s.Close()
 
-		w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"B", "A"}) }
+			if handler == "BeforeChange" {
+				w.Name.BeforeChange = func() { SetIDSelectorItems(w, []string{"B", "A"}) }
+			} else {
+				w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"B", "A"}) }
+			}
 
-		s.Frame()
-		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
-		s.SetClipboard("Z")
-		s.Key("", "v", input.Ctrl)
-		require.Equal(t, []string{"Z", "A"}, Items(w))
+			s.Frame()
+			pasteName(s, w, "Z")
+			require.Equal(t, []string{"Z", "A"}, Items(w))
 
-		w.Name.OnChange = nil
+			w.Name.BeforeChange, w.Name.OnChange = nil, nil
 
-		SetIDSelectorItems(w, []string{"X", "Z", "A"})
-		require.True(t, s.Ctx.History.Undo())
-		require.Equal(t, []string{"X", "B", "A"}, Items(w))
-		require.True(t, s.Ctx.History.Redo())
-		require.Equal(t, []string{"X", "Z", "A"}, Items(w))
-	})
+			SetIDSelectorItems(w, []string{"X", "Z", "A"})
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"X", "B", "A"}, Items(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, []string{"X", "Z", "A"}, Items(w))
+		})
+	}
 
 	var changes []string
 
@@ -706,7 +818,7 @@ func TestSetIDSelectorItems(t *testing.T) {
 		require.Equal(t, []string{"X"}, Items(w))
 	})
 
-	for _, handler := range []string{"OnChange", "ChangeArgs"} {
+	for _, handler := range []string{"BeforeChange", "OnChange", "ChangeArgs"} {
 		t.Run("Refresh during "+handler, func(t *testing.T) {
 			var calls []string
 
@@ -715,6 +827,13 @@ func TestSetIDSelectorItems(t *testing.T) {
 			defer s.Close()
 
 			w.OnChange = func(name string) { calls = append(calls, "selector:"+name) }
+			w.Browse.BeforeChange = func() {
+				calls = append(calls, "before")
+
+				if handler == "BeforeChange" {
+					SetIDSelectorItems(w, []string{"B", "A"})
+				}
+			}
 			w.Browse.OnChange = func(name string) {
 				calls = append(calls, "browse:"+name)
 
@@ -731,9 +850,14 @@ func TestSetIDSelectorItems(t *testing.T) {
 			}})
 			s.Frame()
 			pickChoice(s, w, "Home")
-			require.Equal(t, []string{"browse:A", "args", "selector:A"}, calls)
+			require.Equal(t, []string{"before", "browse:A", "args", "selector:A"}, calls)
 			require.Equal(t, "A", Value(w))
 			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "B", Value(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "A", Value(w))
 		})
 	}
 

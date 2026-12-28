@@ -181,6 +181,24 @@ func (w *IDSelector) choiceName(index float64) (string, bool) {
 	return w.initial, index == w.Browse.Defval
 }
 
+func (w *IDSelector) choiceForItems(items []string) string {
+	name := w.Name.Text
+	picked, known := w.choiceName(w.Browse.Value)
+
+	if !known || picked == name {
+		return name
+	}
+
+	// Remap a pending pick in BeforeChange only if neither label was added or removed.
+	for _, label := range []string{picked, name} {
+		if slices.Contains(w.Browse.Items, label) != slices.Contains(items, label) {
+			return name
+		}
+	}
+
+	return picked
+}
+
 func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *byte) {
 	index := w.choiceIndex(name)
 	selecting := selection != w.selection
@@ -264,8 +282,9 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 		n.Browse.ItemIcons = marks[:len(items)]
 	}
 
+	selected := n.choiceForItems(items)
 	n.Browse.SetItems(items)
-	n.syncBrowse()
+	n.Browse.SetValueInitial(n.choiceIndex(selected))
 	n.Browse.SetDefault(n.choiceIndex(n.initial))
 }
 
