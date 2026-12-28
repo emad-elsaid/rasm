@@ -14,6 +14,6 @@ func BenchmarkWidget(b *testing.B) {
 	frame := coretest.SampleFrame()
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return vectorscope.New(frame, vectorscope.Opt{})
+		return rasm.Init(&vectorscope.Vectorscope{Input: frame})
 	})
 }

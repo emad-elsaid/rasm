@@ -40,12 +40,12 @@ type scene struct {
 }
 
 func header(name string) *areaheader.Areaheader {
-	h := areaheader.New(rasm.Opt{})
-	b := button.New(name, button.Opt{})
+	h := rasm.Init(&areaheader.Areaheader{})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: name}})
 
-	sep := separator.New(separator.Opt{})
+	sep := rasm.Init(&separator.Separator{})
 
-	o := button.New("Options", button.Opt{})
+	o := rasm.Init(&button.Button{Caption: text.Text{Text: "Options"}})
 
 	h.Add(b)
 	h.Add(sep)
@@ -55,7 +55,7 @@ func header(name string) *areaheader.Areaheader {
 }
 
 func newPanel(name, category string) *panel.Panel {
-	p := panel.New(name, panel.Opt{})
+	p := rasm.Init(&panel.Panel{Title: name})
 
 	p.Category = category
 
@@ -65,8 +65,8 @@ func newPanel(name, category string) *panel.Panel {
 func buildScene() *scene {
 	s := &scene{}
 
-	s.screen = screen.New(screen.Opt{})
-	s.editor = area.New("3D Viewport", nil, area.Opt{})
+	s.screen = rasm.Init(&screen.Screen{})
+	s.editor = rasm.Init(&area.Area{EditorName: "3D Viewport"})
 
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
@@ -88,12 +88,12 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = text.New("Status: ready", text.Opt{})
+	s.footer = rasm.Init(&text.Text{Text: "Status: ready"})
 	if !s.left.AddRegion(s.footer, area.RegionOpts{Region: area.RegionFooter, Side: "bottom", Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
 
-	s.mainL = text.New("3D Viewport", text.Opt{})
+	s.mainL = rasm.Init(&text.Text{Text: "3D Viewport"})
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -105,23 +105,23 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
-	s.sidebar = sidebar.New(sidebar.Opt{})
+	s.sidebar = rasm.Init(&sidebar.Sidebar{})
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}
 
 	item := newPanel("Transform", "Item")
-	item.Body.Add(text.New("Location", text.Opt{}))
-	item.Body.Add(text.New("Rotation", text.Opt{}))
-	item.Body.Add(text.New("Scale", text.Opt{}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Location"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Rotation"}))
+	item.Body.Add(rasm.Init(&text.Text{Text: "Scale"}))
 
 	tool := newPanel("Snap", "Tool")
-	tool.Body.Add(text.New("Increment", text.Opt{}))
-	tool.Body.Add(text.New("Absolute Grid", text.Opt{}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Increment"}))
+	tool.Body.Add(rasm.Init(&text.Text{Text: "Absolute Grid"}))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = text.New("Properties", text.Opt{})
+	s.mainR = rasm.Init(&text.Text{Text: "Properties"})
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}

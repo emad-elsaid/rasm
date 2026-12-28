@@ -13,10 +13,10 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		editor := textarea.New("Example", textarea.Opt{})
+		editor := rasm.Init(&textarea.Textarea{Text: "Example"})
 		editor.Ime().SetCaret(128, 80, 1, 20)
 		editor.Ime().SetAnchor(rasm.Pixels(64, 80, 1, 20))
 
-		return selectionmenu.New(editor)
+		return rasm.Init(&selectionmenu.SelectionMenu{Editor: editor})
 	})
 }

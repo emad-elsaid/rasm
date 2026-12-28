@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/tree"
@@ -32,11 +33,7 @@ func main() {
 			tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
 		),
 	)
-	hierarchy := tree.New(
-		[]*tree.Node{root}, tree.Opt{
-			Rows:    6,
-			Columns: []string{"hide", "render"},
-		})
+	hierarchy := rasm.Init(&tree.Tree{Roots: []*tree.Node{root}, Rows: 6, Columns: []string{"hide", "render"}})
 	// #endregion tree-basic
 	example.Show("tree-basic", 400, 300, hierarchy)
 }
@@ -53,13 +50,7 @@ func alternate() {
 			Icon: icons.Action(),
 		}),
 	)
-	hierarchy := tree.New(
-		[]*tree.Node{root},
-		tree.Opt{
-			Rows:    5,
-			Columns: []string{"select", "lock"},
-		},
-	)
+	hierarchy := rasm.Init(&tree.Tree{Roots: []*tree.Node{root}, Rows: 5, Columns: []string{"select", "lock"}})
 	// #endregion tree-basic-alternate
 	example.Show("tree-basic-alternate", 400, 280, hierarchy)
 }

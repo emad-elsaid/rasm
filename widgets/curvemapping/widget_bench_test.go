@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, Opt{})
+		return rasm.Init(&CurveMapping{Initial: []CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}})
 	})
 }

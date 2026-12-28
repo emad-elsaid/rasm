@@ -1,6 +1,6 @@
 # Diff view
 
-`diffview.New(patch, opt)` displays a unified patch. Click a hunk header to
+`diffview.DiffView` displays a unified patch. Click a hunk header to
 collapse or expand its lines.
 
 ## Example
@@ -18,7 +18,9 @@ Use `SetMode` to switch layouts and `SetPatch` to replace the patch.
 the first hunk programmatically, call `view.SetCollapsed(0, true)`.
 
 ```go
-view := diffview.New("@@ -1 +1 @@\n-old\n+new\n", diffview.Opt{Rows: 8})
+view := rasm.Init(&diffview.DiffView{
+    Patch: "@@ -1 +1 @@\n-old\n+new\n", Rows: 8,
+})
 view.SetMode(diffview.SideBySide)
 view.SetCollapsed(0, true)
 ```

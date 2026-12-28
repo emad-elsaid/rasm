@@ -37,7 +37,7 @@ func gauss(x, mu, sigma float64) float32 {
 }
 
 func editors(timeout time.Duration, dump string) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	ctx.SetAnimations(false)
@@ -77,17 +77,17 @@ func editors(timeout time.Duration, dump string) {
 func addEditors(
 	root *column.Column,
 ) (*ramp.Ramp, *curve.Curve, *normal.Normal, *histogram.Histogram) {
-	root.Add(text.New("Color editors: ramp, curve, normal ball, histogram", text.Opt{}))
+	root.Add(rasm.Init(&text.Text{Text: "Color editors: ramp, curve, normal ball, histogram"}))
 
-	line := row.New(row.Opt{})
-	rampWidget := ramp.New()
+	line := rasm.Init(&row.Row{})
+	rampWidget := rasm.Init(&ramp.Ramp{})
 
 	ramp.Set(rampWidget, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	rampWidget.SetInterpolation(1) // ease
 
-	curveWidget := curve.New()
+	curveWidget := rasm.Init(&curve.Curve{})
 
 	curve.Set(curveWidget, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
@@ -95,10 +95,10 @@ func addEditors(
 	line.Add(curveWidget)
 	root.Add(line)
 
-	row2 := row.New(row.Opt{})
-	normalWidget := normal.New("", [3]float64{}, normal.Opt{})
+	row2 := rasm.Init(&row.Row{})
+	normalWidget := rasm.Init(&normal.Normal{Direction: [3]float64{}})
 
-	hist := histogram.New(nil, histogram.Opt{})
+	hist := rasm.Init(&histogram.Histogram{})
 
 	const nb = 48
 
@@ -211,6 +211,6 @@ func exerciseEditors(rampWidget *ramp.Ramp, curveWidget *curve.Curve, normalWidg
 
 	normalWidget.Press(&input.Event{X: normalWidget.X + normalWidget.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
-		math.Abs(float64(normalWidget.Color[0])-1) < 1e-4 &&
-			math.Abs(float64(normalWidget.Color[2])) < 1e-4)
+		math.Abs(normalWidget.Direction[0]-1) < 1e-4 &&
+			math.Abs(normalWidget.Direction[2]) < 1e-4)
 }

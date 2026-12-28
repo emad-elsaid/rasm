@@ -20,20 +20,21 @@ import (
 )
 
 func labelNode(s string) *rasm.Base {
-	return text.New(s, text.Opt{}).BaseWidget()
+	return rasm.Init(&text.Text{Text: s}).BaseWidget()
 }
 
 func TestStrip_Select(t *testing.T) {
 	var calls []string
 
-	n := New([]Tab{{Title: "One"}, {Title: "Two"}}, Opt{
+	n := rasm.Init(&Tabs{
+		Tabs: []Tab{{Title: "One"}, {Title: "Two"}},
 		OnChange: func(i int) {
 			require.Equal(t, 1, i)
 
 			calls = append(calls, "change")
 		},
 	})
-	root := column.New(column.Opt{}, n)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 	s := coretest.New(root, 320, 160)
 
 	defer s.Close()
@@ -75,13 +76,13 @@ func TestTabs_SetScrollX(t *testing.T) {
 func TestTabs_Arrange(t *testing.T) {
 	t.Run("a borrowed page does not select its neighbor", func(t *testing.T) {
 		first, second := labelNode("First"), labelNode("Second")
-		n := New([]Tab{{Page: first}, {Page: second}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: first}, {Page: second}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
 
 		s.Frame()
-		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, first), n, nil)
+		s.Ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: first}), n, nil)
 		s.Frame()
 		require.True(t, first.Borrowed())
 		require.Nil(t, n.CurrentPage())
@@ -100,7 +101,7 @@ func TestTabs_Arrange(t *testing.T) {
 	})
 
 	t.Run("add page after first frame", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -123,10 +124,12 @@ func TestTabs_Arrange(t *testing.T) {
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := labelNode("animated")
-		tabs := New([]Tab{
-			{Title: "Still", Page: labelNode("static")},
-			{Title: "Loop", Page: column.New(column.Opt{}, child)},
-		}, Opt{})
+		tabs := rasm.Init(&Tabs{
+			Tabs: []Tab{
+				{Title: "Still", Page: labelNode("static")},
+				{Title: "Loop", Page: rasm.Init(&column.Column{Content: []rasm.Widget{child}})},
+			},
+		})
 		s := coretest.New(tabs, 320, 120)
 
 		defer s.Close()
@@ -169,10 +172,10 @@ func TestTabs_Arrange(t *testing.T) {
 
 	t.Run("TabsSelectAndPages", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		tabs := New(nil, Opt{})
+		tabs := rasm.Init(&Tabs{})
 		require.NotNil(t, tabs)
 
-		tabs.SetItems([]string{"One", "Two"})
+		tabs.Items = []string{"One", "Two"}
 
 		p1, p2 := labelNode("page one"), labelNode("page two")
 		tabs.Add(p1)
@@ -287,8 +290,8 @@ func TestStrip_ArrangePage(t *testing.T) {
 	t.Run("touch cleanup resizes earlier sibling after focus clears", func(t *testing.T) {
 		first := labelNode("first")
 		page := &touchPage{layer: rasm.InitBase(&resizeLayer{first: first})}
-		n := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
-		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
 
 		defer s.Close()
 
@@ -313,8 +316,8 @@ func TestStrip_ArrangePage(t *testing.T) {
 			first.Ctx().Layout()
 			first.SetFontScale(2)
 		}}
-		n := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
-		s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
 
 		defer s.Close()
 
@@ -335,11 +338,11 @@ func TestStrip_ArrangePage(t *testing.T) {
 	for want, name := range []string{"grab redirects selection", "grab redirects outer selection"} {
 		t.Run(name, func(t *testing.T) {
 			page := &grabPage{}
-			inner := New([]Tab{{Page: rasm.InitBase(page)}, {}}, Opt{})
+			inner := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
 			root := inner
 
 			if want == 1 {
-				root = New([]Tab{{Page: inner}, {}}, Opt{})
+				root = rasm.Init(&Tabs{Tabs: []Tab{{Page: inner}, {}}})
 			}
 
 			page.onForget = func() { root.Select(want) }
@@ -369,8 +372,8 @@ func TestStrip_ArrangePage(t *testing.T) {
 		{"SelectTab", (*Strip).SelectTab},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			field := textfield.New("", "A", textfield.Opt{Live: true})
-			n := New([]Tab{{Page: field}, {}}, Opt{})
+			field := rasm.Init(&textfield.TextField{Text: "A", Live: true})
+			n := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
 			s := coretest.New(n, 320, 160)
 
 			defer s.Close()
@@ -402,14 +405,14 @@ func TestStrip_ArrangePage(t *testing.T) {
 			n       *Tabs
 		)
 
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(value string) {
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(value string) {
 			changes = append(changes, value)
 
 			n.Select(0)
 		}})
-		page := column.New(column.Opt{}, field)
+		page := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
 
-		n = New([]Tab{{}, {Page: page}, {}}, Opt{Current: 1})
+		n = rasm.Init(&Tabs{Tabs: []Tab{{}, {Page: page}, {}}, Current: 1})
 
 		s := coretest.New(n, 320, 160)
 
@@ -439,17 +442,17 @@ func TestStrip_ArrangePage(t *testing.T) {
 			s *coretest.Session
 		)
 
-		next := textfield.New("", "B", textfield.Opt{})
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+		next := rasm.Init(&textfield.TextField{Text: "B"})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 			n.Select(0)
 			s.Ctx.Layout()
 			s.Ctx.FocusNode(next)
 			s.Key("y", "y", 0)
 			require.Same(t, &next.Base, s.Focus())
 		}})
-		page := column.New(column.Opt{}, field, next)
+		page := rasm.Init(&column.Column{Content: []rasm.Widget{field, next}})
 
-		n = New([]Tab{{Page: page}, {}}, Opt{})
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: page}, {}}})
 		s = coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -472,13 +475,13 @@ func TestStrip_ArrangePage(t *testing.T) {
 
 		reused := labelNode("reused")
 		removed := labelNode("removed")
-		other := column.New(column.Opt{})
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+		other := rasm.Init(&column.Column{})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 			n.Remove(removed)
 			other.Add(reused)
 		}})
 
-		n = New([]Tab{{Page: field}, {Page: other}, {Page: removed}, {Page: reused}}, Opt{})
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {Page: other}, {Page: removed}, {Page: reused}}})
 
 		s := coretest.New(n, 320, 160)
 
@@ -502,11 +505,11 @@ func TestStrip_ArrangePage(t *testing.T) {
 		var n *Tabs
 
 		a, b := labelNode("A"), labelNode("B")
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 			n.Move(a, 1)
 		}})
 
-		n = New([]Tab{{Page: a}, {Page: b}, {Page: field}}, Opt{Current: 2})
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: a}, {Page: b}, {Page: field}}, Current: 2})
 
 		s := coretest.New(n, 320, 160)
 
@@ -525,8 +528,8 @@ func TestStrip_ArrangePage(t *testing.T) {
 	t.Run("commit focuses a page moved into the selected slot", func(t *testing.T) {
 		var n *Tabs
 
-		next := textfield.New("", "B", textfield.Opt{})
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+		next := rasm.Init(&textfield.TextField{Text: "B"})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 			selected := n.CurrentPage()
 			require.True(t, n.Move(next, 1))
 			require.Same(t, selected, n.CurrentPage())
@@ -536,7 +539,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 			require.Same(t, &next.Base, n.Ctx().Focus)
 		}})
 
-		n = New([]Tab{{Page: field}, {}, {Page: next}}, Opt{})
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}, {Page: next}}})
 
 		s := coretest.New(n, 320, 160)
 
@@ -555,12 +558,12 @@ func TestStrip_ArrangePage(t *testing.T) {
 	t.Run("nested commit redirects outer strip", func(t *testing.T) {
 		var outer *Tabs
 
-		field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 			outer.Select(1)
 		}})
-		inner := New([]Tab{{Page: field}, {}}, Opt{})
+		inner := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
 
-		outer = New([]Tab{{Page: inner}, {}}, Opt{})
+		outer = rasm.Init(&Tabs{Tabs: []Tab{{Page: inner}, {}}})
 
 		s := coretest.New(outer, 320, 160)
 
@@ -578,11 +581,11 @@ func TestStrip_ArrangePage(t *testing.T) {
 	for i, name := range []string{"commit resizes earlier sibling", "layout-invisible field commits and resizes earlier sibling"} {
 		t.Run(name, func(t *testing.T) {
 			first := labelNode("first")
-			field := textfield.New("", "A", textfield.Opt{OnChange: func(string) {
+			field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
 				first.SetFontScale(2)
 			}})
-			n := New([]Tab{{Page: field}, {}}, Opt{})
-			s := coretest.New(column.New(column.Opt{}, first, n), 320, 240)
+			n := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
 
 			defer s.Close()
 
@@ -603,9 +606,9 @@ func TestStrip_ArrangePage(t *testing.T) {
 	}
 
 	t.Run("cancel touch selection", func(t *testing.T) {
-		field := textfield.New("", "one two", textfield.Opt{Live: true})
-		page := column.New(column.Opt{Padding: 70}, field)
-		n := New([]Tab{{Page: page}, {}}, Opt{})
+		field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
+		page := rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: page}, {}}})
 		s := coretest.New(n, 400, 300)
 
 		defer s.Close()
@@ -631,7 +634,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 func TestTabs_Measure(t *testing.T) {
 	t.Run("strip width and cap after rename", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		n := New([]Tab{{Title: "Files", Page: labelNode("I")}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "Files", Page: labelNode("I")}}})
 
 		w, _ := rasm.Natural(n, rd)
 		require.InDelta(t, rd.TextWidth("Files", false)+2*rd.LayoutUnit()+2, w, 0)
@@ -643,7 +646,7 @@ func TestTabs_Measure(t *testing.T) {
 	})
 
 	rd := rasm.NewRenderer()
-	tabs := New(nil, Opt{})
+	tabs := rasm.Init(&Tabs{})
 
 	tabs.SetItems([]string{"A", "BB"})
 
@@ -665,11 +668,13 @@ func TestTabs_Measure(t *testing.T) {
 }
 
 func TestTabH(t *testing.T) {
-	tabs := New([]Tab{
-		{Title: "One", Page: labelNode("Page1")},
-		{Title: "Two", Page: labelNode("Page2")},
-	}, Opt{})
-	s := coretest.New(column.New(column.Opt{Padding: 10}, tabs), 320, 120)
+	tabs := rasm.Init(&Tabs{
+		Tabs: []Tab{
+			{Title: "One", Page: labelNode("Page1")},
+			{Title: "Two", Page: labelNode("Page2")},
+		},
+	})
+	s := coretest.New(rasm.Init(&column.Column{Padding: 10, Content: []rasm.Widget{tabs}}), 320, 120)
 
 	defer s.Close()
 
@@ -715,7 +720,7 @@ func TestTabH(t *testing.T) {
 var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
 
 func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
-	t := New(nil, Opt{})
+	t := rasm.Init(&Tabs{})
 
 	t.SetItems(tabLabels)
 
@@ -809,8 +814,21 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 }
 
 func TestMeasureTabs(t *testing.T) {
+	t.Run("direct title edit moves the next tab", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		rd := rasm.RendererOf(n)
+
+		var item a11y.Node
+
+		require.True(t, n.A11yItem(1, &item))
+
+		n.Items[0] = "Edited directly"
+		require.True(t, n.A11yItem(1, &item))
+		require.InDelta(t, int(rd.TextWidth(n.Items[0], false))+2*rd.Unit()+2, item.X, 0)
+	})
+
 	t.Run("reserved page followed by control", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Tabs{})
 		n.SetItems([]string{"A"})
 
 		rd := rasm.RendererOf(n)
@@ -821,7 +839,7 @@ func TestMeasureTabs(t *testing.T) {
 	})
 
 	t.Run("replacement backend", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		ctx := rasm.NewContext(n)
 
 		defer ctx.Free()
@@ -872,20 +890,22 @@ func TestMeasureTabs(t *testing.T) {
 
 func TestTabs_Press(t *testing.T) {
 	t.Run("SelectSecondPage", func(t *testing.T) {
-		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
-		pageA.Add(text.New("A", text.Opt{}))
-		pageB.Add(text.New("B", text.Opt{}))
+		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+		pageA.Add(rasm.Init(&text.Text{Text: "A"}))
+		pageB.Add(rasm.Init(&text.Text{Text: "B"}))
 
 		changed := -1
-		tabsWidget := New([]Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
-			Opt{Current: 0, OnChange: func(i int) { changed = i }})
+		tabsWidget := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+			OnChange: func(i int) { changed = i },
+		})
 
 		require.Equal(t, "tabs", tabsWidget.Type())
 		require.Equal(t, []string{"One", "Two"}, tabsWidget.Titles())
 		require.Equal(t, []*rasm.Base{&pageA.Base, &pageB.Base}, tabsWidget.Pages())
 		require.Equal(t, 0, tabsWidget.Current)
 
-		root := column.New(column.Opt{}, tabsWidget)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{tabsWidget}})
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()
@@ -988,7 +1008,7 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 func TestTabs_Draw(t *testing.T) {
 	t.Run("selection glides across the intermediate tab", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		n := New([]Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}})
 		s := coretest.New(n, 400, 100)
 
 		defer s.Close()
@@ -1072,8 +1092,8 @@ func TestTabs_Draw(t *testing.T) {
 }
 
 func TestTabs_A11yItem(t *testing.T) {
-	t.Run("interleaved caption reuses page order", func(t *testing.T) {
-		n := New(make([]Tab, 64), Opt{})
+	t.Run("interleaved control reuses page order", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: make([]Tab, 64)})
 		s := coretest.New(n, 320, 120)
 
 		defer s.Close()
@@ -1087,7 +1107,9 @@ func TestTabs_A11yItem(t *testing.T) {
 		}
 		baseline := testing.AllocsPerRun(5, walk)
 
-		require.True(t, n.Move(n.caption, 1))
+		control := labelNode("control")
+		n.AddControl(control)
+		require.True(t, n.Move(control, 1))
 		require.LessOrEqual(t, testing.AllocsPerRun(5, walk), baseline)
 	})
 
@@ -1098,7 +1120,7 @@ func TestTabs_A11yItem(t *testing.T) {
 		pages[i].Title = "Tab"
 	}
 
-	n := New(pages, Opt{})
+	n := rasm.Init(&Tabs{Tabs: pages})
 	ctx := rasm.NewContext(n)
 
 	defer ctx.Free()
@@ -1155,7 +1177,7 @@ func TestTabs_A11yItem(t *testing.T) {
 
 func TestTabs_A11yDo(t *testing.T) {
 	t.Run("strip controls are not pages", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}}})
 		s := coretest.New(n, 320, 120)
 
 		defer s.Close()
@@ -1175,8 +1197,10 @@ func TestTabs_A11yDo(t *testing.T) {
 
 	var changes []int
 
-	n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
-		Current: 1, OnChange: func(i int) { changes = append(changes, i) },
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}},
+		Current:  1,
+		OnChange: func(i int) { changes = append(changes, i) },
 	})
 	s := coretest.New(n, 320, 120)
 
@@ -1221,7 +1245,7 @@ func TestTabs_A11yDo(t *testing.T) {
 
 func TestStrip_SyncPages(t *testing.T) {
 	t.Run("replace last selected page before layout", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{Current: 1})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}, Current: 1})
 		x := labelNode("X")
 
 		n.Remove(n.Pages()[1])
@@ -1238,7 +1262,7 @@ func TestStrip_SyncPages(t *testing.T) {
 
 	for _, pages := range [][]Tab{nil, {{Title: "removed"}}} {
 		t.Run("move first untitled page before layout", func(t *testing.T) {
-			n := New(pages, Opt{})
+			n := rasm.Init(&Tabs{Tabs: pages})
 			rd := rasm.RendererOf(n)
 			require.Len(t, measureTabs(rd, n).tabs, len(pages))
 
@@ -1265,7 +1289,7 @@ func TestStrip_SyncPages(t *testing.T) {
 	}
 
 	t.Run("move then remove selected page before layout", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{Current: 1})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Current: 1})
 		s := coretest.New(n, 320, 120)
 
 		defer s.Close()
@@ -1280,7 +1304,8 @@ func TestStrip_SyncPages(t *testing.T) {
 	})
 
 	t.Run("replace all pages before layout", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{
+		n := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "A"}, {Title: "B"}},
 			OnChange: func(int) { t.Fatal("replacement notified") },
 		})
 		s := coretest.New(n, 320, 120)
@@ -1302,8 +1327,10 @@ func TestStrip_SyncPages(t *testing.T) {
 		require.True(t, x.Visible())
 	})
 
-	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}}, Opt{
-		Current: 1, OnChange: func(int) { t.Fatal("removal notified") },
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}, {Title: "D"}},
+		Current:  1,
+		OnChange: func(int) { t.Fatal("removal notified") },
 	})
 	s := coretest.New(n, 320, 120)
 
@@ -1322,7 +1349,7 @@ func TestStrip_SyncPages(t *testing.T) {
 
 func TestStrip_SetItems(t *testing.T) {
 	t.Run("detach callback adds another page before insertion", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Tabs{})
 		n.SetItems([]string{"A", "B", "C"})
 
 		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
@@ -1341,7 +1368,7 @@ func TestStrip_SetItems(t *testing.T) {
 	})
 
 	t.Run("reserved titles survive interleaved insertions", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Tabs{})
 		n.SetItems([]string{"A", "B", "C"})
 		n.Add(labelNode("first"))
 		n.AddAt(labelNode("second"), 0)
@@ -1357,7 +1384,7 @@ func TestStrip_SetItems(t *testing.T) {
 	})
 
 	t.Run("reserved titles follow pages before layout", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Tabs{})
 		n.SetItems([]string{"A", "B", "C"})
 
 		a, b := labelNode("first"), labelNode("second")
@@ -1379,8 +1406,10 @@ func TestStrip_SetItems(t *testing.T) {
 		require.Equal(t, []string{"B", "A", ""}, n.Titles())
 	})
 
-	n := New([]Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{
-		Current: 7, OnChange: func(int) { t.Fatal("configuration notified") },
+	n := rasm.Init(&Tabs{
+		Tabs:     []Tab{{Title: "A"}, {Title: "B"}, {Title: "C"}},
+		Current:  7,
+		OnChange: func(int) { t.Fatal("configuration notified") },
 	})
 	s := coretest.New(n, 320, 120)
 
@@ -1425,21 +1454,70 @@ func (p *movingParent) Detached(*rasm.Base) {
 	p.move()
 }
 
-func TestNew(t *testing.T) {
+func TestTabs_Init(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		current, want int
+	}{
+		{"initial index after removal", 1, 1},
+		{"negative initial index", -1, 0},
+		{"initial index past remaining pages", 3, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, d := &column.Column{}, &column.Column{}
+			n := &Tabs{Tabs: []Tab{{Page: a}, {}, {}, {Page: d}}, Current: tc.current}
+			source := &movingParent{move: func() {
+				n.Remove(a)
+				n.SetItems([]string{"B", "C", "D"})
+			}}
+			rasm.InitBase(source, source.Component())
+			require.True(t, source.Add(d))
+			n.Init()
+			require.Equal(t, []string{"B", "C", "D"}, n.Titles())
+			require.Equal(t, tc.want, n.Current)
+		})
+	}
+
+	t.Run("a page inserted during attachment does not take a declared title", func(t *testing.T) {
+		page, extra := &column.Column{}, &column.Column{}
+		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}
+		source := &movingParent{move: func() { n.Add(extra) }}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(page))
+		n.Init()
+		require.Equal(t, []string{"", "One", "Two"}, n.Titles())
+		require.Same(t, extra, n.Page())
+	})
+
+	t.Run("a title change during page attachment takes precedence", func(t *testing.T) {
+		page := &column.Column{}
+		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}
+		source := &movingParent{move: func() {
+			require.Equal(t, []string{"One", "Two"}, n.Items)
+			require.Empty(t, n.Titles())
+			n.SetItems([]string{"Updated"})
+		}}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(page))
+		n.Init()
+		require.Equal(t, []string{"Updated", ""}, n.Titles())
+		require.Same(t, n, page.ParentWidget())
+	})
+
 	t.Run("literal page keeps its concrete identity", func(t *testing.T) {
 		page := &text.Text{}
-		n := New([]Tab{{Page: page}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: page}}})
 		require.Same(t, page, n.Page())
 	})
 
 	t.Run("detach moves earlier page", func(t *testing.T) {
-		a, b := column.New(column.Opt{}), column.New(column.Opt{})
-		other := column.New(column.Opt{})
+		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+		other := rasm.Init(&column.Column{})
 		parent := &movingParent{move: func() { other.Add(a) }}
 		rasm.InitBase(parent, parent.Component())
 		parent.Add(b)
 
-		n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -1451,9 +1529,11 @@ func TestNew(t *testing.T) {
 
 	t.Run("TabsAccessors", func(t *testing.T) {
 		current := -1
-		a, b := column.New(column.Opt{}), column.New(column.Opt{})
-		tabs := New([]Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
-			Opt{Current: 0, OnChange: func(i int) { current = i }})
+		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+		tabs := rasm.Init(&Tabs{
+			Tabs:     []Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
+			OnChange: func(i int) { current = i },
+		})
 		require.Equal(t, 0, tabs.Current)
 		require.Equal(t, []string{"One", "Two"}, tabs.Titles())
 
@@ -1469,7 +1549,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestStrip_AddControl(t *testing.T) {
-	n := New([]Tab{{Title: "A"}}, Opt{})
+	n := &Tabs{Tabs: []Tab{{Title: "A"}}}
 	s := coretest.New(n, 360, 180)
 
 	defer s.Close()
@@ -1478,7 +1558,7 @@ func TestStrip_AddControl(t *testing.T) {
 	n.AddControl(control)
 	s.Frame()
 
-	panel := popoverpanel.New(&n.Base, control)
+	panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: control}
 	s.Ctx.Popups.Open(panel, n, nil)
 	require.True(t, control.Borrowed())
 
@@ -1490,7 +1570,7 @@ func TestStrip_AddControl(t *testing.T) {
 
 func TestStrip_PageCount(t *testing.T) {
 	t.Run("caption and control", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		n.Select(2)
 		require.Zero(t, n.Current)
 		require.Equal(t, 2, n.PageCount())
@@ -1505,19 +1585,19 @@ func TestStrip_PageCount(t *testing.T) {
 	})
 
 	t.Run("control without pages", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Tabs{})
 		n.AddControl(labelNode("control"))
 		require.Zero(t, n.PageCount())
 		require.Empty(t, n.Pages())
 	})
 
 	t.Run("borrowed caption", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
 
-		panel := popoverpanel.New(&n.Base, &n.caption.Base)
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &n.caption.Base})
 		s.Ctx.Popups.Open(panel, n, nil)
 		require.Same(t, panel, n.caption.ParentWidget())
 		require.Equal(t, 2, n.PageCount())
@@ -1530,28 +1610,14 @@ func TestStrip_PageCount(t *testing.T) {
 
 		s.Ctx.Popups.CloseAll()
 		s.Frame()
-		require.Same(t, n.caption, n.Child(3))
-	})
-
-	t.Run("caption borrowed from another owner", func(t *testing.T) {
-		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
-		other := column.New(column.Opt{}, n.caption)
-		s := coretest.New(column.New(column.Opt{}, n, other), 320, 160)
-
-		defer s.Close()
-
-		s.Frame()
-		s.Ctx.Popups.Open(popoverpanel.New(&other.Base, &n.caption.Base), other, nil)
-		require.True(t, n.caption.Borrowed())
-		require.True(t, n.Add(labelNode("C")))
-		s.Frame()
-		require.Equal(t, 3, n.PageCount())
+		require.Same(t, &n.caption, n.Child(3))
+		require.False(t, rasm.Init(&column.Column{}).Add(&n.caption))
 	})
 }
 
 func TestStrip_Pages(t *testing.T) {
-	a, b := column.New(column.Opt{}), column.New(column.Opt{})
-	n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
+	a, b := &column.Column{}, &column.Column{}
+	n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}})
 	pages := n.Pages()
 	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
 
@@ -1561,8 +1627,9 @@ func TestStrip_Pages(t *testing.T) {
 	require.Same(t, a, n.Page())
 	require.Equal(t, []string{"A", "B"}, n.Titles())
 
-	n.Move(n.caption, 1)
-	require.Same(t, n.caption, n.Child(1))
+	require.False(t, n.Move(&n.caption, 1))
+	require.Same(t, b, n.Child(1))
+	require.Same(t, &n.caption, n.Child(2))
 	n.Select(1)
 	require.Same(t, b, n.Page())
 }

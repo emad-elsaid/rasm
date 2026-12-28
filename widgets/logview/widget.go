@@ -17,31 +17,46 @@ import (
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
-	children      rasm.Container
-	lines         []line
-	matches       []int
-	filter        string
-	first         int
-	preferredRows int
-	follow        bool
-	limit         int
+	lines   []line
+	matches []int
+	Filter  string
+	first   int
+	Rows    int
+	follow  bool
+	Limit   int
 }
 
-// New creates an empty log following its last visible line.
-func New(o Opt) *LogView {
-	if o.Rows <= 0 {
-		o.Rows = 10
+// Init binds the logview at its final address.
+func (w *LogView) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &LogView{filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit, preferredRows: o.Rows}
-	rasm.InitBase(w, w.children.Component())
+	rasm.InitBase(w)
+	w.caption.Decorate()
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	o.Apply(w)
+	if w.Rows <= 0 {
+		w.Rows = 10
+	}
 
-	return w
+	w.Filter = strings.ToLower(w.Filter)
+	w.follow = true
+}
+
+// ChildCount reports the number of inline controls.
+func (*LogView) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *LogView) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes a scrollable log to accessibility clients.
@@ -60,7 +75,7 @@ func (w *LogView) Append(records ...string) {
 		}
 	}
 
-	if drop := len(w.lines) - w.limit; w.limit > 0 && drop > 0 {
+	if drop := len(w.lines) - w.Limit; w.Limit > 0 && drop > 0 {
 		clear(w.lines[:drop])
 
 		w.lines = w.lines[drop:]
@@ -92,7 +107,7 @@ func (w *LogView) Clear() {
 func (w *LogView) SetFilter(query string) {
 	w.Stale()
 
-	w.filter = strings.ToLower(query)
+	w.Filter = strings.ToLower(query)
 	w.matches = w.matches[:0]
 
 	for i := range w.lines {
@@ -119,7 +134,7 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Measure requests the configured row count.
 func (w *LogView) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 20 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
+	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls by matching records and resumes following at the end.
@@ -156,14 +171,14 @@ func (w *LogView) DrawTree(rd *rasm.Renderer) {
 
 	y := w.Y
 	for i := w.first; i < w.Len() && y < w.Y+w.H; i++ {
-		w.lines[w.matches[i]].draw(rd, w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+		w.lines[w.matches[i]].draw(rd, &w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
 
 		y += rd.Unit()
 	}
 }
 
 func (w *LogView) index(i int) {
-	if w.filter == "" || strings.Contains(strings.ToLower(w.lines[i].text), w.filter) {
+	if w.Filter == "" || strings.Contains(strings.ToLower(w.lines[i].text), w.Filter) {
 		w.matches = append(w.matches, i)
 	}
 }

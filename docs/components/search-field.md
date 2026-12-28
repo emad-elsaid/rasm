@@ -1,13 +1,12 @@
 # Search field {#searchfield}
 
-Use `search.New` to let users enter a search query on one line.
+Use `search.Search` to let users enter a search query on one line.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `value` | `string` | Initial query. |
-| `opt` | `search.Opt` | Optional search and shared widget settings. |
+| `Text` | `string` | Initial query. |
 | `Placeholder` | `string` | Hint text displayed when the query is empty. |
 | `Icon` | `icons.Icon` | Leading icon. |
 | `OnChange` | `func(string)` | Called as the user types. |

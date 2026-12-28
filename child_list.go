@@ -23,6 +23,7 @@ func (l *ChildList) AttachTo(owner *Base) {
 
 	l.owner = owner
 	owner.list = l
+	owner.managed = true
 }
 
 // ChildCount returns the number of children in this list, excluding any fixed fields.
@@ -284,6 +285,7 @@ func (l *ChildList) detach(child *Base, next *Context, replacement *Base) ([]*Ba
 
 	if ctx != nil && ctx == next {
 		owners = ctx.motionOwners(child)
+		ctx.unmountFrames(child)
 	} else {
 		child.detachA11yLinks(child)
 

@@ -15,7 +15,7 @@ import (
 
 func TestCodeEditor_SetValueString(t *testing.T) {
 	t.Run("caret inside replacement rune", func(t *testing.T) {
-		w := New("a", Opt{})
+		w := rasm.Init(&CodeEditor{Text: "a"})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -30,9 +30,11 @@ func TestCodeEditor_SetValueString(t *testing.T) {
 		require.Equal(t, "xé", w.TextValue())
 	})
 	t.Run("listener sees refreshed diagnostics", func(t *testing.T) {
-		w := New("", Opt{Diagnose: func(s string) []Diagnostic {
-			return []Diagnostic{{Start: 0, End: len(s), Message: s}}
-		}})
+		w := rasm.Init(&CodeEditor{
+			Diagnose: func(s string) []Diagnostic {
+				return []Diagnostic{{Start: 0, End: len(s), Message: s}}
+			},
+		})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -55,7 +57,7 @@ func TestCodeEditor_SetValueString(t *testing.T) {
 
 func TestCodeEditor_Key(t *testing.T) {
 	t.Run("pasting the same keyword preserves highlighting", func(t *testing.T) {
-		w := New("func", Opt{})
+		w := rasm.Init(&CodeEditor{Text: "func"})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -83,13 +85,17 @@ func TestCodeEditor_Key(t *testing.T) {
 
 	var changes []string
 
-	w := New("", Opt{OnChange: func(s string) { changes = append(changes, s) }, Diagnose: func(s string) []Diagnostic {
-		if s == "pr" {
-			return []Diagnostic{{Start: 0, End: 2, Message: "unknown name"}}
-		}
+	w := rasm.Init(&CodeEditor{
+		OnChange: func(s string) { changes = append(changes, s) },
+		Diagnose: func(s string) []Diagnostic {
+			if s == "pr" {
+				return []Diagnostic{{Start: 0, End: 2, Message: "unknown name"}}
+			}
 
-		return nil
-	}, Complete: func(s string, i int) []string { return []string{s[:i] + "int", "println"} }})
+			return nil
+		},
+		Complete: func(s string, i int) []string { return []string{s[:i] + "int", "println"} },
+	})
 	ctx := rasm.NewContext(w)
 
 	defer ctx.Free()
@@ -122,7 +128,7 @@ func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
 
 	t.Run("edit inside visible grapheme", func(t *testing.T) {
-		w := New("a\nhidden\ne\u0301", Opt{})
+		w := rasm.Init(&CodeEditor{Text: "a\nhidden\ne\u0301"})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -135,7 +141,7 @@ func TestCodeEditor_Fold(t *testing.T) {
 	})
 
 	t.Run("Mutate full source", func(t *testing.T) {
-		w := New(source, Opt{})
+		w := rasm.Init(&CodeEditor{Text: source})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -161,7 +167,7 @@ func TestCodeEditor_Fold(t *testing.T) {
 		require.Equal(t, "replacement", w.TextValue())
 	})
 
-	w := New(source, Opt{})
+	w := rasm.Init(&CodeEditor{Text: source})
 	ctx := rasm.NewContext(w)
 
 	defer ctx.Free()
@@ -188,8 +194,10 @@ func TestCodeEditor_Fold(t *testing.T) {
 }
 
 func TestCodeEditor_Draw(t *testing.T) {
-	render := func(o Opt) []uint32 {
-		w := New("func f() {}", o)
+	render := func(w *CodeEditor) []uint32 {
+		w.Text = "func f() {}"
+		w.Init()
+
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -200,9 +208,9 @@ func TestCodeEditor_Draw(t *testing.T) {
 
 		return r.Pixels()
 	}
-	syntax := render(Opt{})
-	plain := render(Opt{Highlight: func(string) []textarea.TextSpan { return nil }})
-	marked := render(Opt{Diagnose: func(string) []Diagnostic {
+	syntax := render(&CodeEditor{})
+	plain := render(&CodeEditor{Highlight: func(string) []textarea.TextSpan { return nil }})
+	marked := render(&CodeEditor{Diagnose: func(string) []Diagnostic {
 		return []Diagnostic{{Start: 5, End: 6, Message: "unused"}}
 	}})
 

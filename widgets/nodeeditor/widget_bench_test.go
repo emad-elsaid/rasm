@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(Opt{}, graphnode.New("Source", graphnode.Opt{}))
+		return rasm.Init(&NodeEditor{Nodes: []*graphnode.GraphNode{rasm.Init(&graphnode.GraphNode{Label: "Source"})}})
 	})
 }

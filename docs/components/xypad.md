@@ -1,6 +1,6 @@
 # XY pad
 
-`xypad.New(label, x, y, opt)` edits two coordinates with one gesture.
+`xypad.XYPad` edits two coordinates with one gesture.
 Click or drag the crosshair. X increases to the right and Y increases upward.
 
 ## Position a light

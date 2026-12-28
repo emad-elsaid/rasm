@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Visible", true, Opt{})
+		return rasm.Init(&Checkbox{Label: "Visible", Value: 1})
 	})
 }

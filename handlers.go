@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"maps"
+	"slices"
 )
 
 // Handlers receives events on the concrete widget that owns each callback.
@@ -42,28 +43,54 @@ func On(w Widget, h Handlers) {
 
 // Callbacks returns the current callbacks, or zero when none are installed.
 func Callbacks(w Widget) Handlers {
-	if h := handlerOf(BaseOf(w)); h != nil {
-		return *h
+	h, action := callbackState(w)
+	if action != nil {
+		h.Click = action.invoke
 	}
 
-	return Handlers{}
+	return h
 }
 
-// attach stores the component's handler and binds the node's typed
-// events to it. A later On() merges into the same handler. A raw-rasm On
-// already on the node is chained after the component's dispatcher.
+// ClickAction binds a live action without allocating a table of event handlers.
+type ClickAction func()
+
+// AttachTo connects the action during InitBase, preserving explicit click overrides.
+func (a *ClickAction) AttachTo(n *Base) {
+	if n == nil || n.children != attachingComponents {
+		return
+	}
+
+	n.click = a
+	a.bind(n.handler)
+}
+
+func (a *ClickAction) bind(h *Handlers) {
+	if a != nil && h != nil && h.Click == nil {
+		h.Click = a.invoke
+	}
+}
+
+func (a *ClickAction) invoke() {
+	if *a != nil {
+		(*a)()
+	}
+}
+
+// Run typed handlers before the widget's raw event handler.
 func attach(n *Base, h *Handlers) {
 	if n == nil {
 		return
 	}
 
-	if old := handlerOf(n); old != nil && old != h {
+	if old := n.handler; old != nil && old != h {
 		mergeHandler(old, h)
 
 		return
 	}
 
 	prev := n.On
+
+	n.click.bind(h)
 
 	n.handler = h
 	n.On = func(e Event) {
@@ -186,12 +213,17 @@ func mergeInputHandlers(dst, src *Handlers) {
 	}
 }
 
-func handlerOf(n *Base) *Handlers {
+func callbackState(w Widget) (Handlers, *ClickAction) {
+	n := BaseOf(w)
 	if n == nil {
-		return nil
+		return Handlers{}, nil
 	}
 
-	return n.handler
+	if n.handler != nil {
+		return *n.handler, nil
+	}
+
+	return Handlers{}, n.click
 }
 
 type eventHandlers map[EventKind]func(Event)
@@ -398,12 +430,12 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.parent != parent || parent.children != ordinaryChildren {
+	if old == replacement || old.parent != parent || old.ordinaryList() == nil {
 		return nil
 	}
 
-	index := parent.ChildIndex(old)
-	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+	index := slices.Index(parent.list.nodes, old)
+	if from := slices.Index(parent.list.nodes, replacement); from >= 0 && from < index {
 		index--
 	}
 
@@ -423,7 +455,7 @@ func Click(w Widget) {
 		return
 	}
 
-	if h := handlerOf(n); h != nil && h.Click != nil {
-		h.Click()
+	if click := Callbacks(n).Click; click != nil {
+		click()
 	}
 }

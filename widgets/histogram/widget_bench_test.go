@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]float64{0.1, 0.3, 0.8, 0.4}, Opt{})
+		return rasm.Init(&Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}})
 	})
 }

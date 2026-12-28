@@ -8,21 +8,22 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func benchTree() *rasm.Base {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	for range 8 {
-		line := row.New(row.Opt{})
+		line := rasm.Init(&row.Row{})
 
 		for range 4 {
-			l := text.New("", text.Opt{})
+			l := rasm.Init(&text.Text{})
 			l.SetText("Label text")
 			line.Add(l)
 
-			btn := button.New("", button.Opt{})
+			btn := rasm.Init(&button.Button{})
 			btn.SetText("Button")
 			line.Add(btn)
 		}
@@ -34,14 +35,14 @@ func benchTree() *rasm.Base {
 }
 
 func BenchmarkBase_ChildBases(b *testing.B) {
-	fixed := &fixedSidebar{}
+	fixed := &fixedSidebar{Spacing: flex.NoGap}
 	fixed.Init()
 
 	title, pair := &inlineButton{}, &overlappingButtons{}
 	title.Init()
 	pair.Init()
 
-	dynamic := column.New(column.Opt{Spacing: new(0)}, title, pair)
+	dynamic := rasm.Init(&column.Column{Spacing: flex.NoGap, Content: []rasm.Widget{title, pair}})
 
 	for _, root := range []*rasm.Base{&fixed.Base, &dynamic.Base} {
 		name := "fixed"

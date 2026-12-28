@@ -3,19 +3,155 @@
 package markdown
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
 
 func TestMarkdown_SetSource(t *testing.T) {
+	t.Run("links use the handler at release", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&Markdown{Source: "[one](a)\n\n|link|\n|---|\n|[two](b)|"})
+		s := coretest.New(w, 240, 180)
+
+		defer s.Close()
+
+		s.Frame()
+
+		link, cell := w.ChildBase(0), w.ChildBase(2)
+
+		w.OnLink = func(url string) { calls = append(calls, url) }
+
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		s.Press(cell.X+4, cell.Y+cell.H/2, 0)
+
+		w.OnLink = func(url string) { calls = append(calls, "new:"+url) }
+
+		s.Release(cell.X+4, cell.Y+cell.H/2, 0)
+
+		w.OnLink = nil
+
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		require.Equal(t, []string{"a", "new:b"}, calls)
+	})
+
+	t.Run("redraw replaces a pressed link", func(t *testing.T) {
+		w := rasm.Init(&Markdown{Source: "[link](a)", OnLink: func(string) { t.Fatal("stale link") }})
+		s := coretest.New(w, 240, 180)
+
+		defer s.Close()
+
+		s.Frame()
+
+		old := w.ChildBase(0)
+		s.Press(old.X+4, old.Y+old.H/2, 0)
+		require.Same(t, old, s.Focus())
+
+		w.Source = "updated"
+		w.Redraw()
+		s.Frame()
+		require.Nil(t, old.Parent())
+		require.Nil(t, s.Focus())
+		require.Nil(t, s.Ctx.Grab)
+		s.Release(old.X+4, old.Y+old.H/2, 0)
+		require.Equal(t, "updated", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+
+		w.Source = ""
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.Zero(t, w.ChildCount())
+	})
+
+	t.Run("only the document can remove a cell", func(t *testing.T) {
+		w := rasm.Init(&Markdown{Source: "|name|value|\n|---|---|\n|x|1|"})
+		s := coretest.New(w, 240, 180)
+
+		defer s.Close()
+
+		s.Frame()
+
+		cell := w.ChildBase(0)
+		other := rasm.Init(&column.Column{})
+		require.False(t, other.Add(cell))
+		cell.Free()
+		require.Same(t, cell, w.ChildBase(0))
+
+		w.Source = "replacement"
+		w.SetSource(w.Source)
+		require.Nil(t, cell.Parent())
+		require.Equal(t, 1, w.ChildCount())
+		s.Frame()
+	})
+
+	t.Run("replacement during cleanup", func(t *testing.T) {
+		w := rasm.Init(&Markdown{Source: "a\n\nb"})
+		s := coretest.New(w, 240, 180)
+
+		defer s.Close()
+
+		s.Frame()
+
+		last := w.ChildBase(1)
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() {
+			w.SetSource("latest")
+			s.Ctx.Layout()
+		}
+		anim.Setter(last.SetHeight).To(3).Options(opts).Play(last.AnimationPlayer()).Release()
+		w.SetSource("first")
+		s.Frame()
+		require.Equal(t, 1, w.ChildCount())
+		require.Equal(t, "latest", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+	})
+
+	t.Run("borrowed and adopted links", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&Markdown{Source: "[link](a)", OnLink: func(url string) { calls = append(calls, url) }})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
+		s := coretest.New(root, 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		link := w.ChildBase(0)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: link}, w, nil)
+		s.Frame()
+		require.True(t, link.Borrowed())
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		require.Equal(t, []string{"a"}, calls)
+		s.Ctx.Popups.CloseAll()
+
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() { require.True(t, root.Add(link)) }
+		anim.Setter(link.SetHeight).To(3).Options(opts).Play(link.AnimationPlayer()).Release()
+		w.SetSource("replacement")
+		s.Frame()
+		require.Same(t, root, link.ParentWidget())
+
+		w.OnLink = func(url string) { calls = append(calls, "new:"+url) }
+
+		s.Click(link.X+4, link.Y+link.H/2, 0)
+		require.Same(t, link, s.Focus())
+		require.Equal(t, []string{"a"}, calls)
+	})
+
 	t.Run("Streamed multilingual document", func(t *testing.T) {
-		w := New("", Opt{})
+		w := rasm.Init(&Markdown{})
 		s := coretest.New(w, 240, 360)
 
 		defer s.Close()
@@ -28,7 +164,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 			source += piece
 			w.SetSource(source)
 
-			ref := coretest.New(New(source, Opt{}), 240, 360)
+			ref := coretest.New(rasm.Init(&Markdown{Source: source}), 240, 360)
 			t.Cleanup(ref.Close)
 			require.Equal(t, ref.Frame().Pixels(), s.Frame().Pixels())
 		}
@@ -40,7 +176,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 	})
 
 	t.Run("HTML closure", func(t *testing.T) {
-		w := New("", Opt{})
+		w := rasm.Init(&Markdown{})
 		s := coretest.New(w, 340, 180)
 
 		defer s.Close()
@@ -55,7 +191,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 	var target string
 
-	w := New("[**go**](https://example.org)", Opt{OnLink: func(s string) { target = s }})
+	w := rasm.Init(&Markdown{Source: "[**go**](https://example.org)", OnLink: func(s string) { target = s }})
 	s := coretest.New(w, 340, 420)
 
 	defer s.Close()
@@ -85,13 +221,75 @@ func TestMarkdown_SetSource(t *testing.T) {
 }
 
 func TestMarkdown_Arrange(t *testing.T) {
+	t.Run("borrowed code follows the document line limit", func(t *testing.T) {
+		w := rasm.Init(&Markdown{Source: "```\n1\n2\n3\n4\n5\n```"})
+		s := coretest.New(w, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+
+		code := w.ChildBase(0)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: code}, w, nil)
+		s.Frame()
+
+		rd := rasm.RendererOf(w)
+		require.Equal(t, rd.Unit()+5*int(rd.LineHeight()), code.H)
+
+		w.MaxCodeLines = 1
+		w.Redraw()
+		s.Frame()
+		require.True(t, code.Borrowed())
+		require.Equal(t, rd.Unit()+int(rd.LineHeight()), code.H)
+	})
+
+	t.Run("code options preserve other child edits", func(t *testing.T) {
+		source := "text\n\n```go\n" + strings.Repeat("var x = 1\n", 20) + "```"
+		w := rasm.Init(&Markdown{Source: source, MaxCodeLines: 1})
+		s := coretest.New(w, 240, 420)
+
+		defer s.Close()
+
+		s.Frame()
+
+		p := rasm.As[*richtext.Richtext](w.Child(0))
+		code := rasm.As[*codeview.Codeview](w.Child(1))
+
+		p.SetRuns([]richtext.Run{{Text: "edited"}})
+
+		code.Language, code.MaxLines, code.Scroll = "plain", 2, 5
+		w.LineNumbers = true
+		w.Redraw()
+		s.Frame()
+		require.True(t, code.LineNumbers)
+		require.Equal(t, 2, code.MaxLines)
+
+		before := code.H
+
+		code.LineNumbers = false
+		w.MaxCodeLines = 0
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.Same(t, p, w.Child(0))
+		require.Same(t, code, w.Child(1))
+		require.Equal(t, "edited", p.DisplayText())
+		require.Equal(t, "plain", code.Language)
+		require.False(t, code.LineNumbers)
+		require.Equal(t, 5, code.Scroll)
+		require.Greater(t, code.H, before)
+	})
+
 	t.Run("Virtual reflow", func(t *testing.T) {
 		built := 0
-		list := virtuallist.New(10000, func(int) rasm.Widget {
-			built++
+		list := rasm.Init(&virtuallist.VirtualList{
+			Count: 10000,
+			Build: func(int) rasm.Widget {
+				built++
 
-			return New("ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم", Opt{})
-		}, virtuallist.Opt{Height: 180})
+				return rasm.Init(&Markdown{Source: "ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم"})
+			},
+		})
 		session := coretest.New(list, 520, 180)
 
 		defer session.Close()
@@ -112,7 +310,9 @@ func TestMarkdown_Arrange(t *testing.T) {
 		require.Less(t, built, 50)
 	})
 
-	w := New("|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|", Opt{})
+	w := rasm.Init(&Markdown{
+		Source: "|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|",
+	})
 	s := coretest.New(w, 540, 420)
 
 	defer s.Close()

@@ -14,7 +14,7 @@ import (
 func geomNode(t *testing.T, reqw, reqh float32) *text.Text {
 	t.Helper()
 
-	n := text.New("", text.Opt{})
+	n := rasm.Init(&text.Text{})
 	n.SetGeometry(rasm.Geom{Reqw: reqw, Reqh: reqh})
 
 	return n
@@ -26,7 +26,7 @@ func TestFrame_Arrange(t *testing.T) {
 		a := geomNode(t, 10, 10)
 		b := geomNode(t, 10, 10)
 
-		f := New(a, b)
+		f := rasm.Init(&Frame{Content: []rasm.Widget{a, b}})
 		f.SetChildLayout(a, Item{Manager: GeomGrid, Column: 63, Row: 63})
 		f.SetChildLayout(
 			b,
@@ -65,7 +65,7 @@ func TestFrame_Arrange(t *testing.T) {
 		a := geomNode(t, 40.5, 10.25)
 		b := geomNode(t, 100, 30)
 
-		f := New(a, b)
+		f := rasm.Init(&Frame{Content: []rasm.Widget{a, b}})
 		for _, child := range f.ChildBases() {
 			f.SetChildLayout(child, Item{Manager: GeomPack, Anchor: rasm.AnchorW})
 		}
@@ -82,8 +82,8 @@ func TestFrame_Arrange(t *testing.T) {
 	t.Run("FramePlace", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
-		f := New()
-		c := text.New("", text.Opt{})
+		f := rasm.Init(&Frame{})
+		c := rasm.Init(&text.Text{})
 		f.Add(c)
 		f.SetChildLayout(c, Item{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 
@@ -111,13 +111,13 @@ func TestFrame_Arrange(t *testing.T) {
 func TestFrameHeaderH(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	f := New()
+	f := rasm.Init(&Frame{})
 
 	f.SetText("F")
 
 	f.Padding = 5
 
-	c := text.New("", text.Opt{})
+	c := rasm.Init(&text.Text{})
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 	f.Add(c)
 	f.SetChildLayout(c, Item{Manager: GeomGrid})
@@ -147,7 +147,7 @@ func TestFrameHeaderH(t *testing.T) {
 func TestFrame_SetGridWeight(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	f := New()
+	f := rasm.Init(&Frame{})
 	a := geomNode(t, 10, 10)
 
 	b := geomNode(t, 10, 10)
@@ -170,7 +170,7 @@ func TestFrame_SetGridWeight(t *testing.T) {
 }
 
 func TestFrame_Hit(t *testing.T) {
-	f := New()
+	f := rasm.Init(&Frame{})
 
 	back := geomNode(t, 30, 30)
 
@@ -191,10 +191,10 @@ func TestFrame_Hit(t *testing.T) {
 
 func TestLayout_Detached(t *testing.T) {
 	child := geomNode(t, 20, 10)
-	first := New(child)
+	first := rasm.Init(&Frame{Content: []rasm.Widget{child}})
 	first.SetChildLayout(child, Item{Manager: GeomGrid, Column: 4})
 
-	second := New(child)
+	second := rasm.Init(&Frame{Content: []rasm.Widget{child}})
 	require.Equal(t, Item{}, first.ChildLayout(child))
 	require.Equal(t, Item{}, second.ChildLayout(child))
 	require.InDelta(t, 20, rasm.NaturalW(child, rasm.NewRenderer()), 0)

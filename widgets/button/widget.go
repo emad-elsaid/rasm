@@ -23,23 +23,10 @@ type Button struct {
 	Caption       text.Text
 	Label         string
 	Icon          icons.Icon
-	OnClick       func()
+	OnClick       rasm.ClickAction
 	Flat          bool
 	PassEnter     bool
 	activeDefault bool
-}
-
-// New runs OnClick when released over the button.
-func New(title string, o Opt) *Button {
-	n := &Button{
-		Caption: text.Text{Text: title}, Icon: o.Icon,
-		Flat: o.Flat, PassEnter: o.PassEnter, OnClick: o.OnClick,
-	}
-	n.Init()
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	return n
 }
 
 // Init binds the button and its decorative caption at their final addresses.
@@ -48,18 +35,8 @@ func (b *Button) Init() {
 		return
 	}
 
-	rasm.InitBase(b, &b.ImageData)
+	rasm.InitBase(b, &b.ImageData, &b.OnClick)
 	b.Caption.Decorate()
-
-	if rasm.Callbacks(b).Click != nil {
-		return
-	}
-
-	rasm.On(b, rasm.Handlers{Click: func() {
-		if b.OnClick != nil {
-			b.OnClick()
-		}
-	}})
 }
 
 // ChildCount includes the caption even when an image covers it.

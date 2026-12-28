@@ -12,22 +12,30 @@ import (
 
 // Menubar groups pulldowns on the left and other controls on the right.
 type Menubar struct {
+	Right   []rasm.Widget
+	Content []rasm.Widget
 	rasm.Base
 	rasm.Container
 	layout flex.Layout
 }
 
-// New places pulldowns on the left and the Right group on the right.
-func New(opt Opt, items ...rasm.Widget) *Menubar {
-	n := &Menubar{}
-	n.layout.InitFor(n, flex.Opt{Opt: opt.Opt, Gap: new(0), Resolve: menuItem}, items, n.Component())
-	n.layout.SetPaddingUnits(0.2)
-
-	for _, w := range opt.Right {
-		n.Add(w)
+// Init binds the menubar at its final address.
+func (n *Menubar) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	return n
+	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
+	n.layout.Bind(n, n.Content, n.Component())
+
+	n.Content = nil
+	n.layout.SetPaddingUnits(0.2)
+
+	for _, child := range n.Right {
+		n.Add(child)
+	}
+
+	n.Right = nil
 }
 
 // Detached clears the removed control's layout rules and cached size.

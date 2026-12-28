@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -30,8 +31,8 @@ func main() {
 		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, Color: blue},
 		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
 	}
-	detail := text.New("Select a request to inspect its timing", text.Opt{Muted: true})
-	chart := timeline.New(timeline.Opt{
+	detail := rasm.Init(&text.Text{Text: "Select a request to inspect its timing", Muted: true})
+	chart := rasm.Init(&timeline.Timeline{
 		Rows:   5,
 		Format: func(ms float64) string { return fmt.Sprintf("%.0f ms", ms) },
 		OnSelect: func(i int) {
@@ -44,14 +45,15 @@ func main() {
 	chart.SetView(0, 600)
 	chart.SetEvents(requests)
 	// #endregion timeline
-	example.Show("timeline", 633, 212, text.New("Network requests", text.Opt{Bold: true}), chart, detail)
+	example.Show("timeline", 633, 212, rasm.Init(&text.Text{Text: "Network requests", Bold: true}), chart, detail)
 }
 
 func animation() {
 	// #region timeline-alternate
-	frame := text.New("Frame 48", text.Opt{Muted: true})
-	track := timeline.New(timeline.Opt{
-		Rows: 4, Step: 1,
+	frame := rasm.Init(&text.Text{Text: "Frame 48", Muted: true})
+	track := rasm.Init(&timeline.Timeline{
+		Rows:   4,
+		Step:   1,
 		Format: func(f float64) string { return fmt.Sprintf("%.0f f", f) },
 		OnSeek: func(f float64) { frame.SetText(fmt.Sprintf("Frame %.0f", f)) },
 	})
@@ -67,7 +69,8 @@ func animation() {
 		{Track: 1, Start: 40, Duration: 44, Label: "Camera pan", Color: [4]uint8{46, 102, 171, 255}},
 		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", Color: [4]uint8{103, 77, 163, 255}},
 		{Track: 2, Start: 8, Duration: 104, Label: "Audio", Color: [4]uint8{26, 123, 103, 255}},
-		{Track: 3, Start: 40, Duration: 44, Child: button.New("Jump to pan", button.Opt{
+		{Track: 3, Start: 40, Duration: 44, Child: rasm.Init(&button.Button{
+			Caption: text.Text{Text: "Jump to pan"},
 			OnClick: func() {
 				track.SetCursor(40)
 				frame.SetText("Frame 40")
@@ -76,5 +79,5 @@ func animation() {
 	})
 	track.SetCursor(48)
 	// #endregion timeline-alternate
-	example.Show("timeline", 633, 192, text.New("Camera animation", text.Opt{Bold: true}), track, frame)
+	example.Show("timeline", 633, 192, rasm.Init(&text.Text{Text: "Camera animation", Bold: true}), track, frame)
 }

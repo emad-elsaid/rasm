@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
@@ -16,17 +17,16 @@ func main() {
 	}
 
 	// #region text-area
-	node := textarea.New("Leave the parcel at reception.\nCall when you arrive.", textarea.Opt{Rows: 3})
+	node := rasm.Init(&textarea.Textarea{Text: "Leave the parcel at reception.\nCall when you arrive.", Rows: 3})
 	// #endregion text-area
 	example.Show("text-area", 440, 120, node)
 }
 
 func alternate() {
 	// #region text-area-alternate
-	node := textarea.New(
-		"Shot list\n\n1. Wide shot of the station\n2. Train arriving\n3. Close-up of the clock\n4. Doors opening",
-		textarea.Opt{},
-	)
+	node := rasm.Init(&textarea.Textarea{
+		Text: "Shot list\n\n1. Wide shot of the station\n2. Train arriving\n3. Close-up of the clock\n4. Doors opening",
+	})
 	// #endregion text-area-alternate
 	example.Show("text-area", 440, 240, node)
 }

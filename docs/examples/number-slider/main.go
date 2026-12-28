@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 )
@@ -16,23 +17,23 @@ func main() {
 	}
 
 	// #region number-slider
-	node := slider.New("Opacity", 0.72, slider.Opt{})
+	node := rasm.Init(&slider.Slider{Label: "Opacity", Value: 0.72})
 	// #endregion number-slider
 	example.Show("number-slider", 440, 100, node)
 }
 
 func alternate() {
 	// #region number-slider-alternate
-	node := slider.New(
-		"Angle",
-		-15,
-		slider.Opt{
-			Min:    new(-180.0),
-			Max:    new(180.0),
-			Step:   new(5.0),
-			Suffix: "°",
-		},
-	)
+	node := rasm.Init(&slider.Slider{
+		Label:  "Angle",
+		Value:  -15,
+		Vmin:   -180.0,
+		HasMin: true,
+		Vmax:   180.0,
+		HasMax: true,
+		Step:   5.0,
+		Suffix: "°",
+	})
 	// #endregion number-slider-alternate
 	example.Show("number-slider", 440, 100, node)
 }

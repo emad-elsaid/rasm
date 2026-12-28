@@ -28,32 +28,45 @@ type row struct {
 
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
-	caption *text.Text
+	Patch   string
+	caption text.Text
 	rasm.Base
-	children      rasm.Container
-	mode          Mode
-	first         int
-	preferredRows int
-	lines         []string
-	hunks         []Hunk
-	rows          []row
+	Mode   Mode
+	first  int
+	Rows   int
+	source []string
+	hunks  []Hunk
+	lines  []row
 }
 
-// New reads a unified patch and opens all its hunks.
-func New(patch string, o Opt) *DiffView {
-	if o.Rows <= 0 {
-		o.Rows = 10
+// Init binds the diffview at its final address.
+func (w *DiffView) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &DiffView{mode: o.Mode, preferredRows: o.Rows}
-	rasm.InitBase(w, w.children.Component())
+	rasm.InitBase(w)
+	w.caption.Decorate()
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	o.Apply(w)
+	if w.Rows <= 0 {
+		w.Rows = 10
+	}
 
-	w.SetPatch(patch)
+	w.SetPatch(w.Patch)
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*DiffView) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *DiffView) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the patch as a read-only document.
@@ -63,9 +76,10 @@ func (*DiffView) WidgetInfo() rasm.Metadata {
 
 // SetPatch replaces the patch, resets scrolling and opens every hunk.
 func (w *DiffView) SetPatch(patch string) {
+	w.Patch = patch
 	w.Stale()
 
-	w.lines = nil
+	w.source = nil
 	w.hunks = nil
 	w.first = 0
 
@@ -75,7 +89,7 @@ func (w *DiffView) SetPatch(patch string) {
 		}
 
 		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
-		w.lines = append(w.lines, line)
+		w.source = append(w.source, line)
 
 		if strings.HasPrefix(line, "@@ ") {
 			w.hunks = append(w.hunks, Hunk{Header: line})
@@ -113,15 +127,15 @@ func (w *DiffView) SetCollapsed(index int, closed bool) {
 func (w *DiffView) SetMode(mode Mode) {
 	w.Stale()
 
-	if w.mode != mode {
-		w.mode = mode
+	if w.Mode != mode {
+		w.Mode = mode
 		w.rebuild()
 	}
 }
 
 // Measure requests the preferred row count and room for two columns.
 func (w *DiffView) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 24 * rd.LayoutUnit(), float32(w.preferredRows) * rd.LayoutUnit()
+	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
 // Wheel scrolls the patch by display rows.
@@ -144,11 +158,11 @@ func (w *DiffView) Wheel(e *input.Event) int {
 // Press toggles the hunk under a header click.
 func (w *DiffView) Press(e *input.Event) int {
 	i := w.first + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
-	if i < 0 || i >= len(w.rows) || w.rows[i].header == 0 {
+	if i < 0 || i >= len(w.lines) || w.lines[i].header == 0 {
 		return 0
 	}
 
-	index := w.rows[i].header - 1
+	index := w.lines[i].header - 1
 	w.SetCollapsed(index, !w.hunks[index].Collapsed)
 
 	return 1
@@ -167,8 +181,8 @@ func (w *DiffView) DrawTree(rd *rasm.Renderer) {
 	defer rd.ClipPop()
 
 	y := w.Y
-	for i := w.first; i < len(w.rows) && y < w.Y+w.H; i++ {
-		r := w.rows[i]
+	for i := w.first; i < len(w.lines) && y < w.Y+w.H; i++ {
+		r := w.lines[i]
 		if r.split {
 			w.drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
 			w.drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
@@ -181,19 +195,19 @@ func (w *DiffView) DrawTree(rd *rasm.Renderer) {
 }
 
 func (w *DiffView) maxScroll(rd *rasm.Renderer) int {
-	return max(0, len(w.rows)-max(1, w.H/rd.Unit()))
+	return max(0, len(w.lines)-max(1, w.H/rd.Unit()))
 }
 
 func (w *DiffView) rebuild() {
-	clear(w.rows)
+	clear(w.lines)
 
-	w.rows = w.rows[:0]
+	w.lines = w.lines[:0]
 
 	h := 0
 	inside, closed := false, false
 	pair := -1
 
-	for i, line := range w.lines {
+	for i, line := range w.source {
 		switch {
 		case strings.HasPrefix(line, "@@ "):
 			inside, closed = true, w.hunks[h].Collapsed
@@ -205,18 +219,18 @@ func (w *DiffView) rebuild() {
 				prefix = "> "
 			}
 
-			w.rows = append(w.rows, row{left: prefix + line, header: h})
+			w.lines = append(w.lines, row{left: prefix + line, header: h})
 			pair = -1
 		case strings.HasPrefix(line, "diff "):
 			inside, closed = false, false
 
-			w.rows = append(w.rows, row{left: line})
+			w.lines = append(w.lines, row{left: line})
 		case closed:
 			continue
-		case inside && w.mode == SideBySide:
+		case inside && w.Mode == SideBySide:
 			pair = w.addSplit(i, pair)
 		default:
-			w.rows = append(w.rows, row{left: line})
+			w.lines = append(w.lines, row{left: line})
 		}
 	}
 
@@ -225,25 +239,25 @@ func (w *DiffView) rebuild() {
 }
 
 func (w *DiffView) addSplit(i, pair int) int {
-	line := w.lines[i]
+	line := w.source[i]
 	owner := line
 
 	if line == `\ No newline at end of file` && i > 0 {
-		owner = w.lines[i-1]
+		owner = w.source[i-1]
 	}
 
 	r := row{left: line, right: line, split: true}
 
 	switch {
 	case strings.HasPrefix(owner, "-"):
-		if pair < 0 || w.rows[len(w.rows)-1].right != "" {
-			pair = len(w.rows)
+		if pair < 0 || w.lines[len(w.lines)-1].right != "" {
+			pair = len(w.lines)
 		}
 
 		r.right = ""
 	case strings.HasPrefix(owner, "+"):
-		if pair >= 0 && pair < len(w.rows) {
-			w.rows[pair].right = line
+		if pair >= 0 && pair < len(w.lines) {
+			w.lines[pair].right = line
 
 			return pair + 1
 		}
@@ -254,7 +268,7 @@ func (w *DiffView) addSplit(i, pair int) int {
 		pair = -1
 	}
 
-	w.rows = append(w.rows, r)
+	w.lines = append(w.lines, r)
 
 	return pair
 }
@@ -285,3 +299,12 @@ func (w *DiffView) drawCell(rd *rasm.Renderer, r image.Rectangle, line string, h
 	w.caption.Paint(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	rd.ClipPop()
 }
+
+// Mode selects how changed lines share rows.
+type Mode int
+
+// Unified stacks edits; SideBySide pairs deletions with subsequent additions.
+const (
+	Unified Mode = iota
+	SideBySide
+)

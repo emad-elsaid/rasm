@@ -13,12 +13,14 @@ type Framer interface {
 
 type frameState struct {
 	wantFrame    bool
+	virtual      bool
 	wakeAt       time.Time
+	remaining    time.Duration
 	lastW, lastH int
 }
 
 func frameLive(n *Base, ctx *Context) bool {
-	return n.W > 0 && n.H > 0 && n.Ctx() == ctx && n.AnimationVisible()
+	return n.W > 0 && n.H > 0 && n.Ctx() == ctx && !ctx.inputOnly(n) && n.AnimationVisible()
 }
 
 func framePending(n *Base) bool {

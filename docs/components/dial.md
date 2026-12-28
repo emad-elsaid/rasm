@@ -1,6 +1,6 @@
 # Dial
 
-`dial.New(label, value, opt)` maps a number to a 270° clockwise sweep.
+`dial.Dial` maps a number to a 270° clockwise sweep.
 Click the face to pick an angle or drag around the center. The top of the
 dial is the midpoint.
 

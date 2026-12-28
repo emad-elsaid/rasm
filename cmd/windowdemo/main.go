@@ -29,7 +29,7 @@ func main() {
 func run(timeout time.Duration, dump string) int {
 	const W, H = 480, 360
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	ctx.SetAnimations(false)

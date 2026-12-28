@@ -16,42 +16,53 @@ import (
 
 // Popover opens its first child in a floating panel.
 type Popover struct {
+	Content []rasm.Widget
+	Text    string
 	rasm.Base
-	children rasm.Container
-	Icon     icons.Icon
-	caption  *text.Text
+	Icon    icons.Icon
+	body    column.Column
+	caption text.Text
 }
 
-// New opens a panel containing the supplied children.
-func New(title string, opt Opt, children ...rasm.Widget) *Popover {
-	n := &Popover{Icon: opt.Icon}
-	rasm.InitBase(n, n.children.Component())
-
-	body := column.New(column.Opt{})
-
-	body.SetSpacingUnits(0.2)
-	n.children.Add(body)
-
-	n.caption = text.New(title, text.Opt{CaptionOf: &n.children})
-	opt.Apply(n)
-
-	for _, c := range children {
-		if c != nil {
-			body.Add(c)
-		}
+// Init binds the popover at its final address.
+func (n *Popover) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	return n
+	n.body.Content, n.Content = n.Content, nil
+	n.body.GapUnits = 0.2
+	rasm.InitBase(n)
+	n.caption.Decorate()
+}
+
+// ChildCount includes the popup body and trigger caption.
+func (*Popover) ChildCount() int {
+	return 2
+}
+
+// Child returns the body or caption at its permanent address.
+func (n *Popover) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &n.body
+	case 1:
+		return &n.caption
+	}
+
+	return nil
 }
 
 // DisplayText returns the trigger caption.
 func (n *Popover) DisplayText() string {
-	return n.caption.Text
+	return n.Text
 }
 
 // SetText replaces the trigger caption and requests layout.
 func (n *Popover) SetText(s string) {
-	n.caption.SetText(s)
+	n.Text = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcon selects the leading icon.
@@ -63,11 +74,11 @@ func (n *Popover) SetIcon(icon icons.Icon) {
 
 // Body is the node that holds a popover's children.
 func Body(popover *Popover) *column.Column {
-	if popover == nil || popover.ChildCount() == 0 {
+	if popover == nil {
 		return nil
 	}
 
-	return rasm.As[*column.Column](popover.Child(0))
+	return &popover.body
 }
 
 // WidgetInfo marks the button as a popup owner.
@@ -84,7 +95,7 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 func (n *Popover) Measure(rd *rasm.Renderer) (width, height float32) {
 	unit := rd.LayoutUnit()
 
-	return max(text.Width(rd, n.caption.Text, n.Icon)+2*unit, 2*unit), unit
+	return max(text.Width(rd, n.Text, n.Icon)+2*unit, 2*unit), unit
 }
 
 // Arrange fits the caption to the trigger.
@@ -101,8 +112,8 @@ func (n *Popover) Press(e *input.Event) int {
 
 	if menu.OwnsPopup(&n.Base) {
 		ctx.Popups.CloseAll()
-	} else if n.ChildCount() > 0 {
-		ctx.Popups.Open(popoverpanel.New(&n.Base, n.ChildBase(0)), n, nil)
+	} else {
+		ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &n.body.Base}, n, nil)
 	}
 
 	return 1
@@ -127,6 +138,6 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
-	n.caption.Present(r, n.caption.Text, n.Icon, w.Text, rasm.AlignLeft)
-	rasm.DrawTree(n.caption, rd)
+	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignLeft)
+	rasm.DrawTree(&n.caption, rd)
 }

@@ -6,6 +6,7 @@ package main
 import (
 	"math"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/waveform"
@@ -21,12 +22,15 @@ func main() {
 		samples[i] = float32(gain * math.Sin(2*math.Pi*220*t))
 	}
 
-	track := timeline.New(timeline.Opt{Tracks: []timeline.Track{{Label: "Audio", Height: 4}}})
+	track := rasm.Init(&timeline.Timeline{Tracks: []timeline.Track{{Label: "Audio", Height: 4}}})
 	track.SetView(0, 8)
 
-	clip := waveform.New(samples, waveform.Opt{OnSeek: func(fraction float64) {
-		track.SetCursor(1 + 6*fraction)
-	}})
+	clip := rasm.Init(&waveform.Waveform{
+		Samples: samples,
+		OnSeek: func(fraction float64) {
+			track.SetCursor(1 + 6*fraction)
+		},
+	})
 	clip.SetCursor(0.4)
 	track.SetEvents([]timeline.Event{{Start: 1, Duration: 6, Child: clip}})
 	// #endregion waveform

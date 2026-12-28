@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/diffview"
 )
@@ -11,7 +12,7 @@ import (
 func main() {
 	// #region diff-view
 	patch := "--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-var n = 1\n+var n = 2\n"
-	view := diffview.New(patch, diffview.Opt{Mode: diffview.SideBySide, Rows: 8})
+	view := rasm.Init(&diffview.DiffView{Patch: patch, Mode: diffview.SideBySide, Rows: 8})
 	// #endregion diff-view
 	example.Show("diff-view", 480, 300, view)
 }

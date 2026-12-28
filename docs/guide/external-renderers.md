@@ -15,7 +15,7 @@ uses WebGL.
 Ask whether the library can **render one frame without opening a window,
 creating a separate device, or presenting**.
 
-- **Yes:** use `viewport.Opt.Render` with a compatible backend. The result stays on the GPU.
+- **Yes:** use `viewport.Viewport.Render` with a compatible backend. The result stays on the GPU.
 - **Only with its own device:** check that one device can export textures,
   the other can import them, and both can synchronize access.
   Rasm has no portable foreign-texture importer. A texture ID
@@ -37,26 +37,26 @@ These are integration strategies, not bundled adapters:
 ## Connect a renderer
 
 Import `github.com/emad-elsaid/rasm/widgets/viewport`. For a stateless
-renderer, `viewport.New(viewport.Opt{Render: draw})` is enough. For an animated
+renderer, `viewport.Viewport` is enough. For an animated
 scene, connect the app's update and cleanup functions too:
 
 ```go
 var view *viewport.Viewport
-view = viewport.New(viewport.Opt{
-    Render: scene.Render,
-    Close:  scene.Close,
-    OnFrame: func() {
-        scene.Advance()
-        view.InvalidateContent()
-        view.Invalidate()
-        view.RequestFrame(time.Second / 60)
-    },
-    OnWheel: func(e *input.Event) int {
-        scene.Zoom(e.WheelY)
-        view.InvalidateContent()
-        view.Invalidate()
-        return 1
-    },
+view = rasm.Init(&viewport.Viewport{
+	Render: scene.Render,
+	Close:  scene.Close,
+	OnFrame: func() {
+		scene.Advance()
+		view.InvalidateContent()
+		view.Invalidate()
+		view.RequestFrame(time.Second / 60)
+	},
+	OnWheel: func(e *input.Event) int {
+		scene.Zoom(e.WheelY)
+		view.InvalidateContent()
+		view.Invalidate()
+		return 1
+	},
 })
 ```
 
@@ -94,7 +94,7 @@ func renderGL(draw func(fbo uint32, width, height int) error) gpu.RenderFunc {
 }
 ```
 
-Use `Render: renderGL(draw)` in the options. Resolve native functions with
+Set `Render: renderGL(draw)` on `viewport.Viewport`. Resolve native functions with
 `c.Device().(*gl.Device).ProcAddr` if needed. Set required graphics state on
 each call, attach your own depth buffer if needed, and write a complete
 premultiplied color image. Recheck size and attachment identity each frame.
@@ -153,13 +153,13 @@ For a renderer that only returns pixels, omit `Render` and use `Fallback`
 on both GPU and software hosts. Given a completed `*gpu.Pixmap` called `frame`:
 
 ```go
-view := viewport.New(viewport.Opt{
-    Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
-        if frame != nil {
-            rd.R.DrawImage(float32(r.Min.X), float32(r.Min.Y),
-                float32(r.Dx()), float32(r.Dy()), frame, nil, 1, 0)
-        }
-    },
+view := rasm.Init(&viewport.Viewport{
+	Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
+		if frame != nil {
+			rd.R.DrawImage(float32(r.Min.X), float32(r.Min.Y),
+				float32(r.Dx()), float32(r.Dy()), frame, nil, 1, 0)
+		}
+	},
 })
 ```
 

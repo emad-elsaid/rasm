@@ -52,6 +52,17 @@ func Changed(w Widget) {
 
 	n.Invalidate()
 
+	// WithChangeDispatch must call dispatchChange once synchronously with its own base.
+	if owner, ok := n.widget.(interface{ WithChangeDispatch(send func(*Base)) }); ok {
+		owner.WithChangeDispatch(dispatchChange)
+
+		return
+	}
+
+	dispatchChange(n)
+}
+
+func dispatchChange(n *Base) {
 	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
 		hook.beforeChange()
 	}

@@ -70,7 +70,7 @@ type canvasData struct {
 
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
 	rasm.Container
 	layout          frame.Layout
@@ -80,15 +80,28 @@ type Canvas struct {
 	data            canvasData
 }
 
-// New creates a canvas for display-list items.
-func New(o rasm.Opt) *Canvas {
-	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
+// Init binds the canvas at its final address.
+func (n *Canvas) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
-	o.Apply(n)
+	n.layout.InitLayout(rasm.InitBase(n, n.Mixed()))
+	n.caption.Decorate()
+}
 
-	return n
+// ChildCount includes the caption and the placed widgets.
+func (n *Canvas) ChildCount() int {
+	return 1 + n.Members().ChildCount()
+}
+
+// Child returns the caption first, followed by placed widgets.
+func (n *Canvas) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return n.Members().Child(i - 1)
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.
@@ -133,7 +146,7 @@ func (n *Canvas) SetChildLayout(child rasm.Widget, item frame.Item) bool {
 		return false
 	}
 
-	return n.layout.SetChildLayout(child, item)
+	return rasm.BaseOf(child) != &n.caption.Base && n.layout.SetChildLayout(child, item)
 }
 
 // Destroy discards the display list and picking state.
@@ -845,10 +858,10 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
 			rd.ClipPush(int(scalar.FloorF(ox+it.Clip[0])), int(scalar.FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
-			canvasItemDraw(rd, n.caption, ci, ox, oy)
+			canvasItemDraw(rd, &n.caption, ci, ox, oy)
 			rd.ClipPop()
 		} else {
-			canvasItemDraw(rd, n.caption, ci, ox, oy)
+			canvasItemDraw(rd, &n.caption, ci, ox, oy)
 		}
 	}
 

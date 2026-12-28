@@ -15,23 +15,39 @@ import (
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
-	caption *text.Text
 	rasm.Base
-	children rasm.Container
-	trace    scope.Trace
-	skin     bool
+	Input        image.Image // Init samples and releases this frame.
+	SkinToneLine bool
+
+	caption text.Text
+	trace   scope.Trace
 }
 
-// New analyzes a frame or displays an empty graticule for nil.
-func New(frame image.Image, o Opt) *Vectorscope {
-	w := &Vectorscope{skin: o.SkinToneLine}
-	rasm.InitBase(w, w.children.Component())
+// Init binds the vectorscope at its final address.
+func (w *Vectorscope) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	o.Apply(w)
-	w.SetImage(frame)
+	rasm.InitBase(w)
+	w.caption.Decorate()
+	w.SetImage(w.Input)
 
-	return w
+	w.Input = nil
+}
+
+// ChildCount reports the number of inline controls.
+func (*Vectorscope) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Vectorscope) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the plot as a read-only image.
@@ -83,7 +99,7 @@ func (w *Vectorscope) DrawTree(rd *rasm.Renderer) {
 	rd.R.Line(x-r, y, x+r, y, 1, grid)
 	rd.R.Line(x, y-r, x, y+r, 1, grid)
 
-	if w.skin {
+	if w.SkinToneLine {
 		rd.R.Line(x, y, x-0.47*r, y-0.84*r, 1, [4]float32{1, 0.72, 0.49, 0.7})
 	}
 

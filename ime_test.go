@@ -20,7 +20,7 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 
 	r := gpu.NewRaster(300, 200)
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -53,6 +53,10 @@ type imeTouchField struct {
 	layer *frameProbe
 }
 
+func (f *imeTouchField) Init() {
+	f.InitFor(f)
+}
+
 func (f *imeTouchField) TouchOverlay() rasm.Widget {
 	return f.layer
 }
@@ -61,17 +65,16 @@ func TestIME_Event(t *testing.T) {
 	for _, mode := range []string{"direct", "composing", "replacement"} {
 		t.Run("platform result dismisses original touch controls/"+mode, func(t *testing.T) {
 			original := newFrameProbe()
-			field := &imeTouchField{layer: original}
-			field.InitFor(field)
-			field.SetLive(true)
-			field.Configure("", "", rasm.Opt{}, func(string) {
+			field := &imeTouchField{layer: original, Live: true}
+
+			field.OnChange = func(string) {
 				require.Zero(t, original.frees)
 
 				if mode == "replacement" {
 					field.layer = newFrameProbe()
 					require.True(t, field.Ctx().ShowTouchOverlay())
 				}
-			})
+			}
 
 			s := coretest.New(field, 320, 160)
 
@@ -98,7 +101,7 @@ func TestIME_Event(t *testing.T) {
 
 	for _, popup := range []string{"explicit", "context", "palette"} {
 		t.Run("composition with "+popup, func(t *testing.T) {
-			field := textfield.New("", "draft", textfield.Opt{})
+			field := rasm.Init(&textfield.TextField{Text: "draft"})
 			s := coretest.New(field, 480, 320)
 
 			defer s.Close()
@@ -107,7 +110,7 @@ func TestIME_Event(t *testing.T) {
 
 			switch popup {
 			case "explicit":
-				m := menu.New(nil, menu.Opt{})
+				m := rasm.Init(&menu.Menu{})
 
 				m.Placement().CaptureKeys = true
 				s.Ctx.Popups.Open(m, field, nil)
@@ -132,7 +135,7 @@ func TestIME_Event(t *testing.T) {
 	}
 
 	t.Run("ImeTextFieldComposition", func(t *testing.T) {
-		ctx, n, r := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
+		ctx, n, r := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc"}))
 		ctx.FocusNode(n)
 		require.Same(t, &n.Base, ctx.Focus)
 
@@ -188,7 +191,7 @@ func TestIME_Event(t *testing.T) {
 	})
 
 	t.Run("ImeStartReplacesSelection", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
+		ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc"}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor, n.Edit.Caret = 0, 3
@@ -198,7 +201,7 @@ func TestIME_Event(t *testing.T) {
 	})
 
 	t.Run("ImeRejectsNumberAndMasked", func(t *testing.T) {
-		ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
+		ctx, num, _ := imeRig(t, rasm.Init(&number.Number{Value: 1}))
 		num.Activate()
 		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 
@@ -206,7 +209,7 @@ func TestIME_Event(t *testing.T) {
 		require.False(t, changed)
 		require.Equal(t, 0, st.Enabled)
 
-		ctx, n, _ := imeRig(t, textfield.New("", "secret", textfield.Opt{}))
+		ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "secret"}))
 		n.SetMask("*")
 		ctx.FocusNode(n)
 		require.NotNil(t, n.Edit)
@@ -217,7 +220,7 @@ func TestIME_Event(t *testing.T) {
 
 func TestIME_State(t *testing.T) {
 	t.Run("ImeStateReportsCaretRectChanges", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
+		ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc"}))
 		ctx.FocusNode(n)
 
 		te := n.Edit
@@ -237,8 +240,8 @@ func TestIME_State(t *testing.T) {
 	})
 
 	t.Run("ImeRestartOnAnotherField", func(t *testing.T) {
-		ctx, a, _ := imeRig(t, textfield.New("", "a", textfield.Opt{}))
-		b := textfield.New("", "", textfield.Opt{})
+		ctx, a, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "a"}))
+		b := rasm.Init(&textfield.TextField{})
 
 		b.Text = "b"
 		rasm.As[*column.Column](ctx.Root).Add(b)
@@ -258,7 +261,7 @@ func TestIME_State(t *testing.T) {
 }
 
 func TestIME_Commit(t *testing.T) {
-	ctx, n, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{}))
+	ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc"}))
 	ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
@@ -275,10 +278,11 @@ func TestIME_Commit(t *testing.T) {
 
 func TestIME_DeleteSurrounding(t *testing.T) {
 	t.Run("focus changes during live deletion", func(t *testing.T) {
-		next := textfield.New("", "safe", textfield.Opt{})
-		ctx, field, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{
-			Live: true, OnChange: func(string) { next.Activate() },
-		}))
+		next := rasm.Init(&textfield.TextField{Text: "safe"})
+		ctx, field, _ := imeRig(
+			t,
+			rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}),
+		)
 		rasm.As[*column.Column](ctx.Root).Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
@@ -290,7 +294,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	for _, cluster := range []string{"e\u0301", "🇯🇵", "👩‍💻"} {
 		t.Run(cluster, func(t *testing.T) {
 			value := "a" + cluster + "b"
-			ctx, n, _ := imeRig(t, textfield.New("", value, textfield.Opt{}))
+			ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: value}))
 			ctx.FocusNode(n)
 
 			n.Edit.Caret = 1 + len(cluster)
@@ -309,7 +313,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	}
 
 	t.Run("ImeDeleteSurroundingTextField", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, textfield.New("", "abcdef", textfield.Opt{}))
+		ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abcdef"}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor = -1
@@ -323,7 +327,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		require.Equal(t, "abcdef", n.Edit.Text)
 
 		// the window is clamped to rune starts: no half rune is deleted
-		ctx, n, _ = imeRig(t, textfield.New("", "aあい", textfield.Opt{}))
+		ctx, n, _ = imeRig(t, rasm.Init(&textfield.TextField{Text: "aあい"}))
 		ctx.FocusNode(n)
 
 		n.Edit.Anchor = -1
@@ -336,7 +340,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 	})
 
 	t.Run("ImeDeleteSurroundingIgnoresSelection", func(t *testing.T) {
-		ctx, n, _ := imeRig(t, textfield.New("", "abcdef", textfield.Opt{}))
+		ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abcdef"}))
 		ctx.FocusNode(n)
 
 		n.Edit.Caret = 3
@@ -350,7 +354,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 }
 
 func TestIME_TextFocus(t *testing.T) {
-	ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
+	ctx, num, _ := imeRig(t, rasm.Init(&number.Number{Value: 1}))
 	num.Activate()
 	require.False(t, ctx.IME.TextFocus())
 }

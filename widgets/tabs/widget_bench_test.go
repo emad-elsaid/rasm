@@ -21,11 +21,11 @@ func BenchmarkWidget(b *testing.B) {
 			for b.Loop() {
 				b.StopTimer()
 
-				n := New(pages, Opt{})
+				n := rasm.Init(&Tabs{Tabs: pages})
 				n.SetItems(titles)
 
 				for i := range extra {
-					extra[i] = text.New("", text.Opt{})
+					extra[i] = rasm.Init(&text.Text{})
 				}
 
 				b.StartTimer()
@@ -41,11 +41,11 @@ func BenchmarkWidget(b *testing.B) {
 		titles := make([]string, 2048)
 
 		for b.Loop() {
-			n := New(nil, Opt{})
+			n := rasm.Init(&Tabs{})
 			n.SetItems(titles)
 
 			for range titles {
-				n.Add(text.New("", text.Opt{}))
+				n.Add(rasm.Init(&text.Text{}))
 			}
 
 			n.Pages()
@@ -53,6 +53,6 @@ func BenchmarkWidget(b *testing.B) {
 	})
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]Tab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}, Opt{})
+		return rasm.Init(&Tabs{Tabs: []Tab{{Title: "Scene", Page: rasm.Init(&text.Text{Text: "Scene"})}}})
 	})
 }

@@ -26,7 +26,6 @@ var fireShader string // shared: every fireball compiles the same embedded shade
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
 	rasm.Base
-	children           rasm.Container
 	message            text.Text
 	timer              rasm.Timer
 	last               time.Time
@@ -35,18 +34,29 @@ type Fireball struct {
 	brightness, hue    float64
 }
 
-// New creates a flame at normal speed and brightness.
-func New() *Fireball {
-	f := &Fireball{
-		speed:       1,
-		heightScale: 1,
-		brightness:  1,
-		hue:         30,
+// Init prepares the fireball at its final address.
+func (f *Fireball) Init() {
+	if f.Widget() != nil {
+		return
 	}
-	rasm.InitBase(f, f.children.Component())
-	f.message.InitCaption(&f.children)
 
-	return f
+	f.speed, f.heightScale, f.brightness, f.hue = 1, 1, 1, 30
+	rasm.InitBase(f)
+	f.message.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Fireball) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (f *Fireball) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &f.message
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies the flame preview.
@@ -113,11 +123,16 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 // Controls builds an inspector bound to the flame.
 func (f *Fireball) Controls() *column.Column {
 	control := func(label string, value *float64, low, high float64) *slider.Slider {
-		return slider.New(label, *value, slider.Opt{
-			Min:       &low,
-			Max:       &high,
-			Default:   new(*value),
-			Precision: new(2),
+		return rasm.Init(&slider.Slider{
+			Label:      label,
+			Value:      *value,
+			Vmin:       low,
+			HasMin:     true,
+			Vmax:       high,
+			HasMax:     true,
+			Defval:     *value,
+			DefaultSet: true,
+			Precision:  2,
 			OnChange: func(v float64) {
 				*value = v
 
@@ -127,30 +142,29 @@ func (f *Fireball) Controls() *column.Column {
 	}
 	hue := control("Hue", &f.hue, 0, 360)
 	preset := func(name string, degrees float64) *button.Button {
-		return button.New(name, button.Opt{
-			OnClick: func() { hue.SetValue(degrees) },
-		})
+		return rasm.Init(&button.Button{Caption: text.Text{Text: name}, OnClick: func() { hue.SetValue(degrees) }})
 	}
 
-	return column.New(
-		column.Opt{},
-		panel.New("Flame",
-			panel.Opt{},
-			control("Height", &f.heightScale, .25, 1.4),
-			control("Speed", &f.speed, 0, 2),
-		),
-		panel.New("Light",
-			panel.Opt{},
-			control("Brightness", &f.brightness, .15, 2),
-			hue,
-			row.New(
-				row.Opt{},
-				preset("Amber", 30),
-				preset("Blue", 215),
-				preset("Green", 120),
-			),
-		),
-	)
+	return rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&panel.Panel{
+				Title:   "Flame",
+				Content: []rasm.Widget{control("Height", &f.heightScale, .25, 1.4), control("Speed", &f.speed, 0, 2)},
+			}),
+			rasm.Init(&panel.Panel{
+				Title: "Light",
+				Content: []rasm.Widget{
+					control("Brightness", &f.brightness, .15, 2),
+					hue,
+					rasm.Init(
+						&row.Row{
+							Content: []rasm.Widget{preset("Amber", 30), preset("Blue", 215), preset("Green", 120)},
+						},
+					),
+				},
+			}),
+		},
+	})
 }
 
 // #endregion fireball-controls

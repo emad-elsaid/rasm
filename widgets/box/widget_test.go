@@ -17,7 +17,7 @@ func TestBox_Draw(t *testing.T) {
 		r := gpu.NewRaster(100, 60)
 		rd.BeginFrame(r, 100, 60)
 
-		box := New(Opt{})
+		box := rasm.Init(&Box{})
 
 		box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 		rasm.DrawTree(box, rd)
@@ -45,7 +45,7 @@ func TestBox_Draw(t *testing.T) {
 			NoEmboss:    1,
 		}
 
-		n := New(Opt{})
+		n := rasm.Init(&Box{})
 
 		n.X, n.Y, n.W, n.H = 0, 0, 40, 30
 		n.Corners = rasm.CnrAll
@@ -73,6 +73,6 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestNew(t *testing.T) {
-	require.Equal(t, "box", New(Opt{}).Type())
+func TestBox_Init(t *testing.T) {
+	require.Equal(t, "box", rasm.Init(&Box{}).Type())
 }

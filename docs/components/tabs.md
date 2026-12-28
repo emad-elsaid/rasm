@@ -1,4 +1,4 @@
-# `tabs.New`
+# `tabs.Tabs`
 
 Shows one page at a time beneath a horizontal tab strip.
 
@@ -9,10 +9,9 @@ Selecting the page again respects its `SetVisible` setting.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `pages` | `[]tabs.Tab` | Pages with `Title` and `Page`. A `nil` page shows no content. |
-| `tabs.Opt.Current` | `int` | Initially selected page index. Defaults to `0`. |
-| `tabs.Opt.OnChange` | `func(int)` | Called with the new selected index. |
-| `tabs.Opt.Opt` | `Opt` | Shared component options. |
+| `Tabs` | `[]tabs.Tab` | Pages with `Title` and `Page`. A `nil` page shows no content. |
+| `Current` | `int` | Initially selected page index. Defaults to `0`. |
+| `OnChange` | `func(int)` | Called with the new selected index. |
 
 ## Update pages
 

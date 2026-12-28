@@ -16,19 +16,29 @@ import (
 
 // SelectionMenu displays actions for the focused editor without taking focus.
 type SelectionMenu struct {
+	Editor rasm.Widget
 	rasm.Base
-	layout flex.Layout
+	layout  flex.Layout
+	buttons [4]button.Button
 }
 
-// New builds a touch toolbar for an editor.
-func New(editor rasm.Widget) *SelectionMenu {
-	w := &SelectionMenu{}
-	w.layout.InitFor(w, flex.Opt{Gap: new(0), Resolve: actionSize}, nil)
+// Init binds the selectionmenu at its final address.
+func (w *SelectionMenu) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	owner := rasm.BaseOf(editor)
+	if rasm.BaseOf(w.Editor) == nil {
+		panic("selectionmenu: missing editor")
+	}
 
-	for _, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
-		b := button.New(string(action), button.Opt{Flat: true})
+	owner := rasm.BaseOf(w.Editor)
+
+	for i, action := range [...]editing.Action{editing.Cut, editing.Copy, editing.Paste, editing.SelectAll} {
+		b := &w.buttons[i]
+
+		b.Caption.Text = string(action)
+		b.Flat = true
 
 		b.OnClick = func() {
 			if ctx := owner.Ctx(); ctx != nil && ctx.Focus == owner {
@@ -39,10 +49,24 @@ func New(editor rasm.Widget) *SelectionMenu {
 				}
 			}
 		}
-		w.layout.Add(b)
 	}
 
-	return w
+	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout.Bind(w, nil)
+}
+
+// ChildCount includes every editing action.
+func (w *SelectionMenu) ChildCount() int {
+	return len(w.buttons)
+}
+
+// Child returns an action button in toolbar order.
+func (w *SelectionMenu) Child(i int) rasm.Widget {
+	if i >= 0 && i < len(w.buttons) {
+		return &w.buttons[i]
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies the touch toolbar.
@@ -74,11 +98,6 @@ func (w *SelectionMenu) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
 }
 
-// Detached clears layout rules for a removed action.
-func (w *SelectionMenu) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
-}
-
 // DrawTree paints the common surface and the button captions in menu colors.
 func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 	rd.RoundBox(
@@ -102,7 +121,7 @@ func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.
 	caption := rasm.As[*button.Button](child).DisplayText()
 	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
 
-	item.Basis = new(float32(width))
+	item.Basis = float32(width)
 
 	return item
 }

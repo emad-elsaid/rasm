@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -17,16 +18,29 @@ import (
 
 func main() {
 	// #region tour-form
-	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, text.New("Name", text.Opt{}),
-		textfield.New("", "Cube", textfield.Opt{}),
-	),
-		row.New(row.Opt{}, number.New("Count", 42, number.Opt{Integer: true}),
-			dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
-		),
-		row.New(row.Opt{}, button.New("OK", button.Opt{OnClick: func() {}}),
-			button.New("Cancel", button.Opt{OnClick: func() {}}),
-		),
-	)
+	form := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{{}},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&textfield.TextField{Text: "Cube"}),
+				},
+			}),
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(&number.Number{Label: "Count", Value: 42, Integer: true}),
+					rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
+				},
+			}),
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+				},
+			}),
+		},
+	})
 	// #endregion tour-form
 	example.Show("tour-form", 520, 230, form)
 }

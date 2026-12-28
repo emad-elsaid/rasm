@@ -4,15 +4,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 )
 
 func main() {
 	// #region code-view
-	snippet := codeview.New("fmt.Println(42)", codeview.Opt{
-		Language: "go", LineNumbers: true, MaxLines: 6,
-	})
+	snippet := rasm.Init(&codeview.Codeview{Source: "fmt.Println(42)", Language: "go", LineNumbers: true, MaxLines: 6})
 	// #endregion code-view
 	example.Show("code-view", 480, 300, snippet)
 }

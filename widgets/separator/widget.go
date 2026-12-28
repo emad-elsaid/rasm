@@ -8,6 +8,9 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 )
 
+// NoSpace requests a one-pixel separator instead of the default half unit.
+const NoSpace = -1
+
 // Separator reserves space with an optional dividing line.
 type Separator struct {
 	Vertical, Line bool
@@ -15,21 +18,20 @@ type Separator struct {
 	rasm.Base
 }
 
-// New creates vertical space, optionally with a line.
-func New(o Opt) *Separator {
-	n := &Separator{Factor: 0.5}
-	rasm.InitBase(n)
-	o.Apply(n)
-
-	if o.Factor != nil {
-		n.SetFactor(*o.Factor)
+// Init binds the separator at its final address.
+func (w *Separator) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	if o.Line {
-		n.SetLine(true)
-	}
+	rasm.InitBase(w)
 
-	return n
+	switch w.Factor {
+	case 0:
+		w.Factor = 0.5
+	case NoSpace:
+		w.Factor = 0
+	}
 }
 
 // WidgetInfo returns the separator widget's class metadata.
