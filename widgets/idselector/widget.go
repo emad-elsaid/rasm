@@ -109,6 +109,14 @@ func (w *IDSelector) SetEnabled(on bool) {
 	}
 }
 
+// InvalidateContent selects a directly edited name on redraw.
+func (w *IDSelector) InvalidateContent() {
+	if w.Name.Text != w.committed {
+		w.selection = nil
+		w.syncBrowse()
+	}
+}
+
 // ChildUndo captures the selected name and identity for browser and name edits.
 func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 	if child != &w.Browse.Base && child != &w.Name.Base {
