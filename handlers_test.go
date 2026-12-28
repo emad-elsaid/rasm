@@ -147,6 +147,40 @@ func TestReplace(t *testing.T) {
 }
 
 func TestOn(t *testing.T) {
+	t.Run("bound click remount skips only the stale raw event", func(t *testing.T) {
+		var calls []string
+
+		record := func() { calls = append(calls, "click") }
+		click := ClickAction(record)
+		n := InitBase(&Base{}, &click)
+
+		n.On = func(Event) { calls = append(calls, "raw") }
+		On(n, Handlers{})
+
+		e := ClickEvent{N: n}
+		n.On(e)
+		require.Equal(t, []string{"click", "raw"}, calls)
+
+		ctx := NewContext(n)
+
+		click = func() {
+			ctx.Free()
+			t.Cleanup(NewContext(n).Free)
+		}
+
+		calls = nil
+
+		ctx.Deliver(n, e)
+		require.True(t, ctx.closed)
+		require.NotNil(t, n.Ctx())
+		require.Empty(t, calls)
+
+		click = record
+
+		n.Ctx().Deliver(n, e)
+		require.Equal(t, []string{"click", "raw"}, calls)
+	})
+
 	t.Run("HandlerFields", func(t *testing.T) {
 		pkg := kernelTypes(t)
 		ht, ok := pkg.Scope().Lookup("Handlers").Type().Underlying().(*types.Struct)

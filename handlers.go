@@ -93,10 +93,18 @@ func attach(n *Base, h *Handlers) {
 	n.click.bind(h)
 
 	n.handler = h
+	if prev == nil {
+		n.On = func(e Event) { dispatch(h, e) }
+
+		return
+	}
+
 	n.On = func(e Event) {
+		ctx := n.Ctx()
+
 		dispatch(h, e)
 
-		if prev != nil {
+		if ctx == nil || !ctx.closed && n.Ctx() == ctx {
 			prev(e)
 		}
 	}
