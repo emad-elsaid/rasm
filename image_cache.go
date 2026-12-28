@@ -91,10 +91,7 @@ func (c *ImageCache) Poll() int {
 		}
 
 		if next == nil {
-			s.waiters = slices.DeleteFunc(s.waiters, func(view imageDamage) bool { return view.pending == fit })
-			if s.idle == nil {
-				c.retainIdle(s)
-			}
+			c.failFit(s, fit)
 
 			return
 		}
@@ -109,7 +106,7 @@ func (c *ImageCache) Poll() int {
 		}
 
 		for i, view := range s.waiters {
-			if view.pending == fit || (old != nil && view.key == old.Key) {
+			if view.pending == fit || c.resolvedFit(src, view.pending) == fit || (old != nil && view.key == old.Key) {
 				s.waiters[i].key = next.Key
 				s.waiters[i].pending = imbuf.ImageFit{}
 
@@ -208,6 +205,36 @@ func (c *ImageCache) Exit() {
 // Tick advances visible animations and damages changed rectangles.
 func (c *ImageCache) Tick() bool {
 	return c.tickVisible(nil)
+}
+
+func (c *ImageCache) failFit(s *imageSource, fit imbuf.ImageFit) {
+	_, pending := c.store.Peek(s.path, c.resolvedFit(s.path, fit))
+	if pending.BoxW > 0 {
+		for i, view := range s.waiters {
+			if view.pending == fit {
+				s.waiters[i].pending = pending
+			}
+		}
+
+		return
+	}
+
+	s.waiters = slices.DeleteFunc(s.waiters, func(view imageDamage) bool { return view.pending == fit })
+	if s.idle == nil {
+		c.retainIdle(s)
+	}
+}
+
+func (c *ImageCache) resolvedFit(src string, pending imbuf.ImageFit) imbuf.ImageFit {
+	if pending.Fit < imbuf.FitWhole {
+		return pending
+	}
+
+	pending.Fit -= imbuf.FitWhole
+
+	fit, _ := c.store.Whole(src, c.headerLocked(src), pending)
+
+	return fit
 }
 
 func (c *ImageCache) currentEpoch() imageEpoch {

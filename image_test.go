@@ -1344,6 +1344,68 @@ func TestImageCache_Scaled(t *testing.T) {
 	}
 }
 
+func TestImageCache_PeekWholeLocked(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		resolvedFirst bool
+		failFirst     bool
+	}{
+		{"deferred fails then resolved succeeds", false, true},
+		{"resolved fails then deferred succeeds", true, true},
+		{"deferred succeeds then resolved fails", false, false},
+		{"resolved succeeds then deferred fails", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache := NewImageCache()
+			ctx := &Context{images: cache}
+			path := writeCachePNG(t, 4, 4)
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+
+			lookup := imageSubscription{source: path, want: imgFit(), epoch: cache.currentEpoch()}
+			_, first, ok := cache.lookupWhole(&lookup)
+			require.True(t, ok)
+
+			ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+			frame, sub, _ := ref.drawFrame(ctx, imgFit(), false, false)
+			require.Nil(t, frame)
+
+			_, ok = cache.Info(path)
+			require.True(t, ok)
+
+			_, second, ok := cache.lookupWhole(&lookup)
+			require.True(t, ok)
+			require.Equal(t, 2, cache.Stats().Pending)
+
+			rect := Pixels(0, 0, 4, 4)
+			sub.register(ctx, rect, gpu.PixmapKey{})
+			require.Empty(t, ctx.pending)
+
+			if tc.resolvedFirst {
+				first, second = second, first
+			}
+
+			a, b := data, []byte("invalid")
+			if tc.failFirst {
+				a, b = b, a
+			}
+
+			require.Equal(t, !tc.failFirst, cache.run(first, a))
+			require.Equal(t, 1, cache.Poll())
+
+			if tc.failFirst {
+				require.Empty(t, ctx.pending)
+			} else {
+				require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+			}
+
+			require.Equal(t, tc.failFirst, cache.run(second, b))
+			require.Equal(t, 1, cache.Poll())
+			require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+		})
+	}
+}
+
 func TestImageSubscription_Register(t *testing.T) {
 	t.Run("resize after joining retained fit", func(t *testing.T) {
 		cache := NewImageCache()
