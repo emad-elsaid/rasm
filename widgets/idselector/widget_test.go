@@ -113,31 +113,39 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 }
 
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
-	for _, target := range []string{"B", "Y"} {
-		t.Run("paste callback sets name to "+target, func(t *testing.T) {
+	for _, tc := range []struct {
+		paste, target string
+		redirect      bool
+		want          []string
+	}{
+		{"X", "B", false, []string{"X", "B"}},
+		{"X", "Y", true, []string{"X", "Y"}},
+		{"B", "Y", false, []string{"A", "Y"}},
+	} {
+		t.Run("paste "+tc.paste+" then set name to "+tc.target, func(t *testing.T) {
 			w, s := selectorSession("A")
 
 			defer s.Close()
 
 			w.OnChange = func(string) {
 				w.OnChange = nil
-				if target == "Y" {
+				if tc.redirect {
 					w.SetValueSilent("B")
 				}
 
-				w.Name.SetValueString(target)
+				w.Name.SetValueString(tc.target)
 			}
 
-			pasteName(s, w, "X")
-			require.Equal(t, []string{"X", target}, w.Names())
-			require.Equal(t, target, w.Value())
+			pasteName(s, w, tc.paste)
+			require.Equal(t, tc.want, w.Names())
+			require.Equal(t, tc.target, w.Value())
 
 			require.True(t, s.Ctx.History.Undo())
 			require.Equal(t, []string{"A", "B"}, w.Names())
 			require.Equal(t, "A", w.Value())
 			require.True(t, s.Ctx.History.Redo())
-			require.Equal(t, []string{"X", target}, w.Names())
-			require.Equal(t, target, w.Value())
+			require.Equal(t, tc.want, w.Names())
+			require.Equal(t, tc.target, w.Value())
 		})
 	}
 

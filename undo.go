@@ -181,7 +181,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 			}
 
 			if kind != UndoNumber || entry.kind != kind {
-				return entry.pending && kind == UndoText && (entry.kind == UndoText || entry.kind == UndoTextReplace)
+				return entry.pending && kind == UndoText && entry.kind == UndoText
 			}
 
 			entry.revision = 0
