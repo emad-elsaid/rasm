@@ -7,7 +7,7 @@ A determinate progress bar. The drawing clamps its value to 0..1.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Factor` | `float64` | Progress fraction. |
-| `Caption` | `text.Text` | Optional text inside the bar. |
+| `Text` | `text.Text` | Optional text inside the bar. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled` | `bool` | start with input turned off. |
 | `Hidden` | `bool` | start hidden. |

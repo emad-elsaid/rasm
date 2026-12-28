@@ -66,9 +66,9 @@ func main() {
 		Left: sidebar{
 			Padding: 10,
 			Title:   text.Text{Text: "Draft"},
-			Edit:    button.Button{Caption: text.Text{Text: "Edit title"}},
-			Resize:  button.Button{Caption: text.Text{Text: "Toggle divider"}},
-			Publish: button.Button{Caption: text.Text{Text: "Publish"}},
+			Edit:    button.Button{Text: text.Text{Text: "Edit title"}},
+			Resize:  button.Button{Text: text.Text{Text: "Toggle divider"}},
+			Publish: button.Button{Text: text.Text{Text: "Publish"}},
 		},
 		Right: text.Text{Text: "Preview"},
 	}
@@ -79,7 +79,7 @@ func main() {
 	s.Edit.OnClick = func() {
 		s.Title.Text = "New draft"
 		s.Title.Bold = true
-		s.Publish.Caption.Text = "Publish changes"
+		s.Publish.Text.Text = "Publish changes"
 		s.Redraw()
 	}
 	s.Resize.OnClick = func() {
@@ -89,7 +89,7 @@ func main() {
 		w.Right.Text = s.Title.Text
 		s.Title.Text = "Draft"
 		s.Title.Bold = false
-		s.Publish.Caption.Text = "Publish"
+		s.Publish.Text.Text = "Publish"
 
 		w.Ctx().Redraw()
 	}

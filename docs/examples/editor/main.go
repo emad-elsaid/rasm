@@ -76,7 +76,7 @@ func newEditor() *editor {
 		&text.Text{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()},
 	)
 	e.discard = rasm.Init(
-		&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
+		&button.Button{Text: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
 	)
 	e.notice = rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -156,7 +156,7 @@ func (e *editor) warn(msg string, quit bool) {
 
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
 	return rasm.Init(
-		&button.Button{Caption: text.Text{Icon: icon}, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click},
+		&button.Button{Icon: icon, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click},
 	)
 }
 
@@ -206,7 +206,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		}
 	}
 	file := rasm.Init(&menubutton.Menubutton{
-		Caption: text.Text{Text: "File", Icon: icons.Text()}, Items: []menu.Item{
+		Text: text.Text{Text: "File", Icon: icons.Text()}, Items: []menu.Item{
 			{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
 			{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
 			menu.Separator(),
@@ -220,7 +220,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 	})
 
 	p.title = rasm.Init(
-		&button.Button{Caption: text.Text{Icon: icons.DownArrowHlt()}, OnClick: func() { e.showDocuments(p) }},
+		&button.Button{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }},
 	)
 
 	return rasm.Init(&areaheader.Areaheader{

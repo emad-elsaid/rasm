@@ -19,7 +19,7 @@ import (
 
 func TestTimeline_Init(t *testing.T) {
 	t.Run("event edges follow fractional time and track divisions", func(t *testing.T) {
-		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Event"}})
+		child := rasm.Init(&button.Button{Text: text.Text{Text: "Event"}})
 		w := rasm.Init(&timeline.Timeline{Rows: 2})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Track: 1, Child: child}})
 		rasm.Arrange(w, 0.25, 0.125, 202, 101, rasm.NewRenderer())
@@ -214,8 +214,8 @@ func TestTimeline_Init(t *testing.T) {
 		require.InDelta(t, 80.0, end, 0)
 	})
 	t.Run("fixed headers and full child width under clipping", func(t *testing.T) {
-		a := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
-		b := rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
+		a := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
+		b := rasm.Init(&button.Button{Text: text.Text{Text: "B"}})
 		w := rasm.Init(
 			&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}},
 		)
@@ -332,7 +332,7 @@ func TestTimeline_Init(t *testing.T) {
 	})
 	t.Run("child input and replacement", func(t *testing.T) {
 		clicks := 0
-		b := rasm.Init(&button.Button{Caption: text.Text{Text: "clip"}, OnClick: func() { clicks++ }})
+		b := rasm.Init(&button.Button{Text: text.Text{Text: "clip"}, OnClick: func() { clicks++ }})
 		w := rasm.Init(&timeline.Timeline{})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Child: b}})
 
@@ -365,7 +365,7 @@ func TestTimeline_Init(t *testing.T) {
 		require.Nil(t, b.Parent())
 	})
 	t.Run("detached child no longer intercepts selection", func(t *testing.T) {
-		b := rasm.Init(&button.Button{Caption: text.Text{Text: "clip"}})
+		b := rasm.Init(&button.Button{Text: text.Text{Text: "clip"}})
 		w := rasm.Init(&timeline.Timeline{})
 		w.SetEvents([]timeline.Event{{Duration: 1}, {Duration: 1, Child: b}})
 

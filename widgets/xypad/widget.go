@@ -296,7 +296,7 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.Label.Place(caption, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.PresentPadded(caption, c.Text, rasm.AlignLeft, rd.Pad())
 }
 
 // LabelValue returns the control's label.

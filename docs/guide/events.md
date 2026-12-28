@@ -9,7 +9,7 @@ count := 0
 label := rasm.Init(&text.Text{Text: "0"})
 
 button := rasm.Init(&button.Button{
-	Caption: text.Text{Text: "+1"},
+	Text:    text.Text{Text: "+1"},
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))

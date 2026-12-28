@@ -710,8 +710,8 @@ func (i *Inspector) properties() rasm.Widget {
 
 func (i *Inspector) header() rasm.Widget {
 	status := rasm.Init(&badge.Badge{
-		Caption: text.Text{Text: "Attached", Color: &colors.Color{1, 1, 1, 1}},
-		BG:      &colors.Color{0.08, 0.38, 0.3, 1},
+		Text: text.Text{Text: "Attached", Color: &colors.Color{1, 1, 1, 1}},
+		BG:   &colors.Color{0.08, 0.38, 0.3, 1},
 	})
 	controls := rasm.Init(&row.Row{
 		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
@@ -730,7 +730,7 @@ func (i *Inspector) emptyPane() *column.Column {
 			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
 			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C", Icon: icons.Eyedropper()},
+				Text: text.Text{Text: "Pick widget    Ctrl+Shift+C", Icon: icons.Eyedropper()},
 
 				OnClick: func() { i.pick(true) },
 			}),
@@ -750,7 +750,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
 	i.undoButton = rasm.Init(
-		&button.Button{Caption: text.Text{Text: "Undo edit", Icon: icons.LoopBack()}, OnClick: i.undoEdit},
+		&button.Button{Text: text.Text{Text: "Undo edit", Icon: icons.LoopBack()}, OnClick: i.undoEdit},
 	)
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
@@ -811,7 +811,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 
 func (i *Inspector) inspectFocusButton() rasm.Widget {
 	return rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Inspect focus"},
+		Text:    text.Text{Text: "Inspect focus"},
 		Flat:    true,
 		OnClick: func() { i.reveal(i.ctx.Focus) },
 	})
@@ -2159,5 +2159,5 @@ func action(title string, fn func()) *button.Button {
 		icon = icons.Play()
 	}
 
-	return rasm.Init(&button.Button{Caption: text.Text{Text: title, Icon: icon}, OnClick: fn})
+	return rasm.Init(&button.Button{Text: text.Text{Text: title, Icon: icon}, OnClick: fn})
 }

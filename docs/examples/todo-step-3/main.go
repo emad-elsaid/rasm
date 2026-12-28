@@ -32,7 +32,7 @@ func main() {
 				Content: []rasm.Widget{
 					rasm.Init(&textfield.TextField{Label: "Task", Placeholder: "Write a task"}),
 					rasm.Init(&button.Button{
-						Caption: text.Text{Text: "Add"},
+						Text: text.Text{Text: "Add"},
 						OnClick: func() {
 							tasks.Add(
 								rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "New task"})}}),

@@ -232,7 +232,7 @@ func TestPanel_Drag(t *testing.T) {
 	})
 	t.Run("frame heading is excluded but content counts", func(t *testing.T) {
 		root := rasm.Init(&frame.Frame{})
-		root.Caption.SetText("Settings")
+		root.SetText("Settings")
 
 		var move [2]int
 
@@ -1409,7 +1409,7 @@ func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
 func TestPanel_Press(t *testing.T) {
 	t.Run("PanelToggle", func(t *testing.T) {
 		opened := true
-		hdr := rasm.Init(&button.Button{Caption: text.Text{Text: "H"}})
+		hdr := rasm.Init(&button.Button{Text: text.Text{Text: "H"}})
 		p := rasm.Init(&Panel{
 			Title:    text.Text{Text: "First"},
 			Header:   []rasm.Widget{hdr},

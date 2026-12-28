@@ -33,7 +33,7 @@ func mount(t *testing.T, v *ZoomView) (*rasm.Context, *gpu.Raster) {
 
 func TestZoomView_Wheel(t *testing.T) {
 	clicks := 0
-	child := rasm.Init(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: func() { clicks++ }})
+	child := rasm.Init(&button.Button{Text: text.Text{Text: "Inspect"}, OnClick: func() { clicks++ }})
 	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)
 	x, y := child.X+10, child.Y+10
@@ -106,14 +106,14 @@ func TestZoomView_Arrange(t *testing.T) {
 
 		clicks := 0
 
-		v.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}, OnClick: func() { clicks++ }}))
+		v.Add(rasm.Init(&button.Button{Text: text.Text{Text: "Open"}, OnClick: func() { clicks++ }}))
 		s.Frame()
 		s.Click(8, 8, 0)
 		require.Equal(t, 1, clicks)
 	})
 
 	t.Run("fractional pan and zoom survive placement", func(t *testing.T) {
-		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Zoom"}})
+		child := rasm.Init(&button.Button{Text: text.Text{Text: "Zoom"}})
 		v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 		v.SetView(0.25, -0.125, 1.125)
 
@@ -197,7 +197,7 @@ func TestZoomView_Arrange(t *testing.T) {
 }
 
 func TestZoomView_DrawTree(t *testing.T) {
-	child := rasm.Init(&button.Button{Caption: text.Text{Text: "Overflow"}})
+	child := rasm.Init(&button.Button{Text: text.Text{Text: "Overflow"}})
 	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)
 	v.SetView(-80, -40, 8)

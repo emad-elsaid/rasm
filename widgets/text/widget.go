@@ -42,7 +42,7 @@ type rotationCache map[rotKey]*rotEntry
 // Text displays text, an icon, or an image.
 type Text struct {
 	rasm.Base
-	rasm.ImageData
+	ImageData               rasm.ImageData
 	Text                    string
 	Icon                    icons.Icon
 	Color                   *colors.Color // Nil uses the theme, including for control captions.
@@ -158,7 +158,7 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 
 	if s == "" {
 		value.Clear()
-		name.Place(r, ink, rasm.AlignCenter, rd.Pad())
+		name.PresentPadded(r, ink, rasm.AlignCenter, rd.Pad())
 
 		return
 	}
@@ -166,7 +166,7 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 	left := r
 
 	left.Max.X = int(float32(r.Max.X) - PlainWidth(rd, s) - float32(rd.Pad()))
-	name.Place(left, ink, rasm.AlignLeft, rd.Pad())
+	name.PresentPadded(left, ink, rasm.AlignLeft, rd.Pad())
 	value.Plain(r, s, ink, rasm.AlignRight, rd.Pad())
 }
 
@@ -177,7 +177,7 @@ func (*Text) WidgetInfo() rasm.Metadata {
 
 // Measure returns the unwrapped width and the height at the current wrap width.
 func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
-	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
+	if iw, ih, ok := w.ImageData.ImageSize(); ok && w.Text == "" {
 		return float32(iw), float32(ih)
 	}
 
@@ -216,8 +216,8 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	}
 
 	rect := rasm.NodeRect(w)
-	if rasm.NodeHasImage(w) {
-		rd.DrawNodeImage(&w.Base, rect, rasm.AlphaOr(w, 1, 0.5))
+	if w.ImageData.HasImage() {
+		rd.DrawNodeImage(&w.ImageData, rect, rasm.AlphaOr(w, 1, 0.5))
 
 		if w.Text == "" {
 			return
@@ -263,13 +263,6 @@ func (w *Text) SetText(s string) {
 	w.Invalidate()
 }
 
-// SetIcon selects the leading icon and requests layout.
-func (w *Text) SetIcon(id icons.Icon) {
-	w.Icon = id
-	w.Relayout()
-	w.Invalidate()
-}
-
 // SetColor overrides the theme's text color.
 func (w *Text) SetColor(c colors.Color) {
 	w.Color = &c
@@ -280,11 +273,6 @@ func (w *Text) SetColor(c colors.Color) {
 func (w *Text) SetTextAlign(a int) {
 	w.Align = a
 	w.Invalidate()
-}
-
-// SetBold toggles bold text and requests layout.
-func (w *Text) SetBold(on bool) {
-	w.UpdateStyle(&w.Bold, on, true)
 }
 
 // PaintRotated draws text a quarter turn clockwise.
@@ -439,11 +427,11 @@ func (w *Text) Width(rd *rasm.Renderer, s string) float32 {
 
 // Present positions the caption and its leading icon for the upcoming child draw.
 func (w *Text) Present(box image.Rectangle, ink [4]uint8, align int) {
-	w.Place(box, ink, align, -1)
+	w.PresentPadded(box, ink, align, -1)
 }
 
-// Place positions the current text with explicit horizontal padding.
-func (w *Text) Place(box image.Rectangle, ink [4]uint8, align, pad int) {
+// PresentPadded positions the current text with explicit horizontal padding.
+func (w *Text) PresentPadded(box image.Rectangle, ink [4]uint8, align, pad int) {
 	w.box, w.ink, w.Align = box, ink, align
 	w.positioned = false
 	w.pad, w.choiceIcon = pad, nil
@@ -452,7 +440,7 @@ func (w *Text) Place(box image.Rectangle, ink [4]uint8, align, pad int) {
 // Plain supplies a text-only caption with explicit horizontal padding.
 func (w *Text) Plain(box image.Rectangle, s string, ink [4]uint8, align, pad int) {
 	w.Text = s
-	w.Place(box, ink, align, pad)
+	w.PresentPadded(box, ink, align, pad)
 }
 
 // Choice dims the caption icon or its override while idle.

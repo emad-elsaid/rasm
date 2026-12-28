@@ -55,11 +55,11 @@ func buildScene() *scene {
 
 	s.header = rasm.Init(&areaheader.Areaheader{})
 
-	view := rasm.Init(&button.Button{Caption: text.Text{Text: "View"}})
+	view := rasm.Init(&button.Button{Text: text.Text{Text: "View"}})
 
 	sep := rasm.Init(&separator.Separator{})
 
-	opts := rasm.Init(&button.Button{Caption: text.Text{Text: "Options"}})
+	opts := rasm.Init(&button.Button{Text: text.Text{Text: "Options"}})
 
 	s.header.Add(view)
 	s.header.Add(sep)
@@ -106,7 +106,7 @@ func (s *scene) addSidebar(body *row.Row) {
 }
 
 func (s *scene) addFrame(body *row.Row) {
-	s.frame = &frame.Frame{Caption: text.Text{Text: "Editor Frame"}, Padding: 8}
+	s.frame = &frame.Frame{Text: text.Text{Text: "Editor Frame"}, Padding: 8}
 
 	body.Add(s.frame)
 

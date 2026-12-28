@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region badge
-	status := &badge.Badge{Caption: text.Text{Text: "Running"}}
+	status := &badge.Badge{Text: text.Text{Text: "Running"}}
 	// #endregion badge
 	example.Show("badge", 480, 300, status)
 }

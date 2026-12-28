@@ -77,7 +77,7 @@ func (w *Breadcrumb) InvalidateContent() {
 		}
 
 		w.trail.Add(&button.Button{
-			Caption:  text.Text{Text: name},
+			Text:     text.Text{Text: name},
 			Tooltip:  tooltip.Text("Go to " + name),
 			Disabled: !w.Enabled(),
 			Flat:     true,

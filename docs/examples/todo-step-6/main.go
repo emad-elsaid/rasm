@@ -79,7 +79,7 @@ func buildWindow(a *app.App) *app.Window {
 				Content: []rasm.Widget{
 					titleInput,
 					rasm.Init(&button.Button{
-						Caption: text.Text{Text: "Add"},
+						Text: text.Text{Text: "Add"},
 						OnClick: func() {
 							title := strings.TrimSpace(draftTitle)
 							if title == "" {

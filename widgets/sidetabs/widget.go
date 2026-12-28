@@ -16,7 +16,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -274,7 +273,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 
 		b := rasm.As[*button.Button](child)
 
-		b.Caption.Icon = n.iconAt(i)
+		b.Icon = n.iconAt(i)
 		if title := titles[i]; b.TooltipText() != title {
 			b.SetTooltip(tooltip.Text(title))
 		}
@@ -497,7 +496,7 @@ func (n *Sidetabs) clickButton(b *rasm.Base) {
 }
 
 func (n *Sidetabs) addButton(i int) *rasm.Base {
-	b := &button.Button{Caption: text.Text{Icon: n.iconAt(i)}, Tooltip: tooltip.Text(n.Items[i]), Flat: true}
+	b := &button.Button{Icon: n.iconAt(i), Tooltip: tooltip.Text(n.Items[i]), Flat: true}
 
 	b.OnClick = func() { n.clickButton(&b.Base) }
 	n.AddControl(rasm.InitWidget(b))

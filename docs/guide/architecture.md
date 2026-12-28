@@ -89,7 +89,7 @@ show := func() {
 	}
 }
 window.Bind("f12", show)
-root.Add(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: show})
+root.Add(&button.Button{Text: text.Text{Text: "Inspect"}, OnClick: show})
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -237,8 +237,8 @@ can move a page without moving its caption.
 
 ### Change control values
 
-Controls such as buttons use a `text.Text` child for the caption.
-Call `button.DisplayText()` to read the caption and `button.Caption.SetText("Save")` to change it.
+The button embeds `text.Text` and returns `&button.Text` from `button.Child(0)`.
+Call `button.DisplayText()` to read the caption and `button.SetText("Save")` to change it.
 
 ```go
 area := rasm.Init(&textarea.Textarea{Text: "Draft", Rows: 8})
@@ -328,7 +328,7 @@ rasm.Init(&column.Column{
 	Content: []rasm.Widget{
 		&text.Text{Text: "Name", Bold: true},
 		&textfield.TextField{Text: "Cube"},
-		&button.Button{Caption: text.Text{Text: "Save"}, OnClick: save},
+		&button.Button{Text: text.Text{Text: "Save"}, OnClick: save},
 	},
 })
 ```
@@ -364,11 +364,13 @@ The rule is one-way:
 names a leaf widget type.
 
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
-  `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`.
+  `Invalidate`, `NodeRect`, `AlphaOr`, `StateOf`.
 - **Editing**: `EditNext`, `RecordUndo`, `RecordUndoPair`.
   `Context.History.Limit` counts entries. Undo keeps the newest gesture intact
   even when it exceeds the limit and removes older gestures as a whole.
-- **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
+- **Drawing**: pass the widget's `*rasm.ImageData` to `Renderer.DrawNodeImage`
+  or `Renderer.DrawNodeImageFit`. `ImageData.HasImage()` reports whether the
+  widget has a source, even before the image loads.
   `ctx.RD.Sample(x, y)` reads a packed pixel from the last rendered buffer.
   The channel order is alpha, red, green, and blue.
 - **Behaviors**: the kernel checks optional interfaces such as `rasm.Measurer`,

@@ -79,7 +79,7 @@ func (w *pollingWindow) PollPending() {
 }
 
 func TestWindow_Show(t *testing.T) {
-	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Inspect"}})
+	b := rasm.Init(&button.Button{Text: text.Text{Text: "Inspect"}})
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 	ctx := coretest.Bind(root)
 
@@ -178,7 +178,7 @@ func TestWindow_Show(t *testing.T) {
 		f := tools.view.picker
 		tools.panel.Press(f.X+5, f.Y+5, 0)
 		tools.panel.Release(f.X+5, f.Y+5, 0)
-		root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Added"}}))
+		root.Add(rasm.Init(&button.Button{Text: text.Text{Text: "Added"}}))
 		ctx.Motion(b.X+5, b.Y+5, 0)
 		ctx.Press(b.X+5, b.Y+5, 0)
 		ctx.Release(b.X+5, b.Y+5, 0)

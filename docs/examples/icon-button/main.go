@@ -7,7 +7,6 @@ import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -18,14 +17,14 @@ func main() {
 	}
 
 	// #region icon-button
-	node := &button.Button{Caption: text.Text{Icon: icons.Trash()}}
+	node := &button.Button{Icon: icons.Trash()}
 	// #endregion icon-button
 	example.Show("icon-button", 440, 100, node)
 }
 
 func alternate() {
 	// #region icon-button-alternate
-	node := &button.Button{Caption: text.Text{Icon: icons.Preferences()}, Flat: true}
+	node := &button.Button{Icon: icons.Preferences(), Flat: true}
 	// #endregion icon-button-alternate
 	example.Show("icon-button", 440, 100, node)
 }

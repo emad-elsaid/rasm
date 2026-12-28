@@ -120,19 +120,19 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 					}),
 					rasm.Init(&column.Column{Content: []rasm.Widget{title, description}}),
 					rasm.Init(&button.Button{
-						Caption: text.Text{Icon: icons.TriaUp()},
+						Icon:    icons.TriaUp(),
 						Flat:    true,
 						Tooltip: tooltip.Text("Move task up"),
 						OnClick: func() { list.moveTask(item, -1) },
 					}),
 					rasm.Init(&button.Button{
-						Caption: text.Text{Icon: icons.TriaDown()},
+						Icon:    icons.TriaDown(),
 						Flat:    true,
 						Tooltip: tooltip.Text("Move task down"),
 						OnClick: func() { list.moveTask(item, 1) },
 					}),
 					rasm.Init(&button.Button{
-						Caption: text.Text{Icon: icons.X()},
+						Icon:    icons.X(),
 						Flat:    true,
 						Tooltip: tooltip.Text("Delete task"),
 						OnClick: func() { list.removeTask(item) },
@@ -170,7 +170,7 @@ func (list *taskList) addPanel() *panel.Panel {
 			rasm.Init(&text.Text{Text: "Description (optional)", Color: &list.muted}),
 			descriptionInput,
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Add task"},
+				Text: text.Text{Text: "Add task"},
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
 					if title == "" {

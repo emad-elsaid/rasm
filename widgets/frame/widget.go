@@ -113,8 +113,8 @@ func (l *Layout) Destroy() {
 
 // Frame lays out children using pack, grid, or place.
 type Frame struct {
-	Content     []rasm.Widget
-	Caption     text.Text
+	Content []rasm.Widget
+	text.Text
 	CachePaint  bool // Only for static content whose draw callbacks may be skipped.
 	NoPropagate bool
 	rasm.Base
@@ -158,7 +158,7 @@ func (w *Frame) Init() {
 	}
 
 	w.layout.InitLayout(rasm.InitBase(w, w.Mixed()))
-	w.Caption.Decorate()
+	w.Decorate()
 
 	for _, child := range w.Content {
 		w.Add(child)
@@ -175,7 +175,7 @@ func (w *Frame) ChildCount() int {
 // Child returns a layout child or the trailing heading.
 func (w *Frame) Child(i int) rasm.Widget {
 	if i == w.Members().ChildCount() {
-		return &w.Caption
+		return &w.Text
 	}
 
 	return w.Members().Child(i)
@@ -185,11 +185,6 @@ func (w *Frame) Child(i int) rasm.Widget {
 func (w *Frame) SetBG(c colors.Color) {
 	w.BG = c
 	w.Invalidate()
-}
-
-// DisplayText returns the optional frame heading.
-func (w *Frame) DisplayText() string {
-	return w.Caption.Text
 }
 
 // WidgetInfo returns the frame widget's class metadata.
@@ -209,7 +204,7 @@ func (w *Frame) ChildLayout(child rasm.Widget) Item {
 
 // SetChildLayout assigns pack, grid or place rules to a direct child.
 func (w *Frame) SetChildLayout(child rasm.Widget, item Item) bool {
-	return rasm.BaseOf(child) != &w.Caption.Base && w.layout.SetChildLayout(child, item)
+	return rasm.BaseOf(child) != &w.Text.Base && w.layout.SetChildLayout(child, item)
 }
 
 // Destroy clears grid weights and minimum sizes.
@@ -240,7 +235,7 @@ func (w *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
-	if n.Caption.Visible() && n.DisplayText() != "" {
+	if n.Text.Visible() && n.DisplayText() != "" {
 		return 1.25 * rd.LayoutUnit()
 	}
 
@@ -586,7 +581,7 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 
 // IndependentSize reports whether a child's size can change without affecting the frame request.
 func (w *Frame) IndependentSize(child *rasm.Base) bool {
-	if w.Widget() != w || child == &w.Caption.Base {
+	if w.Widget() != w || child == &w.Text.Base {
 		return false
 	}
 
@@ -609,7 +604,7 @@ func (w *Frame) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	width, height = max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, w) != 0 {
-		width = max(width, w.Caption.Width(rd, w.Caption.Text)+2*rd.LayoutUnit())
+		width = max(width, w.Width(rd, w.DisplayText())+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -634,8 +629,8 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	translate := t == 0
 
 	for _, c := range w.ChildBases() {
-		if c == &w.Caption.Base {
-			w.Caption.Fit(rd)
+		if c == &w.Text.Base {
+			w.Fit(rd)
 
 			continue
 		}
@@ -666,7 +661,7 @@ func (w *Frame) Draw(rd *rasm.Renderer) {
 			colors.RGBA(rd.Theme.PanelHeader))
 
 		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
-		w.Caption.Paint(rd, tr, w.Caption.Text, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		w.Paint(rd, tr, w.DisplayText(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	} else if w.BG[3] > 0 {
 		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BG)
 	}

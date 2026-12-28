@@ -983,9 +983,10 @@ func TestImagePassBegin(t *testing.T) {
 	require.Zero(t, imageNextDue(a))
 }
 
-func TestNodeImageRef(t *testing.T) {
+func TestImageData_HasImage(t *testing.T) {
 	n := newTestImageWidget()
 	require.Same(t, n.BaseWidget(), n.owner)
+	require.False(t, n.HasImage())
 
 	rgba := []byte{
 		255, 0, 0, 255, 0, 255, 0, 255,
@@ -998,29 +999,28 @@ func TestNodeImageRef(t *testing.T) {
 	require.Equal(t, 2, w)
 	require.Equal(t, 2, h)
 
-	r := nodeImageRef(n.BaseWidget())
-	require.Equal(t, imageRefOwned, r.kind)
-	require.Equal(t, uint32(0xFFFF0000), r.owned.Pixels(0)[0])
+	require.True(t, n.HasImage())
+	require.Equal(t, imageRefOwned, n.ref.kind)
+	require.Equal(t, uint32(0xFFFF0000), n.ref.owned.Pixels(0)[0])
 
-	key := r.owned.Key
+	key := n.ref.owned.Key
 
 	n.SetImage(rgba, 2, 2)
 
-	reused := key == r.owned.Key
+	reused := key == n.ref.owned.Key
 	require.True(t, reused)
 
 	rgba[0] = 0
 	n.SetImage(rgba, 2, 2)
 
-	rekeyed := key != r.owned.Key
+	rekeyed := key != n.ref.owned.Key
 	require.True(t, rekeyed)
 
 	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
 	n.SetImBuf(ib)
 
-	r = nodeImageRef(n.BaseWidget())
-	require.Equal(t, imageRefBorrowed, r.kind)
-	require.Same(t, ib, r.borrowed)
+	require.Equal(t, imageRefBorrowed, n.ref.kind)
+	require.Same(t, ib, n.ref.borrowed)
 
 	w, h, ok = n.ImageSize()
 	require.True(t, ok)
@@ -1029,9 +1029,9 @@ func TestNodeImageRef(t *testing.T) {
 
 	n.SetImageSourceFS(nil, "/tmp/nope.png", FitCover)
 
-	r = nodeImageRef(n.BaseWidget())
-	require.Equal(t, imageRefSource, r.kind)
-	require.Equal(t, "/tmp/nope.png", r.source.path)
+	require.True(t, n.HasImage())
+	require.Equal(t, imageRefSource, n.ref.kind)
+	require.Equal(t, "/tmp/nope.png", n.ref.source.path)
 	require.Equal(t, FitCover, n.ImageFit)
 
 	n.SetImageFrame(-4)
@@ -1040,7 +1040,7 @@ func TestNodeImageRef(t *testing.T) {
 	require.Equal(t, 3, n.ImageFrame)
 
 	n.SetImage(nil, 0, 0)
-	require.Nil(t, nodeImageRef(n.BaseWidget()))
+	require.False(t, n.HasImage())
 }
 
 type imageOpen func(string) (fs.File, error)
@@ -1220,7 +1220,7 @@ func TestImageData_SetImageSourceFS(t *testing.T) {
 		require.Equal(t, [2]int{4, 4}, [2]int{w, h})
 
 		cache := ctx.ImageCache()
-		key, data := nodeImageRef(n.BaseWidget()).source.resolve(cache.currentEpoch())
+		key, data := n.ref.source.resolve(cache.currentEpoch())
 		require.NotNil(t, testAnimFrame(cache, ctx, key, data))
 	})
 }
@@ -1574,7 +1574,7 @@ func TestImageFile_DrawWhole(t *testing.T) {
 			rd := testFrame(gpu.NewRaster(4, 4))
 
 			cache.Poll()
-			rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 1, [4]float32{0, 0, 4, 4}, 1)
+			rd.DrawNodeImageFit(&n.ImageData, FitContain, 1, [4]float32{0, 0, 4, 4}, 1)
 
 			var pass *imagePass
 

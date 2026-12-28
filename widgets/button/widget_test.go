@@ -34,18 +34,18 @@ func TestButton_Init(t *testing.T) {
 	})
 
 	t.Run("Parent keeps the original caption and handler across remounts", func(t *testing.T) {
-		b := &Button{Caption: text.Text{Text: "Save"}}
+		b := &Button{Text: text.Text{Text: "Save"}}
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 		s := coretest.New(root, 160, 60)
 
 		defer s.Close()
 
-		require.Same(t, b, b.Caption.ParentWidget())
-		require.Same(t, &b.Caption, b.Base.Child(0))
-		require.False(t, root.Add(&b.Caption))
-		require.Nil(t, rasm.Replace(b, &b.Caption, &text.Text{}))
-		b.Caption.Free()
-		require.Same(t, b, b.Caption.ParentWidget())
+		require.Same(t, b, b.Text.ParentWidget())
+		require.Same(t, &b.Text, b.Base.Child(0))
+		require.False(t, root.Add(&b.Text))
+		require.Nil(t, rasm.Replace(b, &b.Text, &text.Text{}))
+		b.Text.Free()
+		require.Same(t, b, b.Text.ParentWidget())
 
 		calls := 0
 
@@ -60,13 +60,15 @@ func TestButton_Init(t *testing.T) {
 	t.Run("literal", func(t *testing.T) {
 		var clicks int
 
-		b := Button{Caption: text.Text{Text: "OK"}, OnClick: func() { clicks++ }}
+		b := Button{Text: text.Text{Text: "OK"}, OnClick: func() { clicks++ }}
 		b.Init()
 		b.Init()
 
 		require.Same(t, &b, b.Widget())
-		require.Same(t, &b.Caption, b.Child(0))
-		require.True(t, b.Caption.IsCaption())
+		require.Same(t, &b.Text, b.Child(0))
+		require.Same(t, &b.Base, b.OwnerBase())
+		require.Same(t, &b.Text.Base, b.Text.ImageData.OwnerBase())
+		require.True(t, b.IsCaption())
 		require.True(t, b.Embossed())
 		require.Equal(t, 1, b.ChildCount())
 		require.Nil(t, b.Child(-1))
@@ -80,7 +82,7 @@ func TestButton_Init(t *testing.T) {
 		before := s.Frame()
 		width := rasm.NaturalW(&b, s.Ctx.RD)
 
-		b.Caption.Text = "Save all documents"
+		b.Text.Text = "Save all documents"
 		b.Relayout()
 		b.Invalidate()
 
@@ -88,7 +90,7 @@ func TestButton_Init(t *testing.T) {
 		require.Greater(t, rasm.NaturalW(&b, s.Ctx.RD), width)
 		require.NotEqual(t, before.Pixels(), after.Pixels())
 
-		fresh := coretest.New(rasm.Init(&Button{Caption: text.Text{Text: "Save all documents"}}), 260, 32)
+		fresh := coretest.New(rasm.Init(&Button{Text: text.Text{Text: "Save all documents"}}), 260, 32)
 		defer fresh.Close()
 
 		require.Equal(t, fresh.Frame().Pixels(), after.Pixels())
@@ -108,11 +110,11 @@ func TestButton_Init(t *testing.T) {
 		defer ctx.Free()
 
 		clicks := 0
-		btn := rasm.Init(&Button{Caption: text.Text{Text: "Run", Icon: icons.Play()}, OnClick: func() { clicks++ }})
+		btn := rasm.Init(&Button{Text: text.Text{Text: "Run", Icon: icons.Play()}, OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
 		require.Equal(t, "Run", btn.DisplayText())
-		require.Equal(t, icons.Play(), btn.Caption.Icon)
+		require.Equal(t, icons.Play(), btn.Icon)
 
 		rasm.Click(btn)
 		require.Equal(t, 1, clicks)
@@ -120,13 +122,13 @@ func TestButton_Init(t *testing.T) {
 		rasm.NodeKey(btn, &input.Event{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
-		off := rasm.Init(&Button{Caption: text.Text{Text: "Off"}, Disabled: true, OnClick: func() { clicks++ }})
+		off := rasm.Init(&Button{Text: text.Text{Text: "Off"}, Disabled: true, OnClick: func() { clicks++ }})
 		root.Add(off)
 		rasm.Click(off)
 		rasm.NodeKey(off, &input.Event{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
-		ib := rasm.Init(&Button{Caption: text.Text{Icon: icons.Add()}, Flat: true, OnClick: func() { clicks++ }})
+		ib := rasm.Init(&Button{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
 		require.False(t, ib.Embossed())
 		rasm.Click(ib)
 		require.Equal(t, 3, clicks)
@@ -264,7 +266,7 @@ func TestButton_Click(t *testing.T) {
 	t.Run("Changing the handler replaces the original", func(t *testing.T) {
 		var calls []string
 
-		button := rasm.Init(&Button{Caption: text.Text{Text: "Save"}, OnClick: func() { calls = append(calls, "old") }})
+		button := rasm.Init(&Button{Text: text.Text{Text: "Save"}, OnClick: func() { calls = append(calls, "old") }})
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{button}})
 		s := coretest.New(root, 150, 32)
 
@@ -298,7 +300,7 @@ func TestButton_Click(t *testing.T) {
 		require.Equal(t, []string{"event", "current", "event"}, calls)
 	})
 
-	b := rasm.Init(&Button{Caption: text.Text{Text: "Run"}})
+	b := rasm.Init(&Button{Text: text.Text{Text: "Run"}})
 	ctx := rasm.NewContext(b)
 
 	defer ctx.Free()
@@ -330,16 +332,16 @@ func TestButton_Click(t *testing.T) {
 
 func TestButton_SetActiveDefault(t *testing.T) {
 	rd := rasm.NewRenderer()
-	b := rasm.Init(&Button{Caption: text.Text{Text: "Save"}})
+	b := rasm.Init(&Button{Text: text.Text{Text: "Save"}})
 	require.Zero(t, rasm.StateOf(b)&(rasm.STNoEmboss|rasm.STActiveDefault))
 	b.SetActiveDefault(true)
 	require.NotZero(t, rasm.StateOf(&b.Base)&rasm.STActiveDefault)
 	b.SetActiveDefault(false)
 	require.Zero(t, rasm.StateOf(b)&rasm.STActiveDefault)
 
-	icon := rasm.Init(&Button{Flat: true, Caption: text.Text{Icon: icons.File()}})
+	icon := rasm.Init(&Button{Flat: true, Icon: icons.File()})
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
-	require.NotZero(t, icon.Caption.Icon)
+	require.NotZero(t, icon.Icon)
 
 	w, h := rasm.Natural(icon, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
@@ -348,23 +350,25 @@ func TestButton_SetActiveDefault(t *testing.T) {
 
 func TestButton_Measure(t *testing.T) {
 	t.Run("Caption weight affects the measured width", func(t *testing.T) {
-		b := rasm.Init(&Button{Caption: text.Text{Text: "Save all open documents", Icon: icons.Play()}})
+		b := rasm.Init(&Button{Text: text.Text{Text: "Save all open documents", Icon: icons.Play()}})
 		s := coretest.New(b, 400, 32)
 
 		defer s.Close()
 
 		rd := s.Ctx.RD
 		plain := rasm.NaturalW(b, rd)
-		b.Caption.SetBold(true)
+
+		b.Bold = true
+		b.Redraw()
 		s.Frame()
 
-		want := plain + rd.TextWidth(b.Caption.Text, true) - rd.TextWidth(b.Caption.Text, false)
+		want := plain + rd.TextWidth(b.DisplayText(), true) - rd.TextWidth(b.DisplayText(), false)
 		require.Greater(t, want, plain)
 		require.InDelta(t, want, rasm.NaturalW(b, rd), 0.001)
 	})
 
 	rd := rasm.NewRenderer()
-	b := rasm.Init(&Button{Caption: text.Text{Text: "Hi"}})
+	b := rasm.Init(&Button{Text: text.Text{Text: "Hi"}})
 	w, h := rasm.Natural(b, rd)
 	require.InDelta(t, rd.Unit(), h, 0)
 	require.GreaterOrEqual(t, w, float32(3*rd.Unit()))
@@ -374,7 +378,7 @@ func TestButton_Measure(t *testing.T) {
 	w, _ = rasm.Natural(empty, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
 	empty.SetLabel("Accessible name")
-	empty.Caption.SetText("Save changes")
+	empty.SetText("Save changes")
 	require.Greater(t, rasm.NaturalW(empty, rd), w)
 	require.Equal(t, "Accessible name", empty.LabelValue())
 	require.Equal(t, "Save changes", empty.DisplayText())
@@ -384,7 +388,7 @@ func TestButton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(label string) []uint32 {
-		n := rasm.Init(&Button{Caption: text.Text{Text: label}})
+		n := rasm.Init(&Button{Text: text.Text{Text: label}})
 
 		n.SetImageSourceFS(nil, "/nonexistent/button.png", rasm.FitContain)
 

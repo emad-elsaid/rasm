@@ -49,14 +49,14 @@ func TestBadge_Draw(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		textColor := colors.Color{0.9, 0.9, 0.85, 1}
 		b := rasm.Init(&badge.Badge{
-			Caption: text.Text{Text: "ready", Color: &textColor},
+			Text:    text.Text{Text: "ready", Color: &textColor},
 			Tooltip: tooltip.Text("last build"),
 			BG:      &accent,
 		})
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
 		require.Equal(t, "last build", b.TooltipText())
-		require.Same(t, &b.Caption, b.Child(0))
+		require.Same(t, &b.Text, b.Child(0))
 
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 		ctx := rasm.NewContext(root)
@@ -77,7 +77,7 @@ func TestBadge_Draw(t *testing.T) {
 
 		before := append([]uint32(nil), r.Pixels()...)
 
-		b.Caption.SetColor(colors.Color{1, 0, 0, 1})
+		b.SetColor(colors.Color{1, 0, 0, 1})
 
 		_, drawErr = ctx.Render(r, 160, 60, false)
 		require.NoError(t, drawErr)
@@ -101,7 +101,7 @@ func TestBadge_Draw(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		render := func(disabled bool) (uint32, uint32, uint32) {
 			b := rasm.Init(&badge.Badge{
-				Caption:  text.Text{Text: "ready", Color: &colors.Color{1, 0, 0, 1}},
+				Text:     text.Text{Text: "ready", Color: &colors.Color{1, 0, 0, 1}},
 				Disabled: disabled,
 				BG:       &accent,
 			})

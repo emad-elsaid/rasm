@@ -44,7 +44,7 @@ func main() {
 	right := rasm.Init(&text.Text{Text: "Right pane"})
 	panes := rasm.Init(&split.Split{Left: left, Right: right})
 	start := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Move divider"},
+		Text: text.Text{Text: "Move divider"},
 		OnClick: func() {
 			host := &preview{panes: panes, saved: panes.Factor()}
 			panes.Ctx().BeginModal(rasm.Init(&screenmodal.ScreenModal{Host: host}))

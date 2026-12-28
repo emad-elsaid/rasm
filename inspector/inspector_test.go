@@ -24,7 +24,7 @@ import (
 func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
 	t.Helper()
 
-	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Pick"}, OnClick: click})
+	b := rasm.Init(&button.Button{Text: text.Text{Text: "Pick"}, OnClick: click})
 	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 	t.Cleanup(ctx.Free)
 	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
@@ -108,7 +108,7 @@ func TestAttach(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
 
-		pop := rasm.Init(&button.Button{Caption: text.Text{Text: "Menu"}})
+		pop := rasm.Init(&button.Button{Text: text.Text{Text: "Menu"}})
 		ctx.Popups.Open(pop, b, nil)
 
 		defer ctx.Popups.CloseAll()

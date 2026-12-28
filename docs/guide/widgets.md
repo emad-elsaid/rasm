@@ -23,9 +23,9 @@ For a group that grows, add pointers to the container.
 
 ## Text and actions
 
-Use `text.Text` for static text and inline captions. Set `Caption` on buttons, badges, progress bars, menu buttons, popovers, and frames. Panels and disclosures use `Title`. Checkboxes and numeric controls use `Label`.
+Use `text.Text` for static text and inline captions. Buttons, badges, progress bars, menu buttons, popovers, and frames embed `text.Text` as a child. Panels and disclosures use `Title`. Checkboxes and numeric controls use `Label`.
 
-Call `status.Caption.SetText("Ready")` to update a badge and request layout. The parent initializes the caption when it joins the widget tree.
+Call `status.SetText("Ready")` to update a badge and request layout. The parent initializes the caption when it joins the widget tree.
 
 - [Documents and developer tools](/reference/components#documents-and-developer-tools)
 - [Streaming chat](/guide/chat)
@@ -95,7 +95,7 @@ or use the embedded button to jump to the camera pan.
 ## Icons
 
 Import `github.com/emad-elsaid/rasm/icons` and pass icons directly, for example
-`button.Button{Caption: text.Text{Icon: icons.Play()}}`. Go links only the artwork
+`button.Button{Icon: icons.Play()}`. Go links only the artwork
 that your app and its widgets reference.
 
 ::: example icons

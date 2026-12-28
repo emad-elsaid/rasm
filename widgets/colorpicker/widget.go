@@ -318,7 +318,7 @@ func (p *ColorPicker) initFields() {
 	p.Hex.Label = "Hex"
 	p.Hex.BeforeChange = p.hexChanged
 
-	p.Dropper.Caption.Icon = icons.Eyedropper()
+	p.Dropper.Icon = icons.Eyedropper()
 	p.Dropper.Tooltip = tooltip.Text("Sample a color from the window")
 	p.Dropper.OnClick = p.sample
 }

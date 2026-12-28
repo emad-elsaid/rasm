@@ -78,7 +78,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 	// The checkbox already reserved space for the label.
-	b.Label.Place(r, w.Text, rasm.AlignLeft, 0)
+	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, 0)
 }
 
 // WidgetInfo places the checkbox in the shared toggle drag group.

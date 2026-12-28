@@ -74,14 +74,14 @@ func newDemo() (*app.Window, *demo) {
 	})
 
 	v.play = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Pause"},
+		Text: text.Text{Text: "Pause"},
 		OnClick: func() {
 			v.spin(!v.spinning)
 		},
 	})
 
 	reset := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Front"},
+		Text: text.Text{Text: "Front"},
 		OnClick: func() {
 			v.spin(false)
 
@@ -180,10 +180,10 @@ func (v *demo) spin(on bool) {
 	v.last = time.Time{}
 
 	if on {
-		v.play.Caption.SetText("Pause")
+		v.play.SetText("Pause")
 		v.view.RequestFrame(0)
 	} else {
-		v.play.Caption.SetText("Spin")
+		v.play.SetText("Spin")
 	}
 }
 

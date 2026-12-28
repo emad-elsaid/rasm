@@ -194,7 +194,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 	t.Run("adding a control damages the frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		layer := rasm.Init(
-			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "First"}})}},
+			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Text: text.Text{Text: "First"}})}},
 		)
 
 		owner.overlay = layer
@@ -206,7 +206,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 		before := slices.Clone(r.Pixels())
 
-		layer.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Second"}}))
+		layer.Add(rasm.Init(&button.Button{Text: text.Text{Text: "Second"}}))
 
 		regions, err := ctx.Render(r, 300, 200, false)
 		require.NoError(t, err)
@@ -216,7 +216,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("scale changes at fixed bounds", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Scale"}})
+		child := rasm.Init(&button.Button{Text: text.Text{Text: "Scale"}})
 
 		owner.overlay = rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		ctx.Focus = &owner.Base
@@ -234,7 +234,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 	t.Run("configuration and view notifications", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		child := rasm.Init(&button.Button{Caption: text.Text{Text: "Events"}})
+		child := rasm.Init(&button.Button{Text: text.Text{Text: "Events"}})
 		child.SetEvents(true)
 		child.SetViewEvents(true)
 
@@ -284,7 +284,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 			if control == "field in popover" {
 				owner.overlay = rasm.Init(&column.Column{
 					Content: []rasm.Widget{
-						rasm.Init(&popover.Popover{Caption: text.Text{Text: "Edit"}, Content: []rasm.Widget{target}}),
+						rasm.Init(&popover.Popover{Text: text.Text{Text: "Edit"}, Content: []rasm.Widget{target}}),
 					},
 				})
 			}
@@ -317,10 +317,10 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("keyboard fallback ignores a lifted finger", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
-		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
+		under := rasm.Init(&button.Button{Text: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
 		rasm.As[*column.Column](ctx.Root).Add(under)
 
-		owner.overlay = rasm.Init(&button.Button{Caption: text.Text{Text: "Copy"}, OnClick: ctx.HideTouchOverlay})
+		owner.overlay = rasm.Init(&button.Button{Text: text.Text{Text: "Copy"}, OnClick: ctx.HideTouchOverlay})
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
 
@@ -385,7 +385,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("disabled overlay parent blocks its button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		child := rasm.Init(&button.Button{
-			Caption: text.Text{Text: "Action"},
+			Text:    text.Text{Text: "Action"},
 			OnClick: func() { t.Error("clicked disabled overlay") },
 		})
 		layer := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
@@ -406,10 +406,10 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("disabled control blocks the underlying button", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
-		under := rasm.Init(&button.Button{Caption: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
+		under := rasm.Init(&button.Button{Text: text.Text{Text: "Under"}, OnClick: func() { clicks++ }})
 		rasm.As[*column.Column](ctx.Root).Add(under)
 
-		layer := rasm.Init(&button.Button{Caption: text.Text{Text: "Disabled"}, OnClick: func() { clicks++ }})
+		layer := rasm.Init(&button.Button{Text: text.Text{Text: "Disabled"}, OnClick: func() { clicks++ }})
 		layer.SetEnabled(false)
 
 		owner.overlay = layer
@@ -488,7 +488,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 func TestContext_ForgetInput(t *testing.T) {
 	t.Run("self-releasing overlay clears its pixels", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
-		layer := rasm.Init(&button.Button{Caption: text.Text{Text: "Close"}})
+		layer := rasm.Init(&button.Button{Text: text.Text{Text: "Close"}})
 
 		layer.OnClick = layer.Free
 		owner.overlay = layer

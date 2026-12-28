@@ -79,7 +79,7 @@ func (n *Image) Measure(rd *rasm.Renderer) (width, height float32) {
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.DrawNodeImageFit(&n.Base, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
+	rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 }
 
 // WidgetInfo exposes the image as noninteractive content.

@@ -152,7 +152,7 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 ```go
 clicked := false
 button := &button.Button{
-    Caption: text.Text{Text: "Go"},
+    Text:    text.Text{Text: "Go"},
     OnClick: func() { clicked = true },
 }
 a := app.New()

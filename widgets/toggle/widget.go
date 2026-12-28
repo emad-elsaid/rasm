@@ -136,5 +136,5 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
-	b.Label.Place(r, w.Text, rasm.AlignLeft, rd.Pad())
+	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, rd.Pad())
 }

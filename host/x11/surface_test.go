@@ -414,7 +414,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -442,7 +442,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	compare()
 
 	// a partial redraw must not leave stale pixels
-	child.Caption.SetText("B")
+	child.SetText("B")
 	require.NoError(t, win.RenderNow())
 	compare()
 }
@@ -519,7 +519,7 @@ func liveScene() *rasm.Base {
 
 	for range 3 {
 		line := rasm.Init(&row.Row{})
-		m := &progress.Progress{Factor: 0.7, Caption: text.Text{Text: "70%"}}
+		m := &progress.Progress{Factor: 0.7, Text: text.Text{Text: "70%"}}
 
 		line.Add(m)
 		line.SetItem(m, flex.Item{})

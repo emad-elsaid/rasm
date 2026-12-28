@@ -39,7 +39,7 @@ func TestRenderer_DrawNodeImageFit(t *testing.T) {
 		})
 
 		rd := testFrame(gpu.NewRaster(4, 4))
-		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		rd.DrawNodeImageFit(&n.ImageData, FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
 		require.Equal(t, []image.Rectangle{Pixels(0, 0, 4, 4)}, ctx.pending)
 		require.Zero(t, cache.Stats().Sources)
 	})
@@ -70,13 +70,13 @@ func TestRenderer_DrawNodeImageFit(t *testing.T) {
 		rd := testFrame(gpu.NewRaster(4, 4))
 
 		rd.ViewScale = 2
-		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		rd.DrawNodeImageFit(&n.ImageData, FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
 		require.Positive(t, calls)
 		require.Zero(t, cache.Stats().Sources)
 		require.Zero(t, cache.Stats().Entries)
 		require.Zero(t, imageNextDue(ctx))
 
-		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		rd.DrawNodeImageFit(&n.ImageData, FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
 		require.NotZero(t, imageNextDue(ctx))
 	})
 
@@ -99,7 +99,7 @@ func TestRenderer_DrawNodeImageFit(t *testing.T) {
 		n.SetImageSourceFS(nil, writeGIF(t), FitContain)
 
 		rd := testFrame(gpu.NewRaster(4, 4))
-		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		rd.DrawNodeImageFit(&n.ImageData, FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
 		require.NotZero(t, imageNextDue(ctx))
 		require.Same(t, outer, ctx.imagePass.cache)
 	})
@@ -115,7 +115,7 @@ func TestRenderer_DrawNodeImageFit(t *testing.T) {
 	n.SetImageSourceFS(nil, writeGIF(t), FitContain)
 
 	rd := testFrame(gpu.NewRaster(4, 4))
-	rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+	rd.DrawNodeImageFit(&n.ImageData, FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
 	require.NotZero(t, imageNextDue(ctx))
 	ctx.SetImageCache(nil)
 	require.Zero(t, cache.Stats().Sources)

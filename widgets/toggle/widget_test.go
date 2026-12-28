@@ -95,8 +95,7 @@ func TestToggle_Draw(t *testing.T) {
 }
 
 func TestToggle_SetIconOn(t *testing.T) {
-	n := rasm.Init(&Toggle{})
-	n.Label.SetIcon(icons.Add())
+	n := rasm.Init(&Toggle{Label: text.Text{Icon: icons.Add()}})
 	n.SetIconOn(icons.Remove())
 	require.Equal(t, icons.Remove(), n.IconOn)
 	n.SetIconOn(icons.Icon{})

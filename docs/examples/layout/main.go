@@ -32,8 +32,8 @@ func main() {
 			fields,
 			&row.Row{
 				Content: []rasm.Widget{
-					&button.Button{Caption: text.Text{Text: "OK"}},
-					&button.Button{Caption: text.Text{Text: "Cancel"}},
+					&button.Button{Text: text.Text{Text: "OK"}},
+					&button.Button{Text: text.Text{Text: "Cancel"}},
 				},
 			},
 		},

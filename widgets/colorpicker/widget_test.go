@@ -174,7 +174,7 @@ func TestColorPicker_Init(t *testing.T) {
 
 		require.InDelta(t, 1, p.Tabs.Value, 0) // HSV
 		require.Equal(t, "Hex", p.Hex.Label)
-		require.NotZero(t, p.Dropper.Caption.Icon)
+		require.NotZero(t, p.Dropper.Icon)
 		require.Equal(t, "Sample a color from the window", p.Dropper.TooltipText())
 
 		for i := range 3 {

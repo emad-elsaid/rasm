@@ -74,7 +74,7 @@ func animation() {
 		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", Color: purple},
 		{Track: 2, Start: 8, Duration: 104, Label: "Audio", Color: green},
 		{Track: 3, Start: 40, Duration: 44, Child: rasm.Init(&button.Button{
-			Caption: text.Text{Text: "Jump to pan"},
+			Text: text.Text{Text: "Jump to pan"},
 			OnClick: func() {
 				track.SetCursor(40)
 				frame.SetText("Frame 40")

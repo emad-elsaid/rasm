@@ -188,7 +188,7 @@ func TestTagInput_RemoveTag(t *testing.T) {
 		defer s.Close()
 
 		chip := rasm.As[*button.Button](w.Child(0))
-		chip.Caption.SetText("Two")
+		chip.SetText("Two")
 		s.Frame()
 		require.Equal(t, []string{"One", "Two"}, w.Tags())
 		require.False(t, w.AddTag("One"))

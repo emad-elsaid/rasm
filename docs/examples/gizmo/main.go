@@ -25,7 +25,7 @@ func main() {
 	// #region gizmo
 	g := rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{152, 96}, Snap: 8})
 	reset := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Reset bounds"},
+		Text: text.Text{Text: "Reset bounds"},
 		OnClick: func() {
 			g.SetTransform(gizmo.Transform{})
 		},
@@ -41,16 +41,16 @@ func alternate() {
 	tools := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
 			rasm.Init(
-				&button.Button{Caption: text.Text{Text: "Move"}, OnClick: func() { g.SetMode(gizmo.Translate, 5) }},
+				&button.Button{Text: text.Text{Text: "Move"}, OnClick: func() { g.SetMode(gizmo.Translate, 5) }},
 			),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Rotate"},
+				Text:    text.Text{Text: "Rotate"},
 				OnClick: func() { g.SetMode(gizmo.Rotate, math.Pi/12) },
 			}),
 			rasm.Init(
-				&button.Button{Caption: text.Text{Text: "Scale"}, OnClick: func() { g.SetMode(gizmo.Scale, .1) }},
+				&button.Button{Text: text.Text{Text: "Scale"}, OnClick: func() { g.SetMode(gizmo.Scale, .1) }},
 			),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Box"}, OnClick: func() { g.SetMode(gizmo.Bounds, 5) }}),
+			rasm.Init(&button.Button{Text: text.Text{Text: "Box"}, OnClick: func() { g.SetMode(gizmo.Bounds, 5) }}),
 		},
 	})
 	// #endregion gizmo-alternate

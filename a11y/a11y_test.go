@@ -154,7 +154,7 @@ func TestTree(t *testing.T) {
 				root.Add(group)
 
 				for range 64 {
-					group.Add(&button.Button{Caption: text.Text{Text: "item"}})
+					group.Add(&button.Button{Text: text.Text{Text: "item"}})
 				}
 
 				nodes, _ := a11y.Tree(ctx, "")
@@ -183,7 +183,7 @@ func TestTree(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
-		save := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Write changes")})
+		save := rasm.Init(&button.Button{Text: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Write changes")})
 		root.Add(save)
 		root.Add(rasm.Init(&button.Button{Tooltip: tooltip.Text("Close")}))
 		ctx.Layout()
@@ -248,7 +248,7 @@ func TestTree(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
-		buttonWidget := rasm.Init(&button.Button{Caption: text.Text{Text: "Confirm"}})
+		buttonWidget := rasm.Init(&button.Button{Text: text.Text{Text: "Confirm"}})
 		buttonWidget.SetLabel("OK")
 
 		buttonWidget.X, buttonWidget.Y, buttonWidget.W, buttonWidget.H = 10, 20, 80, 20
@@ -345,7 +345,7 @@ func TestTree(t *testing.T) {
 		title := rasm.Init(&text.Text{Text: "Static"}).BaseWidget()
 		root.Add(title)
 
-		disabled := rasm.Init(&button.Button{Caption: text.Text{Text: "Off"}}).BaseWidget()
+		disabled := rasm.Init(&button.Button{Text: text.Text{Text: "Off"}}).BaseWidget()
 		disabled.SetEnabled(false)
 		root.Add(disabled)
 
@@ -458,7 +458,7 @@ func TestSetSubtree(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Once"}}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Once"}}).BaseWidget()
 		holder := rasm.Init(&box.Box{Content: []rasm.Widget{widget}}).BaseWidget()
 		root.Add(holder)
 
@@ -501,7 +501,7 @@ func TestSetSubtree(t *testing.T) {
 		defer ctx.Free()
 
 		holder := rasm.Init(&box.Box{}).BaseWidget()
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Real"}}).BaseWidget()
 
 		root.Add(holder)
 		root.Add(widget)
@@ -526,7 +526,7 @@ func TestSetSubtree(t *testing.T) {
 		defer next.Free()
 
 		clicks := 0
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}, OnClick: func() { clicks++ }}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Real"}, OnClick: func() { clicks++ }}).BaseWidget()
 		group := rasm.Init(&column.Column{Content: []rasm.Widget{widget}}).BaseWidget()
 		holder := rasm.Init(&box.Box{}).BaseWidget()
 		root.Add(holder)
@@ -563,8 +563,8 @@ func TestSetSubtree(t *testing.T) {
 		next, dst := a11yRig(t)
 		defer next.Free()
 
-		inside := rasm.Init(&button.Button{Caption: text.Text{Text: "Inside"}}).BaseWidget()
-		outside := rasm.Init(&button.Button{Caption: text.Text{Text: "Outside"}}).BaseWidget()
+		inside := rasm.Init(&button.Button{Text: text.Text{Text: "Inside"}}).BaseWidget()
+		outside := rasm.Init(&button.Button{Text: text.Text{Text: "Outside"}}).BaseWidget()
 		holder := rasm.Init(&column.Column{Content: []rasm.Widget{inside}}).BaseWidget()
 		root.Add(holder)
 		root.Add(outside)
@@ -585,7 +585,7 @@ func TestSetSubtree(t *testing.T) {
 	})
 
 	t.Run("DetachedWidgetFreeClearsHolder", func(t *testing.T) {
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Real"}}).BaseWidget()
 		holder := rasm.Init(&column.Column{Content: []rasm.Widget{widget}}).BaseWidget()
 		require.True(t, a11y.SetSubtree(holder, []a11y.Node{
 			{ID: a11y.ID{Key: 1}, Parent: -1, Role: a11y.RoleButton, Widget: widget},
@@ -603,7 +603,7 @@ func TestSetSubtree(t *testing.T) {
 		holder := rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Own"})}}).BaseWidget()
 		root.Add(holder)
 
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Real"}}).BaseWidget()
 		root.Add(widget)
 
 		sub := []a11y.Node{
@@ -729,7 +729,7 @@ func TestA11yCtxFree(t *testing.T) {
 		holder := rasm.Init(&column.Column{}).BaseWidget()
 		root.Add(holder)
 
-		widget := rasm.Init(&button.Button{Caption: text.Text{Text: "Real"}}).BaseWidget()
+		widget := rasm.Init(&button.Button{Text: text.Text{Text: "Real"}}).BaseWidget()
 		root.Add(widget)
 		require.True(t, a11y.SetSubtree(holder, []a11y.Node{
 			{ID: a11y.ID{Key: 1}, Parent: -1, Role: a11y.RoleButton, Widget: widget},
@@ -802,7 +802,7 @@ func TestPublish(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
 
-		root.Add(&button.Button{Caption: text.Text{Text: "Save"}})
+		root.Add(&button.Button{Text: text.Text{Text: "Save"}})
 
 		called := false
 
@@ -1075,7 +1075,7 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, third))
 	})
 	t.Run("menu filter", func(t *testing.T) {
-		w := rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}})
+		w := rasm.Init(&button.Button{Text: text.Text{Text: "Open"}})
 		s := actionSession(t, w, 400, 300)
 
 		var calls []string

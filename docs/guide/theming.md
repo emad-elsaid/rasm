@@ -119,7 +119,7 @@ and full-color artwork keep their original edges.
 
 ```go
 rasm.Init(&button.Button{
-    Caption: text.Text{Text: "Mesh", Icon: icons.MeshData()},
+    Text: text.Text{Text: "Mesh", Icon: icons.MeshData()},
 })
 ```
 

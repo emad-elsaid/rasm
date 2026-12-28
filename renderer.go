@@ -644,12 +644,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 }
 
 // DrawNodeImage centers the widget's image at its intrinsic size in r.
-func (rd *Renderer) DrawNodeImage(n *Base, r image.Rectangle, alpha float32) {
-	d := nodeImageData(n)
-	if d == nil {
-		return
-	}
-
+func (rd *Renderer) DrawNodeImage(d *ImageData, r image.Rectangle, alpha float32) {
 	w, h, ok := d.ImageSize()
 	if !ok {
 		return
@@ -662,15 +657,17 @@ func (rd *Renderer) DrawNodeImage(n *Base, r image.Rectangle, alpha float32) {
 	ctx := rd.Ctx
 
 	if ctx == nil {
-		ctx = n.Ctx()
+		ctx = d.owner.Ctx()
 	}
 
 	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }
 
 // DrawNodeImageFit draws a specific image frame with explicit fitting and destination bounds.
-func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, alpha float32) {
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), fit, frame, box, alpha)
+func (rd *Renderer) DrawNodeImageFit(d *ImageData, fit, frame int, box [4]float32, alpha float32) {
+	if d.HasImage() {
+		rd.imageRefDraw(d.owner.Ctx(), d.ref, fit, frame, box, alpha)
+	}
 }
 
 // ScrollerDraw paints the track and thumb using the current theme and fade level.

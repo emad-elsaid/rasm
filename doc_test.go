@@ -927,10 +927,10 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
 		rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{content()}}),
 		rasm.Init(&autocomplete.Autocomplete{Text: "Cube"}),
-		rasm.Init(&badge.Badge{Caption: text.Text{Text: "Ready"}}),
+		rasm.Init(&badge.Badge{Text: text.Text{Text: "Ready"}}),
 		rasm.Init(&box.Box{Content: []rasm.Widget{content()}}),
 		rasm.Init(&breadcrumb.Breadcrumb{Path: items}),
-		rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}}),
+		rasm.Init(&button.Button{Text: text.Text{Text: "Open"}}),
 		sampleCanvas(),
 		rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Visible"}, Value: 1}),
 		rasm.Init(&codeeditor.CodeEditor{Text: "package main"}),
@@ -957,7 +957,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		sampleBrowser(tb.TempDir()),
 		rasm.Init(&filelist.Filelist{}),
 		rasm.Init(&flex.Flex{Content: []rasm.Widget{content(), content()}}),
-		rasm.Init(&frame.Frame{Caption: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}}),
+		rasm.Init(&frame.Frame{Text: text.Text{Text: "Scene"}, Content: []rasm.Widget{content()}}),
 		rasm.Init(&fsmenu.Fsmenu{}),
 		rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),
 		sampleGraph(),
@@ -985,7 +985,7 @@ func samplePanels() []rasm.Widget {
 		return rasm.Init(&graphnode.GraphNode{Label: text.Text{Text: "Source"}, Content: content()})
 	}
 	entry := func() *menubutton.Menubutton {
-		return rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}})
+		return rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}})
 	}
 	body := content()
 	preview := rasm.Init(&popoverpanel.PopoverPanel{Body: &body.Base})
@@ -1004,7 +1004,7 @@ func samplePanels() []rasm.Widget {
 		rasm.Init(&panelbody.PanelBody{Content: []rasm.Widget{content()}}),
 		rasm.Init(&pathfield.PathField{Editor: textfield.TextField{Label: "File", Text: "scene.png"}}),
 		rasm.Init(&pie.Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions}),
-		rasm.Init(&popover.Popover{Caption: text.Text{Text: "Options"}, Content: []rasm.Widget{content()}}),
+		rasm.Init(&popover.Popover{Text: text.Text{Text: "Options"}, Content: []rasm.Widget{content()}}),
 		preview,
 		rasm.Init(&progress.Progress{Factor: 0.6}),
 		rasm.Init(&propertyinspector.PropertyInspector{

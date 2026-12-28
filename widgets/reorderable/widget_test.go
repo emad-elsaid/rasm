@@ -23,7 +23,7 @@ import (
 
 func TestReorderable_Init(t *testing.T) {
 	t.Run("Layout", func(t *testing.T) {
-		row := rasm.Init(&badge.Badge{Caption: text.Text{Text: "A"}, Tooltip: tooltip.Text("Row A")})
+		row := rasm.Init(&badge.Badge{Text: text.Text{Text: "A"}, Tooltip: tooltip.Text("Row A")})
 		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row}})
 		s := coretest.New(w, 240, 100)
 

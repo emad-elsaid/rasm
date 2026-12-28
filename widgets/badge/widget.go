@@ -15,14 +15,14 @@ import (
 type Badge struct {
 	rasm.Base
 	tooltip.Support
-	Caption text.Text
-	BG      *colors.Color // Nil uses the theme fill.
+	text.Text
+	BG *colors.Color // Nil uses the theme fill.
 }
 
 // Init binds the badge at its final address.
 func (n *Badge) Init() {
 	rasm.InitBase(n)
-	n.Caption.Decorate()
+	n.Decorate()
 }
 
 // ChildCount reports the number of inline controls.
@@ -33,7 +33,7 @@ func (*Badge) ChildCount() int {
 // Child returns the inline control at index i.
 func (n *Badge) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &n.Caption
+		return &n.Text
 	}
 
 	return nil
@@ -45,11 +45,6 @@ func (n *Badge) SetBG(c *colors.Color) {
 	n.Invalidate()
 }
 
-// DisplayText returns the status caption.
-func (n *Badge) DisplayText() string {
-	return n.Caption.Text
-}
-
 // WidgetInfo exposes the status role to accessibility clients.
 func (*Badge) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "badge", A11yRole: a11y.RoleStatus}
@@ -59,14 +54,14 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := n.Caption.Width(rd, n.Caption.Text) + 2*pad
+	w := n.Width(rd, n.DisplayText()) + 2*pad
 
 	return max(w, h), h
 }
 
 // Arrange fits the caption to the control.
 func (n *Badge) Arrange(rd *rasm.Renderer) {
-	n.Caption.Fit(rd)
+	n.Fit(rd)
 	rasm.AllowScrollTranslation(n)
 }
 
@@ -94,5 +89,5 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 
 	rad := float32(n.H) * 0.5
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
-	n.Caption.Place(r, ink, rasm.AlignCenter, rd.Pad())
+	n.PresentPadded(r, ink, rasm.AlignCenter, rd.Pad())
 }

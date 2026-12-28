@@ -64,7 +64,7 @@ func TestInit(t *testing.T) {
 		for name, w := range map[string]rasm.Widget{
 			"text":      rasm.Init(&text.Text{Text: "hi"}),
 			"progress":  rasm.Init(&progress.Progress{Factor: 0.4}),
-			"button":    rasm.Init(&button.Button{Caption: text.Text{Text: "hi"}}),
+			"button":    rasm.Init(&button.Button{Text: text.Text{Text: "hi"}}),
 			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "x"}, Value: 1}),
 			"toggle":    rasm.Init(&toggle.Toggle{Label: text.Text{Text: "x"}, Value: 1}),
 			"decorator": rasm.Init(&decorator.Decorator{Value: 1}),
@@ -162,7 +162,7 @@ func TestInit(t *testing.T) {
 		require.InDelta(t, 7.0, got, 0)
 
 		clicked := false
-		b := rasm.Init(&button.Button{Caption: text.Text{Text: "ok"}, OnClick: func() { clicked = true }})
+		b := rasm.Init(&button.Button{Text: text.Text{Text: "ok"}, OnClick: func() { clicked = true }})
 		rasm.Callbacks(b).Click()
 		require.True(t, clicked)
 	})
@@ -755,7 +755,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchShortcut", func(t *testing.T) {
-		s := coretest.New(rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}}), 100, 40)
+		s := coretest.New(rasm.Init(&button.Button{Text: text.Text{Text: "Save"}}), 100, 40)
 		defer s.Close()
 
 		var calls []string

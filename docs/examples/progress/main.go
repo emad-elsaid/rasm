@@ -24,7 +24,7 @@ func main() {
 
 func alternate() {
 	// #region progress-alternate
-	node := &progress.Progress{Factor: 1, Caption: text.Text{Text: "Complete"}}
+	node := &progress.Progress{Factor: 1, Text: text.Text{Text: "Complete"}}
 	// #endregion progress-alternate
 	example.Show("progress", 440, 100, node)
 }

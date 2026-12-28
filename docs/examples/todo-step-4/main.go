@@ -42,7 +42,7 @@ func main() {
 				Content: []rasm.Widget{
 					entry,
 					rasm.Init(&button.Button{
-						Caption: text.Text{Text: "Add"},
+						Text: text.Text{Text: "Add"},
 						OnClick: func() {
 							title := strings.TrimSpace(draft)
 							if title == "" {

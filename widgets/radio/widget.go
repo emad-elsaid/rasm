@@ -103,7 +103,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	}
 
 	box.Min.X -= rd.Pad() / 2
-	b.Label.Place(box, tc, rasm.AlignLeft, rd.Pad())
+	b.Label.PresentPadded(box, tc, rasm.AlignLeft, rd.Pad())
 }
 
 // WidgetInfo identifies an interactive radio option.

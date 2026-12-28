@@ -39,7 +39,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("scene receives misses and center moves both axes", func(t *testing.T) {
 		clicks := 0
-		scene := rasm.Init(&button.Button{Caption: text.Text{Text: "Scene"}, OnClick: func() { clicks++ }})
+		scene := rasm.Init(&button.Button{Text: text.Text{Text: "Scene"}, OnClick: func() { clicks++ }})
 
 		var changes [][3]float64
 

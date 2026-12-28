@@ -10,7 +10,7 @@ Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/text`.
 root := rasm.Init(&column.Column{Padding: 12})
 
 label := rasm.Init(&text.Text{Text: "Draft"})
-button := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
+button := rasm.Init(&button.Button{Text: text.Text{Text: "Save"}})
 
 root.Add(label)
 root.Add(button)
@@ -25,7 +25,7 @@ Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
 
 ```go
 label.SetText("Saved")
-button.Caption.SetText("Save again")
+button.SetText("Save again")
 root.SetItem(button, flex.Item{Grow: 1})
 panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})

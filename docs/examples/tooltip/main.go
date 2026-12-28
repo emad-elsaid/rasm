@@ -16,7 +16,7 @@ import (
 func main() {
 	// #region tooltip
 	node := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Save"},
+		Text: text.Text{Text: "Save"},
 		Tooltip: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
 				rasm.Init(&text.Text{Text: "Save document", Bold: true, Icon: icons.Info()}),

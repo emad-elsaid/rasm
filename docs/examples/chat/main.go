@@ -65,7 +65,7 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 	c.prompt.SetMaxHeight(160)
 
 	c.action = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Send"},
+		Text: text.Text{Text: "Send"},
 		OnClick: func() {
 			if c.cancel != nil {
 				c.stop()
@@ -80,7 +80,7 @@ func (c *chat) view(build func(int) rasm.Widget) *column.Column {
 	header := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Simulated provider", Bold: true}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Commands   Ctrl+Shift+P"}, OnClick: c.commands}),
+			rasm.Init(&button.Button{Text: text.Text{Text: "Commands   Ctrl+Shift+P"}, OnClick: c.commands}),
 		},
 	})
 	footer := rasm.Init(&row.Row{
@@ -160,7 +160,7 @@ func (c *chat) send(prompt string) {
 	c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
 	c.history.SetCount(len(c.blocks))
 	c.history.ScrollToEnd()
-	c.action.Caption.SetText("Stop")
+	c.action.SetText("Stop")
 
 	c.latest = nil
 	c.cancel = stream(c.history.Ctx().Host, reply(prompt), c.produce, c.selecting, func(batch string, done bool) {
@@ -170,7 +170,7 @@ func (c *chat) send(prompt string) {
 
 		if done {
 			c.cancel = nil
-			c.action.Caption.SetText("Send")
+			c.action.SetText("Send")
 		}
 	})
 }
@@ -206,7 +206,7 @@ func (c *chat) stop() {
 		c.cancel()
 
 		c.cancel = nil
-		c.action.Caption.SetText("Send")
+		c.action.SetText("Send")
 	}
 }
 

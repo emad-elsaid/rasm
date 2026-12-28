@@ -174,7 +174,7 @@ func TestSplit_InitFor(t *testing.T) {
 		require.True(t, root.Add(ui))
 		require.Equal(t, 1, ui.inits)
 		require.Same(t, ui, ui.Widget())
-		require.Same(t, &ui.Left.Caption, ui.Left.Child(0))
+		require.Same(t, &ui.Left.Text, ui.Left.Child(0))
 
 		require.False(t, root.Add(&ui.Left))
 		require.False(t, ui.Flex.AddAt(&text.Text{}, 1))
@@ -207,8 +207,8 @@ func TestSplit_InitFor(t *testing.T) {
 
 	ui := editor{
 		InitialRatio: 0.6, Padding: 4,
-		Left:  button.Button{Caption: text.Text{Text: "Previous"}},
-		Right: button.Button{Caption: text.Text{Text: "Next"}},
+		Left:  button.Button{Text: text.Text{Text: "Previous"}},
+		Right: button.Button{Text: text.Text{Text: "Next"}},
 	}
 	ui.Init()
 
@@ -778,7 +778,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		next := &button.Button{}
 		require.True(t, w.ReplacePane(left, next))
 		require.Zero(t, s.Ctx.Popups.Len())
-		require.Same(t, next, next.Caption.ParentWidget())
+		require.Same(t, next, next.Text.ParentWidget())
 		require.True(t, root.Add(left))
 		s.Frame()
 		require.Equal(t, []rasm.Widget{next, w.Divider(), right}, slices.Collect(w.Children()))

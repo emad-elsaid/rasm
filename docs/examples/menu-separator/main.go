@@ -25,7 +25,7 @@ func main() {
 		menu.Separator(),
 		{Text: "Quit", OnClick: func() { println("Quit") }},
 	}
-	button := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}, Items: items})
+	button := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: items})
 	// #endregion menu-separator
 	example.Show("Menu separator", 400, 140, button)
 }
@@ -38,7 +38,7 @@ func alternate() {
 		menu.Separator(),
 		{Text: "Select all", Shortcut: "Ctrl A"},
 	}
-	button := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "Edit"}, Items: items})
+	button := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}, Items: items})
 	// #endregion menu-separator-alternate
 	example.Show("Edit menu separator", 400, 140, button)
 }

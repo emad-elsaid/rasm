@@ -27,7 +27,7 @@ func TestText_Init(t *testing.T) {
 	ui.Root.Init()
 	title.Init()
 	require.True(t, ui.Root.Add(title))
-	require.Same(t, &title.Base, title.OwnerBase())
+	require.Same(t, &title.Base, title.ImageData.OwnerBase())
 	require.Equal(t, title.WidgetInfo(), title.Meta)
 
 	require.Equal(t, "Settings", title.Text)
@@ -93,7 +93,8 @@ func TestText_Measure(t *testing.T) {
 		require.InDelta(t, w.Inset+rd.TextWidth("Widest", true), width, 0)
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
 
-		w.SetIcon(icons.Checkmark())
+		w.Icon = icons.Checkmark()
+		w.Redraw()
 		require.InDelta(t, width+16*rd.Scale(), rasm.NaturalW(w, rd), 0)
 	})
 
@@ -145,6 +146,21 @@ func TestText_Arrange(t *testing.T) {
 }
 
 func TestText_Draw(t *testing.T) {
+	t.Run("standalone image supplies size and centered pixels", func(t *testing.T) {
+		w := rasm.Init(&Text{})
+		w.ImageData.SetImage([]byte{255, 0, 0, 255}, 1, 1)
+
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 5, 5)
+		width, height := rasm.Natural(w, rd)
+		require.InDelta(t, 1, width, 0)
+		require.InDelta(t, 1, height, 0)
+		rasm.Arrange(w, 0, 0, 5, 5, rd)
+		rasm.DrawTree(w, rd)
+		require.Equal(t, uint32(0x00ff0000), coretest.Pixel(frame, 2, 2))
+		require.Zero(t, coretest.Pixel(frame, 1, 2))
+	})
+
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&Text{Text: "Delete the file", Wrap: true})

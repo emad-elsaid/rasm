@@ -55,12 +55,12 @@ defer a.Close()
 a.NewWindow("Editor", rasm.Init(&column.Column{
 	Content: []rasm.Widget{
 		rasm.Init(&button.Button{
-			Caption: text.Text{Text: "Open tools"},
+			Text:    text.Text{Text: "Open tools"},
 			OnClick: func() {
 				a.NewWindow("Tools", rasm.Init(&text.Text{Text: "Tools"}))
 			},
 		}),
-		rasm.Init(&button.Button{Caption: text.Text{Text: "Quit"}, OnClick: a.Close}),
+		rasm.Init(&button.Button{Text: text.Text{Text: "Quit"}, OnClick: a.Close}),
 	},
 }))
 return a.Run()

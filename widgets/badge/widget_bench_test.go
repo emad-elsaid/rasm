@@ -13,6 +13,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&badge.Badge{Caption: text.Text{Text: "Ready"}})
+		return rasm.Init(&badge.Badge{Text: text.Text{Text: "Ready"}})
 	})
 }

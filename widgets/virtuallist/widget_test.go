@@ -170,7 +170,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 		rasm.Arrange(v, 0, 0, 200, 80, rd)
 		require.Same(t, row, v.Child(0))
-		require.Same(t, &row.Base, row.OwnerBase())
+		require.Same(t, &row.Base, row.ImageData.OwnerBase())
 		require.InDelta(t, rd.LineHeight(), row.LayoutRect.H(), 0)
 	})
 
@@ -292,7 +292,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		defer s.Close()
 
 		row := v.ChildBase(1)
-		other := rasm.Init(&button.Button{Caption: text.Text{Text: "unrelated"}})
+		other := rasm.Init(&button.Button{Text: text.Text{Text: "unrelated"}})
 		require.Nil(t, rasm.Replace(v, row, other))
 		require.Nil(t, other.ParentWidget())
 		require.Zero(t, rasm.Init(&column.Column{Content: []rasm.Widget{row}}).ChildCount())
@@ -369,7 +369,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		v := rasm.Init(&VirtualList{
 			Count: 10,
 			Build: func(int) rasm.Widget {
-				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}})
+				return rasm.Init(&button.Button{Text: text.Text{Text: "row"}})
 			},
 			FollowEnd: true,
 		})
@@ -848,7 +848,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 		v := rasm.Init(&VirtualList{
 			Count: 100,
 			Build: func(i int) rasm.Widget {
-				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
+				return rasm.Init(&button.Button{Text: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
 			},
 		})
 		s := coretest.New(v, 200, 100)

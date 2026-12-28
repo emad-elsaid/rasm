@@ -27,7 +27,7 @@ func main() {
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					rasm.Init(&textfield.TextField{Label: "Task", Placeholder: "Write a task"}),
-					rasm.Init(&button.Button{Caption: text.Text{Text: "Add"}}),
+					rasm.Init(&button.Button{Text: text.Text{Text: "Add"}}),
 				},
 			}),
 		},

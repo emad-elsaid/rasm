@@ -117,7 +117,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 	for name, body := range map[string]*rasm.Base{
 		"area":        rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body"})}).ChildBase(0),
-		"button":      rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}}).ChildBase(0),
+		"button":      rasm.Init(&button.Button{Text: text.Text{Text: "Go"}}).ChildBase(0),
 		"picker":      &picker.Area.Base,
 		"value strip": &picker.Strip.Base,
 		"browser":     browser.ChildBase(0),
@@ -479,7 +479,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 		require.Same(t, next, rasm.Replace(source, old, next))
 		require.Same(t, child, source.Child(0))
 		require.Same(t, next, source.Child(1))
-		require.Same(t, &next.Base, next.OwnerBase())
+		require.Same(t, &next.Base, next.ImageData.OwnerBase())
 		require.Same(t, stack.At(0), child.Parent())
 
 		stack.CloseAll()

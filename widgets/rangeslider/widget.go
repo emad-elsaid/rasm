@@ -299,7 +299,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.Label.Place(r, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.PresentPadded(r, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75

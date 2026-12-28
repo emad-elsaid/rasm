@@ -91,7 +91,7 @@ func main() {
 
 func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	bar := rasm.Init(&menubar.Menubar{})
-	file := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "File"}})
+	file := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "File"}})
 
 	file.SetTooltip(tooltip.Text("Open the File menu\nCtrl+O"))
 	file.SetMenuItems([]menu.Item{
@@ -99,7 +99,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "Edit"}})
+	edit := rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "Edit"}})
 
 	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)

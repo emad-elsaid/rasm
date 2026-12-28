@@ -175,7 +175,7 @@ import (
 func TestAddButton(t *testing.T) {
 	added := false
 	button := &button.Button{
-		Caption: text.Text{Text: "Add"},
+		Text:    text.Text{Text: "Add"},
 		OnClick: func() { added = true },
 	}
 	a := app.New()

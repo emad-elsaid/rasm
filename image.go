@@ -405,22 +405,6 @@ type imageRef struct {
 	timed    *TimedImage
 }
 
-func nodeImageData(n *Base) *ImageData {
-	if d, ok := n.Widget().(interface{ imageState() *ImageData }); ok {
-		return d.imageState()
-	}
-
-	return nil
-}
-
-func nodeImageRef(n *Base) *imageRef {
-	if d := nodeImageData(n); d != nil {
-		return d.ref
-	}
-
-	return nil
-}
-
 func samePixels(a, b []uint32) bool {
 	if len(a) != len(b) {
 		return false
@@ -575,11 +559,4 @@ func cropImageSource(src [4]float32, ib *imbuf.ImBuf) [4]float32 {
 	src[3] *= ky
 
 	return src
-}
-
-// NodeHasImage reports whether the node has an image source.
-func NodeHasImage(w Widget) bool {
-	n := BaseOf(w)
-
-	return n != nil && nodeImageRef(n) != nil
 }

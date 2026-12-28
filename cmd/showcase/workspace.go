@@ -87,7 +87,7 @@ func previewPage() rasm.Widget {
 	}
 
 	options := fixedRow(blue, amber)
-	form := rasm.Init(&frame.Frame{Caption: text.Text{Text: "Background"}, Content: []rasm.Widget{options}})
+	form := rasm.Init(&frame.Frame{Text: text.Text{Text: "Background"}, Content: []rasm.Widget{options}})
 	form.SetChildLayout(options, frame.Item{Manager: frame.GeomGrid, Sticky: rasm.AnchorW})
 
 	return page(

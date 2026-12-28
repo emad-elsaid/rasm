@@ -46,7 +46,7 @@ func TestSwatch_ColorValue(t *testing.T) {
 func TestSwatch_SetValueColor(t *testing.T) {
 	n := rasm.Init(&Swatch{})
 	apply := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Apply"},
+		Text:    text.Text{Text: "Apply"},
 		OnClick: func() { n.SetValueColor(colors.Color{1.5, -1, 0.5, 1}) },
 	})
 	session := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{apply, n}}), 240, 100)

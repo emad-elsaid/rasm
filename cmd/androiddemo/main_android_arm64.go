@@ -51,7 +51,7 @@ func counter(log func(string, ...any)) (value *text.Text, add, reset *button.But
 
 	value = rasm.Init(&text.Text{Text: "Taps: 0", Align: rasm.AlignCenter})
 	add = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Tap me"},
+		Text: text.Text{Text: "Tap me"},
 		OnClick: func() {
 			total++
 			value.SetText(fmt.Sprintf("Taps: %d", total))
@@ -61,7 +61,7 @@ func counter(log func(string, ...any)) (value *text.Text, add, reset *button.But
 	add.SetActiveDefault(true)
 
 	reset = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Reset"},
+		Text: text.Text{Text: "Reset"},
 		OnClick: func() {
 			total = 0
 

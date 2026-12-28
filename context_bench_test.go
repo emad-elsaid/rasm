@@ -249,8 +249,8 @@ func benchOrder(i int) *frame.Frame {
 			{Widget: &text.Text{Text: "#" + strconv.Itoa(10000+i), Color: new(benchColor(0x777777))}, Basis: 120},
 			{
 				Widget: &badge.Badge{
-					BG:      new(benchColor(avatar)),
-					Caption: text.Text{Text: initials, Color: new(benchColor(0xffffff))},
+					BG:   new(benchColor(avatar)),
+					Text: text.Text{Text: initials, Color: new(benchColor(0xffffff))},
 				},
 				Basis:     28,
 				MinHeight: 28,
@@ -259,8 +259,8 @@ func benchOrder(i int) *frame.Frame {
 			{Widget: &text.Text{Text: name, Color: ink}, Basis: 222, Margin: flex.Insets{Left: 10}},
 			{
 				Widget: &badge.Badge{
-					BG:      new(benchColor(0xe0f2fe)),
-					Caption: text.Text{Text: status, Color: new(benchColor(0x0369a1))},
+					BG:   new(benchColor(0xe0f2fe)),
+					Text: text.Text{Text: status, Color: new(benchColor(0x0369a1))},
 				},
 				Basis:     100,
 				MaxHeight: 22,
@@ -365,10 +365,10 @@ func (ws *benchWorkspace) selectFile(selected int) {
 			label.SetText(ws.entries[index])
 
 			label.Inset = 8 + 12*[...]float32{0, 1, 2, 2, 2, 1}[index%6]
-			label.SetIcon(icons.File())
+			label.Icon = icons.File()
 
 			if index%6 < 2 {
-				label.SetIcon(icons.FileFolder())
+				label.Icon = icons.FileFolder()
 			}
 		}
 

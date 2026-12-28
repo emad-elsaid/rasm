@@ -187,7 +187,7 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	lw := 0
 	if w.Label.Visible() && w.Label.Text != "" {
 		lw = int(w.Label.Width(rd, w.Label.Text)) + 2*rd.Pad()
-		w.Label.Place(rasm.Pixels(w.X, w.Y, lw, w.H), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		w.Label.PresentPadded(rasm.Pixels(w.X, w.Y, lw, w.H), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)

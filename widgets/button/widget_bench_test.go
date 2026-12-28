@@ -12,11 +12,11 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Button{Caption: text.Text{Text: "Open"}})
+		return rasm.Init(&Button{Text: text.Text{Text: "Open"}})
 	})
 	b.Run("click", func(b *testing.B) {
 		coretest.MeasureWidget(b, func() rasm.Widget {
-			return rasm.Init(&Button{Caption: text.Text{Text: "Open"}, OnClick: func() {}})
+			return rasm.Init(&Button{Text: text.Text{Text: "Open"}, OnClick: func() {}})
 		})
 	})
 }

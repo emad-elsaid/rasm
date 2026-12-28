@@ -25,7 +25,7 @@ func TestHostState_Present(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -41,7 +41,7 @@ func TestHostState_Present(t *testing.T) {
 	render := func(text string, frame int, buf int) {
 		waitBufFree(t, win, buf)
 
-		child.Caption.SetText(text)
+		child.SetText(text)
 		require.NoError(t, win.RenderNow())
 		require.True(t, win.bufs[buf].busy, "the two buffers alternate")
 		waitFrames(t, win, frame)
@@ -197,7 +197,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1")
 
 	root := rasm.Init(&column.Column{})
-	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
+	child := rasm.Init(&button.Button{Text: text.Text{Text: "A"}})
 	root.Add(child)
 
 	win, err := NewWindow("stall test", rasm.NewContext(root), 64, 64)
@@ -213,7 +213,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	before := win.Frames()
 
-	child.Caption.SetText("B")
+	child.SetText("B")
 	require.NoError(t, win.RenderNow())
 	require.Equal(t, before, win.Frames())
 

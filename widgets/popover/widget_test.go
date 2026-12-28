@@ -35,7 +35,7 @@ func TestPopover_Press(t *testing.T) {
 	for _, action := range []string{"close", "detach"} {
 		t.Run(action+" while replacing popup", func(t *testing.T) {
 			field := &text.Text{Text: "Value"}
-			owner := &Popover{Caption: text.Text{Text: "Open"}, Content: []rasm.Widget{field}}
+			owner := &Popover{Text: text.Text{Text: "Open"}, Content: []rasm.Widget{field}}
 			root := &column.Column{Content: []rasm.Widget{owner}}
 			ctx := rasm.NewContext(root)
 
@@ -59,7 +59,7 @@ func TestPopover_Press(t *testing.T) {
 
 	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
-		panel := rasm.Init(&Popover{Caption: text.Text{Text: "Edit"}, Content: []rasm.Widget{field}})
+		panel := rasm.Init(&Popover{Text: text.Text{Text: "Edit"}, Content: []rasm.Widget{field}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panel}}), 480, 360)
 
 		defer s.Close()
@@ -99,9 +99,9 @@ func TestPopover_Press(t *testing.T) {
 		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 		p := rasm.Init(&Popover{})
 
-		p.Caption.SetText("Options")
+		p.SetText("Options")
 		require.Equal(t, 2, p.ChildCount())
-		require.Same(t, p.Caption.BaseWidget(), p.ChildBase(1))
+		require.Same(t, p.Text.BaseWidget(), p.ChildBase(1))
 
 		body := p.ChildBase(0)
 		root.Add(p)
@@ -213,10 +213,10 @@ func TestBody(t *testing.T) {
 
 	t.Run("PopoverButton", func(t *testing.T) {
 		label := rasm.Init(&text.Text{Text: "inside"})
-		pop := rasm.Init(&Popover{Caption: text.Text{Text: "Open", Icon: icons.File()}, Content: []rasm.Widget{label}})
+		pop := rasm.Init(&Popover{Text: text.Text{Text: "Open", Icon: icons.File()}, Content: []rasm.Widget{label}})
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.DisplayText())
-		require.Equal(t, icons.File(), pop.Caption.Icon)
+		require.Equal(t, icons.File(), pop.Icon)
 
 		body := Body(pop)
 

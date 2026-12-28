@@ -450,7 +450,7 @@ func TestArea_AddRegion(t *testing.T) {
 		a := rasm.Init(&Area{EditorName: "editor", Body: body})
 		require.Same(t, body, a.RegionByName(RegionWindow))
 		require.Same(t, a, body.ParentWidget())
-		require.Same(t, &body.Base, body.OwnerBase())
+		require.Same(t, &body.Base, body.ImageData.OwnerBase())
 	})
 
 	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("main")})

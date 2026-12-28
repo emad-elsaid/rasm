@@ -329,7 +329,7 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	w.Label.Place(box, c.Text, rasm.AlignCenter, rd.Pad())
+	w.Label.PresentPadded(box, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // LabelValue returns the control's label.

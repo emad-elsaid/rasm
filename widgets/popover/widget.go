@@ -16,7 +16,7 @@ import (
 // Popover opens its first child in a floating panel.
 type Popover struct {
 	rasm.Base
-	Caption text.Text
+	text.Text
 	Content []rasm.Widget
 	body    column.Column
 }
@@ -30,7 +30,7 @@ func (n *Popover) Init() {
 	n.body.Content, n.Content = n.Content, nil
 	n.body.GapUnits = 0.2
 	rasm.InitBase(n)
-	n.Caption.Decorate()
+	n.Decorate()
 }
 
 // ChildCount includes the popup body and trigger caption.
@@ -44,15 +44,10 @@ func (n *Popover) Child(i int) rasm.Widget {
 	case 0:
 		return &n.body
 	case 1:
-		return &n.Caption
+		return &n.Text
 	}
 
 	return nil
-}
-
-// DisplayText returns the trigger caption.
-func (n *Popover) DisplayText() string {
-	return n.Caption.Text
 }
 
 // Body is the node that holds a popover's children.
@@ -78,12 +73,12 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 func (n *Popover) Measure(rd *rasm.Renderer) (width, height float32) {
 	unit := rd.LayoutUnit()
 
-	return max(n.Caption.CaptionWidth(rd)+2*unit, 2*unit), unit
+	return max(n.CaptionWidth(rd)+2*unit, 2*unit), unit
 }
 
 // Arrange fits the caption to the trigger.
 func (n *Popover) Arrange(rd *rasm.Renderer) {
-	n.Caption.Fit(rd)
+	n.Fit(rd)
 }
 
 // Press toggles the popup containing the first child.
@@ -121,6 +116,6 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
-	n.Caption.Present(r, w.Text, rasm.AlignLeft)
-	rasm.DrawTree(&n.Caption, rd)
+	n.Present(r, w.Text, rasm.AlignLeft)
+	rasm.DrawTree(&n.Text, rd)
 }

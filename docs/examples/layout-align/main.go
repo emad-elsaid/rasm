@@ -17,8 +17,8 @@ func main() {
 	controls := rasm.Init(&column.Column{
 		Align: true,
 		Content: []rasm.Widget{
-			rasm.Init(&button.Button{Caption: text.Text{Text: "One"}, OnClick: func() {}}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Two"}, OnClick: func() {}}),
+			rasm.Init(&button.Button{Text: text.Text{Text: "One"}, OnClick: func() {}}),
+			rasm.Init(&button.Button{Text: text.Text{Text: "Two"}, OnClick: func() {}}),
 		},
 	})
 	group := rasm.Init(&box.Box{Content: []rasm.Widget{controls}})

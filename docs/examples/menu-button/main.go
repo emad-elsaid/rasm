@@ -20,7 +20,7 @@ func main() {
 
 	// #region menu-button
 	button := &menubutton.Menubutton{
-		Caption: text.Text{Text: "Edit", Icon: icons.MenuPanel()},
+		Text: text.Text{Text: "Edit", Icon: icons.MenuPanel()},
 		Items: []menu.Item{
 			{
 				Text:     "Undo",
@@ -37,7 +37,7 @@ func main() {
 func alternate() {
 	// #region menu-button-alternate
 	button := &menubutton.Menubutton{
-		Caption: text.Text{Text: "File", Icon: icons.File()},
+		Text: text.Text{Text: "File", Icon: icons.File()},
 		Items: []menu.Item{
 			{Text: "Open", Shortcut: "Ctrl O"},
 			{

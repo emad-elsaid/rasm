@@ -41,11 +41,11 @@ type scene struct {
 
 func header(name string) *areaheader.Areaheader {
 	h := rasm.Init(&areaheader.Areaheader{})
-	b := rasm.Init(&button.Button{Caption: text.Text{Text: name}})
+	b := rasm.Init(&button.Button{Text: text.Text{Text: name}})
 
 	sep := rasm.Init(&separator.Separator{})
 
-	o := rasm.Init(&button.Button{Caption: text.Text{Text: "Options"}})
+	o := rasm.Init(&button.Button{Text: text.Text{Text: "Options"}})
 
 	h.Add(b)
 	h.Add(sep)

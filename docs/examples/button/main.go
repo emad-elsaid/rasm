@@ -20,7 +20,7 @@ func main() {
 
 	// #region button
 	node := &button.Button{
-		Caption: text.Text{Text: "Run", Icon: icons.Play()},
+		Text:    text.Text{Text: "Run", Icon: icons.Play()},
 		Tooltip: tooltip.Text("Run the current task"),
 	}
 	// #endregion button
@@ -29,7 +29,7 @@ func main() {
 
 func alternate() {
 	// #region button-alternate
-	node := &button.Button{Caption: text.Text{Text: "Stop", Icon: icons.Pause()}, Flat: true}
+	node := &button.Button{Text: text.Text{Text: "Stop", Icon: icons.Pause()}, Flat: true}
 	// #endregion button-alternate
 	example.Show("button", 440, 100, node)
 }

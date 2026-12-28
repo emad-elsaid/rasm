@@ -54,10 +54,10 @@ func (w *ColorRamp) Init() {
 		return
 	}
 
-	w.add.Caption.Icon = icons.Add()
+	w.add.Icon = icons.Add()
 	w.add.Tooltip = tooltip.Text("Add a stop after the active one")
 	w.add.OnClick = func() { w.AddStop() }
-	w.remove.Caption.Icon = icons.Remove()
+	w.remove.Icon = icons.Remove()
 	w.remove.Tooltip = tooltip.Text("Delete the active stop")
 	w.remove.OnClick = w.RemoveStop
 	w.gap.Factor = 1

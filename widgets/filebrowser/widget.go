@@ -194,7 +194,7 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 }
 
 func fbButton(b *button.Button, icon icons.Icon, tip string, cb func()) {
-	b.Caption.Icon = icon
+	b.Icon = icon
 	b.Tooltip = tooltip.Text(tip)
 	b.OnClick = cb
 }
@@ -253,7 +253,7 @@ func fbBuildExec(f *dialog) {
 		f.SetFilter(int(f.FilterDD.Value))
 	}
 
-	f.BCancel.Caption.Text = "Cancel"
+	f.BCancel.Text.Text = "Cancel"
 	f.BExec.SetActiveDefault(true)
 }
 
@@ -851,7 +851,7 @@ func (f *dialog) UpdateExec() {
 	}
 
 	if f.BExec.DisplayText() != label {
-		f.BExec.Caption.SetText(label)
+		f.BExec.SetText(label)
 		f.BExec.Invalidate()
 	}
 }

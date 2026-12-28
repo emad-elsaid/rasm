@@ -15,7 +15,7 @@ import (
 )
 
 func TestTrace_Enter(t *testing.T) {
-	ctx := coretest.Bind(rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}}))
+	ctx := coretest.Bind(rasm.Init(&button.Button{Text: text.Text{Text: "Go"}}))
 	defer ctx.Free()
 
 	r := gpu.NewRaster(180, 60)

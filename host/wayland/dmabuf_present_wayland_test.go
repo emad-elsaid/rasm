@@ -33,7 +33,7 @@ type zcScene struct {
 func (s *zcScene) change() {
 	s.n++
 	for i, b := range s.btns {
-		b.Caption.SetText(fmt.Sprintf("frame %d.%d", s.n, i))
+		b.SetText(fmt.Sprintf("frame %d.%d", s.n, i))
 	}
 }
 
@@ -222,7 +222,7 @@ func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, c
 
 	for done := 0; done < frames; {
 		if partial {
-			s.btns[0].Caption.SetText(fmt.Sprintf("frame %d", done))
+			s.btns[0].SetText(fmt.Sprintf("frame %d", done))
 		} else {
 			s.change()
 		}

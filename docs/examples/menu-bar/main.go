@@ -20,7 +20,7 @@ func main() {
 	}
 
 	// #region menu-bar
-	file := &menubutton.Menubutton{Caption: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
+	file := &menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
 
 	status := &text.Text{Text: "Ready"}
 	bar := &menubar.Menubar{Right: []rasm.Widget{status}, Content: []rasm.Widget{file}}
@@ -30,10 +30,10 @@ func main() {
 
 func alternate() {
 	// #region menu-bar-alternate
-	file := &menubutton.Menubutton{Caption: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
+	file := &menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "New"}, {Text: "Open"}}}
 
 	edit := &menubutton.Menubutton{
-		Caption: text.Text{Text: "Edit"},
+		Text: text.Text{Text: "Edit"},
 		Items: []menu.Item{{
 			Text:    "Undo",
 			OnClick: func() { println("Undo selected") },

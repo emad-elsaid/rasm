@@ -20,15 +20,15 @@ func main() {
 	a := app.New()
 	defer a.Close()
 
-	status := &badge.Badge{Caption: text.Text{Text: "Ready"}}
+	status := &badge.Badge{Text: text.Text{Text: "Ready"}}
 	root := &column.Column{
 		Padding: 18,
 		Spacing: 12,
 		Content: []rasm.Widget{
 			status,
 			&button.Button{
-				Caption: text.Text{Text: "Click me"},
-				OnClick: func() { status.Caption.SetText("Hello, Rasm") },
+				Text:    text.Text{Text: "Click me"},
+				OnClick: func() { status.SetText("Hello, Rasm") },
 			},
 		},
 	}

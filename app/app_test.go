@@ -215,7 +215,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 	t.Run("AppLifecycleHeadless", func(t *testing.T) {
 		clicks := 0
-		btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
+		btn := rasm.Init(&button.Button{Text: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 		a := app.New().NewWindowWith("Test", [2]int{320, 240}, app.Opts{}, btn)
 
 		defer a.App().Close()
@@ -277,7 +277,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			}
 
 			clicks := 0
-			btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
+			btn := rasm.Init(&button.Button{Text: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 			a := app.New().NewWindowWith("Rasm ui full test", [2]int{240, 160}, app.Opts{}, btn)
 
 			defer a.App().Close()
@@ -320,7 +320,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		body := func() rasm.Widget { return rasm.Init(&text.Text{Text: "body"}) }
 
 		builders := map[string]func() rasm.Widget{
-			"button":    func() rasm.Widget { return rasm.Init(&button.Button{Caption: text.Text{Text: "b"}}) },
+			"button":    func() rasm.Widget { return rasm.Init(&button.Button{Text: text.Text{Text: "b"}}) },
 			"text":      body,
 			"number":    func() rasm.Widget { return rasm.Init(&number.Number{Label: text.Text{Text: "n"}, Value: 1}) },
 			"textfield": func() rasm.Widget { return rasm.Init(&textfield.TextField{Label: "t", Text: "v"}) },
@@ -340,7 +340,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"meter": func() rasm.Widget { return rasm.Init(&meter.Meter{Value: 0.5}) },
 
 			"menubutton": func() rasm.Widget {
-				return rasm.Init(&menubutton.Menubutton{Caption: text.Text{Text: "m"}, Items: []menu.Item{{Text: "x"}}})
+				return rasm.Init(&menubutton.Menubutton{Text: text.Text{Text: "m"}, Items: []menu.Item{{Text: "x"}}})
 			},
 			"menubar": func() rasm.Widget { return rasm.Init(&menubar.Menubar{}) },
 			"list": func() rasm.Widget {
@@ -362,7 +362,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 				return rasm.Init(&menubar.Menubar{
 					Content: []rasm.Widget{
 						rasm.Init(
-							&menubutton.Menubutton{Caption: text.Text{Text: "File"}, Items: []menu.Item{{Text: "x"}}},
+							&menubutton.Menubutton{Text: text.Text{Text: "File"}, Items: []menu.Item{{Text: "x"}}},
 						),
 					},
 				})
@@ -372,7 +372,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 				return rasm.Init(&swatch.Swatch{Label: text.Text{Text: "c"}, Color: colors.Color{}})
 			},
 			"popover": func() rasm.Widget {
-				return rasm.Init(&popover.Popover{Caption: text.Text{Text: "p"}, Content: []rasm.Widget{body()}})
+				return rasm.Init(&popover.Popover{Text: text.Text{Text: "p"}, Content: []rasm.Widget{body()}})
 			},
 			"panel": func() rasm.Widget {
 				return rasm.Init(&panel.Panel{Title: text.Text{Text: "p"}, Content: []rasm.Widget{body()}})

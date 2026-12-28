@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Menubutton{Caption: text.Text{Text: "File"}})
+		return rasm.Init(&Menubutton{Text: text.Text{Text: "File"}})
 	})
 }

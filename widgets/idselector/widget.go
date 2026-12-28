@@ -67,11 +67,11 @@ func (w *IDSelector) Init() {
 
 	w.defaults()
 
-	w.duplicate.Caption.Icon = icons.Duplicate()
+	w.duplicate.Icon = icons.Duplicate()
 	w.duplicate.Tooltip = tooltip.Text("Duplicate the data-block")
 	w.duplicate.OnClick = w.Duplicate
 
-	w.unlink.Caption.Icon = icons.X()
+	w.unlink.Icon = icons.X()
 	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
 	w.unlink.OnClick = w.Unlink
 

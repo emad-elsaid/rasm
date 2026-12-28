@@ -29,15 +29,15 @@ func main() {
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
-					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{Text: text.Text{Text: "OK"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{Text: text.Text{Text: "Cancel"}, OnClick: func() {}}),
 				},
 			}),
 		},
 	})
 	object := rasm.Init(&panel.Panel{
 		Title:   text.Text{Text: "Object"},
-		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Caption: text.Text{Text: "60%"}})},
+		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Text: text.Text{Text: "60%"}})},
 	})
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, object)

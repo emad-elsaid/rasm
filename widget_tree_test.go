@@ -183,7 +183,7 @@ func TestBase_Redraw(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			title := rasm.Init(&text.Text{Text: "Search", Wrap: true})
-			apply := rasm.Init(&button.Button{Caption: text.Text{Text: "Apply"}})
+			apply := rasm.Init(&button.Button{Text: text.Text{Text: "Apply"}})
 			sidebar := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{title, apply}})
 			next := newDot()
 			left := rasm.Init(&column.Column{Spacing: 120, Content: []rasm.Widget{sidebar, next}})
@@ -528,7 +528,7 @@ func TestContext_Redraw(t *testing.T) {
 			sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{check}})
 			redraw := sidebar.Redraw
 			apply := rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Apply"},
+				Text: text.Text{Text: "Apply"},
 				OnClick: func() {
 					check.Value, sidebar.Padding = 1, 8
 

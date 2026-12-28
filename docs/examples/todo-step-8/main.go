@@ -84,9 +84,9 @@ func (list *taskList) addTask(title, description string) {
 							rasm.Init(&text.Text{Text: item.description}),
 						},
 					}),
-					&button.Button{Caption: text.Text{Text: "Up"}, OnClick: func() { list.moveTask(item, -1) }},
-					&button.Button{Caption: text.Text{Text: "Down"}, OnClick: func() { list.moveTask(item, 1) }},
-					&button.Button{Caption: text.Text{Text: "Delete"}, OnClick: func() { list.removeTask(item) }},
+					&button.Button{Text: text.Text{Text: "Up"}, OnClick: func() { list.moveTask(item, -1) }},
+					&button.Button{Text: text.Text{Text: "Down"}, OnClick: func() { list.moveTask(item, 1) }},
+					&button.Button{Text: text.Text{Text: "Delete"}, OnClick: func() { list.removeTask(item) }},
 				},
 			}),
 		},
@@ -117,7 +117,7 @@ func buildWindow(a *app.App) *app.Window {
 				Content: []rasm.Widget{
 					titleInput,
 					rasm.Init(&button.Button{
-						Caption: text.Text{Text: "Add"},
+						Text: text.Text{Text: "Add"},
 						OnClick: func() {
 							title := strings.TrimSpace(draftTitle)
 							if title == "" {

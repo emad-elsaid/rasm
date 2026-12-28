@@ -105,13 +105,13 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
+	btn := rasm.Init(&button.Button{Text: text.Text{Text: "Button"}})
 	cb := rasm.Init(&checkbox.Checkbox{Label: text.Text{Text: "Check"}, Value: 1})
 	tg := rasm.Init(&toggle.Toggle{Label: text.Text{Text: "Toggle"}, Value: 1})
 	dec := rasm.Init(&decorator.Decorator{Value: 1})
 	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{btn, cb, tg, dec}}))
 
-	pr := rasm.Init(&progress.Progress{Factor: 0.6, Caption: text.Text{Text: "60%"}})
+	pr := rasm.Init(&progress.Progress{Factor: 0.6, Text: text.Text{Text: "60%"}})
 	body.Add(pr)
 
 	scene.Button, scene.Check, scene.Toggle = btn, cb, tg

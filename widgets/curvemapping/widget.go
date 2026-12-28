@@ -48,7 +48,7 @@ func (w *CurveMapping) Init() {
 		return
 	}
 
-	w.reset.Caption.Icon = icons.LoopBack()
+	w.reset.Icon = icons.LoopBack()
 	w.reset.Tooltip = tooltip.Text("Reset the curve")
 	w.reset.OnClick = func() { CurveReset(w) }
 	w.selector.BeforeChange = func() { w.setChannel(int(w.selector.Value)) }

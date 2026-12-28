@@ -27,13 +27,13 @@ func main() {
 					rasm.Init(&textfield.TextField{Text: "Cube"}),
 				},
 			}),
-			&row.Row{Content: []rasm.Widget{&button.Button{Caption: text.Text{Text: "Apply"}}}},
+			&row.Row{Content: []rasm.Widget{&button.Button{Text: text.Text{Text: "Apply"}}}},
 		},
 	})
 	preview := rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&text.Text{Text: "Preview", Bold: true}),
-			rasm.Init(&progress.Progress{Factor: 0.65, Caption: text.Text{Text: "65%"}}),
+			rasm.Init(&progress.Progress{Factor: 0.65, Text: text.Text{Text: "65%"}}),
 		},
 	})
 	pages := rasm.Init(&tabs.Tabs{

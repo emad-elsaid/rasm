@@ -57,7 +57,7 @@ func (d *document) refresh() {
 		state += "  ·  Modified"
 	}
 
-	d.pane.title.Caption.SetText(name)
+	d.pane.title.SetText(name)
 	d.pane.status.SetText(state)
 
 	end := "LF"

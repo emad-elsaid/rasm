@@ -21,7 +21,7 @@ func main() {
 
 	// #region popover
 	settings := &popover.Popover{
-		Caption: text.Text{Text: "Settings", Icon: icons.Preferences()},
+		Text: text.Text{Text: "Settings", Icon: icons.Preferences()},
 		Content: []rasm.Widget{
 			&checkbox.Checkbox{Label: text.Text{Text: "Wireframe"}, Value: 1},
 			&text.Text{Text: "Viewport options"},
@@ -34,7 +34,7 @@ func main() {
 func alternate() {
 	// #region popover-alternate
 	display := &popover.Popover{
-		Caption: text.Text{Text: "Display", Icon: icons.HideOff()},
+		Text: text.Text{Text: "Display", Icon: icons.HideOff()},
 		Content: []rasm.Widget{
 			&checkbox.Checkbox{Label: text.Text{Text: "Show overlays"}},
 			&checkbox.Checkbox{Label: text.Text{Text: "Show grid"}, Value: 1},
