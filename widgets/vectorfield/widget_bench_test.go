@@ -7,10 +7,15 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("XYZ", []float64{1, 2, 3}, Opt{})
+		return rasm.Init(&VectorField{
+			Title:  text.Text{Text: "XYZ"},
+			Fields: []number.Number{{Value: 1}, {Value: 2}, {Value: 3}},
+		})
 	})
 }

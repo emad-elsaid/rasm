@@ -116,33 +116,37 @@ func TestColumn_InitFor(t *testing.T) {
 }
 
 func TestColumn_Init(t *testing.T) {
-	w := Column{Padding: 4}
-	w.Init()
-	require.Same(t, &w, w.Widget())
+	t.Run("Layout", func(t *testing.T) {
+		w := Column{Padding: 4, Spacing: flex.NoGap}
+		w.Init()
+		require.Same(t, &w, w.Widget())
 
-	a, b := text.New("First", text.Opt{}), text.New("Second", text.Opt{})
-	require.True(t, w.Add(a))
-	require.True(t, w.Add(b))
+		a, b := rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})
+		require.True(t, w.Add(a))
+		require.True(t, w.Add(b))
 
-	s := coretest.New(&w, 160, 80)
-	defer s.Close()
+		s := coretest.New(&w, 160, 80)
+		defer s.Close()
 
-	s.Frame()
-	require.Equal(t, 4, a.X)
-	require.Equal(t, a.Y+a.H, b.Y)
+		s.Frame()
+		require.Equal(t, 4, a.X)
+		require.Equal(t, a.Y+a.H, b.Y)
 
-	w.SetSpacingUnits(1)
-	w.Init()
-	s.Frame()
-	require.Equal(t, a.Y+a.H+s.Ctx.RD.Unit(), b.Y)
-}
+		w.SetSpacingUnits(1)
+		w.Init()
+		s.Frame()
+		require.Equal(t, a.Y+a.H+s.Ctx.RD.Unit(), b.Y)
+	})
 
-func TestNew(t *testing.T) {
 	t.Run("FractionalFill", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		a, b := New(Opt{}), New(Opt{})
+		a, b := rasm.Init(&Column{}), rasm.Init(&Column{})
 
-		col := New(Opt{Spacing: new(0), Items: []flex.Item{{Grow: 1}, {Grow: 1}}}, a, b)
+		col := rasm.Init(&Column{
+			Spacing: flex.NoGap,
+			Items:   []flex.Item{{Grow: 1}, {Grow: 1}},
+			Content: []rasm.Widget{a, b},
+		})
 
 		rasm.Arrange(col, 1.5, 0.25, 100.5, 51.5, rd)
 		require.Equal(t, rasm.R(1.5, 0.25, 100.5, 25.75), a.LayoutRect)
@@ -153,8 +157,8 @@ func TestNew(t *testing.T) {
 
 	t.Run("ColumnLayout", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		col := New(Opt{})
-		a, b := text.New("AAAA", text.Opt{}), text.New("BB", text.Opt{})
+		col := rasm.Init(&Column{})
+		a, b := rasm.Init(&text.Text{Text: "AAAA"}), rasm.Init(&text.Text{Text: "BB"})
 		col.Add(a)
 		col.Add(b)
 
@@ -183,10 +187,10 @@ func TestNew(t *testing.T) {
 
 	t.Run("FillSharesSpareHeight", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		col := New(Opt{})
-		filler := New(Opt{})
+		col := rasm.Init(&Column{})
+		filler := rasm.Init(&Column{})
 
-		plain := text.New("plain", text.Opt{})
+		plain := rasm.Init(&text.Text{Text: "plain"})
 
 		col.Add(filler)
 		col.SetItem(filler, flex.Item{Grow: 1})
@@ -208,11 +212,11 @@ func TestNew(t *testing.T) {
 		r := gpu.NewRaster(300, 200)
 		rd.BeginFrame(r, 300, 200)
 
-		root := New(Opt{})
+		root := rasm.Init(&Column{})
 		root.SetPadding(8)
 
-		t1 := text.New("Hello rasm", text.Opt{})
-		t2 := text.New("from pure Go", text.Opt{})
+		t1 := rasm.Init(&text.Text{Text: "Hello rasm"})
+		t2 := rasm.Init(&text.Text{Text: "from pure Go"})
 
 		root.Add(t1)
 		root.Add(t2)
@@ -236,10 +240,10 @@ func TestNew(t *testing.T) {
 	t.Run("ThemeSwitchArrangesEverything", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := gpu.NewRaster(200, 100)
-		root := New(Opt{})
+		root := rasm.Init(&Column{})
 		root.SetPadding(4)
 
-		lbl := text.New("hi", text.Opt{})
+		lbl := rasm.Init(&text.Text{Text: "hi"})
 		root.Add(lbl)
 
 		ctx := rasm.NewContext(root)
@@ -256,13 +260,15 @@ func TestNew(t *testing.T) {
 		require.Equal(t, placed, lbl.X)
 	})
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := text.New("a", text.Opt{}), text.New("b", text.Opt{})
-		col := New(Opt{
-			Disabled: true, Hidden: true,
-			Align:   true,
-			Spacing: new(6),
-			Padding: 4,
-		}, a, b)
+		a, b := rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})
+		col := rasm.Init(&Column{
+			Disabled: true,
+			Hidden:   true,
+			Align:    true,
+			Spacing:  6,
+			Padding:  4,
+			Content:  []rasm.Widget{a, b},
+		})
 		require.Equal(t, "column", col.Type())
 		require.Equal(t, 2, col.ChildCount())
 		require.Same(t, a, col.Child(0))
@@ -274,36 +280,37 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 6, col.Spacing)
 		require.Equal(t, 4, col.Padding)
 
-		def := New(Opt{})
+		def := rasm.Init(&Column{})
 
-		require.Equal(t, -1, def.Spacing)
+		require.Zero(t, def.Spacing)
 		require.Equal(t, 0, def.Padding)
 		require.False(t, def.Align)
 
-		line := row.New(row.Opt{}, a)
+		line := rasm.Init(&row.Row{Content: []rasm.Widget{a}})
 		require.Equal(t, "row", line.Type())
 
-		gridWidget := grid.New(grid.Opt{Columns: new(3)})
+		gridWidget := rasm.Init(&grid.Grid{Columns: 3})
 		require.Equal(t, "grid", gridWidget.Type())
 		require.Equal(t, 3, gridWidget.Columns)
-		require.Equal(t, 2, grid.New(grid.Opt{}).Columns)
+		require.Equal(t, 2, rasm.Init(&grid.Grid{}).Columns)
 	})
 
 	t.Run("ZeroValueConfigs", func(t *testing.T) {
-		require.Equal(t, 0, New(Opt{Spacing: new(0)}).Spacing)
-		require.Equal(t, 0, grid.New(grid.Opt{Columns: new(0)}).Columns)
+		require.Equal(t, flex.NoGap, rasm.Init(&Column{Spacing: flex.NoGap}).Spacing)
+		require.Equal(t, 2, rasm.Init(&grid.Grid{Columns: 0}).Columns)
+		require.Equal(t, 1, rasm.Init(&grid.Grid{Columns: 1}).Columns)
 
-		left, right := text.New("l", text.Opt{}), text.New("r", text.Opt{})
-		panes := split.New(left, right, split.Opt{Factor: new(0.0)})
+		left, right := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
+		panes := rasm.Init(&split.Split{Left: left, Right: right, InitialRatio: split.CollapseLeft})
 		require.Zero(t, panes.Item(left).Grow)
 		require.InDelta(t, 1, panes.Item(right).Grow, 1e-6)
 
-		sep := separator.New(separator.Opt{Factor: new(0.0)})
+		sep := rasm.Init(&separator.Separator{Factor: separator.NoSpace})
 		require.Zero(t, sep.Factor)
-		require.InDelta(t, 0.5, separator.New(separator.Opt{}).Factor, 1e-9)
+		require.InDelta(t, 0.5, rasm.Init(&separator.Separator{}).Factor, 1e-9)
 
-		sc := scroll.New(nil, scroll.Opt{Rows: new(0.0)})
+		sc := rasm.Init(&scroll.Scroll{HeightUnits: scroll.NaturalHeight})
 		require.Zero(t, sc.HeightUnits)
-		require.InDelta(t, 8, scroll.New(nil, scroll.Opt{}).HeightUnits, 0)
+		require.InDelta(t, 8, rasm.Init(&scroll.Scroll{}).HeightUnits, 0)
 	})
 }

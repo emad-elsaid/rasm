@@ -26,7 +26,7 @@ func rgb(c colors.Color) uint32 {
 }
 
 func TestBadge_SetBG(t *testing.T) {
-	b := badge.New("ready", badge.Opt{})
+	b := rasm.Init(&badge.Badge{Text: "ready"})
 	bg := [4]float32{2, 0, 0, 1}
 	b.SetBG(bg)
 	require.True(t, b.HasBG)
@@ -40,18 +40,24 @@ func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		textColor := colors.Color{0.9, 0.9, 0.85, 1}
-		b := badge.New("ready", badge.Opt{
-			Tooltip:   tooltip.Text("last build"),
-			Color:     &accent,
-			TextColor: &textColor,
+		b := rasm.Init(&badge.Badge{
+			Text:         "ready",
+			Tooltip:      tooltip.Text("last build"),
+			BG:           accent,
+			HasBG:        true,
+			TextColor:    textColor,
+			HasTextColor: true,
 		})
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
 		require.Equal(t, "last build", b.TooltipText())
-		require.True(t, rasm.As[*text.Text](b.Child(0)).HasColorText)
+		require.IsType(t, &text.Text{}, b.Child(0))
+
+		require.True(t, b.HasTextColor)
+		require.Equal(t, textColor, b.TextColor)
 		require.True(t, b.HasBG)
 
-		root := column.New(column.Opt{}, b)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 		ctx := rasm.NewContext(root)
 		a11y.Install(ctx)
 
@@ -93,9 +99,9 @@ func TestBadge_Draw(t *testing.T) {
 
 	t.Run("BadgeDisabledDimsPill", func(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
-		render := func(o rasm.Opt) (uint32, uint32) {
-			b := badge.New("ready", badge.Opt{Opt: o, Color: &accent})
-			ctx := rasm.NewContext(column.New(column.Opt{}, b))
+		render := func(disabled bool) (uint32, uint32) {
+			b := rasm.Init(&badge.Badge{Text: "ready", Disabled: disabled, BG: accent, HasBG: true})
+			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 
 			defer ctx.Free()
 
@@ -108,18 +114,18 @@ func TestBadge_Draw(t *testing.T) {
 			return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)
 		}
 
-		enabled, _ := render(rasm.Opt{})
-		disabled, bg := render(rasm.Opt{Disabled: true})
+		enabled, _ := render(false)
+		disabled, bg := render(true)
 		require.NotEqual(t, enabled, disabled, "the disabled pill is dimmed")
 		require.NotEqual(t, bg, disabled, "the disabled pill is still visible")
 	})
 }
 
-func TestNew(t *testing.T) {
+func TestBadge_Init(t *testing.T) {
 	t.Run("BadgeSharedOptions", func(t *testing.T) {
-		disabled := badge.New("disabled", badge.Opt{Disabled: true})
-		hidden := badge.New("hidden", badge.Opt{Hidden: true})
-		events := badge.New("events", badge.Opt{Events: true, ViewEvents: true})
+		disabled := rasm.Init(&badge.Badge{Text: "disabled", Disabled: true})
+		hidden := rasm.Init(&badge.Badge{Text: "hidden", Hidden: true})
+		events := rasm.Init(&badge.Badge{Text: "events", Events: true, ViewEvents: true})
 
 		require.False(t, disabled.Enabled())
 		require.False(t, hidden.Visible())
@@ -128,7 +134,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("BadgeHeightAnimation", func(t *testing.T) {
-		animated := badge.New("animated", badge.Opt{})
+		animated := rasm.Init(&badge.Badge{Text: "animated"})
 		anim.Setter(animated.SetHeight).
 			From(0).
 			To(2).

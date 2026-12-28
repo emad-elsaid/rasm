@@ -63,19 +63,6 @@ type Text struct {
 	caption, positioned, mono bool
 }
 
-// New creates static text, optionally with an icon.
-func New(s string, o Opt) *Text {
-	n := &Text{Text: s, Icon: o.Icon, Align: o.Align, Bold: o.Bold, Muted: o.Muted, Wrap: o.Wrap}
-	n.InitCaption(o.CaptionOf)
-	o.Apply(n)
-
-	if o.Color != nil {
-		n.SetTextColorF(*o.Color)
-	}
-
-	return n
-}
-
 // Init binds the text and its image data in place.
 func (w *Text) Init() {
 	rasm.InitBase(w, &w.ImageData)
@@ -83,7 +70,9 @@ func (w *Text) Init() {
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
 func (w *Text) InitCaption(owner *rasm.Container) {
-	w.Init()
+	if w.Widget() == nil {
+		w.Init()
+	}
 
 	if owner == nil {
 		return

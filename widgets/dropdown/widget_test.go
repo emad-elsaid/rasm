@@ -20,7 +20,7 @@ import (
 
 func TestDropdown_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	dd := New("", nil, "", Opt{})
+	dd := rasm.Init(&Dropdown{})
 
 	dd.Items = []string{"Alpha", "Beta"}
 	dd.SetIcons([]icons.Icon{{}, icons.Checkmark()})
@@ -33,7 +33,7 @@ func TestDropdown_Draw(t *testing.T) {
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
-	iconOnly := New("", nil, "", Opt{})
+	iconOnly := rasm.Init(&Dropdown{})
 	iconOnly.SetIconOnly(true)
 
 	iconOnly.Items = []string{"A"}
@@ -72,9 +72,9 @@ func TestDropdown_Draw(t *testing.T) {
 	require.Positive(t, chevron, "menubut draws its chevron")
 }
 
-func TestNew(t *testing.T) {
+func TestDropdown_Init(t *testing.T) {
 	t.Run("ChoiceWidgetsOwnDynamicIconItems", func(t *testing.T) {
-		for _, choice := range []*menu.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
+		for _, choice := range []*menu.Choice{&rasm.Init(&Dropdown{}).Choice, &rasm.Init(&enum.Enum{}).Choice} {
 			choice.SetIcons([]icons.Icon{icons.Checkmark()})
 			require.Len(t, choice.ItemIcons, 1)
 			require.Equal(t, icons.Checkmark(), choice.ItemIcon(0))
@@ -84,8 +84,12 @@ func TestNew(t *testing.T) {
 	t.Run("ChoiceAndMenuMapping", func(t *testing.T) {
 		var picked string
 
-		dd := New("Mode", []string{"Object", "Edit", "Sculpt"}, "Edit", Opt{
-			Icons: []icons.Icon{icons.X(), icons.Play(), icons.Pause()}, OnChange: func(v string) { picked = v },
+		dd := rasm.Init(&Dropdown{
+			Label:     "Mode",
+			Items:     []string{"Object", "Edit", "Sculpt"},
+			Initial:   "Edit",
+			ItemIcons: []icons.Icon{icons.X(), icons.Play(), icons.Pause()},
+			OnChange:  func(v string) { picked = v },
 		})
 		require.Equal(t, "dropdown", dd.Type())
 		require.Equal(t, "Mode", dd.Label)
@@ -94,7 +98,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []icons.Icon{icons.X(), icons.Play(), icons.Pause()}, dd.ItemIcons)
 		require.Equal(t, 1, int(dd.Defval))
 
-		root := column.New(column.Opt{}, dd)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{dd}})
 		ctx := rasm.NewContext(root)
 		menu.Bind(ctx)
 		dd.SetValue(2)
@@ -106,8 +110,8 @@ func TestNew(t *testing.T) {
 
 func TestDropdown_Press(t *testing.T) {
 	t.Run("click reveals rows without delaying selection", func(t *testing.T) {
-		dd := New("", []string{"One", "Two", "Three", "Four", "Five"}, "One", Opt{})
-		s := coretest.New(column.New(column.Opt{}, dd), 320, 240)
+		dd := rasm.Init(&Dropdown{Items: []string{"One", "Two", "Three", "Four", "Five"}, Initial: "One"})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{dd}}), 320, 240)
 
 		defer s.Close()
 
@@ -141,8 +145,8 @@ func TestDropdown_Press(t *testing.T) {
 	})
 
 	t.Run("DropdownPressOpensMenu", func(t *testing.T) {
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-		dd := New("", nil, "", Opt{})
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+		dd := rasm.Init(&Dropdown{})
 
 		dd.Items = []string{"One", "Two"}
 		dd.Label = "Mode"
@@ -179,8 +183,8 @@ func TestDropdown_Press(t *testing.T) {
 	})
 
 	t.Run("DropdownOpensRealMenu", func(t *testing.T) {
-		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
-		dd := New("", nil, "", Opt{})
+		ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
+		dd := rasm.Init(&Dropdown{})
 
 		dd.Items = []string{"One", "Two"}
 		dd.Value = 1
@@ -198,10 +202,10 @@ func TestDropdown_Press(t *testing.T) {
 }
 
 func TestDropdown_Key(t *testing.T) {
-	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
+	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 	t.Cleanup(ctx.Free)
 
-	owner := New("", []string{"One", "Two"}, "One", Opt{})
+	owner := rasm.Init(&Dropdown{Items: []string{"One", "Two"}, Initial: "One"})
 	root.Add(owner)
 	menu.Show(ctx, owner, []menu.Item{
 		{Text: "Numbers", Sub: []menu.Item{{Text: "Two", Data: 1, Description: "Second number"}}},

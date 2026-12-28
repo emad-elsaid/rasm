@@ -21,6 +21,7 @@ import (
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
+	Tabs []SideTab
 	rasm.Base
 	tabs.Strip
 	Scroll      int
@@ -39,19 +40,24 @@ type SideTab struct {
 	Group bool
 }
 
-// New is the properties editor's icon tab strip on the left.
-func New(pages []SideTab, o Opt) *Sidetabs {
-	w := &Sidetabs{}
+// Init binds the vertical strip and attaches its initial pages and selectors.
+func (n *Sidetabs) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	rasm.InitBase(w, w.Component())
-	w.InitFor(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
-	o.Apply(w)
+	rasm.InitBase(n, n.Component())
+	n.InitFor(&n.Base, func(i int) { sideReveal(n, i) }, n.reorder)
+
+	pages, current := n.Tabs, n.Current
+
+	n.Tabs = nil
 
 	byPage := make(map[*rasm.Base]SideTab, len(pages))
 	for _, p := range pages {
 		page := rasm.BaseOf(p.Page)
 		if page == nil {
-			p.Page = column.New(column.Opt{})
+			p.Page = &column.Column{}
 			page = p.Page.BaseWidget()
 		}
 
@@ -60,46 +66,35 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		}
 
 		byPage[page] = p
-		if page.Parent() != &w.Base {
-			w.Add(p.Page)
+		if page.Parent() != &n.Base {
+			n.Add(p.Page)
 		}
 	}
 
-	attached := w.Pages()
-	items := make([]string, len(attached))
+	attached := n.Pages()
 
-	w.ItemIcons = make([]icons.Icon, len(attached))
-	w.Groups = make([]string, len(attached))
+	n.ItemIcons = make([]icons.Icon, len(attached))
+	n.Groups = make([]string, len(attached))
 
 	for i, page := range attached {
 		p := byPage[page]
 
-		items[i], w.ItemIcons[i] = p.Title, p.Icon
-		w.Groups[i] = "0"
+		n.ItemIcons[i] = p.Icon
+		n.Groups[i] = "0"
 
 		if p.Group {
-			w.Groups[i] = "1"
+			n.Groups[i] = "1"
 		}
 	}
 
-	w.SetItems(items)
+	n.Configure(current, func(page *rasm.Base) string { return byPage[page].Title })
 
-	w.pending = nil
-	w.buttonItems = make([]flex.Item, len(items))
+	n.pending = nil
+	n.buttonItems = make([]flex.Item, len(attached))
 
-	for i, title := range items {
-		b := button.New("", button.Opt{
-			Icon: w.ItemIcons[i], Tooltip: tooltip.Text(title), Flat: true,
-		})
-		rasm.On(b, rasm.Handlers{Click: func() { w.clickButton(&b.Base) }})
-		w.AddControl(&b.Base)
-
-		w.buttons = append(w.buttons, &b.Base)
+	for i := range attached {
+		n.buttons = append(n.buttons, n.addButton(i))
 	}
-
-	w.Configure(o.Current, o.OnChange)
-
-	return w
 }
 
 // Detach hides a departing page's selector until layout reconciles the strip.
@@ -500,6 +495,15 @@ func (n *Sidetabs) clickButton(b *rasm.Base) {
 	n.SelectTab(slices.Index(n.buttonOrder(), b))
 }
 
+func (n *Sidetabs) addButton(i int) *rasm.Base {
+	b := &button.Button{Icon: n.iconAt(i), Tooltip: tooltip.Text(n.Items[i]), Flat: true}
+
+	b.OnClick = func() { n.clickButton(&b.Base) }
+	n.AddControl(rasm.InitWidget(b))
+
+	return &b.Base
+}
+
 func (n *Sidetabs) reorder(order []int) {
 	marks := make([]icons.Icon, len(order))
 	groups := make([]string, len(order))
@@ -563,11 +567,7 @@ func (n *Sidetabs) syncButtons() []string {
 			continue
 		}
 
-		b := button.New("", button.Opt{Flat: true})
-		rasm.On(b, rasm.Handlers{Click: func() { n.clickButton(&b.Base) }})
-		n.AddControl(&b.Base)
-
-		buttons[i] = &b.Base
+		buttons[i] = n.addButton(i)
 
 		n.buttonItems = append(n.buttonItems, flex.Item{})
 	}
@@ -628,20 +628,20 @@ func (n *Sidetabs) placeChild(child *rasm.Base, slot int) bool {
 	return true
 }
 
-func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Opt {
+func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layout {
 	size, gap := sideMetrics(rd)
 
 	for i := range n.buttonItems {
-		n.buttonItems[i] = flex.Item{Basis: &size}
+		n.buttonItems[i] = flex.Item{Basis: size}
 		if sideGroupStart(n, i) {
 			n.buttonItems[i].Margin.Top = gap
 		}
 	}
 
-	return flex.Opt{
+	return flex.Layout{
 		Direction: flex.Column,
-		Gap:       new(0),
-		Padding:   flex.Insets{Top: gap, Bottom: gap},
+		Spacing:   flex.NoGap,
+		Insets:    flex.Insets{Top: gap, Bottom: gap},
 		Items:     n.buttonItems,
 	}
 }

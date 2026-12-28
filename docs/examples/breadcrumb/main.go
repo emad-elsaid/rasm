@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
 )
@@ -14,7 +15,8 @@ func main() {
 
 	var node *breadcrumb.Breadcrumb
 
-	node = breadcrumb.New(path, breadcrumb.Opt{
+	node = rasm.Init(&breadcrumb.Breadcrumb{
+		Path: path,
 		OnNavigate: func(index int) {
 			node.SetPath(path[:index+1])
 		},

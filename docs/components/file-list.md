@@ -1,16 +1,16 @@
 # File list
 
-`filelist.New()` creates the row view used by [File Browser](/components/file-browser).
+`filelist.Filelist` creates the row view used by [File Browser](/components/file-browser).
 Click a column heading to sort by name, modification date, or size.
 
-## Choosing a constructor
+## Choose a starting directory
 
 The standalone list starts empty and takes no directory argument.
 Call `list.Browser().Navigate(dir, false)` to load a directory.
 Use `SetSearch`, `SetFilters`, and `SetFilter` on that browser to narrow the results.
 Read the current directory with `Dir()` and inspect a row with `VisEntry(i)`.
 
-Use `filebrowser.New(".", filebrowser.Opt{})` to load the current directory.
+Use `rasm.Init(&filebrowser.Filebrowser{Directory: "."})` to load the current directory.
 Call `browser.List()` to access its rows.
 
 ## Working with rows

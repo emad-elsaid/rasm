@@ -11,12 +11,16 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+// NaturalHeight lets the content determine the initial height.
+const NaturalHeight = -1
+
 // Scroll provides a vertical viewport for a single child.
 type Scroll struct {
+	Content rasm.Widget
 	rasm.Base
 	rasm.Container
 	Viewport
-	height int
+	Height int
 	probed rasm.Rect
 	lane   float32
 }
@@ -31,24 +35,28 @@ type Viewport struct {
 	lastThumb image.Rectangle
 }
 
-// New is a fixed-height viewport over a taller child.
-func New(child rasm.Widget, o Opt) *Scroll {
-	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.Viewport, n.Component())
-	o.Apply(n)
+// Init binds the scroll at its final address.
+func (n *Scroll) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	if o.Height <= 0 {
-		n.HeightUnits = 8
-		if o.Rows != nil {
-			n.HeightUnits = float32(*o.Rows)
+	rasm.InitBase(n, &n.Viewport, n.Component())
+
+	if n.Height <= 0 {
+		switch n.HeightUnits {
+		case 0:
+			n.HeightUnits = 8
+		case NaturalHeight:
+			n.HeightUnits = 0
 		}
 	}
 
-	if child != nil {
-		n.Add(child)
-	}
+	if n.Content != nil {
+		n.Add(n.Content)
 
-	return n
+		n.Content = nil
+	}
 }
 
 // WidgetInfo returns the scroll widget's class metadata.
@@ -97,8 +105,8 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 		cw = rasm.NaturalW(kid, rd)
 	}
 
-	h := float32(n.height)
-	if n.height <= 0 || n.HeightUnits > 0 {
+	h := float32(n.Height)
+	if n.Height <= 0 || n.HeightUnits > 0 {
 		h = n.HeightUnits * rd.LayoutUnit()
 	}
 

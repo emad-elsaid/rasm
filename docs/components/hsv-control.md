@@ -1,7 +1,7 @@
 # Color control {#hsv-control}
 
-`hsvcontrol.New` edits hue, saturation, and value. Value controls brightness. Set `Mode` in
-`hsvcontrol.Opt` to choose a wheel, square, or strip. Scrolling over any mode
+`hsvcontrol.HSVControl` edits hue, saturation, and value. Value controls brightness. Set `Mode` in
+`hsvcontrol.HSVControl` to choose a wheel, square, or strip. Scrolling over any mode
 changes brightness by 5 percentage points per notch.
 
 Pass the same `hsvcontrol.Picker` to two controls to link them. Pair the wheel

@@ -1,6 +1,6 @@
 # Curve
 
-`curve.New()` starts with an identity mapping. Enable up to four channels
+`curve.Curve` starts with an identity mapping. Enable up to four channels
 and select the active one by zero-based index.
 
 ::: example curve

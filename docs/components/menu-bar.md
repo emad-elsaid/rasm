@@ -6,9 +6,8 @@ Horizontal bar for pulldown menus.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `menubar.New(opt, items...)` | `menubar.Opt, ...rasm.Widget` | Creates a bar from left-side nodes. |
+| `menubar.Menubar` | `menubar.Menubar, ...rasm.Widget` | Creates a bar from left-side nodes. |
 | `Right` | `[]rasm.Widget` | Adds nodes at the far right edge. |
-| `Opt` | `rasm.Opt` | Supports `Disabled`, `Hidden`, `Events`, and `ViewEvents`. |
 
 ## Examples
 

@@ -18,15 +18,20 @@ type Host interface {
 // ScreenModal tracks a menu-initiated split or join until confirmation.
 type ScreenModal struct {
 	rasm.Base
-	host Host
+	Host Host
 }
 
-// New routes modal pointer events to the active screen operation.
-func New(host Host) *ScreenModal {
-	w := &ScreenModal{host: host}
-	rasm.InitBase(w)
+// Init binds the screenmodal at its final address.
+func (w *ScreenModal) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	return w
+	if w.Host == nil {
+		panic("screenmodal: missing Host")
+	}
+
+	rasm.InitBase(w)
 }
 
 // WidgetInfo requests a crosshair for interactive placement.
@@ -36,22 +41,23 @@ func (*ScreenModal) WidgetInfo() rasm.Metadata {
 
 // PointerMove updates the preview under the pointer.
 func (w *ScreenModal) PointerMove(e *input.Event) int {
-	return w.host.PointerMove(e)
+	return w.Host.PointerMove(e)
 }
 
 // Press confirms the pending operation.
 func (w *ScreenModal) Press(e *input.Event) int {
-	return w.host.Press(e)
+	return w.Host.Press(e)
 }
 
 // Destroy clears the preview once, even during nested cleanup.
 func (w *ScreenModal) Destroy() {
-	if w.host == nil {
+	if w.Host == nil {
 		return
 	}
 
-	host := w.host
+	host := w.Host
 
-	w.host = nil
+	w.Host = nil
+
 	host.Destroy()
 }

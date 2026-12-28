@@ -97,41 +97,44 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*rasm.Base]image.Rectangle)}
 
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
-	i.picker = toggle.New("Pick widget", false, toggle.Opt{
+	i.picker = rasm.Init(&toggle.Toggle{
+		Label:    "Pick widget",
 		Icon:     icons.Eyedropper(),
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
-	i.target = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
-	i.status = text.New("", text.Opt{Muted: true, Icon: icons.Time()})
-	i.selection = text.New("", text.Opt{Bold: true})
-	i.tag = text.New("", text.Opt{
-		Align: rasm.AlignCenter,
-		Bold:  true,
-		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
+	i.target = rasm.Init(&text.Text{Muted: true, Align: rasm.AlignRight})
+	i.status = rasm.Init(&text.Text{Muted: true, Icon: icons.Time()})
+	i.selection = rasm.Init(&text.Text{Bold: true})
+	i.tag = rasm.Init(&text.Text{
+		Align:        rasm.AlignCenter,
+		Bold:         true,
+		HasColorText: true,
+		ColorText:    (colors.Color{228.0 / 255, 243.0 / 255, 1, 1}).Bytes(),
 	})
-	i.tabs = tabs.New([]tabs.Tab{
-		{Title: "Elements", Page: i.elementsPage()},
-		{Title: "Console", Page: i.consolePage()},
-		{Title: "Events", Page: i.eventsPage()},
-		{Title: "Performance", Page: i.performancePage()},
-		{Title: "Memory", Page: i.memoryPage()},
-		{Title: "Rendering", Page: i.renderingPage()},
-		{Title: "Accessibility", Page: i.accessibilityPage()},
-		{Title: "Network", Page: i.networkPage()},
-	}, tabs.Opt{OnChange: func(int) { i.dirty = true }})
-	i.Panel = column.New(column.Opt{Items: []flex.Item{{}, {Grow: 1}}, Padding: 6, Spacing: new(6)},
-		box.New(box.Opt{Padding: 7}, row.New(
-			row.Opt{Items: []flex.Item{{}, flex.Portion(1), {}, {}}, Spacing: new(12)},
-			i.picker,
-			i.selection,
-			i.target,
-			badge.New(
-				"Attached",
-				badge.Opt{Color: &colors.Color{0.08, 0.38, 0.3, 1}, TextColor: &colors.Color{1, 1, 1, 1}},
-			),
-		)),
-		i.tabs, row.New(row.Opt{Padding: 3}, i.status))
+	i.tabs = rasm.Init(&tabs.Tabs{
+		Tabs: []tabs.Tab{
+			{Title: "Elements", Page: i.elementsPage()},
+			{Title: "Console", Page: i.consolePage()},
+			{Title: "Events", Page: i.eventsPage()},
+			{Title: "Performance", Page: i.performancePage()},
+			{Title: "Memory", Page: i.memoryPage()},
+			{Title: "Rendering", Page: i.renderingPage()},
+			{Title: "Accessibility", Page: i.accessibilityPage()},
+			{Title: "Network", Page: i.networkPage()},
+		},
+		OnChange: func(int) { i.dirty = true },
+	})
+	i.Panel = rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Padding: 6,
+		Spacing: 6,
+		Content: []rasm.Widget{
+			i.header(),
+			i.tabs,
+			rasm.Init(&row.Row{Padding: 3, Content: []rasm.Widget{i.status}}),
+		},
+	})
 
 	i.Panel.SetEvents(true)
 	rasm.On(i.Panel, rasm.Handlers{Key: i.panelKey})
@@ -321,38 +324,47 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 func (i *Inspector) accessibilityPage() rasm.Widget {
 	a := &i.accessibility
 
-	a.summary = text.New("", text.Opt{Bold: true})
-	a.detail = text.New("Select a row to inspect its accessible state", text.Opt{})
-	a.rows = list.New(nil, -1, list.Opt{Rows: 5, OnChange: i.describeAccessible})
+	a.summary = rasm.Init(&text.Text{Bold: true})
+	a.detail = rasm.Init(&text.Text{Text: "Select a row to inspect its accessible state"})
+	a.rows = rasm.Init(&list.List{Value: -1, Rows: 5, OnChange: i.describeAccessible})
 	a.rows.NoRename = true
 	a.rows.NoUndo = true
 
-	filter := textfield.New(
-		"",
-		"",
-		textfield.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
+	filter := rasm.Init(&textfield.TextField{
+		Live:        true,
+		Placeholder: "Filter by role or accessible name",
+		OnChange: func(s string) {
 			a.filter = strings.ToLower(s)
 
 			i.updateAccessibility()
-		}},
-	)
+		},
+	})
 
-	return column.New(column.Opt{Items: []flex.Item{{}, {}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}},
-			filter,
-			checkbox.New(
-				"Missing names",
-				false,
-				checkbox.Opt{OnChange: func(on bool) {
-					a.issues = on
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {Grow: 1}},
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}, {}},
+				Content: []rasm.Widget{
+					filter,
+					rasm.Init(&checkbox.Checkbox{
+						Label: "Missing names",
+						OnChange: func(on bool) {
+							a.issues = on
 
-					i.updateAccessibility()
-				}},
-			),
-			action("Copy tree", func() { i.copyText(strings.Join(a.rows.Items, "\n")) }),
-		),
-		a.summary, a.rows, a.detail)
+							i.updateAccessibility()
+						},
+					}),
+					action("Copy tree", func() { i.copyText(strings.Join(a.rows.Items, "\n")) }),
+				},
+			}),
+			a.summary,
+			a.rows,
+			a.detail,
+		},
+	})
 }
 
 func (i *Inspector) updateAccessibility() {
@@ -443,11 +455,9 @@ func (i *Inspector) describeAccessible(index int) {
 }
 
 func (i *Inspector) consolePage() rasm.Widget {
-	i.log = logview.New(logview.Opt{Rows: 5, Limit: 1000})
-	i.prompt = textfield.New(
-		"›",
-		"",
-		textfield.Opt{Placeholder: "Enter a command and press Return", Live: true, Events: true},
+	i.log = rasm.Init(&logview.LogView{Rows: 5, Limit: 1000})
+	i.prompt = rasm.Init(
+		&textfield.TextField{Label: "›", Placeholder: "Enter a command and press Return", Live: true, Events: true},
 	)
 	rasm.On(i.prompt, rasm.Handlers{Submit: func(rasm.Widget, float64, float64) {
 		if edit := i.prompt.Edit; edit != nil {
@@ -459,23 +469,32 @@ func (i *Inspector) consolePage() rasm.Widget {
 		}
 	}})
 
-	filter := textfield.New("", "", textfield.Opt{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
+	filter := rasm.Init(&textfield.TextField{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
 	i.command("help")
 
-	return column.New(
-		column.Opt{Items: []flex.Item{{}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}},
-			filter,
-			action("Clear", i.log.Clear),
-			action("Copy", i.copyLog),
-		),
-		i.log,
-		row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}}, i.prompt, action("Run", func() {
-			i.command(i.prompt.Text)
-			i.prompt.SetTextValue("")
-		}), action("Help", func() { i.command("help") })),
-	)
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items:   []flex.Item{flex.Portion(1), {}, {}},
+				Content: []rasm.Widget{filter, action("Clear", i.log.Clear), action("Copy", i.copyLog)},
+			}),
+			i.log,
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}, {}},
+				Content: []rasm.Widget{
+					i.prompt,
+					action("Run", func() {
+						i.command(i.prompt.Text)
+						i.prompt.SetTextValue("")
+					}),
+					action("Help", func() { i.command("help") }),
+				},
+			}),
+		},
+	})
 }
 
 func (i *Inspector) write(s string) {
@@ -557,64 +576,81 @@ func (i *Inspector) querySelection(cmd string) {
 }
 
 func (i *Inspector) elementsPage() rasm.Widget {
-	i.tree = tree.New(nil, tree.Opt{Rows: 5, OnChange: func(item *tree.Node) {
-		if item != nil {
-			n, _ := item.Data.(*rasm.Base)
-			i.selectNode(n)
-		}
-	}})
-	i.tree.NoRename = true
-	i.search = textfield.New(
-		"",
-		"",
-		textfield.Opt{Live: true, Placeholder: "Find by type, label or description    Ctrl+F", OnChange: i.filter},
-	)
-	i.count = text.New("", text.Opt{Muted: true, Align: rasm.AlignRight})
-
-	left := column.New(
-		column.Opt{Items: []flex.Item{{}, {}, {Grow: 1}}, Padding: 6, Spacing: new(7)},
-		row.New(row.Opt{}, text.New("Widget tree", text.Opt{Bold: true, Icon: icons.Outliner()}), i.count),
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}, {}}},
-			i.search,
-			toolButton(icons.X(), "Clear search", func() {
-				i.search.SetTextValue("")
-				i.filter("")
-			}),
-			toolButton(icons.Add(), "Expand all", func() { i.expand(true) }),
-			toolButton(icons.Remove(), "Collapse all", func() { i.expand(false) }),
-		),
-		i.tree,
-	)
-
-	panes := split.New(left, i.properties(), split.Opt{
-		Factor: new(0.54), Resizable: true, MinPaneUnits: 14,
+	i.tree = rasm.Init(&tree.Tree{
+		Rows: 5,
+		OnChange: func(item *tree.Node) {
+			if item != nil {
+				n, _ := item.Data.(*rasm.Base)
+				i.selectNode(n)
+			}
+		},
 	})
+	i.tree.NoRename = true
+	i.search = rasm.Init(&textfield.TextField{
+		Live:        true,
+		Placeholder: "Find by type, label or description    Ctrl+F",
+		OnChange:    i.filter,
+	})
+	i.count = rasm.Init(&text.Text{Muted: true, Align: rasm.AlignRight})
+
+	left := rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {Grow: 1}},
+		Padding: 6,
+		Spacing: 7,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Widget tree", Bold: true, Icon: icons.Outliner()}),
+					i.count,
+				},
+			}),
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}, {}, {}},
+				Content: []rasm.Widget{
+					i.search,
+					toolButton(icons.X(), "Clear search", func() {
+						i.search.SetTextValue("")
+						i.filter("")
+					}),
+					toolButton(icons.Add(), "Expand all", func() { i.expand(true) }),
+					toolButton(icons.Remove(), "Collapse all", func() { i.expand(false) }),
+				},
+			}),
+			i.tree,
+		},
+	})
+
+	panes := rasm.Init(
+		&split.Split{Left: left, Right: i.properties(), InitialRatio: 0.54, Resizable: true, MinPaneUnits: 14},
+	)
 	panes.Divider().SetTooltip(tooltip.Text("Drag to resize · Double-click to reset"))
 
 	return panes
 }
 
 func (i *Inspector) itemFields() {
-	i.shrink = checkbox.New("Shrink", false, checkbox.Opt{OnChange: func(on bool) {
-		n := i.current()
-		if p := parentLayout(n); p != nil {
-			item := p.Item(n)
-			change(
-				i,
-				n,
-				&i.shrink.Base,
-				item.Shrink,
-				float32(scalar.Btof(on)),
-				func(value float32) {
-					current := p.Item(n)
+	i.shrink = rasm.Init(&checkbox.Checkbox{
+		Label: "Shrink",
+		OnChange: func(on bool) {
+			n := i.current()
+			if p := parentLayout(n); p != nil {
+				item := p.Item(n)
+				change(
+					i,
+					n,
+					&i.shrink.Base,
+					item.Shrink,
+					float32(scalar.Btof(on)),
+					func(value float32) {
+						current := p.Item(n)
 
-					current.Shrink = value
-					p.SetItem(n, current)
-				},
-			)
-		}
-	}})
+						current.Shrink = value
+						p.SetItem(n, current)
+					},
+				)
+			}
+		},
+	})
 	i.grow = i.field("Grow", false, func(n *rasm.Base, v float64) {
 		if p := parentLayout(n); p != nil {
 			change(i, n, &i.grow.Base, p.Item(n).Grow, float32(v), func(value float32) {
@@ -628,20 +664,23 @@ func (i *Inspector) itemFields() {
 }
 
 func (i *Inspector) properties() rasm.Widget {
-	i.trail = breadcrumb.New(nil, breadcrumb.Opt{OnNavigate: i.navigate})
-	i.info = text.New("", text.Opt{Bold: true})
-	i.geometry = text.New("", text.Opt{})
-	i.natural = text.New("", text.Opt{})
-	i.state = text.New("", text.Opt{})
-	i.clip = text.New("", text.Opt{})
-	i.value = text.New("", text.Opt{})
-	i.description = text.New("", text.Opt{Muted: true})
+	i.trail = rasm.Init(&breadcrumb.Breadcrumb{OnNavigate: i.navigate})
+	i.info = rasm.Init(&text.Text{Bold: true})
+	i.geometry = rasm.Init(&text.Text{})
+	i.natural = rasm.Init(&text.Text{})
+	i.state = rasm.Init(&text.Text{})
+	i.clip = rasm.Init(&text.Text{})
+	i.value = rasm.Init(&text.Text{})
+	i.description = rasm.Init(&text.Text{Muted: true})
 
-	i.enabled = checkbox.New("Enabled", false, checkbox.Opt{OnChange: func(on bool) {
-		if n := i.current(); n != nil {
-			change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
-		}
-	}})
+	i.enabled = rasm.Init(&checkbox.Checkbox{
+		Label: "Enabled",
+		OnChange: func(on bool) {
+			if n := i.current(); n != nil {
+				change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
+			}
+		},
+	})
 	i.itemFields()
 
 	i.height = i.field(
@@ -670,58 +709,112 @@ func (i *Inspector) properties() rasm.Widget {
 	return i.propertyPane()
 }
 
+func (i *Inspector) header() rasm.Widget {
+	status := rasm.Init(&badge.Badge{
+		Text: "Attached", BG: colors.Color{0.08, 0.38, 0.3, 1}, HasBG: true,
+		TextColor: colors.Color{1, 1, 1, 1}, HasTextColor: true,
+	})
+	controls := rasm.Init(&row.Row{
+		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
+		Spacing: 12,
+		Content: []rasm.Widget{i.picker, i.selection, i.target, status},
+	})
+
+	return rasm.Init(&box.Box{Padding: 7, Content: []rasm.Widget{controls}})
+}
+
+func (i *Inspector) emptyPane() *column.Column {
+	return rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 10,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
+			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
+			rasm.Init(&button.Button{
+				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C"},
+				Icon:    icons.Eyedropper(),
+				OnClick: func() { i.pick(true) },
+			}),
+			rasm.Init(&panel.Panel{
+				Title: "Shortcuts",
+				Content: []rasm.Widget{
+					shortcut("Find widgets", "Ctrl+F"),
+					shortcut("Cancel picker", "Esc"),
+					shortcut("Reset panes", "Double-click divider"),
+				},
+			}),
+		},
+	})
+}
+
 func (i *Inspector) propertyPane() rasm.Widget {
-	i.empty = column.New(
-		column.Opt{Padding: 8, Spacing: new(10)},
-		text.New("No widget selected", text.Opt{Bold: true}),
-		text.New("Select a tree row or pick a widget in the app.", text.Opt{Muted: true}),
-		button.New(
-			"Pick widget    Ctrl+Shift+C",
-			button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
-		),
-		panel.New("Shortcuts", panel.Opt{},
-			shortcut("Find widgets", "Ctrl+F"), shortcut("Cancel picker", "Esc"),
-			shortcut("Reset panes", "Double-click divider")),
+	i.empty = i.emptyPane()
+	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
+	i.undoButton = rasm.Init(
+		&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit},
 	)
-	i.stackFields = row.New(row.Opt{}, i.padding, i.spacing)
-	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack(), OnClick: i.undoEdit})
-	i.detailsPane = column.New(
-		column.Opt{Spacing: new(8)},
-		box.New(
-			box.Opt{Padding: 8, Spacing: new(5)},
-			row.New(
-				row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}, {}}},
-				i.info,
-				toolButton(icons.TriaUp(), "Select parent", i.parentNode),
-				toolButton(icons.Copydown(), "Copy widget path", func() { i.copyText(i.pathText()) }),
-				toolButton(icons.X(), "Deselect", func() { i.selectNode(nil) }),
-			),
-			i.trail,
-			i.description,
-		),
-		panel.New("Layout", panel.Opt{}, i.geometry, i.natural, i.clip),
-		panel.New("State", panel.Opt{}, i.value, i.state),
-		panel.New("Live properties", panel.Opt{Icon: icons.Preferences()},
-			row.New(row.Opt{}, i.enabled, i.shrink), row.New(row.Opt{}, i.grow, i.height), i.stackFields),
-		row.New(
-			row.Opt{Items: []flex.Item{{}, {}}},
-			i.undoButton,
-			action("Copy details", func() { i.copyText(i.details()) }),
-		),
-	)
+	i.detailsPane = rasm.Init(&column.Column{
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&box.Box{
+				Padding: 8,
+				Spacing: 5,
+				Content: []rasm.Widget{
+					rasm.Init(&row.Row{
+						Items: []flex.Item{flex.Portion(1), {}, {}, {}},
+						Content: []rasm.Widget{
+							i.info,
+							toolButton(icons.TriaUp(), "Select parent", i.parentNode),
+							toolButton(icons.Copydown(), "Copy widget path", func() { i.copyText(i.pathText()) }),
+							toolButton(icons.X(), "Deselect", func() { i.selectNode(nil) }),
+						},
+					}),
+					i.trail, i.description,
+				},
+			}),
+			rasm.Init(&panel.Panel{Title: "Layout", Content: []rasm.Widget{i.geometry, i.natural, i.clip}}),
+			rasm.Init(&panel.Panel{Title: "State", Content: []rasm.Widget{i.value, i.state}}),
+			rasm.Init(&panel.Panel{
+				Title: "Live properties",
+				Icon:  icons.Preferences(),
+				Content: []rasm.Widget{
+					rasm.Init(&row.Row{Content: []rasm.Widget{i.enabled, i.shrink}}),
+					rasm.Init(&row.Row{Content: []rasm.Widget{i.grow, i.height}}),
+					i.stackFields,
+				},
+			}),
+			rasm.Init(&row.Row{
+				Items:   []flex.Item{{}, {}},
+				Content: []rasm.Widget{i.undoButton, action("Copy details", func() { i.copyText(i.details()) })},
+			}),
+		},
+	})
 
-	content := column.New(column.Opt{Spacing: new(0)}, i.empty, i.detailsPane)
+	content := rasm.Init(&column.Column{Spacing: flex.NoGap, Content: []rasm.Widget{i.empty, i.detailsPane}})
 
-	return column.New(column.Opt{Items: []flex.Item{{}, {Grow: 1}}, Padding: 6, Spacing: new(7)},
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}}},
-			text.New("Properties", text.Opt{Bold: true, Icon: icons.Properties()}),
-			button.New(
-				"Inspect focus",
-				button.Opt{Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
-			),
-		),
-		scroll.New(content, scroll.Opt{Rows: new(5.0)}))
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Padding: 6,
+		Spacing: 7,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Properties", Bold: true, Icon: icons.Properties()}),
+					i.inspectFocusButton(),
+				},
+			}),
+			rasm.Init(&scroll.Scroll{Content: content, HeightUnits: 5.0}),
+		},
+	})
+}
+
+func (i *Inspector) inspectFocusButton() rasm.Widget {
+	return rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Inspect focus"},
+		Flat:    true,
+		OnClick: func() { i.reveal(i.ctx.Focus) },
+	})
 }
 
 func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, float64)) *number.Number {
@@ -731,15 +824,20 @@ func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, flo
 		units = map[string]float64{"px": 1}
 	}
 
-	return number.New(
-		title,
-		0,
-		number.Opt{Integer: integer, Units: units, Min: new(0.0), Max: new(4096.0), OnChange: func(v float64) {
+	return rasm.Init(&number.Number{
+		Label:   title,
+		Integer: integer,
+		Units:   units,
+		Vmin:    0.0,
+		HasMin:  true,
+		Vmax:    4096.0,
+		HasMax:  true,
+		OnChange: func(v float64) {
 			if n := i.current(); n != nil {
 				apply(n, v)
 			}
-		}},
-	)
+		},
+	})
 }
 
 func (i *Inspector) commitEdit() {
@@ -1225,15 +1323,19 @@ func (i *Inspector) copyText(s string) {
 	}
 }
 
-func (i *Inspector) eventsPage() rasm.Widget {
+func (i *Inspector) eventRows() {
 	e := &i.events
 
 	e.changed = true
-	e.rows = list.New(nil, 0, list.Opt{Rows: 5, Events: true, OnChange: func(index int) {
-		if c := i.Panel.Ctx(); c != nil && c.Grab == nil && index >= 0 && index < len(e.shown) {
-			i.reveal(e.shown[index].node.Value())
-		}
-	}})
+	e.rows = rasm.Init(&list.List{
+		Rows:   5,
+		Events: true,
+		OnChange: func(index int) {
+			if c := i.Panel.Ctx(); c != nil && c.Grab == nil && index >= 0 && index < len(e.shown) {
+				i.reveal(e.shown[index].node.Value())
+			}
+		},
+	})
 	e.rows.NoUndo = true
 	e.rows.NoRename = true
 	rasm.On(e.rows, rasm.Handlers{Release: func(_ rasm.Widget, _, button, x, y int) {
@@ -1247,41 +1349,55 @@ func (i *Inspector) eventsPage() rasm.Widget {
 			i.reveal(e.shown[index].node.Value())
 		}
 	}})
+}
 
-	e.info = text.New("", text.Opt{Muted: true})
+func (i *Inspector) eventsPage() rasm.Widget {
+	i.eventRows()
 
-	filter := textfield.New(
-		"",
-		"",
-		textfield.Opt{Placeholder: "Filter events or targets", Live: true, OnChange: func(s string) {
+	e := &i.events
+
+	e.info = rasm.Init(&text.Text{Muted: true})
+
+	filter := rasm.Init(&textfield.TextField{
+		Placeholder: "Filter events or targets",
+		Live:        true,
+		OnChange: func(s string) {
 			e.filter = strings.ToLower(s)
 
 			i.updateEvents()
-		}},
-	)
+		},
+	})
 
-	return column.New(column.Opt{Items: []flex.Item{{}, {}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
-		row.New(
-			row.Opt{Items: []flex.Item{{}, {}, flex.Portion(1), {}, {}}},
-			toggle.New("Pause", false, toggle.Opt{OnChange: func(on bool) { e.paused = on }}),
-			action("Clear", func() {
-				e.records = nil
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {Grow: 1}},
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{{}, {}, flex.Portion(1), {}, {}},
+				Content: []rasm.Widget{
+					rasm.Init(&toggle.Toggle{Label: "Pause", OnChange: func(on bool) { e.paused = on }}),
+					action("Clear", func() {
+						e.records = nil
 
-				i.updateEvents()
+						i.updateEvents()
+					}),
+					filter,
+					rasm.Init(&checkbox.Checkbox{
+						Label: "Selection only",
+						OnChange: func(on bool) {
+							e.selectedOnly = on
+
+							i.updateEvents()
+						},
+					}),
+					action("Copy log", func() { i.copyText(strings.Join(e.rows.Items, "\n")) }),
+				},
 			}),
-			filter,
-			checkbox.New(
-				"Selection only",
-				false,
-				checkbox.Opt{OnChange: func(on bool) {
-					e.selectedOnly = on
-
-					i.updateEvents()
-				}},
-			),
-			action("Copy log", func() { i.copyText(strings.Join(e.rows.Items, "\n")) }),
-		),
-		e.info, e.rows)
+			e.info,
+			e.rows,
+		},
+	})
 }
 
 func (i *Inspector) updateEvents() {
@@ -1326,41 +1442,53 @@ func (i *Inspector) updateEvents() {
 func (i *Inspector) memoryPage() rasm.Widget {
 	m := &i.memory
 
-	m.heap = text.New("", text.Opt{})
-	m.cache = text.New("", text.Opt{})
-	m.decode = text.New("", text.Opt{})
-	m.census = list.New(nil, -1, list.Opt{Rows: 5})
+	m.heap = rasm.Init(&text.Text{})
+	m.cache = rasm.Init(&text.Text{})
+	m.decode = rasm.Init(&text.Text{})
+	m.census = rasm.Init(&list.List{Value: -1, Rows: 5})
 	m.census.NoRename = true
 
-	return column.New(
-		column.Opt{Items: []flex.Item{{}, {}, {}, {Grow: 1}}, Padding: 10, Spacing: new(9)},
-		box.New(
-			box.Opt{Padding: 8},
-			text.New("Go process    ·    sampled once per second", text.Opt{Bold: true, Icon: icons.Time()}),
-			m.heap,
-		),
-		box.New(
-			box.Opt{Padding: 8},
-			text.New("Image cache", text.Opt{Bold: true, Icon: icons.ImageData()}),
-			m.cache,
-			m.decode,
-		),
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}}},
-			text.New("Widget counts by type", text.Opt{Bold: true}),
-			action("Set baseline", func() {
-				m.baseline = i.counts()
-				i.sampleMemory()
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {}, {Grow: 1}},
+		Padding: 10,
+		Spacing: 9,
+		Content: []rasm.Widget{
+			rasm.Init(&box.Box{
+				Padding: 8,
+				Content: []rasm.Widget{
+					rasm.Init(
+						&text.Text{Text: "Go process    ·    sampled once per second", Bold: true, Icon: icons.Time()},
+					),
+					m.heap,
+				},
 			}),
-			action("Reset", func() {
-				m.baseline = nil
+			rasm.Init(&box.Box{
+				Padding: 8,
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Image cache", Bold: true, Icon: icons.ImageData()}),
+					m.cache,
+					m.decode,
+				},
+			}),
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Widget counts by type", Bold: true}),
+					action("Set baseline", func() {
+						m.baseline = i.counts()
+						i.sampleMemory()
+					}),
+					action("Reset", func() {
+						m.baseline = nil
 
-				i.sampleMemory()
+						i.sampleMemory()
+					}),
+					action("Copy counts", func() { i.copyText(strings.Join(m.census.Items, "\n")) }),
+				},
 			}),
-			action("Copy counts", func() { i.copyText(strings.Join(m.census.Items, "\n")) }),
-		),
-		m.census,
-	)
+			m.census,
+		},
+	})
 }
 
 func (i *Inspector) memoryDue() bool {
@@ -1426,17 +1554,17 @@ func (i *Inspector) sampleMemory() {
 	setRows(m.census, lines)
 }
 
-func (i *Inspector) networkPage() rasm.Widget {
+func (i *Inspector) networkRows() {
 	n := &i.network
 
 	n.changed = true
 	n.inbox = &inbox{pending: make(chan request, 256)}
-	n.info = text.New("", text.Opt{Muted: true})
-	n.detail = text.New("", text.Opt{})
-	n.rows = list.New(nil, -1, list.Opt{Rows: 5, OnChange: i.requestDetail})
+	n.info = rasm.Init(&text.Text{Muted: true})
+	n.detail = rasm.Init(&text.Text{})
+	n.rows = rasm.Init(&list.List{Value: -1, Rows: 5, OnChange: i.requestDetail})
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
-	n.chart = timeline.New(timeline.Opt{
+	n.chart = rasm.Init(&timeline.Timeline{
 		Rows:    5,
 		OnRange: n.summary,
 		Format: func(seconds float64) string {
@@ -1447,21 +1575,29 @@ func (i *Inspector) networkPage() rasm.Widget {
 			n.rows.ScrollIntoView()
 		},
 	})
+}
 
-	filter := textfield.New(
-		"",
-		"",
-		textfield.Opt{Live: true, Placeholder: "Filter URL, method or status", OnChange: func(s string) {
+func (i *Inspector) networkPage() rasm.Widget {
+	i.networkRows()
+
+	n := &i.network
+	filter := rasm.Init(&textfield.TextField{
+		Live:        true,
+		Placeholder: "Filter URL, method or status",
+		OnChange: func(s string) {
 			n.filter = strings.ToLower(s)
 
 			i.updateNetwork()
-		}},
-	)
-	failures := checkbox.New("Errors only", false, checkbox.Opt{OnChange: func(on bool) {
-		n.errorsOnly = on
+		},
+	})
+	failures := rasm.Init(&checkbox.Checkbox{
+		Label: "Errors only",
+		OnChange: func(on bool) {
+			n.errorsOnly = on
 
-		i.updateNetwork()
-	}})
+			i.updateNetwork()
+		},
+	})
 	clearLog := action("Clear", func() {
 		for range len(n.inbox.pending) {
 			<-n.inbox.pending
@@ -1472,20 +1608,26 @@ func (i *Inspector) networkPage() rasm.Widget {
 		i.updateNetwork()
 	})
 
-	return column.New(
-		column.Opt{Items: []flex.Item{{}, {}, {}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}, {}}},
-			filter,
-			failures,
-			clearLog,
-			action("Copy log", func() { i.copyText(strings.Join(n.rows.Items, "\n")) }),
-		),
-		n.info,
-		n.chart,
-		n.rows,
-		n.detail,
-	)
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {}, {Grow: 1}},
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}, {}, {}},
+				Content: []rasm.Widget{
+					filter,
+					failures,
+					clearLog,
+					action("Copy log", func() { i.copyText(strings.Join(n.rows.Items, "\n")) }),
+				},
+			}),
+			n.info,
+			n.chart,
+			n.rows,
+			n.detail,
+		},
+	})
 }
 
 func (i *Inspector) drainRequests() {
@@ -1707,49 +1849,52 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 }
 
 func (i *Inspector) renderingPage() rasm.Widget {
-	i.paintInfo = text.New("", text.Opt{Bold: true})
-	i.regions = list.New(nil, -1, list.Opt{Rows: 5})
+	i.paintInfo = rasm.Init(&text.Text{Bold: true})
+	i.regions = rasm.Init(&list.List{Value: -1, Rows: 5})
 	i.regions.NoRename = true
 
-	return column.New(
-		column.Opt{Items: []flex.Item{{}, {}, {}, {}, {Grow: 1}}, Padding: 10, Spacing: new(10)},
-		text.New("Application overlays", text.Opt{Bold: true}),
-		row.New(
-			row.Opt{},
-			checkbox.New(
-				"Highlight selection",
-				true,
-				checkbox.Opt{OnChange: func(on bool) {
-					i.hideSelection = !on
-					i.syncHighlight()
-				}},
-			),
-			checkbox.New(
-				"Widget boundaries",
-				false,
-				checkbox.Opt{OnChange: func(on bool) {
-					i.outlines = on
-					i.repaint()
-				}},
-			),
-			checkbox.New(
-				"Flash paint borders",
-				false,
-				checkbox.Opt{OnChange: func(on bool) {
-					i.damage = on
-					i.flashUntil = time.Time{}
-					i.repaint()
-				}},
-			),
-			action("Repaint window", i.repaint),
-		),
-		text.New(
-			"Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
-			text.Opt{Muted: true},
-		),
-		i.paintInfo,
-		i.regions,
-	)
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {}, {}, {Grow: 1}},
+		Padding: 10,
+		Spacing: 10,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Application overlays", Bold: true}),
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(&checkbox.Checkbox{
+						Label: "Highlight selection",
+						Value: 1,
+						OnChange: func(on bool) {
+							i.hideSelection = !on
+							i.syncHighlight()
+						},
+					}),
+					rasm.Init(&checkbox.Checkbox{
+						Label: "Widget boundaries",
+						OnChange: func(on bool) {
+							i.outlines = on
+							i.repaint()
+						},
+					}),
+					rasm.Init(&checkbox.Checkbox{
+						Label: "Flash paint borders",
+						OnChange: func(on bool) {
+							i.damage = on
+							i.flashUntil = time.Time{}
+							i.repaint()
+						},
+					}),
+					action("Repaint window", i.repaint),
+				},
+			}),
+			rasm.Init(&text.Text{
+				Text:  "Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
+				Muted: true,
+			}),
+			i.paintInfo,
+			i.regions,
+		},
+	})
 }
 
 func (i *Inspector) updateRendering() {
@@ -1780,73 +1925,103 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p := &i.performance
 
 	p.changed = true
-	p.chart = viewport.New(viewport.Opt{OnPress: p.pressChart, Fallback: p.drawChart})
+	p.chart = rasm.Init(&viewport.Viewport{OnPress: p.pressChart, Fallback: p.drawChart})
 
 	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
 	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
-	p.summary = text.New("", text.Opt{Bold: true})
-	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, OnChange: func(index int) {
-		p.selected = p.samples[index]
-		p.chart.Invalidate()
-	}})
+	p.summary = rasm.Init(&text.Text{Bold: true})
+	p.rows = rasm.Init(&table.Table[*frameSample]{
+		Columns: frameColumns(),
+		Rows:    4,
+		OnChange: func(index int) {
+			p.selected = p.samples[index]
+			p.chart.Invalidate()
+		},
+	})
 	p.rows.SortBy(0, true)
 	p.rows.SetFilter(func(s *frameSample) bool { return s.visible })
 
-	return column.New(
-		column.Opt{Items: []flex.Item{{}, {}, {}, {}, {Grow: 1}}, Padding: 8, Spacing: new(8)},
-		row.New(row.Opt{Items: []flex.Item{{}, {}, {}, flex.Portion(1)}},
-			toggle.New("Pause recording", false, toggle.Opt{OnChange: func(on bool) { p.paused = on }}),
-			action("Clear", func() {
-				p.recording = nil
+	return rasm.Init(&column.Column{
+		Items:   []flex.Item{{}, {}, {}, {}, {Grow: 1}},
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{{}, {}, {}, flex.Portion(1)},
+				Content: []rasm.Widget{
+					rasm.Init(&toggle.Toggle{Label: "Pause recording", OnChange: func(on bool) { p.paused = on }}),
+					action("Clear", func() {
+						p.recording = nil
 
-				i.updatePerformance()
+						i.updatePerformance()
+					}),
+					action("Copy CSV", i.copyFrames),
+					p.summary,
+				},
 			}),
-			action("Copy CSV", i.copyFrames), p.summary),
-		p.chart,
-		row.New(row.Opt{Items: []flex.Item{{}, {}, {}, {}, flex.Portion(1)}, Spacing: new(10)},
-			legend("Layout", colors.Color{0.3, 0.7, 1, 1}), legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
-			legend("Submit", colors.Color{1, 0.66, 0.25, 1}), legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
-			text.New("60 Hz budget  ·  16.67 ms", text.Opt{Muted: true, Align: rasm.AlignRight})),
-		i.frameFilters(),
-		p.rows,
-	)
+			p.chart,
+			rasm.Init(&row.Row{
+				Items:   []flex.Item{{}, {}, {}, {}, flex.Portion(1)},
+				Spacing: 10,
+				Content: []rasm.Widget{
+					legend("Layout", colors.Color{0.3, 0.7, 1, 1}),
+					legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
+					legend("Submit", colors.Color{1, 0.66, 0.25, 1}),
+					legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
+					rasm.Init(&text.Text{Text: "60 Hz budget  ·  16.67 ms", Muted: true, Align: rasm.AlignRight}),
+				},
+			}),
+			i.frameFilters(),
+			p.rows,
+		},
+	})
 }
 
 func (i *Inspector) frameFilters() rasm.Widget {
 	p := &i.performance
 	headers := p.rows.Headers[1:]
 
-	p.metric = dropdown.New("Filter", headers, headers[0], dropdown.Opt{
+	p.metric = rasm.Init(&dropdown.Dropdown{
+		Label:    "Filter",
+		Items:    headers,
+		Initial:  headers[0],
 		OnChange: func(string) { i.updatePerformance() },
 	})
-	p.minimum = number.New(
-		"Minimum",
-		0,
-		number.Opt{Min: new(0.0), Precision: new(3), OnChange: func(float64) { i.updatePerformance() }},
-	)
+	p.minimum = rasm.Init(&number.Number{
+		Label:     "Minimum",
+		Vmin:      0.0,
+		HasMin:    true,
+		Precision: 3,
+		OnChange:  func(float64) { i.updatePerformance() },
+	})
 
-	slow := checkbox.New("Over budget only", false, checkbox.Opt{OnChange: func(on bool) {
-		p.slowOnly = on
-
-		i.updatePerformance()
-	}})
-
-	return row.New(
-		row.Opt{Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}, {}}},
-		p.metric,
-		p.minimum,
-		slow,
-		action("Reset filters", func() {
-			p.metric.SetValueSilent(0)
-			p.minimum.SetValueSilent(0)
-			slow.SetValueSilent(0)
-
-			p.slowOnly = false
+	slow := rasm.Init(&checkbox.Checkbox{
+		Label: "Over budget only",
+		OnChange: func(on bool) {
+			p.slowOnly = on
 
 			i.updatePerformance()
-		}),
-	)
+		},
+	})
+
+	return rasm.Init(&row.Row{
+		Items: []flex.Item{flex.Portion(1), flex.Portion(1), {}, {}},
+		Content: []rasm.Widget{
+			p.metric,
+			p.minimum,
+			slow,
+			action("Reset filters", func() {
+				p.metric.SetValueSilent(0)
+				p.minimum.SetValueSilent(0)
+				slow.SetValueSilent(0)
+
+				p.slowOnly = false
+
+				i.updatePerformance()
+			}),
+		},
+	})
 }
 
 func (i *Inspector) recordFrame() {
@@ -1987,5 +2162,5 @@ func action(title string, fn func()) *button.Button {
 		icon = icons.Play()
 	}
 
-	return button.New(title, button.Opt{Icon: icon, OnClick: fn})
+	return rasm.Init(&button.Button{Caption: text.Text{Text: title}, Icon: icon, OnClick: fn})
 }

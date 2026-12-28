@@ -6,6 +6,7 @@ package demoscene
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 
 	"github.com/emad-elsaid/rasm/colors"
@@ -49,31 +50,31 @@ type Scene struct {
 
 // Build populates root with panels, tabs and scrollable controls.
 func Build(root *column.Column) Scene {
-	p1 := panel.New("First Panel", panel.Opt{})
+	p1 := rasm.Init(&panel.Panel{Title: "First Panel"})
 
-	body := p1.Body
-	body.Add(text.New("A label in the first panel", text.Opt{}))
+	body := &p1.Body
+	body.Add(rasm.Init(&text.Text{Text: "A label in the first panel"}))
 
-	tabsWidget := tabs.New(nil, tabs.Opt{})
+	tabsWidget := rasm.Init(&tabs.Tabs{})
 
 	tabsWidget.SetItems([]string{"Tab A", "Tab B"})
 
-	pageA := column.New(column.Opt{})
-	pageA.Add(text.New("page A content", text.Opt{}))
+	pageA := rasm.Init(&column.Column{})
+	pageA.Add(rasm.Init(&text.Text{Text: "page A content"}))
 
-	pageB := column.New(column.Opt{})
-	pageB.Add(text.New("page B content", text.Opt{}))
+	pageB := rasm.Init(&column.Column{})
+	pageB.Add(rasm.Init(&text.Text{Text: "page B content"}))
 	tabsWidget.Add(pageA)
 	tabsWidget.Add(pageB)
 	body.Add(tabsWidget)
 
-	sc := scroll.New(nil, scroll.Opt{})
+	sc := rasm.Init(&scroll.Scroll{})
 
 	sc.SetHeight(3)
 
-	tall := column.New(column.Opt{})
+	tall := rasm.Init(&column.Column{})
 	for i := range 6 {
-		tall.Add(text.New(fmt.Sprintf("scroll row %d", i+1), text.Opt{}))
+		tall.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %d", i+1)}))
 	}
 
 	sc.Add(tall)
@@ -84,19 +85,19 @@ func Build(root *column.Column) Scene {
 	scene.addValues(body)
 	root.Add(p1)
 
-	p2 := panel.New("Collapsed", panel.Opt{})
+	p2 := rasm.Init(&panel.Panel{Title: "Collapsed"})
 
 	p2.Collapsed = true
-	p2.Body.Add(text.New("hidden body", text.Opt{}))
+	p2.Body.Add(rasm.Init(&text.Text{Text: "hidden body"}))
 	root.Add(p2)
 
-	sb := scrollbar.New(scrollbar.Opt{})
+	sb := rasm.Init(&scrollbar.Scrollbar{})
 
 	sb.HeightUnits = 6
 
 	sb.Value, sb.Factor = 0.25, 0.5
 
-	root.Add(flex.New(flex.Opt{}, sb))
+	root.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{sb}}))
 
 	scene.Collapsed, scene.Scrollbar = p2, sb
 
@@ -104,13 +105,13 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	btn := button.New("Button", button.Opt{})
-	cb := checkbox.New("Check", true, checkbox.Opt{})
-	tg := toggle.New("Toggle", true, toggle.Opt{})
-	dec := decorator.New(true, decorator.Opt{})
-	body.Add(flex.New(flex.Opt{}, btn, cb, tg, dec))
+	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
+	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
+	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
+	dec := rasm.Init(&decorator.Decorator{Value: 1})
+	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{btn, cb, tg, dec}}))
 
-	pr := progress.New(0.6, progress.Opt{Text: "60%"})
+	pr := rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})
 	body.Add(pr)
 
 	scene.Button, scene.Check, scene.Toggle = btn, cb, tg
@@ -118,34 +119,34 @@ func (scene *Scene) addButtons(body *panelbody.PanelBody) {
 }
 
 func (scene *Scene) addValues(body *panelbody.PanelBody) {
-	num := number.New("", 0, number.Opt{})
+	num := rasm.Init(&number.Number{})
 	num.SetMin(0)
 	num.SetMax(100)
 
 	num.Value = 42
 
-	sl := slider.New("", 0, slider.Opt{})
+	sl := rasm.Init(&slider.Slider{})
 	sl.SetMin(0)
 	sl.SetMax(1)
 
 	sl.Value = 0.4
 
-	tx := textfield.New("", "", textfield.Opt{})
+	tx := rasm.Init(&textfield.TextField{})
 
 	tx.Text = "Type here"
 
-	dd := dropdown.New("", nil, "", dropdown.Opt{})
+	dd := rasm.Init(&dropdown.Dropdown{})
 
 	dd.Items = []string{"Choice"}
 
-	sw := swatch.New("", colors.Color{}, swatch.Opt{})
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{}})
 
 	sw.SetLabel("Color")
 
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 
-	body.Add(flex.New(flex.Opt{}, num, sl, tx, dd))
-	body.Add(flex.New(flex.Opt{}, sw))
+	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{num, sl, tx, dd}}))
+	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{sw}}))
 
 	scene.Number, scene.Slider, scene.Text = num, sl, tx
 	scene.Dropdown, scene.Swatch = dd, sw

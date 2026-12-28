@@ -1,26 +1,26 @@
 # Int
 
-A numeric field initialized in integer mode with `number.Opt{Integer: true}`. Integer mode
+A numeric field initialized in integer mode with `number.Number{Integer: true}`. Integer mode
 defaults to step 1 and precision 0.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `label` | `string` | Field label. |
-| `value` | `float64` | Initial integer value. |
-| `Min`, `Max` | `*float64` | Optional numeric bounds. |
-| `Step` | `*float64` | Drag and keyboard increment. |
-| `Precision` | `*int` | Decimal places displayed. |
+| `Label` | `string` | Field label. |
+| `Value` | `float64` | Initial integer value. |
+| `Vmin`, `Vmax` | `float64` | Numeric bounds. Set `HasMin` or `HasMax` for a bound of zero. |
+| `Step` | `float64` | Keyboard increment. Use `number.NoStep` to turn off stepping. |
+| `Precision` | `int` | Decimal places. Use `number.NoDecimals` to show none. |
 | `Integer` | `bool` | Integer mode. This example uses `true`. |
-| `Default` | `*float64` | Value restored by reset. |
+| `Defval` | `float64` | Set `DefaultSet` to use this reset value. Otherwise, reset restores the initial value. |
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled` | `bool` | Block interaction with the field at startup. |
-| `Hidden` | `bool` | Shared option: start hidden. |
-| `Events` | `bool` | Shared option: forward raw input events. |
-| `ViewEvents` | `bool` | Shared option: report view changes. |
+| `Hidden` | `bool` | start hidden. |
+| `Events` | `bool` | forward raw input events. |
+| `ViewEvents` | `bool` | report view changes. |
 
 ## Examples
 

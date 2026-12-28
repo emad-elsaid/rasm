@@ -491,9 +491,11 @@ func (n *forwardingProbe) ForwardEvent(EventKind) *Base {
 }
 
 func TestContext_Deliver(t *testing.T) {
-	for _, closer := range []string{"forwarder", "target"} {
+	for _, closer := range []string{"forwarder", "target", "click action"} {
 		t.Run("remount from "+closer, func(t *testing.T) {
-			target := InitBase(&Base{})
+			var click ClickAction
+
+			target := InitBase(&Base{}, &click)
 			probe := &forwardingProbe{}
 			source := InitBase(probe)
 			root := newTestStack(source, target)
@@ -505,6 +507,10 @@ func TestContext_Deliver(t *testing.T) {
 				t.Cleanup(NewContext(root).Free)
 			}
 
+			if closer == "click action" {
+				click = remount
+			}
+
 			probe.forward = func() *Base {
 				if closer == "forwarder" {
 					remount()
@@ -513,6 +519,7 @@ func TestContext_Deliver(t *testing.T) {
 				return target
 			}
 			target.On = func(Event) {
+				require.Equal(t, "target", closer)
 				require.Same(t, ctx, target.Ctx())
 				remount()
 			}

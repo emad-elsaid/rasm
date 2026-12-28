@@ -26,29 +26,17 @@ type ColorPicker struct {
 	rasm.Base
 	Swatch      Source
 	Area, Strip hsvcontrol.HSVControl
-	Tabs        *enum.Enum
-	Sliders     [3]*slider.Slider
+	Tabs        enum.Enum
+	Sliders     [3]slider.Slider
 	AlphaSlider *slider.Slider // nil when the swatch hides alpha
-	Hex         *textfield.TextField
-	Dropper     *button.Button
+	Hex         textfield.TextField
+	Dropper     button.Button
 
 	optional rasm.ChildList
 	place    rasm.PopupPlacement
 	sampler  *eyedropper.Eyedropper
 	hsv      [3]float32
 	alpha    float32
-}
-
-// New builds a popup initialized from the swatch color and display flags.
-func New(swatch Source) *ColorPicker {
-	p := &ColorPicker{Swatch: swatch}
-	p.Init()
-
-	if p.Widget() == nil {
-		return nil
-	}
-
-	return p
 }
 
 // Init connects the picker to its swatch and initializes its controls once.
@@ -68,6 +56,7 @@ func (p *ColorPicker) Init() {
 	p.selectorModes()
 	p.initFields()
 	rasm.InitBase(p, &p.optional)
+	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
 
 	p.updateAlpha()
 	p.sync()
@@ -86,13 +75,13 @@ func (p *ColorPicker) Child(i int) rasm.Widget {
 	case 1:
 		return &p.Strip
 	case 2:
-		return p.Tabs
+		return &p.Tabs
 	case 3, 4, 5:
-		return p.Sliders[i-3]
+		return &p.Sliders[i-3]
 	case p.ChildCount() - 2:
-		return p.Hex
+		return &p.Hex
 	case p.ChildCount() - 1:
-		return p.Dropper
+		return &p.Dropper
 	}
 
 	return p.optional.Child(i - 6)
@@ -146,8 +135,8 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	p.updateAlpha()
 
 	sliders := make([]*rasm.Base, 0, len(p.Sliders)+1)
-	for _, s := range p.Sliders {
-		sliders = append(sliders, &s.Base)
+	for i := range p.Sliders {
+		sliders = append(sliders, &p.Sliders[i].Base)
 	}
 
 	if p.AlphaSlider != nil {
@@ -158,14 +147,14 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	bottom = p.arrangeGroup(
 		rd,
 		content,
-		flex.Opt{Direction: flex.Column, Join: true, DefaultItem: flex.Item{Basis: &u}},
+		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
 		sliders...)
 
 	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
 	p.arrangeGroup(
 		rd,
 		footer,
-		flex.Opt{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: &u}}},
+		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
 		&p.Hex.Base,
 		&p.Dropper.Base,
 	)
@@ -180,14 +169,14 @@ func (p *ColorPicker) Draw(rd *rasm.Renderer) {
 func (p *ColorPicker) Destroy() {
 	p.Swatch = nil
 	p.Area.Picker, p.Strip.Picker = nil, nil
-	p.Hex.OnChange, p.Tabs.OnChange, p.Dropper.OnClick = nil, nil, nil
+	p.Hex.BeforeChange, p.Tabs.BeforeChange, p.Dropper.OnClick = nil, nil, nil
 
-	for _, s := range p.Sliders {
-		s.OnChange = nil
+	for i := range p.Sliders {
+		p.Sliders[i].BeforeChange = nil
 	}
 
 	if p.AlphaSlider != nil {
-		p.AlphaSlider.OnChange = nil
+		p.AlphaSlider.BeforeChange = nil
 	}
 
 	if tool := p.sampler; tool != nil {
@@ -311,32 +300,25 @@ func (p *ColorPicker) hexChanged() {
 
 func (p *ColorPicker) sample() {
 	if ctx := p.Ctx(); ctx != nil {
-		p.sampler = eyedropper.New(p.setRGB)
+		p.sampler = rasm.Init(&eyedropper.Eyedropper{Pick: p.setRGB})
 		ctx.BeginModal(p.sampler)
 	}
 }
 
 func (p *ColorPicker) initFields() {
-	p.Tabs = enum.New("", []string{"RGB", "HSV", "HSL"}, "HSV", enum.Opt{})
-	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
+	p.Tabs.Items = []string{"RGB", "HSV", "HSL"}
+	p.Tabs.Initial = "HSV"
+	p.Tabs.BeforeChange = p.sync
 
-	p.Tabs.OnChange = p.sync
-
-	opt := slider.Opt{Step: new(0.01)}
 	for i := range p.Sliders {
-		s := slider.New("", 0, opt)
-
-		s.OnChange = p.sliderChanged
-		p.Sliders[i] = s
+		p.Sliders[i].BeforeChange = p.sliderChanged
 	}
 
-	p.Hex = textfield.New("Hex", "", textfield.Opt{})
-	p.Hex.OnChange = p.hexChanged
+	p.Hex.Label = "Hex"
+	p.Hex.BeforeChange = p.hexChanged
 
-	p.Dropper = button.New(
-		"",
-		button.Opt{Icon: icons.Eyedropper(), Tooltip: tooltip.Text("Sample a color from the window")},
-	)
+	p.Dropper.Icon = icons.Eyedropper()
+	p.Dropper.Tooltip = tooltip.Text("Sample a color from the window")
 	p.Dropper.OnClick = p.sample
 }
 
@@ -346,7 +328,7 @@ func (p *ColorPicker) updateAlpha() {
 	}
 
 	if p.AlphaSlider != nil {
-		p.AlphaSlider.OnChange = nil
+		p.AlphaSlider.BeforeChange = nil
 		p.optional.Remove(p.AlphaSlider)
 
 		p.AlphaSlider = nil
@@ -354,9 +336,9 @@ func (p *ColorPicker) updateAlpha() {
 		return
 	}
 
-	p.AlphaSlider = slider.New("A", 0, slider.Opt{})
+	p.AlphaSlider = rasm.Init(&slider.Slider{Label: "A"})
 	p.AlphaSlider.Value = float64(p.alpha)
-	p.AlphaSlider.OnChange = func() {
+	p.AlphaSlider.BeforeChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)
 		p.apply()
 	}
@@ -380,7 +362,7 @@ func (p *ColorPicker) selectorModes() {
 	}
 }
 
-func (p *ColorPicker) arrangeGroup(rd *rasm.Renderer, r rasm.Rect, opt flex.Opt, controls ...*rasm.Base) float32 {
+func (p *ColorPicker) arrangeGroup(rd *rasm.Renderer, r rasm.Rect, layout flex.Layout, controls ...*rasm.Base) float32 {
 	var last *rasm.Base
 
 	for i, child := range controls {
@@ -395,22 +377,22 @@ func (p *ColorPicker) arrangeGroup(rd *rasm.Renderer, r rasm.Rect, opt flex.Opt,
 		return r.Ymin
 	}
 
-	flex.Arrange(rd, r, opt, controls...)
+	flex.Arrange(rd, r, layout, controls...)
 
 	return last.LayoutRect.Ymax
 }
 
 func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 	u, h := rd.LayoutUnit(), pickerAreaH(rd)
-	tabs := flex.Item{Basis: &u, Margin: flex.Insets{Top: 0.4 * u}}
+	tabs := flex.Item{Basis: u, Margin: flex.Insets{Top: 0.4 * u}}
 
 	if p.Area.Mode == hsvcontrol.Square {
-		hue := flex.Item{Basis: new(0.8 * u), Margin: flex.Insets{Top: 0.3 * u}}
+		hue := flex.Item{Basis: 0.8 * u, Margin: flex.Insets{Top: 0.3 * u}}
 
 		return p.arrangeGroup(
 			rd,
 			r,
-			flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{{Basis: &h}, hue, tabs}},
+			flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{{Basis: h}, hue, tabs}},
 			&p.Area.Base,
 			&p.Strip.Base,
 			&p.Tabs.Base,
@@ -419,7 +401,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 
 	sw := 0.9 * u
 	wheel := flex.Item{
-		Basis:     &h,
+		Basis:     h,
 		MinWidth:  h,
 		MaxWidth:  h,
 		AlignSelf: flex.Center,
@@ -428,7 +410,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 	bottom := p.arrangeGroup(
 		rd,
 		r,
-		flex.Opt{Direction: flex.Column, Gap: new(0), Items: []flex.Item{wheel, tabs}},
+		flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{wheel, tabs}},
 		&p.Area.Base,
 		&p.Tabs.Base,
 	)

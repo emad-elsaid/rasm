@@ -4,6 +4,8 @@
 package menubutton
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -16,37 +18,51 @@ import (
 
 // Menubutton owns a copy of the items for a pulldown menu.
 type Menubutton struct {
+	Items []menu.Item
+	Text  string
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
-	caption *text.Text
+	caption text.Text
 	Icon    icons.Icon
 
-	items   []rasm.MenuItem
 	history menu.RecentSearches
 }
 
-// New is a header pulldown (File, Edit, ...).
-func New(title string, items []menu.Item, opt Opt) *Menubutton {
-	w := &Menubutton{Icon: opt.Icon}
-	rasm.InitBase(w, w.children.Component())
+// Init binds the menubutton at its final address.
+func (n *Menubutton) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.children})
-	opt.Apply(w)
-	w.SetTooltip(opt.Tooltip)
-	w.SetMenuItems(items)
+	rasm.InitBase(n)
+	n.caption.Decorate()
+	n.SetMenuItems(n.Items)
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*Menubutton) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Menubutton) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // DisplayText returns the pulldown caption.
 func (n *Menubutton) DisplayText() string {
-	return n.caption.Text
+	return n.Text
 }
 
 // SetText replaces the pulldown caption and requests layout.
 func (n *Menubutton) SetText(s string) {
-	n.caption.SetText(s)
+	n.Text = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcon selects the leading icon.
@@ -108,7 +124,7 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Measure adds horizontal padding to the icon and text width.
 func (n *Menubutton) Measure(rd *rasm.Renderer) (width, height float32) {
-	width = text.Width(rd, n.caption.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width = text.Width(rd, n.Text, n.Icon) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }
@@ -140,21 +156,33 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	n.caption.Present(r, n.caption.Text, n.Icon, w.Text, rasm.AlignCenter)
+	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignCenter)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.
 func (n *Menubutton) SetMenuItems(items []menu.Item) {
-	n.items = menu.Spec(items)
+	n.Items = copyItems(items)
 }
 
 // Destroy releases the copied menu items.
 func (n *Menubutton) Destroy() {
-	n.items = nil
+	n.Items = nil
 }
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		menu.OpenMenu(ctx, n, n.items, menu.Opt{History: &n.history}, 0, 0)
+		menu.OpenMenu(ctx, n, &menu.Menu{Items: menu.Spec(n.Items), History: &n.history}, 0, 0)
 	}
+}
+
+func copyItems(items []menu.Item) []menu.Item {
+	out := slices.Clone(items)
+	for i := range out {
+		out[i].Sub = copyItems(out[i].Sub)
+		if checked := out[i].Checked; checked != nil {
+			out[i].Checked = new(*checked)
+		}
+	}
+
+	return out
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
@@ -252,7 +253,7 @@ func TestWindow_ClipGet(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		ctx.Clipboard.Set("") // another test's fallback must not satisfy the read
 
 		win, err := NewWindow("clip test", ctx, 64, 64)
@@ -303,7 +304,7 @@ func TestWindow_ClipGet(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		win, err := NewWindow("clip none test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
@@ -359,7 +360,7 @@ func TestWindow_Data(t *testing.T) {
 
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	win, err := NewWindow("host data", ctx, 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
@@ -378,17 +379,17 @@ func TestWindow_Pump(t *testing.T) {
 
 	var r Runtime
 
-	a, err := r.NewWindowWithRenderer("pump a", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
+	a, err := r.NewWindowWithRenderer("pump a", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32, "")
 	require.NoError(t, err)
 
 	defer a.Free()
 
-	b, err := r.NewWindowWithRenderer("pump b", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
+	b, err := r.NewWindowWithRenderer("pump b", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32, "")
 	require.NoError(t, err)
 
 	defer b.Free()
 
-	standalone, err := NewWindow("standalone", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	standalone, err := NewWindow("standalone", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 	require.NoError(t, err)
 
 	defer standalone.Free()
@@ -412,8 +413,8 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{})
-	child := button.New("A", button.Opt{})
+	root := rasm.Init(&column.Column{})
+	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -511,14 +512,14 @@ func TestWindow_SendSelection(t *testing.T) {
 
 // liveScene is a mostly flat Rasm scene: one panel header and three meters.
 func liveScene() *rasm.Base {
-	root := column.New(column.Opt{})
-	panel := panel.New("GL live", panel.Opt{})
+	root := rasm.Init(&column.Column{})
+	panel := rasm.Init(&panel.Panel{Title: "GL live"})
 
-	body := panel.Body
+	body := &panel.Body
 
 	for range 3 {
-		line := row.New(row.Opt{})
-		m := progress.New(0.7, progress.Opt{Text: "70%"})
+		line := rasm.Init(&row.Row{})
+		m := rasm.Init(&progress.Progress{Factor: 0.7, Text: "70%"})
 
 		line.Add(m)
 		line.SetItem(m, flex.Item{})
@@ -734,7 +735,7 @@ func newCursorWindow(t *testing.T) *Window {
 		t.Fatal("no X11 display")
 	}
 
-	win, err := NewWindow("cursor test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	win, err := NewWindow("cursor test", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 	require.NoError(t, err)
 
 	return win

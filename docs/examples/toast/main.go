@@ -6,18 +6,21 @@ package main
 import (
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 )
 
 func main() {
 	// #region toast
-	node := toast.New("Project saved", toast.Opt{
-		Icon: icons.Checkmark(), Duration: 4 * time.Second,
-	})
-	save := button.New("Save project", button.Opt{
+	node := rasm.Init(
+		&toast.Toast{Message: text.Text{Text: "Project saved", Icon: icons.Checkmark()}, Duration: 4 * time.Second},
+	)
+	save := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Save project"},
 		OnClick: func() {
 			node.Show("Project saved")
 		},

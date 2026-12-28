@@ -148,7 +148,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 const W, H = 1000, 620
 
 func newBrowser(dir string) *filebrowser.Filebrowser {
-	fb := filebrowser.New("", filebrowser.Opt{})
+	fb := rasm.Init(&filebrowser.Filebrowser{})
 	fb.SetMode(filebrowser.FBModeOpen)
 	fb.SetMultiple(true)
 	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})

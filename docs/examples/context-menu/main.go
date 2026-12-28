@@ -22,7 +22,7 @@ func main() {
 	// #region context-menu
 	var window *app.Window
 
-	target := text.New("Right-click here", text.Opt{})
+	target := rasm.Init(&text.Text{Text: "Right-click here"})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
@@ -46,7 +46,7 @@ func main() {
 		"Context menu",
 		[2]int{520, 220},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, target),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{target}}),
 	)
 	// #endregion context-menu
 	example.Run(window)
@@ -56,7 +56,7 @@ func alternate() {
 	// #region context-menu-alternate
 	var window *app.Window
 
-	target := text.New("Right-click canvas", text.Opt{})
+	target := rasm.Init(&text.Text{Text: "Right-click canvas"})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
@@ -83,7 +83,7 @@ func alternate() {
 		"Canvas context menu",
 		[2]int{520, 220},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, target),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{target}}),
 	)
 	// #endregion context-menu-alternate
 	example.Run(window)

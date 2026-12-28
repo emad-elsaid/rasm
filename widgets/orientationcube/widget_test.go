@@ -15,7 +15,11 @@ func TestOrientationCube_Release(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes []View
 
-		w := New(View{}, Opt{Snap: math.Pi / 4, OnChange: func(v View) { changes = append(changes, v) }})
+		w := rasm.Init(&OrientationCube{
+			Orientation: View{},
+			Snap:        math.Pi / 4,
+			OnChange:    func(v View) { changes = append(changes, v) },
+		})
 		s := coretest.New(w, 200, 200)
 
 		defer s.Close()
@@ -29,7 +33,11 @@ func TestOrientationCube_Release(t *testing.T) {
 	t.Run("cancel restores the view without replaying the orbit", func(t *testing.T) {
 		var changes []View
 
-		w := New(View{}, Opt{Snap: math.Pi / 4, OnChange: func(v View) { changes = append(changes, v) }})
+		w := rasm.Init(&OrientationCube{
+			Orientation: View{},
+			Snap:        math.Pi / 4,
+			OnChange:    func(v View) { changes = append(changes, v) },
+		})
 		s := coretest.New(w, 200, 200)
 
 		defer s.Close()
@@ -44,7 +52,9 @@ func TestOrientationCube_Release(t *testing.T) {
 	t.Run("right face aligns the camera", func(t *testing.T) {
 		var got []View
 
-		w := New(View{Yaw: math.Pi / 4}, Opt{OnChange: func(v View) { got = append(got, v) }})
+		w := rasm.Init(
+			&OrientationCube{Orientation: View{Yaw: math.Pi / 4}, OnChange: func(v View) { got = append(got, v) }},
+		)
 		s := coretest.New(w, 200, 200)
 
 		defer s.Close()
@@ -58,7 +68,7 @@ func TestOrientationCube_Release(t *testing.T) {
 	})
 
 	t.Run("orbit snaps without a second face selection", func(t *testing.T) {
-		w := New(View{}, Opt{Snap: math.Pi / 4})
+		w := rasm.Init(&OrientationCube{Orientation: View{}, Snap: math.Pi / 4})
 		s := coretest.New(w, 200, 200)
 
 		defer s.Close()

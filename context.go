@@ -540,13 +540,13 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	if c, ok := n.widget.(EventForwarder); ok {
-		if target := c.ForwardEvent(kind); !ctx.closed && target != nil && target.On != nil {
-			target.On(e)
+		if target := c.ForwardEvent(kind); !ctx.closed && target != nil {
+			target.deliver(ctx, e)
 		}
 	}
 
-	if !ctx.closed && n.On != nil {
-		n.On(e)
+	if !ctx.closed {
+		n.deliver(ctx, e)
 	}
 
 	return false
@@ -1997,6 +1997,10 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 
 	if n.ViewEventsEnabled() {
 		ctx.hasViewListeners = true
+	}
+
+	if n.configured {
+		ctx.configurePending = true
 	}
 
 	n.arrange = true

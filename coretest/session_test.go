@@ -19,7 +19,7 @@ import (
 func TestSession_Close(t *testing.T) {
 	for _, mode := range []string{"activate", "press"} {
 		t.Run("cancel hotkey capture after "+mode, func(t *testing.T) {
-			w := hotkey.New("", "Ctrl A", hotkey.Opt{})
+			w := &hotkey.Hotkey{Text: "Ctrl A"}
 			s := coretest.New(w, 150, 60)
 
 			if mode == "press" {
@@ -45,7 +45,7 @@ func TestSession_Close(t *testing.T) {
 	}
 
 	t.Run("old history cannot edit a remounted checkbox", func(t *testing.T) {
-		b := checkbox.New("value", false, checkbox.Opt{})
+		b := &checkbox.Checkbox{Label: "value"}
 		s := coretest.New(b, 150, 60)
 		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
 
@@ -68,8 +68,8 @@ func TestSession_Close(t *testing.T) {
 	})
 
 	t.Run("focused header without grab", func(t *testing.T) {
-		s := coretest.New(column.New(column.Opt{}), 150, 60)
-		f := textfield.New("", "value", textfield.Opt{})
+		s := coretest.New(&column.Column{}, 150, 60)
+		f := &textfield.TextField{Text: "value"}
 		s.Ctx.SetHeader(f)
 		s.Frame()
 		s.Ctx.FocusNode(f)
@@ -83,11 +83,12 @@ func TestSession_Close(t *testing.T) {
 	})
 
 	t.Run("close during undo discards redo", func(t *testing.T) {
-		b := checkbox.New("value", false, checkbox.Opt{})
+		b := &checkbox.Checkbox{Label: "value"}
 		s := coretest.New(b, 150, 60)
 		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
 
-		b.OnChange = s.Close
+		b.OnChange = func(bool) { s.Close() }
+
 		require.True(t, s.Ctx.History.Undo())
 		require.Nil(t, b.Ctx())
 		require.False(t, s.Ctx.EventsEnabled())
@@ -95,12 +96,12 @@ func TestSession_Close(t *testing.T) {
 	})
 
 	t.Run("close during tap", func(t *testing.T) {
-		b := checkbox.New("value", false, checkbox.Opt{})
+		b := &checkbox.Checkbox{Label: "value"}
 		s := coretest.New(b, 150, 60)
 
 		var events []rasm.Event
 
-		b.OnChange = func() {
+		b.OnChange = func(bool) {
 			s.Close()
 			require.Nil(t, b.Ctx())
 
@@ -123,7 +124,7 @@ func TestSession_Close(t *testing.T) {
 }
 
 func TestSession_Advance(t *testing.T) {
-	s := coretest.New(column.New(column.Opt{}), 100, 80)
+	s := coretest.New(rasm.Init(&column.Column{}), 100, 80)
 	defer s.Close()
 
 	start := s.Now()

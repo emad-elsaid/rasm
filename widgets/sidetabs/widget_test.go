@@ -28,7 +28,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
-	n := New(make([]SideTab, 12), Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 
 	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
 
@@ -46,7 +46,7 @@ func (p *removingPopup) Destroy() {
 
 func TestSidetabs_SyncButtons(t *testing.T) {
 	t.Run("reorder keeps a borrowed selector until popup cleanup", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}}
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -54,7 +54,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		s.Frame()
 
 		a, b := n.buttons[0], n.buttons[1]
-		panel := popoverpanel.New(&n.Base, a)
+		panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: a}
 		nested := &removingPopup{remove: func() { n.Remove(b) }}
 
 		s.Ctx.Popups.Open(panel, n, nil)
@@ -76,7 +76,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 	})
 
 	t.Run("borrowed selectors cross after one returns", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}}
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -84,9 +84,9 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		s.Frame()
 
 		b, c := n.buttons[1], n.buttons[2]
-		panel := popoverpanel.New(&n.Base, c)
+		panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: c}
 		s.Ctx.Popups.Open(panel, n, nil)
-		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, b), n, panel)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: b}, n, panel)
 		require.True(t, n.Move(n.Child(2), 0))
 		s.Frame()
 		require.True(t, b.Borrowed())
@@ -100,17 +100,17 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 	})
 
 	t.Run("new borrowed page precedes the selectors", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := &Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}}
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
 
 		s.Frame()
 
-		page := text.New("C", text.Opt{})
+		page := &text.Text{Text: "C"}
 		require.True(t, n.Add(page))
 		n.Select(2)
-		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, &page.Base), n, nil)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &page.Base}, n, nil)
 		s.Frame()
 		require.True(t, page.Borrowed())
 		require.Nil(t, n.CurrentPage())
@@ -123,7 +123,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 	})
 
 	t.Run("popup cleanup preserves reserved titles", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -140,7 +140,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		n.Remove(n.Pages()[1])
 		s.Frame()
 
-		page := text.New("new", text.Opt{})
+		page := rasm.Init(&text.Text{Text: "new"})
 		require.True(t, n.Add(page))
 		s.Frame()
 		require.Equal(t, []string{"A", "Reserved"}, n.Titles())
@@ -151,7 +151,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 	})
 
 	t.Run("cleanup reuses an obsolete button as a page", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -175,7 +175,7 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 		require.Same(t, b, n.CurrentPage())
 	})
 
-	n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}})
 	s := coretest.New(n, 320, 160)
 
 	defer s.Close()
@@ -204,12 +204,12 @@ func TestSidetabs_SyncButtons(t *testing.T) {
 func TestSidetabs_Reorder(t *testing.T) {
 	for _, pages := range [][]SideTab{nil, {{Title: "removed"}}} {
 		t.Run("move first untitled page before layout", func(t *testing.T) {
-			n := New(pages, Opt{})
+			n := rasm.Init(&Sidetabs{Tabs: pages})
 			if len(pages) > 0 {
 				n.Remove(n.CurrentPage())
 			}
 
-			a, b := column.New(column.Opt{}), column.New(column.Opt{})
+			a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 			n.Add(a)
 			n.Add(b)
 			require.True(t, n.Move(a, -1))
@@ -226,7 +226,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 	}
 
 	t.Run("move across multiple selectors and back", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -251,7 +251,8 @@ func TestSidetabs_Reorder(t *testing.T) {
 	t.Run("prepend while pressing B", func(t *testing.T) {
 		var changes []int
 
-		n := New([]SideTab{{Title: "A"}, {Title: "B", Icon: icons.Text(), Group: true}}, Opt{
+		n := rasm.Init(&Sidetabs{
+			Tabs:     []SideTab{{Title: "A"}, {Title: "B", Icon: icons.Text(), Group: true}},
 			OnChange: func(i int) { changes = append(changes, i) },
 		})
 		s := coretest.New(n, 320, 160)
@@ -265,7 +266,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 
 		s.Press(8, b.Y+b.H/2, 0)
 		require.Same(t, b, s.Ctx.Grab)
-		require.True(t, n.AddAt(text.New("X", text.Opt{}), 0))
+		require.True(t, n.AddAt(rasm.Init(&text.Text{Text: "X"}), 0))
 		s.Frame()
 		require.Empty(t, changes)
 		require.Equal(t, []string{"", "A", "B"}, n.Titles())
@@ -288,7 +289,8 @@ func TestSidetabs_Reorder(t *testing.T) {
 	t.Run("replace pressed page before layout", func(t *testing.T) {
 		var changes []int
 
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{
+		n := rasm.Init(&Sidetabs{
+			Tabs:     []SideTab{{Title: "A"}, {Title: "B"}},
 			OnChange: func(i int) { changes = append(changes, i) },
 		})
 		s := coretest.New(n, 320, 160)
@@ -301,7 +303,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 		y := b.Y + b.H/2
 		s.Press(8, y, 0)
 		n.Remove(n.Pages()[1])
-		require.True(t, n.AddAt(text.New("X", text.Opt{}), 1))
+		require.True(t, n.AddAt(rasm.Init(&text.Text{Text: "X"}), 1))
 
 		s.Release(8, y, 0)
 		s.Frame()
@@ -313,7 +315,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 	})
 
 	t.Run("replacement after removal frame", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -323,7 +325,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 		s.Frame()
 		require.Len(t, n.buttons, 1)
 
-		replacement := text.New("replacement", text.Opt{})
+		replacement := rasm.Init(&text.Text{Text: "replacement"})
 		require.True(t, n.AddAt(replacement, 1))
 		n.SetItems([]string{"A", "C"})
 		s.Frame()
@@ -336,7 +338,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 		require.True(t, replacement.Visible())
 	})
 
-	n := New([]SideTab{{Title: "A", Icon: icons.Text()}, {Title: "B", Icon: icons.ObjectData()}}, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A", Icon: icons.Text()}, {Title: "B", Icon: icons.ObjectData()}}})
 	s := coretest.New(n, 320, 160)
 
 	defer s.Close()
@@ -367,16 +369,16 @@ func TestSidetabs_Reorder(t *testing.T) {
 
 func TestSidetabs_Detached(t *testing.T) {
 	t.Run("reserved titles before first layout", func(t *testing.T) {
-		n := New(nil, Opt{})
+		n := rasm.Init(&Sidetabs{})
 		n.SetItems([]string{"A", "B", "C"})
 
-		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 		n.Add(a)
 		n.Add(b)
 		n.Remove(a)
 		require.Equal(t, []string{"B"}, n.Titles())
 
-		n.Add(column.New(column.Opt{}))
+		n.Add(rasm.Init(&column.Column{}))
 
 		s := coretest.New(n, 320, 160)
 
@@ -388,7 +390,7 @@ func TestSidetabs_Detached(t *testing.T) {
 	})
 
 	t.Run("removed selector before layout", func(t *testing.T) {
-		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -409,7 +411,7 @@ func TestSidetabs_Detached(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: id, Action: a11y.Click}))
 	})
 
-	n := New([]SideTab{{Title: "A"}}, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}}})
 	s := coretest.New(n, 320, 160)
 
 	defer s.Close()
@@ -433,7 +435,7 @@ func TestSidetabs_Detached(t *testing.T) {
 }
 
 func TestSidetabs_SetIcons(t *testing.T) {
-	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 	s := coretest.New(n, 320, 160)
 
 	defer s.Close()
@@ -448,7 +450,7 @@ func TestSidetabs_SetIcons(t *testing.T) {
 }
 
 func TestSidetabs_SetGroups(t *testing.T) {
-	n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A"}, {Title: "B"}}})
 	s := coretest.New(n, 320, 160)
 
 	defer s.Close()
@@ -461,7 +463,7 @@ func TestSidetabs_SetGroups(t *testing.T) {
 }
 
 func TestSidetabs_Measure(t *testing.T) {
-	n := New(nil, Opt{})
+	n := rasm.Init(&Sidetabs{})
 	s := coretest.New(n, 320, 240)
 
 	defer s.Close()
@@ -476,7 +478,7 @@ func TestSidetabs_Measure(t *testing.T) {
 	rd := s.Ctx.RD
 
 	for range 4 {
-		n.Add(text.New("", text.Opt{}))
+		n.Add(rasm.Init(&text.Text{}))
 	}
 
 	n.SetGroups([]string{"1", "0", "1", "0"})
@@ -526,10 +528,31 @@ func (p *movingParent) Detached(*rasm.Base) {
 	p.move()
 }
 
-func TestNew(t *testing.T) {
+func TestSidetabs_Init(t *testing.T) {
+	t.Run("initial index after removal", func(t *testing.T) {
+		a, b, c := &column.Column{}, &column.Column{}, &column.Column{}
+		n := &Sidetabs{Tabs: []SideTab{{Page: a}, {Page: b}, {Page: c}}, Current: 1}
+		source := &movingParent{move: func() { n.Remove(a) }}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(b))
+		n.Init()
+		require.Same(t, c, n.Page())
+	})
+
+	t.Run("a title change during page attachment takes precedence", func(t *testing.T) {
+		page := &column.Column{}
+		n := &Sidetabs{Tabs: []SideTab{{Title: "One", Page: page}, {Title: "Two"}}}
+		source := &movingParent{move: func() { n.SetItems([]string{"Updated"}) }}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(page))
+		n.Init()
+		require.Equal(t, []string{"Updated", ""}, n.Titles())
+		require.Equal(t, "Updated", tooltip.Of(n.buttons[0]))
+	})
+
 	t.Run("literal page keeps its concrete identity", func(t *testing.T) {
 		page := &text.Text{}
-		n := New([]SideTab{{Page: page}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: page}}})
 		require.Same(t, page, n.Page())
 	})
 
@@ -541,8 +564,8 @@ func TestNew(t *testing.T) {
 		{"inspect before moving earlier page", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a, b := column.New(column.Opt{}), column.New(column.Opt{})
-			other := column.New(column.Opt{})
+			a, b := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
+			other := rasm.Init(&column.Column{})
 			parent := &movingParent{move: func() {
 				if tc.inspect {
 					require.Len(t, rasm.As[*Sidetabs](a.Parent()).Pages(), 1)
@@ -553,9 +576,11 @@ func TestNew(t *testing.T) {
 			rasm.InitBase(parent, parent.Component())
 			parent.Add(b)
 
-			n := New([]SideTab{{Title: "A", Page: a}, {
-				Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
-			}}, Opt{})
+			n := rasm.Init(&Sidetabs{
+				Tabs: []SideTab{{Title: "A", Page: a}, {
+					Title: "B", Page: b, Icon: icons.Modifier(), Group: true,
+				}},
+			})
 			require.Len(t, n.buttons, 1)
 
 			selector := n.buttons[0]
@@ -575,8 +600,8 @@ func TestNew(t *testing.T) {
 	}
 
 	t.Run("one selector per attached page", func(t *testing.T) {
-		page := column.New(column.Opt{})
-		n := New([]SideTab{{Title: "A", Page: page}, {Title: "B", Page: page}}, Opt{})
+		page := rasm.Init(&column.Column{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A", Page: page}, {Title: "B", Page: page}}})
 		s := coretest.New(n, 320, 160)
 
 		defer s.Close()
@@ -587,21 +612,23 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("mounted page rejected", func(t *testing.T) {
-		page := column.New(column.Opt{})
+		page := rasm.Init(&column.Column{})
 		s := coretest.New(page, 320, 160)
 
 		defer s.Close()
 
-		n := New([]SideTab{{Title: "A", Page: page}}, Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "A", Page: page}}})
 		require.Empty(t, n.Pages())
 		require.Empty(t, n.buttons)
 	})
 
 	t.Run("GroupedPages", func(t *testing.T) {
-		st := New([]SideTab{
-			{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
-			{Icon: icons.Modifier(), Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
-		}, Opt{})
+		st := rasm.Init(&Sidetabs{
+			Tabs: []SideTab{
+				{Icon: icons.ObjectData(), Title: "Object", Page: rasm.Init(&column.Column{})},
+				{Icon: icons.Modifier(), Title: "Modifiers", Page: rasm.Init(&column.Column{}), Group: true},
+			},
+		})
 		require.Equal(t, []icons.Icon{icons.ObjectData(), icons.Modifier()}, st.ItemIcons)
 		require.Equal(t, []string{"Object", "Modifiers"}, st.Titles())
 		require.Equal(t, []string{"0", "1"}, st.Groups)
@@ -614,7 +641,7 @@ func TestNew(t *testing.T) {
 		var missing *text.Text
 
 		for _, side := range []bool{false, true} {
-			page := text.New("second", text.Opt{})
+			page := rasm.Init(&text.Text{Text: "second"})
 
 			var tabsWidget interface {
 				rasm.Widget
@@ -623,9 +650,9 @@ func TestNew(t *testing.T) {
 			}
 
 			if side {
-				tabsWidget = New([]SideTab{{Page: missing}, {Page: page}}, Opt{})
+				tabsWidget = rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: missing}, {Page: page}}})
 			} else {
-				tabsWidget = tabs.New([]tabs.Tab{{Page: missing}, {Page: page}}, tabs.Opt{})
+				tabsWidget = rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Page: missing}, {Page: page}}})
 			}
 
 			var source rasm.Widget
@@ -637,7 +664,7 @@ func TestNew(t *testing.T) {
 		}
 	})
 
-	n := New(nil, Opt{})
+	n := rasm.Init(&Sidetabs{})
 	n.SetIcons([]icons.Icon{icons.ObjectData()})
 	require.Len(t, n.ItemIcons, 1)
 	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
@@ -669,7 +696,7 @@ func TestSidetabs_Hit(t *testing.T) {
 		{Title: "Activity", Icon: icons.Console()},
 		{Title: "Viewport", Icon: icons.ShadingRendered(), Group: true},
 	}
-	n := New(pages, Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: pages})
 	s := coretest.New(n, 640, 480)
 
 	defer s.Close()
@@ -728,7 +755,7 @@ func TestSidetabs_Wheel(t *testing.T) {
 
 func TestSidetabs_Press(t *testing.T) {
 	t.Run("Release over chevron", func(t *testing.T) {
-		n := New(make([]SideTab, 12), Opt{})
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
 
 		defer s.Close()
@@ -780,7 +807,7 @@ func TestSidetabs_Press(t *testing.T) {
 }
 
 func TestSideReveal(t *testing.T) {
-	n := New(make([]SideTab, 12), Opt{})
+	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 	s := coretest.New(n, 320, 100)
 
 	defer s.Close()
@@ -789,7 +816,7 @@ func TestSideReveal(t *testing.T) {
 	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
 	require.True(t, sideOverflow(n))
 
-	last := text.New("last", text.Opt{})
+	last := rasm.Init(&text.Text{Text: "last"})
 	require.True(t, n.Add(last))
 	n.SelectTab(12)
 	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)

@@ -19,7 +19,7 @@ import (
 
 func TestViewport_Press(t *testing.T) {
 	t.Run("disabled ancestor", func(t *testing.T) {
-		v := New(Opt{
+		v := rasm.Init(&Viewport{
 			OnKey: func(*input.Event) int { return 1 },
 			OnRelease: func(*input.Event) int {
 				t.Error("release without an accepted press")
@@ -27,7 +27,7 @@ func TestViewport_Press(t *testing.T) {
 				return 1
 			},
 		})
-		parent := column.New(column.Opt{}, v)
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{v}})
 		s := coretest.New(parent, 240, 160)
 
 		defer s.Close()
@@ -49,13 +49,15 @@ func TestViewport_Press(t *testing.T) {
 				return 1
 			}
 		}
-		v := New(Opt{
-			OnKey: record("key"), OnPress: record("press"),
-			OnMove: record("move"), OnRelease: record("release"),
+		v := rasm.Init(&Viewport{
+			OnKey:     record("key"),
+			OnPress:   record("press"),
+			OnMove:    record("move"),
+			OnRelease: record("release"),
 		})
-		field := textfield.New("", "", textfield.Opt{})
-		panel := popover.New("Scene", popover.Opt{}, v)
-		s := coretest.New(column.New(column.Opt{}, field, panel), 480, 320)
+		field := rasm.Init(&textfield.TextField{})
+		panel := rasm.Init(&popover.Popover{Text: "Scene", Content: []rasm.Widget{v}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()
 
@@ -76,7 +78,7 @@ func TestViewport_Press(t *testing.T) {
 
 	for _, path := range []string{"direct", "pointer"} {
 		t.Run(path, func(t *testing.T) {
-			v := New(Opt{
+			v := rasm.Init(&Viewport{
 				OnKey: func(*input.Event) int { return 1 },
 				OnPress: func(*input.Event) int {
 					t.Error("press dispatched after the viewport was removed")
@@ -84,8 +86,8 @@ func TestViewport_Press(t *testing.T) {
 					return 1
 				},
 			})
-			editor := textfield.New("", "", textfield.Opt{OnChange: func(string) { v.Free() }})
-			s := coretest.New(column.New(column.Opt{}, editor, v), 240, 160)
+			editor := rasm.Init(&textfield.TextField{OnChange: func(string) { v.Free() }})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{editor, v}}), 240, 160)
 
 			defer s.Close()
 
@@ -108,13 +110,15 @@ func TestViewport_PointerMove(t *testing.T) {
 	t.Run("touch drag reaches renderer", func(t *testing.T) {
 		var dragX int
 
-		v := New(Opt{OnMove: func(e *input.Event) int {
-			if e.Mods&input.Button1 != 0 {
-				dragX = e.Lx
-			}
+		v := rasm.Init(&Viewport{
+			OnMove: func(e *input.Event) int {
+				if e.Mods&input.Button1 != 0 {
+					dragX = e.Lx
+				}
 
-			return 1
-		}})
+				return 1
+			},
+		})
 		ctx := rasm.NewContext(v)
 
 		defer ctx.Free()
@@ -127,6 +131,45 @@ func TestViewport_PointerMove(t *testing.T) {
 		require.Equal(t, 110, dragX)
 		require.Nil(t, ctx.Grab)
 	})
+
+	t.Run("redraw picks up assignment and removal", func(t *testing.T) {
+		var presses, dragX int
+
+		v := rasm.Init(&Viewport{OnPress: func(*input.Event) int {
+			presses++
+
+			return 1
+		}})
+		s := coretest.New(v, 240, 160)
+
+		defer s.Close()
+
+		drag := func(at time.Duration) {
+			v.Redraw()
+			s.Frame()
+			s.Ctx.Touch(1, input.TouchDown, 40, 40, at, 0)
+			s.Ctx.Touch(1, input.TouchMove, 110, 40, at+20*time.Millisecond, 0)
+			s.Ctx.Touch(1, input.TouchUp, 110, 40, at+40*time.Millisecond, 0)
+			require.Nil(t, s.Ctx.Grab)
+		}
+
+		v.OnMove = func(e *input.Event) int {
+			if e.Mods&input.Button1 != 0 {
+				dragX = e.Lx
+			}
+
+			return 1
+		}
+
+		drag(time.Millisecond)
+		require.Equal(t, 110, dragX)
+		require.Equal(t, 1, presses)
+
+		v.OnMove = nil
+
+		drag(time.Second)
+		require.Equal(t, 1, presses)
+	})
 }
 
 func TestViewport_Draw(t *testing.T) {
@@ -136,7 +179,7 @@ func TestViewport_Draw(t *testing.T) {
 		rd.BeginFrame(r, 16, 16)
 		rd.ClipReset(16, 16)
 
-		v := New(Opt{
+		v := rasm.Init(&Viewport{
 			Render: func(gpu.Context) error {
 				t.Fatal("software invoked native renderer")
 

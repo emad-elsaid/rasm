@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
@@ -29,8 +30,8 @@ import (
 
 func TestTooltip_Hit(t *testing.T) {
 	t.Run("Wheel skips preview fields", func(t *testing.T) {
-		body := number.New("Value", 1, number.Opt{})
-		s := coretest.New(tooltip.New(body), 240, 120)
+		body := rasm.Init(&number.Number{Label: "Value", Value: 1})
+		s := coretest.New(rasm.Init(&tooltip.Tooltip{Content: body}), 240, 120)
 
 		defer s.Close()
 
@@ -38,10 +39,10 @@ func TestTooltip_Hit(t *testing.T) {
 		require.InDelta(t, 1, body.Value, 0)
 	})
 	t.Run("Tab skips preview fields", func(t *testing.T) {
-		first := textfield.New("First", "", textfield.Opt{})
-		last := textfield.New("Last", "", textfield.Opt{})
-		preview := tooltip.New(textfield.New("Preview", "", textfield.Opt{}))
-		s := coretest.New(column.New(column.Opt{}, first, preview, last), 300, 200)
+		first := rasm.Init(&textfield.TextField{Label: "First"})
+		last := rasm.Init(&textfield.TextField{Label: "Last"})
+		preview := rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&textfield.TextField{Label: "Preview"})})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, preview, last}}), 300, 200)
 
 		defer s.Close()
 
@@ -52,8 +53,8 @@ func TestTooltip_Hit(t *testing.T) {
 	})
 
 	clicks := 0
-	body := button.New("Preview", button.Opt{OnClick: func() { clicks++ }})
-	s := coretest.New(tooltip.New(body), 240, 120)
+	body := rasm.Init(&button.Button{Caption: text.Text{Text: "Preview"}, OnClick: func() { clicks++ }})
+	s := coretest.New(rasm.Init(&tooltip.Tooltip{Content: body}), 240, 120)
 
 	defer s.Close()
 
@@ -64,12 +65,126 @@ func TestTooltip_Hit(t *testing.T) {
 	require.Nil(t, s.Ctx.HitAt(body.X+4, body.Y+4))
 }
 
+func TestTooltip_PlaceHover(t *testing.T) {
+	t.Run("owner redraw repaints an equal-sized hint outside its bounds", func(t *testing.T) {
+		old := rasm.Init(&text.Text{Text: "Previous"})
+		next := rasm.Init(&text.Text{Text: "Current"})
+
+		for _, hint := range []*text.Text{old, next} {
+			hint.SetGeometry(rasm.Geom{Reqw: 140, Reqh: 24})
+		}
+
+		owner := &button.Button{Tooltip: old}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{owner}}, 400, 220)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		s.Advance(time.Second)
+
+		frame := s.Frame()
+		before := tooltip.Rect(s.Ctx)
+		require.Greater(t, before.Min.Y, owner.Y+owner.H)
+
+		owner.Tooltip = next
+		owner.Redraw()
+
+		_, err := s.Ctx.Render(frame, 400, 220, false)
+		require.NoError(t, err)
+		require.Same(t, next, s.Ctx.HoverLayer().Child(0))
+		require.Equal(t, before, tooltip.Rect(s.Ctx))
+		require.True(t, slices.Equal(frame.Pixels(), s.Frame().Pixels()))
+	})
+
+	for _, action := range []string{"dismiss", "set hint", "edit field", "reopen"} {
+		t.Run("outgoing hint cleanup can "+action, func(t *testing.T) {
+			old := &text.Text{Text: "Original"}
+			owner := &button.Button{Tooltip: old}
+			s := coretest.New(owner, 360, 140)
+
+			defer s.Close()
+
+			s.Motion(20, 10, 0)
+			s.Advance(time.Second)
+			s.Frame()
+			require.True(t, tooltip.Visible(s.Ctx))
+
+			next := &text.Text{Text: "Intermediate"}
+			latest := &text.Text{Text: "Latest"}
+			opts := anim.DefaultMotionVars()
+
+			opts.Cleanup = func() {
+				switch action {
+				case "dismiss":
+					s.Ctx.DismissHover()
+				case "set hint":
+					owner.SetTooltip(latest)
+				case "edit field":
+					owner.Tooltip = latest
+					owner.Redraw()
+				case "reopen":
+					s.Ctx.DismissHover()
+
+					owner.Tooltip = latest
+
+					tooltip.Show(s.Ctx)
+				}
+			}
+			anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+
+			owner.Tooltip = next
+			owner.Redraw()
+			require.NotPanics(t, func() { s.Frame() })
+			require.Nil(t, old.Parent())
+			require.False(t, old.Retained)
+
+			layer := s.Ctx.HoverLayer()
+			if action == "dismiss" {
+				require.Nil(t, layer)
+			} else {
+				require.NotNil(t, layer)
+				require.Equal(t, 1, layer.ChildCount())
+				require.Same(t, latest, layer.Child(0))
+				s.Ctx.DismissHover()
+				require.Nil(t, latest.Parent())
+				require.False(t, latest.Retained)
+			}
+
+			require.Nil(t, next.Parent())
+		})
+	}
+}
+
 func TestSupport_HoverOverlay(t *testing.T) {
+	t.Run("live hint replacement during hover", func(t *testing.T) {
+		previous := tooltip.Text("Previous")
+		owner := &button.Button{Tooltip: previous}
+		s := coretest.New(owner, 240, 100)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		s.Advance(time.Second)
+		require.True(t, tooltip.Visible(s.Ctx))
+
+		owner.Tooltip = &text.Text{Text: "Current"}
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.Same(t, owner.Tooltip, s.Ctx.HoverLayer().Child(0))
+		require.Nil(t, previous.BaseWidget().Parent())
+
+		owner.Tooltip = nil
+		owner.Redraw()
+		s.Frame()
+		require.Nil(t, s.Ctx.HoverLayer())
+	})
+
 	t.Run("Window image codecs", func(t *testing.T) {
 		const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="50" viewBox="0 0 80 50"><rect width="80" height="50" fill="#ff0000"/></svg>`
 
-		body := widgetimage.New("icon.svg", widgetimage.Opt{FS: fstest.MapFS{"icon.svg": {Data: []byte(icon)}}})
-		s := coretest.New(button.New("Help", button.Opt{Tooltip: body}), 400, 300)
+		body := rasm.Init(&widgetimage.Image{Source: "icon.svg", FS: fstest.MapFS{"icon.svg": {Data: []byte(icon)}}})
+		s := coretest.New(rasm.Init(&button.Button{Caption: text.Text{Text: "Help"}, Tooltip: body}), 400, 300)
 
 		defer s.Close()
 
@@ -88,9 +203,9 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, body.Ctx())
 	})
 	t.Run("Visible content relayout", func(t *testing.T) {
-		body := text.New("Hi", text.Opt{})
-		b := button.New("Save", button.Opt{Tooltip: body})
-		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+		body := rasm.Init(&text.Text{Text: "Hi"})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: body})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 		defer s.Close()
 
@@ -118,9 +233,9 @@ func TestSupport_HoverOverlay(t *testing.T) {
 	})
 
 	t.Run("Content mounted after assignment stays in its tree", func(t *testing.T) {
-		content := text.New("Other", text.Opt{})
-		owner := button.New("Save", button.Opt{Tooltip: content})
-		root := column.New(column.Opt{}, owner, content)
+		content := rasm.Init(&text.Text{Text: "Other"})
+		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: content})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{owner, content}})
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()
@@ -134,8 +249,11 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Empty(t, tooltip.Of(owner))
 	})
 	t.Run("Nested rich text reflows inside the window", func(t *testing.T) {
-		body := richtext.New([]richtext.Run{{Text: strings.Repeat("Text to wrap ", 8)}}, richtext.Opt{})
-		owner := button.New("Help", button.Opt{Tooltip: column.New(column.Opt{}, body)})
+		body := rasm.Init(&richtext.Richtext{Runs: []richtext.Run{{Text: strings.Repeat("Text to wrap ", 8)}}})
+		owner := rasm.Init(&button.Button{
+			Caption: text.Text{Text: "Help"},
+			Tooltip: rasm.Init(&column.Column{Content: []rasm.Widget{body}}),
+		})
 		s := coretest.New(owner, 180, 400)
 
 		defer s.Close()
@@ -156,10 +274,10 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Less(t, tooltip.Rect(s.Ctx).Dy(), narrow.Dy())
 	})
 	t.Run("Large content stays inside the viewport", func(t *testing.T) {
-		body := text.New("Preview", text.Opt{})
+		body := rasm.Init(&text.Text{Text: "Preview"})
 		body.SetGeometry(rasm.Geom{Reqw: 500, Reqh: 500})
 
-		s := coretest.New(button.New("Help", button.Opt{Tooltip: body}), 200, 100)
+		s := coretest.New(rasm.Init(&button.Button{Caption: text.Text{Text: "Help"}, Tooltip: body}), 200, 100)
 
 		defer s.Close()
 
@@ -169,8 +287,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.True(t, tooltip.Rect(s.Ctx).In(image.Rect(0, 0, 200, 100)))
 	})
 	t.Run("Borrowed controls never take input", func(t *testing.T) {
-		content := button.New("Preview", button.Opt{})
-		owner := button.New("Save", button.Opt{Tooltip: content})
+		content := rasm.Init(&button.Button{Caption: text.Text{Text: "Preview"}})
+		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: content})
 		s := coretest.New(owner, 400, 300)
 
 		defer s.Close()
@@ -180,6 +298,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 			s.Advance(time.Second)
 			s.Frame()
 			require.Same(t, s.Ctx.HoverLayer(), content.Parent())
+			require.False(t, rasm.Init(&column.Column{}).Add(content))
 			require.Positive(t, content.W)
 			require.Same(t, &owner.Base, s.Ctx.HitAt(content.X+1, content.Y+1))
 			s.Ctx.DismissHover()
@@ -187,9 +306,9 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		}
 	})
 	t.Run("A mounted widget stays in its tree", func(t *testing.T) {
-		content := text.New("Other", text.Opt{})
-		owner := button.New("Save", button.Opt{})
-		root := column.New(column.Opt{}, owner, content)
+		content := rasm.Init(&text.Text{Text: "Other"})
+		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{owner, content}})
 		s := coretest.New(root, 400, 300)
 
 		defer s.Close()
@@ -202,7 +321,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 	})
 
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
 		root := &struct {
 			column.Column
 			tooltip.Support
@@ -224,8 +343,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, s.Ctx.HoverLayer())
 	})
 	t.Run("Layout hides the page", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		page := column.New(column.Opt{}, b)
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+		page := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 		s := coretest.New(page, 400, 300)
 
 		defer s.Close()
@@ -237,8 +356,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, s.Ctx.HoverLayer())
 	})
 	t.Run("Owner moves before delay expires", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 		defer s.Close()
 
@@ -248,8 +367,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, s.Ctx.HoverLayer())
 	})
 	t.Run("Layout hides owner", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 		defer s.Close()
 
@@ -260,8 +379,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Nil(t, s.Ctx.HoverLayer())
 	})
 	t.Run("Restart delay on motion and cancel on removal", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 		defer s.Close()
 
@@ -280,8 +399,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 	})
 
 	t.Run("Hide hovered owner repaints outside its bounds", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 		defer s.Close()
 
@@ -311,7 +430,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.Equal(t, full.Pixels(), frame.Pixels())
 	})
 	t.Run("Damage includes shadow except when opening popup", func(t *testing.T) {
-		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
 		s := coretest.New(b, 400, 300)
 
 		defer s.Close()
@@ -329,17 +448,17 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		tooltip.Show(s.Ctx)
 
 		s.Ctx.Dirty = nil
-		s.Ctx.Popups.Open(column.New(column.Opt{}), nil, nil)
+		s.Ctx.Popups.Open(rasm.Init(&column.Column{}), nil, nil)
 		require.False(t, tooltip.Visible(s.Ctx))
 		require.Contains(t, s.Ctx.Dirty, r)
 	})
 }
 
 func TestSupport_AccessibleDescription(t *testing.T) {
-	field := textfield.New("Password", "secret", textfield.Opt{})
+	field := rasm.Init(&textfield.TextField{Label: "Password", Text: "secret"})
 	field.SetMask("•")
 
-	b := button.New("Help", button.Opt{Tooltip: field})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Help"}, Tooltip: field})
 	require.Equal(t, "Password", b.AccessibleDescription())
 	require.NotContains(t, tooltip.Of(b), "secret")
 	field.SetLabel("")
@@ -347,13 +466,52 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
+	for _, action := range []string{"dismiss", "free"} {
+		t.Run("cleanup attempts to reopen a hint during "+action, func(t *testing.T) {
+			old := &text.Text{Text: "Original"}
+			owner := &button.Button{Tooltip: old}
+			s := coretest.New(owner, 360, 140)
+
+			defer s.Close()
+
+			s.Motion(20, 10, 0)
+			tooltip.Show(s.Ctx)
+			s.Frame()
+
+			latest := tooltip.Text("Latest")
+			opts := anim.DefaultMotionVars()
+
+			opts.Cleanup = func() {
+				owner.SetTooltip(nil)
+				owner.SetTooltip(latest)
+				tooltip.Show(s.Ctx)
+			}
+			anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+
+			if action == "free" {
+				s.Close()
+				require.Same(t, latest, owner.Tooltip)
+			} else {
+				s.Ctx.DismissHover()
+				require.Same(t, latest, s.Ctx.HoverLayer().Child(0))
+				owner.SetTooltip(nil)
+			}
+
+			require.Nil(t, s.Ctx.HoverLayer())
+			require.Nil(t, old.Parent())
+			require.Nil(t, latest.BaseWidget().Parent())
+			require.False(t, latest.BaseWidget().Retained)
+		})
+	}
+
 	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
 		hint := &text.Text{Text: "Save file"}
-		owner := button.New("Save", button.Opt{Tooltip: hint})
+		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: hint})
 		s := coretest.New(owner, 240, 120)
 
 		defer s.Close()
 
+		require.Equal(t, "Save file", owner.AccessibleDescription())
 		s.Motion(10, 10, 0)
 
 		for range 2 {
@@ -367,7 +525,7 @@ func TestSupport_SetTooltip(t *testing.T) {
 		}
 	})
 
-	b := button.New("Save", button.Opt{})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
 	s := coretest.New(b, 400, 300)
 
 	defer s.Close()
@@ -383,10 +541,12 @@ func TestSupport_SetTooltip(t *testing.T) {
 	r := tooltip.Rect(s.Ctx)
 	require.NotEmpty(t, r)
 
-	content := column.New(column.Opt{},
-		text.New("Save the current document", text.Opt{Bold: true}),
-		text.New("Ctrl+S", text.Opt{Muted: true}),
-	)
+	content := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Save the current document", Bold: true}),
+			rasm.Init(&text.Text{Text: "Ctrl+S", Muted: true}),
+		},
+	})
 	b.SetTooltip(content)
 	require.Greater(t, tooltip.Rect(s.Ctx).Dx(), r.Dx())
 	require.Greater(t, tooltip.Rect(s.Ctx).Dy(), r.Dy())
@@ -411,7 +571,7 @@ func TestSupport_SetTooltip(t *testing.T) {
 }
 
 func TestTooltip_Measure(t *testing.T) {
-	w := tooltip.New(tooltip.Text(strings.Repeat("long hint ", 15)))
+	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 15))})
 	s := coretest.New(w, 240, 200)
 
 	defer s.Close()
@@ -422,12 +582,12 @@ func TestTooltip_Measure(t *testing.T) {
 	require.Greater(t, height, 3*rd.LineHeight())
 	require.Equal(t, 1, w.ChildCount())
 
-	_, height = tooltip.New(tooltip.Text("one\ntwo\nthree")).Measure(rd)
+	_, height = rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}).Measure(rd)
 	require.InDelta(t, (3+0.3+1.28)*rd.LineHeight(), height, 0.01)
 }
 
 func TestBounds(t *testing.T) {
-	b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
 	s := coretest.New(b, 400, 300)
 
 	defer s.Close()
@@ -446,8 +606,8 @@ func TestBounds(t *testing.T) {
 }
 
 func TestShow(t *testing.T) {
-	b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-	s := coretest.New(column.New(column.Opt{}, b), 400, 300)
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: tooltip.Text("Save changes")})
+	s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{b}}), 400, 300)
 
 	defer s.Close()
 
@@ -460,10 +620,14 @@ func TestShow(t *testing.T) {
 }
 
 func TestTooltip_Arrange(t *testing.T) {
-	w := tooltip.New(tooltip.Text("Save the current document before closing this window"))
-	panes := split.New(w, button.New("Other", button.Opt{}), split.Opt{Factor: new(0.2)})
-	next := button.New("Next", button.Opt{})
-	s := coretest.New(column.New(column.Opt{}, panes, next), 600, 300)
+	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save the current document before closing this window")})
+	panes := rasm.Init(&split.Split{
+		Left:         w,
+		Right:        rasm.Init(&button.Button{Caption: text.Text{Text: "Other"}}),
+		InitialRatio: 0.2,
+	})
+	next := rasm.Init(&button.Button{Caption: text.Text{Text: "Next"}})
+	s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panes, next}}), 600, 300)
 
 	defer s.Close()
 
@@ -483,10 +647,10 @@ func TestTooltip_Arrange(t *testing.T) {
 
 func TestTooltip_DrawTree(t *testing.T) {
 	frame := func(caption string) []uint32 {
-		w := tooltip.New(tooltip.Text(caption))
+		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(caption)})
 		w.SetGeometry(rasm.Geom{Reqh: 30})
 
-		s := coretest.New(column.New(column.Opt{}, w), 180, 150)
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w}}), 180, 150)
 
 		defer s.Close()
 

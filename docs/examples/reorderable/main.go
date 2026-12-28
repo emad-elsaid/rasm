@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -15,7 +16,7 @@ import (
 
 func main() {
 	// #region reorderable
-	result := text.New("", text.Opt{})
+	result := rasm.Init(&text.Text{})
 
 	var (
 		stack         *reorderable.Reorderable
@@ -37,17 +38,17 @@ func main() {
 		result.SetText(fmt.Sprintf("Input: 10     Output: %.2f", x))
 	}
 
-	opts := number.Opt{OnChange: func(float64) { update() }}
+	changed := func(float64) { update() }
 
-	scale = number.New("Scale", 2, opts)
-	offset = number.New("Offset", 3, opts)
-	stack = reorderable.New(reorderable.Opt{
-		OnMove: func(int, int) { update() },
-	}, scale, offset)
+	scale = rasm.Init(&number.Number{Label: "Scale", Value: 2, OnChange: changed})
+	offset = rasm.Init(&number.Number{Label: "Offset", Value: 3, OnChange: changed})
+	stack = rasm.Init(
+		&reorderable.Reorderable{OnMove: func(int, int) { update() }, Content: []rasm.Widget{scale, offset}},
+	)
 
 	update()
 
-	root := column.New(column.Opt{}, stack, result)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{stack, result}})
 	// #endregion reorderable
 	example.Show("reorderable", 400, 180, root)
 }

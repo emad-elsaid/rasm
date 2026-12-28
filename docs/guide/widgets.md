@@ -1,22 +1,29 @@
 # Widgets
 
-Import `widgets/<name>` and call `<name>.New`. Pass required inputs, then
-one `Opt` by value, then children. Use `Opt{}` for defaults. Widgets without
-options omit that parameter.
+A struct literal holds the widget itself. Set its fields, then call `Init()`
+at its final address. The owner initializes its children. Pass pointers when
+you share a widget with other code.
 
 ```go
-row.New(row.Opt{},
-    text.New("Name", text.Opt{}),
-    textfield.New("", "Cube", textfield.Opt{}),
-)
+name := &textfield.TextField{Text: "Cube"}
+form := row.Row{
+    Content: []rasm.Widget{&text.Text{Text: "Name"}, name},
+}
+form.Init()
 ```
 
-Optional numeric settings take pointers such as `new(12)` or `new(0.0)`.
-Pass `nil` to use the default or `new(0.0)` to set an explicit zero.
+An omitted field and an explicit zero mean the same thing. Use `flex.NoGap`
+to remove the theme gap, `flex.ZeroBasis` to start at zero pixels,
+`number.NoDecimals` to hide decimal places, and `split.CollapseLeft` to
+start with the left pane closed.
+
+After initialization, keep the widget at the same address. For a fixed group,
+store children as fields and define `ChildCount()` and `Child(i)`.
+For a group that grows, add pointers to the container.
 
 ## Text and actions
 
-Use `text.New` for static text. Buttons, badges, progress bars, panels, disclosures, menu buttons, popovers, and frames also expose their captions through `DisplayText()` and `SetText`.
+Use `text.Text` for static text. Buttons, badges, progress bars, panels, disclosures, menu buttons, popovers, and frames also expose their captions through `DisplayText()` and `SetText`.
 
 - [Documents and developer tools](/reference/components#documents-and-developer-tools)
 - [Streaming chat](/guide/chat)
@@ -43,7 +50,7 @@ value without a notification. Use `SetDefault` to change the value that a reset 
 
 ## Text input
 
-Use `textfield.New` to create a `*textfield.TextField` for single-line editing.
+Use `textfield.TextField` to create a `*textfield.TextField` for single-line editing.
 
 - [TextField](/components/text-field)
 - [TextArea](/components/text-area)
@@ -86,7 +93,7 @@ or use the embedded button to jump to the camera pan.
 ## Icons
 
 Import `github.com/emad-elsaid/rasm/icons` and pass icons directly, for example
-`button.New("Run", button.Opt{Icon: icons.Play()})`. Go links only the artwork
+`button.Button{Icon: icons.Play()}`. Go links only the artwork
 that your app and its widgets reference.
 
 ::: example icons

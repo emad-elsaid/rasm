@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Save", "Ctrl+S", Opt{})
+		return rasm.Init(&Hotkey{Label: "Save", Text: "Ctrl+S"})
 	})
 }

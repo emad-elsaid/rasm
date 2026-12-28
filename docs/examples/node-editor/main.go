@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -21,12 +22,14 @@ func main() {
 
 	// #region node-editor
 	in := 0.5
-	value := graphnode.New("Value", graphnode.Opt{
+	value := rasm.Init(&graphnode.GraphNode{
+		Label:    "Value",
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-220, 40},
 		Kind:     "input",
 	})
-	math := graphnode.New("Math", graphnode.Opt{
+	math := rasm.Init(&graphnode.GraphNode{
+		Label: "Math",
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
@@ -34,22 +37,29 @@ func main() {
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Body:     dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
+		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
-	out := graphnode.New("Output", graphnode.Opt{
+	out := rasm.Init(&graphnode.GraphNode{
+		Label:    "Output",
 		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{220, 40},
 		Kind:     "output",
 	})
-	editor := nodeeditor.New(nodeeditor.Opt{
-		Height: new(12.0),
+	editor := rasm.Init(&nodeeditor.NodeEditor{
+		HeightUnits: 12.0,
 		Links: []nodeeditor.NodeLink{
 			{From: value, Out: 0, To: math, In: 0},
 			{From: math, Out: 0, To: out, In: 0},
 		},
-	}, value, math, out)
+		Nodes: []*graphnode.GraphNode{value, math, out},
+	})
 	a := app.New()
-	window := a.NewWindowWith("Node editor", [2]int{760, 340}, app.Opts{}, column.New(column.Opt{Padding: 12}, editor))
+	window := a.NewWindowWith(
+		"Node editor",
+		[2]int{760, 340},
+		app.Opts{},
+		rasm.Init(&column.Column{Padding: 12, Content: []rasm.Widget{editor}}),
+	)
 	// #endregion node-editor
 	example.Run(window)
 }
@@ -57,15 +67,17 @@ func main() {
 func alternate() {
 	// #region node-editor-alternate
 	value := 1.0
-	source := graphnode.New("Constant", graphnode.Opt{
+	source := rasm.Init(&graphnode.GraphNode{
+		Label: "Constant",
 		Outputs: []graphnode.Socket{
 			{Name: "Value", Type: "float"},
 		},
-		Location: [2]float64{-180, 20},
-		Kind:     "input",
-		Width:    160,
+		Location:     [2]float64{-180, 20},
+		Kind:         "input",
+		InitialWidth: 160,
 	})
-	result := graphnode.New("Result", graphnode.Opt{
+	result := rasm.Init(&graphnode.GraphNode{
+		Label: "Result",
 		Inputs: []graphnode.Socket{
 			{Name: "Input", Type: "float", Value: &value},
 		},
@@ -73,11 +85,11 @@ func alternate() {
 		Kind:      "output",
 		Collapsed: true,
 	})
-	editor := nodeeditor.New(nodeeditor.Opt{Height: new(10.0)}, source, result)
+	editor := rasm.Init(&nodeeditor.NodeEditor{HeightUnits: 10.0, Nodes: []*graphnode.GraphNode{source, result}})
 	a := app.New()
 	window := a.NewWindowWith(
 		"Compact node editor", [2]int{680, 300},
-		app.Opts{}, column.New(column.Opt{Padding: 16}, editor),
+		app.Opts{}, rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{editor}}),
 	)
 	// #endregion node-editor-alternate
 	example.Run(window)

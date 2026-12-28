@@ -64,7 +64,7 @@ Headless demos write to `/tmp/opencode/` by default.
 
 ## Suggested order
 
-1. `demo -mode ui`: construct widgets with options.
+1. `demo -mode ui`: build widgets with struct literals.
 2. `demo -mode rasm`: set widget properties directly.
 3. `listdemo`: explore data views and selection.
 4. `nodedemo`: try the node editor.
@@ -81,7 +81,7 @@ go run ./cmd/demo -mode ui -timeout 2s -dump /tmp/ui.png
 ```
 
 Open `/tmp/ui.png` and compare the image with the widget checks on standard
-output. See `cmd/*` for working combinations of widget options.
+output. See `cmd/*` for working combinations of widgets and callbacks.
 
 ## Interactive examples
 
@@ -99,13 +99,14 @@ Add one:
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region name
-	label := text.New("Hello", text.Opt{})
+	label := rasm.Init(&text.Text{Text: "Hello"})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

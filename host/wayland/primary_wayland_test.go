@@ -74,12 +74,12 @@ func TestHostState_PrimarySet(t *testing.T) {
 }
 
 func TestHostState_PrimaryPaste(t *testing.T) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := textfield.New("", "", textfield.Opt{})
+	n := rasm.Init(&textfield.TextField{})
 
 	n.Text = "ab"
 	root.Add(n)

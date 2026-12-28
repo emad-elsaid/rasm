@@ -14,6 +14,6 @@ func BenchmarkWidget(b *testing.B) {
 	stops := []ColorStop{{Color: colors.Color{0, 0, 0, 1}}, {Pos: 1, Color: colors.Color{1, 1, 1, 1}}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(stops, Opt{})
+		return rasm.Init(&ColorRamp{Initial: stops})
 	})
 }

@@ -4,10 +4,7 @@
 package taginput
 
 import (
-	"slices"
 	"strings"
-
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
@@ -15,48 +12,75 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
+	Initial     []string
+	Placeholder string
+	OnChange    func([]string)
 	rasm.Base
-	layout   flex.Layout
-	field    *textfield.TextField
-	tags     []string
-	onChange func([]string)
+	layout flex.Layout
+	chips  rasm.ChildList
+	tags   map[*rasm.Base]string
+	editor row.Row
+	field  textfield.TextField
+	add    button.Button
 }
 
-// New trims the initial tags and drops blanks and exact duplicates.
-func New(tags []string, o Opt) *TagInput {
-	if o.Placeholder == "" {
-		o.Placeholder = "Add tag"
+// Init binds the taginput at its final address.
+func (w *TagInput) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &TagInput{}
-	layout := flex.Opt{Opt: o.Opt, Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
-	w.layout.InitFor(w, layout, nil)
-
-	w.field = textfield.New("", "", textfield.Opt{
-		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
-	})
-	rasm.On(w.field, rasm.Handlers{Key: w.key})
-
-	add := button.New("", button.Opt{
-		Tooltip: tooltip.Text("Add tag"), Disabled: o.Disabled,
-		Icon: icons.Add(), OnClick: w.submit,
-	})
-	editor := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Align: true}, w.field, add)
-	w.layout.Add(editor)
-	w.layout.SetItem(editor, flex.Item{Grow: 1, Shrink: 1})
-
-	for _, tag := range tags {
-		w.AddTag(tag)
+	if w.Placeholder == "" {
+		w.Placeholder = "Add tag"
 	}
 
-	w.onChange = o.OnChange
+	w.field.Events = true
+	w.field.Disabled = w.Disabled
+	w.field.Placeholder = w.Placeholder
 
-	return w
+	w.add.Tooltip = tooltip.Text("Add tag")
+	w.add.Disabled = w.Disabled
+	w.add.Icon = icons.Add()
+	w.add.OnClick = w.submit
+	w.editor.InitFixed(2, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.field, &w.add}[i]
+	})
+
+	w.layout = flex.Layout{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout.Bind(w, nil, &w.chips)
+
+	w.editor.Align = true
+	w.editor.SetItem(&w.add, flex.Item{})
+	w.layout.SetItem(&w.editor, flex.Item{Grow: 1, Shrink: 1})
+	rasm.On(&w.field, rasm.Handlers{Key: w.key})
+
+	w.tags = make(map[*rasm.Base]string, len(w.Initial))
+	for _, tag := range w.Initial {
+		w.insertTag(tag)
+	}
+
+	w.Initial = nil
+}
+
+// ChildCount includes all chips and the permanent editor.
+func (w *TagInput) ChildCount() int {
+	return w.chips.ChildCount() + 1
+}
+
+// Child returns the chips in insertion order followed by the editor.
+func (w *TagInput) Child(i int) rasm.Widget {
+	if i == w.chips.ChildCount() {
+		return &w.editor
+	}
+
+	return w.chips.Child(i)
 }
 
 // Measure returns the preferred size of the controls.
@@ -66,12 +90,19 @@ func (w *TagInput) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the controls in the assigned bounds.
 func (w *TagInput) Arrange(rd *rasm.Renderer) {
+	w.field.Placeholder = w.Placeholder
 	w.layout.Arrange(rd)
 }
 
-// Detached clears the removed control's layout rules and cached size.
+// Detached drops a removed chip's value and layout rules.
 func (w *TagInput) Detached(child *rasm.Base) {
+	delete(w.tags, child)
 	w.layout.Detached(child)
+}
+
+// Destroy releases the tag values when the whole input is freed.
+func (w *TagInput) Destroy() {
+	w.tags = nil
 }
 
 // WidgetInfo identifies the chip editor container.
@@ -81,40 +112,33 @@ func (*TagInput) WidgetInfo() rasm.Metadata {
 
 // Tags returns a copy in display order.
 func (w *TagInput) Tags() []string {
-	return slices.Clone(w.tags)
+	tags := make([]string, w.chips.ChildCount())
+	for i := range tags {
+		tags[i] = w.tags[w.chips.ChildBase(i)]
+	}
+
+	return tags
 }
 
 // SetEnabled toggles editing and chip removal together.
 func (w *TagInput) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
 
-	for _, child := range w.ChildBases() {
-		child.SetEnabled(on)
+	for i := range w.chips.ChildCount() {
+		w.chips.ChildBase(i).SetEnabled(on)
 	}
 
-	for _, child := range w.field.Parent().ChildBases() {
-		child.SetEnabled(on)
-	}
+	w.editor.SetEnabled(on)
+	w.field.SetEnabled(on)
+	w.add.SetEnabled(on)
 }
 
 // AddTag appends a trimmed, nonempty tag unless it already exists.
 func (w *TagInput) AddTag(tag string) bool {
-	tag = strings.TrimSpace(tag)
-	if tag == "" || slices.Contains(w.tags, tag) {
+	if !w.insertTag(tag) {
 		return false
 	}
 
-	chip := button.New(tag, button.Opt{
-		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
-		Icon: icons.X(), OnClick: func() {
-			if w.Enabled() {
-				w.RemoveTag(tag)
-			}
-		},
-	})
-	w.layout.AddAt(chip, len(w.tags))
-
-	w.tags = append(w.tags, tag)
 	w.changed()
 
 	return true
@@ -122,15 +146,57 @@ func (w *TagInput) AddTag(tag string) bool {
 
 // RemoveTag removes an exact match and reports whether the set changed.
 func (w *TagInput) RemoveTag(tag string) bool {
-	i := slices.Index(w.tags, tag)
-	if i < 0 {
+	return w.removeChip(w.findChip(tag))
+}
+
+func (w *TagInput) findChip(tag string) *rasm.Base {
+	for i := range w.chips.ChildCount() {
+		if chip := w.chips.ChildBase(i); w.tags[chip] == tag {
+			return chip
+		}
+	}
+
+	return nil
+}
+
+func (w *TagInput) removeChip(chip *rasm.Base) bool {
+	if chip == nil || w.ChildIndex(chip) < 0 {
 		return false
 	}
 
-	w.ChildBase(i).Free()
+	if w.chips.Remove(chip) {
+		chip.Free()
+	} else if w.ChildIndex(chip) >= 0 {
+		return false
+	}
 
-	w.tags = slices.Delete(w.tags, i, i+1)
 	w.changed()
+
+	return true
+}
+
+func (w *TagInput) insertTag(tag string) bool {
+	tag = strings.TrimSpace(tag)
+	if tag == "" || w.findChip(tag) != nil {
+		return false
+	}
+
+	chip := &button.Button{
+		Caption: text.Text{Text: tag}, Icon: icons.X(),
+		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
+	}
+
+	chip.OnClick = func() {
+		if w.Enabled() {
+			w.removeChip(&chip.Base)
+		}
+	}
+
+	if !w.chips.Add(chip) {
+		return false
+	}
+
+	w.tags[&chip.Base] = tag
 
 	return true
 }
@@ -145,9 +211,9 @@ func (w *TagInput) key(_ rasm.Widget, _, key string, mods int) {
 	case input.KeysymIs(key, "Return"), input.KeysymIs(key, "KP_Enter"):
 		ctx.KeyTaken()
 		w.submit()
-	case input.KeysymIs(key, "BackSpace") && len(w.tags) > 0 && w.field.Edit.Text == "":
+	case input.KeysymIs(key, "BackSpace") && w.chips.ChildCount() > 0 && w.field.Edit.Text == "":
 		ctx.KeyTaken()
-		w.RemoveTag(w.tags[len(w.tags)-1])
+		w.removeChip(w.chips.ChildBase(w.chips.ChildCount() - 1))
 	}
 }
 
@@ -162,12 +228,16 @@ func (w *TagInput) submit() {
 	}
 
 	w.field.SetTextValue("")
-	w.Ctx().FocusNode(w.field)
+
+	if ctx := w.Ctx(); ctx != nil {
+		ctx.FocusNode(&w.field)
+	}
+
 	w.AddTag(tag)
 }
 
 func (w *TagInput) changed() {
-	if w.onChange != nil {
-		w.onChange(w.Tags())
+	if w.OnChange != nil {
+		w.OnChange(w.Tags())
 	}
 }

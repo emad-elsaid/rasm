@@ -14,7 +14,7 @@ import (
 )
 
 func TestOpenPie(t *testing.T) {
-	ctx, _ := coretest.MenuRig(t, column.New(column.Opt{}))
+	ctx, _ := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
 
@@ -68,7 +68,7 @@ func TestOpenPie(t *testing.T) {
 
 func TestPie_Key(t *testing.T) {
 	t.Run("release selects after a palette command opens the pie", func(t *testing.T) {
-		s := coretest.New(column.New(column.Opt{}), 640, 480)
+		s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
 
 		defer s.Close()
 
@@ -88,7 +88,7 @@ func TestPie_Key(t *testing.T) {
 		require.Zero(t, s.Ctx.Popups.Len())
 	})
 
-	ctx, _ := coretest.MenuRig(t, column.New(column.Opt{}))
+	ctx, _ := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
 
@@ -112,7 +112,7 @@ func TestPie_Key(t *testing.T) {
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, menu.RowCount(pie))
 	require.Equal(t, "More", menu.RowText(pie, pieMaxItems-1))
-	require.Len(t, pie.items[pieMaxItems-1].Sub, 3)
+	require.Len(t, pie.Items[pieMaxItems-1].Sub, 3)
 
 	// numpad 8 is north: the fourth item (W, E, S, N order)
 	ctx.Key("8", "8", 0)
@@ -157,7 +157,7 @@ func TestPieAccelRange(t *testing.T) {
 }
 
 func TestShow(t *testing.T) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	ctx.Configure(320, 240)

@@ -75,6 +75,10 @@ func (h *History) Depth() (undo, redo int) {
 
 // forget drops the history of a departing subtree.
 func (h *History) forget(subtree *Base) {
+	if subtree.borrowedBody() != nil {
+		return // Dismissing a popup returns its only child to the owner.
+	}
+
 	w := 0
 	pos := h.pos
 	newPos := pos

@@ -18,9 +18,15 @@ type undoEntry struct {
 	kind        int
 	v           [2]float64
 	t           [2]string
+	restore     [2]func()
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
+}
+
+// A parent can snapshot a child's model value for one interaction.
+type childHistory interface {
+	ChildUndo(child *Base) func()
 }
 
 type scalarValue interface {
@@ -114,7 +120,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	for p := range n.Lineage() {
+	for p := n; p != nil; p = p.logicalParent() {
 		if p.Meta.Flags&ClsPopup != 0 {
 			return // popup internals: the owner records
 		}
@@ -161,7 +167,8 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 	for i := ctx.History.pos - 1; i >= 0; i-- {
 		entry := &ctx.History.entries[i]
 		if entry.interaction != ctx.History.interaction {
-			return kind == UndoText && entry.kind == kind && entry.node == n &&
+			// A model restore can undo more than the field's text.
+			return kind == UndoText && entry.kind == kind && entry.node == n && entry.restore[0] == nil &&
 				i == ctx.History.pos-1 && ctx.History.pos == len(ctx.History.entries) && ctx.History.interaction-entry.interaction <= 24
 		}
 
@@ -174,6 +181,13 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
+	if owner, ok := u.node.logicalParent().Widget().(childHistory); ok && (u.kind == UndoNumber || u.kind == UndoText) {
+		u.restore[slot] = owner.ChildUndo(u.node)
+		if u.restore[slot] != nil {
+			return true
+		}
+	}
+
 	switch u.kind {
 	case UndoNumber:
 		value, ok := u.node.widget.(scalarValue)
@@ -220,6 +234,12 @@ func undoCapture(u *undoEntry, slot int) bool {
 
 func undoApply(u *undoEntry, slot int) {
 	n := u.node
+
+	if restore := u.restore[slot]; restore != nil {
+		restore()
+
+		return
+	}
 
 	switch u.kind {
 	case UndoNumber:

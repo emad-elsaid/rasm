@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
@@ -18,44 +19,45 @@ func main() {
 	}
 
 	// #region tabs
-	root := tabs.New([]tabs.Tab{
-		{
-			Title: "General",
-			Page: column.New(
-				column.Opt{},
-				text.New("General settings", text.Opt{}),
-			),
+	root := rasm.Init(&tabs.Tabs{
+		Tabs: []tabs.Tab{
+			{
+				Title: "General",
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+				),
+			},
+			{
+				Title: "Advanced",
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+				),
+			},
 		},
-		{
-			Title: "Advanced",
-			Page: column.New(
-				column.Opt{},
-				text.New("Advanced settings", text.Opt{}),
-			),
-		},
-	}, tabs.Opt{Current: 0})
+	})
 	// #endregion tabs
 	example.Show("tabs", 420, 220, root)
 }
 
 func alternate() {
 	// #region tabs-alternate
-	root := tabs.New([]tabs.Tab{
-		{
-			Title: "General",
-			Page: column.New(
-				column.Opt{},
-				text.New("General settings", text.Opt{}),
-			),
+	root := rasm.Init(&tabs.Tabs{
+		Tabs: []tabs.Tab{
+			{
+				Title: "General",
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+				),
+			},
+			{
+				Title: "Advanced",
+				Page: rasm.Init(
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+				),
+			},
 		},
-		{
-			Title: "Advanced",
-			Page: column.New(
-				column.Opt{},
-				text.New("Advanced settings", text.Opt{}),
-			),
-		},
-	}, tabs.Opt{Current: 1})
+		Current: 1,
+	})
 	// #endregion tabs-alternate
 	example.Show("tabs", 420, 220, root)
 }

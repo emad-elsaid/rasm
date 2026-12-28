@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Mix", 0.6, Opt{})
+		return rasm.Init(&Slider{Label: "Mix", Value: 0.6})
 	})
 }

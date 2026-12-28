@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestDiffView_Init(t *testing.T) {
 	const patch = "@@ -1,3 +1,2 @@\r\n-old\n-gone\n+new\n same\n@@ -8 +7 @@\n-x\n+y\n"
 
 	for _, tc := range []struct {
@@ -19,7 +19,7 @@ func TestNew(t *testing.T) {
 		count int
 	}{{"unified", Unified, 8}, {"paired", SideBySide, 6}} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New(patch, Opt{Mode: tc.mode})
+			w := rasm.Init(&DiffView{Patch: patch, Mode: tc.mode})
 			s := coretest.New(w, 360, 210)
 
 			defer s.Close()
@@ -31,12 +31,12 @@ func TestNew(t *testing.T) {
 			first, ok := w.Hunk(0)
 			require.True(t, ok)
 			require.Equal(t, "@@ -1,3 +1,2 @@", first.Header)
-			require.Len(t, w.rows, tc.count)
+			require.Len(t, w.lines, tc.count)
 
 			if tc.mode == SideBySide {
-				require.Equal(t, "+new", w.rows[1].right)
-				require.Empty(t, w.rows[2].right)
-				require.Equal(t, " same", w.rows[3].right)
+				require.Equal(t, "+new", w.lines[1].right)
+				require.Empty(t, w.lines[2].right)
+				require.Equal(t, " same", w.lines[3].right)
 
 				u := rasm.RendererOf(w).Unit()
 				require.NotEqual(t, before[(u+2)*360+1], before[(u+2)*360+181])
@@ -49,19 +49,19 @@ func TestNew(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, Hunk{Header: "@@ -1,3 +1,2 @@", Collapsed: true}, h)
 			w.SetMode(SideBySide)
-			require.Len(t, w.rows, 3)
-			require.Equal(t, "+y", w.rows[2].right)
+			require.Len(t, w.lines, 3)
+			require.Equal(t, "+y", w.lines[2].right)
 			w.SetPatch("")
 
 			require.Zero(t, w.HunkCount())
-			require.Empty(t, w.rows)
+			require.Empty(t, w.lines)
 			s.Frame()
 		})
 	}
 }
 
 func TestDiffView_Wheel(t *testing.T) {
-	w := New("@@ first\n-old\n@@ second\n+new", Opt{Rows: 2})
+	w := rasm.Init(&DiffView{Patch: "@@ first\n-old\n@@ second\n+new", Rows: 2})
 	s := coretest.New(w, 240, 2*rasm.RendererOf(w).Unit())
 
 	defer s.Close()
@@ -89,7 +89,7 @@ func TestDiffView_SetMode(t *testing.T) {
 		{"both", "-old\n" + mark + "\n+new\n" + mark, mark, mark},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New("@@ -1 +1 @@\n"+tc.patch, Opt{})
+			w := rasm.Init(&DiffView{Patch: "@@ -1 +1 @@\n" + tc.patch})
 			s := coretest.New(w, 480, 160)
 
 			defer s.Close()
@@ -97,11 +97,11 @@ func TestDiffView_SetMode(t *testing.T) {
 			s.Frame()
 			w.SetMode(SideBySide)
 			s.Frame()
-			require.Len(t, w.rows, 3)
-			require.Equal(t, "-old", w.rows[1].left)
-			require.Equal(t, "+new", w.rows[1].right)
-			require.Equal(t, tc.left, w.rows[2].left)
-			require.Equal(t, tc.right, w.rows[2].right)
+			require.Len(t, w.lines, 3)
+			require.Equal(t, "-old", w.lines[1].left)
+			require.Equal(t, "+new", w.lines[1].right)
+			require.Equal(t, tc.left, w.lines[2].left)
+			require.Equal(t, tc.right, w.lines[2].right)
 		})
 	}
 }

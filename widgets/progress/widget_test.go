@@ -25,7 +25,7 @@ func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 }
 
 func TestProgress_SetFactor(t *testing.T) {
-	p := New(0, Opt{})
+	p := rasm.Init(&Progress{})
 	p.SetFactor(0.25)
 	require.InDelta(t, 0.25, p.Factor, 0)
 }
@@ -33,7 +33,7 @@ func TestProgress_SetFactor(t *testing.T) {
 func TestProgress_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 20)
-	p := New(0.5, Opt{})
+	p := rasm.Init(&Progress{Factor: 0.5})
 
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
 	p.Draw(rd)
@@ -49,39 +49,39 @@ func TestProgress_Draw(t *testing.T) {
 	require.InDelta(t, track[2], float64(px&0xFF)/255, 0.02, "the right half is the track")
 }
 
-func TestNew(t *testing.T) {
-	pr := New(0.6, Opt{Text: "60%"})
+func TestProgress_Init(t *testing.T) {
+	pr := rasm.Init(&Progress{Factor: 0.6, Text: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
 	require.Equal(t, "60%", pr.DisplayText())
 
-	sep := separator.New(separator.Opt{Factor: new(2.0), Line: true})
+	sep := rasm.Init(&separator.Separator{Factor: 2.0, Line: true})
 	require.Equal(t, "separator", sep.Type())
 	require.InDelta(t, 2, sep.Factor, 1e-9)
 	require.True(t, sep.Line)
 
-	sp := separator.New(separator.Opt{Factor: new(1.0), Opt: rasm.Opt{}})
+	sp := rasm.Init(&separator.Separator{Factor: 1.0})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 
-	tall := column.New(column.Opt{}, text.New("row", text.Opt{}))
-	sc := scroll.New(tall, scroll.Opt{Rows: new(4.0)})
+	tall := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "row"})}})
+	sc := rasm.Init(&scroll.Scroll{Content: tall, HeightUnits: 4.0})
 	require.Equal(t, "scroll", sc.Type())
 	require.InDelta(t, 4, sc.HeightUnits, 0)
 	require.Same(t, tall, sc.Child(0))
 
-	sc2 := scroll.New(nil, scroll.Opt{Height: 90})
+	sc2 := rasm.Init(&scroll.Scroll{Height: 90})
 	_, height := rasm.Natural(sc2, rasm.NewRenderer())
 	require.InDelta(t, 90, height, 0)
 
-	sbar := scrollbar.New(scrollbar.Opt{First: 0.25, Last: 0.5})
+	sbar := rasm.Init(&scrollbar.Scrollbar{Value: 0.25, Factor: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())
 	require.InDelta(t, 0.25, sbar.Value, 1e-9)
 	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
 
-	hbar := scrollbar.New(scrollbar.Opt{Horizontal: true})
-	require.False(t, hbar.Vertical)
+	hbar := rasm.Init(&scrollbar.Scrollbar{Horizontal: true})
+	require.True(t, hbar.Horizontal)
 
-	cv := canvas.New(rasm.Opt{})
+	cv := rasm.Init(&canvas.Canvas{})
 	require.Equal(t, "canvas", cv.Type())
 }
 

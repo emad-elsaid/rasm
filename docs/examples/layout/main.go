@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -17,18 +18,29 @@ import (
 
 func main() {
 	// #region layout
-	name := textfield.New("", "Cube", textfield.Opt{})
-	fields := flex.New(flex.Opt{AlignItems: flex.Center}, text.New("Name", text.Opt{}), name)
+	name := rasm.Init(&textfield.TextField{Text: "Cube"})
+	fields := rasm.Init(
+		&flex.Flex{AlignItems: flex.Center, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), name}},
+	)
 	fields.SetItem(name, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 
-	form := column.New(column.Opt{}, fields,
-		row.New(row.Opt{}, button.New("OK", button.Opt{OnClick: func() {}}),
-			button.New("Cancel", button.Opt{OnClick: func() {}}),
-		),
-	)
+	form := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			fields,
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+				},
+			}),
+		},
+	})
 	a := app.New()
-	root := column.New(column.Opt{Padding: 16},
-		panel.New("Settings", panel.Opt{}, form),
+	root := rasm.Init(
+		&column.Column{
+			Padding: 16,
+			Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Settings", Content: []rasm.Widget{form}})},
+		},
 	)
 	window := a.NewWindowWith("Layout", [2]int{480, 250}, app.Opts{}, root)
 	// #endregion layout

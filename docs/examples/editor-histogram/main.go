@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 )
@@ -24,7 +25,7 @@ func main() {
 		bins = append(bins, v)
 	}
 
-	hist := histogram.New(bins, histogram.Opt{})
+	hist := rasm.Init(&histogram.Histogram{Bins: bins})
 	// #endregion editor-histogram
 	example.Show("editor-histogram", 440, 240, hist)
 }
@@ -39,10 +40,7 @@ func alternate() {
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
 
-	hist := histogram.New(bins, histogram.Opt{
-		Height:   new(5.0),
-		Channels: 3,
-	})
+	hist := rasm.Init(&histogram.Histogram{Bins: bins, HeightUnits: 5.0, Channels: 3})
 	// #endregion editor-histogram-alternate
 	example.Show("editor-histogram", 440, 240, hist)
 }

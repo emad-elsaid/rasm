@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -65,12 +64,12 @@ func (b *editBody) ClearEdit() {
 
 func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	t.Run("motion cleanup cannot borrow during context shutdown", func(t *testing.T) {
-		body := text.New("Body", text.Opt{})
-		owner := column.New(column.Opt{}, body)
+		body := &text.Text{Text: "Body"}
+		owner := &column.Column{Content: []rasm.Widget{body}}
 		s := coretest.New(owner, 320, 200)
 		s.Frame()
 
-		popup := New(&owner.Base, &body.Base)
+		popup := &PopoverPanel{Owner: &owner.Base, Body: &body.Base}
 		called := false
 		opts := anim.DefaultMotionVars()
 
@@ -89,49 +88,53 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 		require.Zero(t, popup.ChildCount())
 	})
 
-	packed := frame.New(text.New("Body", text.Opt{}))
+	packed := rasm.Init(&frame.Frame{Content: []rasm.Widget{&text.Text{Text: "Body"}}})
 	packed.SetChildLayout(packed.Child(0), frame.Item{Manager: frame.GeomPack})
 
-	tracks := timeline.New(timeline.Opt{})
-	tracks.SetEvents([]timeline.Event{{Child: text.New("Body", text.Opt{}), Duration: 1}})
+	tracks := rasm.Init(&timeline.Timeline{})
+	tracks.SetEvents([]timeline.Event{{Child: rasm.Init(&text.Text{Text: "Body"}), Duration: 1}})
 
-	node := graphnode.New("Node", graphnode.Opt{Body: text.New("Body", text.Opt{})})
+	node := rasm.Init(&graphnode.GraphNode{Label: "Node", Content: rasm.Init(&text.Text{Text: "Body"})})
 	node.SetGeometry(rasm.Geom{Reqh: 50})
 
-	region := area.New("Editor", text.New("Body", text.Opt{Events: true}), area.Opt{})
-	content := text.New("Preview", text.Opt{})
-	preview := New(nil, &content.Base)
+	region := rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body", Events: true})})
+	content := rasm.Init(&text.Text{Text: "Preview"})
+	preview := rasm.Init(&PopoverPanel{Body: &content.Base})
 	preview.Add(content)
 
-	panes := split.New(text.New("Left", text.Opt{}), text.New("Right", text.Opt{}), split.Opt{Resizable: true})
-	strip := sidetabs.New([]sidetabs.SideTab{{Title: "Page"}}, sidetabs.Opt{})
-	picker := colorpicker.New(swatch.New("", colors.Color{}, swatch.Opt{}))
-	browser := filebrowser.New(t.TempDir(), filebrowser.Opt{})
+	panes := rasm.Init(&split.Split{
+		Left:      rasm.Init(&text.Text{Text: "Left"}),
+		Right:     rasm.Init(&text.Text{Text: "Right"}),
+		Resizable: true,
+	})
+	strip := rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Page"}}})
+	picker := rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{})})
+	browser := rasm.Init(&filebrowser.Filebrowser{Directory: t.TempDir()})
 
 	defer browser.Free()
 
 	for name, body := range map[string]*rasm.Base{
-		"area":        area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}).ChildBase(0),
-		"button":      button.New("Go", button.Opt{}).ChildBase(0),
+		"area":        rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{Text: "Body"})}).ChildBase(0),
+		"button":      rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}}).ChildBase(0),
 		"picker":      &picker.Area.Base,
 		"value strip": &picker.Strip.Base,
 		"browser":     browser.ChildBase(0),
 		"file list":   &browser.List().Base,
-		"markdown":    markdown.New("Body", markdown.Opt{}).ChildBase(0),
+		"markdown":    rasm.Init(&markdown.Markdown{Source: "Body"}).ChildBase(0),
 		"preview":     preview.ChildBase(0),
 		"split":       &panes.Divider().Base,
 		"sidetabs":    strip.ChildBase(1),
 		"frame":       packed.ChildBase(0),
-		"nodeeditor":  nodeeditor.New(nodeeditor.Opt{}, node).ChildBase(0),
-		"screen":      screen.New(screen.Opt{}, region).ChildBase(0),
-		"scroll":      scroll.New(text.New("Body", text.Opt{}), scroll.Opt{Height: 160}).ChildBase(0),
-		"sidebar":     sidebar.New(sidebar.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
+		"nodeeditor":  rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node}}).ChildBase(0),
+		"screen":      rasm.Init(&screen.Screen{Areas: []*area.Area{region}}).ChildBase(0),
+		"scroll":      rasm.Init(&scroll.Scroll{Content: rasm.Init(&text.Text{Text: "Body"}), Height: 160}).ChildBase(0),
+		"sidebar":     rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
 		"timeline":    tracks.ChildBase(1),
 		"caption":     tracks.ChildBase(0),
-		"panel":       panel.New("Title", panel.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
-		"disclosure":  disclosure.New("Title", disclosure.Opt{}, text.New("Body", text.Opt{})).ChildBase(0),
-		"codeview":    codeview.New("value", codeview.Opt{}).ChildBase(0),
-		"tooltip":     tooltip.New(text.New("Body", text.Opt{})).ChildBase(0),
+		"panel":       rasm.Init(&panel.Panel{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
+		"disclosure":  rasm.Init(&disclosure.Disclosure{Title: "Title", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Body"})}}).ChildBase(0),
+		"codeview":    rasm.Init(&codeview.Codeview{Source: "value"}).ChildBase(0),
+		"tooltip":     rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&text.Text{Text: "Body"})}).ChildBase(0),
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := body.Parent()
@@ -143,7 +146,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 			s.Frame()
 
 			original := body.LayoutRect
-			popup := New(owner, body)
+			popup := rasm.Init(&PopoverPanel{Owner: owner, Body: body})
 
 			popup.Placement().AtX, popup.Placement().AtY = 32, 48
 			s.Ctx.Popups.Open(popup, owner, nil)
@@ -181,10 +184,10 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	}
 }
 
-func TestNew(t *testing.T) {
-	body := text.New("Value", text.Opt{})
-	owner := column.New(column.Opt{}, body)
-	root := column.New(column.Opt{}, owner)
+func TestPopoverPanel_Init(t *testing.T) {
+	body := rasm.Init(&text.Text{Text: "Value"})
+	owner := rasm.Init(&column.Column{Content: []rasm.Widget{body}})
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{owner}})
 	s := coretest.New(root, 480, 360)
 
 	defer s.Close()
@@ -195,14 +198,14 @@ func TestNew(t *testing.T) {
 	stack := &s.Ctx.Popups
 
 	t.Run("failed open preserves existing popups and detached body", func(t *testing.T) {
-		current := text.New("Current", text.Opt{})
+		current := rasm.Init(&text.Text{Text: "Current"})
 		stack.Open(current, owner, nil)
 
 		defer stack.CloseAll()
 
-		label := text.New("Keep", text.Opt{})
-		detached := column.New(column.Opt{}, label)
-		popup := New(&owner.Base, &detached.Base)
+		label := rasm.Init(&text.Text{Text: "Keep"})
+		detached := rasm.Init(&column.Column{Content: []rasm.Widget{label}})
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &detached.Base})
 		stack.Open(popup, owner, nil)
 		require.Equal(t, 1, stack.Len())
 		require.Same(t, &current.Base, stack.At(0))
@@ -211,26 +214,26 @@ func TestNew(t *testing.T) {
 		require.Same(t, label, detached.Child(0))
 		require.Nil(t, detached.ParentWidget())
 
-		stack.Open(New(&owner.Base, &body.Base), root, nil)
+		stack.Open(rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base}), root, nil)
 		require.Equal(t, 1, stack.Len())
 		require.Same(t, &current.Base, stack.At(0))
 		require.Same(t, owner, body.ParentWidget())
 	})
 
 	t.Run("dismissal callback can invalidate the pending borrow", func(t *testing.T) {
-		child := text.New("Removed", text.Opt{})
+		child := rasm.Init(&text.Text{Text: "Removed"})
 		owner.Add(child)
 
 		current := &dismissPopup{onDestroy: func() { owner.Remove(child) }}
 		rasm.InitBase(current)
 		stack.Open(current, owner, nil)
-		stack.Open(New(&owner.Base, &child.Base), owner, nil)
+		stack.Open(rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &child.Base}), owner, nil)
 		require.Zero(t, stack.Len())
 		require.Nil(t, child.ParentWidget())
 	})
 
 	t.Run("opening invalidates the empty panel measurement", func(t *testing.T) {
-		popup := New(&owner.Base, &body.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		rd := rasm.RendererOf(owner)
 		_, empty := rasm.Natural(popup, rd)
 		stack.Open(popup, owner, nil)
@@ -242,20 +245,20 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("rejected anchor leaves body in place", func(t *testing.T) {
-		popup := New(&owner.Base, &body.Base)
-		stack.Open(popup, text.New("Detached", text.Opt{}), nil)
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
+		stack.Open(popup, rasm.Init(&text.Text{Text: "Detached"}), nil)
 		require.Zero(t, stack.Len())
 		require.Same(t, owner, body.ParentWidget())
 		require.Zero(t, popup.ChildCount())
 	})
 
 	t.Run("an open panel cannot become an ordinary child", func(t *testing.T) {
-		other := column.New(column.Opt{})
+		other := rasm.Init(&column.Column{})
 		root.Add(other)
 
 		defer other.Free()
 
-		popup := New(&owner.Base, &body.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		stack.Open(popup, owner, nil)
 
 		owner.Remove(popup)
@@ -274,7 +277,7 @@ func TestNew(t *testing.T) {
 		child := &editBody{}
 		rasm.InitBase(child, child.Component())
 
-		panel := New(nil, &child.Base)
+		panel := rasm.Init(&PopoverPanel{Body: &child.Base})
 		require.True(t, panel.Add(child))
 		s.Ctx.BeginModal(panel)
 		require.Same(t, &panel.Base, s.Ctx.Modal)
@@ -292,19 +295,19 @@ func TestNew(t *testing.T) {
 
 		child.Retained = true
 
-		source := column.New(column.Opt{}, child)
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
 		defer source.Free()
 		defer child.Free()
 		defer stack.CloseAll()
 
-		outer := text.New("Outer", text.Opt{})
+		outer := &text.Text{Text: "Outer"}
 		stack.Open(outer, root, nil)
 
-		panel := New(&source.Base, &child.Base)
+		panel := &PopoverPanel{Owner: &source.Base, Body: &child.Base}
 		stack.Open(panel, source, outer)
-		stack.Open(text.New("Nested", text.Opt{}), child, nil)
+		stack.Open(&text.Text{Text: "Nested"}, child, nil)
 		require.Equal(t, 3, stack.Len())
 
 		panel.Free()
@@ -316,7 +319,7 @@ func TestNew(t *testing.T) {
 		require.Same(t, child, source.Child(0))
 		require.Zero(t, child.destroyed)
 
-		closing := New(&source.Base, &child.Base)
+		closing := &PopoverPanel{Owner: &source.Base, Body: &child.Base}
 		stack.Open(closing, source, outer)
 		require.True(t, s.Ctx.TakeFocus(child))
 
@@ -328,12 +331,12 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("removing owner dismisses nested popups and preserves layout rules", func(t *testing.T) {
-		popup := New(&owner.Base, &body.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		stack.Open(popup, owner, nil)
 		require.Same(t, popup, body.ParentWidget())
 		require.Same(t, body, popup.Child(0))
 
-		nested := text.New("Nested", text.Opt{})
+		nested := rasm.Init(&text.Text{Text: "Nested"})
 		stack.Open(nested, body, nil)
 		s.Frame()
 		require.Equal(t, 2, stack.Len())
@@ -351,12 +354,12 @@ func TestNew(t *testing.T) {
 		child := &editBody{}
 		rasm.InitBase(child, child.Component())
 
-		source := column.New(column.Opt{}, child)
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
 		defer source.Free()
 
-		popup := New(&source.Base, &child.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base})
 		stack.Open(popup, source, nil)
 		require.True(t, s.Ctx.TakeFocus(child))
 
@@ -379,15 +382,15 @@ func TestNew(t *testing.T) {
 		child := &editBody{}
 		rasm.InitBase(child, child.Component())
 
-		label := text.New("Keep", text.Opt{})
+		label := rasm.Init(&text.Text{Text: "Keep"})
 		child.Add(label)
 
-		source := column.New(column.Opt{}, child)
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
 		defer source.Free()
 
-		stack.Open(New(&source.Base, &child.Base), source, nil)
+		stack.Open(rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base}), source, nil)
 		require.True(t, s.Ctx.TakeFocus(child))
 
 		child.onClear = child.Free
@@ -399,7 +402,7 @@ func TestNew(t *testing.T) {
 		require.Zero(t, child.destroyed)
 		require.Same(t, label, child.Child(0))
 
-		stack.Open(New(&source.Base, &child.Base), source, nil)
+		stack.Open(rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base}), source, nil)
 		require.True(t, s.Ctx.TakeFocus(child))
 
 		child.onClear = child.Free
@@ -414,10 +417,10 @@ func TestNew(t *testing.T) {
 		child := &editBody{}
 		rasm.InitBase(child, child.Component())
 
-		source := column.New(column.Opt{}, child)
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
-		popup := New(&source.Base, &child.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base})
 		stack.Open(popup, source, nil)
 		require.True(t, s.Ctx.TakeFocus(child))
 
@@ -431,8 +434,8 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("same slot restores owner bounds", func(t *testing.T) {
-		child := text.New("Body", text.Opt{})
-		source := column.New(column.Opt{}, child)
+		child := rasm.Init(&text.Text{Text: "Body"})
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
 		defer source.Free()
@@ -443,7 +446,7 @@ func TestNew(t *testing.T) {
 
 		for _, op := range []string{"Move", "AddAt"} {
 			t.Run(op, func(t *testing.T) {
-				stack.Open(New(&source.Base, &child.Base), source, nil)
+				stack.Open(rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base}), source, nil)
 				s.Frame()
 				require.NotEqual(t, want, child.LayoutRect)
 
@@ -461,14 +464,14 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("replacing a sibling keeps the borrowed slot", func(t *testing.T) {
-		child := text.New("Body", text.Opt{})
-		old := text.New("Old", text.Opt{})
-		source := column.New(column.Opt{}, child, old)
+		child := rasm.Init(&text.Text{Text: "Body"})
+		old := rasm.Init(&text.Text{Text: "Old"})
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child, old}})
 		root.Add(source)
 
 		defer source.Free()
 
-		stack.Open(New(&source.Base, &child.Base), source, nil)
+		stack.Open(rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base}), source, nil)
 
 		next := &text.Text{Text: "Next"}
 		require.Same(t, next, rasm.Replace(source, old, next))
@@ -484,16 +487,16 @@ func TestNew(t *testing.T) {
 	t.Run("owner operations on a borrowed slot", func(t *testing.T) {
 		for _, op := range []string{"Move", "AddAt", "Remove"} {
 			t.Run(op, func(t *testing.T) {
-				child := text.New("Body", text.Opt{})
-				other := text.New("Other", text.Opt{})
-				source := column.New(column.Opt{}, child, other)
+				child := rasm.Init(&text.Text{Text: "Body"})
+				other := rasm.Init(&text.Text{Text: "Other"})
+				source := rasm.Init(&column.Column{Content: []rasm.Widget{child, other}})
 				root.Add(source)
 
 				defer source.Free()
 
 				source.SetItem(child, flex.Item{Grow: 3})
 
-				popup := New(&source.Base, &child.Base)
+				popup := rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base})
 				stack.Open(popup, source, nil)
 
 				defer stack.CloseAll()
@@ -529,15 +532,15 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("moving the borrowed child removes the original slot", func(t *testing.T) {
-		child := text.New("Move", text.Opt{})
-		source := column.New(column.Opt{}, child)
+		child := rasm.Init(&text.Text{Text: "Move"})
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		root.Add(source)
 
-		popup := New(&source.Base, &child.Base)
+		popup := rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base})
 		stack.Open(popup, source, nil)
 		require.Same(t, popup, child.ParentWidget())
 
-		nested := New(&popup.Base, &child.Base)
+		nested := rasm.Init(&PopoverPanel{Owner: &popup.Base, Body: &child.Base})
 		stack.Open(nested, popup, nil)
 		require.Equal(t, 1, stack.Len())
 		require.True(t, root.Add(child))

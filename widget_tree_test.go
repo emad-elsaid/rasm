@@ -58,9 +58,9 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	t.Helper()
 
 	r := gpu.NewRaster(200, 100)
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
-	root.Add(text.New("Hello render", text.Opt{}))
+	root.Add(rasm.Init(&text.Text{Text: "Hello render"}))
 
 	return ctx, r, &root.Base
 }
@@ -104,9 +104,9 @@ func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
 
 func TestBase_Redraw(t *testing.T) {
 	t.Run("stationary drag", func(t *testing.T) {
-		first := text.New("First", text.Opt{})
-		last := text.New("Last", text.Opt{})
-		stack := reorderable.New(reorderable.Opt{}, first, text.New("Middle", text.Opt{}), last)
+		first := &text.Text{Text: "First"}
+		last := &text.Text{Text: "Last"}
+		stack := &reorderable.Reorderable{Content: []rasm.Widget{first, &text.Text{Text: "Middle"}, last}}
 		s := coretest.New(stack, 200, 200)
 
 		defer s.Close()
@@ -129,12 +129,12 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("reflow moves a clipped sibling", func(t *testing.T) {
-		title := text.New("Title", text.Opt{})
+		title := &text.Text{Text: "Title"}
 		next := &clippedColumn{}
 		next.InitFor(next)
-		next.Add(text.New("Moved", text.Opt{}))
+		next.Add(&text.Text{Text: "Moved"})
 
-		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(50)}, title, next))
+		ctx, draw := redrawFrames(t, &column.Column{Spacing: 50, Content: []rasm.Widget{title, next}})
 		draw()
 
 		before := next.Geom.Clip
@@ -151,13 +151,13 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("clipped overflow stays inside sidebar", func(t *testing.T) {
-		title := text.New(strings.Repeat("Line\n", 12), text.Opt{})
-		short := column.New(column.Opt{}, title)
+		title := &text.Text{Text: strings.Repeat("Line\n", 12)}
+		short := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
 		short.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
 
-		sidebar := column.New(column.Opt{}, short)
-		next := text.New("Unrelated", text.Opt{})
-		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+		sidebar := &column.Column{Content: []rasm.Widget{short}}
+		next := &text.Text{Text: "Unrelated"}
+		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
 		require.Greater(t, title.H, next.Y)
 
@@ -181,15 +181,15 @@ func TestBase_Redraw(t *testing.T) {
 		{"color", 4, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := text.New("Search", text.Opt{Wrap: true})
-			apply := button.New("Apply", button.Opt{})
-			sidebar := column.New(column.Opt{Padding: 4}, title, apply)
+			title := rasm.Init(&text.Text{Text: "Search", Wrap: true})
+			apply := rasm.Init(&button.Button{Caption: text.Text{Text: "Apply"}})
+			sidebar := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{title, apply}})
 			next := newDot()
-			left := column.New(column.Opt{Spacing: new(120)}, sidebar, next)
+			left := rasm.Init(&column.Column{Spacing: 120, Content: []rasm.Widget{sidebar, next}})
 			other := &redrawProbe{}
 			rasm.InitBase(other)
 
-			ctx := rasm.NewContext(row.New(row.Opt{Spacing: new(17)}, left, other))
+			ctx := rasm.NewContext(rasm.Init(&row.Row{Spacing: 17, Content: []rasm.Widget{left, other}}))
 
 			defer ctx.Free()
 
@@ -265,13 +265,13 @@ func TestBase_Redraw(t *testing.T) {
 	}
 
 	t.Run("growing text respects a column clip", func(t *testing.T) {
-		title := text.New("Line", text.Opt{})
-		sidebar := column.New(column.Opt{}, title)
+		title := rasm.Init(&text.Text{Text: "Line"})
+		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
 		clip := image.Rect(0, 0, 200, 60)
 		sidebar.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: clip})
 
-		next := text.New("Unrelated", text.Opt{})
-		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+		next := rasm.Init(&text.Text{Text: "Unrelated"})
+		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
 
 		require.Equal(t, 90, next.Y)
@@ -314,9 +314,11 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
-		title := text.New("Search", text.Opt{})
-		sidebar := column.New(column.Opt{}, title)
-		ctx := rasm.NewContext(column.New(column.Opt{Items: []flex.Item{{Basis: new(float32)}}}, sidebar))
+		title := rasm.Init(&text.Text{Text: "Search"})
+		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
+		ctx := rasm.NewContext(
+			rasm.Init(&column.Column{Items: []flex.Item{{Basis: flex.ZeroBasis}}, Content: []rasm.Widget{sidebar}}),
+		)
 
 		defer ctx.Free()
 
@@ -349,9 +351,12 @@ func TestBase_Redraw(t *testing.T) {
 	} {
 		t.Run("replacing overflow with "+tc.name, func(t *testing.T) {
 			label := "A"
-			list := virtuallist.New(1, func(int) rasm.Widget {
-				return text.New(strings.Repeat(label+"\n", 14)+label, text.Opt{})
-			}, virtuallist.Opt{Height: 60})
+			list := rasm.Init(&virtuallist.VirtualList{
+				Count: 1,
+				Build: func(int) rasm.Widget {
+					return &text.Text{Text: strings.Repeat(label+"\n", 14) + label}
+				},
+			})
 
 			clip := image.Rect(0, 0, 200, 60)
 			if tc.clip != 0 {
@@ -359,8 +364,10 @@ func TestBase_Redraw(t *testing.T) {
 				list.SetGeometry(rasm.Geom{HasClip: true, Clip: clip})
 			}
 
-			next := text.New("Unrelated", text.Opt{})
-			ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, list, next))
+			next := &text.Text{Text: "Unrelated"}
+			ctx, draw := redrawFrames(t, &column.Column{
+				Spacing: 30, Items: []flex.Item{{Basis: 60}}, Content: []rasm.Widget{list, next},
+			})
 			draw()
 			require.Equal(t, 90, next.Y)
 			require.Greater(t, list.ChildBase(0).H, next.Y)
@@ -386,11 +393,14 @@ func TestBase_Redraw(t *testing.T) {
 	t.Run("mounted rows at unchanged bounds", func(t *testing.T) {
 		var built int
 
-		list := virtuallist.New(1_000_000, func(int) rasm.Widget {
-			built++
+		list := rasm.Init(&virtuallist.VirtualList{
+			Count: 1_000_000,
+			Build: func(int) rasm.Widget {
+				built++
 
-			return rasm.InitBase(&redrawProbe{}).Widget()
-		}, virtuallist.Opt{Height: 80})
+				return rasm.InitBase(&redrawProbe{}).Widget()
+			},
+		})
 		s := coretest.New(list, 160, 80)
 
 		defer s.Close()
@@ -426,16 +436,16 @@ func TestBase_SetGeometry(t *testing.T) {
 		{"clip overflowing disclosure and redraw text", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := text.New(strings.Repeat("Line\n", 9)+"Line", text.Opt{})
-			details := disclosure.New("Details", disclosure.Opt{}, title)
+			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9) + "Line"})
+			details := rasm.Init(&disclosure.Disclosure{Title: "Details", Content: []rasm.Widget{title}})
 			details.SetGeometry(rasm.Geom{Reqh: 60})
 
 			owner := &details.Base
 			if tc.nested {
-				owner = column.New(column.Opt{}, details).BaseWidget()
+				owner = rasm.Init(&column.Column{Content: []rasm.Widget{details}}).BaseWidget()
 			}
 
-			ctx, draw := redrawFrames(t, column.New(column.Opt{}, owner))
+			ctx, draw := redrawFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{owner}}))
 			draw()
 			require.Equal(t, 60, owner.H)
 			require.Greater(t, title.Y+title.H, owner.H)
@@ -478,9 +488,9 @@ func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint3
 
 func TestContext_Redraw(t *testing.T) {
 	t.Run("changes in independent branches", func(t *testing.T) {
-		left := text.New("A", text.Opt{})
-		right := text.New("B", text.Opt{})
-		ctx := rasm.NewContext(row.New(row.Opt{}, left, right))
+		left := rasm.Init(&text.Text{Text: "A"})
+		right := rasm.Init(&text.Text{Text: "B"})
+		ctx := rasm.NewContext(rasm.Init(&row.Row{Content: []rasm.Widget{left, right}}))
 
 		defer ctx.Free()
 
@@ -511,15 +521,18 @@ func TestContext_Redraw(t *testing.T) {
 		t.Run(scope+" preserves edit notifications and undo", func(t *testing.T) {
 			var calls, events int
 
-			check := checkbox.New("Enabled", false, checkbox.Opt{OnChange: func(bool) { calls++ }})
-			sidebar := column.New(column.Opt{}, check)
+			check := rasm.Init(&checkbox.Checkbox{Label: "Enabled", OnChange: func(bool) { calls++ }})
+			sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{check}})
 			redraw := sidebar.Redraw
-			apply := button.New("Apply", button.Opt{OnClick: func() {
-				check.Value, sidebar.Padding = 1, 8
+			apply := rasm.Init(&button.Button{
+				Caption: text.Text{Text: "Apply"},
+				OnClick: func() {
+					check.Value, sidebar.Padding = 1, 8
 
-				redraw()
-			}})
-			s := coretest.New(column.New(column.Opt{}, sidebar, apply), 160, 100)
+					redraw()
+				},
+			})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{sidebar, apply}}), 160, 100)
 
 			defer s.Close()
 

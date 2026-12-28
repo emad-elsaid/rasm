@@ -19,33 +19,47 @@ import (
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
+	Content  []rasm.Widget
+	OnChange func(index int)
 	rasm.Base
 	rasm.Container
 	Current int
-	caption *text.Text
+	caption text.Text
 }
 
-// New groups panels by category and selects the initial tab.
-func New(o Opt, children ...rasm.Widget) *Sidebar {
-	w := &Sidebar{}
-	rasm.InitBase(w, w.Component())
-	o.Apply(w)
-
-	for _, p := range children {
-		w.Add(p)
+// Init binds the sidebar at its final address.
+func (n *Sidebar) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	if o.Current != 0 {
-		w.SetCurrent(o.Current)
+	rasm.InitBase(n, n.Mixed())
+	n.caption.Decorate()
+
+	for _, child := range n.Content {
+		n.Add(child)
 	}
 
-	if o.OnChange != nil {
-		cb := o.OnChange
+	n.Content = nil
+	rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.Current)
+		}
+	}})
+}
 
-		rasm.On(w, rasm.Handlers{Change: func(source rasm.Widget) { cb(rasm.As[*Sidebar](source).Current) }})
+// ChildCount includes the category caption after the panels.
+func (n *Sidebar) ChildCount() int {
+	return n.Members().ChildCount() + 1
+}
+
+// Child returns a panel or the trailing category caption.
+func (n *Sidebar) Child(i int) rasm.Widget {
+	if i == n.Members().ChildCount() {
+		return &n.caption
 	}
 
-	return w
+	return n.Members().Child(i)
 }
 
 // SetCurrent sets the active category index without notifying the change handler.
@@ -69,7 +83,7 @@ func sidebarCategories(n *Sidebar) []string {
 	seen := make(map[string]bool)
 
 	for _, c := range n.ChildBases() {
-		if n.caption != nil && c == &n.caption.Base {
+		if c == &n.caption.Base {
 			continue
 		}
 
@@ -119,11 +133,10 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows the active category and pinned panels.
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
-	if n.caption == nil {
-		n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
+	if n.caption.Parent() == &n.Base {
+		n.caption.Fit(rd)
 	}
 
-	n.caption.Fit(rd)
 	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 
@@ -175,7 +188,7 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 
 	for i := n.ChildCount() - 1; i >= 0; i-- {
 		v := n.ChildBase(i)
-		if v.Parent() != &n.Base || n.caption != nil && v == &n.caption.Base {
+		if v.Parent() != &n.Base || v == &n.caption.Base {
 			continue
 		}
 
@@ -299,7 +312,7 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	var children []*rasm.Base
 
 	for _, c := range n.ChildBases() {
-		if n.caption != nil && c == &n.caption.Base {
+		if c == &n.caption.Base {
 			continue
 		}
 
@@ -316,12 +329,12 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	return children
 }
 
-func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Opt {
+func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Layout {
 	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
 
-	return flex.Opt{
+	return flex.Layout{
 		Direction: flex.Column,
 		GapUnits:  0.1,
-		Padding:   flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},
+		Insets:    flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},
 	}
 }

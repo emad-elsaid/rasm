@@ -8,13 +8,13 @@ interval as fractions of the content.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Horizontal` | `bool` | Use horizontal instead of vertical orientation. |
-| `First` | `float64` | Start fraction of the visible interval. |
-| `Last` | `float64` | End fraction of the visible interval. |
+| `Value` | `float64` | Start fraction of the visible interval. |
+| `Factor` | `float64` | End fraction of the visible interval. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
-| `Disabled` | `bool` | Shared option: start with input turned off. |
-| `Hidden` | `bool` | Shared option: start hidden. |
-| `Events` | `bool` | Shared option: forward raw input events. |
-| `ViewEvents` | `bool` | Shared option: report view changes. |
+| `Disabled` | `bool` | start with input turned off. |
+| `Hidden` | `bool` | start hidden. |
+| `Events` | `bool` | forward raw input events. |
+| `ViewEvents` | `bool` | report view changes. |
 
 ## Examples
 

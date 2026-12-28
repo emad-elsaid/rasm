@@ -8,9 +8,8 @@ oldest ancestors first.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `path` | `[]string` | Labels in root-to-current order. |
+| `Path` | `[]string` | Labels in root-to-current order. |
 | `OnNavigate` | `func(int)` | Receives the selected ancestor's zero-based index in the full path. |
-| `Opt` | `rasm.Opt` | Shared description, visibility, and input options. |
 
 ## Examples
 
@@ -18,6 +17,7 @@ oldest ancestors first.
 
 Click an ancestor to make it the current location. Call `SetPath` after
 navigation succeeds to update the trail without firing another callback.
+For a batch of edits, update `Path` and call `Redraw()` once.
 
 ::: example breadcrumb
 :::

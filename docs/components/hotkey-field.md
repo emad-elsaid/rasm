@@ -6,9 +6,8 @@ A field that captures a key binding after activation.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `label` | `string` | Visible label. |
-| `value` | `string` | Initial binding text. |
-| `opt` | `hotkey.Opt` | Optional field and shared widget settings. |
+| `Label` | `string` | Visible label. |
+| `Text` | `string` | Initial binding text. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `OnChange` | `func(string)` | Called when the binding changes. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

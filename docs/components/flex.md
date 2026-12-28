@@ -1,6 +1,6 @@
 # Flex
 
-Use `flex.New` to arrange children in a row or column. By default, children
+Use `flex.Flex` to arrange children in a row or column. By default, children
 keep their natural width and occupy one row. Set `Wrap: flex.Wrap` to start
 a new line when the next child doesn't fit.
 
@@ -21,8 +21,8 @@ without an explicit rule. Removing a child clears its rule.
 
 | Setting | Effect |
 |---|---|
-| `Basis: nil` | Start at the child's natural size. |
-| `Basis: new(float32)` | Start at zero pixels. |
+| `Basis: 0` | Start at the child's natural size. |
+| `Basis: flex.ZeroBasis` | Start at zero pixels. |
 | `Grow` | Share extra space in proportion to this value. |
 | `Shrink` | Give up space in proportion to this value and the starting size. |
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limit the size in pixels. A zero maximum means no upper limit. |
@@ -43,9 +43,9 @@ To keep a label at its natural width and let a field take the rest, set
 that axis. `AlignItems` positions children across it. Set `AlignSelf` on
 one child to override `AlignItems`.
 
-Use `AlignContent` to position wrapped lines. `Gap` sets the spacing in
+Use `AlignContent` to position wrapped lines. `Spacing` sets the spacing in
 pixels between children and lines. Leave it unset for theme spacing or
-use `new(0)` to remove the gaps. `Padding` adds space inside the container.
+use `flex.NoGap` to remove the gaps. `Insets` adds space inside the container.
 
 See [Row](/components/row) for equal widths and [Column](/components/column)
 for a vertical stack with natural heights.
