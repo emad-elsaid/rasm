@@ -26,7 +26,7 @@ func TestSupported(t *testing.T) {
 	require.True(t, Supported())
 
 	open := Options{}.WindowFactory()
-	win, err := open("bundle test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	win, err := open("bundle test", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 
@@ -41,7 +41,7 @@ func TestSupported(t *testing.T) {
 
 	opts := Options{Host: "x11", Renderer: "software"}
 	t.Setenv("RASM_GPU", "invalid")
-	win2, err := opts.NewWindow("bundle x11", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	win2, err := opts.NewWindow("bundle x11", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 	require.NoError(t, err)
 
 	defer win2.Free()
@@ -55,7 +55,7 @@ func TestSupported(t *testing.T) {
 
 	t.Setenv("RASM_HOST", "headless")
 	t.Setenv("RASM_GPU", "software")
-	child, err := open("child", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	child, err := open("child", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 	require.NoError(t, err)
 
 	defer child.Free()

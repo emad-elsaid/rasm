@@ -140,6 +140,38 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
+	for _, action := range []string{"close context", "detach anchor"} {
+		t.Run(action+" during second body lookup", func(t *testing.T) {
+			body := newTestRow()
+			owner := newTestStack(body)
+			root := newTestStack(owner)
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			invalidate := ctx.Free
+			if action == "detach anchor" {
+				invalidate = func() { root.Remove(owner) }
+			}
+
+			popup := newBorrowedPanel()
+			calls := 0
+
+			As[*borrowedPanel](popup).onBorrow = func() {
+				calls++
+				if calls == 2 {
+					invalidate()
+				}
+			}
+
+			ctx.Popups.Open(popup, owner, nil)
+			require.Equal(t, 2, calls)
+			require.Zero(t, ctx.Popups.Len())
+			require.Nil(t, popup.Parent())
+			require.Same(t, &owner.Base, body.Parent())
+		})
+	}
+
 	t.Run("rootless contexts reject unanchored popups", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
@@ -190,6 +222,44 @@ func TestPopupStack_Open(t *testing.T) {
 }
 
 func TestAppendNotifications(t *testing.T) {
+	t.Run("live view subscription after mounting", func(t *testing.T) {
+		root := newTestStack()
+		view := newScrollTestWidget()
+		root.Add(view)
+
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		var changes int
+
+		ctx.Tap = func(e Event) {
+			if event, ok := e.(ViewEvent); ok && event.N == &view.Base {
+				changes++
+			}
+		}
+
+		view.ViewEvents = true
+		require.True(t, view.ViewEventsEnabled())
+		root.Redraw()
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		view.ViewEvents = false
+		view.Scroll++
+
+		ctx.Redraw()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		view.ViewEvents = true
+
+		ctx.Redraw()
+		ctx.viewsCheck()
+		require.Equal(t, 2, changes)
+	})
+
 	root := newTestStack()
 	for range 256 {
 		n := newTestStack().BaseWidget()

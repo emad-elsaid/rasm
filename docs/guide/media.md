@@ -39,7 +39,7 @@ and call `rasm.NewImageCache(all.Decoders()...)`.
 Built-in icons and raw pixels need no decoder. Use `svg` for SVG files
 supplied at runtime.
 
-Set `FS` on `image.Opt` to read from an `fs.FS`
+Set `FS` on `image.Image` to read from an `fs.FS`
 such as `embed.FS` or `os.DirFS`. Use paths relative to its root.
 Omit `FS` to use ordinary OS paths.
 For in-memory pixels, `node.SetImage` and `node.SetImBuf` attach image
@@ -56,7 +56,7 @@ Only tests compile the full SVG list.
 
 ## Video
 
-Pass an `io.ReadSeeker` to `video.New`, for example an open file or
+Pass an `io.ReadSeeker` to `video.Video`, for example an open file or
 `bytes.NewReader(data)` for a downloaded clip. The player borrows the source
 and seeks during playback. Keep the source open for the player's lifetime,
 including when you stop and restart playback. The player never closes it for you.

@@ -7,16 +7,15 @@
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `items` | `[]gridview.GridItem` | Each tile has a label and an optional icon or color. Specify the color with red, green, blue, and alpha values. |
-| `value` | `int` | Initially selected item index. |
+| `Tiles` | `[]gridview.GridItem` | Each tile has a label and an optional icon or color. Specify the color with red, green, blue, and alpha values. |
+| `Value` | `int` | Initially selected item index. |
 | `Tile` | `float64` | Tile size in widget units. The default is 4. |
-| `Rows` | `float64` | Grid height in tile rows. The default is 2. |
+| `HeightUnits` | `float32` | Grid height in tile rows. The default is 2. |
 | `OnChange` | `func(index int)` | Called when selection changes. |
 | `OnActivate` | `func(index int)` | Called on tile activation. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-Construct with `gridview.New(items, value, gridview.Opt{...})`.
 A non-nil color takes precedence over its icon. Helpers include
 `gridview.Items`, `SetGridViewItems`, and `GridTileRect`.
 

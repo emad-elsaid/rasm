@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
@@ -12,12 +13,14 @@ import (
 
 func main() {
 	// #region tour-editor
-	value := graphnode.New("Value", graphnode.Opt{
+	value := rasm.Init(&graphnode.GraphNode{
+		Label:    "Value",
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-180, 30},
 		Kind:     "input",
 	})
-	node := graphnode.New("Math", graphnode.Opt{
+	node := rasm.Init(&graphnode.GraphNode{
+		Label: "Math",
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float"},
 			{Name: "B", Type: "float"},
@@ -25,14 +28,15 @@ func main() {
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Body:     dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
+		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
-	editor := nodeeditor.New(nodeeditor.Opt{
-		Height: new(10.0),
+	editor := rasm.Init(&nodeeditor.NodeEditor{
+		HeightUnits: 10.0,
 		Links: []nodeeditor.NodeLink{
 			{From: value, Out: 0, To: node, In: 0},
 		},
-	}, value, node)
+		Nodes: []*graphnode.GraphNode{value, node},
+	})
 	// #endregion tour-editor
 	example.Show("tour-editor", 700, 320, editor)
 }

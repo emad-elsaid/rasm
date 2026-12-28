@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -33,19 +34,24 @@ func main() {
 	showSequence(videoclip.Bytes())
 }
 
-func showSequence(data []byte) {
-	// #region sequence
-	paused := func(offset time.Duration) *video.Video {
-		view := video.New(bytes.NewReader(data), video.Opt{Autoplay: new(false)})
-		view.Video().Seek(offset)
+// #region sequence
 
-		return view
-	}
-	clip := func(name string, offset time.Duration) *row.Row {
-		return row.New(row.Opt{}, paused(offset), text.New(name, text.Opt{Bold: true}))
-	}
-	preview := paused(0)
-	status := text.New("Scrub the ruler to preview", text.Opt{})
+func pausedClip(data []byte, offset time.Duration) *video.Video {
+	view := rasm.Init(&video.Video{Source: bytes.NewReader(data), Paused: true, ImageFit: rasm.FitContain})
+	view.Video().Seek(offset)
+
+	return view
+}
+
+func clip(data []byte, name string, offset time.Duration) *row.Row {
+	label := rasm.Init(&text.Text{Text: name, Bold: true})
+
+	return rasm.Init(&row.Row{Content: []rasm.Widget{pausedClip(data, offset), label}})
+}
+
+func showSequence(data []byte) {
+	preview := pausedClip(data, 0)
+	status := rasm.Init(&text.Text{Text: "Scrub the ruler to preview"})
 
 	var (
 		track *timeline.Timeline
@@ -53,15 +59,18 @@ func showSequence(data []byte) {
 		seek  func(float64)
 	)
 
-	audio := waveform.New(soundtrack(), waveform.Opt{OnSeek: func(f float64) {
-		at := clips[2].Start + f*clips[2].Duration
-		track.SetCursor(at)
-		seek(at)
-	}})
+	audio := rasm.Init(&waveform.Waveform{
+		Samples: soundtrack(),
+		OnSeek: func(f float64) {
+			at := clips[2].Start + f*clips[2].Duration
+			track.SetCursor(at)
+			seek(at)
+		},
+	})
 
 	clips = []timeline.Event{
-		{Duration: 2, Child: clip("Take A", 0)},
-		{Start: 2, Duration: 2, Child: clip("Take B", 2*time.Second)},
+		{Duration: 2, Child: clip(data, "Take A", 0)},
+		{Start: 2, Duration: 2, Child: clip(data, "Take B", 2*time.Second)},
 		{Track: 1, Duration: 4, Child: audio},
 	}
 	seek = func(at float64) {
@@ -79,11 +88,14 @@ func showSequence(data []byte) {
 
 		status.SetText(fmt.Sprintf("%.2f s    ·    Gap", at))
 	}
-	track = timeline.New(timeline.Opt{
-		Rows: 2, Editable: true, NoOverlap: true, Step: 1.0 / 24,
-		Tracks: []timeline.Track{{Label: "Video", Height: 3}, {Label: "Audio", Height: 2}},
-		Format: func(t float64) string { return fmt.Sprintf("%.1f s", t) },
-		OnSeek: seek,
+	track = rasm.Init(&timeline.Timeline{
+		Rows:      2,
+		Editable:  true,
+		NoOverlap: true,
+		Step:      1.0 / 24,
+		Tracks:    []timeline.Track{{Label: "Video", Height: 3}, {Label: "Audio", Height: 2}},
+		Format:    func(t float64) string { return fmt.Sprintf("%.1f s", t) },
+		OnSeek:    seek,
 		OnEdit: func(updated []timeline.Event) {
 			clips = updated
 
@@ -94,6 +106,7 @@ func showSequence(data []byte) {
 	track.SetView(0, 5)
 	track.SetEvents(clips)
 	track.SetCursor(0)
-	// #endregion sequence
 	example.Show("sequence", 640, 330, preview, track, status)
 }
+
+// #endregion sequence

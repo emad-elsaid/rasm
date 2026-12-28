@@ -21,11 +21,10 @@ import (
 // CodeEditor shares textarea editing, selection, undo and IME behavior.
 type CodeEditor struct {
 	textarea.Textarea
-	children    rasm.Container
-	hint        *text.Text
-	highlight   func(string) []textarea.TextSpan
-	diagnose    func(string) []Diagnostic
-	complete    func(string, int) []string
+	hint        text.Text
+	Highlight   func(string) []textarea.TextSpan
+	Diagnose    func(string) []Diagnostic
+	Complete    func(string, int) []string
 	diagnostics []Diagnostic
 	choices     []string
 	choice      int
@@ -33,18 +32,31 @@ type CodeEditor struct {
 	start, end  int
 }
 
-// New creates a source editor with eight visible rows by default.
-func New(source string, o Opt) *CodeEditor {
-	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
-	rasm.InitBase(w, w.children.Component())
-	w.Configure(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
+// Init binds the codeeditor at its final address.
+func (w *CodeEditor) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	w.hint = text.New("", text.Opt{CaptionOf: &w.children})
+	w.InitFor(w)
+	w.hint.Decorate()
 
-	w.OnChange = w.refresh
+	w.BeforeChange = w.refresh
 	w.refresh()
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*CodeEditor) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *CodeEditor) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.hint
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the multiline editing capabilities under the codeeditor name.
@@ -181,8 +193,8 @@ func (w *CodeEditor) Key(e *input.Event) int {
 
 	w.Unfold()
 
-	if e.Ctrl() && input.KeysymIs(e.Keysym, "space") && w.complete != nil {
-		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.Caret(&w.Textarea)))
+	if e.Ctrl() && input.KeysymIs(e.Keysym, "space") && w.Complete != nil {
+		w.choices = slices.Clone(w.Complete(w.TextValue(), textarea.Caret(&w.Textarea)))
 		w.choice = 0
 		w.Invalidate()
 
@@ -318,8 +330,8 @@ func (w *CodeEditor) accept(choice string) {
 
 func (w *CodeEditor) refresh() {
 	w.choices = nil
-	if w.diagnose != nil {
-		w.diagnostics = slices.Clone(w.diagnose(w.TextValue()))
+	if w.Diagnose != nil {
+		w.diagnostics = slices.Clone(w.Diagnose(w.TextValue()))
 	}
 
 	w.style()
@@ -327,7 +339,7 @@ func (w *CodeEditor) refresh() {
 
 func (w *CodeEditor) style() {
 	s := w.TextValue()
-	highlight := w.highlight
+	highlight := w.Highlight
 
 	if highlight == nil {
 		highlight = goSpans
@@ -397,4 +409,10 @@ func goSpans(s string) []textarea.TextSpan {
 
 		spans = append(spans, span)
 	}
+}
+
+// Diagnostic marks a half-open byte range and explains the problem.
+type Diagnostic struct {
+	Start, End int
+	Message    string
 }

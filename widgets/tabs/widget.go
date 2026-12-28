@@ -18,9 +18,11 @@ import (
 
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
+	Tabs []Tab
 	rasm.Base
 	Strip
 	ScrollX  int
+	caption  text.Text
 	geometry tabLayout
 }
 
@@ -30,19 +32,31 @@ type Tab struct {
 	Page  rasm.Widget
 }
 
-// New is a tab strip over pages; the current page shows below it.
-func New(pages []Tab, o Opt) *Tabs {
-	w := &Tabs{}
+// Init binds the horizontal strip and attaches its initial pages.
+func (n *Tabs) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	rasm.InitBase(w, w.Component())
-	w.InitFor(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
-	o.Apply(w)
+	rasm.InitBase(n, n.Mixed())
+	n.caption.Decorate()
+	n.InitFor(&n.Base, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) }, nil)
+
+	pages, current := n.Tabs, n.Current
+
+	n.Tabs = nil
+	if n.Items == nil {
+		n.Items = make([]string, len(pages))
+		for i, p := range pages {
+			n.Items[i] = p.Title
+		}
+	}
 
 	byPage := make(map[*rasm.Base]string, len(pages))
 	for _, p := range pages {
 		page := rasm.BaseOf(p.Page)
 		if page == nil {
-			p.Page = column.New(column.Opt{})
+			p.Page = &column.Column{}
 			page = p.Page.BaseWidget()
 		}
 
@@ -51,24 +65,26 @@ func New(pages []Tab, o Opt) *Tabs {
 		}
 
 		byPage[page] = p.Title
-		if page.Parent() != &w.Base {
-			w.Add(p.Page)
+		if page.Parent() != &n.Base {
+			n.Add(p.Page)
 		}
 	}
 
-	attached := w.pageOrder()
-	titles := make([]string, len(attached))
+	n.Configure(current, func(page *rasm.Base) string { return byPage[page] })
+}
 
-	for i, page := range attached {
-		titles[i] = byPage[page]
+// ChildCount includes the caption after the movable children.
+func (n *Tabs) ChildCount() int {
+	return n.Members().ChildCount() + 1
+}
+
+// Child returns a page, a strip control or the trailing caption.
+func (n *Tabs) Child(i int) rasm.Widget {
+	if i == n.Members().ChildCount() {
+		return &n.caption
 	}
 
-	w.SetItems(titles)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Container})
-	w.Configure(o.Current, o.OnChange)
-
-	return w
+	return n.Members().Child(i)
 }
 
 // SetScrollX sets the horizontal strip offset in pixels.
@@ -100,7 +116,7 @@ type tabLayout struct {
 	total   int
 	natural float32
 
-	revision    uint64
+	labels      []string
 	epoch       *rasm.LayoutEpoch
 	generation  any
 	scale, size float32
@@ -108,8 +124,9 @@ type tabLayout struct {
 	metrics     *byte
 }
 
-func (g *tabLayout) valid(rd *rasm.Renderer, revision uint64) bool {
-	if g.revision != revision || g.epoch != rd.LayoutEpoch() || g.generation != rd.TextResources().TextGeneration() {
+func (g *tabLayout) valid(rd *rasm.Renderer, labels []string) bool {
+	if g.epoch != rd.LayoutEpoch() || g.generation != rd.TextResources().TextGeneration() ||
+		!slices.Equal(g.labels, labels) {
 		return false
 	}
 
@@ -121,13 +138,14 @@ func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
 	labels := n.labels()
 	g := &n.geometry
 
-	if g.valid(rd, n.revision) {
+	if g.valid(rd, labels) {
 		return g
 	}
 
 	*g = tabLayout{
-		tabs:     slices.Grow(g.tabs[:0], len(labels)),
-		revision: n.revision, epoch: rd.LayoutEpoch(), generation: rd.TextResources().TextGeneration(),
+		tabs:   slices.Grow(g.tabs[:0], len(labels)),
+		labels: slices.Replace(g.labels, 0, len(g.labels), labels...),
+		epoch:  rd.LayoutEpoch(), generation: rd.TextResources().TextGeneration(),
 		scale: rd.Scale(), size: rd.FontSize(), direction: rd.TextDirection,
 		metrics: rd.TextMetricsID(),
 	}
@@ -184,13 +202,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
-	if n.caption.Parent() == &n.Base {
-		if n.ChildBase(n.ChildCount()-1) != &n.caption.Base {
-			n.Move(n.caption, -1)
-		}
-
-		n.caption.Fit(rd)
-	}
+	n.caption.Fit(rd)
 
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()
@@ -343,6 +355,10 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, colors.RGBA(rd.Theme.PanelBack))
 	}
 
+	if n.caption.Parent() != &n.Base {
+		return
+	}
+
 	for i, tab := range tabs {
 		pos, w := left+tab.x, tab.width
 		style := rd.Theme.Tab
@@ -352,7 +368,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		}
 
 		style = rd.ItemState(-1-i, style, scalar.Btoi(i == n.Current)*rasm.STSelect)
-		n.caption.Paint(rd, rasm.Pixels(pos, n.Y+2, w, th-2), n.items[i], style.Text, rasm.AlignCenter, rd.Pad())
+		n.caption.Paint(rd, rasm.Pixels(pos, n.Y+2, w, th-2), n.Items[i], style.Text, rasm.AlignCenter, rd.Pad())
 	}
 }
 
@@ -393,7 +409,7 @@ func (n *Tabs) A11yItem(i int, r *a11y.Node) bool {
 
 	r.ID = a11y.ItemID(pages[i], 0)
 	r.Role = a11y.RoleTab
-	r.Name = n.items[i]
+	r.Name = n.Items[i]
 	r.Flags = a11y.Selectable | a11y.Clickable
 
 	if i == n.Current {
@@ -419,20 +435,20 @@ func (n *Tabs) A11yDo(item, action int) int {
 // Strip tracks selection and scrolling across pages.
 type Strip struct {
 	rasm.Container
+	OnChange func(index int)
 	owner    *rasm.Base
-	caption  *text.Text
 	reveal   func(int)
 	order    []*rasm.Base
 	incoming *rasm.Base
 	reorder  func([]int)
 
-	Current  int
-	Hot      int
-	items    []string
-	revision uint64
+	Current int
+	Hot     int
+	Items   []string
 
 	controls            map[*rasm.Base]bool
 	seen                int
+	titlesSet           bool
 	revealed            bool
 	wheelRem            float32
 	shown, goal, paging int
@@ -444,16 +460,42 @@ func (n *Strip) InitFor(owner *rasm.Base, reveal func(int), reorder func([]int))
 	n.reveal = reveal
 	n.reorder = reorder
 	n.Hot = -1
+	n.titlesSet = n.Items != nil
 }
 
-// ArrangePage shows only the selected page in the space beside the strip.
+// ArrangePage suppresses inactive pages and commits edits on the departing page.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	for i, c := range n.activePages {
-		c.SetLayoutVisible(i == n.Current)
+	pages := n.pageOrder()
+	revision := n.ChildRevision()
+	current := n.Current
+	hidPage := false
+
+	// A departing editor's commit can focus the selected page.
+	if current >= 0 && current < len(pages) && pages[current].Parent() == n.owner {
+		pages[current].SetLayoutHidden(false)
 	}
 
-	if page := n.CurrentPage(); page != nil {
-		rasm.Arrange(page, r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	for i, c := range pages {
+		if i == current || c.Parent() != n.owner || !c.SetLayoutHidden(true) {
+			continue
+		}
+
+		hidPage = true
+
+		if n.Current != current || n.ChildRevision() != revision {
+			n.owner.Reflow()
+
+			return
+		}
+	}
+
+	if current >= 0 && current < len(pages) && pages[current].Parent() == n.owner {
+		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	}
+
+	// Suppression callbacks can invalidate already arranged siblings during nested layout.
+	if hidPage || n.Current != current || n.ChildRevision() != revision {
+		n.owner.Reflow()
 	}
 }
 
@@ -477,11 +519,10 @@ func (n *Strip) HoveredIndex() int {
 func (n *Strip) SetItems(titles []string) {
 	pages := n.pageOrder()
 
-	n.items = make([]string, max(len(pages), len(titles)))
-	copy(n.items, titles)
+	n.Items = make([]string, max(len(pages), len(titles)))
+	copy(n.Items, titles)
 
-	n.revision++
-
+	n.titlesSet = true
 	n.revealed = false
 	n.owner.Relayout()
 	n.owner.Invalidate()
@@ -493,7 +534,7 @@ func (n *Strip) ItemText(i int) string {
 		return ""
 	}
 
-	return n.items[i]
+	return n.Items[i]
 }
 
 // Leave clears the hovered tab or chevron.
@@ -515,20 +556,18 @@ func (n *Strip) PageCount() int {
 
 // Accept records the initial selection and reserved titles before another child joins.
 func (n *Strip) Accept(child *rasm.Base) bool {
-	if len(n.order) > 0 && len(n.items) <= len(n.order) {
+	if len(n.order) > 0 && len(n.Items) <= len(n.order) {
 		return true
 	}
 
 	last := n.incoming
-	if last != nil && last.Parent() == n.owner && !n.isControl(last) {
+	if last != nil && last.Parent() == n.owner && !n.controls[last] {
 		n.order = append(n.order, last)
-		n.revision++
-
 		n.revealed = false
 		n.Hot = -1
 	}
 
-	if n.owner.ChildCount() != len(n.order)+n.controlCount() {
+	if n.Members().ChildCount() != len(n.order)+len(n.controls) {
 		n.pageOrder()
 	}
 
@@ -546,14 +585,14 @@ func (n *Strip) Detach(*rasm.Base) {
 func (n *Strip) Detached(child *rasm.Base) {
 	delete(n.controls, child)
 
-	if n.owner.ChildCount() == n.controlCount() {
+	if n.Members().ChildCount() == len(n.controls) {
 		n.pageOrder()
 	}
 }
 
 // AddControl attaches a strip control outside the page list.
 func (n *Strip) AddControl(control *rasm.Base) {
-	if n.isControl(control) && n.owner.ChildIndex(control) >= 0 {
+	if n.controls[control] {
 		return
 	}
 
@@ -561,7 +600,7 @@ func (n *Strip) AddControl(control *rasm.Base) {
 		n.controls = make(map[*rasm.Base]bool)
 	}
 
-	if n.Add(control) && !n.isControl(control) {
+	if n.Add(control) {
 		n.controls[control] = true
 	}
 }
@@ -769,17 +808,29 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	)
 }
 
-// Configure sets the initial page and change handler.
-func (n *Strip) Configure(current int, change func(int)) {
+// Configure applies the initial selection and default titles to the attached pages.
+func (n *Strip) Configure(current int, title func(*rasm.Base) string) {
+	pages := n.pageOrder()
+	if !n.titlesSet {
+		n.Items = n.Items[:len(pages)]
+		for i, page := range pages {
+			n.Items[i] = title(page)
+		}
+	}
+
 	if current != 0 {
-		n.SetCurrent(current)
+		n.Current = current
 	}
 
-	n.pageOrder()
-
-	if cb := change; cb != nil {
-		rasm.On(n.owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
+	if n.Current < 0 || n.Current >= len(pages) {
+		n.Current = 0
 	}
+
+	rasm.On(n.owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) {
+		if n.OnChange != nil {
+			n.OnChange(n.Current)
+		}
+	}})
 }
 
 // Titles returns a copy of the page titles.
@@ -789,10 +840,9 @@ func (n *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (n *Strip) Page() rasm.Widget {
-	for i, page := range n.activePages {
-		if i == n.Current {
-			return page.Widget()
-		}
+	pages := n.pageOrder()
+	if n.Current >= 0 && n.Current < len(pages) && pages[n.Current].Parent() == n.owner {
+		return pages[n.Current].Widget()
 	}
 
 	return nil
@@ -809,22 +859,10 @@ func (n *Strip) Select(i int) {
 	rasm.ChangeEvent{N: n.owner, A: float64(i)}.Deliver()
 }
 
-func (n *Strip) controlCount() int {
-	if c := n.caption; c != nil && (c.Parent() == n.owner || n.owner.ChildIndex(&c.Base) >= 0) {
-		return len(n.controls) + 1
-	}
-
-	return len(n.controls)
-}
-
-func (n *Strip) isControl(child *rasm.Base) bool {
-	return n.caption != nil && child == &n.caption.Base || n.controls[child]
-}
-
 func (n *Strip) labels() []string {
 	count := n.PageCount()
 
-	return n.items[:count]
+	return n.Items[:count]
 }
 
 func (n *Strip) pageOrder() []*rasm.Base {
@@ -843,7 +881,7 @@ func (n *Strip) pageOrder() []*rasm.Base {
 	}
 
 	if matched != len(n.order) {
-		pages := make([]*rasm.Base, 0, n.owner.ChildCount())
+		pages := make([]*rasm.Base, 0, n.Members().ChildCount())
 		for page := range n.eachPage {
 			pages = append(pages, page)
 		}
@@ -851,8 +889,8 @@ func (n *Strip) pageOrder() []*rasm.Base {
 		n.syncPages(pages)
 	}
 
-	for len(n.items) < len(n.order) {
-		n.items = append(n.items, "")
+	for len(n.Items) < len(n.order) {
+		n.Items = append(n.Items, "")
 	}
 
 	return n.order
@@ -862,8 +900,6 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 	old := n.order
 
 	n.order = pages
-	n.revision++
-
 	n.revealed = false
 	n.Hot = -1
 
@@ -880,7 +916,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 	current := scalar.Clamp(n.Current, 0, max(0, len(pages)-1))
 	best := len(old)
 
-	pending := n.items[min(len(old), len(n.items)):]
+	pending := n.Items[min(len(old), len(n.Items)):]
 	titles := make([]string, len(pages)+len(pending))
 	order := make([]int, len(pages))
 
@@ -896,8 +932,8 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 		}
 
 		order[i] = j
-		if j < len(n.items) {
-			titles[i] = n.items[j]
+		if j < len(n.Items) {
+			titles[i] = n.Items[j]
 		}
 
 		if j >= n.Current && j < best {
@@ -907,7 +943,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 
 	copy(titles[len(pages):], pending)
 
-	n.items, n.Current = titles[:len(pages)+len(pending)], current
+	n.Items, n.Current = titles[:len(pages)+len(pending)], current
 	if n.reorder != nil {
 		n.reorder(order)
 	}
@@ -923,9 +959,10 @@ func (n *Strip) revealTab(i int) {
 }
 
 func (n *Strip) eachPage(yield func(*rasm.Base) bool) {
-	for slot := range n.owner.ChildCount() {
-		page := n.owner.ChildBase(slot)
-		if !n.isControl(page) && !yield(page) {
+	members := n.Members()
+	for slot := range members.ChildCount() {
+		page := members.ChildBase(slot)
+		if !n.controls[page] && !yield(page) {
 			return
 		}
 	}

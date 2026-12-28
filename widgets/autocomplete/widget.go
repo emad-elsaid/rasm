@@ -17,21 +17,14 @@ import (
 // Autocomplete edits multiline text with a keyboard- and pointer-selectable suggestion popup.
 type Autocomplete struct {
 	textarea.Textarea
-	suggest func(rune, string) []string
-	onPick  func(rune, string)
-	popup   *menu.Menu
+	Suggestions func(rune, string) []string
+	OnPick      func(rune, string)
+	popup       *menu.Menu
 }
 
-// New creates an editor that requests suggestions as the active token changes.
-func New(value string, o Opt) *Autocomplete {
-	w := &Autocomplete{suggest: o.Suggest, onPick: o.OnPick}
-	rasm.InitBase(w)
-	w.Configure(value, textarea.Opt{
-		Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange, OnSubmit: o.OnSubmit,
-		SubmitMods: o.SubmitMods, OnPasteImage: o.OnPasteImage, OnDropFiles: o.OnDropFiles,
-	})
-
-	return w
+// Init binds the autocomplete at its final address.
+func (w *Autocomplete) Init() {
+	w.InitFor(w)
 }
 
 // WidgetInfo preserves multiline input and accessibility behavior.
@@ -66,7 +59,7 @@ func (w *Autocomplete) Key(e *input.Event) int {
 	}
 
 	if text != w.TextValue() || caret != textarea.Caret(&w.Textarea) {
-		w.Suggest()
+		w.refreshSuggestions(e.Text != "")
 	}
 
 	return handled
@@ -74,14 +67,18 @@ func (w *Autocomplete) Key(e *input.Event) int {
 
 // Suggest refreshes the popup for the current caret, including after programmatic edits.
 func (w *Autocomplete) Suggest() {
+	w.refreshSuggestions(false)
+}
+
+func (w *Autocomplete) refreshSuggestions(committed bool) {
 	ctx := w.Ctx()
-	if ctx == nil || ctx.Focus != &w.Base || w.suggest == nil {
+	if ctx == nil || ctx.Focus != &w.Base || w.Suggestions == nil {
 		return
 	}
 
 	w.dismiss(ctx)
 
-	if ctx.IME.Composing() || w.HasSelection() || ctx.Popups.Len() != 0 {
+	if !committed && ctx.IME.Composing() || w.HasSelection() || ctx.Popups.Len() != 0 {
 		return
 	}
 
@@ -100,7 +97,7 @@ func (w *Autocomplete) Suggest() {
 	}
 
 	trigger := rune(text[start])
-	names := w.suggest(trigger, text[start+1:end])
+	names := w.Suggestions(trigger, text[start+1:end])
 
 	if w.Ctx() != ctx || ctx.Focus != &w.Base || ctx.Popups.Len() != 0 {
 		return
@@ -125,8 +122,8 @@ func (w *Autocomplete) Suggest() {
 				textarea.SetSelection(&w.Textarea, start, end)
 				w.Textarea.Key(&input.Event{Keysym: "Paste", Text: string(trigger) + name + " "})
 
-				if w.onPick != nil {
-					w.onPick(trigger, name)
+				if w.OnPick != nil {
+					w.OnPick(trigger, name)
 				}
 			},
 		})
@@ -140,7 +137,7 @@ func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem)
 		return
 	}
 
-	w.popup = menu.New(items, menu.Opt{})
+	w.popup = rasm.Init(&menu.Menu{Items: items})
 	w.popup.Hot = 0
 
 	r := w.CaretRect()

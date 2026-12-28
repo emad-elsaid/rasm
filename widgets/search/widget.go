@@ -16,22 +16,18 @@ type Search struct {
 	textfield.TextField
 }
 
-// New creates a live search field with an optional placeholder.
-func New(value string, o Opt) *Search {
-	w := &Search{}
-	w.InitFor(w)
-
-	w.Icon = icons.Search()
-	w.Live = true
-	w.SetTooltip(o.Tooltip)
-	w.Configure("", value, o.Opt, o.OnChange)
-	w.SetPlaceholder(o.Placeholder)
-
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
+// Init binds the search at its final address.
+func (w *Search) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	return w
+	if w.Icon.IsZero() {
+		w.Icon = icons.Search()
+	}
+
+	w.Live = true
+	w.InitFor(w)
 }
 
 // WidgetInfo identifies a searchable text input with drag selection.

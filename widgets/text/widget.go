@@ -63,19 +63,6 @@ type Text struct {
 	caption, positioned, mono bool
 }
 
-// New creates static text, optionally with an icon.
-func New(s string, o Opt) *Text {
-	n := &Text{Text: s, Icon: o.Icon, Align: o.Align, Bold: o.Bold, Muted: o.Muted, Wrap: o.Wrap}
-	n.InitCaption(o.CaptionOf)
-	o.Apply(n)
-
-	if o.Color != nil {
-		n.SetTextColorF(*o.Color)
-	}
-
-	return n
-}
-
 // Init binds the text and its image data in place.
 func (w *Text) Init() {
 	rasm.InitBase(w, &w.ImageData)
@@ -83,7 +70,9 @@ func (w *Text) Init() {
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
 func (w *Text) InitCaption(owner *rasm.Container) {
-	w.Init()
+	if w.Widget() == nil {
+		w.Init()
+	}
 
 	if owner == nil {
 		return
@@ -145,9 +134,18 @@ func PlainWidth(rd *rasm.Renderer, s string) float32 {
 
 // Width measures a single caption without control padding.
 func Width(rd *rasm.Renderer, s string, icon icons.Icon) float32 {
+	return captionWidth(rd, s, icon, false)
+}
+
+// CaptionWidth includes the leading icon and the caption's current font weight.
+func (w *Text) CaptionWidth(rd *rasm.Renderer, icon icons.Icon) float32 {
+	return captionWidth(rd, w.Text, icon, w.Bold)
+}
+
+func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float32 {
 	w := float32(0)
 	if s != "" {
-		w = PlainWidth(rd, s)
+		w = rd.TextWidth(s, bold)
 	}
 
 	if !icon.IsZero() {

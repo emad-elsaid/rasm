@@ -4,13 +4,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 )
 
 func main() {
 	// #region curve
-	editor := curve.New()
+	editor := rasm.Init(&curve.Curve{})
 	editor.SetChannelCount(3)
 	editor.SetChannel(1)
 	// #endregion curve

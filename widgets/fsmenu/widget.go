@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
@@ -18,27 +19,30 @@ import (
 type Fsmenu struct {
 	rasm.Base
 	layout   flex.Layout
+	buttons  rasm.ChildList
 	browser  *filelist.Browser
 	places   *filelist.FBPlaces
 	category filelist.FBCategory
 	unwatch  func()
 }
 
-// New creates an independent bookmarks menu.
-func New() *Fsmenu {
-	w := &Fsmenu{}
-	w.layout.InitFor(w, flex.Opt{
-		Direction: flex.Column, Gap: new(0),
+// Init binds the fsmenu at its final address.
+func (w *Fsmenu) Init() {
+	if w.Widget() != nil {
+		return
+	}
+
+	w.layout = flex.Layout{
+		Direction: flex.Column, Spacing: flex.NoGap,
 		Resolve: func(rd *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
 			item.MinHeight, item.MaxHeight = rd.LayoutUnit(), rd.LayoutUnit()
 
 			return item
 		},
-	}, nil)
+	}
+	w.layout.Bind(w, nil, &w.buttons)
 	w.layout.SetPaddingUnits(0.2)
 	w.BindPlaces(&filelist.FBPlaces{}, filelist.FBCatBookmarks)
-
-	return w
 }
 
 // BindBrowser connects the menu to the browser's navigation and places.
@@ -103,7 +107,12 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 	count := f.Len(cat)
 
 	for w.ChildCount() > count {
-		w.ChildBase(w.ChildCount() - 1).Free()
+		last := w.ChildBase(w.ChildCount() - 1)
+		if !w.buttons.Remove(last) {
+			return
+		}
+
+		last.Free()
 	}
 
 	if count == 0 {
@@ -115,16 +124,19 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 		b := rasm.As[*button.Button](w.Child(i))
 
 		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
-			if b != nil {
-				b.Free()
+			next := &button.Button{
+				Caption:   text.Text{Text: pl.Label},
+				Icon:      pl.Icon,
+				Tooltip:   tooltip.Text(pl.Path),
+				PassEnter: true,
+				OnClick:   func() { w.navigate(i, pl.Path) },
 			}
 
-			b = button.New(pl.Label, button.Opt{
-				Icon: pl.Icon, Tooltip: tooltip.Text(pl.Path), PassEnter: true,
-				OnClick: func() { w.navigate(i, pl.Path) },
-			})
-
-			w.layout.AddAt(b, i)
+			if b == nil {
+				w.buttons.AddAt(next, i)
+			} else if w.buttons.Replace(b, next) {
+				b.Free()
+			}
 		}
 	}
 

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
@@ -26,7 +27,7 @@ import (
 func TestFilelist_Key(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	w := filelist.New()
+	w := rasm.Init(&filelist.Filelist{})
 	require.NotNil(t, w.Browser())
 	require.Same(t, w, w.Browser().List)
 	require.Equal(t, -1, w.RenameRow)
@@ -51,10 +52,12 @@ func TestFilelist_BeginRename(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "b"), 2, time.Now())
 
 	f := newBareBrowser(dir)
-	field := textfield.New("", "", textfield.Opt{OnChange: func(string) {
-		f.SetInvert(true)
-	}})
-	s := coretest.New(column.New(column.Opt{}, field, f.List), 480, 240)
+	field := rasm.Init(&textfield.TextField{
+		OnChange: func(string) {
+			f.SetInvert(true)
+		},
+	})
+	s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, f.List}}), 480, 240)
 
 	defer s.Close()
 
@@ -73,7 +76,7 @@ func TestBrowser_EntryDetails(t *testing.T) {
 	old := time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local)
 	writeFile(t, filepath.Join(dir, "c.bin"), 0, old)
 
-	f := filelist.New().Browser()
+	f := rasm.Init(&filelist.Filelist{}).Browser()
 
 	var now, yesterday time.Time
 
@@ -115,7 +118,7 @@ func TestBrowser_EntryDetails(t *testing.T) {
 func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filelist.Browser) {
 	t.Helper()
 
-	n := filebrowser.New("", filebrowser.Opt{})
+	n := rasm.Init(&filebrowser.Filebrowser{})
 	require.NotNil(t, n)
 
 	f := n.List().Browser()
@@ -522,7 +525,7 @@ func TestBrowser_Delete(t *testing.T) {
 }
 
 func newBareBrowser(dir string) *filelist.Browser {
-	list := filelist.New()
+	list := rasm.Init(&filelist.Filelist{})
 	f := list.Browser()
 
 	f.Navigate(dir, false)
@@ -1244,7 +1247,7 @@ func TestFBPlaces_WriteBookmarks(t *testing.T) {
 		g := &filelist.FBPlaces{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
 		require.Error(t, g.WriteBookmarks())
 
-		browser := filelist.New().Browser()
+		browser := rasm.Init(&filelist.Filelist{}).Browser()
 
 		browser.Places().BookmarksPath = g.BookmarksPath
 		browser.SaveBookmarks()

@@ -6,14 +6,15 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/autocomplete"
 )
 
 func main() {
 	// #region autocomplete
-	prompt := autocomplete.New("", autocomplete.Opt{
-		Suggest: func(trigger rune, query string) []string {
+	prompt := rasm.Init(&autocomplete.Autocomplete{
+		Suggestions: func(trigger rune, query string) []string {
 			if trigger != '/' {
 				return nil
 			}

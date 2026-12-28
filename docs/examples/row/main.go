@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -18,10 +19,8 @@ func main() {
 	}
 
 	// #region row
-	root := row.New(
-		row.Opt{},
-		text.New("Name", text.Opt{}),
-		text.New("Value", text.Opt{}),
+	root := rasm.Init(
+		&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&text.Text{Text: "Value"})}},
 	)
 	// #endregion row
 	example.Show("row", 420, 120, root)
@@ -29,14 +28,15 @@ func main() {
 
 func alternate() {
 	// #region row-alternate
-	root := row.New(
-		row.Opt{Items: []flex.Item{{}}, Spacing: new(16), Padding: 8},
-		text.New(
-			"Name",
-			text.Opt{},
-		),
-		text.New("Value fills the remaining width", text.Opt{}),
-	)
+	root := rasm.Init(&row.Row{
+		Items:   []flex.Item{{}},
+		Spacing: 16,
+		Padding: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Name"}),
+			rasm.Init(&text.Text{Text: "Value fills the remaining width"}),
+		},
+	})
 	// #endregion row-alternate
 	example.Show("row", 420, 120, root)
 }

@@ -6,13 +6,15 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/codeeditor"
 )
 
 func main() {
 	// #region code-editor
-	editor := codeeditor.New("package main\n\nfunc main() {\n    println(42)\n}", codeeditor.Opt{
+	editor := rasm.Init(&codeeditor.CodeEditor{
+		Text:     "package main\n\nfunc main() {\n    println(42)\n}",
 		Rows:     12,
 		OnChange: func(source string) { fmt.Println(source) },
 	})

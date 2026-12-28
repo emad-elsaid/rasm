@@ -57,6 +57,7 @@ For the new app, save this code as `main.go`:
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -66,7 +67,7 @@ func main() {
 	defer a.Close()
 
 	a.NewWindowWith("Hello", [2]int{}, app.Opts{},
-		text.New("Hello, Android!", text.Opt{}),
+		rasm.Init(&text.Text{Text: "Hello, Android!"}),
 	)
 
 	if err := a.Run(); err != nil {

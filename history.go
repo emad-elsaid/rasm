@@ -21,16 +21,31 @@ func (h *History) Undo() bool {
 	h.applying = true
 	defer func() { h.applying = false }()
 
+	undone := false
 	group := h.entries[h.pos-1].interaction
+
 	for h.pos > 0 && h.entries[h.pos-1].interaction == group {
-		u := &h.entries[h.pos-1]
+		u := h.entries[h.pos-1]
+		ctx := u.node.Ctx()
 		h.pos--
 
-		undoCapture(u, 1)
-		undoApply(u, 0)
+		undoCapture(&u, 1)
+
+		if ctx == nil || ctx.closed || u.node.Ctx() != ctx {
+			continue
+		}
+
+		if h.pos >= len(h.entries) || h.entries[h.pos].node != u.node {
+			continue
+		}
+
+		h.entries[h.pos] = u
+		undoApply(&u, 0)
+
+		undone = true
 	}
 
-	return true
+	return undone
 }
 
 // Redo reapplies one interaction group and reports whether any changes were redone.
@@ -60,6 +75,10 @@ func (h *History) Depth() (undo, redo int) {
 
 // forget drops the history of a departing subtree.
 func (h *History) forget(subtree *Base) {
+	if subtree.borrowedBody() != nil {
+		return // Dismissing a popup returns its only child to the owner.
+	}
+
 	w := 0
 	pos := h.pos
 	newPos := pos

@@ -5,11 +5,36 @@ package autocomplete
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestAutocomplete_Key(t *testing.T) {
+	t.Run("IME result refreshes suggestions", func(t *testing.T) {
+		w := &Autocomplete{Suggestions: func(trigger rune, query string) []string {
+			require.Equal(t, '@', trigger)
+			require.Equal(t, "李", query)
+
+			return []string{"李明"}
+		}}
+		s := coretest.New(w, 420, 180)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(w)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "@李"})
+		s.Ctx.IME.Event(rasm.ImeCompositionEnd, nil)
+		s.Frame()
+
+		require.Equal(t, "@李", w.TextValue())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		s.Key("", "Tab", 0)
+		require.Equal(t, "@李明 ", w.TextValue())
+	})
+
 	for _, tc := range []struct {
 		name, prefix, token, key, want string
 	}{
@@ -22,10 +47,10 @@ func TestAutocomplete_Key(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var submitted, changed string
 
-			w := New("", Opt{
+			w := rasm.Init(&Autocomplete{
 				OnSubmit: func(s string) { submitted = s },
 				OnChange: func(s string) { changed = s },
-				Suggest: func(trigger rune, query string) []string {
+				Suggestions: func(trigger rune, query string) []string {
 					if trigger == '@' && query == "é" {
 						return []string{"Éric", "Élodie"}
 					}

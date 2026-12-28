@@ -12,7 +12,7 @@ import (
 
 func TestLogView_Append(t *testing.T) {
 	t.Run("limit applies before filtering", func(t *testing.T) {
-		w := New(Opt{Limit: 3, Filter: "error"})
+		w := rasm.Init(&LogView{Limit: 3, Filter: "error"})
 		s := coretest.New(w, 240, 80)
 
 		defer s.Close()
@@ -28,7 +28,7 @@ func TestLogView_Append(t *testing.T) {
 		s.Frame()
 	})
 	t.Run("filter spans ANSI boundaries", func(t *testing.T) {
-		w := New(Opt{Filter: "ERROR"})
+		w := rasm.Init(&LogView{Filter: "ERROR"})
 		s := coretest.New(w, 240, 80)
 
 		defer s.Close()
@@ -54,7 +54,7 @@ func TestLogView_Append(t *testing.T) {
 		require.Equal(t, 1, w.Len())
 	})
 	t.Run("scroll pauses and resumes tail", func(t *testing.T) {
-		w := New(Opt{Rows: 2})
+		w := rasm.Init(&LogView{Rows: 2})
 		s := coretest.New(w, 200, 40)
 
 		defer s.Close()
@@ -88,7 +88,7 @@ func TestLogView_Wheel(t *testing.T) {
 		{"resize clamps then wheel down", 4, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New(Opt{Rows: 2})
+			w := rasm.Init(&LogView{Rows: 2})
 
 			u := rasm.RendererOf(w).Unit()
 			s := coretest.New(w, 200, 2*u)

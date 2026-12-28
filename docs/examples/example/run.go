@@ -30,12 +30,12 @@ func runAndClose(a *app.App) error {
 
 // ShowFilled gives a single example the remaining window height.
 func ShowFilled(name string, w, h int, child rasm.Widget) {
-	root := column.New(column.Opt{Padding: 16, Items: []flex.Item{{Grow: 1}}}, child)
+	root := rasm.Init(&column.Column{Padding: 16, Items: []flex.Item{{Grow: 1}}, Content: []rasm.Widget{child}})
 	Run(app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{}, root))
 }
 
 // Show stacks children in a padded column.
 func Show(name string, w, h int, children ...rasm.Widget) {
-	root := column.New(column.Opt{Padding: 16, Spacing: new(10)}, children...)
+	root := rasm.Init(&column.Column{Padding: 16, Spacing: 10, Content: children})
 	Run(app.New().NewWindowWith(name, [2]int{w, h}, app.Opts{}, root))
 }

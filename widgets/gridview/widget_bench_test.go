@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]GridItem{{Label: "Scene"}}, 0, Opt{})
+		return rasm.Init(&Gridview{Tiles: []GridItem{{Label: "Scene"}}})
 	})
 }

@@ -31,20 +31,20 @@ import (
 )
 
 func picker(timeout time.Duration, dump string) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	ctx.SetAnimations(false)
 
-	root.Add(text.New("Color picker: click the swatch to open the HSV wheel popup", text.Opt{}))
+	root.Add(rasm.Init(&text.Text{Text: "Color picker: click the swatch to open the HSV wheel popup"}))
 
-	line := row.New(row.Opt{})
-	sw := swatch.New("", colors.Color{}, swatch.Opt{})
+	line := rasm.Init(&row.Row{})
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{}})
 
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	line.Add(sw)
 	line.SetItem(sw, flex.Item{})
-	line.Add(text.New("swatch with alpha 0.65", text.Opt{}))
+	line.Add(rasm.Init(&text.Text{Text: "swatch with alpha 0.65"}))
 	root.Add(line)
 
 	if !host.Supported() {
@@ -80,7 +80,7 @@ func picker(timeout time.Duration, dump string) {
 		demoutil.DumpPNG(win, dump)
 	}
 
-	checkDropper(win, ctx, sw, picker.Dropper)
+	checkDropper(win, ctx, sw, &picker.Dropper)
 
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
@@ -106,13 +106,13 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
-	area, strip := picker.Circle, picker.ValueStrip
-	sl0, sl1 := picker.Sliders[0], picker.Sliders[1]
-	alpha, hex := picker.AlphaSlider, picker.Hex
+	area, strip := &picker.Area, &picker.Strip
+	sl0, sl1 := &picker.Sliders[0], &picker.Sliders[1]
+	alpha, hex := picker.AlphaSlider, &picker.Hex
 
 	demoutil.Check("all picker parts exist",
-		area != nil && strip != nil && sl0 != nil && sl1 != nil &&
-			alpha != nil && hex != nil && picker.Dropper != nil)
+		area.Mode == hsvcontrol.Circle && strip.Mode == hsvcontrol.ValueStrip &&
+			alpha != nil && picker.Child(7) == hex && picker.Child(8) == &picker.Dropper)
 	demoutil.Check("picker is inside the window",
 		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
 	demoutil.Check("alpha slider is included and visible",

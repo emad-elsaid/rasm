@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -17,16 +18,14 @@ func main() {
 	}
 
 	// #region checkbox
-	node := checkbox.New("Enable shadows", true, checkbox.Opt{})
+	node := rasm.Init(&checkbox.Checkbox{Label: "Enable shadows", Value: 1})
 	// #endregion checkbox
 	example.Show("checkbox", 440, 100, node)
 }
 
 func alternate() {
 	// #region checkbox-alternate
-	node := checkbox.New("Enable shadows", false, checkbox.Opt{
-		Tooltip: tooltip.Text("Use soft shadows"),
-	})
+	node := rasm.Init(&checkbox.Checkbox{Label: "Enable shadows", Tooltip: tooltip.Text("Use soft shadows")})
 	// #endregion checkbox-alternate
 	example.Show("checkbox", 440, 100, node)
 }

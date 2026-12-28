@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -13,10 +14,13 @@ import (
 
 func main() {
 	// #region icons
-	content := row.New(row.Opt{}, text.New("Mesh", text.Opt{Icon: icons.MeshData()}),
-		text.New("Camera", text.Opt{Icon: icons.CameraData()}),
-		button.New("Delete", button.Opt{Icon: icons.Trash(), OnClick: func() {}}),
-	)
+	content := rasm.Init(&row.Row{
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Mesh", Icon: icons.MeshData()}),
+			rasm.Init(&text.Text{Text: "Camera", Icon: icons.CameraData()}),
+			rasm.Init(&button.Button{Caption: text.Text{Text: "Delete"}, Icon: icons.Trash(), OnClick: func() {}}),
+		},
+	})
 	// #endregion icons
 	example.Show("icons", 480, 110, content)
 }

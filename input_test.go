@@ -145,6 +145,14 @@ func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
 }
 
 func TestContext_Press(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Press(10, 10, 0)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.Hover)
+		require.Empty(t, n.presses)
+	})
+
 	t.Run("PressReleaseClicks", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		require.Equal(t, 1, ctx.Press(20, 20, 0))
@@ -227,7 +235,190 @@ func TestContext_Press(t *testing.T) {
 	})
 }
 
+type hoverProviderFixture struct {
+	Base
+	layer   HoverLayer
+	onHover func()
+}
+
+func (*hoverProviderFixture) HasHoverOverlay() bool {
+	return true
+}
+
+func (n *hoverProviderFixture) HoverOverlay(*Base, bool) HoverLayer {
+	if n.onHover != nil {
+		n.onHover()
+	}
+
+	return n.layer
+}
+
+type hoverFixture struct {
+	freeFixture
+	placed int
+}
+
+func (n *hoverFixture) PlaceHover(*Renderer) {
+	n.placed++
+}
+
+type remountProbe struct {
+	Base
+	move, leave func()
+}
+
+func (n *remountProbe) PointerMove(*input.Event) int {
+	if n.move != nil {
+		n.move()
+	}
+
+	return 0
+}
+
+func (n *remountProbe) Leave() int {
+	if n.leave != nil {
+		n.leave()
+	}
+
+	return 0
+}
+
+type remountHit struct {
+	pointerProbe
+	remount func()
+}
+
+func (n *remountHit) Hit(int, int) *Base {
+	n.remount()
+
+	return &n.Base
+}
+
+func hitRemountRig(t *testing.T) (*Context, *remountHit) {
+	t.Helper()
+
+	n := &remountHit{}
+	ctx := NewContext(InitBase(n))
+	ctx.Configure(100, 100)
+
+	n.remount = func() {
+		ctx.Free()
+
+		next := NewContext(n)
+		t.Cleanup(next.Free)
+		Bind(next)
+	}
+
+	return ctx, n
+}
+
+func TestContext_Button(t *testing.T) {
+	ctx, n := hitRemountRig(t)
+	n.SetEvents(true)
+
+	var events []Event
+
+	n.On = func(e Event) { events = append(events, e) }
+
+	ctx.Button(10, 10, 4, false, 0)
+	require.True(t, ctx.closed)
+	require.Empty(t, events)
+}
+
 func TestContext_Motion(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Motion(10, 10, 0)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.Hover)
+		require.Empty(t, n.moves)
+	})
+
+	for _, closer := range []string{"move", "leave", "raw leave"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			probe := &remountProbe{}
+			old := InitBase(probe)
+			next := InitBase(&Base{})
+			root := newTestStack(old, next)
+			ctx := NewContext(root)
+			t.Cleanup(ctx.Free)
+			ctx.Configure(100, 40)
+			old.SetEvents(true)
+			next.SetEvents(true)
+
+			old.W, old.H = 40, 40
+			next.X, next.W, next.H = 50, 40, 40
+
+			ctx.Motion(10, 10, 0)
+			require.Same(t, old, ctx.Hover)
+
+			var stale []Event
+
+			remount := func() {
+				ctx.Free()
+
+				fresh := NewContext(root)
+				t.Cleanup(fresh.Free)
+
+				fresh.Tap = func(e Event) { stale = append(stale, e) }
+			}
+
+			switch closer {
+			case "move":
+				probe.move = remount
+
+				ctx.Motion(15, 10, 0)
+			case "leave":
+				probe.leave = remount
+
+				ctx.Motion(60, 10, 0)
+			case "raw leave":
+				On(old, Handlers{Leave: func(Widget, int) { remount() }})
+				ctx.Motion(60, 10, 0)
+			}
+
+			require.NotSame(t, ctx, old.Ctx())
+			require.Empty(t, stale)
+		})
+	}
+
+	t.Run("enter remount stops motion", func(t *testing.T) {
+		ctx, n := pointerRig(t)
+		root := ctx.Root
+
+		n.SetEvents(true)
+		On(n, Handlers{Enter: func(Widget, int) {
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}})
+		ctx.Motion(20, 20, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Empty(t, n.moves)
+	})
+
+	t.Run("closing provider releases returned layer", func(t *testing.T) {
+		freed := 0
+		layer := &hoverFixture{}
+		InitBase(layer)
+
+		layer.free = func() { freed++ }
+
+		provider := &hoverProviderFixture{layer: layer}
+		root := InitBase(provider)
+
+		root.Meta.Flags = ClsInteractive
+		root.W, root.H = 40, 40
+
+		ctx := NewContext(root)
+
+		provider.onHover = ctx.Free
+		ctx.Motion(20, 20, 0)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, layer.Parent())
+		require.Nil(t, ctx.hoverLayer)
+		require.Equal(t, 1, freed)
+	})
+
 	t.Run("HoverEnterLeave", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Motion(20, 20, 0)
@@ -288,7 +479,31 @@ func TestContext_Motion(t *testing.T) {
 	})
 }
 
+type closingKey struct{ Base }
+
+func (n *closingKey) Key(*input.Event) int {
+	n.Ctx().Free()
+
+	return 0
+}
+
 func TestContext_Key(t *testing.T) {
+	t.Run("closing child stops bubbling", func(t *testing.T) {
+		ctx, parent := pointerRig(t)
+		child := InitBase(&closingKey{})
+
+		child.Meta.Flags = ClsInteractive
+		child.W, child.H = 40, 40
+		parent.Add(child)
+
+		ctx.Motion(20, 20, 0)
+		require.Same(t, child, ctx.Hover)
+
+		ctx.Key("a", "a", 0)
+		require.Nil(t, child.Ctx())
+		require.Empty(t, parent.keys)
+	})
+
 	t.Run("EscapeCancelsDrag", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Press(20, 20, 0)
@@ -397,7 +612,170 @@ func TestContext_CancelPress(t *testing.T) {
 	require.Zero(t, w.clicks)
 }
 
+type dropProbe struct {
+	Base
+	Container
+	drop func()
+}
+
+func (n *dropProbe) DropFiles([]string) bool {
+	n.drop()
+
+	return false
+}
+
+func TestContext_DropFiles(t *testing.T) {
+	parent := &dropProbe{drop: func() { t.Fatal("stale drop reached parent") }}
+	InitBase(parent, parent.Component())
+
+	ctx := NewContext(parent)
+	t.Cleanup(ctx.Free)
+
+	child := InitBase(&dropProbe{drop: func() {
+		ctx.Free()
+		t.Cleanup(NewContext(parent).Free)
+	}})
+
+	parent.Add(child)
+	ctx.Configure(100, 100)
+
+	child.Meta.Flags = ClsInteractive
+	child.W, child.H = 40, 40
+
+	require.False(t, ctx.DropFiles(20, 20, []string{"file"}))
+	require.NotSame(t, ctx, child.Ctx())
+}
+
+type gestureProbe struct {
+	Base
+	handle func()
+}
+
+func (n *gestureProbe) Gesture(*input.Event, int, float32) int {
+	n.handle()
+
+	return 0
+}
+
+func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
+	t.Helper()
+
+	ctx, n := pointerRig(t)
+	root := ctx.Root
+	layer := &hoverFixture{}
+	InitBase(layer)
+
+	layer.parent = &n.Base
+	layer.free = func() {
+		ctx.Free()
+		t.Cleanup(NewContext(root).Free)
+	}
+	ctx.hoverLayer = layer
+
+	return ctx, n
+}
+
+func TestContext_InGesture(t *testing.T) {
+	t.Run("remount on hover dismissal", func(t *testing.T) {
+		ctx, n := remountOnHoverDismissal(t)
+
+		ctx.Magnify(20, 20, 0.5, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Zero(t, n.magnify)
+	})
+
+	for _, closer := range []string{"raw", "handler", "pinch"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			ctx, parent := pointerRig(t)
+			root := ctx.Root
+			remount := func() {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+			probe := &gestureProbe{handle: remount}
+			child := InitBase(probe)
+
+			child.Meta.Flags = ClsInteractive
+			child.W, child.H = 90, 90
+			parent.Add(child)
+
+			if closer == "raw" {
+				child.SetEvents(true)
+				On(child, Handlers{Gesture: func(Widget, int, float64) { remount() }})
+
+				probe.handle = func() { t.Fatal("raw callback closed before gesture handler") }
+			}
+
+			switch closer {
+			case "raw":
+				ctx.Magnify(20, 20, 0.5, 0)
+			case "handler":
+				ctx.Rotate(20, 20, 30, 0)
+			case "pinch":
+				ctx.Touch(1, input.TouchDown, 30, 40, time.Second, 0)
+				ctx.Touch(2, input.TouchDown, 60, 40, time.Second, 0)
+				ctx.Touch(1, input.TouchMove, 20, 40, 1010*time.Millisecond, 0)
+				ctx.Touch(2, input.TouchMove, 70, 40, 1020*time.Millisecond, 0)
+			}
+
+			require.NotSame(t, ctx, child.Ctx())
+			require.Zero(t, parent.magnify)
+			require.Zero(t, parent.rotate)
+		})
+	}
+}
+
 func TestContext_Wheel(t *testing.T) {
+	t.Run("remount during hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		ctx.Wheel(10, 10, 1, 0)
+		require.True(t, ctx.closed)
+		require.Empty(t, n.wheels)
+	})
+
+	t.Run("remount on hover dismissal", func(t *testing.T) {
+		ctx, n := remountOnHoverDismissal(t)
+		handled := ctx.Wheel(20, 20, 1, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Empty(t, n.wheels)
+		require.Equal(t, 1, handled)
+	})
+
+	for _, closer := range []string{"raw", "step", "precise"} {
+		t.Run("close from "+closer, func(t *testing.T) {
+			ctx, parent := pointerRig(t)
+			calls := 0
+			child := InitBase(&wheelTestClass{handle: func(*input.Event) int {
+				calls++
+
+				ctx.Free()
+
+				return 0
+			}})
+
+			child.Meta.Flags = ClsInteractive
+			child.W, child.H = 40, 40
+			parent.Add(child)
+
+			want := 1
+
+			switch closer {
+			case "raw":
+				want = 0
+
+				child.SetEvents(true)
+				On(child, Handlers{Wheel: func(Widget, float64, int) { ctx.Free() }})
+			case "precise":
+				child.Meta.Caps = CapPreciseWheel
+			}
+
+			ctx.Scroll(20, 20, 1, 1, 0)
+			require.Nil(t, child.Ctx())
+			require.Equal(t, want, calls)
+			require.Empty(t, parent.wheels)
+		})
+	}
+
 	t.Run("PreciseWheelBubblesInNotches", func(t *testing.T) {
 		var events []input.Event
 
@@ -515,12 +893,9 @@ func TestContext_Wheel(t *testing.T) {
 		}
 
 		viewer.SetViewEvents(true)
+		ctx.viewsCheck()
 
-		f0, l0 := ViewFractions(viewer, 0)
-
-		f1, l1 := ViewFractions(viewer, 1)
-
-		*viewer.viewSeen = [4]float32{f0, l0, f1, l1}
+		views = 0
 
 		require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
 		require.Positive(t, views, "a view change inside the handler reaches the host")
@@ -556,6 +931,37 @@ func TestContext_Wheel(t *testing.T) {
 }
 
 func TestContext_ContextMenu(t *testing.T) {
+	for _, lookup := range []int{2, 3} {
+		t.Run("remount during hit "+strconv.Itoa(lookup), func(t *testing.T) {
+			ctx, n := hitRemountRig(t)
+			n.SetEvents(true)
+
+			if lookup == 3 {
+				require.True(t, ctx.TakeFocus(n))
+			}
+
+			remount := n.remount
+			hits := 0
+
+			n.remount = func() {
+				hits++
+				if hits == lookup {
+					remount()
+				}
+			}
+
+			var events []Event
+
+			n.On = func(e Event) { events = append(events, e) }
+
+			ctx.ContextMenu(10, 10, 0)
+			require.Equal(t, lookup, hits)
+			require.True(t, ctx.closed)
+			require.NotNil(t, n.Ctx())
+			require.Empty(t, events)
+		})
+	}
+
 	t.Run("ContextClickTargetsHitWidget", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)
@@ -636,6 +1042,20 @@ func TestContext_Scroll(t *testing.T) {
 }
 
 func TestContext_ScrollPx(t *testing.T) {
+	t.Run("remount during scroll end hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		n.SetEvents(true)
+
+		var events []Event
+
+		n.On = func(e Event) { events = append(events, e) }
+
+		ctx.SetScrollPhase(input.ScrollEnd)
+		ctx.ScrollPx(10, 10, 0, 0, 0)
+		require.True(t, ctx.closed)
+		require.Empty(t, events)
+	})
+
 	ctx, root, _ := inputRig(t)
 	root.SetEvents(true)
 
@@ -693,8 +1113,10 @@ func TestRawEvent(t *testing.T) {
 
 type pointerProbe struct {
 	Base
+	Container
 	presses, releases, moves, keys, ups, wheels []input.Event
-	double, blurred                             bool
+	double, blurred, cancelled                  bool
+	finish                                      func()
 	magnify, rotate                             float32
 }
 
@@ -713,6 +1135,13 @@ func (n *pointerProbe) Dbl(e *input.Event) int {
 
 func (n *pointerProbe) FinishEdit(bool) {
 	n.blurred = true
+	if n.finish != nil {
+		n.finish()
+	}
+}
+
+func (n *pointerProbe) Cancel() {
+	n.cancelled = true
 }
 
 func (n *pointerProbe) Release(e *input.Event) int {
@@ -759,7 +1188,7 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	t.Helper()
 
 	n := &pointerProbe{}
-	InitBase(n)
+	InitBase(n, n.Component())
 
 	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
 
@@ -770,6 +1199,27 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
 
 	return ctx, n
+}
+
+func TestContext_CloseInput(t *testing.T) {
+	ctx, n := pointerRig(t)
+	ctx.Motion(10, 10, 0)
+	ctx.Press(10, 10, 0)
+	require.Same(t, &n.Base, ctx.Grab)
+	require.Same(t, &n.Base, ctx.Hover)
+
+	n.finish = func() {
+		ctx.KeyRelease("a", 0)
+		ctx.Button(10, 10, 3, false, 0)
+		ctx.CancelPress(0)
+	}
+
+	ctx.Free()
+	require.True(t, n.blurred)
+	require.False(t, n.cancelled)
+	require.Nil(t, ctx.Grab)
+	require.Len(t, n.presses, 1)
+	require.Empty(t, n.ups)
 }
 
 func TestContext_ExtraButton(t *testing.T) {

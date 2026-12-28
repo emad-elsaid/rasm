@@ -17,71 +17,72 @@ import (
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
+	Inputs, Outputs []Socket
+	Location        [2]float64
+	InitialWidth    float64
+	Kind            string
+	Content         rasm.Widget
+	OnChange        func(*GraphNode, string, any)
 	rasm.Base
-	rasm.Container
 	rasm.ChangeHook
 	Label     string
 	Color     [4]float32
 	Unclamped bool
 	Collapsed bool
 
-	Items   []string
-	State   State
-	Caption *text.Text
+	Items    []string
+	State    State
+	Caption  text.Text
+	controls rasm.ChildList
 }
 
-// New places the body between outputs and inputs, with fields on unlinked inputs.
-func New(title string, o Opt) *GraphNode {
-	n := &GraphNode{}
-	rasm.InitBase(n, n.Component())
-	n.SetLabel(title)
-	n.SetColor(graphNodeColor(o))
-
-	loc := o.Location
-	n.SetPos(loc[0], loc[1])
-
-	width := o.Width
-	if width <= 0 {
-		width = 140
+// Init binds the graphnode at its final address.
+func (n *GraphNode) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	n.SetWidth(width)
+	rasm.InitBase(n, &n.controls)
+	n.Caption.Decorate()
+	n.SetColor(graphNodeColor(n))
+	n.SetPos(n.Location[0], n.Location[1])
 
-	if o.Collapsed {
-		n.SetCollapsed(true)
+	if n.InitialWidth <= 0 {
+		n.InitialWidth = 140
 	}
 
-	n.SetItems(graphNodeItems(o))
+	n.SetWidth(n.InitialWidth)
 
-	n.State.Inputs = Ports(o.Inputs)
-	n.State.Outputs = Ports(o.Outputs)
+	n.Items = graphNodeItems(n)
+	n.State.Inputs = Ports(n.Inputs)
+	n.State.Outputs = Ports(n.Outputs)
+	n.Inputs, n.Outputs = nil, nil
 
-	if o.Body != nil {
-		n.Add(o.Body)
+	if n.Content != nil {
+		n.Add(n.Content)
+
+		n.Content = nil
 	}
 
-	n.Caption = text.New("", text.Opt{CaptionOf: &n.Container})
+	rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
+		cb := n.OnChange
+		if cb == nil {
+			return
+		}
 
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
-			switch int(a) {
-			case NodeEventMove:
-				x, y := n.Pos()
-				cb(n, "location", [2]float64{x, y})
-			case NodeEventSelect:
-				cb(n, "select", b != 0)
-			case NodeEventValue:
-				i := int(b)
-				cb(n, "value", NodeValue{Index: i, Value: InputValue(n, i)})
-			case NodeEventCollapse:
-				cb(n, "collapsed", b != 0)
-			}
-		}})
-	}
-
-	return n
+		switch int(a) {
+		case NodeEventMove:
+			x, y := n.Pos()
+			cb(n, "location", [2]float64{x, y})
+		case NodeEventSelect:
+			cb(n, "select", b != 0)
+		case NodeEventValue:
+			i := int(b)
+			cb(n, "value", NodeValue{Index: i, Value: InputValue(n, i)})
+		case NodeEventCollapse:
+			cb(n, "collapsed", b != 0)
+		}
+	}})
 }
 
 // Destroy clears the node’s graph-specific state.
@@ -99,19 +100,29 @@ func (*GraphNode) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "graphnode", A11yRole: a11y.RoleGroup, Flags: rasm.ClsCollapsible}
 }
 
-// Accept allows a single widget tree for the node's controls.
-func (n *GraphNode) Accept(child *rasm.Base) bool {
-	count := n.ChildCount()
+// Add installs a control tree when the body is empty.
+func (n *GraphNode) Add(body rasm.Widget) bool {
+	return n.controls.ChildCount() == 0 && n.controls.Add(body)
+}
 
-	return n.Caption == nil || count == 0 || count == 1 && n.ChildBase(0) == &n.Caption.Base
+// ChildCount includes the caption and optional controls.
+func (n *GraphNode) ChildCount() int {
+	return n.controls.ChildCount() + 1
+}
+
+// Child returns the optional body followed by the caption.
+func (n *GraphNode) Child(i int) rasm.Widget {
+	if i == n.controls.ChildCount() {
+		return &n.Caption
+	}
+
+	return n.controls.Child(i)
 }
 
 // Body returns the optional controls between the sockets.
 func (n *GraphNode) Body() *rasm.Base {
-	for _, child := range n.ChildBases() {
-		if n.Caption == nil || child != &n.Caption.Base {
-			return child
-		}
+	if body := n.controls.ChildBase(0); body != nil && body.Parent() == &n.Base {
+		return body
 	}
 
 	return nil
@@ -671,9 +682,9 @@ type NodeValue struct {
 	Value any
 }
 
-func graphNodeColor(o Opt) [4]float32 {
-	if o.Color != nil {
-		return [4]float32(*o.Color)
+func graphNodeColor(o *GraphNode) [4]float32 {
+	if o.Color != [4]float32{} {
+		return o.Color
 	}
 
 	c, ok := colors.ParseHex(nodeClassColor(o.Kind), 1)
@@ -685,7 +696,7 @@ func graphNodeColor(o Opt) [4]float32 {
 }
 
 // graphNodeItems builds the socket list: outputs then inputs.
-func graphNodeItems(o Opt) []string {
+func graphNodeItems(o *GraphNode) []string {
 	items := make([]string, 0, len(o.Outputs)+len(o.Inputs))
 	for _, s := range o.Outputs {
 		items = append(items, "o|"+s.Name+"|"+s.Type)

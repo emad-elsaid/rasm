@@ -16,8 +16,8 @@ import (
 func TestPickerEnumSegment(t *testing.T) {
 	t.Run("EnumSegmentsSelectAndHover", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-		e := New("", nil, "", Opt{})
+		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+		e := rasm.Init(&Enum{})
 
 		e.Items = []string{"Low", "Mid", "High"}
 		root.Add(e)
@@ -70,7 +70,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		require.Equal(t, -1, e.Hot)
 
 		// vertical layout stacks under the label
-		ev := New("", nil, "", Opt{})
+		ev := rasm.Init(&Enum{})
 		ev.SetVertical(true)
 
 		ev.Label = "Mode"
@@ -83,11 +83,11 @@ func TestPickerEnumSegment(t *testing.T) {
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		ctx, root := coretest.A11yRig(t, &column.Column{})
 
 		defer ctx.Free()
 
-		enum := New("", nil, "", Opt{})
+		enum := rasm.Init(&Enum{})
 
 		enum.Items = []string{"Low", "Mid", "High"}
 		enum.Value = 1
@@ -121,7 +121,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 func TestEnum_Press(t *testing.T) {
 	rd := rasm.NewRenderer()
-	en := New("", nil, "", Opt{})
+	en := rasm.Init(&Enum{})
 
 	en.Items = []string{"One", "Two", "Three"}
 	en.SetVertical(true)
@@ -137,8 +137,8 @@ func TestEnum_Press(t *testing.T) {
 	require.InDelta(t, 1.0, en.Value, 0)
 }
 
-func TestNew(t *testing.T) {
-	en := New("Axis", []string{"X", "Y"}, "Y", Opt{Vertical: true, IconOnly: true})
+func TestEnum_Init(t *testing.T) {
+	en := rasm.Init(&Enum{Label: "Axis", Items: []string{"X", "Y"}, Initial: "Y", Vertical: true, IconOnly: true})
 	require.Equal(t, "enum", en.Type())
 	require.True(t, en.Vertical)
 	require.True(t, en.IconOnly)

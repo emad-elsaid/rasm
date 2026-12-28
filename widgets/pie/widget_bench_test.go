@@ -13,7 +13,7 @@ func BenchmarkWidget(b *testing.B) {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, Opt{})
+		w := rasm.Init(&Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions})
 
 		w.Anim = 1
 

@@ -8,14 +8,30 @@ buttons. An empty value indicates no selection.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `items` | `[]string` | Available data-block names. |
-| `value` | `string` | Selected name or an empty string for no selection. |
-| `Icon` | `icons.Icon` | Data-block icon shown in the browse menu. |
-| `FakeUser` | `bool` | Initial fake-user toggle state. |
+| `Browse` | `dropdown.Dropdown` | Set `Items` to the available names and `ItemIcons` to the icons in the same order. |
+| `Name` | `textfield.TextField` | `Name.Text` takes precedence over `Browse.Initial`. Leave it empty for no selection. |
+| `FakeUser` | `toggle.Toggle` | Set `Value` to `1` to keep the data-block even when nothing uses it. |
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
 | `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
-| `Opt` | `rasm.Opt` | Shared widget options. |
+
+## Update the selection
+
+Call `idselector.SetIDSelectorValue` to select a name and replace any draft in the editor.
+Use `idselector.SetIDSelectorValueSilent` to do the same without calling `OnChange`.
+Duplicating a data-block selects the new name before `OnNew` runs.
+Unlinking clears the name and calls `OnUnlink` without removing the item.
+
+Use `idselector.SetIDSelectorItems` to replace the names and close an open menu.
+Reordering the list keeps the selection by name. If you remove the selected item, the editor keeps its name and the dropdown shows no selection.
+Renaming updates only a matching entry.
+New entries reuse the first icon. Call `Browse.SetIcons` to replace the icons.
+
+When you pick or rename an item, the child control's `OnChange` runs before the selector's `OnChange`.
+The child callback can refresh the list without changing which item you picked.
+
+Press **Backspace** over the dropdown to restore the initial name.
+Undo and redo restore names even if the list changes.
 
 ## Examples
 

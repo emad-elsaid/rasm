@@ -1,6 +1,6 @@
 # Disclosure
 
-`disclosure.New(title, opt, children...)` groups widgets under a header
+`disclosure.Disclosure` groups widgets under a header
 that toggles their visibility.
 
 ## Example
@@ -13,10 +13,12 @@ The group starts open unless `Collapsed` is true. `OnToggle` receives the
 to read the opposite state and `SetCollapsed(false)` to expand the group.
 
 ```go
-details := disclosure.New("Details", disclosure.Opt{
-    Collapsed: true,
-    OnToggle: func(open bool) { fmt.Println(open) },
-}, text.New("Build output", text.Opt{}))
+details := rasm.Init(&disclosure.Disclosure{
+	Title:     "Details",
+	Collapsed: true,
+	OnToggle:  func(open bool) { fmt.Println(open) },
+	Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Build output"})},
+})
 ```
 
 Click the heading or press Space or Enter over it to toggle. Left closes and

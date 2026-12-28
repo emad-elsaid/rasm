@@ -6,11 +6,10 @@ A menu button for choosing one item from a list.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `label` | `string` | Visible label. |
-| `items` | `[]string` | Available item names. |
-| `value` | `string` | Initial selection. Use a value from `items`. |
-| `opt` | `dropdown.Opt` | Optional menu and shared widget settings. |
-| `Icons` | `[]icons.Icon` | Optional icons in the same order as `items`. Use `icons.Icon{}` to omit an item's icon. |
+| `Label` | `string` | Visible label. |
+| `Items` | `[]string` | Available item names. |
+| `Initial` | `string` | Initial selection. Use a value from `items`. |
+| `ItemIcons` | `[]icons.Icon` | Optional icons in the same order as `items`. Use `icons.Icon{}` to omit an item's icon. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |

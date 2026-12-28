@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"maps"
+	"slices"
 )
 
 // Handlers receives events on the concrete widget that owns each callback.
@@ -35,6 +36,11 @@ type Handlers struct {
 	KeyRelease func(Widget, string, int)         // EvKeyRelease: keysym, mods
 }
 
+type handlerBinding struct {
+	Handlers
+	owner *Base
+}
+
 // On merges non-nil callbacks without displacing the widget's raw event handler.
 func On(w Widget, h Handlers) {
 	attach(BaseOf(w), &h)
@@ -42,34 +48,72 @@ func On(w Widget, h Handlers) {
 
 // Callbacks returns the current callbacks, or zero when none are installed.
 func Callbacks(w Widget) Handlers {
-	if h := handlerOf(BaseOf(w)); h != nil {
-		return *h
+	h, action := callbackState(w)
+	if action != nil {
+		h.Click = action.invoke
 	}
 
-	return Handlers{}
+	return h
 }
 
-// attach stores the component's handler and binds the node's typed
-// events to it. A later On() merges into the same handler. A raw-rasm On
-// already on the node is chained after the component's dispatcher.
+// ClickAction binds a live action without allocating a table of event handlers.
+type ClickAction func()
+
+// AttachTo connects the action during InitBase, preserving explicit click overrides.
+func (a *ClickAction) AttachTo(n *Base) {
+	if n == nil || n.children != attachingComponents {
+		return
+	}
+
+	n.click = a
+	a.bind(n.handler)
+}
+
+func (a *ClickAction) bind(h *handlerBinding) {
+	if a != nil && h != nil && h.Click == nil {
+		h.Click = a.invoke
+	}
+}
+
+func (a *ClickAction) invoke() {
+	if *a != nil {
+		(*a)()
+	}
+}
+
+// Run typed handlers before the widget's raw event handler.
 func attach(n *Base, h *Handlers) {
 	if n == nil {
 		return
 	}
 
-	if old := handlerOf(n); old != nil && old != h {
-		mergeHandler(old, h)
+	if n.handler != nil {
+		mergeHandler(&n.handler.Handlers, h)
 
 		return
 	}
 
+	binding := &handlerBinding{Handlers: *h, owner: n}
+	n.click.bind(binding)
+
+	n.handler = binding
+
 	prev := n.On
 
-	n.handler = h
 	n.On = func(e Event) {
-		dispatch(h, e)
+		owner := binding.owner
 
-		if prev != nil {
+		var ctx *Context
+
+		if _, change := e.(ChangeEvent); change || prev != nil {
+			ctx = owner.Ctx()
+		}
+
+		current := func() bool { return ctx == nil || !ctx.closed && owner.Ctx() == ctx }
+
+		dispatch(&binding.Handlers, e, current)
+
+		if prev != nil && current() {
 			prev(e)
 		}
 	}
@@ -186,12 +230,17 @@ func mergeInputHandlers(dst, src *Handlers) {
 	}
 }
 
-func handlerOf(n *Base) *Handlers {
+func callbackState(w Widget) (Handlers, *ClickAction) {
+	n := BaseOf(w)
 	if n == nil {
-		return nil
+		return Handlers{}, nil
 	}
 
-	return n.handler
+	if n.handler != nil {
+		return n.handler.Handlers, nil
+	}
+
+	return Handlers{}, n.click
 }
 
 type eventHandlers map[EventKind]func(Event)
@@ -201,9 +250,16 @@ func Bind(ctx *Context) {
 	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
 }
 
-// BindEvent enables dispatch and installs the first context handler for kind until Unbind.
+// BindEvent installs the first handler for kind until Unbind and ignores closed contexts.
 func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
 	if ctx == nil || kind == (EventKind{}) || handle == nil {
+		return
+	}
+
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	if ctx.closed {
 		return
 	}
 
@@ -251,11 +307,7 @@ func dispatchContext(e Event) {
 }
 
 // dispatch runs the node's typed event through its component callbacks.
-func dispatch(h *Handlers, e Event) {
-	if h == nil {
-		return
-	}
-
+func dispatch(h *Handlers, e Event, current func() bool) {
 	switch ev := e.(type) {
 	case ClickEvent:
 		if h.Click != nil {
@@ -266,11 +318,11 @@ func dispatch(h *Handlers, e Event) {
 			h.Change(ev.N.Widget())
 		}
 
-		if h.ChangeArgs != nil {
+		if h.ChangeArgs != nil && current() {
 			h.ChangeArgs(ev.N.Widget(), ev.A, ev.B)
 		}
 
-		if h.Toggle != nil {
+		if h.Toggle != nil && current() {
 			h.Toggle(ev.A != 0)
 		}
 	case ToggleEvent:
@@ -398,12 +450,12 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.parent != parent || parent.children != ordinaryChildren {
+	if old == replacement || old.parent != parent || old.ordinaryList() == nil {
 		return nil
 	}
 
-	index := parent.ChildIndex(old)
-	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+	index := slices.Index(parent.list.nodes, old)
+	if from := slices.Index(parent.list.nodes, replacement); from >= 0 && from < index {
 		index--
 	}
 
@@ -423,7 +475,7 @@ func Click(w Widget) {
 		return
 	}
 
-	if h := handlerOf(n); h != nil && h.Click != nil {
-		h.Click()
+	if click := Callbacks(n).Click; click != nil {
+		click()
 	}
 }

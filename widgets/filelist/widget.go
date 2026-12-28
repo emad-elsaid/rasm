@@ -33,9 +33,8 @@ import (
 
 // Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
-	caption *text.Text
+	caption text.Text
 	rasm.Base
-	children  rasm.Container
 	Hot       int
 	Edit      *editing.Editor
 	Scroll    int
@@ -45,15 +44,31 @@ type Filelist struct {
 	RenameRow int
 }
 
-// New creates an independent file list with no selection.
-func New() *Filelist {
-	w := &Filelist{Hot: -1, RenameRow: -1}
-	rasm.InitBase(w, w.children.Component())
+// Init binds the filelist at its final address.
+func (w *Filelist) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	rasm.InitBase(w)
+	w.caption.Decorate()
+
+	w.Hot, w.RenameRow = -1, -1
 	w.browser = &Browser{List: w, active: -1, anchor: -1}
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*Filelist) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *Filelist) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // HoveredIndex returns the hovered file row or -1.

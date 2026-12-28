@@ -260,8 +260,12 @@ func TestDrawTree(t *testing.T) {
 		"HueStrip":   hsvcontrol.HueStrip,
 		"ValueStrip": hsvcontrol.ValueStrip,
 	} {
-		picker := colorpicker.New(swatch.New("Color", colors.Color{0.2, 0.5, 0.8, 1}, swatch.Opt{}))
-		check("hsvcontrol/"+name, hsvcontrol.New(picker, hsvcontrol.Opt{Mode: mode}))
+		picker := rasm.Init(
+			&colorpicker.ColorPicker{
+				Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+			},
+		)
+		check("hsvcontrol/"+name, rasm.Init(&hsvcontrol.HSVControl{Picker: picker, Mode: mode}))
 	}
 
 	require.Empty(t, golden)
@@ -272,7 +276,7 @@ func checkLayoutOwnership(tb testing.TB, kernel *types.Scope) {
 
 	require.Nil(tb, kernel.Lookup("Motion"))
 
-	for _, typ := range []string{"Base", "Opt", "Geom"} {
+	for _, typ := range []string{"Base", "Geom"} {
 		target := types.NewPointer(kernel.Lookup(typ).Type())
 		for _, name := range []string{"Weight", "weight", "Fixed", "Fill", "SetWeight", "SetFill", "SetShare", "Grow", "Shrink", "Basis"} {
 			obj, _, _ := types.LookupFieldOrMethod(target, false, kernel.Lookup(typ).Pkg(), name)
@@ -416,6 +420,15 @@ func TestBase_BaseWidget(t *testing.T) {
 			require.Same(t, w, base.Widget())
 			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
+			require.Nil(t, base.Child(-1))
+			require.Nil(t, base.Child(base.ChildCount()))
+
+			for i := range base.ChildCount() {
+				child := base.Child(i)
+				require.NotNil(t, child)
+				require.Same(t, base, rasm.BaseOf(child).Parent())
+			}
+
 			samples[name] = true
 
 			base.Free()
@@ -455,28 +468,16 @@ func TestBase_BaseWidget(t *testing.T) {
 				}
 			}
 
-			constructor, ok := scope.Lookup("New").(*types.Func)
-			require.True(t, ok, "missing constructor New")
+			require.Nil(t, scope.Lookup("New"), "initialize a literal with Init")
+			require.Nil(t, scope.Lookup("Opt"), "declare properties on the widget")
 
-			sig := constructor.Signature()
-			require.Equal(t, 1, sig.Results().Len())
-
-			ptr, ok := sig.Results().At(0).Type().(*types.Pointer)
-
-			require.True(t, ok, "New must return a concrete pointer")
-			require.True(t, types.Implements(ptr, widget), "%s is not a widget", ptr)
-
-			typ, ok := ptr.Elem().(*types.Named)
-			require.True(t, ok && typ.Obj().Pkg() == pkg, "return the package's own widget")
-			require.Equal(t, name, strings.ToLower(typ.Obj().Name()))
+			typ := widgetType(t, pkg, widget)
+			ptr := types.NewPointer(typ)
 			checkWidgetOwnership(t, kernel, ptr)
-			checkPrivateLayout(t, name, ptr, scope.Lookup("Opt"))
-
-			checkAbsentAPI(t, name, ptr, scope, absent[name])
-
-			checkWidgetFiles(t, dir, typ, scope.Lookup("Opt") != nil)
+			checkPrivateLayout(t, name, ptr)
+			checkAbsentAPI(t, name, ptr, absent[name])
+			checkWidgetFiles(t, dir, typ)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
-			checkWidgetParameters(t, scope, sig, widget)
 		})
 	}
 }
@@ -492,8 +493,8 @@ func ExampleContext() {
 }
 
 func ExampleContext_Bind() {
-	rows := list.New([]string{"Mail", "Notes"}, 0, list.Opt{})
-	root := column.New(column.Opt{}, rows)
+	rows := rasm.Init(&list.List{Items: []string{"Mail", "Notes"}})
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{rows}})
 	s := coretest.New(root, 320, 160)
 	a11y.Install(s.Ctx)
 	s.Frame()
@@ -523,7 +524,7 @@ func ExampleContext_Bind() {
 
 	fmt.Print(a11y.Action(s.Ctx, &request), " ")
 	root.Remove(rows)
-	root.Add(list.New([]string{"Mail", "Notes"}, 0, list.Opt{}))
+	root.Add(rasm.Init(&list.List{Items: []string{"Mail", "Notes"}}))
 	s.Frame()
 	a11y.Tree(s.Ctx, "")
 	fmt.Print(a11y.Action(s.Ctx, &request), " ")
@@ -539,15 +540,12 @@ func ExampleContext_Bind() {
 	// Output: Notes -1 true false true
 }
 
-func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.Scope, methods []string) {
+func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, methods []string) {
 	t.Helper()
 
 	switch name {
 	case "area", "column", "filebrowser", "gridview", "list", "nodeeditor", "reorderable", "split", "text", "tree":
-		field, _, _ := types.LookupFieldOrMethod(scope.Lookup("Opt").Type(), false, nil, "Tooltip")
-		require.Nil(t, field, "%s.Opt exposes a tooltip", name)
-
-		methods = append(methods, "SetTooltip", "TooltipText", "HasHoverOverlay", "HoverOverlay")
+		methods = append(methods, "Tooltip", "SetTooltip", "TooltipText", "HasHoverOverlay", "HoverOverlay")
 	}
 
 	for _, method := range methods {
@@ -556,7 +554,7 @@ func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.
 	}
 }
 
-func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types.Object) {
+func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer) {
 	t.Helper()
 
 	switch name {
@@ -566,19 +564,12 @@ func checkPrivateLayout(t *testing.T, name string, ptr *types.Pointer, opt types
 		return
 	}
 
-	targets := []types.Type{ptr}
-	if opt != nil {
-		targets = append(targets, opt.Type())
-	}
-
-	for _, target := range targets {
-		for _, name := range []string{
-			"Align", "Spacing", "Padding", "SetAlign", "SetSpacing", "SetPadding",
-			"Items", "SetItem", "Item", "FlexLayout", "ContainerGutters",
-		} {
-			obj, _, _ := types.LookupFieldOrMethod(target, false, nil, name)
-			require.Nil(t, obj, "%s exposes internal layout through %s", target, name)
-		}
+	for _, name := range []string{
+		"Align", "Spacing", "Padding", "SetAlign", "SetSpacing", "SetPadding",
+		"Items", "SetItem", "Item", "FlexLayout", "ContainerGutters",
+	} {
+		obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, name)
+		require.Nil(t, obj, "%s exposes internal layout through %s", ptr, name)
 	}
 }
 
@@ -646,7 +637,7 @@ func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface,
 		case "Button", "Disclosure", "List", "Search", "SelectionHandles", "SelectionMenu",
 			"Separator", "Swatch", "Text", "TextField":
 			if typ.Exported() {
-				require.Contains(t, []string{want, "Opt"}, name)
+				require.Equal(t, want, name)
 			}
 		}
 
@@ -663,92 +654,58 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 	t.Helper()
 
 	name := fn.Name()
-	if name == "New" {
-		return
-	}
-
-	require.False(t, strings.HasPrefix(name, "New"), "%s: use options for variants", name)
+	require.False(t, strings.HasPrefix(name, "New"), "%s: use widget fields for variants", name)
 
 	for result := range fn.Signature().Results().Variables() {
-		require.False(t, types.Identical(result.Type(), types.NewPointer(widget)), "%s: use New", name)
+		require.False(
+			t,
+			types.Identical(result.Type(), types.NewPointer(widget)),
+			"%s: initialize the widget in place",
+			name,
+		)
 	}
 }
 
-func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signature, widget *types.Interface) {
+func widgetType(t *testing.T, pkg *types.Package, widget *types.Interface) *types.Named {
 	t.Helper()
 
-	params := sig.Params()
-	opt := scope.Lookup("Opt")
-
-	for v := range params.Variables() {
-		param := v.Type()
-		if ptr, ok := param.(*types.Pointer); ok {
-			param = ptr.Elem()
-		}
-
-		if named, ok := param.(*types.Named); ok && named.Obj().Pkg() != nil {
-			if named.Obj().Name() == "Opt" && named.Obj().Pkg().Path() == module {
-				require.Nil(t, opt, "use either local Opt or rasm.Opt")
-
-				opt = named.Obj()
-			}
-
-			require.NotContains(
-				t,
-				named.Obj().Pkg().Path(),
-				"/internal/",
-				"constructor parameters must be publicly nameable",
-			)
-		}
-	}
-
-	end := params.Len()
-
-	if sig.Variadic() {
-		end--
-
-		children, ok := params.At(end).Type().(*types.Slice)
-		require.True(t, ok)
-
-		child := children.Elem()
-		require.True(t, types.Implements(child, widget), "expected variadic children, got %s", child)
-	}
-
-	checkWidgetOptions(t, opt, params, end)
-}
-
-func checkWidgetOptions(t *testing.T, opt types.Object, params *types.Tuple, end int) {
-	t.Helper()
-
-	if opt == nil {
-		return
-	}
-
-	fields, ok := opt.Type().Underlying().(*types.Struct)
-	require.True(t, ok, "Opt must be a struct")
-	require.Positive(t, fields.NumFields(), "omit empty Opt")
-
-	for field := range fields.Fields() {
-		if !field.Embedded() {
+	for _, name := range pkg.Scope().Names() {
+		if strings.ToLower(name) != pkg.Name() {
 			continue
 		}
 
-		part, ok := field.Type().(*types.Named)
-		require.True(t, ok && part.Obj().Pkg() != nil && part.Obj().Pkg().Path() == module,
-			"declare option fields directly instead of embedding %s", field.Type())
-	}
-
-	require.Positive(t, end, "missing Opt parameter")
-	require.True(t, types.Identical(params.At(end-1).Type(), opt.Type()), "pass Opt by value before children")
-
-	for i := range end - 1 {
-		param := params.At(i).Type()
-		if ptr, ok := param.(*types.Pointer); ok {
-			param = ptr.Elem()
+		obj, ok := pkg.Scope().Lookup(name).(*types.TypeName)
+		if !ok || !obj.Exported() {
+			continue
 		}
 
-		require.False(t, types.Identical(param, opt.Type()), "duplicate Opt")
+		typ, ok := obj.Type().(*types.Named)
+		require.True(t, ok)
+
+		ptr := types.NewPointer(typ)
+		require.True(t, types.Implements(ptr, widget), "%s is not a widget", ptr)
+
+		method, indices, _ := types.LookupFieldOrMethod(ptr, false, nil, "Init")
+		require.Len(t, indices, 1, "%s must define its own Init", ptr)
+
+		fn, ok := method.(*types.Func)
+		require.True(t, ok)
+		require.Zero(t, fn.Signature().Params().Len())
+		require.Zero(t, fn.Signature().Results().Len())
+
+		receiver, ok := fn.Signature().Recv().Type().(*types.Pointer)
+		require.True(t, ok)
+
+		owner, ok := receiver.Elem().(*types.Named)
+		require.True(t, ok)
+		require.Same(t, typ, owner.Origin())
+
+		return typ
 	}
+
+	t.Fatalf("no concrete widget in %s", pkg.Path())
+
+	return nil
 }
 
 func checkWidgetDirectory(t *testing.T, dir string) {
@@ -759,7 +716,7 @@ func checkWidgetDirectory(t *testing.T, dir string) {
 
 	for _, entry := range entries {
 		switch entry.Name() {
-		case "widget.go", "widget_test.go", "widget_bench_test.go", "opt.go":
+		case "widget.go", "widget_test.go", "widget_bench_test.go":
 			require.True(t, entry.Type().IsRegular(), "expected regular file: %s", entry.Name())
 		default:
 			t.Errorf("unexpected widget file: %s", filepath.Join(dir, entry.Name()))
@@ -767,7 +724,7 @@ func checkWidgetDirectory(t *testing.T, dir string) {
 	}
 }
 
-func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) {
+func checkWidgetFiles(t *testing.T, dir string, typ *types.Named) {
 	t.Helper()
 
 	name := typ.Obj().Name()
@@ -782,24 +739,9 @@ func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) 
 	checkPlacementLoops(t, w)
 	require.True(t, definesType(w, name), "define %s in widget.go", name)
 
-	if options {
-		require.True(t, definesType(read("opt.go"), "Opt"), "define Opt in opt.go")
-	} else {
-		require.NoFileExists(t, filepath.Join(dir, "opt.go"))
-	}
-
-	for _, decl := range w.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if ok && fn.Recv == nil && fn.Name.Name == "New" {
-			checkWidgetTests(t, read("widget_test.go"), "Test")
-			checkWidgetTests(t, read("widget_bench_test.go"), "BenchmarkWidget")
-			checkComponents(t, typ, w)
-
-			return
-		}
-	}
-
-	t.Fatal("define New in widget.go")
+	checkWidgetTests(t, read("widget_test.go"), "Test")
+	checkWidgetTests(t, read("widget_bench_test.go"), "BenchmarkWidget")
+	checkComponents(t, typ, w)
 }
 
 func definesType(file *ast.File, name string) bool {
@@ -913,7 +855,7 @@ func renderSample(t *testing.T, ctx *rasm.Context, width, height int) *gpu.Raste
 func sampleRoot(w rasm.Widget) rasm.Widget {
 	switch v := w.(type) {
 	case *graphnode.GraphNode:
-		return nodeeditor.New(nodeeditor.Opt{}, v)
+		return rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{v}})
 	case *frame.Frame:
 		v.SetText("Scene")
 	case *pie.Pie:
@@ -931,7 +873,7 @@ func checkModal(t *testing.T, w rasm.Widget, raster *gpu.Raster) {
 	case *eyedropper.Eyedropper:
 		var picked [3]float32
 
-		ctx.BeginModal(eyedropper.New(func(rgb [3]float32) { picked = rgb }))
+		ctx.BeginModal(rasm.Init(&eyedropper.Eyedropper{Pick: func(rgb [3]float32) { picked = rgb }}))
 		ctx.Press(10, 10, 0)
 
 		px := raster.Pixels()[10*widgetWidth+10]
@@ -939,7 +881,7 @@ func checkModal(t *testing.T, w rasm.Widget, raster *gpu.Raster) {
 		require.Nil(t, ctx.Modal)
 	case *screenmodal.ScreenModal:
 		host := &splitPreview{}
-		ctx.BeginModal(screenmodal.New(host))
+		ctx.BeginModal(rasm.Init(&screenmodal.ScreenModal{Host: host}))
 		ctx.Motion(45, 10, 0)
 		require.Equal(t, 45, host.x)
 		ctx.EndModal()
@@ -978,159 +920,172 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 	tb.Helper()
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
-	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
-	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
-	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
+	picker := func() *colorpicker.ColorPicker {
+		return rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: color})})
+	}
 
 	return []rasm.Widget{
-		region(),
-		areaheader.New(rasm.Opt{}, content()),
-		autocomplete.New("Cube", autocomplete.Opt{}),
-		badge.New("Ready", badge.Opt{}),
-		box.New(box.Opt{}, content()),
-		breadcrumb.New(items, breadcrumb.Opt{}),
-		button.New("Open", button.Opt{}),
+		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
+		rasm.Init(&areaheader.Areaheader{Content: []rasm.Widget{content()}}),
+		rasm.Init(&autocomplete.Autocomplete{Text: "Cube"}),
+		rasm.Init(&badge.Badge{Text: "Ready"}),
+		rasm.Init(&box.Box{Content: []rasm.Widget{content()}}),
+		rasm.Init(&breadcrumb.Breadcrumb{Path: items}),
+		rasm.Init(&button.Button{Caption: text.Text{Text: "Open"}}),
 		sampleCanvas(),
-		checkbox.New("Visible", true, checkbox.Opt{}),
-		codeeditor.New("package main", codeeditor.Opt{}),
-		codeview.New("package main", codeview.Opt{}),
+		rasm.Init(&checkbox.Checkbox{Label: "Visible", Value: 1}),
+		rasm.Init(&codeeditor.CodeEditor{Text: "package main"}),
+		rasm.Init(&codeview.Codeview{Source: "package main"}),
 		picker(),
-		colorramp.New([]colorramp.ColorStop{
-			{Color: color},
-			{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
-		}, colorramp.Opt{}),
-		column.New(column.Opt{}, content(), content()),
-		curve.New(),
-		curvemapping.New([]curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, curvemapping.Opt{}),
-		decorator.New(true, decorator.Opt{}),
-		dial.New("Rotation", 45, dial.Opt{Min: -180, Max: 180, Step: 5, Suffix: "°"}),
-		diffview.New("@@ -1 +1 @@\n-old\n+new", diffview.Opt{}),
-		disclosure.New("Scene", disclosure.Opt{}, content()),
-		dropdown.New("Mode", items, "Two", dropdown.Opt{}),
-		enum.New("", items, "Two", enum.Opt{}),
-		eyedropper.New(nil),
+		rasm.Init(&colorramp.ColorRamp{
+			Initial: []colorramp.ColorStop{
+				{Color: color},
+				{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
+			},
+		}),
+		rasm.Init(&column.Column{Content: []rasm.Widget{content(), content()}}),
+		rasm.Init(&curve.Curve{}),
+		rasm.Init(&curvemapping.CurveMapping{Initial: []curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}}),
+		rasm.Init(&decorator.Decorator{Value: 1}),
+		rasm.Init(&dial.Dial{Label: "Rotation", Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"}),
+		rasm.Init(&diffview.DiffView{Patch: "@@ -1 +1 @@\n-old\n+new"}),
+		rasm.Init(&disclosure.Disclosure{Title: "Scene", Content: []rasm.Widget{content()}}),
+		rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: items, Initial: "Two"}),
+		rasm.Init(&enum.Enum{Items: items, Initial: "Two"}),
+		rasm.Init(&eyedropper.Eyedropper{}),
 		sampleBrowser(tb.TempDir()),
-		filelist.New(),
-		flex.New(flex.Opt{}, content(), content()),
-		frame.New(content()),
-		fsmenu.New(),
-		gizmo.New(gizmo.Transform{}, gizmo.Opt{Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),
+		rasm.Init(&filelist.Filelist{}),
+		rasm.Init(&flex.Flex{Content: []rasm.Widget{content(), content()}}),
+		rasm.Init(&frame.Frame{Content: []rasm.Widget{content()}}),
+		rasm.Init(&fsmenu.Fsmenu{}),
+		rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{120, 80}}),
 		sampleGraph(),
-		node(),
-		grid.New(grid.Opt{}, content(), content()),
-		gridview.New([]gridview.GridItem{{Label: "Scene", Color: &color}}, 0, gridview.Opt{}),
-		histogram.New([]float64{0.1, 0.3, 0.8, 0.4}, histogram.Opt{}),
-		hotkey.New("Save", "Ctrl+S", hotkey.Opt{}),
-		hsvcontrol.New(picker(), hsvcontrol.Opt{}),
-		idselector.New(items, "Two", idselector.Opt{}),
+		rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()}),
+		rasm.Init(&grid.Grid{Content: []rasm.Widget{content(), content()}}),
+		rasm.Init(&gridview.Gridview{Tiles: []gridview.GridItem{{Label: "Scene", Color: &color}}}),
+		rasm.Init(&histogram.Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}}),
+		rasm.Init(&hotkey.Hotkey{Label: "Save", Text: "Ctrl+S"}),
+		rasm.Init(&hsvcontrol.HSVControl{Picker: picker()}),
+		rasm.Init(&idselector.IDSelector{
+			Browse: dropdown.Dropdown{Items: items}, Name: textfield.TextField{Text: "Two"},
+		}),
 		sampleImage(),
 		content(),
-		list.New(items, 1, list.Opt{}),
+		rasm.Init(&list.List{Items: items, Value: 1}),
 		sampleLog(),
-		markdown.New("**Scene** and `Cube`", markdown.Opt{}),
+		rasm.Init(&markdown.Markdown{Source: "**Scene** and `Cube`"}),
 	}
 }
 
 func samplePanels() []rasm.Widget {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
-	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
-	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
+	node := func() *graphnode.GraphNode {
+		return rasm.Init(&graphnode.GraphNode{Label: "Source", Content: content()})
+	}
+	entry := func() *menubutton.Menubutton { return rasm.Init(&menubutton.Menubutton{Text: "File"}) }
 	body := content()
-	preview := popoverpanel.New(nil, &body.Base)
+	preview := rasm.Init(&popoverpanel.PopoverPanel{Body: &body.Base})
 	preview.Add(body)
 
 	return []rasm.Widget{
-		menu.New(actions, menu.Opt{}),
-		menubar.New(menubar.Opt{}, entry()),
+		rasm.Init(&menu.Menu{Items: actions}),
+		rasm.Init(&menubar.Menubar{Content: []rasm.Widget{entry()}}),
 		entry(),
-		meter.New(0.6, meter.Opt{}),
-		nodeeditor.New(nodeeditor.Opt{}, node()),
-		normal.New("Normal", [3]float64{0, 0, 1}, normal.Opt{}),
-		number.New("Size", 42, number.Opt{}),
-		orientationcube.New(orientationcube.View{Yaw: 0.7, Pitch: 0.55}, orientationcube.Opt{}),
-		panel.New("Scene", panel.Opt{}, content()),
-		panelbody.New(content()),
-		pathfield.New("File", "scene.png", pathfield.Opt{}),
-		pie.New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
-		popover.New("Options", popover.Opt{}, content()),
+		rasm.Init(&meter.Meter{Value: 0.6}),
+		rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node()}}),
+		rasm.Init(&normal.Normal{Label: "Normal", Direction: [3]float64{0, 0, 1}}),
+		rasm.Init(&number.Number{Label: "Size", Value: 42}),
+		rasm.Init(&orientationcube.OrientationCube{Orientation: orientationcube.View{Yaw: 0.7, Pitch: 0.55}}),
+		rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}}),
+		rasm.Init(&panelbody.PanelBody{Content: []rasm.Widget{content()}}),
+		rasm.Init(&pathfield.PathField{Editor: textfield.TextField{Label: "File", Text: "scene.png"}}),
+		rasm.Init(&pie.Pie{Context: &rasm.Context{PointerX: 128, PointerY: 96}, Items: actions}),
+		rasm.Init(&popover.Popover{Text: "Options", Content: []rasm.Widget{content()}}),
 		preview,
-		progress.New(0.6, progress.Opt{}),
-		propertyinspector.New(
-			[]propertyinspector.Field{
+		rasm.Init(&progress.Progress{Factor: 0.6}),
+		rasm.Init(&propertyinspector.PropertyInspector{
+			Fields: []propertyinspector.Field{
 				{Name: "Width", Values: []float64{4, 8}},
 				{Name: "Height", Values: []float64{3, 3}, Keyed: true},
 			},
-			propertyinspector.Opt{},
-		),
-		radio.New(),
-		ramp.New(),
-		rangeslider.New("Playback", 24, 96, rangeslider.Opt{Max: 120, Step: 1}),
-		reorderable.New(reorderable.Opt{}, content(), content()),
-		richtext.New([]richtext.Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}, richtext.Opt{}),
-		row.New(row.Opt{}, content(), content()),
+		}),
+		rasm.Init(&radio.Radio{}),
+		rasm.Init(&ramp.Ramp{}),
+		rasm.Init(&rangeslider.RangeSlider{Label: "Playback", Low: 24, High: 96, Max: 120, Step: 1}),
+		rasm.Init(&reorderable.Reorderable{Content: []rasm.Widget{content(), content()}}),
+		rasm.Init(&richtext.Richtext{Runs: []richtext.Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}}),
+		rasm.Init(&row.Row{Content: []rasm.Widget{content(), content()}}),
 	}
 }
 
 func sampleViews() []rasm.Widget {
-	preview := text.New("Preview", text.Opt{Align: rasm.AlignCenter})
+	preview := rasm.Init(&text.Text{Text: "Preview", Align: rasm.AlignCenter})
 
 	items := []string{"One", "Two", "Three"}
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
+	content := func() *text.Text { return rasm.Init(&text.Text{Text: "Scene"}) }
 	color := colors.Color{0.2, 0.5, 0.8, 1}
-	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
+	region := func() *area.Area { return rasm.Init(&area.Area{EditorName: "Scene", Body: content()}) }
 
 	return []rasm.Widget{
-		screen.New(screen.Opt{}, region()),
-		screenmodal.New(&splitPreview{}),
-		scroll.New(content(), scroll.Opt{}),
-		scrollbar.New(scrollbar.Opt{}),
-		search.New("Cube", search.Opt{}),
+		rasm.Init(&screen.Screen{Areas: []*area.Area{region()}}),
+		rasm.Init(&screenmodal.ScreenModal{Host: &splitPreview{}}),
+		rasm.Init(&scroll.Scroll{Content: content()}),
+		rasm.Init(&scrollbar.Scrollbar{}),
+		rasm.Init(&search.Search{Text: "Cube"}),
 		sampleHandles(),
-		selectionmenu.New(textarea.New("Scene", textarea.Opt{})),
-		separator.New(separator.Opt{Line: true}),
-		sidebar.New(sidebar.Opt{}, panel.New("Scene", panel.Opt{}, content())),
-		sidetabs.New([]sidetabs.SideTab{{Title: "Scene", Page: content()}}, sidetabs.Opt{}),
-		slider.New("Mix", 0.6, slider.Opt{}),
-		divider.New(divider.Opt{}),
-		split.New(content(), content(), split.Opt{}),
-		swatch.New("Color", color, swatch.Opt{}),
-		table.New(
-			[]table.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},
-			items,
-			table.Opt{},
+		rasm.Init(&selectionmenu.SelectionMenu{Editor: rasm.Init(&textarea.Textarea{Text: "Scene"})}),
+		rasm.Init(&separator.Separator{Line: true}),
+		rasm.Init(
+			&sidebar.Sidebar{
+				Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Scene", Content: []rasm.Widget{content()}})},
+			},
 		),
-		tabs.New([]tabs.Tab{{Title: "Scene", Page: content()}}, tabs.Opt{}),
-		taginput.New(items, taginput.Opt{}),
-		textfield.New("Name", "Cube", textfield.Opt{}),
-		textarea.New("One\nTwo\nThree", textarea.Opt{}),
+		rasm.Init(&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Title: "Scene", Page: content()}}}),
+		rasm.Init(&slider.Slider{Label: "Mix", Value: 0.6}),
+		rasm.Init(&divider.Divider{}),
+		rasm.Init(&split.Split{Left: content(), Right: content()}),
+		rasm.Init(&swatch.Swatch{Label: "Color", Color: color}),
+		rasm.Init(&table.Table[string]{
+			Columns: []table.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},
+			Data:    items,
+		}),
+		rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Title: "Scene", Page: content()}}}),
+		rasm.Init(&taginput.TagInput{Initial: items}),
+		rasm.Init(&textfield.TextField{Label: "Name", Text: "Cube"}),
+		rasm.Init(&textarea.Textarea{Text: "One\nTwo\nThree"}),
 		sampleTimeline(),
-		tooltip.New(tooltip.Text("Save changes\nCtrl+S")),
-		toast.New("Saved", toast.Opt{Duration: -1}),
-		toggle.New("Enabled", true, toggle.Opt{}),
-		tree.New([]*tree.Node{tree.Item("Scene", tree.NodeOpts{})}, tree.Opt{}),
-		vectorfield.New("XYZ", []float64{1, 2, 3}, vectorfield.Opt{}),
-		vectorscope.New(coretest.SampleFrame(), vectorscope.Opt{}),
+		rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
+		rasm.Init(&toast.Toast{Message: text.Text{Text: "Saved"}, Duration: -1}),
+		rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
+		rasm.Init(&tree.Tree{Roots: []*tree.Node{tree.Item("Scene", tree.NodeOpts{})}}),
+		rasm.Init(&vectorfield.VectorField{
+			Title:  text.Text{Text: "XYZ"},
+			Fields: []number.Number{{Value: 1}, {Value: 2}, {Value: 3}},
+		}),
+		rasm.Init(&vectorscope.Vectorscope{Input: coretest.SampleFrame()}),
 		sampleVideo(),
-		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
-			r.Min.X += rd.Pad()
+		rasm.Init(&viewport.Viewport{
+			Fallback: func(rd *rasm.Renderer, r stdimage.Rectangle, _ error) {
+				r.Min.X += rd.Pad()
 
-			r.Max.X -= rd.Pad()
-			rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
-			rasm.DrawTree(preview, rd)
-		}}),
-		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
-		waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{}),
-		waveformmonitor.New(coretest.SampleFrame(), waveformmonitor.Opt{}),
-		xypad.New("Position", 0.4, 0.6, xypad.Opt{}),
-		zoomview.New(sampleImage(), zoomview.Opt{}),
+				r.Max.X -= rd.Pad()
+				rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+				rasm.DrawTree(preview, rd)
+			},
+		}),
+		rasm.Init(&virtuallist.VirtualList{Count: 1000, Build: func(int) rasm.Widget { return content() }}),
+		rasm.Init(&waveform.Waveform{Samples: []float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}}),
+		rasm.Init(&waveformmonitor.WaveformMonitor{Input: coretest.SampleFrame()}),
+		rasm.Init(&xypad.XYPad{Label: "Position", XValue: 0.4, YValue: 0.6}),
+		rasm.Init(&zoomview.ZoomView{Content: sampleImage()}),
 	}
 }
 
 func sampleGraph() rasm.Widget {
-	w := grapheditor.New(grapheditor.Opt{})
+	w := rasm.Init(&grapheditor.GraphEditor{})
 	w.SetKeys(
 		[]grapheditor.Keyframe{{Time: 0.1, Value: 0.2, Out: grapheditor.Point{Time: 0.3}}, {Time: 0.9, Value: 0.8}},
 	)
@@ -1139,7 +1094,7 @@ func sampleGraph() rasm.Widget {
 }
 
 func sampleBrowser(dir string) rasm.Widget {
-	w := filebrowser.New(dir, filebrowser.Opt{})
+	w := rasm.Init(&filebrowser.Filebrowser{Directory: dir})
 	w.SetSearch("missing-asset")
 
 	for child := range w.Children() {
@@ -1152,21 +1107,21 @@ func sampleBrowser(dir string) rasm.Widget {
 }
 
 func sampleImage() rasm.Widget {
-	w := image.New("", image.Opt{})
+	w := rasm.Init(&image.Image{ImageFit: rasm.FitContain})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w
 }
 
 func sampleVideo() rasm.Widget {
-	w := video.New(bytes.NewReader(nil), video.Opt{Autoplay: new(false)})
+	w := rasm.Init(&video.Video{Source: bytes.NewReader(nil), Paused: true, ImageFit: rasm.FitContain})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w
 }
 
 func sampleCanvas() rasm.Widget {
-	w := canvas.New(rasm.Opt{})
+	w := rasm.Init(&canvas.Canvas{})
 	w.AddItem(
 		&canvas.Item{
 			ID:     1,
@@ -1180,14 +1135,14 @@ func sampleCanvas() rasm.Widget {
 }
 
 func sampleLog() rasm.Widget {
-	w := logview.New(logview.Opt{})
+	w := rasm.Init(&logview.LogView{})
 	w.Append("Started", "Ready")
 
 	return w
 }
 
 func sampleTimeline() rasm.Widget {
-	w := timeline.New(timeline.Opt{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}})
+	w := rasm.Init(&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}})
 	w.SetEvents([]timeline.Event{{Start: 0.1, Duration: 0.5, Label: "Clip"}, {Track: 1, Start: 0.4}})
 	w.SetCursor(0.3)
 
@@ -1195,9 +1150,9 @@ func sampleTimeline() rasm.Widget {
 }
 
 func sampleHandles() *selectionhandles.SelectionHandles {
-	editor := textarea.New("Scene", textarea.Opt{})
+	editor := rasm.Init(&textarea.Textarea{Text: "Scene"})
 	editor.Ime().SetCaret(156, 80, 1, 20)
 	editor.Ime().SetAnchor(rasm.Pixels(100, 80, 1, 20))
 
-	return selectionhandles.New(editor)
+	return rasm.Init(&selectionhandles.SelectionHandles{Owner: editor})
 }

@@ -47,7 +47,7 @@ func TestRuntime_NewWindowWithRenderer(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 		t.Setenv("WAYLAND_DISPLAY", "missing")
 
-		_, err := r.NewWindowWithRenderer("missing", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
+		_, err := r.NewWindowWithRenderer("missing", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32, "")
 		require.Error(t, err)
 		require.Nil(t, r.host)
 		require.True(t, r.KeepAlive())
@@ -63,7 +63,7 @@ func TestRuntime_NewWindowWithRenderer(t *testing.T) {
 		liveHost(t)
 
 		open := func(runtime *Runtime) *Window {
-			ctx := rasm.NewContext(column.New(column.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 			t.Cleanup(ctx.Free)
 
 			win, err := runtime.NewWindowWithRenderer("shared", ctx, 32, 32, selection.Software)
@@ -146,7 +146,7 @@ func TestNewWindow(t *testing.T) {
 	t.Run("NewWindowNoDisplay", func(t *testing.T) {
 		t.Setenv("WAYLAND_DISPLAY", "")
 
-		_, err := NewWindow("no display", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+		_, err := NewWindow("no display", rasm.NewContext(rasm.Init(&column.Column{})), 32, 32)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "wayland:")
 	})
@@ -159,7 +159,7 @@ func TestNewWindow(t *testing.T) {
 		liveHost(t)
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 		ctx := rasm.NewContext(root)
 		win, err := NewWindow("Rasm wayland test", ctx, 64, 64)
 		require.NoError(t, err)
@@ -313,7 +313,7 @@ func TestWindow_ApplyViewport(t *testing.T) {
 		liveHost(t)
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		win, err := NewWindow("viewport resize", ctx, 64, 64)
 		require.NoError(t, err)
 
@@ -343,7 +343,7 @@ func TestWindow_ApplyViewport(t *testing.T) {
 
 func TestWindow_ApplyScale(t *testing.T) {
 	t.Run("redraw can lock the window", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		win := &Window{ctx: ctx, open: true, lw: 10, lh: 10}
@@ -693,7 +693,7 @@ func TestWindow_Run(t *testing.T) {
 
 	h.openCount = 1
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 
 	var reported []error
 

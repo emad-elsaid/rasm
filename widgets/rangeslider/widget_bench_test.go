@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Playback", 24, 96, Opt{Max: 120, Step: 1})
+		return rasm.Init(&RangeSlider{Label: "Playback", Low: 24, High: 96, Max: 120, Step: 1})
 	})
 }

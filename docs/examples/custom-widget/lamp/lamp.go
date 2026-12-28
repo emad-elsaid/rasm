@@ -22,17 +22,21 @@ type Lamp struct {
 	Hue    float32
 }
 
-// New creates an unlit lamp.
-func New() *Lamp {
-	lamp := &Lamp{
-		Size:   1,
-		Height: 1,
-		Glow:   1,
-		Hue:    44,
+// Init prepares the lamp at its final address.
+func (l *Lamp) Init() {
+	if l.Widget() != nil {
+		return
 	}
-	rasm.InitBase(lamp)
 
-	return lamp
+	if l.Size == 0 {
+		l.Size = 1
+	}
+
+	if l.Height == 0 {
+		l.Height = 1
+	}
+
+	rasm.InitBase(l)
 }
 
 // WidgetInfo marks the lamp as interactive.

@@ -29,32 +29,49 @@ func (v View) Axes() [3]complex128 {
 
 // OrientationCube selects an axis view on click or orbits on drag.
 type OrientationCube struct {
-	caption *text.Text
+	OnChange func(View)
+	caption  text.Text
 	rasm.Base
-	children      rasm.Container
-	view, initial View
-	snap          float64
-	start         complex128
-	pressed, hot  int
-	dragging      bool
+	Orientation, initial View
+	Snap                 float64
+	start                complex128
+	pressed, hot         int
+	dragging             bool
 }
 
-// New creates a navigation cube, initially facing +Z for a zero View.
-func New(v View, o Opt) *OrientationCube {
-	w := &OrientationCube{snap: o.Snap}
-	rasm.InitBase(w, w.children.Component())
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-
-	w.HeightUnits = 7
-	o.Apply(w)
-	w.SetView(v)
-
-	if o.OnChange != nil {
-		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { o.OnChange(w.view) }})
+// Init binds the orientationcube at its final address.
+func (w *OrientationCube) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(w)
+	w.caption.Decorate()
+
+	if w.HeightUnits == 0 {
+		w.HeightUnits = 7
+	}
+
+	w.SetView(w.Orientation)
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Orientation)
+		}
+	}})
+}
+
+// ChildCount reports the number of inline controls.
+func (*OrientationCube) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *OrientationCube) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo enables pointer capture while orbiting.
@@ -76,14 +93,14 @@ func (w *OrientationCube) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // View returns the displayed camera orientation.
 func (w *OrientationCube) View() View {
-	return w.view
+	return w.Orientation
 }
 
 // SetView silently synchronizes the cube, clamping pitch at the poles.
 func (w *OrientationCube) SetView(v View) {
 	v.Yaw = math.Remainder(v.Yaw, 2*math.Pi)
 	v.Pitch = min(math.Pi/2, max(-math.Pi/2, v.Pitch))
-	w.view = v
+	w.Orientation = v
 	w.Invalidate()
 }
 
@@ -119,7 +136,7 @@ func (w *OrientationCube) Press(e *input.Event) int {
 		return 0
 	}
 
-	w.initial, w.dragging = w.view, false
+	w.initial, w.dragging = w.Orientation, false
 	w.start = complex(float64(e.X), float64(e.Y))
 	w.hot = w.pressed
 	w.Invalidate()
@@ -143,9 +160,9 @@ func (w *OrientationCube) Drag(e *input.Event) int {
 	step := math.Pi / float64(max(1, min(w.W, w.H)))
 	yaw, pitch := -real(d)*step, imag(d)*step
 
-	if w.snap > 0 && !e.Shift() {
-		yaw = math.Round(yaw/w.snap) * w.snap
-		pitch = math.Round(pitch/w.snap) * w.snap
+	if w.Snap > 0 && !e.Shift() {
+		yaw = math.Round(yaw/w.Snap) * w.Snap
+		pitch = math.Round(pitch/w.Snap) * w.Snap
 	}
 
 	w.update(View{w.initial.Yaw + yaw, w.initial.Pitch + pitch})
@@ -228,10 +245,10 @@ func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
 }
 
 func (w *OrientationCube) update(v View) {
-	old := w.view
+	old := w.Orientation
 	w.SetView(v)
 
-	if old != w.view {
+	if old != w.Orientation {
 		rasm.Emit(w, rasm.EvChange, nil, 0, 0)
 	}
 }
@@ -254,7 +271,7 @@ func (w *OrientationCube) faceAt(x, y int) int {
 func (w *OrientationCube) faces(visit func(int, complex128, complex128, complex128)) {
 	c := complex(float64(w.X+w.W/2), float64(w.Y+w.H/2))
 	r := complex(.275*float64(min(w.W, w.H)), 0)
-	axes := w.view.Axes()
+	axes := w.Orientation.Axes()
 
 	for i, a := range axes {
 		u, v := axes[(i+1)%3], axes[(i+2)%3]

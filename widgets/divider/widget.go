@@ -14,19 +14,14 @@ import (
 type Divider struct {
 	rasm.Base
 	tooltip.Support
-	press, reset func()
-	drag         func(int)
-	active       bool
+	OnPress, OnReset func()
+	OnDrag           func(int)
+	active           bool
 }
 
-// New creates a divider with a centered grip.
-func New(o Opt) *Divider {
-	d := &Divider{press: o.OnPress, drag: o.OnDrag, reset: o.OnReset}
+// Init binds the divider at its final address.
+func (d *Divider) Init() {
 	rasm.InitBase(d)
-	o.Apply(d)
-	d.SetTooltip(o.Tooltip)
-
-	return d
 }
 
 // WidgetInfo reserves touch drags only over the handle.
@@ -48,8 +43,8 @@ func (*Divider) Measure(rd *rasm.Renderer) (width, height float32) {
 func (d *Divider) Press(*input.Event) int {
 	d.active = true
 
-	if d.press != nil {
-		d.press()
+	if d.OnPress != nil {
+		d.OnPress()
 	}
 
 	return 1
@@ -61,8 +56,8 @@ func (d *Divider) Drag(e *input.Event) int {
 		return 0
 	}
 
-	if d.drag != nil {
-		d.drag(e.Dx)
+	if d.OnDrag != nil {
+		d.OnDrag(e.Dx)
 	}
 
 	return 1
@@ -75,8 +70,15 @@ func (d *Divider) Cancel() {
 	}
 
 	d.active = false
-	if d.drag != nil {
-		d.drag(0)
+	if d.OnDrag != nil {
+		d.OnDrag(0)
+	}
+}
+
+// ForgetDrag drops the press when the divider leaves with its container.
+func (d *Divider) ForgetDrag(subtree *rasm.Base) {
+	if d.IsWithin(subtree) {
+		d.active = false
 	}
 }
 
@@ -89,8 +91,8 @@ func (d *Divider) Release(*input.Event) int {
 
 // Dbl resets the divider and starts any subsequent drag from there.
 func (d *Divider) Dbl(e *input.Event) int {
-	if d.reset != nil {
-		d.reset()
+	if d.OnReset != nil {
+		d.OnReset()
 	}
 
 	return d.Press(e)

@@ -3,7 +3,7 @@
 Four objects explain almost everything:
 
 ```
-widget constructors          rasm.Context              rasm.HostWindow
+widget literals              rasm.Context              rasm.HostWindow
       |                       |                       |
       v                       v                       v
  rasm.Widget tree  -->  layout + input + damage  -->  gpu.Raster  -->  host
@@ -12,23 +12,29 @@ widget constructors          rasm.Context              rasm.HostWindow
 ## The widget tree
 
 Every concrete widget embeds `rasm.Base` and implements `rasm.Widget`.
-The constructor returns the concrete type, so you can use its methods directly:
+`rasm.Init` calls `Init()` and returns the same pointer:
 
 ```go
-button := button.New("Save", button.Opt{OnClick: save})
-row := row.New(row.Opt{}, text.New("Document", text.Opt{}), button)
+button := &button.Button{Caption: text.Text{Text: "Save"}, OnClick: save}
+row := rasm.Init(&row.Row{
+    Content: []rasm.Widget{&text.Text{Text: "Document"}, button},
+})
 ```
 
 `row.Child(1)` returns the same button through the `rasm.Widget` interface.
-Containers are nodes too. `column.New`, `row.New`, `panel.New` and `split.New`
+Containers are nodes too. `column.Column`, `row.Row`, `panel.Panel` and `split.Split`
 arrange their children. Leaf widgets draw themselves and handle input.
 
-Use typed methods to change properties that affect layout or damage tracking:
+Assign related properties together and request one redraw from the parent:
 
 ```go
-button.SetText("Saved")
-button.SetEnabled(false)
+button.Caption.Text = "Saved"
+button.Flat = true
+row.Redraw()
 ```
+
+Use methods such as `SetEnabled(false)` to cancel input or `SetValue` to
+notify listeners. A redraw only requests display work.
 
 Use `BaseWidget()` to get the `*rasm.Base` from a concrete widget.
 `Lineage` walks from that node to the root, in the same order used for

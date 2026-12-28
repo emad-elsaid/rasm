@@ -22,7 +22,7 @@ func TestWindow_Bind(t *testing.T) {
 	a := app.New()
 	defer a.Close()
 
-	w := a.NewWindow("shortcuts", column.New(column.Opt{}))
+	w := a.NewWindow("shortcuts", rasm.Init(&column.Column{}))
 
 	w.Bind("ctrl+k", nil)()
 
@@ -52,7 +52,7 @@ func TestWindow_RenderRaster(t *testing.T) {
 	a := app.New()
 	defer a.Close()
 
-	w := a.NewWindow("headless", column.New(column.Opt{}))
+	w := a.NewWindow("headless", &column.Column{})
 
 	var frame *gpu.Raster
 
@@ -78,8 +78,8 @@ func TestWindow_App(t *testing.T) {
 	a := app.New()
 	defer a.Close()
 
-	first := a.NewWindow("first", column.New(column.Opt{}))
-	second := a.NewWindow("second", column.New(column.Opt{}))
+	first := a.NewWindow("first", rasm.Init(&column.Column{}))
+	second := a.NewWindow("second", rasm.Init(&column.Column{}))
 	require.Same(t, a, first.App())
 
 	child := rasm.NewContext(nil)
@@ -101,7 +101,7 @@ func TestWindow_App(t *testing.T) {
 	other := app.New()
 	defer other.Close()
 
-	require.Zero(t, *rasm.Cache[widgetCache](other.NewWindow("other", column.New(column.Opt{})).Ctx))
+	require.Zero(t, *rasm.Cache[widgetCache](other.NewWindow("other", rasm.Init(&column.Column{})).Ctx))
 
 	override := rasm.NewImageCache()
 	first.Ctx.SetImageCache(override)
@@ -116,5 +116,5 @@ func TestWindow_App(t *testing.T) {
 	require.NotNil(t, second.Ctx)
 	a.Close()
 	require.Nil(t, second.Ctx)
-	require.Nil(t, a.NewWindow("late", column.New(column.Opt{})))
+	require.Nil(t, a.NewWindow("late", rasm.Init(&column.Column{})))
 }

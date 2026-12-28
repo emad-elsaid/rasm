@@ -144,10 +144,15 @@ func offerStep(n, target *Base, e input.Event, distance float32, pixels bool) bo
 
 func offerWheel(n, target *Base, e input.Event) bool {
 	if target != nil {
+		ctx := target.Ctx()
 		raw := e
 
 		raw.Lx, raw.Ly = e.X-target.X, e.Y-target.Y
 		nodeEvent(target, EvWheel, raw.Mods, &raw)
+
+		if ctx != nil && ctx.closed {
+			return true
+		}
 	}
 
 	if handler, ok := n.widget.(WheelHandler); ok {

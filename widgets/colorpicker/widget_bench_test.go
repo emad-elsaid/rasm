@@ -13,9 +13,16 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	source := swatch.New("Color", colors.Color{0.2, 0.5, 0.8, 1}, swatch.Opt{})
+	source := rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}})
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return colorpicker.New(source)
+		return rasm.Init(&colorpicker.ColorPicker{Swatch: source})
+	})
+	b.Run("square", func(b *testing.B) {
+		source.SetSquare(true)
+		source.SetAlpha(false)
+		coretest.MeasureWidget(b, func() rasm.Widget {
+			return rasm.Init(&colorpicker.ColorPicker{Swatch: source})
+		})
 	})
 }

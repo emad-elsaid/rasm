@@ -5,6 +5,7 @@ package divider
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -12,7 +13,7 @@ import (
 func TestDivider_Drag(t *testing.T) {
 	var offsets []int
 
-	d := New(Opt{OnDrag: func(dx int) { offsets = append(offsets, dx) }})
+	d := rasm.Init(&Divider{OnDrag: func(dx int) { offsets = append(offsets, dx) }})
 	s := coretest.New(d, 10, 100)
 
 	defer s.Close()

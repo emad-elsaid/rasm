@@ -1,22 +1,22 @@
 # Tree view {#treeview}
 
-Use `tree.New` from `widgets/tree` to display nested rows. Click an arrow to expand a row.
+Use `tree.Tree` from `widgets/tree` to display nested rows. Click an arrow to expand a row.
 Double-click or press `F2` to rename it. Click or drag in a toggle column.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `roots` | `[]*tree.Node` | Root rows and their descendants. |
+| `Roots` | `[]*tree.Node` | Root rows and their descendants. |
 | `Rows` | `int` | Visible rows. Defaults to 8. |
-| `Columns` | `[]string` | Toggle columns: hide, select, render, lock. |
+| `Columns` | `int` | Column count. Zero selects two columns. |
 | `OnChange` | `func(*tree.Node)` | Called after selection changes. |
 | `OnToggle` | `func(*tree.Node, string, bool)` | Toggle callback. |
 | `OnRename` | `func(item *tree.Node, name string)` | Rename callback. |
-| `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
+| `Disabled`, `Hidden` | `bool` | turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-`tree.New(roots, tree.Opt{...})` constructs the widget.
+`tree.Tree` constructs the widget.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
 

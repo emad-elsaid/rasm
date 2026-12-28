@@ -5,6 +5,7 @@ package dial
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -13,8 +14,13 @@ func TestDial_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes []float64
 
-		w := New("Pan", -30, Opt{
-			Min: -90, Max: 90, Step: 15, OnChange: func(v float64) { changes = append(changes, v) },
+		w := rasm.Init(&Dial{
+			Label:    "Pan",
+			Value:    -30,
+			Vmin:     -90,
+			Vmax:     90,
+			Step:     15,
+			OnChange: func(v float64) { changes = append(changes, v) },
 		})
 		s := coretest.New(w, 160, 180)
 
@@ -32,11 +38,14 @@ func TestDial_Drag(t *testing.T) {
 	t.Run("snap and cancel", func(t *testing.T) {
 		var changes []float64
 
-		w := New(
-			"Pan",
-			-30,
-			Opt{Min: -90, Max: 90, Step: 15, OnChange: func(v float64) { changes = append(changes, v) }},
-		)
+		w := rasm.Init(&Dial{
+			Label:    "Pan",
+			Value:    -30,
+			Vmin:     -90,
+			Vmax:     90,
+			Step:     15,
+			OnChange: func(v float64) { changes = append(changes, v) },
+		})
 		s := coretest.New(w, 160, 180)
 
 		defer s.Close()
@@ -50,7 +59,7 @@ func TestDial_Drag(t *testing.T) {
 		require.Equal(t, []float64{0, 60, -30}, changes)
 	})
 	t.Run("bottom gap holds the upper stop", func(t *testing.T) {
-		w := New("", 0, Opt{})
+		w := rasm.Init(&Dial{})
 		s := coretest.New(w, 160, 180)
 
 		defer s.Close()

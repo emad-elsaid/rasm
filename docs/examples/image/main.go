@@ -7,6 +7,7 @@ import (
 	"embed"
 	_ "image/png"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/image"
 )
@@ -22,20 +23,14 @@ func main() {
 	}
 
 	// #region image
-	picture := image.New(
-		"sample.png",
-		image.Opt{FS: assets, Fit: "contain"},
-	)
+	picture := rasm.Init(&image.Image{Source: "sample.png", FS: assets, ImageFit: rasm.FitContain})
 	// #endregion image
 	example.ShowFilled("Image", 420, 300, picture)
 }
 
 func alternate() {
 	// #region image-alternate
-	picture := image.New(
-		"sample.png",
-		image.Opt{FS: assets, Fit: "cover"},
-	)
+	picture := rasm.Init(&image.Image{Source: "sample.png", FS: assets, ImageFit: rasm.FitCover})
 	// #endregion image-alternate
 	example.ShowFilled("Image alternate", 420, 300, picture)
 }

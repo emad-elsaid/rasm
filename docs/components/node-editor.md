@@ -8,15 +8,14 @@ Scroll to zoom.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `nodes` | `[]*graphnode.GraphNode` | Graph nodes displayed on the canvas. |
+| `Nodes` | `[]*graphnode.GraphNode` | Graph nodes displayed on the canvas. |
 | `Links` | `[]nodeeditor.NodeLink` | Initial socket connections. |
-| `Height` | `*float64` | Natural height in units. Defaults to 14. |
+| `HeightUnits` | `float32` | Natural height in units. Defaults to 14. |
 | `OnLinks` | `func([]nodeeditor.NodeLink)` | Called after link changes. |
 | `OnDelete` | `func([]*graphnode.GraphNode)` | Handles deletion. With `nil`, the editor removes the nodes. |
-| `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
+| `Disabled`, `Hidden` | `bool` | turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-Construct with `nodeeditor.New(nodeeditor.Opt{...}, nodes...)`.
 `NodeLink` uses `From`/`To` node pointers and `Out`/`In` socket indexes.
 You can also identify nodes by `FromIndex`/`ToIndex`. Programmatic helpers include
 `nodeeditor.NodeLinks`, `nodeeditor.SetNodeEditorLinks`, `editor.Zoom()`, and `editor.SetZoom(z)`.

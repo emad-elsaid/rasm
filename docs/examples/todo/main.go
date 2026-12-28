@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/app"
@@ -92,46 +93,54 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 		titleColor = &list.muted
 	}
 
-	title := text.New(item.title, text.Opt{Color: titleColor, Bold: true})
-	padding, spacing := 8, 6
+	title := rasm.Init(&text.Text{Text: item.title, HasColorText: true, ColorText: titleColor.Bytes(), Bold: true})
+	description := rasm.Init(&text.Text{Text: item.description, HasColorText: true, ColorText: list.muted.Bytes()})
 
-	return box.New(box.Opt{
-		Padding: padding, Spacing: &spacing,
-	}, row.New(
-		row.Opt{Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}}},
-		checkbox.New(" ", item.done, checkbox.Opt{
-			Tooltip: tooltip.Text("Mark task complete"),
-			OnChange: func(value bool) {
-				item.done = value
-				if value {
-					title.SetTextColorF(list.muted)
-				} else {
-					title.SetTextColorF(list.accent)
-				}
+	return rasm.Init(&box.Box{
+		Padding: 8,
+		Spacing: 6,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{{}, flex.Portion(1), {}, {}, {}},
+				Content: []rasm.Widget{
+					rasm.Init(&checkbox.Checkbox{
+						Label:   " ",
+						Value:   checkbox.State(item.done),
+						Tooltip: tooltip.Text("Mark task complete"),
+						OnChange: func(value bool) {
+							item.done = value
+							if value {
+								title.SetTextColorF(list.muted)
+							} else {
+								title.SetTextColorF(list.accent)
+							}
 
-				list.updateStatus()
-			},
-		}),
-		column.New(
-			column.Opt{}, title,
-			text.New(item.description, text.Opt{Color: &list.muted}),
-		),
-		button.New("", button.Opt{
-			Icon: icons.TriaUp(), Flat: true,
-			Tooltip: tooltip.Text("Move task up"),
-			OnClick: func() { list.moveTask(item, -1) },
-		}),
-		button.New("", button.Opt{
-			Icon: icons.TriaDown(), Flat: true,
-			Tooltip: tooltip.Text("Move task down"),
-			OnClick: func() { list.moveTask(item, 1) },
-		}),
-		button.New("", button.Opt{
-			Icon: icons.X(), Flat: true,
-			Tooltip: tooltip.Text("Delete task"),
-			OnClick: func() { list.removeTask(item) },
-		}),
-	))
+							list.updateStatus()
+						},
+					}),
+					rasm.Init(&column.Column{Content: []rasm.Widget{title, description}}),
+					rasm.Init(&button.Button{
+						Icon:    icons.TriaUp(),
+						Flat:    true,
+						Tooltip: tooltip.Text("Move task up"),
+						OnClick: func() { list.moveTask(item, -1) },
+					}),
+					rasm.Init(&button.Button{
+						Icon:    icons.TriaDown(),
+						Flat:    true,
+						Tooltip: tooltip.Text("Move task down"),
+						OnClick: func() { list.moveTask(item, 1) },
+					}),
+					rasm.Init(&button.Button{
+						Icon:    icons.X(),
+						Flat:    true,
+						Tooltip: tooltip.Text("Delete task"),
+						OnClick: func() { list.removeTask(item) },
+					}),
+				},
+			}),
+		},
+	})
 }
 
 func (list *taskList) addTask(title, description string, done bool) {
@@ -145,44 +154,49 @@ func (list *taskList) addTask(title, description string, done bool) {
 
 func (list *taskList) addPanel() *panel.Panel {
 	draftTitle, draftDescription := "", ""
-	titleInput := textfield.New("Title", "", textfield.Opt{
+	titleInput := rasm.Init(&textfield.TextField{
+		Label:       "Title",
 		Placeholder: "What needs doing?",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := textarea.New("", textarea.Opt{
-		Rows: 2, OnChange: func(value string) { draftDescription = value },
-	})
-
-	return panel.New("Add a task", panel.Opt{},
-		titleInput,
-		text.New("Description (optional)", text.Opt{Color: &list.muted}),
-		descriptionInput,
-		button.New("Add task", button.Opt{
-			OnClick: func() {
-				title := strings.TrimSpace(draftTitle)
-				if title == "" {
-					return
-				}
-
-				list.addTask(title, strings.TrimSpace(draftDescription), false)
-
-				draftTitle, draftDescription = "", ""
-
-				titleInput.SetTextValue("")
-				descriptionInput.SetTextValue("")
-			},
-		}),
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
 	)
+
+	return rasm.Init(&panel.Panel{
+		Title: "Add a task",
+		Content: []rasm.Widget{
+			titleInput,
+			rasm.Init(&text.Text{Text: "Description (optional)", HasColorText: true, ColorText: list.muted.Bytes()}),
+			descriptionInput,
+			rasm.Init(&button.Button{
+				Caption: text.Text{Text: "Add task"},
+				OnClick: func() {
+					title := strings.TrimSpace(draftTitle)
+					if title == "" {
+						return
+					}
+
+					list.addTask(title, strings.TrimSpace(draftDescription), false)
+
+					draftTitle, draftDescription = "", ""
+
+					titleInput.SetTextValue("")
+					descriptionInput.SetTextValue("")
+				},
+			}),
+		},
+	})
 }
 
 func buildWindow(a *app.App) *app.Window {
 	list := taskList{
-		tasks:  column.New(column.Opt{}),
+		tasks:  rasm.Init(&column.Column{}),
 		accent: colors.Color{0.42, 0.78, 0.62, 1},
 		muted:  colors.Color{0.58, 0.61, 0.66, 1},
 	}
 
-	list.status = text.New("", text.Opt{Color: &list.accent, Bold: true})
+	list.status = rasm.Init(&text.Text{HasColorText: true, ColorText: list.accent.Bytes(), Bold: true})
 
 	controls := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -191,18 +205,31 @@ func buildWindow(a *app.App) *app.Window {
 
 	padding, spacing := 12, 8
 
-	root := column.New(column.Opt{Padding: padding, Spacing: &spacing},
-		row.New(row.Opt{Items: []flex.Item{flex.Portion(3)}},
-			column.New(column.Opt{},
-				text.New("Daybook", text.Opt{Bold: true}),
-				text.New("A calmer place for your next steps.", text.Opt{Color: &list.muted}),
-			),
-			list.status,
-		),
-		controls,
-		text.New("My tasks", text.Opt{}),
-		scroll.New(list.tasks, scroll.Opt{Height: 200}),
-	)
+	root := rasm.Init(&column.Column{
+		Padding: padding,
+		Spacing: spacing,
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(3)},
+				Content: []rasm.Widget{
+					rasm.Init(&column.Column{
+						Content: []rasm.Widget{
+							rasm.Init(&text.Text{Text: "Daybook", Bold: true}),
+							rasm.Init(&text.Text{
+								Text:         "A calmer place for your next steps.",
+								HasColorText: true,
+								ColorText:    list.muted.Bytes(),
+							}),
+						},
+					}),
+					list.status,
+				},
+			}),
+			controls,
+			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&scroll.Scroll{Content: list.tasks, Height: 200}),
+		},
+	})
 
 	return a.NewWindowWith("Daybook", [2]int{520, 600}, app.Opts{}, root)
 }

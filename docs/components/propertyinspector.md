@@ -1,7 +1,8 @@
 # Property Inspector
 
-`propertyinspector.New` binds a slice of numeric fields. Keep the same object
-order in each `Values` slice.
+`propertyinspector.PropertyInspector` binds a slice of numeric fields.
+Each field gets a permanent row with a label, editor, and keyframe control.
+Keep the field slice stable after `Init()` and use the same object order in each `Values` slice.
 
 **Mixed** shows that values differ. The number
 shows the first object's value. Mixed fields open with blank input. Entering

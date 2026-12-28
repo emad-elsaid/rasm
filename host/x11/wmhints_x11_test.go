@@ -134,7 +134,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		win, err := NewWindow("wm test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
