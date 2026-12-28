@@ -1237,6 +1237,28 @@ func TestPanel_Release(t *testing.T) {
 }
 
 func TestPanel_Cancel(t *testing.T) {
+	for _, parent := range []string{"row", "column"} {
+		for _, gesture := range []string{"press", "cross"} {
+			t.Run(parent+" append after "+gesture, func(t *testing.T) {
+				r := newDragRigIn(t, parent)
+				r.press(t, r.b)
+
+				if gesture == "cross" {
+					to := r.before(r.a)
+					r.ctx.Motion(to.X, to.Y, 0)
+					require.Same(t, r.b, r.root.Child(0))
+				}
+
+				c := New("C", Opt{})
+				require.True(t, r.root.Add(c))
+				r.ctx.CancelPress(0)
+				require.Same(t, r.a, r.root.Child(0))
+				require.Same(t, r.b, r.root.Child(1))
+				require.Same(t, c, r.root.Child(2))
+			})
+		}
+	}
+
 	for _, tc := range []struct {
 		name          string
 		from          int

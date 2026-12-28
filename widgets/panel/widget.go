@@ -24,7 +24,7 @@ type dragPoint struct{ X, Y int }
 
 // dragState is a panel's floating drag.
 type dragState struct {
-	active           bool
+	active, trailing bool
 	treeIndex, order int
 	origin           dragPoint // the panel's place at press
 	drawn            dragPoint // where the panel draws while dragged
@@ -489,10 +489,7 @@ func (n *Panel) Press(e *input.Event) int {
 		n.drag = dragState{active: true, origin: at, drawn: at}
 		if p := n.Parent(); p != nil {
 			n.drag.treeIndex = p.ChildIndex(&n.Base)
-			if n.drag.treeIndex == p.ChildCount()-1 {
-				n.drag.treeIndex = -1 // Restore at the end even if a divider appears.
-			}
-
+			n.drag.trailing = n.drag.treeIndex == p.ChildCount()-1
 			n.drag.order = panelOrder(&n.Base)
 		}
 
@@ -598,8 +595,11 @@ func (n *Panel) Cancel() {
 		return
 	}
 
-	if n.Parent() != nil && n.dragOrig >= 0 {
-		n.moveTo(n.drag.treeIndex, n.drag.order)
+	if p := n.Parent(); p != nil && n.dragOrig >= 0 {
+		if !n.moveTo(n.drag.treeIndex, n.drag.order) && n.drag.trailing {
+			// A new divider can occupy the original slot.
+			n.moveTo(p.ChildCount()-1, n.drag.order)
+		}
 	}
 
 	panelEndDrag(n)
@@ -852,12 +852,12 @@ func (n *Panel) moveAcross(target *rasm.Base) {
 	n.moveTo(to, other)
 }
 
-func (n *Panel) moveTo(index, order int) {
+func (n *Panel) moveTo(index, order int) bool {
 	parent, ok := n.ParentWidget().(interface {
 		Move(child rasm.Widget, index int) bool
 	})
 	if !ok || !parent.Move(n, index) {
-		return
+		return false
 	}
 
 	if owner, ok := parent.(itemOwner); ok {
@@ -867,6 +867,8 @@ func (n *Panel) moveTo(index, order int) {
 			owner.SetItem(n, item)
 		}
 	}
+
+	return true
 }
 
 func (n *Panel) headerChildren() []*rasm.Base {
