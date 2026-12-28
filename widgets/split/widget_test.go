@@ -253,6 +253,29 @@ func TestSplit_InitFor(t *testing.T) {
 }
 
 func TestSplit_SetResizable(t *testing.T) {
+	t.Run("Cancel a grabbed divider borrowed by a popup", func(t *testing.T) {
+		w := &Split{Left: &text.Text{}, Right: &text.Text{}, Resizable: true, InitialRatio: 0.5}
+		s := coretest.New(w, 1010, 100)
+
+		defer s.Close()
+
+		s.Press(505, 40, 0)
+		s.Motion(605, 40, 0)
+		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+
+		grip := w.Divider()
+		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: &grip.Base}
+		s.Ctx.Popups.Open(panel, w, nil)
+		require.Same(t, &panel.Base, grip.Parent())
+		require.Same(t, &grip.Base, s.Ctx.Grab)
+
+		w.SetResizable(false)
+		require.InDelta(t, 0.5, w.Factor(), 1e-6)
+		require.Nil(t, s.Ctx.Grab)
+		require.Nil(t, grip.Parent())
+		require.Nil(t, w.Divider())
+	})
+
 	t.Run("Host cancels resize during the first pane update", func(t *testing.T) {
 		left, right := &text.Text{}, &text.Text{}
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
