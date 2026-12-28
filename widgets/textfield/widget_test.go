@@ -147,6 +147,21 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("live typing undoes as one group", func(t *testing.T) {
+		field := New("", "", Opt{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "ab", field.Text)
+		s.Key("", "Return", 0)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+	})
+
 	t.Run("ReopenOnCommit", func(t *testing.T) {
 		field := New("", "", Opt{})
 		s := coretest.New(field, 200, 30)

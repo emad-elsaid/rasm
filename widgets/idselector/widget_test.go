@@ -169,6 +169,35 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("consecutive pastes into an inactive field", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "missing", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Motion(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.SetClipboard("missing2")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "missing2", n.Value())
+
+		s.SetClipboard("B")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Nil(t, n.name.Edit)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, idBrowseValue(n.browse))
+		require.Equal(t, "missing2", n.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing", n.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "missing2", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, []string{"A", "B"}, n.Names())
+	})
+
 	t.Run("consecutive commits from unmatched to selected", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "missing", Opt{})
 		s := coretest.New(n, 320, 40)
