@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -97,13 +98,25 @@ func TestSession_Close(t *testing.T) {
 		b := checkbox.New("value", false, checkbox.Opt{})
 		s := coretest.New(b, 150, 60)
 
-		b.OnChange = s.Close
+		var events []rasm.Event
+
+		b.OnChange = func() {
+			s.Close()
+			require.Nil(t, b.Ctx())
+
+			next := coretest.New(b, 150, 60)
+			t.Cleanup(next.Close)
+
+			next.Ctx.Tap = func(e rasm.Event) { events = append(events, e) }
+		}
 
 		x, y := float32(b.X+b.W/2), float32(b.Y+b.H/2)
 		s.Touch(1, input.TouchDown, x, y, 0)
 		s.Touch(1, input.TouchUp, x, y, 0)
 
-		require.Nil(t, b.Ctx())
+		require.NotNil(t, b.Ctx())
+		require.NotSame(t, s.Ctx, b.Ctx())
+		require.Empty(t, events)
 		require.Nil(t, s.Ctx.Grab)
 		require.False(t, s.Ctx.History.Undo())
 	})
