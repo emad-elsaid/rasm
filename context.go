@@ -991,7 +991,7 @@ func (ctx *Context) DismissHover() int {
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	if ctx.hoverLayer != nil || ctx.Grab != nil {
+	if ctx.closed || ctx.hoverLayer != nil || ctx.Grab != nil {
 		return
 	}
 
