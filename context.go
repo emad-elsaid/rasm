@@ -370,6 +370,8 @@ func (ctx *Context) Free() {
 		ctx.RD.closeShaders()
 
 		ctx.RD.lastFrame = nil
+		ctx.RD.measureText = nil
+		ctx.RD.metricsID = nil
 	}
 
 	ctx.releaseImages()

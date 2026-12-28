@@ -750,6 +750,23 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("release backend text metrics", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		r := gpu.NewRaster(100, 40)
+		r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+			return 42, true
+		}})
+
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.True(t, ctx.RD.UsesBackendMetrics())
+		require.Same(t, r.TextMetricsID(), ctx.RD.TextMetricsID())
+
+		ctx.Free()
+		require.False(t, ctx.RD.UsesBackendMetrics())
+		require.Nil(t, ctx.RD.TextMetricsID())
+	})
+
 	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
 		view := &closingViewport{}
 		InitBase(view, view.Component())
