@@ -1005,7 +1005,52 @@ func TestContext_TakeFocus(t *testing.T) {
 	}
 }
 
+type touchEditor struct {
+	textfield.TextField
+	overlay rasm.Widget
+}
+
+func (w *touchEditor) TouchOverlay() rasm.Widget {
+	return w.overlay
+}
+
 func TestContext_InKey(t *testing.T) {
+	for _, key := range []string{"Ctrl+X", "Delete"} {
+		t.Run("host transfers focus during menu dismissal "+key, func(t *testing.T) {
+			editor := textfield.New("", "draft", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+
+			menu := newDot()
+
+			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+				s.Ctx.Popups.Open(menu, editor, nil)
+			})
+			s.Ctx.ContextMenu(10, 10, 0)
+			require.Same(t, &menu.Base, s.Ctx.Popups.At(0))
+
+			replacement := textfield.New("", "keep", textfield.Opt{})
+			host := s.Ctx.Host
+			s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+				if menu.Parent() == nil {
+					s.Ctx.SetHost(host)
+					s.Ctx.Popups.Open(replacement, editor, nil)
+					s.Ctx.FocusNode(replacement)
+				}
+			}})
+
+			mods, sym := input.ParseCombo(key)
+			s.Key("", sym, mods)
+			require.Same(t, &replacement.Base, s.Ctx.Focus)
+			require.Equal(t, "keep", replacement.Edit.Text)
+			s.Key("", sym, mods)
+			require.Empty(t, replacement.Edit.Text)
+		})
+	}
+
 	for _, key := range []string{"Ctrl+S", "x"} {
 		t.Run("focused parent survives child replacement "+key, func(t *testing.T) {
 			s := coretest.New(newDot(), 400, 300)
@@ -1053,6 +1098,33 @@ func TestContext_InKey(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("touch replacement waits for the next key", func(t *testing.T) {
+		editor := &touchEditor{overlay: newDot()}
+		editor.InitFor(editor)
+
+		s := coretest.New(editor, 400, 300)
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+
+		replacement := &popupProbe{}
+		rasm.InitBase(replacement)
+
+		popup := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+			s.Ctx.Popups.Open(replacement, editor.overlay, nil)
+
+			return 0
+		}})
+		s.Ctx.Popups.Open(popup, editor.overlay, nil)
+		s.Key("x", "x", 0)
+		require.Same(t, &replacement.Base, s.Ctx.Popups.At(0))
+		require.Equal(t, "x", editor.Edit.Text)
+		s.Key("y", "y", 0)
+		require.Equal(t, 1, replacement.keys)
+		require.Equal(t, "x", editor.Edit.Text)
+	})
+
 	for _, tc := range []struct {
 		phase, key, chars string
 	}{

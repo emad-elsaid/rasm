@@ -263,13 +263,13 @@ func (s *PopupStack) captures(target *Base) bool {
 }
 
 func (s *PopupStack) capturesKeys(popups []*Base) bool {
-	if s.touchOwned() {
-		return true
-	}
-
 	for i, popup := range popups {
 		if s.At(i) != popup {
 			return false
+		}
+
+		if i == 0 && s.touchOwned() {
+			return true
 		}
 
 		p := PopupPlaceOf(popup)
@@ -306,7 +306,9 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 		if menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
 			s.CloseAfter(s.At(s.Index(menu) - 1))
 
-			return 0, false, changed
+			next := s.At(s.Len() - 1)
+
+			return 0, false, changed || next != nil && !slices.Contains(original, next)
 		}
 	}
 
