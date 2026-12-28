@@ -28,6 +28,7 @@ type VirtualList struct {
 	heights       heights
 	pending       map[int]bool
 	mounted       rasm.ChildList
+	removing      []*rasm.Base
 	gaps          []int // Missing model indices until the next layout.
 	start         int   // Start of the mounted model range.
 	first         int   // Scroll anchor for the next layout.
@@ -465,20 +466,18 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 		defer func() { v.arranging = false }()
 	}
 
-	// Focus cleanup sees departing rows still linked; motion cleanup sees the gaps.
+	// Only departures still occupying a slot offset the published gaps.
 	leaving := 0
 
-	if v.discard {
-		for _, row := range v.ChildBases() {
-			if row.Detaching() {
-				leaving++
-			}
+	for _, row := range v.removing {
+		if v.ChildIndex(row) >= 0 {
+			leaving++
 		}
 	}
 
 	for slot := v.ChildCount() - 1; slot >= 0; slot = min(slot, v.ChildCount()) - 1 {
 		row := v.ChildBase(slot)
-		if row.Detaching() {
+		if slices.Contains(v.removing, row) {
 			leaving--
 
 			continue
@@ -487,7 +486,7 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 		active := slot - leaving
 		i := v.modelIndex(active)
 
-		if i >= first && i < last && !refresh[i] {
+		if row.Detaching() || (i >= first && i < last && !refresh[i]) {
 			continue
 		}
 
@@ -495,10 +494,20 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 			v.gaps = slices.Insert(v.gaps, i-v.start-active, i)
 		}
 
-		if v.mounted.Remove(row) {
+		if v.remove(row) {
 			row.Free()
 		}
 	}
+}
+
+// Remove can dismiss a borrowed row's popup before marking the row as detaching.
+func (v *VirtualList) remove(row *rasm.Base) bool {
+	n := len(v.removing)
+
+	v.removing = append(v.removing, row)
+	defer func() { v.removing = slices.Delete(v.removing, n, n+1) }()
+
+	return v.mounted.Remove(row)
 }
 
 // Stable keys grow backward for prepends and forward for appends.

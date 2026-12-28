@@ -626,7 +626,7 @@ func TestVirtualList_Mount(t *testing.T) {
 		require.Same(t, third, v.Child(2))
 	})
 
-	for _, phase := range []string{"focus cleanup", "motion cleanup", "mount interrupt"} {
+	for _, phase := range []string{"focus cleanup", "popup cleanup", "motion cleanup", "mount interrupt"} {
 		t.Run("truncate and refill from "+phase, func(t *testing.T) {
 			v := trackedList(false)
 			s := coretest.New(v, 200, 100)
@@ -641,7 +641,12 @@ func TestVirtualList_Mount(t *testing.T) {
 			}
 
 			switch phase {
-			case "focus cleanup":
+			case "focus cleanup", "popup cleanup":
+				if phase == "popup cleanup" {
+					s.Ctx.Popups.Open(popoverpanel.New(&v.Base, &row.Base), v, nil)
+					require.True(t, row.Borrowed())
+				}
+
 				row.clear = refill
 				require.True(t, s.Ctx.TakeFocus(row))
 			case "motion cleanup":
