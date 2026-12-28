@@ -30,6 +30,7 @@ type CodeEditor struct {
 	choice      int
 	source      string
 	start, end  int
+	markerEnd   int
 }
 
 // New creates a source editor with eight visible rows by default.
@@ -124,8 +125,20 @@ func (w *CodeEditor) Fold(first, last int) bool {
 	}
 
 	w.choices = nil
-	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
-	textarea.SetCaret(&w.Textarea, w.start)
+
+	setMarker := func(marker string) {
+		w.markerEnd = w.start + len(marker)
+		w.Textarea.SetTextValue(s[:w.start] + marker + s[w.end:])
+		textarea.SetCaret(&w.Textarea, w.start)
+	}
+
+	setMarker("…")
+
+	if textarea.Caret(&w.Textarea) != w.start {
+		// A word joiner breaks the grapheme without adding visible space.
+		setMarker("\u2060…")
+	}
+
 	w.style()
 
 	return true
@@ -241,11 +254,15 @@ func (w *CodeEditor) sourceOffset(i int) int {
 		return i
 	}
 
-	return w.end + max(0, i-w.start-len("…"))
+	if i < w.markerEnd {
+		return w.start
+	}
+
+	return w.end + i - w.markerEnd
 }
 
 func (w *CodeEditor) replace(s string) {
-	w.source, w.start, w.end = "", 0, 0
+	w.source, w.start, w.end, w.markerEnd = "", 0, 0, 0
 	w.Textarea.SetTextValue(s)
 }
 
@@ -378,7 +395,7 @@ func (w *CodeEditor) style() {
 				valid = slices.Clip(valid)
 			}
 
-			delta := w.end - w.start - len("…")
+			delta := w.end - w.markerEnd
 
 			span.Start, span.End = max(span.Start, w.end)-delta, span.End-delta
 		}

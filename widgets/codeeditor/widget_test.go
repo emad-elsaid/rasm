@@ -145,6 +145,16 @@ func TestCodeEditor_IndexAt(t *testing.T) {
 	require.Equal(t, len("a\nlong line"), hit(len("a…")))
 	require.Equal(t, "a…\nz", w.Textarea.TextValue())
 
+	t.Run("CRLF marker after a prepend character", func(t *testing.T) {
+		w.SetTextValue("A\u0600\r\nhidden\r\nz")
+		require.True(t, w.Fold(0, 1))
+		s.Frame()
+
+		marker := strings.Index(w.Textarea.TextValue(), "…")
+		require.Equal(t, len("A\u0600"), hit(marker))
+		require.Equal(t, len("A\u0600\r\nhidden"), hit(marker+len("…")))
+	})
+
 	t.Run("CRLF marker edges", func(t *testing.T) {
 		w.SetTextValue("a\r\nlong line\r\nz")
 		require.True(t, w.Fold(0, 1))
@@ -165,6 +175,18 @@ func TestCodeEditor_IndexAt(t *testing.T) {
 
 func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
+
+	t.Run("type after a prepend character before CRLF", func(t *testing.T) {
+		w := New("A\u0600\r\nhidden\r\nz", Opt{})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		require.True(t, ctx.TakeFocus(w))
+		require.True(t, w.Fold(0, 1))
+		ctx.Key("x", "x", 0)
+		require.Equal(t, "A\u0600x\r\nhidden\r\nz", w.TextValue())
+	})
 
 	t.Run("edit inside visible grapheme", func(t *testing.T) {
 		w := New("a\nhidden\ne\u0301", Opt{})
