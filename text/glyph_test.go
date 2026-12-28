@@ -234,6 +234,10 @@ func TestRun_Glyphs(t *testing.T) {
 			{"fi", 0},
 			{"Hello World", int(TextSnap)},
 			{"i j k", int(TextSnap) | FontItalic},
+			{"السلام عليكم", int(TextSnap)},
+			{"السَّلَامُ", 0},
+			{"ملف 123 main.go", int(TextSnap)},
+			{"پاکستان", int(TextSnap)},
 		} {
 			t.Run(tc.text, func(t *testing.T) {
 				run, width := fonts.PrepareText("", tc.flags, 16, tc.text)
@@ -245,6 +249,7 @@ func TestRun_Glyphs(t *testing.T) {
 
 				glyphs := run.Glyphs()
 				require.NotEmpty(t, glyphs, "every glyph has ink")
+				require.False(t, glyphsOverlap(glyphs))
 
 				got := make([]byte, w*h)
 				phases := map[int]bool{}

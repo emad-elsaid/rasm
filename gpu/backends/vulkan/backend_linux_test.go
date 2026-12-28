@@ -383,6 +383,7 @@ func TestBackend_Sink(t *testing.T) {
 
 		draw(back.Sink())
 		require.Len(t, back.atlasPages, 1)
+
 		page := back.atlasPages[0]
 
 		draw(back.Sink())
@@ -395,6 +396,41 @@ func TestBackend_Sink(t *testing.T) {
 
 		diff, _ := parity.RGBDiff(got, ref.Pixels())
 		require.LessOrEqual(t, diff, 1)
+	})
+
+	t.Run("ArabicAtlas", func(t *testing.T) {
+		back := headlessBackend(t, Config{MaxTextures: 1})
+		defer back.Close()
+
+		draw := func(s gpu.Sink, flags int) {
+			s.BeginFrame(320, 192)
+			s.ClearRect(0, 0, 320, 192, [4]float32{0, 0, 0, 1})
+			s.Font("", flags)
+
+			for i, label := range []string{"ب بِ بب ببب", "السَّلَامُ عليكم", "ملف 123 main.go", "مرحبا بالعالم"} {
+				s.Text(4, float32(i*46+32), label, 24, [4]float32{1, 1, 1, 1})
+			}
+
+			require.NoError(t, s.EndFrame())
+		}
+
+		for _, flags := range []int{0, int(gpu.TextSnap)} {
+			ref := gpu.NewRaster(320, 192)
+			draw(gpu.NewSoftwareBackend(ref).Sink(), flags)
+			draw(back.Sink(), flags)
+
+			count := back.atlas.Len()
+			require.Positive(t, count)
+			draw(back.Sink(), flags)
+			require.Equal(t, count, back.atlas.Len())
+			require.Zero(t, back.texts.Len())
+
+			got := make([]uint32, 320*192)
+			require.NoError(t, back.ReadFrame(got))
+
+			diff, _ := parity.RGBDiff(got, ref.Pixels())
+			require.LessOrEqual(t, diff, 1)
+		}
 	})
 
 	t.Run("GlyphAtlasParity", func(t *testing.T) {

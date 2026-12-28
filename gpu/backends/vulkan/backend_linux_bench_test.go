@@ -16,9 +16,11 @@ func BenchmarkBackend_Sink(b *testing.B) {
 	b.Run("SnappedLabels", func(b *testing.B) {
 		back, err := New()
 		require.NoError(b, err)
+
 		defer back.Close()
 
 		var labels [320]string
+
 		for i := range labels {
 			labels[i] = "file_" + strconv.Itoa(i) + ".go"
 		}
