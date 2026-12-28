@@ -156,6 +156,7 @@ func TestTextField_Key(t *testing.T) {
 		field = New("", "", Opt{Live: true, OnChange: func(value string) {
 			changes = append(changes, value)
 			if value == "ab" {
+				field.Ctx().Motion(10, 10, 0)
 				field.FromText("AB")
 			}
 		}})

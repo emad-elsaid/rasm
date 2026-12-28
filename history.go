@@ -94,7 +94,7 @@ func (h *History) forget(subtree *Base) {
 
 func (h *History) endInput() {
 	h.inInput--
-	if h.pos == 0 || h.pos != len(h.entries) {
+	if h.inInput != 0 || h.pos == 0 || h.pos != len(h.entries) {
 		return
 	}
 
