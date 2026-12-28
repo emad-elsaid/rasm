@@ -8,15 +8,16 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 )
 
-// NoSpace requests a one-pixel separator instead of the default half unit.
-const NoSpace = -1
-
 // Separator reserves space with an optional dividing line.
 type Separator struct {
+	rasm.Base
+
 	Vertical, Line bool
 	Factor         float64
-	rasm.Base
 }
+
+// NoSpace requests a one-pixel separator instead of the default half unit.
+const NoSpace = -1
 
 // Init binds the separator at its final address.
 func (w *Separator) Init() {

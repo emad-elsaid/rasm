@@ -22,17 +22,6 @@ type Number interface {
 // Spline interpolates the middle samples at t; integer samples use a segment-relative origin.
 type Spline func(before, from, to, after, t float64) float64
 
-// CatmullRom matches tangents in segment coordinates; unequal durations can change velocity at a key.
-func CatmullRom(a, b, c, d, t float64) float64 {
-	scale := 1.0
-	if max(math.Abs(a), math.Abs(b), math.Abs(c), math.Abs(d)) > math.MaxFloat64/32 {
-		scale = 32
-		a, b, c, d = a/scale, b/scale, c/scale, d/scale
-	}
-
-	return scale * (b + t*0.5*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))))
-}
-
 type timedKey[T Number] struct {
 	previous *timedKey[T]
 	time     float64
@@ -50,6 +39,7 @@ type path[T Number] struct {
 
 type numericTrack[T Number] struct {
 	path[T]
+
 	set     func(T)
 	last    T
 	written bool
@@ -59,6 +49,7 @@ type numericTrack[T Number] struct {
 // Animation is a reusable preset whose builder methods return independent definitions.
 type Animation[T Number] struct {
 	path[T]
+
 	get             func() T
 	set             func(T)
 	key             any
@@ -69,6 +60,17 @@ type Animation[T Number] struct {
 	timed           *timedKey[T]
 	vars            MotionVars
 	essential       bool
+}
+
+// CatmullRom matches tangents in segment coordinates; unequal durations can change velocity at a key.
+func CatmullRom(a, b, c, d, t float64) float64 {
+	scale := 1.0
+	if max(math.Abs(a), math.Abs(b), math.Abs(c), math.Abs(d)) > math.MaxFloat64/32 {
+		scale = 32
+		a, b, c, d = a/scale, b/scale, c/scale, d/scale
+	}
+
+	return scale * (b + t*0.5*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))))
 }
 
 // New starts an unbound preset. Bind it with Setter before playing.

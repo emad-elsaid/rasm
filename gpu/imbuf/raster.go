@@ -8,6 +8,23 @@ import (
 	"image/draw"
 )
 
+// FromImage copies an image into a premultiplied ARGB buffer.
+func FromImage(img image.Image) *ImBuf {
+	return copyRaster(img, false)
+}
+
+// Premul16 converts straight channels to ARGB using 16-bit intermediates.
+func Premul16(r, g, b, a uint8) uint32 {
+	if a == 0 {
+		return 0
+	}
+
+	a16 := uint32(a) * 0x10201
+	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
+
+	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
+}
+
 func rasterFormat(name string) int {
 	switch name {
 	case "png":
@@ -43,11 +60,6 @@ func decodeRaster(data []byte, plan ImagePlan) (*ImBuf, error) {
 	return copyRaster(img, name == "png" || name == "bmp"), nil
 }
 
-// FromImage copies an image into a premultiplied ARGB buffer.
-func FromImage(img image.Image) *ImBuf {
-	return copyRaster(img, false)
-}
-
 func copyRaster(img image.Image, precise bool) *ImBuf {
 	if img == nil {
 		return nil
@@ -81,16 +93,4 @@ func copyRaster(img image.Image, precise bool) *ImBuf {
 	}
 
 	return ib
-}
-
-// Premul16 converts straight channels to ARGB using 16-bit intermediates.
-func Premul16(r, g, b, a uint8) uint32 {
-	if a == 0 {
-		return 0
-	}
-
-	a16 := uint32(a) * 0x10201
-	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
-
-	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
 }

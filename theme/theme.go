@@ -6,19 +6,6 @@ import "time"
 
 //go:generate go run ../scripts/presets.go
 
-// DefaultMotion returns the shared control timings for both presets.
-func DefaultMotion() Motion {
-	return Motion{
-		Press:     Transition{Duration: 60 * time.Millisecond},
-		Hover:     Transition{Duration: 100 * time.Millisecond},
-		Color:     Transition{Duration: 120 * time.Millisecond},
-		Switch:    Transition{Duration: 160 * time.Millisecond, Smooth: true},
-		Selection: Transition{Duration: 180 * time.Millisecond},
-		Expansion: Transition{Duration: 200 * time.Millisecond},
-		Reorder:   Transition{Duration: 220 * time.Millisecond},
-	}
-}
-
 // Theme defines widget styles and interface colors.
 type Theme struct {
 	Motion Motion
@@ -38,4 +25,17 @@ type Theme struct {
 	NodeSelected, NodeActive [4]uint8
 	AreaHeader                                       [4]uint8
 	EditorBorder, EditorOutline, EditorOutlineActive [4]uint8
+}
+
+// DefaultMotion returns the shared control timings for both presets.
+func DefaultMotion() Motion {
+	return Motion{
+		Press:     Transition{Duration: 60 * time.Millisecond},
+		Hover:     Transition{Duration: 100 * time.Millisecond},
+		Color:     Transition{Duration: 120 * time.Millisecond},
+		Switch:    Transition{Duration: 160 * time.Millisecond, Smooth: true},
+		Selection: Transition{Duration: 180 * time.Millisecond},
+		Expansion: Transition{Duration: 200 * time.Millisecond},
+		Reorder:   Transition{Duration: 220 * time.Millisecond},
+	}
 }

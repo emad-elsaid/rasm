@@ -27,17 +27,6 @@ type Field struct {
 	Keyed  bool
 }
 
-// Mixed reports whether the selection has differing values.
-func (f Field) Mixed() bool {
-	for i, v := range f.Values {
-		if i > 0 && v != f.Values[0] {
-			return true
-		}
-	}
-
-	return false
-}
-
 type fieldRow struct {
 	field  *Field
 	group  row.Row
@@ -49,12 +38,24 @@ type fieldRow struct {
 
 // PropertyInspector binds editable rows to a caller-owned slice of fields.
 type PropertyInspector struct {
-	Fields []Field
 	rasm.Base
+
+	Fields       []Field
 	layout       flex.Layout
 	rows         []fieldRow
 	drag, target int
 	OnChange     func(int)
+}
+
+// Mixed reports whether the selection has differing values.
+func (f Field) Mixed() bool {
+	for i, v := range f.Values {
+		if i > 0 && v != f.Values[0] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Init binds the propertyinspector at its final address.

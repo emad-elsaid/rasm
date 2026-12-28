@@ -36,6 +36,8 @@ type scene struct {
 	radios  []*radio.Radio
 }
 
+const W, H = 760, 520
+
 func newPanel(name, category string, pinned bool) *panel.Panel {
 	p := rasm.Init(&panel.Panel{Title: text.Text{String: name}})
 
@@ -196,8 +198,6 @@ func (s *scene) addImage() {
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 }
-
-const W, H = 760, 520
 
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")

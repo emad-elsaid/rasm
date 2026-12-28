@@ -21,46 +21,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
-	t.Helper()
-
-	editor := rasm.Init(&NodeEditor{})
-	require.NotNil(t, editor)
-
-	ctx := rasm.NewContext(editor)
-	require.True(t, ctx.SetTheme("dark"))
-	ctx.SetScale(1)
-
-	ctx.WinW, ctx.WinH = w, h
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, editor
-}
-
-func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items []string) *graphnode.GraphNode {
-	t.Helper()
-
-	node := rasm.Init(&graphnode.GraphNode{})
-	require.NotNil(t, node)
-
-	node.Label.String = label
-
-	node.Items = append([]string(nil), items...)
-	node.SetPos(float64(x), float64(y))
-	node.SetWidth(140)
-	require.True(t, editor.Add(node))
-
-	return node
-}
-
-// nodeLayout lays out the editor without fitting the view to its nodes.
-func nodeLayout(t *testing.T, ctx *rasm.Context, editor *NodeEditor, panx, pany, zoom float32) {
-	t.Helper()
-	editor.SetPan(float64(panx), float64(pany))
-	editor.SetZoom(float64(zoom))
-	ctx.Layout()
-}
-
 func TestNodeEditor_Arrange(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	defer ctx.Free()
@@ -75,31 +35,6 @@ func TestNodeEditor_Arrange(t *testing.T) {
 	want := rasm.R(37.875, 59.75, 150, 24.5)
 	require.Equal(t, want, body.LayoutRect)
 	require.Equal(t, want.Snap(), rasm.NodeRect(body))
-}
-
-func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (centerX, centerY int) {
-	x, y, w, _ := graphnode.ScreenRect(editor, n)
-
-	return int(x + w/2), int(y + 45)
-}
-
-func nodePx(r *gpu.Raster, x, y int) uint32 {
-	return pxAt(r, x, y)
-}
-
-func nodeRGBA(c [4]uint8) uint32 {
-	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
-}
-
-func nodeNear(a uint32, c [4]uint8, d int) bool {
-	ar, ag, ab := int((a>>16)&255), int((a>>8)&255), int(a&255)
-	for _, v := range [][3]int{{ar, int(c[0]), d}, {ag, int(c[1]), d}, {ab, int(c[2]), d}} {
-		if v[0]-v[1] > v[2] || v[1]-v[0] > v[2] {
-			return false
-		}
-	}
-
-	return true
 }
 
 func TestNodeEditor_Node(t *testing.T) {
@@ -306,16 +241,6 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 	})
 }
 
-func clickWidget(t *testing.T, ctx *rasm.Context, w rasm.Widget) {
-	t.Helper()
-
-	child := w.BaseWidget()
-	x, y := child.X+child.W/2, child.Y+child.H/2
-	require.Same(t, child, rasm.Hit(ctx.Root, x, y))
-	ctx.Press(x, y, 0)
-	ctx.Release(x, y, 0)
-}
-
 func TestNodeEditor_Gesture(t *testing.T) {
 	t.Run("GraphBodyGestures", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
@@ -368,94 +293,6 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
 		require.NotEqual(t, before, editor.data.zoom, "the editor gesture zooms")
 	})
-}
-
-func pxAt(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
-func checkBoxSelection(t *testing.T, ctx *rasm.Context, editor *NodeEditor) {
-	t.Helper()
-
-	// a box over everything selects all; a click on empty space clears.
-	x0, y0 := sx(editor, 20), sy(editor, 20)
-	x1, y1 := sx(editor, 600), sy(editor, 450)
-
-	ctx.Press(int(x0), int(y0), 0)
-	ctx.Motion(int(x1), int(y1), 0)
-	ctx.Release(int(x1), int(y1), 0)
-
-	for _, kid := range editor.nodes {
-		require.True(t, kid.IsSelected())
-	}
-
-	ex, ey := sx(editor, 620), sy(editor, 470)
-	ctx.Press(int(ex), int(ey), 0)
-	ctx.Release(int(ex), int(ey), 0)
-
-	for _, kid := range editor.nodes {
-		require.False(t, kid.IsSelected())
-	}
-}
-
-func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *graphnode.GraphNode) {
-	t.Helper()
-
-	// dragging a float field steps 0.01 per pixel; the last value is written.
-	ax, ay := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 0)))
-	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+10, ay, 0)
-	ctx.Release(ax+10, ay, 0)
-
-	so, _ := n.Socket(true, 0)
-	require.Equal(t, "0.600", so.Value)
-
-	// Ctrl quantizes the float to 0.1.
-	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+17, ay, input.Ctrl)
-	ctx.Release(ax+17, ay, input.Ctrl)
-
-	so, _ = n.Socket(true, 0)
-	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
-
-	// an int field steps 1/16 per pixel and writes an integer.
-	ix, iy := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 1)))
-	ctx.Press(ix, iy, 0)
-	ctx.Motion(ix+16, iy, 0)
-	ctx.Release(ix+16, iy, 0)
-
-	so, _ = n.Socket(true, 1)
-	require.Equal(t, "4", so.Value)
-	require.Equal(t, "i|Count|int|4", n.Items[so.Item])
-}
-
-func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *graphnode.GraphNode) {
-	t.Helper()
-
-	// the link's inner color (float gray) at its midpoint.
-	lx0, ly0, ok := graphnode.SocketPos(editor, a, false, 0)
-	require.True(t, ok)
-
-	lx1, ly1, ok := graphnode.SocketPos(editor, b, true, 0)
-	require.True(t, ok)
-
-	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
-
-	foundLink := false
-	for y := my - 2; y <= my+2 && !foundLink; y++ {
-		for x := mx - 2; x <= mx+2; x++ {
-			p := nodePx(r, x, y)
-			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
-
-			if min(rr, gg, bb) > 120 && max(rr, gg, bb) < 190 {
-				foundLink = true
-
-				break
-			}
-		}
-	}
-
-	require.True(t, foundLink, "link inner color not found at %d,%d", mx, my)
 }
 
 func TestNodeEditor_Press(t *testing.T) {
@@ -877,21 +714,6 @@ func TestNodeLinks(t *testing.T) {
 	require.Empty(t, NodeLinks(editor))
 
 	_ = ctx
-}
-
-func managedNode(t *testing.T) *graphnode.GraphNode {
-	t.Helper()
-
-	owner := &struct {
-		rasm.Base
-		nodes rasm.ChildList
-	}{}
-	rasm.InitBase(owner, &owner.nodes)
-
-	node := &graphnode.GraphNode{Label: text.Text{String: "Managed"}}
-	require.True(t, owner.nodes.Add(node))
-
-	return node
 }
 
 func TestInsert(t *testing.T) {
@@ -1492,4 +1314,183 @@ func TestInput(t *testing.T) {
 		SetNodeEditorLinks(editor, nil)
 		require.Equal(t, []int{1, 1, 0, 0}, received)
 	})
+}
+
+func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
+	t.Helper()
+
+	editor := rasm.Init(&NodeEditor{})
+	require.NotNil(t, editor)
+
+	ctx := rasm.NewContext(editor)
+	require.True(t, ctx.SetTheme("dark"))
+	ctx.SetScale(1)
+
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
+
+	return ctx, editor
+}
+
+func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items []string) *graphnode.GraphNode {
+	t.Helper()
+
+	node := rasm.Init(&graphnode.GraphNode{})
+	require.NotNil(t, node)
+
+	node.Label.String = label
+
+	node.Items = append([]string(nil), items...)
+	node.SetPos(float64(x), float64(y))
+	node.SetWidth(140)
+	require.True(t, editor.Add(node))
+
+	return node
+}
+
+// nodeLayout lays out the editor without fitting the view to its nodes.
+func nodeLayout(t *testing.T, ctx *rasm.Context, editor *NodeEditor, panx, pany, zoom float32) {
+	t.Helper()
+	editor.SetPan(float64(panx), float64(pany))
+	editor.SetZoom(float64(zoom))
+	ctx.Layout()
+}
+
+func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (centerX, centerY int) {
+	x, y, w, _ := graphnode.ScreenRect(editor, n)
+
+	return int(x + w/2), int(y + 45)
+}
+
+func nodePx(r *gpu.Raster, x, y int) uint32 {
+	return pxAt(r, x, y)
+}
+
+func nodeRGBA(c [4]uint8) uint32 {
+	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+}
+
+func nodeNear(a uint32, c [4]uint8, d int) bool {
+	ar, ag, ab := int((a>>16)&255), int((a>>8)&255), int(a&255)
+	for _, v := range [][3]int{{ar, int(c[0]), d}, {ag, int(c[1]), d}, {ab, int(c[2]), d}} {
+		if v[0]-v[1] > v[2] || v[1]-v[0] > v[2] {
+			return false
+		}
+	}
+
+	return true
+}
+
+func clickWidget(t *testing.T, ctx *rasm.Context, w rasm.Widget) {
+	t.Helper()
+
+	child := w.BaseWidget()
+	x, y := child.X+child.W/2, child.Y+child.H/2
+	require.Same(t, child, rasm.Hit(ctx.Root, x, y))
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+}
+
+func pxAt(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func checkBoxSelection(t *testing.T, ctx *rasm.Context, editor *NodeEditor) {
+	t.Helper()
+
+	// a box over everything selects all; a click on empty space clears.
+	x0, y0 := sx(editor, 20), sy(editor, 20)
+	x1, y1 := sx(editor, 600), sy(editor, 450)
+
+	ctx.Press(int(x0), int(y0), 0)
+	ctx.Motion(int(x1), int(y1), 0)
+	ctx.Release(int(x1), int(y1), 0)
+
+	for _, kid := range editor.nodes {
+		require.True(t, kid.IsSelected())
+	}
+
+	ex, ey := sx(editor, 620), sy(editor, 470)
+	ctx.Press(int(ex), int(ey), 0)
+	ctx.Release(int(ex), int(ey), 0)
+
+	for _, kid := range editor.nodes {
+		require.False(t, kid.IsSelected())
+	}
+}
+
+func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *graphnode.GraphNode) {
+	t.Helper()
+
+	// dragging a float field steps 0.01 per pixel; the last value is written.
+	ax, ay := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 0)))
+	ctx.Press(ax, ay, 0)
+	ctx.Motion(ax+10, ay, 0)
+	ctx.Release(ax+10, ay, 0)
+
+	so, _ := n.Socket(true, 0)
+	require.Equal(t, "0.600", so.Value)
+
+	// Ctrl quantizes the float to 0.1.
+	ctx.Press(ax, ay, 0)
+	ctx.Motion(ax+17, ay, input.Ctrl)
+	ctx.Release(ax+17, ay, input.Ctrl)
+
+	so, _ = n.Socket(true, 0)
+	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
+
+	// an int field steps 1/16 per pixel and writes an integer.
+	ix, iy := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 1)))
+	ctx.Press(ix, iy, 0)
+	ctx.Motion(ix+16, iy, 0)
+	ctx.Release(ix+16, iy, 0)
+
+	so, _ = n.Socket(true, 1)
+	require.Equal(t, "4", so.Value)
+	require.Equal(t, "i|Count|int|4", n.Items[so.Item])
+}
+
+func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *graphnode.GraphNode) {
+	t.Helper()
+
+	// the link's inner color (float gray) at its midpoint.
+	lx0, ly0, ok := graphnode.SocketPos(editor, a, false, 0)
+	require.True(t, ok)
+
+	lx1, ly1, ok := graphnode.SocketPos(editor, b, true, 0)
+	require.True(t, ok)
+
+	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
+
+	foundLink := false
+	for y := my - 2; y <= my+2 && !foundLink; y++ {
+		for x := mx - 2; x <= mx+2; x++ {
+			p := nodePx(r, x, y)
+			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+
+			if min(rr, gg, bb) > 120 && max(rr, gg, bb) < 190 {
+				foundLink = true
+
+				break
+			}
+		}
+	}
+
+	require.True(t, foundLink, "link inner color not found at %d,%d", mx, my)
+}
+
+func managedNode(t *testing.T) *graphnode.GraphNode {
+	t.Helper()
+
+	owner := &struct {
+		rasm.Base
+
+		nodes rasm.ChildList
+	}{}
+	rasm.InitBase(owner, &owner.nodes)
+
+	node := &graphnode.GraphNode{Label: text.Text{String: "Managed"}}
+	require.True(t, owner.nodes.Add(node))
+
+	return node
 }

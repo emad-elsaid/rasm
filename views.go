@@ -8,6 +8,11 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+type notify struct {
+	node *Base
+	kind int
+}
+
 // ViewUnits returns the offset, visible count and total in widget units on axis 0 (vertical) or 1 (horizontal).
 func ViewUnits(w Widget, axis int) (first, visible, total int) {
 	if c, ok := BaseOf(w).widget.(ViewProvider); ok {
@@ -56,11 +61,6 @@ func viewSetFirst(n *Base, axis, first int) {
 		c.SetView(axis, first)
 		n.Invalidate()
 	}
-}
-
-type notify struct {
-	node *Base
-	kind int
 }
 
 func appendNotifications(out []notify, n *Base) []notify {

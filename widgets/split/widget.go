@@ -12,6 +12,7 @@ import (
 // Split allocates a row between two weighted panes.
 type Split struct {
 	flex.Flex
+
 	Left, Right  rasm.Widget // Initial dynamic panes for Init or fixed pane fields for InitFor.
 	InitialRatio float32     // Zero uses 0.4; CollapseLeft starts with the left pane closed.
 	MinPaneUnits float32     // Minimum pane width during a drag, in layout units.

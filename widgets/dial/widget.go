@@ -17,13 +17,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-const halfSweep = 3 * math.Pi / 4
-
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
-	OnChange func(float64)
 	rasm.Base
 	rasm.ChangeHook
+
+	OnChange            func(float64)
 	Label, valueCaption text.Text
 	Value, Defval       float64
 	Vmin, Vmax          float64
@@ -35,6 +34,8 @@ type Dial struct {
 	start, angle        float64
 	dragging, snap      bool
 }
+
+const halfSweep = 3 * math.Pi / 4
 
 // Init binds the dial at its final address.
 func (w *Dial) Init() {

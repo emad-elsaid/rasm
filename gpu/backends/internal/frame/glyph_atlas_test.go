@@ -12,15 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func maskOf(w, h int, v byte) []byte {
-	m := make([]byte, w*h)
-	for i := range m {
-		m[i] = v
-	}
-
-	return m
-}
-
 func TestGlyphAtlas_Stale(t *testing.T) {
 	first, second := text.NewResources(), text.NewResources()
 	atlas := NewGlyphAtlas(128)
@@ -180,15 +171,6 @@ func TestNewGlyphAtlas(t *testing.T) {
 	})
 }
 
-func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
-	t.Helper()
-
-	e, ok := a.Lookup(k)
-	require.True(t, ok)
-
-	return e
-}
-
 // TestGlyphAtlas_Reset drops every entry and page on a font generation change.
 func TestGlyphAtlas_Reset(t *testing.T) {
 	a := NewGlyphAtlas(16)
@@ -203,4 +185,22 @@ func TestGlyphAtlas_Reset(t *testing.T) {
 
 	_, ok = a.Lookup(k)
 	require.False(t, ok)
+}
+
+func maskOf(w, h int, v byte) []byte {
+	m := make([]byte, w*h)
+	for i := range m {
+		m[i] = v
+	}
+
+	return m
+}
+
+func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
+	t.Helper()
+
+	e, ok := a.Lookup(k)
+	require.True(t, ok)
+
+	return e
 }

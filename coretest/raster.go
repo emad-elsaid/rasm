@@ -10,6 +10,11 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+type fieldParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+}
+
 // Frame starts a fresh test frame on rd.
 func Frame(rd *rasm.Renderer, w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
@@ -22,11 +27,6 @@ func Frame(rd *rasm.Renderer, w, h int) *gpu.Raster {
 // Pixel returns the packed color at the given position.
 func Pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
-}
-
-type fieldParent interface {
-	rasm.Widget
-	Add(child rasm.Widget) bool
 }
 
 // LayoutField lays out a field inside its parent.

@@ -18,22 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func listRig(t *testing.T, n *Tree, w, h int) (*rasm.Context, *Tree) {
-	t.Helper()
-	require.NotNil(t, n)
-
-	ctx := rasm.NewContext(n)
-
-	ctx.WinW, ctx.WinH = w, h
-	ctx.Layout()
-
-	return ctx, n
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestTreeIndent(t *testing.T) {
 	rd := rasm.NewRenderer()
 	tr := rasm.Init(&Tree{})
@@ -65,20 +49,6 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
 	tr.SetIndent(mathNaN())
 	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
-}
-
-func mathNaN() float64 {
-	var zero float64
-
-	return zero / zero
-}
-
-func boolToFloat(v bool) float64 {
-	if v {
-		return 1
-	}
-
-	return 0
 }
 
 func TestTreeFlatten(t *testing.T) {
@@ -1079,17 +1049,6 @@ func TestNode_Add(t *testing.T) {
 	})
 }
 
-func treeFixture(t *testing.T) (context *rasm.Context, parent *column.Column, branch, leaf *Node) {
-	t.Helper()
-
-	root := rasm.Init(&column.Column{})
-	ctx := coretest.Bind(root)
-	child := &Node{Label: "Child", Icon: icons.MeshData()}
-	top := &Node{Label: "Top", Data: "payload", Children: []*Node{child, {Label: "Leaf", Collapsed: true}}}
-
-	return ctx, root, top, child
-}
-
 func TestTree_Selected(t *testing.T) {
 	ctx, root, top, child := treeFixture(t)
 
@@ -1436,6 +1395,47 @@ func TestTree_A11yDo(t *testing.T) {
 	require.False(t, child.IsExpanded())
 	require.Nil(t, tr.Selected())
 	require.Equal(t, []bool{true, false}, toggles)
+}
+
+func listRig(t *testing.T, n *Tree, w, h int) (*rasm.Context, *Tree) {
+	t.Helper()
+	require.NotNil(t, n)
+
+	ctx := rasm.NewContext(n)
+
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+
+	return ctx, n
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func mathNaN() float64 {
+	var zero float64
+
+	return zero / zero
+}
+
+func boolToFloat(v bool) float64 {
+	if v {
+		return 1
+	}
+
+	return 0
+}
+
+func treeFixture(t *testing.T) (context *rasm.Context, parent *column.Column, branch, leaf *Node) {
+	t.Helper()
+
+	root := rasm.Init(&column.Column{})
+	ctx := coretest.Bind(root)
+	child := &Node{Label: "Child", Icon: icons.MeshData()}
+	top := &Node{Label: "Top", Data: "payload", Children: []*Node{child, {Label: "Leaf", Collapsed: true}}}
+
+	return ctx, root, top, child
 }
 
 func brightPixels(r *gpu.Raster, bandX, ind, y0, y1 int) int {

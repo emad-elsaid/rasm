@@ -13,18 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
-// Corner masks select which corners of a box to round.
-const (
-	CornerTopLeft     = 1 << 0
-	CornerTopRight    = 1 << 1
-	CornerBottomRight = 1 << 2
-	CornerBottomLeft  = 1 << 3
-	CornerAll         = 15
-)
-
-// Limit retained scratch per buffer after a burst without restricting the draw.
-const maxScratchBytes = 1 << 20
-
 // Raster draws into a software frame or forwards primitives to an attached sink.
 type Raster struct {
 	cpu        *software.Frame
@@ -57,6 +45,57 @@ type Raster struct {
 type paint struct {
 	rgb uint32 // 0x00RRGGBB, or 0xFFRRGGBB in a raster that keeps alpha
 	a   int    // 0..256
+}
+
+type roundedBox struct {
+	cx, cy, hw, hh, radius float32
+	corners                int
+}
+
+type widgetPaint struct {
+	inner, outline, emboss          paint
+	hasInner, hasOutline, hasEmboss bool
+}
+
+type disc struct {
+	cx, cy, radius, value float32
+	sphere                bool
+	light                 [3]float32
+	rgba                  [4]float32
+}
+
+type discCache struct {
+	key    disc
+	bounds image.Rectangle
+	pixels []discPixel
+}
+
+type discPixel struct {
+	rgb    uint32
+	factor uint32
+}
+
+// Corner masks select which corners of a box to round.
+const (
+	CornerTopLeft     = 1 << 0
+	CornerTopRight    = 1 << 1
+	CornerBottomRight = 1 << 2
+	CornerBottomLeft  = 1 << 3
+	CornerAll         = 15
+)
+
+// Limit retained scratch per buffer after a burst without restricting the draw.
+const maxScratchBytes = 1 << 20
+
+// polySubsamples is the vertical supersampling of Polygon.
+const polySubsamples = 4
+
+// NewRaster creates a frame of width x height pixels.
+func NewRaster(width, height int) *Raster {
+	r := &Raster{}
+	r.resize(width, height)
+
+	return r
 }
 
 func absf(a float32) float32 {
@@ -125,14 +164,6 @@ func putCov(px *uint32, p paint, cov float32, keep bool) {
 	} else if f > 0 {
 		*px = blend(*px, p.rgb, uint32(f), keep)
 	}
-}
-
-// NewRaster creates a frame of width x height pixels.
-func NewRaster(width, height int) *Raster {
-	r := &Raster{}
-	r.resize(width, height)
-
-	return r
 }
 
 // BeginFrame starts a frame, resizing (and fully damaging) when the size changes.
@@ -538,11 +569,6 @@ func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner p
 	return sa, sb
 }
 
-type roundedBox struct {
-	cx, cy, hw, hh, radius float32
-	corners                int
-}
-
 func (b roundedBox) distance(x, y float32) float32 {
 	return sdWidgetBox(x, y, b.cx, b.cy, b.hw, b.hh, b.radius, b.corners)
 }
@@ -562,11 +588,6 @@ func (b roundedBox) interior(y float32, x0, x1 int) (start, end int) {
 	}
 
 	return scalar.Clamp(int(ceilf(b.cx-half)), x0, x1), scalar.Clamp(int(floorf(b.cx+half)), x0, x1)
-}
-
-type widgetPaint struct {
-	inner, outline, emboss          paint
-	hasInner, hasOutline, hasEmboss bool
 }
 
 func (b roundedBox) drawEdges(row []uint32, x0, x1, sa, sb int, sy, ow float32, inks widgetPaint, keep bool) {
@@ -761,9 +782,6 @@ func (r *Raster) BoxShadow(
 
 	r.shadowKeep(shape, radius, box, boxRadius, max(sigma, 0), true, rgba, 1, r.alpha != 0)
 }
-
-// polySubsamples is the vertical supersampling of Polygon.
-const polySubsamples = 4
 
 // Polygon fills a polygon (even-odd rule), anti-aliased by subsampling.
 func (r *Raster) Polygon(pts [][2]float32, rgba [4]float32) {
@@ -1847,24 +1865,6 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 			}
 		}
 	}
-}
-
-type disc struct {
-	cx, cy, radius, value float32
-	sphere                bool
-	light                 [3]float32
-	rgba                  [4]float32
-}
-
-type discCache struct {
-	key    disc
-	bounds image.Rectangle
-	pixels []discPixel
-}
-
-type discPixel struct {
-	rgb    uint32
-	factor uint32
 }
 
 func (w *discCache) draw(r *Raster, bounds image.Rectangle) {

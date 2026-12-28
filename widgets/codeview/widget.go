@@ -20,9 +20,10 @@ import (
 
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
-	caption    static.Text
-	copyButton button.Button
 	rasm.Base
+
+	caption          static.Text
+	copyButton       button.Button
 	Scroll, ScrollX  int
 	Source, Language string
 	LineNumbers      bool

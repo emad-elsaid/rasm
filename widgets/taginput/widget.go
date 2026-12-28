@@ -18,16 +18,17 @@ import (
 
 // TagInput wraps removable chips and a single-line editor onto successive lines.
 type TagInput struct {
+	rasm.Base
+
 	Initial     []string
 	Placeholder string
 	OnChange    func([]string)
-	rasm.Base
-	layout flex.Layout
-	chips  rasm.ChildList
-	tags   map[*rasm.Base]string
-	editor row.Row
-	field  textfield.TextField
-	add    button.Button
+	layout      flex.Layout
+	chips       rasm.ChildList
+	tags        map[*rasm.Base]string
+	editor      row.Row
+	field       textfield.TextField
+	add         button.Button
 }
 
 // Init binds the taginput at its final address.

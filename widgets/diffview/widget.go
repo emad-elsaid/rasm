@@ -28,16 +28,26 @@ type row struct {
 
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
+	rasm.Base
+
 	Patch   string
 	caption text.Text
-	rasm.Base
-	Mode   Mode
-	first  int
-	Rows   int
-	source []string
-	hunks  []Hunk
-	lines  []row
+	Mode    Mode
+	first   int
+	Rows    int
+	source  []string
+	hunks   []Hunk
+	lines   []row
 }
+
+// Mode selects how changed lines share rows.
+type Mode int
+
+// Unified stacks edits; SideBySide pairs deletions with subsequent additions.
+const (
+	Unified Mode = iota
+	SideBySide
+)
 
 // Init binds the diffview at its final address.
 func (w *DiffView) Init() {
@@ -299,12 +309,3 @@ func (w *DiffView) drawCell(rd *rasm.Renderer, r image.Rectangle, line string, h
 	w.caption.Paint(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	rd.ClipPop()
 }
-
-// Mode selects how changed lines share rows.
-type Mode int
-
-// Unified stacks edits; SideBySide pairs deletions with subsequent additions.
-const (
-	Unified Mode = iota
-	SideBySide
-)

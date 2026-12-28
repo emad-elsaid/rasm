@@ -10,6 +10,33 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+// Curve maps a time fraction to an interpolation fraction.
+type Curve interface {
+	Eval(t float32) float32
+}
+
+// EaseFunc adapts a custom easing function to Curve.
+type EaseFunc func(float32) float32
+
+// EaseMode selects a direction for an easing curve.
+type EaseMode uint8
+
+// Ease maps progress to an interpolated fraction. Copies retain their curve data.
+type Ease struct {
+	Kind    uint8
+	Mode    EaseMode
+	builtin uint8
+	P       [4]float32
+	points  *[][2]float32
+	inner   *Ease
+	lut     *easeLut
+}
+
+type easeLut struct {
+	p [4]float32
+	y [easeLutN + 1]float32
+}
+
 const piF = float32(3.14159265358979)
 
 // Ease kinds.
@@ -31,22 +58,6 @@ const (
 	EaseKindRough
 )
 
-// Curve maps a time fraction to an interpolation fraction.
-type Curve interface {
-	Eval(t float32) float32
-}
-
-// EaseFunc adapts a custom easing function to Curve.
-type EaseFunc func(float32) float32
-
-// Eval samples the function at t.
-func (f EaseFunc) Eval(t float32) float32 {
-	return f(t)
-}
-
-// EaseMode selects a direction for an easing curve.
-type EaseMode uint8
-
 // As standalone curves the directional modes use a quadratic easing.
 const (
 	EaseIn EaseMode = iota
@@ -56,6 +67,23 @@ const (
 	Linear
 )
 
+// Step positions.
+const (
+	StepsEnd = iota
+	StepsStart
+	StepsNone
+	StepsBoth
+)
+
+const easeLutN = 256
+
+const builtinSamples = motionSamples + easeSamples + inSamples + outSamples + inOutSamples + smoothSamples + backSamples
+
+// Eval samples the function at t.
+func (f EaseFunc) Eval(t float32) float32 {
+	return f(t)
+}
+
 // Eval applies a directional curve to t.
 func (mode EaseMode) Eval(t float32) float32 {
 	if mode == Linear || mode == EaseAsIs {
@@ -63,6 +91,46 @@ func (mode EaseMode) Eval(t float32) float32 {
 	}
 
 	return Ease{Kind: EaseKindPower, Mode: mode, P: [4]float32{2}}.Eval(t)
+}
+
+// EaseBezier builds a CSS cubic Bézier easing curve from two control points.
+func EaseBezier(x1, y1, x2, y2 float32) Ease {
+	p := [4]float32{
+		scalar.Clamp(finiteOr32(x1, 0), 0, 1),
+		finiteOr32(y1, 0),
+		scalar.Clamp(finiteOr32(x2, 0), 0, 1),
+		finiteOr32(y2, 0),
+	}
+
+	for id := uint8(1); id <= 7; id++ {
+		if builtinControl(id) == p {
+			return Ease{Kind: EaseKindBezier, Mode: EaseAsIs, P: p, builtin: id}
+		}
+	}
+
+	return sampleBezier(p)
+}
+
+// Tables: points, paths and generated curves.
+
+// EasePoints copies the points and clamps each x to at least the preceding x.
+func EasePoints(xy [][2]float32) (Ease, bool) {
+	if len(xy) < 2 {
+		return Ease{Mode: EaseAsIs}, false
+	}
+
+	points := slices.Clone(xy)
+	for i, p := range points {
+		if !isFinite32(p[0]) || !isFinite32(p[1]) {
+			return Ease{Mode: EaseAsIs}, false
+		}
+
+		if i > 0 && p[0] < points[i-1][0] {
+			points[i][0] = points[i-1][0]
+		}
+	}
+
+	return Ease{Kind: EaseKindTable, Mode: EaseAsIs, points: &points}, true
 }
 
 func linearCurve(c Curve) bool {
@@ -96,32 +164,6 @@ func easeOut(t float32) float32 {
 	u := 1 - t
 
 	return 1 - u*u
-}
-
-// Step positions.
-const (
-	StepsEnd = iota
-	StepsStart
-	StepsNone
-	StepsBoth
-)
-
-// Ease maps progress to an interpolated fraction. Copies retain their curve data.
-type Ease struct {
-	Kind    uint8
-	Mode    EaseMode
-	builtin uint8
-	P       [4]float32
-	points  *[][2]float32
-	inner   *Ease
-	lut     *easeLut
-}
-
-const easeLutN = 256
-
-type easeLut struct {
-	p [4]float32
-	y [easeLutN + 1]float32
 }
 
 func tableEval(p [][2]float32, x float32) float32 {
@@ -525,8 +567,6 @@ func builtinControl(id uint8) [4]float32 {
 	return [4]float32{}
 }
 
-const builtinSamples = motionSamples + easeSamples + inSamples + outSamples + inOutSamples + smoothSamples + backSamples
-
 func builtinEval(id uint8, t float32) float32 {
 	f := t * easeLutN
 	i := (int(id-1)*(easeLutN+1) + int(f)) * 4
@@ -534,24 +574,6 @@ func builtinEval(id uint8, t float32) float32 {
 	b := math.Float32frombits(binary.LittleEndian.Uint32([]byte(builtinSamples[i+4 : i+8])))
 
 	return a + (b-a)*(f-float32(int(f)))
-}
-
-// EaseBezier builds a CSS cubic Bézier easing curve from two control points.
-func EaseBezier(x1, y1, x2, y2 float32) Ease {
-	p := [4]float32{
-		scalar.Clamp(finiteOr32(x1, 0), 0, 1),
-		finiteOr32(y1, 0),
-		scalar.Clamp(finiteOr32(x2, 0), 0, 1),
-		finiteOr32(y2, 0),
-	}
-
-	for id := uint8(1); id <= 7; id++ {
-		if builtinControl(id) == p {
-			return Ease{Kind: EaseKindBezier, Mode: EaseAsIs, P: p, builtin: id}
-		}
-	}
-
-	return sampleBezier(p)
 }
 
 func sampleBezier(p [4]float32) Ease {
@@ -564,28 +586,6 @@ func sampleBezier(p [4]float32) Ease {
 	}
 
 	return e
-}
-
-// Tables: points, paths and generated curves.
-
-// EasePoints copies the points and clamps each x to at least the preceding x.
-func EasePoints(xy [][2]float32) (Ease, bool) {
-	if len(xy) < 2 {
-		return Ease{Mode: EaseAsIs}, false
-	}
-
-	points := slices.Clone(xy)
-	for i, p := range points {
-		if !isFinite32(p[0]) || !isFinite32(p[1]) {
-			return Ease{Mode: EaseAsIs}, false
-		}
-
-		if i > 0 && p[0] < points[i-1][0] {
-			points[i][0] = points[i-1][0]
-		}
-	}
-
-	return Ease{Kind: EaseKindTable, Mode: EaseAsIs, points: &points}, true
 }
 
 // sampled is a curve sampled from a function at n x's (generated eases).

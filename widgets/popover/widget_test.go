@@ -18,17 +18,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func popoverPad() int {
-	return 2 * scalar.IRound(0.2*float32(rasm.Unit()))
-}
-
 type replacedPopup struct {
 	rasm.Base
-	destroy func()
-}
 
-func (p *replacedPopup) Destroy() {
-	p.destroy()
+	destroy func()
 }
 
 func TestPopover_Press(t *testing.T) {
@@ -225,4 +218,12 @@ func TestBody(t *testing.T) {
 		require.Same(t, label.BaseWidget(), body.ChildBase(0))
 		require.Nil(t, Body(nil))
 	})
+}
+
+func popoverPad() int {
+	return 2 * scalar.IRound(0.2*float32(rasm.Unit()))
+}
+
+func (p *replacedPopup) Destroy() {
+	p.destroy()
 }

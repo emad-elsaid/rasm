@@ -8,6 +8,15 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
+// -- clipboard --
+
+// dataDevice is wl_data_device with server-created offers handled by id.
+type dataDevice struct {
+	client.BaseProxy
+
+	h *hostState
+}
+
 const (
 	evdevBtnLeft   = 0x110
 	evdevBtnRight  = 0x111
@@ -20,14 +29,6 @@ const (
 	xkbModCtrl  = 1 << 2
 	xkbModAlt   = 1 << 3
 )
-
-// -- clipboard --
-
-// dataDevice is wl_data_device with server-created offers handled by id.
-type dataDevice struct {
-	client.BaseProxy
-	h *hostState
-}
 
 func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {

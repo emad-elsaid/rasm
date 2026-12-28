@@ -15,6 +15,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+type com uintptr
+
+type scene struct {
+	clearDepth                                                    func(com, com, uint32, float32, uint8)
+	device, vs, ps, layout, vertices, uniforms, rasterizer, depth com
+	width, height                                                 int
+}
+
 const hlsl = clay + `
 cbuffer Camera : register(b0) { float4 rotation; float2 scale; };
 struct Varying { float4 pos : SV_POSITION; float3 normal : NORMAL; };
@@ -26,8 +34,6 @@ Varying geometry(float2 xy : TEXCOORD0, float2 znx : TEXCOORD1, float2 nyz : TEX
 }
 float4 shade(Varying v) : SV_TARGET { return lightClay(v.normal); }
 `
-
-type com uintptr
 
 func (o com) method(slot int) uintptr {
 	table := **(***[115]uintptr)(unsafe.Pointer(&o))
@@ -46,12 +52,6 @@ func (o com) release() {
 	if o != 0 {
 		o.call(2)
 	}
-}
-
-type scene struct {
-	clearDepth                                                    func(com, com, uint32, float32, uint8)
-	device, vs, ps, layout, vertices, uniforms, rasterizer, depth com
-	width, height                                                 int
 }
 
 func newScene(ctx gpu.Context) (renderer, error) {

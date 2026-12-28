@@ -12,10 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixelAtRow10(r *gpu.Raster, x int) uint32 {
-	return r.Pixels()[10*r.Width()+x]
-}
-
 func TestMeter_Low(t *testing.T) {
 	m := rasm.Init(&Meter{})
 	require.True(t, m.HasMin)
@@ -150,4 +146,8 @@ func TestMeter_Draw(t *testing.T) {
 		require.NotEqual(t, warning, worst)
 		require.Equal(t, background, pixelAtRow10(r, 90))
 	})
+}
+
+func pixelAtRow10(r *gpu.Raster, x int) uint32 {
+	return r.Pixels()[10*r.Width()+x]
 }

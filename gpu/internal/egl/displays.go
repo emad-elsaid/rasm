@@ -7,7 +7,7 @@ import "sync"
 
 // Displays tracks native handles shared by one GPU runtime.
 type Displays struct {
-	sync.Mutex
+	mu     sync.Mutex
 	refs   map[uintptr]int
 	closed bool
 }
@@ -17,8 +17,8 @@ func (displays *Displays) Acquire(
 	d uintptr,
 	initialize func(uintptr, *int32, *int32) uint32,
 ) (major, minor int32, ok bool) {
-	displays.Lock()
-	defer displays.Unlock()
+	displays.mu.Lock()
+	defer displays.mu.Unlock()
 
 	if displays.closed || d == 0 || initialize(d, &major, &minor) == 0 {
 		return 0, 0, false
@@ -35,8 +35,8 @@ func (displays *Displays) Acquire(
 
 // Release serializes the final termination with the next initialization.
 func (displays *Displays) Release(d uintptr, terminate func(uintptr) uint32) {
-	displays.Lock()
-	defer displays.Unlock()
+	displays.mu.Lock()
+	defer displays.mu.Unlock()
 
 	switch displays.refs[d] {
 	case 0:
@@ -54,8 +54,8 @@ func (displays *Displays) Release(d uintptr, terminate func(uintptr) uint32) {
 
 // Close prevents new leases; existing clients release on their owning threads.
 func (displays *Displays) Close() {
-	displays.Lock()
+	displays.mu.Lock()
 
 	displays.closed = true
-	displays.Unlock()
+	displays.mu.Unlock()
 }

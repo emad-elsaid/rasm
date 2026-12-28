@@ -28,6 +28,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type testBackend func()
+
+type touchbot struct {
+	rasm.Base
+
+	pressed *int
+}
+
 func TestWindow_InstallHost(t *testing.T) {
 	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 
@@ -451,54 +459,6 @@ func TestWindow_Run(t *testing.T) {
 	require.Equal(t, 1, fired)
 }
 
-func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto.Atom) []uint32 {
-	t.Helper()
-
-	reply, err := xproto.GetProperty(conn, false, xid, prop, xproto.AtomAny, 0, 64).Reply()
-	require.NoError(t, err)
-	require.NotNil(t, reply)
-
-	var out []uint32
-
-	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
-		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
-	}
-
-	return out
-}
-
-func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
-	atom, err := internAtom(conn, "_NET_SUPPORTING_WM_CHECK")
-	if err != nil {
-		return false
-	}
-
-	reply, err := xproto.GetProperty(conn, false, root, atom, xproto.AtomWindow, 0, 1).Reply()
-
-	return err == nil && reply != nil && len(reply.Value) >= 4
-}
-
-// waitViewable waits for the window manager/asynchronous map, instead of
-// assuming a fixed sleep is enough on a loaded machine.
-func waitViewable(t *testing.T, w *Window) {
-	t.Helper()
-
-	deadline := time.Now().Add(2 * time.Second)
-
-	for {
-		attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
-		if err == nil && attrs != nil && attrs.MapState == xproto.MapStateViewable {
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("window did not become viewable: %v", err)
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
 func TestWindow_RenderIfPending(t *testing.T) {
 	w := &Window{renderPending: true, full: true, frameDue: time.Now().Add(time.Minute)}
 	require.NoError(t, w.renderIfPending())
@@ -548,24 +508,6 @@ func TestWindow_RequestFrame(t *testing.T) {
 	require.True(t, w.renderPending)
 	w.RequestFrame(false)
 	require.Zero(t, w.frameDue)
-}
-
-type testBackend func()
-
-func (testBackend) Sink() gpu.Sink {
-	return &gpu.FuncSink{}
-}
-
-func (testBackend) Present() error {
-	return nil
-}
-
-func (testBackend) SetVSync(bool) bool {
-	return true
-}
-
-func (closeDevice testBackend) Close() {
-	closeDevice()
 }
 
 func TestWindow_Render(t *testing.T) {
@@ -618,21 +560,6 @@ func TestWindow_Render(t *testing.T) {
 			require.Zero(t, win.Frames())
 		})
 	}
-}
-
-type touchbot struct {
-	rasm.Base
-	pressed *int
-}
-
-func (*touchbot) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "touchbot", Flags: rasm.ClsInteractive}
-}
-
-func (c *touchbot) Press(*input.Event) int {
-	*c.pressed++
-
-	return 1
 }
 
 func TestWindow_Touch(t *testing.T) {
@@ -773,4 +700,78 @@ func TestWindow_SetGPU(t *testing.T) {
 	t.Setenv(selection.RendererEnv, "invalid")
 	require.ErrorIs(t, w.SetGPU(true), selection.ErrUnknownRenderer)
 	require.False(t, w.gpuWanted)
+}
+
+func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto.Atom) []uint32 {
+	t.Helper()
+
+	reply, err := xproto.GetProperty(conn, false, xid, prop, xproto.AtomAny, 0, 64).Reply()
+	require.NoError(t, err)
+	require.NotNil(t, reply)
+
+	var out []uint32
+
+	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
+		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
+	}
+
+	return out
+}
+
+func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
+	atom, err := internAtom(conn, "_NET_SUPPORTING_WM_CHECK")
+	if err != nil {
+		return false
+	}
+
+	reply, err := xproto.GetProperty(conn, false, root, atom, xproto.AtomWindow, 0, 1).Reply()
+
+	return err == nil && reply != nil && len(reply.Value) >= 4
+}
+
+// waitViewable waits for the window manager/asynchronous map, instead of
+// assuming a fixed sleep is enough on a loaded machine.
+func waitViewable(t *testing.T, w *Window) {
+	t.Helper()
+
+	deadline := time.Now().Add(2 * time.Second)
+
+	for {
+		attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
+		if err == nil && attrs != nil && attrs.MapState == xproto.MapStateViewable {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("window did not become viewable: %v", err)
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func (testBackend) Sink() gpu.Sink {
+	return &gpu.FuncSink{}
+}
+
+func (testBackend) Present() error {
+	return nil
+}
+
+func (testBackend) SetVSync(bool) bool {
+	return true
+}
+
+func (closeDevice testBackend) Close() {
+	closeDevice()
+}
+
+func (*touchbot) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "touchbot", Flags: rasm.ClsInteractive}
+}
+
+func (c *touchbot) Press(*input.Event) int {
+	*c.pressed++
+
+	return 1
 }

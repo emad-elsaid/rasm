@@ -62,30 +62,6 @@ func Changed(w Widget) {
 	dispatchChange(n)
 }
 
-func dispatchChange(n *Base) {
-	ctx := n.Ctx()
-
-	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
-		hook.beforeChange()
-	}
-
-	if ctx == nil || ctx.closed || n.Ctx() != ctx {
-		return
-	}
-
-	var value float64
-
-	if s, ok := n.widget.(interface{ ScalarValue() float64 }); ok {
-		value = s.ScalarValue()
-
-		if n.Ctx() != ctx {
-			return
-		}
-	}
-
-	ctx.Emit(n, EvChange, nil, value, 0)
-}
-
 // NodeRect returns the widget bounds or an empty rectangle for nil.
 func NodeRect(w Widget) image.Rectangle {
 	n := BaseOf(w)
@@ -147,6 +123,40 @@ func StateOf(w Widget) int {
 	return st
 }
 
+// EditNext activates the next editable field in the given direction.
+func EditNext(widget Widget, dir int) {
+	from := BaseOf(widget)
+	if next := nextEditable(from, dir); next != nil {
+		if c, ok := next.widget.(Activator); ok {
+			c.Activate()
+		}
+	}
+}
+
+func dispatchChange(n *Base) {
+	ctx := n.Ctx()
+
+	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
+		hook.beforeChange()
+	}
+
+	if ctx == nil || ctx.closed || n.Ctx() != ctx {
+		return
+	}
+
+	var value float64
+
+	if s, ok := n.widget.(interface{ ScalarValue() float64 }); ok {
+		value = s.ScalarValue()
+
+		if n.Ctx() != ctx {
+			return
+		}
+	}
+
+	ctx.Emit(n, EvChange, nil, value, 0)
+}
+
 // isEditable reports whether Tab navigation visits the field.
 func isEditable(n *Base) bool {
 	return n.Has(CapTextInput | CapTabStop)
@@ -192,14 +202,4 @@ func nextEditable(from *Base, dir int) *Base {
 	}
 
 	return list[(at+dir+len(list))%len(list)]
-}
-
-// EditNext activates the next editable field in the given direction.
-func EditNext(widget Widget, dir int) {
-	from := BaseOf(widget)
-	if next := nextEditable(from, dir); next != nil {
-		if c, ok := next.widget.(Activator); ok {
-			c.Activate()
-		}
-	}
 }

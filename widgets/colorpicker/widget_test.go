@@ -27,55 +27,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
-	t.Helper()
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 400, 460
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	controls := rasm.Init(&row.Row{})
-
-	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
-
-	sw.Color = [4]float32{1, 0, 0, 1}
-	controls.Add(sw)
-	controls.SetItem(sw, flex.Item{})
-	root.Add(controls)
-	ctx.Layout()
-
-	return ctx, sw
-}
-
-func openPicker(t *testing.T, ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
-	t.Helper()
-	sw.Press(&input.Event{})
-	require.Equal(t, 1, ctx.Popups.Len())
-
-	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
-	require.NotNil(t, picker)
-	require.Equal(t, sw.BaseWidget(), ctx.Popups.Owner(0))
-
-	return picker
-}
-
-func swatchRGB(n *swatch.Swatch) [3]float32 {
-	return [3]float32{n.Color[0], n.Color[1], n.Color[2]}
-}
-
-// enumSegmentOf reads a segment rect through the class's a11y item hook.
-func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
-	t.Helper()
-
-	var a a11y.Node
-
-	require.True(t, n.A11yItem(i, &a))
-
-	return rasm.Pixels(int(a.X), int(a.Y), int(a.W), int(a.H))
-}
-
 func TestColorPicker_Init(t *testing.T) {
 	t.Run("Only the picker can change its controls", func(t *testing.T) {
 		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
@@ -783,6 +734,55 @@ func TestColorPicker_Sample(t *testing.T) {
 	ctx.Press(200, 200, 0)
 	require.Nil(t, ctx.Modal)
 	require.Equal(t, before, sw.Color)
+}
+
+func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
+	t.Helper()
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	ctx.WinW, ctx.WinH = 400, 460
+	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
+
+	controls := rasm.Init(&row.Row{})
+
+	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 1, 1, 1}})
+
+	sw.Color = [4]float32{1, 0, 0, 1}
+	controls.Add(sw)
+	controls.SetItem(sw, flex.Item{})
+	root.Add(controls)
+	ctx.Layout()
+
+	return ctx, sw
+}
+
+func openPicker(t *testing.T, ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
+	t.Helper()
+	sw.Press(&input.Event{})
+	require.Equal(t, 1, ctx.Popups.Len())
+
+	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
+	require.NotNil(t, picker)
+	require.Equal(t, sw.BaseWidget(), ctx.Popups.Owner(0))
+
+	return picker
+}
+
+func swatchRGB(n *swatch.Swatch) [3]float32 {
+	return [3]float32{n.Color[0], n.Color[1], n.Color[2]}
+}
+
+// enumSegmentOf reads a segment rect through the class's a11y item hook.
+func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
+	t.Helper()
+
+	var a a11y.Node
+
+	require.True(t, n.A11yItem(i, &a))
+
+	return rasm.Pixels(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
 func pixNear(p uint32, c [4]uint8, d int) bool {

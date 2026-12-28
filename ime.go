@@ -8,18 +8,24 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+// IME coordinates platform input with the focused editor.
+type IME struct {
+	ctx  *Context
+	last imeCtxState
+}
+
+// imeCtxState caches the last state reported to the platform.
+type imeCtxState struct {
+	node  *Base
+	state ImeState
+}
+
 // IME events mark the start, update and end of a composition.
 const (
 	ImeCompositionStart = iota
 	ImeComposition
 	ImeCompositionEnd
 )
-
-// IME coordinates platform input with the focused editor.
-type IME struct {
-	ctx  *Context
-	last imeCtxState
-}
 
 // Event forwards a platform composition event to the focused editor.
 func (m *IME) Event(typ int, e *ImeEvent) int {
@@ -213,10 +219,4 @@ func focusedImeState(ctx *Context) imeCtxState {
 	}
 
 	return next
-}
-
-// imeCtxState caches the last state reported to the platform.
-type imeCtxState struct {
-	node  *Base
-	state ImeState
 }

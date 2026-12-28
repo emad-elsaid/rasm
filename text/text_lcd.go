@@ -14,8 +14,6 @@ import (
 	"golang.org/x/image/vector"
 )
 
-const maxScratchBytes = 1 << 20
-
 type glyphRaster struct {
 	buf          sfnt.Buffer
 	path         vector.Rasterizer
@@ -25,6 +23,8 @@ type glyphRaster struct {
 	segmentBytes int64
 	resetBuffer  bool
 }
+
+const maxScratchBytes = 1 << 20
 
 func (z *glyphRaster) release(pool *sync.Pool) {
 	// Count the alpha mask and both possible vector coverage buffers.

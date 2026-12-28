@@ -23,6 +23,16 @@ type SoftwareBackend struct {
 	acc   softAcc
 }
 
+// softAcc is the per-call coverage/color accumulator, sparse by stamp.
+type softAcc struct {
+	w, h    int
+	stamp   []uint32
+	cov     []float32
+	col     []float32 // 4 per pixel, area*alpha weighted
+	touched []int
+	cur     uint32
+}
+
 // NewSoftwareBackend wraps target in a Sink implementation.
 func NewSoftwareBackend(target *Raster) *SoftwareBackend {
 	return &SoftwareBackend{Target: target}
@@ -192,16 +202,6 @@ func (s *SoftwareBackend) drawTriangles(co [][2]float32, colors [][4]float32) {
 
 	s.stats.Triangles += len(co) / 3
 	s.triangles(co, colors)
-}
-
-// softAcc is the per-call coverage/color accumulator, sparse by stamp.
-type softAcc struct {
-	w, h    int
-	stamp   []uint32
-	cov     []float32
-	col     []float32 // 4 per pixel, area*alpha weighted
-	touched []int
-	cur     uint32
 }
 
 func (s *SoftwareBackend) beginBatch(t *Raster) {

@@ -25,6 +25,12 @@ type App struct {
 	restart       bool
 }
 
+type windowLoop interface {
+	Run() error
+	RunFor(d time.Duration) error
+	Quit()
+}
+
 // New creates the application. Use one per process.
 func New() *App {
 	return new(App)
@@ -153,12 +159,6 @@ func (a *App) openWindows() error {
 	}
 
 	return nil
-}
-
-type windowLoop interface {
-	Run() error
-	RunFor(d time.Duration) error
-	Quit()
 }
 
 func (a *App) dispatch(h windowLoop, d time.Duration) error {

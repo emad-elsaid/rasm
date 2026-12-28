@@ -20,12 +20,14 @@ import (
 type viewportRow struct {
 	rasm.Base
 	rasm.Container
+
 	measures, arranges int
 	absolute, reflow   bool
 }
 
 type viewportLeaf struct {
 	rasm.Base
+
 	height   float32
 	measures int
 	reset    *viewportLeaf
@@ -40,55 +42,6 @@ func (w *viewportLeaf) Measure(*rasm.Renderer) (width, height float32) {
 	}
 
 	return 100, w.height
-}
-
-func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
-	root := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap})
-	rows := make([]*viewportRow, count)
-
-	for i := range rows {
-		line := &flex.Flex{AlignItems: flex.Center, Spacing: flex.NoGap, Content: []rasm.Widget{
-			&text.Text{String: "Order"}, &badge.Badge{String: "Paid"},
-			&progress.Progress{Factor: float64(i%10) / 10},
-		}}
-		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{line}})
-		panel.SetChildLayout(line, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
-
-		row := &viewportRow{}
-		rasm.InitBase(row, row.Component())
-		row.Add(panel)
-		row.SetEvents(true)
-		root.Add(row)
-
-		rows[i] = row
-	}
-
-	return root, rows
-}
-
-func (r *viewportRow) Measure(*rasm.Renderer) (width, height float32) {
-	r.measures++
-
-	return 300, 44
-}
-
-func (r *viewportRow) Arrange(rd *rasm.Renderer) {
-	r.arranges++
-
-	y := r.Y
-
-	if r.absolute {
-		y = max(0, y)
-	} else {
-		rasm.AllowScrollTranslation(r)
-	}
-
-	rasm.Arrange(r.ChildBase(0), 0, float32(y), float32(r.W), 44, rd)
-
-	if r.reflow {
-		r.reflow = false
-		r.Reflow()
-	}
 }
 
 func TestContext_ScrollViewport(t *testing.T) {
@@ -286,6 +239,55 @@ func TestContext_ScrollViewport(t *testing.T) {
 			require.Equal(t, r.Pixels(), s.Frame().Pixels())
 			require.Equal(t, placed, viewportBounds(&root.Base))
 		})
+	}
+}
+
+func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
+	root := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap})
+	rows := make([]*viewportRow, count)
+
+	for i := range rows {
+		line := &flex.Flex{AlignItems: flex.Center, Spacing: flex.NoGap, Content: []rasm.Widget{
+			&text.Text{String: "Order"}, &badge.Badge{String: "Paid"},
+			&progress.Progress{Factor: float64(i%10) / 10},
+		}}
+		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{line}})
+		panel.SetChildLayout(line, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+		row := &viewportRow{}
+		rasm.InitBase(row, row.Component())
+		row.Add(panel)
+		row.SetEvents(true)
+		root.Add(row)
+
+		rows[i] = row
+	}
+
+	return root, rows
+}
+
+func (r *viewportRow) Measure(*rasm.Renderer) (width, height float32) {
+	r.measures++
+
+	return 300, 44
+}
+
+func (r *viewportRow) Arrange(rd *rasm.Renderer) {
+	r.arranges++
+
+	y := r.Y
+
+	if r.absolute {
+		y = max(0, y)
+	} else {
+		rasm.AllowScrollTranslation(r)
+	}
+
+	rasm.Arrange(r.ChildBase(0), 0, float32(y), float32(r.W), 44, rd)
+
+	if r.reflow {
+		r.reflow = false
+		r.Reflow()
 	}
 }
 

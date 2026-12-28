@@ -19,12 +19,13 @@ import (
 
 // Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct {
-	Content  []rasm.Widget
-	OnChange func(index int)
 	rasm.Base
 	rasm.Container
-	Current int
-	caption text.Text
+
+	Content  []rasm.Widget
+	OnChange func(index int)
+	Current  int
+	caption  text.Text
 }
 
 // Init binds the sidebar at its final address.

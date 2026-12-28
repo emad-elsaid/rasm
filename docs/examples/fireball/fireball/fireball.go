@@ -20,12 +20,10 @@ import (
 
 // #region fireball-state
 
-//go:embed fireball.frag
-var fireShader string // shared: every fireball compiles the same embedded shader.
-
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
 	rasm.Base
+
 	message            text.Text
 	timer              rasm.Timer
 	last               time.Time
@@ -33,6 +31,9 @@ type Fireball struct {
 	speed, heightScale float64
 	brightness, hue    float64
 }
+
+//go:embed fireball.frag
+var fireShader string // shared: every fireball compiles the same embedded shader.
 
 // Init prepares the fireball at its final address.
 func (f *Fireball) Init() {

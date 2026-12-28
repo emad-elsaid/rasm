@@ -74,6 +74,16 @@ const (
 	declaredChildren
 )
 
+// Widget flags.
+const (
+	ClsInteractive = 1 << 0
+	ClsValue       = 1 << 1
+	ClsPopup       = 1 << 2
+	ClsButtons     = 1 << 3
+	ClsDrags       = 1 << 4
+	ClsCollapsible = 1 << 5 // hides its content while collapsed
+)
+
 // Visible reports whether both the widget and its parent layout allow it to appear.
 func (n *Base) Visible() bool {
 	return !n.Hidden && !n.layoutHidden
@@ -151,16 +161,6 @@ func (n *Base) Lineage() iter.Seq[*Base] {
 		}
 	}
 }
-
-// Widget flags.
-const (
-	ClsInteractive = 1 << 0
-	ClsValue       = 1 << 1
-	ClsPopup       = 1 << 2
-	ClsButtons     = 1 << 3
-	ClsDrags       = 1 << 4
-	ClsCollapsible = 1 << 5 // hides its content while collapsed
-)
 
 // Init rejects direct initialization without a concrete owner.
 func (n *Base) Init() {
@@ -242,14 +242,6 @@ func (n *Base) A11yRequest(req *a11y.Request) {
 	Emit(n, EvA11yAction, req, float64(req.Action), 0)
 }
 
-func accessible(n *Base) a11y.Source {
-	if n == nil {
-		return nil
-	}
-
-	return n
-}
-
 // InitBase binds components and initializes fixed children once; invalid child declarations panic.
 func InitBase(w Widget, parts ...Component) *Base {
 	n := BaseOf(w)
@@ -317,6 +309,14 @@ func InitWidget(w Widget) *Base {
 	}
 
 	if n.freed || n.widget.embeddedBase() != n || w != n && w != n.widget {
+		return nil
+	}
+
+	return n
+}
+
+func accessible(n *Base) a11y.Source {
+	if n == nil {
 		return nil
 	}
 

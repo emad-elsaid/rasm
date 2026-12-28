@@ -11,6 +11,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+// Trace bins normalized coordinates and caches their logarithmic density image.
+type Trace struct {
+	hits []uint32
+	peak uint32
+	plot *gpu.Pixmap
+}
+
+const side = 257
+
 // Luma returns full-range Rec. 709 luma for nonlinear RGB components.
 func Luma(r, g, b float64) float64 {
 	return 0.2126*r + 0.7152*g + 0.0722*b
@@ -48,15 +57,6 @@ func Scan(src image.Image, visit func(x, r, g, b float64)) {
 			visit(col, float64(r)*scale, float64(g)*scale, float64(b)*scale)
 		}
 	}
-}
-
-const side = 257
-
-// Trace bins normalized coordinates and caches their logarithmic density image.
-type Trace struct {
-	hits []uint32
-	peak uint32
-	plot *gpu.Pixmap
 }
 
 // Reset prepares the trace for a replacement frame.

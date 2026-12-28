@@ -9,10 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestRenderer_Checker(t *testing.T) {
 	t.Run("FractionalOrigin", func(t *testing.T) {
 		rd := NewRenderer()
@@ -103,4 +99,8 @@ func TestShadeColors4(t *testing.T) {
 	top, down := shadeColors4([4]uint8{250, 10, 128, 200}, 20, -20)
 	require.Equal(t, [4]uint8{255, 30, 148, 200}, top)
 	require.Equal(t, [4]uint8{230, 0, 108, 200}, down)
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }

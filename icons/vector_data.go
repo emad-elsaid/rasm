@@ -4,6 +4,11 @@ package icons
 
 import "github.com/emad-elsaid/rasm/gpu"
 
+type op struct {
+	kind uint8
+	args [6]float32
+}
+
 const (
 	line = iota
 	triangle
@@ -11,9 +16,34 @@ const (
 	frame
 )
 
-type op struct {
-	kind uint8
-	args [6]float32
+// Collection returns the collection vector icon.
+func Collection() Icon {
+	return Icon{name: "COLLECTION"}
+}
+
+// Minus returns the minus vector icon.
+func Minus() Icon {
+	return Icon{name: "MINUS"}
+}
+
+// New returns the new vector icon.
+func New() Icon {
+	return Icon{name: "NEW"}
+}
+
+// Redo returns the redo vector icon.
+func Redo() Icon {
+	return Icon{name: "REDO"}
+}
+
+// Search returns the search vector icon.
+func Search() Icon {
+	return Icon{name: "SEARCH"}
+}
+
+// Undo returns the undo vector icon.
+func Undo() Icon {
+	return Icon{name: "UNDO"}
 }
 
 func historyArrow(redo bool) [15]op {
@@ -85,34 +115,4 @@ func drawVector(icon Icon, r *gpu.Raster, x, y, size float32, c [4]float32) {
 			{line, [6]float32{0.6, 0.6, 0.84, 0.84, 1.5, 0.0}},
 		}, r, x, y, size, c)
 	}
-}
-
-// Collection returns the collection vector icon.
-func Collection() Icon {
-	return Icon{name: "COLLECTION"}
-}
-
-// Minus returns the minus vector icon.
-func Minus() Icon {
-	return Icon{name: "MINUS"}
-}
-
-// New returns the new vector icon.
-func New() Icon {
-	return Icon{name: "NEW"}
-}
-
-// Redo returns the redo vector icon.
-func Redo() Icon {
-	return Icon{name: "REDO"}
-}
-
-// Search returns the search vector icon.
-func Search() Icon {
-	return Icon{name: "SEARCH"}
-}
-
-// Undo returns the undo vector icon.
-func Undo() Icon {
-	return Icon{name: "UNDO"}
 }

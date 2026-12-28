@@ -19,9 +19,33 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func labelNode(s string) *rasm.Base {
-	return rasm.Init(&text.Text{String: s}).BaseWidget()
+type grabPage struct {
+	rasm.Base
+
+	onForget func()
 }
+
+type touchPage struct {
+	rasm.Base
+
+	layer rasm.Widget
+}
+
+type resizeLayer struct {
+	rasm.Base
+
+	first *rasm.Base
+}
+
+type movingParent struct {
+	rasm.Base
+	rasm.Container
+
+	move func()
+}
+
+// shared: tab scenarios use a fixed sequence of labels to compare overflow.
+var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
 
 func TestStrip_Select(t *testing.T) {
 	var calls []string
@@ -56,10 +80,6 @@ func TestStrip_Select(t *testing.T) {
 	x, w := tabGeom(rasm.RendererOf(n), n, 1)
 	s.Click(x+w/2, n.Y+tabH(n)/2, 0)
 	require.Equal(t, []string{"tap", "change", "tap", "change"}, calls)
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }
 
 func TestTabs_SetScrollX(t *testing.T) {
@@ -250,40 +270,6 @@ func TestTabs_Arrange(t *testing.T) {
 		n.Arrange(rd)
 		require.Zero(t, n.ScrollX)
 	})
-}
-
-type grabPage struct {
-	rasm.Base
-	onForget func()
-}
-
-func (*grabPage) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Flags: rasm.ClsInteractive}
-}
-
-func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
-	if subtree == &p.Base {
-		p.onForget()
-	}
-}
-
-type touchPage struct {
-	rasm.Base
-	layer rasm.Widget
-}
-
-func (p *touchPage) TouchOverlay() rasm.Widget {
-	return p.layer
-}
-
-type resizeLayer struct {
-	rasm.Base
-	first *rasm.Base
-}
-
-func (l *resizeLayer) Destroy() {
-	l.first.Ctx().Layout()
-	l.first.SetFontScale(2)
 }
 
 func TestStrip_ArrangePage(t *testing.T) {
@@ -716,44 +702,6 @@ func TestTabH(t *testing.T) {
 	require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Page1"))
 }
 
-// shared: tab scenarios use a fixed sequence of labels to compare overflow.
-var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
-
-func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
-	t := rasm.Init(&Tabs{})
-
-	t.SetItems(tabLabels)
-
-	for range tabLabels {
-		t.Add(labelNode("page"))
-	}
-
-	rasm.Arrange(t, 10, 20, float32(w), 120, rd)
-
-	return t
-}
-
-// tabsExtent is the strip's full width, read at offset zero.
-func tabsExtent(rd *rasm.Renderer, t *Tabs) int {
-	off := t.ScrollX
-
-	t.ScrollX = 0
-
-	x, w := tabGeom(rd, t, len(t.Pages())-1)
-
-	t.ScrollX = off
-
-	return x + w - t.X
-}
-
-func requireTabVisible(t *testing.T, rd *rasm.Renderer, n *Tabs, i int) {
-	t.Helper()
-
-	x, w := tabGeom(rd, n, i)
-	require.GreaterOrEqual(t, x, n.X)
-	require.LessOrEqual(t, x+w, n.X+n.W)
-}
-
 func TestTabsTabAt(t *testing.T) {
 	rd := rasm.NewRenderer()
 	n := overflowTabs(rd, 150)
@@ -804,13 +752,6 @@ func TestTabs_Wheel(t *testing.T) {
 		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Y + 2, Mods: input.Ctrl, Delta: 1}))
 		require.Equal(t, 0, n.Current)
 	})
-}
-
-func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
-	g := measureTabs(rd, n)
-	tab := g.tabs[i]
-
-	return n.X - g.offset(n) + tab.x, tab.width
 }
 
 func TestMeasureTabs(t *testing.T) {
@@ -999,10 +940,6 @@ func TestTabs_Press(t *testing.T) {
 	require.Equal(t, total-n.W, n.ScrollX)
 	n.Press(&input.Event{X: n.X + n.W - 2, Y: n.Y + 5}) // no right chevron at the end
 	require.Equal(t, len(tabLabels)-1, n.Current)
-}
-
-func fillSentinel(r *gpu.Raster, w, h int) {
-	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 
 func TestTabs_Draw(t *testing.T) {
@@ -1444,16 +1381,6 @@ func TestStrip_SetItems(t *testing.T) {
 	require.True(t, n.caption.Visible())
 }
 
-type movingParent struct {
-	rasm.Base
-	rasm.Container
-	move func()
-}
-
-func (p *movingParent) Detached(*rasm.Base) {
-	p.move()
-}
-
 func TestTabs_Init(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -1632,4 +1559,81 @@ func TestStrip_Pages(t *testing.T) {
 	require.Same(t, &n.caption, n.Child(2))
 	n.Select(1)
 	require.Same(t, b, n.Page())
+}
+
+func labelNode(s string) *rasm.Base {
+	return rasm.Init(&text.Text{String: s}).BaseWidget()
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func (*grabPage) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Flags: rasm.ClsInteractive}
+}
+
+func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
+	if subtree == &p.Base {
+		p.onForget()
+	}
+}
+
+func (p *touchPage) TouchOverlay() rasm.Widget {
+	return p.layer
+}
+
+func (l *resizeLayer) Destroy() {
+	l.first.Ctx().Layout()
+	l.first.SetFontScale(2)
+}
+
+func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
+	t := rasm.Init(&Tabs{})
+
+	t.SetItems(tabLabels)
+
+	for range tabLabels {
+		t.Add(labelNode("page"))
+	}
+
+	rasm.Arrange(t, 10, 20, float32(w), 120, rd)
+
+	return t
+}
+
+// tabsExtent is the strip's full width, read at offset zero.
+func tabsExtent(rd *rasm.Renderer, t *Tabs) int {
+	off := t.ScrollX
+
+	t.ScrollX = 0
+
+	x, w := tabGeom(rd, t, len(t.Pages())-1)
+
+	t.ScrollX = off
+
+	return x + w - t.X
+}
+
+func requireTabVisible(t *testing.T, rd *rasm.Renderer, n *Tabs, i int) {
+	t.Helper()
+
+	x, w := tabGeom(rd, n, i)
+	require.GreaterOrEqual(t, x, n.X)
+	require.LessOrEqual(t, x+w, n.X+n.W)
+}
+
+func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
+	g := measureTabs(rd, n)
+	tab := g.tabs[i]
+
+	return n.X - g.offset(n) + tab.x, tab.width
+}
+
+func fillSentinel(r *gpu.Raster, w, h int) {
+	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
 }

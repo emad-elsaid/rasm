@@ -25,9 +25,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func areaBody(name string) *rasm.Base {
-	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
+type screenEvent struct {
+	node *rasm.Base
+	kind int
+	a, b float64
 }
+
+type screenRig struct {
+	scr    *Screen
+	ctx    *rasm.Context
+	r      *gpu.Raster
+	events []screenEvent
+}
+
+type areaShape [4]int
 
 func TestScreen_Layout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
@@ -112,90 +123,6 @@ func TestScreen_Layout(t *testing.T) {
 	require.NotEmpty(t, got)
 	require.Equal(t, AreaNew, got[0].kind)
 	require.NotZero(t, changes)
-}
-
-func testScreen() *Screen {
-	return rasm.Init(&Screen{})
-}
-
-type screenEvent struct {
-	node *rasm.Base
-	kind int
-	a, b float64
-}
-
-type screenRig struct {
-	scr    *Screen
-	ctx    *rasm.Context
-	r      *gpu.Raster
-	events []screenEvent
-}
-
-func newScreenRig(t *testing.T, w int) *screenRig {
-	t.Helper()
-
-	scr := testScreen()
-
-	const h = 400
-
-	require.True(t, scr.Add(newArea("editor")))
-
-	rig := &screenRig{scr: scr, r: gpu.NewRaster(w, h)}
-
-	rig.ctx = rasm.NewContext(scr)
-	rig.ctx.Tap = func(e rasm.Event) {
-		n, kind, _, a, b := rawOf(e)
-
-		rig.events = append(rig.events, screenEvent{n, kind, a, b})
-	}
-	rig.ctx.Configure(w, h)
-	rig.layout()
-
-	return rig
-}
-
-func (r *screenRig) layout() {
-	r.ctx.Layout()
-	r.ctx.Layout()
-}
-
-func (r *screenRig) take() []screenEvent {
-	e := r.events
-
-	r.events = nil
-
-	return e
-}
-
-func (r *screenRig) render(w, h int) {
-	_, _ = r.ctx.Render(r.r, w, h, true)
-}
-
-// headerOf adds an area header and a main label to an area.
-func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
-	t.Helper()
-
-	hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
-	require.True(t, region.Add(hdr))
-
-	main := rasm.Init(&text.Text{String: "main"}).BaseWidget()
-	require.True(t, region.Add(main))
-
-	return hdr, main
-}
-
-func hasEvent(events []screenEvent, n rasm.Widget, kind int) bool {
-	return findEvent(events, n, kind) != nil
-}
-
-func findEvent(events []screenEvent, n rasm.Widget, kind int) *screenEvent {
-	for i := range events {
-		if events[i].node == rasm.BaseOf(n) && events[i].kind == kind {
-			return &events[i]
-		}
-	}
-
-	return nil
 }
 
 func TestJoinArea(t *testing.T) {
@@ -601,155 +528,6 @@ func TestEdgeAlignTolerance(t *testing.T) {
 	require.InDelta(t, 8.75, edgeAlignTolerance(rd), 1e-6, "7 * scale, not truncated")
 	require.InDelta(t, area.MinWidth*1.25, areaJointolenceX(rd), 1e-6)
 	require.InDelta(t, area.HeaderHeight*1.25, areaJointolenceY(rd), 1e-6)
-}
-
-type areaShape [4]int
-
-func screenShapes(r *screenRig) (shapes []areaShape, vertices, edges int) {
-	var out []areaShape
-
-	for _, a := range r.scr.areas {
-		out = append(out, areaShape{r.scr.tiles[a].v1.x, r.scr.tiles[a].v1.y, r.scr.tiles[a].v3.x, r.scr.tiles[a].v3.y})
-	}
-
-	sd := r.scr
-
-	return out, len(sd.verts), len(sd.edges)
-}
-
-func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
-	t.Helper()
-	require.True(t, area.RegionSetHidden(hdr, true))
-	require.True(t, area.RegionHidden(hdr))
-	r.layout()
-	require.False(t, area.RegionOf(hdr).Visible)
-	require.Equal(t, 0, hdr.H)
-	require.True(t, area.RegionSetHidden(hdr, false))
-	r.layout()
-	require.Equal(t, 26, hdr.H)
-
-	// a header type never overlaps
-	require.False(t, area.RegionSetOverlap(hdr, true))
-	require.True(t, area.RegionSetOverlap(hdr, false))
-
-	require.True(t, area.RegionSetResizable(hdr, false))
-	require.False(t, area.RegionResizable(hdr))
-	require.True(t, area.RegionSetResizable(hdr, true))
-	require.True(t, area.RegionResizable(hdr))
-
-	require.True(t, area.RegionSetMaxSize(hdr, 120))
-	require.Equal(t, 120, area.RegionMaxSize(hdr))
-	require.False(t, area.RegionSetMaxSize(hdr, -1))
-
-	// side must be one the type allows
-	require.True(t, area.RegionSetSide(hdr, "bottom"))
-	require.Equal(t, "bottom", area.RegionSide(hdr))
-	require.False(t, area.RegionSetSide(hdr, "left"))
-	require.True(t, area.RegionSetSide(hdr, "top"))
-
-	// hotkey: parsed and stored, "" clears
-	require.True(t, area.RegionSetHotkey(hdr, "n"))
-	require.Equal(t, "n", area.RegionHotkey(hdr))
-	require.True(t, area.RegionSetHotkey(hdr, "ctrl+]"))
-	require.Equal(t, "ctrl+]", area.RegionHotkey(hdr))
-	require.True(t, area.RegionSetHotkey(hdr, ""))
-	require.Empty(t, area.RegionHotkey(hdr))
-}
-
-func savedScreenLayout(t *testing.T) string {
-	t.Helper()
-
-	r := newScreenRig(t, 600)
-	a := r.scr.area(0)
-	hdr, _ := headerOf(t, a)
-	require.NotNil(t, SplitArea(a, AxisV, 0.5))
-
-	sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
-	require.True(t, r.scr.area(1).Add(sb))
-	r.layout()
-
-	require.True(t, area.RegionSetSize(sb, 210))
-	require.True(t, area.RegionSetHidden(hdr, true))
-	r.layout()
-
-	return r.scr.Layout()
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
-// rawOf maps a delivered event back to (node, kind, ref, a, b).
-func rawOf(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
-	switch ev := e.(type) {
-	case rasm.ChangeEvent:
-		return ev.N, rasm.EvChange, ev.Item, ev.A, ev.B
-	case rasm.ToggleEvent:
-		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), scalar.Btof(ev.On)
-	case rasm.MoveEvent:
-		return ev.N, rasm.EvMove, nil, float64(ev.From), float64(ev.To)
-	case rasm.RenameEvent:
-		return ev.N, rasm.EvRename, nil, float64(ev.Row), 0
-	case rasm.ActivateEvent:
-		return ev.N, rasm.EvActivate, nil, float64(ev.Index), 0
-	case rasm.ClickEvent:
-		return ev.N, rasm.EvClick, nil, ev.Index, 0
-	case rasm.SubmitEvent:
-		return ev.N, rasm.EvSubmit, nil, ev.A, ev.B
-	case rasm.ViewEvent:
-		return ev.N, rasm.EvView, nil, 0, 0
-	case rasm.ScrollEvent:
-		return ev.N, rasm.EvScroll, nil, float64(ev.Mode), ev.Amount
-	case rasm.ConfigureEvent:
-		return ev.N, rasm.EvConfigure, nil, float64(ev.W), float64(ev.H)
-	case rasm.AreaEvent:
-		return ev.N, rasm.EvArea, nil, float64(ev.A), float64(ev.B)
-	case rasm.ResizeEvent:
-		return ev.N, rasm.EvResize, nil, float64(ev.Side), scalar.Btof(ev.Active)
-	case rasm.CallEvent:
-		return ev.N, rasm.EvCall, ev.Fn, 0, 0
-	case rasm.RawEvent:
-		return ev.N, ev.Kind, ev.Ref, ev.A, ev.B
-	}
-
-	return rawInput(e)
-}
-
-func rawInput(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
-	switch ev := e.(type) {
-	case rasm.GestureEvent:
-		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)
-
-		return ev.N, rasm.EvGesture, ref, float64(ev.Amount), 0
-	case rasm.KeyEvent:
-		if ev.Down {
-			return ev.N, rasm.EvKey, ev.Text + "\t" + ev.Keysym, float64(ev.Mods), 0
-		}
-
-		return ev.N, rasm.EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
-	case rasm.KeyReleaseEvent:
-		return ev.N, rasm.EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
-	case rasm.WheelEvent:
-		ref := strconv.Itoa(
-			ev.Mods,
-		) + " " + strconv.Itoa(
-			ev.Button,
-		) + " " + strconv.Itoa(
-			ev.Phase,
-		) + " " + strconv.Itoa(
-			ev.Lx,
-		) + " " + strconv.Itoa(
-			ev.Ly,
-		)
-
-		return ev.N, rasm.EvWheel, ref, ev.Delta, ev.Precise
-	case rasm.PointerEvent:
-		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
-
-		return ev.N, ev.Kind, ref, float64(ev.X), float64(ev.Y)
-	}
-
-	return nil, 0, nil, 0, 0
 }
 
 func TestScreen_Hit(t *testing.T) {
@@ -1488,4 +1266,226 @@ func TestScreen_Arrange(t *testing.T) {
 		r.layout()
 		require.Equal(t, 26, hdr.H)
 	})
+}
+
+func areaBody(name string) *rasm.Base {
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: name})}}).BaseWidget()
+}
+
+func testScreen() *Screen {
+	return rasm.Init(&Screen{})
+}
+
+func newScreenRig(t *testing.T, w int) *screenRig {
+	t.Helper()
+
+	scr := testScreen()
+
+	const h = 400
+
+	require.True(t, scr.Add(newArea("editor")))
+
+	rig := &screenRig{scr: scr, r: gpu.NewRaster(w, h)}
+
+	rig.ctx = rasm.NewContext(scr)
+	rig.ctx.Tap = func(e rasm.Event) {
+		n, kind, _, a, b := rawOf(e)
+
+		rig.events = append(rig.events, screenEvent{n, kind, a, b})
+	}
+	rig.ctx.Configure(w, h)
+	rig.layout()
+
+	return rig
+}
+
+func (r *screenRig) layout() {
+	r.ctx.Layout()
+	r.ctx.Layout()
+}
+
+func (r *screenRig) take() []screenEvent {
+	e := r.events
+
+	r.events = nil
+
+	return e
+}
+
+func (r *screenRig) render(w, h int) {
+	_, _ = r.ctx.Render(r.r, w, h, true)
+}
+
+// headerOf adds an area header and a main label to an area.
+func headerOf(t *testing.T, region *area.Area) (header, body *rasm.Base) {
+	t.Helper()
+
+	hdr := rasm.Init(&areaheader.Areaheader{}).BaseWidget()
+	require.True(t, region.Add(hdr))
+
+	main := rasm.Init(&text.Text{String: "main"}).BaseWidget()
+	require.True(t, region.Add(main))
+
+	return hdr, main
+}
+
+func hasEvent(events []screenEvent, n rasm.Widget, kind int) bool {
+	return findEvent(events, n, kind) != nil
+}
+
+func findEvent(events []screenEvent, n rasm.Widget, kind int) *screenEvent {
+	for i := range events {
+		if events[i].node == rasm.BaseOf(n) && events[i].kind == kind {
+			return &events[i]
+		}
+	}
+
+	return nil
+}
+
+func screenShapes(r *screenRig) (shapes []areaShape, vertices, edges int) {
+	var out []areaShape
+
+	for _, a := range r.scr.areas {
+		out = append(out, areaShape{r.scr.tiles[a].v1.x, r.scr.tiles[a].v1.y, r.scr.tiles[a].v3.x, r.scr.tiles[a].v3.y})
+	}
+
+	sd := r.scr
+
+	return out, len(sd.verts), len(sd.edges)
+}
+
+func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
+	t.Helper()
+	require.True(t, area.RegionSetHidden(hdr, true))
+	require.True(t, area.RegionHidden(hdr))
+	r.layout()
+	require.False(t, area.RegionOf(hdr).Visible)
+	require.Equal(t, 0, hdr.H)
+	require.True(t, area.RegionSetHidden(hdr, false))
+	r.layout()
+	require.Equal(t, 26, hdr.H)
+
+	// a header type never overlaps
+	require.False(t, area.RegionSetOverlap(hdr, true))
+	require.True(t, area.RegionSetOverlap(hdr, false))
+
+	require.True(t, area.RegionSetResizable(hdr, false))
+	require.False(t, area.RegionResizable(hdr))
+	require.True(t, area.RegionSetResizable(hdr, true))
+	require.True(t, area.RegionResizable(hdr))
+
+	require.True(t, area.RegionSetMaxSize(hdr, 120))
+	require.Equal(t, 120, area.RegionMaxSize(hdr))
+	require.False(t, area.RegionSetMaxSize(hdr, -1))
+
+	// side must be one the type allows
+	require.True(t, area.RegionSetSide(hdr, "bottom"))
+	require.Equal(t, "bottom", area.RegionSide(hdr))
+	require.False(t, area.RegionSetSide(hdr, "left"))
+	require.True(t, area.RegionSetSide(hdr, "top"))
+
+	// hotkey: parsed and stored, "" clears
+	require.True(t, area.RegionSetHotkey(hdr, "n"))
+	require.Equal(t, "n", area.RegionHotkey(hdr))
+	require.True(t, area.RegionSetHotkey(hdr, "ctrl+]"))
+	require.Equal(t, "ctrl+]", area.RegionHotkey(hdr))
+	require.True(t, area.RegionSetHotkey(hdr, ""))
+	require.Empty(t, area.RegionHotkey(hdr))
+}
+
+func savedScreenLayout(t *testing.T) string {
+	t.Helper()
+
+	r := newScreenRig(t, 600)
+	a := r.scr.area(0)
+	hdr, _ := headerOf(t, a)
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
+
+	sb := rasm.Init(&sidebar.Sidebar{}).BaseWidget()
+	require.True(t, r.scr.area(1).Add(sb))
+	r.layout()
+
+	require.True(t, area.RegionSetSize(sb, 210))
+	require.True(t, area.RegionSetHidden(hdr, true))
+	r.layout()
+
+	return r.scr.Layout()
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+// rawOf maps a delivered event back to (node, kind, ref, a, b).
+func rawOf(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
+	switch ev := e.(type) {
+	case rasm.ChangeEvent:
+		return ev.N, rasm.EvChange, ev.Item, ev.A, ev.B
+	case rasm.ToggleEvent:
+		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), scalar.Btof(ev.On)
+	case rasm.MoveEvent:
+		return ev.N, rasm.EvMove, nil, float64(ev.From), float64(ev.To)
+	case rasm.RenameEvent:
+		return ev.N, rasm.EvRename, nil, float64(ev.Row), 0
+	case rasm.ActivateEvent:
+		return ev.N, rasm.EvActivate, nil, float64(ev.Index), 0
+	case rasm.ClickEvent:
+		return ev.N, rasm.EvClick, nil, ev.Index, 0
+	case rasm.SubmitEvent:
+		return ev.N, rasm.EvSubmit, nil, ev.A, ev.B
+	case rasm.ViewEvent:
+		return ev.N, rasm.EvView, nil, 0, 0
+	case rasm.ScrollEvent:
+		return ev.N, rasm.EvScroll, nil, float64(ev.Mode), ev.Amount
+	case rasm.ConfigureEvent:
+		return ev.N, rasm.EvConfigure, nil, float64(ev.W), float64(ev.H)
+	case rasm.AreaEvent:
+		return ev.N, rasm.EvArea, nil, float64(ev.A), float64(ev.B)
+	case rasm.ResizeEvent:
+		return ev.N, rasm.EvResize, nil, float64(ev.Side), scalar.Btof(ev.Active)
+	case rasm.CallEvent:
+		return ev.N, rasm.EvCall, ev.Fn, 0, 0
+	case rasm.RawEvent:
+		return ev.N, ev.Kind, ev.Ref, ev.A, ev.B
+	}
+
+	return rawInput(e)
+}
+
+func rawInput(e rasm.Event) (node *rasm.Base, kind int, payload any, a, b float64) {
+	switch ev := e.(type) {
+	case rasm.GestureEvent:
+		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)
+
+		return ev.N, rasm.EvGesture, ref, float64(ev.Amount), 0
+	case rasm.KeyEvent:
+		if ev.Down {
+			return ev.N, rasm.EvKey, ev.Text + "\t" + ev.Keysym, float64(ev.Mods), 0
+		}
+
+		return ev.N, rasm.EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
+	case rasm.KeyReleaseEvent:
+		return ev.N, rasm.EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
+	case rasm.WheelEvent:
+		ref := strconv.Itoa(
+			ev.Mods,
+		) + " " + strconv.Itoa(
+			ev.Button,
+		) + " " + strconv.Itoa(
+			ev.Phase,
+		) + " " + strconv.Itoa(
+			ev.Lx,
+		) + " " + strconv.Itoa(
+			ev.Ly,
+		)
+
+		return ev.N, rasm.EvWheel, ref, ev.Delta, ev.Precise
+	case rasm.PointerEvent:
+		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
+
+		return ev.N, ev.Kind, ref, float64(ev.X), float64(ev.Y)
+	}
+
+	return nil, 0, nil, 0, 0
 }

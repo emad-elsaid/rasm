@@ -79,20 +79,6 @@ func TestWindow_RunFor(t *testing.T) {
 	require.Equal(t, prev, ctx.Host)
 }
 
-func checkInitialFrame(t *testing.T, w *Window, ctx *rasm.Context) {
-	t.Helper()
-	w.Show()
-	require.NoError(t, w.RunFor(80*time.Millisecond))
-	require.Positive(t, w.Frames())
-	require.Same(t, w, ctx.Host)
-	require.InDelta(t, ctx.Scale(), float32(w.dpi)/96, 0)
-
-	w.Resize(340, 160)
-	w.Pump()
-	require.Equal(t, 340, w.Raster().Width())
-	require.Equal(t, 160, w.Raster().Height())
-}
-
 func TestWindow_Input(t *testing.T) {
 	input := rasm.Init(&textfield.TextField{})
 	ctx := rasm.NewContext(input)
@@ -249,4 +235,18 @@ func TestWindow_Free(t *testing.T) {
 	b.Free()
 
 	require.Nil(t, rt.thread)
+}
+
+func checkInitialFrame(t *testing.T, w *Window, ctx *rasm.Context) {
+	t.Helper()
+	w.Show()
+	require.NoError(t, w.RunFor(80*time.Millisecond))
+	require.Positive(t, w.Frames())
+	require.Same(t, w, ctx.Host)
+	require.InDelta(t, ctx.Scale(), float32(w.dpi)/96, 0)
+
+	w.Resize(340, 160)
+	w.Pump()
+	require.Equal(t, 340, w.Raster().Width())
+	require.Equal(t, 160, w.Raster().Height())
 }

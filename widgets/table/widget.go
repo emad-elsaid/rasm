@@ -19,9 +19,10 @@ import (
 
 // Table keeps a filtered permutation of source indices and paints only visible rows.
 type Table[T any] struct {
-	OnChange func(index int)
 	rasm.Base
 	rows.Viewport
+
+	OnChange              func(index int)
 	Columns               []Column[T]
 	Data                  []T
 	dataID                *byte
@@ -32,6 +33,18 @@ type Table[T any] struct {
 	edges                 []int
 	divider               int
 	startLeft, startRight float64
+}
+
+type model[T any] struct{ table *Table[T] }
+
+// Column formats one field; sorting defaults to lexical order of the displayed text.
+type Column[T any] struct {
+	Title      string
+	Text       func(T) string
+	Compare    func(a, b T) int
+	Align      int
+	Weight     float64
+	Descending bool
 }
 
 // Init copies columns and borrows Data until SetData.
@@ -349,8 +362,6 @@ func (w *Table[T]) layout() {
 	}
 }
 
-type model[T any] struct{ table *Table[T] }
-
 func (m model[T]) Count() int {
 	return m.table.Len()
 }
@@ -458,14 +469,4 @@ func (model[T]) RowH() int {
 
 func (model[T]) PressRow(int, *input.Event) bool {
 	return false
-}
-
-// Column formats one field; sorting defaults to lexical order of the displayed text.
-type Column[T any] struct {
-	Title      string
-	Text       func(T) string
-	Compare    func(a, b T) int
-	Align      int
-	Weight     float64
-	Descending bool
 }

@@ -13,22 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
-func state(ctx Context) *State {
-	if ctx == nil {
-		return nil
-	}
-
-	return ctx.A11yState()
-}
-
-func peek(ctx Context) *a11yCtx {
-	if s := state(ctx); s != nil {
-		return s.reader
-	}
-
-	return nil
-}
-
 // a11ySrc identifies the widget or host entry behind a tree node.
 type a11ySrc struct {
 	node Source // the toolkit node, or the node holding the host's subtree
@@ -232,6 +216,36 @@ func Action(ctx Context, req *Request) bool {
 	}
 
 	return done
+}
+
+// Install reports whether it installed the standard hooks on ctx.
+func Install(ctx Context) bool {
+	if state(ctx) == nil {
+		return false
+	}
+
+	return ctx.SetA11yHooks(Hooks{
+		NodeFree: release,
+		CtxFree:  a11yCtxFree,
+		Forget:   a11yForget,
+		Publish:  Publish,
+	})
+}
+
+func state(ctx Context) *State {
+	if ctx == nil {
+		return nil
+	}
+
+	return ctx.A11yState()
+}
+
+func peek(ctx Context) *a11yCtx {
+	if s := state(ctx); s != nil {
+		return s.reader
+	}
+
+	return nil
 }
 
 // -- building ---------------------------------------------------------
@@ -931,20 +945,6 @@ func a11yForget(ctx Context, subtree Source) {
 	if a.focus != nil && within(a.focus, subtree) {
 		a.focus = nil
 	}
-}
-
-// Install reports whether it installed the standard hooks on ctx.
-func Install(ctx Context) bool {
-	if state(ctx) == nil {
-		return false
-	}
-
-	return ctx.SetA11yHooks(Hooks{
-		NodeFree: release,
-		CtxFree:  a11yCtxFree,
-		Forget:   a11yForget,
-		Publish:  Publish,
-	})
 }
 
 func parentIndex(i int) int32 {

@@ -40,66 +40,6 @@ var handlerEvents = map[string]func(n *Base) Event{
 	"KeyRelease": func(n *Base) Event { return KeyReleaseEvent{N: n} },
 }
 
-func handlerRecorders(calls *int) map[string]Handlers {
-	return map[string]Handlers{
-		"Click":      {Click: func() { *calls++ }},
-		"Change":     {Change: func(Widget) { *calls++ }},
-		"ChangeArgs": {ChangeArgs: func(Widget, float64, float64) { *calls++ }},
-		"Toggle":     {Toggle: func(bool) { *calls++ }},
-		"Pin":        {Pin: func(bool) { *calls++ }},
-		"Move":       {Move: func(from, to int) { *calls++ }},
-		"TreeToggle": {TreeToggle: func(Widget, any, int, bool) { *calls++ }},
-		"Rename":     {Rename: func(Widget, int, string) { *calls++ }},
-		"Activate":   {Activate: func(Widget, int) { *calls++ }},
-		"Submit":     {Submit: func(Widget, float64, float64) { *calls++ }},
-		"View":       {View: func(Widget) { *calls++ }},
-		"Scroll":     {Scroll: func(Widget, int, float64) { *calls++ }},
-		"Configure":  {Configure: func(Widget, int, int) { *calls++ }},
-		"Area":       {Area: func(Widget, int, int) { *calls++ }},
-		"Resize":     {Resize: func(Widget, int, bool) { *calls++ }},
-		"Gesture":    {Gesture: func(Widget, int, float64) { *calls++ }},
-		"Key":        {Key: func(Widget, string, string, int) { *calls++ }},
-		"Wheel":      {Wheel: func(Widget, float64, int) { *calls++ }},
-		"Press":      {Press: func(Widget, int, int, int, int) { *calls++ }},
-		"Release":    {Release: func(Widget, int, int, int, int) { *calls++ }},
-		"Double":     {Double: func(Widget, int, int, int, int) { *calls++ }},
-		"Motion":     {Motion: func(Widget, int, int, int) { *calls++ }},
-		"Enter":      {Enter: func(Widget, int) { *calls++ }},
-		"Leave":      {Leave: func(Widget, int) { *calls++ }},
-		"KeyRelease": {KeyRelease: func(Widget, string, int) { *calls++ }},
-	}
-}
-
-func callbackFields(h Handlers) map[string]any {
-	return map[string]any{
-		"Click":      h.Click,
-		"Change":     h.Change,
-		"ChangeArgs": h.ChangeArgs,
-		"Toggle":     h.Toggle,
-		"Pin":        h.Pin,
-		"Move":       h.Move,
-		"TreeToggle": h.TreeToggle,
-		"Rename":     h.Rename,
-		"Activate":   h.Activate,
-		"Submit":     h.Submit,
-		"View":       h.View,
-		"Scroll":     h.Scroll,
-		"Configure":  h.Configure,
-		"Area":       h.Area,
-		"Resize":     h.Resize,
-		"Gesture":    h.Gesture,
-		"Key":        h.Key,
-		"Wheel":      h.Wheel,
-		"Press":      h.Press,
-		"Release":    h.Release,
-		"Double":     h.Double,
-		"Motion":     h.Motion,
-		"Enter":      h.Enter,
-		"Leave":      h.Leave,
-		"KeyRelease": h.KeyRelease,
-	}
-}
-
 func TestReplace(t *testing.T) {
 	t.Run("RejectedReplacement", func(t *testing.T) {
 		parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
@@ -308,4 +248,64 @@ func TestOn(t *testing.T) {
 		require.Equal(t, 2, clicks)
 		require.Equal(t, 2, raw)
 	})
+}
+
+func handlerRecorders(calls *int) map[string]Handlers {
+	return map[string]Handlers{
+		"Click":      {Click: func() { *calls++ }},
+		"Change":     {Change: func(Widget) { *calls++ }},
+		"ChangeArgs": {ChangeArgs: func(Widget, float64, float64) { *calls++ }},
+		"Toggle":     {Toggle: func(bool) { *calls++ }},
+		"Pin":        {Pin: func(bool) { *calls++ }},
+		"Move":       {Move: func(from, to int) { *calls++ }},
+		"TreeToggle": {TreeToggle: func(Widget, any, int, bool) { *calls++ }},
+		"Rename":     {Rename: func(Widget, int, string) { *calls++ }},
+		"Activate":   {Activate: func(Widget, int) { *calls++ }},
+		"Submit":     {Submit: func(Widget, float64, float64) { *calls++ }},
+		"View":       {View: func(Widget) { *calls++ }},
+		"Scroll":     {Scroll: func(Widget, int, float64) { *calls++ }},
+		"Configure":  {Configure: func(Widget, int, int) { *calls++ }},
+		"Area":       {Area: func(Widget, int, int) { *calls++ }},
+		"Resize":     {Resize: func(Widget, int, bool) { *calls++ }},
+		"Gesture":    {Gesture: func(Widget, int, float64) { *calls++ }},
+		"Key":        {Key: func(Widget, string, string, int) { *calls++ }},
+		"Wheel":      {Wheel: func(Widget, float64, int) { *calls++ }},
+		"Press":      {Press: func(Widget, int, int, int, int) { *calls++ }},
+		"Release":    {Release: func(Widget, int, int, int, int) { *calls++ }},
+		"Double":     {Double: func(Widget, int, int, int, int) { *calls++ }},
+		"Motion":     {Motion: func(Widget, int, int, int) { *calls++ }},
+		"Enter":      {Enter: func(Widget, int) { *calls++ }},
+		"Leave":      {Leave: func(Widget, int) { *calls++ }},
+		"KeyRelease": {KeyRelease: func(Widget, string, int) { *calls++ }},
+	}
+}
+
+func callbackFields(h Handlers) map[string]any {
+	return map[string]any{
+		"Click":      h.Click,
+		"Change":     h.Change,
+		"ChangeArgs": h.ChangeArgs,
+		"Toggle":     h.Toggle,
+		"Pin":        h.Pin,
+		"Move":       h.Move,
+		"TreeToggle": h.TreeToggle,
+		"Rename":     h.Rename,
+		"Activate":   h.Activate,
+		"Submit":     h.Submit,
+		"View":       h.View,
+		"Scroll":     h.Scroll,
+		"Configure":  h.Configure,
+		"Area":       h.Area,
+		"Resize":     h.Resize,
+		"Gesture":    h.Gesture,
+		"Key":        h.Key,
+		"Wheel":      h.Wheel,
+		"Press":      h.Press,
+		"Release":    h.Release,
+		"Double":     h.Double,
+		"Motion":     h.Motion,
+		"Enter":      h.Enter,
+		"Leave":      h.Leave,
+		"KeyRelease": h.KeyRelease,
+	}
 }

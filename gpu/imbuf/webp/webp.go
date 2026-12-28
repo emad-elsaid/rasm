@@ -14,6 +14,13 @@ import (
 	"golang.org/x/image/webp"
 )
 
+type webpFrame struct {
+	x, y, w, h int
+	duration   time.Duration
+	flags      byte
+	data       []byte
+}
+
 // Decoder returns the WebP codec.
 func Decoder() imbuf.Decoder {
 	return imbuf.Decoder{
@@ -38,13 +45,6 @@ func Decoder() imbuf.Decoder {
 
 func isWebP(d []byte) bool {
 	return len(d) >= 16 && bytes.Equal(d[:4], []byte("RIFF")) && bytes.Equal(d[8:12], []byte("WEBP"))
-}
-
-type webpFrame struct {
-	x, y, w, h int
-	duration   time.Duration
-	flags      byte
-	data       []byte
 }
 
 func u24(d []byte) int {

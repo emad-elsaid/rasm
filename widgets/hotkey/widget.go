@@ -16,10 +16,11 @@ import (
 
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
-	OnChange func(string)
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
+
+	OnChange    func(string)
 	caption     text.Text
 	Label, Text string
 	capturing   bool

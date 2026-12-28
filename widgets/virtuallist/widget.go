@@ -17,6 +17,7 @@ import (
 type VirtualList struct {
 	rasm.Base
 	scroll.Viewport
+
 	Count     int                         // Model length; use SetCount or Prepend after Init.
 	Build     func(index int) rasm.Widget // Return a fresh detached widget for each zero-based index.
 	Estimate  int                         // Estimated row height in pixels; zero uses one layout unit.
@@ -43,6 +44,20 @@ type VirtualList struct {
 type incoming struct {
 	index int
 	row   *rasm.Base
+}
+
+// Stable keys grow backward for prepends and forward for appends.
+type heights struct {
+	estimate    float32
+	origin      int
+	rows        map[int]float32
+	front, back fenwick
+}
+
+// Each sparse tree covers only the measured deviations on one side of zero.
+type fenwick struct {
+	root   uint
+	deltas map[uint]float64
 }
 
 // Init binds the viewport and its child list once without building any rows.
@@ -518,14 +533,6 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 	}
 }
 
-// Stable keys grow backward for prepends and forward for appends.
-type heights struct {
-	estimate    float32
-	origin      int
-	rows        map[int]float32
-	front, back fenwick
-}
-
 func (h *heights) reset(estimate float32) {
 	*h = heights{estimate: estimate, rows: make(map[int]float32)}
 }
@@ -586,12 +593,6 @@ func (h *heights) at(pixel, count int) int {
 	return sort.Search(count, func(i int) bool {
 		return h.top(i+1) > float64(pixel)
 	})
-}
-
-// Each sparse tree covers only the measured deviations on one side of zero.
-type fenwick struct {
-	root   uint
-	deltas map[uint]float64
 }
 
 func (f *fenwick) add(index uint, delta float64) {

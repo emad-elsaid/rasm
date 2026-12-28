@@ -24,126 +24,6 @@ import (
 
 const modLinear = 0
 
-func dmabufBackend(tb testing.TB) *Backend {
-	tb.Helper()
-
-	b, err := New()
-	if err != nil {
-		tb.Fatalf("no Vulkan device: %v", err)
-	}
-
-	tb.Cleanup(b.Close)
-
-	if b.DmabufFormats() == nil {
-		tb.Fatal("device lacks dmabuf export")
-	}
-
-	return b
-}
-
-func hasMod(f gpu.DmabufFormat, m uint64) bool {
-	return slices.Contains(f.Modifiers, m)
-}
-
-func readbackScene(t *testing.T, b *Backend) []uint32 {
-	t.Helper()
-	require.NoError(t, b.UseDmabufImage(-1))
-	require.NoError(t, parity.Scene(b.Sink()))
-
-	w, h := b.FrameSize()
-	px := make([]uint32, w*h)
-	require.NoError(t, b.ReadFrame(px))
-
-	return px
-}
-
-// importRead imports plane fds into a second image and reads it back.
-func importRead(t *testing.T, b *Backend, img gpu.DmabufImage) []uint32 {
-	t.Helper()
-
-	a := b.api
-
-	image := importImage(t, b, img)
-	defer a.destroyImage(b.dev, image, nil)
-
-	mem := importMemory(t, b, img, image)
-
-	defer a.freeMemory(b.dev, mem, nil)
-
-	require.Zero(t, a.bindImageMemory(b.dev, image, mem, 0))
-
-	n := img.Width * img.Height * 4
-	bi := bufferCreateInfo{
-		SType:       stBufferCreateInfo,
-		Size:        deviceSize(n),
-		Usage:       vkBufferUsageTransferDst,
-		SharingMode: vkSharingModeExclusive,
-	}
-
-	var buf, bmem uint64
-
-	require.Zero(t, a.createBuffer(b.dev, &bi, nil, &buf))
-
-	defer a.destroyBuffer(b.dev, buf, nil)
-
-	var breq memoryRequirements
-
-	a.bufferMemoryReqs(b.dev, buf, &breq)
-
-	bidx, err := b.memoryType(breq.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
-	require.NoError(t, err)
-
-	balloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: breq.Size, MemoryTypeIndex: bidx}
-	require.Zero(t, a.allocateMemory(b.dev, &balloc, nil, &bmem))
-
-	defer a.freeMemory(b.dev, bmem, nil)
-
-	require.Zero(t, a.bindBufferMemory(b.dev, buf, bmem, 0))
-
-	var ptr unsafe.Pointer
-
-	require.Zero(t, a.mapMemory(b.dev, bmem, 0, ^uint64(0), 0, &ptr))
-
-	defer a.unmapMemory(b.dev, bmem)
-
-	copyImportedImage(t, b, img, image, buf)
-
-	out := make([]uint32, img.Width*img.Height)
-	copy(out, unsafe.Slice((*uint32)(ptr), len(out)))
-
-	return out
-}
-
-func mmapRead(t *testing.T, img gpu.DmabufImage) []uint32 {
-	t.Helper()
-
-	p := img.Planes[0]
-	size := int(p.Offset) + int(p.Stride)*img.Height
-
-	data, err := syscall.Mmap(p.FD, 0, size, syscall.PROT_READ, syscall.MAP_SHARED)
-	if err != nil {
-		t.Fatalf("dmabuf mmap: %v", err)
-	}
-
-	defer func() { _ = syscall.Munmap(data) }()
-
-	out := make([]uint32, img.Width*img.Height)
-	for y := range img.Height {
-		row := data[int(p.Offset)+y*int(p.Stride):]
-		for x := range img.Width {
-			out[y*img.Width+x] = binary.NativeEndian.Uint32(row[x*4:])
-		}
-	}
-
-	return out
-}
-
-func freePlanes(imgs []gpu.DmabufImage) {
-	for _, i := range imgs {
-		closePlanes(i.Planes)
-	}
-}
-
 func TestBackend_DmabufFormats(t *testing.T) {
 	b := dmabufBackend(t)
 
@@ -293,6 +173,126 @@ func TestBackend_DrmDevices(t *testing.T) {
 		}
 
 		require.NotZero(t, unix.Major(dev))
+	}
+}
+
+func dmabufBackend(tb testing.TB) *Backend {
+	tb.Helper()
+
+	b, err := New()
+	if err != nil {
+		tb.Fatalf("no Vulkan device: %v", err)
+	}
+
+	tb.Cleanup(b.Close)
+
+	if b.DmabufFormats() == nil {
+		tb.Fatal("device lacks dmabuf export")
+	}
+
+	return b
+}
+
+func hasMod(f gpu.DmabufFormat, m uint64) bool {
+	return slices.Contains(f.Modifiers, m)
+}
+
+func readbackScene(t *testing.T, b *Backend) []uint32 {
+	t.Helper()
+	require.NoError(t, b.UseDmabufImage(-1))
+	require.NoError(t, parity.Scene(b.Sink()))
+
+	w, h := b.FrameSize()
+	px := make([]uint32, w*h)
+	require.NoError(t, b.ReadFrame(px))
+
+	return px
+}
+
+// importRead imports plane fds into a second image and reads it back.
+func importRead(t *testing.T, b *Backend, img gpu.DmabufImage) []uint32 {
+	t.Helper()
+
+	a := b.api
+
+	image := importImage(t, b, img)
+	defer a.destroyImage(b.dev, image, nil)
+
+	mem := importMemory(t, b, img, image)
+
+	defer a.freeMemory(b.dev, mem, nil)
+
+	require.Zero(t, a.bindImageMemory(b.dev, image, mem, 0))
+
+	n := img.Width * img.Height * 4
+	bi := bufferCreateInfo{
+		SType:       stBufferCreateInfo,
+		Size:        deviceSize(n),
+		Usage:       vkBufferUsageTransferDst,
+		SharingMode: vkSharingModeExclusive,
+	}
+
+	var buf, bmem uint64
+
+	require.Zero(t, a.createBuffer(b.dev, &bi, nil, &buf))
+
+	defer a.destroyBuffer(b.dev, buf, nil)
+
+	var breq memoryRequirements
+
+	a.bufferMemoryReqs(b.dev, buf, &breq)
+
+	bidx, err := b.memoryType(breq.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	require.NoError(t, err)
+
+	balloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: breq.Size, MemoryTypeIndex: bidx}
+	require.Zero(t, a.allocateMemory(b.dev, &balloc, nil, &bmem))
+
+	defer a.freeMemory(b.dev, bmem, nil)
+
+	require.Zero(t, a.bindBufferMemory(b.dev, buf, bmem, 0))
+
+	var ptr unsafe.Pointer
+
+	require.Zero(t, a.mapMemory(b.dev, bmem, 0, ^uint64(0), 0, &ptr))
+
+	defer a.unmapMemory(b.dev, bmem)
+
+	copyImportedImage(t, b, img, image, buf)
+
+	out := make([]uint32, img.Width*img.Height)
+	copy(out, unsafe.Slice((*uint32)(ptr), len(out)))
+
+	return out
+}
+
+func mmapRead(t *testing.T, img gpu.DmabufImage) []uint32 {
+	t.Helper()
+
+	p := img.Planes[0]
+	size := int(p.Offset) + int(p.Stride)*img.Height
+
+	data, err := syscall.Mmap(p.FD, 0, size, syscall.PROT_READ, syscall.MAP_SHARED)
+	if err != nil {
+		t.Fatalf("dmabuf mmap: %v", err)
+	}
+
+	defer func() { _ = syscall.Munmap(data) }()
+
+	out := make([]uint32, img.Width*img.Height)
+	for y := range img.Height {
+		row := data[int(p.Offset)+y*int(p.Stride):]
+		for x := range img.Width {
+			out[y*img.Width+x] = binary.NativeEndian.Uint32(row[x*4:])
+		}
+	}
+
+	return out
+}
+
+func freePlanes(imgs []gpu.DmabufImage) {
+	for _, i := range imgs {
+		closePlanes(i.Planes)
 	}
 }
 

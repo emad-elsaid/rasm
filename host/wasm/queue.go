@@ -6,22 +6,6 @@ import "time"
 
 type inputKind int
 
-const (
-	evMotion inputKind = iota
-	evPress
-	evRelease
-	evButton
-	evContext
-	evWheel
-	evKey
-	evKeyUp
-	evTouch
-	evLeave
-	evFocus
-	evCanvasBlur
-	evPaste
-)
-
 type inputEvent struct {
 	kind      inputKind
 	x, y      int
@@ -41,6 +25,22 @@ type eventQueue struct {
 	evs  []inputEvent
 	head int
 }
+
+const (
+	evMotion inputKind = iota
+	evPress
+	evRelease
+	evButton
+	evContext
+	evWheel
+	evKey
+	evKeyUp
+	evTouch
+	evLeave
+	evFocus
+	evCanvasBlur
+	evPaste
+)
 
 func (q *eventQueue) Pop() (inputEvent, bool) {
 	if q.head == len(q.evs) {

@@ -8,8 +8,37 @@ import "github.com/emad-elsaid/rasm/gpu"
 
 type sentinel string
 
-func (e sentinel) Error() string {
-	return string(e)
+// Config selects the offscreen framebuffer and the optional text path.
+type Config struct {
+	// Runtime is required and must be shared by clients of the same display.
+	Runtime *gpu.Runtime
+
+	// Width and Height size the offscreen target before the first frame.
+	// BeginFrame resizes it to the stream's viewport, so these only matter
+	// for hosts that want a target before rendering.
+	Width, Height int
+
+	// NoText disables the software-glyph text path, leaving TextFunc nil.
+	NoText bool
+
+	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
+	MaxTextures int
+
+	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
+	AtlasSize int
+	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
+	AtlasBytes int
+
+	// Display is an Xlib Display* for a window-attached context. When it is
+	// non-zero the EGL display is opened on EGL_PLATFORM_X11_KHR and
+	// AttachWindow can create a window surface. Zero uses the headless
+	// surfaceless/GBM display, where AttachWindow reports
+	// ErrNoWindowSurface.
+	Display uintptr
+
+	// Visual is the X visual id a window config must match for
+	// AttachWindow. Zero accepts any window-capable config.
+	Visual uint32
 }
 
 const (
@@ -45,35 +74,6 @@ const (
 	ErrContextLost sentinel = "gl: context lost"
 )
 
-// Config selects the offscreen framebuffer and the optional text path.
-type Config struct {
-	// Runtime is required and must be shared by clients of the same display.
-	Runtime *gpu.Runtime
-
-	// Width and Height size the offscreen target before the first frame.
-	// BeginFrame resizes it to the stream's viewport, so these only matter
-	// for hosts that want a target before rendering.
-	Width, Height int
-
-	// NoText disables the software-glyph text path, leaving TextFunc nil.
-	NoText bool
-
-	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
-	MaxTextures int
-
-	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
-	AtlasSize int
-	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
-	AtlasBytes int
-
-	// Display is an Xlib Display* for a window-attached context. When it is
-	// non-zero the EGL display is opened on EGL_PLATFORM_X11_KHR and
-	// AttachWindow can create a window surface. Zero uses the headless
-	// surfaceless/GBM display, where AttachWindow reports
-	// ErrNoWindowSurface.
-	Display uintptr
-
-	// Visual is the X visual id a window config must match for
-	// AttachWindow. Zero accepts any window-capable config.
-	Visual uint32
+func (e sentinel) Error() string {
+	return string(e)
 }

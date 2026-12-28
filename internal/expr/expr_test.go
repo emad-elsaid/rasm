@@ -9,24 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func mustEval(t *testing.T, expression string, params ...float64) float64 {
-	t.Helper()
-
-	names := make([]string, len(params))
-	for i := range names {
-		names[i] = "abcdef"[i : i+1]
-	}
-
-	expr, err := ParseExpr(expression, names)
-	require.NoError(t, err)
-	require.True(t, expr.IsValid(), "parse %q", expression)
-
-	result, status := expr.Eval(params)
-	require.Equal(t, EvalSuccess, status, "eval %q", expression)
-
-	return result
-}
-
 func TestExpr_Eval(t *testing.T) {
 	t.Run("ExprArith", func(t *testing.T) {
 		require.InDelta(t, 2*math.Pi, mustEval(t, "2*pi"), 1e-12)
@@ -304,4 +286,22 @@ func FuzzParseExpr(f *testing.F) {
 			_, _ = p.Eval([]float64{2})
 		}
 	})
+}
+
+func mustEval(t *testing.T, expression string, params ...float64) float64 {
+	t.Helper()
+
+	names := make([]string, len(params))
+	for i := range names {
+		names[i] = "abcdef"[i : i+1]
+	}
+
+	expr, err := ParseExpr(expression, names)
+	require.NoError(t, err)
+	require.True(t, expr.IsValid(), "parse %q", expression)
+
+	result, status := expr.Eval(params)
+	require.Equal(t, EvalSuccess, status, "eval %q", expression)
+
+	return result
 }

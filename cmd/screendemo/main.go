@@ -39,6 +39,8 @@ type scene struct {
 	editor  *area.Area
 }
 
+const W, H = 900, 560
+
 func header(name string) *areaheader.Areaheader {
 	h := rasm.Init(&areaheader.Areaheader{})
 	b := rasm.Init(&button.Button{String: name})
@@ -132,8 +134,6 @@ func rectOf(w rasm.Widget) image.Rectangle {
 
 	return rasm.Pixels(n.X, n.Y, n.W, n.H)
 }
-
-const W, H = 900, 560
 
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")

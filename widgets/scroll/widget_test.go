@@ -18,6 +18,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type wrapProbe struct {
+	rasm.Base
+
+	fullW, fitH, wrapH int
+}
+
 func TestScroll_Arrange(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -225,32 +231,6 @@ func TestScroll_Arrange(t *testing.T) {
 	require.False(t, ctx.LayoutDirty)
 }
 
-func traceDamage(ctx *rasm.Context) *image.Rectangle {
-	var damage image.Rectangle
-
-	ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
-
-	return &damage
-}
-
-func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []uint32) {
-	t.Helper()
-
-	ctx := rasm.NewContext(root)
-	t.Cleanup(ctx.Free)
-
-	r := gpu.NewRaster(200, 200)
-
-	return ctx, func(full bool) []uint32 {
-		t.Helper()
-
-		_, err := ctx.Render(r, 200, 200, full)
-		require.NoError(t, err)
-
-		return r.Pixels()
-	}
-}
-
 func TestScroll_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	pixels := rasm.Init(&Scroll{Height: 100})
@@ -265,59 +245,6 @@ func TestScroll_Measure(t *testing.T) {
 		_, h = rasm.Natural(rows, rd)
 		require.InDelta(t, 2.5*rd.LayoutUnit(), h, 0.001)
 	}
-}
-
-type wrapProbe struct {
-	rasm.Base
-	fullW, fitH, wrapH int
-}
-
-func (w *wrapProbe) Measure(_ *rasm.Renderer) (width, height float32) {
-	h := w.fitH
-	if w.LayoutRect.W() < float32(w.fullW) {
-		h = w.wrapH
-	}
-
-	return max(w.LayoutRect.W(), float32(w.fullW)), float32(h)
-}
-
-func (w *wrapProbe) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "scroll-wrap-probe"}
-}
-
-// newWrapProbe builds content taller than it looks once squeezed under fullW.
-func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base) {
-	t.Helper()
-
-	sc := rasm.Init(&Scroll{})
-
-	sc.HeightUnits = float32(h) / float32(rasm.Unit())
-
-	kid := rasm.InitBase(&wrapProbe{
-		fullW: fullW,
-		fitH:  fitH,
-		wrapH: wrapH,
-	})
-	kid.SetEvents(true) // makes Hit return the child itself
-	sc.Add(kid)
-
-	return sc, kid
-}
-
-func settleScroll(rd *rasm.Renderer, sc *Scroll, w, h int) {
-	rasm.Arrange(sc, 0, 0, float32(w), float32(h), rd)
-}
-
-func drawnPixels(r *gpu.Raster) int {
-	n := 0
-
-	for _, px := range r.Pixels() {
-		if px != 0 {
-			n++
-		}
-	}
-
-	return n
 }
 
 func TestViewport_LaneWidth(t *testing.T) {
@@ -548,4 +475,78 @@ func TestViewport_MaxScroll(t *testing.T) {
 		require.Equal(t, sc.maxScroll(rd), sc.Scroll)
 		require.Zero(t, sc.wheelRem)
 	})
+}
+
+func traceDamage(ctx *rasm.Context) *image.Rectangle {
+	var damage image.Rectangle
+
+	ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+	return &damage
+}
+
+func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []uint32) {
+	t.Helper()
+
+	ctx := rasm.NewContext(root)
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(200, 200)
+
+	return ctx, func(full bool) []uint32 {
+		t.Helper()
+
+		_, err := ctx.Render(r, 200, 200, full)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
+}
+
+func (w *wrapProbe) Measure(_ *rasm.Renderer) (width, height float32) {
+	h := w.fitH
+	if w.LayoutRect.W() < float32(w.fullW) {
+		h = w.wrapH
+	}
+
+	return max(w.LayoutRect.W(), float32(w.fullW)), float32(h)
+}
+
+func (w *wrapProbe) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "scroll-wrap-probe"}
+}
+
+// newWrapProbe builds content taller than it looks once squeezed under fullW.
+func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base) {
+	t.Helper()
+
+	sc := rasm.Init(&Scroll{})
+
+	sc.HeightUnits = float32(h) / float32(rasm.Unit())
+
+	kid := rasm.InitBase(&wrapProbe{
+		fullW: fullW,
+		fitH:  fitH,
+		wrapH: wrapH,
+	})
+	kid.SetEvents(true) // makes Hit return the child itself
+	sc.Add(kid)
+
+	return sc, kid
+}
+
+func settleScroll(rd *rasm.Renderer, sc *Scroll, w, h int) {
+	rasm.Arrange(sc, 0, 0, float32(w), float32(h), rd)
+}
+
+func drawnPixels(r *gpu.Raster) int {
+	n := 0
+
+	for _, px := range r.Pixels() {
+		if px != 0 {
+			n++
+		}
+	}
+
+	return n
 }

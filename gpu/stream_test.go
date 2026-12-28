@@ -9,195 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// streamScene exercises every primitive the parity brief lists.
-func streamScene(r *Raster) {
-	r.BeginFrame(480, 400)
-
-	bg := [4]float32{0.16, 0.16, 0.17, 1}
-	r.FillRect(0, 0, 480, 400, bg)
-
-	red := [4]float32{0.9, 0.2, 0.2, 1}
-	blue := [4]float32{0.2, 0.4, 0.9, 0.6}
-	white := [4]float32{1, 1, 1, 1}
-	green := [4]float32{0.3, 0.85, 0.4, 0.8}
-
-	r.FillRect(10.25, 10.5, 60.5, 20.75, red)
-	r.FrameRect(80, 10, 60, 30, 2, white)
-	r.RoundRect(150.5, 10, 70, 30, 8, blue)
-	r.Circle(250, 25, 14, 0, green)
-	r.Circle(290, 25, 14, 2.5, white)
-	r.Ellipse(340, 25, 30, 12, 0, red)
-	r.Ellipse(410, 25, 30, 12, 1.5, white)
-
-	r.Line(10, 60, 120, 95, 1, white)
-	r.Line(10, 100, 120, 100, 2, green)
-	r.Line(130, 60, 140, 110, 3, red)
-
-	// raw triangle lists keep the CPU's pixel-center rule; the sink's
-	// geometric AA fills edge pixels the CPU leaves out, so they are not
-	// part of the pixel-parity scene (see TestStreamGeometryInventory).
-	star := [][2]float32{{270, 55}, {290, 110}, {240, 75}, {300, 75}, {250, 110}}
-	r.Polygon(star, blue)
-
-	concave := [][2]float32{{330, 60}, {380, 60}, {380, 110}, {355, 85}, {330, 110}}
-	r.Polygon(concave, green)
-
-	streamSceneWidgets(r)
-	// clip/scissor: the same shapes inside and outside a small rect
-	r.SetClip(100, 260, 120, 40)
-	r.RoundRect(90, 250, 80, 60, 10, red)
-	r.Circle(200, 280, 25, 0, green)
-	r.Polygon([][2]float32{{120, 260}, {220, 260}, {170, 300}}, blue)
-	r.FillRect(95, 270, 30, 30, white) // partially clipped
-	r.SetClip(0, 0, 0, 0)
-	// alpha over opaque and over alpha
-	r.FillRect(20, 320, 90, 30, [4]float32{0.1, 0.8, 0.2, 0.35})
-	r.Circle(150, 335, 20, 0, [4]float32{0.2, 0.3, 0.9, 0.5})
-	r.RoundRect(360, 240, 100, 80, 12, [4]float32{0.9, 0.5, 0.1, 0.45})
-	// raw triangle lists: a tiled quad keeps the shared edge exact
-	streamSceneMeshes(r)
-
-	_ = r.EndFrame()
-}
-
-func streamSceneWidgets(r *Raster) {
-	in1 := [4]float32{0.35, 0.35, 0.35, 1}
-	in2 := [4]float32{0.25, 0.25, 0.25, 1}
-	out := [4]float32{0.1, 0.1, 0.1, 1}
-	emb := [4]float32{1, 1, 1, 0.1}
-	r.Widget(320, 60, 120, 24, 5, CornerAll, &in1, &in2, &out, 1, &emb)
-	r.Widget(320, 90, 120, 24, 5, CornerTopLeft|CornerBottomRight, &in1, nil, &out, 2, nil)
-
-	var wb WidgetBase
-
-	wb.Rect = [4]float32{10, 130, 140, 22}
-	wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
-	wb.Inner1, wb.Inner2 = in1, in2
-	wb.Outline, wb.Emboss = out, emb
-	wb.Pixelsize = 1
-	r.WidgetBase(&wb)
-
-	wb.Rect[0] = 160
-	wb.ShadeHorizontal = true
-	r.WidgetBase(&wb)
-
-	wb.Rect[0] = 310
-	wb.ShadeHorizontal = false
-	wb.Inner1[3], wb.Inner2[3] = 0.5, 0.5
-	r.WidgetBase(&wb)
-
-	zeroTop := [4]float32{0, 0, 0, 0}
-	greenBot := [4]float32{0.2, 0.8, 0.3, 1}
-	r.Widget(150, 156, 70, 20, 5, CornerAll, &zeroTop, &greenBot, &out, 1, nil)
-	r.Widget(230, 156, 30, 20, 4, CornerAll, &in1, &in2, &out, 20, nil)
-
-	c0 := [4]float32{1, 0, 0, 1}
-	c1 := [4]float32{0, 1, 0, 1}
-	c2 := [4]float32{0, 0, 1, 1}
-	c3 := [4]float32{1, 1, 0, 0.5}
-	r.Gradient(170, 180, 100, 60, c0, c1, c2, c3)
-	r.HSVCircle(320, 210, 30, 0.9)
-}
-
-func streamSceneMeshes(r *Raster) {
-	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
-	tc := [4]float32{0.2, 0.7, 0.3, 1}
-
-	triCo := [][2]float32{tl, tr, br, tl, br, bl}
-	triCol := [][4]float32{tc, tc, tc, tc, tc, tc}
-
-	r.Triangles(triCo, triCol)
-
-	// Mesh quad with the same tiling.
-	mv := []MeshVertex{
-		{20, 0, 0, 0, 0xFF3070C0},
-		{80, 0, 0, 0, 0xFF3070C0},
-		{80, 30, 0, 0, 0xFF3070C0},
-		{20, 30, 0, 0, 0xFF3070C0},
-	}
-	mi := []uint16{0, 1, 2, 0, 2, 3}
-	r.Mesh(mv, mi, nil, 0, nil, 110, 365)
-
-	// image (the SoftwareBackend Image extension draws the pixels)
-	img := make([]uint32, 16*12)
-	for i := range img {
-		if (i%16+i/16)&1 != 0 {
-			img[i] = 0xFFFF8000
-		} else {
-			img[i] = 0x80202080
-		}
-	}
-
-	pm := &Pixmap{PX: img, W: 16, H: 12}
-	r.DrawImage(200, 365, 64, 48, pm, nil, 0.9, 0)
-	r.DrawImage(280, 365, 32, 24, pm, nil, 1, ImageNearest)
-}
-
-func diffFrames(a, b []uint32) (bad, gross, maxd int) {
-	for i := range a {
-		d := 0
-
-		for s := 0; s < 32; s += 8 {
-			da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
-			if da < 0 {
-				da = -da
-			}
-
-			if da > d {
-				d = da
-			}
-		}
-
-		if d > maxd {
-			maxd = d
-		}
-
-		if d > 3 {
-			bad++
-		}
-
-		if d > 64 {
-			gross++
-		}
-	}
-
-	return bad, gross, maxd
-}
-
-func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
-	for y := y0; y < y1; y++ {
-		for x := x0; x < x1; x++ {
-			i := y*width + x
-			d := 0
-
-			for s := 0; s < 32; s += 8 {
-				da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
-				if da < 0 {
-					da = -da
-				}
-
-				if da > d {
-					d = da
-				}
-			}
-
-			if d > maxd {
-				maxd = d
-			}
-
-			if d > 3 {
-				bad++
-			}
-
-			if d > 64 {
-				gross++
-			}
-		}
-	}
-
-	return bad, gross, maxd
-}
-
 func TestRaster_AttachSink(t *testing.T) {
 	t.Run("DetachDuringScissor", func(t *testing.T) {
 		r := NewRaster(64, 64)
@@ -545,6 +356,205 @@ func TestRaster_AttachSink(t *testing.T) {
 	})
 }
 
+func TestRaster_DetachSink(t *testing.T) {
+	r := NewRaster(20, 20)
+	r.BeginFrame(20, 20)
+	r.AttachSink(&FuncSink{})
+	r.FillRect(0, 0, 10, 10, [4]float32{1, 0, 0, 1})
+	r.DetachSink()
+	r.FillRect(0, 0, 20, 20, [4]float32{0, 1, 0, 1}) // back on the CPU path
+	require.Equal(t, uint32(0x0000FF00), px(r, 5, 5))
+}
+
+// streamScene exercises every primitive the parity brief lists.
+func streamScene(r *Raster) {
+	r.BeginFrame(480, 400)
+
+	bg := [4]float32{0.16, 0.16, 0.17, 1}
+	r.FillRect(0, 0, 480, 400, bg)
+
+	red := [4]float32{0.9, 0.2, 0.2, 1}
+	blue := [4]float32{0.2, 0.4, 0.9, 0.6}
+	white := [4]float32{1, 1, 1, 1}
+	green := [4]float32{0.3, 0.85, 0.4, 0.8}
+
+	r.FillRect(10.25, 10.5, 60.5, 20.75, red)
+	r.FrameRect(80, 10, 60, 30, 2, white)
+	r.RoundRect(150.5, 10, 70, 30, 8, blue)
+	r.Circle(250, 25, 14, 0, green)
+	r.Circle(290, 25, 14, 2.5, white)
+	r.Ellipse(340, 25, 30, 12, 0, red)
+	r.Ellipse(410, 25, 30, 12, 1.5, white)
+
+	r.Line(10, 60, 120, 95, 1, white)
+	r.Line(10, 100, 120, 100, 2, green)
+	r.Line(130, 60, 140, 110, 3, red)
+
+	// raw triangle lists keep the CPU's pixel-center rule; the sink's
+	// geometric AA fills edge pixels the CPU leaves out, so they are not
+	// part of the pixel-parity scene (see TestStreamGeometryInventory).
+	star := [][2]float32{{270, 55}, {290, 110}, {240, 75}, {300, 75}, {250, 110}}
+	r.Polygon(star, blue)
+
+	concave := [][2]float32{{330, 60}, {380, 60}, {380, 110}, {355, 85}, {330, 110}}
+	r.Polygon(concave, green)
+
+	streamSceneWidgets(r)
+	// clip/scissor: the same shapes inside and outside a small rect
+	r.SetClip(100, 260, 120, 40)
+	r.RoundRect(90, 250, 80, 60, 10, red)
+	r.Circle(200, 280, 25, 0, green)
+	r.Polygon([][2]float32{{120, 260}, {220, 260}, {170, 300}}, blue)
+	r.FillRect(95, 270, 30, 30, white) // partially clipped
+	r.SetClip(0, 0, 0, 0)
+	// alpha over opaque and over alpha
+	r.FillRect(20, 320, 90, 30, [4]float32{0.1, 0.8, 0.2, 0.35})
+	r.Circle(150, 335, 20, 0, [4]float32{0.2, 0.3, 0.9, 0.5})
+	r.RoundRect(360, 240, 100, 80, 12, [4]float32{0.9, 0.5, 0.1, 0.45})
+	// raw triangle lists: a tiled quad keeps the shared edge exact
+	streamSceneMeshes(r)
+
+	_ = r.EndFrame()
+}
+
+func streamSceneWidgets(r *Raster) {
+	in1 := [4]float32{0.35, 0.35, 0.35, 1}
+	in2 := [4]float32{0.25, 0.25, 0.25, 1}
+	out := [4]float32{0.1, 0.1, 0.1, 1}
+	emb := [4]float32{1, 1, 1, 0.1}
+	r.Widget(320, 60, 120, 24, 5, CornerAll, &in1, &in2, &out, 1, &emb)
+	r.Widget(320, 90, 120, 24, 5, CornerTopLeft|CornerBottomRight, &in1, nil, &out, 2, nil)
+
+	var wb WidgetBase
+
+	wb.Rect = [4]float32{10, 130, 140, 22}
+	wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
+	wb.Inner1, wb.Inner2 = in1, in2
+	wb.Outline, wb.Emboss = out, emb
+	wb.Pixelsize = 1
+	r.WidgetBase(&wb)
+
+	wb.Rect[0] = 160
+	wb.ShadeHorizontal = true
+	r.WidgetBase(&wb)
+
+	wb.Rect[0] = 310
+	wb.ShadeHorizontal = false
+	wb.Inner1[3], wb.Inner2[3] = 0.5, 0.5
+	r.WidgetBase(&wb)
+
+	zeroTop := [4]float32{0, 0, 0, 0}
+	greenBot := [4]float32{0.2, 0.8, 0.3, 1}
+	r.Widget(150, 156, 70, 20, 5, CornerAll, &zeroTop, &greenBot, &out, 1, nil)
+	r.Widget(230, 156, 30, 20, 4, CornerAll, &in1, &in2, &out, 20, nil)
+
+	c0 := [4]float32{1, 0, 0, 1}
+	c1 := [4]float32{0, 1, 0, 1}
+	c2 := [4]float32{0, 0, 1, 1}
+	c3 := [4]float32{1, 1, 0, 0.5}
+	r.Gradient(170, 180, 100, 60, c0, c1, c2, c3)
+	r.HSVCircle(320, 210, 30, 0.9)
+}
+
+func streamSceneMeshes(r *Raster) {
+	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
+	tc := [4]float32{0.2, 0.7, 0.3, 1}
+
+	triCo := [][2]float32{tl, tr, br, tl, br, bl}
+	triCol := [][4]float32{tc, tc, tc, tc, tc, tc}
+
+	r.Triangles(triCo, triCol)
+
+	// Mesh quad with the same tiling.
+	mv := []MeshVertex{
+		{20, 0, 0, 0, 0xFF3070C0},
+		{80, 0, 0, 0, 0xFF3070C0},
+		{80, 30, 0, 0, 0xFF3070C0},
+		{20, 30, 0, 0, 0xFF3070C0},
+	}
+	mi := []uint16{0, 1, 2, 0, 2, 3}
+	r.Mesh(mv, mi, nil, 0, nil, 110, 365)
+
+	// image (the SoftwareBackend Image extension draws the pixels)
+	img := make([]uint32, 16*12)
+	for i := range img {
+		if (i%16+i/16)&1 != 0 {
+			img[i] = 0xFFFF8000
+		} else {
+			img[i] = 0x80202080
+		}
+	}
+
+	pm := &Pixmap{PX: img, W: 16, H: 12}
+	r.DrawImage(200, 365, 64, 48, pm, nil, 0.9, 0)
+	r.DrawImage(280, 365, 32, 24, pm, nil, 1, ImageNearest)
+}
+
+func diffFrames(a, b []uint32) (bad, gross, maxd int) {
+	for i := range a {
+		d := 0
+
+		for s := 0; s < 32; s += 8 {
+			da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
+			if da < 0 {
+				da = -da
+			}
+
+			if da > d {
+				d = da
+			}
+		}
+
+		if d > maxd {
+			maxd = d
+		}
+
+		if d > 3 {
+			bad++
+		}
+
+		if d > 64 {
+			gross++
+		}
+	}
+
+	return bad, gross, maxd
+}
+
+func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			i := y*width + x
+			d := 0
+
+			for s := 0; s < 32; s += 8 {
+				da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
+				if da < 0 {
+					da = -da
+				}
+
+				if da > d {
+					d = da
+				}
+			}
+
+			if d > maxd {
+				maxd = d
+			}
+
+			if d > 3 {
+				bad++
+			}
+
+			if d > 64 {
+				gross++
+			}
+		}
+	}
+
+	return bad, gross, maxd
+}
+
 // approxScene covers primitives approximated by sampling or tessellation.
 func approxScene(r *Raster) {
 	const W, H = 480, 440
@@ -573,14 +583,4 @@ func approxScene(r *Raster) {
 	r.Sphere(80, 220, 30, [3]float32{-0.5, 0.6, 0.8}, [4]float32{0.6, 0.4, 0.2, 1})
 
 	_ = r.EndFrame()
-}
-
-func TestRaster_DetachSink(t *testing.T) {
-	r := NewRaster(20, 20)
-	r.BeginFrame(20, 20)
-	r.AttachSink(&FuncSink{})
-	r.FillRect(0, 0, 10, 10, [4]float32{1, 0, 0, 1})
-	r.DetachSink()
-	r.FillRect(0, 0, 20, 20, [4]float32{0, 1, 0, 1}) // back on the CPU path
-	require.Equal(t, uint32(0x0000FF00), px(r, 5, 5))
 }

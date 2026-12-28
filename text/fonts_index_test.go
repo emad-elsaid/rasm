@@ -15,115 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func fontsIn(dirs ...string) *Resources {
-	tr := NewResources()
-
-	tr.dirs = dirs
-
-	return tr
-}
-
-func writeFont(t *testing.T, dir, name string, data []byte) string {
-	t.Helper()
-
-	path := filepath.Join(dir, name)
-	require.NoError(t, os.WriteFile(path, data, 0o600))
-
-	return path
-}
-
-// fontTableOffset is the file offset of the first face's table `tag`.
-func fontTableOffset(t *testing.T, data []byte, tag string) int {
-	t.Helper()
-
-	nt := int(be16(data[4:]))
-	for k := range nt {
-		rec := data[12+k*16:]
-		if string(rec[:4]) == tag {
-			return int(be32(rec[8:]))
-		}
-	}
-
-	t.Fatalf("no %s table", tag)
-
-	return 0
-}
-
-func patchWeight(t *testing.T, data []byte, weight uint16) {
-	t.Helper()
-	binary.BigEndian.PutUint16(data[fontTableOffset(t, data, "OS/2")+4:], weight)
-}
-
-func patchItalic(t *testing.T, data []byte) {
-	t.Helper()
-
-	off := fontTableOffset(t, data, "OS/2")
-	binary.BigEndian.PutUint16(data[off+62:], binary.BigEndian.Uint16(data[off+62:])|1)
-}
-
-// renamedFont is the embedded face with its family names (IDs 1 and 16)
-// rewritten in place; `to` must be no longer than Inter.
-func renamedFont(t *testing.T, to string) []byte {
-	t.Helper()
-
-	const from = "Inter"
-
-	data := append([]byte(nil), mustFontBytes(t)...)
-	off := fontTableOffset(t, data, "name")
-	name := data[off:]
-	count := int(be16(name[2:]))
-	stringOffset := int(be16(name[4:]))
-	patched := 0
-
-	for r := range count {
-		rec := name[6+r*12:]
-		plat := be16(rec)
-		id := be16(rec[6:])
-		length := int(be16(rec[8:]))
-		soff := int(be16(rec[10:]))
-
-		if (id != 1 && id != 16) || stringOffset+soff+length > len(name) {
-			continue
-		}
-
-		s := name[stringOffset+soff : stringOffset+soff+length]
-
-		switch plat {
-		case 1: // single-byte
-			if string(s) == from && len(to) == len(s) {
-				copy(s, to)
-
-				patched++
-			}
-
-		case 0, 3: // UTF-16BE
-			if len(s) != 2*len(to) {
-				continue
-			}
-
-			cur := make([]byte, 0, len(to))
-			for i := 0; i+1 < len(s); i += 2 {
-				cur = append(cur, s[i+1])
-			}
-
-			if string(cur) != from {
-				continue
-			}
-
-			for i := range len(to) {
-				s[2*i] = 0
-				s[2*i+1] = to[i]
-			}
-
-			patched++
-		}
-	}
-
-	require.Positive(t, patched, "family %q patched", from)
-
-	return data
-}
-
 func TestResources_TextFontDir(t *testing.T) {
 	fonts := NewResources()
 
@@ -311,12 +202,6 @@ func TestResources_FontNamed(t *testing.T) {
 	require.Equal(t, FontBold, have)
 }
 
-func fontNamedPathIs(tr *Resources, family, want string) bool {
-	path, _, _, ok := tr.fontNamed(family, 0)
-
-	return ok && path == want
-}
-
 func TestResources_RescanFonts(t *testing.T) {
 	dir := t.TempDir()
 	tr := fontsIn(dir)
@@ -330,4 +215,119 @@ func TestResources_RescanFonts(t *testing.T) {
 	path, _, _, ok := tr.fontNamed("Latte", 0)
 	require.True(t, ok, "RescanFonts reads the folders again")
 	require.Equal(t, filepath.Join(dir, "latte.ttf"), path)
+}
+
+func fontsIn(dirs ...string) *Resources {
+	tr := NewResources()
+
+	tr.dirs = dirs
+
+	return tr
+}
+
+func writeFont(t *testing.T, dir, name string, data []byte) string {
+	t.Helper()
+
+	path := filepath.Join(dir, name)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	return path
+}
+
+// fontTableOffset is the file offset of the first face's table `tag`.
+func fontTableOffset(t *testing.T, data []byte, tag string) int {
+	t.Helper()
+
+	nt := int(be16(data[4:]))
+	for k := range nt {
+		rec := data[12+k*16:]
+		if string(rec[:4]) == tag {
+			return int(be32(rec[8:]))
+		}
+	}
+
+	t.Fatalf("no %s table", tag)
+
+	return 0
+}
+
+func patchWeight(t *testing.T, data []byte, weight uint16) {
+	t.Helper()
+	binary.BigEndian.PutUint16(data[fontTableOffset(t, data, "OS/2")+4:], weight)
+}
+
+func patchItalic(t *testing.T, data []byte) {
+	t.Helper()
+
+	off := fontTableOffset(t, data, "OS/2")
+	binary.BigEndian.PutUint16(data[off+62:], binary.BigEndian.Uint16(data[off+62:])|1)
+}
+
+// renamedFont is the embedded face with its family names (IDs 1 and 16)
+// rewritten in place; `to` must be no longer than Inter.
+func renamedFont(t *testing.T, to string) []byte {
+	t.Helper()
+
+	const from = "Inter"
+
+	data := append([]byte(nil), mustFontBytes(t)...)
+	off := fontTableOffset(t, data, "name")
+	name := data[off:]
+	count := int(be16(name[2:]))
+	stringOffset := int(be16(name[4:]))
+	patched := 0
+
+	for r := range count {
+		rec := name[6+r*12:]
+		plat := be16(rec)
+		id := be16(rec[6:])
+		length := int(be16(rec[8:]))
+		soff := int(be16(rec[10:]))
+
+		if (id != 1 && id != 16) || stringOffset+soff+length > len(name) {
+			continue
+		}
+
+		s := name[stringOffset+soff : stringOffset+soff+length]
+
+		switch plat {
+		case 1: // single-byte
+			if string(s) == from && len(to) == len(s) {
+				copy(s, to)
+
+				patched++
+			}
+
+		case 0, 3: // UTF-16BE
+			if len(s) != 2*len(to) {
+				continue
+			}
+
+			cur := make([]byte, 0, len(to))
+			for i := 0; i+1 < len(s); i += 2 {
+				cur = append(cur, s[i+1])
+			}
+
+			if string(cur) != from {
+				continue
+			}
+
+			for i := range len(to) {
+				s[2*i] = 0
+				s[2*i+1] = to[i]
+			}
+
+			patched++
+		}
+	}
+
+	require.Positive(t, patched, "family %q patched", from)
+
+	return data
+}
+
+func fontNamedPathIs(tr *Resources, family, want string) bool {
+	path, _, _, ok := tr.fontNamed(family, 0)
+
+	return ok && path == want
 }

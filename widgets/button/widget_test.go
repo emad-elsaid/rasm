@@ -18,6 +18,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type clickSource struct {
+	rasm.Base
+
+	target *Button
+}
+
 func TestButton_Init(t *testing.T) {
 	t.Run("Parent preserves an explicit click registered before initialization", func(t *testing.T) {
 		var calls []string
@@ -133,11 +139,6 @@ func TestButton_Init(t *testing.T) {
 		rasm.Click(ib)
 		require.Equal(t, 3, clicks)
 	})
-}
-
-type clickSource struct {
-	rasm.Base
-	target *Button
 }
 
 func (s *clickSource) ForwardEvent(rasm.EventKind) *rasm.Base {

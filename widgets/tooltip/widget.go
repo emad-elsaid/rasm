@@ -13,6 +13,24 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
+// Support lends a detached widget to a passive hover layer.
+type Support struct {
+	Tooltip rasm.Widget
+	active  *Tooltip
+}
+
+// Tooltip surrounds a single content widget with a passive hint surface.
+type Tooltip struct {
+	rasm.Base
+
+	Content  rasm.Widget
+	children rasm.ChildList
+	source   *Support
+	timer    rasm.Timer
+	borrowed *rasm.Base
+	retained bool
+}
+
 // Text creates a wrapping hint with muted details, or nil for an empty string.
 func Text(s string) rasm.Widget {
 	if s == "" {
@@ -26,6 +44,53 @@ func Text(s string) rasm.Widget {
 	return line
 }
 
+// Of returns the readable hint text on a widget, or an empty string if unsupported.
+func Of(w rasm.Widget) string {
+	if n := rasm.BaseOf(w); n != nil {
+		if t, ok := n.Widget().(interface{ TooltipText() string }); ok {
+			return t.TooltipText()
+		}
+	}
+
+	return ""
+}
+
+// Show displays the current hint immediately for a headless host.
+func Show(ctx *rasm.Context) {
+	if layer := ctx.HoverLayer(); layer != nil {
+		if w, ok := layer.Widget().(*Tooltip); ok && !w.Visible() {
+			w.show()
+		}
+
+		return
+	}
+
+	ctx.StartHover(true)
+}
+
+// Rect returns the visible hint bounds, excluding the shadow.
+func Rect(ctx *rasm.Context) image.Rectangle {
+	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() && rasm.Is[*Tooltip](layer) {
+		return rasm.NodeRect(layer)
+	}
+
+	return image.Rectangle{}
+}
+
+// Visible reports whether the context is showing a hint.
+func Visible(ctx *rasm.Context) bool {
+	return !Rect(ctx).Empty()
+}
+
+// DrawBackground paints the shadow and flat surface shared by hover and drag hints.
+func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
+	style := rd.Theme.Tooltip
+
+	style.NoEmboss = 1
+	rd.ShadowRect(r, rd.WidgetRadius(&style))
+	rd.Box(r, rasm.CnrAll, &style)
+}
+
 func paragraphStyle(rd *rasm.Renderer, index int) ([4]uint8, float32) {
 	if index == 0 {
 		return rd.Theme.Tooltip.Text, 0
@@ -36,12 +101,6 @@ func paragraphStyle(rd *rasm.Renderer, index int) ([4]uint8, float32) {
 	}
 
 	return valueColor(rd), 0
-}
-
-// Support lends a detached widget to a passive hover layer.
-type Support struct {
-	Tooltip rasm.Widget
-	active  *Tooltip
 }
 
 // TooltipText returns the readable text of the configured hint.
@@ -167,55 +226,6 @@ func description(n *rasm.Base) string {
 	return strings.Join(parts, "\n")
 }
 
-// Of returns the readable hint text on a widget, or an empty string if unsupported.
-func Of(w rasm.Widget) string {
-	if n := rasm.BaseOf(w); n != nil {
-		if t, ok := n.Widget().(interface{ TooltipText() string }); ok {
-			return t.TooltipText()
-		}
-	}
-
-	return ""
-}
-
-// Show displays the current hint immediately for a headless host.
-func Show(ctx *rasm.Context) {
-	if layer := ctx.HoverLayer(); layer != nil {
-		if w, ok := layer.Widget().(*Tooltip); ok && !w.Visible() {
-			w.show()
-		}
-
-		return
-	}
-
-	ctx.StartHover(true)
-}
-
-// Rect returns the visible hint bounds, excluding the shadow.
-func Rect(ctx *rasm.Context) image.Rectangle {
-	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() && rasm.Is[*Tooltip](layer) {
-		return rasm.NodeRect(layer)
-	}
-
-	return image.Rectangle{}
-}
-
-// Visible reports whether the context is showing a hint.
-func Visible(ctx *rasm.Context) bool {
-	return !Rect(ctx).Empty()
-}
-
-// Tooltip surrounds a single content widget with a passive hint surface.
-type Tooltip struct {
-	Content rasm.Widget
-	rasm.Base
-	children rasm.ChildList
-	source   *Support
-	timer    rasm.Timer
-	borrowed *rasm.Base
-	retained bool
-}
-
 // Init binds the tooltip at its final address.
 func (w *Tooltip) Init() {
 	if w.Widget() != nil {
@@ -282,15 +292,6 @@ func (w *Tooltip) Arrange(rd *rasm.Renderer) {
 	x, y := h*0.975, h*0.64
 	r := w.LayoutRect
 	rasm.Arrange(content, r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
-}
-
-// DrawBackground paints the shadow and flat surface shared by hover and drag hints.
-func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
-	style := rd.Theme.Tooltip
-
-	style.NoEmboss = 1
-	rd.ShadowRect(r, rd.WidgetRadius(&style))
-	rd.Box(r, rasm.CnrAll, &style)
 }
 
 // DrawTree clips content to the surface without clipping the shadow.

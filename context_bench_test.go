@@ -27,6 +27,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type benchWorkspace struct {
+	root, cursor, menu *frame.Frame
+	choices            [8]*frame.Frame
+	status             *text.Text
+	entries            [600]string
+	files              [39]*frame.Frame
+	source             [2000]string
+	spans              [2000][]textarea.TextSpan
+	numbers            [2][42]*text.Text
+	lines              [2][42]*textarea.Textarea
+	first, line, col   int
+}
+
 // Workloads and input sequences: https://github.com/Mail-0/BloodUI/tree/fbf1d9f
 func BenchmarkContextFrames(b *testing.B) {
 	for _, backend := range []string{"commands", "software", "vulkan", "gl"} {
@@ -276,19 +289,6 @@ func benchOrder(i int) *frame.Frame {
 	benchHover(panel, 0xffffff, 0xf5f5ff)
 
 	return panel
-}
-
-type benchWorkspace struct {
-	root, cursor, menu *frame.Frame
-	choices            [8]*frame.Frame
-	status             *text.Text
-	entries            [600]string
-	files              [39]*frame.Frame
-	source             [2000]string
-	spans              [2000][]textarea.TextSpan
-	numbers            [2][42]*text.Text
-	lines              [2][42]*textarea.Textarea
-	first, line, col   int
 }
 
 func newBenchWorkspace() *benchWorkspace {

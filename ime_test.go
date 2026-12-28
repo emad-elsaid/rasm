@@ -15,50 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
-	t.Helper()
-
-	r := gpu.NewRaster(300, 200)
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-
-	root.Add(n)
-	ctx.Configure(300, 200)
-	t.Cleanup(n.BaseWidget().Free)
-
-	return ctx, n, r
-}
-
-func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextField) {
-	t.Helper()
-
-	st, changed := ctx.IME.State()
-	require.True(t, changed)
-	require.Equal(t, 1, st.Enabled)
-	require.Equal(t, 1, st.Restart)
-	require.Equal(t, n.X, st.X)
-	require.Equal(t, n.Y+n.H+1, st.Y)
-
-	st, changed = ctx.IME.State()
-
-	require.False(t, changed, "nothing changed")
-	require.Equal(t, 0, st.Restart)
-}
-
 type imeTouchField struct {
 	textfield.TextField
+
 	layer *frameProbe
-}
-
-func (f *imeTouchField) Init() {
-	f.InitFor(f)
-}
-
-func (f *imeTouchField) TouchOverlay() rasm.Widget {
-	return f.layer
 }
 
 func TestIME_Event(t *testing.T) {
@@ -413,4 +373,45 @@ func TestIME_TextFocus(t *testing.T) {
 	ctx, num, _ := imeRig(t, rasm.Init(&number.Number{Value: 1}))
 	num.Activate()
 	require.False(t, ctx.IME.TextFocus())
+}
+
+func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
+	t.Helper()
+
+	r := gpu.NewRaster(300, 200)
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
+	root.Add(n)
+	ctx.Configure(300, 200)
+	t.Cleanup(n.BaseWidget().Free)
+
+	return ctx, n, r
+}
+
+func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextField) {
+	t.Helper()
+
+	st, changed := ctx.IME.State()
+	require.True(t, changed)
+	require.Equal(t, 1, st.Enabled)
+	require.Equal(t, 1, st.Restart)
+	require.Equal(t, n.X, st.X)
+	require.Equal(t, n.Y+n.H+1, st.Y)
+
+	st, changed = ctx.IME.State()
+
+	require.False(t, changed, "nothing changed")
+	require.Equal(t, 0, st.Restart)
+}
+
+func (f *imeTouchField) Init() {
+	f.InitFor(f)
+}
+
+func (f *imeTouchField) TouchOverlay() rasm.Widget {
+	return f.layer
 }

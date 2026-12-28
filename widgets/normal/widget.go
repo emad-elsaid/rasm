@@ -18,6 +18,7 @@ import (
 type Normal struct {
 	rasm.Base
 	rasm.ChangeHook
+
 	Label     string
 	Direction [3]float64
 	OnChange  func([3]float64)

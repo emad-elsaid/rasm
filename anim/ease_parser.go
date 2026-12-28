@@ -7,6 +7,16 @@ import (
 	"strings"
 )
 
+// EaseParser resolves local curve names before built-in easing expressions.
+type EaseParser struct {
+	names []easeName
+}
+
+type easeName struct {
+	name string
+	ease Ease
+}
+
 // EasePath builds an easing curve from an SVG path normalized to [0, 1].
 func EasePath(path string) (ease Ease, ok bool) {
 	xy := pathPoints(path)
@@ -32,6 +42,13 @@ func EasePath(path string) (ease Ease, ok bool) {
 	}
 
 	return EasePoints(xy)
+}
+
+// ParseEase parses a built-in easing expression.
+func ParseEase(name string) (Ease, bool) {
+	var parser EaseParser
+
+	return parser.Parse(name)
 }
 
 func pathPoints(path string) [][2]float32 {
@@ -140,16 +157,6 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 	}
 
 	return v, s, true
-}
-
-// EaseParser resolves local curve names before built-in easing expressions.
-type EaseParser struct {
-	names []easeName
-}
-
-type easeName struct {
-	name string
-	ease Ease
 }
 
 // Register adds or replaces a case-insensitive name before concurrent parsing begins.
@@ -300,13 +307,6 @@ func wholeEase(n string) (Ease, bool) {
 	}
 
 	return Ease{}, false
-}
-
-// ParseEase parses a built-in easing expression.
-func ParseEase(name string) (Ease, bool) {
-	var parser EaseParser
-
-	return parser.Parse(name)
 }
 
 // Parse resolves a local name or parses an easing expression.

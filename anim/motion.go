@@ -11,32 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
-// never is the total duration of a motion repeating forever.
-const never = time.Duration(math.MaxInt64)
-
-// Motion kinds.
-const (
-	MotionTweenKind = iota
-	MotionSpringKind
-	MotionInertiaKind
-)
-
-// Overwrite modes.
-const (
-	OverwriteNone = iota
-	OverwriteAuto
-)
-
-// Motion events.
-const (
-	EvMotionStart = 1 << iota
-	EvMotionUpdate
-	EvMotionComplete
-	EvMotionRepeat
-	EvMotionReverseComplete
-	EvMotionInterrupt
-)
-
 // MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
 
@@ -95,6 +69,113 @@ type visibility interface {
 type sampler interface {
 	displacement(start, end float64) float64
 	write(motion *Motion, elapsed time.Duration, force bool)
+}
+
+// never is the total duration of a motion repeating forever.
+const never = time.Duration(math.MaxInt64)
+
+// Motion kinds.
+const (
+	MotionTweenKind = iota
+	MotionSpringKind
+	MotionInertiaKind
+)
+
+// Overwrite modes.
+const (
+	OverwriteNone = iota
+	OverwriteAuto
+)
+
+// Motion events.
+const (
+	EvMotionStart = 1 << iota
+	EvMotionUpdate
+	EvMotionComplete
+	EvMotionRepeat
+	EvMotionReverseComplete
+	EvMotionInterrupt
+)
+
+// ClampRepeat caps finite repeats, mapping negatives and infinity to -1 and NaN to zero.
+func ClampRepeat(repeat float64) int {
+	if math.IsNaN(repeat) {
+		return 0
+	}
+
+	if repeat < 0.0 || math.IsInf(repeat, 1) {
+		return -1
+	}
+
+	if repeat >= float64(MaxMotionRepeat) {
+		return MaxMotionRepeat
+	}
+
+	return int(repeat)
+}
+
+// Making motions.
+
+// DefaultMotionVars returns settings for a half-second tween with automatic overwrite.
+func DefaultMotionVars() MotionVars {
+	var v MotionVars
+
+	v.Duration = 500 * time.Millisecond
+	v.TimeScale = 1.0
+	v.Ease, _ = ParseEase("power1.out")
+	v.Spring = DefaultSpring()
+	v.Inertia = DefaultInertia(0.0)
+	v.Overwrite = OverwriteAuto
+
+	return v
+}
+
+// StaggerOffsets returns each target's start delay.
+func StaggerOffsets(s *Stagger, count int) []time.Duration {
+	if s == nil || count <= 0 {
+		return nil
+	}
+
+	grid := s.GridRows > 0 && s.GridCols > 0
+	cols, rows := count, 1
+
+	if grid {
+		cols, rows = s.GridCols, s.GridRows
+	}
+
+	ox, oy := s.origin(grid, cols, rows)
+
+	distances := make([]float64, count)
+	dmax := 0.0
+
+	for i := range count {
+		d := s.distance(i, count, grid, cols, rows, ox, oy)
+
+		distances[i] = d
+		dmax = max(dmax, d)
+	}
+
+	offsets := make([]time.Duration, count)
+	eased := s.Ease.Kind != EaseKindLinear
+
+	for i := range count {
+		f := 0.0
+		if dmax > 0.0 {
+			f = distances[i] / dmax
+		}
+
+		if eased {
+			f = float64(s.Ease.Eval(float32(f)))
+		}
+
+		if s.Amount > 0 {
+			offsets[i] = saneTime(scaleTime(s.Amount, f))
+		} else {
+			offsets[i] = saneTime(scaleTime(s.Each, f*dmax))
+		}
+	}
+
+	return offsets
 }
 
 func releaseDrivers(m *Motion) {
@@ -180,23 +261,6 @@ func addTime(a, b time.Duration) time.Duration {
 
 func saneTime(t time.Duration) time.Duration {
 	return max(t, 0)
-}
-
-// ClampRepeat caps finite repeats, mapping negatives and infinity to -1 and NaN to zero.
-func ClampRepeat(repeat float64) int {
-	if math.IsNaN(repeat) {
-		return 0
-	}
-
-	if repeat < 0.0 || math.IsInf(repeat, 1) {
-		return -1
-	}
-
-	if repeat >= float64(MaxMotionRepeat) {
-		return MaxMotionRepeat
-	}
-
-	return int(repeat)
 }
 
 func motionFree(m *Motion) {
@@ -1939,22 +2003,6 @@ func (m *Motion) recentSpan() (start, span time.Duration) {
 	return startInParent(r), r.parentSpan()
 }
 
-// Making motions.
-
-// DefaultMotionVars returns settings for a half-second tween with automatic overwrite.
-func DefaultMotionVars() MotionVars {
-	var v MotionVars
-
-	v.Duration = 500 * time.Millisecond
-	v.TimeScale = 1.0
-	v.Ease, _ = ParseEase("power1.out")
-	v.Spring = DefaultSpring()
-	v.Inertia = DefaultInertia(0.0)
-	v.Overwrite = OverwriteAuto
-
-	return v
-}
-
 // physicsSane is a spring or inertia from outside: NaN and infinity are the defaults.
 func physicsSane(v *MotionVars) {
 	ds := DefaultSpring()
@@ -2007,54 +2055,6 @@ func (m *Motion) suspendHidden(now time.Duration) bool {
 	m.suspended = hidden
 
 	return hidden
-}
-
-// StaggerOffsets returns each target's start delay.
-func StaggerOffsets(s *Stagger, count int) []time.Duration {
-	if s == nil || count <= 0 {
-		return nil
-	}
-
-	grid := s.GridRows > 0 && s.GridCols > 0
-	cols, rows := count, 1
-
-	if grid {
-		cols, rows = s.GridCols, s.GridRows
-	}
-
-	ox, oy := s.origin(grid, cols, rows)
-
-	distances := make([]float64, count)
-	dmax := 0.0
-
-	for i := range count {
-		d := s.distance(i, count, grid, cols, rows, ox, oy)
-
-		distances[i] = d
-		dmax = max(dmax, d)
-	}
-
-	offsets := make([]time.Duration, count)
-	eased := s.Ease.Kind != EaseKindLinear
-
-	for i := range count {
-		f := 0.0
-		if dmax > 0.0 {
-			f = distances[i] / dmax
-		}
-
-		if eased {
-			f = float64(s.Ease.Eval(float32(f)))
-		}
-
-		if s.Amount > 0 {
-			offsets[i] = saneTime(scaleTime(s.Amount, f))
-		} else {
-			offsets[i] = saneTime(scaleTime(s.Each, f*dmax))
-		}
-	}
-
-	return offsets
 }
 
 func scanExponent(s string, p int) int {

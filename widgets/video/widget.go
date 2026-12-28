@@ -29,6 +29,7 @@ import (
 type Video struct {
 	rasm.Base
 	rasm.ImageData
+
 	Source         io.ReadSeeker // Init passes the reader to the player and clears this field.
 	Paused, Repeat bool          // Initial playback settings for Source.
 	PosterPath     string        // Initial fallback image for Source.
@@ -37,6 +38,60 @@ type Video struct {
 
 	player weak.Pointer[Player]
 }
+
+// movie decodes synchronously with one frame of lookahead.
+type movie struct {
+	demux  *mp4.Demuxer
+	codec  *h264.Codec
+	next   *govid.Frame
+	rgba   []byte
+	origin time.Duration
+	due    time.Time
+	delay  time.Duration
+}
+
+type sentinel string
+
+// Player decodes silent H.264 MP4 frames on the owning UI goroutine.
+type Player struct {
+	movie
+
+	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
+	texture     weak.Pointer[gpu.Texture]
+	texGen      uint32
+	texKey      gpu.PixmapKey
+	err         error
+	source      string
+	reader      io.ReadSeeker
+	fsys        fs.FS
+	image       rasm.TimedImage
+	loaded      bool
+	failed      bool
+	paused      bool
+	finished    bool
+	seeking     bool
+	loop        bool
+
+	pts      time.Duration
+	duration time.Duration
+	seekT    time.Duration
+	rate     float64
+
+	state    int
+	listener func(*Player, int)
+}
+
+// Playback states.
+const (
+	Loading = iota
+	Playing
+	Paused
+	Ended
+	Error
+)
+
+// ErrUnsupported indicates a video the decoder cannot handle.
+const ErrUnsupported sentinel = "rasm: unsupported video"
 
 // Init binds the video at its final address.
 func (v *Video) Init() {
@@ -166,17 +221,6 @@ func (*Video) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "video", A11yRole: a11y.RoleVideo}
 }
 
-// movie decodes synchronously with one frame of lookahead.
-type movie struct {
-	demux  *mp4.Demuxer
-	codec  *h264.Codec
-	next   *govid.Frame
-	rgba   []byte
-	origin time.Duration
-	due    time.Time
-	delay  time.Duration
-}
-
 func (m *movie) read() (*govid.Frame, error) {
 	for {
 		packet, err := m.demux.NextPacket()
@@ -212,50 +256,8 @@ func (m *movie) seek(target time.Duration) error {
 	}
 }
 
-// Playback states.
-const (
-	Loading = iota
-	Playing
-	Paused
-	Ended
-	Error
-)
-
-type sentinel string
-
 func (e sentinel) Error() string {
 	return string(e)
-}
-
-// ErrUnsupported indicates a video the decoder cannot handle.
-const ErrUnsupported sentinel = "rasm: unsupported video"
-
-// Player decodes silent H.264 MP4 frames on the owning UI goroutine.
-type Player struct {
-	movie
-	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
-	texture     weak.Pointer[gpu.Texture]
-	texGen      uint32
-	texKey      gpu.PixmapKey
-	err         error
-	source      string
-	reader      io.ReadSeeker
-	fsys        fs.FS
-	image       rasm.TimedImage
-	loaded      bool
-	failed      bool
-	paused      bool
-	finished    bool
-	seeking     bool
-	loop        bool
-
-	pts      time.Duration
-	duration time.Duration
-	seekT    time.Duration
-	rate     float64
-
-	state    int
-	listener func(*Player, int)
 }
 
 // Open starts in Loading and returns nil for an empty source.

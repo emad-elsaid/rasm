@@ -14,35 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func point(x, y float64) grapheditor.Point {
-	return grapheditor.Point{Time: x, Value: y}
-}
-
-func mount(t *testing.T, w *grapheditor.GraphEditor) (*grapheditor.GraphEditor, *rasm.Context) {
-	t.Helper()
-
-	w.Init()
-	w.SetView(point(0, -5), point(20, 5))
-	w.SetKeys([]grapheditor.Keyframe{
-		{Point: point(4, -2), Out: point(3, 1)},
-		{Point: point(16, 2), In: point(-3, -1)},
-	})
-
-	ctx := coretest.Bind(w)
-	t.Cleanup(ctx.Free)
-
-	_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
-	require.NoError(t, drawErr)
-
-	return w, ctx
-}
-
-func pixels(w *grapheditor.GraphEditor, p grapheditor.Point) (px, py int) {
-	x, y := w.Position(p)
-
-	return int(math.Round(float64(x))), int(math.Round(float64(y)))
-}
-
 func TestGraphEditor_Drag(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -179,4 +150,33 @@ func TestGraphEditor_Wheel(t *testing.T) {
 	require.InDelta(t, p.Time, w.At(240, 100).Time, 1e-8)
 	require.InDelta(t, p.Value, w.At(240, 100).Value, 1e-8)
 	require.Equal(t, before, w.Keys())
+}
+
+func point(x, y float64) grapheditor.Point {
+	return grapheditor.Point{Time: x, Value: y}
+}
+
+func mount(t *testing.T, w *grapheditor.GraphEditor) (*grapheditor.GraphEditor, *rasm.Context) {
+	t.Helper()
+
+	w.Init()
+	w.SetView(point(0, -5), point(20, 5))
+	w.SetKeys([]grapheditor.Keyframe{
+		{Point: point(4, -2), Out: point(3, 1)},
+		{Point: point(16, 2), In: point(-3, -1)},
+	})
+
+	ctx := coretest.Bind(w)
+	t.Cleanup(ctx.Free)
+
+	_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
+	require.NoError(t, drawErr)
+
+	return w, ctx
+}
+
+func pixels(w *grapheditor.GraphEditor, p grapheditor.Point) (px, py int) {
+	x, y := w.Position(p)
+
+	return int(math.Round(float64(x))), int(math.Round(float64(y)))
 }

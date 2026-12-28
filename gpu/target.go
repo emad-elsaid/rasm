@@ -4,19 +4,6 @@ package gpu
 
 type sentinel string
 
-func (e sentinel) Error() string {
-	return string(e)
-}
-
-const (
-	// ErrNoDevice means the current renderer cannot composite native GPU targets.
-	ErrNoDevice sentinel = "gpu: no native device"
-	// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
-	ErrTarget sentinel = "gpu: invalid render target"
-	// ErrDmabufSize means the exported image must be resized for the current frame.
-	ErrDmabufSize sentinel = "gpu: frame size differs from the dmabuf image"
-)
-
 // Device is borrowed from a presenter and used only on its owning goroutine.
 type Device interface {
 	Backend() string
@@ -43,3 +30,16 @@ type Context interface {
 
 // RenderFunc writes a complete target and returns any native rendering error.
 type RenderFunc func(Context) error
+
+const (
+	// ErrNoDevice means the current renderer cannot composite native GPU targets.
+	ErrNoDevice sentinel = "gpu: no native device"
+	// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
+	ErrTarget sentinel = "gpu: invalid render target"
+	// ErrDmabufSize means the exported image must be resized for the current frame.
+	ErrDmabufSize sentinel = "gpu: frame size differs from the dmabuf image"
+)
+
+func (e sentinel) Error() string {
+	return string(e)
+}

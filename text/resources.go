@@ -28,32 +28,7 @@ import (
 //go:generate go run ../scripts/asset.go -- inter.go interData=assets/inter-variable.ttf interLicense=assets/Inter-LICENSE.txt
 //go:generate go run ../scripts/asset.go -- bundled.go notoSansArabic=assets/NotoSansArabic-Regular.ttf notoSansArabicLicense=assets/NotoSansArabic-LICENSE.txt
 
-// DefaultFont returns a private copy of the embedded variable Inter font.
-func DefaultFont() ([]byte, error) {
-	return []byte(interData), nil
-}
-
-// Font flags select text styles and language preferences.
-const (
-	FontBold      = 1 << 0
-	FontItalic    = 1 << 1
-	FontUnderline = 1 << 2
-	FontShadow    = 1 << 3 // Blur the coverage mask for text shadows.
-	// Select Japanese or Korean forms for Han characters.
-	FontHanJA = 1 << 4
-	FontHanKO = 1 << 5
-	FontLTR   = 1 << 6
-	FontRTL   = 1 << 7
-)
-
-// ErrBadFont is returned when AddFont cannot parse the bytes.
-const ErrBadFont sentinel = "bad font"
-
 type sentinel string
-
-func (e sentinel) Error() string {
-	return string(e)
-}
 
 // registeredFont is one font added with AddFont (or the default).
 type registeredFont struct {
@@ -94,6 +69,99 @@ type Resources struct {
 	index       *fontIndex
 	indexWait   chan struct{}
 	dirs        []string
+}
+
+// fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
+type fontFace struct {
+	identity  *byte
+	vertical  [utf8.RuneSelf][2]fixed.Int26_6
+	shape     *shapeFont
+	ascii     *asciiMetrics
+	hinter    *PixelFont
+	hintReady bool
+	face      font.Face
+	sfnt      *opentype.Font
+	ppem      fixed.Int26_6
+	data      []byte // the font bytes (OS/2 metrics)
+	path      string // the file of an installed face ("" for registered)
+	index     int    // face in a collection
+	kern      bool   // Whether the face has a legacy kern table.
+	synth     int    // Requested styles missing from the face.
+	embolden  float32
+}
+
+// fontSlot is a (family list, size, style) resolved to a face.
+type fontSlot struct {
+	owner     *Resources
+	identity  *uint64
+	family    string
+	flags     int
+	px        int
+	primary   *fontFace
+	fallbacks []*fontFace // the rest of the CSS list, in order
+	ascent    int
+	height    int
+}
+
+type slotKey struct {
+	family    string
+	px, flags int
+}
+
+type faceKey struct {
+	fontKey
+
+	px    int
+	style int
+	have  int
+}
+
+type fontKey struct {
+	reg   *registeredFont
+	path  string
+	index int
+}
+
+type parsedFont struct {
+	shape shapeFont
+	ascii asciiMetrics
+	font  *opentype.Font
+	data  []byte
+	kern  bool
+	path  string
+}
+
+// Font flags select text styles and language preferences.
+const (
+	FontBold      = 1 << 0
+	FontItalic    = 1 << 1
+	FontUnderline = 1 << 2
+	FontShadow    = 1 << 3 // Blur the coverage mask for text shadows.
+	// Select Japanese or Korean forms for Han characters.
+	FontHanJA = 1 << 4
+	FontHanKO = 1 << 5
+	FontLTR   = 1 << 6
+	FontRTL   = 1 << 7
+)
+
+// ErrBadFont is returned when AddFont cannot parse the bytes.
+const ErrBadFont sentinel = "bad font"
+
+const familyKeywordsSans = "|sans|sans-serif|ui-sans-serif|inter|system-ui|tkdefaultfont|tktextfont|tkheadingfont|" +
+	"tkcaptionfont|tkmenufont|tksmallcaptionfont|tkiconfont|tktooltipfont|"
+
+const (
+	familyKeywordsMono  = "|mono|monospace|ui-monospace|tkfixedfont|"
+	familyKeywordsSerif = "|serif|ui-serif|"
+)
+
+// DefaultFont returns a private copy of the embedded variable Inter font.
+func DefaultFont() ([]byte, error) {
+	return []byte(interData), nil
+}
+
+func (e sentinel) Error() string {
+	return string(e)
 }
 
 // NewResources creates an independent font registry and text caches.
@@ -306,25 +374,6 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 	return &registeredFont{src: data, family: family, flags: flags & (FontBold | FontItalic)}
 }
 
-// fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
-type fontFace struct {
-	identity  *byte
-	vertical  [utf8.RuneSelf][2]fixed.Int26_6
-	shape     *shapeFont
-	ascii     *asciiMetrics
-	hinter    *PixelFont
-	hintReady bool
-	face      font.Face
-	sfnt      *opentype.Font
-	ppem      fixed.Int26_6
-	data      []byte // the font bytes (OS/2 metrics)
-	path      string // the file of an installed face ("" for registered)
-	index     int    // face in a collection
-	kern      bool   // Whether the face has a legacy kern table.
-	synth     int    // Requested styles missing from the face.
-	embolden  float32
-}
-
 // emboldenStep is the extra advance synthetic bold adds per glyph.
 func (f *fontFace) emboldenStep() fixed.Int26_6 {
 	if f.embolden <= 0 {
@@ -332,24 +381,6 @@ func (f *fontFace) emboldenStep() fixed.Int26_6 {
 	}
 
 	return fixed.Int26_6(f.embolden*64 + 0.5)
-}
-
-// fontSlot is a (family list, size, style) resolved to a face.
-type fontSlot struct {
-	owner     *Resources
-	identity  *uint64
-	family    string
-	flags     int
-	px        int
-	primary   *fontFace
-	fallbacks []*fontFace // the rest of the CSS list, in order
-	ascent    int
-	height    int
-}
-
-type slotKey struct {
-	family    string
-	px, flags int
 }
 
 func (s *fontSlot) backingBytes() int64 {
@@ -536,14 +567,6 @@ func familyListed(names, name string) bool {
 	return strings.Contains(names, "|"+strings.ToLower(name)+"|")
 }
 
-const familyKeywordsSans = "|sans|sans-serif|ui-sans-serif|inter|system-ui|tkdefaultfont|tktextfont|tkheadingfont|" +
-	"tkcaptionfont|tkmenufont|tksmallcaptionfont|tkiconfont|tktooltipfont|"
-
-const (
-	familyKeywordsMono  = "|mono|monospace|ui-monospace|tkfixedfont|"
-	familyKeywordsSerif = "|serif|ui-serif|"
-)
-
 // isGenericFamily recognizes names for the default face.
 func isGenericFamily(name string) bool {
 	return name == "" || familyListed(familyKeywordsSans, name)
@@ -677,28 +700,6 @@ func (tr *Resources) sourceFace(src *fontSource, px, style int) *fontFace {
 	}
 
 	return tr.faces.putCurrent(key, f, 1024+int64(unsafe.Sizeof(f.vertical))+int64(len(key.path)), generation)
-}
-
-type faceKey struct {
-	fontKey
-	px    int
-	style int
-	have  int
-}
-
-type fontKey struct {
-	reg   *registeredFont
-	path  string
-	index int
-}
-
-type parsedFont struct {
-	shape shapeFont
-	ascii asciiMetrics
-	font  *opentype.Font
-	data  []byte
-	kern  bool
-	path  string
 }
 
 // sourceFont parses the font file or registered bytes once (face index in

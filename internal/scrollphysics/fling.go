@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// Fling tracks one axis of a spline scroll.
+type Fling struct {
+	DistancePx float32 // signed: the whole distance, reached at Duration
+	Duration   time.Duration
+}
+
 const (
 	minimumFlingDP float32 = 50.0
 	maximumFlingDP float32 = 8000.0
@@ -16,12 +22,6 @@ const (
 	flingInflexion float32 = 0.35
 	flingSamples           = 100
 )
-
-// Fling tracks one axis of a spline scroll.
-type Fling struct {
-	DistancePx float32 // signed: the whole distance, reached at Duration
-	Duration   time.Duration
-}
 
 // Normalized spline positions at one-percent intervals, stored as little-endian float32.
 const flingSpline = "\x00\x00\xc0\x37\xc2\xf8\xe9\x3c\x50\xaf\x69\x3d\x84\xe0\xae\x3d\x5b\x70\xe8\x3d\xa2\xb0\x10\x3e" +
@@ -41,10 +41,6 @@ const flingSpline = "\x00\x00\xc0\x37\xc2\xf8\xe9\x3c\x50\xaf\x69\x3d\x84\xe0\xa
 	"\x94\x25\x7d\x3f\x44\x82\x7d\x3f\xff\xd7\x7d\x3f\x18\x27\x7e\x3f\xaa\x6f\x7e\x3f\xb0\xb1\x7e\x3f" +
 	"\x80\xed\x7e\x3f\xfa\x22\x7f\x3f\x78\x52\x7f\x3f\xef\x7b\x7f\x3f\x90\x9f\x7f\x3f\x71\xbd\x7f\x3f" +
 	"\xa6\xd5\x7f\x3f\x53\xe8\x7f\x3f\x8a\xf5\x7f\x3f\x66\xfd\x7f\x3f\x00\x00\x80\x3f"
-
-func splinePosition(i int) float32 {
-	return math.Float32frombits(binary.LittleEndian.Uint32([]byte(flingSpline[i*4 : i*4+4])))
-}
 
 // Start reports whether the initial velocity is sufficient for a fling.
 func Start(velocity, density float32) (Fling, bool) {
@@ -74,6 +70,10 @@ func Start(velocity, density float32) (Fling, bool) {
 	}
 
 	return f, f.Duration > 0
+}
+
+func splinePosition(i int) float32 {
+	return math.Float32frombits(binary.LittleEndian.Uint32([]byte(flingSpline[i*4 : i*4+4])))
 }
 
 // At returns the distance traveled since the start.

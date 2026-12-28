@@ -16,18 +16,19 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
-const defaultDuration = 5 * time.Second
-
 // Toast displays a message until dismissed or its lifetime expires.
 type Toast struct {
-	Message   text.Text
-	Duration  time.Duration
-	OnDismiss func()
 	rasm.Base
+
+	Message     text.Text
+	Duration    time.Duration
+	OnDismiss   func()
 	layout      flex.Layout
 	closeButton button.Button
 	started     time.Time
 }
+
+const defaultDuration = 5 * time.Second
 
 // Init binds the toast at its final address.
 func (w *Toast) Init() {

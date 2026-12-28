@@ -30,15 +30,12 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-func menuSpecIsSep(s *Item) bool {
-	return s.Text == "" || s.Text == "-"
-}
-
 // Menu presents searchable rows with optional nested submenus.
 type Menu struct {
-	caption text.Text
 	rasm.Base
-	Hot int
+
+	caption text.Text
+	Hot     int
 
 	place    rasm.PopupPlacement
 	Items    []Item
@@ -58,6 +55,318 @@ type Menu struct {
 	offsets  []int
 	scroll   int
 	wheelRem float32
+}
+
+type menuLeaf struct {
+	source   *Item
+	path     string
+	disabled bool
+}
+
+type rowProvider interface {
+	rasm.Widget
+	RowCount() int
+	RowRect(index int) image.Rectangle
+	RowText(index int) string
+}
+
+// Request carries explicit menu items for a widget-initiated context click.
+type Request struct {
+	rasm.PointerEvent
+
+	Title string
+	Items []rasm.MenuItem
+}
+
+// Choice holds the shared selection state of dropdowns and segmented selectors.
+type Choice struct {
+	rasm.Binding
+	rasm.ChangeHook
+
+	Initial       string
+	OnChange      func(string)
+	Label         string
+	IconOnly      bool
+	Items         []string // Read-only while mounted; replace choices with SetItems.
+	ItemIcons     []icons.Icon
+	Value, Defval float64
+	NoUndo        bool
+}
+
+// Item describes a menu entry or a separator when Text is "-".
+type Item struct {
+	Text        string
+	Icon        icons.Icon
+	Shortcut    string
+	Description string
+	Checked     *bool // nil: no checkbox; false/true: a checkbox
+	Disabled    bool
+	OnClick     func()
+	Sub         []Item
+	Data        any // PopupPick payload
+	Ref         any // call event payload when OnClick is nil
+}
+
+// rasm.MenuItem has no description slot, so keep it with the row through filtering and submenu copies.
+type describedItem struct {
+	description string
+	data        any
+}
+
+// RecentSearches ranks choices across menus that share it. Its zero value is ready to use.
+type RecentSearches struct {
+	mu               sync.Mutex
+	times            map[string]int
+	clock            int
+	disabled         bool
+	clearedSinceLoad bool
+}
+
+type searchItem struct {
+	leaf         menuLeaf
+	words        []string
+	leafStart    int
+	leafLen      int
+	recent       int
+	isDeprecated bool
+}
+
+// initialsMatch is the result of matching a query against word initials.
+type initialsMatch struct {
+	matchedWordIndices []int
+}
+
+const pathSeparator = " ▸ "
+
+const maxRecentBytes = 1 << 20
+
+const menuArrowSep = "▸"
+
+const unusedWord = -1
+
+// DrawBackground paints a menu-style popup with a short inset and fade.
+func DrawBackground(rd *rasm.Renderer, popup rasm.Widget, r image.Rectangle) {
+	f := entrance(rd, popup, rd.Theme.Motion.Color)
+	inset := min(r.Dy()/4, scalar.IRound((1-f)*rd.Scale()*3))
+
+	r.Min.Y += inset
+
+	r.Max.Y -= inset
+	drawSurface(rd, r, f)
+}
+
+// RowCount returns the number of visible menu or pie rows.
+func RowCount(w rasm.Widget) int {
+	if p := rasm.As[rowProvider](w); p != nil {
+		return p.RowCount()
+	}
+
+	return 0
+}
+
+// RowRect returns the screen bounds of a menu or pie item.
+func RowRect(w rasm.Widget, i int) image.Rectangle {
+	if p := rasm.As[rowProvider](w); p != nil {
+		return p.RowRect(i)
+	}
+
+	return image.Rectangle{}
+}
+
+// RowText returns a menu or pie label or an empty string for an invalid index.
+func RowText(w rasm.Widget, i int) string {
+	if p := rasm.As[rowProvider](w); p != nil {
+		return p.RowText(i)
+	}
+
+	return ""
+}
+
+// Bind enables context events and opens menus for context clicks.
+func Bind(ctx *rasm.Context) {
+	var history RecentSearches
+
+	rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(event rasm.Event) {
+		openContextMenu(event, &history)
+	})
+}
+
+// OwnsPopup reports whether the node is the parent of an open popup.
+func OwnsPopup(n *rasm.Base) bool {
+	return ownedPopup(n) >= 0
+}
+
+// CloneItems copies menu rows, nested submenus and checkbox values.
+func CloneItems(items []Item) []Item {
+	out := slices.Clone(items)
+	for i := range out {
+		if out[i].Text == "" {
+			out[i].Text = "-"
+		}
+
+		out[i].Sub = CloneItems(out[i].Sub)
+		if checked := out[i].Checked; checked != nil {
+			out[i].Checked = new(*checked)
+		}
+	}
+
+	return out
+}
+
+// FromSpec converts kernel context actions to menu rows.
+func FromSpec(items []rasm.MenuItem) []Item {
+	if len(items) == 0 {
+		return nil
+	}
+
+	out := make([]Item, len(items))
+	for i := range items {
+		it := &items[i]
+		data, description := ItemPayload(*it)
+		row := Item{
+			Text: it.Text, Icon: it.Icon, Shortcut: it.Shortcut, Description: description,
+			Disabled: it.Enabled == 0, Ref: it.Ref, Data: data, Sub: FromSpec(it.Sub),
+		}
+
+		if it.Checked >= 0 {
+			row.Checked = new(it.Checked != 0)
+		}
+
+		if fn := it.Fn; fn != nil {
+			row.OnClick = func() { fn(data) }
+		}
+
+		out[i] = row
+	}
+
+	return out
+}
+
+// Separator is a separator entry.
+func Separator() Item {
+	return Item{Text: "-"}
+}
+
+// ItemPayload returns the original pick data and accessible description.
+func ItemPayload(item rasm.MenuItem) (any, string) {
+	if d, ok := item.Data.(describedItem); ok {
+		return d.data, d.description
+	}
+
+	return item.Data, item.Shortcut
+}
+
+// Spec converts menu entries to a kernel menu specification.
+func Spec(items []Item) []rasm.MenuItem {
+	if len(items) == 0 {
+		return nil
+	}
+
+	out := make([]rasm.MenuItem, len(items))
+	for i, it := range items {
+		out[i] = rasm.MenuItem{
+			Text:     it.Text,
+			Icon:     it.Icon,
+			Shortcut: it.Shortcut,
+			Checked:  -1,
+			Enabled:  1,
+			Sub:      Spec(it.Sub),
+			Data:     it.Data,
+			Ref:      it.Ref,
+		}
+		if it.Text == "" {
+			out[i].Text = "-"
+		}
+
+		if it.Description != "" {
+			out[i].Data = describedItem{it.Description, it.Data}
+		}
+
+		if it.Checked != nil {
+			if *it.Checked {
+				out[i].Checked = 1
+			} else {
+				out[i].Checked = 0
+			}
+		}
+
+		if it.Disabled {
+			out[i].Enabled = 0
+		}
+
+		if it.OnClick != nil {
+			cb := it.OnClick
+
+			out[i].Fn = func(any) { cb() }
+		}
+	}
+
+	return out
+}
+
+// OpenPalette opens a searchable list of leaf commands near the top of the window.
+func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
+	if ctx == nil {
+		return
+	}
+
+	var commands []Item
+
+	menuFilterWalk(items, "", false, func(it *Item, prefix string, disabled bool) {
+		leaf := menuLeaf{it, prefix + it.Text, disabled}
+
+		commands = append(commands, leaf.item())
+	})
+
+	m := rasm.Init(&Menu{Items: commands, Title: "Type a command…", History: history})
+
+	m.palette = true
+	m.place.CaptureKeys = true
+	m.place.AtX = max(0, scalar.IRound(float32(ctx.WinW)/2-12*rasm.CtxRenderer(ctx).LayoutUnit()))
+	m.place.AtY = ctx.WinH / 8
+	ctx.Popups.Open(m, nil, nil)
+	menuStep(m, 1)
+}
+
+// DrawButton paints a dropdown button and reserves space for the arrow.
+func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, corners int) {
+	if state&rasm.STNoEmboss == 0 {
+		p := rd.Shape(*rect, corners, rd.WidgetRadius(w), w)
+		if state&rasm.STAlignDown != 0 {
+			p.Emboss = [4]float32{}
+		}
+
+		rd.R.WidgetBase(&p)
+	}
+
+	drawChevron(rd, *rect, w.Item)
+
+	rect.Max.X -= (6 * rect.Dy()) / 10
+}
+
+// ValueContextItems builds the context menu for a value widget.
+func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
+	n := rasm.BaseOf(widget)
+
+	return []rasm.MenuItem{
+		{
+			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.CopyValue(n) },
+		},
+		{
+			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Fn: func(any) { rasm.PasteValue(n) },
+		},
+		{Text: "-"},
+		{
+			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
+			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
+		},
+	}
+}
+
+func menuSpecIsSep(s *Item) bool {
+	return s.Text == "" || s.Text == "-"
 }
 
 // Init binds the menu at its final address.
@@ -340,12 +649,6 @@ func menuPick(n *Menu, row int) {
 	}
 }
 
-type menuLeaf struct {
-	source   *Item
-	path     string
-	disabled bool
-}
-
 func (leaf menuLeaf) item() Item {
 	it := *leaf.source
 
@@ -565,8 +868,6 @@ func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
 	checkbox.DrawOption(rd, &w, &r, state, float32(scalar.Btoi(on)))
 }
 
-const pathSeparator = " ▸ "
-
 func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 	var width float32
 
@@ -667,17 +968,6 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	}
 
 	menuDrawRows(rd, n, items, n.Current)
-}
-
-// DrawBackground paints a menu-style popup with a short inset and fade.
-func DrawBackground(rd *rasm.Renderer, popup rasm.Widget, r image.Rectangle) {
-	f := entrance(rd, popup, rd.Theme.Motion.Color)
-	inset := min(r.Dy()/4, scalar.IRound((1-f)*rd.Scale()*3))
-
-	r.Min.Y += inset
-
-	r.Max.Y -= inset
-	drawSurface(rd, r, f)
 }
 
 func entrance(rd *rasm.Renderer, popup rasm.Widget, timing theme.Transition) float32 {
@@ -927,13 +1217,6 @@ func (n *Menu) OpenAt(ctx *rasm.Context, owner rasm.Widget, x, y int) {
 	ctx.Popups.Open(n, owner, nil)
 }
 
-type rowProvider interface {
-	rasm.Widget
-	RowCount() int
-	RowRect(index int) image.Rectangle
-	RowText(index int) string
-}
-
 // RowCount returns the number of visible actions and separators.
 func (n *Menu) RowCount() int {
 	return len(menuItems(n))
@@ -955,49 +1238,6 @@ func (n *Menu) RowText(i int) string {
 	}
 
 	return ""
-}
-
-// RowCount returns the number of visible menu or pie rows.
-func RowCount(w rasm.Widget) int {
-	if p := rasm.As[rowProvider](w); p != nil {
-		return p.RowCount()
-	}
-
-	return 0
-}
-
-// RowRect returns the screen bounds of a menu or pie item.
-func RowRect(w rasm.Widget, i int) image.Rectangle {
-	if p := rasm.As[rowProvider](w); p != nil {
-		return p.RowRect(i)
-	}
-
-	return image.Rectangle{}
-}
-
-// RowText returns a menu or pie label or an empty string for an invalid index.
-func RowText(w rasm.Widget, i int) string {
-	if p := rasm.As[rowProvider](w); p != nil {
-		return p.RowText(i)
-	}
-
-	return ""
-}
-
-// Bind enables context events and opens menus for context clicks.
-func Bind(ctx *rasm.Context) {
-	var history RecentSearches
-
-	rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(event rasm.Event) {
-		openContextMenu(event, &history)
-	})
-}
-
-// Request carries explicit menu items for a widget-initiated context click.
-type Request struct {
-	rasm.PointerEvent
-	Title string
-	Items []rasm.MenuItem
 }
 
 func openContextMenu(event rasm.Event, history *RecentSearches) {
@@ -1071,20 +1311,6 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 	}
 
 	return nil
-}
-
-// Choice holds the shared selection state of dropdowns and segmented selectors.
-type Choice struct {
-	Initial  string
-	OnChange func(string)
-	rasm.Binding
-	rasm.ChangeHook
-	Label         string
-	IconOnly      bool
-	Items         []string // Read-only while mounted; replace choices with SetItems.
-	ItemIcons     []icons.Icon
-	Value, Defval float64
-	NoUndo        bool
 }
 
 // SetItems replaces the choices, silently clamps the selected index and dismisses the old choice menu.
@@ -1238,11 +1464,6 @@ func (n *Choice) SetIconOnly(on bool) {
 	owner.Invalidate()
 }
 
-// OwnsPopup reports whether the node is the parent of an open popup.
-func OwnsPopup(n *rasm.Base) bool {
-	return ownedPopup(n) >= 0
-}
-
 func ownedPopup(n *rasm.Base) int {
 	ctx := n.Ctx()
 	if ctx == nil {
@@ -1277,167 +1498,6 @@ func (n *Choice) Configure() {
 			n.OnChange(n.ItemText(int(n.Value)))
 		}
 	}})
-}
-
-// Item describes a menu entry or a separator when Text is "-".
-type Item struct {
-	Text        string
-	Icon        icons.Icon
-	Shortcut    string
-	Description string
-	Checked     *bool // nil: no checkbox; false/true: a checkbox
-	Disabled    bool
-	OnClick     func()
-	Sub         []Item
-	Data        any // PopupPick payload
-	Ref         any // call event payload when OnClick is nil
-}
-
-// CloneItems copies menu rows, nested submenus and checkbox values.
-func CloneItems(items []Item) []Item {
-	out := slices.Clone(items)
-	for i := range out {
-		if out[i].Text == "" {
-			out[i].Text = "-"
-		}
-
-		out[i].Sub = CloneItems(out[i].Sub)
-		if checked := out[i].Checked; checked != nil {
-			out[i].Checked = new(*checked)
-		}
-	}
-
-	return out
-}
-
-// FromSpec converts kernel context actions to menu rows.
-func FromSpec(items []rasm.MenuItem) []Item {
-	if len(items) == 0 {
-		return nil
-	}
-
-	out := make([]Item, len(items))
-	for i := range items {
-		it := &items[i]
-		data, description := ItemPayload(*it)
-		row := Item{
-			Text: it.Text, Icon: it.Icon, Shortcut: it.Shortcut, Description: description,
-			Disabled: it.Enabled == 0, Ref: it.Ref, Data: data, Sub: FromSpec(it.Sub),
-		}
-
-		if it.Checked >= 0 {
-			row.Checked = new(it.Checked != 0)
-		}
-
-		if fn := it.Fn; fn != nil {
-			row.OnClick = func() { fn(data) }
-		}
-
-		out[i] = row
-	}
-
-	return out
-}
-
-// Separator is a separator entry.
-func Separator() Item {
-	return Item{Text: "-"}
-}
-
-// rasm.MenuItem has no description slot, so keep it with the row through filtering and submenu copies.
-type describedItem struct {
-	description string
-	data        any
-}
-
-// ItemPayload returns the original pick data and accessible description.
-func ItemPayload(item rasm.MenuItem) (any, string) {
-	if d, ok := item.Data.(describedItem); ok {
-		return d.data, d.description
-	}
-
-	return item.Data, item.Shortcut
-}
-
-// Spec converts menu entries to a kernel menu specification.
-func Spec(items []Item) []rasm.MenuItem {
-	if len(items) == 0 {
-		return nil
-	}
-
-	out := make([]rasm.MenuItem, len(items))
-	for i, it := range items {
-		out[i] = rasm.MenuItem{
-			Text:     it.Text,
-			Icon:     it.Icon,
-			Shortcut: it.Shortcut,
-			Checked:  -1,
-			Enabled:  1,
-			Sub:      Spec(it.Sub),
-			Data:     it.Data,
-			Ref:      it.Ref,
-		}
-		if it.Text == "" {
-			out[i].Text = "-"
-		}
-
-		if it.Description != "" {
-			out[i].Data = describedItem{it.Description, it.Data}
-		}
-
-		if it.Checked != nil {
-			if *it.Checked {
-				out[i].Checked = 1
-			} else {
-				out[i].Checked = 0
-			}
-		}
-
-		if it.Disabled {
-			out[i].Enabled = 0
-		}
-
-		if it.OnClick != nil {
-			cb := it.OnClick
-
-			out[i].Fn = func(any) { cb() }
-		}
-	}
-
-	return out
-}
-
-// OpenPalette opens a searchable list of leaf commands near the top of the window.
-func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
-	if ctx == nil {
-		return
-	}
-
-	var commands []Item
-
-	menuFilterWalk(items, "", false, func(it *Item, prefix string, disabled bool) {
-		leaf := menuLeaf{it, prefix + it.Text, disabled}
-
-		commands = append(commands, leaf.item())
-	})
-
-	m := rasm.Init(&Menu{Items: commands, Title: "Type a command…", History: history})
-
-	m.palette = true
-	m.place.CaptureKeys = true
-	m.place.AtX = max(0, scalar.IRound(float32(ctx.WinW)/2-12*rasm.CtxRenderer(ctx).LayoutUnit()))
-	m.place.AtY = ctx.WinH / 8
-	ctx.Popups.Open(m, nil, nil)
-	menuStep(m, 1)
-}
-
-// RecentSearches ranks choices across menus that share it. Its zero value is ready to use.
-type RecentSearches struct {
-	mu               sync.Mutex
-	times            map[string]int
-	clock            int
-	disabled         bool
-	clearedSinceLoad bool
 }
 
 // Enable turns recent search tracking on or off.
@@ -1647,8 +1707,6 @@ func readRecentTail(path string, budget int) ([]byte, error) {
 	return nil, nil
 }
 
-const maxRecentBytes = 1 << 20
-
 // Arrange keeps the highlighted row in view when the window or menu changes size.
 func (n *Menu) Arrange(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
@@ -1816,17 +1874,6 @@ func menuRowAt(n *Menu, y int) int {
 	}
 
 	return i
-}
-
-const menuArrowSep = "▸"
-
-type searchItem struct {
-	leaf         menuLeaf
-	words        []string
-	leafStart    int
-	leafLen      int
-	recent       int
-	isDeprecated bool
 }
 
 func indexLeaf(leaf menuLeaf) searchItem {
@@ -2062,11 +2109,6 @@ func extractNormalizedWords(str string) (words []string, leafStart int) {
 	return words, leafStart
 }
 
-// initialsMatch is the result of matching a query against word initials.
-type initialsMatch struct {
-	matchedWordIndices []int
-}
-
 func (m *initialsMatch) countMainGroupMatches(item *searchItem) int {
 	count := 0
 
@@ -2208,8 +2250,6 @@ func getWordIndexThatFuzzyMatches(query string, words []string, wordMatchMap []i
 
 	return -1, 0
 }
-
-const unusedWord = -1
 
 // scoreQueryAgainstWords checks how well the query words match an item;
 // ok is false when it does not match, otherwise the higher the better.
@@ -2360,22 +2400,6 @@ func (n *Menu) search() ([]Item, []*Item) {
 	return results, sources
 }
 
-// DrawButton paints a dropdown button and reserves space for the arrow.
-func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, corners int) {
-	if state&rasm.STNoEmboss == 0 {
-		p := rd.Shape(*rect, corners, rd.WidgetRadius(w), w)
-		if state&rasm.STAlignDown != 0 {
-			p.Emboss = [4]float32{}
-		}
-
-		rd.R.WidgetBase(&p)
-	}
-
-	drawChevron(rd, *rect, w.Item)
-
-	rect.Max.X -= (6 * rect.Dy()) / 10
-}
-
 func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink [4]uint8) {
 	width, height := float32(rect.Dx()), float32(rect.Dy())
 	if width/height < 0.5 {
@@ -2418,27 +2442,6 @@ func itemColors(palette *theme.WCol, state int) theme.WCol {
 	}
 
 	return w
-}
-
-// ValueContextItems builds the context menu for a value widget.
-func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
-	n := rasm.BaseOf(widget)
-
-	return []rasm.MenuItem{
-		{
-			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
-			Fn: func(any) { rasm.CopyValue(n) },
-		},
-		{
-			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
-			Fn: func(any) { rasm.PasteValue(n) },
-		},
-		{Text: "-"},
-		{
-			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
-			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
-		},
-	}
 }
 
 // LabelValue returns the control's label.

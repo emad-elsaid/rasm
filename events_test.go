@@ -11,28 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func eventRig() (*Context, *Base) {
-	root := newTestStack()
-	n := newTestCaption("").BaseWidget()
-	root.Add(n)
-
-	ctx := NewContext(root)
-
-	ctx.WinW, ctx.WinH = 200, 100
-
-	return ctx, n
-}
-
 type forwardingSource struct {
 	Base
 }
 
-func (n *forwardingSource) ForwardEvent(kind EventKind) *Base {
-	if kind == BuiltinKind(EvChange) {
-		return n.Parent()
-	}
+type pluginEvent struct{ kind EventKind }
 
-	return nil
+type gestureTestClass struct {
+	Base
+
+	amount *float32
 }
 
 func TestChangeEvent_Deliver(t *testing.T) {
@@ -94,6 +82,97 @@ func TestNewEvent(t *testing.T) {
 	require.InDelta(t, 0.75, got.Precise, 0)
 	require.Equal(t, 10, got.Lx)
 	require.Equal(t, 12, got.Ly)
+}
+
+func TestBuiltinKind(t *testing.T) {
+	seen := map[EventKind]bool{{}: true, NewEventKind(): true}
+
+	for code := EvChange; code < eventKindCount; code++ {
+		kind := BuiltinKind(code)
+		if code == reservedEvent {
+			require.Zero(t, kind)
+
+			continue
+		}
+
+		require.Equal(t, code, kind.code)
+		require.Nil(t, kind.token)
+		require.False(t, seen[kind], "duplicate kind for code %d", code)
+
+		sameKind := kind == BuiltinKind(code)
+		require.True(t, sameKind)
+
+		seen[kind] = true
+	}
+
+	require.Zero(t, BuiltinKind(-1))
+	require.Zero(t, BuiltinKind(eventKindCount))
+}
+
+func TestNewEventKind(t *testing.T) {
+	ctx, _ := eventRig()
+	defer ctx.Free()
+
+	a, b := NewEventKind(), NewEventKind()
+	require.NotSame(t, a.token, b.token)
+
+	var calls []string
+
+	BindEvent(ctx, a, func(Event) { calls = append(calls, "a") })
+	BindEvent(ctx, b, func(Event) { calls = append(calls, "b") })
+	BindEvent(ctx, BuiltinKind(-1), func(Event) { t.Fatal("invalid kind dispatched") })
+	require.False(t, ctx.Deliver(nil, pluginEvent{BuiltinKind(0)}))
+	require.True(t, ctx.Deliver(nil, pluginEvent{b}))
+	require.True(t, ctx.Deliver(nil, pluginEvent{a}))
+	require.Equal(t, []string{"b", "a"}, calls)
+}
+
+func TestContext_Magnify(t *testing.T) {
+	root := newTestStack()
+	ctx := NewContext(root)
+
+	ctx.WinW, ctx.WinH = 200, 150
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
+
+	got := float32(0)
+	cls := &gestureTestClass{
+		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
+		amount: &got,
+	}
+
+	n := InitBase(cls)
+
+	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
+	root.Add(n)
+
+	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, input.Shift|input.Ctrl))
+	require.InDelta(t, 0.25, got, 1e-6)
+
+	// a zero amount does nothing
+	got = 0
+
+	require.Zero(t, ctx.Rotate(20, 20, 0, 0))
+	require.Zero(t, got)
+}
+
+func eventRig() (*Context, *Base) {
+	root := newTestStack()
+	n := newTestCaption("").BaseWidget()
+	root.Add(n)
+
+	ctx := NewContext(root)
+
+	ctx.WinW, ctx.WinH = 200, 100
+
+	return ctx, n
+}
+
+func (n *forwardingSource) ForwardEvent(kind EventKind) *Base {
+	if kind == BuiltinKind(EvChange) {
+		return n.Parent()
+	}
+
+	return nil
 }
 
 // rawOf maps a delivered event back to (node, kind, ref, a, b).
@@ -169,58 +248,8 @@ func rawInputOf(e Event) (node *Base, kind int, payload any, a, b float64) {
 	return nil, 0, nil, 0, 0
 }
 
-type pluginEvent struct{ kind EventKind }
-
 func (e pluginEvent) EventKind() EventKind {
 	return e.kind
-}
-
-func TestBuiltinKind(t *testing.T) {
-	seen := map[EventKind]bool{{}: true, NewEventKind(): true}
-
-	for code := EvChange; code < eventKindCount; code++ {
-		kind := BuiltinKind(code)
-		if code == reservedEvent {
-			require.Zero(t, kind)
-
-			continue
-		}
-
-		require.Equal(t, code, kind.code)
-		require.Nil(t, kind.token)
-		require.False(t, seen[kind], "duplicate kind for code %d", code)
-
-		sameKind := kind == BuiltinKind(code)
-		require.True(t, sameKind)
-
-		seen[kind] = true
-	}
-
-	require.Zero(t, BuiltinKind(-1))
-	require.Zero(t, BuiltinKind(eventKindCount))
-}
-
-func TestNewEventKind(t *testing.T) {
-	ctx, _ := eventRig()
-	defer ctx.Free()
-
-	a, b := NewEventKind(), NewEventKind()
-	require.NotSame(t, a.token, b.token)
-
-	var calls []string
-
-	BindEvent(ctx, a, func(Event) { calls = append(calls, "a") })
-	BindEvent(ctx, b, func(Event) { calls = append(calls, "b") })
-	BindEvent(ctx, BuiltinKind(-1), func(Event) { t.Fatal("invalid kind dispatched") })
-	require.False(t, ctx.Deliver(nil, pluginEvent{BuiltinKind(0)}))
-	require.True(t, ctx.Deliver(nil, pluginEvent{b}))
-	require.True(t, ctx.Deliver(nil, pluginEvent{a}))
-	require.Equal(t, []string{"b", "a"}, calls)
-}
-
-type gestureTestClass struct {
-	Base
-	amount *float32
 }
 
 func (c *gestureTestClass) Gesture(_ *input.Event, kind int, amount float32) int {
@@ -229,32 +258,4 @@ func (c *gestureTestClass) Gesture(_ *input.Event, kind int, amount float32) int
 	}
 
 	return 1
-}
-
-func TestContext_Magnify(t *testing.T) {
-	root := newTestStack()
-	ctx := NewContext(root)
-
-	ctx.WinW, ctx.WinH = 200, 150
-	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
-
-	got := float32(0)
-	cls := &gestureTestClass{
-		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
-		amount: &got,
-	}
-
-	n := InitBase(cls)
-
-	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
-	root.Add(n)
-
-	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, input.Shift|input.Ctrl))
-	require.InDelta(t, 0.25, got, 1e-6)
-
-	// a zero amount does nothing
-	got = 0
-
-	require.Zero(t, ctx.Rotate(20, 20, 0, 0))
-	require.Zero(t, got)
 }

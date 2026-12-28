@@ -18,6 +18,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const aliasThemeJSON = `{
+  "name": "Test set",
+  "themes": [
+    {"name": "AliasTheme", "mode": "dark", "radius": 1,
+     "colors": {
+       "background": "#fafafa",
+       "foreground": "#112233",
+       "button.text": "#445566",
+       "primary.background": "#101010",
+       "user_interface.wcol_num.inner": "#0a0b0c",
+       "button.border.width": 3,
+       "button.corners.top_left": false,
+       "button.emboss.enabled": false,
+       "button.gradient.top": 7,
+       "muted.foreground": "#8696A0",
+       "bubble.radius": 14,
+       "unknown.color": "#ffffff"
+     }}
+  ]
+}`
+
 func TestContext_SetTheme(t *testing.T) {
 	t.Setenv("RASM_THEME", "dark")
 
@@ -405,27 +426,6 @@ func TestContext_ThemeColor(t *testing.T) {
 		require.Equal(t, colors.RGBA([4]uint8{7, 8, 9, 255}), color)
 	})
 }
-
-const aliasThemeJSON = `{
-  "name": "Test set",
-  "themes": [
-    {"name": "AliasTheme", "mode": "dark", "radius": 1,
-     "colors": {
-       "background": "#fafafa",
-       "foreground": "#112233",
-       "button.text": "#445566",
-       "primary.background": "#101010",
-       "user_interface.wcol_num.inner": "#0a0b0c",
-       "button.border.width": 3,
-       "button.corners.top_left": false,
-       "button.emboss.enabled": false,
-       "button.gradient.top": 7,
-       "muted.foreground": "#8696A0",
-       "bubble.radius": 14,
-       "unknown.color": "#ffffff"
-     }}
-  ]
-}`
 
 func TestContext_ThemeNum(t *testing.T) {
 	ctx := NewContext(nil)

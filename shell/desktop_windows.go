@@ -15,20 +15,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const (
-	trayEvent    = 0x8001
-	trayRestore  = 0x8002
-	trayStop     = 0x8003
-	trayCallback = 0x8004
-	nimAdd       = 0
-	nimModify    = 1
-	nimDelete    = 2
-	nifMessage   = 1
-	nifIcon      = 2
-	nifTip       = 4
-	nifInfo      = 16
-)
-
 type notifyIconData struct {
 	size                uint32
 	hwnd                uintptr
@@ -52,6 +38,28 @@ type windowsTray struct {
 	hwnd                   uintptr
 	done                   chan struct{}
 }
+
+type classDescriptor struct {
+	style                              uint32
+	proc                               uintptr
+	classExtra, windowExtra            int32
+	instance, icon, cursor, background uintptr
+	menu, name                         *uint16
+}
+
+const (
+	trayEvent    = 0x8001
+	trayRestore  = 0x8002
+	trayStop     = 0x8003
+	trayCallback = 0x8004
+	nimAdd       = 0
+	nimModify    = 1
+	nimDelete    = 2
+	nifMessage   = 1
+	nifIcon      = 2
+	nifTip       = 4
+	nifInfo      = 16
+)
 
 func desktopFeatures() int {
 	return ShellFeatureTray | ShellFeatureNotify | ShellFeatureProgress | ShellFeatureRecent
@@ -205,14 +213,6 @@ func (d *windowsTray) close() {
 func (d *windowsTray) release() {
 	_ = windows.FreeLibrary(windows.Handle(d.shell32.Handle()))
 	_ = windows.FreeLibrary(windows.Handle(d.user32.Handle()))
-}
-
-type classDescriptor struct {
-	style                              uint32
-	proc                               uintptr
-	classExtra, windowExtra            int32
-	instance, icon, cursor, background uintptr
-	menu, name                         *uint16
 }
 
 func (d *windowsTray) registerClass() (*classDescriptor, error) {

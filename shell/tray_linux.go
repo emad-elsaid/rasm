@@ -11,13 +11,6 @@ import (
 	"github.com/godbus/dbus/v5/prop"
 )
 
-const (
-	itemPath      dbus.ObjectPath = "/StatusNotifierItem"
-	itemInterface                 = "org.kde.StatusNotifierItem"
-	menuPath      dbus.ObjectPath = "/Menu"
-	menuInterface                 = "com.canonical.dbusmenu"
-)
-
 type statusItem struct {
 	bus   *dbus.Conn
 	props *prop.Properties
@@ -34,6 +27,13 @@ type tooltip struct {
 	Images      []pixmap
 	Title, Body string
 }
+
+const (
+	itemPath      dbus.ObjectPath = "/StatusNotifierItem"
+	itemInterface                 = "org.kde.StatusNotifierItem"
+	menuPath      dbus.ObjectPath = "/Menu"
+	menuInterface                 = "com.canonical.dbusmenu"
+)
 
 func openTray(t *Tray) (trayDriver, error) {
 	bus, err := dbus.ConnectSessionBus()

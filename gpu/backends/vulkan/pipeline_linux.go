@@ -10,6 +10,11 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
+type descriptorPool struct {
+	handle uint64
+	live   int
+}
+
 func vertexInputState() pipelineVertexInputStateCreateInfo {
 	binding := vertexInputBindingDescription{Binding: 0, Stride: frame.VertexBytes, InputRate: 0}
 	attrs := [3]vertexInputAttributeDescription{
@@ -94,9 +99,4 @@ func pipelineState() graphicsPipelineCreateInfo {
 		PColorBlendState:    &cb,
 		PDynamicState:       &ds,
 	}
-}
-
-type descriptorPool struct {
-	handle uint64
-	live   int
 }

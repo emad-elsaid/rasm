@@ -2,6 +2,19 @@
 
 package text
 
+type genericFamily struct {
+	names string
+	files [4]string
+}
+
+// runScript infers Japanese from kana, Korean from Hangul and Chinese otherwise on the first missing Han glyph.
+type runScript struct {
+	bundled []*fontFace
+	faces   map[string]*fontFace
+	text    []rune
+	han     int // fallbackKana / _Hangul / _Han; -1 until looked for
+}
+
 // Fallback groups select fonts by script, with fallbackAny covering the rest.
 const (
 	fallbackHangul = iota
@@ -102,11 +115,6 @@ func fallbackFilesFor(group, bold int) string {
 	return regularFiles(group)
 }
 
-type genericFamily struct {
-	names string
-	files [4]string
-}
-
 func genericFiles() [2]genericFamily {
 	return [2]genericFamily{
 		{
@@ -128,14 +136,6 @@ func genericFiles() [2]genericFamily {
 			},
 		},
 	}
-}
-
-// runScript infers Japanese from kana, Korean from Hangul and Chinese otherwise on the first missing Han glyph.
-type runScript struct {
-	bundled []*fontFace
-	faces   map[string]*fontFace
-	text    []rune
-	han     int // fallbackKana / _Hangul / _Han; -1 until looked for
 }
 
 func (rs *runScript) bundledFace(s *fontSlot, r rune, style int) *fontFace {

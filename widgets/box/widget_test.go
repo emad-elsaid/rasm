@@ -69,10 +69,10 @@ func TestBox_Draw(t *testing.T) {
 	})
 }
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestBox_Init(t *testing.T) {
 	require.Equal(t, "box", rasm.Init(&Box{}).Type())
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }

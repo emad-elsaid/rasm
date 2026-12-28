@@ -30,6 +30,7 @@ type inputRecorder struct {
 
 type inputRecorderWidget struct {
 	rasm.Base
+
 	rec *inputRecorder
 }
 
@@ -73,51 +74,6 @@ func (c *inputRecorderWidget) Key(e *input.Event) int {
 	c.rec.text, c.rec.keysym = e.Text, e.Keysym
 
 	return 1
-}
-
-func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
-	t.Helper()
-
-	rec := &inputRecorder{}
-	widget := &inputRecorderWidget{rec: rec}
-	root := rasm.Init(&column.Column{})
-	n := rasm.InitBase(widget)
-	root.Add(n)
-
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 64, 64
-	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
-	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
-
-	win, err := NewWindow("input test", ctx, 64, 64)
-	require.NoError(t, err)
-	t.Cleanup(win.Free)
-	win.Show()
-	require.NoError(t, win.RenderNow())
-
-	// the frame's layout is the one the pointer hits
-	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
-	ctx.Focus = n
-
-	return win, rec
-}
-
-func testDisplay(t *testing.T) *client.Display {
-	t.Helper()
-
-	path := filepath.Join(t.TempDir(), "wl")
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
-	require.NoError(t, err)
-
-	t.Cleanup(func() { _ = listener.Close() })
-
-	display, err := client.Connect(path)
-	require.NoError(t, err)
-
-	t.Cleanup(func() { _ = display.Context().Close() })
-
-	return display
 }
 
 func TestHostState_PointerMotion(t *testing.T) {
@@ -313,4 +269,49 @@ func TestHostState_AcceptMime(t *testing.T) {
 	h.attachOffer(drag)
 	h.acceptMime(drag, "text/uri-list")
 	require.Equal(t, "UTF8_STRING", h.offerMime, "the first text mime wins, as the C")
+}
+
+func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
+	t.Helper()
+
+	rec := &inputRecorder{}
+	widget := &inputRecorderWidget{rec: rec}
+	root := rasm.Init(&column.Column{})
+	n := rasm.InitBase(widget)
+	root.Add(n)
+
+	ctx := rasm.NewContext(root)
+
+	ctx.WinW, ctx.WinH = 64, 64
+	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
+	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+
+	win, err := NewWindow("input test", ctx, 64, 64)
+	require.NoError(t, err)
+	t.Cleanup(win.Free)
+	win.Show()
+	require.NoError(t, win.RenderNow())
+
+	// the frame's layout is the one the pointer hits
+	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+	ctx.Focus = n
+
+	return win, rec
+}
+
+func testDisplay(t *testing.T) *client.Display {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "wl")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = listener.Close() })
+
+	display, err := client.Connect(path)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = display.Context().Close() })
+
+	return display
 }

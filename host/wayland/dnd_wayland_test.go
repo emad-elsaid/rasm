@@ -22,56 +22,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func putFixed(buf []byte, v float32) {
-	client.PutFixed(buf, float64(v))
-}
-
-func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
-	buf := make([]byte, 20)
-	client.PutUint32(buf[0:], serial)
-	client.PutUint32(buf[4:], surfaceID)
-	putFixed(buf[8:], x)
-	putFixed(buf[12:], y)
-	client.PutUint32(buf[16:], offerID)
-
-	return buf
-}
-
-func motionBytes(x, y float32) []byte {
-	buf := make([]byte, 12)
-	client.PutUint32(buf[0:], 123)
-	putFixed(buf[4:], x)
-	putFixed(buf[8:], y)
-
-	return buf
-}
-
-// dndFixture is a loop-synchronous host with one window and one drag offer.
-func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]rasm.DragEvent) {
-	t.Helper()
-
-	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
-	win := &Window{host: h, ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true, surface: &client.Surface{}}
-	win.surface.SetID(5)
-
-	h.windows = []*Window{win}
-
-	offer := &client.DataOffer{}
-	offer.SetID(9)
-
-	h.offers[9] = offer
-
-	d := &dataDevice{h: h}
-
-	h.dataDevice = d
-
-	var events []rasm.DragEvent
-
-	win.SetDragHandler(func(e rasm.DragEvent) { events = append(events, e) })
-
-	return h, d, &events
-}
-
 func TestHostState_DragEnter(t *testing.T) {
 	t.Run("DragEnterMotionDropURIList", func(t *testing.T) {
 		h, d, events := dndFixture(t)
@@ -348,4 +298,54 @@ func TestHostState_DragPayload(t *testing.T) {
 
 		wg.Wait()
 	})
+}
+
+func putFixed(buf []byte, v float32) {
+	client.PutFixed(buf, float64(v))
+}
+
+func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
+	buf := make([]byte, 20)
+	client.PutUint32(buf[0:], serial)
+	client.PutUint32(buf[4:], surfaceID)
+	putFixed(buf[8:], x)
+	putFixed(buf[12:], y)
+	client.PutUint32(buf[16:], offerID)
+
+	return buf
+}
+
+func motionBytes(x, y float32) []byte {
+	buf := make([]byte, 12)
+	client.PutUint32(buf[0:], 123)
+	putFixed(buf[4:], x)
+	putFixed(buf[8:], y)
+
+	return buf
+}
+
+// dndFixture is a loop-synchronous host with one window and one drag offer.
+func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]rasm.DragEvent) {
+	t.Helper()
+
+	h := &hostState{syncMode: true, offers: map[uint32]*client.DataOffer{}, offerMimes: map[uint32][]string{}}
+	win := &Window{host: h, ctx: rasm.NewContext(rasm.Init(&column.Column{})), open: true, surface: &client.Surface{}}
+	win.surface.SetID(5)
+
+	h.windows = []*Window{win}
+
+	offer := &client.DataOffer{}
+	offer.SetID(9)
+
+	h.offers[9] = offer
+
+	d := &dataDevice{h: h}
+
+	h.dataDevice = d
+
+	var events []rasm.DragEvent
+
+	win.SetDragHandler(func(e rasm.DragEvent) { events = append(events, e) })
+
+	return h, d, &events
 }

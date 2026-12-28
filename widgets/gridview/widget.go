@@ -19,12 +19,13 @@ import (
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
-	Tiles      []GridItem
-	OnChange   func(index int)
-	OnActivate func(index int)
 	rasm.Base
-	labels rasm.ChildList
 	rasm.ChangeHook
+
+	Tiles       []GridItem
+	OnChange    func(index int)
+	OnActivate  func(index int)
+	labels      rasm.ChildList
 	Hot, Scroll int
 	Items       []string // Read-only while mounted; replace tiles with SetItems.
 	ItemIcons   []icons.Icon

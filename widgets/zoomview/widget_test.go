@@ -17,19 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func mount(t *testing.T, v *ZoomView) (*rasm.Context, *gpu.Raster) {
-	t.Helper()
-
-	ctx := coretest.Bind(v)
-	t.Cleanup(ctx.Free)
-
-	r := gpu.NewRaster(400, 300)
-	_, drawErr := ctx.Render(r, 400, 300, true)
-	require.NoError(t, drawErr)
-
-	return ctx, r
-}
-
 func TestZoomView_Wheel(t *testing.T) {
 	clicks := 0
 	child := rasm.Init(&button.Button{String: "Inspect", OnClick: func() { clicks++ }})
@@ -286,4 +273,17 @@ func TestZoomView_Press(t *testing.T) {
 		require.Len(t, selections, 2)
 		require.True(t, v.Selection().Contains(Point{20, 70}))
 	})
+}
+
+func mount(t *testing.T, v *ZoomView) (*rasm.Context, *gpu.Raster) {
+	t.Helper()
+
+	ctx := coretest.Bind(v)
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(400, 300)
+	_, drawErr := ctx.Render(r, 400, 300, true)
+	require.NoError(t, drawErr)
+
+	return ctx, r
 }

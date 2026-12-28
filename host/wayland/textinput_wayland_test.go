@@ -25,6 +25,11 @@ type imeCall struct {
 
 type imeRecorder struct{ calls []imeCall }
 
+type fakeImeRequests struct {
+	kind  []string
+	rects [][4]int32
+}
+
 func (r *imeRecorder) Start() {
 	r.calls = append(r.calls, imeCall{kind: "start"})
 }
@@ -145,11 +150,6 @@ func TestTextInputDriver_CursorRect(t *testing.T) {
 	require.Equal(t, [4]int32{8, 6, 2, 13}, d.cursorRect(win, st))
 }
 
-type fakeImeRequests struct {
-	kind  []string
-	rects [][4]int32
-}
-
 func (f *fakeImeRequests) Enable() error {
 	f.kind = append(f.kind, "enable")
 
@@ -179,27 +179,6 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	f.rects = append(f.rects, [4]int32{x, y, w, h})
 
 	return nil
-}
-
-func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField) {
-	t.Helper()
-
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-
-	n := rasm.Init(&textfield.TextField{})
-
-	n.Text = content
-	root.Add(n)
-
-	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
-
-	ctx.Configure(200, 100)
-	t.Cleanup(n.Free)
-
-	return &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}, n
 }
 
 func TestTextInputDriver_Sync(t *testing.T) {
@@ -309,29 +288,6 @@ func TestContextImeApplier_Update(t *testing.T) {
 	require.Equal(t, "ab日本", n.Edit.Text)
 }
 
-func u32(v uint32) []byte {
-	b := make([]byte, 4)
-	client.PutUint32(b, v)
-
-	return b
-}
-
-func tiPreedit(text string, begin, end int32) []byte {
-	return encode(0, 0, text, begin, end)[8:]
-}
-
-func tiCommit(text string) []byte {
-	return encodeString(0, 0, text)[8:]
-}
-
-func tiDelete(before, after uint32) []byte {
-	buf := make([]byte, 8)
-	client.PutUint32(buf[0:], before)
-	client.PutUint32(buf[4:], after)
-
-	return buf
-}
-
 // TestTextInputProxy_Dispatch routes the hand-written protocol events, including
 // a stale enter for a surface that is already gone (the generated client
 // type-asserted it and panicked).
@@ -377,4 +333,48 @@ func TestTextInputProxy_Dispatch(t *testing.T) {
 	tp.Dispatch(1, -1, u32(5))
 	require.False(t, d.active)
 	require.Nil(t, d.win)
+}
+
+func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField) {
+	t.Helper()
+
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
+	n := rasm.Init(&textfield.TextField{})
+
+	n.Text = content
+	root.Add(n)
+
+	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
+
+	ctx.Configure(200, 100)
+	t.Cleanup(n.Free)
+
+	return &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}, n
+}
+
+func u32(v uint32) []byte {
+	b := make([]byte, 4)
+	client.PutUint32(b, v)
+
+	return b
+}
+
+func tiPreedit(text string, begin, end int32) []byte {
+	return encode(0, 0, text, begin, end)[8:]
+}
+
+func tiCommit(text string) []byte {
+	return encodeString(0, 0, text)[8:]
+}
+
+func tiDelete(before, after uint32) []byte {
+	buf := make([]byte, 8)
+	client.PutUint32(buf[0:], before)
+	client.PutUint32(buf[4:], after)
+
+	return buf
 }

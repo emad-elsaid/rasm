@@ -18,6 +18,7 @@ import (
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
 	rasm.Base
+
 	Title     text.Text
 	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
 	OnChange  func([]float64)

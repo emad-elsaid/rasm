@@ -33,6 +33,19 @@ type transport struct {
 	traffic *atomic.Pointer[inbox]
 }
 
+type network struct {
+	sequence       uint64
+	changed        bool
+	inbox          *inbox
+	records, shown []request
+	filter         string
+	errorsOnly     bool
+	rows           *list.List
+	chart          *timeline.Timeline
+	origin         time.Time
+	info, detail   *text.Text
+}
+
 func (t *transport) CloseIdleConnections() {
 	if c, ok := t.base.(interface{ CloseIdleConnections() }); ok {
 		c.CloseIdleConnections()
@@ -67,19 +80,6 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 
 	return resp, err
-}
-
-type network struct {
-	sequence       uint64
-	changed        bool
-	inbox          *inbox
-	records, shown []request
-	filter         string
-	errorsOnly     bool
-	rows           *list.List
-	chart          *timeline.Timeline
-	origin         time.Time
-	info, detail   *text.Text
 }
 
 func (n *network) summary(start, end float64) {

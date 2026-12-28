@@ -13,30 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// tgaBuild is a minimal TGA: type, depth and descriptor, then the body.
-func tgaBuild(w, h uint16, typ, depth, desc byte, cmapLen uint16, cmapBits byte, body []byte) []byte {
-	d := make([]byte, 18+len(body))
-
-	if cmapLen > 0 {
-		d[1] = 1
-	}
-
-	d[2] = typ
-	binary.LittleEndian.PutUint16(d[5:7], cmapLen)
-
-	d[7] = cmapBits
-
-	binary.LittleEndian.PutUint16(d[12:14], w)
-	binary.LittleEndian.PutUint16(d[14:16], h)
-
-	d[16] = depth
-	d[17] = desc
-
-	copy(d[18:], body)
-
-	return d
-}
-
 func TestDecodeTGA(t *testing.T) {
 	set := imbuf.NewDecoders(Decoder())
 
@@ -196,4 +172,28 @@ func TestDecodeTGA(t *testing.T) {
 		data = tgaBuild(1, 1, 10, 24, 0, 0, 0, []byte{0x02, 1, 2, 3, 4, 5, 6})
 		require.Nil(t, decodeTGA(data))
 	})
+}
+
+// tgaBuild is a minimal TGA: type, depth and descriptor, then the body.
+func tgaBuild(w, h uint16, typ, depth, desc byte, cmapLen uint16, cmapBits byte, body []byte) []byte {
+	d := make([]byte, 18+len(body))
+
+	if cmapLen > 0 {
+		d[1] = 1
+	}
+
+	d[2] = typ
+	binary.LittleEndian.PutUint16(d[5:7], cmapLen)
+
+	d[7] = cmapBits
+
+	binary.LittleEndian.PutUint16(d[12:14], w)
+	binary.LittleEndian.PutUint16(d[14:16], h)
+
+	d[16] = depth
+	d[17] = desc
+
+	copy(d[18:], body)
+
+	return d
 }

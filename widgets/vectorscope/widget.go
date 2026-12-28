@@ -16,6 +16,7 @@ import (
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
 	rasm.Base
+
 	Input        image.Image // Init samples and releases this frame.
 	SkinToneLine bool
 

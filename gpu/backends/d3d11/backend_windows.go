@@ -17,69 +17,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func systemProc(dll, name string) (*windows.Proc, error) {
-	handle, err := windows.LoadLibraryEx(dll, 0, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
-	if err != nil {
-		return nil, err
-	}
-
-	lib := &windows.DLL{Name: dll, Handle: handle}
-
-	proc, err := lib.FindProc(name)
-	if err != nil {
-		_ = lib.Release()
-	}
-
-	return proc, err
-}
-
 type object struct{ vtable *[115]uintptr }
-
-// ID3D11DeviceContext vtable slots include IUnknown and ID3D11DeviceChild.
-const (
-	vsSetConstantBuffers   = 7
-	psSetShaderResources   = 8
-	psSetShader            = 9
-	psSetSamplers          = 10
-	vsSetShader            = 11
-	draw                   = 13
-	mapResource            = 14
-	unmap                  = 15
-	iaSetInputLayout       = 17
-	iaSetVertexBuffers     = 18
-	iaSetPrimitiveTopology = 24
-	omSetRenderTargets     = 33
-	omSetBlendState        = 35
-	rsSetState             = 43
-	rsSetViewports         = 44
-	rsSetScissorRects      = 45
-	copyResource           = 47
-	updateSubresource      = 48
-	clearRenderTargetView  = 50
-	clearState             = 110
-)
-
-//go:uintptrescapes
-func (o *object) call(slot int, args ...uintptr) uintptr {
-	params := append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)
-	result, _, _ := syscall.SyscallN(o.vtable[slot], params...)
-
-	return result
-}
-
-func (o *object) release() {
-	if o != nil {
-		o.call(2)
-	}
-}
-
-func check(op string, result uintptr) error {
-	if result&0x80000000 != 0 {
-		return fmt.Errorf("d3d11: %s failed (HRESULT %#08x)", op, result&0xffffffff)
-	}
-
-	return nil
-}
 
 type swapChainDesc struct {
 	width, height, numerator, denominator, format, scanline, scaling uint32
@@ -109,6 +47,30 @@ type Backend struct {
 	images   *frame.Cache[frame.ImageKey, *object]
 	err      error
 }
+
+// ID3D11DeviceContext vtable slots include IUnknown and ID3D11DeviceChild.
+const (
+	vsSetConstantBuffers   = 7
+	psSetShaderResources   = 8
+	psSetShader            = 9
+	psSetSamplers          = 10
+	vsSetShader            = 11
+	draw                   = 13
+	mapResource            = 14
+	unmap                  = 15
+	iaSetInputLayout       = 17
+	iaSetVertexBuffers     = 18
+	iaSetPrimitiveTopology = 24
+	omSetRenderTargets     = 33
+	omSetBlendState        = 35
+	rsSetState             = 43
+	rsSetViewports         = 44
+	rsSetScissorRects      = 45
+	copyResource           = 47
+	updateSubresource      = 48
+	clearRenderTargetView  = 50
+	clearState             = 110
+)
 
 // Available reports whether the system provides the required DLL entry points.
 func Available() bool {
@@ -157,6 +119,44 @@ func New(hwnd uintptr) (*Backend, error) {
 	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.limit, false, b.newSurface)
 
 	return b, nil
+}
+
+func systemProc(dll, name string) (*windows.Proc, error) {
+	handle, err := windows.LoadLibraryEx(dll, 0, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+	if err != nil {
+		return nil, err
+	}
+
+	lib := &windows.DLL{Name: dll, Handle: handle}
+
+	proc, err := lib.FindProc(name)
+	if err != nil {
+		_ = lib.Release()
+	}
+
+	return proc, err
+}
+
+//go:uintptrescapes
+func (o *object) call(slot int, args ...uintptr) uintptr {
+	params := append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)
+	result, _, _ := syscall.SyscallN(o.vtable[slot], params...)
+
+	return result
+}
+
+func (o *object) release() {
+	if o != nil {
+		o.call(2)
+	}
+}
+
+func check(op string, result uintptr) error {
+	if result&0x80000000 != 0 {
+		return fmt.Errorf("d3d11: %s failed (HRESULT %#08x)", op, result&0xffffffff)
+	}
+
+	return nil
 }
 
 // Sink accepts frames on the device's owning goroutine.

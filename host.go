@@ -4,9 +4,6 @@ package rasm
 
 import "time"
 
-// ErrNoHost is returned when no window host is available.
-const ErrNoHost sentinel = "no window host"
-
 // Host provides window services to a context; NoHost supports headless use.
 type Host interface {
 	Request()                                  // schedule a render
@@ -27,5 +24,8 @@ type Timer interface{ Stop() }
 
 // noTimer is the Timer of an After that did not schedule.
 type noTimer struct{}
+
+// ErrNoHost is returned when no window host is available.
+const ErrNoHost sentinel = "no window host"
 
 func (noTimer) Stop() {}

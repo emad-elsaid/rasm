@@ -22,8 +22,9 @@ import (
 type Slider struct {
 	rasm.Base
 	tooltip.Support
-	valueCaption text.Text
 	number.Field
+
+	valueCaption text.Text
 }
 
 // Init binds the slider at its final address.

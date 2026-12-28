@@ -30,6 +30,7 @@ import (
 
 type frameProbe struct {
 	rasm.Base
+
 	frames, draws, frees int
 	drawN                [4]int
 	onFrame              func()
@@ -43,45 +44,6 @@ func (n *frameProbe) TouchOverlay() rasm.Widget {
 	}
 
 	return n.overlay
-}
-
-func newFrameProbe() *frameProbe {
-	n := &frameProbe{}
-	rasm.InitBase(n)
-
-	return n
-}
-
-func (*frameProbe) Measure(*rasm.Renderer) (width, height float32) {
-	return 40, 24
-}
-
-func (n *frameProbe) Frame() {
-	n.frames++
-	if n.onFrame != nil {
-		n.onFrame()
-	}
-}
-
-func (n *frameProbe) Draw(*rasm.Renderer) {
-	n.draws++
-
-	n.drawN = [4]int{n.X, n.Y, n.W, n.H}
-}
-
-func (n *frameProbe) Destroy() {
-	n.frees++
-}
-
-func frameRig(t *testing.T) (*rasm.Context, *frameProbe, *gpu.Raster) {
-	t.Helper()
-
-	n := newFrameProbe()
-	ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{n}}))
-	t.Cleanup(ctx.Free)
-	ctx.Configure(300, 200)
-
-	return ctx, n, gpu.NewRaster(300, 200)
 }
 
 func TestContext_UpdateFrames(t *testing.T) {
@@ -715,4 +677,43 @@ func TestContext_FrameNodes(t *testing.T) {
 		require.Zero(t, ctx.Popups.Len())
 		require.Equal(t, 1, child.frees, "a popup's children are freed, not detached")
 	})
+}
+
+func newFrameProbe() *frameProbe {
+	n := &frameProbe{}
+	rasm.InitBase(n)
+
+	return n
+}
+
+func (*frameProbe) Measure(*rasm.Renderer) (width, height float32) {
+	return 40, 24
+}
+
+func (n *frameProbe) Frame() {
+	n.frames++
+	if n.onFrame != nil {
+		n.onFrame()
+	}
+}
+
+func (n *frameProbe) Draw(*rasm.Renderer) {
+	n.draws++
+
+	n.drawN = [4]int{n.X, n.Y, n.W, n.H}
+}
+
+func (n *frameProbe) Destroy() {
+	n.frees++
+}
+
+func frameRig(t *testing.T) (*rasm.Context, *frameProbe, *gpu.Raster) {
+	t.Helper()
+
+	n := newFrameProbe()
+	ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{n}}))
+	t.Cleanup(ctx.Free)
+	ctx.Configure(300, 200)
+
+	return ctx, n, gpu.NewRaster(300, 200)
 }

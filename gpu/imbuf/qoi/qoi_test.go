@@ -14,21 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func qoiBuild(w, h uint32, channels byte, chunks []byte) []byte {
-	d := []byte("qoif")
-
-	var hdr [8]byte
-
-	binary.BigEndian.PutUint32(hdr[0:], w)
-	binary.BigEndian.PutUint32(hdr[4:], h)
-
-	d = append(d, hdr[:]...)
-	d = append(d, channels, 0)
-	d = append(d, chunks...)
-
-	return append(d, qoiEnd...)
-}
-
 func TestDecodeQOI(t *testing.T) {
 	set := imbuf.NewDecoders(Decoder())
 
@@ -142,4 +127,19 @@ func TestDecodeQOI(t *testing.T) {
 		allocs := testing.AllocsPerRun(3, func() { decodeQOI(q) })
 		require.Less(t, allocs, 10.0)
 	})
+}
+
+func qoiBuild(w, h uint32, channels byte, chunks []byte) []byte {
+	d := []byte("qoif")
+
+	var hdr [8]byte
+
+	binary.BigEndian.PutUint32(hdr[0:], w)
+	binary.BigEndian.PutUint32(hdr[4:], h)
+
+	d = append(d, hdr[:]...)
+	d = append(d, channels, 0)
+	d = append(d, chunks...)
+
+	return append(d, qoiEnd...)
 }

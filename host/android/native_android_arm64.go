@@ -55,14 +55,14 @@ type looperState struct {
 	nextEditor                  uint32
 }
 
-func bootActivity() *Activity
-
-func jniTable() string
-
 // Current returns the activity supplied by the native bootstrap, or nil outside it.
 func Current() *Activity {
 	return bootActivity()
 }
+
+func bootActivity() *Activity
+
+func jniTable() string
 
 // Native callbacks can outlive a window and the Go heap does not scan the bridge.
 func resizeBuffer(buf *[]byte, n int) error {

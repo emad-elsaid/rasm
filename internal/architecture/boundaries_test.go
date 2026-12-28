@@ -21,74 +21,6 @@ type pkg struct {
 	Deps       []string `json:"Deps"`
 }
 
-func moduleImports(t *testing.T, env ...string) map[string][]string {
-	t.Helper()
-
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("go not available")
-	}
-
-	cmd := exec.CommandContext(t.Context(), "go", "list", "-json=ImportPath,Imports,Deps", "./...")
-
-	cmd.Dir = "../.."
-
-	var stderr bytes.Buffer
-
-	cmd.Stderr = &stderr
-
-	cmd.Env = append(os.Environ(), "GOFLAGS=")
-	cmd.Env = append(cmd.Env, env...)
-
-	out, err := cmd.Output()
-	require.NoError(t, err, "%s", stderr.String())
-
-	dec := json.NewDecoder(strings.NewReader(string(out)))
-
-	graph := map[string][]string{}
-
-	for dec.More() {
-		var p pkg
-
-		require.NoError(t, dec.Decode(&p))
-
-		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
-		isWidget := strings.HasPrefix(rel, "widgets/")
-
-		if rel == "" || isWidget || rel == "app" || rel == "docs/examples/hello" {
-			for _, dep := range p.Deps {
-				if !lightweight(rel, dep) {
-					t.Errorf("%s pulls in %s; keep optional capabilities behind explicit imports", p.ImportPath, dep)
-
-					break
-				}
-			}
-		}
-
-		for _, imp := range p.Imports {
-			if imp == module || strings.HasPrefix(imp, module+"/") {
-				graph[rel] = append(graph[rel], strings.TrimPrefix(strings.TrimPrefix(imp, module), "/"))
-			}
-		}
-
-		if _, ok := graph[rel]; !ok {
-			graph[rel] = nil
-		}
-	}
-
-	return graph
-}
-
-func checkImports(tb testing.TB, root string, imports []string) {
-	tb.Helper()
-
-	allowed := boundaries(root)
-	require.NotNil(tb, allowed, "unclassified package: %s", root)
-
-	for _, dep := range imports {
-		require.True(tb, allows(allowed, dep), "%s imports %s", root, dep)
-	}
-}
-
 func TestBoundaries(t *testing.T) {
 	t.Run("unused icon artwork", func(t *testing.T) {
 		out, err := filepath.Abs(filepath.Join(t.TempDir(), "hello.wasm"))
@@ -158,5 +90,73 @@ func TestBoundaries(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func moduleImports(t *testing.T, env ...string) map[string][]string {
+	t.Helper()
+
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not available")
+	}
+
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-json=ImportPath,Imports,Deps", "./...")
+
+	cmd.Dir = "../.."
+
+	var stderr bytes.Buffer
+
+	cmd.Stderr = &stderr
+
+	cmd.Env = append(os.Environ(), "GOFLAGS=")
+	cmd.Env = append(cmd.Env, env...)
+
+	out, err := cmd.Output()
+	require.NoError(t, err, "%s", stderr.String())
+
+	dec := json.NewDecoder(strings.NewReader(string(out)))
+
+	graph := map[string][]string{}
+
+	for dec.More() {
+		var p pkg
+
+		require.NoError(t, dec.Decode(&p))
+
+		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
+		isWidget := strings.HasPrefix(rel, "widgets/")
+
+		if rel == "" || isWidget || rel == "app" || rel == "docs/examples/hello" {
+			for _, dep := range p.Deps {
+				if !lightweight(rel, dep) {
+					t.Errorf("%s pulls in %s; keep optional capabilities behind explicit imports", p.ImportPath, dep)
+
+					break
+				}
+			}
+		}
+
+		for _, imp := range p.Imports {
+			if imp == module || strings.HasPrefix(imp, module+"/") {
+				graph[rel] = append(graph[rel], strings.TrimPrefix(strings.TrimPrefix(imp, module), "/"))
+			}
+		}
+
+		if _, ok := graph[rel]; !ok {
+			graph[rel] = nil
+		}
+	}
+
+	return graph
+}
+
+func checkImports(tb testing.TB, root string, imports []string) {
+	tb.Helper()
+
+	allowed := boundaries(root)
+	require.NotNil(tb, allowed, "unclassified package: %s", root)
+
+	for _, dep := range imports {
+		require.True(tb, allows(allowed, dep), "%s imports %s", root, dep)
 	}
 }

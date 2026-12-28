@@ -21,7 +21,89 @@ type eventLog struct {
 
 type eventClass struct {
 	Base
+
 	log *eventLog
+}
+
+type cursorTestClass struct{ Base }
+
+type wheelTestClass struct {
+	Base
+	Container
+
+	handle func(*input.Event) int
+}
+
+type menuItemsTestClass struct{ Base }
+
+type menuItemTestClass struct{ Base }
+
+type pressCountTestClass struct {
+	Base
+
+	count *int
+}
+
+type hotWidget struct {
+	*Base
+	*eventLog
+}
+
+type hoverProviderFixture struct {
+	Base
+
+	layer   HoverLayer
+	onHover func()
+}
+
+type hoverFixture struct {
+	freeFixture
+
+	placed int
+}
+
+type remountProbe struct {
+	Base
+
+	move, leave func()
+}
+
+type remountHit struct {
+	pointerProbe
+
+	remount func()
+}
+
+type closingKey struct{ Base }
+
+type dropProbe struct {
+	Base
+	Container
+
+	drop func()
+}
+
+type gestureProbe struct {
+	Base
+
+	handle func()
+}
+
+type pointerProbe struct {
+	Base
+	Container
+
+	presses, releases, moves, keys, ups, wheels []input.Event
+	double, blurred, cancelled                  bool
+	finish                                      func()
+	magnify, rotate                             float32
+}
+
+type contactProbe struct {
+	Base
+
+	ids, phases []int
+	onCancel    func()
 }
 
 func (c *eventClass) Press(*input.Event) int {
@@ -67,8 +149,6 @@ func (c *eventClass) Leave() int {
 	return 1
 }
 
-type cursorTestClass struct{ Base }
-
 func (*cursorTestClass) Press(*input.Event) int {
 	return 1
 }
@@ -77,71 +157,22 @@ func (*cursorTestClass) Drag(*input.Event) int {
 	return 1
 }
 
-type wheelTestClass struct {
-	Base
-	Container
-	handle func(*input.Event) int
-}
-
 func (c *wheelTestClass) Wheel(e *input.Event) int {
 	return c.handle(e)
 }
-
-type menuItemsTestClass struct{ Base }
 
 func (*menuItemsTestClass) ContextItems() []MenuItem {
 	return []MenuItem{{Text: "Copy"}, {Text: "Paste"}}
 }
 
-type menuItemTestClass struct{ Base }
-
 func (*menuItemTestClass) ContextItems() []MenuItem {
 	return []MenuItem{{Text: "Item"}}
-}
-
-type pressCountTestClass struct {
-	Base
-	count *int
 }
 
 func (c *pressCountTestClass) Press(*input.Event) int {
 	*c.count++
 
 	return 1
-}
-
-type hotWidget struct {
-	*Base
-	*eventLog
-}
-
-func newHotChild(name string, x, y, w, h int) *hotWidget {
-	log := &eventLog{}
-	n := InitBase(&eventClass{
-		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: input.CursorDefault},
-		log:  log,
-	})
-
-	n.X, n.Y, n.W, n.H = x, y, w, h
-
-	return &hotWidget{n, log}
-}
-
-// Track hover directly because the class has a leave hook but no enter hook.
-
-func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
-	t.Helper()
-
-	root := newTestStack()
-	ctx := NewContext(root)
-
-	ctx.WinW, ctx.WinH = 300, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-
-	w := newHotChild("hot", 10, 10, 50, 30)
-	root.Add(w.Base)
-
-	return ctx, root, w
 }
 
 func TestContext_Press(t *testing.T) {
@@ -233,83 +264,6 @@ func TestContext_Press(t *testing.T) {
 		require.Equal(t, 1, presses)
 		require.Equal(t, 3, ctx.pressButton)
 	})
-}
-
-type hoverProviderFixture struct {
-	Base
-	layer   HoverLayer
-	onHover func()
-}
-
-func (*hoverProviderFixture) HasHoverOverlay() bool {
-	return true
-}
-
-func (n *hoverProviderFixture) HoverOverlay(*Base, bool) HoverLayer {
-	if n.onHover != nil {
-		n.onHover()
-	}
-
-	return n.layer
-}
-
-type hoverFixture struct {
-	freeFixture
-	placed int
-}
-
-func (n *hoverFixture) PlaceHover(*Renderer) {
-	n.placed++
-}
-
-type remountProbe struct {
-	Base
-	move, leave func()
-}
-
-func (n *remountProbe) PointerMove(*input.Event) int {
-	if n.move != nil {
-		n.move()
-	}
-
-	return 0
-}
-
-func (n *remountProbe) Leave() int {
-	if n.leave != nil {
-		n.leave()
-	}
-
-	return 0
-}
-
-type remountHit struct {
-	pointerProbe
-	remount func()
-}
-
-func (n *remountHit) Hit(int, int) *Base {
-	n.remount()
-
-	return &n.Base
-}
-
-func hitRemountRig(t *testing.T) (*Context, *remountHit) {
-	t.Helper()
-
-	n := &remountHit{}
-	ctx := NewContext(InitBase(n))
-	ctx.Configure(100, 100)
-
-	n.remount = func() {
-		ctx.Free()
-
-		next := NewContext(n)
-		t.Cleanup(next.Free)
-		Bind(next)
-	}
-
-	return ctx, n
 }
 
 func TestContext_Button(t *testing.T) {
@@ -479,14 +433,6 @@ func TestContext_Motion(t *testing.T) {
 	})
 }
 
-type closingKey struct{ Base }
-
-func (n *closingKey) Key(*input.Event) int {
-	n.Ctx().Free()
-
-	return 0
-}
-
 func TestContext_Key(t *testing.T) {
 	t.Run("closing child stops bubbling", func(t *testing.T) {
 		ctx, parent := pointerRig(t)
@@ -612,18 +558,6 @@ func TestContext_CancelPress(t *testing.T) {
 	require.Zero(t, w.clicks)
 }
 
-type dropProbe struct {
-	Base
-	Container
-	drop func()
-}
-
-func (n *dropProbe) DropFiles([]string) bool {
-	n.drop()
-
-	return false
-}
-
 func TestContext_DropFiles(t *testing.T) {
 	parent := &dropProbe{drop: func() { t.Fatal("stale drop reached parent") }}
 	InitBase(parent, parent.Component())
@@ -644,35 +578,6 @@ func TestContext_DropFiles(t *testing.T) {
 
 	require.False(t, ctx.DropFiles(20, 20, []string{"file"}))
 	require.NotSame(t, ctx, child.Ctx())
-}
-
-type gestureProbe struct {
-	Base
-	handle func()
-}
-
-func (n *gestureProbe) Gesture(*input.Event, int, float32) int {
-	n.handle()
-
-	return 0
-}
-
-func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
-	t.Helper()
-
-	ctx, n := pointerRig(t)
-	root := ctx.Root
-	layer := &hoverFixture{}
-	InitBase(layer)
-
-	layer.parent = &n.Base
-	layer.free = func() {
-		ctx.Free()
-		t.Cleanup(NewContext(root).Free)
-	}
-	ctx.hoverLayer = layer
-
-	return ctx, n
 }
 
 func TestContext_InGesture(t *testing.T) {
@@ -1111,96 +1016,6 @@ func TestRawEvent(t *testing.T) {
 	require.InDelta(t, 15.0, amount, 1e-6)
 }
 
-type pointerProbe struct {
-	Base
-	Container
-	presses, releases, moves, keys, ups, wheels []input.Event
-	double, blurred, cancelled                  bool
-	finish                                      func()
-	magnify, rotate                             float32
-}
-
-func (n *pointerProbe) Press(e *input.Event) int {
-	n.Ctx().Focus = &n.Base
-	n.presses = append(n.presses, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) Dbl(e *input.Event) int {
-	n.double = true
-
-	return n.Press(e)
-}
-
-func (n *pointerProbe) FinishEdit(bool) {
-	n.blurred = true
-	if n.finish != nil {
-		n.finish()
-	}
-}
-
-func (n *pointerProbe) Cancel() {
-	n.cancelled = true
-}
-
-func (n *pointerProbe) Release(e *input.Event) int {
-	n.releases = append(n.releases, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) PointerMove(e *input.Event) int {
-	n.moves = append(n.moves, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) Key(e *input.Event) int {
-	n.keys = append(n.keys, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) KeyUp(e *input.Event) int {
-	n.ups = append(n.ups, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) Wheel(e *input.Event) int {
-	n.wheels = append(n.wheels, *e)
-
-	return 1
-}
-
-func (n *pointerProbe) Gesture(_ *input.Event, kind int, amount float32) int {
-	if kind == input.GestureMagnify {
-		n.magnify = amount
-	} else {
-		n.rotate = amount
-	}
-
-	return 1
-}
-
-func pointerRig(t *testing.T) (*Context, *pointerProbe) {
-	t.Helper()
-
-	n := &pointerProbe{}
-	InitBase(n, n.Component())
-
-	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
-
-	ctx := NewContext(newTestStack(n))
-	ctx.Configure(300, 200)
-	t.Cleanup(ctx.Free)
-
-	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
-
-	return ctx, n
-}
-
 func TestContext_CloseInput(t *testing.T) {
 	ctx, n := pointerRig(t)
 	ctx.Motion(10, 10, 0)
@@ -1379,27 +1194,6 @@ func TestBase_SetCursor(t *testing.T) {
 	require.Zero(t, n.CursorOverride)
 }
 
-type contactProbe struct {
-	Base
-	ids, phases []int
-	onCancel    func()
-}
-
-func (n *contactProbe) Touch(_ *input.Event, id, phase int) int {
-	n.ids = append(n.ids, id)
-	n.phases = append(n.phases, phase)
-
-	if phase == input.TouchCancel && n.onCancel != nil {
-		f := n.onCancel
-
-		n.onCancel = nil
-
-		f()
-	}
-
-	return 1
-}
-
 func TestContext_TouchRaw(t *testing.T) {
 	n := &contactProbe{}
 	InitBase(n)
@@ -1444,4 +1238,221 @@ func TestContext_TouchPresses(t *testing.T) {
 	require.NotEmpty(t, n.moves)
 	ctx.Touch(1, input.TouchUp, 35, 25, 1020*time.Millisecond, 0)
 	require.NotEmpty(t, n.releases)
+}
+
+func newHotChild(name string, x, y, w, h int) *hotWidget {
+	log := &eventLog{}
+	n := InitBase(&eventClass{
+		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: input.CursorDefault},
+		log:  log,
+	})
+
+	n.X, n.Y, n.W, n.H = x, y, w, h
+
+	return &hotWidget{n, log}
+}
+
+// Track hover directly because the class has a leave hook but no enter hook.
+
+func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
+	t.Helper()
+
+	root := newTestStack()
+	ctx := NewContext(root)
+
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
+	w := newHotChild("hot", 10, 10, 50, 30)
+	root.Add(w.Base)
+
+	return ctx, root, w
+}
+
+func (*hoverProviderFixture) HasHoverOverlay() bool {
+	return true
+}
+
+func (n *hoverProviderFixture) HoverOverlay(*Base, bool) HoverLayer {
+	if n.onHover != nil {
+		n.onHover()
+	}
+
+	return n.layer
+}
+
+func (n *hoverFixture) PlaceHover(*Renderer) {
+	n.placed++
+}
+
+func (n *remountProbe) PointerMove(*input.Event) int {
+	if n.move != nil {
+		n.move()
+	}
+
+	return 0
+}
+
+func (n *remountProbe) Leave() int {
+	if n.leave != nil {
+		n.leave()
+	}
+
+	return 0
+}
+
+func (n *remountHit) Hit(int, int) *Base {
+	n.remount()
+
+	return &n.Base
+}
+
+func hitRemountRig(t *testing.T) (*Context, *remountHit) {
+	t.Helper()
+
+	n := &remountHit{}
+	ctx := NewContext(InitBase(n))
+	ctx.Configure(100, 100)
+
+	n.remount = func() {
+		ctx.Free()
+
+		next := NewContext(n)
+		t.Cleanup(next.Free)
+		Bind(next)
+	}
+
+	return ctx, n
+}
+
+func (n *closingKey) Key(*input.Event) int {
+	n.Ctx().Free()
+
+	return 0
+}
+
+func (n *dropProbe) DropFiles([]string) bool {
+	n.drop()
+
+	return false
+}
+
+func (n *gestureProbe) Gesture(*input.Event, int, float32) int {
+	n.handle()
+
+	return 0
+}
+
+func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
+	t.Helper()
+
+	ctx, n := pointerRig(t)
+	root := ctx.Root
+	layer := &hoverFixture{}
+	InitBase(layer)
+
+	layer.parent = &n.Base
+	layer.free = func() {
+		ctx.Free()
+		t.Cleanup(NewContext(root).Free)
+	}
+	ctx.hoverLayer = layer
+
+	return ctx, n
+}
+
+func (n *pointerProbe) Press(e *input.Event) int {
+	n.Ctx().Focus = &n.Base
+	n.presses = append(n.presses, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Dbl(e *input.Event) int {
+	n.double = true
+
+	return n.Press(e)
+}
+
+func (n *pointerProbe) FinishEdit(bool) {
+	n.blurred = true
+	if n.finish != nil {
+		n.finish()
+	}
+}
+
+func (n *pointerProbe) Cancel() {
+	n.cancelled = true
+}
+
+func (n *pointerProbe) Release(e *input.Event) int {
+	n.releases = append(n.releases, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) PointerMove(e *input.Event) int {
+	n.moves = append(n.moves, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Key(e *input.Event) int {
+	n.keys = append(n.keys, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) KeyUp(e *input.Event) int {
+	n.ups = append(n.ups, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Wheel(e *input.Event) int {
+	n.wheels = append(n.wheels, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Gesture(_ *input.Event, kind int, amount float32) int {
+	if kind == input.GestureMagnify {
+		n.magnify = amount
+	} else {
+		n.rotate = amount
+	}
+
+	return 1
+}
+
+func pointerRig(t *testing.T) (*Context, *pointerProbe) {
+	t.Helper()
+
+	n := &pointerProbe{}
+	InitBase(n, n.Component())
+
+	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
+
+	ctx := NewContext(newTestStack(n))
+	ctx.Configure(300, 200)
+	t.Cleanup(ctx.Free)
+
+	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
+
+	return ctx, n
+}
+
+func (n *contactProbe) Touch(_ *input.Event, id, phase int) int {
+	n.ids = append(n.ids, id)
+	n.phases = append(n.phases, phase)
+
+	if phase == input.TouchCancel && n.onCancel != nil {
+		f := n.onCancel
+
+		n.onCancel = nil
+
+		f()
+	}
+
+	return 1
 }

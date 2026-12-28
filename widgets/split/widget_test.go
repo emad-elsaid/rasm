@@ -22,9 +22,14 @@ import (
 
 type editor struct {
 	Split
+
 	Left, Right button.Button
 	inits       int
 	rejected    *rasm.Base
+}
+
+type resizingPane struct {
+	rasm.Base
 }
 
 func (e *editor) Init() {
@@ -39,10 +44,6 @@ func (e *editor) Accept(child *rasm.Base) bool {
 	}
 
 	return child.Enabled()
-}
-
-type resizingPane struct {
-	rasm.Base
 }
 
 func (p *resizingPane) Init() {
@@ -148,6 +149,7 @@ func TestSplit_InitFor(t *testing.T) {
 	t.Run("Left pane requests a divider during initialization", func(t *testing.T) {
 		ui := &struct {
 			Split
+
 			left  resizingPane
 			right text.Text
 		}{}

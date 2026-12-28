@@ -14,8 +14,9 @@ import (
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
 type Breadcrumb struct {
-	Path []string
 	rasm.Base
+
+	Path       []string
 	layout     flex.Layout
 	trail      rasm.ChildList
 	OnNavigate func(int)

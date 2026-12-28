@@ -19,10 +19,9 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read."
-
 type textComparison struct {
 	rasm.Base
+
 	title, detail string
 	off, on       text.Mode
 	face          *text.PixelFont
@@ -31,6 +30,8 @@ type textComparison struct {
 	times         [2]time.Duration
 	err           error
 }
+
+const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read."
 
 func (c *textComparison) Init() {
 	rasm.InitBase(c)

@@ -9,6 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 )
 
+type pointerLocker interface {
+	LockPointer(x, y int) func() bool
+}
+
 const (
 	doubleClickInterval = 350 * time.Millisecond
 	doubleClickPx       = 4
@@ -40,10 +44,6 @@ func deepest(n *Base, x, y int) *Base {
 	}
 
 	return n
-}
-
-type pointerLocker interface {
-	LockPointer(x, y int) func() bool
 }
 
 // rawEvent forwards formatted event details to a node with raw events enabled.

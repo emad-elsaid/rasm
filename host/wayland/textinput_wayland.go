@@ -27,6 +27,48 @@ type imeApplier interface {
 // contextImeApplier applies a composition to one context.
 type contextImeApplier struct{ ctx *rasm.Context }
 
+// imeProtocol is the pending half of text-input-v3: events change a pending
+// state that only applies on done, in the protocol's documented order.
+type imeProtocol struct {
+	preedit                string
+	cursorBegin, cursorEnd int32
+	commitText             string
+	delBefore, delAfter    uint32
+	composing              bool
+}
+
+// imeRequests is the text-input-v3 request half *text_input.TextInput sends.
+type imeRequests interface {
+	Enable() error
+	Disable() error
+	Commit() error
+	SetContentType(hint, purpose uint32) error
+	SetCursorRectangle(x, y, width, height int32) error
+}
+
+// textInputDriver owns the seat's text input object and the enabled state.
+type textInputDriver struct {
+	ti    imeRequests
+	win   *Window
+	proto imeProtocol
+
+	active   bool // text-input enter received
+	enabled  bool // enable committed
+	haveRect bool
+	lastRect [4]int32
+}
+
+// textInputProxy is zwp_text_input_v3 dispatched by hand: the generated
+// client type-asserts the enter/leave surface, which panics for a surface
+// already destroyed when a stale focus event arrives.
+type textInputProxy struct {
+	client.BaseProxy
+
+	h *hostState
+}
+
+var _ client.Dispatcher = (*textInputProxy)(nil)
+
 func (k contextImeApplier) Start() {
 	k.ctx.IME.Event(rasm.ImeCompositionStart, nil)
 }
@@ -45,16 +87,6 @@ func (k contextImeApplier) DeleteBefore(n int) {
 
 func (k contextImeApplier) DeleteAfter(n int) {
 	k.ctx.IME.DeleteSurrounding(0, n)
-}
-
-// imeProtocol is the pending half of text-input-v3: events change a pending
-// state that only applies on done, in the protocol's documented order.
-type imeProtocol struct {
-	preedit                string
-	cursorBegin, cursorEnd int32
-	commitText             string
-	delBefore, delAfter    uint32
-	composing              bool
 }
 
 // preeditString is the preedit_string event (double-buffered).
@@ -146,35 +178,6 @@ func (p *imeProtocol) cancel(a imeApplier) {
 
 	p.composing = false
 	p.clearPending()
-}
-
-// imeRequests is the text-input-v3 request half *text_input.TextInput sends.
-type imeRequests interface {
-	Enable() error
-	Disable() error
-	Commit() error
-	SetContentType(hint, purpose uint32) error
-	SetCursorRectangle(x, y, width, height int32) error
-}
-
-// textInputDriver owns the seat's text input object and the enabled state.
-type textInputDriver struct {
-	ti    imeRequests
-	win   *Window
-	proto imeProtocol
-
-	active   bool // text-input enter received
-	enabled  bool // enable committed
-	haveRect bool
-	lastRect [4]int32
-}
-
-// textInputProxy is zwp_text_input_v3 dispatched by hand: the generated
-// client type-asserts the enter/leave surface, which panics for a surface
-// already destroyed when a stale focus event arrives.
-type textInputProxy struct {
-	client.BaseProxy
-	h *hostState
 }
 
 func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
@@ -388,5 +391,3 @@ func (d *textInputDriver) cursorRect(win *Window, st rasm.ImeState) [4]int32 {
 
 	return [4]int32{x, y, w, h}
 }
-
-var _ client.Dispatcher = (*textInputProxy)(nil)

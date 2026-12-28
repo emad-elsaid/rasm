@@ -484,13 +484,6 @@ func TestText_PaintRotated(t *testing.T) {
 	}
 }
 
-func labelFrame(r *gpu.Raster) *rasm.Renderer {
-	rd := rasm.NewRenderer()
-	rd.BeginFrame(r, r.Width(), r.Height())
-
-	return rd
-}
-
 func TestText_DrawIcon(t *testing.T) {
 	r := gpu.NewRaster(120, 20)
 	rect := image.Rect(0, 0, 120, 20)
@@ -518,18 +511,6 @@ func TestText_DrawIcon(t *testing.T) {
 
 	require.Positive(t, icon, "centered labels keep their icon at the left edge")
 	require.Positive(t, label)
-}
-
-func painted(r *gpu.Raster) int {
-	n := 0
-
-	for _, p := range r.Pixels() {
-		if p&0x00FFFFFF != 0 {
-			n++
-		}
-	}
-
-	return n
 }
 
 func TestText_UnderlineText(t *testing.T) {
@@ -638,4 +619,23 @@ func TestText_DrawPadded(t *testing.T) {
 		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, rd.Pad())
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
+}
+
+func labelFrame(r *gpu.Raster) *rasm.Renderer {
+	rd := rasm.NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
+
+	return rd
+}
+
+func painted(r *gpu.Raster) int {
+	n := 0
+
+	for _, p := range r.Pixels() {
+		if p&0x00FFFFFF != 0 {
+			n++
+		}
+	}
+
+	return n
 }

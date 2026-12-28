@@ -17,6 +17,7 @@ import (
 type Popover struct {
 	rasm.Base
 	text.Text
+
 	Content []rasm.Widget
 	body    column.Column
 }

@@ -30,6 +30,50 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
+// Filebrowser combines directory navigation, file selection and dialog controls.
+type Filebrowser struct {
+	rasm.Base
+
+	Directory, Filename       string
+	InitialMode               FBMode
+	MultiSelect               bool
+	HistoryLimit, RecentLimit int
+	Filters                   []string
+	Button                    string
+	OnChange                  func(directory string)
+	OnSubmit                  func(paths []string)
+	state                     *dialog
+}
+
+// FBMode selects which paths the browser accepts.
+type FBMode int
+
+// FBState tracks whether the user is browsing, has chosen paths or has cancelled.
+type FBState int
+
+type dialog struct {
+	*filelist.Browser
+
+	Self   *Filebrowser
+	Mode   FBMode
+	State  FBState
+	Result []string
+
+	// Dialog controls.
+	BPrev, BNext, BParent, BRefresh, BNewDir button.Button
+	Path                                     textfield.TextField
+	SearchF                                  search.Search
+	BHidden                                  toggle.Toggle
+	Side                                     column.Column
+	listing                                  filelist.Filelist
+	Fname                                    textfield.TextField
+	FilterDD                                 dropdown.Dropdown
+	BCancel, BExec                           button.Button
+
+	// region rects, screen space
+	RSide, RHeader, RExec rasm.Rect
+}
+
 const (
 	fbDialogW        = 50
 	fbDialogH        = 30
@@ -48,19 +92,23 @@ const (
 	fbSearchMaxW     = 8
 )
 
-// Filebrowser combines directory navigation, file selection and dialog controls.
-type Filebrowser struct {
-	Directory, Filename       string
-	InitialMode               FBMode
-	MultiSelect               bool
-	HistoryLimit, RecentLimit int
-	Filters                   []string
-	Button                    string
-	OnChange                  func(directory string)
-	OnSubmit                  func(paths []string)
-	rasm.Base
-	state *dialog
-}
+const (
+	// FBModeOpen selects existing files.
+	FBModeOpen FBMode = iota
+	// FBModeSave accepts a new filename or confirms an overwrite.
+	FBModeSave
+	// FBModeDirectory selects a folder.
+	FBModeDirectory
+)
+
+const (
+	// FBStateCancelled marks cancellation without accepting paths.
+	FBStateCancelled FBState = -1
+	// FBStateBrowsing keeps the dialog open for input.
+	FBStateBrowsing FBState = 0
+	// FBStateChosen makes the result paths available to the caller.
+	FBStateChosen FBState = 1
+)
 
 // Init binds the filebrowser at its final address.
 func (w *Filebrowser) Init() {
@@ -164,6 +212,69 @@ func (w *Filebrowser) Child(i int) rasm.Widget {
 	}
 
 	return nil
+}
+
+// FileDialog requires the factory to return a non-nil window on success.
+func FileDialog(
+	newWindow func(string, *rasm.Context, int, int) (rasm.HostWindow, error),
+	title string,
+	mode FBMode,
+	dir, file string,
+	filters []string,
+	multiple bool,
+) ([]string, int, error) {
+	if newWindow == nil {
+		return nil, -1, rasm.ErrNoHost
+	}
+
+	fb := rasm.Init(&Filebrowser{
+		Directory:   dir,
+		InitialMode: mode,
+		MultiSelect: multiple,
+		Filters:     filters,
+		Filename:    file,
+	})
+	f := fb.state
+	ctx := rasm.NewContext(fb)
+	menu.Bind(ctx)
+
+	t := title
+	if t == "" {
+		t = [...]string{"Open", "Save As", "Select Folder"}[f.Mode]
+	}
+
+	w, h := fb.DialogSize()
+	win, err := newWindow(t, ctx, w, h)
+
+	if err == nil && win == nil {
+		err = rasm.ErrNoHost
+	}
+
+	if err != nil {
+		ctx.Free()
+		fb.Free()
+
+		return nil, -1, err
+	}
+
+	fbRunDialog(win, ctx, f)
+
+	count := 0
+	if f.State == FBStateChosen {
+		count = len(f.Result)
+	}
+
+	var paths []string
+
+	if count > 0 {
+		paths = append([]string(nil), f.Result...)
+	}
+
+	fbCloseDialog(win)
+	fb.Free()
+	ctx.Free()
+
+	return paths, count, nil
 }
 
 func fbBindHandlers(widget *Filebrowser) {
@@ -420,69 +531,6 @@ func (w *Filebrowser) Measure(rd *rasm.Renderer) (width, height float32) {
 // Key dispatches browser navigation and selection shortcuts.
 func (w *Filebrowser) Key(e *input.Event) int {
 	return w.state.Keymap(e)
-}
-
-// FileDialog requires the factory to return a non-nil window on success.
-func FileDialog(
-	newWindow func(string, *rasm.Context, int, int) (rasm.HostWindow, error),
-	title string,
-	mode FBMode,
-	dir, file string,
-	filters []string,
-	multiple bool,
-) ([]string, int, error) {
-	if newWindow == nil {
-		return nil, -1, rasm.ErrNoHost
-	}
-
-	fb := rasm.Init(&Filebrowser{
-		Directory:   dir,
-		InitialMode: mode,
-		MultiSelect: multiple,
-		Filters:     filters,
-		Filename:    file,
-	})
-	f := fb.state
-	ctx := rasm.NewContext(fb)
-	menu.Bind(ctx)
-
-	t := title
-	if t == "" {
-		t = [...]string{"Open", "Save As", "Select Folder"}[f.Mode]
-	}
-
-	w, h := fb.DialogSize()
-	win, err := newWindow(t, ctx, w, h)
-
-	if err == nil && win == nil {
-		err = rasm.ErrNoHost
-	}
-
-	if err != nil {
-		ctx.Free()
-		fb.Free()
-
-		return nil, -1, err
-	}
-
-	fbRunDialog(win, ctx, f)
-
-	count := 0
-	if f.State == FBStateChosen {
-		count = len(f.Result)
-	}
-
-	var paths []string
-
-	if count > 0 {
-		paths = append([]string(nil), f.Result...)
-	}
-
-	fbCloseDialog(win)
-	fb.Free()
-	ctx.Free()
-
-	return paths, count, nil
 }
 
 func fbRunDialog(hostWin rasm.HostWindow, ctx *rasm.Context, f *dialog) {
@@ -786,52 +834,6 @@ func (w *Filebrowser) List() *filelist.Filelist {
 	}
 
 	return &w.state.listing
-}
-
-// FBMode selects which paths the browser accepts.
-type FBMode int
-
-const (
-	// FBModeOpen selects existing files.
-	FBModeOpen FBMode = iota
-	// FBModeSave accepts a new filename or confirms an overwrite.
-	FBModeSave
-	// FBModeDirectory selects a folder.
-	FBModeDirectory
-)
-
-// FBState tracks whether the user is browsing, has chosen paths or has cancelled.
-type FBState int
-
-const (
-	// FBStateCancelled marks cancellation without accepting paths.
-	FBStateCancelled FBState = -1
-	// FBStateBrowsing keeps the dialog open for input.
-	FBStateBrowsing FBState = 0
-	// FBStateChosen makes the result paths available to the caller.
-	FBStateChosen FBState = 1
-)
-
-type dialog struct {
-	*filelist.Browser
-	Self   *Filebrowser
-	Mode   FBMode
-	State  FBState
-	Result []string
-
-	// Dialog controls.
-	BPrev, BNext, BParent, BRefresh, BNewDir button.Button
-	Path                                     textfield.TextField
-	SearchF                                  search.Search
-	BHidden                                  toggle.Toggle
-	Side                                     column.Column
-	listing                                  filelist.Filelist
-	Fname                                    textfield.TextField
-	FilterDD                                 dropdown.Dropdown
-	BCancel, BExec                           button.Button
-
-	// region rects, screen space
-	RSide, RHeader, RExec rasm.Rect
 }
 
 // -- execute and cancel ------------------------------------------------

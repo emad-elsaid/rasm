@@ -2,14 +2,14 @@
 
 package rasm
 
-// PlaceNone marks an unset coordinate and tells OpenPie to use the pointer position.
-const PlaceNone = -100000
-
 // Placed is a popup class's ext data carrying its placement.
 type Placed interface{ Placement() *PopupPlacement }
 
 // FullWindowPopup is ext data of a popup that fills the window (pie menus).
 type FullWindowPopup interface{ FullWindow() }
+
+// PlaceNone marks an unset coordinate and tells OpenPie to use the pointer position.
+const PlaceNone = -100000
 
 // IsFullWindowPopup reports whether n is a popup that fills the window.
 func IsFullWindowPopup(widget Widget) bool {

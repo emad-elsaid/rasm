@@ -22,15 +22,96 @@ import (
 
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
+	rasm.Base
+	rasm.Container
+
 	Nodes    []*graphnode.GraphNode
 	Links    []NodeLink
 	OnLinks  func([]NodeLink)
 	OnDelete func([]*graphnode.GraphNode)
-	rasm.Base
-	rasm.Container
-	Items []string
-	data  nodeEdit
+	Items    []string
+	data     nodeEdit
 }
+
+type editMode int
+
+// nodeEdit stores the editor's view and drag state.
+type nodeEdit struct {
+	inputs           []*graphnode.Port
+	dropped          bool
+	pendingLinks     []indexedLink
+	zoom, panx, pany float32 // screen coordinate = origin + pan + graph coordinate × scale × zoom
+	mode             editMode
+	// drag scratch
+	startPanx, startPany, startZoom float32
+	pressX, pressY                  int
+	hit                             *graphnode.GraphNode // node pressed
+	linkNode, linkSock              int                  // the fixed end of a dragged link
+	linkFromOutput                  bool
+	// modeLink: the link the drag took off an input, put back by a cancel
+	pickedFrom, pickedOut, pickedTo, pickedIn int
+	valueSock                                 int
+	valueStart                                float64
+	shift                                     bool
+	cut                                       [][2]float32
+	curX, curY                                int
+}
+
+// indexedLink is one graph link: from node index and output to node and input.
+type indexedLink struct {
+	From, Out, To, In int
+}
+
+type linkedInputs map[[2]int]bool
+
+// Outlet publishes values of T to every connected input on the UI thread.
+type Outlet[T any] struct {
+	graphnode.Socket
+
+	Set func(T)
+}
+
+// NodeLink connects output Out to input In, using indices when From or To is nil.
+type NodeLink struct {
+	From, To           *graphnode.GraphNode
+	FromIndex, ToIndex int
+	Out, In            int
+}
+
+// Graph metrics use 20 pixels per widget unit at scale 1.
+const (
+	nodeDY        = 20.0
+	nodeDYS       = 10.0
+	nodeMarginX   = 1.2 * nodeDY
+	nodeSockSize  = 5.0
+	basisRad      = 4.0
+	nodeLinkResol = 12
+	noodleCurving = 4.0
+)
+
+const gestureMagnify = 1
+
+const (
+	modeNone editMode = iota
+	modePan
+	modeZoom
+	modeMove
+	modeBox
+	modeLink
+	modeValue
+	modeCut
+)
+
+// Graph node change events.
+const (
+	NodeEventMove     = graphnode.NodeEventMove
+	NodeEventSelect   = graphnode.NodeEventSelect
+	NodeEventValue    = graphnode.NodeEventValue
+	NodeEventCollapse = graphnode.NodeEventCollapse
+	NodeEventLinks    = graphnode.NodeEventLinks
+	NodeEventDelete   = graphnode.NodeEventDelete
+	NodeEventOrder    = graphnode.NodeEventOrder
+)
 
 // Init binds the nodeeditor at its final address.
 func (editor *NodeEditor) Init() {
@@ -562,57 +643,153 @@ func (editor *NodeEditor) nodes(yield func(int, *graphnode.GraphNode) bool) {
 	}
 }
 
-// Graph metrics use 20 pixels per widget unit at scale 1.
-const (
-	nodeDY        = 20.0
-	nodeDYS       = 10.0
-	nodeMarginX   = 1.2 * nodeDY
-	nodeSockSize  = 5.0
-	basisRad      = 4.0
-	nodeLinkResol = 12
-	noodleCurving = 4.0
-)
+// NodeLinks returns the links between nodes in the editor.
+func NodeLinks(n *NodeEditor) []NodeLink {
+	if n == nil {
+		return nil
+	}
 
-const gestureMagnify = 1
+	ks := linksGet(n)
 
-type editMode int
+	out := make([]NodeLink, 0, len(ks))
+	for _, k := range ks {
+		out = append(out, NodeLink{
+			From: n.node(k.From), To: n.node(k.To),
+			FromIndex: k.From, ToIndex: k.To, Out: k.Out, In: k.In,
+		})
+	}
 
-const (
-	modeNone editMode = iota
-	modePan
-	modeZoom
-	modeMove
-	modeBox
-	modeLink
-	modeValue
-	modeCut
-)
-
-// nodeEdit stores the editor's view and drag state.
-type nodeEdit struct {
-	inputs           []*graphnode.Port
-	dropped          bool
-	pendingLinks     []indexedLink
-	zoom, panx, pany float32 // screen coordinate = origin + pan + graph coordinate × scale × zoom
-	mode             editMode
-	// drag scratch
-	startPanx, startPany, startZoom float32
-	pressX, pressY                  int
-	hit                             *graphnode.GraphNode // node pressed
-	linkNode, linkSock              int                  // the fixed end of a dragged link
-	linkFromOutput                  bool
-	// modeLink: the link the drag took off an input, put back by a cancel
-	pickedFrom, pickedOut, pickedTo, pickedIn int
-	valueSock                                 int
-	valueStart                                float64
-	shift                                     bool
-	cut                                       [][2]float32
-	curX, curY                                int
+	return out
 }
 
-// indexedLink is one graph link: from node index and output to node and input.
-type indexedLink struct {
-	From, Out, To, In int
+// SetNodeEditorLinks replaces the links without notifying listeners.
+func SetNodeEditorLinks(n *NodeEditor, links []NodeLink) {
+	n.applyLinks(links, false)
+}
+
+// Nodes returns a copy of the editor's node list.
+func Nodes(n *NodeEditor) []*graphnode.GraphNode {
+	if n == nil || n.ChildCount() == 0 {
+		return nil
+	}
+
+	nodes := make([]*graphnode.GraphNode, n.ChildCount())
+	for i, node := range n.nodes {
+		nodes[i] = node
+	}
+
+	return nodes
+}
+
+// AddNode appends a node and preserves existing links.
+func AddNode(n *NodeEditor, node *graphnode.GraphNode) *graphnode.GraphNode {
+	return Insert(n, -1, node)
+}
+
+// Insert inserts a node at index and preserves existing links.
+func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.GraphNode {
+	if n == nil || node == nil {
+		return nil
+	}
+
+	links := NodeLinks(n)
+	if !n.AddAt(node, index) {
+		return nil
+	}
+
+	SetNodeEditorLinks(n, links)
+
+	return node
+}
+
+// Replace substitutes a node while keeping the editor links.
+func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
+	if n == nil || old == nil || old == replacement || old.Parent() != &n.Base {
+		return false
+	}
+
+	// Reindex links before Detach resolves the departing node's sockets.
+	index := n.ChildIndex(&old.Base)
+	if index < 0 || Insert(n, index, replacement) == nil {
+		return false
+	}
+
+	links := NodeLinks(n)
+	n.Remove(old)
+
+	for i := range links {
+		if links[i].From == old {
+			links[i].From = replacement
+		}
+
+		if links[i].To == old {
+			links[i].To = replacement
+		}
+	}
+
+	SetNodeEditorLinks(n, links)
+
+	return true
+}
+
+// Clear removes every node and link.
+func Clear(n *NodeEditor) {
+	if n == nil {
+		return
+	}
+
+	for _, k := range Nodes(n) {
+		n.Remove(k)
+	}
+
+	SetNodeEditorLinks(n, nil)
+}
+
+// RemoveNode removes a node, its links with it.
+func RemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
+	if n == nil || node == nil || node.Parent() != &n.Base {
+		return
+	}
+
+	n.Remove(node)
+}
+
+// Selected returns the currently selected nodes.
+func Selected(n *NodeEditor) []*graphnode.GraphNode {
+	if n == nil {
+		return nil
+	}
+
+	out := make([]*graphnode.GraphNode, 0, n.ChildCount())
+	for _, k := range n.nodes {
+		if k.IsSelected() {
+			out = append(out, k)
+		}
+	}
+
+	return out
+}
+
+// Output creates a socket whose initial value is the zero value of T.
+func Output[T any](name string) *Outlet[T] {
+	port, set := graphnode.OutputPort[T]()
+
+	return &Outlet[T]{Socket: graphnode.BindSocket(name, socketType[T](), port), Set: set}
+}
+
+// Input receives the current value on connection and the optional default on disconnection.
+func Input[T any](name string, receive func(T), fallback ...T) graphnode.Socket {
+	var v T
+
+	if len(fallback) > 1 {
+		panic("rasm: at most one socket fallback")
+	}
+
+	if len(fallback) == 1 {
+		v = fallback[0]
+	}
+
+	return graphnode.BindSocket(name, socketType[T](), graphnode.InputPort(receive, v))
 }
 
 // scaleOf returns screen pixels per graph unit.
@@ -899,8 +1076,6 @@ func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size f
 
 	return cx, cy, size
 }
-
-type linkedInputs map[[2]int]bool
 
 // drawNode draws one graph node.
 func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, index int, linked linkedInputs) {
@@ -1635,41 +1810,6 @@ func exponentEnd(s string, i int) int {
 	return i
 }
 
-// Graph node change events.
-const (
-	NodeEventMove     = graphnode.NodeEventMove
-	NodeEventSelect   = graphnode.NodeEventSelect
-	NodeEventValue    = graphnode.NodeEventValue
-	NodeEventCollapse = graphnode.NodeEventCollapse
-	NodeEventLinks    = graphnode.NodeEventLinks
-	NodeEventDelete   = graphnode.NodeEventDelete
-	NodeEventOrder    = graphnode.NodeEventOrder
-)
-
-// NodeLinks returns the links between nodes in the editor.
-func NodeLinks(n *NodeEditor) []NodeLink {
-	if n == nil {
-		return nil
-	}
-
-	ks := linksGet(n)
-
-	out := make([]NodeLink, 0, len(ks))
-	for _, k := range ks {
-		out = append(out, NodeLink{
-			From: n.node(k.From), To: n.node(k.To),
-			FromIndex: k.From, ToIndex: k.To, Out: k.Out, In: k.In,
-		})
-	}
-
-	return out
-}
-
-// SetNodeEditorLinks replaces the links without notifying listeners.
-func SetNodeEditorLinks(n *NodeEditor, links []NodeLink) {
-	n.applyLinks(links, false)
-}
-
 func (editor *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 	if editor == nil {
 		return
@@ -1691,109 +1831,6 @@ func (editor *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 
 	editor.Stale()
 	linksSetEx(editor, indexed, notify)
-}
-
-// Nodes returns a copy of the editor's node list.
-func Nodes(n *NodeEditor) []*graphnode.GraphNode {
-	if n == nil || n.ChildCount() == 0 {
-		return nil
-	}
-
-	nodes := make([]*graphnode.GraphNode, n.ChildCount())
-	for i, node := range n.nodes {
-		nodes[i] = node
-	}
-
-	return nodes
-}
-
-// AddNode appends a node and preserves existing links.
-func AddNode(n *NodeEditor, node *graphnode.GraphNode) *graphnode.GraphNode {
-	return Insert(n, -1, node)
-}
-
-// Insert inserts a node at index and preserves existing links.
-func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.GraphNode {
-	if n == nil || node == nil {
-		return nil
-	}
-
-	links := NodeLinks(n)
-	if !n.AddAt(node, index) {
-		return nil
-	}
-
-	SetNodeEditorLinks(n, links)
-
-	return node
-}
-
-// Replace substitutes a node while keeping the editor links.
-func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
-	if n == nil || old == nil || old == replacement || old.Parent() != &n.Base {
-		return false
-	}
-
-	// Reindex links before Detach resolves the departing node's sockets.
-	index := n.ChildIndex(&old.Base)
-	if index < 0 || Insert(n, index, replacement) == nil {
-		return false
-	}
-
-	links := NodeLinks(n)
-	n.Remove(old)
-
-	for i := range links {
-		if links[i].From == old {
-			links[i].From = replacement
-		}
-
-		if links[i].To == old {
-			links[i].To = replacement
-		}
-	}
-
-	SetNodeEditorLinks(n, links)
-
-	return true
-}
-
-// Clear removes every node and link.
-func Clear(n *NodeEditor) {
-	if n == nil {
-		return
-	}
-
-	for _, k := range Nodes(n) {
-		n.Remove(k)
-	}
-
-	SetNodeEditorLinks(n, nil)
-}
-
-// RemoveNode removes a node, its links with it.
-func RemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
-	if n == nil || node == nil || node.Parent() != &n.Base {
-		return
-	}
-
-	n.Remove(node)
-}
-
-// Selected returns the currently selected nodes.
-func Selected(n *NodeEditor) []*graphnode.GraphNode {
-	if n == nil {
-		return nil
-	}
-
-	out := make([]*graphnode.GraphNode, 0, n.ChildCount())
-	for _, k := range n.nodes {
-		if k.IsSelected() {
-			out = append(out, k)
-		}
-	}
-
-	return out
 }
 
 func portAt(ports []*graphnode.Port, i int) *graphnode.Port {
@@ -1845,34 +1882,6 @@ func syncPorts(editor *NodeEditor, next map[*graphnode.Port]*graphnode.Port, inp
 	graphnode.SyncPorts(prev, next, inputs)
 }
 
-// Outlet publishes values of T to every connected input on the UI thread.
-type Outlet[T any] struct {
-	graphnode.Socket
-	Set func(T)
-}
-
-// Output creates a socket whose initial value is the zero value of T.
-func Output[T any](name string) *Outlet[T] {
-	port, set := graphnode.OutputPort[T]()
-
-	return &Outlet[T]{Socket: graphnode.BindSocket(name, socketType[T](), port), Set: set}
-}
-
-// Input receives the current value on connection and the optional default on disconnection.
-func Input[T any](name string, receive func(T), fallback ...T) graphnode.Socket {
-	var v T
-
-	if len(fallback) > 1 {
-		panic("rasm: at most one socket fallback")
-	}
-
-	if len(fallback) == 1 {
-		v = fallback[0]
-	}
-
-	return graphnode.BindSocket(name, socketType[T](), graphnode.InputPort(receive, v))
-}
-
 func socketType[T any]() string {
 	var zero T
 
@@ -1886,11 +1895,4 @@ func socketType[T any]() string {
 	}
 
 	return ""
-}
-
-// NodeLink connects output Out to input In, using indices when From or To is nil.
-type NodeLink struct {
-	From, To           *graphnode.GraphNode
-	FromIndex, ToIndex int
-	Out, In            int
 }

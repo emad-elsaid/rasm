@@ -12,14 +12,17 @@ import (
 // CursorJumpDirection selects forward or backward movement through text.
 type CursorJumpDirection int
 
+// CursorJump controls how far a cursor step travels.
+type CursorJump int
+
+// Lower categories take priority over whitespace when expanding a selection.
+type delimType int
+
 // Cursor directions select the preceding or following character.
 const (
 	CursorDirPrev CursorJumpDirection = iota
 	CursorDirNext
 )
-
-// CursorJump controls how far a cursor step travels.
-type CursorJump int
 
 // Jump modes select a single step, a delimiter run or the rest of the string.
 const (
@@ -27,9 +30,6 @@ const (
 	CursorJumpDelim
 	CursorJumpAll
 )
-
-// Lower categories take priority over whitespace when expanding a selection.
-type delimType int
 
 const (
 	delimNone delimType = iota
@@ -41,6 +41,154 @@ const (
 	delimOther
 	delimWhitespace
 )
+
+// StrCursorStepNextUTF8 advances by one extended grapheme cluster.
+func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
+	pos = cursorClampPos(str, pos)
+	if pos >= len(str) {
+		return pos, false
+	}
+
+	if str[pos] == '\r' && pos+1 < len(str) && str[pos+1] == '\n' {
+		return pos + 2, true
+	}
+
+	if str[pos] >= utf8.RuneSelf || pos+1 < len(str) && str[pos+1] >= utf8.RuneSelf {
+		if next, ok := graphemeEdge(str, pos, true); ok {
+			return next, true
+		}
+	}
+
+	_, size := utf8.DecodeRuneInString(str[pos:])
+
+	return pos + size, true
+}
+
+// StrCursorStepPrevUTF8 steps back by one extended grapheme cluster.
+func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
+	pos = cursorClampPos(str, pos)
+	if pos <= 0 {
+		return pos, false
+	}
+
+	if pos >= 2 && str[pos-2:pos] == "\r\n" {
+		return pos - 2, true
+	}
+
+	if str[pos-1] >= utf8.RuneSelf || pos >= 2 && str[pos-2] >= utf8.RuneSelf {
+		if prev, ok := graphemeEdge(str, pos, false); ok {
+			return prev, true
+		}
+	}
+
+	_, size := utf8.DecodeLastRuneInString(str[:pos])
+
+	return pos - size, true
+}
+
+// StrCursorStepUTF8 moves by character, delimiter run or to a string boundary from a clamped byte offset.
+func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump CursorJump, useInitStep bool) int {
+	pos = cursorClampPos(str, pos)
+
+	if jump == CursorJumpDelim {
+		a, b, ok := unicodeSpan(str, pos, direction)
+		if ok {
+			if direction == CursorDirPrev {
+				return a
+			}
+
+			return b
+		}
+	}
+
+	switch direction {
+	case CursorDirNext:
+		return cursorForward(str, pos, jump, useInitStep)
+	case CursorDirPrev:
+		return cursorBackward(str, pos, jump, useInitStep)
+	}
+
+	return pos
+}
+
+// StrCursorStepBoundsUTF8 returns word bounds around a clamped byte offset, favoring words over whitespace.
+func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
+	pos = cursorClampPos(str, pos)
+	if a, b, ok := unicodeSpan(str, pos, CursorDirNext); ok {
+		return a, b
+	}
+
+	prev, next := delimNone, delimNone
+
+	if pos > 0 {
+		r, _ := utf8.DecodeLastRuneInString(str[:pos])
+
+		prev = cursorDelimType(r)
+	}
+
+	if pos < len(str) {
+		next = cursorDelimAt(str, pos)
+	}
+
+	start, end = pos, pos
+
+	if prev != delimNone {
+		if prev <= next || next == delimNone {
+			// expand backward if we are between similar content
+			start = StrCursorStepUTF8(str, start, CursorDirPrev, CursorJumpDelim, false)
+		}
+	}
+
+	if next != delimNone {
+		if next <= prev || prev == delimNone {
+			// expand forward if we are between similar content
+			end = StrCursorStepUTF8(str, end, CursorDirNext, CursorJumpDelim, false)
+		}
+	}
+
+	return start, end
+}
+
+// Step advances by one grapheme or word.
+func Step(s string, pos int, next, word bool) int {
+	dir := CursorDirPrev
+	if next {
+		dir = CursorDirNext
+	}
+
+	jump := CursorJumpNone
+	if word {
+		jump = CursorJumpDelim
+	}
+
+	return StrCursorStepUTF8(s, pos, dir, jump, true)
+}
+
+// SurroundingRange returns the whole graphemes within an IME byte window.
+func SurroundingRange(s string, caret, before, after int) (start, end int) {
+	caret = cursorClampPos(s, caret)
+	start = caret - min(caret, max(0, before))
+	end = caret + min(len(s)-caret, max(0, after))
+
+	if start > 0 {
+		start, _ = graphemeEdge(s, start-1, true)
+	}
+
+	if end < len(s) {
+		end, _ = graphemeEdge(s, end+1, false)
+	}
+
+	return start, max(start, end)
+}
+
+// Selection orders an anchor and caret, reporting whether they span any text.
+func Selection(anchor, caret int) (start, end int, ok bool) {
+	if anchor < 0 || anchor == caret {
+		return 0, 0, false
+	}
+
+	return min(anchor, caret), max(anchor, caret), true
+}
 
 func cursorDelimType(uch rune) delimType {
 	switch uch {
@@ -170,75 +318,6 @@ func graphemeEdge(s string, pos int, forward bool) (int, bool) {
 	}
 }
 
-// StrCursorStepNextUTF8 advances by one extended grapheme cluster.
-func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
-	pos = cursorClampPos(str, pos)
-	if pos >= len(str) {
-		return pos, false
-	}
-
-	if str[pos] == '\r' && pos+1 < len(str) && str[pos+1] == '\n' {
-		return pos + 2, true
-	}
-
-	if str[pos] >= utf8.RuneSelf || pos+1 < len(str) && str[pos+1] >= utf8.RuneSelf {
-		if next, ok := graphemeEdge(str, pos, true); ok {
-			return next, true
-		}
-	}
-
-	_, size := utf8.DecodeRuneInString(str[pos:])
-
-	return pos + size, true
-}
-
-// StrCursorStepPrevUTF8 steps back by one extended grapheme cluster.
-func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
-	pos = cursorClampPos(str, pos)
-	if pos <= 0 {
-		return pos, false
-	}
-
-	if pos >= 2 && str[pos-2:pos] == "\r\n" {
-		return pos - 2, true
-	}
-
-	if str[pos-1] >= utf8.RuneSelf || pos >= 2 && str[pos-2] >= utf8.RuneSelf {
-		if prev, ok := graphemeEdge(str, pos, false); ok {
-			return prev, true
-		}
-	}
-
-	_, size := utf8.DecodeLastRuneInString(str[:pos])
-
-	return pos - size, true
-}
-
-// StrCursorStepUTF8 moves by character, delimiter run or to a string boundary from a clamped byte offset.
-func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump CursorJump, useInitStep bool) int {
-	pos = cursorClampPos(str, pos)
-
-	if jump == CursorJumpDelim {
-		a, b, ok := unicodeSpan(str, pos, direction)
-		if ok {
-			if direction == CursorDirPrev {
-				return a
-			}
-
-			return b
-		}
-	}
-
-	switch direction {
-	case CursorDirNext:
-		return cursorForward(str, pos, jump, useInitStep)
-	case CursorDirPrev:
-		return cursorBackward(str, pos, jump, useInitStep)
-	}
-
-	return pos
-}
-
 func cursorForward(str string, pos int, jump CursorJump, useInitStep bool) int {
 	if useInitStep {
 		pos, _ = StrCursorStepNextUTF8(str, pos)
@@ -356,83 +435,4 @@ func unicodeSpan(s string, pos int, dir CursorJumpDirection) (lo, hi int, ok boo
 	}
 
 	return 0, 0, false
-}
-
-// StrCursorStepBoundsUTF8 returns word bounds around a clamped byte offset, favoring words over whitespace.
-func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
-	pos = cursorClampPos(str, pos)
-	if a, b, ok := unicodeSpan(str, pos, CursorDirNext); ok {
-		return a, b
-	}
-
-	prev, next := delimNone, delimNone
-
-	if pos > 0 {
-		r, _ := utf8.DecodeLastRuneInString(str[:pos])
-
-		prev = cursorDelimType(r)
-	}
-
-	if pos < len(str) {
-		next = cursorDelimAt(str, pos)
-	}
-
-	start, end = pos, pos
-
-	if prev != delimNone {
-		if prev <= next || next == delimNone {
-			// expand backward if we are between similar content
-			start = StrCursorStepUTF8(str, start, CursorDirPrev, CursorJumpDelim, false)
-		}
-	}
-
-	if next != delimNone {
-		if next <= prev || prev == delimNone {
-			// expand forward if we are between similar content
-			end = StrCursorStepUTF8(str, end, CursorDirNext, CursorJumpDelim, false)
-		}
-	}
-
-	return start, end
-}
-
-// Step advances by one grapheme or word.
-func Step(s string, pos int, next, word bool) int {
-	dir := CursorDirPrev
-	if next {
-		dir = CursorDirNext
-	}
-
-	jump := CursorJumpNone
-	if word {
-		jump = CursorJumpDelim
-	}
-
-	return StrCursorStepUTF8(s, pos, dir, jump, true)
-}
-
-// SurroundingRange returns the whole graphemes within an IME byte window.
-func SurroundingRange(s string, caret, before, after int) (start, end int) {
-	caret = cursorClampPos(s, caret)
-	start = caret - min(caret, max(0, before))
-	end = caret + min(len(s)-caret, max(0, after))
-
-	if start > 0 {
-		start, _ = graphemeEdge(s, start-1, true)
-	}
-
-	if end < len(s) {
-		end, _ = graphemeEdge(s, end+1, false)
-	}
-
-	return start, max(start, end)
-}
-
-// Selection orders an anchor and caret, reporting whether they span any text.
-func Selection(anchor, caret int) (start, end int, ok bool) {
-	if anchor < 0 || anchor == caret {
-		return 0, 0, false
-	}
-
-	return min(anchor, caret), max(anchor, caret), true
 }

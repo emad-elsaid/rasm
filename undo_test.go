@@ -8,35 +8,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func inputBegin(ctx *Context) {
-	ctx.History.inInput++
-
-	ctx.History.beginInteraction()
-}
-
-func inputEnd(ctx *Context) {
-	ctx.History.endInput()
-	ctx.viewsCheck()
-}
-
 type captureFixture struct {
 	propFixture
+
 	capture func()
 }
 
-func (w *captureFixture) ScalarValue() float64 {
-	if w.capture != nil {
-		w.capture()
-	}
+type childUndoFixture struct {
+	stackFixture
 
-	return w.Value
+	capture func()
 }
 
-func (w *captureFixture) SetTextValue(value string) {
-	w.Text = value
-	if w.capture != nil {
-		w.capture()
-	}
+type childCaptureFixture struct {
+	stackFixture
+
+	capture  func()
+	fallback bool
 }
 
 func TestStoreScalar(t *testing.T) {
@@ -94,48 +82,6 @@ func TestUndoApply(t *testing.T) {
 	require.True(t, ctx.History.Redo())
 	require.True(t, ctx.closed)
 	require.Equal(t, "edited", field.Text)
-}
-
-type childUndoFixture struct {
-	stackFixture
-	capture func()
-}
-
-func (w *childUndoFixture) ChildUndo(*Base) func() {
-	if w.capture != nil {
-		w.capture()
-	}
-
-	return nil
-}
-
-func (*childUndoFixture) ChildRedo(*Base) func() {
-	return func() {}
-}
-
-type childCaptureFixture struct {
-	stackFixture
-	capture  func()
-	fallback bool
-}
-
-func (w *childCaptureFixture) ChildUndo(child *Base) func() {
-	field, ok := child.Widget().(*propFixture)
-	if !ok {
-		return nil
-	}
-
-	value := field.Value
-
-	if w.capture != nil {
-		w.capture()
-	}
-
-	if w.fallback {
-		return nil
-	}
-
-	return func() { field.Value = value }
 }
 
 func TestCaptureEdit(t *testing.T) {
@@ -1056,4 +1002,61 @@ func TestHistory_Forget(t *testing.T) {
 	undo, _ := ctx.History.Depth()
 
 	require.Zero(t, undo)
+}
+
+func inputBegin(ctx *Context) {
+	ctx.History.inInput++
+
+	ctx.History.beginInteraction()
+}
+
+func inputEnd(ctx *Context) {
+	ctx.History.endInput()
+	ctx.viewsCheck()
+}
+
+func (w *captureFixture) ScalarValue() float64 {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return w.Value
+}
+
+func (w *captureFixture) SetTextValue(value string) {
+	w.Text = value
+	if w.capture != nil {
+		w.capture()
+	}
+}
+
+func (w *childUndoFixture) ChildUndo(*Base) func() {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return nil
+}
+
+func (*childUndoFixture) ChildRedo(*Base) func() {
+	return func() {}
+}
+
+func (w *childCaptureFixture) ChildUndo(child *Base) func() {
+	field, ok := child.Widget().(*propFixture)
+	if !ok {
+		return nil
+	}
+
+	value := field.Value
+
+	if w.capture != nil {
+		w.capture()
+	}
+
+	if w.fallback {
+		return nil
+	}
+
+	return func() { field.Value = value }
 }

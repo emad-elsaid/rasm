@@ -26,7 +26,18 @@ import (
 type scaleTree struct {
 	rasm.Base
 	rasm.Container
+
 	before, after float32
+}
+
+type redrawProbe struct {
+	rasm.Base
+
+	measures, arrangements int
+}
+
+type clippedColumn struct {
+	column.Column
 }
 
 func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
@@ -55,17 +66,6 @@ func TestDrawTreeIn(t *testing.T) {
 	require.InDelta(t, 3, rd.TextScale, 0)
 }
 
-func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
-	t.Helper()
-
-	r := gpu.NewRaster(200, 100)
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	root.Add(rasm.Init(&text.Text{String: "Hello render"}))
-
-	return ctx, r, &root.Base
-}
-
 func TestContext_Configure(t *testing.T) {
 	ctx, r, root := renderRig(t)
 	require.True(t, ctx.Configure(200, 100))
@@ -77,30 +77,6 @@ func TestContext_Configure(t *testing.T) {
 	require.True(t, root.W >= 240 || ctx.LayoutDirty)
 
 	_ = r
-}
-
-type redrawProbe struct {
-	rasm.Base
-	measures, arrangements int
-}
-
-func (p *redrawProbe) Measure(*rasm.Renderer) (width, height float32) {
-	p.measures++
-
-	return 40, 20
-}
-
-func (p *redrawProbe) Arrange(*rasm.Renderer) {
-	p.arrangements++
-}
-
-type clippedColumn struct {
-	column.Column
-}
-
-func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
-	c.Column.Arrange(rd)
-	c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
 }
 
 func TestBase_Redraw(t *testing.T) {
@@ -470,25 +446,6 @@ func TestBase_SetGeometry(t *testing.T) {
 	}
 }
 
-func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint32) {
-	t.Helper()
-
-	ctx := rasm.NewContext(root)
-	t.Cleanup(ctx.Free)
-	ctx.SetAnimations(false)
-
-	r := gpu.NewRaster(200, 200)
-
-	return ctx, func() []uint32 {
-		t.Helper()
-
-		_, err := ctx.Render(r, 200, 200, false)
-		require.NoError(t, err)
-
-		return r.Pixels()
-	}
-}
-
 func TestContext_Redraw(t *testing.T) {
 	t.Run("changes in independent branches", func(t *testing.T) {
 		left := rasm.Init(&text.Text{String: "A"})
@@ -576,5 +533,50 @@ func TestContext_Redraw(t *testing.T) {
 			require.True(t, s.Ctx.History.Undo())
 			require.InDelta(t, 1, check.Value, 0)
 		})
+	}
+}
+
+func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
+	t.Helper()
+
+	r := gpu.NewRaster(200, 100)
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+	root.Add(rasm.Init(&text.Text{String: "Hello render"}))
+
+	return ctx, r, &root.Base
+}
+
+func (p *redrawProbe) Measure(*rasm.Renderer) (width, height float32) {
+	p.measures++
+
+	return 40, 20
+}
+
+func (p *redrawProbe) Arrange(*rasm.Renderer) {
+	p.arrangements++
+}
+
+func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
+	c.Column.Arrange(rd)
+	c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
+}
+
+func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint32) {
+	t.Helper()
+
+	ctx := rasm.NewContext(root)
+	t.Cleanup(ctx.Free)
+	ctx.SetAnimations(false)
+
+	r := gpu.NewRaster(200, 200)
+
+	return ctx, func() []uint32 {
+		t.Helper()
+
+		_, err := ctx.Render(r, 200, 200, false)
+		require.NoError(t, err)
+
+		return r.Pixels()
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 type motionProbe struct {
 	rasm.Base
+
 	target, shown float32
 	initial       *float32
 	layouts       int

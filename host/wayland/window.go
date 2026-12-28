@@ -228,6 +228,13 @@ type hostState struct {
 	openCount int
 }
 
+// Back off only when no submission or compositor event can advance a pending frame.
+const stalledFrameRetry = 16 * time.Millisecond
+
+const configureTimeout = 5 * time.Second
+
+const errConfigureTimeout sentinel = "timed out waiting for the surface configure"
+
 // setErr records the first protocol/transport error.
 func (h *hostState) setErr(err error) {
 	if err == nil {
@@ -251,13 +258,6 @@ func (h *hostState) err() error {
 	return h.openErr
 }
 
-// debugLogf reports protocol setup when RASM_WAYLAND_DEBUG is set.
-func debugLogf(format string, args ...any) {
-	if os.Getenv("RASM_WAYLAND_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "rasm wayland: "+format+"\n", args...)
-	}
-}
-
 // Supported reports whether the Wayland display supports top-level windows.
 func Supported() bool {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
@@ -271,8 +271,22 @@ func Supported() bool {
 	return h.openDisplay()
 }
 
-// Back off only when no submission or compositor event can advance a pending frame.
-const stalledFrameRetry = 16 * time.Millisecond
+// NewWindow installs the window as the context host and waits for its first configure event.
+func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer opens a window on a private runtime.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
+	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
+}
+
+// debugLogf reports protocol setup when RASM_WAYLAND_DEBUG is set.
+func debugLogf(format string, args ...any) {
+	if os.Getenv("RASM_WAYLAND_DEBUG") != "" {
+		fmt.Fprintf(os.Stderr, "rasm wayland: "+format+"\n", args...)
+	}
+}
 
 func (h *hostState) findWindow(s *client.Surface) *Window {
 	if s == nil {
@@ -542,16 +556,6 @@ func (h *hostState) renderWindow(win *Window) (bool, error) {
 	win.mu.Unlock()
 
 	return retry, err
-}
-
-// NewWindow installs the window as the context host and waits for its first configure event.
-func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	return NewWindowWithRenderer(title, ctx, width, height, "")
-}
-
-// NewWindowWithRenderer opens a window on a private runtime.
-func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
-	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
 }
 
 // -- host callbacks --
@@ -1093,10 +1097,6 @@ func (h *hostState) disconnect() {
 
 	h.display = nil
 }
-
-const configureTimeout = 5 * time.Second
-
-const errConfigureTimeout sentinel = "timed out waiting for the surface configure"
 
 // dispatchOneBefore is dispatchOne with a deadline; a timeout closes the
 // connection so the pending read returns instead of leaking.

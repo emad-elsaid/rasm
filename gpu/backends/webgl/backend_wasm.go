@@ -17,39 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
-// GL constants, from the WebGL1/2 IDL.
-const (
-	glArrayBuffer       = 0x8892
-	glDynamicDraw       = 0x88E8
-	glTriangles         = 0x0004
-	glFloat             = 0x1406
-	glBlend             = 0x0BE2
-	glOne               = 0x0001
-	glOneMinusSrcAlpha  = 0x0303
-	glConstantColor     = 0x8001
-	glOneMinusSrcColor  = 0x0301
-	glScissorTest       = 0x0C11
-	glColorBufferBit    = 0x4000
-	glTexture2D         = 0x0DE1
-	glTexture0          = 0x84C0
-	glRGBA              = 0x1908
-	glUnsignedByte      = 0x1401
-	glTextureMinFilter  = 0x2801
-	glTextureMagFilter  = 0x2800
-	glTextureWrapS      = 0x2802
-	glTextureWrapT      = 0x2803
-	glLinear            = 0x2601
-	glNearest           = 0x2600
-	glClampToEdge       = 0x812F
-	glUnpackFlipY       = 0x9240
-	glUnpackPremultiply = 0x9241
-	glMaxTextureSize    = 0x0D33
-	glVertexShader      = 0x8B31
-	glFragmentShader    = 0x8B30
-	glCompileStatus     = 0x8B81
-	glLinkStatus        = 0x8B82
-)
-
 // Backend is the WebGL presenter of a gpu.Sink stream.
 type Backend struct {
 	targets frame.Targets
@@ -106,6 +73,39 @@ type textEntry struct {
 	baseline float32 // quad top to baseline
 	left     float32
 }
+
+// GL constants, from the WebGL1/2 IDL.
+const (
+	glArrayBuffer       = 0x8892
+	glDynamicDraw       = 0x88E8
+	glTriangles         = 0x0004
+	glFloat             = 0x1406
+	glBlend             = 0x0BE2
+	glOne               = 0x0001
+	glOneMinusSrcAlpha  = 0x0303
+	glConstantColor     = 0x8001
+	glOneMinusSrcColor  = 0x0301
+	glScissorTest       = 0x0C11
+	glColorBufferBit    = 0x4000
+	glTexture2D         = 0x0DE1
+	glTexture0          = 0x84C0
+	glRGBA              = 0x1908
+	glUnsignedByte      = 0x1401
+	glTextureMinFilter  = 0x2801
+	glTextureMagFilter  = 0x2800
+	glTextureWrapS      = 0x2802
+	glTextureWrapT      = 0x2803
+	glLinear            = 0x2601
+	glNearest           = 0x2600
+	glClampToEdge       = 0x812F
+	glUnpackFlipY       = 0x9240
+	glUnpackPremultiply = 0x9241
+	glMaxTextureSize    = 0x0D33
+	glVertexShader      = 0x8B31
+	glFragmentShader    = 0x8B30
+	glCompileStatus     = 0x8B81
+	glLinkStatus        = 0x8B82
+)
 
 // New creates a backend on the canvas with the given element id.
 func New(canvasID string) (*Backend, error) {

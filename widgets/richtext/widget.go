@@ -29,6 +29,7 @@ type Run struct {
 // Richtext wraps one read-only document and keeps a selection across its runs.
 type Richtext struct {
 	rasm.Base
+
 	Runs               []Run
 	text               string
 	OnLink             func(string)
@@ -36,6 +37,38 @@ type Richtext struct {
 	anchor, start, end int
 	measured           float32
 	page               layout
+}
+
+type layout struct {
+	shared               bool
+	limit, width, height float32
+	family               string
+	size                 float32
+	mode                 text.Mode
+	generation           *text.Generation
+	lines                []line
+}
+
+type line struct {
+	links       []linkRange
+	start, end  int
+	top, height float32
+	width, size float32
+	parts       []fragment
+}
+
+type linkRange struct {
+	left, right float32
+	run         int
+}
+
+type fragment struct {
+	prepared       *text.Run
+	start, end     int
+	run            int
+	family         string
+	flags          int
+	size, x, width float32
 }
 
 // Init binds the richtext at its final address.
@@ -384,38 +417,6 @@ func (w *Richtext) hit(e *input.Event) (offset, runIndex int) {
 	}
 
 	return row.end, -1
-}
-
-type layout struct {
-	shared               bool
-	limit, width, height float32
-	family               string
-	size                 float32
-	mode                 text.Mode
-	generation           *text.Generation
-	lines                []line
-}
-
-type line struct {
-	links       []linkRange
-	start, end  int
-	top, height float32
-	width, size float32
-	parts       []fragment
-}
-
-type linkRange struct {
-	left, right float32
-	run         int
-}
-
-type fragment struct {
-	prepared       *text.Run
-	start, end     int
-	run            int
-	family         string
-	flags          int
-	size, x, width float32
 }
 
 func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {

@@ -10,32 +10,8 @@ import (
 
 type scrollTestWidget struct {
 	Base
+
 	Scroll, ScrollX int
-}
-
-func newScrollTestWidget() *scrollTestWidget {
-	w := &scrollTestWidget{}
-	InitBase(w)
-
-	return w
-}
-
-func (w *scrollTestWidget) View(axis int) (first, visible, total int) {
-	if axis == 1 {
-		return w.ScrollX, 2, 8
-	}
-
-	return w.Scroll, 4, 20
-}
-
-func (w *scrollTestWidget) SetView(axis, first int) {
-	if axis == 1 {
-		w.ScrollX = first
-
-		return
-	}
-
-	w.Scroll = first
 }
 
 func TestViewFractions(t *testing.T) {
@@ -276,4 +252,29 @@ func TestAppendNotifications(t *testing.T) {
 
 	require.Len(t, appendNotifications(nil, &root.Base), 256)
 	require.Empty(t, appendNotifications(nil, &root.Base))
+}
+
+func newScrollTestWidget() *scrollTestWidget {
+	w := &scrollTestWidget{}
+	InitBase(w)
+
+	return w
+}
+
+func (w *scrollTestWidget) View(axis int) (first, visible, total int) {
+	if axis == 1 {
+		return w.ScrollX, 2, 8
+	}
+
+	return w.Scroll, 4, 20
+}
+
+func (w *scrollTestWidget) SetView(axis, first int) {
+	if axis == 1 {
+		w.ScrollX = first
+
+		return
+	}
+
+	w.Scroll = first
 }

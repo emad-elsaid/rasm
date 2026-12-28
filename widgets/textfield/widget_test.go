@@ -20,6 +20,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type undoColumn struct {
+	column.Column
+
+	remount func()
+}
+
 func TestTextField_Init(t *testing.T) {
 	n := rasm.Init(&TextField{Label: "Old", Text: "value"})
 	n.SetTextValue("new")
@@ -27,11 +33,6 @@ func TestTextField_Init(t *testing.T) {
 	require.Equal(t, 1, n.ChildCount())
 	require.Equal(t, "Old", n.Label)
 	require.Equal(t, "new", n.Text)
-}
-
-type undoColumn struct {
-	column.Column
-	remount func()
 }
 
 func (c *undoColumn) Init() {

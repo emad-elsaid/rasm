@@ -17,14 +17,15 @@ import (
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
 type GraphNode struct {
-	Inputs, Outputs []Socket
-	Location        [2]float64
-	InitialWidth    float64
-	Kind            string
-	Content         rasm.Widget
-	OnChange        func(*GraphNode, string, any)
 	rasm.Base
 	rasm.ChangeHook
+
+	Inputs, Outputs    []Socket
+	Location           [2]float64
+	InitialWidth       float64
+	Kind               string
+	Content            rasm.Widget
+	OnChange           func(*GraphNode, string, any)
 	Label, SocketLabel text.Text
 	BackgroundColor    colors.Color // Init uses Kind for a zero header fill.
 	Unclamped          bool
@@ -34,6 +35,72 @@ type GraphNode struct {
 	State    State
 	controls rasm.ChildList
 }
+
+// State tracks a graph node's geometry and interactions.
+type State struct {
+	Inputs, Outputs  []*Port
+	X, Y, Width      float32 // graph units, y down
+	DragX0, DragY0   float32
+	BodyHeight       float32
+	Active, Selected bool
+}
+
+type view interface {
+	rasm.Widget
+	Pan() (float64, float64)
+	Zoom() float64
+}
+
+// Sock is one parsed socket from a node's items.
+type Sock struct {
+	Input bool
+	Name  string
+	Type  string
+	Value string
+	Item  int // index in items
+}
+
+// Port connects a visual socket to a typed source or receiver.
+type Port struct {
+	value   any
+	accepts func(any) bool
+	receive func(*Port)
+	source  *Port
+	targets []*Port
+	sending bool
+	pending bool
+}
+
+// Socket is one node input or output: a name and a type; only inputs use Value (a field on an unlinked socket).
+type Socket struct {
+	port  *Port
+	Name  string
+	Type  string // float, int, bool, vector, color, ...; empty uses the fallback color
+	Value *float64
+}
+
+// NodeValue is a changed socket.
+type NodeValue struct {
+	Index int
+	Value any
+}
+
+// Graph node change events.
+const (
+	NodeEventMove     = 1
+	NodeEventSelect   = 2
+	NodeEventValue    = 3
+	NodeEventCollapse = 4
+	NodeEventLinks    = 10
+	NodeEventDelete   = 11
+	NodeEventOrder    = 12
+)
+
+const (
+	nodeDY           = 20.0
+	nodeDYS          = 10.0
+	nodeItemSpacingY = 2.0
+)
 
 // Init binds the graphnode at its final address.
 func (n *GraphNode) Init() {
@@ -161,30 +228,193 @@ func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	rd.ViewScale = prev
 }
 
-// Graph node change events.
-const (
-	NodeEventMove     = 1
-	NodeEventSelect   = 2
-	NodeEventValue    = 3
-	NodeEventCollapse = 4
-	NodeEventLinks    = 10
-	NodeEventDelete   = 11
-	NodeEventOrder    = 12
-)
+// SocketPos is the screen position of a node's k-th socket.
+func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, ok bool) {
+	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
+		return 0, 0, false
+	}
 
-// State tracks a graph node's geometry and interactions.
-type State struct {
-	Inputs, Outputs  []*Port
-	X, Y, Width      float32 // graph units, y down
-	DragX0, DragY0   float32
-	BodyHeight       float32
-	Active, Selected bool
+	if _, ok := node.Socket(input, k); !ok {
+		return 0, 0, false
+	}
+
+	x, y = screenPoint(editor, node.SocketX(input), node.SocketY(input, k), scaleOf(editor))
+
+	return x, y, true
 }
 
-type view interface {
-	rasm.Widget
-	Pan() (float64, float64)
-	Zoom() float64
+// ScreenRect is where the editor draws a node's body, in screen pixels.
+func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
+	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
+		return 0, 0, 0, 0
+	}
+
+	g := &node.State
+	s := scaleOf(editor)
+
+	x, y = screenPoint(editor, g.X, g.Y, s)
+
+	return x, y, g.Width * s, node.GraphHeight() * s
+}
+
+// OutputPort stores the latest value and returns its synchronous publisher.
+func OutputPort[T any]() (*Port, func(T)) {
+	var value T
+
+	p := &Port{value: &value}
+
+	return p, func(v T) {
+		if p.sending {
+			return
+		}
+
+		value = v
+		p.sending = true
+
+		defer func() { p.sending = false }()
+
+		for _, target := range p.targets {
+			if target.source == p {
+				target.pending = false
+				target.receive(p)
+			}
+		}
+	}
+}
+
+// InputPort receives the linked output's value, or fallback on disconnection.
+func InputPort[T any](receive func(T), fallback T) *Port {
+	p := &Port{accepts: func(value any) bool {
+		_, ok := value.(*T)
+
+		return ok
+	}}
+
+	p.receive = func(source *Port) {
+		if receive == nil {
+			return
+		}
+
+		if source == nil {
+			receive(fallback)
+
+			return
+		}
+
+		value, ok := source.value.(*T)
+		if !ok {
+			panic("graphnode: incompatible port types")
+		}
+
+		receive(*value)
+	}
+
+	return p
+}
+
+// Compatible checks direction and value types for a link.
+func Compatible(out, in *Port) bool {
+	if out == nil || in == nil {
+		return out == in
+	}
+
+	return out.receive == nil && in.accepts != nil && in.accepts(out.value)
+}
+
+// SyncPorts rewires the graph before delivering pending changes.
+func SyncPorts(prev []*Port, next map[*Port]*Port, inputs []*Port) {
+	// Finish rewiring before callbacks can publish or change the graph again.
+	for _, in := range prev {
+		if next[in] == nil {
+			in.connect(nil)
+		}
+	}
+
+	for _, in := range inputs {
+		in.connect(next[in])
+	}
+
+	for _, in := range slices.Concat(prev, inputs) {
+		if in.pending {
+			in.pending = false
+			in.receive(in.source)
+		}
+	}
+}
+
+// Disconnect removes the input without notifying its receiver.
+func Disconnect(in *Port) {
+	in.connect(nil)
+
+	in.pending = false
+}
+
+// BindSocket associates a visual socket with a data endpoint.
+func BindSocket(name, typ string, port *Port) Socket {
+	return Socket{Name: name, Type: typ, port: port}
+}
+
+// Ports returns the endpoints in socket order.
+func Ports(sockets []Socket) []*Port {
+	var ports []*Port
+
+	for i, socket := range sockets {
+		if socket.port != nil {
+			if ports == nil {
+				ports = make([]*Port, len(sockets))
+			}
+
+			ports[i] = socket.port
+		}
+	}
+
+	return ports
+}
+
+// Inputs counts the input sockets encoded in the node items.
+func Inputs(n *GraphNode) int {
+	return encodedSocketCount(n, true)
+}
+
+// Outputs counts the output sockets encoded in the node items.
+func Outputs(n *GraphNode) int {
+	return encodedSocketCount(n, false)
+}
+
+// InputValue returns an int, a float or nil if the input has no field.
+func InputValue(n *GraphNode, index int) any {
+	if n == nil {
+		return nil
+	}
+
+	k := 0
+
+	for _, s := range n.Items {
+		p := strings.Split(s, "|")
+		if len(p) == 0 || p[0] != "i" {
+			continue
+		}
+
+		if k == index {
+			if len(p) < 4 || p[3] == "" {
+				return nil
+			}
+
+			if p[2] == "int" {
+				v, _ := strconv.Atoi(p[3])
+
+				return v
+			}
+
+			v, _ := strconv.ParseFloat(p[3], 64)
+
+			return v
+		}
+
+		k++
+	}
+
+	return nil
 }
 
 func scaleOf(editor view) float32 {
@@ -196,21 +426,6 @@ func screenPoint(editor view, x, y, scale float32) (screenX, screenY float32) {
 	r := editor.BaseWidget().LayoutRect
 
 	return r.Xmin + float32(panX) + x*scale, r.Ymin + float32(panY) + y*scale
-}
-
-const (
-	nodeDY           = 20.0
-	nodeDYS          = 10.0
-	nodeItemSpacingY = 2.0
-)
-
-// Sock is one parsed socket from a node's items.
-type Sock struct {
-	Input bool
-	Name  string
-	Type  string
-	Value string
-	Item  int // index in items
 }
 
 // sockParse parses "i|Name|type|value" or "o|Name|type".
@@ -325,101 +540,6 @@ func (n *GraphNode) SocketX(input bool) float32 {
 	return n.State.X + n.State.Width
 }
 
-// SocketPos is the screen position of a node's k-th socket.
-func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, ok bool) {
-	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
-		return 0, 0, false
-	}
-
-	if _, ok := node.Socket(input, k); !ok {
-		return 0, 0, false
-	}
-
-	x, y = screenPoint(editor, node.SocketX(input), node.SocketY(input, k), scaleOf(editor))
-
-	return x, y, true
-}
-
-// ScreenRect is where the editor draws a node's body, in screen pixels.
-func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
-	if node == nil || node.Parent() == nil || node.Parent() != rasm.BaseOf(editor) {
-		return 0, 0, 0, 0
-	}
-
-	g := &node.State
-	s := scaleOf(editor)
-
-	x, y = screenPoint(editor, g.X, g.Y, s)
-
-	return x, y, g.Width * s, node.GraphHeight() * s
-}
-
-// Port connects a visual socket to a typed source or receiver.
-type Port struct {
-	value   any
-	accepts func(any) bool
-	receive func(*Port)
-	source  *Port
-	targets []*Port
-	sending bool
-	pending bool
-}
-
-// OutputPort stores the latest value and returns its synchronous publisher.
-func OutputPort[T any]() (*Port, func(T)) {
-	var value T
-
-	p := &Port{value: &value}
-
-	return p, func(v T) {
-		if p.sending {
-			return
-		}
-
-		value = v
-		p.sending = true
-
-		defer func() { p.sending = false }()
-
-		for _, target := range p.targets {
-			if target.source == p {
-				target.pending = false
-				target.receive(p)
-			}
-		}
-	}
-}
-
-// InputPort receives the linked output's value, or fallback on disconnection.
-func InputPort[T any](receive func(T), fallback T) *Port {
-	p := &Port{accepts: func(value any) bool {
-		_, ok := value.(*T)
-
-		return ok
-	}}
-
-	p.receive = func(source *Port) {
-		if receive == nil {
-			return
-		}
-
-		if source == nil {
-			receive(fallback)
-
-			return
-		}
-
-		value, ok := source.value.(*T)
-		if !ok {
-			panic("graphnode: incompatible port types")
-		}
-
-		receive(*value)
-	}
-
-	return p
-}
-
 func (p *Port) connect(source *Port) {
 	if p.source == source {
 		return
@@ -435,43 +555,6 @@ func (p *Port) connect(source *Port) {
 	}
 
 	p.pending = true
-}
-
-// Compatible checks direction and value types for a link.
-func Compatible(out, in *Port) bool {
-	if out == nil || in == nil {
-		return out == in
-	}
-
-	return out.receive == nil && in.accepts != nil && in.accepts(out.value)
-}
-
-// SyncPorts rewires the graph before delivering pending changes.
-func SyncPorts(prev []*Port, next map[*Port]*Port, inputs []*Port) {
-	// Finish rewiring before callbacks can publish or change the graph again.
-	for _, in := range prev {
-		if next[in] == nil {
-			in.connect(nil)
-		}
-	}
-
-	for _, in := range inputs {
-		in.connect(next[in])
-	}
-
-	for _, in := range slices.Concat(prev, inputs) {
-		if in.pending {
-			in.pending = false
-			in.receive(in.source)
-		}
-	}
-}
-
-// Disconnect removes the input without notifying its receiver.
-func Disconnect(in *Port) {
-	in.connect(nil)
-
-	in.pending = false
 }
 
 // SetItems replaces the encoded sockets in display order.
@@ -605,36 +688,6 @@ func (n *GraphNode) geometryChanged() {
 	}
 }
 
-// Socket is one node input or output: a name and a type; only inputs use Value (a field on an unlinked socket).
-type Socket struct {
-	port  *Port
-	Name  string
-	Type  string // float, int, bool, vector, color, ...; empty uses the fallback color
-	Value *float64
-}
-
-// BindSocket associates a visual socket with a data endpoint.
-func BindSocket(name, typ string, port *Port) Socket {
-	return Socket{Name: name, Type: typ, port: port}
-}
-
-// Ports returns the endpoints in socket order.
-func Ports(sockets []Socket) []*Port {
-	var ports []*Port
-
-	for i, socket := range sockets {
-		if socket.port != nil {
-			if ports == nil {
-				ports = make([]*Port, len(sockets))
-			}
-
-			ports[i] = socket.port
-		}
-	}
-
-	return ports
-}
-
 func nodeClassColor(kind string) string {
 	switch kind {
 	case "input":
@@ -670,12 +723,6 @@ func nodeClassColor(kind string) string {
 	}
 
 	return "#4f4f4f"
-}
-
-// NodeValue is a changed socket.
-type NodeValue struct {
-	Index int
-	Value any
 }
 
 func graphNodeColor(o *GraphNode) colors.Color {
@@ -715,16 +762,6 @@ func graphNodeItems(o *GraphNode) []string {
 	return items
 }
 
-// Inputs counts the input sockets encoded in the node items.
-func Inputs(n *GraphNode) int {
-	return encodedSocketCount(n, true)
-}
-
-// Outputs counts the output sockets encoded in the node items.
-func Outputs(n *GraphNode) int {
-	return encodedSocketCount(n, false)
-}
-
 func encodedSocketCount(n *GraphNode, input bool) int {
 	if n == nil {
 		return 0
@@ -744,40 +781,4 @@ func encodedSocketCount(n *GraphNode, input bool) int {
 	}
 
 	return count
-}
-
-// InputValue returns an int, a float or nil if the input has no field.
-func InputValue(n *GraphNode, index int) any {
-	if n == nil {
-		return nil
-	}
-
-	k := 0
-
-	for _, s := range n.Items {
-		p := strings.Split(s, "|")
-		if len(p) == 0 || p[0] != "i" {
-			continue
-		}
-
-		if k == index {
-			if len(p) < 4 || p[3] == "" {
-				return nil
-			}
-
-			if p[2] == "int" {
-				v, _ := strconv.Atoi(p[3])
-
-				return v
-			}
-
-			v, _ := strconv.ParseFloat(p[3], 64)
-
-			return v
-		}
-
-		k++
-	}
-
-	return nil
 }

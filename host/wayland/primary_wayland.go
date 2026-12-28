@@ -16,12 +16,14 @@ import (
 // server-created, so their ids are registered by hand.
 type primaryDevice struct {
 	client.BaseProxy
+
 	h *hostState
 }
 
 // primaryOffer is one server-created wp_primary_selection_offer.
 type primaryOffer struct {
 	client.BaseProxy
+
 	h    *hostState
 	dead bool
 }

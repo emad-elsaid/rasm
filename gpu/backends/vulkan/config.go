@@ -6,8 +6,37 @@ package vulkan
 
 type sentinel string
 
-func (e sentinel) Error() string {
-	return string(e)
+// Config presizes the offscreen target and bounds the texture caches.
+// Sink.BeginFrame sets the real frame size, so the zero value is valid.
+type Config struct {
+	// Width and Height size the offscreen target before the first frame.
+	Width, Height int
+
+	// NoText disables the software-glyph text path, leaving TextFunc nil.
+	NoText bool
+
+	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
+	MaxTextures int
+
+	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
+	AtlasSize int
+	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
+	AtlasBytes int
+
+	// VertexBytes presizes the mapped vertex buffer; zero allocates on the first upload.
+	VertexBytes int
+
+	// Validation enables VK_LAYER_KHRONOS_validation when the loader has it,
+	// with a debug-utils messenger on stderr. Absent layer: skipped quietly.
+	Validation bool
+
+	// Display is an Xlib Display* and Window is the window id on that
+	// display. When Display is non-zero the instance enables VK_KHR_surface
+	// and VK_KHR_xlib_surface, creates a surface for Window and Present
+	// blits the last frame into a VK_KHR_swapchain image. Zero keeps the
+	// backend headless and Present reports ErrNoWindowSurface.
+	Display uintptr
+	Window  uintptr
 }
 
 const (
@@ -46,42 +75,13 @@ const (
 	ErrNoFormat sentinel = "vulkan: no supported surface format"
 )
 
-// Config presizes the offscreen target and bounds the texture caches.
-// Sink.BeginFrame sets the real frame size, so the zero value is valid.
-type Config struct {
-	// Width and Height size the offscreen target before the first frame.
-	Width, Height int
-
-	// NoText disables the software-glyph text path, leaving TextFunc nil.
-	NoText bool
-
-	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
-	MaxTextures int
-
-	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
-	AtlasSize int
-	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
-	AtlasBytes int
-
-	// VertexBytes presizes the mapped vertex buffer; zero allocates on the first upload.
-	VertexBytes int
-
-	// Validation enables VK_LAYER_KHRONOS_validation when the loader has it,
-	// with a debug-utils messenger on stderr. Absent layer: skipped quietly.
-	Validation bool
-
-	// Display is an Xlib Display* and Window is the window id on that
-	// display. When Display is non-zero the instance enables VK_KHR_surface
-	// and VK_KHR_xlib_surface, creates a surface for Window and Present
-	// blits the last frame into a VK_KHR_swapchain image. Zero keeps the
-	// backend headless and Present reports ErrNoWindowSurface.
-	Display uintptr
-	Window  uintptr
-}
-
 const (
 	// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
 	ErrDmabufFrame sentinel = "vulkan: frame is in a dmabuf image"
 	// ErrNoDmabuf reports a device or driver without dmabuf export support.
 	ErrNoDmabuf sentinel = "vulkan: dmabuf export unsupported"
 )
+
+func (e sentinel) Error() string {
+	return string(e)
+}

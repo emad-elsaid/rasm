@@ -14,14 +14,6 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-const (
-	drmFormatARGB8888 uint32 = 0x34325241
-	drmFormatXRGB8888 uint32 = 0x34325258
-	drmModLinear      uint64 = 0
-	drmModInvalid     uint64 = 0x00ffffffffffffff
-	dmabufMaxPlanes          = 4
-)
-
 // dmabufFormat is one fourcc and the modifiers the compositor imports for it.
 type dmabufFormat struct {
 	Fourcc    uint32
@@ -37,6 +29,7 @@ type dmabufPlane struct {
 // dmabufGlobal is zwp_linux_dmabuf_v1; v3 modifier events arrive here.
 type dmabufGlobal struct {
 	client.BaseProxy
+
 	version  uint32
 	mu       sync.Mutex
 	formats  []dmabufFormat
@@ -45,11 +38,20 @@ type dmabufGlobal struct {
 
 // dmabufParams is zwp_linux_buffer_params_v1.
 type dmabufParams struct {
-	probe *dmabufSet
 	client.BaseProxy
-	h    *hostState
-	done func(*client.Buffer, bool) // async create result; nil for create_immed
+
+	probe *dmabufSet
+	h     *hostState
+	done  func(*client.Buffer, bool) // async create result; nil for create_immed
 }
+
+const (
+	drmFormatARGB8888 uint32 = 0x34325241
+	drmFormatXRGB8888 uint32 = 0x34325258
+	drmModLinear      uint64 = 0
+	drmModInvalid     uint64 = 0x00ffffffffffffff
+	dmabufMaxPlanes          = 4
+)
 
 func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {

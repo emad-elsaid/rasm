@@ -11,30 +11,11 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-func svgTint(kind int8) [4]float32 {
-	return [9][4]float32{
-		{0, 0, 0, 0},
-		{0xcc / 255.0, 0xcc / 255.0, 0xcc / 255.0, 1}, // scene
-		{1, 1, 1, 1}, // collection
-		{0xe1 / 255.0, 0x96 / 255.0, 0x58 / 255.0, 1}, // object
-		{0x00 / 255.0, 0xd4 / 255.0, 0xa3 / 255.0, 1}, // object data
-		{0x74 / 255.0, 0xa2 / 255.0, 0xff / 255.0, 1}, // modifier
-		{0xcc / 255.0, 0x66 / 255.0, 0x70 / 255.0, 1}, // shading
-		{0xcc / 255.0, 0xad / 255.0, 0x63 / 255.0, 1}, // folder
-		{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
-	}[kind]
-}
-
 type cacheKey struct {
 	name  string
 	size  int
 	color uint32
 }
-
-const (
-	svgCacheMax   = 1024
-	svgCacheBytes = svgCacheMax * 64 * 64 * 4
-)
 
 // Cache reuses up to 1024 bitmaps and 16 MiB of pixels on one UI goroutine.
 type Cache struct {
@@ -52,6 +33,25 @@ type cacheEntry struct {
 	pixmap *gpu.Pixmap
 	recent *list.Element
 	bytes  int
+}
+
+const (
+	svgCacheMax   = 1024
+	svgCacheBytes = svgCacheMax * 64 * 64 * 4
+)
+
+func svgTint(kind int8) [4]float32 {
+	return [9][4]float32{
+		{0, 0, 0, 0},
+		{0xcc / 255.0, 0xcc / 255.0, 0xcc / 255.0, 1}, // scene
+		{1, 1, 1, 1}, // collection
+		{0xe1 / 255.0, 0x96 / 255.0, 0x58 / 255.0, 1}, // object
+		{0x00 / 255.0, 0xd4 / 255.0, 0xa3 / 255.0, 1}, // object data
+		{0x74 / 255.0, 0xa2 / 255.0, 0xff / 255.0, 1}, // modifier
+		{0xcc / 255.0, 0x66 / 255.0, 0x70 / 255.0, 1}, // shading
+		{0xcc / 255.0, 0xad / 255.0, 0x63 / 255.0, 1}, // folder
+		{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
+	}[kind]
 }
 
 func rasterizeSVG(icon artwork, size int) *image.RGBA {

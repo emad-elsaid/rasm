@@ -35,17 +35,6 @@ func TestMain(m *testing.M) {
 	}
 }
 
-func mainThread(f func()) {
-	done := make(chan struct{})
-	onMain <- func() {
-		defer close(done)
-
-		f()
-	}
-
-	<-done
-}
-
 func TestWindow_RunFor(t *testing.T) {
 	t.Run("live resize failure", func(t *testing.T) {
 		t.Setenv(selection.RendererEnv, selection.Software)
@@ -267,70 +256,6 @@ func TestWindow_Pace(t *testing.T) {
 	require.True(t, idle.IsZero())
 }
 
-func click(w *Window, p point) {
-	for _, kind := range []int{1, 2} {
-		e := send(
-			class("NSEvent"),
-			"mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:",
-			kind,
-			p,
-			0,
-			0.0,
-			int(w.Handle()),
-			0,
-			kind,
-			1,
-			float32(1),
-		)
-		send(w.id, "sendEvent:", e)
-	}
-}
-
-func typeX(w *Window) bool {
-	var released bool
-
-	w.ctx.Root.SetEvents(true)
-
-	w.ctx.Tap = func(e rasm.Event) {
-		if up, ok := e.(rasm.KeyReleaseEvent); ok && up.Keysym == "x" {
-			released = true
-		}
-	}
-
-	for _, kind := range []int{10, 11} {
-		e := send(
-			class("NSEvent"),
-			"keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
-			kind,
-			point{},
-			0,
-			0.0,
-			int(w.Handle()),
-			0,
-			str("x"),
-			str("x"),
-			false,
-			uint16(7),
-		)
-		send(w.id, "sendEvent:", e)
-	}
-
-	return released
-}
-
-func pasteboardRoundTrip() bool {
-	p := send(class("NSPasteboard"), "pasteboardWithUniqueName")
-	defer send(p, "releaseGlobally")
-
-	const value = "é日本🌍\nsecond line"
-
-	writePasteboard(p, value)
-
-	s, ok := readPasteboard(p)
-
-	return ok && s == value
-}
-
 func TestWindow_Free(t *testing.T) {
 	var (
 		err                  error
@@ -392,59 +317,6 @@ func TestWindow_Free(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, registered, "registered windows after Free")
 	require.Zero(t, retained, "AppKit content views retained after Free")
-}
-
-func retainedViews(t *testing.T, weak objc.ID, ids map[objc.ID]int) int {
-	t.Helper()
-
-	views := send(weak, "allObjects")
-
-	retained := get[int](views, "count")
-	for i := range retained {
-		v := send(views, "objectAtIndex:", i)
-		t.Logf(
-			"view %d: window=%x parent=%x layer=%x",
-			ids[v],
-			send(v, "window"),
-			send(v, "superview"),
-			send(v, "layer"),
-		)
-	}
-
-	return retained
-}
-
-func drainClosedViews(app *Application, weak objc.ID) error {
-	if err := app.start(); err != nil {
-		return err
-	}
-
-	defer app.Close()
-
-	end := time.Now().Add(2 * time.Second)
-
-	for {
-		drain := pool()
-		count := get[int](send(weak, "allObjects"), "count")
-
-		drain()
-
-		if count == 0 || time.Now().After(end) {
-			return nil
-		}
-
-		drain = pool()
-
-		until := send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.01)
-		e := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
-
-		if e != 0 {
-			send(app.id, "sendEvent:", e)
-		}
-
-		send(app.id, "updateWindows")
-		drain()
-	}
 }
 
 func TestWindow_UpdateBacking(t *testing.T) {
@@ -610,4 +482,132 @@ func TestNewWindow(t *testing.T) {
 		require.True(t, fired, "timer")
 		require.False(t, canceled, "stopped timer")
 	})
+}
+
+func mainThread(f func()) {
+	done := make(chan struct{})
+	onMain <- func() {
+		defer close(done)
+
+		f()
+	}
+
+	<-done
+}
+
+func click(w *Window, p point) {
+	for _, kind := range []int{1, 2} {
+		e := send(
+			class("NSEvent"),
+			"mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:",
+			kind,
+			p,
+			0,
+			0.0,
+			int(w.Handle()),
+			0,
+			kind,
+			1,
+			float32(1),
+		)
+		send(w.id, "sendEvent:", e)
+	}
+}
+
+func typeX(w *Window) bool {
+	var released bool
+
+	w.ctx.Root.SetEvents(true)
+
+	w.ctx.Tap = func(e rasm.Event) {
+		if up, ok := e.(rasm.KeyReleaseEvent); ok && up.Keysym == "x" {
+			released = true
+		}
+	}
+
+	for _, kind := range []int{10, 11} {
+		e := send(
+			class("NSEvent"),
+			"keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
+			kind,
+			point{},
+			0,
+			0.0,
+			int(w.Handle()),
+			0,
+			str("x"),
+			str("x"),
+			false,
+			uint16(7),
+		)
+		send(w.id, "sendEvent:", e)
+	}
+
+	return released
+}
+
+func pasteboardRoundTrip() bool {
+	p := send(class("NSPasteboard"), "pasteboardWithUniqueName")
+	defer send(p, "releaseGlobally")
+
+	const value = "é日本🌍\nsecond line"
+
+	writePasteboard(p, value)
+
+	s, ok := readPasteboard(p)
+
+	return ok && s == value
+}
+
+func retainedViews(t *testing.T, weak objc.ID, ids map[objc.ID]int) int {
+	t.Helper()
+
+	views := send(weak, "allObjects")
+
+	retained := get[int](views, "count")
+	for i := range retained {
+		v := send(views, "objectAtIndex:", i)
+		t.Logf(
+			"view %d: window=%x parent=%x layer=%x",
+			ids[v],
+			send(v, "window"),
+			send(v, "superview"),
+			send(v, "layer"),
+		)
+	}
+
+	return retained
+}
+
+func drainClosedViews(app *Application, weak objc.ID) error {
+	if err := app.start(); err != nil {
+		return err
+	}
+
+	defer app.Close()
+
+	end := time.Now().Add(2 * time.Second)
+
+	for {
+		drain := pool()
+		count := get[int](send(weak, "allObjects"), "count")
+
+		drain()
+
+		if count == 0 || time.Now().After(end) {
+			return nil
+		}
+
+		drain = pool()
+
+		until := send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.01)
+		e := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
+
+		if e != 0 {
+			send(app.id, "sendEvent:", e)
+		}
+
+		send(app.id, "updateWindows")
+		drain()
+	}
 }

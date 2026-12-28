@@ -14,13 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func child() *text.Text {
-	c := rasm.Init(&text.Text{String: "A"})
-	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
-
-	return c
-}
-
 func TestLayout_Arrange(t *testing.T) {
 	const zero = ZeroBasis
 
@@ -580,4 +573,11 @@ func TestLayout_SetItem(t *testing.T) {
 	other := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 	require.Equal(t, Item{}, f.Item(c))
 	require.Equal(t, Item{}, other.Item(c))
+}
+
+func child() *text.Text {
+	c := rasm.Init(&text.Text{String: "A"})
+	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
+
+	return c
 }

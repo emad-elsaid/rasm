@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+type hitMetrics struct {
+	fonts *Resources
+	run   bool
+}
+
 func BenchmarkEditor_Key(b *testing.B) {
 	for _, tc := range []struct {
 		name string
@@ -40,11 +45,6 @@ func BenchmarkEditor_Key(b *testing.B) {
 			runtime.KeepAlive(paste)
 		})
 	}
-}
-
-type hitMetrics struct {
-	fonts *Resources
-	run   bool
 }
 
 func (m hitMetrics) TextLayout(s string, _ bool) *Run {

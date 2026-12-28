@@ -27,10 +27,6 @@ func TestTexSample(t *testing.T) {
 	tex.Free()
 }
 
-func meshQuad(v0, v1, v2, v3 MeshVertex) []MeshVertex {
-	return []MeshVertex{v0, v1, v2, v3}
-}
-
 func TestRaster_Mesh(t *testing.T) {
 	t.Run("MeshFlatQuad", func(t *testing.T) {
 		r := NewRaster(20, 20)
@@ -190,6 +186,10 @@ func TestRaster_Mesh32(t *testing.T) {
 		require.Equal(t, 0, clampIndex(0))
 		require.Equal(t, maxInt, clampIndex(math.MaxUint64))
 	})
+}
+
+func meshQuad(v0, v1, v2, v3 MeshVertex) []MeshVertex {
+	return []MeshVertex{v0, v1, v2, v3}
 }
 
 // meshSinkScene draws the same meshes directly and through a SoftwareBackend.

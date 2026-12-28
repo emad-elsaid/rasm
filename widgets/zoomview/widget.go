@@ -25,9 +25,10 @@ type Point struct {
 
 // ZoomView clips a child and keeps annotations in its local coordinate system.
 type ZoomView struct {
+	rasm.Base
+
 	caption text.Text
 	scene   rasm.ChildList
-	rasm.Base
 
 	Content            rasm.Widget
 	Rulers             bool
@@ -43,6 +44,21 @@ type ZoomView struct {
 	selected           Selection
 	measurement        Selection
 }
+
+type tool int
+
+// Selection is an implicitly closed box or freehand polygon in content coordinates.
+type Selection []Point
+
+const (
+	idle tool = iota
+	pan
+	measure
+	box
+	lasso
+	vertical
+	horizontal
+)
 
 // Init binds the zoomview at its final address.
 func (v *ZoomView) Init() {
@@ -526,21 +542,6 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	rd.Fill(float32(left), float32(top), float32(width), float32(height), rd.Theme.NodeBody)
 	v.caption.Paint(rd, rasm.Pixels(left, top, width, height), title, rd.Theme.Text, rasm.AlignCenter, rd.Pad())
 }
-
-type tool int
-
-const (
-	idle tool = iota
-	pan
-	measure
-	box
-	lasso
-	vertical
-	horizontal
-)
-
-// Selection is an implicitly closed box or freehand polygon in content coordinates.
-type Selection []Point
 
 // Contains tests a point against the polygon using the even-odd rule.
 func (s Selection) Contains(p Point) bool {

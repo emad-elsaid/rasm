@@ -16,23 +16,6 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-// dmabufEnv set to 0 forces the readback path.
-const dmabufEnv = "RASM_WAYLAND_DMABUF"
-
-const dmabufBuffers = 3
-
-const dmabufNegotiationTimeout = 3 * time.Second
-
-const (
-	errNoCompDmabuf   sentinel = "compositor offers no ARGB8888 dmabuf"
-	errNoExport       sentinel = "renderer exports no ARGB8888 dmabuf"
-	errNoCommonMod    sentinel = "no ARGB8888 modifier shared by compositor and renderer"
-	errDeviceMismatch sentinel = "compositor and renderer devices differ and no tranche targets the renderer"
-	errDmabufDisabled sentinel = dmabufEnv + "=0"
-	errNoDmabufGlobal sentinel = "compositor has no zwp_linux_dmabuf_v1"
-	errProbeFailed    sentinel = "compositor rejected every modifier"
-)
-
 // dmabufSource is a presenter that can render into exported dmabuf images.
 type dmabufSource interface {
 	gpu.Readback
@@ -50,6 +33,41 @@ type dmabufOffer struct {
 	HasMain  bool
 	Tranches []dmabufTranche
 }
+
+// dmabufSet is one window's exported images and their wl_buffers.
+type dmabufSet struct {
+	missed   [dmabufBuffers]image.Rectangle
+	repair   image.Rectangle
+	changed  image.Rectangle
+	w, h     int
+	cands    []uint64
+	mod      uint64
+	match    string
+	bufs     []*client.Buffer
+	busy     []bool
+	last     int
+	pending  int
+	creating bool
+	failed   bool
+	ready    bool
+}
+
+// dmabufEnv set to 0 forces the readback path.
+const dmabufEnv = "RASM_WAYLAND_DMABUF"
+
+const dmabufBuffers = 3
+
+const dmabufNegotiationTimeout = 3 * time.Second
+
+const (
+	errNoCompDmabuf   sentinel = "compositor offers no ARGB8888 dmabuf"
+	errNoExport       sentinel = "renderer exports no ARGB8888 dmabuf"
+	errNoCommonMod    sentinel = "no ARGB8888 modifier shared by compositor and renderer"
+	errDeviceMismatch sentinel = "compositor and renderer devices differ and no tranche targets the renderer"
+	errDmabufDisabled sentinel = dmabufEnv + "=0"
+	errNoDmabufGlobal sentinel = "compositor has no zwp_linux_dmabuf_v1"
+	errProbeFailed    sentinel = "compositor rejected every modifier"
+)
 
 // dmabufNegotiate returns the modifiers to try in order (tiled first, LINEAR last)
 // and the device match: "main", "tranche" (hybrid GPU) or "unknown".
@@ -117,24 +135,6 @@ func (o dmabufOffer) commonModifiers(supported, devices []uint64) ([]uint64, boo
 	}
 
 	return mods, sawARGB
-}
-
-// dmabufSet is one window's exported images and their wl_buffers.
-type dmabufSet struct {
-	missed   [dmabufBuffers]image.Rectangle
-	repair   image.Rectangle
-	changed  image.Rectangle
-	w, h     int
-	cands    []uint64
-	mod      uint64
-	match    string
-	bufs     []*client.Buffer
-	busy     []bool
-	last     int
-	pending  int
-	creating bool
-	failed   bool
-	ready    bool
 }
 
 // acquire picks a buffer the compositor is not holding, round-robin; -1 when none.

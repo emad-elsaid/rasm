@@ -17,6 +17,7 @@ import (
 // Fsmenu displays one category of file browser places.
 type Fsmenu struct {
 	rasm.Base
+
 	layout   flex.Layout
 	buttons  rasm.ChildList
 	browser  *filelist.Browser

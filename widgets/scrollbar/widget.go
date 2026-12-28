@@ -19,6 +19,7 @@ type Scrollbar struct {
 	rasm.Base
 	tooltip.Support
 	rasm.ChangeHook
+
 	Value, Factor float64
 	NoUndo        bool
 	Horizontal    bool

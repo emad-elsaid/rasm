@@ -2,13 +2,13 @@
 
 package gpu
 
-// Each tile shares samples between adjacent cells and subdivision levels.
-const sphereSide = 8
-
 type sphereTile struct {
 	x, y, w, h int
 	sample     [sphereSide + 1][sphereSide + 1][4]float32
 }
+
+// Each tile shares samples between adjacent cells and subdivision levels.
+const sphereSide = 8
 
 func (t *sphereTile) emit(b *streamBatch, x, y, size int) {
 	if x >= t.w || y >= t.h {

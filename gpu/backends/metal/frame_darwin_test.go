@@ -11,40 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func scene(s gpu.Sink, w, h int, tex *gpu.Texture) {
-	s.BeginFrame(w, h)
-	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
-	s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
-
-	green := [4]float32{0, 1, 0, 0.5}
-	s.Triangles([][2]float32{{5, 7}, {23, 7}, {5, 21}}, [][4]float32{green, green, green})
-
-	img := &gpu.Pixmap{
-		W:   2,
-		H:   2,
-		Key: gpu.NewPixmapKey(),
-		PX:  []uint32{0xffffffff, 0xff00ff00, 0xffff0000, 0xff000000},
-	}
-	s.Image(30, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
-	s.Mesh([]gpu.MeshVertex{
-		{X: 49, Y: 5, Col: 0xffffffff}, {X: 62, Y: 5, Col: 0xffffffff}, {X: 49, Y: 22, Col: 0xffffffff},
-	}, []uint32{0, 1, 2}, tex, gpu.MeshNearest, 0, 0)
-	s.Font("", 0)
-	s.Text(4, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
-	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
-	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
-
-	_ = s.EndFrame()
-}
-
-func partialClear(s gpu.Sink, w, h int) {
-	s.BeginFrame(w, h)
-	s.Scissor(1, 1, 2, 2)
-	s.ClearRect(0, 0, w, h, [4]float32{0, 1, 0, 1})
-
-	_ = s.EndFrame()
-}
-
 func TestBackend_ReadFrame(t *testing.T) {
 	back, err := New()
 	require.NoError(t, err)
@@ -115,4 +81,38 @@ func TestBackend_ReadFrame(t *testing.T) {
 		require.Equal(t, got[0], updated[0])
 		require.Equal(t, got[5*w:], updated[5*w:])
 	}
+}
+
+func scene(s gpu.Sink, w, h int, tex *gpu.Texture) {
+	s.BeginFrame(w, h)
+	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
+	s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
+
+	green := [4]float32{0, 1, 0, 0.5}
+	s.Triangles([][2]float32{{5, 7}, {23, 7}, {5, 21}}, [][4]float32{green, green, green})
+
+	img := &gpu.Pixmap{
+		W:   2,
+		H:   2,
+		Key: gpu.NewPixmapKey(),
+		PX:  []uint32{0xffffffff, 0xff00ff00, 0xffff0000, 0xff000000},
+	}
+	s.Image(30, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
+	s.Mesh([]gpu.MeshVertex{
+		{X: 49, Y: 5, Col: 0xffffffff}, {X: 62, Y: 5, Col: 0xffffffff}, {X: 49, Y: 22, Col: 0xffffffff},
+	}, []uint32{0, 1, 2}, tex, gpu.MeshNearest, 0, 0)
+	s.Font("", 0)
+	s.Text(4, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
+	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
+	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
+
+	_ = s.EndFrame()
+}
+
+func partialClear(s gpu.Sink, w, h int) {
+	s.BeginFrame(w, h)
+	s.Scissor(1, 1, 2, 2)
+	s.ClearRect(0, 0, w, h, [4]float32{0, 1, 0, 1})
+
+	_ = s.EndFrame()
 }

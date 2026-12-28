@@ -17,8 +17,8 @@ import (
 
 type presenterError string
 
-func (e presenterError) Error() string {
-	return string(e)
+type xDisplay struct {
+	lib, handle, closeDisplay uintptr
 }
 
 const (
@@ -27,6 +27,10 @@ const (
 	// ErrNoGLPresenter means this window cannot use a GPU presenter.
 	ErrNoGLPresenter presenterError = "x11: GPU presenter unavailable"
 )
+
+func (e presenterError) Error() string {
+	return string(e)
+}
 
 // RendererCandidates lists the X11 renderers in priority order.
 func RendererCandidates() []selection.RendererOption {
@@ -45,10 +49,6 @@ func requestedRenderer(name string) (string, error) {
 	}
 
 	return mode, nil
-}
-
-type xDisplay struct {
-	lib, handle, closeDisplay uintptr
 }
 
 func openXDisplay() (*xDisplay, error) {

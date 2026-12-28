@@ -17,16 +17,19 @@ import (
 
 // List presents scrollable rows with optional selection marks.
 type List struct {
-	OnChange func(index int)
-	OnRename func(index int, name string)
 	rasm.Base
 	rows.Editable
+
+	OnChange    func(index int)
+	OnRename    func(index int, name string)
 	Items       []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo      bool
 	Value       float64
 	Marks       []byte
 	sparseMarks map[int]bool
 }
+
+type model struct{ List *List }
 
 // Init binds the list at its final address.
 func (w *List) Init() {
@@ -158,8 +161,6 @@ func Columns(n, x0, w int) [17]int {
 func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]uint8 {
 	return rows.DrawItem(rd, key, rect, state)
 }
-
-type model struct{ List *List }
 
 func (m model) Count() int {
 	w := m.List

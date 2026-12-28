@@ -11,28 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func scene(s gpu.Sink, w, h int, id *gpu.Texture) {
-	s.BeginFrame(w, h)
-	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
-	s.ClearRect(3, 3, 20, 20, [4]float32{1, 0, 0, 1})
-	s.ClearRect(3, 3, 1, 1, [4]float32{1, 0, 0, 0.5})
-
-	c := [4]float32{0, 1, 0, 0.5}
-	s.Triangles([][2]float32{{5, 5}, {21, 5}, {5, 21}}, [][4]float32{c, c, c})
-
-	img := &gpu.Pixmap{W: 2, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff00ff00, 0xffff0000}}
-	s.Image(24, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
-	s.Mesh([]gpu.MeshVertex{
-		{X: 44, Y: 5, Col: 0xffffffff}, {X: 60, Y: 5, Col: 0xffffffff}, {X: 44, Y: 21, Col: 0xffffffff},
-	}, []uint32{0, 1, 2}, id, gpu.MeshNearest, 0, 0)
-	s.Font("", 0)
-	s.Text(3, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
-	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
-	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
-
-	_ = s.EndFrame()
-}
-
 func TestBackend_ReadFrame(t *testing.T) {
 	b, err := New(0)
 	require.NoError(t, err)
@@ -82,6 +60,28 @@ func TestBackend_ReadFrame(t *testing.T) {
 		require.Equal(t, got[0], updated[0])
 		require.Equal(t, got[3*w:], updated[3*w:])
 	}
+}
+
+func scene(s gpu.Sink, w, h int, id *gpu.Texture) {
+	s.BeginFrame(w, h)
+	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
+	s.ClearRect(3, 3, 20, 20, [4]float32{1, 0, 0, 1})
+	s.ClearRect(3, 3, 1, 1, [4]float32{1, 0, 0, 0.5})
+
+	c := [4]float32{0, 1, 0, 0.5}
+	s.Triangles([][2]float32{{5, 5}, {21, 5}, {5, 21}}, [][4]float32{c, c, c})
+
+	img := &gpu.Pixmap{W: 2, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff00ff00, 0xffff0000}}
+	s.Image(24, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
+	s.Mesh([]gpu.MeshVertex{
+		{X: 44, Y: 5, Col: 0xffffffff}, {X: 60, Y: 5, Col: 0xffffffff}, {X: 44, Y: 21, Col: 0xffffffff},
+	}, []uint32{0, 1, 2}, id, gpu.MeshNearest, 0, 0)
+	s.Font("", 0)
+	s.Text(3, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
+	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
+	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
+
+	_ = s.EndFrame()
 }
 
 func compareInk(t *testing.T, got, want []uint32, w int) {

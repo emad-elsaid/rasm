@@ -21,6 +21,7 @@ import (
 // IDSelector combines a data-block name, a browser and a fake-user toggle.
 type IDSelector struct {
 	rasm.Base
+
 	Browse    dropdown.Dropdown
 	Name      textfield.TextField
 	FakeUser  toggle.Toggle

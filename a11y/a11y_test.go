@@ -42,24 +42,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig(t *testing.T) (*rasm.Context, *column.Column) {
-	t.Helper()
+type sparseRows struct{ rasm.Base }
 
-	return coretest.A11yRig(t, &column.Column{})
-}
+type nestedFrame struct {
+	rasm.Base
 
-func a11yByID(t *testing.T, nodes []a11y.Node, id a11y.ID) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.ID == id {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with id %v", id)
-
-	return a11y.Node{}
+	run func()
 }
 
 func TestWanted(t *testing.T) {
@@ -115,17 +103,6 @@ func TestWanted(t *testing.T) {
 
 	nodes, _ = a11y.Tree(ctx, "Window")
 	require.NotEmpty(t, nodes)
-}
-
-type sparseRows struct{ rasm.Base }
-
-func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
-	if i%65536 == 0 {
-		r.Role = a11y.RoleButton
-		r.Name = "row"
-	}
-
-	return i <= 65536
 }
 
 func TestTree(t *testing.T) {
@@ -784,19 +761,6 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 }
 
-type nestedFrame struct {
-	rasm.Base
-	run func()
-}
-
-func (*nestedFrame) Measure(*rasm.Renderer) (width, height float32) {
-	return 20, 20
-}
-
-func (f *nestedFrame) Frame() {
-	f.run()
-}
-
 func TestPublish(t *testing.T) {
 	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
 		ctx, root := a11yRig(t)
@@ -956,63 +920,6 @@ func TestPublish(t *testing.T) {
 		a11y.Publish(ctx, "Window")
 		require.Positive(t, got)
 	})
-}
-
-// a11yNoNaN makes the unbounded range comparable (NaN != NaN).
-func a11yNoNaN(nodes []a11y.Node) []a11y.Node {
-	out := append([]a11y.Node(nil), nodes...)
-	for i := range out {
-		if math.IsNaN(out[i].Min) {
-			out[i].Min = 0
-		}
-
-		if math.IsNaN(out[i].Max) {
-			out[i].Max = 0
-		}
-	}
-
-	return out
-}
-
-func a11yIndex(nodes []a11y.Node, id a11y.ID) int {
-	for i := range nodes {
-		if nodes[i].ID == id {
-			return i
-		}
-	}
-
-	return -1
-}
-
-func a11yCountID(nodes []a11y.Node, id a11y.ID) int {
-	count := 0
-
-	for i := range nodes {
-		if nodes[i].ID == id {
-			count++
-		}
-	}
-
-	return count
-}
-
-func actionSession(t *testing.T, w rasm.Widget, width, height int) *coretest.Session {
-	t.Helper()
-
-	s := coretest.New(w, width, height)
-	t.Cleanup(s.Close)
-	a11y.Install(s.Ctx)
-	s.Frame()
-
-	return s
-}
-
-func clickItem(t *testing.T, s *coretest.Session, name string) *a11y.Request {
-	t.Helper()
-
-	nodes, _ := a11y.Tree(s.Ctx, "")
-
-	return &a11y.Request{ID: coretest.A11yByName(t, nodes, name).ID, Action: a11y.Click}
 }
 
 func TestAction(t *testing.T) {
@@ -1308,6 +1215,117 @@ func TestAction(t *testing.T) {
 	})
 }
 
+func TestInstall(t *testing.T) {
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
+
+	defer ctx.Free()
+
+	require.True(t, a11y.Install(ctx))
+	require.False(t, a11y.Install(ctx))
+
+	calls := 0
+
+	ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
+
+	_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+	require.NoError(t, drawErr)
+	require.Equal(t, 1, calls)
+}
+
+func a11yRig(t *testing.T) (*rasm.Context, *column.Column) {
+	t.Helper()
+
+	return coretest.A11yRig(t, &column.Column{})
+}
+
+func a11yByID(t *testing.T, nodes []a11y.Node, id a11y.ID) a11y.Node {
+	t.Helper()
+
+	for _, n := range nodes {
+		if n.ID == id {
+			return n
+		}
+	}
+
+	t.Fatalf("no accessibility node with id %v", id)
+
+	return a11y.Node{}
+}
+
+func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
+	if i%65536 == 0 {
+		r.Role = a11y.RoleButton
+		r.Name = "row"
+	}
+
+	return i <= 65536
+}
+
+func (*nestedFrame) Measure(*rasm.Renderer) (width, height float32) {
+	return 20, 20
+}
+
+func (f *nestedFrame) Frame() {
+	f.run()
+}
+
+// a11yNoNaN makes the unbounded range comparable (NaN != NaN).
+func a11yNoNaN(nodes []a11y.Node) []a11y.Node {
+	out := append([]a11y.Node(nil), nodes...)
+	for i := range out {
+		if math.IsNaN(out[i].Min) {
+			out[i].Min = 0
+		}
+
+		if math.IsNaN(out[i].Max) {
+			out[i].Max = 0
+		}
+	}
+
+	return out
+}
+
+func a11yIndex(nodes []a11y.Node, id a11y.ID) int {
+	for i := range nodes {
+		if nodes[i].ID == id {
+			return i
+		}
+	}
+
+	return -1
+}
+
+func a11yCountID(nodes []a11y.Node, id a11y.ID) int {
+	count := 0
+
+	for i := range nodes {
+		if nodes[i].ID == id {
+			count++
+		}
+	}
+
+	return count
+}
+
+func actionSession(t *testing.T, w rasm.Widget, width, height int) *coretest.Session {
+	t.Helper()
+
+	s := coretest.New(w, width, height)
+	t.Cleanup(s.Close)
+	a11y.Install(s.Ctx)
+	s.Frame()
+
+	return s
+}
+
+func clickItem(t *testing.T, s *coretest.Session, name string) *a11y.Request {
+	t.Helper()
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+
+	return &a11y.Request{ID: coretest.A11yByName(t, nodes, name).ID, Action: a11y.Click}
+}
+
 func checkHostAction(t *testing.T, ctx *rasm.Context, id a11y.ID) {
 	t.Helper()
 
@@ -1326,21 +1344,4 @@ func checkHostAction(t *testing.T, ctx *rasm.Context, id a11y.ID) {
 	require.NotNil(t, got)
 	require.Equal(t, uint64(8), got.ID.Key)
 	require.Equal(t, a11y.Click, got.Action)
-}
-
-func TestInstall(t *testing.T) {
-	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
-
-	defer ctx.Free()
-
-	require.True(t, a11y.Install(ctx))
-	require.False(t, a11y.Install(ctx))
-
-	calls := 0
-
-	ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
-
-	_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
-	require.NoError(t, drawErr)
-	require.Equal(t, 1, calls)
 }

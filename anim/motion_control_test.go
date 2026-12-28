@@ -8,6 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type hiddenTarget struct {
+	testTarget
+
+	hidden bool
+}
+
 func TestPlayer_CancelOwner(t *testing.T) {
 	player := testPlayer()
 
@@ -249,11 +255,6 @@ func TestPlayer_Reset(t *testing.T) {
 	require.False(t, player.Active())
 	require.False(t, player.Tick(tickTime(time.Second)))
 	require.Equal(t, time.Duration(0), m.TotalTime())
-}
-
-type hiddenTarget struct {
-	testTarget
-	hidden bool
 }
 
 func (o *hiddenTarget) AnimationVisible() bool {

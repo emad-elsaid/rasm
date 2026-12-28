@@ -11,12 +11,12 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
-const glFramebuffer = 0x8d40
-
 type surface struct {
 	b       *Backend
 	tex, fb js.Value
 }
+
+const glFramebuffer = 0x8d40
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	gl := s.b.gl

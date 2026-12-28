@@ -25,6 +25,8 @@ type HeadlessSurface struct {
 	frames int
 }
 
+var _ Surface = (*HeadlessSurface)(nil)
+
 // NewHeadlessSurface returns an empty surface.
 func NewHeadlessSurface(w, h int) *HeadlessSurface {
 	return &HeadlessSurface{w: max(1, w), h: max(1, h)}
@@ -62,5 +64,3 @@ func (s *HeadlessSurface) Frames() int {
 func (s *HeadlessSurface) Close() {
 	s.raster = nil
 }
-
-var _ Surface = (*HeadlessSurface)(nil)

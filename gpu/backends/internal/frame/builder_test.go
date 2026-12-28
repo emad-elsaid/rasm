@@ -19,31 +19,6 @@ type testVertex struct {
 	x, y, r, g, b, a, u, v float32
 }
 
-func decodeVertices(t *testing.T, data []byte) []testVertex {
-	t.Helper()
-	require.Zero(t, len(data)%VertexBytes, "vertex data is not whole vertices")
-
-	out := make([]testVertex, len(data)/VertexBytes)
-	for i := range out {
-		at := func(k int) float32 {
-			off := i*VertexBytes + k*4
-
-			return math.Float32frombits(binary.LittleEndian.Uint32(data[off:]))
-		}
-
-		out[i] = testVertex{at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7)}
-	}
-
-	return out
-}
-
-func tri() ([][2]float32, [][4]float32) {
-	co := [][2]float32{{0, 0}, {10, 0}, {0, 10}}
-	col := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
-
-	return co, col
-}
-
 func TestBuilder_Sink(t *testing.T) {
 	t.Run("BuilderSinkOmitsTextureCallbacks", func(t *testing.T) {
 		b := &Builder{}
@@ -658,4 +633,29 @@ func TestBuilder_SetFont(t *testing.T) {
 	require.Equal(t, all, b.FontFlags())
 	b.SetFont("Test", all|1<<30)
 	require.Equal(t, all, b.FontFlags(), "unknown bits are still dropped")
+}
+
+func decodeVertices(t *testing.T, data []byte) []testVertex {
+	t.Helper()
+	require.Zero(t, len(data)%VertexBytes, "vertex data is not whole vertices")
+
+	out := make([]testVertex, len(data)/VertexBytes)
+	for i := range out {
+		at := func(k int) float32 {
+			off := i*VertexBytes + k*4
+
+			return math.Float32frombits(binary.LittleEndian.Uint32(data[off:]))
+		}
+
+		out[i] = testVertex{at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7)}
+	}
+
+	return out
+}
+
+func tri() ([][2]float32, [][4]float32) {
+	co := [][2]float32{{0, 0}, {10, 0}, {0, 10}}
+	col := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
+
+	return co, col
 }

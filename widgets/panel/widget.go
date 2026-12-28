@@ -32,15 +32,16 @@ type dragState struct {
 
 // Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
-	Header   []rasm.Widget
-	OnPin    func(bool)
-	OnMove   func(int, int)
-	Title    text.Text
-	Content  []rasm.Widget
-	OnToggle func(bool)
 	rasm.AnimationProgress
-	DragMode int
 	rasm.Base
+
+	Header    []rasm.Widget
+	OnPin     func(bool)
+	OnMove    func(int, int)
+	Title     text.Text
+	Content   []rasm.Widget
+	OnToggle  func(bool)
+	DragMode  int
 	Collapsed bool
 	Pinned    bool
 
@@ -50,6 +51,12 @@ type Panel struct {
 	drag               dragState
 	dragOrig           int
 	dragOpen, sweeping bool
+}
+
+type itemOwner interface {
+	rasm.Widget
+	Item(child rasm.Widget) flex.Item
+	SetItem(child rasm.Widget, item flex.Item)
 }
 
 // Init binds the panel at its final address.
@@ -409,12 +416,6 @@ func (n *Panel) ApplyDragToggle(open bool) bool {
 	n.Relayout()
 
 	return true
-}
-
-type itemOwner interface {
-	rasm.Widget
-	Item(child rasm.Widget) flex.Item
-	SetItem(child rasm.Widget, item flex.Item)
 }
 
 func panelOrder(c *rasm.Base) int {

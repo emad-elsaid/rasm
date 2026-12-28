@@ -59,16 +59,6 @@ func BenchmarkResources_MeasureText(b *testing.B) {
 	})
 }
 
-func liveTextHeap() float64 {
-	runtime.GC()
-
-	var stats runtime.MemStats
-
-	runtime.ReadMemStats(&stats)
-
-	return float64(stats.HeapAlloc)
-}
-
 func BenchmarkResources_PrepareText(b *testing.B) {
 	fonts := NewResources()
 
@@ -87,4 +77,14 @@ func BenchmarkResources_PrepareText(b *testing.B) {
 			}
 		})
 	}
+}
+
+func liveTextHeap() float64 {
+	runtime.GC()
+
+	var stats runtime.MemStats
+
+	runtime.ReadMemStats(&stats)
+
+	return float64(stats.HeapAlloc)
 }

@@ -11,6 +11,11 @@ type Texture struct {
 	gen  uint32
 }
 
+const (
+	maxInt = math.MaxInt
+	minInt = math.MinInt
+)
+
 // TextureBytes returns the RGBA8 byte count or zero for invalid sizes or allocations over 1 GiB.
 func TextureBytes(w, h int) int {
 	if w <= 0 || h <= 0 || w > (1<<30)/4/h {
@@ -175,11 +180,6 @@ func texSourceFits(avail, pitch, sx, sy, w, h int) bool {
 
 	return true
 }
-
-const (
-	maxInt = math.MaxInt
-	minInt = math.MinInt
-)
 
 // addSat is a+b clamped to the int range, so clip math cannot wrap.
 func addSat(a, b int) int {

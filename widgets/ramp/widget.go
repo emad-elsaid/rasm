@@ -23,6 +23,23 @@ type Ramp struct {
 	data rampData
 }
 
+type rampData struct {
+	pos    []float32
+	col    []colors.Color
+	active int
+	interp int
+	drag   int
+}
+
+const handleRadius = 0.28
+
+const (
+	interpLinear   = iota // linear
+	interpEase            // ease
+	interpBSpline         // B-spline
+	interpConstant        // constant
+)
+
 // Init binds the ramp at its final address.
 func (n *Ramp) Init() {
 	if n.Widget() != nil {
@@ -43,21 +60,37 @@ func (*Ramp) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "ramp", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-const handleRadius = 0.28
+// Evaluate samples the gradient at position t.
+func Evaluate(n *Ramp, t float32) colors.Color {
+	return rampEval(&n.data, rampSorted(&n.data), t)
+}
 
-const (
-	interpLinear   = iota // linear
-	interpEase            // ease
-	interpBSpline         // B-spline
-	interpConstant        // constant
-)
+// Get returns a stop's position and color and reports whether the index is valid.
+func Get(n *Ramp, i int) (float32, colors.Color, bool) {
+	d := &n.data
+	if i < 0 || i >= len(d.pos) {
+		return 0, colors.Color{}, false
+	}
 
-type rampData struct {
-	pos    []float32
-	col    []colors.Color
-	active int
-	interp int
-	drag   int
+	return d.pos[i], d.col[i], true
+}
+
+// Set replaces the gradient stops with the supplied positions and colors.
+func Set(n *Ramp, pos []float32, rgba []colors.Color, count int) {
+	d := &n.data
+
+	count = max(0, min(count, len(pos), len(rgba)))
+	d.pos = make([]float32, count)
+	d.col = slices.Clone(rgba[:count])
+
+	for i := range d.pos {
+		d.pos[i] = scalar.Clamp(pos[i], 0, 1)
+	}
+
+	d.active = 0
+	d.drag = -1
+
+	n.Invalidate()
 }
 
 // rampSorted orders stop indices by position.
@@ -104,11 +137,6 @@ func rampEval(d *rampData, order []int, t float32) colors.Color {
 	}
 
 	return out
-}
-
-// Evaluate samples the gradient at position t.
-func Evaluate(n *Ramp, t float32) colors.Color {
-	return rampEval(&n.data, rampSorted(&n.data), t)
 }
 
 // Destroy clears the stops and selection state.
@@ -399,34 +427,6 @@ func (n *Ramp) SetActiveColor(c colors.Color) {
 	}
 
 	d.col[d.active] = c
-
-	n.Invalidate()
-}
-
-// Get returns a stop's position and color and reports whether the index is valid.
-func Get(n *Ramp, i int) (float32, colors.Color, bool) {
-	d := &n.data
-	if i < 0 || i >= len(d.pos) {
-		return 0, colors.Color{}, false
-	}
-
-	return d.pos[i], d.col[i], true
-}
-
-// Set replaces the gradient stops with the supplied positions and colors.
-func Set(n *Ramp, pos []float32, rgba []colors.Color, count int) {
-	d := &n.data
-
-	count = max(0, min(count, len(pos), len(rgba)))
-	d.pos = make([]float32, count)
-	d.col = slices.Clone(rgba[:count])
-
-	for i := range d.pos {
-		d.pos[i] = scalar.Clamp(pos[i], 0, 1)
-	}
-
-	d.active = 0
-	d.drag = -1
 
 	n.Invalidate()
 }

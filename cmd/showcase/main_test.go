@@ -84,6 +84,79 @@ func TestDemo_BuildPages(t *testing.T) {
 	}
 }
 
+func TestDemo_SetupTabs(t *testing.T) {
+	d := &demo{}
+	d.setupTabs(5, [2]int{1180, 840}, app.Opts{})
+	t.Cleanup(d.app.Close)
+	d.app.RenderRaster(0, 0, true)
+
+	first, next := d.app.Ctx.ThemeSnapshot(), theme.LightTheme()
+	if first.PanelBack == next.PanelBack {
+		next = theme.DarkTheme()
+	}
+
+	for _, want := range []*theme.Theme{&next, first} {
+		require.Equal(t, 1, d.app.Ctx.Key("", "F12", 0))
+		d.app.Ctx.KeyRelease("F12", 0)
+
+		r := d.app.RenderRaster(0, 0, false)
+		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
+		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
+
+		if want.PanelBack == theme.LightTheme().PanelBack {
+			require.Equal(t, "theme light", d.themeName.String)
+
+			ink := 0
+
+			for y := d.status.Y; y < d.status.Y+d.status.H; y++ {
+				for x := d.status.X; x < d.status.X+d.status.W; x++ {
+					if r.Pixels()[y*r.Width()+x]&255 < 75 {
+						ink++
+					}
+				}
+			}
+
+			require.Greater(t, ink, 20, "supporting text needs dark ink on the light footer")
+		} else {
+			require.Equal(t, "theme dark", d.themeName.String)
+		}
+	}
+}
+
+func TestRendererText(t *testing.T) {
+	tests := []struct {
+		name         string
+		plan, actual string
+		host         string
+		want         string
+	}{
+		{"new driver", "custom", "custom", "x11", "renderer: custom · x11"},
+		{"software", "software", "software", "headless", "renderer: software · headless"},
+		{"fallback", "custom", "vulkan", "wayland", "renderer: vulkan (fallback from custom) · wayland"},
+		{"software fallback", "gl", "software", "x11", "renderer: software (fallback from gl) · x11"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, rendererText(tt.plan, tt.actual, tt.host))
+		})
+	}
+}
+
+func TestPlanRenderer(t *testing.T) {
+	t.Run("forced wins over the host pick", func(t *testing.T) {
+		t.Setenv("RASM_GPU", "gl")
+		require.Equal(t, selection.GL, planRenderer())
+	})
+	t.Run("auto follows the host pick", func(t *testing.T) {
+		t.Setenv("RASM_GPU", "")
+		require.Equal(t, host.RendererName(), planRenderer())
+	})
+	t.Run("unknown falls back to the host pick", func(t *testing.T) {
+		t.Setenv("RASM_GPU", "bogus")
+		require.Equal(t, host.RendererName(), planRenderer())
+	})
+}
+
 func showcaseClick(d *demo, root *rasm.Base, text string) {
 	n := coretest.FindWidget(root, func(n *rasm.Base) bool {
 		b, ok := n.Widget().(*button.Button)
@@ -190,77 +263,4 @@ func previewSplit(d *demo, root *rasm.Base) {
 
 		return
 	}
-}
-
-func TestDemo_SetupTabs(t *testing.T) {
-	d := &demo{}
-	d.setupTabs(5, [2]int{1180, 840}, app.Opts{})
-	t.Cleanup(d.app.Close)
-	d.app.RenderRaster(0, 0, true)
-
-	first, next := d.app.Ctx.ThemeSnapshot(), theme.LightTheme()
-	if first.PanelBack == next.PanelBack {
-		next = theme.DarkTheme()
-	}
-
-	for _, want := range []*theme.Theme{&next, first} {
-		require.Equal(t, 1, d.app.Ctx.Key("", "F12", 0))
-		d.app.Ctx.KeyRelease("F12", 0)
-
-		r := d.app.RenderRaster(0, 0, false)
-		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
-		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
-
-		if want.PanelBack == theme.LightTheme().PanelBack {
-			require.Equal(t, "theme light", d.themeName.String)
-
-			ink := 0
-
-			for y := d.status.Y; y < d.status.Y+d.status.H; y++ {
-				for x := d.status.X; x < d.status.X+d.status.W; x++ {
-					if r.Pixels()[y*r.Width()+x]&255 < 75 {
-						ink++
-					}
-				}
-			}
-
-			require.Greater(t, ink, 20, "supporting text needs dark ink on the light footer")
-		} else {
-			require.Equal(t, "theme dark", d.themeName.String)
-		}
-	}
-}
-
-func TestRendererText(t *testing.T) {
-	tests := []struct {
-		name         string
-		plan, actual string
-		host         string
-		want         string
-	}{
-		{"new driver", "custom", "custom", "x11", "renderer: custom · x11"},
-		{"software", "software", "software", "headless", "renderer: software · headless"},
-		{"fallback", "custom", "vulkan", "wayland", "renderer: vulkan (fallback from custom) · wayland"},
-		{"software fallback", "gl", "software", "x11", "renderer: software (fallback from gl) · x11"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, rendererText(tt.plan, tt.actual, tt.host))
-		})
-	}
-}
-
-func TestPlanRenderer(t *testing.T) {
-	t.Run("forced wins over the host pick", func(t *testing.T) {
-		t.Setenv("RASM_GPU", "gl")
-		require.Equal(t, selection.GL, planRenderer())
-	})
-	t.Run("auto follows the host pick", func(t *testing.T) {
-		t.Setenv("RASM_GPU", "")
-		require.Equal(t, host.RendererName(), planRenderer())
-	})
-	t.Run("unknown falls back to the host pick", func(t *testing.T) {
-		t.Setenv("RASM_GPU", "bogus")
-		require.Equal(t, host.RendererName(), planRenderer())
-	})
 }

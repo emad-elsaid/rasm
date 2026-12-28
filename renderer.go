@@ -62,10 +62,6 @@ func NewRenderer() *Renderer {
 	return rendererWithTheme(DefaultTheme())
 }
 
-func rendererWithTheme(t *theme.Theme) *Renderer {
-	return &Renderer{TextScale: 1, Shadow: 1, Theme: t}
-}
-
 // RendererOf is the renderer a node draws and measures with: its context's,
 // or a bare one when the node is not in a context yet.
 func RendererOf(widget Widget) *Renderer {
@@ -97,6 +93,28 @@ func RendererOf(widget Widget) *Renderer {
 	}
 
 	return NewRenderer()
+}
+
+// DrawTextAt draws the shadow and text at whole-pixel coordinates without fitting to a box.
+func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bold bool) {
+	family, flags := rd.FontFamily(), rd.textFlags(bold)
+	px := scalar.FloorF(x + 0.5)
+	py := scalar.FloorF(baseline + 0.5)
+	c := colors.RGBA(color)
+	// Both shadow styles use filtering.
+	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+		rd.R.SetFont(family, flags|gpu.FontShadow)
+
+		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
+		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
+	}
+
+	rd.R.SetFont(family, flags)
+	rd.R.DrawText(px, py, s, rd.FontSize(), c)
+}
+
+func rendererWithTheme(t *theme.Theme) *Renderer {
+	return &Renderer{TextScale: 1, Shadow: 1, Theme: t}
 }
 
 // Sample returns a packed ARGB pixel from the last rendered buffer, if available.
@@ -439,24 +457,6 @@ func fitMeasured(rd *Renderer, s string, width float32, bold bool) (end, brk int
 	}
 
 	return end, brk
-}
-
-// DrawTextAt draws the shadow and text at whole-pixel coordinates without fitting to a box.
-func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bold bool) {
-	family, flags := rd.FontFamily(), rd.textFlags(bold)
-	px := scalar.FloorF(x + 0.5)
-	py := scalar.FloorF(baseline + 0.5)
-	c := colors.RGBA(color)
-	// Both shadow styles use filtering.
-	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
-		rd.R.SetFont(family, flags|gpu.FontShadow)
-
-		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
-		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
-	}
-
-	rd.R.SetFont(family, flags)
-	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 
 // WrapLen prefers line breaks and keeps whole graphemes together.

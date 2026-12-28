@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type closedDialog struct{ rasm.HostWindow }
+
 func TestNewEditor(t *testing.T) {
 	for name, axis := range map[string]int{"vertical": screen.AxisV, "horizontal": screen.AxisH} {
 		t.Run(name, func(t *testing.T) {
@@ -55,8 +57,6 @@ func TestNewEditor(t *testing.T) {
 		})
 	}
 }
-
-type closedDialog struct{ rasm.HostWindow }
 
 func (closedDialog) Show() {}
 

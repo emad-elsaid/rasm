@@ -15,8 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
 
-const idleSourceLimit = 256
-
 type imageEpoch struct {
 	lifetime *byte
 	refresh  uint64
@@ -37,6 +35,8 @@ type ImageCache struct {
 	timed      map[*TimedImage][]imageDamage
 	notify     func()
 }
+
+const idleSourceLimit = 256
 
 // NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
 func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {

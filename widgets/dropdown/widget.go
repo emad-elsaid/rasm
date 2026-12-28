@@ -17,8 +17,9 @@ import (
 type Dropdown struct {
 	rasm.Base
 	tooltip.Support
-	caption text.Text
 	menu.Choice
+
+	caption      text.Text
 	FallbackIcon icons.Icon // Shown on an icon-only button without a selection.
 	HTML         bool
 	history      menu.RecentSearches

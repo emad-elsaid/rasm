@@ -18,9 +18,10 @@ import (
 
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
-	Tabs []Tab
 	rasm.Base
 	Strip
+
+	Tabs     []Tab
 	ScrollX  int
 	caption  text.Text
 	geometry tabLayout
@@ -31,6 +32,52 @@ type Tab struct {
 	Title string
 	Page  rasm.Widget
 }
+
+type tabBounds struct {
+	x, width int
+}
+
+type tabLayout struct {
+	tabs    []tabBounds
+	total   int
+	natural float32
+
+	labels      []string
+	epoch       *rasm.LayoutEpoch
+	generation  any
+	scale, size float32
+	direction   int
+	metrics     *byte
+}
+
+// Strip tracks selection and scrolling across pages.
+type Strip struct {
+	rasm.Container
+
+	OnChange func(index int)
+	owner    *rasm.Base
+	reveal   func(int)
+	order    []*rasm.Base
+	incoming *rasm.Base
+	reorder  func([]int)
+
+	Current int
+	Hot     int
+	Items   []string
+
+	controls            map[*rasm.Base]bool
+	seen                int
+	titlesSet           bool
+	revealed            bool
+	wheelRem            float32
+	shown, goal, paging int
+}
+
+// Chevron hit targets use negative indices distinct from empty space.
+const (
+	Prev = -2
+	Next = -3
+)
 
 // Init binds the horizontal strip and attaches its initial pages.
 func (n *Tabs) Init() {
@@ -99,29 +146,54 @@ func (*Tabs) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "tabs", A11yRole: a11y.RoleTabList, Flags: rasm.ClsInteractive}
 }
 
+// Chevron returns the visible scroll arrow at a strip-relative coordinate, or zero.
+func Chevron(pos, offset, total, view, size int) int {
+	if pos < 0 || pos >= view || total <= view {
+		return 0
+	}
+
+	if offset > 0 && pos < size {
+		return Prev
+	}
+
+	if offset < total-view && pos >= view-size {
+		return Next
+	}
+
+	return 0
+}
+
+// Offset clamps a scroll position to the strip extent.
+func Offset(off, total, view int) int {
+	return scalar.Clamp(off, 0, max(0, total-view))
+}
+
+// DrawChevron paints a scroll button.
+func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
+	wc := rd.Theme.Tab
+	if hot {
+		rasm.WidgetActiveColor(&wc)
+	}
+
+	wc = rd.ItemState(dir, wc, scalar.Btoi(hot)*rasm.STHover)
+	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, colors.RGBA(wc.Inner))
+
+	size := rd.Tween(dir, float32(scalar.Btoi(hot)), rd.Theme.Motion.Hover)
+	rd.Tria(
+		float32(x)+float32(w)*0.5,
+		float32(y)+float32(h)*0.5,
+		dir,
+		colors.RGBA(wc.Text),
+		(.18+.03*size)*float32(rd.Unit()),
+	)
+}
+
 func tabH(n *Tabs) int {
 	return scalar.IRound(n.LayoutRect.Ymin+1.25*rasm.RendererOf(n).LayoutUnit()) - n.Y
 }
 
 func tabChevronW(n *Tabs) int {
 	return tabH(n)
-}
-
-type tabBounds struct {
-	x, width int
-}
-
-type tabLayout struct {
-	tabs    []tabBounds
-	total   int
-	natural float32
-
-	labels      []string
-	epoch       *rasm.LayoutEpoch
-	generation  any
-	scale, size float32
-	direction   int
-	metrics     *byte
 }
 
 func (g *tabLayout) valid(rd *rasm.Renderer, labels []string) bool {
@@ -432,28 +504,6 @@ func (n *Tabs) A11yDo(item, action int) int {
 	return 1
 }
 
-// Strip tracks selection and scrolling across pages.
-type Strip struct {
-	rasm.Container
-	OnChange func(index int)
-	owner    *rasm.Base
-	reveal   func(int)
-	order    []*rasm.Base
-	incoming *rasm.Base
-	reorder  func([]int)
-
-	Current int
-	Hot     int
-	Items   []string
-
-	controls            map[*rasm.Base]bool
-	seen                int
-	titlesSet           bool
-	revealed            bool
-	wheelRem            float32
-	shown, goal, paging int
-}
-
 // InitFor binds the strip to its owner, reveal operation and optional control reorder operation.
 func (n *Strip) InitFor(owner *rasm.Base, reveal func(int), reorder func([]int)) {
 	n.owner = owner
@@ -630,29 +680,6 @@ func (n *Strip) SelectTab(i int) {
 	}
 }
 
-// Chevron hit targets use negative indices distinct from empty space.
-const (
-	Prev = -2
-	Next = -3
-)
-
-// Chevron returns the visible scroll arrow at a strip-relative coordinate, or zero.
-func Chevron(pos, offset, total, view, size int) int {
-	if pos < 0 || pos >= view || total <= view {
-		return 0
-	}
-
-	if offset > 0 && pos < size {
-		return Prev
-	}
-
-	if offset < total-view && pos >= view-size {
-		return Next
-	}
-
-	return 0
-}
-
 // Hover updates the highlighted tab or arrow.
 func (n *Strip) Hover(hot int) int {
 	if n.Hot == hot {
@@ -676,11 +703,6 @@ func (n *Strip) Cycle(delta int) int {
 	}
 
 	return 1
-}
-
-// Offset clamps a scroll position to the strip extent.
-func Offset(off, total, view int) int {
-	return scalar.Clamp(off, 0, max(0, total-view))
 }
 
 // PageStrip accumulates repeated clicks and reverses from the last painted position.
@@ -786,26 +808,6 @@ func (n *Strip) SetStrip(field *int, v int) {
 	*field = v
 
 	n.owner.Invalidate()
-}
-
-// DrawChevron paints a scroll button.
-func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
-	wc := rd.Theme.Tab
-	if hot {
-		rasm.WidgetActiveColor(&wc)
-	}
-
-	wc = rd.ItemState(dir, wc, scalar.Btoi(hot)*rasm.STHover)
-	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, colors.RGBA(wc.Inner))
-
-	size := rd.Tween(dir, float32(scalar.Btoi(hot)), rd.Theme.Motion.Hover)
-	rd.Tria(
-		float32(x)+float32(w)*0.5,
-		float32(y)+float32(h)*0.5,
-		dir,
-		colors.RGBA(wc.Text),
-		(.18+.03*size)*float32(rd.Unit()),
-	)
 }
 
 // Configure applies the initial selection and default titles to the attached pages.

@@ -8,6 +8,13 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+type trayDriver interface {
+	updateIcon(icon string) bool
+	updateTooltip(tooltip string) bool
+	updateMenu(items []rasm.MenuItem) bool
+	close()
+}
+
 // Desktop integration features.
 const (
 	ShellFeatureTray = 1 << iota
@@ -27,13 +34,6 @@ const (
 
 // MaxRecentFiles is the default number of paths retained in memory.
 const MaxRecentFiles = 10
-
-type trayDriver interface {
-	updateIcon(icon string) bool
-	updateTooltip(tooltip string) bool
-	updateMenu(items []rasm.MenuItem) bool
-	close()
-}
 
 // Features reports available desktop transports, independently of in-memory history.
 func Features() int {

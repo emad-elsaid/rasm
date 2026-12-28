@@ -36,18 +36,20 @@ import (
 
 type dismissPopup struct {
 	rasm.Base
-	onDestroy func()
-}
 
-func (p *dismissPopup) Destroy() {
-	p.onDestroy()
+	onDestroy func()
 }
 
 type editBody struct {
 	rasm.Base
 	rasm.Container
+
 	onClear   func()
 	destroyed int
+}
+
+func (p *dismissPopup) Destroy() {
+	p.onDestroy()
 }
 
 func (b *editBody) Destroy() {

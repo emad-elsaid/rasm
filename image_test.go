@@ -24,37 +24,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func writeCachePNG(t *testing.T, w, h int) string {
-	t.Helper()
-
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			img.SetNRGBA(x, y, color.NRGBA{R: uint8(16 * x), G: uint8(16 * y), B: 64, A: 255})
-		}
-	}
-
-	var buf bytes.Buffer
-
-	require.NoError(t, png.Encode(&buf, img))
-
-	path := filepath.Join(t.TempDir(), "cache.png")
-	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
-
-	return path
-}
-
 type testImageWidget struct {
 	Base
 	ImageData
 }
 
-func newTestImageWidget() *testImageWidget {
-	w := &testImageWidget{}
-	InitBase(w, &w.ImageData)
-
-	return w
-}
+type imageOpen func(string) (fs.File, error)
 
 func TestNewImageCache(t *testing.T) {
 	path := writeGIF(t)
@@ -369,14 +344,6 @@ func TestImageCache_Info(t *testing.T) {
 			require.Zero(t, cache.Stats().Sources)
 		})
 	}
-}
-
-func testAnimFrame(c *ImageCache, ctx *Context, src string, data []byte) *imbuf.ImBuf {
-	return c.animFrameAt(ctx, src, data, c.currentEpoch())
-}
-
-func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
-	imageSubscription{source: source, epoch: ctx.ImageCache().currentEpoch()}.register(ctx, rect, key)
 }
 
 func TestImageCache_Clear(t *testing.T) {
@@ -1041,12 +1008,6 @@ func TestImageData_HasImage(t *testing.T) {
 
 	n.SetImage(nil, 0, 0)
 	require.False(t, n.HasImage())
-}
-
-type imageOpen func(string) (fs.File, error)
-
-func (open imageOpen) Open(name string) (fs.File, error) {
-	return open(name)
 }
 
 func TestImageData_ImageSize(t *testing.T) {
@@ -1925,10 +1886,6 @@ func TestImageCache_SetNotify(t *testing.T) {
 	require.Equal(t, 1, cache.Stats().Decoded)
 }
 
-func imgFit() imbuf.ImageFit {
-	return imbuf.ImageFit{Fit: 1, BoxW: 4, BoxH: 4, PosX: 0.5, PosY: 0.5}
-}
-
 func TestImageCache_Get(t *testing.T) {
 	t.Run("ImageSlowDecodeDoesNotBlockOtherKeys", func(t *testing.T) {
 		cache := NewImageCache()
@@ -2104,35 +2061,6 @@ func TestImageCache_Exit(t *testing.T) {
 			require.Equal(t, 1, cache.Stats().Entries)
 		})
 	}
-}
-
-func writeGIF(t *testing.T) string {
-	t.Helper()
-
-	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
-	frame := func(c color.Color) *image.Paletted {
-		img := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
-		for i := range img.Pix {
-			if c == pal[0] {
-				img.Pix[i] = 0
-			} else {
-				img.Pix[i] = 1
-			}
-		}
-
-		return img
-	}
-	g := &gif.GIF{
-		Image: []*image.Paletted{frame(pal[0]), frame(pal[1])},
-		Delay: []int{5, 5},
-	}
-	path := filepath.Join(t.TempDir(), "anim.gif")
-	f, err := os.Create(filepath.Clean(path))
-	require.NoError(t, err)
-	require.NoError(t, gif.EncodeAll(f, g))
-	require.NoError(t, f.Close())
-
-	return path
 }
 
 func TestImageNoteTimed(t *testing.T) {
@@ -2367,4 +2295,76 @@ func TestImageCache_Source(t *testing.T) {
 
 	require.False(t, cache.Tick(), "reduced motion holds the frame")
 	require.Zero(t, imageNextDue(ctx))
+}
+
+func writeCachePNG(t *testing.T, w, h int) string {
+	t.Helper()
+
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(16 * x), G: uint8(16 * y), B: 64, A: 255})
+		}
+	}
+
+	var buf bytes.Buffer
+
+	require.NoError(t, png.Encode(&buf, img))
+
+	path := filepath.Join(t.TempDir(), "cache.png")
+	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
+
+	return path
+}
+
+func newTestImageWidget() *testImageWidget {
+	w := &testImageWidget{}
+	InitBase(w, &w.ImageData)
+
+	return w
+}
+
+func testAnimFrame(c *ImageCache, ctx *Context, src string, data []byte) *imbuf.ImBuf {
+	return c.animFrameAt(ctx, src, data, c.currentEpoch())
+}
+
+func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
+	imageSubscription{source: source, epoch: ctx.ImageCache().currentEpoch()}.register(ctx, rect, key)
+}
+
+func (open imageOpen) Open(name string) (fs.File, error) {
+	return open(name)
+}
+
+func imgFit() imbuf.ImageFit {
+	return imbuf.ImageFit{Fit: 1, BoxW: 4, BoxH: 4, PosX: 0.5, PosY: 0.5}
+}
+
+func writeGIF(t *testing.T) string {
+	t.Helper()
+
+	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
+	frame := func(c color.Color) *image.Paletted {
+		img := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
+		for i := range img.Pix {
+			if c == pal[0] {
+				img.Pix[i] = 0
+			} else {
+				img.Pix[i] = 1
+			}
+		}
+
+		return img
+	}
+	g := &gif.GIF{
+		Image: []*image.Paletted{frame(pal[0]), frame(pal[1])},
+		Delay: []int{5, 5},
+	}
+	path := filepath.Join(t.TempDir(), "anim.gif")
+	f, err := os.Create(filepath.Clean(path))
+	require.NoError(t, err)
+	require.NoError(t, gif.EncodeAll(f, g))
+	require.NoError(t, f.Close())
+
+	return path
 }

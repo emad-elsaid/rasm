@@ -16,6 +16,7 @@ import (
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
 	rasm.Base
+
 	Parade bool        // SetImage analyzes RGB instead of luma.
 	Input  image.Image // Init samples and releases this frame.
 

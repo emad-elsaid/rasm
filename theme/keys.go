@@ -8,6 +8,16 @@ import (
 
 type themeKeyKind uint8
 
+// themeKey maps a theme setting to its storage location.
+type themeKey struct {
+	name    string
+	blender string
+	kind    themeKeyKind
+	set     int // WCol set index, -1 for a theme-level value
+	field   int // color/number slot within the set, or the theme-level slot
+	bit     uint8
+}
+
 const (
 	tkColor themeKeyKind = iota
 	tkFloat
@@ -103,15 +113,11 @@ const (
 	tnPanelRoundness
 )
 
-// themeKey maps a theme setting to its storage location.
-type themeKey struct {
-	name    string
-	blender string
-	kind    themeKeyKind
-	set     int // WCol set index, -1 for a theme-level value
-	field   int // color/number slot within the set, or the theme-level slot
-	bit     uint8
-}
+const (
+	widgetFields  = 17
+	widgetKeys    = (setCurve + 1) * widgetFields
+	themeKeyCount = widgetKeys + 30
+)
 
 func wkey(name, blender string, kind themeKeyKind, set, field int) themeKey {
 	return themeKey{name: name, blender: blender, kind: kind, set: set, field: field}
@@ -124,12 +130,6 @@ func wcorner(name string, set int, bit uint8) themeKey {
 func tkey(name, blender string, kind themeKeyKind, slot int) themeKey {
 	return themeKey{name: name, blender: blender, kind: kind, set: -1, field: slot}
 }
-
-const (
-	widgetFields  = 17
-	widgetKeys    = (setCurve + 1) * widgetFields
-	themeKeyCount = widgetKeys + 30
-)
 
 func themePrefixes(set int) (name, legacy string) {
 	switch set {

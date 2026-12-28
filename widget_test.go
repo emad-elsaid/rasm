@@ -45,6 +45,67 @@ import (
 
 type dot struct{ rasm.Base }
 
+type counterButton struct {
+	rasm.Base
+
+	clicks   int
+	releases int
+}
+
+type inlineButton struct {
+	counterButton
+
+	name                        string
+	inits, frames, destructions int
+	animate                     bool
+}
+
+type overlappingButtons struct {
+	rasm.Base
+
+	bottom, top inlineButton
+}
+
+type fixedSidebar struct {
+	column.Column
+
+	title inlineButton
+	pair  overlappingButtons
+	inits int
+}
+
+type missingInit struct{ column.Column }
+
+type hoverProbe struct {
+	rasm.Base
+
+	hint *hoverProbe
+}
+
+type closingInit struct {
+	rasm.Base
+
+	ctx *rasm.Context
+}
+
+type touchButton struct {
+	counterButton
+
+	phases []int
+}
+
+type hitCounter struct {
+	column.Column
+
+	hits int
+}
+
+type touchEditor struct {
+	textfield.TextField
+
+	overlay rasm.Widget
+}
+
 func (*dot) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "plugin-dot"}
 }
@@ -55,153 +116,6 @@ func (*dot) Measure(*rasm.Renderer) (width, height float32) {
 
 func (d *dot) Draw(rd *rasm.Renderer) {
 	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), colors.RGBA([4]uint8{255, 0, 0, 255}))
-}
-
-func newDot() *dot {
-	d := &dot{}
-	rasm.InitBase(d)
-
-	return d
-}
-
-type counterButton struct {
-	rasm.Base
-	clicks   int
-	releases int
-}
-
-func (b *counterButton) Release(*input.Event) int {
-	b.releases++
-
-	return 1
-}
-
-func (*counterButton) Measure(*rasm.Renderer) (width, height float32) {
-	return 100, 30
-}
-
-func (*counterButton) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "counter", Flags: rasm.ClsInteractive}
-}
-
-func newCounterButton() *counterButton {
-	b := &counterButton{}
-	rasm.InitBase(b)
-
-	return b
-}
-
-func (b *counterButton) Press(*input.Event) int {
-	b.clicks++
-	b.Invalidate()
-
-	return 1
-}
-
-type inlineButton struct {
-	counterButton
-	name                        string
-	inits, frames, destructions int
-	animate                     bool
-}
-
-func (b *inlineButton) Init() {
-	b.inits++
-	rasm.InitBase(b)
-
-	b.Meta.Caps = rasm.CapTabStop
-	b.Meta.A11yRole = a11y.RoleButton
-}
-
-func (b *inlineButton) LabelValue() string {
-	return b.name
-}
-
-func (b *inlineButton) Activate() {
-	b.Ctx().TakeFocus(b)
-}
-
-func (b *inlineButton) Frame() {
-	b.frames++
-	if b.animate {
-		b.RequestFrame(0)
-	}
-}
-
-func (b *inlineButton) Draw(rd *rasm.Renderer) {
-	color := [4]uint8{255, 0, 0, 255}
-	if b.name == "Top" {
-		color = [4]uint8{0, 255, 0, 255}
-	}
-
-	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), colors.RGBA(color))
-}
-
-func (b *inlineButton) Destroy() {
-	b.destructions++
-}
-
-type overlappingButtons struct {
-	rasm.Base
-	bottom, top inlineButton
-}
-
-func (p *overlappingButtons) Init() {
-	rasm.InitBase(p)
-}
-
-func (*overlappingButtons) ChildCount() int {
-	return 2
-}
-
-func (p *overlappingButtons) Child(i int) rasm.Widget {
-	switch i {
-	case 0:
-		return &p.bottom
-	case 1:
-		return &p.top
-	}
-
-	return nil
-}
-
-func (p *overlappingButtons) Arrange(rd *rasm.Renderer) {
-	for child := range p.Children() {
-		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
-	}
-}
-
-type fixedSidebar struct {
-	column.Column
-	title inlineButton
-	pair  overlappingButtons
-	inits int
-}
-
-func (s *fixedSidebar) Init() {
-	s.inits++
-	s.InitFor(s)
-}
-
-func (*fixedSidebar) ChildCount() int {
-	return 2
-}
-
-func (s *fixedSidebar) Child(i int) rasm.Widget {
-	switch i {
-	case 0:
-		return &s.title
-	case 1:
-		return &s.pair
-	}
-
-	return nil
-}
-
-type missingInit struct{ column.Column }
-
-func (*missingInit) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "outer"}
 }
 
 func TestBase_Children(t *testing.T) {
@@ -606,27 +520,6 @@ func TestContainer_Add(t *testing.T) {
 	})
 }
 
-type hoverProbe struct {
-	rasm.Base
-	hint *hoverProbe
-}
-
-func (w *hoverProbe) Init() {
-	rasm.InitBase(w)
-}
-
-func (w *hoverProbe) HasHoverOverlay() bool {
-	return w.hint != nil
-}
-
-func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
-	return w.hint
-}
-
-func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
-	rasm.Arrange(w, 10, 10, 40, 20, rd)
-}
-
 func TestContext_StartHover(t *testing.T) {
 	owner := &hoverProbe{hint: &hoverProbe{}}
 	s := coretest.New(owner, 240, 100)
@@ -642,16 +535,6 @@ func TestContext_StartHover(t *testing.T) {
 	s.Ctx.DismissHover()
 	s.Ctx.StartHover(true)
 	require.Nil(t, s.Ctx.HoverLayer())
-}
-
-type closingInit struct {
-	rasm.Base
-	ctx *rasm.Context
-}
-
-func (w *closingInit) Init() {
-	rasm.InitBase(w)
-	w.ctx.Free()
 }
 
 func TestContext_BeginModal(t *testing.T) {
@@ -858,16 +741,6 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
-func rig() (*rasm.Context, *column.Column) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
 func TestBase_Has(t *testing.T) {
 	cases := []struct {
 		name string
@@ -916,28 +789,6 @@ func TestBase_Has(t *testing.T) {
 			require.True(t, n.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, n.Meta.Caps)
 		})
 	}
-}
-
-type touchButton struct {
-	counterButton
-	phases []int
-}
-
-func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
-	b.phases = append(b.phases, phase)
-
-	return 1
-}
-
-type hitCounter struct {
-	column.Column
-	hits int
-}
-
-func (w *hitCounter) Hit(_, _ int) *rasm.Base {
-	w.hits++
-
-	return &w.Base
 }
 
 func TestContext_PreservesFocus(t *testing.T) {
@@ -1494,15 +1345,6 @@ func TestContext_TakeFocus(t *testing.T) {
 			}
 		})
 	}
-}
-
-type touchEditor struct {
-	textfield.TextField
-	overlay rasm.Widget
-}
-
-func (w *touchEditor) TouchOverlay() rasm.Widget {
-	return w.overlay
 }
 
 func TestContext_InKey(t *testing.T) {
@@ -2534,4 +2376,171 @@ func TestEditNext(t *testing.T) {
 	require.Equal(t, 1, b.Key(&input.Event{Keysym: "Return"}))
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, b.Edit)
+}
+
+func newDot() *dot {
+	d := &dot{}
+	rasm.InitBase(d)
+
+	return d
+}
+
+func (b *counterButton) Release(*input.Event) int {
+	b.releases++
+
+	return 1
+}
+
+func (*counterButton) Measure(*rasm.Renderer) (width, height float32) {
+	return 100, 30
+}
+
+func (*counterButton) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "counter", Flags: rasm.ClsInteractive}
+}
+
+func newCounterButton() *counterButton {
+	b := &counterButton{}
+	rasm.InitBase(b)
+
+	return b
+}
+
+func (b *counterButton) Press(*input.Event) int {
+	b.clicks++
+	b.Invalidate()
+
+	return 1
+}
+
+func (b *inlineButton) Init() {
+	b.inits++
+	rasm.InitBase(b)
+
+	b.Meta.Caps = rasm.CapTabStop
+	b.Meta.A11yRole = a11y.RoleButton
+}
+
+func (b *inlineButton) LabelValue() string {
+	return b.name
+}
+
+func (b *inlineButton) Activate() {
+	b.Ctx().TakeFocus(b)
+}
+
+func (b *inlineButton) Frame() {
+	b.frames++
+	if b.animate {
+		b.RequestFrame(0)
+	}
+}
+
+func (b *inlineButton) Draw(rd *rasm.Renderer) {
+	color := [4]uint8{255, 0, 0, 255}
+	if b.name == "Top" {
+		color = [4]uint8{0, 255, 0, 255}
+	}
+
+	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), colors.RGBA(color))
+}
+
+func (b *inlineButton) Destroy() {
+	b.destructions++
+}
+
+func (p *overlappingButtons) Init() {
+	rasm.InitBase(p)
+}
+
+func (*overlappingButtons) ChildCount() int {
+	return 2
+}
+
+func (p *overlappingButtons) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &p.bottom
+	case 1:
+		return &p.top
+	}
+
+	return nil
+}
+
+func (p *overlappingButtons) Arrange(rd *rasm.Renderer) {
+	for child := range p.Children() {
+		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+	}
+}
+
+func (s *fixedSidebar) Init() {
+	s.inits++
+	s.InitFor(s)
+}
+
+func (*fixedSidebar) ChildCount() int {
+	return 2
+}
+
+func (s *fixedSidebar) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &s.title
+	case 1:
+		return &s.pair
+	}
+
+	return nil
+}
+
+func (*missingInit) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "outer"}
+}
+
+func (w *hoverProbe) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *hoverProbe) HasHoverOverlay() bool {
+	return w.hint != nil
+}
+
+func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return w.hint
+}
+
+func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(w, 10, 10, 40, 20, rd)
+}
+
+func (w *closingInit) Init() {
+	rasm.InitBase(w)
+	w.ctx.Free()
+}
+
+func rig() (*rasm.Context, *column.Column) {
+	root := rasm.Init(&column.Column{})
+	ctx := rasm.NewContext(root)
+
+	ctx.WinW, ctx.WinH = 400, 300
+	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
+
+	return ctx, root
+}
+
+func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
+	b.phases = append(b.phases, phase)
+
+	return 1
+}
+
+func (w *hitCounter) Hit(_, _ int) *rasm.Base {
+	w.hits++
+
+	return &w.Base
+}
+
+func (w *touchEditor) TouchOverlay() rasm.Widget {
+	return w.overlay
 }

@@ -31,6 +31,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type dragParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+	Remove(child rasm.Widget)
+	ChildBase(i int) *rasm.Base
+}
+
+type dragRig struct {
+	ctx        *rasm.Context
+	root       dragParent
+	a, b       *Panel
+	horizontal bool
+	gripX      int
+	gripAY     int
+}
+
+// shared: panel gestures reuse the same table of drag scenarios.
+var dragCases = []struct {
+	name, parent string
+	from, to     int
+}{
+	{"column forward", "column", 0, 1},
+	{"column backward", "column", 1, 0},
+	{"row forward", "row", 0, 1},
+	{"row backward", "row", 1, 0},
+	{"split forward", "split", 0, 1},
+	{"split backward", "split", 1, 0},
+}
+
 func TestPanel_Measure(t *testing.T) {
 	t.Run("header gaps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
@@ -528,14 +557,6 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 }
 
-func labelNode(s string) *rasm.Base {
-	return rasm.Init(&text.Text{String: s}).BaseWidget()
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
-
 func TestPanel_A11yDo(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, &column.Column{})
 	defer ctx.Free()
@@ -558,107 +579,6 @@ func TestPanel_A11yDo(t *testing.T) {
 
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: an.ID, Action: a11y.Expand}))
 	require.False(t, p.Collapsed)
-}
-
-type dragParent interface {
-	rasm.Widget
-	Add(child rasm.Widget) bool
-	Remove(child rasm.Widget)
-	ChildBase(i int) *rasm.Base
-}
-
-type dragRig struct {
-	ctx        *rasm.Context
-	root       dragParent
-	a, b       *Panel
-	horizontal bool
-	gripX      int
-	gripAY     int
-}
-
-func newDragRig(t *testing.T) *dragRig {
-	t.Helper()
-
-	return newDragRigIn(t, "column")
-}
-
-func newDragRigIn(t *testing.T, parent string) *dragRig {
-	t.Helper()
-
-	a, b := rasm.Init(&Panel{Title: text.Text{String: "A"}}), rasm.Init(&Panel{Title: text.Text{String: "B"}})
-	a.Body.Add(labelNode("A body content"))
-
-	for range 5 {
-		b.Body.Add(labelNode("B body content"))
-	}
-
-	root := newParent(parent, a, b)
-	ctx := rasm.NewContext(root)
-	ctx.SetAnimations(false)
-	t.Cleanup(ctx.Free)
-
-	ctx.WinW, ctx.WinH = 240, 400
-	ctx.Layout()
-	require.Positive(t, a.H)
-	require.Positive(t, b.H)
-
-	horizontal, _ := flex.Axis(root)
-
-	return &dragRig{
-		ctx: ctx, root: root, a: a, b: b,
-		horizontal: horizontal,
-		gripX:      grip(a).X,
-		gripAY:     grip(a).Y,
-	}
-}
-
-// grip is the press point on a panel's header grip.
-func grip(n *Panel) dragPoint {
-	return dragPoint{X: n.X + n.W - panelGripW(n)/2, Y: n.Y + panelHeaderH(n)/2}
-}
-
-// past is a pointer place beyond n's midpoint on the parent's stack axis.
-func (r *dragRig) past(n *Panel) dragPoint {
-	p := grip(n)
-	if r.horizontal {
-		p.X = n.X + n.W/2 + 2
-	} else {
-		p.Y = n.Y + n.H/2 + 2
-	}
-
-	return p
-}
-
-// before is a pointer place before n's midpoint on the parent's stack axis.
-func (r *dragRig) before(n *Panel) dragPoint {
-	p := grip(n)
-	if r.horizontal {
-		p.X = n.X + n.W/2 - 2
-	} else {
-		p.Y = n.Y + n.H/2 - 2
-	}
-
-	return p
-}
-
-func (r *dragRig) press(t *testing.T, n *Panel) {
-	t.Helper()
-
-	p := grip(n)
-	r.ctx.Press(p.X, p.Y, 0)
-	require.Equal(t, r.ctx, n.Ctx())
-	require.Same(t, &n.Base, r.ctx.Grab)
-	require.Same(t, &n.Base, r.ctx.Overlay().Node)
-}
-
-func dragDestination(origin, start, to dragPoint, horizontal bool) dragPoint {
-	if horizontal {
-		origin.X += to.X - start.X
-	} else {
-		origin.Y += to.Y - start.Y
-	}
-
-	return origin
 }
 
 func TestPanelDragState(t *testing.T) {
@@ -1351,19 +1271,6 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string, a, b *Panel) dragParent {
-	switch name {
-	case "row":
-		return &row.Row{Content: []rasm.Widget{a, b}}
-	case "split":
-		return &split.Split{Left: a, Right: b}
-	case "column":
-		return &column.Column{Content: []rasm.Widget{a, b}}
-	}
-
-	panic("newParent: unknown " + name)
-}
-
 func TestPanel_Init(t *testing.T) {
 	empty := rasm.Init(&Panel{Title: text.Text{String: "Closed"}, Collapsed: true, Pinned: true, Category: "Cat"})
 	require.Equal(t, "Cat", empty.Category)
@@ -1385,27 +1292,6 @@ func TestPanel_Init(t *testing.T) {
 	require.True(t, p.Collapsed)
 	p.SetPinned(false)
 	require.False(t, p.Pinned)
-}
-
-// shared: panel gestures reuse the same table of drag scenarios.
-var dragCases = []struct {
-	name, parent string
-	from, to     int
-}{
-	{"column forward", "column", 0, 1},
-	{"column backward", "column", 1, 0},
-	{"row forward", "row", 0, 1},
-	{"row backward", "row", 1, 0},
-	{"split forward", "split", 0, 1},
-	{"split backward", "split", 1, 0},
-}
-
-func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
-	if from == 0 {
-		return r.past(sibling)
-	}
-
-	return r.before(sibling)
 }
 
 func TestPanel_Press(t *testing.T) {
@@ -1439,4 +1325,118 @@ func TestPanel_Press(t *testing.T) {
 		require.False(t, opened)
 		require.True(t, p.Collapsed)
 	})
+}
+
+func labelNode(s string) *rasm.Base {
+	return rasm.Init(&text.Text{String: s}).BaseWidget()
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func newDragRig(t *testing.T) *dragRig {
+	t.Helper()
+
+	return newDragRigIn(t, "column")
+}
+
+func newDragRigIn(t *testing.T, parent string) *dragRig {
+	t.Helper()
+
+	a, b := rasm.Init(&Panel{Title: text.Text{String: "A"}}), rasm.Init(&Panel{Title: text.Text{String: "B"}})
+	a.Body.Add(labelNode("A body content"))
+
+	for range 5 {
+		b.Body.Add(labelNode("B body content"))
+	}
+
+	root := newParent(parent, a, b)
+	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
+	t.Cleanup(ctx.Free)
+
+	ctx.WinW, ctx.WinH = 240, 400
+	ctx.Layout()
+	require.Positive(t, a.H)
+	require.Positive(t, b.H)
+
+	horizontal, _ := flex.Axis(root)
+
+	return &dragRig{
+		ctx: ctx, root: root, a: a, b: b,
+		horizontal: horizontal,
+		gripX:      grip(a).X,
+		gripAY:     grip(a).Y,
+	}
+}
+
+// grip is the press point on a panel's header grip.
+func grip(n *Panel) dragPoint {
+	return dragPoint{X: n.X + n.W - panelGripW(n)/2, Y: n.Y + panelHeaderH(n)/2}
+}
+
+// past is a pointer place beyond n's midpoint on the parent's stack axis.
+func (r *dragRig) past(n *Panel) dragPoint {
+	p := grip(n)
+	if r.horizontal {
+		p.X = n.X + n.W/2 + 2
+	} else {
+		p.Y = n.Y + n.H/2 + 2
+	}
+
+	return p
+}
+
+// before is a pointer place before n's midpoint on the parent's stack axis.
+func (r *dragRig) before(n *Panel) dragPoint {
+	p := grip(n)
+	if r.horizontal {
+		p.X = n.X + n.W/2 - 2
+	} else {
+		p.Y = n.Y + n.H/2 - 2
+	}
+
+	return p
+}
+
+func (r *dragRig) press(t *testing.T, n *Panel) {
+	t.Helper()
+
+	p := grip(n)
+	r.ctx.Press(p.X, p.Y, 0)
+	require.Equal(t, r.ctx, n.Ctx())
+	require.Same(t, &n.Base, r.ctx.Grab)
+	require.Same(t, &n.Base, r.ctx.Overlay().Node)
+}
+
+func dragDestination(origin, start, to dragPoint, horizontal bool) dragPoint {
+	if horizontal {
+		origin.X += to.X - start.X
+	} else {
+		origin.Y += to.Y - start.Y
+	}
+
+	return origin
+}
+
+func newParent(name string, a, b *Panel) dragParent {
+	switch name {
+	case "row":
+		return &row.Row{Content: []rasm.Widget{a, b}}
+	case "split":
+		return &split.Split{Left: a, Right: b}
+	case "column":
+		return &column.Column{Content: []rasm.Widget{a, b}}
+	}
+
+	panic("newParent: unknown " + name)
+}
+
+func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
+	if from == 0 {
+		return r.past(sibling)
+	}
+
+	return r.before(sibling)
 }

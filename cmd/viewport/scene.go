@@ -21,7 +21,7 @@ type camera struct {
 	_        [2]float32
 }
 
+const stride = 12
+
 //go:embed suzanne.bin
 var mesh string // shared: immutable Suzanne triangles from Blender 4.3 (© 2023 Blender Authors, GPL-2.0-or-later).
-
-const stride = 12

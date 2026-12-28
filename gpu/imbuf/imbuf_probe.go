@@ -10,17 +10,6 @@ import (
 	"os"
 )
 
-func orientation(format int, data []byte) int {
-	switch format {
-	case ImageJPEG:
-		return JPEGOrientation(data)
-	case ImageTIFF:
-		return TIFFOrientation(data)
-	}
-
-	return 1
-}
-
 // ImageFormatName returns the display name of an image format.
 func ImageFormatName(format int) string {
 	switch format {
@@ -59,37 +48,6 @@ func ImageFormatName(format int) string {
 	}
 
 	return ""
-}
-
-func readFileMax(path string, limit int) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-
-	defer func() { _ = f.Close() }()
-
-	if limit <= 0 {
-		return io.ReadAll(f)
-	}
-
-	return io.ReadAll(io.LimitReader(f, int64(limit)))
-}
-
-func rd16(d []byte, le bool) int {
-	if le {
-		return int(d[0]) | int(d[1])<<8
-	}
-
-	return int(d[0])<<8 | int(d[1])
-}
-
-func rd32(d []byte, le bool) uint32 {
-	if le {
-		return uint32(d[0]) | uint32(d[1])<<8 | uint32(d[2])<<16 | uint32(d[3])<<24
-	}
-
-	return uint32(d[0])<<24 | uint32(d[1])<<16 | uint32(d[2])<<8 | uint32(d[3])
 }
 
 // TIFFOrientation reads the orientation tag (1 through 8) from the first TIFF directory.
@@ -155,4 +113,46 @@ func JPEGOrientation(mem []byte) int {
 	}
 
 	return 1
+}
+
+func orientation(format int, data []byte) int {
+	switch format {
+	case ImageJPEG:
+		return JPEGOrientation(data)
+	case ImageTIFF:
+		return TIFFOrientation(data)
+	}
+
+	return 1
+}
+
+func readFileMax(path string, limit int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = f.Close() }()
+
+	if limit <= 0 {
+		return io.ReadAll(f)
+	}
+
+	return io.ReadAll(io.LimitReader(f, int64(limit)))
+}
+
+func rd16(d []byte, le bool) int {
+	if le {
+		return int(d[0]) | int(d[1])<<8
+	}
+
+	return int(d[0])<<8 | int(d[1])
+}
+
+func rd32(d []byte, le bool) uint32 {
+	if le {
+		return uint32(d[0]) | uint32(d[1])<<8 | uint32(d[2])<<16 | uint32(d[3])<<24
+	}
+
+	return uint32(d[0])<<24 | uint32(d[1])<<16 | uint32(d[2])<<8 | uint32(d[3])
 }

@@ -12,10 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func pnmBuild(header string, body ...byte) []byte {
-	return append([]byte(header), body...)
-}
-
 func TestDecodePNM(t *testing.T) {
 	set := imbuf.NewDecoders(Decoder())
 
@@ -104,4 +100,8 @@ func TestDecodePNM(t *testing.T) {
 		require.NotEqual(t, imbuf.ImagePNM, set.DetectFormat([]byte("P1\n1 1\n")))
 		require.Nil(t, decodePNM(pnmBuild("P6\n2 2\n255\n", 1, 2, 3))) // truncated
 	})
+}
+
+func pnmBuild(header string, body ...byte) []byte {
+	return append([]byte(header), body...)
 }

@@ -5,6 +5,22 @@ package input
 
 import "strings"
 
+// Event describes input at a node in window and node-relative coordinates.
+type Event struct {
+	X, Y           int // window
+	Lx, Ly         int // relative to the node
+	Dx, Dy         int // since press
+	Mods           int
+	Button         int // pressed or released button; zero for other events
+	Delta          int
+	Inside         bool
+	Dragged        bool
+	Text           string
+	Keysym         string
+	WheelX, WheelY float32 // precise scroll deltas
+	Phase          int     // how a scroll came
+}
+
 // Modifier / button state bits for input calls.
 const (
 	Shift     = 1
@@ -54,22 +70,6 @@ const (
 	GestureMagnify = 1
 	GestureRotate  = 2
 )
-
-// Event describes input at a node in window and node-relative coordinates.
-type Event struct {
-	X, Y           int // window
-	Lx, Ly         int // relative to the node
-	Dx, Dy         int // since press
-	Mods           int
-	Button         int // pressed or released button; zero for other events
-	Delta          int
-	Inside         bool
-	Dragged        bool
-	Text           string
-	Keysym         string
-	WheelX, WheelY float32 // precise scroll deltas
-	Phase          int     // how a scroll came
-}
 
 // Shift reports whether Shift was held during the event.
 func (e *Event) Shift() bool {

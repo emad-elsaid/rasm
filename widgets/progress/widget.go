@@ -19,6 +19,7 @@ type Progress struct {
 	rasm.Base
 	tooltip.Support
 	text.Text
+
 	Factor float64
 }
 

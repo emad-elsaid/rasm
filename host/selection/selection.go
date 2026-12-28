@@ -14,6 +14,14 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends"
 )
 
+type sentinel string
+
+// Selection is the resolved host and renderer for one window.
+type Selection struct {
+	Host     HostInfo
+	Renderer RendererInfo
+}
+
 // Canonical host names.
 const (
 	Auto     = "auto"
@@ -42,12 +50,6 @@ const (
 	RendererEnv = "RASM_GPU"
 )
 
-type sentinel string
-
-func (e sentinel) Error() string {
-	return string(e)
-}
-
 const (
 	// ErrUnknownHost means a host name is not one this package knows.
 	ErrUnknownHost sentinel = "selection: unknown host"
@@ -61,10 +63,8 @@ const (
 	ErrRendererUnsupported sentinel = "selection: renderer unsupported on host"
 )
 
-// Selection is the resolved host and renderer for one window.
-type Selection struct {
-	Host     HostInfo
-	Renderer RendererInfo
+func (e sentinel) Error() string {
+	return string(e)
 }
 
 // NormalizeHost maps aliases to a canonical name; empty means auto.
@@ -213,27 +213,6 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 	return nil, true, fmt.Errorf("%w: %s", ErrRendererUnavailable, m)
 }
 
-func supports(d gpu.Driver, host string) bool {
-	var ok bool
-
-	switch host {
-	case X11:
-		_, ok = d.(gpu.X11Driver)
-	case Wayland:
-		_, ok = d.(gpu.ReadbackDriver)
-	case Win32:
-		_, ok = d.(gpu.Win32Driver)
-	case Cocoa:
-		_, ok = d.(gpu.CocoaDriver)
-	case Android:
-		_, ok = d.(gpu.AndroidDriver)
-	case Browser:
-		_, ok = d.(gpu.CanvasDriver)
-	}
-
-	return ok
-}
-
 // SupportedRenderers reports the renderers a host can use.
 func SupportedRenderers(host string) map[string]bool {
 	names := map[string]bool{Software: true}
@@ -348,4 +327,25 @@ func ResolveRenderer(name, host string, candidates []RendererOption) (RendererIn
 		Name:       plan[0].Name,
 		Candidates: append([]RendererOption(nil), candidates...),
 	}, nil
+}
+
+func supports(d gpu.Driver, host string) bool {
+	var ok bool
+
+	switch host {
+	case X11:
+		_, ok = d.(gpu.X11Driver)
+	case Wayland:
+		_, ok = d.(gpu.ReadbackDriver)
+	case Win32:
+		_, ok = d.(gpu.Win32Driver)
+	case Cocoa:
+		_, ok = d.(gpu.CocoaDriver)
+	case Android:
+		_, ok = d.(gpu.AndroidDriver)
+	case Browser:
+		_, ok = d.(gpu.CanvasDriver)
+	}
+
+	return ok
 }

@@ -8,6 +8,11 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
 )
 
+// Decoder returns the PNM codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImagePNM, isPNM, probe, decodePNM)
+}
+
 // The signature accepts P2, P3, P5 or P6 followed by whitespace other than vertical tab or form feed.
 func isPNM(d []byte) bool {
 	return len(d) >= 3 && d[0] == 'P' && d[1] >= '2' && d[1] <= '6' && d[1] != '4' &&
@@ -136,11 +141,6 @@ func pnmSample(d []byte, p *int, ascii bool, size int) uint32 {
 	}
 
 	return uint32(d[i])
-}
-
-// Decoder returns the PNM codec.
-func Decoder() imbuf.Decoder {
-	return codec.Still(imbuf.ImagePNM, isPNM, probe, decodePNM)
 }
 
 func probe(data []byte) (width, height int, valid bool) {

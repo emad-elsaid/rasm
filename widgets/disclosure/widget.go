@@ -18,10 +18,11 @@ import (
 
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
-	Title    text.Text
-	Content  []rasm.Widget
-	OnToggle func(bool)
 	rasm.Base
+
+	Title     text.Text
+	Content   []rasm.Widget
+	OnToggle  func(bool)
 	Collapsed bool
 	Body      column.Column
 }

@@ -4,16 +4,16 @@ package scrollphysics
 
 import "time"
 
-const (
-	vtHorizon           = 100 * time.Millisecond
-	vtAssumePointerStop = 40 * time.Millisecond
-)
-
 // Tracker retains recent touch samples for velocity estimation.
 type Tracker struct {
 	times []time.Duration
 	x, y  []float32
 }
+
+const (
+	vtHorizon           = 100 * time.Millisecond
+	vtAssumePointerStop = 40 * time.Millisecond
+)
 
 // Clear discards recorded samples.
 func (vt *Tracker) Clear() {

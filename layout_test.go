@@ -11,6 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type layoutRendererProbe struct {
+	Base
+	Container
+
+	measured, arranged   *Renderer
+	onMeasure, onArrange func(*Renderer)
+	reflows              int
+}
+
 func TestContext_DamageMoved(t *testing.T) {
 	root := newTestStack()
 	ctx := NewContext(root)
@@ -27,46 +36,6 @@ func TestContext_DamageMoved(t *testing.T) {
 	ctx.Dirty = nil
 	ctx.damageGrown(root.shown, 3)
 	require.Len(t, ctx.Dirty, 1)
-}
-
-type layoutRendererProbe struct {
-	Base
-	Container
-	measured, arranged   *Renderer
-	onMeasure, onArrange func(*Renderer)
-	reflows              int
-}
-
-func newLayoutRendererProbe() *layoutRendererProbe {
-	w := &layoutRendererProbe{}
-	InitBase(w, w.Component())
-
-	return w
-}
-
-func (*layoutRendererProbe) WidgetInfo() Metadata {
-	return Metadata{Name: "layout renderer probe"}
-}
-
-func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
-	w.measured = rd
-	if w.onMeasure != nil {
-		w.onMeasure(rd)
-	}
-
-	return 20, 10
-}
-
-func (w *layoutRendererProbe) Arrange(rd *Renderer) {
-	w.arranged = rd
-	if w.onArrange != nil {
-		w.onArrange(rd)
-	}
-
-	if w.reflows > 0 {
-		w.reflows--
-		w.Reflow()
-	}
 }
 
 func TestArrange(t *testing.T) {
@@ -186,6 +155,38 @@ func TestContext_Layout(t *testing.T) {
 				require.Same(t, probe.measured, probe.arranged)
 			}
 		})
+	}
+}
+
+func newLayoutRendererProbe() *layoutRendererProbe {
+	w := &layoutRendererProbe{}
+	InitBase(w, w.Component())
+
+	return w
+}
+
+func (*layoutRendererProbe) WidgetInfo() Metadata {
+	return Metadata{Name: "layout renderer probe"}
+}
+
+func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
+	w.measured = rd
+	if w.onMeasure != nil {
+		w.onMeasure(rd)
+	}
+
+	return 20, 10
+}
+
+func (w *layoutRendererProbe) Arrange(rd *Renderer) {
+	w.arranged = rd
+	if w.onArrange != nil {
+		w.onArrange(rd)
+	}
+
+	if w.reflows > 0 {
+		w.reflows--
+		w.Reflow()
 	}
 }
 

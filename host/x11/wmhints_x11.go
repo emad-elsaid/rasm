@@ -14,6 +14,12 @@ import (
 	"github.com/jezek/xgb/xproto"
 )
 
+// WM size hint flags (ICCCM WM_NORMAL_HINTS).
+const (
+	sizeHintPMinSize = 1 << 4
+	sizeHintPMaxSize = 1 << 5
+)
+
 func positionWord(v int32) uint32 {
 	return uint32(int64(v) & math.MaxUint32)
 }
@@ -140,9 +146,3 @@ func displayInfo(key string) (a, b float64, ok bool) {
 
 	return scale, scale, true
 }
-
-// WM size hint flags (ICCCM WM_NORMAL_HINTS).
-const (
-	sizeHintPMinSize = 1 << 4
-	sizeHintPMaxSize = 1 << 5
-)

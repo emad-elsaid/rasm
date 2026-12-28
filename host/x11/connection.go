@@ -25,6 +25,13 @@ type displayAddress struct {
 	screen                         int
 }
 
+type displayConn struct {
+	net.Conn
+
+	setup, anonymous bool
+	payload          int64
+}
+
 func parseDisplay(value string) (displayAddress, error) {
 	var d displayAddress
 
@@ -187,12 +194,6 @@ func setupDisplay(socket net.Conn, cookie string) (*xgb.Conn, error) {
 	}
 
 	return xgb.NewConnNetWithCookieHex(wire, cookie)
-}
-
-type displayConn struct {
-	net.Conn
-	setup, anonymous bool
-	payload          int64
 }
 
 func (c *displayConn) Write(p []byte) (int, error) {

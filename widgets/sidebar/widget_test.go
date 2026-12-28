@@ -17,9 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func regionSetup() {
-}
-
 func TestSidebarCategories(t *testing.T) {
 	regionSetup()
 
@@ -83,12 +80,6 @@ func TestSidebarTabsW(t *testing.T) {
 	require.False(t, s.TabsVisible())
 	require.Nil(t, mustTabRects(s))
 	require.False(t, (*Sidebar)(nil).TabsVisible())
-}
-
-func mustTabRects(n *Sidebar) []image.Rectangle {
-	r, _ := sidebarTabRects(rasm.NewRenderer(), n)
-
-	return r
 }
 
 func TestSidebarTabRects(t *testing.T) {
@@ -247,4 +238,13 @@ func TestSidebar_Press(t *testing.T) {
 		require.Equal(t, 0, sideChanged)
 		require.Equal(t, 0, sb.Current)
 	})
+}
+
+func regionSetup() {
+}
+
+func mustTabRects(n *Sidebar) []image.Rectangle {
+	r, _ := sidebarTabRects(rasm.NewRenderer(), n)
+
+	return r
 }

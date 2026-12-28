@@ -9,10 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
-func paletteTint(i int) [4]float32 {
-	return [4]float32{float32(i%256) / 255, float32(i/256) / 255, 0, 1}
-}
-
 func BenchmarkCache_Bitmap(b *testing.B) {
 	for _, keys := range []int{767, 768, 769, 1023, 1024, 1025} {
 		b.Run(fmt.Sprintf("palette/%d", keys), func(b *testing.B) {
@@ -30,6 +26,10 @@ func BenchmarkCache_Bitmap(b *testing.B) {
 			})
 		}
 	}
+}
+
+func paletteTint(i int) [4]float32 {
+	return [4]float32{float32(i%256) / 255, float32(i/256) / 255, 0, 1}
 }
 
 func benchmarkCycle(b *testing.B, size, keys, colors int) {

@@ -27,6 +27,7 @@ type position struct {
 
 type shapedRun struct {
 	shaping.Output
+
 	level bidi.Level
 }
 

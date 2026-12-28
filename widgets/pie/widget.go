@@ -20,26 +20,15 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-// W, E, S, N, NW, NE, SW, SE in clockwise steps from north.
-func pieDirection(i int) int {
-	return [...]int{6, 2, 4, 0, 7, 1, 5, 3}[i]
-}
-
-const (
-	pieTapTimeout       = 200 * time.Millisecond
-	pieMaxItems         = 8
-	pieAnimationTime    = 60 * time.Millisecond
-	pieClickThresholdSq = 50.0
-)
-
 // Pie arranges up to eight actions around a central dead zone.
 type Pie struct {
+	rasm.AnimationProgress
+	rasm.Base
+
 	Context *rasm.Context
 	At      *[2]int
 	caption text.Text
-	rasm.AnimationProgress
-	rasm.Base
-	Hot int
+	Hot     int
 
 	place      rasm.PopupPlacement
 	Items      []rasm.MenuItem
@@ -55,6 +44,39 @@ type Pie struct {
 	key        string            // the key that opened the pie
 	accel      [pieMaxItems]rune // shortcut letter or zero
 	opened     time.Time
+}
+
+const (
+	pieTapTimeout       = 200 * time.Millisecond
+	pieMaxItems         = 8
+	pieAnimationTime    = 60 * time.Millisecond
+	pieClickThresholdSq = 50.0
+)
+
+// OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.
+func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY int) {
+	w := &Pie{Context: ctx, Items: items, Title: title}
+	if atX > rasm.PlaceNone && atY > rasm.PlaceNone {
+		w.At = &[2]int{atX, atY}
+	}
+
+	w.Init()
+	ctx.Popups.Open(w, ctx.Root, nil)
+	ctx.AnimBegin(w)
+}
+
+// Show opens a radial menu at (atX, atY) or at the pointer for rasm.PlaceNone.
+func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
+	if ctx == nil {
+		return
+	}
+
+	OpenPie(ctx, menu.Spec(items), title, atX, atY)
+}
+
+// W, E, S, N, NW, NE, SW, SE in clockwise steps from north.
+func pieDirection(i int) int {
+	return [...]int{6, 2, 4, 0, 7, 1, 5, 3}[i]
 }
 
 // Init binds the pie at its final address.
@@ -117,27 +139,6 @@ func (n *Pie) Child(i int) rasm.Widget {
 	}
 
 	return nil
-}
-
-// OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.
-func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY int) {
-	w := &Pie{Context: ctx, Items: items, Title: title}
-	if atX > rasm.PlaceNone && atY > rasm.PlaceNone {
-		w.At = &[2]int{atX, atY}
-	}
-
-	w.Init()
-	ctx.Popups.Open(w, ctx.Root, nil)
-	ctx.AnimBegin(w)
-}
-
-// Show opens a radial menu at (atX, atY) or at the pointer for rasm.PlaceNone.
-func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
-	if ctx == nil {
-		return
-	}
-
-	OpenPie(ctx, menu.Spec(items), title, atX, atY)
 }
 
 // HoveredIndex returns the highlighted wedge or -1 when none is highlighted.
