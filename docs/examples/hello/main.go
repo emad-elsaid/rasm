@@ -20,17 +20,18 @@ func main() {
 	a := app.New()
 	defer a.Close()
 
-	status := rasm.Init(&badge.Badge{Text: "Ready"})
-	root := rasm.Init(&column.Column{
+	status := &badge.Badge{Text: "Ready"}
+	root := &column.Column{
 		Padding: 18,
 		Spacing: 12,
 		Content: []rasm.Widget{
 			status,
-			rasm.Init(
-				&button.Button{Caption: text.Text{Text: "Click me"}, OnClick: func() { status.SetText("Hello, Rasm") }},
-			),
+			&button.Button{
+				Caption: text.Text{Text: "Click me"},
+				OnClick: func() { status.SetText("Hello, Rasm") },
+			},
 		},
-	})
+	}
 	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{}, root)
 
 	if err := a.Run(); err != nil {
