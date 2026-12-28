@@ -993,10 +993,18 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 		w.Name.SetValueString("Z")
 		w.SetValueSilent("B")
 		pasteName(s, w, "Y")
+
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, []string{"Z", "B"}, w.Names())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.Equal(t, "Z", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "Y"}, w.Names())
+		require.Equal(t, "Y", w.Value())
 	})
 
 	for _, tc := range []struct {
@@ -1133,6 +1141,30 @@ func TestIDSelector_RenameItem(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("redo notifies after silent reset to the original name", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			w.SetValueSilent("A")
+		}
+
+		pasteName(s, w, "X")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		var changes []string
+
+		w.OnChange = func(name string) { changes = append(changes, name) }
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, []string{"A"}, changes)
+	})
+
 	t.Run("redo rename after a one-time silent redirect", func(t *testing.T) {
 		w, s := selectorSession("A")
 

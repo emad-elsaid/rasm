@@ -135,6 +135,38 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 }
 
 func TestCaptureEdit(t *testing.T) {
+	t.Run("undo during same child flush replaces the redo tail", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		field := newPropFixture()
+		owner.Add(field)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		field.SetValue(1)
+
+		owner.capture = func() {
+			owner.capture = nil
+
+			require.True(t, ctx.History.Undo())
+		}
+
+		inputBegin(ctx)
+		field.SetValue(2)
+		inputEnd(ctx)
+		inputEnd(ctx)
+
+		require.False(t, ctx.History.Redo())
+		require.InDelta(t, 2, field.Value, 0)
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, field.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 2, field.Value, 0)
+	})
+
 	for _, action := range []string{"twice", "repeatedly"} {
 		t.Run("nested edit during retry "+action, func(t *testing.T) {
 			owner := &childCaptureFixture{}

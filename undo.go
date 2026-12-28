@@ -256,12 +256,20 @@ func coalesceChild(owner *Base, entry *undoEntry, kind int) bool {
 	return entry.pending && previous == UndoText && kind == UndoText
 }
 
+func childSnapshot(owner childHistory, child *Base, slot int) func() {
+	if redo, ok := owner.(interface{ ChildRedo(child *Base) func() }); ok && slot == 1 {
+		return redo.ChildRedo(child)
+	}
+
+	return owner.ChildUndo(child)
+}
+
 func undoCapture(u *undoEntry, slot int) bool {
 	if owner, ok := u.node.logicalParent().Widget().(childHistory); ok &&
 		(u.kind == UndoNumber || u.kind == UndoText || u.kind == UndoTextReplace) {
 		ctx := u.node.Ctx()
 
-		u.restore[slot] = owner.ChildUndo(u.node)
+		u.restore[slot] = childSnapshot(owner, u.node, slot)
 		if u.restore[slot] != nil {
 			return true
 		}

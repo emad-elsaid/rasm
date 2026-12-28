@@ -34,6 +34,7 @@ type IDSelector struct {
 	committed string  // Name before either child runs BeforeChange.
 	unlisted  string  // Browser value when its index has no matching item.
 	selection *string // Current name of the item shared by its rename snapshots.
+	redoName  *string // Latest recorded name for programmatic renames of the same item.
 	renamed   bool    // The last name edit renamed this item rather than selecting another.
 	suspended [5]bool
 }
@@ -134,6 +135,8 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 		return nil
 	}
 
+	w.redoName = nil
+
 	// A rename callback can select a different item before the redo snapshot.
 	if child == &w.Name.Base && w.selection != nil && *w.selection != w.Name.Text {
 		item, renamed := w.selection, *w.selection
@@ -143,9 +146,15 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 		w.renamed = false
 
 		return func() {
+			w.redoName = nil
 			w.selection = item
-			w.renameItem(*item, renamed)
+
+			notify := w.renameItem(*item, renamed) && w.Name.Text == name && name == *selection
 			w.restoreChildUndo(child, name, selection)
+
+			if notify {
+				rasm.ChangeEvent{N: &w.Base}.Deliver()
+			}
 		}
 	}
 
@@ -156,6 +165,25 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 	name, selection := w.Name.Text, w.selection
 
 	return func() { w.restoreChildUndo(child, name, selection) }
+}
+
+// ChildRedo keeps a completed rename current until the next recorded edit.
+func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
+	if !w.CoalesceChildText(child) {
+		return w.ChildUndo(child)
+	}
+
+	name, selection := w.Name.Text, w.selection
+
+	w.redoName = &name
+
+	return func() {
+		w.restoreChildUndo(child, name, selection)
+
+		if w.selection == selection {
+			w.redoName = &name
+		}
+	}
 }
 
 // Measure returns the preferred size of the controls.
@@ -350,6 +378,8 @@ func (w *IDSelector) choiceName(index float64) string {
 }
 
 func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *string) {
+	w.redoName = nil
+
 	defer func() { w.renamed = false }()
 
 	switch child {
@@ -410,7 +440,7 @@ func (w *IDSelector) bindChanges() {
 	}
 }
 
-func (w *IDSelector) renameItem(previous, name string) {
+func (w *IDSelector) renameItem(previous, name string) bool {
 	oldIndex := slices.Index(w.Browse.Items, previous)
 
 	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(w.Browse.Items, name) {
@@ -420,10 +450,18 @@ func (w *IDSelector) renameItem(previous, name string) {
 		if w.selection != nil && *w.selection == previous {
 			*w.selection = name
 			w.renamed = true
+
+			if w.redoName != nil {
+				*w.redoName = name
+			}
 		}
 
 		w.SetNames(items)
+
+		return true
 	}
+
+	return false
 }
 
 // idSelectorRenamed renames the selected item in place when the name is unused.

@@ -181,7 +181,7 @@ func (h *History) captureChildren(owner, child *Base) bool {
 		u.hasRedo = undoCapture(&u, 1)
 
 		// Removal can shift the entry left; a newer capture supersedes this one.
-		j := min(i, h.pos-1)
+		j := min(i, len(h.entries)-1)
 		for j >= 0 && h.entries[j].revision != u.revision {
 			j--
 		}
@@ -193,7 +193,11 @@ func (h *History) captureChildren(owner, child *Base) bool {
 			continue
 		}
 
-		i = j
+		i = min(j, h.pos)
+		if j >= h.pos {
+			continue
+		}
+
 		h.entries[i] = u
 	}
 
