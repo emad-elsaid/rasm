@@ -75,6 +75,10 @@ func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange fits the captions to the control.
 func (n *Badge) Arrange(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
+
+	if len(n.Kids) == 1 && n.Kids[0] == &n.caption.Base {
+		rasm.AllowScrollTranslation(n)
+	}
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.

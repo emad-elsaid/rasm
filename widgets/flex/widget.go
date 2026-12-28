@@ -262,6 +262,10 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 
 	f.placeLines(rd, a, cross)
+
+	if w, ok := f.owner.Widget.(*Flex); ok && f.canTranslate(a) {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 func (f *Layout) storeItem(c *rasm.Base, item Item) {
@@ -271,6 +275,51 @@ func (f *Layout) storeItem(c *rasm.Base, item Item) {
 
 	f.items[c] = item
 	f.owner.Relayout()
+}
+
+// Restrict vertical additions to exact pixel steps; centering may add a half pixel.
+func (f *Layout) canTranslate(a axes) bool {
+	if f.resolveItem != nil || f.wrap != NoWrap || a.reverse {
+		return false
+	}
+
+	if f.vertical() {
+		if f.justify != Auto && f.justify != Start || !pixelStep(a.main.before) || !pixelStep(a.gap) {
+			return false
+		}
+
+		for _, b := range f.boxes {
+			if b.autoStart || !pixelStep(b.size) || !pixelStep(b.margin.before) || !pixelStep(b.margin.after) {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	if !pixelStep(a.cross.before) || !pixelStep(a.height) {
+		return false
+	}
+
+	for _, b := range f.boxes {
+		if !pixelStep(b.inset.before) || !pixelStep(b.inset.after) {
+			return false
+		}
+
+		if b.align == Stretch {
+			b.height = b.cross.clamp(a.height - b.inset.total())
+		}
+
+		if !pixelStep(b.height) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func pixelStep(v float32) bool {
+	return v >= 0 && v <= 1<<21 && v == float32(int(v))
 }
 
 func (f *Flex) flexAxis() (horizontal, reverse bool) {

@@ -599,13 +599,23 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	doPack(rd, w, x0, y0, width, height)
 	doGrid(rd, w, x0, y0, width, height)
 
+	translate := w.caption == nil && w.Padding == 0
 	for _, c := range w.Kids {
-		switch manager := w.layout.items[c].Manager; {
+		g := w.layout.items[c]
+
+		translate = translate && g.Manager == GeomPlace && g.Anchor == 0 && g.Rely == 0
+		translate = translate && g.Y == 0 && g.Height == 0 && g.Relheight == 1
+
+		switch {
 		case w.caption != nil && c == &w.caption.Base:
 			w.caption.Fit(rd)
-		case manager == GeomPlace, manager == GeomNone:
+		case g.Manager == GeomPlace, g.Manager == GeomNone:
 			w.layout.Place(rd, c, x0, y0, width, height)
 		}
+	}
+
+	if translate {
+		rasm.AllowScrollTranslation(w)
 	}
 }
 
