@@ -34,7 +34,7 @@ import (
 )
 
 func main() {
-    lamp := &lamp.Lamp{On: true, Glow: 1}
+    lamp := &lamp.Lamp{On: true, Glow: 1, Hue: 44}
 
     a := app.New()
     a.NewWindow("Lamp", lamp)

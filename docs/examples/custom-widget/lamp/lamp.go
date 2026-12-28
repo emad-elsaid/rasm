@@ -36,10 +36,6 @@ func (l *Lamp) Init() {
 		l.Height = 1
 	}
 
-	if l.Hue == 0 {
-		l.Hue = 44
-	}
-
 	rasm.InitBase(l)
 }
 

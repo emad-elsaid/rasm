@@ -10,8 +10,9 @@ import (
 )
 
 func TestLamp_Init(t *testing.T) {
-	light := rasm.Init(&Lamp{On: true, Glow: 0})
+	light := rasm.Init(&Lamp{On: true, Glow: 0, Hue: 0})
 	require.Zero(t, light.Glow)
+	require.Zero(t, light.Hue)
 }
 
 func TestLamp_Press(t *testing.T) {

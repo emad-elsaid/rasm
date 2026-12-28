@@ -176,7 +176,7 @@ keeps its own settings:
 | `Size` | `1` | Scales all drawing distances, without changing the layout. |
 | `Height` | `1` | Lengthens the neck and filament while keeping the glass round. |
 | `Glow` | `0` | Zero hides the halo. The example sets `Glow` to `1`. |
-| `Hue` | `44` | Picks the light color in degrees. Try 120 for green or 220 for blue. |
+| `Hue` | `0` | Sets the color in degrees. Use 0 for red or 44 for the example's warm yellow. |
 
 `Lamp.Init` calls `rasm.InitBase(w)` so the
 embedded base knows which concrete widget owns it. `WidgetInfo` supplies
