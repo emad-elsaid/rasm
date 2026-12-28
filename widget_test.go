@@ -813,6 +813,47 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
+	t.Run("placement opens first capturing child", func(t *testing.T) {
+		editor := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(editor, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+		s.Key("x", "x", 0)
+
+		field := textfield.New("", "", textfield.Opt{})
+		parent := &popupProbe{}
+
+		var children rasm.Container
+
+		rasm.InitBase(parent, children.Component())
+		require.True(t, children.Add(field))
+		s.Ctx.Popups.Open(parent, editor, nil)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Same(t, &parent.Base, field.Parent())
+
+		child := popoverpanel.New(&parent.Base, &field.Base)
+
+		child.Placement().CaptureKeys = true
+
+		parent.placement = func() *rasm.PopupPlacement {
+			parent.placement = nil
+			s.Ctx.Popups.Open(child, parent, parent)
+
+			return nil
+		}
+
+		taken := s.Ctx.TakeFocus(field)
+		require.Same(t, &parent.Base, s.Ctx.Popups.At(0))
+		require.Same(t, &child.Base, s.Ctx.Popups.At(1))
+		require.Same(t, &child.Base, field.Parent())
+		require.False(t, taken)
+		require.Empty(t, editor.Text)
+		require.Same(t, &editor.Base, s.Focus())
+		require.Equal(t, "x", editor.Edit.Text)
+	})
+
 	for _, scope := range []string{"child", "stack", "deeper"} {
 		t.Run(scope+" replacement captures the same borrowed body", func(t *testing.T) {
 			editor := textfield.New("", "", textfield.Opt{})
