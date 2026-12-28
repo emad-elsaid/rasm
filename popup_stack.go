@@ -315,7 +315,12 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	// Replacements opened by Placement or Key must wait for the next key.
 	original := slices.Clone(s.items)
 	menu := s.contextMenu
+
 	capture := s.capturesKeys(original)
+	if s.ctx.Modal != nil {
+		return s.ctx.modalKey(e.Keysym), true, false
+	}
+
 	changed := s.At(s.Len()-1) != top
 
 	if !capture {

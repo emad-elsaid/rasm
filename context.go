@@ -3356,34 +3356,31 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	focusPopup := ctx.Popups.containing(focus)
 
 	result, captured, skipPopup := ctx.Popups.captureKey(&e, imeCommit)
-	switch {
-	case captured:
+	if captured {
 		return result
-	case ctx.Focus != nil && (ctx.Focus != focus || ctx.Popups.containing(focus) != focusPopup):
-		if ctx.Modal != nil {
-			return ctx.modalKey(e.Keysym)
+	}
+
+	transferred := ctx.Focus != nil && (ctx.Focus != focus || ctx.Popups.containing(focus) != focusPopup)
+	start := ctx.Hover
+
+	if !transferred {
+		if start == nil {
+			start = ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
 		}
 
-		return ctx.bubbleKey(nil, &e, mods)
+		first := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup)
+		if ctx.dispatchKeyBinding(cmp.Or(first, ctx.keyTarget(start, skipPopup, nil, nil)), &e, mods) {
+			return 1
+		}
 	}
 
-	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
-	start := ctx.Hover
-	if start == nil {
-		start = ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
-	}
-
-	first := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup)
-	if ctx.dispatchKeyBinding(cmp.Or(first, ctx.keyTarget(start, skipPopup, nil, nil)), &e, mods) {
-		return 1
-	}
-
-	if ctx.Modal != nil {
+	switch {
+	case ctx.Modal != nil:
 		return ctx.modalKey(e.Keysym)
-	}
-
-	if input.KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
+	case input.KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag():
 		return 1
+	case transferred:
+		return ctx.bubbleKey(nil, &e, mods)
 	}
 
 	if f := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup); f != nil {

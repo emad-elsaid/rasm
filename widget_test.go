@@ -1400,8 +1400,39 @@ func (w *touchEditor) TouchOverlay() rasm.Widget {
 }
 
 func TestContext_InKey(t *testing.T) {
-	for _, key := range []string{"Ctrl+S", "Escape"} {
-		t.Run("placement opens a modal and moves focus "+key, func(t *testing.T) {
+	t.Run("Escape cancels a drag when placement moves focus", func(t *testing.T) {
+		num := rasm.Init(&number.Number{Value: 10})
+		editor := rasm.Init(&textfield.TextField{Text: "keep"})
+		s := coretest.New(&column.Column{Content: []rasm.Widget{num, editor}}, 300, 100)
+
+		defer s.Close()
+
+		s.Press(150, 10, 0)
+		s.Motion(190, 10, input.Button1)
+		require.Greater(t, num.Value, 10.0)
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+
+		popup.placement = func() *rasm.PopupPlacement {
+			s.Ctx.FocusNode(editor)
+
+			return nil
+		}
+
+		s.Key("", "Escape", 0)
+		require.Same(t, &editor.Base, s.Focus())
+		require.InDelta(t, 10, num.Value, 0)
+	})
+
+	for _, tc := range []struct{ key, mode string }{
+		{"Ctrl+S", "noncapturing"},
+		{"Escape", "noncapturing"},
+		{"Ctrl+S", "capturing"},
+		{"Escape", "capturing"},
+	} {
+		t.Run("placement opens a modal and moves focus "+tc.mode+" "+tc.key, func(t *testing.T) {
 			editor := rasm.Init(&textfield.TextField{Text: "keep"})
 			s := coretest.New(editor, 400, 300)
 
@@ -1420,14 +1451,16 @@ func TestContext_InKey(t *testing.T) {
 				s.Ctx.BeginModal(tool)
 				s.Ctx.FocusNode(editor)
 
-				return nil
+				return &rasm.PopupPlacement{CaptureKeys: tc.mode == "capturing"}
 			}
 
-			mods, sym := input.ParseCombo(key)
+			mods, sym := input.ParseCombo(tc.key)
 			handled := s.Key("", sym, mods)
 			require.Same(t, &editor.Base, s.Focus())
 			require.False(t, saved)
-			require.Equal(t, key == "Escape", s.Ctx.Modal == nil)
+			require.Equal(t, tc.key == "Escape", s.Ctx.Modal == nil)
+			require.Same(t, &popup.Base, s.Ctx.Popups.At(0))
+			require.Zero(t, popup.keys)
 			require.Equal(t, 1, handled)
 		})
 	}
