@@ -596,19 +596,27 @@ func (n *gestureProbe) Gesture(*input.Event, int, float32) int {
 	return 0
 }
 
+func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
+	t.Helper()
+
+	ctx, n := pointerRig(t)
+	root := ctx.Root
+	layer := &hoverFixture{}
+	InitBase(layer)
+
+	layer.Parent = &n.Base
+	layer.free = func() {
+		ctx.Free()
+		t.Cleanup(NewContext(root).Free)
+	}
+	ctx.hoverLayer = layer
+
+	return ctx, n
+}
+
 func TestContext_InGesture(t *testing.T) {
 	t.Run("remount on hover dismissal", func(t *testing.T) {
-		ctx, n := pointerRig(t)
-		root := ctx.Root
-		layer := &hoverFixture{}
-		InitBase(layer)
-
-		layer.Parent = &n.Base
-		layer.free = func() {
-			ctx.Free()
-			t.Cleanup(NewContext(root).Free)
-		}
-		ctx.hoverLayer = layer
+		ctx, n := remountOnHoverDismissal(t)
 
 		ctx.Magnify(20, 20, 0.5, 0)
 		require.NotSame(t, ctx, n.Ctx())
@@ -657,6 +665,14 @@ func TestContext_InGesture(t *testing.T) {
 }
 
 func TestContext_Wheel(t *testing.T) {
+	t.Run("remount on hover dismissal", func(t *testing.T) {
+		ctx, n := remountOnHoverDismissal(t)
+		handled := ctx.Wheel(20, 20, 1, 0)
+		require.NotSame(t, ctx, n.Ctx())
+		require.Empty(t, n.wheels)
+		require.Equal(t, 1, handled)
+	})
+
 	for _, closer := range []string{"raw", "step", "precise"} {
 		t.Run("close from "+closer, func(t *testing.T) {
 			ctx, parent := pointerRig(t)

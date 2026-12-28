@@ -3299,6 +3299,10 @@ func (ctx *Context) wheelRoute(x, y int) (start, target *Base) {
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
 	ctx.DismissHover()
 
+	if ctx.closed {
+		return 1
+	}
+
 	start, target := ctx.wheelRoute(x, y)
 
 	var handled int
@@ -3345,14 +3349,14 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		}
 	}
 
-	if len(ctx.Popups.items) != 0 || dy == 0 {
-		return handled
-	}
-
 	return handled | ctx.scrollViewport(delta, dy, pixels)
 }
 
 func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
+	if len(ctx.Popups.items) != 0 || dy == 0 {
+		return 0
+	}
+
 	if !pixels {
 		dy = 0
 	}
