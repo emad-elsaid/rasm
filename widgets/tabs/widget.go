@@ -863,6 +863,7 @@ func (n *Strip) syncPages(pages []*rasm.Base) {
 
 	n.order = pages
 	n.revision++
+
 	n.revealed = false
 	n.Hot = -1
 
