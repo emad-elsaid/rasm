@@ -56,7 +56,7 @@ func Build(root *column.Column) Scene {
 
 	tabsWidget := tabs.New(nil, tabs.Opt{})
 
-	tabsWidget.Items = []string{"Tab A", "Tab B"}
+	tabsWidget.SetItems([]string{"Tab A", "Tab B"})
 
 	pageA := column.New(column.Opt{})
 	pageA.Add(text.New("page A content", text.Opt{}))

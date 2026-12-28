@@ -506,6 +506,9 @@ func (b *Backend) draw() {
 		if kind != d.Kind || d.Kind == frame.DrawLCD {
 			kind = d.Kind
 			b.setBlend(d)
+			if b.err != nil {
+				break
+			}
 		}
 
 		t := texture{b.white, b.nearest}
@@ -537,6 +540,10 @@ func (b *Backend) setBlend(d frame.Draw) {
 	var state *object
 
 	switch d.Kind {
+	case frame.DrawRounded:
+		b.err = errors.New("d3d11: unexpected rounded box instances")
+
+		return
 	case frame.DrawTriangles:
 		state = b.blend
 	case frame.DrawClear:

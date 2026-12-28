@@ -276,6 +276,11 @@ func (rd *Renderer) UsesBackendMetrics() bool {
 	return rd.measureText != nil
 }
 
+// TextMetricsID identifies the backend metrics retained between frames, or nil for local fonts.
+func (rd *Renderer) TextMetricsID() *byte {
+	return rd.metricsID
+}
+
 // MeasureText uses backend metrics when available, otherwise the renderer's fonts.
 func (rd *Renderer) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
 	if rd.measureText != nil {
