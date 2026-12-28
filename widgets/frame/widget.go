@@ -587,6 +587,7 @@ func (w *Frame) Arrange(rd *rasm.Renderer) {
 	doGrid(rd, w, x0, y0, width, height)
 
 	translate := t == 0
+
 	for _, c := range w.ChildBases() {
 		if c == &w.Caption.Base {
 			w.Caption.Fit(rd)
