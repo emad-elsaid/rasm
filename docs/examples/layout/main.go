@@ -19,10 +19,13 @@ import (
 func main() {
 	// #region layout
 	name := rasm.Init(&textfield.TextField{Text: "Cube"})
-	fields := rasm.Init(
-		&flex.Flex{AlignItems: flex.Center, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), name}},
-	)
-	fields.SetItem(name, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
+	fields := rasm.Init(&flex.Flex{
+		AlignItems: flex.Center,
+		Items: []flex.Item{
+			{Widget: &text.Text{Text: "Name"}},
+			{Widget: name, Grow: 1, Shrink: 1, MinWidth: 80},
+		},
+	})
 
 	form := rasm.Init(&column.Column{
 		Content: []rasm.Widget{

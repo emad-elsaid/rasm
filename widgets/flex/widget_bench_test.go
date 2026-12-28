@@ -19,6 +19,58 @@ func BenchmarkWidget(b *testing.B) {
 	})
 }
 
+func BenchmarkLayout_SetItem(b *testing.B) {
+	f := rasm.Init(&Flex{Direction: Column, Spacing: NoGap})
+
+	for range 3000 {
+		f.Add(&text.Text{Text: "Row"})
+	}
+
+	ctx := rasm.NewContext(f)
+	defer ctx.Free()
+
+	ctx.Configure(1280, 800)
+	b.ReportAllocs()
+
+	for b.Loop() {
+		for i, child := range f.ChildBases() {
+			f.SetItem(child, Item{Basis: float32(20 + i%3)})
+		}
+
+		f.Move(f.Child(0), -1)
+		ctx.Layout()
+	}
+}
+
+func BenchmarkLayout_Arrange(b *testing.B) {
+	b.Run("explicit_rows", func(b *testing.B) {
+		table := rasm.Init(&Flex{Direction: Column, Spacing: NoGap})
+
+		for range 3000 {
+			table.Add(&Flex{
+				Spacing: NoGap,
+				Items: []Item{
+					{Widget: &text.Text{Text: "Order"}, Basis: 120},
+					{Widget: &text.Text{Text: "Customer"}, Grow: 1},
+					{Widget: &text.Text{Text: "Paid"}, Basis: 100},
+					{Widget: &text.Text{Text: "$42.50"}, AutoStart: true},
+				},
+			})
+		}
+
+		ctx := rasm.NewContext(table)
+		defer ctx.Free()
+
+		ctx.Configure(1280, 800)
+		b.ReportAllocs()
+
+		for b.Loop() {
+			ctx.MeasureReset()
+			ctx.Layout()
+		}
+	})
+}
+
 func BenchmarkLayout_Measure(b *testing.B) {
 	for _, rows := range []int{30, 3000} {
 		b.Run("status_edit/rows="+strconv.Itoa(rows), func(b *testing.B) {

@@ -467,7 +467,78 @@ func TestLayout_Detached(t *testing.T) {
 	require.InDelta(t, 1, src.Item(c).Grow, 0)
 }
 
+func TestLayout_Bind(t *testing.T) {
+	t.Run("initialized base handle", func(t *testing.T) {
+		c := rasm.Init(child())
+		f := rasm.Init(&Flex{Items: []Item{{Widget: &c.Base, Grow: 2}}})
+		require.Same(t, c, f.Child(0))
+		require.Equal(t, Item{Grow: 2}, f.Item(c))
+	})
+
+	t.Run("ambiguous children", func(t *testing.T) {
+		c := child()
+
+		require.Panics(t, func() {
+			rasm.Init(&Flex{Content: []rasm.Widget{c}, Items: []Item{{Widget: child()}}})
+		})
+		require.Panics(t, func() { rasm.Init(&Flex{Items: []Item{{}, {Widget: c}}}) })
+		require.Panics(t, func() { rasm.Init(&Flex{Items: []Item{{Widget: c}, {Widget: c}}}) })
+	})
+}
+
 func TestLayout_SetItem(t *testing.T) {
+	t.Run("bulk updates follow reordered children", func(t *testing.T) {
+		f := rasm.Init(&Flex{Spacing: NoGap})
+		rd := rasm.NewRenderer()
+
+		for i := range 24 {
+			c := child()
+			f.AddAt(c, 0)
+			f.SetItem(c, Item{Basis: float32(i + 1)})
+		}
+
+		rasm.Arrange(f, 0, 0, 400, 20, rd)
+		f.Remove(f.Child(2))
+		f.Move(f.Child(0), 5)
+		f.SetItem(f.Child(5), Item{Basis: 50})
+		rasm.Arrange(f, 0, 0, 400, 20, rd)
+		require.Equal(t, 50, f.ChildBase(5).W)
+		require.Equal(t, 23, f.ChildBase(0).W)
+		require.Equal(t, 21, f.ChildBase(1).W)
+
+		for _, c := range f.ChildBases() {
+			require.InDelta(t, c.W, f.Item(c).Basis, 0)
+		}
+	})
+
+	t.Run("rules follow widgets through sparse edits", func(t *testing.T) {
+		a, b, extra := child(), child(), child()
+		f := rasm.Init(&Flex{
+			Spacing: NoGap, DefaultItem: Item{Basis: 40},
+			Items: []Item{{Widget: a, Basis: 12}, {Widget: b}},
+		})
+		rd := rasm.NewRenderer()
+
+		rasm.Arrange(f, 0, 0, 100, 20, rd)
+		require.Equal(t, 12, a.W)
+		require.Equal(t, 20, b.W)
+		require.True(t, f.AddAt(extra, 1))
+		require.True(t, f.Move(b, 0))
+		b.SetVisible(false)
+		rasm.Arrange(f, 0, 0, 100, 20, rd)
+		require.Equal(t, 12, a.W)
+		require.Equal(t, 40, extra.W)
+
+		b.SetVisible(true)
+		f.SetItem(extra, Item{Basis: 18})
+		f.Remove(a)
+		require.True(t, f.Add(a))
+		rasm.Arrange(f, 0, 0, 100, 20, rd)
+		require.Equal(t, 20, b.W)
+		require.Equal(t, 18, extra.W)
+		require.Equal(t, 40, a.W)
+	})
+
 	c := child()
 	f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 	basis := float32(12)
