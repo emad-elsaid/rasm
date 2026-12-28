@@ -259,7 +259,30 @@ func (s *PopupStack) captures(target *Base) bool {
 		return false
 	}
 
-	return s.capturesKeys(slices.Clone(s.items[:i+1])) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+	if s.touchOwned() {
+		return true
+	}
+
+	// Placement can move the same borrowed target into a replacement child.
+	for j := range i + 1 {
+		popup := s.At(j)
+		p := PopupPlaceOf(popup)
+
+		i = s.containingIndex(target)
+		if i < j {
+			break
+		}
+
+		if s.At(j) == popup && p != nil && p.CaptureKeys {
+			return true
+		}
+
+		if j == i {
+			break
+		}
+	}
+
+	return s.contextMenu != nil && s.Index(s.contextMenu) <= i
 }
 
 func (s *PopupStack) capturesKeys(popups []*Base) bool {
