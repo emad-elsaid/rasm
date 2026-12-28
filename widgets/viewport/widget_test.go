@@ -131,6 +131,45 @@ func TestViewport_PointerMove(t *testing.T) {
 		require.Equal(t, 110, dragX)
 		require.Nil(t, ctx.Grab)
 	})
+
+	t.Run("redraw picks up assignment and removal", func(t *testing.T) {
+		var presses, dragX int
+
+		v := rasm.Init(&Viewport{OnPress: func(*input.Event) int {
+			presses++
+
+			return 1
+		}})
+		s := coretest.New(v, 240, 160)
+
+		defer s.Close()
+
+		drag := func(at time.Duration) {
+			v.Redraw()
+			s.Frame()
+			s.Ctx.Touch(1, input.TouchDown, 40, 40, at, 0)
+			s.Ctx.Touch(1, input.TouchMove, 110, 40, at+20*time.Millisecond, 0)
+			s.Ctx.Touch(1, input.TouchUp, 110, 40, at+40*time.Millisecond, 0)
+			require.Nil(t, s.Ctx.Grab)
+		}
+
+		v.OnMove = func(e *input.Event) int {
+			if e.Mods&input.Button1 != 0 {
+				dragX = e.Lx
+			}
+
+			return 1
+		}
+
+		drag(time.Millisecond)
+		require.Equal(t, 110, dragX)
+		require.Equal(t, 1, presses)
+
+		v.OnMove = nil
+
+		drag(time.Second)
+		require.Equal(t, 1, presses)
+	})
 }
 
 func TestViewport_Draw(t *testing.T) {
