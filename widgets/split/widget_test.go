@@ -24,6 +24,7 @@ type editor struct {
 	Split
 	Left, Right button.Button
 	inits       int
+	rejected    *rasm.Base
 }
 
 func (e *editor) Init() {
@@ -32,7 +33,11 @@ func (e *editor) Init() {
 	e.InitFor(e, &e.Left, &e.Right)
 }
 
-func (*editor) Accept(child *rasm.Base) bool {
+func (e *editor) Accept(child *rasm.Base) bool {
+	if !child.Enabled() {
+		e.rejected = child
+	}
+
 	return child.Enabled()
 }
 
@@ -269,10 +274,21 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		ui.SetEnabled(false)
 		ui.SetResizable(true)
+
+		first := ui.rejected
+		require.NotNil(t, first)
+		ui.Relayout()
 		s.Frame()
+		require.Same(t, first, ui.rejected)
 		require.Nil(t, ui.Divider())
 		require.Equal(t, 2, ui.ChildCount())
 		require.Equal(t, int(s.Ctx.RD.SpaceX()), ui.Right.X-ui.Left.X-ui.Left.W)
+
+		ui.SetEnabled(true)
+		ui.Relayout()
+		s.Frame()
+		require.NotNil(t, ui.Divider())
+		require.Same(t, first, &ui.Divider().Base)
 	})
 
 	t.Run("Host removes the divider during drag cancellation", func(t *testing.T) {
