@@ -176,14 +176,25 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 		return
 	}
 
-	for len(s.items) > keep {
-		if suppressed != nil && (!suppressed.layoutHidden || !s.items[keep].parent.IsWithin(suppressed)) {
-			break
+	var closing []*Base
+
+	if suppressed != nil {
+		closing = slices.Clone(s.items[keep:])
+	}
+
+	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
+		i := len(s.items) - 1
+
+		if suppressed != nil {
+			i = s.suppressedIndex(keep, suppressed, closing)
+			if i < 0 {
+				break
+			}
 		}
 
-		p := s.items[len(s.items)-1]
+		p := s.items[i]
 
-		s.items = slices.Delete(s.items, len(s.items)-1, len(s.items))
+		s.items = slices.Delete(s.items, i, i+1)
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -212,6 +223,17 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 	}
 
 	ctx.Request()
+}
+
+// Original nested popups close together; replacements follow their own anchors.
+func (s *PopupStack) suppressedIndex(keep int, subtree *Base, closing []*Base) int {
+	for i, popup := range slices.Backward(s.items[keep:]) {
+		if popup.parent.IsWithin(subtree) || slices.Contains(closing, popup) {
+			return keep + i
+		}
+	}
+
+	return -1
 }
 
 func (s *PopupStack) forget(subtree *Base) {

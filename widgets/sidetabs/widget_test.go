@@ -700,6 +700,39 @@ func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("nested popup redirects focus above a departing parent", func(t *testing.T) {
+		strip, owner := grabStrip(true, nil, nil)
+		s := coretest.New(owner, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		old := strip.CurrentPage()
+		lower := column.New(column.Opt{})
+		field := textfield.New("", "", textfield.Opt{})
+		top := &cleanupPopup{close: func() {
+			strip.Select(2)
+			s.Ctx.Layout()
+			s.Ctx.Popups.Open(field, strip.CurrentPage(), lower)
+			s.Ctx.FocusNode(field)
+			require.Same(t, &field.Base, s.Focus())
+		}}
+
+		s.Ctx.Popups.Open(lower, old, nil)
+		s.Ctx.Popups.Open(rasm.InitBase(top), old, lower)
+		strip.Select(1)
+		s.Ctx.Layout()
+
+		require.Nil(t, lower.Ctx())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Same(t, &field.Base, s.Ctx.Popups.At(0))
+		require.Same(t, strip.Pages()[2], s.Ctx.Popups.Owner(0))
+		require.Same(t, &field.Base, s.Focus())
+		s.Key("y", "y", 0)
+		require.Equal(t, "y", field.Edit.Text)
+	})
+
 	for _, tc := range []struct {
 		name string
 		side bool
