@@ -1090,6 +1090,21 @@ func TestPanelDragDamage(t *testing.T) {
 					check(fmt.Sprintf("motion %d", i))
 				}
 
+				label := rasm.As[*text.Text](r.a.Body.Child(0))
+
+				label.ColorText, label.HasColorText = [4]uint8{255, 0, 0, 255}, true
+				label.Redraw()
+				check("redraw while floating")
+
+				last.Y = 280
+				r.ctx.Motion(last.X, last.Y, 0)
+				check("drag beyond layout slot")
+
+				label.Text += "\nSecond line"
+
+				r.a.Redraw()
+				check("grow while floating")
+
 				r.ctx.Release(last.X, last.Y, 0)
 				check("release")
 			})
