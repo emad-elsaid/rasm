@@ -27,7 +27,7 @@ func main() {
 					rasm.Init(&textfield.TextField{Text: "Cube"}),
 				},
 			}),
-			rasm.Init(&row.Row{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "Apply"}, OnClick: func() {}})}}),
+			&row.Row{Content: []rasm.Widget{&button.Button{Caption: text.Text{Text: "Apply"}}}},
 		},
 	})
 	preview := rasm.Init(&column.Column{

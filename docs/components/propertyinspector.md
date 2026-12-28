@@ -1,7 +1,7 @@
 # Property Inspector
 
 `propertyinspector.PropertyInspector` binds a slice of numeric fields.
-Each field gets a permanent row with a label, editor and keyframe control.
+Each field gets a permanent row with a label, editor, and keyframe control.
 Keep the field slice stable after `Init()` and use the same object order in each `Values` slice.
 
 **Mixed** shows that values differ. The number

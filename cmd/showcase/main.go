@@ -1579,11 +1579,8 @@ func (d *demo) nodeGraph() rasm.Widget {
 		},
 		Nodes: []*graphnode.GraphNode{tools, value, mathNode, out},
 	})
-	graph := section("Node editor", "Pan, zoom, drag nodes and sockets; controls live in the node body.",
-		editor,
-	)
 
-	return graph
+	return section("Node editor", "Pan, zoom, drag nodes and sockets; controls live in the node body.", editor)
 }
 
 func (d *demo) colorEditors() (rampSection, curveSection rasm.Widget) {
@@ -2028,12 +2025,8 @@ func (d *demo) splitScreen() *screen.Screen {
 				Title:    "Transform",
 				Category: "Item",
 				Content: []rasm.Widget{
-					rasm.Init(
-						&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)},
-					),
-					rasm.Init(
-						&vectorfield.VectorField{Title: text.Text{Text: "Rotation"}, Fields: make([]number.Number, 3)},
-					),
+					&vectorfield.VectorField{Title: text.Text{Text: "Location"}, Fields: make([]number.Number, 3)},
+					&vectorfield.VectorField{Title: text.Text{Text: "Rotation"}, Fields: make([]number.Number, 3)},
 				},
 			}),
 			rasm.Init(&panel.Panel{

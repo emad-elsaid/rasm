@@ -34,6 +34,7 @@ type textComparison struct {
 
 func (c *textComparison) Init() {
 	rasm.InitBase(c)
+	c.Meta.Name = "textComparison"
 }
 
 func textPage() rasm.Widget {
@@ -62,18 +63,15 @@ func textPage() rasm.Widget {
 		}
 
 		sample.px = 14
-		sample.Init()
-
-		sample.Meta.Name = "textComparison"
-		nodes[i] = sample
+		nodes[i] = rasm.Init(sample)
 	}
 
 	refresh := func(px int) {
-		for i, sample := range rows {
+		for _, sample := range rows {
 			sample.px = px
 			sample.samples = [2]*gpu.Pixmap{}
 
-			nodes[i].BaseWidget().Invalidate()
+			sample.Invalidate()
 		}
 	}
 	controls := rasm.Init(&row.Row{

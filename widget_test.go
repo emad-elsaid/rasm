@@ -477,6 +477,7 @@ func TestContainer_Add(t *testing.T) {
 				owner.Remove(caption)
 				caption.BaseWidget().Free()
 				require.Same(t, owner, caption.BaseWidget().ParentWidget())
+
 				require.Same(t, b, rasm.Replace(owner, a, b))
 				require.True(t, a.Add(b))
 				require.Equal(t, 1, owner.ChildCount())
