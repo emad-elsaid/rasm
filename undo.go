@@ -131,6 +131,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
+	interaction := ctx.History.interaction
 	owner := n.logicalParent()
 	captureChildren := func(child *Base) bool {
 		return ctx.History.captureChildren(owner, child) && !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
@@ -141,7 +142,6 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	u.interaction = ctx.History.interaction
 	if u.numbers == nil && !undoCapture(&u, 0) {
 		return
 	}
@@ -150,6 +150,12 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
+	// Resume after any nested interaction started by a snapshot callback.
+	if ctx.History.interaction != interaction {
+		ctx.History.beginInteraction()
+	}
+
+	u.interaction = ctx.History.interaction
 	u.pending = u.restore[0] != nil || kind == UndoText && ctx.History.pos == len(ctx.History.entries)
 
 	// drop the redo tail

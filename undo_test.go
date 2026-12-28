@@ -39,6 +39,76 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 	return func() { field.Value = value }
 }
 
+func TestRecordEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		sibling bool
+		limit   int
+	}{
+		{"initial snapshot grouping", false, 0},
+		{"initial snapshot limit", false, 1},
+		{"sibling snapshot grouping", true, 0},
+		{"sibling snapshot limit", true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			owner := &childCaptureFixture{}
+			InitBase(owner, owner.Component())
+
+			first, incoming := newPropFixture(), newPropFixture()
+			owner.Add(first)
+			owner.Add(incoming)
+
+			nested, following := newPropFixture(), newPropFixture()
+			ctx := NewContext(newTestStack(owner, nested, following))
+
+			defer ctx.Free()
+
+			ctx.History.Limit = tc.limit
+
+			inputBegin(ctx)
+
+			edit := func() {
+				owner.capture = nil
+
+				inputBegin(ctx)
+				nested.SetValue(2)
+				inputEnd(ctx)
+			}
+
+			if tc.sibling {
+				first.SetValue(1)
+
+				owner.capture = func() { owner.capture = edit }
+			} else {
+				owner.capture = edit
+			}
+
+			incoming.SetValue(3)
+
+			if tc.limit == 0 {
+				following.SetValue(4)
+			}
+
+			inputEnd(ctx)
+
+			if tc.limit > 0 {
+				depth, _ := ctx.History.Depth()
+				require.Equal(t, 1, depth)
+			}
+
+			require.True(t, ctx.History.Undo())
+			require.InDelta(t, 0, incoming.Value, 0)
+			require.InDelta(t, 0, following.Value, 0)
+			require.InDelta(t, 2, nested.Value, 0)
+
+			if tc.limit == 0 {
+				require.True(t, ctx.History.Undo())
+				require.InDelta(t, 0, nested.Value, 0)
+			}
+		})
+	}
+}
+
 func TestHistory_CaptureChildren(t *testing.T) {
 	t.Run("newest child removes itself before an independent snapshot", func(t *testing.T) {
 		older, newer := &childCaptureFixture{}, &childCaptureFixture{}
