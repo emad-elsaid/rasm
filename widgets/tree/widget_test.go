@@ -85,14 +85,14 @@ func TestTreeFlatten(t *testing.T) {
 	t.Run("Deep selection across collapse and promotion", func(t *testing.T) {
 		const depth = 1024
 
-		leaf := Item("leaf", NodeOpts{})
+		leaf := &Node{Label: "leaf"}
 		top := leaf
 
 		for range depth {
-			top = Item("branch", NodeOpts{}, top)
+			top = &Node{Label: "branch", Children: []*Node{top}}
 		}
 
-		tr := rasm.Init(&Tree{Roots: []*Node{top, Item("last", NodeOpts{})}})
+		tr := rasm.Init(&Tree{Roots: []*Node{top, {Label: "last"}}})
 		require.Equal(t, depth, SelectTreeItem(tr, leaf))
 		require.Equal(t, depth, tr.data.depth[depth])
 
@@ -111,8 +111,8 @@ func TestTreeFlatten(t *testing.T) {
 	})
 
 	t.Run("Cross-tree move and removal", func(t *testing.T) {
-		child := Item("child", NodeOpts{})
-		left, right := Item("left", NodeOpts{}, child), Item("right", NodeOpts{})
+		child := &Node{Label: "child"}
+		left, right := &Node{Label: "left", Children: []*Node{child}}, &Node{Label: "right"}
 		from, to := rasm.Init(&Tree{Roots: []*Node{left}}), rasm.Init(&Tree{Roots: []*Node{right}})
 		require.Equal(t, 1, SelectTreeItem(from, child))
 		require.Equal(t, 1, RowCount(to))
@@ -133,11 +133,11 @@ func TestTreeFlatten(t *testing.T) {
 	})
 
 	ctx, tr := listRig(t, rasm.Init(&Tree{}), 220, 180)
-	root := Item("Scene", NodeOpts{})
-	cam := Item("Camera", NodeOpts{})
-	mesh := Item("Mesh", NodeOpts{})
+	root := &Node{Label: "Scene"}
+	cam := &Node{Label: "Camera"}
+	mesh := &Node{Label: "Mesh"}
 
-	cube := Item("Cube", NodeOpts{})
+	cube := &Node{Label: "Cube"}
 
 	root.Add(cam)
 	root.Add(mesh)
@@ -154,7 +154,7 @@ func TestTreeFlatten(t *testing.T) {
 	require.Equal(t, 1, mesh.ChildCount())
 	require.Equal(t, cube, mesh.Child(0))
 	require.Equal(t, mesh, cube.Parent())
-	require.Equal(t, "Mesh", Row(tr, 2).Label())
+	require.Equal(t, "Mesh", Row(tr, 2).Label)
 
 	// clicking the disclosure of the mesh row collapses it
 	ind := treeIndent(tr)
@@ -183,10 +183,12 @@ func TestTreeFlatten(t *testing.T) {
 
 func TestSetRoots(t *testing.T) {
 	t.Run("Batch moves update both rename positions before returning", func(t *testing.T) {
-		a, b := Item("a", NodeOpts{}), Item("b", NodeOpts{})
-		last := Item("last", NodeOpts{})
-		from := rasm.Init(&Tree{Roots: []*Node{Item("one", NodeOpts{}, a), Item("two", NodeOpts{}, b), last}})
-		dest, target := Item("dest", NodeOpts{}), Item("target", NodeOpts{})
+		a, b := &Node{Label: "a"}, &Node{Label: "b"}
+		last := &Node{Label: "last"}
+		from := rasm.Init(
+			&Tree{Roots: []*Node{{Label: "one", Children: []*Node{a}}, {Label: "two", Children: []*Node{b}}, last}},
+		)
+		dest, target := &Node{Label: "dest"}, &Node{Label: "target"}
 		to := rasm.Init(&Tree{Roots: []*Node{dest, target}})
 		s, d := coretest.New(from, 220, 180), coretest.New(to, 220, 180)
 
@@ -208,24 +210,24 @@ func TestSetRoots(t *testing.T) {
 		s.Key("", "Return", 0)
 		d.Key("destination", "", 0)
 		d.Key("", "Return", 0)
-		require.Equal(t, "source", last.Label())
-		require.Equal(t, "destination", target.Label())
+		require.Equal(t, "source", last.Label)
+		require.Equal(t, "destination", target.Label)
 	})
 
 	t.Run("Reading a row cannot change who owns it", func(t *testing.T) {
-		item := Item("root", NodeOpts{})
+		item := &Node{Label: "root"}
 		first := rasm.Init(&Tree{Roots: []*Node{item}})
 		second := rasm.Init(&Tree{Roots: []*Node{item, item}})
 
 		require.Empty(t, Roots(first))
 		require.Equal(t, []*Node{item}, Roots(second))
 		require.Nil(t, Row(first, 0))
-		Item("parent", NodeOpts{}).Add(item)
+		(&Node{Label: "parent"}).Add(item)
 		require.Empty(t, Roots(second))
 	})
 
 	t.Run("Mounted edits request paint", func(t *testing.T) {
-		root := Item("root", NodeOpts{}, Item("child", NodeOpts{}))
+		root := &Node{Label: "root", Children: []*Node{{Label: "child"}}}
 		root.SetExpanded(false)
 
 		view := rasm.Init(&Tree{Roots: []*Node{root}, Columns: []string{"hide"}})
@@ -238,7 +240,7 @@ func TestSetRoots(t *testing.T) {
 			func() { root.SetLabel("updated") },
 			func() { root.SetValues([]string{"one"}) },
 			func() { root.SetToggle(0, true) },
-			func() { root.Add(Item("second", NodeOpts{})) },
+			func() { root.Add(&Node{Label: "second"}) },
 			root.Clear,
 		} {
 			s.Frame()
@@ -251,16 +253,16 @@ func TestSetRoots(t *testing.T) {
 
 	t.Run("TreeSetRootsReplacedItemsStayReusable", func(t *testing.T) {
 		ctx, tr := listRig(t, rasm.Init(&Tree{}), 220, 180)
-		a := Item("A", NodeOpts{})
-		kid := Item("Kid", NodeOpts{})
+		a := &Node{Label: "A"}
+		kid := &Node{Label: "Kid"}
 		a.Add(kid)
 
-		b := Item("B", NodeOpts{})
+		b := &Node{Label: "B"}
 
 		SetRoots(tr, []*Node{a})
 		SetRoots(tr, []*Node{b})
 		SetRoots(tr, []*Node{a}) // the caller's item survives the swap
-		require.Equal(t, "A", a.Label())
+		require.Equal(t, "A", a.Label)
 		require.Equal(t, 1, a.ChildCount())
 		require.Equal(t, a, kid.Parent())
 		ctx.Layout()
@@ -270,7 +272,7 @@ func TestSetRoots(t *testing.T) {
 
 	t.Run("TreeStripes", func(t *testing.T) {
 		tr := rasm.Init(&Tree{})
-		SetRoots(tr, []*Node{Item("Scene", NodeOpts{}), Item("Cube", NodeOpts{})})
+		SetRoots(tr, []*Node{{Label: "Scene"}, {Label: "Cube"}})
 
 		ctx := rasm.NewContext(tr)
 		t.Cleanup(ctx.Free)
@@ -289,8 +291,8 @@ func TestSetRoots(t *testing.T) {
 
 func TestTree_ContextItems(t *testing.T) {
 	ctx, tr := listRig(t, rasm.Init(&Tree{}), 220, 180)
-	root := Item("Root", NodeOpts{})
-	kid := Item("Kid", NodeOpts{})
+	root := &Node{Label: "Root"}
+	kid := &Node{Label: "Kid"}
 	root.Add(kid)
 	SetRoots(tr, []*Node{root})
 	ctx.Layout()
@@ -337,9 +339,9 @@ func TestTree_ContextItems(t *testing.T) {
 
 func TestTree_Key(t *testing.T) {
 	t.Run("Rename follows expansion", func(t *testing.T) {
-		child := Item("child", NodeOpts{})
-		root := Item("root", NodeOpts{}, child)
-		tr := rasm.Init(&Tree{Roots: []*Node{root, Item("last", NodeOpts{})}})
+		child := &Node{Label: "child"}
+		root := &Node{Label: "root", Children: []*Node{child}}
+		tr := rasm.Init(&Tree{Roots: []*Node{root, {Label: "last"}}})
 		s := coretest.New(tr, 220, 180)
 
 		defer s.Close()
@@ -351,11 +353,11 @@ func TestTree_Key(t *testing.T) {
 		require.Equal(t, 1, tr.RenameRow)
 		s.Key("new", "", 0)
 		s.Key("", "Return", 0)
-		require.Equal(t, "new", child.Label())
+		require.Equal(t, "new", child.Label)
 	})
 
 	t.Run("RenameKeepsTargetDuringFocusChange", func(t *testing.T) {
-		one, two := Item("one", NodeOpts{}), Item("two", NodeOpts{})
+		one, two := &Node{Label: "one"}, &Node{Label: "two"}
 		tr := rasm.Init(&Tree{Roots: []*Node{one, two}})
 		field := rasm.Init(&textfield.TextField{
 			OnChange: func(string) {
@@ -372,12 +374,12 @@ func TestTree_Key(t *testing.T) {
 		require.Equal(t, 1, tr.RenameRow)
 		s.Key("new", "", 0)
 		s.Key("", "Return", 0)
-		require.Equal(t, "new", one.Label())
-		require.Equal(t, "two", two.Label())
+		require.Equal(t, "new", one.Label)
+		require.Equal(t, "two", two.Label)
 	})
 
 	t.Run("Transfer during rename", func(t *testing.T) {
-		item := Item("before", NodeOpts{})
+		item := &Node{Label: "before"}
 		ctx, tr := listRig(t, rasm.Init(&Tree{Roots: []*Node{item}}), 220, 180)
 
 		defer ctx.Free()
@@ -393,14 +395,14 @@ func TestTree_Key(t *testing.T) {
 		require.Equal(t, 0, SelectTreeItem(other, item))
 
 		ctx.Key("", "Return", 0)
-		require.Equal(t, "before", item.Label())
+		require.Equal(t, "before", item.Label)
 		require.Same(t, item, Selected(other))
 	})
 
 	ctx, tr := listRig(t, rasm.Init(&Tree{}), 220, 180)
-	root := Item("Root", NodeOpts{})
-	a := Item("A", NodeOpts{})
-	b := Item("B", NodeOpts{})
+	root := &Node{Label: "Root"}
+	a := &Node{Label: "A"}
+	b := &Node{Label: "B"}
 
 	root.Add(a)
 	root.Add(b)
@@ -433,14 +435,14 @@ func TestTree_Key(t *testing.T) {
 	ctx.Key("", "Return", 0)
 
 	require.Nil(t, tr.Edit)
-	require.Equal(t, "Renamed", a.Label())
+	require.Equal(t, "Renamed", a.Label)
 	require.InDelta(t, 1, row, 0)
 	require.Equal(t, "Renamed", model{tr}.Text(1))
 }
 
 func TestNode_Toggle(t *testing.T) {
 	t.Run("FifthColumn", func(t *testing.T) {
-		row := Item("Object", NodeOpts{})
+		row := &Node{Label: "Object"}
 		ctx, tr := listRig(
 			t,
 			rasm.Init(&Tree{Roots: []*Node{row}, Columns: []string{"hide", "select", "render", "lock", "custom"}}),
@@ -455,8 +457,8 @@ func TestNode_Toggle(t *testing.T) {
 
 	t.Run("TreeHeadersColumnsAndToggles", func(t *testing.T) {
 		ctx, tr := listRig(t, rasm.Init(&Tree{}), 240, 200)
-		root := Item("Object", NodeOpts{Icon: icons.ObjectData()})
-		kid := Item("Child", NodeOpts{})
+		root := &Node{Label: "Object", Icon: icons.ObjectData()}
+		kid := &Node{Label: "Child"}
 		root.Add(kid)
 		root.SetValues([]string{"Mesh", "Cube"})
 		SetRoots(tr, []*Node{root})
@@ -506,11 +508,11 @@ func TestNode_Toggle(t *testing.T) {
 	})
 
 	t.Run("TreeToggleSurvivesColumnBinding", func(t *testing.T) {
-		child := Item("child", NodeOpts{Toggles: map[string]bool{"lock": true}})
+		child := &Node{Label: "child", Toggles: map[string]bool{"lock": true}}
 		child.SetToggle(0, true)
 		child.SetToggle(1, false)
 
-		root := Item("root", NodeOpts{Expanded: new(false)}, child)
+		root := &Node{Label: "root", Collapsed: true, Children: []*Node{child}}
 		tree := rasm.Init(&Tree{Roots: []*Node{root}, Columns: []string{"hide", "lock"}})
 
 		require.True(t, child.Toggle(0))
@@ -536,7 +538,7 @@ func TestNode_Toggle(t *testing.T) {
 	})
 
 	t.Run("TreeToggleMirrorsWithoutCallbacks", func(t *testing.T) {
-		row := Item("x", NodeOpts{})
+		row := &Node{Label: "x"}
 		col := "unset"
 		tree := rasm.Init(&Tree{
 			Roots:   []*Node{row},
@@ -563,7 +565,7 @@ func TestNode_Toggle(t *testing.T) {
 	})
 
 	t.Run("TreeToggleOwnsColumns", func(t *testing.T) {
-		row := Item("x", NodeOpts{})
+		row := &Node{Label: "x"}
 		columns := []string{"hide", "lock"}
 
 		var col string
@@ -590,7 +592,7 @@ func TestNode_Toggle(t *testing.T) {
 func TestSetRowIcon(t *testing.T) {
 	t.Run("custom marks preserve scaled caption layout", func(t *testing.T) {
 		tr := rasm.Init(&Tree{})
-		SetRoots(tr, []*Node{Item("Root", NodeOpts{Icon: icons.ObjectData()})})
+		SetRoots(tr, []*Node{{Label: "Root", Icon: icons.ObjectData()}})
 
 		ctx := rasm.NewContext(tr)
 
@@ -623,9 +625,9 @@ func TestSetRowIcon(t *testing.T) {
 
 	tr := rasm.Init(&Tree{})
 	itemIcon := icons.ObjectData()
-	root := Item("Root", NodeOpts{Icon: icons.ObjectData()})
+	root := &Node{Label: "Root", Icon: icons.ObjectData()}
 
-	kid := Item("Kid", NodeOpts{})
+	kid := &Node{Label: "Kid"}
 	root.Add(kid)
 	SetRoots(tr, []*Node{root})
 	Select(tr, root)
@@ -670,11 +672,11 @@ func TestSetRowIcon(t *testing.T) {
 }
 
 func TestClearRowIcons(t *testing.T) {
-	parent := Item("Parent", NodeOpts{})
-	parent.Add(Item("Child", NodeOpts{}))
+	parent := &Node{Label: "Parent"}
+	parent.Add(&Node{Label: "Child"})
 
 	tr := rasm.Init(&Tree{Roots: []*Node{parent}, Rows: 2})
-	other := rasm.Init(&Tree{Roots: []*Node{Item("Other", NodeOpts{})}, Rows: 2})
+	other := rasm.Init(&Tree{Roots: []*Node{{Label: "Other"}}, Rows: 2})
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{tr, other}})
 	SetRowIcon(tr, func(*RowIcon) {})
 
@@ -715,8 +717,8 @@ func TestTree_Guides(t *testing.T) {
 		r := coretest.Frame(rd, 220, 160)
 
 		tr := rasm.Init(&Tree{})
-		root := Item("", NodeOpts{})
-		kid := Item("", NodeOpts{})
+		root := &Node{}
+		kid := &Node{}
 		root.Add(kid)
 		SetRoots(tr, []*Node{root})
 
@@ -751,9 +753,9 @@ func TestTree_Guides(t *testing.T) {
 		r := coretest.Frame(rd, 220, 120)
 
 		tr := rasm.Init(&Tree{})
-		root := Item("", NodeOpts{})
+		root := &Node{}
 
-		kid := Item("", NodeOpts{})
+		kid := &Node{}
 		root.Add(kid)
 		SetRoots(tr, []*Node{root})
 
@@ -784,7 +786,120 @@ func TestTree_ToggleColumns(t *testing.T) {
 	require.Equal(t, icons.Remove(), tr.ItemIconAt(2))
 }
 
+func TestTree_InvalidateContent(t *testing.T) {
+	t.Run("Roots alias a child slice", func(t *testing.T) {
+		child := &Node{}
+		parent := &Node{Children: []*Node{child}}
+		tr := rasm.Init(&Tree{Roots: []*Node{parent}})
+
+		tr.Roots = parent.Children
+		require.NotPanics(t, tr.Redraw)
+		require.Same(t, child, Row(tr, 0))
+		require.Nil(t, child.Parent())
+		require.Empty(t, parent.Children)
+	})
+
+	t.Run("Promotion retains selection", func(t *testing.T) {
+		child := &Node{}
+		parent := &Node{Children: []*Node{child}}
+		tr := rasm.Init(&Tree{Roots: []*Node{parent}})
+		require.Equal(t, 1, SelectTreeItem(tr, child))
+
+		tr.Roots = []*Node{parent, child}
+		tr.Redraw()
+		require.Same(t, child, Selected(tr))
+		require.Same(t, child, Row(tr, 1))
+		require.Nil(t, child.Parent())
+	})
+
+	child := &Node{Label: "child"}
+	branch := &Node{Children: []*Node{child}}
+	tr := rasm.Init(&Tree{Roots: []*Node{branch}, Columns: []string{"hide"}})
+	s := coretest.New(tr, 220, 180)
+
+	defer s.Close()
+
+	require.Equal(t, 1, SelectTreeItem(tr, child))
+	tr.BeginRename(1)
+
+	branch.Collapsed = true
+
+	tr.Redraw()
+	require.Equal(t, 1, RowCount(tr))
+	require.Same(t, child, Selected(tr))
+	require.Equal(t, -1, tr.RenameRow)
+
+	branch.Collapsed = false
+	branch.Label = "new"
+	branch.Children = []*Node{{Label: "first"}, child}
+
+	s.Ctx.Redraw()
+	require.Equal(t, "new", tr.RowText(0))
+	require.Equal(t, 2, tr.RenameRow)
+	require.Same(t, child, Row(tr, 2))
+	require.Same(t, branch, Row(tr, 1).Parent())
+
+	s.Key("edited", "", 0)
+	s.Key("", "Return", 0)
+	require.Equal(t, "edited", child.Label)
+
+	branch.Children = nil
+
+	tr.Redraw()
+	require.Nil(t, Selected(tr))
+	require.Nil(t, child.Parent())
+	require.Equal(t, -1, SelectTreeItem(tr, child))
+	require.Equal(t, 1, RowCount(tr))
+	require.True(t, tr.data.flat)
+
+	tr.Roots = []*Node{child}
+	tr.Redraw()
+	require.Same(t, child, Row(tr, 0))
+	require.Equal(t, -1, SelectTreeItem(tr, branch))
+}
+
 func TestTree_Init(t *testing.T) {
+	t.Run("Parents share a child slice", func(t *testing.T) {
+		child := &Node{}
+		shared := []*Node{child}
+		first, second := &Node{Children: shared}, &Node{Children: shared}
+		tr := &Tree{Roots: []*Node{first, second}}
+		require.NotPanics(t, tr.Init)
+		require.Same(t, child, Row(tr, 1))
+		require.Same(t, first, child.Parent())
+		require.Empty(t, second.Children)
+	})
+
+	t.Run("Nested literals claim each node once including hidden descendants", func(t *testing.T) {
+		leaf := &Node{Label: "leaf"}
+		leaf.SetToggle(0, true)
+
+		branch := &Node{Collapsed: true, Children: []*Node{leaf, nil, leaf}}
+		root := &Node{Children: []*Node{branch, leaf}}
+
+		leaf.Children = []*Node{root, leaf}
+
+		tr := rasm.Init(&Tree{Roots: []*Node{nil, root, root}, Columns: []string{"hide"}})
+
+		require.Equal(t, 2, RowCount(tr))
+		require.Len(t, tr.Roots, 1)
+		require.Len(t, root.Children, 1)
+		require.Len(t, branch.Children, 1)
+		require.Empty(t, leaf.Children)
+
+		require.Same(t, branch, leaf.Parent())
+		require.Same(t, leaf, leaf.Ref())
+		require.True(t, leaf.Toggles["hide"])
+		require.Equal(t, -1, SelectTreeItem(tr, leaf))
+		require.Same(t, leaf, Selected(tr))
+
+		other := rasm.Init(&Tree{Roots: []*Node{{Children: []*Node{leaf}}}})
+
+		require.Nil(t, Selected(tr))
+		require.Empty(t, branch.Children)
+		require.Same(t, leaf, Row(other, 1))
+	})
+
 	t.Run("OwnedTreeProperties", func(t *testing.T) {
 		tree := rasm.Init(&Tree{})
 		require.Equal(t, -1, tree.RenameRow)
@@ -796,20 +911,20 @@ func TestTree_Init(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
-		tree := rasm.Init(&Tree{Roots: []*Node{Item("a", NodeOpts{})}, Columns: []string{"hide"}})
+		tree := rasm.Init(&Tree{Roots: []*Node{{Label: "a"}}, Columns: []string{"hide"}})
 		root.Add(tree)
 
-		row := Item("b", NodeOpts{Toggles: map[string]bool{"hide": true}})
+		row := &Node{Label: "b", Toggles: map[string]bool{"hide": true}}
 		SetRoots(tree, []*Node{nil, row, row})
 		require.Equal(t, 1, RowCount(tree))
-		require.Equal(t, "b", Row(tree, 0).Label())
+		require.Equal(t, "b", Row(tree, 0).Label)
 		require.True(t, row.Toggle(0), "columns survive without callbacks")
 
 		_ = ctx
 	})
 
 	t.Run("OnKeepsTreeState", func(t *testing.T) {
-		row := Item("x", NodeOpts{Toggles: map[string]bool{"hide": true}})
+		row := &Node{Label: "x", Toggles: map[string]bool{"hide": true}}
 		tree := rasm.Init(&Tree{Roots: []*Node{row}, Columns: []string{"hide"}})
 		rasm.On(tree, rasm.Handlers{Click: func() {}})
 		SetRoots(tree, []*Node{row})
@@ -818,9 +933,54 @@ func TestTree_Init(t *testing.T) {
 }
 
 func TestNode_Add(t *testing.T) {
+	t.Run("Move the source child slice", func(t *testing.T) {
+		a, b, c := &Node{}, &Node{}, &Node{}
+		src, dest := &Node{Children: []*Node{a, b, c}}, &Node{}
+		tr := rasm.Init(&Tree{Roots: []*Node{src, dest}})
+		dest.Add(src.Children...)
+		require.Empty(t, src.Children)
+		require.Equal(t, 5, RowCount(tr))
+
+		for i, child := range []*Node{a, b, c} {
+			require.Same(t, child, dest.Child(i))
+			require.Same(t, dest, child.Parent())
+		}
+	})
+
+	t.Run("Reject an unmounted literal ancestor", func(t *testing.T) {
+		child := &Node{}
+		parent := &Node{Children: []*Node{child}}
+		child.Add(parent)
+		require.Empty(t, child.Children)
+
+		tr := rasm.Init(&Tree{Roots: []*Node{parent}})
+		require.Same(t, child, Row(tr, 1))
+		require.Same(t, parent, child.Parent())
+	})
+
+	t.Run("Existing literal children before mounting", func(t *testing.T) {
+		child := &Node{}
+		root := &Node{Children: []*Node{child}}
+		root.Add(child)
+		require.Len(t, root.Children, 1)
+		require.Same(t, root, child.Parent())
+	})
+
+	t.Run("Adopt nested literals without linking back to the receiver", func(t *testing.T) {
+		root := &Node{}
+		tr := rasm.Init(&Tree{Roots: []*Node{root}})
+		leaf := &Node{Children: []*Node{root}}
+		branch := &Node{Children: []*Node{leaf}}
+		require.Same(t, branch, root.Add(branch))
+		require.Same(t, branch, leaf.Parent())
+		require.Same(t, leaf, leaf.Ref())
+		require.Empty(t, leaf.Children)
+		require.Equal(t, 3, RowCount(tr))
+	})
+
 	t.Run("moving a painted root releases its descendants from the old tree", func(t *testing.T) {
-		kid := Item("Kid", NodeOpts{})
-		root := Item("Root", NodeOpts{}, kid)
+		kid := &Node{Label: "Kid"}
+		root := &Node{Label: "Root", Children: []*Node{kid}}
 		root.SetExpanded(true)
 
 		old := rasm.Init(&Tree{Roots: []*Node{root}})
@@ -830,17 +990,17 @@ func TestNode_Add(t *testing.T) {
 
 		s.Frame()
 		require.Same(t, old, treeOwner(kid))
-		Item("New", NodeOpts{}).Add(root)
+		(&Node{Label: "New"}).Add(root)
 		require.Nil(t, treeOwner(kid))
 	})
 	t.Run("nil is rejected", func(t *testing.T) {
-		a := Item("A", NodeOpts{})
+		a := &Node{Label: "A"}
 
 		require.NotPanics(t, func() { a.Add(nil) })
 		require.Equal(t, 0, a.ChildCount())
 	})
 	t.Run("moves from the old parent", func(t *testing.T) {
-		a, b, kid := Item("A", NodeOpts{}), Item("B", NodeOpts{}), Item("Kid", NodeOpts{})
+		a, b, kid := &Node{Label: "A"}, &Node{Label: "B"}, &Node{Label: "Kid"}
 		a.Add(kid)
 		b.Add(kid)
 		require.Equal(t, 0, a.ChildCount())
@@ -848,13 +1008,13 @@ func TestNode_Add(t *testing.T) {
 		require.Same(t, b, kid.Parent())
 	})
 	t.Run("same parent twice keeps one entry", func(t *testing.T) {
-		a, kid := Item("A", NodeOpts{}), Item("Kid", NodeOpts{})
+		a, kid := &Node{Label: "A"}, &Node{Label: "Kid"}
 		a.Add(kid)
 		a.Add(kid)
 		require.Equal(t, 1, a.ChildCount())
 	})
 	t.Run("cycles are rejected", func(t *testing.T) {
-		a, b := Item("A", NodeOpts{}), Item("B", NodeOpts{})
+		a, b := &Node{Label: "A"}, &Node{Label: "B"}
 		a.Add(b)
 		b.Add(a)
 		a.Add(a)
@@ -864,7 +1024,7 @@ func TestNode_Add(t *testing.T) {
 	})
 	t.Run("a tree root becomes a child", func(t *testing.T) {
 		ctx, tr := listRig(t, rasm.Init(&Tree{}), 220, 180)
-		a, b := Item("A", NodeOpts{}), Item("B", NodeOpts{})
+		a, b := &Node{Label: "A"}, &Node{Label: "B"}
 		SetRoots(tr, []*Node{a, b})
 		a.Add(b)
 		require.Equal(t, []*Node{a}, Roots(tr))
@@ -879,10 +1039,8 @@ func treeFixture(t *testing.T) (context *rasm.Context, parent *column.Column, br
 
 	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
-	child := Item("Child", NodeOpts{Icon: icons.MeshData()})
-	top := Item("Top", NodeOpts{Data: "payload"},
-		child,
-		Item("Leaf", NodeOpts{Expanded: new(false)}))
+	child := &Node{Label: "Child", Icon: icons.MeshData()}
+	top := &Node{Label: "Top", Data: "payload", Children: []*Node{child, {Label: "Leaf", Collapsed: true}}}
 
 	return ctx, root, top, child
 }
@@ -924,7 +1082,7 @@ func TestSelected(t *testing.T) {
 
 	require.Equal(t, 2, top.ChildCount())
 	require.Equal(t, icons.MeshData(), top.Child(0).Icon)
-	require.Equal(t, "Child", top.Child(0).Label())
+	require.Equal(t, "Child", top.Child(0).Label)
 	require.False(t, top.Child(1).IsExpanded())
 
 	ctx.Deliver(tv, rasm.NewEvent(tv, rasm.EvToggle, top, 0, 1))
@@ -960,11 +1118,11 @@ func TestColName(t *testing.T) {
 }
 
 func TestNode_Ref(t *testing.T) {
-	item := Item("child", NodeOpts{})
+	item := &Node{Label: "child"}
 	payload := []string{"external"}
 	item.SetRef(payload)
 
-	root := Item("parent", NodeOpts{}, item)
+	root := &Node{Label: "parent", Children: []*Node{item}}
 
 	var toggled *Node
 
@@ -992,17 +1150,17 @@ func TestNode_Ref(t *testing.T) {
 
 func TestSelectTreeItem(t *testing.T) {
 	t.Run("Reject nonmembers", func(t *testing.T) {
-		current := Item("current", NodeOpts{})
+		current := &Node{Label: "current"}
 		tr := rasm.Init(&Tree{Roots: []*Node{current}, OnChange: func(*Node) { t.Fatal("unexpected change") }})
 		s := coretest.New(tr, 220, 180)
 
 		defer s.Close()
 
-		foreign := Item("outsider", NodeOpts{})
+		foreign := &Node{Label: "outsider"}
 		rasm.Init(&Tree{Roots: []*Node{foreign}})
 		Select(tr, current)
 
-		for _, invalid := range []*Node{foreign, Item("detached", NodeOpts{})} {
+		for _, invalid := range []*Node{foreign, {Label: "detached"}} {
 			require.Equal(t, -1, SelectTreeItem(tr, invalid))
 			require.Same(t, current, Selected(tr))
 			Select(tr, invalid)
@@ -1016,8 +1174,8 @@ func TestSelectTreeItem(t *testing.T) {
 	})
 
 	t.Run("Collapsed descendant", func(t *testing.T) {
-		child := Item("child", NodeOpts{})
-		root := Item("root", NodeOpts{}, child)
+		child := &Node{Label: "child"}
+		root := &Node{Label: "root", Children: []*Node{child}}
 		root.SetExpanded(false)
 
 		tr := rasm.Init(&Tree{Roots: []*Node{root}})
@@ -1027,7 +1185,7 @@ func TestSelectTreeItem(t *testing.T) {
 		require.InDelta(t, 1, tr.ScalarValue(), 0)
 	})
 
-	row := Item("x", NodeOpts{})
+	row := &Node{Label: "x"}
 	tree := rasm.Init(&Tree{Roots: []*Node{row}})
 	coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{tree}}))
 	require.Equal(t, 0, SelectTreeItem(tree, row))
@@ -1036,7 +1194,7 @@ func TestSelectTreeItem(t *testing.T) {
 	require.Nil(t, Selected(tree))
 }
 
-func TestItem(t *testing.T) {
+func TestTree_ClearSelection(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, &column.Column{})
 	defer ctx.Free()
 
@@ -1045,10 +1203,10 @@ func TestItem(t *testing.T) {
 	tree.X, tree.Y, tree.W = 20, 140, 150
 	tree.H = 4*tree.RowPad() + 4*tree.RowHeight()
 
-	r := Item("Scene", NodeOpts{})
-	cam := Item("Camera", NodeOpts{})
+	r := &Node{Label: "Scene"}
+	cam := &Node{Label: "Camera"}
 
-	mesh := Item("Mesh", NodeOpts{})
+	mesh := &Node{Label: "Mesh"}
 
 	r.Add(cam)
 	r.Add(mesh)
@@ -1073,7 +1231,7 @@ func TestTree_A11yItem(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, &column.Column{})
 	defer ctx.Free()
 
-	parent := Item("parent", NodeOpts{}, Item("child", NodeOpts{}))
+	parent := &Node{Label: "parent", Children: []*Node{{Label: "child"}}}
 	tr := rasm.Init(&Tree{Roots: []*Node{parent}})
 
 	tr.W, tr.H = 150, 100
@@ -1094,12 +1252,12 @@ func TestTree_A11yDo(t *testing.T) {
 		ctx, root := coretest.A11yRig(t, &column.Column{})
 		defer ctx.Free()
 
-		alpha := Item("Alpha", NodeOpts{Expanded: new(false)}, Item("a", NodeOpts{}))
-		beta := Item("Beta", NodeOpts{Expanded: new(false)}, Item("b", NodeOpts{}))
+		alpha := &Node{Label: "Alpha", Collapsed: true, Children: []*Node{{Label: "a"}}}
+		beta := &Node{Label: "Beta", Collapsed: true, Children: []*Node{{Label: "b"}}}
 		tr := rasm.Init(&Tree{
 			Roots: []*Node{alpha, beta},
 			OnToggle: func(node *Node, _ string, _ bool) {
-				t.Errorf("unexpected toggle of %q", node.Label())
+				t.Errorf("unexpected toggle of %q", node.Label)
 			},
 		})
 
@@ -1119,8 +1277,8 @@ func TestTree_A11yDo(t *testing.T) {
 		ctx, root := coretest.A11yRig(t, &column.Column{})
 		defer ctx.Free()
 
-		alpha := Item("Alpha", NodeOpts{}, Item("a", NodeOpts{}))
-		beta := Item("Beta", NodeOpts{}, Item("b", NodeOpts{}))
+		alpha := &Node{Label: "Alpha", Children: []*Node{{Label: "a"}}}
+		beta := &Node{Label: "Beta", Children: []*Node{{Label: "b"}}}
 		tr := rasm.Init(&Tree{Roots: []*Node{alpha, beta}})
 
 		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+4*tr.RowHeight()
@@ -1138,13 +1296,13 @@ func TestTree_A11yDo(t *testing.T) {
 	ctx, root := coretest.A11yRig(t, &column.Column{})
 	defer ctx.Free()
 
-	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
-	parent := Item("parent", NodeOpts{}, child)
+	child := &Node{Label: "child", Collapsed: true, Children: []*Node{{Label: "leaf"}}}
+	parent := &Node{Label: "parent", Children: []*Node{child}}
 
 	var toggles []bool
 
 	tr := rasm.Init(&Tree{
-		Roots: []*Node{parent, Item("last", NodeOpts{})},
+		Roots: []*Node{parent, {Label: "last"}},
 		OnToggle: func(node *Node, column string, expanded bool) {
 			require.Same(t, child, node)
 			require.Empty(t, column)

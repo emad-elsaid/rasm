@@ -1414,21 +1414,27 @@ func (d *demo) listSection() rasm.Widget {
 func (d *demo) treeSection() rasm.Widget {
 	treeWidget := rasm.Init(&tree.Tree{
 		Roots: []*tree.Node{
-			tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData(), Data: "scene"},
-				tree.Item("Cube", tree.NodeOpts{Icon: icons.MeshCube()}),
-				tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
-				tree.Item("Collection", tree.NodeOpts{Icon: icons.OutlinerCollection()},
-					tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
-				),
-			),
+			{
+				Label: "Scene", Icon: icons.SceneData(), Data: "scene",
+				Children: []*tree.Node{
+					{Label: "Cube", Icon: icons.MeshCube()},
+					{Label: "Camera", Icon: icons.CameraData()},
+					{
+						Label: "Collection", Icon: icons.OutlinerCollection(),
+						Children: []*tree.Node{
+							{Label: "Light", Icon: icons.Light()},
+						},
+					},
+				},
+			},
 		},
 		Rows:    6,
 		Columns: []string{"hide", "render"},
 		OnChange: func(it *tree.Node) {
-			d.flashf("tree selected %q", it.Label())
+			d.flashf("tree selected %q", it.Label)
 		},
 		OnToggle: func(it *tree.Node, column string, value bool) {
-			d.flashf("tree %q %s=%v", it.Label(), column, value)
+			d.flashf("tree %q %s=%v", it.Label, column, value)
 		},
 	})
 	treePanel := section("Tree", "The outliner: expand, select, rename and toggle columns.",

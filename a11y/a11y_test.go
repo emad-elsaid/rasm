@@ -1200,11 +1200,11 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, second))
 	})
 	t.Run("tree collapse and transfer", func(t *testing.T) {
-		child := tree.Item("Child", tree.NodeOpts{})
-		parent := tree.Item("Parent", tree.NodeOpts{}, child)
+		child := &tree.Node{Label: "Child"}
+		parent := &tree.Node{Label: "Parent", Children: []*tree.Node{child}}
 		parent.SetExpanded(true)
 
-		w := rasm.Init(&tree.Tree{Roots: []*tree.Node{parent, tree.Item("Next", tree.NodeOpts{})}})
+		w := rasm.Init(&tree.Tree{Roots: []*tree.Node{parent, {Label: "Next"}}})
 		s := actionSession(t, w, 320, 180)
 		old := clickItem(t, s, "Child")
 

@@ -78,7 +78,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Reorderable](/components/reorderable) | `reorderable.Reorderable` | Drag rows of controls into a new order |
 | [Property Inspector](/components/propertyinspector) | `propertyinspector.PropertyInspector` | Edit mixed numeric values, keyframes, and links |
 | [Tree View](/components/tree-view) | `tree.Tree` | Outliner tree |
-| [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
+| [Tree Item](/components/tree-item) | `tree.Node` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.Gridview` | Preview tiles |
 | [File List](/components/file-list) | `filelist.Filelist` | Sortable directory rows with inline renaming |
 | [File System Menu](/components/file-system-menu) | `fsmenu.Fsmenu` | File browser places and bookmarks |

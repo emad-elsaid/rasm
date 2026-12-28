@@ -1060,7 +1060,7 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
 		rasm.Init(&toast.Toast{Message: text.Text{Text: "Saved"}, Duration: -1}),
 		rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
-		rasm.Init(&tree.Tree{Roots: []*tree.Node{tree.Item("Scene", tree.NodeOpts{})}}),
+		rasm.Init(&tree.Tree{Roots: []*tree.Node{{Label: "Scene"}}}),
 		rasm.Init(&vectorfield.VectorField{
 			Title:  text.Text{Text: "XYZ"},
 			Fields: []number.Number{{Value: 1}, {Value: 2}, {Value: 3}},

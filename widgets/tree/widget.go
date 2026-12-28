@@ -5,7 +5,6 @@ package tree
 
 import (
 	"image"
-	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -36,29 +35,29 @@ type Tree struct {
 
 // Node represents one row and its children.
 type Node struct {
-	Values      []string // extra columns
-	label       string
-	Icon        icons.Icon
-	expanded    bool
-	Marked      bool // multi-selection
-	Data        any
-	Toggles     map[string]bool
+	Label     string
+	Children  []*Node
+	Values    []string // extra columns
+	Icon      icons.Icon
+	Data      any
+	Toggles   map[string]bool
+	Collapsed bool
+	Marked    bool // multi-selection
+
+	adopting    bool // already claimed in this pass
+	adopted     bool // literal children have parent links
 	toggleNames []string
 	unnamed     map[int]bool // indexed values awaiting a column name
 
 	parent *Node
-	kids   []*Node
 	ref    any
 	tree   *Tree
 	row    int // valid only when the projected row points back to this node
-
-	promoting bool // a root being detached in this pass
-	compacted bool // this parent's kids were already compacted
+	slot   int // checked against the live sibling slice
 }
 
 type treeData struct {
 	names      []string
-	roots      []*Node
 	selected   *Node
 	renameItem *Node     // stable target while an edit is open
 	rowIcon    RowIconFn // the host's pen for a row's two marks
@@ -99,35 +98,7 @@ func (w *Tree) Init() {
 
 	w.data.names = append([]string{}, w.Columns...)
 	SetRoots(w, w.Roots)
-
-	w.Roots = nil
 	bindTree(w)
-}
-
-// NodeOpts configures a tree row.
-type NodeOpts struct {
-	Icon     icons.Icon
-	Expanded *bool // nil defaults to expanded
-	Data     any
-	Toggles  map[string]bool
-}
-
-// Item builds a tree row and its children.
-func Item(label string, o NodeOpts, children ...*Node) *Node {
-	it := &Node{label: label, Icon: o.Icon, expanded: true}
-
-	it.Data = o.Data
-	it.Toggles = map[string]bool{}
-	it.SetRef(it)
-
-	if o.Expanded != nil {
-		it.SetExpanded(*o.Expanded)
-	}
-
-	maps.Copy(it.Toggles, o.Toggles)
-	it.Add(children...)
-
-	return it
 }
 
 // Add appends children without creating cycles and returns the sole non-nil argument or the receiver otherwise.
@@ -141,17 +112,35 @@ func (it *Node) Add(children ...*Node) *Node {
 	changed := changedTrees{}
 	count := 0
 
+	if !it.adopted {
+		it.adopt(changed)
+		it.bindColumns(nil)
+	}
+
+	// Unlinking can shift the caller's slice during a batch move.
+	if len(children) > 1 && slices.ContainsFunc(children, (*Node).linked) {
+		children = slices.Clone(children)
+	}
+
+	for a := it; a != nil; a = a.Parent() {
+		a.adopting = true
+	}
+
+	if it.Children == nil && len(children) > 1 {
+		it.Children = make([]*Node, 0, len(children))
+	}
+
 	for _, c := range children {
 		if c != nil {
-			if it.Toggles != nil && c.Ref() == nil {
-				c.SetRef(c)
-			}
-
 			it.addChild(c, changed)
 
 			added = c
 			count++
 		}
+	}
+
+	for a := it; a != nil; a = a.parent {
+		a.adopting = false
 	}
 
 	changed.refresh()
@@ -165,15 +154,15 @@ func (it *Node) Add(children ...*Node) *Node {
 
 // SetExpanded folds or opens the row.
 func (it *Node) SetExpanded(v bool) {
-	if it != nil && it.expanded != v {
-		it.expanded = v
+	if it != nil && it.Collapsed == v {
+		it.Collapsed = !v
 		it.rowsChanged()
 	}
 }
 
 // IsExpanded reports whether the item's children are expanded.
 func (it *Node) IsExpanded() bool {
-	return it != nil && it.expanded
+	return it != nil && !it.Collapsed
 }
 
 func treeToggleIcons(column string) (off, on icons.Icon) {
@@ -257,12 +246,16 @@ func Roots(n *Tree) []*Node {
 		return nil
 	}
 
-	return append([]*Node(nil), n.data.roots...)
+	return append([]*Node(nil), n.Roots...)
 }
 
 func treeOwner(it *Node) *Tree {
-	for it.parent != nil {
+	for it.Parent() != nil {
 		it = it.parent
+	}
+
+	if it.tree != nil && !it.in(it.tree.Roots) {
+		it.tree = nil
 	}
 
 	return it.tree
@@ -280,8 +273,10 @@ func treeClearItems(it *Node, tree *Tree) {
 		it.tree = nil
 	}
 
-	for _, kid := range it.kids {
-		treeClearItems(kid, tree)
+	for _, kid := range it.Children {
+		if kid != nil && kid.parent == it {
+			treeClearItems(kid, tree)
+		}
 	}
 }
 
@@ -292,19 +287,20 @@ func DestroyNode(it *Node) {
 	}
 
 	tree := treeOwner(it)
-	for _, kid := range it.kids {
-		if tree != nil {
-			treeClearItems(kid, tree)
+	for _, kid := range it.Children {
+		if kid == nil || kid.parent != it {
+			continue
 		}
 
-		kid.parent = nil
+		treeItemDetach(kid, tree)
+
 		if kid.ref == nil {
 			DestroyNode(kid)
 		}
 	}
 
-	it.kids = nil
-	it.label = ""
+	it.Children = nil
+	it.Label = ""
 	it.Values = nil
 	it.rowsChanged()
 }
@@ -329,6 +325,10 @@ func (it *Node) Ref() any {
 
 // Parent returns the parent item or nil for a root.
 func (it *Node) Parent() *Node {
+	if it.parent != nil && !it.in(it.parent.Children) {
+		it.parent = nil
+	}
+
 	return it.parent
 }
 
@@ -346,32 +346,27 @@ func (changed changedTrees) refresh() {
 	}
 }
 
-// treeItemUnlink takes an item out of its parent's kids or its tree's roots.
+// treeItemUnlink takes an item out of its parent's children or its tree's roots.
 func treeItemUnlink(it *Node, changed changedTrees) {
-	if p := it.parent; p != nil {
-		changed.add(treeOwner(p))
+	if p := it.Parent(); p != nil {
+		tree := treeOwner(p)
+		changed.add(tree)
+		treeItemDetach(it, tree)
 
-		if i := slices.Index(p.kids, it); i >= 0 {
-			p.kids = slices.Delete(p.kids, i, i+1)
-		}
-
-		treeItemDetach(it)
+		p.Children = slices.DeleteFunc(p.Children, func(c *Node) bool { return c == it })
 
 		return
 	}
 
-	if tree := it.tree; tree != nil {
-		t := &tree.data
-
-		t.roots = slices.DeleteFunc(t.roots, func(r *Node) bool { return r == it })
+	if tree := treeOwner(it); tree != nil {
+		tree.Roots = slices.DeleteFunc(tree.Roots, func(r *Node) bool { return r == it })
 
 		treeClearItems(it, tree)
 		changed.add(tree)
 	}
 }
 
-func treeItemDetach(kid *Node) {
-	tree := treeOwner(kid)
+func treeItemDetach(kid *Node, tree *Tree) {
 	if tree != nil {
 		treeClearItems(kid, tree)
 	}
@@ -379,29 +374,33 @@ func treeItemDetach(kid *Node) {
 	kid.parent = nil
 }
 
-func treeItemCompact(parent *Node) {
+func treeItemCompact(parent *Node, tree *Tree) {
 	kept := 0
 
-	for _, kid := range parent.kids {
-		if kid.promoting {
-			kid.promoting = false
-			treeItemDetach(kid)
+	for _, kid := range parent.Children {
+		if kid != nil && kid.parent == parent && kid.adopting {
+			treeItemDetach(kid, tree)
 		} else {
-			parent.kids[kept] = kid
+			parent.Children[kept] = kid
 			kept++
 		}
 	}
 
-	parent.kids = parent.kids[:kept]
+	clear(parent.Children[kept:])
+
+	parent.Children = parent.Children[:kept]
 }
 
 // Clear detaches all children from the item.
 func (it *Node) Clear() {
-	for _, kid := range it.kids {
-		treeItemDetach(kid)
+	tree := treeOwner(it)
+	for _, kid := range it.Children {
+		if kid != nil && kid.parent == it {
+			treeItemDetach(kid, tree)
+		}
 	}
 
-	it.kids = nil
+	it.Children = nil
 	it.rowsChanged()
 }
 
@@ -443,29 +442,32 @@ func (it *Node) Toggle(column int) bool {
 
 // SetLabel replaces the row's display text.
 func (it *Node) SetLabel(label string) {
-	if it.label != label {
-		it.label = label
+	if it.Label != label {
+		it.Label = label
 		it.invalidate()
 	}
 }
 
-// Label returns the row's display text.
-func (it *Node) Label() string {
-	return it.label
-}
-
 // ChildCount returns the number of direct children.
 func (it *Node) ChildCount() int {
-	return len(it.kids)
+	return len(it.Children)
 }
 
 // Child returns the child at index i or nil if out of range.
 func (it *Node) Child(i int) *Node {
-	if i >= 0 && i < len(it.kids) {
-		return it.kids[i]
+	if i >= 0 && i < len(it.Children) {
+		return it.Children[i]
 	}
 
 	return nil
+}
+
+func (it *Node) linked() bool {
+	return it != nil && (it.parent != nil || it.tree != nil)
+}
+
+func (it *Node) in(siblings []*Node) bool {
+	return it.slot < len(siblings) && siblings[it.slot] == it || slices.Contains(siblings, it)
 }
 
 func (it *Node) invalidate() {
@@ -476,30 +478,86 @@ func (it *Node) invalidate() {
 
 // addChild moves a child here unless it would create a cycle.
 func (it *Node) addChild(child *Node, changed changedTrees) {
-	for a := it; a != nil; a = a.parent {
-		if a == child {
-			return
-		}
+	if child.adopting || len(child.Children) != 0 && treeOwner(it) == nil && child.contains(it) {
+		return
 	}
 
 	treeItemUnlink(child, changed)
 
-	if it.kids == nil {
-		it.kids = make([]*Node, 0, 4)
-	}
-
-	it.kids = append(it.kids, child)
+	child.slot = len(it.Children)
+	it.Children = append(it.Children, child)
 	child.parent = it
 
-	if it.toggleNames != nil {
-		child.bindColumns(it.toggleNames)
-	}
-
+	child.adopt(changed)
+	child.bindColumns(it.toggleNames)
 	changed.add(treeOwner(it))
 }
 
+func (it *Node) contains(target *Node) bool {
+	if it == target {
+		return true
+	}
+
+	if it == nil || it.adopting {
+		return false
+	}
+
+	it.adopting = true
+
+	found := slices.ContainsFunc(it.Children, func(child *Node) bool { return child.contains(target) })
+
+	it.adopting = false
+
+	return found
+}
+
+func (it *Node) adopt(changed changedTrees) {
+	it.adopting = true
+
+	children := it.Children
+	kept := 0
+	copied := false
+
+	for i := range children {
+		child := children[i]
+		skip := child == nil || child.adopting
+
+		// Only filtering and moving linked nodes can overwrite shared input.
+		if !copied && (skip || child.parent != it && child.linked()) {
+			children = slices.Clone(children)
+			copied = true
+		}
+
+		if skip {
+			continue
+		}
+
+		if child.parent != it {
+			treeItemUnlink(child, changed)
+
+			child.parent = it
+		}
+
+		child.slot = kept
+		children[kept] = child
+		kept++
+
+		child.adopt(changed)
+	}
+
+	clear(children[kept:])
+
+	it.Children = children[:kept]
+}
+
 func (it *Node) bindColumns(names []string) {
-	it.toggleNames = names
+	it.adopting = false
+	it.adopted = true
+
+	if names != nil {
+		it.toggleNames = names
+	}
+
 	if it.ref == nil {
 		it.ref = it
 	}
@@ -515,7 +573,7 @@ func (it *Node) bindColumns(names []string) {
 		it.unnamed = nil
 	}
 
-	for _, child := range it.kids {
+	for _, child := range it.Children {
 		child.bindColumns(names)
 	}
 }
@@ -533,8 +591,8 @@ func treeAddRows(tree *Tree, it *Node, depth int) {
 	t.rows = append(t.rows, it)
 	t.depth = append(t.depth, depth)
 
-	if it.expanded {
-		for _, kid := range it.kids {
+	if !it.Collapsed {
+		for _, kid := range it.Children {
 			treeAddRows(tree, kid, depth+1)
 		}
 	}
@@ -547,10 +605,11 @@ func treeFlatten(n *Tree) {
 	}
 
 	t.flat = true
-	for _, root := range t.roots {
+
+	for _, root := range n.Roots {
 		treeAddRows(n, root, 0)
 
-		t.flat = t.flat && len(root.kids) == 0
+		t.flat = t.flat && len(root.Children) == 0
 	}
 }
 
@@ -561,7 +620,7 @@ func (w *Tree) Destroy() {
 	t.selected = nil
 	t.renameItem = nil
 
-	for _, root := range t.roots {
+	for _, root := range w.Roots {
 		treeClearItems(root, w)
 
 		if root.ref == nil {
@@ -569,7 +628,7 @@ func (w *Tree) Destroy() {
 		}
 	}
 
-	t.roots = nil
+	w.Roots = nil
 	t.rows = nil
 	t.depth = nil
 }
@@ -580,62 +639,28 @@ func SetRoots(n *Tree, roots []*Node) {
 		return
 	}
 
-	t := &n.data
-	changed := changedTrees{n: {}}
-	items := make([]*Node, 0, len(roots))
-
-	for _, root := range roots {
-		if root == nil || root.promoting {
-			continue
-		}
-
-		if root.tree != nil && root.tree != n {
-			treeItemUnlink(root, changed)
-		}
-
-		root.promoting = true
-		items = append(items, root)
-	}
-
-	roots = items
-
-	var parents []*Node
-
-	for _, root := range roots {
-		p := root.parent
-		if p != nil && !p.compacted {
-			p.compacted = true
-			parents = append(parents, p)
-		}
-	}
-
-	for _, p := range parents {
-		treeItemCompact(p)
-
-		p.compacted = false
-		changed.add(treeOwner(p))
-	}
-
-	for _, root := range t.roots {
-		// A root that stays in this tree keeps its hidden descendants' cache.
-		if !root.promoting {
-			treeClearItems(root, n)
-		}
-	}
-
 	n.data.selected = nil
-	t.roots = roots
+	n.adoptRoots(slices.Clone(roots))
+}
 
-	for _, root := range roots {
-		root.tree = n
-		root.promoting = false
-
-		if t.names != nil {
-			root.bindColumns(t.names)
-		}
+// InvalidateContent adopts edited branches and rebuilds visible rows on demand.
+func (w *Tree) InvalidateContent() {
+	roots := w.Roots
+	if slices.ContainsFunc(roots, func(root *Node) bool { return root == nil || root.tree != w }) {
+		roots = slices.Clone(roots)
 	}
 
-	changed.refresh()
+	w.adoptRoots(roots)
+}
+
+func promoteRoots(roots []*Node, changed changedTrees) {
+	for _, root := range roots {
+		if p := root.Parent(); p != nil {
+			owner := treeOwner(p)
+			treeItemCompact(p, owner)
+			changed.add(owner)
+		}
+	}
 }
 
 func treeIndent(n *Tree) int {
@@ -654,9 +679,9 @@ func treeColX(n *Tree, k int) int {
 }
 
 func treeSetExpanded(it *Node, expanded, recursive bool) {
-	it.expanded = expanded
+	it.Collapsed = !expanded
 	if recursive {
-		for _, kid := range it.kids {
+		for _, kid := range it.Children {
 			treeSetExpanded(kid, expanded, true)
 		}
 	}
@@ -672,7 +697,7 @@ func treeSetToggle(n *Tree, it *Node, col, value int) {
 
 // treeOpen handles user expansion and collapse.
 func treeOpen(n *Tree, it *Node, expanded, recursive bool) {
-	was := it.expanded
+	was := !it.Collapsed
 	treeSetExpanded(it, expanded, recursive)
 	n.rowsChanged()
 
@@ -750,7 +775,7 @@ func treeRowMark(
 
 func treeUnmark(it *Node) {
 	it.Marked = false
-	for _, kid := range it.kids {
+	for _, kid := range it.Children {
 		treeUnmark(kid)
 	}
 }
@@ -792,10 +817,10 @@ func (w *Tree) Key(e *input.Event) int {
 }
 
 func treeBranchKey(n *Tree, it *Node, e *input.Event) {
-	if input.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
+	if input.KeysymIs(e.Keysym, "Right") && len(it.Children) != 0 {
 		treeOpen(n, it, true, e.Shift())
 	} else if input.KeysymIs(e.Keysym, "Left") {
-		if it.expanded && len(it.kids) != 0 {
+		if !it.Collapsed && len(it.Children) != 0 {
 			treeOpen(n, it, false, e.Shift())
 		} else if it.parent != nil {
 			parent := it.parent
@@ -820,7 +845,7 @@ func (w *Tree) ContextItems() []rasm.MenuItem {
 		{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: w.renameSelected},
 	}
 	if w.NoRename {
-		if len(w.data.selected.kids) == 0 {
+		if len(w.data.selected.Children) == 0 {
 			return nil
 		}
 
@@ -889,7 +914,7 @@ func (w *Tree) Guides() bool {
 // ToText returns the selected label or an empty string when nothing is selected.
 func (w *Tree) ToText() (string, bool) {
 	if it := w.data.selected; it != nil {
-		return it.Label(), true
+		return it.Label, true
 	}
 
 	return "", true
@@ -951,7 +976,7 @@ func Row(n *Tree, row int) *Node {
 // RowText returns a visible row label or an empty string for an invalid index.
 func (w *Tree) RowText(row int) string {
 	if it := Row(w, row); it != nil {
-		return it.Label()
+		return it.Label
 	}
 
 	return ""
@@ -968,7 +993,7 @@ func (w *Tree) A11yItem(i int, r *a11y.Node) bool {
 
 	r.Level = uint16(min(max(1, w.data.depth[row]+1), math.MaxUint16))
 
-	if len(it.kids) != 0 {
+	if len(it.Children) != 0 {
 		r.Flags |= a11y.Expandable
 		if it.IsExpanded() {
 			r.Flags |= a11y.Expanded
@@ -989,7 +1014,7 @@ func (w *Tree) A11yDo(item, action int) int {
 	}
 
 	it := Row(w, w.Scroll+item)
-	if it == nil || len(it.kids) == 0 {
+	if it == nil || len(it.Children) == 0 {
 		return 0
 	}
 
@@ -1056,7 +1081,7 @@ func (m model) Text(row int) string {
 	treeFlatten(w)
 
 	if row >= 0 && row < len(w.data.rows) {
-		return w.data.rows[row].Label()
+		return w.data.rows[row].Label
 	}
 
 	return ""
@@ -1101,7 +1126,7 @@ func (m model) RenameBegin(row int) string {
 
 	m.Tree.data.renameItem = it
 
-	return it.Label()
+	return it.Label
 }
 
 func (m model) RenameEnd() {
@@ -1145,8 +1170,8 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	ind := treeIndent(w)
 	ax := w.X + w.RowPad() + t.depth[row]*ind
 
-	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
-		treeOpen(w, it, !it.expanded, e.Shift()) // Shift: recursively
+	if len(it.Children) != 0 && e.X >= ax && e.X < ax+ind {
+		treeOpen(w, it, it.Collapsed, e.Shift()) // Shift: recursively
 
 		return true
 	}
@@ -1178,7 +1203,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	ax := r.Min.X + depth*ind
-	if len(it.kids) != 0 {
+	if len(it.Children) != 0 {
 		w.drawDisclosure(rd, it, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, color)
 	}
 
@@ -1202,15 +1227,15 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if !it.Icon.IsZero() {
-			treeRowMark(rd, w, it, RowIconItem, it.Icon, text.IconCX(rd, lr, it.Label()),
+			treeRowMark(rd, w, it, RowIconItem, it.Icon, text.IconCX(rd, lr, it.Label),
 				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
 			tr.Min.X = text.LabelX(rd, lr)
 		}
 
-		caption.Plain(tr, it.Label(), color, rasm.AlignLeft, rd.Pad())
+		caption.Plain(tr, it.Label, color, rasm.AlignLeft, rd.Pad())
 	} else {
-		caption.Present(lr, it.Label(), it.Icon, color, rasm.AlignLeft)
+		caption.Present(lr, it.Label, it.Icon, color, rasm.AlignLeft)
 	}
 
 	rasm.DrawTree(caption, rd)
@@ -1223,6 +1248,56 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	}
 
 	w.drawRowToggles(rd, it, r)
+}
+
+func (w *Tree) adoptRoots(roots []*Node) {
+	selected := w.data.selected
+	changed := changedTrees{w: {}}
+	items := roots[:0]
+
+	for _, root := range roots {
+		if root == nil || root.adopting {
+			continue
+		}
+
+		if root.tree != nil && root.tree != w {
+			treeItemUnlink(root, changed)
+		}
+
+		root.adopting = true
+		items = append(items, root)
+	}
+
+	clear(roots[len(items):])
+
+	roots = items
+	promoteRoots(roots, changed)
+
+	for _, root := range w.Roots {
+		if root != nil && root.tree == w && !root.adopting {
+			treeClearItems(root, w)
+		}
+	}
+
+	w.Roots = roots
+	for i, root := range roots {
+		root.slot = i
+		root.parent = nil
+		root.tree = w
+		root.adopt(changed)
+	}
+
+	for _, root := range roots {
+		root.bindColumns(w.data.names)
+	}
+
+	if selected != nil && treeOwner(selected) == w {
+		w.data.selected = selected
+	} else {
+		w.data.selected = nil
+	}
+
+	changed.refresh()
 }
 
 func (w *Tree) rowsChanged() {
@@ -1251,13 +1326,13 @@ func (w *Tree) rowIndex(it *Node) int {
 
 func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, color [4]uint8) {
 	if w.data.rowIcon == nil {
-		rd.DisclosureArrow(it, it.expanded, x, y, color, 1, 0)
+		rd.DisclosureArrow(it, !it.Collapsed, x, y, color, 1, 0)
 
 		return
 	}
 
 	icon := icons.RightArrow()
-	if it.expanded {
+	if !it.Collapsed {
 		icon = icons.DownArrowHlt()
 	}
 
@@ -1323,7 +1398,7 @@ func (m model) Mark(row int, on bool) {
 
 func (m model) ResetMarks() {
 	w := m.Tree
-	for _, root := range w.data.roots {
+	for _, root := range w.Roots {
 		treeUnmark(root)
 	}
 
