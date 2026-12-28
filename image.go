@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"container/list"
 	"crypto/sha256"
 	"fmt"
 	"image"
@@ -27,8 +28,10 @@ const (
 
 type imageSource struct {
 	path  string
-	state int // 0 unknown, 1 read, -1 not an image
+	idle  *list.Element
 	info  imbuf.ImageInfo
+	holds int
+	slot  int
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
@@ -38,6 +41,15 @@ type imageSource struct {
 	animStep    bool          // a tick is decoding its next frame
 
 	waiters []imageDamage
+}
+
+func (s *imageSource) playbackBytes() int64 {
+	size := int64(s.anim.Size())
+	if s.animFrame != nil {
+		size += int64(s.animFrame.Size)
+	}
+
+	return size
 }
 
 func animDelay(delay time.Duration) time.Duration {
@@ -72,13 +84,97 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 	}
 }
 
+type imageHold struct {
+	key  gpu.PixmapKey
+	refs int
+}
+
+type imagePass struct {
+	cache  *ImageCache
+	held   []*imageSource
+	pixels []*imageHold
+	outer  *imagePass
+}
+
 // A redraw replaces the waiters it fully covers.
-func imagePassBegin(ctx *Context, rect image.Rectangle) {
+func imagePassBegin(ctx *Context, rect image.Rectangle) *imagePass {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	p := ctx.imagePass.begin(c)
 	c.dropViews(ctx, rect, ctx.FullDirty)
+
+	return p
+}
+
+func (p *imagePass) begin(c *ImageCache) *imagePass {
+	if p.cache != nil {
+		outer := *p
+
+		*p = imagePass{outer: &outer}
+	}
+
+	p.cache = c
+
+	return p
+}
+
+func (p *imagePass) hold(s *imageSource) {
+	s.holds++
+
+	p.held = append(p.held, s)
+}
+
+func (p *imagePass) holdPixels(key gpu.PixmapKey) {
+	if key == (gpu.PixmapKey{}) {
+		return
+	}
+
+	if p.cache.heldPixels == nil {
+		p.cache.heldPixels = make(map[gpu.PixmapKey]*imageHold)
+	}
+
+	hold := p.cache.heldPixels[key]
+	if hold == nil {
+		hold = &imageHold{key: key}
+		p.cache.heldPixels[key] = hold
+	}
+
+	hold.refs++
+
+	p.pixels = append(p.pixels, hold)
+}
+
+func (p *imagePass) endPass() {
+	if len(p.held) > 0 {
+		c := p.cache
+		c.mu.Lock()
+
+		for _, hold := range p.pixels {
+			hold.refs--
+			if hold.refs == 0 {
+				delete(c.heldPixels, hold.key)
+			}
+		}
+
+		for _, s := range p.held {
+			s.holds--
+			c.retainIdle(s)
+		}
+
+		c.mu.Unlock()
+		clear(p.held)
+		clear(p.pixels)
+	}
+
+	if p.outer != nil {
+		*p = *p.outer
+	} else {
+		p.held = p.held[:0]
+		p.pixels = p.pixels[:0]
+		p.cache = nil
+	}
 }
 
 func imageVisibleIn(views []imageDamage, ctx *Context) bool {
@@ -107,7 +203,7 @@ func imageNextDue(ctx *Context) time.Time {
 		}
 	}
 
-	for _, s := range c.sources {
+	for _, s := range c.active {
 		if s.anim != nil && s.animFrame != nil && imageVisibleIn(s.waiters, ctx) {
 			due = earlierDeadline(due, s.animDue)
 		}
@@ -116,28 +212,77 @@ func imageNextDue(ctx *Context) time.Time {
 	return due
 }
 
-// imageNoteWaiter records that the context drew this source.
-func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.PixmapKey) {
-	if ctx == nil || source == "" || rect.Empty() {
+type imageSubscription struct {
+	source string
+	epoch  imageEpoch
+	want   imbuf.ImageFit
+	fit    imbuf.ImageFit
+}
+
+func (sub imageSubscription) repaintIfCleared(ctx *Context, rect image.Rectangle) {
+	if ctx == nil || sub.source == "" {
+		return
+	}
+
+	current := ctx.ImageCache().currentEpoch()
+	if current.lifetime == sub.epoch.lifetime && current.refresh != sub.epoch.refresh {
+		ctx.queueImageDamage(rect)
+	}
+}
+
+func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gpu.PixmapKey) {
+	if ctx == nil || sub.source == "" || rect.Empty() {
 		return
 	}
 
 	c := ctx.ImageCache()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 
-	s := c.sourceLocked(source)
-	view := imageDamage{ctx, rect, key}
+	if sub.epoch != c.epoch {
+		c.mu.Unlock()
+		sub.repaintIfCleared(ctx, rect)
 
+		return
+	}
+
+	view := imageDamage{ctx: ctx, rect: rect, key: key}
+
+	if sub.want.BoxW > 0 {
+		current, pending, retry := c.peekWholeLocked(sub)
+		switch {
+		case retry:
+			c.mu.Unlock()
+			ctx.queueImageDamage(rect)
+
+			return
+		case current != nil:
+			view.key = current.Key
+		case pending.BoxW > 0:
+			view.pending = pending
+		case key == (gpu.PixmapKey{}):
+			c.mu.Unlock()
+
+			return
+		}
+	}
+
+	s := c.pin(sub.source)
 	if !slices.Contains(s.waiters, view) {
 		s.waiters = append(s.waiters, view)
+	}
+
+	c.mu.Unlock()
+
+	if view.key != key {
+		ctx.queueImageDamage(rect)
 	}
 }
 
 type imageDamage struct {
-	ctx  *Context
-	rect image.Rectangle
-	key  gpu.PixmapKey
+	ctx     *Context
+	rect    image.Rectangle
+	key     gpu.PixmapKey
+	pending imbuf.ImageFit
 }
 
 // queueImageViews runs unlocked because host wakeups can reenter the cache.
@@ -152,59 +297,90 @@ func tickImages(ctx *Context) bool {
 }
 
 type imageFile struct {
-	path string
-	fsys fs.FS
-	load func(*byte) (string, []byte)
+	path     string
+	fsys     fs.FS
+	snapshot *imageSnapshot
+}
+
+type imageSnapshot struct {
+	mu    sync.Mutex
+	epoch imageEpoch
+	key   string
+	data  []byte
 }
 
 func newImageFile(fsys fs.FS, path string) imageFile {
 	f := imageFile{path: path, fsys: fsys}
 	if fsys != nil && path != "" {
-		var (
-			mu    sync.Mutex
-			epoch *byte
-			key   string
-			data  []byte
-		)
-
-		f.load = func(current *byte) (string, []byte) {
-			mu.Lock()
-			defer mu.Unlock()
-
-			if epoch != current || key == "" {
-				b, err := imbuf.ReadFileLimit(fsys, path, 0)
-				if err != nil || len(b) == 0 {
-					return "", nil
-				}
-
-				// Key by content so the shared cache never holds the widget's filesystem.
-				key = fmt.Sprintf("\x00%x:%s", sha256.Sum256(b), path)
-				data, epoch = b, current
-			}
-
-			return key, data
-		}
+		f.snapshot = new(imageSnapshot)
 	}
 
 	return f
 }
 
-func (f imageFile) resolve(c *ImageCache) (string, []byte) {
-	if f.load != nil {
-		c.mu.Lock()
-
-		epoch := c.epoch
-		if epoch == nil {
-			epoch = new(byte)
-			c.epoch = epoch
-		}
-
-		c.mu.Unlock()
-
-		return f.load(epoch)
+func (f imageFile) resolve(epoch imageEpoch) (string, []byte) {
+	s := f.snapshot
+	if s == nil {
+		return f.path, nil
 	}
 
-	return f.path, nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.epoch != epoch || s.key == "" {
+		b, err := imbuf.ReadFileLimit(f.fsys, f.path, 0)
+		if err != nil || len(b) == 0 {
+			return "", nil
+		}
+
+		// Key by content so the shared cache never holds the widget's filesystem.
+		s.key = fmt.Sprintf("\x00%x:%s", sha256.Sum256(b), f.path)
+		s.data, s.epoch = b, epoch
+	}
+
+	return s.key, s.data
+}
+
+func (f imageFile) probe(c *ImageCache, src string, data []byte, epoch imageEpoch) (imbuf.ImageInfo, bool) {
+	info, ok := c.probeAt(src, data, epoch)
+	if !ok {
+		f.snapshot.discard(data)
+	}
+
+	return info, ok
+}
+
+func (s *imageSnapshot) discard(data []byte) {
+	if s == nil || len(data) == 0 {
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.data) > 0 && &s.data[0] == &data[0] {
+		s.key, s.data = "", nil
+	}
+}
+
+func (f imageFile) info(c *ImageCache) (imbuf.ImageInfo, bool) {
+	epoch := c.currentEpoch()
+
+	for {
+		src, data := f.resolve(epoch)
+		info, ok := f.probe(c, src, data, epoch)
+		current := c.currentEpoch()
+
+		if epoch == current {
+			return info, ok
+		}
+
+		if current.lifetime != epoch.lifetime {
+			return imbuf.ImageInfo{}, false
+		}
+
+		epoch = current
+	}
 }
 
 const (
@@ -256,69 +432,113 @@ func samePixels(a, b []uint32) bool {
 func (r *imageRef) drawFrame(
 	ctx *Context,
 	target imbuf.ImageFit,
-	animate bool,
-) (ib *imbuf.ImBuf, source string, cropped bool) {
+	animate, zoom bool,
+) (ib *imbuf.ImBuf, sub imageSubscription, cropped bool) {
 	var file imageFile
 
 	switch r.kind {
 	case imageRefOwned:
-		return r.owned, "", false
+		return r.owned, sub, false
 	case imageRefBorrowed:
-		return r.borrowed, "", false
+		return r.borrowed, sub, false
 	case imageRefTimed:
 		if r.timed == nil {
-			return nil, "", false
+			return nil, sub, false
 		}
 
 		if frame := r.timed.Frame; frame != nil {
-			return frame, "", false
+			return frame, sub, false
 		}
 
 		file = r.timed.fallback
 	case imageRefSource:
 		file = r.source
 	default:
-		return nil, "", false
+		return nil, sub, false
 	}
 
+	return file.resolveFrame(ctx, target, animate && r.kind == imageRefSource, zoom && r.kind == imageRefSource)
+}
+
+func (f imageFile) resolveFrame(
+	ctx *Context,
+	box imbuf.ImageFit,
+	animate, zoom bool,
+) (*imbuf.ImBuf, imageSubscription, bool) {
 	c := ctx.ImageCache()
-	source, data := file.resolve(c)
+	epoch := c.currentEpoch()
 
-	if r.kind == imageRefSource && animate && (ctx == nil || ctx.AnimationsEnabled()) {
-		if frame := c.animFrame(source, data); frame != nil {
-			return frame, source, false
+	for {
+		src, data := f.resolve(epoch)
+		sub := imageSubscription{source: src, epoch: epoch}
+		target := box
+
+		if zoom {
+			target = f.zoomRaster(c, sub, data, box)
 		}
-	}
 
-	whole, ok := c.Whole(source, target)
-	if !ok {
-		return nil, source, false
-	}
+		var frame *imbuf.ImBuf
 
-	ib = c.cached(source, data, whole)
-	if ib == nil {
+		if animate && (ctx == nil || ctx.AnimationsEnabled()) {
+			frame = c.animFrameAt(ctx, src, data, epoch)
+		}
+
+		if frame == nil && src != "" {
+			sub.want = target
+
+			ib, ok := f.drawWhole(c, &sub, data)
+			if ok {
+				return ib, sub, true
+			}
+		}
+
+		current := c.currentEpoch()
+		if current == epoch {
+			return frame, sub, false
+		}
+
+		if current.lifetime != epoch.lifetime {
+			return nil, imageSubscription{}, false
+		}
+
+		epoch = current
+	}
+}
+
+func (f imageFile) drawWhole(c *ImageCache, sub *imageSubscription, data []byte) (*imbuf.ImBuf, bool) {
+	for attempt := 0; ; attempt++ {
+		ib, req, ok := c.lookupWhole(sub)
+		if !ok || (ib != nil && req == nil) {
+			return ib, ok
+		}
+
+		if !c.run(req, data) {
+			f.snapshot.discard(data)
+		}
+
 		// Poll here because synchronous decoding does not wake the UI thread.
 		c.Poll()
 
-		if whole, ok := c.Whole(source, target); ok {
-			ib = c.cached(source, data, whole)
+		c.mu.Lock()
+
+		ib, _, retry := c.peekWholeLocked(*sub)
+		c.mu.Unlock()
+
+		if !retry || attempt > 0 {
+			return ib, true
 		}
 	}
-
-	return ib, source, true
 }
 
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
-func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFit {
+func (f imageFile) zoomRaster(c *ImageCache, sub imageSubscription, data []byte, target imbuf.ImageFit) imbuf.ImageFit {
 	const maxSide = 2048
 
-	if r.kind != imageRefSource || (target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide) {
+	if target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide {
 		return target
 	}
 
-	cache := ctx.ImageCache()
-	info, ok := cache.probe(r.source.resolve(cache))
-
+	info, ok := f.probe(c, sub.source, data, sub.epoch)
 	if !ok || info.Flags&imbuf.ImageInfoVector == 0 {
 		return target
 	}

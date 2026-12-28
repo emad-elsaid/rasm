@@ -842,7 +842,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	}
 
 	if n.parent != nil && !n.fixed {
-		if _, ok := n.parent.list.detach(n, nil); !ok {
+		if _, ok := n.parent.list.detach(n, nil, nil); !ok {
 			return
 		}
 	} else if ctx != nil {
