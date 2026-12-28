@@ -842,6 +842,43 @@ func TestSidetabs_Arrange(t *testing.T) {
 	}
 
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" live IME commit restarts the same field", func(t *testing.T) {
+			var (
+				field *textfield.TextField
+				strip *tabs.Strip
+			)
+
+			field = textfield.New("", "", textfield.Opt{Live: true, OnChange: func(value string) {
+				require.Equal(t, "文", value)
+				strip.Select(0)
+				field.Ctx().Layout()
+				field.Activate()
+			}})
+
+			strip, owner := grabStrip(name == "sidetabs", field, nil)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+
+			original := field.Edit
+
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+			require.True(t, s.Ctx.IME.Composing())
+			strip.Select(1)
+			s.Ctx.Layout()
+
+			require.Equal(t, "文", field.Text)
+			require.True(t, field.Visible())
+			require.Same(t, &field.Base, s.Focus())
+			require.NotNil(t, field.Edit)
+			require.NotSame(t, original, field.Edit)
+			require.False(t, s.Ctx.IME.Composing())
+		})
+
 		t.Run(name+" external grab reselects the departing page", func(t *testing.T) {
 			field := textfield.New("", "A", textfield.Opt{})
 			grab := &externalGrab{}

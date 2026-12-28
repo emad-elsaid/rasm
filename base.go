@@ -102,15 +102,23 @@ func (n *Base) SetLayoutHidden(hidden bool) bool {
 	}
 
 	n.layoutHidden = hidden
-	if ctx := n.Ctx(); hidden && ctx != nil {
-		if ctx.Focus != nil && ctx.Focus.IsWithin(n) {
+
+	ctx := n.Ctx()
+	if !hidden || ctx == nil {
+		return true
+	}
+
+	// A commit callback can restore the page during a nested layout.
+	if focus := ctx.Focus; focus.IsWithin(n) {
+		ctx.IME.Commit()
+
+		if n.layoutHidden && ctx.Focus == focus {
 			ctx.EndEdit(true)
 		}
+	}
 
-		// A commit callback can restore the page during a nested layout.
-		if n.layoutHidden {
-			ctx.forgetInput(n, true)
-		}
+	if n.layoutHidden {
+		ctx.forgetInput(n, true)
 	}
 
 	return true
