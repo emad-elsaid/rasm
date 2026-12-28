@@ -382,6 +382,31 @@ func TestContext_Emit(t *testing.T) {
 	})
 }
 
+func TestContext_Bind(t *testing.T) {
+	for _, action := range []string{"bind", "unbind"} {
+		t.Run(action+" racing close", func(t *testing.T) {
+			ctx := NewContext(nil)
+			unbind := ctx.Bind("ctrl+k", new(int))
+			done := make(chan struct{})
+
+			go func() {
+				defer close(done)
+
+				if action == "bind" {
+					unbind = ctx.Bind("ctrl+s", new(int))
+				} else {
+					unbind()
+				}
+			}()
+
+			ctx.Free()
+			<-done
+			require.Nil(t, ctx.keys)
+			unbind()
+		})
+	}
+}
+
 func TestContext_OnFree(t *testing.T) {
 	ctx := NewContext(nil)
 	done := make(chan struct{})

@@ -925,6 +925,9 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 
 // Bind dispatches a call event for a shortcut and returns a function that removes this binding.
 func (ctx *Context) Bind(combo string, ref any) func() {
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
 	if ctx.closed {
 		return func() {}
 	}
@@ -935,6 +938,13 @@ func (ctx *Context) Bind(combo string, ref any) func() {
 	ctx.keys = append(ctx.keys, key)
 
 	return func() {
+		ctx.imageMu.Lock()
+		defer ctx.imageMu.Unlock()
+
+		if ctx.closed {
+			return
+		}
+
 		if i := slices.Index(ctx.keys, key); i >= 0 {
 			ctx.keys = slices.Delete(ctx.keys, i, i+1)
 		}
