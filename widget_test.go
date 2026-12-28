@@ -1400,10 +1400,24 @@ func (w *touchEditor) TouchOverlay() rasm.Widget {
 }
 
 func TestContext_InKey(t *testing.T) {
-	for _, key := range []string{"Ctrl+X", "Delete"} {
-		t.Run("host transfers focus during menu dismissal "+key, func(t *testing.T) {
+	for _, tc := range []struct{ target, key, afterRepeat string }{
+		{"popup", "Ctrl+X", ""},
+		{"popup", "Delete", ""},
+		{"root", "Ctrl+X", ""},
+		{"root", "Delete", ""},
+		{"root", "Ctrl+S", "keep"},
+	} {
+		t.Run("host transfers focus during menu dismissal "+tc.target+" "+tc.key, func(t *testing.T) {
 			editor := rasm.Init(&textfield.TextField{Text: "draft"})
-			s := coretest.New(editor, 400, 300)
+			replacement := rasm.Init(&textfield.TextField{Text: "keep"})
+
+			var root rasm.Widget = editor
+
+			if tc.target == "root" {
+				root = &column.Column{Content: []rasm.Widget{editor, replacement}}
+			}
+
+			s := coretest.New(root, 400, 300)
 
 			defer s.Close()
 
@@ -1417,22 +1431,34 @@ func TestContext_InKey(t *testing.T) {
 			s.Ctx.ContextMenu(10, 10, 0)
 			require.Same(t, &menu.Base, s.Ctx.Popups.At(0))
 
-			replacement := rasm.Init(&textfield.TextField{Text: "keep"})
+			saved := false
+
+			s.Ctx.Bind("ctrl+s", func() { saved = true })
+
 			host := s.Ctx.Host
 			s.Ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
-				if menu.Parent() == nil {
-					s.Ctx.SetHost(host)
-					s.Ctx.Popups.Open(replacement, editor, nil)
-					s.Ctx.FocusNode(replacement)
+				if menu.Parent() != nil {
+					return
 				}
+
+				s.Ctx.SetHost(host)
+
+				if tc.target == "popup" {
+					s.Ctx.Popups.Open(replacement, editor, nil)
+				}
+
+				s.Ctx.FocusNode(replacement)
 			}})
 
-			mods, sym := input.ParseCombo(key)
+			mods, sym := input.ParseCombo(tc.key)
 			s.Key("", sym, mods)
 			require.Same(t, &replacement.Base, s.Ctx.Focus)
 			require.Equal(t, "keep", replacement.Edit.Text)
+
+			require.Equal(t, tc.key == "Ctrl+S", saved)
+
 			s.Key("", sym, mods)
-			require.Empty(t, replacement.Edit.Text)
+			require.Equal(t, tc.afterRepeat, replacement.Edit.Text)
 		})
 	}
 

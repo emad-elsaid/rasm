@@ -3356,8 +3356,11 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	focusPopup := ctx.Popups.containing(focus)
 
 	result, captured, skipPopup := ctx.Popups.captureKey(&e, imeCommit)
-	if captured {
+	switch {
+	case captured:
 		return result
+	case ctx.Focus != nil && ctx.Focus != focus:
+		return ctx.bubbleKey(nil, &e, mods)
 	}
 
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
