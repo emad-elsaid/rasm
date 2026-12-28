@@ -75,7 +75,7 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 	}
 
 	if next == nil {
-		w.Ctx().DismissHover()
+		w.dismiss()
 
 		return
 	}
@@ -243,7 +243,7 @@ func (w *Tooltip) Destroy() {
 		w.timer.Stop()
 	}
 
-	if w.source != nil {
+	if w.source != nil && w.source.active == w {
 		w.source.active = nil
 	}
 
@@ -319,7 +319,7 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 	}
 
 	if !w.borrow() {
-		ctx.DismissHover()
+		w.dismiss()
 
 		return
 	}
@@ -352,22 +352,28 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 }
 
 func (w *Tooltip) release() {
-	if w.borrowed != nil {
-		w.children.Remove(w.borrowed)
-
-		w.borrowed.Retained = w.retained
+	if child := w.borrowed; child != nil {
 		w.borrowed = nil
+		child.Retained = w.retained
+		w.children.Remove(child)
 	}
 }
 
 func (w *Tooltip) borrow() bool {
-	child := rasm.InitWidget(w.source.Tooltip)
-	if child == w.borrowed && child != nil && child.Parent() == &w.Base {
-		return true
+	// Removing a hint can install another one during cleanup.
+	for w.borrowed != nil {
+		if w.borrowed == rasm.BaseOf(w.source.Tooltip) && w.borrowed.Parent() == &w.Base {
+			return true
+		}
+
+		w.release()
 	}
 
-	w.release()
+	if w.source == nil {
+		return false
+	}
 
+	child := rasm.InitWidget(w.source.Tooltip)
 	if child == nil || child.Parent() != nil || child.Ctx() != nil || !w.children.Add(child) {
 		return false
 	}
@@ -375,7 +381,15 @@ func (w *Tooltip) borrow() bool {
 	w.borrowed, w.retained = child, child.Retained
 	child.Retained = true
 
+	w.Invalidate()
+
 	return true
+}
+
+func (w *Tooltip) dismiss() {
+	if ctx := w.Ctx(); ctx != nil && ctx.HoverLayer() == &w.Base {
+		ctx.DismissHover()
+	}
 }
 
 func (w *Tooltip) show() {
@@ -385,7 +399,7 @@ func (w *Tooltip) show() {
 	}
 
 	if ctx.Grab != nil || ctx.HoverTarget() != w.Parent() || !w.borrow() {
-		ctx.DismissHover()
+		w.dismiss()
 
 		return
 	}

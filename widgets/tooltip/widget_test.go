@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
@@ -62,6 +63,96 @@ func TestTooltip_Hit(t *testing.T) {
 	s.Key("", "Return", 0)
 	require.Zero(t, clicks)
 	require.Nil(t, s.Ctx.HitAt(body.X+4, body.Y+4))
+}
+
+func TestTooltip_PlaceHover(t *testing.T) {
+	t.Run("owner redraw repaints an equal-sized hint outside its bounds", func(t *testing.T) {
+		old := rasm.Init(&text.Text{Text: "Previous"})
+		next := rasm.Init(&text.Text{Text: "Current"})
+
+		for _, hint := range []*text.Text{old, next} {
+			hint.SetGeometry(rasm.Geom{Reqw: 140, Reqh: 24})
+		}
+
+		owner := &button.Button{Tooltip: old}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{owner}}, 400, 220)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		s.Advance(time.Second)
+
+		frame := s.Frame()
+		before := tooltip.Rect(s.Ctx)
+		require.Greater(t, before.Min.Y, owner.Y+owner.H)
+
+		owner.Tooltip = next
+		owner.Redraw()
+
+		_, err := s.Ctx.Render(frame, 400, 220, false)
+		require.NoError(t, err)
+		require.Same(t, next, s.Ctx.HoverLayer().Child(0))
+		require.Equal(t, before, tooltip.Rect(s.Ctx))
+		require.True(t, slices.Equal(frame.Pixels(), s.Frame().Pixels()))
+	})
+
+	for _, action := range []string{"dismiss", "set hint", "edit field", "reopen"} {
+		t.Run("outgoing hint cleanup can "+action, func(t *testing.T) {
+			old := &text.Text{Text: "Original"}
+			owner := &button.Button{Tooltip: old}
+			s := coretest.New(owner, 360, 140)
+
+			defer s.Close()
+
+			s.Motion(20, 10, 0)
+			s.Advance(time.Second)
+			s.Frame()
+			require.True(t, tooltip.Visible(s.Ctx))
+
+			next := &text.Text{Text: "Intermediate"}
+			latest := &text.Text{Text: "Latest"}
+			opts := anim.DefaultMotionVars()
+
+			opts.Cleanup = func() {
+				switch action {
+				case "dismiss":
+					s.Ctx.DismissHover()
+				case "set hint":
+					owner.SetTooltip(latest)
+				case "edit field":
+					owner.Tooltip = latest
+					owner.Redraw()
+				case "reopen":
+					s.Ctx.DismissHover()
+
+					owner.Tooltip = latest
+
+					tooltip.Show(s.Ctx)
+				}
+			}
+			anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+
+			owner.Tooltip = next
+			owner.Redraw()
+			require.NotPanics(t, func() { s.Frame() })
+			require.Nil(t, old.Parent())
+			require.False(t, old.Retained)
+
+			layer := s.Ctx.HoverLayer()
+			if action == "dismiss" {
+				require.Nil(t, layer)
+			} else {
+				require.NotNil(t, layer)
+				require.Equal(t, 1, layer.ChildCount())
+				require.Same(t, latest, layer.Child(0))
+				s.Ctx.DismissHover()
+				require.Nil(t, latest.Parent())
+				require.False(t, latest.Retained)
+			}
+
+			require.Nil(t, next.Parent())
+		})
+	}
 }
 
 func TestSupport_HoverOverlay(t *testing.T) {
@@ -375,6 +466,35 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
+	t.Run("cleanup can clear and reopen a dismissing hint", func(t *testing.T) {
+		old := &text.Text{Text: "Original"}
+		owner := &button.Button{Tooltip: old}
+		s := coretest.New(owner, 360, 140)
+
+		defer s.Close()
+
+		s.Motion(20, 10, 0)
+		tooltip.Show(s.Ctx)
+		s.Frame()
+
+		latest := tooltip.Text("Latest")
+		opts := anim.DefaultMotionVars()
+
+		opts.Cleanup = func() {
+			owner.SetTooltip(nil)
+			owner.SetTooltip(latest)
+			tooltip.Show(s.Ctx)
+		}
+		anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+
+		require.NotPanics(t, func() { s.Ctx.DismissHover() })
+		require.Same(t, latest, s.Ctx.HoverLayer().Child(0))
+		owner.SetTooltip(nil)
+		require.Nil(t, s.Ctx.HoverLayer())
+		require.Nil(t, old.Parent())
+		require.Nil(t, latest.BaseWidget().Parent())
+	})
+
 	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
 		hint := &text.Text{Text: "Save file"}
 		owner := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, Tooltip: hint})
