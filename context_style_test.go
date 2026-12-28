@@ -120,8 +120,11 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			ctx.Popups.Open(outer, ctx.Root, nil)
 			ctx.Popups.Open(inner, outer, outer)
 
+			corner := [4]uint8{0, 255, 0, 255}
+
 			inner.draw = func() {
 				rasm.RendererOf(inner).Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+				rasm.RendererOf(inner).Fill(0, 0, 1, 1, corner)
 			}
 
 			_, err := ctx.Render(r, 64, 48, true)
@@ -131,6 +134,8 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 
 			before := slices.Clone(r.Pixels())
 			childPixel := before[outside]
+
+			corner = [4]uint8{0, 0, 255, 255}
 
 			outer.draw = func() {
 				if phase == "diagnostic redraw" && rasm.RendererOf(outer).Clip.Dx() != 64 {
@@ -149,8 +154,10 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			require.Equal(t, 1, ctx.Popups.Len())
 			require.True(t, ctx.NeedsRender())
 			require.Equal(t, childPixel, r.Pixels()[outside])
+			require.NotEmpty(t, r.Damage())
 
 			if phase == "diagnostic redraw" {
+				before[0] = 0x0000ff
 				require.Equal(t, before, r.Pixels())
 			} else {
 				require.NotEqual(t, childPixel, r.Pixels()[0])
@@ -161,6 +168,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			require.Positive(t, regions)
 			require.NotEqual(t, childPixel, r.Pixels()[outside])
 			require.Equal(t, r.Pixels()[0], r.Pixels()[outside])
+			require.NotEmpty(t, r.Damage())
 			require.False(t, ctx.NeedsRender())
 
 			draws := 0

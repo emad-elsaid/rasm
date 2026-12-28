@@ -3789,12 +3789,12 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		}
 	}
 
-	if err := ctx.finishFrame(r, bounds, full); err != nil {
-		return 0, err
-	}
-
 	if !full && !r.SinkAttached() {
 		ctx.checkDamage(frame)
+	}
+
+	if err := ctx.finishFrame(r, bounds, full); err != nil {
+		return 0, err
 	}
 
 	if ctx.Dirty == nil {
@@ -3884,22 +3884,16 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 		return
 	}
 
-	r, w, h := frame.raster, frame.width, frame.height
-	partial := append([]uint32(nil), r.Pixels()...)
-	r.BeginFrame(w, h)
-	ctx.drawRegion(frame, Pixels(0, 0, w, h))
+	px := frame.raster.Pixels()
+	partial := slices.Clone(px)
+
+	defer copy(px, partial)
+
+	ctx.drawRegion(frame, Pixels(0, 0, frame.width, frame.height))
 
 	if ctx.NeedsRender() {
-		copy(r.Pixels(), partial)
-
-		_ = r.EndFrame()
-
 		return
 	}
-
-	_ = r.EndFrame() // software-only damage check
-
-	px := r.Pixels()
 
 	var missed int
 
