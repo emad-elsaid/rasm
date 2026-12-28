@@ -77,6 +77,30 @@ func newBorrowedPanel() *Base {
 }
 
 func TestContext_SetHost(t *testing.T) {
+	t.Run("input-only modal child returns to ordinary tree", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(first)
+
+		child := InitBase(new(wakeProbe))
+		ctx.BeginModal(newTestStack(child))
+		child.RequestFrame(time.Hour)
+		require.Empty(t, ctx.frameNodes())
+
+		first.now = first.now.Add(time.Minute)
+
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+		ctx.SetHost(second)
+		require.Empty(t, second.timers)
+		require.True(t, root.Add(child))
+		require.Len(t, second.timers, 1)
+		require.Equal(t, 59*time.Minute, second.timers[0].delay)
+	})
+
 	t.Run("freed popup without an owning root", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()

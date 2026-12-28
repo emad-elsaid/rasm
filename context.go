@@ -2145,11 +2145,16 @@ func (ctx *Context) rebaseDeadlines(from, to time.Time) {
 		ctx.touch.LongPressAt = to.Add(max(due.Sub(from), 0))
 	}
 
-	for _, n := range ctx.frameNodes() {
+	rebase := func(n *Base) {
 		if due := n.frame.wakeAt; !due.IsZero() && n.Ctx() == ctx {
 			n.frame.wakeAt = to.Add(max(due.Sub(from), 0))
 			n.frame.virtual = ctx.virtualTime()
 		}
+	}
+	walkFrames(ctx.Modal, nil, rebase)
+
+	for _, n := range ctx.frameNodes() {
+		rebase(n)
 	}
 }
 

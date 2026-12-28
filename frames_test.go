@@ -550,6 +550,23 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {
+		ctx, first, r := frameRig(t)
+		later := newFrameProbe()
+		root := rasm.As[*column.Column](ctx.Root)
+		require.True(t, root.Add(later))
+
+		tool := column.New(column.Opt{})
+		ctx.BeginModal(tool)
+
+		first.onFrame = func() { require.True(t, tool.Add(later)) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Same(t, tool.BaseWidget(), later.Parent())
+		require.Zero(t, later.frames)
+	})
+
 	t.Run("input-only modal deadlines", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		tool := newFrameProbe()
