@@ -1378,18 +1378,22 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
-	clear(ctx.clips)
+	for n := range ctx.clips {
+		if n.Ctx() != ctx {
+			delete(ctx.clips, n)
+		}
+	}
 
 	window := Pixels(0, 0, w, h)
 
 	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
 		if r != nil {
-			ctx.damageMoved(r, true, false, window)
+			ctx.damageMoved(r, true, false, window, window)
 		}
 	}
 
 	for _, p := range ctx.Popups.items {
-		ctx.damageMoved(p, true, false, window)
+		ctx.damageMoved(p, true, false, window, window)
 	}
 }
 
@@ -3396,8 +3400,24 @@ type clippedViewport interface {
 	ViewportDamage() image.Rectangle
 }
 
+func (ctx *Context) recordClip(n *Base, clip image.Rectangle) image.Rectangle {
+	if g := n.Geom; g != nil && g.HasClip {
+		if ctx.clips == nil {
+			ctx.clips = make(map[*Base]image.Rectangle)
+		}
+
+		ctx.clips[n] = g.Clip
+
+		return clip.Intersect(g.Clip)
+	}
+
+	delete(ctx.clips, n)
+
+	return clip
+}
+
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
-func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectangle) int {
+func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip image.Rectangle) int {
 	shown = shown && n.Visible()
 	if ctx.overlay.Node == n && !shown {
 		ctx.dropLift(n)
@@ -3413,21 +3433,17 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 		now = NodeRect(n)
 	}
 
-	if g := n.Geom; g != nil && g.HasClip {
-		if ctx.clips == nil {
-			ctx.clips = make(map[*Base]image.Rectangle)
-		}
-
-		ctx.clips[n] = g.Clip
-		clip = clip.Intersect(g.Clip)
-	}
+	previous = ctx.previousClip(n, previous)
+	clip = ctx.recordClip(n, clip)
 
 	if now != n.shown {
 		m := damageMargin(n, inPopup)
-		for _, r := range [...]image.Rectangle{n.shown, now} {
-			if !r.Empty() {
-				ctx.DirtyRect(r.Inset(-m).Intersect(clip))
-			}
+		if !n.shown.Empty() {
+			ctx.DirtyRect(n.shown.Inset(-m).Intersect(previous))
+		}
+
+		if !now.Empty() {
+			ctx.DirtyRect(now.Inset(-m).Intersect(clip))
 		}
 
 		n.shown = now
@@ -3442,10 +3458,12 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, clip image.Rectang
 	}
 
 	for _, k := range n.ChildBases() {
-		r := ctx.damageMoved(k, shown, inPopup, clip)
+		r := ctx.damageMoved(k, shown, inPopup, previous, clip)
 		if shown && k.Visible() && !viewport {
-			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
-				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
+			b := k.Geom.clip(NodeRect(k).Inset(-r))
+			if !b.Empty() {
+				reach = max(reach, n.X-b.Min.X, b.Max.X-(n.X+n.W), n.Y-b.Min.Y, b.Max.Y-(n.Y+n.H))
+			}
 		}
 	}
 
