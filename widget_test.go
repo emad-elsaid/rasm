@@ -1054,6 +1054,83 @@ func TestContext_PreservesFocus(t *testing.T) {
 	}
 }
 
+func TestContext_CanFocus(t *testing.T) {
+	for _, tc := range []struct {
+		scope                 string
+		captures, afterCommit bool
+	}{
+		{"child", true, false},
+		{"stack", true, false},
+		{"deeper", true, false},
+		{"noncapturing", false, false},
+		{"noncapturing after commit", false, true},
+	} {
+		t.Run(tc.scope+" replacement borrows the same body", func(t *testing.T) {
+			editor := rasm.Init(&textfield.TextField{})
+			field := rasm.Init(&textfield.TextField{})
+			owner := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{editor, owner}}), 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, owner, nil)
+			s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &field.Base}, owner, parent)
+
+			replacement := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &field.Base})
+
+			replacement.Placement().CaptureKeys = tc.captures
+
+			replace := func() *rasm.PopupPlacement {
+				parent.placement = nil
+
+				var keep rasm.Widget = parent
+
+				switch tc.scope {
+				case "stack":
+					keep = nil
+
+					s.Ctx.Popups.CloseAll()
+				case "deeper":
+					keep = newDot()
+					s.Ctx.Popups.Open(keep, owner, parent)
+				default:
+					s.Ctx.Popups.CloseAfter(parent)
+				}
+
+				s.Ctx.Popups.Open(replacement, owner, keep)
+
+				return nil
+			}
+
+			if tc.afterCommit {
+				editor.OnChange = func(string) { parent.placement = replace }
+			} else {
+				parent.placement = replace
+			}
+
+			taken := s.Ctx.TakeFocus(field)
+			require.Same(t, &replacement.Base, field.Parent())
+			require.False(t, taken)
+
+			if tc.afterCommit {
+				require.Equal(t, "x", editor.Text)
+				require.Nil(t, s.Focus())
+
+				return
+			}
+
+			require.Empty(t, editor.Text)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "x", editor.Edit.Text)
+		})
+	}
+}
+
 func TestContext_TakeFocus(t *testing.T) {
 	t.Run("committing the edit returns the borrowed field", func(t *testing.T) {
 		editor := rasm.Init(&textfield.TextField{})
@@ -1118,58 +1195,6 @@ func TestContext_TakeFocus(t *testing.T) {
 		require.Same(t, &editor.Base, s.Focus())
 		require.Equal(t, "x", editor.Edit.Text)
 	})
-
-	for _, scope := range []string{"child", "stack", "deeper"} {
-		t.Run(scope+" replacement captures the same borrowed body", func(t *testing.T) {
-			editor := rasm.Init(&textfield.TextField{})
-			field := rasm.Init(&textfield.TextField{})
-			owner := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
-			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{editor, owner}}), 400, 300)
-
-			defer s.Close()
-
-			s.Ctx.FocusNode(editor)
-			s.Key("x", "x", 0)
-
-			parent := &popupProbe{}
-			rasm.InitBase(parent)
-			s.Ctx.Popups.Open(parent, owner, nil)
-			s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &field.Base}, owner, parent)
-
-			replacement := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &field.Base})
-
-			replacement.Placement().CaptureKeys = true
-
-			parent.placement = func() *rasm.PopupPlacement {
-				parent.placement = nil
-
-				var keep rasm.Widget = parent
-
-				switch scope {
-				case "stack":
-					keep = nil
-
-					s.Ctx.Popups.CloseAll()
-				case "deeper":
-					keep = newDot()
-					s.Ctx.Popups.Open(keep, owner, parent)
-				default:
-					s.Ctx.Popups.CloseAfter(parent)
-				}
-
-				s.Ctx.Popups.Open(replacement, owner, keep)
-
-				return nil
-			}
-
-			taken := s.Ctx.TakeFocus(field)
-			require.Same(t, &replacement.Base, field.Parent())
-			require.False(t, taken)
-			require.Empty(t, editor.Text)
-			require.Same(t, &editor.Base, s.Focus())
-			require.Equal(t, "x", editor.Edit.Text)
-		})
-	}
 
 	for _, state := range []string{"disabled", "hidden"} {
 		t.Run(state+" popup skips placement", func(t *testing.T) {

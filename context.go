@@ -1801,9 +1801,9 @@ func (ctx *Context) canFocus(n *Base) bool {
 		return false
 	}
 
-	inPopup := ctx.Popups.containing(n) != nil
+	popup := ctx.Popups.containing(n)
 
-	return !ctx.PreservesFocus(n) && (!inPopup || ctx.Popups.containing(n) != nil) && ctx.canInteract(n)
+	return !ctx.PreservesFocus(n) && popup == ctx.Popups.containing(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
@@ -3888,6 +3888,14 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	partial := append([]uint32(nil), r.Pixels()...)
 	r.BeginFrame(w, h)
 	ctx.drawRegion(frame, Pixels(0, 0, w, h))
+
+	if ctx.NeedsRender() {
+		copy(r.Pixels(), partial)
+
+		_ = r.EndFrame()
+
+		return
+	}
 
 	_ = r.EndFrame() // software-only damage check
 
