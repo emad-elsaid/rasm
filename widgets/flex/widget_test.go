@@ -110,6 +110,14 @@ func TestLayout_Arrange(t *testing.T) {
 		wantLeft, wantRight rasm.Rect
 	}{
 		{
+			"fixed items share automatic space",
+			Layout{Justify: Center},
+			Item{AutoStart: true},
+			Item{AutoStart: true},
+			rasm.R(30, 0, 20, 40),
+			rasm.R(80, 0, 20, 40),
+		},
+		{
 			"auto and zero basis",
 			Layout{},
 			Item{Grow: 1},
