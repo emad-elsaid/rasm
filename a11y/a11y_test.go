@@ -1071,7 +1071,7 @@ func TestAction(t *testing.T) {
 
 		third := clickItem(t, s, "C")
 
-		gridview.SetGridViewItems(w, tiles)
+		w.SetTiles(tiles)
 		require.False(t, a11y.Action(s.Ctx, third))
 	})
 	t.Run("menu filter", func(t *testing.T) {
@@ -1218,7 +1218,7 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, old))
 		require.False(t, a11y.Action(dst.Ctx, old))
 		require.True(t, a11y.Action(dst.Ctx, clickItem(t, dst, "Child")))
-		require.Same(t, child, tree.Selected(other))
+		require.Same(t, child, other.Selected())
 	})
 	t.Run("A11yNumericActions", func(t *testing.T) {
 		ctx, root := a11yRig(t)

@@ -20,15 +20,16 @@ Canceling or dragging back to the starting direction restores the exact vector a
 
 ## Set a direction
 
-`Init` and `normal.SetNormalBallValue` normalize the vector and preserve negative Z.
+`Init` and `ball.SetValue` normalize the vector and preserve negative Z.
 Both use +Z for a zero vector or a vector with infinite or NaN components.
-Read `ball.Direction` for the current vector, including during a drag or after undo.
+`ball.Size()` returns the size in widget units.
+Read `ball.Value()` for the current vector, including during a drag or after undo.
 Assign a unit vector directly to change the direction silently.
 
 | Operation | Notification |
 |---|---|
 | `Init`, assignment, or `SetColor` | None. |
-| `normal.SetNormalBallValue` | Sends one change event when the normalized direction changes. A detached widget calls only its local handler. |
+| `ball.SetValue` | Sends one change event when the normalized direction changes. A detached widget calls only its local handler. |
 | `SetValueColor`, pointer input, cancellation, undo, or redo | Sends a change event when the stored value changes and the widget has a context. |
 
 `SetColor` and `SetValueColor` store signed components without normalization.

@@ -26,16 +26,16 @@ func TestPathField_SetEnabled(t *testing.T) {
 		s.SetClipboard("/new")
 		s.Motion(w.Editor.X+2, w.Editor.Y+2, 0)
 		s.Key("", "v", input.Ctrl)
-		require.Equal(t, "/old", Value(w))
+		require.Equal(t, "/old", w.Value())
 		require.False(t, s.Ctx.History.Undo())
 
 		w.SetEnabled(true)
 		s.Key("", "v", input.Ctrl)
-		require.Equal(t, "/new", Value(w))
+		require.Equal(t, "/new", w.Value())
 	})
 }
 
-func TestBrowse(t *testing.T) {
+func TestPathField_Browse(t *testing.T) {
 	var changed []string
 
 	picked := "/tmp/chosen"
@@ -51,8 +51,8 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, "Path", text.Label)
 	require.Equal(t, "button", browse.Type())
 	require.Equal(t, icons.FileFolder(), browse.Icon)
-	require.True(t, Directory(field))
-	require.Equal(t, "/tmp/start", Value(field))
+	require.True(t, field.IsDirectory())
+	require.Equal(t, "/tmp/start", field.Value())
 
 	s := coretest.New(field, 320, 40)
 
@@ -63,7 +63,7 @@ func TestBrowse(t *testing.T) {
 
 	s.Click(browse.X+browse.W/2, browse.Y+browse.H/2, 0)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
-	require.Equal(t, "/tmp/chosen", Value(field))
+	require.Equal(t, "/tmp/chosen", field.Value())
 
 	// a cancelled host picker changes nothing
 	picked = ""
@@ -76,20 +76,20 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, []string{"/tmp/chosen", "/tmp/typed"}, changed)
 
 	// the setters: notifying and silent
-	SetPathFieldValue(field, "/tmp/set")
+	field.SetValue("/tmp/set")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
-	SetPathFieldValueSilent(field, "/tmp/silent")
+	field.SetValueSilent("/tmp/silent")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
-	require.Equal(t, "/tmp/silent", Value(field))
-	require.False(t, Directory(rasm.Init(&PathField{})))
+	require.Equal(t, "/tmp/silent", field.Value())
+	require.False(t, rasm.Init(&PathField{}).IsDirectory())
 
 	// An unbound field has no window factory.
 	plain := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/tmp/keep"}, Directory: true})
-	Browse(plain)
-	require.Equal(t, "/tmp/keep", Value(plain))
+	plain.Browse()
+	require.Equal(t, "/tmp/keep", plain.Value())
 }
 
-func TestSetPathFieldValueSilent(t *testing.T) {
+func TestPathField_SetValueSilent(t *testing.T) {
 	field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
 	s := coretest.New(field, 320, 40)
 
@@ -103,7 +103,7 @@ func TestSetPathFieldValueSilent(t *testing.T) {
 	s.Key("x", "x", 0)
 	require.Contains(t, field.Editor.Edit.Text, "x")
 
-	SetPathFieldValueSilent(field, "/synced")
+	field.SetValueSilent("/synced")
 	require.Equal(t, "/synced", field.Editor.Edit.Text)
 	s.Key("", "Return", 0)
 	require.Empty(t, paths)
@@ -150,7 +150,60 @@ func TestPathField_Child(t *testing.T) {
 	require.Same(t, field, field.browse.ParentWidget())
 }
 
-func TestValue(t *testing.T) {
+func TestPathField_Value(t *testing.T) {
+	t.Run("undo live normalization", func(t *testing.T) {
+		field := rasm.Init(&PathField{Editor: textfield.TextField{Live: true}})
+		s := coretest.New(field, 320, 40)
+
+		defer s.Close()
+
+		field.Editor.OnChange = func(path string) {
+			if path == "ab" {
+				field.SetValue("AB")
+			}
+		}
+
+		s.Click(field.Editor.X+5, field.Editor.Y+5, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "AB", field.Editor.Edit.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "AB", field.Editor.Edit.Text)
+	})
+
+	t.Run("undo normalized commit", func(t *testing.T) {
+		var (
+			changes []string
+			field   *PathField
+		)
+
+		field = rasm.Init(&PathField{Editor: textfield.TextField{Text: "/start", OnChange: func(path string) {
+			changes = append(changes, path)
+			if path == "b" {
+				field.SetValue("/b")
+			}
+		}}})
+
+		s := coretest.New(field, 320, 40)
+
+		defer s.Close()
+
+		s.Click(field.Editor.X+10, field.Editor.Y+field.Editor.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("b", "b", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "/b", field.Value())
+
+		require.Equal(t, []string{"b", "/b"}, changes)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"b", "/b", "/start"}, changes)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"b", "/b", "/start", "/b"}, changes)
+	})
+
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
 			field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
@@ -167,9 +220,9 @@ func TestValue(t *testing.T) {
 			}
 
 			field.Directory = directory
-			Browse(field)
+			field.Browse()
 			require.Equal(t, title, got)
-			require.Equal(t, "/old", Value(field))
+			require.Equal(t, "/old", field.Value())
 		})
 	}
 
@@ -179,7 +232,7 @@ func TestValue(t *testing.T) {
 
 		defer ctx.Free()
 
-		Browse(field)
-		require.Equal(t, "/old", Value(field))
+		field.Browse()
+		require.Equal(t, "/old", field.Value())
 	})
 }

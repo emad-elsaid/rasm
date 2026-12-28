@@ -103,7 +103,7 @@ func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.Lis
 		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		tree.RowCount(treeWidget), treeWidget.Hot, len(listWidget.Items), int(listWidget.ScalarValue()),
+		treeWidget.RowCount(), treeWidget.Hot, len(listWidget.Items), int(listWidget.ScalarValue()),
 		listWidget.Hot, gridCols(grid), int(grid.Value))
 }
 
@@ -156,7 +156,7 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
 	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
-	gridview.SetColors(grid, colors)
+	grid.SetColors(colors)
 	root.Add(grid)
 
 	return ctx, treeWidget, listWidget, grid
@@ -180,8 +180,8 @@ func populateTree(treeWidget *tree.Tree) {
 	}
 
 	cube.SetToggle(0, true)
-	tree.SetRoots(treeWidget, []*tree.Node{scene})
-	tree.Select(treeWidget, cube)
+	treeWidget.SetRoots([]*tree.Node{scene})
+	treeWidget.Select(cube)
 	treeWidget.SetHeaders([]string{"Name", "Kind"})
 	treeWidget.SetIcons([]icons.Icon{icons.HideOff(), icons.HideOn()})
 }

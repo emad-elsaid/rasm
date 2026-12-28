@@ -33,8 +33,23 @@ type IDSelector struct {
 	initial   string
 	committed string // Name before either child runs BeforeChange.
 	unlisted  string // Browser value when its index has no matching item.
-	selection *byte  // Stable across renames, distinct for each new selection.
+	items     map[string]*selectorItem
+	editing   *nameEdit
+	replaying *selectorItem
 	suspended [5]bool
+}
+
+type selectorItem struct {
+	name string
+	redo *string
+}
+
+type nameEdit struct {
+	item      *selectorItem
+	original  string
+	previous  *string
+	renamed   bool
+	discarded bool
 }
 
 // Init binds the controls and selects the name in the browser.
@@ -45,15 +60,20 @@ func (w *IDSelector) Init() {
 
 	w.Browse.Initial = ""
 	w.Browse.IconOnly = true
+
+	if w.Browse.FallbackIcon.IsZero() && len(w.Browse.ItemIcons) > 0 {
+		w.Browse.FallbackIcon = w.Browse.ItemIcons[0]
+	}
+
 	w.defaults()
 
 	w.duplicate.Icon = icons.Duplicate()
 	w.duplicate.Tooltip = tooltip.Text("Duplicate the data-block")
-	w.duplicate.OnClick = func() { Duplicate(w) }
+	w.duplicate.OnClick = w.Duplicate
 
 	w.unlink.Icon = icons.X()
 	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
-	w.unlink.OnClick = func() { Unlink(w) }
+	w.unlink.OnClick = w.Unlink
 
 	w.layout = flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	w.layout.Bind(w, nil)
@@ -112,24 +132,76 @@ func (w *IDSelector) SetEnabled(on bool) {
 // InvalidateContent selects a directly edited name on redraw.
 func (w *IDSelector) InvalidateContent() {
 	if w.Name.Text != w.committed && !w.Name.Changing() {
-		w.selection = nil
 		w.syncBrowse()
 	}
 }
 
-// ChildUndo captures the selected name and identity for browser and name edits.
+// CoalesceChildText keeps rewrites and drag steps on the same item together.
+func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
+	return child == &w.Name.Base && w.editing != nil && w.items[w.editTarget()] == w.editing.item
+}
+
+// ChildUndo records the original name before an edit, or the item before a pick.
 func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
-	if child != &w.Browse.Base && child != &w.Name.Base {
+	if child != &w.Name.Base && child != &w.Browse.Base {
 		return nil
 	}
 
-	if w.selection == nil {
-		w.selection = new(byte)
+	if child == &w.Browse.Base {
+		item := w.item(w.editTarget())
+		if w.Name.Text != item.name && w.editing != nil {
+			w.editing.discarded = true
+		}
+
+		return func() { w.restoreChildUndo(child, item.name, item) }
 	}
 
-	name, selection := w.Name.Text, w.selection
+	item := w.item(w.editTarget())
+	edit := &nameEdit{item: item, original: item.name, previous: item.redo}
+	name, selection := w.renameSnapshot(item)
 
-	return func() { w.restoreChildUndo(child, name, selection) }
+	item.redo = nil
+	w.editing = edit
+
+	return func() {
+		if !edit.renamed {
+			w.restoreChildUndo(child, selection.name, selection)
+
+			return
+		}
+
+		item.redo = edit.previous
+		w.restoreRename(item, name, selection)
+	}
+}
+
+// ChildRedo follows the selected item independently of the item being renamed.
+func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
+	if child != &w.Name.Base || w.editing == nil {
+		return w.ChildUndo(child)
+	}
+
+	edit := w.editing
+	item := edit.item
+
+	name, selection := item.name, item
+	if !edit.discarded {
+		name, selection = w.renameSnapshot(item)
+	}
+
+	edit.renamed = name != edit.original
+	if !edit.renamed {
+		item.redo = edit.previous
+
+		return func() { w.restoreChildUndo(child, selection.name, selection) }
+	}
+
+	item.redo = &name
+
+	return func() {
+		item.redo = &name
+		w.restoreRename(item, name, selection)
+	}
 }
 
 // Measure returns the preferred size of the controls.
@@ -145,6 +217,129 @@ func (w *IDSelector) Arrange(rd *rasm.Renderer) {
 // WidgetInfo identifies the idselector composite.
 func (*IDSelector) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "idselector"}
+}
+
+// Names returns the available names.
+func (w *IDSelector) Names() []string {
+	if w == nil {
+		return nil
+	}
+
+	return slices.Clone(w.Browse.Items)
+}
+
+// SetNames replaces the names and extends the first data-block icon to new entries.
+func (w *IDSelector) SetNames(items []string) {
+	if w == nil {
+		return
+	}
+
+	if len(w.items) != 0 {
+		kept := make(map[string]*selectorItem)
+
+		for _, name := range items {
+			if item := w.items[name]; item != nil {
+				kept[name] = item
+			}
+		}
+
+		w.items = kept
+	}
+
+	marks := w.Browse.ItemIcons
+	if len(marks) > 0 {
+		for len(marks) < len(items) {
+			marks = append(marks, marks[0])
+		}
+
+		w.Browse.ItemIcons = marks[:len(items)]
+	}
+
+	w.replaceNames(items)
+}
+
+// Value returns the text in the name field.
+func (w *IDSelector) Value() string {
+	if w == nil {
+		return ""
+	}
+
+	return w.Name.Text
+}
+
+// SetValue sets the name and selection and reports the change.
+func (w *IDSelector) SetValue(name string) {
+	changed := w != nil && w.Name.Text != name
+	w.SetValueSilent(name)
+
+	if changed {
+		rasm.ChangeEvent{N: &w.Base}.Deliver()
+	}
+}
+
+// SetValueSilent sets the name and selection without notifying.
+func (w *IDSelector) SetValueSilent(name string) {
+	if w == nil {
+		return
+	}
+
+	w.Name.SetTextValue(name)
+	w.syncBrowse()
+}
+
+// IsFakeUser is the fake-user toggle's state.
+func (w *IDSelector) IsFakeUser() bool {
+	return w != nil && w.FakeUser.Value != 0
+}
+
+// SetFakeUser presses or releases the fake-user toggle.
+func (w *IDSelector) SetFakeUser(v bool) {
+	if w != nil {
+		w.FakeUser.SetValueInitial(scalar.Btof(v))
+	}
+}
+
+// Duplicate adds and selects a name formatted as "base.%03d".
+func (w *IDSelector) Duplicate() {
+	if w == nil {
+		return
+	}
+
+	base := w.Value()
+	if base == "" {
+		base = "Data"
+	}
+
+	items := w.Browse.Items
+
+	var name string
+
+	for i := 1; ; i++ {
+		name = fmt.Sprintf("%s.%03d", base, i)
+		if !slices.Contains(items, name) {
+			break
+		}
+	}
+
+	w.SetNames(append(slices.Clip(items), name))
+	w.SetValue(name)
+
+	if w.OnNew != nil {
+		w.OnNew(name)
+	}
+}
+
+// Unlink clears the name and calls OnUnlink.
+func (w *IDSelector) Unlink() {
+	if w == nil {
+		return
+	}
+
+	w.SetValueSilent("")
+
+	if w.OnUnlink != nil {
+		w.OnUnlink()
+	}
 }
 
 func (w *IDSelector) defaults() {
@@ -200,25 +395,95 @@ func (w *IDSelector) choiceName(index float64) string {
 	return w.unlisted
 }
 
-func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *byte) {
-	selecting := selection != w.selection
+func (w *IDSelector) replaceNames(items []string) {
+	selected := w.choiceName(w.Browse.Value)
+	if w.Name.Text != w.committed && slices.Contains(w.Browse.Items, w.Name.Text) {
+		selected = w.Name.Text
+	}
+
+	w.Browse.SetItems(items)
+	w.setBrowseName(selected)
+	w.Browse.SetDefault(w.choiceIndex(w.initial))
+}
+
+func (w *IDSelector) item(name string) *selectorItem {
+	if item := w.items[name]; item != nil {
+		return item
+	}
+
+	item := &selectorItem{name: name}
+	if slices.Contains(w.Browse.Items, name) {
+		if w.items == nil {
+			w.items = make(map[string]*selectorItem)
+		}
+
+		w.items[name] = item
+	}
+
+	return item
+}
+
+// The browser still owns the selection while the child dispatches a draft.
+func (w *IDSelector) editTarget() string {
+	if w.Name.Changing() {
+		return w.choiceName(w.Browse.Value)
+	}
+
+	return w.Name.Text
+}
+
+func (w *IDSelector) renameSnapshot(item *selectorItem) (string, *selectorItem) {
+	draft := w.Name.Text
+	if draft == item.name || draft != "" && w.items[w.editTarget()] == item && !slices.Contains(w.Browse.Items, draft) {
+		return draft, item
+	}
+
+	return item.name, w.item(draft)
+}
+
+func (w *IDSelector) restoreRename(item *selectorItem, name string, selection *selectorItem) {
+	if item == selection {
+		w.restoreChildUndo(&w.Name.Base, name, item)
+
+		return
+	}
+
+	notify := w.renameItem(item, name) && w.Name.Text == selection.name
+	w.restoreChildUndo(&w.Name.Base, selection.name, selection)
+
+	if notify {
+		rasm.ChangeEvent{N: &w.Base}.Deliver()
+	}
+}
+
+func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, item *selectorItem) {
+	w.editing = nil
 
 	switch child {
 	case &w.Name.Base:
-		if selecting {
-			w.setBrowseName(name)
+		if name == w.Name.Text && name != item.name {
+			renamed := w.renameItem(item, name)
+			w.syncBrowse()
+
+			if renamed {
+				rasm.ChangeEvent{N: &w.Base}.Deliver()
+			}
+
+			return
 		}
 
+		w.setBrowseName(item.name)
+
+		w.replaying = item
+
 		w.Name.SetValueString(name)
+
+		w.replaying = nil
 	case &w.Browse.Base:
 		if name != w.Name.Text {
 			w.setBrowseName(name)
 			rasm.Changed(&w.Browse)
 		}
-	}
-
-	if selecting && w.Name.Text == name {
-		w.selection = selection
 	}
 }
 
@@ -232,163 +497,64 @@ func (w *IDSelector) bindChanges() {
 		browse(e)
 
 		if changed {
-			SetIDSelectorValue(w, name)
+			w.SetValue(name)
 		}
 	}
 
 	rename := w.Name.On
 
 	w.Name.On = func(e rasm.Event) {
-		_, changed := e.(rasm.ChangeEvent)
+		if _, changed := e.(rasm.ChangeEvent); !changed {
+			rename(e)
 
-		var previous string
+			return
+		}
 
-		if changed && !slices.Contains(w.Browse.Items, w.Name.Text) {
-			previous = w.Browse.ItemText(int(w.Browse.Value))
+		previous := w.replaying
+		replay := previous != nil
+
+		w.replaying = nil
+
+		if !replay && !slices.Contains(w.Browse.Items, w.Name.Text) {
+			previous = w.item(w.Browse.ItemText(int(w.Browse.Value)))
 		}
 
 		rename(e)
-
-		if changed {
-			idSelectorRenamed(w, previous)
-		}
+		idSelectorRenamed(w, previous, replay)
 	}
 }
 
-// Items returns the available names.
-func Items(n *IDSelector) []string {
-	if n == nil {
-		return nil
+func (w *IDSelector) renameItem(item *selectorItem, name string) bool {
+	if item == nil || w.items[item.name] != item {
+		return false
 	}
 
-	return slices.Clone(n.Browse.Items)
-}
-
-// SetIDSelectorItems replaces the names and extends the first data-block icon to new entries.
-func SetIDSelectorItems(n *IDSelector, items []string) {
-	if n == nil {
-		return
+	if item.name == "" || name == "" || slices.Contains(w.Browse.Items, name) {
+		return false
 	}
 
-	marks := n.Browse.ItemIcons
-	if len(marks) > 0 {
-		for len(marks) < len(items) {
-			marks = append(marks, marks[0])
-		}
-
-		n.Browse.ItemIcons = marks[:len(items)]
+	oldIndex := slices.Index(w.Browse.Items, item.name)
+	if oldIndex < 0 {
+		return false
 	}
 
-	selected := n.choiceName(n.Browse.Value)
-	if n.Name.Text != n.committed && slices.Contains(n.Browse.Items, n.Name.Text) {
-		selected = n.Name.Text
-	}
+	items := w.Names()
 
-	n.Browse.SetItems(items)
-	n.setBrowseName(selected)
-	n.Browse.SetDefault(n.choiceIndex(n.initial))
-}
+	items[oldIndex] = name
+	delete(w.items, item.name)
 
-// Value returns the text in the name field.
-func Value(n *IDSelector) string {
-	if n == nil {
-		return ""
-	}
+	w.items[name] = item
+	item.name = name
 
-	return n.Name.Text
-}
+	w.replaceNames(items)
 
-// SetIDSelectorValue sets the name and selection and reports the change.
-func SetIDSelectorValue(n *IDSelector, name string) {
-	changed := n != nil && n.Name.Text != name
-	SetIDSelectorValueSilent(n, name)
-
-	if changed {
-		rasm.ChangeEvent{N: &n.Base}.Deliver()
-	}
-}
-
-// SetIDSelectorValueSilent sets the name and selection without notifying.
-func SetIDSelectorValueSilent(n *IDSelector, name string) {
-	if n == nil {
-		return
-	}
-
-	if n.Name.Text != name {
-		n.selection = nil
-	}
-
-	n.Name.SetTextValue(name)
-	n.syncBrowse()
-}
-
-// FakeUser is the fake-user toggle's state.
-func FakeUser(n *IDSelector) bool {
-	return n != nil && n.FakeUser.Value != 0
-}
-
-// SetIDSelectorFakeUser presses or releases the fake-user toggle.
-func SetIDSelectorFakeUser(n *IDSelector, v bool) {
-	if n != nil {
-		n.FakeUser.SetValueInitial(scalar.Btof(v))
-	}
-}
-
-// Duplicate adds and selects a name formatted as "base.%03d".
-func Duplicate(n *IDSelector) {
-	if n == nil {
-		return
-	}
-
-	base := Value(n)
-	if base == "" {
-		base = "Data"
-	}
-
-	items := n.Browse.Items
-
-	var name string
-
-	for i := 1; ; i++ {
-		name = fmt.Sprintf("%s.%03d", base, i)
-		if !slices.Contains(items, name) {
-			break
-		}
-	}
-
-	SetIDSelectorItems(n, append(slices.Clip(items), name))
-	SetIDSelectorValue(n, name)
-
-	if n.OnNew != nil {
-		n.OnNew(name)
-	}
-}
-
-// Unlink clears the name and calls OnUnlink.
-func Unlink(n *IDSelector) {
-	if n == nil {
-		return
-	}
-
-	SetIDSelectorValueSilent(n, "")
-
-	if n.OnUnlink != nil {
-		n.OnUnlink()
-	}
+	return true
 }
 
 // idSelectorRenamed renames the selected item in place when the name is unused.
-func idSelectorRenamed(n *IDSelector, previous string) {
-	name := n.Name.Text
-	oldIndex := slices.Index(n.Browse.Items, previous)
-
-	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(n.Browse.Items, name) {
-		items := Items(n)
-
-		items[oldIndex] = name
-		SetIDSelectorItems(n, items)
-	} else {
-		n.selection = nil
+func idSelectorRenamed(n *IDSelector, previous *selectorItem, replay bool) {
+	if n.renameItem(previous, n.Name.Text) && !replay && previous.redo != nil {
+		*previous.redo = previous.name
 	}
 
 	n.syncBrowse()

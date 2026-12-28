@@ -676,6 +676,7 @@ func TestTextarea_CaretRect(t *testing.T) {
 
 	last := w.CaretRect()
 	require.Positive(t, w.scroll)
+	require.Equal(t, len("one\ntwo\n三"), w.IndexAt(last.Min.X, last.Min.Y+last.Dy()/2))
 	require.Greater(t, last.Min.X, first.Min.X)
 	require.Less(t, last.Min.Y, first.Min.Y+2*first.Dy())
 
@@ -895,7 +896,7 @@ func TestTextarea_Wheel(t *testing.T) {
 	require.Positive(t, w.scroll)
 }
 
-func TestIndexAt(t *testing.T) {
+func TestTextarea_IndexAt(t *testing.T) {
 	w := rasm.Init(&Textarea{Text: "a\r\nb\r\n\r\né\nz"})
 	s := coretest.New(w, 200, 120)
 
@@ -908,7 +909,7 @@ func TestIndexAt(t *testing.T) {
 		y := w.Y + taIns(w, 0) + line*taLineH(w) + taLineH(w)/2
 		s.Click(x, y, 0)
 		require.Equal(t, end, Caret(w))
-		require.Equal(t, end, IndexAt(w, x, y))
+		require.Equal(t, end, w.IndexAt(x, y))
 	}
 }
 

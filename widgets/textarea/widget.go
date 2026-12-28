@@ -734,6 +734,13 @@ func (w *Textarea) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
 }
 
+// IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.
+func (w *Textarea) IndexAt(x, y int) int {
+	offset, _ := taOffsetAt(rasm.RendererOf(w), w, x, y)
+
+	return offset
+}
+
 func (w *Textarea) selection() (start, end int, ok bool) {
 	t := taSync(rasm.RendererOf(w), w)
 
@@ -1758,13 +1765,6 @@ func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) (offset, row int) {
 	offset = taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 
 	return t.editOffset(offset), line
-}
-
-// IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.
-func IndexAt(n *Textarea, x, y int) int {
-	offset, _ := taOffsetAt(rasm.RendererOf(n), n, x, y)
-
-	return offset
 }
 
 func taCaretX(rd *rasm.Renderer, t *textareaData, off int) float32 {

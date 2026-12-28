@@ -97,7 +97,7 @@ func (w *Tree) Init() {
 	w.SetIcons(marks)
 
 	w.data.names = append([]string{}, w.Columns...)
-	SetRoots(w, w.Roots)
+	w.SetRoots(w.Roots)
 	bindTree(w)
 }
 
@@ -212,7 +212,7 @@ func bindTree(widget *Tree) {
 		},
 		Rename: func(_ rasm.Widget, row int, text string) {
 			if widget.OnRename != nil {
-				widget.OnRename(itemOf(widget, Row(widget, row)), text)
+				widget.OnRename(itemOf(widget, widget.Row(row)), text)
 			}
 		},
 	})
@@ -239,22 +239,44 @@ func colName(columns []string, i int) string {
 	return strconv.Itoa(i)
 }
 
-// SelectTreeItem applies Select and returns the visible row, or -1 for a hidden, rejected or nil item.
-func SelectTreeItem(n *Tree, item *Node) int {
-	if !selectItem(n, item) {
+// Select silently selects and returns the row index, or -1 when selecting hidden nodes, clearing with nil or ignoring nonmembers.
+func (w *Tree) Select(item *Node) int {
+	if !selectItem(w, item) || item == nil {
 		return -1
 	}
 
-	return model{n}.Selected()
+	return model{w}.Selected()
 }
 
-// Roots is the tree's root items.
-func Roots(n *Tree) []*Node {
-	if n == nil {
+// Reveal silently selects an item, opens its ancestors and scrolls it into view.
+func (w *Tree) Reveal(item *Node) {
+	if !selectItem(w, item) || item == nil {
+		return
+	}
+
+	opened := false
+
+	for parent := item.Parent(); parent != nil; parent = parent.Parent() {
+		if parent.Collapsed {
+			parent.Collapsed = false
+			opened = true
+		}
+	}
+
+	if opened {
+		w.rowsChanged()
+	}
+
+	w.ScrollIntoView()
+}
+
+// RootNodes returns a shallow copy of the root list.
+func (w *Tree) RootNodes() []*Node {
+	if w == nil {
 		return nil
 	}
 
-	return append([]*Node(nil), n.Roots...)
+	return append([]*Node(nil), w.Roots...)
 }
 
 func treeOwner(it *Node) *Tree {
@@ -660,13 +682,13 @@ func (w *Tree) Destroy() {
 }
 
 // SetRoots moves each distinct non-nil root into this tree, preserving order.
-func SetRoots(n *Tree, roots []*Node) {
-	if n == nil {
+func (w *Tree) SetRoots(roots []*Node) {
+	if w == nil {
 		return
 	}
 
-	n.data.selected = nil
-	n.adoptRoots(slices.Clone(roots))
+	w.data.selected = nil
+	w.adoptRoots(slices.Clone(roots))
 }
 
 // InvalidateContent adopts edited branches and rebuilds visible rows on demand.
@@ -950,17 +972,12 @@ func (w *Tree) ToText() (string, bool) {
 func (*Tree) Reset() {}
 
 // Selected returns the selected item or nil if none is selected.
-func Selected(n *Tree) *Node {
-	if n == nil {
+func (w *Tree) Selected() *Node {
+	if w == nil {
 		return nil
 	}
 
-	return n.data.selected
-}
-
-// Select selects an owned node even when hidden, clears selection on nil and ignores nonmembers.
-func Select(n *Tree, it *Node) {
-	selectItem(n, it)
+	return w.data.selected
 }
 
 func selectItem(n *Tree, it *Node) bool {
@@ -975,23 +992,23 @@ func selectItem(n *Tree, it *Node) bool {
 }
 
 // RowCount returns the number of rows after expanding open branches.
-func RowCount(n *Tree) int {
-	if n == nil {
+func (w *Tree) RowCount() int {
+	if w == nil {
 		return 0
 	}
 
-	return model{n}.Count()
+	return model{w}.Count()
 }
 
 // Row returns the item at a flattened row index.
-func Row(n *Tree, row int) *Node {
-	if n == nil {
+func (w *Tree) Row(row int) *Node {
+	if w == nil {
 		return nil
 	}
 
-	treeFlatten(n)
+	treeFlatten(w)
 
-	t := &n.data
+	t := &w.data
 	if row >= 0 && row < len(t.rows) {
 		return t.rows[row]
 	}
@@ -1001,7 +1018,7 @@ func Row(n *Tree, row int) *Node {
 
 // RowText returns a visible row label or an empty string for an invalid index.
 func (w *Tree) RowText(row int) string {
-	if it := Row(w, row); it != nil {
+	if it := w.Row(row); it != nil {
 		return it.Label
 	}
 
@@ -1039,7 +1056,7 @@ func (w *Tree) A11yDo(item, action int) int {
 		return 0
 	}
 
-	it := Row(w, w.Scroll+item)
+	it := w.Row(w.Scroll + item)
 	if it == nil || len(it.Children) == 0 {
 		return 0
 	}
@@ -1049,23 +1066,23 @@ func (w *Tree) A11yDo(item, action int) int {
 	return 1
 }
 
-// RowRect returns the bounds of a flattened row.
-func RowRect(n *Tree, row int) image.Rectangle {
-	if n == nil {
+// RowBounds returns the bounds of a flattened row.
+func (w *Tree) RowBounds(row int) image.Rectangle {
+	if w == nil {
 		return image.Rectangle{}
 	}
 
-	return rasm.Pixels(n.X+n.RowPad(), n.RowY(row), n.W-2*n.RowPad()-n.BarWidth(), n.RowHeight())
+	return rasm.Pixels(w.X+w.RowPad(), w.RowY(row), w.W-2*w.RowPad()-w.BarWidth(), w.RowHeight())
 }
 
 // SetRowIcon installs a custom row icon painter or restores the default when draw is nil.
-func SetRowIcon(n *Tree, draw RowIconFn) {
-	if draw == nil && n.data.rowIcon == nil {
+func (w *Tree) SetRowIcon(draw RowIconFn) {
+	if draw == nil && w.data.rowIcon == nil {
 		return
 	}
 
-	n.data.rowIcon = draw
-	n.Invalidate()
+	w.data.rowIcon = draw
+	w.Invalidate()
 }
 
 // ClearRowIcons restores the default row icon painter for every tree in the widget subtree.
@@ -1076,7 +1093,7 @@ func ClearRowIcons(widget rasm.Widget) {
 	}
 
 	if tree := rasm.As[*Tree](n); tree != nil {
-		SetRowIcon(tree, nil)
+		tree.SetRowIcon(nil)
 	}
 
 	for kid := range n.Children() {
@@ -1128,27 +1145,27 @@ func (w *Tree) ScalarValue() float64 {
 
 // SetValue selects a visible row and notifies listeners with the selected node's reference.
 func (w *Tree) SetValue(row int) {
-	it := Row(w, row)
+	it := w.Row(row)
 	if it != nil && it != w.data.selected {
-		Select(w, it)
+		selectItem(w, it)
 		rasm.Emit(w, rasm.EvChange, it.ref, float64(row), 0)
 	}
 }
 
 // SetValueSilent selects a visible row without emitting a change.
 func (w *Tree) SetValueSilent(row int) {
-	if it := Row(w, row); it != nil {
-		Select(w, it)
+	if it := w.Row(row); it != nil {
+		selectItem(w, it)
 	}
 }
 
 // ClearSelection deselects the active node without changing marks.
 func (w *Tree) ClearSelection() {
-	Select(w, nil)
+	selectItem(w, nil)
 }
 
 func (m model) RenameBegin(row int) string {
-	it := Row(m.Tree, row)
+	it := m.Tree.Row(row)
 
 	m.Tree.data.renameItem = it
 

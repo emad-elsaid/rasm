@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	static "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -237,7 +238,244 @@ func TestTextField_SetMask(t *testing.T) {
 	}
 }
 
+func TestTextField_SetValueString(t *testing.T) {
+	field := rasm.Init(&TextField{Live: true})
+	s := coretest.New(field, 200, 40)
+
+	defer s.Close()
+
+	s.Ctx.Bind("ctrl+k", "replace")
+
+	s.Ctx.On = func(e rasm.Event) {
+		if _, ok := e.(rasm.CallEvent); ok {
+			field.SetValueString("preset")
+		}
+	}
+
+	s.Click(field.W/2, field.H/2, 0)
+	s.Key("a", "a", 0)
+	s.Key("", "Return", 0)
+	s.Key("", "k", input.Ctrl)
+	require.Equal(t, "preset", field.Text)
+
+	require.True(t, s.Ctx.History.Undo())
+	require.Equal(t, "a", field.Text)
+	require.True(t, s.Ctx.History.Undo())
+	require.Empty(t, field.Text)
+	require.True(t, s.Ctx.History.Redo())
+	require.Equal(t, "a", field.Text)
+	require.True(t, s.Ctx.History.Redo())
+	require.Equal(t, "preset", field.Text)
+}
+
 func TestTextField_Key(t *testing.T) {
+	t.Run("focused live paste ends typing burst after confirmation", func(t *testing.T) {
+		field := rasm.Init(&TextField{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.SetClipboard("b")
+		s.Key("", "v", input.Ctrl)
+		s.Key("", "Return", 0)
+		require.Nil(t, field.Edit)
+		require.Equal(t, "ab", field.Text)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "a", field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "ab", field.Text)
+	})
+
+	t.Run("undo typing burst inside change callback", func(t *testing.T) {
+		field := rasm.Init(&TextField{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		field.OnChange = func(string) {
+			if field.Text == "ab" {
+				field.OnChange = nil
+
+				require.True(t, s.Ctx.History.Undo())
+			}
+		}
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Empty(t, field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "ab", field.Text)
+	})
+
+	t.Run("removing middle field keeps typing groups separate", func(t *testing.T) {
+		a := rasm.Init(&TextField{Live: true})
+		b := rasm.Init(&TextField{Live: true})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{a, b}})
+		s := coretest.New(root, 200, 80)
+
+		defer s.Close()
+
+		for _, field := range []*TextField{a, b, a} {
+			s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+			s.Key("x", "x", 0)
+		}
+
+		require.Equal(t, "xx", a.Text)
+		require.Equal(t, "x", b.Text)
+		root.Remove(b)
+		s.Key("", "Left", 0)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "x", a.Text)
+	})
+
+	t.Run("button click commits within history limit", func(t *testing.T) {
+		field := rasm.Init(&TextField{})
+		btn := rasm.Init(&button.Button{Label: "Apply"})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, btn}}), 200, 80)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 1
+		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "a", field.Text)
+
+		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Key("", "End", 0)
+		s.Key("b", "b", 0)
+		s.Click(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+		require.Equal(t, "ab", field.Text)
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("nested navigation preserves live typing group", func(t *testing.T) {
+		field := rasm.Init(&TextField{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		field.OnChange = func(string) { s.Ctx.Key("", "Left", 0) }
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "ba", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+	})
+
+	t.Run("nested navigation preserves commit limit", func(t *testing.T) {
+		field := rasm.Init(&TextField{})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 1
+		field.OnChange = func(string) { s.Ctx.Key("", "Left", 0) }
+
+		for _, key := range []string{"a", "b"} {
+			s.Click(field.W/2, field.H/2, 0)
+			s.Key(key, key, 0)
+			s.Key("", "Return", 0)
+		}
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Text)
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("nested paste is a separate edit", func(t *testing.T) {
+		field := rasm.Init(&TextField{Text: "start"})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		field.OnChange = func(string) {
+			field.OnChange = nil
+
+			s.SetClipboard("second")
+			s.Ctx.Key("", "v", input.Ctrl)
+		}
+
+		s.Motion(10, 10, 0)
+		s.SetClipboard("first")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "second", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "first", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "start", field.Text)
+	})
+
+	for _, tc := range []struct {
+		name string
+		move func(*rasm.Context)
+	}{
+		{"motion", func(ctx *rasm.Context) { ctx.Motion(10, 10, 0) }},
+		{"left", func(ctx *rasm.Context) { ctx.Key("", "Left", 0) }},
+	} {
+		t.Run("replacement after nested "+tc.name, func(t *testing.T) {
+			var (
+				changes []string
+				field   *TextField
+			)
+
+			field = rasm.Init(&TextField{Live: true, OnChange: func(value string) {
+				changes = append(changes, value)
+				if value == "ab" {
+					tc.move(field.Ctx())
+					field.FromText("AB")
+				}
+			}})
+
+			s := coretest.New(field, 200, 40)
+
+			defer s.Close()
+
+			s.Click(field.W/2, field.H/2, 0)
+			s.Key("a", "a", 0)
+			s.Key("b", "b", 0)
+			require.Equal(t, "AB", field.Text)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"a", "ab", "AB", "a"}, changes)
+			require.Equal(t, "a", field.Text)
+			require.True(t, s.Ctx.History.Undo())
+			require.Empty(t, field.Text)
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "a", field.Text)
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "AB", field.Text)
+		})
+	}
+
+	t.Run("live typing undoes as one group", func(t *testing.T) {
+		field := rasm.Init(&TextField{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "ab", field.Text)
+		s.Key("", "Return", 0)
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, field.Text)
+	})
+
 	t.Run("ReopenOnCommit", func(t *testing.T) {
 		field := rasm.Init(&TextField{})
 		s := coretest.New(field, 200, 30)

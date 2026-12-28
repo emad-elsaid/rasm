@@ -17,21 +17,26 @@ buttons. An empty value indicates no selection.
 
 ## Update the selection
 
-Call `idselector.SetIDSelectorValue` to select a name and replace any draft in the editor.
-Use `idselector.SetIDSelectorValueSilent` to do the same without calling `OnChange`.
+Read the name with `selector.Value()`. Call `selector.SetValue(name)` to select a name and replace any draft in the editor.
+Use `selector.SetValueSilent(name)` to do the same without calling `OnChange`.
 Duplicating a data-block selects the new name before `OnNew` runs.
 Unlinking clears the name and calls `OnUnlink` without removing the item.
 
-Use `idselector.SetIDSelectorItems` to replace the names and close an open menu.
+Use `selector.Names()` to copy the available names and `selector.SetNames(names)` to replace the names and close an open menu.
 Reordering the list keeps the selection by name. If you remove the selected item, the editor keeps its name and the dropdown shows no selection.
 Renaming updates only a matching entry.
-New entries reuse the first icon. Call `Browse.SetIcons` to replace the icons.
+New entries reuse the first icon. Set `Browse.FallbackIcon` to choose an icon for an empty selection. Call `Browse.SetIcons` to replace the icons.
 
 When you pick or rename an item, the child control's `OnChange` runs before the selector's `OnChange`.
 The child callback can refresh the list without changing which item you picked.
 
 Press **Backspace** over the dropdown to restore the initial name.
 Undo and redo restore names even if the list changes.
+
+**Ctrl** + wheel steps in one interaction share one history entry per selector. Redo restores the final selection after `OnChange` runs.
+An empty or unmatched name leaves the dropdown without a selection.
+Editing that name leaves the available names unchanged.
+Undo restores the renamed item and the field text together, even if you select another item silently.
 
 ## Examples
 

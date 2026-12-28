@@ -20,6 +20,10 @@ These callbacks run synchronously. `Diagnostics()` returns the current
 diagnostics. `Fold(first, last)` uses zero-based line indices. `Unfold()`
 restores the hidden lines. `TextValue()` returns the full source.
 
+`IndexAt(x, y)` maps window coordinates to a byte offset in the full source without opening the fold.
+The embedded text area's caret and selection helpers use offsets in the displayed text.
+Call `editor.Unfold()` before passing a source offset to `textarea.SetCaret` or `textarea.SetSelection`.
+
 ```go
 editor := rasm.Init(&codeeditor.CodeEditor{
 	Text: "package main\n",

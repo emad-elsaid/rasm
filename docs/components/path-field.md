@@ -12,9 +12,10 @@ By default, the button opens the Rasm file browser in a separate window.
 | `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
 | `Editor.OnChange` | `func(string)` | Runs when the user commits a different path or chooses one in the browser. |
 
-Use `Editor.SetValueString` to replace the path and notify listeners when it changes.
-Use `Editor.SetTextValue` to replace the path and any active draft silently.
 Call `SetEnabled(false)` on the path field to turn off input for both the editor and the folder button.
+
+Read the path with `field.Value()`. Call `field.SetValue(path)` to notify listeners or `field.SetValueSilent(path)` to update the path silently.
+`field.Browse()` opens the picker.
 
 ## Examples
 

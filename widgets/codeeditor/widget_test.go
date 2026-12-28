@@ -4,9 +4,11 @@ package codeeditor
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -124,8 +126,73 @@ func TestCodeEditor_Key(t *testing.T) {
 	require.Len(t, w.Diagnostics(), 1)
 }
 
+func TestCodeEditor_IndexAt(t *testing.T) {
+	const source = "a\nlong line\nz"
+
+	w := rasm.Init(&CodeEditor{Text: source})
+	s := coretest.New(w, 240, 100)
+
+	defer s.Close()
+
+	s.Frame()
+
+	hit := func(offset int) int {
+		textarea.SetCaret(&w.Textarea, offset)
+
+		r := w.CaretRect()
+
+		return w.IndexAt(r.Min.X, r.Min.Y+r.Dy()/2)
+	}
+	require.Equal(t, len(source), hit(len(source)))
+	require.True(t, w.Fold(0, 1))
+	s.Frame()
+	require.Equal(t, len(source), hit(len("a…\nz")))
+	require.Equal(t, len("a"), hit(len("a")))
+	require.Equal(t, len("a\nlong line"), hit(len("a…")))
+	require.Equal(t, "a…\nz", w.Textarea.TextValue())
+
+	t.Run("CRLF marker after a prepend character", func(t *testing.T) {
+		w.SetTextValue("A\u0600\r\nhidden\r\nz")
+		require.True(t, w.Fold(0, 1))
+		s.Frame()
+
+		marker := strings.Index(w.Textarea.TextValue(), "…")
+		require.Equal(t, len("A\u0600"), hit(marker))
+		require.Equal(t, len("A\u0600\r\nhidden"), hit(marker+len("…")))
+	})
+
+	t.Run("CRLF marker edges", func(t *testing.T) {
+		w.SetTextValue("a\r\nlong line\r\nz")
+		require.True(t, w.Fold(0, 1))
+		s.Frame()
+
+		marker := strings.Index(w.Textarea.TextValue(), "…")
+		require.Equal(t, []int{1, len("a\r\nlong line")}, []int{hit(marker), hit(marker + len("…"))})
+		require.Equal(t, "a…\r\nz", w.Textarea.TextValue())
+
+		offset := hit(len("a…\r\n"))
+		require.Equal(t, len("a\r\nlong line\r\n"), offset)
+		textarea.SetCaret(&w.Textarea, 0)
+		w.Unfold()
+		textarea.SetCaret(&w.Textarea, offset)
+		require.Equal(t, offset, textarea.Caret(&w.Textarea))
+	})
+}
+
 func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
+
+	t.Run("type after a prepend character before CRLF", func(t *testing.T) {
+		w := rasm.Init(&CodeEditor{Text: "A\u0600\r\nhidden\r\nz"})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		require.True(t, ctx.TakeFocus(w))
+		require.True(t, w.Fold(0, 1))
+		ctx.Key("x", "x", 0)
+		require.Equal(t, "A\u0600x\r\nhidden\r\nz", w.TextValue())
+	})
 
 	t.Run("edit inside visible grapheme", func(t *testing.T) {
 		w := rasm.Init(&CodeEditor{Text: "a\nhidden\ne\u0301"})
@@ -191,6 +258,42 @@ func TestCodeEditor_Fold(t *testing.T) {
 	require.Equal(t, "func f() {…", w.Textarea.TextValue())
 	ctx.Key("", "f", input.Ctrl|input.Shift)
 	require.Equal(t, source+"!", w.Textarea.TextValue())
+}
+
+func TestCodeEditor_Style(t *testing.T) {
+	const source = "a\r\nlong line\r\nz"
+
+	w := rasm.Init(&CodeEditor{
+		Text: source,
+		Highlight: func(string) []textarea.TextSpan {
+			return []textarea.TextSpan{{End: 2, HasFg: true, Fg: [4]float32{0, 1, 0, 1}}}
+		},
+		Diagnose: func(string) []Diagnostic {
+			return []Diagnostic{{End: len(source)}, {Start: len(source) - 1, End: len(source)}}
+		},
+	})
+	ctx := rasm.NewContext(w)
+
+	defer ctx.Free()
+
+	require.True(t, w.Fold(0, 1))
+
+	render := func() []uint32 {
+		r := gpu.NewRaster(240, 100)
+		_, err := ctx.Render(r, 240, 100, true)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
+	got := render()
+	bg := [4]float32{1, 0.1, 0.1, 0.4}
+	textarea.SetSpans(&w.Textarea, []textarea.TextSpan{
+		{End: 1, HasFg: true, Fg: [4]float32{0, 1, 0, 1}},
+		{End: 1, HasBg: true, Bg: bg},
+		{Start: len("a…"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
+		{Start: len("a…\r\n"), End: len("a…\r\nz"), HasBg: true, Bg: bg},
+	})
+	require.True(t, slices.Equal(render(), got))
 }
 
 func TestCodeEditor_Draw(t *testing.T) {

@@ -18,7 +18,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
-	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/stretchr/testify/require"
 )
 
@@ -180,7 +179,7 @@ func TestAttach(t *testing.T) {
 
 		b.SetLabel(strings.Repeat("界", 60) + "suffix")
 		i.filter("suffix")
-		require.Equal(t, 2, tree.RowCount(i.tree))
+		require.Equal(t, 2, i.tree.RowCount())
 		i.selectNode(&b.Base)
 		i.filter("absent")
 		require.Nil(t, i.Selected)
@@ -305,7 +304,7 @@ func TestAttach(t *testing.T) {
 		require.Zero(t, clicks)
 		require.Same(t, b.ChildBase(0), i.Selected)
 		require.Same(t, &b.Base, i.Selected.Parent())
-		require.Same(t, i.Selected, tree.Selected(i.tree).Data)
+		require.Same(t, i.Selected, i.tree.Selected().Data)
 		require.Contains(t, i.clip.Text, "Draw clip")
 		i.selectNode(nil)
 		ctx.Motion(-1, -1, 0)
@@ -381,7 +380,7 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 
 		i.filter("missing")
-		require.Zero(t, tree.RowCount(i.tree))
+		require.Zero(t, i.tree.RowCount())
 
 		root := i.items[ctx.Root]
 		i.Refresh()
@@ -390,21 +389,21 @@ func TestAttach(t *testing.T) {
 		b.SetTooltip(tooltip.Text("missing"))
 
 		i.Refresh()
-		require.Equal(t, 2, tree.RowCount(i.tree))
+		require.Equal(t, 2, i.tree.RowCount())
 
 		b.SetTooltip(nil)
 
 		i.Refresh()
-		require.Zero(t, tree.RowCount(i.tree))
+		require.Zero(t, i.tree.RowCount())
 
 		i.filter("pick")
-		require.Equal(t, 2, tree.RowCount(i.tree))
+		require.Equal(t, 2, i.tree.RowCount())
 		i.filter("")
 		i.expand(false)
 		i.filter("pick")
-		require.Equal(t, 2, tree.RowCount(i.tree))
+		require.Equal(t, 2, i.tree.RowCount())
 		i.filter("")
-		require.Equal(t, 1, tree.RowCount(i.tree))
+		require.Equal(t, 1, i.tree.RowCount())
 	})
 
 	t.Run("accessibility selection follows identity", func(t *testing.T) {

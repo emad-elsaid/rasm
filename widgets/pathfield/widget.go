@@ -32,7 +32,7 @@ func (w *PathField) Init() {
 
 	w.browse.Icon = icons.FileFolder()
 	w.browse.Tooltip = tooltip.Text("Open the file browser")
-	w.browse.OnClick = func() { Browse(w) }
+	w.browse.OnClick = w.Browse
 
 	w.layout = flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
 	w.layout.Bind(w, nil)
@@ -87,49 +87,50 @@ func (*PathField) WidgetInfo() rasm.Metadata {
 }
 
 // Value returns the text in the path field.
-func Value(n *PathField) string {
-	if n != nil {
-		return n.Editor.Text
+func (w *PathField) Value() string {
+	if w != nil {
+		return w.Editor.Text
 	}
 
 	return ""
 }
 
-// SetPathFieldValue sets the path and reports it.
-func SetPathFieldValue(n *PathField, path string) {
-	if n != nil {
-		n.Editor.SetValueString(path)
+// SetValue sets the path and reports it.
+func (w *PathField) SetValue(path string) {
+	if w != nil && w.Editor.Text != path {
+		rasm.RecordUndo(&w.Editor, rasm.UndoTextReplace)
+		w.Editor.SetValueString(path)
 	}
 }
 
-// SetPathFieldValueSilent sets the path without notifying.
-func SetPathFieldValueSilent(n *PathField, path string) {
-	if n != nil {
-		n.Editor.SetTextValue(path)
+// SetValueSilent sets the path without notifying.
+func (w *PathField) SetValueSilent(path string) {
+	if w != nil {
+		w.Editor.SetTextValue(path)
 	}
 }
 
-// Directory reports whether the picker chooses folders.
-func Directory(n *PathField) bool {
-	return n != nil && n.Directory
+// IsDirectory reports whether the picker chooses folders.
+func (w *PathField) IsDirectory() bool {
+	return w != nil && w.Directory
 }
 
 // Browse activates the field's folder button.
-func Browse(n *PathField) {
-	if n == nil {
+func (w *PathField) Browse() {
+	if w == nil {
 		return
 	}
 
 	var path string
 
-	if n.OnBrowse != nil {
-		path = n.OnBrowse()
+	if w.OnBrowse != nil {
+		path = w.OnBrowse()
 	} else {
-		path = n.pickPath()
+		path = w.pickPath()
 	}
 
 	if path != "" {
-		SetPathFieldValue(n, path)
+		w.SetValue(path)
 	}
 }
 

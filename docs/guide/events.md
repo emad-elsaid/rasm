@@ -100,14 +100,14 @@ Call `SetDefault` to change the reset value without changing the displayed value
 
 ### Changes to tabs, ID selectors, and directions
 
-Use `Select`, `SetIDSelectorValue`, or `SetNormalBallValue` to report a change.
+Use `Select` on tabs or `SetValue` on ID selectors and normal balls to report a change.
 Tabs and side tabs share the same selection behavior.
 
 | Operation | What listeners receive |
 |---|---|
 | Set the initial value in the literal | No event |
 | Repeat the same index, name, or normalized direction | No event from the setter |
-| Call `SetCurrent`, `SetIDSelectorValueSilent`, or `SetColor` | No event |
+| Call `SetCurrent`, `SetValueSilent`, or `SetColor` | No event |
 | Change the value with a notifying setter | One `ChangeEvent` from the control |
 | Select a different tab, rename an item, or drag the ball | One event from the control per change |
 | Change the value with a notifying setter before mounting or after removal | Only the control’s local handler receives the event |

@@ -30,6 +30,7 @@ type CodeEditor struct {
 	choice      int
 	source      string
 	start, end  int
+	markerEnd   int
 }
 
 // Init binds the codeeditor at its final address.
@@ -75,6 +76,11 @@ func (w *CodeEditor) TextValue() string {
 	}
 
 	return w.Textarea.TextValue()
+}
+
+// IndexAt maps window coordinates to a byte offset in the full source.
+func (w *CodeEditor) IndexAt(x, y int) int {
+	return w.sourceOffset(w.Textarea.IndexAt(x, y))
 }
 
 // SetTextValue replaces the document silently and removes any fold.
@@ -123,9 +129,29 @@ func (w *CodeEditor) Fold(first, last int) bool {
 		w.end += len(line) + 1
 	}
 
+	if strings.HasSuffix(lines[first], "\r") {
+		w.start--
+	}
+
+	if last+1 < len(lines) && strings.HasSuffix(lines[last], "\r") {
+		w.end--
+	}
+
 	w.choices = nil
-	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
-	textarea.SetCaret(&w.Textarea, w.start)
+
+	setMarker := func(marker string) {
+		w.markerEnd = w.start + len(marker)
+		w.Textarea.SetTextValue(s[:w.start] + marker + s[w.end:])
+		textarea.SetCaret(&w.Textarea, w.start)
+	}
+
+	setMarker("…")
+
+	if textarea.Caret(&w.Textarea) != w.start {
+		// A word joiner breaks the grapheme without adding visible space.
+		setMarker("\u2060…")
+	}
+
 	w.style()
 
 	return true
@@ -137,17 +163,10 @@ func (w *CodeEditor) Unfold() {
 		return
 	}
 
-	restore := func(i int) int {
-		if i <= w.start {
-			return i
-		}
-
-		return w.end + max(0, i-w.start-len("…"))
-	}
 	a, b, selected := textarea.Selection(&w.Textarea)
-	caret := restore(textarea.Caret(&w.Textarea))
+	caret := w.sourceOffset(textarea.Caret(&w.Textarea))
 
-	a, b = restore(a), restore(b)
+	a, b = w.sourceOffset(a), w.sourceOffset(b)
 
 	w.SetTextValue(w.source)
 
@@ -243,8 +262,20 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	rd.ClipPop()
 }
 
+func (w *CodeEditor) sourceOffset(i int) int {
+	if w.end == 0 || i <= w.start {
+		return i
+	}
+
+	if i < w.markerEnd {
+		return w.start
+	}
+
+	return w.end + i - w.markerEnd
+}
+
 func (w *CodeEditor) replace(s string) {
-	w.source, w.start, w.end = "", 0, 0
+	w.source, w.start, w.end, w.markerEnd = "", 0, 0, 0
 	w.Textarea.SetTextValue(s)
 }
 
@@ -354,20 +385,32 @@ func (w *CodeEditor) style() {
 	}
 
 	valid := spans[:0]
-	for _, span := range spans {
+
+	for i, span := range spans {
 		if span.Start >= span.End || !boundary(s, span.Start) || !boundary(s, span.End) {
 			continue
 		}
 
 		if w.end > 0 && span.End > w.start {
-			if span.Start < w.end {
+			if span.Start < w.start {
+				prefix := span
+
+				prefix.End = w.start
+				valid = append(valid, prefix)
+			}
+
+			if span.End <= w.end {
 				continue
 			}
 
-			delta := w.end - w.start - len("…")
+			// Force append to detach if the suffix would overwrite the next input.
+			if i+1 < len(spans) && len(valid) == i+1 && &valid[i] == &spans[i] {
+				valid = slices.Clip(valid)
+			}
 
-			span.Start -= delta
-			span.End -= delta
+			delta := w.end - w.markerEnd
+
+			span.Start, span.End = max(span.Start, w.end)-delta, span.End-delta
 		}
 
 		valid = append(valid, span)

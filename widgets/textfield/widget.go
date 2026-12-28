@@ -111,7 +111,7 @@ func (w *TextField) SetTextValue(s string) {
 
 // SetValueString synchronizes the active buffer and notifies listeners on change.
 func (w *TextField) SetValueString(s string) {
-	if w.Text == s || !w.prepareChange() {
+	if w.Text == s || !w.prepareChange(rasm.UndoTextReplace) {
 		return
 	}
 
@@ -147,16 +147,7 @@ func (w *TextField) ToText() (string, bool) {
 
 // FromText commits text without replacing the editor's undo history.
 func (w *TextField) FromText(s string) bool {
-	if w.Text != s {
-		if !w.prepareChange() {
-			return false
-		}
-
-		w.Text = s
-		rasm.Changed(w)
-	}
-
-	return true
+	return w.commit(s, rasm.UndoTextReplace)
 }
 
 // Reset clears the committed value.
@@ -356,7 +347,14 @@ func (w *TextField) Key(e *input.Event) int {
 	}
 
 	if w.Live && res == text.Changed && before != te.Text {
-		w.FromText(te.Text)
+		kind := rasm.UndoText
+		if e.Ctrl() && input.KeysymIs(e.Keysym, "v") || input.KeysymIs(e.Keysym, "Paste") {
+			kind = rasm.UndoTextReplace
+		}
+
+		if !w.commit(te.Text, kind) {
+			return 1
+		}
 	}
 
 	if res == text.Confirm && w.EventsEnabled() {
@@ -507,9 +505,22 @@ func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
 }
 
-func (w *TextField) prepareChange() bool {
+func (w *TextField) commit(s string, kind int) bool {
+	if w.Text != s {
+		if !w.prepareChange(kind) {
+			return false
+		}
+
+		w.Text = s
+		rasm.Changed(w)
+	}
+
+	return true
+}
+
+func (w *TextField) prepareChange(kind int) bool {
 	ctx := w.Ctx()
-	rasm.RecordUndo(w, rasm.UndoText)
+	rasm.RecordUndo(w, kind)
 
 	return w.Ctx() == ctx
 }

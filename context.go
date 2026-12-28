@@ -2728,7 +2728,8 @@ func (ctx *Context) inputEntry(call func() int) int {
 	ctx.History.inInput++
 
 	r := call()
-	ctx.History.inInput--
+
+	ctx.History.endInput()
 	ctx.viewsCheck()
 
 	return r
@@ -2949,7 +2950,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 		ctx.inPress(x, y, button, mods|bit)
 
 		ctx.pressButton = button
-		ctx.History.inInput--
+		ctx.History.endInput()
 		ctx.viewsCheck()
 
 		return true
@@ -2961,7 +2962,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 		ctx.inRelease(x, y, button, mods|bit)
 
 		ctx.pressButton = 0
-		ctx.History.inInput--
+		ctx.History.endInput()
 		ctx.viewsCheck()
 
 		return true
@@ -3223,7 +3224,7 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	}
 
 	ctx.Grab = target
-	ctx.History.interaction++
+	ctx.History.beginInteraction()
 
 	target.Invalidate()
 
@@ -3571,7 +3572,8 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	ctx.heldKey, ctx.keyTaken = keysym, false
-	ctx.History.interaction++
+
+	defer ctx.History.beginKey()()
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
@@ -4969,7 +4971,7 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 
 			if ctx.Grab == target {
 				ctx.lastClickNode = nil // Each handle press starts a new drag.
-				ctx.History.interaction++
+				ctx.History.beginInteraction()
 				ctx.dispatchPress(target, x, y, mods|input.Button1)
 			}
 		case input.TouchMove:

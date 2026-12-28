@@ -1837,13 +1837,6 @@ func validLinks(
 	return valid, sources, inputs
 }
 
-// BindPorts associates the node's visual sockets with optional data endpoints in socket order.
-func BindPorts(n *graphnode.GraphNode, inputs, outputs []*graphnode.Port) {
-	if n != nil {
-		n.State.Inputs, n.State.Outputs = inputs, outputs
-	}
-}
-
 func syncPorts(editor *NodeEditor, next map[*graphnode.Port]*graphnode.Port, inputs []*graphnode.Port) {
 	prev := editor.data.inputs
 

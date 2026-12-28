@@ -78,7 +78,7 @@ func rampNode() *graphnode.GraphNode {
 		var palette material.Palette
 
 		for i := range palette {
-			palette[i] = colorramp.Evaluate(ramp, float64(i)/511)
+			palette[i] = ramp.Evaluate(float64(i) / 511)
 		}
 
 		color.Set(&palette)

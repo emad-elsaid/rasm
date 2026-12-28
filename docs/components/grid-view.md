@@ -1,23 +1,24 @@
 # Grid view {#gridview}
 
 `github.com/emad-elsaid/rasm/widgets/gridview` provides a preview-tile grid.
-`value` selects a tile by index. Double-click a tile or press Return to activate it.
+`Value` selects a tile by index. Double-click a tile or press Return to activate it.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Tiles` | `[]gridview.GridItem` | Each tile has a label and an optional icon or color. Specify the color with red, green, blue, and alpha values. |
-| `Value` | `int` | Initially selected item index. |
-| `Tile` | `float64` | Tile size in widget units. The default is 4. |
+| `Value` | `float64` | Initially selected item index. |
+| `Tile` | `float32` | Tile size in widget units. The default is 4. |
 | `HeightUnits` | `float32` | Grid height in tile rows. The default is 2. |
 | `OnChange` | `func(index int)` | Called when selection changes. |
 | `OnActivate` | `func(index int)` | Called on tile activation. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-A non-nil color takes precedence over its icon. Helpers include
-`gridview.Items`, `SetGridViewItems`, and `GridTileRect`.
+A tile shows its color only when the alpha value is greater than zero. Otherwise, it shows its icon.
+Use `grid.TileItems()` and `grid.SetTiles(items)` to read or replace tiles after `Init`.
+`grid.TileRect(i)` returns the bounds of tile `i`. Edit the copy from `grid.Colors()` and call `grid.SetColors(palette)` to apply it.
 
 ## Examples
 

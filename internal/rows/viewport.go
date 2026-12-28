@@ -499,12 +499,25 @@ func (w *Viewport) BarWidth() int {
 	return 0
 }
 
-// ScrollIntoView reveals the selected row.
+// ScrollIntoView reveals the selected row if it exists.
 func (w *Viewport) ScrollIntoView() {
-	i, vis := w.model.Selected(), w.VisibleRows()
+	w.ScrollRowIntoView(w.model.Selected())
+}
+
+// ScrollRowIntoView reveals a row without changing the selection and ignores out-of-range indices.
+func (w *Viewport) ScrollRowIntoView(i int) {
 	if i < 0 {
 		return
 	}
+
+	count := w.model.Count()
+	if i >= count {
+		return
+	}
+
+	vis := w.VisibleRows()
+
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, count-vis))
 
 	if i < w.Scroll {
 		w.Scroll = i

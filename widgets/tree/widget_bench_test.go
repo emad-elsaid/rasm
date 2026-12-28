@@ -25,7 +25,7 @@ func BenchmarkTreeFlatten(b *testing.B) {
 			}
 
 			view := rasm.Init(&Tree{Roots: []*Node{root}})
-			Select(view, root.Child(count-2))
+			view.Select(root.Child(count - 2))
 
 			m := model{view}
 
@@ -36,7 +36,7 @@ func BenchmarkTreeFlatten(b *testing.B) {
 				for row := range m.Count() {
 					m.Text(row)
 					m.Selected()
-					Row(view, row)
+					view.Row(row)
 				}
 			}
 		})
@@ -63,7 +63,7 @@ func BenchmarkNode_Add(b *testing.B) {
 	}
 }
 
-func BenchmarkSetRoots(b *testing.B) {
+func BenchmarkTree_SetRoots(b *testing.B) {
 	for _, count := range []int{256, 1024, 4096} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
 			parents := make([]*Node, count)
@@ -78,14 +78,14 @@ func BenchmarkSetRoots(b *testing.B) {
 			model{view}.RenameBegin(count - 1)
 
 			for b.Loop() {
-				SetRoots(view, nil)
+				view.SetRoots(nil)
 
 				for i, parent := range parents {
 					parent.Add(children[i])
 				}
 
-				SetRoots(view, parents)
-				SetRoots(view, children)
+				view.SetRoots(parents)
+				view.SetRoots(children)
 			}
 		})
 	}

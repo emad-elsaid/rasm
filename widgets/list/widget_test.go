@@ -169,6 +169,51 @@ func TestList_Init(t *testing.T) {
 }
 
 func TestScroll(t *testing.T) {
+	t.Run("ScrollIntoView after replacement", func(t *testing.T) {
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		y := l.RowY(0) + l.RowHeight()/2
+		l.SetValue(9)
+		l.ScrollIntoView()
+		require.Equal(t, 2, l.Scroll)
+		require.Equal(t, 2, l.RowAt(y))
+		require.InDelta(t, 3, l.ScalarValue(), 0)
+
+		l.SetItems([]string{"a", "b"})
+		l.ScrollIntoView()
+		require.Zero(t, l.Scroll)
+		require.Equal(t, 0, l.RowAt(y))
+		require.InDelta(t, 1, l.ScalarValue(), 0)
+	})
+
+	t.Run("ScrollRowIntoView when replacement fits viewport", func(t *testing.T) {
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		y := l.RowY(0) + l.RowHeight()/2
+		l.ScrollRowIntoView(3)
+		require.Equal(t, 2, l.Scroll)
+
+		l.SetItems([]string{"a", "b"})
+		l.ScrollRowIntoView(1)
+		require.Zero(t, l.Scroll)
+		require.Equal(t, 0, l.RowAt(y))
+	})
+
+	t.Run("ScrollRowIntoView preserves selection and ignores invalid rows", func(t *testing.T) {
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		l.SetValueSilent(0)
+
+		y := l.RowY(0) + l.RowHeight()/2
+		l.ScrollRowIntoView(9)
+		require.Equal(t, 0, l.RowAt(y))
+		require.Zero(t, l.Scroll)
+
+		l.ScrollRowIntoView(3)
+		require.Equal(t, 2, l.Scroll)
+		l.ScrollRowIntoView(-1)
+		require.Equal(t, 2, l.Scroll)
+		l.ScrollIntoView()
+		require.Zero(t, l.Scroll)
+	})
+
 	t.Run("ListScrollViewFractions", func(t *testing.T) {
 		_, l := listRig(
 			t,

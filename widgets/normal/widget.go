@@ -142,7 +142,7 @@ func (n *Normal) ForgetDrag(subtree *rasm.Base) {
 
 // Measure requests a square that defaults to four layout units.
 func (n *Normal) Measure(rd *rasm.Renderer) (width, height float32) {
-	s := float32(BallSize(n)) * rd.LayoutUnit()
+	s := float32(n.Size()) * rd.LayoutUnit()
 
 	return s, s
 }
@@ -191,6 +191,38 @@ func (n *Normal) SetLabel(s string) {
 
 	n.Relayout()
 	n.Invalidate()
+}
+
+// Value returns the selected direction as a three-component vector.
+func (n *Normal) Value() [3]float64 {
+	if n == nil {
+		return [3]float64{}
+	}
+
+	return n.Direction
+}
+
+// SetValue aims the ball and reports the normalized value.
+func (n *Normal) SetValue(value [3]float64) {
+	if n == nil {
+		return
+	}
+
+	before := n.Direction
+	n.SetColor(directionColor(value))
+
+	if before != n.Direction {
+		rasm.ChangeEvent{N: &n.Base}.Deliver()
+	}
+}
+
+// Size returns the ball size in widget units.
+func (n *Normal) Size() float64 {
+	if n == nil {
+		return 0
+	}
+
+	return float64(cmp.Or(n.HeightUnits, 4))
 }
 
 func (n *Normal) store(c [4]float32, notify bool) {
@@ -252,36 +284,4 @@ func directionColor(value [3]float64) [4]float32 {
 	l := math.Sqrt(x*x + y*y + z*z)
 
 	return [4]float32{float32(x / l), float32(y / l), float32(z / l), 1}
-}
-
-// BallValue returns the selected direction as a three-component vector.
-func BallValue(n *Normal) [3]float64 {
-	if n == nil {
-		return [3]float64{}
-	}
-
-	return n.Direction
-}
-
-// SetNormalBallValue aims the ball and reports the normalized value.
-func SetNormalBallValue(n *Normal, value [3]float64) {
-	if n == nil {
-		return
-	}
-
-	before := n.Direction
-	n.SetColor(directionColor(value))
-
-	if before != n.Direction {
-		rasm.ChangeEvent{N: &n.Base}.Deliver()
-	}
-}
-
-// BallSize returns the ball size in widget units.
-func BallSize(n *Normal) float64 {
-	if n == nil {
-		return 0
-	}
-
-	return float64(cmp.Or(n.HeightUnits, 4))
 }
