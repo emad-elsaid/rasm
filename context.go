@@ -3230,8 +3230,10 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
-	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
-		return 1
+	if !imeCommit && ctx.IME.Composing() {
+		if chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape") {
+			return 1
+		}
 	}
 
 	ctx.heldKey, ctx.keyTaken = keysym, false

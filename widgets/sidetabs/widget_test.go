@@ -943,6 +943,37 @@ func TestSidetabs_Arrange(t *testing.T) {
 	}
 
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" live IME result switches pages with pending composition", func(t *testing.T) {
+			var (
+				changes []string
+				strip   *tabs.Strip
+				s       *coretest.Session
+			)
+
+			field := textfield.New("", "", textfield.Opt{Live: true, OnChange: func(value string) {
+				changes = append(changes, value)
+
+				strip.Select(1)
+				s.Ctx.Layout()
+			}})
+
+			strip, owner := grabStrip(name == "sidetabs", field, nil)
+
+			s = coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "界", Composite: "面"})
+
+			require.False(t, field.Visible())
+			require.Nil(t, s.Focus())
+			require.Equal(t, "界面", field.Text)
+			require.Equal(t, []string{"界", "界面"}, changes)
+		})
+
 		t.Run(name+" hover destruction restarts a deferred edit after IME commit", func(t *testing.T) {
 			field := &touchField{}
 			field.InitFor(field)

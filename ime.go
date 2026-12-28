@@ -45,15 +45,9 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 
 		if e != nil && e.Result != "" {
 			// Use the key path so committed text supports undo and live change notifications.
-			was := c.Composing
 			layer, hover := ctx.touch.layer, ctx.HoverLayer()
 
-			c.Composing = false
-
-			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, was) })
-
-			c.Composing = was
-
+			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, c.Composing) })
 			ctx.dismissOriginalHover(hover)
 
 			if layer != nil && ctx.touch.layer == layer {
