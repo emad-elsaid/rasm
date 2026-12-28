@@ -234,6 +234,39 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 	}
 }
 
+func TestContext_CheckDamage(t *testing.T) {
+	t.Setenv("RASM_CHECK_DAMAGE", "1")
+
+	ctx := rasm.NewContext(newDot())
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(64, 48)
+	popup := &popupProbe{}
+	rasm.InitBase(popup)
+	ctx.Popups.Open(popup, ctx.Root, nil)
+
+	_, err := ctx.Render(r, 64, 48, true)
+	require.NoError(t, err)
+
+	before := slices.Clone(r.Pixels())
+
+	popup.draw = func() {
+		rd := rasm.RendererOf(popup)
+		if rd.Clip.Dx() == 64 {
+			rd.Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+			ctx.Free()
+		}
+	}
+
+	ctx.DirtyRect(rasm.Pixels(0, 0, 8, 8))
+
+	regions, err := ctx.Render(r, 64, 48, false)
+	require.NoError(t, err)
+	require.Nil(t, ctx.Root)
+	require.Zero(t, regions)
+	require.Equal(t, before, r.Pixels())
+}
+
 func TestContext_Render(t *testing.T) {
 	t.Run("theme selected during a frame wakes the next frame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
