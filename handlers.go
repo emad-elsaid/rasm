@@ -99,19 +99,21 @@ func attach(n *Base, h *Handlers) {
 	n.handler = binding
 
 	prev := n.On
-	if prev == nil {
-		n.On = func(e Event) { dispatch(&binding.Handlers, e) }
-
-		return
-	}
 
 	n.On = func(e Event) {
 		owner := binding.owner
-		ctx := owner.Ctx()
 
-		dispatch(&binding.Handlers, e)
+		var ctx *Context
 
-		if ctx == nil || !ctx.closed && owner.Ctx() == ctx {
+		if _, change := e.(ChangeEvent); change || prev != nil {
+			ctx = owner.Ctx()
+		}
+
+		current := func() bool { return ctx == nil || !ctx.closed && owner.Ctx() == ctx }
+
+		dispatch(&binding.Handlers, e, current)
+
+		if prev != nil && current() {
 			prev(e)
 		}
 	}
@@ -305,11 +307,7 @@ func dispatchContext(e Event) {
 }
 
 // dispatch runs the node's typed event through its component callbacks.
-func dispatch(h *Handlers, e Event) {
-	if h == nil {
-		return
-	}
-
+func dispatch(h *Handlers, e Event, current func() bool) {
 	switch ev := e.(type) {
 	case ClickEvent:
 		if h.Click != nil {
@@ -320,11 +318,11 @@ func dispatch(h *Handlers, e Event) {
 			h.Change(ev.N.Widget())
 		}
 
-		if h.ChangeArgs != nil {
+		if h.ChangeArgs != nil && current() {
 			h.ChangeArgs(ev.N.Widget(), ev.A, ev.B)
 		}
 
-		if h.Toggle != nil {
+		if h.Toggle != nil && current() {
 			h.Toggle(ev.A != 0)
 		}
 	case ToggleEvent:

@@ -147,6 +147,58 @@ func TestReplace(t *testing.T) {
 }
 
 func TestOn(t *testing.T) {
+	for _, path := range []string{"typed", "chained"} {
+		t.Run(path+" change remount", func(t *testing.T) {
+			n := InitBase(&Base{})
+			want := []string{"change", "args", "toggle"}
+
+			var calls []string
+
+			if path == "chained" {
+				n.On = func(Event) { calls = append(calls, "raw") }
+
+				want = append(want, "raw")
+			}
+
+			stop := ""
+			record := func(name string) {
+				calls = append(calls, name)
+				if name == stop {
+					n.Ctx().Free()
+					t.Cleanup(NewContext(n).Free)
+				}
+			}
+
+			On(n, Handlers{
+				Change:     func(Widget) { record("change") },
+				ChangeArgs: func(Widget, float64, float64) { record("args") },
+				Toggle:     func(bool) { record("toggle") },
+			})
+
+			e := ChangeEvent{N: n, A: 1}
+			e.Deliver()
+			require.Equal(t, want, calls)
+
+			t.Cleanup(NewContext(n).Free)
+
+			calls = nil
+
+			e.Deliver()
+			require.Equal(t, want, calls)
+
+			for i, name := range want[:2] {
+				stop, calls = name, nil
+
+				ctx := n.Ctx()
+
+				e.Deliver()
+				require.True(t, ctx.closed)
+				require.NotNil(t, n.Ctx())
+				require.Equal(t, want[:i+1], calls)
+			}
+		})
+	}
+
 	t.Run("bound click remount skips only the stale raw event", func(t *testing.T) {
 		var calls []string
 
