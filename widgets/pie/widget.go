@@ -37,7 +37,8 @@ type Pie struct {
 	caption *text.Text
 	rasm.AnimationProgress
 	rasm.Base
-	Hot int
+	children rasm.Container
+	Hot      int
 
 	place      rasm.PopupPlacement
 	items      []rasm.MenuItem
@@ -70,9 +71,9 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 	}
 
 	w := &Pie{Hot: -1}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	w.place.Reset()
 
 	w.items = rasm.MenuSpecCopy(items)
@@ -87,7 +88,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 
 	w.initX, w.initY = ctx.PointerX, ctx.PointerY
 	// If a key opened the menu, releasing it picks the item.
-	w.key = ctx.KeyHeld
+	w.key = ctx.HeldKey()
 	w.clickStyle = w.key == ""
 	w.opened = ctx.Now()
 	w.Anim = 0 // items grow out of the center (none with reduced motion)

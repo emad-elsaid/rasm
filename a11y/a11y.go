@@ -80,6 +80,9 @@ func SetWanted(ctx Context, wanted bool) {
 	} else {
 		a.read = false
 		a.focus = nil
+		a.focusID = ID{}
+		a.nodes = slices.Delete(a.nodes, 0, len(a.nodes))
+		a.src = slices.Delete(a.src, 0, len(a.src))
 	}
 }
 
@@ -102,8 +105,18 @@ func Publish(ctx Context, title string) {
 	}
 
 	nodes, focus := Tree(ctx, title)
-	if len(nodes) > 0 && s.Publisher != nil {
-		s.Publisher(nodes, focus)
+	a := s.reader
+
+	if len(nodes) == 0 || s.Publisher == nil || a == nil {
+		return
+	}
+
+	// Keep the borrowed snapshot out of nested builds until the bridge returns.
+	a.nodes = nil
+	s.Publisher(nodes, focus)
+
+	if a.nodes == nil && len(a.src) > 0 {
+		a.nodes = nodes
 	}
 }
 
@@ -119,6 +132,11 @@ func Tree(ctx Context, title string) (nodes []Node, focus ID) {
 	}
 
 	a11yRead(a, ctx)
+
+	if a.off {
+		return nil, ID{}
+	}
+
 	a11yBuild(a, ctx, title)
 
 	return a.nodes, a.focusID
@@ -484,7 +502,13 @@ func a11yAddKit(a *a11yCtx, ctx Context, n Source, parent int, name string, name
 			continue
 		}
 
-		it.ID = n.A11yLinks().ID(i)
+		if it.ID.scope == nil {
+			it.ID = n.A11yLinks().ID(i)
+		} else {
+			it.ID.token = r.ID.token
+			it.ID.Key = 0
+		}
+
 		it.Parent = parentIndex(at)
 
 		if !n.Enabled() {
@@ -494,9 +518,7 @@ func a11yAddKit(a *a11yCtx, ctx Context, n Source, parent int, name string, name
 		a11yPush(a, &it, a11ySrc{node: n, item: i})
 	}
 
-	for k := range sources(n.A11yChild) {
-		a11yWalk(a, ctx, k, at)
-	}
+	a11yWalkChildren(a, ctx, n, at)
 
 	return at
 }
@@ -561,14 +583,20 @@ func a11yWalk(a *a11yCtx, ctx Context, n Source, parent int) {
 	}
 
 	if n.A11yInfo().Role == RoleGeneric {
-		for k := range sources(n.A11yChild) {
-			a11yWalk(a, ctx, k, parent)
-		}
+		a11yWalkChildren(a, ctx, n, parent)
 
 		return
 	}
 
 	a11yAddKit(a, ctx, n, parent, "", false)
+}
+
+func a11yWalkChildren(a *a11yCtx, ctx Context, n Source, parent int) {
+	for child := range sources(n.A11yChild) {
+		if p := child.A11yParent(); p != nil && p.A11yLinks() == n.A11yLinks() {
+			a11yWalk(a, ctx, child, parent)
+		}
+	}
 }
 
 func a11yFind(a *a11yCtx, id ID) int {
@@ -618,6 +646,8 @@ func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
 }
 
 func a11yBuild(a *a11yCtx, ctx Context, title string) {
+	nodes, src := a.nodes, a.src
+
 	a.nodes = a.nodes[:0]
 	a.src = a.src[:0]
 
@@ -652,6 +682,14 @@ func a11yBuild(a *a11yCtx, ctx Context, title string) {
 		a11yWalk(a, ctx, popup, 0)
 
 		top = popup
+	}
+
+	if n := len(a.nodes); n < len(nodes) {
+		clear(nodes[n:])
+	}
+
+	if n := len(a.src); n < len(src) {
+		clear(src[n:])
 	}
 
 	a.focusID = a11yFocusOf(a, top, ctx.A11yFocus())

@@ -394,7 +394,7 @@ func TestWindow_Presenter(t *testing.T) {
 			t.Setenv(selection.RendererEnv, "vulkan")
 			t.Setenv("RASM_UI_SCALE", "1")
 
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			child := button.New("VK", button.Opt{})
 			root.Add(child)
 
@@ -421,15 +421,13 @@ func TestWindow_Presenter(t *testing.T) {
 			require.Equal(t, 48, fw)
 			require.Equal(t, 40, fh)
 
-			win.mu.Lock()
-
-			idx := win.lastBuf
-			win.mu.Unlock()
+			require.True(t, win.bufs[0].busy)
+			require.False(t, win.bufs[1].busy)
 
 			frame := make([]uint32, fw*fh)
 			require.NoError(t, back.ReadFrame(frame))
 
-			got := pixels(win.bufs[idx].data)
+			got := pixels(win.bufs[0].data)
 			require.Equal(t, frame, got, "the shm buffer holds the Vulkan readback")
 
 			// a resize re-renders full and lands in the target's new size

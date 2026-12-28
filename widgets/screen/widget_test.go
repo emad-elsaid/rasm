@@ -211,7 +211,7 @@ func TestJoinArea(t *testing.T) {
 
 		// close: a neighbor takes its place, so one area again
 		require.True(t, CloseArea(left))
-		require.Len(t, r.scr.Kids, 1)
+		require.Equal(t, 1, r.scr.ChildCount())
 		r.layout()
 		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 
@@ -220,7 +220,7 @@ func TestJoinArea(t *testing.T) {
 		require.NotNil(t, left)
 		r.layout()
 		require.True(t, DockArea(left, r.scr.area(0), DockCenter, 0.5))
-		require.Len(t, r.scr.Kids, 1)
+		require.Equal(t, 1, r.scr.ChildCount())
 		r.layout()
 		require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 
@@ -229,7 +229,7 @@ func TestJoinArea(t *testing.T) {
 		require.NotNil(t, left)
 		r.layout()
 		require.True(t, DockArea(left, r.scr.area(0), DockTop, 0.3))
-		require.Len(t, r.scr.Kids, 2)
+		require.Equal(t, 2, r.scr.ChildCount())
 		r.layout()
 		require.Equal(t, r.scr.area(0).X, r.scr.area(1).X) // stacked
 		require.NotEqual(t, r.scr.area(0).Y, r.scr.area(1).Y)
@@ -353,7 +353,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	ctx.Configure(600, 400)
 	ctx.Layout()
 	ctx.Layout()
-	require.Len(t, fresh.Kids, 2)
+	require.Equal(t, 2, fresh.ChildCount())
 	// the saved hidden state came back on the matching region
 	require.True(t, area.RegionHidden(fresh.area(0).Region(area.RgnHeader)))
 
@@ -381,19 +381,19 @@ func TestScreen_SerializeLayout(t *testing.T) {
 	fresh.area(0).SetEditor("replacement")
 	require.True(t, fresh.SetLayout(again))
 	require.Equal(t, editor, fresh.area(0).Editor())
-	require.Len(t, fresh.Kids, 2)
+	require.Equal(t, 2, fresh.ChildCount())
 
 	t.Run("invalid layouts preserve areas", func(t *testing.T) {
 		require.False(t, fresh.SetLayout(""))
 		require.False(t, fresh.SetLayout(`{"rasm_screen": 1}`))
 		require.False(t, fresh.SetLayout(`{"rasm_screen": 2, "verts": [], "areas": []}`))
-		require.Len(t, fresh.Kids, 2)
+		require.Equal(t, 2, fresh.ChildCount())
 	})
 }
 
 func TestScreen_Changed(t *testing.T) {
 	t.Run("AreaEventReachesScreenThenArea", func(t *testing.T) {
-		screen := testScreen().BaseWidget()
+		screen := testScreen()
 		area := newArea("Viewport").BaseWidget()
 		screen.Add(area)
 
@@ -522,14 +522,14 @@ func TestScreen_Detach(t *testing.T) {
 	r.take()
 	// the host removes an area: a neighbor takes its place
 	r.scr.Remove(left)
-	require.Len(t, r.scr.Kids, 1)
+	require.Equal(t, 1, r.scr.ChildCount())
 	r.layout()
 	require.Equal(t, image.Rect(0, 0, 600, 400), rasm.NodeRect(r.scr.area(0)))
 	require.True(t, hasEvent(r.take(), r.scr, rasm.EvChange))
 
 	// the last area leaves the screen: it starts over with the next one
 	r.scr.Remove(r.scr.area(0))
-	require.Empty(t, r.scr.Kids)
+	require.Zero(t, r.scr.ChildCount())
 
 	na := newArea("new")
 	require.True(t, r.scr.Add(na))
@@ -932,12 +932,12 @@ func TestAreaFull(t *testing.T) {
 		a := r.scr.area(0)
 		MaximizeArea(a)
 		rasm.On(r.scr, rasm.Handlers{Change: func(rasm.Widget) {
-			if a.Parent != nil {
+			if a.Parent() != nil {
 				r.scr.Remove(a)
 			}
 		}})
 		require.False(t, a.SetFullMode(ScreenFull))
-		require.Nil(t, a.Parent)
+		require.Nil(t, a.Parent())
 	})
 
 	t.Run("Layout", func(t *testing.T) {
@@ -1063,7 +1063,7 @@ func TestSplitArea(t *testing.T) {
 			a := r.scr.area(0)
 			left := SplitArea(a, AxisV, 0.5)
 			require.NotNil(t, left)
-			require.Len(t, r.scr.Kids, 2)
+			require.Equal(t, 2, r.scr.ChildCount())
 			// the original area keeps the right half; the new one is the left
 			require.Same(t, a, r.scr.area(0))
 			require.Same(t, left, r.scr.area(1))
@@ -1081,19 +1081,19 @@ func TestSplitArea(t *testing.T) {
 			// splitting the right area horizontally puts the new area on top
 			top := SplitArea(r.scr.area(0), AxisH, 0.7)
 			require.NotNil(t, top)
-			require.Len(t, r.scr.Kids, 3)
+			require.Equal(t, 3, r.scr.ChildCount())
 			r.layout()
 			require.Less(t, top.Y, r.scr.area(0).Y)
 
 			// join the top back into the area below it
 			require.True(t, JoinArea(r.scr.area(0), top))
-			require.Len(t, r.scr.Kids, 2)
+			require.Equal(t, 2, r.scr.ChildCount())
 		})
 
 		t.Run("AreaSplitTooSmall", func(t *testing.T) {
 			r := newScreenRig(t, 40)
 			require.Nil(t, SplitArea(r.scr.area(0), AxisV, 0.5))
-			require.Len(t, r.scr.Kids, 1)
+			require.Equal(t, 1, r.scr.ChildCount())
 		})
 
 		t.Run("AreaCornerSplitDrag", func(t *testing.T) {
@@ -1115,7 +1115,7 @@ func TestSplitArea(t *testing.T) {
 			require.Greater(t, r.scr.jd.splitFac, float32(0))
 			r.ctx.Release(innerX, innerY, 0)
 			r.layout()
-			require.Len(t, r.scr.Kids, 3)
+			require.Equal(t, 3, r.scr.ChildCount())
 
 			ev := r.take()
 			require.NotNil(t, findEvent(ev, r.scr, rasm.EvArea))
@@ -1152,8 +1152,8 @@ func TestScreen_Release(t *testing.T) {
 		r.ctx.Motion(-40, 30, 0)
 		r.ctx.Release(-40, 30, 0)
 
-		require.Nil(t, left.Parent)
-		require.Len(t, r.scr.Kids, 1)
+		require.Nil(t, left.Parent())
+		require.Equal(t, 1, r.scr.ChildCount())
 	})
 
 	for _, mode := range []string{"standalone", "bound", "custom"} {
@@ -1238,12 +1238,25 @@ func TestScreen_RestoreLayout(t *testing.T) {
 	require.NotNil(t, left)
 	require.NotNil(t, SplitArea(s.area(0), AxisH, 0.5))
 	rasm.On(s, rasm.Handlers{Area: func(_ rasm.Widget, _ int, kind int) {
-		if kind == AreaClosed && left.Parent != nil {
+		if kind == AreaClosed && left.Parent() != nil {
 			s.Remove(left)
 		}
 	}})
 	require.True(t, s.SetLayout(saved))
-	require.Len(t, s.Kids, 1)
+	require.Equal(t, 1, s.ChildCount())
+}
+
+func TestParseLayout(t *testing.T) {
+	t.Run("Unordered rows with a shared left edge", func(t *testing.T) {
+		const prefix = `{"rasm_screen":1,"verts":[[0,0],[0,10],[0,20],[0,30],[10,30],[10,20],[20,10],[20,0],[10,10]],` +
+			`"areas":[{"v":[2,3,4,5]},{"v":[0,1,6,7]},`
+
+		_, ok := parseLayout(prefix + `{"v":[1,2,5,8]}]}`)
+		require.True(t, ok)
+
+		_, ok = parseLayout(prefix + `{"v":[1,3,4,8]}]}`)
+		require.False(t, ok)
+	})
 }
 
 func FuzzParseLayout(f *testing.F) {

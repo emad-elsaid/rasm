@@ -168,9 +168,12 @@ window.Ctx.Release(x, y, 0)
 require.True(t, clicked)
 ```
 
-`Press`, `Release` and `Motion` take `(x, y, mods)`. They default to the left
-button. Set `ctx.NextButton` before the call for another button. `ctx.Key(text,
-keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
+`Press` and `Release` simulate the left button. For a right click, call
+`ctx.ContextMenu(x, y, mods)` on press and `ctx.Button(x, y, 3, true, mods)` on release.
+See [Headless input](/guide/events#headless-input) for all three button sequences.
+
+Use `ctx.Motion(x, y, mods)` to move the pointer, `ctx.Key(text, keysym, mods)`
+to press a key, and `ctx.Wheel(x, y, delta, mods)` to scroll.
 
 ## Run all local suites
 
@@ -228,7 +231,25 @@ display and excludes hardware-only cases.
 Default builds omit live tests.
 `--headless` also clears the display variables.
 Mixed tests register their subtests using `coretest.Live`.
-`TestGlobals` checks package variables on every run.
+
+Run `scripts/test --quick` for the architecture checks below and selected
+widget and history regressions. Run `scripts/test ./internal/architecture`
+for the full architecture suite.
+
+| Architecture test | Quick | Full |
+|---|---|---|
+| `TestGlobals` | Yes | Yes |
+| `TestIndependentType` | Yes | Yes |
+| `TestMatchingSourceFiles` | Yes | Yes |
+| `TestMatchingStructFiles` | Yes | Yes |
+| `TestMatchingTestFunctions` | Yes | Yes |
+| `TestFunctionLayout` | Yes | Yes |
+| `TestMethodFiles` | Yes | Yes |
+| `TestBoundaries` | No | Yes |
+
+`TestBoundaries` links the WebAssembly example and checks imports for the
+current platform, Android, WebAssembly, macOS, and Windows. CI runs this
+suite in both `scripts/test --headless ./...` and `scripts/test --headless -race ./...`.
 
 ## Linux GPU validation
 

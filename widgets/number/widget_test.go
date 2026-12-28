@@ -154,7 +154,7 @@ func TestNumber_SetStep(t *testing.T) {
 func numberRig(t *testing.T) (*rasm.Context, *Number) {
 	t.Helper()
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
@@ -267,7 +267,7 @@ func TestField_Press(t *testing.T) {
 	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
 		ctx, n := numberRig(t)
 		other := New("", 0, Opt{})
-		ctx.Root.Add(other)
+		rasm.As[*column.Column](ctx.Root).Add(other)
 
 		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
@@ -537,7 +537,7 @@ func TestNumber_Drag(t *testing.T) {
 	t.Run("AltDragLinkedFields", func(t *testing.T) {
 		_, n := numberRig(t)
 		peer := New("", 0, Opt{})
-		n.Parent.Add(peer)
+		rasm.As[*column.Column](n.Parent()).Add(peer)
 		LinkFields([]*Field{&n.Field, &peer.Field})
 		n.SetValue(3)
 		peer.SetValue(7)
@@ -575,7 +575,7 @@ func TestNumber_Drag(t *testing.T) {
 					owner.Drag(&input.Event{X: 10})
 				}
 
-				require.Nil(t, other.Parent)
+				require.Nil(t, other.Parent())
 				require.InDelta(t, 9.0, other.Value, 0)
 			})
 		}
@@ -591,7 +591,7 @@ func TestNumber_Drag(t *testing.T) {
 
 		a.Value, b.Value = 10, 20
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 
 		a.Label = "A"
 		b.Label = "B"
@@ -639,7 +639,7 @@ func TestNumber_Cancel(t *testing.T) {
 	_, n := numberRig(t)
 	linked := New("", 0, Opt{})
 
-	n.Parent.Add(linked)
+	rasm.As[*column.Column](n.Parent()).Add(linked)
 	LinkFields([]*Field{&n.Field, &linked.Field})
 	n.SetValue(3)
 	linked.SetValue(2)
@@ -721,7 +721,14 @@ func TestNumber_Draw(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("IntegerOption", func(t *testing.T) {
-		n := New("Count", 5, Opt{Integer: true})
+		n := New("Count", 5, Opt{Integer: true, Min: new(0.0), Max: new(100.0)})
+		require.Equal(t, "Count", n.Label)
+		require.InDelta(t, 5, n.Defval, 1e-9)
+		require.True(t, n.HasMin)
+		require.True(t, n.HasMax)
+		require.InDelta(t, 0, n.Vmin, 1e-9)
+		require.InDelta(t, 100, n.Vmax, 1e-9)
+
 		require.Equal(t, "number", n.Type())
 		require.InDelta(t, 5, n.Value, 1e-9)
 		require.True(t, n.Integer)

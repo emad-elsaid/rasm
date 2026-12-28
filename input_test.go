@@ -79,6 +79,7 @@ func (*cursorTestClass) Drag(*input.Event) int {
 
 type wheelTestClass struct {
 	Base
+	Container
 	handle func(*input.Event) int
 }
 
@@ -128,10 +129,10 @@ func newHotChild(name string, x, y, w, h int) *hotWidget {
 
 // Track hover directly because the class has a leave hook but no enter hook.
 
-func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
+func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
 	t.Helper()
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
@@ -222,7 +223,6 @@ func TestContext_Press(t *testing.T) {
 		require.Equal(t, 1, ctx.ContextMenu(50, 60, 0))
 		require.Equal(t, editor, ctx.Grab)
 		require.Equal(t, 1, presses)
-		require.Zero(t, ctx.NextButton)
 		require.Equal(t, 3, ctx.pressButton)
 	})
 }
@@ -356,7 +356,7 @@ func TestContext_Motion(t *testing.T) {
 		provider.onHover = ctx.Free
 		ctx.Motion(20, 20, 0)
 		require.Nil(t, root.Ctx())
-		require.Nil(t, layer.Parent)
+		require.Nil(t, layer.Parent())
 		require.Nil(t, ctx.hoverLayer)
 		require.Equal(t, 1, freed)
 	})
@@ -375,19 +375,19 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Press(20, 20, 0)
 		// below the threshold: no drag yet
 		ctx.Motion(21, 21, 0)
-		require.False(t, ctx.Dragging)
+		require.False(t, ctx.dragging)
 		require.Zero(t, w.motion)
 		// past the threshold: dragging begins and motion reaches the class
 		ctx.Motion(40, 20, 0)
-		require.True(t, ctx.Dragging)
+		require.True(t, ctx.dragging)
 		require.Equal(t, 1, w.motion)
 		ctx.Release(40, 20, 0)
-		require.False(t, ctx.Dragging)
+		require.False(t, ctx.dragging)
 		require.Equal(t, 1, w.release)
 	})
 
 	t.Run("CursorFollowsHoverAndDrag", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
@@ -450,13 +450,13 @@ func TestContext_Key(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Press(20, 20, 0)
 		ctx.Motion(60, 20, 0) // drag
-		require.True(t, ctx.Dragging)
+		require.True(t, ctx.dragging)
 		require.Equal(t, 1, ctx.Key("", "Escape", 0))
 		require.True(t, w.cancelled)
 	})
 
 	t.Run("KeyRouting", func(t *testing.T) {
-		ctx, _, w := inputRig(t)
+		ctx, root, w := inputRig(t)
 		// hover over the widget: keys reach its handler
 		ctx.Motion(20, 20, 0)
 		require.Equal(t, 1, ctx.Key("a", "a", 0))
@@ -464,7 +464,7 @@ func TestContext_Key(t *testing.T) {
 
 		// focus takes precedence
 		other := newHotChild("other", 100, 100, 20, 20)
-		ctx.Root.Add(other.Base)
+		root.Add(other.Base)
 
 		ctx.Focus = other.Base
 		ctx.Key("b", "b", 0)
@@ -556,6 +556,7 @@ func TestContext_CancelPress(t *testing.T) {
 
 type dropProbe struct {
 	Base
+	Container
 	drop func()
 }
 
@@ -566,7 +567,9 @@ func (n *dropProbe) DropFiles([]string) bool {
 }
 
 func TestContext_DropFiles(t *testing.T) {
-	parent := InitBase(&dropProbe{drop: func() { t.Fatal("stale drop reached parent") }})
+	parent := &dropProbe{drop: func() { t.Fatal("stale drop reached parent") }}
+	InitBase(parent, parent.Component())
+
 	ctx := NewContext(parent)
 	t.Cleanup(ctx.Free)
 
@@ -604,7 +607,7 @@ func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
 	layer := &hoverFixture{}
 	InitBase(layer)
 
-	layer.Parent = &n.Base
+	layer.parent = &n.Base
 	layer.free = func() {
 		ctx.Free()
 		t.Cleanup(NewContext(root).Free)
@@ -711,11 +714,12 @@ func TestContext_Wheel(t *testing.T) {
 	t.Run("PreciseWheelBubblesInNotches", func(t *testing.T) {
 		var events []input.Event
 
-		parent := InitBase(&wheelTestClass{handle: func(e *input.Event) int {
+		parent := &wheelTestClass{handle: func(e *input.Event) int {
 			events = append(events, *e)
 
 			return 1
-		}})
+		}}
+		InitBase(parent, parent.Component())
 
 		parent.Meta.Caps = CapPreciseWheel
 
@@ -747,11 +751,13 @@ func TestContext_Wheel(t *testing.T) {
 
 	t.Run("WheelReachesWidgetThenAncestors", func(t *testing.T) {
 		parentWheel := 0
-		root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*input.Event) int {
+		root := &wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*input.Event) int {
 			parentWheel++
 
 			return 0
-		}})
+		}}
+		InitBase(root, root.Component())
+
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
@@ -864,7 +870,7 @@ func TestContext_Wheel(t *testing.T) {
 
 func TestContext_ContextMenu(t *testing.T) {
 	t.Run("ContextClickTargetsHitWidget", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
@@ -910,7 +916,7 @@ func TestContext_ContextMenu(t *testing.T) {
 			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}})
 
 			node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-			ctx.Root.Add(node)
+			As[*stackFixture](ctx.Root).Add(node)
 			ctx.ContextMenu(10, 10, 0)
 		}
 
@@ -1000,6 +1006,7 @@ func TestRawEvent(t *testing.T) {
 
 type pointerProbe struct {
 	Base
+	Container
 	presses, releases, moves, keys, ups, wheels []input.Event
 	double, blurred                             bool
 	magnify, rotate                             float32
@@ -1066,7 +1073,7 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	t.Helper()
 
 	n := &pointerProbe{}
-	InitBase(n)
+	InitBase(n, n.Component())
 
 	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
 
@@ -1094,12 +1101,12 @@ func TestContext_ExtraButton(t *testing.T) {
 	require.Same(t, &n.Base, ctx.Focus)
 
 	// every motion, no drag threshold
-	require.False(t, ctx.Dragging)
+	require.False(t, ctx.dragging)
 	require.Equal(t, 1, ctx.Motion(x+1, y+1, 0))
 
 	motion := n.moves
 	require.Len(t, motion, 1)
-	require.False(t, ctx.Dragging)
+	require.False(t, ctx.dragging)
 
 	// a host's pointer-left sentinel keeps the last position, no event
 	require.Equal(t, 0, ctx.Motion(-100000, -100000, 0))
@@ -1184,10 +1191,18 @@ func TestContext_KeyRelease(t *testing.T) {
 	require.Equal(t, input.Shift, keys[0].Mods)
 
 	require.Equal(t, 1, ctx.KeyRelease("a", input.Shift))
+	require.Empty(t, ctx.HeldKey())
 
 	ups := n.ups
 	require.Len(t, ups, 1)
 	require.Equal(t, "a", ups[0].Keysym)
+
+	ctx.Key("b", "b", 0)
+	ctx.KeyRelease("a", 0)
+	require.Equal(t, "b", ctx.HeldKey())
+	ctx.CancelKeys()
+	require.Empty(t, ctx.HeldKey())
+	require.Len(t, n.ups, 2)
 
 	require.Equal(t, 1, ctx.Scroll(x, y, 0.5, -1.5, 0))
 

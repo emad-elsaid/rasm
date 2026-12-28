@@ -110,28 +110,37 @@ func KeysymIs(keysym, name string) bool {
 	return true
 }
 
-// ParseCombo splits a shortcut into modifiers and a key name; "ctrl++" binds the plus key.
+// ParseCombo splits a shortcut into modifiers and a key name, returning (0, "") for invalid shortcuts.
 func ParseCombo(combo string) (mods int, keysym string) {
-	s := combo
-	for {
-		plus := strings.IndexByte(s, '+')
-		if plus < 0 || plus+1 >= len(s) { // "ctrl++": the key is '+'
-			break
+	for combo != "" {
+		prefix, rest, found := strings.Cut(combo, "+")
+		if !found || combo == "+" {
+			return mods, combo
 		}
 
-		switch s[:plus] {
-		case "ctrl":
-			mods |= Ctrl
-		case "shift":
-			mods |= Shift
-		case "alt":
-			mods |= Alt
+		var mod int
+
+		switch {
+		case KeysymIs(prefix, "ctrl"):
+			mod = Ctrl
+		case KeysymIs(prefix, "shift"):
+			mod = Shift
+		case KeysymIs(prefix, "alt"):
+			mod = Alt
+		default:
+			return 0, ""
 		}
 
-		s = s[plus+1:]
+		if mods&mod != 0 {
+			return 0, ""
+		}
+
+		mods |= mod
+
+		combo = rest
 	}
 
-	return mods, s
+	return 0, ""
 }
 
 // Matches reports whether the key name and Shift, Ctrl and Alt states match combo.

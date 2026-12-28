@@ -5,7 +5,6 @@ package virtuallist
 
 import (
 	"math"
-	"slices"
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
@@ -16,6 +15,7 @@ import (
 type VirtualList struct {
 	rasm.Base
 	scroll.Viewport
+	children                rasm.ChildList
 	Rows                    int
 	build                   func(int) rasm.Widget
 	count, height, estimate int
@@ -39,7 +39,7 @@ func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 		follow: o.FollowEnd, pinned: o.FollowEnd, mounted: make(map[int]*rasm.Base),
 		pending: make(map[int]bool), Rows: 8,
 	}
-	rasm.InitBase(v, &v.Viewport)
+	rasm.InitBase(v, &v.Viewport, &v.children)
 	o.Apply(v)
 
 	return v
@@ -65,8 +65,15 @@ func (v *VirtualList) SetCount(total int) {
 
 	v.anchor()
 
-	if total < v.count {
-		for i := range v.heights.rows {
+	if total == 0 {
+		clear(v.mounted)
+		v.heights.reset(v.heights.estimate)
+
+		v.first, v.inset = 0, 0
+		v.pinned = v.follow
+	} else if total < v.count {
+		for key := range v.heights.rows {
+			i := key - v.heights.origin
 			if i >= total {
 				delete(v.mounted, i)
 				v.heights.set(i, 0)
@@ -74,16 +81,11 @@ func (v *VirtualList) SetCount(total int) {
 		}
 	}
 
-	if total == 0 {
-		v.first, v.inset = 0, 0
-		v.pinned = v.follow
-	}
-
 	v.count = total
 	v.Relayout()
 }
 
-// Prepend accounts for added history while keeping the same row and pixel inset in view.
+// Prepend keeps measured heights and the viewport anchor, rebuilding visible rows with their new indices.
 func (v *VirtualList) Prepend(added int) {
 	if added <= 0 {
 		return
@@ -93,16 +95,11 @@ func (v *VirtualList) Prepend(added int) {
 
 	if v.count > 0 {
 		v.first += added
+
+		v.heights.origin -= added
 	}
 
 	v.count += added
-
-	rows := v.heights.rows
-	v.heights.reset(v.heights.estimate)
-
-	for i, height := range rows {
-		v.heights.set(i+added, height)
-	}
 
 	clear(v.mounted)
 	v.Relayout()
@@ -184,12 +181,14 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 		row := v.mounted[i]
 		slot := i - v.first
 
-		if slot >= len(v.Kids) || v.Kids[slot] != row {
-			v.AddAt(row, slot)
+		if slot >= v.ChildCount() || v.ChildBase(slot) != row {
+			v.children.AddAt(row, slot)
 		}
 
-		h := v.heights.rows[i]
-		rasm.Arrange(row, r.Xmin, y, width, h, rd)
+		h := v.heights.rows[v.heights.origin+i]
+		if row.Parent() == &v.Base {
+			rasm.Arrange(row, r.Xmin, y, width, h, rd)
+		}
 
 		y += h
 	}
@@ -282,15 +281,29 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
 	row := v.mounted[index]
 	if row == nil {
-		row = rasm.BaseOf(v.build(index))
+		row = rasm.InitWidget(v.build(index))
+		if row == nil || row.Parent() != nil || row.Ctx() != nil {
+			panic("virtuallist: build must return a fresh detached widget")
+		}
+
 		v.mounted[index] = row
 	}
 
-	if h := v.heights.rows[index]; h == 0 {
+	h := v.heights.rows[v.heights.origin+index]
+	if row.Parent() != nil && row.Parent() != &v.Base {
+		if h == 0 {
+			h = v.heights.estimate
+			v.heights.set(index, h)
+		}
+
+		return h
+	}
+
+	if h == 0 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
-	} else if row.Parent == nil {
+	} else if row.Parent() == nil {
 		return h
 	}
 
@@ -309,28 +322,30 @@ func (v *VirtualList) trim(first, last int) {
 		}
 	}
 
-	for i, row := range slices.Backward(v.Kids) {
-		if v.mounted[v.start+i] != row {
+	for i := v.ChildCount() - 1; i >= 0; i-- {
+		row := v.ChildBase(i)
+		if v.mounted[v.start+i] != row && v.children.Remove(row) {
 			row.Free()
 		}
 	}
 }
 
-// heights stores measured rows and a sparse Fenwick tree of deviations from the estimate.
+// Stable keys grow backward for prepends and forward for appends.
 type heights struct {
-	estimate float32
-	rows     map[int]float32
-	deltas   map[int]float64
+	estimate    float32
+	origin      int
+	rows        map[int]float32
+	front, back fenwick
 }
 
 func (h *heights) reset(estimate float32) {
-	h.estimate = estimate
-	h.rows = make(map[int]float32)
-	h.deltas = make(map[int]float64)
+	*h = heights{estimate: estimate, rows: make(map[int]float32)}
 }
 
 func (h *heights) set(index int, height float32) {
-	prev := h.rows[index]
+	key := h.origin + index
+	prev := h.rows[key]
+
 	if prev == height {
 		return
 	}
@@ -340,38 +355,83 @@ func (h *heights) set(index int, height float32) {
 	}
 
 	if height == 0 {
-		delete(h.rows, index)
+		delete(h.rows, key)
 
 		height = h.estimate
 	} else {
-		h.rows[index] = height
+		h.rows[key] = height
 	}
 
 	if height == prev {
 		return
 	}
 
-	// Include future appends without resizing the tree.
-	for i := index + 1; i > 0; i += i & -i {
-		h.deltas[i] += float64(height) - float64(prev)
-		if h.deltas[i] == 0 {
-			delete(h.deltas, i)
-		}
+	delta := float64(height) - float64(prev)
+	if key < 0 {
+		h.front.add(uint(-key), delta)
+	} else {
+		h.back.add(uint(key)+1, delta)
 	}
 }
 
 func (h *heights) top(index int) float64 {
-	y := float64(index) * float64(h.estimate)
+	key := h.origin + index
+	y := float64(index)*float64(h.estimate) + h.offset(key) - h.offset(h.origin)
 
-	for i := index; i > 0; i &= i - 1 {
-		y += h.deltas[i]
+	// Repeated prepends and tail removals can wrap the stable keys.
+	if key < h.origin {
+		y += h.front.sum(h.front.root) + h.back.sum(h.back.root)
 	}
 
 	return y
+}
+
+func (h *heights) offset(key int) float64 {
+	if key < 0 {
+		return -h.front.sum(uint(-key))
+	}
+
+	return h.back.sum(uint(key))
 }
 
 func (h *heights) at(pixel, count int) int {
 	return sort.Search(count, func(i int) bool {
 		return h.top(i+1) > float64(pixel)
 	})
+}
+
+// Each sparse tree covers only the measured deviations on one side of zero.
+type fenwick struct {
+	root   uint
+	deltas map[uint]float64
+}
+
+func (f *fenwick) add(index uint, delta float64) {
+	if f.root == 0 {
+		f.root = 1
+		f.deltas = make(map[uint]float64)
+	}
+
+	for f.root < index {
+		f.deltas[2*f.root] = f.deltas[f.root]
+
+		f.root *= 2
+	}
+
+	for i := index; i > 0 && i <= f.root; i += i & -i {
+		f.deltas[i] += delta
+		if f.deltas[i] == 0 {
+			delete(f.deltas, i)
+		}
+	}
+}
+
+func (f *fenwick) sum(count uint) float64 {
+	var sum float64
+
+	for i := min(count, f.root); i > 0; i &= i - 1 {
+		sum += f.deltas[i]
+	}
+
+	return sum
 }

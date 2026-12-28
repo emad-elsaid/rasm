@@ -10,7 +10,7 @@ import (
 
 // ViewUnits returns the offset, visible count and total in widget units on axis 0 (vertical) or 1 (horizontal).
 func ViewUnits(w Widget, axis int) (first, visible, total int) {
-	if c, ok := BaseOf(w).Widget.(ViewProvider); ok {
+	if c, ok := BaseOf(w).widget.(ViewProvider); ok {
 		first, visible, total = c.View(axis)
 	}
 
@@ -52,7 +52,7 @@ func viewSetFirst(n *Base, axis, first int) {
 
 	first = scalar.Clamp(first, 0, total-vis)
 
-	if c, ok := n.Widget.(ViewSetter); ok && first != cur {
+	if c, ok := n.widget.(ViewSetter); ok && first != cur {
 		c.SetView(axis, first)
 		n.Invalidate()
 	}
@@ -80,7 +80,7 @@ func appendNotifications(out []notify, n *Base) []notify {
 		}
 	}
 
-	for _, k := range n.Kids {
+	for _, k := range n.ChildBases() {
 		out = appendNotifications(out, k)
 	}
 

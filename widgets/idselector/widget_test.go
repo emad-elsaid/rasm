@@ -15,6 +15,107 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestSetIDSelectorValue(t *testing.T) {
+	var calls []string
+
+	root := column.New(column.Opt{})
+	n := New([]string{"A", "B"}, "", Opt{
+		OnChange: func(name string) { calls = append(calls, name) },
+		OnNew:    func(string) { calls = append(calls, "new") },
+	})
+	SetIDSelectorValue(n, "A")
+	root.Add(n)
+
+	s := coretest.New(root, 320, 80)
+
+	defer s.Close()
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			calls = append(calls, "tap")
+		}
+	}
+
+	SetIDSelectorValue(n, "B")
+	SetIDSelectorValue(n, "B")
+	SetIDSelectorValueSilent(n, "A")
+	require.Equal(t, []string{"A", "tap", "B"}, calls)
+
+	calls = nil
+
+	n.browse.SetValue(1)
+	n.name.SetValueString("C")
+	Duplicate(n)
+	require.Equal(t, []string{"tap", "B", "tap", "C", "tap", "C.001", "new"}, calls)
+
+	rasm.On(n, rasm.Handlers{Change: func(w rasm.Widget) { root.Remove(w) }})
+	SetIDSelectorValue(n, "A")
+	require.Nil(t, n.Ctx())
+	require.Equal(t, "tap", calls[len(calls)-1])
+}
+
+func TestSetIDSelectorValueSilent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  func(*IDSelector, string)
+	}{
+		{"silent", SetIDSelectorValueSilent},
+		{"notifying", SetIDSelectorValue},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var changes []string
+
+			n := New([]string{"A"}, "A", Opt{
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
+			s := coretest.New(n, 320, 40)
+
+			defer s.Close()
+
+			s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+			s.Key("x", "x", 0)
+			require.Contains(t, n.name.Edit.Text, "x")
+			require.Equal(t, "A", Value(n))
+
+			tc.set(n, "A")
+			s.Key("", "Return", 0)
+			require.Equal(t, "A", Value(n))
+			require.Equal(t, []string{"A"}, Items(n))
+			require.Empty(t, changes)
+			require.False(t, s.Ctx.History.Undo())
+		})
+	}
+}
+
+func TestIdSelectorRenamed(t *testing.T) {
+	var changes []string
+
+	n := New([]string{"A"}, "A", Opt{
+		OnChange: func(name string) { changes = append(changes, name) },
+	})
+	s := coretest.New(n, 320, 40)
+
+	defer s.Close()
+
+	taps := 0
+
+	s.Ctx.Tap = func(e rasm.Event) {
+		if c, ok := e.(rasm.ChangeEvent); ok && c.N == &n.Base {
+			taps++
+		}
+	}
+	s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+	s.Key("x", "x", 0)
+	s.Key("", "Return", 0)
+	require.Equal(t, []string{Value(n)}, changes)
+	require.Contains(t, Value(n), "x")
+
+	require.True(t, s.Ctx.History.Undo())
+	require.Equal(t, []string{"A"}, Items(n))
+	require.Equal(t, []string{"A"}, changes[1:])
+	require.Equal(t, 2, taps)
+}
+
 func TestValue(t *testing.T) {
 	var (
 		changed string
@@ -33,7 +134,7 @@ func TestValue(t *testing.T) {
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	name := rasm.As[*textfield.TextField](sel.Child(1))
-	dup, unlink := sel.Kids[3], sel.Kids[4]
+	dup, unlink := sel.ChildBase(3), sel.ChildBase(4)
 
 	root := column.New(column.Opt{}, sel)
 	coretest.Bind(root)
@@ -80,11 +181,11 @@ func TestValue(t *testing.T) {
 func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
 	require.Equal(t, "idselector", sel.Type())
-	require.Len(t, sel.Kids, 5)
+	require.Equal(t, 5, sel.ChildCount())
 
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	fake := rasm.As[*toggle.Toggle](sel.Child(2))
-	name := sel.Kids[1]
+	name := sel.ChildBase(1)
 
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
@@ -109,16 +210,17 @@ func TestIDSelector_Arrange(t *testing.T) {
 	rd := rasm.NewRenderer()
 	rasm.Arrange(sel, 0, 0, 300, 20, rd)
 
-	name := sel.Kids[1]
+	name := sel.ChildBase(1)
 	width := name.W
 
 	rasm.Arrange(sel, 0, 0, 400, 20, rd)
 	require.Equal(t, width+100, name.W)
 	require.Zero(t, name.Corners)
-	require.Equal(t, 400, sel.Kids[4].X+sel.Kids[4].W)
+	require.Equal(t, 400, sel.ChildBase(4).X+sel.ChildBase(4).W)
 
-	for i, child := range sel.Kids[1:] {
-		prev := sel.Kids[i]
+	for i := range sel.ChildCount() - 1 {
+		child := sel.ChildBase(i + 1)
+		prev := sel.ChildBase(i)
 		require.Equal(t, prev.X+prev.W, child.X)
 	}
 }

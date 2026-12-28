@@ -3,10 +3,12 @@
 package textarea
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
@@ -180,6 +182,46 @@ func TestTextarea_TextValue(t *testing.T) {
 	require.Equal(t, "one\ntwo", ta.TextValue())
 }
 
+func TestTextarea_SetTextValue(t *testing.T) {
+	for _, tc := range []struct {
+		value  string
+		offset int
+		want   string
+	}{
+		{"é", 1, "xé"},
+		{"😊", 1, "x😊"},
+		{"a\u0301", 1, "xa\u0301"},
+		{"👩‍💻", 4, "x👩‍💻"},
+		{"a\r\nb", 2, "ax\r\nb"},
+		{"é\nb", 3, "é\nxb"},
+		{"é", 4, "éx"},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			var changes []string
+
+			w := New(strings.Repeat("a", tc.offset), Opt{OnChange: func(value string) {
+				changes = append(changes, value)
+			}})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			require.True(t, s.Ctx.TakeFocus(w))
+			SetCaret(w, tc.offset)
+			w.SetTextValue(tc.value)
+			s.Key("x", "x", 0)
+			require.True(t, utf8.ValidString(w.TextValue()), "%q", w.TextValue())
+			require.Equal(t, tc.want, w.TextValue())
+			require.Equal(t, []string{tc.want}, changes)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.value, w.TextValue())
+			s.Key("x", "x", 0)
+			require.True(t, utf8.ValidString(w.TextValue()))
+		})
+	}
+}
+
 func TestTextarea_SetValueString(t *testing.T) {
 	var changes []string
 
@@ -320,6 +362,16 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 }
 
 func TestTextarea_Ime(t *testing.T) {
+	t.Run("commit after replacement", func(t *testing.T) {
+		ctx, n, _ := imeRig(t, "a")
+		ctx.FocusNode(n)
+		SetCaret(n, 1)
+		ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		n.SetTextValue("é")
+		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "字"})
+		require.Equal(t, "字é", n.TextValue())
+	})
+
 	t.Run("ImeTextareaComposition", func(t *testing.T) {
 		ctx, n, r := imeRig(t, "hello")
 		ctx.FocusNode(n)
@@ -367,9 +419,10 @@ func TestTextarea_DeleteSurrounding(t *testing.T) {
 		ctx, n, _ := imeRig(t, "ae\u0301b")
 		ctx.FocusNode(n)
 		SetCaret(n, 2)
-		require.False(t, ctx.IME.DeleteSurrounding(1, 0))
+		require.Equal(t, 1, Caret(n))
+		require.False(t, ctx.IME.DeleteSurrounding(0, 2))
 		require.Equal(t, "ae\u0301b", n.TextValue())
-		require.True(t, ctx.IME.DeleteSurrounding(1, 2))
+		require.True(t, ctx.IME.DeleteSurrounding(0, 3))
 		require.Equal(t, "ab", n.TextValue())
 	})
 
@@ -531,6 +584,33 @@ func TestSetSpans(t *testing.T) {
 }
 
 func TestCaret(t *testing.T) {
+	t.Run("interior byte offsets", func(t *testing.T) {
+		n := New("é👩‍💻z", Opt{})
+		SetSelection(n, len("é👩"), 1)
+
+		a, b, ok := Selection(n)
+		require.True(t, ok)
+		require.Equal(t, 0, a)
+		require.Equal(t, len("é"), b)
+		require.True(t, n.DeleteSelection())
+		require.Equal(t, "👩‍💻z", n.TextValue())
+
+		Insert(n, 2, "é")
+		require.Equal(t, "é👩‍💻z", n.TextValue())
+		Delete(n, 1, len("é👩"))
+		require.Equal(t, "👩‍💻z", n.TextValue())
+	})
+
+	t.Run("edit joins graphemes", func(t *testing.T) {
+		n := New("a\n\u0301", Opt{})
+		SetCaret(n, 1)
+		Delete(n, 1, 2)
+		require.Zero(t, Caret(n))
+		n.SetTextValue("\u0301")
+		Insert(n, 0, "a")
+		require.Zero(t, Caret(n))
+	})
+
 	del := []struct {
 		name        string
 		caret, a, b int
@@ -602,6 +682,128 @@ func TestTextarea_CaretRect(t *testing.T) {
 	require.Equal(t, composing, rasm.Pixels(w.ime.CaretX, w.ime.CaretY, w.ime.CaretW, w.ime.CaretH))
 }
 
+func TestTaDrawLineSpans(t *testing.T) {
+	red := [4]float32{1, 0.1, 0.2, 0.75}
+	blue := [4]float32{0.1, 0.3, 1, 1}
+
+	for _, tc := range []struct {
+		name   string
+		mode   text.Mode
+		shadow int
+		hash   string
+	}{
+		{"snapped", text.TextSnap, 0, "3435c45fbf63b3edcb080e3977c85317bb469eef55c06da8b5e1c7eab15d0206"},
+		{"fractional shadow", 0, 3, "0931d850f96d24667c9ffa964d5a46632e7fc32bb4a2cfe0c316a9280f71840c"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := textareaRig(t, 123, 32)
+			ctx := w.Ctx()
+
+			defer ctx.Free()
+
+			ctx.SetFontSize(15)
+			ctx.SetTextMode(tc.mode)
+			ctx.SetTextShadow(tc.shadow != 0)
+			ctx.SetTextShadowStyle(tc.shadow)
+			w.SetTextValue("    pub fn\tAVATAR(value)")
+			SetSpans(w, []TextSpan{
+				{Start: 4, End: 7, HasFg: true, Fg: red},
+				{Start: 8, End: 10, HasFg: true, Fg: red},
+				{Start: 10, End: 11, HasBg: true, Bg: blue},
+				{Start: 11, End: 24, HasFg: true, Fg: blue},
+			})
+			ctx.FocusNode(w)
+			SetSelection(w, 6, 12)
+
+			r := gpu.NewRaster(123, 32)
+			_, err := ctx.Render(r, 123, 32, true)
+			require.NoError(t, err)
+			require.Equal(t, tc.hash, fmt.Sprintf("%x", sha256.Sum256(r.Image().Pix)))
+		})
+	}
+
+	for _, tc := range []struct {
+		name, s     string
+		split, next int
+		want        []string
+	}{
+		{"blank gaps", "  pub fn", 5, 6, []string{"pub", "fn"}},
+		{"joined clips", "  élan", 4, 4, []string{"  élan", "  élan"}},
+		{"overlapping cluster", "  e\u0301lan", 3, 3, []string{"  e\u0301lan", "  e\u0301lan", "  e\u0301lan"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := textareaRig(t, 160, 32)
+			ctx := w.Ctx()
+
+			defer ctx.Free()
+
+			ctx.SetTextShadow(false)
+			w.SetTextValue(tc.s)
+			SetSpans(w, []TextSpan{
+				{Start: 2, End: tc.split, HasFg: true, Fg: red},
+				{Start: tc.next, End: len(tc.s), HasFg: true, Fg: red},
+			})
+
+			r := gpu.NewRaster(160, 32)
+			buf := gpu.NewCommandBuffer()
+			r.AttachSink(buf)
+
+			_, err := ctx.Render(r, 160, 32, true)
+			require.NoError(t, err)
+
+			require.Equal(t, tc.want, textCommands(buf))
+		})
+	}
+
+	t.Run("adjacent visual slices", func(t *testing.T) {
+		const s = "x سلام e\u0301 office אבג y"
+
+		w := textareaRig(t, 186, 36)
+		ctx := w.Ctx()
+
+		defer ctx.Free()
+
+		ctx.SetTextShadow(false)
+		w.SetTextValue(s)
+		ctx.FocusNode(w)
+		SetSelection(w, 2, len("x سلام e\u0301"))
+
+		spans := [...]TextSpan{
+			{Start: 0, End: len(s), HasFg: true, Fg: blue},
+			{Start: 2, End: len(s) - 2, HasFg: true, Fg: red},
+			{Start: 2, End: len("x س"), HasFg: true, Fg: red},
+			{Start: len("x س"), End: len("x سلام e\u0301"), HasFg: true, Fg: red},
+			{Start: len("x سلام e\u0301"), End: len("x سلام e\u0301 of"), HasFg: true, Fg: red},
+			{Start: len("x سلام e\u0301 of"), End: len(s) - len("ג y"), HasFg: true, Fg: red},
+		}
+		SetSpans(w, spans[:2])
+
+		want := coretest.Frame(ctx.RD, 186, 36)
+		w.Draw(ctx.RD)
+
+		caret := w.CaretRect()
+
+		SetSpans(w, spans[:])
+
+		got := coretest.Frame(ctx.RD, 186, 36)
+		w.Draw(ctx.RD)
+		require.Equal(t, caret, w.CaretRect())
+		require.Equal(t, want.Pixels(), got.Pixels())
+	})
+}
+
+func textCommands(buf *gpu.CommandBuffer) []string {
+	var drawn []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			drawn = append(drawn, cmd.Text)
+		}
+	}
+
+	return drawn
+}
+
 func TestTextarea_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
@@ -663,7 +865,7 @@ func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster
 
 	r := gpu.NewRaster(300, 200)
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -686,6 +888,23 @@ func TestTextarea_Wheel(t *testing.T) {
 	s.Frame()
 	s.ScrollPx(10, 10, -1, -5, 0)
 	require.Positive(t, w.scroll)
+}
+
+func TestIndexAt(t *testing.T) {
+	w := New("a\r\nb\r\n\r\né\nz", Opt{})
+	s := coretest.New(w, 200, 120)
+
+	defer s.Close()
+
+	s.Frame()
+
+	x := w.X + w.W/2
+	for line, end := range []int{1, 4, 6, 10, 12} {
+		y := w.Y + taIns(w, 0) + line*taLineH(w) + taLineH(w)/2
+		s.Click(x, y, 0)
+		require.Equal(t, end, Caret(w))
+		require.Equal(t, end, IndexAt(w, x, y))
+	}
 }
 
 func TestTextarea_Press(t *testing.T) {
@@ -770,6 +989,35 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	for _, tc := range []struct {
+		key      string
+		from, to int
+	}{
+		{"Right", 1, 3},
+		{"Left", 3, 1},
+	} {
+		t.Run("CRLF "+tc.key, func(t *testing.T) {
+			w := New("a\r\nb", Opt{})
+			s := coretest.New(w, 200, 100)
+
+			defer s.Close()
+
+			require.True(t, s.Ctx.TakeFocus(w))
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, 0)
+			require.Equal(t, tc.to, Caret(w))
+			require.False(t, w.HasSelection())
+
+			SetCaret(w, tc.from)
+			s.Key("", tc.key, input.Shift)
+			require.Equal(t, tc.to, Caret(w))
+
+			a, b, ok := Selection(w)
+			require.True(t, ok)
+			require.Equal(t, "\r\n", w.TextValue()[a:b])
+		})
+	}
+
 	for _, data := range []string{"text", "image", "unavailable"} {
 		t.Run("aborted paste/"+data, func(t *testing.T) {
 			area := New("draft", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("lost focus") }})
@@ -802,6 +1050,23 @@ func TestTextarea_Key(t *testing.T) {
 		})
 	}
 
+	t.Run("Escape clears touch selection and keeps edits", func(t *testing.T) {
+		area := New("", Opt{})
+		s := coretest.New(area, 320, 180)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(area)
+		s.Key("a", "a", 0)
+		s.Key("", "a", input.Ctrl)
+		require.True(t, area.HasSelection())
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Key("", "Escape", 0)
+		require.Nil(t, s.Ctx.Focus)
+		require.False(t, area.HasSelection())
+		require.Equal(t, "a", area.TextValue())
+	})
+
 	t.Run("Arrow crosses opposite direction newline", func(t *testing.T) {
 		n := textareaRig(t, 120, 160)
 		SetText(n, "abc\nسلام")
@@ -813,6 +1078,43 @@ func TestTextarea_Key(t *testing.T) {
 		ctx.Key("", "Right", 0)
 		require.Equal(t, len("abc\nسلا"), Caret(n))
 	})
+
+	for _, cluster := range []string{"é", "界", "e\u0301", "👩‍💻"} {
+		t.Run("edit after replacement/"+cluster, func(t *testing.T) {
+			w := New("", Opt{})
+			s := coretest.New(w, 120, 60)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(w)
+
+			check := func(left, right string) {
+				t.Helper()
+				require.True(t, utf8.ValidString(w.TextValue()))
+				require.Equal(t, left+right, w.TextValue())
+				require.Equal(t, len(left), Caret(w))
+			}
+
+			for _, prefix := range []string{"", "漢\n", "a🙂"} {
+				s.Key("", "a", input.Ctrl)
+				s.Key(prefix+"x", "", 0)
+				check(prefix+"x", "")
+				s.Key("", "Left", 0)
+				check(prefix, "x")
+
+				w.SetTextValue(prefix + cluster)
+				check(prefix, cluster)
+				s.Key(cluster, "", 0)
+				check(prefix+cluster, cluster)
+				s.Key("", "BackSpace", 0)
+				check(prefix, cluster)
+				s.Key("", "Delete", 0)
+				check(prefix, "")
+			}
+
+			s.Frame()
+		})
+	}
 
 	t.Run("Arrow crosses opposite direction wrap", func(t *testing.T) {
 		const prefix = "سلامسلام "
@@ -845,6 +1147,8 @@ func TestTextarea_Key(t *testing.T) {
 
 		before := n.CaretRect()
 
+		n.SetTextValue("alpha beta gamma delta\nchanged")
+		require.Equal(t, before, n.CaretRect())
 		ctx.Configure(68, 180)
 		require.Equal(t, before, n.CaretRect())
 		Insert(n, len(n.text), "!")

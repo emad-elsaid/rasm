@@ -25,8 +25,8 @@ const (
 	ItemArc
 	ItemImage
 	ItemRoundrect
-	ItemEffect
-	ItemPass
+	_
+	_
 	ItemShadow
 )
 
@@ -40,7 +40,7 @@ type Item struct {
 	Start, Extent       float32
 	Text                string
 	Anchor              int
-	Pixmap              *gpu.Pixmap // image items, and an effect's fallback
+	Pixmap              *gpu.Pixmap // borrowed by ItemImage
 	RGBA                []byte      // straight RGBA pixels, iw*ih*4 (copied)
 	IW, IH              int
 	Hidden              int
@@ -52,22 +52,11 @@ type Item struct {
 	Frame               int
 	NoHit               int
 	Fade                float32
-	Effect              int
-	EffectInputs        []int
-	EffectFloats        []float32
-	NEffectFloats       int
-	EffectTarget        int
-}
-
-func itemIsImage(it *Item) bool {
-	return it.Type == ItemImage || it.Type == ItemEffect
 }
 
 type cItem struct {
-	it     Item
-	coords []float32
-	img    *gpu.Pixmap
-	fx     []float32
+	it  Item
+	img *gpu.Pixmap
 }
 
 type canvasData struct {
@@ -83,6 +72,7 @@ type canvasData struct {
 type Canvas struct {
 	caption *text.Text
 	rasm.Base
+	rasm.Container
 	layout          frame.Layout
 	BG              [4]float32
 	HasBG           bool
@@ -93,9 +83,9 @@ type Canvas struct {
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n))
+	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
 	o.Apply(n)
 
 	return n
@@ -203,26 +193,20 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 
 // citemAssign copies the item while reusing the coordinate buffer.
 func citemAssign(c *cItem, item *Item) {
+	coords := c.it.Coords[:0]
+
+	coords = append(coords, item.Coords...)
+
 	c.it = *item
-	c.coords = append(c.coords[:0], item.Coords...)
-	c.it.Coords = c.coords
+	c.it.Coords = coords
 	c.it.RGBA = nil
 	c.it.Pixmap = nil
 
-	nf := 0
-	if item.Type == ItemEffect || item.Type == ItemPass {
-		nf = scalar.Clamp(item.NEffectFloats, 0, len(item.EffectFloats))
-	}
-
-	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
-	c.it.EffectFloats = c.fx
-	c.it.NEffectFloats = nf
-
 	hasPixels := len(item.RGBA) > 0
-
 	hasPixmap := item.Pixmap != nil
+
 	switch {
-	case !itemIsImage(item) || hasPixels == hasPixmap:
+	case item.Type != ItemImage || hasPixels == hasPixmap:
 		c.img = nil
 	case hasPixmap:
 		c.img = item.Pixmap
@@ -272,7 +256,7 @@ func citemBBoxEx(rd *rasm.Renderer, ci *cItem, tight bool) ([4]float32, bool) {
 		return canvasTextBounds(rd, it, tight), true
 	}
 
-	if itemIsImage(it) {
+	if it.Type == ItemImage {
 		b, ok := ci.imageBox()
 		if !ok {
 			return [4]float32{}, false
@@ -436,13 +420,8 @@ func citemSame(c *cItem, it *Item) bool {
 		return false
 	}
 
-	switch it.Type {
-	case ItemEffect, ItemPass:
+	if it.Type == ItemImage && !citemImageSame(c, it) {
 		return false
-	case ItemImage:
-		if !citemImageSame(c, it) {
-			return false
-		}
 	}
 
 	if o.Hidden != it.Hidden || o.NoHit != it.NoHit || o.Anchor != it.Anchor {
@@ -666,7 +645,7 @@ func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy flo
 		canvasPolygon(rd, it, ox, oy, lw)
 	case ItemText:
 		canvasText(rd, caption, it, ox, oy)
-	case ItemEffect, ItemImage:
+	case ItemImage:
 		if b, ok := citemImageResolve(rd, ci, ox, oy); ok {
 			r.DrawImage(b[0], b[1], b[2], b[3], ci.img, nil, citemImageAlpha(it), 0)
 		}
@@ -859,10 +838,6 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		ci := &d.items[i]
 		it := &ci.it
 
-		if it.Type == ItemPass { // The raster renderer skips effect passes.
-			continue
-		}
-
 		if small && outsideCanvasClip(rd, ci, ox, oy, clip) {
 			continue // entirely outside the region being redrawn
 		}
@@ -883,19 +858,14 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 // Arrange places managed children at scrolled canvas coordinates.
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
 			n.caption.Fit(rd)
 
 			continue
 		}
 
-		if n.layout.Managed(c, frame.GeomPlace) {
-			n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-		} else {
-			c.LayoutRect = rasm.Rect{}
-			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
-		}
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 	}
 }
 

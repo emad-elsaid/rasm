@@ -82,7 +82,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	})
 	tools := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, first, reset)
 	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
-	root.layout.Init(root, options, []rasm.Widget{tools, graph})
+	root.layout.InitFor(root, options, []rasm.Widget{tools, graph})
 
 	if selector := root.selector; selector != nil {
 		rasm.On(selector, rasm.Handlers{Change: func(rasm.Widget) {

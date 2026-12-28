@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"image"
 	"iter"
-	"slices"
 	"time"
 
 	"github.com/emad-elsaid/rasm/a11y"
@@ -16,10 +15,10 @@ import (
 
 // Base holds shared widget state. Do not copy it after initialization.
 type Base struct {
-	Widget Widget // owning instance, set by InitBase
+	widget Widget
 	Meta   Metadata
-	Parent *Base
-	Kids   []*Base
+	parent *Base
+	list   *ChildList
 
 	ctxRoot   *Context // set on a context's root
 	handler   *Handlers
@@ -41,6 +40,10 @@ type Base struct {
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
 	events, arrange, configured bool
+	children                    childMode
+	freed, fixed                bool
+	translatable                bool
+	measurePending              bool
 
 	CursorOverride int
 	FontScale      float32
@@ -54,6 +57,17 @@ type Base struct {
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
 }
+
+type childMode uint8
+
+const (
+	ordinaryChildren childMode = iota
+	initializing
+	attachingComponents
+	probingChildren
+	managedChildren
+	declaredChildren
+)
 
 // Visible reports whether both the widget and its parent layout allow it to appear.
 func (n *Base) Visible() bool {
@@ -105,7 +119,7 @@ func (n *Base) Enabled() bool {
 // Lineage yields the node and its parents up to the root.
 func (n *Base) Lineage() iter.Seq[*Base] {
 	return func(yield func(*Base) bool) {
-		for p := n; p != nil; p = p.Parent {
+		for p := n; p != nil; p = p.parent {
 			if !yield(p) {
 				return
 			}
@@ -124,6 +138,13 @@ const (
 
 )
 
+// Init rejects direct initialization without a concrete owner.
+func (n *Base) Init() {
+	if n.widget == nil {
+		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
+	}
+}
+
 // BaseWidget exposes the tree node shared by widgets that embed Base.
 func (n *Base) BaseWidget() *Base {
 	return n
@@ -140,16 +161,12 @@ func (n *Base) A11yLinks() *a11y.Links {
 
 // A11yParent returns the parent or nil at the root.
 func (n *Base) A11yParent() a11y.Source {
-	return accessible(n.Parent)
+	return accessible(n.parent)
 }
 
 // A11yChild returns a child in tree order or nil past the end.
 func (n *Base) A11yChild(i int) a11y.Source {
-	if i < 0 || i >= len(n.Kids) {
-		return nil
-	}
-
-	return n.Kids[i]
+	return accessible(n.ChildBase(i))
 }
 
 // A11yContext returns the window containing the widget.
@@ -175,7 +192,7 @@ func (n *Base) A11yInfo() a11y.Info {
 
 // A11yControl exposes the concrete widget's optional reader capabilities.
 func (n *Base) A11yControl() any {
-	return n.Widget
+	return n.widget
 }
 
 // A11yFocus gives keyboard focus to an editor requested by the reader.
@@ -209,14 +226,16 @@ func accessible(n *Base) a11y.Source {
 	return n
 }
 
-// InitBase initializes the widget and each supplied pointer to an embedded component.
+// InitBase binds components and initializes fixed children once; invalid child declarations panic.
 func InitBase(w Widget, parts ...Component) *Base {
 	n := BaseOf(w)
-	if n == nil || n.Widget != nil {
+	if n == nil || n.widget != nil && (n.children != initializing || n.widget != w) {
 		return n
 	}
 
-	n.Widget = w
+	n.widget = w
+	n.children = attachingComponents
+
 	if _, ok := w.(Framer); ok {
 		n.frame = &frameState{}
 	}
@@ -232,6 +251,8 @@ func InitBase(w Widget, parts ...Component) *Base {
 	for _, part := range parts {
 		part.AttachTo(n)
 	}
+
+	n.initChildren()
 
 	return n
 }
@@ -252,9 +273,27 @@ func BaseOf(w Widget) *Base {
 	return w.embeddedBase()
 }
 
-func constructedBase(w Widget) *Base {
+// InitWidget initializes an unbound widget in place and returns nil for a freed or mismatched owner.
+func InitWidget(w Widget) *Base {
 	n := BaseOf(w)
-	if n == nil || n.Widget == nil {
+	if n == nil || n.freed || n.children == initializing {
+		return nil
+	}
+
+	if n.widget == nil {
+		// Reserve the caller's identity so a promoted Init cannot bind an inner widget.
+		n.widget, n.children = w, initializing
+
+		w.Init()
+
+		if n.children == initializing {
+			n.widget, n.children = nil, ordinaryChildren
+
+			return nil
+		}
+	}
+
+	if n.freed || n.widget.embeddedBase() != n || w != n && w != n.widget {
 		return nil
 	}
 
@@ -268,7 +307,7 @@ func (n *Base) Type() string {
 
 // Ctx returns the context containing the widget, or nil if detached.
 func (n *Base) Ctx() *Context {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		if n.ctxRoot != nil {
 			return n.ctxRoot
 		}
@@ -277,213 +316,102 @@ func (n *Base) Ctx() *Context {
 	return nil
 }
 
-// Add appends a child, moving it from its previous parent if necessary.
-func (n *Base) Add(child Widget) bool {
-	return n.AddAt(child, -1)
+// Widget returns the concrete instance bound by InitBase, or nil for a missing node.
+func (n *Base) Widget() Widget {
+	if n == nil || n.children == initializing {
+		return nil
+	}
+
+	return n.widget
 }
 
-// AddAt reparents a child at index, with -1 placing it last.
-func (n *Base) AddAt(w Widget, index int) bool {
-	if n == nil || n.Widget == nil {
-		return false
-	}
+// Parent returns the parent node, including a popup or hover anchor.
+func (n *Base) Parent() *Base {
+	return n.parent
+}
 
-	child := constructedBase(w)
-	if child == nil || child == n || child.ctxRoot != nil {
-		return false
-	}
+// ParentWidget returns the owning parent, or nil at the root.
+func (n *Base) ParentWidget() Widget {
+	return n.parent.Widget()
+}
 
-	if n.Parent.IsWithin(child) {
-		return false // under itself: the tree would be a cycle
-	}
+// Borrowed reports whether a popup currently presents this child for its owner.
+func (n *Base) Borrowed() bool {
+	return n.parent != nil && n.parent.borrowedBody() == n
+}
 
-	if c, ok := n.Widget.(ChildAcceptor); ok && child.Parent != n && !c.Accept(child) {
-		return false
-	}
-
-	if child.Parent == n {
-		// a reorder inside one parent never detaches
-		n.Move(child, index)
-
-		return true
-	}
-
-	if child.Parent != nil {
-		// keep alive across the move
-		nodeDetach(child, n.Ctx())
-
-		if child.Parent != nil || child.ctxRoot != nil || n.IsWithin(child) {
-			return false
+// ChildIndex returns the logical slot, including a borrowed child, or -1 if absent.
+func (n *Base) ChildIndex(child *Base) int {
+	for i := range n.ChildCount() {
+		if n.ChildBase(i) == child {
+			return i
 		}
 	}
 
-	if index < 0 || index > len(n.Kids) {
-		index = len(n.Kids)
-	}
-
-	n.Kids = append(n.Kids, nil)
-	copy(n.Kids[index+1:], n.Kids[index:])
-
-	n.Kids[index] = child
-	child.Parent = n
-
-	if ctx := n.Ctx(); ctx != nil {
-		ctx.mountTree(child)
-	}
-
-	n.Relayout()
-
-	return true
+	return -1
 }
 
-// Remove detaches w if it is a direct child.
-func (n *Base) Remove(w Widget) {
-	if n == nil || w == nil {
-		return
+// ChildBase returns the child node at i, or nil outside the child list.
+func (n *Base) ChildBase(i int) *Base {
+	if n.children == declaredChildren {
+		return BaseOf(n.widget.Child(i))
 	}
 
-	child := BaseOf(w)
-	if child == nil || child.Parent != n {
-		return
-	}
-
-	// A change handler called by the detach hook may free the child.
-	nodeDetach(child, nil)
+	return n.list.ChildBase(i)
 }
 
-// Move reorders a child within its parent without interrupting focus or text editing.
-func (n *Base) Move(w Widget, index int) bool {
-	if w == nil {
-		return false
-	}
-
-	child := BaseOf(w)
-	if n == nil || child == nil || child.Parent != n {
-		return false
-	}
-
-	from := 0
-	for from < len(n.Kids) && n.Kids[from] != child {
-		from++
-	}
-
-	if from == len(n.Kids) {
-		return false
-	}
-
-	if index < 0 || index >= len(n.Kids) {
-		index = len(n.Kids) - 1
-	}
-
-	if from == index {
-		return true
-	}
-
-	// shift the ones between, in place
-	if from < index {
-		copy(n.Kids[from:index], n.Kids[from+1:index+1])
-	} else {
-		copy(n.Kids[index+1:from+1], n.Kids[index:from])
-	}
-
-	n.Kids[index] = child
-	// the order is the stacking: overlap pixels change without a rect move
-	invalidateReach(child)
-	n.Relayout()
-
-	return true
-}
-
-// ChildCount returns the number of direct children.
-func (n *Base) ChildCount() int {
-	return len(n.Kids)
-}
-
-// Children visits the concrete children in tree order.
-func (n *Base) Children() iter.Seq[Widget] {
-	return func(yield func(Widget) bool) {
-		for _, child := range n.Kids {
-			if !yield(child.Widget) {
+// ChildBases visits active children at their logical indices, skipping slots lent to popups.
+func (n *Base) ChildBases() iter.Seq2[int, *Base] {
+	return func(yield func(int, *Base) bool) {
+		for i := range n.ChildCount() {
+			child := n.ChildBase(i)
+			if child != nil && child.parent == n && !yield(i, child) {
 				return
 			}
 		}
 	}
 }
 
-// ParentWidget returns the owning parent, or nil at the root.
-func (n *Base) ParentWidget() Widget {
-	if n.Parent == nil {
-		return nil
+// ChildCount returns the number of direct children.
+func (n *Base) ChildCount() int {
+	if n.children == declaredChildren {
+		return n.widget.ChildCount()
 	}
 
-	return n.Parent.Widget
+	if n.children == probingChildren {
+		n.children = ordinaryChildren
+	}
+
+	return n.list.ChildCount()
 }
 
 // Child returns the widget at index i, or nil outside the child list.
 func (n *Base) Child(i int) Widget {
-	if i >= 0 && i < len(n.Kids) {
-		return n.Kids[i].Widget
+	if n.children == declaredChildren {
+		return n.widget.Child(i)
 	}
 
-	return nil
+	if n.children == probingChildren {
+		n.children = ordinaryChildren
+	}
+
+	return n.list.Child(i)
+}
+
+// Children visits active children in tree order.
+func (n *Base) Children() iter.Seq[Widget] {
+	return func(yield func(Widget) bool) {
+		for _, child := range n.ChildBases() {
+			if !yield(child.widget) {
+				return
+			}
+		}
+	}
 }
 
 // Detaching reports whether the current parent is removing the widget.
 func (n *Base) Detaching() bool {
-	return n.Parent != nil && n.detaching == n.Parent
-}
-
-// Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
-func nodeDetach(child *Base, next *Context) {
-	p := child.Parent
-	if p == nil {
-		return
-	}
-
-	previous := child.detaching
-
-	child.detaching = p
-
-	defer func() { child.detaching = previous }()
-
-	if c, ok := p.Widget.(ChildDetacher); ok {
-		c.Detach(child)
-	}
-
-	if child.Parent != p {
-		return
-	}
-
-	ctx := child.Ctx()
-	if ctx != nil {
-		ctx.dropLift(child) // the dragging panel itself left
-		ctx.forget(child)
-		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
-		p.Relayout()
-	}
-
-	if child.Parent != p {
-		return
-	}
-
-	if i := slices.Index(p.Kids, child); i >= 0 {
-		p.Kids = slices.Delete(p.Kids, i, i+1)
-	}
-
-	child.Parent = nil
-	child.layoutHidden = false
-
-	if ctx != next || next == nil {
-		child.detachA11yLinks(child)
-	}
-
-	if ctx != nil && ctx != next {
-		ctx.stopTreeMotions(child)
-	}
-
-	if c, ok := p.Widget.(DetachObserver); ok {
-		c.Detached(child)
-	}
+	return n.parent != nil && n.detaching == n.parent
 }
 
 // Invalidate requests a redraw of the widget's bounds and overhang.
@@ -493,10 +421,10 @@ func (n *Base) Invalidate() {
 	}
 
 	if ctx := n.Ctx(); ctx != nil {
-		if ctx.Dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
+		if ctx.dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
 			n = ctx.Grab
-			if ctx.Overlay.Node == n {
-				ctx.DirtyRect(ctx.Overlay.Bounds)
+			if ctx.overlay.Node == n {
+				ctx.DirtyRect(ctx.overlay.Bounds)
 			}
 		}
 
@@ -516,15 +444,27 @@ func (n *Base) Relayout() {
 
 // Stale invalidates cached measurements for the widget and its ancestors.
 func (n *Base) Stale() {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		n.natGen = nil
 		n.arrange = true
 	}
 }
 
-// Free detaches the widget, stops its motions and recursively frees unretained children.
+// Free releases a tree; fixed fields and managed children can only be released by their owner.
 func (n *Base) Free() {
-	if n == nil {
+	if n == nil || n.freed || n.fixed {
+		return
+	}
+
+	if n.parent != nil && n.ordinaryList() == nil {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.releaseLayer(n)
+		}
+
+		return
+	}
+
+	if n.parent != nil && !returnBody(n) {
 		return
 	}
 
@@ -540,7 +480,7 @@ func (n *Base) Free() {
 
 // IsWithin reports whether the widget is subtree or one of its descendants.
 func (n *Base) IsWithin(subtree *Base) bool {
-	for ; n != nil; n = n.Parent {
+	for ; n != nil; n = n.parent {
 		if n == subtree {
 			return true
 		}
@@ -579,8 +519,8 @@ func (n *Base) AnimationClock() *anim.Player {
 }
 
 func animationOwner(owner any) any {
-	if n, ok := owner.(*Base); ok && n != nil && n.Widget != nil {
-		return n.Widget
+	if n, ok := owner.(*Base); ok && n != nil && n.widget != nil {
+		return n.widget
 	}
 
 	return owner
@@ -756,7 +696,7 @@ func (n *Base) ShiftTree(dx, dy int) {
 		g.Clip = g.Clip.Add(image.Pt(dx, dy))
 	}
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		c.ShiftTree(dx, dy)
 	}
 }
@@ -769,6 +709,7 @@ func (n *Base) CachedSize() (width, height float32) {
 // ResetMeasurement forces the next Natural call to measure this node at its new width.
 func (n *Base) ResetMeasurement() {
 	n.natGen = nil
+	n.measurePending = true
 }
 
 // Reflow requests one more measurement during layout when placement changes the natural size.
@@ -780,17 +721,96 @@ func (n *Base) Reflow() {
 	}
 }
 
+func (n *Base) initChildren() {
+	// Detect promoted Base readers once, before enabling dispatch to the owner.
+	n.children = probingChildren
+
+	count := n.widget.ChildCount()
+	mode := n.children
+
+	n.children = probingChildren
+
+	if count < 0 || n.widget.Child(count) != nil || mode != n.children || n.widget.Child(-1) != nil {
+		panic("rasm: define Child and ChildCount together with dense, zero-based indices")
+	}
+
+	if mode == ordinaryChildren {
+		if count != 0 {
+			panic("rasm: use a named ChildList for dynamic children alongside fixed fields")
+		}
+
+		if n.list != nil {
+			n.children = managedChildren
+		}
+
+		return
+	}
+
+	n.children = declaredChildren
+	for i := range count {
+		n.initChild(i)
+	}
+}
+
+func (n *Base) initChild(i int) {
+	w := n.widget.Child(i)
+	child := BaseOf(w)
+
+	if child == nil || child.parent != nil || child.ctxRoot != nil || n.IsWithin(child) {
+		panic("rasm: declared children must be distinct, detached widgets")
+	}
+
+	if child.freed || child.widget != nil && child.widget != w {
+		panic("rasm: declared children must retain their concrete owner")
+	}
+
+	child.parent, child.fixed = n, true
+
+	if InitWidget(w) != child || child.parent != n || n.widget.Child(i) != w {
+		panic("rasm: initialize each declared child at its final address")
+	}
+}
+
+func (n *Base) logicalParent() *Base {
+	if n.Borrowed() {
+		return n.parent.parent
+	}
+
+	return n.parent
+}
+
+func (n *Base) borrowedBody() *Base {
+	if n.list != nil && n.list.owner == nil {
+		return n.list.ChildBase(0)
+	}
+
+	return nil
+}
+
+func (n *Base) ordinaryList() *ChildList {
+	p := n.logicalParent()
+	if p == nil || p.children != ordinaryChildren || !p.list.bound() || p.ChildIndex(n) < 0 {
+		return nil
+	}
+
+	return p.list
+}
+
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
+	n.freed = true
+
 	if hooks != nil {
 		hooks.NodeFree(n)
 	} else {
 		n.Accessibility.Release()
 	}
 
-	if n.Parent != nil {
-		nodeDetach(n, nil)
+	if n.parent != nil && !n.fixed {
+		if _, ok := n.parent.list.detach(n, nil); !ok {
+			return
+		}
 	} else if ctx != nil {
-		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
+		ctx.forget(n)
 	}
 
 	if ctx != nil {
@@ -823,24 +843,31 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		n.detached = nil
 	}
 
-	kids := append([]*Base(nil), n.Kids...)
+	n.freeChildren(hooks)
 
-	n.Kids = nil
+	n.frame = nil
+	if c, ok := n.widget.(Finalizer); ok {
+		c.Destroy()
+	}
+}
 
-	for _, c := range kids {
-		c.Parent = nil // Clear the parent first to skip detach hooks.
-		if c.Retained {
-			c.detachA11yLinks(c)
+func (n *Base) freeChildren(hooks *a11y.Hooks) {
+	for i := range n.ChildCount() {
+		c := n.ChildBase(i)
+		if !c.fixed {
+			c.parent = nil
+			if c.Retained {
+				c.detachA11yLinks(c)
 
-			continue
+				continue
+			}
 		}
 
 		c.freeTree(nil, hooks)
 	}
 
-	n.frame = nil
-	if c, ok := n.Widget.(Finalizer); ok {
-		c.Destroy()
+	if n.list != nil {
+		n.list.nodes = nil
 	}
 }
 
@@ -848,18 +875,10 @@ func (n *Base) embeddedBase() *Base {
 	return n
 }
 
-func (n *Base) owner() Widget {
-	if n == nil {
-		return nil
-	}
-
-	return n.Widget
-}
-
 func (n *Base) detachA11yLinks(root *Base) {
 	n.Accessibility.Detach(root)
 
-	for _, child := range n.Kids {
+	for _, child := range n.ChildBases() {
 		child.detachA11yLinks(root)
 	}
 }
@@ -878,7 +897,7 @@ func (n *Base) setInteractive(field *bool, on, layout bool) {
 	}
 
 	if !on {
-		if w, ok := n.Widget.(interface{ CancelInteraction() }); ok {
+		if w, ok := n.widget.(interface{ CancelInteraction() }); ok {
 			w.CancelInteraction()
 		}
 

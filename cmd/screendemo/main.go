@@ -206,7 +206,7 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 
 	left0, right0 := rectOf(s.left), rectOf(s.right)
 
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("areas left=%v right=%v\n", left0, right0)
 	fmt.Printf("headers left=%v right=%v\n", rectOf(s.hdrL), rectOf(s.hdrR))
 	fmt.Printf("sidebar=%v mainL=%v mainR=%v footer=%v\n", rectOf(s.sidebar),
@@ -227,8 +227,8 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 	check("divider", divider, H/2, theme.EditorBorder, 2)
 	check("sidebar tabs", s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+4, theme.TabsBg, 2)
 
-	if s.sidebar.Kids[0].W > 0 {
-		p := rectOf(s.sidebar.Kids[0])
+	if s.sidebar.ChildBase(0).W > 0 {
+		p := rectOf(s.sidebar.ChildBase(0))
 		check("panel header", p.Min.X+p.Dx()/2, p.Min.Y+4, theme.PanelHeader, 3)
 	}
 

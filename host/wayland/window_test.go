@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/internal/livelock"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
 	xdg_shell "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
@@ -216,7 +217,7 @@ func TestWindow_IsOpen(t *testing.T) {
 	require.NotNil(t, win)
 	require.False(t, win.IsOpen())
 
-	w, h := win.GetSize()
+	w, h := win.Size()
 	require.Zero(t, w)
 	require.Zero(t, h)
 }
@@ -256,10 +257,10 @@ func TestWindow_ConfigureSize(t *testing.T) {
 	})
 
 	t.Run("ConfigureSizeReappliesViewport", func(t *testing.T) {
-		win := &Window{fracUsed: true, lw: 30, lh: 40, w: 30, h: 40, rscale: 1, vpW: 1, vpH: 1}
+		win := &Window{fracUsed: true, lw: 30, lh: 40, w: 30, h: 40, rscale: 1}
+		peer := surfacePeer(t, win)
 		win.configureSize(30, 40)
-		require.Equal(t, 30, win.vpW, "an unchanged configure must still re-apply the destination")
-		require.Equal(t, 40, win.vpH)
+		checkDestination(t, peer, win, 30, 40)
 	})
 }
 
@@ -283,19 +284,25 @@ func TestWindow_ApplyViewport(t *testing.T) {
 			fracUsed: true,
 			lw:       10,
 			lh:       10,
-			w:        10,
-			h:        10,
-			uiScale:  1,
-			rscale:   1,
+			w:        15,
+			h:        15,
+			uiScale:  1.5,
+			rscale:   1.5,
 		}
+		peer := surfacePeer(t, win)
 		win.applyViewport()
-		require.Equal(t, 10, win.vpW)
-		require.Equal(t, 10, win.vpH)
+		checkDestination(t, peer, win, 10, 10)
+
 		win.SetSize(30, 40)
 		require.Equal(t, 30, win.lw)
 		require.Equal(t, 40, win.lh)
-		require.Equal(t, 30, win.vpW, "SetSize must re-apply the viewport destination")
-		require.Equal(t, 40, win.vpH)
+		require.Equal(t, 45, win.w)
+		require.Equal(t, 60, win.h)
+		checkDestination(t, peer, win, 30, 40)
+
+		win.fracUsed = false
+		win.applyViewport()
+		checkRequest(t, peer, win.viewport, 2, ^uint32(0), ^uint32(0))
 	})
 
 	if !coretest.Live {
@@ -318,18 +325,19 @@ func TestWindow_ApplyViewport(t *testing.T) {
 		win.SetSize(120, 90)
 		win.mu.Lock()
 
-		lw, lh, frac, vpw, vph := win.lw, win.lh, win.fracUsed, win.vpW, win.vpH
+		lw, lh, frac := win.lw, win.lh, win.fracUsed
 		win.mu.Unlock()
 		require.Equal(t, 120, lw)
 		require.Equal(t, 90, lh)
 
 		if frac {
-			require.Equal(t, 120, vpw, "SetSize re-applies the viewport destination")
-			require.Equal(t, 90, vph)
+			require.NotNil(t, win.viewport)
 		}
 
 		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, 2)
+		require.Equal(t, 120, win.raster.Width())
+		require.Equal(t, 90, win.raster.Height())
 	})
 }
 
@@ -467,7 +475,9 @@ func TestHostState_ProcessQueue(t *testing.T) {
 	require.Equal(t, []int{1, 2, 3, 4}, order)
 }
 
-func TestHostState_Disconnect(t *testing.T) {
+func displayPeer(t *testing.T) (*client.Display, net.Conn) {
+	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "wl")
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	require.NoError(t, err)
@@ -480,7 +490,81 @@ func TestHostState_Disconnect(t *testing.T) {
 	peer, err := listener.Accept()
 	require.NoError(t, err)
 
-	defer func() { _ = peer.Close() }()
+	t.Cleanup(func() { _ = peer.Close() })
+
+	return display, peer
+}
+
+func surfacePeer(t *testing.T, win *Window) net.Conn {
+	t.Helper()
+
+	display, peer := displayPeer(t)
+	ctx := display.Context()
+
+	t.Cleanup(func() { _ = ctx.Close() })
+
+	win.surface = client.NewSurface(ctx)
+	win.viewport = viewporter.NewViewport(ctx)
+
+	return peer
+}
+
+func checkRequest(t *testing.T, peer net.Conn, proxy client.Proxy, opcode uint32, args ...uint32) {
+	t.Helper()
+
+	got := make([]uint32, 2+len(args))
+
+	require.NoError(t, peer.SetReadDeadline(time.Now().Add(time.Second)))
+	require.NoError(t, binary.Read(peer, binary.NativeEndian, got))
+	require.Equal(t, proxy.ID(), got[0])
+	require.Equal(t, opcode, got[1]&0xffff)
+	require.Equal(t, 4*len(got), int(got[1]>>16))
+	require.Equal(t, append([]uint32{}, args...), got[2:])
+}
+
+func checkDestination(t *testing.T, peer net.Conn, win *Window, width, height uint32) {
+	t.Helper()
+	checkRequest(t, peer, win.surface, 8, 1)
+	checkRequest(t, peer, win.viewport, 2, width, height)
+}
+
+func TestHostState_Commit(t *testing.T) {
+	win := &Window{host: &hostState{}, unpaced: true, bscale: 2, raster: gpu.NewRaster(2, 2)}
+	peer := surfacePeer(t, win)
+	checkFrame := func(buffer *client.Buffer) {
+		t.Helper()
+		checkRequest(t, peer, win.surface, 9, 0, 0, 2, 2)
+		checkRequest(t, peer, win.surface, 8, 2)
+		checkRequest(t, peer, win.surface, 1, buffer.ID(), 0, 0)
+		checkRequest(t, peer, win.surface, 6)
+	}
+
+	for i := range win.bufs {
+		b := &win.bufs[i]
+
+		b.buffer = client.NewBuffer(win.surface.Context())
+		b.data = make([]byte, 16)
+		require.NoError(t, win.host.present(win, b, true))
+		checkFrame(b.buffer)
+		require.True(t, b.busy)
+	}
+
+	win.backend = &dmaFake{}
+
+	set := &dmabufSet{busy: make([]bool, 2), changed: rasm.Pixels(0, 0, 2, 2)}
+
+	for i := range set.busy {
+		set.bufs = append(set.bufs, client.NewBuffer(win.surface.Context()))
+		require.NoError(t, win.host.presentDmabuf(win, set, i))
+		require.Equal(t, i, set.last)
+		checkFrame(set.bufs[set.last])
+	}
+}
+
+func TestHostState_Disconnect(t *testing.T) {
+	display, peer := displayPeer(t)
+
+	var err error
 
 	h := &hostState{display: display, queue: make(chan queuedEvent, 1), pendingFD: -1}
 

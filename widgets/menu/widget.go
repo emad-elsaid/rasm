@@ -38,16 +38,19 @@ func menuSpecIsSep(s *rasm.MenuItem) bool {
 type Menu struct {
 	caption *text.Text
 	rasm.Base
-	Hot int
+	children rasm.Container
+	Hot      int
 
 	place    rasm.PopupPlacement
 	all      []rasm.MenuItem
 	filtered []rasm.MenuItem // search results (owned)
+	sources  []*rasm.MenuItem
 	title    string
 	current  string
 	query    string
 	history  *RecentSearches
 	palette  bool
+	choices  bool
 	fromRow  int // the parent menu's row that opened this submenu
 	unit     float32
 	offsets  []int
@@ -62,9 +65,9 @@ func New(items []rasm.MenuItem, opt Opt) *Menu {
 		w.history = &RecentSearches{}
 	}
 
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
@@ -181,7 +184,7 @@ func menuChildRow(n *Menu) int {
 	}
 
 	k := ctx.Popups.Index(n)
-	if k >= 0 && k+1 < ctx.Popups.Len() && ctx.Popups.At(k+1).Parent == &n.Base {
+	if k >= 0 && k+1 < ctx.Popups.Len() && ctx.Popups.Owner(k+1) == &n.Base {
 		if m := rasm.As[*Menu](ctx.Popups.At(k + 1)); m != nil {
 			return m.fromRow
 		}
@@ -216,7 +219,7 @@ func menuOpenSub(n *Menu, row int) {
 
 func menuRoot(n *Menu) *Menu {
 	for {
-		parent := rasm.As[*Menu](n.Parent)
+		parent := rasm.As[*Menu](n.ParentWidget())
 		if parent == nil {
 			return n
 		}
@@ -247,7 +250,7 @@ func menuPick(n *Menu, row int) {
 	data, _ := ItemPayload(items[row])
 	ref := items[row].Ref
 	root := menuRoot(n)
-	owner := root.Parent
+	owner := root.Parent()
 
 	if root.query != "" {
 		root.history.Add(items[row].Text)
@@ -265,15 +268,20 @@ func menuPick(n *Menu, row int) {
 	case ref != nil:
 		ctx.Emit(owner, rasm.EvCall, ref, 0, 0)
 	case owner != nil:
-		if picker, ok := owner.Widget.(interface{ PopupPick(value any) }); ok {
+		if picker, ok := owner.Widget().(interface{ PopupPick(value any) }); ok {
 			picker.PopupPick(data)
 		}
 	}
 }
 
+type menuLeaf struct {
+	rasm.MenuItem
+	source *rasm.MenuItem
+}
+
 // menuFilterWalk appends leaves with their full path and inherited enabled state.
-func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool) []rasm.MenuItem {
-	for _, it := range items {
+func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEnabled bool) []menuLeaf {
+	for i, it := range items {
 		if menuSpecIsSep(&it) {
 			continue
 		}
@@ -293,7 +301,7 @@ func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool)
 		}
 
 		it.Sub = nil
-		dst = append(dst, it)
+		dst = append(dst, menuLeaf{it, &items[i]})
 	}
 
 	return dst
@@ -304,22 +312,25 @@ func menuFilter(n *Menu) {
 	n.scroll, n.wheelRem = 0, 0
 
 	n.filtered = nil
+	n.sources = nil
+
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
-		search := newStringSearch[int](n.history.recent(), heuristicLastGroup)
+		search := newStringSearch[*menuLeaf](n.history.recent(), heuristicLastGroup)
 		for i := range all {
-			search.Add(all[i].Text, i+1, 0)
+			search.Add(all[i].Text, &all[i], 0)
 		}
 
 		found := search.Query(n.query)
 
 		n.filtered = make([]rasm.MenuItem, 0, len(found))
-		for _, id := range found[:min(len(found), len(all))] {
-			i := id - 1
+		n.sources = make([]*rasm.MenuItem, 0, len(found))
 
-			n.filtered = append(n.filtered, all[i])
+		for _, leaf := range found {
+			n.filtered = append(n.filtered, leaf.MenuItem)
+			n.sources = append(n.sources, leaf.source)
 		}
 	}
 
@@ -462,8 +473,8 @@ func (n *Menu) Key(e *input.Event) int {
 		return 1
 	}
 
-	if input.KeysymIs(e.Keysym, "Left") && n.Parent != nil && rasm.Is[*Menu](n.Parent) {
-		n.Ctx().Popups.CloseAfter(n.Parent)
+	if input.KeysymIs(e.Keysym, "Left") && n.Parent() != nil && rasm.Is[*Menu](n.ParentWidget()) {
+		n.Ctx().Popups.CloseAfter(n.Parent())
 
 		return 1
 	}
@@ -777,7 +788,14 @@ func (n *Menu) A11yItem(i int, r *a11y.Node) bool {
 		return true // generic: not shown
 	}
 
+	source := it
+	if n.query != "" {
+		source = n.sources[i]
+	}
+
+	r.ID = a11y.ItemID(source, 0)
 	r.Role = a11y.RoleMenuItem
+
 	if it.Checked >= 0 {
 		r.Role = a11y.RoleMenuItemCheckbox
 	}
@@ -959,7 +977,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 
 		var title string
 
-		if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
+		if c, ok := n.Widget().(interface{ LabelValue() string }); ok {
 			title = c.LabelValue()
 		}
 
@@ -970,7 +988,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 }
 
 func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
-	if provider, ok := n.Widget.(interface{ ContextItems() []rasm.MenuItem }); ok {
+	if provider, ok := n.Widget().(interface{ ContextItems() []rasm.MenuItem }); ok {
 		if items := provider.ContextItems(); len(items) != 0 {
 			return items
 		}
@@ -995,13 +1013,13 @@ type Choice struct {
 	rasm.ChangeHook
 	Label         string
 	IconOnly      bool
-	Items         []string
+	Items         []string // Read-only while mounted; replace choices with SetItems.
 	ItemIcons     []icons.Icon
 	Value, Defval float64
 	NoUndo        bool
 }
 
-// SetItems replaces the choices and silently clamps the selected index.
+// SetItems replaces the choices, silently clamps the selected index and dismisses the old choice menu.
 func (n *Choice) SetItems(items []string) {
 	owner := n.OwnerBase()
 
@@ -1010,6 +1028,33 @@ func (n *Choice) SetItems(items []string) {
 
 	owner.Relayout()
 	owner.Invalidate()
+
+	if i := ownedPopup(owner); i >= 0 {
+		stack := &owner.Ctx().Popups
+		if m := rasm.As[*Menu](stack.At(i)); m != nil && m.choices {
+			stack.CloseAfter(stack.At(i - 1))
+		}
+	}
+}
+
+// OpenChoices opens a menu whose indices refer to the current choices until SetItems replaces them.
+func (n *Choice) OpenChoices(opt Opt) {
+	owner := n.OwnerBase()
+	ctx := owner.Ctx()
+
+	if ctx == nil || len(n.Items) == 0 {
+		return
+	}
+
+	items := make([]rasm.MenuItem, len(n.Items))
+	for i, label := range n.Items {
+		items[i] = rasm.MenuItem{Text: label, Icon: n.ItemIcon(i), Checked: -1, Enabled: 1, Data: i}
+	}
+
+	popup := New(items, opt)
+
+	popup.choices = true
+	ctx.Popups.Open(popup, owner, nil)
 }
 
 // ItemText returns the label or an empty string outside the choice list.
@@ -1128,25 +1173,28 @@ func (n *Choice) SetIconOnly(on bool) {
 
 // OwnsPopup reports whether the node is the parent of an open popup.
 func OwnsPopup(n *rasm.Base) bool {
+	return ownedPopup(n) >= 0
+}
+
+func ownedPopup(n *rasm.Base) int {
 	ctx := n.Ctx()
 	if ctx == nil {
-		return false
+		return -1
 	}
 
 	for index := range ctx.Popups.Len() {
-		p := ctx.Popups.At(index)
-		if p.Parent == n {
-			return true
+		if ctx.Popups.Owner(index) == n {
+			return index
 		}
 	}
 
-	return false
+	return -1
 }
 
 // Configure initializes the labels, selection and change callback.
 func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
 	owner := n.OwnerBase()
-	o.Apply(owner.Widget)
+	o.Apply(owner.Widget())
 
 	if label != "" {
 		n.SetLabel(label)
@@ -1169,7 +1217,7 @@ func (n *Choice) Configure(label string, items []string, value string, o ChoiceO
 	if o.OnChange != nil {
 		cb := o.OnChange
 
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
+		rasm.On(owner.Widget(), rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
 	}
 }
 
@@ -1261,7 +1309,13 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		return
 	}
 
-	commands := menuFilterWalk(nil, Spec(items), "", true)
+	leaves := menuFilterWalk(nil, Spec(items), "", true)
+	commands := make([]rasm.MenuItem, len(leaves))
+
+	for i := range leaves {
+		commands[i] = leaves[i].MenuItem
+	}
+
 	m := New(commands, Opt{Title: "Type a command…", History: history})
 
 	m.palette = true
@@ -1613,7 +1667,7 @@ func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
 			}
 		case n.place.AtY != rasm.PlaceNone && r.Min.Y < n.place.AtY:
 			r.Min.Y += dy
-		case n.place.AtY == rasm.PlaceNone && n.Parent != nil && r.Max.Y <= n.Parent.Y:
+		case n.place.AtY == rasm.PlaceNone && n.Parent() != nil && r.Max.Y <= n.Parent().Y:
 			r.Min.Y += dy
 		default:
 			r.Max.Y -= dy

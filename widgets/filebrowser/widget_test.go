@@ -42,6 +42,42 @@ func TestFilebrowser_Arrange(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("Initial directory precedence", func(t *testing.T) {
+		cwd, home, target := t.TempDir(), t.TempDir(), t.TempDir()
+		t.Chdir(cwd)
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+
+		for _, name := range []string{"a.png", ".hidden.png", "b.txt"} {
+			require.NoError(t, os.WriteFile(filepath.Join(target, name), nil, 0o600))
+		}
+
+		for _, tc := range []struct{ name, dir, file, want string }{
+			{"filename", "~", "a.png", home},
+			{"tilde file path", target, "~/a.png", home},
+			{"file path", "~", filepath.Join(target, "a.png"), target},
+			{"invalid parent", "~", "missing/a.png", home},
+			{"invalid paths", "missing", "missing/a.png", cwd},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				w := New(tc.dir, Opt{
+					File:     tc.file,
+					Filters:  []string{"Images\t*.png"},
+					OnChange: func(string) { t.Fatal("change during construction") },
+				})
+				defer w.Free()
+
+				require.Equal(t, filelist.PathSlashEnsure(tc.want), w.Dir())
+				require.Equal(t, "a.png", w.File())
+
+				if tc.want == target {
+					require.Equal(t, 2, w.state.VisibleCount())
+					require.Equal(t, "a.png", w.state.VisEntry(1).Name)
+				}
+			})
+		}
+	})
+
 	t.Run("Reordering cannot redirect a rename", func(t *testing.T) {
 		dir := t.TempDir()
 		for _, name := range []string{"a", "b"} {
@@ -156,20 +192,20 @@ func TestNew(t *testing.T) {
 		s.Frame()
 
 		recent := dialogMenus(fb)[filelist.FBCatRecent]
-		require.Len(t, recent.Kids, 1)
+		require.Equal(t, 1, recent.ChildCount())
 
 		other := t.TempDir()
 		fb.SetDir(other)
 		fb.Execute()
 		s.Frame()
-		require.Len(t, recent.Kids, 2)
-		require.Equal(t, other, filepath.Clean(tooltip.Of(recent.Kids[0])))
+		require.Equal(t, 2, recent.ChildCount())
+		require.Equal(t, other, filepath.Clean(tooltip.Of(recent.ChildBase(0))))
 
 		fb.SetDir(dir)
 		fb.Execute()
 		s.Frame()
-		require.Len(t, recent.Kids, 2)
-		require.Equal(t, dir, filepath.Clean(tooltip.Of(recent.Kids[0])))
+		require.Equal(t, 2, recent.ChildCount())
+		require.Equal(t, dir, filepath.Clean(tooltip.Of(recent.ChildBase(0))))
 	})
 
 	t.Run("Bookmark navigation and deletion", func(t *testing.T) {
@@ -187,9 +223,9 @@ func TestNew(t *testing.T) {
 		s.Frame()
 
 		list := dialogMenus(fb)[filelist.FBCatBookmarks]
-		require.Len(t, list.Kids, 1)
+		require.Equal(t, 1, list.ChildCount())
 
-		b := list.Kids[0]
+		b := list.ChildBase(0)
 		x, y := b.X+b.W/2, b.Y+b.H/2
 		s.Motion(x, y, 0)
 		require.Same(t, b, s.Ctx.Hover)
@@ -209,7 +245,7 @@ func TestNew(t *testing.T) {
 		s.Press(x, y, 0)
 		fb.SetBookmarksFile(filepath.Join(dir, "empty"))
 		s.Frame()
-		require.Empty(t, list.Kids)
+		require.Zero(t, list.ChildCount())
 
 		s.Release(x, y, 0)
 		require.Equal(t, dir, filepath.Clean(fb.Dir()))
@@ -223,7 +259,7 @@ func TestNew(t *testing.T) {
 		s.Motion(x, y, 0)
 		s.Key("", "Delete", 0)
 		s.Frame()
-		require.Empty(t, list.Kids)
+		require.Zero(t, list.ChildCount())
 	})
 
 	t.Run("LightInlineRename", func(t *testing.T) {
@@ -312,7 +348,7 @@ func TestNew(t *testing.T) {
 
 		for i, menu := range dialogMenus(w) {
 			model, category := menu.Places()
-			require.Same(t, f.Browser, model)
+			require.Same(t, f.Places(), model)
 			require.Equal(t, filelist.FBCategory(i), category)
 		}
 	})
@@ -407,7 +443,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	n := New("", Opt{})
 	f := n.state
 
-	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Places().BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	f.Navigate(dir, false)
 
 	w := n
@@ -422,9 +458,9 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	require.True(t, f.ShowHidden())
 	require.True(t, w.ShowHidden())
 	w.SetSort(filelist.FBSortTime)
-	require.Equal(t, filelist.FBSortTime, f.Sort)
+	require.Equal(t, filelist.FBSortTime, f.Sort())
 	w.SetInvert(true)
-	require.True(t, f.Invert)
+	require.True(t, f.Invert())
 
 	require.Equal(t, f.VisibleCount(), w.Count())
 
@@ -434,7 +470,6 @@ func TestFilebrowser_SetMode(t *testing.T) {
 
 	t.Run("filters", func(t *testing.T) {
 		w.SetFilters([]string{"Text\t.txt", "All\t*"})
-		require.Len(t, f.Filters, 2)
 		require.Equal(t, []string{"Text", "All"}, f.FilterDD.Items)
 		w.SetFilter(0)
 		require.Zero(t, w.Filter())
@@ -446,7 +481,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		p := filepath.Join(dir, "sub", "name.txt")
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
 		w.SetFile(p)
-		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir)
+		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir())
 		require.Equal(t, "name.txt", f.Fname.Text)
 		require.Equal(t, "name.txt", w.File())
 	})
@@ -462,7 +497,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	})
 
 	t.Run("getters", func(t *testing.T) {
-		require.Equal(t, f.Dir, w.Dir())
+		require.Equal(t, f.Dir(), w.Dir())
 		require.Equal(t, filelist.FBSortTime, w.Sort())
 		require.True(t, w.Invert())
 	})
@@ -478,8 +513,8 @@ func TestFilebrowser_SetMode(t *testing.T) {
 }
 
 func dialogMenus(w *Filebrowser) []*fsmenu.Fsmenu {
-	menus := make([]*fsmenu.Fsmenu, len(w.state.Side.Kids))
-	for i, panel := range w.state.Side.Kids {
+	menus := make([]*fsmenu.Fsmenu, w.state.Side.ChildCount())
+	for i, panel := range w.state.Side.ChildBases() {
 		menu := coretest.FindWidget(panel, func(n *rasm.Base) bool { return rasm.Is[*fsmenu.Fsmenu](n) })
 
 		menus[i] = rasm.As[*fsmenu.Fsmenu](menu)

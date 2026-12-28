@@ -8,10 +8,12 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -56,14 +58,14 @@ func TestArea_Editor(t *testing.T) {
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
 
-	require.Len(t, a.Kids, 4)
+	require.Equal(t, 4, a.ChildCount())
 
 	hdr := rasm.As[*areaheader.Areaheader](a.RegionByName(RegionHeader))
 	require.NotNil(t, hdr)
 	require.Equal(t, "areaheader", hdr.Type())
-	require.Same(t, header.BaseWidget(), hdr.Kids[0])
+	require.Same(t, header.BaseWidget(), hdr.ChildBase(0))
 
-	require.Same(t, body.Widget, a.RegionByName(RegionWindow))
+	require.Same(t, body.Widget(), a.RegionByName(RegionWindow))
 	require.Same(t, sideContent, a.RegionByName(RegionSidebar))
 
 	require.Equal(t, RegionSidebar, RegionName(sideContent))
@@ -91,6 +93,26 @@ func TestArea_Editor(t *testing.T) {
 
 	require.Empty(t, RegionName(nil))
 	require.Zero(t, RegionSize(nil))
+}
+
+func TestRegionSetHotkey(t *testing.T) {
+	a := New("editor", areaBody("body"), Opt{})
+	side := sidebar.New(sidebar.Opt{})
+	require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Hotkey: "Ctrl+n"}))
+
+	s := coretest.New(a, 600, 400)
+
+	defer s.Close()
+
+	require.False(t, RegionSetHotkey(side, "ctrol+n"))
+	require.Equal(t, "Ctrl+n", RegionHotkey(side))
+	s.Key("n", "n", 0)
+	require.False(t, RegionHidden(side))
+	s.Key("", "n", input.Ctrl)
+	require.True(t, RegionHidden(side))
+	require.True(t, RegionSetHotkey(side, ""))
+	s.Key("", "n", input.Ctrl)
+	require.True(t, RegionHidden(side))
 }
 
 func TestArea_MaxRegionSize(t *testing.T) {
@@ -132,6 +154,39 @@ func TestArea_Detached(t *testing.T) {
 }
 
 func TestArea_AddRegion(t *testing.T) {
+	t.Run("a borrowed view still occupies its assigned region", func(t *testing.T) {
+		body := sidebar.New(sidebar.Opt{})
+		a := New("editor", body, Opt{})
+		footer := areaBody("footer")
+		require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
+
+		next := areaBody("next")
+		source := column.New(column.Opt{}, next)
+		s := coretest.New(a, 480, 320)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(popoverpanel.New(&a.Base, &body.Base), a, nil)
+		require.True(t, body.Borrowed())
+		require.False(t, a.Add(next))
+		require.False(t, a.AddRegion(next, RegionOpts{Region: RegionWindow}))
+		require.False(t, RegionSetName(footer, RegionWindow))
+		require.Same(t, source, next.ParentWidget())
+
+		s.Ctx.Popups.CloseAll()
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Same(t, footer, a.Region(RgnFooter))
+	})
+
+	t.Run("literal main view", func(t *testing.T) {
+		body := &text.Text{Text: "Editor"}
+		a := New("editor", body, Opt{})
+		require.Same(t, body, a.RegionByName(RegionWindow))
+		require.Same(t, a, body.ParentWidget())
+		require.Same(t, &body.Base, body.OwnerBase())
+	})
+
 	a := New("editor", areaBody("main"), Opt{})
 	footer := areaBody("footer")
 	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))

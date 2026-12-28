@@ -17,6 +17,7 @@ import (
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	rasm.ChangeHook
 	caption     text.Text
@@ -28,8 +29,8 @@ type Hotkey struct {
 // New creates a shortcut field that begins capture on click.
 func New(title, value string, o Opt) *Hotkey {
 	w := &Hotkey{Label: title, Text: value, placeholder: o.Placeholder}
-	rasm.InitBase(w)
-	w.caption.InitCaption(&w.Base)
+	rasm.InitBase(w, w.children.Component())
+	w.caption.InitCaption(&w.children)
 
 	w.SetTooltip(o.Tooltip)
 	o.Apply(w)
@@ -201,22 +202,18 @@ func (w *Hotkey) Key(e *input.Event) int {
 		return 0
 	}
 
-	ctx := w.Ctx()
-	if input.KeysymIs(e.Keysym, "Escape") {
-		if ctx != nil {
-			ctx.Focus = nil
-		}
+	if isModifier(e.Keysym) {
+		return 1
+	}
 
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		ctx.EndEdit(false)
+	} else {
 		w.FinishEdit(false)
-	} else if !isModifier(e.Keysym) {
-		buf := keyLabel(e)
+	}
 
-		if ctx != nil {
-			ctx.Focus = nil
-		}
-
-		w.FinishEdit(false)
-		w.FromText(buf)
+	if !input.KeysymIs(e.Keysym, "Escape") {
+		w.FromText(keyLabel(e))
 	}
 
 	return 1

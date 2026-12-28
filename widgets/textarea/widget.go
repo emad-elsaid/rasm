@@ -34,7 +34,6 @@ type TextSpan struct {
 
 type textareaData struct {
 	text                       string
-	len                        int
 	caret                      int
 	anchor                     int // < 0: no selection
 	upstream, anchorUpstream   bool
@@ -90,13 +89,13 @@ var (
 func New(value string, o Opt) *Textarea {
 	n := &Textarea{}
 	rasm.InitBase(n)
-	n.Init(value, o)
+	n.Configure(value, o)
 
 	return n
 }
 
-// Init initializes a zero-value embedded textarea after rasm.InitBase binds its owner.
-func (w *Textarea) Init(value string, o Opt) {
+// Configure sets up a zero-value embedded textarea after rasm.InitBase binds its owner.
+func (w *Textarea) Configure(value string, o Opt) {
 	w.Rows = 8
 	w.onSubmit, w.submitMods = o.OnSubmit, o.SubmitMods
 	w.onPasteImage, w.onDropFiles = o.OnPasteImage, o.OnDropFiles
@@ -141,7 +140,7 @@ func (w *Textarea) TextValue() string {
 	return taSync(rasm.RendererOf(w), w).text
 }
 
-// SetTextValue replaces the buffer without notifying listeners.
+// SetTextValue silently replaces the buffer, rounding the retained byte offset down to a grapheme boundary.
 func (w *Textarea) SetTextValue(s string) {
 	w.Stale()
 	w.replaceText(s)
@@ -258,6 +257,9 @@ func (w *Textarea) HTMLMode() bool {
 }
 
 func taRefresh(rd *rasm.Renderer, n *Textarea) {
+	n.caret = n.editOffset(n.caret)
+	n.anchor = -1
+
 	if !taReflowEdit(rd, n) {
 		taReindex(rd, n)
 	}
@@ -278,19 +280,28 @@ func taChanged(rd *rasm.Renderer, n *Textarea) {
 	rasm.Emit(n, rasm.EvChange, nil, float64(t.caret), 0)
 }
 
+func (t *textareaData) editOffset(off int) int {
+	if off <= 0 || off >= len(t.text) {
+		return scalar.Clamp(off, 0, len(t.text))
+	}
+
+	// Step back from the next byte so an existing boundary stays put.
+	start, _ := text.StrCursorStepPrevUTF8(t.text, off+1)
+
+	return start
+}
+
 // taInsertRaw keeps spans attached to their text.
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 
-	off = scalar.Clamp(off, 0, t.len)
 	t.prefix = min(t.prefix, off)
-	t.suffix = min(t.suffix, t.len-off)
+	t.suffix = min(t.suffix, len(t.text)-off)
 
 	t.newlines += strings.Count(s, "\n")
 
 	t.text = t.text[:off] + s + t.text[off:]
 
-	t.len += n
 	for i := range t.spans {
 		if t.spans[i].Start >= off {
 			t.spans[i].Start += n
@@ -303,16 +314,13 @@ func taInsertRaw(t *textareaData, off int, s string) {
 }
 
 func taDeleteRaw(t *textareaData, a, b int) {
-	a = scalar.Clamp(a, 0, t.len)
-	b = scalar.Clamp(b, a, t.len)
 	t.prefix = min(t.prefix, a)
-	t.suffix = min(t.suffix, t.len-b)
+	t.suffix = min(t.suffix, len(t.text)-b)
 
 	t.newlines -= strings.Count(t.text[a:b], "\n")
 
 	t.text = t.text[:a] + t.text[b:]
 
-	t.len -= b - a
 	for i := range t.spans {
 		s := &t.spans[i]
 		if s.Start >= b {
@@ -329,37 +337,33 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	}
 }
 
-// Insert inserts text at a byte offset.
+// Insert inserts text at a byte offset rounded down to a grapheme boundary.
 func Insert(n *Textarea, off int, s string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	off = scalar.Clamp(off, 0, t.len)
+	off = t.editOffset(off)
 	taInsertRaw(t, off, s)
 
 	if t.caret >= off {
 		t.caret += len(s)
 	}
 
-	t.anchor = -1
-
 	taRefresh(rd, n)
 }
 
-// Delete removes the text between two byte offsets.
+// Delete removes text between byte offsets rounded down to grapheme boundaries.
 func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	a = scalar.Clamp(a, 0, t.len)
-	b = scalar.Clamp(b, a, t.len) // a reversed range deletes nothing
+	a = t.editOffset(a)
+	b = max(a, t.editOffset(b))
 	taDeleteRaw(t, a, b)
 
 	if t.caret > a {
 		t.caret = max(a, t.caret-(b-a))
 	}
-
-	t.anchor = -1
 
 	taRefresh(rd, n)
 }
@@ -388,7 +392,7 @@ func Caret(n *Textarea) int {
 	return taSync(rasm.RendererOf(n), n).caret
 }
 
-// SetCaret moves the caret to a byte offset.
+// SetCaret moves the caret to a byte offset rounded down to a grapheme boundary.
 func SetCaret(n *Textarea, off int) {
 	t := taSync(rasm.RendererOf(n), n)
 
@@ -627,14 +631,11 @@ func (w *Textarea) Key(e *input.Event) int {
 
 	switch {
 	case input.KeysymIs(ks, "Escape"):
-		ctx.Focus = nil
-		t.anchor = -1
-
-		w.Invalidate()
+		ctx.EndEdit(false)
 
 		return 1
 	case ctrl && input.KeysymIs(ks, "a"):
-		SetSelection(w, 0, t.len)
+		SetSelection(w, 0, len(t.text))
 	case ctrl && (input.KeysymIs(ks, "c") || input.KeysymIs(ks, "x")):
 		if a, b, sel := w.selection(); sel {
 			ctx.Clipboard.Set(t.text[a:b])
@@ -663,7 +664,6 @@ func (w *Textarea) Key(e *input.Event) int {
 
 		taReplaceSelection(rd, w, ins)
 
-		t.anchor = -1
 		edited = true
 	}
 
@@ -744,7 +744,7 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	return text.Selection(t.anchor, t.caret)
 }
 
-// SetSelection selects text between two byte offsets.
+// SetSelection selects text between byte offsets rounded down to grapheme boundaries.
 func SetSelection(n *Textarea, a, b int) {
 	t := taSync(rasm.RendererOf(n), n)
 
@@ -770,7 +770,7 @@ func See(n *Textarea, off int) {
 
 func (w *Textarea) see(off int) {
 	t := taSync(rasm.RendererOf(w), w)
-	line := taLineOf(t, scalar.Clamp(off, 0, t.len))
+	line := taLineOf(t, scalar.Clamp(off, 0, len(t.text)))
 	vis := visibleLines(w)
 
 	if line < t.scroll {
@@ -792,13 +792,10 @@ func SetText(n *Textarea, s string) bool {
 func (w *Textarea) replaceText(s string) {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
-	taDeleteRaw(t, 0, t.len)
+	taDeleteRaw(t, 0, len(t.text))
 
 	t.spans = nil
 	taInsertRaw(t, 0, s)
-
-	t.caret = min(t.caret, t.len)
-	t.anchor = -1
 
 	taRefresh(rd, w)
 }
@@ -813,7 +810,7 @@ func taMove(t *textareaData, to, line int, extend bool) {
 		t.anchor = -1
 	}
 
-	t.caret = scalar.Clamp(to, 0, t.len)
+	t.caret = t.editOffset(to)
 	t.upstream = line >= 0 && line+1 < t.nlines && t.lines[line+1] == t.caret
 }
 
@@ -829,7 +826,6 @@ func taDeleteSelection(rd *rasm.Renderer, n *Textarea) bool {
 	taDeleteRaw(t, a, b)
 
 	t.caret = a
-	t.anchor = -1
 
 	return true
 }
@@ -898,16 +894,57 @@ func taDrawLineSpans(
 
 	taBackgrounds(rd, s, spans, offset, x, line, layout)
 
+	if layout != nil {
+		taDrawClipped(rd, layout, s, spans, offset, x, base, def)
+
+		return
+	}
+
+	var blank string
+
 	for pos := offset; pos < offset+len(s); {
 		next, ink := taForeground(spans, pos, offset+len(s))
+		start := pos - offset
+		part := s[start : next-offset]
 
-		if layout == nil {
-			taPaintLine(rd, x+rd.TextWidth(s[:pos-offset], false), base, s[pos-offset:next-offset], ink, def, nil)
+		pos = next
 
-			pos = next
+		if part == blank {
+			continue
+		}
+
+		if taBlank(rd, part) {
+			blank = part
 
 			continue
 		}
+
+		taPaintLine(rd, x+rd.TextWidth(s[:start], false), base, part, ink, def, nil)
+	}
+}
+
+func taDrawClipped(
+	rd *rasm.Renderer,
+	layout *text.Run,
+	s string,
+	spans []TextSpan,
+	offset int,
+	x, base float32,
+	def [4]uint8,
+) {
+	var pending *[4]float32
+
+	left, right := 0, 0
+	flush := func() {
+		if left < right {
+			rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
+			taPaintLine(rd, x, base, s, pending, def, layout)
+			rd.ClipPop()
+		}
+	}
+
+	for pos := offset; pos < offset+len(s); {
+		next, ink := taForeground(spans, pos, offset+len(s))
 
 		if pos == offset && next == offset+len(s) {
 			taPaintLine(rd, x, base, s, ink, def, layout)
@@ -916,18 +953,51 @@ func taDrawLineSpans(
 		}
 
 		for l, r := range layout.Selection(pos-offset, next-offset) {
-			left, right := scalar.IRound(x+l), scalar.IRound(x+r)
-			if right <= rd.Clip.Min.X || left >= rd.Clip.Max.X {
+			a, b := scalar.IRound(x+l), scalar.IRound(x+r)
+			if b <= rd.Clip.Min.X || a >= rd.Clip.Max.X || a >= b {
 				continue
 			}
 
-			rd.ClipPush(left, rd.Clip.Min.Y, right-left, rd.Clip.Dy())
-			taPaintLine(rd, x, base, s, ink, def, layout)
-			rd.ClipPop()
+			// Join touching clips in either direction, preserving overlapping grapheme draws.
+			if (a == right || b == left) && taSameInk(ink, pending) {
+				left, right = min(a, left), max(b, right)
+
+				continue
+			}
+
+			flush()
+
+			left, right, pending = a, b, ink
 		}
 
 		pos = next
 	}
+
+	flush()
+}
+
+func taSameInk(a, b *[4]float32) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
+func taBlank(rd *rasm.Renderer, s string) bool {
+	if strings.Trim(s, " \t") != "" || rd.UsesBackendMetrics() || rd.R.Alpha() && rd.TextMode()&text.TextLCD != 0 {
+		return false
+	}
+
+	// A custom face may have visible space glyphs.
+	run := rd.TextLayout(s, false)
+	if _, _, _, _, _, ok := run.Mask(); ok || run == nil {
+		return false
+	}
+
+	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+		_, _, _, _, _, ok := run.Shadow().Mask()
+
+		return !ok
+	}
+
+	return true
 }
 
 func taForeground(spans []TextSpan, pos, end int) (int, *[4]float32) {
@@ -1095,7 +1165,7 @@ func taHorizontal(rd *rasm.Renderer, n *Textarea, right, ctrl, shift bool) {
 		return
 	}
 
-	next := start + layout.Move(t.caret-start, right)
+	next := t.editOffset(start + layout.Move(t.caret-start, right))
 	forward := right != (layout.Direction() == gpu.FontRTL)
 
 	switch {
@@ -1174,7 +1244,7 @@ func taDeleteKey(rd *rasm.Renderer, n *Textarea, e *input.Event) bool {
 	}
 
 	forward := input.KeysymIs(e.Keysym, "Delete")
-	if (forward && t.caret >= t.len) || (!forward && t.caret <= 0) {
+	if (forward && t.caret >= len(t.text)) || (!forward && t.caret <= 0) {
 		return false
 	}
 
@@ -1329,7 +1399,7 @@ func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
 	a := 0
 	for {
 		b := a
-		for b < t.len && t.text[b] != '\n' {
+		for b < len(t.text) && t.text[b] != '\n' {
 			b++
 		}
 
@@ -1362,7 +1432,7 @@ func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
 			}
 		}
 
-		if b >= t.len {
+		if b >= len(t.text) {
 			break
 		}
 
@@ -1423,7 +1493,7 @@ func taReflowEdit(rd *rasm.Renderer, n *Textarea) bool {
 	}
 
 	start := strings.LastIndexByte(t.text[:t.prefix], '\n') + 1
-	end := t.len - t.suffix
+	end := len(t.text) - t.suffix
 	tail, _, found := strings.Cut(t.text[end:], "\n")
 
 	end += len(tail)
@@ -1444,10 +1514,10 @@ func taReflowEdit(rd *rasm.Renderer, n *Textarea) bool {
 		wrap = max(1, wrap-taBarW(n)-taBarPad(n))
 	}
 
-	part := textareaData{text: t.text[start:end], len: end - start}
+	part := textareaData{text: t.text[start:end]}
 	taSplit(rd, &part, wrap, true)
 
-	delta := t.len - t.indexedLen
+	delta := len(t.text) - t.indexedLen
 	first, _ := slices.BinarySearch(t.lines, start)
 	last, _ := slices.BinarySearch(t.lines, end-delta+1)
 	count := t.nlines - (last - first) + len(part.lines)
@@ -1462,7 +1532,7 @@ func taReflowEdit(rd *rasm.Renderer, n *Textarea) bool {
 }
 
 func taSpliceLines(t, part *textareaData, first, last, start int) {
-	delta := t.len - t.indexedLen
+	delta := len(t.text) - t.indexedLen
 
 	for i := range part.lines {
 		part.lines[i] += start
@@ -1497,7 +1567,7 @@ func plainWords(s string) bool {
 
 func taReflowWords(rd *rasm.Renderer, n *Textarea) bool {
 	t := &n.textareaData
-	end := t.len - t.suffix
+	end := len(t.text) - t.suffix
 
 	if end < t.prefix || t.suffix == 0 || !plainWords(t.text[t.prefix:end]) {
 		return false
@@ -1514,17 +1584,17 @@ func taReflowWords(rd *rasm.Renderer, n *Textarea) bool {
 	visible := visibleLines(n)
 
 	if n.H > 0 && t.nlines > visible {
-		sample := t.text[:min(t.len, 4096)]
-		if taSplit(rd, &textareaData{text: sample, len: len(sample)}, wrap, false) <= visible {
+		sample := t.text[:min(len(t.text), 4096)]
+		if taSplit(rd, &textareaData{text: sample}, wrap, false) <= visible {
 			return false
 		}
 
 		wrap = max(1, wrap-taBarW(n)-taBarPad(n))
 	}
 
-	delta := t.len - t.indexedLen
+	delta := len(t.text) - t.indexedLen
 	stop := end + min(t.suffix, 2048)
-	part := textareaData{text: t.text[start:stop], len: stop - start}
+	part := textareaData{text: t.text[start:stop]}
 	taSplit(rd, &part, wrap, true)
 
 	for i, off := range part.lines {
@@ -1572,7 +1642,9 @@ func taSpliceContext(t, part *textareaData, first, last int) {
 }
 
 func taIndexed(t *textareaData) {
-	t.indexedLen, t.prefix, t.suffix = t.len, t.len, t.len
+	n := len(t.text)
+
+	t.indexedLen, t.prefix, t.suffix = n, n, n
 	t.upstream = t.upstream && taSoftBoundary(t, t.caret)
 	t.anchorUpstream = t.anchorUpstream && taSoftBoundary(t, t.anchor)
 }
@@ -1632,7 +1704,7 @@ func taLineEnd(t *textareaData, line int) int {
 		return t.lines[line+1] - 1
 	}
 
-	return t.len
+	return len(t.text)
 }
 
 // taLineHardEnd reports whether a newline rather than wrapping ends the line.
@@ -1689,10 +1761,12 @@ func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) (offset, row int) {
 	t := taSync(rd, n)
 	line := scalar.Clamp((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
-	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3))), line
+	offset = taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
+
+	return t.editOffset(offset), line
 }
 
-// IndexAt maps window coordinates to a byte offset.
+// IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.
 func IndexAt(n *Textarea, x, y int) int {
 	offset, _ := taOffsetAt(rasm.RendererOf(n), n, x, y)
 

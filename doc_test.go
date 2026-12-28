@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -346,7 +347,12 @@ func TestBase_BaseWidget(t *testing.T) {
 		"checkbox": {"SetIcon", "SetMin", "SetText"},
 		"textarea": {"SetMask", "SetPlaceholder", "SetLive", "SetIcon"},
 		"hotkey":   {"SetMask", "SetPlaceholder", "SetLive"},
-		"list":     {"SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"list":     {"ConfigureModel", "SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"tree":     {"ConfigureModel", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks"},
+		"table": {
+			"ConfigureModel", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks",
+			"SetMark", "SetSelMode", "SetIcons", "BeginRename", "ActiveEdit",
+		},
 		"dropdown": {"SetInteger", "SetSuffix", "SetMax"},
 		"panel":    {"SetValue", "SetDefault", "SetRows"},
 		"meter":    {"SetPrecision", "SetSuffix", "SetInteger"},
@@ -404,11 +410,15 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate sample for %s", name)
-			require.Equal(t, name, strings.ReplaceAll(rasm.BaseOf(w).Type(), "_", ""), "widget identity: %T", w)
+
+			base := w.BaseWidget()
+			w.Init()
+			require.Same(t, w, base.Widget())
+			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
 			samples[name] = true
 
-			rasm.BaseOf(w).Free()
+			base.Free()
 		}
 
 		for _, dir := range dirs {
@@ -479,6 +489,54 @@ func ExampleContext() {
 	fmt.Println(ctx.Clipboard.Get())
 
 	// Output: hello
+}
+
+func ExampleContext_Bind() {
+	rows := list.New([]string{"Mail", "Notes"}, 0, list.Opt{})
+	root := column.New(column.Opt{}, rows)
+	s := coretest.New(root, 320, 160)
+	a11y.Install(s.Ctx)
+	s.Frame()
+
+	remove := s.Ctx.Bind("ctrl+n", func() { rows.SetValue(1) })
+	s.Key("", "n", input.Ctrl)
+
+	if selected := int(rows.ScalarValue()); selected >= 0 {
+		fmt.Print(rows.ItemText(selected), " ")
+	}
+
+	remove()
+	rows.ClearSelection()
+	s.Key("", "n", input.Ctrl)
+	fmt.Print(rows.ScalarValue(), " ")
+
+	var request a11y.Request
+
+	nodes, _ := a11y.Tree(s.Ctx, "")
+	for _, node := range nodes {
+		if node.Name == "Notes" {
+			request = a11y.Request{ID: node.ID, Action: a11y.Click}
+
+			break
+		}
+	}
+
+	fmt.Print(a11y.Action(s.Ctx, &request), " ")
+	root.Remove(rows)
+	root.Add(list.New([]string{"Mail", "Notes"}, 0, list.Opt{}))
+	s.Frame()
+	a11y.Tree(s.Ctx, "")
+	fmt.Print(a11y.Action(s.Ctx, &request), " ")
+	s.Close()
+
+	next := coretest.New(root, 320, 160)
+
+	defer next.Close()
+
+	next.Frame()
+	fmt.Println(root.Ctx() == next.Ctx)
+
+	// Output: Notes -1 true false true
 }
 
 func checkAbsentAPI(t *testing.T, name string, ptr *types.Pointer, scope *types.Scope, methods []string) {
@@ -980,6 +1038,9 @@ func samplePanels() []rasm.Widget {
 	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
 	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
+	body := content()
+	preview := popoverpanel.New(nil, &body.Base)
+	preview.Add(body)
 
 	return []rasm.Widget{
 		menu.New(actions, menu.Opt{}),
@@ -995,7 +1056,7 @@ func samplePanels() []rasm.Widget {
 		pathfield.New("File", "scene.png", pathfield.Opt{}),
 		pie.New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
 		popover.New("Options", popover.Opt{}, content()),
-		popoverpanel.New(&content().Base, &content().Base),
+		preview,
 		progress.New(0.6, progress.Opt{}),
 		propertyinspector.New(
 			[]propertyinspector.Field{
@@ -1081,8 +1142,8 @@ func sampleBrowser(dir string) rasm.Widget {
 	w := filebrowser.New(dir, filebrowser.Opt{})
 	w.SetSearch("missing-asset")
 
-	for _, child := range w.Kids {
-		if field, ok := child.Widget.(*textfield.TextField); ok {
+	for child := range w.Children() {
+		if field, ok := child.(*textfield.TextField); ok {
 			field.Text = "Assets"
 		}
 	}

@@ -3,181 +3,178 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewChat(t *testing.T) {
-	t.Run("reverse over table padding after a long reply", func(t *testing.T) {
-		c := newChat()
-		defer c.app.Close()
+type measuredRow struct {
+	flex.Flex
+	measures *int
+}
 
-		_, drawErr := c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
+func (r *measuredRow) Measure(rd *rasm.Renderer) (width, height float32) {
+	*r.measures++
+
+	return r.Flex.Measure(rd)
+}
+
+func TestChat_View(t *testing.T) {
+	t.Run("reverse over table padding after a long reply", func(t *testing.T) {
+		c := new(chat)
+		s := coretest.New(c.view(c.message), 640, 480)
+
+		defer s.Close()
+
+		s.Frame()
 
 		for _, prompt := range []string{"/table", "/long"} {
 			c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
 			c.appendBatch(reply(prompt))
-
-			_, err := c.app.Render(640, 480, false)
-			require.NoError(t, err)
+			s.Frame()
 		}
 
 		v := c.history
-		for steps := 0; len(v.Kids[0].Kids) < 3; steps++ {
+		for steps := 0; v.Child(0).BaseWidget().ChildCount() < 3; steps++ {
 			require.Less(t, steps, 100)
 
-			row := v.Kids[0]
+			row := v.Child(0).BaseWidget()
 			bottom := row.Y + row.H
-			c.app.Ctx.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
-
-			_, err := c.app.Render(640, 480, false)
-			require.NoError(t, err)
+			s.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
+			s.Frame()
 			require.Equal(t, bottom+24, row.Y+row.H)
 		}
 
-		table := c.history.Kids[0]
-		require.Greater(t, len(table.Kids), 2)
-
-		cell := table.Kids[len(table.Kids)-1]
+		table := v.Child(0).BaseWidget()
+		cell := table.Child(table.ChildCount() - 1).BaseWidget()
 		x, y := cell.X+5, v.Y+20
-		c.app.Ctx.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
-
-		_, drawErr = c.app.Render(640, 480, false)
-		require.NoError(t, drawErr)
+		s.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
+		s.Frame()
 		require.Equal(t, y+2, cell.Y)
 
-		before := c.history.ScrollPos()
-
+		before := v.ScrollPos()
 		require.Positive(t, before)
-		c.app.Ctx.ScrollPx(x, y, 0, -5, 0)
-
-		_, drawErr = c.app.Render(640, 480, false)
-		require.NoError(t, drawErr)
-		require.Equal(t, before+5, c.history.ScrollPos())
-		c.app.Ctx.ScrollPx(x, y, 0, 5, 0)
-
-		_, drawErr = c.app.Render(640, 480, false)
-		require.NoError(t, drawErr)
-		require.Equal(t, before, c.history.ScrollPos())
+		s.ScrollPx(x, y, 0, -5, 0)
+		s.Frame()
+		require.Equal(t, before+5, v.ScrollPos())
+		s.ScrollPx(x, y, 0, 5, 0)
+		s.Frame()
+		require.Equal(t, before, v.ScrollPos())
 	})
 
 	t.Run("horizontal drift cannot reverse vertical scroll", func(t *testing.T) {
-		c := newChat()
-		defer c.app.Close()
+		c := new(chat)
+		s := coretest.New(c.view(c.message), 640, 480)
+
+		defer s.Close()
 
 		c.appendBatch(reply("/long"))
-
-		_, drawErr := c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
+		s.Frame()
 
 		v := c.history
 		before := v.ScrollPos()
 		require.Positive(t, before)
-		c.app.Ctx.ScrollPx(v.X+10, v.Y+10, 6, 3, 0)
-
-		_, drawErr = c.app.Render(640, 480, false)
-
-		require.NoError(t, drawErr)
+		s.ScrollPx(v.X+10, v.Y+10, 6, 3, 0)
+		s.Frame()
 		require.Equal(t, before-3, v.ScrollPos())
 	})
 
-	t.Run("copy while the active response grows", func(t *testing.T) {
-		clock := coretest.New(column.New(column.Opt{}), 640, 480)
-		defer clock.Close()
+	t.Run("copy and scroll while prepending to a live response", func(t *testing.T) {
+		ready, resume, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		c := &chat{produce: func(reply string, tokens chan<- string, stop <-chan struct{}) {
+			defer close(done)
+			defer close(tokens)
 
-		c := newChat()
+			header, body, _ := strings.Cut(reply, "\n")
+			tokens <- header
 
-		defer c.app.Close()
+			close(ready)
+
+			select {
+			case <-resume:
+				tokens <- "\n" + body
+			case <-stop:
+			}
+		}}
+
+		measures := 0
+		root := c.view(func(i int) rasm.Widget {
+			row := &measuredRow{measures: &measures}
+			row.InitFor(row, flex.Opt{Direction: flex.Column}, []rasm.Widget{c.message(i)})
+
+			return row
+		})
+		s := coretest.New(root, 640, 480)
+
+		defer s.Close()
 		defer c.stop()
 
-		c.app.Ctx.SetHost(clock.Ctx.Host)
+		s.Ctx.FocusNode(c.prompt)
+		s.Frame()
+		s.Key("/ta", "", 0)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		s.Key("", "Tab", 0)
+		require.Zero(t, s.Ctx.Popups.Len())
 
-		_, drawErr := c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
-		c.send("/long")
-
-		_, drawErr = c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
-
-		rows := c.history.Kids
-		heading := rows[len(rows)-1].Kids[0]
-
-		x, y := heading.X+2, heading.Y+heading.H/2
-		c.app.Press(x, y, 0)
-		c.app.Release(x, y, 0)
-		c.app.Key("", "a", 0, input.Ctrl)
-		require.Same(t, heading, c.app.Ctx.Focus)
-		time.Sleep(40 * time.Millisecond)
-		clock.Advance(time.Second)
-
-		_, drawErr = c.app.Render(640, 480, false)
-		require.NoError(t, drawErr)
-
-		c.app.Key("", "c", 0, input.Ctrl)
-		require.Equal(t, "Assistant", clock.Clipboard())
-		c.app.Key("", "Escape", 0, 0)
-		clock.Advance(time.Second)
-		require.NotEqual(t, "### Assistant\n", c.blocks[2].text)
-	})
-
-	t.Run("prepend history while streaming", func(t *testing.T) {
-		clock := coretest.New(column.New(column.Opt{}), 640, 480)
-		defer clock.Close()
-
-		c := newChat()
-
-		defer c.app.Close()
-		defer c.stop()
-
-		c.app.Ctx.SetHost(clock.Ctx.Host)
-
-		_, drawErr := c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
-		c.app.Key("/ta", "", 0, 0)
-		require.Equal(t, 1, c.app.Ctx.Popups.Len())
-		c.app.Key("", "Tab", 0, 0)
-		require.Zero(t, c.app.Ctx.Popups.Len())
-		c.app.Key("", "Return", 0, input.Shift)
+		s.Key("", "Return", input.Shift)
 		require.Equal(t, "/table \n", c.prompt.TextValue())
-
-		c.app.Key("", "Return", 0, 0)
+		s.Key("", "Return", 0)
 		require.Empty(t, c.prompt.TextValue())
-		require.Len(t, c.blocks, 3)
+		require.NotNil(t, c.cancel)
+		s.Frame()
+
+		heading := c.latest.Child(0).BaseWidget()
+		s.Click(heading.X+2, heading.Y+heading.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		require.Same(t, heading, s.Focus())
+		<-ready
+		s.Advance(time.Second / 60)
+		s.Frame()
+		require.Equal(t, "### Assistant\n", c.blocks[2].text)
+
+		s.Key("", "c", input.Ctrl)
+		require.Equal(t, "Assistant", s.Clipboard())
+		s.Key("", "Escape", 0)
+		s.Advance(time.Second / 60)
+		s.Frame()
+		require.Equal(t, "### Assistant\n| Stage | Owner |", c.blocks[2].text)
 		require.NotNil(t, c.cancel)
 
-		c.app.Key("", "p", 0, input.Ctrl|input.Shift)
-		require.Equal(t, 1, c.app.Ctx.Popups.Len())
-		c.app.Key("older", "", 0, 0)
-		c.app.Key("", "Return", 0, 0)
+		s.Key("", "p", input.Ctrl|input.Shift)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		s.Key("older", "", 0)
+		s.Key("", "Return", 0)
+		s.Frame()
 		require.Len(t, c.blocks, 10003)
 
-		_, drawErr = c.app.Render(640, 480, true)
-		require.NoError(t, drawErr)
-		require.Less(t, len(c.history.Kids), 100)
+		v := c.history
+		before := v.ScrollPos()
+		s.ScrollPx(v.X+10, v.Y+20, 0, 48, 0)
+		s.Frame()
+		require.Less(t, v.ScrollPos(), before)
 
-		deadline := time.Now().Add(5 * time.Second)
-		for c.cancel != nil && time.Now().Before(deadline) {
-			time.Sleep(time.Second / 60)
-			clock.Advance(time.Second / 60)
+		anchor := v.Child(0).BaseWidget()
+		y := anchor.Y
 
-			_, err := c.app.Render(640, 480, false)
-			require.NoError(t, err)
-		}
-
+		close(resume)
+		<-done
+		s.Advance(time.Second / 60)
+		s.Frame()
 		require.Nil(t, c.cancel)
 		require.Equal(t, "### Assistant\n"+reply("/table"), c.blocks[10002].text)
+		require.Same(t, anchor, v.Child(0).BaseWidget())
+		require.Equal(t, y, anchor.Y)
+		require.Less(t, measures, 100)
 
 		c.appendBatch("\n")
 		c.appendBatch("\nFirst paragraph\n\nSecond paragraph")
-
-		_, drawErr = c.app.Render(640, 480, false)
-		require.NoError(t, drawErr)
+		s.Frame()
 		require.Len(t, c.blocks, 10005)
 		require.Equal(t, "First paragraph", c.blocks[10003].text)
 		require.Equal(t, "Second paragraph", c.blocks[10004].text)

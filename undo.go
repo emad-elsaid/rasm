@@ -89,7 +89,7 @@ func RecordUndoPair(w Widget, a, b float64) {
 		return
 	}
 
-	pair, ok := n.Widget.(numericPair)
+	pair, ok := n.widget.(numericPair)
 	if !ok {
 		return
 	}
@@ -166,7 +166,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 func undoCapture(u *undoEntry, slot int) bool {
 	switch u.kind {
 	case UndoNumber:
-		value, ok := u.node.Widget.(scalarValue)
+		value, ok := u.node.widget.(scalarValue)
 		if !ok {
 			return false
 		}
@@ -177,7 +177,7 @@ func undoCapture(u *undoEntry, slot int) bool {
 			u.numbers = new([2][]float64)
 		}
 
-		switch field := u.node.Widget.(type) {
+		switch field := u.node.widget.(type) {
 		case numericValues:
 			u.numbers[slot] = field.Values()
 		case numericPair:
@@ -188,14 +188,14 @@ func undoCapture(u *undoEntry, slot int) bool {
 			return false
 		}
 	case UndoText:
-		field, ok := u.node.Widget.(undoTextField)
+		field, ok := u.node.widget.(undoTextField)
 		if !ok {
 			return false
 		}
 
 		u.t[slot] = field.TextValue()
 	case UndoColor:
-		color, ok := u.node.Widget.(colorValue)
+		color, ok := u.node.widget.(colorValue)
 		if !ok {
 			return false
 		}
@@ -208,27 +208,25 @@ func undoCapture(u *undoEntry, slot int) bool {
 	return true
 }
 
-func undoApply(h *History, u *undoEntry, slot int) {
+func undoApply(u *undoEntry, slot int) {
 	n := u.node
-
-	h.applying = true
 
 	switch u.kind {
 	case UndoNumber:
-		if v, ok := n.Widget.(scalarValue); ok {
+		if v, ok := n.widget.(scalarValue); ok {
 			v.SetValue(u.v[slot])
 		}
 	case UndoNumbers:
 		values := u.numbers[slot]
 
-		switch v := n.Widget.(type) {
+		switch v := n.widget.(type) {
 		case numericValues:
 			v.SetValues(values)
 		case numericPair:
 			v.SetValues(values[0], values[1])
 		}
 	case UndoText:
-		field, ok := n.Widget.(undoTextField)
+		field, ok := n.widget.(undoTextField)
 		if !ok {
 			break
 		}
@@ -240,10 +238,8 @@ func undoApply(h *History, u *undoEntry, slot int) {
 			field.SetValueString(u.t[slot])
 		}
 	default:
-		if v, ok := n.Widget.(colorValue); ok {
+		if v, ok := n.widget.(colorValue); ok {
 			v.SetValueColor(u.c[slot])
 		}
 	}
-
-	h.applying = false
 }

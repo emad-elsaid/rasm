@@ -23,6 +23,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
+	imagewidget "github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/stretchr/testify/require"
 )
 
@@ -165,21 +167,27 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, ctx.HitAt(15, 105))
 
-		player.Seek(player.Duration() / 2)
-		require.True(t, ctx.NeedsRender())
+		drawSeek := func(target time.Duration) {
+			player.Seek(target)
 
-		_, drawErr = ctx.Render(r, 240, 120, false)
-		require.NoError(t, drawErr)
+			for i := 0; player.seeking && i < 16; i++ {
+				require.True(t, ctx.NeedsRender())
+
+				_, drawErr = ctx.Render(r, 240, 120, false)
+				require.NoError(t, drawErr)
+			}
+
+			require.False(t, player.seeking)
+		}
+
+		drawSeek(player.Duration() / 2)
 		require.NotEqual(t, first, pixel(r, 100, 30))
 
 		later, err := src.Seek(0, io.SeekCurrent)
 		require.NoError(t, err)
 		require.Greater(t, later, pos)
 
-		player.Seek(0)
-
-		_, drawErr = ctx.Render(r, 240, 120, false)
-		require.NoError(t, drawErr)
+		drawSeek(0)
 		require.Equal(t, first, pixel(r, 100, 30))
 
 		rewound, err := src.Seek(0, io.SeekCurrent)
@@ -219,6 +227,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, file.Close())
 
 		player.Seek(time.Second)
+		player.prepare()
 		require.False(t, ended)
 		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
@@ -294,6 +303,21 @@ func advanceVideoTexture(v *Player, tex *gpu.Texture) {
 	v.Texture(tex, 48, 48)
 }
 
+func finishSeek(t *testing.T, v *Player) {
+	t.Helper()
+
+	for range 16 {
+		if !v.seeking {
+			return
+		}
+
+		v.prepare()
+		require.NoError(t, v.Err())
+	}
+
+	t.Fatal("seek did not finish")
+}
+
 func TestOpen(t *testing.T) {
 	t.Run("NilVideo", func(t *testing.T) {
 		require.Nil(t, Open(""))
@@ -333,22 +357,19 @@ func TestOpen(t *testing.T) {
 		_, _, ok := v.Size()
 		require.False(t, ok)
 
-		var (
-			states  []int
-			gotData any
-		)
+		var states []int
 
-		v.SetListener(func(_ *Player, state int, data any) {
+		v.SetListener(func(player *Player, state int) {
+			require.Same(t, v, player)
+
 			states = append(states, state)
-			gotData = data
-		}, "tag")
+		})
 
 		prev := gpu.NewTexture(1, 1, nil, 0)
 		require.Same(t, prev, v.Texture(prev, 100, 100))
 		require.Equal(t, Error, v.State())
 		require.ErrorIs(t, v.Err(), os.ErrNotExist)
 		require.Equal(t, []int{Error}, states)
-		require.Equal(t, "tag", gotData)
 
 		// The texture passed in comes back unchanged; no first frame is invented.
 		require.Same(t, prev, v.Texture(prev, 100, 100))
@@ -362,9 +383,9 @@ func TestOpen(t *testing.T) {
 
 		var states []int
 
-		v.SetListener(func(_ *Player, state int, _ any) {
+		v.SetListener(func(_ *Player, state int) {
 			states = append(states, state)
-		}, nil)
+		})
 
 		v.Pause()
 		require.NoError(t, v.Err())
@@ -397,7 +418,7 @@ func TestOpen(t *testing.T) {
 		require.Equal(t, first[:4], string(rgba[:4]), "restore an externally modified frame")
 
 		v.Seek(1520 * time.Millisecond)
-		require.NoError(t, v.Err())
+		finishSeek(t, v)
 		require.Equal(t, 1500*time.Millisecond, v.Time())
 		require.Same(t, tex, v.Texture(tex, 48, 48))
 
@@ -405,6 +426,7 @@ func TestOpen(t *testing.T) {
 		require.NotEqual(t, first, string(rgba))
 
 		v.Seek(10 * time.Second)
+		finishSeek(t, v)
 		require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 		v.Play()
 		advanceVideoTexture(v, tex)
@@ -414,6 +436,7 @@ func TestOpen(t *testing.T) {
 		require.Zero(t, v.Time())
 		v.SetLoop(true)
 		v.Seek(4 * time.Second)
+		finishSeek(t, v)
 		advanceVideoTexture(v, tex)
 		require.Zero(t, v.Time())
 		require.Equal(t, []int{Paused, Playing, Ended, Playing}, states)
@@ -483,13 +506,218 @@ func TestPlayer_Time(t *testing.T) {
 	require.Equal(t, Ended, v.State())
 }
 
+type slowReader struct {
+	*bytes.Reader
+	delay time.Duration
+	reads int
+}
+
+func (r *slowReader) Read(p []byte) (int, error) {
+	r.reads++
+	time.Sleep(r.delay)
+
+	return r.Reader.Read(p)
+}
+
 func TestPlayer_Seek(t *testing.T) {
+	t.Run("opening read consumes the first draw budget", func(t *testing.T) {
+		want := &slowReader{Reader: bytes.NewReader(videoclip.Bytes())}
+		require.NoError(t, OpenReader(want).openMovie())
+
+		for _, target := range []time.Duration{0, 3990 * time.Millisecond} {
+			src := &slowReader{Reader: bytes.NewReader(videoclip.Bytes()), delay: 5 * time.Millisecond}
+			v := OpenReader(src)
+			v.Seek(target)
+
+			pending := v.prepare()
+			require.NoError(t, v.Err())
+			require.Equal(t, want.reads, src.reads)
+			require.True(t, pending)
+			require.Nil(t, v.image.Frame)
+
+			src.delay = 0
+
+			finishSeek(t, v)
+			require.NotNil(t, v.image.Frame)
+			require.Less(t, (target - v.Time()).Abs(), time.Second/12)
+		}
+	})
+
+	t.Run("yield after a slow keyframe read", func(t *testing.T) {
+		src := &slowReader{Reader: bytes.NewReader(videoclip.Bytes())}
+		v := OpenReader(src)
+		v.prepare()
+		require.NoError(t, v.Err())
+
+		first := v.image.Frame
+
+		src.delay = 5 * time.Millisecond
+
+		v.Seek(0)
+		require.True(t, v.prepare())
+		require.Same(t, first, v.image.Frame)
+		require.NotNil(t, v.next)
+		require.Equal(t, v.origin, v.next.Timestamp)
+
+		src.delay = 0
+
+		finishSeek(t, v)
+		require.NotSame(t, first, v.image.Frame)
+		require.Zero(t, v.Time())
+	})
+
+	t.Run("suspend playback deadlines until the target is ready", func(t *testing.T) {
+		v := OpenReader(bytes.NewReader(videoclip.Bytes()))
+		v.prepare()
+
+		deadline := v.image.Deadline
+		require.NotZero(t, deadline)
+
+		v.Seek(3990 * time.Millisecond)
+		require.Zero(t, v.image.Deadline)
+		require.True(t, v.prepare())
+		require.Zero(t, v.image.Deadline)
+
+		first := v.image.Frame
+		v.advance(deadline)
+		require.Same(t, first, v.image.Frame)
+		require.Equal(t, Playing, v.State())
+		finishSeek(t, v)
+		require.NotSame(t, first, v.image.Frame)
+		require.NotZero(t, v.image.Deadline)
+	})
+
+	t.Run("coalesce before opening the reader", func(t *testing.T) {
+		src := bytes.NewReader(videoclip.Bytes())
+		v := OpenReader(src)
+		v.Seek(3990 * time.Millisecond)
+		v.Pause()
+		v.Seek(time.Second)
+
+		pos, err := src.Seek(0, io.SeekCurrent)
+		require.NoError(t, err)
+		require.Zero(t, pos)
+		require.Equal(t, Loading, v.State())
+
+		finishSeek(t, v)
+		require.NoError(t, v.Err())
+		require.Equal(t, Paused, v.State())
+		require.Equal(t, time.Second, v.Time())
+	})
+
+	t.Run("defer seek errors until drawing", func(t *testing.T) {
+		v := OpenReader(bytes.NewReader(nil))
+		v.Seek(time.Second)
+		require.NoError(t, v.Err())
+		v.prepare()
+		require.ErrorIs(t, v.Err(), ErrUnsupported)
+	})
+
+	t.Run("shared views prepare once and publish together", func(t *testing.T) {
+		a := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
+		b := New(nil, Opt{})
+		v := a.Video()
+		b.SetVideo(v, rasm.FitContain)
+
+		ctx := rasm.NewContext(row.New(row.Opt{}, a, b))
+		t.Cleanup(ctx.Free)
+
+		r := gpu.NewRaster(384, 96)
+		_, err := ctx.Render(r, 384, 96, true)
+		require.NoError(t, err)
+
+		calls := 0
+
+		v.image.Prepare = func() bool {
+			calls++
+
+			return v.prepare()
+		}
+
+		first := v.image.Frame
+		v.Seek(3990 * time.Millisecond)
+
+		requests := 0
+
+		ctx.Host = rasm.HostFuncs{RequestFunc: func() { requests++ }}
+
+		for i := range 16 {
+			require.True(t, ctx.NeedsRender())
+
+			_, err = ctx.Render(r, 384, 96, i == 0)
+			require.NoError(t, err)
+			require.Equal(t, i+1, calls)
+
+			if i == 0 {
+				require.Equal(t, 2, requests, "one redraw per visible copy")
+			}
+
+			if v.image.Frame != first {
+				break
+			}
+		}
+
+		require.False(t, v.seeking)
+
+		require.Equal(t, a.W, b.W)
+
+		for y := range 96 {
+			line := r.Pixels()[y*384 : (y+1)*384]
+			require.Equal(t, line[a.X:a.X+a.W], line[b.X:b.X+b.W])
+		}
+	})
+
+	t.Run("supersede a paused seek through a borrowed timed image", func(t *testing.T) {
+		view := New(bytes.NewReader(videoclip.Bytes()), Opt{Autoplay: new(false)})
+		v := view.Video()
+		borrower := imagewidget.New("", imagewidget.Opt{})
+		borrower.SetTimedImage(view.TimedImage(), rasm.FitContain)
+
+		ctx := rasm.NewContext(borrower)
+		t.Cleanup(ctx.Free)
+		ctx.SetAnimations(false)
+
+		r := gpu.NewRaster(192, 96)
+		_, err := ctx.Render(r, 192, 96, true)
+		require.NoError(t, err)
+
+		first := v.image.Frame
+		v.Seek(3990 * time.Millisecond)
+		require.Same(t, first, v.image.Frame)
+		require.Equal(t, 3990*time.Millisecond, v.Time())
+
+		_, err = ctx.Render(r, 192, 96, false)
+		require.NoError(t, err)
+		require.Same(t, first, v.image.Frame)
+		require.True(t, ctx.NeedsRender())
+
+		v.Seek(1990 * time.Millisecond)
+		require.Same(t, first, v.image.Frame)
+
+		for range 16 {
+			require.True(t, ctx.NeedsRender())
+
+			_, err = ctx.Render(r, 192, 96, false)
+			require.NoError(t, err)
+
+			if v.image.Frame != first {
+				break
+			}
+		}
+
+		require.NoError(t, v.Err())
+		require.LessOrEqual(t, (v.Time() - 23*time.Second/12).Abs(), time.Microsecond)
+		require.Equal(t, Paused, v.State())
+		require.Zero(t, v.image.Deadline)
+	})
+
 	v := Open("../../internal/videoclip/sample.mp4")
+	v.SetRate(2)
 	v.Seek(3990 * time.Millisecond)
+	finishSeek(t, v)
 	require.NoError(t, v.Err())
 	require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 	v.SetLoop(true)
-	v.SetRate(2)
 	v.prepare()
 
 	due := v.due

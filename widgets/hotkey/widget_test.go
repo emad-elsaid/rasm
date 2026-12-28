@@ -57,6 +57,37 @@ func TestCapturing(t *testing.T) {
 	require.Equal(t, "Ctrl A", hk.Text)
 }
 
+func TestHotkey_Key(t *testing.T) {
+	t.Run("capture started before mount cannot clear another focus", func(t *testing.T) {
+		hk, next := New("", "", Opt{}), New("", "", Opt{})
+		hk.Activate()
+
+		s := coretest.New(column.New(column.Opt{}, hk, next), 240, 120)
+		defer s.Close()
+
+		next.Activate()
+		hk.Key(&input.Event{Keysym: "Escape"})
+		require.False(t, Capturing(hk))
+		require.Same(t, next.BaseWidget(), s.Ctx.Focus)
+	})
+
+	t.Run("change callback starts another capture", func(t *testing.T) {
+		hk, next := New("", "", Opt{}), New("", "", Opt{})
+		s := coretest.New(column.New(column.Opt{}, hk, next), 240, 120)
+
+		defer s.Close()
+
+		hk.On = func(rasm.Event) {
+			require.False(t, Capturing(hk))
+			require.Nil(t, s.Ctx.Focus)
+			next.Activate()
+		}
+		hk.Activate()
+		s.Key("a", "a", 0)
+		require.Same(t, next.BaseWidget(), s.Ctx.Focus)
+	})
+}
+
 func TestHotkey_Activate(t *testing.T) {
 	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 

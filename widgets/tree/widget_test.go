@@ -82,6 +82,56 @@ func boolToFloat(v bool) float64 {
 }
 
 func TestTreeFlatten(t *testing.T) {
+	t.Run("Deep selection across collapse and promotion", func(t *testing.T) {
+		const depth = 1024
+
+		leaf := Item("leaf", NodeOpts{})
+		top := leaf
+
+		for range depth {
+			top = Item("branch", NodeOpts{}, top)
+		}
+
+		tr := New([]*Node{top, Item("last", NodeOpts{})}, Opt{})
+		require.Equal(t, depth, SelectTreeItem(tr, leaf))
+		require.Equal(t, depth, tr.data.depth[depth])
+
+		top.SetExpanded(false)
+		require.Equal(t, -1, model{tr}.Selected())
+		require.Equal(t, 2, RowCount(tr))
+		require.Equal(t, "last", tr.RowText(1))
+		top.SetExpanded(true)
+		require.Equal(t, depth, model{tr}.Selected())
+
+		other := New([]*Node{leaf}, Opt{})
+		require.Same(t, leaf, Row(other, 0))
+		require.Equal(t, "last", tr.RowText(depth))
+		require.Nil(t, Selected(tr))
+		require.Same(t, other, treeOwner(leaf))
+	})
+
+	t.Run("Cross-tree move and removal", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		left, right := Item("left", NodeOpts{}, child), Item("right", NodeOpts{})
+		from, to := New([]*Node{left}, Opt{}), New([]*Node{right}, Opt{})
+		require.Equal(t, 1, SelectTreeItem(from, child))
+		require.Equal(t, 1, RowCount(to))
+
+		right.Add(child)
+		require.Nil(t, Row(from, 1))
+		require.Nil(t, Selected(from))
+		require.Same(t, child, Row(to, 1))
+
+		right.Clear()
+		require.Nil(t, Row(to, 1))
+
+		right.Add(child)
+		require.Equal(t, 2, RowCount(to))
+		DestroyNode(right)
+		require.Equal(t, 1, RowCount(to))
+		require.True(t, to.data.flat)
+	})
+
 	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 	root := Item("Scene", NodeOpts{})
 	cam := Item("Camera", NodeOpts{})
@@ -111,7 +161,7 @@ func TestTreeFlatten(t *testing.T) {
 	y := tr.RowY(2) + tr.RowHeight()/2
 	x := tr.X + tr.RowPad() + ind + ind/2 // the mesh row sits at depth 1
 	tr.Press(&input.Event{X: x, Y: y})
-	require.False(t, mesh.Expanded)
+	require.False(t, mesh.IsExpanded())
 	require.Equal(t, 3, RowCount(tr))
 	require.Equal(t, mesh, Row(tr, 2))
 
@@ -122,16 +172,46 @@ func TestTreeFlatten(t *testing.T) {
 	tr.Press(&input.Event{X: lx, Y: y})
 	require.Equal(t, 2, model{tr}.Selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
-	require.True(t, mesh.Expanded)
+	require.True(t, mesh.IsExpanded())
 
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
-	require.False(t, mesh.Expanded)
+	require.False(t, mesh.IsExpanded())
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
 	require.Equal(t, 0, model{tr}.Selected())
 	require.Equal(t, root, Selected(tr))
 }
 
 func TestSetRoots(t *testing.T) {
+	t.Run("Batch moves update both rename positions before returning", func(t *testing.T) {
+		a, b := Item("a", NodeOpts{}), Item("b", NodeOpts{})
+		last := Item("last", NodeOpts{})
+		from := New([]*Node{Item("one", NodeOpts{}, a), Item("two", NodeOpts{}, b), last}, Opt{})
+		dest, target := Item("dest", NodeOpts{}), Item("target", NodeOpts{})
+		to := New([]*Node{dest, target}, Opt{})
+		s, d := coretest.New(from, 220, 180), coretest.New(to, 220, 180)
+
+		defer s.Close()
+		defer d.Close()
+
+		from.BeginRename(4)
+		to.BeginRename(1)
+		SetRoots(to, []*Node{dest, a, b, target})
+		require.Equal(t, 2, from.RenameRow)
+		require.Equal(t, 3, to.RenameRow)
+
+		fromRoot := Row(from, 0)
+		fromRoot.Add(a, b)
+		require.Equal(t, 4, from.RenameRow)
+		require.Equal(t, 1, to.RenameRow)
+
+		s.Key("source", "", 0)
+		s.Key("", "Return", 0)
+		d.Key("destination", "", 0)
+		d.Key("", "Return", 0)
+		require.Equal(t, "source", last.Label())
+		require.Equal(t, "destination", target.Label())
+	})
+
 	t.Run("Reading a row cannot change who owns it", func(t *testing.T) {
 		item := Item("root", NodeOpts{})
 		first := New([]*Node{item}, Opt{})
@@ -226,13 +306,13 @@ func TestTree_ContextItems(t *testing.T) {
 	ind := treeIndent(tr)
 	openX, openY := tr.X+tr.RowPad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
 	tr.Press(&input.Event{X: openX, Y: openY})
-	require.False(t, root.Expanded)
+	require.False(t, root.IsExpanded())
 	require.Len(t, toggles, 1)
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
 
 	tr.Press(&input.Event{X: openX, Y: openY})
-	require.True(t, root.Expanded)
+	require.True(t, root.IsExpanded())
 	require.Len(t, toggles, 2)
 	require.InDelta(t, 1, toggles[1].b, 0)
 
@@ -250,12 +330,30 @@ func TestTree_ContextItems(t *testing.T) {
 
 	// Collapse All of the selected root folds its subtree
 	items[1].Fn(items[1].Data)
-	require.False(t, root.Expanded)
+	require.False(t, root.IsExpanded())
 	items[0].Fn(items[0].Data)
-	require.True(t, root.Expanded)
+	require.True(t, root.IsExpanded())
 }
 
 func TestTree_Key(t *testing.T) {
+	t.Run("Rename follows expansion", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		root := Item("root", NodeOpts{}, child)
+		tr := New([]*Node{root, Item("last", NodeOpts{})}, Opt{})
+		s := coretest.New(tr, 220, 180)
+
+		defer s.Close()
+
+		tr.BeginRename(1)
+		root.SetExpanded(false)
+		require.Equal(t, -1, tr.RenameRow)
+		root.SetExpanded(true)
+		require.Equal(t, 1, tr.RenameRow)
+		s.Key("new", "", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "new", child.Label())
+	})
+
 	t.Run("RenameKeepsTargetDuringFocusChange", func(t *testing.T) {
 		one, two := Item("one", NodeOpts{}), Item("two", NodeOpts{})
 		tr := New([]*Node{one, two}, Opt{})
@@ -286,9 +384,15 @@ func TestTree_Key(t *testing.T) {
 		ctx.Motion(100, 10, 0)
 		require.Equal(t, 1, ctx.Key("", "F2", 0))
 		ctx.Key("after", "", 0)
-		New([]*Node{item}, Opt{})
+
+		other := New([]*Node{item}, Opt{})
+		require.Equal(t, -1, SelectTreeItem(tr, item))
+		require.Nil(t, Selected(tr))
+		require.Equal(t, 0, SelectTreeItem(other, item))
+
 		ctx.Key("", "Return", 0)
 		require.Equal(t, "before", item.Label())
+		require.Same(t, item, Selected(other))
 	})
 
 	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
@@ -496,10 +600,10 @@ func TestSetRowIcon(t *testing.T) {
 
 		rd.ViewScale = ctx.Scale()
 
-		SetRowIcon(tr, func(_ any, mark *RowIcon) {
+		SetRowIcon(tr, func(mark *RowIcon) {
 			rd.R = mark.Raster
 			rd.Icon(mark.Icon, mark.CX, mark.CY, nil, 1, 0)
-		}, nil)
+		})
 
 		_, err = ctx.Render(custom, 320, 160, true)
 		require.NoError(t, err)
@@ -526,9 +630,9 @@ func TestSetRowIcon(t *testing.T) {
 
 	var marks []RowIcon
 
-	SetRowIcon(tr, func(user any, m *RowIcon) {
+	SetRowIcon(tr, func(m *RowIcon) {
 		marks = append(marks, *m)
-	}, nil)
+	})
 	rasm.DrawTree(tr, rd)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
@@ -550,12 +654,52 @@ func TestSetRowIcon(t *testing.T) {
 	require.Len(t, marks, 2)
 	require.Equal(t, icons.RightArrow(), marks[0].Icon)
 
-	NodeClearMarks(tr)
+	ClearRowIcons(tr)
 
 	marks = nil
 
 	rasm.DrawTree(tr, rd)
 	require.Empty(t, marks)
+}
+
+func TestClearRowIcons(t *testing.T) {
+	parent := Item("Parent", NodeOpts{})
+	parent.Add(Item("Child", NodeOpts{}))
+
+	tr := New([]*Node{parent}, Opt{Rows: 2})
+	other := New([]*Node{Item("Other", NodeOpts{})}, Opt{Rows: 2})
+	root := column.New(column.Opt{}, tr, other)
+	SetRowIcon(tr, func(*RowIcon) {})
+
+	s := coretest.New(root, 200, 120)
+	defer s.Close()
+
+	r := gpu.NewRaster(200, 120)
+	render := func(full bool) int {
+		regions, err := s.Ctx.Render(r, 200, 120, full)
+		require.NoError(t, err)
+
+		return regions
+	}
+
+	require.Positive(t, render(true))
+	require.Zero(t, render(false))
+
+	before := slices.Clone(r.Pixels())
+
+	ClearRowIcons(root)
+	require.Len(t, s.Ctx.Dirty, 1)
+	require.False(t, s.Ctx.Dirty[0].Overlaps(RowRect(other, 1)))
+	require.Positive(t, render(false))
+
+	partial := slices.Clone(r.Pixels())
+	require.False(t, slices.Equal(before, partial))
+
+	require.Positive(t, render(true))
+	require.True(t, slices.Equal(partial, r.Pixels()))
+
+	ClearRowIcons(root)
+	require.Zero(t, render(false))
 }
 
 func TestTree_Guides(t *testing.T) {
@@ -606,7 +750,7 @@ func TestTree_Guides(t *testing.T) {
 		root.Add(kid)
 		SetRoots(tr, []*Node{root})
 
-		root.Expanded = false
+		root.SetExpanded(false)
 
 		ctx := rasm.NewContext(tr)
 
@@ -625,7 +769,7 @@ func TestTree_Guides(t *testing.T) {
 
 func TestTree_ToggleColumns(t *testing.T) {
 	tr := New(nil, Opt{})
-	require.Same(t, tr, tr.Widget)
+	require.Same(t, tr, tr.Widget())
 
 	tr.SetIcons([]icons.Icon{icons.Add(), icons.Add(), icons.Remove(), icons.Remove(), icons.Dot()})
 	require.Equal(t, 2, tr.toggleColumns())
@@ -773,7 +917,7 @@ func TestSelected(t *testing.T) {
 	require.Equal(t, 2, top.ChildCount())
 	require.Equal(t, icons.MeshData(), top.Child(0).Icon)
 	require.Equal(t, "Child", top.Child(0).Label())
-	require.False(t, top.Child(1).Expanded)
+	require.False(t, top.Child(1).IsExpanded())
 
 	ctx.Deliver(tv, rasm.NewEvent(tv, rasm.EvToggle, top, 0, 1))
 	require.Equal(t, "hide", toggledName)
@@ -836,6 +980,42 @@ func TestNode_Ref(t *testing.T) {
 }
 
 func TestSelectTreeItem(t *testing.T) {
+	t.Run("Reject nonmembers", func(t *testing.T) {
+		current := Item("current", NodeOpts{})
+		tr := New([]*Node{current}, Opt{OnChange: func(*Node) { t.Fatal("unexpected change") }})
+		s := coretest.New(tr, 220, 180)
+
+		defer s.Close()
+
+		foreign := Item("outsider", NodeOpts{})
+		New([]*Node{foreign}, Opt{})
+		Select(tr, current)
+
+		for _, invalid := range []*Node{foreign, Item("detached", NodeOpts{})} {
+			require.Equal(t, -1, SelectTreeItem(tr, invalid))
+			require.Same(t, current, Selected(tr))
+			Select(tr, invalid)
+			require.Same(t, current, Selected(tr))
+			require.InDelta(t, 0, tr.ScalarValue(), 0)
+
+			text, ok := tr.ToText()
+			require.True(t, ok)
+			require.Equal(t, "current", text)
+		}
+	})
+
+	t.Run("Collapsed descendant", func(t *testing.T) {
+		child := Item("child", NodeOpts{})
+		root := Item("root", NodeOpts{}, child)
+		root.SetExpanded(false)
+
+		tr := New([]*Node{root}, Opt{})
+		require.Equal(t, -1, SelectTreeItem(tr, child))
+		require.Same(t, child, Selected(tr))
+		root.SetExpanded(true)
+		require.InDelta(t, 1, tr.ScalarValue(), 0)
+	})
+
 	row := Item("x", NodeOpts{})
 	tree := New([]*Node{row}, Opt{})
 	coretest.Bind(column.New(column.Opt{}, tree))
@@ -845,47 +1025,10 @@ func TestSelectTreeItem(t *testing.T) {
 	require.Nil(t, Selected(tree))
 }
 
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := column.New(column.Opt{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
-}
-
 func TestItem(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
 	tree := New(nil, Opt{})
 
 	tree.X, tree.Y, tree.W = 20, 140, 150
@@ -902,17 +1045,119 @@ func TestItem(t *testing.T) {
 	root.Add(tree)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	treeNode := a11yByRole(t, nodes, uint16(a11y.RoleTree))
+	treeNode := coretest.A11yByRole(t, nodes, uint16(a11y.RoleTree))
 	require.False(t, a11y.Action(ctx, &a11y.Request{ID: treeNode.ID, Action: a11y.SetValue, Num: 1}))
 	require.Nil(t, Selected(tree))
 
-	camItem := a11yByName(t, nodes, "Camera")
+	camItem := coretest.A11yByName(t, nodes, "Camera")
 	require.Equal(t, uint16(a11y.RoleTreeItem), camItem.Role)
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: camItem.ID, Action: a11y.Click}))
 	require.Equal(t, cam, Selected(tree))
 	require.InDelta(t, 1, tree.ScalarValue(), 0)
 	tree.ClearSelection()
 	require.Nil(t, Selected(tree))
+}
+
+func TestTree_A11yItem(t *testing.T) {
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
+	parent := Item("parent", NodeOpts{}, Item("child", NodeOpts{}))
+	tr := New([]*Node{parent}, Opt{})
+
+	tr.W, tr.H = 150, 100
+	root.Add(tr)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	branch := coretest.A11yByName(t, nodes, "parent")
+	leaf := coretest.A11yByName(t, nodes, "child")
+	require.Equal(t, uint16(1), branch.Level)
+	require.Equal(t, uint16(2), leaf.Level)
+	require.Equal(t, uint32(a11y.Expandable|a11y.Expanded), branch.Flags&(a11y.Expandable|a11y.Expanded))
+	require.Zero(t, leaf.Flags&(a11y.Expandable|a11y.Expanded))
+	require.False(t, a11y.Action(ctx, &a11y.Request{ID: leaf.ID, Action: a11y.Collapse}))
+}
+
+func TestTree_A11yDo(t *testing.T) {
+	t.Run("reject expand after scrolling past the branch", func(t *testing.T) {
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
+
+		alpha := Item("Alpha", NodeOpts{Expanded: new(false)}, Item("a", NodeOpts{}))
+		beta := Item("Beta", NodeOpts{Expanded: new(false)}, Item("b", NodeOpts{}))
+		tr := New([]*Node{alpha, beta}, Opt{
+			OnToggle: func(node *Node, _ string, _ bool) {
+				t.Errorf("unexpected toggle of %q", node.Label())
+			},
+		})
+
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+tr.RowHeight()
+		root.Add(tr)
+
+		nodes, _ := a11y.Tree(ctx, "")
+		id := coretest.A11yByName(t, nodes, "Alpha").ID
+
+		tr.SetScroll(1)
+		require.Equal(t, 1, tr.Scroll)
+		require.False(t, a11y.Action(ctx, &a11y.Request{ID: id, Action: a11y.Expand}))
+		require.False(t, beta.IsExpanded())
+	})
+
+	t.Run("collapse follows a reordered branch", func(t *testing.T) {
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
+
+		alpha := Item("Alpha", NodeOpts{}, Item("a", NodeOpts{}))
+		beta := Item("Beta", NodeOpts{}, Item("b", NodeOpts{}))
+		tr := New([]*Node{alpha, beta}, Opt{})
+
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+4*tr.RowHeight()
+		root.Add(tr)
+
+		nodes, _ := a11y.Tree(ctx, "")
+		id := coretest.A11yByName(t, nodes, "Alpha").ID
+
+		SetRoots(tr, []*Node{beta, alpha})
+		require.True(t, a11y.Action(ctx, &a11y.Request{ID: id, Action: a11y.Collapse}))
+		require.False(t, alpha.IsExpanded())
+		require.True(t, beta.IsExpanded())
+	})
+
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
+	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
+	parent := Item("parent", NodeOpts{}, child)
+
+	var toggles []bool
+
+	tr := New([]*Node{parent, Item("last", NodeOpts{})}, Opt{
+		OnToggle: func(node *Node, column string, expanded bool) {
+			require.Same(t, child, node)
+			require.Empty(t, column)
+
+			toggles = append(toggles, expanded)
+		},
+	})
+
+	tr.W, tr.H = 150, tr.Top()+tr.RowPad()+2*tr.RowHeight()
+	root.Add(tr)
+	tr.SetScroll(1)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	branch := coretest.A11yByName(t, nodes, "child")
+	require.Equal(t, uint16(2), branch.Level)
+	require.Equal(t, uint32(a11y.Expandable), branch.Flags&(a11y.Expandable|a11y.Expanded))
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Expand}))
+
+	nodes, _ = a11y.Tree(ctx, "")
+	require.Equal(t, uint16(3), coretest.A11yByName(t, nodes, "leaf").Level)
+
+	branch = coretest.A11yByName(t, nodes, "child")
+	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Collapse}))
+	require.False(t, child.IsExpanded())
+	require.Nil(t, Selected(tr))
+	require.Equal(t, []bool{true, false}, toggles)
 }
 
 func brightPixels(r *gpu.Raster, bandX, ind, y0, y1 int) int {

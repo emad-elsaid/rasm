@@ -16,7 +16,7 @@ type Row struct {
 // New lays out children with options.
 func New(o Opt, children ...rasm.Widget) *Row {
 	w := &Row{}
-	w.Init(
+	w.InitFor(
 		w,
 		flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, DefaultItem: flex.Portion(1)},
 		children,

@@ -226,7 +226,7 @@ func adoptOwners(p, src *Player, changes []func()) []func() {
 	for obj, incoming := range src.objs {
 		owner := p.For(obj).owner
 		if owner != obj {
-			for m := incoming; m != nil; m = m.onext {
+			for m := incoming; m != nil; m = m.ownerNext {
 				m.obj = owner
 				m.Retain()
 
@@ -246,12 +246,12 @@ func adoptOwners(p, src *Player, changes []func()) []func() {
 
 		if existing := p.objs[owner]; existing != nil {
 			tail := incoming
-			for tail.onext != nil {
-				tail = tail.onext
+			for tail.ownerNext != nil {
+				tail = tail.ownerNext
 			}
 
-			tail.onext = existing
-			existing.oprev = tail
+			tail.ownerNext = existing
+			existing.ownerPrev = tail
 		}
 
 		p.objs[owner] = incoming
@@ -318,8 +318,8 @@ func (p *Player) Reset() {
 	p.run = nil
 	for m := range p.live {
 		m.killed = true
-		m.oprev, m.onext = nil, nil
-		m.olinked = false
+		m.ownerPrev, m.ownerNext = nil, nil
+		m.ownerLinked = false
 	}
 
 	clear(p.live)
@@ -342,6 +342,11 @@ func (p *Player) CancelOwner(owner any) {
 	p.cancelOwned(p.For(owner).owner, nil)
 }
 
+// HasOwnedMotions includes hidden, paused and retained motions that CancelOwner can stop.
+func (p *Player) HasOwnedMotions() bool {
+	return p != nil && len(p.objs) != 0
+}
+
 // SetReducedMotion requests reduced motion for this player's targets.
 func (p *Player) SetReducedMotion(on bool) {
 	p.reduced.Store(on)
@@ -356,7 +361,7 @@ func (p *Player) cancelOwned(owner, key any) {
 	// Cleanup can start new motions or unlink the next one.
 	var pending []*Motion
 
-	for c := p.objs[owner]; c != nil; c = c.onext {
+	for c := p.objs[owner]; c != nil; c = c.ownerNext {
 		if key != nil && c.key != key {
 			continue
 		}
@@ -382,7 +387,7 @@ func (p *Player) removeRoot(i int) {
 		p.next--
 
 		p.run[i] = p.run[p.next]
-		p.run[i].run = i
+		p.run[i].rootIndex = i
 		i = p.next
 	}
 
@@ -390,7 +395,7 @@ func (p *Player) removeRoot(i int) {
 
 	if i != last {
 		p.run[i] = p.run[last]
-		p.run[i].run = i
+		p.run[i].rootIndex = i
 	}
 
 	p.run[last] = nil
@@ -398,7 +403,7 @@ func (p *Player) removeRoot(i int) {
 }
 
 func (p *Player) newMotion(v *MotionVars) *Motion {
-	m := &Motion{player: p, refs: 1, ts: 1.0}
+	m := &Motion{player: p, refs: 1, timeScale: 1.0}
 
 	p.live[m] = struct{}{}
 
@@ -406,7 +411,7 @@ func (p *Player) newMotion(v *MotionVars) *Motion {
 		settings := *v
 		settings.Normalize()
 
-		m.ts = settings.TimeScale
+		m.timeScale = settings.TimeScale
 		m.repeat = settings.Repeat
 		m.rdelay = settings.RepeatDelay
 		m.dur = settings.Duration

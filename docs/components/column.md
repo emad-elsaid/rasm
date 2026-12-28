@@ -3,6 +3,10 @@
 Stack children vertically with `Column` for theme defaults. `column.New`
 accepts `column.Opt`.
 
+To [initialize a column literal](/guide/plugins#initialize-widget-literals), call `Init()`.
+Use `Spacing: -1` for the theme gap or `Spacing: 0` for no gap.
+If you embed the column in another widget, call `Column.InitFor` with the outer widget.
+
 ## Attributes
 
 | Attribute | Type | Description |

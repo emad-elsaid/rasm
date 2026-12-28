@@ -70,16 +70,64 @@ and check that the other keeps its state.
 ::: example custom-widget alternate
 :::
 
-Call `rasm.InitBase(w)` only in custom widget constructors to initialize the
-embedded base. Rasm provides no initialization hook. Constructors return a
-pointer to the concrete widget. Pass constructed widgets directly to `Add`,
-`NewContext`, or `SetHeader`. These APIs don't initialize widgets.
+Constructors return a pointer to the concrete widget. Pass constructed widgets directly to `Add`,
+`NewContext`, or `SetHeader`. These APIs call `Init()` only on unbound widgets.
 Use `w.BaseWidget()` when an
 API requires `*rasm.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.
 
 See the [Custom Components gallery](/guide/custom-components) for the Lamp
 example alongside an animated custom-rendered component.
+
+## Initialize widget literals
+
+You can initialize `text.Text`, `button.Button`, and `column.Column` in place.
+Pass the widget by pointer at its final address. Rasm calls `Init()` when
+mounting an unbound root or child. Call `Init()` yourself before adding children to a container.
+Don't copy an initialized widget or a struct that contains one.
+
+```go
+title := text.Text{Text: "Settings", Bold: true}
+root := column.Column{Padding: 12, Spacing: -1}
+root.Init()
+root.Add(&title)
+```
+
+In a column literal, `Spacing: 0` removes the gap and `Spacing: -1` selects the theme gap.
+Calling `Init()` again preserves the widget's state and handlers.
+
+If you embed a column, define `Init()` on the outer widget.
+The promoted `Column.Init()` receives only the inner column, so it can't bind your widget's methods.
+
+```go
+type Sidebar struct {
+    column.Column
+    Title text.Text
+    Apply button.Button
+}
+
+func (s *Sidebar) Init() {
+    s.Column.InitFor(s)
+}
+
+func (*Sidebar) ChildCount() int { return 2 }
+
+func (s *Sidebar) Child(i int) rasm.Widget {
+    switch i {
+    case 0:
+        return &s.Title
+    case 1:
+        return &s.Apply
+    }
+
+    return nil
+}
+```
+
+`InitFor` binds `Sidebar` first. Rasm then initializes `Title` and `Apply` in place.
+If `Sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
+If you embed `rasm.Base` directly, call `rasm.InitBase(s, &s.ImageData)` in `Init()` instead.
+Only the first call binds the owner and attaches components.
 
 ## Adding input and drawing
 
@@ -110,8 +158,8 @@ The kernel checks `ViewSetter` separately so a read-only view can still report i
 A widget plugin is a plain Go package with two parts:
 
 - A concrete type that implements `rasm.Widget`.
-- A constructor that returns a new pointer to that type. For custom widgets,
-  call `rasm.InitBase(w)` inside the constructor.
+- A constructor that returns a new pointer to that type. Bind the owner with
+  `rasm.InitBase(w)` in the constructor or in the widget's `Init()` method.
 
 Widgets require neither class registration nor a `Plugin` interface. Some built-in packages
 use `init` to install kernel hooks. Create widgets with typed constructors.
@@ -208,13 +256,31 @@ returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
 and `*wasm.Window`. Set `App.WindowFactory` to supply the window factory for the app and its
 child dialogs. Set `app.Opts.A11y` or `ctx.A11y.Publisher`
 to receive the tree and focused node ID after each rendered frame.
+The publisher can read the nodes until the callback returns. Copy the nodes
+to keep a snapshot beyond the callback.
 
 `a11y` reads the tree through the `a11y.Context` and `a11y.Source` interfaces.
 `rasm.Context` and `rasm.Base` implement them. For a `rasm.Widget` interface value, pass `rasm.BaseOf(w)` as the source.
 
 Treat `a11y.ID` values as opaque IDs local to the process. Compare them
-with `==` or use them as map keys. A widget keeps its ID and the ID for each
-item index when it moves between contexts.
+with `==` or use them as map keys. A widget keeps its ID when it moves
+between contexts. Copy IDs from the tree before the next call to `a11y.Tree`
+or `a11y.Action`. An action uses the item's current position and returns
+`false` if the item no longer appears in the tree.
+
+For fixed slots, `A11yItem` can leave `Node.ID` empty. For slots that can
+change targets, set `Node.ID` to `a11y.ItemID(item, 0)` with a stable pointer
+to a nonzero-sized object. You can also pass a collection pointer and a
+unique source index. The widget scopes each ID. `A11yDo` receives the current
+slot, not the source index.
+
+For lists, grids, enums, and dropdowns, use `SetItems` to replace or reorder
+items. Treat `Items` as read-only while mounted. Replacing dropdown choices
+closes the old menu. A list rename preserves the row ID.
+
+For tables, keep source indices stable until you call `SetData`.
+Sorting and filtering preserve the IDs of visible records. Tabs follow
+pages, and tree rows follow nodes within the same tree.
 
 If your bridge sends numeric IDs over the wire, assign those numbers in the
 bridge. Keep a mapping in both directions instead of serializing `a11y.ID`.

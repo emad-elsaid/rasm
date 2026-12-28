@@ -82,7 +82,7 @@ func TestContext_ImageCache(t *testing.T) {
 		path := writeCachePNG(t, 4, 4)
 
 		a.SetBudget(0)
-		a.SetNotify(func(any) { require.Equal(t, 1, a.Poll()) }, nil)
+		a.SetNotify(func() { require.Equal(t, 1, a.Poll()) })
 
 		require.Nil(t, b.Get(path, imgFit()))
 		require.Nil(t, a.Get(path, imgFit()))
@@ -131,7 +131,7 @@ func TestContext_ImageCache(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, want, w)
 
-				ib, _, _ := n.ref.drawFrame(n.Ctx(), Pixels(0, 0, 4, 4), imgFit(), false)
+				ib, _, _ := n.ref.drawFrame(n.Ctx(), imgFit(), false)
 				require.NotNil(t, ib)
 				require.Equal(t, want, ib.SrcX)
 			}
@@ -330,7 +330,7 @@ func TestImagePassBegin(t *testing.T) {
 
 func TestNodeImageRef(t *testing.T) {
 	n := newTestImageWidget()
-	require.Same(t, n.BaseWidget(), n.ImageData.owner)
+	require.Same(t, n.BaseWidget(), n.owner)
 
 	rgba := []byte{
 		255, 0, 0, 255, 0, 255, 0, 255,
@@ -568,11 +568,11 @@ func TestImageCache_SetNotify(t *testing.T) {
 	path := writeCachePNG(t, 2, 2)
 	calls := 0
 
-	cache.SetNotify(func(any) {
+	cache.SetNotify(func() {
 		calls++
 
 		require.Equal(t, 1, cache.Poll())
-	}, nil)
+	})
 	cache.Prefetch(path, imbuf.ImageFit{Fit: FitFill, BoxW: 2, BoxH: 2, PosX: 0.5, PosY: 0.5})
 	require.Equal(t, 1, calls)
 	require.Equal(t, 1, cache.Stats().Decoded)
@@ -801,7 +801,7 @@ func TestImageCache_Tick(t *testing.T) {
 		path := writeGIF(t)
 		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 		bounds := Pixels(0, 0, 4, 4)
-		first, _, _ := ref.drawFrame(a, bounds, imgFit(), true)
+		first, _, _ := ref.drawFrame(a, imgFit(), true)
 		require.NotNil(t, first)
 
 		pixel := first.Rect[0]
@@ -812,7 +812,7 @@ func TestImageCache_Tick(t *testing.T) {
 		cache.source(path).animDue = time.Now().Add(-time.Second)
 		require.True(t, cache.Tick())
 
-		still, _, _ := ref.drawFrame(b, bounds, imgFit(), true)
+		still, _, _ := ref.drawFrame(b, imgFit(), true)
 		require.NotNil(t, still)
 		require.Equal(t, pixel, still.Rect[0])
 		require.Empty(t, b.pending)

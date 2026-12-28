@@ -74,7 +74,7 @@ func TestHostState_PrimarySet(t *testing.T) {
 }
 
 func TestHostState_PrimaryPaste(t *testing.T) {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
@@ -92,7 +92,7 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 	ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
-	n.Edit.Caret = n.Edit.Len
+	n.Edit.Caret = len(n.Edit.Text)
 
 	h := &hostState{primarySource: &primary_selection.PrimarySelectionSource{}, primaryText: "日本"}
 

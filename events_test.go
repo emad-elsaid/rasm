@@ -12,7 +12,7 @@ import (
 )
 
 func eventRig() (*Context, *Base) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	n := newTestCaption("").BaseWidget()
 	root.Add(n)
 
@@ -21,6 +21,61 @@ func eventRig() (*Context, *Base) {
 	ctx.WinW, ctx.WinH = 200, 100
 
 	return ctx, n
+}
+
+type forwardingSource struct {
+	Base
+}
+
+func (n *forwardingSource) ForwardEvent(kind EventKind) *Base {
+	if kind == BuiltinKind(EvChange) {
+		return n.Parent()
+	}
+
+	return nil
+}
+
+func TestChangeEvent_Deliver(t *testing.T) {
+	root := newTestStack()
+	n := &forwardingSource{}
+	InitBase(n)
+	root.Add(n)
+
+	ctx := NewContext(root)
+
+	defer ctx.Free()
+
+	var calls []string
+
+	change := ChangeEvent{N: &n.Base, A: 2}
+
+	ctx.Tap = func(e Event) {
+		require.Equal(t, change, e)
+
+		calls = append(calls, "tap")
+	}
+	root.On = func(e Event) {
+		require.Equal(t, change, e)
+
+		calls = append(calls, "forward")
+	}
+	n.On = func(e Event) {
+		require.Equal(t, change, e)
+
+		calls = append(calls, "source")
+	}
+
+	change.Deliver()
+	require.Equal(t, []string{"tap", "forward", "source"}, calls)
+
+	calls = nil
+
+	Unbind(ctx)
+	change.Deliver()
+	require.Empty(t, calls)
+	root.Remove(n)
+	change.Deliver()
+	require.Equal(t, []string{"source"}, calls)
 }
 
 func TestNewEvent(t *testing.T) {
@@ -177,7 +232,7 @@ func (c *gestureTestClass) Gesture(_ *input.Event, kind int, amount float32) int
 }
 
 func TestContext_Magnify(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 150

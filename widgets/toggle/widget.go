@@ -23,6 +23,7 @@ import (
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption *text.Text
 	checkbox.Boolean
@@ -35,11 +36,11 @@ type Toggle struct {
 // New creates a button that stays pressed.
 func New(title string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch, Emboss: !o.Flat}
-	rasm.InitBase(n, &n.Boolean)
+	rasm.InitBase(n, &n.Boolean, n.children.Component())
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.children})
 	n.SetTooltip(o.Tooltip)
-	n.Configure(value, checkbox.Opt(o))
+	n.Configure(value, checkbox.Opt{Opt: o.Opt, Default: o.Default, OnChange: o.OnChange})
 
 	if title != "" {
 		n.SetLabel(title)

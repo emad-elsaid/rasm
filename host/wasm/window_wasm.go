@@ -585,11 +585,6 @@ func (w *Window) Frames() int {
 	return w.frames
 }
 
-// Handle returns zero because the DOM provides no numeric window ID.
-func (w *Window) Handle() uint32 {
-	return 0
-}
-
 // WM controls canvas opacity, transparency, visibility and focus.
 func (w *Window) WM(key string, a, b float64) {
 	if w.isClosed() {
@@ -652,11 +647,6 @@ func (w *Window) WMGet(key string) (a, b float64, ok bool) {
 	}
 
 	return 0, 0, false
-}
-
-// SetProgress returns false because this host lacks taskbar progress support.
-func (w *Window) SetProgress(state int, value float32) bool {
-	return false
 }
 
 // RenderNow renders this frame inline instead of waiting for rAF.
@@ -1555,7 +1545,7 @@ func (w *Window) ownsInput() bool {
 // releaseInput drops state that belonged to the previous owner.
 func (w *Window) releaseInput() {
 	if w.ctx != nil {
-		w.ctx.KeyHeld = ""
+		w.ctx.CancelKeys()
 		w.ctx.CancelTouches()
 	}
 }

@@ -21,6 +21,7 @@ import (
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	rasm.Base
+	children rasm.Container
 	rasm.ChangeHook
 	tooltip.Support
 	caption           *text.Text
@@ -33,9 +34,9 @@ type Swatch struct {
 // New creates an RGBA color field; a click opens the color picker.
 func New(title string, value colors.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.children.Component())
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.children})
 
 	o.Apply(n)
 	n.SetTooltip(o.Tooltip)
@@ -249,7 +250,7 @@ func (w *Swatch) ownsPopup() bool {
 
 	for index := range ctx.Popups.Len() {
 		p := ctx.Popups.At(index)
-		if p.Parent == &w.Base {
+		if p.Parent() == &w.Base {
 			return true
 		}
 	}

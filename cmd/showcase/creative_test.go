@@ -20,7 +20,7 @@ func TestDemo_CreativePage(t *testing.T) {
 	d.setupTabs(14, [2]int{1180, 840}, app.Opts{})
 	t.Cleanup(d.app.Close)
 
-	creative := rasm.As[*tabs.Tabs](d.tabs.Kids[d.tabs.Current])
+	creative := rasm.As[*tabs.Tabs](d.tabs.Child(d.tabs.Current))
 	require.NotNil(t, creative)
 
 	find := func(t *testing.T, name string) *rasm.Base {
@@ -49,7 +49,7 @@ func TestDemo_CreativePage(t *testing.T) {
 
 		if i == 2 {
 			show := coretest.FindWidget(creative, func(n *rasm.Base) bool {
-				b, ok := n.Widget.(*button.Button)
+				b, ok := n.Widget().(*button.Button)
 
 				return ok && b.DisplayText() == "Show notification"
 			})

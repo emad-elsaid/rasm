@@ -14,6 +14,7 @@ type rootViewport struct {
 	headerH  float32
 	contentH float32
 	scrollY  int
+	pendingY int
 	wheelRem float32
 	alpha    int
 }
@@ -51,6 +52,98 @@ func (v *rootViewport) arrange(root *Base, w, h int, rd *Renderer) {
 
 	if v.header != nil {
 		Arrange(v.header, 0, 0, float32(w), v.headerH, rd)
+	}
+}
+
+func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
+	dy := v.pendingY
+
+	v.pendingY = 0
+
+	if dy == 0 || ctx.Root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
+		return false
+	}
+
+	if dy < -1<<21 || dy > 1<<21 {
+		return false
+	}
+
+	if ctx.touch.layer != nil || ctx.hoverLayer != nil || ctx.overlay.Node != nil || ctx.Popups.Len() != 0 {
+		return false
+	}
+
+	if n := v.header; n != nil {
+		if n.arrange || n.layoutScale != rd.ViewScale || n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
+			return false
+		}
+
+		if n.natGen != ctx.measureEpoch || n.natScale != rd.ViewScale || n.natH != v.headerH {
+			return false
+		}
+	} else if v.headerH != 0 {
+		return false
+	}
+
+	next := ctx.Root.LayoutRect
+	next.Translate(0, float32(dy))
+
+	if next != R(0, v.headerH-float32(v.scrollY), float32(ctx.WinW), v.contentH) {
+		return false
+	}
+
+	if !canTranslate(ctx.Root, rd.ViewScale) {
+		return false
+	}
+
+	translateLayout(ctx, ctx.Root, dy)
+
+	ctx.LayoutDirty = false
+
+	top := ctx.HeaderHeight()
+	ctx.DirtyRect(Pixels(0, top, ctx.WinW, ctx.WinH-top))
+
+	return true
+}
+
+func canTranslate(n *Base, scale float32) bool {
+	if !n.translatable || n.arrange || n.measurePending || n.layoutScale != scale {
+		return false
+	}
+
+	if !n.Visible() || n.Geom != nil && n.Geom.HasClip || n.shown != NodeRect(n) {
+		return false
+	}
+
+	// Keep half-pixel edges exact across repeated float32 translations.
+	for _, y := range [...]float32{n.LayoutRect.Ymin, n.LayoutRect.Ymax} {
+		if y*2 != float32(int(y*2)) || y < -1<<21 || y > 1<<21 {
+			return false
+		}
+	}
+
+	for _, child := range n.ChildBases() {
+		if !canTranslate(child, scale) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func translateLayout(ctx *Context, n *Base, dy int) {
+	n.LayoutRect.Translate(0, float32(dy))
+
+	n.Y += dy
+
+	n.shown = n.shown.Add(image.Pt(0, dy))
+
+	if n.EventsEnabled() {
+		n.configured = true
+		ctx.configurePending = true
+	}
+
+	for _, child := range n.ChildBases() {
+		translateLayout(ctx, child, dy)
 	}
 }
 

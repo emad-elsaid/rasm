@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/emad-elsaid/rasm/input"
@@ -19,20 +20,15 @@ type PopupStack struct {
 // Open adds a detached popup above its parent using an anchor in this context.
 func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
-	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
+	popup, owner, parentPopup := InitWidget(w), BaseOf(anchor), BaseOf(parent)
 
-	if popup == nil || popup.ctxRoot != nil || popup.Parent != nil {
-		return
-	}
-
-	if ctx == nil || ctx.closed || owner != nil && owner.Ctx() != ctx {
-		returnPopupBody(popup, owner)
-
+	body, ok := s.validateOpen(popup, owner)
+	if !ok {
 		return
 	}
 
 	if parentPopup == nil { // opened from inside a popup: nest under it
-		for nd := owner; nd != nil && parentPopup == nil; nd = nd.Parent {
+		for nd := owner; nd != nil && parentPopup == nil; nd = nd.parent {
 			if s.Index(nd) >= 0 {
 				parentPopup = nd
 			}
@@ -41,25 +37,28 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.CloseAfter(parentPopup)
 
-	if ctx.closed || owner != nil && owner.Ctx() != ctx {
-		returnPopupBody(popup, owner)
-
+	if current, valid := s.validateOpen(popup, owner); !valid || current != body {
 		return
 	}
 
-	popup.Parent = owner
-	if owner == nil {
-		popup.Parent = ctx.Root
+	if body != nil {
+		// A borrowed slot is read-only and preserves the owner's layout rules.
+		popup.list = &ChildList{nodes: []*Base{body}}
+		body.parent = popup
+
+		owner.Relayout()
+		popup.ResetMeasurement()
 	}
 
+	popup.parent = cmp.Or(owner, ctx.Root)
 	s.items = append(s.items, popup)
 	ctx.mountTree(popup)
 
-	if ctx.closed {
+	if s.Index(popup) < 0 {
 		return
 	}
 
-	if anchor := popup.Parent; s.contextMenu == nil && anchor == s.contextTarget &&
+	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
 		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
@@ -98,7 +97,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	for len(s.items) > keep {
 		p := s.items[len(s.items)-1]
 
-		s.items = s.items[:len(s.items)-1]
+		s.items = slices.Delete(s.items, len(s.items)-1, len(s.items))
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -106,33 +105,27 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 		p.Invalidate()
 		ctx.forget(p)
 
-		owner := p.Parent
+		owner := p.parent
 		if owner != nil {
 			owner.Invalidate()
 		}
 
-		returnPopupBody(p, owner)
+		if body := p.borrowedBody(); body != nil {
+			p.list = nil
+			if body.parent == p {
+				body.parent = owner
+				body.Relayout()
+			}
 
-		p.Parent = nil
+			p.ResetMeasurement()
+		}
+
+		p.parent = nil
 		ctx.stopTreeMotions(p)
 		p.Free()
 	}
 
 	ctx.Request()
-}
-
-func returnPopupBody(popup, owner *Base) {
-	if !popup.Has(CapBorrowedBody) || len(popup.Kids) == 0 {
-		return
-	}
-
-	body := popup.Kids[0]
-
-	popup.Kids = nil
-
-	if body.Parent == popup {
-		body.Parent = owner
-	}
 }
 
 // CloseAll closes the entire stack, topmost first.
@@ -169,15 +162,64 @@ func (s *PopupStack) At(i int) *Base {
 // Owner returns the owner of popup i or nil if out of range.
 func (s *PopupStack) Owner(i int) *Base {
 	if i >= 0 && i < len(s.items) {
-		return s.items[i].Parent
+		return s.items[i].parent
 	}
 
 	return nil
 }
 
+func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
+		return nil, false
+	}
+
+	anchor := cmp.Or(owner, s.ctx.Root)
+	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
+		return nil, false
+	}
+
+	if !popup.Has(CapBorrowedBody) {
+		return nil, true
+	}
+
+	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
+	if !ok || owner == nil || owner.borrowedBody() != nil || popup.children != ordinaryChildren {
+		return nil, false
+	}
+
+	body := provider.BorrowedBody(owner)
+	if body == nil || body.parent != owner || body.Detaching() || body.freed {
+		return nil, false
+	}
+
+	return body, popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
+}
+
+// Dismiss before detaching so only the original owner runs its hooks.
+func returnBody(child *Base) bool {
+	popup := child.parent
+	if !child.Borrowed() {
+		return true
+	}
+
+	owner, ctx := popup.parent, popup.Ctx()
+	if ctx == nil {
+		return false
+	}
+
+	i := ctx.Popups.Index(popup)
+	if i < 0 {
+		return false
+	}
+
+	ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+
+	return child.parent == owner
+}
+
 func (s *PopupStack) forget(subtree *Base) {
 	for i, popup := range s.items {
-		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
+		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
 			var after *Base
 
 			if i > 0 {
@@ -233,7 +275,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 			return 0, false
 		}
 
-		if menu.Parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
+		if menu.parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
 			s.CloseAfter(s.At(s.Index(menu) - 1))
 
 			return 0, false
@@ -247,7 +289,7 @@ func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
 
 func (s *PopupStack) key(e *input.Event) int {
 	top := s.items[len(s.items)-1]
-	if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(e) != 0 {
+	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
 		return 1
 	}
 

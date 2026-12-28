@@ -31,6 +31,7 @@ func TestContext_DamageMoved(t *testing.T) {
 
 type layoutRendererProbe struct {
 	Base
+	Container
 	measured, arranged   *Renderer
 	onMeasure, onArrange func(*Renderer)
 	reflows              int
@@ -38,7 +39,7 @@ type layoutRendererProbe struct {
 
 func newLayoutRendererProbe() *layoutRendererProbe {
 	w := &layoutRendererProbe{}
-	InitBase(w)
+	InitBase(w, w.Component())
 
 	return w
 }

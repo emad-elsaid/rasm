@@ -15,8 +15,141 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
+
+type timerWidget struct{ Base }
+
+func (*timerWidget) Frame() {}
+
+type testTimer struct {
+	delay time.Duration
+	fire  func()
+	stops int
+}
+
+func (t *testTimer) Stop() {
+	t.stops++
+}
+
+type timerHost struct {
+	NoHost
+	timers []*testTimer
+}
+
+func (*timerHost) CanSchedule() bool {
+	return true
+}
+
+func (h *timerHost) After(delay time.Duration, fire func()) Timer {
+	timer := &testTimer{delay: delay, fire: fire}
+
+	h.timers = append(h.timers, timer)
+
+	return timer
+}
+
+type virtualTimerHost struct {
+	timerHost
+	now   time.Time
+	reads int
+}
+
+func (h *virtualTimerHost) UIClock() time.Time {
+	h.reads++
+
+	return h.now
+}
+
+func TestContext_SetHost(t *testing.T) {
+	t.Run("superseded and queued wakes", func(t *testing.T) {
+		n := InitBase(&timerWidget{})
+		ctx := NewContext(n.Widget())
+
+		defer ctx.Free()
+
+		first, second := &timerHost{}, &timerHost{}
+		ctx.SetHost(first)
+
+		for i := 5; i > 0; i-- {
+			n.RequestFrame(time.Duration(i) * time.Hour)
+		}
+
+		ctx.SetHost(second)
+		n.RequestFrame(2 * time.Hour)
+		require.Len(t, first.timers, 5)
+		require.Len(t, second.timers, 1)
+		require.InDelta(t, time.Hour, second.timers[0].delay, float64(time.Second))
+
+		for _, timer := range first.timers {
+			require.Equal(t, 1, timer.stops)
+			timer.fire()
+		}
+
+		require.Len(t, second.timers, 1)
+		ctx.Free()
+		require.Equal(t, 1, second.timers[0].stops)
+	})
+
+	t.Run("headless and virtual clocks", func(t *testing.T) {
+		n := InitBase(&timerWidget{})
+		ctx := NewContext(n.Widget())
+
+		defer ctx.Free()
+
+		n.RequestFrame(time.Hour)
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(first)
+		require.Len(t, first.timers, 1)
+		require.InDelta(t, time.Hour, first.timers[0].delay, float64(time.Second))
+
+		ctx.Touch(1, input.TouchDown, 1, 1, 0, 0)
+		require.Len(t, first.timers, 2)
+		require.Equal(t, 1, first.timers[0].stops)
+		first.timers[0].fire()
+		require.Len(t, first.timers, 2)
+
+		first.now = first.now.Add(longPress / 2)
+
+		second := &virtualTimerHost{now: time.Unix(10000, 0)}
+		ctx.SetHost(second)
+		require.Len(t, second.timers, 1)
+		require.Equal(t, longPress/2, second.timers[0].delay)
+
+		second.now = second.now.Add(longPress / 2)
+		second.timers[0].fire()
+		require.Zero(t, ctx.touchDue())
+		require.Len(t, second.timers, 2)
+		require.Equal(t, first.timers[0].delay-longPress, second.timers[1].delay)
+
+		ctx.Free()
+
+		reads := second.reads
+		second.timers[1].fire()
+		require.Equal(t, reads, second.reads)
+	})
+
+	t.Run("media stays on real time", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		media := &TimedImage{Deadline: time.Now().Add(time.Hour), Advance: func(time.Time) {}}
+		imageNoteTimed(ctx, media, image.Rect(0, 0, 1, 1))
+
+		virtual := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(virtual)
+		require.Empty(t, virtual.timers)
+
+		realHost := &timerHost{}
+		ctx.SetHost(realHost)
+		require.Len(t, realHost.timers, 1)
+		require.InDelta(t, time.Hour, realHost.timers[0].delay, float64(time.Second))
+		ctx.SetAnimations(false)
+		require.Equal(t, 1, realHost.timers[0].stops)
+	})
+}
 
 func TestBase_Pressed(t *testing.T) {
 	ctx := &Context{}
@@ -55,7 +188,7 @@ func TestBase_Stale(t *testing.T) {
 	}
 
 	node.Invalidate()
-	invalidateReach(node.Widget)
+	invalidateReach(node.widget)
 }
 
 func TestNewContext(t *testing.T) {
@@ -82,7 +215,7 @@ func TestContextInput_Forget(t *testing.T) {
 	field := newPropFixture()
 	node := field.BaseWidget()
 
-	node.Parent = parent
+	node.parent = parent
 	field.Edit = &text.Editor{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
@@ -102,7 +235,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	var ctx Context
 
 	parent := &Base{}
-	removed := &Base{Parent: parent}
+	removed := &Base{parent: parent}
 	kept := &Base{}
 
 	ctx.transitions = []*Base{removed, kept}
@@ -148,7 +281,7 @@ func TestHit(t *testing.T) {
 
 	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
 
@@ -179,7 +312,7 @@ func TestScrollTake(t *testing.T) {
 
 func TestContext_Forget(t *testing.T) {
 	t.Run("FlagForgetOnHide", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		child := newTestStack().BaseWidget()
 		root.Add(child)
@@ -193,7 +326,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ContextForgetAndFreeClearAnim", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 		root.Add(a)
@@ -219,7 +352,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ForgetClosesOwnedPopups", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		owner := newTestStack().BaseWidget()
 		root.Add(owner)
@@ -237,18 +370,18 @@ func TestContext_Forget(t *testing.T) {
 }
 
 func TestNodeInPopup(t *testing.T) {
-	type popupWidget struct{ Base }
-
-	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
 	item := newTestStack().BaseWidget()
-	menu.Add(item)
-	require.True(t, nodeInPopup(item)) // an item inside the popup
-	require.True(t, nodeInPopup(menu)) // the popup itself
+	menu := newTestStack(item)
+
+	menu.Meta.Flags = ClsPopup
+
+	require.True(t, nodeInPopup(item))       // an item inside the popup
+	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
 	require.False(t, nodeInPopup(newTestStack().BaseWidget()))
 }
 
 func TestContext_HitAt(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 100
@@ -471,7 +604,7 @@ func TestContext_Free(t *testing.T) {
 			require.Zero(t, layer.placed)
 			require.Nil(t, ctx.Modal)
 			require.Nil(t, ctx.HoverLayer())
-			require.Nil(t, layer.Parent)
+			require.Nil(t, layer.Parent())
 			require.Equal(t, 1, freed)
 		})
 	}
@@ -500,12 +633,12 @@ func TestContext_Free(t *testing.T) {
 		ctx.Popups.Open(replacement, root, nil)
 		require.True(t, ctx.closed)
 		require.Zero(t, ctx.Popups.Len())
-		require.Nil(t, replacement.Parent)
+		require.Nil(t, replacement.Parent())
 	})
 
 	for _, action := range []string{"close", "remove"} {
 		t.Run(action+" during configure", func(t *testing.T) {
-			root, child := InitBase(&Base{}), InitBase(&Base{})
+			root, child := newTestStack(), InitBase(&Base{})
 			root.Add(child)
 
 			ctx := NewContext(root)
@@ -521,7 +654,7 @@ func TestContext_Free(t *testing.T) {
 					return
 				}
 
-				next := root
+				next := &root.Base
 
 				if action == "close" {
 					ctx.Free()
@@ -578,12 +711,12 @@ func TestContext_Free(t *testing.T) {
 		freed := 0
 		tool := InitBase(&freeFixture{free: func() { freed++ }})
 		ctx.BeginModal(tool)
-		require.Same(t, root, tool.Parent)
+		require.Same(t, root, tool.Parent())
 
 		ctx.Free()
 		ctx.Free()
 		require.Equal(t, 1, freed)
-		require.Nil(t, tool.Parent)
+		require.Nil(t, tool.Parent())
 		require.Nil(t, ctx.Grab)
 	})
 
@@ -728,7 +861,7 @@ func TestDamageMargin(t *testing.T) {
 }
 
 func TestContext_EndEdit(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -755,6 +888,7 @@ func (n *modalFrame) Frame() {
 
 type closingDraw struct {
 	Base
+	Container
 	draw func()
 }
 
@@ -787,17 +921,18 @@ func TestContext_RenderFrame(t *testing.T) {
 	})
 
 	t.Run("remount during draw skips children and siblings", func(t *testing.T) {
-		root := InitBase(&Base{})
+		root := newTestStack()
 		ctx := NewContext(root)
 
 		var draws []string
 
-		first := InitBase(&closingDraw{draw: func() {
+		first := &closingDraw{draw: func() {
 			draws = append(draws, "first")
 
 			ctx.Free()
 			t.Cleanup(NewContext(root).Free)
-		}})
+		}}
+		InitBase(first, first.Component())
 		first.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "child") }}))
 		root.Add(first)
 		root.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "sibling") }}))
@@ -974,7 +1109,7 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 }
 
 func TestContext_AnimBegin(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)

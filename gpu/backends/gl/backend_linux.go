@@ -33,6 +33,10 @@ type Backend struct {
 	vbo       uint32
 	blank     uint32
 	viewLoc   int32
+	boxLoc    int32
+	boxProg   uint32
+	boxVAO    uint32
+	boxView   int32
 	maxTexDim int
 
 	fb      uint32
@@ -428,7 +432,12 @@ func (b *Backend) checkGL(what string) error {
 func (b *Backend) init() error {
 	gl := b.gl
 
-	prog, err := gl.buildProgram()
+	fragment := frame.RoundedFragmentShaderES
+	if gl.drawArraysInstanced != 0 {
+		fragment = frame.FragmentShaderES
+	}
+
+	prog, err := gl.buildProgram(frame.VertexShaderES, fragment)
 	if err != nil {
 		return err
 	}
@@ -438,29 +447,19 @@ func (b *Backend) init() error {
 	gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0)
 
 	b.viewLoc = gl.getUniformLocation(prog, "u_view")
+	b.boxLoc = gl.getUniformLocation(prog, "u_box[0]")
 	gl.activeTexture(glTexture0)
 
 	gl.genBuffers(1, &b.vbo)
 	gl.bindBuffer(glArrayBuffer, b.vbo)
 
-	loc := func(name string) int32 { return gl.getAttribLocation(prog, name) }
-	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
-
-	if pos >= 0 {
-		gl.enableVertexAttribArray(uint32(pos))
-		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, frame.VertexBytes, frame.PosOffset)
+	if gl.drawArraysInstanced != 0 {
+		if err := b.initBoxes(); err != nil {
+			return err
+		}
 	}
 
-	if col >= 0 {
-		gl.enableVertexAttribArray(uint32(col))
-		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, frame.VertexBytes, frame.ColOffset)
-	}
-
-	if uv >= 0 {
-		gl.enableVertexAttribArray(uint32(uv))
-		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, frame.VertexBytes, frame.UVOffset)
-	}
-
+	b.initVertices()
 	gl.disable(glDepthTest)
 	gl.disable(glCullFace)
 	gl.enable(glBlend)
@@ -472,10 +471,53 @@ func (b *Backend) init() error {
 	gl.getIntegerv(glMaxTextureSize, &maxTex)
 
 	b.maxTexDim = int(maxTex)
-
 	b.blank = b.newTexture(true)
 
 	return b.uploadRGBA(b.blank, []byte{255, 255, 255, 255}, 1, 1)
+}
+
+func (b *Backend) initVertices() {
+	gl, prog := b.gl, b.prog
+	loc := func(name string) int32 { return gl.getAttribLocation(prog, name) }
+	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
+
+	if pos >= 0 {
+		gl.enableVertexAttribArray(uint32(pos))
+		gl.floatAttribute(uint32(pos), 2, frame.VertexBytes, frame.PosOffset)
+	}
+
+	if col >= 0 {
+		gl.enableVertexAttribArray(uint32(col))
+		gl.floatAttribute(uint32(col), 4, frame.VertexBytes, frame.ColOffset)
+	}
+
+	if uv >= 0 {
+		gl.enableVertexAttribArray(uint32(uv))
+		gl.floatAttribute(uint32(uv), 2, frame.VertexBytes, frame.UVOffset)
+	}
+}
+
+func (b *Backend) initBoxes() error {
+	gl := b.gl
+
+	prog, err := gl.buildProgram(frame.InstanceVertexShaderES, frame.InstanceFragmentShaderES)
+	if err != nil {
+		return err
+	}
+
+	b.boxProg = prog
+	b.boxView = gl.getUniformLocation(prog, "u_view")
+	gl.genVertexArrays(1, &b.boxVAO)
+	gl.bindVertexArray(b.boxVAO)
+
+	for i := range uint32(frame.RoundedVectors) {
+		gl.enableVertexAttribArray(i)
+		gl.vertexAttribDivisor(i, 1)
+	}
+
+	gl.bindVertexArray(0)
+
+	return b.checkGL("rounded box attributes")
 }
 
 // initSink wires the Sink callbacks. The frame builder owns the untextured
@@ -497,6 +539,12 @@ func (b *Backend) initSink() {
 		SampleFunc:           b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
+
+	if b.boxProg != 0 {
+		b.sink.RoundedRectFunc = b.batch.RoundedRect
+	} else if b.boxLoc >= 0 {
+		b.sink.RoundedRectFunc = b.batch.RoundedQuad
+	}
 
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
@@ -610,8 +658,7 @@ func (b *Backend) endFrame() error {
 		return b.Err()
 	}
 
-	data := b.batch.Data()
-	draws := b.batch.Draws()
+	data, draws := b.batch.Data(), b.batch.Draws()
 
 	if len(data) > 0 && len(draws) > 0 {
 		b.gl.bindBuffer(glArrayBuffer, b.vbo)
@@ -627,7 +674,13 @@ func (b *Backend) endFrame() error {
 		case frame.DrawClear:
 			b.gl.clearColor(d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.clear(glColorBufferBit)
+		case frame.DrawRounded:
+			b.gl.drawBoxes(b.boxProg, b.boxVAO, d, b.prog)
 		case frame.DrawTriangles, frame.DrawLCD:
+			if d.Rounded != 0 {
+				b.gl.uniform4fv(b.boxLoc, frame.RoundedVectors, &b.batch.RoundedStyle(d.Rounded)[0][0])
+			}
+
 			if d.Kind == frame.DrawLCD {
 				b.gl.blendColor(d.Color[0], d.Color[1], d.Color[2], 1)
 				b.gl.blendFuncSeparate(glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
@@ -707,6 +760,12 @@ func (b *Backend) resize(w, h int) {
 	}
 
 	b.fw, b.fh = w, h
+	if b.boxProg != 0 {
+		gl.useProgram(b.boxProg)
+		gl.uniform2f(b.boxView, float32(w), float32(h))
+		gl.useProgram(b.prog)
+	}
+
 	gl.genTextures(1, &b.fbTex)
 	gl.bindTexture(glTexture2D, b.fbTex)
 	gl.texParameteri(glTexture2D, glTextureMinFilter, glNearest)
@@ -826,6 +885,14 @@ func (b *Backend) deleteResources() {
 
 	if b.fbTex != 0 {
 		b.gl.deleteTextures(1, &b.fbTex)
+	}
+
+	if b.boxVAO != 0 {
+		b.gl.deleteVertexArrays(1, &b.boxVAO)
+	}
+
+	if b.boxProg != 0 {
+		b.gl.deleteProgram(b.boxProg)
 	}
 
 	if b.vbo != 0 {
@@ -997,13 +1064,9 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		return
 	}
 
-	if !frame.VisibleImage(img, w, h, alpha) {
-		return
-	}
-
-	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
+	uv, tint, ok := frame.ImageQuad(img, src, w, h, alpha)
 	if !ok {
-		return // empty or fully clipped source: the CPU path draws nothing
+		return
 	}
 
 	slot := b.imageSlot(img, flags)
@@ -1011,9 +1074,7 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		return
 	}
 
-	// straight white: the builder premultiplies once, as software does.
-	c := [4]float32{1, 1, 1, alpha}
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, c, slot)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, tint, slot)
 }
 
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
